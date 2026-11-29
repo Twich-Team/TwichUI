@@ -194,17 +194,44 @@ local function Learn()
     for _,entry in ipairs(R.Restock and R.Restock.Suggestions and R.Restock.Suggestions() or {}) do classItems[entry.id]=true end
 end
 
+local function UnmarkOwned(ej, id)
+    if ej.UnmarkOwned(id) ~= "unmarked" then return false end
+    if touched[id] then touched[id]=nil;touchedCount=touchedCount-1 end
+    return true
+end
+
+local function ClearOwned()
+    local ej = R.EllesmereJunk
+    local changed = false
+    -- With no enabled rule, even banked or unreadable copies cannot support an owned assignment.
+    held, dependents, saleReady = {}, {}, {}
+    for index, id in ipairs(ej.OwnedItems()) do
+        changed = UnmarkOwned(ej, id) or changed
+        if index % 20 == 0 then
+            if changed then ej.Repaint();changed=false end
+            coroutine.yield()
+        end
+    end
+    if changed then ej.Repaint() end
+end
+
 local function Scan(targets)
-    if not Ready() or not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo
+    if not Ready() then return end
+    local rules, rulesHeld = R.WorkshopLauncher.JunkRules()
+    if rulesHeld then return end
+    local enabled = {}
+    for _, rule in ipairs(rules) do
+        if rule.on then enabled[#enabled + 1] = rule end
+    end
+    if #enabled == 0 then ClearOwned();return end
+    if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo
         and C_Item and C_Item.GetItemInfo) then return end
     local stamp=PriceStamp()
     Learn()
-    for _,rule in ipairs(R.WorkshopLauncher.JunkRules()) do
-        if rule.on then
-            needWear=needWear or (rule.tree and R.WorkshopLauncher.JunkTree.Uses(rule.tree,"wearable") or not rule.tree and rule.wearable~="any")
-            needUpgrade=needUpgrade or (rule.tree and R.WorkshopLauncher.JunkTree.Uses(rule.tree,"upgrade") or not rule.tree and rule.upgrade~="any")
-            needRecipe=needRecipe or (rule.tree and R.WorkshopLauncher.JunkTree.Uses(rule.tree,"unlearnedRecipe") or false)
-        end
+    for _,rule in ipairs(enabled) do
+        needWear=needWear or (rule.tree and R.WorkshopLauncher.JunkTree.Uses(rule.tree,"wearable") or not rule.tree and rule.wearable~="any")
+        needUpgrade=needUpgrade or (rule.tree and R.WorkshopLauncher.JunkTree.Uses(rule.tree,"upgrade") or not rule.tree and rule.upgrade~="any")
+        needRecipe=needRecipe or (rule.tree and R.WorkshopLauncher.JunkTree.Uses(rule.tree,"unlearnedRecipe") or false)
     end
     needAdvisor=R.WorkshopLauncher.JunkNeedsAdvisor()
     local candidates, order, slots, memo = {}, {}, 0, {}
@@ -270,10 +297,7 @@ local function Scan(targets)
                 if result=="marked" then J.marked=J.marked+1;changed=true;saleReady[id]=stamp end
             end
         elseif c.reject or reserved>0 or Protected(id) then
-            if ej.UnmarkOwned(id)=="unmarked" then
-                if touched[id] then touched[id]=nil;touchedCount=touchedCount-1 end
-                changed=true
-            end
+            changed = UnmarkOwned(ej, id) or changed
         end
         -- Unknown/pending keeps the assignment stable, but cannot authorize selling.
         if index%20==0 then

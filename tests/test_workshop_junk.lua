@@ -32,6 +32,7 @@ c.C_Container={GetContainerNumSlots=function()return #bags end,GetContainerItemI
  GetContainerItemQuestInfo=function(_,slot)return {isQuestItem=bags[slot].quest==true}end}
 c.C_Item.GetItemInfo=function(link)
  local id=tonumber(link:match('item:(%d+)'))
+ if id==2447 then return 'Peacebloom',link,1,10,1,'Trade Goods','Herb',20,'',1,100,7,9,0 end
  return 'Fixture','item:'..id,1,10,1,'Trade Goods','',1,'',1,100,classes[id] or 7,0,0
 end
 c.C_Item.GetDetailedItemLevelInfo=function()return 10,nil,10 end
@@ -47,6 +48,37 @@ end
 Load(REPO..'TwichUI_Workshop/Junk.lua')
 local J=W.Junk
 assert(J.Events()==0 and #timers==0 and calls==0,'off by default must do no work')
+local herb=2447
+bags={Item(herb)};prices[herb]=50
+enabled=true;J.Start();Flush()
+assert(not assignments[herb] and calls==0,'master switch alone must not mark herbs')
+c.TwichUIDB.ui.workshopJunk={materials=true}
+J.Start();Flush()
+assert(not assignments[herb] and calls==0,'a saved legacy Materials switch must not mark herbs')
+local function AddVendorRule(kind)
+ local rows=L.JunkRules()
+ local rule=L.NewJunkRule('Vendor '..kind)
+ rule.on=true
+ rule.tree.children={{type='kind',value=kind},{type='vendor',value=true}}
+ assert(L.SaveJunkRule(#rows+1,rule,rows))
+ return #rows+1,rule
+end
+local materialIndex,materialRule=AddVendorRule('materials')
+Flush()
+assert(assignments[herb]=='junk','a player-created Materials rule can still mark')
+assert(L.SetJunkRule(materialIndex,'on',false))
+-- The earlier mark applies account-wide even while the herb is banked or its item data is unavailable.
+bags={};assignments[99]='junk';assignments[98]='my-category';Flush()
+assert(not assignments[herb] and not R.EllesmereJunk.Owned(herb),'disabling the last rule must clear an owned mark without a carried copy')
+assert(assignments[99]=='junk' and assignments[98]=='my-category','rule cleanup must preserve manual Junk and custom categories')
+assert(L.SaveJunkRule(materialIndex,materialRule,L.JunkRules()));bags={Item(herb)};Flush()
+assert(assignments[herb]=='junk','re-enabling the rule can mark the herb again')
+assert(L.RemoveJunkRule(materialIndex));bags={Item(herb,{isLocked=true})};Flush()
+assert(not assignments[herb],'removing the last rule must clear an owned mark while a copy is locked')
+c.TwichUIDB.ui.workshopJunk=nil
+local materials=AddVendorRule('materials')
+local gear=AddVendorRule('gear')
+calls,repaints=0,0
 bags={Item(101),Item(102),Item(103),Item(104,{quest=true}),Item(105,{isLocked=true}),Item(106),Item(107)}
 prices[101]=50;prices[102]=500;prices[103]=50;prices[106]=50;prices[107]=50
 des[103]={state='ok',expectedGross=1000,value=1000}
@@ -86,16 +118,16 @@ assert(L.SetJunkIgnored(201,true));Flush()
 assert(not assignments[201] and not assignments[211527], 'ignored and Cozy Sleeping Bag must never be marked')
 assert(not assignments[202] and not assignments[203] and not assignments[204], 'recipes, consumables and other types default off')
 assert(assignments[205]=='junk','gear remains eligible')
-assert(L.SetJunkFilter('recipes',true));Flush();assert(assignments[202]=='junk')
-assert(L.SetJunkFilter('other',true));Flush();assert(assignments[204]=='junk' and not assignments[211527])
-assert(L.SetJunkFilter('consumables',true));Flush();assert(assignments[203]=='junk')
+AddVendorRule('recipes');Flush();assert(assignments[202]=='junk')
+AddVendorRule('other');Flush();assert(assignments[204]=='junk' and not assignments[211527])
+AddVendorRule('consumables');Flush();assert(assignments[203]=='junk')
 assert(L.SetJunkIgnored(201,false));Flush();assert(assignments[201]=='junk')
 bags={Item(206),Item(207),Item(208)};classes[206]=12;classes[207]=13;classes[208]=2
-assert(L.SetJunkFilter('gear',false));Flush()
+assert(L.SetJunkRule(gear,'on',false));Flush()
 assert(not assignments[206] and not assignments[207] and not assignments[208],'quest classes, keys and disabled gear protected')
 -- A settings edit during a yielded inventory scan invalidates the old candidate job.
 bags={};for i=1,80 do bags[i]=Item(209)end
 J.Request();local q=timers;timers={};for _,fn in ipairs(q) do fn() end
 assert(L.SetJunkIgnored(209,true));Flush();assert(not assignments[209],'ignore cancels stale slices')
-assert(L.SetJunkFilter('materials',false));bags={Item(210)};J.Request();Flush();assert(not assignments[210])
+assert(L.SetJunkRule(materials,'on',false));bags={Item(210)};J.Request();Flush();assert(not assignments[210])
 print('PASSED Workshop junk: actual sale policy, adapter, all-copy veto, opt-in, categories, manual unmark, combat, lifecycle and stale slices')
