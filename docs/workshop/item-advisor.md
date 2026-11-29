@@ -31,8 +31,8 @@ rule permits marking. Rule edits persist the same bounded version-2 rows (rows m
 every copy. Now `Workshop recommends Vendor` is an ordinary condition (true or false). Rules saved before this (no `free`
 mark) are still judged as "Vendor, and the rule" (`JunkTree.Effective`), the builder shows that as a real first
 condition, and saving makes the rule `free`. New rules and the examples are free; the examples include the Vendor
-condition. The costly Advisor read happens only when an enabled rule depends on it (`JunkNeedsAdvisor`). The per-type
-switches used before the first edit still require Vendor advice.
+condition. The costly Advisor read happens only when an enabled rule depends on it (`JunkNeedsAdvisor`). The remaining legacy
+type switches used before the first edit still require Vendor advice.
 
 **New conditions and where their facts come from** (none read from a Forever client yet): Armor type (cloth, leather,
 mail, plate, shield from the item subclass; other items are "none"), Mage scroll (a consumable whose name starts "Scroll: ", the undeciphered mage scrolls; evidence is one sample item, 211853 "Scroll: VOCE WELL", plus the guides' "Scroll of ..." naming for deciphered ones), Profession tool (misc tool weapons, fishing poles,
@@ -68,8 +68,10 @@ this session, and EllesmereUI must not have it filed in a category of its own. M
 earlier step.
 
 Templates (poor gear, uncommon-or-lower non-upgrades, materials, common recipes,
-and custom) start disabled for review. Legacy type switches are enabled only if
-explicitly saved on. Turning on the master switch alone enables no rules. Rule edits persist a bounded version-2
+and custom) start disabled for review. The built-in legacy Materials rule has been retired, including its old switch and
+unmodified copies in saved rule lists. Players can choose Materials in the rule builder or start from the Vendor materials example.
+The remaining legacy type switches are enabled only if explicitly saved on. Turning on the master switch alone enables no rules.
+Rule edits persist a bounded version-2
 extension (version-1 flat rules read safely without writes, converted on Save); malformed or newer rules refuse marking and edits. Only automatically owned marks are reconciled; player marks are retained. Older versions refuse this extension rather than guessing at new
 trees. The standalone settings page loads without Workshop. Its explicit Load
 Item Advisor action enables/loads the experimental dependency without opening a
