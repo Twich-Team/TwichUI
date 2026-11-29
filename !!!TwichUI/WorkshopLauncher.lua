@@ -196,7 +196,7 @@ function L.SetVendorJunkEnabled(on)
     return true
 end
 -- Profile-local filters and account-wide protections, without loading Workshop.
-local JUNK_DEFAULTS = {gear=true, materials=true, recipes=false, consumables=false, other=false}
+local JUNK_TYPES = {gear=true, materials=true, recipes=true, consumables=true, other=true}
 local JUNK_CLASS = {[0]="consumables", [2]="gear", [4]="gear", [5]="materials", [7]="materials", [9]="recipes"}
 local function JunkID(id)
     return not (issecretvalue and issecretvalue(id)) and type(id)=="number" and id==id
@@ -213,15 +213,13 @@ local function JunkConfig(write)
 end
 function L.JunkFilter(key)
     local cfg=JunkConfig()
-    local value=cfg and cfg[key]
-    if type(value)=="boolean" then return value end
-    return JUNK_DEFAULTS[key]==true
+    return cfg~=nil and JUNK_TYPES[key]==true and cfg[key]==true
 end
 local function JunkChanged()
     if R.Workshop and R.Workshop.Junk then R.Workshop.Junk.Start() end
 end
 function L.SetJunkFilter(key,on)
-    if JUNK_DEFAULTS[key]==nil or type(on)~="boolean" then return false end
+    if not JUNK_TYPES[key] or type(on)~="boolean" then return false end
     local cfg=JunkConfig(true);if not cfg then return false end
     cfg[key]=on;JunkChanged();return true
 end

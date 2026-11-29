@@ -108,6 +108,7 @@ local function Client()
     Load(ROOT..'modules/EllesmereJunk.lua')
     s.begin();s.drain();assert(B.Status().prepared_version==1 and #s.loads==0)
     c.TwichUIDB.ui.workshopVendorJunk=true
+    assert(R.WorkshopLauncher.SetJunkFilter('materials',true))
     Load(REPO..'TwichUI_Workshop/Junk.lua')
     s.Junk=W.Junk;s.cm=cm
     s.drain()

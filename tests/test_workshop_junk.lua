@@ -32,6 +32,7 @@ c.C_Container={GetContainerNumSlots=function()return #bags end,GetContainerItemI
  GetContainerItemQuestInfo=function(_,slot)return {isQuestItem=bags[slot].quest==true}end}
 c.C_Item.GetItemInfo=function(link)
  local id=tonumber(link:match('item:(%d+)'))
+ if id==2447 then return 'Peacebloom',link,1,10,1,'Trade Goods','Herb',20,'',1,100,7,9,0 end
  return 'Fixture','item:'..id,1,10,1,'Trade Goods','',1,'',1,100,classes[id] or 7,0,0
 end
 c.C_Item.GetDetailedItemLevelInfo=function()return 10,nil,10 end
@@ -47,6 +48,25 @@ end
 Load(REPO..'TwichUI_Workshop/Junk.lua')
 local J=W.Junk
 assert(J.Events()==0 and #timers==0 and calls==0,'off by default must do no work')
+local herb=2447
+bags={Item(herb)};prices[herb]=50
+enabled=true;J.Start();Flush()
+assert(not assignments[herb] and calls==0,'master switch alone must not mark herbs')
+assert(L.SetJunkFilter('materials',true));Flush()
+assert(assignments[herb]=='junk','an explicitly enabled legacy Materials rule still works')
+local rows=L.JunkRules()
+assert(L.SetJunkRule(2,'on',false))
+-- The earlier mark applies account-wide even while the herb is banked or its item data is unavailable.
+bags={};assignments[99]='junk';assignments[98]='my-category';Flush()
+assert(not assignments[herb] and not R.EllesmereJunk.Owned(herb),'disabling the last rule must clear an owned mark without a carried copy')
+assert(assignments[99]=='junk' and assignments[98]=='my-category','rule cleanup must preserve manual Junk and custom categories')
+assert(L.SaveJunkRule(2,rows[2],L.JunkRules()));bags={Item(herb)};Flush()
+assert(assignments[herb]=='junk','re-enabling the rule can mark the herb again')
+assert(L.RemoveJunkRule(2));bags={Item(herb,{isLocked=true})};Flush()
+assert(not assignments[herb],'removing the last rule must clear an owned mark while a copy is locked')
+c.TwichUIDB.ui.workshopJunk=nil
+assert(L.SetJunkFilter('materials',true) and L.SetJunkFilter('gear',true))
+calls,repaints=0,0
 bags={Item(101),Item(102),Item(103),Item(104,{quest=true}),Item(105,{isLocked=true}),Item(106),Item(107)}
 prices[101]=50;prices[102]=500;prices[103]=50;prices[106]=50;prices[107]=50
 des[103]={state='ok',expectedGross=1000,value=1000}

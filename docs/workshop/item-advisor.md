@@ -68,8 +68,8 @@ this session, and EllesmereUI must not have it filed in a category of its own. M
 earlier step.
 
 Templates (poor gear, uncommon-or-lower non-upgrades, materials, common recipes,
-and custom) start disabled for review. Existing type switches become equivalent
-rules without resetting preferences. Rule edits persist a bounded version-2
+and custom) start disabled for review. Legacy type switches are enabled only if
+explicitly saved on. Turning on the master switch alone enables no rules. Rule edits persist a bounded version-2
 extension (version-1 flat rules read safely without writes, converted on Save); malformed or newer rules refuse marking and edits. Only automatically owned marks are reconciled; player marks are retained. Older versions refuse this extension rather than guessing at new
 trees. The standalone settings page loads without Workshop. Its explicit Load
 Item Advisor action enables/loads the experimental dependency without opening a
@@ -105,7 +105,9 @@ an account-wide bounded `workshopJunkOwned` map. Player assignment/unassignment
 hooks relinquish ownership, including an explicit assignment to the same Junk
 category. Manual junk, Keep/custom categories and manual unmarking remain under
 player control. A final rule failure clears only an owned mark through EllesmereUI's
-`UnassignItem`; another independently matching rule keeps the mark. Pending evidence
+`UnassignItem`; another independently matching rule keeps the mark. While junk marking
+is active, disabling or deleting the last enabled rule clears all owned assignments,
+including items outside the carried bags. Pending evidence
 retains the assignment while withholding sale eligibility, avoiding mark/unmark
 flicker. Reloaded owned marks also await revalidation; disabling Workshop retains
 the assignment but withholds its automatic sale eligibility. Player-owned marks
