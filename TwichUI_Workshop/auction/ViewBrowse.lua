@@ -30,6 +30,14 @@ local function LiveInfo(row)
             end
         end
     end
+    if row.itemKey then
+        local level=W.Int(W.Plain(row.itemKey.itemLevel),1,W.MAX_ID)
+        if level then info.itemLevel=level end
+        if C_AuctionHouse and C_AuctionHouse.GetItemKeyRequiredLevel then
+            local ok,value=pcall(C_AuctionHouse.GetItemKeyRequiredLevel,row.itemKey)
+            if ok then info.requiredLevel=W.Int(W.Plain(value),0,W.MAX_ID) end
+        end
+    end
     return info
 end
 local function SavedMarket(p)
@@ -42,7 +50,9 @@ end
 local function Options(p)
     return {market=p.market,query=p.query,category=p.category,quality=p.quality,exact=p.exact,
         auctionable=p.auctionable,nativeCategory=p.nativeByID and p.nativeByID[p.category],
-        item=p.forceItem,sort=p.sort=="Name" and "Name" or "Price",reverse=p.sort=="PriceDesc"}
+        item=p.forceItem,sort=p.sort:gsub("Desc$",""),reverse=p.sort:match("Desc$")~=nil,
+        minrequiredLevel=p.minrequiredLevel,maxrequiredLevel=p.maxrequiredLevel,
+        minitemLevel=p.minitemLevel,maxitemLevel=p.maxitemLevel}
 end
 local function DetailRows(d, facts)
     local rows = W.Facts.Rows(facts, UI.Money)
@@ -239,7 +249,7 @@ local function Filter(p, name, value)
     Start(p, true)
 end
 function V.Filter(name, value)
-    if page and ({category=true,quality=true,exact=true,auctionable=true,sort=true})[name] then Filter(page,name,value) end
+    if page and ({category=true,quality=true,exact=true,auctionable=true,sort=true,minrequiredLevel=true,maxrequiredLevel=true,minitemLevel=true,maxitemLevel=true})[name] then Filter(page,name,value) end
 end
 function V.Search(query)
     if not page then return end
@@ -275,6 +285,7 @@ function A.OpenBrowse(item, qty, opt)
     end
     page.researchMarketKey=opt and opt.market or nil
     page.forceItem = item
+    for key,box in pairs(page.levelInputs) do page[key]=nil;box:SetText("") end
     page.category, page.quality, page.exact, page.auctionable = "all", -1, false, false
     page.categoryDrop:Refresh(); page.qualityDrop:Refresh()
     V.Search(tostring(item))
@@ -328,7 +339,7 @@ local function MakeRow(parent)
         self.unit:SetText(Money(data.unit)); self.total:SetText(data.source=="live" and
             (data.total and Money(data.total) or data.bid and ("Bid "..Money(data.bid)) or "—") or
             data.estimate and ("~" .. UI.Money(data.estimate)) or "—")
-        self.sub:SetText((data.source=="live" and "Live experimental · " or "Stored · ") .. (data.info.category or "Metadata unavailable") .. (data.source=="live" and (data.commodity and " · available at this price" or data.priceEach and " · price per item" or data.total and " · exact listing total" or data.bid and " · bid only" or " · grouped minimum") or data.at and (" · " .. UI.Ago(data.at)) or " · no saved price"))
+        self.sub:SetText((data.source=="live" and "Live experimental · " or "Stored · ") .. (data.info.category or "Metadata unavailable") .. " · Req " .. tostring(data.info.requiredLevel or "?") .. " · iLvl " .. tostring(data.info.itemLevel or "?") .. (data.source=="live" and (data.commodity and " · available at this price" or data.priceEach and " · price per item" or data.total and " · exact listing total" or data.bid and " · bid only" or " · grouped minimum") or data.at and (" · " .. UI.Ago(data.at)) or " · no saved price"))
         self:SetSelected(not browse and page.selected == Key(data))
     end
     -- UI.Hover owns the mouse scripts. Attaching the tooltip through its
@@ -435,7 +446,7 @@ local function Build(p)
     p.categoryDrop:SetPoint("LEFT",p.search,"RIGHT",10,0)
     p.qualityDrop = A.Dropdown(p, 160, function() return D.QUALITIES end, function() return p.quality end, function(v) Filter(p,"quality",v) end)
     p.qualityDrop:SetPoint("LEFT",p.categoryDrop,"RIGHT",10,0)
-    p.sortDrop=A.Dropdown(p,146,function() return {{"Price","Lowest price"},{"PriceDesc","Highest price"},{"Name","Item name"}} end,
+    p.sortDrop=A.Dropdown(p,146,function() return {{"Price","Lowest price"},{"PriceDesc","Highest price"},{"Name","Item name"},{"requiredLevel","Required level ↑"},{"requiredLevelDesc","Required level ↓"},{"itemLevel","Item level ↑"},{"itemLevelDesc","Item level ↓"}} end,
         function() return p.sort end,function(v) Filter(p,"sort",v) end)
     p.sortDrop:SetPoint("LEFT",p.qualityDrop,"RIGHT",10,0)
     p.submit = UI.Button(p,"Search Saved Data",164,"primary",function()
@@ -501,7 +512,7 @@ local function Build(p)
         return r
     end
     p.categoryList=UI.List(filters,42,CategoryRow,360,false)
-    p.categoryList.box:SetPoint("TOPLEFT",6,-36);p.categoryList.box:SetPoint("BOTTOMRIGHT",-6,184)
+    p.categoryList.box:SetPoint("TOPLEFT",6,-36);p.categoryList.box:SetPoint("BOTTOMRIGHT",-6,324)
     Refresh=function()
         local rows={}
         if p.nativeReady then rows[1]={key="all",name="All Categories",depth=0} end
@@ -518,6 +529,28 @@ local function Build(p)
     p.RefreshCategories=Refresh
     Refresh()
     UI.Tip(filters,"Category hierarchy","Uses the loaded Forever category tree and native filters. Before native category data is available, saved research offers broad item groups. Native categories become available after a normal auctioneer visit.")
+    p.levelInputs={}
+    for i,field in ipairs({"requiredLevel","itemLevel"}) do
+        local y=310-(i-1)*64
+        local label=A.Text(filters,field=="requiredLevel" and "Required level · min / max" or "Item level · min / max",11,12,-1,-12,UI.K.textDim)
+        label:ClearAllPoints();label:SetPoint("BOTTOMLEFT",12,y)
+        for j,prefix in ipairs({"min","max"}) do
+            local key=prefix..field
+            local box=UI.L.EditBox(filters,92,28);UI.CL.Dress(box,"field")
+            box:SetPoint("BOTTOMLEFT",12+(j-1)*102,y-30);box:SetMaxLetters(6);box:SetNumeric(true)
+            p.levelInputs[key]=box
+            UI.Tip(box,"Level filters","Blank bounds allow any level. Unknown levels are excluded when a bound is set. Item level filters and level sorting apply to loaded live results; use More results for partial searches.")
+            box:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+            local function Apply(self)
+                local text=self:GetText()
+                local value=text~="" and W.Int(tonumber(text),0,W.MAX_ID) or nil
+                if text~="" and not value then A.Note("Enter a whole level or leave blank.");return end
+                Filter(p,key,value)
+            end
+            box:SetScript("OnTextChanged",Apply)
+            box:SetScript("OnEnterPressed",function(self) self:ClearFocus();if A.Live() then SubmitLive(p) else V.Search(p.search:GetText()) end end)
+        end
+    end
     p.qualityButtons={}
     p.exactButton=UI.Segment(filters,"Exact name only",194,function() Filter(p,"exact",not p.exact); p.exactButton:SetOn(p.exact) end)
     p.exactButton:SetPoint("BOTTOMLEFT",12,146)
@@ -525,6 +558,7 @@ local function Build(p)
     p.tradeButton:SetPoint("BOTTOMLEFT",12,112)
     UI.Tip(p.tradeButton,"Tradeable item types","Filters known unbound/BoE/BoU base types. This is not proof that an owned copy can currently be auctioned. Unknown binding metadata is excluded.")
     p.reset=UI.Button(filters,"Reset Filters",194,"secondary",function()
+        for key,box in pairs(p.levelInputs) do p[key]=nil;box:SetText("") end
         p.category,p.quality,p.exact,p.auctionable,p.forceItem,p.sort="all",-1,false,false,nil,"Price"
         p.exactButton:SetOn(false); p.tradeButton:SetOn(false);p.categoryList:Layout()
         p.categoryDrop:Refresh(); p.qualityDrop:Refresh();p.sortDrop:Refresh()
@@ -581,9 +615,15 @@ local function Build(p)
     end)
 end
 SubmitLive=function(p)
+    for _,field in ipairs({"requiredLevel","itemLevel"}) do
+        if p["min"..field] and p["max"..field] and p["min"..field]>p["max"..field] then
+            A.Note("Minimum level must not exceed maximum level.");return false
+        end
+    end
     local node=p.nativeByID and p.nativeByID[p.category]
     local query,reason=W.AuctionReads.BrowseQuery({text=p.search:GetText(),category=node,quality=p.quality,exact=p.exact,
-        sort=p.sort=="Name" and "Name" or "Price",reverse=p.sort=="PriceDesc"})
+        sort=p.sort=="Name" and "Name" or "Price",reverse=p.sort=="PriceDesc",
+        minLevel=p.minrequiredLevel,maxLevel=p.maxrequiredLevel})
     if not query then A.Note(reason);return false end
     if p.job and p.job.Cancel then p.job:Cancel() end
     p.token=p.token+1;p.job=nil;p.rows={};p.liveMode=true;p.researchSaved=false;p.liveSnapshot=nil;p.detail.cached=nil;p.inspecting=false
@@ -635,6 +675,14 @@ local function PriceColumns(p, browse)
     p.qtyHead:ClearAllPoints();p.qtyHead:SetPoint("TOPRIGHT",-246+shift,-14-(p.headerOffset or 0))
     p.unitHead:ClearAllPoints();p.unitHead:SetPoint("TOPRIGHT",-138+shift,-14-(p.headerOffset or 0))
 end
+local function ProjectLive(p)
+    p.rows={}
+    local opt=Options(p)
+    for _,row in ipairs(p.liveRows or {}) do
+        if D.LevelMatches(row,opt) then p.rows[#p.rows+1]=row end
+    end
+    if p.sort:find("Level",1,true) then table.sort(p.rows,function(a,b) return D.Less(a,b,opt) end) end
+end
 local function Render(p)
     -- Metadata events are needed in live mode too. Registration used to sit
     -- below that mode's early return, leaving names/icons unresolved forever.
@@ -683,11 +731,12 @@ local function Render(p)
         p.liveState:SetText("Live Auction House · experimental · " .. reads.state)
         if snap and snap~=p.liveSnapshot and (snap.kind=="browse" or snap.kind=="item" or snap.kind=="commodity") then
             local view=A.Capture(p.list,Key)
-            p.liveSnapshot=snap;p.rows={};p.liveKnown={};p.liveDirty=nil;p.detail.cached=nil
+            p.liveSnapshot=snap;p.rows={};p.liveRows={};p.liveKnown={};p.liveDirty=nil;p.detail.cached=nil
             for _,r in ipairs(snap.rows) do
                 local row={};for key,value in pairs(r) do row[key]=value end
-                row.info=LiveInfo(row);row.source="live";row.liveKind=snap.kind;p.rows[#p.rows+1]=row;p.liveKnown[row.item]=true
+                row.info=LiveInfo(row);row.source="live";row.liveKind=snap.kind;p.liveRows[#p.liveRows+1]=row;p.liveKnown[row.item]=true
             end
+            ProjectLive(p)
             local selected
             if snap.kind~="browse" then
                 for _,row in ipairs(p.rows) do if Key(row)==p.selected then selected=p.selected;break end end
@@ -698,7 +747,8 @@ local function Render(p)
             p.status:SetText(snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
             Detail(p);A.Restore(p.list,view,Key)
         elseif snap and p.liveDirty then
-            for _,row in ipairs(p.rows) do if p.liveDirty[row.item] then row.info=LiveInfo(row) end end
+            for _,row in ipairs(p.liveRows or {}) do if p.liveDirty[row.item] then row.info=LiveInfo(row) end end
+            ProjectLive(p);p.list:SetData(p.rows);
             A.PatchRows(p.list,p.liveDirty);p.liveDirty=nil;p.detail.cached=nil;Detail(p)
         elseif not snap and reads.state~="loading" then
             p.rows={};p.liveKnown=nil;p.list:SetData({},"Live search: "..reads.state..". Click Search to request results.")
@@ -707,6 +757,7 @@ local function Render(p)
         if snap then
             p.status:SetText(not reads.Fresh(snap) and "Last search results · refresh to check current availability"
                 or snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
+            if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
             Detail(p) -- freshness changes also update review controls without clearing rows
         end
         return
@@ -738,6 +789,7 @@ local function Release(p)
     if p.job and p.job.Cancel then p.job:Cancel() end
     p.catalog,p.known,p.dirty,p.refilter=nil,nil,nil,nil
     p.returnBrowse,p.showBrowseCache=nil,nil
+    p.liveRows=nil
     p.liveKnown,p.liveDirty,p.liveRequested=nil,nil,nil
     p.token=p.token+1; p.job,p.rows,p.market,p.stamp,p.pendingView=nil,nil,nil,nil,nil
     p.list:SetData({}); p:UnregisterAllEvents(); p.listening=false
