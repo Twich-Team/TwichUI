@@ -144,10 +144,17 @@ function M.Matches(row, filters, mode, party)
             -- Unknown party composition leaves manual filters useful.
             if party and party.known then
                 local match = false
-                for _, role in ipairs(ROLES) do if row.roles[role] and (party.openings[role] or 0) > 0 then match = true break end end
+                for _, role in ipairs(ROLES) do if (not Any(f.roles) or f.roles[role]) and row.roles[role] and (party.openings[role] or 0) > 0 then match = true break end end
                 if not match then return false end
             end
-        elseif not SelectedRole(row.openings, f.roles, true) then return false end
+        else
+            local advertised = party and party.advertised or {}
+            local match = false
+            for _, role in ipairs(ROLES) do
+                if advertised[role] and (not Any(f.roles) or f.roles[role]) and (row.openings[role] or 0) > 0 then match = true end
+            end
+            if not match then return false end
+        end
     end
     if mode == "players" then
         if Any(f.classes) and not f.classes[row.class] then return false end

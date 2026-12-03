@@ -19,7 +19,10 @@ assert(not M.Matches(a,filters,"groups"), "group filter uses remaining role, not
 filters.roles = { HEALER=true }
 assert(M.Matches(a,filters,"groups"))
 filters.needsRole = true
-assert(M.Matches(a,filters,"groups"), "needs my role uses selected roles")
+assert(not M.Matches(a,filters,"groups"), "missing advertised roles cannot match")
+assert(M.Matches(a,filters,"groups",{advertised={HEALER=true}}))
+assert(not M.Matches(a,filters,"groups",{advertised={TANK=true}}))
+assert(not M.Matches(b,filters,"players",{known=true,openings={DAMAGER=1}}), "same role must match both constraints")
 assert(M.Matches(b,filters,"players",{known=true,openings={HEALER=1,DAMAGER=0}}))
 assert(not M.Matches(b,filters,"players",{known=true,openings={HEALER=0,DAMAGER=0,TANK=1}}))
 assert(M.Matches(b,filters,"players",{known=false,reason="Unknown"}), "manual roles remain usable without party composition")

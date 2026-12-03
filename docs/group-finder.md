@@ -4,7 +4,7 @@ TwichUI's five-player dungeon browser uses Forever's native listings. **Find a g
 
 ## Verified source contract
 
-Source inspection used Gethe's `wow-ui-source` `forever` checkout at `bebcb6bf309cf41b41bd74f8ca651e6a105b2676` (Forever `1.60.1.70938`). This is source-backed behavior, **not real-client-tested**. Simulator FrameXML is the older pinned `1.60.1.70532` source.
+Source inspection used Gethe's `wow-ui-source` `forever` checkout at `d9c22e32cb240afb82bb2ecefbb78ef935333f59` (Forever `build 71139`). This is source-backed behavior, **not real-client-tested**. Simulator FrameXML is the older pinned `1.60.1.70532` source.
 
 | Contract | Source and implication |
 | --- | --- |
@@ -13,8 +13,12 @@ Source inspection used Gethe's `wow-ui-source` `forever` checkout at `bebcb6bf30
 | Openings versus advertised roles | Group counts use `TANK_REMAINING`, `HEALER_REMAINING`, `DAMAGER_REMAINING`. Solo player info exposes `lfgRoles.tank`, `.healer`, `.dps`. These answer different questions and are filtered separately. |
 | Player detail | Generated `LfgSearchResultPlayerInfo` supplies nullable name, level, area and spec; class, assigned role, advertised roles, leader flag. Missing or restricted values cannot be assumed usable. |
 | Location | `qol/GroupFinderZones.lua` reads leader info first, then member 1 only if that member is the leader. `Nearby` compares public reported zone names against the player's current zone/subzone names. Matching areas do not establish the same layer or phase. |
-| Results and events | `GetSearchResults()` returns total count and IDs. `LFG_LIST_SEARCH_RESULTS_RECEIVED` has no query ID; `LFG_LIST_SEARCH_FAILED` has an optional reason; `LFG_LIST_SEARCH_RESULT_UPDATED` provides result ID. Thus server events cannot prove ownership when another addon makes a concurrent request. |
+| Results and events | Native Browse and TwichUI use the ID array from `GetFilteredSearchResults()`. The generated API names that array `filteredResults` and names the array from `GetSearchResults()` simply `results`. Both expose `totalResultsFound`. Array sizes and the final local match count can differ. None establishes complete server coverage. `LFG_LIST_SEARCH_RESULTS_RECEIVED` has no query ID; `LFG_LIST_SEARCH_FAILED` has an optional reason; `LFG_LIST_SEARCH_RESULT_UPDATED` provides result ID. Thus server events cannot prove ownership when another addon makes a concurrent request. |
 | Contact | Native Browse uses `ChatFrameUtil.SendTell(leaderName)` to open a whisper. A click must re-read the listing and match its identity before any contact. Invite additionally needs current party authority and space. |
+
+A returned listing must share an activity with the dispatched query. A foreign dispatch invalidates the snapshot. After a timeout, wait for a terminal event before a deliberate retry, or reload the UI. After observed overlapping requests, reload the UI before searching again. Even matching activities cannot identify a request. Rows only acquire a contact target on an explicit click. Disappearance, filtering and identity changes clear that target.
+
+**Needs my role** reads the public tank, healer and DPS flags from `C_LFGListRoles.GetRoles()`, as native Browse does. Named presets, tab and filter settings travel with own-settings backups. Results and contact markers live in memory.
 
 Dungeon choices are discovered from available category/activity data rather than a hard-coded list of dungeon IDs. Suggested activity-level ranges, where present, are distinct from recruit character-level bounds. Unavailable saved activity IDs cannot force an invalid query.
 
@@ -37,7 +41,10 @@ local function Read(fn, ...)
     if not ok then return nil end
     return Plain(value), Plain(other)
 end
-local total, ids = Read(C_LFGList.GetSearchResults)
+local rawTotal, rawIDs = Read(C_LFGList.GetSearchResults)
+local total, ids = Read(C_LFGList.GetFilteredSearchResults)
+print("Raw total / IDs", rawTotal, type(rawIDs) == "table" and #rawIDs)
+print("Browse total / IDs", total, type(ids) == "table" and #ids)
 local stats = { results=0, solo=0, multi=0, leader=0, level=0, area=0, spec=0, roles=0, guid=0 }
 if type(ids) == "table" then
     for _, rawID in ipairs(ids) do
@@ -108,7 +115,7 @@ The implementation uses the addon's existing CraftLook material sheets and Spect
 1. From a clean login with native finder unloaded, open Group Finder, enter TwichUI, close with Escape and reopen. Return with **Blizzard Browse**. Confirm creation, edit, delist and Who still work in the native view, and the opt-in zone setting continues to affect Blizzard rows.
 2. Click Refresh with two dungeons selected (including a Forever-added dungeon), compare coverage with native Browse, and verify no search occurs from typing, tab changes or the footer age timer. Retry after a failed search; last-good rows should remain but invalid entries must not be actionable.
 3. Verify groups filter remaining role slots and recruits filter advertised roles. Change party roles/leadership and fill the party; Fill missing roles and Invite must respond. Check unknown party roles leave manual filtering available.
-4. Select a recruit, delist or replace that listing, and attempt Whisper/Invite. Confirm stale or recycled results cannot target a different player. Whisper opens the game's input; Invite requires a deliberate click and current authority. Check session contact marks only appear for identities the client can establish.
+4. With an adjacent recruit visible, select a listing and observe it delist or be replaced. Inspect disabled Whisper and Invite controls without contacting anyone. Confirm stale or recycled results cannot target a different player. Whisper opens the game's input; Invite requires a deliberate click and current authority. Check session contact marks only appear for identities the client can establish.
 5. Save named presets in both modes, reload, load/remove them, and test a preset containing an unavailable activity. Verify custom player levels remain separate from suggested dungeon levels.
 6. Check scrolling, selected-row retention, long/localized names, the two filter rows, dropdown boundaries and buttons at default and smaller supported UI scales. Compare both modes to the supplied references using the real fonts and assets.
 7. Refresh in another LFG addon and native Browse during an in-flight TwichUI query. Confirm shared-result changes make stale selections safe; record that no server query ID exists.

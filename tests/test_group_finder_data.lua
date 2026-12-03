@@ -20,7 +20,8 @@ c.C_LFGList = {
     GetAvailableCategories = function() return { 2, SECRET } end,
     GetAvailableActivities = function() return { 10, 11, 12, 20 } end,
     GetActivityInfoTable = function(id) return activities[id] end,
-    GetSearchResults = function() return 2, { 1, 2 } end,
+    GetSearchResults = function() return 10, {} end,
+    GetFilteredSearchResults = function() return 10, { 1, 2 } end,
     GetSearchResultInfo = function(id) return results[id] end,
     GetSearchResultLeaderInfo = function(id) return players[id] end,
     GetSearchResultPlayerInfo = function(id, index) return index == 1 and players[id] or nil end,
@@ -103,7 +104,12 @@ c.UnitIsGroupLeader = function() return true end
 c.UnitIsGroupAssistant = function() return false end
 local party = D.Party()
 assert(party.known and party.canInvite and party.count == 4 and party.openings.HEALER == 1)
+c.C_LFGListRoles = {GetRoles=function() return {healer=true, tank=SECRET} end}
+assert(D.Party().advertised.HEALER and not D.Party().advertised.TANK)
 roles.party1 = "NONE"
+c.GetNumGroupMembers = function() return 5 end
+assert(D.Party().reason == "Party full" and not D.Party().canInvite)
+c.GetNumGroupMembers = function() return 4 end
 assert(not D.Party().known and D.Party().reason, "unknown role explains unavailable party refinement")
 c.UnitIsGroupLeader = function() return false end
 assert(not D.Party().canInvite, "party member cannot invite")

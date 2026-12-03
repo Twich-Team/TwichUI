@@ -131,7 +131,7 @@ function D.Read(id)
 end
 
 function D.Results()
-    local fn = C_LFGList and C_LFGList.GetSearchResults
+    local fn = C_LFGList and C_LFGList.GetFilteredSearchResults
     if type(fn) ~= "function" then return nil, "Search results are unavailable." end
     local ok, _, values = pcall(fn)
     if not ok or not Table(values) then return nil, "Search results could not be read." end
@@ -147,17 +147,24 @@ function D.Party()
     local groupedValue, raidValue, combatValue = D.Call(IsInGroup), D.Call(IsInRaid), D.Call(InCombatLockdown)
     local grouped = groupedValue == true
     local raid = raidValue == true
-    local count = grouped and Number(D.Call(GetNumGroupMembers), 1, 40) or 1
+    local count = 1
+    if grouped then count = Number(D.Call(GetNumGroupMembers), 1, 40) end
     local authority = not grouped or D.Call(UnitIsGroupLeader, "player") == true or D.Call(UnitIsGroupAssistant, "player") == true
     local canInvite = (groupedValue == true or groupedValue == false) and raidValue == false and combatValue == false
         and count ~= nil and count < 5 and authority
-    local party = { known = false, count = count, openings = {}, canInvite = canInvite }
+    local flags = Table(D.Call(C_LFGListRoles and C_LFGListRoles.GetRoles))
+    local advertised = {}
+    for role, key in pairs(FLAGS) do
+        if flags and D.Plain(flags[key]) == true then advertised[role] = true end
+    end
+    local party = { advertised = advertised, known = false, count = count, openings = {}, canInvite = canInvite }
     if (groupedValue ~= true and groupedValue ~= false) or (raidValue ~= true and raidValue ~= false) then
         party.count = nil
         party.reason = "Party composition is unavailable. Manual role filters remain usable."
         return party
     end
     if raid or not count or count > 5 then party.reason = "Party roles unavailable outside a five-player party." return party end
+    if count == 5 then party.known, party.reason = true, "Party full"; return party end
     local filled = { TANK = 0, HEALER = 0, DAMAGER = 0 }
     for i = 1, count do
         local unit = i == 1 and "player" or "party" .. (i - 1)

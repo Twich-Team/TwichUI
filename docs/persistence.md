@@ -30,7 +30,7 @@ as a table and never from a walk of the saved variables. Your own backups keep t
 ## Backups of TwichUI's own settings
 
 A backup (`setup/Restore.lua`) holds `own = { schema, made, addon, keys }`: copies of the `TwichUIDB` keys that are
-settings. `RS.OWN_KEYS`: `modules`, `ui`, `gear`, `shareTransport`, `profiles`, `profileKeys`, `profileState`;
+settings. `RS.OWN_KEYS`: `modules`, `ui`, `gear`, `groupFinder`, `shareTransport`, `profiles`, `profileKeys`, `profileState`;
 `RS.OWN_SETUP` (inside `setup`): `selection`, `recommend`, `trusted`, `twichui`. That is every setting, including the
 switches that act for you, places and the profile choices. Everything else is a record or a copy, not a setting, and
 is listed in `RS.OWN_LEFT_OUT` with its reason: `pins` (a restore never removes a pin), `npcs` (nor an NPC), `guildLoc` (a restore never changes whether your position is shared), `layouts` (a layout install's record), `storedData`, `whisperProbe`,

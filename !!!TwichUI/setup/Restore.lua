@@ -41,7 +41,7 @@ end
 -- restore must never remove or bring back (RS.OWN_LEFT_OUT, each with its reason). A test checks that every key
 -- TwichUI saves is in one list or the other, so a key added later has to be placed.
 ---------------------------------------------------------------------------
-RS.OWN_KEYS = { "modules", "ui", "gear", "shareTransport", "profiles", "profileKeys", "profileState" }
+RS.OWN_KEYS = { "modules", "ui", "gear", "groupFinder", "shareTransport", "profiles", "profileKeys", "profileState" }
 RS.OWN_SETUP = { "selection", "recommend", "trusted", "twichui" }   -- the parts of TwichUIDB.setup that are choices
 RS.OWN_LEFT_OUT = {
     workshopJunkIgnore = "Account-wide Never mark item protections stay in place across backup restores and are never exported",
@@ -397,7 +397,10 @@ function RS.ApplyOwnAtLoad(db)
     } or nil
 
     if undo then rdb.ownUndo = undo end
-    for _, k in ipairs(RS.OWN_KEYS) do db[k] = new[k] end
+    for _, k in ipairs(RS.OWN_KEYS) do
+        -- Older backups predate finder settings. Keep any presets saved since.
+        if undoing or k ~= "groupFinder" or new[k] ~= nil then db[k] = new[k] end
+    end
     if type(db.setup) ~= "table" then db.setup = {} end
     for _, k in ipairs(RS.OWN_SETUP) do db.setup[k] = newSetup[k] end
     -- The backup's schema: an older one is upgraded by the steps that follow, as any older saved file is. They are

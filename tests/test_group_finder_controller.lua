@@ -23,7 +23,7 @@ c.C_LFGList = {
     GetAvailableCategories=function() return {2} end,
     GetAvailableActivities=function() return {101,102} end,
     GetActivityInfoTable=function(id) return {fullName=id==101 and "Blackrock Depths" or "Scholomance",categoryID=2,maxNumPlayers=5,useDungeonRoleExpectations=true} end,
-    GetSearchResults=function() return #ids, ids end,
+    GetFilteredSearchResults=function() return #ids, ids end,
     GetSearchResultInfo=function(id) return info[id] end,
     GetSearchResultLeaderInfo=function() return member end,
     GetSearchResultPlayerInfo=function() return member end,
@@ -47,6 +47,8 @@ assert(GF.Refresh() and searches==1 and GF.state=="searching")
 assert(not GF.Refresh() and searches==1, "no duplicate in-flight request")
 assert(not GF.CanContact("whisper"), "no actions during search")
 c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+assert(GF.selected == nil)
+GF.Select(11)
 assert(GF.state=="ready" and #GF.rows==1 and GF.selected.id==11)
 assert(not GF.queryDirty and GF.GetStatus()=="Updated <1m ago")
 assert(GF.CanContact("whisper") and GF.Contact("whisper") and whispers==1)
@@ -60,8 +62,9 @@ GF.ChangeFilter("search","no matching name")
 assert(#GF.rows==0 and #GF.snapshot==2)
 GF.ChangeFilter("search","")
 GF.SetMode("players")
+GF.Select(12)
 assert(#GF.rows==1 and GF.selected.id==12 and GF.CanContact("invite"))
-assert(GF.Contact("invite") and invites==1 and GF.selected.contacted=="Invited")
+assert(GF.Contact("invite") and invites==1 and GF.selected.contacted=="Invite requested")
 local read, contactReads = GF.Data.Read, 0
 GF.Data.Read = function(id)
     contactReads = contactReads + 1
@@ -77,7 +80,8 @@ assert(#GF.rows==0, "recycled row removed until next query")
 info[12].partyGUID="Party-12"
 assert(GF.Refresh())
 c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
-assert(GF.selected and GF.selected.id==12)
+assert(GF.selected == nil, "returning ID requires a new click")
+GF.Select(12)
 info[12].isDelisted=secret
 assert(not GF.CanContact("invite"), "unknown validity cannot invite")
 info[12].isDelisted=false
@@ -102,16 +106,15 @@ assert(GF.state=="stale" and not GF.CanContact("invite"), "foreign search invali
 c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 assert(GF.state=="stale", "foreign completion never becomes ours")
 assert(GF.Refresh())
-c.C_LFGList.Search(2,0,0,nil,false,nil,{101,102})
-c.FireEvent("LFG_LIST_SEARCH_FAILED")
-assert(GF.state=="stale", "foreign failure cannot mutate our old snapshot")
-assert(GF.Refresh())
 c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 clock=clock+121; RunTickers()
 assert(GF.state=="stale" and not GF.CanContact("invite"))
 assert(GF.Refresh()); clock=clock+31; RunTickers()
 assert(GF.state=="failed" and #GF.rows==1, "timeout retains last good rows")
 
+assert(not GF.Refresh(), "retry cannot race a timed-out request")
+c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+assert(not GF.CanContact("invite"))
 -- Local activity choices describe a requested scope, never a completed search.
 assert(GF.Refresh()); c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 assert(not GF.queryDirty)
@@ -136,8 +139,15 @@ assert(GF.queryDirty and GF.lastSuccess==success, "failed query cannot clean the
 GF.SetActivities({},false)
 assert(not GF.queryDirty, "scope can match the last good query even while its results are gated")
 assert(GF.LoadPreset("Different scope") and GF.queryDirty)
+ids = {12}
 assert(GF.Refresh()); c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 assert(not GF.queryDirty)
+GF.Select(12)
+ids = {11,12}
+assert(GF.Refresh()); c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+assert(GF.state=="stale" and not GF.CanContact("invite"), "off-scope batch cannot replace the last good snapshot")
+ids = {12}
+assert(GF.Refresh()); c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 
 GF.SetActivities({},true)
 local beforeNone=searches
@@ -161,6 +171,8 @@ local presetCount=#GF.GetPresets()
 GF.ClearFilters()
 assert(GF.HiddenFilterCount()==0 and GF.filters.search=="" and next(GF.filters.roles)==nil and not GF.filters.needsRole)
 assert(not GF.filters.minLevel and not GF.filters.maxLevel and GF.filters.activities[102] and #GF.GetPresets()==presetCount)
+assert(not GF.selected)
+GF.Select(12)
 assert(#GF.rows==1 and GF.selected.id==12 and searches==beforeNone, "reset changes local view without fetching")
 
 -- Recent data can still be non-actionable for explicit native validity reasons.
@@ -197,6 +209,7 @@ c.C_PartyInfo.InviteUnit=function(name) inviteTarget=name end
 for _, name in ipairs({"Ezes Bubblydoom","Hellacute UwU","Cuarto Delibra","Murloc Fishgerald"}) do
     info[12].leaderName, member.name = name, name
     assert(GF.Refresh()); c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    assert(not GF.selected); GF.Select(12)
     assert(GF.CanContact("whisper") and GF.Contact("whisper") and whisperTarget==name, "native full-name whisper remains exact")
     assert(GF.CanContact("invite") and GF.Contact("invite") and inviteTarget==name, "native full-name invite remains exact")
 end
@@ -204,16 +217,24 @@ for _, name in ipairs({"", "   ", "Ezes\tBubblydoom", "Ezes\nBubblydoom", "Ezes\
     info[12].leaderName, member.name = name, name
     whisperTarget, inviteTarget = nil, nil
     assert(GF.Refresh()); c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    GF.Select(12)
     assert(not GF.CanContact("whisper") and not GF.Contact("whisper") and whisperTarget==nil, "empty/control/markup target cannot whisper")
     assert(not GF.CanContact("invite") and not GF.Contact("invite") and inviteTarget==nil, "empty/control/markup target cannot invite")
 end
 c.ChatFrameUtil.SendTell, c.C_PartyInfo.InviteUnit = nativeWhisper, nativeInvite
 info[12].leaderName, member.name = "Dawnmend", "Dawnmend"
 assert(GF.Refresh()); c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+GF.Select(12)
 clock=clock+121
 assert(GF.GetStatus()=="Stale · Updated 2m ago" and GF.ContactReason("invite"):find("two minutes old",1,true))
 clock=clock+3600
 assert(GF.GetStatus():find("Updated 1h ago",1,true), "footer avoids long raw seconds")
+assert(GF.Refresh())
+c.C_LFGList.Search(2,0,0,nil,false,nil,{101,102})
+c.FireEvent("LFG_LIST_SEARCH_FAILED")
+assert(GF.state=="stale", "foreign failure cannot mutate our old snapshot")
+c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+assert(not GF.Refresh() and not GF.CanContact("invite"), "overlap cannot be resolved by an untagged completion")
 local count=searches
 GF.Close(); RunTickers()
 assert(not shown and searches==count)

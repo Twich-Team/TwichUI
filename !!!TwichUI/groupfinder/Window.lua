@@ -424,7 +424,7 @@ local function Build()
     Tip(f.needs, "Role matching", function()
         if GF.mode == "players" then return GF.party and GF.party.known and "Advertised roles must fit a known party opening AND any manually selected role chips. No chips means any open role."
             or GF.party and GF.party.reason or "Party roles are unavailable. Manual role chips remain usable." end
-        return "Uses the role chips in this view. Several selected roles match any opening; no chips selected matches any open role."
+        return "Matches openings for your advertised roles and selected role chips."
     end)
     f.more = Button(f, "More filters", 752, 91, 150, 28, MoreMenu)
     f.search = Edit(f, 18, 124, 494, "", function(value) Change("search", value) end)
@@ -480,7 +480,7 @@ local function Build()
     d.empty:SetText("Select a result to see its party, dungeons and available actions.")
     Rule(f, 12, 521, WIDTH - 24)
     f.count = Text(f, 13); f.count:SetPoint("BOTTOMLEFT", 18, 9); f.count:SetSize(284, 20)
-    f.status = Text(f, 12, false, MUTED); f.status:SetPoint("BOTTOMRIGHT", -18, 9); f.status:SetSize(578, 20); f.status:SetJustifyH("RIGHT")
+    f.status = Text(f, 12, false, MUTED); f.status:SetPoint("TOPRIGHT", -18, -46); f.status:SetSize(555, 22); f.status:SetJustifyH("RIGHT")
     f.statusArea = CreateFrame("Frame", nil, f); f.statusArea:SetAllPoints(f.status); f.statusArea:EnableMouse(true)
     Tip(f.statusArea, "Search status", function() return W.statusDetail end)
     f:SetScript("OnHide", function() ClosePopup(); f.search:ClearFocus(); GF.OnWindowHidden() end)
@@ -527,7 +527,10 @@ local function Details()
     CL().Control(d.whisper, players and "secondary" or "confirmation")
     local whyWhisper, whyInvite = GF.ContactReason("whisper", r), GF.ContactReason("invite", r)
     d.whisper:SetEnabled(whyWhisper == nil); d.invite:SetEnabled(whyInvite == nil)
-    W.actionReason = players and whyInvite or whyWhisper
+    local reasons = {}
+    if whyWhisper then reasons[#reasons + 1] = "Whisper: " .. whyWhisper end
+    if players and whyInvite then reasons[#reasons + 1] = "Invite: " .. whyInvite end
+    W.actionReason = #reasons > 0 and table.concat(reasons, "\n") or nil
     SetText(d.reason, W.actionReason or (r.contacted and r.contacted .. " this session" or ""))
 end
 function W.Render()
@@ -588,6 +591,11 @@ function W.UpdateStatus()
     if not f then return end
     local short, detail = GF.GetStatus()
     W.statusText, W.statusDetail = short, detail
+    if GF.state == "failed" or GF.state == "stale" then
+        short = (GF.lastSuccess and "Previous results · " or "") .. (GF.message or short)
+    elseif GF.mode == "groups" and Filters().needsRole and not next(GF.party.advertised) then
+        short = "No public roles available. Set roles in Blizzard Browse."
+    end
     SetText(f.status, short)
 end
 function W.Show()

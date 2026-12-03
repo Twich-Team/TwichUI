@@ -187,7 +187,15 @@ local function DrawnRows()
     return rows
 end
 Lab.Step("open and restricted-search boundary", function()
-    GF.Open(); GF.SetMode("groups")
+    -- Exercise the actual entry button on a simulated Blizzard Browse host.
+    LFGBrowseFrame = LFGBrowseFrame or CreateFrame("Frame", nil, UIParent)
+    Event("ADDON_LOADED", "Blizzard_GroupFinder_VanillaStyle")
+    local entry
+    for _, child in ipairs({LFGBrowseFrame:GetChildren()}) do
+        if child.text and child.text.GetText and child.text:GetText() == "TwichUI Browse" then entry = child end
+    end
+    assert(entry, "native Browse entry"):Click()
+    GF.SetMode("groups")
     Lab.Check("construct","shared window visible",true,W.IsShown())
     Lab.Check("state","open never launches search",0,searches)
     GF.SetActivities({[101]=true,[102]=true})
@@ -203,9 +211,27 @@ Lab.Step("open and restricted-search boundary", function()
     Lab.Check("construct","eight pooled row controls",8,W.RowCount())
 end)
 Lab.Step("local filters snapshot failure and selection", function()
+    local clicked = DrawnRows()[2]
+    clicked:Click()
+    local id = GF.selected.id
+    results[id].info.isDelisted = true
+    Event("LFG_LIST_SEARCH_RESULT_UPDATED", id)
+    Lab.Check("state","adjacent group stays visible after delist",10,#GF.rows)
+    Lab.Check("state","delist clears whisper target",false,GF.CanContact("whisper"))
+    results[id].info.isDelisted = false
+    -- Run the body of the shipped refresh binding with the browser open.
+    GF.Refresh(); Complete()
+    Lab.Check("state","binding refresh cannot select returned listing",nil,GF.selected)
+    clicked:Click()
+    GF.ChangeFilter("search","nobody matches this")
+    W.frame.clear:Click()
+    Lab.Check("state","restored rows require explicit selection",nil,GF.selected)
+    local clickedID = clicked.result.id
+    clicked:Click()
+    Lab.Check("interact","explicit row click selects displayed target",clickedID,GF.selected.id)
     GF.ChangeFilter("search","Stoneward")
     Lab.Check("interact","leader search immediate",1,#GF.rows)
-    Lab.Check("state","local search issues no query",1,searches)
+    Lab.Check("state","local search issues no query",2,searches)
     GF.ChangeFilter("search","nobody matches this")
     Lab.Check("state","filtered empty list",0,#GF.rows)
     Lab.Check("construct","clear action exposed",true,W.frame.clear:IsShown())
@@ -283,7 +309,7 @@ Lab.Step("structured local filters and presets", function()
     W.frame.presets:Click(); Click("preset-remove-Healer fixture")
     Lab.Check("interact","preset remove control",0,#GF.GetPresets())
     ClosePopup()
-    Lab.Check("state","local controls initiate no searches",3,searches)
+    Lab.Check("state","local controls initiate no searches",4,searches)
 end)
 Lab.Step("dungeon picker query-state semantics", function()
     local explicitAll = {}; for _, activity in ipairs(GF.GetActivities()) do explicitAll[activity.id] = true end
@@ -325,7 +351,7 @@ Lab.Step("final dense capture", function()
     Lab.Check("construct","eight visible rows",8,metrics.visibleRows)
     Lab.Check("construct","eight complete row controls",8,#DrawnRows())
     Lab.Check("state","capture total matches",players and 66 or 11,#GF.rows)
-    Lab.Check("state","final search count bounded",4,searches)
+    Lab.Check("state","final search count bounded",5,searches)
     Lab.Check("construct","frame fits viewport",true,InViewport(frame))
     local first, last
     for _, row in ipairs(DrawnRows()) do

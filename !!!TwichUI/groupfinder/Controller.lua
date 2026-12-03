@@ -9,6 +9,7 @@ GF.contacted = {}
 local contactOrder = {}
 local pending, dispatching, hooked, ticker, query, revision = false, false, false, nil, nil, 0
 local MAX_RESULTS, STALE_AFTER, TIMEOUT = 500, 120, 30
+local externalPending, ambiguous = false, false
 local activityCache
 local lastSuccessfulActivities
 local function Now() return GetTime() end
@@ -33,9 +34,9 @@ local function Refilter()
     local previous, selected = GF.selected, nil
     for _, row in ipairs(GF.rows) do
         row.contacted = row.identity and GF.contacted[row.identity] or nil
-        if previous and row.id == previous.id and row.identity == previous.identity then selected = row end
+        if previous and previous.identity and row.id == previous.id and row.identity == previous.identity then selected = row end
     end
-    GF.selected = selected or GF.rows[1]
+    GF.selected = selected
     Render()
 end
 GF.Refilter = function() R.Perf.Call("groupFinder.filter", Refilter) end
@@ -47,14 +48,18 @@ local function Invalidate(message)
     Render()
 end
 
--- C_LFGList has one shared result set and no request token. Observing every
--- Search prevents claiming another addon's query as ours. It cannot identify a
--- server completion racing an unrelated query: invalidate instead of guessing.
+-- C_LFGList has one shared result set and no request token. The hook detects
+-- foreign dispatches it observes. Once requests overlap, untagged events
+-- cannot reliably drain or disambiguate them during this UI session.
 local function AttachSearch()
     if hooked or not (C_LFGList and type(C_LFGList.Search) == "function") then return end
     hooked = true
     hooksecurefunc(C_LFGList, "Search", function()
-        if not dispatching and (query or pending) then Invalidate() end
+        if not dispatching then
+            ambiguous = ambiguous or pending or externalPending
+            externalPending = true
+            if query or pending then Invalidate(ambiguous and "Shared searches overlapped. Reload UI, then search again." or nil) end
+        end
     end)
 end
 
@@ -108,7 +113,7 @@ function GF.GetStatus()
     GF.UpdateQueryDirty()
     local updated = UpdatedAge()
     local suffix = updated and " · Updated " .. updated .. " ago" or ""
-    if GF.state == "searching" then return "Searching…", "Waiting for the selected dungeon query. Local filter changes do not start another search." end
+    if GF.state == "searching" then return GF.lastSuccess and "Previous results · Searching…" or "Searching…", "Waiting for the selected dungeon query. Local filter changes do not start another search." end
     if GF.state == "failed" then return "Search failed" .. suffix, GF.message or "Refresh to retry. Previous results are kept." end
     local old = GF.lastSuccess and Now() - GF.lastSuccess > STALE_AFTER
     if GF.state == "stale" or old then
@@ -168,6 +173,14 @@ end
 
 function GF.Refresh()
     if not Shown() or pending then return false end
+    if ambiguous then
+        Invalidate("Shared searches overlapped or timed out. Reload UI, then search again.")
+        return false
+    end
+    if externalPending then
+        GF.message = "Wait for the pending search, or reload UI and search again."
+        Render(); return false
+    end
     if GF.filters.activitiesNone then GF.message = "Choose at least one dungeon to search."; Render(); return false end
     if InCombatLockdown and InCombatLockdown() then GF.message = "Refresh after combat."; Render(); return false end
     AttachSearch()
@@ -188,6 +201,8 @@ function GF.Refresh()
     end
     revision = revision + 1
     query = { revision = revision, activities = Copy(selected), categoryID = category, started = Now() }
+    query.scope = {}
+    for _, id in ipairs(selected) do query.scope[id] = true end
     pending, GF.state, GF.message = true, "searching", nil
     dispatching = true
     local ok = pcall(C_LFGList.Search, category, 0, 0, nil, false, nil, selected)
@@ -200,16 +215,30 @@ function GF.Refresh()
     return ok
 end
 
+local function InScope(row)
+    for _, id in ipairs(row.activities) do
+        if query.scope[id] then return true end
+    end
+    return false
+end
+
 local function ResultsReceived()
+    externalPending = false
     if not pending or not query then
-        if Shown() and GF.state == "ready" then Invalidate() end
+        if GF.state == "ready" then Invalidate() end
         return
     end
     local results = D.Results()
     if not results then
         pending, query = false, nil
-        GF.state, GF.message = "failed", "Search results are unavailable. Showing the last successful results."
+        GF.state, GF.message = "failed", "Search results unavailable. Click Refresh to retry."
         Render(); return
+    end
+    for _, row in ipairs(results) do
+        if not InScope(row) then
+            Invalidate("Results differ from the requested dungeons. Refresh to try again.")
+            return
+        end
     end
     GF.snapshot = {}
     for i = 1, math.min(#results, MAX_RESULTS) do GF.snapshot[i] = results[i] end
@@ -220,9 +249,13 @@ local function ResultsReceived()
     GF.Refilter()
 end
 local function SearchFailed()
-    if not pending then return end
+    externalPending = false
+    if not pending then
+        if GF.state == "ready" then Invalidate() end
+        return
+    end
     pending, query = false, nil
-    GF.state, GF.message = "failed", "Search failed. Showing the last successful results. Click Refresh to retry."
+    GF.state, GF.message = "failed", "Search failed. Click Refresh to retry."
     Render()
 end
 local function ResultUpdated(id)
@@ -231,18 +264,12 @@ local function ResultUpdated(id)
     for i, old in ipairs(GF.snapshot) do
         if old.id == id then
             local current = D.Read(id)
-            if current and current.identity == old.identity then GF.snapshot[i] = current
+            if current and InScope(current) and current.identity == old.identity then GF.snapshot[i] = current
             else table.remove(GF.snapshot, i) end
             GF.Refilter(); return
         end
     end
-    -- New results can arrive individually after a successful search. Re-read
-    -- the bounded shared set only while we still own that search.
-    local results = D.Results()
-    if not results then Invalidate("Search results are unavailable. Refresh to try again."); return end
-    GF.snapshot = {}
-    for i = 1, math.min(#results, MAX_RESULTS) do GF.snapshot[i] = results[i] end
-    GF.Refilter()
+    -- Unknown IDs have no verified membership in the displayed snapshot.
 end
 
 local function ContactCheck(kind, row)
@@ -259,6 +286,7 @@ local function ContactCheck(kind, row)
     if not live then return "This listing is no longer available. Refresh first." end
     if not live.identity then return "The listing identity is unavailable. Refresh and select it again." end
     if live.identity ~= row.identity or live.leader ~= row.leader then return "This listing changed. Refresh and select it again." end
+    if not InScope(live) then return "This listing changed dungeons. Refresh first." end
     if live.hasSelf then return "This is your own listing." end
     if live.actionable ~= true then return "The game's listing validity data is unavailable. Refresh first." end
     -- Forever's native full names can contain spaces. Pass the verified native
@@ -309,7 +337,7 @@ function GF.Contact(kind)
     if ok then
         -- The marker records intentional contact, never delivery/acceptance.
         -- Opening an empty whisper alone is not a sent message.
-        if kind == "invite" then GF.MarkContact(row.identity, "Invited") end
+        if kind == "invite" then GF.MarkContact(row.identity, "Invite requested") end
         GF.message = kind == "invite" and "Invitation requested." or "Whisper opened."
     else GF.message = "The game could not complete that action." end
     GF.Refilter()
@@ -320,11 +348,14 @@ local function Tick()
     if not Shown() then return end
     if pending and query and Now() - query.started >= TIMEOUT then
         SearchFailed()
+        externalPending = true
+        GF.message = "Timed out. Wait for completion or reload UI, then refresh."
+        Render()
     elseif GF.state == "ready" and GF.lastSuccess and Now() - GF.lastSuccess > STALE_AFTER then
         GF.state, GF.message = "stale", "Results are old. Refresh before contacting a listing."
         Render(); return
     end
-    if GF.filters.maxAge and not pending and GF.state == "ready" then GF.Refilter()
+    if (GF.filters.maxAge or GF.filters.needsRole) and not pending and GF.state == "ready" then GF.Refilter()
     elseif GF.Window.UpdateStatus then GF.Window.UpdateStatus() end
 end
 function GF.OnWindowHidden()
