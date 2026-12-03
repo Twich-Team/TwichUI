@@ -8,7 +8,30 @@ local stats = {starts=0, completions=0, cancellations=0, errors=0, active=0,
     projections=0, metadata=0, patches=0, rowUpdates=0, invalidations=0, paints=0, longest=0}
 function D.Count(key) stats[key]=math.min(1000000000,(stats[key] or 0)+1) end
 function D.Stats() local out={};for k,v in pairs(stats) do out[k]=v end;return out end
+local levelFields={"requiredLevel","itemLevel"}
+function D.Level(row,field)
+    return row.info and row.info[field]
+end
+function D.LevelMatches(row,opt)
+    for _,field in ipairs(levelFields) do
+        local lo,hi=opt["min"..field],opt["max"..field]
+        local value=D.Level(row,field)
+        if (lo or hi) and (value==nil or lo and value<lo or hi and value>hi) then return false end
+    end
+    return true
+end
 function D.Less(a,b,opt)
+    local field=opt and opt.sort
+    if field=="requiredLevel" or field=="itemLevel" then
+        local av,bv=D.Level(a,field),D.Level(b,field)
+        if av~=bv then
+            if av==nil then return false end
+            if bv==nil then return true end
+            if opt.reverse then return av>bv end
+            return av<bv
+        end
+        return a.item<b.item
+    end
     if opt and opt.sort=="Name" then
         local an,bn=a.info.name:lower(),b.info.name:lower()
         if an~=bn then return an<bn end
@@ -52,7 +75,7 @@ function D.Patch(p,opt)
                 selected=selected or p.selected==id
                 local at
                 for i,r in ipairs(p.rows) do if r.item==id then at=i;break end end
-                if at and opt and opt.sort=="Name" then table.remove(p.rows,at);at=nil;structural=true end
+                if at and opt and (opt.sort=="Name" or opt.sort=="requiredLevel" or opt.sort=="itemLevel") then table.remove(p.rows,at);at=nil;structural=true end
                 local matches=D.Matches(row,opt)
                 if at and not matches then table.remove(p.rows,at);structural=true
                 elseif not at and matches then
@@ -100,6 +123,7 @@ function D.Matches(row, opt)
         if not W.AuctionCategories.Matches(row.info,opt.nativeCategory) then return false end
     elseif opt.category and opt.category ~= "all" and D.Category(row.info) ~= opt.category then return false end
     if opt.quality and opt.quality >= 0 and row.info.quality ~= opt.quality then return false end
+    if not D.LevelMatches(row,opt) then return false end
     local bind = row.info.bindType
     if opt.auctionable and bind ~= 0 and bind ~= 2 and bind ~= 3 then return false end
     return true

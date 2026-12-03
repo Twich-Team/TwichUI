@@ -7,7 +7,7 @@ local function Settle() for i=1,3000 do FlushTimers();local p=A.Page("browse");i
 c.AuctionCategories={{name="Weapons and exceptionally long native category labels",filters={{classID=2}},
  subCategories={{name="One-handed weapons",filters={{classID=2,subClassID=0}},subCategories={{name="Swords",filters={{classID=2,subClassID=7}}}}}}}}
 local calls=0
-c.C_AuctionHouse=setmetatable({GetItemKeyInfo=function() return nil end},{__index=function() return function() calls=calls+1;error("unexpected native request") end end})
+c.C_AuctionHouse=setmetatable({GetItemKeyInfo=function() return nil end,GetItemKeyRequiredLevel=function() return nil end},{__index=function() return function() calls=calls+1;error("unexpected native request") end end})
 A.Show();Settle();local p=A.Page("browse")
 same(p.submit.text:GetText(),"Search Saved Data","saved search has an honest action label")
 same(p.filters:GetWidth(),222);same(p.categoryList.rowH,42)
@@ -36,6 +36,36 @@ for _,case in ipairs({{{reverse=true},{11,10,12}},{{sort="Name"},{12,11,10}},{{}
     local job=D.Job(opt);while not job:Step() do end
     for i,id in ipairs(case[2]) do same(job.rows[i].item,id,"sort and unknown-price placement") end
 end
+local levels={
+ [10]={item=10,info={name="Low",requiredLevel=20,itemLevel=100}},
+ [11]={item=11,info={name="High",requiredLevel=40,itemLevel=200}},
+ [12]={item=12,info={name="Unknown"}},
+}
+for _,field in ipairs({"requiredLevel","itemLevel"}) do
+    for _,reverse in ipairs({false,true}) do
+        local job=D.Job({catalog=levels,sort=field,reverse=reverse});while not job:Step() do end
+        same(job.rows[1].item,reverse and 11 or 10,"level sort direction")
+        same(job.rows[3].item,12,"unknown levels sort last")
+    end
+    local value=levels[10].info[field]
+    local opt={["min"..field]=value,["max"..field]=value}
+    same(D.LevelMatches(levels[10],opt),true,"inclusive bounds")
+    same(D.LevelMatches(levels[11],opt),false,"out of range")
+    same(D.LevelMatches(levels[12],opt),false,"unknown levels excluded")
+end
+p.levelInputs.minrequiredLevel:SetText("20");p.levelInputs.minrequiredLevel:GetScript("OnTextChanged")(p.levelInputs.minrequiredLevel)
+same(p.minrequiredLevel,20,"numeric input updates filter")
+p.levelInputs.maxitemLevel:SetText("200");p.levelInputs.maxitemLevel:GetScript("OnTextChanged")(p.levelInputs.maxitemLevel)
+same(p.maxitemLevel,200)
+p.levelInputs.minrequiredLevel:SetText("");p.levelInputs.minrequiredLevel:GetScript("OnTextChanged")(p.levelInputs.minrequiredLevel)
+p.levelInputs.maxitemLevel:SetText("");p.levelInputs.maxitemLevel:GetScript("OnTextChanged")(p.levelInputs.maxitemLevel);Settle()
+A.Browse.Filter("minrequiredLevel",5);A.Browse.Filter("maxitemLevel",200)
+Press.Must(p.reset);Settle()
+same(p.minrequiredLevel,nil,"reset clears required level")
+same(p.maxitemLevel,nil,"reset clears item level")
+same(p.levelInputs.minrequiredLevel:GetText(),"","reset clears visible bound")
+local query=Q.BrowseQuery({minLevel=20,maxLevel=40})
+same(query.minLevel,20);same(query.maxLevel,40)
 same(Q.BrowseQuery({text=string.rep("a",201)}),nil)
 same(Q.BrowseQuery({minLevel=20,maxLevel=10}),nil)
 same(Q.BrowseQuery({minLevel="bad"}),nil)
@@ -65,10 +95,22 @@ same(p.detail.recommendation.text,"Variant-specific advice unavailable")
 same(p.detail.buy:IsEnabled(),false)
 local selected=p.selected
 local info=c.C_Item.GetItemInfo
-c.C_Item.GetItemInfo=function() return "Late live name",nil,1,nil,nil,"Trade Goods","Herb",nil,nil,134572,40,7,nil,0 end
+c.C_Item.GetItemInfo=function() return "Late live name",nil,1,145,37,"Trade Goods","Herb",nil,nil,134572,40,7,nil,0 end
+same(W.AdvisorData.Info(10).requiredLevel,37,"required level uses the fifth item-info return")
 p:GetScript("OnEvent")(p,"ITEM_KEY_ITEM_INFO_RECEIVED",10)
-A.Render();same(p.rows[1].info.name,"Late live name");same(p.selected,selected)
+A.Render();same(p.rows[1].info.name,"Late live name");same(p.rows[1].info.itemLevel,145);same(p.selected,selected)
 c.C_Item.GetItemInfo=info
+p.minitemLevel=100;p.liveSnapshot=nil
+Q.snapshot={kind="browse",epoch=Q.epoch,at=c.GetTime(),complete=false,rows={
+ {item=10,itemKey={itemID=10,itemLevel=90}},
+ {item=11,itemKey={itemID=11,itemLevel=200}},
+ {item=12,itemKey={itemID=12,itemLevel=150}}}}
+p.sort="itemLevelDesc";A.Render()
+same(#p.rows,2,"live item-level projection excludes low variants")
+same(p.rows[1].item,11,"live level sorting")
+same(#Q.snapshot.rows,3,"projection leaves broker snapshot intact")
+same(p.status:GetText():find("loaded results",1,true)~=nil,true,"partial search scope is visible")
+p.minitemLevel=nil;p.sort="Price"
 Q.epoch=Q.epoch+1;A.Render();same(#p.rows,0,"previous-session snapshots cannot reappear")
 same(p.detail.buy:IsEnabled(),false);same(calls,0)
 Q.Available=available;A.Hide()
