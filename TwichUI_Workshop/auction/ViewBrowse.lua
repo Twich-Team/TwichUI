@@ -743,7 +743,7 @@ local function Render(p)
                 selected=selected or (p.rows[1] and Key(p.rows[1]))
             end
             p.selected=selected
-            p.list:SetData(p.rows,snap.complete and "Live search completed: no auctions returned." or "No validated rows; this response is partial or unverified.")
+            p.list:SetData(p.rows,#snap.rows>0 and "No loaded auctions match these level filters." or snap.complete and "Live search completed: no auctions returned." or "No validated rows; this response is partial or unverified.")
             p.status:SetText(snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
             Detail(p);A.Restore(p.list,view,Key)
         elseif snap and p.liveDirty then
