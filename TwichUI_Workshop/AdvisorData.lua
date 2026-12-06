@@ -51,13 +51,13 @@ function D.Track(item)
     return true
 end
 function D.Info(item, heldLink)
-    local name, link, quality, itemLevel, _, kind, sub, _, equip, icon, sell, class, subclass, bind
+    local name, link, quality, itemLevel, requiredLevel, kind, sub, _, equip, icon, sell, class, subclass, bind
     if C_Item and C_Item.GetItemInfo then
-        name, link, quality, itemLevel, _, kind, sub, _, equip, icon, sell, class, subclass, bind = C_Item.GetItemInfo(heldLink or item)
+        name, link, quality, itemLevel, requiredLevel, kind, sub, _, equip, icon, sell, class, subclass, bind = C_Item.GetItemInfo(heldLink or item)
     end
     return { item = item, known = W.Text(name,200)~=nil, name = W.Text(name, 200) or ("Item " .. item), link = W.Text(link, 1000), quality = W.Int(quality, 0, 20),
         category = W.Text(kind, 60), sub = W.Text(sub, 60), icon = W.Int(icon, 0, W.MAX_ID) or W.Text(icon, 300), sell = W.Int(sell, 0, W.Prices.MAX_COPPER),
-        classID = W.Int(class, 0, 100), subClassID = W.Int(subclass, 0, 100), bindType = W.Int(bind, 0, 20), equipLoc = W.Text(equip, 80),itemLevel=W.Int(itemLevel,1,1000) }
+        classID = W.Int(class, 0, 100), subClassID = W.Int(subclass, 0, 100), bindType = W.Int(bind, 0, 20), equipLoc = W.Text(equip, 80),requiredLevel=W.Int(requiredLevel,0,W.MAX_ID),itemLevel=W.Int(itemLevel,1,W.MAX_ID) }
 end
 -- Request only an explicitly selected item, never the whole saved catalog.
 local requestedItem

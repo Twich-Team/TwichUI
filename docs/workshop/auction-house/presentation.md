@@ -274,3 +274,18 @@ The separately authorized [Market campaign](market.md) integrates PRs #15–#17
 and implements Market research over existing Workshop services. Its evidence and
 client-only limits supersede the earlier Market-placeholder status. It does not
 activate replacement, native searches, transactions, synchronization or AH-7.
+
+### Browse level controls
+
+Browse offers inclusive minimum/maximum required-level and item-level fields,
+plus ascending/descending sorting for either level. Blank fields leave that bound
+open; Reset Filters clears all four. Rows show `Req` and `iLvl`; `?` means the
+metadata is unavailable. Unknown levels sort last and are excluded by an active
+range for that level. Metadata events update the current projection.
+
+Live searches send the required-level bounds through the native browse query.
+Item-level bounds and both level sorts apply to loaded results, including the
+actual item-key level for variants. The status labels this scope; use More results
+when a response is partial. Changing a filter never sends a live request until
+Search is clicked. Saved research uses cached base-item metadata and cannot prove
+levels of individual live variants.
