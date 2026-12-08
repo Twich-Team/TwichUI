@@ -93,6 +93,7 @@ assert(not Placed("pins") or placed.pins == "left", "map pins are never part of 
 ---------------------------------------------------------------------------
 local db = c.TwichUIDB
 db.ui = db.ui or {}
+db.groupFinder = { mode = "players", presets = { players = { Healers = { roles = { HEALER = true } } } } }
 db.ui.backupTest = "before"
 db.modules.chronicle = false
 db.shareTransport = "PARTY"
@@ -117,6 +118,7 @@ assert(RS.Size(point) > ST.SizeOf(point.tables), "its size counts TwichUI's part
 ---------------------------------------------------------------------------
 -- Restoring: queued, then put back at the start of the next load, with an Undo copy
 ---------------------------------------------------------------------------
+db.groupFinder.presets.players.Healers = nil
 db.ui.backupTest = "after"
 db.shareTransport = "GUILD"
 db.setup.trusted["Pal-Forever"] = nil
@@ -128,8 +130,13 @@ assert(ok and note == nil and c.reloaded, "restore queued, UI reloads")
 assert(c.TwichUIRestoreDB.applyOwn and c.TwichUIRestoreDB.applyOwn.id == point.id)
 assert(db.ui.backupTest == "after", "nothing changes before the reload")
 
+local legacy = Logout(c)
+legacy.TwichUIRestoreDB.points[1].own.keys.groupFinder = nil
+local older = Boot(legacy, true)
+assert(older.TwichUIDB.groupFinder.mode == "players" and older.TwichUIDB.ui.backupTest == "before")
 local c2 = Boot(Logout(c), true)
 local db2 = c2.TwichUIDB
+assert(db2.groupFinder.presets.players.Healers.roles.HEALER)
 assert(db2.ui.backupTest == "before" and db2.modules.chronicle == false, "settings back")
 assert(db2.shareTransport == "PARTY" and db2.setup.trusted["Pal-Forever"] == true)
 assert(#db2.pins.list == 2 and db2.pins.list[2].id == "p2", "map pins made since stay")
@@ -148,6 +155,7 @@ assert(a2 and o2, "same change, both parts")
 c2.reloaded = nil
 assert(c2.TwichUI.Restore:UndoLast() and c2.reloaded)
 local c3 = Boot(Logout(c2), true)
+assert(not c3.TwichUIDB.groupFinder.presets.players.Healers)
 assert(c3.TwichUIDB.ui.backupTest == "after" and c3.TwichUIDB.shareTransport == "GUILD", "undo put TwichUI's settings back")
 assert(c3.FooDB.a == 2, "and the addon's")
 assert(heard(c3, "put back TwichUI's own settings"))
@@ -164,6 +172,7 @@ assert(a3 and not o3, "only the later change")
 -- A backup of TwichUI's settings alone needs no scan and no reload
 ---------------------------------------------------------------------------
 local solo = Boot({ TwichUIDB = { ui = { backupTest = "solo" } } }, false)
+solo.TwichUIDB.groupFinder = {presets={groups={Pair={activities={[101]=true,[102]=true}}}}}
 local SRS = solo.TwichUI.Restore
 assert(not SRS.NeedsReload())
 solo.reloaded = nil
@@ -201,6 +210,8 @@ okC, r = run(SP.Check, str)
 assert(okC and not r.blocked and r.own and r.count == 0, "TwichUI's settings alone import")
 local imp = assert(SP.Commit(r))
 assert(imp.own.keys.ui.backupTest == "solo" and SR.OwnProblem(imp.own) == nil)
+
+assert(imp.own.keys.groupFinder.presets.groups.Pair.activities[102], "named dungeon preset travels through portable text")
 
 local LibSerialize, LibDeflate = solo2.LibStub("LibSerialize"), solo2.LibStub("LibDeflate")
 local function pack(env, fmt)
