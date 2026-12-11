@@ -3,7 +3,7 @@
 ## Notes: A carefully crafted UI enhancement addon for WoW Forever that makes the game interface feel a little cleaner, more cohesive, and more considered, without making it feel modernized beyond recognition.
 ## Author: twichie
 ## Version: 1.0.0
-## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB
+## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB, TwichUIAdventureDB
 ## IconTexture: Interface\AddOns\!!!TwichUI\media\icon
 ## AddonCompartmentFunc: TwichUI_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: TwichUI_OnCompartmentEnter
@@ -107,6 +107,23 @@ groupfinder\Data.lua
 groupfinder\Model.lua
 groupfinder\Controller.lua
 groupfinder\Window.lua
+adventure\Store.lua
+adventure\Ids.lua
+adventure\Content.lua
+adventure\Items.lua
+adventure\Loot.lua
+adventure\Runs.lua
+adventure\Players.lua
+adventure\Readiness.lua
+adventure\Recommend.lua
+adventure\UI.lua
+adventure\Window.lua
+adventure\Journal.lua
+adventure\Prep.lua
+adventure\People.lua
+adventure\Tracker.lua
+adventure\Broker.lua
+adventure\Main.lua
 # Feature icons beside names in TwichUI's own windows (media\icons, cut from assets\settings-icons-source.png)
 Icons.lua
 chronicle\Appearance.lua

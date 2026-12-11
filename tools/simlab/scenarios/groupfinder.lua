@@ -5,6 +5,7 @@ local GF = assert(R.GroupFinder, "Group Finder module loaded")
 A_Admin.SetManualClock(GetTime())
 Lab.Solo()
 R:SetEnabled("guildLocations", false)
+R:SetEnabled("adventureCenter", false)   -- this catalog covers the standalone browser; scenarios/adventure.lua covers it embedded
 local pose = params.pose or "groups"
 local activities = {
     [101] = { fullName = "Blackrock Depths", shortName = "Blackrock Depths", categoryID = 2,

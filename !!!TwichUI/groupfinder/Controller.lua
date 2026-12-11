@@ -363,7 +363,10 @@ function GF.OnWindowHidden()
 end
 function GF.Close()
     GF.OnWindowHidden()
+    -- Embedded in the Adventure Center, closing the browser closes the window around it.
+    local embedded = GF.Window and GF.Window.IsEmbedded and GF.Window.IsEmbedded()
     if GF.Window then GF.Window.Hide() end
+    if embedded and R.Adventure and R.Adventure.Window then R.Adventure.Window.Hide() end
 end
 function GF.ReturnToNative()
     GF.Close()
@@ -371,7 +374,12 @@ function GF.ReturnToNative()
         if ShowUIPanel then ShowUIPanel(LFGParentFrame) else LFGParentFrame:Show() end
     end
 end
-function GF.Open()
+-- host: the Adventure Center page that embeds the browser. Without one, an enabled Adventure Center opens on its
+-- Group Finder page; a disabled one leaves the standalone window exactly as before.
+function GF.Open(host)
+    if not host and R.Adventure and R.Adventure.Enabled and R.Adventure.Enabled() and R.Adventure.Window then
+        return R.Adventure.Open("groupFinder")
+    end
     if InCombatLockdown and InCombatLockdown() then return false, "Open the Group Finder after combat." end
     AttachSearch()
     activityCache = nil
@@ -380,7 +388,7 @@ function GF.Open()
     if LFGParentFrame and LFGParentFrame:IsShown() then
         if HideUIPanel then HideUIPanel(LFGParentFrame) else LFGParentFrame:Hide() end
     end
-    GF.Window.Show()
+    GF.Window.Show(host)
     if not ticker and C_Timer and C_Timer.NewTicker then ticker = C_Timer.NewTicker(1, R.Perf.Wrap("groupFinder.age", Tick)) end
     GF.Refilter()
     return true
@@ -390,7 +398,7 @@ local entry
 local function AttachNative()
     AttachSearch()
     if entry or not LFGBrowseFrame then return end
-    entry = R.FrameLook.Button(LFGBrowseFrame, "TwichUI Browse", 124, "secondary", GF.Open)
+    entry = R.FrameLook.Button(LFGBrowseFrame, "TwichUI Browse", 124, "secondary", function() GF.Open() end)
     entry:SetHeight(24)
     entry:SetPoint("TOPRIGHT", LFGBrowseFrame, "TOPRIGHT", -12, -28)
     if LFGParentFrame and LFGParentFrame.HookScript then

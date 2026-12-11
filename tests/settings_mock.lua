@@ -110,6 +110,8 @@ function SettingsClient(opts)
     "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Collect.lua", "npcs/Map.lua", "npcs/Share.lua", "npcs/Knowledge.lua",
     "guildloc/State.lua", "guildloc/Roster.lua", "guildloc/Comm.lua",
     "guides/CozyBagData.lua", "guides/CozyBagState.lua", "guides/CozyBag.lua", "guides/CozyBagOffer.lua", "guides/CozyBagNotice.lua", "guides/CozyBagButton.lua", "guides/CozyBagWindow.lua",
+    "adventure/Store.lua", "adventure/Ids.lua", "adventure/Content.lua", "adventure/Items.lua", "adventure/Loot.lua", "adventure/Runs.lua",
+    "adventure/Players.lua", "adventure/Readiness.lua", "adventure/Recommend.lua", "adventure/Main.lua",
     "diag/Diagnostics.lua", "diag/Status.lua", "diag/SupportWindow.lua", "diag/Window.lua", "DiagnosticsLauncher.lua" }
   for _, f in ipairs(FILES) do
     local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})

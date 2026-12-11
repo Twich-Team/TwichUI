@@ -27,6 +27,7 @@ local DEFAULT_MODULES = {
     gearBagIcons = false,    -- ... and a mark on upgrades in your bags (opt-in)
     gearRollIcons = false,   -- ... and a mark on upgrades on group loot rolls (opt-in)
     groupCheck = true,       -- version hello / group check / DM probe (group channel)
+    adventureCenter = true,  -- Adventure Center: journal, loot index and wishlist, run tracker, readiness, private player journal (off: the Group Finder stays standalone)
     chronicle = true,        -- Journey Chronicle: write automatic entries (your own notes always work)
     chronicleLevels = true,  -- ... level milestones
     chronicleZones = true,   -- ... arriving in a new zone
@@ -453,6 +454,12 @@ COMMANDS = {
     end },
     { name = "gear", usage = "gear", desc = "stat weights for upgrade hints", fn = function()
         if R.GearWindow then R.GearWindow:Show() else Unavailable("Gear window") end
+    end },
+    { name = "adventure", usage = "adventure [finder|journal|loot|readiness|players]", desc = "the Adventure Center: where to go next, the run tracker, loot and readiness", fn = function(arg)
+        local pages = { finder = "groupFinder", group = "groupFinder", journal = "journal", loot = "loot", readiness = "readiness", ready = "readiness", players = "players", overview = "overview" }
+        if not R.Adventure or not R.Adventure.Toggle then Unavailable("Adventure Center") return end
+        arg = type(arg) == "string" and arg:lower():match("^%s*(%S*)") or ""
+        R.Adventure.Toggle(pages[arg])
     end },
     { name = "chronicle", usage = "chronicle", desc = "your journey chronicle", fn = function()
         if R.ChronicleWindow then R.ChronicleWindow:Toggle() else Unavailable("Journey Chronicle") end

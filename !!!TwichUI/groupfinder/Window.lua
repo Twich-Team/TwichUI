@@ -11,6 +11,7 @@ local ROLE_ART = { TANK = "tank", HEALER = "healer", DAMAGER = "dps" }
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local IVORY, MUTED, GREEN = { .97, .91, .78 }, { .68, .63, .54 }, { .63, .80, .47 }
 local f, popup, painting, offset, lastMode = nil, nil, false, 0, nil
+local embedded = nil   -- the Adventure Center page hosting the browser, or nil for the standalone window
 local rows, pickerSearch = {}, ""
 local ActivitiesMenu, MoreMenu, PresetsMenu, LevelMenu
 local function L() return R.Look end
@@ -374,6 +375,13 @@ local function Row(index)
     row.count = Text(row, 16, true); row.count:SetPoint("TOPRIGHT", -9, -1); row.count:SetSize(184, 22); row.count:SetJustifyH("RIGHT")
     row.roleIcon = RoleIcon(row, nil, 366, 24, 16)
     row.roles = Text(row, 12); row.roles:SetPoint("TOPRIGHT", -9, -23); row.roles:SetSize(171, 17); row.roles:SetJustifyH("RIGHT")
+    -- Optional Adventure Center badges (wishlist drops in the listed dungeons; your private note of the leader).
+    -- Each pairs an icon with text, so neither relies on colour; hidden unless turned on in its settings.
+    row.badges = CreateFrame("Frame", nil, row); row.badges:SetSize(120, 18)
+    row.wishIcon = row.badges:CreateTexture(nil, "OVERLAY"); row.wishIcon:SetSize(14, 14)
+    row.wishIcon:SetTexture([[Interface\Common\ReputationStar]]); row.wishIcon:SetTexCoord(0, .5, 0, .5)
+    row.wishText = Text(row.badges, 12, false, { .95, .80, .42 })
+    row.metText = Text(row.badges, 12, false, { .80, .86, .70 })
     row:SetScript("OnClick", function(self) ClosePopup(); if self.result then GF.Select(self.result.id) end end)
     row:SetScript("OnEnter", function() row.hover:Show() end); row:SetScript("OnLeave", function() row.hover:Hide() end)
     Tip(row, function() return row.result and (GF.mode == "players" and row.result.leader or row.result.activityName) end, function()
@@ -381,17 +389,43 @@ local function Row(index)
         return (r.leader or "Unknown leader") .. "\nLevel " .. (r.level or "?") .. " " .. (r.className or "") .. " · " .. (r.zone or "Location unknown")
             .. "\n" .. RoleText(GF.mode == "players" and r.roles or r.openings, GF.mode ~= "players")
             .. (r.contacted and "\n" .. r.contacted .. " this session" or "")
+            .. (row.badgeTip and "\n" .. row.badgeTip or "")
     end)
     rows[index] = row
+end
+-- Badges come from the Adventure Center only while it is on; the listing's own activity IDs and leader name are the
+-- only inputs, so a badge never claims an activity or a person the client did not give.
+function W.PaintBadges(row, r, players)
+    local AC = R.Adventure
+    local b = AC and AC.active and AC.Badges and AC.Badges(r, players, GF.GetActivities())
+    row.badgeTip = b and b.tip or nil
+    if not b or (not b.wish and not b.met) then row.badges:Hide(); return end
+    row.badges:Show(); row.badges:ClearAllPoints()
+    row.badges:SetPoint("TOPRIGHT", row, "TOPRIGHT", players and -9 or -62, -3)
+    local x = 0
+    row.metText:SetShown(b.met ~= nil)
+    if b.met then
+        SetText(row.metText, b.met); row.metText:ClearAllPoints(); row.metText:SetPoint("RIGHT", row.badges, "RIGHT", 0, 0)
+        row.metText:SetWidth(math.min(90, row.metText:GetStringWidth() + 2)); row.metText:SetJustifyH("RIGHT")
+        x = row.metText:GetWidth() + 8
+    end
+    row.wishIcon:SetShown(b.wish ~= nil); row.wishText:SetShown(b.wish ~= nil)
+    if b.wish then
+        SetText(row.wishText, b.wish); row.wishText:ClearAllPoints(); row.wishText:SetPoint("RIGHT", row.badges, "RIGHT", -x, 0)
+        row.wishText:SetWidth(math.min(40, row.wishText:GetStringWidth() + 2)); row.wishText:SetJustifyH("RIGHT")
+        row.wishIcon:ClearAllPoints(); row.wishIcon:SetPoint("RIGHT", row.wishText, "LEFT", -2, 0)
+    end
 end
 local function Build()
     if f then return end
     f = CreateFrame("Frame", "TwichUIGroupFinder", UIParent); W.frame = f
     f:SetSize(WIDTH, HEIGHT); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true); f:EnableMouse(true); f:SetMovable(true)
-    f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", function(self) self:StartMoving() end); f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    f:Hide(); if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "TwichUIGroupFinder" end
-    local shell = R.FrameLook.Shell(f); CL().Window(f, shell, { header = 41 })
-    local header = CreateFrame("Frame", nil, f); header:SetAllPoints(); header:SetFrameLevel(f:GetFrameLevel() + 2)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) if not embedded then self:StartMoving() end end)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    f:Hide()
+    -- The standalone window's shell and title strip; the Adventure Center draws its own around an embedded browser.
+    local header = CreateFrame("Frame", nil, f); header:SetAllPoints(); header:SetFrameLevel(f:GetFrameLevel() + 2); f.header = header
     f.crest = header:CreateTexture(nil, "OVERLAY"); f.crest:SetTexture(R.PATH .. [[media\icon]]); f.crest:SetSize(38, 38); f.crest:SetPoint("TOPLEFT", 14, -3)
     f.title = Text(header, 23, true); f.title:SetPoint("TOPLEFT", 59, -6); f.title:SetSize(530, 32); f.title:SetText("TwichUI Group Finder")
     f.native = Button(header, "Blizzard Browse", 730, 9, 142, 25, GF.ReturnToNative)
@@ -571,6 +605,7 @@ function W.Render()
             SetText(row.roles, RoleText(players and r.roles or r.openings, not players))
             row.roleIcon:ClearAllPoints()
             row.roleIcon:SetPoint("RIGHT", row.roles, "RIGHT", -math.min(171, row.roles:GetStringWidth()) - 5, 0)
+            W.PaintBadges(row, r, players)
         end
     end
     f.empty:SetShown(#list == 0)
@@ -598,14 +633,42 @@ function W.UpdateStatus()
     end
     SetText(f.status, short)
 end
-function W.Show()
+local function SpecialFrame(on)
+    if not UISpecialFrames then return end
+    for i = #UISpecialFrames, 1, -1 do if UISpecialFrames[i] == "TwichUIGroupFinder" then table.remove(UISpecialFrames, i) end end
+    if on then UISpecialFrames[#UISpecialFrames + 1] = "TwichUIGroupFinder" end
+end
+-- Standalone: its own movable window (shell built the first time it is needed). Embedded: a page of the Adventure
+-- Center with no shell or title strip, its tabs starting at the host's top edge; input and lifecycle are unchanged.
+local function Place(host)
+    embedded = host
+    if host then
+        f:SetParent(host); f:SetFrameStrata(host:GetFrameStrata()); f:SetFrameLevel(host:GetFrameLevel() + 1)
+        f:ClearAllPoints(); f:SetPoint("TOPLEFT", host, "TOPLEFT", -12, 43); f:SetScale(1)
+        if f.shell then f.shell:Hide() end
+        f.header:Hide(); f:EnableMouse(false)
+        SpecialFrame(false)
+    else
+        f:SetParent(UIParent); f:SetFrameStrata("DIALOG"); f:ClearAllPoints(); f:SetPoint("CENTER")
+        if not f.shell then f.shell = R.FrameLook.Shell(f); CL().Window(f, f.shell, { header = 41 }) end
+        f.shell:Show(); f.header:Show(); f:EnableMouse(true)
+        SpecialFrame(true)
+        local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+        f:SetScale(math.max(.55, math.min(1, (width - 28) / WIDTH, (height - 28) / HEIGHT)))
+    end
+end
+function W.Show(host)
     Build()
-    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
-    f:SetScale(math.max(.55, math.min(1, (width - 28) / WIDTH, (height - 28) / HEIGHT)))
+    Place(host)
     f:Show(); W.Render()
 end
 function W.Hide() if f then f:Hide() end end
-function W.IsShown() return f and f:IsShown() or false end
+function W.IsShown()
+    if not f then return false end
+    if embedded then return f:IsVisible() and true or false end
+    return f:IsShown() and true or false
+end
+function W.IsEmbedded() return embedded ~= nil end
 function W.RowCount() return #rows end
 function W.Metrics()
     return { width = f and f:GetWidth() or WIDTH, height = f and f:GetHeight() or HEIGHT,

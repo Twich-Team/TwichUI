@@ -31,6 +31,7 @@ EXCLUSIVE = ('test_layout',)
 ALIASES = {'development': 'fast', 'release': 'full'}
 COVERAGE = {
     'groupfinder': ['feature interaction', 'contract validation', 'visual structural checks'],
+    'adventure': ['feature interaction', 'replay/determinism', 'visual structural checks'],
     'smoke': ['shared UI construction', 'simulator lifecycle'],
     'interact': ['feature interaction', 'replay/determinism', 'negative controls', 'visual structural checks'],
     'diagnose': ['contract validation', 'simulator lifecycle', 'negative controls'],

@@ -5,6 +5,12 @@
     "dependencies": ["shared-ui"],
     "simulators": [{"script": "smoke"}, {"script": "groupfinder"}]
   },
+  "adventure": {
+    "tests": ["test_adventure*.lua", "test_twichui_share.lua"],
+    "syntax": ["!!!TwichUI/adventure/*.lua", "!!!TwichUI/setup/TwichConfig.lua", "TwichUI_Settings/pages/Adventure.lua", "TwichUI_Diagnostics/Gauges.lua"],
+    "dependencies": ["group-finder", "settings"],
+    "simulators": [{"script": "smoke"}, {"script": "groupfinder"}, {"script": "adventure"}]
+  },
   "healer-watch": {
     "tests": ["test_healer_watch.lua", "test_healer_watch_settings.lua", "test_healer_communication.lua"],
     "syntax": ["!!!TwichUI/healer/**/*.lua", "TwichUI_Settings/pages/HealerWatch.lua"],

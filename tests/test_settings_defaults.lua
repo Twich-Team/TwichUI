@@ -49,10 +49,11 @@ for key, default in pairs(defaults) do
   n = n + 1
   assert(default == R.DEFAULT_MODULES[key], key .. " default matches a new install")
 end
-assert(n == 88, "every module has a toggle: " .. n)
+assert(n == 89, "every module has a toggle: " .. n)
 assert(defaults.executeRange == false, "execute range is opt-in")
 assert(defaults.barGlows == true, "action bar glows are on by default (each spell can be turned off)")
 assert(defaults.hazardAlerts == false, "hazard alerts are opt-in")
+assert(defaults.adventureCenter == true, "the Adventure Center is on by default (it only adds a window, a tracker and opt-in extras)")
 assert(defaults.reminders == true, "reminders are on (none exist until made, and each starts turned off)")
 assert(defaults.targetArt == false, "target dragon artwork is opt-in")
 assert(defaults.mapExplore == false, "world map exploration is opt-in")
@@ -258,7 +259,7 @@ assert(K.pages.executeRange.def.host and K.rowsById.executeRangeThreshold, "Exec
 
 -- The overview links to one page per feature, in this order; every setting
 -- is on exactly one page (registration above refuses a repeat).
-assert(table.concat(pageOrder, ",") == "Notifications,Notification appearance,Return the Favor,Quality of life,Markers,Chat cleaning,Food and drink,Camping bar,Sleeping bag bar,Hazard alerts,Vendor restocking,Auction House,Journey Chronicle,Chronicle appearance,Cozy Sleeping Bag,Pins and Pings,Map pings,Pin appearance,Map Toolbar,World map,World map places,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Gear comparison,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Addon skins,RestedXP,Class Portrait Decorations,Configuration sharing,Profiles,Troubleshooting", table.concat(pageOrder, ","))
+assert(table.concat(pageOrder, ",") == "Notifications,Notification appearance,Return the Favor,Quality of life,Markers,Chat cleaning,Food and drink,Camping bar,Sleeping bag bar,Hazard alerts,Vendor restocking,Auction House,Journey Chronicle,Chronicle appearance,Adventure Center,Cozy Sleeping Bag,Pins and Pings,Map pings,Pin appearance,Map Toolbar,World map,World map places,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Gear comparison,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Addon skins,RestedXP,Class Portrait Decorations,Configuration sharing,Profiles,Troubleshooting", table.concat(pageOrder, ","))
 for variable, page in pairs({
   TWICHUI_media = "TwichUI", TWICHUI_quietLogin = "TwichUI", 
   TWICHUI_gearHints = "Gear comparison", TWICHUI_gearTree = "Gear comparison", TWICHUI_gearBagStyle = "Gear comparison",

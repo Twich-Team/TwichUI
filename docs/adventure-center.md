@@ -1,0 +1,140 @@
+# Adventure Center
+
+One TwichUI window for planning, finding and remembering dungeon and raid runs on WoW Forever. It extends
+TwichUI's Group Finder; it is not a separate addon. Open it with `/tui adventure` (or `/tui adventure finder|journal|loot|readiness|players`),
+from the run chip, or from the settings page **Adventure Center**.
+
+Tabs: **Overview · Group Finder · Journal · Loot Index · Readiness · Players**. Look: "Adventurer Refined" (walnut and
+espresso panels, bronze edges, aged-gold selection) from `R.CraftLook`; no new art was added.
+
+The forever API facts this relies on, with sources and fallbacks, are in
+[adventure-center-api-audit.md](adventure-center-api-audit.md).
+
+## Turning it off
+
+`modules.adventureCenter` (default **on**; settings page **Adventure Center**, part of configuration sharing).
+Off means no listeners, no tracker, no badges and no window. Group Finder opens standalone exactly as before, and
+the native **TwichUI Browse** entry, `/tui` commands and Blizzard's own Group Finder are unchanged. Saved records stay
+in `TwichUIAdventureDB` and are used again when it is turned back on. Checked by `tests/test_adventure.lua`
+(no listeners, nothing recorded) and the simulator's `disabled` pose.
+
+## What each tab does
+
+| Tab | What it does | Never does |
+|---|---|---|
+| Overview | Up to four recommendations, each with its reason (wishlist drops, unfinished quests in your log, reputation rewards not yet reached, level fit). Also the current or last run, recent runs, wishlist by instance, the active readiness profile, and your group. | Recommend without a checkable reason. |
+| Group Finder | TwichUI's Group Finder embedded with a recommendation strip above it (can be hidden). A card narrows the activity selection; **Search** stays a click. **Blizzard Browse** opens the native finder. | Search on a timer, join, apply, list or delist for you. All of those stay in Blizzard's flow. |
+| Journal | Instances by kind, an illustrated header, bosses in order (optional and rare marked in words; defeated ones struck through with a check and "Defeated"), loot, quests and keys, and history for this instance. | Show a boss as defeated unless this character's current run saw it. |
+| Loot Index | Search and filters (source, slot, quality, wishlist, usable), with a provenance column per row. One wishlist shared with the Journal. | Treat a reference drop as confirmed. |
+| Readiness | Profiles (empty or from templates) of required and optional items, durability and free bag slots. Bags count live; the bank counts from the last time it was open, marked **old** when stale and **?** when never seen. Withdrawal list, shopping list, optional Market estimates. | Buy, withdraw, move or sell anything. **Search at Auction House** only fills the search box, and only after a click. |
+| Players | Your private Player Journal: 1–5 stars, tags, a note, and the runs you shared. Scopes: everyone, rated, current group, this run. **Forget player** removes the record. | Share, publish, aggregate, rank, kick, decline or invite. No addon-channel message is sent. |
+
+Item names load lazily (`C_Item` callbacks). A row shows **(loading)**, then the client's name; if the client's
+name differs from the reference name the row says **(reference said …)** and is left out of recommendations.
+
+## Run tracker and summary
+
+Small walnut strip (`TwichUIAdventureTracker`), shown in party dungeons and raids when **Show the run tracker in dungeons and raids** is on.
+Medallions per boss: number, a gold check and a strike for defeated ones (never colour alone), "Optional" and "Rare"
+in the tooltip, a star when a boss drops a wishlist item. Stats are opt-out per item: time, gold looted, deaths, wishlist drops
+still possible, items seen, XP. Drag to move (unless locked), right-click or the gear for the menu; position and size are kept per computer.
+
+- **Identity.** A run is the character plus instance plus difficulty plus an inferred lockout window. `/reload` and
+  re-entering continue the same run (`TwichUIAdventureDB.active`). A reset message from the system, a kill of an already-killed boss, or
+  the lockout expiry starts a new one. A run you leave with some, but not all, required bosses dead ends as a
+  **partial clear** when it is replaced or expires.
+- **Late joins.** Party members who join after the first kill are marked as late joins in the summary. If you join a group
+  that is already under way, the bosses killed before you arrived show as "Not yet". Forever has no API that reports
+  the instance's earlier kills to a newcomer, and TwichUI never claims a kill it did not see.
+- **Kills.** `BOSS_KILL` and a successful `ENCOUNTER_END` are combined and de-duplicated by encounter, then matched by
+  observed encounter ID or by name. A wipe records nothing. A kill that matches no listed boss counts as "+N other".
+- **Gold.** Only `PLAYER_MONEY` increases backed by a loot-money chat line count. Changes while a merchant, the
+  auction house, mail, trade, the bank or the guild bank is open (`PLAYER_INTERACTION_MANAGER_FRAME_SHOW` types 1, 5,
+  8, 17, 21, 67) are excluded, and so is any decrease.
+- **Loot.** `ENCOUNTER_LOOT_RECEIVED` (who got what from which boss) and your own `CHAT_MSG_LOOT` lines. Each item is
+  counted once. Secret chat values are ignored.
+- **Deaths.** `PLAYER_DEAD`, yours only. Other players' deaths need the combat log, which Forever does not expose.
+- **Summary.** Shown when you leave after a kill or finish every required boss (**Show a run summary card**). **Run summary so far** in the tracker menu shows it at any time:
+  time, bosses, gold, deaths, loot (yours first, wishlist items starred), the party with late joins marked, and **Rate group…**,
+  which opens Players on that run. An optional reminder (**Suggest rating the group on the summary**, off by default) adds one line.
+
+## Group Finder row indicators (opt-in)
+
+Both are off by default. They only add a small marker to TwichUI's own rows; they never change Blizzard's buttons.
+
+- **Wishlist count** (**Mark listings with your wishlist drops**): the number of wishlist items that drop in that listing's dungeon. Shown only when the listing
+  names exactly one activity that maps to a known instance; an unknown activity shows nothing.
+- **Your rating** (**Mark leaders you have met**): your own stars, or "Met ×N", for a leader or solo player in your Player Journal. A name that matches
+  more than one record says **Name match?** rather than guessing. The tooltip ends "From your private Adventure Center records. Never shared."
+
+## Saved data
+
+| Where | What | Version |
+|---|---|---|
+| `TwichUIAdventureDB` (account-wide) | wishlist, players, runs, `active`, observed encounters and drops, per-character bank readings, readiness profiles | `version = 1` (`Store.VERSION`) |
+| `TwichUIDB.ui.adventure` (profile) | preferences: what the tracker shows, summary and reminder, badges, tooltips, tracker place, size and lock | follows `TwichUIDB.schema` |
+
+- **Load.** `Store.Load` validates every record; damaged ones are dropped one by one, never the whole file. Data from a
+  newer version, or data that fails to load, is held: kept as it was, never written. The session uses a private
+  copy, and the window footer says so.
+- **Retention** (`Store.LIMITS`): 300 runs or 400 days (the active run is always kept), 120 loot lines and 40 party entries
+  a run, 30 shared runs a player, 600 wishlist items, 24 profiles of 40 items, 2,500 observed drops, 600 encounters.
+  Everyone you finish a run with gets an unrated record holding your runs together. Ratings, tags and notes are only
+  ever yours to add. At 3,000 records nobody new is added, and the page says it is full rather than forgetting anyone for you.
+- **Privacy.** The name starts with `TwichUI`, so configuration sharing, setups and own-settings backups never read it.
+  Nothing in the Adventure Center sends an addon message. Preferences in `TwichUIDB.ui.adventure` are shared like other
+  settings, except the tracker's place and size (`TC.LOCAL`).
+- **Names.** Forever's `UnitName` second return is a surname, not a realm. Records are keyed by the full name as the client
+  gives it, plus GUID when available. Names are never split.
+
+## Provenance
+
+Every fact carries one of three marks, and the window says which.
+
+- **Forever**: the instance ID and name appear in TwichUI's Forever-generated map inventory (`map/Data.lua`, build 1.60.1.70450).
+- **Reference** (shown as "Unverified" in tooltips): long-standing vanilla facts such as boss order, levels, keys and
+  drops, written for TwichUI as plain item IDs and names. These are **not** copied from another addon's tables, routes,
+  datasets or artwork. Each one is checked at runtime against the client's item name.
+- **Seen**: learned in play by this account. Encounter IDs come from `ENCOUNTER_END`, drops from loot after a kill.
+
+**Credits and licences.** The reference data is original TwichUI data; nothing came from Forever Dungeon Routes
+(GPL, with separate terms for its map art), AtlasLoot, or any other addon. The dungeon art is TwichUI's own
+Group Finder media; raids without art use a native entrance icon.
+
+## Settings
+
+Page **Adventure Center** (Journey group): the switch and **Open**; Run tracker (show, compact, each stat, lock, size);
+After a run (summary, review reminder); Group Finder (recommendation strip, wishlist count, your rating); Player Journal
+(rating tooltips, privacy notes). Every setting has a tooltip and is covered by the settings contract fixture.
+
+## DataBroker (optional)
+
+When LibDataBroker is loaded, the feed **TwichUI Readiness** shows the active profile, for example "83% ready · bank 2 · buy 1".
+Its tooltip lists what is missing; a click opens Readiness. Without LDB nothing is created.
+
+## Performance
+
+All work is driven by events. Bursts (`BAG_UPDATE_DELAYED`, roster changes, loot lines) are debounced. The tracker's
+one-second clock runs only while the tracker is shown. Diagnostics ops: `adventure.tracker`, `adventure.trackerTick`,
+`adventure.bank`, `adventure.render`. Gauges: listeners, pending items, runs (`docs/diagnostics.md`).
+
+## Evidence
+
+| What | Evidence |
+|---|---|
+| Identity, de-duplication, wipes, resets, re-entry, reload resume, late joins, loot, money exclusions, deaths, wishlist, recommendations, badges, ambiguity, ratings, forget, readiness (bags, bank, deficit, stale bank, no Market), migrations, held data, retention, disabled path, no sending | **unit-tested** (`tests/test_adventure.lua`) |
+| The full path (wishlist → find group in the embedded Group Finder → boss kill → tracker → summary → rate → rating shown on a later listing), readiness with bags, bank, deficit and stale bank, every tab drawn, reduced scale, the disabled path | **simulator-tested** (`bash tools/simlab/run.sh adventure`, synthetic data) and **screenshot-reviewed** (simulated, no game assets) |
+| Settings page, switch, sharing group | **unit-tested** (settings contract, defaults, design, share tests) |
+| Real client: Forever's real item, loot and encounter events; combat lockdown while the window or tracker is open; `/reload` with a live run; bank tabs; Market prices | **not tested** |
+
+### Real-client check list
+
+1. First run: `/tui adventure`. The Overview has no recommendations and explains why; the Journal lists instances; the footer names the reference data.
+2. Star two items in the Loot Index. The Overview recommends their dungeon and says why.
+3. Group Finder tab: click the card, then **Search**. With **Mark listings with your wishlist drops** on, rows for that dungeon show the count.
+4. Enter the dungeon and kill a boss. Its medallion is checked and struck through; time and gold change; looting a vendor or the AH does not change gold.
+5. `/reload` inside. The same run continues with no duplicate kill.
+6. Start a fight and open or close the window and the tracker. No `ADDON_ACTION_BLOCKED`; Group Finder says it will open after combat if refused.
+7. Leave. The summary appears; **Rate group…** opens Players; give 4 stars. A later listing by that leader shows 4/5 (with that badge on).
+8. Readiness: make a profile with an item in the bank. Before opening the bank it says "bank unknown"; after opening, "Withdraw N"; after 3 days, "old".
+9. Turn the Adventure Center off. The Group Finder opens standalone; nothing else changes.

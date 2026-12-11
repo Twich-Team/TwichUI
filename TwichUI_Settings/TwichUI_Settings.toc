@@ -53,6 +53,7 @@ pages\BarGlows.lua
 pages\BarGlowsSpells.lua
 pages\AmmoItems.lua
 pages\Chronicle.lua
+pages\Adventure.lua
 pages\Pins.lua
 pages\MapToolbar.lua
 pages\Navigation.lua

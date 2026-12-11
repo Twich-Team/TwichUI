@@ -41,6 +41,7 @@ Page("workshop", "Experimental crafting, shopping and market research. Enable it
 Page("fishing", "One key to fish with, and a calmer screen while you do.")
 Page("chronicle", "Keep a journal of your adventures.")
 Page("chronicleLook", "Make your journal comfortable to read.", { "Border", "Controls and accents" })
+Page("adventure", "Plan a dungeon, follow the run, and remember who you played with.")
 Page("cozyBag", "Follow your progress toward the Cozy Sleeping Bag.", { "Previews" })
 Page("pins", "Save places and share a destination with your group.", { "Data bar", "Sound", "Appearance" })
 Page("pings", "Point out a place to your group.")
@@ -101,6 +102,7 @@ local TASKS = {
         { "Frame", "Divider", "Accent and backdrop" }, { "Try and reset", "Preview", "Reset" } },
     healerWatch = { { "Watch", "Who to watch", "When to show" }, { "Readings", "What to show", "Mana thresholds", "Drinking and messages", "Chat channels and sound" },
         { "Appearance", "Appearance and testing", "Colors", "Mana bar", "Attention effects", "Position" }, { "Try it" } },
+    adventure = { { "Turn on", "Adventure Center" }, { "Tracker", "Run tracker", "After a run" }, { "Group Finder", "Group Finder" }, { "Privacy", "Player Journal" } },
     chronicle = { { "Record", "Automatic entries" }, { "Window", "Appearance" } },
     chronicleLook = { { "Text", "The Chronicle window", "Typography" },
         { "Surfaces", "Background", "Border" }, { "Details", "Controls and accents" } },

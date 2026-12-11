@@ -180,6 +180,9 @@ Define("mageSellFood", { when = SellWhen, apply = Refresh("MageSell") })
 Define("mageSellDrink", { when = SellWhen, apply = Refresh("MageSell") })
 Define("mageSellDryRun", { when = SellWhen, apply = Refresh("MageSell") })
 
+-- Adventure Center (the Group Finder works with it off)
+Define("adventureCenter", { apply = Refresh("Adventure") })
+
 -- Journey Chronicle
 Define("chronicle", { apply = Refresh("ChronicleRecorder") })
 for _, key in ipairs({ "chronicleLevels", "chronicleZones", "chronicleBosses", "chronicleDeaths", "chronicleGold",

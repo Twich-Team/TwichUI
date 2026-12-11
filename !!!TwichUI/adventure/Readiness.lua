@@ -1,0 +1,382 @@
+-- Adventure Center: Readiness. Profiles of what to bring for an activity and role, checked against what the client
+-- can show: bags now, the bank as last seen (with its age), durability, free bag space, keys and attunements, lockouts.
+-- It only reads and lists. It never withdraws, buys or moves an item: the bank list and the shopping list are for the
+-- player to act on, and an Auction House search box is only filled on a click (Search at the Auction House).
+--
+-- Bank: Forever uses the tabbed character bank (docs/adventure-center-api-audit.md §6). It is read only while it is
+-- open (a banker interaction, or BANKFRAME_OPENED), tab by tab through C_Bank and C_Container, and kept per character
+-- with the time it was read. A tab that could not be read completely keeps nothing and marks the reading partial.
+-- Bag changes while the bank is open mark the reading pending until it is read again. Older than STALE: "stale".
+local R = TwichUI
+local A = R.Adventure or {}
+R.Adventure = A
+local Y = {}
+A.Readiness = Y
+local Store, Items, Content, Ids = A.Store, A.Items, A.Content, A.Ids
+local Plain = Ids.Plain
+
+Y.STALE = 3 * 86400        -- a bank reading older than this is shown as stale
+Y.SETTLE = 0.4
+Y.version = 0
+local function Changed() Y.version = Y.version + 1; if A.Changed then A.Changed("readiness") end end
+
+---------------------------------------------------------------------------
+-- Profiles
+---------------------------------------------------------------------------
+Y.ROLES = { "Any", "Tank", "Healer", "DPS" }
+-- Starting points the player can add and then edit; nothing is created without a click. Common Classic consumables,
+-- marked "inherited" (their item IDs are long-standing vanilla IDs; the client's names are shown once loaded).
+Y.TEMPLATES = {
+    { name = "Dungeon (60)", activity = "dungeon", role = "Any", durability = 50, freeSlots = 4, items = {
+        { item = 13446, name = "Major Healing Potion", count = 5, need = true },
+        { item = 14530, name = "Heavy Runecloth Bandage", count = 10, need = false },
+        { item = 13444, name = "Major Mana Potion", count = 5, need = false } } },
+    { name = "Molten Core (healer)", activity = "raid", instance = 409, role = "Healer", durability = 80, freeSlots = 6, items = {
+        { item = 13444, name = "Major Mana Potion", count = 10, need = true },
+        { item = 13446, name = "Major Healing Potion", count = 5, need = true },
+        { item = 13457, name = "Greater Fire Protection Potion", count = 4, need = true },
+        { item = 18253, name = "Major Rejuvenation Potion", count = 2, need = false } } },
+    { name = "Raid (DPS)", activity = "raid", role = "DPS", durability = 80, freeSlots = 6, items = {
+        { item = 13446, name = "Major Healing Potion", count = 5, need = true },
+        { item = 13452, name = "Elixir of the Mongoose", count = 4, need = false },
+        { item = 13457, name = "Greater Fire Protection Potion", count = 2, need = false } } },
+}
+
+local function CleanProfile(p)
+    if type(p) ~= "table" then return nil end
+    local out = { name = Store.Str(p.name, 40) or "Profile", activity = (p.activity == "raid" or p.activity == "dungeon") and p.activity or "any",
+        instance = Store.Int(p.instance, 1), role = "Any", durability = Store.Int(p.durability, 0, 100), freeSlots = Store.Int(p.freeSlots, 0, 200),
+        items = {} }
+    for _, role in ipairs(Y.ROLES) do if p.role == role then out.role = role end end
+    for _, row in ipairs(type(p.items) == "table" and p.items or {}) do
+        local id, count = Store.Int(row.item, 1), Store.Int(row.count, 1, 1000)
+        if id and count and #out.items < Store.LIMITS.profileItems then
+            out.items[#out.items + 1] = { item = id, count = count, need = row.need == true, name = Store.Str(row.name, 80) }
+        end
+    end
+    return out
+end
+Y.CleanProfile = CleanProfile
+
+function Y.Profiles()
+    local db, out = Store.DB(), {}
+    for id, p in pairs(db.profiles) do if type(p) == "table" then out[#out + 1] = { id = id, profile = p } end end
+    table.sort(out, function(a, b) return (a.profile.name or "") < (b.profile.name or "") end)
+    return out
+end
+function Y.Save(id, profile)
+    local db = Store.DB()
+    local clean = CleanProfile(profile)
+    if not clean then return nil, "That profile could not be read." end
+    if not id then
+        local n = 0
+        for _ in pairs(db.profiles) do n = n + 1 end
+        if n >= Store.LIMITS.profiles then return nil, "Remove a profile first (" .. Store.LIMITS.profiles .. " at most)." end
+        id = "p" .. time() .. "-" .. math.random(1000, 9999)
+    end
+    db.profiles[id] = clean
+    Changed()
+    return id
+end
+function Y.Delete(id)
+    local db = Store.DB()
+    if not db.profiles[id] then return false end
+    db.profiles[id] = nil
+    for _, char in pairs(db.chars) do if char.profile == id then char.profile = nil end end
+    Changed()
+    return true
+end
+function Y.Active()
+    local char = Store.Char()
+    local db = Store.DB()
+    if char.profile and db.profiles[char.profile] then return char.profile, db.profiles[char.profile] end
+    local list = Y.Profiles()
+    if list[1] then return list[1].id, list[1].profile end
+end
+function Y.SetActive(id)
+    if not Store.DB().profiles[id] then return false end
+    Store.Char().profile = id
+    Changed()
+    return true
+end
+function Y.AddTemplate(index)
+    local t = Y.TEMPLATES[index]
+    if not t then return nil end
+    local id, why = Y.Save(nil, t)
+    if id and not Store.Char().profile then Store.Char().profile = id end
+    return id, why
+end
+-- Edits one requirement row of a profile. count 0 removes it.
+function Y.SetItem(id, itemID, count, need)
+    local p = Store.DB().profiles[id]
+    if not p or type(itemID) ~= "number" then return false end
+    for i, row in ipairs(p.items) do
+        if row.item == itemID then
+            if count and count <= 0 then table.remove(p.items, i) else
+                if count then row.count = math.min(count, 1000) end
+                if need ~= nil then row.need = need == true end
+            end
+            Changed(); return true
+        end
+    end
+    if count and count > 0 and #p.items < Store.LIMITS.profileItems then
+        p.items[#p.items + 1] = { item = itemID, count = math.min(count, 1000), need = need == true }
+        Changed(); return true
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- The bank, as last seen
+---------------------------------------------------------------------------
+local bankOpen, pending, token = false, false, 0
+local function Int(v, high) v = Plain(v); if type(v) == "number" and v == v and v % 1 == 0 and v >= 0 and v <= (high or 2 ^ 31) then return v end end
+local function ReadContainer(bag)
+    local CT = C_Container
+    local slots = Int(CT.GetContainerNumSlots(bag), 400)
+    if not slots then return nil end
+    local items = {}
+    for slot = 1, slots do
+        local info = Plain(CT.GetContainerItemInfo(bag, slot))
+        if info ~= nil then
+            if type(info) ~= "table" then return nil end
+            local id, count = Int(info.itemID), Int(info.stackCount, 100000)
+            if not id or not count then return nil end
+            items[id] = (items[id] or 0) + count
+        end
+    end
+    return items
+end
+local function TabIDs()
+    local CB = C_Bank
+    if not (CB and Enum and Enum.BankType) then return nil end
+    local list
+    if CB.FetchPurchasedBankTabIDs then
+        local ok, ids = pcall(CB.FetchPurchasedBankTabIDs, Enum.BankType.Character)
+        list = ok and Plain(ids) or nil
+    elseif CB.FetchPurchasedBankTabData then
+        local ok, data = pcall(CB.FetchPurchasedBankTabData, Enum.BankType.Character)
+        data = ok and Plain(data) or nil
+        if type(data) == "table" then
+            list = {}
+            for _, tab in ipairs(data) do if type(tab) == "table" then list[#list + 1] = Plain(tab.ID) end end
+        end
+    end
+    if type(list) ~= "table" then return nil end
+    local out = {}
+    for _, raw in ipairs(list) do local id = Int(raw, 99); if id and #out < 20 then out[#out + 1] = id end end
+    return out
+end
+-- Returns true when the bank was read and stored.
+function Y.ReadBank()
+    if not bankOpen or not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo) then return false end
+    local ids = TabIDs()
+    if not ids or #ids == 0 then return false end
+    local total, partial, distinct = {}, false, 0
+    for _, bag in ipairs(ids) do
+        local ok, items = pcall(ReadContainer, bag)
+        if ok and items then
+            for id, n in pairs(items) do
+                if not total[id] then distinct = distinct + 1 end
+                if distinct <= Store.LIMITS.bankItems then total[id] = (total[id] or 0) + n end
+            end
+        else partial = true end
+    end
+    local char = Store.Char()
+    char.bank = { t = time(), items = total, partial = partial or nil }
+    pending = false
+    Changed()
+    return true
+end
+function Y.BankOpened()
+    bankOpen = true
+    token = token + 1
+    local mine = token
+    C_Timer.After(Y.SETTLE, function() if mine == token and bankOpen then R.Perf.Call("adventure.bank", Y.ReadBank) end end)
+end
+function Y.BankClosed()
+    bankOpen = false
+    token = token + 1
+    if pending then
+        local bank = Store.Char().bank
+        if bank then bank.partial = true end
+        pending = false
+        Changed()
+    end
+end
+function Y.BagsChanged()
+    if bankOpen then
+        pending = true
+        token = token + 1
+        local mine = token
+        C_Timer.After(Y.SETTLE, function() if mine == token and bankOpen then R.Perf.Call("adventure.bank", Y.ReadBank) end end)
+    end
+    Changed()
+end
+function Y.IsBankOpen() return bankOpen end
+
+-- { known, count, age, stale, partial }
+function Y.Bank(itemID, char)
+    local bank = Store.Char(char).bank
+    if not bank or type(bank.items) ~= "table" then return { known = false } end
+    local age = math.max(0, time() - (bank.t or 0))
+    return { known = true, count = bank.items[itemID] or 0, age = age, stale = age > Y.STALE or bank.partial == true,
+        partial = bank.partial == true, pending = pending }
+end
+
+---------------------------------------------------------------------------
+-- Checks
+---------------------------------------------------------------------------
+function Y.Durability()
+    if not GetInventoryItemDurability then return nil end
+    local lowest, cur, max = nil, 0, 0
+    for slot = 1, 19 do
+        local c, m = GetInventoryItemDurability(slot)
+        c, m = Plain(c), Plain(m)
+        if type(c) == "number" and type(m) == "number" and m > 0 then
+            cur, max = cur + c, max + m
+            local pct = c / m * 100
+            if not lowest or pct < lowest then lowest = pct end
+        end
+    end
+    if max == 0 then return nil end
+    return { average = cur / max * 100, lowest = lowest }
+end
+function Y.FreeSlots()
+    local CT = C_Container
+    if not (CT and CT.GetContainerNumFreeSlots) then return nil end
+    local first = Enum and Enum.BagIndex and Enum.BagIndex.Backpack or 0
+    local last = Enum and Enum.BagIndex and Enum.BagIndex.Bag_4 or 4
+    local free = 0
+    for bag = first, last do
+        local ok, n = pcall(CT.GetContainerNumFreeSlots, bag)
+        n = ok and Plain(n) or nil
+        if type(n) ~= "number" then return nil end
+        free = free + n
+    end
+    return free
+end
+function Y.QuestDone(questID)
+    local fn = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+    if type(fn) ~= "function" then return nil end
+    local ok, done = pcall(fn, questID)
+    done = ok and Plain(done) or nil
+    if type(done) == "boolean" then return done end
+end
+
+-- A key or attunement: { have = true/false/nil, where = "bags"/"bank"/"quest", provenance }
+function Y.Key(key)
+    if key.quest then return { have = Y.QuestDone(key.quest), where = "quest" } end
+    local bags = Items.Count(key.item, false)
+    if bags and bags > 0 then return { have = true, where = "bags" } end
+    local bank = Y.Bank(key.item)
+    if bank.known and bank.count > 0 then return { have = true, where = "bank", stale = bank.stale } end
+    if bags == nil then return { have = nil } end
+    if not bank.known then return { have = nil, where = "bank-unknown" } end
+    return { have = false }
+end
+
+-- Evaluates one profile. Returns { rows = { ... }, checks = { ... }, required, met, percent, withdraw = {}, shop = {} }.
+-- row: { item, name?, need, count, bags, bank (nil unknown), bankStale, withdraw, deficit, status }
+--   status "ready" (bags hold enough) | "withdraw" (the bank covers the rest) | "acquire" (a true deficit)
+--   | "unknown" (the bank was never read and the bags are short) ; bankStale marks a reading older than STALE
+function Y.Evaluate(profile)
+    local out = { rows = {}, checks = {}, required = 0, met = 0, recommended = 0, recommendedMet = 0, withdraw = {}, shop = {} }
+    if not profile then return out end
+    for _, req in ipairs(profile.items) do
+        local bags = Items.Count(req.item, false)
+        local bank = Y.Bank(req.item)
+        local row = { item = req.item, name = req.name, need = req.need, count = req.count, bags = bags,
+            bank = bank.known and bank.count or nil, bankStale = bank.known and bank.stale or false, bankAge = bank.age }
+        if bags == nil then row.status = "unknown"
+        elseif bags >= req.count then row.status = "ready"
+        elseif not bank.known then row.status = "unknown"; row.deficit = req.count - bags
+        elseif bags + bank.count >= req.count then row.status = "withdraw"; row.withdraw = req.count - bags
+        else
+            row.status = "acquire"; row.withdraw = bank.count > 0 and bank.count or nil
+            row.deficit = req.count - bags - bank.count
+        end
+        if row.withdraw then out.withdraw[#out.withdraw + 1] = { item = req.item, count = row.withdraw, stale = row.bankStale } end
+        if row.status == "acquire" or row.status == "unknown" and row.deficit then
+            out.shop[#out.shop + 1] = { item = req.item, count = row.deficit, upTo = row.status == "unknown" or nil }
+        end
+        local ok = row.status == "ready"
+        if req.need then out.required = out.required + 1; if ok then out.met = out.met + 1 end
+        else out.recommended = out.recommended + 1; if ok then out.recommendedMet = out.recommendedMet + 1 end end
+        out.rows[#out.rows + 1] = row
+    end
+    local function Check(id, label, ok, detail, unknown)
+        out.checks[#out.checks + 1] = { id = id, label = label, ok = ok, detail = detail, unknown = unknown }
+        out.required = out.required + 1
+        if ok then out.met = out.met + 1 end
+    end
+    if profile.durability then
+        local d = Y.Durability()
+        if d then Check("durability", "Equipment repaired", d.lowest >= profile.durability,
+            ("%d%% overall, lowest item %d%% (needs %d%%)"):format(d.average, d.lowest, profile.durability))
+        else Check("durability", "Equipment repaired", false, "Durability is unavailable.", true) end
+    end
+    if profile.freeSlots then
+        local free = Y.FreeSlots()
+        if free then Check("bags", "Bag space", free >= profile.freeSlots, ("%d free (needs %d)"):format(free, profile.freeSlots))
+        else Check("bags", "Bag space", false, "Free bag space is unavailable.", true) end
+    end
+    local inst = profile.instance and Content.Instance(profile.instance)
+    for _, key in ipairs(inst and inst.keys or {}) do
+        local k = Y.Key(key)
+        local detail = key.why .. " · reference data, not yet confirmed on Forever"
+        if k.where == "bank" and k.stale then detail = detail .. " · bank reading is old" end
+        if key.optional then
+            out.checks[#out.checks + 1] = { id = "key", label = key.name .. " (optional)", ok = k.have == true, detail = detail, unknown = k.have == nil, optional = true }
+        else
+            Check("key", key.name, k.have == true, k.have == nil and (detail .. " · open your bank to check") or detail, k.have == nil)
+        end
+    end
+    if inst and inst.kind == "raid" and A.Runs.lockouts then
+        local saved = A.Runs.lockouts[inst.name]
+        out.checks[#out.checks + 1] = { id = "lockout", label = saved and "Saved to " .. inst.name or "Not saved to " .. inst.name,
+            ok = not saved, detail = saved and "Your lockout continues the saved instance." or "A fresh lockout.", info = true }
+    end
+    out.percent = out.required > 0 and math.floor(out.met / out.required * 100 + 0.5) or nil
+    return out
+end
+
+---------------------------------------------------------------------------
+-- Prices: only what the Workshop's Market integration already holds, and only while the Workshop is loaded. Nothing
+-- here loads it, asks a server, or stores a price. Values are estimates and are labelled so.
+---------------------------------------------------------------------------
+function Y.Estimate(itemID)
+    local w = R.Workshop
+    if not (w and w.Active and w.Market and type(w.Market.Value) == "function") then return nil, "Market prices appear when the Workshop is open." end
+    local okA, active = pcall(w.Active)
+    if not okA or not active then return nil, "Market prices appear when the Workshop is open." end
+    local source = w.Pricing and type(w.Pricing.Source) == "function" and select(2, pcall(w.Pricing.Source))
+    local market = type(source) == "table" and source.market or nil
+    if not market then return nil, "No Market data yet." end
+    local ok, value = pcall(w.Market.Value, itemID, "market", { market = market })
+    if ok and type(value) == "table" and type(value.value) == "number" then
+        return value.value, type(source.label) == "string" and source.label or "Market estimate"
+    end
+    return nil, "No price for this item."
+end
+function Y.ShoppingCost(shop)
+    local total, priced, missing = 0, 0, 0
+    for _, row in ipairs(shop or {}) do
+        local unit = Y.Estimate(row.item)
+        if unit then total, priced = total + unit * row.count, priced + 1 else missing = missing + 1 end
+    end
+    return priced > 0 and total or nil, priced, missing
+end
+
+-- Puts an item's name into an open Auction House search box (a deliberate click). Never sends the search.
+function Y.SearchAuction(itemID)
+    local info = Items.Get(itemID)
+    local name = info and info.name
+    if type(name) ~= "string" then return false, "The item's name is still loading." end
+    local ah = _G.AuctionHouseFrame
+    local box = ah and ah:IsShown() and ah.SearchBar and ah.SearchBar.SearchBox
+    if not box or not box.SetText then return false, "Open the Auction House first." end
+    box:SetText(name)
+    if box.SetFocus then box:SetFocus() end
+    return true
+end

@@ -79,6 +79,7 @@ TC.LOCAL = {
     -- the rest
     ["modules.restedxpSkin"] = "other", ["modules.qolTwichUISettingsButton"] = "other",
     ["modules.qolHideErrors"] = "other", ["modules.qolHideErrorsKeep"] = "other", ["modules.qolHideErrorSpeech"] = "other",
+    ["ui.adventure.trackerX"] = "place", ["ui.adventure.trackerY"] = "place", ["ui.adventure.trackerScale"] = "place", ["ui.adventure.trackerLocked"] = "place",
     ["modules.qolLootSparkles"] = "other", ["modules.qolGroupFinderZones"] = "other",
     ["modules.qolHerbSparkles"] = "other", ["modules.qolOreSparkles"] = "other",
     ["modules.reminders"] = "other", ["ui.reminders"] = "other",
@@ -1890,6 +1891,16 @@ local function Define()
     do
         local CB = R.CozyBagButton
         Table(g, { "ui", "cozyBagButton" }, CB, { "label", "size", "opacity" }, CB and CB.ENUM or nil)
+    end
+
+    g = Group("adventure", "Adventure Center", { page = "adventure",
+        note = "Which parts are on and what the tracker shows. Where the tracker sits and its size stay on this computer. Your wishlist, runs, ratings, notes and readiness profiles are never shared." })
+    Switches(g, { "adventureCenter" })
+    do
+        local AS = R.Adventure and R.Adventure.Store
+        Table(g, { "ui", "adventure" }, AS and { DEFAULTS = AS.DEFAULTS } or nil, { "trackerShown", "trackerCompact", "statTime", "statGold",
+            "statDeaths", "statWishlist", "statLoot", "statXP", "summaryShown", "reviewReminder", "badgeWishlist", "badgeRating",
+            "badgeRecommend", "ratingTooltips" })
     end
 
     g = Group("chronicle", "Journey Chronicle", { page = "chronicle",
