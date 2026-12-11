@@ -15,7 +15,15 @@ local STATUS = {
     unknown = { "Unknown", UI.TODO, UI.MUTED },
 }
 
-local function Active() return Y.Active() end
+-- The profile on show: a saved one (for the instance asked about, else the active one), or the suggestion for this
+-- character's level and class (id nil, suggested true) until the player keeps or replaces it.
+local function Active()
+    if P.forInstance then
+        for _, entry in ipairs(Y.Profiles()) do if entry.profile.instance == P.forInstance then return entry.id, entry.profile, false end end
+        return nil, Y.Suggest(A.Content.Instance(P.forInstance)), true
+    end
+    return Y.Current()
+end
 local function Copy(t)
     if type(t) ~= "table" then return t end
     local out = {}
@@ -96,12 +104,19 @@ local function Build(host)
         Y.Delete(id)
         R.Print("Removed the readiness profile %s.", UI.Plain(profile.name))
     end, "danger")
+    P.keep = UI.Button(host, "Keep as my profile", 584, 0, 160, 26, function()
+        local _, profile, suggested = Active()
+        if not suggested then return end
+        local id, why = Y.KeepSuggestion(profile)
+        if id then P.forInstance = nil; P.editing = true; W.Render({}) elseif why then R.Print("%s", why) end
+    end, "confirmation")
+    UI.Tip(P.keep, "Keep as my profile", "Saves this suggestion so you can change the counts, add items or remove what you do not use.")
     UI.Tip(P.delete, "Delete this profile", "Click twice. Profiles are shared by your characters; each character picks its own.")
     -- Summary (left)
     local left = UI.Panel(host, "espresso"); left:SetPoint("TOPLEFT", 0, -36); left:SetSize(300, W.CONTENT_H - 36); P.left = left
     P.percent = UI.Text(left, 40, true); P.percent:SetPoint("TOPLEFT", 16, -12); P.percent:SetSize(130, 48)
     P.headline = UI.Text(left, 15, true); P.headline:SetPoint("TOPLEFT", 140, -16); P.headline:SetSize(150, 20)
-    P.subline = UI.Text(left, 12, false, UI.MUTED, true); P.subline:SetPoint("TOPLEFT", 140, -38); P.subline:SetSize(150, 30); P.subline:SetJustifyV("TOP")
+    P.subline = UI.Text(left, 12, false, UI.MUTED, true); P.subline:SetPoint("TOPLEFT", 140, -38); P.subline:SetSize(150, 44); P.subline:SetJustifyV("TOP")
     P.barBack = R.Look.Solid(left, "ARTWORK", { .09, .07, .05 }, 1); P.barBack:SetPoint("TOPLEFT", 16, -70); P.barBack:SetSize(268, 8)
     P.bar = R.Look.Solid(left, "OVERLAY", { .86, .70, .40 }, 1); P.bar:SetPoint("TOPLEFT", 16, -70); P.bar:SetSize(1, 8)
     P.checks = {}
@@ -287,9 +302,10 @@ local function ListText(e)
 end
 
 local function Render()
-    local id, profile = Active()
+    local id, profile, suggested = Active()
+    if suggested then P.editing = false end
     P.profile:Refresh()
-    P.edit:Select(P.editing); P.edit:SetEnabled(id ~= nil); P.delete:SetShown(id ~= nil)
+    P.edit:Select(P.editing); P.edit:SetEnabled(id ~= nil); P.delete:SetShown(id ~= nil); P.keep:SetShown(suggested == true)
     if P.confirmDelete and P.confirmDelete ~= id then P.confirmDelete = nil; P.delete:SetText("Delete") end
     P.left:SetShown(profile ~= nil); P.table:SetShown(profile ~= nil); P.lists:SetShown(profile ~= nil); P.heads:SetShown(profile ~= nil)
     P.settings:SetShown(profile ~= nil and P.editing)
@@ -312,11 +328,16 @@ local function Render()
     -- Summary
     if e.percent then
         P.percent:SetText(e.percent .. "%")
-        local short = e.required - e.met
-        P.headline:SetText(short == 0 and "Ready" or "Preparation needed")
+        local known = e.required - (e.unknownRequired or 0)
+        local short = known - e.met
+        P.headline:SetText(short == 0 and (e.unknown > 0 and "Ready so far" or "Ready") or "Preparation needed")
         P.headline:SetTextColor(unpack(short == 0 and UI.GREEN or UI.GOLD))
-        P.subline:SetText(e.met .. " of " .. e.required .. " required ready" .. (e.recommended > 0 and (" · " .. e.recommendedMet .. " of " .. e.recommended .. " optional") or ""))
-        P.bar:SetWidth(math.max(1, 268 * e.met / e.required))
+        -- At most three short lines: what is ready, what could not be checked, optional items.
+        local lines = { e.met .. " of " .. known .. " requirements ready" }
+        if (e.unknownRequired or 0) > 0 then lines[#lines + 1] = e.unknownRequired .. " could not be checked" end
+        if e.recommended > 0 then lines[#lines + 1] = e.recommendedMet .. " of " .. e.recommended .. " optional" end
+        P.subline:SetText(table.concat(lines, "\n"))
+        P.bar:SetWidth(math.max(1, 268 * e.met / math.max(1, known)))
     else
         P.percent:SetText("—"); P.headline:SetText("Nothing required"); P.headline:SetTextColor(unpack(UI.MUTED))
         P.subline:SetText("Add required items or checks."); P.bar:SetWidth(1)
@@ -359,13 +380,14 @@ local function Render()
     P.listText:SetText(ListText(e))
 end
 
-W.Register("readiness", { label = "Readiness", icon = R.PATH .. [[media\textures\npc-bags]],
+W.Register("readiness", { label = "Readiness", icon = "reminderShow",
     tip = "What to bring: your bags, the bank as last seen, durability, bag space, keys and lockouts, against a profile you edit.",
     Build = Build, Render = Render,
     Shown = function(arg)
-        if type(arg) == "table" and arg.instance then
-            -- Prefer a profile already made for this instance; otherwise keep the active one.
-            for _, entry in ipairs(Y.Profiles()) do if entry.profile.instance == arg.instance then Y.SetActive(entry.id) break end end
+        -- An instance asked about (Journal, Overview card): its saved profile, else a suggestion made for it.
+        P.forInstance = type(arg) == "table" and arg.instance or nil
+        if P.forInstance then
+            for _, entry in ipairs(Y.Profiles()) do if entry.profile.instance == P.forInstance then Y.SetActive(entry.id); P.forInstance = nil break end end
         end
     end,
     Hidden = function() P.confirmDelete = nil; if P.delete then P.delete:SetText("Delete") end end })

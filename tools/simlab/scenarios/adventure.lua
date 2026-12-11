@@ -94,6 +94,36 @@ local function Search()
     Event("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 end
 
+-- Fresh install: a level 20 Tauren Druid with no runs, wishlist, ratings or profile. Everything shown must come from
+-- the character itself (level, class, faction) and the reference; nothing is invented.
+if pose == "fresh" then
+    UnitLevel = function() return 20 end
+    UnitRace = function() return "Tauren", "Tauren", 6 end
+    UnitClass = function(u) return "Druid", "DRUID", 11 end
+    UnitFactionGroup = function() return "Horde", "Horde" end
+    local realName = UnitName
+    UnitName = function(u) if u == "player" then return "Moofasa" end return realName(u) end
+    Lab.Step("fresh install: useful at once, nothing fabricated", function()
+        A.Open("overview"); Lab.Settle(.4)
+        local top = A.Recommend.Top(4)
+        Lab.Check("construct", "window shown", true, W.IsShown())
+        Lab.Check("state", "suggestions for a brand-new character", true, #top >= 3)
+        Lab.Check("state", "every suggestion has a reason", true, top[1] and #top[1].reasons > 0)
+        Lab.Check("state", "level 20 sees Wailing Caverns", true, (function() for _, e in ipairs(top) do if e.instance.id == 43 then return true end end return false end)())
+        Lab.Check("state", "no runs recorded", 0, #A.Store.DB().runs)
+        local _, profile, suggested = A.Readiness.Current()
+        Lab.Check("state", "a suggested readiness profile without setup", true, suggested == true and #profile.items >= 3)
+        local e = A.Readiness.Evaluate(profile)
+        Lab.Check("state", "unknown never counts as ready", true, e.met <= e.required - (e.unknownRequired or 0))
+        Lab.Check("state", "global search finds a boss", "boss", (A.Search.Find("Bazzalan")[1] or {}).kind)
+        Lab.Check("state", "Loot Index default is populated", true, #A.Loot.Search({}) > 100)
+        A.Open("journal"); Lab.Settle(.2)
+        Lab.Check("construct", "Journal opens on an instance overview", true, W.pages.journal.host:IsShown())
+        A.Open("overview"); Lab.Settle(.3)
+    end)
+    Lab.Finish(); return
+end
+
 Lab.Step("on by default and listening", function()
     Lab.Check("init", "switch on by default", true, R:Enabled("adventureCenter"))
     Lab.Check("init", "listening", true, A.active and A.ListenerCount() > 10)
@@ -202,14 +232,28 @@ Lab.Step("readiness: bags, bank, deficit", function()
     Lab.Check("state", "deficit after bags and bank", "acquire", potion and potion.status)
 end)
 
-local pages = { overview = "overview", finder = "groupFinder", journal = "journal", loot = "loot", readiness = "readiness", players = "players", small = "journal" }
+local pages = { overview = "overview", finder = "groupFinder", journal = "journal", loot = "loot", readiness = "readiness", players = "players", small = "journal",
+    history = "history", progression = "progression", reputation = "reputation", lootboss = "loot", bosses = "journal", map = "journal" }
 Lab.Step("show the page for this capture", function()
     A.Tracker.Hide()
     local summary = _G.TwichUIAdventureSummary
     if summary then summary:Hide() end
     if pose == "summary" then A.Tracker.ShowSummary(run); Lab.Settle(.3); return end
     A.Open(pages[pose] or "overview", pose == "journal" and 230 or pose == "small" and 230 or pose == "players" and { run = run.id } or nil)
-    if pose == "loot" then A.Open("loot", { instance = 409 }) end
+    if pose == "loot" then A.Open("loot", { instance = 409, reset = true }) end
+    if pose == "bosses" then A.Open("journal", { instance = 230, tab = "bosses", boss = "230:12" }) end
+    if pose == "map" then A.Open("journal", { instance = 389, tab = "map" }) end
+    if pose == "lootboss" then
+        -- A boss filter set from the Journal is visible and removable (the old index applied it invisibly).
+        A.Open("loot", { instance = 389, boss = "389:1", reset = true })
+        Lab.Settle(.2)
+        local chips = A.LootIndex.chips.chips
+        local labels = {}
+        for _, c in ipairs(chips) do if c:IsShown() then labels[#labels + 1] = c.text:GetText() end end
+        Lab.Check("construct", "boss filter shown as a chip", true, table.concat(labels, "|"):find("Boss: Oggleflint", 1, true) ~= nil)
+        chips[2]:Click(); Lab.Settle(.2)
+        Lab.Check("state", "removing the chip clears the boss filter", nil, A.LootIndex.f.boss)
+    end
     Lab.Settle(.4)
     local frame = W.Frame()
     if pose == "small" then frame:SetScale(.72) end

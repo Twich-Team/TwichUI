@@ -109,6 +109,7 @@ local function Build()
     f.name = UI.Text(f, 15, true); f.name:SetPoint("TOPLEFT", 58, -8); f.name:SetSize(190, 18)
     f.progress = UI.Text(f, 12, false, UI.GOLD); f.progress:SetPoint("TOPLEFT", 58, -27); f.progress:SetSize(190, 14)
     f.note = UI.Text(f, 11, false, UI.MUTED); f.note:SetPoint("TOPLEFT", 58, -43); f.note:SetSize(190, 13)
+    f.bar = UI.Progress(f, 184, 4); f.bar:SetPoint("TOPLEFT", 58, -58)
     f.bosses = CreateFrame("Frame", nil, f); f.bosses:SetSize(MAX_BOSSES * 31, 30); f.bosses:SetPoint("TOPLEFT", 252, -6)
     f.medals = {}
     for i = 1, MAX_BOSSES do f.medals[i] = Medal(i) end
@@ -147,6 +148,7 @@ local function Paint(run)
     f.art:SetTexture(UI.Art(inst, 64))
     UI.Set(f.name, run.name)
     f.progress:SetText(required > 0 and (killed .. "/" .. required .. " bosses" .. (killed >= required and " · complete" or "")) or "Boss list unknown")
+    f.bar:SetValue(required > 0 and killed / required or 0, required > 0 and killed >= required and UI.GREEN or UI.GOLD)
     local notes = {}
     if run.flags.resumed then notes[#notes + 1] = run.flags.resumed == "reload" and "resumed after reload" or "re-entered" end
     if run.flags.afterInferredReset then notes[#notes + 1] = "new run after a reset" end
@@ -201,8 +203,8 @@ local function Paint(run)
         end
     end
     local width = math.max(compact and 260 or 520, x + 30, compact and 0 or (252 + shown * 31 + 90))
-    f:SetSize(width, compact and 52 or 66)
-    f.note:SetShown(not compact)
+    f:SetSize(width, compact and 52 or 68)
+    f.note:SetShown(not compact); f.bar:SetShown(not compact)
 end
 
 function T.Update(dirty)

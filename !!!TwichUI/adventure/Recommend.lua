@@ -1,7 +1,9 @@
--- Adventure Center: run recommendations, each with its reasons. Evidence only: wishlist drops (reference or observed),
--- unfinished quests in your own quest log under the instance's header, reputation you can still raise for a reward,
--- and a level range that fits. An instance with no reason is not recommended; a group listing never claims an activity
--- the client did not give it (Group Finder badges read the listing's own activity IDs).
+-- Adventure Center: run recommendations, each with its reasons. Evidence only: your level against the instance's range,
+-- your faction against where its entrance and quests are, wishlist drops (reference or observed), unfinished quests in
+-- your own quest log under the instance's header, reference quests for your level and side, reputation you can still
+-- raise for a reward, and your own run history. A brand-new character still gets suggestions: level and faction are
+-- evidence. An instance with no reason is not recommended; a group listing never claims an activity the client did not
+-- give it (Group Finder badges read the listing's own activity IDs).
 local R = TwichUI
 local A = R.Adventure or {}
 R.Adventure = A
@@ -64,10 +66,51 @@ local function Level()
     local l = Plain(UnitLevel and UnitLevel("player"))
     return type(l) == "number" and l or nil
 end
+Rc.Level = Level
+function Rc.Side()
+    local side = Plain(UnitFactionGroup and UnitFactionGroup("player"))
+    return (side == "Horde" or side == "Alliance") and side or nil
+end
 
--- One instance's reasons: { instance, score, wish, quests, rep = { ... }, reasons = { text, ... }, fits }
+-- Reference quests the character could take for this instance: right side, level in reach. Returns count, best quest.
+function Rc.ReferenceQuests(inst, level, side)
+    local n, first = 0, nil
+    for _, q in ipairs(inst.quests or {}) do
+        local sideOK = not q.side or not side or q.side == side or q.side == "Both"
+        local levelOK = not level or ((q.min or (q.level and q.level - 8) or 0) <= level and (not q.level or q.level >= level - 6))
+        if sideOK and levelOK then n = n + 1; first = first or q end
+    end
+    return n, first
+end
+
+-- One instance's reasons: { instance, score, wish, quests, rep = { ... }, reasons = { text, ... }, fits, level }
 function Rc.For(inst)
     local entry = { instance = inst, score = 0, reasons = {}, rep = {} }
+    local level, side = Level(), Rc.Side()
+    entry.level = level
+    -- Level first: it is the one piece of evidence every character has.
+    if level and inst.levels then
+        local lo, hi = inst.levels[1], inst.levels[2]
+        if level >= lo and level <= hi then
+            entry.fits = "in"
+            entry.score = entry.score + 4 + (level - lo <= (hi - lo) / 2 and 1 or 0)
+            entry.reasons[#entry.reasons + 1] = "Suits level " .. level .. " (" .. lo .. (hi > lo and ("–" .. hi) or "") .. ")"
+        elseif level >= lo - 2 and level < lo then
+            entry.fits = "soon"
+            entry.score = entry.score + 2
+            entry.reasons[#entry.reasons + 1] = "Opens up soon: suggested from level " .. lo
+        elseif level > hi and level <= hi + 3 then
+            entry.fits = "past"
+            entry.score = entry.score + 1
+            entry.reasons[#entry.reasons + 1] = "Slightly below your level (" .. lo .. "–" .. hi .. ")"
+        end
+    end
+    entry.fits = entry.fits or false
+    if side and inst.side and inst.side ~= side then
+        entry.farSide = true
+        entry.score = entry.score - 3
+        entry.reasons[#entry.reasons + 1] = "Entrance and quests favour the " .. inst.side
+    end
     local wish = Loot.WishedCount(inst.id)
     entry.wish = wish
     if wish > 0 then
@@ -80,6 +123,13 @@ function Rc.For(inst)
         entry.quests = open
         entry.score = entry.score + open * 2
         entry.reasons[#entry.reasons + 1] = open == 1 and "1 unfinished quest in your log" or open .. " unfinished quests in your log"
+    elseif entry.fits then
+        local n = Rc.ReferenceQuests(inst, level, side)
+        if n > 0 then
+            entry.refQuests = n
+            entry.score = entry.score + 1
+            entry.reasons[#entry.reasons + 1] = n == 1 and "1 reference quest for your level" or n .. " reference quests for your level"
+        end
     end
     for _, rep in ipairs(Content.REPUTATION) do
         for _, id in ipairs(rep.instances) do
@@ -95,15 +145,20 @@ function Rc.For(inst)
             end
         end
     end
-    local level = Level()
-    entry.fits = level and inst.levels and level >= inst.levels[1] - 2 and level <= inst.levels[2] + 2 or false
-    if entry.fits and entry.score > 0 then entry.score = entry.score + 1 end
+    local runs = A.Runs.History and A.Runs.History({ instance = inst.id }, 50) or {}
+    entry.runs = #runs
+    if #runs == 0 and entry.fits == "in" then entry.reasons[#entry.reasons + 1] = "Not run yet on this account" end
     if A.Runs.lockouts and A.Runs.lockouts[inst.name] then
         entry.saved = true
         entry.reasons[#entry.reasons + 1] = "You are saved to this raid"
-        entry.score = entry.score - 2
+        entry.score = entry.score - 4
     end
     return entry
+end
+
+-- Whether a reason is evidence of value (not only a warning such as "saved" or "favours the other side").
+local function Valuable(entry)
+    return entry.fits or entry.wish > 0 or entry.quests or #entry.rep > 0
 end
 
 -- The strongest recommendations, best first. Only instances with at least one evidence-based reason.
@@ -113,7 +168,7 @@ function Rc.Top(limit)
     for _, inst in ipairs(Content.All()) do
         local entry = Rc.For(inst)
         local reachable = not level or not inst.levels or level >= inst.levels[1] - 5
-        if entry.score > 0 and (#entry.reasons > (entry.saved and 1 or 0)) and reachable then out[#out + 1] = entry end
+        if entry.score > 0 and Valuable(entry) and reachable then out[#out + 1] = entry end
     end
     table.sort(out, function(a, b)
         if a.score ~= b.score then return a.score > b.score end

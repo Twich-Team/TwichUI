@@ -7,11 +7,11 @@ mkdir -p "$RUN"
 export SIMLAB_ASSETS="${SIMLAB_ASSETS:-1}"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
 poses=("$@")
-[ "${#poses[@]}" -gt 0 ] || poses=(overview finder journal loot readiness players tracker summary small disabled)
+[ "${#poses[@]}" -gt 0 ] || poses=(fresh overview finder journal bosses map loot lootboss readiness players history progression reputation tracker summary small disabled)
 simlab_stage
 echo "artifacts: $RUN"
 for pose in "${poses[@]}"; do
-    case "$pose" in overview|finder|journal|loot|readiness|players|tracker|summary|small|disabled) ;; *) echo "unknown Adventure Center pose: $pose" >&2; exit 2 ;; esac
+    case "$pose" in fresh|overview|finder|journal|bosses|map|loot|lootboss|readiness|players|history|progression|reputation|tracker|summary|small|disabled) ;; *) echo "unknown Adventure Center pose: $pose" >&2; exit 2 ;; esac
     { printf 'SIMLAB_PARAMS = { pose = "%s" }\n' "$pose"; cat "$SIMLAB_DIR/scenarios/lib.lua" "$SIMLAB_DIR/scenarios/adventure.lua"; } > "$LAB/fixtures/adventure-$pose.lua"
     width=1626; height=968
     [ "$pose" != small ] || { width=1280; height=800; }

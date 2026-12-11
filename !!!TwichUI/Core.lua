@@ -455,8 +455,9 @@ COMMANDS = {
     { name = "gear", usage = "gear", desc = "stat weights for upgrade hints", fn = function()
         if R.GearWindow then R.GearWindow:Show() else Unavailable("Gear window") end
     end },
-    { name = "adventure", usage = "adventure [finder|journal|loot|readiness|players]", desc = "the Adventure Center: where to go next, the run tracker, loot and readiness", fn = function(arg)
-        local pages = { finder = "groupFinder", group = "groupFinder", journal = "journal", loot = "loot", readiness = "readiness", ready = "readiness", players = "players", overview = "overview" }
+    { name = "adventure", usage = "adventure [finder|journal|loot|readiness|players|history|progress|reputation]", desc = "the Adventure Center: where to go next, the run tracker, loot, readiness and your progress", fn = function(arg)
+        local pages = { finder = "groupFinder", group = "groupFinder", journal = "journal", loot = "loot", readiness = "readiness", ready = "readiness", players = "players", overview = "overview",
+            history = "history", runs = "history", progress = "progression", progression = "progression", reputation = "reputation", rep = "reputation" }
         if not R.Adventure or not R.Adventure.Toggle then Unavailable("Adventure Center") return end
         arg = type(arg) == "string" and arg:lower():match("^%s*(%S*)") or ""
         R.Adventure.Toggle(pages[arg])

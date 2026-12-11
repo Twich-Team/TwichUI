@@ -211,6 +211,8 @@ local function Render()
     if p then
         meta[#meta + 1] = #p.runs .. (#p.runs == 1 and " run together" or " runs together")
         meta[#meta + 1] = "first met " .. UI.Date(p.t)
+        local last = p.runs[#p.runs]
+        if last and last.t then meta[#meta + 1] = "last run " .. UI.Date(last.t) .. " (" .. UI.Plain(last.name or "?") .. ")" end
         meta[#meta + 1] = p.guid and "matched by full name and character ID" or "matched by full name"
     else
         meta[#meta + 1] = "not in your journal yet: rating or tagging adds them"
@@ -227,7 +229,7 @@ local function Render()
     V.runs:SetData(runs, "No finished runs together yet.")
 end
 
-W.Register("players", { label = "Players", icon = R.PATH .. [[media\textures\npc-guild]],
+W.Register("players", { label = "Player Journal", icon = "profiles",
     tip = "Your private Player Journal: ratings, tags and notes on people you have grouped with. Never shared.",
     Build = Build, Render = Render,
     Shown = function(arg)
@@ -237,5 +239,9 @@ W.Register("players", { label = "Players", icon = R.PATH .. [[media\textures\npc
             local run = A.Runs.ByID(arg.run)
             local first = run and run.party[1]
             if first then V.selected = first.key end
-        elseif V.scope == "run" and not V.run then SetScope("all") end
+        elseif type(arg) == "table" and arg.key then
+            V.selected = arg.key; SetScope("all")
+        elseif V.scope == "run" and not V.run then SetScope("all")
+        elseif not V.opened and #Party() > 0 then SetScope("party") end   -- in a group: start with the people around you
+        V.opened = true
     end })

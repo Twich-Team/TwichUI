@@ -10,8 +10,10 @@
 local R = TwichUI
 local A = R.Adventure or {}
 R.Adventure = A
-local C = { SOURCE = "TwichUI Adventure Center reference 1 (December 2026)" }
+local C = { SOURCE = "TwichUI Adventure Center reference 2 (December 2026)" }
 A.Content = C
+-- adventure/data/*.lua add descriptions, boss notes, loot, quests, factions and supplies to A.Reference (see Merge below).
+A.Reference = A.Reference or { instances = {}, factions = {}, supplies = {} }
 
 -- Map IDs present in map/Data.lua's Forever-generated inventory.
 local FOREVER = { [33]=true, [34]=true, [36]=true, [43]=true, [47]=true, [48]=true, [70]=true, [90]=true, [129]=true, [249]=true,
@@ -68,7 +70,7 @@ C.INSTANCES = {
             { "Lord Incendius" }, { "Fineous Darkvire" }, { "General Angerforge" }, { "Golem Lord Argelmach" },
             { "Ambassador Flamelash" }, { "Magmus" }, { "Princess Moira Bronzebeard", optional = true }, { "Emperor Dagran Thaurissan" } },
         keys = { { item = 11000, name = "Shadowforge Key", why = "Opens the Shadowforge gates (later wings)" } },
-        loot = { { 11815, "Hand of Justice", 7 }, { 11684, "Ironfoe", 12 } } },
+        loot = { { 11815, "Hand of Justice" }, { 11684, "Ironfoe", 12 } } },
     { id = 229, name = "Lower Blackrock Spire", kind = "dungeon", levels = { 55, 60 }, art = "lower-blackrock-spire",
         bosses = { { "Highlord Omokk" }, { "Shadow Hunter Vosh'gajin" }, { "War Master Voone" }, { "Mother Smolderweb" },
             { "Quartermaster Zigris" }, { "Halycon" }, { "Gizrul the Slavener" }, { "Overlord Wyrmthalak" } } },
@@ -130,6 +132,86 @@ C.REPUTATION = {
     { faction = 910, name = "Brood of Nozdormu", instances = { 531 }, rewards = {} },
 }
 
+-- The data files' detail, folded into C.INSTANCES and C.REPUTATION once. A reference instance that names itself (Blackwing
+-- Lair, Naxxramas) is added; everything else enriches an instance listed above. Reference loot rows carry the slot, quality
+-- and armour type so filters work before the client has loaded an item; the client's own answer wins once it arrives.
+local merged
+local function BossIndex(inst, name)
+    if not name then return nil end
+    for i, boss in ipairs(inst.bosses) do if boss[1] == name then return i end end
+end
+local function Merge()
+    if merged then return end
+    merged = true
+    local REF = A.Reference
+    local have = {}
+    for _, inst in ipairs(C.INSTANCES) do have[inst.id] = inst end
+    local added = {}
+    for id, ref in pairs(REF.instances or {}) do
+        if not have[id] and type(ref.name) == "string" and type(ref.order) == "table" then
+            local bosses = {}
+            for _, name in ipairs(ref.order) do bosses[#bosses + 1] = { name, optional = ref.optional and ref.optional[name] or nil } end
+            local inst = { id = id, name = ref.name, kind = ref.kind or "raid", levels = ref.levels, size = ref.size,
+                instance = ref.mapID or id, bosses = bosses }
+            added[#added + 1] = inst
+            have[id] = inst
+        end
+    end
+    table.sort(added, function(a, b) return a.id < b.id end)
+    for _, inst in ipairs(added) do C.INSTANCES[#C.INSTANCES + 1] = inst end
+    for id, ref in pairs(REF.instances or {}) do
+        local inst = have[id]
+        if inst then
+            inst.zone, inst.entrance, inst.side, inst.summary = ref.zone, ref.entrance, ref.side, ref.summary
+            inst.objectives, inst.wings, inst.quests = ref.objectives, ref.wings, ref.quests
+            inst.size = inst.size or ref.size or (inst.kind == "dungeon" and 5 or nil)
+            for name, notes in pairs(ref.bosses or {}) do
+                local i = BossIndex(inst, name)
+                if i and type(notes) == "table" then
+                    local boss = inst.bosses[i]
+                    boss.note, boss.tank, boss.healer, boss.dps = notes.note, notes.tank, notes.healer, notes.dps
+                end
+            end
+            inst.loot = inst.loot or {}
+            local listed = {}
+            for _, drop in ipairs(inst.loot) do listed[drop[1]] = drop end
+            for _, row in ipairs(ref.loot or {}) do
+                local id = row[1]
+                if type(id) == "number" then
+                    local drop = listed[id]
+                    if not drop then
+                        drop = { id, row[2], BossIndex(inst, row[3] or nil) }
+                        inst.loot[#inst.loot + 1] = drop
+                        listed[id] = drop
+                    end
+                    drop.slot, drop.quality, drop.armor, drop.weapon = row[4], row[5], row[6], row[7]
+                end
+            end
+        end
+    end
+    for factionID, ref in pairs(REF.factions or {}) do
+        local rep
+        for _, r in ipairs(C.REPUTATION) do if r.faction == factionID then rep = r end end
+        if not rep then
+            rep = { faction = factionID, name = ref.name, instances = {}, rewards = {} }
+            C.REPUTATION[#C.REPUTATION + 1] = rep
+        end
+        rep.summary, rep.how, rep.side = ref.summary, ref.how, ref.side
+        if ref.instances and #ref.instances > 0 then rep.instances = ref.instances end
+        local known = {}
+        for _, reward in ipairs(rep.rewards) do known[reward.item] = reward end
+        for _, reward in ipairs(ref.rewards or {}) do
+            if type(reward.item) == "number" and not known[reward.item] then
+                rep.rewards[#rep.rewards + 1] = reward
+                known[reward.item] = reward
+            elseif known[reward.item] then
+                known[reward.item].kind = known[reward.item].kind or reward.kind
+            end
+        end
+    end
+end
+C.Merge = Merge
+
 -- Built once, on first use.
 local byID, byName, items, built
 local function Normalize(text)
@@ -141,6 +223,7 @@ C.Normalize = Normalize
 local function Build()
     if built then return end
     built = true
+    Merge()
     byID, byName, items = {}, {}, {}
     for _, inst in ipairs(C.INSTANCES) do
         inst.instance = inst.instance or inst.id
@@ -157,13 +240,26 @@ local function Build()
             local id = drop[1]
             local boss = inst.bosses[drop[3]]
             items[id] = items[id] or { id = id, name = drop[2], sources = {} }
-            table.insert(items[id].sources, { kind = inst.kind, instance = inst.id, boss = boss and boss.key, bossName = boss and boss.name,
+            local item = items[id]
+            item.slot, item.quality, item.armor = item.slot or drop.slot, item.quality or drop.quality, item.armor or drop.armor
+            table.insert(item.sources, { kind = inst.kind, instance = inst.id, boss = boss and boss.key, bossName = boss and boss.name,
                 provenance = "inherited" })
         end
         for _, key in ipairs(inst.keys or {}) do
             if key.item then
                 items[key.item] = items[key.item] or { id = key.item, name = key.name, sources = {} }
                 table.insert(items[key.item].sources, { kind = "key", instance = inst.id, provenance = "inherited" })
+            end
+        end
+    end
+    for _, inst in ipairs(C.INSTANCES) do
+        for _, q in ipairs(inst.quests or {}) do
+            q.instance, q.provenance = inst.id, "inherited"
+            for _, id in ipairs(q.rewards or {}) do
+                if type(id) == "number" then
+                    items[id] = items[id] or { id = id, sources = {} }
+                    table.insert(items[id].sources, { kind = "quest", instance = inst.id, quest = q.name, provenance = "inherited" })
+                end
             end
         end
     end
@@ -196,3 +292,14 @@ function C.Item(id) Build(); return items[id] end
 function C.Items() Build(); return items end
 function C.All() Build(); return C.INSTANCES end
 function C.IsForever(instanceID) return FOREVER[instanceID] == true end
+function C.Reputation() Build(); return C.REPUTATION end
+function C.Supplies() return A.Reference.supplies or {} end
+-- Every reference quest, with its instance: { quest, instance }.
+function C.Quests()
+    Build()
+    local out = {}
+    for _, inst in ipairs(C.INSTANCES) do
+        for _, q in ipairs(inst.quests or {}) do out[#out + 1] = { quest = q, instance = inst } end
+    end
+    return out
+end

@@ -22,6 +22,12 @@ function UI.Text(parent, size, serif, color, wrap)
     return t
 end
 function UI.Set(t, v) t:SetText(UI.Plain(v)) end
+-- A wrapping text that fills its parent's width less `inset` (two anchors alone leave some renderers without a width).
+function UI.FillWidth(t, parent, inset)
+    local function Fit() local w = parent:GetWidth(); if w and w > 0 then t:SetWidth(w - (inset or 0)) end end
+    parent:HookScript("OnSizeChanged", Fit); Fit()
+    return t
+end
 function UI.Tip(host, title, body)
     if host.SetMotionScriptsWhileDisabled then host:SetMotionScriptsWhileDisabled(true) end
     host:HookScript("OnEnter", function(self)
@@ -189,9 +195,10 @@ function UI.List(parent, x, y, width, height, spec)
         local row = CreateFrame("Button", nil, list)
         row:SetPoint("TOPLEFT", 2, -2 - (i - 1) * spec.rowHeight); row:SetSize(width - 14, spec.rowHeight)
         row.bg = L().Solid(row, "BACKGROUND", { .14, .105, .076 }, i % 2 == 0 and .22 or .06); row.bg:SetAllPoints()
-        row.sel = L().Solid(row, "ARTWORK", { .035, .16, .125 }, .85); row.sel:SetAllPoints(); row.sel:Hide()
-        row.rail = L().Solid(row, "OVERLAY", { 1, .65, .13 }, 1); row.rail:SetPoint("TOPLEFT"); row.rail:SetPoint("BOTTOMLEFT"); row.rail:SetWidth(3); row.rail:Hide()
-        row.hover = L().Solid(row, "ARTWORK", { .34, .27, .17 }, .2); row.hover:SetAllPoints(); row.hover:Hide()
+        -- the crafted selection sheet (the same raised leather as the navigation rail), not a flat colour
+        row.sel = CL().Sheet(row, "selection", { layer = "BACKGROUND", sub = 3, corner = 8, inset = { 1, 1, 1, 1 } }); row.sel:Hide()
+        row.rail = { SetShown = function() end, Show = function() end, Hide = function() end }
+        row.hover = CL().Sheet(row, "selection-hot", { layer = "BACKGROUND", sub = 2, corner = 8, inset = { 1, 1, 1, 1 } }); row.hover:SetAlpha(.55); row.hover:Hide()
         row:SetScript("OnEnter", function(self) self.hover:Show() end)
         row:SetScript("OnLeave", function(self) self.hover:Hide() end)
         row:SetScript("OnClick", function(self, button) if self.data and spec.click then spec.click(self.data, button, self) end end)
@@ -353,3 +360,157 @@ function UI.Stars(parent, size, onClick)
     f:SetRating(nil)
     return f
 end
+
+---------------------------------------------------------------------------
+-- Shared page components (every page uses these; no page draws its own cards, banners, chips or empty states)
+---------------------------------------------------------------------------
+UI.SPACE = 14   -- section padding, from docs/settings-design-system.md
+UI.ADV = R.PATH .. [[media\adventure\]]
+
+function UI.Icon(texture, id, size)
+    if R.Icons and R.Icons.Apply then R.Icons.Apply(texture, id, size) end
+    return texture
+end
+
+-- A section card: walnut face, a painted icon and a Spectral heading, an optional quiet action at the right.
+-- card.body is where content goes (inset by the header). card:SetTitle(text), card.action (a button, if given).
+function UI.Card(parent, title, icon, actionLabel, action)
+    local c = UI.Panel(parent, "walnut")
+    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(22, 22); c.icon:SetPoint("TOPLEFT", 12, -10)
+    if icon then UI.Icon(c.icon, icon, 22) else c.icon:Hide() end
+    c.title = UI.Text(c, 17, true); c.title:SetPoint("TOPLEFT", icon and 40 or 14, -11); c.title:SetPoint("RIGHT", -12, 0)
+    UI.Set(c.title, title or "")
+    if actionLabel then
+        c.action = UI.Button(c, actionLabel, nil, nil, 104, 24, action)
+        c.action:SetPoint("TOPRIGHT", -10, -9)
+        local w = c.action.text and c.action.text:GetStringWidth() or 80
+        c.action:SetWidth(math.max(80, math.min(170, w + 28)))
+        c.title:SetPoint("RIGHT", c.action, "LEFT", -8, 0)
+    end
+    c.body = CreateFrame("Frame", nil, c); c.body:SetPoint("TOPLEFT", 12, -40); c.body:SetPoint("BOTTOMRIGHT", -12, 10)
+    function c:SetTitle(text) UI.Set(self.title, text) end
+    return c
+end
+
+-- Wide painted banner of an instance (media/adventure, tools/make_adventure_art.py). band = true shows the middle strip.
+function UI.BannerPath(inst)
+    if inst and inst.art then return UI.ADV .. "banner-" .. inst.art end
+    if inst and inst.kind == "raid" then return UI.ADV .. "banner-raid" end
+    return UI.ADV .. "banner-dungeon-entrance"
+end
+-- The texture is always cropped to its own proportions (never stretched): wider frames show a band around `focus`
+-- (0 top .. 1 bottom of the 2:1 painting), narrower ones a centred slice.
+function UI.Banner(parent)
+    local t = parent:CreateTexture(nil, "ARTWORK", nil, 1)
+    function t:SetInstance(inst, focus)
+        self:SetTexture(UI.BannerPath(inst))
+        local w, h = self:GetWidth(), self:GetHeight()
+        if not (w and h and w > 0 and h > 0) then self:SetTexCoord(0, 1, 0, 1); return end
+        local aspect = w / h
+        if aspect >= 2 then
+            local fy = 2 / aspect
+            local top = math.max(0, math.min(1 - fy, (focus or .5) - fy / 2))
+            self:SetTexCoord(0, 1, top, top + fy)
+        else
+            local fx = aspect / 2
+            self:SetTexCoord(.5 - fx / 2, .5 + fx / 2, 0, 1)
+        end
+    end
+    return t
+end
+
+-- A filter chip with its own clear button: an active filter is always visible and always removable.
+function UI.Chip(parent, onClear)
+    local b = UI.Button(parent, "", nil, nil, 100, 24, nil, "chip")
+    b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 10, 0); b.text:SetJustifyH("LEFT"); CL().Font(b.text, 12, true)
+    b.x = UI.Text(b, 13, false, UI.MUTED); b.x:SetPoint("RIGHT", -8, 0); b.x:SetText("×")
+    b:SetScript("OnClick", function(self) if onClear then onClear(self.key) end end)
+    function b:SetChip(key, label)
+        self.key = key
+        UI.Set(self.text, label)
+        self:SetWidth(math.min(260, self.text:GetStringWidth() + 34))
+        self:Show()
+    end
+    UI.Tip(b, "Active filter", "Click to remove this filter.")
+    return b
+end
+-- A row of chips laid out left to right. row:Set({ { key, label }, ... }); row.width after layout.
+function UI.ChipRow(parent, onClear)
+    local r = CreateFrame("Frame", nil, parent); r:SetSize(10, 24)
+    r.chips = {}
+    function r:Set(list)
+        local x = 0
+        for i, e in ipairs(list) do
+            local chip = self.chips[i]
+            if not chip then chip = UI.Chip(self, onClear); self.chips[i] = chip end
+            chip:SetChip(e[1], e[2]); chip:ClearAllPoints(); chip:SetPoint("LEFT", x, 0)
+            x = x + chip:GetWidth() + 6
+        end
+        for i = #list + 1, #self.chips do self.chips[i]:Hide() end
+        self.width = x
+        self:SetWidth(math.max(1, x))
+    end
+    return r
+end
+
+-- A progress bar: dark recess, bronze fill; status is always also written in words by the caller.
+function UI.Progress(parent, width, height)
+    local p = CreateFrame("Frame", nil, parent); p:SetSize(width, height or 8)
+    p.track = L().Solid(p, "BACKGROUND", { .08, .06, .045 }, .95); p.track:SetAllPoints()
+    p.edge = L().Solid(p, "BORDER", { .43, .33, .23 }, .6); p.edge:SetPoint("BOTTOMLEFT"); p.edge:SetPoint("BOTTOMRIGHT"); p.edge:SetHeight(1)
+    p.fill = L().Solid(p, "ARTWORK", UI.GOLD, 1); p.fill:SetPoint("TOPLEFT"); p.fill:SetPoint("BOTTOMLEFT")
+    p.shine = L().Solid(p, "OVERLAY", { 1, .95, .8 }, .12); p.shine:SetPoint("TOPLEFT", p.fill); p.shine:SetPoint("TOPRIGHT", p.fill); p.shine:SetHeight(math.max(1, (height or 8) / 3))
+    function p:SetValue(v, color)
+        v = math.max(0, math.min(1, v or 0))
+        self.fill:SetWidth(math.max(.01, self:GetWidth() * v)); self.fill:SetShown(v > 0); self.shine:SetShown(v > 0)
+        local c = color or UI.GOLD
+        self.fill:SetColorTexture(c[1] * .85, c[2] * .85, c[3] * .85, 1)
+    end
+    p:SetValue(0)
+    return p
+end
+
+-- A designed empty state: painted icon, a heading, one or two sentences and the action that fills it.
+function UI.Empty(parent, width, height, icon)
+    local e = CreateFrame("Frame", nil, parent); e:SetSize(width, height)
+    e.icon = e:CreateTexture(nil, "ARTWORK"); e.icon:SetSize(40, 40); e.icon:SetPoint("TOP", 0, -math.max(6, height / 2 - 70))
+    UI.Icon(e.icon, icon or "explore", 40)
+    e.title = UI.Text(e, 17, true); e.title:SetPoint("TOP", e.icon, "BOTTOM", 0, -8); e.title:SetWidth(width - 40); e.title:SetJustifyH("CENTER")
+    e.body = UI.Text(e, 13, false, UI.MUTED, true); e.body:SetPoint("TOP", e.title, "BOTTOM", 0, -6); e.body:SetWidth(width - 60)
+    e.body:SetJustifyH("CENTER"); e.body:SetJustifyV("TOP"); e.body:SetHeight(48)
+    e.button = UI.Button(e, "", nil, nil, 180, 26, function() if e.action then e.action() end end, "confirmation")
+    e.button:SetPoint("TOP", e.body, "BOTTOM", 0, -6)
+    function e:Set(title, body, label, action, iconID)
+        if iconID then UI.Icon(self.icon, iconID, 40) end
+        UI.Set(self.title, title); UI.Set(self.body, body or "")
+        self.action = action
+        self.button:SetShown(label ~= nil and action ~= nil)
+        if label then self.button:SetText(label); self.button:SetWidth(math.max(140, self.button.text:GetStringWidth() + 36)) end
+        self:Show()
+    end
+    return e
+end
+
+-- Class colours and class/role badges (packaged art).
+function UI.ClassColor(class)
+    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    return c and { c.r, c.g, c.b } or UI.IVORY
+end
+function UI.ClassBadge(class, small)
+    return class and (R.PATH .. [[media\guildloc\class-]] .. class .. (small and "-small" or "")) or nil
+end
+UI.ROLE_ART = { TANK = "tank", HEALER = "healer", DAMAGER = "dps" }
+function UI.RoleBadge(role) return UI.ROLE_ART[role] and (R.PATH .. [[media\partydeath\role-]] .. UI.ROLE_ART[role]) or nil end
+
+-- A label + value pair on one line: "Level  13–18".
+function UI.Fact(parent, label, width)
+    local f = CreateFrame("Frame", nil, parent); f:SetSize(width or 200, 18)
+    f.label = UI.Text(f, 12, false, UI.MUTED); f.label:SetPoint("LEFT"); f.label:SetWidth(96); f.label:SetText(label)
+    f.value = UI.Text(f, 13); f.value:SetPoint("LEFT", 100, 0); f.value:SetPoint("RIGHT")
+    function f:SetValue(v) UI.Set(self.value, v) end
+    return f
+end
+
+-- Provenance words used everywhere (status is never colour alone).
+UI.PROVENANCE = { forever = "Verified on Forever", observed = "Seen in your game", inherited = "Classic reference, unverified" }
+UI.PROVENANCE_SHORT = { forever = "Forever", observed = "Seen", inherited = "Reference" }

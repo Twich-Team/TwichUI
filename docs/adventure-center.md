@@ -1,36 +1,63 @@
 # Adventure Center
 
 One TwichUI window for planning, finding and remembering dungeon and raid runs on WoW Forever. It extends
-TwichUI's Group Finder; it is not a separate addon. Open it with `/tui adventure` (or `/tui adventure finder|journal|loot|readiness|players`),
-from the run chip, or from the settings page **Adventure Center**.
+TwichUI's Group Finder; it is not a separate addon. Open it with `/tui adventure`
+(or `/tui adventure finder|journal|loot|readiness|players|history|progress|reputation`), from the run chip, or from the
+settings page **Adventure Center**.
 
-Tabs: **Overview · Group Finder · Journal · Loot Index · Readiness · Players**. Look: "Adventurer Refined" (walnut and
-espresso panels, bronze edges, aged-gold selection) from `R.CraftLook`; no new art was added.
+The loop it serves: **discover → plan → prepare → find a group → adventure → review → progress**. A brand-new
+character gets useful content at once: recommendations from its level and side, a suggested readiness profile, and
+populated journal and loot pages, all with no setup.
 
-The forever API facts this relies on, with sources and fallbacks, are in
-[adventure-center-api-audit.md](adventure-center-api-audit.md).
+The 2026-12 overhaul (design, traceability matrix, data and artwork audit, limitations and the real-client checklist) is
+recorded in [adventure-center-overhaul.md](adventure-center-overhaul.md). The Forever API facts this relies on, with
+sources and fallbacks, are in [adventure-center-api-audit.md](adventure-center-api-audit.md).
 
-## Turning it off
+## Window
 
-`modules.adventureCenter` (default **on**; settings page **Adventure Center**, part of configuration sharing).
-Off means no listeners, no tracker, no badges and no window. Group Finder opens standalone exactly as before, and
-the native **TwichUI Browse** entry, `/tui` commands and Blizzard's own Group Finder are unchanged. Saved records stay
-in `TwichUIAdventureDB` and are used again when it is turned back on. Checked by `tests/test_adventure.lua`
-(no listeners, nothing recorded) and the simulator's `disabled` pose.
+1240×800 at scale 1, scaled down to fit smaller screens. Materials and controls come from `R.CraftLook` (walnut rail,
+espresso content, bronze rims, aged-gold selection sheets); there are no flat green selections and no glow.
 
-## What each tab does
+- **Header.** Title, a global search box, the character chip (class-coloured name, level, race and class), the run chip
+  ("In a run · 2/5" or "Run paused · 2/5"; click for the tracker), settings and close.
+- **Search** covers instances, bosses, items, quests and players in your Player Journal (2 letters or more, up to five of each kind,
+  prefix matches first). A result opens the right page at the right place: a boss opens the Journal's Bosses tab on that boss,
+  an item the Loot Index searched for it, a player their journal entry. **Enter** opens the first result.
+- **Rail.** Nine pages with full labels and registry icons: Overview, Group Finder, Adventure Journal, Loot Index,
+  Readiness, Player Journal, Run History, Progression, Reputation.
+- **Shared state.** One wishlist, one active readiness profile, one run and one Player Journal feed every page;
+  pages hand each other an argument (`W.Open(page, arg)`) rather than copying state.
 
-| Tab | What it does | Never does |
+## What each page does
+
+| Page | What it does | Never does |
 |---|---|---|
-| Overview | Up to four recommendations, each with its reason (wishlist drops, unfinished quests in your log, reputation rewards not yet reached, level fit). Also the current or last run, recent runs, wishlist by instance, the active readiness profile, and your group. | Recommend without a checkable reason. |
-| Group Finder | TwichUI's Group Finder embedded with a recommendation strip above it (can be hidden). A card narrows the activity selection; **Search** stays a click. **Blizzard Browse** opens the native finder. | Search on a timer, join, apply, list or delist for you. All of those stay in Blizzard's flow. |
-| Journal | Instances by kind, an illustrated header, bosses in order (optional and rare marked in words; defeated ones struck through with a check and "Defeated"), loot, quests and keys, and history for this instance. | Show a boss as defeated unless this character's current run saw it. |
-| Loot Index | Search and filters (source, slot, quality, wishlist, usable), with a provenance column per row. One wishlist shared with the Journal. | Treat a reference drop as confirmed. |
-| Readiness | Profiles (empty or from templates) of required and optional items, durability and free bag slots. Bags count live; the bank counts from the last time it was open, marked **old** when stale and **?** when never seen. Withdrawal list, shopping list, optional Market estimates. | Buy, withdraw, move or sell anything. **Search at Auction House** only fills the search box, and only after a click. |
-| Players | Your private Player Journal: 1–5 stars, tags, a note, and the runs you shared. Scopes: everyone, rated, current group, this run. **Forget player** removes the record. | Share, publish, aggregate, rank, kick, decline or invite. No addon-channel message is sent. |
+| Overview | "Welcome, name", the character line, four stat tiles (wishlist, readiness, runs, players met), up to four recommendation cards with artwork and their reasons, your adventure (current or last run, earlier runs), dungeon quests, readiness and the wishlist. Every empty panel says what to do next and has a button for it. | Recommend without a checkable reason; show a number it cannot back. |
+| Group Finder | A "Suggested for you" strip (can be hidden) above TwichUI's embedded Group Finder. **Find group** on a card narrows the activity selection; **Search** stays a click. **Blizzard Group Finder** opens the native one. | Search on a timer, join, apply, list or delist for you. Those stay in Blizzard's own flow. |
+| Adventure Journal | A catalogue (search, All/Dungeons/Raids, Around my level) and per instance a painted banner, level range, provenance and actions, with tabs **Overview · Bosses · Loot · Quests · Map · Preparation · History**. Bosses carry their note and role tips; Map shows Forever's own dungeon map art by floor; Preparation is the suggested kit for that instance. | Show a boss as defeated unless this character's current run saw it. |
+| Loot Index | A Refine panel (source, instance, boss, slot, armour type, quality; usable by me, around my level, wishlist only) and a chip row that shows every active filter, each with its own ×, plus **Clear all**. Rows show source, type, provenance and an upgrade hint from your stat weights. | Hide a filter; recommend gear you cannot use; call something an upgrade from item level alone. |
+| Readiness | With no setup, a suggested profile for your level and class (best potion, food, bandage, drink and ammo you can use, class reagents, durability). **Keep as my profile** saves it; templates and empty profiles as before. Bags count live; the bank counts from its last visit. | Count an unknown check as passed; buy, withdraw, move or sell anything. |
+| Player Journal | Your private ratings (1–5), tags, notes and the runs you shared. Opens on **Current group** while you are in one. **Forget player** removes the record. | Share, publish, aggregate, rank, kick, decline or invite. |
+| Run History | Every saved run, searchable and filtered by instance, character, content and outcome (each filter a removable chip). The detail shows progress, time, gold you looted, deaths, experience, bosses defeated and not, your loot and the group with your private ratings, with **Run summary**, **Review group** and **Adventure Journal**. | Invent kills or loot it did not see. |
+| Progression | Level and experience, dungeons coming up and completed (from your own runs), wishlist goals (have it / wanted / unknown), dungeon quests, and keys and attunements. | Mark a key or attunement as done when the client cannot tell; it says Unknown. |
+| Reputation | Factions tied to dungeons and raids: your standing when the client reports it, else "Unknown", how to earn it, where (Journal buttons), and rewards with whether your standing reaches them. | Guess a standing. |
 
 Item names load lazily (`C_Item` callbacks). A row shows **(loading)**, then the client's name; if the client's
 name differs from the reference name the row says **(reference said …)** and is left out of recommendations.
+
+### Recommendations
+
+`Recommend.For` scores each instance from evidence only and keeps the reasons it used: level fit ("Suits level 20
+(13–18)", "Opens up soon"), side (the entrance and quests favour the other faction: lower), wishlist drops, quests in
+your log, reference quests for your level, reputation rewards not yet reached, "Not run yet on this account", and a
+penalty while you are saved there. A card shows up to three reasons; one with no reason is not shown.
+
+### Upgrade hints
+
+The Loot Index and Journal use `R.GearHints.Judge` (your stat weights against what you wear): **Likely upgrade**,
+**Possible upgrade** or **Fills an empty slot**, with a tooltip naming the stat changes. Item level alone never makes an
+upgrade, and an item the client marks as unusable for you (red text) or whose armour class you cannot wear is never
+called one.
 
 ## Run tracker and summary
 
@@ -89,17 +116,25 @@ Both are off by default. They only add a small marker to TwichUI's own rows; the
 
 ## Provenance
 
-Every fact carries one of three marks, and the window says which.
+Every fact carries one of four marks, and the window says which (`UI.PROVENANCE`).
 
 - **Forever**: the instance ID and name appear in TwichUI's Forever-generated map inventory (`map/Data.lua`, build 1.60.1.70450).
 - **Reference** (shown as "Unverified" in tooltips): long-standing vanilla facts such as boss order, levels, keys and
   drops, written for TwichUI as plain item IDs and names. These are **not** copied from another addon's tables, routes,
   datasets or artwork. Each one is checked at runtime against the client's item name.
 - **Seen**: learned in play by this account. Encounter IDs come from `ENCOUNTER_END`, drops from loot after a kill.
+- **Unknown**: the client cannot tell (a standing it does not report, a key it cannot see, a count it cannot read).
+  Unknown is shown as such, never counted as passed or done.
+
+Reference data lives in `adventure/data/` (`Dungeons1.lua`, `Dungeons2.lua`, `Raids.lua`, `Factions.lua`,
+`Supplies.lua`) and is merged into the Forever-backed catalogue by `Content.Merge` at build time: an instance the
+Forever inventory does not name is added only when the reference gives it a name and an order. The mockups used for the
+redesign were illustrative; none of their content (names, ratings, counts, prices) was imported.
 
 **Credits and licences.** The reference data is original TwichUI data; nothing came from Forever Dungeon Routes
 (GPL, with separate terms for its map art), AtlasLoot, or any other addon. The dungeon art is TwichUI's own
-Group Finder media; raids without art use a native entrance icon.
+Group Finder paintings, cut into 2:1 banners by `tools/make_adventure_art.py`; raids without their own painting use a
+darkened neutral one (see the artwork inventory in [adventure-center-overhaul.md](adventure-center-overhaul.md)).
 
 ## Settings
 
@@ -123,11 +158,16 @@ one-second clock runs only while the tracker is shown. Diagnostics ops: `adventu
 | What | Evidence |
 |---|---|
 | Identity, de-duplication, wipes, resets, re-entry, reload resume, late joins, loot, money exclusions, deaths, wishlist, recommendations, badges, ambiguity, ratings, forget, readiness (bags, bank, deficit, stale bank, no Market), migrations, held data, retention, disabled path, no sending | **unit-tested** (`tests/test_adventure.lua`) |
-| The full path (wishlist → find group in the embedded Group Finder → boss kill → tracker → summary → rate → rating shown on a later listing), readiness with bags, bank, deficit and stale bank, every tab drawn, reduced scale, the disabled path | **simulator-tested** (`bash tools/simlab/run.sh adventure`, synthetic data) and **screenshot-reviewed** (simulated, no game assets) |
+| Reference merge, recommendations for a new character, suggested readiness profile and unknown checks, global search, Loot Index filters from reference slots and armour | **unit-tested** (`tests/test_adventure_overhaul.lua`) |
+| The full path (wishlist → find group in the embedded Group Finder → boss kill → tracker → summary → rate → rating shown on a later listing), readiness with bags, bank, deficit and stale bank, every page drawn (including a new character, Journal bosses and map, the Loot Index boss-filter chip, Run History, Progression, Reputation), reduced scale, the disabled path | **simulator-tested** (`bash tools/simlab/run.sh adventure`, synthetic data) and **screenshot-reviewed** (simulated, no game assets) |
 | Settings page, switch, sharing group | **unit-tested** (settings contract, defaults, design, share tests) |
 | Real client: Forever's real item, loot and encounter events; combat lockdown while the window or tracker is open; `/reload` with a live run; bank tabs; Market prices | **not tested** |
 
 ### Real-client check list
+
+The overhaul's acceptance checklist is in [adventure-center-overhaul.md](adventure-center-overhaul.md#real-client-acceptance-checklist).
+The checks below still apply.
+
 
 1. First run: `/tui adventure`. The Overview has no recommendations and explains why; the Journal lists instances; the footer names the reference data.
 2. Star two items in the Loot Index. The Overview recommends their dungeon and says why.

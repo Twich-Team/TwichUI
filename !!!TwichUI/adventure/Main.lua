@@ -131,7 +131,8 @@ function A.ListenerCount()
     return n
 end
 
--- The one entry point for the window: page is "overview", "groupFinder", "journal", "loot", "readiness" or "players".
+-- The one entry point for the window: page is one of Window.ORDER ("overview", "groupFinder", "journal", "loot",
+-- "readiness", "players", "history", "progression", "reputation").
 function A.Open(page, arg)
     if not A.Enabled() then
         if page == "groupFinder" and R.GroupFinder then return R.GroupFinder.Open() end

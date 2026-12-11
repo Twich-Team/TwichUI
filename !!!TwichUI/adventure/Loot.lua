@@ -86,7 +86,8 @@ local function AllRows()
             if not seen[key] then
                 seen[key] = true
                 rows[#rows + 1] = { item = id, expected = entry.name, instance = src.instance, boss = src.boss, bossName = src.bossName,
-                    kind = src.kind, faction = src.faction, factionName = src.factionName, standing = src.standing, provenance = src.provenance }
+                    kind = src.kind, faction = src.faction, factionName = src.factionName, standing = src.standing, provenance = src.provenance,
+                    quest = src.quest, refSlot = entry.slot, refQuality = entry.quality, armor = entry.armor }
             end
         end
     end
@@ -118,7 +119,39 @@ local function AllRows()
 end
 L.AllRows = AllRows
 
--- filters: { text, instance, boss, kind ("dungeon"/"raid"/"reputation"/"key"), slot, quality, usable (class token),
+-- The slot and quality of a row: the client's answer once loaded, else the reference's.
+function L.SlotOf(row)
+    local info = row.info or Items.Get(row.item, row.expected)
+    local client = info and info.state ~= "loading" and Items.Slot(info)
+    if client and client ~= "Other" then return client end
+    return row.refSlot or client
+end
+function L.QualityOf(row)
+    local info = row.info or Items.Get(row.item, row.expected)
+    return (info and info.quality) or row.refQuality
+end
+local ARMOR_NAME = { [1] = "Cloth", [2] = "Leather", [3] = "Mail", [4] = "Plate" }
+function L.ArmorOf(row)
+    local info = row.info or Items.Get(row.item, row.expected)
+    if info and info.classID == 4 and ARMOR_NAME[info.subclassID] then return ARMOR_NAME[info.subclassID] end
+    return row.armor
+end
+-- Can this class wear it, by the reference's armour type when the client has not answered yet.
+local WEARS = { Cloth = true, Leather = { WARRIOR=1, PALADIN=1, HUNTER=1, ROGUE=1, SHAMAN=1, DRUID=1 },
+    Mail = { WARRIOR=1, PALADIN=1, HUNTER=1, SHAMAN=1 }, Plate = { WARRIOR=1, PALADIN=1 } }
+function L.UsableBy(row, class)
+    local info = row.info or Items.Get(row.item, row.expected)
+    local verdict = Items.Usable(info, class)
+    if verdict ~= "unknown" then return verdict end
+    local armor = row.armor
+    if armor and WEARS[armor] and class then
+        if WEARS[armor] == true then return "yes" end
+        return WEARS[armor][class] and "approx" or "no"
+    end
+    return "unknown"
+end
+
+-- filters: { text, instance, boss, kind ("dungeon"/"raid"/"reputation"/"key"/"quest"), slot, quality, armor, usable (class token),
 -- wished = true, owned = true }. Returns rows with .info (Items.Get) attached, sorted by instance order, boss, name.
 function L.Search(filters)
     filters = filters or {}
@@ -134,9 +167,10 @@ function L.Search(filters)
         if ok then
             info = Items.Get(row.item, row.expected)
             row.info = info
-            if filters.slot and Items.Slot(info) ~= filters.slot then ok = false end
-            if ok and filters.quality and info.quality ~= filters.quality then ok = false end
-            if ok and filters.usable and Items.Usable(info, filters.usable) == "no" then ok = false end
+            if filters.slot and L.SlotOf(row) ~= filters.slot then ok = false end
+            if ok and filters.quality and L.QualityOf(row) ~= filters.quality then ok = false end
+            if ok and filters.armor and L.ArmorOf(row) ~= filters.armor then ok = false end
+            if ok and filters.usable and L.UsableBy(row, filters.usable) == "no" then ok = false end
             if ok and filters.owned ~= nil then
                 local n = Items.Count(row.item, true)
                 if filters.owned == true and not (n and n > 0) then ok = false end
@@ -146,7 +180,7 @@ function L.Search(filters)
         if ok and text ~= "" then
             local inst = row.instance and Content.Instance(row.instance)
             local hay = ((info and info.name) or row.expected or "") .. " " .. (row.bossName or "") .. " " .. (inst and inst.name or "")
-                .. " " .. (row.factionName or "")
+                .. " " .. (row.factionName or "") .. " " .. (row.quest or "")
             if not hay:lower():find(text, 1, true) then ok = false end
         end
         if ok then out[#out + 1] = row end

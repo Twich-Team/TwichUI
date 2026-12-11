@@ -110,6 +110,11 @@ groupfinder\Window.lua
 adventure\Store.lua
 adventure\Ids.lua
 adventure\Content.lua
+adventure\data\Dungeons1.lua
+adventure\data\Dungeons2.lua
+adventure\data\Raids.lua
+adventure\data\Factions.lua
+adventure\data\Supplies.lua
 adventure\Items.lua
 adventure\Loot.lua
 adventure\Runs.lua
@@ -118,9 +123,15 @@ adventure\Readiness.lua
 adventure\Recommend.lua
 adventure\UI.lua
 adventure\Window.lua
+adventure\Search.lua
+adventure\Overview.lua
+adventure\Finder.lua
 adventure\Journal.lua
+adventure\LootIndex.lua
 adventure\Prep.lua
 adventure\People.lua
+adventure\History.lua
+adventure\Progress.lua
 adventure\Tracker.lua
 adventure\Broker.lua
 adventure\Main.lua

@@ -106,6 +106,61 @@ function Y.AddTemplate(index)
     if id and not Store.Char().profile then Store.Char().profile = id end
     return id, why
 end
+---------------------------------------------------------------------------
+-- A suggested profile, built for this character with no setup: the best common potions, bandages, food, water and
+-- ammunition their level can use (adventure/data/Supplies.lua) plus their class's reagents. Nothing is saved until the
+-- player chooses "Keep as my profile".
+---------------------------------------------------------------------------
+local MANA = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true, HUNTER = true }
+local COUNTS = { health = { 5, true }, mana = { 5, false }, bandage = { 10, false }, food = { 10, false }, drink = { 20, false }, ammo = { 600, true } }
+function Y.Suggest(inst, level, class)
+    level = level or (A.Recommend and A.Recommend.Level()) or 1
+    if not class then local _, c; if UnitClass then _, c = UnitClass("player") end; class = Plain(c) end
+    local raid = inst and inst.kind == "raid"
+    local supplies = Content.Supplies()
+    local best = {}
+    for _, row in ipairs(supplies.items or {}) do
+        local id, name, cat, min = row[1], row[2], row[3], row[4] or 1
+        if type(id) == "number" and COUNTS[cat] and min <= level and (not best[cat] or min > best[cat][4]) then best[cat] = row end
+    end
+    local items = {}
+    for _, cat in ipairs({ "health", "mana", "bandage", "food", "drink", "ammo" }) do
+        local row = best[cat]
+        local wanted = (cat ~= "mana" and cat ~= "drink" or MANA[class]) and (cat ~= "ammo" or class == "HUNTER")
+        if row and wanted then
+            local c = COUNTS[cat]
+            items[#items + 1] = { item = row[1], name = row[2], count = raid and c[1] * 2 or c[1], need = c[2] or (cat == "drink" and MANA[class] and class ~= "HUNTER") }
+        end
+    end
+    -- Reagents: one per spell (its highest rank you can use), e.g. one Rebirth seed, not all five.
+    local bySpell, order = {}, {}
+    for _, r in ipairs(supplies.reagents or {}) do
+        if r[1] == class and type(r[2]) == "number" and (r[4] or 1) <= level then
+            local spell = (r.use or r[3]):gsub("%s*%b()", "")
+            if not bySpell[spell] then order[#order + 1] = spell end
+            if not bySpell[spell] or (r[4] or 1) > (bySpell[spell][4] or 1) then bySpell[spell] = r end
+        end
+    end
+    for _, spell in ipairs(order) do
+        local r = bySpell[spell]
+        items[#items + 1] = { item = r[2], name = r[3], count = r.count or 5, need = false }
+    end
+    local label = inst and inst.name or (raid and "Raid" or "Dungeon")
+    return { name = "Suggested: " .. label .. " (level " .. level .. ")", activity = raid and "raid" or "dungeon", instance = inst and inst.id,
+        role = "Any", durability = raid and 80 or 50, freeSlots = raid and 6 or 4, items = items, suggested = true }
+end
+-- The profile Readiness checks now: your active profile, else the suggestion for your level and class.
+function Y.Current()
+    local id, profile = Y.Active()
+    if profile then return id, profile, false end
+    return nil, Y.Suggest(), true
+end
+function Y.KeepSuggestion(profile)
+    local id, why = Y.Save(nil, profile)
+    if id then Store.Char().profile = id; Changed() end
+    return id, why
+end
+
 -- Edits one requirement row of a profile. count 0 removes it.
 function Y.SetItem(id, itemID, count, need)
     local p = Store.DB().profiles[id]
@@ -286,7 +341,7 @@ function Y.Evaluate(profile)
     for _, req in ipairs(profile.items) do
         local bags = Items.Count(req.item, false)
         local bank = Y.Bank(req.item)
-        local row = { item = req.item, name = req.name, need = req.need, count = req.count, bags = bags,
+        local row = { item = req.item, name = req.name, need = req.need, count = req.count, bags = bags, have = bags,
             bank = bank.known and bank.count or nil, bankStale = bank.known and bank.stale or false, bankAge = bank.age }
         if bags == nil then row.status = "unknown"
         elseif bags >= req.count then row.status = "ready"
@@ -301,6 +356,9 @@ function Y.Evaluate(profile)
             out.shop[#out.shop + 1] = { item = req.item, count = row.deficit, upTo = row.status == "unknown" or nil }
         end
         local ok = row.status == "ready"
+        -- Only a count the client could not give is unknown. Short in your bags with the bank unread is not ready (the
+        -- row still says the bank may cover it); either way it never counts as ready.
+        if bags == nil then out.unknown = (out.unknown or 0) + 1; if req.need then out.unknownRequired = (out.unknownRequired or 0) + 1 end end
         if req.need then out.required = out.required + 1; if ok then out.met = out.met + 1 end
         else out.recommended = out.recommended + 1; if ok then out.recommendedMet = out.recommendedMet + 1 end end
         out.rows[#out.rows + 1] = row
@@ -308,6 +366,7 @@ function Y.Evaluate(profile)
     local function Check(id, label, ok, detail, unknown)
         out.checks[#out.checks + 1] = { id = id, label = label, ok = ok, detail = detail, unknown = unknown }
         out.required = out.required + 1
+        if unknown then out.unknown = (out.unknown or 0) + 1; out.unknownRequired = (out.unknownRequired or 0) + 1 end
         if ok then out.met = out.met + 1 end
     end
     if profile.durability then
@@ -337,7 +396,11 @@ function Y.Evaluate(profile)
         out.checks[#out.checks + 1] = { id = "lockout", label = saved and "Saved to " .. inst.name or "Not saved to " .. inst.name,
             ok = not saved, detail = saved and "Your lockout continues the saved instance." or "A fresh lockout.", info = true }
     end
-    out.percent = out.required > 0 and math.floor(out.met / out.required * 100 + 0.5) or nil
+    -- The share of requirements the client could check that are met. An unknown never counts as passed, and is not
+    -- hidden either: out.unknown says how many could not be checked, and pages say so beside the percentage.
+    local known = out.required - (out.unknownRequired or 0)
+    out.unknown = out.unknown or 0
+    out.percent = known > 0 and math.floor(out.met / known * 100 + 0.5) or nil
     return out
 end
 
