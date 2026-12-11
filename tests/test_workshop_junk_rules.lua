@@ -17,7 +17,17 @@ assert(not L.JunkAllows(100,2,{vendor=true,quality=1}),'unknown requested facts 
 assert(L.SetJunkIgnored(100,true));assert(not L.JunkAllows(100,2,{vendor=true,quality=1,upgrade=false}))
 assert(not L.JunkAllows(211527,2,{vendor=true,quality=1,upgrade=false}))
 assert(not L.SetJunkRule(1,'qualityMin',5),'invalid reversed range refused')
-assert(L.JunkTemplate(1,'materials'));assert(L.SetJunkRule(1,'on',true))
+local materials={kind='materials',on=true,match='all',qualityMin=0,qualityMax=5}
+local customMaterials={kind='materials',on=true,match='all',qualityMin=0,qualityMax=5,profession='yes'}
+for version=1,2 do
+    db.ui.workshopJunk.rules={v=version,rows={materials,customMaterials}}
+    local rows,held=L.JunkRules()
+    assert(not held and #rows==1 and rows[1].profession=='yes','only the copied built-in Materials row is retired')
+    assert(not L.JunkAllows(200,7,{vendor=true,profession=false}),'the retired row cannot mark from a saved rules list')
+end
+assert(not L.JunkTemplate(1,'materials'),'the old Materials template cannot recreate the built-in rule')
+local active=L.JunkRules()
+assert(not L.SaveJunkRule(#active+1,materials,active),'the old built-in shape cannot be saved again')
 assert(L.SetJunkRule(1,'profession','yes'))
 assert(L.JunkAllows(200,7,{vendor=true,profession=true}))
 assert(not L.JunkAllows(200,7,{vendor=true,profession=false}))

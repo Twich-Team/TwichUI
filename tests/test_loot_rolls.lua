@@ -136,7 +136,7 @@ c.C_TooltipInfo = { GetLootRollItem = function(id)
   local lines = { { leftText = it.name } }
   if it.redLine then lines[#lines + 1] = { leftText = it.redLine, leftColor = { r = 1, g = 0.1, b = 0.1 } } end
   if it.known then lines[#lines + 1] = { leftText = "Already known", leftColor = { r = 1, g = 0.1, b = 0.1 } } end
-  return { lines = lines }
+  return { lines = lines, dataInstanceID = id }
 end }
 c.C_SkillInfo = { GetNumSkillLines = function() return 2 end, GetSkillLineInfo = function(i)
   return ({ { isHeader = true, name = "Professions" }, { isHeader = false, name = "Alchemy", rank = 150 } })[i]
@@ -699,6 +699,45 @@ do
   Check(roll.state == "pending" and not roll.auto, "an item no rule matches stays manual")
   EndRoll(id)
 
+  -- The loot roll's quality wins when the item lookup disagrees with the card.
+  Fresh(); LR.Set("auto", true)
+  local weaponRule = Rule("greenGear")
+  LR.SetCondition(weaponRule, 1, { op = "atMost", value = 2 })
+  LR.SetCondition(weaponRule, 2, { value = 2 })
+  LR.SetDelay(weaponRule, 10); LR.SetDisplay(weaponRule, "collapsed")
+  local itemInfo, rollInfo = c.C_Item.GetItemInfo, c.GetLootRollItemInfo
+  local itemQuality, rollQuality = 2, 4
+  c.C_Item.GetItemInfo = function(link)
+    local info = { itemInfo(link) }
+    if link == "item:101" then info[3] = itemQuality end
+    return unpack(info, 1, 14)
+  end
+  c.GetLootRollItemInfo = function(rid)
+    local info = { rollInfo(rid) }
+    if rolls[rid] and rolls[rid].link == "item:101" then info[4] = rollQuality end
+    return unpack(info, 1, 13)
+  end
+  id = StartRoll("item:101"); roll = Ro.Find(id)
+  Check(roll.quality == 4 and roll.obs.quality == 4, "an epic roll stays epic for both the card and conditions despite an uncommon item lookup")
+  Ro.Observe(roll); A.Refresh()
+  Advance(11)
+  Check(roll.state == "pending" and not roll.auto and #rolled == 0, "Weapon and at most Uncommon never submits Greed for the epic roll, even after a refresh")
+  EndRoll(id)
+
+  itemQuality, rollQuality = 4, 2
+  local sentBefore = #rolled
+  id = StartRoll("item:101"); roll = Ro.Find(id)
+  Check(roll.obs.quality == 2 and roll.state == "scheduled", "an uncommon roll still matches when the item lookup says epic")
+  Advance(11)
+  Check(#rolled == sentBefore + 1 and rolled[#rolled].kind == 2, "the uncommon weapon submits Greed through the normal countdown")
+  EndRoll(id)
+
+  itemQuality, rollQuality = 2, nil
+  id = StartRoll("item:101"); roll = Ro.Find(id)
+  Check(roll.obs.quality == 2 and roll.state == "scheduled", "the item lookup remains a fallback when the roll has no quality")
+  EndRoll(id)
+  c.C_Item.GetItemInfo, c.GetLootRollItemInfo = itemInfo, rollInfo
+
   -- unknown: manual, with the reason
   Fresh(); LR.Set("auto", true)
   local rid = Rule("professionRecipes")
@@ -746,6 +785,66 @@ do
   EndRoll(id)
   id = StartRoll("item:102", { noTooltip = true }); roll = Ro.Find(id)
   Check(roll.state == "pending" and not roll.auto, "a missing tooltip cannot satisfy not already known")
+  EndRoll(id)
+
+  -- Delayed recipe facts must recover after the basic item has become ready.
+  Fresh(); LR.Set("auto", true); LR.Set("autoNeed", true)
+  local delayedNeed = Rule("professionRecipes")
+  LR.SetAction(delayedNeed, "need"); LR.SetDisplay(delayedNeed, "collapsed")
+  local _, notKnown = LR.AddCondition(delayedNeed, "recipe")
+  LR.SetCondition(delayedNeed, notKnown, { mode = "known", negate = true })
+  local delayedGreed = Rule("blank")
+  LR.RemoveCondition(delayedGreed, 1); LR.AddCondition(delayedGreed, "recipe")
+  LR.SetCondition(delayedGreed, 1, { mode = "any" })
+  LR.SetAction(delayedGreed, "greed"); LR.SetDisplay(delayedGreed, "collapsed")
+  for _, sample in ipairs({ { "item:102", "need", 1, "GET_ITEM_INFO_RECEIVED" },
+      { "item:103", "greed", 2, "TOOLTIP_DATA_UPDATE" }, { "item:105", "greed", 2, "SKILL_LINES_CHANGED" } }) do
+    local before = #rolled
+    id = StartRoll(sample[1], { noTooltip = true }); roll = Ro.Find(id)
+    if sample[1] ~= "item:105" then
+      Check(roll.obs.ready and roll.obs.recipe.known == nil and roll.state == "pending" and roll.displayMode == "expanded",
+        "missing learned status blocks Need and the lower Greed rule even when the basic item is ready")
+      for i = 1, 8 do Fire("GET_ITEM_INFO_RECEIVED", roll.obs.itemID) end
+      Check(roll.state == "pending" and #rolled == before, "repeated missing data never guesses whether a recipe is learned")
+    end
+    rolls[id].noTooltip = false
+    Fire(sample[4], sample[4] == "TOOLTIP_DATA_UPDATE" and id or roll.obs.itemID)
+    Check(roll.auto and roll.auto.action == sample[2] and roll.displayMode == "collapsed", "late recipe data selects the expected roll and collapsed display")
+    Advance(4)
+    Check(#rolled == before + 1 and rolled[#rolled].kind == sample[3], "the recovered recipe sends exactly one expected choice")
+    Fire("TOOLTIP_DATA_UPDATE", id); Fire("SKILL_LINES_CHANGED")
+    Advance(4)
+    Check(#rolled == before + 1, "later tooltip and skill events do not resubmit a chosen roll")
+    EndRoll(id)
+  end
+
+  id = StartRoll("item:102"); roll = Ro.Find(id)
+  Check(roll.state == "scheduled" and roll.auto.action == "need", "an unlearned recipe initially schedules Need")
+  ITEMS["item:102"].known = true
+  Fire("TOOLTIP_DATA_UPDATE", id + 10000)
+  Check(roll.auto and roll.auto.action == "need", "an unrelated tooltip update does not refresh this roll")
+  Fire("TOOLTIP_DATA_UPDATE", id)
+  Check(roll.auto and roll.auto.action == "greed", "a learned-status update rechecks an existing Need countdown")
+  EndRoll(id)
+  ITEMS["item:102"].known = nil
+
+  local tooltipInfo = c.C_TooltipInfo.GetLootRollItem
+  c.C_TooltipInfo.GetLootRollItem = function(rid) return { lines = {}, dataInstanceID = rid } end
+  id = StartRoll("item:102"); roll = Ro.Find(id)
+  Check(roll.obs.recipe.known == nil and roll.state == "pending", "an empty tooltip cannot prove a recipe is unlearned")
+  c.C_TooltipInfo.GetLootRollItem = tooltipInfo
+  Fire("TOOLTIP_DATA_UPDATE", id)
+  Check(roll.auto and roll.auto.action == "need", "an initially empty tooltip recovers on its data update")
+  EndRoll(id)
+
+  local skillCount = c.C_SkillInfo.GetNumSkillLines
+  c.C_SkillInfo.GetNumSkillLines = function() return nil end
+  Ro.ForgetProfessions()
+  id = StartRoll("item:102"); roll = Ro.Find(id)
+  Check(roll.obs.recipe.profession == nil and roll.state == "pending", "missing profession data leaves the recipe manual")
+  c.C_SkillInfo.GetNumSkillLines = skillCount
+  Fire("SKILL_LINES_CHANGED")
+  Check(roll.auto and roll.auto.action == "need", "a skill update resolves the open recipe's profession and starts Need")
   EndRoll(id)
 
   -- Need is a separate opt-in
@@ -892,6 +991,473 @@ do
   Fresh()
   Advance(30)
   Check(PendingTimers() <= 2, "no timers pile up (" .. PendingTimers() .. " pending)")
+end
+
+---------------------------------------------------------------------------
+-- 4b. Safety matrix: the ways a rule could roll on something the player wanted, end to end (rules -> model -> countdown -> RollOnLoot)
+---------------------------------------------------------------------------
+do
+  local function Fresh()
+    for _, r in ipairs({ unpack(Ro.Rolls()) }) do Ro.Remove(r) end
+    rolled = {}
+    c.TwichUIDB.ui.lootRolls.rules = {}
+    LR.Set("auto", false); LR.Set("autoNeed", false); LR.Set("autoUpgrade", false); LR.Set("paused", false)
+    LR.Invalidate("rules")
+  end
+  -- a rule built through the same calls the editor makes: conds = { { kind, fields }, ... }
+  local function Make(name, action, conds, over)
+    over = over or {}
+    local ok, rid = LR.Create("blank")
+    LR.RemoveCondition(rid, 1)
+    for _, cd in ipairs(conds) do
+      local _, index = LR.AddCondition(rid, cd[1])
+      if cd[2] then assert(LR.SetCondition(rid, index, cd[2]), "condition " .. cd[1]) end
+    end
+    LR.SetName(rid, name); LR.SetAction(rid, action)
+    if over.display then LR.SetDisplay(rid, over.display) end
+    if over.match then LR.SetMatch(rid, over.match) end
+    if over.delay then LR.SetDelay(rid, over.delay) end
+    if over.enabled ~= false then LR.SetEnabled(rid, true) end
+    return rid
+  end
+  local UNCOMMON = { "quality", { op = "is", value = 2 } }
+  local EPIC = { "quality", { op = "is", value = 4 } }
+  local function Start(link, opts) local id = StartRoll(link, opts); return id, Ro.Find(id) end
+  local function Quiet(roll, seconds) Advance(seconds or 12); return #rolled end
+
+  -- 1. A higher rule that is blocked never hands the item to a lower rule.
+  Fresh(); LR.Set("auto", true)
+  local needId = Make("Need green", "need", { UNCOMMON })
+  Make("Greed green", "greed", { UNCOMMON })
+  local id, roll = Start("item:100")
+  Check(roll.state == "pending" and roll.autoNote and roll.autoNote:find("Need green", 1, true), "Need blocked by the player's own setting names the rule that wanted it")
+  Check(Quiet() == 0, "the lower Greed rule never takes over for a blocked Need rule")
+  LR.Set("autoNeed", true)
+  Check(roll.state == "scheduled" and roll.auto.action == "need" and roll.auto.ruleId == needId, "allowing Need starts the top rule's countdown, not the lower one's")
+  Advance(4)
+  Check(#rolled == 1 and rolled[1].kind == 1, "exactly one Need goes out")
+  EndRoll(id)
+  -- ...and withdrawing the permission after the countdown began stops it before it sends
+  Fresh(); LR.Set("auto", true); LR.Set("autoNeed", true)
+  Make("Need green", "need", { UNCOMMON })
+  id, roll = Start("item:100")
+  Check(roll.state == "scheduled", "a Need countdown is running")
+  c.TwichUIDB.ui.lootRolls.autoNeed = false   -- written behind the model's back: the check at the end of the countdown is its own guard
+  Advance(4)
+  Check(#rolled == 0 and roll.state ~= "submitted", "Need permission withdrawn silently before the countdown ends: nothing is sent")
+  EndRoll(id)
+
+  -- 2. A rule that cannot be judged keeps everything below it quiet.
+  Fresh(); LR.Set("auto", true)
+  Make("Pass known recipes", "pass", { { "recipe", { mode = "known" } } })
+  Make("Greed everything uncommon", "greed", { UNCOMMON })
+  id, roll = Start("item:102", { noTooltip = true })
+  Check(roll.state == "pending" and roll.autoNote and roll.autoNote:find("could not be checked", 1, true), "an unreadable tooltip: the known-recipe rule cannot be judged")
+  Check(Quiet() == 0, "so the Greed rule below it does not take a recipe that may be one the player already knows")
+  EndRoll(id)
+  -- with the tooltip the same two rules sort it out
+  id, roll = Start("item:103")
+  Check(roll.state == "scheduled" and roll.auto.action == "pass", "a known recipe is passed")
+  EndRoll(id)
+  id, roll = Start("item:102")
+  Check(roll.state == "scheduled" and roll.auto.action == "greed", "an unknown recipe falls to the Greed rule")
+  EndRoll(id)
+
+  -- 3. Priority is the order of the list, and moving a rule changes the outcome at once.
+  Fresh(); LR.Set("auto", true)
+  local greedTop = Make("Greed green", "greed", { UNCOMMON })
+  local passBottom = Make("Pass green", "pass", { UNCOMMON })
+  id, roll = Start("item:100")
+  Check(roll.auto and roll.auto.action == "greed", "the upper rule decides")
+  LR.Move(passBottom, -1)
+  Check(roll.state == "scheduled" and roll.auto.action == "pass" and roll.auto.ruleId == passBottom, "moving another rule up replaces the countdown with its action")
+  LR.Move(passBottom, 1)
+  Check(roll.auto and roll.auto.action == "greed" and roll.auto.ruleId == greedTop, "and moving it back restores the first")
+  Advance(4)
+  Check(#rolled == 1 and rolled[1].kind == 2, "only the final decision is ever sent")
+  EndRoll(id)
+
+  -- 4. Editing a rule while it counts down: the roll follows the rule, never the rule as it was.
+  Fresh(); LR.Set("auto", true)
+  local rid = Make("Greed green", "greed", { UNCOMMON })
+  id, roll = Start("item:100")
+  Check(roll.state == "scheduled", "counting down")
+  LR.SetCondition(rid, 1, { value = 3 })   -- now only Rare
+  Check(roll.state == "pending" and not roll.auto, "an edit that stops the rule matching ends the countdown")
+  Check(Quiet() == 0, "and nothing is sent")
+  LR.SetCondition(rid, 1, { value = 2 })
+  Check(roll.state == "scheduled", "editing it back starts a fresh countdown")
+  local firstStart = roll.auto.startedAt
+  Advance(1.5)
+  LR.SetDelay(rid, 6)
+  Check(roll.state == "scheduled" and roll.auto.startedAt == firstStart and math.abs(roll.auto.fireAt - (firstStart + 6)) < 0.01, "a longer delay extends the same countdown from where it started")
+  LR.AddCondition(rid, "bind"); LR.SetCondition(rid, 2, { value = "pickup" })   -- item:100 binds on equip, so this no longer applies
+  Check(roll.state == "pending" and not roll.auto, "adding a condition the item fails ends the countdown")
+  Check(Quiet() == 0, "nothing is sent for the narrower rule")
+  EndRoll(id)
+  -- changing the action to Need while Need is not allowed hands the roll back instead of sending Need
+  Fresh(); LR.Set("auto", true)
+  rid = Make("Greed green", "greed", { UNCOMMON })
+  id, roll = Start("item:100")
+  LR.SetAction(rid, "need")
+  Check(roll.state == "pending" and not roll.auto and roll.autoNote and roll.autoNote:find("Need", 1, true), "turning a Greed rule into Need ends its countdown while Need is not allowed")
+  Check(Quiet() == 0, "and nothing is sent")
+  EndRoll(id)
+
+  -- 5. The saved rule changed under a running countdown (a profile switch, a copy from another character, a hand edit): the end-of-countdown recheck.
+  local function Raw() return c.TwichUIDB.ui.lootRolls.rules end
+  for _, case in ipairs({
+    { "the rule was switched off", function(r) r.enabled = false end },
+    { "the rule's action changed", function(r) r.action = "pass" end },
+    { "the rule's condition changed", function(r) r.conditions[1].value = 3 end },
+    { "the rule was removed", function(r) table.remove(Raw(), 1) end },
+    { "the rule lost its conditions", function(r) r.conditions = {} end },
+    { "the rule's action became junk", function(r) r.action = "roll" end },
+  }) do
+    Fresh(); LR.Set("auto", true)
+    Make("Greed green", "greed", { UNCOMMON })
+    id, roll = Start("item:100")
+    Check(roll.state == "scheduled", case[1] .. ": counting down")
+    case[2](Raw()[1] or {})
+    local before = #rolled
+    Advance(4)
+    local sentGreed = false
+    for i = before + 1, #rolled do if rolled[i].kind == 2 then sentGreed = true end end
+    Check(not sentGreed, case[1] .. " behind the model's back: no Greed is sent")
+    EndRoll(id)
+  end
+  -- a modified action is never sent as the old action either
+  Fresh(); LR.Set("auto", true)
+  Make("Greed green", "greed", { UNCOMMON })
+  id, roll = Start("item:100")
+  Raw()[1].action = "pass"
+  Advance(4)
+  Check(#rolled == 0, "a rule that now says Pass is not sent as the Greed it was scheduled as")
+  EndRoll(id)
+
+  -- 6. Saved rules that are not what the editor shows must not act.
+  Fresh(); LR.Set("auto", true)
+  local raw = Raw()
+  raw[1] = { id = "lr1", name = "Never switched", action = "greed", conditions = { { type = "quality", op = "is", value = 2 } } }   -- no 'enabled'
+  LR.Invalidate("rules")
+  Check(LR.Rule("lr1").enabled == false, "the editor shows a rule that never said it was on as off")
+  id, roll = Start("item:100")
+  Check(roll.state == "pending" and not roll.auto and Quiet() == 0, "and automation agrees: it is not switched on, so it never rolls")
+  EndRoll(id)
+  for _, flag in ipairs({ "true", 1, "yes", {} }) do
+    Fresh(); LR.Set("auto", true)
+    Raw()[1] = { id = "lr1", name = "Odd flag", enabled = flag, action = "greed", conditions = { { type = "quality", op = "is", value = 2 } } }
+    LR.Invalidate("rules")
+    id, roll = Start("item:100")
+    Check(roll.state == "pending" and Quiet() == 0, "enabled = " .. tostring(flag) .. " is not on")
+    EndRoll(id)
+  end
+  -- duplicate ids (a bad import): the rule that decides is the rule the countdown is built from
+  Fresh(); LR.Set("auto", true)
+  Raw()[1] = { id = "lr1", name = "Pass epics", enabled = true, action = "pass", conditions = { { type = "quality", op = "is", value = 4 } } }
+  Raw()[2] = { id = "lr1", name = "Greed greens", enabled = true, action = "greed", conditions = { { type = "quality", op = "is", value = 2 } } }
+  LR.Invalidate("rules")
+  id, roll = Start("item:100")
+  Advance(5)
+  Check(not (rolled[1] and rolled[1].kind == 0), "a green is never passed because a rule above it shares an id with the Greed rule that matched")
+  Check(#rolled == 0 or (rolled[1].kind == 2), "whatever is sent for a duplicated id is the matching rule's own action")
+  EndRoll(id)
+
+  -- 7. Facts the client has not given: no decision until they arrive, then exactly one
+  Fresh(); LR.Set("auto", true)
+  Make("Greed green", "greed", { UNCOMMON })
+  MISSING["item:100"] = true
+  id, roll = Start("item:100")
+  Check(roll.state == "pending" and not roll.auto and not (roll.obs and roll.obs.ready), "an item the client has not loaded makes no countdown")
+  Check(Quiet(roll, 5) == 0, "and sends nothing while it is unknown")
+  MISSING["item:100"] = nil
+  Fire("GET_ITEM_INFO_RECEIVED", 100, true)
+  Check(roll.state == "scheduled", "when the item arrives the rule applies")
+  Advance(4)
+  Check(#rolled == 1, "and one choice is sent")
+  EndRoll(id)
+
+  -- 8. The rest of the roll's own limits always win
+  Fresh(); LR.Set("auto", true)
+  Make("Greed green", "greed", { UNCOMMON })
+  id, roll = Start("item:100", { canGreed = false })
+  Advance(10)
+  Check(#rolled == 0 and roll.state == "pending", "Greed is never sent when the game says the player cannot Greed")
+  EndRoll(id)
+  Fresh(); LR.Set("auto", true); LR.Set("autoNeed", true)
+  Make("Need green", "need", { UNCOMMON })
+  id, roll = Start("item:100", { canNeed = false, reasonNeed = 1 })
+  Advance(10)
+  Check(#rolled == 0 and roll.state == "pending" and roll.autoNote and roll.autoNote:find("not for your class", 1, true), "Need is never sent when it is closed to the player, and the card says why")
+  EndRoll(id)
+  -- stack of three rolls: each gets its own decision; a stopped one does not stop the others; a manual choice on one leaves the rest
+  Fresh(); LR.Set("auto", true)
+  Make("Greed green", "greed", { UNCOMMON })
+  Make("Pass epic gear", "pass", { EPIC, { "class", { value = "equipment" } } })
+  local a, ra = Start("item:100")
+  local b, rb = Start("item:101")
+  local d2, rd = Start("item:104")
+  Check(ra.auto and ra.auto.action == "greed" and rb.auto and rb.auto.action == "pass" and rd.state == "pending", "three rolls, three independent decisions (the third matches no rule)")
+  A.Stop(ra)
+  Advance(4)
+  local kinds = {}
+  for _, r in ipairs(rolled) do kinds[r.id] = r.kind end
+  Check(kinds[b] == 0 and kinds[a] == nil and kinds[d2] == nil, "stopping one leaves the others to count down and the unmatched one untouched")
+  EndRoll(a); EndRoll(b); EndRoll(d2)
+
+  -- 9. Off means off: every switch that disables automation sends nothing, in any order
+  for _, how in ipairs({ "auto off", "paused", "module off" }) do
+    Fresh(); LR.Set("auto", true)
+    Make("Greed green", "greed", { UNCOMMON })
+    id, roll = Start("item:100")
+    Check(roll.state == "scheduled", how .. ": counting down")
+    if how == "auto off" then LR.Set("auto", false) elseif how == "paused" then LR.Set("paused", true) else c.TwichUIDB.modules.lootRolls = false; LR.Refresh() end
+    Advance(5)
+    Check(#rolled == 0, how .. ": nothing is sent")
+    if how == "module off" then c.TwichUIDB.modules.lootRolls = true; LR.Refresh() end
+    EndRoll(id)
+  end
+
+  -- 10. The player's choice is never overridden by a rule, and a rule never sends twice
+  Fresh(); LR.Set("auto", true)
+  Make("Greed green", "greed", { UNCOMMON })
+  id, roll = Start("item:100")
+  Ro.Submit(roll, "need", "player")
+  LR.Set("autoUpgrade", true); LR.Set("autoUpgrade", false); A.Refresh()
+  Advance(10)
+  Check(#rolled == 1 and rolled[1].kind == 1, "a manual Need stays the only choice however the settings change afterwards")
+  EndRoll(id)
+  Fresh()
+  Advance(30)
+  Check(PendingTimers() <= 2, "the safety scenarios leave no timers behind (" .. PendingTimers() .. ")")
+
+  -- 11. What the editor can save is always safe to read back
+  Fresh()
+  Raw()[1] = { id = "lr1", name = "First", enabled = true, action = "pass", conditions = { { type = "quality", op = "is", value = 4 } } }
+  Raw()[2] = { id = "lr1", name = "Second", enabled = true, action = "greed", conditions = { { type = "quality", op = "is", value = 2 } } }
+  Raw()[3] = { id = "lr2", name = "Third", enabled = true, action = "greed", conditions = { { type = "quality", op = "is", value = 2 } } }
+  LR.Invalidate("rules")
+  Check(LR.Count() == 2 and #LR.Active() == 2 and LR.List()[2].id == "lr2" and LR.Rule("lr1").name == "First",
+    "a rule that reuses an earlier rule's id is ignored by both the list and the engine, so they always agree")
+  Check(LR.Active()[1] == Raw()[1] and LR.Active()[2] == Raw()[3], "the engine reads the same saved rules the editor lists")
+  Fresh()
+  for _, template in ipairs(LR.TEMPLATES) do
+    local ok, tid = LR.Create(template.key)
+    local view = LR.Rule(tid)
+    Check(ok and view.enabled == false, "starting point '" .. template.key .. "' is switched off")
+    Check(template.key == "blank" and view.incomplete ~= nil or template.key ~= "blank" and view.incomplete == nil,
+      "starting point '" .. template.key .. "' is finished, except the blank one, which does nothing until the player picks an action")
+    id, roll = Start("item:100")
+    Check(roll.state == "pending" and not roll.auto, "a new '" .. template.key .. "' rule never acts before it is switched on")
+    EndRoll(id)
+  end
+  Fresh()
+  rid = Make("Edits", "greed", { UNCOMMON })
+  for _, bad in ipairs({ "2", 2.5, -1, 6, 0 / 0, math.huge, true, {} }) do
+    Check(not LR.SetCondition(rid, 1, { value = bad }) and LR.Rule(rid).conditions[1].value == 2, "quality value " .. tostring(bad) .. " is refused and changes nothing")
+  end
+  for _, bad in ipairs({ 0 / 0, math.huge, -math.huge, "3", true, 0.99, 15.01 }) do
+    Check(not LR.SetDelay(rid, bad) and LR.Rule(rid).delay == 3, "delay " .. tostring(bad) .. " is refused and changes nothing")
+  end
+  Check(not LR.SetEnabled(rid, "yes") and not LR.SetEnabled(rid, 1) and LR.Rule(rid).enabled == true, "switching a rule needs a real true or false")
+  Check(not LR.SetAction("lr999", "greed") and not LR.SetEnabled("lr999", true) and not LR.SetCondition("lr999", 1, { value = 2 }) and not LR.Delete("lr999"), "editing a rule that is gone does nothing")
+  Check(not LR.SetCondition(rid, 9, { value = 2 }) and not LR.RemoveCondition(rid, 9) and not LR.SetCondition(rid, 1, "value"), "editing a condition that is not there does nothing")
+  Check(LR.SetCondition(rid, 1, { type = "item", id = 5 }) and LR.Rule(rid).conditions[1].type == "quality", "a condition's kind cannot be swapped through an edit")
+  LR.RemoveCondition(rid, 1)
+  Check(LR.Rule(rid).incomplete ~= nil, "a rule left with no conditions is flagged unfinished")
+  id, roll = Start("item:100")
+  Check(roll.state == "pending" and not roll.auto, "and a rule with no conditions matches nothing, not everything")
+  EndRoll(id)
+  Fresh()
+end
+
+---------------------------------------------------------------------------
+-- 4c. Groups: and / or blocks inside a rule, edited and run end to end
+---------------------------------------------------------------------------
+do
+  local function Fresh()
+    for _, r in ipairs({ unpack(Ro.Rolls()) }) do Ro.Remove(r) end
+    rolled = {}
+    c.TwichUIDB.ui.lootRolls.rules = {}
+    LR.Set("auto", false); LR.Set("autoNeed", false); LR.Set("autoUpgrade", false); LR.Set("paused", false)
+    LR.Invalidate("rules")
+  end
+  local function Blank()
+    local _, rid = LR.Create("blank")
+    LR.RemoveCondition(rid, 1)
+    LR.SetAction(rid, "greed")
+    return rid
+  end
+  local function Cond(rid, kind, where, fields)
+    local ok, _, at = LR.AddCondition(rid, kind, where)
+    assert(ok, "add " .. kind)
+    if fields then assert(LR.SetCondition(rid, at, fields), "set " .. kind) end
+    return at
+  end
+  ITEMS["item:109"] = { id = 109, name = "Rare Blade", quality = 3, class = 2, sub = 7, loc = "INVTYPE_WEAPON", bind = 2, price = 9, icon = 1010, type = "Weapon", subType = "Swords" }
+  ITEMS["item:110"] = { id = 110, name = "Rare Potion", quality = 3, class = 0, sub = 1, loc = "", bind = 0, price = 9, icon = 1011, type = "Consumable", subType = "Potion" }
+
+  -- (Rare or Epic) and equipment, built through the calls the editor makes
+  Fresh()
+  local rid = Blank()
+  local ok, gpath = LR.AddGroup(rid)
+  Check(ok and #gpath == 1 and gpath[1] == 1, "a group is added at the end of the rule")
+  Check(LR.Rule(rid).conditions[1].type == "group" and LR.Rule(rid).conditions[1].match == "any", "inside an all-rule a new group starts as any")
+  Check(LR.Rule(rid).incomplete and LR.Rule(rid).incomplete:find("Group 1", 1, true), "an empty group makes the rule unfinished and says which")
+  local at = Cond(rid, "quality", gpath, { value = 3 })
+  Check(#at == 2 and at[1] == 1 and at[2] == 1, "a condition added inside the group reports its path")
+  Cond(rid, "quality", gpath, { value = 4 })
+  Check(LR.Rule(rid).conditions[1].conditions[2].value == 4, "a second one, edited by its path")
+  Cond(rid, "class")
+  Check(LR.Rule(rid).conditions[2].type == "class" and LR.Rule(rid).incomplete == nil, "a condition beside the group, at the top, completes the rule")
+  LR.SetEnabled(rid, true); LR.SetName(rid, "Good gear")
+  Check(LR.Rule(rid).summary == "Automatically choose Greed when the item (is Rare or is Epic) and is equipment, after 3 seconds.", "the summary reads the group")
+  LR.Set("auto", true)
+  local a, b, d, e = StartRoll("item:101"), StartRoll("item:109"), StartRoll("item:100"), StartRoll("item:110")
+  Check(Ro.Find(a).state == "scheduled" and Ro.Find(b).state == "scheduled", "an Epic weapon and a Rare weapon both count down")
+  Check(Ro.Find(d).state == "pending" and Ro.Find(e).state == "pending", "an Uncommon helm and a Rare potion do not")
+  Advance(4)
+  Check(#rolled == 2 and rolled[1].kind == 2 and rolled[2].kind == 2, "exactly the two matching rolls send Greed")
+  EndRoll(a); EndRoll(b); EndRoll(d); EndRoll(e)
+
+  -- flipping a group's operator re-decides a running countdown; flipping the rule's own does the same
+  Fresh(); LR.Set("auto", true)
+  rid = Blank(); Cond(rid, "class", nil, { value = 9 }); LR.AddGroup(rid, nil, "all")
+  Cond(rid, "quality", { 2 }, { value = 2 }); Cond(rid, "bind", { 2 }, { value = "equip" })
+  LR.SetMatch(rid, "any"); LR.SetAction(rid, "greed"); LR.SetEnabled(rid, true)
+  -- any( recipe , all( Uncommon, binds on equip ) ): item:100 is an Uncommon bind-on-equip
+  local id = StartRoll("item:100"); local roll = Ro.Find(id)
+  Check(roll.state == "scheduled", "any( recipe, all( Uncommon, binds when equipped ) ) takes an Uncommon bind-on-equip helm")
+  LR.SetCondition(rid, { 2, 2 }, { value = "pickup" })
+  Check(roll.state == "pending" and not roll.auto, "editing a condition inside the group ends the countdown when it no longer holds")
+  LR.SetMatch(rid, "any", { 2 })
+  Check(roll.state == "scheduled", "making the group 'any' lets Uncommon alone satisfy it again")
+  LR.SetMatch(rid, "all")
+  Check(roll.state == "pending" and not roll.auto, "making the rule itself 'all' needs the recipe too, which a helm is not: the countdown ends")
+  LR.SetMatch(rid, "any")
+  Check(roll.state == "scheduled", "and back to 'any' it counts down again")
+  LR.SetCondition(rid, { 2, 1 }, { value = 3 })
+  Check(roll.state == "pending", "a group that no longer holds ends the countdown")
+  Check(#rolled == 0, "and nothing was sent along the way")
+  EndRoll(id)
+
+  -- unknown inside a group stays unknown for the whole rule
+  Fresh(); LR.Set("auto", true)
+  rid = Blank(); LR.AddGroup(rid, nil, "all")
+  Cond(rid, "recipe", { 1 }, { mode = "known" }); Cond(rid, "quality", { 1 }, { value = 2 })
+  Cond(rid, "class", nil, { value = 9 })
+  LR.SetAction(rid, "pass"); LR.SetEnabled(rid, true)
+  id = StartRoll("item:103", { noTooltip = true }); roll = Ro.Find(id)
+  Check(roll.state == "pending" and roll.autoNote and roll.autoNote:find("could not be checked", 1, true), "a known-recipe check that cannot be read keeps a rule that is 'all(known, Uncommon) and recipe' manual")
+  Advance(10)
+  Check(#rolled == 0, "and sends nothing")
+  EndRoll(id)
+  id = StartRoll("item:104"); roll = Ro.Find(id)
+  Check(roll.state == "pending" and roll.autoNote == nil, "a trade good is a plain no: not a recipe")
+  EndRoll(id)
+
+  -- an upgrade condition inside a group still needs its own permission
+  Fresh(); LR.Set("auto", true)
+  rid = Blank(); LR.AddGroup(rid, nil, "any")
+  Cond(rid, "upgrade", { 1 }, { value = true }); Cond(rid, "quality", { 1 }, { value = 4 })
+  LR.SetAction(rid, "greed"); LR.SetEnabled(rid, true)
+  Check(LR.Rule(rid).usesUpgrade == true, "a rule knows it uses upgrades when the condition is inside a group")
+  JUDGED["item:101"] = { up = true }
+  id = StartRoll("item:101"); roll = Ro.Find(id)
+  Check(roll.state == "pending" and roll.autoNote and roll.autoNote:find("upgrades", 1, true), "an upgrade inside a group does nothing until upgrades are allowed")
+  LR.Set("autoUpgrade", true)
+  Check(roll.state == "scheduled", "then it counts")
+  EndRoll(id)
+  JUDGED["item:101"] = nil
+
+  -- Need inside a group is still gated by the Need switch
+  Fresh(); LR.Set("auto", true)
+  rid = Blank(); LR.AddGroup(rid, nil, "any"); Cond(rid, "quality", { 1 }, { value = 2 })
+  LR.SetAction(rid, "need"); LR.SetEnabled(rid, true)
+  id = StartRoll("item:100"); roll = Ro.Find(id)
+  Check(roll.state == "pending" and roll.autoNote and roll.autoNote:find("Need", 1, true), "a Need rule built from groups is still held back by the Need switch")
+  Advance(10)
+  Check(#rolled == 0, "and sends nothing")
+  EndRoll(id)
+
+  -- editing, limits, copying and removing
+  Fresh()
+  rid = Blank()
+  local _, g1 = LR.AddGroup(rid)
+  local _, g2 = LR.AddGroup(rid, g1)
+  Check(#g2 == 2 and LR.Rule(rid).conditions[1].conditions[1].type == "group" and LR.Rule(rid).conditions[1].conditions[1].match == "all",
+    "a group inside an any-group starts as all")
+  local deepOk, deepWhy = LR.AddGroup(rid, g2)
+  Check(not deepOk and deepWhy:find("levels", 1, true), "a group in a group in a group (past three levels, the top counting as one) is refused with the reason")
+  for i = 1, 4 do LR.AddGroup(rid) end
+  Check(LR.Rule(rid).conditions[#LR.Rule(rid).conditions].type == "group" and not LR.AddGroup(rid), "a rule holds a bounded number of groups")
+  local _, why = LR.AddGroup(rid)
+  Check(why and why:find("groups", 1, true), "and says so")
+  Check(not LR.AddGroup(rid, { 9 }) and not LR.AddGroup(rid, { 1, 1, 1, 9 }) and not LR.AddGroup(rid, "x") and not LR.AddGroup(rid, { 0 }) and not LR.AddGroup(rid, { 1.5 }), "a path that leads nowhere is refused")
+  Check(not LR.AddGroup("lr999") and not LR.AddCondition(rid, "quality", { 9 }) and not LR.AddCondition("lr999", "quality", { 1 }), "adding to a group or rule that is gone does nothing")
+  Check(not LR.AddGroup(rid, nil, "some"), "a group is all or any")
+  -- a quality condition is not a group, so nothing can be added inside it
+  Fresh(); rid = Blank(); Cond(rid, "quality")
+  Check(not LR.AddCondition(rid, "class", { 1 }) and not LR.AddGroup(rid, { 1 }) and not LR.SetMatch(rid, "any", { 1 }), "a condition is not a group: nothing goes inside it, and it has no operator")
+  -- limits across groups
+  Fresh(); rid = Blank(); local _, gp = LR.AddGroup(rid)
+  for i = 1, Ru.MAX_CONDITIONS do Cond(rid, "bind", i % 2 == 0 and gp or nil) end
+  Check(not LR.AddCondition(rid, "bind", gp) and not LR.AddCondition(rid, "bind"), "conditions are counted across the whole rule, groups included")
+  local cs = 0
+  local function Count(list) for _, x in ipairs(list) do if x.type == "group" then Count(x.conditions) else cs = cs + 1 end end end
+  Count(LR.Rule(rid).conditions)
+  Check(cs == Ru.MAX_CONDITIONS, "the rule holds exactly the limit")
+
+  -- paths of one number still work as before, and removal by path
+  Fresh(); rid = Blank(); Cond(rid, "quality"); local _, gq = LR.AddGroup(rid); Cond(rid, "class", gq); Cond(rid, "bind", gq)
+  Check(LR.SetCondition(rid, 1, { value = 3 }) and LR.Rule(rid).conditions[1].value == 3, "a plain index still addresses a top-level condition")
+  Check(not LR.SetCondition(rid, 2, { value = "x" }) and not LR.SetCondition(rid, { 2 }, { match = "any" }), "a group is not edited as a condition")
+  Check(LR.SetCondition(rid, { 2, 2 }, { value = "pickup" }) and LR.Rule(rid).conditions[2].conditions[2].value == "pickup", "a condition in a group")
+  Check(not LR.SetCondition(rid, { 2, 3 }, { value = "pickup" }) and not LR.SetCondition(rid, { 2, 1, 1 }, { value = 2 }) and not LR.SetCondition(rid, {}, { value = 2 }), "paths that lead to no condition do nothing")
+  Check(LR.RemoveCondition(rid, { 2, 1 }) and #LR.Rule(rid).conditions[2].conditions == 1, "a condition is removed from a group by its path")
+  Check(LR.RemoveCondition(rid, { 2 }) and #LR.Rule(rid).conditions == 1, "removing a group removes everything in it")
+  Check(not LR.RemoveCondition(rid, { 2 }) and not LR.RemoveCondition(rid, {}) and not LR.RemoveCondition(rid, { 1, 1 }), "removing what is not there does nothing")
+
+  -- emptying a group leaves the rule unfinished, never matching everything
+  Fresh(); LR.Set("auto", true)
+  rid = Blank(); local _, ge = LR.AddGroup(rid); Cond(rid, "quality", ge, { value = 2 }); LR.SetAction(rid, "greed"); LR.SetEnabled(rid, true)
+  id = StartRoll("item:100"); roll = Ro.Find(id)
+  Check(roll.state == "scheduled", "the rule works")
+  LR.RemoveCondition(rid, { 1, 1 })
+  Check(roll.state == "pending" and LR.Rule(rid).incomplete ~= nil, "emptying its only group ends the countdown and flags the rule")
+  Advance(10)
+  Check(#rolled == 0, "and sends nothing")
+  EndRoll(id)
+
+  -- a copy shares nothing with the original, groups included
+  Fresh(); rid = Blank(); local _, gc = LR.AddGroup(rid); Cond(rid, "quality", gc, { value = 2 }); Cond(rid, "class")
+  LR.SetAction(rid, "greed")
+  local dupOk, dupId = LR.Duplicate(rid)
+  Check(dupOk and #LR.Rule(dupId).conditions == 2 and LR.Rule(dupId).conditions[1].type == "group" and #LR.Rule(dupId).conditions[1].conditions == 1, "a copy has the group and what is in it")
+  LR.SetCondition(dupId, { 1, 1 }, { value = 4 }); LR.SetMatch(dupId, "all", { 1 }); LR.AddCondition(dupId, "bind", { 1 })
+  Check(LR.Rule(rid).conditions[1].conditions[1].value == 2 and LR.Rule(rid).conditions[1].match == "any" and #LR.Rule(rid).conditions[1].conditions == 1,
+    "editing the copy's group changes nothing in the original")
+  -- the editor's view is a copy too: changing it changes nothing saved
+  local view = LR.Rule(rid)
+  view.conditions[1].conditions[1].value = 5
+  Check(LR.Rule(rid).conditions[1].conditions[1].value == 2, "the view of a rule is not the saved rule, groups included")
+
+  -- saved data that goes too deep, or loops, is unfinished and harmless
+  Fresh(); LR.Set("auto", true)
+  local q = { type = "quality", op = "is", value = 2 }
+  c.TwichUIDB.ui.lootRolls.rules[1] = { id = "lr1", name = "Deep", enabled = true, action = "greed", match = "all",
+    conditions = { { type = "group", match = "all", conditions = { { type = "group", match = "all", conditions = { { type = "group", match = "all", conditions = { { type = "group", match = "all", conditions = { q } } } } } } } } } }
+  local loopGroup = { type = "group", match = "all", conditions = {} }
+  loopGroup.conditions[1] = loopGroup
+  c.TwichUIDB.ui.lootRolls.rules[2] = { id = "lr2", name = "Loop", enabled = true, action = "greed", match = "all", conditions = { loopGroup } }
+  LR.Invalidate("rules")
+  Check(LR.Rule("lr1").incomplete ~= nil and LR.Rule("lr2").incomplete ~= nil, "a rule that goes too deep, or that contains itself, is unfinished in the editor")
+  id = StartRoll("item:100"); roll = Ro.Find(id)
+  Check(roll.state == "pending", "and a roll is left alone")
+  Advance(10)
+  Check(#rolled == 0, "nothing is sent")
+  EndRoll(id)
+  Fresh()
 end
 
 ---------------------------------------------------------------------------

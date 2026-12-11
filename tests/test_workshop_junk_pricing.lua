@@ -108,6 +108,12 @@ local function Client()
     Load(ROOT..'modules/EllesmereJunk.lua')
     s.begin();s.drain();assert(B.Status().prepared_version==1 and #s.loads==0)
     c.TwichUIDB.ui.workshopVendorJunk=true
+    local launcher=R.WorkshopLauncher
+    local rows=launcher.JunkRules()
+    local rule=launcher.NewJunkRule('Vendor materials')
+    rule.on=true
+    rule.tree.children={{type='kind',value='materials'},{type='vendor',value=true}}
+    assert(launcher.SaveJunkRule(#rows+1,rule,rows))
     Load(REPO..'TwichUI_Workshop/Junk.lua')
     s.Junk=W.Junk;s.cm=cm
     s.drain()

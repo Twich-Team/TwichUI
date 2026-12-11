@@ -196,7 +196,8 @@ function L.SetVendorJunkEnabled(on)
     return true
 end
 -- Profile-local filters and account-wide protections, without loading Workshop.
-local JUNK_DEFAULTS = {gear=true, materials=true, recipes=false, consumables=false, other=false}
+local LEGACY_JUNK_FILTERS = {gear=true, recipes=true, consumables=true, other=true}
+local LEGACY_JUNK_TYPES = {"gear","recipes","consumables","other"}
 local JUNK_CLASS = {[0]="consumables", [2]="gear", [4]="gear", [5]="materials", [7]="materials", [9]="recipes"}
 local function JunkID(id)
     return not (issecretvalue and issecretvalue(id)) and type(id)=="number" and id==id
@@ -213,15 +214,13 @@ local function JunkConfig(write)
 end
 function L.JunkFilter(key)
     local cfg=JunkConfig()
-    local value=cfg and cfg[key]
-    if type(value)=="boolean" then return value end
-    return JUNK_DEFAULTS[key]==true
+    return cfg~=nil and LEGACY_JUNK_FILTERS[key]==true and cfg[key]==true
 end
 local function JunkChanged()
     if R.Workshop and R.Workshop.Junk then R.Workshop.Junk.Start() end
 end
 function L.SetJunkFilter(key,on)
-    if JUNK_DEFAULTS[key]==nil or type(on)~="boolean" then return false end
+    if not LEGACY_JUNK_FILTERS[key] or type(on)~="boolean" then return false end
     local cfg=JunkConfig(true);if not cfg then return false end
     cfg[key]=on;JunkChanged();return true
 end
@@ -253,7 +252,6 @@ function L.SetJunkIgnored(id,on)
     if on and ignore[id]~=true and #L.JunkIgnoreList()>=512 then return false end
     ignore[id]=on or nil;JunkChanged();return true
 end
-L.JunkRuleTypes={"gear","materials","recipes","consumables","other"}
 -- Bounded condition trees. UI paths/drag targets reference draft nodes only.
 local T={MAX_NODES=32,MAX_DEPTH=4}
 L.JunkTree=T
@@ -458,16 +456,26 @@ local function RuleCopy(r)
     if art and art.kind~="automatic" then out.artwork={kind=art.kind,id=art.id} end
     return out
 end
+-- Saving any legacy rule could copy the built-in Materials row into the saved list.
+local function IsLegacyMaterialsRule(r)
+    return r.kind=="materials" and not (r.name or r.tree or r.free or r.artwork)
+        and r.match=="all" and r.qualityMin==0 and r.qualityMax==5
+        and r.wearable=="any" and r.upgrade=="any" and r.classReagent=="any" and r.profession=="any"
+end
 function L.JunkRules()
     local cfg=JunkConfig();local saved=cfg and cfg.rules
     if saved~=nil then
         if type(saved)~="table" or (saved.v~=1 and saved.v~=2) or type(saved.rows)~="table" or #saved.rows>MAX_RULES then return {},true end
         local rows={}
-        for _,r in ipairs(saved.rows) do local copy=RuleCopy(r);if not copy then return {},true end;rows[#rows+1]=copy end
+        for _,r in ipairs(saved.rows) do
+            local copy=RuleCopy(r)
+            if not copy then return {},true end
+            if not IsLegacyMaterialsRule(copy) then rows[#rows+1]=copy end
+        end
         return rows,false
     end
     local rows={}
-    for _,kind in ipairs(L.JunkRuleTypes) do
+    for _,kind in ipairs(LEGACY_JUNK_TYPES) do
         rows[#rows+1]={kind=kind,on=L.JunkFilter(kind),match="all",qualityMin=0,qualityMax=5,
             wearable="any",upgrade="any",classReagent="any",profession="any"}
     end
@@ -500,7 +508,7 @@ function L.SaveJunkRule(index,rule,expected)
     local rows,held=L.JunkRules()
     if held or type(index)~="number" or index%1~=0 or index<1 or index>math.min(MAX_RULES,#rows+1) then return false,"held" end
     if not SameRows(expected,rows) then return false,"stale" end
-    local clean=RuleCopy(rule);if not clean then return false,"invalid" end
+    local clean=RuleCopy(rule);if not clean or IsLegacyMaterialsRule(clean) then return false,"invalid" end
     if Incomplete(clean) then return false,"incomplete" end
     rows[index]=clean;return Write(rows) or false,nil
 end
@@ -508,7 +516,7 @@ function L.SetJunkRule(index,key,value)
     if not ({kind=true,name=true,on=true,match=true,qualityMin=true,qualityMax=true,wearable=true,upgrade=true,classReagent=true,profession=true})[key] then return false end
     if type(index)~="number" or index%1~=0 or index<1 or index>MAX_RULES then return false end
     local rows,held=L.JunkRules();if held or not rows[index] then return false end
-    local r=rows[index];r[key]=value;r=RuleCopy(r);if not r then return false end
+    local r=rows[index];r[key]=value;r=RuleCopy(r);if not r or IsLegacyMaterialsRule(r) then return false end
     if Incomplete(r) then return false,"incomplete" end
     rows[index]=r
     return Write(rows)
@@ -529,7 +537,7 @@ function L.JunkTemplate(index,kind)
     local rows,held=L.JunkRules()
     if held or type(index)~="number" or index%1~=0 or index<1 or index>math.min(MAX_RULES,#rows+1) then return false end
     local templates={poor={kind="gear",qualityMax=0},nonupgrade={kind="gear",upgrade="no",qualityMax=2},
-        materials={kind="materials"},recipes={kind="recipes",qualityMax=1},custom={kind="other"}}
+        recipes={kind="recipes",qualityMax=1},custom={kind="other"}}
     local t=templates[kind];if not t then return false end
     rows[index]=RuleCopy({kind=t.kind,on=false,match="all",qualityMin=0,qualityMax=t.qualityMax or 5,upgrade=t.upgrade})
     return Write(rows)

@@ -37,6 +37,8 @@ local C = R.ReminderConditions
 local E = R.ReminderEval
 local ST = R.ReminderState
 local D = R.ReminderDisplay
+local GW = R.ReminderGlow   -- the action button glow, which follows a reminder's visibility exactly
+local BV = R.ReminderBuffVisuals
 local Perf = R.Perf
 local CT = {}
 R.ReminderController = CT
@@ -119,6 +121,7 @@ local function Show(v, r)
     r.visible, r.shownAt = true, GetTime()
     stats.shows = stats.shows + 1
     D.SetLive(v, true)
+    GW.Set(v.id, true)
     Sound(v, r, r.shownAt)
 end
 
@@ -128,12 +131,23 @@ local function Hide(v, r, immediate)
     r.visible, r.shownAt = false, nil
     stats.hides = stats.hides + 1
     D.SetLive(v, false, immediate)
+    GW.Set(v.id, false)
 end
 
 -- Hidden now, whatever its timing says (off, deleted, not for this character, invalid, switched off).
 local function HardHide(v, r)
     Cancel(r)
     if r.visible then Hide(v, r, true) end
+end
+
+local function NativeBuff(v, r)
+    if not BV then return false end
+    local out = r and r.out
+    local aura = ST.Observations().aura
+    -- A by-ID lookup can answer nil while the full list is inaccessible.
+    -- Let the native slot verify presence if Lua cannot confirm the buff.
+    local useNative = out ~= nil and (out.status == "waiting" or out.status == "hidden") and not (aura and aura.HELPFUL)
+    return BV.UseNative(v.id, useNative)
 end
 
 local function Tell(id)
@@ -249,7 +263,7 @@ function Decide(v, obs, ctx)
     obs.now = GetTime()
     r.out = E.Run(v, obs, ctx, r.out)
     stats.decisions = stats.decisions + 1
-    Act(v, r)
+    if NativeBuff(v, r) then HardHide(v, r) else Act(v, r) end
     Schedule(v, r, obs)
     if pt then Perf.Stop(pt) end
 end
@@ -271,6 +285,7 @@ local function Refresh()
         end
     end
     D.Prune(present)
+    GW.Prune(present)
 
     for k in pairs(index) do index[k] = nil end
     for k in pairs(active) do active[k] = nil end
@@ -278,8 +293,10 @@ local function Refresh()
     if not R:Enabled("reminders") then
         running = false
         ST.Stop()
+        if BV then BV.Sync() end
         for _, r in pairs(rt) do Cancel(r); r.visible, r.sounded = false, nil; r.out = nil end
         D.HideAll()
+        GW.Clear()
         Tell(nil)
         return
     end
@@ -287,6 +304,7 @@ local function Refresh()
     running = ST.InWorld()
     if not running then
         ST.Want({})
+        if BV then BV.Sync() end
         for _, v in ipairs(views) do HardHide(v, Rec(v.id)) end
         Tell(nil)
         return
@@ -308,6 +326,7 @@ local function Refresh()
             end
         end
     end
+    if BV then BV.Sync(views, active, ctx) end
     ST.Want(want)
     local obs = ST.Observations()
     for _, v in ipairs(views) do
@@ -322,6 +341,7 @@ local function Refresh()
             HardHide(v, r)
         end
     end
+    GW.Update(nil)   -- the glows of what shows, from the views as they are now (a profile's reminder may share an id)
     Tell(nil)
 end
 -- (inside a scope while TwichUI Diagnostics records; a plain call otherwise)
@@ -349,21 +369,34 @@ ST.OnChange(function(changed)
     end
 end)
 
+local function UpdateBuffVisual(v, r)
+    if not (BV and v) then return end
+    BV.Update(v, active[v.id] and E.Applies(v, ST.Context()) == C.MATCH)
+    return NativeBuff(v, r)
+end
+
 -- A reminder changed in the settings (or a profile change, id nil).
 RM.Subscribe(function(id, what)
     if id and what == "sound" then return end   -- read when it next appears; nothing is drawn or decided again
+    if id and what == "glow" then                -- only the glow is drawn again; nothing is decided again
+        UpdateBuffVisual(RM.Get(id), rt[id])
+        GW.Update(id)
+        Tell(id)
+        return
+    end
     if id == nil then D.PreviewStop() end   -- another profile's reminders: a preview of the old one ends
     if id and (what == "display" or what == "place" or what == "name") then
         local v = RM.Get(id)
         if v then
             D.Update(v)
             local r = rt[id]
+            local native = UpdateBuffVisual(v, r)
             if r and r.out and active[id] then
                 -- a changed delay or minimum counts from when the wait began, not from now
                 local since = r.wantSince
                 if r.phase then r.token, r.phase = r.token + 1, nil end
                 r.wantSince = since
-                Act(v, r)
+                if native then HardHide(v, r) else Act(v, r) end
             end
             Tell(id)
         end
@@ -432,9 +465,11 @@ function CT.Snapshot()
     end
     local keys = 0
     for _ in pairs(index) do keys = keys + 1 end
+    local glow = GW.Snapshot()
     return { enabled = R:Enabled("reminders"), running = running, reminders = n, turnedOn = on, valid = valid,
         active = act, visible = visible, pending = pending, holding = holding, timed = timed, keys = keys, conditions = conditions, groups = groups,
         refreshes = stats.refreshes, decisions = stats.decisions, shows = stats.shows, hides = stats.hides,
+        glowing = glow.glowing, glowEvents = glow.events,
         sounds = stats.sounds, soundsHeld = stats.soundsHeld, soundsMissing = stats.soundsMissing, soundsRefused = stats.soundsRefused, soundsQuiet = stats.soundsQuiet,
         timeWaits = stats.timeWaits, timeChecks = stats.timeChecks }
 end

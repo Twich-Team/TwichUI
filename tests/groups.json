@@ -60,7 +60,7 @@
     "simulators": [{"script": "smoke"}, {"script": "settings"}]
   },
   "loot-rolls": {
-    "tests": ["test_loot_rolls.lua", "test_loot_rule_artwork.lua", "test_loot_victory_assets.py", "test_loot_rolls_settings.lua", "test_perf_engine.lua"],
+    "tests": ["test_loot_rolls.lua", "test_loot_rules_engine.lua", "test_loot_rule_groups_page.lua", "test_loot_rule_artwork.lua", "test_loot_victory_assets.py", "test_loot_rolls_settings.lua", "test_perf_engine.lua"],
     "syntax": ["!!!TwichUI/loot/**/*.lua", "TwichUI_Settings/pages/Loot*.lua", "TwichUI_Settings/Companion.lua", "TwichUI_Diagnostics/Gauges.lua", "tools/simlab/scenarios/loot.lua"],
     "dependencies": ["settings", "core"],
     "simulators": []
@@ -104,10 +104,16 @@
     ]
   },
   "reminders": {
-    "tests": ["test_reminders*.lua", "test_reminder_gallery.lua", "test_reminder_gallery.py", "test_artwork_picker.lua"],
-    "syntax": ["!!!TwichUI/artwork/**/*.lua", "!!!TwichUI/reminders/**/*.lua", "TwichUI_Settings/pages/Remind*.lua", "TwichUI_Settings/ArtworkPicker.lua", "TwichUI_Settings/Material.lua", "TwichUI_Settings/Window.lua"],
+    "tests": ["test_reminders*.lua", "test_reminder_gallery.lua", "test_reminder_gallery.py", "test_artwork_picker.lua", "test_bar_glows.lua", "test_bar_glows_settings.lua"],
+    "syntax": ["!!!TwichUI/glows/**/*.lua", "!!!TwichUI/artwork/**/*.lua", "!!!TwichUI/reminders/**/*.lua", "TwichUI_Settings/pages/Remind*.lua", "TwichUI_Settings/ArtworkPicker.lua", "TwichUI_Settings/Material.lua", "TwichUI_Settings/Window.lua"],
     "dependencies": ["settings"],
     "simulators": [{"script": "reminders"}]
+  },
+  "guild-locations": {
+    "tests": ["test_guild_locations*.lua", "test_diagnostics.lua", "test_friend_diagnostics.lua"],
+    "syntax": ["!!!TwichUI/guildloc/**/*.lua", "!!!TwichUI/diag/GuildLoc.lua", "!!!TwichUI/diag/Window.lua", "TwichUI_Settings/pages/GuildLocations.lua"],
+    "dependencies": ["navigation", "settings"],
+    "simulators": [{"script": "smoke"}, {"script": "settings", "args": ["guildLocations"]}]
   },
   "navigation": {
     "tests": ["test_nav*.lua", "test_map*.lua", "test_maplab*.py", "test_diagnostics.lua", "test_perf_engine.lua", "test_way.lua", "test_arrival.lua", "test_explorer.lua", "test_guide_waypoint.lua", "test_party_pins*.lua", "test_pins*.lua", "test_npcs*.lua", "test_npc*.lua", "test_guild_locations*.lua", "test_markers*.lua", "test_marker_bar.lua"],
