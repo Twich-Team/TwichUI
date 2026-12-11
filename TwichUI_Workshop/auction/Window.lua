@@ -21,10 +21,10 @@ local function StopRefresh()
 end
 local destinations = {
     { "browse", "Browse", "diagOverview", "Browse Auctions" },
-    { "shopping", "Shopping", "npc:reagent-pouch", "Shopping List" },
-    { "sell", "Sell", "npc:gavel", "Sell Auctions" },
-    { "owned", "My Auctions", "npc:leather-backpack", "My Auctions" },
-    { "market", "Market", "diagOperations", "Market" },
+    { "shopping", "Shopping", "npc:reagent-pouch", "Shopping List", "Gather what your existing Workshop queue and crafting plan still need." },
+    { "sell", "Sell", "npc:gavel", "Sell Auctions", "Choose bag items, compare current listings and review a posting." },
+    { "owned", "My Auctions", "npc:leather-backpack", "My Auctions", "Track your active auctions, incoming payments and time remaining." },
+    { "market", "Market", "diagOperations", "Market", "Inspect stored market history, listing prices and observation coverage." },
 }
 local events = { "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED" }
 
@@ -154,8 +154,10 @@ local function Go(key)
     end
     active = key
     root.heading:SetText(found[4])
-    root.sub:SetText(key == "browse" and "Search stored observations and compare prices and market history." or
-        key == "shopping" and "Gather what your existing Workshop queue and crafting plan still need." or key == "sell" and "Choose bag items, compare current listings and review a posting." or key == "owned" and "Track your active auctions, incoming payments and time remaining." or "Inspect stored market history, listing prices and observation coverage.")
+    local subtitle = found[5]
+    root.sub:SetText(subtitle or "")
+    root.sub:SetShown(subtitle ~= nil)
+    root.content:SetPoint("TOPLEFT", 238, subtitle and -152 or -122)
     root.failure:Hide()
     local page = Page(key)
     if page then page.failed = nil; page:Show()

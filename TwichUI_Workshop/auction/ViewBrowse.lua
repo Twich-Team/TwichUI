@@ -368,9 +368,9 @@ local function MakeRow(parent)
     r.TipLeave=function(self) R.Interact.HideTip(self) end
     return r
 end
-local function BuildDetail(p)
-    local d = A.Details(p, 370); p.detail = d
-    d:SetPoint("TOPRIGHT", 0, -52); d:SetPoint("BOTTOMRIGHT", 0, 0)
+local function BuildDetail(p, panels)
+    local d = A.Details(panels, 370); p.detail = d
+    d:SetPoint("TOPRIGHT", 0, 0); d:SetPoint("BOTTOMRIGHT", 0, 0)
     d.scroll:ClearAllPoints();d.scroll:SetPoint("TOPLEFT",6,-6);d.scroll:SetPoint("BOTTOMRIGHT",-24,132)
     d.summary = A.Card(d.body, "Market Summary · stored", 126)
     d.summary:SetPoint("TOPLEFT", 4, -100); d.summary:SetPoint("TOPRIGHT", -4, -100)
@@ -458,8 +458,35 @@ local function Build(p)
     p.search:HookScript("OnTextChanged",function(self)
         self.hint:SetShown(self:GetText()=="" and not self:HasFocus())
     end)
-    local filters = A.Card(p,"Category",540); p.filters=filters
-    filters:SetWidth(222); filters:SetPoint("TOPLEFT",0,-52); filters:SetPoint("BOTTOMLEFT",0,0)
+    p.levelInputs = {}
+    local levelWidth, boundGap, rangeGap = 64, 8, 28
+    for i, range in ipairs({ {"requiredLevel", "Required level"}, {"itemLevel", "Item level"} }) do
+        local label = UI.Text(p, 11, UI.K.textDim)
+        label:SetText(range[2] .. " · min / max")
+        label:SetPoint("TOPLEFT", p.search, "BOTTOMLEFT", (i - 1) * (2 * levelWidth + boundGap + rangeGap), -8)
+        for j, prefix in ipairs({"min", "max"}) do
+            local key = prefix .. range[1]
+            local box = UI.L.EditBox(p, levelWidth, 28); UI.CL.Dress(box,"field")
+            box:SetPoint("TOPLEFT", label, "BOTTOMLEFT", (j - 1) * (levelWidth + boundGap), -3)
+            box:SetMaxLetters(6); box:SetNumeric(true)
+            p.levelInputs[key]=box
+            UI.Tip(box,"Level filters","Blank bounds allow any level. Unknown levels are excluded when a bound is set. Item level filters and level sorting apply to loaded live results; use More results for partial searches.")
+            box:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+            local function Apply(self)
+                local text=self:GetText()
+                local value=text~="" and W.Int(tonumber(text),0,W.MAX_ID) or nil
+                if text~="" and not value then A.Note("Enter a whole level or leave blank.");return end
+                Filter(p,key,value)
+            end
+            box:SetScript("OnTextChanged",Apply)
+            box:SetScript("OnEnterPressed",function(self) self:ClearFocus();if A.Live() then SubmitLive(p) else V.Search(p.search:GetText()) end end)
+        end
+    end
+    local panels = CreateFrame("Frame", nil, p)
+    panels:SetPoint("TOPLEFT", p.levelInputs.minrequiredLevel, "BOTTOMLEFT", 0, -12)
+    panels:SetPoint("BOTTOMRIGHT", 0, 0)
+    local filters = A.Card(panels,"Category",540); p.filters=filters
+    filters:SetWidth(222); filters:SetPoint("TOPLEFT",0,0); filters:SetPoint("BOTTOMLEFT",0,0)
     p.categoryButtons={}
     p.expanded={}
     local function SetTree(tree,byID)
@@ -512,7 +539,7 @@ local function Build(p)
         return r
     end
     p.categoryList=UI.List(filters,42,CategoryRow,360,false)
-    p.categoryList.box:SetPoint("TOPLEFT",6,-36);p.categoryList.box:SetPoint("BOTTOMRIGHT",-6,324)
+    p.categoryList.box:SetPoint("TOPLEFT",6,-36);p.categoryList.box:SetPoint("BOTTOMRIGHT",-6,184)
     Refresh=function()
         local rows={}
         if p.nativeReady then rows[1]={key="all",name="All Categories",depth=0} end
@@ -529,28 +556,6 @@ local function Build(p)
     p.RefreshCategories=Refresh
     Refresh()
     UI.Tip(filters,"Category hierarchy","Uses the loaded Forever category tree and native filters. Before native category data is available, saved research offers broad item groups. Native categories become available after a normal auctioneer visit.")
-    p.levelInputs={}
-    for i,field in ipairs({"requiredLevel","itemLevel"}) do
-        local y=310-(i-1)*64
-        local label=A.Text(filters,field=="requiredLevel" and "Required level · min / max" or "Item level · min / max",11,12,-1,-12,UI.K.textDim)
-        label:ClearAllPoints();label:SetPoint("BOTTOMLEFT",12,y)
-        for j,prefix in ipairs({"min","max"}) do
-            local key=prefix..field
-            local box=UI.L.EditBox(filters,92,28);UI.CL.Dress(box,"field")
-            box:SetPoint("BOTTOMLEFT",12+(j-1)*102,y-30);box:SetMaxLetters(6);box:SetNumeric(true)
-            p.levelInputs[key]=box
-            UI.Tip(box,"Level filters","Blank bounds allow any level. Unknown levels are excluded when a bound is set. Item level filters and level sorting apply to loaded live results; use More results for partial searches.")
-            box:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-            local function Apply(self)
-                local text=self:GetText()
-                local value=text~="" and W.Int(tonumber(text),0,W.MAX_ID) or nil
-                if text~="" and not value then A.Note("Enter a whole level or leave blank.");return end
-                Filter(p,key,value)
-            end
-            box:SetScript("OnTextChanged",Apply)
-            box:SetScript("OnEnterPressed",function(self) self:ClearFocus();if A.Live() then SubmitLive(p) else V.Search(p.search:GetText()) end end)
-        end
-    end
     p.qualityButtons={}
     p.exactButton=UI.Segment(filters,"Exact name only",194,function() Filter(p,"exact",not p.exact); p.exactButton:SetOn(p.exact) end)
     p.exactButton:SetPoint("BOTTOMLEFT",12,146)
@@ -567,7 +572,7 @@ local function Build(p)
         V.Search("")
     end,30)
     p.reset:SetPoint("BOTTOMLEFT",12,12)
-    local tableCard=A.Card(p,"Stored observations",100); p.tableCard=tableCard
+    local tableCard=A.Card(panels,"Stored observations",100); p.tableCard=tableCard
     tableCard:SetPoint("TOPLEFT",filters,"TOPRIGHT",10,0); tableCard:SetPoint("BOTTOMRIGHT",-380,0)
     tableCard.heading:Hide()
     local function Head(text,w,x)
@@ -602,7 +607,7 @@ local function Build(p)
         if p.showBrowseCache then SubmitLive(p);return end
         local ok,why=W.AuctionReads.Refresh();if not ok then A.Note(why) end
     end,24);p.refreshLive:SetPoint("RIGHT",p.more,"LEFT",-6,0);p.refreshLive:Hide()
-    BuildDetail(p)
+    BuildDetail(p, panels)
     p:SetScript("OnEvent",function(_,event,item,ok)
         if p.liveMode then
             local payload=W.Plain(item)

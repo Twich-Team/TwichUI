@@ -442,6 +442,18 @@ end)
 Lab.Step("control geometry and resize",function()
     local RC=R.TestLab.Reach
     local p=A.Page("browse")
+    Lab.Check("construct", "Browse subtitle hidden", false, f.sub:IsShown())
+    local previous
+    for _, key in ipairs({"minrequiredLevel", "maxrequiredLevel", "minitemLevel", "maxitemLevel"}) do
+        local box = p.levelInputs[key]
+        Lab.Check("construct", "level filter fits above panels " .. key, true,
+            box:GetTop() < p.search:GetBottom() and box:GetBottom() > p.filters:GetTop() and
+            box:GetRight() <= p.search:GetRight() + 1 and (not previous or box:GetLeft() > previous:GetRight()))
+        previous = box
+    end
+    Lab.Check("construct", "Browse panels share the same top edge", true,
+        math.abs(p.tableCard:GetTop() - p.filters:GetTop()) < 1 and math.abs(p.detail:GetTop() - p.filters:GetTop()) < 1)
+    Lab.Check("construct", "category list stays above sidebar controls", true, p.categoryList.box:GetBottom() > p.exactButton:GetTop())
     local collected=RC.Collect({limit=1000000})
     for label,control in pairs({close=f.close,blizzard=f.blizzard,browse=A.nav.browse,shopping=A.nav.shopping,search=p.submit,category=p.categoryDrop}) do
         local hit=RC.Analyze(control,{kind="click",collected=collected,evidence="simulator-geometry",limit=1000000})
