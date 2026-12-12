@@ -16,3 +16,10 @@ immutable archival refs and PR links, verifying source preservation on main, and
 tools/docs depending on those branch names. No new permanent release branch is needed.
 
 This policy applies to TwichUI. Market retains its separately approved integration/deployment branches.
+
+Before requesting PR review, record verification against the [addon-wide definition
+of done](testing.md#definition-of-done-for-addon-changes). Include the affected
+regression command, Test Lab coverage for new UI and the evidence status. Significant
+visual changes need a reviewed native comparison. Plane-generated drafts use the
+same requirements and can report pending client or manual gameplay in their summary.
+Retain native evidence privately and link only where the intended reviewers can see it.

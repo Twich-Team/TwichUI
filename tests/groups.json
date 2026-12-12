@@ -121,6 +121,12 @@
     "dependencies": [],
     "simulators": []
   },
+  "testlab": {
+    "tests": ["test_testlab*.lua", "test_review_evidence.py"],
+    "syntax": ["TwichUI_TestLab/**/*.lua"],
+    "dependencies": [],
+    "simulators": [{"script": "testlab"}]
+  },
   "test-tools": {
     "tests": ["test_*.py"],
     "syntax": ["tools/simlab/**/*.lua"],

@@ -104,6 +104,36 @@ Lab.Step("load and open", function()
         tostring(win.run:IsEnabled()) .. "/" .. tostring(win.stop:IsEnabled()) .. "/" .. tostring(win.copy:IsEnabled()) .. "/" .. tostring(win.copyFail:IsEnabled()))
 end)
 
+if view == "visual" then
+    Lab.Step("run the visual sweep with emulated capture events", function()
+        -- Emulate a development client after its normal first Settings visit.
+        Check("state", "Settings initialized normally before the read-only sweep", true, R:OpenSettings("overview"))
+        R:CloseSettings()
+        Lab.Settle(.7)
+        local original, pages = Screenshot, {}
+        Screenshot = function()
+            pages[#pages + 1] = R.SettingsUI.Selected()
+            A_Admin.FireEvent("SCREENSHOT_SUCCEEDED")
+        end
+        SlashCmdList.TWICHUILAB("visual settings 0123456789abcdef")
+        Lab.Settle(4)
+        Screenshot = original
+        local sum = RN.last
+        for _, row in ipairs(sum and sum.results or {}) do
+            Lab.Say("visual case", row.id, row.status, row.detail or "")
+        end
+        Check("state", "sweep navigated the two actual Settings panels", "overview,profiles", table.concat(pages, ","))
+        Check("state", "sweep completed without a Lua case error", "complete", sum and sum.ended)
+        Check("state", "both real Settings frames passed the structural layout check", 2, sum and sum.counts.pass)
+        Check("state", "sweep exported both screenshot acknowledgements in order", true,
+            type(TwichUITestLabEvidence) == "string" and TwichUITestLabEvidence:find(";image|overview;image|profiles", 1, true) ~= nil)
+        Check("state", "sweep restored the Lab and closed the Settings window", true,
+            win:IsShown() and R.SettingsUI and not R.SettingsUI.IsShown())
+    end)
+    Lab.Finish()
+    return
+end
+
 Lab.Step("recorded results for this view", function()
     if view == "idle" then return end
     if view == "running" then

@@ -712,6 +712,85 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- 9b. Registered native sweeps navigate, capture, record errors and stop safely.
+---------------------------------------------------------------------------
+do
+  local t = Setup({ noWorkshop = true })
+  local made
+  local wire = WireFrames(t)
+  t.Load({ "Lab.lua", "Runner.lua", "Visual.lua", "cases/VisualSettings.lua" })
+  local TL, client = t.TL, t.c
+  made = wire(TL.Runner)
+  local opened, shots, finished = {}, 0, 0
+  local combat, mode, showing
+  local screen = MIFake("Frame")
+  screen.IsVisible = function() return showing end
+  screen.GetRect = function() return mode == "outside" and 1900 or 10, 40, 800, 500 end
+  screen.GetEffectiveScale = function() return 1 end
+  client.UIParent.GetRect = function() return 0, 0, 1920, 1080 end
+  client.UIParent.GetEffectiveScale = function() return 1 end
+  client.InCombatLockdown = function() return combat end
+  client.GetBuildInfo = function() return "1.60.1", "70888" end
+  t.R.OpenSettings = function(_, page) opened[#opened + 1] = page; showing = true; return true end
+  t.R.CloseSettings = function() showing = false; finished = finished + 1 end
+  t.R.SettingsUI = {
+    Frame = function() return screen end,
+    IsShown = function() return showing end,
+    IsPageActive = function(page) return showing and opened[#opened] == page end,
+  }
+  local report = {}
+  TL.Window = { Frame = function() end, Show = function() end, OnDone = function(sum) report = sum end }
+  local oldError = { session = 3, counter = 4, message = "TwichUI_Settings/Window.lua: old issue" }
+  local db = { oldError, { session = 3, message = "OtherAddon/Error.lua: noise" } }
+  client.BugGrabber = { GetDB = function() return db end, GetSessionId = function() return 3 end }
+  local function Fire(event, payload)
+    for _, frame in ipairs(made) do
+      if frame.events[event] then frame.scripts.OnEvent(frame, event, payload) end
+    end
+  end
+  client.Screenshot = function()
+    shots = shots + 1
+    if shots == 2 then oldError.counter = 5 end
+    Fire(mode == "failure" and "SCREENSHOT_FAILED" or "SCREENSHOT_SUCCEEDED")
+  end
+  local command = "settings 0123456789abcdef"
+  Check(#TL.Select({ ["visual-settings"] = true }) == 0, "a group run cannot start a native sweep")
+  TL.Visual.Command("settings invalid")
+  Check(not TL.Runner.Active(), "an invalid collector token starts no run")
+  combat = true
+  TL.Visual.Command(command)
+  Check(not TL.Runner.Active(), "combat prevents startup")
+  combat = false
+  TL.Visual.Command(command)
+  Drive(TL.Runner, 150, .05, t)
+  Same(table.concat(opened, ","), "overview,profiles", "built-in suite opens the two actual Settings routes")
+  Same(shots, 2, "one native capture request per pose")
+  Same(report.counts.pass, 2, "both visible layouts passed")
+  Same(finished, 1, "opened UI was cleaned up")
+  local evidence = client.TwichUITestLabEvidence
+  Check(evidence:find("image|overview;image|profiles", 1, true), "ordered native acknowledgements exported")
+  Check(evidence:find(";error|1|", 1, true) and not evidence:find("OtherAddon", 1, true), "only new TwichUI errors exported")
+  mode = "outside"
+  TL.Visual.Command(command)
+  Drive(TL.Runner, 150, .05, t)
+  Same(report.counts.fail, 2, "off-screen layout fails")
+  mode = "failure"
+  TL.Visual.Command(command)
+  Drive(TL.Runner, 150, .05, t)
+  Same(report.counts.fail, 2, "native screenshot failure fails both poses")
+  Check(not client.TwichUITestLabEvidence:find(";image|", 1, true), "failed captures cannot be exported as images")
+  local previousShots = shots
+  TL.Visual.Command(command)
+  Fire("PLAYER_REGEN_DISABLED")
+  Same(report.ended, "combat", "combat stops an active run")
+  Same(shots, previousShots, "no screenshots taken after interruption")
+  Check(not TL.Runner.Snapshot().listening, "runner removed the combat listener")
+  for _, fr in ipairs(made) do
+    Check(not fr.events.SCREENSHOT_SUCCEEDED, "capture observer unregistered")
+  end
+end
+
+---------------------------------------------------------------------------
 -- 10. A static scan of the Lab's files: no consequential API, no hooks, no loading of data as code, no writes to the saved roots
 ---------------------------------------------------------------------------
 do
@@ -719,7 +798,7 @@ do
   local p = io.popen('find "' .. LAB .. '" -name "*.lua" | sort')
   for path in p:lines() do files[#files + 1] = path end
   p:close()
-  Check(#files == 25, "the scan found the Lab's files (" .. #files .. ")")
+  Same(#files, #LabFiles(), "the scan found every Lab file")
   -- every file the .toc loads is scanned, and nothing is loaded that is not
   local scanned = {}
   for _, path in ipairs(files) do scanned[path:sub(#LAB + 1)] = true end

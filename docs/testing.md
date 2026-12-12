@@ -7,11 +7,52 @@ No new Python packages are required.
 
 **Cost-conscious verification:** prefer the smallest existing test or development group
 while editing, then affected feature/integration coverage at the appropriate checkpoint.
-Add tests only for meaningful new behavior, safety boundaries or plausible regressions;
-do not add duplicate scenarios to inflate counts. Cosmetic or documentation-only
-changes normally need syntax, targeted visual, or link checks rather than unrelated
-simulator catalogs or a new harness. Use benchmarks for changed performance-sensitive
+Add a meaningful regression for every feature and bug fix, including an assertion
+that would catch the fault or break the new behavior. Documentation-only edits
+use focused syntax or link checks. Pure artwork changes use appropriate targeted
+visual validation and native evidence when significant. Use benchmarks for changed performance-sensitive
 paths, not as an automatic step on every PR. Preserve the independent full release gate.
+
+## Definition of done for addon changes
+
+Applies to all TwichUI runtime addons, user interfaces and modules.
+
+1. Every feature and bug fix adds or strengthens a regression test. Verify the
+   relevant edge case or prove the assertion detects the original fault. Add the
+   test to the applicable group in `tests/groups.json`; discover full offline
+   coverage with `./tests/run.sh`. Use `./tests/run.sh development <group>` while
+   iterating and `./tests/run.sh feature <group>` for the affected checkpoint.
+2. Every new UI capability, including one added in an existing file, extends the
+   existing [TwichUI Test Lab](testlab.md#native-visual-sweeps-and-review-zip).
+   Add a safe automatic pose for the relevant screen and verify an actual
+   behavior. Cover frame navigation, visibility and layout, native screenshot
+   acknowledgement, and Lua or blocked-action errors. Use a guided/manual case
+   or list exact manual gameplay when the client protects a step.
+3. Significant visual changes (including new windows, material redesign,
+   material layout changes or changes to control reachability) require actual
+   before-and-after screenshots from WoW: Forever. Use matching poses and
+   comparable settings/build whenever possible. Automatically collect screenshots
+   and diagnostics, then generate the private, shareable review ZIP with test
+   results and unresolved items for independent ChatGPT review. Review images
+   for player names, chat and account details before sharing. Keep native
+   verification pending until the required evidence exists. A draft can report
+   incomplete evidence.
+4. Identify the evidence in the PR and Plane summary. **Simulator verification**
+   exercises handlers, synthetic state and structural layout. **Live-client
+   verification** observes native rendering, client navigation and available
+   Lua diagnostics. **Manual gameplay** covers protected actions, real input,
+   combat, gameplay state and persistence where relevant. Record exactly what
+   passed, failed or remains unverified in each applicable category. Avoid
+   asking the owner to collect logs; when a signed-in or physical action is
+   required, ask for the smallest specific step.
+5. Live testing follows Blizzard’s [UI Add-On Development Policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534)
+   and WoW terms. Use supported Forever addon APIs exclusively for client interaction.
+   Keep development tools, fixtures and evidence out of production packages.
+   GitHub checks look for changed regressions on runtime changes and Lab changes
+   on recognizable new UI files. Reviewers check relevance, UI functionality
+   added inside existing files, visual significance and the evidence itself.
+
+## Test commands
 
 | Tier | Command | Evidence |
 |---|---|---|

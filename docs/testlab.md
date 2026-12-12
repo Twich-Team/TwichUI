@@ -18,7 +18,71 @@ The only change to a released addon is one row in the TwichUI data bar menu (`!!
 4. **Stop** is enabled while a run is going. **Copy report** and **Copy failures** fill the report box at the bottom and select it; press **Ctrl+C**, then paste the text where it is needed (the game gives addons no clipboard, so the window never says it "copied" anything).
 5. Esc or the close button closes the window, and **closing it stops a run in progress**.
 
-Nothing runs by itself: not at login, not at load, not on a timer.
+Start a run explicitly. Loading the Lab or logging in starts no tests.
+
+## Native visual sweeps and review ZIP
+
+Extend this development-only Lab whenever new UI functionality is introduced.
+Register a named suite or add poses to an existing one in `TwichUI_TestLab/cases/`
+and list the Lua file in its TOC. `cases/VisualSettings.lua` demonstrates the
+built-in `settings` suite. It opens and checks the actual Home and Profiles
+panels. It does not change profiles. A suite’s `open` calls local TwichUI UI
+methods and returns the frame, `visible` confirms the exact page, and `check`
+can assert important control visibility or boundary behavior. Use
+`Visual.CheckLayout` for frame bounds and add checks for the specific
+control, region or text behavior the feature needs. Keep cleanup transient.
+List steps needing physical input or gameplay in `manual`, with expected results.
+
+1. Install the updated development Lab on a **development** client, enable the existing
+   BugGrabber integration for Lua error collection and relaunch to read the revised
+   TOC. Use the same Test Lab suite for both source revisions.
+   If a pose exists only after the change, add a baseline pose that captures the
+   old state or missing entry without changing the baseline product code. Use the
+   existing development deploy path, and close the panels being tested.
+2. With the baseline addon installed, start the collector in WSL. Set `forever`
+   to the development `_forever_` folder and `base` to the deployed baseline commit.
+
+   ```bash
+   python3 tools/review_evidence.py capture --wow "$forever" --revision "$base"      --suite settings --out test-output/review/before
+   ```
+
+   Open Test Lab once with **Test Lab (development)** in the broker, then enter
+   the printed `/tuilab visual …` command. Stay out of combat and avoid other
+   screenshots. The Lab navigates, checks the frames and waits for the client
+   to acknowledge each native `Screenshot()`. Use `/tuilab visual stop` to
+   cancel. On completion, log out or issue `/reload` normally. The client flushes
+   the Lab’s own SavedVariables only then. The waiting collector copies the
+   matching diagnostics and pictures automatically. No manual log copy is needed.
+3. Repeat with the candidate installed in the same development client.
+
+   ```bash
+   python3 tools/review_evidence.py capture --wow "$forever" --revision HEAD      --suite settings --out test-output/review/after
+   ./tests/run.sh feature testlab
+   ```
+
+   For feature work substitute the relevant group or groups. The runner prints
+   the exact test evidence directory. A capture records the supplied deployment
+   revision, the client build, case checks, and TwichUI error deltas from the
+   installed BugGrabber when available. Missing client-wide error coverage or
+   ambiguous files are recorded. Use each image’s run/pose badge to confirm its
+   association. Run the relevant simulator checks separately from the live run.
+4. Build the shareable review ZIP from those exact results. If needed, pass
+   `--issues path/to/notes.md` for known defects or manual gameplay outcomes.
+
+   ```bash
+   python3 tools/review_evidence.py bundle --tests "$verification_dir"      --before test-output/review/before --after test-output/review/after      --out test-output/review/twichui-review.zip
+   ```
+
+   Review `START-HERE.md`, `UNRESOLVED.md` and the native before/after images
+   for private details before sharing with ChatGPT. The collector reads only
+   the development addon's dedicated export and new native screenshot files.
+   Standard CI collects only offline/simulator evidence.
+
+Use supported Forever API calls exclusively. The host tool reads output files and
+never sends client inputs. Do not automate combat, protected actions, external input,
+transactions, chat or gameplay. The Lab stops on combat and does not switch, swap or
+write production saved data. See Blizzard’s [UI Add-On Development Policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534)
+and [Terms of Use and EULA](https://www.blizzard.com/en-us/legal/).
 
 ## What the categories hold
 
