@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -54,6 +55,27 @@ class RetryIdentityTests(unittest.TestCase):
 
 
 class IsolationTests(unittest.TestCase):
+    def test_one_click_guard_checks_the_exact_dispatch_sha_before_checkout(self):
+        workflow = (ROOT / '.github/workflows/one-click-release.yml').read_text()
+        build, publish = workflow.split('\n  publish:\n', 1)
+        _, verify = build.split('      - name: Verify approved source before checkout\n', 1)
+        guard, checkout = verify.split('      - uses: actions/checkout@', 1)
+        self.assertIn('EXPECTED_SHA: ${{ inputs.expected_sha }}', guard)
+        self.assertIn('ref: ${{ github.sha }}', checkout)
+        self.assertIn('ref: ${{ github.sha }}', publish)
+        self.assertIn('needs: build', publish)
+        script = textwrap.dedent(guard.split('        run: |\n', 1)[1])
+        head = 'a' * 40
+        for expected, passes in (('', True), (head, True), (head.upper(), True),
+                                 ('b' * 40, False), (head[:7], False), (' ' + head, False)):
+            with self.subTest(expected=expected):
+                result = subprocess.run(
+                    ['bash', '--noprofile', '--norc', '-e', '-c', script],
+                    env={'GITHUB_SHA': head, 'EXPECTED_SHA': expected},
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode == 0, passes, result.stdout)
+
     def test_workflow_has_only_read_only_verification_and_internal_builds(self):
         workflow = (ROOT / '.github/workflows/release.yml').read_text()
         for required in ('pull_request:', 'branches: [main]', 'push:', 'workflow_dispatch:',
