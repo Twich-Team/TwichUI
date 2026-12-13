@@ -71,10 +71,43 @@ class IsolationTests(unittest.TestCase):
             with self.subTest(expected=expected):
                 result = subprocess.run(
                     ['bash', '--noprofile', '--norc', '-e', '-c', script],
-                    env={'GITHUB_SHA': head, 'EXPECTED_SHA': expected},
+                    env={'GITHUB_SHA': head, 'EXPECTED_SHA': expected, 'EXPECTED_TAG': ''},
                     capture_output=True, text=True, check=False,
                 )
                 self.assertEqual(result.returncode == 0, passes, result.stdout)
+        missing_sha = subprocess.run(
+            ['bash', '--noprofile', '--norc', '-e', '-c', script],
+            env={'GITHUB_SHA': head, 'EXPECTED_SHA': '', 'EXPECTED_TAG': 'v2.2.7'},
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(missing_sha.returncode, 0)
+
+    def test_one_click_checks_the_resolved_tag_before_packaging(self):
+        workflow = (ROOT / '.github/workflows/one-click-release.yml').read_text()
+        _, version = workflow.split('      - name: Resolve exact release version\n', 1)
+        version, package = version.split('      - name: Plan and stamp release candidate\n', 1)
+        self.assertIn('EXPECTED_TAG: ${{ inputs.expected_tag }}', version)
+        self.assertIn('Package the seven production addons', package)
+        script = textwrap.dedent(version.split('        run: |\n', 1)[1])
+        with tempfile.TemporaryDirectory() as directory:
+            temp = Path(directory)
+            tool = temp / 'tools/one_click_release.py'
+            tool.parent.mkdir()
+            tool.write_text("print('2.2.7-beta.3.gaaaaaaa')\n")
+            for expected in ('', 'v2.2.7-beta.3.gaaaaaaa', 'v2.2.7-beta.4.gaaaaaaa'):
+                with self.subTest(expected=expected):
+                    output = temp / 'output'
+                    output.write_text('')
+                    result = subprocess.run(
+                        ['bash', '--noprofile', '--norc', '-e', '-c', script], cwd=temp,
+                        env={'BASE_VERSION': '2.2.7', 'CHANNEL': 'beta', 'SOURCE': 'a' * 40,
+                             'EXPECTED_TAG': expected, 'GITHUB_OUTPUT': str(output),
+                             'GITHUB_STEP_SUMMARY': str(temp / 'summary')},
+                        capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(result.returncode == 0, expected != 'v2.2.7-beta.4.gaaaaaaa')
+                    if result.returncode:
+                        self.assertEqual(output.read_text(), '')
 
     def test_workflow_has_only_read_only_verification_and_internal_builds(self):
         workflow = (ROOT / '.github/workflows/release.yml').read_text()

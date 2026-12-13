@@ -20,6 +20,11 @@ on:
         required: false
         type: string
         default: ''
+      expected_tag:
+        description: Exact approved tag for an Ops request (optional for manual releases)
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -43,7 +48,12 @@ jobs:
         shell: bash
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
+          EXPECTED_TAG: ${{ inputs.expected_tag }}
         run: |
+          if [[ -n "$EXPECTED_TAG" && -z "$EXPECTED_SHA" ]]; then
+            echo "::error::An approved tag requires the full approved commit."
+            exit 1
+          fi
           if [[ -n "$EXPECTED_SHA" ]] &&
              [[ ! "$EXPECTED_SHA" =~ ^[0-9a-fA-F]{40}$ || "${EXPECTED_SHA,,}" != "$GITHUB_SHA" ]]; then
             echo "::error::The approved commit is invalid or differs from this run. Review the current main commit before retrying."
@@ -78,9 +88,14 @@ jobs:
           BASE_VERSION: ${{ inputs.version }}
           CHANNEL: ${{ inputs.channel }}
           SOURCE: ${{ github.sha }}
+          EXPECTED_TAG: ${{ inputs.expected_tag }}
         run: |
           version=$(python3 -I tools/one_click_release.py version \
             --base "$BASE_VERSION" --channel "$CHANNEL" --source "$SOURCE")
+          if [[ -n "$EXPECTED_TAG" && "$EXPECTED_TAG" != "v$version" ]]; then
+            echo "::error::The resolved tag differs from the approved tag. Review the current release plan before retrying."
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Building TwichUI $version from $SOURCE" >> "$GITHUB_STEP_SUMMARY"
       - name: Plan and stamp release candidate
