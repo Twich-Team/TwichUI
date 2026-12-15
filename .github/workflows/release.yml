@@ -93,7 +93,7 @@ jobs:
             mkdir -p "$RUNNER_TEMP/candidate"
             jq -n --arg tested "$TESTED" --arg base "$BASE" --arg head "$HEAD" --argjson pull "$PULL" \
               '{tested: $tested, base: $base, head: $head, pull: $pull}' > "$RUNNER_TEMP/candidate/pull-test-binding.json"
-            echo "name=pull-test-$HEAD" >> "$GITHUB_OUTPUT"
+            echo "name=pull-test-$HEAD-$TESTED" >> "$GITHUB_OUTPUT"
           else
             echo "name=internal-$TESTED" >> "$GITHUB_OUTPUT"
           fi

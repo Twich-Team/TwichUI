@@ -113,7 +113,7 @@ class IsolationTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/release.yml').read_text()
         for required in ('pull_request:', 'branches: [main]', 'push:', 'workflow_dispatch:',
                          'contents: read', "github.event_name == 'workflow_dispatch'", 'overwrite: false',
-                         'name=pull-test-$HEAD', 'name=internal-$TESTED', 'pull-test-binding.json',
+                         'name=pull-test-$HEAD-$TESTED', 'name=internal-$TESTED', 'pull-test-binding.json',
                          'test "$(git rev-parse HEAD^1)" = "$BASE"', 'test "$(git rev-parse HEAD^2)" = "$HEAD"'):
             self.assertIn(required, workflow)
         for forbidden in ('secrets.', 'github.token', 'contents: write', 'release.py publish',
