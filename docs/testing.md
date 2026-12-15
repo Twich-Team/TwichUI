@@ -316,7 +316,10 @@ CurseForge upload endpoint is used. PR/main CI selects this for release/docs-onl
 unmapped or unreliable scope falls back to complete offline discovery (`./tests/run.sh`).
 No ordinary CI invocation runs the full simulator or release-certification tier.
 Manual main dispatch additionally produces an uncertified internal package even during
-the publication hold. Protected promotion is implemented separately; static workflow checks do not prove
+the publication hold. A verified pull request that changes packaged Addon files or
+packaging code produces an uncertified `pull-test-<head>` ZIP on its CI run. Its
+binding records the pull request number, reviewed base and head, and tested merge
+commit so that the owner can identify the exact Test build. Protected promotion is implemented separately; static workflow checks do not prove
 owner-side GitHub environment configuration or a live approved publication.
 
 Release-isolation campaign (2026-11-16): 52 unit/mock cases passed via the focused

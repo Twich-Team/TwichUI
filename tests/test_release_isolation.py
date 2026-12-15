@@ -112,7 +112,9 @@ class IsolationTests(unittest.TestCase):
     def test_workflow_has_only_read_only_verification_and_internal_builds(self):
         workflow = (ROOT / '.github/workflows/release.yml').read_text()
         for required in ('pull_request:', 'branches: [main]', 'push:', 'workflow_dispatch:',
-                         'contents: read', "github.event_name == 'workflow_dispatch'", 'overwrite: false'):
+                         'contents: read', "github.event_name == 'workflow_dispatch'", 'overwrite: false',
+                         'name=pull-test-$HEAD', 'name=internal-$TESTED', 'pull-test-binding.json',
+                         'test "$(git rev-parse HEAD^1)" = "$BASE"', 'test "$(git rev-parse HEAD^2)" = "$HEAD"'):
             self.assertIn(required, workflow)
         for forbidden in ('secrets.', 'github.token', 'contents: write', 'release.py publish',
                           'pull_request_target:', 'update_training_data.sh', 'tags:', 'overwrite: true'):

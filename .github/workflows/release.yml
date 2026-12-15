@@ -62,7 +62,7 @@ jobs:
           retention-days: 14
 
   internal:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -71,20 +71,50 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Select the exact Test package source
+        id: package
+        env:
+          EVENT: ${{ github.event_name }}
+          TESTED: ${{ github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PULL: ${{ github.event.pull_request.number }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$TESTED"
+          if [[ "$EVENT" == pull_request ]]; then
+            test "$(git rev-parse HEAD^1)" = "$BASE"
+            test "$(git rev-parse HEAD^2)" = "$HEAD"
+            if git diff --quiet "$BASE" "$TESTED" -- '!!!TwichUI' ':(glob)TwichUI_*/**' .pkgmeta tools/release.py .github/workflows/release.yml; then
+              exit 0
+            else
+              status=$?
+              test "$status" -eq 1 || exit "$status"
+            fi
+            mkdir -p "$RUNNER_TEMP/candidate"
+            jq -n --arg tested "$TESTED" --arg base "$BASE" --arg head "$HEAD" --argjson pull "$PULL" \
+              '{tested: $tested, base: $base, head: $head, pull: $pull}' > "$RUNNER_TEMP/candidate/pull-test-binding.json"
+            echo "name=pull-test-$HEAD" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=internal-$TESTED" >> "$GITHUB_OUTPUT"
+          fi
       - name: Plan internal build using committed training data
+        if: steps.package.outputs.name != ''
         run: |
           python3 -I tools/release.py internal --out "$RUNNER_TEMP/candidate"
           python3 -I tools/release.py stamp --meta "$RUNNER_TEMP/candidate/meta.json"
           version=$(jq -r .version "$RUNNER_TEMP/candidate/meta.json")
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Remove only local tags on the internal build commit
+        if: steps.package.outputs.name != ''
         run: git tag --points-at HEAD | while IFS= read -r tag; do git tag -d -- "$tag"; done
       - name: Package (build only)
+        if: steps.package.outputs.name != ''
         uses: BigWigsMods/packager@e50a250f8705041e40f2fa1ddcb280a686d65aa0 # v2.6.1
         with:
           args: -d -n "!!!TwichUI-v${{ env.VERSION }}-forever"
           pandoc: false
       - name: Verify and freeze candidate
+        if: steps.package.outputs.name != ''
         run: |
           shopt -s nullglob
           zips=(.release/*.zip)
@@ -94,8 +124,9 @@ jobs:
           cp -- "${zips[0]}" "$RUNNER_TEMP/candidate/"
           cat "$RUNNER_TEMP/candidate/meta.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: steps.package.outputs.name != ''
         with:
-          name: internal-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.package.outputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/candidate/
           if-no-files-found: error
           overwrite: false
