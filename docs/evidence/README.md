@@ -23,12 +23,20 @@ The inventory preserves both their former names and their hashes. Historical
 metadata is unchanged; old machine-local simulator paths in it are provenance,
 not a promise that the original simulator workspace is still available.
 
+## Local native comparisons
+
+Use [the Test Lab capture and bundle commands](../testlab.md#native-visual-sweeps-and-review-zip).
+The collector reads the development Lab export and newly generated native
+screenshots. It keeps each before/after run separate. The review ZIP includes
+the binary screenshots, runner results and unresolved verification. Keep it
+private until names, chat, account details and diagnostic text have been reviewed.
+
 ## Future CI diagnostics
 
 The existing verify job collects diagnostics with
 `tools/collect_verification_evidence.py` even after verification fails, then uses
 the existing pinned Actions upload action. It does not change test selection,
-assertions or failure status. Each run/attempt gets a distinct artifact name.
+assertions or failure status. Each run/attempt gets a distinct artifact name and a `review.zip` with the bounded diagnostics and known verification gaps.
 
 - Retain at most 20 MiB / 500 files, prioritizing runner reports, then logs and
   telemetry, then screenshots. Omitted files and their sizes are listed; retained

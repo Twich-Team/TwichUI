@@ -5,6 +5,7 @@
 ## Version: 0.1.0-dev
 ## RequiredDeps: !!!TwichUI
 ## LoadOnDemand: 1
+## SavedVariables: TwichUITestLabEvidence
 ## X-License: MIT (code); see !!!TwichUI\LICENSE
 ## Category: Development
 
@@ -12,6 +13,7 @@
 Lab.lua
 # The cooperative runner (a frame with an OnUpdate only while a run is active)
 Runner.lua
+Visual.lua
 # The plain-text report
 Report.lua
 # What the window shows: pure presentation logic over the runner's records (counts, filters, search, details)
@@ -41,6 +43,7 @@ cases\Load.lua
 cases\AutoScan.lua
 cases\Progress.lua
 cases\Fishing.lua
+cases\VisualSettings.lua
 # The window's controls, then the window (last: it opens once when the addon loads and registers /tuilab)
 Kit.lua
 Window.lua

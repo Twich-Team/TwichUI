@@ -978,7 +978,10 @@ end
 function W.Frame() return win end
 
 SLASH_TWICHUILAB1 = "/tuilab"
-SlashCmdList["TWICHUILAB"] = function() W.Toggle() end
+SlashCmdList["TWICHUILAB"] = function(message)
+    local visual = (message or ""):match("^visual%s+(.+)$")
+    if visual then TL.Visual.Command(visual) else W.Toggle() end
+end
 
 -- Loading the addon opens the window once
 W.Show()

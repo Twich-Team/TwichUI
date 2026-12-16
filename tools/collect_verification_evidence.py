@@ -7,6 +7,7 @@ import platform
 import os
 import subprocess
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 LIMIT_BYTES = 20 * 1024 * 1024
 LIMIT_FILES = 500
@@ -74,6 +75,23 @@ def collect(root, destination, max_bytes=LIMIT_BYTES, max_files=LIMIT_FILES):
     return manifest
 
 
+def review_zip(destination, manifest):
+    """Archive the same bounded CI diagnostics, without anything from a real client."""
+    rows = [item["path"] for item in manifest["retained"]]
+    reports = [json.loads((destination / path).read_text()) for path in rows
+               if path.startswith("test-output/verification/") and path.endswith("/report.json")]
+    concerns = ["Native live-client screenshots and manual gameplay are outside CI."]
+    if not reports or any(not report.get("passed") for report in reports):
+        concerns.append("Automated verification failed, did not finish or did not record a result.")
+    if manifest["omitted"]:
+        concerns.append("Some diagnostics exceeded the retention limit. See manifest.json.")
+    with ZipFile(destination / "review.zip", "x", ZIP_DEFLATED) as archive:
+        archive.writestr("UNRESOLVED.md", "# Verification gaps\n\n" + "".join(f"- {line}\n" for line in concerns))
+        archive.write(destination / "manifest.json", "manifest.json")
+        for path in rows:
+            archive.write(destination / path, path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True, help='new directory outside test-output')
@@ -82,6 +100,7 @@ def main():
     if args.out.resolve().is_relative_to((root / 'test-output').resolve()):
         parser.error('destination must be outside test-output')
     result = collect(root, args.out)
+    review_zip(args.out, result)
     print(f"Evidence: {len(result['retained'])} files / {result['payload_bytes']} bytes; "
           f"{len(result['omitted'])} omitted (see manifest)")
 

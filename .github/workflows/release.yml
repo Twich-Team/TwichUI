@@ -48,6 +48,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: PATH="/usr/bin:$PATH" python3 -I tools/ci_verify.py --base "$BASE"
+      - name: Check addon regression and Test Lab changes
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 -I tools/check_development_evidence.py --base "$BASE"
       - name: Collect verification diagnostics
         if: ${{ always() }}
         run: python3 -I tools/collect_verification_evidence.py --out "$RUNNER_TEMP/verification-evidence"

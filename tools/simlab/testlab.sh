@@ -12,6 +12,7 @@
 #   long        300 recorded cases: pooled rows, scrolled
 #   guided      a guided request: the window has stepped aside and only the prompt shows
 #   small       the mixed state on a 1000x700 screen
+#   visual      the Settings sweep with emulated screenshot acknowledgements
 #
 #   SIMLAB_ONLY="mixed idle"  run only the named launches (a quick look while working; the full run is the evidence)
 #   SIMLAB_ASSETS=0  hide the game install (logic only; the screenshots are worthless then)
@@ -25,7 +26,7 @@ set -euo pipefail
 selection=()
 read -r -a selection <<< "${SIMLAB_ONLY:-}"
 for pose in "${selection[@]}"; do
-  case " idle running allpass mixed failfilter problems long guided small " in
+  case " idle running allpass mixed failfilter problems long guided small visual " in
     *" $pose "*) ;; *) echo "simlab: unknown Test Lab pose: $pose" >&2; exit 2 ;;
   esac
 done
@@ -40,7 +41,7 @@ fixture() {  # name params
   # The Lab addon is loaded by the scenario with LoadAddOn; that also makes R.TestLab.Reach, the emulated hit test the scenario uses.
   { printf 'SIMLAB_PARAMS = %s\n' "$2"; cat "$SIMLAB_DIR/scenarios/lib.lua"; cat "$SIMLAB_DIR/scenarios/testlab.lua"; } > "$LAB/fixtures/testlab-$1.lua"
 }
-for v in idle running allpass mixed failfilter problems long guided small; do
+for v in idle running allpass mixed failfilter problems long guided small visual; do
   case "$v" in small) view=mixed ;; *) view="$v" ;; esac
   fixture "$v" "{ view = \"$view\" }"
 done
@@ -70,6 +71,7 @@ launch problems screenshot --png -o "$RUN/problems.png" --width 1600 --height 12
 launch long screenshot --png -o "$RUN/long.png" --width 1600 --height 1200
 launch guided screenshot --png -o "$RUN/guided.png" --width 1600 --height 1200
 launch small screenshot --png -o "$RUN/small.png" --width 1000 --height 700
+launch visual screenshot --png -o "$RUN/visual.png" --width 1600 --height 1200
 
 echo "artifacts: $RUN"
 repo_after="$(git -C "$REPO" status --porcelain --ignored)"

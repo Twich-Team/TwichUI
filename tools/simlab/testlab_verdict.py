@@ -20,8 +20,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verdict import distinct_colours, read_rgba  # noqa: E402
 import known_failures as kf  # noqa: E402
 
-VIEWS = ("idle", "running", "allpass", "mixed", "failfilter", "problems", "long", "guided", "small")
+VIEWS = ("idle", "running", "allpass", "mixed", "failfilter", "problems", "long", "guided", "small", "visual")
 STEPS = ["load and open", "recorded results for this view", "the controls take the pointer, and the text fits", "pose for the screenshot"]
+VISUAL_STEPS = ["load and open", "run the visual sweep with emulated capture events"]
 CHECK = re.compile(r"^SIMLAB check (PASS|FAIL) \[([^\]]+)\] (.*?) \| expected=(.*?) \| actual=(.*)$", re.M)
 VOICE = "voice-settings-unsupplied"
 
@@ -58,7 +59,7 @@ def main():
         print(f"The scenario, view {v}:")
         d = r["done"]
         check(f"{v}: the scenario reached its end", d and d.group(5) == "false" and d.group(6) == "false", d.group(0) if d else "no done line")
-        check(f"{v}: every step ran, in order", r["steps"] == STEPS, ", ".join(r["steps"]))
+        check(f"{v}: every step ran, in order", r["steps"] == (VISUAL_STEPS if v == "visual" else STEPS), ", ".join(r["steps"]))
         failed = [c for c in r["checks"] if c[0] == "FAIL"]
         check(f"{v}: no check failed", not failed and len(r["checks"]) > 8,
               f"{len(failed)} failed; first: {failed[0][2]} expected={failed[0][3]} actual={failed[0][4]}" if failed else f"{len(r['checks'])} passed")
@@ -97,7 +98,10 @@ def main():
     print(f"  Window loaded by LoadAddOn ....... {'yes' if layers.get('init') else 'NO'} ({layers.get('init', 0)} init checks)")
     print(f"  Displayed text and state ......... {'yes' if layers.get('display') else 'NO'} ({layers.get('display', 0)} checks, read from the drawn frames)")
     print("  Hit test ......................... EMULATED by Reach.lua over the simulator's frames (the simulator has no pointer)")
-    print("  Results .......................... SYNTHETIC recorded results handed to Window.OnProgress / OnDone; no case ran")
+    if "visual" in views:
+        print("  Visual sweep ..................... actual addon navigation and layout with EMULATED capture acknowledgements")
+    if any(view != "visual" for view in views):
+        print("  Other results .................... SYNTHETIC records handed to Window.OnProgress / OnDone")
     print("  Persistence, clipboard, input .... NOT tested")
     print(f"  Screenshots ...................... {'captured' if assets else 'captured WITHOUT game assets'}: {', '.join(v + '.png' for v in VIEWS)} (small is 1000x700; addon fonts are drawn in Friz Quadrata)")
     print("  Real-client tested ............... NO")
