@@ -6,10 +6,14 @@ local activities = {
     [10] = { fullName = "Blackrock Depths", maxNumPlayers = 5, useDungeonRoleExpectations = true, minLevelSuggestion = 52, maxLevelSuggestion = 60 },
     [11] = { fullName = "Scholomance", maxNumPlayers = 5, useDungeonRoleExpectations = true, minLevelSuggestion = 58, maxLevelSuggestion = 60 },
     [12] = { fullName = "New Forever dungeon", maxNumPlayers = 5, useDungeonRoleExpectations = true },
+    [812] = { fullName = "Lower Blackrock Spire", mapID = 229, maxNumPlayers = 5, useDungeonRoleExpectations = true },
+    [837] = { fullName = "Upper Blackrock Spire", mapID = 229, maxNumPlayers = 10, useDungeonRoleExpectations = false },
+    [838] = { fullName = "Unrelated raid", mapID = 249, maxNumPlayers = 10, useDungeonRoleExpectations = false },
     [20] = { fullName = "Raid", maxNumPlayers = 40, useDungeonRoleExpectations = false },
 }
 local results = {
     [1] = { numMembers = 4, leaderName = "Stoneward", activityIDs = { 10, 11 }, partyGUID = "Party-1", age = 18 },
+    [3] = { numMembers = 7, leaderName = "Fireward", activityIDs = { 812, 837 }, partyGUID = "Party-3" },
     [2] = { numMembers = 1, leaderName = "Dawnmend", activityIDs = { 10, 11 }, partyGUID = "Party-2", age = 20 },
 }
 local players = {
@@ -18,7 +22,7 @@ local players = {
 }
 c.C_LFGList = {
     GetAvailableCategories = function() return { 2, SECRET } end,
-    GetAvailableActivities = function() return { 10, 11, 12, 20 } end,
+    GetAvailableActivities = function() return { 10, 11, 12, 20, 812, 837, 838 } end,
     GetActivityInfoTable = function(id) return activities[id] end,
     GetSearchResults = function() return 10, {} end,
     GetFilteredSearchResults = function() return 10, { 1, 2 } end,
@@ -31,10 +35,21 @@ local function Load(file) local f = assert(loadfile(ROOT .. file)); setfenv(f, c
 Load("groupfinder/Art.lua")
 Load("groupfinder/Data.lua")
 local D = c.TwichUI.GroupFinder.Data
+for _, role in ipairs({ "tank", "healer", "damage" }) do
+    local file = assert(io.open(ROOT .. "media/groupfinder/role-" .. role .. ".tga", "rb"), "role artwork is packaged")
+    local header = file:read(18); file:close()
+    assert(#header == 18 and header:byte(3) == 2 and header:sub(13, 17) == string.char(128, 0, 128, 0, 32)
+        and header:byte(18) % 16 == 8, "role artwork uses matching 128px RGBA runtime textures")
+end
 local list = D.Activities()
-assert(#list == 3 and list[3].name == "Scholomance", "live five-player activities include new dungeons, omit raids")
+assert(#list == 5 and list[5].id == 837 and list[5].capacity == 10, "scope includes native Upper Spire but omits ten- and forty-player raids")
+assert(list[2].id == 812 and list[2].capacity == 5 and list[2].icon ~= list[5].icon)
+assert(D.CanonicalActivityName(837) == "Upper Blackrock Spire", "native ID identifies the wing independently of the shared map")
+local upper = D.Read(3)
+assert(upper and upper.capacity == 10 and upper.numMembers == 7 and #upper.activities == 1 and upper.activities[1] == 837)
+assert(next(upper.openings) == nil, "Upper Spire never claims five-player role openings")
 assert(list[1].minLevel == 52 and list[1].maxLevel == 60, "suggestions kept separate")
-assert(list[1].icon:find("blackrock%-depths$") and list[3].icon:find("scholomance$"), "featured dungeons use packaged original art")
+assert(list[1].icon:find("blackrock%-depths$") and list[4].icon:find("scholomance$"), "featured dungeons use packaged original art")
 assert(D.ActivityIcon({fullName="Un nouveau donjon",mapID=289}):find("scholomance$"), "verified map mapping survives localization")
 assert(D.ActivityIcon({fullName="New Forever dungeon"}):find("groupfinder\\dungeon%-entrance$"), "new and unmatched dungeons have packaged art")
 assert(D.ActivityIcon({fullName="Maraudon"}):find("maraudon$"))
@@ -60,9 +75,17 @@ for _, wing in ipairs({"East","West","North"}) do
     assert(D.ActivityIcon({fullName="Dire Maul ("..wing..")"}):find("dire%-maul$"), "native parenthesized wing labels share Dire Maul art")
 end
 local group, solo = D.Read(1), D.Read(2)
-assert(group and not group.solo and group.openings.HEALER == 1 and group.openings.TANK == 0)
+assert(group and not group.solo and group.capacity == 5 and group.openings.HEALER == 1 and group.openings.TANK == 0)
 assert(group.level == 60 and group.zone == "Searing Gorge" and #group.activities == 2)
 assert(type(group.readAt) == "number", "listing ages retain a public capture timestamp")
+results[1].censored, results[1].name, results[1].comment = false, "  Emperor quest clear  ", "Taking the lift\nthen the throne room."
+assert(D.Read(1).listingTitle == "Emperor quest clear" and D.Read(1).listingNote == "Taking the lift then the throne room.")
+results[1].comment = ("a"):rep(255) .. "é"
+assert(D.Read(1).listingNote == ("a"):rep(255), "truncation preserves a UTF-8 character boundary")
+results[1].comment = SECRET
+assert(not D.Read(1).listingNote, "restricted notes are omitted")
+results[1].censored = true
+assert(not D.Read(1).listingTitle, "censored listing text is omitted as a whole")
 results[1].generalPlaystyle,results[1].playstyle = 2,4
 assert(D.Read(1).playstyle == 2, "general playstyle matches native browse labels")
 players[1].name,results[1].leaderName = "Stone|ward","Stone|ward"
@@ -83,7 +106,8 @@ assert(not D.Read(1).actionable, "unknown self flag is never actionable")
 results[1].hasSelf,results[1].isDelisted = false, SECRET
 assert(not D.Read(1).actionable, "unknown delisted flag is never actionable")
 results[1].isDelisted = true
-assert(D.Read(1) == nil, "delisted results are not actionable")
+local gone, goneReason = D.Read(1)
+assert(gone == nil and goneReason == "delisted", "a delist is distinguishable from missing metadata")
 results[1].isDelisted = false
 players[2].level, players[2].areaName, players[2].classFilename, players[2].lfgRoles = SECRET, SECRET, SECRET, SECRET
 solo = D.Read(2)
@@ -93,7 +117,8 @@ results[2].activityIDs = SECRET
 assert(D.Read(2) == nil)
 assert(D.Read(SECRET) == nil and D.Read("2") == nil)
 c.C_LFGList.GetSearchResultInfo = function() error("restricted") end
-assert(D.Read(1) == nil and #D.Results() == 0)
+local publish, publishedIDs, unavailable = D.Results()
+assert(D.Read(1) == nil and #publish == 0 and publishedIDs[1] == 1 and unavailable[1], "a published ID can carry unavailable metadata")
 
 local roles = { player = "TANK", party1 = "DAMAGER", party2 = "DAMAGER", party3 = "DAMAGER" }
 c.IsInGroup = function() return true end
@@ -103,7 +128,7 @@ c.UnitGroupRolesAssigned = function(unit) return roles[unit] end
 c.UnitIsGroupLeader = function() return true end
 c.UnitIsGroupAssistant = function() return false end
 local party = D.Party()
-assert(party.known and party.canInvite and party.count == 4 and party.openings.HEALER == 1)
+assert(party.known and party.canInvite and party.count == 4 and party.openings.HEALER == 1 and party.assigned == "TANK" and not party.solo)
 c.C_LFGListRoles = {GetRoles=function() return {healer=true, tank=SECRET} end}
 assert(D.Party().advertised.HEALER and not D.Party().advertised.TANK)
 roles.party1 = "NONE"
@@ -114,13 +139,15 @@ assert(not D.Party().known and D.Party().reason, "unknown role explains unavaila
 c.UnitIsGroupLeader = function() return false end
 assert(not D.Party().canInvite, "party member cannot invite")
 c.IsInGroup = function() return false end
-assert(D.Party().canInvite, "solo player can invite")
+assert(D.Party().canInvite and D.Party().solo, "solo player can invite")
+roles.player = SECRET
+assert(D.Party().assigned == nil and not D.Party().known, "restricted role never produces a native assignment")
 c.InCombatLockdown = function() return true end
 assert(not D.Party().canInvite)
 c.InCombatLockdown = function() return SECRET end
 assert(not D.Party().canInvite, "unknown combat state never enables an action")
 c.IsInGroup = function() return SECRET end
-assert(not D.Party().known and D.Party().count == nil and D.Party().reason, "unknown group state never invents solo openings")
+assert(not D.Party().known and not D.Party().solo and D.Party().count == nil and D.Party().reason, "unknown group state never invents solo openings")
 c.IsInGroup = function() return false end
 c.IsInRaid = function() return SECRET end
 assert(not D.Party().known and D.Party().count == nil, "unknown raid state never invents party composition")

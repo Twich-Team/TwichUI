@@ -56,6 +56,7 @@ local function Fake(kind, parent, template)
       return 12 * math.max(1, math.ceil(#s.text * 6 / width))
     end,
     GetStringWidth = function(s) return #s.text * 6 end,
+    GetUnboundedStringWidth = function(s) return #s.text * 6 end,
     IsTruncated = function() return false end,
     SetEnabled = function(s, v) s.enabled = v and true or false; Fire(s, v and "OnEnable" or "OnDisable") end,
     Enable = function(s) s:SetEnabled(true) end, Disable = function(s) s:SetEnabled(false) end,
@@ -154,6 +155,12 @@ local before = made
 R:OpenSettings()
 assert(made == before and c.TwichUISettingsWindow == win, "opening again makes nothing new")
 
+UI.Close()
+local previousQuickAccess = c.TwichUIDB.quickAccess
+assert(R:OpenSettings("gear", nil, { readOnly = true, now = function() return 0 end, record = function() end }))
+assert(c.TwichUIDB.quickAccess == previousQuickAccess and UI.IsPageActive("gear"),
+    "a read-only evidence open shows the page without learning a new shortcut")
+
 -- every page draws; drawing each again makes nothing new
 for _, page in ipairs(K.NavOrder()) do UI.Navigate(page.key) end
 local afterAll = made
@@ -237,7 +244,9 @@ do
       assert(inSide[page.key], page.key .. " is in the sidebar")
     end
   end
-  assert(children == 24, "twenty-four secondary pages: " .. children)
+  assert(children == 25, "twenty-five secondary pages: " .. children)
+  assert(#K.Tabs("adventure") == 2 and K.Tabs("adventure")[2].key == "adventureTracker",
+    "the Tracker designer is a tab under the existing Adventure Center sidebar entry")
   assert(#K.Tabs("overview") == 0 and #K.Tabs("auction") == 0, "a feature without pages under it has no tabs")
   do   -- Markers: its own list in Everyday, then the two kinds of marker cycling and the bar, each a tab of its own
     local labels = {}

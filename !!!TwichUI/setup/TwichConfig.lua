@@ -1898,8 +1898,9 @@ local function Define()
     Switches(g, { "adventureCenter" })
     do
         local AS = R.Adventure and R.Adventure.Store
-        Table(g, { "ui", "adventure" }, AS and { DEFAULTS = AS.DEFAULTS } or nil, { "trackerShown", "trackerCompact", "statTime", "statGold",
-            "statDeaths", "statWishlist", "statLoot", "statXP", "summaryShown", "reviewReminder", "badgeWishlist", "badgeRating",
+        Table(g, { "ui", "adventure" }, AS and { DEFAULTS = AS.DEFAULTS, LIMITS = AS.LIMITS_UI } or nil,
+            { "trackerShown", "trackerCompact", "trackerOpacity", "trackerEmblem", "trackerProgress", "trackerHoverControls",
+            "statTime", "statGold", "statDeaths", "statWishlist", "statLoot", "statXP", "statQuests", "statWipes", "summaryShown", "reviewReminder", "badgeWishlist", "badgeRating",
             "badgeRecommend", "ratingTooltips" })
     end
 

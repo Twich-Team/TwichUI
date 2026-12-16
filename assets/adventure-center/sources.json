@@ -1,0 +1,257 @@
+{
+  "method": "Built-in image_gen.imagegen",
+  "date": "2026-12-12",
+  "sources": {
+    "readiness": {
+      "source": "readiness-source.png",
+      "transparent_background": true,
+      "prompt": "An isolated fantasy inventory icon: front-facing broad compact heater shield, bright sculpted antique brass double rim and dark hammered bronze heart, centered large raised ivory-gold check mark as the sole motif. Painterly hand-rendered dimensional metal with strong upper left highlights, restrained patina. Shape occupies 86% of square canvas, clean silhouette legible at 16 pixels. Transparent background with real alpha, no shadow beyond silhouette, no lettering, no enclosing badge. TwichUI Warcraft-inspired craft aesthetic.",
+      "generation_id": "593e92eb-4970-4183-ba2d-c5cf03afa04e"
+    },
+    "emblems": {
+      "source": "emblems-source.png",
+      "transparent_background": true,
+      "prompt": "Single game art sprite sheet of nine separate compact fantasy emblems in an EXACT regular 3 by 3 grid, no dividing lines, each centered in its equal square cell with 15% clear alpha margin, each icon completely isolated, genuine transparent background. Reading order row 1: four-point wayfinder compass with dark petrol enamel, three sculpted adventurer busts, open leather-bound journal. Row 2: latched treasure chest, bronze hourglass with ivory sand, adventurer portrait cameo in an octagonal brass frame. Row 3: stone steps leading to a small lit star, tattered red pennant on bronze finial, sealed parchment quest scroll. Consistent antique gilded bronze, painterly dimensional render, lamp lit warm highlights and deep dark silhouettes, designed to read at 24x24. No text, no letters, no panel or checker pattern.",
+      "generation_id": "7d9fa947-5908-4ef9-a942-db77700cf452"
+    },
+    "welcome": {
+      "source": "welcome-source.png",
+      "transparent_background": false,
+      "prompt": "A single painted widescreen fantasy environment illustration for a Warcraft-inspired RPG journey dashboard. View across terracotta canyons and golden grass leading to torch-lit palisades, red cloth on a carved wooden outpost at the far RIGHT third, sunset ochre sky, scattered acacia trees, a distant hazy escarpment. Keep entire left half naturally shadowed and gently understated with foreground rock and warm umber values so live white text can overlay. Luminous paint on the right, finely resolved shapes, restrained saturation, painterly production-quality environment concept art. No text, people, lettering, logo, frames, or UI. 3:1 panorama framing, keep subject within central horizontal band.",
+      "generation_id": "206b3f88-af9a-4147-8be4-02205bffa9b5"
+    },
+    "dungeon-scenes": {
+      "source": "dungeon-scenes-source.png",
+      "transparent_background": false,
+      "prompt": "Production-quality environment art sprite sheet, exact 2 by 2 equal grid of four independent 3:2 landscape paintings touching at the cell edges without borders or gutter. Upper left: deep volcanic cave, orange lava channels and a rope crossing between jagged black ledges, ember-red. Upper right: abandoned underground smuggler harbor, wooden dock and ship with rigging, aquamarine and amber torchlight. Lower left: lush serpentine cavern with roots and jade pools, shafts of green light. Lower right: tall gothic keep towers above misty pines under a moonlit indigo sky and subtle crimson windows. Rich painterly fantasy art, designed for cropped RPG dungeon cards, clear scene silhouettes and left-to-right atmosphere. No characters, emblems, letters or overlays.",
+      "generation_id": "f45d1c5a-d615-4114-b4e1-9fb30b75709f"
+    },
+    "campaign-scenes": {
+      "source": "campaign-scenes-source.png",
+      "transparent_background": false,
+      "prompt": "Production-quality environment art sprite sheet, exact 2 by 2 equal grid of four independent 3:2 landscape paintings touching at the cell edges without borders. Upper left: sunken cyan temple and weathered pillars inside a watery coastal cave, blue bioluminescence; upper right: molten black iron citadel and furnace gates in the depths of a mountain, heavy warm lava light; lower left: violet torchlit necromancer academy among gloomy stone spires at twilight; lower right: mountain foothill camp with a closed field journal atop a traveling trunk beside a small warm fire, dark earthy indigo evening. Rich painterly fantasy illustration, no people, lettering, emblems, UI or frames.",
+      "generation_id": "dab87ae5-18f8-47f2-bb3d-aad6fa4fa696"
+    },
+    "bosses": {
+      "source": "bosses-source.png",
+      "transparent_background": false,
+      "prompt": "Four original hand-painted fantasy boss portraits in an exact 2 by 2 grid of equal square panels, no gutters, frames, UI or lettering. Upper left a hulking gray-brown trogg with tusks, stone jewelry and dark cave behind; upper right a towering red horned demon with a menacing skeletal face and smoldering eyes; lower left an orc cult warlock with green skin and simple dark brown hood, stern eyes and dim ritual light; lower right a flame-darkened satyr assassin with long curved horns, amber eyes and violet smoke. Tight readable faces centered in each cell, expressive directional light, painterly textured fantasy art with distinct silhouettes and palettes, intended as illustrated encounter portraits in a Warcraft-inspired addon.",
+      "generation_id": "515db3c1-bd9d-422c-9189-3316c5e29ca1"
+    },
+    "support-scenes": {
+      "source": "support-scenes-source.png",
+      "transparent_background": false,
+      "prompt": "Four independent, original widescreen fantasy environment paintings in an exact equal 2x2 grid, touching at panel edges, no gutters. Upper left: mossy timber and gray stone fantasy outpost in a pine valley beneath a cloudy blue-gold sky, tower on the far right and shadowed trees on the left, no crest. Upper right: an unoccupied table with leather travelers' journals and a bronze lantern at an inn overlooking a dusk road, focus on far right. Lower left: a red pennant and blue pennant hung by a road between two distant fantasy mountain settlements at dawn, luminous subject on right, early travelers' world. Lower right: dark black rocky dragon lair with red ember-lit vaulted arena, an immense dragon silhouetted on a far ledge on the right. Readable painterly RPG art, no people, no text, no lettering, no UI.",
+      "generation_id": "9ff2c993-f8ff-45a8-a8fc-fb2cfab24b94"
+    },
+    "wishlist": {
+      "source": "wishlist-source.png",
+      "transparent_background": true,
+      "prompt": "A single front-facing five-point star, an isolated iconic fantasy RPG rating emblem. Broad symmetrical antique gold star with sculpted beveled ridges and subtly hammered facets, golden central highlights and warm dark edges, solid and recognizable at 16 pixels, preserves five clean points with a compact silhouette. Painterly metal render with consistent warm upper-left lamplight. Genuine alpha, transparent background, ample narrow padding, no glows, sparkles or cast shadows, no text or additional objects.",
+      "generation_id": "1814b7f0-89ac-4e7a-b359-559a351fec48"
+    },
+    "raids": {
+      "source": "raids-source.png",
+      "transparent_background": false,
+      "prompt": "Four independent premium fantasy RPG landscapes in EXACT equal 2x2 grid, no gutters, no borders. Each must read as independent background when cut at middle. Row 1 left: deep magma grotto with looming black pillars and orange lava flowing beneath an altar, no dragon. Row 1 right: a shadowy black draconic citadel interior, wing-shaped basalt arches and scarlet braziers, window light behind. Row 2 left: an icy necropolis floating dark above desolate ruined gothic town, storm green mist and violet sky. Row 2 right: sandstone insectoid ruins on the edge of a windblown desert with deep teal recesses and beetle-inspired architecture. Aged and painterly, deliberately distinct warm orange, deep red, dark blue-green, warm sand palettes. Compositions favor the right half, medium cinematic distance, no characters, maps, lettering or interface.",
+      "generation_id": "2f5353d8-47b5-4ab0-b2f6-8a8906e4f5ce"
+    },
+    "more-dungeons": {
+      "source": "more-dungeons-source.png",
+      "transparent_background": false,
+      "prompt": "Four independent premium fantasy RPG landscapes in EXACT equal 2x2 grid, no gutters, no borders. Row 1 left: ancient sandstone troll ruins in a tawny desert with steps and tall masonry; Row 1 right: imposing stone fortress dungeon gate with iron bars and golden torches, burgundy stone, deep blue shadows; Row 2 left: stern gothic monastery courtyard with scarlet cloth standards, brass trim and pale daylight; Row 2 right: twisted green jungle temple with vine-covered tiers and humid afternoon sun. Painterly environment concept art evocative of an old-school fantasy MMORPG, large distinct shapes recognizable at thumbnail sizes, naturally shaped scenes, no people, lettering, interface or legible heraldry.",
+      "generation_id": "d4c0559b-c2e4-420c-9995-1d031c71808a"
+    },
+    "blackrock-bosses": {
+      "source": "blackrock-bosses-source.png",
+      "transparent_background": false,
+      "prompt": "Four independent premium close-up painterly fantasy RPG encounter portraits in EXACT equal 2x2 grid, no frames, gutters or lettering. Row 1 left: a stern emperor of subterranean dark iron dwarves, smoke-gray beard, scorched crown and richly forged bronze armor, orange firelight; Row 1 right: a hardened dark iron dwarf commander in plate, short fire-red beard and sunlight-orange armor reflections; Row 2 left: a pale, severe dark iron dwarf inquisitor with braided ash-gray hair, formal dark iron shoulder armor and torchlight; Row 2 right: a malevolent orange flame elemental with a broad mask-like face and a molten core, black canyon in the background. Strong directional light, distinguishable faces centered with head and shoulders, hand painted texture and depth. These are original illustrations, no game UI, no text.",
+      "generation_id": "61168ad9-5a91-47d0-8eec-e80c99d0a575"
+    },
+    "faction-scenes": {
+      "source": "faction-scenes-source.png",
+      "transparent_background": false,
+      "prompt": "Four independent fantasy RPG environment paintings in EXACT equal 2x2 grid, no gutters, frames or interface. Row 1 left: rocky islet in a blue coastal ocean amid towering water elementals seen mostly as sculpted turquoise water shapes, glow on right; Row 1 right: ruined eastern chapel under pale sun, weathered pale pennants and distant dark forest, focus to the right; Row 2 left: a dwarven blacksmith's furnace surrounded by wrought iron in a volcanic pass, warm gold sparks and smoldering iron; Row 2 right: a moonlit grove with an ancient tree and a quiet druidic stone circle bathed in emerald mist. Painterly rich but restrained materials and subdued left side, readable at banner size. No text, maps, recognizable logos or UI.",
+      "generation_id": "95dd5f5c-bcb4-4853-8412-8d379331a586"
+    },
+    "forever-journeys": {
+      "source": "forever-journeys-source.png",
+      "transparent_background": false,
+      "prompt": "Four independent widescreen original adventure game paintings in EXACT equal 2x2 grid, no gutters or UI. Top left: vaulted resting halls of dwarven monarchs under a snowy mountain, sculpted dark stone pillars and grand brass burners glowing. Top right: ruined gothic capital above underground tombs, collapsed arch and ghost-green mist lit by a pale moon, purple and blue shadows. Bottom left: drowned tropical stone city half immersed at dusk, temples, waves and eerie turquoise sea glow, no ships. Bottom right: rough ogre fortress of timber and rocks rising over a marsh in amber sunrise, tall wooden gates and weathered cloth. Hand-painted old-school fantasy environment assets, clear strong silhouettes, focal subjects just right of center, no people, text, lettering, logos, maps or UI.",
+      "generation_id": "b8568573-f09a-453b-b204-c1e6ffa3b975"
+    },
+    "forever-endgame": {
+      "source": "forever-endgame-source.png",
+      "transparent_background": false,
+      "prompt": "Four independent widescreen original adventure game paintings in EXACT equal 2x2 grid, no gutters or UI. Top left: weathered ancient stepped stone research terrace and titan monoliths overlooking a primeval jungle crater, emerald and warm gold. Top right: tunnels beneath an ancient mountain, furbolg-like carved stone gateways beyond pools of azure water, blue mushroom light and purplish darkness. Bottom left: the steep summit of an ancient woodland mountain, tiered night-elven-inspired ruins and a radiant immense world tree, star-dappled green and gold. Bottom right: swamp-island prison walls lit by distant red torches beneath a stormy sky. Hand-painted old-school fantasy environment assets, diverse and atmospheric, subject just right of center, no people, creatures, text, lettering, logos, maps or UI.",
+      "generation_id": "2735120f-df48-4def-a4a3-02c41160c979"
+    },
+    "portrait-archetypes": {
+      "source": "portrait-archetypes-source.png",
+      "transparent_background": false,
+      "prompt": "A sheet of four separate painted head-and-shoulder RPG character portraits in exact equal 2x2 square cell grid. Row 1 left male bovine-horned druid in dark pine green leather, tawny fur and wood beads. Row 1 right female bovine-horned druid in dark pine green leather, tawny fur and wood beads. Row 2 left male human paladin wearing a bronze and blue collar and armor, calm veteran expression. Row 2 right female human paladin wearing a bronze and blue collar and armor, calm veteran expression. These are original race and class archetype illustrations for a fantasy roleplaying guide, not specific characters. Broad hand-painted contours, rich but restrained antique warm light, dark cocoa background, subjects facing three quarter towards the right, no frames, no text, no UI, no gloves or weapons.",
+      "generation_id": "1aa8a0d3-058b-4f83-8adb-1d18768308f8"
+    },
+    "readiness-bezel": {
+      "source": "readiness-bezel-source.png",
+      "transparent_background": true,
+      "prompt": "A standalone production asset for a premium hand-painted fantasy RPG user interface: an exactly circular bronze and iron progress-gauge BEZEL only, front-on and perfectly round, centered exactly on a square canvas. Outer radius approximately 91 percent of half the canvas. A narrow raised band of aged warm bronze with dark recessed metal and subtle finely engraved laurel flourishes distributed on the rim, restrained highlights with upper-left lighting; inside the gold edge the full center (roughly 80 percent of the visual diameter) must be completely transparent and empty, with no interior marks. The whole exterior is completely transparent with room for crop. It will frame a separately rendered live status ring on a walnut panel. Rich dimensional craft, delicate antique gold highlights, quiet espresso-like dark patina between metal edges. Absolutely no writing, numbers, fill, pointer, tick marks, sparkles, additional objects, panel or background. True transparent background.",
+      "generation_id": "7f216c6a-ead9-4101-8906-924a5ba63397"
+    },
+    "defeat-mark": {
+      "source": "defeat-mark-source.png",
+      "transparent_background": true,
+      "prompt": "An isolated tiny fantasy game UI overlay asset, front-facing circular wax-seal-sized dark forest-green enamel signet with an unmistakable broad ivory-gold check mark. The rim is forged antique bronze with restrained reflected light from the upper left. Simple strong silhouette, readable at 18 real display pixels. Subtle painterly metal and enamel, warm gold with a dark green center. Icon placed centered with padding, genuine transparent alpha outside the round seal, no gradients beyond the manufactured material shading, no text, no background, no glow, no other objects.",
+      "generation_id": "ad486a63-cc1f-4bc3-a199-8d0bd967be8b"
+    },
+    "ragefire-landscape": {
+      "source": "ragefire-landscape-source.png",
+      "purpose": "Original ImageGen 1774 × 887 volcanic chasm landscape. Native 1024 × 512 banner build. Text safe at left."
+    },
+    "waygate-landscape": {
+      "source": "waygate-landscape-source.png",
+      "purpose": "Original ImageGen 1774 × 887 neutral stone passage landscape. Native 1024 × 512 banner fallback."
+    },
+    "gnomeregan-landscape": {
+      "source": "gnomeregan-landscape-source.png",
+      "purpose": "Original ImageGen 1774 × 887 clockwork foundry landscape. Native 1024 × 512 banner. Text safe at left."
+    },
+    "uldaman-landscape": {
+      "source": "uldaman-landscape-source.png",
+      "purpose": "Original ImageGen 1774 × 887 archaeological excavation landscape. Native 1024 × 512 banner. Text safe at left."
+    },
+    "faction-timbermaw": {
+      "source": "faction-timbermaw-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for the TwichUI Adventure Center. An ancient timber-lashed wooden tunnel and woodland shrine built by furbolgs at the mountain passage between Felwood and Winterspring. Warm candlelight on a carved bear motif in dark hewn timber, pine and snow glimpsed at the exit. Establish the place with two large, immediately readable shapes. Focal detail in the center-right and central third vertically for wide crop. Naturally quieter shadowed left for ivory game UI text overlaid at runtime. Antique-gold Warcraft-inspired craft aesthetic, cinematic material detail and grounded painted atmosphere. Full bleed, no characters, text, badges, logos, map overlay or borders.",
+      "date": "2026-12-13",
+      "generation_id": "949bd287-a4d0-4cb6-91f3-58745aa05b72"
+    },
+    "faction-brood": {
+      "source": "faction-brood-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for the TwichUI Adventure Center. Ancient bronze-dragon ruins in the Caverns of Time. A vast golden hourglass of draconic sandstone stands among warm suspended sands and distant amber portals. Establish the place with two large, immediately readable shapes. Focal detail in the center-right and central third vertically for wide crop. Naturally quieter shadowed left for ivory game UI text overlaid at runtime. Antique-gold Warcraft-inspired craft aesthetic, cinematic material detail and grounded painted atmosphere. Full bleed, no characters, text, badges, logos, map overlay or borders.",
+      "date": "2026-12-13",
+      "generation_id": "68a2e30c-7935-4c88-81de-101ff077cdec"
+    },
+    "faction-zandalar": {
+      "source": "faction-zandalar-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for the TwichUI Adventure Center. Ancient Zandalari troll seafaring emissary terrace on a palm-fringed coast, patterned sandstone and turquoise-gold masks, distant jungle pyramid and banners above the sea. Establish the place with two large, immediately readable shapes. Focal detail in the center-right and central third vertically for wide crop. Naturally quieter shadowed left for ivory game UI text overlaid at runtime. Antique-gold Warcraft-inspired craft aesthetic, cinematic material detail and grounded painted atmosphere. Full bleed, no characters, text, badges, logos, map overlay or borders.",
+      "date": "2026-12-13",
+      "generation_id": "c000a1d9-c39d-44b8-b5f7-e68082959dd3"
+    },
+    "faction-winterspring-watchers": {
+      "source": "faction-winterspring-watchers-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for TwichUI Adventure Center. An ancient elven outpost high in snowy Winterspring pines, with a narrow timber vigil walkway and a bronze lantern catching snow. Restrained violet night, frosted spruce and gold lamp. A quiet image for the Watchers who guard the Barrow Deeps. Strong readable terrain shapes at center-right and central half vertically. The left atmosphere is dark and quiet for runtime white text. Tactile aged bronze and stone lighting, Warcraft-inspired fantasy. Full bleed, no text, logos, characters, readout, map overlay or margins.",
+      "date": "2026-12-13",
+      "generation_id": "b7a4c6d4-360e-4e14-8b05-cc2d125f5784"
+    },
+    "faction-hyjal": {
+      "source": "faction-hyjal-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for TwichUI Adventure Center. An ancient waymarker overlooking the monumental world tree Nordrassil seen through green Mount Hyjal forests. Towering roots, mossy slate, warm leaf-filtered light. Guardian sentinels' watchpost atmosphere with no people. Strong readable terrain shapes at center-right and central half vertically. The left atmosphere is dark and quiet for runtime white text. Tactile aged bronze and stone lighting, Warcraft-inspired fantasy. Full bleed, no text, logos, characters, readout, map overlay or margins.",
+      "date": "2026-12-13",
+      "generation_id": "331f1537-eb5d-4088-859b-412cf53f7e1c"
+    },
+    "faction-barkskin": {
+      "source": "faction-barkskin-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for TwichUI Adventure Center. A cozy furbolg burrow entrance beneath an old tree in Mount Hyjal, rough wood carving, gnarled bark, leafy moss, tiny wooden offerings and a soft amber emberlight. Strong readable terrain shapes at center-right and central half vertically. The left atmosphere is dark and quiet for runtime white text. Tactile aged bronze and stone lighting, Warcraft-inspired fantasy. Full bleed, no text, logos, characters, readout, map overlay or margins.",
+      "date": "2026-12-13",
+      "generation_id": "0ce816af-bd6d-496d-a143-05ead292eff7"
+    },
+    "maraudon-landscape": {
+      "source": "maraudon-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for the TwichUI Adventure Center. A cavern with a turquoise waterfall and river, peach-orange and lavender mineral stalactites, root-covered stone and glowing purple crystals, evocative of Maraudon. Establish the place with two large, immediately readable shapes. Focal detail in the center-right and central third vertically for wide crop. Naturally quieter shadowed left for ivory game UI text overlaid at runtime. Antique-gold Warcraft-inspired craft aesthetic, cinematic material detail and grounded painted atmosphere. Full bleed, no characters, text, badges, logos, map overlay or borders.",
+      "date": "2026-12-13",
+      "generation_id": "726894b0-cb2c-4ed1-ac60-3d5aec2e3393"
+    },
+    "razorfen-kraul-landscape": {
+      "source": "razorfen-kraul-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for the TwichUI Adventure Center. Massive thorny bramble labyrinth and ochre sandstone earthcuts surrounding a primitive quilboar camp with rough timber and a small torch. Establish the place with two large, immediately readable shapes. Focal detail in the center-right and central third vertically for wide crop. Naturally quieter shadowed left for ivory game UI text overlaid at runtime. Antique-gold Warcraft-inspired craft aesthetic, cinematic material detail and grounded painted atmosphere. Full bleed, no characters, text, badges, logos, map overlay or borders.",
+      "date": "2026-12-13",
+      "generation_id": "82c4b792-6de9-40db-b2de-b75a9bd68a68"
+    },
+    "razorfen-downs-landscape": {
+      "source": "razorfen-downs-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for the TwichUI Adventure Center. Haunted thorn-filled burial warren, piled bone and rough quilboar stonework, pale fog and dark blue-violet necromantic light. Establish the place with two large, immediately readable shapes. Focal detail in the center-right and central third vertically for wide crop. Naturally quieter shadowed left for ivory game UI text overlaid at runtime. Antique-gold Warcraft-inspired craft aesthetic, cinematic material detail and grounded painted atmosphere. Full bleed, no characters, text, badges, logos, map overlay or borders.",
+      "date": "2026-12-13",
+      "generation_id": "43875462-791c-4aa7-98f2-813f764040f4"
+    },
+    "sunken-temple-landscape": {
+      "source": "sunken-temple-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for the TwichUI Adventure Center. Partially submerged ancient troll temple of Atal'Hakkar, mossy dark green stone chambers and serpent-idol masonry, green swamp mist and sunlight through a broken aperture. Establish the place with two large, immediately readable shapes. Focal detail in the center-right and central third vertically for wide crop. Naturally quieter shadowed left for ivory game UI text overlaid at runtime. Antique-gold Warcraft-inspired craft aesthetic, cinematic material detail and grounded painted atmosphere. Full bleed, no characters, text, badges, logos, map overlay or borders.",
+      "date": "2026-12-13",
+      "generation_id": "0500ed98-21b5-4af1-a915-737c75028b21"
+    },
+    "dire-maul-landscape": {
+      "source": "dire-maul-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for the TwichUI Adventure Center. Forgotten ruined elven amphitheater of Eldre'Thalas, pale carved columns and arches under dark ivy and tall old-growth greenery in Feralas. Establish the place with two large, immediately readable shapes. Focal detail in the center-right and central third vertically for wide crop. Naturally quieter shadowed left for ivory game UI text overlaid at runtime. Antique-gold Warcraft-inspired craft aesthetic, cinematic material detail and grounded painted atmosphere. Full bleed, no characters, text, badges, logos, map overlay or borders.",
+      "date": "2026-12-13",
+      "generation_id": "9a904963-462a-49c5-8438-2be1f0de92e2"
+    },
+    "stratholme-landscape": {
+      "source": "stratholme-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for the TwichUI Adventure Center. A scorched medieval walled city street in Stratholme, ruined gothic stone buildings and charred timber roofs opening toward a glow of ember-red fire under night smoke. Establish the place with two large, immediately readable shapes. Focal detail in the center-right and central third vertically for wide crop. Naturally quieter shadowed left for ivory game UI text overlaid at runtime. Antique-gold Warcraft-inspired craft aesthetic, cinematic material detail and grounded painted atmosphere. Full bleed, no characters, text, badges, logos, map overlay or borders.",
+      "date": "2026-12-13",
+      "generation_id": "0c1a8159-7490-43ef-a9d6-61df96945a46"
+    },
+    "blackrock-spire-landscape": {
+      "source": "blackrock-spire-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for TwichUI Adventure Center. The jagged black stone halls of Blackrock Spire with massive iron and basalt architecture, a lava-lit deep stair and chains above a dark chasm. Emphasis volcanic orc fortress. Strong readable terrain shapes at center-right and central half vertically. The left atmosphere is dark and quiet for runtime white text. Tactile aged bronze and stone lighting, Warcraft-inspired fantasy. Full bleed, no text, logos, characters, readout, map overlay or margins.",
+      "date": "2026-12-13",
+      "generation_id": "0c4047cc-7d28-4316-b2cf-ba8c1961c691"
+    },
+    "dalaran-ruins-landscape": {
+      "source": "dalaran-ruins-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for TwichUI Adventure Center. Ruined Dalaran in the Alterac highland, arcane purple energy shimmering around cracked violet stone towers, ruined masonry and foggy highland pines. Grounded architectural remains, not a flying intact city. Strong readable terrain shapes at center-right and central half vertically. The left atmosphere is dark and quiet for runtime white text. Tactile aged bronze and stone lighting, Warcraft-inspired fantasy. Full bleed, no text, logos, characters, readout, map overlay or margins.",
+      "date": "2026-12-13",
+      "generation_id": "e9707039-0aea-48ba-b426-385596220212"
+    },
+    "blackmaw-landscape": {
+      "source": "blackmaw-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for TwichUI Adventure Center. A threatening remote timber-and-stone stronghold set into a wooded highland, burned palisades, severe carved supports and distant torches. Keep specific boss imagery and heraldry out. Strong readable terrain shapes at center-right and central half vertically. The left atmosphere is dark and quiet for runtime white text. Tactile aged bronze and stone lighting, Warcraft-inspired fantasy. Full bleed, no text, logos, characters, readout, map overlay or margins.",
+      "date": "2026-12-13",
+      "generation_id": "94b4dc49-9f60-44d4-830c-2ee52f7ba483"
+    },
+    "barrow-landscape": {
+      "source": "barrow-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "High-resolution horizontal 3:2 original fantasy oil-painted environment banner for TwichUI Adventure Center. Deep subterranean kaldorei burial barrow of moonlit tomb slabs, earthy twisted roots and ferns, ghostly blue striations and a carved arch. Evocative of the Barrow Deeps, environment only. Strong readable terrain shapes at center-right and central half vertically. The left atmosphere is dark and quiet for runtime white text. Tactile aged bronze and stone lighting, Warcraft-inspired fantasy. Full bleed, no text, logos, characters, readout, map overlay or margins.",
+      "date": "2026-12-13",
+      "generation_id": "22fab7af-33b9-4fd9-99e4-c3797a6dac17"
+    },
+    "raid-gear": {
+      "source": "raid-gear-source.png",
+      "transparent_background": false,
+      "prompt": "Original high-resolution horizontal 3:2 fantasy oil-painted game UI illustration for the TwichUI Adventure Center Loot Index Raid Gear browse card. Close-up of a prestigious raid treasure cache with ornate aged bronze and dark steel pauldrons, royal purple gemstone and broad blade on velvet inside an opened carved chest. One strong silhouette at right center, quiet dark lower left for the runtime label. Espresso and walnut surroundings and restrained forge light. Full bleed, no dragons, letters or framing.",
+      "date": "2026-12-13",
+      "generation_id": "ebbe483a-c0bc-4c0d-a29f-9c1dac81524c"
+    },
+    "potential-upgrades": {
+      "source": "potential-upgrades-source.png",
+      "transparent_background": false,
+      "prompt": "Original high-resolution horizontal 3:2 fantasy oil-painted game UI illustration for the TwichUI Adventure Center Loot Index Potential Upgrades browse card. A plain iron gauntlet beside a gold-inlaid gauntlet with a rising sweep of faint emerald forge sparks. Right-center emphasis, dark lower left, rendered brass and metal, full bleed with no lettering or interface.",
+      "date": "2026-12-13",
+      "generation_id": "2769b94e-7a16-4af9-9637-18cb72475f8e"
+    },
+    "progression-landscape": {
+      "source": "progression-landscape-source.png",
+      "transparent_background": false,
+      "prompt": "Original high-resolution ultrawide progression landscape. A distant white-gold sun illuminates a stone archway along a rocky trail. Center horizontal travel landmarks to the right for a 4:1 crop, dark and quiet on the left behind text, antique-gold highlights, forest foothills and ancient ruins. No text or border.",
+      "date": "2026-12-13",
+      "generation_id": "4b6ba99f-7f40-4845-a710-7335443e9e90"
+    }
+  }
+}

@@ -13,11 +13,12 @@ local LAB = ROOT .. "../TwichUI_TestLab/"
 local WORKSHOP_FILES = { "Data.lua", "Materials.lua", "Queue.lua", "Known.lua", "Observe.lua", "Storage.lua", "Stock.lua", "History.lua", "Dist.lua", "History2.lua", "Prices.lua", "Opportunities.lua", "Vendor.lua", "Shopping.lua", "CraftPlanner.lua", "Strategy.lua", "Scan.lua", "Market.lua", "Valuation.lua", "Fees.lua", "Estimate.lua", "Session.lua" }
 
 -- the Lab's files in the .toc's order, so the test loads exactly what the game does
-local function LabFiles()
+local function LabFiles(companion)
   local list = {}
-  for line in io.lines(LAB .. "TwichUI_TestLab.toc") do
+  local prefix = companion and companion .. "/" or ""
+  for line in io.lines(LAB .. prefix .. (companion or "TwichUI_TestLab") .. ".toc") do
     line = line:gsub("\r", ""):gsub("%s+$", "")
-    if line ~= "" and not line:find("^#") then list[#list + 1] = (line:gsub("\\", "/")) end
+    if line ~= "" and not line:find("^#") then list[#list + 1] = prefix .. (line:gsub("\\", "/")) end
   end
   return list
 end
@@ -275,9 +276,13 @@ do
   Check(done.overruns[1].ms >= 49, "with its measured length")
   Check(done.worstSlice >= 0.050, "the worst slice includes the step that could not be cut short")
   Check(done.worstFrame >= 0.016 - 1e-9, "the worst frame is the frame time the game gave")
+  Check(done.worstFrameContext.previousCase == "yielding" and done.worstFrameContext.work < 0.016,
+      "whole-client intervals preserve the preceding Lab callback as separate evidence")
   Check(done.slices >= frames - 1)
   -- a yielding case's slice stays near the budget: no frame but the heavy one exceeds it by more than one step
   local report = TL.Report.Build(done)
+  Check(report:find("worst frame context: preceding Lab callback", 1, true) and report:find("whole-client interval", 1, true),
+      "the report distinguishes measured Lab work and the frame interval")
   Check(report:find("overruns (a resume ran longer than the slice and could not be interrupted): 1 in all, the 1 longest", 1, true), "the report says so")
   Check(report:find("heavy  %d+%.%d ms, one resume"), "and lists it")
   Check(report:find("by case: heavy 1 (worst 50 ms)", 1, true), "and counts it by case")
@@ -610,7 +615,8 @@ do
   local n = #done.results
   local noteLines = 0
   for _, r in ipairs(done.results) do noteLines = noteLines + #(r.notes or {}) end
-  Same(#lines, 5 + n + noteLines + 1, "five header lines, one line per case and per evidence note, one facts line")
+  Same(#lines, 5 + n + noteLines + 2, "five header lines, case evidence, frame context and facts")
+  Check(lines[6 + n + noteLines]:find("^worst frame context:"), lines[6 + n + noteLines])
   Check(lines[6]:find("^PASS    price%.unit%.round%-up  synthetic %d+%.%d ms$"), lines[6])
   local client = 0
   for i = 6, 5 + n + noteLines do
@@ -712,18 +718,59 @@ do
 end
 
 ---------------------------------------------------------------------------
--- 10. A static scan of the Lab's files: no consequential API, no hooks, no loading of data as code, no writes to the saved roots
+-- 10. Native evidence uses a bounded scratch variable owned by the Lab.
+---------------------------------------------------------------------------
+do
+  local t = Setup()
+  t.Load({ "Lab.lua", "Report.lua", "Live.lua" })
+  local c, live = t.c, t.TL.Live
+  c.time = function() return 1760000000 end
+  local before = DeepCopy(c.TwichUIDB)
+  local text = "TWICHUI-TESTLAB REPORT schema 1\nDéjà vu\n"
+  local hex = text:gsub(".", function(char) return ("%02x"):format(char:byte()) end)
+  c.TwichUITestLabEvidenceDB = { schema = 1, suite = "adventure", finishedAt = 1759999999, reportHex = hex }
+  live.Export({ cats = { "tracker-designer" } }, text)
+  local record = c.TwichUITestLabEvidenceDB
+  Same(record.schema, 2)
+  Same(record.reports[1].finishedAt, 1760000000)
+  Same(record.reports[1].suite, "tracker-designer")
+  Same((record.reports[1].reportHex:gsub("..", function(pair) return string.char(tonumber(pair, 16)) end)), text)
+  Same(record.reports[2].suite, "adventure", "legacy Adventure report survives the designer export")
+  Same(record.reports[2].finishedAt, 1759999999)
+  live.Export({ cats = { "adventure" } }, text)
+  record = c.TwichUITestLabEvidenceDB
+  Same(record.reports[1].suite, "adventure", "a newer report replaces only the same suite")
+  Same(record.reports[1].finishedAt, 1760000000)
+  Same(record.reports[2].suite, "tracker-designer")
+  Same(#record.reports, 2)
+  for _, suite in ipairs({ "tracker", "core", "workshop" }) do live.Export({ cats = { suite } }, text) end
+  record = c.TwichUITestLabEvidenceDB
+  Same(#record.reports, 4, "oldest distinct suite ages out of the bounded history")
+  Same(record.reports[4].suite, "adventure")
+  live.Export({ cats = { "other" } }, ("a"):rep(t.TL.Report.MAX_BYTES + 1))
+  Same(c.TwichUITestLabEvidenceDB, record, "oversize evidence keeps the last valid record")
+  local future = { schema = 3 }
+  c.TwichUITestLabEvidenceDB = future
+  live.Export({ cats = { "adventure" } }, text)
+  Same(c.TwichUITestLabEvidenceDB, future, "an older Lab preserves newer scratch data")
+  Check(DeepSame(c.TwichUIDB, before), "scratch export leaves the player's saved settings alone")
+end
+
+---------------------------------------------------------------------------
+-- A static scan of the Lab's files: no consequential API, no hooks, no loading of data as code, no writes to the player's saved roots
 ---------------------------------------------------------------------------
 do
   local files = {}
   local p = io.popen('find "' .. LAB .. '" -name "*.lua" | sort')
   for path in p:lines() do files[#files + 1] = path end
   p:close()
-  Check(#files == 25, "the scan found the Lab's files (" .. #files .. ")")
+  Check(#files > 0, "the scan found the Lab's files")
   -- every file the .toc loads is scanned, and nothing is loaded that is not
   local scanned = {}
   for _, path in ipairs(files) do scanned[path:sub(#LAB + 1)] = true end
-  for _, f in ipairs(LabFiles()) do Check(scanned[f], f .. " is in the scan"); scanned[f] = nil end
+  for _, manifest in ipairs({ LabFiles(), LabFiles("TwichUI_TestLabPassive") }) do
+    for _, f in ipairs(manifest) do Check(scanned[f], f .. " is in the scan"); scanned[f] = nil end
+  end
   for f in pairs(scanned) do error(f .. " is in the folder but not in the .toc") end
 
   local FORBIDDEN = {

@@ -5,8 +5,8 @@ local A = R.Adventure
 local UI = {}
 A.UI = UI
 
-UI.IVORY, UI.MUTED, UI.GOLD, UI.GREEN, UI.AMBER, UI.RED = { .97, .91, .78 }, { .68, .63, .54 }, { .86, .70, .40 }, { .63, .80, .47 }, { .96, .74, .30 }, { .86, .42, .36 }
-UI.STAR = [[Interface\Common\ReputationStar]]
+UI.IVORY, UI.MUTED, UI.GOLD, UI.GREEN, UI.AMBER, UI.RED = { .98, .92, .80 }, { .83, .77, .67 }, { .94, .77, .46 }, { .67, .84, .51 }, { .98, .75, .32 }, { .92, .49, .40 }
+UI.STAR = R.PATH .. [[media\adventure\emblem-wishlist.tga]]
 UI.GF = R.PATH .. [[media\groupfinder\]]
 UI.DONE = R.PATH .. [[media\guides\status-done-small]]
 UI.TODO = R.PATH .. [[media\guides\status-current-small]]
@@ -14,10 +14,12 @@ UI.FAILED = R.PATH .. [[media\guides\status-failed-small]]
 
 local function L() return R.Look end
 local function CL() return R.CraftLook end
+local raidArt = { [249] = "onyxia", [409] = "molten-core", [469] = "blackwing-lair", [533] = "naxxramas", [509] = "ahnqiraj",
+    [531] = "ahnqiraj", [3052] = "barrow-deeps", [2981] = "hyjal-summit" }
 function UI.Plain(v) return type(v) == "string" and v:gsub("|", "||") or v == nil and "" or tostring(v) end
 function UI.Text(parent, size, serif, color, wrap)
     local t = L().Text(parent, "body")
-    CL().Font(t, size or 13, true, serif and "serif" or nil)
+    CL().Font(t, size == 12 and 13 or size or 13, true, serif == true and "serif" or serif == "strong" and "strong" or "functional")
     t:SetTextColor(unpack(color or UI.IVORY)); t:SetJustifyH("LEFT"); t:SetJustifyV("MIDDLE"); t:SetWordWrap(wrap == true)
     return t
 end
@@ -56,7 +58,13 @@ function UI.Button(parent, label, x, y, width, height, action, kind)
     b:SetParent(parent)
     if x then b:SetPoint("TOPLEFT", x, -y) end
     b:SetHeight(height or 26)
-    if b.text then CL().Font(b.text, 13, true); b.text:SetWordWrap(false) end
+    if b.text then
+        CL().Font(b.text, 14, true, kind == "confirmation" and "strong" or "functional")
+        b.text:SetWordWrap(false)
+        -- FrameLook creates its own label region. Dynamic labels need to write to that region.
+        function b:SetText(value) self.text:SetText(value) end
+        function b:GetText() return self.text:GetText() end
+    end
     return b
 end
 function UI.Edit(parent, x, y, width, placeholder, changed, numeric, maxLetters)
@@ -114,14 +122,23 @@ function UI.Star(parent, size)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(UI.STAR)
     function b:Paint(on)
         self.on = on
-        if on then self.icon:SetTexCoord(0, .5, 0, .5); self.icon:SetVertexColor(1, .86, .4); self.icon:SetDesaturated(false)
-        else self.icon:SetTexCoord(0, .5, 0, .5); self.icon:SetVertexColor(.45, .42, .38); self.icon:SetDesaturated(true) end
+        if on then self.icon:SetVertexColor(1, 1, 1); self.icon:SetDesaturated(false)
+        else self.icon:SetVertexColor(.67, .55, .42); self.icon:SetDesaturated(true) end
+    end
+    function b:SetReference(id, expected)
+        self.item, self.expected = id, expected
+        local info = id and A.Items.Get(id, expected)
+        local mismatch = info and info.state == "mismatch"
+        self:SetEnabled(not mismatch or A.Loot.IsWished(id))
+        self:Paint(id ~= nil and A.Loot.IsWished(id))
     end
     b:SetScript("OnClick", function(self)
         if not self.item then return end
+        local info = A.Items.Get(self.item, self.expected)
+        if info.state == "mismatch" and not A.Loot.IsWished(self.item) then return end
         local ok, why = A.Loot.Toggle(self.item)
         if not ok and why then R.Print("%s", why) end
-        self:Paint(A.Loot.IsWished(self.item))
+        self:SetReference(self.item, self.expected)
     end)
     UI.Tip(b, function(self) return self.on and "On your wishlist" or "Add to wishlist" end,
         "One wishlist across the Loot Index, Group Finder, tracker and run summary. Private to you.")
@@ -138,9 +155,9 @@ function UI.ItemIcon(parent, size)
     b.rim = L().Solid(b, "BACKGROUND", { .3, .25, .2 }, 1); b.rim:SetAllPoints()
     b.count = UI.Text(b, 11, false, UI.IVORY); b.count:SetPoint("BOTTOMRIGHT", -1, 1); b.count:SetJustifyH("RIGHT")
     function b:SetItem(id, count, expected)
-        self.item = id
+        self.item, self.expected = id, expected
         local info = id and A.Items.Get(id, expected)
-        self.icon:SetTexture(info and info.icon or [[Interface\Icons\INV_Misc_QuestionMark]])
+        self.icon:SetTexture(info and info.state ~= "mismatch" and info.icon or [[Interface\Icons\INV_Misc_QuestionMark]])
         local q = info and A.Items.QUALITY[info.quality]
         if q then self.rim:SetColorTexture(q[1] * .8, q[2] * .8, q[3] * .8, 1) else self.rim:SetColorTexture(.3, .25, .2, 1) end
         self.count:SetText(count and count > 1 and tostring(count) or "")
@@ -148,15 +165,21 @@ function UI.ItemIcon(parent, size)
     b:SetScript("OnEnter", function(self)
         if not self.item or not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item) else GameTooltip:SetHyperlink("item:" .. self.item) end
+        local info = A.Items.Get(self.item, self.expected)
+        if info.state == "mismatch" then
+            GameTooltip:SetText(UI.Plain(self.expected), 1, .94, .80)
+            GameTooltip:AddLine(UI.Plain("Item " .. self.item .. " resolves to " .. info.name .. " in this client."), 1, .76, .36, true)
+            GameTooltip:AddLine("The catalog identity is unverified.", .85, .80, .70, true)
+        elseif GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item)
+        else GameTooltip:SetHyperlink("item:" .. self.item) end
         if self.extra then GameTooltip:AddLine(self.extra, .85, .80, .70, true) end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     b:SetScript("OnClick", function(self)
         if self.item and IsModifiedClick and IsModifiedClick("CHATLINK") then
-            local info = A.Items.Get(self.item)
-            if info and info.link and ChatEdit_InsertLink then ChatEdit_InsertLink(info.link) end
+            local info = A.Items.Get(self.item, self.expected)
+            if info and info.state == "ready" and info.link and ChatEdit_InsertLink then ChatEdit_InsertLink(info.link) end
         end
     end)
     return b
@@ -181,10 +204,13 @@ function UI.List(parent, x, y, width, height, spec)
     list.rows, list.data, list.offset = {}, {}, 0
     local visible = math.floor((height - 4) / spec.rowHeight)
     list.visible = visible
-    list.slider = CreateFrame("Slider", nil, list); list.slider:SetPoint("TOPRIGHT", -2, -4); list.slider:SetSize(6, height - 8)
+    list.slider = CreateFrame("Slider", nil, list); list.slider:SetPoint("TOPRIGHT", -2, -4); list.slider:SetSize(10, height - 8)
     list.slider:SetOrientation("VERTICAL"); list.slider:SetMinMaxValues(0, 0); list.slider:SetValueStep(1)
-    list.slider:SetThumbTexture(R.PATH .. [[media\style-v2\switch-thumb.tga]])
-    local thumb = list.slider:GetThumbTexture(); thumb:SetSize(5, 28); thumb:SetVertexColor(.72, .51, .28)
+    list.slider:SetThumbTexture(R.PATH .. [[media\style-v2\craft\slider-thumb.tga]])
+    local thumb = list.slider:GetThumbTexture()
+    thumb:SetSize(5, 24)
+    list.ScrollBar = list.slider
+    CL().ScrollRail(list)
     local painting = false
     list.slider:SetScript("OnValueChanged", function(_, value) if not painting then list.offset = math.floor(value + .5); list:Paint() end end)
     list:EnableMouseWheel(true)
@@ -209,18 +235,29 @@ function UI.List(parent, x, y, width, height, spec)
     end
     list.empty = UI.Text(list, 14, true, UI.MUTED, true); list.empty:SetPoint("CENTER", 0, 10); list.empty:SetSize(width - 60, 80)
     list.empty:SetJustifyH("CENTER")
-    function list:SetData(data, emptyText)
+    function list:SetData(data, emptyText, focus)
         self.data = data or {}
         self.offset = math.max(0, math.min(math.max(0, #self.data - visible), self.offset))
         self.emptyText = emptyText
+        self:ScrollTo(focus, true)
         self:Paint()
+    end
+    function list:SetVisibleRows(count)
+        visible = math.max(1, math.min(#self.rows, count))
+        self.visible = visible
+        self:SetHeight(visible * spec.rowHeight + 4)
+        self.slider:SetHeight(self:GetHeight() - 8)
+        self.offset = math.max(0, math.min(math.max(0, #self.data - visible), self.offset))
     end
     function list:Paint()
         painting = true
         local max = math.max(0, #self.data - visible)
-        self.slider:SetMinMaxValues(0, max); self.slider:SetValue(self.offset); self.slider:SetShown(max > 0)
+        self.slider:SetHeight(self:GetHeight() - 8)
+        self.slider:SetMinMaxValues(0, max); self.slider:SetValue(self.offset)
+        if self.materialRail then self.materialRail.Fit(#self.data * spec.rowHeight + 4)
+        else self.slider:SetShown(max > 0) end
         for i, row in ipairs(self.rows) do
-            local d = self.data[self.offset + i]
+            local d = i <= visible and self.data[self.offset + i] or nil
             row.data = d
             row:SetShown(d ~= nil)
             if d then
@@ -233,19 +270,23 @@ function UI.List(parent, x, y, width, height, spec)
         UI.Set(self.empty, self.emptyText or "Nothing to show.")
         painting = false
     end
-    function list:ScrollTo(index)
+    function list:ScrollTo(index, deferPaint)
         if index and (index <= self.offset or index > self.offset + visible) then
-            self.offset = math.max(0, math.min(math.max(0, #self.data - visible), index - 1)); self:Paint()
+            self.offset = math.max(0, math.min(math.max(0, #self.data - visible), index - 1))
+            if not deferPaint then self:Paint() end
         end
     end
     return list
 end
 
 ---------------------------------------------------------------------------
--- One shared pop-up menu: entries { text, checked?, radio?, disabled?, header?, action, secondary? }
+-- One shared pop-up menu: entries { text, icon?, checked?, disabled?, header?, action }
 ---------------------------------------------------------------------------
 local menu
-function UI.CloseMenu() if menu then menu:Hide() end end
+function UI.IsMenuShown(owner) return menu and menu.owner == owner and menu:IsShown() end
+function UI.CloseMenu(owner)
+    if menu and (owner == nil or owner == menu.owner) then menu:Hide() end
+end
 function UI.Menu(anchor, title, entries, width)
     width = width or 240
     if not menu then
@@ -253,13 +294,14 @@ function UI.Menu(anchor, title, entries, width)
         menu:SetFrameStrata("FULLSCREEN_DIALOG"); menu:EnableMouse(true); menu:SetClampedToScreen(true)
         CL().PanelFace(menu, "walnut")
         menu.title = UI.Text(menu, 15, true); menu.title:SetPoint("TOPLEFT", 12, -8)
-        menu.close = R.FrameLook.Close(menu, UI.CloseMenu); menu.close:SetPoint("TOPRIGHT", -6, -6); menu.close:SetSize(20, 20)
+        menu.close = R.FrameLook.Close(menu, function() UI.CloseMenu() end); menu.close:SetPoint("TOPRIGHT", -6, -6); menu.close:SetSize(20, 20)
         menu.scroll = CreateFrame("ScrollFrame", nil, menu, "UIPanelScrollFrameTemplate")
         menu.content = CreateFrame("Frame", nil, menu.scroll); menu.content:SetSize(100, 1); menu.scroll:SetScrollChild(menu.content)
         CL().ScrollRail(menu.scroll)
         menu.items = {}
     end
     local scale = anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    menu.owner = anchor
     menu:SetScale(scale)
     local rowH, n = 24, #entries
     local height = math.min(36 + n * rowH + 10, 420)
@@ -273,7 +315,7 @@ function UI.Menu(anchor, title, entries, width)
             b = CreateFrame("Button", nil, menu.content)
             b.hover = L().Solid(b, "BACKGROUND", { .27, .22, .15 }, .55); b.hover:SetAllPoints(); b.hover:Hide()
             b.text = UI.Text(b, 13); b.text:SetPoint("LEFT", 24, 0); b.text:SetPoint("RIGHT", -4, 0)
-            b.mark = b:CreateTexture(nil, "OVERLAY"); b.mark:SetSize(14, 14); b.mark:SetPoint("LEFT", 5, 0); b.mark:SetTexture(R.PATH .. [[media\loot\check-small]])
+            b.mark = b:CreateTexture(nil, "OVERLAY"); b.mark:SetSize(14, 14); b.mark:SetPoint("LEFT", 5, 0)
             b:SetScript("OnEnter", function(self) if self:IsEnabled() then self.hover:Show() end end)
             b:SetScript("OnLeave", function(self) self.hover:Hide() end)
             b:SetScript("OnClick", function(self) local en = self.entry; if en and en.action then en.action(); if not en.keep then UI.CloseMenu() end end end)
@@ -284,10 +326,12 @@ function UI.Menu(anchor, title, entries, width)
         b:SetEnabled(not e.disabled and not e.header); b:Show()
         UI.Set(b.text, e.text)
         b.text:SetTextColor(unpack(e.header and UI.GOLD or e.disabled and UI.MUTED or UI.IVORY))
-        b.mark:SetShown(e.checked == true)
+        b.mark:SetTexture(e.icon or R.PATH .. [[media\loot\check-small]])
+        b.mark:SetShown(e.icon ~= nil or e.checked == true)
     end
     for i = n + 1, #menu.items do menu.items[i]:Hide() end
     menu.content:SetHeight(math.max(1, n * rowH))
+    if menu.scroll.materialRail then menu.scroll.materialRail.Fit(n * rowH) end
     menu.scroll:SetVerticalScroll(0)
     menu:Show()
     return menu
@@ -299,7 +343,7 @@ function UI.Dropdown(parent, x, y, width, getLabel, getEntries, title)
     b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 10, 0); b.text:SetPoint("RIGHT", -24, 0); b.text:SetJustifyH("LEFT")
     b:SetScript("OnClick", function(self)
         if menu and menu:IsShown() and menu.owner == self then UI.CloseMenu(); return end
-        UI.Menu(self, title, getEntries(), math.max(width, 220)); menu.owner = self
+        UI.Menu(self, title, getEntries(), math.max(width, 220))
     end)
     function b:Refresh() self.text:SetText(UI.Plain(getLabel())) end
     b:Refresh()   -- a label from the start (a fixed one such as "New profile" is never refreshed by a page)
@@ -328,12 +372,30 @@ function UI.Ago(t)
 end
 function UI.Date(t) return type(t) == "number" and date("%d %b %Y", t) or "—" end
 
--- Instance artwork: the Group Finder's packaged doorway paintings; raids and unknown places use the place markers.
+-- Standalone Group Finder keeps its medallions. Adventure Center uses a border-free square
+-- thumbnail and one frame, regardless of which sheet the illustration came from.
 function UI.Art(inst, size)
-    local suffix = size and (size <= 32 and "-tiny" or size <= 64 and "-small" or "") or ""
-    if inst and inst.art then return UI.GF .. inst.art .. suffix end
-    if inst and inst.kind == "raid" then return R.PATH .. [[media\textures\place-raid]] end
-    return UI.GF .. "dungeon-entrance" .. suffix
+    if type(inst) == "string" then return UI.Emblem(inst, size) end
+    local name = inst and (inst.art or raidArt[inst.id]) or "dungeon-entrance"
+    return UI.ADV .. "thumb-" .. name .. ".tga"
+end
+function UI.FrameInstanceIcon(texture, show)
+    if not texture.instanceRim and show then
+        local rim = {}
+        local root = texture:GetParent()
+        for i = 1, 4 do rim[i] = L().Solid(root, "OVERLAY", { .66, .46, .25 }, .94) end
+        rim[1]:SetPoint("TOPLEFT", texture); rim[1]:SetPoint("TOPRIGHT", texture); rim[1]:SetHeight(1)
+        rim[2]:SetPoint("BOTTOMLEFT", texture); rim[2]:SetPoint("BOTTOMRIGHT", texture); rim[2]:SetHeight(1)
+        rim[3]:SetPoint("TOPLEFT", texture); rim[3]:SetPoint("BOTTOMLEFT", texture); rim[3]:SetWidth(1)
+        rim[4]:SetPoint("TOPRIGHT", texture); rim[4]:SetPoint("BOTTOMRIGHT", texture); rim[4]:SetWidth(1)
+        texture.instanceRim = rim
+    end
+    for _, edge in ipairs(texture.instanceRim or {}) do edge:SetShown(show) end
+end
+function UI.SetInstanceIcon(texture, inst)
+    texture:SetTexture(UI.Art(inst))
+    texture:SetTexCoord(0, 1, 0, 1)
+    UI.FrameInstanceIcon(texture, true)
 end
 
 -- Stars as text plus icons: "4/5" is always written beside them.
@@ -344,7 +406,7 @@ function UI.Stars(parent, size, onClick)
     for i = 1, 5 do
         local s = CreateFrame("Button", nil, f)
         s:SetSize(size, size); s:SetPoint("LEFT", (i - 1) * size, 0)
-        s.icon = s:CreateTexture(nil, "ARTWORK"); s.icon:SetAllPoints(); s.icon:SetTexture(UI.STAR); s.icon:SetTexCoord(0, .5, 0, .5)
+        s.icon = s:CreateTexture(nil, "ARTWORK"); s.icon:SetAllPoints(); s.icon:SetTexture(UI.STAR)
         s:SetScript("OnClick", function() if onClick then onClick(i) end end)
         s:EnableMouse(onClick ~= nil)
         f.stars[i] = s
@@ -367,18 +429,97 @@ end
 UI.SPACE = 14   -- section padding, from docs/settings-design-system.md
 UI.ADV = R.PATH .. [[media\adventure\]]
 
+local emblems = {
+    overview = "wayfinder", groupFinder = "company", journal = "journal", loot = "treasure",
+    readiness = "readiness", players = "traveler", history = "hourglass", tracker = "hourglass",
+    progression = "milestone", reputation = "pennant", quests = "scroll", supplies = "treasure",
+    wishlist = "wishlist",
+}
+function UI.Emblem(key, size)
+    local name = emblems[key]
+    if name then return UI.ADV .. "emblem-" .. name .. (size and size <= 24 and "-small" or "") .. ".tga" end
+end
+function UI.Scene(key) return UI.ADV .. "scene-" .. key .. ".tga" end
+local factionScenes = { [749] = "hydraxian", [529] = "argent", [59] = "thorium", [609] = "cenarion",
+    [576] = "timbermaw", [910] = "brood", [270] = "zandalar", [2819] = "watchers", [2765] = "hyjal", [2747] = "barkskin" }
+function UI.FactionArt(id) return UI.Scene(factionScenes[id] or "reputation") end
+
+-- Resolve the native portrait only after the Journal name agrees with the encounter. An ID from
+-- DungeonEncounter is not necessarily an ID in JournalEncounter.
+local function EncounterDisplay(boss, inst)
+    if not (type(boss) == "table" and EJ_GetCreatureInfo) then return end
+    if boss.displayInfo then return boss.displayInfo end
+    if boss.displayChecked then return end
+    boss.displayChecked = true
+    local expected = A.Content.Normalize(boss.name)
+    local id = boss.referenceEncounter
+    if id and EJ_GetEncounterInfo then
+        local ok, name = pcall(EJ_GetEncounterInfo, id)
+        if not ok or A.Content.Normalize(A.Ids.Plain(name)) ~= expected then id = nil end
+    else id = nil end
+    if not id and inst and C_EncounterJournal and C_EncounterJournal.GetInstanceForGameMap and EJ_GetEncounterInfoByIndex then
+        local ok, journal = pcall(C_EncounterJournal.GetInstanceForGameMap, inst.instance)
+        journal = ok and A.Ids.Plain(journal)
+        if type(journal) == "number" and journal > 0 then
+            for i = 1, 40 do
+                local got, name, _, encounter = pcall(EJ_GetEncounterInfoByIndex, i, journal)
+                name = got and A.Ids.Plain(name)
+                if type(name) ~= "string" then break end
+                if A.Content.Normalize(name) == expected then id = A.Ids.Plain(encounter); break end
+            end
+        end
+    end
+    if type(id) == "number" then
+        local ok, _, _, _, display = pcall(EJ_GetCreatureInfo, 1, id)
+        display = ok and A.Ids.Plain(display)
+        if type(display) == "number" and display > 0 then boss.displayInfo = display end
+    end
+    return boss.displayInfo
+end
+
+function UI.EncounterPortrait(texture, boss, inst)
+    texture:SetTexCoord(0, 1, 0, 1)
+    texture.encounterMember = nil
+    local known
+    if inst and A.Reference.portraits then
+        local byName = A.Reference.portraits[inst.id]
+        local name = type(boss) == "table" and boss.name or boss
+        known = byName and byName[A.Content.Normalize(name)]
+        if known and type(boss) == "table" and boss.npc and boss.npc ~= (known[5] or known[2]) then
+            known = nil
+        end
+    end
+    -- The first Journal creature for a group can differ from the verified representative.
+    local member = known and known[4]
+    local display = member and known[1] or EncounterDisplay(boss, inst) or (known and known[1])
+    if display and SetPortraitTextureFromCreatureDisplayID then
+        local ok, accepted = pcall(SetPortraitTextureFromCreatureDisplayID, texture, display)
+        if ok and accepted ~= false then
+            texture.encounterMember = member
+            return "client"
+        end
+    end
+    texture:SetTexture(UI.Emblem("journal"))
+    return "placeholder"
+end
+
 function UI.Icon(texture, id, size)
-    if R.Icons and R.Icons.Apply then R.Icons.Apply(texture, id, size) end
+    local path = UI.Emblem(id, size)
+    if path then
+        texture:SetTexture(path); texture:SetTexCoord(0, 1, 0, 1)
+    elseif R.Icons and R.Icons.Apply then
+        R.Icons.Apply(texture, id, size)
+    end
     return texture
 end
 
 -- A section card: walnut face, a painted icon and a Spectral heading, an optional quiet action at the right.
 -- card.body is where content goes (inset by the header). card:SetTitle(text), card.action (a button, if given).
-function UI.Card(parent, title, icon, actionLabel, action)
-    local c = UI.Panel(parent, "walnut")
-    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(22, 22); c.icon:SetPoint("TOPLEFT", 12, -10)
-    if icon then UI.Icon(c.icon, icon, 22) else c.icon:Hide() end
-    c.title = UI.Text(c, 17, true); c.title:SetPoint("TOPLEFT", icon and 40 or 14, -11); c.title:SetPoint("RIGHT", -12, 0)
+function UI.Card(parent, title, icon, actionLabel, action, raised)
+    local c = UI.Panel(parent, raised and "chestnut" or "walnut")
+    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(26, 26); c.icon:SetPoint("TOPLEFT", 11, -7)
+    if icon then UI.Icon(c.icon, icon, 26) else c.icon:Hide() end
+    c.title = UI.Text(c, raised and 20 or 18, true); c.title:SetPoint("TOPLEFT", icon and 42 or 14, -9); c.title:SetPoint("RIGHT", -12, 0)
     UI.Set(c.title, title or "")
     if actionLabel then
         c.action = UI.Button(c, actionLabel, nil, nil, 104, 24, action)
@@ -392,29 +533,46 @@ function UI.Card(parent, title, icon, actionLabel, action)
     return c
 end
 
--- Wide painted banner of an instance (media/adventure, tools/make_adventure_art.py). band = true shows the middle strip.
+-- Dedicated landscapes only. Instances without one use the shared waygate scene.
+local dedicated = {
+    ["ragefire-chasm"] = true, deadmines = true, ["wailing-caverns"] = true, ["shadowfang-keep"] = true,
+    ["blackfathom-deeps"] = true, ["blackrock-depths"] = true, scholomance = true, onyxia = true,
+    gnomeregan = true, uldaman = true,
+    ["zul-farrak"] = true, stockade = true, ["scarlet-monastery"] = true, ["ancient-zul-gurub"] = true,
+    ["molten-core"] = true, ["blackwing-lair"] = true, naxxramas = true, ahnqiraj = true,
+    ["hall-of-thanes"] = true, ["ruins-of-lordaeron"] = true, ["drowned-city"] = true, ["kroldok-stronghold"] = true,
+    ["shapers-terrace"] = true, ["barrow-deeps"] = true, ["hyjal-summit"] = true, ["alcaz-prison"] = true,
+    ["razorfen-kraul"] = true, ["razorfen-downs"] = true, maraudon = true, ["sunken-temple"] = true,
+    ["dire-maul"] = true, stratholme = true, ["city-of-dalaran"] = true, ["blackmaw-hold"] = true,
+    ["excavation-site-wetlands"] = true,
+    ["lower-blackrock-spire"] = "blackrock-spire", ["upper-blackrock-spire"] = "blackrock-spire",
+}
 function UI.BannerPath(inst)
-    if inst and inst.art then return UI.ADV .. "banner-" .. inst.art end
-    if inst and inst.kind == "raid" then return UI.ADV .. "banner-raid" end
-    return UI.ADV .. "banner-dungeon-entrance"
+    local art = inst and (inst.art or raidArt[inst.id])
+    local scene = dedicated[art]
+    return UI.ADV .. "banner-" .. (type(scene) == "string" and scene or scene and art or "waygate")
 end
 -- The texture is always cropped to its own proportions (never stretched): wider frames show a band around `focus`
 -- (0 top .. 1 bottom of the 2:1 painting), narrower ones a centred slice.
 function UI.Banner(parent)
     local t = parent:CreateTexture(nil, "ARTWORK", nil, 1)
-    function t:SetInstance(inst, focus)
-        self:SetTexture(UI.BannerPath(inst))
+    function t:SetPainting(path, naturalAspect, focus, horizontalFocus)
+        self:SetTexture(path)
         local w, h = self:GetWidth(), self:GetHeight()
         if not (w and h and w > 0 and h > 0) then self:SetTexCoord(0, 1, 0, 1); return end
         local aspect = w / h
-        if aspect >= 2 then
-            local fy = 2 / aspect
+        if aspect >= naturalAspect then
+            local fy = naturalAspect / aspect
             local top = math.max(0, math.min(1 - fy, (focus or .5) - fy / 2))
             self:SetTexCoord(0, 1, top, top + fy)
         else
-            local fx = aspect / 2
-            self:SetTexCoord(.5 - fx / 2, .5 + fx / 2, 0, 1)
+            local fx = aspect / naturalAspect
+            local left = math.max(0, math.min(1 - fx, (horizontalFocus or .5) - fx / 2))
+            self:SetTexCoord(left, left + fx, 0, 1)
         end
+    end
+    function t:SetInstance(inst, focus)
+        self:SetPainting(UI.BannerPath(inst), 2, focus, .60)
     end
     return t
 end
@@ -453,21 +611,70 @@ function UI.ChipRow(parent, onClear)
     return r
 end
 
--- A progress bar: dark recess, bronze fill; status is always also written in words by the caller.
 function UI.Progress(parent, width, height)
-    local p = CreateFrame("Frame", nil, parent); p:SetSize(width, height or 8)
-    p.track = L().Solid(p, "BACKGROUND", { .08, .06, .045 }, .95); p.track:SetAllPoints()
-    p.edge = L().Solid(p, "BORDER", { .43, .33, .23 }, .6); p.edge:SetPoint("BOTTOMLEFT"); p.edge:SetPoint("BOTTOMRIGHT"); p.edge:SetHeight(1)
-    p.fill = L().Solid(p, "ARTWORK", UI.GOLD, 1); p.fill:SetPoint("TOPLEFT"); p.fill:SetPoint("BOTTOMLEFT")
-    p.shine = L().Solid(p, "OVERLAY", { 1, .95, .8 }, .12); p.shine:SetPoint("TOPLEFT", p.fill); p.shine:SetPoint("TOPRIGHT", p.fill); p.shine:SetHeight(math.max(1, (height or 8) / 3))
-    function p:SetValue(v, color)
-        v = math.max(0, math.min(1, v or 0))
-        self.fill:SetWidth(math.max(.01, self:GetWidth() * v)); self.fill:SetShown(v > 0); self.shine:SetShown(v > 0)
-        local c = color or UI.GOLD
-        self.fill:SetColorTexture(c[1] * .85, c[2] * .85, c[3] * .85, 1)
+    return CL().Progress(parent, width, height or 8)
+end
+
+-- Each atlas cell holds one percent of the ring. The position math also lives
+-- in make_adventure_art.py so the pieces meet at their original pixel positions.
+function UI.ReadinessDial(parent, size)
+    local dial = CreateFrame("Frame", nil, parent)
+    dial:SetSize(size, size)
+    local scale = size / 256
+    local track = dial:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints(); track:SetTexture(UI.ADV .. "readiness-dial-track.tga")
+    local bezel = dial:CreateTexture(nil, "ARTWORK", nil, 3)
+    bezel:SetAllPoints(); bezel:SetTexture(UI.ADV .. "readiness-dial-bezel.tga")
+    local parts = {}
+    for i = 0, 99 do
+        local radians = (i + .5) * math.pi / 50
+        local x = math.floor(128 + 84 * math.sin(radians) + .5) - 18
+        local y = math.floor(128 - 84 * math.cos(radians) + .5) - 18
+        local u, v = (i % 10) * 40 + 2, math.floor(i / 10) * 40 + 2
+        local part = dial:CreateTexture(nil, "ARTWORK", nil, 1)
+        part:SetTexture(UI.ADV .. "readiness-dial-fill.tga")
+        part:SetTexCoord(u / 512, (u + 36) / 512, v / 512, (v + 36) / 512)
+        part:SetSize(36 * scale, 36 * scale)
+        part:SetPoint("TOPLEFT", x * scale, -y * scale)
+        part:Hide()
+        parts[i + 1] = part
     end
-    p:SetValue(0)
-    return p
+    dial.percent = UI.Text(dial, math.floor(size * .25), true)
+    dial.percent:SetPoint("CENTER"); dial.percent:SetJustifyH("CENTER"); dial.percent:SetJustifyV("MIDDLE")
+    function dial:SetScore(percent, tone)
+        local count = math.max(0, math.min(100, math.floor((percent or 0) + .5)))
+        if self.count == count and self.tone == tone and self.reported == (percent ~= nil) then return end
+        self.count, self.tone, self.reported = count, tone, percent ~= nil
+        for i, part in ipairs(parts) do
+            part:SetShown(i <= count)
+            if i <= count then part:SetVertexColor(unpack(tone or UI.GOLD)) end
+        end
+        self.percent:SetText(percent and (count .. "%") or "—")
+        self.percent:SetWidth(math.ceil(self.percent:GetUnboundedStringWidth()) + 2)
+        self.percent:SetHeight(0)
+        self.percent:SetHeight(math.ceil(self.percent:GetStringHeight()) + 2)
+    end
+    return dial
+end
+
+-- Evaluation scores the readable checks. Only show an overall score once every required check is readable.
+function UI.ReadinessState(e)
+    local unknown = e.unknownRequired or 0
+    if not e.percent then return unknown > 0 and "Checks unavailable" or "Nothing required", UI.MUTED end
+    local percent = unknown == 0 and e.percent or nil
+    if e.met < e.required - unknown then return "Preparation needed", UI.AMBER, percent end
+    if unknown > 0 then return "Checks pending", UI.AMBER end
+    return "Ready", UI.GREEN, percent
+end
+
+function UI.CharacterPortrait(texture, who)
+    texture:SetTexCoord(0, 1, 0, 1)
+    if SetPortraitTexture and pcall(SetPortraitTexture, texture, "player", true) then
+        texture.portraitSource = "player"
+    else
+        texture:SetTexture(UI.ClassBadge(who.class) or UI.Emblem("players"))
+        texture.portraitSource = "class"
+    end
 end
 
 -- A designed empty state: painted icon, a heading, one or two sentences and the action that fills it.
@@ -512,5 +719,8 @@ function UI.Fact(parent, label, width)
 end
 
 -- Provenance words used everywhere (status is never colour alone).
-UI.PROVENANCE = { forever = "Verified on Forever", observed = "Seen in your game", inherited = "Classic reference, unverified" }
-UI.PROVENANCE_SHORT = { forever = "Forever", observed = "Seen", inherited = "Reference" }
+UI.PROVENANCE = { forever = "Verified on Forever", observed = "Seen in your game", communityobserved = "Recorded by Forever players", inherited = "Classic reference, unverified",
+    historicalobserved = "Recorded in an earlier Forever build", foreverbeta = "Forever beta reference, unverified on live" }
+UI.PROVENANCE_SHORT = { forever = "Forever", observed = "Seen", communityobserved = "Player records",
+    historicalobserved = "Earlier records", inherited = "Classic reference",
+    foreverreference = "Forever reference", foreverbeta = "Beta reference" }

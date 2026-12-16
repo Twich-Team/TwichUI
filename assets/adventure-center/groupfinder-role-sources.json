@@ -1,0 +1,27 @@
+{
+  "method": "Built-in image_gen.imagegen",
+  "date": "2026-12-13",
+  "sources": {
+    "tank": {
+      "source": "groupfinder-role-tank-source.png",
+      "runtime": "!!!TwichUI/media/groupfinder/role-tank.tga",
+      "generation_id": "2e7332d6-9501-4874-81dc-58036b22953f",
+      "transparent_background": true,
+      "prompt": "One genuine rendered high-resolution fantasy RPG game UI inventory icon with transparent alpha. A front-facing deep cobalt blue broad kite shield with restrained silver steel beveled rim, gold micro accents, and broad polished silver center ridge. Strong classic tank silhouette. Large simple raised surfaces clearly readable at 20-pixel game size. Three-quarter realism subtly from above, symmetric overall, warm highlights against sapphire enamel. Painted and rendered original design, Warcraft-inspired but no replica, TwichUI style. Exactly one centered symbol, 8% clear space around all sides, no background, no pedestal, no square border, no labels, no text or watermark."
+    },
+    "healer": {
+      "source": "groupfinder-role-healer-source.png",
+      "runtime": "!!!TwichUI/media/groupfinder/role-healer.tga",
+      "generation_id": "363c364e-09d1-4f22-b6d9-e26110bc2f79",
+      "transparent_background": true,
+      "prompt": "One genuine rendered high-resolution fantasy RPG UI icon with transparent alpha. One unmistakable broad equal-arm healer plus cross of bright jade green enamel with gold-brass bevels, a warmer yellow-green highlight and rich emerald shadow. All four blunt symmetrical arms thick and immediately readable at 20-pixel game size. Painted dimensional metal, Warcraft-inspired original TwichUI style. Exactly one centered symbol, 8% clear space around all sides, no background, no black disc, no logo, no border, no pedestal, no labels, no watermark."
+    },
+    "damage": {
+      "source": "groupfinder-role-damage-source.png",
+      "runtime": "!!!TwichUI/media/groupfinder/role-damage.tga",
+      "generation_id": "efafd7be-c8c8-4783-afa0-a31010e88cb6",
+      "transparent_background": true,
+      "prompt": "One genuine rendered high-resolution fantasy RPG UI icon with transparent alpha. Two crossed imposing short broad steel swords, simple diagonal X silhouette, bright warm ivory cutting edges, red enamel guards and warm gold highlights. Balanced front-facing composition, intimate painted dimensional metal, original Warcraft-inspired TwichUI style. Design remains recognizable at 20 pixels. Exactly one centered crossed-swords symbol, 8% empty space around all sides. No backing shape or square border, no particles, no text, no watermark."
+    }
+  }
+}

@@ -1,0 +1,794 @@
+[
+  {
+    "source": "floor-1030011.png",
+    "source_sha256": "2a613ab9f00774279cc3ead971c8a62e72b9510cfed6a4dd8bf8d9c6aba4274a",
+    "painting": "shapers-terrace-source.png",
+    "painting_sha256": "834d680a63201d8187598052e3abbe0c87983143ecf6407f2b049dc2b8af1a80",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "shapers-terrace.tga",
+    "runtime_sha256": "16e437d9d92175f797f5e6b2b67f626416bc4286b5ff021bf06f8422bb4debf6",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      0,
+      25,
+      1002,
+      668
+    ],
+    "coverage": 0.66129,
+    "water_coverage": 0.00685,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1029941.png",
+    "source_sha256": "32467ce7a0ccbee446003cb8fd3d8890cdb0825be6dc0f46ed1b2a26a47967bf",
+    "painting": "alcaz-upper-prison-source.png",
+    "painting_sha256": "01d53c667af44a41f5c0ef68535eaf7f96810a4f3d7e426687281940a92b9f8d",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "alcaz-upper-prison.tga",
+    "runtime_sha256": "3eefc5c2a3728f6225623b98f7d7c4861f194d3f15cf2e069f5242bbcc0c1cc0",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      98,
+      0,
+      787,
+      609
+    ],
+    "coverage": 0.16501,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1029942.png",
+    "source_sha256": "13efaec340ecf06ff02b47ee043361c8cee6cb0ff21d805ba26fa87373436e22",
+    "painting": "alcaz-maximum-security-source.png",
+    "painting_sha256": "885610b66ad3e9d008f189aec954101ddd2129755fcf5531e00891d55a6bcd76",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "alcaz-maximum-security.tga",
+    "runtime_sha256": "02a7b27aed1ddcecb180bdd3568d1ed40f73078eb552e5162ae64c6edc31faa5",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      92,
+      152,
+      770,
+      576
+    ],
+    "coverage": 0.119,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1002297.png",
+    "source_sha256": "d57825419954188a3bc3b16920c3e8953b8528089c8408b24107f8e25d09e588",
+    "painting": "upper-blackrock-stadium-source.png",
+    "painting_sha256": "8d392a702a10eb4990da0dd88e852dbe27bf6bef70dd6089ba16dee946ef3f39",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "upper-blackrock-stadium.tga",
+    "runtime_sha256": "441b16b9cc99e5e9a73b627e5e3b1ca16c4c034dcd8fdcbbc0b849bc22c00080",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      282,
+      0,
+      669,
+      369
+    ],
+    "coverage": 0.08701,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1002296.png",
+    "source_sha256": "c460e55273f346842ebe1e621e14d9c7cea5585ff0ca444679927805f2ad44d1",
+    "painting": "upper-hall-of-binding-source.png",
+    "painting_sha256": "fde7119779b2a51ba22ecaaebe740fcfedf6771add175c5bfbac924d671c457c",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "upper-hall-of-binding.tga",
+    "runtime_sha256": "5c6d0043c679ccd036cd154688f92d64b38ce5c1b50c2c8c8c142efbf36f5cc2",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      270,
+      145,
+      398,
+      345
+    ],
+    "coverage": 0.02041,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1002295.png",
+    "source_sha256": "df2a0f506066e210be34148cd587fe0bf99a1dae6b2da5568df6461a1aff93ac",
+    "painting": "upper-dragonspire-hall-source.png",
+    "painting_sha256": "12ebc0ef1bf1dec4829791fc28fb947836ddd658fa2a54cdee1de074c286f338",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "upper-dragonspire-hall.tga",
+    "runtime_sha256": "067169ebb6e106fafcde84c4cd7c00ff21a31d66af2878290f09afe96e20e485",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      292,
+      74,
+      422,
+      221
+    ],
+    "coverage": 0.01574,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1030391.png",
+    "source_sha256": "6ac0ff9bea9a32a7eaaccb57d3a135909c05b07da5410361cd02d67a1a166a2e",
+    "painting": "kroldok-stronghold-source.png",
+    "painting_sha256": "dd37a91896217f94538f49616ecb2aedd791de226ecf5e12415648949d624909",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "kroldok-stronghold.tga",
+    "runtime_sha256": "957356302d5e5eebc37f2d63ec7fc6577dedb222629cc6eedc2e908015bc516e",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      151,
+      51,
+      788,
+      650
+    ],
+    "coverage": 0.33368,
+    "water_coverage": 0.00077,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-242.png",
+    "source_sha256": "68a0cf2852c1541c8c555daa325df5a7d319fc23509faf306b1714bdb7358b74",
+    "painting": "blackrock-detention-block-source.png",
+    "painting_sha256": "e428f890b5b714d1fa6149fbbe608ef5fd75cbd0da862c0997516bc0e6d7b59d",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "blackrock-detention-block.tga",
+    "runtime_sha256": "097700e37e5faed81df67f5712c5cbea42871d19cea5fb71e4df31ca4ba88faa",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      183,
+      238,
+      593,
+      661
+    ],
+    "coverage": 0.08545,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-243.png",
+    "source_sha256": "a40dc58f92d82d77e67cebd6f0a52e142c1d6d9f8aced877415e05db720777d3",
+    "painting": "blackrock-shadowforge-city-source.png",
+    "painting_sha256": "f0f61087b0b4dff6e32fe063162c9924a1586b719cbadb315f0befcf6a3dfcfd",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "blackrock-shadowforge-city.tga",
+    "runtime_sha256": "44d91b3fe28193a644c6469fd712ca49e5431ac2b9dee545bca7ec0ecbdca8a7",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      337,
+      9,
+      944,
+      656
+    ],
+    "coverage": 0.21587,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "71427-reference.png",
+    "source_sha256": "77873db0f52e008af8a72036f8324327484e6048d0abde5448c71f3e2619eb95",
+    "painting": "wailing-caverns-source.png",
+    "painting_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "wailing-caverns.tga",
+    "runtime_sha256": "e177490e4bcce635ad88d3129b1e126c72bd73df0e47a1f1e62db423d6436b55",
+    "canvas": [
+      1841,
+      1177
+    ],
+    "texture": [
+      2048,
+      2048
+    ],
+    "footprint": [
+      12,
+      12,
+      1829,
+      1165
+    ],
+    "coverage": 0.39399,
+    "water_coverage": 0.0307,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-317.png",
+    "source_sha256": "c66724f162c34343724d96b68f92705a96a725fdd75a533996f9706def2018c5",
+    "painting": "stratholme-crusaders-square-source.png",
+    "painting_sha256": "e6e8e3594d9119b60771572b33baa7718fdf4d145006ca4f83be26512e4b2365",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "stratholme-crusaders-square.tga",
+    "runtime_sha256": "486710f461e36fec94ce12db0d3cbce50de689aed2d8e8a19a3a39542969237b",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      23,
+      14,
+      935,
+      606
+    ],
+    "coverage": 0.31489,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-318.png",
+    "source_sha256": "81dbf717d7fb4645d7943739dcc035cf2e992abdba99e73fa42f5da1536486d1",
+    "painting": "stratholme-gauntlet-source.png",
+    "painting_sha256": "8afaf313761c94427cc1fc2d6ced56c28ee7a9af4927c3e204aadbf5bf731457",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "stratholme-gauntlet.tga",
+    "runtime_sha256": "e68a08c9ad89fda0d447589a39dc2aeff70846689f86ba249cb21d5f035b2ec6",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      312,
+      20,
+      837,
+      610
+    ],
+    "coverage": 0.19183,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-302.png",
+    "source_sha256": "37846c988fc623dc8963bcfd3f813a517adc83ef74e663609bffa30062a6ce8d",
+    "painting": "scarlet-graveyard-source.png",
+    "painting_sha256": "3c3358bd2bbff34d2c850a77a9b9a79f01e9d2e90efd1971d3285488110b5e60",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "scarlet-graveyard.tga",
+    "runtime_sha256": "ca3779274806e26395190fefeebcae061a143923199c9d51c2ac406e73373a6f",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      48,
+      0,
+      955,
+      668
+    ],
+    "coverage": 0.20382,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-303.png",
+    "source_sha256": "426f2b1edf47c1bf3989e97d0f75e86b81f87f7436b56ccd63bec559965a3cd7",
+    "painting": "scarlet-library-source.png",
+    "painting_sha256": "baa7188899a77e4460bd0d761e3be65b77d3456a5a0122bf10996f324ef47fd3",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "scarlet-library.tga",
+    "runtime_sha256": "fb3f366fb1dd3580708a589c231687c0d524ea2aba5cb09a99e57e47d499c0d5",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      123,
+      75,
+      907,
+      614
+    ],
+    "coverage": 0.22298,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-304.png",
+    "source_sha256": "b9a49c95169b196c015c3f700003bcb170985997d624598ac9146c44ed52513c",
+    "painting": "scarlet-armory-source.png",
+    "painting_sha256": "995a061a8b1c5336d6195fb1b6f7ddd7ca3d9c998b455058d5b09113b097dedc",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "scarlet-armory.tga",
+    "runtime_sha256": "122cb46cbbac062c5ba84e97c02d653dc6d2f7ad83ed90c3e172d139e2dff301",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      497,
+      28,
+      833,
+      668
+    ],
+    "coverage": 0.0672,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-305.png",
+    "source_sha256": "9faf627d2a9f8f8fdcfb0e00e0f43492bc47edca8684379942e2fa6be4397cc4",
+    "painting": "scarlet-cathedral-source.png",
+    "painting_sha256": "7648d6cf9ac4a918aef81750030684e92d56be5b96dd4031c3f4d5178905a07f",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "scarlet-cathedral.tga",
+    "runtime_sha256": "140e787131117e2024f19c70aa91f89e24b9e94571b1f8c839a1fbe54aab2895",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      322,
+      88,
+      699,
+      668
+    ],
+    "coverage": 0.13883,
+    "water_coverage": 0.00748,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1029701.png",
+    "source_sha256": "08727557ddff2ab243731bfc5e00920b10804515e3a1b367560b86c9f7157d01",
+    "painting": "drowned-surface-source.png",
+    "painting_sha256": "39882ecc94564f78dd48d5a486ea83a535981adaf81c0e903cb73ec342b83cbc",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "drowned-surface.tga",
+    "runtime_sha256": "9913b00fc35bd5675f8c3b5faa86520723faf7761683f246e929d77617b3fa9f",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      129,
+      145,
+      914,
+      577
+    ],
+    "coverage": 0.22312,
+    "water_coverage": 0.02872,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1029702.png",
+    "source_sha256": "0ad876b1fd98ab4265ba9dbb84e08013392009f1ae3d66957928783e8ed435f2",
+    "painting": "drowned-ataal-byzal-source.png",
+    "painting_sha256": "79dede890c8df9a03e614eef41eb051ca6ad16241ac75849bf761ea5919fd12f",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "drowned-ataal-byzal.tga",
+    "runtime_sha256": "af99962d3d7e404cde9db3b6a2cec71f6771f0fd2a7b75b83bcb9e9d97ea8242",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      279,
+      68,
+      730,
+      574
+    ],
+    "coverage": 0.12016,
+    "water_coverage": 0.05595,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1029746.png",
+    "source_sha256": "29f9df9ea362827e96e5e3730264f4ce66bc0c7b8dfa71aca44e605853d4b35c",
+    "painting": "blackmaw-hall-of-the-elders-source.png",
+    "painting_sha256": "fb7e8abe0471a361f6ae4aa95f72dc008db64bbb67458326552a5d5abc5fa935",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "blackmaw-hall-of-the-elders.tga",
+    "runtime_sha256": "e825b16603c61825ddf218bf5d05ea2ca52ace00b5385be65daaf601ada916f5",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      321,
+      111,
+      786,
+      512
+    ],
+    "coverage": 0.12784,
+    "water_coverage": 0.00334,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1029743.png",
+    "source_sha256": "7d1f0275b435e2d9e284d6876213ba4ede1d31a1d27d590fcce6cf3155df2fec",
+    "painting": "blackmaw-fallen-grove-source.png",
+    "painting_sha256": "7a7687d4e4570c687b2095aaf966a5da7631edafed439b662cea8ebc3fd7e8a0",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "blackmaw-fallen-grove.tga",
+    "runtime_sha256": "94d3acaefc23a4a472086089434a20d4585323f1c37cac2c046d4952dd0587bd",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      73,
+      110,
+      480,
+      629
+    ],
+    "coverage": 0.12118,
+    "water_coverage": 0.00018,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1029744.png",
+    "source_sha256": "56e5d9cd055ca56b561f76990cce7d695db998e6d7ce97695f9f8bb99165db08",
+    "painting": "blackmaw-depths-source.png",
+    "painting_sha256": "6ccc212e2e35014ba57bfc83262a8de62bcd230f25dd80d0241b359e80d1f60e",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "blackmaw-depths.tga",
+    "runtime_sha256": "65ddfbee7f11a77aa8f29420911a725f1cbb1fb13fd9cf749c75ceb8013d8fb3",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      327,
+      84,
+      819,
+      606
+    ],
+    "coverage": 0.10677,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1029741.png",
+    "source_sha256": "38fe579bda1e2d32ea2ba8578ee4ec46383f5cffb30bc401e26785fc2a13ea17",
+    "painting": "blackmaw-grove-source.png",
+    "painting_sha256": "f07dbc5948f9cdff49b0edde296bcb1de9178db15fc307f625999972f3a4af77",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "blackmaw-grove.tga",
+    "runtime_sha256": "6173c34317d1ce518570750408cdfd46748ec95d0f8d0c679756070609adb8bb",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      0,
+      39,
+      813,
+      630
+    ],
+    "coverage": 0.49932,
+    "water_coverage": 0.00421,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1029745.png",
+    "source_sha256": "30d798c5f71d0cb890d8794d390f2f10c70d425e9a252ae6b34ef8fa3bd36fc9",
+    "painting": "blackmaw-forbidden-magic-source.png",
+    "painting_sha256": "d35e6c76da6dbc93da31e636c05ecd45e0724feee69d2d3cfa1d6800099f1e6d",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "blackmaw-forbidden-magic.tga",
+    "runtime_sha256": "5f1136553f4cbcefa29ebcd5574621c09a790f6f09c90ee74ea6402725ec378d",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      327,
+      130,
+      693,
+      668
+    ],
+    "coverage": 0.14055,
+    "water_coverage": 0.00043,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  },
+  {
+    "source": "floor-1029742.png",
+    "source_sha256": "82e15a389bfad9ef5986aefe89258ffcb7b5f66bb9d33b0ff406938d5435b0b5",
+    "painting": "blackmaw-festering-grotto-source.png",
+    "painting_sha256": "f62988fffad1970299a6387d9b137e33e1fa0bd70123fd971f3c4f6bf3497a40",
+    "paper_source_sha256": "1bbbba951fa0e43bb989e49272a4ef35be014e1154a8a64e9d6c7b823d52a81b",
+    "paper_swatch": [
+      0.58,
+      0.03,
+      0.95,
+      0.22
+    ],
+    "runtime": "blackmaw-festering-grotto.tga",
+    "runtime_sha256": "03b888e2e787ca9a5bdb47af7138b6477b74e0d14797112933714e49ec1ba16c",
+    "canvas": [
+      1002,
+      668
+    ],
+    "texture": [
+      1024,
+      1024
+    ],
+    "footprint": [
+      125,
+      108,
+      839,
+      540
+    ],
+    "coverage": 0.157,
+    "water_coverage": 0.0,
+    "ink_outside_footprint": 0,
+    "runtime_encoding": "uncompressed RGB24 TGA"
+  }
+]

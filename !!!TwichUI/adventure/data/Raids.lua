@@ -11,7 +11,7 @@ local I = REF.instances
 I[249] = {
     zone = "Dustwallow Marsh",
     entrance = "A cave in the Wyrmbog, at the southern edge of Dustwallow Marsh",
-    summary = "The lair of Onyxia, the black dragon who hid in Stormwind and Orgrimmar in disguise. A single-boss raid that resets every five days.",
+    summary = "Face Onyxia, the black dragon who once hid in Stormwind in disguise. Carry the Drakefire Amulet to enter her lair.",
     objectives = { "Defeat Onyxia", "Bring the Head of Onyxia back to your faction's leader", "Collect Tier 2 helms" },
     bosses = {
         ["Onyxia"] = { note = "A black dragon fought on the ground, in the air, and on the ground again. Her whelps pour out of side caves while she flies.",

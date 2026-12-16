@@ -77,40 +77,45 @@ end
 ---------------------------------------------------------------------------
 -- Every source of every item, bundled and observed, as rows: { item, instance, boss, bossName, kind, provenance, n? }
 local rowsCache, rowsVersion
+local wishCache, wishVersion
+Items.OnReady("sources", function() rowsCache, wishCache = nil, nil end)
+local function SourceKey(id, source)
+    return table.concat({ id, source.kind or "", source.instance or "", source.faction or "", source.boss or "",
+        source.questID or source.quest or "", source.dropType or "", source.sourceLabel or "" }, "|")
+end
 local function AllRows()
     if rowsCache and rowsVersion == L.version then return rowsCache end
     local rows, seen = {}, {}
     for id, entry in pairs(Content.Items()) do
         for _, src in ipairs(entry.sources) do
-            local key = id .. "|" .. (src.instance or src.faction or 0) .. "|" .. (src.boss or "")
+            local key = SourceKey(id, src)
             if not seen[key] then
-                seen[key] = true
-                rows[#rows + 1] = { item = id, expected = entry.name, instance = src.instance, boss = src.boss, bossName = src.bossName,
+                local row = { item = id, expected = src.expected or entry.name, instance = src.instance, boss = src.boss, bossName = src.bossName,
                     kind = src.kind, faction = src.faction, factionName = src.factionName, standing = src.standing, provenance = src.provenance,
-                    quest = src.quest, refSlot = entry.slot, refQuality = entry.quality, armor = entry.armor }
+                    quest = src.quest, questID = src.questID, dropType = src.dropType, sourceLabel = src.sourceLabel,
+                    observationBuild = src.observationBuild, sourceDetails = src.sourceDetails,
+                    refSlot = entry.slot, refQuality = entry.quality, armor = entry.armor }
+                seen[key], rows[#rows + 1] = row, row
             end
         end
     end
     for instanceID, list in pairs(Store.DB().observed.drops) do
         local inst = Content.ForInstance(instanceID)
         for id, obs in pairs(list) do
-            local boss = obs.boss
-            local key = id .. "|" .. (inst and inst.id or instanceID) .. "|" .. (boss or "")
-            local bossName
-            if inst and boss then
-                local index = tonumber(boss:match(":(%d+)$"))
-                bossName = index and inst.bosses[index] and inst.bosses[index].name
+            local encounter = Content.BossByKey(inst, obs.boss)
+            local boss = encounter and encounter.key or obs.boss
+            local row = { item = id, instance = inst and inst.id or instanceID, boss = boss, bossName = encounter and encounter.name,
+                kind = inst and inst.kind or "dungeon", provenance = "observed", observed = obs.n }
+            local key = SourceKey(id, row)
+            local reference = seen[key]
+            if boss then
+                row.dropType = "boss"
+                reference = seen[SourceKey(id, row)] or reference
             end
-            if seen[key] then
-                for _, row in ipairs(rows) do
-                    if row.item == id and row.instance == (inst and inst.id or instanceID) and row.boss == boss then
-                        row.observed = obs.n; row.provenance = "observed"
-                    end
-                end
-            elseif not (inst and Content.Item(id)) or boss then
-                seen[key] = true
-                rows[#rows + 1] = { item = id, instance = inst and inst.id or instanceID, boss = boss, bossName = bossName,
-                    kind = inst and inst.kind or "dungeon", provenance = "observed", observed = obs.n }
+            if reference and Items.Get(id, reference.expected).state == "ready" then
+                reference.observed, reference.provenance = obs.n, "observed"
+            else
+                seen[key], rows[#rows + 1] = row, row
             end
         end
     end
@@ -122,7 +127,7 @@ L.AllRows = AllRows
 -- The slot and quality of a row: the client's answer once loaded, else the reference's.
 function L.SlotOf(row)
     local info = row.info or Items.Get(row.item, row.expected)
-    local client = info and info.state ~= "loading" and Items.Slot(info)
+    local client = info and info.equipLoc and Items.Slot(info)
     if client and client ~= "Other" then return client end
     return row.refSlot or client
 end
@@ -151,26 +156,86 @@ function L.UsableBy(row, class)
     return "unknown"
 end
 
+function L.IsEquipment(row)
+    local info = row.info or Items.Get(row.item, row.expected)
+    if info and info.equipLoc and info.equipLoc ~= "" then
+        return R.GearEval and R.GearEval.SlotsFor(info.equipLoc) ~= nil
+    end
+    return info and info.state == "loading" and row.refSlot and row.refSlot ~= "Other" and row.refSlot ~= "Bag"
+end
+
+local function ArchivedSource(row, inst)
+    return inst and not Content.IsAvailable(inst) and row.provenance ~= "observed"
+end
+
+function L.AroundLevel(row, level, side)
+    if not level then return false end
+    local inst = row.instance and Content.Instance(row.instance)
+    if not inst or not inst.levels or ArchivedSource(row, inst) or (side and inst.side and side ~= inst.side) then return false end
+    local minLevel = row.info and row.info.state == "ready" and row.info.minLevel
+    if inst.levels[1] > level + 3 or inst.levels[2] < level - 5 or minLevel and minLevel > level + 3 then return false end
+    local relevance = (inst.levels[1] > level and 2 or inst.levels[2] < level and 4 or 0) + (minLevel and minLevel > level and 1 or 0)
+    return true, relevance
+end
+
+local hints, hintCount, hintLevel, hintClass = {}, 0
+local function ForgetHints()
+    hints, hintCount = {}, 0
+end
+if R.GearHints and R.GearHints.OnChange then
+    R.GearHints:OnChange(function()
+        ForgetHints()
+        if A.active and A.Changed then A.Changed("gear") end
+    end)
+end
+
+function L.Upgrade(row, level, class)
+    if not (R.GearEval and R.GearHints and R.GearHints.Judge) or L.UsableBy(row, class) == "no" then return nil end
+    if row.instance and ArchivedSource(row, Content.Instance(row.instance)) then return nil end
+    local info = row.info or Items.Get(row.item, row.expected)
+    if not (info and info.state == "ready" and info.link and R.GearEval.SlotsFor(info.equipLoc)) then return nil end
+    if hintLevel ~= level or hintClass ~= class then ForgetHints(); hintLevel, hintClass = level, class end
+    local cached = hints[info.link]
+    if cached then return cached end
+    local lines = Items.EquipmentLines(info, level)
+    if not lines then return nil end
+    local ok, hint = pcall(R.GearHints.Judge, info.link, lines)
+    if not (ok and hint and hint.result) or hint.level then return nil end
+    local verdict = hint.result.verdict
+    if verdict == "likely" or verdict == "possible" or verdict == "empty" then
+        if hintCount < 400 and R.GearHints.OnChange then
+            hints[info.link], hintCount = hint, hintCount + 1
+        end
+        return hint
+    end
+end
+
 -- filters: { text, instance, boss, kind ("dungeon"/"raid"/"reputation"/"key"/"quest"), slot, quality, armor, usable (class token),
 -- wished = true, owned = true }. Returns rows with .info (Items.Get) attached, sorted by instance order, boss, name.
 function L.Search(filters)
     filters = filters or {}
     local text = type(filters.text) == "string" and filters.text:lower() or ""
     local out = {}
+    local get = filters.browse and Items.Browse or Items.Get
     for _, row in ipairs(AllRows()) do
         local ok = true
+        local inst = row.instance and Content.Instance(row.instance)
+        if not filters.instance and not filters.wished and ArchivedSource(row, inst) then ok = false end
+        if filters.item and row.item ~= filters.item then ok = false end
         if filters.instance and row.instance ~= filters.instance then ok = false end
         if ok and filters.boss and row.boss ~= filters.boss then ok = false end
         if ok and filters.kind and row.kind ~= filters.kind then ok = false end
+        if ok and filters.faction and row.faction ~= filters.faction then ok = false end
         if ok and filters.wished and not L.IsWished(row.item) then ok = false end
         local info
         if ok then
-            info = Items.Get(row.item, row.expected)
+            info = get(row.item, row.expected)
             row.info = info
             if filters.slot and L.SlotOf(row) ~= filters.slot then ok = false end
             if ok and filters.quality and L.QualityOf(row) ~= filters.quality then ok = false end
             if ok and filters.armor and L.ArmorOf(row) ~= filters.armor then ok = false end
             if ok and filters.usable and L.UsableBy(row, filters.usable) == "no" then ok = false end
+            if ok and filters.equipment and not L.IsEquipment(row) then ok = false end
             if ok and filters.owned ~= nil then
                 local n = Items.Count(row.item, true)
                 if filters.owned == true and not (n and n > 0) then ok = false end
@@ -179,7 +244,7 @@ function L.Search(filters)
         end
         if ok and text ~= "" then
             local inst = row.instance and Content.Instance(row.instance)
-            local hay = ((info and info.name) or row.expected or "") .. " " .. (row.bossName or "") .. " " .. (inst and inst.name or "")
+            local hay = (row.expected or "") .. " " .. (info and info.name or "") .. " " .. (row.bossName or row.sourceLabel or "") .. " " .. (inst and inst.name or "")
                 .. " " .. (row.factionName or "") .. " " .. (row.quest or "")
             if not hay:lower():find(text, 1, true) then ok = false end
         end
@@ -195,20 +260,26 @@ function L.Search(filters)
         end
         local an, bn = a.info and a.info.name or a.expected or "", b.info and b.info.name or b.expected or ""
         if an ~= bn then return an < bn end
-        return a.item < b.item
+        if a.item ~= b.item then return a.item < b.item end
+        return SourceKey(a.item, a) < SourceKey(b.item, b)
     end)
     return out
 end
 
 -- Wishlist drops by instance and by boss, built once per wishlist/observation version.
-local wishCache, wishVersion
 function L.WishedByInstance()
     if wishCache and wishVersion == L.version then return wishCache end
     local by = {}
+    local wishlist = Store.DB().wishlist
+    if next(wishlist) == nil then
+        wishCache, wishVersion = by, L.version
+        return by
+    end
     for _, row in ipairs(AllRows()) do
-        if row.instance and L.IsWished(row.item) and row.kind ~= "key" then
+        if row.instance and wishlist[row.item] and row.kind ~= "key"
+            and row.provenance ~= "historicalobserved" and row.dropType ~= "questobjective" then
             local info = Items.Get(row.item, row.expected)
-            if info.state ~= "mismatch" then
+            if row.provenance == "observed" or (info.state ~= "mismatch" and info.state ~= "unavailable") then
                 local t = by[row.instance]
                 if not t then t = { count = 0, items = {}, bosses = {} }; by[row.instance] = t end
                 if not t.items[row.item] then t.items[row.item] = true; t.count = t.count + 1 end

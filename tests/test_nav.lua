@@ -726,6 +726,11 @@ do
   Place(1001, 0.4, 0.4)
   assert(not NV.Active(), "the guide feature's own waypoint is not a marker you placed")
   R.QoLGuideWaypoint = kept
+  local adventure = R.Adventure
+  R.Adventure = { Journal = { OwnsQuestWaypoint = function() return true end } }
+  Place(1001, 0.42, 0.42)
+  assert(not NV.Active(), "Adventure Center handles its own route instead of auto-start replacing it")
+  R.Adventure = adventure
   WP = nil; c.FireEvent("USER_WAYPOINT_UPDATED"); FlushTimers()
   assert(not NV.Active(), "clearing the waypoint starts nothing")
 

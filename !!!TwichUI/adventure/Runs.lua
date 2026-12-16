@@ -43,7 +43,7 @@ function U.ReadInstance()
     local ok, name, kind, difficulty, _, maxPlayers, _, _, instanceID = pcall(GetInstanceInfo)
     if not ok then return nil end
     name, kind, difficulty, maxPlayers, instanceID = Plain(name), Plain(kind), Plain(difficulty), Plain(maxPlayers), Plain(instanceID)
-    if kind ~= "party" and kind ~= "raid" then return { inside = false } end
+    if kind ~= "party" and kind ~= "raid" then return { inside = false, known = type(kind) == "string" } end
     if type(instanceID) ~= "number" then return nil end
     return { inside = true, name = type(name) == "string" and name or "Unknown instance", kind = kind == "raid" and "raid" or "dungeon",
         instance = instanceID, difficulty = type(difficulty) == "number" and difficulty or 0, size = maxPlayers }
@@ -63,6 +63,12 @@ function U.Content(run)
     return Content.Instance(run.content or -1) or Content.ForInstance(run.instance, run.name)
 end
 
+-- Earlier builds could record a second key for a client-name alias.
+function U.BossKill(run, boss)
+    if not (run and boss) then return nil end
+    return run.kills[boss.key] or (boss.legacyKey and run.kills[boss.legacyKey])
+end
+
 -- Required bosses: every listed boss but optional and rare ones. Unknown instances have none (no "complete").
 function U.Progress(run)
     local inst = U.Content(run)
@@ -70,24 +76,26 @@ function U.Progress(run)
     if inst then
         for _, boss in ipairs(inst.bosses) do
             total = total + 1
-            if not boss.optional and not boss.rare then
+            if not inst.completionUnknown and not boss.optional and not boss.rare then
                 required = required + 1
-                if run.kills[boss.key] then killed = killed + 1 end
+                if U.BossKill(run, boss) then killed = killed + 1 end
             end
         end
     end
     local extra = 0
     for key in pairs(run.kills) do
-        local bossIndex = tonumber(key:match(":(%d+)$"))
-        local inList = inst and bossIndex and key:match("^(%d+):") == tostring(inst.id)
-        if not inList or (inst.bosses[bossIndex] and (inst.bosses[bossIndex].optional or inst.bosses[bossIndex].rare)) then extra = extra + 1 end
+        local boss = Content.BossByKey(inst, key)
+        local counted = boss and key ~= boss.key and run.kills[boss.key]
+        if not counted and (not boss or inst.completionUnknown or boss.optional or boss.rare) then
+            extra = extra + 1
+        end
     end
     return killed, required, total, extra
 end
 
 function U.Elapsed(run)
     if not run then return 0 end
-    local finish = run.ended or (run.state == "active" and Now()) or run.last
+    local finish = run.ended or run.completedAt or (run.state == "active" and U.inside and Current() == run and Now()) or run.last
     return math.max(0, (finish or run.started) - run.started)
 end
 
@@ -103,6 +111,7 @@ local function Finish(run, why)
     elseif any then run.state = "partial"
     else run.state = "abandoned" end
     run.endReason = why
+    if A.NavigationEvidence then A.NavigationEvidence.Finished(run.instance, run.state) end
     local db = Store.DB()
     if db.active[run.char] == run.id then db.active[run.char] = nil end
     if A.Players and A.Players.RecordRun then A.Players.RecordRun(run) end
@@ -133,6 +142,7 @@ function U.Check(reload)
     if not ctx then return end
     local run = Current()
     if not ctx.inside then
+        if U.inside and run and run.state == "active" then run.last = Now() end
         if run and run.state == "active" and Now() - run.last > U.RESUME then Finish(run, "expired"); Emit("end") end
         U.inside = false
         Emit("context")
@@ -180,11 +190,11 @@ end
 function U.MatchBoss(run, encounterID, name)
     if encounterID and not name then name = Loot.EncounterName(encounterID) end
     local inst = U.Content(run)
-    local boss = Content.Boss(inst, name)
+    local boss = Content.Boss(inst, name) or Content.BossByEncounter(inst, encounterID)
     if boss then return boss, inst end
     for _, other in ipairs(Content.All()) do
         if other.instance == run.instance and other ~= inst then
-            boss = Content.Boss(other, name)
+            boss = Content.Boss(other, name) or Content.BossByEncounter(other, encounterID)
             if boss then return boss, other end
         end
     end
@@ -204,7 +214,7 @@ function U.Kill(encounterID, name, source)
         if next(run.kills) == nil or inst.id == 1229 then run.content = inst.id end
     end
     local key = boss and boss.key or ("e:" .. (encounterID or Content.Normalize(name) or "?"))
-    local previous = run.kills[key]
+    local previous = boss and U.BossKill(run, boss) or run.kills[key]
     local now = Now()
     if previous then
         if now - previous.t <= U.DUPLICATE or previous.source ~= source and now - previous.t <= U.REKILL then
@@ -231,7 +241,9 @@ function U.Kill(encounterID, name, source)
     run.lastKill = { key = key, at = Clock() }
     if encounterID and name then Loot.ObserveEncounter(encounterID, run.instance, name) end
     local killed, required = U.Progress(run)
-    if required > 0 and killed >= required and not run.completedAt then
+    local completed = required > 0 and killed >= required and not run.completedAt
+    if A.NavigationEvidence then A.NavigationEvidence.Encounter(run.instance, boss ~= nil, completed) end
+    if completed then
         run.completedAt = now
         run.flags.complete = true
         Emit("complete")
@@ -520,6 +532,38 @@ function U.ByID(id)
     for _, run in ipairs(Store.DB().runs) do if run.id == id then return run end end
 end
 
+function U.CanDelete(run)
+    if not run or Store.held or InCombatLockdown and InCombatLockdown() then return false end
+    local attached
+    for character, id in pairs(Store.DB().active) do
+        if id == run.id then
+            if character ~= run.char or character ~= Store.CharKey() then return false end
+            attached = true
+        end
+    end
+    if attached then
+        local context = U.ReadInstance()
+        return context and context.known and context.inside == false and U.inside == false or false
+    end
+    return run.state ~= "active"
+end
+
+function U.Delete(id)
+    local db = Store.DB()
+    for index, run in ipairs(db.runs) do
+        if run.id == id then
+            if not U.CanDelete(run) then return false end
+            table.remove(db.runs, index)
+            if db.active[run.char] == id then db.active[run.char] = nil end
+            resumedThisSession[id] = nil
+            if A.Players then A.Players.RemoveSharedRun(run) end
+            Emit("runDeleted")
+            return true
+        end
+    end
+    return false
+end
+
 -- Wishlist drops left in this run: wished items whose source boss is not yet killed (or with no boss known).
 function U.WishRemaining(run)
     if not run then return 0, {} end
@@ -530,7 +574,10 @@ function U.WishRemaining(run)
     for item in pairs(t.items) do
         local open, anyBoss = false, false
         for bossKey, set in pairs(t.bosses) do
-            if set[item] then anyBoss = true; if not run.kills[bossKey] then open = true end end
+            if set[item] then
+                anyBoss = true
+                if not (run.kills[bossKey] or U.BossKill(run, Content.BossByKey(inst, bossKey))) then open = true end
+            end
         end
         if open or not anyBoss then left = left + 1; items[#items + 1] = item end
     end

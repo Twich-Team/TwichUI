@@ -1,0 +1,310 @@
+{
+  "build": "1.60.1.71427",
+  "frame": [
+    1002,
+    668
+  ],
+  "source": {
+    "sound": "https://wago.tools/db2/SoundEmitters/csv?build=1.60.1.71427",
+    "id": "https://wago.tools/db2/DungeonEncounter/csv?build=1.60.1.71427"
+  },
+  "landmarks": [
+    {
+      "floorID": 1029811,
+      "floorName": "Summit surface",
+      "name": "Central stone platform",
+      "kind": "encounter area",
+      "encounter": 3337,
+      "encounterName": "Bandalar, Summit Guardian",
+      "pixel": [
+        402,
+        342
+      ],
+      "normalized": [
+        0.401198,
+        0.511976
+      ],
+      "proof": "Bandalar first-kill frames plus central disc from client tile 7268900/7268956. A platform-center pin."
+    },
+    {
+      "floorID": 1029811,
+      "floorName": "Summit surface",
+      "name": "North swamp",
+      "kind": "encounter area",
+      "encounter": 3338,
+      "encounterName": "Old Gloomlurker",
+      "pixel": [
+        477,
+        209
+      ],
+      "normalized": [
+        0.476048,
+        0.312874
+      ],
+      "proof": "Forum first-kill guide and visual room silhouette. Sound emitter 35454 verifies the adjoining door separately."
+    },
+    {
+      "floorID": 1029811,
+      "floorName": "Summit surface",
+      "name": "Verdant Labyrinth plaza",
+      "kind": "encounter area",
+      "encounter": 3344,
+      "encounterName": "Ancient of Decay",
+      "pixel": [
+        551,
+        340
+      ],
+      "normalized": [
+        0.5499,
+        0.508982
+      ],
+      "proof": "Outdoor ruins, consistent with launch-log route area and recorded arena character."
+    },
+    {
+      "floorID": 1029811,
+      "floorName": "Summit surface",
+      "name": "Eastern ring courtyard",
+      "kind": "encounter area",
+      "encounter": 3339,
+      "encounterName": "Time-Lost Battalion",
+      "pixel": [
+        674,
+        340
+      ],
+      "normalized": [
+        0.672655,
+        0.508982
+      ],
+      "proof": "Unique ring court in client tiles. Sound emitter 34382 independently anchors the encounter sound in the same court."
+    },
+    {
+      "floorID": 1029811,
+      "floorName": "Summit surface",
+      "name": "Far eastern platform",
+      "kind": "encounter area",
+      "encounter": 3340,
+      "encounterName": "Sylvestris and Stormwraith",
+      "pixel": [
+        785,
+        338
+      ],
+      "normalized": [
+        0.783433,
+        0.505988
+      ],
+      "proof": "Log corroboration and independent eastern ruin terrain. Unnamed build sound emitter 34393 locates this platform and does not name a boss."
+    },
+    {
+      "floorID": 1029811,
+      "floorName": "Summit surface",
+      "name": "Southern Peaks stone ring",
+      "kind": "encounter area",
+      "encounter": 3341,
+      "encounterName": "Priestess of the Eclipse",
+      "pixel": [
+        350,
+        440
+      ],
+      "normalized": [
+        0.349301,
+        0.658683
+      ],
+      "proof": "Recorded arena has a carved stone ring in snow, corroborating the arena read in the client tiles."
+    },
+    {
+      "floorID": 1029811,
+      "floorName": "Summit surface",
+      "name": "Southern Peaks ice shelf",
+      "kind": "encounter area",
+      "encounter": 3342,
+      "encounterName": "The Restoration of Ala'ro",
+      "pixel": [
+        303,
+        550
+      ],
+      "normalized": [
+        0.302395,
+        0.823353
+      ],
+      "proof": "Log-associated Southern Peaks fight area on a snow shelf near water. A fan model assigns an explicitly uncertain east-wing placeholder, which is withheld."
+    },
+    {
+      "floorID": 1029811,
+      "floorName": "Summit surface",
+      "name": "Southwestern snow plateau",
+      "kind": "encounter area",
+      "encounter": 3343,
+      "encounterName": "Tracker Stillwind",
+      "pixel": [
+        226,
+        519
+      ],
+      "normalized": [
+        0.225549,
+        0.776946
+      ],
+      "proof": "Log-associated southern wing snowfield, consistently on the southwestern plateau."
+    },
+    {
+      "floorID": 1029811,
+      "floorName": "Summit surface",
+      "name": "Old Gloomlurker door",
+      "kind": "threshold",
+      "encounter": null,
+      "encounterName": null,
+      "pixel": [
+        505.1,
+        218.084
+      ],
+      "normalized": [
+        0.504091,
+        0.326472
+      ],
+      "proof": "Sound emitter names the door. This marks its vicinity, with no interaction claim.",
+      "soundEmitters": [
+        35454
+      ],
+      "world": [
+        -4724.7001953125,
+        4595.9799804688,
+        1067.1600341797
+      ]
+    },
+    {
+      "floorID": 1029811,
+      "floorName": "Summit surface",
+      "name": "Sunken Monolith shaft",
+      "kind": "threshold",
+      "encounter": null,
+      "encounterName": null,
+      "pixel": [
+        526,
+        241
+      ],
+      "normalized": [
+        0.52495,
+        0.360778
+      ],
+      "proof": "Client circular shaft geometry with five build-pinned Gharalis Jump Drop sound emitters around its rim. Separately drawn Undergrove landing stays unverified.",
+      "soundEmitters": [
+        34401,
+        34406,
+        34407,
+        34408,
+        34409
+      ]
+    },
+    {
+      "floorID": 1029812,
+      "floorName": "The Undergrove",
+      "name": "Sunken Monolith platform",
+      "kind": "encounter area",
+      "encounter": 3345,
+      "encounterName": "Gharalis the Abyssal",
+      "pixel": [
+        299,
+        313
+      ],
+      "normalized": [
+        0.298403,
+        0.468563
+      ],
+      "proof": "Observed in first-kill footage with the named subzone and unique circular stage. Measured the center of the circular client terrain feature.",
+      "room": "https://guildsforever.com/raid-hq/models/hyjal-the-undergrove/room.json",
+      "evidenceFrames": [
+        "pikaboo-24420.jpg",
+        "pikaboo-25020.jpg",
+        "pikaboo-25260.jpg",
+        "pikaboo-26820.jpg"
+      ]
+    },
+    {
+      "floorID": 1029812,
+      "floorName": "The Undergrove",
+      "name": "Burial Chamber rotunda",
+      "kind": "encounter area",
+      "encounter": 3346,
+      "encounterName": "Kathris the Haunted",
+      "pixel": [
+        854,
+        322
+      ],
+      "normalized": [
+        0.852295,
+        0.482036
+      ],
+      "proof": "Observed in first-kill footage with the named subzone and unique eastern rotunda. Measured the center of the circular client terrain feature.",
+      "room": "https://guildsforever.com/raid-hq/models/hyjal-burial-chamber/room.json",
+      "evidenceFrames": [
+        "pikaboo-27660.jpg",
+        "pikaboo-28620.jpg",
+        "kathris-1.png"
+      ]
+    },
+    {
+      "floorID": 1029813,
+      "floorName": "Emerald Antechamber and Rootspire",
+      "name": "Emerald Dream portal sound",
+      "kind": "threshold",
+      "encounter": null,
+      "encounterName": null,
+      "pixel": [
+        454.893,
+        319.973
+      ],
+      "normalized": [
+        0.453985,
+        0.479001
+      ],
+      "proof": "The client name identifies the sound source inside the antechamber. Interaction, activation and destination are undetermined.",
+      "soundEmitters": [
+        34396
+      ],
+      "world": [
+        -5049.919921875,
+        5038.7299804688,
+        1042.0799560547
+      ]
+    },
+    {
+      "floorID": 1029814,
+      "floorName": "Dreambound Pinnacle",
+      "name": "North approach",
+      "kind": "threshold",
+      "encounter": null,
+      "encounterName": null,
+      "pixel": [
+        500,
+        126
+      ],
+      "normalized": [
+        0.499002,
+        0.188623
+      ],
+      "proof": "Narrowest walkable neck intersects x=447\u2026553 on y=126. WMO portal map has no links, so this is a geometric boundary only."
+    },
+    {
+      "floorID": 1029814,
+      "floorName": "Dreambound Pinnacle",
+      "name": "Pinnacle main arena",
+      "kind": "encounter area",
+      "encounter": 3349,
+      "encounterName": "The Wild King",
+      "pixel": [
+        501,
+        364
+      ],
+      "normalized": [
+        0.5,
+        0.54491
+      ],
+      "proof": "Recorded fight identifies the open root arena from subzone and visible rune panels. Center denotes encounter area and not spawn.",
+      "room": "https://guildsforever.com/raid-hq/models/hyjal-pinnacle-of-the-dream/room.json",
+      "evidenceFrames": [
+        "naowh-17100.jpg",
+        "naowh-17340.jpg",
+        "naowh-17460.jpg"
+      ]
+    }
+  ]
+}

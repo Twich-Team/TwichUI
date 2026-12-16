@@ -38,6 +38,7 @@ Listing(2, { Player("Ashfen","WARRIOR",60,"Western Plaguelands","TANK"), Player(
 Listing(3, { Player("Ironmark","WARRIOR",59,"Burning Steppes","TANK"), Player("Goldfang","ROGUE",59,"Burning Steppes","DAMAGER") }, {101}, {0,1,2}, 50)
 Listing(4, { Player("Duskhollow","WARRIOR",60,"Western Plaguelands","TANK"), Player("Runewick","MAGE",60,"Western Plaguelands","DAMAGER"),
     Player("Oakshot","HUNTER",60,"Western Plaguelands","DAMAGER"), Player("Shadeleaf","ROGUE",60,"Western Plaguelands","DAMAGER") }, {102}, {0,1,0}, 68)
+results[4].counts.DAMAGER_REMAINING = nil
 Listing(11, { Player("Dawnmend","PRIEST",60,"Searing Gorge","HEALER") }, {101,102}, {0,0,0}, 20)
 Listing(12, { Player("Thornwell","DRUID",60,"Western Plaguelands","HEALER") }, {101,102}, {0,0,0}, 40)
 Listing(13, { Player("Stormward","SHAMAN",59,"Burning Steppes","HEALER") }, {101}, {0,0,0}, 60)
@@ -131,6 +132,131 @@ local function RefreshClick()
     assert(frame and frame.refresh, "real Refresh button exposed")
     frame.refresh:Click()
 end
+if pose == "listing-draft" or pose == "listing-lifecycle" then
+    Lab.Step("create, synchronize, update and remove one native-shaped listing", function()
+        local active, request, nativeTab, grouped
+        local creates, updates, removes, copies, clears = 0, 0, 0, 0, 0
+        local advertised = { tank = false, healer = false, dps = false }
+        LFGParentFrame = CreateFrame("Frame", nil, UIParent); LFGParentFrame:Hide()
+        LFGListingFrame = { dirty = false }
+        LFGVanilla_ShowFrame = function(tab) nativeTab = tab; LFGParentFrame:Show() end
+        IsInGroup = function() return grouped == true end
+        GetNumGroupMembers = function() return grouped and 2 or 0 end
+        C_LFGInfo = C_LFGInfo or {}
+        C_LFGInfo.CanPlayerUseGroupFinder = function() return true end
+        api.HasActiveEntryInfo = function() return active ~= nil end
+        api.GetActiveEntryInfo = function() return active end
+        api.ClearCreationTextFields = function() clears = clears + 1 end
+        api.CopyActiveEntryInfoToCreationFields = function() copies = copies + 1 end
+        api.IsPlayerAuthenticatedForLFG = function() return true end
+        api.CreateListing = function(data)
+            creates = creates + 1; request = { data = data }
+            return true
+        end
+        api.UpdateListing = function(data)
+            updates = updates + 1; request = { data = data }
+            return true
+        end
+        api.RemoveListing = function() removes = removes + 1; request = { remove = true } end
+        C_LFGListRoles.GetRoles = function() return advertised end
+        C_LFGListRoles.SetRoles = function(roles)
+            advertised = roles
+            if C_EventUtils and C_EventUtils.IsEventValid and C_EventUtils.IsEventValid("LFG_LIST_ROLE_UPDATE") then
+                A_Admin.FireEvent("LFG_LIST_ROLE_UPDATE")
+            end
+            return true
+        end
+        local function Confirm(created)
+            if request.remove then active = nil
+            else
+                active = { activityIDs = request.data.activityIDs, censored = false, comment = active and active.comment or "",
+                    requiredItemLevel = request.data.requiredItemLevel or 0, autoAccept = request.data.isAutoAccept == true,
+                    privateGroup = request.data.isPrivateGroup == true, voiceMode = request.data.voiceMode or 0,
+                    isCrossFactionListing = request.data.isCrossFactionListing == true,
+                    name = "Dungeon listing", newPlayerFriendly = request.data.newPlayerFriendly == true,
+                    generalPlaystyle = request.data.generalPlaystyle }
+            end
+            request = nil
+            Event("LFG_LIST_ACTIVE_ENTRY_UPDATE", created)
+        end
+        Lab.Check("state", "open the real standalone browser", true, GF.Open())
+        local frame = GF.Window.frame
+        Lab.Check("layout", "List Myself fits between recruitment and browse controls", true,
+            frame.tabs.players:GetRight() < frame.tabs.listing:GetLeft() and frame.tabs.listing:GetRight() < frame.myRoleTitle:GetLeft())
+        Lab.Check("layout", "the Healer label fits beside the new tab", true,
+            frame.myRoles.HEALER.text:GetUnboundedStringWidth() <= frame.myRoles.HEALER.text:GetWidth())
+        frame.tabs.listing:Click()
+        local view = frame.listing
+        Lab.Check("construct", "the real List Myself tab opens the form", true, view and view:IsVisible())
+        Lab.Check("layout", "browse labels and tooltips stay out of the listing form", false,
+            frame.roleLabel:IsShown() or frame.status:IsShown() or frame.statusArea:IsShown() or frame.live:IsShown())
+        Lab.Check("state", "empty native state is named clearly", "No active listing", view.state:GetText())
+        Lab.Check("state", "publish requires explicit dungeon and role choices", false, view.publish:IsEnabled())
+        view.dungeons:Click()
+        GF.Window.controls["list-dungeon-101"]:Click()
+        GF.Window.controls["list-dungeon-102"]:Click()
+        GF.Window.controls["menu-action"]:Click()
+        view.roles.TANK:Click(); view.roles.DAMAGER:Click()
+        Lab.Check("construct", "the two checked dungeons are summarized", "2 selected", view.dungeons.text:GetText())
+        Lab.Check("state", "choosing roles does not change the existing native roles", false, advertised.tank)
+        Lab.Check("state", "publish requires a native playstyle choice", false, view.publish:IsEnabled())
+        local style = GF.Listing.Get().styles[2]
+        view.style:Click()
+        GF.Window.controls["list-style-" .. style.id]:Click()
+        Lab.Check("state", "the completed draft enables publishing", true, view.publish:IsEnabled())
+        Lab.Check("state", "the browsing refresh path is inactive on the listing form", false, GF.Refresh())
+        Lab.Check("layout", "the main buttons fit the listing form", true,
+            view.publish:GetBottom() >= view:GetBottom() and view.notesButton:GetRight() < view:GetRight())
+        Lab.Check("state", "drafting does not publish, search or contact", 0, creates + updates + searches + invites + whispers)
+        if pose == "listing-draft" then return end
+        view.publish:Click()
+        Lab.Check("state", "one native create carries both activities", true,
+            creates == 1 and request and request.data.activityIDs[1] == 101 and request.data.activityIDs[2] == 102)
+        Lab.Check("state", "the native create carries the chosen playstyle", style.id, request and request.data.generalPlaystyle)
+        Lab.Check("state", "a pending publication cannot be sent twice", false, GF.Listing.Publish())
+        Lab.Check("state", "duplicate create count stays one", 1, creates)
+        Confirm(true)
+        Lab.Check("state", "the authoritative active-listing event changes the status", "Listing active", view.state:GetText())
+        Lab.Check("state", "the native role write preserves the two requested roles", true, advertised.tank and advertised.dps and not advertised.healer)
+        Lab.Check("state", "the active status displays the confirmed roles", "Advertised: Tank + DPS", view.advertised:GetText())
+        -- The ticker is phased from opening the finder, so the first tick can precede a full second listed.
+        Lab.Settle(2.2)
+        Lab.Check("state", "session elapsed time is shown for the confirmed listing", true,
+            (tonumber(view.elapsed:GetText():match("^Listed for 0:(%d%d)$")) or 0) >= 1)
+        view.notesButton:Click()
+        Lab.Check("state", "notes use the native listing editor in a deliberate click", 1, nativeTab)
+        Lab.Check("state", "the handoff leaves one unmodified active listing", true, active ~= nil and creates == 1 and updates == 0)
+        active.comment = "Learning run. Quest detour welcome."
+        Event("LFG_LIST_ACTIVE_ENTRY_UPDATE", false)
+        LFGParentFrame:Hide()
+        GF.Open(); frame.tabs.listing:Click()
+        Lab.Check("state", "the native note shows on the same listing after reopening", active.comment, view.note:GetText())
+        view.dungeons:Click(); GF.Window.controls["list-dungeon-101"]:Click(); GF.Window.controls["menu-action"]:Click()
+        LFGListingFrame.dirty = true
+        Lab.Check("state", "a native notes draft guards against a conflicting update", false, GF.Listing.Publish())
+        LFGListingFrame.dirty = false
+        Event("LFG_LIST_AVAILABILITY_UPDATE")
+        view.publish:Click()
+        Lab.Check("state", "an edit updates the same entry and preserves native notes", true,
+            updates == 1 and creates == 1 and copies == 1 and request.data.activityIDs[1] == 102 and #request.data.activityIDs == 1)
+        Confirm(false)
+        Lab.Check("state", "the submitted edit is read back from the server-shaped API", "Scholomance", view.posted:GetText())
+        grouped = true
+        Event("GROUP_ROSTER_UPDATE")
+        Lab.Check("state", "party activity reflects a new group member", true, view.party:GetText():find("2 in party", 1, true) ~= nil)
+        view.remove:Click()
+        Lab.Check("state", "one native delist request starts without resetting other settings", true, removes == 1 and active ~= nil)
+        Confirm(false)
+        Lab.Check("state", "server-confirmed removal returns to an empty form", "No active listing", view.state:GetText())
+        Lab.Check("state", "the workflow sent no browser queries or contact actions", 0, searches + invites + whispers)
+        active = { activityIDs = {101,102}, censored = false, comment = "Learning run. Quest detour welcome.", voiceMode = 0 }
+        Event("LFG_LIST_ACTIVE_ENTRY_UPDATE", true)
+        Lab.Check("state", "an external listing replaces empty state without creating another entry", true,
+            view.state:GetText() == "Listing active" and creates == 1 and clears == 1)
+    end)
+    Lab.Finish(); return
+end
+
 if pose == "before-groups" or pose == "before-players" then
     Lab.Step("reproducible before baseline", function()
         GF.Open()
@@ -210,6 +336,32 @@ Lab.Step("open and restricted-search boundary", function()
     Lab.Check("state","successful search state","ready",GF.state)
     Lab.Check("state","dense group fixtures",11,#GF.rows)
     Lab.Check("construct","eight pooled row controls",8,W.RowCount())
+end)
+Lab.Step("explicit My Role and truthful composition", function()
+    local frame, drawn = W.frame, {}
+    for _, row in ipairs(DrawnRows()) do drawn[row.result.id] = row end
+    Lab.Check("construct", "large role artwork", 26, drawn[1].composition.slots[1].icon:GetWidth())
+    Lab.Check("construct", "complete composition hides member count", false, drawn[1].count:IsShown())
+    Lab.Check("construct", "partial composition keeps member count", true, drawn[4].count:IsShown())
+    Lab.Check("construct", "missing role does not become a slot", true, not drawn[4].composition.complete)
+    Lab.Check("construct", "open roles have a visible marker", true, drawn[1].composition.slots[2].open:IsShown())
+    Lab.Check("construct", "occupied roles lack the open marker", false, drawn[1].composition.slots[1].open:IsShown())
+    Lab.Check("construct", "Auto reflects the native healer role", true, frame.myRoles.HEALER.gameRole:IsShown())
+    frame.needs:Click()
+    frame.myRoles.TANK:Click()
+    Lab.Check("interact", "explicit Tank empty because there are no tank openings", 0, #GF.rows)
+    Lab.Check("construct", "Tank is selected", true, frame.myRoles.TANK.twichSelected)
+    frame.myRoles.HEALER:Click()
+    Lab.Check("interact", "explicit Healer returns the groups", 11, #GF.rows)
+    frame.myRoles.DAMAGER:Click()
+    Lab.Check("interact", "DPS cannot satisfy the manual Healer filter", 0, #GF.rows)
+    GF.ChangeFilter("roles", { DAMAGER = true })
+    Lab.Check("interact", "DPS finds the groups with verified damage openings", 9, #GF.rows)
+    GF.ChangeFilter("roles", { HEALER = true })
+    frame.myRoles.auto:Click()
+    Lab.Check("interact", "Auto restores native role matching", 11, #GF.rows)
+    frame.needs:Click()
+    Lab.Check("state", "role preferences never initiate another native query", 1, searches)
 end)
 Lab.Step("local filters snapshot failure and selection", function()
     local clicked = DrawnRows()[2]
@@ -361,6 +513,14 @@ Lab.Step("final dense capture", function()
     end
     Lab.Check("construct","first row inside list",true,first:GetTop()<=frame.list:GetTop()+1)
     Lab.Check("construct","last row fully inside list",true,last:GetBottom()>=frame.list:GetBottom()-1)
+    local prior = frame.detail.section
+    for _, slot in ipairs(frame.detail.slots) do
+        if slot:IsShown() then
+            Lab.Check("construct", "inspector slot below previous row", true, slot:GetTop() <= prior:GetBottom() + 1)
+            Lab.Check("construct", "inspector slot above contact actions", true, slot:GetBottom() >= frame.detail.whisper:GetTop() - 1)
+            prior = slot
+        end
+    end
     if pose == "picker" then
         frame.activities:Click()
         Type(W.controls["picker-search"],"")

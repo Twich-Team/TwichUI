@@ -6,8 +6,8 @@
     "simulators": [{"script": "smoke"}, {"script": "groupfinder"}]
   },
   "adventure": {
-    "tests": ["test_adventure*.lua", "test_twichui_share.lua"],
-    "syntax": ["!!!TwichUI/adventure/*.lua", "!!!TwichUI/setup/TwichConfig.lua", "TwichUI_Settings/pages/Adventure.lua", "TwichUI_Diagnostics/Gauges.lua"],
+    "tests": ["test_adventure*.lua", "test_adventure*.py", "test_twichui_share.lua"],
+    "syntax": ["!!!TwichUI/adventure/**/*.lua", "!!!TwichUI/setup/TwichConfig.lua", "TwichUI_Settings/pages/Adventure*.lua", "TwichUI_Diagnostics/Gauges.lua"],
     "dependencies": ["group-finder", "settings"],
     "simulators": [{"script": "smoke"}, {"script": "groupfinder"}, {"script": "adventure"}]
   },
@@ -138,6 +138,12 @@
     "syntax": ["tools/simlab/**/*.lua"],
     "dependencies": [],
     "simulators": []
+  },
+  "live-review": {
+    "tests": ["test_testlab.lua", "test_live_review.py"],
+    "syntax": ["TwichUI_TestLab/**/*.lua"],
+    "dependencies": [],
+    "simulators": [{"script": "adventure", "args": ["live-acceptance", "tracker-live-sweep", "navigation-passive"]}]
   },
   "item-advisor": {
     "tests": ["test_workshop_advisor*.lua", "test_workshop_disenchant*.lua", "test_workshop_junk*.lua"],

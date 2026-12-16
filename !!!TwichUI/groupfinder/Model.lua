@@ -4,9 +4,14 @@ R.GroupFinder = R.GroupFinder or {}
 local M = {}
 R.GroupFinder.Model = M
 local ROLES = { "TANK", "HEALER", "DAMAGER" }
+local DUNGEON_CAPACITY = { TANK = 1, HEALER = 1, DAMAGER = 3 }
 local CLASSES = { WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true, SHAMAN=true, MAGE=true, WARLOCK=true, DRUID=true }
 local function Mode(mode) return (mode == "players" or mode == "recruits") and "players" or "groups" end
 M.Mode = Mode
+M.OPTION_DEFAULTS = { myRole = "auto", liveUpdates = true, liveInterval = 3, recruitAlerts = false, recruitHighlight = true,
+    recruitPrioritize = false, recruitMotion = true, recruitSound = "off", recruitTank = true, recruitHealer = true, recruitDamage = true }
+M.SOUND_CHOICES = { { "off", "Off" }, { "chime", "TwichUI chime" }, { "knell", "Single knell" } }
+M.SOUND_FILES = { chime = "TwichUI_Notification.mp3", knell = "Single_Knell.ogg" }
 function M.Defaults()
     return { activities = {}, activitiesNone = false, roles = {}, classes = {}, needsRole = false, friendsOnly = false, guildOnly = false,
         search = "", sort = "default" }
@@ -57,6 +62,79 @@ function M.Settings()
     for _, mode in ipairs({ "groups", "players" }) do if type(db.presets[mode]) ~= "table" then db.presets[mode] = {} end end
     db.mode = Mode(db.mode)
     return db
+end
+local function OptionValue(key, value)
+    local default = M.OPTION_DEFAULTS[key]
+    if type(default) ~= type(value) then return nil end
+    if key == "liveInterval" then
+        if not (value >= 1 and value <= 15 and value % 1 == 0) then return nil end
+    elseif key == "myRole" and value ~= "auto" and not DUNGEON_CAPACITY[value] then
+        return nil
+    elseif key == "recruitSound" and value ~= "off" and not M.SOUND_FILES[value] then
+        return nil
+    end
+    return value
+end
+function M.SearchRoles(party, preference)
+    if DUNGEON_CAPACITY[preference] then return { [preference] = true }, "preferred" end
+    if party and party.advertised and next(party.advertised) then return party.advertised, "advertised" end
+    if party and DUNGEON_CAPACITY[party.assigned] then return { [party.assigned] = true }, "assigned" end
+    return {}, "unknown"
+end
+function M.RecruitOpenings(party, preference)
+    if party and party.solo and DUNGEON_CAPACITY[preference] then
+        local planned = {}
+        for _, role in ipairs(ROLES) do planned[role] = DUNGEON_CAPACITY[role] - (role == preference and 1 or 0) end
+        return planned, true
+    end
+    if party and party.known then return party.openings end
+end
+function M.GetOption(key)
+    local db = M.Settings()
+    if db and type(db.options) == "table" then
+        local value = OptionValue(key, db.options[key])
+        if value ~= nil then return value end
+    end
+    return M.OPTION_DEFAULTS[key]
+end
+local RECRUIT_ROLE = { TANK = { "recruitTank", "Tank" }, HEALER = { "recruitHealer", "Healer" }, DAMAGER = { "recruitDamage", "DPS" } }
+function M.RecruitMatch(row, selectedRoles, options)
+    if not (row.solo and row.actionable and row.identity) then return nil end
+    local matches, signature = {}, {}
+    local scoped = selectedRoles and next(selectedRoles) ~= nil
+    for _, role in ipairs(ROLES) do
+        local info = RECRUIT_ROLE[role]
+        if row.roles and row.roles[role] then
+            signature[#signature + 1] = role
+            if options[info[1]] and (not scoped or selectedRoles[role]) then matches[#matches + 1] = info[2] end
+        end
+    end
+    if #matches > 0 then return "Matches " .. table.concat(matches, " / "), table.concat(signature, "/") end
+end
+function M.RoleSlots(row, players)
+    local slots = {}
+    local filled, openings, known = 0, 0, true
+    for _, role in ipairs(ROLES) do
+        local count = players and (row.roles and row.roles[role] and 1 or 0) or (row.filled and row.filled[role] or 0)
+        for _ = 1, math.min(count, 5 - #slots) do slots[#slots + 1] = { role = role } end
+        filled = filled + count
+        if not players then
+            local open = row.openings and row.openings[role]
+            if open == nil then known = false end
+            for _ = 1, math.min(open or 0, 5 - #slots) do slots[#slots + 1] = { role = role, open = true } end
+            openings = openings + (open or 0)
+        end
+    end
+    local complete = not players and known and row.capacity == 5 and row.numMembers == filled and filled + openings == 5
+    return slots, complete
+end
+function M.SetOption(key, value)
+    value = OptionValue(key, value)
+    local db = M.Settings()
+    if value == nil or not db then return false end
+    if type(db.options) ~= "table" then db.options = {} end
+    db.options[key] = value
+    return true
 end
 function M.Get(mode)
     local db = M.Settings()
@@ -128,7 +206,7 @@ local function SelectedRole(row, selected, openings)
     end
     return false
 end
-function M.Matches(row, filters, mode, party)
+function M.Matches(row, filters, mode, party, preference)
     local f = filters or M.Defaults()
     mode = Mode(mode)
     if f.activitiesNone then return false end
@@ -140,18 +218,19 @@ function M.Matches(row, filters, mode, party)
     end
     if Any(f.roles) and not SelectedRole(mode == "players" and row.roles or row.openings, f.roles, mode == "groups") then return false end
     if f.needsRole or f.needsMyRole or f.fillMissingRoles then
+        preference = preference or M.GetOption("myRole")
         if mode == "players" then
-            -- Unknown party composition leaves manual filters useful.
-            if party and party.known then
+            local openings = M.RecruitOpenings(party, preference)
+            if openings then
                 local match = false
-                for _, role in ipairs(ROLES) do if (not Any(f.roles) or f.roles[role]) and row.roles[role] and (party.openings[role] or 0) > 0 then match = true break end end
+                for _, role in ipairs(ROLES) do if (not Any(f.roles) or f.roles[role]) and row.roles[role] and (openings[role] or 0) > 0 then match = true break end end
                 if not match then return false end
             end
         else
-            local advertised = party and party.advertised or {}
+            local roles = M.SearchRoles(party, preference)
             local match = false
             for _, role in ipairs(ROLES) do
-                if advertised[role] and (not Any(f.roles) or f.roles[role]) and (row.openings[role] or 0) > 0 then match = true end
+                if roles[role] and (not Any(f.roles) or f.roles[role]) and (row.openings[role] or 0) > 0 then match = true end
             end
             if not match then return false end
         end
@@ -170,7 +249,8 @@ function M.Matches(row, filters, mode, party)
     if f.playstyle and row.playstyle ~= f.playstyle then return false end
     local search = type(f.search) == "string" and f.search:lower() or ""
     if search ~= "" then
-        local text = (row.leader or "") .. " " .. (row.activityName or "") .. " " .. table.concat(row.activityNames or {}, " ")
+        local text = table.concat({ row.leader or "", row.activityName or "", table.concat(row.activityNames or {}, " "),
+            row.listingTitle or "", row.listingNote or "" }, " ")
         if not text:lower():find(search, 1, true) then return false end
     end
     return true
@@ -192,6 +272,7 @@ function M.Sort(rows, sort)
 end
 function M.Filter(rows, filters, mode, party)
     local result = {}
-    for _, row in ipairs(rows or {}) do if M.Matches(row, filters, mode, party) then result[#result + 1] = row end end
+    local preference = M.GetOption("myRole")
+    for _, row in ipairs(rows or {}) do if M.Matches(row, filters, mode, party, preference) then result[#result + 1] = row end end
     return M.Sort(result, filters and filters.sort)
 end

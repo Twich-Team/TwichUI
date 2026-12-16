@@ -7,8 +7,8 @@ No new Python packages are required.
 
 **Cost-conscious verification:** prefer the smallest existing test or development group
 while editing, then affected feature/integration coverage at the appropriate checkpoint.
-Add tests only for meaningful new behavior, safety boundaries or plausible regressions;
-do not add duplicate scenarios to inflate counts. Cosmetic or documentation-only
+Every feature and bug fix needs an appropriate regression test. Cover meaningful behavior,
+safety boundaries and the original failure with the smallest useful case. Documentation-only
 changes normally need syntax, targeted visual, or link checks rather than unrelated
 simulator catalogs or a new harness. Use benchmarks for changed performance-sensitive
 paths, not as an automatic step on every PR. Preserve the independent full release gate.
@@ -37,9 +37,7 @@ for ordinary PRs. Full discovery, every default simulator launch, screenshots,
 replays, deliberate incorrect expectations and compatibility checks remain intact.
 The `release` profile adds `tools/release.py check` against an existing candidate
 archive and its packaging metadata. Missing inputs fail before executing tests.
-It checks, never builds, stamps, publishes or deploys. The existing CI packaging pipeline remains required. Real-client checks are
-owner-directed and are **not** mandatory completion, PR, or release gates; record
-any client-only uncertainty and suggested checks without claiming native evidence.
+It checks, never builds, stamps, publishes or deploys. The existing CI packaging pipeline remains required. Substantial visual changes require a native capture review or a recorded blocker. Owner acceptance is a separate decision.
 A cloud run never sets `automated_release_gate_passed` or `local_milestone_passed`
 true.
 
@@ -82,6 +80,7 @@ Replace `workshop-settings` with one of these nonempty groups:
 | `core` | Initialization, defaults, profiles, persistence, routing, storage and group/guild diagnostic isolation |
 | `layouts` | Layouts, wizard, import tools and reproducible artwork |
 | `test-tools` | All Python test infrastructure tests |
+| `live-review` | Test Lab, native evidence collector and ZIP tests, and the focused sweep rehearsal |
 | `verification-tools` | Four runner/simulator infrastructure modules plus ten representative Workshop, Settings, Reminders and AH launches; scoped infrastructure validation |
 
 Preview exact selections without executing anything:
@@ -382,6 +381,32 @@ For Workshop economic changes, apply the risk-based mutation guidance in
 `tools/ci_verify.py` separately selects release-tools for its explicit release/docs
 allowlist, and complete offline discovery otherwise. It is not a source-to-group
 analyzer. Advisory matches have no effect on CI selection or test coverage.
+
+## Live-client review
+
+This applies across TwichUI. Every feature or fix needs a relevant regression case. New UI adds Test Lab coverage for its addon-owned navigation, bounds and clipping, native capture and Lua diagnostics. Keep native-only interactions in an owner-driven case when the supported API cannot exercise them safely. For substantial visual changes, capture a baseline before deploying the fix and a matching native pass afterwards.
+
+From the repository root, run the relevant existing feature group and preserve the result:
+
+```sh
+python3 tools/live_review.py verify <group> --out "$results"
+python3 tools/live_review.py verify live-review --out "$harness_results"
+```
+
+Use `--tier development` while iterating, or `--tier integration --with-group <group>` for shared changes. The command calls the existing runner, preserves its exit status and copies its report. The `live-review` group checks the tooling, and its simulator run remains synthetic.
+
+For each native pass, mark a separate directory from WSL, have the owner start the appropriate Test Lab case once, then collect the run:
+
+```sh
+python3 tools/live_review.py mark --wow "$forever" --out "$after" --expected 61
+python3 tools/live_review.py collect --wow "$forever" --out "$after" --suite adventure-acceptance
+python3 tools/live_review.py bundle --before "$before" --after "$after" \
+  --results "$results" --issues "$issues" --out "$review_zip"
+```
+
+The count and suite above are for the [consolidated Adventure Center sweep](adventure-center-live-testing.md#run). Use the feature's own case group and expected poses. Mark and collect the screenshots for each sweep separately, since the native screenshot directory contains every capture. The collector matches the saved Test Lab report by suite and marker time after a normal logout or reload. The scratch save holds the latest report for each of the four most recent suite selections, so consecutive sweeps can share one reload. The owner starts each sweep and handles protected or subjective interactions. Keep native tests inside supported Forever addon APIs and current Blizzard rules.
+
+Review pose badges and screenshots yourself, attach the unresolved issue list, and build the ZIP locally for independent ChatGPT review. Verify images for private player or chat information before sharing. Keep Test Lab, scratch data and review tooling out of production. Report results as **offline**, **simulator**, **live-client**, or **manual gameplay pending**. A retained screenshot establishes what was rendered in that view.
 
 ## Evidence retention
 

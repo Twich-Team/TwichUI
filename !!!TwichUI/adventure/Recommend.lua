@@ -12,9 +12,9 @@ A.Recommend = Rc
 local Content, Loot, Ids, Store = A.Content, A.Loot, A.Ids, A.Store
 local Plain = Ids.Plain
 
-local questCache, repCache
+local questCache, repCache, turnIns, agenda
 function Rc.Invalidate(what)
-    if what == nil or what == "quests" then questCache = nil end
+    if what == nil or what == "quests" then questCache, turnIns, agenda = nil, nil, nil end
     if what == nil or what == "reputation" then repCache = nil end
 end
 
@@ -30,21 +30,40 @@ local function Quests()
     for i = 1, math.min(n, 200) do
         local info = Plain(CQ.GetInfo(i))
         if type(info) == "table" then
-            if Plain(info.isHeader) then header = Content.Normalize(Plain(info.title))
-            elseif header then
-                local t = questCache[header]
-                if not t then t = { count = 0, complete = 0, titles = {} }; questCache[header] = t end
-                t.count = t.count + 1
+            if Plain(info.isHeader) then
+                header = Content.ForName(Plain(info.title))
+            else
                 local id = Plain(info.questID)
-                if type(id) == "number" and CQ.IsComplete and Plain(CQ.IsComplete(id)) == true then t.complete = t.complete + 1 end
-                local title = Plain(info.title)
-                if type(title) == "string" and #t.titles < 6 then t.titles[#t.titles + 1] = title end
+                local ref = type(id) == "number" and Content.QuestByID(id)
+                local instance = ref and ref.instance or header
+                if instance then
+                    local key = Content.Normalize(instance.name)
+                    local t = questCache[key]
+                    if not t then t = { count = 0, complete = 0, titles = {}, entries = {} }; questCache[key] = t end
+                    t.count = t.count + 1
+                    local complete = type(id) == "number" and CQ.IsComplete and Plain(CQ.IsComplete(id)) == true
+                    if complete then t.complete = t.complete + 1 end
+                    local title = Plain(info.title)
+                    if type(title) == "string" then
+                        if #t.titles < 6 then t.titles[#t.titles + 1] = title end
+                        t.entries[#t.entries + 1] = { id = id, title = title, complete = complete }
+                    end
+                end
             end
         end
     end
     return questCache
 end
 Rc.Quests = Quests
+
+function Rc.QuestTurnedIn(quest)
+    local fn = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+    local id = quest.id
+    if not id or not fn then return false end
+    turnIns = turnIns or {}
+    if turnIns[id] == nil then turnIns[id] = Plain(fn(id)) == true end
+    return turnIns[id]
+end
 
 local STANDING = { [4] = "Neutral", [5] = "Friendly", [6] = "Honored", [7] = "Revered", [8] = "Exalted" }
 Rc.STANDING = STANDING
@@ -72,13 +91,52 @@ function Rc.Side()
     return (side == "Horde" or side == "Alliance") and side or nil
 end
 
+function Rc.QuestAgenda(level, side)
+    if agenda and agenda.level == level and agenda.side == side then return agenda.rows end
+    local rows, seen = {}, {}
+    local log = Quests()
+    local function Add(inst, id, title, rank, quest)
+        local key = id or (inst.id .. ":" .. Content.Normalize(title))
+        if seen[key] then return end
+        seen[key] = true
+        rows[#rows + 1] = { instance = inst, id = id, title = title, rank = rank, quest = quest }
+    end
+    for _, inst in ipairs(Content.Available()) do
+        local found = log[Content.Normalize(inst.name)]
+        for _, quest in ipairs(found and found.entries or {}) do
+            Add(inst, quest.id, quest.title, quest.complete and 1 or 2)
+        end
+    end
+    if level then
+        for _, entry in ipairs(Content.Quests()) do
+            local quest, inst = entry.quest, entry.instance
+            local sideOK = not quest.side or not side or quest.side == side or quest.side == "Both"
+            if quest.level and quest.level >= level - 5 and quest.level <= level + 7 and sideOK
+                and Content.IsAvailable(inst) and not Rc.QuestTurnedIn(quest) then
+                Add(inst, quest.id, quest.name, quest.min and quest.min > level and 4 or 3, quest)
+            end
+        end
+    end
+    table.sort(rows, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        if a.rank >= 3 then
+            local da, db = math.abs(a.quest.level - level), math.abs(b.quest.level - level)
+            if da ~= db then return da < db end
+        end
+        if a.title ~= b.title then return a.title < b.title end
+        return a.instance.id < b.instance.id
+    end)
+    agenda = { level = level, side = side, rows = rows }
+    return rows
+end
+
 -- Reference quests the character could take for this instance: right side, level in reach. Returns count, best quest.
 function Rc.ReferenceQuests(inst, level, side)
     local n, first = 0, nil
     for _, q in ipairs(inst.quests or {}) do
         local sideOK = not q.side or not side or q.side == side or q.side == "Both"
         local levelOK = not level or ((q.min or (q.level and q.level - 8) or 0) <= level and (not q.level or q.level >= level - 6))
-        if sideOK and levelOK then n = n + 1; first = first or q end
+        if sideOK and levelOK and not Rc.QuestTurnedIn(q) then n = n + 1; first = first or q end
     end
     return n, first
 end
@@ -115,7 +173,7 @@ function Rc.For(inst)
     entry.wish = wish
     if wish > 0 then
         entry.score = entry.score + wish * 3
-        entry.reasons[#entry.reasons + 1] = wish == 1 and "1 wishlist item drops here" or wish .. " wishlist items drop here"
+        entry.reasons[#entry.reasons + 1] = wish == 1 and "1 wishlist source listed" or wish .. " wishlist sources listed"
     end
     local q = Quests()[Content.Normalize(inst.name)]
     if q and q.count > q.complete then
@@ -131,17 +189,22 @@ function Rc.For(inst)
             entry.reasons[#entry.reasons + 1] = n == 1 and "1 reference quest for your level" or n .. " reference quests for your level"
         end
     end
-    for _, rep in ipairs(Content.REPUTATION) do
+    for _, rep in ipairs(Content.Reputation()) do
         for _, id in ipairs(rep.instances) do
             if id == inst.id or id == inst.instance then
                 local standing = Rc.Standing(rep.faction)
+                local nextReward
                 for _, reward in ipairs(rep.rewards) do
-                    if standing and standing < reward.standing then
-                        entry.rep[#entry.rep + 1] = { faction = rep.name, reward = reward.name, standing = reward.standing, item = reward.item }
-                        entry.score = entry.score + 1
-                        entry.reasons[#entry.reasons + 1] = rep.name .. ": " .. (STANDING[reward.standing] or "?") .. " unlocks " .. reward.name
+                    if standing and standing < reward.standing and (not nextReward or reward.standing < nextReward.standing) then
+                        nextReward = reward
                     end
                 end
+                if nextReward then
+                    entry.rep[#entry.rep + 1] = { faction = rep.name, reward = nextReward.name, standing = nextReward.standing, item = nextReward.item }
+                    entry.score = entry.score + 1
+                    entry.reasons[#entry.reasons + 1] = "Raise your standing with " .. rep.name
+                end
+                break
             end
         end
     end
@@ -164,13 +227,12 @@ end
 -- The strongest recommendations, best first. Only instances with at least one evidence-based reason.
 function Rc.Top(limit)
     local out = {}
-    local level = Level()
-    for _, inst in ipairs(Content.All()) do
+    for _, inst in ipairs(Content.Available()) do
         local entry = Rc.For(inst)
-        local reachable = not level or not inst.levels or level >= inst.levels[1] - 5
-        if entry.score > 0 and Valuable(entry) and reachable then out[#out + 1] = entry end
+        if entry.score > 0 and Valuable(entry) then out[#out + 1] = entry end
     end
     table.sort(out, function(a, b)
+        if (a.fits == "in") ~= (b.fits == "in") then return a.fits == "in" end
         if a.score ~= b.score then return a.score > b.score end
         return a.instance.name < b.instance.name
     end)
@@ -178,10 +240,51 @@ function Rc.Top(limit)
     return out
 end
 
+-- Fill a short itinerary with in-range adventures first and the nearest future suggestions after them.
+function Rc.Journey(limit)
+    local out, upcoming = {}, {}
+    local level = Level()
+    for _, entry in ipairs(Rc.Top()) do
+        if (entry.fits == "in" or not level or entry.quests and not entry.instance.levels) and
+            (not entry.farSide or entry.quests or entry.wish > 0) then
+            out[#out + 1] = entry
+            if #out == limit then return out end
+        end
+    end
+    if not level then return out end
+    local side = Rc.Side()
+    for _, inst in ipairs(Content.Available()) do
+        if inst.levels and inst.levels[1] > level and (not inst.side or not side or inst.side == side)
+            and (inst.kind ~= "raid" or inst.levels[1] <= level + 5) then
+            upcoming[#upcoming + 1] = inst
+        end
+    end
+    table.sort(upcoming, function(a, b)
+        if a.levels[1] ~= b.levels[1] then return a.levels[1] < b.levels[1] end
+        return a.name < b.name
+    end)
+    for _, inst in ipairs(upcoming) do
+        local entry = Rc.For(inst)
+        entry.upcoming = true
+        out[#out + 1] = entry
+        if #out == limit then break end
+    end
+    return out
+end
+
 -- Group Finder: the reference entry for a listed activity, by the client's map ID, else by its exact name.
 function Rc.ForActivity(activity)
     if type(activity) ~= "table" then return nil end
-    return (activity.mapID and Content.ForInstance(activity.mapID)) or Content.ForName(activity.name)
+    local data = R.GroupFinder and R.GroupFinder.Data
+    local canonical = data and data.CanonicalActivityName and data.CanonicalActivityName(activity.id)
+    local exact = Content.ForName(canonical or activity.name)
+    local map = activity.mapID and Content.ForInstance(activity.mapID)
+    if exact and (not map or exact.instance == map.instance) then return exact end
+    return map
+end
+function Rc.IsListingActivityAvailable(activity)
+    local inst = Rc.ForActivity(activity)
+    return not inst or Content.IsAvailable(inst)
 end
 -- Signals for one Group Finder row: { wish = n, names = { ... } } from the listing's own activities only.
 function Rc.RowSignals(row, activities)
@@ -190,7 +293,7 @@ function Rc.RowSignals(row, activities)
     for i, id in ipairs(row.activities) do
         local activity
         for _, a in ipairs(activities or {}) do if a.id == id then activity = a break end end
-        activity = activity or { name = row.activityNames and row.activityNames[i] }
+        activity = activity or { id = id, name = row.activityNames and row.activityNames[i] }
         local inst = Rc.ForActivity(activity)
         if inst and not seen[inst.id] then
             seen[inst.id] = true
@@ -210,7 +313,7 @@ function A.Badges(row, players, activities)
         local s = Rc.RowSignals(row, activities)
         if s and s.wish > 0 then
             out.wish = tostring(s.wish)
-            tip[#tip + 1] = s.wish == 1 and "1 item on your wishlist drops in this dungeon." or s.wish .. " items on your wishlist drop in this dungeon."
+            tip[#tip + 1] = s.wish == 1 and "1 wishlist item has a listed source in this dungeon." or s.wish .. " wishlist items have listed sources in this dungeon."
         end
     end
     if Store.Get("badgeRating") and type(row.leader) == "string" then

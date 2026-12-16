@@ -22,10 +22,19 @@ filters.needsRole = true
 assert(not M.Matches(a,filters,"groups"), "missing advertised roles cannot match")
 assert(M.Matches(a,filters,"groups",{advertised={HEALER=true}}))
 assert(not M.Matches(a,filters,"groups",{advertised={TANK=true}}))
+assert(M.Matches(a,filters,"groups",{advertised={TANK=true}}, "HEALER"), "local role preference overrides the advertised selection for matching")
+assert(not M.Matches(a,filters,"groups",{advertised={HEALER=true}}, "TANK"), "the advertised role does not leak into an explicit preference")
+assert(M.Matches(a,filters,"groups",{advertised={}, assigned="HEALER"}, "auto"), "a public assigned role can back up an empty native selection")
+assert(not M.Matches(a,filters,"groups",{advertised={TANK=true}, assigned="HEALER"}, "auto"), "the native selected roles take precedence over an assigned role")
 assert(not M.Matches(b,filters,"players",{known=true,openings={DAMAGER=1}}), "same role must match both constraints")
 assert(M.Matches(b,filters,"players",{known=true,openings={HEALER=1,DAMAGER=0}}))
 assert(not M.Matches(b,filters,"players",{known=true,openings={HEALER=0,DAMAGER=0,TANK=1}}))
 assert(M.Matches(b,filters,"players",{known=false,reason="Unknown"}), "manual roles remain usable without party composition")
+assert(not M.Matches(b,filters,"players",{solo=true}, "HEALER"), "explicit solo plan already has its chosen healer")
+assert(M.Matches(b,filters,"players",{solo=true}, "TANK"), "an explicit solo plan can fill other roles")
+assert(not M.Matches(b,filters,"players",{solo=true,known=true,openings={HEALER=1}}, "HEALER"), "a solo plan uses the deliberately chosen role")
+assert(M.Matches(b,filters,"players",{known=true,openings={HEALER=1}}, "HEALER"), "known party openings remain authoritative")
+assert(M.RecruitOpenings({solo=false}, "TANK") == nil, "manual role cannot invent a group composition")
 filters = M.Defaults("players")
 filters.minLevel, filters.maxLevel = 60,60
 assert(M.Matches(b,filters,"players"),"inclusive level bounds")
@@ -39,6 +48,11 @@ filters.search = "dawn"
 assert(M.Matches(b,filters,"players"))
 filters.search = "%"
 assert(not M.Matches(b,filters,"players"),"search is plain text")
+b.listingTitle, b.listingNote = "First clear", "Quest stops before the final boss"
+filters.search = "quest stops"
+assert(M.Matches(b, filters, "players"), "search includes the public listing note")
+filters.search = "first clear"
+assert(M.Matches(b, filters, "players"), "search includes the public listing title")
 filters.search,filters.friendsOnly = "",true
 assert(M.Matches(b,filters,"players") and not M.Matches(a,filters,"groups"))
 filters.guildOnly = true
@@ -46,6 +60,20 @@ assert(not M.Matches(b,filters,"players"))
 filters.guildOnly,filters.friendsOnly,filters.maxAge = false,false,11
 assert(not M.Matches(b,filters,"players"))
 assert(M.Sort({a,b},"newest")[1] == b)
+local filled, openings = { TANK = 1, DAMAGER = 2 }, { TANK = 0, HEALER = 1, DAMAGER = 1 }
+local mixedSlots, complete = M.RoleSlots({ capacity = 5, numMembers = 3, filled = filled, openings = openings })
+assert(complete, "known five-player compositions communicate the total through their roles")
+assert(#mixedSlots == 5 and mixedSlots[1].role == "TANK" and not mixedSlots[1].open and mixedSlots[2].role == "HEALER" and mixedSlots[2].open)
+assert(mixedSlots[5].role == "DAMAGER" and mixedSlots[5].open, "an open damage slot is distinct from the two filled slots")
+local _, missing = M.RoleSlots({ capacity = 5, numMembers = 3, filled = filled, openings = { HEALER = 1, DAMAGER = 1 } })
+local _, inconsistent = M.RoleSlots({ capacity = 5, numMembers = 4, filled = filled, openings = openings })
+local larger, truncated = M.RoleSlots({ capacity = 10, numMembers = 6, filled = { DAMAGER = 6 }, openings = { TANK = 2, HEALER = 2, DAMAGER = 0 } })
+assert(not missing and not inconsistent and #larger == 5 and not truncated, "unknown, inconsistent, and larger compositions retain their useful count")
+local soloRoles = M.RoleSlots({ roles = { HEALER = true, DAMAGER = true }, openings = { TANK = 1 } }, true)
+assert(#soloRoles == 2 and soloRoles[1].role == "HEALER" and not soloRoles[1].open, "solo displays advertised roles only")
+local recruit = { solo = true, actionable = true, identity = "party:member", roles = { HEALER = true, DAMAGER = true } }
+assert(M.RecruitMatch(recruit, { HEALER = true }, M.OPTION_DEFAULTS) == "Matches Healer")
+assert(not M.RecruitMatch(recruit, { TANK = true }, M.OPTION_DEFAULTS), "a role must match the current recruit criteria")
 local elapsed = 10
 c.GetTime = function() return elapsed end
 b.readAt, b.age = 10, 299
@@ -77,6 +105,11 @@ M.DeletePreset("players","Healers")
 assert(not M.GetPresets("players").Healers)
 assert(not M.SavePreset("players","|Tbad",{}))
 local saved = db.groupFinder
+assert(M.SetOption("liveUpdates", false) and M.GetOption("liveUpdates") == false)
+assert(M.SetOption("liveInterval", 6) and not M.SetOption("liveInterval", 500))
+assert(M.SetOption("myRole", "HEALER") and not M.SetOption("myRole", "NONE"))
 f = assert(loadfile(ROOT .. "groupfinder/Model.lua"));setfenv(f,c);f("!!!TwichUI",{})
 assert(c.TwichUI.GroupFinder.Model.Get("players").minLevel == 58 and db.groupFinder == saved,"restores settings without reset")
+assert(c.TwichUI.GroupFinder.Model.GetOption("liveInterval") == 6 and c.TwichUI.GroupFinder.Model.GetOption("liveUpdates") == false)
+assert(c.TwichUI.GroupFinder.Model.GetOption("myRole") == "HEALER", "an explicit role selection survives reload")
 print("test_group_finder_model: OK")

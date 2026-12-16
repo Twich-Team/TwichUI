@@ -8,8 +8,10 @@ single-quote it in shell commands. Start with the task, not a historical milesto
 - Optimize for a responsive, premium, cohesive player experience and maintainable code; reuse existing primitives instead of inventing frameworks.
 - Read only relevant source, contracts, and documentation sections. Avoid broad scans and planning artifacts for routine changes.
 - Run the smallest useful tests while iterating; expand to affected feature/integration coverage at checkpoints and the documented full gate for release or high-risk changes.
-- Add tests for meaningful behavior, safety boundaries, and realistic regressions, not test-count targets. Do not weaken assertions to pass; rerun failures only with changed inputs or a diagnostic hypothesis.
-- Prefer offline verification and existing simulation. Real-client checks are owner-directed, never an automatic completion or release blocker; report native-only uncertainty honestly.
+- Every feature and bug fix includes an appropriate regression test. Cover the behavior, safety boundary or failure that changed. Do not weaken assertions to pass.
+- Extend the development-only TwichUI Test Lab for new UI functionality. Reuse its addon-owned navigation, native screenshots, layout checks and Lua diagnostics. Substantial visual changes require actual Forever before-and-after captures.
+- Use supported Forever addon APIs exclusively for live testing. The owner starts the in-game sweep and supplies only necessary protected, gameplay or subjective input. Keep Test Lab and evidence tooling out of production releases.
+- Use the [development verification and review workflow](docs/testing.md#live-client-review) to run the affected suites, collect screenshots and diagnostic results, and build a local ZIP for independent review. Record offline, simulator, live-client and manual gameplay verification separately. If a genuine dependency prevents a live check, record it as pending.
 - Measure plausible performance risks with representative bounded inputs. Do not create testing infrastructure or run long benchmarks unless justified by the change.
 - Review the diff, report verification and limitations concisely, and stop when acceptance criteria are met.
 

@@ -45,8 +45,18 @@ local function ResetPattern()
 end
 
 local function Handlers()
+    local function PortraitChanged()
+        A.portraitRevision = (A.portraitRevision or 0) + 1
+        A.Changed("portrait")
+    end
+    handlers.UNIT_PORTRAIT_UPDATE = function(unit)
+        if Plain(unit) == "player" then PortraitChanged() end
+    end
+    handlers.UNIT_MODEL_CHANGED = handlers.UNIT_PORTRAIT_UPDATE
     handlers.PLAYER_ENTERING_WORLD = function(_, reload)
+        PortraitChanged()
         Runs.MoneyBaseline(); Runs.XPBaseline()
+        Recommend.Invalidate()
         Runs.Check(Plain(reload) == true)
         if RequestRaidInfo then pcall(RequestRaidInfo) end
         A.Changed("context")
@@ -80,10 +90,22 @@ local function Handlers()
     handlers.QUEST_LOG_UPDATE = function()
         Debounce("quests", 1, function() Recommend.Invalidate("quests"); Runs.QuestsChanged(); A.Changed("quests") end)
     end
-    handlers.QUEST_TURNED_IN = function(id) Runs.QuestTurnedIn(Plain(id)) end
+    local function QuestOffersChanged()
+        if A.Window and A.Window.IsShown() and A.Window.page == "journal" and A.Journal and A.Journal.tab == "quests" then
+            A.Changed("questOffers")
+        end
+    end
+    handlers.QUEST_POI_UPDATE = QuestOffersChanged
+    handlers.GOSSIP_SHOW = QuestOffersChanged
+    handlers.GOSSIP_CLOSED = QuestOffersChanged
+    handlers.QUEST_TURNED_IN = function(id) Recommend.Invalidate("quests"); Runs.QuestTurnedIn(Plain(id)); A.Changed("quests") end
     handlers.UPDATE_FACTION = function() Debounce("faction", 1, function() Recommend.Invalidate("reputation"); A.Changed("reputation") end) end
     handlers.UPDATE_INSTANCE_INFO = function() Runs.ReadLockouts(); A.Changed("lockouts") end
-    handlers.PLAYER_XP_UPDATE = function() Runs.XPChanged() end
+    handlers.PLAYER_XP_UPDATE = function()
+        Runs.XPChanged()
+        if A.Window and A.Window.IsShown() and (A.Window.page == "progression" or A.Window.page == "overview") then A.Changed("xp") end
+    end
+    handlers.PLAYER_LEVEL_UP = function() A.Changed("context") end
     handlers.CHAT_MSG_SYSTEM = function(text)
         text = Plain(text)    -- secret during chat lockdown: then the reset is simply not seen here
         local p = type(text) == "string" and ResetPattern()

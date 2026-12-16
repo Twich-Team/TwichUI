@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: TwichUI Test Lab — Passive Navigation
+## Notes: Development-only navigation diagnostics. No UI, fixtures or gameplay actions.
+## Version: 0.1.0-dev
+## RequiredDeps: !!!TwichUI
+## SavedVariables: TwichUITestLabPassiveDB
+
+Navigation.lua

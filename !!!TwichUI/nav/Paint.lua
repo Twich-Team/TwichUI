@@ -26,7 +26,7 @@ end
 
 function Painter:Begin() self.usedL, self.usedD = 0, 0 end
 
-function Painter:Line(x1, y1, x2, y2, r, g, b, a, thick)
+function Painter:Line(x1, y1, x2, y2, r, g, b, a, thick, from, to)
     if self.usedL >= MAX_LINES then return false end
     self.usedL = self.usedL + 1
     local l = self.lines[self.usedL]
@@ -36,8 +36,13 @@ function Painter:Line(x1, y1, x2, y2, r, g, b, a, thick)
         self.lines[self.usedL] = l
         self.nl = self.usedL
     end
-    l:SetStartPoint("TOPLEFT", self.parent, x1, y1)
-    l:SetEndPoint("TOPLEFT", self.parent, x2, y2)
+    if from and to then
+        l:SetStartPoint("CENTER", from, 0, 0)
+        l:SetEndPoint("CENTER", to, 0, 0)
+    else
+        l:SetStartPoint("TOPLEFT", self.parent, x1, y1)
+        l:SetEndPoint("TOPLEFT", self.parent, x2, y2)
+    end
     l:SetThickness(thick)
     l:SetVertexColor(r, g, b, a)
     l:Show()

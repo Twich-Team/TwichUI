@@ -398,6 +398,7 @@ local function Done(sum)
     state.phase = sum.ended == "complete" and "finished" or "stopped"
     state.results, state.seconds, state.ended, state.current = sum.results, sum.seconds, sum.ended, nil
     lastText = RP.Build(sum)
+    if TL.Live then TL.Live.Export(sum, lastText) end
     SetReport(lastText)
     win.reportTitle:SetText("Report")
     -- a failure is shown at once, unless the player has chosen another result
@@ -978,7 +979,21 @@ end
 function W.Frame() return win end
 
 SLASH_TWICHUILAB1 = "/tuilab"
-SlashCmdList["TWICHUILAB"] = function() W.Toggle() end
+SlashCmdList["TWICHUILAB"] = function(arg)
+    if arg == "acceptance" and TL.Adventure then TL.Adventure.StartAcceptance()
+    elseif arg == "acceptance stop" and TL.Adventure and TL.Adventure.AcceptanceActive() then TL.Runner.Stop("user")
+    elseif arg == "adventure" and TL.Adventure then TL.Adventure.Start()
+    elseif arg == "adventure stop" and TL.Adventure and TL.Adventure.Active() then TL.Runner.Stop("user")
+    elseif arg == "tracker designer" and TL.Adventure then TL.Adventure.StartDesigner()
+    elseif arg == "tracker designer stop" and TL.Adventure and TL.Adventure.DesignerActive() then TL.Runner.Stop("user")
+    elseif arg == "tracker" and TL.Adventure then TL.Adventure.StartTracker()
+    elseif arg == "tracker stop" and TL.Adventure and TL.Adventure.TrackerActive() then TL.Runner.Stop("user")
+    elseif arg == "navigation" and TL.Adventure then TL.Adventure.StartNavigation()
+    elseif arg == "navigation stop" and TL.Adventure and TL.Adventure.NavigationActive() then TL.Runner.Stop("user")
+    elseif arg == "atlas" and TL.Cartography then TL.Cartography.Start()
+    elseif arg == "atlas stop" and TL.Cartography and TL.Cartography.Active() then TL.Runner.Stop("user")
+    else W.Toggle() end
+end
 
 -- Loading the addon opens the window once
 W.Show()

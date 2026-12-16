@@ -65,7 +65,7 @@ c.SendChatMessage = function() sent = sent + 1 end
 local printed = {}
 c.print = function(s) printed[#printed + 1] = tostring(s) end
 
-for _, f in ipairs({ "Store", "Ids", "Content", "Items", "Loot", "Runs", "Players", "Readiness", "Recommend", "Main" }) do
+for _, f in ipairs({ "Store", "Ids", "Content", "data/Availability", "Items", "Loot", "Runs", "Players", "Readiness", "Recommend", "Main" }) do
     local chunk = assert(loadfile(ROOT .. "adventure/" .. f .. ".lua")); setfenv(chunk, c); chunk()
 end
 c.LOADED["!!!TwichUI"] = true
@@ -77,6 +77,12 @@ assert(R:Enabled("adventureCenter"), "the Adventure Center is on by default")
 assert(A.active and A.ListenerCount() > 10, "listening while on")
 assert(c.TwichUIAdventureDB.version == Store.VERSION and not Store.held)
 for _, line in ipairs(printed) do assert(not line:find("Adventure"), "nothing printed at load: " .. line) end
+local oldPortraitRevision = A.portraitRevision or 0
+c.FireEvent("UNIT_PORTRAIT_UPDATE", "target")
+assert((A.portraitRevision or 0) == oldPortraitRevision, "other unit updates leave the current portrait alone")
+c.FireEvent("UNIT_MODEL_CHANGED", "player")
+assert(A.portraitRevision == oldPortraitRevision + 1, "the player's updated appearance will refresh the native portrait")
+FlushTimers()
 
 local function Enter(id, name, reload)
     where.inside, where.id, where.name = true, id, name
@@ -101,7 +107,11 @@ assert(run.quests and run.quests.total == 1, "the instance's quests are noted")
 local id1 = run.id
 Advance(60); Enter(230, "Blackrock Depths", true)
 assert(Runs.Current().id == id1 and Runs.Current().flags.resumed == "reload" and #c.TwichUIAdventureDB.runs == 1, "a reload resumes the same run")
-Advance(30); Leave(); Advance(600); Enter(230, "Blackrock Depths")
+Advance(30); Leave()
+local pausedTime = Runs.Elapsed(run)
+Advance(600)
+assert(pausedTime == 90 and Runs.Elapsed(run) == pausedTime, "a paused run stops at the departure time")
+Enter(230, "Blackrock Depths")
 assert(Runs.Current().id == id1 and #c.TwichUIAdventureDB.runs == 1, "re-entry within the hour continues")
 assert(Runs.Current().resumes == 1, "one resume counted per session")
 
@@ -131,7 +141,7 @@ assert(Loot.WishedCount(230) == 1)
 local top = Rc.Top(4)
 assert(top[1] and top[1].instance.id == 230, "BRD is recommended")
 local reasons = table.concat(top[1].reasons, "|")
-assert(reasons:find("1 wishlist item drops here", 1, true) and reasons:find("1 unfinished quest", 1, true), "each recommendation says why: " .. reasons)
+assert(reasons:find("1 wishlist source listed", 1, true) and reasons:find("1 unfinished quest", 1, true), "each recommendation says why: " .. reasons)
 local row = { activities = { 101 }, leader = "Stoneward Ironhide" }
 local activities = { { id = 101, name = "Blackrock Depths" } }
 assert(A.Badges(row, false, activities) == nil, "row badges are opt-in")
@@ -188,6 +198,9 @@ badge = A.Badges({ activities = { 102 }, leader = "Dawnmend" }, true, { { id = 1
 assert(badge and badge.met == "Name match?" and not badge.tip:find("4/5"), "a bare first name is never silently matched")
 assert(Players.Lookup("Dawnmend Brightwater").how == "exact")
 assert(Players.Lookup("Dawnmend").how == "ambiguous")
+local conflict = { key = "Dawnmend Brightwater", guid = "another-guid", class = "WARRIOR" }
+assert(p.guid and Players.Ensure(conflict) == nil and p.rating == 4 and p.class ~= conflict.class,
+    "a current party member with a conflicting character ID never changes a private journal record")
 assert(Players.Review("Dawnmend Brightwater", 9) == false, "ratings are 1-5")
 assert(Players.Clear("Dawnmend Brightwater") and Players.Get("Dawnmend Brightwater").rating == nil and #Players.Get("Dawnmend Brightwater").runs == 1, "clear keeps the shared runs")
 assert(Players.Forget("Dawnmend Stoutheart") and Players.Get("Dawnmend Stoutheart") == nil)
@@ -263,6 +276,13 @@ Advance(Y.STALE + 60)
 e = Y.Evaluate(profile)
 for _, r in ipairs(e.rows) do if r.item == 13446 then potion = r end end
 assert(potion.bankStale and potion.status == "acquire", "an old bank reading is marked stale, not hidden")
+A.Store.Char().bank.partial = true
+e = Y.Evaluate(profile)
+for _, r in ipairs(e.rows) do if r.item == 13446 then potion = r end end
+assert(potion.bank == 3 and potion.bankPartial and potion.status == "unknown" and potion.withdraw == 3,
+    "an incomplete reading preserves seen stock without confirming the shortage")
+assert(e.shop[1].upTo, "a possible purchase from incomplete bank data is an upper bound")
+A.Store.Char().bank.partial = nil
 assert(Y.Estimate(13446) == nil, "no Market: no price, no error")
 assert(Y.SearchAuction(13446) == false, "the Auction House helper needs the AH open and acts only on a click")
 
@@ -283,6 +303,30 @@ local before = #Runs.Current().loot
 c.FireEvent("CHAT_MSG_LOOT", { secret = true })
 c.FireEvent("CHAT_MSG_SYSTEM", { secret = true })
 assert(#Runs.Current().loot == before and Runs.Current().state == "active")
+
+Enter(389, "Ragefire Chasm")
+local cleared = assert(Runs.Current())
+Advance(45)
+for _, boss in ipairs(A.Content.Instance(389).bosses) do Runs.Kill(0, boss.name, "bosskill") end
+assert(cleared.completedAt and cleared.state == "active", "the clear is recognized while the run stays open for loot")
+Advance(10)
+assert(Runs.Elapsed(cleared) == 45, "clear time stops at the last required boss")
+assert(not Runs.Delete(cleared.id), "a cleared instance still being played cannot be deleted")
+Leave(); Runs.OnReset("Ragefire Chasm")
+assert(cleared.state == "complete" and Runs.History(nil, 1)[1] == cleared, "the finished clear is available in history")
+local member = assert(Players.Get("Dawnmend Brightwater"))
+local n = #member.runs
+member.runs[n + 1] = { id = cleared.id, t = cleared.started, seen = cleared.last }
+local rating, note, tags = member.rating, member.note, member.tags
+assert(Runs.Delete(cleared.id) and not Runs.ByID(cleared.id), "delete the exact finished run")
+assert(#member.runs == n and member.rating == rating and member.note == note and member.tags == tags,
+    "deletion removes shared history without erasing private reviews")
+Enter(230, "Blackrock Depths")
+local paused = assert(Runs.Current())
+assert(not Runs.Delete(paused.id), "cannot delete an attached live run")
+Leave()
+assert(Runs.Delete(paused.id) and not Runs.Current(), "a paused run can be discarded after leaving")
+Enter(230, "Blackrock Depths")
 
 ---------------------------------------------------------------------------
 -- Off: every listener goes, records stay, the Group Finder is untouched

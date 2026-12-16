@@ -5,6 +5,7 @@
 ## Version: 0.1.0-dev
 ## RequiredDeps: !!!TwichUI
 ## LoadOnDemand: 1
+## SavedVariables: TwichUITestLabEvidenceDB
 ## X-License: MIT (code); see !!!TwichUI\LICENSE
 ## Category: Development
 
@@ -14,6 +15,7 @@ Lab.lua
 Runner.lua
 # The plain-text report
 Report.lua
+Live.lua
 # What the window shows: pure presentation logic over the runner's records (counts, filters, search, details)
 View.lua
 # Reachability analysis: can a control take the pointer? (also run by the simulator scenario and the offline tests)
@@ -41,6 +43,10 @@ cases\Load.lua
 cases\AutoScan.lua
 cases\Progress.lua
 cases\Fishing.lua
+Adventure.lua
+Cartography.lua
+Routing.lua
+cases\Routing.lua
 # The window's controls, then the window (last: it opens once when the addon loads and registers /tuilab)
 Kit.lua
 Window.lua

@@ -50,8 +50,11 @@ function L.Explain(code)
     return "couldn't open the settings: " .. (WHY[code] or ("the game says " .. tostring(code) .. "."))
 end
 
-function R:OpenSettings(page, setting)
+function R:OpenSettings(page, setting, timing)
+    local started = timing and timing.now()
+    local phase = R.SettingsUI and "already-loaded" or "cold-load"
     local ok, why = L.Load()
+    if timing then timing.record(phase, (timing.now() - started) * 1000) end
     if not ok then
         L.failed = why
         if R.Life then R.Life.Note("settings-load-failed") end
@@ -59,7 +62,7 @@ function R:OpenSettings(page, setting)
         return false, why
     end
     L.failed = nil
-    local opened, err = pcall(R.SettingsUI.Open, page, setting)
+    local opened, err = pcall(R.SettingsUI.Open, page, setting, timing)
     if not opened then
         R.Fault("settings window", err)
         R.Print("%s", L.Explain("ERROR"))

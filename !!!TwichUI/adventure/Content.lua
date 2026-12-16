@@ -10,7 +10,7 @@
 local R = TwichUI
 local A = R.Adventure or {}
 R.Adventure = A
-local C = { SOURCE = "TwichUI Adventure Center reference 2 (December 2026)" }
+local C = { SOURCE = "TwichUI Adventure Center reference 3 (December 2026)" }
 A.Content = C
 -- adventure/data/*.lua add descriptions, boss notes, loot, quests, factions and supplies to A.Reference (see Merge below).
 A.Reference = A.Reference or { instances = {}, factions = {}, supplies = {} }
@@ -99,7 +99,7 @@ C.INSTANCES = {
     { id = 309, name = "Ancient Zul'Gurub", kind = "dungeon", levels = { 58, 60 }, art = "ancient-zul-gurub", bosses = {} },
     { id = 249, name = "Onyxia's Lair", kind = "raid", levels = { 60, 60 }, size = 40,
         bosses = { { "Onyxia" } },
-        keys = { { item = 16309, name = "Drakefire Amulet", why = "Attunement: enter Onyxia's Lair" } },
+        keys = { { item = 16309, name = "Drakefire Amulet", why = "Carry this amulet to enter Onyxia's Lair", provenance = "forever" } },
         loot = { { 18813, "Ring of Binding", 1 }, { 17068, "Deathbringer", 1 }, { 17075, "Vis'kag the Bloodletter", 1 },
             { 17064, "Shard of the Scale", 1 }, { 17966, "Onyxia Hide Backpack", 1 }, { 18705, "Mature Black Dragon Sinew", 1 } } },
     { id = 409, name = "Molten Core", kind = "raid", levels = { 60, 60 }, size = 40,
@@ -140,6 +140,172 @@ local function BossIndex(inst, name)
     if not name then return nil end
     for i, boss in ipairs(inst.bosses) do if boss[1] == name then return i end end
 end
+
+-- Match exact Forever encounter IDs to the named creatures already in this instance.
+local SCHOLOMANCE_ALIASES = {
+    Kirtonos = { name = "Kirtonos the Herald", encounter = 2805, npc = 10506 },
+    ["Ras Frostwhisperer"] = { name = "Ras Frostwhisper", encounter = 2810, npc = 10508 },
+}
+local DROP_EVIDENCE = { historicalobserved = 1, foreverreference = 2, communityobserved = 3 }
+
+-- Preserve positional keys used by saved runs. New sources are appended and stay optional
+-- until we have evidence about which kills count toward a full clear.
+local function MergeCatalog(have, catalog)
+    local function Owner(inst, name)
+        local upper = inst.id == 229 and have[1229]
+        return upper and BossIndex(upper, name) and upper or inst
+    end
+    for id, data in pairs(catalog or {}) do
+        local inst = have[id]
+        if inst then
+            inst.journalMap = data.journalMap
+            local indexes = {}
+            for _, raw in ipairs(data.encounters or {}) do
+                local owner = have[raw.wing] or Owner(inst, raw.name)
+                if raw.clientName then owner = Owner(owner, raw.clientName) end
+                local index = BossIndex(owner, raw.clientName or raw.name) or BossIndex(owner, raw.name)
+                if not index then
+                    index = #owner.bosses + 1
+                    owner.bosses[index] = { raw.clientName or raw.name, optional = true, catalogOnly = true }
+                end
+                local boss = owner.bosses[index]
+                boss.referenceEncounter, boss.npc = raw.encounter, raw.npc
+                boss.clientName = raw.clientName or boss.clientName
+                local alias = owner.id == 289 and SCHOLOMANCE_ALIASES[raw.clientName]
+                if alias and alias.encounter == raw.encounter and (not raw.npc or raw.npc == alias.npc) then
+                    local target = BossIndex(owner, alias.name)
+                    local canonical = owner.bosses[target]
+                    if canonical and canonical.npc == alias.npc then
+                        boss.aliasOf = canonical
+                        canonical.referenceEncounter, canonical.clientName = raw.encounter, raw.clientName
+                        canonical.legacyIndex = index
+                        index = target
+                    end
+                end
+                indexes[raw.name] = { owner = owner, index = index }
+            end
+            local covered, existingByOwner = {}, {}
+            for _, raw in ipairs(data.drops or {}) do
+                local source = indexes[raw[3]]
+                local owner = source and source.owner or have[raw[8]] or inst
+                owner.loot = owner.loot or {}
+                local boss = source and source.index or nil
+                local label = raw[6] ~= "" and raw[6] or nil
+                local provenance = raw[7] or "foreverreference"
+                local observationBuild = raw[9]
+                local details = raw[10] or (data.lootDetails and data.lootDetails[raw[1]])
+                local key = raw[1] .. ":" .. (boss or 0) .. ":" .. (label or "")
+                local used, existingRows = covered[owner], existingByOwner[owner]
+                if not used then
+                    used, existingRows = {}, {}
+                    covered[owner], existingByOwner[owner] = used, existingRows
+                    for _, existing in ipairs(owner.loot) do
+                        local existingKey = existing[1] .. ":" .. (existing[3] or 0) .. ":" .. (existing.sourceLabel or "")
+                        existingRows[existingKey] = existingRows[existingKey] or existing
+                    end
+                end
+                local encounter = owner.bosses[boss]
+                local previous = used[key]
+                if not previous or encounter and encounter.legacyIndex
+                    and (DROP_EVIDENCE[provenance] or 0) > (DROP_EVIDENCE[previous] or 0) then
+                    local match = existingRows[key]
+                    if match then
+                        match[2] = raw[2]
+                        if (DROP_EVIDENCE[provenance] or 0) >= (DROP_EVIDENCE[match.provenance] or 0) then
+                            match.provenance, match.dropType = provenance, raw[4]
+                            match.observationBuild, match.sourceDetails = observationBuild, details
+                        end
+                        match.quality = raw[5] >= 0 and raw[5] or match.quality
+                    else
+                        match = { raw[1], raw[2], boss, provenance = provenance,
+                            dropType = raw[4], sourceLabel = label, observationBuild = observationBuild, sourceDetails = details,
+                            quality = raw[5] >= 0 and raw[5] or nil }
+                        owner.loot[#owner.loot + 1] = match
+                        existingRows[key] = match
+                    end
+                    used[key] = provenance
+                end
+            end
+            for _, raw in ipairs(data.quests or {}) do
+                local owner = have[raw.wing] or inst
+                owner.quests = owner.quests or {}
+                local entry
+                for _, old in ipairs(owner.quests) do
+                    if old.id == raw.id or not old.id and raw.side and old.side == raw.side and old.name == raw.name then
+                        entry = old
+                        entry.id = raw.id
+                        break
+                    end
+                end
+                if entry then
+                    entry.start = entry.start or raw.start
+                    entry.goal = entry.goal or raw.goal
+                    entry.requires, entry.giver, entry.startPoint = raw.requires, raw.giver, raw.startPoint
+                    if entry.turnIn and entry.turnIn == entry.start then entry.endPoint = raw.startPoint end
+                    if raw.rewards then entry.rewards = raw.rewards end
+                    entry.observedRewards = raw.observedRewards
+                    entry.min, entry.side = raw.min or entry.min, raw.side or entry.side
+                    entry.provenance = "foreverreference"
+                else
+                    raw.min = raw.min or raw.level
+                    raw.provenance = "foreverreference"
+                    owner.quests[#owner.quests + 1] = raw
+                end
+            end
+        end
+    end
+end
+
+local function ApplyEncounterPlan(inst, ref)
+    for name, notes in pairs(ref.bosses or {}) do
+        local index = BossIndex(inst, name)
+        if index and type(notes) == "table" then
+            local boss = inst.bosses[index]
+            boss.note, boss.tank, boss.healer, boss.dps = notes.note, notes.tank, notes.healer, notes.dps
+        end
+    end
+    for alias, encounter in pairs(ref.encounterAliases or {}) do
+        local oldIndex, index = BossIndex(inst, alias), BossIndex(inst, encounter)
+        if oldIndex and index then inst.bosses[oldIndex].aliasOf = inst.bosses[index] end
+    end
+    for position, name in ipairs(ref.progression or {}) do
+        local index = BossIndex(inst, name)
+        if index then
+            local boss = inst.bosses[index]
+            boss.optional = nil
+            boss.progressionOrder = position
+        end
+    end
+    for name, status in pairs(ref.encounterStatus or {}) do
+        local index = BossIndex(inst, name)
+        if index then inst.bosses[index].status = status end
+    end
+end
+
+local function MergeDropObservations(have, rows, observer)
+    for _, row in ipairs(rows or {}) do
+        local instance, npc, encounter, item, name, quality = unpack(row)
+        local inst = have[instance]
+        local index = inst and BossIndex(inst, encounter)
+        if index and inst.bosses[index].npc == npc then
+            inst.loot = inst.loot or {}
+            local match
+            for _, drop in ipairs(inst.loot) do
+                if drop[1] == item and drop[3] == index then match = drop; break end
+            end
+            if not match then
+                match = { item, name, index }
+                inst.loot[#inst.loot + 1] = match
+            end
+            if (DROP_EVIDENCE[match.provenance] or 0) < DROP_EVIDENCE.communityobserved then
+                match[2], match.quality, match.slot = name, quality, "Recipe"
+                match.provenance, match.dropType = "communityobserved", "boss"
+                match.sourceDetails = { observer = observer }
+            end
+        end
+    end
+end
+
 local function Merge()
     if merged then return end
     merged = true
@@ -164,14 +330,9 @@ local function Merge()
         if inst then
             inst.zone, inst.entrance, inst.side, inst.summary = ref.zone, ref.entrance, ref.side, ref.summary
             inst.objectives, inst.wings, inst.quests = ref.objectives, ref.wings, ref.quests
+            inst.factsVerified, inst.completionUnknown, inst.access = ref.factsVerified, ref.completionUnknown, ref.access
+            inst.art, inst.aliases = inst.art or ref.art, ref.aliases
             inst.size = inst.size or ref.size or (inst.kind == "dungeon" and 5 or nil)
-            for name, notes in pairs(ref.bosses or {}) do
-                local i = BossIndex(inst, name)
-                if i and type(notes) == "table" then
-                    local boss = inst.bosses[i]
-                    boss.note, boss.tank, boss.healer, boss.dps = notes.note, notes.tank, notes.healer, notes.dps
-                end
-            end
             inst.loot = inst.loot or {}
             local listed = {}
             for _, drop in ipairs(inst.loot) do listed[drop[1]] = drop end
@@ -185,8 +346,24 @@ local function Merge()
                         listed[id] = drop
                     end
                     drop.slot, drop.quality, drop.armor, drop.weapon = row[4], row[5], row[6], row[7]
+                    if row.provenance then
+                        drop.provenance, drop.dropType, drop.sourceDetails = row.provenance, row.dropType, row.sourceDetails
+                    end
                 end
             end
+        end
+    end
+    MergeCatalog(have, REF.foreverCatalog)
+    MergeDropObservations(have, REF.dropRateObservations, "Forever Drop Rate")
+    MergeDropObservations(have, REF.dropTableObservations, "Forever Drop Tables")
+    for id, data in pairs(REF.foreverReputation or {}) do
+        local ref = REF.factions[id] or { name = data.name, rewards = {} }
+        REF.factions[id] = ref
+        ref.rewards = ref.rewards or {}
+        local seen = {}
+        for _, reward in ipairs(ref.rewards) do seen[reward.item] = reward end
+        for _, reward in ipairs(data.rewards or {}) do
+            if not seen[reward.item] then ref.rewards[#ref.rewards + 1] = reward end
         end
     end
     for factionID, ref in pairs(REF.factions or {}) do
@@ -213,37 +390,90 @@ end
 C.Merge = Merge
 
 -- Built once, on first use.
-local byID, byName, items, built
+local byID, byName, items, current, built
+local AVAILABILITY_LABEL = {
+    available = "Available on Forever", announced = "Announced · unreleased",
+    unconfirmed = "Availability unconfirmed", unsupported = "Unsupported on Forever",
+}
+local function AvailabilityIndex()
+    local index = {}
+    for state, ids in pairs(A.Reference.availability or {}) do
+        for _, id in ipairs(ids) do index[id] = state end
+    end
+    return index
+end
 local function Normalize(text)
     if type(text) ~= "string" then return nil end
     return (text:lower():gsub("’", "'"):gsub("^the ", ""):gsub("[^%w']", ""))
 end
 C.Normalize = Normalize
 
+local function IndexQuestReward(inst, quest, id, name, provenance)
+    items[id] = items[id] or { id = id, name = name, sources = {} }
+    local item = items[id]
+    item.name = item.name or name
+    table.insert(item.sources, { kind = "quest", instance = inst.id, quest = quest.name, questID = quest.id,
+        provenance = provenance, expected = name })
+end
+
 local function Build()
     if built then return end
     built = true
     Merge()
-    byID, byName, items = {}, {}, {}
+    byID, byName, items, current = {}, {}, {}, {}
+    local availability = AvailabilityIndex()
     for _, inst in ipairs(C.INSTANCES) do
         inst.instance = inst.instance or inst.id
-        inst.provenance = FOREVER[inst.instance] and "forever" or "inherited"
+        inst.provenance = (FOREVER[inst.instance] or inst.factsVerified) and "forever" or "inherited"
+        inst.availability = availability[inst.id] or "unconfirmed"
+        if inst.availability == "available" then current[#current + 1] = inst end
+        inst.raidReference = inst.kind == "raid" and inst.availability ~= "available"
         byID[inst.id] = inst
         byName[Normalize(inst.name)] = inst
-        inst.bossIndex = {}
-        for i, boss in ipairs(inst.bosses) do
-            boss.name, boss.index, boss.key = boss[1], i, inst.id .. ":" .. i
-            boss.provenance = "inherited"
-            inst.bossIndex[Normalize(boss.name)] = boss
+        for _, alias in ipairs(inst.aliases or {}) do byName[Normalize(alias)] = inst end
+        local ref = A.Reference.instances[inst.id] or {}
+        ApplyEncounterPlan(inst, ref)
+        local slots, roster = inst.bosses, {}
+        inst.bossIndex, inst.bossByKey, inst.bossByEncounter = {}, {}, {}
+        for i, boss in ipairs(slots) do
+            local key = inst.id .. ":" .. i
+            local canonical = boss.aliasOf or boss
+            inst.bossIndex[Normalize(boss[1])] = canonical
+            inst.bossByKey[key] = canonical
+            if boss.aliasOf then
+                canonical.legacyKey = key
+            else
+                boss.name, boss.index, boss.key = boss[1], i, key
+                boss.provenance = ((boss.clientName or inst.factsVerified) and "forever") or boss.catalogOnly and "foreverreference" or "inherited"
+                roster[#roster + 1] = boss
+            end
+            if boss.referenceEncounter and boss.clientName then
+                inst.bossByEncounter[boss.referenceEncounter] = canonical
+            end
         end
+        if ref.progression then
+            table.sort(roster, function(a, b)
+                local first, second = a.progressionOrder or math.huge, b.progressionOrder or math.huge
+                if first == second then return a.index < b.index end
+                return first < second
+            end)
+        end
+        for i, boss in ipairs(roster) do boss.index = i end
+        inst.bosses = roster
         for _, drop in ipairs(inst.loot or {}) do
             local id = drop[1]
-            local boss = inst.bosses[drop[3]]
+            local boss = slots[drop[3]]
+            if boss and boss.aliasOf then boss = boss.aliasOf end
             items[id] = items[id] or { id = id, name = drop[2], sources = {} }
             local item = items[id]
+            if drop.provenance == "foreverreference" or drop.provenance == "communityobserved" or drop.provenance == "historicalobserved" then
+                item.name = drop[2]
+            end
             item.slot, item.quality, item.armor = item.slot or drop.slot, item.quality or drop.quality, item.armor or drop.armor
+            item.weapon = item.weapon or drop.weapon
             table.insert(item.sources, { kind = inst.kind, instance = inst.id, boss = boss and boss.key, bossName = boss and boss.name,
-                provenance = "inherited" })
+                provenance = drop.provenance or "inherited", expected = drop[2], dropType = drop.dropType,
+                sourceLabel = drop.sourceLabel, observationBuild = drop.observationBuild, sourceDetails = drop.sourceDetails })
         end
         for _, key in ipairs(inst.keys or {}) do
             if key.item then
@@ -254,12 +484,19 @@ local function Build()
     end
     for _, inst in ipairs(C.INSTANCES) do
         for _, q in ipairs(inst.quests or {}) do
-            q.instance, q.provenance = inst.id, "inherited"
-            for _, id in ipairs(q.rewards or {}) do
+            q.instance, q.provenance = inst.id, q.provenance or "inherited"
+            local known = {}
+            for i, reward in ipairs(q.rewards or {}) do
+                local id, name = reward, nil
+                if type(reward) == "table" then id, name = reward[1], reward[2] end
                 if type(id) == "number" then
-                    items[id] = items[id] or { id = id, sources = {} }
-                    table.insert(items[id].sources, { kind = "quest", instance = inst.id, quest = q.name, provenance = "inherited" })
+                    q.rewards[i] = id
+                    known[id] = true
+                    IndexQuestReward(inst, q, id, name, q.provenance)
                 end
+            end
+            for _, reward in ipairs(q.observedRewards or {}) do
+                if not known[reward[1]] then IndexQuestReward(inst, q, reward[1], reward[2], "communityobserved") end
             end
         end
     end
@@ -267,7 +504,7 @@ local function Build()
         for _, reward in ipairs(rep.rewards) do
             items[reward.item] = items[reward.item] or { id = reward.item, name = reward.name, sources = {} }
             table.insert(items[reward.item].sources, { kind = "reputation", faction = rep.faction, factionName = rep.name,
-                standing = reward.standing, provenance = "inherited" })
+                standing = reward.standing, provenance = reward.provenance or "inherited" })
         end
     end
 end
@@ -288,18 +525,49 @@ function C.Boss(inst, name)
     Build()
     return inst.bossIndex[Normalize(name)]
 end
+function C.BossByKey(inst, key)
+    if not inst or not key then return nil end
+    Build()
+    return inst.bossByKey and inst.bossByKey[key]
+end
+function C.BossByEncounter(inst, id)
+    if not inst or not id then return nil end
+    Build()
+    return inst.bossByEncounter and inst.bossByEncounter[id]
+end
+function C.EncounterStatus(boss)
+    if not boss then return nil end
+    return boss.status or (boss.progressionOrder and "Raid encounter") or
+        (boss.rare and "Rare encounter") or (boss.optional and "Optional encounter") or "Encounter"
+end
 function C.Item(id) Build(); return items[id] end
 function C.Items() Build(); return items end
 function C.All() Build(); return C.INSTANCES end
-function C.IsForever(instanceID) return FOREVER[instanceID] == true end
+function C.Available() Build(); return current end
+function C.IsAvailable(inst) return inst ~= nil and inst.availability == "available" end
+function C.AvailabilityLabel(inst) return AVAILABILITY_LABEL[inst and inst.availability or "unconfirmed"] end
+function C.IsForever(instanceID)
+    local inst = C.ForInstance(instanceID)
+    return FOREVER[instanceID] == true or (inst and inst.factsVerified == true) or false
+end
 function C.Reputation() Build(); return C.REPUTATION end
 function C.Supplies() return A.Reference.supplies or {} end
 -- Every reference quest, with its instance: { quest, instance }.
+local quests, questsByID
 function C.Quests()
     Build()
-    local out = {}
+    if quests then return quests end
+    quests, questsByID = {}, {}
     for _, inst in ipairs(C.INSTANCES) do
-        for _, q in ipairs(inst.quests or {}) do out[#out + 1] = { quest = q, instance = inst } end
+        for _, q in ipairs(inst.quests or {}) do
+            local entry = { quest = q, instance = inst }
+            quests[#quests + 1] = entry
+            if q.id and not questsByID[q.id] then questsByID[q.id] = entry end
+        end
     end
-    return out
+    return quests
+end
+function C.QuestByID(id)
+    C.Quests()
+    return questsByID[id]
 end

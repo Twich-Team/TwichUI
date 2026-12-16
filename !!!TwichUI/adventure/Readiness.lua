@@ -31,10 +31,10 @@ Y.TEMPLATES = {
         { item = 13446, name = "Major Healing Potion", count = 5, need = true },
         { item = 14530, name = "Heavy Runecloth Bandage", count = 10, need = false },
         { item = 13444, name = "Major Mana Potion", count = 5, need = false } } },
-    { name = "Molten Core (healer)", activity = "raid", instance = 409, role = "Healer", durability = 80, freeSlots = 6, items = {
+    { name = "Onyxia (healer)", activity = "raid", instance = 249, role = "Healer", durability = 80, freeSlots = 6, items = {
         { item = 13444, name = "Major Mana Potion", count = 10, need = true },
         { item = 13446, name = "Major Healing Potion", count = 5, need = true },
-        { item = 13457, name = "Greater Fire Protection Potion", count = 4, need = true },
+        { item = 13457, name = "Greater Fire Protection Potion", count = 4, need = false },
         { item = 18253, name = "Major Rejuvenation Potion", count = 2, need = false } } },
     { name = "Raid (DPS)", activity = "raid", role = "DPS", durability = 80, freeSlots = 6, items = {
         { item = 13446, name = "Major Healing Potion", count = 5, need = true },
@@ -90,12 +90,12 @@ function Y.Active()
     local char = Store.Char()
     local db = Store.DB()
     if char.profile and db.profiles[char.profile] then return char.profile, db.profiles[char.profile] end
-    local list = Y.Profiles()
-    if list[1] then return list[1].id, list[1].profile end
 end
 function Y.SetActive(id)
-    if not Store.DB().profiles[id] then return false end
-    Store.Char().profile = id
+    if id ~= nil and not Store.DB().profiles[id] then return false end
+    local char = Store.Char()
+    if char.profile == id then return true end
+    char.profile = id
     Changed()
     return true
 end
@@ -103,7 +103,7 @@ function Y.AddTemplate(index)
     local t = Y.TEMPLATES[index]
     if not t then return nil end
     local id, why = Y.Save(nil, t)
-    if id and not Store.Char().profile then Store.Char().profile = id end
+    if id and not Store.Char().profile then Y.SetActive(id) end
     return id, why
 end
 ---------------------------------------------------------------------------
@@ -113,23 +113,47 @@ end
 ---------------------------------------------------------------------------
 local MANA = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true, HUNTER = true }
 local COUNTS = { health = { 5, true }, mana = { 5, false }, bandage = { 10, false }, food = { 10, false }, drink = { 20, false }, ammo = { 600, true } }
+
+local function FirstAidRank()
+    local read = C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID
+    local info = read and Plain(read(129)) -- First Aid, as used by the Camping bar.
+    local rank = type(info) == "table" and Plain(info.rank)
+    return type(rank) == "number" and rank or 0
+end
+
+local function NeededAmmo()
+    local ammo = R.ReminderAmmo
+    if not (ammo and UnitUsesAmmo and Plain(UnitUsesAmmo("player")) == true and GetInventoryItemID) then return nil end
+    local id = Plain(GetInventoryItemID("player", ammo.RANGED_SLOT))
+    local facts = type(id) == "number" and Items.Instant(id)
+    if facts then return ammo.NeedsFor(facts.classID, facts.subclassID) end
+end
+
 function Y.Suggest(inst, level, class)
+    if not Content.IsAvailable(inst) then inst = nil end
     level = level or (A.Recommend and A.Recommend.Level()) or 1
     if not class then local _, c; if UnitClass then _, c = UnitClass("player") end; class = Plain(c) end
     local raid = inst and inst.kind == "raid"
+    local raidSupplies = raid and (not inst.levels or level >= inst.levels[1])
     local supplies = Content.Supplies()
+    local ammo, firstAid = NeededAmmo(), FirstAidRank()
     local best = {}
     for _, row in ipairs(supplies.items or {}) do
         local id, name, cat, min = row[1], row[2], row[3], row[4] or 1
-        if type(id) == "number" and COUNTS[cat] and min <= level and (not best[cat] or min > best[cat][4]) then best[cat] = row end
+        local rank = row.rank
+        local matches = (cat ~= "ammo" or ammo and row.ammo == ammo) and (not rank or rank <= firstAid)
+        local prior = best[cat]
+        if matches and type(id) == "number" and COUNTS[cat] and min <= level and (not prior or (rank or min) > (prior.rank or prior[4])) then
+            best[cat] = row
+        end
     end
     local items = {}
     for _, cat in ipairs({ "health", "mana", "bandage", "food", "drink", "ammo" }) do
         local row = best[cat]
-        local wanted = (cat ~= "mana" and cat ~= "drink" or MANA[class]) and (cat ~= "ammo" or class == "HUNTER")
+        local wanted = cat ~= "mana" and cat ~= "drink" or MANA[class]
         if row and wanted then
             local c = COUNTS[cat]
-            items[#items + 1] = { item = row[1], name = row[2], count = raid and c[1] * 2 or c[1], need = c[2] or (cat == "drink" and MANA[class] and class ~= "HUNTER") }
+            items[#items + 1] = { item = row[1], name = row[2], count = raidSupplies and c[1] * 2 or c[1], need = c[2] or (cat == "drink" and MANA[class] and class ~= "HUNTER") }
         end
     end
     -- Reagents: one per spell (its highest rank you can use), e.g. one Rebirth seed, not all five.
@@ -147,17 +171,69 @@ function Y.Suggest(inst, level, class)
     end
     local label = inst and inst.name or (raid and "Raid" or "Dungeon")
     return { name = "Suggested: " .. label .. " (level " .. level .. ")", activity = raid and "raid" or "dungeon", instance = inst and inst.id,
-        role = "Any", durability = raid and 80 or 50, freeSlots = raid and 6 or 4, items = items, suggested = true }
+        role = "Any", durability = raidSupplies and 80 or 50, freeSlots = raidSupplies and 6 or 4, items = items, suggested = true }
 end
--- The profile Readiness checks now: your active profile, else the suggestion for your level and class.
-function Y.Current()
+-- An instance opened from the journal is a preview. The character's explicit choice is kept until they select another profile.
+-- Alternatives use the same catalog category and current client item identity. A saved profile still checks exact IDs.
+function Y.Alternatives(item, level)
+    local entries = Content.Supplies().items
+    local category
+    for _, row in ipairs(entries) do if row[1] == item then category = row[3]; break end end
+    if category ~= "health" and category ~= "mana" and category ~= "food" and category ~= "drink" then return {} end
+    level = level or A.Recommend.Level()
+    if not level then return {} end
+    local alternatives = {}
+    for _, row in ipairs(entries) do
+        if row[1] ~= item and row[3] == category and row[4] <= level then
+            local info = Items.Get(row[1], row[2])
+            if info.state == "ready" and (not info.minLevel or info.minLevel <= level) then
+                alternatives[#alternatives + 1] = { item = row[1], name = info.name, level = row[4], bags = Items.Count(row[1], false) }
+            end
+        end
+    end
+    table.sort(alternatives, function(a, b)
+        if (a.bags or 0) ~= (b.bags or 0) then return (a.bags or 0) > (b.bags or 0) end
+        if a.level ~= b.level then return a.level > b.level end
+        return a.item < b.item
+    end)
+    return alternatives
+end
+
+function Y.ReplaceSupply(id, old, replacement)
+    if old == replacement then return false end
+    local profile = Store.DB().profiles[id]
+    if not profile then return false end
+    local original
+    for _, req in ipairs(profile.items) do
+        if req.item == replacement then return false end
+        if req.item == old then original = req end
+    end
+    if not original then return false end
+    for _, candidate in ipairs(Y.Alternatives(old)) do
+        if candidate.item == replacement then
+            original.item, original.name = candidate.item, candidate.name
+            Changed()
+            return true
+        end
+    end
+    return false
+end
+
+function Y.Current(inst)
+    if not Content.IsAvailable(inst) then inst = nil end
     local id, profile = Y.Active()
+    if inst and (not profile or profile.instance ~= inst.id) then
+        for _, entry in ipairs(Y.Profiles()) do
+            if entry.profile.instance == inst.id then return entry.id, entry.profile, false end
+        end
+        return nil, Y.Suggest(inst), true
+    end
     if profile then return id, profile, false end
     return nil, Y.Suggest(), true
 end
 function Y.KeepSuggestion(profile)
     local id, why = Y.Save(nil, profile)
-    if id then Store.Char().profile = id; Changed() end
+    if id then Y.SetActive(id) end
     return id, why
 end
 
@@ -233,7 +309,7 @@ function Y.ReadBank()
         if ok and items then
             for id, n in pairs(items) do
                 if not total[id] then distinct = distinct + 1 end
-                if distinct <= Store.LIMITS.bankItems then total[id] = (total[id] or 0) + n end
+                if total[id] or distinct <= Store.LIMITS.bankItems then total[id] = (total[id] or 0) + n else partial = true end
             end
         else partial = true end
     end
@@ -274,9 +350,12 @@ function Y.IsBankOpen() return bankOpen end
 function Y.Bank(itemID, char)
     local bank = Store.Char(char).bank
     if not bank or type(bank.items) ~= "table" then return { known = false } end
-    local age = math.max(0, time() - (bank.t or 0))
-    return { known = true, count = bank.items[itemID] or 0, age = age, stale = age > Y.STALE or bank.partial == true,
-        partial = bank.partial == true, pending = pending }
+    local age = math.max(0, time() - (Store.Int(bank.t, 0) or 0))
+    local partial = bank.partial == true
+    local count = Store.Int(bank.items[itemID], 0)
+    local known = not itemID or count ~= nil or not (partial or pending)
+    return { known = known, count = known and (count or 0) or nil, age = age, stale = age > Y.STALE or partial or pending,
+        partial = partial, pending = pending }
 end
 
 ---------------------------------------------------------------------------
@@ -315,8 +394,10 @@ function Y.QuestDone(questID)
     local fn = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
     if type(fn) ~= "function" then return nil end
     local ok, done = pcall(fn, questID)
-    done = ok and Plain(done) or nil
-    if type(done) == "boolean" then return done end
+    if ok then
+        done = Plain(done)
+        if type(done) == "boolean" then return done end
+    end
 end
 
 -- A key or attunement: { have = true/false/nil, where = "bags"/"bank"/"quest", provenance }
@@ -327,42 +408,56 @@ function Y.Key(key)
     local bank = Y.Bank(key.item)
     if bank.known and bank.count > 0 then return { have = true, where = "bank", stale = bank.stale } end
     if bags == nil then return { have = nil } end
-    if not bank.known then return { have = nil, where = "bank-unknown" } end
+    if not bank.known or bank.stale then return { have = nil, where = "bank-unknown" } end
     return { have = false }
 end
 
 -- Evaluates one profile. Returns { rows = { ... }, checks = { ... }, required, met, percent, withdraw = {}, shop = {} }.
 -- row: { item, name?, need, count, bags, bank (nil unknown), bankStale, withdraw, deficit, status }
 --   status "ready" (bags hold enough) | "withdraw" (the bank covers the rest) | "acquire" (a true deficit)
---   | "unknown" (the bank was never read and the bags are short) ; bankStale marks a reading older than STALE
+--   | "unknown" (bags unreadable, or a bag shortage with missing/incomplete bank stock).
 function Y.Evaluate(profile)
     local out = { rows = {}, checks = {}, required = 0, met = 0, recommended = 0, recommendedMet = 0, withdraw = {}, shop = {} }
     if not profile then return out end
     for _, req in ipairs(profile.items) do
         local bags = Items.Count(req.item, false)
         local bank = Y.Bank(req.item)
+        local info = profile.suggested and Items.Get(req.item, req.name)
+        local mismatch = info and (info.state == "mismatch" or info.state == "unavailable")
         local row = { item = req.item, name = req.name, need = req.need, count = req.count, bags = bags, have = bags,
-            bank = bank.known and bank.count or nil, bankStale = bank.known and bank.stale or false, bankAge = bank.age }
-        if bags == nil then row.status = "unknown"
+            bank = bank.count, bankStale = bank.stale or false, bankAge = bank.age, bankPartial = bank.partial or bank.pending,
+            unconfirmed = mismatch }
+        if bags == nil or mismatch then row.status = "unknown"
         elseif bags >= req.count then row.status = "ready"
         elseif not bank.known then row.status = "unknown"; row.deficit = req.count - bags
         elseif bags + bank.count >= req.count then row.status = "withdraw"; row.withdraw = req.count - bags
         else
-            row.status = "acquire"; row.withdraw = bank.count > 0 and bank.count or nil
-            row.deficit = req.count - bags - bank.count
+            row.status = row.bankPartial and "unknown" or "acquire"
+            row.withdraw = bank.count > 0 and bank.count or nil
+            row.deficit = req.count - bags - (bank.pending and 0 or bank.count)
         end
-        if row.withdraw then out.withdraw[#out.withdraw + 1] = { item = req.item, count = row.withdraw, stale = row.bankStale } end
+        if row.withdraw then out.withdraw[#out.withdraw + 1] = { item = req.item, name = req.name, count = row.withdraw, stale = row.bankStale } end
         if row.status == "acquire" or row.status == "unknown" and row.deficit then
-            out.shop[#out.shop + 1] = { item = req.item, count = row.deficit, upTo = row.status == "unknown" or nil }
+            out.shop[#out.shop + 1] = { item = req.item, name = req.name, count = row.bankStale and req.count - bags or row.deficit,
+                need = req.need == true, upTo = row.status == "unknown" or row.bankStale or nil }
         end
         local ok = row.status == "ready"
         -- Only a count the client could not give is unknown. Short in your bags with the bank unread is not ready (the
         -- row still says the bank may cover it); either way it never counts as ready.
-        if bags == nil then out.unknown = (out.unknown or 0) + 1; if req.need then out.unknownRequired = (out.unknownRequired or 0) + 1 end end
+        if bags == nil or mismatch then out.unknown = (out.unknown or 0) + 1; if req.need then out.unknownRequired = (out.unknownRequired or 0) + 1 end end
         if req.need then out.required = out.required + 1; if ok then out.met = out.met + 1 end
         else out.recommended = out.recommended + 1; if ok then out.recommendedMet = out.recommendedMet + 1 end end
         out.rows[#out.rows + 1] = row
     end
+    out.shoppingRequired, out.shoppingOptional = 0, 0
+    for _, row in ipairs(out.shop) do
+        if row.need then out.shoppingRequired = out.shoppingRequired + 1
+        else out.shoppingOptional = out.shoppingOptional + 1 end
+    end
+    table.sort(out.shop, function(a, b)
+        if a.need ~= b.need then return a.need == true end
+        return a.item < b.item
+    end)
     local function Check(id, label, ok, detail, unknown)
         out.checks[#out.checks + 1] = { id = id, label = label, ok = ok, detail = detail, unknown = unknown }
         out.required = out.required + 1
@@ -381,14 +476,21 @@ function Y.Evaluate(profile)
         else Check("bags", "Bag space", false, "Free bag space is unavailable.", true) end
     end
     local inst = profile.instance and Content.Instance(profile.instance)
+    if not Content.IsAvailable(inst) then inst = nil end
     for _, key in ipairs(inst and inst.keys or {}) do
         local k = Y.Key(key)
-        local detail = key.why .. " · reference data, not yet confirmed on Forever"
-        if k.where == "bank" and k.stale then detail = detail .. " · bank reading is old" end
+        local detail = key.why .. (key.provenance == "forever" and " · Forever raid requirement" or " · Classic reference")
+        if k.where == "bank" then
+            detail = detail .. (k.stale and " · seen in an older bank reading" or " · take from your bank")
+            local shown
+            for _, entry in ipairs(out.withdraw) do if entry.item == key.item then shown = true; break end end
+            if not shown and key.item then out.withdraw[#out.withdraw + 1] = { item = key.item, name = key.name, count = 1, stale = k.stale } end
+        end
+        local ready = k.have == true and k.where ~= "bank"
         if key.optional then
-            out.checks[#out.checks + 1] = { id = "key", label = key.name .. " (optional)", ok = k.have == true, detail = detail, unknown = k.have == nil, optional = true }
+            out.checks[#out.checks + 1] = { id = "key", label = key.name .. " (optional)", ok = ready, detail = detail, unknown = k.have == nil, optional = true }
         else
-            Check("key", key.name, k.have == true, k.have == nil and (detail .. " · open your bank to check") or detail, k.have == nil)
+            Check("key", key.name, ready, k.have == nil and (detail .. " · open your bank to check") or detail, k.have == nil)
         end
     end
     if inst and inst.kind == "raid" and A.Runs.lockouts then
@@ -435,7 +537,7 @@ end
 function Y.SearchAuction(itemID)
     local info = Items.Get(itemID)
     local name = info and info.name
-    if type(name) ~= "string" then return false, "The item's name is still loading." end
+    if not info or info.state ~= "ready" or type(name) ~= "string" then return false, "The client has not identified this item yet." end
     local ah = _G.AuctionHouseFrame
     local box = ah and ah:IsShown() and ah.SearchBar and ah.SearchBar.SearchBox
     if not box or not box.SetText then return false, "Open the Auction House first." end

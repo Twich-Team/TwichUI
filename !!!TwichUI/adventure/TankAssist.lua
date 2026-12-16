@@ -1,0 +1,1314 @@
+local R = TwichUI
+local A = R.Adventure
+local UI, Routing, Recorder = A.UI, A.Routing, A.RouteRecording
+local width = Routing.PANEL_WIDTH
+local secondsPerStop = 2
+local routeArrow = R.PATH .. [[media\textures\nav-arrow-bronze]]
+local routeDot = R.PATH .. [[media\textures\nav-dot]]
+local routeSkull = R.PATH .. [[media\reminders\gallery\reminder-curse-skull-small.tga]]
+
+local function MakeLeg(x, y, width, height, bends, finishX, finishY)
+    local leg = { { x, y, 0 }, length = 0 }
+    local function Add(x, y)
+        local last = leg[#leg]
+        local dx, dy = (x - last[1]) * width, (y - last[2]) * height
+        local length = math.sqrt(dx * dx + dy * dy)
+        if length > 0 then
+            leg.length = leg.length + length
+            leg[#leg + 1] = { x, y, leg.length }
+        end
+    end
+    for _, bend in ipairs(bends or {}) do Add(bend[1], bend[2]) end
+    if finishX then Add(finishX, finishY) end
+    return leg
+end
+
+function Routing.PreviewLeg(points, index, width, height)
+    local point = points[index]
+    if not point or point.x == nil then return end
+    local following = points[index + 1]
+    if not following or following.breakBefore or following.x == nil or following.floor ~= point.floor
+        or (point.landmark or following.landmark) and following.walkFromPrevious ~= true then
+        return MakeLeg(point.x, point.y, width, height)
+    end
+    return MakeLeg(point.x, point.y, width, height, following.via, following.x, following.y)
+end
+
+function Routing.PreviewContinuation(point, width, height)
+    local path = point and point.continuation
+    if path then return MakeLeg(path[1][1], path[1][2], width, height, path) end
+end
+
+function Routing.PreviewSample(leg, progress, width, height)
+    if not leg then return end
+    local distance = math.max(0, math.min(progress, 1)) * leg.length
+    for i = 2, #leg do
+        local a, b = leg[i - 1], leg[i]
+        if distance <= b[3] then
+            local fraction = (distance - a[3]) / (b[3] - a[3])
+            local dx, dy = b[1] - a[1], b[2] - a[2]
+            local angle = width and math.atan2(-dx * width, -dy * height)
+            return a[1] + dx * fraction, a[2] + dy * fraction, angle
+        end
+    end
+    local last = leg[#leg]
+    return last[1], last[2]
+end
+
+function Routing.DirectionCount(length, scale, active)
+    local rendered = length * scale
+    if rendered < (active and 37 or 58) then return 0 end
+    return math.min(active and 5 or 2, math.max(1, math.floor(rendered / (active and 56 or 110))))
+end
+
+local function MarkerVisual(point)
+    if point.boss then return routeSkull, 28, point.optional and { .85, .53, .23 } or { .78, .21, .17 } end
+    if point.kind == "start" then return UI.Emblem("overview", 24), 26, { .57, .75, .34 } end
+    if point.kind == "quest" then return UI.Emblem("quests", 24), 22, { .48, .64, .79 } end
+    if point.kind == "jump" or point.kind == "drop" or point.kind == "passage" or point.toFloor then
+        return UI.Emblem("progression", 24), 25, { .95, .69, .35 }
+    end
+    return routeDot, 17, { .77, .60, .31 }
+end
+
+local function PausesPreview(point)
+    return point and (point.toFloor or point.continuation or point.kind == "drop" or point.kind == "passage" or point.kind == "jump")
+end
+
+function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
+    options = options or {}
+    local panel = CreateFrame("Frame", nil, parent)
+    panel.face = R.CraftLook.PanelFace(panel, "walnut")
+    panel:SetWidth(width)
+    panel:Hide()
+    panel.step, panel.includeDetours = 1, true
+    local overlay = CreateFrame("Frame", nil, canvas)
+    overlay:SetAllPoints()
+    local strokeLayer = overlay
+    if options.strokeParent then
+        -- The line endpoints follow the zoomed map. Keeping the strokes in the viewport
+        -- preserves their thickness independently of the canvas zoom and native tile size.
+        strokeLayer = CreateFrame("Frame", nil, options.strokeParent)
+        strokeLayer:SetAllPoints()
+        strokeLayer:SetFrameLevel(canvas:GetFrameLevel() + 1)
+        overlay:SetFrameLevel(canvas:GetFrameLevel() + 2)
+    end
+    local painter = R.NavPaint.New(strokeLayer)
+    local anchors = {}
+    panel.mapPainter = painter
+    local mapClick = CreateFrame("Button", nil, canvas)
+    panel.mapClick = mapClick
+    mapClick:SetAllPoints()
+    mapClick:Hide()
+    local cursorAnchor = CreateFrame("Frame", nil, overlay)
+    cursorAnchor:SetSize(1, 1)
+    local cursor = strokeLayer:CreateTexture(nil, "OVERLAY", nil, 6)
+    cursor:SetPoint("CENTER", cursorAnchor, "CENTER")
+    cursor:SetTexture(routeArrow)
+    cursor:SetVertexColor(1, .93, .75)
+    cursor:SetSize(19, 19)
+    cursor:Hide()
+    local function Position(region, x, y, offset)
+        region:ClearAllPoints()
+        region:SetPoint("CENTER", canvas, "TOPLEFT", x * canvas:GetWidth() + (offset or 0), -y * canvas:GetHeight())
+    end
+    local function Text(size, y, height, color)
+        local label = UI.Text(panel, size, size >= 16, color, true)
+        label:SetPoint("TOPLEFT", 12, -y)
+        label:SetSize(width - 24, height)
+        label:SetJustifyV("TOP")
+        return label
+    end
+    if not options.overlay then Text(17, 11, 24, UI.GOLD):SetText("Tank Assist") end
+    panel.status = Text(13, 36, 42, UI.MUTED)
+    panel.caption = Text(15, 136, 21, UI.GOLD)
+    local noteScroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+    noteScroll:SetPoint("TOPLEFT", 12, -158)
+    noteScroll:SetSize(width - 43, 106)
+    local noteBody = CreateFrame("Frame", nil, noteScroll)
+    noteBody:SetSize(noteScroll:GetWidth(), 1)
+    noteScroll:SetScrollChild(noteBody)
+    R.CraftLook.ScrollRail(noteScroll)
+    panel.noteScroll = noteScroll
+    panel.note = UI.Text(noteBody, 14, false, UI.IVORY, true)
+    panel.note:SetPoint("TOPLEFT")
+    panel.note:SetWidth(noteBody:GetWidth())
+    panel.note:SetJustifyV("TOP")
+    local function SetNote(text)
+        panel.note:SetHeight(0)
+        UI.Set(panel.note, text)
+        local height = math.max(18, math.ceil(panel.note:GetStringHeight()) + 2)
+        panel.note:SetHeight(height)
+        noteBody:SetHeight(height)
+        noteScroll:SetVerticalScroll(0)
+        if noteScroll.materialRail then noteScroll.materialRail.Fit(height) end
+    end
+    function panel.ResizeNote()
+        local text = panel.note:GetText()
+        SetNote(text)
+    end
+    panel.input = UI.Edit(panel, 12, 105, width - 24, "Instruction for next stop", nil, false, A.Store.LIMITS.routeNote)
+
+    local function RestingPlaybackLabel()
+        local point = panel.points and panel.points[panel.step]
+        panel.play:SetText(PausesPreview(point) and "Continue" or "Play")
+    end
+    local function Stop()
+        panel.playing = false
+        panel:SetScript("OnUpdate", nil)
+        if options.overlay then cursor:Hide() end
+        RestingPlaybackLabel()
+    end
+    local geometry
+    local function DrawMap()
+        painter:Begin()
+        local points = panel.points
+        local mapWidth, mapHeight = canvas:GetWidth(), canvas:GetHeight()
+        local scale = panel.symbolScale or 1
+        local glyphScale = options.strokeParent and 1 or scale
+        if not geometry or geometry.points ~= points or geometry.floor ~= panel.floor
+            or geometry.width ~= mapWidth or geometry.height ~= mapHeight then
+            geometry = { points = points, floor = panel.floor, width = mapWidth, height = mapHeight, order = {}, legs = {} }
+            for i = 1, #points - 1 do
+                if points[i].floor == panel.floor then
+                    local leg = Routing.PreviewContinuation(points[i], mapWidth, mapHeight)
+                        or Routing.PreviewLeg(points, i, mapWidth, mapHeight)
+                    if leg then
+                        geometry.legs[i] = leg
+                        if leg.length > 0 then geometry.order[#geometry.order + 1] = i end
+                    end
+                end
+            end
+        end
+        local activeLeg = geometry.legs[panel.step]
+        local usedAnchors = 0
+        local function Anchor(x, y, offset)
+            usedAnchors = usedAnchors + 1
+            local anchor = anchors[usedAnchors]
+            if not anchor then
+                anchor = CreateFrame("Frame", nil, overlay)
+                anchor:SetSize(1, 1)
+                anchors[usedAnchors] = anchor
+            end
+            Position(anchor, x, y, offset)
+            return anchor
+        end
+        local function Stroke(vertices, thickness, r, g, b, alpha)
+            for i = 2, #vertices do
+                painter:Line(0, 0, 0, 0, r, g, b, alpha, thickness, vertices[i - 1], vertices[i])
+            end
+        end
+        panel.arrows = panel.arrows or {}
+        local arrowCount, activeArrowCount = 0, 0
+        local function DrawLeg(leg, active, past)
+            local r, g, b = 1, .88, .51
+            if not active then
+                if past then r, g, b = .47, .63, .50 else r, g, b = .78, .50, .21 end
+            end
+            local vertices = {}
+            for i, point in ipairs(leg) do vertices[i] = Anchor(point[1], point[2]) end
+            Stroke(vertices, active and 8 or 5, active and .58 or .14, active and .25 or .10, .04, .96)
+            Stroke(vertices, active and 4 or 2.5, r, g, b, .99)
+            if not options.overlay or past then return end
+            local count = Routing.DirectionCount(leg.length, scale, active)
+            if not active then count = math.min(count, 64 - arrowCount) end
+            for slot = 1, count do
+                arrowCount = arrowCount + 1
+                local arrow = panel.arrows[arrowCount]
+                if not arrow then
+                    arrow = strokeLayer:CreateTexture(nil, "OVERLAY", nil, 4)
+                    arrow:SetTexture(routeArrow)
+                    panel.arrows[arrowCount] = arrow
+                end
+                arrow.active = active
+                if active then activeArrowCount = activeArrowCount + 1 end
+                local x, y, angle = Routing.PreviewSample(leg, slot / (count + 1), mapWidth, mapHeight)
+                arrow:SetSize((active and 21 or 15) / glyphScale, (active and 21 or 15) / glyphScale)
+                arrow:SetVertexColor(r, g, b, active and 1 or .78)
+                if arrow.SetRotation then arrow:SetRotation(angle) end
+                arrow:ClearAllPoints()
+                arrow:SetPoint("CENTER", Anchor(x, y), "CENTER")
+                arrow:Show()
+            end
+        end
+        for _, index in ipairs(geometry.order) do
+            if index ~= panel.step then DrawLeg(geometry.legs[index], false, index < panel.step) end
+        end
+        if activeLeg and activeLeg.length > 0 then DrawLeg(activeLeg, true) end
+        for i = arrowCount + 1, #panel.arrows do panel.arrows[i]:Hide() end
+        panel.activeArrowCount = activeArrowCount
+        panel.previewLeg = activeLeg
+        panel.markers = panel.markers or {}
+        local used, occupied = 0, {}
+        for i, point in ipairs(points) do
+            if point.floor == panel.floor and point.x and not point.hideMarker then
+                local x, y = point.x, point.y
+                if point.mapPin then x, y = unpack(point.mapPin) end
+                if options.overlay then
+                    used = used + 1
+                    local marker = panel.markers[used]
+                    if not marker then
+                        marker = CreateFrame("Button", nil, strokeLayer)
+                        marker.rim = marker:CreateTexture(nil, "BACKGROUND", nil, -1)
+                        marker.rim:SetAllPoints(); marker.rim:SetTexture(routeDot)
+                        marker.back = marker:CreateTexture(nil, "BACKGROUND")
+                        marker.back:SetPoint("CENTER"); marker.back:SetTexture(routeDot)
+                        marker.back:SetVertexColor(.13, .08, .06)
+                        marker.icon = marker:CreateTexture(nil, "OVERLAY")
+                        marker.icon:SetPoint("CENTER")
+                        marker:SetScript("OnClick", function(self) panel:ChooseStop(self.index) end)
+                        UI.Tip(marker, function(self) return self.point.name end, function(self) return self.point.note end)
+                        panel.markers[used] = marker
+                    end
+                    marker.index, marker.point = i, point
+                    local texture, size, tint = MarkerVisual(point)
+                    local active = i == panel.step
+                    marker:SetSize((size + (active and 5 or 0)) / glyphScale, (size + (active and 5 or 0)) / glyphScale)
+                    marker.back:SetSize((size - 4) / glyphScale, (size - 4) / glyphScale)
+                    marker.icon:SetSize((size - 10) / glyphScale, (size - 10) / glyphScale)
+                    if active then marker.rim:SetVertexColor(1, .84, .43)
+                    else marker.rim:SetVertexColor(unpack(tint)) end
+                    marker.icon:SetTexture(texture)
+                    marker.icon:SetVertexColor(1, .96, .85, i < panel.step and .70 or 1)
+                    local key = ("%.6f:%.6f"):format(x, y)
+                    local shared = occupied[key] or 0
+                    occupied[key] = shared + 1
+                    local offset = shared % 2 == 1 and math.ceil(shared / 2) or -shared / 2
+                    marker:ClearAllPoints()
+                    marker:SetPoint("CENTER", Anchor(x, y, offset * 17 / scale), "CENTER")
+                    marker:Show()
+                else
+                    painter:Dot(x * mapWidth, -y * mapHeight, 15, point.source == "native" and .58 or .96, .76, .33, 1)
+                end
+            end
+        end
+        for i = used + 1, #panel.markers do panel.markers[i]:Hide() end
+        painter:End()
+        strokeLayer:Show()
+        overlay:Show()
+    end
+    function panel:SizeMapSymbols(scale)
+        if not options.overlay or self.symbolScale == scale then return end
+        self.symbolScale = scale
+        cursor:SetSize(23, 23)
+        if self.points and self:IsShown() then DrawMap() end
+    end
+    local function TrackFloor(floor)
+        if floor == panel.floor then return true end
+        if not floor or not showFloor or not showFloor(floor) then return false end
+        panel.floor = floor
+        return true
+    end
+    local function Select(index, keepFloor)
+        local points = panel.points
+        panel.step = math.max(1, math.min(index, #points))
+        local point = points[panel.step]
+        local onFloor = point and (panel.plan and panel.plan.textOnly or point.floor == panel.floor
+            or not keepFloor and TrackFloor(point.floor))
+        DrawMap()
+        cursor:SetShown(onFloor and point.x ~= nil and (not options.overlay or panel.playing) or false)
+        if point then
+            if cursor:IsShown() then Position(cursorAnchor, point.x, point.y) end
+            local cue = Routing.Cue(point.kind) or (point.source == "native" and "Native" or "Manual")
+            panel.caption:SetText(("%d of %d · %s"):format(panel.step, #points, cue))
+            local text = (not options.overlay and point.name and (point.name .. "\n") or "")
+                .. (point.approach and (point.approach .. "\n\n") or "")
+                .. (point.note or "Continue to the marked stop.")
+            local others = panel.step == 1 and panel.plan and panel.plan.otherEncounters
+            if others then
+                text = text .. "\n\nSee the TwichUI guide for " .. table.concat(others, ", ") .. "."
+            end
+            SetNote(onFloor and text or ((keepFloor and "Route continues on another floor.\n" or "Map floor unavailable.\n") .. text))
+        else
+            panel.caption:SetText(options.overlay and "Atlas" or "First stop")
+            SetNote(options.overlay and "No route guidance for this map." or "Add an instruction and mark your first stopping point.")
+        end
+        panel.back:SetEnabled(panel.step > 1)
+        panel.next:SetEnabled(panel.step < #points)
+        if not panel.playing then RestingPlaybackLabel() end
+        panel.stepSelect:Refresh()
+        panel.details:SetShown(point and (point.boss or point.quest or point.toFloor) and true or false)
+        panel.details:SetText(point and point.toFloor and "Show destination floor"
+            or point and point.quest and "Open quest plan" or "View encounter")
+        if options.onSelect then options.onSelect(panel, point) end
+    end
+    local function Button(label, x, y, w, action, kind)
+        return UI.Button(panel, label, x, y, w, 26, action, kind)
+    end
+    local function Choose(index)
+        Stop()
+        panel.elapsed = nil
+        Select(index)
+        if options.onStep then options.onStep(panel.step) end
+    end
+    panel.ChooseStop = function(_, index) Choose(index) end
+    panel.back = Button("Back", 12, 103, 62, function() Choose(panel.step - 1) end)
+    panel.play = Button("Play", 81, 103, 82, function()
+        if panel.playing then Stop(); panel.play:SetText("Resume"); return end
+        if options.onPlay then options.onPlay() end
+        if panel.step == #panel.points then Select(1) end
+        local point = panel.points[panel.step]
+        if PausesPreview(point) and not point.continuation then
+            Select(panel.step + 1)
+        end
+        panel.playing = true
+        panel.play:SetText("Pause")
+        if options.overlay and panel.previewLeg and panel.previewLeg.length > 0 then cursor:Show() end
+        local passed = panel.elapsed or 0
+        panel:SetScript("OnUpdate", function(_, elapsed)
+            passed = passed + elapsed
+            if passed >= secondsPerStop then
+                passed = 0
+                panel.elapsed = nil
+                Select(panel.step + 1)
+                local nextPoint = panel.points[panel.step]
+                if panel.step == #panel.points or PausesPreview(nextPoint) then Stop(); return end
+            end
+            panel.elapsed = passed
+            if cursor:IsShown() and not (R.NavPrefs and R.NavPrefs.ReducedMotion()) then
+                local x, y, angle = Routing.PreviewSample(panel.previewLeg, passed / secondsPerStop, canvas:GetWidth(), canvas:GetHeight())
+                if x then
+                    if cursor.SetRotation then cursor:SetRotation(angle or 0) end
+                    Position(cursorAnchor, x, y)
+                end
+            end
+        end)
+    end, "confirmation")
+    panel.next = Button("Next", 170, 103, 62, function() Choose(panel.step + 1) end)
+    function panel:Restart() Choose(1) end
+    function panel.StopChoices()
+        local choices = {}
+        for i, point in ipairs(panel.points or {}) do
+            local cue = Routing.Cue(point.kind)
+            choices[i] = { text = ("%d. %s%s"):format(i, cue and (cue .. ": ") or "", point.name or ("Stop " .. i)),
+                checked = panel.step == i, action = function() Choose(i) end }
+        end
+        return choices
+    end
+    panel.stepSelect = UI.Dropdown(panel, 12, 367, 220, function()
+        local point = panel.points and panel.points[panel.step]
+        return point and (point.name or ("Stop " .. panel.step)) or "Choose stop"
+    end, panel.StopChoices, "Route stops")
+    panel.details = Button("View encounter", 12, 302, 220, function()
+        local point = panel.points[panel.step]
+        if point.toFloor then
+            Stop()
+            local nextPoint = panel.points[panel.step + 1]
+            if nextPoint and nextPoint.floor == point.toFloor then Choose(panel.step + 1)
+            end
+        elseif openStep then
+            openStep(point)
+        end
+    end)
+    panel.detours = UI.Segment(panel, "Quest detours", 12, 335, 220, function()
+        panel.includeDetours = not panel.includeDetours
+        panel.step = 1
+        panel:Refresh()
+    end)
+    function panel.RouteChoices()
+        local choices = {}
+        local function Add(name, mode)
+            choices[#choices + 1] = { text = name, checked = panel.mode == mode, action = function()
+                if options.onPlanChanged then options.onPlanChanged() end
+                panel.mode, panel.step, panel.message = mode, 1, nil
+                panel:Refresh()
+            end }
+        end
+        for _, named in ipairs(A.RouteData.MappedChoices and A.RouteData.MappedChoices(panel.inst) or {}) do
+            Add(named.title, "mapped:" .. named.id)
+        end
+        if A.RouteData.Get(panel.inst) then Add("TwichUI guide", "prebuilt") end
+        if panel.savedRoute then Add("Private route", "recorded") end
+        if options.bossPreview and Routing.Available(panel.inst, panel.floor) then
+            choices[#choices + 1] = { text = "Boss order", action = options.bossPreview }
+        end
+        if not options.overlay and panel.canRecord then
+            choices[#choices + 1] = { text = "Record a private route", action = function() panel:StartPrivateRecording() end }
+        end
+        return choices
+    end
+    panel.choose = UI.Dropdown(panel, 12, 75, 220, function()
+        return panel.mode == "recorded" and "Private route" or panel.plan and panel.plan.title or "TwichUI guide"
+    end, panel.RouteChoices, "Choose a route")
+
+    local function Act(action, message, ...)
+        local ok, why = action(...)
+        panel.message = ok and message or why
+        panel.confirm:Hide()
+        mapClick:Hide()
+        if ok then panel.input:SetText(""); panel.input:ClearFocus() end
+        panel:Refresh()
+    end
+    function panel:StartPrivateRecording()
+        Act(Recorder.Start, "Add stops in order as you play.", panel.inst, panel.floor)
+    end
+    panel.record = Button("Route options", 12, 75, 106, function(button)
+        local entries = {
+            { text = "Record a private route", disabled = not panel.canRecord, action = function() panel:StartPrivateRecording() end },
+        }
+        if options.bossPreview and Routing.Available(panel.inst, panel.floor) then
+            entries[#entries + 1] = { text = "Boss order", action = options.bossPreview }
+        end
+        UI.Menu(button, "Route options", entries, 196)
+    end)
+    panel.track = Button("Start Guidance", 12, 269, 106, function()
+        local ok = A.Tracker.StartRoute(panel.mode, panel.includeDetours, panel.inst, panel.step)
+        panel.message = ok and "Route instructions are open in Dungeon Tracker." or "Enter this dungeon with the Dungeon Tracker visible."
+        panel:Refresh()
+        if ok and options.onStart then options.onStart() end
+    end)
+    panel.pop = Button("Pop Out Map", 126, 269, 106, function()
+        Routing.ShowPopout(panel.inst, panel.floor, panel.mode, panel.step, panel.includeDetours)
+    end)
+    panel.here = Button("Mark here", 12, 269, 106, function()
+        Act(Recorder.MarkHere, "Stop added from your native map position.", panel.input:GetText())
+    end)
+    panel.manual = Button("Mark on map", 126, 269, 106, function()
+        panel.confirm:Hide()
+        mapClick:SetShown(not mapClick:IsShown())
+        panel.status:SetText(mapClick:IsShown() and "Click your known position on the dungeon map." or "Map marking cancelled.")
+    end)
+    mapClick:SetScript("OnClick", function()
+        local x, y = GetCursorPosition()
+        local scale = canvas:GetEffectiveScale()
+        local left, top = canvas:GetLeft(), canvas:GetTop()
+        if left and top and scale > 0 then
+            Act(Recorder.MarkMap, "Manual stop added.", (x / scale - left) / canvas:GetWidth(),
+                (top - y / scale) / canvas:GetHeight(), panel.input:GetText())
+        end
+    end)
+    panel.save = Button("Save route", 12, 302, 106, function()
+        mapClick:Hide()
+        local draft = not options.overlay and Recorder.Draft()
+        if draft and draft.replaces then
+            panel.status:SetText("Replace your existing saved route with this draft?")
+            panel.confirm:Show()
+            return
+        end
+        panel.mode = "recorded"
+        Act(Recorder.Save, "Route saved locally.")
+    end, "confirmation")
+    panel.discard = Button("Discard draft", 126, 302, 106, function()
+        Act(Recorder.Cancel, "Draft discarded.")
+    end)
+    panel.confirm = Button("Replace saved route", 12, 335, width - 24, function()
+        panel.mode = "recorded"
+        Act(Recorder.Save, "Saved route replaced.", true)
+    end, "danger")
+    panel.confirm:Hide()
+    panel.undo = Button("Undo last mark", 12, 367, 134, function()
+        Act(Recorder.Undo, "Last mark removed.")
+    end)
+    UI.Tip(panel.record, "Record a private route", function() return panel.startReason end)
+    UI.Tip(panel.track, "Show route instructions in Dungeon Tracker", "Available during an active run in this dungeon with Dungeon Tracker visible.")
+    UI.Tip(panel.stepSelect, "Route stops", function()
+        local source = panel.plan and panel.plan.source
+        local point = panel.points and panel.points[panel.step]
+        return (point and point.note or "") .. (source and ("\nSource · " .. source.name) or "")
+    end)
+
+    function panel:Refresh(keepFloor, keepStep)
+        Stop()
+        self.elapsed = nil
+        local draft = Recorder.Draft()
+        if draft and (draft.instance ~= self.inst.instance or draft.floor ~= self.floor) then draft = nil end
+        local floor = Recorder.Floor(self.inst)
+        local saved = floor and floor == self.floor and Recorder.Get(self.inst.instance, floor)
+        local prebuilt = not draft and A.RouteData.Get(self.inst)
+        self.savedRoute = saved
+        if self.mode == "recorded" and not saved then self.mode = Routing.DefaultMode(self.inst) end
+        if not prebuilt and saved then self.mode = "recorded" end
+        local full = not draft and self.mode ~= "recorded" and Routing.Plan(self.inst, true, self.mode)
+        if not full and prebuilt and self.mode ~= "recorded" then
+            self.mode = "prebuilt"
+            full = Routing.Plan(self.inst, true, self.mode)
+        end
+        local hasDetours = false
+        for _, point in ipairs(full and full.steps or {}) do
+            if point.kind == "quest" and point.optional then hasDetours = true; break end
+        end
+        self.plan = full and (self.includeDetours and full or Routing.Plan(self.inst, false, self.mode))
+        local marked = draft or self.mode == "recorded" and saved
+        self.points = marked and marked.points or self.plan and self.plan.steps or {}
+        geometry = nil
+        for _, point in ipairs(self.points) do
+            if marked then
+                point.floor = marked.floor
+            else
+                local pin = (not self.plan.landmarkFloor or self.floor == self.plan.landmarkFloor) and point.pin
+                point.x, point.y = pin and pin[1] or nil, pin and pin[2] or nil
+                point.landmark = self.plan.coverage ~= "waypoints" or point.pinSource == "client"
+            end
+        end
+        local start, reason = Recorder.CanStart(self.inst, self.floor)
+        self.canRecord, self.startReason = start == true, reason
+        self.status:SetText(self.message or (draft and "Add stops in order as you play."
+            or self.plan and (self.plan.title .. (self.plan.textOnly and not self.floor and "\nLandmarks · No floor map"
+                or self.plan.approximate and "\nApproximate route · Confirm junctions"
+                or self.plan.hasMapGaps and "\nPartial map · Some passages uncharted"
+                or self.plan.coverage == "waypoints" and "\nMap guide · Corridor preview"
+                or self.plan.partialGeometry and "\nSome corridor segments verified" or "\nLandmarks · No drawn path"))
+            or marked and "Private route · Your marked stops."
+            or reason))
+        self.choose:SetShown(not draft and #self.RouteChoices() > 1); self.choose:Refresh()
+        local bossPreview = options.bossPreview and Routing.Available(self.inst, self.floor)
+        self.record:SetShown(not options.overlay and not draft and (bossPreview or floor ~= nil and floor == self.floor)
+            and (bossPreview or not prebuilt or start == true) and not self.choose:IsShown())
+        self.record:SetEnabled(start == true or bossPreview == true)
+        self.record:ClearAllPoints()
+        self.record:SetPoint("TOPLEFT", 12, -75)
+        self.track:SetShown(not draft and #self.points > 0)
+        self.track:SetEnabled(A.Tracker.CanStartRoute(self.inst))
+        self.pop:SetShown(not options.overlay and not draft and #self.points > 0)
+        for _, button in ipairs({ self.input, self.here, self.manual, self.save, self.discard, self.undo }) do button:SetShown(draft ~= nil) end
+        for _, button in ipairs({ self.back, self.play, self.next, self.stepSelect }) do button:SetShown(not draft and #self.points > 0) end
+        self.detours:SetShown(not draft and self.plan and hasDetours or false); self.detours:Select(self.includeDetours)
+        self.save:SetEnabled(#self.points >= 2)
+        self.undo:SetEnabled(#self.points > 0)
+        self.caption:SetShown(draft ~= nil or #self.points > 0)
+        self.noteScroll:SetShown(self.caption:IsShown())
+        if keepFloor and not keepStep and not draft then
+            for index, point in ipairs(self.points) do
+                if point.floor == self.floor then self.step = index; break end
+            end
+        end
+        Select(draft and #self.points or self.step, keepFloor)
+    end
+
+    panel:SetScript("OnHide", function(self)
+        Stop()
+        self.confirm:Hide()
+        mapClick:Hide()
+        cursor:Hide()
+        strokeLayer:Hide()
+        overlay:Hide()
+        self.message, self.step, self.needsRefresh, self.elapsed = nil, 1, true, nil
+    end)
+    function panel:ShowRoute(inst, floor, keepFloor, keepStep)
+        local changedInstance, changedFloor = self.inst ~= inst, self.floor ~= floor
+        if changedInstance then self.mode, self.step, self.message = Routing.DefaultMode(inst), 1, nil end
+        self.inst, self.floor = inst, floor
+        if not self:IsShown() or self.needsRefresh or changedInstance or changedFloor then
+            if changedFloor and not changedInstance and not keepStep and self.plan then
+                for i, point in ipairs(self.points) do if point.floor == floor then self.step = i; break end end
+            end
+            self:Show()
+            self:Refresh(keepFloor, keepStep)
+            self.needsRefresh = false
+        else
+            local canRecord, reason = Recorder.CanStart(inst, floor)
+            if (canRecord == true) ~= self.canRecord and not self.playing then
+                self.message = nil
+                self:Refresh(keepFloor, keepStep)
+            elseif self.track:IsShown() then
+                self.track:SetEnabled(A.Tracker.CanStartRoute(inst))
+            end
+        end
+    end
+
+    function panel:ShowTrackerStep(mode, step, includeDetours, keepFloor, keepStep)
+        self.mode, self.step, self.includeDetours = mode, step, includeDetours
+        self:Refresh(keepFloor, keepStep)
+    end
+    return panel
+end
+
+local popout
+local MAP_W, MAP_H = 1002, 668
+
+local function PaintPopout(map, id)
+    local selected
+    for _, floor in ipairs(map.floors) do
+        if floor[1] == id then selected = floor; break end
+    end
+    if id and not selected and (not map.backdrop or map.backdrop[1] ~= id) then return false end
+    map.floor = selected
+    map.landmarkMode = map.browseStops or (selected and selected.unavailable) or not (selected or map.backdrop)
+    local floor = not map.landmarkMode and (selected or map.backdrop)
+    map.atlasArt = A.Cartography.Paint(map.atlasTexture, map.inst.instance, floor)
+    map.atlasFloor = map.atlasArt and floor
+    A.Cartography.PaintLandmarks(map, map.canvas, map.inst, nil, nil, false)
+    map.canvas:SetShown(not map.landmarkMode)
+    map.mapControls:SetShown(floor ~= nil)
+    map.stops:SetShown(map.landmarkMode == true)
+    map.approachToggle:SetShown(not (selected and selected.unavailable) and (selected ~= nil or map.backdrop ~= nil))
+    map.approachToggle:SetText(map.landmarkMode and (map.hasInterior and "Dungeon map" or "Entrance map") or "Route stops")
+    map.guidance:SetPoint("RIGHT", map.approachToggle:IsShown() and -103 or -1, 0)
+    map.floorName:SetPoint("RIGHT", map.approachToggle:IsShown() and -213 or -111, 0)
+    local selectableFloors = #map.floors > 1 and not map.landmarkMode
+    map.floorSelect:SetShown(selectableFloors)
+    map.floorName:SetShown(not selectableFloors)
+    map.positionBinding = floor and (selected or map.backdropKind == "minimap")
+        and A.DungeonPosition.BindMap(map.inst.instance, floor, selected ~= nil and not floor.atlasOnly) or nil
+    if not floor then
+        for _, tile in ipairs(map.tiles) do tile:Hide() end
+        if not map.browseStops or not (selected or map.backdrop) then map.canvas:SetSize(MAP_W, MAP_H) end
+        local label = selected and selected.unavailable and selected[2] or nil
+        map.floorName:SetText(label and (label .. " · Interior map unavailable")
+            or map.hasInterior and "Route stops" or "Route stops · Interior map unavailable")
+        return true
+    end
+    local width, height, tileWidth, tileHeight = floor[4] or MAP_W, floor[5] or MAP_H, floor[6] or 256, floor[7] or 256
+    local left, top, right, bottom = 0, 0, width, height
+    if floor[8] then left, top, right, bottom = unpack(floor[8]) end
+    local columns = math.ceil(width / tileWidth)
+    map.canvas:SetSize(right - left, bottom - top)
+    local tileCount = map.atlasArt and 0 or #floor[3]
+    for i = 1, tileCount do
+        local file = floor[3][i]
+        local texture = map.tiles[i] or map.canvas:CreateTexture(nil, "ARTWORK")
+        map.tiles[i] = texture
+        local piece = floor.pieces and floor.pieces[i]
+        if piece then
+            local x, y, w, h = unpack(piece)
+            texture:ClearAllPoints(); texture:SetPoint("TOPLEFT", x, -y); texture:SetSize(w, h)
+            A.Journal.PaintMapPiece(texture, file, piece)
+            texture:Show()
+        else
+            local x, y = (i - 1) % columns * tileWidth, math.floor((i - 1) / columns) * tileHeight
+            local x0, y0, x1, y1 = math.max(x, left), math.max(y, top), math.min(x + tileWidth, right), math.min(y + tileHeight, bottom)
+            local visible = file ~= 0 and x1 > x0 and y1 > y0
+            if visible then
+                texture:ClearAllPoints(); texture:SetPoint("TOPLEFT", x0 - left, top - y0); texture:SetSize(x1 - x0, y1 - y0)
+                texture:SetTexture(file); texture:SetDrawLayer("ARTWORK", 0)
+                texture:SetTexCoord((x0 - x) / tileWidth, (x1 - x) / tileWidth, (y0 - y) / tileHeight, (y1 - y) / tileHeight)
+            end
+            texture:SetShown(visible)
+        end
+    end
+    for i = tileCount + 1, #map.tiles do map.tiles[i]:Hide() end
+    if map.atlasArt then
+        map.floorName:SetText(map.atlasArt.detail)
+    elseif selected then
+        map.floorName:SetText(floor[2])
+    elseif map.backdropKind == "approach" then
+        map.floorName:SetText(floor[2] .. " · Entrance approach · Interior unavailable")
+    elseif map.inst.id == 43 then
+        map.floorName:SetText("Dungeon overhead · Landmark guide")
+    elseif floor.pieces then
+        map.floorName:SetText(floor[2] .. " · Overhead excerpt · No live route overlay")
+    else
+        map.floorName:SetText(floor[2] .. " · Dungeon overhead")
+    end
+    return true
+end
+
+local function SetOpacity(frame, opacity)
+    frame.face:SetAlpha(opacity)
+    frame.face.rim:SetAlpha(opacity > 0 and math.min(1, opacity + .2) or 0)
+end
+
+local function OpenRouteStep(inst, point)
+    local quest = point.quest and A.Content.QuestByID(point.quest)
+    if quest then
+        A.Open("journal", { instance = quest.instance.id, tab = "quests", questID = point.quest, questTree = true })
+    elseif point.boss then
+        A.Open("journal", { instance = inst.id, tab = "bosses", boss = point.boss })
+    end
+end
+
+local function BuildPopout()
+    local store = A.Store
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:Hide()
+    frame:SetFrameStrata("DIALOG"); frame:SetClampedToScreen(true); frame:EnableMouse(true)
+    frame:SetMovable(true); frame:SetResizable(true); frame:SetResizeBounds(525, 460, 960, 800)
+    frame.face = R.CraftLook.PanelFace(frame, "espresso")
+    local grab = CreateFrame("Button", nil, frame)
+    grab:SetPoint("TOPLEFT", 8, -5); grab:SetWidth(133); grab:SetHeight(33)
+    grab:RegisterForDrag("LeftButton")
+    grab:SetScript("OnDragStart", function() if not store.Get("routeMapLocked") then frame:StartMoving() end end)
+    grab:SetScript("OnDragStop", function()
+        if store.Get("routeMapLocked") then return end
+        frame:StopMovingOrSizing()
+        local x, y = frame:GetCenter()
+        local cx, cy = UIParent:GetCenter()
+        local scale = frame:GetScale()
+        if x and y and cx and cy then
+            store.Set("routeMapX", x * scale - cx); store.Set("routeMapY", y * scale - cy)
+        end
+    end)
+    frame.title = UI.Text(grab, 19, true, UI.GOLD); frame.title:SetPoint("LEFT", 27, 0)
+    frame.title:SetText("Tank Assist")
+    local logo = grab:CreateTexture(nil, "ARTWORK")
+    logo:SetPoint("LEFT", 1, 0); logo:SetSize(26, 26); logo:SetTexture(UI.Emblem("overview"))
+
+    local function Header(label, width, action, right, inset)
+        local button = UI.Button(frame, label, nil, nil, width, 26, action)
+        button:SetPoint("RIGHT", right, "LEFT", -inset, 0)
+        return button
+    end
+    local close = R.FrameLook.Close(frame, function() frame:Hide() end)
+    close:SetSize(24, 24); close:SetPoint("TOPRIGHT", -8, -8)
+    frame.tiles = {}
+    frame.view = CreateFrame("Frame", nil, frame)
+    frame.view:SetPoint("TOPLEFT", 8, -44); frame.view:SetPoint("BOTTOMRIGHT", -8, 112)
+    if frame.view.SetClipsChildren then frame.view:SetClipsChildren(true) end
+    frame.view:EnableMouse(true); frame.view:EnableMouseWheel(true)
+    frame.view.face = R.CraftLook.PanelFace(frame.view, "espresso")
+    frame.chart = frame.view:CreateTexture(nil, "BACKGROUND", nil, 2)
+    frame.chart:SetPoint("TOPLEFT", 2, -2); frame.chart:SetPoint("BOTTOMRIGHT", -2, 2)
+    frame.chart:SetTexture(UI.ADV .. "tank-assist-chart.tga")
+    frame.mapViewport = CreateFrame("Frame", nil, frame.view)
+    frame.mapViewport:SetPoint("TOPLEFT", 6, -33); frame.mapViewport:SetPoint("BOTTOMRIGHT", -42, 7)
+    if frame.mapViewport.SetClipsChildren then frame.mapViewport:SetClipsChildren(true) end
+    frame.canvas = CreateFrame("Frame", nil, frame.mapViewport)
+    frame.canvas:SetPoint("CENTER"); frame.canvas:SetSize(MAP_W, MAP_H)
+    frame.atlasTexture = frame.canvas:CreateTexture(nil, "ARTWORK")
+    frame.atlasTexture:SetAllPoints(); frame.atlasTexture:Hide()
+    frame.openAtlasBoss = function(key)
+        A.Window.Open("journal", { instance = frame.inst.id, tab = "bosses", boss = key })
+        frame:Hide()
+    end
+    local strip = CreateFrame("Frame", nil, frame.view)
+    strip:SetPoint("TOPLEFT", 7, -7); strip:SetPoint("TOPRIGHT", -50, -7); strip:SetHeight(24)
+    strip:SetFrameLevel(frame.canvas:GetFrameLevel() + 8)
+    frame.floorName = UI.Text(strip, 14, "strong", UI.IVORY)
+    frame.floorName:SetPoint("LEFT", 7, 0); frame.floorName:SetPoint("RIGHT", -7, 0)
+    strip.face = R.CraftLook.PanelFace(strip, "espresso")
+
+    frame.zoom, frame.panX, frame.panY = 1, 0, 0
+    function frame:Transform()
+        local scale = A.Cartography.Layout(self, self.mapViewport, self.canvas)
+        if scale and self.symbolScale ~= scale then
+            self.symbolScale = scale
+            if self.panel then self.panel:SizeMapSymbols(scale) end
+            for _, marker in ipairs(self.atlasMarkers or {}) do marker:SetSize(24 / scale, 24 / scale) end
+        end
+    end
+    function frame:ResetView()
+        self.zoom, self.panX, self.panY = 1, 0, 0
+        self:Transform()
+    end
+    local function Pointer()
+        local x, y = GetCursorPosition()
+        local unit = frame.view:GetEffectiveScale()
+        return x / unit, y / unit
+    end
+    function frame:Zoom(delta, underPointer)
+        local x, y
+        if underPointer then
+            local cx, cy = self.mapViewport:GetCenter()
+            if cx and cy then
+                x, y = Pointer()
+                x, y = x - cx, y - cy
+            end
+        end
+        A.Cartography.Zoom(self, delta, x, y)
+        self:Transform()
+    end
+    frame.mapViewport:SetScript("OnSizeChanged", function() frame:Transform() end)
+    frame.canvas:SetScript("OnSizeChanged", function() frame:Transform() end)
+    frame.view:SetScript("OnMouseWheel", function(_, delta) if not frame.landmarkMode then frame:Zoom(delta, true) end end)
+    frame.view:SetScript("OnMouseDown", function(view, button)
+        if button ~= "LeftButton" or frame.landmarkMode then return end
+        local lastX, lastY = Pointer()
+        view:SetScript("OnUpdate", function(self)
+            if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then self:SetScript("OnUpdate", nil); return end
+            local x, y = Pointer()
+            if x == lastX and y == lastY then return end
+            frame.panX, frame.panY = frame.panX + x - lastX, frame.panY + y - lastY
+            frame:Transform()
+            lastX, lastY = x, y
+        end)
+    end)
+    frame.view:SetScript("OnMouseUp", function(view) view:SetScript("OnUpdate", nil) end)
+    local mapControls = CreateFrame("Frame", nil, frame.view)
+    frame.mapControls = mapControls
+    mapControls:SetPoint("TOPRIGHT", -6, -6); mapControls:SetSize(34, 126)
+    mapControls:SetFrameLevel(frame.canvas:GetFrameLevel() + 8)
+    frame.zoomIn = UI.Button(mapControls, "+", 1, 0, 32, 28, function() frame:Zoom(1) end)
+    frame.zoomOut = UI.Button(mapControls, "−", 1, 31, 32, 28, function() frame:Zoom(-1) end)
+    frame.fit = UI.Button(mapControls, "Fit", 1, 62, 32, 28, function() frame:ResetView() end)
+    frame.center = UI.IconButton(mapControls, R.PATH .. [[media\textures\maptool-navigate]], 29, function() frame:CenterPosition() end)
+    frame.center:SetPoint("TOPLEFT", 2, -93)
+    UI.Tip(frame.fit, "Fit the floor", "Zoom out farther to see the full illustration.")
+
+    local stopHeight = 30
+    frame.stops = UI.List(frame.view, 6, 37, 500, 634, {
+        rowHeight = stopHeight,
+        build = function(row)
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            row.icon:SetPoint("LEFT", 10, 0); row.icon:SetSize(20, 20)
+            row.sequence = UI.Text(row, 13, "strong", UI.MUTED)
+            row.sequence:SetPoint("LEFT", 38, 0); row.sequence:SetWidth(24)
+            row.label = UI.Text(row, 15, "strong", UI.IVORY)
+            row.label:SetPoint("LEFT", 66, 0); UI.FillWidth(row.label, row, 178)
+            row.kind = UI.Text(row, 13, false, UI.MUTED)
+            row.kind:SetPoint("RIGHT", -10, 0); row.kind:SetWidth(98); row.kind:SetJustifyH("RIGHT")
+        end,
+        selected = function(point) return point == frame.panel.points[frame.panel.step] end,
+        paint = function(row, point, index)
+            row.routeStep = index
+            local icon = MarkerVisual(point)
+            local boss = point.boss and A.Content.BossByKey(frame.inst, point.boss)
+            if boss then UI.EncounterPortrait(row.icon, boss, frame.inst)
+            else row.icon:SetTexture(icon or UI.Emblem("overview")) end
+            UI.Set(row.sequence, tostring(index))
+            UI.Set(row.label, point.name)
+            UI.Set(row.kind, Routing.Cue(point.kind) or "Landmark")
+        end,
+        click = function(_, _, row) frame.panel:ChooseStop(row.routeStep) end,
+    })
+    frame.stops:SetPoint("TOPLEFT", frame.view, "TOPLEFT", 6, -38)
+    function frame:SizeStops()
+        local width = self.view:GetWidth() - 12
+        if width < 190 then return end
+        self.stops:SetWidth(width)
+        for _, row in ipairs(self.stops.rows) do row:SetWidth(width - 14) end
+        self.stops:SetVisibleRows(math.floor((self.view:GetHeight() - 46) / stopHeight))
+        if self.landmarkMode then self.stops:Paint() end
+    end
+    function frame:PaintStops()
+        if not self.landmarkMode then return end
+        self.stops:SetData(self.panel.points, nil, self.panel.step)
+    end
+    frame.view:SetScript("OnSizeChanged", function() frame:SizeStops() end)
+    frame.stops:Hide()
+
+    frame.approachToggle = UI.Button(strip, "Route stops", nil, nil, 98, 24, function()
+        local floor = frame.floor and frame.floor[1]
+        frame.browseStops = not frame.browseStops
+        if PaintPopout(frame, floor) then
+            frame:Transform()
+            frame:PaintStops()
+            frame:Position(A.DungeonPosition and A.DungeonPosition.Snapshot())
+        end
+    end)
+    frame.approachToggle:SetPoint("RIGHT", -1, 0)
+    UI.Tip(frame.approachToggle, function()
+        if not frame.landmarkMode then return "Browse all route stops" end
+        return frame.hasInterior and "Return to the dungeon map" or "View the outdoor entrance"
+    end, "Switch views without changing your selected stop.")
+
+    local player = A.Cartography.PlayerMarker(frame.mapViewport, frame.canvas)
+    frame.player = player
+    local areaCard = CreateFrame("Frame", nil, frame.view)
+    areaCard.face = R.CraftLook.PanelFace(areaCard, "espresso")
+    areaCard:SetPoint("BOTTOMLEFT", 7, 7); areaCard:SetPoint("BOTTOMRIGHT", -12, 7); areaCard:SetHeight(23)
+    areaCard:SetFrameLevel(frame.canvas:GetFrameLevel() + 8)
+    frame.areaLabel = UI.Text(areaCard, 14, "strong", UI.IVORY)
+    frame.areaLabel:SetPoint("LEFT", 7, 0)
+    frame.positionStatus = UI.Text(areaCard, 13, false, UI.MUTED)
+    frame.positionStatus:SetPoint("RIGHT", -7, 0)
+    areaCard:Hide()
+    UI.Tip(frame.center, function()
+        if frame.playerX then return "Center on player" end
+        return "Find player on the map"
+    end, "Resume following the player’s floor when an exact position is available.")
+    function frame:PositionFloor(id)
+        if not PaintPopout(self, id) then return false end
+        self:ResetView()
+        self.panel.floor = id
+        self.panel:Refresh(true, true)
+        self.floorSelect:Refresh()
+        return true
+    end
+    function frame:CenterPosition()
+        self.positionFloorHeld, self.positionFloorState = false, nil
+        if not self.playerX and self.positionBindings and not self.landmarkMode then
+            local service = A.DungeonPosition
+            local sample = service.Snapshot()
+            local floor = service.MatchFloor(sample, self.positionBindings)
+            if floor and self:PositionFloor(floor) then self:Position(sample, true) end
+        end
+        if not self.playerX then return self:ResetView() end
+        A.Cartography.Center(self, self.canvas, self.playerX, self.playerY)
+        self:Transform()
+    end
+    function frame:Position(sample, skipFloorFollow)
+        local service = A.DungeonPosition
+        local x, y, facing, liveFloor, point, reportedFloor, selectedID
+        if service and self.positionBindings then
+            liveFloor, point = service.MatchFloor(sample, self.positionBindings)
+            reportedFloor = service.ReportedFloor(sample, self.positionBindings)
+            local playerFloor = liveFloor or reportedFloor
+            local selected = self.floor or self.backdrop
+            selectedID = selected and selected[1]
+            if playerFloor and playerFloor ~= selectedID and not skipFloorFollow and not self.positionFloorHeld
+                and not self.landmarkMode and store.Get("routeMapFollowFloor") then
+                local nextFloor
+                self.positionFloorState, nextFloor = service.FollowFloor(sample, self.positionBindings, self.positionFloorState)
+                if nextFloor and self:PositionFloor(nextFloor) then selectedID = nextFloor end
+            elseif not skipFloorFollow then
+                self.positionFloorState = nil
+            end
+            self.onPlayerFloor = liveFloor ~= nil and liveFloor == selectedID
+        end
+        if self.positionBinding and self.onPlayerFloor and not self.landmarkMode then
+            x, y, facing = point.x, point.y, point.facing
+        end
+        self.playerX, self.playerY = x, y
+        A.Cartography.PaintPlayer(player, self.canvas, x, y, facing, "tank", selectedID)
+        local status
+        if not player:IsShown() and sample and self.inst and sample.instance == self.inst.instance and not self.landmarkMode then
+            status = service.MapStatus(sample, liveFloor, reportedFloor, selectedID)
+        end
+        local area = status and service.AreaLabel(sample, self.inst.instance)
+        local showArea = status ~= nil or area ~= nil
+        if showArea ~= areaCard:IsShown() then
+            areaCard:SetShown(showArea)
+            self.mapViewport:SetPoint("BOTTOMRIGHT", -42, showArea and 34 or 7)
+        end
+        UI.Set(self.positionStatus, status or "")
+        UI.Set(self.areaLabel, area or "")
+        self.areaLabel:SetShown(area ~= nil)
+        self.areaLabel:SetPoint("RIGHT", self.positionStatus, "LEFT", -10, 0)
+        if player:IsShown() then
+            if store.Get("routeMapFollow") and not self.view:GetScript("OnUpdate") then
+                A.Cartography.Center(self, self.canvas, self.playerX, self.playerY)
+                self:Transform()
+            end
+        end
+    end
+
+    frame.panel = Routing.NewTankPanel(frame, frame.canvas, function(id)
+        if not PaintPopout(frame, id) then return false end
+        frame:ResetView()
+        frame.floorSelect:Refresh()
+        frame:Position(A.DungeonPosition and A.DungeonPosition.Snapshot(), true)
+        return true
+    end, function(point) OpenRouteStep(frame.inst, point); frame:Hide() end, {
+        overlay = true,
+        strokeParent = frame.mapViewport,
+        onStep = function(step) if frame.follow then A.Tracker.SetRouteStep(step) end end,
+        onPlay = function() frame.follow = false; frame:UpdateGuidance() end,
+        onPlanChanged = function() frame.follow = false end,
+        onStart = function() frame.follow = true; Routing.SyncPopout() end,
+        onSelect = function(panel, point)
+            local atlasFloor = frame.atlasFloor
+            local hasRoutePins = A.Cartography.HasRoutePins(panel, atlasFloor)
+            A.Cartography.PaintLandmarks(frame, frame.canvas, frame.inst, atlasFloor, frame.atlasArt,
+                not frame.landmarkMode and not hasRoutePins, frame.openAtlasBoss)
+            frame:SetAtlasOnly(frame.atlasArt ~= nil and #panel.points == 0)
+            if not frame.landmarkMode and panel.plan and (panel.plan.approximate or panel.plan.hasMapGaps) then
+                local name = frame.floor and frame.floor[2] or frame.inst.name
+                frame.floorName:SetText((panel.plan.approximate and "Approximate route · " or "Partial route · ") .. name)
+            elseif not frame.landmarkMode and frame.inst.id == 43 and frame.backdropKind == "minimap" and frame.backdrop then
+                frame.floorName:SetText(frame.atlasArt and frame.atlasArt.detail or panel.plan and panel.plan.partialGeometry
+                    and "Dungeon overhead · Verified corridor segments" or "Dungeon overhead · Landmark guide")
+            elseif not frame.landmarkMode then
+                if frame.atlasArt then frame.floorName:SetText(frame.atlasArt.detail)
+                elseif frame.floor then frame.floorName:SetText(frame.floor[2]) end
+            end
+            frame.floorSelect:Refresh()
+            local upcoming
+            for i = panel.step, #panel.points do
+                if panel.points[i].boss then upcoming = panel.points[i]; break end
+            end
+            UI.Set(frame.boss, upcoming and upcoming.name or "No further bosses listed")
+            local boss = upcoming and A.Content.BossByKey(frame.inst, upcoming.boss)
+            frame.bossIcon:SetShown(boss ~= nil)
+            if boss then UI.EncounterPortrait(frame.bossIcon, boss, frame.inst) end
+            local icon = point and MarkerVisual(point)
+            frame.pullIcon:SetShown(icon ~= nil)
+            if icon then frame.pullIcon:SetTexture(icon) end
+            UI.Set(frame.pullLabel, point and point.name or "Current instruction")
+            local canRead = point and (point.boss or point.quest or point.toFloor) and true or false
+            frame.stepDetails:SetShown(canRead)
+            if canRead then frame.stepDetails:SetText(point.toFloor and "Next floor" or point.quest and "Quest" or "Boss") end
+            frame.pullLabel:SetPoint("RIGHT", canRead and -81 or -8, 0)
+            frame:PaintStops()
+            panel.caption:SetText(("Step %d of %d"):format(point and panel.step or 0, #panel.points))
+            frame.progress:SetWidth(math.max(1, (panel.step - 1) / math.max(1, #panel.points - 1) * frame.progressTrack:GetWidth()))
+            frame:UpdateGuidance()
+        end,
+    })
+    local panel = frame.panel
+    panel:ClearAllPoints(); panel:SetPoint("BOTTOMLEFT", 8, 8); panel:SetPoint("BOTTOMRIGHT", -8, 8); panel:SetHeight(96)
+    local function Place(region, point, relative, relativePoint, x, y, w, h)
+        region:ClearAllPoints(); region:SetPoint(point, relative, relativePoint, x, y)
+        if w then region:SetWidth(w) end
+        if h then region:SetHeight(h) end
+    end
+    local guidance = CreateFrame("Frame", nil, panel)
+    guidance:SetPoint("TOPLEFT", 7, -6); guidance:SetPoint("BOTTOMRIGHT", panel, "BOTTOM", -21, 7)
+    local bossCard = CreateFrame("Frame", nil, panel)
+    bossCard:SetPoint("TOPLEFT", guidance, "TOPRIGHT", 6, 0)
+    bossCard:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -151, 7)
+    guidance.face = R.CraftLook.PanelFace(guidance, "card")
+    bossCard.face = R.CraftLook.PanelFace(bossCard, "card")
+    frame.pullIcon = guidance:CreateTexture(nil, "ARTWORK")
+    frame.pullIcon:SetPoint("TOPLEFT", 7, -4); frame.pullIcon:SetSize(20, 20)
+    frame.pullLabel = UI.Text(guidance, 16, "strong", UI.GOLD)
+    frame.pullLabel:SetPoint("TOPLEFT", 31, -5); frame.pullLabel:SetPoint("RIGHT", -8, 0)
+    frame.stepDetails = UI.Button(guidance, "Details", nil, nil, 68, 22, function()
+        panel.details:GetScript("OnClick")(panel.details, "LeftButton")
+    end)
+    frame.stepDetails:SetPoint("TOPRIGHT", -6, -4)
+    frame.stepDetails:Hide()
+    UI.Tip(frame.stepDetails, function() return panel.details:GetText() end)
+    UI.Tip(guidance, function() return frame.pullLabel:GetText() end, function() return panel.note:GetText() end)
+    local heading = UI.Text(bossCard, 16, true, UI.GOLD); heading:SetPoint("TOPLEFT", 8, -5); heading:SetText("Next Boss")
+    frame.bossIcon = bossCard:CreateTexture(nil, "ARTWORK")
+    frame.bossIcon:SetPoint("TOPLEFT", 8, -28); frame.bossIcon:SetSize(33, 33)
+    frame.boss = UI.Text(bossCard, 16, "strong", UI.IVORY, true)
+    frame.boss:SetPoint("TOPLEFT", 47, -28); frame.boss:SetHeight(48)
+    UI.FillWidth(frame.boss, bossCard, 53)
+    frame.boss:SetJustifyV("TOP")
+    panel.noteScroll:SetParent(guidance)
+    Place(panel.noteScroll, "TOPLEFT", guidance, "TOPLEFT", 8, -28)
+    panel.noteScroll:SetPoint("BOTTOMRIGHT", guidance, "BOTTOMRIGHT", -14, 4)
+    local function NoteWidth(_, w)
+        local child = panel.noteScroll:GetScrollChild()
+        child:SetWidth(math.max(1, w)); panel.note:SetWidth(math.max(1, w))
+        if panel.inst and panel:IsShown() then panel.ResizeNote() end
+    end
+    panel.noteScroll:SetScript("OnSizeChanged", NoteWidth)
+    local controls = CreateFrame("Frame", nil, panel)
+    controls:SetPoint("TOPRIGHT", -6, -6); controls:SetPoint("BOTTOMRIGHT", -6, 7); controls:SetWidth(139)
+    controls.face = R.CraftLook.PanelFace(controls, "card")
+    panel.caption:Hide()
+    panel.caption = UI.Text(controls, 16, "strong", UI.IVORY)
+    panel.caption:SetPoint("TOPLEFT", 5, -4); panel.caption:SetSize(129, 17)
+    panel.caption:SetJustifyH("CENTER")
+    frame.progressTrack = R.Look.Solid(controls, "ARTWORK", { .22, .15, .07 }, 1)
+    frame.progressTrack:SetPoint("TOPLEFT", 7, -23); frame.progressTrack:SetSize(125, 4)
+    frame.progress = R.Look.Solid(controls, "OVERLAY", { .94, .55, .18 }, 1)
+    frame.progress:SetPoint("LEFT", frame.progressTrack, "LEFT"); frame.progress:SetSize(1, 4)
+    frame.guidance = UI.Button(strip, "Track run", nil, nil, 104, 24, function()
+        if frame.follow then
+            frame.follow = false
+            frame:UpdateGuidance()
+        elseif panel.track:IsEnabled() then
+            panel.track:GetScript("OnClick")(panel.track, "LeftButton")
+            frame:UpdateGuidance()
+        end
+    end, "confirmation")
+    frame.guidance:SetPoint("RIGHT", frame.approachToggle, "LEFT", -4, 0)
+    UI.Tip(frame.guidance, "Follow in Dungeon Tracker", function()
+        if frame.follow then return "Return this window to preview. Dungeon Tracker keeps its route." end
+        return "Start at this stop during a tracked run in this dungeon."
+    end)
+    function frame:UpdateGuidance()
+        self.guidance:SetText(self.follow and "Following" or "Track run")
+        self.guidance:SetEnabled(self.follow or A.Tracker.CanStartRoute(self.inst))
+    end
+    for _, button in ipairs({ panel.back, panel.play, panel.next }) do button:SetParent(controls) end
+    Place(panel.back, "BOTTOMLEFT", controls, "BOTTOMLEFT", 5, 6, 27, 29); panel.back:SetText("‹")
+    Place(panel.play, "BOTTOMLEFT", controls, "BOTTOMLEFT", 34, 6, 71, 29)
+    Place(panel.next, "BOTTOMRIGHT", controls, "BOTTOMRIGHT", -5, 6, 27, 29); panel.next:SetText("›")
+    UI.Tip(panel.back, "Previous route stop")
+    UI.Tip(panel.next, "Next route stop")
+    -- Keep the Journal-only controls off the compact surface. Route actions remain in the header menu.
+    local hidden = CreateFrame("Frame", nil, panel)
+    hidden:Hide()
+    for _, widget in ipairs({ panel.status, panel.choose, panel.stepSelect, panel.details, panel.detours, panel.track }) do
+        widget:SetParent(hidden)
+    end
+
+    local resize = CreateFrame("Button", nil, frame)
+    resize:SetPoint("BOTTOMRIGHT", -2, 1); resize:SetSize(19, 17)
+    resize:SetNormalTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Up]])
+    resize:SetHighlightTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Highlight]])
+    resize:SetScript("OnMouseDown", function() if not store.Get("routeMapLocked") then frame:StartSizing("BOTTOMRIGHT") end end)
+    resize:SetScript("OnMouseUp", function()
+        if store.Get("routeMapLocked") then return end
+        frame:StopMovingOrSizing()
+        store.Set("routeMapWidth", math.floor(frame:GetWidth() + .5))
+        store.Set("routeMapHeight", math.floor(frame:GetHeight() + .5))
+    end)
+    local material = { frame, panel, frame.view, strip, guidance, bossCard, controls, areaCard }
+    local function Appearance()
+        frame:SetScale(store.Get("routeMapScale"))
+        local opacity = store.Get("routeMapOpacity") / 100
+        for _, surface in ipairs(material) do SetOpacity(surface, opacity) end
+        frame.chart:SetAlpha(opacity)
+        resize:SetShown(not store.Get("routeMapLocked"))
+        local timer = 0
+        frame:SetAlpha(1)
+        frame:SetScript("OnUpdate", store.Get("routeMapFade") and function(self, elapsed)
+            timer = timer + elapsed
+            if timer >= .15 then timer = 0; self:SetAlpha(self:IsMouseOver() and 1 or .48) end
+        end or nil)
+    end
+
+    frame.appearance = Header("Settings", 64, function(button)
+        local entries = {
+            { text = "Opacity", header = true },
+        }
+        for _, value in ipairs({ 0, 40, 75, 100 }) do
+            entries[#entries + 1] = { text = value .. "%", checked = store.Get("routeMapOpacity") == value,
+                action = function() store.Set("routeMapOpacity", value); Appearance() end }
+        end
+        entries[#entries + 1] = { text = "Scale", header = true }
+        for _, value in ipairs({ .65, .8, 1, 1.25 }) do
+            entries[#entries + 1] = { text = math.floor(value * 100) .. "%", checked = store.Get("routeMapScale") == value,
+                action = function() store.Set("routeMapScale", value); Appearance() end }
+        end
+        entries[#entries + 1] = { text = "Window size", header = true }
+        for _, preset in ipairs({ { "Compact", 560, 460 }, { "Standard", 760, 515 }, { "Large", 920, 690 } }) do
+            local label, width, height = unpack(preset)
+            entries[#entries + 1] = { text = label, checked = frame:GetWidth() == width and frame:GetHeight() == height,
+                action = function() frame:SetSize(width, height); store.Set("routeMapWidth", width); store.Set("routeMapHeight", height) end }
+        end
+        for _, option in ipairs({ { "Fade when idle", "routeMapFade" }, { "Lock position and size", "routeMapLocked" },
+            { "Follow player floor", "routeMapFollowFloor" }, { "Center on player when positioned", "routeMapFollow" },
+            { "Advance at verified route stops", "routeAutoProgress" } }) do
+            local label, key = unpack(option)
+            entries[#entries + 1] = { text = label, checked = store.Get(key),
+                action = function()
+                    store.Set(key, not store.Get(key))
+                    if key == "routeMapFollowFloor" then frame.positionFloorHeld, frame.positionFloorState = false, nil end
+                    if key == "routeAutoProgress" then A.Tracker.Update() end
+                    Appearance()
+                end }
+        end
+        UI.Menu(button, "Map appearance", entries, 204)
+    end, close, 3)
+    frame.journal = Header("Journal", 62, function()
+        A.Open("journal", { instance = frame.inst.id, tab = "map", tankAssist = not frame.atlasOnly,
+            trackerRoute = frame.follow, mapFloor = frame.floor and frame.floor[1] })
+        frame:Hide()
+    end, frame.appearance, 3)
+    frame.restart = UI.Button(hidden, "Restart", nil, nil, 60, 26, function()
+        frame.follow = false
+        panel:Restart()
+    end)
+    local function Activate(widget)
+        if widget:IsEnabled() then widget:GetScript("OnClick")(widget, "LeftButton") end
+    end
+    frame.actions = Header("Guide", 52, function(button)
+        local entries = {
+            { text = "Restart preview", action = function() Activate(frame.restart) end },
+            { text = "Choose route stop", disabled = #panel.points < 2, keep = true,
+                action = function() UI.Menu(button, "Route stops", panel.StopChoices(), 278) end },
+            { text = "Start Dungeon Tracker guidance", disabled = not panel.track:IsEnabled(), action = function() Activate(panel.track) end },
+            { text = "Quest detours", disabled = not panel.detours:IsShown(), checked = panel.includeDetours, action = function() Activate(panel.detours) end },
+            { text = panel.details:GetText(), disabled = not panel.details:IsShown(), action = function() Activate(panel.details) end },
+        }
+        if panel.choose:IsShown() then
+            entries[#entries + 1] = { text = "Choose route", keep = true,
+                action = function() UI.Menu(button, "Choose route", panel.RouteChoices(), 278) end }
+        end
+        UI.Menu(button, "Guide actions", entries, 209)
+    end, frame.journal, 3)
+    frame.select = UI.Dropdown(frame, 144, 8, 172, function() return frame.inst and frame.inst.name or "Instance" end, function()
+        local entries = {}
+        for _, inst in ipairs(A.Content.Available()) do
+            if A.RouteData.Get(inst) or A.Cartography.MapData(inst) then
+                entries[#entries + 1] = { text = inst.name, checked = inst == frame.inst, action = function() Routing.ShowPopout(inst) end }
+            end
+        end
+        return entries
+    end, "Dungeon or raid")
+    frame.select:SetPoint("RIGHT", frame.actions, "LEFT", -7, 0)
+    frame.floorSelect = UI.Dropdown(strip, 0, 0, 150, function()
+        local plan = panel.plan
+        local status = plan and (plan.approximate and "Approx. · " or plan.hasMapGaps and "Partial · ") or ""
+        return status .. (frame.floor and frame.floor[2] or "Floor")
+    end, function()
+        local entries = {}
+        for _, floor in ipairs(frame.floors) do
+            local id, label = floor[1], floor[2]
+            entries[#entries + 1] = { text = label, checked = frame.floor and frame.floor[1] == id, action = function()
+                if PaintPopout(frame, id) then
+                    frame.follow = false
+                    frame.positionFloorHeld, frame.positionFloorState = true, nil
+                    frame:ResetView()
+                    panel:ShowRoute(frame.inst, id, true)
+                    local mode = A.RouteData.MappedModeForFloor(frame.inst, id, panel.mode)
+                    if mode and mode ~= panel.mode then panel:ShowTrackerStep(mode, 1, panel.includeDetours, true) end
+                    frame.floorSelect:Refresh()
+                    frame:Position(A.DungeonPosition and A.DungeonPosition.Snapshot(), true)
+                end
+            end }
+        end
+        return entries
+    end, "Map floor")
+    frame.floorSelect:SetPoint("LEFT", strip, "LEFT")
+    UI.Tip(frame.floorSelect, "Map floor", function() return frame.floor and frame.floor[2] end)
+    local atlasNote = UI.Text(frame, 14, false, UI.MUTED)
+    atlasNote:SetPoint("BOTTOMLEFT", 12, 12); atlasNote:SetPoint("BOTTOMRIGHT", -12, 12)
+    atlasNote:SetText("Atlas reference · No verified route guidance")
+    atlasNote:Hide()
+    local function SizeGuidance()
+        local width = frame:GetWidth()
+        local narrow = width < 620
+        frame.floorSelect:SetWidth(math.min(246, width - 295))
+        bossCard:SetShown(not frame.atlasOnly and not narrow)
+        guidance:SetPoint("BOTTOMRIGHT", panel, narrow and "BOTTOMRIGHT" or "BOTTOM", narrow and -151 or -21, 7)
+    end
+    frame:HookScript("OnSizeChanged", SizeGuidance)
+    function frame:SetAtlasOnly(atlasOnly)
+        self.atlasOnly = atlasOnly
+        self.view:SetPoint("BOTTOMRIGHT", -8, atlasOnly and 38 or 112)
+        self.actions:SetShown(not atlasOnly)
+        self.guidance:SetShown(not atlasOnly)
+        self.approachToggle:SetShown(not atlasOnly and not (self.floor and self.floor.unavailable)
+            and (self.floor ~= nil or self.backdrop ~= nil))
+        panel.face:SetShown(not atlasOnly)
+        panel.face.rim:SetShown(not atlasOnly)
+        guidance:SetShown(not atlasOnly)
+        controls:SetShown(not atlasOnly)
+        atlasNote:SetShown(atlasOnly)
+        SizeGuidance()
+    end
+    frame.ApplyAppearance = Appearance
+    frame:SetScript("OnHide", function(self)
+        self:SetScript("OnUpdate", nil); self.view:SetScript("OnUpdate", nil); self.follow = false
+        self.panel:Hide()
+        if A.DungeonPosition then A.DungeonPosition.Unsubscribe(self) end
+        self:Position()
+    end)
+    frame:SetSize(store.Get("routeMapWidth"), store.Get("routeMapHeight"))
+    Appearance()
+    local x, y, scale = store.Get("routeMapX"), store.Get("routeMapY"), frame:GetScale()
+    frame:SetPoint("CENTER", UIParent, "CENTER", (x or 210) / scale, (y or 0) / scale)
+    return frame
+end
+
+function Routing.ShowPopout(inst, floor, mode, step, detours)
+    if not inst then return end
+    local data, _, _, approach, minimap = A.Journal.MapPresentation(inst)
+    if not (data or A.RouteData.Get(inst)) then return end
+    popout = popout or BuildPopout()
+    popout.inst, popout.floors = inst, data and data.floors or {}
+    local backdrop = minimap or approach
+    popout.backdrop, popout.backdropKind = backdrop, minimap and "minimap" or "approach"
+    popout.hasInterior = data ~= nil or minimap ~= nil
+    popout.browseStops = not popout.hasInterior
+    popout.positionFloorHeld, popout.positionFloorState, popout.onPlayerFloor = floor ~= nil, nil, false
+    popout.positionBindings = A.DungeonPosition.FloorBindings(inst.instance, data and data.floors or minimap and { minimap } or {})
+    local activeMode, activeStep, activeDetours = A.Tracker.RoutePreview(inst)
+    local chosen = #popout.floors > 0 and (floor or popout.floors[1][1]) or minimap and minimap[1] or nil
+    if not PaintPopout(popout, chosen) then
+        chosen = popout.floors[1] and popout.floors[1][1] or minimap and minimap[1] or nil
+        if not PaintPopout(popout, chosen) then return end
+    end
+    popout.select:Refresh()
+    popout.floorSelect:Refresh()
+    popout:Show()
+    popout.ApplyAppearance()
+    popout:ResetView()
+    popout.panel:ShowRoute(inst, chosen, true)
+    popout.follow = activeMode ~= nil
+    local floorMode = floor and A.RouteData.MappedModeForFloor(inst, chosen, popout.panel.mode)
+    popout.panel:ShowTrackerStep(activeMode or mode or floorMode or Routing.DefaultMode(inst), activeStep or step or 1,
+        activeMode and activeDetours ~= false or not activeMode and detours ~= false,
+        floor ~= nil and not activeStep and not step)
+    if A.DungeonPosition then
+        A.DungeonPosition.Subscribe(popout, function(sample) popout:Position(sample) end)
+        popout:Position(A.DungeonPosition.Snapshot())
+    end
+    return popout
+end
+
+function Routing.SyncPopout()
+    if not (popout and popout:IsShown()) then return end
+    popout:UpdateGuidance()
+    if not popout.follow then return end
+    local mode, step, detours = A.Tracker.RoutePreview(popout.inst)
+    if not mode then popout:Hide()
+    elseif step ~= popout.panel.step or mode ~= popout.panel.mode or detours ~= popout.panel.includeDetours then
+        popout.panel:ShowTrackerStep(mode, step, detours, popout.onPlayerFloor, popout.onPlayerFloor)
+    end
+end
+
+function Routing.ClosePopout()
+    if popout then popout:Hide() end
+end
+
+function Routing.Popout()
+    return popout and popout:IsShown() and popout or nil
+end

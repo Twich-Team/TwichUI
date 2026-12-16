@@ -16,7 +16,7 @@ TL.Report = RP
 
 RP.SCHEMA = 1
 RP.MAX_DETAIL = 240
-RP.MAX_BYTES = 30000
+RP.MAX_BYTES = 64000
 
 local WORD = { pass = "PASS", fail = "FAIL", error = "ERROR", skipped = "SKIP", timeout = "TIMEOUT", stopped = "STOP", pending = "PENDING", running = "RUNNING" }
 
@@ -71,6 +71,11 @@ end
 function RP.Build(sum)
     local lines = Header(sum)
     for _, r in ipairs(sum.results) do CaseLines(r, lines) end
+    local gap = sum.worstFrameContext
+    if gap and gap.work then
+        lines[#lines + 1] = ("worst frame context: preceding Lab callback %.1f ms | %s | %s | whole-client interval"):
+            format(gap.work * 1000, Clean(gap.previousCase or "between cases", 80), gap.paused and "waiting" or "executing")
+    end
     if sum.setups and #sum.setups > 0 then
         lines[#lines + 1] = "setup (one-time, before the case named; not part of that case's time, but part of the run's):"
         for _, s in ipairs(sum.setups) do
@@ -110,7 +115,12 @@ function RP.Build(sum)
     local bench = TL.Bench and TL.Bench.ReportLines(items, ("clock %s | slice %.0f ms | read these as measurements of this run, not budgets"):format(sum.clock, (sum.slice or 0) * 1000))
     if bench then for _, l in ipairs(bench) do lines[#lines + 1] = l end end
     local text = table.concat(lines, "\n")
-    if #text > RP.MAX_BYTES then text = text:sub(1, RP.MAX_BYTES) .. "\n... (cut at " .. RP.MAX_BYTES .. " bytes)" end
+    if #text > RP.MAX_BYTES then
+        local suffix = "\n... (cut at " .. RP.MAX_BYTES .. " bytes)"
+        local boundary = RP.MAX_BYTES - #suffix
+        while text:byte(boundary + 1) >= 128 and text:byte(boundary + 1) < 192 do boundary = boundary - 1 end
+        text = text:sub(1, boundary) .. suffix
+    end
     return text
 end
 

@@ -1,6 +1,16 @@
 # Group Finder
 
-TwichUI's five-player dungeon browser uses Forever's native listings. **Find a group** shows group openings; **Recruit players** shows the roles a solo player advertised. Listing creation, editing, delisting and Who remain in the native finder. The **Blizzard Browse** button returns to it. The existing opt-in **Show zones in the Group Finder** feature still owns only Blizzard's row labels.
+TwichUI’s dungeon browser uses Forever's native listings. **Find a group** shows group openings. **Recruit players** shows the roles a solo player advertised. **List Myself** lets solo players choose multiple dungeons, roles and a playstyle, then publish and manage their listing. **Blizzard Browse** opens the native browser, which also provides Who. The opt-in **Show zones in the Group Finder** setting controls Blizzard’s row labels.
+
+## List Myself
+
+Select your dungeons, advertised roles and playstyle, then choose **Publish listing**. After Blizzard confirms, the status panel shows the listed dungeons, published notes when readable, and party activity. **Listed for** measures time since TwichUI observed its own publish succeed. **Observed for** measures time since TwichUI first saw a listing created elsewhere or before a reload.
+
+Change your activities or roles and choose **Save changes** to edit the same entry. **Remove listing** requests native removal. TwichUI reads Blizzard’s active entry and follows native listing events. An unconfirmed request disables conflicting writes. After a timeout, **Check in Blizzard** opens the native editor so you can inspect the status without retrying the TwichUI request. An unsaved native draft also blocks writes. A listing draft stays in memory for the current UI session.
+
+To publish with notes from the start, open **Blizzard listing editor** from a fresh form. To add or change notes on an existing listing, choose **Edit notes in Blizzard**, type them there and save. Forever’s secure Notes field accepts player input and its listing payload carries no note field. The native editor also handles party membership settings and edits to a party listing. [Forever 71427 listing code](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda/Interface/AddOns/Blizzard_GroupFinder_VanillaStyle/Blizzard_LFGVanilla_Listing.lua#L264-L333) · [Secure Notes field](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda/Interface/AddOns/Blizzard_GroupFinder_VanillaStyle/Mainline/Blizzard_LFGVanilla_Listing.xml#L602-L622)
+
+Run `./tests/run.sh fast group-finder` for the offline checks and `bash tools/simlab/run.sh groupfinder listing-draft listing-lifecycle` for the simulated listing lifecycle. The [consolidated native suite](adventure-center-live-testing.md) captures the form without publishing. Its separate player-driven check covers server acceptance, the secure note edit and synchronization with Blizzard.
 
 ## Verified source contract
 
@@ -10,17 +20,30 @@ Source inspection used Gethe's `wow-ui-source` `forever` checkout at `d9c22e32cb
 | --- | --- |
 | Multi-activity search | `Blizzard_GroupFinder_VanillaStyle/Blizzard_LFGVanilla_Browse.lua`, `LFGBrowse_DoSearch`, calls `C_LFGList.Search(categoryID, 0, 0, nil, false, nil, activityIDs)`. The generated API labels Search restricted. A user click/key initiates a query; timers never initiate one. Actual server coverage for multiple activities remains unverified. |
 | Result families | Native Browse separates solo and groups using `numMembers <= 1`. Result info supplies activity IDs, leader, member count, age, social counts and a never-secret `partyGUID`. |
-| Openings versus advertised roles | Group counts use `TANK_REMAINING`, `HEALER_REMAINING`, `DAMAGER_REMAINING`. Solo player info exposes `lfgRoles.tank`, `.healer`, `.dps`. These answer different questions and are filtered separately. |
+| Filled and open roles | Native Browse uses `TANK`, `HEALER`, and `DAMAGER` counts for filled places. The matching `_REMAINING` fields identify openings. Solo player info exposes `lfgRoles.tank`, `.healer`, `.dps`. Native role atlas symbols with a plus mark distinguish open and filled places. |
 | Player detail | Generated `LfgSearchResultPlayerInfo` supplies nullable name, level, area and spec; class, assigned role, advertised roles, leader flag. Missing or restricted values cannot be assumed usable. |
+| Listing text | `LfgSearchResultData.name` and `.comment` are conditional strings. The browser shows and searches only readable text from explicitly uncensored records. New-player friendliness reads the game's own `newPlayerFriendly` flag. [Forever generated listing declarations](https://github.com/Gethe/wow-ui-source/blob/4cd0ab752a77164f654ccbca9d0c1fe8dafceebe/Interface/AddOns/Blizzard_APIDocumentationGenerated/LFGListInfoDocumentation.lua) |
 | Location | `qol/GroupFinderZones.lua` reads leader info first, then member 1 only if that member is the leader. `Nearby` compares public reported zone names against the player's current zone/subzone names. Matching areas do not establish the same layer or phase. |
 | Results and events | Native Browse and TwichUI use the ID array from `GetFilteredSearchResults()`. The generated API names that array `filteredResults` and names the array from `GetSearchResults()` simply `results`. Both expose `totalResultsFound`. Array sizes and the final local match count can differ. None establishes complete server coverage. `LFG_LIST_SEARCH_RESULTS_RECEIVED` has no query ID; `LFG_LIST_SEARCH_FAILED` has an optional reason; `LFG_LIST_SEARCH_RESULT_UPDATED` provides result ID. Thus server events cannot prove ownership when another addon makes a concurrent request. |
 | Contact | Native Browse uses `ChatFrameUtil.SendTell(leaderName)` to open a whisper. A click must re-read the listing and match its identity before any contact. Invite additionally needs current party authority and space. |
 
 A returned listing must share an activity with the dispatched query. A foreign dispatch invalidates the snapshot. After a timeout, wait for a terminal event before a deliberate retry, or reload the UI. After observed overlapping requests, reload the UI before searching again. Even matching activities cannot identify a request. Rows only acquire a contact target on an explicit click. Disappearance, filtering and identity changes clear that target.
 
+## Live updates and recruitment
+
+The first-search regression reproduces a listing whose native result ID was published, then briefly had unreadable metadata during its update event. TwichUI now holds the displayed row through a temporary read gap and can enrich an owned ID that only becomes readable after the result batch. Explicit delisting and recycled identities still clear the target immediately. An extra terminal event cannot invalidate a successfully committed batch by itself. Every contact attempt still validates the live record.
+
+**Follow live listing updates** applies in both tabs. After an explicit search, TwichUI coalesces native result-change events at the configured interval (1–15 seconds, default 3). It uses the IDs published by that search or a re-read of the game's public result table after a native update event. A pending update closes with the browser and stops when a search supersedes it or result ownership is lost. Search and Refresh remain separate, explicit actions. Live event processing cannot fetch new server results independently or override native throttling.
+
+In **Recruit players**, enable **Notice matching recruits** and choose which advertised roles to watch. Current recruitment filters also apply. Matching reasons are visible on listings. Highlight, priority, motion and sound each have their own control. One notification sound can play per batch, and the same listing identity and advertised roles are only announced once during a session. Settings has an isolated **Group Finder preview** for role icons, private rating examples, the live indicator, motion and sound.
+
+Hover a selected group's member to see the native class, specialization when exposed and assigned role. An exact Player Journal match adds your private rating and shared run count. The browser displays available class shields for the supported classes and uses Forever's native role atlas for Tank, Healer and DPS.
+
 **Needs my role** reads the public tank, healer and DPS flags from `C_LFGListRoles.GetRoles()`, as native Browse does. Named presets, tab and filter settings travel with own-settings backups. Results and contact markers live in memory.
 
-Dungeon choices are discovered from available category/activity data rather than a hard-coded list of dungeon IDs. Suggested activity-level ranges, where present, are distinct from recruit character-level bounds. Unavailable saved activity IDs cannot force an invalid query.
+Dungeon choices come from the client’s available activities. Upper Blackrock Spire is a ten-player activity with no five-player role flag. Forever activity 837 identifies Upper and activity 812 identifies Lower even though they share a map. Upper displays the public group size and reported members without assuming a five-player role composition. Suggested activity-level ranges, where present, are distinct from recruit character-level bounds. Unavailable saved activity IDs cannot force an invalid query. [Forever 71427 activity table](https://wago.tools/db2/GroupFinderActivity/csv?build=1.60.1.71427)
+
+In Adventure Center, **Suggested dungeons** opens a shelf of illustrated shortcuts without interrupting the current results. A fresh result previews the first party or recruit as soon as the list arrives. **Select this listing** or a row click reveals contact controls for that candidate. The side panel keeps dungeon links and displays any reason a contact action is unavailable. New recruitment matches stay next to the mode controls. When several arrive, the review menu lets the player choose which candidate to inspect.
 
 ### Melee and ranged coverage
 

@@ -315,7 +315,14 @@ def stamp(version, root=None):
 # ---------------------------------------------------------------------------
 
 FORBIDDEN = {".git", ".github", ".release", ".continue", ".clinerules", ".pkgmeta", ".gitignore", ".env",
-             ".DS_Store", "tests", "tools", "assets", "TwichUI_TestLab", "TwichUI_LoadTest", "TwichUI_LoadTestClock", "CLAUDE.md", "RELEASING.md", "TASK_NOTES.md", "luac.out"}
+             ".DS_Store", "tests", "tools", "assets", "TwichUI_TestLab", "TwichUI_TestLabPassive", "TwichUI_LoadTest", "TwichUI_LoadTestClock", "CLAUDE.md", "RELEASING.md", "TASK_NOTES.md", "luac.out"}
+ADVENTURE_LICENSE_NOTICES = {
+    "adventure/data/ForeverCatalog.lua": (
+        "licenses/AllTheThings-Forever.txt", "licenses/EfficientGames-Forever.txt", "licenses/Polestar-Recorder-Forever.txt",
+    ),
+    "adventure/data/DropTableObservations.lua": ("licenses/Forever-Drop-Tables.txt",),
+    "adventure/Journal.lua": ("LICENSES/OpenMap.txt",),
+}
 TEXT = (".lua", ".toc", ".xml", ".md", ".txt")
 MACHINE_PATH = re.compile(r"/home/[A-Za-z]|/Users/[A-Za-z]|[A-Za-z]:\\+Users\\+", re.I)
 SECRET = re.compile(r"CF_API_KEY|WAGO_API_TOKEN|ghp_[A-Za-z0-9]{20}|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY")
@@ -370,6 +377,14 @@ def check_archive(zip_path, version, root=None):
                     listed = f"{addon}/" + line.replace("\\", "/")
                     if listed not in files:
                         problems.append(f"{rel} loads {line}, which is not in the package")
+        for catalog, notices in ADVENTURE_LICENSE_NOTICES.items():
+            source = f"{CORE}/{catalog}"
+            if source not in files:
+                continue
+            data = z.read(source)
+            for notice in notices:
+                if notice.encode("ascii") in data and f"{CORE}/{notice}" not in files:
+                    problems.append(f"missing Adventure Center source notice {CORE}/{notice}")
         # Auction presentation must behave like committed source in normal packages.
         # Build.lua is never version-stamped; normalize only packager line endings.
         auction_build = "!!!TwichUI/auction/Build.lua"

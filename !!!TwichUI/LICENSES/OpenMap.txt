@@ -1,6 +1,9 @@
 Numeric WMO minimap placement data in map/LocalData.lua is adapted from
 openmap-world/openmap, commit 6c2299f6e1f9bdce1bbd92145f84a05b0c6c05a7,
 OpenMap/Data/Forever/CaveMinimap.lua. No artwork or runtime code is copied.
+Adventure Journal's approximate exterior approaches are adapted from
+openmap-world/openmap, commit c57b2f83c0ed986cc2c2aefb5cff3a64d1e4faee,
+OpenMap/Data/Forever/Places.lua.
 
 MIT License
 

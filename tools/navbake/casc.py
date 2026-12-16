@@ -238,6 +238,10 @@ class Storage:
         except Encrypted:
             return None
 
+    def content_key(self, fdid):
+        """Return the digest recorded for a file in this build's root manifest."""
+        return self._fdid.get(fdid)
+
     def close(self):
         for f in self._archives.values():
             f.close()

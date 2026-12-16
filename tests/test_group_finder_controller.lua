@@ -51,6 +51,15 @@ assert(GF.selected == nil)
 GF.Select(11)
 assert(GF.state=="ready" and #GF.rows==1 and GF.selected.id==11)
 assert(not GF.queryDirty and GF.GetStatus()=="Updated <1m ago")
+local firstListing = info[11]
+info[11] = nil
+c.FireEvent("LFG_LIST_SEARCH_RESULT_UPDATED", 11)
+assert(#GF.rows == 1 and GF.selected and GF.selected.id == 11, "unreadable metadata on the first update must not remove a published listing")
+assert(not GF.CanContact("whisper"), "unreadable live data still gates contact")
+info[11] = firstListing
+c.FireEvent("LFG_LIST_SEARCH_RESULT_UPDATED", 11)
+c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+assert(#GF.rows == 1 and GF.state == "ready" and GF.selected.id == 11, "the first search survives enrichment and a duplicate result event")
 assert(GF.CanContact("whisper") and GF.Contact("whisper") and whispers==1)
 assert(not GF.contacted[GF.selected.identity], "opening whisper is not sending one")
 c.FireEvent("CHAT_MSG_WHISPER_INFORM","hello","Stoneward")
@@ -64,6 +73,63 @@ GF.ChangeFilter("search","")
 GF.SetMode("players")
 GF.Select(12)
 assert(#GF.rows==1 and GF.selected.id==12 and GF.CanContact("invite"))
+local sounds = 0
+c.PlaySoundFile = function(path, channel)
+    assert(path:find("TwichUI_Notification.mp3", 1, true) and channel == "SFX")
+    sounds = sounds + 1
+    return true
+end
+assert(GF.SetOption("liveInterval", 4) and not GF.SetOption("liveInterval", 0))
+GF.SetOption("recruitAlerts", true)
+GF.SetOption("recruitSound", "chime")
+GF.SetOption("recruitPrioritize", true)
+local searchesBeforeLive = searches
+ids = {11, 12, 13}
+info[13] = { partyGUID = "Party-13", leaderName = "Althea Willowshade", numMembers = 1, activityIDs = {101}, hasSelf = false, isDelisted = false }
+c.FireEvent("LFG_LIST_SEARCH_RESULT_UPDATED", 13)
+c.FireEvent("LFG_LIST_UPDATE_SEARCH_RESULTS")
+assert(GF.GetLiveStatus() == "Updating…" and #GF.rows == 1, "native events queue one live refresh")
+RunLongTimers(3)
+assert(#GF.rows == 1 and sounds == 0, "a configured interval coalesces bursts")
+RunLongTimers(4)
+assert(#GF.rows == 2 and GF.rows[1].id == 13 and GF.rows[1].recruitMatch == "Matches Healer")
+assert(GF.selected.id == 12 and sounds == 1 and searches == searchesBeforeLive, "live refresh keeps selection and alerts without a search request")
+assert(GF.RecruitUnread() == 1, "the new candidate stays reviewable after the first notification")
+c.FireEvent("LFG_LIST_UPDATE_SEARCH_RESULTS"); RunLongTimers(4)
+assert(sounds == 1 and GF.RecruitUnread() == 1, "an unchanged listing retains one unread match without another sound")
+GF.ChangeFilter("search", "Dawnmend")
+assert(GF.RecruitUnread() == 0, "the tray never offers a candidate outside the visible filter")
+GF.ChangeFilter("search", "")
+assert(GF.Refresh())
+c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+assert(GF.RecruitUnread() == 1 and sounds == 1, "refresh carries forward an unchanged unread candidate")
+searchesBeforeLive = searches
+local revealed
+GF.Window.RevealRow = function(index) revealed = index end
+assert(not GF.OpenRecruitMatch("stale-identity") and GF.selected.id == 12 and GF.RecruitUnread() == 1,
+    "a stale inbox selection cannot select a different recruit")
+assert(GF.OpenRecruitMatch(GF.rows[1].identity) and GF.selected.id == 13 and revealed == 1 and GF.RecruitUnread() == 0)
+assert(not GF.OpenRecruitMatch() and searches == searchesBeforeLive and invites == 0,
+    "review acknowledges the listing without requesting another search or contacting the candidate")
+c.FireEvent("LFG_LIST_UPDATE_SEARCH_RESULTS"); RunLongTimers(4)
+assert(GF.RecruitUnread() == 0 and sounds == 1, "review acknowledgement survives the next native update")
+GF.Select(12)
+GF.SetOption("liveUpdates", false)
+ids = {11, 12}
+c.FireEvent("LFG_LIST_UPDATE_SEARCH_RESULTS"); RunLongTimers(4)
+assert(#GF.rows == 2 and not GF.GetLiveStatus(), "disabled live updates leave the last result set in place")
+GF.SetOption("liveUpdates", true)
+c.FireEvent("LFG_LIST_UPDATE_SEARCH_RESULTS")
+GF.OnWindowHidden()
+RunLongTimers(4)
+assert(#GF.rows == 2 and sounds == 1 and searches == searchesBeforeLive, "closing cancels the queued refresh")
+assert(GF.Open())
+info[13].isDelisted = true
+c.FireEvent("LFG_LIST_SEARCH_RESULT_UPDATED", 13)
+assert(#GF.rows == 1 and GF.selected.id == 12)
+GF.SetOption("recruitAlerts", false)
+GF.SetOption("recruitSound", "off")
+GF.SetOption("recruitPrioritize", false)
 assert(GF.Contact("invite") and invites==1 and GF.selected.contacted=="Invite requested")
 local read, contactReads = GF.Data.Read, 0
 GF.Data.Read = function(id)
@@ -235,6 +301,50 @@ c.FireEvent("LFG_LIST_SEARCH_FAILED")
 assert(GF.state=="stale", "foreign failure cannot mutate our old snapshot")
 c.FireEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 assert(not GF.Refresh() and not GF.CanContact("invite"), "overlap cannot be resolved by an untagged completion")
+
+-- Journal navigation starts a temporary search with a visible scope even when recruitment was open.
+GF.SetMode("groups")
+GF.SetActivities({ [102] = true })
+GF.ChangeFilter("search", "saved group search")
+GF.SetMode("players")
+GF.ChangeFilter("search", "saved recruit search")
+local contextSearches = searches
+assert(GF.SetContextActivities({ [101] = true }) and GF.HasContext() and GF.mode == "groups")
+assert(GF.filters.activities[101] and not GF.filters.activities[102] and GF.filters.search == "")
+GF.ChangeFilter("search", "temporary text")
+GF.SetActivities({ [101] = true, [102] = true })
+GF.ClearFilters()
+assert(GF.filters.search == "" and GF.filters.activities[101] and GF.filters.activities[102])
+assert(GF.Model.Get("groups").search == "saved group search" and not GF.Model.Get("groups").activities[101])
+GF.ClearContext()
+assert(not GF.HasContext() and GF.mode == "players" and GF.filters.search == "saved recruit search")
+assert(GF.SetContextActivities({ [101] = true }))
+GF.OnWindowHidden()
+assert(not GF.HasContext() and GF.mode == "players" and GF.filters.search == "saved recruit search")
+assert(searches == contextSearches, "context and local controls never dispatch a search")
+
+-- Suggested level ordering is scoped to the embedded group view and respects explicit sort choices.
+GF.SetMode("groups")
+GF.SetActivities({})
+GF.ClearFilters()
+GF.snapshot = {
+    { id = 11, solo = false, leader = "Aardvark", activityName = "Blackrock Depths", age = 2 },
+    { id = 13, solo = false, leader = "Zulu", activityName = "Ragefire Chasm", age = 4 },
+}
+local embedded = true
+GF.Window.IsEmbedded = function() return embedded end
+c.TwichUI.Adventure = { active = true, Recommend = { Level = function() return 14 end }, GroupLevelFit = function(row, level)
+    assert(level == 14)
+    return nil, nil, row.id == 13 and 1 or 4
+end }
+GF.Refilter()
+assert(GF.rows[1].id == 13, "embedded default surfaces the recommended-level dungeon first")
+GF.ChangeFilter("sort", "newest")
+assert(GF.rows[1].id == 11, "explicit sort overrides level fit")
+GF.ChangeFilter("sort", "default")
+embedded = false; GF.Refilter()
+assert(GF.rows[1].id == 11, "standalone default keeps its own ordering")
+
 local count=searches
 GF.Close(); RunTickers()
 assert(not shown and searches==count)

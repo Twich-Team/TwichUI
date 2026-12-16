@@ -37,11 +37,14 @@ function S.Find(text, limit)
         end
     end
     for id, entry in pairs(C.Items()) do
-        local info = A.Items.Get(id, entry.name)
-        local name = info and info.state ~= "loading" and info.name or entry.name
-        local src = entry.sources[1]
-        local inst = src and src.instance and C.Instance(src.instance)
-        Add("item", name, { item = id, detail = src and (src.bossName or src.quest or src.factionName or (inst and inst.name)) or "" })
+        for _, src in ipairs(entry.sources) do
+            local inst = src.instance and C.Instance(src.instance)
+            if not inst or C.IsAvailable(inst) then
+                local name = A.Items.SearchName(id, src.expected or entry.name)
+                Add("item", name, { item = id, detail = src.bossName or src.quest or src.factionName or (inst and inst.name) or "" })
+                break
+            end
+        end
     end
     for key, p in pairs(A.Store.DB().players or {}) do
         Add("player", p.name or key, { key = key, detail = p.class and (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[p.class] or p.class) or "In your Player Journal" })
@@ -69,7 +72,7 @@ end
 function S.Target(e)
     if e.kind == "instance" then return "journal", { instance = e.instance.id } end
     if e.kind == "boss" then return "journal", { instance = e.instance.id, tab = "bosses", boss = e.boss.key } end
-    if e.kind == "quest" then return "journal", { instance = e.instance.id, tab = "quests" } end
-    if e.kind == "item" then return "loot", { text = e.label, reset = true } end
+    if e.kind == "quest" then return "journal", { instance = e.instance.id, tab = "quests", quest = e.quest.name } end
+    if e.kind == "item" then return "loot", { item = e.item, reset = true } end
     if e.kind == "player" then return "players", { key = e.key } end
 end

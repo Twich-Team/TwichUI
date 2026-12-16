@@ -9,20 +9,23 @@ local Y = A.Readiness
 
 local P = { editing = false }
 local STATUS = {
-    ready = { "Ready", UI.DONE, UI.GREEN },
-    withdraw = { "Withdraw", UI.TODO, UI.GOLD },
-    acquire = { "Acquire", UI.FAILED, UI.RED },
-    unknown = { "Unknown", UI.TODO, UI.MUTED },
+    ready = { UI.DONE, UI.GREEN },
+    withdraw = { UI.TODO, UI.GOLD },
+    acquire = { UI.TODO, UI.AMBER },
+    unknown = { UI.TODO, UI.MUTED },
 }
 
 -- The profile on show: a saved one (for the instance asked about, else the active one), or the suggestion for this
 -- character's level and class (id nil, suggested true) until the player keeps or replaces it.
 local function Active()
-    if P.forInstance then
-        for _, entry in ipairs(Y.Profiles()) do if entry.profile.instance == P.forInstance then return entry.id, entry.profile, false end end
-        return nil, Y.Suggest(A.Content.Instance(P.forInstance)), true
-    end
-    return Y.Current()
+    return Y.Current(P.forInstance)
+end
+
+local function SelectProfile(id)
+    P.forInstance, P.editing, P.focusItem, P.confirmDelete, P.listKind = nil, false, nil, nil, nil
+    P.delete:SetText("Delete")
+    Y.SetActive(id)
+    W.Render({ profile = true })
 end
 local function Copy(t)
     if type(t) ~= "table" then return t end
@@ -40,10 +43,11 @@ local function Edit(fn)
 end
 
 local function StatusText(row)
+    if row.unconfirmed then return "Item unconfirmed" end
     if row.status == "ready" then return "Ready" end
     if row.status == "withdraw" then return "Withdraw " .. row.withdraw end
     if row.status == "acquire" then return "Acquire " .. row.deficit .. (row.withdraw and (" (+" .. row.withdraw .. " in bank)") or "") end
-    if row.deficit then return "Short " .. row.deficit .. " · bank unknown" end
+    if row.deficit then return row.bankPartial and ("Check bank · up to " .. row.deficit .. " short") or ("Short " .. row.deficit .. " · bank unknown") end
     return "Unknown"
 end
 
@@ -64,39 +68,81 @@ local function HookLinks()
 end
 
 local function ShowList(kind)
-    P.listKind = P.listKind ~= kind and kind or nil
+    P.listKind = P.listMode ~= kind and kind or false
+    if P.listKind then P.editing = false end
     W.Render({ list = true })
+end
+
+local SUPPLY_ROW = 52
+local function Action(parent, label, y, width, icon, action, primary)
+    local b = UI.Button(parent, label, 0, y, width, 40, action, primary and "confirmation" or nil)
+    local art = b:CreateTexture(nil, "OVERLAY", nil, 5)
+    art:SetSize(29, 29); art:SetPoint("LEFT", 9, 0); UI.Icon(art, icon, 29)
+    b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 47, 0); b.text:SetPoint("RIGHT", -7, 0)
+    b.text:SetJustifyH("LEFT"); R.CraftLook.Font(b.text, 16, true, "serif")
+    return b
 end
 
 local function Build(host)
     HookLinks()
-    -- Profile bar
-    P.profile = UI.Dropdown(host, 0, 0, 260, function()
+    local contentW, gap = W.CONTENT_W, 14
+    local summaryW, actionW = 565, 278
+    local profileW, supplyW = contentW - summaryW - gap, contentW - actionW - gap
+    local panelY, workY = 94, 329
+
+    local hero = UI.Panel(host, "chestnut"); hero:SetPoint("TOPLEFT"); hero:SetSize(contentW, 82)
+    local image = UI.Banner(hero); image:SetPoint("TOPLEFT", 3, -3); image:SetPoint("BOTTOMRIGHT", -3, 3)
+    P.heroArt = image
+    local shade = hero:CreateTexture(nil, "ARTWORK", nil, 2); shade:SetAllPoints(image)
+    R.Look.Fade(shade, { .075, .040, .025 }, .97, .05, "HORIZONTAL")
+    local emblem = hero:CreateTexture(nil, "OVERLAY"); emblem:SetPoint("LEFT", 14, 0); emblem:SetSize(61, 61)
+    emblem:SetTexture(UI.Emblem("readiness"))
+    local title = UI.Text(hero, 32, true); title:SetDrawLayer("OVERLAY", 3); title:SetPoint("TOPLEFT", 85, -8); title:SetText("Adventure Readiness")
+    P.heroLine = UI.Text(hero, 14, false, UI.IVORY, true); P.heroLine:SetDrawLayer("OVERLAY", 3)
+    P.heroLine:SetPoint("TOPLEFT", 88, -46); P.heroLine:SetSize(520, 32); P.heroLine:SetJustifyV("TOP")
+
+    local identity = UI.Card(host, "Active profile", nil, nil, nil, true)
+    identity:SetPoint("TOPLEFT", summaryW + gap, -panelY); identity:SetSize(profileW, 221)
+    local identityBody = identity.body
+    local portraitRim = UI.Panel(identityBody, "espresso")
+    portraitRim:SetPoint("TOPLEFT", 0, 0); portraitRim:SetSize(125, 125)
+    P.portrait = portraitRim:CreateTexture(nil, "ARTWORK"); P.portrait:SetPoint("TOPLEFT", 4, -4)
+    P.portrait:SetPoint("BOTTOMRIGHT", -4, 4)
+    P.classBadge = portraitRim:CreateTexture(nil, "OVERLAY"); P.classBadge:SetPoint("BOTTOMRIGHT", 3, -3); P.classBadge:SetSize(36, 36)
+    P.whoName = UI.Text(identityBody, 24, true); P.whoName:SetPoint("TOPLEFT", 140, 0); P.whoName:SetWidth(profileW - 164)
+    P.whoMeta = UI.Text(identityBody, 13, false, UI.MUTED); P.whoMeta:SetPoint("TOPLEFT", 141, -31); P.whoMeta:SetWidth(profileW - 164)
+
+    P.profile = UI.Dropdown(identityBody, 140, 56, profileW - 164, function()
         local _, profile = Active()
         return profile and profile.name or "No profile"
     end, function()
-        local e, activeID = {}, Active()
+        local activeID = Y.Active()
+        local e = { { text = "Automatic for this character", checked = not P.forInstance and not activeID, action = function() SelectProfile(nil) end } }
         for _, entry in ipairs(Y.Profiles()) do
-            e[#e + 1] = { text = entry.profile.name, checked = entry.id == activeID, action = function() Y.SetActive(entry.id) end }
+            e[#e + 1] = { text = entry.profile.name, checked = not P.forInstance and entry.id == activeID, action = function() SelectProfile(entry.id) end }
         end
-        if #e == 0 then e[1] = { text = "No profiles yet", disabled = true } end
         return e
     end, "Profile for this character")
-    P.template = UI.Dropdown(host, 268, 0, 180, function() return "New profile" end, function()
+    P.template = UI.Dropdown(identityBody, 140, 93, 103, function() return "New" end, function()
         local e = { { text = "Empty profile", action = function()
             local id = Y.Save(nil, { name = "New profile", items = {}, durability = 50, freeSlots = 4 })
-            if id then Y.SetActive(id); P.editing = true end
-        end }, { text = "Starting points", header = true } }
+            if id then SelectProfile(id); P.editing = true; W.Render({}) end
+        end }, { text = "Endgame templates", header = true } }
         for i, t in ipairs(Y.TEMPLATES) do
             e[#e + 1] = { text = t.name, action = function()
                 local id, why = Y.AddTemplate(i)
-                if id then Y.SetActive(id) elseif why then R.Print("%s", why) end
+                if id then SelectProfile(id) elseif why then R.Print("%s", why) end
             end }
         end
         return e
     end, "Start a profile")
-    P.edit = UI.Segment(host, "Edit profile", 456, 0, 120, function() P.editing = not P.editing; W.Render({}) end)
-    P.delete = UI.Button(host, "Delete", 584, 0, 80, 26, function()
+    UI.Tip(P.template, "New profile", "Create an empty profile or choose a template.")
+    P.edit = UI.Segment(identityBody, "Edit profile", 249, 93, 78, function()
+        P.editing = not P.editing
+        if P.editing then P.listKind = nil end
+        W.Render({})
+    end)
+    P.delete = UI.Button(identityBody, "Delete", 332, 93, 48, 26, function()
         local id, profile = Active()
         if not id then return end
         if P.confirmDelete ~= id then P.confirmDelete = id; P.delete:SetText("Confirm"); return end
@@ -104,50 +150,73 @@ local function Build(host)
         Y.Delete(id)
         R.Print("Removed the readiness profile %s.", UI.Plain(profile.name))
     end, "danger")
-    P.keep = UI.Button(host, "Keep as my profile", 584, 0, 160, 26, function()
+    P.keep = UI.Button(identityBody, "Keep as my profile", 250, 93, 130, 26, function()
         local _, profile, suggested = Active()
         if not suggested then return end
         local id, why = Y.KeepSuggestion(profile)
         if id then P.forInstance = nil; P.editing = true; W.Render({}) elseif why then R.Print("%s", why) end
     end, "confirmation")
+    P.returnProfile = UI.Button(identityBody, "Return to my profile", 140, 130, 162, 26, function()
+        P.forInstance, P.editing, P.focusItem = nil, false, nil
+        W.Render({ profile = true })
+    end)
     UI.Tip(P.keep, "Keep as my profile", "Saves this suggestion so you can change the counts, add items or remove what you do not use.")
     UI.Tip(P.delete, "Delete this profile", "Click twice. Profiles are shared by your characters; each character picks its own.")
-    -- Summary (left)
-    local left = UI.Panel(host, "espresso"); left:SetPoint("TOPLEFT", 0, -36); left:SetSize(300, W.CONTENT_H - 36); P.left = left
-    P.percent = UI.Text(left, 40, true); P.percent:SetPoint("TOPLEFT", 16, -12); P.percent:SetSize(130, 48)
-    P.headline = UI.Text(left, 15, true); P.headline:SetPoint("TOPLEFT", 140, -16); P.headline:SetSize(150, 20)
-    P.subline = UI.Text(left, 12, false, UI.MUTED, true); P.subline:SetPoint("TOPLEFT", 140, -38); P.subline:SetSize(150, 44); P.subline:SetJustifyV("TOP")
-    P.barBack = R.Look.Solid(left, "ARTWORK", { .09, .07, .05 }, 1); P.barBack:SetPoint("TOPLEFT", 16, -70); P.barBack:SetSize(268, 8)
-    P.bar = R.Look.Solid(left, "OVERLAY", { .86, .70, .40 }, 1); P.bar:SetPoint("TOPLEFT", 16, -70); P.bar:SetSize(1, 8)
-    P.checks = {}
-    for i = 1, 8 do
-        local c = CreateFrame("Frame", nil, left); c:SetSize(272, 34); c:SetPoint("TOPLEFT", 12, -88 - (i - 1) * 36)
-        c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(16, 16); c.icon:SetPoint("TOPLEFT", 2, -2)
-        c.label = UI.Text(c, 13, true); c.label:SetPoint("TOPLEFT", 24, 0); c.label:SetSize(246, 16)
-        c.detail = UI.Text(c, 11, false, UI.MUTED); c.detail:SetPoint("TOPLEFT", 24, -17); c.detail:SetSize(246, 14)
-        c:EnableMouse(true)
-        UI.Tip(c, function(self) return self.title end, function(self) return self.body end)
-        P.checks[i] = c
-    end
-    P.bankLine = UI.Text(left, 12, false, UI.MUTED, true); P.bankLine:SetPoint("BOTTOMLEFT", 14, 128); P.bankLine:SetSize(272, 44); P.bankLine:SetJustifyV("BOTTOM")
-    P.withdrawBtn = UI.Segment(left, "Withdrawal list", 12, W.CONTENT_H - 36 - 118, 134, function() ShowList("withdraw") end)
-    UI.Tip(P.withdrawBtn, "Withdrawal list", "What to take from your bank, from your last bank reading. TwichUI never moves items for you.")
-    P.shopBtn = UI.Segment(left, "Shopping list", 152, W.CONTENT_H - 36 - 118, 134, function() ShowList("shop") end)
-    UI.Tip(P.shopBtn, "Shopping list", "What you are short after your bags and bank. Prices appear only as estimates from the Workshop's Market data, when it is open.")
-    P.ahBtn = UI.Button(left, "Search at Auction House", 12, W.CONTENT_H - 36 - 86, 274, 26, function()
+    local status = UI.Card(host, "Preparation status", "readiness", nil, nil, true)
+    status:SetPoint("TOPLEFT", 0, -panelY); status:SetSize(summaryW, 221)
+    local statusBody = status.body
+    P.dial = UI.ReadinessDial(statusBody, 188); P.dial:SetPoint("TOPLEFT", 0, 10)
+    P.dial:EnableMouse(true)
+    UI.Tip(P.dial, "Readiness score", "The share of required checks that are ready. The score appears when all required checks can be evaluated.")
+    P.headline = UI.Text(statusBody, 22, true); P.headline:SetPoint("TOPLEFT", 199, 0); P.headline:SetWidth(332)
+    P.subline = UI.Text(statusBody, 13, false, UI.MUTED, true)
+    P.subline:SetPoint("TOPLEFT", 200, -29); P.subline:SetSize(331, 34); P.subline:SetJustifyV("TOP")
+    UI.Rule(statusBody, 199, 65, 334)
+    P.checkList = UI.List(statusBody, 199, 70, 341, 4 * 24 + 4, {
+        rowHeight = 24,
+        build = function(row)
+            row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(18, 18); row.icon:SetPoint("LEFT", 4, 0)
+            row.name = UI.Text(row, 14); row.name:SetPoint("LEFT", 29, 0); row.name:SetPoint("RIGHT", -74, 0)
+            row.result = UI.Text(row, 12, false, UI.MUTED); row.result:SetPoint("RIGHT", -7, 0)
+            UI.Tip(row, function(self) return self.data and self.data.label end,
+                function(self) return self.data and self.data.detail end)
+        end,
+        paint = function(row, check)
+            local ready = check.ok and not check.info and not check.unknown
+            local color = check.info and UI.GOLD or check.unknown and UI.MUTED or ready and UI.GREEN or UI.AMBER
+            row.icon:SetTexture(ready and UI.DONE or UI.TODO)
+            row.icon:SetAlpha(check.unknown and .55 or 1)
+            UI.Set(row.name, check.label)
+            row.result:SetText(check.info and "Info" or check.unknown and "Unknown" or ready and "Ready" or "Check")
+            row.result:SetTextColor(unpack(color))
+        end,
+    })
+
+    local actions = UI.Card(host, "Quick actions", "supplies", nil, nil, true)
+    actions:SetPoint("TOPLEFT", supplyW + gap, -workY); actions:SetSize(actionW, 218)
+    local actionsBody, actionInner = actions.body, actionW - 24
+    P.withdrawBtn = Action(actionsBody, "Bank supplies", 0, actionInner, "supplies", function() ShowList("withdraw") end)
+    UI.Tip(P.withdrawBtn, "Withdrawal list", "See what to take from your bank based on its last reading.")
+    P.shopBtn = Action(actionsBody, "Shopping list", 46, actionInner, "loot", function() ShowList("shop") end, true)
+    UI.Tip(P.shopBtn, "Shopping list", function()
+        local e = P.eval
+        if e then return e.shoppingRequired .. " required and " .. e.shoppingOptional .. " optional item types. Each row shows the quantity." end
+    end)
+    P.ahBtn = Action(actionsBody, "Search Auction House", 92, actionInner, "workshop", function()
         local item = P.focusItem or (P.eval and P.eval.shop[1] and P.eval.shop[1].item)
         if not item then R.Print("Nothing to buy for this profile."); return end
         local ok, why = Y.SearchAuction(item)
         if not ok then R.Print("%s", why) end
     end)
-    UI.Tip(P.ahBtn, "Search at Auction House", "With the Auction House open, puts the selected (or first missing) item's name into its search box. You press Search and buy yourself.")
-    P.bankBtn = UI.Button(left, "How to refresh the bank", 12, W.CONTENT_H - 36 - 54, 274, 26, function()
-        R.Print("Open your bank once: TwichUI reads what it shows and remembers it for this character.")
-    end)
-    -- Requirements (right)
-    local x, width = 312, W.CONTENT_W - 312
-    P.x, P.width = x, width
-    P.settings = CreateFrame("Frame", nil, host); P.settings:SetPoint("TOPLEFT", x, -36); P.settings:SetSize(width, 64)
+    UI.Tip(P.ahBtn, "Search at Auction House", "Fills the search box when the Auction House is open. You choose whether to search or buy.")
+    P.bankLine = UI.Text(actionsBody, 12, false, UI.MUTED, true); P.bankLine:SetPoint("TOPLEFT", 1, -140)
+    P.bankLine:SetSize(actionInner - 2, 32); P.bankLine:SetJustifyV("TOP")
+
+    P.requirements = UI.Card(host, "Supplies", "supplies", nil, nil, true)
+    P.requirements:SetPoint("TOPLEFT", 0, -workY); P.requirements:SetSize(supplyW, 300)
+    local supplies = P.requirements.body
+    local width = supplyW - 24
+    P.settings = CreateFrame("Frame", nil, supplies); P.settings:SetPoint("TOPLEFT"); P.settings:SetSize(width, 64)
     P.nameBox = UI.Edit(P.settings, 0, 0, 220, nil, nil, false, 40)
     P.nameBox.onEnter = function(text) Edit(function(p) p.name = text ~= "" and text or p.name end) end
     P.nameBox:HookScript("OnEditFocusLost", function(self) Edit(function(p) local t = self:GetText(); p.name = t ~= "" and t or p.name end) end)
@@ -163,7 +232,7 @@ local function Build(host)
             e[#e + 1] = { text = a[2], action = function() Edit(function(p) p.activity, p.instance = a[1], nil end) end }
         end
         e[#e + 1] = { text = "One instance (checks its keys and lockout)", header = true }
-        for _, inst in ipairs(A.Content.All()) do
+        for _, inst in ipairs(A.Content.Available()) do
             e[#e + 1] = { text = inst.name, action = function() Edit(function(p) p.activity, p.instance = inst.kind, inst.id end) end }
         end
         return e
@@ -194,22 +263,23 @@ local function Build(host)
         if pid and Y.SetItem(pid, id, math.max(1, count), true) then P.add:SetText(""); P.add:ClearFocus() end
     end, "confirmation")
     -- Table heads
-    P.heads = CreateFrame("Frame", nil, host); P.heads:SetSize(width, 16)
-    local heads = { { "Requirement", 38 }, { "Need", 272 }, { "Bags", 318 }, { "Bank", 364 }, { "Status", 430 } }
-    for _, h in ipairs(heads) do local t = UI.Text(P.heads, 11, false, UI.GOLD); t:SetPoint("LEFT", h[2], 0); t:SetText(h[1]:upper()) end
-    P.table = UI.List(host, x, 120, width, 300, { rowHeight = 34,
+    local needX = math.floor(width * .45)
+    local statusX = needX + 143
+    P.heads = CreateFrame("Frame", nil, supplies); P.heads:SetSize(width, 17)
+    local heads = { { "Requirement", 58 }, { "Need", needX }, { "Bags", needX + 44 }, { "Bank", needX + 88 }, { "Status", statusX } }
+    for _, h in ipairs(heads) do local t = UI.Text(P.heads, 12, false, UI.GOLD); t:SetPoint("LEFT", h[2], 0); t:SetText(h[1]) end
+    P.table = UI.List(supplies, 0, 24, width, 5 * SUPPLY_ROW + 4, { rowHeight = SUPPLY_ROW,
         build = function(row)
-            row.icon = UI.ItemIcon(row, 24); row.icon:SetPoint("LEFT", 6, 0)
-            row.name = UI.Text(row, 13); row.name:SetPoint("LEFT", 38, 0); row.name:SetWidth(154)
-            row.kind = UI.Text(row, 11, false, UI.MUTED); row.kind:SetPoint("LEFT", 200, 0); row.kind:SetWidth(66)
-            row.need = UI.Text(row, 13); row.need:SetPoint("LEFT", 272, 0); row.need:SetWidth(42)
-            row.bags = UI.Text(row, 13); row.bags:SetPoint("LEFT", 318, 0); row.bags:SetWidth(42)
-            row.bank = UI.Text(row, 13); row.bank:SetPoint("LEFT", 364, 0); row.bank:SetWidth(62)
-            row.statusIcon = row:CreateTexture(nil, "ARTWORK"); row.statusIcon:SetSize(14, 14); row.statusIcon:SetPoint("LEFT", 428, 0)
-            -- two lines when needed ("Acquire 3 (+2 in bank)"), clear of the Auction House button at the right
-            row.status = UI.Text(row, 12, false, nil, true); row.status:SetPoint("LEFT", 446, 0); row.status:SetSize(width - 446 - 34, 32)
+            row.icon = UI.ItemIcon(row, 42); row.icon:SetPoint("LEFT", 6, 0)
+            row.name = UI.Text(row, 16, true); row.name:SetPoint("TOPLEFT", 58, -5); row.name:SetWidth(needX - 67)
+            row.kind = UI.Text(row, 12, false, UI.MUTED); row.kind:SetPoint("BOTTOMLEFT", 59, 8); row.kind:SetWidth(needX - 67)
+            row.need = UI.Text(row, 16); row.need:SetPoint("LEFT", needX - 2, 0); row.need:SetWidth(42)
+            row.bags = UI.Text(row, 16); row.bags:SetPoint("LEFT", needX + 42, 0); row.bags:SetWidth(42)
+            row.bank = UI.Text(row, 13); row.bank:SetPoint("LEFT", needX + 86, 0); row.bank:SetWidth(52)
+            row.statusIcon = row:CreateTexture(nil, "ARTWORK"); row.statusIcon:SetSize(18, 18); row.statusIcon:SetPoint("LEFT", statusX - 2, 0)
+            row.status = UI.Text(row, 13, false, nil, true); row.status:SetPoint("LEFT", statusX + 21, 0); row.status:SetSize(width - statusX - 62, 39)
             row.status:SetJustifyV("MIDDLE")
-            row.countBox = UI.Edit(row, nil, nil, 44, nil, nil, true, 4); row.countBox:SetPoint("LEFT", 268, 0); row.countBox:SetHeight(24)
+            row.countBox = UI.Edit(row, nil, nil, 38, nil, nil, true, 4); row.countBox:SetPoint("LEFT", needX - 5, 0); row.countBox:SetHeight(24)
             local function Commit()
                 local n = tonumber(row.countBox:GetText())
                 local pid = Active()
@@ -220,10 +290,26 @@ local function Build(host)
                 local pid = Active()
                 if pid and row.data then Y.SetItem(pid, row.data.item, nil, not row.data.need) end
             end, "segment")
-            row.needBtn:SetPoint("LEFT", 196, 0); row.needBtn:SetWidth(72)
+            row.needBtn:SetPoint("BOTTOMLEFT", 58, 3); row.needBtn:SetSize(72, 19)
             UI.Tip(row.needBtn, "Required or recommended", "Required items count toward your readiness; recommended ones are listed but do not hold you back.")
             row.remove = R.FrameLook.Close(row, function() local pid = Active(); if pid and row.data then Y.SetItem(pid, row.data.item, 0) end end)
             row.remove:SetSize(20, 20); row.remove:SetPoint("RIGHT", -8, 0)
+            row.swap = UI.IconButton(row, UI.Art("supplies"), 19, function(self)
+                if not row.data then return end
+                local pid, profile = Active()
+                if not pid then return end
+                local current, used, entries = row.data.item, {}, {}
+                for _, req in ipairs(profile.items) do used[req.item] = true end
+                for _, option in ipairs(Y.Alternatives(current)) do
+                    if not used[option.item] and #entries < 10 then
+                        entries[#entries + 1] = { text = option.name .. (option.bags and option.bags > 0 and (" · " .. option.bags .. " in bags") or ""),
+                            action = function() Y.ReplaceSupply(pid, current, option.item) end }
+                    end
+                end
+                if #entries == 0 then entries[1] = { text = "No verified alternatives ready", disabled = true } end
+                UI.Menu(self, "Replace this supply", entries, 280)
+            end, "Choose a substitute", "Use a verified item from the same supply category. The quantity and required status are kept.")
+            row.swap:SetPoint("RIGHT", -32, 0)
             row.ah = UI.IconButton(row, R.PATH .. [[media\textures\npc-auctioneer]], 18, function()
                 if row.data then local ok, why = Y.SearchAuction(row.data.item); if not ok then R.Print("%s", why) end end
             end, "Search at Auction House", "Puts this item's name into the open Auction House search box.")
@@ -233,10 +319,15 @@ local function Build(host)
                 if not d or not GameTooltip then return end
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText(UI.Plain(UI.ItemName(d.item, d.name)), 1, .94, .80)
-                GameTooltip:AddLine(d.need and "Required" or "Recommended", .85, .80, .70)
+                GameTooltip:AddLine(d.need and "Required for the readiness score." or "Optional. This supply does not affect the readiness score.", .85, .80, .70, true)
+                local options = Y.Alternatives(d.item)
+                if #options > 0 then
+                    GameTooltip:AddLine("Edit a saved profile to pick a substitute, such as " .. options[1].name .. ".", .85, .80, .70, true)
+                end
                 GameTooltip:AddLine("In bags now: " .. (d.bags or "unknown"), .85, .80, .70)
                 if d.bank then
                     GameTooltip:AddLine("In bank: " .. d.bank .. " (read " .. UI.Ago(time() - (d.bankAge or 0)) .. (d.bankStale and ", may be out of date" or "") .. ")", .85, .80, .70)
+                elseif d.bankPartial then GameTooltip:AddLine("Bank: some tabs were unavailable. Open your bank to refresh the list.", .85, .80, .70, true)
                 else GameTooltip:AddLine("Bank: not read on this character yet. Open your bank once.", .85, .80, .70) end
                 GameTooltip:Show()
             end)
@@ -247,14 +338,17 @@ local function Build(host)
             local name, color = UI.ItemName(d.item, d.name)
             row.name:SetText(UI.Plain(name)); row.name:SetTextColor(unpack(color))
             row.kind:SetText(d.need and "Required" or "Optional")
+            row.swap:SetShown(P.editing and #Y.Alternatives(d.item) > 0)
+            row.kind:SetTextColor(unpack(d.need and UI.GOLD or UI.MUTED))
             row.need:SetText(tostring(d.count))
             row.bags:SetText(d.bags and tostring(d.bags) or "?")
+            row.bags:SetTextColor(unpack(d.status == "ready" and UI.GREEN or d.need and d.bags and UI.AMBER or UI.MUTED))
             row.bank:SetText(d.bank and (d.bank .. (d.bankStale and " old" or "")) or "?")
             row.bank:SetTextColor(unpack(d.bankStale and UI.AMBER or d.bank and UI.IVORY or UI.MUTED))
             local s = STATUS[d.status] or STATUS.unknown
-            row.statusIcon:SetTexture(s[2]); row.status:SetText(StatusText(d)); row.status:SetTextColor(unpack(s[3]))
+            row.statusIcon:SetTexture(s[1]); row.status:SetText(StatusText(d)); row.status:SetTextColor(unpack(s[2]))
             row.need:SetShown(not P.editing); row.countBox:SetShown(P.editing); row.needBtn:SetShown(P.editing); row.remove:SetShown(P.editing)
-            row.ah:SetShown(not P.editing and (d.status == "acquire" or d.status == "unknown"))
+            row.ah:SetShown(not P.editing and not d.unconfirmed and (d.status == "acquire" or d.status == "unknown"))
             if P.editing and not row.countBox:HasFocus() then row.countBox:SetText(tostring(d.count)) end
             -- the word says the state (never the highlight alone)
             (row.needBtn.text or row.needBtn):SetText(d.need and "Required" or "Optional")
@@ -262,60 +356,86 @@ local function Build(host)
             row.kind:SetShown(not P.editing)
         end,
         selected = function(d) return P.focusItem == d.item end,
-        click = function(d) P.focusItem = P.focusItem ~= d.item and d.item or nil; P.table:Paint() end })
-    -- Lists and notes (bottom right)
-    P.lists = UI.Panel(host, "espresso"); P.lists:SetPoint("TOPLEFT", x, -430); P.lists:SetSize(width, W.CONTENT_H - 430)
-    P.listTitle = UI.Text(P.lists, 15, true); P.listTitle:SetPoint("TOPLEFT", 12, -10); P.listTitle:SetSize(width - 24, 18)
-    P.listText = UI.Text(P.lists, 12, false, UI.IVORY, true); P.listText:SetPoint("TOPLEFT", 12, -32); P.listText:SetSize(width - 24, W.CONTENT_H - 430 - 40)
+        click = function(d) P.focusItem = not d.unconfirmed and P.focusItem ~= d.item and d.item or nil; W.Render({ selected = true }) end })
+    P.lists = UI.Card(host, "", "supplies"); P.lists:SetPoint("TOPLEFT", actions, "BOTTOMLEFT", 0, -10); P.lists:SetSize(actionW, 130)
+    P.listText = UI.Text(P.lists.body, 13, false, UI.MUTED, true); P.listText:SetPoint("TOPLEFT"); P.listText:SetSize(actionInner, 33)
     P.listText:SetJustifyV("TOP")
-    P.empty = UI.Text(host, 15, true, UI.MUTED, true); P.empty:SetPoint("TOPLEFT", x + 20, -140); P.empty:SetSize(width - 40, 80); P.empty:SetJustifyH("CENTER")
+    P.list = UI.List(P.lists.body, 0, 36, actionInner, 62, { rowHeight = 29,
+        build = function(row)
+            row.icon = UI.ItemIcon(row, 24); row.icon:SetPoint("LEFT", 6, 0)
+            row.name = UI.Text(row, 13, true); row.name:SetPoint("LEFT", 38, 0); row.name:SetWidth(actionInner - 53)
+            UI.Tip(row, function(self) return self.data and UI.ItemName(self.data.item, self.data.name) end,
+                function(self) return self.market end)
+        end,
+        paint = function(row, data)
+            row.icon:SetItem(data.item, data.count, data.name)
+            UI.Set(row.name, (data.upTo and "Up to " or "") .. data.count .. " × " .. UI.ItemName(data.item, data.name))
+            if P.listMode == "shop" then
+                local unit = Y.Estimate(data.item)
+                row.market = (data.need and "Required" or "Optional")
+                    .. (unit and (" · About " .. UI.Money(unit * data.count)) or "")
+                    .. (data.upTo and "\nRefresh the bank reading for an exact shopping quantity." or "")
+            else row.market = data.stale and "Older bank reading" or nil end
+        end,
+        selected = function(data) return data.item == P.focusItem end,
+        click = function(data) P.focusItem = data.item; W.Render({ list = true }) end })
 end
 
-local function ListText(e)
-    if P.listKind == "withdraw" then
-        P.listTitle:SetText("Take from your bank")
-        if #e.withdraw == 0 then return "Nothing to withdraw." end
-        local lines = {}
-        for _, w in ipairs(e.withdraw) do
-            lines[#lines + 1] = w.count .. " × " .. UI.Plain(UI.ItemName(w.item)) .. (w.stale and " (bank reading may be out of date)" or "")
-        end
-        lines[#lines + 1] = "\nOpen your bank and move these yourself; the list updates as your bags change."
-        return table.concat(lines, "\n")
-    elseif P.listKind == "shop" then
-        P.listTitle:SetText("Buy or make")
-        if #e.shop == 0 then return "Nothing to buy: your bags and bank cover this profile." end
-        local lines = {}
-        for _, s in ipairs(e.shop) do
-            local unit, label = Y.Estimate(s.item)
-            lines[#lines + 1] = (s.upTo and "up to " or "") .. s.count .. " × " .. UI.Plain(UI.ItemName(s.item))
-                .. (unit and (" · about " .. UI.Money(unit * s.count) .. " (" .. UI.Plain(label) .. ", estimate)") or "")
-        end
+local function PaintList(e)
+    P.lists:SetShown(P.listMode and true or false)
+    if not P.listMode then return end
+    local rows, description
+    if P.listMode == "withdraw" then
+        P.lists:SetTitle("Take from your bank")
+        rows = e.withdraw
+        description = #rows > 0 and "Take these items from your bank. The list updates as your bags change."
+            or Y.Bank().known and "There are no recorded withdrawals for this profile." or "Open the bank to see which supplies you can withdraw."
+    else
+        P.lists:SetTitle("Buy or make")
+        rows = e.shop
         local total, _, missing = Y.ShoppingCost(e.shop)
-        if total then lines[#lines + 1] = "\nEstimated total: about " .. UI.Money(total) .. (missing > 0 and (" (" .. missing .. " without a price)") or "") .. ". Prices are estimates, never measured."
-        else lines[#lines + 1] = "\n" .. select(2, Y.Estimate(e.shop[1].item)) end
-        return table.concat(lines, "\n")
+        if #rows == 0 then
+            description = e.unknown > 0 and "Some item counts are unavailable." or "No purchases are indicated for this profile."
+        else
+            description = e.shoppingRequired .. " required · " .. e.shoppingOptional .. " optional"
+            if total then
+                description = description .. "\nMarket estimate: about " .. UI.Money(total) .. (missing > 0 and (" (" .. missing .. " unpriced)") or "")
+            end
+        end
     end
-    P.listTitle:SetText("How this works")
-    return "Bags are read live. The bank is read when you open it and remembered for this character; readings older than "
-        .. math.floor(Y.STALE / 86400) .. " days are marked old. Keys and lockouts come from the client; keys are reference data until confirmed on Forever.\n\n"
-        .. "Click a row to choose it for the Auction House button. Edit profile changes counts, required items, durability and bag space."
+    UI.Set(P.listText, description)
+    P.list:SetData(rows)
+    P.list:SetShown(#rows > 0)
+    P.lists:SetHeight(#rows > 0 and (86 + math.min(#rows, 2) * 29) or 78)
 end
 
-local function Render()
+local function Render(dirty)
     local id, profile, suggested = Active()
     if suggested then P.editing = false end
     P.profile:Refresh()
-    P.edit:Select(P.editing); P.edit:SetEnabled(id ~= nil); P.delete:SetShown(id ~= nil); P.keep:SetShown(suggested == true)
+    P.edit:Select(P.editing); P.edit:SetShown(id ~= nil); P.delete:SetShown(id ~= nil); P.keep:SetShown(suggested == true)
+    P.returnProfile:SetShown(P.forInstance ~= nil)
     if P.confirmDelete and P.confirmDelete ~= id then P.confirmDelete = nil; P.delete:SetText("Delete") end
-    P.left:SetShown(profile ~= nil); P.table:SetShown(profile ~= nil); P.lists:SetShown(profile ~= nil); P.heads:SetShown(profile ~= nil)
-    P.settings:SetShown(profile ~= nil and P.editing)
-    P.empty:SetShown(profile == nil)
-    if not profile then
-        P.empty:SetText("No readiness profile yet. Use New profile to start from an empty list or a starting point, then edit the items and counts.")
-        return
+    P.settings:SetShown(P.editing)
+    P.heads:ClearAllPoints(); P.heads:SetPoint("TOPLEFT", P.requirements.body, "TOPLEFT", 0, P.editing and -72 or 0)
+    P.table:ClearAllPoints(); P.table:SetPoint("TOPLEFT", P.heads, "BOTTOMLEFT", 0, -4)
+    local who = W.Who()
+    local inst = P.forInstance or (profile.instance and A.Content.Instance(profile.instance))
+    P.heroArt:SetInstance(inst)
+    if not inst then P.heroArt:SetPainting(UI.Scene("camp"), 2, .48) end
+    local preview = P.forInstance and ("Preparing for " .. P.forInstance.name .. " · preview")
+    if P.forInstance and P.forInstance.levels and who.level and who.level < P.forInstance.levels[1] then
+        preview = preview .. "\nRecommended from level " .. P.forInstance.levels[1]
     end
-    P.heads:ClearAllPoints(); P.heads:SetPoint("TOPLEFT", P.x, P.editing and -104 or -40)
-    P.table:ClearAllPoints(); P.table:SetPoint("TOPLEFT", P.x, P.editing and -120 or -58)
+    UI.Set(P.heroLine, preview or suggested and "Supplies suggested for your level and class." or "Check your gear, bag space and supplies before leaving.")
+    UI.Set(P.whoName, who.name)
+    P.whoName:SetTextColor(unpack(UI.ClassColor(who.class)))
+    UI.Set(P.whoMeta, (who.level and ("Level " .. who.level) or "") .. (who.className and (" " .. who.className) or ""))
+    P.classBadge:SetTexture(UI.ClassBadge(who.class) or UI.Emblem("readiness"))
+    if P.portraitCharacter ~= who.name or P.portraitRevision ~= A.portraitRevision then
+        UI.CharacterPortrait(P.portrait, who)
+        P.portraitCharacter, P.portraitRevision = who.name, A.portraitRevision
+    end
     if P.editing then
         P.where:Refresh(); P.role:Refresh()
         if not P.nameBox:HasFocus() then P.nameBox:SetText(profile.name or "") end
@@ -324,70 +444,65 @@ local function Render()
     end
     local e = Y.Evaluate(profile)
     P.eval = e
-    P.table:SetData(e.rows, P.editing and "Add items below the profile settings." or "This profile lists no items. Use Edit profile to add some.")
-    -- Summary
-    if e.percent then
-        P.percent:SetText(e.percent .. "%")
-        local known = e.required - (e.unknownRequired or 0)
-        local short = known - e.met
-        P.headline:SetText(short == 0 and (e.unknown > 0 and "Ready so far" or "Ready") or "Preparation needed")
-        P.headline:SetTextColor(unpack(short == 0 and UI.GREEN or UI.GOLD))
-        -- At most three short lines: what is ready, what could not be checked, optional items.
-        local lines = { e.met .. " of " .. known .. " requirements ready" }
-        if (e.unknownRequired or 0) > 0 then lines[#lines + 1] = e.unknownRequired .. " could not be checked" end
-        if e.recommended > 0 then lines[#lines + 1] = e.recommendedMet .. " of " .. e.recommended .. " optional" end
-        P.subline:SetText(table.concat(lines, "\n"))
-        P.bar:SetWidth(math.max(1, 268 * e.met / math.max(1, known)))
-    else
-        P.percent:SetText("—"); P.headline:SetText("Nothing required"); P.headline:SetTextColor(unpack(UI.MUTED))
-        P.subline:SetText("Add required items or checks."); P.bar:SetWidth(1)
+    for _, row in ipairs(e.rows) do if row.item == P.focusItem and row.unconfirmed then P.focusItem = nil; break end end
+    P.listMode = not P.editing and P.listKind
+    if not P.editing and P.listKind == nil then
+        P.listMode = #e.shop > 0 and "shop" or #e.withdraw > 0 and "withdraw" or nil
     end
-    -- Checklist: the checks, then a line for items
-    local lines = {}
-    for _, c in ipairs(e.checks) do lines[#lines + 1] = c end
-    local missing = 0
-    for _, row in ipairs(e.rows) do if row.need and row.status ~= "ready" then missing = missing + 1 end end
-    local needed = 0
-    for _, row in ipairs(e.rows) do if row.need then needed = needed + 1 end end
-    if needed > 0 then lines[#lines + 1] = { label = "Required items", ok = missing == 0, detail = missing == 0 and "All in your bags" or (missing .. " of " .. needed .. " not in your bags yet") } end
-    for i, c in ipairs(P.checks) do
-        local l = lines[i]
-        c:SetShown(l ~= nil)
-        if l then
-            c.icon:SetTexture(l.info and UI.TODO or l.unknown and UI.TODO or l.ok and UI.DONE or UI.FAILED)
-            c.icon:SetAlpha(l.unknown and .5 or 1)
-            UI.Set(c.label, l.label)
-            c.label:SetTextColor(unpack(l.unknown and UI.MUTED or UI.IVORY))
-            UI.Set(c.detail, (l.unknown and "Unknown · " or l.optional and "Optional · " or "") .. (l.detail or ""))
-            c.title, c.body = l.label, (l.detail or "") .. (l.unknown and "\nThe client did not give this, so it is not counted as done." or "")
+    local counts = math.max(1, math.min(P.editing and 4 or 5, #e.rows))
+    P.table:SetVisibleRows(counts)
+    P.requirements:SetHeight(76 + counts * SUPPLY_ROW + (P.editing and 72 or 0))
+    P.table:SetData(e.rows, P.editing and "Add supplies in the profile settings." or "This profile lists no supplies.")
+
+    local headline, tone, percent = UI.ReadinessState(e)
+    P.headline:SetText(headline); P.headline:SetTextColor(unpack(tone))
+    P.dial:SetScore(percent, tone)
+    local unknown = e.unknownRequired or 0
+    local known = e.required - unknown
+    local score = known > 0 and (e.met .. " of " .. known .. " checked requirements ready") or "No scored requirements"
+    local detail = {}
+    if unknown > 0 then detail[#detail + 1] = unknown .. " required unavailable" end
+    if e.recommended > 0 then detail[#detail + 1] = e.recommendedMet .. " of " .. e.recommended .. " optional ready" end
+    if #detail > 0 then score = score .. "\n" .. table.concat(detail, " · ") end
+    P.subline:SetText(score)
+    local checks, needed, missing, unreadable = {}, 0, 0, 0
+    for _, row in ipairs(e.rows) do
+        if row.need then
+            needed = needed + 1
+            if row.bags == nil or row.unconfirmed then unreadable = unreadable + 1
+            elseif row.status ~= "ready" then missing = missing + 1 end
         end
     end
+    if needed > 0 then
+        local label = missing > 0 and (missing .. (missing == 1 and " required supply still needed" or " required supplies still needed"))
+            or unreadable > 0 and "Supply check pending" or "Required supplies packed"
+        checks[1] = { label = label, ok = missing == 0 and unreadable == 0, unknown = missing == 0 and unreadable > 0,
+            detail = (needed - missing - unreadable) .. " of " .. needed .. " required supplies confirmed in your bags."
+                .. (unreadable > 0 and (" " .. unreadable .. " could not be checked.") or "") }
+    end
+    for _, check in ipairs(e.checks) do checks[#checks + 1] = check end
+    P.checkList:SetData(checks, "No individual checks configured.")
     -- Bank freshness
-    local bank = A.Store.Char().bank
-    if not bank then
-        P.bankLine:SetText("Bank: not read on this character yet. Open your bank once and the Bank column fills in.")
+    local bank = Y.Bank()
+    if not bank.known then
+        P.bankLine:SetText("Open your bank to see which supplies it holds.")
         P.bankLine:SetTextColor(unpack(UI.AMBER))
     else
-        local age = time() - (bank.t or 0)
-        local stale = age > Y.STALE or bank.partial
-        P.bankLine:SetText("Bank read " .. UI.Ago(bank.t) .. (bank.partial and " (incomplete: the bank closed before every tab was read)" or "") .. (stale and ". Open your bank to refresh it." or "."))
-        P.bankLine:SetTextColor(unpack(stale and UI.AMBER or UI.MUTED))
+        P.bankLine:SetText(bank.pending and "Reading bank supplies…" or "Bank read " .. UI.Ago(time() - bank.age)
+            .. (bank.partial and " · some tabs unread" or "") .. (bank.stale and ". Open your bank to refresh it." or "."))
+        P.bankLine:SetTextColor(unpack(bank.stale and UI.AMBER or UI.MUTED))
     end
-    P.bankBtn:SetShown(not bank or (time() - (bank.t or 0)) > Y.STALE or bank.partial == true)
-    P.withdrawBtn:SetText("Withdrawal list" .. (#e.withdraw > 0 and (" (" .. #e.withdraw .. ")") or ""))
-    P.shopBtn:SetText("Shopping list" .. (#e.shop > 0 and (" (" .. #e.shop .. ")") or ""))
-    P.withdrawBtn:Select(P.listKind == "withdraw"); P.shopBtn:Select(P.listKind == "shop")
-    P.listText:SetText(ListText(e))
+    P.ahBtn:SetEnabled(P.focusItem ~= nil or #e.shop > 0)
+    P.withdrawBtn:SetText("Bank supplies" .. (#e.withdraw > 0 and (" (" .. #e.withdraw .. ")") or ""))
+    P.shopBtn:SetText("Shopping list" .. (#e.shop > 0 and (" (" .. #e.shop .. " types)") or ""))
+    PaintList(e)
 end
 
 W.Register("readiness", { label = "Readiness", icon = "reminderShow",
     tip = "What to bring: your bags, the bank as last seen, durability, bag space, keys and lockouts, against a profile you edit.",
     Build = Build, Render = Render,
     Shown = function(arg)
-        -- An instance asked about (Journal, Overview card): its saved profile, else a suggestion made for it.
-        P.forInstance = type(arg) == "table" and arg.instance or nil
-        if P.forInstance then
-            for _, entry in ipairs(Y.Profiles()) do if entry.profile.instance == P.forInstance then Y.SetActive(entry.id); P.forInstance = nil break end end
-        end
+        P.forInstance = type(arg) == "table" and arg.instance and A.Content.Instance(arg.instance) or nil
+        P.editing, P.focusItem, P.listKind = false, nil, nil
     end,
     Hidden = function() P.confirmDelete = nil; if P.delete then P.delete:SetText("Delete") end end })

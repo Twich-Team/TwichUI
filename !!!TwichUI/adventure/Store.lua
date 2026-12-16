@@ -13,6 +13,7 @@
 --     observed = { encounters = { [encounterID] = { instance, name, t } }, drops = { [instance] = { [itemID] = { boss?, n, t } } } },
 --     chars    = { ["Name - Realm"] = { bank = { t, items = { [itemID] = n }, partial? }, profile? } },
 --     profiles = { [id] = { name, activity, role, items = { { item, count, need } } } },
+--     route?   = { instance, floor, points = { { x, y, source, note? } } },  -- one private, explicitly saved route
 --     nextRun  = n }
 -- Preferences (tracker placement, badges, reminders) are configuration and live in TwichUIDB.ui.adventure, so profiles,
 -- setups and own-settings backups carry them like every other preference.
@@ -26,7 +27,7 @@ S.VERSION = 1
 S.LIMITS = {
     runs = 300, runDays = 400, runLoot = 120, runParty = 40, playerRuns = 30, players = 3000,
     wishlist = 600, profiles = 24, profileItems = 40, note = 400, tags = 8, tagLength = 24,
-    drops = 2500, encounters = 600, bankItems = 2000,
+    drops = 2500, encounters = 600, bankItems = 2000, routePoints = 160, routeNote = 240,
 }
 S.TAGS = { "Reliable", "Great tank", "Great healer", "Great DPS", "Knows routes", "Patient", "Friendly", "Left early", "Unprepared", "Ninja loot" }
 
@@ -50,12 +51,23 @@ end
 -- Preferences (TwichUIDB.ui.adventure). Read through Get, written only through Set.
 ---------------------------------------------------------------------------
 S.DEFAULTS = {
+    trackerLayout = false, trackerBrokerLayout = false, trackerCustomLayout = false, trackerBrokerCustomLayout = false,
+    trackerBrokerScale = 1, trackerBrokerOpacity = 40,
+    trackerHoverOnly = false, trackerBrokerShown = true, trackerBrokerOutside = false, trackerBrokerRich = true,
     trackerShown = true,      -- the tracker appears in party dungeons and raids
     trackerCompact = false,
     trackerScale = 1,
+    trackerOpacity = 40,
+    trackerEmblem = true,
+    trackerProgress = true,
+    trackerHoverControls = false,
     trackerLocked = false,
     trackerX = false, trackerY = false,   -- false: the default place under the top centre
+    routeMapWidth = 760, routeMapHeight = 515, routeMapScale = 1, routeMapOpacity = 75, routeMapFade = false,
+    routeMapX = false, routeMapY = false, routeMapLocked = false, routeMapFollow = false,
+    routeMapFollowFloor = true, routeAutoProgress = true,
     statTime = true, statGold = true, statDeaths = true, statWishlist = true, statLoot = true, statXP = false,
+    statQuests = true, statWipes = false,
     summaryShown = true,      -- a compact summary card when a run ends
     reviewReminder = false,   -- a small "rate your group" nudge on the summary (opt-in)
     badgeWishlist = false,    -- Group Finder rows: wishlist drops for the listed dungeon (opt-in)
@@ -63,15 +75,25 @@ S.DEFAULTS = {
     badgeRecommend = true,    -- the recommendation strip above the Group Finder table
     ratingTooltips = false,   -- your private rating on the tooltip of a player in your Player Journal (opt-in, shown only to you)
 }
-S.LIMITS_UI = { trackerScale = { 0.6, 1.6 }, trackerX = { -4000, 4000 }, trackerY = { -4000, 4000 } }
+S.LIMITS_UI = { trackerScale = { 0.6, 1.6 }, trackerOpacity = { 0, 100 }, trackerX = { -4000, 4000 }, trackerY = { -4000, 4000 },
+    routeMapWidth = { 525, 960 }, routeMapHeight = { 460, 800 }, routeMapScale = { .65, 1.25 }, routeMapOpacity = { 0, 100 },
+    routeMapX = { -4000, 4000 }, routeMapY = { -4000, 4000 } }
 function S.Valid(key, value)
     local d = S.DEFAULTS[key]
     if d == nil then return false end
-    if key == "trackerX" or key == "trackerY" then
+    if key == "trackerLayout" or key == "trackerBrokerLayout" or key == "trackerCustomLayout" or key == "trackerBrokerCustomLayout" then
+        return value == false or type(value) == "table"
+    end
+    if key == "trackerX" or key == "trackerY" or key == "routeMapX" or key == "routeMapY" then
         return value == false or type(value) == "number" and value == value and value >= S.LIMITS_UI[key][1] and value <= S.LIMITS_UI[key][2]
     end
-    if key == "trackerScale" then
-        return type(value) == "number" and value == value and value >= S.LIMITS_UI.trackerScale[1] and value <= S.LIMITS_UI.trackerScale[2]
+    if key == "trackerScale" or key == "routeMapScale" or key == "trackerBrokerScale" then
+        local bounds = S.LIMITS_UI[key] or S.LIMITS_UI.trackerScale
+        return type(value) == "number" and value == value and value >= bounds[1] and value <= bounds[2]
+    end
+    if key == "trackerOpacity" or key == "trackerBrokerOpacity" then return Int(value, 0, 100) end
+    if key == "routeMapWidth" or key == "routeMapHeight" or key == "routeMapOpacity" then
+        return Int(value, S.LIMITS_UI[key][1], S.LIMITS_UI[key][2])
     end
     return type(value) == type(d)
 end
@@ -128,6 +150,7 @@ local function NormalizeRuns(db)
             run.kills = type(run.kills) == "table" and run.kills or {}
             run.loot = type(run.loot) == "table" and run.loot or {}
             run.party = type(run.party) == "table" and run.party or {}
+            run.flags = type(run.flags) == "table" and run.flags or {}
             run.gold = Int(run.gold, 0) or 0
             run.deaths = Int(run.deaths, 0) or 0
             run.last = Int(run.last, 0) or run.started
@@ -225,4 +248,57 @@ function S.Char(key)
     local db = S.DB()
     key = key or S.CharKey()
     return Table(db.chars, key)
+end
+
+function S.RoutePoint(x, y, source, note)
+    local finite = A.Routing.Finite
+    if not (finite(x) and finite(y) and x >= 0 and x <= 1 and y >= 0 and y <= 1) then
+        return nil, "Choose a point within the dungeon map."
+    end
+    if source ~= "native" and source ~= "manual" then return nil, "The mark has no recognized source." end
+    if note ~= nil then
+        if type(note) ~= "string" or #note > S.LIMITS.routeNote or note:find("[%c]") then
+            return nil, "Use a shorter single-line note."
+        end
+        note = note:match("^%s*(.-)%s*$")
+        if note == "" then note = nil end
+    end
+    return { x = x, y = y, source = source, note = note }
+end
+
+local function ReadRoute(route)
+    local finite = A.Routing.Finite
+    if type(route) ~= "table" or not finite(route.instance) or not Int(route.instance, 1)
+        or not finite(route.floor) or not Int(route.floor, 1) or type(route.points) ~= "table" then return end
+    local count = #route.points
+    if count < 2 or count > S.LIMITS.routePoints then return end
+    for index in pairs(route.points) do
+        if not finite(index) or not Int(index, 1, count) then return end
+    end
+    local copy = { instance = route.instance, floor = route.floor, points = {} }
+    for i = 1, count do
+        local point = route.points[i]
+        if type(point) ~= "table" then return end
+        local clean = S.RoutePoint(point.x, point.y, point.source, point.note)
+        local prior = copy.points[i - 1]
+        if not clean or prior and clean.x == prior.x and clean.y == prior.y then return end
+        copy.points[i] = clean
+    end
+    return copy
+end
+
+function S.HasRoute() return S.DB().route ~= nil end
+
+function S.Route()
+    return ReadRoute(S.DB().route)
+end
+
+function S.SaveRoute(route, replace)
+    local db = S.DB()
+    if not S.Writable() then return false, "The saved Adventure Center data is unavailable for editing." end
+    if db.route ~= nil and replace ~= true then return false, "Confirm replacement of the saved route." end
+    local clean = ReadRoute(route)
+    if not clean then return false, "Add at least two distinct marks before saving." end
+    db.route = clean
+    return true
 end

@@ -246,6 +246,49 @@ function CL.Thumb(texture)
     texture:SetVertexColor(1, 1, 1, 1)
 end
 
+-- A recessed material trough with a shaded fill. Compact callers can keep their
+-- progress label beside the bar. Taller bars may opt in to an inline value.
+function CL.Progress(parent, width, height, showValue)
+    local look = Look()
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetSize(width, height)
+    CL.Sheet(bar, "field", { layer = "BACKGROUND", corner = 1.5 })
+    local recess = look.Solid(bar, "BORDER", { .055, .039, .029 }, .9)
+    local fill = look.Solid(bar, "ARTWORK", { 1, 1, 1 }, 1)
+    fill:SetPoint("TOPLEFT", recess, "TOPLEFT"); fill:SetPoint("BOTTOMLEFT", recess, "BOTTOMLEFT")
+    local bevel = look.Solid(bar, "OVERLAY", { 1, .92, .71 }, .27)
+    bevel:SetHeight(1); bevel:SetPoint("TOPLEFT", fill); bevel:SetPoint("TOPRIGHT", fill)
+    if showValue then
+        bar.label = CL.Font(look.Text(bar, "small"), math.max(10, height - 6))
+        bar.label:SetPoint("CENTER")
+    end
+
+    local function Size(self)
+        local inset = self:GetHeight() < 7 and 1 or 2
+        if inset ~= self.inset then
+            self.inset = inset
+            recess:ClearAllPoints()
+            recess:SetPoint("TOPLEFT", inset, -inset); recess:SetPoint("BOTTOMRIGHT", -inset, inset)
+        end
+        fill:SetWidth(math.max(.01, (self:GetWidth() - 2 * inset) * self.fraction))
+    end
+    function bar:SetValue(value, color, text)
+        if type(value) ~= "number" or value ~= value then value = nil end
+        self.fraction = math.max(0, math.min(1, value or 0))
+        Size(self)
+        fill:SetShown(self.fraction > 0); bevel:SetShown(self.fraction > 0)
+        local r, g, b = unpack(color or { .83, .64, .34 })
+        if fill.SetGradient and CreateColor then
+            fill:SetGradient("VERTICAL", CreateColor(r * .46, g * .46, b * .46), CreateColor(r, g, b))
+        else fill:SetColorTexture(r, g, b, 1) end
+        if self.label then self.label:SetText(text or (value and ("%d%%"):format(math.floor(self.fraction * 100 + .5)) or "—")) end
+    end
+    bar.track, bar.fill = recess, fill
+    bar:SetValue(nil)
+    bar:SetScript("OnSizeChanged", Size)
+    return bar
+end
+
 ---------------------------------------------------------------------------
 -- Quiet materials (moved from TwichUI_Settings/Material.lua, which keeps its names for them)
 ---------------------------------------------------------------------------
@@ -346,7 +389,7 @@ function CL.Font(text, size, ivory, role)
     local locale = GetLocale and GetLocale()
     local western = locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" and locale ~= "ruRU"
     if western then
-        local serif = role == "serif" or size >= 17 or (file and file:find("Cinzel", 1, true))
+        local serif = role == "serif" or role == nil and (size >= 17 or (file and file:find("Cinzel", 1, true)))
         local name = serif and "Spectral-SemiBold.ttf" or role == "strong" and "AlegreyaSans-Bold.ttf" or "AlegreyaSans-Medium.ttf"
         local chosen = R.PATH .. [[media\fonts\]] .. name
         if text:SetFont(chosen, size, "") == false and file then text:SetFont(file, size, flags or "") end
@@ -474,17 +517,18 @@ function CL.ScrollRail(scroll, active, motion)
     local thumb = bar.ThumbTexture or (bar.GetThumbTexture and bar:GetThumbTexture())
     if not thumb then return end
     local Solid, pal = Look().Solid, Look().pal
-    local track = Solid(bar, "BACKGROUND", { 0.070, 0.059, 0.048 }, 1)
-    track:SetWidth(5)
-    track:SetPoint("TOP", 0, -2)
-    track:SetPoint("BOTTOM", 0, 2)
+    local railFrame = CreateFrame("Frame", nil, bar)
+    railFrame:SetWidth(9)
+    railFrame:SetPoint("TOP", 0, -1)
+    railFrame:SetPoint("BOTTOM", 0, 1)
+    CL.Sheet(railFrame, "field", { layer = "BACKGROUND", corner = 2 })
     thumb:SetAlpha(0)
     local face = Solid(bar, "OVERLAY", { 0.43, 0.36, 0.27 }, 0.9)
     CL.Thumb(face)
     face:SetVertexColor(0.80, 0.80, 0.80, 0.9)
     face:SetPoint("TOP", thumb, "TOP", 0, 0)
     face:SetPoint("BOTTOM", thumb, "BOTTOM", 0, 0)
-    face:SetWidth(5)
+    face:SetWidth(7)
     local bevel = Solid(bar, "OVERLAY", { 0.73, 0.64, 0.50 }, 0.44)
     bevel:SetWidth(1)
     bevel:SetPoint("TOPLEFT", face, "TOPLEFT")
@@ -512,17 +556,31 @@ function CL.ScrollRail(scroll, active, motion)
             arrows[#arrows + 1] = { button = arrow, old = old, chevron = chevron, art = art }
         end
     end
-    bar:HookScript("OnEnter", function() face:SetAlpha(1); bevel:SetAlpha(0.8) end)
-    bar:HookScript("OnLeave", function() face:SetAlpha(0.9); bevel:SetAlpha(0.44) end)
-    local full = 0
+    local dragging = false
+    local function PaintThumb()
+        local highlight = bar:IsMouseOver()
+        local light = dragging and .96 or highlight and .90 or .78
+        face:SetVertexColor(light, light * .96, light * .88, 1)
+        bevel:SetAlpha(dragging and .95 or highlight and .68 or .30)
+    end
+    bar:HookScript("OnEnter", PaintThumb)
+    bar:HookScript("OnLeave", PaintThumb)
+    bar:HookScript("OnMouseDown", function() dragging = true; PaintThumb() end)
+    bar:HookScript("OnMouseUp", function() dragging = false; PaintThumb() end)
+    bar:HookScript("OnHide", function() dragging = false end)
+    PaintThumb()
+    local full
     local function Fit()
         local height = scroll:GetHeight()
-        if height and height > 0 then bar:SetShown(full > height + 1) end
+        if not full or not height or height <= 0 then return end
+        local track = bar:GetHeight()
+        if track and track > 0 then thumb:SetHeight(math.min(track, math.max(13, track * height / math.max(full, height)))) end
+        bar:SetShown(full > height + 1)
     end
     scroll:HookScript("OnSizeChanged", Fit)
     local rail = { Fit = function(contentHeight) full = contentHeight; Fit() end }
     function rail:SetShown(on)
-        for _, piece in ipairs({ track, face, bevel }) do piece:SetShown(on) end
+        for _, piece in ipairs({ railFrame, face, bevel }) do piece:SetShown(on) end
         thumb:SetAlpha(on and 0 or 1)
         for _, arrow in ipairs(arrows) do
             arrow.button:SetAlpha(on and .7 or 1)

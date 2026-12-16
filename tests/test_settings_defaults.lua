@@ -39,7 +39,7 @@ for _, page in ipairs(K.list) do
     ["Class resource bar layout"] = "Class resource bars", ["Class resource bar appearance"] = "Class resource bars",
     ["Class resource bar effects"] = "Class resource bars", ["Known ammunition"] = "Reminders",
     ["Chat cleaning channels"] = "Chat cleaning", ["Chat cleaning rules"] = "Chat cleaning", ["Chat cleaning live view"] = "Chat cleaning", ["Hazard alert rules"] = "Hazard alerts", ["Action bar glow spells and looks"] = "Action bar glows",
-    ["World map places"] = "World map", ["Sleeping bag bar"] = "Camping bar", ["Vendors and trainers: your list"] = "Vendors and trainers", ["World Knowledge"] = "Vendors and trainers" }
+    ["Dungeon Tracker"] = "Adventure Center", ["World map places"] = "World map", ["Sleeping bag bar"] = "Camping bar", ["Vendors and trainers: your list"] = "Vendors and trainers", ["World Knowledge"] = "Vendors and trainers" }
   assert((page.parent and K.pages[page.parent].name) == under[page.name], page.name .. " is in its place")
 end
 

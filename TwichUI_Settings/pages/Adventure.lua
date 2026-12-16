@@ -32,26 +32,6 @@ K.Page({
             if A and A.Open then A.Open("overview") end
         end, "Opens the Adventure Center (same as typing /tui adventure).")
 
-        Header("Run tracker", "A compact strip while you are in a party dungeon or raid: bosses in order, time, gold looted, deaths, wishlist drops still possible and items seen.")
-        Pref("adventureTrackerShown", "trackerShown", "Show the run tracker in dungeons and raids",
-            "Shows the tracker when a run starts. Runs are recorded either way; you can hide it for one run from its menu.", main)
-        Pref("adventureTrackerCompact", "trackerCompact", "Compact tracker",
-            "One line without the boss medallions.", main)
-        Pref("adventureTrackerLocked", "trackerLocked", "Lock the tracker in place",
-            "Off: drag the tracker to move it. Right-click it for its menu, including Reset position.", main)
-        if S then
-            local scale = Proxy("adventureTrackerScale", K.NUMBER, "Tracker size (%)", 100,
-                function() return math.floor(S.Get("trackerScale") * 100 + .5) end,
-                function(v) S.Set("trackerScale", math.floor(tonumber(v) or 100) / 100) end)
-            Under(K.Slider(scale, 60, 160, "The tracker's size, from 60% to 160% of normal."), main, On)
-        end
-        Pref("adventureStatTime", "statTime", "Show time", "Time since you entered. A reload or a short trip out continues the same run.", main)
-        Pref("adventureStatGold", "statGold", "Show gold looted", "Money looted in the run. Vendor sales, mail, trades, the bank and the Auction House never count.", main)
-        Pref("adventureStatDeaths", "statDeaths", "Show your deaths", "How many times you died in this run.", main)
-        Pref("adventureStatWishlist", "statWishlist", "Show wishlist drops still possible", "Starred items whose boss you have not defeated yet in this run.", main)
-        Pref("adventureStatLoot", "statLoot", "Show items seen", "Item drops you saw in this run, yours and your group's.", main)
-        Pref("adventureStatXP", "statXP", "Show experience", "Experience gained in this run, where the client reports it. Off by default.", main)
-
         Header("After a run", "A short summary when you leave an instance or finish it.")
         Pref("adventureSummaryShown", "summaryShown", "Show a run summary card",
             "When you leave an instance after a kill, or clear it, a card lists bosses, quests progressed, gold looted, items, deaths and time, with an optional Rate group button.", main)
@@ -59,12 +39,42 @@ K.Page({
             "Adds a quiet line to the summary card inviting you to rate the people you ran with. Rating is always optional and private. Off by default.", main)
 
         Header("Group Finder", "What the Adventure Center adds to the Group Finder. Joining, signing up and listing stay Blizzard's own.")
-        Pref("adventureBadgeRecommend", "badgeRecommend", "Show recommendations above the Group Finder",
-            "Up to four dungeons worth running and why: wishlist drops, unfinished quests in your log, reputation rewards not yet reached.", main)
+        Pref("adventureBadgeRecommend", "badgeRecommend", "Show suggested dungeons",
+            "Shows level-appropriate and upcoming dungeons above the Group Finder. Hide suggestions to show more listings.", main)
         Pref("adventureBadgeWishlist", "badgeWishlist", "Mark listings with your wishlist drops",
             "A small star and count on a listing when its own dungeon drops items on your wishlist. Off by default.", main)
         Pref("adventureBadgeRating", "badgeRating", "Mark leaders you have met",
             "Your private rating, or how many runs you shared, beside a leader or solo player whose full name is in your Player Journal. A first name that matches more than one person shows \"Name match?\", never a rating. Off by default.", main)
+        local GF = R.GroupFinder
+        if GF and GF.Model and GF.SetOption then
+            local model = GF.Model
+            local function GroupToggle(key, label, tooltip)
+                return ProxyToggle("groupFinder_" .. key, label, tooltip, model.OPTION_DEFAULTS[key],
+                    function() return model.GetOption(key) end, function(v) GF.SetOption(key, v == true) end)
+            end
+            local function GroupSetting(key, kind, label)
+                return Proxy("groupFinder_" .. key, kind, label, model.OPTION_DEFAULTS[key],
+                    function() return model.GetOption(key) end, function(v) GF.SetOption(key, v) end)
+            end
+            local function Live() return model.GetOption("liveUpdates") end
+            local function Notice() return model.GetOption("recruitAlerts") end
+            local live = GroupToggle("liveUpdates", "Follow live listing updates",
+                "Update the results of your last search when Forever announces a change. Applies to both group and player listings while the browser is open. Search and Refresh fetch results when you click them.")
+            local interval = GroupSetting("liveInterval", K.NUMBER, "Live update interval (seconds)")
+            Under(K.Slider(interval, 1, 15, "Collect multiple listing-list changes before updating the browser."), live, Live)
+            local notice = GroupToggle("recruitAlerts", "Notice matching recruits",
+                "In Recruit Players, review new listings that meet your filters and at least one role below. The review button opens the listing without contacting the player.")
+            Under(GroupToggle("recruitTank", "Notice tanks", "The listing advertises Tank and matches your recruitment filters."), notice, Notice)
+            Under(GroupToggle("recruitHealer", "Notice healers", "The listing advertises Healer and matches your recruitment filters."), notice, Notice)
+            Under(GroupToggle("recruitDamage", "Notice damage dealers", "The listing advertises DPS and matches your recruitment filters."), notice, Notice)
+            Under(GroupToggle("recruitHighlight", "Highlight matching recruits", "Shows an amber edge and match reason on the listing."), notice, Notice)
+            Under(GroupToggle("recruitPrioritize", "Show matching recruits first", "Keeps your sort order within matched and other results."), notice, Notice)
+            Under(GroupToggle("recruitMotion", "Animate new match highlights", "A brief pulse follows your motion preferences."), notice, Notice)
+            Under(K.Dropdown(GroupSetting("recruitSound", K.STRING, "Recruitment notification sound"), function() return model.SOUND_CHOICES end,
+                "Plays once when a successful update brings in matching candidates."), notice, Notice)
+            Button("Group Finder preview", "Open preview", function() GF.Window.ShowPreview() end,
+                "Try sample party tooltips, filled and open roles, and recruitment alerts using isolated demonstration data.")
+        end
 
         Header("Player Journal", "Your own ratings, tags and notes about people you have grouped with. Kept on this computer. Never sent to anyone or any addon, never combined into a score, and never used to remove or decline anyone.")
         Pref("adventureRatingTooltips", "ratingTooltips", "Show your rating on player tooltips",

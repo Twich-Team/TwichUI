@@ -9,9 +9,10 @@ The loop it serves: **discover → plan → prepare → find a group → adventu
 character gets useful content at once: recommendations from its level and side, a suggested readiness profile, and
 populated journal and loot pages, all with no setup.
 
-The 2026-12 overhaul (design, traceability matrix, data and artwork audit, limitations and the real-client checklist) is
-recorded in [adventure-center-overhaul.md](adventure-center-overhaul.md). The Forever API facts this relies on, with
-sources and fallbacks, are in [adventure-center-api-audit.md](adventure-center-api-audit.md).
+The [December 12 premium pass](adventure-center-premium.md) records the current experience, source inventory, captures
+and live-client acceptance checks. The earlier implementation is documented in [adventure-center-overhaul.md](adventure-center-overhaul.md).
+The [Forever API audit](adventure-center-api-audit.md) documents client behavior and fallbacks.
+The [gameplay acceptance tracker](adventure-center-acceptance.md) records live checks, defects and their verification status.
 
 ## Window
 
@@ -36,14 +37,23 @@ espresso content, bronze rims, aged-gold selection sheets); there are no flat gr
 | Group Finder | A "Suggested for you" strip (can be hidden) above TwichUI's embedded Group Finder. **Find group** on a card narrows the activity selection; **Search** stays a click. **Blizzard Group Finder** opens the native one. | Search on a timer, join, apply, list or delist for you. Those stay in Blizzard's own flow. |
 | Adventure Journal | A catalogue (search, All/Dungeons/Raids, Around my level) and per instance a painted banner, level range, provenance and actions, with tabs **Overview · Bosses · Loot · Quests · Map · Preparation · History**. Bosses carry their note and role tips; Map shows Forever's own dungeon map art by floor; Preparation is the suggested kit for that instance. | Show a boss as defeated unless this character's current run saw it. |
 | Loot Index | A Refine panel (source, instance, boss, slot, armour type, quality; usable by me, around my level, wishlist only) and a chip row that shows every active filter, each with its own ×, plus **Clear all**. Rows show source, type, provenance and an upgrade hint from your stat weights. | Hide a filter; recommend gear you cannot use; call something an upgrade from item level alone. |
-| Readiness | With no setup, a suggested profile for your level and class (best potion, food, bandage, drink and ammo you can use, class reagents, durability). **Keep as my profile** saves it; templates and empty profiles as before. Bags count live; the bank counts from its last visit. | Count an unknown check as passed; buy, withdraw, move or sell anything. |
-| Player Journal | Your private ratings (1–5), tags, notes and the runs you shared. Opens on **Current group** while you are in one. **Forget player** removes the record. | Share, publish, aggregate, rank, kick, decline or invite. |
-| Run History | Every saved run, searchable and filtered by instance, character, content and outcome (each filter a removable chip). The detail shows progress, time, gold you looted, deaths, experience, bosses defeated and not, your loot and the group with your private ratings, with **Run summary**, **Review group** and **Adventure Journal**. | Invent kills or loot it did not see. |
+| Readiness | A profile suggested for your level and class, with bandages based on First Aid rank and ammunition matched to the equipped ranged weapon when available. **Keep as my profile** saves the suggestion. Select a saved profile or return to **Automatic for this character**. Preparation opened from an instance shows a preview. | Count an unknown check as passed; buy, withdraw, move or sell anything. |
+| Player Journal | Your private ratings (1–5), tags, notes and shared runs. **Current group** includes teammates with no saved review. **Run History** opens the corresponding records. **Forget player** removes the journal entry. | Share, publish, aggregate, rank, kick, decline or invite. |
+| Run History | Illustrated, searchable runs with instance, character, content and outcome filters. The selected run has **Summary**, **Loot**, **Party** and **Quests** tabs. Party review opens the Player Journal on that run, and recorded loot can be wishlisted. | Invent kills or loot it did not see. |
 | Progression | Level and experience, dungeons coming up and completed (from your own runs), wishlist goals (have it / wanted / unknown), dungeon quests, and keys and attunements. | Mark a key or attunement as done when the client cannot tell; it says Unknown. |
 | Reputation | Factions tied to dungeons and raids: your standing when the client reports it, else "Unknown", how to earn it, where (Journal buttons), and rewards with whether your standing reaches them. | Guess a standing. |
 
 Item names load lazily (`C_Item` callbacks). A row shows **(loading)**, then the client's name; if the client's
 name differs from the reference name the row says **(reference said …)** and is left out of recommendations.
+
+### Quest planning
+
+**Map** opens the known destination's world map. **Pin** marks the location while keeping active guidance. The main quest action says **Switch route** if starting guidance would replace the current TwichUI destination.
+
+Select a quest in Adventure Journal → Quests, then open **Quest tree** to see its linked steps and branches. The
+legend distinguishes requirements from reference follow-ups. Select any named card to read its objectives, rewards,
+pickup and turn-in details alongside the tree. **Quest list** returns to search with the current quest selected.
+Progress comes from your character's client and reads **Status unknown** when the client can't report it.
 
 ### Recommendations
 
@@ -59,17 +69,24 @@ The Loot Index and Journal use `R.GearHints.Judge` (your stat weights against wh
 upgrade, and an item the client marks as unusable for you (red text) or whose armour class you cannot wear is never
 called one.
 
+## Readiness and bank supplies
+
+An explicitly selected profile belongs to the current character. Other characters start with automatic suggestions until they choose a profile. A contextual preview has its own **Return to my profile** action.
+
+The score measures checkable required gear, space and supplies. Optional items and unreadable checks are listed separately. A supply counts as ready when enough is in your bags. The bank reading is saved per character when you open the bank. An incomplete reading shows observed stock, and its shopping list marks possible purchases as upper bounds. Open the bank again to update an old or partial reading. The Auction House action fills the native search field when it is open. Market estimates come from Workshop data when available.
+
 ## Run tracker and summary
 
-Small walnut strip (`TwichUIAdventureTracker`), shown in party dungeons and raids when **Show the run tracker in dungeons and raids** is on.
-Medallions per boss: number, a gold check and a strike for defeated ones (never colour alone), "Optional" and "Rare"
-in the tooltip, a star when a boss drops a wishlist item. Stats are opt-out per item: time, gold looted, deaths, wishlist drops
-still possible, items seen, XP. Drag to move (unless locked), right-click or the gear for the menu; position and size are kept per computer.
+The Tracker (`TwichUIAdventureTracker`) appears in party dungeons and raids when **Show the run tracker in dungeons and raids** is on. Compact mode places the dungeon name and progress, up to five boss portraits, and icon-and-value statistics on one row. Defeated encounters keep their portraits with a red X. Expanded mode shows the larger dungeon art, numbered portraits, and labeled statistics. Hover an encounter for its status or select the overflow count to open the full Bosses tab.
+
+Open **Settings → Adventure Center → Tracker** to arrange the floating display. Drag a component from the library or use **Add component**. Drag its handle to reorder, select its row to configure it, or use the inspector’s move buttons. Choose Horizontal or Multiple rows in Appearance. Minimal, Compact, Tank, Questing and Detailed are starting layouts. Custom restores the last edited composition for the selected surface. The demonstration run stays in Settings.
+
+Background opacity defaults to 40%. At 0%, text, icons, encounter portraits and Tank Assist instructions remain visible over the game. Position, scale and appearance carry over from the previous settings. An existing tracker keeps its compact or expanded presentation until its layout is edited. Its gear opens the quick appearance panel before editing, then opens the Layout Designer once a layout has been saved. Drag the floating tracker to move it unless locked. Right-click for Run Summary, Tracker settings and Tank Assist commands.
 
 - **Identity.** A run is the character plus instance plus difficulty plus an inferred lockout window. `/reload` and
   re-entering continue the same run (`TwichUIAdventureDB.active`). A reset message from the system, a kill of an already-killed boss, or
   the lockout expiry starts a new one. A run you leave with some, but not all, required bosses dead ends as a
-  **partial clear** when it is replaced or expires.
+  **partial clear** when it is replaced or expires. A run outside the instance can still be **paused** while it is eligible to resume. The displayed duration pauses at departure and stops at the last required kill once a clear is recorded.
 - **Late joins.** Party members who join after the first kill are marked as late joins in the summary. If you join a group
   that is already under way, the bosses killed before you arrived show as "Not yet". Forever has no API that reports
   the instance's earlier kills to a newcomer, and TwichUI never claims a kill it did not see.
@@ -81,11 +98,12 @@ still possible, items seen, XP. Drag to move (unless locked), right-click or the
 - **Loot.** `ENCOUNTER_LOOT_RECEIVED` (who got what from which boss) and your own `CHAT_MSG_LOOT` lines. Each item is
   counted once. Secret chat values are ignored.
 - **Deaths.** `PLAYER_DEAD`, yours only. Other players' deaths need the combat log, which Forever does not expose.
-- **Summary.** Shown when you leave after a kill or finish every required boss (**Show a run summary card**). **Run summary so far** in the tracker menu shows it at any time:
-  time, bosses, gold, deaths, loot (yours first, wishlist items starred), the party with late joins marked, and **Rate group…**,
-  which opens Players on that run. An optional reminder (**Suggest rating the group on the summary**, off by default) adds one line.
+- **Summary.** An illustrated snapshot appears when you leave a run with a recorded kill or loot, and when you finish every required encounter. **Run summary so far** opens it during tracking. The snapshot includes time, encounters, gold, deaths, quest progress, loot and the party. **Rate group…** opens the private review, and **Run History** opens the full record. The optional reminder changes the party heading to **Rate your teammates**.
 
 ## Group Finder row indicators (opt-in)
+
+With recruitment notices enabled, **Review new recruits** on the result list opens the next unread role match. A listing must still match the current filters. Opening it acknowledges the notice and leaves contact as a separate action. A single-dungeon selection shows its artwork and Journal and Readiness links even before searching.
+
 
 Both are off by default. They only add a small marker to TwichUI's own rows; they never change Blizzard's buttons.
 
@@ -138,19 +156,20 @@ darkened neutral one (see the artwork inventory in [adventure-center-overhaul.md
 
 ## Settings
 
-Page **Adventure Center** (Journey group): the switch and **Open**; Run tracker (show, compact, each stat, lock, size);
-After a run (summary, review reminder); Group Finder (recommendation strip, wishlist count, your rating); Player Journal
-(rating tooltips, privacy notes). Every setting has a tooltip and is covered by the settings contract fixture.
+The Tracker tab hosts independent in-game and Data Broker designers. Drag between components to reorder or drop onto a numbered row to move directly there. Selecting a component also makes the row buttons clickable. The preview can show the start of a run, a partial clear or a completed run. Layouts and custom presets are saved locally. Preview choices use sample data and leave the actual run alone.
 
 ## DataBroker (optional)
 
-When LibDataBroker is loaded, the feed **TwichUI Readiness** shows the active profile, for example "83% ready · bank 2 · buy 1".
-Its tooltip lists what is missing; a click opens Readiness. Without LDB nothing is created.
+When LibDataBroker is loaded, the **TwichUI Readiness** feed shows the active or automatic profile's status, for example "83% ready · bank 2 · short 1". The tooltip names the profile, lists shortages and shows the bank reading's age. Click the painted shield to open Readiness.
+
+**TwichUI Dungeon Tracker** displays the active dungeon or raid from the same recorded run as the floating tracker. Standard hosts get text, one icon and a detailed tooltip. An idle feed publishes blank text by default and advertises a `hidden` hint. The host decides whether the slot collapses. Enable **Show idle status outside runs** for a visible idle label. Data Broker settings are independent of the floating layout.
+
+The Data Broker designer previews the painted layout, standard text, and inline icons. Hosts that integrate with the feed can render `richText` with static encounter status icons and a compact progress indicator. A host can also call `CreateTrackerView(parent)` and refresh the returned frame on broker attribute updates with `frame:RefreshTracker()`. Hosts that filter update attributes should include `viewRevision` for changes to the painted view, including opacity, scale and layout. The custom frame supports native encounter textures, full bars and multiple rows. The host controls its own slot and determines whether it accepts the painted frame. [LibDataBroker data specification](https://github.com/tekkub/libdatabroker-1-1/wiki/Data-Specifications)
 
 ## Performance
 
 All work is driven by events. Bursts (`BAG_UPDATE_DELAYED`, roster changes, loot lines) are debounced. The tracker's
-one-second clock runs only while the tracker is shown. Diagnostics ops: `adventure.tracker`, `adventure.trackerTick`,
+one-second clock runs while the tracker and its time metric are visible. Diagnostics ops: `adventure.tracker`, `adventure.trackerTick`,
 `adventure.bank`, `adventure.render`. Gauges: listeners, pending items, runs (`docs/diagnostics.md`).
 
 ## Evidence

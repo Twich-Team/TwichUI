@@ -7,8 +7,7 @@ A.Reference = REF
 
 REF.supplies = {
     -- { itemID, "Exact name", category, minLevel, note optional }
-    -- minLevel is the level needed to use the item. Bandages have no level requirement; their minLevel is the level by
-    -- which a player keeping First Aid up to date usually has the skill named in the note.
+    -- minLevel is the level needed to use the item. Bandages instead check the character's First Aid rank.
     items = {
         -- Healing potions (Alchemy or the auction house)
         { 118, "Minor Healing Potion", "health", 1 },
@@ -27,16 +26,16 @@ REF.supplies = {
         { 13444, "Major Mana Potion", "mana", 49 },
 
         -- Bandages (First Aid)
-        { 1251, "Linen Bandage", "bandage", 1, "Needs First Aid 1" },
-        { 2581, "Heavy Linen Bandage", "bandage", 8, "Needs First Aid 20" },
-        { 3530, "Wool Bandage", "bandage", 15, "Needs First Aid 50" },
-        { 3531, "Heavy Wool Bandage", "bandage", 20, "Needs First Aid 75" },
-        { 6450, "Silk Bandage", "bandage", 25, "Needs First Aid 100" },
-        { 6451, "Heavy Silk Bandage", "bandage", 30, "Needs First Aid 125" },
-        { 8544, "Mageweave Bandage", "bandage", 35, "Needs First Aid 150" },
-        { 8545, "Heavy Mageweave Bandage", "bandage", 40, "Needs First Aid 175" },
-        { 14529, "Runecloth Bandage", "bandage", 45, "Needs First Aid 200" },
-        { 14530, "Heavy Runecloth Bandage", "bandage", 50, "Needs First Aid 225" },
+        { 1251, "Linen Bandage", "bandage", 1, rank = 1 },
+        { 2581, "Heavy Linen Bandage", "bandage", 1, rank = 20 },
+        { 3530, "Wool Bandage", "bandage", 1, rank = 50 },
+        { 3531, "Heavy Wool Bandage", "bandage", 1, rank = 75 },
+        { 6450, "Silk Bandage", "bandage", 1, rank = 100 },
+        { 6451, "Heavy Silk Bandage", "bandage", 1, rank = 125 },
+        { 8544, "Mageweave Bandage", "bandage", 1, rank = 150 },
+        { 8545, "Heavy Mageweave Bandage", "bandage", 1, rank = 175 },
+        { 14529, "Runecloth Bandage", "bandage", 1, rank = 200 },
+        { 14530, "Heavy Runecloth Bandage", "bandage", 1, rank = 225 },
 
         -- Vendor food: bread (bakers and innkeepers)
         { 4540, "Tough Hunk of Bread", "food", 1 },
@@ -83,14 +82,14 @@ REF.supplies = {
         { 8766, "Morning Glory Dew", "drink", 45 },
 
         -- Ammunition (vendor)
-        { 2512, "Rough Arrow", "ammo", 1, "Arrows, for bows and crossbows" },
-        { 2515, "Sharp Arrow", "ammo", 10, "Arrows, for bows and crossbows" },
-        { 3030, "Razor Arrow", "ammo", 25, "Arrows, for bows and crossbows" },
-        { 11285, "Jagged Arrow", "ammo", 40, "Arrows, for bows and crossbows" },
-        { 2516, "Light Shot", "ammo", 1, "Bullets, for guns" },
-        { 2519, "Heavy Shot", "ammo", 10, "Bullets, for guns" },
-        { 3033, "Solid Shot", "ammo", 25, "Bullets, for guns" },
-        { 11284, "Accurate Slugs", "ammo", 40, "Bullets, for guns" },
+        { 2512, "Rough Arrow", "ammo", 1, ammo = "arrow" },
+        { 2515, "Sharp Arrow", "ammo", 10, ammo = "arrow" },
+        { 3030, "Razor Arrow", "ammo", 25, ammo = "arrow" },
+        { 11285, "Jagged Arrow", "ammo", 40, ammo = "arrow" },
+        { 2516, "Light Shot", "ammo", 1, ammo = "bullet" },
+        { 2519, "Heavy Shot", "ammo", 10, ammo = "bullet" },
+        { 3033, "Solid Shot", "ammo", 25, ammo = "bullet" },
+        { 11284, "Accurate Slugs", "ammo", 40, ammo = "bullet" },
     },
 
     -- { class, itemID, "Exact name", minLevel (when the spell needing it is learnt), use = "...", count = carry amount }

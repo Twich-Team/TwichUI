@@ -41,11 +41,24 @@ local function Request(id)
     if C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then pcall(C_Item.RequestLoadItemDataByID, id) end
 end
 
--- Returns { id, state = "ready"|"loading"|"mismatch", name, ... }. expected: the reference name, if any.
+-- Compare against the caller's reference independently from the cached client facts. A lookup from
+-- history or chat may have warmed the cache without a reference name.
+local function WithReference(row, expected)
+    if row.state ~= "ready" or not expected or A.Content.Normalize(expected) == A.Content.Normalize(row.name) then return row end
+    if not row.mismatch or row.mismatch.expected ~= expected then
+        local mismatch = {}
+        for k, v in pairs(row) do if k ~= "mismatch" then mismatch[k] = v end end
+        mismatch.expected, mismatch.state = expected, "mismatch"
+        row.mismatch = mismatch
+    end
+    return row.mismatch
+end
+
+-- Returns client item facts with the reference state for this caller, if any.
 function It.Get(id, expected)
     if type(id) ~= "number" then return nil end
     local row = cache[id]
-    if row and row.state ~= "loading" then return row end
+    if row and row.state ~= "loading" then return WithReference(row, expected) end
     local info = Info(id)
     if not info then
         if not row then
@@ -57,13 +70,39 @@ function It.Get(id, expected)
         Request(id)
         return row
     end
-    if not row then size = size + 1 end
     info.id = id
-    info.expected = expected or row and row.expected
     info.state = "ready"
-    if info.expected and A.Content.Normalize(info.expected) ~= A.Content.Normalize(info.name) then info.state = "mismatch" end
-    if size <= It.MAX_CACHE then cache[id] = info end
-    return info
+    if row or size < It.MAX_CACHE then
+        if not row then size = size + 1 end
+        cache[id] = info
+    end
+    return WithReference(info, expected)
+end
+
+-- Browsing a large source catalog must not request every item from the server.
+local browse = {}
+-- Search only needs a name. Reuse resolved client data without querying
+-- equipment, quality, or the server for every unmatched catalogue item.
+function It.SearchName(id, reference)
+    local row = cache[id]
+    if row and row.state ~= "loading" and row.name then return row.name end
+    return reference
+end
+
+function It.Browse(id, expected)
+    local row = cache[id]
+    if row and row.state ~= "loading" then return WithReference(row, expected) end
+    if not browse[id] then
+        local instant = It.Instant(id) or {}
+        local quality = C_Item and C_Item.GetItemQualityByID
+        if type(quality) == "function" then
+            local ok, value = pcall(quality, id)
+            if ok then instant.quality = Plain(value) end
+        end
+        instant.state = "loading"
+        browse[id] = instant
+    end
+    return row or browse[id]
 end
 
 function It.OnReady(id, fn) listeners[id] = fn end
@@ -74,8 +113,10 @@ function It.Received(id, success)
     if type(id) ~= "number" or not waiting[id] then return end
     waiting[id], waitCount = nil, waitCount - 1
     local row = cache[id]
-    if row and row.state == "loading" then cache[id] = nil; size = size - 1; It.Get(id, row.expected) end
-    if success == false and cache[id] then cache[id].state = "unavailable" end
+    if row and row.state == "loading" then
+        if success == false then row.state = "unavailable"
+        else It.Get(id, row.expected) end
+    end
     if not refreshQueued and C_Timer and C_Timer.After then
         refreshQueued = true
         C_Timer.After(0.2, function()
@@ -86,7 +127,7 @@ function It.Received(id, success)
 end
 function It.Pending() return waitCount end
 function It.CacheSize() return size end
-function It.Reset() cache, size, waiting, waitCount = {}, 0, {}, 0 end
+function It.Reset() cache, size, waiting, waitCount, browse = {}, 0, {}, 0, {} end
 
 -- Who can use it, as far as evidence goes. Returns "yes", "approx" (armor type by class rules, which a level or a talent
 -- can change), "no" (the rule says not this class) or "unknown" (weapons: trainable skills; and anything not yet loaded).
@@ -98,7 +139,7 @@ local ARMOR = { -- subclassID of Armor (classID 4): 1 cloth, 2 leather, 3 mail, 
 }
 local ANYONE = { INVTYPE_FINGER=true, INVTYPE_TRINKET=true, INVTYPE_NECK=true, INVTYPE_CLOAK=true }
 function It.Usable(row, class)
-    if not row or row.state == "loading" then return "unknown" end
+    if not row or row.state ~= "ready" then return "unknown" end
     local loc = row.equipLoc
     if loc == nil or loc == "" then return row.classID and "yes" or "unknown" end
     if ANYONE[loc] then return "yes" end
@@ -109,6 +150,21 @@ function It.Usable(row, class)
         return rule[class] and "approx" or "no"
     end
     return "unknown"
+end
+
+-- Gear hints require a readable native tooltip so class, proficiency, profession and other red
+-- requirements can suppress a suggestion. Missing information keeps the entry browseable.
+function It.EquipmentLines(row, level)
+    if not row or row.state ~= "ready" or type(row.link) ~= "string" or not row.equipLoc or row.equipLoc == "" then return nil end
+    if type(level) ~= "number" or type(row.minLevel) ~= "number" or row.minLevel > level then return nil end
+    local tooltip = C_TooltipInfo and C_TooltipInfo.GetHyperlink
+    if not (tooltip and R.GearData and R.GearData.RedLines) then return nil end
+    local ok, data = pcall(tooltip, row.link)
+    data = ok and Plain(data)
+    local lines = type(data) == "table" and Plain(data.lines)
+    if type(lines) ~= "table" or #lines == 0 then return nil end
+    local readable, red = pcall(R.GearData.RedLines, lines)
+    if readable and red == 0 then return lines end
 end
 
 local SLOT = { INVTYPE_HEAD="Head", INVTYPE_NECK="Neck", INVTYPE_SHOULDER="Shoulder", INVTYPE_CLOAK="Back", INVTYPE_CHEST="Chest",

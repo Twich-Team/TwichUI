@@ -19,6 +19,7 @@ function P.Ensure(who)
     if type(who) ~= "table" or type(who.key) ~= "string" then return nil end
     local db = Store.DB()
     local p = db.players[who.key]
+    if p and p.guid and who.guid and p.guid ~= who.guid then return nil, "identity" end
     if not p then
         if Count(db.players) >= Store.LIMITS.players then return nil, "full" end
         p = { name = who.name or who.key, tags = {}, runs = {}, t = time() }
@@ -72,13 +73,33 @@ function P.RecordRun(run)
             local found = false
             for _, r in ipairs(p.runs) do if r.id == run.id then found = true; r.state = run.state end end
             if not found then
-                table.insert(p.runs, { id = run.id, instance = run.content or run.instance, name = run.name, t = run.started, state = run.state })
+                table.insert(p.runs, { id = run.id, instance = run.content or run.instance, name = run.name, t = run.started,
+                    seen = run.last or run.started, state = run.state })
                 while #p.runs > Store.LIMITS.playerRuns do table.remove(p.runs, 1) end
             end
             p.seen = math.max(p.seen or 0, run.last or run.started)
         end
     end
     Changed()
+end
+
+function P.RemoveSharedRun(run)
+    local changed
+    for _, player in pairs(Store.DB().players) do
+        local removed
+        for i = #player.runs, 1, -1 do
+            if player.runs[i].id == run.id then table.remove(player.runs, i); removed = true end
+        end
+        if removed then
+            if player.seen == (run.last or run.started) then
+                local latest
+                for _, record in ipairs(player.runs) do latest = math.max(latest or 0, record.seen or record.t or 0) end
+                player.seen = latest
+            end
+            changed = true
+        end
+    end
+    if changed then Changed() end
 end
 
 -- For a name the client gave (a Group Finder leader, a party member): { record, key, how, rating, possible }.

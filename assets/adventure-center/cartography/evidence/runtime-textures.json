@@ -1,0 +1,410 @@
+[
+  {
+    "file": "alcaz-maximum-security.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "ca31cff621127076a6e01381e84f39c96664d9397762e8e9836e0fdb495e2c19",
+    "runtime_sha256": "02a7b27aed1ddcecb180bdd3568d1ed40f73078eb552e5162ae64c6edc31faa5",
+    "decoded_rgb_sha256": "c90256d52c72beabb0499f25dc5e1b509df859dbd6549926e3aac2cde828af8c"
+  },
+  {
+    "file": "alcaz-upper-prison.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "ba6dcacdda51daea28e9476a136cffa0c4b527bfca9bc79ac806b363430e8bbc",
+    "runtime_sha256": "3eefc5c2a3728f6225623b98f7d7c4861f194d3f15cf2e069f5242bbcc0c1cc0",
+    "decoded_rgb_sha256": "2c59079c4af9bd0dcf974d2f7db1975963a3e74b5ce799e1571ea4788ff99a02"
+  },
+  {
+    "file": "barrow-deeps.tga",
+    "size": [
+      2048,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "1f10852b21a73004d99f12ecdbc84f7b7cbe54bbc8a2a1018f9b2252b399659a",
+    "runtime_sha256": "dfc440f48038e8291c96f88914521a7604c74f6f0ccc803d03272b1624eadc3e",
+    "decoded_rgb_sha256": "84404e66f08155b0b5732c3ae30d02410103195251291f2aabd85b06e7916ba9"
+  },
+  {
+    "file": "blackmaw-depths.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "f97bd5eca40589b474d9e4f77627c2190ff568f317a28410ab24c02c87af8890",
+    "runtime_sha256": "65ddfbee7f11a77aa8f29420911a725f1cbb1fb13fd9cf749c75ceb8013d8fb3",
+    "decoded_rgb_sha256": "cacf2550dfc420a9f58e1a2f196d8ea4774b83a273ea1d3db170d054a7ac5edc"
+  },
+  {
+    "file": "blackmaw-fallen-grove.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "7a28432170ffdd452da3980f08ac2eef2f6bb45083efd88dc3611fd02690a3cb",
+    "runtime_sha256": "94d3acaefc23a4a472086089434a20d4585323f1c37cac2c046d4952dd0587bd",
+    "decoded_rgb_sha256": "8f2a1cb8b29ef9bf1debc27906d838d910b5b5a0e4ed264bcfaf2fd800dc55a6"
+  },
+  {
+    "file": "blackmaw-festering-grotto.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "0a0f70c01e7a88296c9a563260f3b5174ede7219b10d96b2547d18f69985756c",
+    "runtime_sha256": "03b888e2e787ca9a5bdb47af7138b6477b74e0d14797112933714e49ec1ba16c",
+    "decoded_rgb_sha256": "5ded6d6ca66b25239fd10d27d3c51e7c85127d816c7b2ee2de29c21fafda94c8"
+  },
+  {
+    "file": "blackmaw-forbidden-magic.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "c6a7abc6a26f301a9e89c46cd95b7e428238c1b267420b42bb69151d9d5bde21",
+    "runtime_sha256": "5f1136553f4cbcefa29ebcd5574621c09a790f6f09c90ee74ea6402725ec378d",
+    "decoded_rgb_sha256": "8848de81b98a1669fd34144085c2fcefbda2b78e17767f97e14e0cafcbfbd2ed"
+  },
+  {
+    "file": "blackmaw-grove.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "07f657a0e7270a37a2e268c490e861fe3dedece017bd1a14621f7cf9209f382a",
+    "runtime_sha256": "6173c34317d1ce518570750408cdfd46748ec95d0f8d0c679756070609adb8bb",
+    "decoded_rgb_sha256": "6e64e402bcfbd2ba13fa579298e28a4ea73c50c5c3c8f8f84b0034b4d905bcc9"
+  },
+  {
+    "file": "blackmaw-hall-of-the-elders.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "f62302f7510ee76e88f1d70b1bcb0aa806c871d6b34eea2cb3a8d3f943af329c",
+    "runtime_sha256": "e825b16603c61825ddf218bf5d05ea2ca52ace00b5385be65daaf601ada916f5",
+    "decoded_rgb_sha256": "0bcf940ded67f347094888c6943720bb6ab764f59f849b67c2dae4b6f9c7e29d"
+  },
+  {
+    "file": "blackrock-detention-block.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "1d70baebc8548847b81c9f3bd41dfa382317605c05846192d180dfeda24ed6af",
+    "runtime_sha256": "097700e37e5faed81df67f5712c5cbea42871d19cea5fb71e4df31ca4ba88faa",
+    "decoded_rgb_sha256": "66b574da05a2b96a76055afc014e1c916876a0935eb3434f5e490de154dbcb8e"
+  },
+  {
+    "file": "blackrock-shadowforge-city.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "2c1ec222b88d3558248c3761497cef74d3ea839f375c361f87c1748711c7bcb0",
+    "runtime_sha256": "44d91b3fe28193a644c6469fd712ca49e5431ac2b9dee545bca7ec0ecbdca8a7",
+    "decoded_rgb_sha256": "97d994ebc0cf3d3dd40d80b47bbf0235bd1d849d6bd965978ec416f8e6324d1a"
+  },
+  {
+    "file": "dalaran-streets.tga",
+    "size": [
+      2048,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "115ce04592077ff4447a47b1f786ccac525af1633f8de3b17378cf0aa8fa464d",
+    "runtime_sha256": "5ed398537b954b90e0f4a8d7e218f6ccb6a9c3558b5f3e5712bd7cfbb360edf6",
+    "decoded_rgb_sha256": "dbe21d5dcde06ccc36b6c05e9a033e20c6da2aa400b03643514f3405bdd1240a"
+  },
+  {
+    "file": "dalaran-underbelly.tga",
+    "size": [
+      2048,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "3cbd5d627feb55e9872d0be1d5f7514db1a956083e9ce6cf3c151b91ae343f34",
+    "runtime_sha256": "82c854e821ab4067e1009ca2008c187efdcf2380c1255c661eca45a300e8b786",
+    "decoded_rgb_sha256": "351d2e98e74f0ae3440187c6a96d779cf0eafd4582c0f3e514f6976328b4f28b"
+  },
+  {
+    "file": "drowned-ataal-byzal.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "a461324c2c084c4cad6e4d55aa461e90ddf475d234cdf7ab71770f5db7b4995e",
+    "runtime_sha256": "af99962d3d7e404cde9db3b6a2cec71f6771f0fd2a7b75b83bcb9e9d97ea8242",
+    "decoded_rgb_sha256": "9696765f1ef671383674dfcca6f15df8b1f0952494094d103971276bcc9c48ed"
+  },
+  {
+    "file": "drowned-surface.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "f1fc5c303003f043d61a8d7315163642bb3331d0e8338bfb46e104551cc777b2",
+    "runtime_sha256": "9913b00fc35bd5675f8c3b5faa86520723faf7761683f246e929d77617b3fa9f",
+    "decoded_rgb_sha256": "4651dfdb595a771ef6a2c1f7b3871e3f2c4aea53c2c56a5e121eddfa26844530"
+  },
+  {
+    "file": "hall-of-thanes.tga",
+    "size": [
+      2048,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "03c9f9a12513f14cce038c3d2fdd2fcd4cae62bab34b19b10ff9f5a2601365c5",
+    "runtime_sha256": "28fc4efb497d65465a55d7d6d0f7f32a404d8d1979cf2201306d15eb95e25266",
+    "decoded_rgb_sha256": "fb01bc97117c295ec243f2054970b6a9d42e7b6cfda524661ac90e1f31b4267c"
+  },
+  {
+    "file": "hyjal-dreambound-pinnacle.tga",
+    "size": [
+      2048,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "f88755212e121397f5f91cd44da8d867c025e8b2fce84a36f22943437e3d8893",
+    "runtime_sha256": "2ac9f81c771e6383dc7e389a1614e173f74304a713971a7e2bdda70c270cabe5",
+    "decoded_rgb_sha256": "d1fa69fcd6fd45568ce95e1640dca4e890b4074eedf01dd173eda70bbde133d8"
+  },
+  {
+    "file": "hyjal-emerald-antechamber.tga",
+    "size": [
+      2048,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "b3e8a8c0ddc8c8e67070b404ed0c88ac860419cb33bb0b2c92272b37eeafa63c",
+    "runtime_sha256": "d2f49b59bc7e3ee835db4eec3daecd2a3cbd32d96c17c1b899b9a2d35ea53ba6",
+    "decoded_rgb_sha256": "5599bd5712a984a3d74fb96d8119bb70f3b4813d89156309a1387e2fa8d20ea0"
+  },
+  {
+    "file": "hyjal-summit.tga",
+    "size": [
+      2048,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "893cac654a5673cbd301cacff42d472a540f5d122db0f23cb9639d0e8ced7d23",
+    "runtime_sha256": "c2e02e010e97730759b84e24dd1f9b14c26a4b5e80bd96dcb3230bd09767c155",
+    "decoded_rgb_sha256": "ec3c4f86579ddb05a90167493810d9f8bddf03a7b1d497a5f4d8e59bd5f09331"
+  },
+  {
+    "file": "hyjal-undergrove.tga",
+    "size": [
+      2048,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "6b0676cf765940ac7e0349b4ccca89818a5ca601226fdba82534d4b042f89756",
+    "runtime_sha256": "e77c9353f6ba42daaf1ff9addb9a0286454570044abddc9de8906897d6001e35",
+    "decoded_rgb_sha256": "f7da99086bf733a40f1fe049888f194522aa35145b629efdabe44ef4505c3d45"
+  },
+  {
+    "file": "kroldok-stronghold.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "4864b3a17201504f6a48ab4724b86a0f6ecf4e5898880c3e2ddbe73de90a82bd",
+    "runtime_sha256": "957356302d5e5eebc37f2d63ec7fc6577dedb222629cc6eedc2e908015bc516e",
+    "decoded_rgb_sha256": "022d38c21b934a3951c8e06d388d552e3c9635da91c37cc947856136dd9c6322"
+  },
+  {
+    "file": "ruins-of-lordaeron.tga",
+    "size": [
+      2048,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "ac37815f56216217726fc10b111d0aa0e71fe51c8f7ea0c159ddab95327c9cac",
+    "runtime_sha256": "2e65c4e8b60b77ff3a28fb6292d75fba268edd5f2e9631b1e301b41ccb4af0f5",
+    "decoded_rgb_sha256": "d56131346c8c69b4dd78c4e3f2363ffc62f3fa6b843717af5bd9567d0de2651d"
+  },
+  {
+    "file": "scarlet-armory.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "1009f30df3be514063bcb25c1176878959264847212f94cf3e0a0c42ef0443d8",
+    "runtime_sha256": "122cb46cbbac062c5ba84e97c02d653dc6d2f7ad83ed90c3e172d139e2dff301",
+    "decoded_rgb_sha256": "9c328e549afe91ee01391d5b0877d267c3808f4d1b38d93daade6b50899c15e9"
+  },
+  {
+    "file": "scarlet-cathedral.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "8236c439fe5368ad9f8f72e2c764368c155cc8dbbd5dbeb1716752006976928a",
+    "runtime_sha256": "140e787131117e2024f19c70aa91f89e24b9e94571b1f8c839a1fbe54aab2895",
+    "decoded_rgb_sha256": "d8e5e9c11fa159b1910e725715b961e74d270f93551c03e829309c593a4ee939"
+  },
+  {
+    "file": "scarlet-graveyard.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "91317a1c96a067d25c3165e7abb312a7c61ebb76c24c92256ef87daee5e80705",
+    "runtime_sha256": "ca3779274806e26395190fefeebcae061a143923199c9d51c2ac406e73373a6f",
+    "decoded_rgb_sha256": "2b194b5b03b1ba2b91ee574405f4db076edd6ad1acc48b6308bd10e05343f44d"
+  },
+  {
+    "file": "scarlet-library.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "07f86e735ce90fad56eb715f64ed049fc0b6c5f596a1d21f91e62b341e9daf84",
+    "runtime_sha256": "fb3f366fb1dd3580708a589c231687c0d524ea2aba5cb09a99e57e47d499c0d5",
+    "decoded_rgb_sha256": "5507d70d0e890a09b00090b497fca571e752fb9fd52c756640f86f0322684ddc"
+  },
+  {
+    "file": "shapers-terrace.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "ba9ddba400b6c873ab7f89393558ff3fcd06f9b41147898bfafa0250d465de67",
+    "runtime_sha256": "16e437d9d92175f797f5e6b2b67f626416bc4286b5ff021bf06f8422bb4debf6",
+    "decoded_rgb_sha256": "b4eaf40b5b21621adce0b6736ffd3d6673ad40c3b465f5003140cebfe538ea62"
+  },
+  {
+    "file": "stratholme-crusaders-square.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "b8575aee0e195c61bf123ddb428310e4ff005c27401a11a7c7fda7aa30e900dd",
+    "runtime_sha256": "486710f461e36fec94ce12db0d3cbce50de689aed2d8e8a19a3a39542969237b",
+    "decoded_rgb_sha256": "728caa9d74bfae3c23e05160038d22e2aaa75e3021de0f3001c7c681ca736087"
+  },
+  {
+    "file": "stratholme-gauntlet.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "691d60507e9ca5592f213c9d41c5195c5f5c022bd210c3bcd1d35f1cd1480bc0",
+    "runtime_sha256": "e68a08c9ad89fda0d447589a39dc2aeff70846689f86ba249cb21d5f035b2ec6",
+    "decoded_rgb_sha256": "e14da08162b94b33dbf5cafcce049184d69735631ff2db8356d970d326d2827d"
+  },
+  {
+    "file": "upper-blackrock-stadium.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "658d9d293d475e63361f3b3384eb30de599262b8b4b2c36d9957b6bfce822bd8",
+    "runtime_sha256": "441b16b9cc99e5e9a73b627e5e3b1ca16c4c034dcd8fdcbbc0b849bc22c00080",
+    "decoded_rgb_sha256": "be2cdfb0c515f64b78946d58bc8f502751a792781382c53c5ff8b9a697d09bb1"
+  },
+  {
+    "file": "upper-dragonspire-hall.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "5f3087694101c3e005aded816234a7589026708a4486e39cdf78b8ab38391bdf",
+    "runtime_sha256": "067169ebb6e106fafcde84c4cd7c00ff21a31d66af2878290f09afe96e20e485",
+    "decoded_rgb_sha256": "b7296e79a00ec84ec49bdd71b5503c398b5a1d4ca39d659a9b7786912afb169f"
+  },
+  {
+    "file": "upper-hall-of-binding.tga",
+    "size": [
+      1024,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "e7f5a95ffa79def58a956714c8fb619be9755e6b97e70ccd695f33973ad3fab0",
+    "runtime_sha256": "5c6d0043c679ccd036cd154688f92d64b38ce5c1b50c2c8c8c142efbf36f5cc2",
+    "decoded_rgb_sha256": "72cc549ff70b2548f383ac01a14b3c5419037dc863bea2e491c81034ee33894c"
+  },
+  {
+    "file": "wailing-caverns.tga",
+    "size": [
+      2048,
+      2048
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "6b6ac6de04d7e07317a7dfd622ad16fe87847deea5d78425687750e888d518cd",
+    "runtime_sha256": "e177490e4bcce635ad88d3129b1e126c72bd73df0e47a1f1e62db423d6436b55",
+    "decoded_rgb_sha256": "645a54ac58d490d4485669531a2baa325a349c0b3d7838d4244f34505e208282"
+  },
+  {
+    "file": "wetlands-excavation.tga",
+    "size": [
+      2048,
+      1024
+    ],
+    "source_format": "TGA-RLE-RGB24",
+    "runtime_format": "TGA-raw-RGB24",
+    "original_sha256": "eb07b5e2c75f8f7fa981e00dfeddd4969045a072cdfcfcf5d6b995ee1fe43da3",
+    "runtime_sha256": "760a1d2b5e9a6293fe4efb9861fd9ba279f7c3e765264c13a238c36a31c1508d",
+    "decoded_rgb_sha256": "e511d9dcbf4c279303443fafb8185af6213ec43276f96737bcbfc1eec8b78af6"
+  }
+]
