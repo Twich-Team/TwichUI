@@ -240,6 +240,9 @@ local function Menu(anchor, title, kind, entries, width, height, options)
             if W.menuKind == "listing-dungeons" then ListingActivitiesMenu(true) else ActivitiesMenu(true) end
         end)
         popup.searchHint = CL().SearchDecoration(popup.search, "Find a dungeon")
+        popup.search:HookScript("OnTextChanged", function(box)
+            popup.searchHint:SetShown(not box:HasFocus() and box:GetText() == "")
+        end)
         popup.scroll = CreateFrame("ScrollFrame", nil, popup, "UIPanelScrollFrameTemplate")
         popup.content = CreateFrame("Frame", nil, popup.scroll); popup.content:SetSize(100, 1); popup.scroll:SetScrollChild(popup.content)
         popup.items = {}; CL().ScrollRail(popup.scroll)
@@ -257,6 +260,7 @@ local function Menu(anchor, title, kind, entries, width, height, options)
     local top = options.search and 76 or 39
     popup.search:SetShown(options.search == true); popup.search:SetWidth(width - 24)
     if options.search and popup.search:GetText() ~= pickerSearch then popup.search:SetText(pickerSearch) end
+    popup.searchHint:SetShown(options.search == true and not popup.search:HasFocus() and popup.search:GetText() == "")
     W.controls["picker-search"] = popup.search
     popup.scroll:ClearAllPoints(); popup.scroll:SetPoint("TOPLEFT", 10, -top)
     popup.scroll:SetPoint("BOTTOMRIGHT", -28, options.action and 67 or 12)

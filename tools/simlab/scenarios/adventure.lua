@@ -2181,8 +2181,11 @@ if pose:find("^fresh") then
                 Lab.Check("construct", "overflow opens the full reported roster", "party-roster", GF.Window.menuKind)
                 finder.activities:Click()
                 local picker = GF.Window.controls["picker-search"]
+                local hint = GF.Window.popup.searchHint
+                Lab.Check("layout", "empty scope search shows its placeholder", true, hint:IsShown())
                 picker:SetText("Blackrock Spire")
                 picker:GetScript("OnTextChanged")(picker, true)
+                Lab.Check("layout", "entered text clears the overlapping placeholder", false, hint:IsShown())
             elseif pose == "fresh-finder-list-myself" then
                 local finder = GF.Window.frame
                 finder.tabs.listing:Click()

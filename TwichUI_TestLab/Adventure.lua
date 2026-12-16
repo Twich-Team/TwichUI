@@ -235,6 +235,13 @@ local function RunPose(t, number, pose)
             scope:Click()
             local option = finder.Window.controls and finder.Window.controls["dungeon-837"]
             t:Check(option and option:IsVisible(), "Dungeon Scope offers native Upper Spire")
+            local menu = finder.Window.popup
+            if menu and type(name) == "string" then
+                menu.search:SetText(name)
+                t:Check(not menu.searchHint:IsShown(), "entered text hides the Dungeon Scope placeholder")
+                menu.search:SetText("")
+                t:Check(menu.searchHint:IsShown(), "clearing the picker restores its placeholder")
+            end
         end
         local clips = Live.Layout(t, frame, finder.Window.frame, key)
         Live.Capture(t, number, key, clips, function() return W.IsShown() and W.page == "groupFinder" end, true)
