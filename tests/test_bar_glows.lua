@@ -237,6 +237,9 @@ do
   end
   Check(ok, "every entry has a unique key and something to watch")
   Check(#CAT.For("missingBuff", "MAGE") >= 4 and CAT.Find("missingBuff", "intellect").group.spell == 23028, "the mage's buffs, with the group version")
+  local druidBuffs = CAT.For("missingBuff", "DRUID")
+  Check(#druidBuffs == 2 and druidBuffs[1].key == "markOfTheWild" and druidBuffs[2].key == "thorns"
+    and CAT.Find("missingBuff", "omenOfClarity") == nil, "Druid missing buffs exclude the passive Omen of Clarity talent")
   Check(#CAT.Categories.aspect == 6 and #CAT.Categories.seal == 6, "exclusive groups: six aspects, six seals")
   local racials = 0
   for _, e in ipairs(CAT.For("readyCooldown", "MAGE")) do if e.racial then racials = racials + 1 end end
