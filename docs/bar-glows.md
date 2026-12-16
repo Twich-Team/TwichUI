@@ -32,7 +32,7 @@ Nothing here has been seen in the game. "Verified" means read from the Forever U
 
 | Kind | Due when | Shipped |
 |---|---|---|
-| Missing buff | none of the buff's names is on you (any rank; its group version counts) | Fortitude, Inner Fire, Divine Spirit, Arcane Intellect, the armors, the Mark, Omen of Clarity, the blessings and auras, Battle Shout (in combat), the aspects, Trueshot Aura, Lightning Shield. Shadow Protection, Thorns, Righteous Fury and Shield Block ship off |
+| Missing buff | none of the buff's names is on you (any rank; its group version counts) | Fortitude, Inner Fire, Divine Spirit, Arcane Intellect, the armors, the Mark, the blessings and auras, Battle Shout (in combat), the aspects, Trueshot Aura, Lightning Shield. Shadow Protection, Thorns, Righteous Fury and Shield Block ship off |
 | (group) | out of combat in a party or raid: members in range of the spell lack it | the group version glows instead once enough are missing (counting you, never you alone) and its reagent is carried. A paladin's blessings by class: the one you last gave each class |
 | Weapon buff | a weapon hand has no temporary enchant | shaman imbues (main hand), rogue poisons (either hand, while carried); "Automatic" is the one you put on that hand last |
 | Missing seal | no seal is up | in combat by default |

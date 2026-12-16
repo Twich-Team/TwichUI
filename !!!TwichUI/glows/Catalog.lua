@@ -87,7 +87,7 @@ E("missingBuff", "demonArmor", { label = "Demon Armor", class = "WARLOCK", spell
 E("missingBuff", "markOfTheWild", { label = "Mark of the Wild", class = "DRUID", spell = 1126,
     group = { spell = 21849, reagents = { 17021, 17026 } }, names = { 21849 } })
 E("missingBuff", "thorns", { label = "Thorns", class = "DRUID", spell = 467, default = false })
-E("missingBuff", "omenOfClarity", { label = "Omen of Clarity", class = "DRUID", spell = 16864, talent = true })
+-- Omen of Clarity is a passive proc talent in Forever, not a buff to maintain.
 -- Paladin: one blessing on yourself (the one you used last), one aura
 E("missingBuff", "blessingOfMight", { label = "Blessing of Might", class = "PALADIN", spell = 19740, category = "blessing",
     group = { spell = 25782, reagents = { 21177 } }, names = { 25782 } })
