@@ -147,10 +147,10 @@ Menu = function()
         entries[#entries + 1] = { text = "Tracker Layout Designer", action = function() R:OpenSettings("adventureTracker") end }
     end
     if T.CanStartRoute() then
-        table.insert(entries, 5, { text = route and "Close Tank Assist" or "Start Tank Assist", action = function()
+        table.insert(entries, 5, { text = route and "Close route guide" or "Start route guide", action = function()
             if route then T.CloseRoute() else T.StartRoute() end
         end })
-        table.insert(entries, 6, { text = "Tank Assist map", action = T.OpenRouteMap })
+        table.insert(entries, 6, { text = "Dungeon Routes map", action = T.OpenRouteMap })
         local recorder = A.RouteRecording
         local floor = recorder and recorder.Floor(inst)
         if floor and recorder.Get(inst.instance, floor) then
@@ -492,6 +492,15 @@ local function WatchRoutePosition(run)
     reader.Subscribe(positionRouteOwner, ReadRoutePosition)
 end
 
+-- The tracker bar's "Dungeon map" button: show the popped-out map for the dungeon you are in, or hide it again.
+function T.ToggleDungeonMap()
+    local inst = Runs.Content(Runs.Current())
+    if not inst then return end
+    local open = A.Routing.Popout()
+    if open and open.inst == inst then A.Routing.ClosePopout() else A.Routing.ShowPopout(inst) end
+    T.Update({})
+end
+
 function T.OpenRouteMap()
     local inst = route and A.Content.Instance(route.instance) or Runs.Content(Runs.Current())
     if inst and T.CanStartRoute(inst) then
@@ -591,6 +600,11 @@ function T.Snapshot(run)
         if not kill and not data.nextBoss and not (boss.optional or boss.rare) then data.nextBoss = UI.Plain(boss.name) end
     end
     for id, value in pairs(Values(run)) do data[id] = value[1] end
+    if inst and A.Routing.PopoutAvailable(inst) then
+        data.map = "Map"
+        local open = A.Routing.Popout()
+        data.mapOpen = open ~= nil and open.inst == inst
+    end
     if not run.quests or (run.quests.total or 0) == 0 then data.quests = nil end
     if route and route.run == run.id then
         local point = route.steps[route.step]
@@ -605,7 +619,7 @@ local function PaintLayout(run, layout)
     T.SetAppearanceShown(false)
     if not f.layout then
         f.layout = Layout.View(f, {
-            context = BindContext, step = T.StepRoute, map = T.OpenRouteMap, bosses = function()
+            context = BindContext, step = T.StepRoute, map = T.OpenRouteMap, toggleMap = T.ToggleDungeonMap, bosses = function()
                 local inst = Runs.Content(Runs.Current())
                 if inst then A.Open("journal", { instance = inst.id, tab = "bosses" }) end
             end,
@@ -839,7 +853,7 @@ local function BuildCard()
     if card then return end
     card = CreateFrame("Frame", "TwichUIAdventureSummary", UIParent)
     local width = 534
-    card:SetSize(width, 438); card:SetPoint("TOP", UIParent, "TOP", 0, -152); card:SetFrameStrata("FULLSCREEN_DIALOG")
+    card:SetSize(width, 470); card:SetPoint("TOP", UIParent, "TOP", 0, -152); card:SetFrameStrata("FULLSCREEN_DIALOG")
     card:SetClampedToScreen(true); card:EnableMouse(true); card:SetMovable(true); card:RegisterForDrag("LeftButton")
     card:SetScript("OnDragStart", card.StartMoving)
     card:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); self.userPlaced = true end)
@@ -906,15 +920,34 @@ local function BuildCard()
     end
     card.partyNote = UI.Text(party.body, 12, false, UI.MUTED); card.partyNote:SetPoint("LEFT", 0, 0)
 
-    card.history = UI.Button(card, "Run History", 10, 402, 120, 27, function()
+    local row = 434
+    card.history = UI.Button(card, "Run History", 10, row, 104, 27, function()
         if card.run then card:Hide(); A.Open("history", { run = card.run.id }) end
-    end, "confirmation")
-    card.journal = UI.Button(card, "Adventure Journal", 138, 402, 135, 27, function()
+    end)
+    card.journal = UI.Button(card, "Journal", 120, row, 80, 27, function()
         local inst = card.run and Runs.Content(card.run)
         if inst then card:Hide(); A.Open("journal", { instance = inst.id, tab = "history" }) end
     end)
-    card.xp = UI.Text(card, 12, false, UI.MUTED); card.xp:SetPoint("BOTTOMRIGHT", -88, 15)
-    card.done = UI.Button(card, "Close", 451, 402, 73, 27, function() card:Hide() end)
+    UI.Tip(card.journal, "Adventure Journal", "Open this dungeon's page in the Adventure Journal.")
+    card.keep = UI.Button(card, "Keep run", 232, row, 90, 27, function()
+        if not card.run then return end
+        Runs.Keep(card.run.id, true)
+        card:Hide()
+    end, "confirmation")
+    card.discard = UI.Button(card, "Discard run", 328, row, 100, 27, function()
+        local run = card.run
+        if not run then return end
+        if not card.confirmDiscard then
+            card.confirmDiscard = true
+            card.discard:SetText("Sure? Discard")
+            return
+        end
+        card.confirmDiscard = nil
+        if Runs.Discard(run.id) then card:Hide(); card.run = nil end
+    end, "danger")
+    card:HookScript("OnHide", function() card.confirmDiscard = nil; card.discard:SetText("Discard run") end)
+    card.xp = UI.Text(card, 12, false, UI.MUTED); card.xp:SetPoint("BOTTOMRIGHT", -12, 44)
+    card.done = UI.Button(card, "Close", 451, row, 73, 27, function() card:Hide() end)
     tinsert(UISpecialFrames, "TwichUIAdventureSummary")
 end
 
@@ -1014,6 +1047,11 @@ function PaintSummary(run)
     end
     card.partyPanel:SetTitle(Store.Get("reviewReminder") and #run.party > 0 and "Rate your teammates" or "Party")
     card.rate:SetEnabled(#run.party > 0); card.journal:SetEnabled(inst ~= nil)
+    card.confirmDiscard = nil; card.discard:SetText("Discard run")
+    card.keep:SetText(run.kept and "Kept" or "Keep run"); card.keep:SetEnabled(not run.kept)
+    card.discard:SetEnabled(Runs.CanDiscard(run))
+    UI.Tip(card.keep, "Keep this run", "Protects it from automatic cleanup in Run History.")
+    UI.Tip(card.discard, "Discard this run", "Removes it from Run History. Use this when you entered for something other than a run.")
 end
 
 function T.ShowSummary(run)

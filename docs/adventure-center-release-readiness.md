@@ -2,7 +2,7 @@
 
 December 13, 2026 · WoW Forever 1.60.1 build 71346 · interface 16001 · TwichUI 1.0.0
 
-**Release work is paused at the owner's direction.** The snapshot below records the installed sweep and earlier packaging rehearsal. The current development milestone is [prebuilt Tank Assist navigation](adventure-route-sources.md), tracked under AC-037 in the [acceptance tracker](adventure-center-acceptance.md).
+**Release work is paused at the owner's direction.** The snapshot below records the installed sweep and earlier packaging rehearsal. The current development milestone is [prebuilt Dungeon Routes navigation](adventure-route-sources.md), tracked under AC-037 in the [acceptance tracker](adventure-center-acceptance.md).
 
 The latest native sweep passed on the December 12 installation. The follow-up fixes below remain in the working tree. Release and owner acceptance are pending.
 
@@ -37,6 +37,6 @@ The latest native sweep passed on the December 12 installation. The follow-up fi
 - **Artwork** covers 320 of 349 distinct live encounter entries in the follow-up. The native run showed no additional Journal display IDs among 35 probed gaps in the installed index. Twenty-nine distinct entries still need authentic model evidence.
 - **Loot** has 196 unresolved reference comparisons. The follow-up's independent Polestar observations and the installed native examples retain their evidence labels.
 - **Maps** use exact native entrances where available and label approximate exterior approaches. Seven newer interiors still lack verified tile data. Wailing Caverns uses exterior guidance because the older floor omits part of the current dungeon.
-- **Tank Assist** has verified landmark instructions for six dungeons in the follow-up. Permission-cleared, continuously walked route coordinates remain an enhancement. [Route evidence](adventure-route-sources.md)
+- **Dungeon Routes** has verified landmark instructions for six dungeons in the follow-up. Permission-cleared, continuously walked route coordinates remain an enhancement. [Route evidence](adventure-route-sources.md)
 
 [Gameplay tracker](adventure-center-acceptance.md) · [Native workflow](adventure-center-live-testing.md) · [Reference data audit](adventure-center-reference.md)

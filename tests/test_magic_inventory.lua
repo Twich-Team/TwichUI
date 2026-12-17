@@ -202,12 +202,20 @@ Save({ name = "Cloth", cats = { "7:5" } })
 plan = MI.CurrentPlan(nil)
 Check(Find(plan.skipped, 2589, "reason", "quest-unknown"), "quest state not said: it stays")
 c.C_Container.GetContainerItemQuestInfo = questInfo
+-- a quest-class item the rule lists by name may move; one that starts a quest, or a merely matched one, may not
+do
+  local stack = { id = 19, quest = true, conjured = false, inSet = false, locked = false, bound = false }
+  Check(MI.StackProblem(stack, "bank", { include = { [19] = true } }) == nil, "an item the rule lists by name may move")
+  Check(MI.StackProblem(stack, "bank", { include = {} }) == "quest", "a quest item matched only by category stays")
+  stack.questStarter = true
+  Check(MI.StackProblem(stack, "bank", { include = { [19] = true } }) == "quest", "a quest-starting item stays even if listed")
+end
 -- quest, conjured, locked
 Reset()
 c.Bags({ [0] = { size = 16, slots = { [1] = { 5000, 5, quest = true }, [2] = { 8079, 10, conjured = true }, [3] = { 1179, 5, locked = true }, [4] = { 1179, 5 } } } })
 Save({ name = "Everything", include = { [5000] = true, [8079] = true, [1179] = true } })
 plan = MI.CurrentPlan(nil)
-Check(Find(plan.skipped, 5000, "reason", "quest"), "a quest item is protected even when included by ID")
+Check(Entry(plan, 5000) and not Find(plan.skipped, 5000, "reason", "quest"), "a quest-class item listed by ID in a rule may move")
 Check(Find(plan.skipped, 8079, "reason", "conjured"), "a conjured item is protected even when included by ID")
 Check(Find(plan.skipped, 1179, "reason", "locked"), "a locked stack stays")
 local milk = Entry(plan, 1179)

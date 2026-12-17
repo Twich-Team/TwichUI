@@ -804,10 +804,10 @@ local function RunPose(t, number, pose)
         end
     elseif key == "tank-assist" or key == "deadmines-route" then
         local journal = A.Journal
-        if t:Check(journal.SetTankAssist(true), "Ragefire native map opens the Tank Assist panel") then
+        if t:Check(journal.SetTankAssist(true), "Ragefire native map opens the Dungeon Routes panel") then
             local panel = journal.map.tank
             t:Check(panel:IsVisible() and not panel.canRecord, "outside Ragefire, private recording stays unavailable")
-            t:Check(not A.Tracker.CanStartRoute(), "the normal sweep cannot activate Tank Assist in Tracker")
+            t:Check(not A.Tracker.CanStartRoute(), "the normal sweep cannot activate Dungeon Routes in Tracker")
             t:Check(not panel.playing and not panel:GetScript("OnUpdate"), "no preview or position sampling on open")
             t:Check(panel.plan and panel.plan.coverage == "waypoints" and panel.play:IsShown(),
                 "prebuilt mapped route opens with playback controls")
@@ -1087,7 +1087,7 @@ local function RunPose(t, number, pose)
     if checkText then t:Fact("run-history.unrecorded.labels", pending) end
     if key == "overview" then
         local link = W.pages.overview.host.tankLink
-        t:Check(link:IsVisible() and link.text:GetWidth() >= link.text:GetStringWidth(), "the Tank Assist dashboard action fits")
+        t:Check(link:IsVisible() and link.text:GetWidth() >= link.text:GetStringWidth(), "the Dungeon Routes dashboard action fits")
     end
     if key == "overview" or key == "readiness" then
         local frames, cursor, source = { W.pages[page].host }, 1
@@ -1529,7 +1529,7 @@ TL.Case{ id = "tracker.live.appearance", cat = "tracker", class = "readonly", bu
     t:Fact("tracker.roster", total)
     t:Fact("tracker.tank-assist", A.Tracker.RouteState() and "active" or "closed")
     if frame.route and frame.route:IsVisible() then
-        t:Check(frame.route.map:IsVisible(), "active Tank Assist offers a direct map action")
+        t:Check(frame.route.map:IsVisible(), "active Dungeon Routes offers a direct map action")
         t:Check(frame.route.note:GetStringHeight() <= frame.route.note:GetHeight(),
             "the whole route instruction fits in the Tracker")
     end
@@ -1690,7 +1690,7 @@ TL.Case{ id = "navigation.live.maps", cat = "navigation", class = "readonly", bu
         return A.Runs.Current() == navigationRun and A.Runs.inside and not InCombatLockdown()
     end
     local pop = A.Routing.ShowPopout(inst, floor or reportedFloor)
-    if not t:Check(pop and pop:IsVisible(), "Tank Assist opens for the current run") then return end
+    if not t:Check(pop and pop:IsVisible(), "Dungeon Routes opens for the current run") then return end
     t:Wait(.35)
     local shown = pop.floor or pop.backdrop
     local live, point = position.MatchFloor(position.Snapshot(), bindings)
@@ -1700,7 +1700,7 @@ TL.Case{ id = "navigation.live.maps", cat = "navigation", class = "readonly", bu
     t:Check(pop.player:IsShown() == (live ~= nil and shown ~= nil and live == shown[1]),
         "the marker appears only for a supported live projection on the displayed floor")
     if pop.player:IsShown() and point then
-        t:Check(pop.playerX == point.x and pop.playerY == point.y, "Tank Assist marker uses the projected chart coordinates")
+        t:Check(pop.playerX == point.x and pop.playerY == point.y, "Dungeon Routes marker uses the projected chart coordinates")
     end
     Live.Capture(t, 1, "navigation-map", Live.Layout(t, pop, pop, "navigation-map"),
         function() return SafeStop() and pop:IsVisible() end)
@@ -1833,7 +1833,7 @@ TL.Case{ id = "tracker.designer.floating", cat = "tracker-designer", class = "re
     designer.Target("floating")
     t:Check(not p:DropComponent("name", { before = "portraits", part = p.rows[1].part }) and designer.Layout().preset == "Tank",
         "dropping at the original position preserves the current preset")
-    t:Check(designer.Move("quests", "route", 2), "component can be inserted before Tank Assist")
+    t:Check(designer.Move("quests", "route", 2), "component can be inserted before Dungeon Routes")
     t:Check(designer.Configure("portraits", "count", 3), "portrait limit is configurable")
     t:Check(designer.Configure("quests", "label", true), "component label is configurable")
     local layout = designer.Layout()
@@ -1850,7 +1850,7 @@ TL.Case{ id = "tracker.designer.floating", cat = "tracker-designer", class = "re
     local routePreview = p.sample.parts.route
     local _, lineSize = routePreview.note:GetFont()
     t:Check(routePreview.note:GetStringHeight() > lineSize and routePreview.note:GetStringHeight() + 19 <= routePreview:GetHeight(),
-        "long Tank Assist guidance wraps within the preview instead of clipping at the first line")
+        "long Dungeon Routes guidance wraps within the preview instead of clipping at the first line")
     p.sampleData.routeNote = routeSample
     t:Check(p:DropComponent("quests", p.destinations[4]), "drag destinations move a component onto another row")
     local _, moved = A.TrackerLayout.Index(designer.Layout(), "quests")

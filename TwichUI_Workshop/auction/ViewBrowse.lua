@@ -459,7 +459,7 @@ local function Build(p)
         self.hint:SetShown(self:GetText()=="" and not self:HasFocus())
     end)
     local filters = A.Card(p,"Category",540); p.filters=filters
-    filters:SetWidth(222); filters:SetPoint("TOPLEFT",0,-52); filters:SetPoint("BOTTOMLEFT",0,0)
+    filters:SetWidth(222); filters:SetPoint("TOPLEFT",0,-88); filters:SetPoint("BOTTOMLEFT",0,0)
     p.categoryButtons={}
     p.expanded={}
     local function SetTree(tree,byID)
@@ -512,7 +512,7 @@ local function Build(p)
         return r
     end
     p.categoryList=UI.List(filters,42,CategoryRow,360,false)
-    p.categoryList.box:SetPoint("TOPLEFT",6,-36);p.categoryList.box:SetPoint("BOTTOMRIGHT",-6,324)
+    p.categoryList.box:SetPoint("TOPLEFT",6,-36);p.categoryList.box:SetPoint("BOTTOMRIGHT",-6,190)
     Refresh=function()
         local rows={}
         if p.nativeReady then rows[1]={key="all",name="All Categories",depth=0} end
@@ -531,15 +531,15 @@ local function Build(p)
     UI.Tip(filters,"Category hierarchy","Uses the loaded Forever category tree and native filters. Before native category data is available, saved research offers broad item groups. Native categories become available after a normal auctioneer visit.")
     p.levelInputs={}
     for i,field in ipairs({"requiredLevel","itemLevel"}) do
-        local y=310-(i-1)*64
-        local label=A.Text(filters,field=="requiredLevel" and "Required level · min / max" or "Item level · min / max",11,12,-1,-12,UI.K.textDim)
-        label:ClearAllPoints();label:SetPoint("BOTTOMLEFT",12,y)
+        local x0=(i-1)*272
+        local label=A.Text(p,field=="requiredLevel" and "Required level" or "Item level",11,12,-1,-12,UI.K.textDim)
+        label:ClearAllPoints();label:SetPoint("TOPLEFT",x0,-52)
         for j,prefix in ipairs({"min","max"}) do
             local key=prefix..field
-            local box=UI.L.EditBox(filters,92,28);UI.CL.Dress(box,"field")
-            box:SetPoint("BOTTOMLEFT",12+(j-1)*102,y-30);box:SetMaxLetters(6);box:SetNumeric(true)
+            local box=UI.L.EditBox(p,72,28);UI.CL.Dress(box,"field")
+            box:SetPoint("TOPLEFT",x0+96+(j-1)*84,-44);box:SetMaxLetters(6);box:SetNumeric(true)
             p.levelInputs[key]=box
-            UI.Tip(box,"Level filters","Blank bounds allow any level. Unknown levels are excluded when a bound is set. Item level filters and level sorting apply to loaded live results; use More results for partial searches.")
+            UI.Tip(box,"Level filters (minimum / maximum)","Blank bounds allow any level. Unknown levels are excluded when a bound is set. Item level filters and level sorting apply to loaded live results; use More results for partial searches.")
             box:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
             local function Apply(self)
                 local text=self:GetText()

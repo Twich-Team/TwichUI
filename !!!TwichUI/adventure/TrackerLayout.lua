@@ -15,7 +15,8 @@ L.COMPONENTS = {
     { "wipes", "Group wipes", "Activity", R.PATH .. [[media\guides\status-failed-small.tga]], "statWipes" },
     { "bar", "Boss progress bar", "Progress", UI.Art("progression", 16), "trackerProgress" },
     { "xp", "Experience", "Progress", R.PATH .. [[media\loot\upgrade-small]], "statXP" },
-    { "route", "Tank Assist guidance", "Tank Assist", UI.Art("journal", 16) },
+    { "route", "Dungeon Routes guidance", "Dungeon Routes", UI.Art("journal", 16) },
+    { "map", "Dungeon map button", "Dungeon Routes", R.PATH .. [[media\icons\mapsNavigation-small.tga]] },
     { "quests", "Quest objectives", "Quests", UI.Art("quests", 16), "statQuests" },
     { "gold", "Gold looted", "Loot & rewards", R.PATH .. [[media\npcs\coins-small]], "statGold" },
     { "loot", "Items seen", "Loot & rewards", R.PATH .. [[media\loot\chest-small]], "statLoot" },
@@ -178,7 +179,7 @@ function L.Preview(stage)
     local inst = A.Content.Instance(389)
     local sample = sampleRuns[stage or "During run"] or sampleRuns["During run"]
     local nextBoss = inst and inst.bosses[sample.killed + 1]
-    local data = { name = "Ragefire Chasm", instance = inst, required = 4, bosses = {}, wipes = "0",
+    local data = { name = "Ragefire Chasm", instance = inst, required = 4, bosses = {}, wipes = "0", map = "Map",
         nextBoss = nextBoss and nextBoss.name, wish = sample.killed == 4 and "0" or "2" }
     for key, value in pairs(sample) do data[key] = value end
     for i = 1, data.required do

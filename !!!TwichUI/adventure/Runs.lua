@@ -141,6 +141,8 @@ function U.Check(reload)
     local ctx = U.ReadInstance()
     if not ctx then return end
     local run = Current()
+    if not ctx.inside then U.discardedHere = nil end
+    if ctx.inside and U.discardedHere and not run then U.inside = true; return end
     if not ctx.inside then
         if U.inside and run and run.state == "active" then run.last = Now() end
         if run and run.state == "active" and Now() - run.last > U.RESUME then Finish(run, "expired"); Emit("end") end
@@ -562,6 +564,32 @@ function U.Delete(id)
         end
     end
     return false
+end
+
+-- Keep protects a run from retention pruning; Discard drops a run the player does not want, even while they are
+-- still inside the instance (the player entered for something other than a run). No new run opens until they leave.
+function U.Keep(id, on)
+    local run = U.ByID(id)
+    if not run or Store.held then return false end
+    run.kept = on ~= false or nil
+    Emit("runKept")
+    return true
+end
+
+function U.CanDiscard(run)
+    if not run or Store.held or InCombatLockdown and InCombatLockdown() then return false end
+    return U.CanDelete(run) or Store.DB().active[run.char] == run.id and run.char == Store.CharKey()
+end
+
+function U.Discard(id)
+    local run = U.ByID(id)
+    if not run or not U.CanDiscard(run) then return false end
+    if run.state == "active" then
+        local inside = U.inside
+        Finish(run, "discarded")
+        if inside then U.discardedHere = true end
+    end
+    return U.Delete(id)
 end
 
 -- Wishlist drops left in this run: wished items whose source boss is not yet killed (or with no boss known).

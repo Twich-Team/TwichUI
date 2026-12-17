@@ -1,4 +1,4 @@
--- Authored cue-by-cue Tank Assist routes. These sources establish landmarks and
+-- Authored cue-by-cue dungeon routes. These sources establish landmarks and
 -- encounter order. No third-party traces or inferred floor coordinates are included.
 local A = TwichUI.Adventure
 local guides = {}

@@ -10,7 +10,7 @@ local function Part(parent, id, actions)
     entry.icon = entry:CreateTexture(nil, "ARTWORK")
     entry.icon:SetTexture(spec[4])
     entry.icon:SetPoint("LEFT")
-    if id ~= "bar" and id ~= "portraits" and id ~= "route" then
+    if id ~= "bar" and id ~= "portraits" and id ~= "route" and id ~= "map" then
         UI.Tip(entry, spec[2], function() return entry.text:GetText() end)
     end
     if id == "bar" then
@@ -30,6 +30,17 @@ local function Part(parent, id, actions)
             entry.next:SetPoint("RIGHT", entry.map, "LEFT", -3, 0)
             entry.back:SetPoint("RIGHT", entry.next, "LEFT", -3, 0)
         end
+    elseif id == "map" then
+        -- The addon's map art as a button: shows or hides the popped-out map for this dungeon. A gold bar under it says it is open.
+        entry.button = UI.IconButton(entry, "", 30, function() if actions and actions.toggleMap then actions.toggleMap() end end)
+        UI.Icon(entry.button.icon, "mapsNavigation", 30); UI.Icon(entry.button.hl, "mapsNavigation", 30)
+        entry.button:SetPoint("LEFT")
+        entry.lit = entry:CreateTexture(nil, "OVERLAY")
+        entry.lit:SetColorTexture(UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], 1)
+        entry.lit:SetHeight(2); entry.lit:SetPoint("BOTTOMLEFT", entry.button, "BOTTOMLEFT", 3, -1)
+        entry.lit:SetPoint("BOTTOMRIGHT", entry.button, "BOTTOMRIGHT", -3, -1)
+        UI.Tip(entry.button, function() return entry.open and "Hide dungeon map" or "Show dungeon map" end,
+            "The popped-out map for this dungeon.")
     elseif id == "portraits" then
         entry.medals = {}
         for i = 1, 7 do
@@ -60,6 +71,8 @@ local function Part(parent, id, actions)
         if entry.medals then
             for _, tile in ipairs(entry.medals) do actions.context(tile) end
             actions.context(entry.more)
+        elseif entry.button then
+            actions.context(entry.button)
         elseif entry.back then
             for _, button in ipairs({ entry.back, entry.next, entry.map }) do actions.context(button) end
         end
@@ -106,6 +119,16 @@ local function PaintPart(entry, part, data, maxWidth)
         entry.icon:SetSize(27 * scale, 27 * scale)
         return 27 * scale, 28 * scale
     end
+    if id == "map" then
+        entry.icon:Hide(); entry.text:Hide()
+        entry.open = data.mapOpen and true or false
+        entry.lit:SetShown(entry.open)
+        entry.button.icon:SetAlpha(entry.open and 1 or .8)
+        local w = math.floor(30 * scale)
+        entry.button:SetSize(w, w)
+        return w, math.max(26, w + 2)
+    end
+    entry.text:Show()
     entry.icon:SetShown(part.icon and id ~= "portraits" and id ~= "bar" and id ~= "route")
     local iconSize = entry.icon:IsShown() and math.floor(18 * scale) or 0
     entry.icon:SetSize(math.max(iconSize, 1), math.max(iconSize, 1))
