@@ -1,6 +1,7 @@
 -- Hosted inside the existing Settings window. The same view renderer paints the floating Tracker.
 local R, K = TwichUI, TwichUI.SettingsKit
 local A = R.Adventure
+if not (A and A.TrackerLayout and A.UI and A.Store) then return end
 local L, UI, S = A.TrackerLayout, A.UI, A.Store
 local D = {}
 R.AdventureTrackerDesigner = D

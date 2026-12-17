@@ -62,6 +62,7 @@ c.C_AddOns.LoadAddOn = function(name)
 end
 c.C_AddOns.LoadAddOn("TwichUI_Settings")
 local R = c.TwichUI
+assert(R.SettingsUI and not R.AdventureTrackerDesigner, "Gear settings can load before Adventure Center")
 local GW, P = R.GearWindow, R.GearPrefs
 local canvas = GW.Frame()
 assert(canvas and GW.Frame() == canvas, "one frame, made once")
