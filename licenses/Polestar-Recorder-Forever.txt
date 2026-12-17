@@ -1,0 +1,15 @@
+World of Warcraft: Forever loot observations by Polestar Recorder contributors.
+Polestar Guides and the players who contributed recordings are credited as the authors.
+
+Source snapshot:
+https://github.com/Polestar-Guides/polestar/blob/1b8267e893b36f49d790893c83a33665fe2ae9de/data/codex/recorded.json
+
+The Polestar data and licensing notice says that its own recorded data is
+licensed under the Creative Commons Attribution 4.0 International License:
+https://github.com/Polestar-Guides/polestar/blob/1b8267e893b36f49d790893c83a33665fe2ae9de/THIRD_PARTY.md#distributing-polestar
+https://creativecommons.org/licenses/by/4.0/
+
+TwichUI uses a subset of the aggregate NPC and recipe IDs with their distinct
+player counts and snapshot date. It cross-checks NPCs and instance encounters
+with its pinned Forever sources and joins item IDs to the current client item
+table. No personal data, copied addon code, guide text, or drop rates are used.

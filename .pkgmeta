@@ -46,6 +46,7 @@ ignore:
   - TWICHUI_APPROVED_STYLE_2026-10-31.png
   # the in-game Test Lab is a development tool and must never be in a release (docs/testlab.md)
   - TwichUI_TestLab
+  - TwichUI_TestLabPassive
   # the saved-data load-test companions (a large synthetic saved file and its clock) are development tools too (docs/testlab.md)
   - TwichUI_LoadTest
   - TwichUI_LoadTestClock

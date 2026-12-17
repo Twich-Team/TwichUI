@@ -1,0 +1,33 @@
+{
+  "build": "1.60.1.71427",
+  "floor": 1029592,
+  "corridorPortals": 39,
+  "points": [
+    [
+      0.5142736,
+      0.6107572
+    ],
+    [
+      0.5804968,
+      0.6505965
+    ],
+    [
+      0.580857,
+      0.6833387
+    ],
+    [
+      0.5636223,
+      0.7250749
+    ],
+    [
+      0.5901377,
+      0.8703341
+    ]
+  ],
+  "sources": [
+    "https://github.com/JIVESCORP/eg-link-output-wowf/tree/d74e924305bd6b602a99ee6973e0d3b0c6b6ea89/data/wowf/1.60.1.71346",
+    "https://www.wowhead.com/forever/guide/city-of-dalaran-dungeon-overview-location-rewards",
+    "https://mobalytics.gg/wow-forever/profile/rampagewow-1zhvs5/dungeons/city-of-dalaran-dungeon-guide"
+  ],
+  "knownLimitation": "This corridor connects observed fight areas. Dungeon arrival, route to the city, and any exact portal triggers are unverified."
+}

@@ -574,7 +574,7 @@ end
 local function ValidSchemaNumber(n) return P.IsCount(n) end
 
 -- Whether any other TwichUI saved variable holds something (read as loaded from disk; nothing is created).
-local OTHER_ROOTS = { "TwichUIChronicleDB", "TwichUIBackupDB", "TwichUIShareDB", "TwichUIRestoreDB", "TwichUILedgerDB" }
+local OTHER_ROOTS = { "TwichUIChronicleDB", "TwichUIBackupDB", "TwichUIShareDB", "TwichUIRestoreDB", "TwichUILedgerDB", "TwichUIAdventureDB" }
 local function HasOtherData()
     for _, name in ipairs(OTHER_ROOTS) do
         local t = _G[name]

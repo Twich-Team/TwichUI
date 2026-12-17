@@ -1,0 +1,18 @@
+Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+Loot reference snapshot:
+https://github.com/JIVESCORP/eg-link-output-wowf/tree/43c4fad7a951768df74451aa78a1afc411db26d8/data/wowf
+
+Quest planning and initial portrait reference snapshot:
+https://github.com/JIVESCORP/eg-link-output-wowf/tree/d74e924305bd6b602a99ee6973e0d3b0c6b6ea89/data/wowf
+
+Wailing Caverns encounter observations:
+https://github.com/JIVESCORP/eg-link-output-wowf/blob/d74e924305bd6b602a99ee6973e0d3b0c6b6ea89/data/wowf/1.60.1.70862/encounters.json
+
+TwichUI adapts aggregate encounter loot rolls and item identity metadata to build-specific
+Adventure Center reference rows. Earlier rolls retain their observed build after
+encounter and item identities are matched to the current release. Creature display metadata is joined to exact encounter
+and creature identities for encounter portraits. Quest and NPC metadata supplies quest
+steps, rewards, and matched map points where recorded. Creature-cache quest item lists
+corroborate authored quest-conditioned drops.
+Seven Wailing Caverns encounter-area readings are projected into TwichUI's native overhead map.

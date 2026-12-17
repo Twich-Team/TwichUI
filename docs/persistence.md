@@ -19,6 +19,7 @@ is keyed by `"Name - Realm"` inside an account-wide variable.
 | `TwichUIBackupDB` | undo snapshots | `setup/Setups.lua` | none | one `[character]` snapshot per character that applied a setup |
 | `TwichUIRestoreDB` | restore points ("Backups") | `setup/Restore.lua` | none | `points[]` (each: addon `tables`, and `own`: TwichUI's own settings, see "Backups of TwichUI's own settings"), `ownUndo` (the TwichUI settings the last restore replaced; one slot), `applyOwn` (a restore or Undo of them queued for the next load) |
 | `TwichUIChronicleDB` | feature data (the Journey Chronicle) | `chronicle/Data.lua` | `version` (integer) | `chars["Name - Realm"]` records: entries, notes, tracking state |
+| `TwichUIAdventureDB` | feature data (the Adventure Center), account-wide | `adventure/Store.lua` | `version` (integer, 1) | `wishlist`, `players` (your private Player Journal: everyone you finished a run with, unrated until you add a rating, tags or a note), `runs` (bounded run history), `active` (each character's run in progress, for `/reload` and re-entry), `observed` (encounter IDs and drops seen in play), `chars["Name - Realm"]` (last bank reading), `profiles` (readiness profiles). Never in a profile, a share or a backup; a newer or unreadable save is held, not written. Its preferences are `TwichUIDB.ui.adventure`. See `docs/adventure-center.md` |
 | `TwichUIFishingDB` | feature data and preferences (TwichUI Fishing), declared by `TwichUI_Fishing.toc`, read only once that addon loads | `TwichUI_Fishing/Store.lua` | `schema` (integer) | `config` (fishing preferences, account-wide, not yet in profiles), `client` (interaction settings to put back), `capability`, `chars["Name - Realm"]` records: the session in progress, session summaries (at most 100), lifetime totals, the container queue, the gear snapshot; see `docs/fishing.md` |
 
 Kept apart on purpose: configuration (`TwichUIDB`) is small and safe to reset; sharing records and restore points are
@@ -30,7 +31,7 @@ as a table and never from a walk of the saved variables. Your own backups keep t
 ## Backups of TwichUI's own settings
 
 A backup (`setup/Restore.lua`) holds `own = { schema, made, addon, keys }`: copies of the `TwichUIDB` keys that are
-settings. `RS.OWN_KEYS`: `modules`, `ui`, `gear`, `shareTransport`, `profiles`, `profileKeys`, `profileState`;
+settings. `RS.OWN_KEYS`: `modules`, `ui`, `gear`, `groupFinder`, `shareTransport`, `profiles`, `profileKeys`, `profileState`;
 `RS.OWN_SETUP` (inside `setup`): `selection`, `recommend`, `trusted`, `twichui`. That is every setting, including the
 switches that act for you, places and the profile choices. Everything else is a record or a copy, not a setting, and
 is listed in `RS.OWN_LEFT_OUT` with its reason: `pins` (a restore never removes a pin), `npcs` (nor an NPC), `guildLoc` (a restore never changes whether your position is shared), `layouts` (a layout install's record), `storedData`, `whisperProbe`,

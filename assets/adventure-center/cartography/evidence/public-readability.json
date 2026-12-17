@@ -1,0 +1,146 @@
+{
+  "build": "1.60.1.71427",
+  "floors": [
+    {
+      "id": 1030521,
+      "name": "barrow-deeps-native",
+      "tool": "Forever Dungeon Routes metadata",
+      "w": 1002,
+      "h": 668,
+      "tiles": 109,
+      "readable": 109,
+      "missing": [],
+      "empty": [],
+      "bbox": [
+        225,
+        92,
+        868,
+        621
+      ]
+    },
+    {
+      "id": 1029811,
+      "name": "hyjal-summit-native",
+      "tool": "Forever Dungeon Routes metadata",
+      "w": 1002,
+      "h": 668,
+      "tiles": 20,
+      "readable": 20,
+      "missing": [],
+      "empty": [],
+      "bbox": [
+        31,
+        47,
+        926,
+        668
+      ]
+    },
+    {
+      "id": 248,
+      "name": "onyxia-native",
+      "tool": "Forever Dungeon Routes metadata",
+      "w": 1002,
+      "h": 668,
+      "tiles": 11,
+      "readable": 11,
+      "missing": [],
+      "empty": [],
+      "bbox": [
+        257,
+        73,
+        826,
+        657
+      ]
+    },
+    {
+      "id": 2981,
+      "name": "hyjal-summit-mu",
+      "tool": "MapUtils metadata",
+      "w": 1280,
+      "h": 1024,
+      "kind": "adt",
+      "tiles": 20,
+      "readable": 20,
+      "missing": [],
+      "empty": [],
+      "bbox": [
+        0,
+        0,
+        1280,
+        1024
+      ]
+    },
+    {
+      "id": 2981002,
+      "name": "hyjal-dreambound-pinnacle",
+      "tool": "MapUtils metadata",
+      "w": 1280,
+      "h": 1280,
+      "kind": "adt",
+      "tiles": 25,
+      "readable": 25,
+      "missing": [],
+      "empty": [],
+      "bbox": [
+        0,
+        0,
+        1280,
+        1280
+      ]
+    },
+    {
+      "id": 2981003,
+      "name": "hyjal-undergrove",
+      "tool": "MapUtils metadata",
+      "w": 2752,
+      "h": 1230,
+      "kind": "adt",
+      "tiles": 40,
+      "readable": 40,
+      "missing": [],
+      "empty": [],
+      "bbox": [
+        0,
+        48,
+        2654,
+        1229
+      ]
+    },
+    {
+      "id": 2981004,
+      "name": "hyjal-emerald-antechamber",
+      "tool": "MapUtils metadata",
+      "w": 843,
+      "h": 768,
+      "kind": "adt180",
+      "tiles": 9,
+      "readable": 9,
+      "missing": [],
+      "empty": [],
+      "bbox": [
+        132,
+        0,
+        842,
+        542
+      ]
+    },
+    {
+      "id": 3052,
+      "name": "barrow-deeps-mu",
+      "tool": "MapUtils metadata",
+      "w": 1024,
+      "h": 768,
+      "kind": "adt",
+      "tiles": 12,
+      "readable": 12,
+      "missing": [],
+      "empty": [],
+      "bbox": [
+        0,
+        0,
+        1024,
+        768
+      ]
+    }
+  ]
+}

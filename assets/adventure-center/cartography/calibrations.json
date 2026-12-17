@@ -1,0 +1,2152 @@
+{
+  "frame": [
+    1002,
+    668
+  ],
+  "maps": {
+    "1030651": {
+      "controls": [
+        [
+          "North vault medallion",
+          [
+            517,
+            125
+          ],
+          [
+            516,
+            125
+          ]
+        ],
+        [
+          "North rectangular lintel center",
+          [
+            517,
+            169
+          ],
+          [
+            514,
+            165
+          ]
+        ],
+        [
+          "North corridor south edge",
+          [
+            516,
+            231
+          ],
+          [
+            514,
+            232
+          ]
+        ],
+        [
+          "Square Plunder hall southwest corner",
+          [
+            466,
+            396
+          ],
+          [
+            465,
+            397
+          ]
+        ],
+        [
+          "Square Plunder hall southeast corner",
+          [
+            556,
+            397
+          ],
+          [
+            560,
+            397
+          ]
+        ],
+        [
+          "Faldrim gallery southwest corner",
+          [
+            466,
+            493
+          ],
+          [
+            465,
+            496
+          ]
+        ],
+        [
+          "Faldrim gallery northeast corner",
+          [
+            553,
+            406
+          ],
+          [
+            556,
+            402
+          ]
+        ],
+        [
+          "West gallery east edge",
+          [
+            393,
+            451
+          ],
+          [
+            395,
+            448
+          ]
+        ],
+        [
+          "East gallery west edge",
+          [
+            628,
+            449
+          ],
+          [
+            628,
+            449
+          ]
+        ],
+        [
+          "Narrow cave gallery door",
+          [
+            695,
+            425
+          ],
+          [
+            693,
+            426
+          ]
+        ],
+        [
+          "Elemental cavern northeast shoulder",
+          [
+            754,
+            281
+          ],
+          [
+            757,
+            280
+          ]
+        ],
+        [
+          "Entrance lower threshold center",
+          [
+            508,
+            628
+          ],
+          [
+            511,
+            632
+          ]
+        ],
+        [
+          "Entrance illuminated square center",
+          [
+            511,
+            549
+          ],
+          [
+            510,
+            546
+          ]
+        ],
+        [
+          "West lower annex hinge",
+          [
+            429,
+            520
+          ],
+          [
+            430,
+            522
+          ]
+        ],
+        [
+          "East lower annex hinge",
+          [
+            589,
+            516
+          ],
+          [
+            592,
+            522
+          ]
+        ],
+        [
+          "West disconnected ice bridge upper landing",
+          [
+            418,
+            234
+          ],
+          [
+            421,
+            235
+          ]
+        ],
+        [
+          "East disconnected ice bridge lower landing",
+          [
+            690,
+            237
+          ],
+          [
+            690,
+            237
+          ]
+        ]
+      ],
+      "validation": [
+        [
+          "North vault geometric center",
+          [
+            516,
+            123
+          ],
+          [
+            515,
+            124
+          ]
+        ],
+        [
+          "West gallery north outer corner",
+          [
+            294,
+            429
+          ],
+          [
+            291,
+            428
+          ]
+        ],
+        [
+          "East gallery south outer corner",
+          [
+            726,
+            469
+          ],
+          [
+            732,
+            471
+          ]
+        ],
+        [
+          "West gallery first upper burial niche",
+          [
+            306,
+            413
+          ],
+          [
+            306,
+            413
+          ]
+        ],
+        [
+          "Cavern throat at Plunder",
+          [
+            562,
+            347
+          ],
+          [
+            564,
+            347
+          ]
+        ],
+        [
+          "North hall narrow corridor axis",
+          [
+            515,
+            276
+          ],
+          [
+            515,
+            275
+          ]
+        ],
+        [
+          "Lower entrance west corner",
+          [
+            474,
+            626
+          ],
+          [
+            474,
+            627
+          ]
+        ]
+      ],
+      "artwork": "hall-of-thanes-source.png",
+      "sha256": "eb7df050f23c5af3c6649754025de66128afb35b9de5d07c4797901424d45ba2"
+    },
+    "1029991": {
+      "controls": [
+        [
+          "North gate center",
+          [
+            529,
+            87
+          ],
+          [
+            527,
+            87
+          ]
+        ],
+        [
+          "Northwest exterior square bastion",
+          [
+            310,
+            111
+          ],
+          [
+            307,
+            111
+          ]
+        ],
+        [
+          "Northeast exterior square bastion",
+          [
+            747,
+            110
+          ],
+          [
+            748,
+            110
+          ]
+        ],
+        [
+          "Upper courtyard center fountain",
+          [
+            528,
+            144
+          ],
+          [
+            526,
+            142
+          ]
+        ],
+        [
+          "West northern court fountain",
+          [
+            382,
+            187
+          ],
+          [
+            379,
+            185
+          ]
+        ],
+        [
+          "East northern court fountain",
+          [
+            671,
+            189
+          ],
+          [
+            674,
+            186
+          ]
+        ],
+        [
+          "West southern court fountain",
+          [
+            380,
+            327
+          ],
+          [
+            378,
+            332
+          ]
+        ],
+        [
+          "East southern court fountain",
+          [
+            672,
+            332
+          ],
+          [
+            674,
+            331
+          ]
+        ],
+        [
+          "Central dome",
+          [
+            527,
+            336
+          ],
+          [
+            525,
+            337
+          ]
+        ],
+        [
+          "Southwest bent building corner",
+          [
+            370,
+            395
+          ],
+          [
+            377,
+            397
+          ]
+        ],
+        [
+          "East lower junction circle",
+          [
+            705,
+            371
+          ],
+          [
+            706,
+            372
+          ]
+        ],
+        [
+          "Southeast outer bend",
+          [
+            679,
+            539
+          ],
+          [
+            675,
+            538
+          ]
+        ],
+        [
+          "Southern shore tower base",
+          [
+            553,
+            606
+          ],
+          [
+            555,
+            606
+          ]
+        ],
+        [
+          "Southwest outer bend",
+          [
+            384,
+            535
+          ],
+          [
+            374,
+            530
+          ]
+        ],
+        [
+          "Upper left recessed square",
+          [
+            347,
+            149
+          ],
+          [
+            348,
+            150
+          ]
+        ],
+        [
+          "Southeast interior fountain",
+          [
+            588,
+            537
+          ],
+          [
+            590,
+            535
+          ]
+        ]
+      ],
+      "validation": [
+        [
+          "Central dome south annex center",
+          [
+            532,
+            388
+          ],
+          [
+            527,
+            389
+          ]
+        ],
+        [
+          "North entrance outer apron axis",
+          [
+            530,
+            24
+          ],
+          [
+            527,
+            23
+          ]
+        ],
+        [
+          "West north-south wall midpoint tower",
+          [
+            310,
+            256
+          ],
+          [
+            308,
+            260
+          ]
+        ],
+        [
+          "East north-south wall midpoint tower",
+          [
+            744,
+            262
+          ],
+          [
+            745,
+            259
+          ]
+        ],
+        [
+          "Upper east stone strip endpoint",
+          [
+            675,
+            214
+          ],
+          [
+            674,
+            213
+          ]
+        ],
+        [
+          "Path southeast of the dome at the curve",
+          [
+            639,
+            398
+          ],
+          [
+            642,
+            397
+          ]
+        ],
+        [
+          "Northeast small court fountain",
+          [
+            707,
+            146
+          ],
+          [
+            706,
+            147
+          ]
+        ]
+      ],
+      "artwork": "ruins-of-lordaeron-source.png",
+      "sha256": "8e711cfda2f3fe990df2503def79766aa499f4f23b26ee04291e09fbb3d60df1"
+    },
+    "1029981": {
+      "controls": [
+        [
+          "Western excavation plinth center",
+          [
+            75,
+            299
+          ],
+          [
+            72,
+            298
+          ]
+        ],
+        [
+          "First bone in northwest passage",
+          [
+            163,
+            148
+          ],
+          [
+            162,
+            144
+          ]
+        ],
+        [
+          "Northwest passage third bone",
+          [
+            197,
+            117
+          ],
+          [
+            198,
+            118
+          ]
+        ],
+        [
+          "Central pool south-west bend",
+          [
+            429,
+            351
+          ],
+          [
+            430,
+            355
+          ]
+        ],
+        [
+          "Central pool western pinch",
+          [
+            427,
+            293
+          ],
+          [
+            429,
+            292
+          ]
+        ],
+        [
+          "Central pool north-west inlet",
+          [
+            441,
+            181
+          ],
+          [
+            436,
+            177
+          ]
+        ],
+        [
+          "Central pool north shore offset",
+          [
+            529,
+            150
+          ],
+          [
+            525,
+            150
+          ]
+        ],
+        [
+          "Center pool northeast tip",
+          [
+            651,
+            178
+          ],
+          [
+            652,
+            179
+          ]
+        ],
+        [
+          "Islet center",
+          [
+            571,
+            211
+          ],
+          [
+            571,
+            206
+          ]
+        ],
+        [
+          "Dark pool north bank",
+          [
+            740,
+            296
+          ],
+          [
+            743,
+            296
+          ]
+        ],
+        [
+          "Dark pool southeastern spit",
+          [
+            777,
+            374
+          ],
+          [
+            780,
+            374
+          ]
+        ],
+        [
+          "Small excavation east vertical wall southern end",
+          [
+            348,
+            481
+          ],
+          [
+            351,
+            482
+          ]
+        ],
+        [
+          "Small excavation north wall elbow",
+          [
+            346,
+            418
+          ],
+          [
+            351,
+            418
+          ]
+        ],
+        [
+          "East quarry ruin north square",
+          [
+            853,
+            533
+          ],
+          [
+            854,
+            534
+          ]
+        ],
+        [
+          "East quarry ruin south square",
+          [
+            883,
+            561
+          ],
+          [
+            879,
+            564
+          ]
+        ],
+        [
+          "East quarry ring center",
+          [
+            797,
+            635
+          ],
+          [
+            801,
+            632
+          ]
+        ]
+      ],
+      "validation": [
+        [
+          "Small excavation western loose slab",
+          [
+            291,
+            438
+          ],
+          [
+            291,
+            438
+          ]
+        ],
+        [
+          "Dark pool west cove",
+          [
+            691,
+            328
+          ],
+          [
+            691,
+            325
+          ]
+        ],
+        [
+          "Central pool southern shoal",
+          [
+            481,
+            342
+          ],
+          [
+            486,
+            344
+          ]
+        ],
+        [
+          "Central pool eastern island tip",
+          [
+            572,
+            190
+          ],
+          [
+            574,
+            190
+          ]
+        ],
+        [
+          "Small excavation north gate",
+          [
+            305,
+            415
+          ],
+          [
+            306,
+            417
+          ]
+        ],
+        [
+          "East quarry passage east shoulder",
+          [
+            741,
+            514
+          ],
+          [
+            742,
+            514
+          ]
+        ],
+        [
+          "West plinth southern edge",
+          [
+            74,
+            311
+          ],
+          [
+            72,
+            310
+          ]
+        ]
+      ],
+      "artwork": "wetlands-excavation-source.png",
+      "sha256": "b564551a8cc0463679329835465c103fd8604ff9d7c9b87c11862aa056abe0ed"
+    },
+    "1029592": {
+      "artwork": "original/1029592.png",
+      "sha256": "4a1495d438cf9f86e6dcffcf708ea55b216d04decb20b5f6033abb1532c907f3",
+      "mask": "footprints/1029592.png",
+      "mask_sha256": "43f437415101906b6088da6f23fbb7fc8739568def485a2566a6706353ebd7e6",
+      "parchment_crop": [
+        22,
+        22,
+        405,
+        995
+      ],
+      "controls": [
+        [
+          "Sewer top midpoint",
+          [
+            540,
+            30
+          ],
+          [
+            540,
+            26
+          ]
+        ],
+        [
+          "Sewer midpoint uphill bend",
+          [
+            547,
+            134
+          ],
+          [
+            547,
+            132
+          ]
+        ],
+        [
+          "Sewer bottom north shoulder",
+          [
+            562,
+            224
+          ],
+          [
+            560,
+            218
+          ]
+        ],
+        [
+          "Northwest first alcove outer corner",
+          [
+            402,
+            290
+          ],
+          [
+            398,
+            286
+          ]
+        ],
+        [
+          "Northwest last alcove high corner",
+          [
+            504,
+            255
+          ],
+          [
+            503,
+            255
+          ]
+        ],
+        [
+          "West long wing cap midpoint",
+          [
+            330,
+            361
+          ],
+          [
+            326,
+            361
+          ]
+        ],
+        [
+          "West short room east threshold",
+          [
+            392,
+            392
+          ],
+          [
+            389,
+            391
+          ]
+        ],
+        [
+          "East cul-de-sac tip midpoint",
+          [
+            661,
+            241
+          ],
+          [
+            659,
+            239
+          ]
+        ],
+        [
+          "East main tunnel bend",
+          [
+            636,
+            300
+          ],
+          [
+            634,
+            297
+          ]
+        ],
+        [
+          "East chamber outer corner",
+          [
+            670,
+            383
+          ],
+          [
+            671,
+            383
+          ]
+        ],
+        [
+          "East chamber lower curved bypass",
+          [
+            664,
+            424
+          ],
+          [
+            663,
+            425
+          ]
+        ],
+        [
+          "Lower alcove southwest corner",
+          [
+            395,
+            532
+          ],
+          [
+            394,
+            536
+          ]
+        ],
+        [
+          "South spur top midpoint",
+          [
+            571,
+            520
+          ],
+          [
+            570,
+            520
+          ]
+        ],
+        [
+          "South spur lower room threshold",
+          [
+            583,
+            565
+          ],
+          [
+            584,
+            565
+          ]
+        ],
+        [
+          "South round room base",
+          [
+            600,
+            638
+          ],
+          [
+            602,
+            638
+          ]
+        ]
+      ],
+      "validation": [
+        [
+          "Sewer upper elbow",
+          [
+            533,
+            69
+          ],
+          [
+            532,
+            66
+          ]
+        ],
+        [
+          "Sewer straight segment before courtyard",
+          [
+            560,
+            194
+          ],
+          [
+            561,
+            194
+          ]
+        ],
+        [
+          "Northwest fourth alcove tip",
+          [
+            474,
+            264
+          ],
+          [
+            473,
+            260
+          ]
+        ],
+        [
+          "West short wing far corner",
+          [
+            354,
+            384
+          ],
+          [
+            352,
+            382
+          ]
+        ],
+        [
+          "East entry fork point",
+          [
+            607,
+            326
+          ],
+          [
+            606,
+            327
+          ]
+        ],
+        [
+          "West main room outer elbow",
+          [
+            383,
+            444
+          ],
+          [
+            382,
+            443
+          ]
+        ],
+        [
+          "Southeast protrusion corner",
+          [
+            639,
+            474
+          ],
+          [
+            642,
+            471
+          ]
+        ],
+        [
+          "South room western jut",
+          [
+            562,
+            606
+          ],
+          [
+            561,
+            607
+          ]
+        ]
+      ]
+    },
+    "1029591": {
+      "artwork": "original/1029591.png",
+      "sha256": "c2b353c899282e063c58eea644e4abdef5e9a36f3de948f364855d7fe78f7bea",
+      "controls": [
+        [
+          "North crown wall midpoint",
+          [
+            515,
+            32
+          ],
+          [
+            515,
+            21
+          ]
+        ],
+        [
+          "Main northern ward tower dome",
+          [
+            523,
+            136
+          ],
+          [
+            523,
+            132
+          ]
+        ],
+        [
+          "Northwest rounded tower roof",
+          [
+            389,
+            218
+          ],
+          [
+            391,
+            216
+          ]
+        ],
+        [
+          "Northwestern outer wall elbow",
+          [
+            365,
+            155
+          ],
+          [
+            361,
+            151
+          ]
+        ],
+        [
+          "Next west tower dome",
+          [
+            341,
+            310
+          ],
+          [
+            339,
+            308
+          ]
+        ],
+        [
+          "Central first upper small dome",
+          [
+            521,
+            327
+          ],
+          [
+            519,
+            325
+          ]
+        ],
+        [
+          "Central south ring dome",
+          [
+            521,
+            421
+          ],
+          [
+            520,
+            416
+          ]
+        ],
+        [
+          "West junction small dome",
+          [
+            386,
+            394
+          ],
+          [
+            385,
+            390
+          ]
+        ],
+        [
+          "Main southeast large dome",
+          [
+            693,
+            407
+          ],
+          [
+            698,
+            402
+          ]
+        ],
+        [
+          "Southeast next tower",
+          [
+            644,
+            447
+          ],
+          [
+            646,
+            442
+          ]
+        ],
+        [
+          "Southeastern small dome",
+          [
+            694,
+            475
+          ],
+          [
+            698,
+            471
+          ]
+        ],
+        [
+          "Southwest copper rotunda",
+          [
+            355,
+            556
+          ],
+          [
+            360,
+            550
+          ]
+        ],
+        [
+          "South circular gold mosaic",
+          [
+            526,
+            568
+          ],
+          [
+            530,
+            562
+          ]
+        ],
+        [
+          "South crest center",
+          [
+            513,
+            654
+          ],
+          [
+            511,
+            652
+          ]
+        ],
+        [
+          "East wall apex at the rock",
+          [
+            756,
+            380
+          ],
+          [
+            760,
+            379
+          ]
+        ],
+        [
+          "West outer wall lower bend",
+          [
+            284,
+            572
+          ],
+          [
+            282,
+            569
+          ]
+        ]
+      ],
+      "validation": [
+        [
+          "Southwest courtyard upper square feature",
+          [
+            386,
+            460
+          ],
+          [
+            388,
+            457
+          ]
+        ],
+        [
+          "Southeastern small isolate",
+          [
+            599,
+            543
+          ],
+          [
+            604,
+            538
+          ]
+        ],
+        [
+          "Middle filled violet dome",
+          [
+            473,
+            264
+          ],
+          [
+            475,
+            262
+          ]
+        ],
+        [
+          "Northeast outlying rounded tower",
+          [
+            655,
+            148
+          ],
+          [
+            654,
+            145
+          ]
+        ],
+        [
+          "Far east green backdrop tower",
+          [
+            715,
+            319
+          ],
+          [
+            717,
+            315
+          ]
+        ],
+        [
+          "South gold mosaic eastern edge",
+          [
+            556,
+            568
+          ],
+          [
+            559,
+            560
+          ]
+        ],
+        [
+          "Western gate court small dome",
+          [
+            372,
+            360
+          ],
+          [
+            370,
+            356
+          ]
+        ],
+        [
+          "Southwest rotunda north cap",
+          [
+            359,
+            510
+          ],
+          [
+            357,
+            502
+          ]
+        ]
+      ]
+    },
+    "1029811": {
+      "controls": [
+        [
+          "Central rotunda disc",
+          [
+            402,
+            342
+          ],
+          [
+            402,
+            341
+          ]
+        ],
+        [
+          "Rootspire cross circle",
+          [
+            611,
+            328
+          ],
+          [
+            610,
+            328
+          ]
+        ],
+        [
+          "Upper round stone pavilion",
+          [
+            452,
+            273
+          ],
+          [
+            451,
+            272
+          ]
+        ],
+        [
+          "Southern circular watchpoint",
+          [
+            350,
+            440
+          ],
+          [
+            350,
+            438
+          ]
+        ],
+        [
+          "Open summit basin",
+          [
+            479,
+            210
+          ],
+          [
+            477,
+            210
+          ]
+        ],
+        [
+          "Southeast octagonal center",
+          [
+            839,
+            459
+          ],
+          [
+            839,
+            458
+          ]
+        ],
+        [
+          "Cross-shaped western ruin",
+          [
+            154,
+            353
+          ],
+          [
+            154,
+            353
+          ]
+        ],
+        [
+          "Blackwell opening",
+          [
+            526,
+            241
+          ],
+          [
+            526,
+            241
+          ]
+        ]
+      ],
+      "validation": [
+        [
+          "Snowfield west boulder circle",
+          [
+            304,
+            438
+          ],
+          [
+            304,
+            437
+          ]
+        ],
+        [
+          "Eastern bronze fountain",
+          [
+            674,
+            340
+          ],
+          [
+            673,
+            340
+          ]
+        ],
+        [
+          "Eastern sunken fountain",
+          [
+            672,
+            341
+          ],
+          [
+            672,
+            340
+          ]
+        ],
+        [
+          "West stair threshold",
+          [
+            367,
+            337
+          ],
+          [
+            367,
+            337
+          ]
+        ],
+        [
+          "Southern ice cavity center",
+          [
+            315,
+            550
+          ],
+          [
+            315,
+            550
+          ]
+        ]
+      ],
+      "artwork": "original/1029811.png",
+      "sha256": "321e18b8170279ddd4ce396b7ffdbb9a2c2f9190742fdc78645b4383f83413ad"
+    },
+    "1029812": {
+      "controls": [
+        [
+          "West basin stone island",
+          [
+            299,
+            313
+          ],
+          [
+            299,
+            313
+          ]
+        ],
+        [
+          "East arena circle",
+          [
+            854,
+            322
+          ],
+          [
+            854,
+            322
+          ]
+        ],
+        [
+          "Western lintel",
+          [
+            408,
+            328
+          ],
+          [
+            409,
+            328
+          ]
+        ],
+        [
+          "Bridge pier hub",
+          [
+            716,
+            375
+          ],
+          [
+            716,
+            376
+          ]
+        ],
+        [
+          "Eastern underpass disk",
+          [
+            758,
+            501
+          ],
+          [
+            760,
+            501
+          ]
+        ],
+        [
+          "Passage oval upper bend",
+          [
+            509,
+            296
+          ],
+          [
+            508,
+            296
+          ]
+        ],
+        [
+          "West island northeast peg",
+          [
+            323,
+            287
+          ],
+          [
+            323,
+            286
+          ]
+        ],
+        [
+          "Stone bridge west shoulder",
+          [
+            670,
+            375
+          ],
+          [
+            670,
+            375
+          ]
+        ]
+      ],
+      "validation": [
+        [
+          "West remnant disc",
+          [
+            187,
+            400
+          ],
+          [
+            187,
+            399
+          ]
+        ],
+        [
+          "East bridge landing",
+          [
+            768,
+            375
+          ],
+          [
+            769,
+            375
+          ]
+        ],
+        [
+          "Oval corridor lower jut",
+          [
+            482,
+            373
+          ],
+          [
+            483,
+            373
+          ]
+        ],
+        [
+          "East disk upper stone rim",
+          [
+            877,
+            250
+          ],
+          [
+            877,
+            250
+          ]
+        ],
+        [
+          "Eastern cavern tip",
+          [
+            708,
+            237
+          ],
+          [
+            707,
+            237
+          ]
+        ]
+      ],
+      "parchment_crop": [
+        64,
+        52,
+        365,
+        181
+      ],
+      "artwork": "original/1029812.png",
+      "sha256": "858f79bfce194635aa4d6e4b57ce3559fcd847357141bdbc698c758d6282704a",
+      "mask": "footprints/1029812.png",
+      "mask_sha256": "01401c1a546bacaf98d5ab95d955c7348a2ccbb12677916d392e262508cbd138"
+    },
+    "1030521": {
+      "controls": [
+        [
+          "Prison chamber central disc",
+          [
+            719,
+            211
+          ],
+          [
+            720,
+            212
+          ]
+        ],
+        [
+          "West watch chamber disc",
+          [
+            557,
+            239
+          ],
+          [
+            559,
+            240
+          ]
+        ],
+        [
+          "Fungal chamber ring",
+          [
+            378,
+            182
+          ],
+          [
+            379,
+            182
+          ]
+        ],
+        [
+          "Crystalline pool center",
+          [
+            333,
+            351
+          ],
+          [
+            334,
+            351
+          ]
+        ],
+        [
+          "Northeast green platform edge",
+          [
+            718,
+            53
+          ],
+          [
+            719,
+            49
+          ]
+        ],
+        [
+          "Southern prison bridge throat",
+          [
+            626,
+            378
+          ],
+          [
+            626,
+            377
+          ]
+        ],
+        [
+          "Southwestern blue pool near-center",
+          [
+            210,
+            470
+          ],
+          [
+            210,
+            470
+          ]
+        ],
+        [
+          "Southern root tunnel last bend",
+          [
+            447,
+            601
+          ],
+          [
+            449,
+            600
+          ]
+        ]
+      ],
+      "validation": [
+        [
+          "Northwest tunnel cap",
+          [
+            162,
+            140
+          ],
+          [
+            163,
+            139
+          ]
+        ],
+        [
+          "Root chamber cell center",
+          [
+            522,
+            502
+          ],
+          [
+            524,
+            503
+          ]
+        ],
+        [
+          "South prison cell center",
+          [
+            568,
+            425
+          ],
+          [
+            569,
+            425
+          ]
+        ],
+        [
+          "Western moonwell center",
+          [
+            248,
+            229
+          ],
+          [
+            248,
+            229
+          ]
+        ],
+        [
+          "Amethyst pocket center",
+          [
+            464,
+            418
+          ],
+          [
+            464,
+            419
+          ]
+        ]
+      ],
+      "parchment_crop": [
+        54,
+        53,
+        245,
+        165
+      ],
+      "artwork": "original/1030521.png",
+      "sha256": "a882fb6a9c819273f82c87feeb59eaf8fbac61c368e41fc03b2d764775db1d13",
+      "mask": "footprints/1030521.png",
+      "mask_sha256": "f5e6a0166cebf30730ad73734f66659841ffa3b9d3980958a4a863a9b8f0e2c0"
+    },
+    "1029813": {
+      "controls": [
+        [
+          "Western floor extremum",
+          [
+            121,
+            297
+          ],
+          [
+            118,
+            295
+          ]
+        ],
+        [
+          "Southwest elbow",
+          [
+            152,
+            440
+          ],
+          [
+            151,
+            442
+          ]
+        ],
+        [
+          "North arm corner",
+          [
+            394,
+            77
+          ],
+          [
+            394,
+            73
+          ]
+        ],
+        [
+          "North crest apex",
+          [
+            500,
+            67
+          ],
+          [
+            500,
+            64
+          ]
+        ],
+        [
+          "Upper notch root",
+          [
+            536,
+            153
+          ],
+          [
+            536,
+            151
+          ]
+        ],
+        [
+          "Eastern terrace corner",
+          [
+            802,
+            216
+          ],
+          [
+            803,
+            216
+          ]
+        ],
+        [
+          "Ring east extremum",
+          [
+            880,
+            322
+          ],
+          [
+            883,
+            322
+          ]
+        ],
+        [
+          "South root tip",
+          [
+            692,
+            575
+          ],
+          [
+            693,
+            576
+          ]
+        ],
+        [
+          "Southern terrace point",
+          [
+            514,
+            600
+          ],
+          [
+            513,
+            600
+          ]
+        ]
+      ],
+      "validation": [
+        [
+          "Northeast shoulder",
+          [
+            585,
+            87
+          ],
+          [
+            587,
+            85
+          ]
+        ],
+        [
+          "Ring hollow upper junction",
+          [
+            816,
+            275
+          ],
+          [
+            816,
+            276
+          ]
+        ],
+        [
+          "Terminal spur inside corner",
+          [
+            642,
+            575
+          ],
+          [
+            642,
+            576
+          ]
+        ],
+        [
+          "Ring south extremum",
+          [
+            816,
+            387
+          ],
+          [
+            816,
+            389
+          ]
+        ],
+        [
+          "Southwest terrace turn",
+          [
+            388,
+            576
+          ],
+          [
+            388,
+            579
+          ]
+        ]
+      ],
+      "parchment_crop": [
+        38,
+        41,
+        228,
+        230
+      ],
+      "artwork": "original/1029813.png",
+      "sha256": "f6fab98789f1bfdd9a42e9c0c766d32a469717be68f31b6410b9c7c12cc736fc",
+      "mask": "footprints/1029813.png",
+      "mask_sha256": "8e42f18f4d1191dcfdc8d1157ec729139171b36d8f8adf4c0ece250e21347954"
+    },
+    "1029814": {
+      "controls": [
+        [
+          "West arena extremum",
+          [
+            262,
+            364
+          ],
+          [
+            258,
+            363
+          ]
+        ],
+        [
+          "Lower west curve onset",
+          [
+            270,
+            427
+          ],
+          [
+            268,
+            429
+          ]
+        ],
+        [
+          "South arena extremum",
+          [
+            501,
+            601
+          ],
+          [
+            501,
+            603
+          ]
+        ],
+        [
+          "East arena extremum",
+          [
+            740,
+            362
+          ],
+          [
+            742,
+            363
+          ]
+        ],
+        [
+          "Lower east curve onset",
+          [
+            732,
+            427
+          ],
+          [
+            733,
+            426
+          ]
+        ],
+        [
+          "Northwestern neck junction",
+          [
+            447,
+            125
+          ],
+          [
+            442,
+            126
+          ]
+        ],
+        [
+          "Northeastern neck junction",
+          [
+            555,
+            125
+          ],
+          [
+            553,
+            126
+          ]
+        ],
+        [
+          "West entry tip",
+          [
+            441,
+            69
+          ],
+          [
+            441,
+            66
+          ]
+        ],
+        [
+          "East entry tip",
+          [
+            562,
+            69
+          ],
+          [
+            565,
+            67
+          ]
+        ]
+      ],
+      "validation": [
+        [
+          "Northern approach crest",
+          [
+            501,
+            81
+          ],
+          [
+            501,
+            78
+          ]
+        ],
+        [
+          "Northwest shoulder",
+          [
+            381,
+            157
+          ],
+          [
+            379,
+            153
+          ]
+        ],
+        [
+          "Northeast shoulder",
+          [
+            625,
+            155
+          ],
+          [
+            625,
+            155
+          ]
+        ],
+        [
+          "Southwest arena curve",
+          [
+            378,
+            567
+          ],
+          [
+            376,
+            568
+          ]
+        ],
+        [
+          "Southeast arena curve",
+          [
+            624,
+            565
+          ],
+          [
+            626,
+            567
+          ]
+        ]
+      ],
+      "parchment_crop": [
+        38,
+        41,
+        228,
+        230
+      ],
+      "artwork": "original/1029814.png",
+      "sha256": "14b3f92f8dd2e3fb126d997706635f4113f1f4b376784c12fbf4f21bb1d44c5b",
+      "mask": "footprints/1029814.png",
+      "mask_sha256": "0037053507a5637c79244c004497c9d4a914d28aedafd0c8e4ebeb9401a8034e"
+    }
+  }
+}

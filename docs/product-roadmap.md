@@ -275,6 +275,26 @@ ready, implementation gated. See [staged autonomous task specifications](autonom
   edits to shared inventory/Advisor paths, and keep mailbox behavior unchanged.
 
 
+## F31 — Tank Assist and Dungeon Routing
+
+**Status** · Ragefire Chasm and Deadmines now have prebuilt landmark guides with pull cues, quests and map-floor transitions where applicable. Ragefire also supports private recording and path playback. Both guides feed manual Dungeon Tracker instructions. See the [route evidence](adventure-route-sources.md) and [owner-driven walkthrough](adventure-center-live-testing.md#one-guided-ragefire-run).
+
+1. Verify a real Ragefire run using the private recorder. Add recommended pulls and typed callouts for turns, jumps, floor transitions, quest detours and optional encounters where walkthroughs establish them.
+2. Validate Tracker instructions in compact and expanded mode during a live run. Consider a live player marker if a supported API returns readable positions on a verified floor.
+3. Add alternate routes, multi-floor support and route editing after the first verified run. Validate every referenced floor against its native map ID and ordered texture file IDs. Retain source, permissions, Forever build, and walkthrough evidence with each bundled route. Keep unpublished instances out of routing discovery.
+
+Yaneodoo Tanker 0.9.1 targets Forever 1.60.1 and provides a useful reference for virtual preview playback and route variants. Its implementation was inspected from the existing installation without running it. It stores point sequences in map pixels, with indexed turns, jumps, boss callouts, and detours. Its installed MIT notice distinguishes its code from third-party maps, artwork, and QuestieDB-derived notes. [Yaneodoo Tanker 0.9.1 release](https://www.curseforge.com/wow/addons/yaneodoo-tanker/files/10140296)
+
+The related Forever Dungeon Routes project uses normalized floor coordinates, paths, stops, and floor links. Its author identifies v1.5.6 as the last MIT release and lists separate exclusions for third-party and Blizzard map artwork. The pinned Ragefire route also credits a third-party walkthrough map as its geometry source. Ragefire map 213 and its 12 ordered file IDs agree across the references and the TwichUI floor catalog. The accepted native Journal capture verifies the map render. Walking segments and player position still need direct client evidence. [Forever Dungeon Routes licensing](https://github.com/Checkov23/ForeverDungeonRoutes#license) · [Pinned v1.5.6 release](https://github.com/Checkov23/ForeverDungeonRoutes/releases/tag/v1.5.6) · [Pinned route metadata](https://github.com/Checkov23/ForeverDungeonRoutes/blob/v1.5.6/ForeverDungeonRoutes/Data/DefaultRoutes.lua)
+
+For Ragefire, the November guide supports the suggested order and the named landmarks. A recorded Forever full run places the last two bosses in the opposite order, so the preview describes those stops as flexible. The preview uses original short guidance and native coordinates when available. The installed DungeonJournal credits multiple sources for its map positions, so its data cannot establish clean geometry provenance. [Ragefire Chasm guide](https://mobalytics.gg/wow-forever/dungeons/rage-fire-chasm-dungeon-guide) · [Recorded Forever clear](https://forever-tavern.com/dungeons/ragefire-chasm/#route-notes)
+
+Test Lab covers the suggested order, recorder availability outside the instance, and synthetic playback. The simulator exercises both mark sources, saving, playback, Tracker step controls, and leaving and re-entering. The native route geometry and position API remain dependent on a real walkthrough. Follow the [live-client testing rules](adventure-center-live-testing.md#policy-and-scope).
+
+## Adventure Center encounter artwork backlog
+
+Verify the remaining 42 live encounter portraits against Forever's client models, starting with Hyjal Summit and leveling dungeons. Use distinct illustrations only with reliable encounter references. Keep the neutral badge for unresolved identities. Revisit the 48 archive entries as those raids become available. This is a follow-up art task. [Per-instance inventory](adventure-center-reference.md#encounter-portrait-backlog)
+
 ## Status cross-checks and references
 
 - [PR #95](https://github.com/Twich-Team/TwichUI/pull/95): shared agent efficiency/testing policy **merged**; runner improvements remain distinct possible work.

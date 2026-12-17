@@ -449,6 +449,33 @@ class ArchiveTests(unittest.TestCase):
     def test_good_package(self):
         self.assertEqual(self.make(), [])
 
+    def test_adventure_data_requires_source_notices_at_the_packaged_locations(self):
+        catalog = "!!!TwichUI/adventure/data/ForeverCatalog.lua"
+        observations = "!!!TwichUI/adventure/data/DropTableObservations.lua"
+        journal = "!!!TwichUI/adventure/Journal.lua"
+        notices = {
+            "!!!TwichUI/licenses/AllTheThings-Forever.txt": "AllTheThings\n",
+            "!!!TwichUI/licenses/EfficientGames-Forever.txt": "Efficient Games\n",
+            "!!!TwichUI/licenses/Polestar-Recorder-Forever.txt": "Polestar Recorder\n",
+            "!!!TwichUI/licenses/Forever-Drop-Tables.txt": "Forever Drop Tables contributors, CC BY-SA 4.0\n",
+            "!!!TwichUI/LICENSES/OpenMap.txt": "OpenMap\n",
+        }
+        refs = (
+            "-- licenses/AllTheThings-Forever.txt\n"
+            "-- licenses/EfficientGames-Forever.txt\n"
+        )
+        files = {**notices, catalog: refs + "-- licenses/Polestar-Recorder-Forever.txt\n",
+                 observations: "-- licenses/Forever-Drop-Tables.txt\n",
+                 journal: "-- LICENSES/OpenMap.txt\n"}
+        self.assertEqual(self.make(files), [])
+        for notice in notices:
+            with self.subTest(notice):
+                self.assertIn(f"missing Adventure Center source notice {notice}", self.make(files, drop=(notice,)))
+        old = {**files, catalog: refs}
+        self.assertEqual(self.make(old, drop=("!!!TwichUI/licenses/Polestar-Recorder-Forever.txt",)), [])
+        nested = "!!!TwichUI/!!!TwichUI/licenses/AllTheThings-Forever.txt"
+        self.assertIn(f"nested addon folder {nested}", self.make({**files, nested: "Misplaced notice\n"}))
+
     def test_auction_capabilities_are_not_patched_by_packaging(self):
         core = self.root / rel.TOCS[rel.CORE]
         core.write_text(core.read_text()+"\nauction\\Build.lua\n")
@@ -476,12 +503,14 @@ class ArchiveTests(unittest.TestCase):
 
     def test_test_lab_is_excluded_from_every_package(self):
         # the development-only Test Lab (TwichUI_TestLab/) is refused wherever it lands, and the packager is told to leave it out
-        for name in ("TwichUI_TestLab/Lab.lua", "!!!TwichUI/TwichUI_TestLab/TwichUI_TestLab.toc"):
+        for name in ("TwichUI_TestLab/Lab.lua", "!!!TwichUI/TwichUI_TestLab/TwichUI_TestLab.toc",
+                     "TwichUI_TestLabPassive/Navigation.lua", "!!!TwichUI/TwichUI_TestLabPassive/Navigation.lua"):
             with self.subTest(name):
                 self.assertTrue(any("TwichUI_TestLab" in p for p in self.make({name: "-- lab\n"})), name)
         pkgmeta = (Path(__file__).resolve().parent.parent / ".pkgmeta").read_text(encoding="utf-8")
         ignore = pkgmeta.split("\nignore:", 1)[1]
         self.assertIn("\n  - TwichUI_TestLab\n", ignore + "\n")
+        self.assertIn("\n  - TwichUI_TestLabPassive\n", ignore + "\n")
         moved = pkgmeta.split("move-folders:", 1)[1].split("enable-nolib-creation", 1)[0]
         self.assertNotIn("TwichUI_TestLab", moved, "the Lab is never one of the folders the packager moves into the zip")
         self.assertNotIn("TwichUI_TestLab", rel.ADDONS)

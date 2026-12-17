@@ -3,7 +3,7 @@
 ## Notes: A carefully crafted UI enhancement addon for WoW Forever that makes the game interface feel a little cleaner, more cohesive, and more considered, without making it feel modernized beyond recognition.
 ## Author: twichie
 ## Version: 1.0.0
-## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB
+## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB, TwichUIAdventureDB
 ## IconTexture: Interface\AddOns\!!!TwichUI\media\icon
 ## AddonCompartmentFunc: TwichUI_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: TwichUI_OnCompartmentEnter
@@ -100,6 +100,64 @@ FrameLook.lua
 # The crafted look's shared pieces (painted sheets, quiet leather, fonts, nav rows, segments, switches, scroll rails): the settings window's
 # approved look, in the core so load-on-demand windows (the Workshop) draw with it without loading TwichUI_Settings; needs Look.lua and FrameLook.lua
 CraftLook.lua
+# A companion browser for Forever's native five-player dungeon listings.
+# Native listing creation, editing and Who remain owned by the game.
+groupfinder\Art.lua
+groupfinder\Data.lua
+groupfinder\Model.lua
+groupfinder\Controller.lua
+groupfinder\Listing.lua
+groupfinder\Window.lua
+adventure\Store.lua
+adventure\Ids.lua
+adventure\Content.lua
+adventure\data\Dungeons1.lua
+adventure\data\Dungeons2.lua
+adventure\data\Raids.lua
+adventure\data\Forever.lua
+adventure\data\Availability.lua
+adventure\data\ForeverCatalog.lua
+adventure\data\DropTableObservations.lua
+adventure\data\QuestPlanning.lua
+adventure\data\EncounterPortraits.lua
+adventure\data\InstanceMinimaps.lua
+adventure\data\Cartography.lua
+adventure\data\CartographyWorld.lua
+adventure\data\CartographyLandmarks.lua
+adventure\data\Factions.lua
+adventure\data\Supplies.lua
+adventure\Items.lua
+adventure\Loot.lua
+adventure\Runs.lua
+adventure\Players.lua
+adventure\Readiness.lua
+adventure\Recommend.lua
+adventure\UI.lua
+adventure\Window.lua
+adventure\Search.lua
+adventure\Overview.lua
+adventure\Finder.lua
+adventure\Routing.lua
+adventure\data\RouteGuides.lua
+adventure\data\MappedRoutes.lua
+adventure\RouteData.lua
+adventure\MappedRouteData.lua
+adventure\DungeonPosition.lua
+adventure\Cartography.lua
+adventure\RouteRecording.lua
+adventure\TankAssist.lua
+adventure\QuestGraph.lua
+adventure\Journal.lua
+adventure\LootIndex.lua
+adventure\Prep.lua
+adventure\People.lua
+adventure\History.lua
+adventure\Progress.lua
+adventure\TrackerLayout.lua
+adventure\TrackerLayoutView.lua
+adventure\Tracker.lua
+adventure\Broker.lua
+adventure\Main.lua
 # Feature icons beside names in TwichUI's own windows (media\icons, cut from assets\settings-icons-source.png)
 Icons.lua
 chronicle\Appearance.lua

@@ -1643,11 +1643,16 @@ end
 ---------------------------------------------------------------------------
 -- Sets the window's size and, when the width changed, the page area's: the page shown is laid out again at the new
 -- width (its frames are kept, nothing is rebuilt), and the other pages when they are next shown (Layout notices).
--- A change of height alone needs no layout: the page area is anchored to the window and the scroll frame follows.
+-- The scroll frame follows height changes. Hosted workspaces can opt into recalculating their internal viewport.
 local function ApplySize(w, h)
+    local heightChanged = h ~= win:GetHeight()
     win:SetSize(w, h)
     local cw = w - (WIDTH - CONTENT_W)
-    if cw == state.w then return end
+    if cw == state.w then
+        local view = state.views[state.page]
+        if heightChanged and not state.searching and view and view.page.def.layoutOnHeightChange then Layout(view) end
+        return
+    end
     state.w = cw
     content:SetWidth(cw + SHIFT_X + EDGE_R)
     resultsView:SetWidth(cw)
@@ -1958,10 +1963,18 @@ end
 
 -- page: a page key (unknown or nil: the start page, or the page shown last time); setting: a setting's name
 -- (TWICHUI_ prefix optional) or a row id, to go to and mark.
-function UI.Open(page, setting)
+function UI.Open(page, setting, timing)
     if R.RemindersPlacement and R.RemindersPlacement.Active() then R.RemindersPlacement.Cancel(true) end
-    if not K.described then Perf.Call("settings.describe", K.Describe) end
-    if not win then Perf.Call("settings.window.build", BuildWindow) end
+    if not K.described then
+        local started = timing and timing.now()
+        Perf.Call("settings.describe", K.Describe)
+        if timing then timing.record("describe", (timing.now() - started) * 1000) end
+    end
+    if not win then
+        local started = timing and timing.now()
+        Perf.Call("settings.window.build", BuildWindow)
+        if timing then timing.record("shell", (timing.now() - started) * 1000) end
+    end
     if type(setting) == "string" then setting = setting:gsub("^TWICHUI_", "") end
     local row = setting and K.rowsById[setting]
     local key
@@ -1975,10 +1988,12 @@ function UI.Open(page, setting)
     end
     -- Naming nothing brings the window back to where it was left, which is not a visit to count; asking for a page
     -- (a command, a button elsewhere) is, even for the page that was left.
-    state.visitKind = (page == nil and not row) and "restore" or (not wasShown and "open" or nil)
+    state.visitKind = (timing and timing.readOnly or page == nil and not row) and "restore" or (not wasShown and "open" or nil)
+    local started = timing and timing.now()
     win:Show()
     win:Raise()
     UI.Navigate(key, row and row.id or nil)
+    if timing then timing.record("navigate", (timing.now() - started) * 1000) end
 end
 
 function UI.Close()

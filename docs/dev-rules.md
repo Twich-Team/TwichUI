@@ -98,6 +98,8 @@ line until something redraws it after a reload. Fix:
 
 ## Diagnostics coverage for new features
 
+New UI must extend the existing development-only Test Lab. Reuse its [native review helpers](testlab.md) for owned-frame navigation, screenshot pacing, region and bounds checks, and error collection. Document the verification scope and capture native before-and-after evidence for substantial visual changes. Follow the [addon-wide evidence workflow](testing.md#live-client-review) to collect the results and build the review ZIP.
+
 TwichUI has a built-in measuring tool (`TwichUI_Diagnostics/`, load on demand; `/tui perf`; design and bounds in `docs/diagnostics.md`). A report from it is how performance is judged here, so a feature the tool cannot see is a feature that cannot be judged. When adding or changing a feature, decide whether it belongs in the tool, and say so in the final report.
 
 - **Scope work that can cost time.** Per-frame or throttled updaters, `OnUpdate` scripts, private event frames, hooks into Blizzard or other addons' code, rebuilds, layouts, searches, imports and decoding, and loading a load-on-demand addon. Use the core's `R.Perf` (`Core.lua`): `Perf.Call(id, fn, ...)`, `Perf.Wrap(id, fn)` for a hook or `OnEvent`, or `Perf.on and Perf.Start(id)` ... `Perf.Stop(pt)`. Put the scope after any throttle and early exit so it times real work. Ids are stable `area.operation` names; the work must behave identically with no capture recording.

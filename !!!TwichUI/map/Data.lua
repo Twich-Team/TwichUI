@@ -142,6 +142,9 @@ D.caves = {
 -- Dungeons and raids: [instance] = { name, raid, entrance = { continent, x, y } or nil,
 -- floors = { { id, name, tiles }, ... } in the game's order }
 D.dungeons = {
+    [209] = { name = "Zul'Farrak", raid = false, entrance = nil, floors = {
+        { 219, "Zul'Farrak", { 449820, 449824, 449825, 449826, 449827, 449828, 449829, 449830, 449831, 449821, 449822, 449823 } },
+    } },
     [33] = { name = "Shadowfang Keep", raid = false, entrance = { 0, -231, 1571.6 }, floors = {
         { 310, "The Courtyard", { 448226, 448230, 448231, 448232, 448233, 448234, 448235, 448236, 448237, 448227, 448228, 448229 } },
         { 311, "Dining Hall", { 448238, 448242, 448243, 448244, 448245, 448246, 448247, 448248, 448249, 448239, 448240, 448241 } },

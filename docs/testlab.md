@@ -20,6 +20,12 @@ The only change to a released addon is one row in the TwichUI data bar menu (`!!
 
 Nothing runs by itself: not at login, not at load, not on a timer.
 
+The opt-in [Adventure Center live sweep](adventure-center-live-testing.md) starts separately with `/tuilab adventure`. It navigates TwichUI’s pages out of combat, takes native screenshots and opens the usual Test Lab report when finished.
+
+Extend Test Lab for each new TwichUI UI surface. Feature sweeps share `TL.Live` for observed Lua errors and blocked actions, window and visible-region checks, and numbered native screenshots spaced beyond the client's filename resolution. Use feature-owned, unprotected view entry points. Keep UI steps opt-in, and leave protected actions and actual gameplay to the owner.
+
+The Test Lab window exports bounded reports to the development-only scratch variable `TwichUITestLabEvidenceDB`. It keeps the latest report for each of the four most recently run suite selections. One normal logout or reload saves reports from consecutive sweeps. The [shared collector](testing.md#live-client-review) reads the scratch save or its backup and new native screenshots, using a restricted text parser. It can still read the original single-report format. Player settings and gameplay data stay under their existing owners.
+
 ## What the categories hold
 
 | Category | Class | Evidence label | What it does |
@@ -132,6 +138,7 @@ labels: client = ... | synthetic = ... | guided = ... | not run = never started
 PASS    price.unit.round-up  synthetic 0.2 ms
 FAIL    market.trend.percent  synthetic 0.3 ms  negative percent: expected -33.4, got -33.3
 ...
+worst frame context: preceding Lab callback 0.4 ms | <case id> | waiting | whole-client interval
 setup (one-time, before the case named; not part of that case's time, but part of the run's):
   Workshop load  23.6 ms, before price.unit.round-up
 overruns (a step ran longer than the slice; it could not be interrupted):
@@ -140,7 +147,11 @@ overruns (a step ran longer than the slice; it could not be interrupted):
 facts: client.api.GetTimePreciseSec=function client.lua.div_zero_value=inf ...
 ```
 
-**Setup is reported apart (milestone 6).** The one-time load of the Workshop for the first case that needs it is timed on its own and listed under `setup`; a case's own duration starts after it, so `price.unit.round-up` (or whichever case comes first) is no longer charged for the load. The load still counts in the run's total, in `worstSlice`, and as an overrun when it exceeds a slice (marked `(setup: ...)`): nothing is hidden, only labelled. The 23.6 ms step in the real-client report that prompted this is *probably* that load; the next report's `setup` line will say.
+**Setup is reported apart (milestone 6).** The one-time load of the Workshop for the first case that needs it is timed on its own and listed under `setup`. The case's duration starts after the load. Loading still counts in the run total, in `worstSlice`, and as an overrun when it exceeds a slice. The worst-frame context gives the measured duration of the preceding Test Lab callback and whether it was waiting for a case. The interval itself includes the whole client.
+
+The Tracker Designer sweep captures floating layout, component inspector, painted broker, and standard broker text. Its report separates Settings opening, demo initialization, representative layout operations, the native screenshot call, and elapsed time to screenshot acknowledgement. Three warm target switches per layout provide a comparison without a screenshot request. These are measurements of the current run, without a fixed pass threshold or attribution to other addons or the client renderer.
+
+The Designer report also breaks first-open timing into addon loading, describing the Settings pages, constructing the Settings shell, and navigating to the requested layout. Warm opens report which stages ran. The separate whole-client frame context helps distinguish those synchronous stages from capture acknowledgement and scheduled work.
 
 `ended` is `complete`, `user`, `combat`, `cap` or `closed`. The report holds counts, case ids, the Lab's own messages and facts. Text that came from a case has control characters, item links and colour codes removed and is cut at 240 characters. It contains no character, realm, guild or account name, no chat, no item link and no saved value (the offline test uses a mock character and realm and checks they never appear).
 

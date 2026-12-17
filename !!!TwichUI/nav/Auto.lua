@@ -66,6 +66,8 @@ local function Look()
     if not key then last = "waypoint: cleared, or not readable" return end
     local GW = R.QoLGuideWaypoint
     if GW and GW.OwnsWaypoint and GW.OwnsWaypoint() then last = "waypoint: the RestedXP step's" return end   -- not a marker you placed
+    local journal = R.Adventure and R.Adventure.Journal
+    if journal and journal.OwnsQuestWaypoint and journal.OwnsQuestWaypoint() then last = "waypoint: Adventure Center's" return end
     stats.waypoints = stats.waypoints + 1
     Begin(map, x, y, "Your waypoint", "waypoint")
 end

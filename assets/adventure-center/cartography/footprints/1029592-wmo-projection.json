@@ -1,0 +1,102 @@
+{
+  "floor": 1029592,
+  "sourceWmo": 7116370,
+  "sourceMap": 2959,
+  "dimensions": [
+    1002,
+    668
+  ],
+  "rotation": -75,
+  "bounds": [
+    -166.1808697823678,
+    -165.54180161686367,
+    73.96541104823133,
+    261.19255864252966
+  ],
+  "placement": {
+    "fdid": 7116370,
+    "uid": 69298959,
+    "pos": [
+      16763.455078125,
+      90.6590805053711,
+      16791.541015625
+    ],
+    "rot": [
+      0.0,
+      75.00006103515625,
+      0.0
+    ],
+    "scale": 1.0,
+    "set": 0,
+    "ext": [
+      16387.150390625,
+      -108.53752899169922,
+      16487.93359375,
+      17079.490234375,
+      640.5377197265625,
+      17273.474609375
+    ]
+  },
+  "chosenGroups": [
+    {
+      "fdid": 7118359,
+      "groupId": 78429,
+      "label": "The Underbelly"
+    },
+    {
+      "fdid": 7118360,
+      "groupId": 78430,
+      "label": "The Underbelly"
+    },
+    {
+      "fdid": 7118372,
+      "groupId": 78436,
+      "label": "The Underbelly"
+    },
+    {
+      "fdid": 7118376,
+      "groupId": 78437,
+      "label": "Cantrips & Crows"
+    },
+    {
+      "fdid": 7118380,
+      "groupId": 78438,
+      "label": "The Underbelly"
+    },
+    {
+      "fdid": 7118384,
+      "groupId": 78439,
+      "label": "The Underbelly"
+    },
+    {
+      "fdid": 7118388,
+      "groupId": 78440,
+      "label": "The Underbelly"
+    },
+    {
+      "fdid": 7118389,
+      "groupId": 78441,
+      "label": "The Underbelly"
+    },
+    {
+      "fdid": 7118390,
+      "groupId": 78442,
+      "label": "The Underbelly"
+    },
+    {
+      "fdid": 7118422,
+      "groupId": 78454,
+      "label": "Sewer"
+    },
+    {
+      "fdid": 7118426,
+      "groupId": 78539,
+      "label": "Sewer"
+    }
+  ],
+  "displayTransform": {
+    "scale": 1.4341474626697315,
+    "xCenter": -46.10772936706824,
+    "yCenter": 47.825378512833
+  }
+}

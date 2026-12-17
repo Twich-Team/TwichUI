@@ -68,7 +68,7 @@ local function Summary(s, ended)
     local now = s.clock()
     return { results = s.results, counts = Count(s.results), cats = s.cats, seconds = now - s.startedAt, frames = s.frames, slices = s.slices,
         worstSlice = s.worstSlice, worstFrame = s.worstFrame, overruns = s.overruns, overrunCount = s.overrunCount, overrunBy = s.overrunBy, overrunOrder = s.overrunOrder, setups = s.setups, ended = ended,
-        clock = RN.ClockName(), slice = s.slice, active = false, only = s.only }
+        clock = RN.ClockName(), slice = s.slice, active = false, only = s.only, worstFrameContext = s.worstFrameContext }
 end
 
 local function Finish(reason)
@@ -257,7 +257,10 @@ local function OnUpdate(_, elapsed)
     local s = state
     if not s then return end
     s.frames = s.frames + 1
-    if s.frames > 1 and type(elapsed) == "number" and elapsed > s.worstFrame then s.worstFrame = elapsed end
+    if s.frames > 1 and type(elapsed) == "number" and elapsed > s.worstFrame then
+        s.worstFrame = elapsed
+        s.worstFrameContext = { previousCase = s.lastFrameCase, work = s.lastFrameWork, paused = s.lastFramePaused }
+    end
     -- the game's own frame intervals while a case is active, kept on its record: a benchmark's report line says how the frames fared
     if s.cur and s.frames > 1 and type(elapsed) == "number" then
         local f = s.cur.r.frame
@@ -272,6 +275,7 @@ local function OnUpdate(_, elapsed)
     if t0 - s.startedAt > s.cap then return Finish("cap") end
     local now = t0
     local paused
+    local frameCase = s.cur and s.cur.case.id
     repeat
         local cur = s.cur
         if not cur then
@@ -286,6 +290,7 @@ local function OnUpdate(_, elapsed)
         end
         paused = false
         if cur then
+            frameCase = cur.case.id
             paused = Waiting(s, cur)
             if not paused and s.cur == cur then Step(s, cur) end
         end
@@ -295,6 +300,7 @@ local function OnUpdate(_, elapsed)
     s.slices = s.slices + 1
     if now - t0 > s.worstSlice then s.worstSlice = now - t0 end
     Tell(s)
+    s.lastFrameCase, s.lastFrameWork, s.lastFramePaused = frameCase, s.clock() - t0, paused
 end
 
 local function OnEvent(_, event)
