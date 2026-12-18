@@ -61,7 +61,7 @@ HW.DEFAULTS = {
     chatSound = false, chatSoundName = "TwichUI Notification",
     -- when to show
     visibility = "always", attnLow = true, attnCritical = true, attnDrinking = true, attnChat = true,
-    showInCombat = true, showOutOfCombat = true, showSetup = false,
+    showInCombat = true, showOutOfCombat = true, showSetup = false, hideWhenHealer = true,
     -- appearance
     scale = 100, opacity = 100, width = 190, barHeight = 8, artSize = 34, font = "default", textSize = 13,
     outline = "shadow", colorMana = "ff4a78ad", colorLow = "ffc29a48", colorCritical = "ffb85a4a",

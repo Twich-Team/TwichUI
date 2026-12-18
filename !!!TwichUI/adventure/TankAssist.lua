@@ -119,7 +119,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         label:SetJustifyV("TOP")
         return label
     end
-    if not options.overlay then Text(17, 11, 24, UI.GOLD):SetText("Tank Assist") end
+    if not options.overlay then Text(17, 11, 24, UI.GOLD):SetText("Dungeon Routes") end
     panel.status = Text(13, 36, 42, UI.MUTED)
     panel.caption = Text(15, 136, 21, UI.GOLD)
     local noteScroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
@@ -616,6 +616,14 @@ end
 local popout
 local MAP_W, MAP_H = 1002, 668
 
+-- The strip names the floor only when that says something: a floor that is just the dungeon's own name is left blank
+-- (and drops out of the longer labels).
+local function FloorLabel(map, name, suffix)
+    local same = map.inst and (name == map.inst.name or name == nil)
+    if suffix then return same and suffix or (name .. " · " .. suffix) end
+    return same and "" or name
+end
+
 local function PaintPopout(map, id)
     local selected
     for _, floor in ipairs(map.floors) do
@@ -629,12 +637,12 @@ local function PaintPopout(map, id)
     map.atlasFloor = map.atlasArt and floor
     A.Cartography.PaintLandmarks(map, map.canvas, map.inst, nil, nil, false)
     map.canvas:SetShown(not map.landmarkMode)
-    map.mapControls:SetShown(floor ~= nil)
+    map.mapControls:SetShown(floor ~= nil and not map.landmarkMode)
     map.stops:SetShown(map.landmarkMode == true)
     map.approachToggle:SetShown(not (selected and selected.unavailable) and (selected ~= nil or map.backdrop ~= nil))
     map.approachToggle:SetText(map.landmarkMode and (map.hasInterior and "Dungeon map" or "Entrance map") or "Route stops")
-    map.guidance:SetPoint("RIGHT", map.approachToggle:IsShown() and -103 or -1, 0)
-    map.floorName:SetPoint("RIGHT", map.approachToggle:IsShown() and -213 or -111, 0)
+    map.guidance:SetPoint("RIGHT", map.approachToggle:IsShown() and -131 or -27, 0)
+    map.floorName:SetPoint("RIGHT", map.approachToggle:IsShown() and -241 or -139, 0)
     local selectableFloors = #map.floors > 1 and not map.landmarkMode
     map.floorSelect:SetShown(selectableFloors)
     map.floorName:SetShown(not selectableFloors)
@@ -644,7 +652,7 @@ local function PaintPopout(map, id)
         for _, tile in ipairs(map.tiles) do tile:Hide() end
         if not map.browseStops or not (selected or map.backdrop) then map.canvas:SetSize(MAP_W, MAP_H) end
         local label = selected and selected.unavailable and selected[2] or nil
-        map.floorName:SetText(label and (label .. " · Interior map unavailable")
+        map.floorName:SetText(label and FloorLabel(map, label, "Interior map unavailable")
             or map.hasInterior and "Route stops" or "Route stops · Interior map unavailable")
         return true
     end
@@ -669,7 +677,7 @@ local function PaintPopout(map, id)
             local x0, y0, x1, y1 = math.max(x, left), math.max(y, top), math.min(x + tileWidth, right), math.min(y + tileHeight, bottom)
             local visible = file ~= 0 and x1 > x0 and y1 > y0
             if visible then
-                texture:ClearAllPoints(); texture:SetPoint("TOPLEFT", x0 - left, top - y0); texture:SetSize(x1 - x0, y1 - y0)
+                texture:ClearAllPoints(); texture:SetPoint("TOPLEFT", map.canvas, "TOPLEFT", x0 - left, top - y0); texture:SetSize(x1 - x0, y1 - y0)
                 texture:SetTexture(file); texture:SetDrawLayer("ARTWORK", 0)
                 texture:SetTexCoord((x0 - x) / tileWidth, (x1 - x) / tileWidth, (y0 - y) / tileHeight, (y1 - y) / tileHeight)
             end
@@ -680,18 +688,20 @@ local function PaintPopout(map, id)
     if map.atlasArt then
         map.floorName:SetText(map.atlasArt.detail)
     elseif selected then
-        map.floorName:SetText(floor[2])
+        map.floorName:SetText(FloorLabel(map, floor[2]))
     elseif map.backdropKind == "approach" then
-        map.floorName:SetText(floor[2] .. " · Entrance approach · Interior unavailable")
+        map.floorName:SetText(FloorLabel(map, floor[2], "Entrance approach · Interior unavailable"))
     elseif map.inst.id == 43 then
         map.floorName:SetText("Dungeon overhead · Landmark guide")
     elseif floor.pieces then
-        map.floorName:SetText(floor[2] .. " · Overhead excerpt · No live route overlay")
+        map.floorName:SetText(FloorLabel(map, floor[2], "Overhead excerpt · No live route overlay"))
     else
-        map.floorName:SetText(floor[2] .. " · Dungeon overhead")
+        map.floorName:SetText(FloorLabel(map, floor[2], "Dungeon overhead"))
     end
     return true
 end
+
+local FADED_ALPHA = .35
 
 local function SetOpacity(frame, opacity)
     frame.face:SetAlpha(opacity)
@@ -712,37 +722,27 @@ local function BuildPopout()
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:Hide()
     frame:SetFrameStrata("DIALOG"); frame:SetClampedToScreen(true); frame:EnableMouse(true)
-    frame:SetMovable(true); frame:SetResizable(true); frame:SetResizeBounds(525, 460, 960, 800)
+    frame:SetMovable(true); frame:SetResizable(true); frame:SetResizeBounds(480, 340, 960, 800)
     frame.face = R.CraftLook.PanelFace(frame, "espresso")
-    local grab = CreateFrame("Button", nil, frame)
-    grab:SetPoint("TOPLEFT", 8, -5); grab:SetWidth(133); grab:SetHeight(33)
-    grab:RegisterForDrag("LeftButton")
-    grab:SetScript("OnDragStart", function() if not store.Get("routeMapLocked") then frame:StartMoving() end end)
-    grab:SetScript("OnDragStop", function()
-        if store.Get("routeMapLocked") then return end
-        frame:StopMovingOrSizing()
-        local x, y = frame:GetCenter()
-        local cx, cy = UIParent:GetCenter()
-        local scale = frame:GetScale()
-        if x and y and cx and cy then
-            store.Set("routeMapX", x * scale - cx); store.Set("routeMapY", y * scale - cy)
-        end
-    end)
-    frame.title = UI.Text(grab, 19, true, UI.GOLD); frame.title:SetPoint("LEFT", 27, 0)
-    frame.title:SetText("Tank Assist")
-    local logo = grab:CreateTexture(nil, "ARTWORK")
-    logo:SetPoint("LEFT", 1, 0); logo:SetSize(26, 26); logo:SetTexture(UI.Emblem("overview"))
-
-    local function Header(label, width, action, right, inset)
-        local button = UI.Button(frame, label, nil, nil, width, 26, action)
-        button:SetPoint("RIGHT", right, "LEFT", -inset, 0)
-        return button
+    -- No header: the window is meant to stay up while playing. The strip above the map drags it, the gear holds every
+    -- former header action, and a small close box sits in the top corner.
+    local function MakeDraggable(handle)
+        handle:EnableMouse(true); handle:RegisterForDrag("LeftButton")
+        handle:SetScript("OnDragStart", function() if not store.Get("routeMapLocked") then frame:StartMoving() end end)
+        handle:SetScript("OnDragStop", function()
+            if store.Get("routeMapLocked") then return end
+            frame:StopMovingOrSizing()
+            local x, y = frame:GetCenter()
+            local cx, cy = UIParent:GetCenter()
+            local scale = frame:GetScale()
+            if x and y and cx and cy then
+                store.Set("routeMapX", x * scale - cx); store.Set("routeMapY", y * scale - cy)
+            end
+        end)
     end
-    local close = R.FrameLook.Close(frame, function() frame:Hide() end)
-    close:SetSize(24, 24); close:SetPoint("TOPRIGHT", -8, -8)
     frame.tiles = {}
     frame.view = CreateFrame("Frame", nil, frame)
-    frame.view:SetPoint("TOPLEFT", 8, -44); frame.view:SetPoint("BOTTOMRIGHT", -8, 112)
+    frame.view:SetPoint("TOPLEFT", 8, -8); frame.view:SetPoint("BOTTOMRIGHT", -8, 96)
     if frame.view.SetClipsChildren then frame.view:SetClipsChildren(true) end
     frame.view:EnableMouse(true); frame.view:EnableMouseWheel(true)
     frame.view.face = R.CraftLook.PanelFace(frame.view, "espresso")
@@ -761,11 +761,16 @@ local function BuildPopout()
         frame:Hide()
     end
     local strip = CreateFrame("Frame", nil, frame.view)
-    strip:SetPoint("TOPLEFT", 7, -7); strip:SetPoint("TOPRIGHT", -50, -7); strip:SetHeight(24)
+    strip:SetPoint("TOPLEFT", 7, -7); strip:SetPoint("TOPRIGHT", -34, -7); strip:SetHeight(24)
     strip:SetFrameLevel(frame.canvas:GetFrameLevel() + 8)
     frame.floorName = UI.Text(strip, 14, "strong", UI.IVORY)
     frame.floorName:SetPoint("LEFT", 7, 0); frame.floorName:SetPoint("RIGHT", -7, 0)
-    strip.face = R.CraftLook.PanelFace(strip, "espresso")
+    MakeDraggable(strip)   -- no panel behind it: the buttons float over the view
+    local close = R.FrameLook.Close(frame.view, function() frame:Hide() end)
+    close:SetSize(22, 22); close:SetPoint("TOPRIGHT", -6, -8)
+    close:SetFrameLevel(strip:GetFrameLevel() + 3)
+    frame.close = close
+    UI.Tip(close, "Close")
 
     frame.zoom, frame.panX, frame.panY = 1, 0, 0
     function frame:Transform()
@@ -815,7 +820,7 @@ local function BuildPopout()
     frame.view:SetScript("OnMouseUp", function(view) view:SetScript("OnUpdate", nil) end)
     local mapControls = CreateFrame("Frame", nil, frame.view)
     frame.mapControls = mapControls
-    mapControls:SetPoint("TOPRIGHT", -6, -6); mapControls:SetSize(34, 126)
+    mapControls:SetPoint("TOPRIGHT", -6, -36); mapControls:SetSize(34, 126)
     mapControls:SetFrameLevel(frame.canvas:GetFrameLevel() + 8)
     frame.zoomIn = UI.Button(mapControls, "+", 1, 0, 32, 28, function() frame:Zoom(1) end)
     frame.zoomOut = UI.Button(mapControls, "−", 1, 31, 32, 28, function() frame:Zoom(-1) end)
@@ -875,7 +880,11 @@ local function BuildPopout()
             frame:Position(A.DungeonPosition and A.DungeonPosition.Snapshot())
         end
     end)
-    frame.approachToggle:SetPoint("RIGHT", -1, 0)
+    frame.gear = UI.IconButton(strip, "", 22, nil, "Route map options",
+        "Dungeon, guide actions, appearance and behavior.")
+    UI.Icon(frame.gear.icon, "reminderTest", 22); UI.Icon(frame.gear.hl, "reminderTest", 22)   -- "Checklist" in the art picker
+    frame.gear:SetPoint("RIGHT", -1, 0)
+    frame.approachToggle:SetPoint("RIGHT", frame.gear, "LEFT", -4, 0)
     UI.Tip(frame.approachToggle, function()
         if not frame.landmarkMode then return "Browse all route stops" end
         return frame.hasInterior and "Return to the dungeon map" or "View the outdoor entrance"
@@ -885,7 +894,7 @@ local function BuildPopout()
     frame.player = player
     local areaCard = CreateFrame("Frame", nil, frame.view)
     areaCard.face = R.CraftLook.PanelFace(areaCard, "espresso")
-    areaCard:SetPoint("BOTTOMLEFT", 7, 7); areaCard:SetPoint("BOTTOMRIGHT", -12, 7); areaCard:SetHeight(23)
+    areaCard:SetPoint("BOTTOMLEFT", 7, 7); areaCard:SetPoint("BOTTOMRIGHT", -12, 7); areaCard:SetHeight(20)
     areaCard:SetFrameLevel(frame.canvas:GetFrameLevel() + 8)
     frame.areaLabel = UI.Text(areaCard, 14, "strong", UI.IVORY)
     frame.areaLabel:SetPoint("LEFT", 7, 0)
@@ -948,7 +957,7 @@ local function BuildPopout()
         local showArea = status ~= nil or area ~= nil
         if showArea ~= areaCard:IsShown() then
             areaCard:SetShown(showArea)
-            self.mapViewport:SetPoint("BOTTOMRIGHT", -42, showArea and 34 or 7)
+            self.mapViewport:SetPoint("BOTTOMRIGHT", -42, showArea and 31 or 7)
         end
         UI.Set(self.positionStatus, status or "")
         UI.Set(self.areaLabel, area or "")
@@ -982,14 +991,15 @@ local function BuildPopout()
                 not frame.landmarkMode and not hasRoutePins, frame.openAtlasBoss)
             frame:SetAtlasOnly(frame.atlasArt ~= nil and #panel.points == 0)
             if not frame.landmarkMode and panel.plan and (panel.plan.approximate or panel.plan.hasMapGaps) then
-                local name = frame.floor and frame.floor[2] or frame.inst.name
-                frame.floorName:SetText((panel.plan.approximate and "Approximate route · " or "Partial route · ") .. name)
+                local name = frame.floor and FloorLabel(frame, frame.floor[2]) or ""
+                local prefix = panel.plan.approximate and "Approximate route" or "Partial route"
+                frame.floorName:SetText(name ~= "" and (prefix .. " · " .. name) or prefix)
             elseif not frame.landmarkMode and frame.inst.id == 43 and frame.backdropKind == "minimap" and frame.backdrop then
                 frame.floorName:SetText(frame.atlasArt and frame.atlasArt.detail or panel.plan and panel.plan.partialGeometry
                     and "Dungeon overhead · Verified corridor segments" or "Dungeon overhead · Landmark guide")
             elseif not frame.landmarkMode then
                 if frame.atlasArt then frame.floorName:SetText(frame.atlasArt.detail)
-                elseif frame.floor then frame.floorName:SetText(frame.floor[2]) end
+                elseif frame.floor then frame.floorName:SetText(FloorLabel(frame, frame.floor[2])) end
             end
             frame.floorSelect:Refresh()
             local upcoming
@@ -1015,7 +1025,7 @@ local function BuildPopout()
         end,
     })
     local panel = frame.panel
-    panel:ClearAllPoints(); panel:SetPoint("BOTTOMLEFT", 8, 8); panel:SetPoint("BOTTOMRIGHT", -8, 8); panel:SetHeight(96)
+    panel:ClearAllPoints(); panel:SetPoint("BOTTOMLEFT", 8, 8); panel:SetPoint("BOTTOMRIGHT", -8, 8); panel:SetHeight(80)
     local function Place(region, point, relative, relativePoint, x, y, w, h)
         region:ClearAllPoints(); region:SetPoint(point, relative, relativePoint, x, y)
         if w then region:SetWidth(w) end
@@ -1048,7 +1058,15 @@ local function BuildPopout()
     frame.boss:SetJustifyV("TOP")
     panel.noteScroll:SetParent(guidance)
     Place(panel.noteScroll, "TOPLEFT", guidance, "TOPLEFT", 8, -28)
-    panel.noteScroll:SetPoint("BOTTOMRIGHT", guidance, "BOTTOMRIGHT", -14, 4)
+    panel.noteScroll:SetPoint("BOTTOMRIGHT", guidance, "BOTTOMRIGHT", -6, 4)
+    -- The cue text scrolls with the wheel; the bar itself is implied, so it is invisible and takes no clicks.
+    local bar = panel.noteScroll.ScrollBar
+    if bar then
+        bar:SetAlpha(0); bar:EnableMouse(false)
+        for _, arrow in ipairs({ bar.ScrollUpButton, bar.ScrollDownButton }) do
+            if arrow then arrow:EnableMouse(false) end
+        end
+    end
     local function NoteWidth(_, w)
         local child = panel.noteScroll:GetScrollChild()
         child:SetWidth(math.max(1, w)); panel.note:SetWidth(math.max(1, w))
@@ -1108,22 +1126,31 @@ local function BuildPopout()
         store.Set("routeMapWidth", math.floor(frame:GetWidth() + .5))
         store.Set("routeMapHeight", math.floor(frame:GetHeight() + .5))
     end)
-    local material = { frame, panel, frame.view, strip, guidance, bossCard, controls, areaCard }
+    local material = { frame, panel, frame.view, guidance, bossCard, controls, areaCard }
     local function Appearance()
         frame:SetScale(store.Get("routeMapScale"))
         local opacity = store.Get("routeMapOpacity") / 100
         for _, surface in ipairs(material) do SetOpacity(surface, opacity) end
         frame.chart:SetAlpha(opacity)
         resize:SetShown(not store.Get("routeMapLocked"))
-        local timer = 0
+        -- Idle fade: after routeMapFadeDelay seconds without the pointer over the window (or a pan in progress) it eases
+        -- down to a faint level; the pointer coming back brings it up quickly.
+        local idle, level = 0, 1
         frame:SetAlpha(1)
         frame:SetScript("OnUpdate", store.Get("routeMapFade") and function(self, elapsed)
-            timer = timer + elapsed
-            if timer >= .15 then timer = 0; self:SetAlpha(self:IsMouseOver() and 1 or .48) end
+            if self:IsMouseOver() or self.view:GetScript("OnUpdate") or UI.MenuShown() then idle = 0
+            else idle = idle + elapsed end
+            local faded = idle >= store.Get("routeMapFadeDelay")
+            local target = faded and FADED_ALPHA or 1
+            if level ~= target then
+                local step = elapsed / (faded and .8 or .15) * (1 - FADED_ALPHA)
+                level = faded and math.max(target, level - step) or math.min(target, level + step)
+                self:SetAlpha(level)
+            end
         end or nil)
     end
 
-    frame.appearance = Header("Settings", 64, function(button)
+    local function OpenAppearance(button)
         local entries = {
             { text = "Opacity", header = true },
         }
@@ -1137,10 +1164,15 @@ local function BuildPopout()
                 action = function() store.Set("routeMapScale", value); Appearance() end }
         end
         entries[#entries + 1] = { text = "Window size", header = true }
-        for _, preset in ipairs({ { "Compact", 560, 460 }, { "Standard", 760, 515 }, { "Large", 920, 690 } }) do
+        for _, preset in ipairs({ { "Compact", 520, 360 }, { "Standard", 640, 430 }, { "Large", 860, 600 } }) do
             local label, width, height = unpack(preset)
             entries[#entries + 1] = { text = label, checked = frame:GetWidth() == width and frame:GetHeight() == height,
                 action = function() frame:SetSize(width, height); store.Set("routeMapWidth", width); store.Set("routeMapHeight", height) end }
+        end
+        entries[#entries + 1] = { text = "Fade after", header = true }
+        for _, seconds in ipairs({ 3, 6, 10, 20, 30 }) do
+            entries[#entries + 1] = { text = seconds .. " seconds", checked = store.Get("routeMapFadeDelay") == seconds,
+                action = function() store.Set("routeMapFadeDelay", seconds); store.Set("routeMapFade", true); Appearance() end }
         end
         for _, option in ipairs({ { "Fade when idle", "routeMapFade" }, { "Lock position and size", "routeMapLocked" },
             { "Follow player floor", "routeMapFollowFloor" }, { "Center on player when positioned", "routeMapFollow" },
@@ -1155,12 +1187,13 @@ local function BuildPopout()
                 end }
         end
         UI.Menu(button, "Map appearance", entries, 204)
-    end, close, 3)
-    frame.journal = Header("Journal", 62, function()
+    end
+    local function OpenJournal()
         A.Open("journal", { instance = frame.inst.id, tab = "map", tankAssist = not frame.atlasOnly,
             trackerRoute = frame.follow, mapFloor = frame.floor and frame.floor[1] })
         frame:Hide()
-    end, frame.appearance, 3)
+    end
+    frame.OpenJournal = OpenJournal
     frame.restart = UI.Button(hidden, "Restart", nil, nil, 60, 26, function()
         frame.follow = false
         panel:Restart()
@@ -1168,7 +1201,7 @@ local function BuildPopout()
     local function Activate(widget)
         if widget:IsEnabled() then widget:GetScript("OnClick")(widget, "LeftButton") end
     end
-    frame.actions = Header("Guide", 52, function(button)
+    local function OpenGuide(button)
         local entries = {
             { text = "Restart preview", action = function() Activate(frame.restart) end },
             { text = "Choose route stop", disabled = #panel.points < 2, keep = true,
@@ -1182,17 +1215,24 @@ local function BuildPopout()
                 action = function() UI.Menu(button, "Choose route", panel.RouteChoices(), 278) end }
         end
         UI.Menu(button, "Guide actions", entries, 209)
-    end, frame.journal, 3)
-    frame.select = UI.Dropdown(frame, 144, 8, 172, function() return frame.inst and frame.inst.name or "Instance" end, function()
+    end
+    local function PickDungeon(button)
         local entries = {}
         for _, inst in ipairs(A.Content.Available()) do
             if A.RouteData.Get(inst) or A.Cartography.MapData(inst) then
                 entries[#entries + 1] = { text = inst.name, checked = inst == frame.inst, action = function() Routing.ShowPopout(inst) end }
             end
         end
-        return entries
-    end, "Dungeon or raid")
-    frame.select:SetPoint("RIGHT", frame.actions, "LEFT", -7, 0)
+        UI.Menu(button, "Dungeon or raid", entries, 240)
+    end
+    frame.gear:SetScript("OnClick", function(button)
+        UI.Menu(button, "Dungeon Routes", {
+            { text = "Dungeon: " .. (frame.inst and frame.inst.name or "—"), keep = true, action = function() PickDungeon(button) end },
+            { text = "Guide actions", keep = true, disabled = frame.atlasOnly, action = function() OpenGuide(button) end },
+            { text = "Appearance and behavior", keep = true, action = function() OpenAppearance(button) end },
+            { text = "Open in Adventure Journal", action = OpenJournal },
+        }, 230)
+    end)
     frame.floorSelect = UI.Dropdown(strip, 0, 0, 150, function()
         local plan = panel.plan
         local status = plan and (plan.approximate and "Approx. · " or plan.hasMapGaps and "Partial · ") or ""
@@ -1232,8 +1272,7 @@ local function BuildPopout()
     frame:HookScript("OnSizeChanged", SizeGuidance)
     function frame:SetAtlasOnly(atlasOnly)
         self.atlasOnly = atlasOnly
-        self.view:SetPoint("BOTTOMRIGHT", -8, atlasOnly and 38 or 112)
-        self.actions:SetShown(not atlasOnly)
+        self.view:SetPoint("BOTTOMRIGHT", -8, atlasOnly and 38 or 96)
         self.guidance:SetShown(not atlasOnly)
         self.approachToggle:SetShown(not atlasOnly and not (self.floor and self.floor.unavailable)
             and (self.floor ~= nil or self.backdrop ~= nil))
@@ -1246,6 +1285,7 @@ local function BuildPopout()
     end
     frame.ApplyAppearance = Appearance
     frame:SetScript("OnHide", function(self)
+        if A.Tracker and A.Tracker.Update then A.Tracker.Update({}) end   -- the bar's map button says "Dungeon map" again
         self:SetScript("OnUpdate", nil); self.view:SetScript("OnUpdate", nil); self.follow = false
         self.panel:Hide()
         if A.DungeonPosition then A.DungeonPosition.Unsubscribe(self) end
@@ -1276,9 +1316,27 @@ function Routing.ShowPopout(inst, floor, mode, step, detours)
         chosen = popout.floors[1] and popout.floors[1][1] or minimap and minimap[1] or nil
         if not PaintPopout(popout, chosen) then return end
     end
-    popout.select:Refresh()
     popout.floorSelect:Refresh()
     popout:Show()
+    -- The first map tile (top-left) stays undrawn after the window opens in the live client until the pointer crosses
+    -- the map, although the same tiles draw in the Journal. Cause not found, so the map is nudged through a redraw a few
+    -- times as the window settles: tiles reshown, canvas reshown, clipping reapplied.
+    if C_Timer and C_Timer.After then
+        for _, delay in ipairs({ .05, .3, .9 }) do
+            C_Timer.After(delay, function()
+                if not (popout and popout:IsShown() and popout.inst == inst and not popout.landmarkMode) then return end
+                for _, tile in ipairs(popout.tiles) do
+                    if tile:IsShown() then tile:Hide(); tile:Show() end
+                end
+                popout.canvas:Hide(); popout.canvas:Show()
+                if popout.mapViewport.SetClipsChildren then
+                    popout.mapViewport:SetClipsChildren(false); popout.mapViewport:SetClipsChildren(true)
+                end
+                popout:Transform()
+            end)
+        end
+    end
+    if A.Tracker and A.Tracker.Update then A.Tracker.Update({}) end
     popout.ApplyAppearance()
     popout:ResetView()
     popout.panel:ShowRoute(inst, chosen, true)
@@ -1292,6 +1350,57 @@ function Routing.ShowPopout(inst, floor, mode, step, detours)
         popout:Position(A.DungeonPosition.Snapshot())
     end
     return popout
+end
+
+-- Whether a dungeon has any popout content (an interior map, an entrance map or a recorded route).
+function Routing.PopoutAvailable(inst)
+    if not inst then return false end
+    local data = A.Journal.MapPresentation(inst)
+    return (data or A.RouteData.Get(inst)) and true or false
+end
+
+-- Development aid: /twichroutes tiles prints what the popout's map tiles and anything drawn over them look like.
+-- Added to chase a first tile that is blank in the live client; harmless when unused.
+SLASH_TWICHROUTES1 = "/twichroutes"
+SlashCmdList.TWICHROUTES = function()
+    local p = popout
+    if not (p and p:IsShown()) then print("Dungeon Routes: open the popout first."); return end
+    local function Alpha(f)
+        local a = f.GetEffectiveAlpha and f:GetEffectiveAlpha() or f:GetAlpha() * (f:GetParent() and f:GetParent():GetEffectiveAlpha() or 1)
+        return a
+    end
+    local function Rect(f)
+        local l, b, w, h = f:GetRect()
+        return l and string.format("%.0f,%.0f %.0fx%.0f", l, b, w, h) or "-"
+    end
+    print(("canvas %s scale %.3f eff %.3f; viewport %s; tiles %d; floor %s"):format(Rect(p.canvas), p.canvas:GetScale(),
+        p.canvas:GetEffectiveScale(), Rect(p.mapViewport), #p.tiles, tostring(p.floor and p.floor[1])))
+    for i, t in ipairs(p.tiles) do
+        if i <= 5 or not t:IsShown() then
+            local pt, rel, relPt, px, py = t:GetPoint(1)
+            print(("tile %d points=%d first=%s>%s %.0f,%.0f size=%.0fx%.0f"):format(i, t:GetNumPoints(), tostring(pt),
+                tostring(rel and rel:GetObjectType()), px or 0, py or 0, t:GetWidth(), t:GetHeight()))
+            print(("tile %d shown=%s vis=%s tex=%s loaded=%s alpha=%.2f layer=%s rect=%s"):format(i, tostring(t:IsShown()),
+                tostring(t:IsVisible()), tostring(t:GetTexture()), tostring(t.IsObjectLoaded and t:IsObjectLoaded()),
+                Alpha(t), tostring(select(1, t:GetDrawLayer())), Rect(t)))
+        end
+    end
+    local t1 = p.tiles[1]
+    local l, b, w, h
+    if t1 then l, b, w, h = t1:GetRect() end
+    local function Over(f, label)
+        local fl, fb, fw, fh = f:GetRect()
+        if f:IsVisible() and fl and l and w and fl < l + w and fl + fw > l and fb < b + h and fb + fh > b then
+            print(("over tile 1: %s level=%d strata=%s alpha=%.2f rect=%s"):format(label, f.GetFrameLevel and f:GetFrameLevel() or f:GetParent():GetFrameLevel(), (f.GetFrameStrata and f or f:GetParent()):GetFrameStrata(),
+                Alpha(f), Rect(f)))
+        end
+    end
+    for _, parent in ipairs({ p.view, p.mapViewport, p.canvas, p }) do
+        for _, child in ipairs({ parent:GetChildren() }) do Over(child, (parent == p and "frame" or "child") .. ":" .. tostring(child:GetObjectType())) end
+        for _, region in ipairs({ parent:GetRegions() }) do
+            if region ~= t1 and region.GetTexture then Over(region, "region of " .. tostring(parent:GetObjectType()) .. " tex=" .. tostring(region:GetTexture())) end
+        end
+    end
 end
 
 function Routing.SyncPopout()

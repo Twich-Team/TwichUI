@@ -113,7 +113,8 @@ do
   MI.SaveRule({ name = "Protected", kind = "never", enabled = true, include = { [2447] = true } })
   Check(MI.CurrentPlan("bank", nil, { ruleId = herbs, dir = "withdraw" }).items == 0, "Never rule protects manual withdrawal")
 end
-for _, protection in ipairs({ "locked", "quest", "conjured", "inSet" }) do
+-- A quest-class item the rule lists by name may move (Plan.lua StackProblem); test_magic_inventory.lua covers that and quest starters.
+for _, protection in ipairs({ "locked", "conjured", "inSet" }) do
   local c, MI, Run, herbs = Fresh()
   local id = protection == "conjured" and 8079 or protection == "inSet" and 9001 or 2447
   c.BAGS[0].slots[1].id = id

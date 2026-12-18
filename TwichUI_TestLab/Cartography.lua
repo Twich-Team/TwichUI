@@ -134,7 +134,7 @@ TL.Case{ id = "atlas.live.visibility", cat = "atlas", class = "readonly", budget
     local function TankVisible()
         return Safe() and pop and pop:IsVisible() and pop.atlasArt and pop.atlasArt.art == "shapers-terrace"
     end
-    if not t:Check(TankVisible(), "the reported Shaper chart is selected in Tank Assist") then return end
+    if not t:Check(TankVisible(), "the reported Shaper chart is selected in Dungeon Routes") then return end
     Live.Capture(t, 6, "shaper-tank-assist", 0, TankVisible)
     t:Fact("atlas.visual-verdict", "pending native screenshot pixel comparison")
     Live.Diagnostics(t)

@@ -174,6 +174,7 @@ local function Build(host)
     UI.Button(ready.body, "Open Readiness", 0, 106, SIDE - 24, 30, function() W.Open("readiness") end, "confirmation")
 
     local goals = Pin(UI.Card(host, "Next milestones", "progression"), right, 355, SIDE, 146)
+    O.goals, host.goalsCard = goals, goals
     O.levelLine = Label(goals.body, 0, -1, SIDE - 24, 20, 13, false, UI.IVORY)
     O.levelBar = UI.Progress(goals.body, SIDE - 24, 8); O.levelBar:SetPoint("TOPLEFT", 0, -24)
     O.levelProgress = Label(goals.body, 0, 36, SIDE - 24, 19, 12, false, UI.MUTED)
@@ -181,7 +182,8 @@ local function Build(host)
     UI.Tip(O.goal, "Next milestones", function() return O.goalTip end)
 
     local links = Pin(UI.Card(host, "Quick links", "journal"), right, 513, SIDE, 163)
-    host.tankLink = UI.Button(links.body, "Tank Assist", 0, 0, SIDE - 24, 30, OpenTankAssist)
+    O.links, host.linksCard = links, links
+    host.tankLink = UI.Button(links.body, "Dungeon Routes", 0, 0, SIDE - 24, 30, OpenTankAssist)
     UI.Button(links.body, "Dungeon map", 0, 37, SIDE - 24, 30, OpenMap)
     UI.Button(links.body, "My wishlist", 0, 74, SIDE - 24, 30, OpenWish)
 end
@@ -296,8 +298,21 @@ local function PaintReadiness()
     UI.Set(O.readyLine, status)
 end
 
+-- Level progress means nothing at the level cap (60 on Forever), so the card goes and Quick links moves up into its place.
+-- Bring it back here when the card has something else to say at max level (attunement help, for instance).
+local MAX_LEVEL = 60
+local function AtMaxLevel(level)
+    if IsPlayerAtEffectiveMaxLevel and A.Ids.Plain(IsPlayerAtEffectiveMaxLevel()) == true then return true end
+    return type(level) == "number" and level >= MAX_LEVEL
+end
+
 local function PaintMilestones(level)
     local Plain = A.Ids.Plain
+    local capped = AtMaxLevel(level)
+    O.goals:SetShown(not capped)
+    O.links:ClearAllPoints()
+    O.links:SetPoint("TOPLEFT", MAIN + GAP, -(capped and 355 or 513))
+    if capped then return end
     local xp, max = Plain(UnitXP and UnitXP("player")), Plain(UnitXPMax and UnitXPMax("player"))
     local hasXP = type(xp) == "number" and type(max) == "number" and max > 0 and level
     O.levelLine:SetText(hasXP and ("On the way to level " .. (level + 1)) or "Level progress")

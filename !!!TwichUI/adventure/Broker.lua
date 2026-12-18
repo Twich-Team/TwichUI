@@ -96,7 +96,7 @@ function B.TrackerText(layout, data, rich)
         local row, segments = rows[i], { Left = {}, Center = {}, Right = {} }
         for _, part in ipairs(row or {}) do
             local id = part.id
-            local value = L.Value(id, data)
+            local value = id ~= "map" and L.Value(id, data) or nil
             local icon = L.BY_ID[id][4]
             local size = math.floor(part.size * .14)
             if rich and id == "bar" and data.required > 0 then

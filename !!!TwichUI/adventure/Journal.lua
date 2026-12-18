@@ -745,7 +745,16 @@ RefreshRoute = function(inst)
     m.toggle:SetShown(available and (shown or not tankAvailable) or false)
     m.toggle:SetText(shown and "Close boss preview" or "Preview boss order")
     m.tankToggle:ClearAllPoints()
-    m.tankToggle:SetPoint("TOPLEFT", m.select:IsShown() and 236 or (m.toggle:IsShown() or m.mode:IsShown()) and 188 or 0, 0)
+    -- Left to right: the floor picker, then whichever of the map-mode and preview buttons is shown, then Dungeon Routes.
+    -- They used to share the left edge, so the floor picker and "Show entrance map" printed over each other.
+    local x = m.select:IsShown() and 236 or 0
+    for _, button in ipairs({ m.mode, m.toggle }) do
+        if button:IsShown() then
+            button:ClearAllPoints(); button:SetPoint("TOPLEFT", x, 0)
+            x = x + 188
+        end
+    end
+    m.tankToggle:SetPoint("TOPLEFT", x, 0)
     m.tankToggle:SetShown(tankAvailable and true or false)
     m.tankToggle:SetText(tankShown and "Close Route" or "Preview Route")
 
@@ -927,7 +936,7 @@ local function Build(host)
         if A.Content.IsAvailable(inst) then
             entries[#entries + 1] = { text = "Check readiness", action = function() W.Open("readiness", { instance = inst.id }) end }
             if A.RouteData.Get(inst) then
-                entries[#entries + 1] = { text = "Tank Assist", action = function()
+                entries[#entries + 1] = { text = "Dungeon Routes", action = function()
                     W.Open("journal", { instance = inst.id, tab = "map", tankAssist = true })
                 end }
             end
@@ -1357,7 +1366,7 @@ local function Build(host)
         end)
         J.map.caption = UI.Text(P, 13, false, UI.IVORY, true); J.map.caption:SetPoint("TOPLEFT", 2, -31); J.map.caption:SetWidth(w - 4); J.map.caption:SetHeight(30)
         J.map.toggle = UI.Button(P, "Preview boss order", 0, 0, 170, 27, function() J.SetRoutePreview(not J.map.previewRequested) end)
-        J.map.tankToggle = UI.Button(P, "Tank Assist", 178, 0, 138, 27, function() J.SetTankAssist(not J.map.tankRequested) end)
+        J.map.tankToggle = UI.Button(P, "Dungeon Routes", 178, 0, 138, 27, function() J.SetTankAssist(not J.map.tankRequested) end)
         J.map.route = UI.Button(P, "Entrance & location", w - 156, 0, 156, 27, function(self)
             if self.atlasFloor then A.Routing.ShowPopout(J.selected, self.atlasFloor)
             elseif self.approachMap then OpenWorldMap(self.approachMap) else SetTab("overview") end

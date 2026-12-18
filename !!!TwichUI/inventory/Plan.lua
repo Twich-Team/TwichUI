@@ -58,7 +58,9 @@ end
 -- Can this stack go to a destination of this kind? nil when it can, else a reason code. rule: the owning rule.
 function MI.StackProblem(stack, kind, rule)
     if stack.quest == nil then return "quest-unknown" end
-    if stack.quest then return "quest" end
+    -- An item the player listed by name in this rule is their own choice: quest-class goods (reputation turn-in
+    -- items and the like) may go. An item that starts a quest, or whose quest status the game did not say, stays.
+    if stack.quest and not (rule and rule.include and rule.include[stack.id] and not stack.questStarter) then return "quest" end
     if stack.conjured == true then return "conjured" end
     if stack.conjured == nil then return "conjured-unknown" end
     if stack.inSet == true then return "equipment-set" end

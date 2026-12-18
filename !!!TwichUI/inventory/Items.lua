@@ -226,7 +226,10 @@ function MI.ReadSlot(bag, slot)
     s.facts, s.pending = facts, pending and true or nil
     if C_Container.GetContainerItemQuestInfo then
         local q = C_Container.GetContainerItemQuestInfo(bag, slot)
-        if type(q) == "table" then s.quest = (q.isQuestItem == true or Plain(q.questID) ~= nil) end
+        if type(q) == "table" then
+            s.quest = (q.isQuestItem == true or Plain(q.questID) ~= nil)
+            s.questStarter = Plain(q.questID) ~= nil or nil   -- starts a quest: never a plain "quest class" item
+        end
     end
     if facts and (facts.classID == 12 or facts.bindType == 4) then s.quest = true end
     if facts and facts.equipment and C_Container.GetContainerItemEquipmentSetInfo then

@@ -649,6 +649,7 @@ K.Page({
         Pick("scope", "Where it applies", "Five-player dungeons is the default. Dungeons and raids adds raid instances. Anywhere in a group and Anywhere, even alone, are for other group content and for trying it out; they are labelled so.")
         Check("showInCombat", "Show in combat", "Off hides the panel while you are in combat.")
         Check("showOutOfCombat", "Show out of combat", "Off hides the panel while you are out of combat.")
+        Check("hideWhenHealer", "Hide it when I am the healer", "On by default. The panel is for watching someone else's mana, so it stays hidden while you are the one with the Healer role. Turn off to see it for yourself (it also lets you use the status menu).")
         Check("showSetup", "Keep \"Choose a healer\" on screen during play", "When nobody can be watched (no Healer role, several, or your choice left), the panel stays up to say so. Off by default: this page says it instead.")
 
         -- 4. Appearance and testing

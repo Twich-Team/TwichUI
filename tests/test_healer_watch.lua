@@ -295,6 +295,17 @@ do
   Check(not A({ life = "alive", mana = { state = "unknown" }, drink = { state = "hidden" }, chat = { phrase = "oom", at = 80 } }), "an expired one doesn't")
   local noCombat = setmetatable({ showInCombat = false }, { __index = cfg })
   Check(not HL.Visible({ enabled = true, scopeActive = true, inCombat = true, sel = sel, obs = okObs, now = 0 }, noCombat), "hidden in combat when asked")
+  do
+    local me = { guid = "Me", name = "Me", unit = "player", source = "auto", isPlayer = true }
+    local on, off = {}, {}
+    for k, v in pairs(cfg) do on[k], off[k] = v, v end
+    on.hideWhenHealer, off.hideWhenHealer = true, false
+    local s1, why = HL.Visible({ enabled = true, scopeActive = true, sel = me, obs = okObs, now = 0, playerRole = "HEALER" }, on)
+    Check(not s1 and why == "self", "hidden when you are the healer and the option is on")
+    Check(HL.Visible({ enabled = true, scopeActive = true, sel = me, obs = okObs, now = 0, playerRole = "HEALER" }, off), "shown for yourself when the option is off")
+    Check(HL.Visible({ enabled = true, scopeActive = true, sel = me, obs = okObs, now = 0, playerRole = "TANK" }, on), "not hidden when you only chose yourself without the Healer role")
+    Check(HW.Get("hideWhenHealer") == true, "hide when I am the healer is on by default")
+  end
   Check(not V({ enabled = true, scopeActive = true, sel = { problem = "noRole" }, now = 0 }), "no healer: hidden during play by default")
 
   local v = HL.Present(sel, { life = "offline", mana = { state = "ok", pct = 10, cur = 1, max = 10 }, band = "critical", drink = { state = "yes" } }, cfg, 0)
@@ -373,6 +384,8 @@ do
   c.IsInGroup = function(category) if category == 2 then return false end return G.group end
   local sent = {}
   c.C_ChatInfo.SendChatMessage = function(text, channel) sent[#sent + 1] = {text, channel} end
+  local oldRole = c.UnitGroupRolesAssigned
+  c.UnitGroupRolesAssigned = function(u) if u == "player" then return "HEALER" end return oldRole(u) end   -- the menu is for the healer
   Panel().communicationHover.scripts.OnEnter(Panel().communicationHover)
   Check(R.HealerPicker.IsOpen() and R.HealerPicker.Kind() == "communication" and #sent == 0, "hover opens the actual menu but never sends")
   local menu, action
@@ -389,6 +402,7 @@ do
   if action then action.scripts.OnClick(action) end
   Check(#sent == 1, "a stale row click after group change sends nothing")
   c.IsInGroup, c.C_ChatInfo.SendChatMessage = oldGroup, nil
+  c.UnitGroupRolesAssigned = oldRole
   Check(Panel().mouse == false, "the panel takes no clicks")
   Check(not Registered("CHAT_MSG_SAY") and not Registered("CHAT_MSG_WHISPER") and Registered("CHAT_MSG_PARTY") and Registered("CHAT_MSG_INSTANCE_CHAT"),
     "chat: party and instance by default; say and whispers off")

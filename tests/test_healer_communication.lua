@@ -7,6 +7,8 @@ local home, instance, raid, sent, notices = false, false, false, {}, {}
 c.LE_PARTY_CATEGORY_HOME, c.LE_PARTY_CATEGORY_INSTANCE = 1, 2
 c.IsInGroup = function(category) if category == 1 then return home else return instance end end
 c.IsInRaid = function() return raid end
+local role = "HEALER"
+c.UnitGroupRolesAssigned = function() return role end
 c.GetTime = function() return clock end
 c.InCombatLockdown = function() return combat end
 c.issecretvalue = function(v) return type(v) == "table" and v.secret == true end
@@ -37,6 +39,9 @@ clock=14; raid=true; hover(); click("oom"); assert(sent[2][1] == "Out of mana." 
 clock=18; instance=true; hover(); click("moment"); assert(sent[3][2] == "INSTANCE_CHAT")
 clock=22; instance=true; raid=true; hover(); click("ready"); assert(sent[4][2] == "INSTANCE_CHAT")
 clock=26; instance=false; raid=false; home=true; hover(); combat=true; click("ready"); assert(#sent==4); combat=false
+role="DAMAGER"; hover(); assert(open.list[1].disabled and open.list[4].disabled, "rows are disabled for a non-healer")
+local off = open.click; click("ready"); assert(#sent==4, "a disabled row sends nothing"); off("ready"); assert(#sent==4)
+role="HEALER"
 hover(); lockdown=true; click("ready"); assert(#sent==4); lockdown=false
 hover(); home=false; click("ready"); assert(#sent==4)
 home=true; hover(); local stale=open.click; C.Close(); stale("ready"); assert(#sent==4)

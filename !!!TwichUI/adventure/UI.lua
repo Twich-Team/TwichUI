@@ -287,6 +287,7 @@ function UI.IsMenuShown(owner) return menu and menu.owner == owner and menu:IsSh
 function UI.CloseMenu(owner)
     if menu and (owner == nil or owner == menu.owner) then menu:Hide() end
 end
+function UI.MenuShown() return menu ~= nil and menu:IsShown() end
 function UI.Menu(anchor, title, entries, width)
     width = width or 240
     if not menu then
