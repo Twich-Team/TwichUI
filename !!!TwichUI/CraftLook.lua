@@ -526,7 +526,7 @@ function CL.ScrollRail(scroll, active, motion)
     -- Child frames draw above their parent's own textures, so the thumb needs a frame above the rail's.
     local thumbLayer = CreateFrame("Frame", nil, bar)
     thumbLayer:SetAllPoints(bar)
-    thumbLayer:SetFrameLevel(railFrame:GetFrameLevel() + 2)
+    thumbLayer:SetFrameLevel((railFrame:GetFrameLevel() or 0) + 2)
     local face = Solid(thumbLayer, "OVERLAY", { 0.43, 0.36, 0.27 }, 0.9)
     -- A bright bronze fill: the painted thumb texture is a dark brown that disappears on the dark rail.
     face:SetColorTexture(1, 1, 1, 1)

@@ -19,7 +19,13 @@ local function GroupFlag(category, raid)
     return value
 end
 
+local function IsHealer()
+    if type(UnitGroupRolesAssigned) ~= "function" then return false end
+    local ok, role = pcall(UnitGroupRolesAssigned, "player")
+    return ok and Plain(role) and role == "HEALER"
+end
 local function Available()
+    if not IsHealer() then return nil, "Only the healer can send these" end
     if not R:Enabled("healerWatch") or not R.HealerDisplay.CommunicationLive() then return nil, "Panel unavailable" end
     if not InCombatLockdown then return nil, "Combat state unavailable" end
     local ok, combat = pcall(InCombatLockdown)
@@ -53,6 +59,12 @@ function C.Open(owner)
     if why == "Unavailable in combat" or why == "Combat state unavailable" then
         if GameTooltip then GameTooltip:SetOwner(owner, "ANCHOR_RIGHT"); GameTooltip:SetText("Your status: unavailable in combat"); GameTooltip:Show() end
         return false
+    end
+    if not IsHealer() then
+        local off = {}
+        for i, c in ipairs(choices) do off[i] = { c[1], c[2], disabled = true } end
+        return R.HealerPicker.Open(owner, off, nil, function() end, { kind = "communication", title = "Your status · you are not the healer",
+            onClose = function() generation = generation + 1 end })
     end
     local title = channel and ("Your status · " .. channel) or ("Your status · " .. (why or "Unavailable"))
     return R.HealerPicker.Open(owner, choices, nil, function(key)

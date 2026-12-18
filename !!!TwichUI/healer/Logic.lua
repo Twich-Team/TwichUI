@@ -246,6 +246,7 @@ function HL.Visible(input, cfg)
         if cfg.showSetup then return true, "setup" end
         return false, "noHealer"
     end
+    if cfg.hideWhenHealer and sel.isPlayer and input.playerRole == "HEALER" then return false, "self" end
     if cfg.visibility == "always" then return true, "always" end
     local hit = HL.Attention(input.obs, cfg, input.now)
     for _, k in ipairs(ATTENTION_ORDER) do
@@ -260,6 +261,7 @@ HL.REASONS = {
     scope = "You're not where it applies.",
     combat = "Hidden in combat by your choice.",
     outOfCombat = "Hidden out of combat by your choice.",
+    self = "Hidden: you are the healer, and you chose not to show it for yourself.",
     noHealer = "No healer to watch, and the setup message is hidden during play.",
     setup = "Shown to ask you to choose a healer.",
     always = "Shown: it shows whenever it applies.",
