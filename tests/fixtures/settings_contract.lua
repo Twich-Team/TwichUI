@@ -30,6 +30,7 @@ return {
     "Chronicle appearance < Journey Chronicle (page, journey)",
     "Adventure Center < nil (page, journey)",
     "Dungeon Tracker < Adventure Center (hosted, journey)",
+    "Dungeon Tracker appearance < Adventure Center (page, journey)",
     "Cozy Sleeping Bag < nil (page, journey)",
     "Pins and Pings < nil (page, map)",
     "Map pings < Pins and Pings (page, map)",
@@ -66,6 +67,7 @@ return {
   keys = {
     "adventure -> Adventure Center",
     "adventureTracker -> Dungeon Tracker",
+    "adventureTrackerLook -> Dungeon Tracker appearance",
     "ammoCustom -> Known ammunition",
     "auction -> Auction House",
     "barGlows -> Action bar glows",
@@ -1496,6 +1498,7 @@ return {
     "Adventure Center #21 button \"Group Finder preview\" in:\"Group Finder\" tip:f7705480",
     "Adventure Center #22 header \"Player Journal\" tip:04fc7ec6",
     "Adventure Center #23 checkbox \"Show your rating on player tooltips\" in:\"Player Journal\" under:\"Use the Adventure Center\" TWICHUI_adventureRatingTooltips tip:d8ae4bda",
+    "Dungeon Tracker appearance #1 header \"Dungeon Tracker\" tip:38d99f9a",
     "Cozy Sleeping Bag #1 header \"Cozy Sleeping Bag\" tip:a08ef06c",
     "Cozy Sleeping Bag #2 button \"Guide window\" in:\"Cozy Sleeping Bag\" tip:e07385b6",
     "Cozy Sleeping Bag #3 button \"Lock the guide\" in:\"Cozy Sleeping Bag\" tip:885e704a",

@@ -395,6 +395,7 @@ function CL.Font(text, size, ivory, role)
         if text:SetFont(chosen, size, "") == false and file then text:SetFont(file, size, flags or "") end
     elseif file then text:SetFont(file, size, flags or "") end
     if ivory then Look().Color(text, Look().pal.text) end
+    if CL.TextHook then CL.TextHook(text) end   -- a frame that lets the player restyle its text (adventure/Tracker.lua)
     return text
 end
 
