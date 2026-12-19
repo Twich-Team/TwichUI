@@ -25,11 +25,11 @@ fail=false;assert(A.Go("owned"));assert(A.Page("owned"):IsShown() and not root.f
 Press.Must(root.close);assert(not A.IsShown(),"close remains reachable after faults")
 -- Resizing is bounded, drag-only and stopped by hide/scale changes.
 A.Show();assert(A.Resize(1720,1080));assert(root:GetWidth()==1720 and root:GetHeight()==1080)
-assert(A.Resize(1,1));assert(root:GetWidth()==1420 and root:GetHeight()==880)
+assert(A.Resize(1,1));assert(root:GetWidth()==1354 and root:GetHeight()==850)
 c.UIParent.w,c.UIParent.h=1000,700
 assert(A.Resize(1920,1200));assert(root:GetWidth()==1586 and root:GetHeight()==1086,"growth respects shared fit scale floor")
 c.UIParent.w,c.UIParent.h=1920,1080
-A.Resize(1420,880)
+A.Resize(1354,850)
 assert(not A.Resize(math.huge,900));assert(not A.Resize(1500,0/0))
 local x,y=100,100
 c.GetCursorPosition=function() return x,y end
@@ -37,7 +37,7 @@ c.IsMouseButtonDown=function() return true end
 root.resize:GetScript("OnMouseDown")(root.resize,"LeftButton")
 x,y=300,0
 root.resize:GetScript("OnUpdate")(root.resize,0.05)
-assert(root:GetWidth()==1620 and root:GetHeight()==980)
+assert(root:GetWidth()==1554 and root:GetHeight()==950)
 assert(A.Snapshot().sizing==1)
 root:GetScript("OnEvent")(root,"UI_SCALE_CHANGED")
 assert(root.resize:GetScript("OnUpdate")==nil and A.Snapshot().sizing==0)
