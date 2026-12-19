@@ -547,11 +547,13 @@ COMMANDS = {
         if R.CommTest then R.CommTest.Run(arg) else Unavailable("Comm test") end
     end },
     -- Kept for confirming Prayer of Mending's IDs and what the game lets addons read (docs/echoes-of-faith.md).
-    { name = "eof", usage = "eof probe | sim", desc = "Echoes of Faith: probe what the game says about Prayer of Mending", hidden = true, fn = function(arg)
+    { name = "eof", usage = "eof probe | native | preview | sim", desc = "Echoes of Faith: probe what the game says about Prayer of Mending", hidden = true, fn = function(arg)
         local a = (arg or ""):lower():match("^%s*(%S*)")
         if a == "probe" and R.EchoesTracker then R.EchoesTracker.Probe()
+        elseif a == "native" and R.EchoesNative then R.EchoesNative.PrintDiagnostics()
+        elseif a == "preview" and R.EchoesNative then R.Print("Echoes native layout preview (mock values): %s", R.EchoesNative.Preview() and "on" or "off")
         elseif a == "sim" and R.EchoesSim then if R.EchoesSim.Active() then R.EchoesSim.Stop() else R.EchoesSim.Start() end
-        elseif R.EchoesTracker then R.Print("usage: /tui eof probe | sim")
+        elseif R.EchoesTracker then R.Print("usage: /tui eof probe | native | preview | sim")
         else Unavailable("Echoes of Faith") end
     end },
     -- Kept for checking the Food and Drink buttons' item rules against the game; also /tui diagnostics probe.

@@ -47,6 +47,8 @@ local function Roster()
     return units
 end
 
+T.Roster = Roster
+
 local function IsGroupUnit(unit)
     if type(unit) ~= "string" then return false end
     return unit == "player" or unit == "pet" or unit:find("^party%d") ~= nil or unit:find("^raid%d") ~= nil
@@ -365,6 +367,7 @@ local function Register(on)
 end
 
 function T.Refresh()
+    if R.EchoesNative then R.EchoesNative.Refresh() end
     local want = E.Enabled() and E.Available()
     if want == running then
         if want then SyncTicker() end

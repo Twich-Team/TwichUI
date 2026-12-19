@@ -43,6 +43,7 @@ cases\Load.lua
 cases\AutoScan.lua
 cases\Progress.lua
 cases\Fishing.lua
+cases\Echoes.lua
 Adventure.lua
 Cartography.lua
 Routing.lua

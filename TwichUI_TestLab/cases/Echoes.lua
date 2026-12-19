@@ -1,0 +1,36 @@
+-- TwichUI Test Lab: Echoes of Faith native display (category "echoes"; docs/echoes-of-faith.md, "Native display")
+-- Read only. Facts about what THIS client exposes for Prayer of Mending, plus a layout check on mock values.
+-- The mock preview proves layout only; it says nothing about combat tracking. For that, follow the steps in the doc.
+
+local R = TwichUI
+local TL = R.TestLab
+
+TL.Category{ id = "echoes", label = "Echoes of Faith", blurb = "What the client exposes for Prayer of Mending, and the native display layout (read only)" }
+
+TL.Case{ id = "echoes.native.facts", cat = "echoes", class = "readonly", budget = 3, run = function(t)
+    local N = R.EchoesNative
+    if not N then t:Note("Echoes of Faith native tracker is not loaded."); t:Check(true, "read"); return end
+    local d = N.Diagnostics()
+    t:Fact("echoes.api.auraInstanceIDs", tostring(d.api.ids))
+    t:Fact("echoes.api.auraDuration", tostring(d.api.duration))
+    t:Fact("echoes.api.auraCount", tostring(d.api.count))
+    t:Fact("echoes.api.cooldownFromDurationObject", tostring(d.api.cooldownWidget))
+    t:Fact("echoes.aurasHiddenNow", tostring(d.aurasHidden))
+    for id, row in pairs(d.spells) do
+        t:Fact("echoes.spell." .. id .. ".auraSecret", tostring(row.secret) .. " / " .. tostring(row.secrecy))
+    end
+    t:Fact("echoes.native.status", tostring(d.status) .. (d.reason and (" (" .. d.reason .. ")") or ""))
+    t:Fact("echoes.native.timerAndCount", tostring(d.hasTimer) .. " / " .. tostring(d.hasCount))
+    t:Check(true, "read")
+end }
+
+TL.Case{ id = "echoes.native.layout", cat = "echoes", class = "readonly", budget = 3, run = function(t)
+    local N = R.EchoesNative
+    if not N then t:Note("Echoes of Faith native tracker is not loaded."); t:Check(true, "read"); return end
+    t:Note("Mock values (30s, 3 charges): proves layout only, not tracking.")
+    local wasOn = N.IsPreview()
+    N.Preview(true)
+    local f = _G.TwichUIEchoesNative
+    t:Check(f and f:IsShown() and true or false, "mock preview shows beside the portrait")
+    if not wasOn then N.Preview(false) end
+end }

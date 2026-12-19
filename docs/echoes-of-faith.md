@@ -162,3 +162,25 @@ Use a Priest with Prayer of Mending, a group (or a dummy-friendly partner), and 
 
 Tell me the `/tui eof probe` output from steps 1 and 2 and whether 7 stayed Verified: that decides if the candidate IDs and
 the `PLAYER` filter hold, and how much the combat estimate has to carry.
+
+## Native display (combat-safe, opt-in)
+
+`echoes/Native.lua`, setting `nativeDisplay` (Addons > Echoes of Faith > Portrait display). A plain icon by the player
+portrait. It is independent of the model above and keeps nothing between scans.
+
+* **Which aura**: `C_UnitAuras.GetUnitAuraInstanceIDs(unit, "HELPFUL|PLAYER")` per group unit, then the aura's spell ID if
+  the game shows it. If the fields are hidden but this tracker identified that instance earlier (same unit and instance
+  ID), it is still the prayer.
+* **Timer and charges**: never read into Lua. `GetAuraDuration` goes into the native Cooldown widget and
+  `GetAuraApplicationDisplayCount` into a FontString. If the client refuses either, that part is left off.
+* **States**: active (icon, timer, charges, holder name when readable), inactive (every unit read, nothing of ours: the
+  display clears), unverified (an aura could not be identified or read: dimmed icon with `?`, no timer, no count).
+* **Not done on purpose**: no inference from casts, no stale value, no bypass. A bounce to a new unit while the spell ID is
+  hidden stays "unverified" until the game shows it.
+* `/tui eof native` prints brief diagnostics, `/tui eof preview` toggles a mock layout, and Test Lab category "Echoes of
+  Faith" records the same facts. Mock values prove layout only.
+
+Owner steps (solo): enable Echoes of Faith + the portrait display, then `/tui eof native`. 1) Self-cast out of combat:
+icon, countdown and a count by the portrait. 2) Enter combat (dummy), recast on yourself: still shown? 3) Take a hit: count
+drops? 4) Let it expire: icon disappears. 5) With an ally, cast on them and let it bounce; note whether it follows or shows
+`?`. Paste `/tui eof native` output from steps 1 and 2.

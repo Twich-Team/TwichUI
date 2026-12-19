@@ -17,6 +17,7 @@ C.DEFAULTS = {
     visibility = "always",      -- when the tracker shows: always, only in combat, or only out of combat
     hideIdle = false,           -- hide it while no Prayer of Mending is active (it stays up for the preview)
     debug = false,              -- extra lines: where each reading came from
+    nativeDisplay = false,      -- the plain combat-safe display by the player portrait (echoes/Native.lua); opt-in
     unlocked = false,           -- drag the tracker to move it
     point = "CENTER", x = 0, y = -140,
 }
