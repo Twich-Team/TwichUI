@@ -1,0 +1,52 @@
+-- Echoes of Faith native aura slots (echoes/Slots.lua) against a fake AuraContainer: what is asked of the game, and that
+-- an unsupported client or combat never breaks anything. Proves our wiring only; what the slot draws is checked in the game.
+local ROOT = ROOT or "../!!!TwichUI/"
+local failures, checks = 0, 0
+local function Check(ok, why) checks = checks + 1; if not ok then failures = failures + 1; print("FAIL: " .. why) end end
+local w = { combat = false, containers = {}, supported = true }
+local c = setmetatable({}, { __index = _G }); c._G = c
+local R = { init = {}, Profiles = {} }
+c.TwichUI = R; c.TwichUIDB = { modules = {}, ui = {} }
+function R:OnInit(fn) end
+function R.Fault(_, e) error(e) end
+function R.Print() end
+R.Echoes = { Enabled = function() return true end, Available = function() return true end }
+R.EchoesTracker = {}
+c.issecretvalue = function(v) return type(v) == "table" and v.secret end
+c.GetTime = function() return 1 end
+c.UnitName = function(u) return "N" .. u end
+c.InCombatLockdown = function() return w.combat end
+local function Stub(extra)
+  return setmetatable(extra or {}, { __index = function(t, k) if type(k) == "string" and k:match("^%u") then return function() end end end })
+end
+c.C_Timer = { NewTicker = function() return { Cancel = function() end } end, After = function() end }
+c.UIParent = Stub(); c.PlayerFrame = Stub()
+c.CreateFrame = function(kind, name, parent, tpl)
+  if kind == "AuraContainer" then
+    if not w.supported then error("unknown frame type") end
+    local f = Stub({ tpl = tpl })
+    f.SetUnit = function(s, u) s.unit = u end
+    f.AddAuraSlot = function(s, key, filter, opts) s.filter, s.opts = filter, opts; s.keys = (s.keys or {}); s.keys[#s.keys + 1] = key; s.slotFrame = Stub({ IsShown = function() return { secret = true } end }); return s.slotFrame end
+    w.containers[#w.containers + 1] = f
+    return f
+  end
+  return Stub({ CreateTexture = function() return Stub() end, CreateFontString = function() return Stub() end })
+end
+local function Load(f) local fn = assert(loadfile(ROOT .. f)); setfenv(fn, c); fn() end
+Load("echoes/Spell.lua"); Load("echoes/Config.lua"); Load("echoes/Slots.lua")
+local X = R.EchoesSlots
+w.combat = true
+R.EchoesConfig.Set("slotDisplay", true)
+Check(X.status == "waiting" and #w.containers == 0, "in combat nothing is built, status waiting")
+w.combat = false; X.Refresh()
+Check(X.status == "ready" and #w.containers == 5, "out of combat builds you and four party containers")
+local k = w.containers[2]
+Check(k.unit == "party1" and k.filter == "HELPFUL|PLAYER" and k.opts.candidateFilters.includeSpellIDs[1240848] and not k.opts.candidateFilters.includeSpellIDs[41635], "own helpful auras filtered by spell ID")
+Check(#k.keys == 6 and k.keys[2] == "pip1" and k.keys[6] == "pip5", "one main slot and five plain pips per unit (Dawnweaver layers are built on demand)")
+Check(k.tpl == "CustomAuraContainerTemplate", "uses the game's template")
+local d = X.Diagnostics(); Check(d.units.party1 == "secret", "a hidden slot state is reported as secret, not shown or hidden")
+R.EchoesConfig.Set("slotDisplay", false); Check(X.status == "off", "opt-out")
+-- unsupported client: reported, no error
+w.supported = false; w.containers = {}; R.EchoesSlots.Refresh()
+if failures > 0 then print(failures .. " FAILED of " .. checks) os.exit(1) end
+print("ECHOES SLOTS TESTS PASSED (" .. checks .. " checks)")

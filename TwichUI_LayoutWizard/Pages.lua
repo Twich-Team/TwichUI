@@ -257,7 +257,7 @@ local function BuildWelcome(parent, env)
     local pkgHead = Heading(f, "Layout package", CONTENT_W)
     local pkgNote = Text(f, "small", CONTENT_W)
     page.srcCards = {}
-    for i = 1, 1 + (LY and LY.Store and LY.Store.LIMITS.received or 3) do
+    for i = 1, 1 + (LY and LY.Store and (LY.Store.LIMITS.received + (LY.Store.LIMITS.published or 8)) or 11) do
         local card = Choice(f, CONTENT_W, function() end, { label = true })
         card:Hide()
         page.srcCards[i] = card
@@ -342,7 +342,7 @@ local function BuildWelcome(parent, env)
                         env.Relayout()
                     end)
                     local hint = src.kind == "bundled" and ("Included with TwichUI, revision %d."):format(src.revision or 0)
-                        or ("Revision %d, %s."):format(src.revision or 0, src.sender and ("sent by " .. src.sender) or "sent to you")
+                        or ("Revision %d, %s."):format(src.revision or 0, src.mine and "made by you" or src.sender and ("sent by " .. src.sender) or "sent to you")
                     card:Fill(src.title .. (src.kind == "bundled" and " (included)" or ""), hint)
                     card:SetSelected(M.Source() == src.key or M.Loading() == src.key)
                     card:ClearAllPoints()

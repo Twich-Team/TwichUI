@@ -47,6 +47,8 @@ local function Roster()
     return units
 end
 
+T.Roster = Roster
+
 local function IsGroupUnit(unit)
     if type(unit) ~= "string" then return false end
     return unit == "player" or unit == "pet" or unit:find("^party%d") ~= nil or unit:find("^raid%d") ~= nil
@@ -365,6 +367,8 @@ local function Register(on)
 end
 
 function T.Refresh()
+    if R.EchoesNative then R.EchoesNative.Refresh() end
+    if R.EchoesSlots then R.EchoesSlots.Refresh() end
     local want = E.Enabled() and E.Available()
     if want == running then
         if want then SyncTicker() end
@@ -428,7 +432,7 @@ function T.Probe()
                     local match, rec = Read(a)
                     if match then
                         n = n + 1
-                        P("  %s (%s): YOUR prayer, charges %s, duration %s, ends %s", unit, tostring(UnitName(unit)), tostring(rec and rec.charges), tostring(rec and rec.duration), tostring(rec and rec.expiresAt))
+                        P("  %s (%s): YOUR prayer [spell %s %s], charges %s, duration %s, ends %s", unit, tostring(UnitName(unit)), tostring(Plain(a.spellId) and a.spellId), tostring(Plain(a.name) and a.name), tostring(rec and rec.charges), tostring(rec and rec.duration), tostring(rec and rec.expiresAt))
                     end
                 end
             end

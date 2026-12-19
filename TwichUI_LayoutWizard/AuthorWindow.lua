@@ -162,6 +162,16 @@ local function Refresh()
         end
     end
     y = y + 36
+    w.newLabel:SetText("New layout:")
+    Place(w.newLabel, 0, y + 4)
+    Place(w.newName, 150, y)
+    Place(w.newBtn, 360, y)
+    Place(w.newNote, 470, y + 4)
+    local cur
+    for _, v in ipairs(variants) do if v.id == s.variant then cur = v end end
+    w.delBtn:SetShown(cur and cur.mine and true or false)
+    Place(w.delBtn, 0, y + 28)
+    y = y + (cur and cur.mine and 58 or 32)
 
     -- 2. capture
     y = Section("h2", "2. Capture", y)
@@ -1055,6 +1065,17 @@ local function Build()
     w.euiNext = Arrow("right", function() local s = A.Session() A.SetSource("eui", Cycle(A.EuiProfiles(), s.eui, 1)) Refresh() end)
     w.twPrev = Arrow("left", function() local s = A.Session() A.SetSource("twichui", Cycle(A.TwichProfiles(), s.twichui, -1)) Refresh() end)
     w.twNext = Arrow("right", function() local s = A.Session() A.SetSource("twichui", Cycle(A.TwichProfiles(), s.twichui, 1)) Refresh() end)
+    w.newLabel = Text(content, "body", 140)
+    w.newName = Edit(content, 200, function() end)
+    w.newBtn = Button(content, "Add layout", 100, "secondary", function()
+        local id, why = A.AddLayout(w.newName:GetText(), A.Session() and A.Session().eui)
+        if id then w.newName:SetText("") w.newNote:SetText("") else
+            w.newNote:SetText(why == "exists" and "A layout with that name already exists." or why == "too-many" and "No room for another layout in this package." or "Type a name of up to 30 letters or numbers.")
+        end
+        AW.Refresh()
+    end, "Adds a layout of your own, a copy of Classic Adventure linked to the EllesmereUI profile chosen in step 2. Then Capture records what is different. Nothing is written to any profile.")
+    w.newNote = Text(content, "small", 360)
+    w.delBtn = Button(content, "Remove this layout", 150, "danger", function() local s = A.Session() if s then A.RemoveLayout(s.variant) AW.Refresh() end end, "Takes back a layout you added in this session.")
     w.captureBtn = Button(content, "Capture", 100, "primary", DoCapture, "Reads the two profiles named above. They are not changed.")
     w.captureStatus = Text(content, "small", CONTENT_W - 120)
     AW.BuildReview(L)

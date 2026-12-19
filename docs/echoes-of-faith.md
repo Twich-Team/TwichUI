@@ -162,3 +162,74 @@ Use a Priest with Prayer of Mending, a group (or a dummy-friendly partner), and 
 
 Tell me the `/tui eof probe` output from steps 1 and 2 and whether 7 stayed Verified: that decides if the candidate IDs and
 the `PLAYER` filter hold, and how much the combat estimate has to carry.
+
+## Native display (combat-safe, opt-in)
+
+`echoes/Native.lua`, setting `nativeDisplay` (Addons > Echoes of Faith > Portrait display). A plain icon by the player
+portrait. It is independent of the model above and keeps nothing between scans.
+
+* **Which aura**: `C_UnitAuras.GetUnitAuraInstanceIDs(unit, "HELPFUL|PLAYER")` per group unit, then the aura's spell ID if
+  the game shows it. If the fields are hidden but this tracker identified that instance earlier (same unit and instance
+  ID), it is still the prayer.
+* **Timer and charges**: never read into Lua. `GetAuraDuration` goes into the native Cooldown widget and
+  `GetAuraApplicationDisplayCount` into a FontString. If the client refuses either, that part is left off.
+* **States**: active (icon, timer, charges, holder name when readable), inactive (every unit read, nothing of ours: the
+  display clears), unverified (an aura could not be identified or read: dimmed icon with `?`, no timer, no count).
+* **Not done on purpose**: no inference from casts, no stale value, no bypass. A bounce to a new unit while the spell ID is
+  hidden stays "unverified" until the game shows it.
+* `/tui eof native` prints brief diagnostics, `/tui eof preview` toggles a mock layout, and Test Lab category "Echoes of
+  Faith" records the same facts. Mock values prove layout only.
+
+Owner steps (solo): enable Echoes of Faith + the portrait display, then `/tui eof native`. 1) Self-cast out of combat:
+icon, countdown and a count by the portrait. 2) Enter combat (dummy), recast on yourself: still shown? 3) Take a hit: count
+drops? 4) Let it expire: icon disappears. 5) With an ally, cast on them and let it bounce; note whether it follows or shows
+`?`. Paste `/tui eof native` output from steps 1 and 2.
+
+## Native aura slots (prototype, `echoes/Slots.lua`)
+
+Setting `slotDisplay` ("Use the game's native aura slots", experimental, replaces the scanner display while on).
+One game-side `AuraContainer` (`CustomAuraContainerTemplate`) per unit (you, party1-4), each with one slot filtered
+`HELPFUL|PLAYER` and `includeSpellIDs` = our candidate IDs. Blizzard's container code documents that spell-ID filtering of
+helpful auras on group members is allowed in combat, and the game draws the icon, Cooldown and count itself, so Lua never
+reads the aura. Written from Blizzard's documented API only (no third-party addon code). Built out of combat only; raid
+units are not covered yet. `/tui eof slots [log]` reports each slot's state (`shown`, `hidden`, `secret`, `refused`) and a
+short log recorded on aura events, with the combat flag.
+
+Owner steps: enable slotDisplay, then (a) cast on yourself after combat starts, (b) recast, (c) let it bounce to a party
+member. For each, say what the portrait icon showed (icon, countdown, count, name under it) and paste `/tui eof slots log`.
+
+## Dawnweaver theme (opt-in art on the native slots)
+
+Setting `theme` = Dawnweaver (needs `slotDisplay`). Art pack and placement: `docs/evidence/echoes-dawnweaver/` (README,
+`placement.json`); runtime textures in `media/echoes/`. The border (five painted dormant sockets) sits on the portrait,
+scaled `s = portrait width / 452` as in the pack's placement math. Each lit crystal is a native StatusBar fed the aura's
+stack count over the window i-1..i (same mechanism as the plain pips), textured with `DawnweaverGemLit`, so the game lights
+the first N crystals and Lua never reads N. Inactive: border only, all sockets dormant. Not tracking (frames not built, or
+slots unsupported): a `?` in the portrait and no lit crystals, never a false zero. Plain theme is the default and the
+Class Portrait Priest art is untouched; Dawnweaver only stands that Priest art aside while it is on. The art is for the
+five-charge scale (5 is what this client reports). Bloom, spark and trail are not used yet: they would need a Lua-known
+event, and the native route has none for charge changes. `/tui eof dawn 0-5|off` shows a mock layout (proves placement,
+not tracking). Not yet verified in the client: texture loading, socket alignment at the live portrait size, ADD/NORMAL look.
+
+### Holy Light effects and texture quality (Dawnweaver)
+
+**Pixelation, root cause.** The game draws UI textures with bilinear filtering and no mipmaps. The 1024 px border drawn
+about 150 px wide is a 7:1 reduction; each screen pixel samples four texels and skips the rest, so thin ornament lines
+break into dotted jaggies and shimmer. The crystals (256 px drawn at ~14 px) were worse (18:1). Fix: `tools/make_dawnweaver_variants.py`
+pre-filters smaller power-of-two variants (premultiplied-alpha Lanczos, no dark fringes) into `media/echoes/NAME_<width>.tga`,
+and `Dawnweaver.lua` picks the smallest variant at least as large as the on-screen size in physical pixels, with sizes
+rounded to whole physical pixels. No global texture setting is touched. An offline simulation of the sampling is in
+`docs/evidence/echoes-dawnweaver/texture-sampling-simulation.png` (not an in-game screenshot).
+
+**Where each effect comes from** (the rule: never from a guess):
+| Effect | Driven by | In combat |
+| --- | --- | --- |
+| Crystal radiance and halo (breathing) | native bars on the aura's stack count | yes |
+| Cast illumination (crest fade, crystal swell, 75 ms stagger) | the game's "aura assigned" animation | yes (also plays when it bounces onto you or a party member) |
+| Spent-charge burst, last-charge pulse, cooldown shimmer, embers | engine events, only while the reading is verified | no: hidden auras make the engine estimate, and an estimate starts nothing |
+| Preview of all of the above | simulated events, labelled preview | n/a |
+
+Not done: the slow rotation of the radiance (it is a clipped bar texture) and the travelling metal glint (no mask use;
+the README's fallback, a crest pulse, is used). Settings: master switch, intensity (0 = no effects, crystals stay lit),
+per-effect toggles, reduced motion, preview, restore defaults. Still to verify in the client: layer alignment at the live
+portrait size, ADD blending look, that the "assigned" animation fires only on a new prayer and not on every charge change.

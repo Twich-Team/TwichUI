@@ -12,7 +12,10 @@ R.EchoesSpell = S
 S.CAST_ID = 401859                          -- candidate: the spell the player casts (and what is checked for the cooldown)
 -- 1240826 was reported by the owner in the game as the ID of the spell (2026-12-17: casting it was not counted until
 -- it was added); 1240827 is the next trainer rank of the same talent (modules/TrainingData.lua), not yet seen.
-S.IDS = { [401859] = true, [41635] = true, [1240826] = true, [1240827] = true }
+-- 1240848 is the BUFF on the target, confirmed in the game 2026-12-19 (/tui eof probe: 'YOUR prayer [spell 1240848]', 5
+-- charges, 30 s). 1240826 is the cast. The native slots filter on the buff ID alone (S.AURA_ID).
+S.AURA_ID = 1240848
+S.IDS = { [401859] = true, [41635] = true, [1240826] = true, [1240827] = true, [1240848] = true }
 S.FALLBACK_NAME = "Prayer of Mending"
 S.FALLBACK_ICON = [[Interface\Icons\Spell_Holy_PrayerOfMending]]
 

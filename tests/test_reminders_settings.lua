@@ -654,7 +654,7 @@ do
   f.newButton.scripts.OnClick(f.newButton)
   local cf = CAT.Frame()
   Check(CAT.Shown(), "New reminder opens the catalog")
-  Check(#cf.cards == 5, "a card for each template that makes a reminder of its own: " .. #cf.cards)
+  Check(#cf.cards == 6, "a card for each template that makes a reminder of its own: " .. #cf.cards)
   for _, card in ipairs(cf.cards) do
     Check(card.name.text ~= "" and card.brief.text ~= "" and card.use.text.text == "Use template", "a card has a name, a line and Use template: " .. card.kind)
   end

@@ -795,6 +795,7 @@ RM.TEMPLATES = {
     { "ammo", "Ammunition", "Shows the arrows artwork and \"Check your ammunition\" while your ranged weapon takes ammunition and none is selected, none is left or the wrong kind is selected. Does nothing for a weapon that takes none. For this character only, until you change that.", "Keep your ranged weapon supplied." },
     { "enchant", "Missing weapon enchant", "Shows \"Apply your weapon oil\" whenever the weapon in your main hand has no temporary enchant (a weapon oil, sharpening stone or poison). The game doesn't say which one is on, only whether one is. For this character only, until you change that.", "Remember your oil, stone or poison." },
     { "wellFed", "Well Fed ran out", "Shows the plate artwork and \"Eat something\" whenever you don't have a Well Fed buff, which is also when one has run out. It can't be read while the game hides your buffs from addons (some fights), and then nothing is shown. For this character only, until you change that.", "Remember to eat before heading out." },
+    { "realLoot", "Undermine Real not looted", "Shows \"Loot the Tarnished Undermine Real\" after a dungeon boss dies, until you loot it, leave the dungeon or five minutes pass. A boss that already gave it since the daily reset is skipped. Pick a sound for it in the reminder's settings. For this character only, until you change that.", "Don't leave the Real behind." },
     { "item", "Missing equipment or item", "Shows an item's icon while that item isn't equipped. Choose the item first.", "Shows an item's icon while it isn't equipped." },
     { "custom", "Custom reminder", "Your own words, shown when the conditions you add are true.", "Start with your own conditions." },
 }
@@ -829,6 +830,13 @@ local function Template(kind)
             name = "Well Fed reminder", match = "all", scope = mine,
             conditions = { { type = "wellFed", what = "missing" } },
             display = { mode = "artworkText", art = "wellfed", size = 48, text = "Eat something" },
+            place = { preset = "belowCenter" },
+        }
+    elseif kind == "realLoot" then
+        return {
+            name = "Undermine Real reminder", match = "all", scope = mine,
+            conditions = { { type = "realLoot", what = "pending" } },
+            display = { mode = "text", text = "Loot the Tarnished Undermine Real" },
             place = { preset = "belowCenter" },
         }
     elseif kind == "item" then

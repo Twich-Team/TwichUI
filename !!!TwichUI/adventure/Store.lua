@@ -58,6 +58,9 @@ S.DEFAULTS = {
     trackerCompact = false,
     trackerScale = 0.86,
     trackerOpacity = 60,
+    trackerCustomLook = false,   -- draw the tracker's frame with the look chosen in Settings (TwichUIDB.ui.adventureTrackerLook)
+    trackerStrata = "MEDIUM", trackerFont = "default", trackerTextScale = 100,
+    trackerPadding = 8, trackerTextColorOn = false, trackerTextColor = "ffffffff",
     trackerEmblem = true,
     trackerProgress = true,
     trackerHoverControls = false,
@@ -75,7 +78,15 @@ S.DEFAULTS = {
     badgeRecommend = true,    -- the recommendation strip above the Group Finder table
     ratingTooltips = false,   -- your private rating on the tooltip of a player in your Player Journal (opt-in, shown only to you)
 }
-S.LIMITS_UI = { trackerScale = { 0.6, 1.6 }, trackerOpacity = { 0, 100 }, trackerX = { -4000, 4000 }, trackerY = { -4000, 4000 },
+-- The tracker's custom frame look (a MenuStyle look, saved apart as TwichUIDB.ui.adventureTrackerLook).
+S.LOOK_DEFAULTS = {
+    bgTexture = "solid", bgColor = "ff2b2117", bgOpacity = 60,
+    borderTexture = "solid", borderColor = "ff8c6e38", borderOpacity = 95, borderSize = 1,
+}
+S.STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
+S.STRATA_SET = {}
+for _, name in ipairs(S.STRATA) do S.STRATA_SET[name] = true end
+S.LIMITS_UI = { trackerScale = { 0.6, 1.6 }, trackerOpacity = { 0, 100 }, trackerTextScale = { 60, 160 }, trackerPadding = { 0, 32 }, trackerX = { -4000, 4000 }, trackerY = { -4000, 4000 },
     routeMapWidth = { 480, 960 }, routeMapHeight = { 340, 800 }, routeMapScale = { .65, 1.25 }, routeMapOpacity = { 0, 100 }, routeMapFadeDelay = { 1, 120 },
     routeMapX = { -4000, 4000 }, routeMapY = { -4000, 4000 } }
 function S.Valid(key, value)
@@ -92,6 +103,11 @@ function S.Valid(key, value)
         return type(value) == "number" and value == value and value >= bounds[1] and value <= bounds[2]
     end
     if key == "trackerOpacity" or key == "trackerBrokerOpacity" then return Int(value, 0, 100) end
+    if key == "trackerPadding" then return Int(value, 0, 32) end
+    if key == "trackerTextScale" then return Int(value, 60, 160) end
+    if key == "trackerStrata" then return S.STRATA_SET[value] == true end
+    if key == "trackerFont" then return Str(value, 120) ~= nil end
+    if key == "trackerTextColor" then return type(value) == "string" and value:find("^%x%x%x%x%x%x%x%x$") ~= nil end
     if key == "routeMapWidth" or key == "routeMapHeight" or key == "routeMapOpacity" or key == "routeMapFadeDelay" then
         return Int(value, S.LIMITS_UI[key][1], S.LIMITS_UI[key][2])
     end
