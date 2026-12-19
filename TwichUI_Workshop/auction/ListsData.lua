@@ -215,7 +215,7 @@ function L.KnownKey(item, suffix)
     local k = L.keys[tostring(item) .. ":" .. (suffix or 0)]
     return k and { itemID = k.itemID, itemLevel = k.itemLevel, itemSuffix = k.itemSuffix, battlePetSpeciesID = k.battlePetSpeciesID } or nil
 end
--- A Lists price check is a browse by exact name (the same request Browse makes); the cheapest matching row is the quote.
+-- A Lists price check is a browse by name (the same request Browse makes); the cheapest matching row is the quote.
 -- L.awaiting = {query=, item=, suffix=, key=} names the one request whose answer belongs to an entry.
 local function Lowest(rows, item, suffix)
     local low
@@ -236,7 +236,7 @@ function L.Observe(snapshot)
         L.awaiting = nil
         local low = Lowest(snapshot.rows, want.item, want.suffix)
         if low then L.quotes[want.key] = { unit = low, at = snapshot.at, wall = wall, epoch = snapshot.epoch }
-        elseif snapshot.complete then L.quotes[want.key] = { none = true, at = snapshot.at, wall = wall, epoch = snapshot.epoch } end
+        elseif snapshot.complete and #(snapshot.rows or {}) == 0 then L.quotes[want.key] = { none = true, at = snapshot.at, wall = wall, epoch = snapshot.epoch } end
         return
     end
     if snapshot.kind ~= "item" and snapshot.kind ~= "commodity" then return end

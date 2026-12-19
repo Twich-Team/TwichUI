@@ -116,7 +116,7 @@ do
     Same(lp.summary:GetText(),"2 items · 1 still needed")
     local b0=s.Count("SendBrowseQuery")
     Press.Must(lp.checkMissing);Same(s.Count("SendBrowseQuery"),b0+1,"only the missing item is checked, with the ordinary name browse")
-    Same(s.calls[#s.calls].args[1].searchString,"Belt of Insight")
+    Same(s.calls[#s.calls].args[1].searchString,"Belt of Insight");Check(not s.calls[#s.calls].args[1].filters or #s.calls[#s.calls].args[1].filters==0,"no exact-match filter")
     A.Render();Check(lp.status:GetText():find("Checking",1,true),"progress is shown in place")
     s.browse={{itemKey={itemID=12,itemLevel=15},totalQuantity=3,minPrice=700},{itemKey={itemID=99},totalQuantity=1,minPrice=5}}
     Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()

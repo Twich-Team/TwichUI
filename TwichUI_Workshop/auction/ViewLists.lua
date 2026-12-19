@@ -58,13 +58,13 @@ local function Step(p)
     end
     if reads.Pending() > 0 then return end
     local e = p.queue[1]
-    -- Same request Browse makes: an exact-name browse. (A search keyed from an item ID alone is never answered for
+    -- Same request Browse makes: a name browse (the exact-match filter is not used; rows are matched by item ID). (A search keyed from an item ID alone is never answered for
     -- gear, which would leave the read layer uncertain.)
     local name = AD.Info(e.item).name
     local ok, why
     if not name then AD.Request(e.item, true); ok, why = false, "item name not supplied yet"
     else
-        local query, reason = reads.BrowseQuery({ text = name, exact = true })
+        local query, reason = reads.BrowseQuery({ text = name })
         if not query then ok, why = false, reason
         else
             L.awaiting = { query = query, item = e.item, suffix = e.suffix or 0, key = e.key }
