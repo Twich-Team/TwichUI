@@ -203,8 +203,43 @@ end
 -- "live" (buyable context) only while its snapshot is fresh; afterwards it is
 -- shown as "last seen" with its age and is never offered as buyable.
 local FRESH = 30
+-- Real auction keys seen this session (browse and item results). A key built from an item ID alone has the wrong item
+-- level for gear, so a request made with it is never answered; only keys the game itself returned are searched.
+L.keys = {}
+local function Remember(k)
+    if type(k) ~= "table" or not W.Int(k.itemID, 1, W.MAX_ID) then return end
+    local id = k.itemID .. ":" .. (W.Int(k.itemSuffix, 0, W.MAX_ID) or 0)
+    L.keys[id] = { itemID = k.itemID, itemLevel = k.itemLevel or 0, itemSuffix = k.itemSuffix or 0, battlePetSpeciesID = k.battlePetSpeciesID or 0 }
+end
+function L.KnownKey(item, suffix)
+    local k = L.keys[tostring(item) .. ":" .. (suffix or 0)]
+    return k and { itemID = k.itemID, itemLevel = k.itemLevel, itemSuffix = k.itemSuffix, battlePetSpeciesID = k.battlePetSpeciesID } or nil
+end
+-- A Lists price check is a browse by exact name (the same request Browse makes); the cheapest matching row is the quote.
+-- L.awaiting = {query=, item=, suffix=, key=} names the one request whose answer belongs to an entry.
+local function Lowest(rows, item, suffix)
+    local low
+    for _, r in ipairs(rows or {}) do
+        local k = r.itemKey
+        if k and k.itemID == item and (suffix == 0 or (k.itemSuffix or 0) == suffix) and type(r.unit) == "number" and r.unit > 0 and (not low or r.unit < low) then low = r.unit end
+    end
+    return low
+end
 function L.Observe(snapshot)
-    if type(snapshot) ~= "table" or (snapshot.kind ~= "item" and snapshot.kind ~= "commodity") then return end
+    if type(snapshot) ~= "table" then return end
+    local wall = time and time() or 0
+    if snapshot.kind == "browse" or snapshot.kind == "item" then
+        for _, r in ipairs(snapshot.rows or {}) do Remember(r.itemKey) end
+    end
+    local want = L.awaiting
+    if want and snapshot.kind == "browse" and snapshot.arg == want.query then
+        L.awaiting = nil
+        local low = Lowest(snapshot.rows, want.item, want.suffix)
+        if low then L.quotes[want.key] = { unit = low, at = snapshot.at, wall = wall, epoch = snapshot.epoch }
+        elseif snapshot.complete then L.quotes[want.key] = { none = true, at = snapshot.at, wall = wall, epoch = snapshot.epoch } end
+        return
+    end
+    if snapshot.kind ~= "item" and snapshot.kind ~= "commodity" then return end
     local arg, key = snapshot.arg, nil
     if snapshot.kind == "item" and type(arg) == "table" then key = L.Key(arg.itemID, arg.itemSuffix)
     elseif snapshot.kind == "commodity" then key = L.Key(arg, 0) end
@@ -213,9 +248,9 @@ function L.Observe(snapshot)
     for _, r in ipairs(snapshot.rows or {}) do
         if type(r.unit) == "number" and r.unit > 0 and (not low or r.unit < low) then low = r.unit end
     end
-    if low then L.quotes[key] = { unit = low, at = snapshot.at, wall = time and time() or 0, epoch = snapshot.epoch }
+    if low then L.quotes[key] = { unit = low, at = snapshot.at, wall = wall, epoch = snapshot.epoch }
     elseif snapshot.complete and #(snapshot.rows or {}) == 0 then
-        L.quotes[key] = { none = true, at = snapshot.at, wall = time and time() or 0, epoch = snapshot.epoch }
+        L.quotes[key] = { none = true, at = snapshot.at, wall = wall, epoch = snapshot.epoch }
     end
 end
 function L.Quote(key) return L.quotes[key] end

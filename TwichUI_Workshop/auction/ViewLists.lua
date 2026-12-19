@@ -43,7 +43,7 @@ end
 -- Price checks: one item at a time through W.AuctionReads.Search. Results are recorded by the read layer
 -- (L.Observe) and shown in the rows; no page opens and nothing is bought.
 ---------------------------------------------------------------------------
-local TRANSIENT = { "already pending", "busy", "awaiting", "not supplied" }
+local TRANSIENT = { "already pending", "busy", "awaiting", "not supplied", "supplied yet" }
 local function Transient(why)
     for _, t in ipairs(TRANSIENT) do if tostring(why):find(t, 1, true) then return true end end
     return false
@@ -58,7 +58,20 @@ local function Step(p)
     end
     if reads.Pending() > 0 then return end
     local e = p.queue[1]
-    local ok, why = reads.Search({ itemID = e.item, itemLevel = 0, itemSuffix = e.suffix or 0, battlePetSpeciesID = 0 })
+    -- Same request Browse makes: an exact-name browse. (A search keyed from an item ID alone is never answered for
+    -- gear, which would leave the read layer uncertain.)
+    local name = AD.Info(e.item).name
+    local ok, why
+    if not name then AD.Request(e.item, true); ok, why = false, "item name not supplied yet"
+    else
+        local query, reason = reads.BrowseQuery({ text = name, exact = true })
+        if not query then ok, why = false, reason
+        else
+            L.awaiting = { query = query, item = e.item, suffix = e.suffix or 0, key = e.key }
+            ok, why = reads.Begin("browse", query)
+            if not ok then L.awaiting = nil end
+        end
+    end
     if ok then
         table.remove(p.queue, 1)
         p.searched = (p.searched or 0) + 1
@@ -83,11 +96,16 @@ V.Busy = function() return page and page.queue ~= nil end
 
 -- View Auctions: opens Browse results for this item. An exact roll opens only that roll, never a broader search.
 local function ViewAuctions(d)
-    if (d.suffix or 0) > 0 and not A.Live() then
-        A.Note("An exact roll can only be viewed at an auctioneer; a wider search could show other rolls.")
-        return
+    local suffix = d.suffix or 0
+    if not A.Live() then
+        if suffix > 0 then A.Note("An exact roll can only be viewed at an auctioneer; a wider search could show other rolls.") return end
+        A.OpenBrowse(d.item, d.qty, { live = true }); return
     end
-    A.OpenBrowse(d.item, d.qty, { live = true, suffix = d.suffix })
+    if suffix > 0 and not L.KnownKey(d.item, suffix) then
+        A.Note("Exact roll not found yet: showing every roll of this item. Choose yours from the results.")
+        suffix = 0
+    end
+    A.OpenBrowse(d.item, d.qty, { live = true, suffix = suffix })
 end
 
 ---------------------------------------------------------------------------

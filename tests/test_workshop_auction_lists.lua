@@ -114,12 +114,14 @@ do
     SetGoals(bis,L.Items(bis)[1],"1");SetGoals(bis,L.Items(bis)[2],"2");A.Render();Check(lp.checkMissing:IsShown())
     Same(#L.Missing(bis),1,"item 11 is covered (1 of 1), item 12 is missing");Same(L.Missing(bis)[1].item,12)
     Same(lp.summary:GetText(),"2 items · 1 still needed")
-    Press.Must(lp.checkMissing);Same(s.Count("SendSearchQuery"),1,"only the missing item is checked")
-    Same(s.calls[#s.calls].args[1].itemID,12)
+    local b0=s.Count("SendBrowseQuery")
+    Press.Must(lp.checkMissing);Same(s.Count("SendBrowseQuery"),b0+1,"only the missing item is checked, with the ordinary name browse")
+    Same(s.calls[#s.calls].args[1].searchString,"Belt of Insight")
     A.Render();Check(lp.status:GetText():find("Checking",1,true),"progress is shown in place")
-    s.items={{auctionID=7,itemKey={itemID=12},quantity=1,buyoutAmount=700,containsOwnerItem=false,containsAccountItem=false}}
-    Q.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=12});A.Render()
-    Same(s.Count("SendSearchQuery"),1,"the queue ends after the last missing item");Check(lp.queue==nil)
+    s.browse={{itemKey={itemID=12,itemLevel=15},totalQuantity=3,minPrice=700},{itemKey={itemID=99},totalQuantity=1,minPrice=5}}
+    Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+    Same(s.Count("SendBrowseQuery"),b0+1,"the queue ends after the last missing item");Check(lp.queue==nil)
+    Check(L.KnownKey(12,0) and L.KnownKey(12,0).itemLevel==15,"the game's own key (with its item level) is remembered")
     local quote=L.Quote("12:0");Check(quote and quote.unit,"live quote recorded");Same(L.Status("12:0",nil,c.GetTime(),os.time(),Q.epoch).state,"live")
     Same(s.Count("PlaceBid")+s.Count("StartCommoditiesPurchase"),0,"nothing is ever bought")
     -- Max price: a live quote at or below it is highlighted.
@@ -130,9 +132,12 @@ do
     SetGoals(bis,L.Items(bis)[2],"2",tostring(quote.unit-1).."c");A.Render();Gear();Check(not gear.atTarget)
     -- Check Prices queues every item one at a time through the same read layer.
     Q.snapshot=nil;lp.queue=nil
-    Press.Must(lp.checkAll);Same(s.Count("SendSearchQuery"),2,"first item of Check Prices")
-    Q.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=11});A.Render()
-    Check(s.Count("SendSearchQuery")>=2)
+    b0=s.Count("SendBrowseQuery")
+    Press.Must(lp.checkAll);Same(s.Count("SendBrowseQuery"),b0+1,"first item of Check Prices")
+    s.browse={{itemKey={itemID=11},totalQuantity=2,minPrice=500}}
+    Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+    Check(s.Count("SendBrowseQuery")>=b0+1);Same(L.Quote("11:0").unit,500)
+    Same(s.Count("SendSearchQuery"),0,"price checks never send an item-ID-only key")
     -- Add Items goes to Browse with a banner naming the list and a way back.
     Q.snapshot=nil;lp.queue=nil;A.Render()
     Press.Must(lp.addItems);Same(A.Mode(),"browse");local bar=A.Frame().addBar;Check(bar and bar:IsShown());Check(bar.text:GetText():find("BiS Chest",1,true))
@@ -178,7 +183,8 @@ do
     Same(rows[5].need:GetText(),"Can't verify this exact roll in your bags");Same(#L.Missing(id),1,"unverified stays in Check Missing")
     readable=true;roll=5;A.Render();Same(rows[5].need:GetText(),"Enough in bags","the exact roll in bags covers it");Same(#L.Missing(id),0)
     -- View Auctions on an exact roll searches only that roll.
-    rows[5]:GetScript("OnClick")(rows[5]);Same(s.Count("SendSearchQuery"),1);Same(s.calls[#s.calls].args[1].itemSuffix,5,"exact roll, not a broader search")
+    L.keys["20:5"]={itemID=20,itemLevel=7,itemSuffix=5,battlePetSpeciesID=0}
+    rows[5]:GetScript("OnClick")(rows[5]);Same(s.Count("SendSearchQuery"),1);Same(s.calls[#s.calls].args[1].itemSuffix,5,"exact roll, not a broader search");Same(s.calls[#s.calls].args[1].itemLevel,7,"with the game's own key")
     -- Empty states, each with one action.
     local c2,W2=Setup();local A2=W2.AuctionUI;A2.Go("lists");A2.Render();local p2=A2.Page("lists")
     Check(p2.empty:IsShown());Same(p2.empty.title:GetText(),"Create your first list");Same(p2.empty.action.text:GetText(),"+ New List");Check(not p2.addItems:IsShown())

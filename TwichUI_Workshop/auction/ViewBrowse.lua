@@ -291,8 +291,13 @@ function A.OpenBrowse(item, qty, opt)
     if A.Live() and opt and opt.live then
         page.neededQuantity=qty;page.neededItem=item;page.researchSaved=false;page.liveMode=true;page.inspecting=true
         page.search:SetText(AD.Info(item).name)
-        local suffix=W.Int(opt.suffix,0,W.MAX_ID) or 0   -- an exact roll searches only that roll
-        local ok,why=W.AuctionReads.Search({itemID=item,itemLevel=0,itemSuffix=suffix,battlePetSpeciesID=0})
+        -- Search only with a key the game has returned (an item ID alone has the wrong item level for gear and is never
+        -- answered); otherwise run the ordinary name search so the results offer the real keys.
+        local suffix=W.Int(opt.suffix,0,W.MAX_ID) or 0
+        local key=W.AuctionLists and W.AuctionLists.KnownKey(item,suffix)
+        local ok,why
+        if key then ok,why=W.AuctionReads.Search(key)
+        else page.liveMode=false;ok=SubmitLive(page);why=ok and nil or "Search could not start." end
         if not ok then A.Note(why) end
         A.Schedule();return ok
     end
