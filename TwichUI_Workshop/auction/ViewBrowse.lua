@@ -68,7 +68,7 @@ local function DetailRows(d, facts)
     end
 end
 -- Where a selection's 14-day history comes from, and how to label it. Never presents item-level history as an exact variant.
-function V.HistoryFor(item,variant,market)
+function V.HistoryFor(item,variant,market,timedOut)
     local projection=W.AuctionMarketData.Project(item,market,14,{variant=variant})
     local series=projection and projection.series
     local hasLocal=series and ((series.points and #series.points>0) or (series.groups and #series.groups>0))
@@ -78,10 +78,16 @@ function V.HistoryFor(item,variant,market)
             label=variant and "Your scans · this exact variant" or "Your scans · all variants of this item"}
     elseif W.Bridge and W.ServerMarket then
         local st=W.Bridge.Status()
-        if not st.ready then chart={state="unavailable",text=st.loading and "Checking Market history…" or "History unavailable: Market data is not loaded."}
+        local loadingText="Loading price history…"
+        if not st.ready then
+            -- Selecting an item is the player's request: start the (bounded, idempotent) Market load and report it as loading.
+            if not st.loading and st.error~="missing" and st.state~="invalid" and not st.unsupported then pcall(W.Bridge.Load);st=W.Bridge.Status() end
+            if st.loading and not timedOut then chart={state="loading",text=loadingText}
+            else chart={state="unavailable",text=st.loading and "History is taking too long to load. Select the listing again to retry." or "History unavailable: Market data is not loaded."} end
         else
             local variants=W.Bridge.Variants(item,100) or {}
-            if #variants==1 then
+            if #variants==0 and st.loading and not timedOut then chart={state="loading",text=loadingText}
+            elseif #variants==1 then
                 local x=W.ServerMarket.Project(item,variants[1],"minimum",14)
                 local sr=x and x.series
                 if sr and sr.points and #sr.points>0 then
@@ -194,8 +200,19 @@ Detail = function(p)
     else d.summary.heading:SetText("Market Summary · stored") end
     if not age and not live then d.fresh:SetText(facts.age and UI.Ago(time()-facts.age) or "No saved data") end
     local market=p.market or SavedMarket(p)
-    local chart=V.HistoryFor(item,variant,market)
+    if d.pollFor~=p.selected then d.pollFor=p.selected;d.polls=0 end
+    local chart=V.HistoryFor(item,variant,market,(d.polls or 0)>60)
     d.chartKind=chart.state
+    d.spinner:SetShown(chart.state=="loading")
+    d.chartMsg:ClearAllPoints();d.chartMsg:SetPoint("TOPLEFT",chart.state=="loading" and 36 or 12,-34);d.chartMsg:SetPoint("RIGHT",-12,0)
+    if chart.state=="loading" then
+        -- Re-check shortly; data that arrives later replaces this state without another click.
+        d.polls=(d.polls or 0)+1
+        if d.polls<=60 and not d.pollTimer and C_Timer and C_Timer.After then
+            d.pollTimer=true
+            C_Timer.After(0.25,function() d.pollTimer=nil;d.cached=nil;if A.Mode()=="browse" then A.Schedule() end end)
+        end
+    end
     if chart.state=="chart" then
         d.chart:Set(chart.series,UI.Money,chart.key)
         d.chartLabel:SetText(chart.label);d.chartMsg:SetText("")
@@ -630,6 +647,7 @@ local function BuildDetail(p)
     d.chart=UI.AdvancedMarketChart(chartCard,320,180)
     d.chartLabel=A.Text(chartCard,"",11,12,-32,-12,UI.K.textDim);d.chartLabel:SetWordWrap(false)
     d.chartMsg=A.Text(chartCard,"",12,12,-34,-12,UI.K.textDim);d.chartMsg:SetWordWrap(true);d.chartMsg:SetHeight(34)
+    d.spinner=CreateFrame("Frame",nil,chartCard,"SpinnerTemplate");d.spinner:SetSize(18,18);d.spinner:SetPoint("TOPLEFT",12,-36);d.spinner:Hide()
     d.chart:SetPoint("TOPLEFT",8,-50);d.chart:SetPoint("TOPRIGHT",-8,-50)
     d.advisor = A.Card(d.body, "Item Advisor", 112)
     d.advisor:SetPoint("TOPLEFT",4,-496);d.advisor:SetPoint("TOPRIGHT",-4,-496)

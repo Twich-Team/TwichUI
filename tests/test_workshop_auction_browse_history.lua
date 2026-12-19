@@ -22,6 +22,9 @@ local function settle()
     error('external Market UI did not settle')
 end
 settle();assert(loads==0,'ordinary Workshop/Market navigation loads bridge')
+local early=A.Browse.HistoryFor(2589,false,nil)
+assert(early.state=='loading' and early.text:find('Loading',1,true) and not early.series,'selecting an item starts the Market load and reports loading, not an empty history')
+assert(A.Browse.HistoryFor(2589,false,nil,true).state=='unavailable','a load that never finishes ends as unavailable, not loading forever')
 local oldPrice,oldValue,oldHistory=W.Market.Price,W.Market.Value,W.Market.History
 W.Market.Price=function()error('external catalog read local price')end
 W.Market.Value=function()error('external detail read local valuation')end
