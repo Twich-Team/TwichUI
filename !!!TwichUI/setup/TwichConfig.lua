@@ -1924,7 +1924,7 @@ local function Define()
     do
         local AS, MS = R.Adventure and R.Adventure.Store, R.MenuStyle
         Table(g, { "ui", "adventure" }, AS and { DEFAULTS = AS.DEFAULTS, LIMITS = AS.LIMITS_UI },
-            { "trackerCustomLook", "trackerStrata", "trackerFont", "trackerTextScale", "trackerTextColorOn", "trackerTextColor" },
+            { "trackerCustomLook", "trackerPadding", "trackerStrata", "trackerFont", "trackerTextScale", "trackerTextColorOn", "trackerTextColor" },
             { trackerStrata = AS and AS.STRATA_SET })
         Table(g, { "ui", "adventureTrackerLook" }, AS and MS and { DEFAULTS = AS.LOOK_DEFAULTS, LIMITS = MS.LIMITS } or nil, LOOK, LOOK_ENUMS)
     end

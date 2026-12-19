@@ -364,7 +364,7 @@ R:OnInit(function()
     MS.Fonts.Subscribe(Refresh)
     Store.OnChange("trackerLook", function(key)
         if key:find("^trackerCustomLook$") or key:find("^trackerStrata$") or key:find("^trackerFont$")
-            or key:find("^trackerText") then Refresh() end
+            or key == "trackerPadding" or key:find("^trackerText") then Refresh() end
     end)
 end)
 
@@ -728,10 +728,12 @@ local function PaintLayout(run, layout)
     f.artRim:Hide(); f.emblem:Hide(); f.bosses:Hide(); f.divider:Hide()
     if f.route then f.route:Hide() end
     for _, stat in pairs(f.stats) do stat:Hide() end
-    f.layout:SetPoint("TOPLEFT", 10, -8)
+    local pad = Store.Get("trackerPadding")
+    f.layout:ClearAllPoints()
+    f.layout:SetPoint("TOPLEFT", 10 + pad, -8 - pad)
     f.layout:Show()
     local width, height = f.layout:Paint(layout, T.Snapshot(run), UIParent:GetWidth() - 44)
-    local fw, fh = math.max(75, width + 20), math.max(43, height + 16)
+    local fw, fh = math.max(75, width + 20 + 2 * pad), math.max(43, height + 16 + 2 * pad)
     Layout.Backdrop(f.face, TrackerOpacity())
     f:SetSize(fw, fh)
     f:SetScale(math.min(Store.Get("trackerScale"), (UIParent:GetWidth() - 24) / fw, (UIParent:GetHeight() - 24) / fh))
