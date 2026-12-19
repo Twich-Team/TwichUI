@@ -71,7 +71,8 @@ local function PopupRow(parent)
     end)
     r.fill = function(self, d)
         self.data = d
-        local e, left = d.entry, 8 + (e[4] or 0) * 14
+        local e = d.entry
+        local left = 8 + (e[4] or 0) * 14
         self.icon:ClearAllPoints()
         self.text:ClearAllPoints()
         if e[3] and pop.owner.opts.art then

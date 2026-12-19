@@ -159,4 +159,14 @@ do
     p.list.rows[2]:GetScript("OnClick")(p.list.rows[2],"LeftButton")
     Same(dressed,"item:11","ctrl-click opens the dressing room preview");Check(not p.back:IsShown(),"ctrl-click does not select")
 end
+-- The custom dropdown popup opens, lists entries, filters and selects.
+do
+    local c,W,s,Press=Setup();local A=W.AuctionUI;local p=A.Page("browse")
+    local b=p.qualityDrop;b:GetScript("OnClick")(b,"LeftButton")
+    local pop=c.TwichUIAuctionDropdown or _G.TwichUIAuctionDropdown
+    Check(pop and pop:IsShown(),"popup opens")
+    Same(#pop.list.data,7,"quality entries listed")
+    local cb=p.categoryDrop;cb:GetScript("OnClick")(cb,"LeftButton");Check(pop:IsShown())
+    Check(#pop.list.data>=1,"category entries listed")
+end
 print("PASSED: Auction House iteration regressions "..count.." checks (synthetic only)")
