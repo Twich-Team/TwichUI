@@ -17,13 +17,16 @@ C.DEFAULTS = {
     visibility = "always",      -- when the tracker shows: always, only in combat, or only out of combat
     hideIdle = false,           -- hide it while no Prayer of Mending is active (it stays up for the preview)
     debug = false,              -- extra lines: where each reading came from
+    vfx = true, vfxIntensity = 65,                    -- Holy Light effects on the Dawnweaver art: master switch and strength
+    vfxAmbient = true, vfxDust = true, vfxCast = true, vfxBurst = true, vfxFinal = true, vfxReady = true,
+    reducedMotion = false,                            -- no looping or travelling motion: soft static glow and fades only
     theme = "plain",           -- art for the native slots: plain pips or the Dawnweaver ornament around the portrait
     slotDisplay = false,        -- the game's native aura slots instead (echoes/Slots.lua); experimental, opt-in
     nativeDisplay = false,      -- the plain combat-safe display by the player portrait (echoes/Native.lua); opt-in
     unlocked = false,           -- drag the tracker to move it
     point = "CENTER", x = 0, y = -140,
 }
-C.LIMITS = { scale = { 50, 200 }, opacity = { 20, 100 }, x = { -C.POSITION_LIMIT, C.POSITION_LIMIT }, y = { -C.POSITION_LIMIT, C.POSITION_LIMIT } }
+C.LIMITS = { vfxIntensity = { 0, 100 }, scale = { 50, 200 }, opacity = { 20, 100 }, x = { -C.POSITION_LIMIT, C.POSITION_LIMIT }, y = { -C.POSITION_LIMIT, C.POSITION_LIMIT } }
 C.CHOICES = {
     visibility = {
         { "always", "Always", "Shown whenever the feature is on." },
@@ -122,6 +125,17 @@ function C.ResetSettings()
     if saved then
         for key in pairs(C.DEFAULTS) do
             if key ~= "point" and key ~= "x" and key ~= "y" then saved[key] = nil end
+        end
+    end
+    C.Notify("reset")
+end
+
+-- Holy Light effect settings only (the settings page's "Restore defaults" for effects).
+function C.ResetVfx()
+    local saved = Saved(false)
+    if saved then
+        for key in pairs(C.DEFAULTS) do
+            if key:find("^vfx") or key == "reducedMotion" then saved[key] = nil end
         end
     end
     C.Notify("reset")

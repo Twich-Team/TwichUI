@@ -44,3 +44,19 @@ TL.Case{ id = "echoes.slots.facts", cat = "echoes", class = "readonly", budget =
     t:Fact("echoes.slots.auraContainerTemplate", tostring(_G.CustomAuraContainerTemplate ~= nil or C_AuraContainerUtil ~= nil))
     t:Check(true, "read")
 end }
+
+TL.Case{ id = "echoes.dawn.facts", cat = "echoes", class = "readonly", budget = 3, run = function(t)
+    local D = R.EchoesDawn
+    if not D then t:Note("Dawnweaver is not loaded."); t:Check(true, "read"); return end
+    local art = D.Art()
+    t:Fact("echoes.dawn.theme", tostring(R.EchoesConfig.Get("theme")) .. ", running " .. tostring(D.Running()))
+    t:Fact("echoes.dawn.ppu", ("%.3f physical px per unit"):format(D.ppu or 0))
+    if art then
+        local w = art:GetWidth() or 0
+        t:Fact("echoes.dawn.borderUnits", ("%.1f"):format(w))
+        t:Fact("echoes.dawn.borderVariant", tostring(D.Path("border", w * (D.ppu or 1))):gsub("^.*\\", ""))
+    end
+    local errs = D.Errors()
+    t:Fact("echoes.dawn.layerErrors", #errs == 0 and "none" or table.concat(errs, " | "))
+    t:Check(true, "read")
+end }

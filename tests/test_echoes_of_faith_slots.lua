@@ -42,7 +42,7 @@ w.combat = false; X.Refresh()
 Check(X.status == "ready" and #w.containers == 5, "out of combat builds you and four party containers")
 local k = w.containers[2]
 Check(k.unit == "party1" and k.filter == "HELPFUL|PLAYER" and k.opts.candidateFilters.includeSpellIDs[1240848] and not k.opts.candidateFilters.includeSpellIDs[41635], "own helpful auras filtered by spell ID")
-Check(#k.keys == 11 and k.keys[2] == "pip1" and k.keys[6] == "pip5" and k.keys[7] == "gem1" and k.keys[11] == "gem5", "one main slot, five plain pips and five Dawnweaver gems per unit")
+Check(#k.keys == 6 and k.keys[2] == "pip1" and k.keys[6] == "pip5", "one main slot and five plain pips per unit (Dawnweaver layers are built on demand)")
 Check(k.tpl == "CustomAuraContainerTemplate", "uses the game's template")
 local d = X.Diagnostics(); Check(d.units.party1 == "secret", "a hidden slot state is reported as secret, not shown or hidden")
 R.EchoesConfig.Set("slotDisplay", false); Check(X.status == "off", "opt-out")

@@ -186,6 +186,7 @@ modules\Training.lua
 
 # Battle.net friend login card (replaces the game's friend-online pop-up; uses the arrival card's look)
 modules\FriendLogin.lua
+modules\RealReminder.lua
 
 # Party member fallen card (another party player dies; plays media/sounds/LAMENT.mp3; uses the arrival card's look)
 modules\PartyDeathMist.lua
@@ -450,6 +451,8 @@ echoes\Tracker.lua
 echoes\Display.lua
 echoes\Native.lua
 echoes\Slots.lua
+echoes\Dawnweaver.lua
+echoes\Vfx.lua
 
 # Return the Favor: a short list of the players who just buffed you; click one to buff them back (off until turned on).
 # Config.lua stores, Spells.lua knows the buffs (pure), Watch.lua reads your auras, List.lua draws the secure rows,

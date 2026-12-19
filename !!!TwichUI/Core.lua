@@ -550,9 +550,9 @@ COMMANDS = {
     { name = "eof", usage = "eof probe | native | slots [log] | dawn [0-5] | preview | sim", desc = "Echoes of Faith: probe what the game says about Prayer of Mending", hidden = true, fn = function(arg)
         local a = (arg or ""):lower():match("^%s*(%S*)")
         if a == "probe" and R.EchoesTracker then R.EchoesTracker.Probe()
-        elseif a == "dawn" and R.EchoesSlots then
+        elseif a == "dawn" and R.EchoesDawn then
             local n = (arg or ""):lower():match("dawn%s+(%S+)")
-            local ok, why = R.EchoesSlots.PreviewDawn(tonumber(n))
+            local ok, why = R.EchoesDawn.PreviewLayout(tonumber(n))
             R.Print("Echoes Dawnweaver layout preview (mock gems): %s", ok and (n and (tonumber(n) and (n .. " lit") or "off") or "off") or tostring(why))
         elseif a == "native" and R.EchoesNative then R.EchoesNative.PrintDiagnostics()
         elseif a == "slots" and R.EchoesSlots then R.EchoesSlots.PrintDiagnostics((arg or ""):lower():find("log") ~= nil)

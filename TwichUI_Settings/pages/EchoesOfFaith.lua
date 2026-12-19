@@ -57,6 +57,22 @@ K.Page({
         K.Under(K.Dropdown(Setting("theme", "Slot theme"), function() return C.CHOICES.theme end,
             "Plain boxes, or the Dawnweaver ornament: a border around a Priest's portrait with five crystals the game lights to match your charges. Needs the native aura slots. Dawnweaver replaces the Class Portrait Priest art while on; switch back to Plain to get it back."), main, On)
 
+        K.Header("Holy Light effects (Dawnweaver)", "Soft light on the Dawnweaver art. Crystal glow and the cast illumination are drawn by the game, so they work in combat. The burst when a charge is spent, the last-charge pulse, the cooldown shimmer and the embers only play when the game has confirmed the change, never from a guess, so they stay off in fights where auras are hidden. Intensity 0 turns every effect off; the lit crystals stay.")
+        K.Under(K.Checkbox(Setting("vfx", "Animations"), "Master switch for every Holy Light effect."), main, On)
+        K.Under(K.Slider(Setting("vfxIntensity", "Animation intensity (%)"), 0, 100, "How strong the effects are. 0 is none at all."), main, On)
+        K.Under(K.Checkbox(Setting("vfxAmbient", "Crystal radiance"), "Slow breathing glow inside each lit crystal (drawn by the game)."), main, On)
+        K.Under(K.Checkbox(Setting("vfxDust", "Drifting embers"), "Occasional painted flecks from lit crystals, at most three at once. Only while the charges are confirmed."), main, On)
+        K.Under(K.Checkbox(Setting("vfxCast", "Cast illumination"), "Light flows across the crest and the crystals swell in turn when a prayer lands (drawn by the game)."), main, On)
+        K.Under(K.Checkbox(Setting("vfxBurst", "Spent-charge burst"), "A short burst at the crystal that was just spent. Only when the game confirmed the change."), main, On)
+        K.Under(K.Checkbox(Setting("vfxFinal", "Last-charge pulse"), "The last lit crystal breathes gently. Only while the charges are confirmed."), main, On)
+        K.Under(K.Checkbox(Setting("vfxReady", "Cooldown-ready shimmer"), "One soft shimmer across the crest when the spell is confirmed ready."), main, On)
+        K.Under(K.Checkbox(Setting("reducedMotion", "Reduced motion"), "No looping or travelling motion: a soft steady glow and plain fades."), main, On)
+        K.Button("Dawnweaver preview", "Start / stop", function()
+            if R.EchoesDawn then R.EchoesDawn.TogglePreview() end
+            if K.RefreshValues then K.RefreshValues() end
+        end, "Shows the Dawnweaver art on simulated Prayer of Mending events (made up, not tracking). Use the simulated preview buttons below to cast, spend charges and finish the cooldown.")
+        K.Button("Holy Light effects", "Restore defaults", function() C.ResetVfx() end, "Puts the effect settings back to their defaults. Other settings are kept.")
+
         K.Header("Tracker", "A plain panel for checking the tracking. Use Unlock to move it, then drag.")
         K.Under(K.Dropdown(Setting("visibility", "Show"), function() return C.CHOICES.visibility end,
             "Always, only in combat, or only out of combat. The simulated preview always shows."), main, On)
