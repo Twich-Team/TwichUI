@@ -129,7 +129,7 @@ do
   o.TwichUIDB.layouts.install.state = "restore-partial"
   local LO = Engine(o)
   p = LO.Plan(PKG, CLASSIC)
-  Check(not p.ok and Codes(p):find("journal-other-character", 1, true), "   another character's record blocks a plain plan (" .. Codes(p) .. ")")
+  Check(p.ok and p.forced and p.forced.otherCharacter == true, "   another character's record no longer blocks a plain plan: it is taken over (" .. Codes(p) .. ")")
   p = LO.Plan(PKG, CLASSIC, ForceOpts())
   Check(p.ok and p.forced.otherCharacter == true and p.parts.twichui.blocked == nil, "   a forced plan sets it aside, and says it was another character's (" .. Codes(p) .. ")")
   local okO, resO = LO.Apply(PKG, CLASSIC, p.key, ForceOpts())

@@ -30,6 +30,18 @@ LY.APPLY_ORDER = { "ellesmereui", "twichui" }
 local function InCombat() return InCombatLockdown and InCombatLockdown() and true or false end
 local function Me() return R.Profiles and R.Profiles.Character() or nil end
 
+-- Whether a record's character is this one. Lenient on purpose: the same character can be keyed "Name - Realm" in one session and
+-- "Name" in another (the realm wasn't known yet), and when this character isn't known at all nothing can be said to differ, so a
+-- record is never treated as another character's on a guess.
+local function SameChar(a, b)
+    if type(a) ~= "string" or type(b) ~= "string" or a == b then return true end
+    local na, nb = a:match("^(.-) %- ") or a, b:match("^(.-) %- ") or b
+    if na ~= nb then return false end
+    return a == na or b == nb   -- one side has no realm: same name; two different realms: different characters
+end
+LY.SameChar = SameChar
+local function Other(char) local me = Me() return me ~= nil and not SameChar(char, me) end
+
 local LibDeflate = LibStub("LibDeflate")
 local function Short(key) return "#" .. tostring(LibDeflate:Adler32(key)) .. ":" .. #key end
 
@@ -69,6 +81,17 @@ end
 
 local function DoPlan(pkg, variant, opts)
     opts = opts or {}
+    -- Another character's install never blocks this one: the layout is set up here exactly as a forced plan would (the record is
+    -- account-wide, and the review says whose install it replaces).
+    if opts.force ~= true then
+        local j0, m0 = J.Read(), J.ReadManaged()
+        if (j0 and Other(j0.char)) or (not j0 and m0 and Other(m0.char)) then
+            local o = {}
+            for k, v in pairs(opts) do o[k] = v end
+            o.force = true
+            opts = o
+        end
+    end
     local plan = { blocked = {}, parts = {}, order = {}, changes = 0, reload = false }
     local screen = opts.screen
     if pkg.geometry ~= nil and screen == nil then
@@ -93,7 +116,7 @@ local function DoPlan(pkg, variant, opts)
         forced = {}
         if why == "damaged" or journal then
             forced.replaced = journal and journal.state or why
-            forced.otherCharacter = journal and journal.char ~= Me() or nil
+            forced.otherCharacter = journal and Other(journal.char) or nil
             forced.journal = journal   -- kept to be written back if the install then changes nothing
             journal, why = nil, nil
         end
@@ -107,7 +130,7 @@ local function DoPlan(pkg, variant, opts)
         -- build on a state that is neither the install nor what came before it (RH-1 B2)
         elseif journal.state == "restore-partial" then Block(nil, "restore-unfinished")
         elseif journal.state == "undo-partial" then Block(nil, "undo-unfinished") end
-        if journal.char ~= Me() then Block(nil, "journal-other-character") end
+        if Other(journal.char) then Block(nil, "journal-other-character") end
     end
     -- With no install record, a layout whose setup was finished is still managed: its management record says which package
     -- and layout are installed and which profiles are the install's own, and the baseline is still the last checked install.
@@ -117,11 +140,11 @@ local function DoPlan(pkg, variant, opts)
         if mwhy == "newer" then Block(nil, "managed-newer") end
         if m and forced then
             forced.replaced = forced.replaced or "managed"
-            forced.otherCharacter = forced.otherCharacter or m.char ~= Me() or nil
+            forced.otherCharacter = forced.otherCharacter or Other(m.char) or nil
             m = nil
         end
         if m and m.package == resolved.id then
-            if m.char ~= Me() then Block(nil, "journal-other-character") end
+            if Other(m.char) then Block(nil, "journal-other-character") end
             managed = m
         elseif m then
             Block(nil, "journal-other-package")
@@ -139,7 +162,7 @@ local function DoPlan(pkg, variant, opts)
         uopts = Opts(opts.update)
         local b, bwhy = J.ReadBaseline()
         if bwhy == "newer" then Block(nil, "baseline-newer") end
-        local state = b and ((b.package == resolved.id and b.char == Me()) and "ok" or "other") or (bwhy or "none")
+        local state = b and ((b.package == resolved.id and SameChar(b.char, Me())) and "ok" or "other") or (bwhy or "none")
         baseline = state == "ok" and b or nil
         upd = { baseline = state, policy = uopts.policy, rows = {}, warnings = {}, counts = {}, whole = {}, groups = {}, fresh = {},
             switching = installed.variant ~= variant and installed.variant or nil }
@@ -322,7 +345,7 @@ end
 -- check didn't match is never shown as a plain installed one.
 local function Manage(j, check)
     local prev = J.ReadManaged()
-    if prev and (prev.package ~= j.package or prev.char ~= j.char) then prev = nil end
+    if prev and (prev.package ~= j.package or not SameChar(prev.char, j.char)) then prev = nil end
     local m = { v = J.MANAGED_VERSION, package = j.package, revision = j.revision, variant = j.variant,
         picks = j.picks and LY.Copy(j.picks) or nil, char = j.char, at = time(), targets = {}, home = {}, check = check }
     for id, snap in pairs(j.snapshot) do
@@ -552,7 +575,7 @@ function LY.PlanRestore()
     if not j then plan.blocked[1] = { code = why and ("journal-" .. why) or "none" } return plan end
     plan.record = j
     if not RESTORABLE[j.state] then plan.blocked[1] = { code = j.state == "restoring" and "restore-pending" or "not-restorable" } return plan end
-    if j.char ~= Me() then plan.blocked[1] = { code = "journal-other-character" } return plan end
+    if Other(j.char) then plan.blocked[1] = { code = "journal-other-character" } return plan end
     local keys = {}
     for _, id in ipairs(RestoreOrder(j)) do
         local snap = j.snapshot[id]
@@ -652,7 +675,7 @@ function LY.Restore(expect) return Perf.Call("layouts.restore", DoRestore, expec
 -- Returns what it did: "interrupted", "verified", "mismatch", "partial", "restored", "restore-partial", or nil.
 function LY.Continue()
     local j = J.Read()
-    if not j or j.char ~= Me() then return nil end
+    if not j or Other(j.char) then return nil end
     local said
     if j.state == "applying" then
         j.state = "interrupted"
@@ -675,13 +698,9 @@ end
 
 -- Stops managing the layout: the install record, the management record and the baseline are forgotten; every profile and
 -- value stays exactly as it is. (For a record that can't be used, or a recipient who no longer wants updates compared.)
--- A readable record of another character's install is theirs to end (TwichUIDB is account-wide; the profiles it names are
--- that character's): refused. An unreadable one can be forgotten from any character. Returns true | false, code.
+-- Works from any character: the record is account-wide and forgetting it changes nothing that is installed. Returns true | false, code.
 function LY.Detach()
     if not J.Exists() and not J.ReadManaged() and not J.ReadBaseline() then return false, "none" end
-    local j, m, b = J.Read(), J.ReadManaged(), J.ReadBaseline()
-    local me = Me()
-    if (j and j.char ~= me) or (m and m.char ~= me) or (b and b.char ~= me) then return false, "journal-other-character" end
     J.Forget()
     return true
 end
@@ -694,7 +713,7 @@ function LY.Finish()
     if InCombat() then return false, "combat" end
     local j = J.Read()
     if not j then return false, "none" end
-    if j.char ~= Me() then return false, "journal-other-character" end
+    if Other(j.char) then return false, "journal-other-character" end
     if not UPDATE_STATES[j.state] then return false, "not-settled" end
     if not J.ReadManaged() then return false, "not-managed" end
     if j.euiBackup then
@@ -722,7 +741,7 @@ function LY.PlanUndo()
     plan.record = j
     if not j.update then plan.blocked[1] = { code = "no-update" } return plan end
     if not UNDOABLE[j.state] then plan.blocked[1] = { code = j.state == "undoing" and "undo-pending" or "not-restorable" } return plan end
-    if j.char ~= Me() then plan.blocked[1] = { code = "journal-other-character" } return plan end
+    if Other(j.char) then plan.blocked[1] = { code = "journal-other-character" } return plan end
     local keys = {}
     for _, id in ipairs(RestoreOrder(j)) do
         local u = j.update[id]
@@ -831,7 +850,7 @@ function LY.ForgetUpdate()
     if InCombat() then return false, "combat" end
     local j = J.Read()
     if not j or not j.update then return false, "no-update" end
-    if j.char ~= Me() then return false, "journal-other-character" end
+    if Other(j.char) then return false, "journal-other-character" end
     if not (UPDATE_STATES[j.state]) then return false, "not-settled" end
     local name = j.euiBackup
     if name then

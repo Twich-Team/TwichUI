@@ -358,7 +358,7 @@ function A.Plan(composed, ctx)
     local ok, why = PF().Available()
     if not ok then part.blocked = "profiles-" .. tostring(why) return part end
     local target, snap = ctx.target, ctx.snapshot
-    if snap and snap.char ~= PF().Character() then part.blocked = "other-character" return part end
+    if snap and not LY.SameChar(snap.char, PF().Character()) then part.blocked = "other-character" return part end
     local current, exists = PF().Current(), PF().Exists(target)
     if exists and not (Ours(snap, target) or ctx.owned) then part.blocked = "target-taken" return part end
     part.adopted = exists and ctx.force == true and not Ours(snap, target) or nil   -- forced: a profile that was already there
@@ -566,7 +566,7 @@ end
 function A.Verify(expect, snap)
     local r = { adapter = A.id, diffs = {}, checked = 0, unverifiable = 0 }
     if not PF().Available() then r.state, r.code = "unverifiable", "profiles" return r end
-    if PF().Character() ~= snap.char then r.state, r.code = "unverifiable", "other-character" return r end
+    if not LY.SameChar(snap.char, PF().Character()) then r.state, r.code = "unverifiable", "other-character" return r end
     local live = PF().Current() == snap.target
     if not live then
         r.diffs[#r.diffs + 1] = { unit = A.PROFILE_UNIT, code = PF().Exists(snap.target) and "not-active" or "target-missing" }
@@ -602,7 +602,7 @@ end
 function A.PlanRestore(snap)
     local out = { adapter = A.id, actions = {} }
     if not PF().Available() then out.blocked = "profiles" return out end
-    if PF().Character() ~= snap.char then out.blocked = "other-character" return out end
+    if not LY.SameChar(snap.char, PF().Character()) then out.blocked = "other-character" return out end
     if PF().Current() == snap.target then
         if not PF().Exists(snap.profile) then out.blocked = "previous-gone" return out end
         out.actions[#out.actions + 1] = { kind = "switch", from = snap.target, to = snap.profile }
@@ -633,7 +633,7 @@ end
 function A.VerifyRestore(snap, units)
     local r = { adapter = A.id, diffs = {}, checked = 0, unverifiable = 0 }
     if not PF().Available() then r.state, r.code = "unverifiable", "profiles" return r end
-    if PF().Character() ~= snap.char then r.state, r.code = "unverifiable", "other-character" return r end
+    if not LY.SameChar(snap.char, PF().Character()) then r.state, r.code = "unverifiable", "other-character" return r end
     if snap.created and PF().Exists(snap.target) then r.diffs[#r.diffs + 1] = { unit = A.PROFILE_UNIT, code = "target-still-there" } end
     if PF().Current() ~= snap.profile then
         r.diffs[#r.diffs + 1] = { unit = A.PROFILE_UNIT, code = "not-previous" }

@@ -1552,10 +1552,7 @@ do
   WK2.Window.Actions.again()   -- the record was changed behind the page's back, so the button the page drew is not offered now
   Advance(w2, WK2.Model, 5)
   local r = WK2.Model.Review()
-  Check(not r.ok and #r.blocked >= 3, "Force: the review is blocked for several reasons at once")
-  Check(not Enabled(w2, ApplyLabel(w2)) and Has(w2, "Force re-apply"), "   Apply is off and Force re-apply is offered")
-  Click(w2, "Force re-apply")
-  Check(WK2.Model.Review().ok and Enabled(w2, ApplyLabel(w2)) and Says(w2, "another character"), "   forced, nothing blocks, and the review says the record was another character's")
+  Check(r.ok and Enabled(w2, ApplyLabel(w2)) and Says(w2, "another character"), "Force: another character's stuck record no longer blocks the review, which says whose it was")
   Click(w2, ApplyLabel(w2)); k2.Accept()
   local jj = k2.TwichUIDB.layouts.install
   Check(jj and jj.char ~= "Someone-Else" and jj.state == "applied", "   Apply installs, with this character's own record")
