@@ -786,11 +786,14 @@ Back=function(p)
 end
 local function LayoutResults(p,details)
     local offset=((details and p.returnBrowse) or p.variantGroup) and 40 or 0
-    if p.detailsShown==details and p.headerOffset==offset then return end
-    p.detailsShown,p.headerOffset=details,offset
+    local live=p.liveMode==true
+    if p.detailsShown==details and p.headerOffset==offset and p.footerLive==live then return end
+    p.detailsShown,p.headerOffset,p.footerLive=details,offset,live
+    -- Live mode keeps only a one-line footer: result count beside Refresh/More.
+    p.status:ClearAllPoints();p.status:SetPoint("BOTTOMLEFT",12,live and 14 or 46);p.status:SetPoint("RIGHT",live and -230 or -12,0)
     p.detail:SetShown(details);p.back:SetShown(offset>0)
     p.itemHead:ClearAllPoints();p.itemHead:SetPoint("TOPLEFT",14,-14-offset);p.itemHead:SetPoint("RIGHT",-280,0)
-    p.list.box:ClearAllPoints();p.list.box:SetPoint("TOPLEFT",4,-36-offset);p.list.box:SetPoint("BOTTOMRIGHT",-4,72)
+    p.list.box:ClearAllPoints();p.list.box:SetPoint("TOPLEFT",4,-36-offset);p.list.box:SetPoint("BOTTOMRIGHT",-4,live and 40 or 72)
     p.tableCard:ClearAllPoints()
     p.tableCard:SetPoint("TOPLEFT",p.filters,"TOPRIGHT",10,0)
     p.tableCard:SetPoint("BOTTOMRIGHT",details and -380 or 0,0)
