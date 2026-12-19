@@ -78,19 +78,13 @@ function L.Get(target)
     local saved = L.Normalize(raw)
     if saved then return saved, true end
     if target == "broker" then return L.Preset("Minimal"), false end
-    -- Leave the existing presentation and preference keys live until the layout is edited.
-    local compact = S.Get("trackerCompact")
-    local layout = L.Preset("Compact")
-    layout.preset, layout.single, layout.items = "Custom", compact, {}
-    for _, id in ipairs({ "emblem", "name", "portraits", "bosses", "bar", "time", "gold", "deaths",
-        "wish", "loot", "quests", "xp", "wipes", "route" }) do
-        local key = L.BY_ID[id][5]
-        if not key or S.Get(key) then
-            local row = (id == "route" and 3) or (not compact and #layout.items >= 5 and 2 or 1)
-            layout.items[#layout.items + 1] = { id = id, row = row, count = compact and 5 or 7 }
-        end
+    -- Shipped default: the "During run" layout Rich settled on (map button and portraits left, run stats right).
+    local items = {}
+    for _, spec in ipairs({ { "map", "Left" }, { "portraits", "Left", 7 }, { "wish", "Right" }, { "gold", "Right" },
+        { "wipes", "Right" }, { "deaths", "Right" }, { "time", "Right" } }) do
+        items[#items + 1] = { id = spec[1], row = 1, align = spec[2], count = spec[3] }
     end
-    return L.Normalize(layout), false
+    return L.Normalize({ version = 1, preset = "Custom", spacing = 8, align = "Left", single = false, items = items }), false
 end
 
 local function HasFutureLayout(key)
