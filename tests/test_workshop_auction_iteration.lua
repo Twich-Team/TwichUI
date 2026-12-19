@@ -135,4 +135,19 @@ do
     local sent=s.Count("SendBrowseQuery");Press.Must(p.back);Same(p.rows[1].liveKind,"browse");Check(not p.detail:IsShown());Same(s.Count("SendBrowseQuery"),sent)
     Press.Must(p.refreshLive);Same(s.Count("SendBrowseQuery"),sent+1,"cached Browse refresh is not an item refresh")
 end
+-- Same-item variants collapse to one grouped row; opening it lists each variant
+-- and selecting one inspects only that item key. Back steps out one level.
+do
+    local c,W,s,Press=Setup();local A,Q=W.AuctionUI,W.AuctionReads;local p=A.Page("browse")
+    A.Go("browse");A.Render();Press.Must(p.submit)
+    s.browse={{itemKey={itemID=10,itemSuffix=1},totalQuantity=4,minPrice=900},{itemKey={itemID=10,itemSuffix=2},totalQuantity=2,minPrice=500},
+        {itemKey={itemID=11},totalQuantity=3,minPrice=700}}
+    Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+    Same(#p.rows,2,"two keys of item 10 collapse into one row");Same(p.rows[1].variantCount,2);Same(p.rows[1].qty,6);Same(p.rows[1].unit,500)
+    Check(p.rows[2].variants==nil,"single-key items stay plain")
+    Press.Must(p.list.rows[1]);A.Render()
+    Same(#p.rows,2,"variants listed");Check(p.rows[1].variants==nil);Same(p.rows[1].unit,500,"cheapest variant first");Same(p.rows[1].itemKey.itemSuffix,2)
+    Check(p.back:IsShown(),"back visible on variants page");Same(s.Count("SearchItem") or 0,0,"no extra request to list variants")
+    Press.Must(p.back);A.Render();Same(#p.rows,2);Check(p.rows[1].variants~=nil,"back returns to grouped list");Check(not p.back:IsShown())
+end
 print("PASSED: Auction House iteration regressions "..count.." checks (synthetic only)")

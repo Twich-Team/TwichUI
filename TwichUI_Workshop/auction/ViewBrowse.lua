@@ -264,7 +264,9 @@ function V.Select(item, key)
     local selected=key or item
     for _,row in ipairs(page.rows or {}) do
         if Key(row)==selected and page.liveMode and row.liveKind=="browse" then
-            AD.Request(item);Inspect(page,row);return
+            AD.Request(item)
+            if row.variants then A.Browse.OpenGroup(page,row.item) else Inspect(page,row) end
+            return
         end
     end
     page.selected=selected;AD.Request(item)
@@ -333,13 +335,23 @@ local function MakeRow(parent)
         self.qty:ClearAllPoints();self.qty:SetPoint("RIGHT",-222+shift,6)
         self.unit:ClearAllPoints();self.unit:SetPoint("RIGHT",-116+shift,6)
         self.name:ClearAllPoints();self.name:SetPoint("TOPLEFT",50,-10);self.name:SetPoint("RIGHT",-274+shift,0)
-        self.pic.tex:SetTexture(data.info.icon or UI.ICON_BLANK); self.name:SetText(data.info.name)
+        local title=data.info.name
+        local variantSub
+        if browse and data.variants then
+            variantSub=data.variantCount.." variants · click to compare · "..(data.info.category or "Metadata unavailable")
+        elseif browse and page.variantGroup then
+            local label,stats=A.Variants.Describe(data)
+            if label and label~=title then title=title.." "..label end
+            variantSub=stats or "Stats loading… hover for tooltip"
+        end
+        self.pic.tex:SetTexture(data.info.icon or UI.ICON_BLANK); self.name:SetText(title)
         UI.ItemQuality(self.name, data.info.quality)
         self.qty:SetText(data.qty and tostring(data.qty) or "—")
         self.unit:SetText(Money(data.unit)); self.total:SetText(data.source=="live" and
             (data.total and Money(data.total) or data.bid and ("Bid "..Money(data.bid)) or "—") or
             data.estimate and ("~" .. UI.Money(data.estimate)) or "—")
         self.sub:SetText((data.source=="live" and "Live experimental · " or "Stored · ") .. (data.info.category or "Metadata unavailable") .. " · Req " .. tostring(data.info.requiredLevel or "?") .. " · iLvl " .. tostring(data.info.itemLevel or "?") .. (data.source=="live" and (data.commodity and " · available at this price" or data.priceEach and " · price per item" or data.total and " · exact listing total" or data.bid and " · bid only" or " · grouped minimum") or data.at and (" · " .. UI.Ago(data.at)) or " · no saved price"))
+        if variantSub then self.sub:SetText(variantSub) end
         self:SetSelected(not browse and page.selected == Key(data))
     end
     -- UI.Hover owns the mouse scripts. Attaching the tooltip through its
@@ -627,7 +639,7 @@ SubmitLive=function(p)
     if not query then A.Note(reason);return false end
     if p.job and p.job.Cancel then p.job:Cancel() end
     p.token=p.token+1;p.job=nil;p.rows={};p.liveMode=true;p.researchSaved=false;p.liveSnapshot=nil;p.detail.cached=nil;p.inspecting=false
-    p.returnBrowse=nil;p.showBrowseCache=false;p.liveRequested={}
+    p.returnBrowse=nil;p.showBrowseCache=false;p.liveRequested={};p.variantGroup=nil
     p.list:SetData({},"Waiting for a live search response…")
     local ok,why=W.AuctionReads.Begin("browse",query)
     if not ok then p.list:SetData({},why);A.Note(why) end
@@ -637,7 +649,7 @@ Inspect=function(p,row)
     if not row or not row.itemKey then return false end
     local previous=p.liveSnapshot
     if previous and previous.kind=="browse" then
-        p.returnBrowse={snapshot=previous,view=A.Capture(p.list,Key),text=p.search:GetText(),category=p.category,quality=p.quality,sort=p.sort,exact=p.exact}
+        p.returnBrowse={variantGroup=p.variantGroup,snapshot=previous,view=A.Capture(p.list,Key),text=p.search:GetText(),category=p.category,quality=p.quality,sort=p.sort,exact=p.exact}
     end
     local ok,why
     if A.Live() then ok,why=W.AuctionReads.Search(row.itemKey)
@@ -648,16 +660,25 @@ Inspect=function(p,row)
     p.list:SetData({},"Loading live listings…")
     A.Schedule();return true
 end
+function V.OpenGroup(p,item)
+    p.variantGroup=item;p.liveSnapshot=nil;p.selected=nil
+    p.detail.scroll:SetVerticalScroll(0);p.list:ScrollTop();A.Render()
+end
+function V.CloseGroup(p)
+    p.variantGroup=nil;p.liveSnapshot=nil;A.Render()
+end
 Back=function(p)
+    if not (p.inspecting and p.returnBrowse) and p.variantGroup then return V.CloseGroup(p) end
     local previous=p.returnBrowse
     if not previous then return end
+    p.variantGroup=previous.variantGroup
     p.showBrowseCache=true;p.liveMode=true;p.researchSaved=false;p.inspecting=false;p.liveSnapshot=nil;p.selected=nil
     p.search:SetText(previous.text);p.category,p.quality,p.sort,p.exact=previous.category,previous.quality,previous.sort,previous.exact
     p.categoryDrop:Refresh();p.qualityDrop:Refresh();p.sortDrop:Refresh();p.exactButton:SetOn(p.exact);p.categoryList:Layout()
     A.Render();A.Restore(p.list,previous.view,Key)
 end
 local function LayoutResults(p,details)
-    local offset=details and p.returnBrowse and 40 or 0
+    local offset=((details and p.returnBrowse) or p.variantGroup) and 40 or 0
     if p.detailsShown==details and p.headerOffset==offset then return end
     p.detailsShown,p.headerOffset=details,offset
     p.detail:SetShown(details);p.back:SetShown(offset>0)
@@ -682,6 +703,13 @@ local function ProjectLive(p)
         if D.LevelMatches(row,opt) then p.rows[#p.rows+1]=row end
     end
     if p.sort:find("Level",1,true) then table.sort(p.rows,function(a,b) return D.Less(a,b,opt) end) end
+    if p.liveSnapshot and p.liveSnapshot.kind=="browse" then
+        if p.variantGroup then
+            local all=p.rows
+            p.rows=A.Variants.Members(all,p.variantGroup)
+            if #p.rows==0 then p.variantGroup=nil;p.rows=A.Variants.Group(all) end
+        else p.rows=A.Variants.Group(p.rows) end
+    end
 end
 local function Render(p)
     -- Metadata events are needed in live mode too. Registration used to sit
@@ -758,6 +786,9 @@ local function Render(p)
             p.status:SetText(not reads.Fresh(snap) and "Last search results · refresh to check current availability"
                 or snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
             if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
+            if p.variantGroup and not p.inspecting then
+                p.status:SetText(#p.rows.." variants · pick one to see its listings")
+            end
             Detail(p) -- freshness changes also update review controls without clearing rows
         end
         return
@@ -788,7 +819,7 @@ local function Release(p)
     p.state="canceled"
     if p.job and p.job.Cancel then p.job:Cancel() end
     p.catalog,p.known,p.dirty,p.refilter=nil,nil,nil,nil
-    p.returnBrowse,p.showBrowseCache=nil,nil
+    p.returnBrowse,p.showBrowseCache,p.variantGroup=nil,nil,nil
     p.liveRows=nil
     p.liveKnown,p.liveDirty,p.liveRequested=nil,nil,nil
     p.token=p.token+1; p.job,p.rows,p.market,p.stamp,p.pendingView=nil,nil,nil,nil,nil

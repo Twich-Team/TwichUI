@@ -124,6 +124,7 @@ auction/Components.lua
 auction/ReadRequests.lua
 auction/Categories.lua
 auction/BrowseData.lua
+auction/Variants.lua
 auction/ViewBrowse.lua
 auction/MarketData.lua
 auction/ShoppingData.lua
