@@ -337,13 +337,27 @@ local function Build()
     root.marketChip.maxW=220
     root.marketChip:SetPoint('RIGHT',root.blizzard,'LEFT',-10,0)
     UI.TipFn(root.marketChip,'Market data',function()
-        local at=W.Bridge.LoadedAt and W.Bridge.LoadedAt()
         local fresh=W.Bridge.Freshness()
+        local function Span(sec)
+            local m=math.floor(sec/60)
+            if m<2 then return 'just now' elseif m<90 then return m..' minutes ago' end
+            local h=math.floor(m/60)
+            if h<48 then return h..(h==1 and ' hour ago' or ' hours ago') end
+            local d=math.floor(h/24);return d..' days ago'
+        end
         local lines={}
-        if at then lines[#lines+1]='Last loaded cleanly: '..date('%b %d, %I:%M %p',at)..' ('..UI.Ago(at)..')' end
-        lines[#lines+1]=fresh.text
-        for _,l in ipairs(fresh.tip or {}) do lines[#lines+1]=l end
-        lines[#lines+1]='Click to review Reload UI.'
+        if fresh.state=='ready' then lines[1]='Prices are up to date.'
+        elseif fresh.state=='aging' then lines[1]='Prices are getting old.'
+        elseif fresh.state=='stale' then lines[1]='Prices are out of date.'
+        elseif fresh.state=='unsupported' then lines[1]='This Market data needs a newer TwichUI.'
+        elseif fresh.state=='unavailable' then lines[1]='No Market data is loaded.'
+        else lines[1]='Price age could not be read.' end
+        if fresh.age and fresh.age>=0 then lines[#lines+1]='Prices from '..Span(fresh.age)..'.' end
+        lines[#lines+1]='The server updates about every hour; the companion app checks every 30 minutes.'
+        if fresh.mismatch then lines[#lines+1]='Newer data was found. Click here to reload and use it.'
+        elseif fresh.state=='ready' then lines[#lines+1]='Nothing to do.'
+        elseif fresh.state=='unavailable' or fresh.state=='unsupported' then lines[#lines+1]='Run the TwichUI companion app, then click here to reload.'
+        else lines[#lines+1]='Make sure the companion app is running, then click here to reload.' end
         return table.concat(lines,'\n')
     end)
     root.marketChip:SetScript('OnMouseUp',function(_,button) if button=='LeftButton' then W.Bridge.RequestReload() end end)

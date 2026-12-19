@@ -1140,7 +1140,7 @@ local function Render(p)
             A.PatchRows(p.list,p.liveDirty);p.liveDirty=nil;p.detail.cached=nil;Detail(p)
         elseif not snap and reads.state~="loading" then
             p.rows={};p.liveKnown=nil;p.list:SetData({},"Live search: "..reads.state..". Click Search to request results.")
-            p.status:SetText("Search unavailable · click Search to retry");Detail(p)
+            p.status:SetText(not reads.lastResponse and (reads.Available() and "Ready to search" or "Visit an auctioneer to search live") or "Search unavailable · click Search to retry");Detail(p)
         elseif not snap and reads.state=="loading" then p.status:SetText("Searching…")
         end
         if snap then
