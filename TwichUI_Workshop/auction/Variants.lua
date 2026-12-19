@@ -137,3 +137,33 @@ function VG.Describe(row)
     cache[row] = { label = label, stats = stats }
     return label, stats
 end
+
+-- Category-specific column values that the browse row itself does not carry.
+-- Read from the item tooltip; nil until item data is cached.
+local function Lines(link)
+    if not link or not CreateFrame then return {} end
+    scan = scan or CreateFrame("GameTooltip", "TwichUIAuctionVariantScan", nil, "GameTooltipTemplate")
+    scan:SetOwner(UIParent or WorldFrame, "ANCHOR_NONE")
+    local out = {}
+    if pcall(scan.SetHyperlink, scan, link) then
+        for i = 2, math.min(scan:NumLines() or 0, 30) do
+            local fs = _G["TwichUIAuctionVariantScanTextLeft" .. i]
+            local t = fs and fs:GetText()
+            if t then out[#out + 1] = t end
+        end
+    end
+    scan:Hide()
+    return out
+end
+local extraCache = setmetatable({}, { __mode = "k" })
+function VG.Extra(row, kind)
+    local c = extraCache[row]
+    if c and c[kind] then return c[kind] end
+    local value
+    for _, t in ipairs(Lines(Link(row))) do
+        if kind == "slots" then value = t:match("^(%d+) Slot") or value
+        elseif kind == "skill" then value = t:match("^Requires .-%((%d+)%)") or value end
+    end
+    if value then c = c or {}; c[kind] = value; extraCache[row] = c end
+    return value
+end
