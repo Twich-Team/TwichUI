@@ -71,7 +71,7 @@ local function Build(unit)
     end
     entry.slot = container:AddAuraSlot("prayer", "HELPFUL|PLAYER", {
         initializeFrame = Init,
-        candidateFilters = { includeSpellIDs = S.IDS },
+        candidateFilters = { includeSpellIDs = { [S.AURA_ID] = true } },   -- the buff only: a wider list showed a different aura
     })
     entry.slot:SetPoint("CENTER", holder, "CENTER")
     return entry

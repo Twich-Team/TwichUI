@@ -41,7 +41,7 @@ Check(X.status == "waiting" and #w.containers == 0, "in combat nothing is built,
 w.combat = false; X.Refresh()
 Check(X.status == "ready" and #w.containers == 5, "out of combat builds you and four party containers")
 local k = w.containers[2]
-Check(k.unit == "party1" and k.filter == "HELPFUL|PLAYER" and k.opts.candidateFilters.includeSpellIDs[41635], "own helpful auras filtered by spell ID")
+Check(k.unit == "party1" and k.filter == "HELPFUL|PLAYER" and k.opts.candidateFilters.includeSpellIDs[1240848] and not k.opts.candidateFilters.includeSpellIDs[41635], "own helpful auras filtered by spell ID")
 Check(k.tpl == "CustomAuraContainerTemplate", "uses the game's template")
 local d = X.Diagnostics(); Check(d.units.party1 == "secret", "a hidden slot state is reported as secret, not shown or hidden")
 R.EchoesConfig.Set("slotDisplay", false); Check(X.status == "off", "opt-out")
