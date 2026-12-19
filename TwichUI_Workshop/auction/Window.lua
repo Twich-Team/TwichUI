@@ -107,8 +107,14 @@ function A.Render()
         if A.UpdateReview then A.UpdateReview() end
         local fresh = W.Bridge.Freshness()
         root.marketChip.tipLines = fresh.tip
-        root.marketChip:Set(fresh.text..' · Reload…', nil, UI.K.textDim)
-        root.marketChip:SetShown(active == 'market')   -- cached-history warnings belong to Market; Browse shows live search status only
+        -- Compact status in the header on every page: icon, state word and the loaded data's age.
+        local age = fresh.age and fresh.age >= 0 and (fresh.age < 3600 and math.floor(fresh.age / 60) .. 'm' or fresh.age < 86400 and math.floor(fresh.age / 3600) .. 'h' or math.floor(fresh.age / 86400) .. 'd')
+        local word = fresh.state == 'ready' and 'fresh' or fresh.state == 'aging' and 'aging' or fresh.state == 'stale' and 'stale'
+            or fresh.state == 'unsupported' and 'unsupported' or fresh.state == 'unavailable' and 'not loaded' or 'age unknown'
+        local icon = fresh.state == 'ready' and 'done' or (fresh.state == 'aging' or fresh.state == 'unknown') and 'current' or 'failed'
+        if fresh.mismatch then word = 'files changed · reload'; icon = 'current' end
+        root.marketChip:Set('Market ' .. word .. (age and (' · ' .. age) or ''), icon, fresh.state == 'ready' and UI.K.text or UI.K.bronzeText)
+        root.marketChip:SetShown(true)
         if not (def and def.Render and page and page.built and not page.failed) then error("page-not-ready", 0) end
         R.Perf.Call("auction.previewRender", def.Render, page)
         A.UpdateBusy()
@@ -336,6 +342,7 @@ local function Build()
         local lines={}
         if at then lines[#lines+1]='Last loaded cleanly: '..date('%b %d, %I:%M %p',at)..' ('..UI.Ago(at)..')' end
         lines[#lines+1]=fresh.text
+        for _,l in ipairs(fresh.tip or {}) do lines[#lines+1]=l end
         lines[#lines+1]='Click to review Reload UI.'
         return table.concat(lines,'\n')
     end)

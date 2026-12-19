@@ -156,6 +156,7 @@ do
     local fake={[1]={{key="Intellect",n=2},{key="Spell Damage",n=3}},[2]={{key="Stamina",n=1}}}
     VG.Items=function(row) return fake[row.itemKey.itemSuffix] end
     p.liveSnapshot=nil;A.Render()
+    local chip=A.Frame().marketChip;Check(chip:IsShown() and chip.text:GetText():find("Market ",1,true),"compact Market status chip stays in the header on Browse")
     Check(p.statStrip and p.statStrip:IsShown(),"stat chips shown on the variants page");Check(#p.statChips>=3,"a chip per stat")
     local function Chip(label) for _,ch in ipairs(p.statChips) do if ch:IsShown() and ch.text:GetText():find(label,1,true) then return ch end end end
     Chip("Intellect"):GetScript("OnClick")();Same(#p.rows,1,"one variant has Intellect");Same(p.rows[1].itemKey.itemSuffix,1)
