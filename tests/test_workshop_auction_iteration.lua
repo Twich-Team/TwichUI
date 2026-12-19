@@ -133,6 +133,12 @@ do
     local keptSelection=p.returnBrowse and p.returnBrowse.selected
     s.items={{auctionID=31,itemKey={itemID=10},quantity=9,buyoutAmount=49999,containsOwnerItem=false,containsAccountItem=false}}
     Q.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=10});A.Render();Same(p.rows[1].unit,49999)
+    local det=p.detail
+    Check(det.buy.text:GetText():find("Review buyout ·",1,true),"single-item buyout shows its price on the button")
+    Check(not det.quantity:IsShown(),"no quantity field for a single-item buyout")
+    Check(not det.chart:IsShown() and det.chartMsg:GetText()~="","no history: compact message instead of an empty plot, never a stale chart")
+    Check(det.chartCard.heading:GetText()=="Lowest observed price · 14 days","chart section title")
+    Check(det.kind:GetText()=="","no category path repeated under the name in live mode")
     local sent=s.Count("SendBrowseQuery");Press.Must(p.back);Same(p.selected,keptSelection,"going back restores the selected row");Same(p.rows[1].liveKind,"browse");Check(not p.detail:IsShown());Same(s.Count("SendBrowseQuery"),sent)
     Press.Must(p.refreshLive);Same(s.Count("SendBrowseQuery"),sent+1,"cached Browse refresh is not an item refresh")
 end

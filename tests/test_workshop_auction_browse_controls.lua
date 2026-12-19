@@ -7,7 +7,7 @@ local function Settle() for i=1,3000 do FlushTimers();local p=A.Page("browse");i
 c.AuctionCategories={{name="Weapons and exceptionally long native category labels",filters={{classID=2}},
  subCategories={{name="One-handed weapons",filters={{classID=2,subClassID=0}},subCategories={{name="Swords",filters={{classID=2,subClassID=7}}}}}}}}
 local calls=0
-c.C_AuctionHouse=setmetatable({GetItemKeyInfo=function() return nil end,GetItemKeyRequiredLevel=function() return nil end},{__index=function() return function() calls=calls+1;error("unexpected native request") end end})
+c.C_AuctionHouse=setmetatable({GetItemKeyInfo=function() return nil end,GetItemKeySampleLink=function() return nil end,GetItemKeyRequiredLevel=function() return nil end},{__index=function() return function() calls=calls+1;error("unexpected native request") end end})
 A.Show();Settle();local p=A.Page("browse")
 same(p.submit.text:GetText(),"Search Saved Data","saved search has an honest action label")
 same(p.filters:GetWidth(),222);same(p.categoryList.rowH,42)

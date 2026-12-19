@@ -67,6 +67,60 @@ local function DetailRows(d, facts)
         else text:Hide() end
     end
 end
+-- Where a selection's 14-day history comes from, and how to label it. Never presents item-level history as an exact variant.
+function V.HistoryFor(item,variant,market)
+    local projection=W.AuctionMarketData.Project(item,market,14,{variant=variant})
+    local series=projection and projection.series
+    local hasLocal=series and ((series.points and #series.points>0) or (series.groups and #series.groups>0))
+    local chart={state="none",text="No price history for this item yet."}
+    if hasLocal then
+        chart={state="chart",series=series,key=tostring(item)..":local:"..tostring(market and market.key)..":"..tostring(variant),
+            label=variant and "Your scans · this exact variant" or "Your scans · all variants of this item"}
+    elseif W.Bridge and W.ServerMarket then
+        local st=W.Bridge.Status()
+        if not st.ready then chart={state="unavailable",text=st.loading and "Checking Market history…" or "History unavailable: Market data is not loaded."}
+        else
+            local variants=W.Bridge.Variants(item,100) or {}
+            if #variants==1 then
+                local x=W.ServerMarket.Project(item,variants[1],"minimum",14)
+                local sr=x and x.series
+                if sr and sr.points and #sr.points>0 then
+                    chart={state="chart",series=sr,key=tostring(item)..":server:"..variants[1]..":"..tostring(st.generation),
+                        label="Market server · the only variant seen for this item"}
+                else chart={state="none",text="The Market server has no price history for this item yet."} end
+            elseif #variants>1 then
+                chart={state="unavailable",text="The Market server tracks "..#variants.." variants of this item. Open Market history to pick one."}
+            end
+        end
+    end
+    return chart
+end
+-- Pinned purchase footer: a single-item buyout shows no quantity box and its price on the button; an editable quantity says
+-- what the total is at this price, or that it spans price tiers (the exact total is quoted by the existing purchase flow).
+local function Footer(p,chosen)
+    local d=p.detail
+    local commodity=chosen~=nil and chosen.liveKind=="commodity"
+    d.quantity:SetShown(commodity);d.quantityLabel:SetShown(commodity);d.quantityHint:SetShown(commodity)
+    local height=commodity and 122 or 78
+    if d.footerHeight~=height then
+        d.footerHeight=height;d.footer:SetHeight(height)
+        d.scroll:ClearAllPoints();d.scroll:SetPoint("TOPLEFT",6,-6);d.scroll:SetPoint("BOTTOMRIGHT",-24,height+10)
+    end
+    local text="Review buyout"
+    if chosen and chosen.source=="live" then
+        if not commodity then
+            local price=chosen.total or chosen.unit
+            if price then text="Review buyout · "..Money(price) end
+        else
+            local q=tonumber(d.quantity:GetText())
+            if q and q>0 and chosen.qty and q<=chosen.qty and chosen.unit then d.quantityHint:SetText("Total at this price: "..Money(chosen.unit*q))
+            elseif q and q>0 then d.quantityHint:SetText("Spans price tiers · exact total on review")
+            else d.quantityHint:SetText("Items to buy") end
+        end
+    end
+    d.buy.text:SetText(A.Live() and text or "Buy unavailable")
+    d.buy:SetWidth(commodity and 130 or 210)
+end
 Detail = function(p)
     local d, chosen = p.detail
     for _, r in ipairs(p.rows or {}) do if Key(r) == p.selected then chosen = r; break end end
@@ -76,15 +130,14 @@ Detail = function(p)
     d.market:SetEnabled(chosen ~= nil)
     d.buy:SetEnabled(A.Live() and p.liveMode==true and chosen~=nil and chosen.source=="live" and (chosen.auctionID~=nil or chosen.commodity)
         and W.AuctionReads.Available() and W.AuctionReads.Pending()==0)
-    d.buy.text:SetText(A.Live() and "Review buyout" or "Buy unavailable")
     local commodity=chosen and chosen.liveKind=="commodity"
     d.quantity:SetEnabled(A.Live() and commodity and W.AuctionReads.Pending()==0)
-    d.quantityHint:SetText(commodity and "Items to buy" or "One item")
     if not commodity then d.quantity:SetText("1") end
     if chosen and d.quantityItem~=chosen.item then
         d.quantityItem=chosen.item
         if commodity and chosen.item==p.neededItem then d.quantity:SetText(tostring(p.neededQuantity or 1)) end
     end
+    Footer(p,chosen)
     d.inspect:SetEnabled(p.liveMode==true and chosen~=nil and chosen.itemKey~=nil and W.AuctionReads.Available())
     if not chosen then
         d.track.text:SetText("Track")
@@ -94,14 +147,25 @@ Detail = function(p)
         d.fresh:SetText("")
         d.chart:Set(nil, UI.Money,"browse-empty"); d.advice:SetText("Select an item to inspect its history.")
         d.evidence:SetText(""); d.cached = nil
+        d.chartLabel:SetText("");d.chartMsg:SetText("Select an item to see its price history.");d:LayoutBody(false,false,false)
         return
     end
     local item = chosen.item
-    d:LayoutSummary(chosen.source=="live")
     d.name:SetText(chosen.info.name)
     UI.ItemQuality(d.name, chosen.info.quality)
     d.pic.tex:SetTexture(chosen.info.icon or UI.ICON_BLANK)
-    d.kind:SetText((chosen.info.category or "Category unavailable") .. (chosen.info.sub and " · " .. chosen.info.sub or ""))
+    if chosen.source=="live" then
+        -- The category path is already visible in Browse; show what distinguishes this roll instead.
+        local stats
+        if (chosen.itemKey and (chosen.itemKey.itemSuffix or 0)~=0) or p.variantGroup then local _,st=A.Variants.Describe(chosen);stats=st end
+        d.kind:SetText(stats or "")
+    else d.kind:SetText((chosen.info.category or "Category unavailable") .. (chosen.info.sub and " · " .. chosen.info.sub or "")) end
+    do
+        local suffix=V.SaveSuffix(chosen)
+        d.mark:SetSaved(W.AuctionLists.InAny(chosen.item,suffix,V.SaveExact(chosen)),Key(chosen))
+        d.mark.saveItem,d.mark.saveSuffix=chosen.item,suffix
+        d.mark.saveLabel=chosen.variants and ("Any "..(chosen.info.name or "item")) or (suffix~=0 and "This exact roll" or nil)
+    end
     d.track.text:SetText(AD.Tracked()[item] and "Untrack" or "Track")
     local snapshot=chosen.source=="live" and (W.AuctionReads.snapshot or p.liveSnapshot)
     local age=snapshot and math.max(0,GetTime()-snapshot.at)
@@ -113,21 +177,38 @@ Detail = function(p)
     local variant=k and ((k.itemLevel or 0)~=0 or (k.itemSuffix or 0)~=0 or (k.battlePetSpeciesID or 0)~=0) or false
     local facts = W.Facts.Of(item,{references=true,market = p.market,variant=variant})
     DetailRows(d, facts)
-    if chosen.source=="live" then
-        d.summary.heading:SetText(chosen.commodity and "Live commodity price" or chosen.priceEach and "Live price · per item" or chosen.auctionID and "Live listing · exact amounts" or "Live item group · inspect listings")
-        local lines={((chosen.priceEach or chosen.commodity) and "Available at this price: " or "Quantity: ")..tostring(chosen.qty or "Unknown"),"Unit price: "..Money(chosen.unit),
-            (chosen.commodity and "Value at this price: " or chosen.priceEach and "Buyout for one: " or "Exact buyout total: ")..Money(chosen.total),"Bid: "..Money(chosen.bid)}
+    local live=chosen.source=="live"
+    if live then
+        -- What am I buying? One prominent per-item price, availability and freshness beneath it.
+        d.summary.heading:SetText("")
+        local each=chosen.priceEach or chosen.commodity or chosen.auctionID==nil
+        local price=Money(chosen.unit or chosen.total)
+        local avail=chosen.qty and (chosen.qty.." available at this price") or (chosen.auctionID and "Single listing" or "")
+        local fresh=age and UI.Ago(time()-age) or ""
+        local lines={price..((chosen.priceEach or chosen.commodity) and " each" or ""),
+            avail..(fresh~="" and (" · Updated "..fresh) or "")}
+        if chosen.auctionID and not chosen.priceEach and not chosen.commodity and chosen.total and chosen.total~=chosen.unit then lines[3]="Buyout "..Money(chosen.total) end
+        if chosen.bid and chosen.bid>0 then lines[#lines+1]="Bid from "..Money(chosen.bid) end
         for i,t in ipairs(d.factLines) do t:SetText(lines[i] or "");t:SetShown(lines[i]~=nil) end
+        d.fresh:SetText("")
     else d.summary.heading:SetText("Market Summary · stored") end
-    if not age then d.fresh:SetText(facts.age and UI.Ago(time()-facts.age) or "No saved data") end
+    if not age and not live then d.fresh:SetText(facts.age and UI.Ago(time()-facts.age) or "No saved data") end
     local market=p.market or SavedMarket(p)
-    local projection=W.AuctionMarketData.Project(item,market,14,{variant=variant})
-    d.chart:Set(projection and projection.series,UI.Money,tostring(item)..":browse:"..tostring(market and market.key)..":"..tostring(variant))
-    -- Real bag quantity, never invented ownership to obtain a recommendation.
+    local chart=V.HistoryFor(item,variant,market)
+    d.chartKind=chart.state
+    if chart.state=="chart" then
+        d.chart:Set(chart.series,UI.Money,chart.key)
+        d.chartLabel:SetText(chart.label);d.chartMsg:SetText("")
+    else
+        d.chart:Clear();d.chartLabel:SetText("");d.chartMsg:SetText(chart.text)
+    end
+    -- Item Advisor only when it has advice for this selection.
     local rec = variant and {text="Variant-specific advice unavailable",reasons={"Base-item prices are excluded."}} or AD.Decide(item, false)
     d.recommendation = rec
     d.advice:SetText(rec.text or "Not enough data to compare")
     d.evidence:SetText((W.Advisor.EVIDENCE[rec.evidence] or "Limited evidence") .. "\n" .. table.concat(rec.reasons or {}, "\n"))
+    d.advisorUseful=not variant and rec.text~=nil and rec.text~="Not enough data to compare" and rec.text~=""
+    d:LayoutBody(live,chart.state=="chart",d.advisorUseful)
 end
 Paint = function(p)
     D.Count("paints")
@@ -525,18 +606,31 @@ local function BuildDetail(p)
     local d = A.Details(p, 370); p.detail = d
     d:SetPoint("TOPRIGHT", 0, -88); d:SetPoint("BOTTOMRIGHT", 0, 0)
     d.scroll:ClearAllPoints();d.scroll:SetPoint("TOPLEFT",6,-6);d.scroll:SetPoint("BOTTOMRIGHT",-24,132)
-    d.summary = A.Card(d.body, "Market Summary · stored", 126)
+    -- No heavy box: the live price reads as part of the header; stored mode keeps its heading.
+    d.summary = CreateFrame("Frame", nil, d.body); d.summary:SetHeight(126)
+    d.summary.heading = A.Text(d.summary, "Market Summary · stored", 15, 12, -9, -12, UI.K.bronzeText)
     d.summary:SetPoint("TOPLEFT", 4, -100); d.summary:SetPoint("TOPRIGHT", -4, -100)
     d.factLines = {}
     for i=1,8 do d.factLines[i] = A.Text(d.summary,"",12,12,-31-(i-1)*18) end
+    UI.CL.Font(d.factLines[1],12)
+    -- Header actions: Save to list bookmark and Compare sit with the item name.
+    d.name:ClearAllPoints();d.name:SetPoint("TOPLEFT",82,-14);d.name:SetPoint("RIGHT",d.body,"RIGHT",-52,0)
+    d.mark=A.Bookmark(d.body,function(b)
+        if b.saveItem then A.OpenSaveMenu(b,b.saveItem,b.saveSuffix or 0,function() if page then page.list:Layout() end end,b.saveLabel) end
+    end)
+    d.mark:SetPoint("TOPRIGHT",-12,-14)
+    d.compare = UI.Button(d.body, "Compare", 78, "secondary", function() d.scroll:SetVerticalScroll(98) end, 24)
+    d.compare:SetPoint("TOPRIGHT",-8,-54)
     d.fresh = A.Text(d.body, "", 11, 10, -290, -8, UI.K.textDim)
     d.fresh:ClearAllPoints();d.fresh:SetPoint("TOPLEFT",12,-234);d.fresh:SetPoint("RIGHT",-8,0)
     d.fresh:SetHeight(18);d.fresh:SetWordWrap(false)
-    local chartCard = A.Card(d.body, "Cheapest seen · 14 days", 222)
+    local chartCard = A.Card(d.body, "Lowest observed price · 14 days", 238)
     chartCard:SetPoint("TOPLEFT",4,-262);chartCard:SetPoint("TOPRIGHT",-4,-262)
     d.chartCard=chartCard
     d.chart=UI.AdvancedMarketChart(chartCard,320,180)
-    d.chart:SetPoint("TOPLEFT",8,-34);d.chart:SetPoint("TOPRIGHT",-8,-34)
+    d.chartLabel=A.Text(chartCard,"",11,12,-32,-12,UI.K.textDim);d.chartLabel:SetWordWrap(false)
+    d.chartMsg=A.Text(chartCard,"",12,12,-34,-12,UI.K.textDim);d.chartMsg:SetWordWrap(true);d.chartMsg:SetHeight(34)
+    d.chart:SetPoint("TOPLEFT",8,-50);d.chart:SetPoint("TOPRIGHT",-8,-50)
     d.advisor = A.Card(d.body, "Item Advisor", 112)
     d.advisor:SetPoint("TOPLEFT",4,-496);d.advisor:SetPoint("TOPRIGHT",-4,-496)
     d.advice = A.Text(d.advisor, "", 14, 12, -31, -12, UI.K.bronzeText)
@@ -561,7 +655,7 @@ local function BuildDetail(p)
     d.body:SetHeight(664)
     d.footer=CreateFrame("Frame",nil,d);d.footer:SetHeight(122)
     d.footer:SetPoint("BOTTOMLEFT",4,4);d.footer:SetPoint("BOTTOMRIGHT",-4,4);UI.Panel(d.footer,"espresso")
-    local quantityLabel=A.Text(d.footer,"Quantity",12,10,-8,-10,UI.K.textDim)
+    local quantityLabel=A.Text(d.footer,"Quantity",12,10,-8,-10,UI.K.textDim);d.quantityLabel=quantityLabel
     d.quantity=UI.L.EditBox(d.footer,90,28);UI.CL.Dress(d.quantity,"field")
     d.quantity:SetPoint("TOPLEFT",10,-28);d.quantity:SetMaxLetters(8);d.quantity:SetNumeric(true);d.quantity:SetText("1")
     d.quantityHint=UI.Text(d.footer,11,UI.K.textDim);d.quantityHint:SetPoint("LEFT",d.quantity,"RIGHT",10,0)
@@ -571,22 +665,37 @@ local function BuildDetail(p)
         A.RequestBuy(row,tonumber(d.quantity:GetText()))
     end, 32)
     d.buy:SetPoint("BOTTOMLEFT", 10, 10); d.buy:SetEnabled(false)
-    d.compare = UI.Button(d.footer, "Compare", 100, "secondary", function() d.scroll:SetVerticalScroll(98) end, 32)
-    d.compare:SetPoint("LEFT", d.buy, "RIGHT", 6, 0)
+    d.quantity:HookScript("OnTextChanged",function() if d.data then Footer(p,d.data) end end)
     d.track = A.TrackButton(d.footer, function() return d.data and d.data.item end)
     d.track:SetPoint("BOTTOMRIGHT", -10, 10)
-    function d:LayoutSummary(live)
-        if self.summaryLive==live then return end
-        self.summaryLive=live
-        local extra=live and 0 or 58
-        self.summary:SetHeight(126+extra)
-        self.fresh:ClearAllPoints();self.fresh:SetPoint("TOPLEFT",12,-234-extra);self.fresh:SetPoint("RIGHT",-8,0)
-        for _,entry in ipairs({{self.chartCard,262},{self.advisor,496}}) do
-            entry[1]:ClearAllPoints()
-            entry[1]:SetPoint("TOPLEFT",4,-entry[2]-extra);entry[1]:SetPoint("TOPRIGHT",-4,-entry[2]-extra)
+    -- Stacks the cards from the top so a missing chart or advisor leaves no empty plot behind.
+    function d:LayoutBody(live,chartShown,advisorShown)
+        local sig=tostring(live)..tostring(chartShown)..tostring(advisorShown)
+        if self.layoutSig==sig then return end
+        self.layoutSig=sig
+        local y=100
+        local sh=live and 92 or 184
+        for i,t in ipairs(self.factLines) do
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT",12,live and (-4-(i==1 and 0 or 24)-(math.max(0,i-2))*18) or (-31-(i-1)*18));t:SetPoint("RIGHT",-12,0)
+            UI.CL.Font(t,(live and i==1) and 22 or 12)
         end
-        self.market:ClearAllPoints();self.market:SetPoint("TOPLEFT",12,-620-extra)
-        self.body:SetHeight(664+extra)
+        self.summary:SetHeight(sh);self.summary:ClearAllPoints()
+        self.summary:SetPoint("TOPLEFT",4,-y);self.summary:SetPoint("TOPRIGHT",-4,-y)
+        y=y+sh+6
+        self.fresh:SetShown(not live)
+        if not live then self.fresh:ClearAllPoints();self.fresh:SetPoint("TOPLEFT",12,-y);self.fresh:SetPoint("RIGHT",-8,0);y=y+24 end
+        self.chart:SetShown(chartShown)
+        self.chartCard:SetHeight(chartShown and 238 or 76)
+        self.chartCard:ClearAllPoints();self.chartCard:SetPoint("TOPLEFT",4,-y);self.chartCard:SetPoint("TOPRIGHT",-4,-y)
+        y=y+(chartShown and 238 or 76)+8
+        self.advisor:SetShown(advisorShown)
+        if advisorShown then
+            self.advisor:ClearAllPoints();self.advisor:SetPoint("TOPLEFT",4,-y);self.advisor:SetPoint("TOPRIGHT",-4,-y);y=y+112+8
+        end
+        self.inspect:ClearAllPoints();self.inspect:SetPoint("TOPLEFT",12,-y)
+        self.market:ClearAllPoints();self.market:SetPoint("TOPLEFT",12,-(y+40))
+        self.body:SetHeight(y+84)
     end
 end
 -- Header click: Name/Price sort on the server (new search); everything else
