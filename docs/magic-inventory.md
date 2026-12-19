@@ -191,7 +191,7 @@ rights, allowance, full bags, a change mid-run), the Withdraw button in `tests/t
    tell = kept), in an equipment set (can't tell = kept), locked (looked at again a few times during a run, then
    skipped), soulbound for mail and guild banks (fine for your bank), binding not said by the game for mail and guild
    (kept), lock state not said (kept), item details still loading (kept, asked for). **No "Also include" list overrides
-   any of these.**
+   any of these,** except one: a quest-class item (not one that starts a quest) that the rule lists by name may move.
 2. **A rule's "Never include" list:** the rule never matches the item (another rule still may).
 3. **A rule's "Also include" list, or its filters** (all set filters must hold; categories are any-of): the rule matches.
    A rule with no filters matches only what it lists.

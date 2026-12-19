@@ -6,7 +6,7 @@ local L, UI, S = A.TrackerLayout, A.UI, A.Store
 local D = {}
 R.AdventureTrackerDesigner = D
 
-local groupNames = { "Run information", "Activity", "Progress", "Tank Assist", "Quests", "Loot & rewards" }
+local groupNames = { "Run information", "Activity", "Progress", "Dungeon Routes", "Quests", "Loot & rewards" }
 local hostKinds = { "Painted layout", "Standard text", "Inline icons" }
 local ROW_HEIGHT, ROW_STEP = 31, 34
 local panel
@@ -738,7 +738,7 @@ local function Build()
             local x = i == 2 and 16 + column or 10
             Dock(b, self.editor, x, i == 3 and 147 or 119); b:SetWidth(column)
             local id = current and current.id
-            local iconOrLabel = id and id ~= "name" and id ~= "emblem" and id ~= "portraits" and id ~= "bar" and id ~= "route"
+            local iconOrLabel = id and id ~= "name" and id ~= "emblem" and id ~= "portraits" and id ~= "bar" and id ~= "route" and id ~= "map"
             b:SetShown(current ~= nil and (row[2] == "visible" or iconOrLabel))
             if current then b:Mark(current[row[2]]) end
         end
@@ -764,6 +764,6 @@ end
 K.Page({
     key = "adventureTracker", name = "Dungeon Tracker", nav = "Tracker", parent = "adventure", order = 63, compact = true,
     description = "Arrange the in-game tracker and the Dungeon Tracker data feed.",
-    keywords = "dungeon tracker layout designer drag components boss portraits run stats presets opacity scale broker data tank assist",
+    keywords = "dungeon tracker layout designer drag components boss portraits run stats presets opacity scale broker data dungeon routes route guide tank assist",
     host = D.Frame, hostHeight = Height, layoutOnHeightChange = true, hidePageReset = true,
 })

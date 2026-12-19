@@ -275,7 +275,7 @@ local function Update()
     local now = Now()
     local show, why = false, "off"
     if running then
-        show, why = HL.Visible({ enabled = true, quiet = R.QuietScreen ~= nil and R.QuietScreen.On(), scopeActive = scopeActive, inCombat = inCombat, sel = sel, obs = obs, now = now }, cfg)
+        show, why = HL.Visible({ enabled = true, quiet = R.QuietScreen ~= nil and R.QuietScreen.On(), scopeActive = scopeActive, inCombat = inCombat, playerRole = Plain(UnitGroupRolesAssigned and UnitGroupRolesAssigned("player")), sel = sel, obs = obs, now = now }, cfg)
     end
     reason = why
     if show then

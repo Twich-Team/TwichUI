@@ -275,7 +275,7 @@ ready, implementation gated. See [staged autonomous task specifications](autonom
   edits to shared inventory/Advisor paths, and keep mailbox behavior unchanged.
 
 
-## F31 — Tank Assist and Dungeon Routing
+## F31 — Dungeon Routes and Dungeon Routing
 
 **Status** · Ragefire Chasm and Deadmines now have prebuilt landmark guides with pull cues, quests and map-floor transitions where applicable. Ragefire also supports private recording and path playback. Both guides feed manual Dungeon Tracker instructions. See the [route evidence](adventure-route-sources.md) and [owner-driven walkthrough](adventure-center-live-testing.md#one-guided-ragefire-run).
 

@@ -27,7 +27,7 @@ if pose == "atlas-visibility-sweep" then
         Lab.Check("state", "three atlas pages, a control and both visible map surfaces were captured", 6, captured)
         Lab.Check("state", "the sweep terminates", false, lab.Cartography.Active())
         Lab.Check("state", "Journal is closed during cleanup", false, A.Window.IsShown())
-        Lab.Check("state", "Tank Assist is closed during cleanup", nil, A.Routing.Popout())
+        Lab.Check("state", "Dungeon Routes is closed during cleanup", nil, A.Routing.Popout())
         local report = lab.Runner.last
         Lab.Check("state", "the dedicated suite has one readonly case", 1, #report.results)
         Lab.Check("state", "the suite passed its screenshot workflow checks", "pass", report.results[1].status)
@@ -38,7 +38,7 @@ end
 
 local atlasInstance, atlasFloor, atlasView = pose:match("^cartography%-(%d+)%-(%d+)%-(%a+)$")
 if atlasInstance then
-    Lab.Step("inspect a registered chart in Journal and Tank Assist", function()
+    Lab.Step("inspect a registered chart in Journal and Dungeon Routes", function()
         GetBuildInfo = function() return "1.60.1", "71427" end
         local instance, floor = tonumber(atlasInstance), tonumber(atlasFloor)
         local inst = assert(A.Content.Instance(instance))
@@ -92,7 +92,7 @@ if atlasInstance then
         end
         local pop = assert(A.Routing.ShowPopout(inst, floor))
         Lab.Settle(.15)
-        Lab.Check("construct", "Tank Assist paints the same chart", true, pop.atlasArt == art and pop.atlasTexture:IsVisible())
+        Lab.Check("construct", "Dungeon Routes paints the same chart", true, pop.atlasArt == art and pop.atlasTexture:IsVisible())
         local wing = ({ [302] = "graveyard", [303] = "library", [304] = "armory", [305] = "cathedral" })[floor]
         if instance == 189 and wing then
             Lab.Check("state", "the selected wing opens its own route", "mapped:sm_" .. wing .. ":default", pop.panel.mode)
@@ -134,13 +134,13 @@ if atlasInstance then
             Lab.Check("state", "the lower city chart opens its own mapped detour",
                 "mapped:drownedcity:primeval", pop.panel.mode)
         end
-        Lab.Check("layout", "Tank Assist keeps the same chart aspect", true,
+        Lab.Check("layout", "Dungeon Routes keeps the same chart aspect", true,
             math.abs(pop.canvas:GetWidth() - art.width) < .01 and math.abs(pop.canvas:GetHeight() - art.height) < .01)
         Lab.Check("state", "chart alone never authorizes unsupported live coordinates", false, pop.player:IsShown())
         if inst.kind == "raid" then
             Lab.Check("layout", "unrouted raids use the atlas view without route controls", true,
                 pop.atlasOnly and not pop.guidance:IsShown() and not pop.approachToggle:IsShown())
-            pop.journal:Click()
+            pop.OpenJournal()
             Lab.Settle(.1)
             Lab.Check("state", "the Journal link returns to the displayed raid floor", true,
                 journal.atlasFloor and journal.atlasFloor[1] == floor)
@@ -161,7 +161,7 @@ if atlasInstance then
             local width, height = pop:GetWidth(), pop:GetHeight()
             pop.panX, pop.panY = 100000, -100000
             pop:Transform()
-            Lab.Check("layout", "Tank Assist pan cannot reveal beyond the sheet", true,
+            Lab.Check("layout", "Dungeon Routes pan cannot reveal beyond the sheet", true,
                 math.abs(pop.panX) < 100000 and math.abs(pop.panY) < 100000)
             pop:SetSize(width - 90, height + 60)
             Lab.Check("layout", "resizing retains the surveyed canvas", true,
@@ -197,8 +197,8 @@ if pose == "navigation-world-floors" then
             pop.player:IsShown() and pop.floor[1] == 302 and math.abs(pop.playerX - .51041667) < .001)
         coordinates = { 203.9753889, -312.3591949, 31.7943268, 189 }
         Lab.Settle(.75)
-        Lab.Check("layout", "Tank Assist follows the independently registered Library floor", 303, pop.floor[1])
-        Lab.Check("layout", "Tank Assist projects the Library sample after the floor changes", true,
+        Lab.Check("layout", "Dungeon Routes follows the independently registered Library floor", 303, pop.floor[1])
+        Lab.Check("layout", "Dungeon Routes projects the Library sample after the floor changes", true,
             pop.player:IsShown() and math.abs(pop.playerX - .46875) < .001)
         Lab.Check("layout", "Journal follows the independently registered Library floor", 303, A.Journal.map.atlasFloor[1])
         Lab.Check("layout", "Journal shows the same player marker", true, A.Journal.map.playerPin:IsShown())
@@ -253,7 +253,7 @@ if pose == "navigation-spire-chart" then
         Event("ZONE_CHANGED_INDOORS")
         Lab.Settle(.5)
         Lab.Check("state", "two valid chart replies suppress position", "ambiguous charts", A.DungeonPosition.Snapshot().chartRead)
-        Lab.Check("layout", "Tank Assist hides the ambiguous marker", false, pop.player:IsShown())
+        Lab.Check("layout", "Dungeon Routes hides the ambiguous marker", false, pop.player:IsShown())
         ambiguous = false
         Event("ZONE_CHANGED_INDOORS")
         Lab.Settle(.5)
@@ -347,9 +347,9 @@ if pose == "navigation-restricted-floor" then
         Event("PLAYER_ENTERING_WORLD", false, false)
         local pop = A.Routing.ShowPopout(inst)
         Lab.Settle(1)
-        Lab.Check("layout", "Tank Assist follows the public native floor ID", 235, pop.floor[1])
+        Lab.Check("layout", "Dungeon Routes follows the public native floor ID", 235, pop.floor[1])
         Lab.Check("state", "floor metadata does not draw a player or heading", false, pop.player:IsShown())
-        Lab.Check("state", "Tank Assist explains the difference between floor and position", "Floor detected · No live position", pop.positionStatus:GetText())
+        Lab.Check("state", "Dungeon Routes explains the difference between floor and position", "Floor detected · No live position", pop.positionStatus:GetText())
         nativeFloor = 236
         Event("ZONE_CHANGED_INDOORS")
         Lab.Settle(1)
@@ -363,7 +363,7 @@ if pose == "navigation-restricted-floor" then
         readable = true
         Event("ZONE_CHANGED_INDOORS")
         Lab.Settle(1)
-        Lab.Check("layout", "Tank Assist paints an ordinary coordinate even with the map flag active", true,
+        Lab.Check("layout", "Dungeon Routes paints an ordinary coordinate even with the map flag active", true,
             pop.player:IsShown() and math.abs(pop.playerX - .62) < .001)
         Lab.Check("layout", "Journal projects the same direct reading", true,
             A.Journal.map.playerPin:IsShown() and math.abs(A.Journal.map.playerY - .41) < .001)
@@ -432,7 +432,7 @@ if pose == "live-navigation-flow" or pose == "navigation-live-sweep" then
         Event("ZONE_CHANGED_INDOORS")
         Lab.Settle(.75)
         Lab.Check("state", "the real destination floor advances the route checkpoint", step + 1, tracker.RouteState())
-        Lab.Check("layout", "Tank Assist shows the destination floor's actual player marker", true,
+        Lab.Check("layout", "Dungeon Routes shows the destination floor's actual player marker", true,
             pop.floor and pop.floor[1] == 292 and pop.player:IsVisible() and math.abs(pop.playerX - x) < .001)
         tracker.CloseRoute()
         name, instance, mapID, worldRead = "Wailing Caverns", 43, nil, true
@@ -1094,7 +1094,7 @@ if pose == "dungeon-area-cue" then
         local step = pop.panel.step
         Lab.Check("state", "outside the run the live area cue starts hidden", false, pop.areaLabel:IsVisible())
         pop:Position(area)
-        Lab.Check("text", "Tank Assist repeats the same plain area cue", "Current area · Test cavern", pop.areaLabel:GetText())
+        Lab.Check("text", "Dungeon Routes repeats the same plain area cue", "Current area · Test cavern", pop.areaLabel:GetText())
         Lab.Check("construct", "the compact area's cue renders without a fabricated location", true,
             pop.areaLabel:IsVisible() and not pop.player:IsShown())
         Lab.Check("state", "named area updates never advance a route", step, pop.panel.step)
@@ -1295,7 +1295,16 @@ if pose == "tank-assist-prebuilt" or pose == "tank-assist-ragefire-path"
         Lab.Check("state", "standalone next advances the tracker", 5, T.RouteState())
         frame.route.back:Click()
         Lab.Check("state", "tracker back advances the standalone map", 4, pop.panel.step)
-        pop.journal:Click()
+        -- the bar's "Dungeon map" button shows and hides the popout for the current dungeon
+        local inst = A.Runs.Content(A.Runs.Current())
+        Lab.Check("state", "the snapshot offers the map button for this dungeon", "Map", T.Snapshot(A.Runs.Current()).map)
+        Lab.Check("state", "the snapshot says the map is open", true, T.Snapshot(A.Runs.Current()).mapOpen)
+        T.ToggleDungeonMap()
+        Lab.Check("state", "the bar button hides the open map", nil, A.Routing.Popout())
+        T.ToggleDungeonMap()
+        Lab.Check("state", "the bar button shows it again for the same dungeon", inst, A.Routing.Popout() and A.Routing.Popout().inst)
+        pop = A.Routing.Popout()
+        pop.OpenJournal()
         Lab.Check("state", "the live map opens to the active Tracker cue", 4, panel.step)
         Lab.Check("state", "the live map preserves Tracker quest detour choice", false, panel.includeDetours)
         T.CloseRoute()
@@ -1473,7 +1482,7 @@ if pose == "tank-assist-record" or pose == "tank-assist-preview" or pose == "tan
         Lab.Check("state", "leaving Ragefire closes navigation", nil, T.RouteState())
         where.inside = true
         Event("PLAYER_ENTERING_WORLD", false, false)
-        Lab.Check("state", "re-entry does not restart Tank Assist", nil, T.RouteState())
+        Lab.Check("state", "re-entry does not restart Dungeon Routes", nil, T.RouteState())
         Lab.Check("state", "default activation succeeds with an existing private recording", true, T.StartRoute())
         local _, defaultLength, defaultTitle = T.RouteState()
         Lab.Check("state", "default activation still selects the prebuilt route",
@@ -1562,12 +1571,12 @@ if pose == "tracker-custom-run" then
         Lab.Check("construct", "recorded boss defeat is rendered", true, frame.layout.parts.portraits.medals[1].defeat:IsShown())
         Lab.Check("construct", "unbeaten boss remains unmarked", false, frame.layout.parts.portraits.medals[2].defeat:IsShown())
         Lab.Check("state", "the timer is active in this composition", true, tracker.TickerActive())
-        Lab.Check("state", "Tank Assist starts with the customized layout", true, tracker.StartRoute())
+        Lab.Check("state", "Dungeon Routes starts with the customized layout", true, tracker.StartRoute())
         local step = tracker.RouteState()
         frame.layout.parts.route.next:Click()
         Lab.Check("state", "navigation control advances the same run step", step + 1, tracker.RouteState())
         local routeNote = frame.layout.parts.route.note
-        Lab.Check("layout", "long Tank Assist instructions wrap under the title and stay inside the route component", true,
+        Lab.Check("layout", "long Dungeon Routes instructions wrap under the title and stay inside the route component", true,
             routeNote:GetStringHeight() > select(2, routeNote:GetFont())
             and routeNote:GetStringHeight() + 24 <= frame.layout.parts.route:GetHeight())
         Store.Set("trackerOpacity", 0)
@@ -1582,7 +1591,7 @@ if pose == "tracker-custom-run" then
         local wasSingle = L.Get("floating").single
         menu.items[1]:Click()
         Lab.Check("state", "right-click mode action updates the custom layout", not wasSingle, L.Get("floating").single)
-        Lab.Check("state", "custom mode change keeps Tank Assist on the same step", step + 1, tracker.RouteState())
+        Lab.Check("state", "custom mode change keeps Dungeon Routes on the same step", step + 1, tracker.RouteState())
         L.Save("floating", layout)
     end)
     Lab.Finish(); return
@@ -1852,7 +1861,7 @@ if pose:find("^fresh") then
         A.Open("overview"); Lab.Settle(.4)
         if pose == "fresh" then
             local link = W.pages.overview.host.tankLink
-            Lab.Check("construct", "Tank Assist is visible on the first-use dashboard", true, link:IsVisible())
+            Lab.Check("construct", "Dungeon Routes is visible on the first-use dashboard", true, link:IsVisible())
             link:Click()
             local map = A.Routing.Popout()
             Lab.Check("state", "the dashboard opens the top leveling route without recording", true,
@@ -1869,6 +1878,13 @@ if pose:find("^fresh") then
             Lab.Check("state", "isolated XP avoids repainting recommendations", 0, fullPaints)
             UnitXP, A.Recommend.Journey = oldXP, journey
             Event("PLAYER_XP_UPDATE", "player")
+        end
+        local overview = W.pages.overview.host
+        Lab.Check("state", "Next milestones card is hidden at max level only", not high, overview.goalsCard:IsShown())
+        if high then
+            local _, _, _, _, goalsY = overview.goalsCard:GetPoint()
+            local _, _, _, _, linksY = overview.linksCard:GetPoint()
+            Lab.Check("state", "Quick links moves up into the freed space", goalsY, linksY)
         end
         local top = A.Recommend.Journey(3)
         Lab.Check("construct", "window shown", true, W.IsShown())
@@ -2221,7 +2237,7 @@ if pose:find("^fresh") then
                 Lab.Check("state", "selected the Book of Ur detour", 1013, panel.points[panel.step].quest)
             elseif pose == "fresh-wailing-route" or pose == "fresh-stockade-route" then
                 local panel = A.Journal.map.tank
-                Lab.Check("construct", "contextual route action reveals Tank Assist", true, panel:IsVisible())
+                Lab.Check("construct", "contextual route action reveals Dungeon Routes", true, panel:IsVisible())
                 Lab.Check("construct", "the route note uses the shared scroll rail", true, panel.noteScroll.materialRail ~= nil)
                 if pose == "fresh-wailing-route" then
                     Lab.Check("state", "text guide does not attach coordinates", true, panel.plan.textOnly and not panel.points[1].x)

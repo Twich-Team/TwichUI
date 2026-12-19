@@ -63,7 +63,7 @@ S.DEFAULTS = {
     trackerHoverControls = false,
     trackerLocked = false,
     trackerX = false, trackerY = false,   -- false: the default place under the top centre
-    routeMapWidth = 760, routeMapHeight = 515, routeMapScale = 1, routeMapOpacity = 75, routeMapFade = false,
+    routeMapWidth = 620, routeMapHeight = 420, routeMapScale = 1, routeMapOpacity = 75, routeMapFade = false, routeMapFadeDelay = 6,
     routeMapX = false, routeMapY = false, routeMapLocked = false, routeMapFollow = false,
     routeMapFollowFloor = true, routeAutoProgress = true,
     statTime = true, statGold = true, statDeaths = true, statWishlist = true, statLoot = true, statXP = false,
@@ -76,7 +76,7 @@ S.DEFAULTS = {
     ratingTooltips = false,   -- your private rating on the tooltip of a player in your Player Journal (opt-in, shown only to you)
 }
 S.LIMITS_UI = { trackerScale = { 0.6, 1.6 }, trackerOpacity = { 0, 100 }, trackerX = { -4000, 4000 }, trackerY = { -4000, 4000 },
-    routeMapWidth = { 525, 960 }, routeMapHeight = { 460, 800 }, routeMapScale = { .65, 1.25 }, routeMapOpacity = { 0, 100 },
+    routeMapWidth = { 480, 960 }, routeMapHeight = { 340, 800 }, routeMapScale = { .65, 1.25 }, routeMapOpacity = { 0, 100 }, routeMapFadeDelay = { 1, 120 },
     routeMapX = { -4000, 4000 }, routeMapY = { -4000, 4000 } }
 function S.Valid(key, value)
     local d = S.DEFAULTS[key]
@@ -92,7 +92,7 @@ function S.Valid(key, value)
         return type(value) == "number" and value == value and value >= bounds[1] and value <= bounds[2]
     end
     if key == "trackerOpacity" or key == "trackerBrokerOpacity" then return Int(value, 0, 100) end
-    if key == "routeMapWidth" or key == "routeMapHeight" or key == "routeMapOpacity" then
+    if key == "routeMapWidth" or key == "routeMapHeight" or key == "routeMapOpacity" or key == "routeMapFadeDelay" then
         return Int(value, S.LIMITS_UI[key][1], S.LIMITS_UI[key][2])
     end
     return type(value) == type(d)
@@ -185,11 +185,12 @@ function S.Prune(db, now)
     local cutoff, runs, removed = now - S.LIMITS.runDays * 86400, db.runs, 0
     local keep = {}
     for _, run in ipairs(runs) do
-        if run.state == "active" or (run.last or run.started) >= cutoff then keep[#keep + 1] = run else removed = removed + 1 end
+        if run.state == "active" or run.kept or (run.last or run.started) >= cutoff then keep[#keep + 1] = run else removed = removed + 1 end
     end
     while #keep > S.LIMITS.runs do
-        local idx = 1
-        if keep[1].state == "active" then idx = 2 end
+        local idx
+        for i, run in ipairs(keep) do if run.state ~= "active" and not run.kept then idx = i break end end
+        if not idx then break end
         table.remove(keep, idx); removed = removed + 1
     end
     db.runs = keep

@@ -329,6 +329,17 @@ Leave()
 assert(Runs.Delete(paused.id) and not Runs.Current(), "a paused run can be discarded after leaving")
 Enter(230, "Blackrock Depths")
 
+-- Keep protects a run from retention; Discard drops a run even while still inside, and none reopens until leaving.
+local keeper = assert(Runs.Current())
+assert(Runs.Keep(keeper.id, true) and keeper.kept, "keep marks the run")
+Store.Prune(Store.DB(), keeper.started + 400 * 86400)
+assert(Runs.ByID(keeper.id) == keeper, "a kept run survives retention")
+assert(Runs.CanDiscard(keeper) and Runs.Discard(keeper.id), "discard works while still inside the instance")
+assert(not Runs.ByID(keeper.id) and not Runs.Current(), "the discarded run is gone and nothing replaces it")
+Runs.Check(); assert(not Runs.Current(), "no run reopens for the same visit")
+Leave(); Enter(230, "Blackrock Depths")
+assert(Runs.Current() and Runs.Current().id ~= keeper.id, "a later entry starts a new run")
+
 ---------------------------------------------------------------------------
 -- Off: every listener goes, records stay, the Group Finder is untouched
 ---------------------------------------------------------------------------

@@ -62,6 +62,7 @@ local function Row(i)
     b.name:SetPoint("LEFT", b.ring, "RIGHT", 8, 0)
     b.name:SetPoint("RIGHT", b.note, "LEFT", -8, 0)
     b:SetScript("OnClick", function(self)
+        if self.disabled then return end
         local fn, value = pickFn, self.value
         P.Close("selected")
         if fn then fn(value) end
@@ -134,7 +135,10 @@ function P.Layout()
         b.note:SetText(entry.role and "Healer" or "")
         b.note:SetTextColor(K.gold[1], K.gold[2], K.gold[3])
         local selected = entry[1] == chosen
+        b.disabled = entry.disabled and true or nil
+        b.hover:SetShown(not b.disabled)
         local c = selected and K.text or K.textDim
+        if b.disabled then c = K.textDim; b.name:SetAlpha(0.45) else b.name:SetAlpha(1) end
         b.name:SetTextColor(c[1], c[2], c[3])
         b.dot:SetShown(selected)
         b.accent:SetShown(selected)
