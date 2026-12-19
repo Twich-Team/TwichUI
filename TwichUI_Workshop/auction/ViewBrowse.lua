@@ -213,19 +213,22 @@ Detail = function(p)
             C_Timer.After(0.25,function() d.pollTimer=nil;d.cached=nil;if A.Mode()=="browse" then A.Schedule() end end)
         end
     end
-    if chart.state=="chart" then
-        d.chart:Set(chart.series,UI.Money,chart.key)
-        d.chartLabel:SetText(chart.label);d.chartMsg:SetText("")
-    else
-        d.chart:Clear();d.chartLabel:SetText("");d.chartMsg:SetText(chart.text)
-    end
     -- Item Advisor only when it has advice for this selection.
     local rec = variant and {text="Variant-specific advice unavailable",reasons={"Base-item prices are excluded."}} or AD.Decide(item, false)
     d.recommendation = rec
     d.advice:SetText(rec.text or "Not enough data to compare")
     d.evidence:SetText((W.Advisor.EVIDENCE[rec.evidence] or "Limited evidence") .. "\n" .. table.concat(rec.reasons or {}, "\n"))
     d.advisorUseful=not variant and rec.text~=nil and rec.text~="Not enough data to compare" and rec.text~=""
+    -- Show the chart BEFORE giving it data: a hidden chart clears itself and has no size, which left the first selection drawing
+    -- "No supported history" until the next click re-fed it.
     d:LayoutBody(live,chart.state=="chart",d.advisorUseful)
+    if chart.state=="chart" then
+        d.chart:Set(chart.series,UI.Money,chart.key)
+        if d.chart.Render then d.chart:Render() end
+        d.chartLabel:SetText(chart.label);d.chartMsg:SetText("")
+    else
+        d.chart:Clear();d.chartLabel:SetText("");d.chartMsg:SetText(chart.text)
+    end
 end
 Paint = function(p)
     D.Count("paints")

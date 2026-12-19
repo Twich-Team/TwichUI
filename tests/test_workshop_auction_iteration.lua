@@ -139,6 +139,15 @@ do
     Check(not det.chart:IsShown() and det.chartMsg:GetText()~="","no history: compact message instead of an empty plot, never a stale chart")
     Check(det.chartCard.heading:GetText()=="Lowest observed price · 14 days","chart section title")
     Check(det.kind:GetText()=="","no category path repeated under the name in live mode")
+    -- The chart must be shown before it is fed: a hidden chart clears itself and drew "No supported history" on the first click.
+    do
+        local HV=A.Browse;local realHF=HV.HistoryFor
+        HV.HistoryFor=function() return {state="chart",key="t:"..tostring(os.clock()),label="Test",series={points={{day=20000,price=100,kind="day"}},groups={},gaps={},from=19987,to=20000,today=20000,metric="min"}} end
+        local shownAtSet;local realSet=det.chart.Set;det.chart.Set=function(self,...) shownAtSet=self:IsShown();return realSet(self,...) end
+        det.chart:Hide();det.layoutSig=nil;det.cached=nil;A.Render()
+        Check(shownAtSet==true,"chart is visible when it receives its series");Check(det.chart:IsShown() and det.chartMsg:GetText()=="")
+        det.chart.Set=realSet;HV.HistoryFor=realHF;det.cached=nil;det.layoutSig=nil;A.Render()
+    end
     local sent=s.Count("SendBrowseQuery");Press.Must(p.back);Same(p.selected,keptSelection,"going back restores the selected row");Same(p.rows[1].liveKind,"browse");Check(not p.detail:IsShown());Same(s.Count("SendBrowseQuery"),sent)
     Press.Must(p.refreshLive);Same(s.Count("SendBrowseQuery"),sent+1,"cached Browse refresh is not an item refresh")
 end
