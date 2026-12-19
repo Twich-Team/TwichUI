@@ -64,7 +64,7 @@ function N.Scan()
                         end
                         if mine then
                             own = own + 1
-                            if not found then found = { unit = unit, id = id } end
+                            if not found then found = { unit = unit, id = id, sid = readable and sid or nil, sname = readable and Plain(nm) and nm or nil } end
                         elseif not readable then
                             blind = blind + 1
                         end
@@ -75,7 +75,7 @@ function N.Scan()
     end
     if found then
         N.stats.found = N.stats.found + 1
-        return { status = "active", unit = found.unit, id = found.id, own = own, blind = blind }
+        return { status = "active", unit = found.unit, id = found.id, sid = found.sid, sname = found.sname, own = own, blind = blind }
     end
     N.stats.blind = N.stats.blind + blind
     if unreadable or blind > 0 then
@@ -132,6 +132,7 @@ end
 function N.Draw(res)
     local st = res.status
     N.state = { status = st, reason = res.reason, unit = res.unit, hasTimer = false, hasCount = false }
+    if res.sid then N.lastSpell = { id = res.sid, name = res.sname } end   -- last identified in plain view
     if not (running or previewOn) then Clear() return end
     Build(); Anchor()
     if st == "inactive" or st == "off" then Clear() return end
@@ -301,7 +302,8 @@ function N.PrintDiagnostics()
         tostring(d.status), d.reason and (" (" .. d.reason .. ")") or "", tostring(d.running), tostring(d.hasTimer),
         tostring(d.hasCount), tostring(d.holder), tostring(d.aurasHidden), tostring(d.heldSecret))
     for id, row in pairs(d.spells) do R.Print("  spell %d: aura secret %s, secrecy %s", id, tostring(row.secret), tostring(row.secrecy)) end
-    R.Print("  last list error: %s", tostring(N.lastError))
+    R.Print("  last list error: %s; last identified aura: %s", tostring(N.lastError),
+        N.lastSpell and (tostring(N.lastSpell.id) .. " " .. tostring(N.lastSpell.name)) or "none")
     R.Print("  scans %d, found %d, blind %d, timer refused %d, count refused %d", d.scans, d.found, d.blind, d.timerRefused, d.countRefused)
 end
 

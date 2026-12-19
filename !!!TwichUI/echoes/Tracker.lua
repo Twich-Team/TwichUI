@@ -432,7 +432,7 @@ function T.Probe()
                     local match, rec = Read(a)
                     if match then
                         n = n + 1
-                        P("  %s (%s): YOUR prayer, charges %s, duration %s, ends %s", unit, tostring(UnitName(unit)), tostring(rec and rec.charges), tostring(rec and rec.duration), tostring(rec and rec.expiresAt))
+                        P("  %s (%s): YOUR prayer [spell %s %s], charges %s, duration %s, ends %s", unit, tostring(UnitName(unit)), tostring(Plain(a.spellId) and a.spellId), tostring(Plain(a.name) and a.name), tostring(rec and rec.charges), tostring(rec and rec.duration), tostring(rec and rec.expiresAt))
                     end
                 end
             end
