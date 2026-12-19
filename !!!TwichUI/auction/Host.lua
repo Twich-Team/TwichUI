@@ -291,9 +291,21 @@ local function Watch()
     if Combat() then WatchRestore("combat"); return end
     if not Available() then WatchRestore("interaction-ended"); return end
     if AuctionHouseFrame ~= l.frame or not l.frame:IsVisible() then WatchRestore("native-hidden"); return end
-    if (not l.integrated and not control:IsVisible()) or Conflict() or Busy(l.frame, l.integrated) or Focused(l.frame)
+    local other = (not l.integrated and not control:IsVisible()) or Conflict() or Busy(l.frame, l.integrated) or Focused(l.frame)
         or l.frame:GetParent() ~= l.parent or l.frame:GetScale() ~= l.scale
-        or l.frame:IsClampedToScreen() or not SamePoints(l.frame, l.parked) or not Offscreen(l.frame) then
+    local function Drifted() return l.frame:IsClampedToScreen() or not SamePoints(l.frame, l.parked) or not Offscreen(l.frame) end
+    if DressUpFrame and DressUpFrame:IsShown() then l.panelUntil = GetTime() + 1.5 end
+    if not other and l.integrated and (l.panelUntil or 0) > GetTime() and Drifted() then
+        -- Opening or closing another UI panel (the Dressing Room from a
+        -- Ctrl-click) makes Blizzard's panel manager re-lay-out the parked
+        -- native frame. While that is the known cause it is geometry only:
+        -- park it again instead of dropping our window. Anything else that
+        -- moves the frame is still treated as foreign.
+        l.frame:SetClampedToScreen(false)
+        l.frame:ClearAllPoints()
+        l.frame:SetPoint(unpack(l.parked[1]))
+    end
+    if other or Drifted() then
         WatchRestore("external-change"); return
     end
     if l.integrated then
@@ -527,6 +539,8 @@ end
 R:OnInit(H.ApplyDebug)
 if R.Profiles and R.Profiles.OnApply then R.Profiles.OnApply("views", "auction-debug", H.ApplyDebug) end
 
+-- Called just before our own UI opens a Blizzard panel (e.g. Dressing Room).
+function H.PanelGrace() if lease and lease.integrated then lease.panelUntil = GetTime() + 1.5 end end
 function H.IsCurrent(id) return enabled and visiting and visit == id and Available() end
 function H.ToBlizzard() return H.Restore("player-switch") end
 
@@ -547,7 +561,7 @@ Failed = function(why)
     if state == "recovery" then CancelPending(); StopTimer()
     else restored = H.Restore(why or "replacement-failed") end
     if first then
-        R.Print(NativeStatus() and "TwichUI Auction House couldn't open. Blizzard's Auction House is available."
+        R.Print(NativeStatus() and ("TwichUI Auction House couldn't open (" .. tostring(why or "replacement-failed") .. "). Blizzard's Auction House is available.")
             or "TwichUI Auction House couldn't open. Blizzard recovery is pending; use Restore Blizzard Auction House or /tui ahdebug off.")
     end
     return false, why or reason, restored

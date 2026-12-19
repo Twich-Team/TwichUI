@@ -14,7 +14,7 @@ client.TwichUIDB = { ui = { adventure = { trackerCompact = true, trackerScale = 
 local runs = { { id = "active-run", kills = { one = { t = 1 } } } }
 client.TwichUIAdventureDB = { runs = runs }
 
-assert(store.Get("trackerOpacity") == 40 and store.Get("trackerEmblem") and store.Get("trackerProgress"))
+assert(store.Get("trackerOpacity") == 60 and store.Get("trackerEmblem") and store.Get("trackerProgress"))
 assert(not store.Get("trackerHoverControls") and store.Get("statQuests"))
 assert(not store.Set("trackerOpacity", -1) and not store.Set("trackerOpacity", 101))
 assert(not store.Set("trackerOpacity", .4) and not store.Set("trackerOpacity", 0/0))
