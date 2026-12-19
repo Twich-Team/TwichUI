@@ -652,13 +652,13 @@ local function Build(p)
     UI.Tip(filters,"Category hierarchy","Uses the loaded Forever category tree and native filters. Before native category data is available, saved research offers broad item groups. Native categories become available after a normal auctioneer visit.")
     p.levelInputs={}
     for i,field in ipairs({"requiredLevel","itemLevel"}) do
-        local x0=(i-1)*200
+        local x0=(i-1)*206
         local label=A.Text(p,field=="requiredLevel" and "Required level" or "Item level",11,12,-1,-12,UI.K.textDim)
         label:ClearAllPoints();label:SetPoint("TOPLEFT",x0,-53)
         for j,prefix in ipairs({"min","max"}) do
             local key=prefix..field
-            local box=UI.L.EditBox(p,60,28);UI.CL.Dress(box,"field")
-            box:SetPoint("TOPLEFT",x0+80+(j-1)*66,-44);box:SetMaxLetters(6);box:SetNumeric(true)
+            local box=UI.L.EditBox(p,56,28);UI.CL.Dress(box,"field")
+            box:SetPoint("TOPLEFT",x0+74+(j-1)*62,-44);box:SetMaxLetters(6);box:SetNumeric(true)
             p.levelInputs[key]=box
             UI.Tip(box,"Level filters (minimum / maximum)","Blank bounds allow any level. Unknown levels are excluded when a bound is set. Item level filters and level sorting apply to loaded live results; use More results for partial searches.")
             box:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)

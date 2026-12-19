@@ -113,7 +113,7 @@ local function step(ms)
         local ok,value=coroutine.resume(current.co);resumes=resumes+1
         if not ok then failure=true;failureReason=value;break end
         if coroutine.status(current.co)=='dead' then
-            active=value;B.loadedAt=time and time() or nil;cache,order={},{};job=nil;state,lastError='ready',nil;complete=true;break
+            active=value;cache,order={},{};job=nil;state,lastError='ready',nil;complete=true;B.loadedAt=time and time() or nil;break
         end
     until resumes>=limit or clock()-start>=budget
     stats.resumes=stats.resumes+resumes;stats.largest_resumes=math.max(stats.largest_resumes,resumes)
