@@ -344,6 +344,7 @@ local function MakeRow(parent)
     r:Follow(r.mark)
     local setHot=r.SetHot
     r.SetHot=function(self,on) setHot(self,on);self.mark:Refresh() end
+    r:HookScript("OnHide",function(self) self.mark:Rest();self.mark.identity=nil end)
     r:RegisterForClicks("LeftButtonUp","RightButtonUp")
     r:SetScript("OnClick", function(self,button)
         local row=self.data
@@ -428,7 +429,7 @@ local function MakeRow(parent)
             local text,box=self.name:GetStringWidth() or 0,self.name:GetWidth() or 0
             if box>1 then text=math.min(text,box) end
             self.mark:ClearAllPoints();self.mark:SetPoint("LEFT",self.name,"LEFT",math.floor(text)+10,0)
-            self.mark:SetSaved(W.AuctionLists.InAny(data.item,V.SaveSuffix(data),V.SaveExact(data)))
+            self.mark:SetSaved(W.AuctionLists.InAny(data.item,V.SaveSuffix(data),V.SaveExact(data)),Key(data))
         end
         self.qty:SetText(data.qty and tostring(data.qty) or "—")
         self.unit:SetText(Money(data.unit)); self.total:SetText(data.source=="live" and

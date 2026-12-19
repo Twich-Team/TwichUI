@@ -13,33 +13,62 @@ local ART = { [false] = R.PATH .. [[media\auction\list-bookmark-unsaved-small]],
 function A.Bookmark(parent, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(32, 36)
-    UI.Hover(b, 6)
+    -- No button chrome (no bevel, wash or border): only the art is drawn. Hover animates the texture alone.
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(26, 26); b.icon:SetPoint("CENTER", 0, 0)
-    -- Saved items always show the filled bookmark. The hollow outline appears while the row (or the bookmark itself)
-    -- is hot or this bookmark's menu is open; the button and its art keep their size, so nothing moves.
+    b.lift = b:CreateTexture(nil, "OVERLAY"); b.lift:SetSize(26, 26); b.lift:SetPoint("CENTER", 0, 0)
+    b.lift:SetBlendMode("ADD"); b.lift:SetAlpha(0)
+    b.hovered = false
+    local function Apply(v)   -- v 0..1: 100% to 112%, a slight brightening of the same shape
+        local side = 26 * (1 + 0.12 * v)
+        b.icon:SetSize(side, side); b.lift:SetSize(side, side)
+        b.lift:SetAlpha(0.22 * v)
+        b.scale = 1 + 0.12 * v
+    end
+    local M = UI.L.Motion
+    b.fade = M and M.Fader(Apply, 0) or nil
+    b.motion = 0
+    local function Go(v)
+        b.motion = v
+        if b.fade then b.fade:To(v, 0.1) else Apply(v) end
+    end
+    function b:Rest()   -- instantly back to rest (a recycled or hidden row never carries scale or brightness along)
+        b.motion = 0
+        if b.fade then b.fade:Set(0) else Apply(0) end
+    end
+    -- Outline visibility: saved is always shown; hollow only on row or bookmark hover or while its menu is open.
     function b:Refresh()
         local menu = A.SaveMenu and A.SaveMenu()
         local open = menu and menu:IsShown() and menu.anchor == self
         local show = self.saved or self.hovered or parent.hovered or open
         self.visible = show and true or false
         self.icon:SetAlpha(show and 1 or 0)
+        self.lift:SetShown(show)
     end
-    function b:SetSaved(saved)
+    function b:SetSaved(saved, identity)
         saved = saved and true or false
         self.saved = saved
-        self.art = ART[saved]; self.icon:SetTexture(self.art)
+        self.art = ART[saved]; self.icon:SetTexture(self.art); self.lift:SetTexture(self.art)
+        if identity ~= self.identity then   -- another item now owns this recycled button
+            self.identity = identity
+            self.hovered = self.IsMouseOver and self:IsMouseOver() or false
+            if self.hovered then if self.fade then self.fade:Set(1) end Apply(1); self.motion = 1 else self:Rest() end
+        end
         self:Refresh()
     end
-    local setHot = b.SetHot
-    b.SetHot = function(self, on) setHot(self, on); self:Refresh() end
+    b:SetScript("OnEnter", function(self)
+        self.hovered = true; Go(1); self:Refresh()
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.saved and "Manage lists" or "Save to list"); GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.hovered = false; Go(0); self:Refresh()
+        R.Interact.HideTip(self)
+    end)
+    b:SetScript("OnHide", function(self) self.hovered = false; self:Rest(); self.identity = nil end)
     b:RegisterForClicks("LeftButtonUp")
     b:SetScript("OnClick", function(self) if onClick then onClick(self) end end)
-    b.TipEnter = function(self)
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(self.saved and "Manage lists" or "Save to list"); GameTooltip:Show()
-    end
-    b.TipLeave = function(self) R.Interact.HideTip(self) end
     b:SetSaved(false)
     return b
 end

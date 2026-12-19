@@ -73,6 +73,13 @@ do
     Check(row.mark.visible,"saved bookmark always visible");Check(not fresh.mark.visible,"unsaved outline hidden at rest")
     fresh:SetHot(true);Check(fresh.mark.visible,"outline shows on row hover");fresh:SetHot(false);Check(not fresh.mark.visible)
     local w0,h0=fresh.mark:GetWidth(),fresh.mark:GetHeight();fresh:SetHot(true);Same(fresh.mark:GetWidth(),w0,"no size change on hover");fresh:SetHot(false)
+    -- Direct hover animates only the art (target 112%); the hit area never changes; rapid enter/leave is safe; a recycled
+    -- or hidden row starts at rest.
+    local mk=fresh.mark;mk:GetScript("OnEnter")(mk);Same(mk.motion,1);Check(mk.visible)
+    mk:GetScript("OnLeave")(mk);Same(mk.motion,0);mk:GetScript("OnEnter")(mk);mk:GetScript("OnLeave")(mk);mk:GetScript("OnEnter")(mk);Same(mk.motion,1)
+    Same(mk:GetWidth(),w0,"hit area stays put while the art scales")
+    local item=fresh.data;fresh:fill(row.data);Same(mk.motion,0,"recycling to another item resets the animation");Check(mk.saved==true)
+    mk:GetScript("OnEnter")(mk);mk:GetScript("OnHide")(mk);Same(mk.motion,0,"hiding resets it");fresh:fill(item);Check(not mk.saved);mk:GetScript("OnLeave")(mk)
     A.OpenSaveMenu(fresh.mark,fresh.data.item,0,function() end);Check(fresh.mark.visible,"outline stays while its menu is open")
     A.CloseSaveMenu();Check(not fresh.mark.visible,"and hides again when the menu closes")
     A.CloseSaveMenu()
