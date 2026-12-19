@@ -329,7 +329,7 @@ local function MakeRow(parent)
     r.qty = UI.Text(r, 13, UI.K.text); r.qty:SetWidth(42); r.qty:SetJustifyH("RIGHT"); r.qty:SetPoint("RIGHT", -222, 6)
     r.unit = UI.Text(r, 13, UI.K.text); r.unit:SetWidth(100); r.unit:SetJustifyH("RIGHT"); r.unit:SetPoint("RIGHT", -116, 6)
     r.extra={}
-    for i=1,2 do r.extra[i]=UI.Text(r,13,UI.K.text);r.extra[i]:SetWidth(COL_W-8);r.extra[i]:SetJustifyH("RIGHT") end
+    for i=1,2 do r.extra[i]=UI.Text(r,13,UI.K.text);r.extra[i]:SetWidth(COL_W-8);r.extra[i]:SetJustifyH("CENTER") end
     r.total = UI.Text(r, 13, UI.K.text); r.total:SetWidth(106); r.total:SetJustifyH("RIGHT"); r.total:SetPoint("RIGHT", -8, 6)
     r:RegisterForClicks("LeftButtonUp","RightButtonUp")
     r:SetScript("OnClick", function(self,button)
@@ -360,11 +360,18 @@ local function MakeRow(parent)
         local browse=data.source=="live" and data.liveKind=="browse"
         local shift=browse and 110 or 0
         self.total:SetShown(not browse)
-        self.qty:ClearAllPoints();self.qty:SetPoint("RIGHT",-222+shift,6)
-        self.unit:ClearAllPoints();self.unit:SetPoint("RIGHT",-116+shift,6)
+        self.qty:ClearAllPoints();self.unit:ClearAllPoints()
+        if browse then
+            self.qty:SetWidth(62);self.qty:SetJustifyH("CENTER");self.qty:SetPoint("RIGHT",-102,6)
+            self.unit:SetJustifyH("CENTER")
+        else
+            self.qty:SetWidth(42);self.qty:SetJustifyH("RIGHT");self.qty:SetPoint("RIGHT",-222,6)
+            self.unit:SetJustifyH("RIGHT")
+        end
+        self.unit:SetPoint("RIGHT",-116+shift,6)
         local cols=browse and page.extraCols or {}
         for i=1,2 do
-            local fs=self.extra[i]
+            local fs=self.extra[i];fs:SetJustifyH("CENTER")
             if cols[i] then
                 fs:ClearAllPoints();fs:SetPoint("RIGHT",-172-(#cols-i)*COL_W,6)
                 local v=ExtraValue(data,cols[i][2]);fs:SetText(v and tostring(v) or "—");fs:Show()
@@ -492,6 +499,7 @@ end
 -- re-orders the loaded results in place.
 local function SortBy(p,key)
     if p.sort==key then return end
+    p.scrollTopOnce=true
     local base=key:gsub("Desc$","")
     if A.Live() and base~="Name" and base~="Price" then
         p.sort=key;p.sortDrop:Refresh()
@@ -675,7 +683,7 @@ local function Build(p)
     p.back=UI.Button(tableCard,"‹ Back to search results",210,"secondary",function() Back(p) end,28)
     p.back:SetPoint("TOPLEFT",8,-8);p.back:Hide()
     p.extraHeads={}
-    for i=1,2 do p.extraHeads[i]=Head("",COL_W,-100);p.extraHeads[i]:Hide() end
+    for i=1,2 do p.extraHeads[i]=Head("",COL_W-8,-100);p.extraHeads[i]:SetJustifyH("CENTER");p.extraHeads[i]:Hide() end
     p.qtyHead=Head("Seen qty*",64,-246); p.unitHead=Head("Seen / item",100,-138); p.totalHead=Head("Est. value*",110,-28)
     p.headButtons={}
     for _,head in ipairs({itemHead,p.qtyHead,p.unitHead,p.extraHeads[1],p.extraHeads[2]}) do
@@ -799,8 +807,10 @@ local function PriceColumns(p, browse)
         else h:Hide() end
     end
     p.totalHead:ClearAllPoints();p.totalHead:SetPoint("TOPRIGHT",-28,-14-(p.headerOffset or 0))
-    p.qtyHead:ClearAllPoints();p.qtyHead:SetPoint("TOPRIGHT",-246+shift,-14-(p.headerOffset or 0))
+    p.qtyHead:ClearAllPoints();p.qtyHead:SetPoint("TOPRIGHT",browse and -126 or -246,-14-(p.headerOffset or 0))
+    p.qtyHead:SetWidth(browse and 62 or 64);p.qtyHead:SetJustifyH(browse and "CENTER" or "RIGHT")
     p.unitHead:ClearAllPoints();p.unitHead:SetPoint("TOPRIGHT",-138+shift,-14-(p.headerOffset or 0))
+    p.unitHead:SetJustifyH(browse and "CENTER" or "RIGHT")
 end
 local function ProjectLive(p)
     p.rows={}
@@ -904,7 +914,8 @@ local function Render(p)
             p.selected=selected
             p.list:SetData(p.rows,#snap.rows>0 and "No loaded auctions match these level filters." or snap.complete and "Live search completed: no auctions returned." or "No validated rows; this response is partial or unverified.")
             p.status:SetText(snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
-            Detail(p);A.Restore(p.list,view,Key)
+            Detail(p)
+            if p.scrollTopOnce then p.scrollTopOnce=nil;p.list:ScrollTop() else A.Restore(p.list,view,Key) end
         elseif snap and p.liveDirty then
             for _,row in ipairs(p.liveRows or {}) do if p.liveDirty[row.item] then row.info=LiveInfo(row) end end
             ProjectLive(p);p.list:SetData(p.rows);
