@@ -553,11 +553,17 @@ local function Build(p)
     p.rows = {}
     p.search = UI.Search(p, 300, 32, "Search saved items or item ID…")
     p.search:SetPoint("TOPLEFT", 0, 0); p.search:SetMaxLetters(200)
-    p.categoryDrop = A.Dropdown(p, 220, function() return p.categoryChoices or D.CATEGORIES end, function() return p.category end, function(v) Filter(p,"category",v) end)
+    p.categoryDrop = A.Dropdown(p, 220, function() return p.categoryChoices or D.CATEGORIES end, function() return p.category end, function(v) Filter(p,"category",v) end,{search=true,art=true,width=300})
     p.categoryDrop:SetPoint("LEFT",p.search,"RIGHT",10,0)
-    p.qualityDrop = A.Dropdown(p, 160, function() return D.QUALITIES end, function() return p.quality end, function(v) Filter(p,"quality",v) end)
+    p.qualityDrop = A.Dropdown(p, 160, function() return D.QUALITIES end, function() return p.quality end, function(v) Filter(p,"quality",v) end,{color=function(e)
+        local q=e[1]
+        if type(q)~="number" or q<0 then return end
+        local r,g,b
+        if C_Item and C_Item.GetItemQualityColor then r,g,b=C_Item.GetItemQualityColor(q) elseif GetItemQualityColor then r,g,b=GetItemQualityColor(q) end
+        return r,g,b
+    end})
     p.qualityDrop:SetPoint("LEFT",p.categoryDrop,"RIGHT",10,0)
-    p.sortDrop=A.Dropdown(p,146,function() return {{"Price","Lowest price"},{"PriceDesc","Highest price"},{"Name","Item name"},{"requiredLevel","Required level ↑"},{"requiredLevelDesc","Required level ↓"},{"itemLevel","Item level ↑"},{"itemLevelDesc","Item level ↓"}} end,
+    p.sortDrop=A.Dropdown(p,146,function() return {{"Price","Lowest price"},{"PriceDesc","Highest price"},{"Name","Item name"},{"requiredLevel","Required level: low to high"},{"requiredLevelDesc","Required level: high to low"},{"itemLevel","Item level: low to high"},{"itemLevelDesc","Item level: high to low"}} end,
         function() return p.sort end,function(v) SortBy(p,v) end)
     p.sortDrop:SetPoint("LEFT",p.qualityDrop,"RIGHT",10,0)
     p.submit = UI.Button(p,"Search Saved Data",164,"primary",function()
@@ -579,14 +585,17 @@ local function Build(p)
         if #tree==0 then
             for _,e in ipairs(D.CATEGORIES) do tree[#tree+1]={key=e[1],name=e[2],depth=0} end
         end
-        p.categoryTree=tree;p.categoryChoices={{"all","All Categories"}}
-        local function Choices(nodes,indent)
+        p.categoryTree=tree;p.categoryChoices={{"all","All Categories","npc:balance-scales",0}}
+        local function Choices(nodes,depth)
             for _,n in ipairs(nodes) do
-                if n.key~="all" then p.categoryChoices[#p.categoryChoices+1]={n.key,indent..n.name} end
-                Choices(n.children or {},indent.."  ")
+                if n.key~="all" then
+                    local ok,art=pcall(W.AuctionCategories.Art,n)
+                    p.categoryChoices[#p.categoryChoices+1]={n.key,n.name,ok and art or nil,depth}
+                end
+                Choices(n.children or {},depth+1)
             end
         end
-        Choices(tree,"")
+        Choices(tree,0)
     end
     SetTree(W.AuctionCategories.Tree())
     local Refresh
