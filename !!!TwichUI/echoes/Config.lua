@@ -17,6 +17,7 @@ C.DEFAULTS = {
     visibility = "always",      -- when the tracker shows: always, only in combat, or only out of combat
     hideIdle = false,           -- hide it while no Prayer of Mending is active (it stays up for the preview)
     debug = false,              -- extra lines: where each reading came from
+    theme = "plain",           -- art for the native slots: plain pips or the Dawnweaver ornament around the portrait
     slotDisplay = false,        -- the game's native aura slots instead (echoes/Slots.lua); experimental, opt-in
     nativeDisplay = false,      -- the plain combat-safe display by the player portrait (echoes/Native.lua); opt-in
     unlocked = false,           -- drag the tracker to move it
@@ -28,6 +29,10 @@ C.CHOICES = {
         { "always", "Always", "Shown whenever the feature is on." },
         { "combat", "Only in combat", "Hidden while you are out of combat." },
         { "outOfCombat", "Only out of combat", "Hidden while you are in combat." },
+    },
+    theme = {
+        { "plain", "Plain", "Plain boxes beside the portrait." },
+        { "dawnweaver", "Dawnweaver", "Ornamental border and lit crystals around a Priest's portrait. Replaces the Class Portrait Priest art while on." },
     },
     point = {
         { "CENTER", "Centre" }, { "TOP", "Top" }, { "BOTTOM", "Bottom" }, { "LEFT", "Left" }, { "RIGHT", "Right" },

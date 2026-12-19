@@ -54,6 +54,9 @@ K.Page({
         K.Under(K.Checkbox(Setting("slotDisplay", "Use the game's native aura slots (experimental)"),
             "Replaces the portrait display above with the game's own aura containers for you and your party. The game draws the icon, countdown and charges itself, so it can keep working in combat. /tui eof slots reports what it can."), main, On)
 
+        K.Under(K.Dropdown(Setting("theme", "Slot theme"), function() return C.CHOICES.theme end,
+            "Plain boxes, or the Dawnweaver ornament: a border around a Priest's portrait with five crystals the game lights to match your charges. Needs the native aura slots. Dawnweaver replaces the Class Portrait Priest art while on; switch back to Plain to get it back."), main, On)
+
         K.Header("Tracker", "A plain panel for checking the tracking. Use Unlock to move it, then drag.")
         K.Under(K.Dropdown(Setting("visibility", "Show"), function() return C.CHOICES.visibility end,
             "Always, only in combat, or only out of combat. The simulated preview always shows."), main, On)

@@ -22,7 +22,12 @@ local Plain = S.Plain
 local UNITS = { "player", "party1", "party2", "party3", "party4" }
 local SIZE = 30
 local PIPS, PIP = 5, 12   -- the most charges Prayer of Mending is known to carry (5 in this client)
-local holder, evf
+local holder, evf, art, mockGems
+local ART = "media\\echoes\\"
+-- Dawnweaver geometry (docs/evidence/echoes-dawnweaver/placement.json): pixels in the 1024 border texture, y down.
+local DW = { canvas = 1024, reg = { x = 432, y = 311, size = 452 }, gem = 98,
+    pips = { { 246, 376 }, { 250, 478 }, { 268, 576 }, { 304, 669 }, { 361, 744 } } }
+local function Dawn() return C.Get("theme") == "dawnweaver" end
 local slots = {}          -- unit -> { container, slot, label }
 local running = false
 X.log = {}                -- brief ring of what the slots reported: { t, event, combat, shown = {unit = state} }
@@ -40,6 +45,84 @@ local function Anchor()
     holder:SetPoint("LEFT", portrait, "RIGHT", 6, 0)   -- beside the portrait, not on it (unit frames draw over their own corners)
     holder:SetFrameLevel(math.min(65000, (portrait.GetFrameLevel and portrait:GetFrameLevel() or 0) + 40))
 end
+
+local function Portrait()
+    local CP = R.ClassPortraitDisplay
+    if CP and CP.Find then local _, p = CP.Find(); if p then return p end end
+end
+
+-- The Dawnweaver ornament: our own frame over the portrait, scaled from the portrait's size. Out of combat only.
+local sizeHooked
+local function Place()
+    if not art or (InCombatLockdown and InCombatLockdown()) then return end
+    local p = Portrait()
+    if not p then art:Hide(); return false end
+    local w = p:GetWidth()
+    if not (Plain(w) and type(w) == "number" and w > 0) then return false end
+    local s = w / DW.reg.size
+    art:SetScale(1)
+    art:ClearAllPoints()
+    art:SetSize(DW.canvas * s, DW.canvas * s)
+    art:SetPoint("TOPLEFT", p, "TOPLEFT", -DW.reg.x * s, DW.reg.y * s)
+    art:SetFrameStrata(p:GetFrameStrata())
+    art:SetFrameLevel(math.min(65000, p:GetFrameLevel() + 30))
+    for i, pt in ipairs(DW.pips) do
+        if mockGems and mockGems[i] then
+            mockGems[i]:SetSize(DW.gem * s, DW.gem * s)
+            mockGems[i]:ClearAllPoints()
+            mockGems[i]:SetPoint("CENTER", art, "TOPLEFT", pt[1] * s, -pt[2] * s)
+        end
+        for _, entry in pairs(slots) do
+            local g = entry.gems and entry.gems[i]
+            if g then
+                pcall(g.SetSize, g, DW.gem * s, DW.gem * s)
+                pcall(g.ClearAllPoints, g)
+                pcall(g.SetPoint, g, "CENTER", art, "TOPLEFT", pt[1] * s, -pt[2] * s)
+            end
+        end
+    end
+    if art.unknown then art.unknown:ClearAllPoints(); art.unknown:SetPoint("CENTER", p, "CENTER") end
+    if not sizeHooked and p.HookScript then
+        sizeHooked = true
+        p:HookScript("OnSizeChanged", function() if running then Place() end end)
+    end
+    return true
+end
+
+local function BuildArt()
+    if art then return end
+    art = CreateFrame("Frame", "TwichUIEchoesDawnweaver", UIParent)
+    art:EnableMouse(false)
+    local border = art:CreateTexture(nil, "ARTWORK")
+    border:SetAllPoints(art)
+    border:SetTexture(R.PATH .. ART .. "DawnweaverBorder")
+    art.border = border
+    art.unknown = art:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    art.unknown:SetText("?")
+    art.unknown:Hide()
+    mockGems = {}
+    for i = 1, 5 do
+        local g = art:CreateTexture(nil, "OVERLAY")
+        g:SetTexture(R.PATH .. ART .. "DawnweaverGemLit")
+        g:Hide()
+        mockGems[i] = g
+    end
+end
+
+-- Enable the slots of the chosen theme only (plain pips or Dawnweaver gems), and show or hide the ornament.
+local function ApplyTheme()
+    if InCombatLockdown and InCombatLockdown() then return end
+    local dawn = Dawn() and running
+    if dawn then BuildArt(); if Place() ~= false then art:Show() end elseif art then art:Hide() end
+    for _, entry in pairs(slots) do
+        for i = 1, PIPS do
+            if entry.pips and entry.pips[i] then pcall(entry.container.SetAuraSlotEnabled, entry.container, "pip" .. i, not dawn) end
+            if entry.gems and entry.gems[i] then pcall(entry.container.SetAuraSlotEnabled, entry.container, "gem" .. i, dawn) end
+        end
+    end
+    if art then art.unknown:SetShown(dawn and X.status ~= "ready") end
+end
+X.ApplyTheme = ApplyTheme
 
 local function NameOf(unit)
     local ok, n = pcall(UnitName, unit)
@@ -100,6 +183,25 @@ local function Build(unit)
         pip:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", (i - 1) * (PIP + 2), -16)
         entry.pips[i] = pip
     end
+    -- Dawnweaver gems: the same windowed bars, but the bar's texture is the lit crystal, placed in the border's sockets.
+    -- Disabled unless the theme is on. A dormant socket is painted into the border, so an empty gem draws nothing.
+    entry.gems = {}
+    for i = 1, PIPS do
+        local function InitGem(button)
+            button:SetSize(PIP, PIP)
+            local bar = CreateFrame("StatusBar", nil, button)
+            bar:SetAllPoints(button)
+            bar:SetStatusBarTexture(R.PATH .. ART .. "DawnweaverGemLit")
+            bar:SetStatusBarColor(1, 1, 1)
+            button:SetApplicationBar(bar, { minApplications = i - 1, maxApplications = i })
+        end
+        local gem = container:AddAuraSlot("gem" .. i, "HELPFUL|PLAYER", {
+            initializeFrame = InitGem,
+            candidateFilters = { includeSpellIDs = { [S.AURA_ID] = true } },
+        })
+        entry.gems[i] = gem
+        pcall(container.SetAuraSlotEnabled, container, "gem" .. i, false)
+    end
     return entry
 end
 
@@ -150,12 +252,13 @@ local function BuildAll()
         end
     end
     X.status, X.why = "ready", nil
+    ApplyTheme()
 end
 
 function X.Refresh()
     local want = E.Enabled() and E.Available() and C.Get("slotDisplay") == true
     if want == running then
-        if want and X.status ~= "ready" then BuildAll() elseif want and holder and not (InCombatLockdown and InCombatLockdown()) then Anchor() end
+        if want and X.status ~= "ready" then BuildAll() elseif want and holder and not (InCombatLockdown and InCombatLockdown()) then Anchor(); ApplyTheme() end
         return
     end
     running = want
@@ -185,11 +288,30 @@ function X.Refresh()
         if X.ticker then X.ticker:Cancel(); X.ticker = nil end
         if evf then evf:UnregisterAllEvents() end
         if holder then holder:Hide() end   -- the containers go with it; frames are kept for reuse
+        if art then art:Hide() end
         X.status = "off"
     end
 end
 
-C.Subscribe(function() X.Refresh() end)
+function X.OwnsPortrait() return running and Dawn() and X.status == "ready" end
+
+C.Subscribe(function()
+    X.Refresh()
+    ApplyTheme()
+    local CP = R.ClassPortraitDisplay
+    if CP and CP.Refresh then CP.Refresh() end
+end)
+
+-- Layout preview of the Dawnweaver ornament with N lit gems (made-up: proves placement only, not tracking).
+function X.PreviewDawn(n)
+    if InCombatLockdown and InCombatLockdown() then return false, "not in combat" end
+    BuildArt()
+    if n == nil then art:Hide(); return true end
+    if Place() == false then return false, "no portrait found" end
+    art:Show()
+    for i = 1, 5 do mockGems[i]:SetShown(i <= n) end
+    return true
+end
 
 function X.Diagnostics()
     local d = { running = running, status = X.status, why = X.why, units = {}, log = X.log }

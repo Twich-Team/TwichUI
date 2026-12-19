@@ -197,3 +197,16 @@ short log recorded on aura events, with the combat flag.
 
 Owner steps: enable slotDisplay, then (a) cast on yourself after combat starts, (b) recast, (c) let it bounce to a party
 member. For each, say what the portrait icon showed (icon, countdown, count, name under it) and paste `/tui eof slots log`.
+
+## Dawnweaver theme (opt-in art on the native slots)
+
+Setting `theme` = Dawnweaver (needs `slotDisplay`). Art pack and placement: `docs/evidence/echoes-dawnweaver/` (README,
+`placement.json`); runtime textures in `media/echoes/`. The border (five painted dormant sockets) sits on the portrait,
+scaled `s = portrait width / 452` as in the pack's placement math. Each lit crystal is a native StatusBar fed the aura's
+stack count over the window i-1..i (same mechanism as the plain pips), textured with `DawnweaverGemLit`, so the game lights
+the first N crystals and Lua never reads N. Inactive: border only, all sockets dormant. Not tracking (frames not built, or
+slots unsupported): a `?` in the portrait and no lit crystals, never a false zero. Plain theme is the default and the
+Class Portrait Priest art is untouched; Dawnweaver only stands that Priest art aside while it is on. The art is for the
+five-charge scale (5 is what this client reports). Bloom, spark and trail are not used yet: they would need a Lua-known
+event, and the native route has none for charge changes. `/tui eof dawn 0-5|off` shows a mock layout (proves placement,
+not tracking). Not yet verified in the client: texture loading, socket alignment at the live portrait size, ADD/NORMAL look.

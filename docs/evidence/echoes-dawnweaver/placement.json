@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "theme": "Echoes of Faith / Dawnweaver",
+  "coordinateConvention": "Pixel coordinates in the 1024x1024 padded runtime border texture; origin top-left, positive y downward. Centers for pips; top-left for portrait registration.",
+  "canvas": {"width": 1024, "height": 1024},
+  "portraitRegistration": {"x": 432, "y": 311, "width": 452, "height": 452},
+  "assets": {
+    "border": "Textures/DawnweaverBorder.tga",
+    "litGem": "Textures/DawnweaverGemLit.tga",
+    "bloom": "Textures/DawnweaverBloom.tga",
+    "spark": "Textures/DawnweaverSpark.tga",
+    "trail": "Textures/DawnweaverTrail.tga"
+  },
+  "pips": [
+    {"index": 1, "x": 246, "y": 376, "size": 98},
+    {"index": 2, "x": 250, "y": 478, "size": 98},
+    {"index": 3, "x": 268, "y": 576, "size": 98},
+    {"index": 4, "x": 304, "y": 669, "size": 98},
+    {"index": 5, "x": 361, "y": 744, "size": 98}
+  ],
+  "effects": {
+    "crestShimmer": {"x": 706, "y": 167, "width": 420, "height": 210, "alpha": 0.25},
+    "pipBloom": {"size": 140, "alpha": 0.18},
+    "pipSpark": {"size": 126, "alpha": 0.65}
+  }
+}

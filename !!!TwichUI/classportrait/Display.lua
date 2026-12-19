@@ -8,7 +8,12 @@ local hooked = setmetatable({}, { __mode = "k" })
 local events, retryGeneration = nil, 0
 local activeEvents = false
 local function Combat() return InCombatLockdown and InCombatLockdown() end
-local function Wanted() return C.Get("enabled") or preview end
+local function Wanted()
+    -- Echoes of Faith's Dawnweaver theme draws its own ornament on the Priest's portrait: stand aside while it is on.
+    local X = R.EchoesSlots
+    if class == "PRIEST" and X and X.OwnsPortrait and X.OwnsPortrait() then return false end
+    return C.Get("enabled") or preview
+end
 local function Plain(v) return not (issecretvalue and issecretvalue(v)) end
 local function Frame(f)
     return type(f) == "table" and type(f.GetObjectType) == "function"
