@@ -228,6 +228,12 @@ do
     lp.selected=b;A.Render();Check(not opened);lp.pick.rows[1]:GetScript("OnClick")(lp.pick.rows[1]);Check(not opened,"sidebar click never opens the picker")
     lp.selected=b;A.Render();lp.iconButton:GetScript("OnClick")(lp.iconButton);Check(opened,"header icon opens the picker");Same(opened.opts.selection.id,6948);opened.opts.OnClosed();opened=nil
     -- New List: optional icon, saved with the new list.
+    lp.naming="new";A.Render()
+    Check(lp.nameDialog:IsShown() and not lp.newButton:IsShown())
+    Check(lp.nameDialog.confirm.text:GetText()=="Create list" and lp.nameDialog.title:GetText()=="New list")
+    Check(lp.newIconButton:IsShown())
+    lp.nameBox:GetScript("OnEscapePressed")(lp.nameBox)
+    Check(lp.naming==nil and not lp.nameDialog:IsShown() and lp.newButton:IsShown())
     lp.naming="new";A.Render();Check(lp.newIconButton:IsShown())
     Check(V.ChooseIcon("new"));Same(opened.opts.selection,nil);Check(opened.opts.OnApply(art));opened.opts.OnClosed();opened=nil
     lp.nameBox:SetText("With icon");lp.nameBox:GetScript("OnEnterPressed")(lp.nameBox)

@@ -417,7 +417,11 @@ local function Naming(p, mode)
     local list = Selected()
     if mode == "rename" and not list then return end
     p.naming = mode
-    p.nameBox:SetText(mode == "rename" and list.name or ""); p.nameBox:Show(); p.nameBox:SetFocus()
+    p.nameBox:SetText(mode == "rename" and list.name or ""); p.nameDialog:Show(); p.nameBox:SetFocus()
+    A.Render()
+end
+local function CancelNaming(p)
+    p.naming = nil; p.newIcon = nil; p.nameBox:ClearFocus(); p.nameDialog:Hide()
     A.Render()
 end
 local function FinishNaming(p)
@@ -431,7 +435,7 @@ local function FinishNaming(p)
         local list = Selected()
         if list and not L.Rename(list.id, text) then A.Note("Enter a list name."); return end
     end
-    p.naming = nil; p.newIcon = nil; p.nameBox:Hide(); p.nameBox:ClearFocus()
+    p.naming = nil; p.newIcon = nil; p.nameBox:ClearFocus(); p.nameDialog:Hide()
     A.Render()
 end
 function V.Options(anchor)
@@ -501,17 +505,31 @@ local function Build(p)
     card:SetWidth(190); card:SetPoint("TOPLEFT", 0, 0); card:SetPoint("BOTTOMLEFT", 0, 0)
     p.newButton = UI.Button(card, "+ New List", 170, "primary", function() Naming(p, "new") end, 30)
     p.newButton:SetPoint("TOPLEFT", 10, -38)
-    p.nameBox = UI.Search(card, 100, 30, "List name…")
-    p.nameBox:SetPoint("TOPLEFT", 10, -38); p.nameBox:SetPoint("TOPRIGHT", -10, -38); p.nameBox:SetMaxLetters(L.NAME_MAX); p.nameBox:Hide()
+    -- Naming dialog: a clearly labelled card over the list pane (replaces the old search-style box).
+    local dlg = CreateFrame("Frame", nil, card); p.nameDialog = dlg
+    dlg:SetPoint("TOPLEFT", 6, -34); dlg:SetPoint("TOPRIGHT", -6, -34); dlg:SetHeight(176)
+    dlg:SetFrameLevel(card:GetFrameLevel() + 20); dlg:EnableMouse(true)
+    UI.Panel(dlg, "espresso")
+    dlg.title = UI.Text(dlg, 13, UI.K.text); dlg.title:SetPoint("TOPLEFT", 10, -10)
+    dlg.nameLabel = UI.Text(dlg, 11, UI.K.textDim); dlg.nameLabel:SetPoint("TOPLEFT", 10, -32); dlg.nameLabel:SetText("List name")
+    p.nameBox = UI.L.EditBox(dlg, 100, 28); UI.CL.Dress(p.nameBox, "field")
+    p.nameBox:SetPoint("TOPLEFT", 10, -48); p.nameBox:SetPoint("TOPRIGHT", -10, -48); p.nameBox:SetMaxLetters(L.NAME_MAX)
+    p.nameBox.hint = UI.Text(p.nameBox, 11, UI.K.textDim); p.nameBox.hint:SetPoint("LEFT", p.nameBox, "LEFT", 8, 0); p.nameBox.hint:SetText("e.g. Raid consumables")
     p.nameBox:SetScript("OnEnterPressed", function() FinishNaming(p) end)
-    p.nameBox:SetScript("OnEscapePressed", function(self) p.naming = nil; p.newIcon = nil; self:Hide(); self:ClearFocus(); A.Render() end)
-    -- New List: an optional icon preview beside the name; click it to choose one.
-    p.newIconButton = CreateFrame("Button", nil, card); p.newIconButton:SetSize(28, 28); p.newIconButton:SetPoint("TOPLEFT", 10, -39)
+    p.nameBox:SetScript("OnEscapePressed", function() CancelNaming(p) end)
+    p.nameBox:HookScript("OnTextChanged", function(self) self.hint:SetShown(self:GetText() == "") end)
+    -- New List only: optional icon preview plus an explicit "Choose icon" button.
+    dlg.iconLabel = UI.Text(dlg, 11, UI.K.textDim); dlg.iconLabel:SetPoint("TOPLEFT", 10, -84); dlg.iconLabel:SetText("Icon (optional)")
+    p.newIconButton = CreateFrame("Button", nil, dlg); p.newIconButton:SetSize(32, 32); p.newIconButton:SetPoint("TOPLEFT", 10, -100)
     p.newIconButton.tex = p.newIconButton:CreateTexture(nil, "ARTWORK"); p.newIconButton.tex:SetPoint("CENTER")
     p.newIconButton:SetScript("OnClick", function() V.ChooseIcon("new") end)
     UI.Tip(p.newIconButton, "Icon (optional)", "Choose an icon for this list. You can change it later from Options.")
-    p.newIconButton:Hide()
-    p.nameBox:HookScript("OnTextChanged", function(self) self.hint:SetShown(self:GetText() == "" and not self:HasFocus()) end)
+    dlg.iconPick = UI.Button(dlg, "Choose icon…", 110, "secondary", function() V.ChooseIcon("new") end, 26)
+    dlg.iconPick:SetPoint("LEFT", p.newIconButton, "RIGHT", 8, 0)
+    dlg.confirm = UI.Button(dlg, "Create list", 100, "primary", function() FinishNaming(p) end, 28)
+    dlg.cancel = UI.Button(dlg, "Cancel", 62, "secondary", function() CancelNaming(p) end, 28)
+    dlg.cancel:SetPoint("BOTTOMRIGHT", -10, 10); dlg.confirm:SetPoint("RIGHT", dlg.cancel, "LEFT", -6, 0)
+    dlg:Hide()
     p.pick = UI.List(card, 46, ListRow, 360, false, true)
     p.pick.box:SetPoint("TOPLEFT", 6, -78); p.pick.box:SetPoint("BOTTOMRIGHT", -6, 8)
 
@@ -609,11 +627,14 @@ local function Render(p)
     for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED" }) do p.events:RegisterEvent(ev) end
     if p.queue then Step(p) end
     p.pick:SetData(lists)
-    p.nameBox:SetShown(p.naming ~= nil); p.newButton:SetShown(p.naming == nil)
-    p.nameBox:ClearAllPoints()
-    p.nameBox:SetPoint("TOPLEFT", p.naming == "new" and 44 or 10, -38); p.nameBox:SetPoint("TOPRIGHT", -10, -38)
-    p.newIconButton:SetShown(p.naming == "new")
-    if p.naming == "new" then DrawIcon(p.newIconButton.tex, p.newIcon, 24) end
+    local dlg, isNew = p.nameDialog, p.naming == "new"
+    dlg:SetShown(p.naming ~= nil); p.newButton:SetShown(p.naming == nil)
+    dlg:SetHeight(isNew and 176 or 106)
+    dlg.title:SetText(isNew and "New list" or "Rename list")
+    dlg.confirm.text:SetText(isNew and "Create list" or "Save")
+    dlg.iconLabel:SetShown(isNew); dlg.iconPick:SetShown(isNew); p.newIconButton:SetShown(isNew)
+    p.nameBox.hint:SetShown(p.nameBox:GetText() == "")
+    if isNew then DrawIcon(p.newIconButton.tex, p.newIcon, 28) end
     local list = Selected()
     local items = list and L.Items(list.id) or {}
     local live = A.Live() and W.AuctionReads.Available()
@@ -662,7 +683,7 @@ end
 local function Release(p)
     p.queue = nil; p.naming = nil; p.newIcon = nil
     if p.events then p.events:UnregisterAllEvents() end
-    if p.nameBox then p.nameBox:Hide() end
+    if p.nameDialog then p.nameDialog:Hide() end
     if A.CloseSaveMenu then A.CloseSaveMenu() end
     if goals then goals:Hide() end
     V.CloseIcon()
