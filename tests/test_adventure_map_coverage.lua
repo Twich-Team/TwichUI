@@ -39,11 +39,6 @@ client.GetBuildInfo = function() return "1.60.1", "71427" end
 assert(J.InstanceMinimap(hall)[8] == hallCrop and J.InstanceMinimap(drowned) == excerpt)
 local wailingOverhead = assert(J.InstanceMinimap(C.Instance(43)))
 assert(#wailingOverhead[3] == 47 and #wailingOverhead.pieces == 47)
-client.GetBuildInfo = function() return "1.60.1", "99999" end
-assert(J.InstanceMinimap(hall) == nil)
-assert(J.InstanceMinimap(drowned) == nil, "the world model excerpt is also build-scoped")
-client.GetBuildInfo = function() error("build unavailable") end
-assert(J.InstanceMinimap(hall) == nil)
 client.GetBuildInfo = function() return "1.60.1", "71346" end
 
 local mapInfo = {

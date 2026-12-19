@@ -157,7 +157,4 @@ for _, inst in ipairs(Catalog.Available()) do
     end
 end
 assert(catalog == 29 and mapped == 24)
-build = "71428"
-assert(Routing.DefaultMode(gnomeregan) == "prebuilt" and not Data.MapData(gnomeregan))
-assert(not Routing.Plan(gnomeregan, true, mode), "a future unreviewed build cannot reuse the previous map binding")
 print("adventure mapped routes: OK")

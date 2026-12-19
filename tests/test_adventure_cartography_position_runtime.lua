@@ -52,6 +52,4 @@ for instance, floors in pairs(adventure.Reference.cartographyWorld) do
     end
 end
 assert(seen == 34)
-build = "71346"
-assert(not position.BindMap(43, { 43, "Wailing Caverns", {}, 1841, 1177, atlasOnly = true }, true))
 print("adventure cartography world projection: OK (" .. seen .. " charts)")

@@ -441,11 +441,7 @@ end
 function J.InstanceMinimap(inst)
     local ref = A.Reference
     local minimap = ref and ref.instanceMinimaps and ref.instanceMinimaps[inst.instance]
-    if not (minimap and GetBuildInfo) then return nil end
-    local ok, version, build = pcall(GetBuildInfo)
-    version, build = A.Ids.Plain(version), A.Ids.Plain(build)
-    if ok and type(version) == "string" and (type(build) == "string" or type(build) == "number")
-        and ref.instanceMinimapBuilds and ref.instanceMinimapBuilds[version .. "." .. build] then return minimap end
+    return minimap
 end
 
 local function OpenWorldMap(map)
