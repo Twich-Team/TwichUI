@@ -178,6 +178,8 @@ function Q.BrowseQuery(opt)
         local names={[0]="PoorQuality",[1]="CommonQuality",[2]="UncommonQuality",[3]="RareQuality",[4]="EpicQuality",[5]="LegendaryQuality"}
         local quality=names[opt.quality]
         if quality and filters[quality] then query.filters[#query.filters+1]=filters[quality] end
+        if opt.usable and filters.UsableOnly then query.filters[#query.filters+1]=filters.UsableOnly end
+        if opt.uncollected and filters.UncollectedOnly then query.filters[#query.filters+1]=filters.UncollectedOnly end
         if opt.exact and filters.ExactMatch then query.filters[#query.filters+1]=filters.ExactMatch end
     end
     if opt.category then

@@ -312,8 +312,11 @@ local function Build()
     root.heading:SetPoint("TOPLEFT", 174, -62); root.heading:SetPoint("RIGHT", -24, 0)
     root.sub = UI.Text(root, 14, K.textDim)
     root.sub:SetPoint("TOPLEFT", 175, -94); root.sub:SetPoint("RIGHT", -24, 0)
+    -- Page titles were removed to give the content the vertical space; the
+    -- strings stay set (hidden) for diagnostics and tests.
+    root.heading:Hide(); root.sub:Hide()
     root.content = CreateFrame("Frame", nil, root)
-    root.content:SetPoint("TOPLEFT", 172, -122); root.content:SetPoint("BOTTOMRIGHT", -20, 44)
+    root.content:SetPoint("TOPLEFT", 172, -62); root.content:SetPoint("BOTTOMRIGHT", -20, 44)
     root.failure = UI.Text(root, 16, K.bronzeText)
     root.failure:SetPoint("TOPLEFT", root.content, "TOPLEFT", 14, -14); root.failure:SetPoint("RIGHT", root.content, "RIGHT", -14, 0)
     root.failure:SetWordWrap(true); root.failure:Hide()

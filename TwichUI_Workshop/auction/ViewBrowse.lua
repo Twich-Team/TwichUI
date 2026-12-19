@@ -227,9 +227,19 @@ local function Filter(p, name, value)
     if A.Live() then
         p.liveMode=true;p.liveSnapshot=nil;p.inspecting=false;p.returnBrowse=nil;p.showBrowseCache=false
         if p.job and p.job.Cancel then p.job:Cancel();p.job=nil end
-        W.AuctionReads.Cancel("Filters changed; click Search to request fresh live results.")
+        W.AuctionReads.Cancel("Filters changed.")
         p.rows={};p.list:SetData({},"Filters changed. Click Search for fresh live results.")
         if p.categoryDrop then p.categoryDrop:Refresh();p.qualityDrop:Refresh();p.sortDrop:Refresh() end
+        if p.RefreshCategories then p.RefreshCategories() end
+        for key,button in pairs(p.categoryButtons or {}) do button:SetOn(key==p.category) end
+        for key,button in pairs(p.qualityButtons or {}) do button:SetOn(key==p.quality) end
+        if p.exactButton then p.exactButton:SetOn(p.exact) end
+        -- Category, quality, exact-name and sort changes search immediately;
+        -- level boxes still wait for Search so typing does not spam requests.
+        if name=="category" or name=="quality" or name=="exact" or name=="sort" or name=="usable" or name=="uncollected" then
+            if name=="sort" and p.sort:gsub("Desc$","")~="Name" and p.sort:gsub("Desc$","")~="Price" then A.Schedule();return end
+            SubmitLive(p);return
+        end
         A.Schedule();return
     end
     p.liveMode=false -- editing research never relabels stored rows as live
@@ -249,7 +259,7 @@ local function Filter(p, name, value)
     Start(p, true)
 end
 function V.Filter(name, value)
-    if page and ({category=true,quality=true,exact=true,auctionable=true,sort=true,minrequiredLevel=true,maxrequiredLevel=true,minitemLevel=true,maxitemLevel=true})[name] then Filter(page,name,value) end
+    if page and ({category=true,quality=true,exact=true,auctionable=true,usable=true,uncollected=true,sort=true,minrequiredLevel=true,maxrequiredLevel=true,minitemLevel=true,maxitemLevel=true})[name] then Filter(page,name,value) end
 end
 function V.Search(query)
     if not page then return end
@@ -264,7 +274,9 @@ function V.Select(item, key)
     local selected=key or item
     for _,row in ipairs(page.rows or {}) do
         if Key(row)==selected and page.liveMode and row.liveKind=="browse" then
-            AD.Request(item);Inspect(page,row);return
+            AD.Request(item)
+            if row.variants then A.Browse.OpenGroup(page,row.item) else Inspect(page,row) end
+            return
         end
     end
     page.selected=selected;AD.Request(item)
@@ -292,6 +304,22 @@ function A.OpenBrowse(item, qty, opt)
     A.Note("Find " .. tostring(qty or "the needed") .. " of this item at an auctioneer. This preview shows history; purchasing is unavailable.")
     return true
 end
+-- Blizzard shows extra browse columns by item class; mirror that.
+local GEAR={{"Req. level","req"},{"Item level","ilvl"}}
+local COLUMNS={[2]=GEAR,[4]=GEAR,[0]={{"Req. level","req"}},[1]={{"Slots","slots"}},
+    [9]={{"Skill","skill"}},[3]={{"Item level","ilvl"}},[8]={{"Item level","ilvl"}}}
+local COL_W=60
+local NO_COLUMNS={}
+local function ExtraColumns(p)
+    local node=p.nativeByID and p.nativeByID[p.category]
+    local f=node and node.filters and node.filters[1]
+    return f and COLUMNS[f.classID] or NO_COLUMNS
+end
+local function ExtraValue(row,kind)
+    if kind=="req" then return row.info.requiredLevel
+    elseif kind=="ilvl" then return row.info.itemLevel end
+    return A.Variants.Extra(row,kind)
+end
 local function MakeRow(parent)
     local r = CreateFrame("Button", nil, parent)
     UI.Hover(r)
@@ -300,11 +328,28 @@ local function MakeRow(parent)
     r.sub = A.Text(r, "Stored observation", 11, 50, -31, -12, UI.K.textDim)
     r.qty = UI.Text(r, 13, UI.K.text); r.qty:SetWidth(42); r.qty:SetJustifyH("RIGHT"); r.qty:SetPoint("RIGHT", -222, 6)
     r.unit = UI.Text(r, 13, UI.K.text); r.unit:SetWidth(100); r.unit:SetJustifyH("RIGHT"); r.unit:SetPoint("RIGHT", -116, 6)
+    r.extra={}
+    for i=1,2 do r.extra[i]=UI.Text(r,13,UI.K.text);r.extra[i]:SetWidth(COL_W-8);r.extra[i]:SetJustifyH("CENTER") end
     r.total = UI.Text(r, 13, UI.K.text); r.total:SetWidth(106); r.total:SetJustifyH("RIGHT"); r.total:SetPoint("RIGHT", -8, 6)
     r:RegisterForClicks("LeftButtonUp","RightButtonUp")
     r:SetScript("OnClick", function(self,button)
         local row=self.data
         if not row then return end
+        if button=="LeftButton" and IsModifiedClick and IsModifiedClick("DRESSUP") then
+            -- Ctrl-click previews the item on the character, like any other item.
+            local link=row.link
+            if not link and row.itemKey and C_AuctionHouse and C_AuctionHouse.GetItemKeySampleLink then
+                local ok,value=pcall(C_AuctionHouse.GetItemKeySampleLink,row.itemKey)
+                if ok and type(value)=="string" then link=value end
+            end
+            link=link or (row.info and row.info.link) or (row.item and GetItemInfo and select(2,GetItemInfo(row.item)))
+            if link then
+                local dress=DressUpItemLink or DressUpLink
+                if R.AuctionHost and R.AuctionHost.PanelGrace then R.AuctionHost.PanelGrace() end
+                if dress then pcall(dress,link) end
+            end
+            return
+        end
         if button=="RightButton" then
             R.Interact.HideTip(self)
             MenuUtil.CreateContextMenu(self,function(_,menu)
@@ -330,16 +375,45 @@ local function MakeRow(parent)
         local browse=data.source=="live" and data.liveKind=="browse"
         local shift=browse and 110 or 0
         self.total:SetShown(not browse)
-        self.qty:ClearAllPoints();self.qty:SetPoint("RIGHT",-222+shift,6)
-        self.unit:ClearAllPoints();self.unit:SetPoint("RIGHT",-116+shift,6)
-        self.name:ClearAllPoints();self.name:SetPoint("TOPLEFT",50,-10);self.name:SetPoint("RIGHT",-274+shift,0)
-        self.pic.tex:SetTexture(data.info.icon or UI.ICON_BLANK); self.name:SetText(data.info.name)
+        self.qty:ClearAllPoints();self.unit:ClearAllPoints()
+        if browse then
+            self.qty:SetWidth(62);self.qty:SetJustifyH("CENTER");self.qty:SetPoint("RIGHT",-102,6)
+            self.unit:SetJustifyH("CENTER")
+        else
+            self.qty:SetWidth(42);self.qty:SetJustifyH("RIGHT");self.qty:SetPoint("RIGHT",-222,6)
+            self.unit:SetJustifyH("RIGHT")
+        end
+        self.unit:SetPoint("RIGHT",-116+shift,6)
+        local cols=browse and page.extraCols or {}
+        for i=1,2 do
+            local fs=self.extra[i];fs:SetJustifyH("CENTER")
+            if cols[i] then
+                fs:ClearAllPoints();fs:SetPoint("RIGHT",-172-(#cols-i)*COL_W,6)
+                local v=ExtraValue(data,cols[i][2]);fs:SetText(v and tostring(v) or "—");fs:Show()
+            else fs:Hide() end
+        end
+        self.name:ClearAllPoints();self.name:SetPoint("LEFT",50,0);self.name:SetPoint("RIGHT",-286+shift-#cols*COL_W,0)
+        local title=data.info.name
+        local variantSub
+        if browse and data.variants then
+            title=title.." |cff9d9d9d("..data.variantCount.." variants)|r"
+        elseif browse and page.variantGroup then
+            self.name:ClearAllPoints();self.name:SetPoint("TOPLEFT",50,-10);self.name:SetPoint("RIGHT",-286+shift-#cols*COL_W,0)
+            local label,stats=A.Variants.Describe(data)
+            if label and label~=title then title=title.." "..label end
+            variantSub=stats or "Stats loading… hover for tooltip"
+        end
+        self.pic.tex:SetTexture(data.info.icon or UI.ICON_BLANK); self.name:SetText(title)
         UI.ItemQuality(self.name, data.info.quality)
         self.qty:SetText(data.qty and tostring(data.qty) or "—")
         self.unit:SetText(Money(data.unit)); self.total:SetText(data.source=="live" and
             (data.total and Money(data.total) or data.bid and ("Bid "..Money(data.bid)) or "—") or
             data.estimate and ("~" .. UI.Money(data.estimate)) or "—")
         self.sub:SetText((data.source=="live" and "Live experimental · " or "Stored · ") .. (data.info.category or "Metadata unavailable") .. " · Req " .. tostring(data.info.requiredLevel or "?") .. " · iLvl " .. tostring(data.info.itemLevel or "?") .. (data.source=="live" and (data.commodity and " · available at this price" or data.priceEach and " · price per item" or data.total and " · exact listing total" or data.bid and " · bid only" or " · grouped minimum") or data.at and (" · " .. UI.Ago(data.at)) or " · no saved price"))
+        if data.source=="live" then
+            self.sub:SetShown(variantSub~=nil)
+            if variantSub then self.sub:SetText(variantSub) end
+        else self.sub:Show() end
         self:SetSelected(not browse and page.selected == Key(data))
     end
     -- UI.Hover owns the mouse scripts. Attaching the tooltip through its
@@ -436,18 +510,62 @@ local function BuildDetail(p)
         self.body:SetHeight(664+extra)
     end
 end
+-- Header click: Name/Price sort on the server (new search); everything else
+-- re-orders the loaded results in place.
+local function SortBy(p,key)
+    if p.sort==key then return end
+    p.scrollTopOnce=true
+    local base=key:gsub("Desc$","")
+    if A.Live() and base~="Name" and base~="Price" then
+        p.sort=key;p.sortDrop:Refresh()
+        if p.liveMode and p.liveSnapshot then p.liveSnapshot=nil;A.Render() end
+        return
+    end
+    Filter(p,"sort",key)
+end
+local function HeadKey(p,head)
+    if not (A.Live() and p.liveMode and not p.inspecting) then return nil end
+    local kind=p.liveSnapshot and p.liveSnapshot.kind
+    if kind and kind~="browse" then return nil end
+    if head==p.itemHead then return "Name" elseif head==p.unitHead then return "Price" elseif head==p.qtyHead then return "qty" end
+    for i=1,2 do
+        local col=p.extraCols and p.extraCols[i]
+        if head==p.extraHeads[i] and col then
+            return ({req="requiredLevel",ilvl="itemLevel"})[col[2]] or col[2]
+        end
+    end
+end
+local function SyncHeads(p)
+    for head,btn in pairs(p.headButtons) do
+        local key=HeadKey(p,head)
+        btn.key=key;btn:SetShown(key~=nil and head:IsShown())
+        local text=(head:GetText() or ""):gsub(" \226\134[\145\147]$","")
+        if key then
+            local base=key
+            if p.sort==base then text=text.." ↑" elseif p.sort==base.."Desc" then text=text.." ↓" end
+        end
+        head:SetText(text)
+    end
+end
+V.SyncHeads=SyncHeads
 local function Build(p)
     page = p
     p.query,p.category,p.quality,p.metadata,p.token,p.sort = "","all",-1,0,0,"Price"
     p.rows = {}
     p.search = UI.Search(p, 300, 32, "Search saved items or item ID…")
     p.search:SetPoint("TOPLEFT", 0, 0); p.search:SetMaxLetters(200)
-    p.categoryDrop = A.Dropdown(p, 220, function() return p.categoryChoices or D.CATEGORIES end, function() return p.category end, function(v) Filter(p,"category",v) end)
+    p.categoryDrop = A.Dropdown(p, 220, function() return p.categoryChoices or D.CATEGORIES end, function() return p.category end, function(v) Filter(p,"category",v) end,{search=true,art=true,width=300})
     p.categoryDrop:SetPoint("LEFT",p.search,"RIGHT",10,0)
-    p.qualityDrop = A.Dropdown(p, 160, function() return D.QUALITIES end, function() return p.quality end, function(v) Filter(p,"quality",v) end)
+    p.qualityDrop = A.Dropdown(p, 160, function() return D.QUALITIES end, function() return p.quality end, function(v) Filter(p,"quality",v) end,{color=function(e)
+        local q=e[1]
+        if type(q)~="number" or q<0 then return end
+        local r,g,b
+        if C_Item and C_Item.GetItemQualityColor then r,g,b=C_Item.GetItemQualityColor(q) elseif GetItemQualityColor then r,g,b=GetItemQualityColor(q) end
+        return r,g,b
+    end})
     p.qualityDrop:SetPoint("LEFT",p.categoryDrop,"RIGHT",10,0)
-    p.sortDrop=A.Dropdown(p,146,function() return {{"Price","Lowest price"},{"PriceDesc","Highest price"},{"Name","Item name"},{"requiredLevel","Required level ↑"},{"requiredLevelDesc","Required level ↓"},{"itemLevel","Item level ↑"},{"itemLevelDesc","Item level ↓"}} end,
-        function() return p.sort end,function(v) Filter(p,"sort",v) end)
+    p.sortDrop=A.Dropdown(p,146,function() return {{"Price","Lowest price"},{"PriceDesc","Highest price"},{"Name","Item name"},{"requiredLevel","Required level: low to high"},{"requiredLevelDesc","Required level: high to low"},{"itemLevel","Item level: low to high"},{"itemLevelDesc","Item level: high to low"}} end,
+        function() return p.sort end,function(v) SortBy(p,v) end)
     p.sortDrop:SetPoint("LEFT",p.qualityDrop,"RIGHT",10,0)
     p.submit = UI.Button(p,"Search Saved Data",164,"primary",function()
         if A.Live() then SubmitLive(p) else V.Search(p.search:GetText()) end
@@ -468,14 +586,17 @@ local function Build(p)
         if #tree==0 then
             for _,e in ipairs(D.CATEGORIES) do tree[#tree+1]={key=e[1],name=e[2],depth=0} end
         end
-        p.categoryTree=tree;p.categoryChoices={{"all","All Categories"}}
-        local function Choices(nodes,indent)
+        p.categoryTree=tree;p.categoryChoices={{"all","All Categories","npc:balance-scales",0}}
+        local function Choices(nodes,depth)
             for _,n in ipairs(nodes) do
-                if n.key~="all" then p.categoryChoices[#p.categoryChoices+1]={n.key,indent..n.name} end
-                Choices(n.children or {},indent.."  ")
+                if n.key~="all" then
+                    local ok,art=pcall(W.AuctionCategories.Art,n)
+                    p.categoryChoices[#p.categoryChoices+1]={n.key,n.name,ok and art or nil,depth}
+                end
+                Choices(n.children or {},depth+1)
             end
         end
-        Choices(tree,"")
+        Choices(tree,0)
     end
     SetTree(W.AuctionCategories.Tree())
     local Refresh
@@ -511,7 +632,7 @@ local function Build(p)
         r.TipLeave=function(self) R.Interact.HideTip(self) end
         return r
     end
-    p.categoryList=UI.List(filters,42,CategoryRow,360,false)
+    p.categoryList=UI.List(filters,42,CategoryRow,360,false,true)
     p.categoryList.box:SetPoint("TOPLEFT",6,-36);p.categoryList.box:SetPoint("BOTTOMRIGHT",-6,190)
     Refresh=function()
         local rows={}
@@ -556,10 +677,17 @@ local function Build(p)
     p.exactButton:SetPoint("BOTTOMLEFT",12,146)
     p.tradeButton=UI.Segment(filters,"Tradeable types",194,function() Filter(p,"auctionable",not p.auctionable); p.tradeButton:SetOn(p.auctionable) end)
     p.tradeButton:SetPoint("BOTTOMLEFT",12,112)
+    p.usableButton=UI.Segment(filters,"Usable",95,function() Filter(p,"usable",not p.usable); p.usableButton:SetOn(p.usable==true) end)
+    p.usableButton:SetPoint("BOTTOMLEFT",12,112)
+    p.uncollectedButton=UI.Segment(filters,"Uncollected",95,function() Filter(p,"uncollected",not p.uncollected); p.uncollectedButton:SetOn(p.uncollected==true) end)
+    p.uncollectedButton:SetPoint("BOTTOMLEFT",111,112)
+    UI.Tip(p.usableButton,"Usable only","Only items your character can use.")
+    UI.Tip(p.uncollectedButton,"Uncollected only","Only appearances/toys/pets you have not collected yet.")
     UI.Tip(p.tradeButton,"Tradeable item types","Filters known unbound/BoE/BoU base types. This is not proof that an owned copy can currently be auctioned. Unknown binding metadata is excluded.")
     p.reset=UI.Button(filters,"Reset Filters",194,"secondary",function()
         for key,box in pairs(p.levelInputs) do p[key]=nil;box:SetText("") end
         p.category,p.quality,p.exact,p.auctionable,p.forceItem,p.sort="all",-1,false,false,nil,"Price"
+        p.usable,p.uncollected=nil,nil;p.usableButton:SetOn(false);p.uncollectedButton:SetOn(false)
         p.exactButton:SetOn(false); p.tradeButton:SetOn(false);p.categoryList:Layout()
         p.categoryDrop:Refresh(); p.qualityDrop:Refresh();p.sortDrop:Refresh()
         for key,b in pairs(p.categoryButtons) do b:SetOn(key=="all") end
@@ -578,8 +706,23 @@ local function Build(p)
     p.back:SetPoint("TOPLEFT",10,-8);p.back:Hide();p.itemHead=itemHead
     p.back=UI.Button(tableCard,"‹ Back to search results",210,"secondary",function() Back(p) end,28)
     p.back:SetPoint("TOPLEFT",8,-8);p.back:Hide()
+    p.extraHeads={}
+    for i=1,2 do p.extraHeads[i]=Head("",COL_W-8,-100);p.extraHeads[i]:SetJustifyH("CENTER");p.extraHeads[i]:Hide() end
     p.qtyHead=Head("Seen qty*",64,-246); p.unitHead=Head("Seen / item",100,-138); p.totalHead=Head("Est. value*",110,-28)
-    p.list=UI.List(tableCard,56,MakeRow,360,false)
+    p.headButtons={}
+    for _,head in ipairs({itemHead,p.qtyHead,p.unitHead,p.extraHeads[1],p.extraHeads[2]}) do
+        local b=CreateFrame("Button",nil,tableCard)
+        b:SetAllPoints(head);b:SetHeight(22);b:Hide()
+        b:SetScript("OnClick",function(self)
+            local key=self.key
+            if not key then return end
+            SortBy(p,p.sort==key and key.."Desc" or key)
+        end)
+        b:SetScript("OnEnter",function(self) head:SetTextColor(1,1,1) end)
+        b:SetScript("OnLeave",function(self) local c=UI.K.stone;head:SetTextColor(c[1],c[2],c[3]) end)
+        p.headButtons[head]=b
+    end
+    p.list=UI.List(tableCard,56,MakeRow,360,false,true)
     p.list.box:SetPoint("TOPLEFT",4,-36); p.list.box:SetPoint("BOTTOMRIGHT",-4,72)
     p.status=A.Text(tableCard,"",12,12,-1,-12,UI.K.textDim)
     p.status:ClearAllPoints(); p.status:SetPoint("BOTTOMLEFT",12,46); p.status:SetPoint("RIGHT",-12,0)
@@ -621,13 +764,13 @@ SubmitLive=function(p)
         end
     end
     local node=p.nativeByID and p.nativeByID[p.category]
-    local query,reason=W.AuctionReads.BrowseQuery({text=p.search:GetText(),category=node,quality=p.quality,exact=p.exact,
-        sort=p.sort=="Name" and "Name" or "Price",reverse=p.sort=="PriceDesc",
+    local query,reason=W.AuctionReads.BrowseQuery({text=p.search:GetText(),category=node,quality=p.quality,exact=p.exact,usable=p.usable,uncollected=p.uncollected,
+        sort=p.sort:find("^Name") and "Name" or "Price",reverse=p.sort=="PriceDesc" or p.sort=="NameDesc",
         minLevel=p.minrequiredLevel,maxLevel=p.maxrequiredLevel})
     if not query then A.Note(reason);return false end
     if p.job and p.job.Cancel then p.job:Cancel() end
     p.token=p.token+1;p.job=nil;p.rows={};p.liveMode=true;p.researchSaved=false;p.liveSnapshot=nil;p.detail.cached=nil;p.inspecting=false
-    p.returnBrowse=nil;p.showBrowseCache=false;p.liveRequested={}
+    p.returnBrowse=nil;p.showBrowseCache=false;p.liveRequested={};p.variantGroup=nil
     p.list:SetData({},"Waiting for a live search response…")
     local ok,why=W.AuctionReads.Begin("browse",query)
     if not ok then p.list:SetData({},why);A.Note(why) end
@@ -637,7 +780,7 @@ Inspect=function(p,row)
     if not row or not row.itemKey then return false end
     local previous=p.liveSnapshot
     if previous and previous.kind=="browse" then
-        p.returnBrowse={snapshot=previous,view=A.Capture(p.list,Key),text=p.search:GetText(),category=p.category,quality=p.quality,sort=p.sort,exact=p.exact}
+        p.returnBrowse={variantGroup=p.variantGroup,snapshot=previous,view=A.Capture(p.list,Key),text=p.search:GetText(),category=p.category,quality=p.quality,sort=p.sort,exact=p.exact}
     end
     local ok,why
     if A.Live() then ok,why=W.AuctionReads.Search(row.itemKey)
@@ -648,21 +791,33 @@ Inspect=function(p,row)
     p.list:SetData({},"Loading live listings…")
     A.Schedule();return true
 end
+function V.OpenGroup(p,item)
+    p.variantGroup=item;p.liveSnapshot=nil;p.selected=nil
+    p.detail.scroll:SetVerticalScroll(0);p.list:ScrollTop();A.Render()
+end
+function V.CloseGroup(p)
+    p.variantGroup=nil;p.liveSnapshot=nil;A.Render()
+end
 Back=function(p)
+    if not (p.inspecting and p.returnBrowse) and p.variantGroup then return V.CloseGroup(p) end
     local previous=p.returnBrowse
     if not previous then return end
+    p.variantGroup=previous.variantGroup
     p.showBrowseCache=true;p.liveMode=true;p.researchSaved=false;p.inspecting=false;p.liveSnapshot=nil;p.selected=nil
     p.search:SetText(previous.text);p.category,p.quality,p.sort,p.exact=previous.category,previous.quality,previous.sort,previous.exact
     p.categoryDrop:Refresh();p.qualityDrop:Refresh();p.sortDrop:Refresh();p.exactButton:SetOn(p.exact);p.categoryList:Layout()
     A.Render();A.Restore(p.list,previous.view,Key)
 end
 local function LayoutResults(p,details)
-    local offset=details and p.returnBrowse and 40 or 0
-    if p.detailsShown==details and p.headerOffset==offset then return end
-    p.detailsShown,p.headerOffset=details,offset
+    local offset=((details and p.returnBrowse) or p.variantGroup) and 40 or 0
+    local live=p.liveMode==true
+    if p.detailsShown==details and p.headerOffset==offset and p.footerLive==live then return end
+    p.detailsShown,p.headerOffset,p.footerLive=details,offset,live
+    -- Live mode keeps only a one-line footer: result count beside Refresh/More.
+    p.status:ClearAllPoints();p.status:SetPoint("BOTTOMLEFT",12,live and 14 or 46);p.status:SetPoint("RIGHT",live and -230 or -12,0)
     p.detail:SetShown(details);p.back:SetShown(offset>0)
     p.itemHead:ClearAllPoints();p.itemHead:SetPoint("TOPLEFT",14,-14-offset);p.itemHead:SetPoint("RIGHT",-280,0)
-    p.list.box:ClearAllPoints();p.list.box:SetPoint("TOPLEFT",4,-36-offset);p.list.box:SetPoint("BOTTOMRIGHT",-4,72)
+    p.list.box:ClearAllPoints();p.list.box:SetPoint("TOPLEFT",4,-36-offset);p.list.box:SetPoint("BOTTOMRIGHT",-4,live and 40 or 72)
     p.tableCard:ClearAllPoints()
     p.tableCard:SetPoint("TOPLEFT",p.filters,"TOPRIGHT",10,0)
     p.tableCard:SetPoint("BOTTOMRIGHT",details and -380 or 0,0)
@@ -671,9 +826,18 @@ end
 local function PriceColumns(p, browse)
     local shift=browse and 110 or 0
     p.totalHead:SetShown(not browse)
+    local cols=browse and p.extraCols or {}
+    for i=1,2 do
+        local h=p.extraHeads[i]
+        if cols[i] then
+            h:ClearAllPoints();h:SetPoint("TOPRIGHT",-196-(#cols-i)*COL_W,-14-(p.headerOffset or 0));h:SetText(cols[i][1]);h:Show()
+        else h:Hide() end
+    end
     p.totalHead:ClearAllPoints();p.totalHead:SetPoint("TOPRIGHT",-28,-14-(p.headerOffset or 0))
-    p.qtyHead:ClearAllPoints();p.qtyHead:SetPoint("TOPRIGHT",-246+shift,-14-(p.headerOffset or 0))
+    p.qtyHead:ClearAllPoints();p.qtyHead:SetPoint("TOPRIGHT",browse and -126 or -246,-14-(p.headerOffset or 0))
+    p.qtyHead:SetWidth(browse and 62 or 64);p.qtyHead:SetJustifyH(browse and "CENTER" or "RIGHT")
     p.unitHead:ClearAllPoints();p.unitHead:SetPoint("TOPRIGHT",-138+shift,-14-(p.headerOffset or 0))
+    p.unitHead:SetJustifyH(browse and "CENTER" or "RIGHT")
 end
 local function ProjectLive(p)
     p.rows={}
@@ -682,6 +846,34 @@ local function ProjectLive(p)
         if D.LevelMatches(row,opt) then p.rows[#p.rows+1]=row end
     end
     if p.sort:find("Level",1,true) then table.sort(p.rows,function(a,b) return D.Less(a,b,opt) end) end
+    if p.liveSnapshot and p.liveSnapshot.kind=="browse" then
+        if p.variantGroup then
+            local all=p.rows
+            p.rows=A.Variants.Members(all,p.variantGroup)
+            if #p.rows==0 then p.variantGroup=nil;p.rows=A.Variants.Group(all) end
+        else p.rows=A.Variants.Group(p.rows) end
+        local base=p.sort:gsub("Desc$","")
+        if base~="Name" then
+            local desc=p.sort~=base
+            local function Val(row)
+                if base=="Price" then return row.unit elseif base=="qty" then return row.qty
+                elseif base=="requiredLevel" then return row.info and row.info.requiredLevel
+                elseif base=="itemLevel" then return row.info and row.info.itemLevel
+                else return tonumber(A.Variants.Extra(row,base)) end
+            end
+            local idx={};for i,r in ipairs(p.rows) do idx[r]=i end
+            table.sort(p.rows,function(a,b)
+                local av,bv=Val(a),Val(b)
+                if av~=bv then
+                    if av==nil then return false end
+                    if bv==nil then return true end
+                    if desc then return av>bv end
+                    return av<bv
+                end
+                return idx[a]<idx[b]
+            end)
+        end
+    end
 end
 local function Render(p)
     -- Metadata events are needed in live mode too. Registration used to sit
@@ -710,7 +902,8 @@ local function Render(p)
     end
     p.submit.text:SetText(A.Live() and "Search" or "Search Saved Data")
     p.live.text:SetText(A.Live() and (p.inspecting and p.returnBrowse and "Back to search results" or "Search live auctions") or "Prepare live search")
-    p.tradeButton:SetEnabled(not A.Live())
+    p.tradeButton:SetEnabled(not A.Live());p.tradeButton:SetShown(not A.Live())
+    p.usableButton:SetShown(A.Live());p.uncollectedButton:SetShown(A.Live())
     p.more:SetShown(A.Live() and p.liveMode==true);p.refreshLive:SetShown(A.Live() and p.liveMode==true)
     local reads=W.AuctionReads
     if p.liveMode then
@@ -719,16 +912,19 @@ local function Render(p)
         if kind=="item" or kind=="commodity" then p.inspecting=true elseif kind=="browse" then p.inspecting=false end
         LayoutResults(p,p.inspecting==true)
         p.detail.inspect:Hide()
+        local newCols=(kind==nil or kind=="browse") and ExtraColumns(p) or NO_COLUMNS
+        if newCols~=p.extraCols then p.extraCols=newCols;for _,r in ipairs(p.list.rows) do if r.data then r:fill(r.data) end end end
         PriceColumns(p,kind==nil or kind=="browse")
         p.qtyHead:SetText("Available")
         p.totalHead:SetText(kind=="item" and "Buyout / bid" or "Value at price")
         p.unitHead:SetText((kind==nil or kind=="browse") and "Lowest price" or "Unit price")
-        p.scope:SetText(A.Live() and "Available quantities are not stacks. Item buyouts are per item.\nCommodity purchases require a separately reviewed quote." or "Explicit experimental response · read-only.\nGrouped minima are not exact listing totals.")
+        p.itemHead:SetText("Item")
+        p.scope:SetText("")
         p.more:SetEnabled(not p.showBrowseCache and reads.Pending()==0 and reads.Fresh() and reads.snapshot~=nil and not reads.snapshot.complete and #reads.snapshot.rows<reads.MAX)
         p.refreshLive:SetEnabled(reads.Pending()==0 and (p.showBrowseCache or reads.snapshot~=nil))
         local snap=display
         if snap and (snap.epoch~=reads.epoch or not reads.Available()) then snap=nil end
-        p.liveState:SetText("Live Auction House · experimental · " .. reads.state)
+        p.liveState:SetText("")
         if snap and snap~=p.liveSnapshot and (snap.kind=="browse" or snap.kind=="item" or snap.kind=="commodity") then
             local view=A.Capture(p.list,Key)
             p.liveSnapshot=snap;p.rows={};p.liveRows={};p.liveKnown={};p.liveDirty=nil;p.detail.cached=nil
@@ -745,7 +941,8 @@ local function Render(p)
             p.selected=selected
             p.list:SetData(p.rows,#snap.rows>0 and "No loaded auctions match these level filters." or snap.complete and "Live search completed: no auctions returned." or "No validated rows; this response is partial or unverified.")
             p.status:SetText(snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
-            Detail(p);A.Restore(p.list,view,Key)
+            Detail(p)
+            if p.scrollTopOnce then p.scrollTopOnce=nil;p.list:ScrollTop() else A.Restore(p.list,view,Key) end
         elseif snap and p.liveDirty then
             for _,row in ipairs(p.liveRows or {}) do if p.liveDirty[row.item] then row.info=LiveInfo(row) end end
             ProjectLive(p);p.list:SetData(p.rows);
@@ -758,13 +955,20 @@ local function Render(p)
             p.status:SetText(not reads.Fresh(snap) and "Last search results · refresh to check current availability"
                 or snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
             if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
+            local n=#p.rows
+            if p.variantGroup and not p.inspecting then p.status:SetText(n.." variants")
+            elseif p.inspecting then p.status:SetText(n.." listing"..(n==1 and "" or "s")..(snap.complete and "." or "+"))
+            else p.status:SetText(n.." result"..(n==1 and "" or "s")..(snap.complete and "." or "+")) end
+            if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
             Detail(p) -- freshness changes also update review controls without clearing rows
         end
+        SyncHeads(p)
         return
     end
     LayoutResults(p,true)
     p.detail.inspect:Hide()
-    PriceColumns(p,false)
+    p.extraCols=nil
+    PriceColumns(p,false);SyncHeads(p)
     p.qtyHead:SetText("Seen qty*");p.unitHead:SetText("Seen / item");p.totalHead:SetText("Est. value*")
     p.scope:SetText("*Aggregated quantity at the cheapest tier.\nStored history; no current auctions or exact stacks.")
     p.liveState:SetText("Saved Market Data · historical observations")
@@ -788,7 +992,7 @@ local function Release(p)
     p.state="canceled"
     if p.job and p.job.Cancel then p.job:Cancel() end
     p.catalog,p.known,p.dirty,p.refilter=nil,nil,nil,nil
-    p.returnBrowse,p.showBrowseCache=nil,nil
+    p.returnBrowse,p.showBrowseCache,p.variantGroup=nil,nil,nil
     p.liveRows=nil
     p.liveKnown,p.liveDirty,p.liveRequested=nil,nil,nil
     p.token=p.token+1; p.job,p.rows,p.market,p.stamp,p.pendingView=nil,nil,nil,nil,nil

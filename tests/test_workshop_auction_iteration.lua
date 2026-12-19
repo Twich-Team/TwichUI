@@ -124,7 +124,7 @@ do
     c.AuctionCategories={{name="Weapons",filters={{classID=2}}},{name="Token",flags={WOW_TOKEN_FLAG=true}},{name="Reagents",filters={{classID=5}}}}
     local categories=W.AuctionCategories.Tree();Same(#categories,2,"Forever omits WoW Token")
     Same(W.AuctionCategories.Art(categories[1]),"npc:sword-and-shield");Same(W.AuctionCategories.Art(categories[2]),"npc:reagent-pouch")
-    c.AuctionHouseFrame={SetSearchText=function() end};c.IsModifiedClick=function() return true end
+    c.AuctionHouseFrame={SetSearchText=function() end};c.IsModifiedClick=function(k) return k=="CHATLINK" end
     A.Render();p.search:SetFocus();local queries=s.Count("SendBrowseQuery")
     c.AuctionHouseFrame:SetSearchText("Peacebloom");Same(p.search:GetText(),"Peacebloom");Same(s.Count("SendBrowseQuery"),queries)
     p.search:ClearFocus();c.AuctionHouseFrame:SetSearchText("Ignored");Same(p.search:GetText(),"Peacebloom")
@@ -134,5 +134,48 @@ do
     Q.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=10});A.Render();Same(p.rows[1].unit,49999)
     local sent=s.Count("SendBrowseQuery");Press.Must(p.back);Same(p.rows[1].liveKind,"browse");Check(not p.detail:IsShown());Same(s.Count("SendBrowseQuery"),sent)
     Press.Must(p.refreshLive);Same(s.Count("SendBrowseQuery"),sent+1,"cached Browse refresh is not an item refresh")
+end
+-- Same-item variants collapse to one grouped row; opening it lists each variant
+-- and selecting one inspects only that item key. Back steps out one level.
+do
+    local c,W,s,Press=Setup();local A,Q=W.AuctionUI,W.AuctionReads;local p=A.Page("browse")
+    A.Go("browse");A.Render();Press.Must(p.submit)
+    s.browse={{itemKey={itemID=10,itemSuffix=1},totalQuantity=4,minPrice=900},{itemKey={itemID=10,itemSuffix=2},totalQuantity=2,minPrice=500},
+        {itemKey={itemID=11},totalQuantity=3,minPrice=700}}
+    Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+    Same(#p.rows,2,"two keys of item 10 collapse into one row");Same(p.rows[1].variantCount,2);Same(p.rows[1].qty,6);Same(p.rows[1].unit,500)
+    Check(p.rows[2].variants==nil,"single-key items stay plain")
+    local qb=p.headButtons[p.qtyHead];Check(qb:IsShown(),"qty header is sortable");qb:GetScript("OnClick")(qb);A.Render()
+    Same(p.sort,"qty");Same(p.rows[1].qty,3,"ascending by available");qb:GetScript("OnClick")(qb);A.Render()
+    Same(p.sort,"qtyDesc");Same(p.rows[1].qty,6,"descending by available");Check(p.qtyHead:GetText():find("↓",1,true),"arrow shown")
+    Press.Must(p.list.rows[1]);A.Render()
+    Same(#p.rows,2,"variants listed");Check(p.rows[1].variants==nil);Same(p.rows[1].qty,4,"variants keep the active column sort");Same(p.rows[1].itemKey.itemSuffix,1)
+    Check(p.back:IsShown(),"back visible on variants page");Same(s.Count("SearchItem") or 0,0,"no extra request to list variants")
+    Press.Must(p.back);A.Render();Same(#p.rows,2);Check(p.rows[1].variants~=nil,"back returns to grouped list");Check(not p.back:IsShown())
+    -- Ctrl-click previews the item instead of selecting it.
+    local dressed;c.DressUpItemLink=function(link) dressed=link end
+    c.IsModifiedClick=function(k) return k=="DRESSUP" end
+    c.C_AuctionHouse.GetItemKeySampleLink=function(k) return "item:"..k.itemID end
+    p.list.rows[2]:GetScript("OnClick")(p.list.rows[2],"LeftButton")
+    Same(dressed,"item:11","ctrl-click opens the dressing room preview");Check(not p.back:IsShown(),"ctrl-click does not select")
+end
+-- Every AH dropdown opens, fills every row (colour/art paths included) and selects.
+do
+    local c,W,s,Press=Setup();local A=W.AuctionUI;local p=A.Page("browse")
+    c.C_Item=c.C_Item or {};c.C_Item.GetItemQualityColor=function(q) return 0.1*q+0.1,0.5,0.9 end
+    for _,name in ipairs({"qualityDrop","categoryDrop","sortDrop"}) do
+        local b=p[name];b:GetScript("OnClick")(b,"LeftButton")
+        local pop=c.TwichUIAuctionDropdown or _G.TwichUIAuctionDropdown
+        Check(pop and pop:IsShown(),name.." popup opens");Check(#pop.list.data>=1,name.." lists entries")
+        for i,row in ipairs(pop.list.rows) do
+            if row:IsShown() and row.data then
+                Check(row.text.textColor and row.text.textColor[3]~=nil,name.." row "..i.." has a full text colour")
+            end
+        end
+        if name=="qualityDrop" then
+            local rare=pop.list.rows[5];Same(rare.text:GetText(),"Rare");Check(math.abs(rare.text.textColor[1]-0.4)<1e-6,"quality colour applied")
+        end
+        local first=pop.list.rows[1];first:GetScript("OnClick")(first,"LeftButton");Check(not pop:IsShown(),name.." closes on pick")
+    end
 end
 print("PASSED: Auction House iteration regressions "..count.." checks (synthetic only)")

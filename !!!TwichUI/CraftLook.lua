@@ -508,17 +508,18 @@ end
 
 -- Skin the existing slider geometry. The native bar retains its full hit and drag region. `motion` (optional) adds wheel easing
 -- (the settings window passes its own); `active` (optional) says when the painted rail applies.
-function CL.ScrollRail(scroll, active, motion)
+function CL.ScrollRail(scroll, active, motion, style)
     if scroll.materialRail then return scroll.materialRail.Fit end
     local bar = scroll.ScrollBar
     if type(bar) ~= "table" then return end
+    local slim = style == "slim" -- thin, quiet track for dense lists (Auction House)
     bar.scrollStep = 16
     if motion then motion(scroll, active) end
     local thumb = bar.ThumbTexture or (bar.GetThumbTexture and bar:GetThumbTexture())
     if not thumb then return end
     local Solid, pal = Look().Solid, Look().pal
     local railFrame = CreateFrame("Frame", nil, bar)
-    railFrame:SetWidth(9)
+    railFrame:SetWidth(slim and 5 or 9)
     railFrame:SetPoint("TOP", 0, -1)
     railFrame:SetPoint("BOTTOM", 0, 1)
     CL.Sheet(railFrame, "field", { layer = "BACKGROUND", corner = 2 })
@@ -533,7 +534,7 @@ function CL.ScrollRail(scroll, active, motion)
     face:SetVertexColor(0.78, 0.62, 0.40, 1)
     face:SetPoint("TOP", thumb, "TOP", 0, 0)
     face:SetPoint("BOTTOM", thumb, "BOTTOM", 0, 0)
-    face:SetWidth(7)
+    face:SetWidth(slim and 3 or 7)
     local bevel = Solid(thumbLayer, "OVERLAY", { 0.73, 0.64, 0.50 }, 0.44)
     bevel:SetWidth(1)
     bevel:SetPoint("TOPLEFT", face, "TOPLEFT")
@@ -548,7 +549,7 @@ function CL.ScrollRail(scroll, active, motion)
             end
             local art = CL.Sheet(arrow, "button", { layer = "BACKGROUND", corner = 4 })
             local function Paint()
-                local on = not active or active()
+                local on = (not active or active()) and not slim
                 art:SetShown(on)
                 if on then art:SetSkin(not arrow:IsEnabled() and "button-off" or arrow:IsMouseOver() and "button-hot" or "button") end
             end
@@ -557,14 +558,14 @@ function CL.ScrollRail(scroll, active, motion)
             arrow:HookScript("OnMouseUp", Paint)
             Paint()
             local chevron = Look().Chevron(arrow, arrow, "CENTER", 0, 0, i == 2, pal.bronzeText)
-            arrow:SetAlpha(.7)
+            arrow:SetAlpha(slim and .45 or .7)
             arrows[#arrows + 1] = { button = arrow, old = old, chevron = chevron, art = art }
         end
     end
     local dragging = false
     local function PaintThumb()
         local highlight = bar:IsMouseOver()
-        local light = dragging and 1 or highlight and .93 or .80
+        local light = dragging and 1 or highlight and .93 or (slim and .58 or .80)
         face:SetVertexColor(light, light * .80, light * .52, 1)
         bevel:SetAlpha(dragging and .95 or highlight and .75 or .50)
     end
@@ -591,7 +592,7 @@ function CL.ScrollRail(scroll, active, motion)
             arrow.button:SetAlpha(on and .7 or 1)
             for _, texture in ipairs(arrow.old) do texture:SetAlpha(on and 0 or 1) end
             for _, piece in ipairs(arrow.chevron) do piece:SetShown(on) end
-            arrow.art:SetShown(on)
+            arrow.art:SetShown(on and not slim)
         end
     end
     scroll.materialRail = rail
