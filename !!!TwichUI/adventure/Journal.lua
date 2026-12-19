@@ -753,6 +753,12 @@ RefreshRoute = function(inst)
     m.tankToggle:SetPoint("TOPLEFT", x, 0)
     m.tankToggle:SetShown(tankAvailable and true or false)
     m.tankToggle:SetText(tankShown and "Close Route" or "Preview Route")
+    -- Keep the right-hand button (Open atlas / Open world map) clear of the last left-hand button.
+    local rightEdge = m.tankToggle:IsShown() and (x + 138 + 8) or x
+    local routeWidth = math.max(96, math.min(156, m.fullWidth - rightEdge))
+    m.route:SetWidth(routeWidth)
+    m.route:ClearAllPoints()
+    m.route:SetPoint("TOPLEFT", m.fullWidth - routeWidth, 0)
 
     local width = (shown or tankShown) and m.fullWidth - routing.PANEL_WIDTH - 10 or m.fullWidth
     if m.empty:GetWidth() ~= width then
