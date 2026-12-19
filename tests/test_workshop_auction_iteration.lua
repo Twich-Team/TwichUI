@@ -150,6 +150,19 @@ do
     Same(p.sort,"qtyDesc");Same(p.rows[1].qty,6,"descending by available");Check(p.qtyHead:GetText():find("↓",1,true),"arrow shown")
     Press.Must(p.list.rows[1]);A.Render()
     Same(#p.rows,2,"variants listed");Check(p.rows[1].variants==nil);Same(p.rows[1].qty,4,"variants keep the active column sort");Same(p.rows[1].itemKey.itemSuffix,1)
+    -- Stat filter chips: a variant must have every toggled stat.
+    local VG=A.Variants
+    local fake={[1]={{key="Intellect",n=2},{key="Spell Damage",n=3}},[2]={{key="Stamina",n=1}}}
+    VG.Items=function(row) return fake[row.itemKey.itemSuffix] end
+    p.liveSnapshot=nil;A.Render()
+    Check(p.statStrip and p.statStrip:IsShown(),"stat chips shown on the variants page");Check(#p.statChips>=3,"a chip per stat")
+    local function Chip(label) for _,ch in ipairs(p.statChips) do if ch:IsShown() and ch.text:GetText():find(label,1,true) then return ch end end end
+    Chip("Intellect"):GetScript("OnClick")();Same(#p.rows,1,"one variant has Intellect");Same(p.rows[1].itemKey.itemSuffix,1)
+    Chip("Spell Damage"):GetScript("OnClick")();Same(#p.rows,1,"AND of two stats")
+    Chip("Stamina"):GetScript("OnClick")();Same(#p.rows,0,"no variant has all three")
+    Chip("Clear filters"):GetScript("OnClick")();Same(#p.rows,2,"cleared")
+    Check(VG.Simplify("+3 Holy Damage"):find("Holy Spell Damage",1,true),"school damage is spelled out as Spell Damage")
+    Check(VG.Simplify("+2 Intellect"):find("Intellect",1,true),"full stat names")
     Check(p.back:IsShown(),"back visible on variants page");Same(s.Count("SearchItem") or 0,0,"no extra request to list variants")
     Press.Must(p.back);A.Render();Same(#p.rows,2);Check(p.rows[1].variants~=nil,"back returns to grouped list");Check(not p.back:IsShown())
     -- Ctrl-click previews the item instead of selecting it.

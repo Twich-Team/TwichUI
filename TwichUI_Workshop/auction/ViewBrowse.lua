@@ -552,6 +552,7 @@ local function Build(p)
     page = p
     p.query,p.category,p.quality,p.metadata,p.token,p.sort = "","all",-1,0,0,"Price"
     p.rows = {}
+    p.statFilter={}
     p.search = UI.Search(p, 300, 32, "Search saved items or item ID…")
     p.search:SetPoint("TOPLEFT", 0, 0); p.search:SetMaxLetters(200)
     p.categoryDrop = A.Dropdown(p, 220, function() return p.categoryChoices or D.CATEGORIES end, function() return p.category end, function(v) Filter(p,"category",v) end,{search=true,art=true,width=300})
@@ -770,7 +771,7 @@ SubmitLive=function(p)
     if not query then A.Note(reason);return false end
     if p.job and p.job.Cancel then p.job:Cancel() end
     p.token=p.token+1;p.job=nil;p.rows={};p.liveMode=true;p.researchSaved=false;p.liveSnapshot=nil;p.detail.cached=nil;p.inspecting=false
-    p.returnBrowse=nil;p.showBrowseCache=false;p.liveRequested={};p.variantGroup=nil
+    p.returnBrowse=nil;p.showBrowseCache=false;p.liveRequested={};p.variantGroup=nil;p.statFilter={}
     p.list:SetData({},"Waiting for a live search response…")
     local ok,why=W.AuctionReads.Begin("browse",query)
     if not ok then p.list:SetData({},why);A.Note(why) end
@@ -792,11 +793,11 @@ Inspect=function(p,row)
     A.Schedule();return true
 end
 function V.OpenGroup(p,item)
-    p.variantGroup=item;p.liveSnapshot=nil;p.selected=nil
+    p.statFilter={};p.variantGroup=item;p.liveSnapshot=nil;p.selected=nil
     p.detail.scroll:SetVerticalScroll(0);p.list:ScrollTop();A.Render()
 end
 function V.CloseGroup(p)
-    p.variantGroup=nil;p.liveSnapshot=nil;A.Render()
+    p.statFilter={};p.variantGroup=nil;p.liveSnapshot=nil;A.Render()
 end
 Back=function(p)
     if not (p.inspecting and p.returnBrowse) and p.variantGroup then return V.CloseGroup(p) end
@@ -808,8 +809,61 @@ Back=function(p)
     p.categoryDrop:Refresh();p.qualityDrop:Refresh();p.sortDrop:Refresh();p.exactButton:SetOn(p.exact);p.categoryList:Layout()
     A.Render();A.Restore(p.list,previous.view,Key)
 end
+-- Stat filter chips on a variants page: toggle stats to narrow the variants
+-- (a variant must have every toggled stat). Chips wrap onto extra rows.
+local CHIP_H=30
+local function SyncStrip(p)
+    local show=p.variantGroup~=nil and not p.inspecting and p.liveMode==true
+    local keys={}
+    if show then
+        keys=A.Variants.StatKeys(A.Variants.Members(p.liveRows or {},p.variantGroup),A.Variants.Items)
+        while #keys>16 do keys[#keys]=nil end
+    end
+    local sig=#keys>0 and (table.concat(keys,"|").."#"..tostring(p.tableCard:GetWidth() or 0)) or ""
+    local active={};for key in pairs(p.statFilter) do active[#active+1]=key end
+    table.sort(active);sig=sig.."@"..table.concat(active,"|")
+    if p.stripSig==sig then return end
+    p.stripSig=sig
+    p.statStrip=p.statStrip or CreateFrame("Frame",nil,p.tableCard)
+    local strip=p.statStrip
+    p.statChips=p.statChips or {}
+    for _,chip in ipairs(p.statChips) do chip:Hide() end
+    if #keys==0 then
+        strip:Hide()
+        if p.stripH~=0 then p.stripH=0;p.detailsShown=nil end
+        return
+    end
+    local avail=(p.tableCard:GetWidth() or 640)-24
+    if avail<200 then avail=640 end
+    local x,row=0,0
+    local function Chip(i,label,w,onClick,on)
+        local chip=p.statChips[i]
+        if not chip then chip=UI.Segment(strip,label,w,onClick);p.statChips[i]=chip end
+        chip:SetScript("OnClick",function() onClick() end)
+        chip.text:SetText(label);chip:SetWidth(w);chip:SetOn(on)
+        if x>0 and x+w>avail then x=0;row=row+1 end
+        chip:ClearAllPoints();chip:SetPoint("TOPLEFT",strip,"TOPLEFT",x,-row*CHIP_H)
+        chip:Show();x=x+w+6
+    end
+    local i=0
+    if #active>0 then
+        i=i+1;Chip(i,"Clear filters",104,function() p.statFilter={};p.liveSnapshot=nil;p.scrollTopOnce=true;A.Render() end,false)
+    end
+    for _,key in ipairs(keys) do
+        i=i+1
+        local color=A.Variants.Color(key)
+        local label=color and ("|cff"..color..key.."|r") or key
+        Chip(i,label,math.max(70,#key*7+22),function()
+            p.statFilter[key]=not p.statFilter[key] or nil
+            p.liveSnapshot=nil;p.scrollTopOnce=true;A.Render()
+        end,p.statFilter[key]==true)
+    end
+    local height=(row+1)*CHIP_H
+    strip:ClearAllPoints();strip:SetPoint("TOPLEFT",p.tableCard,"TOPLEFT",10,-44);strip:SetSize(avail,height);strip:Show()
+    if p.stripH~=height then p.stripH=height;p.detailsShown=nil end
+end
 local function LayoutResults(p,details)
-    local offset=((details and p.returnBrowse) or p.variantGroup) and 40 or 0
+    local offset=(((details and p.returnBrowse) or p.variantGroup) and 40 or 0)+((p.variantGroup and not p.inspecting) and p.stripH or 0)
     local live=p.liveMode==true
     if p.detailsShown==details and p.headerOffset==offset and p.footerLive==live then return end
     p.detailsShown,p.headerOffset,p.footerLive=details,offset,live
@@ -849,8 +903,15 @@ local function ProjectLive(p)
     if p.liveSnapshot and p.liveSnapshot.kind=="browse" then
         if p.variantGroup then
             local all=p.rows
-            p.rows=A.Variants.Members(all,p.variantGroup)
-            if #p.rows==0 then p.variantGroup=nil;p.rows=A.Variants.Group(all) end
+            local members=A.Variants.Members(all,p.variantGroup)
+            p.variantTotal=#members
+            if #members==0 then p.variantGroup=nil;p.rows=A.Variants.Group(all)
+            elseif next(p.statFilter) then
+                p.rows={}
+                for _,row in ipairs(members) do
+                    if A.Variants.Matches(A.Variants.Items(row),p.statFilter) then p.rows[#p.rows+1]=row end
+                end
+            else p.rows=members end
         else p.rows=A.Variants.Group(p.rows) end
         local base=p.sort:gsub("Desc$","")
         if base~="Name" then
@@ -910,6 +971,7 @@ local function Render(p)
         local display=p.showBrowseCache and p.returnBrowse and p.returnBrowse.snapshot or reads.snapshot
         local kind=display and display.kind
         if kind=="item" or kind=="commodity" then p.inspecting=true elseif kind=="browse" then p.inspecting=false end
+        SyncStrip(p)
         LayoutResults(p,p.inspecting==true)
         p.detail.inspect:Hide()
         local newCols=(kind==nil or kind=="browse") and ExtraColumns(p) or NO_COLUMNS
@@ -956,7 +1018,8 @@ local function Render(p)
                 or snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
             if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
             local n=#p.rows
-            if p.variantGroup and not p.inspecting then p.status:SetText(n.." variants")
+            if p.variantGroup and not p.inspecting then
+                p.status:SetText((next(p.statFilter) and n.." of "..(p.variantTotal or n) or n).." variants")
             elseif p.inspecting then p.status:SetText(n.." listing"..(n==1 and "" or "s")..(snap.complete and "." or "+"))
             else p.status:SetText(n.." result"..(n==1 and "" or "s")..(snap.complete and "." or "+")) end
             if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
@@ -992,7 +1055,7 @@ local function Release(p)
     p.state="canceled"
     if p.job and p.job.Cancel then p.job:Cancel() end
     p.catalog,p.known,p.dirty,p.refilter=nil,nil,nil,nil
-    p.returnBrowse,p.showBrowseCache,p.variantGroup=nil,nil,nil
+    p.returnBrowse,p.showBrowseCache,p.variantGroup,p.statFilter=nil,nil,nil,{}
     p.liveRows=nil
     p.liveKnown,p.liveDirty,p.liveRequested=nil,nil,nil
     p.token=p.token+1; p.job,p.rows,p.market,p.stamp,p.pendingView=nil,nil,nil,nil,nil

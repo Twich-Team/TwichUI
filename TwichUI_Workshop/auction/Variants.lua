@@ -78,44 +78,100 @@ local function Stats(link)
 end
 VG.ParseStats = Stats
 
--- Short, colour-coded stat text (like EllesmereUI's simplified stats).
-local STAT = {
-    Strength={"Str","ff7a5c"}, Agility={"Agi","6ee66e"}, Stamina={"Sta","ffb050"}, Intellect={"Int","55c8ff"},
-    Spirit={"Spi","e6e6e6"}, Defense={"Def","d9b36c"},
-    ["Fire Resistance"]={"Fire Res","ff7040"}, ["Nature Resistance"]={"Nature Res","7ed957"},
-    ["Frost Resistance"]={"Frost Res","7fd4ff"}, ["Shadow Resistance"]={"Shadow Res","b98aff"},
-    ["Arcane Resistance"]={"Arcane Res","ff90ff"}, ["Holy Resistance"]={"Holy Res","fff0a0"},
-    ["Spell Power"]={"Spell Pwr","c78bff"}, Healing={"Heal","4de39a"}, Damage={"Dmg","ff9f6e"},
+-- Colour-coded stats with full names (like EllesmereUI's simplified stats).
+-- VG.Parse turns one tooltip line into {n=, key=, text=} entries; key is the
+-- canonical stat name used for filtering.
+local COLOR = {
+    Strength="ff7a5c", Agility="6ee66e", Stamina="ffb050", Intellect="55c8ff", Spirit="e6e6e6", Defense="d9b36c",
+    ["Spell Power"]="c78bff", Healing="4de39a", ["Spell Damage"]="ff9f6e",
 }
+local RESIST = { Fire="ff7040", Nature="7ed957", Frost="7fd4ff", Shadow="b98aff", Arcane="ff90ff", Holy="fff0a0" }
 local SEP = "   "
-local function Paint(n, name, text)
-    local s = STAT[name]
-    local label = text or (s and s[1]) or name
-    return ("|cff%s+%s %s|r"):format(s and s[2] or "d0d0d0", n, label)
+local function Entry(n, key, color)
+    return { n = tonumber(n), key = key, text = ("|cff%s+%s %s|r"):format(color or "d0d0d0", n, key) }
 end
-function VG.Simplify(line)
+local function Color(key)
+    if COLOR[key] then return COLOR[key] end
+    local school, kind = key:match("^(%a+) (Resistance)$")
+    if school and RESIST[school] then return RESIST[school] end
+    if key:find("Spell Damage$") then return COLOR["Spell Damage"] end
+end
+local function Named(n, name)
+    -- Tooltip names -> one canonical, unambiguous label.
+    local school = name:match("^(%a+) Damage$")
+    if school and school ~= "Spell" then name = school .. " Spell Damage"
+    elseif name == "Damage" or name == "Spell Damage" then name = "Spell Damage"
+    elseif name == "Healing Spells" or name == "Spell Healing" then name = "Healing" end
+    return Entry(n, name, Color(name))
+end
+VG.Color = Color
+function VG.Parse(line)
+    local out = {}
     local n, name = line:match("^%+(%d+) (%a[%a ]*)$")
-    if n then return Paint(n, name) end
+    if n then out[1] = Named(n, name); return out end
     n = line:match("^Increased Defense %+(%d+)")
-    if n then return Paint(n, "Defense") end
+    if n then out[1] = Named(n, "Defense"); return out end
     n = line:match("magical spells and effects by up to (%d+)")
-    if n and line:find("damage and healing", 1, true) then return Paint(n, "Spell Power") end
+    if n and line:find("damage and healing", 1, true) then out[1] = Entry(n, "Spell Power", COLOR["Spell Power"]); out[1].alias = { "Spell Damage", "Healing" }; return out end
     local h, d = line:match("healing done by up to (%d+) and damage done by up to (%d+)")
-    if h then return Paint(h, "Healing") .. SEP .. Paint(d, "Damage") end
+    if h then out[1] = Named(h, "Healing"); out[2] = Named(d, "Spell Damage"); return out end
     n = line:match("healing done by spells and effects by up to (%d+)")
-    if n then return Paint(n, "Healing") end
+    if n then out[1] = Named(n, "Healing"); return out end
     local school
     school, n = line:match("damage done by (%a+) spells and effects by up to (%d+)")
-    if n then return Paint(n, "Damage", school .. " Dmg") end
-    n = line:match("^Improves your chance to (%a+) .-by (%d+)%%")
-    if n then return line:gsub("^Improves your chance to (%a+) .-by (%d+)%%.*", "|cffe0c060+%2%% %1|r") end
-    n = line:match("^Increases your (%a+) rating by (%d+)")
-    if n then return line:gsub("^Increases your (%a+) rating by (%d+).*", "|cffe0c060+%2 %1|r") end
-    return "|cffd0d0d0" .. (#line > 30 and line:sub(1, 29) .. "…" or line) .. "|r"
+    if n then out[1] = Named(n, school .. " Damage"); return out end
+    local what, pct = line:match("^Improves your chance to (%a+) .-by (%d+)%%")
+    if what then out[1] = Entry(pct .. "%", what:sub(1, 1):upper() .. what:sub(2) .. " Chance", "e0c060"); return out end
+    local rating, v = line:match("^Increases your (%a+) rating by (%d+)")
+    if rating then out[1] = Entry(v, rating:sub(1, 1):upper() .. rating:sub(2) .. " Rating", "e0c060"); return out end
+    local trimmed = #line > 40 and line:sub(1, 39) .. "…" or line
+    out[1] = { key = trimmed, text = "|cffd0d0d0" .. trimmed .. "|r" }
+    return out
+end
+-- Back-compat helper: the display text of one line.
+function VG.Simplify(line)
+    local out = {}
+    for _, e in ipairs(VG.Parse(line)) do out[#out + 1] = e.text end
+    return table.concat(out, SEP)
+end
+-- Does a variant's stat entries contain every toggled stat? (filter is a set)
+function VG.Matches(items, filter)
+    if not next(filter) then return true end
+    if not items then return false end
+    local have = {}
+    for _, e in ipairs(items) do
+        have[e.key] = true
+        for _, a in ipairs(e.alias or {}) do have[a] = true end
+    end
+    for key in pairs(filter) do if not have[key] then return false end end
+    return true
+end
+-- Stat keys across variants, most common first; stable alphabetical ties.
+function VG.StatKeys(rows, itemsOf)
+    local count = {}
+    for _, row in ipairs(rows) do
+        local seen = {}
+        for _, e in ipairs(itemsOf(row) or {}) do
+            seen[e.key] = true
+            for _, a in ipairs(e.alias or {}) do seen[a] = true end
+        end
+        for key in pairs(seen) do count[key] = (count[key] or 0) + 1 end
+    end
+    local keys = {}
+    for key in pairs(count) do keys[#keys + 1] = key end
+    table.sort(keys, function(a, b) if count[a] ~= count[b] then return count[a] > count[b] end return a < b end)
+    return keys
 end
 
--- Returns label ("of Magic") and a short colour-coded stat summary for a
--- variant row; cached once non-empty so recycled rows do not rescan.
+-- Variant row details: label ("of Magic"), stat entries, joined display text.
+-- Cached once stats are non-empty so recycled rows do not rescan.
+function VG.Items(row)
+    local c = cache[row]
+    if c and c.items then return c.items end
+    VG.Describe(row)
+    c = cache[row]
+    return c and c.items
+end
 function VG.Describe(row)
     local c = cache[row]
     if c and c.stats then return c.label, c.stats end
@@ -128,13 +184,15 @@ function VG.Describe(row)
         label = label or full
     end
     local lines = Stats(link)
-    local stats
+    local stats, items
     if lines then
-        local short = {}
-        for _, l in ipairs(lines) do short[#short + 1] = VG.Simplify(l) end
-        stats = table.concat(short, SEP)
+        items = {}
+        for _, l in ipairs(lines) do for _, e in ipairs(VG.Parse(l)) do items[#items + 1] = e end end
+        local text = {}
+        for _, e in ipairs(items) do text[#text + 1] = e.text end
+        stats = table.concat(text, SEP)
     end
-    cache[row] = { label = label, stats = stats }
+    cache[row] = { label = label, stats = stats, items = items }
     return label, stats
 end
 
