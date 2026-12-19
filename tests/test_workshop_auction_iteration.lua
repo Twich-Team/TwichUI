@@ -129,10 +129,11 @@ do
     c.AuctionHouseFrame:SetSearchText("Peacebloom");Same(p.search:GetText(),"Peacebloom");Same(s.Count("SendBrowseQuery"),queries)
     p.search:ClearFocus();c.AuctionHouseFrame:SetSearchText("Ignored");Same(p.search:GetText(),"Peacebloom")
     Press.Must(p.submit);s.browse={{itemKey={itemID=10},totalQuantity=9,minPrice=49999}}
-    Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render();Press.Must(p.list.rows[1]);A.Render();Check(p.back:IsShown())
+    Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render();Press.Must(p.list.rows[1]);A.Render();Check(p.back:IsShown());Check(p.back.text:GetText():find("Results",1,true),"breadcrumb in the exact-listing view")
+    local keptSelection=p.returnBrowse and p.returnBrowse.selected
     s.items={{auctionID=31,itemKey={itemID=10},quantity=9,buyoutAmount=49999,containsOwnerItem=false,containsAccountItem=false}}
     Q.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=10});A.Render();Same(p.rows[1].unit,49999)
-    local sent=s.Count("SendBrowseQuery");Press.Must(p.back);Same(p.rows[1].liveKind,"browse");Check(not p.detail:IsShown());Same(s.Count("SendBrowseQuery"),sent)
+    local sent=s.Count("SendBrowseQuery");Press.Must(p.back);Same(p.selected,keptSelection,"going back restores the selected row");Same(p.rows[1].liveKind,"browse");Check(not p.detail:IsShown());Same(s.Count("SendBrowseQuery"),sent)
     Press.Must(p.refreshLive);Same(s.Count("SendBrowseQuery"),sent+1,"cached Browse refresh is not an item refresh")
 end
 -- Same-item variants collapse to one grouped row; opening it lists each variant

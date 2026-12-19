@@ -374,7 +374,7 @@ local function MakeRow(parent)
     UI.Hover(r)
     r.pic = UI.ItemIcon(r, 34); r.pic:SetPoint("LEFT", 8, 0)
     r.name = A.Text(r, "", 14, 50, -10, -274)
-    r.sub = A.Text(r, "Stored observation", 11, 50, -31, -12, UI.K.textDim)
+    r.sub = A.Text(r, "Stored observation", 12, 50, -31, -12, UI.K.text)
     r.qty = UI.Text(r, 13, UI.K.text); r.qty:SetWidth(42); r.qty:SetJustifyH("RIGHT"); r.qty:SetPoint("RIGHT", -222, 6)
     r.unit = UI.Text(r, 13, UI.K.text); r.unit:SetWidth(100); r.unit:SetJustifyH("RIGHT"); r.unit:SetPoint("RIGHT", -116, 6)
     r.extra={}
@@ -445,12 +445,12 @@ local function MakeRow(parent)
         self.qty:ClearAllPoints();self.unit:ClearAllPoints()
         if browse then
             self.qty:SetWidth(62);self.qty:SetJustifyH("CENTER");self.qty:SetPoint("RIGHT",-102,6)
-            self.unit:SetJustifyH("CENTER")
+            self.unit:SetJustifyH("RIGHT")   -- prices are right-aligned under their header
         else
             self.qty:SetWidth(42);self.qty:SetJustifyH("RIGHT");self.qty:SetPoint("RIGHT",-222,6)
             self.unit:SetJustifyH("RIGHT")
         end
-        self.unit:SetPoint("RIGHT",-116+shift,6)
+        self.unit:SetPoint("RIGHT",-116+shift-(browse and 16 or 0),6)
         local cols=browse and page.extraCols or {}
         for i=1,2 do
             local fs=self.extra[i];fs:SetJustifyH("CENTER")
@@ -775,7 +775,9 @@ local function Build(p)
         V.Search("")
     end,28)
     p.reset:SetPoint("TOPRIGHT",0,-44)
-    local tableCard=A.Card(p,"Stored observations",100); p.tableCard=tableCard
+    -- Results sit on the quieter espresso surface (not the leather card) so the rows and stats carry the contrast.
+    local tableCard=CreateFrame("Frame",nil,p);tableCard:SetHeight(100);UI.Panel(tableCard,"espresso")
+    tableCard.heading=A.Text(tableCard,"Stored observations",17,12,-9,-12,UI.K.bronzeText);p.tableCard=tableCard
     tableCard:SetPoint("TOPLEFT",filters,"TOPRIGHT",10,0); tableCard:SetPoint("BOTTOMRIGHT",-380,0)
     tableCard.heading:Hide()
     local function Head(text,w,x)
@@ -865,7 +867,7 @@ Inspect=function(p,row)
     p.inspectItem=row.item
     local previous=p.liveSnapshot
     if previous and previous.kind=="browse" then
-        p.returnBrowse={variantGroup=p.variantGroup,snapshot=previous,view=A.Capture(p.list,Key),text=p.search:GetText(),category=p.category,quality=p.quality,sort=p.sort,exact=p.exact}
+        p.returnBrowse={selected=p.selected,variantGroup=p.variantGroup,snapshot=previous,view=A.Capture(p.list,Key),text=p.search:GetText(),category=p.category,quality=p.quality,sort=p.sort,exact=p.exact}
     end
     local ok,why
     if A.Live() then ok,why=W.AuctionReads.Search(row.itemKey)
@@ -895,7 +897,7 @@ Back=function(p)
     local previous=p.returnBrowse
     if not previous then return end
     p.variantGroup=previous.variantGroup
-    p.showBrowseCache=true;p.liveMode=true;p.researchSaved=false;p.inspecting=false;p.liveSnapshot=nil;p.selected=nil
+    p.showBrowseCache=true;p.liveMode=true;p.researchSaved=false;p.inspecting=false;p.liveSnapshot=nil;p.selected=previous.selected
     p.search:SetText(previous.text);p.category,p.quality,p.sort,p.exact=previous.category,previous.quality,previous.sort,previous.exact
     p.categoryDrop:Refresh();p.qualityDrop:Refresh();p.sortDrop:Refresh();p.exactButton:SetOn(p.exact);p.categoryList:Layout()
     A.Render();A.Restore(p.list,previous.view,Key)
@@ -1017,7 +1019,7 @@ local function PriceColumns(p, browse)
     p.qtyHead:ClearAllPoints();p.qtyHead:SetPoint("TOPRIGHT",browse and -126 or -246,-14-(p.headerOffset or 0))
     p.qtyHead:SetWidth(browse and 62 or 64);p.qtyHead:SetJustifyH(browse and "CENTER" or "RIGHT")
     p.unitHead:ClearAllPoints();p.unitHead:SetPoint("TOPRIGHT",-138+shift,-14-(p.headerOffset or 0))
-    p.unitHead:SetJustifyH(browse and "CENTER" or "RIGHT")
+    p.unitHead:SetJustifyH("RIGHT")
 end
 local function ProjectLive(p)
     p.rows={}
@@ -1129,7 +1131,7 @@ local function Render(p)
             p.selected=selected
             local noMatch=p.variantGroup and next(p.statFilter) and #p.rows==0 and "No variants have all of these stats: "..(function() local t={} for k in pairs(p.statFilter) do t[#t+1]=k end table.sort(t) return table.concat(t," + ") end)()..". Remove a stat, or use Clear stat filters."
             p.list:SetData(p.rows,noMatch or #snap.rows>0 and "No loaded auctions match these level filters." or snap.complete and "Live search completed: no auctions returned." or "No validated rows; this response is partial or unverified.")
-            p.status:SetText(snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
+            p.status:SetText(snap.complete and "Results ready" or "Partial results · no purchase actions")
             Detail(p)
             if p.scrollTopOnce then p.scrollTopOnce=nil;p.list:ScrollTop() else A.Restore(p.list,view,Key) end
         elseif snap and p.liveDirty then
@@ -1138,15 +1140,17 @@ local function Render(p)
             A.PatchRows(p.list,p.liveDirty);p.liveDirty=nil;p.detail.cached=nil;Detail(p)
         elseif not snap and reads.state~="loading" then
             p.rows={};p.liveKnown=nil;p.list:SetData({},"Live search: "..reads.state..". Click Search to request results.")
-            p.status:SetText("Live results unavailable");Detail(p)
+            p.status:SetText("Search unavailable · click Search to retry");Detail(p)
+        elseif not snap and reads.state=="loading" then p.status:SetText("Searching…")
         end
         if snap then
-            p.status:SetText(not reads.Fresh(snap) and "Last search results · refresh to check current availability"
-                or snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
+            p.status:SetText(not reads.Fresh(snap) and "Results may be out of date · refresh to retry"
+                or snap.complete and "Results ready" or "Partial results · no purchase actions")
             if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
             local n=#p.rows
             if p.variantGroup and not p.inspecting then
                 p.status:SetText((next(p.statFilter) and n.." of "..(p.variantTotal or n) or n).." variants")
+            elseif n==0 then p.status:SetText("No matches")
             elseif p.inspecting then p.status:SetText(n.." listing"..(n==1 and "" or "s")..(snap.complete and "." or "+"))
             else p.status:SetText(n.." result"..(n==1 and "" or "s")..(snap.complete and "." or "+")) end
             if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
