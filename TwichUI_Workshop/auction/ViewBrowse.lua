@@ -85,17 +85,23 @@ function V.HistoryFor(item,variant,market,timedOut)
             if st.loading and not timedOut then chart={state="loading",text=loadingText}
             else chart={state="unavailable",text=st.loading and "History is taking too long to load. Select the listing again to retry." or "History unavailable: Market data is not loaded."} end
         else
-            local variants=W.Bridge.Variants(item,100) or {}
-            if #variants==0 and st.loading and not timedOut then chart={state="loading",text=loadingText}
+            local list,why=W.Bridge.Variants(item,100)
+            local variants=list or {}
+            -- The summary reader validates partitions on demand and answers nil,"loading" until the one holding this item is ready.
+            if not list and why=="loading" and not timedOut then chart={state="loading",text=loadingText}
+            elseif #variants==0 and st.loading and not timedOut then chart={state="loading",text=loadingText}
             elseif #variants==1 then
                 local x=W.ServerMarket.Project(item,variants[1],"minimum",14)
                 local sr=x and x.series
                 if sr and sr.points and #sr.points>0 then
                     chart={state="chart",series=sr,key=tostring(item)..":server:"..variants[1]..":"..tostring(st.generation),
                         label="Market server · the only variant seen for this item"}
+                elseif x and (x.why=="loading" or x.historyWhy=="loading") and not timedOut then chart={state="loading",text=loadingText}
                 else chart={state="none",text="The Market server has no price history for this item yet."} end
             elseif #variants>1 then
                 chart={state="unavailable",text="The Market server tracks "..#variants.." variants of this item. Open Market history to pick one."}
+            elseif not list and why then
+                chart={state="unavailable",text=why=="loading" and "History is taking too long to load. Select the listing again to retry." or "History unavailable right now."}
             end
         end
     end

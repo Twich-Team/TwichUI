@@ -51,4 +51,9 @@ B.Variants=function(item,limit) return {"a","b"},false end
 local m=HF(single,false,nil)
 B.Variants=realVariants
 assert(m.state=="unavailable" and m.text:find("2 variants",1,true) and not m.series,"several server variants: never picks one for the player")
+B.Variants=function() return nil,"loading" end
+local ld=HF(single,false,nil);local to=HF(single,false,nil,true)
+B.Variants=realVariants
+assert(ld.state=="loading" and not ld.series,"a partition still validating reads as loading, never as 'no history'")
+assert(to.state=="unavailable","and a partition that never finishes ends as unavailable")
 print("PASSED: Browse history lookup states (fixture)")
