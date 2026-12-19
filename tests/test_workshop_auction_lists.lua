@@ -67,6 +67,14 @@ do
     end end
     local other=row.data;row:fill(p.rows[1].item==10 and p.rows[2] or p.rows[1]);Check(not row.mark.saved,"recycled row shows another item's own state");row:fill(other);Check(row.mark.saved)
     Same(row.mark:GetWidth()>26 and row.mark:GetHeight()>26,true,"hit area is larger than the art")
+    -- Placement and visibility: right after the label inside the Item column; saved is always visible, the outline only
+    -- while the row is hot or the menu is open, and the slot never changes size.
+    local fresh;for _,rw in ipairs(p.list.rows) do if rw:IsShown() and rw.data and rw.data.item~=10 then fresh=rw end end
+    Check(row.mark.visible,"saved bookmark always visible");Check(not fresh.mark.visible,"unsaved outline hidden at rest")
+    fresh:SetHot(true);Check(fresh.mark.visible,"outline shows on row hover");fresh:SetHot(false);Check(not fresh.mark.visible)
+    local w0,h0=fresh.mark:GetWidth(),fresh.mark:GetHeight();fresh:SetHot(true);Same(fresh.mark:GetWidth(),w0,"no size change on hover");fresh:SetHot(false)
+    A.OpenSaveMenu(fresh.mark,fresh.data.item,0,function() end);Check(fresh.mark.visible,"outline stays while its menu is open")
+    A.CloseSaveMenu();Check(not fresh.mark.visible,"and hides again when the menu closes")
     A.CloseSaveMenu()
     -- A second list holding two BiS pieces (saved without any quantity).
     local bis=L.Create("BiS Chest");L.Toggle(bis,11,0);L.Toggle(bis,12,0)

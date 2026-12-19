@@ -15,11 +15,23 @@ function A.Bookmark(parent, onClick)
     b:SetSize(32, 36)
     UI.Hover(b, 6)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(26, 26); b.icon:SetPoint("CENTER", 0, 0)
+    -- Saved items always show the filled bookmark. The hollow outline appears while the row (or the bookmark itself)
+    -- is hot or this bookmark's menu is open; the button and its art keep their size, so nothing moves.
+    function b:Refresh()
+        local menu = A.SaveMenu and A.SaveMenu()
+        local open = menu and menu:IsShown() and menu.anchor == self
+        local show = self.saved or self.hovered or parent.hovered or open
+        self.visible = show and true or false
+        self.icon:SetAlpha(show and 1 or 0)
+    end
     function b:SetSaved(saved)
         saved = saved and true or false
         self.saved = saved
         self.art = ART[saved]; self.icon:SetTexture(self.art)
+        self:Refresh()
     end
+    local setHot = b.SetHot
+    b.SetHot = function(self, on) setHot(self, on); self:Refresh() end
     b:RegisterForClicks("LeftButtonUp")
     b:SetScript("OnClick", function(self) if onClick then onClick(self) end end)
     b.TipEnter = function(self)
@@ -101,7 +113,11 @@ local function Menu()
         self.creating = false
     end
     f:SetScript("OnShow", function() catcher:Show() end)
-    f:SetScript("OnHide", function(self) catcher:Hide(); self.creating = false; self.name:Hide(); self.onChange = nil end)
+    f:SetScript("OnHide", function(self)
+        catcher:Hide(); self.creating = false; self.name:Hide(); self.onChange = nil
+        local a = self.anchor; self.anchor = nil
+        if a and a.Refresh then a:Refresh() end
+    end)
     if UISpecialFrames then tinsert(UISpecialFrames, "TwichUIAuctionSaveMenu") end
     menu = f
     return f
@@ -113,10 +129,13 @@ function A.OpenSaveMenu(anchor, item, suffix, onChange)
     if not key then return false end
     local f = Menu()
     if f:IsShown() and f.anchor == anchor then f:Hide(); return false end
+    local old = f.anchor
     f.anchor, f.item, f.suffix, f.key, f.creating, f.onChange = anchor, item, suffix or 0, key, false, onChange
     f:ClearAllPoints(); f:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", -4, -2)
     f:Show(); f:Raise()
     f:Refresh()
+    if anchor.Refresh then anchor:Refresh() end
+    if old and old ~= anchor and old.Refresh then old:Refresh() end
     return true
 end
 function A.CloseSaveMenu() if menu then menu:Hide() end end

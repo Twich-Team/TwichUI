@@ -342,6 +342,8 @@ local function MakeRow(parent)
         if row then A.OpenSaveMenu(b,row.item,V.SaveSuffix(row),function() if page then page.list:Layout() end end) end
     end)
     r:Follow(r.mark)
+    local setHot=r.SetHot
+    r.SetHot=function(self,on) setHot(self,on);self.mark:Refresh() end
     r:RegisterForClicks("LeftButtonUp","RightButtonUp")
     r:SetScript("OnClick", function(self,button)
         local row=self.data
@@ -407,11 +409,8 @@ local function MakeRow(parent)
         local saveable=browse or data.source~="live"
         local limit=-286+shift-#cols*COL_W
         self.mark:SetShown(saveable)
-        if saveable then
-            self.mark:ClearAllPoints();self.mark:SetPoint("RIGHT",limit,0)
-            self.mark:SetSaved(W.AuctionLists.InAny(data.item,V.SaveSuffix(data),V.SaveExact(data)))
-        end
-        local nameRight=limit-(saveable and 34 or 0)
+        -- The slot is reserved inside the Item column (text truncates before it); the bookmark sits right after the text.
+        local nameRight=limit-(saveable and 36 or 0)
         self.name:ClearAllPoints();self.name:SetPoint("LEFT",50,0);self.name:SetPoint("RIGHT",nameRight,0)
         local title=data.info.name
         local variantSub
@@ -425,6 +424,12 @@ local function MakeRow(parent)
         end
         self.pic.tex:SetTexture(data.info.icon or UI.ICON_BLANK); self.name:SetText(title)
         UI.ItemQuality(self.name, data.info.quality)
+        if saveable then
+            local text,box=self.name:GetStringWidth() or 0,self.name:GetWidth() or 0
+            if box>1 then text=math.min(text,box) end
+            self.mark:ClearAllPoints();self.mark:SetPoint("LEFT",self.name,"LEFT",math.floor(text)+10,0)
+            self.mark:SetSaved(W.AuctionLists.InAny(data.item,V.SaveSuffix(data),V.SaveExact(data)))
+        end
         self.qty:SetText(data.qty and tostring(data.qty) or "—")
         self.unit:SetText(Money(data.unit)); self.total:SetText(data.source=="live" and
             (data.total and Money(data.total) or data.bid and ("Bid "..Money(data.bid)) or "—") or
