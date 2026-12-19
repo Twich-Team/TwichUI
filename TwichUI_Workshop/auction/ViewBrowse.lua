@@ -326,6 +326,25 @@ function V.SaveSuffix(row)
     return W.Int(row.itemKey and row.itemKey.itemSuffix,0,W.MAX_ID) or 0
 end
 function V.SaveExact(row) return not row.variants end
+local hold
+local holder
+local function Cursor() if GetCursorPosition then return GetCursorPosition() end return 0,0 end
+function V.Release()
+    local was=hold;hold=nil
+    if holder then holder:SetScript("OnUpdate",nil) end
+    if was and was.row then was.row:SyncHover() end
+    if page then for _,row in ipairs(page.list.rows) do if row.SyncHover then row:SyncHover() end end end
+end
+function V.Hold(row)
+    local x,y=Cursor()
+    hold={row=row,x=x,y=y}
+    row:SetHot(true)
+    holder=holder or CreateFrame("Frame")
+    holder:SetScript("OnUpdate",function()
+        local cx,cy=Cursor()
+        if not hold or math.abs(cx-hold.x)+math.abs(cy-hold.y)>2 then V.Release() end
+    end)
+end
 local function MakeRow(parent)
     local r = CreateFrame("Button", nil, parent)
     UI.Hover(r)
@@ -343,7 +362,13 @@ local function MakeRow(parent)
     end)
     r:Follow(r.mark)
     local setHot=r.SetHot
-    r.SetHot=function(self,on) setHot(self,on);self.mark:Refresh() end
+    r.SetHot=function(self,on)
+        -- After the Save menu closes, the pointer may sit over a neighbouring row; the row you were working on keeps the
+        -- highlight until the pointer actually moves.
+        if hold and self~=hold.row and on then return end
+        setHot(self,on);self.mark:Refresh()
+    end
+    r.mark.onClosed=function() V.Hold(r) end
     r:HookScript("OnHide",function(self) self.mark:Rest();self.mark.identity=nil end)
     r:RegisterForClicks("LeftButtonUp","RightButtonUp")
     r:SetScript("OnClick", function(self,button)

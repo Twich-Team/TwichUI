@@ -55,13 +55,14 @@ do
     menu.name:SetText("Priest Reagents");menu.name:GetScript("OnEnterPressed")(menu.name)
     local pr=L.Lists()[1];Same(pr.name,"Priest Reagents");Check(L.Has(pr.id,"10:0"),"created and added in one step")
     Check(row.mark.saved,"bookmark is filled once saved");Same(#p.rows,before);Check(p.liveSnapshot==snap,"search and results are untouched")
-    -- toggling off and on again from the same menu
-    menu:Choose(menu.list.data[1]);Check(not L.Has(pr.id,"10:0"));Check(not row.mark.saved);menu:Choose(menu.list.data[1]);Check(L.Has(pr.id,"10:0"))
+    Check(not menu:IsShown(),"choosing a list closes the menu")
+    local function Choose(n) row.mark:GetScript("OnClick")(row.mark);Check(menu:IsShown());menu:Choose(menu.list.data[n or 1]);Check(not menu:IsShown(),"menu closes after a choice") end
+    Choose();Check(not L.Has(pr.id,"10:0"));Check(not row.mark.saved);Choose();Check(L.Has(pr.id,"10:0"))
     -- The packaged art is chosen from the saved state; removing the last membership restores the unsaved art, and a
     -- recycled row never carries one item's state to another.
     Check(tostring(row.mark.art):find("list-bookmark-saved",1,true),"saved art when in a list")
-    menu:Choose(menu.list.data[1]);Check(tostring(row.mark.art):find("list-bookmark-unsaved",1,true),"unsaved art after removing the last membership")
-    menu:Choose(menu.list.data[1])
+    Choose();Check(tostring(row.mark.art):find("list-bookmark-unsaved",1,true),"unsaved art after removing the last membership")
+    Choose()
     for _,rw in ipairs(p.list.rows) do if rw:IsShown() and rw.data then
         Same(rw.mark.saved,rw.data.item==10,"only the saved item shows saved art (item "..rw.data.item..")")
     end end
@@ -69,7 +70,7 @@ do
     Same(row.mark:GetWidth()>26 and row.mark:GetHeight()>26,true,"hit area is larger than the art")
     -- Placement and visibility: right after the label inside the Item column; saved is always visible, the outline only
     -- while the row is hot or the menu is open, and the slot never changes size.
-    local fresh;for _,rw in ipairs(p.list.rows) do if rw:IsShown() and rw.data and rw.data.item~=10 then fresh=rw end end
+    A.Browse.Release();local fresh;for _,rw in ipairs(p.list.rows) do if rw:IsShown() and rw.data and rw.data.item~=10 then fresh=rw end end
     Check(row.mark.visible,"saved bookmark always visible");Check(not fresh.mark.visible,"unsaved outline hidden at rest")
     fresh:SetHot(true);Check(fresh.mark.visible,"outline shows on row hover");fresh:SetHot(false);Check(not fresh.mark.visible)
     local w0,h0=fresh.mark:GetWidth(),fresh.mark:GetHeight();fresh:SetHot(true);Same(fresh.mark:GetWidth(),w0,"no size change on hover");fresh:SetHot(false)
@@ -80,8 +81,14 @@ do
     Same(mk:GetWidth(),w0,"hit area stays put while the art scales")
     local item=fresh.data;fresh:fill(row.data);Same(mk.motion,0,"recycling to another item resets the animation");Check(mk.saved==true)
     mk:GetScript("OnEnter")(mk);mk:GetScript("OnHide")(mk);Same(mk.motion,0,"hiding resets it");fresh:fill(item);Check(not mk.saved);mk:GetScript("OnLeave")(mk)
+    -- The row you worked on keeps its highlight after the menu closes, even with the pointer over a neighbour.
+    c.GetCursorPosition=function() return 10,10 end
+    row:SetHot(false);Choose();Choose()   -- off then on again: membership ends as it began
+    Check(row.hovered,"row keeps the highlight after the menu closes")
+    fresh:SetHot(true);Check(not fresh.hovered,"a neighbour under the pointer does not take it");c.GetCursorPosition=function() return 40,40 end
+    A.Browse.Release();fresh:SetHot(false);row:SetHot(false)
     A.OpenSaveMenu(fresh.mark,fresh.data.item,0,function() end);Check(fresh.mark.visible,"outline stays while its menu is open")
-    A.CloseSaveMenu();Check(not fresh.mark.visible,"and hides again when the menu closes")
+    A.CloseSaveMenu();A.Browse.Release();fresh:SetHot(false);Check(not fresh.mark.visible,"and hides again when the menu closes")
     A.CloseSaveMenu()
     -- A second list holding two BiS pieces (saved without any quantity).
     local bis=L.Create("BiS Chest");L.Toggle(bis,11,0);L.Toggle(bis,12,0)

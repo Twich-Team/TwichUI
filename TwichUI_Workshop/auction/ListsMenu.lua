@@ -111,7 +111,7 @@ local function Menu()
         local id, why = L.Create(self:GetText())
         if not id then A.Note(why or "Could not create the list."); return end
         f:Apply(id)
-        self:SetText(""); f:Refresh()
+        self:SetText(""); f:Refresh(); f:Hide()
     end)
     function f:Refresh()
         local rows = {}
@@ -135,6 +135,7 @@ local function Menu()
         local state, why = L.Toggle(d.list.id, self.item, self.suffix)
         if state == nil then A.Note(why or "Could not update the list."); return end
         self:Refresh()
+        self:Hide()   -- one choice, one click: the menu closes once the list is updated
     end
     function f:Apply(id)   -- add the current item to a freshly created list
         local state, why = L.Toggle(id, self.item, self.suffix)
@@ -146,6 +147,7 @@ local function Menu()
         catcher:Hide(); self.creating = false; self.name:Hide(); self.onChange = nil
         local a = self.anchor; self.anchor = nil
         if a and a.Refresh then a:Refresh() end
+        if a and a.onClosed then a.onClosed(a) end
     end)
     if UISpecialFrames then tinsert(UISpecialFrames, "TwichUIAuctionSaveMenu") end
     menu = f
