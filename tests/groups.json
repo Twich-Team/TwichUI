@@ -17,6 +17,12 @@
     "dependencies": ["settings"],
     "simulators": [{"script": "smoke"}, {"script": "settings"}]
   },
+  "echoes-of-faith": {
+    "tests": ["test_echoes_of_faith*.lua", "test_twichui_share.lua"],
+    "syntax": ["!!!TwichUI/echoes/**/*.lua", "TwichUI_Settings/pages/EchoesOfFaith.lua"],
+    "dependencies": ["settings"],
+    "simulators": [{"script": "smoke"}, {"script": "settings"}]
+  },
   "execute-range": {
     "tests": ["test_execute_range*.lua", "test_twichui_share.lua"],
     "syntax": ["!!!TwichUI/execute/**/*.lua", "TwichUI_Settings/pages/ExecuteRange.lua"],

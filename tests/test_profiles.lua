@@ -397,6 +397,15 @@ local late = Boot("Rich", copy(s4), function(cl)
 end)
 assert(late.TwichUI.Profiles.Current() == "Rich only" and late.TwichUI.FoodDrink.Get("size") == 52, "named at login: switched then, with the rest told")
 
+-- A session where the game gives no realm (WoW: Forever): the saved "Name - Realm" key is the one used, so the character keeps its
+-- profile and settings instead of starting on the one for new characters; no new key is made for it.
+local norealm = Boot("Rich", copy(s4), function(cl) cl.GetRealmName = function() return "" end end)
+assert(norealm.TwichUI.Profiles.Character() == "Rich - Forever", "no realm: the saved key is used")
+assert(norealm.TwichUI.Profiles.Current() == "Rich only" and norealm.TwichUI.FoodDrink.Get("size") == 52, "no realm: the character keeps its profile")
+assert(norealm.TwichUIDB.profileKeys["Rich"] == nil, "no realm: no stray key is made")
+local fresh = Boot("Zed", copy(s4), function(cl) cl.GetRealmName = function() return "" end end)
+assert(fresh.TwichUI.Profiles.Character() == "Zed" and fresh.TwichUI.Profiles.Current() == "Main", "no realm and nothing saved: the name alone, on the one for new characters")
+
 local future = Boot("Rich", { TwichUIDB = { schema = 99, modules = {} } })
 local fa, fwhy = future.TwichUI.Profiles.Available()
 assert(not fa and fwhy == "future" and select(2, future.TwichUI.Profiles.Create("X")) == "future")

@@ -1968,7 +1968,8 @@ local function ResultBase()
                 out.can.check = m.char == Me()
             end
             if m.char ~= Me() then out.lines[1] = Explain("journal-other-character") end
-            out.can.again, out.can.stop = m.char == Me(), m.char == Me()
+            -- another character's install can't be checked or stopped from here, but setting up again (and Force re-apply on its review) can
+            out.can.again, out.can.stop = true, m.char == Me()
         else
             out.kind, out.title, out.tone = "none", "Nothing is installed", "info"
             out.lines[1] = "No layout install is recorded. Choose a layout and review it to set one up."
@@ -1978,7 +1979,8 @@ local function ResultBase()
     end
     if j.char ~= Me() then
         out.kind, out.title, out.tone = "other-character", "Installed on another character", "warn"
-        out.lines[1] = Explain("journal-other-character")
+        out.lines[1] = Explain("journal-other-character") .. " To set up this character anyway, choose Set up again, then Force re-apply on the review."
+        out.can.again = true
         return out
     end
     local st = STATE_TEXT[j.state] or { title = j.state, tone = "info" }

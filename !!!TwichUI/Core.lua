@@ -27,7 +27,7 @@ local DEFAULT_MODULES = {
     gearBagIcons = false,    -- ... and a mark on upgrades in your bags (opt-in)
     gearRollIcons = false,   -- ... and a mark on upgrades on group loot rolls (opt-in)
     groupCheck = true,       -- version hello / group check / DM probe (group channel)
-    adventureCenter = true,  -- Adventure Center: journal, loot index and wishlist, run tracker, readiness, private player journal (off: the Group Finder stays standalone)
+    adventureCenter = false, -- Adventure Center (opt-in): journal, loot index and wishlist, run tracker, readiness, private player journal (off: the Group Finder stays standalone)
     chronicle = true,        -- Journey Chronicle: write automatic entries (your own notes always work)
     chronicleLevels = true,  -- ... level milestones
     chronicleZones = true,   -- ... arriving in a new zone
@@ -78,6 +78,7 @@ local DEFAULT_MODULES = {
     barGlows = true,         -- Action bar glows: your bar buttons glow for a missing buff, weapon buff, seal or tracking, a low reagent or item, a ready cooldown, a proc or an old rank (each spell can be turned off; reads only, never casts; glows/)
     lootRolls = false,       -- Loot Rolls: a card for each group-loot roll, and optional rules that can choose Need, Greed or Pass after a countdown you can stop (opt-in; loot/)
     buffBack = false,        -- Return the Favor: who just buffed you, in a short list; click a name to buff them back (opt-in; casts only when you click; buffback/)
+    echoesOfFaith = false,   -- Echoes of Faith: your own Prayer of Mending tracked and shown in a temporary debug panel (opt-in, Priests only; informs only, never casts or acts)
     healerWatch = false,     -- Healer Watch: one healer's mana, confirmed drinking and recent mana messages in a small panel, in dungeons (opt-in; informs only, never sends or decides anything; healer/)
     qolSummons = false,      -- Quality of Life (all opt-in, see qol/QoL.lua): accept summons
     qolResurrect = false,    -- ... accept a resurrection offered to you
@@ -544,6 +545,14 @@ COMMANDS = {
     end },
     { name = "commtest", usage = "commtest party|guild|direct <name>", desc = "test addon messages with another TwichUI user", fn = function(arg)
         if R.CommTest then R.CommTest.Run(arg) else Unavailable("Comm test") end
+    end },
+    -- Kept for confirming Prayer of Mending's IDs and what the game lets addons read (docs/echoes-of-faith.md).
+    { name = "eof", usage = "eof probe | sim", desc = "Echoes of Faith: probe what the game says about Prayer of Mending", hidden = true, fn = function(arg)
+        local a = (arg or ""):lower():match("^%s*(%S*)")
+        if a == "probe" and R.EchoesTracker then R.EchoesTracker.Probe()
+        elseif a == "sim" and R.EchoesSim then if R.EchoesSim.Active() then R.EchoesSim.Stop() else R.EchoesSim.Start() end
+        elseif R.EchoesTracker then R.Print("usage: /tui eof probe | sim")
+        else Unavailable("Echoes of Faith") end
     end },
     -- Kept for checking the Food and Drink buttons' item rules against the game; also /tui diagnostics probe.
     { name = "probe", usage = "probe", desc = "list what the game says about consumables in your bags", hidden = true, fn = function()

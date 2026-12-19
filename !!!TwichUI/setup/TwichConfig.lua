@@ -75,6 +75,7 @@ TC.LOCAL = {
     ["ui.markerBarPosition"] = "place", ["ui.campingBarPosition"] = "place", ["ui.campingRestPosition"] = "place", ["ui.campingBar.unlockMode"] = "place", ["ui.campingBar.eatItem"] = "other", ["ui.refreshments.position"] = "place", ["ui.partyPins.position"] = "place", ["ui.classBarsPosition"] = "place", ["ui.cozyBag"] = "place", ["ui.cozyBagButton.x"] = "place", ["ui.cozyBagButton.y"] = "place",
     ["ui.navigation.position"] = "place", ["ui.navigation.arrowPosition"] = "place", ["ui.navigation.unlockMode"] = "place",
     ["ui.healerWatch.point"] = "place", ["ui.healerWatch.x"] = "place", ["ui.healerWatch.y"] = "place",
+    ["ui.echoes.point"] = "place", ["ui.echoes.x"] = "place", ["ui.echoes.y"] = "place", ["ui.echoes.unlocked"] = "place",
     ["ui.buffBack.x"] = "place", ["ui.buffBack.y"] = "place", ["ui.buffBack.unlockMode"] = "place",
     -- the rest
     ["modules.restedxpSkin"] = "other", ["modules.qolTwichUISettingsButton"] = "other",
@@ -1859,6 +1860,21 @@ local function Define()
             end
         end
         Table(g, { "ui", "targetArt" }, TA, keys, TA and TA.ENUM)
+    end
+
+    g = Group("echoesOfFaith", "Echoes of Faith", { page = "echoesOfFaith",
+        note = "Whether the Prayer of Mending tracker is on, when it shows and how it looks. Where it sits on your screen stays yours. It only reads and shows; it never casts or acts for you." })
+    Switches(g, { "echoesOfFaith" })
+    do
+        local EC = R.EchoesConfig
+        local keys = {}
+        if EC then
+            for key in pairs(EC.DEFAULTS) do
+                if key ~= "point" and key ~= "x" and key ~= "y" and key ~= "unlocked" then keys[#keys + 1] = key end
+            end
+            table.sort(keys)
+        end
+        Table(g, { "ui", "echoes" }, EC, keys, EC and EC.ENUM)
     end
 
     g = Group("executeRange", "Execute Range", { page = "executeRange",

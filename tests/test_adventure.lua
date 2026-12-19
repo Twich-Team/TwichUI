@@ -73,7 +73,8 @@ c.FireEvent("ADDON_LOADED", "!!!TwichUI")
 local R = c.TwichUI
 local A = R.Adventure
 local Store, Runs, Loot, Items, Players, Y, Rc = A.Store, A.Runs, A.Loot, A.Items, A.Players, A.Readiness, A.Recommend
-assert(R:Enabled("adventureCenter"), "the Adventure Center is on by default")
+assert(not R:Enabled("adventureCenter") and not A.active, "the Adventure Center is off by default")
+R:SetEnabled("adventureCenter", true)   -- everything below covers it turned on
 assert(A.active and A.ListenerCount() > 10, "listening while on")
 assert(c.TwichUIAdventureDB.version == Store.VERSION and not Store.held)
 for _, line in ipairs(printed) do assert(not line:find("Adventure"), "nothing printed at load: " .. line) end

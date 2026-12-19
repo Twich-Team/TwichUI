@@ -264,6 +264,7 @@ Define("reminders", { apply = Refresh("ReminderController") })
 -- Healer Watch: off removes the panel and every event at once
 Define("healerWatch", { apply = Refresh("HealerWatcher") })
 Define("buffBack", { apply = Refresh("BuffBackWatch") })
+Define("echoesOfFaith", { apply = Refresh("EchoesTracker") })
 
 -- Loot Rolls: off removes every card and event at once and gives the game's roll frames back; your rules are kept
 Define("lootRolls", { apply = Refresh("LootRolls") })

@@ -104,7 +104,21 @@ local function CharacterKey()
     local name = UnitName and UnitName("player")
     local realm = GetRealmName and GetRealmName()
     if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT then return nil end
-    if type(realm) ~= "string" or realm == "" then return nil end
+    if type(realm) ~= "string" or realm == "" then
+        -- The game didn't say the realm this session. This character's saved choice is kept under "Name - Realm": use that very key,
+        -- so its profile (and every setting in it) is found. Several realms with this name: the one on the profile in use, else the first.
+        local _, state, _, keys = Store()
+        if keys then
+            local prefix, found = name .. " - ", {}
+            for k in pairs(keys) do
+                if type(k) == "string" and k:sub(1, #prefix) == prefix then found[#found + 1] = k end
+            end
+            table.sort(found)
+            for _, k in ipairs(found) do if state and keys[k] == state.live then return k end end
+            if found[1] then return found[1] end
+        end
+        return name   -- no realms at all and nothing saved: the name alone
+    end
     return name .. " - " .. realm
 end
 
@@ -521,7 +535,16 @@ end
 local function OnLogin()
     if available or me then return end
     me = CharacterKey()
-    if not me then why = "no-character" return end
+    if not me then
+        why = "no-character"
+        -- the name and realm are certainly known once the world has loaded: one more try there
+        R:On("PLAYER_ENTERING_WORLD", function()
+            if available or me then return end
+            me = CharacterKey()
+            if me then SelectLate() end
+        end)
+        return
+    end
     SelectLate()
 end
 
