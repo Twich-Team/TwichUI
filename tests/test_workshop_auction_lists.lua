@@ -94,52 +94,57 @@ do
     -- A second list holding two BiS pieces (saved without any quantity).
     local bis=L.Create("BiS Chest");L.Toggle(bis,11,0);L.Toggle(bis,12,0)
 
-    -- Lists tab: opens without searching; no quantity goal is a wishlist entry.
+    -- Lists tab: opens without searching; no quantity goal is a wishlist ("Watching") entry.
     A.Go("lists");A.Render();local lp=A.Page("lists")
+    local function Row(itemID) for _,rw in ipairs(lp.list.rows) do if rw:IsShown() and rw.data and rw.data.item==itemID then return rw end end end
+    local function Groups() local g={};for _,d in ipairs(lp.list.data) do if d.group then g[#g+1]=d.group end end return table.concat(g,",") end
     Same(s.Count("SendSearchQuery"),0,"opening a list starts no scan");Same(lp.selected,pr.id)
     Same(lp.title:GetText(),"Priest Reagents");Same(lp.summary:GetText(),"1 item");Check(lp.addItems:IsShown())
-    local r=lp.list.rows[1];Check(r:IsShown());Same(r.need:GetText(),"Wishlist","no goal is not a shortage");Check(not lp.checkMissing:IsShown())
-    Same(r.main:GetText(),"Not checked yet","nothing scanned yet")
-    -- Goals live in one small popover with explicit labels.
+    Same(Groups(),"Watching");local r=Row(10);Same(r.need:GetText(),"in bags","no goal is not a shortage");Check(r.hint:IsShown(),"Set quantity hint");Same(r.price:GetText(),"—")
+    -- Quantity is edited right on the row: 8 in bags / 20 wanted -> Need 12.
+    local function SetQty(rw,text) rw.qty:SetText(text);rw.qty:GetScript("OnEditFocusLost")(rw.qty) end
+    SetQty(r,"20")
+    Same(L.Items(pr.id)[1].qty,20);Same(Groups(),"To restock");r=Row(10);Same(r.need:GetText(),"Need 12");Same(r.bags:GetText(),"8 /");Check(not r.hint:IsShown())
+    Same(r.buy.text:GetText(),"Buy 12","Quick Buy shows the shortfall");Same(lp.summary:GetText(),"1 item · 1 to restock")
+    -- Quick Buy reuses the existing flow: 3 in bags of 10 wanted prefills 7; a wishlist or stocked row defaults to 1.
+    local got;local orig=A.QuickBuy;A.QuickBuy=function(row,q) got={row=row,q=q};return orig(row,q) end
+    s.commodity=true;bags[10]=3;SetQty(r,"10");A.Render();r=Row(10);Same(r.buy.text:GetText(),"Buy 7")
+    Press.Must(r.buy);Check(got,"opens the existing Quick Buy");Same(got.q,7,"7 prefilled: 10 wanted minus 3 in bags");Same(got.row.itemKey.itemLevel,0)
+    got=nil;SetQty(r,"2");A.Render();r=Row(10);Same(r.buy.text:GetText(),"Quick Buy");Press.Must(r.buy);Same(got.q,1,"stocked row defaults to 1, not the full target");Same(Groups(),"Stocked")
+    got=nil;SetQty(r,"");A.Render();r=Row(10);Press.Must(r.buy);Same(got.q,1,"wishlist row defaults to 1");Same(Groups(),"Watching")
+    A.QuickBuy=orig;s.commodity=false;bags[10]=8;SetQty(r,"20");A.Render()
+    Same(s.Count("PlaceBid")+s.Count("StartCommoditiesPurchase")+s.Count("ConfirmCommoditiesPurchase"),0,"opening Quick Buy never purchases")
+    -- Goals popover still carries the optional price alert and Remove.
     local function SetGoals(listID,entry,qty,price)
         A.Lists.EditGoals(lp.options,listID,entry);local f=c.TwichUIAuctionListGoals;Check(f:IsShown())
         f.qty:SetText(qty or "");f.price:SetText(price or "");Press.Must(f.done)
     end
-    SetGoals(pr.id,L.Items(pr.id)[1],"20");A.Render()
-    Same(L.Items(pr.id)[1].qty,20);r=lp.list.rows[1];Same(r.need:GetText(),"Need 12","20 wanted, 8 in bags");Same(r.detail:GetText(),"8 in bags / 20 wanted")
-    Same(lp.summary:GetText(),"1 item · 1 still needed");Check(lp.checkMissing:IsShown(),"Check Missing appears once a goal exists")
-    Check(lp.checkMissing.text:GetText():find("(1)",1,true),"with a count")
-    -- Check Missing on a list with one covered and one missing item.
-    lp.selected=bis;A.Render();Check(not lp.checkMissing:IsShown(),"no goals, no Check Missing")
-    SetGoals(bis,L.Items(bis)[1],"1");SetGoals(bis,L.Items(bis)[2],"2");A.Render();Check(lp.checkMissing:IsShown())
+    -- Mixed list: grouped, with an accurate summary.
+    lp.selected=bis;A.Render();Same(Groups(),"Watching");Same(lp.summary:GetText(),"2 items")
+    SetQty(Row(11),"1");SetQty(Row(12),"2");A.Render()
+    Same(Groups(),"To restock,Stocked");Same(lp.summary:GetText(),"2 items · 1 to restock")
     Same(#L.Missing(bis),1,"item 11 is covered (1 of 1), item 12 is missing");Same(L.Missing(bis)[1].item,12)
-    Same(lp.summary:GetText(),"2 items · 1 still needed")
+    -- One quiet list-level Refresh prices (no per-row check buttons).
+    Check(Row(11).check==nil,"no per-row Check price button");Check(lp.checkAll==nil and lp.checkMissing==nil)
     local b0=s.Count("SendBrowseQuery")
-    Press.Must(lp.checkMissing);Same(s.Count("SendBrowseQuery"),b0+1,"only the missing item is checked, with the ordinary name browse")
-    Same(s.calls[#s.calls].args[1].searchString,"Belt of Insight");Check(not s.calls[#s.calls].args[1].filters or #s.calls[#s.calls].args[1].filters==0,"no exact-match filter")
-    A.Render();Check(lp.status:GetText():find("Checking",1,true),"progress is shown in place")
+    Press.Must(lp.refresh);Same(s.Count("SendBrowseQuery"),b0+1,"refresh uses the ordinary name browse");A.Render()
+    Check(lp.status:GetText():find("Refreshing",1,true),"progress is shown in place")
+    s.browse={{itemKey={itemID=11},totalQuantity=2,minPrice=500}}
+    Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render();Same(s.Count("SendBrowseQuery"),b0+2,"next item")
     s.browse={{itemKey={itemID=12,itemLevel=15},totalQuantity=3,minPrice=700},{itemKey={itemID=99},totalQuantity=1,minPrice=5}}
     Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
-    Same(s.Count("SendBrowseQuery"),b0+1,"the queue ends after the last missing item");Check(lp.queue==nil)
-    Check(L.KnownKey(12,0) and L.KnownKey(12,0).itemLevel==15,"the game's own key (with its item level) is remembered")
+    Same(s.Count("SendBrowseQuery"),b0+2,"queue ends");Check(lp.queue==nil);Same(s.Count("SendSearchQuery"),0,"never an item-ID-only key")
+    Check(L.KnownKey(12,0).itemLevel==15,"the game's own key is remembered");Same(L.Quote("11:0").unit,500)
+    Same(lp.status:GetText(),"Prices checked just now","one shared timestamp")
     local quote=L.Quote("12:0");Check(quote and quote.unit,"live quote recorded");Same(L.Status("12:0",nil,c.GetTime(),os.time(),Q.epoch).state,"live")
-    Same(s.Count("PlaceBid")+s.Count("StartCommoditiesPurchase"),0,"nothing is ever bought")
-    -- Max price: a live quote at or below it is highlighted.
-    local gear;local function Gear() for _,rw in ipairs(lp.list.rows) do if rw.data and rw.data.item==12 then gear=rw end end end
-    SetGoals(bis,L.Items(bis)[2],"2",tostring(quote.unit+100).."c");A.Render();Gear()
-    Check(gear.atTarget,"live quote at or below the max is highlighted");Check(gear.selected,"row is marked")
-    Check(gear.sub:GetText():find("within your max",1,true))
-    SetGoals(bis,L.Items(bis)[2],"2",tostring(quote.unit-1).."c");A.Render();Gear();Check(not gear.atTarget)
-    -- Check Prices queues every item one at a time through the same read layer.
-    Q.snapshot=nil;lp.queue=nil
-    b0=s.Count("SendBrowseQuery")
-    Press.Must(lp.checkAll);Same(s.Count("SendBrowseQuery"),b0+1,"first item of Check Prices")
-    s.browse={{itemKey={itemID=11},totalQuantity=2,minPrice=500}}
-    Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
-    Check(s.Count("SendBrowseQuery")>=b0+1);Same(L.Quote("11:0").unit,500)
-    Same(s.Count("SendSearchQuery"),0,"price checks never send an item-ID-only key")
+    -- Price alert: a live price at or below the max turns the row green and marks it.
+    SetGoals(bis,L.Items(bis)[2],"2",tostring(quote.unit+100).."c");A.Render()
+    local gear=Row(12);Check(gear.atTarget,"live quote at or below the max is highlighted");Check(gear.selected)
+    SetGoals(bis,L.Items(bis)[2],"2",tostring(quote.unit-1).."c");A.Render();Check(not Row(12).atTarget)
+    -- Gear is bought one listing at a time: Quick Buy opens its live listings by the game's own key.
+    local before=s.Count("SendSearchQuery");Press.Must(Row(12).buy);Same(s.Count("SendSearchQuery"),before+1,"gear opens its live listings");Same(s.calls[#s.calls].args[1].itemLevel,15)
     -- Add Items goes to Browse with a banner naming the list and a way back.
-    Q.snapshot=nil;lp.queue=nil;A.Render()
+    A.Go("lists");Q.snapshot=nil;lp.queue=nil;A.Render()
     Press.Must(lp.addItems);Same(A.Mode(),"browse");local bar=A.Frame().addBar;Check(bar and bar:IsShown());Check(bar.text:GetText():find("BiS Chest",1,true))
     Press.Must(bar.back);Same(A.Mode(),"lists");Check(not bar:IsShown())
     A.Lists.BeginAdd(bis);A.Go("sell");Check(not bar:IsShown(),"leaving Browse ends add mode")
@@ -176,15 +181,18 @@ do
     bags,ok=L.Bags(exact);Same(bags,0);Check(ok);Same(L.Shortfall(exact,bags,ok),1,"another roll does not cover the exact one")
     Same(#L.Missing(id),1);Same(L.Missing(id)[1].suffix,5)
     A.Go("lists");A.Render();local lp=A.Page("lists")
-    local rows={};for _,rw in ipairs(lp.list.rows) do if rw:IsShown() and rw.data then rows[rw.data.suffix]=rw end end
-    Same(rows[0].need:GetText(),"Enough in bags");Same(rows[5].need:GetText(),"Need 1");Check(rows[5].name:GetText():find("exact roll",1,true))
-    readable=false;A.Render()
+    local rows={};local function Rows() for _,rw in ipairs(lp.list.rows) do if rw:IsShown() and rw.data then rows[rw.data.suffix]=rw end end end;Rows()
+    Same(rows[0].need:GetText(),"Stocked");Same(rows[5].need:GetText(),"Need 1");Check(rows[5].name:GetText():find("exact roll",1,true))
+    Same(rows[5].buy.text:GetText(),"Buy 1")
+    readable=false;A.Render();Rows()
     Check(L.Bags(exact)==0 and select(2,L.Bags(exact))==false,"unreadable links are not verified")
-    Same(rows[5].need:GetText(),"Can't verify this exact roll in your bags");Same(#L.Missing(id),1,"unverified stays in Check Missing")
-    readable=true;roll=5;A.Render();Same(rows[5].need:GetText(),"Enough in bags","the exact roll in bags covers it");Same(#L.Missing(id),0)
-    -- View Auctions on an exact roll searches only that roll.
+    Same(rows[5].need:GetText(),"can't verify exact roll");Same(#L.Missing(id),1,"unverified stays to-restock")
+    readable=true;roll=5;A.Render();Rows();Same(rows[5].need:GetText(),"Stocked","the exact roll in bags covers it");Same(#L.Missing(id),0)
+    -- Quick Buy on an exact roll never falls back to a different roll.
+    local b0,s0=s.Count("SendBrowseQuery"),s.Count("SendSearchQuery")
+    Press.Must(rows[5].buy);Same(s.Count("SendBrowseQuery"),b0);Same(s.Count("SendSearchQuery"),s0,"no key for this roll: explained, not broadened")
     L.keys["20:5"]={itemID=20,itemLevel=7,itemSuffix=5,battlePetSpeciesID=0}
-    rows[5]:GetScript("OnClick")(rows[5]);Same(s.Count("SendSearchQuery"),1);Same(s.calls[#s.calls].args[1].itemSuffix,5,"exact roll, not a broader search");Same(s.calls[#s.calls].args[1].itemLevel,7,"with the game's own key")
+    Press.Must(rows[5].buy);Same(s.Count("SendSearchQuery"),s0+1);Same(s.calls[#s.calls].args[1].itemSuffix,5,"exact roll, not a broader search");Same(s.calls[#s.calls].args[1].itemLevel,7,"with the game's own key")
     -- Empty states, each with one action.
     local c2,W2=Setup();local A2=W2.AuctionUI;A2.Go("lists");A2.Render();local p2=A2.Page("lists")
     Check(p2.empty:IsShown());Same(p2.empty.title:GetText(),"Create your first list");Same(p2.empty.action.text:GetText(),"+ New List");Check(not p2.addItems:IsShown())

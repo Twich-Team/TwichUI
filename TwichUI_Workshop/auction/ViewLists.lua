@@ -9,9 +9,11 @@ A.Lists = V
 local page
 local GOOD = { 0.45, 0.88, 0.5 }
 local WARN = { 0.95, 0.72, 0.35 }
-local ROW_H = 60
-local RIGHT = { edit = 8, check = 58, price = 150 }   -- right offsets of the row's right-hand controls
-local NAME_R = 290
+local ROW_H = 42
+-- Right-hand columns, measured from the row's right edge: {offset, width}. Close together so a row scans across.
+local COL = { buy = { 8, 88 }, price = { 100, 92 }, qty = { 196, 138 } }
+local NAME_R = 346
+local TABLE_MAX = 680   -- the table never spreads wider than this on a wide frame
 
 local function MoneyText(copper)
     if not copper then return "" end
@@ -108,6 +110,32 @@ local function ViewAuctions(d)
     A.OpenBrowse(d.item, d.qty, { live = true, suffix = suffix })
 end
 
+-- Quick Buy reuses the existing flow. A commodity opens the existing quantity box (restock rows prefilled with the
+-- shortfall, everything else 1), which then fetches a live quote, shows the total and asks for confirmation; gear is
+-- bought one listing at a time, so it opens that item's live listings (an exact roll only by its own key). A cached
+-- price on the row informs only: it is never handed to the purchase.
+function V.BuyQuantity(d)
+    local bags, verified = L.Bags(d)
+    local short = L.Shortfall(d, bags, verified)
+    return (short and short > 0) and short or 1
+end
+local function QuickBuy(d)
+    if not (A.Live() and W.AuctionReads.Available()) then A.Note("Quick Buy works at an auctioneer."); return false end
+    local suffix = d.suffix or 0
+    local key = L.KnownKey(d.item, suffix)
+    if suffix > 0 and not key then
+        A.Note("Can't verify this exact roll's auction yet, so Quick Buy won't guess a different one. Search it in Browse once, then try again.")
+        return false
+    end
+    local qty = V.BuyQuantity(d)
+    local ok, info = pcall(C_AuctionHouse.GetItemKeyInfo, key or { itemID = d.item, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 })
+    if ok and type(info) == "table" and W.Plain(info.isCommodity) == true then
+        return A.QuickBuy({ item = d.item, itemKey = W.AuctionReads.Key({ itemID = d.item }), info = AD.Info(d.item) }, qty)
+    end
+    return A.OpenBrowse(d.item, qty, { live = true, suffix = suffix })
+end
+V.QuickBuy = QuickBuy
+
 ---------------------------------------------------------------------------
 -- Goals popover: Wanted quantity and Max price per item, both optional.
 ---------------------------------------------------------------------------
@@ -126,11 +154,11 @@ local function Goals()
     f.qty:SetPoint("TOPLEFT", 14, -60); f.qty:SetMaxLetters(6); f.qty:SetNumeric(true)
     local qnote = A.Text(f, "Counted from your bags only. The bank and your other characters are not included.", 11, 14, -92, -14, UI.K.textDim)
     qnote:SetWordWrap(true); qnote:SetHeight(30)
-    A.Text(f, "Max price per item (optional)", 12, 14, -130, -14, UI.K.textDim)
+    A.Text(f, "Max price per item (price alert, optional)", 12, 14, -130, -14, UI.K.textDim)
     f.price = UI.Search(f, 170, 28, "e.g. 12g 50s")
     f.price:SetPoint("TOPLEFT", 14, -148); f.price:SetMaxLetters(14)
     f.price:HookScript("OnTextChanged", function(self) self.hint:SetShown(self:GetText() == "" and not self:HasFocus()) end)
-    local pnote = A.Text(f, "A live price at or below this is highlighted. It never buys anything.", 11, 14, -180, -14, UI.K.textDim)
+    local pnote = A.Text(f, "Price alert: a live price at or below this turns green. It never buys anything.", 11, 14, -180, -14, UI.K.textDim)
     pnote:SetWordWrap(true); pnote:SetHeight(30)
     f.done = UI.Button(f, "Done", 96, "primary", function() f:Hide() end, 28)
     f.done:SetPoint("BOTTOMLEFT", 14, 50)
@@ -188,44 +216,85 @@ end
 ---------------------------------------------------------------------------
 -- Item rows
 ---------------------------------------------------------------------------
+local function Sep(r)
+    local t = UI.L.Solid(r, "ARTWORK", UI.K.text, 0.07)
+    t:SetHeight(1); t:SetPoint("BOTTOMLEFT", 6, 0); t:SetPoint("BOTTOMRIGHT", -6, 0)
+    return t
+end
+local function CommitQty(r)
+    local d, list = r.data, Selected()
+    if not (d and list) then return end
+    local text = r.qty:GetText()
+    local n = tonumber(text)
+    if text == "" then L.SetQty(list.id, d.key, nil)
+    elseif n and n >= 1 then L.SetQty(list.id, d.key, n) end
+    A.Render()
+end
 local function MakeRow(parent)
     local r = CreateFrame("Button", nil, parent)
     UI.Hover(r)
-    r.pic = UI.ItemIcon(r, 36); r.pic:SetPoint("LEFT", 8, 0)
-    local function Line(size, y, color)
-        local t = UI.Text(r, size, color or UI.K.text); t:SetJustifyH("LEFT"); t:SetWordWrap(false)
-        t:SetPoint("TOPLEFT", 54, y); t:SetPoint("RIGHT", -NAME_R, 0)
-        return t
-    end
-    r.name = Line(14, -8)
-    r.need = Line(13, -27)
-    r.detail = Line(11, -44, UI.K.textDim)
-    r.main = UI.Text(r, 13, UI.K.text); r.main:SetWidth(132); r.main:SetJustifyH("CENTER"); r.main:SetPoint("RIGHT", -RIGHT.price, 9)
-    r.sub = UI.Text(r, 11, UI.K.textDim); r.sub:SetWidth(132); r.sub:SetJustifyH("CENTER"); r.sub:SetPoint("RIGHT", -RIGHT.price, -9)
-    r.check = UI.Button(r, "Check price", 86, "secondary", function()
-        local d = r.data
-        if d then Queue(page, { d }) end
+    r.sep = Sep(r)
+    -- Group heading mode: To restock / Watching / Stocked
+    r.band = UI.L.Solid(r, "BACKGROUND", UI.K.bronzeText, 0.10); r.band:SetPoint("TOPLEFT", 2, 0); r.band:SetPoint("BOTTOMRIGHT", -2, 0)
+    r.group = UI.Text(r, 12, UI.K.bronzeText); r.group:SetPoint("LEFT", 12, 0); r.group:SetJustifyH("LEFT")
+    -- Item mode
+    r.pic = UI.ItemIcon(r, 28); r.pic:SetPoint("LEFT", 8, 0)
+    r.name = UI.Text(r, 13, UI.K.text); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
+    r.name:SetPoint("LEFT", 44, 0); r.name:SetPoint("RIGHT", -NAME_R, 0)
+    -- In bags / Wanted: "3 / [10]" with Need 7 below; "Set quantity" when there is no goal.
+    r.bags = UI.Text(r, 13, UI.K.text); r.bags:SetJustifyH("RIGHT"); r.bags:SetWidth(40)
+    r.qty = UI.L.EditBox(r, 56, 22); UI.CL.Dress(r.qty, "field")
+    r.qty:SetPoint("RIGHT", -COL.qty[1], 7); r.qty:SetJustifyH("CENTER"); r.qty:SetMaxLetters(6); r.qty:SetNumeric(true)
+    r.bags:SetPoint("RIGHT", r.qty, "LEFT", -6, 0)
+    r.hint = UI.Text(r, 11, UI.K.textDim); r.hint:SetPoint("CENTER", r.qty, "CENTER", 0, 0); r.hint:SetText("Set quantity")
+    r.hint:EnableMouse(false)
+    local function Hint() r.hint:SetShown(r.qty:GetText() == "" and not r.qty:HasFocus()) end
+    r.qty:HookScript("OnTextChanged", Hint); r.qty:HookScript("OnEditFocusGained", Hint)
+    r.qty:SetScript("OnEscapePressed", function(self) r.revert = true; self:ClearFocus() end)
+    r.qty:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    r.qty:SetScript("OnEditFocusLost", function()
+        Hint()
+        if r.revert then r.revert = nil; A.Render(); return end
+        CommitQty(r)
+    end)
+    UI.Tip(r.qty, "Wanted quantity", "How many you want to keep. Counted from your bags only; the bank and your other characters are not included. Leave it blank to just watch the item.")
+    r.need = UI.Text(r, 11, UI.K.textDim); r.need:SetWidth(COL.qty[2]); r.need:SetJustifyH("CENTER")
+    r.need:SetPoint("RIGHT", -COL.qty[1] + (COL.qty[2] - 100) / 2, -10)
+    r.price = UI.Text(r, 13, UI.K.text); r.price:SetWidth(COL.price[2]); r.price:SetJustifyH("CENTER"); r.price:SetPoint("RIGHT", -COL.price[1], 0)
+    r.buy = UI.Button(r, "Quick Buy", COL.buy[2], "primary", function()
+        if r.data then QuickBuy(r.data) end
     end, 26)
-    r.check:SetPoint("RIGHT", -RIGHT.check, 0)
-    UI.Tip(r.check, "Check price", "Looks up this item's lowest live price and shows it here. Nothing opens and nothing is bought.")
-    r.edit = UI.Button(r, "Edit", 46, "secondary", function()
-        local d, list = r.data, Selected()
-        if d and list then V.EditGoals(r.edit, list.id, d) end
-    end, 26)
-    r.edit:SetPoint("RIGHT", -RIGHT.edit, 0)
-    UI.Tip(r.edit, "Edit goals", "Set a wanted quantity and a max price per item, or remove this item from the list.")
-    for _, child in ipairs({ r.check, r.edit }) do r:Follow(child) end
+    r.buy:SetPoint("RIGHT", -COL.buy[1], 0)
+    for _, child in ipairs({ r.qty, r.buy }) do r:Follow(child) end
     r:RegisterForClicks("LeftButtonUp")
-    r:SetScript("OnClick", function(self) if self.data then ViewAuctions(self.data) end end)
+    r:SetScript("OnClick", function(self)
+        local d, list = self.data, Selected()
+        if d and list and not self.isGroup then V.EditGoals(self.name, list.id, d) end
+    end)
     r.TipEnter = function(self)
         local d = self.data
-        if not (d and GameTooltip) then return end
+        if self.isGroup or not (d and GameTooltip) then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetItemByID(d.item)
-        GameTooltip:AddLine("Click to view this item's auctions in Browse.", 0.6, 0.6, 0.6)
+        local st = self.status
+        if st and st.state == "last" then GameTooltip:AddLine("Price is last seen " .. UI.Ago(st.at) .. ". Quick Buy fetches live listings.", 0.9, 0.7, 0.35, true)
+        elseif st and st.state == "unchecked" then GameTooltip:AddLine("Price not checked yet. Use Refresh prices, or Quick Buy to see live listings.", 0.9, 0.7, 0.35, true) end
+        GameTooltip:AddLine("Click for a price alert, View Auctions or Remove.", 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end
     r.TipLeave = function(self) R.Interact.HideTip(self) end
-    r.fill = function(self, d)
+    r.fill = function(self, row)
+        self.isGroup = row.group ~= nil
+        local group = self.isGroup
+        self:EnableMouse(not group)
+        self.band:SetShown(group); self.group:SetShown(group)
+        for _, w in ipairs({ self.pic, self.name, self.bags, self.qty, self.need, self.price, self.buy }) do w:SetShown(not group) end
+        if group then
+            self.data = nil; self.hint:Hide()
+            self.group:SetText(row.group .. "  " .. row.count)
+            self:SetSelected(false)
+            return
+        end
+        local d = row.entry
         self.data = d
         local info = AD.Info(d.item)
         if not info.known then AD.Request(d.item, true) end
@@ -237,51 +306,31 @@ local function MakeRow(parent)
         self.pic.tex:SetTexture(info.icon or UI.ICON_BLANK)
         self.name:SetText(title); UI.ItemQuality(self.name, info.quality)
 
-        -- Quantity: "Need 12" first, then "8 in bags / 20 wanted". No goal means a wishlist entry, not a shortage.
+        -- In bags / Wanted, then Need. A row with no goal is a wishlist entry, not a shortage.
         local bags, verified = L.Bags(d)
         local short = L.Shortfall(d, bags, verified)
-        local detail = {}
-        if not d.qty then
-            self.need:SetText("Wishlist"); UI.Paint(self.need, UI.K.textDim)
-            if bags ~= nil and verified then detail[#detail + 1] = bags .. " in bags" end
-        elseif bags == nil then
-            self.need:SetText("Bag count unavailable"); UI.Paint(self.need, WARN)
-            detail[#detail + 1] = d.qty .. " wanted"
-        elseif short == nil then
-            self.need:SetText("Can't verify this exact roll in your bags"); UI.Paint(self.need, WARN)
-            detail[#detail + 1] = d.qty .. " wanted"
-        elseif short > 0 then
-            self.need:SetText("Need " .. short); UI.Paint(self.need, UI.K.bronzeText)
-            detail[#detail + 1] = bags .. " in bags / " .. d.qty .. " wanted"
-        else
-            self.need:SetText("Enough in bags"); UI.Paint(self.need, GOOD)
-            detail[#detail + 1] = bags .. " in bags / " .. d.qty .. " wanted"
-        end
-        if d.price then detail[#detail + 1] = "Max " .. MoneyText(d.price) .. " each" end
-        self.detail:SetText(table.concat(detail, " · "))
+        if not self.qty:HasFocus() then self.qty:SetText(d.qty and tostring(d.qty) or "") end
+        self.hint:SetShown(not d.qty and not self.qty:HasFocus())
+        self.bags:SetText(bags ~= nil and (tostring(bags) .. (d.qty and " /" or "")) or "—")
+        if not d.qty then self.need:SetText(bags ~= nil and "in bags" or "bag count unavailable"); UI.Paint(self.need, UI.K.textDim)
+        elseif bags == nil then self.need:SetText("bag count unavailable"); UI.Paint(self.need, WARN)
+        elseif short == nil then self.need:SetText("can't verify exact roll"); UI.Paint(self.need, WARN)
+        elseif short > 0 then self.need:SetText("Need " .. short); UI.Paint(self.need, UI.K.bronzeText)
+        else self.need:SetText("Stocked"); UI.Paint(self.need, GOOD) end
 
-        -- Price: live, last seen, no listings and not checked stay distinct. A cached price never meets a goal.
+        -- Price each. Cached prices are dimmed and never count as a live match; one shared timestamp sits in the toolbar.
         local reads = W.AuctionReads
         local st = L.Status(d.key, Stored(d.item), GetTime(), time(), reads.epoch)
         local hit = L.AtTarget(d, st)
-        if st.state == "live" then
-            self.main:SetText(UI.Money(st.unit)); UI.Paint(self.main, hit and GOOD or UI.K.text)
-            self.sub:SetText(hit and "Live · within your max" or "Lowest live price, each")
-            UI.Paint(self.sub, hit and GOOD or UI.K.textDim)
-        elseif st.state == "none" then
-            self.main:SetText("No listings"); UI.Paint(self.main, UI.K.text)
-            self.sub:SetText("Checked just now"); UI.Paint(self.sub, UI.K.textDim)
-        elseif st.state == "last" then
-            self.main:SetText(UI.Money(st.unit)); UI.Paint(self.main, UI.K.textDim)
-            self.sub:SetText("Last seen " .. UI.Ago(st.at)); UI.Paint(self.sub, UI.K.textDim)
-        elseif st.state == "none-old" then
-            self.main:SetText("No listings"); UI.Paint(self.main, UI.K.textDim)
-            self.sub:SetText("Checked " .. UI.Ago(st.at)); UI.Paint(self.sub, UI.K.textDim)
-        else
-            self.main:SetText("Not checked yet"); UI.Paint(self.main, UI.K.textDim); self.sub:SetText("")
-        end
+        if st.state == "live" then self.price:SetText(UI.Money(st.unit)); UI.Paint(self.price, hit and GOOD or UI.K.text)
+        elseif st.state == "none" then self.price:SetText("No listings"); UI.Paint(self.price, UI.K.textDim)
+        elseif st.state == "last" then self.price:SetText(UI.Money(st.unit)); UI.Paint(self.price, UI.K.textDim)
+        elseif st.state == "none-old" then self.price:SetText("No listings"); UI.Paint(self.price, UI.K.textDim)
+        else self.price:SetText("—"); UI.Paint(self.price, UI.K.textDim) end
         self.status, self.atTarget, self.shortfall = st, hit, short
-        self.check:SetEnabled(A.Live() and reads.Available() and page.queue == nil)
+        -- Quick Buy: "Buy 7" when the shortfall is known, otherwise the plain action (defaults to 1).
+        self.buy.text:SetText(short and short > 0 and ("Buy " .. short) or "Quick Buy")
+        self.buy:SetEnabled(A.Live() and reads.Available())
         self:SetSelected(hit)
     end
     return r
@@ -386,12 +435,17 @@ A.OnPage = function(key) if V.adding and key ~= "browse" then V.EndAdd(false) en
 ---------------------------------------------------------------------------
 -- Page
 ---------------------------------------------------------------------------
+local function Label(parent, text, anchor, off, width)
+    local t = UI.Text(parent, 11, UI.K.textDim); t:SetJustifyH("CENTER"); t:SetWidth(width)
+    t:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", -(off + 20), 5); t:SetText(text)
+    return t
+end
 local function Build(p)
     page = p
     p.queue = nil
     local card = A.Card(p, "My Lists", 100); p.pickCard = card
-    card:SetWidth(214); card:SetPoint("TOPLEFT", 0, 0); card:SetPoint("BOTTOMLEFT", 0, 0)
-    p.newButton = UI.Button(card, "+ New List", 194, "primary", function() Naming(p, "new") end, 30)
+    card:SetWidth(190); card:SetPoint("TOPLEFT", 0, 0); card:SetPoint("BOTTOMLEFT", 0, 0)
+    p.newButton = UI.Button(card, "+ New List", 170, "primary", function() Naming(p, "new") end, 30)
     p.newButton:SetPoint("TOPLEFT", 10, -38)
     p.nameBox = UI.Search(card, 100, 30, "List name…")
     p.nameBox:SetPoint("TOPLEFT", 10, -38); p.nameBox:SetPoint("TOPRIGHT", -10, -38); p.nameBox:SetMaxLetters(L.NAME_MAX); p.nameBox:Hide()
@@ -404,37 +458,43 @@ local function Build(p)
     local body = A.Card(p, "", 100); p.body = body
     body:SetPoint("TOPLEFT", card, "TOPRIGHT", 10, 0); body:SetPoint("BOTTOMRIGHT", 0, 0)
     body.heading:Hide()
-    -- Header: name, summary and the one primary action.
-    p.title = UI.Text(body, 20, UI.K.bronzeText, "serif"); p.title:SetJustifyH("LEFT"); p.title:SetWordWrap(false)
-    p.title:SetPoint("TOPLEFT", 16, -14); p.title:SetPoint("RIGHT", -190, 0)
-    p.summary = UI.Text(body, 12, UI.K.textDim); p.summary:SetJustifyH("LEFT")
-    p.summary:SetPoint("TOPLEFT", 16, -42); p.summary:SetPoint("RIGHT", -190, 0)
-    p.options = UI.Button(body, "Options", 66, "secondary", function() V.Options(p.options) end, 30)
-    p.options:SetPoint("TOPRIGHT", -12, -12)
+    body:HookScript("OnSizeChanged", function() if A.Mode() == "lists" then A.Schedule() end end)
+    -- Compact, darker header: title, summary, Add Items, Options.
+    local head = CreateFrame("Frame", nil, body); p.header = head
+    UI.Panel(head, "espresso"); head:SetHeight(58)
+    head:SetPoint("TOPLEFT", 8, -8); head:SetPoint("TOPRIGHT", -8, -8)
+    p.title = UI.Text(head, 19, UI.K.bronzeText, "serif"); p.title:SetJustifyH("LEFT"); p.title:SetWordWrap(false)
+    p.title:SetPoint("TOPLEFT", 14, -9); p.title:SetPoint("RIGHT", -200, 0)
+    p.summary = UI.Text(head, 12, UI.K.textDim); p.summary:SetJustifyH("LEFT")
+    p.summary:SetPoint("TOPLEFT", 14, -34); p.summary:SetPoint("RIGHT", -200, 0)
+    p.options = UI.Button(head, "Options", 66, "secondary", function() V.Options(p.options) end, 28)
+    p.options:SetPoint("RIGHT", -10, 0)
     UI.Tip(p.options, "List options", "Rename or delete this list.")
-    p.addItems = UI.Button(body, "+ Add Items", 108, "primary", function()
+    p.addItems = UI.Button(head, "+ Add Items", 108, "primary", function()
         local list = Selected()
         if list then V.BeginAdd(list.id) end
-    end, 30)
+    end, 28)
     p.addItems:SetPoint("RIGHT", p.options, "LEFT", -8, 0)
     UI.Tip(p.addItems, "Add items", "Opens Browse. Use the bookmark on any item to save it to this list.")
-    -- Price actions: secondary, and named for what they do (they update prices here, they don't open results).
-    p.checkAll = UI.Button(body, "Check Prices", 112, "secondary", function()
+    -- One quiet list-level action; prices are shown once, with a single timestamp.
+    p.refresh = UI.Button(body, "Refresh prices", 112, "secondary", function()
         local list = Selected()
         if list then Queue(p, L.Items(list.id)) end
-    end, 28)
-    p.checkAll:SetPoint("TOPLEFT", 16, -70)
-    UI.Tip(p.checkAll, "Check Prices", "Looks up the lowest live price for every item in this list, one at a time, and shows it in the rows. Nothing opens and nothing is bought.")
-    p.checkMissing = UI.Button(body, "Check Missing", 140, "secondary", function()
-        local list = Selected()
-        if list then Queue(p, L.Missing(list.id)) end
-    end, 28)
-    p.checkMissing:SetPoint("LEFT", p.checkAll, "RIGHT", 8, 0)
-    UI.Tip(p.checkMissing, "Check Missing", "Checks only the items you still need: they have a wanted quantity that your bags (bank and alts are not counted) don't cover, or an exact roll that can't be verified. Wishlist items and covered items are skipped.")
+    end, 24)
+    p.refresh:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 6, -10)
+    UI.Tip(p.refresh, "Refresh prices", "Looks up the lowest live price for every item in this list, one at a time, and shows it in the Price each column. Nothing opens and nothing is bought.")
     p.status = UI.Text(body, 12, UI.K.textDim); p.status:SetJustifyH("LEFT"); p.status:SetWordWrap(false)
-    -- The rows' own compact section, directly under the header.
+    p.status:SetPoint("LEFT", p.refresh, "RIGHT", 12, 0); p.status:SetPoint("RIGHT", -14, 0)
+    -- The inset table.
     p.list = UI.List(body, ROW_H, MakeRow, 360, false, true)
-    p.list.box:SetPoint("TOPLEFT", 12, -108); p.list.box:SetPoint("TOPRIGHT", -12, -108)
+    p.list.box:SetPoint("TOPLEFT", 12, -136)
+    p.labels = {
+        Label(body, "In bags / Wanted", p.list.box, COL.qty[1], COL.qty[2]),
+        Label(body, "Price each", p.list.box, COL.price[1], COL.price[2]),
+        Label(body, "Quick Buy", p.list.box, COL.buy[1], COL.buy[2]),
+    }
+    p.itemLabel = UI.Text(body, 11, UI.K.textDim); p.itemLabel:SetText("Item")
+    p.itemLabel:SetPoint("BOTTOMLEFT", p.list.box, "TOPLEFT", 12, 5)
     -- Empty states: one obvious action each.
     local e = CreateFrame("Frame", nil, body); p.empty = e
     e:SetPoint("TOPLEFT", 24, -90); e:SetPoint("BOTTOMRIGHT", -24, 24)
@@ -449,6 +509,36 @@ local function Build(p)
     p.events:SetScript("OnEvent", function() if A.Mode() == "lists" then A.Schedule() end end)
 end
 
+-- Rows grouped for scanning: To restock, Watching (no goal), Stocked; a group appears only when it has items.
+function V.Rows(items)
+    local restock, watching, stocked = {}, {}, {}
+    for _, e in ipairs(items) do
+        if not e.qty then watching[#watching + 1] = e
+        elseif L.Needs(e) then restock[#restock + 1] = e
+        else stocked[#stocked + 1] = e end
+    end
+    local rows = {}
+    for _, g in ipairs({ { "To restock", restock }, { "Watching", watching }, { "Stocked", stocked } }) do
+        if #g[2] > 0 then
+            rows[#rows + 1] = { group = g[1], count = #g[2] }
+            for _, e in ipairs(g[2]) do rows[#rows + 1] = { entry = e } end
+        end
+    end
+    return rows, #restock
+end
+local function Checked(items)   -- one shared statement about price freshness
+    local newest, fresh
+    for _, e in ipairs(items) do
+        local q = L.Quote(e.key)
+        if q and (not newest or q.wall > newest) then newest = q.wall end
+        local st = L.Status(e.key, nil, GetTime(), time(), W.AuctionReads.epoch)
+        if st.state == "live" or st.state == "none" then fresh = true end
+    end
+    if fresh then return "Prices checked just now" end
+    if newest then return "Prices last checked " .. UI.Ago(newest) end
+    return "Prices not checked yet"
+end
+
 local function Render(p)
     local lists = L.Lists()
     if not L.Get(p.selected) then p.selected = lists[1] and lists[1].id or nil end
@@ -459,42 +549,38 @@ local function Render(p)
     local list = Selected()
     local items = list and L.Items(list.id) or {}
     local live = A.Live() and W.AuctionReads.Available()
-    local idle = p.queue == nil
     local none, empty = list == nil, list ~= nil and #items == 0
-    -- Header
-    for _, w in ipairs({ p.title, p.summary, p.options }) do w:SetShown(list ~= nil) end
-    p.addItems:SetShown(list ~= nil and not empty)
-    p.title:SetText(list and list.name or "")
-    local goals, needed = 0, 0
-    for _, e in ipairs(items) do
-        if e.qty then goals = goals + 1; if L.Needs(e) then needed = needed + 1 end end
-    end
-    local summary = #items .. (#items == 1 and " item" or " items")
-    if goals > 0 then summary = summary .. " · " .. (needed > 0 and (needed .. " still needed") or "everything covered") end
-    p.summary:SetText(list and summary or "")
-    -- Price actions
     local show = list ~= nil and not empty
-    p.checkAll:SetShown(show); p.checkMissing:SetShown(show and goals > 0)
-    local missing = show and goals > 0 and #L.Missing(list.id) or 0
-    p.checkAll:SetEnabled(show and live and idle)
-    p.checkMissing.text:SetText("Check Missing" .. (missing > 0 and (" (" .. missing .. ")") or ""))
-    p.checkMissing:SetEnabled(missing > 0 and live and idle)
-    p.status:ClearAllPoints()
-    p.status:SetPoint("LEFT", goals > 0 and p.checkMissing or p.checkAll, "RIGHT", 12, 0); p.status:SetPoint("RIGHT", -16, 0)
-    p.status:SetShown(show)
+    -- Header
+    p.header:SetShown(list ~= nil)
+    p.addItems:SetShown(show)
+    p.title:SetText(list and list.name or "")
+    local rows, restock = V.Rows(items)
+    local goals = 0
+    for _, e in ipairs(items) do if e.qty then goals = goals + 1 end end
+    local summary = #items .. (#items == 1 and " item" or " items")
+    if restock > 0 then summary = summary .. " · " .. restock .. " to restock"
+    elseif goals > 0 then summary = summary .. " · all stocked" end
+    p.summary:SetText(list and summary or "")
+    -- Toolbar: Refresh prices and one shared freshness line.
+    p.refresh:SetShown(show); p.status:SetShown(show)
+    p.refresh:SetEnabled(show and live and p.queue == nil)
     if p.queue then
         local done = math.max(0, (p.searched or 0) - (W.AuctionReads.Pending() > 0 and 1 or 0))
-        p.status:SetText("Checking prices… " .. done .. " of " .. (p.total or 0))
-    elseif not live then p.status:SetText("Prices can only be checked at an auctioneer.")
-    elseif p.checked then p.status:SetText("Prices checked. Nothing was bought.")
-    else p.status:SetText("") end
-    -- Item section: only as tall as its rows, scrolling when the list is long.
+        p.status:SetText("Refreshing prices… " .. done .. " of " .. (p.total or 0))
+    elseif not live then p.status:SetText("Prices can only be refreshed at an auctioneer.")
+    else p.status:SetText(Checked(items)) end
+    -- The table: rows grouped, only as tall as needed, never wider than TABLE_MAX.
     p.list.box:SetShown(show)
+    for _, w in ipairs(p.labels) do w:SetShown(show) end
+    p.itemLabel:SetShown(show)
     if show then
-        local room = (p.body:GetHeight() or 0) - 124
+        local room = (p.body:GetHeight() or 0) - 150
         if room < ROW_H then room = 360 end
-        p.list.box:SetHeight(math.min(room, #items * ROW_H + 8))
-        p.list:SetData(items)
+        p.list.box:SetHeight(math.min(room, #rows * ROW_H + 8))
+        local width = (p.body:GetWidth() or 0) - 24
+        if width > 1 then p.list.box:SetWidth(math.min(width, TABLE_MAX)) end
+        p.list:SetData(rows)
     end
     -- Empty states
     p.empty:SetShown(none or empty)
