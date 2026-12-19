@@ -39,3 +39,4 @@ Check(LT.IsReal("You receive currency: |cff0070dd|Hcurrency:1|h[Tarnished Underm
 Check(not LT.IsReal("Gold"), "other currency doesn't")
 if failures > 0 then error(failures .. " failure(s)") end
 print("realloot ok")
+print("PASSED")
