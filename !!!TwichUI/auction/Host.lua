@@ -547,7 +547,7 @@ Failed = function(why)
     if state == "recovery" then CancelPending(); StopTimer()
     else restored = H.Restore(why or "replacement-failed") end
     if first then
-        R.Print(NativeStatus() and "TwichUI Auction House couldn't open. Blizzard's Auction House is available."
+        R.Print(NativeStatus() and ("TwichUI Auction House couldn't open (" .. tostring(why or "replacement-failed") .. "). Blizzard's Auction House is available.")
             or "TwichUI Auction House couldn't open. Blizzard recovery is pending; use Restore Blizzard Auction House or /tui ahdebug off.")
     end
     return false, why or reason, restored
