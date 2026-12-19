@@ -237,7 +237,7 @@ local function Filter(p, name, value)
         -- Category, quality, exact-name and sort changes search immediately;
         -- level boxes still wait for Search so typing does not spam requests.
         if name=="category" or name=="quality" or name=="exact" or name=="sort" or name=="usable" or name=="uncollected" then
-            if p.sort~="Name" and p.sort~="Price" and p.sort~="PriceDesc" then A.Schedule();return end
+            if name=="sort" and p.sort:gsub("Desc$","")~="Name" and p.sort:gsub("Desc$","")~="Price" then A.Schedule();return end
             SubmitLive(p);return
         end
         A.Schedule();return
@@ -366,17 +366,17 @@ local function MakeRow(parent)
         for i=1,2 do
             local fs=self.extra[i]
             if cols[i] then
-                fs:ClearAllPoints();fs:SetPoint("RIGHT",-160-(#cols-i)*COL_W,6)
+                fs:ClearAllPoints();fs:SetPoint("RIGHT",-172-(#cols-i)*COL_W,6)
                 local v=ExtraValue(data,cols[i][2]);fs:SetText(v and tostring(v) or "—");fs:Show()
             else fs:Hide() end
         end
-        self.name:ClearAllPoints();self.name:SetPoint("LEFT",50,0);self.name:SetPoint("RIGHT",-274+shift-#cols*COL_W,0)
+        self.name:ClearAllPoints();self.name:SetPoint("LEFT",50,0);self.name:SetPoint("RIGHT",-286+shift-#cols*COL_W,0)
         local title=data.info.name
         local variantSub
         if browse and data.variants then
             title=title.." |cff9d9d9d("..data.variantCount.." variants)|r"
         elseif browse and page.variantGroup then
-            self.name:ClearAllPoints();self.name:SetPoint("TOPLEFT",50,-10);self.name:SetPoint("RIGHT",-274+shift-#cols*COL_W,0)
+            self.name:ClearAllPoints();self.name:SetPoint("TOPLEFT",50,-10);self.name:SetPoint("RIGHT",-286+shift-#cols*COL_W,0)
             local label,stats=A.Variants.Describe(data)
             if label and label~=title then title=title.." "..label end
             variantSub=stats or "Stats loading… hover for tooltip"
@@ -488,6 +488,43 @@ local function BuildDetail(p)
         self.body:SetHeight(664+extra)
     end
 end
+-- Header click: Name/Price sort on the server (new search); everything else
+-- re-orders the loaded results in place.
+local function SortBy(p,key)
+    if p.sort==key then return end
+    local base=key:gsub("Desc$","")
+    if A.Live() and base~="Name" and base~="Price" then
+        p.sort=key;p.sortDrop:Refresh()
+        if p.liveMode and p.liveSnapshot then p.liveSnapshot=nil;A.Render() end
+        return
+    end
+    Filter(p,"sort",key)
+end
+local function HeadKey(p,head)
+    if not (A.Live() and p.liveMode and not p.inspecting) then return nil end
+    local kind=p.liveSnapshot and p.liveSnapshot.kind
+    if kind and kind~="browse" then return nil end
+    if head==p.itemHead then return "Name" elseif head==p.unitHead then return "Price" elseif head==p.qtyHead then return "qty" end
+    for i=1,2 do
+        local col=p.extraCols and p.extraCols[i]
+        if head==p.extraHeads[i] and col then
+            return ({req="requiredLevel",ilvl="itemLevel"})[col[2]] or col[2]
+        end
+    end
+end
+local function SyncHeads(p)
+    for head,btn in pairs(p.headButtons) do
+        local key=HeadKey(p,head)
+        btn.key=key;btn:SetShown(key~=nil and head:IsShown())
+        local text=(head:GetText() or ""):gsub(" \226\134[\145\147]$","")
+        if key then
+            local base=key
+            if p.sort==base then text=text.." ↑" elseif p.sort==base.."Desc" then text=text.." ↓" end
+        end
+        head:SetText(text)
+    end
+end
+V.SyncHeads=SyncHeads
 local function Build(p)
     page = p
     p.query,p.category,p.quality,p.metadata,p.token,p.sort = "","all",-1,0,0,"Price"
@@ -499,7 +536,7 @@ local function Build(p)
     p.qualityDrop = A.Dropdown(p, 160, function() return D.QUALITIES end, function() return p.quality end, function(v) Filter(p,"quality",v) end)
     p.qualityDrop:SetPoint("LEFT",p.categoryDrop,"RIGHT",10,0)
     p.sortDrop=A.Dropdown(p,146,function() return {{"Price","Lowest price"},{"PriceDesc","Highest price"},{"Name","Item name"},{"requiredLevel","Required level ↑"},{"requiredLevelDesc","Required level ↓"},{"itemLevel","Item level ↑"},{"itemLevelDesc","Item level ↓"}} end,
-        function() return p.sort end,function(v) Filter(p,"sort",v) end)
+        function() return p.sort end,function(v) SortBy(p,v) end)
     p.sortDrop:SetPoint("LEFT",p.qualityDrop,"RIGHT",10,0)
     p.submit = UI.Button(p,"Search Saved Data",164,"primary",function()
         if A.Live() then SubmitLive(p) else V.Search(p.search:GetText()) end
@@ -640,6 +677,19 @@ local function Build(p)
     p.extraHeads={}
     for i=1,2 do p.extraHeads[i]=Head("",COL_W,-100);p.extraHeads[i]:Hide() end
     p.qtyHead=Head("Seen qty*",64,-246); p.unitHead=Head("Seen / item",100,-138); p.totalHead=Head("Est. value*",110,-28)
+    p.headButtons={}
+    for _,head in ipairs({itemHead,p.qtyHead,p.unitHead,p.extraHeads[1],p.extraHeads[2]}) do
+        local b=CreateFrame("Button",nil,tableCard)
+        b:SetAllPoints(head);b:SetHeight(22);b:Hide()
+        b:SetScript("OnClick",function(self)
+            local key=self.key
+            if not key then return end
+            SortBy(p,p.sort==key and key.."Desc" or key)
+        end)
+        b:SetScript("OnEnter",function(self) head:SetTextColor(1,1,1) end)
+        b:SetScript("OnLeave",function(self) local c=UI.K.stone;head:SetTextColor(c[1],c[2],c[3]) end)
+        p.headButtons[head]=b
+    end
     p.list=UI.List(tableCard,56,MakeRow,360,false)
     p.list.box:SetPoint("TOPLEFT",4,-36); p.list.box:SetPoint("BOTTOMRIGHT",-4,72)
     p.status=A.Text(tableCard,"",12,12,-1,-12,UI.K.textDim)
@@ -683,7 +733,7 @@ SubmitLive=function(p)
     end
     local node=p.nativeByID and p.nativeByID[p.category]
     local query,reason=W.AuctionReads.BrowseQuery({text=p.search:GetText(),category=node,quality=p.quality,exact=p.exact,usable=p.usable,uncollected=p.uncollected,
-        sort=p.sort=="Name" and "Name" or "Price",reverse=p.sort=="PriceDesc",
+        sort=p.sort:find("^Name") and "Name" or "Price",reverse=p.sort=="PriceDesc" or p.sort=="NameDesc",
         minLevel=p.minrequiredLevel,maxLevel=p.maxrequiredLevel})
     if not query then A.Note(reason);return false end
     if p.job and p.job.Cancel then p.job:Cancel() end
@@ -745,7 +795,7 @@ local function PriceColumns(p, browse)
     for i=1,2 do
         local h=p.extraHeads[i]
         if cols[i] then
-            h:ClearAllPoints();h:SetPoint("TOPRIGHT",-166-(#cols-i)*COL_W,-14-(p.headerOffset or 0));h:SetText(cols[i][1]);h:Show()
+            h:ClearAllPoints();h:SetPoint("TOPRIGHT",-196-(#cols-i)*COL_W,-14-(p.headerOffset or 0));h:SetText(cols[i][1]);h:Show()
         else h:Hide() end
     end
     p.totalHead:ClearAllPoints();p.totalHead:SetPoint("TOPRIGHT",-28,-14-(p.headerOffset or 0))
@@ -765,6 +815,27 @@ local function ProjectLive(p)
             p.rows=A.Variants.Members(all,p.variantGroup)
             if #p.rows==0 then p.variantGroup=nil;p.rows=A.Variants.Group(all) end
         else p.rows=A.Variants.Group(p.rows) end
+        local base=p.sort:gsub("Desc$","")
+        if base~="Name" then
+            local desc=p.sort~=base
+            local function Val(row)
+                if base=="Price" then return row.unit elseif base=="qty" then return row.qty
+                elseif base=="requiredLevel" then return row.info and row.info.requiredLevel
+                elseif base=="itemLevel" then return row.info and row.info.itemLevel
+                else return tonumber(A.Variants.Extra(row,base)) end
+            end
+            local idx={};for i,r in ipairs(p.rows) do idx[r]=i end
+            table.sort(p.rows,function(a,b)
+                local av,bv=Val(a),Val(b)
+                if av~=bv then
+                    if av==nil then return false end
+                    if bv==nil then return true end
+                    if desc then return av>bv end
+                    return av<bv
+                end
+                return idx[a]<idx[b]
+            end)
+        end
     end
 end
 local function Render(p)
@@ -810,6 +881,7 @@ local function Render(p)
         p.qtyHead:SetText("Available")
         p.totalHead:SetText(kind=="item" and "Buyout / bid" or "Value at price")
         p.unitHead:SetText((kind==nil or kind=="browse") and "Lowest price" or "Unit price")
+        p.itemHead:SetText("Item")
         p.scope:SetText("")
         p.more:SetEnabled(not p.showBrowseCache and reads.Pending()==0 and reads.Fresh() and reads.snapshot~=nil and not reads.snapshot.complete and #reads.snapshot.rows<reads.MAX)
         p.refreshLive:SetEnabled(reads.Pending()==0 and (p.showBrowseCache or reads.snapshot~=nil))
@@ -852,12 +924,13 @@ local function Render(p)
             if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
             Detail(p) -- freshness changes also update review controls without clearing rows
         end
+        SyncHeads(p)
         return
     end
     LayoutResults(p,true)
     p.detail.inspect:Hide()
     p.extraCols=nil
-    PriceColumns(p,false)
+    PriceColumns(p,false);SyncHeads(p)
     p.qtyHead:SetText("Seen qty*");p.unitHead:SetText("Seen / item");p.totalHead:SetText("Est. value*")
     p.scope:SetText("*Aggregated quantity at the cheapest tier.\nStored history; no current auctions or exact stacks.")
     p.liveState:SetText("Saved Market Data · historical observations")

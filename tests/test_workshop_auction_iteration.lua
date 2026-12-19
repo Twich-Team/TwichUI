@@ -145,8 +145,11 @@ do
     Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
     Same(#p.rows,2,"two keys of item 10 collapse into one row");Same(p.rows[1].variantCount,2);Same(p.rows[1].qty,6);Same(p.rows[1].unit,500)
     Check(p.rows[2].variants==nil,"single-key items stay plain")
+    local qb=p.headButtons[p.qtyHead];Check(qb:IsShown(),"qty header is sortable");qb:GetScript("OnClick")(qb);A.Render()
+    Same(p.sort,"qty");Same(p.rows[1].qty,3,"ascending by available");qb:GetScript("OnClick")(qb);A.Render()
+    Same(p.sort,"qtyDesc");Same(p.rows[1].qty,6,"descending by available");Check(p.qtyHead:GetText():find("↓",1,true),"arrow shown")
     Press.Must(p.list.rows[1]);A.Render()
-    Same(#p.rows,2,"variants listed");Check(p.rows[1].variants==nil);Same(p.rows[1].unit,500,"cheapest variant first");Same(p.rows[1].itemKey.itemSuffix,2)
+    Same(#p.rows,2,"variants listed");Check(p.rows[1].variants==nil);Same(p.rows[1].qty,4,"variants keep the active column sort");Same(p.rows[1].itemKey.itemSuffix,1)
     Check(p.back:IsShown(),"back visible on variants page");Same(s.Count("SearchItem") or 0,0,"no extra request to list variants")
     Press.Must(p.back);A.Render();Same(#p.rows,2);Check(p.rows[1].variants~=nil,"back returns to grouped list");Check(not p.back:IsShown())
 end
