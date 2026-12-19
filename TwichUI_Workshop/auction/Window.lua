@@ -108,6 +108,7 @@ function A.Render()
         local fresh = W.Bridge.Freshness()
         root.marketChip.tipLines = fresh.tip
         root.marketChip:Set(fresh.text..' · Reload…', nil, UI.K.textDim)
+        root.marketChip:SetShown(active == 'market')   -- cached-history warnings belong to Market; Browse shows live search status only
         if not (def and def.Render and page and page.built and not page.failed) then error("page-not-ready", 0) end
         R.Perf.Call("auction.previewRender", def.Render, page)
         A.UpdateBusy()

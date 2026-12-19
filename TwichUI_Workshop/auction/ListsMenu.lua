@@ -102,7 +102,7 @@ local function Menu()
     catcher:SetAllPoints(UIParent); catcher:SetFrameStrata("FULLSCREEN"); catcher:Hide()
     catcher:SetScript("OnClick", function() f:Hide() end)
     f.list = UI.List(f, ROW, MenuRow, ROW * 3, false, true)
-    f.list.box:SetPoint("TOPLEFT", 6, -6)
+    f.head = UI.Text(f, 12, UI.K.textDim); f.head:SetPoint("TOPLEFT", 12, -8); f.head:SetPoint("RIGHT", -10, 0); f.head:SetJustifyH("LEFT"); f.head:SetWordWrap(false)
     f.name = UI.Search(f, 100, 26, "New list name…")
     f.name:SetPoint("BOTTOMLEFT", 6, 6); f.name:SetPoint("BOTTOMRIGHT", -6, 6); f.name:SetMaxLetters(L.NAME_MAX); f.name:Hide()
     f.name:SetScript("OnEscapePressed", function() f:Hide() end)
@@ -121,8 +121,11 @@ local function Menu()
         if not self.creating then rows[#rows + 1] = { new = true } end
         local shown = math.max(1, math.min(#rows, MAX_ROWS))
         local footer = self.creating and 38 or 6
+        local top = self.label and 26 or 6
+        self.head:SetText(self.label and ("Saving: " .. self.label) or ""); self.head:SetShown(self.label ~= nil)
+        self.list.box:ClearAllPoints(); self.list.box:SetPoint("TOPLEFT", 6, -top)
         self.list.box:SetPoint("BOTTOMRIGHT", -6, footer)
-        self:SetHeight(12 + shown * ROW + (self.creating and 32 or 0))
+        self:SetHeight(top + 6 + shown * ROW + (self.creating and 32 or 0))
         self.list:SetData(rows, "No lists yet")
         self.name:SetShown(self.creating == true)
         if self.onChange then self.onChange() end
@@ -155,13 +158,13 @@ local function Menu()
 end
 
 -- item/suffix identify what is saved; onChange re-draws the caller's rows.
-function A.OpenSaveMenu(anchor, item, suffix, onChange)
+function A.OpenSaveMenu(anchor, item, suffix, onChange, label)
     local key = L.Key(item, suffix)
     if not key then return false end
     local f = Menu()
     if f:IsShown() and f.anchor == anchor then f:Hide(); return false end
     local old = f.anchor
-    f.anchor, f.item, f.suffix, f.key, f.creating, f.onChange = anchor, item, suffix or 0, key, false, onChange
+    f.anchor, f.item, f.suffix, f.key, f.creating, f.onChange, f.label = anchor, item, suffix or 0, key, false, onChange, label
     f:ClearAllPoints(); f:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", -4, -2)
     f:Show(); f:Raise()
     f:Refresh()

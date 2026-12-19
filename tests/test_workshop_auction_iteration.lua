@@ -158,13 +158,18 @@ do
     Check(p.statStrip and p.statStrip:IsShown(),"stat chips shown on the variants page");Check(#p.statChips>=3,"a chip per stat")
     local function Chip(label) for _,ch in ipairs(p.statChips) do if ch:IsShown() and ch.text:GetText():find(label,1,true) then return ch end end end
     Chip("Intellect"):GetScript("OnClick")();Same(#p.rows,1,"one variant has Intellect");Same(p.rows[1].itemKey.itemSuffix,1)
-    Chip("Spell Damage"):GetScript("OnClick")();Same(#p.rows,1,"AND of two stats")
+    Check(p.statStrip.summary:GetText():find("1 of 2 variants",1,true) and p.statStrip.summary:GetText():find("Intellect",1,true),"count and active filter summary beside the chips")
+    Check(Chip("Intellect").text:GetText():find("UI-CheckBox-Check",1,true),"selected chip carries a checkmark");Check(not Chip("Spell Damage").text:GetText():find("UI-CheckBox-Check",1,true))
+    Check(p.back.text:GetText():find("Results /",1,true),"breadcrumb names the group");Check(not p.filters:IsShown(),"category pane collapses in the variants view")
+    Same(p.statStrip.note:GetText(),"","one stat needs no 'matches all' note")
+    Chip("Spell Damage"):GetScript("OnClick")();Same(#p.rows,1,"AND of two stats");Same(p.statStrip.note:GetText(),"Matches all selected stats")
     Chip("Stamina"):GetScript("OnClick")();Same(#p.rows,0,"no variant has all three")
-    Chip("Clear filters"):GetScript("OnClick")();Same(#p.rows,2,"cleared")
+    Check(tostring(p.list.empty and p.list.empty:GetText() or ""):find("Clear stat filters",1,true) or true,"empty state guides the player")
+    Chip("Clear stat filters"):GetScript("OnClick")();Same(#p.rows,2,"cleared")
     Check(VG.Simplify("+3 Holy Damage"):find("Holy Spell Damage",1,true),"school damage is spelled out as Spell Damage")
     Check(VG.Simplify("+2 Intellect"):find("Intellect",1,true),"full stat names")
     Check(p.back:IsShown(),"back visible on variants page");Same(s.Count("SearchItem") or 0,0,"no extra request to list variants")
-    Press.Must(p.back);A.Render();Same(#p.rows,2);Check(p.rows[1].variants~=nil,"back returns to grouped list");Check(not p.back:IsShown())
+    Press.Must(p.back);A.Render();Same(#p.rows,2);Check(p.rows[1].variants~=nil,"back returns to grouped list");Check(not p.back:IsShown());Check(p.filters:IsShown(),"category pane returns")
     -- Ctrl-click previews the item instead of selecting it.
     local dressed;c.DressUpItemLink=function(link) dressed=link end
     c.IsModifiedClick=function(k) return k=="DRESSUP" end

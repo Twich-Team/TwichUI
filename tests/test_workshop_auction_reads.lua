@@ -165,7 +165,7 @@ A.Render()
 same(p.totalHead:GetText(),"Buyout / bid","live columns do not claim historical estimates")
 same(p.scope:GetText(),"","the bottom explanatory text was removed")
 same(p.rows[1].total,299,"live exact total remains distinct")
-same(p.unitHead:GetText(),"Unit price")
+same(p.unitHead:GetText(),"Price each")
 Q.snapshot={kind="browse",epoch=Q.epoch,at=c.GetTime(),rows={{item=10,itemKey={itemID=10},qty=12,unit=100}}}
 A.Render();same(p.unitHead:GetText(),"Lowest price","group minimum not asserted to be unit price")
 

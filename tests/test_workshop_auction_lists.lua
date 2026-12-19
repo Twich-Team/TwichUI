@@ -89,6 +89,10 @@ do
     fresh:SetHot(true);Check(not fresh.hovered,"a neighbour under the pointer does not take it");c.GetCursorPosition=function() return 40,40 end
     A.Browse.Release();fresh:SetHot(false);row:SetHot(false)
     A.OpenSaveMenu(fresh.mark,fresh.data.item,0,function() end);Check(fresh.mark.visible,"outline stays while its menu is open")
+    A.CloseSaveMenu();A.OpenSaveMenu(fresh.mark,fresh.data.item,0,function() end,"Any Carving Knife")
+    Check(A.SaveMenu().head:GetText()=="Saving: Any Carving Knife" and A.SaveMenu().head:IsShown(),"menu says what is being saved")
+    A.CloseSaveMenu();A.OpenSaveMenu(fresh.mark,fresh.data.item,0,function() end,"This exact roll");Check(A.SaveMenu().head:GetText()=="Saving: This exact roll")
+    A.CloseSaveMenu();A.OpenSaveMenu(fresh.mark,fresh.data.item,0,function() end)
     A.CloseSaveMenu();A.Browse.Release();fresh:SetHot(false);Check(not fresh.mark.visible,"and hides again when the menu closes")
     A.CloseSaveMenu()
     -- A second list holding two BiS pieces (saved without any quantity).
