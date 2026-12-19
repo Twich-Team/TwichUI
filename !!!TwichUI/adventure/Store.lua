@@ -56,18 +56,18 @@ S.DEFAULTS = {
     trackerHoverOnly = false, trackerBrokerShown = true, trackerBrokerOutside = false, trackerBrokerRich = true,
     trackerShown = true,      -- the tracker appears in party dungeons and raids
     trackerCompact = false,
-    trackerScale = 1,
-    trackerOpacity = 40,
+    trackerScale = 0.86,
+    trackerOpacity = 60,
     trackerEmblem = true,
     trackerProgress = true,
     trackerHoverControls = false,
-    trackerLocked = false,
+    trackerLocked = true,
     trackerX = false, trackerY = false,   -- false: the default place under the top centre
     routeMapWidth = 620, routeMapHeight = 420, routeMapScale = 1, routeMapOpacity = 75, routeMapFade = false, routeMapFadeDelay = 6,
     routeMapX = false, routeMapY = false, routeMapLocked = false, routeMapFollow = false,
     routeMapFollowFloor = true, routeAutoProgress = true,
     statTime = true, statGold = true, statDeaths = true, statWishlist = true, statLoot = true, statXP = false,
-    statQuests = true, statWipes = false,
+    statQuests = true, statWipes = true,
     summaryShown = true,      -- a compact summary card when a run ends
     reviewReminder = false,   -- a small "rate your group" nudge on the summary (opt-in)
     badgeWishlist = false,    -- Group Finder rows: wishlist drops for the listed dungeon (opt-in)

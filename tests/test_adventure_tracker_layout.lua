@@ -41,8 +41,12 @@ assert(middle.killed == 2 and middle.nextBoss == "Third" and middle.route and mi
 assert(completed.killed == 4 and not completed.nextBoss and not completed.route and completed.bosses[4].kill)
 assert(not S.Get("trackerLayout") and not S.Get("trackerBrokerLayout"), "changing example stages is independent of configuration")
 local migrated, edited = L.Get("floating")
-assert(migrated.single and not edited and not S.Get("trackerLayout"))
-assert(not L.Index(migrated, "emblem") and not L.Index(migrated, "bar") and not L.Index(migrated, "gold") and L.Index(migrated, "wipes"))
+assert(not migrated.single and not edited and not S.Get("trackerLayout"))
+-- shipped default: the "During run" layout
+local want = { "map", "portraits", "wish", "gold", "wipes", "deaths", "time" }
+assert(#migrated.items == #want and migrated.spacing == 8 and migrated.align == "Left")
+for i, id in ipairs(want) do assert(migrated.items[i].id == id and migrated.items[i].row == 1) end
+assert(migrated.items[2].count == 7 and migrated.items[1].align == "Left" and migrated.items[3].align == "Right")
 for _, preset in ipairs(L.PRESETS) do
     if preset ~= "Custom" then
         local layout = assert(L.Preset(preset))
