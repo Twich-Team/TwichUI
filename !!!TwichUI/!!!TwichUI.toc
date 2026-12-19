@@ -437,6 +437,18 @@ healer\Picker.lua
 healer\Communication.lua
 healer\Watch.lua
 
+# Echoes of Faith: a Priest's own Prayer of Mending, tracked (recipient, charges, time left, cooldown, jumps) and shown in a
+# temporary debug tracker (off until turned on). Config.lua stores, Model.lua decides (pure), Tracker.lua reads the game,
+# Engine.lua is what any renderer subscribes to, Simulate.lua is the settings window's preview, Display.lua draws the
+# debug tracker. The settings are in TwichUI_Settings; docs/echoes-of-faith.md is the design.
+echoes\Config.lua
+echoes\Spell.lua
+echoes\Model.lua
+echoes\Engine.lua
+echoes\Simulate.lua
+echoes\Tracker.lua
+echoes\Display.lua
+
 # Return the Favor: a short list of the players who just buffed you; click one to buff them back (off until turned on).
 # Config.lua stores, Spells.lua knows the buffs (pure), Watch.lua reads your auras, List.lua draws the secure rows,
 # Unlock.lua is the optional EllesmereUI Unlock Mode mover. The settings are in TwichUI_Settings.

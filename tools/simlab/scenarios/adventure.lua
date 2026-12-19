@@ -2711,8 +2711,9 @@ if pose:find("^fresh") then
     Lab.Finish(); return
 end
 
-Lab.Step("on by default and listening", function()
-    Lab.Check("init", "switch on by default", true, R:Enabled("adventureCenter"))
+Lab.Step("turned on and listening", function()
+    R:SetEnabled("adventureCenter", true)   -- off by default
+    Lab.Check("init", "switch on", true, R:Enabled("adventureCenter"))
     Lab.Check("init", "listening", true, A.active and A.ListenerCount() > 10)
     Lab.Check("init", "no tracker outside instances", false, A.Tracker.IsShown())
 end)
