@@ -11,9 +11,8 @@ local GOOD = { 0.45, 0.88, 0.5 }
 local WARN = { 0.95, 0.72, 0.35 }
 local ROW_H = 42
 -- Right-hand columns, measured from the row's right edge: {offset, width}. Close together so a row scans across.
-local COL = { buy = { 8, 88 }, price = { 100, 92 }, qty = { 196, 138 } }
-local NAME_R = 346
-local TABLE_MAX = 680   -- the table never spreads wider than this on a wide frame
+local COL = { buy = { 8, 88 }, price = { 100, 92 }, qty = { 204, 122 } }
+local NAME_R = 336
 
 local function MoneyText(copper)
     if not copper then return "" end
@@ -242,12 +241,12 @@ local function MakeRow(parent)
     r.name = UI.Text(r, 13, UI.K.text); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
     r.name:SetPoint("LEFT", 44, 0); r.name:SetPoint("RIGHT", -NAME_R, 0)
     -- In bags / Wanted: "3 / [10]" with Need 7 below; "Set quantity" when there is no goal.
-    r.bags = UI.Text(r, 13, UI.K.text); r.bags:SetJustifyH("RIGHT"); r.bags:SetWidth(40)
-    r.qty = UI.L.EditBox(r, 56, 22); UI.CL.Dress(r.qty, "field")
+    -- bags (44) + gap (8) + quantity field (70) = the 122-wide column; the field's hint is drawn on the field itself.
+    r.bags = UI.Text(r, 13, UI.K.text); r.bags:SetJustifyH("RIGHT"); r.bags:SetWidth(44)
+    r.qty = UI.L.EditBox(r, 70, 22); UI.CL.Dress(r.qty, "field")
     r.qty:SetPoint("RIGHT", -COL.qty[1], 7); r.qty:SetJustifyH("CENTER"); r.qty:SetMaxLetters(6); r.qty:SetNumeric(true)
-    r.bags:SetPoint("RIGHT", r.qty, "LEFT", -6, 0)
-    r.hint = UI.Text(r, 11, UI.K.textDim); r.hint:SetPoint("CENTER", r.qty, "CENTER", 0, 0); r.hint:SetText("Set quantity")
-    r.hint:EnableMouse(false)
+    r.bags:SetPoint("RIGHT", r.qty, "LEFT", -8, 0)
+    r.hint = UI.Text(r.qty, 11, UI.K.textDim); r.hint:SetPoint("CENTER", r.qty, "CENTER", 0, 0); r.hint:SetText("Set quantity")
     local function Hint() r.hint:SetShown(r.qty:GetText() == "" and not r.qty:HasFocus()) end
     r.qty:HookScript("OnTextChanged", Hint); r.qty:HookScript("OnEditFocusGained", Hint)
     r.qty:SetScript("OnEscapePressed", function(self) r.revert = true; self:ClearFocus() end)
@@ -259,7 +258,7 @@ local function MakeRow(parent)
     end)
     UI.Tip(r.qty, "Wanted quantity", "How many you want to keep. Counted from your bags only; the bank and your other characters are not included. Leave it blank to just watch the item.")
     r.need = UI.Text(r, 11, UI.K.textDim); r.need:SetWidth(COL.qty[2]); r.need:SetJustifyH("CENTER")
-    r.need:SetPoint("RIGHT", -COL.qty[1] + (COL.qty[2] - 100) / 2, -10)
+    r.need:SetPoint("TOP", r.qty, "BOTTOM", -26, -1)
     r.price = UI.Text(r, 13, UI.K.text); r.price:SetWidth(COL.price[2]); r.price:SetJustifyH("CENTER"); r.price:SetPoint("RIGHT", -COL.price[1], 0)
     r.buy = UI.Button(r, "Quick Buy", COL.buy[2], "primary", function()
         if r.data then QuickBuy(r.data) end
@@ -552,7 +551,7 @@ local function Build(p)
     p.status:SetPoint("LEFT", p.refresh, "RIGHT", 12, 0); p.status:SetPoint("RIGHT", -14, 0)
     -- The inset table.
     p.list = UI.List(body, ROW_H, MakeRow, 360, false, true)
-    p.list.box:SetPoint("TOPLEFT", 12, -136)
+    p.list.box:SetPoint("TOPLEFT", 12, -136); p.list.box:SetPoint("TOPRIGHT", -12, -136)   -- fills the container
     p.labels = {
         Label(body, "In bags / Wanted", p.list.box, COL.qty[1], COL.qty[2]),
         Label(body, "Price each", p.list.box, COL.price[1], COL.price[2]),
@@ -640,7 +639,7 @@ local function Render(p)
         p.status:SetText("Refreshing prices… " .. done .. " of " .. (p.total or 0))
     elseif not live then p.status:SetText("Prices can only be refreshed at an auctioneer.")
     else p.status:SetText(Checked(items)) end
-    -- The table: rows grouped, only as tall as needed, never wider than TABLE_MAX.
+    -- The table: rows grouped, only as tall as needed, as wide as its container.
     p.list.box:SetShown(show)
     for _, w in ipairs(p.labels) do w:SetShown(show) end
     p.itemLabel:SetShown(show)
@@ -648,8 +647,6 @@ local function Render(p)
         local room = (p.body:GetHeight() or 0) - 150
         if room < ROW_H then room = 360 end
         p.list.box:SetHeight(math.min(room, #rows * ROW_H + 8))
-        local width = (p.body:GetWidth() or 0) - 24
-        if width > 1 then p.list.box:SetWidth(math.min(width, TABLE_MAX)) end
         p.list:SetData(rows)
     end
     -- Empty states
