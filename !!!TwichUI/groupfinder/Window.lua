@@ -182,6 +182,7 @@ function W.MemberTooltip(member, demo)
     local found = demo or (a and a.active and a.Players and a.Players.Lookup(member.name, nil))
     if found and found.record then
         if found.rating then lines[#lines + 1] = "Your private rating · " .. found.rating .. "/5" end
+        if found.record.note then lines[#lines + 1] = "Your note · " .. found.record.note end
         if found.runs then lines[#lines + 1] = tostring(found.runs) .. (found.runs == 1 and " shared run" or " shared runs") end
     end
     return #lines > 0 and table.concat(lines, "\n") or nil
@@ -546,6 +547,8 @@ local function Row(index)
     row.wishIcon:SetTexture([[Interface\Common\ReputationStar]]); row.wishIcon:SetTexCoord(0, .5, 0, .5)
     row.wishText = Text(row.badges, 12, false, { .95, .80, .42 })
     row.metText = Text(row.badges, 12, false, { .80, .86, .70 })
+    row.metStar = row.badges:CreateTexture(nil, "OVERLAY"); row.metStar:SetSize(13, 13)
+    row.metStar:SetTexture([[Interface\Common\ReputationStar]]); row.metStar:SetTexCoord(0, .5, 0, .5)
     row:SetScript("OnClick", function(self) ClosePopup(); if self.result then GF.Select(self.result.id) end end)
     row:SetScript("OnEnter", function() row.hover:Show() end); row:SetScript("OnLeave", function() row.hover:Hide() end)
     Tip(row, function() return row.result and (GF.mode == "players" and row.result.leader or row.result.activityName) end, function()
@@ -574,12 +577,17 @@ function W.PaintBadges(row, r, players)
     row.badges:Show(); row.badges:ClearAllPoints()
     row.badges:SetPoint("TOPRIGHT", row, "TOPRIGHT", -158, -25)
     local x = 0
-    row.metText:SetShown(b.met ~= nil)
+    row.metText:SetShown(b.met ~= nil); row.metStar:SetShown(false)
     if b.met then
-        local personal = b.met:match("^%d/5$") and "My " or ""
-        SetText(row.metText, personal .. b.met); row.metText:ClearAllPoints(); row.metText:SetPoint("RIGHT", row.badges, "RIGHT", 0, 0)
+        local stars = b.met:match("^(%d)/5$")
+        row.metStar:SetShown(stars ~= nil)
+        SetText(row.metText, stars or b.met); row.metText:ClearAllPoints(); row.metText:SetPoint("RIGHT", row.badges, "RIGHT", 0, 0)
         row.metText:SetWidth(math.min(90, row.metText:GetStringWidth() + 2)); row.metText:SetJustifyH("RIGHT")
         x = row.metText:GetWidth() + 8
+        if stars then
+            row.metStar:ClearAllPoints(); row.metStar:SetPoint("RIGHT", row.metText, "LEFT", -2, 0)
+            x = x + 15
+        end
     end
     row.wishIcon:SetShown(b.wish ~= nil); row.wishText:SetShown(b.wish ~= nil)
     if b.wish then
@@ -743,6 +751,13 @@ local function Build()
         slot.icon = RoleIcon(slot, nil, 6, 3, 18)
         slot.classIcon = slot:CreateTexture(nil, "ARTWORK"); slot.classIcon:SetPoint("RIGHT", -7, 0); slot.classIcon:SetSize(19, 19)
         slot.text = Text(slot, 13); slot.text:SetPoint("LEFT", 32, 0); slot.text:SetWidth(209)
+        slot.stars = {}
+        for k = 1, 5 do
+            local star = slot:CreateTexture(nil, "OVERLAY"); star:SetSize(11, 11); star:Hide()
+            star:SetTexture([[Interface\Common\ReputationStar]]); star:SetTexCoord(0, .5, 0, .5)
+            star:SetPoint("RIGHT", slot, "RIGHT", -31 - (k - 1) * 11, 0)
+            slot.stars[k] = star
+        end
         slot:SetScript("OnClick", function(self)
             if self.more and d.roster then
                 local entries = {}
@@ -864,7 +879,6 @@ local function EmbeddedDetail(d, r, players, scope)
     d.matches:SetShown(false)
     if not (a and r and not players and inst) then return end
     local _, complete = GF.Model.RoleSlots(r, false)
-    if r.numMembers and not complete then SetText(d.section, "Party  " .. r.numMembers .. " / " .. (r.capacity or "?")) end
     d.zone:SetText(fit or "Suggested levels unavailable")
     d.zone:SetTextColor(unpack(rank == 1 and GREEN or rank == 4 and { .96, .74, .30 } or MUTED))
     local quests = a.Recommend.Quests()[a.Content.Normalize(inst.name)]
@@ -946,7 +960,6 @@ local function Details(scope, candidate)
     DetailLayout(d, d.activity ~= nil and not players)
     local roster = {}
     if not players then
-        if (r.capacity or 0) > 5 then SetText(d.section, "Party  " .. r.numMembers .. " / " .. r.capacity) end
         for _, role in ipairs(ROLES) do
             for _, member in ipairs(r.roster or {}) do if member.role == role then roster[#roster + 1] = member end end
         end
@@ -982,6 +995,11 @@ local function Details(scope, candidate)
             local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
             slot.classIcon:SetShown(adventure ~= nil and cc ~= nil)
             if cc then slot.classIcon:SetTexture(R.PATH .. [[media\guildloc\class-]] .. class .. "-small") end
+            local ac = R.Adventure
+            local found = member and member.name and ac and ac.active and ac.Players and ac.Players.Lookup(member.name, nil)
+            local rating = found and found.rating or 0
+            for k, star in ipairs(slot.stars) do star:SetShown(k <= rating) end
+            slot.text:SetWidth(209 - (rating > 0 and rating * 11 + 4 or 0))
             slot.text:SetTextColor(cc and cc.r or IVORY[1], cc and cc.g or IVORY[2], cc and cc.b or IVORY[3])
         end
     end
@@ -1296,7 +1314,7 @@ function W.Render()
                 if row.recruitMotion and GetTime() - r.recruitTime < 2 and GF.Model.GetOption("recruitMotion") and MotionEnabled() then row.recruitMotion:Play() end
             end
             local composed, complete = row.composition:Paint(r, players)
-            local showCount = not players and not complete
+            local showCount = false
             SetText(row.count, showCount and ((r.numMembers or "?") .. " / " .. (r.capacity or "?")) or "")
             row.count:SetShown(showCount)
             row.roles:SetShown(not composed)
