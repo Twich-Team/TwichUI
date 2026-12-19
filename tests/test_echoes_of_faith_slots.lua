@@ -19,6 +19,7 @@ c.InCombatLockdown = function() return w.combat end
 local function Stub(extra)
   return setmetatable(extra or {}, { __index = function(t, k) if type(k) == "string" and k:match("^%u") then return function() end end end })
 end
+c.C_Timer = { NewTicker = function() return { Cancel = function() end } end, After = function() end }
 c.UIParent = Stub(); c.PlayerFrame = Stub()
 c.CreateFrame = function(kind, name, parent, tpl)
   if kind == "AuraContainer" then

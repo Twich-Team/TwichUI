@@ -85,6 +85,20 @@ local function Shown(entry)
     return v and "shown" or "hidden"
 end
 
+-- Ask the game to re-evaluate a container. In combat a slot was seen to keep an expired aura (stale 5/5 and a running
+-- timer), so this asks again on every aura event and twice a second while in combat. A refusal is counted, not hidden.
+X.refresh = { ok = 0, refused = 0, last = nil }
+local function Refresh(unit)
+    local list = unit and { slots[unit] } or {}
+    if not unit then for _, u in ipairs(UNITS) do list[#list + 1] = slots[u] end end
+    for _, entry in ipairs(list) do
+        if entry and entry.container then
+            local ok, err = pcall(entry.container.UpdateAllAuras, entry.container)
+            if ok then X.refresh.ok = X.refresh.ok + 1 else X.refresh.refused = X.refresh.refused + 1; X.refresh.last = tostring(err) end
+        end
+    end
+end
+
 local function Record(event)
     local row = { t = GetTime(), event = event, combat = InCombatLockdown and InCombatLockdown() or false, shown = {} }
     for _, unit in ipairs(UNITS) do row.shown[unit] = Shown(slots[unit]) end
@@ -126,6 +140,7 @@ function X.Refresh()
                 local ok, err = pcall(function()
                     if event == "UNIT_AURA" and not (type(unit) == "string" and (unit == "player" or unit:find("^party%d$"))) then return end
                     if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then BuildAll() end
+                    if event == "UNIT_AURA" then Refresh(unit) else Refresh() end
                     Record(event)
                 end)
                 if not ok then R.Fault("echoes of faith slots", err) end
@@ -135,7 +150,13 @@ function X.Refresh()
             pcall(evf.RegisterEvent, evf, e)
         end
         BuildAll()
+        if not X.ticker then
+            X.ticker = C_Timer.NewTicker(0.5, function()
+                if running and InCombatLockdown and InCombatLockdown() then Refresh() end
+            end)
+        end
     else
+        if X.ticker then X.ticker:Cancel(); X.ticker = nil end
         if evf then evf:UnregisterAllEvents() end
         if holder then holder:Hide() end   -- the containers go with it; frames are kept for reuse
         X.status = "off"
@@ -152,7 +173,8 @@ end
 
 function X.PrintDiagnostics(withLog)
     local d = X.Diagnostics()
-    R.Print("Echoes slots: %s%s, running %s.", tostring(d.status), d.why and (" (" .. d.why .. ")") or "", tostring(d.running))
+    R.Print("Echoes slots: %s%s, running %s. Refresh calls ok %d, refused %d%s.", tostring(d.status), d.why and (" (" .. d.why .. ")") or "", tostring(d.running),
+        X.refresh.ok, X.refresh.refused, X.refresh.last and (" (" .. X.refresh.last .. ")") or "")
     for _, unit in ipairs(UNITS) do R.Print("  %s: slot %s", unit, tostring(d.units[unit])) end
     if withLog then
         for _, row in ipairs(d.log) do
