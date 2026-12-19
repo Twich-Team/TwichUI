@@ -21,6 +21,7 @@ local running, evf, ticker, queued, frame = false, nil, nil, false, nil
 local held                      -- { unit, id }: the instance this tracker identified as the player's prayer
 local previewOn = false
 N.state = { status = "off" }
+N.removed = {}
 N.stats = { scans = 0, found = 0, blind = 0, timerRefused = 0, countRefused = 0 }
 
 ---------------------------------------------------------------------------
@@ -39,6 +40,17 @@ function N.Scan()
             local ok, ids = pcall(api.GetUnitAuraInstanceIDs, unit, FILTER)
             if not ok or type(ids) ~= "table" or not Plain(ids) then
                 unreadable = unreadable or (ok and "ids-hidden" or "ids-error")
+                if not ok then N.lastError = unit .. ": " .. tostring(ids) end
+                -- The list is refused (restricted combat), but the held instance can still be asked directly: the game
+                -- accepts a duration request only for an instance that still exists, so success confirms it is there.
+                if held and held.unit == unit and api.GetAuraDuration and not found and not N.removed[held.id] then
+                    local okD, dur = pcall(api.GetAuraDuration, unit, held.id)
+                    if okD and dur ~= nil then
+                        found = { unit = unit, id = held.id }
+                        own = own + 1
+                        N.stats.heldDirect = (N.stats.heldDirect or 0) + 1
+                    end
+                end
             else
                 for _, id in ipairs(ids) do
                     if Plain(id) then
@@ -170,6 +182,7 @@ function N.Rescan()
     if previewOn then return end
     local res = N.Scan()
     held = (res.status == "active") and { unit = res.unit, id = res.id } or nil
+    if not held then N.removed = {} end
     N.Draw(res)
     N.SyncTicker()
 end
@@ -200,9 +213,16 @@ function N.Refresh()
     if want then
         if not evf then
             evf = CreateFrame("Frame")
-            evf:SetScript("OnEvent", function(_, event, unit)
+            evf:SetScript("OnEvent", function(_, event, unit, info)
                 local ok, err = pcall(function()
                     if event == "UNIT_AURA" then
+                        -- a removal the game reports in plain numbers confirms the held aura is gone
+                        if held and unit == held.unit and type(info) == "table" and Plain(info) and type(info.removedAuraInstanceIDs) == "table"
+                            and Plain(info.removedAuraInstanceIDs) then
+                            for _, rid in ipairs(info.removedAuraInstanceIDs) do
+                                if Plain(rid) and rid == held.id then N.removed[rid] = true end
+                            end
+                        end
                         if type(unit) == "string" and (unit == "player" or unit == "pet" or unit:find("^party") or unit:find("^raid")) then ScanSoon() end
                     else ScanSoon() end
                 end)
@@ -281,6 +301,7 @@ function N.PrintDiagnostics()
         tostring(d.status), d.reason and (" (" .. d.reason .. ")") or "", tostring(d.running), tostring(d.hasTimer),
         tostring(d.hasCount), tostring(d.holder), tostring(d.aurasHidden), tostring(d.heldSecret))
     for id, row in pairs(d.spells) do R.Print("  spell %d: aura secret %s, secrecy %s", id, tostring(row.secret), tostring(row.secrecy)) end
+    R.Print("  last list error: %s", tostring(N.lastError))
     R.Print("  scans %d, found %d, blind %d, timer refused %d, count refused %d", d.scans, d.found, d.blind, d.timerRefused, d.countRefused)
 end
 

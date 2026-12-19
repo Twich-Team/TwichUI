@@ -21,9 +21,9 @@ c.C_Spell = { GetSpellInfo = function() return { name = "Prayer of Mending", ico
 c.C_Timer = { After = function() end, NewTicker = function() return { Cancel = function() end } end }
 c.C_Secrets = {}
 c.C_UnitAuras = {
-  GetUnitAuraInstanceIDs = function(u) if w.hideIds then return SECRET end local t = {} for id in pairs(w.units[u].auras) do t[#t + 1] = id end table.sort(t) return t end,
+  GetUnitAuraInstanceIDs = function(u) if w.errIds then error("restricted") end if w.hideIds then return SECRET end local t = {} for id in pairs(w.units[u].auras) do t[#t + 1] = id end table.sort(t) return t end,
   GetAuraDataByAuraInstanceID = function(u, id) local a = w.units[u].auras[id]; if a and a.hidden then return { spellId = SECRET, name = SECRET } end return a and { spellId = a.spellId, name = a.name } end,
-  GetAuraDuration = function(u, id) w.durCalls = (w.durCalls or 0) + 1; if w.noDur then error("refused") end return { dur = id } end,
+  GetAuraDuration = function(u, id) if w.gone then error("invalid") end w.durCalls = (w.durCalls or 0) + 1; if w.noDur then error("refused") end return { dur = id } end,
   GetAuraApplicationDisplayCount = function(u, id) if w.noCount then error("refused") end return SECRET end,
 }
 local function Stub()
@@ -81,6 +81,11 @@ N.Rescan(); Check(N.state.status == "unverified" and f.shown and f.count.text ==
 w.units.player.auras[9] = nil; w.units.party1.auras[7] = { spellId = 41635 }
 w.noDur = true; N.Rescan(); Check(N.state.status == "active" and not N.state.hasTimer and N.state.hasCount, "timer refused leaves the timer off")
 w.noDur = false; w.noCount = true; N.Rescan(); Check(N.state.hasTimer and not N.state.hasCount and f.count.text == "", "count refused leaves the charges off")
+-- list refused in combat: the held instance is confirmed by the game's own duration request, else unverified
+w.noCount = false; w.noDur = false; N.Rescan(); Check(N.state.status == "active", "setup active")
+w.errIds = true; N.Rescan(); Check(N.state.status == "active" and f.shown, "list refused: held instance confirmed directly")
+w.gone = true; N.Rescan(); Check(N.state.status == "unverified", "list refused and instance not confirmed: unverified, not stale")
+w.errIds = false; w.gone = false; w.units.party1.auras[7] = nil; N.Rescan()
 -- opt-out clears
 R.EchoesConfig.Set("nativeDisplay", false)
 Check(N.state.status == "off" and not f.shown, "opt-out hides it")
