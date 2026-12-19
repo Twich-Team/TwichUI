@@ -125,10 +125,13 @@ auction/ReadRequests.lua
 auction/Categories.lua
 auction/BrowseData.lua
 auction/Variants.lua
+auction/ListsData.lua
+auction/ListsMenu.lua
 auction/ViewBrowse.lua
 auction/MarketData.lua
 auction/ShoppingData.lua
 auction/ViewShopping.lua
+auction/ViewLists.lua
 auction/SellData.lua
 auction/Actions.lua
 auction/Debug.lua

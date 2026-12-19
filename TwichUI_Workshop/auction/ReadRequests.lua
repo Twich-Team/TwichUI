@@ -126,6 +126,7 @@ local function Finish(state,rows,complete,event,rawCount)
         complete=complete==true,at=GetTime(),experimental=true,visit=Q.visit,
         rawCount=rawCount or #(rows or {}),response=event,correlation="serialized-local"}
     Q.state=state;Q.lastResponse=event;pending=nil
+    if W.AuctionLists and W.AuctionLists.Observe then pcall(W.AuctionLists.Observe,Q.snapshot) end
     -- Owned updates are unsolicited cache changes as well as query replies.
     -- Keep the sole visit-bound owned stream until another read or teardown;
     -- this observes sold/cancelled state without issuing recurring queries.

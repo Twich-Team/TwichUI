@@ -22,6 +22,7 @@ end
 local destinations = {
     { "browse", "Browse", "diagOverview", "Browse Auctions" },
     { "shopping", "Shopping", "npc:reagent-pouch", "Shopping List" },
+    { "lists", "Lists", "npc:sealed-scroll", "Saved Lists" },
     { "sell", "Sell", "npc:gavel", "Sell Auctions" },
     { "owned", "My Auctions", "npc:leather-backpack", "My Auctions" },
     { "market", "Market", "diagOperations", "Market" },

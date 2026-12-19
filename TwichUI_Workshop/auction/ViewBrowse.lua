@@ -320,6 +320,12 @@ local function ExtraValue(row,kind)
     elseif kind=="ilvl" then return row.info.itemLevel end
     return A.Variants.Extra(row,kind)
 end
+-- What a bookmark saves: a grouped row saves the base item (any variant); a variant row saves its own suffix.
+function V.SaveSuffix(row)
+    if row.variants then return 0 end
+    return W.Int(row.itemKey and row.itemKey.itemSuffix,0,W.MAX_ID) or 0
+end
+function V.SaveExact(row) return not row.variants end
 local function MakeRow(parent)
     local r = CreateFrame("Button", nil, parent)
     UI.Hover(r)
@@ -331,6 +337,11 @@ local function MakeRow(parent)
     r.extra={}
     for i=1,2 do r.extra[i]=UI.Text(r,13,UI.K.text);r.extra[i]:SetWidth(COL_W-8);r.extra[i]:SetJustifyH("CENTER") end
     r.total = UI.Text(r, 13, UI.K.text); r.total:SetWidth(106); r.total:SetJustifyH("RIGHT"); r.total:SetPoint("RIGHT", -8, 6)
+    r.mark=A.Bookmark(r,function(b)
+        local row=r.data
+        if row then A.OpenSaveMenu(b,row.item,V.SaveSuffix(row),function() if page then page.list:Layout() end end) end
+    end)
+    r:Follow(r.mark)
     r:RegisterForClicks("LeftButtonUp","RightButtonUp")
     r:SetScript("OnClick", function(self,button)
         local row=self.data
@@ -392,13 +403,22 @@ local function MakeRow(parent)
                 local v=ExtraValue(data,cols[i][2]);fs:SetText(v and tostring(v) or "—");fs:Show()
             else fs:Hide() end
         end
-        self.name:ClearAllPoints();self.name:SetPoint("LEFT",50,0);self.name:SetPoint("RIGHT",-286+shift-#cols*COL_W,0)
+        -- The bookmark owns a fixed slot at the right end of the name column, so the price columns never move.
+        local saveable=browse or data.source~="live"
+        local limit=-286+shift-#cols*COL_W
+        self.mark:SetShown(saveable)
+        if saveable then
+            self.mark:ClearAllPoints();self.mark:SetPoint("RIGHT",limit-2,0)
+            self.mark:SetSaved(W.AuctionLists.InAny(data.item,V.SaveSuffix(data),V.SaveExact(data)))
+        end
+        local nameRight=limit-(saveable and 28 or 0)
+        self.name:ClearAllPoints();self.name:SetPoint("LEFT",50,0);self.name:SetPoint("RIGHT",nameRight,0)
         local title=data.info.name
         local variantSub
         if browse and data.variants then
             title=title.." |cff9d9d9d("..data.variantCount.." variants)|r"
         elseif browse and page.variantGroup then
-            self.name:ClearAllPoints();self.name:SetPoint("TOPLEFT",50,-10);self.name:SetPoint("RIGHT",-286+shift-#cols*COL_W,0)
+            self.name:ClearAllPoints();self.name:SetPoint("TOPLEFT",50,-10);self.name:SetPoint("RIGHT",nameRight,0)
             local label,stats=A.Variants.Describe(data)
             if label and label~=title then title=title.." "..label end
             variantSub=stats or "Stats loading… hover for tooltip"

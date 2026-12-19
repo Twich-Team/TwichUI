@@ -1,0 +1,110 @@
+-- Lists tab and Browse bookmarks over synthetic native records. Offline only:
+-- no real game calls, no purchases (a search is the only request ever sent).
+local count=0
+local function Check(value,why) count=count+1;assert(value,why or "lists check") end
+local function Same(a,b,why) Check(a==b,(why or "value")..": "..tostring(a).." ~= "..tostring(b)) end
+local function Setup(saved)
+    local c,W,s,Press,g=dofile(TESTS.."auction_debug_mock.lua")
+    local chunk=assert(loadfile(ROOT.."auction/Build.lua"));setfenv(chunk,c);chunk()
+    if saved then c.TwichUIDB.workshop=c.TwichUIDB.workshop or {};c.TwichUIDB.workshop.view=c.TwichUIDB.workshop.view or {};c.TwichUIDB.workshop.view.ahLists=saved end
+    s.commodity=false
+    return c,W,s,Press,g
+end
+local function Money(L,text) return L.ParseMoney(text) end
+
+-- Data layer: stable identities, limits, membership, shortfall and pure status.
+do
+    local c,W=Setup();local L=W.AuctionLists
+    Same(L.Key(10,0),"10:0");Same(L.Key(10,5),"10:5");Check(L.Key(0,0)==nil,"invalid item has no identity")
+    local a=L.Create("  Priest Reagents  ");Same(L.Get(a).name,"Priest Reagents")
+    Check(L.Create("   ")==nil,"blank names are refused")
+    Same(L.Toggle(a,10,0),true);Check(L.Has(a,"10:0"));Same(L.Toggle(a,10,0),false);Check(not L.Has(a,"10:0"))
+    L.Toggle(a,10,7);Check(L.InAny(10,7,true));Check(not L.InAny(10,0,true),"exact membership is per suffix");Check(L.InAny(10,0,false),"a group row counts any variant")
+    Same(L.Items(a)[1].item,10);Same(L.Items(a)[1].suffix,7);Check(L.Items(a)[1].name==nil,"no display names are stored")
+    local key="10:7"
+    Check(L.SetQty(a,key,20));Same(L.Items(a)[1].qty,20);Check(not L.SetQty(a,key,0) or L.Items(a)[1].qty==nil)
+    L.SetQty(a,key,20);Check(L.SetPrice(a,key,12500));Same(L.Items(a)[1].price,12500)
+    Same(L.Shortfall({qty=20},8),12);Same(L.Shortfall({qty=5},9),0);Same(L.Shortfall({},8),nil,"no target, no shortfall")
+    Same(Money(L,"12"),120000);Same(Money(L,"1g 20s 5c"),12005);Same(Money(L,"50s"),5000);Same(Money(L,"12.5g"),125000)
+    Check(Money(L,"abc")==false,"garbage is invalid");local blank,clear=Money(L,"");Check(blank==nil and clear,"blank clears")
+    -- Status: a live quote is only live while fresh; later it is "last seen" with an age; nothing seen is "not checked".
+    L.quotes["10:7"]={unit=900,at=100,wall=1000,epoch=1}
+    Same(L.Status("10:7",nil,110,1010,1).state,"live");Same(L.Status("10:7",nil,131,1031,1).state,"last","30s later it is cached")
+    Same(L.Status("10:7",nil,110,1010,2).state,"last","a new auctioneer visit voids freshness")
+    Same(L.Status("10:7",{unit=500,at=2000},500,3000,1).unit,500,"the newer observation wins");Same(L.Status("1:0",nil,1,1,1).state,"unchecked")
+    local st=L.Status("10:7",nil,110,1010,1);Check(L.AtTarget({price=1000},st) and not L.AtTarget({price=800},st) and not L.AtTarget({},st))
+    st=L.Status("10:7",nil,500,1400,1);Check(not L.AtTarget({price=1000},st),"a cached price never counts as a live hit")
+end
+
+-- Browse bookmark -> menu -> new list, without losing the search; then Lists tab.
+do
+    local c,W,s,Press,g=Setup();local A,Q,L=W.AuctionUI,W.AuctionReads,W.AuctionLists
+    g.names=g.names or {};g.names[10]="Sacred Candle";g.names[11]="Robe of Insight";g.names[12]="Belt of Insight"
+    local bags={[10]=8,[11]=1,[12]=0}
+    c.C_Item=c.C_Item or {};c.C_Item.GetItemCount=function(id,bank) Check(not bank,"bags only");return bags[id] or 0 end
+    local p=A.Page("browse");A.Go("browse");A.Render();Press.Must(p.submit)
+    s.browse={{itemKey={itemID=10},totalQuantity=40,minPrice=900},{itemKey={itemID=11},totalQuantity=2,minPrice=500},{itemKey={itemID=12},totalQuantity=3,minPrice=700}}
+    Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+    local row;for _,rw in ipairs(p.list.rows) do if rw.data and rw.data.item==10 then row=rw end end
+    Check(row.mark:IsShown(),"bookmark on item rows");Check(not row.mark.saved,"unsaved at first")
+    local nameRight=select(5,row.name:GetPoint(2));local before=#p.rows;local snap=p.liveSnapshot
+    row.mark:GetScript("OnClick")(row.mark)
+    local menu=A.SaveMenu();Check(menu:IsShown(),"click opens the anchored menu");Same(p.selected,nil,"bookmark click never selects or inspects the row")
+    Same(s.Count("SendSearchQuery"),0,"bookmark click sends no request")
+    Same(#menu.list.data,1,"only the new-list action with no lists");menu:Choose({new=true});Check(menu.creating)
+    menu.name:SetText("Priest Reagents");menu.name:GetScript("OnEnterPressed")(menu.name)
+    local pr=L.Lists()[1];Same(pr.name,"Priest Reagents");Check(L.Has(pr.id,"10:0"),"created and added in one step")
+    Check(row.mark.saved,"bookmark is filled once saved");Same(#p.rows,before);Check(p.liveSnapshot==snap,"search and results are untouched")
+    -- toggling off and on again from the same menu
+    menu:Choose(menu.list.data[1]);Check(not L.Has(pr.id,"10:0"));Check(not row.mark.saved);menu:Choose(menu.list.data[1]);Check(L.Has(pr.id,"10:0"))
+    A.CloseSaveMenu()
+    -- A second list holding two BiS pieces (saved without any quantity).
+    local bis=L.Create("BiS Chest");L.Toggle(bis,11,0);L.Toggle(bis,12,0)
+
+    -- Lists tab: opens without searching.
+    A.Go("lists");A.Render();local lp=A.Page("lists")
+    Same(s.Count("SendSearchQuery"),0,"opening a list starts no scan");Same(lp.selected,pr.id)
+    local r=lp.list.rows[1];Check(r:IsShown());Same(r.need:GetText(),"—","no target, no shortfall")
+    r.qty:SetText("20");r.qty:GetScript("OnEditFocusLost")(r);A.Render()
+    Same(L.Items(pr.id)[1].qty,20);r=lp.list.rows[1];Same(r.bags:GetText(),"8","bags only");Same(r.need:GetText(),"Need 12","20 wanted, 8 in bags")
+    Check(lp.searchMissing:IsShown(),"Search Missing appears once a quantity target exists")
+    Check(r.main:GetText()=="Not checked","nothing scanned yet")
+    -- Search Missing on a list with one covered and one missing item.
+    lp.selected=bis;A.Render();Check(not lp.searchMissing:IsShown(),"no targets, no Search Missing")
+    L.SetQty(bis,"11:0",1);L.SetQty(bis,"12:0",2);A.Render();Check(lp.searchMissing:IsShown())
+    Same(#L.Missing(bis),1,"item 11 is covered (1 of 1), item 12 is missing");Same(L.Missing(bis)[1].item,12)
+    Press.Must(lp.searchMissing);Same(s.Count("SendSearchQuery"),1,"only the missing item is searched")
+    Same(s.calls[#s.calls].args[1].itemID,12)
+    s.items={{auctionID=7,itemKey={itemID=12},quantity=1,buyoutAmount=700,containsOwnerItem=false,containsAccountItem=false}}
+    Q.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=12});A.Render()
+    Same(s.Count("SendSearchQuery"),1,"the queue ends after the last missing item");Check(lp.queue==nil)
+    local quote=L.Quote("12:0");Check(quote and quote.unit,"live quote recorded");Same(L.Status("12:0",nil,c.GetTime(),os.time(),Q.epoch).state,"live")
+    Same(s.Count("PlaceBid")+s.Count("StartCommoditiesPurchase"),0,"nothing is ever bought")
+    -- Target price highlight on a gear item with no quantity.
+    L.SetPrice(bis,"12:0",quote.unit+100);A.Render()
+    local gear;for _,rw in ipairs(lp.list.rows) do if rw.data and rw.data.item==12 then gear=rw end end
+    Check(gear.atTarget,"live quote at or below the target is highlighted");Check(gear.selected,"row is marked")
+    L.SetPrice(bis,"12:0",quote.unit-1);A.Render();Check(not gear.atTarget)
+    -- Search All queues every item one at a time through the same read layer.
+    Q.snapshot=nil;lp.queue=nil
+    Press.Must(lp.searchAll);Same(s.Count("SendSearchQuery"),2,"first item of Search All")
+    Q.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=11});A.Render()
+    Check(s.Count("SendSearchQuery")>=2)
+
+    -- Reload: a new session reads the same saved lists, settings and bookmarks.
+    local saved=c.TwichUIDB.workshop.view.ahLists
+    local c2,W2,s2,Press2=Setup(saved);local A2,L2=W2.AuctionUI,W2.AuctionLists
+    Same(#L2.Lists(),2);Same(L2.Items(pr.id)[1].qty,20);Same(L2.Items(bis)[2].price,quote.unit-1);Check(L2.InAny(10,0,true))
+    local p2=A2.Page("browse");A2.Go("browse");A2.Render();Press2.Must(p2.submit)
+    s2.browse={{itemKey={itemID=10},totalQuantity=40,minPrice=900}}
+    W2.AuctionReads.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A2.Render()
+    Check(p2.list.rows[1].mark.saved,"bookmark state survives a reload")
+end
+-- Older saved data without ahLists is untouched by reads.
+do
+    local c,W=Setup();local L=W.AuctionLists
+    c.TwichUIDB.workshop=c.TwichUIDB.workshop or {};c.TwichUIDB.workshop.view={advisorTracked={[5]=true}}
+    Same(#L.Lists(),0);Same(c.TwichUIDB.workshop.view.ahLists,nil,"reading never writes")
+    L.Create("X");Check(c.TwichUIDB.workshop.view.advisorTracked[5],"existing view data is preserved")
+end
+print("PASSED: Auction Lists "..count.." checks (synthetic only)")
