@@ -818,7 +818,8 @@ do
   local alt = Boot("Alt", saved)
   Check(alt.layoutLoads == 1 and alt.TwichUI.Layouts.Journal.Read().state == "applied", "another character's login leaves the record waiting")
   local LA = alt.TwichUI.Layouts
-  Check(LA.Plan(LA.TEST_PACKAGE, "test").blocked[1].code == "journal-other-character", "and can't install over it")
+  local pa = LA.Plan(LA.TEST_PACKAGE, "test")
+  Check(pa.forced and pa.forced.otherCharacter == true and #pa.blocked == 0, "and installs over it, taking it over")
   Check(LA.PlanRestore().blocked[1].code == "journal-other-character", "or restore it")
 end
 
