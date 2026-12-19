@@ -26,7 +26,7 @@ c.CreateFrame = function(kind, name, parent, tpl)
     if not w.supported then error("unknown frame type") end
     local f = Stub({ tpl = tpl })
     f.SetUnit = function(s, u) s.unit = u end
-    f.AddAuraSlot = function(s, key, filter, opts) s.filter, s.opts = filter, opts; s.slotFrame = Stub({ IsShown = function() return { secret = true } end }); return s.slotFrame end
+    f.AddAuraSlot = function(s, key, filter, opts) s.filter, s.opts = filter, opts; s.keys = (s.keys or {}); s.keys[#s.keys + 1] = key; s.slotFrame = Stub({ IsShown = function() return { secret = true } end }); return s.slotFrame end
     w.containers[#w.containers + 1] = f
     return f
   end
@@ -42,6 +42,7 @@ w.combat = false; X.Refresh()
 Check(X.status == "ready" and #w.containers == 5, "out of combat builds you and four party containers")
 local k = w.containers[2]
 Check(k.unit == "party1" and k.filter == "HELPFUL|PLAYER" and k.opts.candidateFilters.includeSpellIDs[1240848] and not k.opts.candidateFilters.includeSpellIDs[41635], "own helpful auras filtered by spell ID")
+Check(#k.keys == 6 and k.keys[2] == "pip1" and k.keys[6] == "pip5", "one main slot and five charge-pip slots per unit")
 Check(k.tpl == "CustomAuraContainerTemplate", "uses the game's template")
 local d = X.Diagnostics(); Check(d.units.party1 == "secret", "a hidden slot state is reported as secret, not shown or hidden")
 R.EchoesConfig.Set("slotDisplay", false); Check(X.status == "off", "opt-out")

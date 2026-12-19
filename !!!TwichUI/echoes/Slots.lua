@@ -21,6 +21,7 @@ R.EchoesSlots = X
 local Plain = S.Plain
 local UNITS = { "player", "party1", "party2", "party3", "party4" }
 local SIZE = 30
+local PIPS, PIP = 5, 12   -- the most charges Prayer of Mending is known to carry (5 in this client)
 local holder, evf
 local slots = {}          -- unit -> { container, slot, label }
 local running = false
@@ -75,6 +76,30 @@ local function Build(unit)
         candidateFilters = { includeSpellIDs = { [S.AURA_ID] = true } },   -- the buff only: a wider list showed a different aura
     })
     entry.slot:SetPoint("CENTER", holder, "CENTER")
+    -- Charge pips (plain test): pip i is a native StatusBar fed the aura's stack count over the window i-1..i, so it is full
+    -- only while there are at least i charges. The game does the comparing; Lua never sees the count. One slot per pip
+    -- because a button takes a single application bar. Each pip also has a dark backing that shows with the aura, so the
+    -- used charges read as empty boxes.
+    entry.pips = {}
+    for i = 1, PIPS do
+        local function InitPip(button)
+            button:SetSize(PIP, PIP)
+            local back = button:CreateTexture(nil, "BACKGROUND")
+            back:SetAllPoints(button)
+            back:SetColorTexture(0.1, 0.09, 0.07, 0.85)
+            local bar = CreateFrame("StatusBar", nil, button)
+            bar:SetAllPoints(button)
+            bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
+            bar:SetStatusBarColor(0.95, 0.85, 0.5)
+            button:SetApplicationBar(bar, { minApplications = i - 1, maxApplications = i })
+        end
+        local pip = container:AddAuraSlot("pip" .. i, "HELPFUL|PLAYER", {
+            initializeFrame = InitPip,
+            candidateFilters = { includeSpellIDs = { [S.AURA_ID] = true } },
+        })
+        pip:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", (i - 1) * (PIP + 2), -16)
+        entry.pips[i] = pip
+    end
     return entry
 end
 
