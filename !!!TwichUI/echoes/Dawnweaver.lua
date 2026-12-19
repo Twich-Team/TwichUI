@@ -282,6 +282,7 @@ function D.Apply()
     if wanted or preview or unknown then BuildArt() end
     for unit, entry in pairs(X and X.Slots() or {}) do
         local c = entry.container
+        pcall(c.SetAuraSlotEnabled, c, "prayer", not wanted)   -- the icon, count and name chip: only the crystals under Dawnweaver
         if wanted and not entry.dawn then
             local ok, err = pcall(BuildEntry, entry)
             if not ok then X.why = "dawnweaver: " .. tostring(err) end
