@@ -13,10 +13,8 @@ local RouteMaps = {}
 local authored = {}
 
 local function Supported(inst)
-    if not (inst and A.Content.IsAvailable(inst) and GetBuildInfo) then return end
-    local version, build = GetBuildInfo()
-    if type(version) == "string" and (type(build) == "string" or type(build) == "number")
-        and version .. "." .. build == Ref.mappedRouteBuild then return Ref.mappedDungeonRoutes[inst.id] end
+    if not (inst and A.Content.IsAvailable(inst)) then return end
+    return Ref.mappedDungeonRoutes[inst.id]
 end
 
 local function MapFloor(id)

@@ -4,14 +4,7 @@ local Atlas = {}
 A.Cartography = Atlas
 
 local function Entries(instance)
-    if not GetBuildInfo then return end
-    local ok, version, build = pcall(GetBuildInfo)
-    if not ok then return end
-    version, build = A.Ids.Plain(version), A.Ids.Plain(build)
-    if type(version) == "string" and (type(build) == "number" or type(build) == "string")
-        and version .. "." .. build == A.Reference.cartographyBuild then
-        return A.Reference.cartography[instance]
-    end
+    return A.Reference.cartography[instance]
 end
 
 function Atlas.AdoptFloor(instance, id)

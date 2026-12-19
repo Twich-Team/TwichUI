@@ -73,7 +73,7 @@ for index = 1, 62 do
     if index % 5 == 0 then results[id].members[1].lfgRoles.tank = true; results[id].members[1].lfgRoles.dps = true end
     ids[#ids + 1] = id
 end
-local searches, invites, whispers = 0, 0, 0
+local searches, invites, whispers, lastWhisper = 0, 0, 0, nil
 local lastQuery
 local api = C_LFGList or {}
 C_LFGList = api
@@ -118,7 +118,7 @@ C_PartyInfo = C_PartyInfo or {}
 C_PartyInfo.InviteUnit = function() invites = invites + 1 end
 CanGroupWithAccount = function() return true end
 ChatFrameUtil = ChatFrameUtil or {}
-ChatFrameUtil.SendTell = function() whispers = whispers + 1 end
+ChatFrameUtil.SendTell = function(name) whispers = whispers + 1; lastWhisper = name end
 ChatFrame_SendTell = ChatFrameUtil.SendTell
 local function Event(event,...)
     A_Admin.FireEvent(event,...)
@@ -341,8 +341,8 @@ Lab.Step("explicit My Role and truthful composition", function()
     local frame, drawn = W.frame, {}
     for _, row in ipairs(DrawnRows()) do drawn[row.result.id] = row end
     Lab.Check("construct", "large role artwork", 26, drawn[1].composition.slots[1].icon:GetWidth())
-    Lab.Check("construct", "complete composition hides member count", false, drawn[1].count:IsShown())
-    Lab.Check("construct", "partial composition keeps member count", true, drawn[4].count:IsShown())
+    Lab.Check("construct", "row summary carries no numeric group size", true, not (drawn[1].count:GetText() or ""):find("%d"))
+    Lab.Check("construct", "partial composition row summary has no numeric size", true, not (drawn[4].count:GetText() or ""):find("%d"))
     Lab.Check("construct", "missing role does not become a slot", true, not drawn[4].composition.complete)
     Lab.Check("construct", "open roles have a visible marker", true, drawn[1].composition.slots[2].open:IsShown())
     Lab.Check("construct", "occupied roles lack the open marker", false, drawn[1].composition.slots[1].open:IsShown())
@@ -362,6 +362,57 @@ Lab.Step("explicit My Role and truthful composition", function()
     Lab.Check("interact", "Auto restores native role matching", 11, #GF.rows)
     frame.needs:Click()
     Lab.Check("state", "role preferences never initiate another native query", 1, searches)
+end)
+Lab.Step("explicit selection, same-dungeon listings and whisper target agree", function()
+    Lab.Check("state", "nothing is auto-selected", nil, GF.selected)
+    Lab.Check("construct", "protected name token passes through for native rendering", "|Kt343|k", W.DisplayText("|Kt343|k"))
+    Lab.Check("construct", "note text keeps its words around a token", "Need heals |Kg1|k pls", W.DisplayText("Need heals |Kg1|k pls"))
+    Lab.Check("construct", "a truncated token fragment is omitted", "cut ", W.DisplayText("cut |Kg12"))
+    Lab.Check("construct", "other markup stays literal", "||cffff0000red||r", W.DisplayText("|cffff0000red|r"))
+    Lab.Check("construct", "detail asks for a selection", "Select a group", W.frame.detail.title:GetText())
+    local first, second
+    for _, a in ipairs(GF.rows) do
+        for _, b in ipairs(GF.rows) do
+            if not first and a.id ~= b.id and a.activityName == b.activityName and a.leader ~= b.leader then first, second = a, b end
+        end
+    end
+    if not first then return end
+    local function Agree(row)
+        local highlighted
+        for _, child in ipairs(DrawnRows()) do
+            local sel = child.selection
+            local ok, shown = pcall(function() return sel:IsShown() end)
+            if ok and shown then highlighted = child.result end
+            if not ok and GF.selected and child.result.id == GF.selected.id then highlighted = child.result end
+        end
+        Lab.Check("construct", "highlighted row matches selection", row.id, highlighted and highlighted.id)
+        Lab.Check("construct", "detail pane shows selected dungeon", row.activityName, W.frame.detail.title:GetText())
+        Lab.Check("state", "whisper target is the selected leader", row.id, GF.selected and GF.selected.id)
+    end
+    GF.Select(second.id); Agree(second)
+    local d = W.frame.detail
+    local noted = second.listingNote ~= nil
+    Lab.Check("construct", "group note block only when there is something to show", true, d.noteText == nil or d.note:IsShown())
+    if noted then Lab.Check("construct", "group note is labelled", true, d.noteText:find("Group note: ", 1, true) ~= nil) end
+    Lab.Check("construct", "no doubled token escape in details", false, (d.noteText or ""):find("||K", 1, true) ~= nil)
+    GF.Select(first.id); Agree(first)
+    local before, searchesBefore = whispers, searches
+    if W.frame.detail.whisper:IsEnabled() then
+        W.frame.detail.whisper:Click()
+        Lab.Check("interact", "whisper goes to the selected leader", first.leader, lastWhisper)
+    end
+    whispers = before  -- keep later "no automatic contact" counters about the rest of the scenario
+    Lab.Check("construct", "action reads Whisper leader", "Whisper leader", W.frame.detail.whisper.text:GetText())
+    RefreshClick(); Complete(); searches = searchesBefore
+    Lab.Check("state", "selection survives refresh", first.id, GF.selected and GF.selected.id)
+    for _, row in ipairs(GF.rows) do
+        if row.capacity == 10 then
+            local slots, complete = GF.Model.RoleSlots(row, false)
+            Lab.Check("state", "ten-player listing keeps real capacity", 10, row.capacity)
+            Lab.Check("construct", "ten-player summary has no invented roles", nil, GF.Model.Summary(row, {HEALER=true}).short)
+            break
+        end
+    end
 end)
 Lab.Step("local filters snapshot failure and selection", function()
     local clicked = DrawnRows()[2]
@@ -517,7 +568,11 @@ Lab.Step("final dense capture", function()
     for _, slot in ipairs(frame.detail.slots) do
         if slot:IsShown() then
             Lab.Check("construct", "inspector slot below previous row", true, slot:GetTop() <= prior:GetBottom() + 1)
-            Lab.Check("construct", "inspector slot above contact actions", true, slot:GetBottom() >= frame.detail.whisper:GetTop() - 1)
+            if R.GroupFinder.mode == "players" then
+                Lab.Check("construct", "inspector slot above contact actions", true, slot:GetBottom() >= frame.detail.whisper:GetTop() - 1)
+            else
+                Lab.Check("construct", "contact action sits above the roster", true, slot:GetTop() <= frame.detail.whisper:GetBottom() + 1)
+            end
             prior = slot
         end
     end

@@ -316,9 +316,11 @@ function A.Badges(row, players, activities)
             tip[#tip + 1] = s.wish == 1 and "1 wishlist item has a listed source in this dungeon." or s.wish .. " wishlist items have listed sources in this dungeon."
         end
     end
-    if Store.Get("badgeRating") and type(row.leader) == "string" then
+    -- A rating you gave always shows; the unrated "Met" and ambiguous-name badges stay behind the setting.
+    if type(row.leader) == "string" then
+        local optIn = Store.Get("badgeRating")
         local found = Players.Lookup(row.leader, nil)
-        if found and found.record then
+        if found and found.record and (found.rating or optIn) then
             local who = players and "You have met this player" or "You have met this group's leader"
             if found.rating then
                 out.met = found.rating .. "/5"
@@ -328,7 +330,7 @@ function A.Badges(row, players, activities)
                 tip[#tip + 1] = who .. ": " .. found.runs .. (found.runs == 1 and " run" or " runs") .. " together, not rated."
             end
             if found.record.note then tip[#tip + 1] = "Your note: " .. found.record.note end
-        elseif found and found.how == "ambiguous" then
+        elseif optIn and found and found.how == "ambiguous" then
             out.met = "Name match?"
             tip[#tip + 1] = "This name matches " .. #found.possible .. " people in your Player Journal. The listing does not say which, so no rating is shown."
         end

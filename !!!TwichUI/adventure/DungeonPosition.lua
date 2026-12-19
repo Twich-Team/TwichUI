@@ -113,7 +113,7 @@ end
 
 local function WorldCharts(instance)
     local ref = A.Reference
-    if ref and ref.cartographyWorld and ref.cartographyBuild == CurrentBuild() then
+    if ref and ref.cartographyWorld then
         return ref.cartographyWorld[instance]
     end
 end

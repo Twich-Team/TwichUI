@@ -25,9 +25,6 @@ local texture = {
 A.Cartography.Paint(texture, 43, floor)
 assert(shown and artFile == [[Interface\AddOns\!!!TwichUI\media\adventure\cartography\wailing-caverns.tga]])
 assert(coords[1] == 0 and coords[2] == 1841 / 2048 and coords[3] == 0 and coords[4] == 1177 / 2048)
-build = "71346"
-assert(not A.Cartography.Paint(texture, 43, floor) and not shown, "Atlas art is pinned to the geometry build")
-assert(not A.Cartography.AdoptFloor(43, 43))
 build = "71427"
 
 local pot = { [16] = true, [32] = true, [64] = true, [128] = true, [256] = true,

@@ -111,6 +111,40 @@ function M.RecruitMatch(row, selectedRoles, options)
     end
     if #matches > 0 then return "Matches " .. table.concat(matches, " / "), table.concat(signature, "/") end
 end
+-- Readable party summary from the listing's own numbers. Never invents roles: openings exist only when the client reported them.
+-- Returns nil without a real member count and capacity; mine = first role from `myRoles` with an open seat.
+local SUMMARY_NAME = { TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
+function M.Summary(row, myRoles)
+    if type(row) ~= "table" or not row.numMembers or not row.capacity then return nil end
+    local count = row.numMembers .. "/" .. row.capacity
+    local open, known, mine = {}, false, nil
+    for _, role in ipairs(ROLES) do
+        local n = row.openings and row.openings[role]
+        if n ~= nil then known = true end
+        if (n or 0) > 0 then
+            open[#open + 1] = { role = role, n = n, name = SUMMARY_NAME[role] }
+            if not mine and myRoles and myRoles[role] then mine = role end
+        end
+    end
+    local names = {}
+    for _, o in ipairs(open) do names[#names + 1] = o.name .. (o.n > 1 and (" ×" .. o.n) or "") end
+    -- Display text deliberately carries no numeric size; capacity stays in `count` for tooltips and logic.
+    local out = { count = count, mine = mine, known = known, open = open }
+    if mine then
+        out.short = "Needs " .. (mine == "DAMAGER" and "DPS" or SUMMARY_NAME[mine]:lower())
+        out.long = SUMMARY_NAME[mine] .. " spot open"
+    elseif #open > 0 then
+        local shown = { names[1], names[2] }
+        out.short = "Open: " .. table.concat(shown, ", ") .. (#names > 2 and (" +" .. (#names - 2)) or "")
+        out.long = myRoles and next(myRoles) and "No open spot for your role" or ("Open: " .. table.concat(names, ", "))
+    elseif known then
+        out.short, out.long = "Full", "Party full"
+    else
+        out.long = "Open roles not reported"
+    end
+    if #open > 0 then out.openText = "Open: " .. table.concat(names, ", ") end
+    return out
+end
 function M.RoleSlots(row, players)
     local slots = {}
     local filled, openings, known = 0, 0, true

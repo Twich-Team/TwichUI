@@ -299,6 +299,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         panel.floor = floor
         return true
     end
+    local LayoutPanel
     local function Select(index, keepFloor)
         local points = panel.points
         panel.step = math.max(1, math.min(index, #points))
@@ -330,6 +331,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         panel.details:SetShown(point and (point.boss or point.quest or point.toFloor) and true or false)
         panel.details:SetText(point and point.toFloor and "Show destination floor"
             or point and point.quest and "Open quest plan" or "View encounter")
+        if LayoutPanel then LayoutPanel() end
         if options.onSelect then options.onSelect(panel, point) end
     end
     local function Button(label, x, y, w, action, kind)
@@ -460,6 +462,42 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
     panel.pop = Button("Pop Out Map", 126, 269, 106, function()
         Routing.ShowPopout(panel.inst, panel.floor, panel.mode, panel.step, panel.includeDetours)
     end)
+    -- Journal layout, top to bottom: route picker, step caption, instruction text (fills the free space),
+    -- then the action buttons, the transport row and the stop dropdown anchored to the bottom edge.
+    -- Draft recording keeps the original fixed layout, and the pop-out map arranges its own panel.
+    function LayoutPanel()
+        if options.overlay then return end
+        local gap, inner = 6, width - 24
+        local function Bottom(region, y, x, w)
+            region:ClearAllPoints()
+            region:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", x or 12, y)
+            if w then region:SetWidth(w) end
+        end
+        if panel.input:IsShown() then
+            panel.caption:ClearAllPoints(); panel.caption:SetPoint("TOPLEFT", 12, -136)
+            panel.noteScroll:ClearAllPoints(); panel.noteScroll:SetPoint("TOPLEFT", 12, -158)
+            panel.noteScroll:SetSize(width - 43, 106)
+            return
+        end
+        local half, third = (inner - gap) / 2, (inner - 2 * gap) / 3
+        local y = 12
+        Bottom(panel.stepSelect, y, 12, inner); if panel.stepSelect:IsShown() then y = y + 32 end
+        Bottom(panel.back, y, 12, third)
+        Bottom(panel.play, y, 12 + third + gap, third)
+        Bottom(panel.next, y, 12 + 2 * (third + gap), third); if panel.back:IsShown() then y = y + 32 end
+        Bottom(panel.track, y, 12, half)
+        Bottom(panel.pop, y, 12 + half + gap, half); if panel.track:IsShown() then y = y + 32 end
+        if panel.detours:IsShown() then Bottom(panel.detours, y, 12, inner); y = y + 32 end
+        if panel.details:IsShown() then Bottom(panel.details, y, 12, inner); y = y + 32 end
+        local top = panel.choose:IsShown() and 108 or (panel.record:IsShown() and 108 or 82)
+        panel.caption:ClearAllPoints(); panel.caption:SetPoint("TOPLEFT", 12, -top)
+        panel.noteScroll:ClearAllPoints()
+        panel.noteScroll:SetPoint("TOPLEFT", 12, -(top + 24))
+        panel.noteScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -31, y + 2)
+        noteBody:SetWidth(width - 43)
+        panel.note:SetWidth(width - 43)
+        panel.ResizeNote()
+    end
     panel.here = Button("Mark here", 12, 269, 106, function()
         Act(Recorder.MarkHere, "Stop added from your native map position.", panel.input:GetText())
     end)

@@ -113,3 +113,16 @@ assert(c.TwichUI.GroupFinder.Model.Get("players").minLevel == 58 and db.groupFin
 assert(c.TwichUI.GroupFinder.Model.GetOption("liveInterval") == 6 and c.TwichUI.GroupFinder.Model.GetOption("liveUpdates") == false)
 assert(c.TwichUI.GroupFinder.Model.GetOption("myRole") == "HEALER", "an explicit role selection survives reload")
 print("test_group_finder_model: OK")
+
+do -- readable party summary comes from real listing data only
+    local healerOpen = { numMembers=2, capacity=5, openings={TANK=1,HEALER=1,DAMAGER=1} }
+    local mine = M.Summary(healerOpen, { HEALER=true })
+    assert(mine.short == "Needs healer" and mine.long == "Healer spot open" and mine.count == "2/5" and mine.mine == "HEALER")
+    assert(M.Summary(healerOpen, { DAMAGER=true }).short == "Needs DPS")
+    local other = M.Summary({ numMembers=3, capacity=5, openings={TANK=1,HEALER=0,DAMAGER=1} }, { HEALER=true })
+    assert(not other.mine and other.short == "Open: Tank, DPS" and other.long == "No open spot for your role" and other.openText == "Open: Tank, DPS")
+    local ubrs = M.Summary({ numMembers=7, capacity=10 }, { HEALER=true })
+    assert(ubrs.count == "7/10" and ubrs.short == nil and not ubrs.openText, "no invented roles for a ten-player listing")
+    assert(M.Summary({ numMembers=5, capacity=5, openings={TANK=0,HEALER=0,DAMAGER=0} }, {}).short == "Full")
+    assert(M.Summary({ capacity=5 }, {}) == nil)
+end
