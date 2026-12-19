@@ -140,6 +140,14 @@ for _,foreign in ipairs({"anchors","parent","scale","addon","focus","native-hidd
     Same(t.R.Workshop.AuctionUI.IsShown(),false,foreign)
     Same(select(4,t.f:GetPoint(1)),foreign=="anchors" and 99 or 27)
 end
+-- A Blizzard panel opened by our own UI (Dressing Room) may re-lay-out the
+-- parked frame; that is re-parked rather than treated as foreign.
+do
+    local t=Setup();t.Start();local parked=select(4,t.f:GetPoint(1))
+    t.H.PanelGrace();t.f.points={{"CENTER",t.c.UIParent,"CENTER",99,0}}
+    t.Tick();Same(t.H.Snapshot().leased,true,"panel re-layout keeps the lease")
+    Same(select(4,t.f:GetPoint(1)),parked,"frame parked again")
+end
 do
     local t=Setup();t.Start();local writes=t.mutations
     t.combat=true;t.c.FireEvent("PLAYER_REGEN_DISABLED")

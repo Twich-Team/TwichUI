@@ -345,6 +345,7 @@ local function MakeRow(parent)
             link=link or (row.info and row.info.link) or (row.item and GetItemInfo and select(2,GetItemInfo(row.item)))
             if link then
                 local dress=DressUpItemLink or DressUpLink
+                if R.AuctionHost and R.AuctionHost.PanelGrace then R.AuctionHost.PanelGrace() end
                 if dress then pcall(dress,link) end
             end
             return
