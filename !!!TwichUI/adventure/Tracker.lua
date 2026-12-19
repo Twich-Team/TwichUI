@@ -276,7 +276,101 @@ local function Controls(_, elapsed)
     if not hovered and hoverOnly then
         if MouseIsOver then hovered = MouseIsOver(f) else hovered = f:IsMouseOver() end
     end
-    f:SetAlpha((not hoverOnly or hovered) and 1 or 0)
+    local alpha = (not hoverOnly or hovered) and 1 or 0
+    f:SetAlpha(alpha)
+    if f.skin then f.skin:SetAlpha(alpha) end
+end
+
+---------------------------------------------------------------------------
+-- The player's look: frame (a MenuStyle look), text (font, size, color) and strata. Off, the tracker keeps its own
+-- walnut face and fonts. The frame is a sibling placed just behind the tracker, because a child frame would cover
+-- the text that the tracker draws on itself.
+---------------------------------------------------------------------------
+
+local function InTracker(fs)
+    local p = fs:GetParent()
+    for _ = 1, 8 do
+        if not p then return false end
+        if p == f then return true end
+        p = p:GetParent()
+    end
+    return false
+end
+
+-- Draws one string in the chosen font, size and color. fresh: its font was just set by the tracker's own code, so
+-- what it reads back is the native one. A string we styled earlier is recognised by what it reads back.
+local function StyleText(fs, fresh)
+    local file, size, flags = fs:GetFont()
+    if not file then return end
+    local sig = file .. "|" .. size
+    if fresh or fs.twichSig ~= sig then fs.twichFile, fs.twichSize, fs.twichFlags = file, size, flags or "" end
+    local MS = R.MenuStyle
+    local font, scale = Store.Get("trackerFont"), Store.Get("trackerTextScale")
+    local targetFile = font ~= "default" and MS and MS.Fonts and MS.Fonts.Resolve(font, fs.twichFile) or fs.twichFile
+    local targetSize = math.max(6, math.floor(fs.twichSize * scale / 100 + .5))
+    if targetFile ~= file or targetSize ~= size then
+        if fs:SetFont(targetFile, targetSize, fs.twichFlags) == false then fs:SetFont(fs.twichFile, targetSize, fs.twichFlags) end
+    end
+    local now, nowSize = fs:GetFont()
+    fs.twichSig = now and (now .. "|" .. nowSize)
+    if Store.Get("trackerTextColorOn") then
+        if not fs.twichColor then fs.twichColor = { fs:GetTextColor() } end
+        local r, g, b = A.TrackerLookColor(Store.Get("trackerTextColor"))
+        fs:SetTextColor(r, g, b)
+    elseif fs.twichColor then
+        fs:SetTextColor(unpack(fs.twichColor)); fs.twichColor = nil
+    end
+end
+function A.TrackerLookColor(hex)
+    local MS = R.MenuStyle
+    local r, g, b = MS and MS.ParseColor(hex)
+    if r then return r, g, b end
+    return 1, 1, 1
+end
+if R.CraftLook then
+    R.CraftLook.TextHook = function(fs) if f and InTracker(fs) then StyleText(fs, true) end end
+end
+
+local function StyleTree(frame)
+    for _, region in ipairs({ frame:GetRegions() }) do
+        if region.GetObjectType and region:GetObjectType() == "FontString" then StyleText(region) end
+    end
+    for _, child in ipairs({ frame:GetChildren() }) do StyleTree(child) end
+end
+
+function T.Restyle()
+    if not f then return end
+    local strata = Store.Get("trackerStrata")
+    f:SetFrameStrata(strata)
+    local skin = f.skin
+    local custom = Store.Get("trackerCustomLook") and T.Look ~= nil
+    if skin then
+        skin:SetFrameStrata(strata)
+        skin:SetShown(custom and f:IsShown())
+        if custom then
+            skin:SetScale(f:GetEffectiveScale() / UIParent:GetEffectiveScale())
+            T.Look.Apply(skin)
+        end
+    end
+    StyleTree(f)
+end
+
+R:OnInit(function()
+    local MS = R.MenuStyle
+    if not (MS and MS.New) then return end
+    T.Look = MS.New("adventureTrackerLook", Store.LOOK_DEFAULTS)
+    local function Refresh() if f then T.Update({ settings = true }) end end
+    T.Look.Subscribe(Refresh)
+    MS.Fonts.Subscribe(Refresh)
+    Store.OnChange("trackerLook", function(key)
+        if key:find("^trackerCustomLook$") or key:find("^trackerStrata$") or key:find("^trackerFont$")
+            or key:find("^trackerText") then Refresh() end
+    end)
+end)
+
+-- The tracker's own face fades with this; a custom look draws its own, so the face is off.
+local function TrackerOpacity()
+    return Store.Get("trackerCustomLook") and 0 or Store.Get("trackerOpacity") / 100
 end
 
 local function Build()
@@ -284,6 +378,11 @@ local function Build()
     f = CreateFrame("Frame", "TwichUIAdventureTracker", UIParent)
     f:SetSize(520, 64); f:SetFrameStrata("MEDIUM"); f:SetClampedToScreen(true); f:SetMovable(true); f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
+    f:SetFrameLevel(8)
+    f.skin = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    f.skin:SetFrameLevel(6); f.skin:EnableMouse(false); f.skin:SetAllPoints(f); f.skin:Hide()
+    f:HookScript("OnHide", function() f.skin:Hide() end)
+    f:HookScript("OnShow", function() T.Restyle() end)
     f:SetScript("OnDragStart", function(self) if not Store.Get("trackerLocked") then self:StartMoving() end end)
     f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); SavePlace() end)
     BindContext(f)
@@ -633,7 +732,7 @@ local function PaintLayout(run, layout)
     f.layout:Show()
     local width, height = f.layout:Paint(layout, T.Snapshot(run), UIParent:GetWidth() - 44)
     local fw, fh = math.max(75, width + 20), math.max(43, height + 16)
-    Layout.Backdrop(f.face, Store.Get("trackerOpacity") / 100)
+    Layout.Backdrop(f.face, TrackerOpacity())
     f:SetSize(fw, fh)
     f:SetScale(math.min(Store.Get("trackerScale"), (UIParent:GetWidth() - 24) / fw, (UIParent:GetHeight() - 24) / fh))
     f.compact = layout.single
@@ -645,7 +744,7 @@ local function Paint(run)
     f.name:Show(); f.progress:Show(); f.bosses:Show()
     local compact = Store.Get("trackerCompact")
     f.compact = compact
-    local opacity = Store.Get("trackerOpacity") / 100
+    local opacity = TrackerOpacity()
     local emblem, progressBar = Store.Get("trackerEmblem"), Store.Get("trackerProgress")
     local inst = Runs.Content(run)
     local killed, required, total, extra = Runs.Progress(run)
@@ -819,6 +918,7 @@ function T.Update(dirty)
     if custom then timed = PaintLayout(run, layout)
     else Paint(run); timed = f.stats.time:IsShown() end
     f:Show()
+    T.Restyle()
     local hover = Store.Get("trackerHoverOnly")
     f:SetScript("OnUpdate", hover and Controls or nil)
     Controls(f, .08)

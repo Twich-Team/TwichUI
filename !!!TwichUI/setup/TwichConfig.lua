@@ -1920,6 +1920,15 @@ local function Define()
             "badgeRecommend", "ratingTooltips" })
     end
 
+    g = Group("adventureTrackerLook", "Dungeon Tracker appearance", { page = "adventureTrackerLook" })
+    do
+        local AS, MS = R.Adventure and R.Adventure.Store, R.MenuStyle
+        Table(g, { "ui", "adventure" }, AS and { DEFAULTS = AS.DEFAULTS, LIMITS = AS.LIMITS_UI },
+            { "trackerCustomLook", "trackerStrata", "trackerFont", "trackerTextScale", "trackerTextColorOn", "trackerTextColor" },
+            { trackerStrata = AS and AS.STRATA_SET })
+        Table(g, { "ui", "adventureTrackerLook" }, AS and MS and { DEFAULTS = AS.LOOK_DEFAULTS, LIMITS = MS.LIMITS } or nil, LOOK, LOOK_ENUMS)
+    end
+
     g = Group("chronicle", "Journey Chronicle", { page = "chronicle",
         note = "Which events are written down and how the window reads. The entries and notes themselves are never shared." })
     Switches(g, { "chronicle", "chronicleLevels", "chronicleZones", "chronicleBosses", "chronicleDeaths", "chronicleGold",
