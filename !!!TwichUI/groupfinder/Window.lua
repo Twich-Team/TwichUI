@@ -5,7 +5,7 @@ local GF, W = R.GroupFinder, {}
 GF.Window = W
 local WIDTH, HEIGHT, ROW_H, VISIBLE = 920, 548, 42, 8
 local EMBEDDED_ROW_H = 46
-local EMBEDDED_LIST_TOP, EMBEDDED_DETAIL_H, LISTING_NOTE_H = 193, 414, 29
+local EMBEDDED_LIST_TOP, EMBEDDED_DETAIL_H, LISTING_NOTE_H = 193, 414, 44
 local ROLE_BADGE_SIZE = 26
 local LIST_W, DETAIL_W = 584, 302
 local ROLES = { "TANK", "HEALER", "DAMAGER" }
@@ -185,6 +185,43 @@ function W.MemberTooltip(member, demo)
         if found.runs then lines[#lines + 1] = tostring(found.runs) .. (found.runs == 1 and " shared run" or " shared runs") end
     end
     return #lines > 0 and table.concat(lines, "\n") or nil
+end
+-- Listing type (Relaxed, Competitive...) from the client's own playstyle string, with the private rating and note
+-- you keep of the person (Adventure Center only). Returns { style, rating, mine, text } where each part may be nil.
+local STYLE_FALLBACK = { "Learning", "Relaxed", "Competitive", "Carry offered" }
+function W.ListingInfo(r, players)
+    if not r then return {} end
+    local info = {}
+    local v = r.playstyle
+    if type(v) == "number" and v > 0 then
+        local ok, label = pcall(function() return GetGeneralPlaystyleString and GetGeneralPlaystyleString(v) end)
+        if ok and type(label) == "string" and label ~= "" then info.style = label else info.style = STYLE_FALLBACK[v] end
+    end
+    local a = R.Adventure
+    local found = type(r.leader) == "string" and a and a.active and a.Players and a.Players.Lookup(r.leader, nil)
+    if found and found.record then
+        if found.rating then info.rating = found.rating end
+        info.runs = found.runs
+        info.mine = found.record.note
+    end
+    info.text = r.listingNote or r.listingTitle
+    return info
+end
+local function InfoLines(info, players)
+    local lines = {}
+    if info.style then lines[#lines + 1] = "Listing type · " .. info.style end
+    if info.rating then lines[#lines + 1] = "Your private rating · " .. info.rating .. "/5"
+    elseif info.runs then lines[#lines + 1] = "Met before · " .. info.runs .. (info.runs == 1 and " run" or " runs") .. ", not rated" end
+    if info.mine then lines[#lines + 1] = "Your note · " .. info.mine end
+    return lines
+end
+local function InfoSummary(info)
+    local head = {}
+    if info.style then head[#head + 1] = info.style end
+    if info.rating then head[#head + 1] = "My rating " .. info.rating .. "/5" end
+    local out = table.concat(head, " · ")
+    if info.text then out = out ~= "" and (out .. "\n" .. info.text) or info.text end
+    return out ~= "" and out or nil
 end
 -- Real CheckButtons with illustrated marks. Their parent row owns the whole hit
 -- region; keyboard/controller clients still see a checked control, not punctuation.
@@ -516,6 +553,8 @@ local function Row(index)
         return (r.leader or "Unknown leader") .. "\nLevel " .. (r.level or "?") .. " " .. (r.className or "") .. " · " .. (r.zone or "Location unknown")
             .. "\n" .. RoleText(GF.mode == "players" and r.roles or r.openings, GF.mode ~= "players")
             .. (GF.mode == "players" and r.specName and ("\nSpecialization · " .. r.specName) or "")
+            .. (function() local info = W.ListingInfo(r, GF.mode == "players"); if row.badgeTip and info.rating then info.rating, info.runs = nil, nil end
+                local l = InfoLines(info); return #l > 0 and "\n" .. table.concat(l, "\n") or "" end)()
             .. (r.listingTitle and "\n" .. r.listingTitle or "")
             .. (r.listingNote and "\n" .. r.listingNote or "")
             .. (row.fitTip and "\n" .. row.fitTip or "")
@@ -729,10 +768,10 @@ local function Build()
     d.partyTitle = Text(d, 16, true); d.partyTitle:SetPoint("TOPLEFT", 13, -214); d.partyTitle:SetSize(276, 23); d.partyTitle:SetText("Your party")
     d.partyInfo = Text(d, 13); d.partyInfo:SetPoint("TOPLEFT", 13, -240); d.partyInfo:SetSize(276, 32); d.partyInfo:SetWordWrap(true)
     d.matches = Text(d, 12, false, { .94, .79, .43 }); d.matches:SetPoint("TOPLEFT", 14, -257); d.matches:SetSize(273, 19)
-    d.note = Text(d, 13, false, IVORY); d.note:SetSize(270, 27); d.note:SetWordWrap(true); d.note:Hide()
+    d.note = Text(d, 13, false, IVORY); d.note:SetSize(270, 42); d.note:SetWordWrap(true); d.note:Hide()
     local noteArea = CreateFrame("Frame", nil, d); noteArea:SetAllPoints(d.note); noteArea:EnableMouse(true); noteArea:Hide()
     d.noteArea = noteArea
-    Tip(noteArea, "Listing note", function() return d.noteText end)
+    Tip(noteArea, "Listing details", function() return d.noteFull end)
     d.whisper = Button(d, "Whisper leader", 13, 280, 276, 31, function() GF.Contact("whisper") end, "confirmation")
     d.invite = Button(d, "Invite", 152, 280, 137, 31, function() GF.Contact("invite") end, "confirmation")
     d.select = Button(d, "Select this listing", 13, 280, 276, 31, function()
@@ -842,7 +881,7 @@ end
 
 local function DetailLayout(d, hero, empty, scope)
     local extraHero = hero and (viewport >= 375 and 20 or -12) or 0
-    local extraNote = hero and d.noteText and viewport >= 425 and LISTING_NOTE_H or 0
+    local extraNote = embedded and not scope and d.noteText and viewport >= 425 and LISTING_NOTE_H or 0
     local style = (scope and "scope" or hero and "landscape" or empty and "empty" or "standard") .. extraHero .. "/" .. extraNote
     d.note:SetShown(extraNote > 0); d.noteArea:SetShown(extraNote > 0)
     if extraNote > 0 then SetText(d.note, d.noteText) end
@@ -856,14 +895,14 @@ local function DetailLayout(d, hero, empty, scope)
     PlaceAt(d.rule, 12, hero and 131 + extraHero or 101)
     PlaceAt(d.section, 13, hero and 134 + extraHero or 105)
     for _, slot in ipairs(d.slots) do slot:SetHeight(hero and 21 or 24) end
-    PlaceAt(d.note, 14, 270 + extraHero)
+    PlaceAt(d.note, 14, hero and 270 + extraHero or 276)
     PlaceAt(d.matches, 14, hero and 270 + extraHero + extraNote or 257)
-    PlaceAt(d.whisper, 13, hero and 292 + extraHero + extraNote or 280)
-    PlaceAt(d.select, 13, hero and 292 + extraHero + extraNote or 280)
-    PlaceAt(d.reason, 13, hero and 325 + extraHero + extraNote or 317)
+    PlaceAt(d.whisper, 13, (hero and 292 + extraHero or 280) + extraNote)
+    PlaceAt(d.select, 13, (hero and 292 + extraHero or 280) + extraNote)
+    PlaceAt(d.reason, 13, (hero and 325 + extraHero or 317) + extraNote)
     d.whisper:SetHeight(hero and 30 or 31)
-    PlaceAt(d.journal, 13, scope and 197 or hero and 357 + extraHero + extraNote or 320)
-    PlaceAt(d.prep, 161, scope and 197 or hero and 357 + extraHero + extraNote or 320)
+    PlaceAt(d.journal, 13, scope and 197 or (hero and 357 + extraHero or 320) + extraNote)
+    PlaceAt(d.prep, 161, scope and 197 or (hero and 357 + extraHero or 320) + extraNote)
     PlaceAt(d.empty, 13, scope and 113 + extraHero or empty and 183 or 76)
     d.empty:SetHeight(scope and 58 or 90)
 end
@@ -872,7 +911,9 @@ local function Details(scope, candidate)
     local d, r, players = f.detail, GF.selected or candidate, GF.mode == "players"
     local adventure = Adventure()
     d.candidate = candidate
-    d.noteText = r and not players and (r.listingNote or r.listingTitle)
+    local info = W.ListingInfo(r, players)
+    d.noteText = r and InfoSummary(info)
+    d.noteFull = r and table.concat(InfoLines(info, players), "\n") .. (info.text and ("\n" .. info.text) or "")
     d.select:SetShown(candidate ~= nil)
     SetText(d.title, r and (players and r.leader or r.activityName) or scope and scope.name or "Select a listing")
     local titleSize = players and 18 or 21
@@ -1168,7 +1209,7 @@ function W.Render()
     local listHeight = adventure and (#list == 0 and 221 or math.min(viewport, 36 + #list * EMBEDDED_ROW_H)) or 357
     if f.list:GetHeight() ~= listHeight then f.list:SetHeight(listHeight) end
     local listing = GF.selected or candidate
-    local taller = listing and not players and (listing.listingNote or listing.listingTitle) and viewport >= 425
+    local taller = listing and viewport >= 425 and InfoSummary(W.ListingInfo(listing, players)) ~= nil
     f.detail:SetHeight(scope and 235 or adventure and math.min(EMBEDDED_DETAIL_H + (taller and LISTING_NOTE_H or 0), viewport + 30) or 357)
     f.bottomRule:SetWidth(adventure and f.list:GetWidth() or WIDTH - 24)
     f.emptyArt:SetShown(compact)
