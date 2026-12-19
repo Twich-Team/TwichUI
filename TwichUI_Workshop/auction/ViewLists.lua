@@ -337,15 +337,68 @@ local function MakeRow(parent)
 end
 
 ---------------------------------------------------------------------------
+-- List icons: the shared "Choose an image" picker (TwichUI artwork, game icons, search, categories, preview).
+---------------------------------------------------------------------------
+local DEFAULT_ART = "npc:sealed-scroll"
+local function DrawDefault(tex, size)
+    tex:SetVertexColor(1, 1, 1, 1); tex:SetAlpha(1); tex:SetTexCoord(0, 1, 0, 1)
+    UI.Art(tex, DEFAULT_ART, size)
+end
+-- A list's icon at `size`; a missing, unavailable or still-loading asset shows the default instead.
+local function DrawIcon(tex, ref, size)
+    tex:SetTexCoord(0, 1, 0, 1)
+    if ref and R.Artwork and R.Artwork.Draw(tex, ref, size) then return true end
+    DrawDefault(tex, size)
+    return false
+end
+V.DrawIcon = DrawIcon
+local binding
+local function Picker()
+    if not R.SettingsArtworkPicker and C_AddOns and C_AddOns.LoadAddOn then pcall(C_AddOns.LoadAddOn, "TwichUI_Settings") end
+    return R.SettingsArtworkPicker
+end
+function V.CloseIcon() if binding and R.SettingsArtworkPicker then R.SettingsArtworkPicker.Close(binding.owner) end binding = nil end
+-- target: a list id, or "new" for the list being named. Apply changes only that list; Cancel changes nothing.
+function V.ChooseIcon(target)
+    local p, picker = page, Picker()
+    if not p then return false end
+    if not picker then A.Note("The icon chooser couldn't load. Reload the UI and try again."); return false end
+    if binding then V.CloseIcon(); return false end
+    local list = target ~= "new" and L.Get(target) or nil
+    if target ~= "new" and not list then return false end
+    local b = { owner = p, target = target }
+    binding = b
+    local current = target == "new" and p.newIcon or L.Icon(list)
+    local ok = picker.Open(p, {
+        key = b, selection = current,
+        subtitle = "Choose an icon for this list.",
+        IsCurrent = function() return binding == b and p:IsVisible() and (target == "new" and p.naming == "new" or L.Get(target) ~= nil) end,
+        automatic = { label = "Use default icon", name = "Default (scroll)", Draw = DrawDefault },
+        OnApply = function(ref)
+            if binding ~= b then return false, "That list has changed." end
+            if target == "new" then
+                p.newIcon = (ref and ref.kind ~= "automatic") and ref or nil
+                return true
+            end
+            return L.SetIcon(target, ref), "Saved data is read-only right now."
+        end,
+        OnClosed = function() if binding == b then binding = nil end if page then A.Render() end end,
+    })
+    if not ok and binding == b then binding = nil end
+    return ok
+end
+
+---------------------------------------------------------------------------
 -- Left pane: My Lists
 ---------------------------------------------------------------------------
 local function ListRow(parent)
     local r = CreateFrame("Button", nil, parent)
     UI.Hover(r)
     r.text = UI.Text(r, 14, UI.K.bronzeText); r.text:SetJustifyH("LEFT"); r.text:SetWordWrap(false)
-    r.text:SetPoint("TOPLEFT", 12, -7); r.text:SetPoint("RIGHT", -8, 0)
+    r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(22, 22); r.icon:SetPoint("LEFT", 8, 0)
+    r.text:SetPoint("TOPLEFT", 38, -7); r.text:SetPoint("RIGHT", -8, 0)
     r.count = UI.Text(r, 11, UI.K.textDim); r.count:SetJustifyH("LEFT")
-    r.count:SetPoint("TOPLEFT", 12, -25); r.count:SetPoint("RIGHT", -8, 0)
+    r.count:SetPoint("TOPLEFT", 38, -25); r.count:SetPoint("RIGHT", -8, 0)
     r:SetScript("OnClick", function(self)
         if not self.data then return end
         page.selected = self.data.id; page.naming = nil; page.checked = nil
@@ -353,6 +406,7 @@ local function ListRow(parent)
     end)
     r.fill = function(self, list)
         self.data = list
+        DrawIcon(self.icon, L.Icon(list), 22)
         self.text:SetText(list.name)
         local n = #(list.items or {})
         self.count:SetText(n .. (n == 1 and " item" or " items"))
@@ -371,20 +425,21 @@ local function FinishNaming(p)
     local text, mode = p.nameBox:GetText(), p.naming
     if not mode then return end
     if mode == "new" then
-        local id, why = L.Create(text)
+        local id, why = L.Create(text, p.newIcon)
         if not id then A.Note(why or "Could not create the list."); return end
-        p.selected = id
+        p.selected = id; p.newIcon = nil
     else
         local list = Selected()
         if list and not L.Rename(list.id, text) then A.Note("Enter a list name."); return end
     end
-    p.naming = nil; p.nameBox:Hide(); p.nameBox:ClearFocus()
+    p.naming = nil; p.newIcon = nil; p.nameBox:Hide(); p.nameBox:ClearFocus()
     A.Render()
 end
 function V.Options(anchor)
     local list = Selected()
     if not list then return end
     A.ActionMenu(anchor, {
+        { text = "Change icon…", run = function() V.ChooseIcon(list.id) end },
         { text = "Rename list", run = function() Naming(page, "rename") end },
         { text = "Delete list", run = function()
             A.ActionMenu(anchor, {
@@ -450,7 +505,13 @@ local function Build(p)
     p.nameBox = UI.Search(card, 100, 30, "List name…")
     p.nameBox:SetPoint("TOPLEFT", 10, -38); p.nameBox:SetPoint("TOPRIGHT", -10, -38); p.nameBox:SetMaxLetters(L.NAME_MAX); p.nameBox:Hide()
     p.nameBox:SetScript("OnEnterPressed", function() FinishNaming(p) end)
-    p.nameBox:SetScript("OnEscapePressed", function(self) p.naming = nil; self:Hide(); self:ClearFocus(); A.Render() end)
+    p.nameBox:SetScript("OnEscapePressed", function(self) p.naming = nil; p.newIcon = nil; self:Hide(); self:ClearFocus(); A.Render() end)
+    -- New List: an optional icon preview beside the name; click it to choose one.
+    p.newIconButton = CreateFrame("Button", nil, card); p.newIconButton:SetSize(28, 28); p.newIconButton:SetPoint("TOPLEFT", 10, -39)
+    p.newIconButton.tex = p.newIconButton:CreateTexture(nil, "ARTWORK"); p.newIconButton.tex:SetPoint("CENTER")
+    p.newIconButton:SetScript("OnClick", function() V.ChooseIcon("new") end)
+    UI.Tip(p.newIconButton, "Icon (optional)", "Choose an icon for this list. You can change it later from Options.")
+    p.newIconButton:Hide()
     p.nameBox:HookScript("OnTextChanged", function(self) self.hint:SetShown(self:GetText() == "" and not self:HasFocus()) end)
     p.pick = UI.List(card, 46, ListRow, 360, false, true)
     p.pick.box:SetPoint("TOPLEFT", 6, -78); p.pick.box:SetPoint("BOTTOMRIGHT", -6, 8)
@@ -463,10 +524,14 @@ local function Build(p)
     local head = CreateFrame("Frame", nil, body); p.header = head
     UI.Panel(head, "espresso"); head:SetHeight(58)
     head:SetPoint("TOPLEFT", 8, -8); head:SetPoint("TOPRIGHT", -8, -8)
+    p.iconButton = CreateFrame("Button", nil, head); p.iconButton:SetSize(38, 38); p.iconButton:SetPoint("LEFT", 10, 0)
+    p.iconButton.tex = p.iconButton:CreateTexture(nil, "ARTWORK"); p.iconButton.tex:SetPoint("CENTER")
+    p.iconButton:SetScript("OnClick", function() local l = Selected(); if l then V.ChooseIcon(l.id) end end)
+    UI.Tip(p.iconButton, "Change icon", "Choose an icon for this list.")
     p.title = UI.Text(head, 19, UI.K.bronzeText, "serif"); p.title:SetJustifyH("LEFT"); p.title:SetWordWrap(false)
-    p.title:SetPoint("TOPLEFT", 14, -9); p.title:SetPoint("RIGHT", -200, 0)
+    p.title:SetPoint("TOPLEFT", 56, -9); p.title:SetPoint("RIGHT", -200, 0)
     p.summary = UI.Text(head, 12, UI.K.textDim); p.summary:SetJustifyH("LEFT")
-    p.summary:SetPoint("TOPLEFT", 14, -34); p.summary:SetPoint("RIGHT", -200, 0)
+    p.summary:SetPoint("TOPLEFT", 56, -34); p.summary:SetPoint("RIGHT", -200, 0)
     p.options = UI.Button(head, "Options", 66, "secondary", function() V.Options(p.options) end, 28)
     p.options:SetPoint("RIGHT", -10, 0)
     UI.Tip(p.options, "List options", "Rename or delete this list.")
@@ -546,6 +611,10 @@ local function Render(p)
     if p.queue then Step(p) end
     p.pick:SetData(lists)
     p.nameBox:SetShown(p.naming ~= nil); p.newButton:SetShown(p.naming == nil)
+    p.nameBox:ClearAllPoints()
+    p.nameBox:SetPoint("TOPLEFT", p.naming == "new" and 44 or 10, -38); p.nameBox:SetPoint("TOPRIGHT", -10, -38)
+    p.newIconButton:SetShown(p.naming == "new")
+    if p.naming == "new" then DrawIcon(p.newIconButton.tex, p.newIcon, 24) end
     local list = Selected()
     local items = list and L.Items(list.id) or {}
     local live = A.Live() and W.AuctionReads.Available()
@@ -555,6 +624,7 @@ local function Render(p)
     p.header:SetShown(list ~= nil)
     p.addItems:SetShown(show)
     p.title:SetText(list and list.name or "")
+    if list then DrawIcon(p.iconButton.tex, L.Icon(list), 32) end
     local rows, restock = V.Rows(items)
     local goals = 0
     for _, e in ipairs(items) do if e.qty then goals = goals + 1 end end
@@ -593,10 +663,11 @@ local function Render(p)
     end
 end
 local function Release(p)
-    p.queue = nil; p.naming = nil
+    p.queue = nil; p.naming = nil; p.newIcon = nil
     if p.events then p.events:UnregisterAllEvents() end
     if p.nameBox then p.nameBox:Hide() end
     if A.CloseSaveMenu then A.CloseSaveMenu() end
     if goals then goals:Hide() end
+    V.CloseIcon()
 end
 A.Register("lists", { Build = Build, Render = Render, Release = Release })

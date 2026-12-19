@@ -57,7 +57,7 @@ end
 function L.Get(id)
     for _, list in ipairs(L.Lists()) do if list.id == id then return list end end
 end
-function L.Create(name)
+function L.Create(name, icon)
     name = CleanName(name)
     if not name then return nil, "Enter a list name." end
     local s = Store(true)
@@ -66,7 +66,25 @@ function L.Create(name)
     s.seq = (W.Int(s.seq, 0, W.MAX_ID) or 0) + 1
     local list = { id = s.seq, name = name, items = {} }
     s.lists[#s.lists + 1] = list
+    if icon then L.SetIcon(list.id, icon) end
     return list.id
+end
+-- Optional list icon: the shared artwork picker's own reference ({kind, id}), validated by R.Artwork. Nothing else
+-- about a list depends on it; a missing or unreadable reference just shows the default.
+function L.Icon(list)
+    local ref = list and list.icon
+    if type(ref) ~= "table" or not R.Artwork then return nil end
+    local checked = R.Artwork.Check(ref)
+    return checked and checked.kind ~= "automatic" and checked or nil
+end
+function L.SetIcon(id, ref)
+    local list = L.Get(id)
+    if not (list and Store(true)) then return false end
+    if ref == nil or (type(ref) == "table" and ref.kind == "automatic") then list.icon = nil; return true end
+    local checked = R.Artwork and R.Artwork.Check(ref)
+    if not checked then return false end
+    list.icon = { kind = checked.kind, id = checked.id }
+    return true
 end
 function L.Rename(id, name)
     name = CleanName(name)

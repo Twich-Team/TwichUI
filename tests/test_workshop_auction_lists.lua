@@ -200,4 +200,47 @@ do
     Same(p2.empty.title:GetText(),"Add items from Browse");Check(p2.empty:IsShown());Check(not p2.list.box:IsShown())
     W2.AuctionLists.Toggle(id2,20,0);A2.Render();Check(not p2.empty:IsShown());Check(p2.list.box:IsShown())
 end
+-- List icons: the shared picker; Apply saves one list only, Cancel/reset leave the other alone, and icons survive rename
+-- and reload. (The picker itself is exercised by test_artwork_picker.lua; here it is a recording stand-in.)
+do
+    local c,W,s,Press=Setup();local A,L=W.AuctionUI,W.AuctionLists;local V=A.Lists
+    if not c.TwichUI.Artwork then local chunk=assert(loadfile(ROOT.."artwork/Catalog.lua"));setfenv(chunk,c);chunk() end
+    Check(c.TwichUI.Artwork~=nil,"the shared artwork catalog is loaded")
+    local opened
+    c.TwichUI.SettingsArtworkPicker={Open=function(owner,opts) opened={owner=owner,opts=opts};return true end,Close=function() opened=nil end}
+    local a,b=L.Create("Herbs"),L.Create("Fishing");L.Toggle(a,10,0);L.SetQty(a,"10:0",5)
+    A.Go("lists");A.Render();local lp=A.Page("lists")
+    local art,game={kind="art",id="art-herbs"},{kind="item",id=6948}
+    Check(V.ChooseIcon(a));Same(opened.opts.subtitle,"Choose an icon for this list.");Same(opened.opts.selection,nil,"no icon yet");Same(opened.opts.automatic.label,"Use default icon")
+    Check(opened.opts.IsCurrent());Check(opened.opts.OnApply(art));A.Render();Same(L.Icon(L.Get(a)).id,"art-herbs");Same(L.Icon(L.Get(b)),nil,"only that list changed")
+    opened.opts.OnClosed();opened=nil
+    Check(V.ChooseIcon(b));Check(opened.opts.OnApply(game));opened.opts.OnClosed();opened=nil
+    Same(L.Icon(L.Get(b)).kind,"item");Same(L.Icon(L.Get(b)).id,6948)
+    -- Reopening preselects the current icon; Cancel (no Apply) leaves it unchanged.
+    Check(V.ChooseIcon(a));Same(opened.opts.selection.id,"art-herbs","current icon preselected");opened.opts.OnClosed();opened=nil;Same(L.Icon(L.Get(a)).id,"art-herbs")
+    -- Rename keeps both icons; items and quantities are untouched.
+    lp.selected=a;A.Render();lp.naming="rename";lp.nameBox:SetText("Herbs & Reagents");lp.nameBox:GetScript("OnEnterPressed")(lp.nameBox)
+    Same(L.Get(a).name,"Herbs & Reagents");Same(L.Icon(L.Get(a)).id,"art-herbs");Same(L.Icon(L.Get(b)).id,6948);Same(L.Items(a)[1].qty,5)
+    -- Use default icon resets that list only.
+    Check(V.ChooseIcon(a));Check(opened.opts.OnApply({kind="automatic"}));opened.opts.OnClosed();opened=nil
+    Same(L.Icon(L.Get(a)),nil,"reset to the default scroll");Same(L.Icon(L.Get(b)).id,6948,"the other list is unaffected");Same(L.Items(a)[1].qty,5)
+    -- The header icon opens the same picker; the sidebar click only selects.
+    lp.selected=b;A.Render();Check(not opened);lp.pick.rows[1]:GetScript("OnClick")(lp.pick.rows[1]);Check(not opened,"sidebar click never opens the picker")
+    lp.selected=b;A.Render();lp.iconButton:GetScript("OnClick")(lp.iconButton);Check(opened,"header icon opens the picker");Same(opened.opts.selection.id,6948);opened.opts.OnClosed();opened=nil
+    -- New List: optional icon, saved with the new list.
+    lp.naming="new";A.Render();Check(lp.newIconButton:IsShown())
+    Check(V.ChooseIcon("new"));Same(opened.opts.selection,nil);Check(opened.opts.OnApply(art));opened.opts.OnClosed();opened=nil
+    lp.nameBox:SetText("With icon");lp.nameBox:GetScript("OnEnterPressed")(lp.nameBox)
+    local made;for _,l in ipairs(L.Lists()) do if l.name=="With icon" then made=l end end;Same(L.Icon(made).id,"art-herbs");Same(lp.newIcon,nil)
+    lp.naming="new";A.Render();lp.nameBox:SetText("Plain");lp.nameBox:GetScript("OnEnterPressed")(lp.nameBox)
+    for _,l in ipairs(L.Lists()) do if l.name=="Plain" then Same(L.Icon(l),nil,"icon choice is optional") end end
+    -- Missing assets and older lists show the default without changing anything saved.
+    L.Get(a).icon={kind="art",id="no-such-art"};L.Get(b).icon="garbage";A.Render()
+    Same(L.Items(a)[1].qty,5);Same(L.Icon(L.Get(b)),nil)
+    -- Reload.
+    L.SetIcon(a,art);L.SetIcon(b,game)
+    local c2,W2=Setup(c.TwichUIDB.workshop.view.ahLists);local L2=W2.AuctionLists
+    local chunk=assert(loadfile(ROOT.."artwork/Catalog.lua"));setfenv(chunk,c2);chunk()
+    Same(L2.Icon(L2.Get(a)).id,"art-herbs");Same(L2.Icon(L2.Get(b)).id,6948)
+end
 print("PASSED: Auction Lists "..count.." checks (synthetic only)")
