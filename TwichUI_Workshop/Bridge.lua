@@ -113,7 +113,7 @@ local function step(ms)
         local ok,value=coroutine.resume(current.co);resumes=resumes+1
         if not ok then failure=true;failureReason=value;break end
         if coroutine.status(current.co)=='dead' then
-            active=value;cache,order={},{};job=nil;state,lastError='ready',nil;complete=true;break
+            active=value;B.loadedAt=time and time() or nil;cache,order={},{};job=nil;state,lastError='ready',nil;complete=true;break
         end
     until resumes>=limit or clock()-start>=budget
     stats.resumes=stats.resumes+resumes;stats.largest_resumes=math.max(stats.largest_resumes,resumes)
@@ -181,6 +181,7 @@ function B.Manifest() return active and J.Copy(active.header) or nil,lastError o
 function B.Receipt() return active and J.Copy(active.receipt) or nil,lastError or state end
 -- Read only the validated in-memory generation. Files on disk and desktop writes
 -- are not observable here; the receipt describes generation preparation only.
+function B.LoadedAt() return B.loadedAt end
 function B.Freshness(now)
     local s=B.Status()
     local out={state='unavailable',text='Market data unavailable',tone='quiet',tip={}}

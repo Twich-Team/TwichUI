@@ -75,7 +75,10 @@ function A.UpdateBusy()
     root.busy.text:SetText(text or "")
 end
 function A.Note(text)
-    if root then root.note:SetText((context == "auctioneer" and "TwichUI Auction House · " or "Preview · Replacement off · ") .. (text or "Transactions unavailable")) end
+    if not root then return end
+    root.note:SetText((context == "auctioneer" and "TwichUI Auction House · " or "Preview · Replacement off · ") .. (text or "Transactions unavailable"))
+    -- The footer line is gone; real messages go to chat, the idle status does not.
+    if text and not text:find("Live search available",1,true) and R.Print then R.Print(text) end
 end
 function A.Schedule()
     if not A.IsShown() or scheduled then return end
@@ -294,7 +297,7 @@ local function Build()
             or "Closes only the preview. Visit an auctioneer normally to use Blizzard's window."
     end)
     local nav = CreateFrame("Frame", nil, root)
-    nav:SetPoint("TOPLEFT", 10, -62); nav:SetPoint("BOTTOMLEFT", 10, 42); nav:SetWidth(150)
+    nav:SetPoint("TOPLEFT", 10, -62); nav:SetPoint("BOTTOMLEFT", 10, 10); nav:SetWidth(150)
     UI.Panel(nav, "espresso"); root.nav = nav
     for i, d in ipairs(destinations) do
         local key = d[1]
@@ -316,17 +319,25 @@ local function Build()
     -- strings stay set (hidden) for diagnostics and tests.
     root.heading:Hide(); root.sub:Hide()
     root.content = CreateFrame("Frame", nil, root)
-    root.content:SetPoint("TOPLEFT", 172, -62); root.content:SetPoint("BOTTOMRIGHT", -20, 44)
+    root.content:SetPoint("TOPLEFT", 172, -62); root.content:SetPoint("BOTTOMRIGHT", -20, 12)
     root.failure = UI.Text(root, 16, K.bronzeText)
     root.failure:SetPoint("TOPLEFT", root.content, "TOPLEFT", 14, -14); root.failure:SetPoint("RIGHT", root.content, "RIGHT", -14, 0)
     root.failure:SetWordWrap(true); root.failure:Hide()
     root.note = UI.Text(root, 12, K.textDim)
-    root.marketChip=UI.Chip(root,260,22)
-    root.marketChip.maxW=300
-    root.marketChip:SetPoint('BOTTOMLEFT',24,12)
-    UI.TipFn(root.marketChip,'Loaded Market server data',function() return table.concat(W.Bridge.Freshness().tip,'\n') end)
+    root.marketChip=UI.Chip(header,210,22)
+    root.marketChip.maxW=220
+    root.marketChip:SetPoint('RIGHT',root.blizzard,'LEFT',-10,0)
+    UI.TipFn(root.marketChip,'Market data',function()
+        local at=W.Bridge.LoadedAt and W.Bridge.LoadedAt()
+        local fresh=W.Bridge.Freshness()
+        local lines={}
+        if at then lines[#lines+1]='Last loaded cleanly: '..date('%b %d, %I:%M %p',at)..' ('..UI.Ago(at)..')' end
+        lines[#lines+1]=fresh.text
+        lines[#lines+1]='Click to review Reload UI.'
+        return table.concat(lines,'\n')
+    end)
     root.marketChip:SetScript('OnMouseUp',function(_,button) if button=='LeftButton' then W.Bridge.RequestReload() end end)
-    root.note:SetPoint("LEFT",root.marketChip,"RIGHT",12,0); root.note:SetPoint("RIGHT", -24, 0)
+    root.note:SetPoint("BOTTOMLEFT",24,12); root.note:SetPoint("RIGHT", -24, 0); root.note:Hide()
     root.note:SetText("Standalone preview  •  Replacement off  •  Transactions unavailable")
     root:SetScript("OnEvent", function()
         local ok, err = pcall(function() StopSizing(); R.FitToScreen(root); A.Schedule() end)
@@ -364,7 +375,6 @@ function A.ShowIntegrated(id)
     initialized, lastError = nil, nil
     active = "browse" -- switching never implicitly selects/loads an external Market
     A.Note("Live search available; transaction permissions are shown per action")
-    root.debug:Show()
     -- Only our own root is positioned; foreign parent/ancestor state is never changed.
     if root:GetParent() ~= UIParent then return false end
     root:ClearAllPoints(); root:SetPoint("CENTER", UIParent, "CENTER")

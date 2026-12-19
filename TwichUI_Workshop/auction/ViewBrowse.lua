@@ -565,7 +565,7 @@ local function Build(p)
     end})
     p.qualityDrop:SetPoint("LEFT",p.categoryDrop,"RIGHT",10,0)
     p.sortDrop=A.Dropdown(p,146,function() return {{"Price","Lowest price"},{"PriceDesc","Highest price"},{"Name","Item name"},{"requiredLevel","Required level: low to high"},{"requiredLevelDesc","Required level: high to low"},{"itemLevel","Item level: low to high"},{"itemLevelDesc","Item level: high to low"}} end,
-        function() return p.sort end,function(v) SortBy(p,v) end)
+        function() return p.sort end,function(v) SortBy(p,v) end,{width=240})
     p.sortDrop:SetPoint("LEFT",p.qualityDrop,"RIGHT",10,0)
     p.submit = UI.Button(p,"Search Saved Data",164,"primary",function()
         if A.Live() then SubmitLive(p) else V.Search(p.search:GetText()) end
@@ -633,7 +633,7 @@ local function Build(p)
         return r
     end
     p.categoryList=UI.List(filters,42,CategoryRow,360,false,true)
-    p.categoryList.box:SetPoint("TOPLEFT",6,-36);p.categoryList.box:SetPoint("BOTTOMRIGHT",-6,190)
+    p.categoryList.box:SetPoint("TOPLEFT",6,-36);p.categoryList.box:SetPoint("BOTTOMRIGHT",-6,8)
     Refresh=function()
         local rows={}
         if p.nativeReady then rows[1]={key="all",name="All Categories",depth=0} end
@@ -652,13 +652,13 @@ local function Build(p)
     UI.Tip(filters,"Category hierarchy","Uses the loaded Forever category tree and native filters. Before native category data is available, saved research offers broad item groups. Native categories become available after a normal auctioneer visit.")
     p.levelInputs={}
     for i,field in ipairs({"requiredLevel","itemLevel"}) do
-        local x0=(i-1)*272
+        local x0=(i-1)*200
         local label=A.Text(p,field=="requiredLevel" and "Required level" or "Item level",11,12,-1,-12,UI.K.textDim)
-        label:ClearAllPoints();label:SetPoint("TOPLEFT",x0,-52)
+        label:ClearAllPoints();label:SetPoint("TOPLEFT",x0,-53)
         for j,prefix in ipairs({"min","max"}) do
             local key=prefix..field
-            local box=UI.L.EditBox(p,72,28);UI.CL.Dress(box,"field")
-            box:SetPoint("TOPLEFT",x0+96+(j-1)*84,-44);box:SetMaxLetters(6);box:SetNumeric(true)
+            local box=UI.L.EditBox(p,60,28);UI.CL.Dress(box,"field")
+            box:SetPoint("TOPLEFT",x0+80+(j-1)*66,-44);box:SetMaxLetters(6);box:SetNumeric(true)
             p.levelInputs[key]=box
             UI.Tip(box,"Level filters (minimum / maximum)","Blank bounds allow any level. Unknown levels are excluded when a bound is set. Item level filters and level sorting apply to loaded live results; use More results for partial searches.")
             box:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
@@ -674,17 +674,17 @@ local function Build(p)
     end
     p.qualityButtons={}
     p.exactButton=UI.Segment(filters,"Exact name only",194,function() Filter(p,"exact",not p.exact); p.exactButton:SetOn(p.exact) end)
-    p.exactButton:SetPoint("BOTTOMLEFT",12,146)
-    p.tradeButton=UI.Segment(filters,"Tradeable types",194,function() Filter(p,"auctionable",not p.auctionable); p.tradeButton:SetOn(p.auctionable) end)
-    p.tradeButton:SetPoint("BOTTOMLEFT",12,112)
-    p.usableButton=UI.Segment(filters,"Usable",95,function() Filter(p,"usable",not p.usable); p.usableButton:SetOn(p.usable==true) end)
-    p.usableButton:SetPoint("BOTTOMLEFT",12,112)
-    p.uncollectedButton=UI.Segment(filters,"Uncollected",95,function() Filter(p,"uncollected",not p.uncollected); p.uncollectedButton:SetOn(p.uncollected==true) end)
-    p.uncollectedButton:SetPoint("BOTTOMLEFT",111,112)
+    p.exactButton:SetPoint("BOTTOMLEFT",12,146);p.exactButton:Hide()
+    p.tradeButton=UI.Segment(p,"Tradeable types",120,function() Filter(p,"auctionable",not p.auctionable); p.tradeButton:SetOn(p.auctionable) end)
+    p.tradeButton:SetPoint("TOPRIGHT",-128,-44)
+    p.usableButton=UI.Segment(p,"Usable",80,function() Filter(p,"usable",not p.usable); p.usableButton:SetOn(p.usable==true) end)
+    p.usableButton:SetPoint("TOPRIGHT",-232,-44)
+    p.uncollectedButton=UI.Segment(p,"Uncollected",96,function() Filter(p,"uncollected",not p.uncollected); p.uncollectedButton:SetOn(p.uncollected==true) end)
+    p.uncollectedButton:SetPoint("LEFT",p.usableButton,"RIGHT",8,0)
     UI.Tip(p.usableButton,"Usable only","Only items your character can use.")
     UI.Tip(p.uncollectedButton,"Uncollected only","Only appearances/toys/pets you have not collected yet.")
     UI.Tip(p.tradeButton,"Tradeable item types","Filters known unbound/BoE/BoU base types. This is not proof that an owned copy can currently be auctioned. Unknown binding metadata is excluded.")
-    p.reset=UI.Button(filters,"Reset Filters",194,"secondary",function()
+    p.reset=UI.Button(p,"Reset Filters",120,"secondary",function()
         for key,box in pairs(p.levelInputs) do p[key]=nil;box:SetText("") end
         p.category,p.quality,p.exact,p.auctionable,p.forceItem,p.sort="all",-1,false,false,nil,"Price"
         p.usable,p.uncollected=nil,nil;p.usableButton:SetOn(false);p.uncollectedButton:SetOn(false)
@@ -693,8 +693,8 @@ local function Build(p)
         for key,b in pairs(p.categoryButtons) do b:SetOn(key=="all") end
         for _,b in pairs(p.qualityButtons) do b:SetOn(false) end
         V.Search("")
-    end,30)
-    p.reset:SetPoint("BOTTOMLEFT",12,12)
+    end,28)
+    p.reset:SetPoint("TOPRIGHT",0,-44)
     local tableCard=A.Card(p,"Stored observations",100); p.tableCard=tableCard
     tableCard:SetPoint("TOPLEFT",filters,"TOPRIGHT",10,0); tableCard:SetPoint("BOTTOMRIGHT",-380,0)
     tableCard.heading:Hide()
@@ -734,7 +734,7 @@ local function Build(p)
     p.live=UI.Button(filters,"Prepare live search",194,"secondary",function()
         if p.inspecting and p.returnBrowse then Back(p) else SubmitLive(p) end
     end,26)
-    p.live:SetPoint("BOTTOMLEFT",12,64)
+    p.live:SetPoint("BOTTOMLEFT",12,64);p.live:Hide()
     UI.TipFn(p.live,"Browse auctions",function()
         return p.inspecting and p.returnBrowse and "Return to your previous search results and scroll position." or "Search current auctions using these filters."
     end)
