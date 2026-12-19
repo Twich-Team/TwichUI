@@ -159,14 +159,23 @@ do
     p.list.rows[2]:GetScript("OnClick")(p.list.rows[2],"LeftButton")
     Same(dressed,"item:11","ctrl-click opens the dressing room preview");Check(not p.back:IsShown(),"ctrl-click does not select")
 end
--- The custom dropdown popup opens, lists entries, filters and selects.
+-- Every AH dropdown opens, fills every row (colour/art paths included) and selects.
 do
     local c,W,s,Press=Setup();local A=W.AuctionUI;local p=A.Page("browse")
-    local b=p.qualityDrop;b:GetScript("OnClick")(b,"LeftButton")
-    local pop=c.TwichUIAuctionDropdown or _G.TwichUIAuctionDropdown
-    Check(pop and pop:IsShown(),"popup opens")
-    Same(#pop.list.data,7,"quality entries listed")
-    local cb=p.categoryDrop;cb:GetScript("OnClick")(cb,"LeftButton");Check(pop:IsShown())
-    Check(#pop.list.data>=1,"category entries listed")
+    c.C_Item=c.C_Item or {};c.C_Item.GetItemQualityColor=function(q) return 0.1*q+0.1,0.5,0.9 end
+    for _,name in ipairs({"qualityDrop","categoryDrop","sortDrop"}) do
+        local b=p[name];b:GetScript("OnClick")(b,"LeftButton")
+        local pop=c.TwichUIAuctionDropdown or _G.TwichUIAuctionDropdown
+        Check(pop and pop:IsShown(),name.." popup opens");Check(#pop.list.data>=1,name.." lists entries")
+        for i,row in ipairs(pop.list.rows) do
+            if row:IsShown() and row.data then
+                Check(row.text.textColor and row.text.textColor[3]~=nil,name.." row "..i.." has a full text colour")
+            end
+        end
+        if name=="qualityDrop" then
+            local rare=pop.list.rows[5];Same(rare.text:GetText(),"Rare");Check(math.abs(rare.text.textColor[1]-0.4)<1e-6,"quality colour applied")
+        end
+        local first=pop.list.rows[1];first:GetScript("OnClick")(first,"LeftButton");Check(not pop:IsShown(),name.." closes on pick")
+    end
 end
 print("PASSED: Auction House iteration regressions "..count.." checks (synthetic only)")

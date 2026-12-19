@@ -632,7 +632,7 @@ local function Build(p)
         r.TipLeave=function(self) R.Interact.HideTip(self) end
         return r
     end
-    p.categoryList=UI.List(filters,42,CategoryRow,360,false)
+    p.categoryList=UI.List(filters,42,CategoryRow,360,false,true)
     p.categoryList.box:SetPoint("TOPLEFT",6,-36);p.categoryList.box:SetPoint("BOTTOMRIGHT",-6,190)
     Refresh=function()
         local rows={}
@@ -722,7 +722,7 @@ local function Build(p)
         b:SetScript("OnLeave",function(self) local c=UI.K.stone;head:SetTextColor(c[1],c[2],c[3]) end)
         p.headButtons[head]=b
     end
-    p.list=UI.List(tableCard,56,MakeRow,360,false)
+    p.list=UI.List(tableCard,56,MakeRow,360,false,true)
     p.list.box:SetPoint("TOPLEFT",4,-36); p.list.box:SetPoint("BOTTOMRIGHT",-4,72)
     p.status=A.Text(tableCard,"",12,12,-1,-12,UI.K.textDim)
     p.status:ClearAllPoints(); p.status:SetPoint("BOTTOMLEFT",12,46); p.status:SetPoint("RIGHT",-12,0)

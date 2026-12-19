@@ -84,7 +84,8 @@ local function PopupRow(parent)
         self.text:SetPoint("RIGHT", -8, 0)
         self.text:SetText(e[2])
         local color = pop.owner.opts.color
-        local cr, cg, cb = color and color(e)
+        local cr, cg, cb
+        if color then cr, cg, cb = color(e) end
         if cr then self.text:SetTextColor(cr, cg, cb) else UI.Paint(self.text, UI.K.text) end
         if self.SetSelected then self:SetSelected(d.selected) end
     end
@@ -108,7 +109,7 @@ local function Popup()
         if f:IsShown() then f:Apply(true) end
     end)
     pop = f
-    f.list = UI.List(f, DROP_ROW, PopupRow, DROP_ROW * 6, false)
+    f.list = UI.List(f, DROP_ROW, PopupRow, DROP_ROW * 6, false, true)
     function f:Apply(keepScroll)
         local owner = self.owner
         if not owner then return end
@@ -157,7 +158,8 @@ function A.Dropdown(parent, width, choices, current, choose, opts)
         for _, entry in ipairs(choices()) do
             if entry[1] == current() then
                 self.text:SetText(entry[2])
-                local r, g, bl = opts.color and opts.color(entry)
+                local r, g, bl
+                if opts.color then r, g, bl = opts.color(entry) end
                 if r then self.text:SetTextColor(r, g, bl) elseif UI.Paint then UI.Paint(self.text, UI.K.text) end
                 return
             end
@@ -191,7 +193,7 @@ function A.Details(parent, width)
     d:SetWidth(width); UI.Panel(d, "card")
     d.scroll = CreateFrame("ScrollFrame", nil, d, "UIPanelScrollFrameTemplate")
     d.scroll:SetPoint("TOPLEFT", 6, -6); d.scroll:SetPoint("BOTTOMRIGHT", -24, 52)
-    UI.CL.ScrollRail(d.scroll)
+    UI.CL.ScrollRail(d.scroll, nil, nil, "slim")
     d.body = CreateFrame("Frame", nil, d.scroll)
     d.body:SetSize(width - 32, 620); d.scroll:SetScrollChild(d.body)
     d.scroll:HookScript("OnSizeChanged", function(_, w) if w and w > 1 then d.body:SetWidth(w) end end)
