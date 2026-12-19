@@ -400,7 +400,6 @@ local function Build()
     f:SetFrameLevel(8)
     f.skin = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
     f.skin:SetFrameLevel(6); f.skin:EnableMouse(false); f.skin:SetAllPoints(f); f.skin:Hide()
-    f:HookScript("OnHide", function() f.skin:Hide() end)
     f:HookScript("OnShow", function() T.Restyle() end)
     f:SetScript("OnDragStart", function(self) if not Store.Get("trackerLocked") then self:StartMoving() end end)
     f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); SavePlace() end)
@@ -432,7 +431,7 @@ local function Build()
     f.stats = {}
     for _, s in ipairs(STATS) do f.stats[s[1]] = Stat(s[1], s[3]) end
     BindContext(f.more)
-    f:SetScript("OnHide", function() UI.CloseMenu(f); T.SetAppearanceShown(false); f:SetAlpha(1) end)
+    f:SetScript("OnHide", function() f.skin:Hide(); UI.CloseMenu(f); T.SetAppearanceShown(false); f:SetAlpha(1) end)
     f:Hide()
     Place()
 end
