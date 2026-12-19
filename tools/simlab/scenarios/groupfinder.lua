@@ -341,7 +341,7 @@ Lab.Step("explicit My Role and truthful composition", function()
     local frame, drawn = W.frame, {}
     for _, row in ipairs(DrawnRows()) do drawn[row.result.id] = row end
     Lab.Check("construct", "large role artwork", 26, drawn[1].composition.slots[1].icon:GetWidth())
-    Lab.Check("construct", "complete composition hides member count", false, drawn[1].count:IsShown())
+    Lab.Check("construct", "complete composition still shows a readable party summary", true, drawn[1].count:IsShown() and (drawn[1].count:GetText() or ""):find("/", 1, true) ~= nil)
     Lab.Check("construct", "partial composition keeps member count", true, drawn[4].count:IsShown())
     Lab.Check("construct", "missing role does not become a slot", true, not drawn[4].composition.complete)
     Lab.Check("construct", "open roles have a visible marker", true, drawn[1].composition.slots[2].open:IsShown())
@@ -517,7 +517,11 @@ Lab.Step("final dense capture", function()
     for _, slot in ipairs(frame.detail.slots) do
         if slot:IsShown() then
             Lab.Check("construct", "inspector slot below previous row", true, slot:GetTop() <= prior:GetBottom() + 1)
-            Lab.Check("construct", "inspector slot above contact actions", true, slot:GetBottom() >= frame.detail.whisper:GetTop() - 1)
+            if R.GroupFinder.mode == "players" then
+                Lab.Check("construct", "inspector slot above contact actions", true, slot:GetBottom() >= frame.detail.whisper:GetTop() - 1)
+            else
+                Lab.Check("construct", "contact action sits above the roster", true, slot:GetTop() <= frame.detail.whisper:GetBottom() + 1)
+            end
             prior = slot
         end
     end

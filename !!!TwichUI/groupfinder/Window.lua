@@ -433,6 +433,15 @@ MoreMenu = function()
         end
         y = 119
     end
+    if embedded then
+        Header(entries, players and "Player roles" or "Open roles", "classResources", 0, y, 400)
+        for i, role in ipairs(ROLES) do
+            local key = role
+            entries[#entries + 1] = { id = "role-" .. key, text = ROLE_NAME[role], checked = filters.roles and filters.roles[key] == true,
+                x = (i - 1) * 134, y = y + 26, width = 132, height = 28, action = function() ToggleSet("roles", key); MoreMenu() end }
+        end
+        y = y + 62
+    end
     Header(entries, "Playstyle", "profiles", 0, y, col)
     local styles = {}; for _, row in ipairs(GF.snapshot or {}) do if row.playstyle and row.playstyle > 0 then styles[row.playstyle] = true end end
     if filters.playstyle then styles[filters.playstyle] = true end
@@ -515,10 +524,28 @@ local function Selected(button, selected)
     button.twichSelected = selected
     if button.twichCraft then button.twichCraft:SetSkin(selected and "selection" or "segment") end
     if button.roleChip and button.twichCraft then button.twichCraft:SetTint(selected and .42 or 1, selected and .83 or 1, selected and .73 or 1) end
+    if button.pick then button.pick:SetShown(selected == true) end
     if button.finderTab or button.myRole then
         CL().Font(button.text, button.finderTab and 18 or 14, true, selected and "strong" or "body")
         button.text:SetTextColor(unpack(selected and { 1, .84, .49 } or IVORY))
     end
+end
+function W.ActiveFilterText(filters, players)
+    local parts = {}
+    local roles = {}
+    for _, role in ipairs(ROLES) do if filters.roles and filters.roles[role] then roles[#roles + 1] = ROLE_NAME[role] end end
+    if #roles > 0 then parts[#parts + 1] = (players and "Roles: " or "Open roles: ") .. table.concat(roles, "/") end
+    local classes = 0; for _ in pairs(filters.classes or {}) do classes = classes + 1 end
+    if players and classes > 0 then parts[#parts + 1] = classes .. (classes == 1 and " class" or " classes") end
+    if filters.playstyle then
+        local label = GetGeneralPlaystyleString and GetGeneralPlaystyleString(filters.playstyle)
+        parts[#parts + 1] = label and label ~= "" and label or "Playstyle"
+    end
+    if filters.maxAge then parts[#parts + 1] = "Under " .. math.floor(filters.maxAge / 60) .. " min" end
+    if filters.friendsOnly then parts[#parts + 1] = "Friends" end
+    if filters.guildOnly then parts[#parts + 1] = "Guild" end
+    if filters.sort and filters.sort ~= "default" then parts[#parts + 1] = "Sort: " .. (filters.sort == "newest" and "newest" or "activity") end
+    return table.concat(parts, " · ")
 end
 local function Row(index)
     local row = CreateFrame("Button", nil, f.list)
@@ -535,7 +562,7 @@ local function Row(index)
     row.icon = row:CreateTexture(nil, "OVERLAY"); row.icon:SetSize(34, 34); row.icon:SetPoint("LEFT", 8, 0)
     row.title = Text(row, 17, true); row.title:SetPoint("TOPLEFT", 50, -1); row.title:SetSize(313, 22)
     row.meta = Text(row, 13, false, MUTED); row.meta:SetPoint("TOPLEFT", 50, -23); row.meta:SetSize(303, 16)
-    row.count = Text(row, 15, false); row.count:SetPoint("RIGHT", -157, 0); row.count:SetSize(58, 22); row.count:SetJustifyH("RIGHT")
+    row.count = Text(row, 12, false, MUTED); row.count:SetPoint("TOPRIGHT", row, "TOPRIGHT", -158, -6); row.count:SetSize(150, 16); row.count:SetJustifyH("RIGHT")
     row.composition = RoleStrip(row, ROLE_BADGE_SIZE); row.composition:SetPoint("RIGHT", -9, 0)
     row.roles = Text(row, 13, false, MUTED); row.roles:SetPoint("RIGHT", -9, 0); row.roles:SetSize(143, 19); row.roles:SetJustifyH("RIGHT")
     row.leader = Text(row, 15, false)
@@ -560,6 +587,7 @@ local function Row(index)
                 local l = InfoLines(info); return #l > 0 and "\n" .. table.concat(l, "\n") or "" end)()
             .. (r.listingTitle and "\n" .. r.listingTitle or "")
             .. (r.listingNote and "\n" .. r.listingNote or "")
+            .. (row.sumTip and "\n" .. row.sumTip or "")
             .. (row.fitTip and "\n" .. row.fitTip or "")
             .. (r.recruitMatch and "\n" .. r.recruitMatch or "")
             .. (r.contacted and "\n" .. r.contacted .. " this session" or "")
@@ -641,7 +669,7 @@ local function Build()
             or mode == "listing" and "wayfinder" or "pennant") .. ".tga")
     end
     local myRoleTitle = Text(f, 15, false); CL().Font(myRoleTitle, 15, true, "strong")
-    myRoleTitle:SetPoint("TOPLEFT", 355, -43); myRoleTitle:SetSize(64, 19); myRoleTitle:SetText("My Role")
+    myRoleTitle:SetPoint("TOPLEFT", 355, -43); myRoleTitle:SetSize(64, 19); myRoleTitle:SetText("My role")
     f.myRoleTitle = myRoleTitle
     f.myRoleSource = Text(f, 11, false, MUTED); f.myRoleSource:SetPoint("TOPLEFT", 355, -61); f.myRoleSource:SetSize(64, 13)
     f.myRoles = {}
@@ -653,9 +681,11 @@ local function Build()
         b.gameRole = L().Solid(b, "OVERLAY", { .97, .79, .39 }, .85); b.gameRole:SetPoint("BOTTOMLEFT", 6, 3); b.gameRole:SetSize(19, 2)
         Tip(b, role == "DAMAGER" and "Damage dealer" or ROLE_NAME[role], "Use this role for local group matching and solo recruitment planning. Your Blizzard listing is unchanged.")
         f.myRoles[role] = b
+        b.pick = L().Solid(b, "OVERLAY", { 1, .78, .30 }, 1); b.pick:SetPoint("BOTTOMLEFT", 4, 2); b.pick:SetPoint("BOTTOMRIGHT", -4, 2); b.pick:SetHeight(3); b.pick:Hide()
     end
     f.myRoles.auto = Button(f, "Auto", 650, 43, 59, 31, function() GF.SetOption("myRole", "auto") end, "segment")
     f.myRoles.auto.myRole = true
+    f.myRoles.auto.pick = L().Solid(f.myRoles.auto, "OVERLAY", { 1, .78, .30 }, 1); f.myRoles.auto.pick:SetPoint("BOTTOMLEFT", 4, 2); f.myRoles.auto.pick:SetPoint("BOTTOMRIGHT", -4, 2); f.myRoles.auto.pick:SetHeight(3); f.myRoles.auto.pick:Hide()
     f.myRoles.auto.art = f.myRoles.auto:CreateTexture(nil, "OVERLAY")
     f.myRoles.auto.art:SetTexture(R.PATH .. [[media\adventure\emblem-wayfinder.tga]])
     Tip(f.myRoles.auto, "Use game roles", function()
@@ -700,12 +730,13 @@ local function Build()
         return "Match openings for My Role. Open Roles chips narrow this further. " .. (W.roleSourceTip or "")
     end)
     f.more = Button(f, "More filters", 752, 91, 150, 28, MoreMenu)
+    f.activeNote = Text(f, 12, false, { .94, .79, .43 }); f.activeNote:SetSize(370, 16); f.activeNote:SetJustifyH("LEFT"); f.activeNote:Hide()
     f.search = Edit(f, 18, 124, 494, "", function(value) Change("search", value) end)
     f.searchHint = CL().SearchDecoration(f.search, "Search groups")
     f.level = Button(f, "Any level", 359, 124, 153, 27, LevelMenu, "dropdown"); L().Chevron(f.level, f.level, "RIGHT", -12, 0, true, IVORY)
     f.presets = Button(f, "Presets", 526, 124, 143, 27, PresetsMenu, "dropdown"); L().Chevron(f.presets, f.presets, "RIGHT", -12, 0, true, IVORY)
     f.refresh = Button(f, "Refresh", 680, 124, 222, 27, function() ClosePopup(); f.search:ClearFocus(); GF.Refresh() end, "confirmation")
-    Tip(f.refresh, "Search selected dungeons", "Only this click, the picker Search button, or the refresh key starts a native query. Local filters never search.")
+    Tip(f.refresh, "Refresh groups", "Searches the selected dungeons. Only this click, the picker Search button, or the refresh key starts a native query. Local filters never search.")
     f.list = CreateFrame("Frame", nil, f); f.list:SetPoint("TOPLEFT", 13, -158); f.list:SetSize(LIST_W, 357); CL().PanelFace(f.list, "espresso")
     f.list.heading = Text(f.list, 15, true); f.list.heading:SetPoint("TOPLEFT", 13, -5); f.list.heading:SetHeight(23)
     f.list.columns = Text(f.list, 12, false, MUTED); f.list.columns:SetPoint("TOPRIGHT", -18, -8); f.list.columns:SetHeight(19)
@@ -740,6 +771,8 @@ local function Build()
     d.meta = Text(d, 13); d.meta:SetPoint("TOPLEFT", 13, -53); d.meta:SetSize(276, 20)
     d.zone = Text(d, 12, false, GREEN); d.zone:SetPoint("TOPLEFT", 13, -76); d.zone:SetSize(276, 19)
     d.rule = Rule(d, 12, 101, 278)
+    d.summary = Text(d, 14, false, IVORY); d.summary:SetSize(276, 20); d.summary:SetJustifyH("LEFT"); d.summary:Hide()
+    d.vacant = Text(d, 12, false, MUTED); d.vacant:SetSize(276, 16); d.vacant:SetJustifyH("LEFT"); d.vacant:Hide()
     d.section = Text(d, 16, true); d.section:SetPoint("TOPLEFT", 13, -105); d.section:SetSize(276, 23)
     d.slots = {}
     for i = 1, 5 do
@@ -839,7 +872,7 @@ local function Build()
     f.live = Text(f, 12, false, GREEN); f.live:SetPoint("TOPRIGHT", -18, -64); f.live:SetHeight(14); f.live:SetJustifyH("RIGHT")
     f.browseRegions = { f.filterRule, f.filterFace, f.activityLabel, f.searchLabel, f.activities, f.roleLabel,
         f.needs, f.more, f.search, f.level, f.presets, f.refresh, f.list, f.detail, f.bottomRule, f.count, f.back,
-        f.recruitNotice, f.status, f.statusArea, f.live, f.myRoleTitle, f.myRoleSource }
+        f.recruitNotice, f.status, f.statusArea, f.live, f.myRoleTitle, f.myRoleSource, f.activeNote }
     for _, buttons in ipairs({ f.roles, f.myRoles }) do
         for _, button in pairs(buttons) do f.browseRegions[#f.browseRegions + 1] = button end
     end
@@ -896,7 +929,8 @@ end
 local function DetailLayout(d, hero, empty, scope)
     local extraHero = hero and (viewport >= 375 and 20 or -12) or 0
     local extraNote = embedded and not scope and d.noteText and viewport >= 425 and LISTING_NOTE_H or 0
-    local style = (scope and "scope" or hero and "landscape" or empty and "empty" or "standard") .. extraHero .. "/" .. extraNote
+    local groups = GF.mode ~= "players"
+    local style = (scope and "scope" or hero and "landscape" or empty and "empty" or "standard") .. extraHero .. "/" .. extraNote .. (groups and "g" or "p")
     d.note:SetShown(extraNote > 0); d.noteArea:SetShown(extraNote > 0)
     if extraNote > 0 then SetText(d.note, d.noteText) end
     if d.layout == style then return end
@@ -919,6 +953,14 @@ local function DetailLayout(d, hero, empty, scope)
     PlaceAt(d.prep, 161, scope and 197 or (hero and 357 + extraHero or 320) + extraNote)
     PlaceAt(d.empty, 13, scope and 113 + extraHero or empty and 183 or 76)
     d.empty:SetHeight(scope and 58 or 90)
+    if groups and not scope and not empty then
+        -- Actionable order: banner, summary, primary action, then roster.
+        d.sumY = hero and 134 + extraHero or 99
+        d.whisperY = d.sumY + 22
+        PlaceAt(d.summary, 13, d.sumY)
+        PlaceAt(d.whisper, 13, d.whisperY); PlaceAt(d.select, 13, d.whisperY)
+        d.whisper:SetWidth(276); d.select:SetWidth(276)
+    end
 end
 
 local function Details(scope, candidate)
@@ -948,6 +990,7 @@ local function Details(scope, candidate)
         SetText(d.empty, scope and "Select a result to review its party and contact the leader."
             or "Select a result to see its party, dungeons and available actions.")
         for _, slot in ipairs(d.slots) do slot:Hide() end
+        d.summary:Hide(); d.vacant:Hide()
         return
     end
     local identity = players and ("Level " .. (r.level or "?") .. " " .. (r.className or r.class or "Player"))
@@ -965,9 +1008,6 @@ local function Details(scope, candidate)
         end
         for _, member in ipairs(r.roster or {}) do if not ROLE_ART[member.role] then roster[#roster + 1] = member end end
         for _ = #roster + 1, r.numMembers or 0 do roster[#roster + 1] = { name = "Member details unavailable" } end
-        for _, role in ipairs(ROLES) do
-            for _ = 1, r.openings and r.openings[role] or 0 do roster[#roster + 1] = { name = ROLE_NAME[role] .. " needed", role = role, open = true } end
-        end
     end
     d.roster = roster
     for i, slot in ipairs(d.slots) do
@@ -1027,6 +1067,30 @@ local function Details(scope, candidate)
     SetText(d.reason, W.actionReason or (r.contacted and r.contacted .. " this session" or ""))
     d.reason:SetShown(not candidate and (W.actionReason ~= nil or r.contacted ~= nil))
     d.reasonArea:SetShown(d.reason:IsShown())
+    if not players and not scope and d.whisperY then
+        local sum = GF.Model.Summary(r, (GF.Model.SearchRoles(GF.party, GF.Model.GetOption("myRole"))))
+        d.summary:SetShown(true); SetText(d.summary, sum and sum.long or ((r.numMembers or "?") .. " members"))
+        d.summary:SetTextColor(unpack(sum and sum.mine and GREEN or IVORY))
+        local top = d.whisperY + 34
+        d.reason:ClearAllPoints(); d.reasonArea:ClearAllPoints(); d.reasonArea:SetAllPoints(d.reason)
+        d.reason:SetPoint("TOPLEFT", 13, -top); d.reason:SetHeight(28)
+        if d.reason:IsShown() then top = top + 30 end
+        PlaceAt(d.rule, 12, top + 2); PlaceAt(d.section, 13, top + 6)
+        local last, shown = d.section, 0
+        for _, slot in ipairs(d.slots) do if slot:IsShown() then last = slot end end
+        local prev = last
+        local vacantText = sum and sum.openText
+        d.vacant:SetShown(vacantText ~= nil)
+        if vacantText then
+            SetText(d.vacant, vacantText); d.vacant:ClearAllPoints(); d.vacant:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 1, -5)
+            d.vacant:SetTextColor(unpack(sum.mine and GREEN or MUTED)); prev = d.vacant
+        end
+        d.matches:ClearAllPoints(); d.matches:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 1, -4)
+        if d.matches:IsShown() then prev = d.matches end
+        d.note:ClearAllPoints(); d.note:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 1, -4)
+    else
+        d.summary:Hide(); d.vacant:Hide()
+    end
 end
 local function ListingText(parent, x, y, size, color, height, wrap)
     local text = Text(parent, size, size >= 19, color)
@@ -1234,7 +1298,7 @@ function W.Render()
     if compact then f.emptyArt:SetTexture(adventure.UI.Emblem("groupFinder")) end
     f.back:SetShown(contextual == true)
     f.back:ClearAllPoints(); f.back:SetPoint("TOP", f.bottomRule, "BOTTOM", 0, -2)
-    f.status:SetWidth(188 + widthExtra)
+    f.status:SetWidth((adventure and 160 or 188) + widthExtra)
     f.list.heading:SetText(players and "Recruitment listings" or "Available groups")
     f.list.leader:SetShown(adventure ~= nil and not players and #list > 0)
     f.list.leader:SetText("Listing")
@@ -1260,14 +1324,18 @@ function W.Render()
     local n, named = 0, nil; for id in pairs(filters.activities or {}) do n, named = n + 1, id end
     local scopeText = n == 0 and "All dungeons" or n == 1 and Plain(Activity(named).name) or n .. " dungeons selected"
     f.activities.text:SetText(filters.activitiesNone and "No dungeons selected" or scopeText)
-    f.search:SetWidth((adventure and (players and 208 or 334) or (players and 330 or 494)) + widthExtra)
+    f.search:SetWidth((adventure and (players and 255 or 381) or (players and 330 or 494)) + widthExtra)
     if f.search:GetText() ~= (filters.search or "") then f.search:SetText(filters.search or "") end
     f.searchHint:SetText(players and "Search players" or "Search groups"); f.searchHint:SetShown(f.search:GetText() == "" and not f.search:HasFocus())
     f.level:SetShown(players); f.level.text:SetText("Any level")
     if filters.minLevel or filters.maxLevel then f.level.text:SetText("Level " .. (filters.minLevel or 1) .. "–" .. (filters.maxLevel or "any")) end
-    local hidden = GF.HiddenFilterCount(); f.more.text:SetText("More filters" .. (hidden > 0 and (" · " .. hidden) or ""))
+    local roleCount = 0; if adventure then for _ in pairs(filters.roles or {}) do roleCount = roleCount + 1 end end
+    local hidden = GF.HiddenFilterCount() + roleCount; f.more.text:SetText("More filters" .. (hidden > 0 and (" · " .. hidden) or ""))
+    f.activeNote:SetShown(adventure ~= nil and hidden > 0)
+    if adventure and hidden > 0 then f.activeNote:SetText(Plain(W.ActiveFilterText(filters, players))) end
     f.refresh:SetEnabled(GF.state ~= "searching" and (not adventure or not filters.activitiesNone and #Activities() > 0))
-    f.refresh.text:SetText(GF.state == "searching" and "Searching…" or GF.queryDirty and "Search selected dungeons" or "Refresh")
+    f.refresh.text:SetText(GF.state == "searching" and "Searching…" or GF.queryDirty and (adventure and "Search" or "Search selected dungeons") or "Refresh")
+    CL().Control(f.refresh, GF.queryDirty and "confirmation" or "secondary")
     offset = math.max(0, math.min(math.max(0, #list - visible), offset))
     f.slider:SetMinMaxValues(0, math.max(0, #list - visible)); f.slider:SetValue(offset); f.slider:SetShown(#list > visible)
     if f.list.materialRail then
@@ -1294,13 +1362,13 @@ function W.Render()
             local cc = players and r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[r.class]
             if cc then row.title:SetTextColor(cc.r, cc.g, cc.b) else row.title:SetTextColor(.97, .91, .78) end
             row.fitTip = fit and (fit .. (native and " · game suggestion" or " · Adventure Journal reference")) or nil
-            if fit then fit = fit:gsub("Fits your level", "In range"):gsub(" your level", " level") end
+            if fit then fit = fit:gsub("Fits your level", "In range") end
             local split = adventure ~= nil and not players
             row.leader:SetShown(split); row.leaderMeta:SetShown(split)
             if split then
-                SetText(row.leader, r.listingTitle or r.leader or "Unknown leader")
-                SetText(row.leaderMeta, r.listingNote or (r.listingTitle and r.leader)
-                    or (r.level and "Level " .. r.level) or r.zone or "")
+                SetText(row.leader, r.leader or "Unknown leader")
+                local extra = r.listingTitle or r.listingNote
+                SetText(row.leaderMeta, table.concat({ r.level and ("Level " .. r.level) or r.zone or "", extra or "" }, extra and (r.level or r.zone) and " · " or ""))
             end
             SetText(row.meta, players and ((r.recruitMatch and (r.recruitMatch .. " · ") or "") .. "Level " .. (r.level or "?") .. " " .. (r.className or r.class or "Player") .. " · " .. (r.zone or "Location unknown"))
                 or (split and (fit or r.zone or "Suggested levels unavailable")
@@ -1314,19 +1382,22 @@ function W.Render()
                 if row.recruitMotion and GetTime() - r.recruitTime < 2 and GF.Model.GetOption("recruitMotion") and MotionEnabled() then row.recruitMotion:Play() end
             end
             local composed, complete = row.composition:Paint(r, players)
-            local showCount = false
-            SetText(row.count, showCount and ((r.numMembers or "?") .. " / " .. (r.capacity or "?")) or "")
+            local sum = not players and GF.Model.Summary(r, effectiveRoles) or nil
+            local showCount = sum ~= nil
+            SetText(row.count, sum and sum.short or "")
+            row.count:SetTextColor(unpack(sum and sum.mine and GREEN or MUTED))
             row.count:SetShown(showCount)
+            row.sumTip = sum and (sum.mine and ("Has an open " .. ROLE_NAME[sum.mine] .. " spot, your selected role.") or sum.openText) or nil
             row.roles:SetShown(not composed)
             SetText(row.roles, RoleText(players and r.roles or r.openings, not players))
             local textWidth = row:GetWidth() - (adventure and 57 or 50) - 158
             local badges = W.PaintBadges(row, r, players)
-            row.title:SetWidth(split and row.activityWidth or textWidth - (showCount and 48 or 0))
-            row.meta:SetWidth(split and row.activityWidth or textWidth - math.max(badges, showCount and 48 or 0))
+            local reserve = showCount and math.ceil(row.count:GetStringWidth()) + 14 or 0
+            row.title:SetWidth(split and row.activityWidth or textWidth - reserve)
+            row.meta:SetWidth(split and row.activityWidth or textWidth - badges)
             if split then
-                local reserve = showCount and math.ceil(row.count:GetStringWidth()) + 14 or 0
                 row.leader:SetWidth(row.leaderWidth - reserve)
-                row.leaderMeta:SetWidth(row.leaderWidth - math.max(badges, reserve) - 6)
+                row.leaderMeta:SetWidth(row.leaderWidth - badges - 6)
             end
         end
     end
@@ -1342,7 +1413,14 @@ function W.Render()
     elseif GF.state == "stale" then empty = "Results are stale. Refresh to search again."
     elseif GF.availableCount == 0 then empty = players and "No solo players found for these dungeons." or "No groups found for these dungeons."
     elseif not players and filters.needsRole and roleSource == "unknown" then empty = "Choose My Role or clear Needs my role to see these groups."
-    else empty = "No matches with these filters." end
+    else
+        empty = "No matches with these filters."
+        local mine = filters.needsRole and not players and roleSource ~= "unknown" and #list == 0
+        if mine then empty = "No loaded group has an open spot for your role. Try widening Dungeon scope, turning off Needs my role, or Refresh." end
+        if not mine and (next(filters.roles or {}) or filters.search ~= "" or hidden > 0 or filters.needsRole) then
+            empty = "No matches with these filters. Try clearing a filter or widening Dungeon scope."
+        end
+    end
     SetText(f.empty, empty)
     local countText = W.ResultCountText(#list, players, GF.state, GF.queryDirty, filters.activitiesNone, GF.lastSuccess ~= nil)
     SetText(f.count, countText)
@@ -1430,8 +1508,8 @@ function W.Resize(force)
         local b = f.myRoles[role]
         local x = role == "auto" and 662 or 478 + (i - 2) * 61 + (role == "DAMAGER" and 6 or 0)
         local width = role == "auto" and 47 or role == "HEALER" and 65 or role == "DAMAGER" and 54 or 59
-        PlaceAt(b, host and (20 + (i - 1) * 81) or x, host and 108 or 43)
-        b:SetSize(host and 75 or width, host and 45 or 31)
+        PlaceAt(b, host and (20 + (i - 1) * 67) or x, host and 108 or 43)
+        b:SetSize(host and 64 or width, host and 45 or 31)
         b.art:ClearAllPoints(); b.text:ClearAllPoints()
         if host then
             b.art:SetPoint("TOP", 0, -3); b.art:SetSize(26, 26)
@@ -1444,20 +1522,24 @@ function W.Resize(force)
         end
     end
     f.myRoles.auto.art:SetShown(host ~= nil)
-    f.activityLabel:SetShown(host ~= nil); PlaceAt(f.activityLabel, 348, 88)
-    f.searchLabel:SetShown(host ~= nil); PlaceAt(f.searchLabel, 567, 88)
-    PlaceAt(f.activities, host and 347 or 18, host and 108 or 84); f.activities:SetWidth(host and 209 or 240)
-    PlaceAt(f.search, host and 567 or 18, host and 108 or 124)
+    f.activityLabel:SetShown(host ~= nil); PlaceAt(f.activityLabel, 300, 88)
+    f.searchLabel:SetShown(host ~= nil); PlaceAt(f.searchLabel, 520, 88)
+    PlaceAt(f.activities, host and 299 or 18, host and 108 or 84); f.activities:SetWidth(host and 209 or 240)
+    PlaceAt(f.search, host and 520 or 18, host and 108 or 124)
     PlaceAt(f.level, host and 784 + extra or 359 + extra, host and 108 or 124); f.level:SetWidth(host and 118 or 153)
+    f.roleLabel:SetShown(host == nil)
     PlaceAt(f.roleLabel, host and 21 or 274, host and 162 or 79)
     for i, role in ipairs(ROLES) do
         PlaceAt(f.roles[role], host and (108 + (i - 1) * 70) or (273 + (i - 1) * 80), host and 155 or 96)
-        f.roles[role]:SetWidth(host and 66 or 77)
+        f.roles[role]:SetWidth(host and 66 or 77); f.roles[role]:SetShown(host == nil)
     end
-    PlaceAt(f.needs, host and 323 or 526, host and 155 or 91); f.needs:SetWidth(host and 148 or 211 + extra)
-    PlaceAt(f.more, host and 478 or 752 + extra, host and 155 or 91); f.more:SetWidth(host and 111 or 150)
-    PlaceAt(f.presets, host and 596 or 526 + extra, host and 155 or 124); f.presets:SetWidth(host and 111 or 143)
-    PlaceAt(f.refresh, host and 714 or 680 + extra, host and 155 or 124); f.refresh:SetWidth(host and 188 + extra or 222)
+    PlaceAt(f.needs, host and 21 or 526, host and 155 or 91); f.needs:SetWidth(host and 200 or 211 + extra)
+    PlaceAt(f.more, host and 229 or 752 + extra, host and 155 or 91); f.more:SetWidth(host and 150 or 150)
+    PlaceAt(f.activeNote, 526, 161)
+    PlaceAt(f.presets, host and 387 or 526 + extra, host and 155 or 124); f.presets:SetWidth(host and 130 or 143)
+    PlaceAt(f.refresh, host and (WIDTH + extra - 90) or 680 + extra, host and 45 or 124); f.refresh:SetWidth(host and 72 or 222); f.refresh:SetHeight(host and 34 or 27)
+    f.status:ClearAllPoints(); f.status:SetPoint("TOPRIGHT", host and -96 or -18, -43)
+    f.live:ClearAllPoints(); f.live:SetPoint("TOPRIGHT", host and -96 or -18, -64)
     f.list.heading:SetShown(host ~= nil); f.list.columns:SetShown(host ~= nil)
     f.recruitNotice:ClearAllPoints()
     if host then f.recruitNotice:SetPoint("LEFT", f.tabs.listing, "RIGHT", 10, 0)
