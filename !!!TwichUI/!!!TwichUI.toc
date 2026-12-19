@@ -186,7 +186,6 @@ modules\Training.lua
 
 # Battle.net friend login card (replaces the game's friend-online pop-up; uses the arrival card's look)
 modules\FriendLogin.lua
-modules\RealReminder.lua
 
 # Party member fallen card (another party player dies; plays media/sounds/LAMENT.mp3; uses the arrival card's look)
 modules\PartyDeathMist.lua
@@ -415,6 +414,7 @@ reminders\Evaluate.lua
 reminders\State.lua
 reminders\Auras.lua
 reminders\Supplies.lua
+reminders\Loot.lua
 reminders\Character.lua
 reminders\Context.lua
 reminders\Display.lua

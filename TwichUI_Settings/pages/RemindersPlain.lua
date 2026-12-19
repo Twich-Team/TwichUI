@@ -311,7 +311,7 @@ end
 local CARD_TITLE = { equipment = "Equipment slot", ammunition = "Ammunition", class = "Class",
     talent = "Specialization", weaponEnchant = "Weapon enchant", wellFed = "Well Fed",
     itemCount = "Item count", bagSpace = "Bag space", durability = "Durability", power = "Resource", spellKnown = "Spell known",
-    form = "Form or stance", level = "Level", cooldown = "Cooldown", groupType = "Group", zone = "Place", target = "Target" }
+    realLoot = "Undermine Real", form = "Form or stance", level = "Level", cooldown = "Cooldown", groupType = "Group", zone = "Place", target = "Target" }
 local PLAYER_TITLE = { combat = "Combat", dead = "Alive or dead", ghost = "Ghost", mounted = "Mounted",
     resting = "Resting", dungeon = "Location", raid = "Location", moving = "Moving", taxi = "Flight path" }
 local PLAYER_LABEL = { dungeon = "Dungeon", raid = "Raid" }
@@ -429,6 +429,7 @@ local MORE = {
     level = { "Character", "Your level", "Your character's level compared with a number." },
     cooldown = { "Combat", "A spell's cooldown", "Whether a spell you know is ready, cooling down, or ready within a time you choose. The global cooldown after any spell doesn't count." },
     target = { "Combat", "Your target", "Whether you have a target, and whether it can be attacked, is friendly or is dead. With no target, only \"You have a target\" can be true or false." },
+    realLoot = { "Other", "Undermine Real waiting to be looted", "True after a dungeon boss dies until you loot the Tarnished Undermine Real from it, you leave, or five minutes pass. A boss that already gave it today is skipped. Matched by the currency's name." },
     groupType = { "Places and group", "Your group", "Whether you are solo, in a party or in a raid group: whom you are grouped with, not where you are." },
     zone = { "Places and group", "Where you are", "A zone, city or instance, chosen where you are now. A zone includes the towns, caves and buildings inside it." },
 }
