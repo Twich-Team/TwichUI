@@ -73,6 +73,7 @@ local function UseBase(s, pkg, key)
     for id in pairs(pkg.layers.variants) do variants[#variants + 1] = id end
     table.sort(variants)
     s.variants, s.variant = variants, variants[1]
+    s.added, s.linked, s.titles, s.ownBase = nil, nil, nil, nil
     s.release = Release(pkg)
     s.capture, s.items, s.itemBy, s.report, s.fixes, s.captureError, s.fixList = nil, nil, nil, nil, {}, nil, nil
     s.reviewed, s.review, s.rev = {}, nil, 0   -- the review table's state is kept in AuthorReview.lua; a new starting package starts it afresh
@@ -122,8 +123,45 @@ function A.Variants()
     local s = session
     local out = {}
     if not s then return out end
-    for _, id in ipairs(s.variants) do out[#out + 1] = { id = id, title = Pub.TitleCase(id) } end
+    for _, id in ipairs(s.variants) do out[#out + 1] = { id = id, title = s.titles and s.titles[id] or Pub.TitleCase(id), mine = s.added and s.added[id] or nil } end
     return out
+end
+
+-- Adds a layout of your own to the draft: a copy of Classic Adventure's EllesmereUI layer, linked to the EllesmereUI profile
+-- named (or the one chosen now). Capture then records only what differs from Classic. Nothing is written to any profile.
+-- Returns id | nil, reason.
+function A.AddLayout(name, euiProfile)
+    local s = session
+    if not s then return nil, "closed" end
+    name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" or #name > 30 then return nil, "bad-name" end
+    local id = name:lower():gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", "")
+    if id == "" then return nil, "bad-name" end
+    if s.basePkg.layers.variants[id] then return nil, "exists" end
+    if #s.variants >= LY.MAX_VARIANTS then return nil, "too-many" end
+    if not s.ownBase then s.basePkg = LY.Copy(s.basePkg) s.ownBase = true end
+    local from = s.basePkg.layers.variants["classic-adventure"]
+    s.basePkg.layers.variants[id] = from and LY.Copy(from) or { ellesmereui = { modules = {} } }
+    s.added = s.added or {}
+    s.added[id] = true
+    s.linked = s.linked or {}
+    s.linked[id] = euiProfile or s.eui
+    s.variants[#s.variants + 1] = id
+    s.titles = s.titles or {}
+    s.titles[id] = name
+    A.SetVariant(id)
+    return id
+end
+
+-- Takes back a layout added in this session (never one the starting package already had).
+function A.RemoveLayout(id)
+    local s = session
+    if not s or not (s.added and s.added[id]) then return false end
+    s.basePkg.layers.variants[id] = nil
+    for i, v in ipairs(s.variants) do if v == id then table.remove(s.variants, i) break end end
+    s.added[id], s.linked[id], s.titles[id] = nil, nil, nil
+    A.SetVariant(s.variants[1])
+    return true
 end
 
 function A.SetVariant(id)
@@ -131,6 +169,7 @@ function A.SetVariant(id)
     if not s or not s.basePkg.layers.variants[id] then return false end
     if s.variant == id then return true end
     s.variant = id
+    if s.linked and s.linked[id] then s.eui = s.linked[id] end
     s.report = nil
     if s.capture then A.BuildItems() end   -- the differences are against this layout: worked out again
     return true
@@ -156,6 +195,7 @@ function A.SetSource(adapter, name)
     local s = session
     if not s or (adapter ~= "eui" and adapter ~= "twichui") then return false end
     s[adapter] = name
+    if adapter == "eui" and s.linked and s.linked[s.variant] then s.linked[s.variant] = name end
     s.capture, s.items, s.itemBy, s.report = nil, nil, nil, nil   -- what was captured came from the other profile
     return true
 end
@@ -739,7 +779,7 @@ function A.Publish(done)
     local rep = A.Check()
     if not rep.ok then return false, "blocked" end
     local r = s.release
-    local env, problems = Pub.Build(A.Draft(), { notes = r.notes, publisher = r.publisher, now = time(), client = s.capture and s.capture.client or "forever",
+    local env, problems = Pub.Build(A.Draft(), { titles = s.titles, notes = r.notes, publisher = r.publisher, now = time(), client = s.capture and s.capture.client or "forever",
         baseRevision = r.id == s.basePkg.id and s.basePkg.revision or nil })
     if not env then return false, "invalid", problems end
     s.publishing = true

@@ -145,6 +145,11 @@ function M.Sources()
         out[#out + 1] = { key = SourceKey(e), kind = "received", title = e.title or e.id, revision = e.revision, sender = e.sender,
             by = e.by, entry = e, id = e.id }
     end
+    for _, e in ipairs(LY.Store and LY.Store.List("published") or {}) do
+        -- your own published packages are offered too, so a layout you made can be set up on this account
+        out[#out + 1] = { key = "mine:" .. tostring(e.hash), kind = "received", mine = true, title = e.title or e.id, revision = e.revision,
+            by = e.by, entry = e, id = e.id }
+    end
     return out
 end
 
@@ -345,7 +350,7 @@ function M.SetSource(key, done, keepStep)
         if session ~= s or s.loading ~= key then return end   -- closed, or another was asked for meanwhile
         s.loading = nil
         local ok, err = pcall(function()
-            s.package = { entry = src.entry, env = env, media = LY.Pub.Resolve(env.meta.media) }
+            s.package = { entry = src.entry, mine = src.mine, env = env, media = LY.Pub.Resolve(env.meta.media) }
             Adopt(ReceivedLayouts(env))
             s.source = key
         end)
@@ -370,7 +375,7 @@ end
 -- and Restore are not touched. Back to the package included with TwichUI.
 function M.RemovePackage()
     if not session or not session.package then return false end
-    local removed = LY.Store.Remove("received", session.package.entry)
+    local removed = LY.Store.Remove(session.package.mine and "published" or "received", session.package.entry)
     M.SetSource("bundled")
     return removed
 end
