@@ -288,7 +288,9 @@ do
   local alt = LM.Boot("Other", LM.Logout(c), { eui = EUI })
   local LA = Engine(alt)
   local ok, code = LA.Detach()
-  Check(not ok and code == "journal-other-character" and LA.Journal.ReadManaged() ~= nil, "B5. another character can't stop managing it")
+  Check(ok and LA.Journal.ReadManaged() == nil, "B5. any character can stop managing (forget) the account-wide record")
+  Check(LA.SameChar("Ann - Realm", "Ann") and LA.SameChar("Ann", "Ann - Realm") and LA.SameChar("Ann", nil) and not LA.SameChar("Ann - A", "Ann - B") and not LA.SameChar("Ann - A", "Bob - A"),
+    "B5. a character is still itself when the realm wasn't known, and is never another character on a guess")
 end
 
 ---------------------------------------------------------------------------
