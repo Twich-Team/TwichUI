@@ -210,3 +210,26 @@ Class Portrait Priest art is untouched; Dawnweaver only stands that Priest art a
 five-charge scale (5 is what this client reports). Bloom, spark and trail are not used yet: they would need a Lua-known
 event, and the native route has none for charge changes. `/tui eof dawn 0-5|off` shows a mock layout (proves placement,
 not tracking). Not yet verified in the client: texture loading, socket alignment at the live portrait size, ADD/NORMAL look.
+
+### Holy Light effects and texture quality (Dawnweaver)
+
+**Pixelation, root cause.** The game draws UI textures with bilinear filtering and no mipmaps. The 1024 px border drawn
+about 150 px wide is a 7:1 reduction; each screen pixel samples four texels and skips the rest, so thin ornament lines
+break into dotted jaggies and shimmer. The crystals (256 px drawn at ~14 px) were worse (18:1). Fix: `tools/make_dawnweaver_variants.py`
+pre-filters smaller power-of-two variants (premultiplied-alpha Lanczos, no dark fringes) into `media/echoes/NAME_<width>.tga`,
+and `Dawnweaver.lua` picks the smallest variant at least as large as the on-screen size in physical pixels, with sizes
+rounded to whole physical pixels. No global texture setting is touched. An offline simulation of the sampling is in
+`docs/evidence/echoes-dawnweaver/texture-sampling-simulation.png` (not an in-game screenshot).
+
+**Where each effect comes from** (the rule: never from a guess):
+| Effect | Driven by | In combat |
+| --- | --- | --- |
+| Crystal radiance and halo (breathing) | native bars on the aura's stack count | yes |
+| Cast illumination (crest fade, crystal swell, 75 ms stagger) | the game's "aura assigned" animation | yes (also plays when it bounces onto you or a party member) |
+| Spent-charge burst, last-charge pulse, cooldown shimmer, embers | engine events, only while the reading is verified | no: hidden auras make the engine estimate, and an estimate starts nothing |
+| Preview of all of the above | simulated events, labelled preview | n/a |
+
+Not done: the slow rotation of the radiance (it is a clipped bar texture) and the travelling metal glint (no mask use;
+the README's fallback, a crest pulse, is used). Settings: master switch, intensity (0 = no effects, crystals stay lit),
+per-effect toggles, reduced motion, preview, restore defaults. Still to verify in the client: layer alignment at the live
+portrait size, ADD blending look, that the "assigned" animation fires only on a new prayer and not on every charge change.
