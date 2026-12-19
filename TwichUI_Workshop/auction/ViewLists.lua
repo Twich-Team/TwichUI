@@ -106,7 +106,7 @@ local function ViewAuctions(d)
         A.Note("Exact roll not found yet: showing every roll of this item. Choose yours from the results.")
         suffix = 0
     end
-    A.OpenBrowse(d.item, d.qty, { live = true, suffix = suffix })
+    A.OpenBrowse(d.item, d.qty, { live = true, suffix = suffix, named = true })
 end
 
 -- Quick Buy reuses the existing flow. A commodity opens the existing quantity box (restock rows prefilled with the
@@ -131,7 +131,7 @@ local function QuickBuy(d)
     if ok and type(info) == "table" and W.Plain(info.isCommodity) == true then
         return A.QuickBuy({ item = d.item, itemKey = W.AuctionReads.Key({ itemID = d.item }), info = AD.Info(d.item) }, qty)
     end
-    return A.OpenBrowse(d.item, qty, { live = true, suffix = suffix })
+    return A.OpenBrowse(d.item, qty, { live = true, suffix = suffix, named = true })
 end
 V.QuickBuy = QuickBuy
 

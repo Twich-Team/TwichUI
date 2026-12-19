@@ -297,7 +297,8 @@ function A.OpenBrowse(item, qty, opt)
         local key=W.AuctionLists and W.AuctionLists.KnownKey(item,suffix)
         local ok,why
         if key then ok,why=W.AuctionReads.Search(key)
-        else page.liveMode=false;ok=SubmitLive(page);why=ok and nil or "Search could not start." end
+        elseif opt.named then page.liveMode=false;ok=SubmitLive(page);why=ok and nil or "Search could not start."   -- Lists only
+        else ok,why=W.AuctionReads.Search({itemID=item,itemLevel=0,itemSuffix=suffix,battlePetSpeciesID=0}) end
         if not ok then A.Note(why) end
         A.Schedule();return ok
     end
