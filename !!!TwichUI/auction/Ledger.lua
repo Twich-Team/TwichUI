@@ -195,11 +195,58 @@ local function Mono()
     return ok and Finite(v) and v or 0
 end
 
+-- Realm names compared without case, spaces or hyphens, so "Foo Bar", "FooBar" and "foo-bar" are one realm.
+local function RealmNorm(r) return (tostring(r or ""):gsub("[%s%-']", ""):lower()) end
+
+-- The saved record key to use for this character. A record is found under the exact "Name - Realm" key first; when the game
+-- reports the realm differently this session (an empty name, another spelling, or "?" saved while it was unknown), the
+-- character's existing record is used instead of starting an empty one, so the ledger never looks reset.
+local function ResolveKey(name, realm)
+    local db = TwichUILedgerDB
+    local chars = type(db) == "table" and type(db.chars) == "table" and db.chars or nil
+    local known = type(realm) == "string" and realm ~= "" and realm ~= "?"
+    local exact = name .. " - " .. (known and realm or "?")
+    if not chars or chars[exact] then return exact, known and realm or "?" end
+    local prefix, found = name .. " - ", {}
+    for k, rec in pairs(chars) do
+        if type(k) == "string" and type(rec) == "table" and k:sub(1, #prefix) == prefix and k ~= name .. " - ?" then
+            local r = k:sub(#prefix + 1)
+            if not known or RealmNorm(r) == RealmNorm(realm) then found[#found + 1] = k end
+        end
+    end
+    table.sort(found)
+    if found[1] then
+        -- several candidates (only when the realm is unknown): the one with the most journal entries
+        local best, bestN = found[1], -1
+        for _, k in ipairs(found) do
+            local n = type(chars[k].entries) == "table" and #chars[k].entries or 0
+            if n > bestN then best, bestN = k, n end
+        end
+        return best, best:sub(#prefix + 1)
+    end
+    if known then
+        -- a record kept while the realm was unknown ("Name - ?") moves to the real key now it is known
+        local unk = chars[name .. " - ?"]
+        if type(unk) == "table" then
+            chars[name .. " - ?"] = nil
+            unk.realm = realm
+            chars[exact] = unk
+            return exact, realm
+        end
+        return exact, realm
+    end
+    -- bare-name or "Name-Realm" keys from older builds
+    for k, rec in pairs(chars) do
+        if type(rec) == "table" and (k == name or (type(k) == "string" and k:sub(1, #name + 1) == name .. "-")) then return k, rec.realm or "?" end
+    end
+    return exact, "?"
+end
+
 local function CharKey()
     local name, realm = Plain(UnitName and UnitName("player")), Plain(GetRealmName and GetRealmName())
     if type(name) ~= "string" or name == "" or name == "Unknown" then return nil end
-    if type(realm) ~= "string" or realm == "" then realm = "?" end
-    return name .. " - " .. realm, name, realm
+    local key, r = ResolveKey(name, realm)
+    return key, name, r
 end
 Lg.CharKey = function() return (CharKey()) end
 
