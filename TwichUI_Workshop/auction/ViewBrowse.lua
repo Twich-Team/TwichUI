@@ -227,9 +227,19 @@ local function Filter(p, name, value)
     if A.Live() then
         p.liveMode=true;p.liveSnapshot=nil;p.inspecting=false;p.returnBrowse=nil;p.showBrowseCache=false
         if p.job and p.job.Cancel then p.job:Cancel();p.job=nil end
-        W.AuctionReads.Cancel("Filters changed; click Search to request fresh live results.")
+        W.AuctionReads.Cancel("Filters changed.")
         p.rows={};p.list:SetData({},"Filters changed. Click Search for fresh live results.")
         if p.categoryDrop then p.categoryDrop:Refresh();p.qualityDrop:Refresh();p.sortDrop:Refresh() end
+        if p.RefreshCategories then p.RefreshCategories() end
+        for key,button in pairs(p.categoryButtons or {}) do button:SetOn(key==p.category) end
+        for key,button in pairs(p.qualityButtons or {}) do button:SetOn(key==p.quality) end
+        if p.exactButton then p.exactButton:SetOn(p.exact) end
+        -- Category, quality, exact-name and sort changes search immediately;
+        -- level boxes still wait for Search so typing does not spam requests.
+        if name=="category" or name=="quality" or name=="exact" or name=="sort" then
+            if p.sort~="Name" and p.sort~="Price" and p.sort~="PriceDesc" then A.Schedule();return end
+            SubmitLive(p);return
+        end
         A.Schedule();return
     end
     p.liveMode=false -- editing research never relabels stored rows as live
@@ -751,12 +761,12 @@ local function Render(p)
         p.qtyHead:SetText("Available")
         p.totalHead:SetText(kind=="item" and "Buyout / bid" or "Value at price")
         p.unitHead:SetText((kind==nil or kind=="browse") and "Lowest price" or "Unit price")
-        p.scope:SetText(A.Live() and "Available quantities are not stacks. Item buyouts are per item.\nCommodity purchases require a separately reviewed quote." or "Explicit experimental response · read-only.\nGrouped minima are not exact listing totals.")
+        p.scope:SetText("")
         p.more:SetEnabled(not p.showBrowseCache and reads.Pending()==0 and reads.Fresh() and reads.snapshot~=nil and not reads.snapshot.complete and #reads.snapshot.rows<reads.MAX)
         p.refreshLive:SetEnabled(reads.Pending()==0 and (p.showBrowseCache or reads.snapshot~=nil))
         local snap=display
         if snap and (snap.epoch~=reads.epoch or not reads.Available()) then snap=nil end
-        p.liveState:SetText("Live Auction House · experimental · " .. reads.state)
+        p.liveState:SetText("")
         if snap and snap~=p.liveSnapshot and (snap.kind=="browse" or snap.kind=="item" or snap.kind=="commodity") then
             local view=A.Capture(p.list,Key)
             p.liveSnapshot=snap;p.rows={};p.liveRows={};p.liveKnown={};p.liveDirty=nil;p.detail.cached=nil
@@ -786,9 +796,10 @@ local function Render(p)
             p.status:SetText(not reads.Fresh(snap) and "Last search results · refresh to check current availability"
                 or snap.complete and "Current search results" or "Partial / completeness unverified · no purchase actions")
             if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
-            if p.variantGroup and not p.inspecting then
-                p.status:SetText(#p.rows.." variants · pick one to see its listings")
-            end
+            local n=#p.rows
+            if p.variantGroup and not p.inspecting then p.status:SetText(n.." variants")
+            elseif p.inspecting then p.status:SetText(n.." listing"..(n==1 and "" or "s")..(snap.complete and "." or "+"))
+            else p.status:SetText(n.." result"..(n==1 and "" or "s")..(snap.complete and "." or "+")) end
             Detail(p) -- freshness changes also update review controls without clearing rows
         end
         return

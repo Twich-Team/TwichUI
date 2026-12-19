@@ -87,6 +87,7 @@ local STAT = {
     ["Arcane Resistance"]={"Arcane Res","ff90ff"}, ["Holy Resistance"]={"Holy Res","fff0a0"},
     ["Spell Power"]={"Spell Pwr","c78bff"}, Healing={"Heal","4de39a"}, Damage={"Dmg","ff9f6e"},
 }
+local SEP = "   "
 local function Paint(n, name, text)
     local s = STAT[name]
     local label = text or (s and s[1]) or name
@@ -100,7 +101,7 @@ function VG.Simplify(line)
     n = line:match("magical spells and effects by up to (%d+)")
     if n and line:find("damage and healing", 1, true) then return Paint(n, "Spell Power") end
     local h, d = line:match("healing done by up to (%d+) and damage done by up to (%d+)")
-    if h then return Paint(h, "Healing") .. " " .. Paint(d, "Damage") end
+    if h then return Paint(h, "Healing") .. SEP .. Paint(d, "Damage") end
     n = line:match("healing done by spells and effects by up to (%d+)")
     if n then return Paint(n, "Healing") end
     local school
@@ -131,7 +132,7 @@ function VG.Describe(row)
     if lines then
         local short = {}
         for _, l in ipairs(lines) do short[#short + 1] = VG.Simplify(l) end
-        stats = table.concat(short, "   ")
+        stats = table.concat(short, SEP)
     end
     cache[row] = { label = label, stats = stats }
     return label, stats
