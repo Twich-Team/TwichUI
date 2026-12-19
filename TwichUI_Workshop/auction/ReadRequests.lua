@@ -126,6 +126,7 @@ local function Finish(state,rows,complete,event,rawCount)
         complete=complete==true,at=GetTime(),experimental=true,visit=Q.visit,
         rawCount=rawCount or #(rows or {}),response=event,correlation="serialized-local"}
     Q.state=state;Q.lastResponse=event;pending=nil
+    if W.AuctionLists and W.AuctionLists.Observe then pcall(W.AuctionLists.Observe,Q.snapshot) end
     -- Owned updates are unsolicited cache changes as well as query replies.
     -- Keep the sole visit-bound owned stream until another read or teardown;
     -- this observes sold/cancelled state without issuing recurring queries.
@@ -178,6 +179,8 @@ function Q.BrowseQuery(opt)
         local names={[0]="PoorQuality",[1]="CommonQuality",[2]="UncommonQuality",[3]="RareQuality",[4]="EpicQuality",[5]="LegendaryQuality"}
         local quality=names[opt.quality]
         if quality and filters[quality] then query.filters[#query.filters+1]=filters[quality] end
+        if opt.usable and filters.UsableOnly then query.filters[#query.filters+1]=filters.UsableOnly end
+        if opt.uncollected and filters.UncollectedOnly then query.filters[#query.filters+1]=filters.UncollectedOnly end
         if opt.exact and filters.ExactMatch then query.filters[#query.filters+1]=filters.ExactMatch end
     end
     if opt.category then
