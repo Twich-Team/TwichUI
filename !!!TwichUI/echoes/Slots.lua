@@ -36,7 +36,8 @@ local function Anchor()
     holder:SetScale(C.Get("scale") / 100)
     holder:SetAlpha(C.Get("opacity") / 100)
     holder:ClearAllPoints()
-    holder:SetPoint("CENTER", portrait, "BOTTOMRIGHT", -2, 2)
+    holder:SetPoint("LEFT", portrait, "RIGHT", 6, 0)   -- beside the portrait, not on it (unit frames draw over their own corners)
+    holder:SetFrameLevel(math.min(65000, (portrait.GetFrameLevel and portrait:GetFrameLevel() or 0) + 40))
 end
 
 local function NameOf(unit)
@@ -110,7 +111,7 @@ local function BuildAll()
     if InCombatLockdown and InCombatLockdown() then X.status = "waiting"; return end
     holder = holder or CreateFrame("Frame", "TwichUIEchoesSlots", UIParent)
     holder:SetSize(SIZE, SIZE)
-    holder:SetFrameStrata("MEDIUM")
+    holder:SetFrameStrata("HIGH")
     holder:EnableMouse(false)
     Anchor()
     holder:Show()

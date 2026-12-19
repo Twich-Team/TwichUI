@@ -92,7 +92,7 @@ local function Build()
     if frame then return frame end
     frame = CreateFrame("Frame", "TwichUIEchoesNative", UIParent)
     frame:SetSize(SIZE, SIZE)
-    frame:SetFrameStrata("MEDIUM")
+    frame:SetFrameStrata("HIGH")
     frame:EnableMouse(false)
     frame.icon = frame:CreateTexture(nil, "ARTWORK")
     frame.icon:SetAllPoints()
@@ -117,7 +117,7 @@ local function Anchor()
     frame:SetScale(C.Get("scale") / 100)
     frame:SetAlpha(C.Get("opacity") / 100)
     frame:ClearAllPoints()
-    frame:SetPoint("CENTER", portrait, "BOTTOMRIGHT", -2, 2)
+    frame:SetPoint("LEFT", portrait, "RIGHT", 6, 0)
 end
 
 local function Clear()

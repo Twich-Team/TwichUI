@@ -77,6 +77,8 @@ end
 function D.Visible(v, cfg, combat, ready)
     if not ready then return false end
     if E.IsPreview() or cfg.unlocked then return true end
+    -- With a native display on, this panel stays away: it works from cast estimates and would show a stale 5/5 in combat.
+    if cfg.slotDisplay or cfg.nativeDisplay then return false end
     if cfg.visibility == "combat" and not combat then return false end
     if cfg.visibility == "outOfCombat" and combat then return false end
     if cfg.hideIdle and v.status ~= "active" then return false end
