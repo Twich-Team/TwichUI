@@ -523,7 +523,7 @@ local function MakeRow(parent)
 end
 local function BuildDetail(p)
     local d = A.Details(p, 370); p.detail = d
-    d:SetPoint("TOPRIGHT", 0, -52); d:SetPoint("BOTTOMRIGHT", 0, 0)
+    d:SetPoint("TOPRIGHT", 0, -88); d:SetPoint("BOTTOMRIGHT", 0, 0)
     d.scroll:ClearAllPoints();d.scroll:SetPoint("TOPLEFT",6,-6);d.scroll:SetPoint("BOTTOMRIGHT",-24,132)
     d.summary = A.Card(d.body, "Market Summary · stored", 126)
     d.summary:SetPoint("TOPLEFT", 4, -100); d.summary:SetPoint("TOPRIGHT", -4, -100)
