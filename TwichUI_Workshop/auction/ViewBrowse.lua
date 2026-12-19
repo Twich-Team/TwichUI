@@ -335,6 +335,20 @@ local function MakeRow(parent)
     r:SetScript("OnClick", function(self,button)
         local row=self.data
         if not row then return end
+        if button=="LeftButton" and IsModifiedClick and IsModifiedClick("DRESSUP") then
+            -- Ctrl-click previews the item on the character, like any other item.
+            local link=row.link
+            if not link and row.itemKey and C_AuctionHouse and C_AuctionHouse.GetItemKeySampleLink then
+                local ok,value=pcall(C_AuctionHouse.GetItemKeySampleLink,row.itemKey)
+                if ok and type(value)=="string" then link=value end
+            end
+            link=link or (row.info and row.info.link) or (row.item and GetItemInfo and select(2,GetItemInfo(row.item)))
+            if link then
+                local dress=DressUpItemLink or DressUpLink
+                if dress then pcall(dress,link) end
+            end
+            return
+        end
         if button=="RightButton" then
             R.Interact.HideTip(self)
             MenuUtil.CreateContextMenu(self,function(_,menu)

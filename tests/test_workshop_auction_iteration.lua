@@ -124,7 +124,7 @@ do
     c.AuctionCategories={{name="Weapons",filters={{classID=2}}},{name="Token",flags={WOW_TOKEN_FLAG=true}},{name="Reagents",filters={{classID=5}}}}
     local categories=W.AuctionCategories.Tree();Same(#categories,2,"Forever omits WoW Token")
     Same(W.AuctionCategories.Art(categories[1]),"npc:sword-and-shield");Same(W.AuctionCategories.Art(categories[2]),"npc:reagent-pouch")
-    c.AuctionHouseFrame={SetSearchText=function() end};c.IsModifiedClick=function() return true end
+    c.AuctionHouseFrame={SetSearchText=function() end};c.IsModifiedClick=function(k) return k=="CHATLINK" end
     A.Render();p.search:SetFocus();local queries=s.Count("SendBrowseQuery")
     c.AuctionHouseFrame:SetSearchText("Peacebloom");Same(p.search:GetText(),"Peacebloom");Same(s.Count("SendBrowseQuery"),queries)
     p.search:ClearFocus();c.AuctionHouseFrame:SetSearchText("Ignored");Same(p.search:GetText(),"Peacebloom")
@@ -152,5 +152,11 @@ do
     Same(#p.rows,2,"variants listed");Check(p.rows[1].variants==nil);Same(p.rows[1].qty,4,"variants keep the active column sort");Same(p.rows[1].itemKey.itemSuffix,1)
     Check(p.back:IsShown(),"back visible on variants page");Same(s.Count("SearchItem") or 0,0,"no extra request to list variants")
     Press.Must(p.back);A.Render();Same(#p.rows,2);Check(p.rows[1].variants~=nil,"back returns to grouped list");Check(not p.back:IsShown())
+    -- Ctrl-click previews the item instead of selecting it.
+    local dressed;c.DressUpItemLink=function(link) dressed=link end
+    c.IsModifiedClick=function(k) return k=="DRESSUP" end
+    c.C_AuctionHouse.GetItemKeySampleLink=function(k) return "item:"..k.itemID end
+    p.list.rows[2]:GetScript("OnClick")(p.list.rows[2],"LeftButton")
+    Same(dressed,"item:11","ctrl-click opens the dressing room preview");Check(not p.back:IsShown(),"ctrl-click does not select")
 end
 print("PASSED: Auction House iteration regressions "..count.." checks (synthetic only)")
