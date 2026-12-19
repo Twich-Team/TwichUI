@@ -53,6 +53,20 @@ K.Page({
         local swatch = K.Swatch(Setting("TextColor", STRING, "Text color", "trackerTextColor"), "The color of all the tracker's text.")
         if swatch and color then Under(swatch, color, function() return S.Get("trackerTextColorOn") end, function() return "Greyed out: needs \"Use one text color\" turned on." end) end
 
+        Header("Position", "Exact placement of the tracker's center, in pixels from the center of the screen. Positive X is right, positive Y is up. Dragging the tracker (unlock it on the Tracker page) sets these too.")
+        local function Axis(variable, label, index, tip)
+            local setting = Proxy("adventureTracker" .. variable, NUMBER, label, 0,
+                function() return (select(index, T.Position())) end,
+                function(v) if index == 1 then T.SetPosition(v, nil) else T.SetPosition(nil, v) end end)
+            K.Slider(setting, -1500, 1500, tip)
+        end
+        Axis("PositionX", "Horizontal offset", 1, "How far the tracker's center is right (+) or left (-) of the screen's center. 0 centers it horizontally.")
+        Axis("PositionY", "Vertical offset", 2, "How far the tracker's center is above (+) or below (-) the screen's center. 0 centers it vertically.")
+        K.Button("Center horizontally", "Center", function() T.SetPosition(0, nil); K.RefreshValues() end,
+            "Moves the tracker to the middle of the screen from left to right, keeping its height.")
+        K.Button("Default position", "Reset", function() T.ResetPosition(); K.RefreshValues() end,
+            "Puts the tracker back at the top center of the screen.")
+
         Header("Layer", "Which layer the tracker is drawn on, from furthest back to nearest the front. Higher layers sit above other windows; the default is Medium.")
         local choices = {}
         for _, name in ipairs(S.STRATA) do

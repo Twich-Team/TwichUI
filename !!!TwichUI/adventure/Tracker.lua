@@ -57,6 +57,25 @@ local function SavePlace()
     Store.Set("trackerX", math.max(-4000, math.min(4000, x)))
     Store.Set("trackerY", math.max(-4000, math.min(4000, y)))
 end
+-- Where the tracker's centre is, in offsets from the screen's centre: what is saved, or where it sits now.
+function T.Position()
+    local x, y = Store.Get("trackerX"), Store.Get("trackerY")
+    if x and y then return x, y end
+    if f and f:GetCenter() then
+        local cx, cy = f:GetCenter()
+        local s = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        return math.floor(cx - UIParent:GetWidth() / s / 2 + .5), math.floor(cy - UIParent:GetHeight() / s / 2 + .5)
+    end
+    return 0, math.floor(UIParent:GetHeight() / Store.Get("trackerScale") / 2) - 128
+end
+-- Sets either offset (nil keeps it); the other stays where the tracker is now.
+function T.SetPosition(x, y)
+    local cx, cy = T.Position()
+    local nx, ny = x or cx, y or cy
+    Store.Set("trackerX", math.max(-4000, math.min(4000, nx)))
+    Store.Set("trackerY", math.max(-4000, math.min(4000, ny)))
+    if f then Place() end
+end
 function T.ResetPosition()
     Store.Set("trackerX", false); Store.Set("trackerY", false)
     if f then Place() end
@@ -364,7 +383,7 @@ R:OnInit(function()
     MS.Fonts.Subscribe(Refresh)
     Store.OnChange("trackerLook", function(key)
         if key:find("^trackerCustomLook$") or key:find("^trackerStrata$") or key:find("^trackerFont$")
-            or key == "trackerPadding" or key:find("^trackerText") then Refresh() end
+            or key == "trackerPadding" or key == "trackerX" or key == "trackerY" or key:find("^trackerText") then Refresh() end
     end)
 end)
 
