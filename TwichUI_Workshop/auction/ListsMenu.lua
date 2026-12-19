@@ -171,3 +171,46 @@ function A.OpenSaveMenu(anchor, item, suffix, onChange)
 end
 function A.CloseSaveMenu() if menu then menu:Hide() end end
 function A.SaveMenu() return menu end
+
+-- A small anchored action menu (list options): entries = { {text=, run=function, quiet=bool}, ... }. One click runs and closes.
+local actions
+function A.ActionMenu(anchor, entries)
+    if not actions then
+        local f = CreateFrame("Frame", "TwichUIAuctionActionMenu", UIParent)
+        f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetClampedToScreen(true); f:EnableMouse(true); f:Hide(); f:SetWidth(210)
+        UI.Panel(f, "card")
+        local catcher = CreateFrame("Button", nil, UIParent)
+        catcher:SetAllPoints(UIParent); catcher:SetFrameStrata("FULLSCREEN"); catcher:Hide()
+        catcher:SetScript("OnClick", function() f:Hide() end)
+        f.rows = {}
+        f:SetScript("OnShow", function() catcher:Show() end)
+        f:SetScript("OnHide", function() catcher:Hide() end)
+        if UISpecialFrames then tinsert(UISpecialFrames, "TwichUIAuctionActionMenu") end
+        actions = f
+    end
+    local f = actions
+    if f:IsShown() and f.anchor == anchor then f:Hide(); f.anchor = nil; return false end
+    f.anchor = anchor
+    for i, e in ipairs(entries) do
+        local r = f.rows[i]
+        if not r then
+            r = CreateFrame("Button", nil, f); UI.Hover(r)
+            r.text = UI.Text(r, 13, UI.K.text); r.text:SetPoint("LEFT", 12, 0); r.text:SetPoint("RIGHT", -8, 0); r.text:SetJustifyH("LEFT")
+            r:SetScript("OnClick", function(self)
+                local run = self.run
+                f:Hide(); f.anchor = nil
+                if A.MenuSound then A.MenuSound() end
+                if run then run() end
+            end)
+            f.rows[i] = r
+        end
+        r:ClearAllPoints(); r:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 30); r:SetPoint("TOPRIGHT", -6, -6 - (i - 1) * 30); r:SetHeight(30)
+        r.run = e.run; r.text:SetText(e.text); UI.Paint(r.text, e.quiet and UI.K.textDim or UI.K.text)
+        r:Show()
+    end
+    for i = #entries + 1, #f.rows do f.rows[i]:Hide() end
+    f:SetHeight(12 + #entries * 30)
+    f:ClearAllPoints(); f:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
+    f:Show(); f:Raise()
+    return true
+end

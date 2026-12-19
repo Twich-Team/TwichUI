@@ -157,6 +157,7 @@ local function Go(key)
         end
     end
     active = key
+    if A.OnPage then A.OnPage(key) end
     root.heading:SetText(found[4])
     root.sub:SetText(key == "browse" and "Search stored observations and compare prices and market history." or
         key == "shopping" and "Gather what your existing Workshop queue and crafting plan still need." or key == "sell" and "Choose bag items, compare current listings and review a posting." or key == "owned" and "Track your active auctions, incoming payments and time remaining." or "Inspect stored market history, listing prices and observation coverage.")

@@ -137,17 +137,60 @@ function L.BagCount(item)
     local ok, n = pcall(fn, item, false)
     return ok and W.Int(n, 0, W.MAX_ID) or nil
 end
-function L.Shortfall(entry, bags)
-    if not entry.qty or bags == nil then return nil end
-    return math.max(0, entry.qty - bags)
+-- Item ID and random-roll (suffix) from a link: "item:ID:ench:g1:g2:g3:g4:suffix:...". Rolls are negative in links
+-- and positive in auction keys; both mean the same roll here (matched by magnitude).
+function L.LinkSuffix(link)
+    local body = type(link) == "string" and link:match("item:([%-%d:]*)")
+    if not body then return nil end
+    local f = {}
+    for part in (body .. ":"):gmatch("([^:]*):") do f[#f + 1] = part end
+    return tonumber(f[7]) or 0
 end
--- Items with a positive shortfall (Search Missing) / all items (Search All).
+-- Exact-roll count in bags. Returns count, verified. A slot of that item whose link can't be read makes the count
+-- a lower bound only (verified = false); it is never guessed.
+function L.ExactCount(item, suffix)
+    local C = C_Container
+    if not (C and C.GetContainerNumSlots and C.GetContainerItemInfo) then return nil, false end
+    local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+    local total, verified = 0, true
+    for bag = 0, last do
+        local ok, slots = pcall(C.GetContainerNumSlots, bag)
+        for slot = 1, ok and W.Int(slots, 0, 200) or 0 do
+            local read, info = pcall(C.GetContainerItemInfo, bag, slot)
+            if read and type(info) == "table" and info.itemID == item then
+                local roll = L.LinkSuffix(info.hyperlink)
+                if roll == nil then verified = false
+                elseif math.abs(roll) == suffix then total = total + (W.Int(info.stackCount, 1, W.MAX_ID) or 1) end
+            end
+        end
+    end
+    return total, verified
+end
+-- Bags for one entry: "any roll" entries count every copy of the item; exact entries count only that roll.
+function L.Bags(entry)
+    if (entry.suffix or 0) == 0 then
+        local n = L.BagCount(entry.item)
+        return n, n ~= nil
+    end
+    return L.ExactCount(entry.item, entry.suffix)
+end
+-- nil = unknown (no goal, or an exact roll that can't be verified). Enough known copies always count as covered.
+function L.Shortfall(entry, bags, verified)
+    if not entry.qty or bags == nil then return nil end
+    if bags >= entry.qty then return 0 end
+    if verified == false then return nil end
+    return entry.qty - bags
+end
+-- Still needed: a goal is set and the bags don't (or can't be shown to) cover it.
+function L.Needs(entry)
+    if not entry.qty then return false end
+    local bags, verified = L.Bags(entry)
+    local short = L.Shortfall(entry, bags, verified)
+    return short == nil or short > 0
+end
 function L.Missing(id)
     local out = {}
-    for _, e in ipairs(L.Items(id)) do
-        local short = L.Shortfall(e, L.BagCount(e.item))
-        if short and short > 0 then out[#out + 1] = e end
-    end
+    for _, e in ipairs(L.Items(id)) do if L.Needs(e) then out[#out + 1] = e end end
     return out
 end
 function L.HasTargets(id)

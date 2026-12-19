@@ -291,7 +291,8 @@ function A.OpenBrowse(item, qty, opt)
     if A.Live() and opt and opt.live then
         page.neededQuantity=qty;page.neededItem=item;page.researchSaved=false;page.liveMode=true;page.inspecting=true
         page.search:SetText(AD.Info(item).name)
-        local ok,why=W.AuctionReads.Search({itemID=item,itemLevel=0,itemSuffix=0,battlePetSpeciesID=0})
+        local suffix=W.Int(opt.suffix,0,W.MAX_ID) or 0   -- an exact roll searches only that roll
+        local ok,why=W.AuctionReads.Search({itemID=item,itemLevel=0,itemSuffix=suffix,battlePetSpeciesID=0})
         if not ok then A.Note(why) end
         A.Schedule();return ok
     end

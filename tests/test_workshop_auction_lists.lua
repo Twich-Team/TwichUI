@@ -15,6 +15,7 @@ local function Money(L,text) return L.ParseMoney(text) end
 -- Data layer: stable identities, limits, membership, shortfall and pure status.
 do
     local c,W=Setup();local L=W.AuctionLists
+    Same(L.LinkSuffix("|cff1eff00|Hitem:2425:0:0:0:0:0:-26:1234|h[Knife of Eagle]|h|r"),-26,"roll field of a real link");Same(L.LinkSuffix("item:25:0:0:0:0:0"),0);Same(L.LinkSuffix(nil),nil)
     Same(L.Key(10,0),"10:0");Same(L.Key(10,5),"10:5");Check(L.Key(0,0)==nil,"invalid item has no identity")
     local a=L.Create("  Priest Reagents  ");Same(L.Get(a).name,"Priest Reagents")
     Check(L.Create("   ")==nil,"blank names are refused")
@@ -93,35 +94,50 @@ do
     -- A second list holding two BiS pieces (saved without any quantity).
     local bis=L.Create("BiS Chest");L.Toggle(bis,11,0);L.Toggle(bis,12,0)
 
-    -- Lists tab: opens without searching.
+    -- Lists tab: opens without searching; no quantity goal is a wishlist entry.
     A.Go("lists");A.Render();local lp=A.Page("lists")
     Same(s.Count("SendSearchQuery"),0,"opening a list starts no scan");Same(lp.selected,pr.id)
-    local r=lp.list.rows[1];Check(r:IsShown());Same(r.need:GetText(),"—","no target, no shortfall")
-    r.qty:SetText("20");r.qty:GetScript("OnEditFocusLost")(r);A.Render()
-    Same(L.Items(pr.id)[1].qty,20);r=lp.list.rows[1];Same(r.bags:GetText(),"8","bags only");Same(r.need:GetText(),"Need 12","20 wanted, 8 in bags")
-    Check(lp.searchMissing:IsShown(),"Search Missing appears once a quantity target exists")
-    Check(r.main:GetText()=="Not checked","nothing scanned yet")
-    -- Search Missing on a list with one covered and one missing item.
-    lp.selected=bis;A.Render();Check(not lp.searchMissing:IsShown(),"no targets, no Search Missing")
-    L.SetQty(bis,"11:0",1);L.SetQty(bis,"12:0",2);A.Render();Check(lp.searchMissing:IsShown())
+    Same(lp.title:GetText(),"Priest Reagents");Same(lp.summary:GetText(),"1 item");Check(lp.addItems:IsShown())
+    local r=lp.list.rows[1];Check(r:IsShown());Same(r.need:GetText(),"Wishlist","no goal is not a shortage");Check(not lp.checkMissing:IsShown())
+    Same(r.main:GetText(),"Not checked yet","nothing scanned yet")
+    -- Goals live in one small popover with explicit labels.
+    local function SetGoals(listID,entry,qty,price)
+        A.Lists.EditGoals(lp.options,listID,entry);local f=c.TwichUIAuctionListGoals;Check(f:IsShown())
+        f.qty:SetText(qty or "");f.price:SetText(price or "");Press.Must(f.done)
+    end
+    SetGoals(pr.id,L.Items(pr.id)[1],"20");A.Render()
+    Same(L.Items(pr.id)[1].qty,20);r=lp.list.rows[1];Same(r.need:GetText(),"Need 12","20 wanted, 8 in bags");Same(r.detail:GetText(),"8 in bags / 20 wanted")
+    Same(lp.summary:GetText(),"1 item · 1 still needed");Check(lp.checkMissing:IsShown(),"Check Missing appears once a goal exists")
+    Check(lp.checkMissing.text:GetText():find("(1)",1,true),"with a count")
+    -- Check Missing on a list with one covered and one missing item.
+    lp.selected=bis;A.Render();Check(not lp.checkMissing:IsShown(),"no goals, no Check Missing")
+    SetGoals(bis,L.Items(bis)[1],"1");SetGoals(bis,L.Items(bis)[2],"2");A.Render();Check(lp.checkMissing:IsShown())
     Same(#L.Missing(bis),1,"item 11 is covered (1 of 1), item 12 is missing");Same(L.Missing(bis)[1].item,12)
-    Press.Must(lp.searchMissing);Same(s.Count("SendSearchQuery"),1,"only the missing item is searched")
+    Same(lp.summary:GetText(),"2 items · 1 still needed")
+    Press.Must(lp.checkMissing);Same(s.Count("SendSearchQuery"),1,"only the missing item is checked")
     Same(s.calls[#s.calls].args[1].itemID,12)
+    A.Render();Check(lp.status:GetText():find("Checking",1,true),"progress is shown in place")
     s.items={{auctionID=7,itemKey={itemID=12},quantity=1,buyoutAmount=700,containsOwnerItem=false,containsAccountItem=false}}
     Q.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=12});A.Render()
     Same(s.Count("SendSearchQuery"),1,"the queue ends after the last missing item");Check(lp.queue==nil)
     local quote=L.Quote("12:0");Check(quote and quote.unit,"live quote recorded");Same(L.Status("12:0",nil,c.GetTime(),os.time(),Q.epoch).state,"live")
     Same(s.Count("PlaceBid")+s.Count("StartCommoditiesPurchase"),0,"nothing is ever bought")
-    -- Target price highlight on a gear item with no quantity.
-    L.SetPrice(bis,"12:0",quote.unit+100);A.Render()
-    local gear;for _,rw in ipairs(lp.list.rows) do if rw.data and rw.data.item==12 then gear=rw end end
-    Check(gear.atTarget,"live quote at or below the target is highlighted");Check(gear.selected,"row is marked")
-    L.SetPrice(bis,"12:0",quote.unit-1);A.Render();Check(not gear.atTarget)
-    -- Search All queues every item one at a time through the same read layer.
+    -- Max price: a live quote at or below it is highlighted.
+    local gear;local function Gear() for _,rw in ipairs(lp.list.rows) do if rw.data and rw.data.item==12 then gear=rw end end end
+    SetGoals(bis,L.Items(bis)[2],"2",tostring(quote.unit+100).."c");A.Render();Gear()
+    Check(gear.atTarget,"live quote at or below the max is highlighted");Check(gear.selected,"row is marked")
+    Check(gear.sub:GetText():find("within your max",1,true))
+    SetGoals(bis,L.Items(bis)[2],"2",tostring(quote.unit-1).."c");A.Render();Gear();Check(not gear.atTarget)
+    -- Check Prices queues every item one at a time through the same read layer.
     Q.snapshot=nil;lp.queue=nil
-    Press.Must(lp.searchAll);Same(s.Count("SendSearchQuery"),2,"first item of Search All")
+    Press.Must(lp.checkAll);Same(s.Count("SendSearchQuery"),2,"first item of Check Prices")
     Q.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=11});A.Render()
     Check(s.Count("SendSearchQuery")>=2)
+    -- Add Items goes to Browse with a banner naming the list and a way back.
+    Q.snapshot=nil;lp.queue=nil;A.Render()
+    Press.Must(lp.addItems);Same(A.Mode(),"browse");local bar=A.Frame().addBar;Check(bar and bar:IsShown());Check(bar.text:GetText():find("BiS Chest",1,true))
+    Press.Must(bar.back);Same(A.Mode(),"lists");Check(not bar:IsShown())
+    A.Lists.BeginAdd(bis);A.Go("sell");Check(not bar:IsShown(),"leaving Browse ends add mode")
 
     -- Reload: a new session reads the same saved lists, settings and bookmarks.
     local saved=c.TwichUIDB.workshop.view.ahLists
@@ -138,5 +154,36 @@ do
     c.TwichUIDB.workshop=c.TwichUIDB.workshop or {};c.TwichUIDB.workshop.view={advisorTracked={[5]=true}}
     Same(#L.Lists(),0);Same(c.TwichUIDB.workshop.view.ahLists,nil,"reading never writes")
     L.Create("X");Check(c.TwichUIDB.workshop.view.advisorTracked[5],"existing view data is preserved")
+end
+-- Exact roll: another roll in the bags never covers it, an unreadable link is never guessed, and its auctions open exactly.
+do
+    local c,W,s,Press,g=Setup();local A,Q,L=W.AuctionUI,W.AuctionReads,W.AuctionLists
+    g.names=g.names or {};g.names[20]="Carving Knife"
+    local roll,readable=9,true
+    c.C_Item=c.C_Item or {};c.C_Item.GetItemCount=function() return 1 end
+    c.C_Container.GetContainerItemInfo=function(bag,slot)
+        if bag~=0 then return end
+        return {itemID=20,stackCount=1,hyperlink=readable and ("item:20:0:0:0:0:0:-"..roll..":0") or nil}
+    end
+    local id=L.Create("Gear");L.Toggle(id,20,0);L.Toggle(id,20,5);L.SetQty(id,"20:0",1);L.SetQty(id,"20:5",1)
+    local any,exact=L.Items(id)[1],L.Items(id)[2]
+    local bags,ok=L.Bags(any);Same(bags,1);Same(L.Shortfall(any,bags,ok),0,"any roll is covered by any copy")
+    bags,ok=L.Bags(exact);Same(bags,0);Check(ok);Same(L.Shortfall(exact,bags,ok),1,"another roll does not cover the exact one")
+    Same(#L.Missing(id),1);Same(L.Missing(id)[1].suffix,5)
+    A.Go("lists");A.Render();local lp=A.Page("lists")
+    local rows={};for _,rw in ipairs(lp.list.rows) do if rw:IsShown() and rw.data then rows[rw.data.suffix]=rw end end
+    Same(rows[0].need:GetText(),"Enough in bags");Same(rows[5].need:GetText(),"Need 1");Check(rows[5].name:GetText():find("exact roll",1,true))
+    readable=false;A.Render()
+    Check(L.Bags(exact)==0 and select(2,L.Bags(exact))==false,"unreadable links are not verified")
+    Same(rows[5].need:GetText(),"Can't verify this exact roll in your bags");Same(#L.Missing(id),1,"unverified stays in Check Missing")
+    readable=true;roll=5;A.Render();Same(rows[5].need:GetText(),"Enough in bags","the exact roll in bags covers it");Same(#L.Missing(id),0)
+    -- View Auctions on an exact roll searches only that roll.
+    rows[5]:GetScript("OnClick")(rows[5]);Same(s.Count("SendSearchQuery"),1);Same(s.calls[#s.calls].args[1].itemSuffix,5,"exact roll, not a broader search")
+    -- Empty states, each with one action.
+    local c2,W2=Setup();local A2=W2.AuctionUI;A2.Go("lists");A2.Render();local p2=A2.Page("lists")
+    Check(p2.empty:IsShown());Same(p2.empty.title:GetText(),"Create your first list");Same(p2.empty.action.text:GetText(),"+ New List");Check(not p2.addItems:IsShown())
+    local id2=W2.AuctionLists.Create("Empty");A2.Render()
+    Same(p2.empty.title:GetText(),"Add items from Browse");Check(p2.empty:IsShown());Check(not p2.list.box:IsShown())
+    W2.AuctionLists.Toggle(id2,20,0);A2.Render();Check(not p2.empty:IsShown());Check(p2.list.box:IsShown())
 end
 print("PASSED: Auction Lists "..count.." checks (synthetic only)")
