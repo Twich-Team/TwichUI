@@ -57,6 +57,16 @@ do
     Check(row.mark.saved,"bookmark is filled once saved");Same(#p.rows,before);Check(p.liveSnapshot==snap,"search and results are untouched")
     -- toggling off and on again from the same menu
     menu:Choose(menu.list.data[1]);Check(not L.Has(pr.id,"10:0"));Check(not row.mark.saved);menu:Choose(menu.list.data[1]);Check(L.Has(pr.id,"10:0"))
+    -- The packaged art is chosen from the saved state; removing the last membership restores the unsaved art, and a
+    -- recycled row never carries one item's state to another.
+    Check(tostring(row.mark.art):find("list-bookmark-saved",1,true),"saved art when in a list")
+    menu:Choose(menu.list.data[1]);Check(tostring(row.mark.art):find("list-bookmark-unsaved",1,true),"unsaved art after removing the last membership")
+    menu:Choose(menu.list.data[1])
+    for _,rw in ipairs(p.list.rows) do if rw:IsShown() and rw.data then
+        Same(rw.mark.saved,rw.data.item==10,"only the saved item shows saved art (item "..rw.data.item..")")
+    end end
+    local other=row.data;row:fill(p.rows[1].item==10 and p.rows[2] or p.rows[1]);Check(not row.mark.saved,"recycled row shows another item's own state");row:fill(other);Check(row.mark.saved)
+    Same(row.mark:GetWidth()>26 and row.mark:GetHeight()>26,true,"hit area is larger than the art")
     A.CloseSaveMenu()
     -- A second list holding two BiS pieces (saved without any quantity).
     local bis=L.Create("BiS Chest");L.Toggle(bis,11,0);L.Toggle(bis,12,0)

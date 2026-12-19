@@ -408,10 +408,10 @@ local function MakeRow(parent)
         local limit=-286+shift-#cols*COL_W
         self.mark:SetShown(saveable)
         if saveable then
-            self.mark:ClearAllPoints();self.mark:SetPoint("RIGHT",limit-2,0)
+            self.mark:ClearAllPoints();self.mark:SetPoint("RIGHT",limit,0)
             self.mark:SetSaved(W.AuctionLists.InAny(data.item,V.SaveSuffix(data),V.SaveExact(data)))
         end
-        local nameRight=limit-(saveable and 28 or 0)
+        local nameRight=limit-(saveable and 34 or 0)
         self.name:ClearAllPoints();self.name:SetPoint("LEFT",50,0);self.name:SetPoint("RIGHT",nameRight,0)
         local title=data.info.name
         local variantSub

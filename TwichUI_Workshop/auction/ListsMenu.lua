@@ -4,41 +4,30 @@
 local R, W = TwichUI, TwichUI.Workshop
 local A, UI, L = W.AuctionUI, W.UI, W.AuctionLists
 local ROW, MAX_ROWS = 26, 8
-local GOLD = { 1.0, 0.82, 0.25 }
 local menu
 
--- Drawn from solid shapes (no font glyph or texture file): a ribbon with a
--- pointed tail. Outline = muted outer shape with a dark inner shape; saved =
--- the same shape filled gold. Always visible, so it is discoverable without hover.
-local function Shape(parent, w, color, alpha)
-    local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(w, 16); f:EnableMouse(false)
-    f.body = UI.L.Solid(f, "OVERLAY", color, alpha or 1)
-    f.body:SetPoint("TOPLEFT"); f.body:SetSize(w, 10)
-    f.tail = UI.Triangle(f, w, color)
-    f.tail:SetPoint("TOP", f, "TOP", 0, -10)
-    return f
-end
+-- The supplied artwork (media/auction/list-bookmark-*.tga, built by tools/make_auction_bookmark_art.py): both states
+-- share one canvas and padding, so switching never moves anything. The 32 px file is drawn at 26 units. The button is
+-- larger than the art, so it is easy to hit; always visible, no hover needed.
+local ART = { [false] = R.PATH .. [[media\auction\list-bookmark-unsaved-small]], [true] = R.PATH .. [[media\auction\list-bookmark-saved-small]] }
 function A.Bookmark(parent, onClick)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(22, 24)
-    b.outer = Shape(b, 11, UI.K.stone or { 0.55, 0.52, 0.48 }); b.outer:SetPoint("CENTER", 0, 0)
-    b.inner = Shape(b, 7, { 0.10, 0.08, 0.07 }); b.inner.body:SetSize(7, 8); b.inner:SetPoint("TOP", b.outer, "TOP", 0, -2)
-    b.inner.tail:ClearAllPoints(); b.inner.tail:SetPoint("TOP", b.inner, "TOP", 0, -8)
+    b:SetSize(32, 36)
+    UI.Hover(b, 6)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(26, 26); b.icon:SetPoint("CENTER", 0, 0)
     function b:SetSaved(saved)
-        self.saved = saved and true or false
-        local c = self.saved and GOLD or (UI.K.stone or { 0.55, 0.52, 0.48 })
-        self.outer.body:SetColorTexture(c[1], c[2], c[3], 1); self.outer.tail:SetColor(c, 1)
-        self.inner:SetShown(not self.saved)
+        saved = saved and true or false
+        self.saved = saved
+        self.art = ART[saved]; self.icon:SetTexture(self.art)
     end
     b:RegisterForClicks("LeftButtonUp")
     b:SetScript("OnClick", function(self) if onClick then onClick(self) end end)
-    b:SetScript("OnEnter", function(self)
+    b.TipEnter = function(self)
         if not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(self.saved and "Saved to a list" or "Save to list"); GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        GameTooltip:SetText(self.saved and "Manage lists" or "Save to list"); GameTooltip:Show()
+    end
+    b.TipLeave = function(self) R.Interact.HideTip(self) end
     b:SetSaved(false)
     return b
 end
