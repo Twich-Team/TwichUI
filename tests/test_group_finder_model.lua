@@ -117,12 +117,12 @@ print("test_group_finder_model: OK")
 do -- readable party summary comes from real listing data only
     local healerOpen = { numMembers=2, capacity=5, openings={TANK=1,HEALER=1,DAMAGER=1} }
     local mine = M.Summary(healerOpen, { HEALER=true })
-    assert(mine.short == "2/5 · Needs healer" and mine.long == "2/5 · Healer spot open" and mine.mine == "HEALER")
-    assert(M.Summary(healerOpen, { DAMAGER=true }).short == "2/5 · Needs dps" or M.Summary(healerOpen, { DAMAGER=true }).short == "2/5 · Needs DPS")
+    assert(mine.short == "Needs healer" and mine.long == "Healer spot open" and mine.count == "2/5" and mine.mine == "HEALER")
+    assert(M.Summary(healerOpen, { DAMAGER=true }).short == "Needs DPS")
     local other = M.Summary({ numMembers=3, capacity=5, openings={TANK=1,HEALER=0,DAMAGER=1} }, { HEALER=true })
-    assert(not other.mine and other.long == "3/5 · Open: Tank, DPS" and other.openText == "Open: Tank, DPS")
+    assert(not other.mine and other.short == "Open: Tank, DPS" and other.long == "No open spot for your role" and other.openText == "Open: Tank, DPS")
     local ubrs = M.Summary({ numMembers=7, capacity=10 }, { HEALER=true })
-    assert(ubrs.short == "7/10" and ubrs.long == "7/10 players" and not ubrs.openText, "no invented roles for a ten-player listing")
-    assert(M.Summary({ numMembers=5, capacity=5, openings={TANK=0,HEALER=0,DAMAGER=0} }, {}).short == "5/5 · Full")
+    assert(ubrs.count == "7/10" and ubrs.short == nil and not ubrs.openText, "no invented roles for a ten-player listing")
+    assert(M.Summary({ numMembers=5, capacity=5, openings={TANK=0,HEALER=0,DAMAGER=0} }, {}).short == "Full")
     assert(M.Summary({ capacity=5 }, {}) == nil)
 end

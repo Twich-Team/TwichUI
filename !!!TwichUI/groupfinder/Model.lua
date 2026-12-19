@@ -128,18 +128,19 @@ function M.Summary(row, myRoles)
     end
     local names = {}
     for _, o in ipairs(open) do names[#names + 1] = o.name .. (o.n > 1 and (" ×" .. o.n) or "") end
+    -- Display text deliberately carries no numeric size; capacity stays in `count` for tooltips and logic.
     local out = { count = count, mine = mine, known = known, open = open }
     if mine then
-        out.short = count .. " · Needs " .. (mine == "DAMAGER" and "DPS" or SUMMARY_NAME[mine]:lower())
-        out.long = count .. " · " .. SUMMARY_NAME[mine] .. " spot open"
+        out.short = "Needs " .. (mine == "DAMAGER" and "DPS" or SUMMARY_NAME[mine]:lower())
+        out.long = SUMMARY_NAME[mine] .. " spot open"
     elseif #open > 0 then
         local shown = { names[1], names[2] }
-        out.short = count .. " · Open: " .. table.concat(shown, ", ") .. (#names > 2 and (" +" .. (#names - 2)) or "")
-        out.long = count .. " · Open: " .. table.concat(names, ", ")
+        out.short = "Open: " .. table.concat(shown, ", ") .. (#names > 2 and (" +" .. (#names - 2)) or "")
+        out.long = myRoles and next(myRoles) and "No open spot for your role" or ("Open: " .. table.concat(names, ", "))
     elseif known then
-        out.short, out.long = count .. " · Full", count .. " · Full"
+        out.short, out.long = "Full", "Party full"
     else
-        out.short, out.long = count, count .. " players"
+        out.long = "Open roles not reported"
     end
     if #open > 0 then out.openText = "Open: " .. table.concat(names, ", ") end
     return out

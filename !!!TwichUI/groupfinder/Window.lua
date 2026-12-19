@@ -22,7 +22,16 @@ local widthExtra, viewport, layoutHost = 0, 357, nil
 local ActivitiesMenu, ListingActivitiesMenu, MoreMenu, PresetsMenu, LevelMenu
 local function L() return R.Look end
 local function CL() return R.CraftLook end
-local function Plain(v) return type(v) == "string" and v:gsub("|", "||") or v == nil and "" or tostring(v) end
+-- Game text is shown literally (pipes doubled) except Blizzard's own protected-name tokens |K...|k, which the client resolves
+-- itself when a FontString renders them. They are passed through untouched, never decoded; a token cut off by truncation is
+-- omitted so no raw fragment shows, and all other text, including the player's own wording, is kept.
+local function Plain(v)
+    if type(v) ~= "string" then return v == nil and "" or tostring(v) end
+    v = v:gsub("[\1\2]", ""):gsub("|K([^|]*)|k", "\1%1\2")
+    v = v:gsub("|[Kk][^|\1\2]*$", ""):gsub("|[Kk]", "")
+    return (v:gsub("|", "||"):gsub("\1", "|K"):gsub("\2", "|k"))
+end
+W.DisplayText = Plain
 local function Text(parent, size, serif, color)
     local t = L().Text(parent, "body")
     CL().Font(t, size, true, serif and "serif" or nil)
@@ -205,7 +214,9 @@ function W.ListingInfo(r, players)
         info.runs = found.runs
         info.mine = found.record.note
     end
-    info.text = r.listingNote or r.listingTitle
+    -- Group note = the listing's comment field; the title is separate and only a tooltip line.
+    info.text = r.listingNote
+    info.title = r.listingTitle
     return info
 end
 local function InfoLines(info, players)
@@ -214,6 +225,7 @@ local function InfoLines(info, players)
     if info.rating then lines[#lines + 1] = "Your private rating · " .. info.rating .. "/5"
     elseif info.runs then lines[#lines + 1] = "Met before · " .. info.runs .. (info.runs == 1 and " run" or " runs") .. ", not rated" end
     if info.mine then lines[#lines + 1] = "Your note · " .. info.mine end
+    if info.title then lines[#lines + 1] = "Listing title · " .. info.title end
     return lines
 end
 local function InfoSummary(info)
@@ -221,7 +233,7 @@ local function InfoSummary(info)
     if info.style then head[#head + 1] = info.style end
     if info.rating then head[#head + 1] = "My rating " .. info.rating .. "/5" end
     local out = table.concat(head, " · ")
-    if info.text then out = out ~= "" and (out .. "\n" .. info.text) or info.text end
+    if info.text then out = (out ~= "" and (out .. "\n") or "") .. "Group note: " .. info.text end
     return out ~= "" and out or nil
 end
 -- Real CheckButtons with illustrated marks. Their parent row owns the whole hit
@@ -585,8 +597,7 @@ local function Row(index)
             .. (GF.mode == "players" and r.specName and ("\nSpecialization · " .. r.specName) or "")
             .. (function() local info = W.ListingInfo(r, GF.mode == "players"); if row.badgeTip and info.rating then info.rating, info.runs = nil, nil end
                 local l = InfoLines(info); return #l > 0 and "\n" .. table.concat(l, "\n") or "" end)()
-            .. (r.listingTitle and "\n" .. r.listingTitle or "")
-            .. (r.listingNote and "\n" .. r.listingNote or "")
+            .. (r.listingNote and "\nGroup note: " .. r.listingNote or "")
             .. (row.sumTip and "\n" .. row.sumTip or "")
             .. (row.fitTip and "\n" .. row.fitTip or "")
             .. (r.recruitMatch and "\n" .. r.recruitMatch or "")
@@ -969,9 +980,9 @@ local function Details(scope, candidate)
     d.candidate = candidate
     local info = W.ListingInfo(r, players)
     d.noteText = r and InfoSummary(info)
-    d.noteFull = r and table.concat(InfoLines(info, players), "\n") .. (info.text and ("\n" .. info.text) or "")
+    d.noteFull = r and table.concat(InfoLines(info, players), "\n") .. (info.text and ("\nGroup note\n" .. info.text) or "")
     d.select:SetShown(candidate ~= nil)
-    SetText(d.title, r and (players and r.leader or r.activityName) or scope and scope.name or "Select a listing")
+    SetText(d.title, r and (players and r.leader or r.activityName) or scope and scope.name or (players and "Select a player" or "Select a group"))
     local titleSize = players and 18 or 21
     if d.titleSize ~= titleSize then CL().Font(d.title, titleSize, true, "serif"); d.titleSize = titleSize end
     d.titleArea:SetShown(r ~= nil)
@@ -1069,7 +1080,7 @@ local function Details(scope, candidate)
     d.reasonArea:SetShown(d.reason:IsShown())
     if not players and not scope and d.whisperY then
         local sum = GF.Model.Summary(r, (GF.Model.SearchRoles(GF.party, GF.Model.GetOption("myRole"))))
-        d.summary:SetShown(true); SetText(d.summary, sum and sum.long or ((r.numMembers or "?") .. " members"))
+        d.summary:SetShown(true); SetText(d.summary, sum and sum.long or "Open roles not reported")
         d.summary:SetTextColor(unpack(sum and sum.mine and GREEN or IVORY))
         local top = d.whisperY + 34
         d.reason:ClearAllPoints(); d.reasonArea:ClearAllPoints(); d.reasonArea:SetAllPoints(d.reason)
@@ -1080,6 +1091,7 @@ local function Details(scope, candidate)
         for _, slot in ipairs(d.slots) do if slot:IsShown() then last = slot end end
         local prev = last
         local vacantText = sum and sum.openText
+        if vacantText and sum.long and sum.long:find(vacantText, 1, true) then vacantText = nil end
         d.vacant:SetShown(vacantText ~= nil)
         if vacantText then
             SetText(d.vacant, vacantText); d.vacant:ClearAllPoints(); d.vacant:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 1, -5)
@@ -1276,7 +1288,7 @@ function W.Render()
     local adventure = Adventure()
     local level = adventure and adventure.Recommend.Level()
     local contextual = adventure and GF.HasContext()
-    local candidate = adventure and not GF.selected and GF.state == "ready" and not GF.queryDirty and list[1] or nil
+    local candidate = nil  -- never preview or target a listing the player has not clicked
     local scope = not (GF.selected or candidate) and ScopedDungeon(adventure, players, filters) or nil
     local compact = adventure ~= nil and #list == 0 and not scope
     if f.compact ~= compact then
@@ -1383,7 +1395,7 @@ function W.Render()
             end
             local composed, complete = row.composition:Paint(r, players)
             local sum = not players and GF.Model.Summary(r, effectiveRoles) or nil
-            local showCount = sum ~= nil
+            local showCount = sum ~= nil and sum.short ~= nil
             SetText(row.count, sum and sum.short or "")
             row.count:SetTextColor(unpack(sum and sum.mine and GREEN or MUTED))
             row.count:SetShown(showCount)
@@ -1546,7 +1558,7 @@ function W.Resize(force)
     else f.recruitNotice:SetPoint("TOPRIGHT", f.bottomRule, "BOTTOMRIGHT", -2, -2) end
     f.slider:ClearAllPoints(); f.slider:SetPoint("TOPRIGHT", -4, host and -30 or -9); f.slider:SetHeight(host and height - 38 or 337)
     local rowHeight = host and EMBEDDED_ROW_H or ROW_H
-    local activityWidth = math.floor((LIST_W + extra - 218) * .54)
+    local activityWidth = math.floor((LIST_W + extra - 218) * .48)
     local leaderX = 57 + activityWidth + 8
     PlaceAt(f.list.leader, leaderX + 8, 8)
     for i, row in ipairs(rows) do
