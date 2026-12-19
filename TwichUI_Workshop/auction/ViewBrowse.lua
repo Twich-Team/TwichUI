@@ -210,7 +210,10 @@ Detail = function(p)
     local chart=V.HistoryFor(item,variant,market,(d.polls or 0)>60)
     d.chartKind=chart.state
     d.spinner:SetShown(chart.state=="loading")
-    d.chartMsg:ClearAllPoints();d.chartMsg:SetPoint("TOPLEFT",chart.state=="loading" and 36 or 12,-34);d.chartMsg:SetPoint("RIGHT",-12,0)
+    -- One line, centred on the spinner (which is anchored to the text's left edge), so the two share a vertical middle.
+    local loading=chart.state=="loading"
+    d.chartMsg:ClearAllPoints();d.chartMsg:SetPoint("TOPLEFT",loading and 36 or 12,loading and -32 or -34);d.chartMsg:SetPoint("RIGHT",-12,0)
+    d.chartMsg:SetHeight(loading and 24 or 34);d.chartMsg:SetJustifyV(loading and "MIDDLE" or "TOP")
     if chart.state=="loading" then
         -- Re-check shortly; data that arrives later replaces this state without another click.
         d.polls=(d.polls or 0)+1
@@ -656,7 +659,7 @@ local function BuildDetail(p)
     d.chart=UI.AdvancedMarketChart(chartCard,320,180)
     d.chartLabel=A.Text(chartCard,"",11,12,-32,-12,UI.K.textDim);d.chartLabel:SetWordWrap(false)
     d.chartMsg=A.Text(chartCard,"",12,12,-34,-12,UI.K.textDim);d.chartMsg:SetWordWrap(true);d.chartMsg:SetHeight(34)
-    d.spinner=CreateFrame("Frame",nil,chartCard,"SpinnerTemplate");d.spinner:SetSize(18,18);d.spinner:SetPoint("TOPLEFT",12,-36);d.spinner:Hide()
+    d.spinner=CreateFrame("Frame",nil,chartCard,"SpinnerTemplate");d.spinner:SetSize(18,18);d.spinner:SetPoint("RIGHT",d.chartMsg,"LEFT",-6,0);d.spinner:Hide()
     d.chart:SetPoint("TOPLEFT",8,-50);d.chart:SetPoint("TOPRIGHT",-8,-50)
     d.advisor = A.Card(d.body, "Item Advisor", 112)
     d.advisor:SetPoint("TOPLEFT",4,-496);d.advisor:SetPoint("TOPRIGHT",-4,-496)
