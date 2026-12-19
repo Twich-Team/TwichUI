@@ -457,7 +457,7 @@ Lab.Step("control geometry and resize",function()
     Lab.Check("state","resize width",UIParent:GetWidth()<1100 and 1586 or 1720,math.floor(f:GetWidth()+0.5))
     Lab.Check("state","resize height",1000,math.floor(f:GetHeight()+0.5))
     Lab.Check("construct","resize remains inside viewport",true,f:GetWidth()*f:GetEffectiveScale()<=UIParent:GetWidth()*UIParent:GetEffectiveScale())
-    A.Resize(1420,880);Lab.Settle(0.2)
+    A.Resize(1354,850);Lab.Settle(0.2)
 end)
 Lab.Step("Sell price preparation without transactions",function()
     local W=R.Workshop;local Q=W.AuctionReads

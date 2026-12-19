@@ -22,6 +22,7 @@ end
 local destinations = {
     { "browse", "Browse", "diagOverview", "Browse Auctions" },
     { "shopping", "Shopping", "npc:reagent-pouch", "Shopping List" },
+    { "lists", "Lists", "npc:sealed-scroll", "Saved Lists" },
     { "sell", "Sell", "npc:gavel", "Sell Auctions" },
     { "owned", "My Auctions", "npc:leather-backpack", "My Auctions" },
     { "market", "Market", "diagOperations", "Market" },
@@ -75,7 +76,10 @@ function A.UpdateBusy()
     root.busy.text:SetText(text or "")
 end
 function A.Note(text)
-    if root then root.note:SetText((context == "auctioneer" and "TwichUI Auction House · " or "Preview · Replacement off · ") .. (text or "Transactions unavailable")) end
+    if not root then return end
+    root.note:SetText((context == "auctioneer" and "TwichUI Auction House · " or "Preview · Replacement off · ") .. (text or "Transactions unavailable"))
+    -- The footer line is gone; real messages go to chat, the idle status does not.
+    if text and not text:find("Live search available",1,true) and R.Print then R.Print(text) end
 end
 function A.Schedule()
     if not A.IsShown() or scheduled then return end
@@ -103,7 +107,14 @@ function A.Render()
         if A.UpdateReview then A.UpdateReview() end
         local fresh = W.Bridge.Freshness()
         root.marketChip.tipLines = fresh.tip
-        root.marketChip:Set(fresh.text..' · Reload…', nil, UI.K.textDim)
+        -- Compact status in the header on every page: icon, state word and the loaded data's age.
+        local age = fresh.age and fresh.age >= 0 and (fresh.age < 3600 and math.floor(fresh.age / 60) .. 'm' or fresh.age < 86400 and math.floor(fresh.age / 3600) .. 'h' or math.floor(fresh.age / 86400) .. 'd')
+        local word = fresh.state == 'ready' and 'fresh' or fresh.state == 'aging' and 'aging' or fresh.state == 'stale' and 'stale'
+            or fresh.state == 'unsupported' and 'unsupported' or fresh.state == 'unavailable' and 'not loaded' or 'age unknown'
+        local icon = fresh.state == 'ready' and 'done' or (fresh.state == 'aging' or fresh.state == 'unknown') and 'current' or 'failed'
+        if fresh.mismatch then word = 'files changed · reload'; icon = 'current' end
+        root.marketChip:Set('Market ' .. word .. (age and (' · ' .. age) or ''), icon, fresh.state == 'ready' and UI.K.text or UI.K.bronzeText)
+        root.marketChip:SetShown(true)
         if not (def and def.Render and page and page.built and not page.failed) then error("page-not-ready", 0) end
         R.Perf.Call("auction.previewRender", def.Render, page)
         A.UpdateBusy()
@@ -153,6 +164,7 @@ local function Go(key)
         end
     end
     active = key
+    if A.OnPage then A.OnPage(key) end
     root.heading:SetText(found[4])
     root.sub:SetText(key == "browse" and "Search stored observations and compare prices and market history." or
         key == "shopping" and "Gather what your existing Workshop queue and crafting plan still need." or key == "sell" and "Choose bag items, compare current listings and review a posting." or key == "owned" and "Track your active auctions, incoming payments and time remaining." or "Inspect stored market history, listing prices and observation coverage.")
@@ -189,10 +201,10 @@ function A.Resize(width, height)
     R.Perf.Call("auction.previewResize", function()
         -- FitToScreen preserves at least 0.6 scale. Bound growth so that
         -- floor cannot push an enlarged window outside a narrow viewport.
-        local maxW = math.max(1420, math.min(1920, math.floor((UIParent:GetWidth() - 48) / 0.6)))
-        local maxH = math.max(880, math.min(1200, math.floor((UIParent:GetHeight() - 48) / 0.6)))
-        root:SetSize(math.max(1420, math.min(maxW, math.floor(width + 0.5))),
-            math.max(880, math.min(maxH, math.floor(height + 0.5))))
+        local maxW = math.max(1354, math.min(1920, math.floor((UIParent:GetWidth() - 48) / 0.6)))
+        local maxH = math.max(850, math.min(1200, math.floor((UIParent:GetHeight() - 48) / 0.6)))
+        root:SetSize(math.max(1354, math.min(maxW, math.floor(width + 0.5))),
+            math.max(850, math.min(maxH, math.floor(height + 0.5))))
         R.FitToScreen(root)
         A.Schedule()
     end)
@@ -249,7 +261,7 @@ local function Build()
     UI.Init()
     local CL, F, K = R.CraftLook, R.FrameLook, UI.K
     root = CreateFrame("Frame", "TwichUIAuctionPreview", UIParent)
-    root:Hide(); root:SetSize(1420, 880); root:SetPoint("CENTER")
+    root:Hide(); root:SetSize(1354, 850); root:SetPoint("CENTER")
     root:SetFrameStrata("HIGH"); root:SetToplevel(true); root:EnableMouse(true)
     root:SetMovable(true); root:SetClampedToScreen(true)
     if root.SetDontSavePosition then root:SetDontSavePosition(true) end
@@ -259,16 +271,16 @@ local function Build()
     CL.QuietTile(root.shell, "outer", "BACKGROUND", -3):SetAllPoints(root.shell.interior)
     CL.LegacyRails(root.shell, false); root.frameArt = CL.Frame(root.shell)
     local header = CreateFrame("Frame", nil, root)
-    header:SetPoint("TOPLEFT", 10, -10); header:SetPoint("TOPRIGHT", -10, -10); header:SetHeight(56)
+    header:SetPoint("TOPLEFT", 10, -10); header:SetPoint("TOPRIGHT", -10, -10); header:SetHeight(42)
     Band(header); root.shell:Groove():Place(header, "BOTTOM", 0, 0, 0)
     header:EnableMouse(true); header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart", function() root:StartMoving() end)
     header:SetScript("OnDragStop", function() root:StopMovingOrSizing() end)
     local crest = header:CreateTexture(nil, "ARTWORK")
-    crest:SetSize(44, 44); crest:SetPoint("LEFT", 10, 0); UI.Art(crest, "npc:balance-scales", 44)
-    root.brand = UI.Text(header, 26, K.text, "serif")
+    crest:SetSize(32, 32); crest:SetPoint("LEFT", 10, 0); UI.Art(crest, "npc:balance-scales", 32)
+    root.brand = UI.Text(header, 20, K.text, "serif")
     root.brand:SetPoint("LEFT", crest, "RIGHT", 10, 0); root.brand:SetText("TwichUI")
-    root.title = UI.Text(header, 26, K.bronzeText, "serif")
+    root.title = UI.Text(header, 20, K.bronzeText, "serif")
     root.title:SetPoint("LEFT", root.brand, "RIGHT", 8, 0); root.title:SetText("Auction House")
     root.busy=CreateFrame("Frame",nil,header)
     root.busy:SetSize(240,28);root.busy:SetPoint("LEFT",root.title,"RIGHT",18,0);root.busy:EnableMouse(false)
@@ -278,52 +290,78 @@ local function Build()
     root.busy.text:SetPoint("LEFT",root.busy.spinner,"RIGHT",8,0)
     root.busy:Hide()
     root.close = F.Close(header, function() root:Hide() end)
-    root.close:SetSize(30, 30); CL.Control(root.close); root.close:SetPoint("RIGHT", -8, 0)
-    root.blizzard = UI.Button(header, "Blizzard Auction House", 220, "secondary", function()
+    root.close:SetSize(24, 24); CL.Control(root.close); root.close:SetPoint("RIGHT", -8, 0)
+    root.blizzard = UI.Button(header, "Blizzard Auction House", 190, "secondary", function()
         if context == "auctioneer" then R.AuctionHost.ToBlizzard()
         else
             root:Hide()
             R.Print("Auction House replacement is not enabled. Preview closed; Blizzard's Auction House is unchanged.")
         end
-    end, 32)
+    end, 26)
     root.blizzard:SetPoint("RIGHT", root.close, "LEFT", -10, 0)
-    root.debug=UI.Button(header,"Debug",80,"secondary",function() if A.ToggleDebug then A.ToggleDebug() end end,28)
+    root.debug=UI.Button(header,"Debug",70,"secondary",function() if A.ToggleDebug then A.ToggleDebug() end end,26)
     root.debug:SetPoint("RIGHT",root.blizzard,"LEFT",-10,0);root.debug:Hide()
     UI.TipFn(root.blizzard, "Blizzard Auction House", function()
         return context == "auctioneer" and "Return to Blizzard's Auction House during this visit."
             or "Closes only the preview. Visit an auctioneer normally to use Blizzard's window."
     end)
     local nav = CreateFrame("Frame", nil, root)
-    nav:SetPoint("TOPLEFT", 14, -78); nav:SetPoint("BOTTOMLEFT", 14, 42); nav:SetWidth(205)
+    nav:SetPoint("TOPLEFT", 10, -62); nav:SetPoint("BOTTOMLEFT", 10, 10); nav:SetWidth(150)
     UI.Panel(nav, "espresso"); root.nav = nav
     for i, d in ipairs(destinations) do
         local key = d[1]
         local b = CreateFrame("Button", nil, nav)
-        b:SetPoint("TOPLEFT", 6, -8 - (i - 1) * 56); b:SetPoint("TOPRIGHT", -6, -8 - (i - 1) * 56); b:SetHeight(48)
+        b:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 42); b:SetPoint("TOPRIGHT", -6, -6 - (i - 1) * 42); b:SetHeight(38)
         CL.NavItem(b)
-        b.art = b:CreateTexture(nil, "ARTWORK"); b.art:SetSize(30, 30); b.art:SetPoint("LEFT", 10, 0); UI.Art(b.art, d[3], 30)
-        b.text = UI.Text(b, 18, K.text, "serif"); b.text:SetPoint("LEFT", 50, 0); b.text:SetPoint("RIGHT", -8, 0); b.text:SetText(d[2])
+        b.art = b:CreateTexture(nil, "ARTWORK"); b.art:SetSize(24, 24); b.art:SetPoint("LEFT", 8, 0); UI.Art(b.art, d[3], 24)
+        b.text = UI.Text(b, 15, K.text, "serif"); b.text:SetPoint("LEFT", 38, 0); b.text:SetPoint("RIGHT", -8, 0); b.text:SetText(d[2])
         b:SetScript("OnClick", function() A.Go(key) end)
         A.nav[key] = b
     end
     local mark = nav:CreateTexture(nil, "ARTWORK")
-    mark:SetSize(154, 154); mark:SetPoint("BOTTOM", 0, 22); UI.Art(mark, "npc:balance-scales", 154); mark:SetAlpha(0.32)
-    root.heading = UI.Text(root, 32, K.text, "serif")
-    root.heading:SetPoint("TOPLEFT", 240, -80); root.heading:SetPoint("RIGHT", -24, 0)
+    mark:SetSize(100, 100); mark:SetPoint("BOTTOM", 0, 16); UI.Art(mark, "npc:balance-scales", 100); mark:SetAlpha(0.32)
+    root.heading = UI.Text(root, 24, K.text, "serif")
+    root.heading:SetPoint("TOPLEFT", 174, -62); root.heading:SetPoint("RIGHT", -24, 0)
     root.sub = UI.Text(root, 14, K.textDim)
-    root.sub:SetPoint("TOPLEFT", 241, -120); root.sub:SetPoint("RIGHT", -24, 0)
+    root.sub:SetPoint("TOPLEFT", 175, -94); root.sub:SetPoint("RIGHT", -24, 0)
+    -- Page titles were removed to give the content the vertical space; the
+    -- strings stay set (hidden) for diagnostics and tests.
+    root.heading:Hide(); root.sub:Hide()
     root.content = CreateFrame("Frame", nil, root)
-    root.content:SetPoint("TOPLEFT", 238, -152); root.content:SetPoint("BOTTOMRIGHT", -20, 44)
+    root.content:SetPoint("TOPLEFT", 172, -62); root.content:SetPoint("BOTTOMRIGHT", -20, 12)
     root.failure = UI.Text(root, 16, K.bronzeText)
     root.failure:SetPoint("TOPLEFT", root.content, "TOPLEFT", 14, -14); root.failure:SetPoint("RIGHT", root.content, "RIGHT", -14, 0)
     root.failure:SetWordWrap(true); root.failure:Hide()
     root.note = UI.Text(root, 12, K.textDim)
-    root.marketChip=UI.Chip(root,260,22)
-    root.marketChip.maxW=300
-    root.marketChip:SetPoint('BOTTOMLEFT',24,12)
-    UI.TipFn(root.marketChip,'Loaded Market server data',function() return table.concat(W.Bridge.Freshness().tip,'\n') end)
+    root.marketChip=UI.Chip(header,210,22)
+    root.marketChip.maxW=220
+    root.marketChip:SetPoint('RIGHT',root.blizzard,'LEFT',-10,0)
+    UI.TipFn(root.marketChip,'Market data',function()
+        local fresh=W.Bridge.Freshness()
+        local function Span(sec)
+            local m=math.floor(sec/60)
+            if m<2 then return 'just now' elseif m<90 then return m..' minutes ago' end
+            local h=math.floor(m/60)
+            if h<48 then return h..(h==1 and ' hour ago' or ' hours ago') end
+            local d=math.floor(h/24);return d..' days ago'
+        end
+        local lines={}
+        if fresh.state=='ready' then lines[1]='Prices are up to date.'
+        elseif fresh.state=='aging' then lines[1]='Prices are getting old.'
+        elseif fresh.state=='stale' then lines[1]='Prices are out of date.'
+        elseif fresh.state=='unsupported' then lines[1]='This Market data needs a newer TwichUI.'
+        elseif fresh.state=='unavailable' then lines[1]='No Market data is loaded.'
+        else lines[1]='Price age could not be read.' end
+        if fresh.age and fresh.age>=0 then lines[#lines+1]='Prices from '..Span(fresh.age)..'.' end
+        lines[#lines+1]='The server updates about every hour; the companion app checks every 30 minutes.'
+        if fresh.mismatch then lines[#lines+1]='Newer data was found. Click here to reload and use it.'
+        elseif fresh.state=='ready' then lines[#lines+1]='Nothing to do.'
+        elseif fresh.state=='unavailable' or fresh.state=='unsupported' then lines[#lines+1]='Run the TwichUI companion app, then click here to reload.'
+        else lines[#lines+1]='Make sure the companion app is running, then click here to reload.' end
+        return table.concat(lines,'\n')
+    end)
     root.marketChip:SetScript('OnMouseUp',function(_,button) if button=='LeftButton' then W.Bridge.RequestReload() end end)
-    root.note:SetPoint("LEFT",root.marketChip,"RIGHT",12,0); root.note:SetPoint("RIGHT", -24, 0)
+    root.note:SetPoint("BOTTOMLEFT",24,12); root.note:SetPoint("RIGHT", -24, 0); root.note:Hide()
     root.note:SetText("Standalone preview  •  Replacement off  •  Transactions unavailable")
     root:SetScript("OnEvent", function()
         local ok, err = pcall(function() StopSizing(); R.FitToScreen(root); A.Schedule() end)
@@ -361,7 +399,6 @@ function A.ShowIntegrated(id)
     initialized, lastError = nil, nil
     active = "browse" -- switching never implicitly selects/loads an external Market
     A.Note("Live search available; transaction permissions are shown per action")
-    root.debug:Show()
     -- Only our own root is positioned; foreign parent/ancestor state is never changed.
     if root:GetParent() ~= UIParent then return false end
     root:ClearAllPoints(); root:SetPoint("CENTER", UIParent, "CENTER")

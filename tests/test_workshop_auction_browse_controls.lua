@@ -7,7 +7,7 @@ local function Settle() for i=1,3000 do FlushTimers();local p=A.Page("browse");i
 c.AuctionCategories={{name="Weapons and exceptionally long native category labels",filters={{classID=2}},
  subCategories={{name="One-handed weapons",filters={{classID=2,subClassID=0}},subCategories={{name="Swords",filters={{classID=2,subClassID=7}}}}}}}}
 local calls=0
-c.C_AuctionHouse=setmetatable({GetItemKeyInfo=function() return nil end,GetItemKeyRequiredLevel=function() return nil end},{__index=function() return function() calls=calls+1;error("unexpected native request") end end})
+c.C_AuctionHouse=setmetatable({GetItemKeyInfo=function() return nil end,GetItemKeySampleLink=function() return nil end,GetItemKeyRequiredLevel=function() return nil end},{__index=function() return function() calls=calls+1;error("unexpected native request") end end})
 A.Show();Settle();local p=A.Page("browse")
 same(p.submit.text:GetText(),"Search Saved Data","saved search has an honest action label")
 same(p.filters:GetWidth(),222);same(p.categoryList.rowH,42)
@@ -74,12 +74,12 @@ same(Q.Key({itemID=10,itemSuffix=secret}),nil,"secret suffix is not collapsed to
 same(Q.Key({itemID=secret}),nil)
 same(Q.Listing({auctionID=1,itemKey={itemID=10},quantity=1,buyoutAmount=10,containsOwnerItem=secret,containsAccountItem=false}).ownershipKnown,false)
 c.issecretvalue=nil
-Press.Must(p.live);same(calls,0,"preparing a gated query never sends an automatic request")
+p.live:GetScript("OnClick")(p.live);same(calls,0,"preparing a gated query never sends an automatic request")
 local available=Q.Available;Q.Available=function() return true end
 local begin=Q.Begin;Q.Begin=function() return true end
 A.Browse.Search("");local abandoned=p.job
 assert(abandoned,"local projection is still pending")
-Press.Must(p.live)
+p.live:GetScript("OnClick")(p.live)
 same(abandoned.done,true,"switching to explicit live mode cancels the pending saved job")
 same(p.job,nil);same(D.Stats().active,0,"abandoned live-switch discovery is accounted for")
 A.Browse.Filter("quality",2);Settle()

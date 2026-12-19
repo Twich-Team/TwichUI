@@ -54,6 +54,7 @@ modules only; no new framework, dependency or separate addon is required.
 | Workshop `auction/Session.lua` | Page selection, shared item identity, filter/view state, subscriptions; reads live snapshots and existing Workshop services |
 | Workshop `auction/Window.lua` | One root, shared header/sidebar/footer, page construction and layout; five page modules build lazily |
 | Workshop `auction/ViewBrowse.lua`, `ViewShopping.lua`, `ViewSell.lua`, `ViewOwned.lua`, `ViewMarket.lua` | Presentation adapters. No SavedVariables decoding, optimizer, direct request loop or transaction callback hidden in a row renderer |
+| Workshop `auction/ListsData.lua`, `ListsMenu.lua`, `ViewLists.lua` | Saved item lists (`TwichUIDB.workshop.view.ahLists`: item ID + suffix identities, optional target quantity and unit price; no auction IDs, names or prices). Bags-only counts. Quotes are session-only and recorded by the read layer's `Finish` hook; only a fresh snapshot is shown as live. Searches reuse `W.AuctionReads.Search` one item at a time and never buy |
 | Existing `Style.lua` / a narrow extracted chart helper | Common cards, tables, coins, dropdowns, tooltips, chart presentation. Workshop continues to work without loading `TwichUI_Settings` |
 
 Core transport extraction happens only when needed by the corresponding

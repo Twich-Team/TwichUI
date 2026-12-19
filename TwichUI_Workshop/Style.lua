@@ -397,7 +397,7 @@ end
 -- A scrolling list that makes only the rows it can show. The caller places list.box. minH is the height assumed until the game has
 -- laid the list out (and in the tests, which have no layout); afterwards the real height decides how many rows exist.
 ---------------------------------------------------------------------------
-function UI.List(parent, rowH, make, minH, surface)
+function UI.List(parent, rowH, make, minH, surface, slim)
     local box = CreateFrame("Frame", nil, parent)
     if surface ~= false then UI.Panel(box, surface or "canvas") end
     local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
@@ -409,7 +409,7 @@ function UI.List(parent, rowH, make, minH, surface)
         bar:SetPoint("TOPLEFT", sf, "TOPRIGHT", 3, -16)
         bar:SetPoint("BOTTOMLEFT", sf, "BOTTOMRIGHT", 3, 16)
     end
-    local fit = CL.ScrollRail(sf)
+    local fit = CL.ScrollRail(sf, nil, nil, slim and "slim" or nil)
     local content = CreateFrame("Frame", nil, sf)
     content:SetSize(math.max(1, (sf:GetWidth() or 0)), 1)
     sf:SetScrollChild(content)
