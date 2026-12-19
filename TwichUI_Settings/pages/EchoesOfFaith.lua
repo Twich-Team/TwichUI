@@ -51,6 +51,9 @@ K.Page({
         K.Under(K.Checkbox(Setting("nativeDisplay", "Show beside the player portrait"),
             "Shows the spell icon with the game's countdown and charge count while your Prayer of Mending is confirmed. Scale and opacity below apply to it too."), main, On)
 
+        K.Under(K.Checkbox(Setting("slotDisplay", "Use the game's native aura slots (experimental)"),
+            "Replaces the portrait display above with the game's own aura containers for you and your party. The game draws the icon, countdown and charges itself, so it can keep working in combat. /tui eof slots reports what it can."), main, On)
+
         K.Header("Tracker", "A plain panel for checking the tracking. Use Unlock to move it, then drag.")
         K.Under(K.Dropdown(Setting("visibility", "Show"), function() return C.CHOICES.visibility end,
             "Always, only in combat, or only out of combat. The simulated preview always shows."), main, On)

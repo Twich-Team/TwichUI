@@ -1,0 +1,167 @@
+-- TwichUI: Echoes of Faith, native aura slots (prototype)
+-- The game's own AuraContainer ("CustomAuraContainerTemplate", Blizzard_AuraContainer) draws auras on the game's side, so
+-- it keeps working while aura data is hidden from Lua. One container per group unit (you and party1-4) watches that unit
+-- for YOUR helpful aura ("HELPFUL|PLAYER") whose spell ID is Prayer of Mending. The game documents that filtering helpful
+-- auras on group members by spell ID is permitted even in combat. Each container has one aura slot whose button we dress
+-- with an icon, a native Cooldown, a native count and the unit's name; the game shows, hides and fills it. Lua never reads
+-- the aura, so nothing here can be stale or guessed: no aura, no icon.
+--
+-- Written against Blizzard's documented AuraContainer API (Blizzard_AuraContainer in the game's UI source). No third-party
+-- addon code is used or copied.
+--
+-- Limits we know of: the slot's own state is mostly hidden from us (that is the point), so what it shows is verified by
+-- eye and by `/tui eof slots`, which reports what it can read. Frames are built out of combat only. Raid units are not
+-- covered yet (party and you only). Opt-in: setting "slotDisplay" (replaces the scanner display while on).
+
+local R = TwichUI
+local E, S, C, T = R.Echoes, R.EchoesSpell, R.EchoesConfig, R.EchoesTracker
+local X = {}
+R.EchoesSlots = X
+
+local Plain = S.Plain
+local UNITS = { "player", "party1", "party2", "party3", "party4" }
+local SIZE = 30
+local holder, evf
+local slots = {}          -- unit -> { container, slot, label }
+local running = false
+X.log = {}                -- brief ring of what the slots reported: { t, event, combat, shown = {unit = state} }
+X.status = "off"          -- off | waiting (frames not built yet) | ready | unsupported
+X.why = nil
+
+local function Anchor()
+    local portrait
+    local CP = R.ClassPortraitDisplay
+    if CP and CP.Find then local _, p = CP.Find(); portrait = p end
+    portrait = portrait or _G.PlayerFrame or UIParent
+    holder:SetScale(C.Get("scale") / 100)
+    holder:SetAlpha(C.Get("opacity") / 100)
+    holder:ClearAllPoints()
+    holder:SetPoint("CENTER", portrait, "BOTTOMRIGHT", -2, 2)
+end
+
+local function NameOf(unit)
+    local ok, n = pcall(UnitName, unit)
+    return (ok and Plain(n) and type(n) == "string") and n or ""
+end
+
+local function Build(unit)
+    local container = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+    container:SetSize(1, 1)
+    container:SetPoint("CENTER", holder, "CENTER")
+    container:SetUnit(unit)
+    container:SetEnabled(true)
+    local entry = { container = container }
+    local function Init(button)
+        button:SetSize(SIZE, SIZE)
+        local icon = button:CreateTexture(nil, "ARTWORK")
+        icon:SetAllPoints(button)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        button:SetIcon(icon)
+        local cd = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+        cd:SetAllPoints(button)
+        cd:SetDrawEdge(false)
+        button:SetDurationCooldown(cd)
+        local count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+        count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -1)
+        button:SetApplicationCount(count, { minDisplayCount = 1 })
+        local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        label:SetPoint("TOP", button, "BOTTOM", 0, -1)
+        label:SetText(NameOf(unit))
+        entry.label = label
+    end
+    entry.slot = container:AddAuraSlot("prayer", "HELPFUL|PLAYER", {
+        initializeFrame = Init,
+        candidateFilters = { includeSpellIDs = S.IDS },
+    })
+    entry.slot:SetPoint("CENTER", holder, "CENTER")
+    return entry
+end
+
+local function Shown(entry)
+    if not (entry and entry.slot) then return "none" end
+    local ok, v = pcall(entry.slot.IsShown, entry.slot)
+    if not ok then return "refused" end
+    if not Plain(v) then return "secret" end
+    return v and "shown" or "hidden"
+end
+
+local function Record(event)
+    local row = { t = GetTime(), event = event, combat = InCombatLockdown and InCombatLockdown() or false, shown = {} }
+    for _, unit in ipairs(UNITS) do row.shown[unit] = Shown(slots[unit]) end
+    X.log[#X.log + 1] = row
+    if #X.log > 20 then table.remove(X.log, 1) end
+end
+
+local function BuildAll()
+    if InCombatLockdown and InCombatLockdown() then X.status = "waiting"; return end
+    holder = holder or CreateFrame("Frame", "TwichUIEchoesSlots", UIParent)
+    holder:SetSize(SIZE, SIZE)
+    holder:SetFrameStrata("MEDIUM")
+    holder:EnableMouse(false)
+    Anchor()
+    holder:Show()
+    for _, unit in ipairs(UNITS) do
+        if not slots[unit] then
+            local ok, entry = pcall(Build, unit)
+            if ok then slots[unit] = entry
+            else X.status, X.why = "unsupported", tostring(entry); return end
+        elseif slots[unit].label then
+            pcall(slots[unit].label.SetText, slots[unit].label, NameOf(unit))
+        end
+    end
+    X.status, X.why = "ready", nil
+end
+
+function X.Refresh()
+    local want = E.Enabled() and E.Available() and C.Get("slotDisplay") == true
+    if want == running then
+        if want and X.status ~= "ready" then BuildAll() elseif want and holder and not (InCombatLockdown and InCombatLockdown()) then Anchor() end
+        return
+    end
+    running = want
+    if want then
+        if not evf then
+            evf = CreateFrame("Frame")
+            evf:SetScript("OnEvent", function(_, event, unit)
+                local ok, err = pcall(function()
+                    if event == "UNIT_AURA" and not (type(unit) == "string" and (unit == "player" or unit:find("^party%d$"))) then return end
+                    if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then BuildAll() end
+                    Record(event)
+                end)
+                if not ok then R.Fault("echoes of faith slots", err) end
+            end)
+        end
+        for _, e in ipairs({ "UNIT_AURA", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+            pcall(evf.RegisterEvent, evf, e)
+        end
+        BuildAll()
+    else
+        if evf then evf:UnregisterAllEvents() end
+        if holder then holder:Hide() end   -- the containers go with it; frames are kept for reuse
+        X.status = "off"
+    end
+end
+
+C.Subscribe(function() X.Refresh() end)
+
+function X.Diagnostics()
+    local d = { running = running, status = X.status, why = X.why, units = {}, log = X.log }
+    for _, unit in ipairs(UNITS) do d.units[unit] = Shown(slots[unit]) end
+    return d
+end
+
+function X.PrintDiagnostics(withLog)
+    local d = X.Diagnostics()
+    R.Print("Echoes slots: %s%s, running %s.", tostring(d.status), d.why and (" (" .. d.why .. ")") or "", tostring(d.running))
+    for _, unit in ipairs(UNITS) do R.Print("  %s: slot %s", unit, tostring(d.units[unit])) end
+    if withLog then
+        for _, row in ipairs(d.log) do
+            local parts = {}
+            for _, unit in ipairs(UNITS) do parts[#parts + 1] = unit:gsub("party", "p") .. "=" .. tostring(row.shown[unit]) end
+            R.Print("  %.1f %s %s %s", row.t, row.event, row.combat and "COMBAT" or "calm", table.concat(parts, " "))
+        end
+    end
+end
+
+R:OnInit(function() X.Refresh() end)
+if R.Profiles and R.Profiles.OnChange then R.Profiles.OnChange(function() X.Refresh() end) end

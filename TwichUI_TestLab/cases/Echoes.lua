@@ -34,3 +34,13 @@ TL.Case{ id = "echoes.native.layout", cat = "echoes", class = "readonly", budget
     t:Check(f and f:IsShown() and true or false, "mock preview shows beside the portrait")
     if not wasOn then N.Preview(false) end
 end }
+
+TL.Case{ id = "echoes.slots.facts", cat = "echoes", class = "readonly", budget = 3, run = function(t)
+    local X = R.EchoesSlots
+    if not X then t:Note("Echoes of Faith slots are not loaded."); t:Check(true, "read"); return end
+    local d = X.Diagnostics()
+    t:Fact("echoes.slots.status", tostring(d.status) .. (d.why and (" (" .. d.why .. ")") or ""))
+    for unit, state in pairs(d.units) do t:Fact("echoes.slots." .. unit, tostring(state)) end
+    t:Fact("echoes.slots.auraContainerTemplate", tostring(_G.CustomAuraContainerTemplate ~= nil or C_AuraContainerUtil ~= nil))
+    t:Check(true, "read")
+end }

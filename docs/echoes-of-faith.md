@@ -184,3 +184,16 @@ Owner steps (solo): enable Echoes of Faith + the portrait display, then `/tui eo
 icon, countdown and a count by the portrait. 2) Enter combat (dummy), recast on yourself: still shown? 3) Take a hit: count
 drops? 4) Let it expire: icon disappears. 5) With an ally, cast on them and let it bounce; note whether it follows or shows
 `?`. Paste `/tui eof native` output from steps 1 and 2.
+
+## Native aura slots (prototype, `echoes/Slots.lua`)
+
+Setting `slotDisplay` ("Use the game's native aura slots", experimental, replaces the scanner display while on).
+One game-side `AuraContainer` (`CustomAuraContainerTemplate`) per unit (you, party1-4), each with one slot filtered
+`HELPFUL|PLAYER` and `includeSpellIDs` = our candidate IDs. Blizzard's container code documents that spell-ID filtering of
+helpful auras on group members is allowed in combat, and the game draws the icon, Cooldown and count itself, so Lua never
+reads the aura. Written from Blizzard's documented API only (no third-party addon code). Built out of combat only; raid
+units are not covered yet. `/tui eof slots [log]` reports each slot's state (`shown`, `hidden`, `secret`, `refused`) and a
+short log recorded on aura events, with the combat flag.
+
+Owner steps: enable slotDisplay, then (a) cast on yourself after combat starts, (b) recast, (c) let it bounce to a party
+member. For each, say what the portrait icon showed (icon, countdown, count, name under it) and paste `/tui eof slots log`.

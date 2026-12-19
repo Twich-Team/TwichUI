@@ -449,6 +449,7 @@ echoes\Simulate.lua
 echoes\Tracker.lua
 echoes\Display.lua
 echoes\Native.lua
+echoes\Slots.lua
 
 # Return the Favor: a short list of the players who just buffed you; click one to buff them back (off until turned on).
 # Config.lua stores, Spells.lua knows the buffs (pure), Watch.lua reads your auras, List.lua draws the secure rows,

@@ -207,7 +207,7 @@ local EVENTS = { "UNIT_AURA", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "P
     "ADDON_RESTRICTION_STATE_CHANGED" }
 
 function N.Refresh()
-    local want = E.Enabled() and E.Available() and C.Get("nativeDisplay") == true
+    local want = E.Enabled() and E.Available() and C.Get("nativeDisplay") == true and C.Get("slotDisplay") ~= true
     if want == running then if want and frame then Anchor() end return end
     running = want
     if want then

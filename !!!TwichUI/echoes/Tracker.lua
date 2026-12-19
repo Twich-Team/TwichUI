@@ -368,6 +368,7 @@ end
 
 function T.Refresh()
     if R.EchoesNative then R.EchoesNative.Refresh() end
+    if R.EchoesSlots then R.EchoesSlots.Refresh() end
     local want = E.Enabled() and E.Available()
     if want == running then
         if want then SyncTicker() end
