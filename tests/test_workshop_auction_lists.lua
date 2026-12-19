@@ -120,7 +120,10 @@ do
         f.qty:SetText(qty or "");f.price:SetText(price or "");Press.Must(f.done)
     end
     -- Mixed list: grouped, with an accurate summary.
-    lp.selected=bis;A.Render();Same(Groups(),"Watching");Same(lp.summary:GetText(),"2 items")
+    lp.selected=bis;A.Render();Check(lp.queue,"opening a list starts refreshing its prices")
+    for _=1,6 do if not lp.queue then break end s.browse={};Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render() end
+    Check(lp.queue==nil,"the automatic refresh finishes");lp.autoDone[bis]=true
+    Same(Groups(),"Watching");Same(lp.summary:GetText(),"2 items")
     SetQty(Row(11),"1");SetQty(Row(12),"2");A.Render()
     Same(Groups(),"To restock,Stocked");Same(lp.summary:GetText(),"2 items · 1 to restock")
     Same(#L.Missing(bis),1,"item 11 is covered (1 of 1), item 12 is missing");Same(L.Missing(bis)[1].item,12)
@@ -189,6 +192,7 @@ do
     Same(rows[5].need:GetText(),"can't verify exact roll");Same(#L.Missing(id),1,"unverified stays to-restock")
     readable=true;roll=5;A.Render();Rows();Same(rows[5].need:GetText(),"Stocked","the exact roll in bags covers it");Same(#L.Missing(id),0)
     -- Quick Buy on an exact roll never falls back to a different roll.
+    for _=1,8 do if not lp.queue and Q.Pending()==0 then break end s.browse={};Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render() end
     local b0,s0=s.Count("SendBrowseQuery"),s.Count("SendSearchQuery")
     Press.Must(rows[5].buy);Same(s.Count("SendBrowseQuery"),b0);Same(s.Count("SendSearchQuery"),s0,"no key for this roll: explained, not broadened")
     L.keys["20:5"]={itemID=20,itemLevel=7,itemSuffix=5,battlePetSpeciesID=0}

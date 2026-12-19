@@ -658,6 +658,12 @@ local function Render(p)
     p.summary:SetText(list and summary or "")
     -- Toolbar: Refresh prices and one shared freshness line.
     p.refresh:SetShown(show); p.status:SetShown(show)
+    -- Opening a list starts a price refresh at once (once per list per visit, and only at an auctioneer).
+    p.autoDone = p.autoDone or {}
+    if show and live and p.queue == nil and not p.autoDone[list.id] then
+        p.autoDone[list.id] = true
+        Queue(p, items)
+    end
     p.refresh:SetEnabled(show and live and p.queue == nil)
     if p.queue then
         local done = math.max(0, (p.searched or 0) - (W.AuctionReads.Pending() > 0 and 1 or 0))
@@ -685,7 +691,7 @@ local function Render(p)
     end
 end
 local function Release(p)
-    p.queue = nil; p.naming = nil; p.newIcon = nil
+    p.queue = nil; p.naming = nil; p.newIcon = nil; p.autoDone = nil
     if p.events then p.events:UnregisterAllEvents() end
     if p.nameDialog then p.nameDialog:Hide() end
     if A.CloseSaveMenu then A.CloseSaveMenu() end
