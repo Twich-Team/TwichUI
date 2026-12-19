@@ -39,8 +39,8 @@ K.Page({
         })
         for _, entry in ipairs(rows or {}) do resettable[#resettable + 1] = entry end
 
-        K.Slider(Setting("Padding", NUMBER, "Padding", "trackerPadding"), 0, 24,
-            "Extra space between the tracker's contents and the edge of its frame, in pixels. Applies to the layout-designed tracker.")
+        K.Slider(Setting("Padding", NUMBER, "Padding", "trackerPadding"), 0, 32,
+            "Space between the tracker's contents and the edge of its frame, in pixels. 0 puts the frame right against the contents. Applies to the layout-designed tracker.")
 
         Header("Text", "The font, size and color of the tracker's text. Fonts come from LibSharedMedia, so TwichUI's, EllesmereUI's and any other addon's fonts are listed. The game's frame keeps its own look until you change something.")
         K.Dropdown(Setting("Font", STRING, "Font", "trackerFont"), function()
