@@ -700,6 +700,9 @@ local function BuildView(page)
         return sec
     end
     view.sectionsById = byId
+    -- An opt-in hosted inspector owns its visible controls. Kit rows still
+    -- describe search/reset/defaults, without allocating a duplicate card tree.
+    if not page.def.hostedControls then
     for _, row in ipairs(page.rows) do
         if row.kind == "header" then
             Section(row)
@@ -718,6 +721,7 @@ local function BuildView(page)
             v.section = sec
             view.rows[row.id] = v
         end
+    end
     end
 
     if view.qol then frame:HookScript("OnHide", function() view.cardRenderer.Hide(view) end) end
@@ -1188,6 +1192,24 @@ function UI.Navigate(key, rowId)
         if not ok then R.Fault("settings page " .. page.key, err) end
     end
     Layout(view)
+    local hostedRevealed = false
+    if row and page.def.hostedControls and type(page.def.revealSetting) == "function" then
+        local ok, target = pcall(page.def.revealSetting, row.id)
+        if not ok then R.Fault("settings inspector " .. page.key, target)
+        else
+            hostedRevealed = target ~= nil and target ~= false
+            if hostedRevealed and (type(target) == "table" or type(target) == "userdata") then
+                -- Search reveals the actual hosted control, including a narrow
+                -- editor's inspector below its canvas. Ordinary selection does
+                -- not use this path and therefore keeps the canvas in place.
+                Layout(view)
+                UI.RevealFrame(target)
+                C_Timer.After(0, function()
+                    if state.page == page.key and not state.searching then UI.RevealFrame(target) end
+                end)
+            end
+        end
+    end
     -- Quick access learns from a visit the player made: not the window returning to its last page, not the same feature
     -- again (a tab of it, a row on it), and only for a feature (Home and the configuration pages are not offered).
     if QA and visitKind ~= "restore" then
@@ -1210,7 +1232,7 @@ function UI.Navigate(key, rowId)
             view.fade:Set(1)
         end
     end
-    if row then
+    if row and not hostedRevealed then
         local v = view.rows[row.id]
         local y
         if v and v.y then

@@ -1,130 +1,147 @@
--- Auraweave's static skin, shared by native initialization and simulated Studio rows.
--- This module knows config only. No aura data, callbacks, geometry reads or instance registry.
--- Native callers must discard returned regions after binding; Apply is preview-only thereafter.
+-- Shared native-initializer / Studio skin. Geometry comes exclusively from config.
+-- Native callers discard all regions after binding; later Apply is preview-only.
 local R = TwichUI
-local A = {}
+local M = assert(R.AuraweaveMedia, "Auraweave Media must load before Appearance")
+local A = { MEDIA = M.MEDIA }
 R.AuraweaveAppearance = A
-A.MEDIA = R.PATH .. [[media\auraweave\]]
-
-local FILLS = {
-    living = [[fill\living_ink.tga]], minimal = [[fill\minimal.tga]],
-    shadow = [[fill\shadow_ink.tga]], holy = [[fill\holy_ink.tga]],
-    fire = [[fill\fire_ink.tga]], nature = [[fill\nature_ink.tga]],
-    frost = [[fill\frost_ink.tga]], arcane = [[fill\arcane_ink.tga]],
-    physical = [[fill\physical_ink.tga]],
-}
-local TRACKS = {
-    charcoal = [[track\charcoal.tga]], graphite = [[track\graphite.tga]],
-    warm_leather = [[track\warm_leather.tga]], brushed_metal = [[track\brushed_metal.tga]],
-}
--- Authored artistic choices, never derived from spell identity or protected data.
-local PALETTES = {
-    shadow = {179/255,102/255,232/255}, holy = {228/255,196/255,130/255},
-    fire = {234/255,160/255,71/255}, nature = {114/255,200/255,84/255},
-    frost = {121/255,205/255,235/255}, arcane = {155/255,140/255,235/255},
-    physical = {200/255,148/255,120/255}, neutral = {0.91,0.875,0.816},
-}
+local TEXT_KEYS = {"name","time","stacks"}
+local PREFIX = {name="name",time="duration",stacks="stacks"}
+local ALIGN = {left="LEFT",center="CENTER",right="RIGHT"}
+local OUTLINE = {none="",outline="OUTLINE",thick="THICKOUTLINE"}
 local function Number(value, default, low, high)
     if type(value) ~= "number" or value ~= value then value = default end
     return math.max(low, math.min(high, value))
 end
-local function Zone(x, y, w, h, shown)
-    return {x=x, y=y, w=w, h=h, shown=shown}
+local function TextSetting(s, key, suffix, default)
+    local prefix = PREFIX[key]
+    local value
+    if s[prefix .. "Style"] then value = s[prefix .. suffix]
+    elseif suffix == "FontAlign" and key ~= "name" then return "right"
+    else value = s[suffix:sub(1,1):lower() .. suffix:sub(2)] end
+    if value == nil then return default end
+    return value
 end
-
+local function Zone(x, y, w, h, shown) return {x=x,y=y,w=w,h=h,shown=shown} end
 function A.Style(scope) return R.AuraweaveConfig.Snapshot(scope) end
 
--- Pure configuration inputs, suitable for Studio's hit targets. No native object readback.
 function A.Layout(width, style)
     local s = style or {}
-    local w = Number(width, 240, 100, 700)
-    local h = Number(s.height, 18, 14, 32)
-    local hasIcon = s.icon ~= false
-    local iconSize, iconGap = hasIcon and h or 0, hasIcon and 2 or 0
+    local w, h = Number(width,240,100,700), Number(s.height,18,14,48)
+    local nameOn, timeOn, stacksOn = s.name ~= false, s.duration ~= false, s.stacks ~= false
+    local count = (nameOn and 1 or 0) + (timeOn and 1 or 0) + (stacksOn and 1 or 0)
+    local pad, gap = 4, 3
+    -- Reserve readable slots even with a 48px icon requested on a 100px row.
+    -- Size limits describe effective geometry; they never change saved preferences.
+    local minimumBar = math.max(44, 2*pad + (nameOn and 12 or 0) + (timeOn and 23 or 0)
+        + (stacksOn and 12 or 0) + math.max(0,count-1)*gap)
+    local iconGap = s.icon ~= false and Number(s.iconGap,2,0,16) or 0
+    local requestedIcon = Number(s.iconSize,0,0,48)
+    local iconSize = s.icon ~= false and math.min(requestedIcon == 0 and h or requestedIcon,h,w-iconGap-minimumBar) or 0
     local right = s.iconSide == "right"
-    local bx = hasIcon and not right and (iconSize+iconGap) or 0
+    local bx = iconSize > 0 and not right and iconSize+iconGap or 0
     local bw = w-iconSize-iconGap
-    -- A 14px row cannot fit an 18px font. Narrow layouts also need non-overlapping
-    -- duration/stack slots and at least a small name zone. Longer names truncate.
-    local size = math.min(Number(s.fontSize,11,8,18), h-4)
-    local slots = (s.duration ~= false and 3.8 or 0) + (s.stacks ~= false and 2 or 0)
-    if slots > 0 then size = math.min(size, math.max(8, math.floor((bw-24)/slots))) end
-    local tw = s.duration ~= false and math.ceil(size*3.8) or 0
-    local sw = s.stacks ~= false and math.ceil(size*2) or 0
-    local pad, gap, cursor = 4, 3, bw-4
-    local timeX = cursor-tw
-    if tw > 0 then cursor=timeX-gap end
-    local stacksX = cursor-sw
-    if sw > 0 then cursor=stacksX-gap end
+    local sizes = {}
+    for _,key in ipairs(TEXT_KEYS) do
+        sizes[key] = math.min(Number(TextSetting(s,key,"FontSize",11),11,6,32),h-4)
+    end
+    local inner = bw-2*pad
+    local nameFloor = nameOn and math.min(60,math.max(12,inner*.30)) or 0
+    local sideBudget = inner-nameFloor-math.max(0,count-1)*gap
+    local sideMinimum = (timeOn and 23 or 0) + (stacksOn and 12 or 0)
+    local extra = (timeOn and (sizes.time-6)*3.8 or 0) + (stacksOn and (sizes.stacks-6)*2 or 0)
+    local ratio = extra > 0 and math.min(1,math.max(0,sideBudget-sideMinimum)/extra) or 1
+    if timeOn then sizes.time = math.floor(6+(sizes.time-6)*ratio) end
+    if stacksOn then sizes.stacks = math.floor(6+(sizes.stacks-6)*ratio) end
+    local tw, sw = timeOn and math.ceil(sizes.time*3.8) or 0, stacksOn and math.ceil(sizes.stacks*2) or 0
+    local cursor = bw-pad
+    local tx = cursor-tw
+    if timeOn then cursor=tx-gap end
+    local sx = cursor-sw
+    if stacksOn then cursor=sx-gap end
     local nw = math.max(1,cursor-pad)
+    -- A short name slot gets a smaller face rather than overlapping another region.
+    if nameOn then sizes.name = math.min(sizes.name,math.max(6,math.floor(nw/1.5))) end
     local zones = {
-        icon=Zone(right and w-iconSize or 0,0,iconSize,h,hasIcon),
-        name=Zone(bx+pad,0,nw,h,s.name ~= false),
-        time=Zone(bx+timeX,0,tw,h,tw>0),
-        stacks=Zone(bx+stacksX,0,sw,h,sw>0),
-        fill=Zone(bx,0,bw,h,true), track=Zone(bx,0,bw,h,true),
+        icon=Zone(right and w-iconSize or 0,math.floor((h-iconSize)/2),iconSize,iconSize,s.icon ~= false),
+        name=Zone(bx+pad,0,nw,h,nameOn), time=Zone(bx+tx,0,tw,h,timeOn),
+        stacks=Zone(bx+sx,0,sw,h,stacksOn), fill=Zone(bx,0,bw,h,true),
+        track=Zone(bx,0,bw,h,true), border=Zone(bx,0,bw,h,s.border == true),
     }
-    return {width=w,height=h,barX=bx,barWidth=bw,fontSize=size,zones=zones}
+    return {width=w,height=h,barX=bx,barWidth=bw,fontSize=sizes.name,fontSizes=sizes,zones=zones}
 end
 
-function A.Resolve(style, polarity)
+function A.Resolve(style, polarity, context)
     local s = style or {}
-    local palette = s.palette
-    if not PALETTES[palette] then palette=polarity == "helpful" and "holy" or "shadow" end
-    local rgb = PALETTES[palette]
+    local fill, fillState, fillKey = M.Fill(s.fillTexture,s,polarity,context)
+    local track, trackState = M.Track(s.track)
+    local r,g,b,a = M.Palette(s,polarity)
+    local br,bg,bb,ba = M.Color(s.backgroundColor,"FFFFFFFF")
     local brightness = Number(s.brightness,65,20,100)/100
-    local fill = s.preset == "minimal" and FILLS.minimal
-        or (s.palette ~= "group" and FILLS[s.palette]) or FILLS.living
     return {
-        fill=A.MEDIA..fill, track=A.MEDIA..(TRACKS[s.track] or TRACKS.charcoal),
-        r=rgb[1]*brightness, g=rgb[2]*brightness, b=rgb[3]*brightness,
-        opacity=Number(s.opacity,100,20,100)/100,
+        fill=fill,fillState=fillState,fillKey=fillKey,track=track,trackState=trackState,
+        r=r*brightness,g=g*brightness,b=b*brightness,fillAlpha=a*Number(s.fillOpacity,100,0,100)/100,
+        backgroundR=br,backgroundG=bg,backgroundB=bb,backgroundAlpha=ba,
+        opacity=Number(s.opacity,100,0,100)/100,
         backgroundOpacity=Number(s.backgroundOpacity,35,0,100)/100,
-        border=s.border == true,
-        motion="static", -- Every native motion selection uses the verified static path.
+        border=s.border == true,reverse=s.fillDirection == "reverse",
+        -- Decorative binding is exclusively Motion.BindNative, after this skin.
+        motion="static",
     }
 end
 
+-- Also useful to a visual font sample. No native text or layout is consulted.
+function A.TextStyle(style, key)
+    local s = style or {}
+    key = PREFIX[key] and key or (key == "duration" and "time" or "name")
+    local face,state,fallback = M.Font(TextSetting(s,key,"FontFamily","readable"))
+    local r,g,b,a = M.Color(TextSetting(s,key,"FontColor","FFF5F0E0"),"FFF5F0E0")
+    local sr,sg,sb,sa = M.Color(TextSetting(s,key,"FontShadowColor","DD000000"),"DD000000")
+    return {face=face,fontState=state,fallback=fallback,
+        size=Number(TextSetting(s,key,"FontSize",11),11,6,32),
+        outline=OUTLINE[TextSetting(s,key,"FontOutline","outline")] or "OUTLINE",
+        align=ALIGN[TextSetting(s,key,"FontAlign",key == "name" and "left" or "right")] or "LEFT",
+        r=r,g=g,b=b,a=a,shadow=TextSetting(s,key,"FontShadow",true),sr=sr,sg=sg,sb=sb,sa=sa}
+end
 local function Place(region, parent, zone)
     region:ClearAllPoints()
     region:SetPoint("TOPLEFT",parent,"TOPLEFT",zone.x,-zone.y)
-    region:SetSize(math.max(1,zone.w),zone.h)
+    region:SetSize(math.max(1,zone.w),math.max(1,zone.h))
     region:SetShown(zone.shown)
 end
-local function Font()
-    -- Reuse TwichUI's LSM resolver and registered readable body font. Preserve
-    -- locale-aware game faces on non-Western clients; never track aura strings.
-    local base = rawget(_G,"GameFontHighlightSmall")
-    local fallback = base and base.GetFont and base:GetFont() or rawget(_G,"STANDARD_TEXT_FONT")
-    local locale = GetLocale and GetLocale()
-    local western = locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" and locale ~= "ruRU"
-    local ms = R.MenuStyle
-    local face = western and ms and ms.Fonts and ms.Fonts.Resolve("Alegreya Sans Medium",fallback) or fallback
-    return face or fallback, fallback
-end
-local function TextStyle(fs, size, align, face, fallback)
-    if face and fs:SetFont(face,size,"OUTLINE") == false and fallback then fs:SetFont(fallback,size,"OUTLINE") end
-    fs:SetTextColor(0.96,0.94,0.88,1)
-    fs:SetShadowColor(0,0,0,0.9)
-    fs:SetShadowOffset(1,-1)
-    fs:SetJustifyH(align)
+local function TextStyle(fs, paint, size)
+    if paint.face and fs:SetFont(paint.face,size,paint.outline) == false and paint.fallback then
+        fs:SetFont(paint.fallback,size,paint.outline)
+    end
+    fs:SetTextColor(paint.r,paint.g,paint.b,paint.a)
+    fs:SetShadowColor(paint.sr,paint.sg,paint.sb,paint.shadow and paint.sa or 0)
+    fs:SetShadowOffset(paint.shadow and 1 or 0,paint.shadow and -1 or 0)
+    fs:SetJustifyH(paint.align)
     fs:SetJustifyV("MIDDLE")
     fs:SetWordWrap(false)
     fs:SetNonSpaceWrap(false)
 end
-local function Edge(edge, bar, a, b, vertical, shown)
+local function Edge(edge, owner, a, b, vertical, shown, s, color, thickness)
     edge:ClearAllPoints()
-    edge:SetPoint(a,bar,a,0,0)
-    edge:SetPoint(b,bar,b,0,0)
-    if vertical then edge:SetWidth(1) else edge:SetHeight(1) end
-    -- Same restrained bronze family as Look; no third-party border calls.
-    edge:SetColorTexture(0.439,0.278,0.208,0.8)
+    edge:SetPoint(a,owner,a,0,0)
+    edge:SetPoint(b,owner,b,0,0)
+    if vertical then edge:SetWidth(thickness) else edge:SetHeight(thickness) end
+    local r,g,blue,alpha = M.Color(color,"FF70513B")
+    -- A shallow bronze bevel uses the same four inner rails as a solid line.
+    -- The dark track texture would multiply this small edge almost to black.
+    local gain = s.borderMaterial == "solid" and 1 or (a == "TOPLEFT" and 1.10 or .78)
+    edge:SetColorTexture(math.min(1,r*gain),math.min(1,g*gain),math.min(1,blue*gain),alpha)
+    edge:SetVertexColor(1,1,1,1)
     edge:SetShown(shown)
 end
-
+local function Edges(edges, owner, shown, style, color, thickness)
+    Edge(edges[1],owner,"TOPLEFT","TOPRIGHT",false,shown,style,color,thickness)
+    Edge(edges[2],owner,"BOTTOMLEFT","BOTTOMRIGHT",false,shown,style,color,thickness)
+    Edge(edges[3],owner,"TOPLEFT","BOTTOMLEFT",true,shown,style,color,thickness)
+    Edge(edges[4],owner,"TOPRIGHT","BOTTOMRIGHT",true,shown,style,color,thickness)
+end
 function A.Apply(regions, width, style, polarity)
     local s = style or {}
-    local g, paint = A.Layout(width,s), A.Resolve(s,polarity)
+    local g, paint = A.Layout(width,s), A.Resolve(s,polarity,regions.context)
     local p, bar = regions.parent, regions.bar
     p:SetSize(g.width,g.height)
     p:SetAlpha(paint.opacity)
@@ -132,38 +149,47 @@ function A.Apply(regions, width, style, polarity)
     bar:SetPoint("TOPLEFT",p,"TOPLEFT",g.barX,0)
     bar:SetSize(g.barWidth,g.height)
     bar:SetOrientation("HORIZONTAL")
-    bar:SetReverseFill(false)
+    bar:SetReverseFill(paint.reverse)
     bar:SetStatusBarTexture(paint.fill)
-    bar:SetStatusBarColor(paint.r,paint.g,paint.b,1)
+    -- Vertex alpha leaves the texture's own Alpha untouched for Motion binding.
+    bar:SetStatusBarColor(paint.r,paint.g,paint.b,paint.fillAlpha)
+    regions.track:ClearAllPoints()
     regions.track:SetAllPoints(bar)
     regions.track:SetTexture(paint.track)
-    regions.track:SetVertexColor(1,1,1,1)
+    regions.track:SetVertexColor(paint.backgroundR,paint.backgroundG,paint.backgroundB,paint.backgroundAlpha)
     regions.track:SetAlpha(paint.backgroundOpacity)
     Place(regions.icon,p,g.zones.icon)
-    regions.icon:SetTexCoord(0.07,0.93,0.07,0.93)
-    -- Text is owned by the StatusBar at OVERLAY, above its fill, and uses absolute
-    -- fixed slots. Neither labels nor icon follow the remaining-duration width.
-    local face, fallback = Font()
-    for _, key in ipairs({"name","time","stacks"}) do
+    local crop = Number(s.iconInset,7,0,20)/100
+    regions.icon:SetTexCoord(crop,1-crop,crop,1-crop)
+    -- Fixed independent slots are above fill and remain readable over depleted track.
+    for _,key in ipairs(TEXT_KEYS) do
         Place(regions[key],p,g.zones[key])
-        TextStyle(regions[key],g.fontSize,key == "name" and "LEFT" or "RIGHT",face,fallback)
+        TextStyle(regions[key],A.TextStyle(s,key),g.fontSizes[key])
     end
-    Edge(regions.edges[1],bar,"TOPLEFT","TOPRIGHT",false,paint.border)
-    Edge(regions.edges[2],bar,"BOTTOMLEFT","BOTTOMRIGHT",false,paint.border)
-    Edge(regions.edges[3],bar,"TOPLEFT","BOTTOMLEFT",true,paint.border)
-    Edge(regions.edges[4],bar,"TOPRIGHT","BOTTOMRIGHT",true,paint.border)
-    regions.geometry = g
+    Edges(regions.edges,bar,paint.border,s,s.borderColor,Number(s.borderThickness,1,1,3))
+    Edges(regions.iconEdges,regions.icon,s.icon ~= false and s.iconBorder == true,s,s.iconBorderColor,math.min(Number(s.iconBorderThickness,1,1,3),math.max(1,g.zones.icon.w)))
+    regions.geometry, regions.paint = g, paint
+    local effects = R.AuraweaveEffects
+    if regions.context == "preview" and regions.fx and effects and effects.Apply then effects.Apply(regions,width,s,polarity) end
     return regions
 end
-
-function A.Create(parent, width, style, polarity)
-    local bar=CreateFrame("StatusBar",nil,parent)
-    local regions={parent=parent,bar=bar,edges={}}
+function A.Create(parent, width, style, polarity, context)
+    local bar = CreateFrame("StatusBar",nil,parent)
+    local regions = {parent=parent,bar=bar,edges={},iconEdges={},
+        context=context == "native" and "native" or "preview",preview=context ~= "native"}
     regions.track=bar:CreateTexture(nil,"BACKGROUND")
     regions.icon=parent:CreateTexture(nil,"ARTWORK")
-    for i=1,4 do regions.edges[i]=bar:CreateTexture(nil,"OVERLAY",nil,0) end
-    for _, key in ipairs({"name","time","stacks"}) do
+    for i=1,4 do
+        regions.edges[i]=bar:CreateTexture(nil,"OVERLAY",nil,0)
+        regions.iconEdges[i]=parent:CreateTexture(nil,"OVERLAY",nil,0)
+    end
+    for _,key in ipairs(TEXT_KEYS) do
         regions[key]=bar:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
     end
-    return A.Apply(regions,width,style,polarity)
+    A.Apply(regions,width,style,polarity)
+    local effects = R.AuraweaveEffects
+    if regions.context == "preview" and effects and effects.Create then
+        effects.Create(regions,width,style or {},polarity)
+    end
+    return regions
 end

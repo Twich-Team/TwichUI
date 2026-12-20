@@ -81,7 +81,7 @@ P.Finish(false)
 check(C.Get("anchor")==initialAnchor and not mover.shown and not settings.suspended,"cancel leaves exact config and restores settings")
 P.Edit(); mover.centerX,mover.centerY=880,600; mover.scripts.OnDragStop(mover); P.Finish(true); c.Flush()
 check(C.Get("anchor")=="manual" and C.Get("x")==80,"finish saves manual placement through config setters")
-near(C.Get("y"),91,"upward mover saves baseline rather than its rectangle center")
+near(C.Get("y"),90,"upward mover saves baseline rather than its rectangle center")
 check(C.CanUndo(),"move participates in existing module history")
 C.Undo(); c.Flush(); check(C.Get("anchor")==initialAnchor and C.Get("x")==initialX,"one undo restores whole move transaction")
 
@@ -122,4 +122,55 @@ stale.profileGeneration=stale.profileGeneration+1 -- defend even before notifica
 local before=stale.C.Export()
 stale.P.Finish(true); stale.Flush()
 check(stale.C.Export()==before and not move.shown and not view.suspended,"generation mismatch rejects stale save independently of callbacks")
+local groups=Fixture({realAppearance=true})
+groups.C.Set("height",30,"harmful"); groups.C.Set("spacing",4,"harmful")
+groups.C.Set("height",20,"helpful"); groups.C.Set("spacing",1,"helpful"); groups.C.Set("groupSpacing",7,"helpful")
+groups.C.Set("harmfulLimit",2); groups.C.Set("helpfulLimit",1)
+check(groups.P.Edit(),"configured placement samples open")
+local grouped
+for _,f in ipairs(groups.frames) do if f.scripts.OnKeyDown and f.scripts.OnDragStop then grouped=f end end
+local sampleFrames={}
+for _,f in ipairs(groups.frames) do
+    if f.kind=="StatusBar" and f.parent and f.parent.parent==grouped then sampleFrames[#sampleFrames+1]=f.parent end
+end
+check(#sampleFrames==3 and grouped.height==91,"mover footprint uses configured enabled group counts/height/spacing")
+check(sampleFrames[3].point[5]==71,"helpful group gap replaces trailing harmful spacing")
+check(#groups.animationGroups==0 and not grouped.scripts.OnUpdate,"mover has zero decorative animation/update work")
+groups.P.Finish(false); groups.C.Set("helpful",false); groups.P.Edit()
+check(grouped.height==64 and not sampleFrames[3].shown,"disabled helpful samples are hidden, cached frames reused")
+groups.P.Finish(false); groups.C.Set("harmful",false); groups.P.Edit()
+check(grouped.height==18 and not sampleFrames[1].shown and not sampleFrames[2].shown,"both groups disabled leave no fake aura samples")
+groups.P.Finish(false); groups.C.Set("harmful",true); groups.C.Set("helpful",true); groups.C.Set("harmfulLimit",12); groups.C.Set("helpfulLimit",12)
+groups.P.Edit()
+local count=0
+for _,f in ipairs(groups.frames) do if f.kind=="StatusBar" and f.parent and f.parent.parent==grouped then count=count+1 end end
+check(count==6,"maximum group limits keep schematic bounded to six configured examples")
+groups.P.Finish(false)
+local nudge=Fixture({realAppearance=true}); nudge.C.Set("anchor","manual")
+check(nudge.P.Edit(),"keyboard mover opens")
+local keyboard
+for _,f in ipairs(nudge.frames) do if f.scripts.OnKeyDown and f.scripts.OnDragStop then keyboard=f end end
+keyboard.centerX,keyboard.centerY=880,600; keyboard.scripts.OnDragStop(keyboard)
+local original=nudge.C.Export()
+keyboard.scripts.OnKeyDown(keyboard,"RIGHT"); keyboard.scripts.OnKeyDown(keyboard,"UP")
+check(nudge.C.Export()==original,"keyboard nudges stage without persistence")
+keyboard.scripts.OnKeyDown(keyboard,"ESCAPE")
+check(nudge.C.Export()==original and not keyboard.shown,"Escape cancels staged nudges")
+nudge.P.Edit(); keyboard.centerX,keyboard.centerY=880,600; keyboard.scripts.OnDragStop(keyboard)
+keyboard.scripts.OnKeyDown(keyboard,"RIGHT")
+nudge.IsShiftKeyDown=function() return true end
+keyboard.scripts.OnKeyDown(keyboard,"UP"); keyboard.scripts.OnKeyDown(keyboard,"ENTER"); nudge.Flush()
+check(nudge.C.Get("x")==81 and nudge.C.Get("y")==100,"one-pixel and Shift ten-pixel nudges save configured coordinates")
+check(nudge.C.Undo() and nudge.C.Export()==original,"keyboard placement save is one undo action")
+nudge.P.Edit(); keyboard.centerX,keyboard.centerY=890,610; keyboard.scripts.OnDragStop(keyboard)
+keyboard.scripts.OnMouseUp(keyboard,"RightButton"); nudge.Flush()
+check(not keyboard.shown and nudge.C.Get("x")==90,"right-click saves the staged mover")
+for _,kind in ipairs({"future","held"}) do
+    local readonly=Fixture({realAppearance=true})
+    if kind=="future" then readonly.TwichUIDB.ui.auraweave={version=readonly.C.VERSION+1,x=123}
+    else readonly.R.Persist={IsHeld=function() return true end} end
+    local frames=#readonly.frames
+    local ok,reason=readonly.P.Edit()
+    check(not ok and reason:find("read%-only") and #readonly.frames==frames,kind.." profile cannot construct or enter placement")
+end
 print("PASSED: Auraweave position, "..checks.." checks (simulated geometry, not live EUI validation)")

@@ -1,16 +1,29 @@
 #!/usr/bin/env bash
 # Existing read-only simulator installation; synthetic Studio construction only.
 set -euo pipefail
+# Orthogonal catalog: all inspectors plus representative size/look/group/motion
+# combinations. Explicit arguments keep iteration focused; --list does not stage.
+catalog=(home design auras auras-hidden position profiles transport
+    design-background design-fill design-icon design-name design-duration
+    design-stacks design-border design-motion
+    narrow-fill narrow-duration narrow-position
+    preset-static preset-minimal preset-bronze
+    scope-helpful scope-harmful
+    motion-static motion-subtle motion-enhanced reduced reduced-global playback)
+if [ "${1:-}" = --list ]; then printf '%s\n' "${catalog[@]}"; exit 0; fi
+poses=("$@")
+[ "${#poses[@]}" -gt 0 ] || poses=("${catalog[@]}")
+for pose in "${poses[@]}"; do
+    case "$pose" in
+        home|design|auras|auras-hidden|position|profiles|transport|design-bars|design-background|design-fill|design-icon|design-name|design-duration|design-stacks|design-border|design-motion|narrow-fill|narrow-duration|narrow-position|narrow-profiles|preset-living|preset-static|preset-minimal|preset-bronze|scope-helpful|scope-harmful|motion-static|motion-subtle|motion-enhanced|reduced|reduced-global|playback) ;;
+        *) echo "unknown Auraweave pose: $pose" >&2; exit 2 ;;
+    esac
+done
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 RUN="${SIMLAB_RUN:-$LAB/artifacts/auraweave-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$RUN"
 export SIMLAB_ASSETS="${SIMLAB_ASSETS:-1}"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
-poses=("$@")
-[ "${#poses[@]}" -gt 0 ] || poses=(design auras position profiles)
-for pose in "${poses[@]}"; do
-    case "$pose" in design|auras|position|profiles) ;; *) echo "unknown Auraweave pose: $pose" >&2; exit 2 ;; esac
-done
 simlab_stage
 echo "artifacts: $RUN"
 for pose in "${poses[@]}"; do
@@ -29,7 +42,7 @@ text = '\n'.join((run / (pose + '.' + ext)).read_text(errors='replace') for ext 
 errors = kf.classify(text, allow=('voice-settings-unsupplied',))
 checks = len(re.findall(r'^SIMLAB check PASS ', text, re.M))
 good = bool(re.search(r'SIMLAB done .*failed=0 aborted=false stopped=false', text))
-good = good and checks >= 10 and not errors['unknown'] and not errors['unexpected']
+good = good and checks >= 12 and not errors['unknown'] and not errors['unexpected']
 w, h, _ = read_rgba(run / (pose + '.png'))
 good = good and (w, h) == (1600, 1200)
 print(pose, 'PASS' if good else 'FAIL', checks, 'synthetic integration checks; structural screenshot only', flush=True)

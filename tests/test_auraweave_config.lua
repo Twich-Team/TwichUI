@@ -56,7 +56,7 @@ Check(not C.PreviewImport(exported.."\nall.height=19"),"reject duplicate")
 Check(not C.PreviewImport(exported:gsub("all.height=%d+","all.height=99")),"reject invalid bounds")
 Check(not C.PreviewImport(exported:gsub("all.height=%d+","all.height=loadstring('bad')")),"never execute import text")
 Check(not C.PreviewImport(exported:gsub("all.height=%d+\n","")),"reject incomplete import")
-Check(not C.PreviewImport(exported:gsub("TUI%-AURAWEAVE:1","TUI-AURAWEAVE:2")),"reject future import")
+Check(not C.PreviewImport(exported:gsub("TUI%-AURAWEAVE:"..C.VERSION,"TUI-AURAWEAVE:"..(C.VERSION+1))),"reject future import")
 Check(not C.PreviewImport(string.rep("x",C.MAX_IMPORT+1)),"bounded text")
 prepared.all.height=0
 Check(not C.Import(prepared),"prepared data revalidated before apply")
@@ -82,10 +82,10 @@ Check(not C.Get("helpful") and C.Get("height","helpful")==C.Get("height"),"style
 C.Set("height",21)
 profile()
 Check(not C.CanUndo() and not C.CanRedo(),"profile apply clears old history")
-TwichUIDB.ui.auraweave.version=2
+TwichUIDB.ui.auraweave.version=C.VERSION+1
 Check(not C.Set("height",19),"future schema writes held")
 Check(not C.Reset("all"),"future schema reset held")
-Equal(TwichUIDB.ui.auraweave.version,2,"future schema preserved")
+Equal(TwichUIDB.ui.auraweave.version,C.VERSION+1,"future schema preserved")
 TwichUIDB.ui.auraweave={version=1,border=false,height="broken",appearance={helpful={icon=false}}}
 Equal(C.Get("height"),18,"malformed stored field falls back narrowly")
 Equal(TwichUIDB.ui.auraweave.height,"broken","read never repairs data")

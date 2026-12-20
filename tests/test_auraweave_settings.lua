@@ -23,10 +23,10 @@ local tabs=K.Tabs("auraweave")
 Check(#tabs==4,"one module with four native shell tabs")
 for i,name in ipairs({"Design","Auras","Position","Profiles"}) do Check(K.TabLabel(tabs[i])==name,"correct tab order") end
 for _,page in ipairs(tabs) do Check(not page.failed,"page describes without errors") end
-Check(K.pages.auraweave.def.hostAfter=="Auraweave","master enable precedes preview; preview precedes inspector rows")
+Check(K.pages.auraweave.def.hostedControls==true,"Studio uses existing shell opt-in hosted controls")
 Check(K.rowsById.auraweave.sort==nil,"stable setting identifiers")
 local height=assert(K.variables.TWICHUI_auraweaveHeight)
-Check(height.slider.min==14 and height.slider.max==32,"actual config limits are reused")
+Check(height.slider.min==14 and height.slider.max==48,"actual config limits are reused")
 Check(K.rowsById.auraweaveHeight.edit~=nil,"Kit slider drag hooks are wired")
 for _,query in ipairs({"auraweave","fixed palette","only my auras","target anchor","module import"}) do
     local found=false
@@ -42,6 +42,15 @@ Check(S.Select("fill") and K.rowsById.auraweavePalette:Shown() and not K.rowsByI
 K.pages.auraweave.def.onShow()
 Check(K.rowsById.auraweaveHeight:Shown(),"navigation/search makes requested controls reachable")
 Check(not S.Select("spell") and not S.SetScope("per-spell"),"unsupported contexts rejected")
+local selectionBefore=C.Export()
+for _,part in ipairs({"bars","background","fill","icon","name","duration","stacks","border","motion"}) do
+    Check(S.Select(part) and S.Part()==part,"all nine inspector contexts are reachable: "..part)
+    Check(C.Export()==selectionBefore,"selection does not persist synthetic state: "..part)
+end
+Check(S.Select("text") and S.Part()=="name","legacy text alias selects name")
+Check(S.Select("time") and S.Part()=="duration","legacy time alias selects duration")
+Check(S.Select("track") and S.Part()=="background","legacy track alias selects background")
+
 local before=C.Get("height")
 local hooks=K.rowsById.auraweaveHeight.edit
 hooks.start(); height:SetValue(24); FlushTimers(); height:SetValue(26); FlushTimers()

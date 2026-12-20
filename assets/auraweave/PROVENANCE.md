@@ -1,62 +1,70 @@
-# Auraweave runtime media
+# Auraweave runtime media and effects provenance
 
-The 13 selected TGAs are copied byte-for-byte from the owner-approved
-TwichUI-Auraweave-v1.0 kit: four opaque tracks and nine opaque static fills.
-The source kit describes its two original generated grayscale/material atlases,
-ImageMagick extraction/resizing and precomposed fallback fills. No third-party
-icons, fonts, screenshot pixels or addon code are included. Treat these as
-owner-supplied project art; this record grants no additional license.
+All source artwork is from the owner-supplied TwichUI-Auraweave-v1.0 kit. The
+original nine opaque fills and four tracks remain byte-for-byte unchanged.
+All thirteen transparent FX masks and both eight-cell flipbooks are now copied
+byte-for-byte as well. No mockup/reference pixels, portraits, spell icons,
+fonts, external addon code or third-party media are included. This record
+adds no license grant; the supplied kit remains read-only.
 
-`manifest.json` records each source path, SHA-256, header dimensions, orientation
-and byte length, plus source manifest/validation hashes. The selected source
-files were checked against the kit validation SHA before copying. All selected
-files are uncompressed type-2 RGBA32 TGA, 512 × 64, eight alpha bits, top-left
-origin, full alpha. The fills remain grayscale and receive authored fixed tint; tracks retain their
-original near-neutral or warm material colors.
+`manifest.json` v2 records 84 runtime files (12,731,880 uncompressed bytes),
+source SHA-256, dimensions, orientation and purpose. Original thirteen records
+are retained; each new original has its source hash, and each derived file has
+source hashes and a reproducible composition recipe. `derive_fx.py KIT_PATH`
+recreates the additions with Pillow; it is development tooling only, excluded
+with assets by existing packaging. It writes explicit type-2 RGBA32 top-left
+TGA headers and validates pixel round trips. Runtime ships TGAs only.
 
-References 01–05 were inspected for intent. Reference 06 was inspected as the
-actual exported QA swatch: luminous edge and wisps remain within the statusbar
-fill, with a dark unfilled track. Neither reference pixels nor QA fonts ship.
-Native spell icons and TwichUI's existing registered Alegreya Sans Medium body
-font are used through MenuStyle.Fonts.Resolve; non-Western locales and missing
-media retain the locale-aware GameFontHighlightSmall base. Fonts are not added or globally changed.
+## Composition and bounded variants
 
-Static precomposed fills are the native fallback for every motion selection.
-Only a native StatusBar carries remaining duration; no overlays, animation,
-polling, protected data access or geometry readback is added by Appearance.
-`group` uses the shared Living Ink texture with Radiant (helpful) or Violet
-(harmful) tint; explicit palette names select their precomposed static fill and are
-manual artistic colors and do not classify actual spells.
+56 opaque 512×64 fills combine seven artistic themes with eight component
+masks. Base: the supplied Minimal material at 24% RGB, soft_gradient at 22%
+BLEND and base_gradient at 72% BLEND. Bit 1 adds edge_line at65% and
+edge_shimmer at24%; bit 2 adds the theme's thread/ray/ember/vein/crystal/sheen
+mask at48%; bit 4 adds sparse_motes at24%. All masks use supplied white RGB
+and grayscale alpha. Output alpha is always255; native StatusBar clipping
+therefore clips every material and FX pixel as part of the actual fill.
+Disabled components are absent rather than hidden under pre-baked wisps.
 
-## Binder interface for A and C
+`AuraweaveEffects.NativeTexture(style,polarity,baseKey)` returns this path for
+builtin fills. `living` follows Helpful→Holy / Harmful→Shadow; explicit school
+fill keys choose their theme. Explicit `fxTheme` overrides that artistic theme.
+`minimal` returns the original Minimal fill without extra ink. Unknown or
+registered/LSM fills return nil so the selected media survives unchanged.
+The original precomposed fills are retained as fallbacks. This is fixed user
+styling, never school inference from an aura. Numeric color channels are RGBA;
+saved colors use TwichUI's ARGB convention.
 
-`TwichUI.AuraweaveAppearance.Create(parent, width, style, polarity)` returns
-`bar` (StatusBar), `icon` (Texture), `name`, `time`, `stacks` (FontStrings),
-`track` (Texture), and local `edges`, `parent`, `geometry`. `style` is the
-resolved Config snapshot; polarity is `helpful` or `harmful`. Every object
-is anonymous. No instance is retained globally, registered for updates or
-placed on its native parent by a Lua field.
+## Simulated motion / native boundary
 
-A binds native SetDurationBar/SetIcon/SetSpellName/SetDurationText/
-SetApplicationCount to the returned regions during initialization, then drops
-references. Do not call Apply on native regions after binding. Do not bind a
-disabled display element (icon/name/duration/stacks): native binders may manage
-visibility. The configured geometry already reserves only enabled slots.
+Effects creates zero regions on a native row. It neither stores native
+references nor creates scripts, callbacks, groups, anchors or timers. C's
+Motion module owns declarative native actual-fill Alpha and initializer-only
+adoption. Actual native overlay clipping remains an unqualified client probe;
+these fills provide rich static pixels without claiming that probe passed.
 
-C can use `Apply(regions,width,style,polarity)` on simulated rows, then set
-simulated bar value, icon, name, time and stacks. Apply changes appearance, not
-text/value/sample data. `Layout(width,style)` is pure config geometry and
-`regions.geometry` is its latest result. All zone coordinates are local top-left
-logical pixels `{x,y,w,h,shown}`; zones are `icon`, `name`, `time`, `stacks`,
-`fill` and `track` (fill/track share the fixed bar rectangle). Hidden zones
-remain addressable through inspector selectors, not overlay hit targets.
-`Resolve(style,polarity)` returns only selected media, fixed color and alpha.
-`Style(scope)` forwards Config.Snapshot. `MEDIA` is the runtime root.
+`regions.context="preview"` (or legacy explicit preview flag with no context)
+enables a fixed three-texture pool per simulated row. Native context always
+excludes all Effects operations, even with a stale preview flag:
+1. themed ink with low amplitude alpha breathing and a bounded UV crop drift;
+2. the supplied sparse_motes flipbook (8 cells, 4×2, no seam wrapping);
+3. the supplied edge_shimmer flipbook, switching to tip_glint for application,
+   refresh, stack and expiring cues. Glints fit entirely inside remaining fill.
 
-## Verification limits
+UV/rectangle clipping uses only simulated fraction and config-derived geometry.
+Every layer is below foreground text; depleted track, labels and icon stay
+independent of fill. Zero remaining hides every effect. Reverse fill is
+explicitly supported. Static/reduced/zero-intensity never call decorative
+updates, paused samples freeze, and hiding removes the only preview updater
+and hides the reusable textures. Native has no Lua updater from this module.
+The complete intended preview does not imply native refresh/expiration flashes.
+Native low-time duration text coloring/formatting is owned by Motion separately.
 
-Offline tests cover byte identity/header/payload/alpha and config-only geometry,
-font bounds, disabled-region reflow, text separation, icon sides and reuse.
-They do not prove native combat safety or actual in-game texture loading,
-contrast, typography, clipping, native binder visibility or EllesmereUI anchors.
-Confirm these at 18px/2px and other supported sizes/scales on the candidate.
+All six approved reference images were visually inspected. Reference06 is the
+actual source-art baseline; references01/02 establish luminous detail entirely
+inside the bar. The new neutral gradient composition preserves the compact,
+almost frameless silhouette and original native icons. Native fonts, texture
+loader, tint/alpha orientation, clipping, UI scales and combat lifecycle require
+actual client qualification; simulator captures establish no such proof.
+The owner's initial baseline functionality is encouraging but not comprehensive
+qualification. The owner's current in-game screenshot remains absent/requested.

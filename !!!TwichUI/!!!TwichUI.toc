@@ -456,7 +456,10 @@ echoes\Vfx.lua
 
 # Auraweave: native engine-driven current-target aura bars; Studio loads with Settings.
 auraweave\Config.lua
+auraweave\Media.lua
 auraweave\Appearance.lua
+auraweave\Effects.lua
+auraweave\Motion.lua
 auraweave\Position.lua
 auraweave\Native.lua
 

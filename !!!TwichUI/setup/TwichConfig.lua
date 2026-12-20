@@ -78,6 +78,7 @@ TC.LOCAL = {
     ["ui.echoes.point"] = "place", ["ui.echoes.x"] = "place", ["ui.echoes.y"] = "place", ["ui.echoes.unlocked"] = "place",
     ["ui.auraweave.anchor"] = "place", ["ui.auraweave.matchWidth"] = "place", ["ui.auraweave.width"] = "place",
     ["ui.auraweave.x"] = "place", ["ui.auraweave.y"] = "place", ["ui.auraweave.grow"] = "place", ["ui.auraweave.scale"] = "place",
+    ["ui.auraweave.helpfulHiddenSpells"] = "other", ["ui.auraweave.harmfulHiddenSpells"] = "other",
     ["ui.auraweave.version"] = "other", ["ui.auraweave.appearance"] = "other", -- module-only export preserves sparse overrides
     ["ui.buffBack.x"] = "place", ["ui.buffBack.y"] = "place", ["ui.buffBack.unlockMode"] = "place",
     -- the rest
@@ -1866,23 +1867,41 @@ local function Define()
     end
 
     g = Group("auraweave", "Auraweave", { page = "auraweave",
-        note = "Native current-target aura bars. Common appearance and aura filters are shared; screen placement stays yours. Use Auraweave's module export to include its group overrides." })
+        note = "Basic Auraweave appearance and aura filters are shared; screen placement stays yours. Use Auraweave's module export for the complete Studio design, including advanced controls and group overrides." })
     g.usable = function() return R.AuraweaveConfig and R.AuraweaveConfig.CanEdit() end
     Switches(g, { "auraweave" })
     do
         local AC = R.AuraweaveConfig
         local keys = {}
         if AC then
+            -- Preserve the existing bounded whole-setup wire inventory. Adding
+            -- every Studio field exceeds its 1,000-value inspection budget and
+            -- would reject unrelated groups too. Complete designs remain in the
+            -- module's validated export; profiles retain all fields normally.
+            local common = AC.LEGACY_DEFAULTS or AC.DEFAULTS
             for key in pairs(AC.DEFAULTS) do
-                if key ~= "anchor" and key ~= "matchWidth" and key ~= "width" and key ~= "x" and key ~= "y" and key ~= "grow" and key ~= "scale" then
+                if common[key] == nil then
+                    TC.LOCAL["ui.auraweave." .. key] = "other"
+                elseif key ~= "anchor" and key ~= "matchWidth" and key ~= "width" and key ~= "x" and key ~= "y" and key ~= "grow" and key ~= "scale"
+                    and not (AC.SPELL_LISTS and AC.SPELL_LISTS[key]) then
                     keys[#keys + 1] = key
                 end
             end
             table.sort(keys)
         end
         Table(g, { "ui", "auraweave" }, AC, keys, AC and AC.ENUM)
+        -- Validate the basic inventory against the module's current bounds
+        -- before any received fields apply.
+        g.check = function(data)
+            if not AC then return false end
+            for key,value in pairs(data.auraweave or {}) do
+                if not AC.Valid(key,value) then return false end
+            end
+            return true
+        end
         -- Sparse overrides are module-owned data: the module export preserves inheritance exactly.
-        -- Global sharing deliberately carries the common style only, avoiding materialized group defaults.
+        -- Global sharing deliberately carries the original basic style only,
+        -- avoiding materialized group defaults and transport-budget expansion.
     end
 
     g = Group("echoesOfFaith", "Echoes of Faith", { page = "echoesOfFaith",

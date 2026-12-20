@@ -1,184 +1,156 @@
-# Auraweave development candidate
+# Auraweave development guide
 
-Auraweave adds optional, compact target aura bars and Studio inside TwichUI's
-existing large Settings window. This candidate is **uncertified**. Cloud tests
-and simulated previews cannot qualify native combat tracking or the installed
-EllesmereUI target anchor. Owner acceptance is required before release.
+Auraweave adds optional, compact target aura bars and a visual editor inside
+TwichUI's existing Settings window. The owner observed initial native tracking
+in the earlier prototype. The refinement still needs comprehensive native-client
+and visual acceptance; source support and cloud tests do not establish those.
+The owner's current in-game screenshot is missing and remains requested.
 
-The active integration base is `Twich-Team/TwichUI` main at
-`be8ec1339acebdfd528fba6f617a7460087ac4bc`. The requested `rldiamond/TwichUI`
-repository at `21dd18fd106a4f81518ecf4fe0c343987aa37228` is the older small
-companion, without the current large settings implementation. Reconciliation
-and the development candidate identity belong in the final PR/build report.
+## Open Studio
 
-## Enable and configure
+Use `/tui auraweave` or `/tui auraweave preview`. Auraweave defaults off; opening
+Studio does not enable it. The four pages share TwichUI's navigation, search,
+fonts, controls and profile protections.
 
-Open `/tui auraweave` (or `/tui auraweave preview`) for Studio. Enable Auraweave
-explicitly through its module control; it defaults off. Settings navigation,
-widgets, fonts, search and whole-addon Profiles remain shared with TwichUI.
+| Page | What you can edit |
+| --- | --- |
+| Design | A substantial simulated canvas, explicit All / Helpful / Harmful scope, material/font galleries and nine component inspectors. On wide layouts the inspector sits beside the canvas; narrower layouts place it below. |
+| Auras | Helpful/harmful groups, ownership, timed/permanent policy, maximum original duration, independent limits and native sorting. Advanced exact spell-ID exclusions have native matching restrictions. |
+| Position | Target-relative schematic, anchor choice, match width or custom width, growth, offsets and scale. The established mover is also available through `/tui auraweave move`. |
+| Profiles | Living Ink, Static Spell Ink, Minimal and Fine Bronze appearance cards, plus module import/export with a review before applying. Whole-addon profiles remain in TwichUI's shared Profiles page. |
 
-- **Design:** click a simulated bar part or use its inspector selector. Choose
-  All, Helpful or Harmful scope explicitly; group overrides inherit All values.
-  Hidden elements can be recovered from the selector. Presets, section reset and
-  undo operate on configuration, never on actual target aura state.
-- **Auras:** helpful and harmful groups have independent native limits (three
-  each by default), with harmful before helpful. Native sort applies within each
-  group. Only my auras uses native `PLAYER`, including the player's pet/vehicle.
-- **Position:** select the supported target anchor or a manual fallback, width,
-  offsets and scale. `/tui auraweave move` opens the existing mover path. Inspect
-  the reported anchor; an available fallback does not certify the EUI anchor.
-- **Profiles:** module export/import uses bounded, validated
-  `TUI-AURAWEAVE:1` text and explicit import review/apply. Whole-addon profile
-  operations use the existing Profiles page. Preview scenario/playback is
-  transient and is not a gameplay cache or a profile.
+The nine Design inspectors are **Bars, Background, Fill, Icon, Name, Duration,
+Stacks, Border and Motion**. Click the corresponding sample part or use the
+full-size component buttons and keyboard alternatives. Hidden components remain
+recoverable. Selection does not silently change editing scope. Helpful and
+Harmful overrides inherit unspecified values from All.
 
-Design defaults are 18 logical px height, 2 px gaps, no border, charcoal track
-at 35% opacity and Living Ink artwork with native icon/name/time/applications.
-Native duration binding, rather than artwork or a Lua countdown, controls fill.
-With both groups full, six default bars occupy 118 logical px before placement
-offsets. Check actual readability at the owner's UI scale.
+The configuration contains **92 fields**, including filters and position, rather
+than 92 simultaneously visible controls. Advanced and conditional controls appear
+where relevant. Shared typography lives under Name; name, duration and stack
+text can each use an independent style. See the
+[customization inventory](auraweave-customization.md) for exact fields, bounds,
+registered media, locale fallbacks and effective size limits.
 
-## Capability and appearance boundaries
+Default styling uses 18px rows, 2px row spacing, a 4px group gap, a charcoal track
+at 35% opacity, ivory text and no bar border. Fill and background opacity are
+independent of foreground text. Colors are fixed artistic choices or configured
+group/custom colors; Auraweave does not infer protected spell schools.
 
-The live display uses `CustomAuraContainerTemplate` and
-`CustomAuraButtonTemplate`, current unit `target`, native filter/sort/binders,
-and `RemainingTime` duration direction. See the implementation audit in
-[native sources](auraweave-native-sources.md), including its pinned Forever
-revision and the difference from the installed client. A native API unavailable
-on the client must produce a clear inactive/capability state, never fake bars.
+## Preview and gameplay have different jobs
 
-Live fill uses supplied, precomposed **static** ink. Subtle/Enhanced motion in
-Studio is illustrative preview alpha motion; it does not establish native
-clipping, assignment/refresh effects or an expiration warning. Reduced motion
-and Static must stop decorative preview motion. No automatic spell-school
-inference or per-spell include/exclude/priority overrides are claimed. Group or
-explicitly selected palette colors are fixed configuration.
+Studio uses known simulated examples: Friendly, Enemy and Mixed, application,
+refresh, stacks and expiration, play/pause/replay, scrubbing, actual size, fit
+and zoom. Mixed examples form harmful then helpful bands in the selected growth
+direction, with one configured group gap. The six-row sample limit is a preview
+bound; native limits are independent and can reach twelve per group.
 
-Native appearance and width are baked when the reusable native pools are first
-created. Studio edits save and update the simulated preview, but appearance and
-width changes after first enable require **`/reload`** to reach native bars.
-The safe status reports `reloadRequired`. Disable/re-enable is not a substitute
-for reload. Public runtime filter/sort/limit/spacing/position changes are applied
-outside combat; structural changes made in combat remain pending until it ends.
-No full live styling claim is made for this candidate.
+Preview and native display share material, geometry and typography definitions.
+The full Living Ink preview also demonstrates intended movement beyond the
+currently supported native composition. Its sample countdown is never a live
+aura timer. Actual gameplay fill, text, stacks, filtering and sorting remain
+owned by the public native aura container and button binders.
 
-Timed-only defaults to a maximum **original duration** of 3600 seconds, not
-remaining time. A non-nil native duration cap excludes permanent effects. Changing
-that setting must follow the native filter's actual policy; no timer is invented
-for a permanent aura. Limits remain independent; this is not a secret-data-based
-global six-row cap or cross-group sort.
+| Feature | Native gameplay implementation | Studio simulation |
+| --- | --- | --- |
+| Rich ink, material gradient and optional edge/wisp/mote detail | Precomposed pixels in the actual StatusBar fill; the engine clips the artwork with remaining fill. | Same base artwork and configured appearance. |
+| Static | Static material, no decorative animation group. | Static material, no decorative updates. |
+| Subtle / Enhanced | Native shown Alpha animation on the fill texture; Enhanced permits a stronger bounded breath. Text, icon and track remain independent. | Layered ink, motes and shimmer, with controlled intensity. |
+| Moving wisps, motes, flipbooks and tip glints | Separate animated overlays are not enabled; active-fill and zero-fill behavior need a native probe. | Up to three reused decorative layers, clipped using known sample fractions. |
+| Duration display | Native default, two units, whole seconds or decimal seconds through native formatter options. | Known sample formatting illustrates the choice; locale rendering needs client review. |
+| Low-time duration color | Native remaining-duration linear color curve, base at the configured threshold and warning color at zero; default threshold three seconds. | Same linear RGBA blend from known sample remaining time. |
+| Application, refresh, stacks and expiration flashes | No generic live flash is claimed. Native assignment is not a refresh signal; assignment color composition remains unqualified. | Enhanced lifecycle glints and a simulated expiring cue. |
 
-The addon must not read protected aura payloads, native fill geometry/value or
-text to derive gameplay state. No combat log reconstruction, hidden aura polls,
-precombat cache, private mixin hooks or changes to EUI are permitted. Native
-tracking, combat protection and exact EUI placement remain client-only checks.
+These native capabilities are **source-supported, not client-qualified**. The
+[motion research](auraweave-motion-research.md) explains the public APIs, exact
+restrictions and further probe candidates. Optional motion/formatter/color
+setup failures retain the working static/native-default path and report a
+capability fallback through existing diagnostics.
 
-## Offline and simulated verification
+Auraweave's own reduced-motion setting suppresses native decorative groups when
+prepared. TwichUI's global Settings reduced-motion preference additionally
+suppresses Studio decoration; it is not a live Auraweave motion switch. Static,
+reduced motion and zero intensity create no native decorative groups. Duration
+color remains a nonmoving information cue. A playing preview may still drain
+its simulated countdown; pause freezes it and hiding removes its updater.
 
-Use the repository's [verification workflow](testing.md). Preview each selection
-with `--list` before running it. The `auraweave` group includes native, position,
-appearance, asset, Studio, config/profile and acceptance wiring modules as
-present, plus the focused simulator scenario. Behavioral regressions belong to
-their module owners; the acceptance contract checks Test Lab lifecycle,
-isolation and integration wiring.
+## When changes reach native bars
 
-```sh
-./tests/run.sh development auraweave --list
-./tests/run.sh development auraweave
-./tests/run.sh integration auraweave --with-group settings --with-group core --profile cloud --list
-./tests/run.sh integration auraweave --with-group settings --with-group core --profile cloud
-bash tools/simlab/run.sh auraweave
-```
+Studio updates immediately. Most appearance, typography, duration and motion
+settings, and a changed resolved width, are captured when native pools are first
+prepared. After that, the status reports **Saved · reload to apply live** when
+those settings differ. Use `/reload`; disable/re-enable does not rebuild their
+appearance. This preserves the native ownership boundary.
 
-Activate the environment's prepared Lua/SimLab toolchain first when needed.
-The four simulator poses are Design,
-Auras, Position and Profiles; optional positional arguments select a subset.
-They construct real Settings pages and verify that opening preserves resolved
-configuration and the module switch. Screenshots are **simulated structural
-evidence**, with no game assets/fonts or native combat guarantee. The scenario
-does not inject fake native auras or enable the module to make a screenshot.
+Supported filter, sort, limit, row/group spacing and placement changes use the
+existing public runtime setters. Structural edits made in combat wait until
+combat ends. Position or scale changes that alter resolved width can also need
+reload. `/tui auraweave status` reports capability, anchor, pending work, reload
+and fallback information without inspecting native aura state.
 
-Global module/TOC initialization changes require the existing **full gate** on
-the final integrated source. The lead owns that run and packaging. A passing
-development group is not full regression or release certification. Reports must
-retain failures and separate baseline, final offline, simulator and owner-client
-results. This document intentionally does not certify unrun checks.
+Harmful and helpful effects are sorted within their own bands. Only my auras
+uses native `PLAYER` semantics, including pet/vehicle behavior. Timed-only caps
+**original duration**, default 3600 seconds; turning it off admits permanent
+effects without inventing countdowns. Advanced hidden-spell lists accept up to
+twelve unique exact IDs per group. Native matching is conditional, particularly
+helpful effects on hostile targets and harmful effects on friendly targets.
+There is no include-only list or arbitrary per-spell priority control. See the
+[per-spell findings](auraweave-motion-research.md#per-spell-candidate-filters-implemented-conditional-exclusions).
 
-## Owner native Studio review
+## Saved settings and sharing
 
-Use a disposable development install/profile. Install `TwichUI_TestLab` separately
-from the same source revision, following [Test Lab](testlab.md); it is excluded
-from the candidate's production ZIP. Do not replace live SavedVariables.
+Current configuration and module export use **schema 2**, with header
+`TUI-AURAWEAVE:2`. Reads resolve defaults without writing saved data. Existing
+version-1 settings keep their effective values and sparse scope overrides;
+actual mutations stamp schema 2. A complete legacy version-1 import is validated
+against its original contract and receives defaults for the added fields.
+Current imports are validated before review/apply. Unsupported future schemas,
+unknown/duplicate/invalid fields and executable data are rejected without
+applying them. Saved colors use eight-digit **ARGB**, matching TwichUI pickers.
 
-1. Leave combat and close Settings. Load the development addon:
-   `/run C_AddOns.LoadAddOn("TwichUI_TestLab")`.
-2. Start the opt-in sweep:
-   `/run TwichUI.TestLab.AuraweaveReview.Start()`.
-3. Allow four numbered native screenshots (Design, Auras, Position, Profiles).
-   The sweep navigates only addon-owned Settings, checks visible window bounds,
-   records text-clipping candidates, observes blocked actions/Lua diagnostics
-   and returns to Test Lab. It changes no Auraweave config or module enable.
-4. Copy the report. Combat, closed Settings or an error invalidates/interrupts
-   the sweep; repeat only after recording and resolving the cause. Inspect the
-   images for missing art, clipping, overlap and private information before sharing.
+Appearance presets change appearance only, preserving filters and placement.
+A complete module import includes those settings, so review its scope before
+applying. Module exports omit the enable switch and transient preview state.
+Undo/redo, reset and import review retain profile-generation and held/newer-profile
+protections. No aura history, native regions or timing cache is saved.
 
-For matched baseline/after passes use [live-client review](testing.md#live-client-review)
-in separate marked directories, `--expected 4`, and collector suite
-`auraweave-review`. A normal reload/logout saves the development-only scratch
-report. A Studio screenshot is not evidence of native gameplay tracking.
+Normal TwichUI profiles retain the complete Studio configuration. Whole-setup
+sharing keeps Auraweave's original basic appearance/filter inventory within its
+existing 1,000-value inspection limit. New Studio controls, group overrides,
+placement and exact spell exclusions stay local to that channel. Use Auraweave's
+module export to transfer the complete design; it includes all 92 fields and
+sparse group overrides. Expanding the whole-setup payload to every new field
+would reject otherwise valid unrelated settings as oversized.
 
-For example, with the development client and review output paths selected:
+## Artwork and verification
 
-```sh
-python3 tools/live_review.py mark --wow "$forever" --out "$after" --expected 4
-# Owner starts the sweep above, then reloads/logs out normally to save its report.
-python3 tools/live_review.py collect --wow "$forever" --out "$after" --suite auraweave-review
-```
+The runtime inventory is **84 TGA files**: the original nine fills and four
+tracks, thirteen supplied FX masks, two supplied flipbooks and 56 derived
+compositions covering seven themes and eight edge/wisp/mote combinations.
+Original source bytes are retained. Each file's SHA-256, source identity,
+dimensions and derivation recipe are recorded in the
+[art manifest](../assets/auraweave/manifest.json); the
+[provenance record](../assets/auraweave/PROVENANCE.md) explains ownership and
+composition. No reference-image pixels, icons, fonts or external addon code
+were copied into these additions. Spell examples use native game icons.
 
-## Owner gameplay acceptance
+Start with the [refinement review packet](auraweave-refinement-review.md),
+[verification workflow](testing.md), [test plan](auraweave-refinement-test-plan.md)
+and [native checklist](auraweave-native-checklist.md). The lead supplies final
+integrated reports and candidate identity; this guide does not certify an
+unrun gate. The owner starts the opt-in development
+[Test Lab review](testlab.md), following the native checklist, and approves
+actual gameplay and visual quality separately.
 
-Record Forever version/build, candidate commit and ZIP SHA256, EUI revision, UI
-scale, test profile, zone/instance and whether combat was active. Keep each result
-PASS, FAIL, BLOCKED or NOT RUN with its evidence. Start with EUI disabled, then
-repeat the anchor and regression checks with the owner's installed EUI enabled.
+Core configuration, media, appearance and native support load with TwichUI;
+Settings is an existing load-on-demand companion whose editor frames are built
+lazily. The 84 runtime TGAs ship with the addon. Docs, source-art provenance,
+generators, tests, Test Lab and the reference kit are development/review material,
+excluded by the existing packaging policy. See [release engineering](../RELEASING.md).
 
-| Check | Required observation |
-|---|---|
-| Login, disabled module, no target | No unsolicited bars, error or changes to existing frames/action bars. |
-| Enable, target with no matching effects | No fabricated countdowns or empty active rows. |
-| Enter combat, apply own harmful timed aura | Actual native icon/name/time, right-to-left duration drain; refresh, dispel/remove and natural expiry update immediately. |
-| Retarget two enemies in combat, then clear target | Only current-target rows; no stale timer, carry-over or Lua/protected-action error. |
-| Friendly helpful aura and native stacks | Apply/refresh/remove a HoT/shield and a stackable aura; actual native text/counts update. Use any class-appropriate equivalents. |
-| Other caster, pet/vehicle, polarity | Own-only excludes another player's same spell; pet/vehicle follows native PLAYER semantics; helpful/harmful controls remain truthful. |
-| Timed/permanent/max duration | Original-duration cap and permanent policy match the displayed controls; no fabricated permanent timer. |
-| Sort, reverse and independent group caps | Per-group native order, honest caps and gap-free layout; no cross-group sort promise. |
-| Art and typography | Runtime TGAs load with correct alpha/tint; dark track, border off/bronze, native icons and long names remain readable as fill drains. No ink beyond remaining fill. |
-| Studio and input | Each part selects its inspector; hidden parts recover; scopes, preview scenarios/playback/scrub/apply/refresh/stacks, reset/undo, import preview/cancel/apply and presets work with pointer/keyboard. Search reaches controls without enabling the module. |
-| Motion/reload boundary | Static/reduced motion stops decorative preview motion; native remains static. Change appearance/width after enable: preview updates, reload warning appears, reload applies saved style. |
-| Anchor and mover | With actual EUI frame present/late loaded and absent: reported anchor is correct, permitted width match is safe, manual offsets/scale work, no castbar/aura overlap or EUI frame movement. |
-| Combat edits and lifecycle | Change runtime layout/filter settings during combat: clear pending state; apply once afterwards. Disable cancels pending work; repeated toggles/profile changes/reload leave no orphan pools, callbacks, errors or other-module regressions. |
-| Persistence and profiles | Duplicate/switch profile, scoped overrides, module import/export and reload preserve intended settings and unrelated addon data. |
-| Instance/PvP as available | Repeat combat/retarget tests under actual restrictions; unvisited contexts stay NOT RUN. |
-
-Use `/tui auraweave status` for a bounded capability/anchor/pending/reload/static
-fallback summary. Record errors with stacks; never dump native aura objects,
-secret timing, display text or fill geometry. `ADDON_ACTION_BLOCKED`,
-`ADDON_ACTION_FORBIDDEN`, secret-operation errors, stale bars or fabricated timing
-are failures. Static artwork is an optional-effects fallback, not proof of core
-tracking. No current game client is available in cloud: all gameplay checks above
-remain pending until the owner performs them on the actual candidate bytes.
-
-## Installable candidate and publication
-
-The lead builds a local **internal uncertified** candidate from the final frozen
-commit using `tools/release.py internal`, disposable-clone stamping and the
-packager pinned in `.github/workflows/release.yml`, then checks/seals the archive.
-`.pkgmeta` and `tools/release.py ADDONS` currently require eight production addon
-folders, including Fishing; Test Lab, docs, tools, assets and kit references are
-not shipped. See [release engineering](../RELEASING.md) and the existing
-[local packaging reference](release-engineering-legacy.md#development-and-internal-builds).
-`tools/live_review.py bundle` creates an evidence packet, not an installable addon.
-
-Deliver candidate commit, branch/draft PR, exact ZIP SHA256, metadata, actual test
-reports and explicit client gaps. No merge, tag, release, upload, publication or
-production profile mutation is authorized by this QA workstream.
+No protected aura/text/value/geometry readback, hidden aura polling, combat-log
+reconstruction, private native hooks or EllesmereUI changes are used to create
+this appearance. Native fonts/material rendering, zero-fill behavior, motion
+lifecycle, combat, anchors and CPU/memory still need actual-client evidence.
+The owner approves the candidate before release; this work authorizes no merge,
+tag or publication.

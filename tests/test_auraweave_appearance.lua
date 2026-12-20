@@ -47,12 +47,13 @@ GetLocale=function() return locale end
 GameFontHighlightSmall={GetFont=function() return "locale-game-font",10,"" end}
 TwichUI={PATH=[[Interface\AddOns\!!!TwichUI\]],MenuStyle={Fonts={Resolve=function(id,fallback)
     fontCalls=fontCalls+1
-    Check(id=="Alegreya Sans Medium" and fallback=="locale-game-font","existing font/media convention")
+    Check((id=="Alegreya Sans Medium" or id=="Other Font") and fallback=="locale-game-font","existing font/media convention")
     return "existing-body-font"
 end}}}
 TwichUIDB={ui={}}
-dofile(repo.."!!!TwichUI/auraweave/Config.lua")
-dofile(repo.."!!!TwichUI/auraweave/Appearance.lua")
+dofile(ROOT.."auraweave/Config.lua")
+dofile(ROOT.."auraweave/Media.lua")
+dofile(ROOT.."auraweave/Appearance.lua")
 local C,A=TwichUI.AuraweaveConfig,TwichUI.AuraweaveAppearance
 local s=C.Snapshot("harmful")
 local p=Frame("NativeInitializerParent")
@@ -76,7 +77,7 @@ local function Geometry(g)
     local z=g.zones
     for _,key in ipairs({"icon","name","time","stacks","fill","track"}) do
         local q=z[key]
-        Check(q.x>=0 and q.y==0 and q.x+q.w<=g.width and q.h==g.height,"zone within one-line rectangle: "..key)
+        Check(q.x>=0 and q.y>=0 and q.x+q.w<=g.width and q.y+q.h<=g.height,"zone within one-line rectangle: "..key)
     end
     Check(g.fontSize<=g.height-4,"font fits row height")
     if z.name.shown and z.stacks.shown then Check(z.name.x+z.name.w<=z.stacks.x-3,"name/stack separated") end
@@ -87,8 +88,8 @@ end
 -- Boundaries cross product: largest supported text/row and narrow target, both icon
 -- sides, and every independent icon/name/time/stack visibility combination.
 for _,width in ipairs({100,240,700}) do
-    for _,height in ipairs({14,18,32}) do
-        for _,fontSize in ipairs({8,11,18}) do
+    for _,height in ipairs({14,18,32,48}) do
+        for _,fontSize in ipairs({6,11,32}) do
             for _,side in ipairs({"left","right"}) do
                 for mask=0,15 do
                     local cfg=C.Snapshot()
@@ -144,6 +145,56 @@ s.palette="holy"
 Check(A.Resolve(s).fill:find("holy_ink.tga",1,true)~=nil,"explicit palette selects its static variant")
 s.palette="neutral"
 Check(A.Resolve(s).fill:find("living_ink.tga",1,true)~=nil,"neutral shared fill")
+-- Per-region inheritance, ARGB conversion and media resolution exercise the
+-- real shared binder while the stand-ins reject all aura/value/layout getters.
+local M=TwichUI.AuraweaveMedia
+local refined=C.Snapshot()
+refined.palette="custom"; refined.fillColor="80402010"; refined.fillOpacity=50; refined.brightness=100
+refined.backgroundColor="C0102030"; refined.backgroundOpacity=0
+refined.fillDirection="reverse"; refined.fontColor="FF112233"; refined.fontAlign="center"
+refined.durationStyle=true; refined.durationFontColor="80446688"; refined.durationFontSize=32
+refined.durationFontOutline="thick"; refined.durationFontShadow=false; refined.durationFontAlign="left"
+refined.stacksStyle=true; refined.stacksFontColor="FF778899"; refined.stacksFontSize=6
+refined.nameStyle=false; refined.nameFontColor="FFFF0000"
+A.Apply(r,100,refined,"harmful")
+Check(Near(r.bar.calls.SetStatusBarColor[1],64/255),"custom fill ARGB red")
+Check(Near(r.bar.calls.SetStatusBarColor[4],128/255*.5),"custom fill ARGB alpha composes with independent fill opacity")
+Check(r.bar.calls.SetReverseFill[1],"supported reverse fill direction reaches native initializer")
+Check(r.track.calls.SetAlpha[1]==0 and Near(r.track.calls.SetVertexColor[4],192/255),"independent track alpha and ARGB")
+Check(Near(r.name.calls.SetTextColor[1],17/255),"disabled region style inherits shared color")
+Check(Near(r.time.calls.SetTextColor[1],68/255) and Near(r.time.calls.SetTextColor[4],128/255),"independent duration ARGB")
+Check(r.time.calls.SetFont[3]=="THICKOUTLINE" and r.time.calls.SetJustifyH[1]=="LEFT","independent outline/alignment")
+Check(r.name.calls.SetJustifyH[1]=="CENTER" and r.stacks.calls.SetJustifyH[1]=="RIGHT","shared name alignment and independent stack default")
+Check(r.time.calls.SetShadowColor[4]==0 and r.time.calls.SetShadowOffset[1]==0,"independent shadow disabled")
+Check(r.time.calls.SetFont[2]<=refined.height-4 and r.stacks.calls.SetFont[2]==6,"independent faces fit fixed row")
+for _,side in ipairs({"left","right"}) do
+    for _,size in ipairs({0,8,48}) do
+        refined.iconSize,refined.iconGap,refined.iconSide,refined.iconInset=size,16,side,20
+        A.Apply(r,100,refined,"helpful")
+        local g=r.geometry
+        for _,key in ipairs({"icon","name","time","stacks","fill","track","border"}) do
+            local z=g.zones[key]
+            Check(z.x>=0 and z.y>=0 and z.x+z.w<=g.width and z.y+z.h<=g.height,"new geometry stays within row "..key)
+        end
+        Check(g.zones.name.x+g.zones.name.w<=g.zones.stacks.x-3,"large requested icon cannot consume text slots")
+        Check(Near(r.icon.calls.SetTexCoord[1],.2) and Near(r.icon.calls.SetTexCoord[2],.8),"configured crop is bounded")
+    end
+end
+local originalFonts=TwichUI.MenuStyle.Fonts
+TwichUI.MenuStyle.StatusBars={Resolve=function(name)
+    if name=="Registered Ink" then return "Interface\\Registered\\Ink","ok" end
+end}
+local external,externalState=M.Fill("Registered Ink",refined,"helpful")
+Check(external=="Interface\\Registered\\Ink" and externalState=="ok","registered statusbar selection uses existing adapter")
+local missing,missingState=M.Fill("Missing Ink",refined,"helpful")
+Check(type(missing)=="string" and missingState=="missing","missing media safely falls back")
+Check(M.FillChoices("Missing Ink")[#M.FillChoices("Missing Ink")][1]=="Missing Ink","missing fill remains selectable and visible")
+Check(M.FontChoices("Missing Font")[#M.FontChoices("Missing Font")][1]=="Missing Font","missing font selection retained")
+Check(next(TwichUIDB.ui)=="auraweave","media lookups persist no new settings")
+local oldFrameCount=#created
+for _=1,30 do A.Apply(r,100,refined,"helpful") end
+Check(#created==oldFrameCount,"all refinement edits reuse existing native/preview regions")
+TwichUI.MenuStyle.Fonts=originalFonts
 for _,loc in ipairs({"koKR","zhCN","zhTW","ruRU"}) do
     locale=loc; local old=fontCalls; A.Apply(r,240,s,"helpful")
     Check(fontCalls==old and r.name.calls.SetFont[1]=="locale-game-font","non-Western locale keeps native font: "..loc)

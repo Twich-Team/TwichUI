@@ -98,12 +98,20 @@ function P.Place(frame, width, height)
     return true
 end
 
+local function SampleCounts()
+    return C.Get("harmful") and math.min(3,C.Get("harmfulLimit")) or 0,
+        C.Get("helpful") and math.min(3,C.Get("helpfulLimit")) or 0
+end
 local function Size()
-    local harmful = C.Get("harmful") and C.Get("harmfulLimit") or 0
-    local helpful = C.Get("helpful") and C.Get("helpfulLimit") or 0
-    local h = harmful * (C.Get("height", "harmful") + C.Get("spacing", "harmful"))
-        + helpful * (C.Get("height", "helpful") + C.Get("spacing", "helpful"))
-    return P.Resolve().width, math.max(18, h - C.Get("spacing", helpful > 0 and "helpful" or "harmful"))
+    -- A bounded placement schematic, not a native active-aura count or footprint readback.
+    local harmful,helpful=SampleCounts()
+    local h=0
+    if harmful>0 then h=harmful*C.Get("height","harmful")+(harmful-1)*C.Get("spacing","harmful") end
+    if helpful>0 then
+        if harmful>0 then h=h+C.Get("groupSpacing","helpful") end
+        h=h+helpful*C.Get("height","helpful")+(helpful-1)*C.Get("spacing","helpful")
+    end
+    return P.Resolve().width,math.max(18,h)
 end
 local function PlaceMover()
     local w, h = Size()
@@ -116,20 +124,28 @@ local function PlaceMover()
     local icons = { "Spell_Shadow_ShadowWordPain", "Spell_Holy_Stoicism", "Spell_Shadow_DevouringPlague",
         "Spell_Holy_Renew", "Spell_Holy_PowerWordShield", "Spell_Holy_PrayerOfMendingtga" }
     local offset = 0
-    for i = 1, 6 do
-        local scope = i <= 3 and "harmful" or "helpful"
+    local harmful,helpful=SampleCounts()
+    for i=harmful+helpful+1,#samples do samples[i].frame:Hide() end
+    for i=1,harmful+helpful do
+        local scope=i<=harmful and "harmful" or "helpful"
+        local example=i<=harmful and i or (3+i-harmful)
+        if i==harmful+1 and harmful>0 then
+            offset=offset-C.Get("spacing","harmful")+C.Get("groupSpacing","helpful")
+        end
         local style = C.Snapshot(scope)
+        style.motion,style.reducedMotion="static",true
         local sample = samples[i]
         if not sample then
             local f = CreateFrame("Frame", nil, mover)
             f:EnableMouse(false)
             sample = { frame = f, regions = a.Create(f, w, style, scope) }; samples[i] = sample
         else a.Apply(sample.regions, w, style, scope) end
+        sample.frame:Show()
         local point = C.Get("grow") == "up" and "BOTTOMLEFT" or "TOPLEFT"
         sample.frame:ClearAllPoints()
         sample.frame:SetPoint(point, mover, point, 0, point == "BOTTOMLEFT" and offset or -offset)
-        sample.regions.icon:SetTexture("Interface\\Icons\\" .. icons[i])
-        sample.regions.name:SetText(names[i]); sample.regions.time:SetText((i * 3) .. "s")
+        sample.regions.icon:SetTexture("Interface\\Icons\\" .. icons[example])
+        sample.regions.name:SetText(names[example]); sample.regions.time:SetText((example * 3) .. "s")
         sample.regions.stacks:SetText(i == 3 and "3" or "")
         sample.regions.bar:SetMinMaxValues(0, 1); sample.regions.bar:SetValue(1 - i * 0.1)
         offset = offset + style.height + style.spacing
@@ -161,14 +177,14 @@ local function BuildMover()
     mover:SetClampedToScreen(true); mover:RegisterForDrag("LeftButton")
     if mover.SetDontSavePosition then mover:SetDontSavePosition(true) end
     local track = mover:CreateTexture(nil, "BACKGROUND")
-    track:SetAllPoints(); track:SetColorTexture(0.22, 0.12, 0.32, 0.8)
+    track:SetAllPoints(); track:SetColorTexture(0.06, 0.045, 0.035, 0.95)
     local handle = CreateFrame("Frame", nil, mover)
     handle:SetPoint("BOTTOMLEFT", mover, "TOPLEFT", 0, 3); handle:SetSize(240, 44)
     handle:EnableMouse(true); handle:RegisterForDrag("LeftButton")
     local face = handle:CreateTexture(nil, "BACKGROUND")
     face:SetAllPoints(); face:SetColorTexture(0.16, 0.11, 0.07, 0.95)
     local label = handle:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    label:SetPoint("CENTER"); label:SetText("Auraweave placement (simulated)\nDrag; right-click to save\nEscape cancels")
+    label:SetPoint("CENTER"); label:SetText("Auraweave · sample placement\nDrag or use arrows · Shift for larger steps\nEnter/right-click saves · Esc cancels")
     mover:SetScript("OnDragStart", function(self) if not Combat() then self:StartMoving() end end)
     local function DragStop(self)
         self:StopMovingOrSizing()
@@ -192,12 +208,24 @@ local function BuildMover()
     handle:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then P.Finish(true) end end)
     mover:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then P.Finish(true) end end)
     mover:SetScript("OnKeyDown", function(self, key)
-        self:SetPropagateKeyboardInput(key ~= "ESCAPE")
-        if key == "ESCAPE" then P.Finish(false) end
+        local nudges={LEFT={-1,0},RIGHT={1,0},UP={0,1},DOWN={0,-1}}
+        local nudge=nudges[key]
+        self:SetPropagateKeyboardInput(key~="ESCAPE" and key~="ENTER" and not nudge)
+        if key=="ESCAPE" then P.Finish(false)
+        elseif key=="ENTER" then P.Finish(true)
+        elseif nudge and not Combat() then
+            if not staged then DragStop(self) end
+            if staged then
+                local step=IsShiftKeyDown and IsShiftKeyDown() and 10 or 1
+                local x,y=staged.x+nudge[1]*step,staged.y+nudge[2]*step
+                if C.Valid("x",x) and C.Valid("y",y) then staged={x=x,y=y};PlaceMover() end
+            end
+        end
     end)
     mover:Hide()
 end
 function P.Edit()
+    if not C.CanEdit() then return false,"This Auraweave profile is read-only." end
     if Combat() then return false, "Leave combat to place Auraweave." end
     if editing then P.Finish(true); return true end
     BuildMover()

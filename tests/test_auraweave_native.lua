@@ -4,9 +4,18 @@
 local fixtureOnly = ... == "fixture"
 local function Fixture(options)
     options = options or {}
-    local c = { events = {}, timers = {}, scopes = {}, gauges = {}, frames = {}, buttons = {}, errors = {}, creates = 0, combat = false }
+    local c = { events = {}, timers = {}, scopes = {}, gauges = {}, frames = {}, buttons = {}, errors = {}, creates = 0,
+        combat = false, animations = {}, animationGroups = {}, formatters = {}, colorCurves = {}, textureLookups = 0, durationOptionCalls = 0, durationBareCalls = 0 }
     setmetatable(c, { __index = _G }); c._G = c
     local function noop() end
+    local function Sealed(object)
+        while object do
+            if rawget(object,"sealed") then return true end
+            object=rawget(object,"parent")
+        end
+        return false
+    end
+    local function Mutable(object) assert(not Sealed(object),"forbidden post-initializer region/animation mutation") end
     local function frame(kind)
         local f = { kind = kind, scripts = {}, width = 240, height = 18, scale = 1, centerX = 800, centerY = 450 }
         function f:SetSize(w,h) self.width,self.height=w,h end
@@ -39,6 +48,34 @@ local function Fixture(options)
         function f:SetAllPoints() end
         function f:SetColorTexture() end
         function f:SetTexture(t) self.texture=t end
+        function f:SetDrawLayer() end
+        function f:SetBlendMode(mode) self.blend=mode end
+        function f:GetStatusBarTexture()
+            Mutable(self) -- initializer-only object lookup, never a size/value read
+            c.textureLookups=c.textureLookups+1
+            if not self.fillTexture then self.fillTexture=frame("Texture"); self.fillTexture.parent=self end
+            return self.fillTexture
+        end
+        function f:CreateAnimationGroup()
+            Mutable(self)
+            local group={parent=self,animations={}}
+            c.animationGroups[#c.animationGroups+1]=group
+            function group:CreateAnimation(kind)
+                Mutable(self); assert(not self.adopted,"native group adoption forbids new animations")
+                assert(kind=="Alpha","only source-supported Alpha fixture")
+                local animation={parent=self,kind=kind,target=self.parent}
+                self.animations[#self.animations+1]=animation; c.animations[#c.animations+1]=animation
+                for _, key in ipairs({"FromAlpha","ToAlpha","Duration","Smoothing"}) do
+                    animation["Set"..key]=function(a,value) Mutable(a); assert(not self.adopted); a[key]=value end
+                end
+                return animation
+            end
+            function group:SetLooping(value) Mutable(self); assert(not self.adopted); self.looping=value end
+            function group:SetToFinalAlpha(value) Mutable(self); assert(not self.adopted); self.finalAlpha=value end
+            -- No Play, progress query, scripts or hooks: the addon only registers
+            -- configuration. This fixture does not simulate native aura lifetime.
+            return group
+        end
         function f:SetMinMaxValues(a,b) self.minimum,self.maximum=a,b end
         function f:SetValue(v) self.value=v end
         function f:SetFrameStrata() end
@@ -47,6 +84,13 @@ local function Fixture(options)
         f.SetDontSavePosition,f.StartMoving,f.StopMovingOrSizing,f.SetPropagateKeyboardInput=noop,noop,noop,noop
         function f:CreateTexture() local child=frame("Texture"); child.parent=self; return child end
         function f:CreateFontString() local child=frame("FontString"); child.parent=self; return child end
+        for key,fn in pairs(f) do
+            if type(fn)=="function" and (key:find("^Set") or key:find("^Create") or key:find("^Clear")
+                or key=="Show" or key=="Hide" or key=="EnableMouse" or key=="GetWidth" or key=="GetHeight"
+                or key=="IsShown" or key=="GetEffectiveScale" or key=="GetCenter" or key=="GetAttribute") then
+                f[key]=function(self,...) Mutable(self); return fn(self,...) end
+            end
+        end
         c.frames[#c.frames+1]=f
         return f
     end
@@ -61,7 +105,31 @@ local function Fixture(options)
         assert(not self.callbacks[key],"duplicate Edit Mode callback"); self.callbacks[key]={fn=fn,owner=owner}
     end
     function c.EventRegistry:UnregisterCallback(key) self.callbacks[key]=nil end
-    c.Enum={ StatusBarTimerDirection={RemainingTime=0} }
+    c.Enum={ StatusBarTimerDirection={RemainingTime=0}, SecondsFormatterInterval={Seconds=0,Minutes=1,Hours=2,Days=3},
+        SecondsFormatterAbbreviation={None=0,Truncate=1,OneLetter=2}, SecondsFormatterRounding={RoundUp=0,Truncate=1},
+        DurationTextBindingProperty={RemainingDuration=0}, LuaCurveType={Linear=0,Step=1} }
+    c.CreateColor=function(r,g,b,a)
+        return {r=r,g=g,b=b,a=a,GetRGBA=function() return r,g,b,a end}
+    end
+    c.C_StringUtil={CreateSecondsFormatter=function()
+        local formatter={}
+        for _,key in ipairs({"DefaultAbbreviation","DesiredUnitCount","MinInterval","MaxInterval","Rounding",
+            "CanRoundUpIntervals","CanRoundUpLastUnit","MillisecondsThreshold"}) do
+            formatter["Set"..key]=function(self,value) self[key]=value end
+        end
+        c.formatters[#c.formatters+1]=formatter
+        return formatter
+    end}
+    c.C_CurveUtil={CreateColorCurve=function()
+        local curve={points={}}
+        function curve:SetType(kind) self.kind=kind end
+        function curve:AddPoint(value,color)
+            assert(type(value)=="number" and type(color)=="table" and type(color.GetRGBA)=="function")
+            self.points[#self.points+1]={value=value,color=color}
+        end
+        c.colorCurves[#c.colorCurves+1]=curve
+        return curve
+    end}
     c.AuraContainerSortMethod={Default=0,Expiration=4,Name=6}
     c.AuraContainerSortDirection={Normal=0,Reverse=1}
     c.CustomAuraContainerAuraProcessingPolicy={None=0}
@@ -84,30 +152,57 @@ local function Fixture(options)
             assert(opts.templateNames==nil,"CustomAuraButtonTemplate already inherited by native provider")
             local g={filter=filter,options=opts,buttons={}}
             self.groups[scope]=g
-            for _=1,10 do
+            function g.Prepare(limit)
+                -- Public source allocates batches of ten, not one frame per
+                -- visible aura. This is fixture preparation, never active count.
+                local prepared=math.ceil(limit/10)*10
+                assert(prepared<=20,"configured per-group cap bounds preparation")
+                for _=#g.buttons+1,prepared do
                 local frozen=false
                 local b=frame("AuraButton"); b.bindings={}; b.parent=self
                 function b:SetSize(w,h) assert(not frozen); self.width,self.height=w,h end
                 function b:SetCancelAuraButtons(v) assert(not frozen and v==nil); self.cancelConfigured=true end
                 function b:EnableMouse(v) assert(not frozen and v==false); self.mouse=false end
+                function b:AddAuraShownAnimation(group)
+                    assert(not frozen and not group.adopted,"native shown binder is initializer-only")
+                    local parent=group.parent
+                    while parent and parent~=self do parent=parent.parent end
+                    assert(parent==self,"animation target must descend from native button")
+                    assert(#group.animations>0,"complete animation before adoption")
+                    self.shownAnimations=self.shownAnimations or {}
+                    self.shownAnimations[#self.shownAnimations+1]=group; group.adopted=true
+                end
+                if options.missingShownBinder then b.AddAuraShownAnimation=nil end
                 for _,key in ipairs({"Icon","SpellName","DurationText","ApplicationCount","DurationBar"}) do
                     b["Set"..key]=function(self,region,settings)
                         assert(not frozen,"forbidden post-init write")
                         if key=="DurationBar" then assert(settings.direction==0,"must drain remaining time") end
+                        if key=="DurationText" then
+                            if settings~=nil then
+                                c.durationOptionCalls=c.durationOptionCalls+1
+                                if options.rejectDurationOptions then error("fixture rejected optional duration options") end
+                            else
+                                c.durationBareCalls=c.durationBareCalls+1
+                                if options.rejectBareDuration then error("fixture rejected baseline duration binding") end
+                            end
+                        end
                         self.bindings[key]={region=region,options=settings}
                     end
                 end
                 if options.missingBinder then b.SetDurationBar=nil end
                 opts.initializeFrame(b)
                 frozen=true
+                b.sealed=true
                 setmetatable(b,{__index=function(_,k) error("forbidden native button access: "..k) end})
                 g.buttons[#g.buttons+1]=b; c.buttons[#c.buttons+1]=b
+                end
             end
+            g.Prepare(opts.maxFrameCount or 3)
         end
         local setterFields={SetAuraGroupFilterString="filter",SetAuraGroupCandidateFilters="candidates",
             SetAuraGroupMaxFrameCount="limit",SetAuraGroupEnabled="enabled",SetAuraGroupLayout="layout"}
         for name,key in pairs(setterFields) do
-            f[name]=function(self,scope,value) assert(not c.combat,"structural native setter in combat"); self.groups[scope][key]=value end
+            f[name]=function(self,scope,value) assert(not c.combat,"structural native setter in combat"); self.groups[scope][key]=value; if key=="limit" then self.groups[scope].Prepare(value) end end
         end
         function f:SetAuraGroupSortMethod(scope,method,direction)
             assert(not c.combat); self.groups[scope].sort={method,direction}
@@ -153,13 +248,18 @@ local function Fixture(options)
         assert(w>=100 and w<=700 and type(style)=="table")
         if options.appearanceFailure then error("fixture appearance rejected") end
         local regions={bar=frame("StatusBar"),icon=frame("Texture"),name=frame("FontString"),time=frame("FontString"),stacks=frame("FontString")}
+        for _, region in pairs(regions) do region.parent=button end
         return regions
     end, Apply=function(regions) return regions end }
     local function load(name)
         local fn=assert(loadfile(ROOT.."auraweave/"..name..".lua")); setfenv(fn,c); fn()
     end
     c.STANDARD_TEXT_FONT="Fonts\\FRIZQT__.TTF"
-    load("Config"); if options.realAppearance then load("Appearance") end; load("Position"); load("Native")
+    load("Config")
+    if options.realEffects then load("Effects") end
+    if options.realAppearance then load("Media"); load("Appearance") end
+    if options.realMotion then load("Motion") end
+    load("Position"); load("Native")
     c.R,c.C,c.N,c.P=R,R.AuraweaveConfig,R.AuraweaveNative,R.AuraweavePosition
     function c.Enable(on) R.enabled=on; c.N.Refresh() end
     if not options.beforeLogin then c.Fire("PLAYER_LOGIN"); c.Flush() end
@@ -260,7 +360,7 @@ zoning.Fire("PLAYER_ENTERING_WORLD")
 check(zoning.container.configurations==configurations+1 and zoning.creates==1,"world entry reconfigures existing native pools")
 
 local source=assert(io.open(ROOT.."auraweave/Native.lua")):read("*a")
-for _,pattern in ipairs({"C_UnitAuras",":GetAura",":GetValue",":GetText",":GetWidth",":GetHeight",":GetStatusBarTexture",
+for _,pattern in ipairs({"C_UnitAuras",":GetAura",":GetValue",":GetText",":GetWidth",":GetHeight",
     "COMBAT_LOG", "SetScript%s*%(%s*[\"']OnUpdate", "NewTicker", "ClearAuraGroups", "PrivateMixin", "hooksecurefunc"}) do
     check(not source:find(pattern),"restricted native operation: "..pattern)
 end
@@ -288,4 +388,111 @@ local idle=Fixture()
 check(idle.events.PLAYER_TARGET_CHANGED==nil,"default-off module leaves target lifecycle unregistered")
 for _=1,20 do idle.Enable(true); idle.Enable(false) end
 check(idle.events.PLAYER_TARGET_CHANGED==nil and idle.gauges["auraweave.targetListener"].read()==0,"disable releases its target listener without touching other modules")
+
+-- Future/held configuration must never render seemingly valid native defaults.
+for _, heldKind in ipairs({"future","persist"}) do
+    local t=Fixture()
+    local saved={version=t.C.VERSION+1,height=31,helpful=false,foreign={keep=true}}
+    if heldKind=="future" then t.TwichUIDB.ui.auraweave=saved
+    else t.R.Persist={IsHeld=function() return true end} end
+    t.Enable(true); t.Flush()
+    check(t.creates==0 and not t.N.Status().active and t.N.Status().capability=="configuration-held",
+        heldKind.." data cannot construct/show default native rows")
+    check(t.events.PLAYER_TARGET_CHANGED==nil and t.gauges["auraweave.targetListener"].read()==0,
+        heldKind.." configuration releases target listener")
+    if heldKind=="future" then check(t.TwichUIDB.ui.auraweave==saved and saved.height==31 and saved.foreign.keep,
+        "future native refusal preserves saved data") end
+end
+local heldActive=Fixture(); heldActive.Enable(true)
+heldActive.TwichUIDB.ui.auraweave={version=heldActive.C.VERSION+1,height=31}
+heldActive.N.Refresh(); heldActive.Flush()
+check(not heldActive.container.enabled and not heldActive.N.Status().active and heldActive.events.PLAYER_TARGET_CHANGED==nil,
+    "becoming held disables existing output and unregisters target listener")
+local bounded=Fixture(); bounded.C.Set("helpfulLimit",12); bounded.C.Set("harmfulLimit",12); bounded.Enable(true)
+check(#bounded.buttons==40 and #bounded.container.groups.helpful.buttons==20 and #bounded.container.groups.harmful.buttons==20,
+    "cap twelve each prepares forty batch-granular native frames, never an aura count")
+for _=1,20 do bounded.Enable(false); bounded.Enable(true) end
+check(#bounded.buttons==40 and bounded.creates==1,"maximum-cap toggles reuse bounded native preparation")
+local exclusions=Fixture()
+exclusions.C.Set("helpfulHiddenSpells","17,139"); exclusions.C.Set("harmfulHiddenSpells","589")
+exclusions.Enable(true)
+local ec=exclusions.container.groups
+check(ec.helpful.candidates.excludeSpellIDs[17] and ec.helpful.candidates.excludeSpellIDs[139],
+    "helpful group receives configured exact exclusion map")
+check(ec.harmful.candidates.excludeSpellIDs[589] and not ec.harmful.candidates.excludeSpellIDs[17],
+    "harmful exclusion map is independent")
+check(ec.helpful.filter=="HELPFUL|PLAYER" and ec.harmful.candidates.maxDuration==3600,
+    "conditional exclusion preserves automatic polarity/ownership/duration discovery")
+exclusions.combat=true; exclusions.C.Set("harmfulHiddenSpells","none")
+check(exclusions.N.Status().pending and ec.harmful.candidates.excludeSpellIDs[589],"combat exclusion edit defers inbound configuration")
+exclusions.combat=false; exclusions.Fire("PLAYER_REGEN_ENABLED")
+check(ec.harmful.candidates.excludeSpellIDs==nil,"empty exclusion list omits native map after combat")
+local live=Fixture({realMotion=true}); live.Enable(true)
+check(live.N.Status().active and #live.errors==0 and #live.animationGroups==20,
+    "actual Motion integrates before native region adoption")
+check(live.buttons[1].bindings.DurationText.options.textColor.property==live.Enum.DurationTextBindingProperty.RemainingDuration,
+    "native duration text receives the public remaining-duration curve options")
+check(live.N.Status().duration.helpful.format=="native" and live.N.Status().duration.helpful.lowTimeColor
+    and live.N.Status().duration.helpful.clientQualified==false,"duration status exposes truthful plain configuration capability")
+check(live.N.Status().duration.helpful.textFormatter==nil and live.N.Status().duration.helpful.textColor==nil,
+    "duration capability status never retains adopted formatter/curve objects")
+local noDuration=Fixture({realMotion=true}); noDuration.C.Set("duration",false); noDuration.C.Set("durationFormat","decimal")
+noDuration.Enable(true)
+check(#noDuration.colorCurves==0 and #noDuration.formatters==0 and noDuration.buttons[1].bindings.DurationText==nil,
+    "hidden duration text allocates no unused formatter/curve bindings")
+local rejectedOptions=Fixture({realMotion=true,rejectDurationOptions=true}); rejectedOptions.Enable(true)
+check(rejectedOptions.N.Status().active and rejectedOptions.container.enabled,"rejected optional duration binder preserves core tracking")
+check(rejectedOptions.durationOptionCalls==20 and rejectedOptions.durationBareCalls==20,"one bare duration retry per rejected optional row")
+check(rejectedOptions.N.Status().duration.helpful.binderFallback and rejectedOptions.N.Status().duration.helpful.format=="native"
+    and not rejectedOptions.N.Status().duration.helpful.lowTimeColor,"duration fallback capability is truthful")
+check(rejectedOptions.buttons[1].bindings.DurationText.options==nil and rejectedOptions.buttons[1].bindings.DurationBar~=nil,
+    "bare duration and native remaining-time bar still bind")
+check(#rejectedOptions.errors==20 and rejectedOptions.N.Status().effectFallback~=nil,"optional binder failures reach existing collector/status")
+local rejectedBaseline=Fixture({realMotion=true,rejectDurationOptions=true,rejectBareDuration=true}); rejectedBaseline.Enable(true)
+check(not rejectedBaseline.N.Status().active and rejectedBaseline.durationOptionCalls==1 and rejectedBaseline.durationBareCalls==1,
+    "baseline duration failure remains fatal after exactly one fallback retry")
+rejectedBaseline.N.Refresh(); rejectedBaseline.Enable(false); rejectedBaseline.Enable(true)
+check(rejectedBaseline.creates==1 and rejectedBaseline.durationBareCalls==1,"fatal baseline cannot leak pools or retry adopted rows")
+local partial=Fixture()
+local called=0
+partial.R.AuraweaveMotion={BindNative=function()
+    called=called+1
+    if called==1 then return {mode="static",sourceSupported=false,reason="synthetic-first-row-failure",clientQualified=false} end
+    return {mode="subtle",sourceSupported=true,nativeShownAlpha=true,reason="native-shown-alpha",clientQualified=false,
+        privateObject=setmetatable({},{__tostring=function() error("private object leaked") end})}
+end}
+partial.Enable(true)
+local summary=partial.N.Status()
+check(summary.active and summary.motion.harmful.fallback and summary.motion.harmful.partialFallback,
+    "motion fallback stays sticky when later prepared rows succeed")
+check(summary.motion.harmful.fallbackReason=="synthetic-first-row-failure" and not summary.motion.helpful.fallback,
+    "first failure reason retained per group without contaminating other group")
+check(summary.motion.harmful.privateObject==nil,"native status emits only allowlisted scalar motion capability")
+summary.motion.harmful.fallback=false; summary.motion.harmful.mode="tampered"
+check(partial.N.Status().motion.harmful.fallback and partial.N.Status().motion.harmful.mode=="subtle",
+    "caller cannot mutate internal motion status")
+local ds=rejectedOptions.N.Status(); ds.duration.helpful.format="tampered"; ds.duration.helpful.binderFallback=false
+check(rejectedOptions.N.Status().duration.helpful.format=="native" and rejectedOptions.N.Status().duration.helpful.binderFallback,
+    "caller cannot mutate internal duration status")
+local failedFactory=Fixture({realMotion=true})
+failedFactory.C.Set("durationFormat","seconds"); failedFactory.C_StringUtil=nil; failedFactory.Enable(true)
+check(failedFactory.N.Status().active and failedFactory.N.Status().duration.helpful.fallback
+    and failedFactory.N.Status().effectFallback~=nil,"optional formatter factory fallback is reported without disabling tracking")
+local layoutCount=live.container.configurations
+local styleGroups=#live.animationGroups
+live.C.Set("durationFormat","twoUnits","helpful"); live.C.Set("fontColor","80402010","harmful"); live.Flush()
+check(live.N.Status().reloadRequired and #live.animationGroups==styleGroups and live.container.configurations==layoutCount,
+    "new immutable formatter/color settings request reload without rebinding/allocating")
+live.C.Set("groupSpacing",12,"helpful"); live.Flush()
+check(live.container.groups.helpful.layout.groupSpacing==12 and #live.animationGroups==styleGroups,
+    "runtime scoped group spacing applies without native style mutation")
+for _, phase in ipairs({"BindNative","DurationOptions"}) do
+    local optional=Fixture()
+    optional.R.AuraweaveMotion={[phase]=function() error("synthetic optional failure") end}
+    optional.Enable(true)
+    check(optional.N.Status().active and optional.container.enabled and #optional.errors>0,
+        "optional "..phase.." exception preserves working native tracking")
+    check(optional.buttons[1].bindings.DurationBar~=nil,"optional failure still binds native remaining-time bar")
+end
+
 print("PASSED: Auraweave native, "..checks.." checks (public API fixture; no client combat validation)")

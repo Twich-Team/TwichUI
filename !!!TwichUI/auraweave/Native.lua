@@ -12,9 +12,11 @@ local active, reloadRequired = false, false
 local startupReady, startupQueued = false, false
 local targetListening, TargetChanged = false, nil
 local capability, lastError = "not-initialized", nil
+local motionCapabilities, durationCapabilities, effectFallback = {}, {}, nil
 local scopes = { "harmful", "helpful" }
-local styleKeys = { "preset", "height", "opacity", "track", "backgroundOpacity", "brightness",
-    "border", "icon", "iconSide", "name", "duration", "stacks", "fontSize", "palette" }
+-- Immutable initializer appearance is compared using the actual schema, so new
+-- font/material fields cannot silently miss the live-application notice.
+local function Baked(key) return C.SCOPED[key] and key~="spacing" and key~="groupSpacing" end
 local required = { "AddAuraGroup", "SetUnit", "SetEnabled", "UpdateAllAuras", "SetEditModePreviewEnabled",
     "SetAuraProcessingPolicy", "SetAuraGroupEnabled", "SetAuraGroupFilterString", "SetAuraGroupCandidateFilters",
     "SetAuraGroupMaxFrameCount", "SetAuraGroupSortMethod", "SetAuraGroupLayout", "SetFlowLayoutAxis",
@@ -56,10 +58,13 @@ local function Filter(scope)
     return (scope == "harmful" and "HARMFUL" or "HELPFUL") .. (C.Get("onlyMine") and "|PLAYER" or "")
         .. (scope == "harmful" and "|INCLUDE_NAME_PLATE_ONLY" or "")
 end
-local function Candidates()
+local function Candidates(scope)
     -- A non-nil maximum excludes permanent auras and caps ORIGINAL duration.
     -- Turning timedOnly off removes this filter, admitting permanent auras.
-    return C.Get("timedOnly") and { maxDuration = C.Get("maxDuration") } or {}
+    local out=C.Get("timedOnly") and {maxDuration=C.Get("maxDuration")} or {}
+    local list=C.Get(scope.."HiddenSpells")
+    if list and list~="none" then out.excludeSpellIDs=C.SpellMap(list) end
+    return out
 end
 local function Sort()
     local key = C.Get("sort")
@@ -69,11 +74,41 @@ local function Sort()
 end
 local function Layout(scope, index)
     return { layoutIndex = index, elementWidth = width, elementHeight = styles[scope].height,
-        elementSpacing = C.Get("spacing", scope), groupSpacing = 0, forceNewLine = false }
+        elementSpacing = C.Get("spacing", scope), groupSpacing = C.Get("groupSpacing", scope), forceNewLine = false }
 end
 
+local function OptionalFault(phase, err)
+    if R.Fault then pcall(R.Fault, "Auraweave optional " .. phase, err) end
+end
+local function RecordMotion(scope, result)
+    local previous = motionCapabilities[scope]
+    local fallback = result.sourceSupported == false
+    result.fallback = fallback or (previous and previous.fallback) or false
+    result.partialFallback = result.fallback and (result.nativeShownAlpha == true
+        or (previous and (previous.nativeShownAlpha == true or previous.partialFallback == true))) or false
+    result.fallbackReason = fallback and result.reason or (previous and previous.fallbackReason)
+    motionCapabilities[scope] = result
+    if fallback then effectFallback = effectFallback or "motion-static-fallback" end
+end
 local function Initializer(scope)
     local style, fixedWidth = styles[scope], width
+    local durationOptions, durationAccepted
+    if style.duration and R.AuraweaveMotion and R.AuraweaveMotion.DurationOptions then
+        local ok,result,summary=pcall(R.AuraweaveMotion.DurationOptions,style)
+        if ok then
+            durationOptions=result; durationCapabilities[scope]=summary
+            if summary and (summary.formatterReason=="native-formatter-unavailable"
+                or summary.warningReason=="native-color-curve-unavailable") then
+                summary.fallback=true
+                effectFallback=effectFallback or "duration-style-fallback"
+            end
+        else
+            effectFallback=effectFallback or "duration-style-fallback"
+            durationCapabilities[scope]={fallback=true,format="native",lowTimeColor=false,
+                formatterReason="native-style-unavailable",clientQualified=false}
+            OptionalFault("duration style",result)
+        end
+    end
     return function(button)
         -- The callback is allowed only during native allocation, before access
         -- restrictions. Binding consumes these objects; nothing escapes this scope.
@@ -84,11 +119,44 @@ local function Initializer(scope)
             button:SetCancelAuraButtons(nil)
             button:EnableMouse(false) -- public input setter, no scripts or private click hooks
             button:SetSize(fixedWidth, style.height)
-            local regions = R.AuraweaveAppearance.Create(button, fixedWidth, style, scope)
+            local regions = R.AuraweaveAppearance.Create(button, fixedWidth, style, scope, "native")
+            -- Optional animation setup consumes only newly created references.
+            -- Failure must not replace or disable the owner's working aura path.
+            if R.AuraweaveMotion and R.AuraweaveMotion.BindNative then
+                local bound,result=pcall(R.AuraweaveMotion.BindNative,button,regions,style,scope)
+                if bound and type(result)=="table" then RecordMotion(scope,result) else
+                    RecordMotion(scope,{mode="static",reason="native-motion-unavailable",
+                        sourceSupported=false,clientQualified=false})
+                    OptionalFault("motion",result)
+                end
+            else RecordMotion(scope,{mode="static",reason="native-motion-unavailable",
+                sourceSupported=false,clientQualified=false}) end
             regions.bar:EnableMouse(false)
             if style.icon then button:SetIcon(assert(regions.icon)) end
             if style.name then button:SetSpellName(assert(regions.name)) end
-            if style.duration then button:SetDurationText(assert(regions.time)) end
+            if style.duration then
+                local text=assert(regions.time)
+                if durationOptions then
+                    local bound,why=pcall(button.SetDurationText,button,text,durationOptions)
+                    if not bound then
+                        -- Public nil-options binding restores native defaults.
+                        -- Retry only the baseline, once, before adoption finishes.
+                        effectFallback=effectFallback or "duration-binding-fallback"
+                        local summary=durationCapabilities[scope] or {}
+                        summary.fallback,summary.binderFallback=true,true
+                        summary.partialFallback=durationAccepted==true
+                        summary.format,summary.lowTimeColor="native",false
+                        summary.formatterReason,summary.warningReason="native-binding-fallback","native-binding-fallback"
+                        durationCapabilities[scope]=summary
+                        OptionalFault("duration binding",why)
+                        button:SetDurationText(text)
+                    else
+                        durationAccepted=true
+                        local summary=durationCapabilities[scope]
+                        if summary and summary.binderFallback then summary.partialFallback=true end
+                    end
+                else button:SetDurationText(text) end
+            end
             if style.stacks then button:SetApplicationCount(assert(regions.stacks)) end
             button:SetDurationBar(assert(regions.bar), { direction = Enum.StatusBarTimerDirection.RemainingTime })
         end)
@@ -118,7 +186,7 @@ local function Build()
     local method, direction = Sort()
     for index, scope in ipairs(scopes) do
         container:AddAuraGroup(scope, Filter(scope), {
-            initializeFrame = Initializer(scope), candidateFilters = Candidates(),
+            initializeFrame = Initializer(scope), candidateFilters = Candidates(scope),
             maxFrameCount = C.Get(scope .. "Limit"), sortMethod = method, sortDirection = direction,
             layout = Layout(scope, index),
         })
@@ -130,20 +198,27 @@ end
 local function ChangedStyle()
     if math.abs(R.AuraweavePosition.Resolve().width - width) > 0.01 then return true end
     for _, scope in ipairs(scopes) do
-        for _, key in ipairs(styleKeys) do
-            if C.Get(key, scope) ~= styles[scope][key] then return true end
+        for key in pairs(C.SCOPED) do
+            if Baked(key) and C.Get(key, scope) ~= styles[scope][key] then return true end
         end
     end
     return false
 end
 
 local function Configure()
-    WatchTarget(Enabled() and true or false)
+    WatchTarget(Enabled() and C.CanEdit() and true or false)
     if not Enabled() then
         pending, active = false, false
         if container then container:SetEnabled(false) end
         if holder then holder:Hide() end
         R.AuraweavePosition.Refresh()
+        return
+    end
+    if not C.CanEdit() then
+        pending,active=false,false
+        capability,lastError="configuration-held","newer-or-held-profile"
+        if container then container:SetEnabled(false) end
+        if holder then holder:Hide() end
         return
     end
     -- EllesmereUI creates its target in its PLAYER_LOGIN handler. Initializing
@@ -166,7 +241,7 @@ local function Configure()
     -- All of these are documented inbound setters; they reuse the same two pools.
     for index, scope in ipairs(scopes) do
         container:SetAuraGroupFilterString(scope, Filter(scope))
-        container:SetAuraGroupCandidateFilters(scope, Candidates())
+        container:SetAuraGroupCandidateFilters(scope, Candidates(scope))
         container:SetAuraGroupMaxFrameCount(scope, C.Get(scope .. "Limit"))
         container:SetAuraGroupSortMethod(scope, method, direction)
         container:SetAuraGroupLayout(scope, Layout(scope, index))
@@ -210,11 +285,32 @@ local function Queue()
     else N.Refresh() end
 end
 
+local motionFields={"mode","sourceSupported","clientQualified","groups","animations","shownGroups",
+    "nativeShownAlpha","assignmentGroups","assignmentSupported","assignmentReason","requestedMode","reason",
+    "fallback","partialFallback","fallbackReason"}
+local durationFields={"requestedFormat","format","formatterCreated","lowTimeColor","warningSeconds",
+    "clientQualified","formatterReason","warningReason","fallback","binderFallback","partialFallback"}
+local function CapabilitySnapshot(source, fields)
+    local copy={}
+    for _,scope in ipairs(scopes) do
+        local summary=source[scope]
+        if summary then
+            local out={};copy[scope]=out
+            for _,key in ipairs(fields) do
+                local value=summary[key]
+                if type(value)=="string" or type(value)=="boolean" or type(value)=="number" then out[key]=value end
+            end
+        end
+    end
+    return copy
+end
 function N.Status()
     return { enabled = Enabled() and true or false, active = active, capability = capability,
         available = capability == "ready", pending = pending, reloadRequired = reloadRequired,
         anchor = R.AuraweavePosition.Status(), anchorFallback = R.AuraweavePosition.Fallback(), lastError = lastError,
-        fallback = capability == "ready" and "Static native ink; live decorative motion is not verified."
+        motion = CapabilitySnapshot(motionCapabilities,motionFields), duration = CapabilitySnapshot(durationCapabilities,durationFields), effectFallback = effectFallback,
+        fallback = capability == "ready" and (effectFallback and "Native tracking with optional visual fallback."
+            or "Native ink configured; decorative rendering still needs owner-client acceptance.")
             or "Native target bars are unavailable or disabled; no substitute timers are displayed." }
 end
 function N.Command(arg)
@@ -228,7 +324,7 @@ function N.Command(arg)
 end
 
 C.Subscribe(function(key)
-    if key and C.SCOPED[key] and key ~= "spacing" then
+    if key and Baked(key) then
         -- These values are baked at initialization. Editing them must not
         -- repeatedly reparse native auras just to update the reload notice.
         if initialized and not failed then reloadRequired = ChangedStyle() end
