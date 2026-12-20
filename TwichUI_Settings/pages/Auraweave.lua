@@ -45,7 +45,7 @@ local function Context(id,fn)
 end
 
 K.Page({
-    key="auraweave",name="Auraweave — Target Aura Bars",nav="Auraweave",tab="Design",icon="reminderWhen",group="addons",order=98,
+    key="auraweave",name="Auraweave — Target Aura Bars",nav="Auraweave",tab="Design",icon="auraweave",group="addons",order=98,
     materialHeader=true, designReference=true, when=Available,
     description="Design compact target aura bars with original Living Ink artwork. Click the simulated preview to choose what to edit.",
     keywords="auraweave aura target buff debuff living ink studio helpful harmful duration stacks native preview inspector palette",

@@ -1355,7 +1355,8 @@ do
     "ammunition", "troubleshooting", "navigation", "profiles", "explore", "appearance", "reviewChanges", "summons",
     "resurrection", "releaseSpirit", "declineDuels", "quickKeybind",
     "reminders", "reminderShow", "reminderWhen", "reminderPlacement", "reminderPreview", "reminderTest",
-    "diagOverview", "diagTimeline", "diagMemory", "diagOperations", "diagEvents", "diagCompare", "diagErrors", "diagExport" }
+    "diagOverview", "diagTimeline", "diagMemory", "diagOperations", "diagEvents", "diagCompare", "diagErrors", "diagExport",
+    "auraweave" }
   local function TgaSide(path)
     local f = io.open(ROOT .. path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ""):gsub("\\", "/") .. ".tga", "rb")
     if not f then return nil end
@@ -1384,7 +1385,7 @@ do
     local w, h = TgaSide(e.file)
     assert(w == e.size and h == e.size, id .. "'s file is " .. tostring(w) .. " px, the registry says " .. e.size)
   end
-  assert(count == #SHEET and count == 48, "the six original sheets: " .. count)
+  assert(count == #SHEET and count == 49, "the six original sheets plus Auraweave: " .. count)
   assert(own - loot == 10, "the feature paintings including Fishing and Execute Range: " .. (own - loot))
   assert(loot == 14, "Loot Rolls' own icons: " .. loot)
   assert(Icons.Path("home", 20):find("%-small$") and not Icons.Path("home", 40):find("%-small$"), "the 32 px file when drawn small")
