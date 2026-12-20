@@ -986,4 +986,75 @@ if key == "guildLocations" then
         Lab.Settle(.3)
     end)
 end
+if key == "echoesOfFaith" then
+    Lab.Step("synthetic Divine Messenger artwork preview", function()
+        local M, A, C, UI = R.EchoesMessenger, R.EchoesMessengerArt, R.EchoesConfig, R.SettingsUI
+        Lab.Check("init", "messenger renderer loaded without enabling tracking", true, M ~= nil and A ~= nil)
+        Lab.Check("state", "messenger starts disabled", false, C.Get("messengerEnabled"))
+        Lab.Check("state", "Mage preview has no live aura shells", 0, M.Diagnostics().entries)
+        Lab.Check("interact", "synthetic messenger preview opens", true, M.Preview(true))
+        Lab.Settle(.1)
+        local panel = M.PreviewFrame()
+        local function Parts()
+            local frames, count, textures = { panel }, 0, {}
+            while count < #frames and count < 32 do
+                count = count + 1
+                local frame = frames[count]
+                for _, region in ipairs({ frame:GetRegions() }) do
+                    if region:IsObjectType("Texture") then
+                        local path = region:GetTexture()
+                        if type(path) == "string" and path:find("Messenger", 1, true) then
+                            Lab.Check("construct", "authored messenger texture uses additive blending", "ADD", region:GetBlendMode())
+                            for _, name in ipairs({ "Core", "Halo", "Wisps", "Dust", "Arrival" }) do
+                                if path:find("Messenger" .. name, 1, true) then textures[name] = region end
+                            end
+                        end
+                    end
+                end
+                for _, child in ipairs({ frame:GetChildren() }) do frames[#frames + 1] = child end
+            end
+            return count, textures
+        end
+        local frames, textures = Parts()
+        Lab.Check("construct", "preview contains all five authored layers", true,
+            textures.Core ~= nil and textures.Halo ~= nil and textures.Wisps ~= nil and textures.Dust ~= nil and textures.Arrival ~= nil)
+        local labeled = false
+        for _, region in ipairs({ panel:GetRegions() }) do
+            if region:IsObjectType("FontString") and region:GetText() and region:GetText():find("made-up", 1, true) then labeled = true end
+        end
+        Lab.Check("construct", "preview explicitly labels synthetic values", true, labeled)
+        local saved = C.Snapshot()
+        C.Set("messengerSize", 40); C.Set("messengerIntensity", 0)
+        C.Set("messengerSide", "RIGHT"); C.Set("messengerX", 11); C.Set("messengerY", -7)
+        Lab.Settle(.1)
+        Lab.Check("state", "preview applies size to square core", true,
+            math.abs(textures.Core:GetWidth() - 40) < 1 and textures.Core:GetWidth() == textures.Core:GetHeight())
+        Lab.Check("state", "zero glow preserves readable core", true, math.abs(textures.Core:GetAlpha() - .95) < .001)
+        Lab.Check("state", "zero glow removes halo", 0, textures.Halo:GetAlpha())
+        local host = textures.Core:GetParent():GetParent():GetParent()
+        local point, _, relative, x, y = host:GetPoint()
+        Lab.Check("state", "preview applies attachment side and offsets", true,
+            point == "LEFT" and relative == "RIGHT" and math.abs(x - 14) < 1 and math.abs(y + 7) < 1)
+        C.Set("messengerIntensity", 65); C.Set("messengerReducedMotion", true)
+        Lab.Settle(.1)
+        Lab.Check("state", "reduced motion retains faint static halo", true, math.abs(textures.Halo:GetAlpha() - .065) < .001)
+        Lab.Check("state", "reduced motion removes ribbon layer", 0, textures.Wisps:GetAlpha())
+        Lab.Check("state", "reduced motion removes arrival layer", 0, textures.Arrival:GetAlpha())
+        for _, name in ipairs({ "messengerSize", "messengerIntensity", "messengerSide", "messengerX", "messengerY", "messengerReducedMotion" }) do C.Set(name, saved[name]) end
+        UI.Close(); Lab.Settle(.1)
+        Lab.Check("cleanup", "closing settings stops messenger preview", false, M.IsPreview())
+        UI.Open(key)
+        Lab.Check("interact", "messenger preview reopens", true, M.Preview(true))
+        Lab.Check("construct", "reopening reuses preview frame", panel, M.PreviewFrame())
+        Lab.Check("construct", "appearance changes allocate no new preview frames", frames, (Parts()))
+        local l, b, w, h = panel:GetRect()
+        local scale = panel:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        Lab.Check("construct", "synthetic messenger preview fits screen", true, l ~= nil and b ~= nil and
+            l * scale >= -1 and b * scale >= -1 and (l + w) * scale <= UIParent:GetWidth() + 1 and (b + h) * scale <= UIParent:GetHeight() + 1)
+        Lab.Check("state", "preview does not start live tracking", false, M.Diagnostics().running)
+        Lab.Check("state", "preview does not allocate native aura shells", 0, M.Diagnostics().entries)
+        Lab.Say("evidence", "Divine Messenger uses made-up preview values only; native combat tracking is not exercised.")
+        Lab.Settle(.2) -- keep the restored preview visible in the existing wide/narrow screenshot poses
+    end)
+end
 Lab.Finish()

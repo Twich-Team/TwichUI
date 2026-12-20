@@ -19,6 +19,7 @@ local Perf = R.Perf
 -- "!!!TwichUI/", the settings window "TwichUI_Settings/"), where: the function, so a report can name what to read.
 -- every = how often it is expected to run, so a report can tell "runs often" from "runs on demand".
 DX.OPS = {
+    ["echoes.messenger.refresh"] = { module = "echoes", label = "Divine Messenger frame bindings", kind = "layout", file = "!!!TwichUI/echoes/Messenger.lua", where = "Refresh", every = "roster, layout and settings changes; no aura polling" },
     ["groupFinder.filter"] = { module = "groupFinder", label = "Filter loaded dungeon listings", kind = "work", file = "!!!TwichUI/groupfinder/Controller.lua", where = "Refilter", every = "local filters, party changes, result events" },
     ["groupFinder.results"] = { module = "groupFinder", label = "Read changed public listings", kind = "work", file = "!!!TwichUI/groupfinder/Controller.lua", where = "ResultsReceived / ResultUpdated", every = "native result events for the active query" },
     ["groupFinder.render"] = { module = "groupFinder", label = "Draw browser viewport", kind = "layout", file = "!!!TwichUI/groupfinder/Window.lua", where = "Render", every = "visible browser changes" },

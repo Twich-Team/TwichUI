@@ -23,10 +23,18 @@ C.DEFAULTS = {
     theme = "plain",           -- art for the native slots: plain pips or the Dawnweaver ornament around the portrait
     slotDisplay = false,        -- the game's native aura slots instead (echoes/Slots.lua); experimental, opt-in
     nativeDisplay = false,      -- the plain combat-safe display by the player portrait (echoes/Native.lua); opt-in
+    -- Divine Messenger is a separate recipient display. These choices never replace the portrait theme.
+    messengerEnabled = false, messengerSize = 28, messengerX = 0, messengerY = 0, messengerSide = "LEFT",
+    messengerIntensity = 65, messengerAmbient = true, messengerArrival = true, messengerCount = false,
+    messengerParty = true, messengerRaid = false, messengerPets = false, messengerReducedMotion = false,
     unlocked = false,           -- drag the tracker to move it
     point = "CENTER", x = 0, y = -140,
 }
-C.LIMITS = { vfxIntensity = { 0, 100 }, scale = { 50, 200 }, opacity = { 20, 100 }, x = { -C.POSITION_LIMIT, C.POSITION_LIMIT }, y = { -C.POSITION_LIMIT, C.POSITION_LIMIT } }
+C.LIMITS = {
+    vfxIntensity = { 0, 100 }, scale = { 50, 200 }, opacity = { 20, 100 },
+    x = { -C.POSITION_LIMIT, C.POSITION_LIMIT }, y = { -C.POSITION_LIMIT, C.POSITION_LIMIT },
+    messengerSize = { 16, 64 }, messengerX = { -128, 128 }, messengerY = { -128, 128 }, messengerIntensity = { 0, 100 },
+}
 C.CHOICES = {
     visibility = {
         { "always", "Always", "Shown whenever the feature is on." },
@@ -36,6 +44,12 @@ C.CHOICES = {
     theme = {
         { "plain", "Plain", "Plain boxes beside the portrait." },
         { "dawnweaver", "Dawnweaver", "Ornamental border and lit crystals around a Priest's portrait. Replaces the Class Portrait Priest art while on." },
+    },
+    messengerSide = {
+        { "LEFT", "Left", "Floats beside the frame's left edge." },
+        { "RIGHT", "Right", "Floats beside the frame's right edge." },
+        { "TOP", "Above", "Floats above the frame." },
+        { "BOTTOM", "Below", "Floats below the frame." },
     },
     point = {
         { "CENTER", "Centre" }, { "TOP", "Top" }, { "BOTTOM", "Bottom" }, { "LEFT", "Left" }, { "RIGHT", "Right" },
@@ -139,6 +153,17 @@ function C.ResetVfx()
         end
     end
     C.Notify("reset")
+end
+
+-- Only Divine Messenger preferences; Dawnweaver, the tracker and their placement are kept.
+function C.ResetMessenger()
+    local saved = Saved(false)
+    if saved then
+        for key in pairs(C.DEFAULTS) do
+            if key:find("^messenger") then saved[key] = nil end
+        end
+    end
+    C.Notify("messengerReset")
 end
 
 function C.ResetPlace()

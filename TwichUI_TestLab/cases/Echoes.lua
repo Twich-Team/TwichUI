@@ -60,3 +60,47 @@ TL.Case{ id = "echoes.dawn.facts", cat = "echoes", class = "readonly", budget = 
     t:Fact("echoes.dawn.layerErrors", #errs == 0 and "none" or table.concat(errs, " | "))
     t:Check(true, "read")
 end }
+
+-- Messenger diagnostics describe addon-owned setup only. Never ask a native slot whether it is visible,
+-- or inspect a native animation: those answers are not a recipient-tracking interface.
+TL.Case{ id = "echoes.messenger.facts", cat = "echoes", class = "readonly", budget = 3, run = function(t)
+    local M = R.EchoesMessenger
+    if not (M and M.Diagnostics) then t:Skip("Divine Messenger is not loaded.") end
+    local d = M.Diagnostics()
+    t:Note("Setup metadata only. No aura identity, charge, native visibility or animation progress is read.")
+    t:Fact("echoes.messenger.status", tostring(d.status))
+    t:Fact("echoes.messenger.clientAcceptance", "pending manual gameplay tests")
+    for _, key in ipairs({ "running", "pending", "entries", "bound", "failed", "ambient", "arrival", "count", "flight" }) do
+        local value = d[key]
+        if type(value) == "number" or type(value) == "boolean" or type(value) == "string" then
+            t:Fact("echoes.messenger." .. key, value)
+        end
+    end
+    for provider, count in pairs(d.providers or {}) do
+        t:Fact("echoes.messenger.provider." .. provider, count)
+    end
+    t:Check(type(d.status) == "string", "messenger reports setup status")
+end }
+
+TL.Case{ id = "echoes.messenger.layout", cat = "echoes", class = "readonly", budget = 3, run = function(t)
+    local M = R.EchoesMessenger
+    if not (M and M.Preview and M.IsPreview and M.PreviewFrame) then t:Skip("Divine Messenger preview is not loaded.") end
+    t:Note("SYNTHETIC: made-up recipient frame and artwork. Checks layout only, never combat application or bounces.")
+    local wasOn = M.IsPreview()
+    local ok = pcall(function()
+        M.Preview(true)
+        local f = M.PreviewFrame()
+        t:Check(M.IsPreview() and f ~= nil, "synthetic messenger preview starts")
+        if not f then return end
+        local l, b, width, height = f:GetRect()
+        local scale = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        t:Check(l and b and width and height and width > 0 and height > 0 and
+            l * scale >= -1 and b * scale >= -1 and (l + width) * scale <= UIParent:GetWidth() + 1 and
+            (b + height) * scale <= UIParent:GetHeight() + 1, "synthetic messenger preview fits UIParent")
+        t:Fact("echoes.messenger.preview.width", width)
+        t:Fact("echoes.messenger.preview.height", height)
+    end)
+    if not wasOn then M.Preview(false) end
+    t:Check(ok, "synthetic layout completed without a Lua error")
+    t:Check(M.IsPreview() == wasOn, "preview state restored after layout check")
+end }

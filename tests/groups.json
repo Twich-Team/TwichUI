@@ -18,10 +18,10 @@
     "simulators": [{"script": "smoke"}, {"script": "settings"}]
   },
   "echoes-of-faith": {
-    "tests": ["test_echoes_of_faith*.lua", "test_twichui_share.lua"],
-    "syntax": ["!!!TwichUI/echoes/**/*.lua", "TwichUI_Settings/pages/EchoesOfFaith.lua"],
+    "tests": ["test_echoes_of_faith*.lua", "test_twichui_share.lua", "test_testlab.lua", "test_perf_engine.lua"],
+    "syntax": ["!!!TwichUI/echoes/**/*.lua", "TwichUI_Settings/pages/EchoesOfFaith.lua", "TwichUI_TestLab/cases/Echoes.lua", "TwichUI_Diagnostics/Gauges.lua"],
     "dependencies": ["settings"],
-    "simulators": [{"script": "smoke"}, {"script": "settings"}]
+    "simulators": [{"script": "smoke"}, {"script": "settings", "args": ["echoesOfFaith"]}]
   },
   "execute-range": {
     "tests": ["test_execute_range*.lua", "test_twichui_share.lua"],

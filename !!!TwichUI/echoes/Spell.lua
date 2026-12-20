@@ -1,9 +1,8 @@
 -- TwichUI: Echoes of Faith, which spell
--- The spell IDs below are NOT confirmed against WoW: Forever. They come from two addons made for Forever: GlowingBars
--- names the Priest spell 401859 "Prayer of Mending", and EllesmereUI's raid frames track the buff as 41635. Until
--- `/tui eof probe` has been run in the game on a Priest, both are candidates. The name is checked too (the name of
--- spell 401859 as the game spells it), so a wrong ID cannot match a different spell by accident, and a right name
--- with a new ID is reported by the probe rather than silently accepted.
+-- Keep cast IDs and recipient buff IDs distinct. AURA_ID has the owner's prior
+-- live confirmation; AURA_IDS has rank mappings from current Forever addons.
+-- The older scanner's wider candidate set remains unchanged for compatibility.
+-- `/tui eof probe` checks the installed client's actual spell and aura data.
 
 local R = TwichUI
 local S = {}
@@ -15,6 +14,11 @@ S.CAST_ID = 401859                          -- candidate: the spell the player c
 -- 1240848 is the BUFF on the target, confirmed in the game 2026-12-19 (/tui eof probe: 'YOUR prayer [spell 1240848]', 5
 -- charges, 30 s). 1240826 is the cast. The native slots filter on the buff ID alone (S.AURA_ID).
 S.AURA_ID = 1240848
+-- Rank-specific BUFF IDs, corroborated by EllesmereUI_BuffPresets.lua at
+-- b454f2b6653953d21a852438ea52ca01483bfe9b and YourPrayerOfMending 1.0.0.
+-- Only 1240848 has the owner's prior live confirmation; other ranks require
+-- acceptance in this client. Cast IDs are deliberately absent from this map.
+S.AURA_IDS = { [401877] = true, [1240848] = true, [1240849] = true }
 S.IDS = { [401859] = true, [41635] = true, [1240826] = true, [1240827] = true, [1240848] = true }
 S.FALLBACK_NAME = "Prayer of Mending"
 S.FALLBACK_ICON = [[Interface\Icons\Spell_Holy_PrayerOfMending]]

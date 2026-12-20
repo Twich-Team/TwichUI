@@ -4,13 +4,14 @@
 -- for YOUR helpful aura ("HELPFUL|PLAYER") whose spell ID is Prayer of Mending. The game documents that filtering helpful
 -- auras on group members by spell ID is permitted even in combat. Each container has one aura slot whose button we dress
 -- with an icon, a native Cooldown, a native count and the unit's name; the game shows, hides and fills it. Lua never reads
--- the aura, so nothing here can be stale or guessed: no aura, no icon.
+-- the aura or the slot's visibility. Native removal still needs real-client acceptance: source support is not proof that
+-- every installed client delivers or processes aura removals correctly.
 --
 -- Written against Blizzard's documented AuraContainer API (Blizzard_AuraContainer in the game's UI source). No third-party
 -- addon code is used or copied.
 --
--- Limits we know of: the slot's own state is mostly hidden from us (that is the point), so what it shows is verified by
--- eye and by `/tui eof slots`, which reports what it can read. Frames are built out of combat only. Raid units are not
+-- Limits we know of: the slot's own state belongs to the game, so what it shows is verified by eye. `/tui eof slots`
+-- reports setup and lifecycle only, never recipient information derived from rendering. Frames are built out of combat only. Raid units are not
 -- covered yet (party and you only). Opt-in: setting "slotDisplay" (replaces the scanner display while on).
 
 local R = TwichUI
@@ -25,7 +26,7 @@ local PIPS, PIP = 5, 12   -- the most charges Prayer of Mending is known to carr
 local holder, evf
 local slots = {}          -- unit -> { container, slot, label }
 local running = false
-X.log = {}                -- brief ring of what the slots reported: { t, event, combat, shown = {unit = state} }
+X.log = {}                -- bounded setup/lifecycle events only; never aura state
 X.status = "off"          -- off | waiting (frames not built yet) | ready | unsupported
 X.why = nil
 
@@ -50,11 +51,13 @@ local function Build(unit)
     local container = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
     container:SetSize(1, 1)
     container:SetPoint("CENTER", holder, "CENTER")
+    container:EnableMouse(false)
     container:SetUnit(unit)
     container:SetEnabled(true)
     local entry = { container = container }
     local function Init(button)
         button:SetSize(SIZE, SIZE)
+        button:EnableMouse(false)
         local icon = button:CreateTexture(nil, "ARTWORK")
         icon:SetAllPoints(button)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -84,6 +87,7 @@ local function Build(unit)
     for i = 1, PIPS do
         local function InitPip(button)
             button:SetSize(PIP, PIP)
+            button:EnableMouse(false)
             local back = button:CreateTexture(nil, "BACKGROUND")
             back:SetAllPoints(button)
             back:SetColorTexture(0.1, 0.09, 0.07, 0.85)
@@ -103,21 +107,15 @@ local function Build(unit)
     return entry
 end
 
-local function Shown(entry)
-    if not (entry and entry.slot) then return "none" end
-    local ok, v = pcall(entry.slot.IsShown, entry.slot)
-    if not ok then return "refused" end
-    if not Plain(v) then return "secret" end
-    return v and "shown" or "hidden"
-end
-
--- Ask the game to re-evaluate a container. In combat a slot was seen to keep an expired aura (stale 5/5 and a running
--- timer), so this asks again on every aura event and twice a second while in combat. A refusal is counted, not hidden.
+-- Keep the existing diagnostic fields for callers. Refreshes are setup/lifecycle requests, not aura polling.
+-- Forever's ManagedAuraContainer owns UNIT_AURA and removes candidates on removedAuraInstanceIDs. UpdateAllAuras is
+-- a full rebuild which resets assignments; forcing one on every aura event or ticker discards the incremental path
+-- and repeatedly replays assignment effects. It is not an evidence-based fix for the previously observed stale aura.
 X.refresh = { ok = 0, refused = 0, last = nil }
-local function Refresh(unit)
-    local list = unit and { slots[unit] } or {}
-    if not unit then for _, u in ipairs(UNITS) do list[#list + 1] = slots[u] end end
-    for _, entry in ipairs(list) do
+local function Refresh()
+    if InCombatLockdown and InCombatLockdown() then return end
+    for _, unit in ipairs(UNITS) do
+        local entry = slots[unit]
         if entry and entry.container then
             local ok, err = pcall(entry.container.UpdateAllAuras, entry.container)
             if ok then X.refresh.ok = X.refresh.ok + 1 else X.refresh.refused = X.refresh.refused + 1; X.refresh.last = tostring(err) end
@@ -126,10 +124,29 @@ local function Refresh(unit)
 end
 
 local function Record(event)
-    local row = { t = GetTime(), event = event, combat = InCombatLockdown and InCombatLockdown() or false, shown = {} }
-    for _, unit in ipairs(UNITS) do row.shown[unit] = Shown(slots[unit]) end
+    local row = { t = GetTime(), event = event, combat = InCombatLockdown and InCombatLockdown() or false }
     X.log[#X.log + 1] = row
     if #X.log > 20 then table.remove(X.log, 1) end
+end
+
+local function SetBaseSlots(entry, enabled)
+    pcall(entry.container.SetAuraSlotEnabled, entry.container, "prayer", enabled)
+    for i = 1, PIPS do pcall(entry.container.SetAuraSlotEnabled, entry.container, "pip" .. i, enabled) end
+end
+
+local function DisableSlots(entry)
+    -- SetEnabled queues a rebuild; a hidden container may not process that queue. Disable each registered slot before
+    -- hiding the parent so native assignments and adopted animations clear immediately, without inspecting their state.
+    SetBaseSlots(entry, false)
+    if entry.dawn then
+        for i = 1, PIPS do
+            for _, key in ipairs({ "gem", "glow", "halo" }) do
+                pcall(entry.container.SetAuraSlotEnabled, entry.container, key .. i, false)
+            end
+        end
+        pcall(entry.container.SetAuraSlotEnabled, entry.container, "crest", false)
+    end
+    pcall(entry.container.SetEnabled, entry.container, false)
 end
 
 local function BuildAll()
@@ -148,6 +165,10 @@ local function BuildAll()
         elseif slots[unit].label then
             pcall(slots[unit].label.SetText, slots[unit].label, NameOf(unit))
         end
+        if slots[unit] then
+            SetBaseSlots(slots[unit], true)
+            pcall(slots[unit].container.SetEnabled, slots[unit].container, true)
+        end
     end
     X.status, X.why = "ready", nil
     if R.EchoesDawn then R.EchoesDawn.Apply() end
@@ -163,31 +184,27 @@ function X.Refresh()
     if want then
         if not evf then
             evf = CreateFrame("Frame")
-            evf:SetScript("OnEvent", function(_, event, unit)
+            evf:SetScript("OnEvent", function(_, event)
                 local ok, err = pcall(function()
-                    if event == "UNIT_AURA" and not (type(unit) == "string" and (unit == "player" or unit:find("^party%d$"))) then return end
                     if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then BuildAll() end
-                    if event == "UNIT_AURA" then Refresh(unit) else Refresh() end
+                    if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then Refresh() end
                     Record(event)
                 end)
                 if not ok then R.Fault("echoes of faith slots", err) end
             end)
         end
-        for _, e in ipairs({ "UNIT_AURA", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+        for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
             pcall(evf.RegisterEvent, evf, e)
         end
         BuildAll()
-        if not X.ticker then
-            X.ticker = C_Timer.NewTicker(0.5, function()
-                if running and InCombatLockdown and InCombatLockdown() then Refresh() end
-            end)
-        end
+        Record("enabled")
     else
-        if X.ticker then X.ticker:Cancel(); X.ticker = nil end
         if evf then evf:UnregisterAllEvents() end
-        if holder then holder:Hide() end   -- the containers go with it; frames are kept for reuse
         if R.EchoesDawn then R.EchoesDawn.Apply() end
+        for _, entry in pairs(slots) do DisableSlots(entry) end
+        if holder then holder:Hide() end   -- the containers go with it; frames are kept for reuse
         X.status = "off"
+        Record("disabled")
     end
 end
 
@@ -205,7 +222,7 @@ end)
 
 function X.Diagnostics()
     local d = { running = running, status = X.status, why = X.why, units = {}, log = X.log }
-    for _, unit in ipairs(UNITS) do d.units[unit] = Shown(slots[unit]) end
+    for _, unit in ipairs(UNITS) do d.units[unit] = slots[unit] and "native-owned" or "not-built" end
     return d
 end
 
@@ -216,9 +233,7 @@ function X.PrintDiagnostics(withLog)
     for _, unit in ipairs(UNITS) do R.Print("  %s: slot %s", unit, tostring(d.units[unit])) end
     if withLog then
         for _, row in ipairs(d.log) do
-            local parts = {}
-            for _, unit in ipairs(UNITS) do parts[#parts + 1] = unit:gsub("party", "p") .. "=" .. tostring(row.shown[unit]) end
-            R.Print("  %.1f %s %s %s", row.t, row.event, row.combat and "COMBAT" or "calm", table.concat(parts, " "))
+            R.Print("  %.1f %s %s", row.t, row.event, row.combat and "COMBAT" or "calm")
         end
     end
 end

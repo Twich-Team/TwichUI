@@ -452,6 +452,9 @@ echoes\Display.lua
 echoes\Native.lua
 echoes\Slots.lua
 echoes\Dawnweaver.lua
+echoes\MessengerArt.lua
+echoes\MessengerProviders.lua
+echoes\Messenger.lua
 echoes\Vfx.lua
 
 # Return the Favor: a short list of the players who just buffed you; click one to buff them back (off until turned on).

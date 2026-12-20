@@ -367,6 +367,7 @@ local function Register(on)
 end
 
 function T.Refresh()
+    if R.EchoesMessenger then R.EchoesMessenger.Refresh() end
     if R.EchoesNative then R.EchoesNative.Refresh() end
     if R.EchoesSlots then R.EchoesSlots.Refresh() end
     local want = E.Enabled() and E.Available()

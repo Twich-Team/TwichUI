@@ -1,5 +1,7 @@
 # Echoes of Faith (Phase 1: the tracking engine)
 
+The optional [Divine Messenger recipient display](echoes-divine-messenger.md) targets EllesmereUI party and raid frames, with Blizzard frame fallbacks. Its [API/source audit](echoes-divine-messenger-research.md) and client acceptance gates are separate from the existing portrait tracker below.
+
 Echoes of Faith follows a Priest's **own** Prayer of Mending and tells a renderer who has it, how many charges are left,
 how long it lasts, when it can be cast again and what just happened to it. Phase 1 is the engine plus a plain, temporary
 debug tracker. The final artwork (artistic layouts, compact layouts, Priest unit frame integration, animations, raid frame
