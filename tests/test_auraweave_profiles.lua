@@ -36,5 +36,23 @@ Check(C.Get("x")==87 and C.Get("onlyMine")==false,"profile retains placement/fil
 env.combat=true
 Check(not R.Profiles.Switch(original),"existing profile combat guard preserved")
 Check(not env.LOADED.TwichUI_Settings,"profiles/config never require settings addon")
+env.combat=false
+local incoming=R.TwichConfig.Build({all=true})
+incoming.groups.auraweave.auraweave.height=31
+env.TwichUIDB.ui.auraweave={version=2,height=28,helpful=false}
+Check(not C.CanEdit() and not R.TwichConfig.Usable(group),"newer module schema is held across global sharing")
+Check(R.TwichConfig.Build({all=true}).groups.auraweave==nil,"unsupported module schema is not exported as old configuration")
+local clean=R.TwichConfig.CleanEntry(incoming)
+Check(clean.status=="ok" and clean.groups.auraweave==nil and clean.unknown>0,"incoming global setup skips an unsupported module schema")
+R.TwichConfig.Apply(incoming)
+Check(env.TwichUIDB.ui.auraweave.version==2 and env.TwichUIDB.ui.auraweave.height==28
+    and env.TwichUIDB.ui.auraweave.helpful==false,"global import cannot overwrite newer module data")
+local undoCopy={profile=R.Profiles.Current(),fields={{g="auraweave",s="auraweave",k="height",had=true,v=19}},weights={},custom={}}
+R.Setups.db.twichUndo=undoCopy
+local restored,why=R.TwichConfig.Undo()
+Check(not restored and why=="held" and R.Setups.db.twichUndo==undoCopy,"global undo preserves its restore point while a module schema is held")
+Check(env.TwichUIDB.ui.auraweave.height==28,"global undo never overwrites future module data")
+env.TwichUIDB.ui.auraweave.version=1
+Check(R.TwichConfig.Undo() and env.TwichUIDB.ui.auraweave.height==19,"compatible module undo still restores through the existing path")
 Check(#faults==0,"profile and sharing operations report no addon errors")
 print("PASSED: Auraweave profile integration: "..checks.." checks")

@@ -56,6 +56,7 @@ local function Writable()
     if saved and saved.version ~= nil and saved.version ~= C.VERSION then return false end
     return not (R.Persist and R.Persist.IsHeld and R.Persist.IsHeld("TwichUIDB"))
 end
+function C.CanEdit() return Writable() end
 -- Root polarity toggles are booleans. Scoped appearance has its own namespace
 -- so an override never replaces a filter, including during undo and import.
 local function Group(saved,scope,create)
