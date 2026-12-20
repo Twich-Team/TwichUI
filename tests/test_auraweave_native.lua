@@ -122,6 +122,12 @@ local function Fixture(options)
     local R={ initHooks={}, PATH="Interface\\AddOns\\!!!TwichUI\\", enabled=false }
     c.TwichUI=R; c.TwichUIDB={modules={auraweave=false},ui={}}
     function R:On(event,fn) c.events[event]=c.events[event] or {}; table.insert(c.events[event],fn) end
+    function R:Off(event,fn)
+        local list=c.events[event]
+        if not list then return end
+        for i=#list,1,-1 do if list[i]==fn then table.remove(list,i) end end
+        if #list==0 then c.events[event]=nil end
+    end
     function R:OnInit(fn) table.insert(self.initHooks,fn) end
     function R:Enabled() return self.enabled end
     function R:OpenSettings(key) c.opened=key end
@@ -261,6 +267,7 @@ end
 local integrated=Fixture({realAppearance=true}); integrated.Enable(true)
 check(#integrated.errors==0 and integrated.N.Status().available,"real shared appearance binds to native boundary")
 check(integrated.buttons[1].bindings.DurationBar.region.texture:find("living_ink",1,true),"native bar consumes original static runtime media")
+check(#integrated.events.PLAYER_TARGET_CHANGED==1,"enabled module owns one target listener")
 local parses=integrated.container.configurations
 integrated.C.Set("brightness",66); integrated.Flush()
 check(integrated.N.Status().reloadRequired and integrated.container.configurations==parses,"baked style editing updates the notice without reparsing native groups")
@@ -277,4 +284,8 @@ startup.R.TargetArtEllesmere={Find=function() return target end}
 startup.Fire("PLAYER_ENTERING_WORLD"); startup.Flush()
 check(startup.creates==1 and startup.container.groups.harmful.layout.elementWidth==181,"first native initializer uses the provider created later in login")
 check(not startup.N.Status().reloadRequired,"a reload does not repeatedly bake the manual width")
+local idle=Fixture()
+check(idle.events.PLAYER_TARGET_CHANGED==nil,"default-off module leaves target lifecycle unregistered")
+for _=1,20 do idle.Enable(true); idle.Enable(false) end
+check(idle.events.PLAYER_TARGET_CHANGED==nil and idle.gauges["auraweave.targetListener"].read()==0,"disable releases its target listener without touching other modules")
 print("PASSED: Auraweave native, "..checks.." checks (public API fixture; no client combat validation)")

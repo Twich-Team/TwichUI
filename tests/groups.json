@@ -1,6 +1,6 @@
 {
   "auraweave": {
-    "tests": ["test_auraweave*.lua", "test_auraweave*.py", "test_twichui_share.lua", "test_chat_clean.lua"],
+    "tests": ["test_auraweave*.lua", "test_auraweave*.py", "test_twichui_share.lua", "test_chat_clean.lua", "test_marker_bar.lua"],
     "syntax": ["!!!TwichUI/auraweave/*.lua", "TwichUI_Settings/pages/Auraweave*.lua", "TwichUI_TestLab/Catalog.lua", "tools/simlab/scenarios/auraweave.lua"],
     "dependencies": ["settings", "core", "live-review"],
     "simulators": [{"script": "smoke"}, {"script": "auraweave"}]

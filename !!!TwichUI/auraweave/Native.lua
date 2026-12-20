@@ -10,6 +10,7 @@ local styles, width
 local pending, queued, revision = false, false, 0
 local active, reloadRequired = false, false
 local startupReady, startupQueued = false, false
+local targetListening, TargetChanged = false, nil
 local capability, lastError = "not-initialized", nil
 local scopes = { "harmful", "helpful" }
 local styleKeys = { "preset", "height", "opacity", "track", "backgroundOpacity", "brightness",
@@ -21,6 +22,12 @@ local required = { "AddAuraGroup", "SetUnit", "SetEnabled", "UpdateAllAuras", "S
 
 local function Combat() return InCombatLockdown and InCombatLockdown() end
 local function Enabled() return R:Enabled("auraweave") end
+local function WatchTarget(on)
+    if targetListening == on then return end
+    targetListening = on
+    if on then R:On("PLAYER_TARGET_CHANGED", TargetChanged)
+    else R:Off("PLAYER_TARGET_CHANGED", TargetChanged) end
+end
 local function Fault(phase, err)
     lastError, capability, failed = phase, "unavailable", true
     active = false
@@ -131,6 +138,7 @@ local function ChangedStyle()
 end
 
 local function Configure()
+    WatchTarget(Enabled() and true or false)
     if not Enabled() then
         pending, active = false, false
         if container then container:SetEnabled(false) end
@@ -251,10 +259,10 @@ local function RefreshTarget()
 end
 R:On("PLAYER_REGEN_DISABLED", RefreshTarget)
 R:On("PLAYER_REGEN_ENABLED", function() if pending then N.Refresh() else RefreshTarget() end end)
-R:On("PLAYER_TARGET_CHANGED", function()
+TargetChanged = function()
     RefreshTarget()
     if Enabled() and not Combat() then Queue() end
-end)
+end
 R:On("PLAYER_LEAVING_WORLD", function()
     revision = revision + 1; queued = false; pending = false
     RefreshTarget()
@@ -268,4 +276,5 @@ if R.Perf and R.Perf.Gauge then
     R.Perf.Gauge("auraweave.nativeContainers", { label = "Auraweave owned container", unit = "count", kind = "pool", read = function() return container and 1 or 0 end })
     R.Perf.Gauge("auraweave.nativeGroups", { label = "Auraweave configured groups", unit = "count", kind = "pool", read = function() return initialized and 2 or 0 end })
     R.Perf.Gauge("auraweave.pending", { label = "Auraweave configuration pending", unit = "count", kind = "state", read = function() return pending and 1 or 0 end })
+    R.Perf.Gauge("auraweave.targetListener", { label = "Auraweave target listener", unit = "count", kind = "listeners", read = function() return targetListening and 1 or 0 end })
 end

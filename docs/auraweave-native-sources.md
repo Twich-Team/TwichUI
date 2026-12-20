@@ -185,5 +185,5 @@ only capability/config/pending/reload/anchor/error summaries; no aura state.
 `/tui auraweave move` invokes the simulated placement handoff.
 
 Diagnostics scopes are `auraweave.configure` and `auraweave.position`. Gauges expose
-only owned container, configured group and mover counts, plus config-pending
+only owned container, configured group, mover and target-listener counts, plus config-pending
 state, never actual visible/native aura counts or protected geometry.
