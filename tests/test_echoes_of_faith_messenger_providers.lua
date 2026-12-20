@@ -6,7 +6,23 @@ local function Client()
     local c = { raid = false, compact = false, hookCount = 0, created = 0 }
     setmetatable(c, { __index = _G }); c._G = c
     c.TwichUI = {}
-    c.issecretvalue = function(v) return type(v) == 'table' and v.secret == true end
+    local inaccessible, secretContents = {}, {}
+    c.issecretvalue = function(v) return type(v) == 'table' and rawget(v, 'secret') == true end
+    c.canaccesstable = function(v) return inaccessible[v] ~= true end
+    c.issecrettable = function(v) return secretContents[v] == true end
+    c.Block = function(v) inaccessible[v] = true; return v end
+    c.SecretContents = function(v) secretContents[v] = true; return v end
+    function c.Opaque()
+        return c.Block(setmetatable({}, { __index = function() error('inaccessible external table indexed') end }))
+    end
+    c.pairs = function(v)
+        assert(not inaccessible[v] and not secretContents[v], 'opaque external table must not be iterated')
+        return pairs(v)
+    end
+    c.ipairs = function(v)
+        assert(not inaccessible[v] and not secretContents[v], 'opaque external list must not be iterated')
+        return ipairs(v)
+    end
     c.IsInRaid = function() return c.raid end
     c.EditModeManagerFrame = { UseRaidStylePartyFrames = function() return c.compact end }
     c.CreateFrame = function() c.created = c.created + 1; error('adapter must not create frames') end
@@ -139,6 +155,83 @@ do
     local records, status = P.Collect()
     check(#records == 0 and status == 'unsupported', 'forbidden provider ignored gracefully')
     check(c.created == 0, 'unsupported discovery has no side effects')
+end
+
+-- Native/provider tables can be opaque to tainted code even though the table
+-- reference itself is not a secret. No indexing, iteration or fallback through
+-- an opaque namespace/pool is attempted. Public unrelated frames remain useful.
+do
+    local fixtures = {
+        function(c, opaque) c.ERFPartyHeader = opaque end,
+        function(c, opaque) c.EllesmereUI = opaque end,
+        function(c, opaque) c.EllesmereUI = { _ModuleNS = opaque } end,
+        function(c, opaque) c.EllesmereUI = { _ModuleNS = { EllesmereUIRaidFrames = opaque } } end,
+        function(c, opaque) c.EllesmereUI = { _ModuleNS = { EllesmereUIRaidFrames = { _PF = opaque } } } end,
+        function(c, opaque) c.EllesmereUI = { _ModuleNS = { EllesmereUIRaidFrames = { _PF = { buttons = opaque, ownerButtons = opaque } } } } end,
+        function(c, opaque) c.PartyFrame = opaque end,
+        function(c, opaque) c.CompactPartyFrame = opaque end,
+        function(c, opaque) c.CompactPartyFrame = { memberUnitFrames = opaque, petUnitFrames = opaque } end,
+        function(c, opaque) c.CompactRaidGroup1 = opaque end,
+        function(c, opaque) c.CompactRaidGroup1 = { memberUnitFrames = opaque } end,
+        function(c, opaque) c.CompactRaidFrameContainer = opaque end,
+        function(c, opaque) c.CompactRaidFrameContainer = { frameReservations = opaque } end,
+        function(c, opaque) c.CompactRaidFrameContainer = { frameReservations = { raid = opaque, pet = opaque } } end,
+        function(c, opaque) c.CompactRaidFrameContainer = { frameReservations = { raid = { reservations = opaque, unusedFrames = opaque } } } end,
+        function(c, opaque) c.PartyFrame = { MemberFrame1 = opaque } end,
+    }
+    for i, install in ipairs(fixtures) do
+        local c, P = Client()
+        c.PlayerFrame = c.Frame('player')
+        local opaque = c.Opaque()
+        check(c.issecretvalue(opaque) == false and c.canaccesstable(opaque) == false,
+            'fixture models nonsecret reference with inaccessible contents ' .. i)
+        install(c, opaque)
+        local records, status = P.Collect()
+        check(#records == 1 and records[1].frame == c.PlayerFrame and status == 'blizzard',
+            'opaque provider data skipped while public player frame works ' .. i)
+    end
+end
+
+-- Table-content secrecy is distinct from value secrecy. API refusals or
+-- missing access capabilities are unsupported rather than permission to probe.
+do
+    local c, P = Client()
+    local frame = c.Frame('party1')
+    c.ERFPartyHeader = { frame }
+    c.SecretContents(c.ERFPartyHeader)
+    check(c.issecretvalue(c.ERFPartyHeader) == false and c.canaccesstable(c.ERFPartyHeader) == true,
+        'secret-content fixture retains plain accessible reference')
+    local records = P.Collect()
+    check(#records == 0, 'content-secret list never indexed even when access API permits it')
+    c.ERFPartyHeader = { frame }
+    c.canaccesstable = false
+    records = P.Collect()
+    check(#records == 1 and records[1].frame == frame, 'issecrettable fallback supports ordinary public frame tables')
+    c.issecrettable = false
+    records = P.Collect()
+    check(#records == 0, 'missing both access capabilities fails closed')
+    c.canaccesstable = function() error('API refused') end
+    records = P.Collect()
+    check(#records == 0, 'refused table access capability fails closed')
+end
+
+-- A frame becoming inaccessible after discovery loses its public binding;
+-- another readable field is not used to recover information from that frame.
+do
+    local c, P = Client()
+    local frame = c.Frame('party1')
+    c.ERFPartyHeader = { frame }
+    local records = P.Collect()
+    check(#records == 1 and P.Unit(frame) == 'party1', 'public frame metadata and scripts remain supported')
+    local calls = 0
+    P.Watch(frame, function() calls = calls + 1 end)
+    frame.attribute = 'party2'; frame:Emit('OnAttributeChanged', 'unit')
+    check(calls == 1 and P.Unit(frame) == 'party2', 'readable frame scripts still report public reassignment')
+    c.Block(frame)
+    check(P.Unit(frame) == nil and not P.Current(records[1]), 'inaccessible frame yields unknown binding and inactive layout')
+    local before = frame.hookCount
+    P.Watch(frame, function() error('must not subscribe to inaccessible frame') end)
+    check(frame.hookCount == before, 'inaccessible frame metadata/scripts are not touched')
 end
 
 -- Representative raid discovery remains bounded and stable across repeats.

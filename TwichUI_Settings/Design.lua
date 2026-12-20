@@ -18,7 +18,7 @@ Page("buffBack", "Choose which friendly buffs you want to return.")
 Page("lootRolls", "Beautiful loot cards and simple automatic rolling rules.", { "Size and place", "What a card shows" })
 Page("lootRules", "Choose when rules apply, roll choices, and card display.")
 Page("qol", "Small conveniences. Choose what works for you.")
-Page("echoesOfFaith", "Follow your own Prayer of Mending.")
+Page("echoesOfFaith", "Shape the light of your own Prayer of Mending.", { "Messenger defaults", "Dawnweaver defaults", "Diagnostics and compatibility", "Reset" })
 Page("executeRange", "Your health threshold on EllesmereUI target frames and enemy nameplates.")
 Page("markers", "Mark targets and places with your own shortcuts.")
 Page("markersTarget", "Choose your target sequence and keys.", { "Target marker keys" })
@@ -95,6 +95,12 @@ end
 -- Long forms expose one player task at a time. The original rows, dependencies and setters stay authoritative.
 -- Small forms and already focused card/list editors intentionally have no task strip.
 local TASKS = {
+    echoesOfFaith = {
+        { "Overview", "Echoes of Faith", "Your displays" },
+        { "Messenger", "Divine Messenger", "Where it appears", "Position", "Light and motion", "Messenger defaults" },
+        { "Dawnweaver", "Portrait display", "Holy Light effects", "Dawnweaver defaults" },
+        { "Tracker & tests", "Tracking panel", "Simulated tests", "Diagnostics and compatibility", "Reset" },
+    },
     workshop = { { "General", "General" }, { "Auction House", "Auction House" }, { "Tooltip Designer", "Tooltip Designer" },
         { "Market Data", "Market Data" }, { "Crafting & Shopping", "Crafting & Shopping" } },
     fishing = { { "Fishing", "Fishing" }, { "Assistance", "Fishing assistance" }, { "Fishing Mode", "Fishing Mode" },

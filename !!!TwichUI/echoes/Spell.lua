@@ -26,10 +26,25 @@ S.FALLBACK_ICON = [[Interface\Icons\Spell_Holy_PrayerOfMending]]
 local function Plain(v) return not (issecretvalue and issecretvalue(v)) end
 S.Plain = Plain
 
+-- A public table reference can still have inaccessible or secret contents. Keep this separate from Plain: scalar
+-- secret handling must not change, and permission must be established before indexing or iterating API payloads.
+function S.ReadableTable(value)
+    if not Plain(value) or type(value) ~= "table" then return false end
+    if canaccesstable then
+        local accessible = canaccesstable(value)
+        if not Plain(accessible) or accessible ~= true then return false end
+    end
+    if issecrettable then
+        local secret = issecrettable(value)
+        if not Plain(secret) or secret ~= false then return false end
+    end
+    return true
+end
+
 local function Info(id)
     if not (C_Spell and C_Spell.GetSpellInfo) then return nil end
     local ok, info = pcall(C_Spell.GetSpellInfo, id)
-    if ok and type(info) == "table" then return info end
+    if ok and S.ReadableTable(info) then return info end
 end
 
 function S.Name()

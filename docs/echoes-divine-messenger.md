@@ -4,7 +4,24 @@ Divine Messenger is implemented as an optional Echoes of Faith renderer. **Elles
 
 ## Behavior and architecture
 
-Enable Echoes of Faith, then **Divine Messenger** on its settings page. Dawnweaver and its preferences remain separate. Raid and pet rendering are available as explicit opt-ins while their client acceptance remains pending.
+Open Echoes of Faith in TwichUI Settings, choose **Messenger**, and enable Divine Messenger for live use. Dawnweaver and its preferences remain separate. Raid and pet rendering are available as explicit opt-ins while their client acceptance remains pending.
+
+Choose **On frame** to place the artwork at the center, any edge or any corner of the recipient frame. Horizontal and vertical offsets fine-tune the result. **Beside frame** preserves the original outside-edge placement, including existing saved side and offsets. Placement changes to live frames defer during combat; the settings sample uses the same anchor calculation. Reset position affects placement only, preserving size, effects and enable/visibility choices. The artwork stays above the health/text layers without taking mouse input; check your own healing indicators before choosing an overlapping position.
+
+## Settings and live sample
+
+The page uses the existing crafted settings materials, feature cards and segmented task navigation. It keeps the same page and setting IDs, so searches and saved preferences continue to work.
+
+| Existing TwichUI pattern | Echoes application |
+| --- | --- |
+| Healer Watch and Notifications: contextual companion with private rendering and cleanup | A persistent sample beside Echoes settings, with explicit made-up charge choices and no live aura reads |
+| Class Bars: focused groups instead of one long form | Overview, Messenger, Dawnweaver, and Tracker & tests |
+| Execute Range: customize appearance while disabled | Placement, size and effects stay editable without enabling Echoes or being a Priest |
+| Existing feature cards: concise summaries with extra detail on demand | Clear display choices, scoped defaults and compact compatibility explanations |
+
+The sample follows the selected task: Messenger shows a fake recipient frame with the actual Messenger artwork renderer; Dawnweaver uses private authored portrait/crystal artwork with the shared placement metadata. Appearance changes and profile switches refresh it immediately. Choose a sample charge count and use **Replay arrival** to inspect the Messenger arrival animation. It never enables tracking, starts the old tracking model, reparents live portrait art or reads the group. The entire sample fits its available canvas, including large sizes/offsets.
+
+Hide sample, navigation, search and closing settings stop sample animation. The original floating Messenger preview, on-screen Dawnweaver simulation, tracking-model actions and read-only diagnostics remain under **Tracker & tests**. Opening one of those previews hides the contextual sample.
 
 `MessengerProviders.lua` discovers source-verified EllesmereUI party, grouped raid, merged/flat raid and pet shells. It collects dormant secure-header buttons before combat. Public unit-attribute hooks rebind the native container when a frame is recycled. Each presentation host follows its actual unit frame through parent/anchor inheritance; addon code never writes the provider's attributes, geometry or settings. Default regular/compact/raid layouts have a separate adapter. Other providers receive no guessed marker.
 
@@ -24,18 +41,25 @@ Existing `Slots.lua` inspected native visibility and forced full aura resets on 
 
 ## Verification and performance
 
-See the final verification record accompanying this review. Unit tests distinguish native wiring from native behavior. Simulator tests use synthetic values and the actual ordinary preview renderer, with no injected live aura or simulated recipient claim. They do not prove combat/taint, click casting, font/render fidelity, actual EUI settings or native removal.
+See the [recorded settings captures and verification](evidence/echoes-settings/README.md). Unit tests distinguish native wiring from native behavior. Simulator tests use synthetic values and the actual ordinary preview renderer, with no injected live aura or simulated recipient claim. They do not prove combat/taint, click casting, font/render fidelity, actual EUI settings or native removal.
 
 Structural performance checks cover forty raid shells, one native slot each, reuse through repeated layout changes, no combat object creation, and no duplicated hooks. A known frame callback updates only that frame instead of rediscovering the whole raid. Provider checks retain eighty public hooks across one hundred discoveries of forty frames. The pool is bounded to 256 retained shells; inactive slots have native animation control disabled. `echoes.messenger.refresh` scopes setup/rebinding and `echoes.messenger.frames` counts retained shells in Diagnostics. These are bounded-allocation/operation checks, not measured in-game frame time or CPU.
 
+## Restricted table access when joining a battleground
+
+The owner reported repeated "attempted to iterate a table that cannot be accessed while tainted" errors when joining Alterac Valley without casting or opening settings. The screenshot has no usable stack, so the exact originating path is not yet proven. An audit found concrete unsafe reads: the legacy tracker and plain portrait reader checked `issecretvalue` on aura-list references without checking table-content access, and provider discovery similarly traversed external frame/pool tables.
+
+Those paths now check the documented table-access APIs before indexing or iteration. Denied aura tables mean unverified information; inaccessible providers are skipped. Opaque duration objects are no longer used as proof that an old recipient still has the prayer. No errors are suppressed and no alternate extraction is attempted. `/tui eof messenger` includes bounded counts of aura tables skipped safely. Regression fixtures model nonsecret references whose contents cannot be indexed/iterated, including a forty-member raid. Retesting the actual Alterac Valley join remains required to confirm the reported error is resolved.
+
 ## One owner-directed acceptance procedure
 
-1. Install the review addon files into a test copy of your normal Forever setup with **your usual EllesmereUI enabled**. Enable Echoes of Faith and Divine Messenger; enable Show in raids when entering the raid part of this procedure. Keep Dawnweaver's existing settings. Start the Messenger sample once and close Settings; the sample must disappear. `/tui eof messenger` reports setup and animation binding counts without reading aura visibility. `bound tokens` counts configured unit frames, not active prayers.
+1. Install the review addon files into a test copy of your normal Forever setup with **your usual EllesmereUI enabled**. Open Echoes settings and try Messenger/Dawnweaver tasks, including On frame center/corners and fine offsets, before enabling anything. Close Settings; the sample must disappear. Enable Echoes of Faith and Divine Messenger for live tests, and Show in raids for the raid portion. Keep Dawnweaver's existing choices. `/tui eof messenger` reports setup, skipped-table counts and animation bindings without reading aura visibility. `bound tokens` counts configured unit frames, not active prayers.
 2. In an EllesmereUI party, cast once outside combat. Then enter combat with no prayer, cast for the first time, let it bounce several times, recast, consume the final charge, and separately let it expire. Verify by eye that exactly the current recipient has a messenger and that both final consumption and expiration remove it immediately. Repeat with a second priest's prayer active; only yours should appear. Include a bounce to yourself.
 3. Repeat in EllesmereUI grouped and merged raid layouts. Exercise a roster/layout change, death/disconnect, combat start/end, zoning and reload. If using pets, enable Include pet frames and test a valid pet recipient on its own actual pet frame. Disable the feature during an active prayer, including combat; every messenger must disappear. Re-enable outside combat.
 4. Check reduced motion, side/offset, size and UI scale against your normal healing layout. Confirm health/name/debuff/dispel information remains clear, mouseover macros/click casting work, and no Lua/secret-value errors or blocked actions occur. Capture the same active view at normal scale and enlarged, for 128/256 comparison where physical sizes select them. Use `/tui perf` for a representative party/raid capture if smoothness is uncertain. Run `/tui eof messenger` after the party and raid checks and report any failed step plus its output; screenshots may show only the relevant frames.
+5. Join Alterac Valley with settings closed and without casting, matching the reported error. Check BugSack for new errors and collect `/tui eof messenger` output. If the error returns, copy the full BugSack entry/stack so the originating path can be identified.
 
-The development-only Test Lab `echoes` category includes messenger setup facts and ordinary sample bounds. These do not automate gameplay or replace the steps above. Native captures and owner gameplay results remain pending.
+The development-only Test Lab `echoes` category includes messenger setup facts, ordinary sample bounds and the redesigned settings layout (open the Echoes settings page for that case). These do not automate gameplay or replace the steps above. Native before-and-after captures and owner gameplay results remain pending because this Cloud computer has no game client.
 
 ## Acceptance checklist
 
@@ -52,7 +76,7 @@ The development-only Test Lab `echoes` category includes messenger setup facts a
 
 ## Changed areas
 
-- Runtime: `echoes/Messenger.lua`, `MessengerArt.lua`, `MessengerProviders.lua`, native `Slots.lua` lifecycle, buff-only rank map in `Spell.lua`, one refresh integration in `Tracker.lua`.
+- Runtime: `echoes/Messenger.lua`, `MessengerArt.lua`, `MessengerProviders.lua`, private `Preview.lua`, native `Slots.lua` lifecycle, buff-only rank map and table-access guard in `Spell.lua`, legacy read safety in `Tracker.lua` and `Native.lua`.
 - Loading/diagnostics: core TOC load order, `/tui eof messenger` command, Diagnostics scope registration and retained-frame gauge.
 - Settings: existing Echoes config/page, isolated Messenger defaults, preview cleanup and search.
 - Artwork: `media/echoes/messenger/` runtime TGAs; `assets/echoes-divine-messenger/` original source, reference and placement metadata.

@@ -101,11 +101,18 @@ local IMAGE_ONLY = { ["Background tiling"] = true, ["Background tile size"] = tr
   ["Give this card its own look"] = true, ["Reset this card"] = true }
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls
+local messengerPlacement = R.EchoesConfig.Get("messengerPlacement")
 for _, i in ipairs(initializers) do
   local name = i:GetName()
+  -- Both placement controls are reachable in their own mode; neither is an
+  -- advanced option. Exercise the condition instead of exempting a hidden row.
+  local setting = i.GetSetting and i:GetSetting()
+  if setting == proxies.TWICHUI_echoesMessengerPoint then R.EchoesConfig.Set("messengerPlacement", "overlay")
+  elseif setting == proxies.TWICHUI_echoesMessengerSide then R.EchoesConfig.Set("messengerPlacement", "outside") end
   -- (a status line of the troubleshooting page is shown or folded away by whether its addon is there: test_status.lua)
   if name and i.kind ~= "header" and i.kind ~= "status" then assert(IMAGE_ONLY[name] or i:Shown(), name .. " is drawn") end
 end
+R.EchoesConfig.Set("messengerPlacement", messengerPlacement)
 R.TargetArt.Set("style", "modern")
 for _, name in ipairs({"Upgrade hints in item tooltips", "Mark upgrades in my bags", "Weigh gear for", "Stat weights",
   "Configuration sharing", "Let friends send me addon configurations", "Hide addon welcome messages",

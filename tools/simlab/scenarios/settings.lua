@@ -1054,7 +1054,103 @@ if key == "echoesOfFaith" then
         Lab.Check("state", "preview does not start live tracking", false, M.Diagnostics().running)
         Lab.Check("state", "preview does not allocate native aura shells", 0, M.Diagnostics().entries)
         Lab.Say("evidence", "Divine Messenger uses made-up preview values only; native combat tracking is not exercised.")
-        Lab.Settle(.2) -- keep the restored preview visible in the existing wide/narrow screenshot poses
+        M.Preview(false)
+        Lab.Settle(.2)
+    end)
+    Lab.Step("Echoes settings tasks and private live sample", function()
+        local C, M, UI, K = R.EchoesConfig, R.EchoesMessenger, R.SettingsUI, R.SettingsKit
+        local companion = R.SettingsCompanion
+        local view = assert(UI.View(key))
+        local function Task(name)
+            for i, task in ipairs(view.tasks or {}) do
+                if task[1] == name then view.taskButtons[i]:Click(); Lab.Settle(.1); return true end
+            end
+            return false
+        end
+        local names = {}
+        for _, task in ipairs(view.tasks or {}) do names[#names + 1] = task[1] end
+        Lab.Check("construct", "Echoes presents four focused tasks", "Overview|Messenger|Dawnweaver|Tracker & tests", table.concat(names, "|"))
+        Lab.Check("interact", "Messenger task is reachable", true, Task("Messenger"))
+        UI.Layout(view); Lab.Settle(.1)
+        Lab.Check("state", "private Echoes sample accompanies settings", key, companion.Active())
+        local scene = companion.EchoesScene()
+        Lab.Check("construct", "private sample factory creates a messenger surface", true, scene ~= nil and scene.messenger ~= nil)
+        if not scene or not scene.messenger then return end
+        local m = scene.messenger
+        Lab.Check("state", "Messenger task selects messenger artwork", "messenger", scene.renderedMode)
+        Lab.Check("state", "disabled module stays disabled while customizing", false, R:Enabled("echoesOfFaith"))
+        Lab.Check("state", "sample works on a non-Priest", false, R.Echoes.Available())
+        Lab.Check("state", "appearance remains editable while live module is off", true, K.rowsById.echoesMessengerSize:Enabled())
+        Lab.Check("state", "private sample does not start model simulation", false, R.Echoes.IsPreview())
+        Lab.Check("state", "private sample creates no live aura shells", 0, M.Diagnostics().entries)
+        local saved = C.Snapshot()
+        local function Set(name, value)
+            local suffix = name:sub(1, 1):upper() .. name:sub(2)
+            local row = K.rowsById["echoes" .. suffix]
+            local setting = row and row.data and row.data.setting
+            Lab.Check("construct", "appearance control registered " .. name, true, setting ~= nil)
+            if setting then setting:SetValue(value) end
+        end
+        Set("messengerPlacement", "overlay"); Set("messengerPoint", "CENTER")
+        Set("messengerX", 0); Set("messengerY", 0); Set("messengerSize", 36)
+        Lab.Settle(.15)
+        local own, relativeFrame, relative, x, y = m.host:GetPoint()
+        Lab.Check("state", "live sample places artwork over frame center", true,
+            own == "CENTER" and relativeFrame == m.sample and relative == "CENTER" and x == 0 and y == 0)
+        Lab.Check("state", "live sample reflects control size immediately", true, math.abs(m.art.layers.core:GetWidth() - 36) < 1)
+        Set("messengerPoint", "TOPRIGHT"); Set("messengerX", -4); Set("messengerY", -3)
+        Lab.Settle(.15)
+        own, relativeFrame, relative, x, y = m.host:GetPoint()
+        Lab.Check("state", "corner sample uses the same overlay placement contract", true,
+            own == "TOPRIGHT" and relativeFrame == m.sample and relative == "TOPRIGHT" and x == -4 and y == -3)
+        local surface = scene.frame
+        Lab.Check("interact", "Dawnweaver task is reachable", true, Task("Dawnweaver"))
+        Lab.Check("state", "Dawnweaver task selects private portrait artwork", "dawnweaver", scene.renderedMode)
+        Lab.Check("construct", "task switch reuses the private sample scene", surface, companion.EchoesScene().frame)
+        Lab.Check("state", "private Dawnweaver sample leaves live portrait theme unchanged", saved.theme, C.Get("theme"))
+        Lab.Check("interact", "Messenger task returns without replacing scene", true, Task("Messenger"))
+        Lab.Check("construct", "Messenger returns to retained surface", surface, companion.EchoesScene().frame)
+        UI.Navigate("notifications"); Lab.Settle(.1)
+        Lab.Check("state", "legacy notification companion still opens", "notifications", companion.Active())
+        Lab.Check("cleanup", "leaving Echoes stops its private animation", false, scene.running)
+        UI.Navigate(key); Lab.Settle(.1); Task("Messenger")
+        Lab.Check("construct", "returning from a legacy sample reuses Echoes", surface, companion.EchoesScene().frame)
+        local original = R.Profiles.Current()
+        local profileName = "Echoes sample QA"
+        local copied = R.Profiles.Duplicate(profileName)
+        Lab.Check("interact", "synthetic profile copy succeeds", true, copied)
+        if copied then
+            C.Set("messengerSize", 44); C.Set("messengerPoint", "BOTTOMLEFT"); Lab.Settle(.15)
+            Lab.Check("state", "sample reads changed profile choices", true, math.abs(m.art.layers.core:GetWidth() - 44) < 1)
+            Lab.Check("interact", "original profile restored", true, R.Profiles.Switch(original))
+            Lab.Settle(.15)
+            own, _, relative = m.host:GetPoint()
+            Lab.Check("state", "profile switch refreshes sample instead of retaining old snapshot", true,
+                math.abs(m.art.layers.core:GetWidth() - 36) < 1 and own == "TOPRIGHT" and relative == "TOPRIGHT")
+            R.Profiles.Delete(profileName)
+        end
+        for _, name in ipairs({ "messengerPlacement", "messengerPoint", "messengerX", "messengerY", "messengerSize" }) do C.Set(name, saved[name]) end
+        Lab.Settle(.1)
+        UI.Close(); Lab.Settle(.1)
+        Lab.Check("cleanup", "closing settings hides companion", nil, companion.Active())
+        Lab.Check("cleanup", "closing settings stops private sample animations", false, scene.running)
+        Lab.Check("cleanup", "closing settings leaves external preview stopped", false, M.IsPreview())
+        UI.Open(key); Lab.Settle(.1)
+        local finalTask = type(params.task) == "string" and params.task or "Messenger"
+        Lab.Check("interact", "capture task selected", true, Task(finalTask))
+        if finalTask == "Messenger" and (params.data == "overlay" or params.data == "center") then
+            Set("messengerPlacement", "overlay")
+            Set("messengerPoint", params.data == "center" and "CENTER" or "TOPRIGHT")
+            Set("messengerX", 0); Set("messengerY", 0)
+            UI.Navigate(key, "echoesMessengerPlacement"); Lab.Settle(.1)
+            Lab.Check("state", "overlay capture keeps point control visible", true, K.rowsById.echoesMessengerPoint:Shown())
+        end
+        Lab.Check("construct", "reopening retains private sample scene", surface, companion.EchoesScene().frame)
+        Lab.Check("state", "all settings interactions leave live tracker disabled", false, M.Diagnostics().running)
+        Lab.Check("state", "all settings interactions allocate no aura shells", 0, M.Diagnostics().entries)
+        Lab.Check("state", "all settings interactions leave live simulation off", false, R.Echoes.IsPreview())
+        Lab.Say("evidence", "Echoes task and artwork checks use a private Mage sample with made-up values; native recipient tracking is not exercised.")
+        Lab.Settle(.2)
     end)
 end
 Lab.Finish()

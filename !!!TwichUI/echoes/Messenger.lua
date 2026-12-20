@@ -89,11 +89,8 @@ local function Layout(entry, config)
     local function Snap(v) return math.floor(v * ppu + 0.5) / ppu end
     host:SetSize(config.messengerSize, config.messengerSize)
     host:ClearAllPoints()
-    local side, x, y = config.messengerSide, config.messengerX, config.messengerY
-    if side == "RIGHT" then host:SetPoint("LEFT", frame, "RIGHT", Snap(x + 3), Snap(y))
-    elseif side == "TOP" then host:SetPoint("BOTTOM", frame, "TOP", Snap(x), Snap(y + 3))
-    elseif side == "BOTTOM" then host:SetPoint("TOP", frame, "BOTTOM", Snap(x), Snap(y - 3))
-    else host:SetPoint("RIGHT", frame, "LEFT", Snap(x - 3), Snap(y)) end
+    local point, relative, x, y = C.MessengerAnchor(config)
+    host:SetPoint(point, frame, relative, Snap(x), Snap(y))
     if frame.GetFrameLevel then host:SetFrameLevel(math.min(65000, frame:GetFrameLevel() + 20)) end
     if entry.art and A.Layout then A.Layout(entry.art, config.messengerSize) end
 end
@@ -253,6 +250,9 @@ end
 function M.Diagnostics()
     local d = { running = running, pending = pending, status = status, reason = reason, entries = retained,
         bound = 0, failed = 0, ambient = 0, arrival = 0, count = 0, preview = previewOn, providers = {}, flight = false }
+    local tracker, portrait = R.EchoesTracker, R.EchoesNative
+    d.trackerTableRefused = tracker and tracker.stats and tracker.stats.tableRefused or 0
+    d.portraitTableRefused = portrait and portrait.stats and portrait.stats.tableRefused or 0
     for _, entry in pairs(entries) do
         if entry.bound then d.bound = d.bound + 1 end
         if entry.failed then d.failed = d.failed + 1; d.reason = d.reason or entry.error end
@@ -277,6 +277,7 @@ function M.PrintDiagnostics()
         d.status, d.entries, d.bound, d.failed, d.ambient, d.arrival, d.count)
     if d.reason then R.Print("  Setup: %s", d.reason) end
     R.Print("  Frame shells: EllesmereUI %d, Blizzard %d.", d.providers.ellesmere or 0, d.providers.blizzard or 0)
+    R.Print("  Inaccessible aura tables skipped safely: tracker %d, portrait %d.", d.trackerTableRefused, d.portraitTableRefused)
     local metadata = C_AddOns and C_AddOns.GetAddOnMetadata
     if metadata then
         local ok, version = pcall(metadata, "EllesmereUIRaidFrames", "Version")

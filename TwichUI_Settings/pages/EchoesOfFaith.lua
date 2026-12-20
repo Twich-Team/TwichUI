@@ -1,10 +1,6 @@
--- TwichUI settings: Echoes of Faith (echoes/). The switch, where and when the temporary debug tracker shows and how it
--- looks, a simulated preview that runs the same model without a Priest or a fight, and a status line for the live tracker.
--- Nothing here reads a unit; the page only calls echoes/Config.lua and the engine's own functions.
-
-local R = TwichUI
-local K = R.SettingsKit
-
+-- Echoes of Faith settings: one stable page, grouped by the display being adjusted.
+-- All preferences belong to echoes/Config.lua. Samples are private, made-up scenes.
+local R, K = TwichUI, TwichUI.SettingsKit
 local function Echo() return R.Echoes end
 local function Cfg() return R.EchoesConfig end
 local function On() return R:Enabled("echoesOfFaith") end
@@ -12,150 +8,210 @@ local function Available() return Echo() ~= nil and Cfg() ~= nil end
 
 local function StateWords()
     local s = Echo().GetState()
-    local words = s.status == "active" and ("Active on " .. ((s.recipient and s.recipient.name) or "someone")) or (s.status == "idle" and "No prayer active" or "Not known yet")
-    local c = s.confidence == "verified" and "verified" or (s.confidence == "estimated" and "estimated" or "unknown")
-    return words .. " (" .. c .. (Echo().IsPreview() and ", simulated" or "") .. ")"
+    local words = s.status == "active" and ("Active on " .. ((s.recipient and s.recipient.name) or "someone"))
+        or (s.status == "idle" and "No prayer active" or "Not known yet")
+    local confidence = s.confidence == "verified" and "verified" or (s.confidence == "estimated" and "estimated" or "unknown")
+    return words .. " (" .. confidence .. (Echo().IsPreview() and ", simulated" or "") .. ")"
 end
+local function PauseSample()
+    local companion = R.SettingsCompanion
+    if companion and companion.HideEchoesPreview then companion.HideEchoesPreview() end
+end
+local function Refresh() if K.RefreshValues then K.RefreshValues() end end
 
--- (the cup is Healer Watch's spare icon, borrowed until the feature has artwork of its own)
 K.Page({
-    key = "echoesOfFaith", name = "Echoes of Faith", icon = "healerWatchDrink", order = 97, group = "addons",
-    description = "Follow your own Prayer of Mending: who has it, how many charges are left, how long it lasts and when you can cast it again.",
-    keywords = "priest prayer of mending echoes faith charges jump tracker healer cooldown debug divine messenger wisp orb party raid",
-    overview = { label = "Echoes of Faith", tip = "Your own Prayer of Mending, tracked.", status = function() return K.OnOff(On()) end },
+    key = "echoesOfFaith", name = "Echoes of Faith", icon = "echoesOfFaith", order = 97, group = "addons",
+    description = "A living prayer beside its recipient, Dawnweaver around your portrait, and tools to check your own Prayer of Mending.",
+    keywords = "priest prayer of mending echoes faith charges jump tracker healer cooldown debug divine messenger wisp orb party raid center centre corner overlay position preview",
+    overview = { label = "Echoes of Faith", tip = "Your own Prayer of Mending, in a display you choose.", status = function() return K.OnOff(On()) end },
     when = Available,
     build = function()
         local E, C = Echo(), Cfg()
-        K.Header("Echoes of Faith", "Follows your own Prayer of Mending, for Priests. Choose the portrait display, Dawnweaver artwork, an optional Divine Messenger beside the recipient's unit frame, or the plain tracking panel. It only reads and shows: it never casts or acts for you.")
-        local main = K.Toggle("echoesOfFaith", "Enable Echoes of Faith",
-            "Off by default. Watches your Prayer of Mending casts and your group's helpful auras. Does nothing on a character that is not a Priest, except the simulated preview below.")
         local resettable = {}
         local function Setting(key, label)
             local kind = type(C.DEFAULTS[key])
-            local s = K.Proxy("echoes" .. key:sub(1, 1):upper() .. key:sub(2),
+            local setting = K.Proxy("echoes" .. key:sub(1, 1):upper() .. key:sub(2),
                 kind == "boolean" and K.BOOL or (kind == "string" and K.STRING or K.NUMBER), label, C.DEFAULTS[key],
-                function() return C.Get(key) end, function(v) C.Set(key, v) end)
-            if s then resettable[#resettable + 1] = { setting = s, default = C.DEFAULTS[key] } end
-            return s
+                function() return C.Get(key) end, function(value) C.Set(key, value) end)
+            if setting then resettable[#resettable + 1] = { setting = setting, default = C.DEFAULTS[key] } end
+            return setting
         end
-        K.Status("Tracking now", StateWords, function()
-            if not On() then return "Echoes of Faith is off." end
-            if not E.Available() then return "This character is not a Priest: only the simulated preview works." end
-            local s = E.GetState()
-            if s.stale then return "The game is hiding auras right now: what you see is the last reading, not confirmed." end
-            if s.confidence == "estimated" then return "Worked out from your cast and a timer, not confirmed by the game." end
-            return "Verified means the game's own aura data said so just now."
+        local function Live() return On() and E.Available() end
+        local function LiveReason() return E.Available() and "Enable Echoes of Faith on Overview first." or "Live displays are available on a Priest. You can still customize and preview their appearance." end
+        local function Enable(row, parent) return K.Under(row, parent, Live, LiveReason) end
+        local function Open(row) if R.SettingsUI then R.SettingsUI.Navigate("echoesOfFaith", row) end end
+        local function Card(title, what, summary, details)
+            return K.Card({ title = title, icon = "echoesOfFaith", what = what, summary = summary,
+                switch = false, inline = true, details = details })
+        end
+
+        K.Card({ title = "Echoes of Faith", icon = "echoesOfFaith", inline = true,
+            what = "Give your own Prayer of Mending a place in your interface.",
+            summary = function() return On() and "Enabled" or "Off · your choices are kept" end,
+            consequence = "Live displays are for Priests. The sample works for every character, even while this is off.",
+            details = { { "What does it track?", "Only your own Prayer of Mending. Divine Messenger and Dawnweaver use the game's aura display; the separate tracking panel labels any estimated or unknown information." } },
+        })
+        local main = K.Toggle("echoesOfFaith", "Enable Echoes of Faith", "Turn the live feature on for a Priest. Turning it off keeps every appearance and placement preference. Samples remain available without enabling anything.")
+        main:AddModifyPredicate(E.Available)
+        main.why = "Live tracking is available on a Priest. Appearance choices and samples work on every character."
+        Card("Your displays", "Choose a display to customize. Divine Messenger and Dawnweaver can appear together.", function()
+            return (C.Get("messengerEnabled") and "Messenger on" or "Messenger off") .. " · " .. (C.Get("slotDisplay") and C.Get("theme") == "dawnweaver" and "Dawnweaver selected" or "Portrait choices available")
         end)
+        K.Button("Divine Messenger", "Customize", function() Open("echoesMessengerSize") end,
+            "Open Messenger placement, size and light effects. Watch the isolated sample while making changes.")
+        K.Button("Dawnweaver", "Customize", function() Open("echoesTheme") end,
+            "Open the portrait ornament, its crystal glow and other Holy Light effects. Existing portrait choices are kept.")
+        K.Button("Tracking and tests", "Open tools", function() Open("echoesDebug") end,
+            "Open the plain tracking panel, original simulations and read-only diagnostics. These tools are separate from the visual sample.")
 
-        K.Header("Portrait display", "A plain, opt-in icon by your player portrait that keeps working in combat: the game's own timer and charge count, shown only when the game confirms your Prayer of Mending. A question mark means it cannot be verified right now. It never guesses from casts. /tui eof native prints brief diagnostics.")
-        K.Under(K.Checkbox(Setting("nativeDisplay", "Show beside the player portrait"),
-            "Shows the spell icon with the game's countdown and charge count while your Prayer of Mending is confirmed. Scale and opacity below apply to it too."), main, On)
-
-        K.Under(K.Checkbox(Setting("slotDisplay", "Use the game's native aura slots (experimental)"),
-            "Replaces the portrait display above with the game's own aura containers for you and your party. The game draws the icon, countdown and charges itself, so it can keep working in combat. /tui eof slots reports what it can."), main, On)
-
-        K.Under(K.Dropdown(Setting("theme", "Slot theme"), function() return C.CHOICES.theme end,
-            "Plain boxes, or the Dawnweaver ornament: a border around a Priest's portrait with five crystals the game lights to match your charges. Needs the native aura slots. Dawnweaver replaces the Class Portrait Priest art while on; switch back to Plain to get it back."), main, On)
-
-        K.Header("Holy Light effects (Dawnweaver)", "Soft light on the Dawnweaver art. Crystal glow and the cast illumination are drawn by the game, so they work in combat. The burst when a charge is spent, the last-charge pulse, the cooldown shimmer and the embers only play when the game has confirmed the change, never from a guess, so they stay off in fights where auras are hidden. Intensity 0 turns every effect off; the lit crystals stay.")
-        K.Under(K.Checkbox(Setting("vfx", "Animations"), "Master switch for every Holy Light effect."), main, On)
-        K.Under(K.Slider(Setting("vfxIntensity", "Animation intensity (%)"), 0, 100, "How strong the effects are. 0 is none at all."), main, On)
-        K.Under(K.Checkbox(Setting("vfxAmbient", "Crystal radiance"), "Slow breathing glow inside each lit crystal (drawn by the game)."), main, On)
-        K.Under(K.Checkbox(Setting("vfxDust", "Drifting embers"), "Occasional painted flecks from lit crystals, at most three at once. Only while the charges are confirmed."), main, On)
-        K.Under(K.Checkbox(Setting("vfxCast", "Cast illumination"), "Light flows across the crest and the crystals swell in turn when a prayer lands (drawn by the game)."), main, On)
-        K.Under(K.Checkbox(Setting("vfxBurst", "Spent-charge burst"), "A short burst at the crystal that was just spent. Only when the game confirmed the change."), main, On)
-        K.Under(K.Checkbox(Setting("vfxFinal", "Last-charge pulse"), "The last lit crystal breathes gently. Only while the charges are confirmed."), main, On)
-        K.Under(K.Checkbox(Setting("vfxReady", "Cooldown-ready shimmer"), "One soft shimmer across the crest when the spell is confirmed ready."), main, On)
-        K.Under(K.Checkbox(Setting("reducedMotion", "Reduced motion"), "No looping or travelling motion: a soft steady glow and plain fades."), main, On)
-        K.Button("Dawnweaver preview", "Start / stop", function()
-            if R.EchoesDawn then R.EchoesDawn.TogglePreview() end
-            if K.RefreshValues then K.RefreshValues() end
-        end, "Shows the Dawnweaver art on simulated Prayer of Mending events (made up, not tracking). Use the simulated preview buttons below to cast, spend charges and finish the cooldown.")
-        K.Button("Holy Light effects", "Restore defaults", function() C.ResetVfx() end, "Puts the effect settings back to their defaults. Other settings are kept.")
-
-        K.Header("Divine Messenger", "An optional companion of holy light beside the recipient's party frame. It can accompany Dawnweaver. The game controls which messenger is visible; this display never guesses a recipient from a cast. Native combat behavior still needs in-game acceptance. Placement and effect changes made in combat apply after combat.")
-        local messenger = K.Under(K.Checkbox(Setting("messengerEnabled", "Enable Divine Messenger"),
-            "Off by default. Shows your own Prayer of Mending beside supported unit frames, independently of the portrait display and Dawnweaver. Needs Echoes of Faith enabled on a Priest."), main, On)
-        local function MessengerOn() return On() and C.Get("messengerEnabled") end
-        local function MessengerRow(row)
-            return K.Under(row, messenger, MessengerOn, "Enable Echoes of Faith and Divine Messenger to use this choice.")
-        end
+        K.Card({ title = "Divine Messenger", icon = "echoesOfFaith", inline = true,
+            what = "A small companion of holy light follows the prayer's recipient.",
+            summary = function() return C.Get("messengerEnabled") and "Enabled · customize below" or "Off · sample remains available" end,
+            consequence = "Changes to real unit frames wait until combat ends. The sample updates while you customize.",
+            details = {
+                { "Which frames work?", "Supported Blizzard and EllesmereUI group frames. Other layouts show no messenger. Party behavior, raid layouts and pets still need acceptance in your installed client." },
+                { "Does it fly between frames?", "Flight is unavailable while recipient transitions are restricted. The game hides the old messenger and shows the new one. Unsupported animations fall back to steady artwork." },
+            },
+        })
+        local messenger = Enable(K.Checkbox(Setting("messengerEnabled", "Enable Divine Messenger"),
+            "Show your own prayer beside or over its recipient's supported frame. This is independent of Dawnweaver and the portrait display."), main)
         K.Status("Messenger display", function()
             local M = R.EchoesMessenger
-            if M and M.StatusText then return M.StatusText() end
-            return C.Get("messengerEnabled") and "Awaiting supported frames" or "Off"
-        end, function()
-            if not On() then return "Enable Echoes of Faith to show the messenger." end
-            if not E.Available() then return "This character is not a Priest. The visual preview remains available." end
-            return "Unsupported frames have no messenger. Native animations fall back to a steady light when unavailable."
+            local d = M and M.Diagnostics and M.Diagnostics()
+            if not C.Get("messengerEnabled") or not On() then return "Off" end
+            if not E.Available() then return "Priest required" end
+            if d and d.pending then return "Changes waiting for combat to end" end
+            return d and d.status == "ready" and "Supported frames attached" or "Waiting for supported frames"
+        end, function() return "The live sample uses made-up values. It never enables tracking or proves combat behavior." end)
+        Card("Where it appears", "Choose the groups and recipients that can show a messenger.")
+        K.Checkbox(Setting("messengerParty", "Show in parties"), "Include supported party frames and your own frame when the layout provides one. This choice is kept while the feature is off.")
+        K.Checkbox(Setting("messengerRaid", "Show in raids (experimental)"), "Include supported raid frames. Off by default while in-game raid acceptance is pending.")
+        K.Checkbox(Setting("messengerPets", "Include pet frames (experimental)"), "Include valid pet recipients when the layout has a supported pet frame. A pet never places its messenger on a player's frame.")
+        Card("Position", "Place the messenger outside a frame or directly over a chosen point.", function()
+            return (C.Get("messengerPlacement") == "overlay" and "On the frame" or "Outside the frame") .. (" · size %d"):format(C.Get("messengerSize"))
         end)
-        MessengerRow(K.Slider(Setting("messengerSize", "Messenger size"), 16, 64,
-            "Size of the artwork canvas in UI units. At the default 28, the luminous core occupies about 21 by 19 units. Keep it clear of healing information."))
-        MessengerRow(K.Dropdown(Setting("messengerSide", "Attachment side"), function() return C.CHOICES.messengerSide end,
-            "Which edge of the recipient's frame the messenger floats beside. Choose a side that leaves names, debuffs and dispel indicators clear."))
-        MessengerRow(K.Slider(Setting("messengerX", "Horizontal offset"), -128, 128,
-            "Moves the messenger left or right from its attachment point. Positive values move right. Changes made in combat apply after combat."))
-        MessengerRow(K.Slider(Setting("messengerY", "Vertical offset"), -128, 128,
-            "Moves the messenger up or down from its attachment point. Positive values move up. Changes made in combat apply after combat."))
-        MessengerRow(K.Slider(Setting("messengerIntensity", "Glow intensity (%)"), 0, 100,
-            "Strength of the optional halo, ribbons and arrival light. The readable core remains visible even at zero."))
-        MessengerRow(K.Checkbox(Setting("messengerAmbient", "Ambient effects"),
-            "Restrained breathing light and slowly flowing ribbons, when supported by the game. Inactive messengers do not run ambient effects."))
-        MessengerRow(K.Checkbox(Setting("messengerArrival", "Arrival animation"),
-            "A brief materialization when the game assigns the prayer, if native arrival animations are available. No guessed jump or expiry effects."))
-        MessengerRow(K.Checkbox(Setting("messengerCount", "Show remaining charges"),
-            "Lets the game draw the remaining charge count beside the messenger. The count is never read or estimated by this display."))
-        MessengerRow(K.Checkbox(Setting("messengerParty", "Show in parties"),
-            "Shows the messenger beside supported party frames, including your own frame when provided by that layout."))
-        MessengerRow(K.Checkbox(Setting("messengerRaid", "Show in raids (experimental)"),
-            "Off by default pending in-game raid acceptance. Uses supported raid frames; unsupported layouts remain clear."))
-        MessengerRow(K.Checkbox(Setting("messengerPets", "Include pet frames (experimental)"),
-            "Off by default. Includes valid pet recipients only when a supported pet frame exists. No marker is placed on a player's frame for a pet."))
-        MessengerRow(K.Checkbox(Setting("messengerReducedMotion", "Reduce messenger motion"),
-            "A steady core and faint static halo only. Stops ambient and arrival animation independently of Dawnweaver's motion setting."))
-        K.Status("Flight between frames", function() return "Unavailable" end, function()
-            return "Confirmed recipient transitions are not available to this display. The old messenger disappears and the game shows the new one without a travelling effect."
-        end, "Full flight is not advertised until legitimate recipient transitions have been demonstrated in the installed client.")
-        K.Button("Messenger preview", "Start / stop", function()
+        K.Dropdown(Setting("messengerPlacement", "Place the messenger"), function() return C.CHOICES.messengerPlacement end,
+            "Outside the frame keeps the artwork beside an edge. On the frame places it over the center, an edge or a corner. Keep health text and healing indicators clear.")
+        local side = K.Dropdown(Setting("messengerSide", "Attachment side"), function() return C.CHOICES.messengerSide end,
+            "Which outer edge the messenger floats beside. Your choice stays saved when you switch to placement on the frame.")
+        side:AddShownPredicate(function() return C.Get("messengerPlacement") == "outside" end)
+        local point = K.Dropdown(Setting("messengerPoint", "Position on the frame"), function() return C.CHOICES.messengerPoint end,
+            "Place the messenger over the center, one of four edges or one of four corners. Artwork passes clicks through; avoid covering useful healing information.")
+        point:AddShownPredicate(function() return C.Get("messengerPlacement") == "overlay" end)
+        K.Slider(Setting("messengerSize", "Messenger size"), C.LIMITS.messengerSize[1], C.LIMITS.messengerSize[2],
+            "Size of the square artwork. The default 28 gives a luminous core roughly 21 by 19 UI units. The live sample shows the same size and placement.")
+        K.Slider(Setting("messengerX", "Horizontal offset"), C.LIMITS.messengerX[1], C.LIMITS.messengerX[2],
+            "Nudge left or right from the selected attachment point. Positive values move right. A zero offset uses the chosen point exactly.")
+        K.Slider(Setting("messengerY", "Vertical offset"), C.LIMITS.messengerY[1], C.LIMITS.messengerY[2],
+            "Nudge up or down from the selected attachment point. Positive values move up. Changes to live frames apply after combat.")
+        K.Button("Messenger position", "Reset position", function() C.ResetMessengerPlacement() end,
+            "Restore placement beside the left edge and zero offsets. Keeps messenger size, light effects, visibility choices and its enable switch.")
+        Card("Light and motion", "Tune the glow while keeping the prayer easy to see.")
+        K.Slider(Setting("messengerIntensity", "Glow intensity (%)"), 0, 100, "Strength of the halo, ribbons and arrival light. At zero, the readable core stays visible.")
+        K.Checkbox(Setting("messengerAmbient", "Ambient effects"), "Subtle hovering light and slowly flowing ribbons. The game plays these only for an active messenger, when native animations are available.")
+        K.Checkbox(Setting("messengerArrival", "Arrival animation"), "A brief materialization when the game assigns the prayer, if arrival animation is supported. No jump or expiry is guessed.")
+        local arrival = K.Button("Arrival sample", "Replay arrival", function()
+            local companion = R.SettingsCompanion
+            if not (companion and companion.PlayEchoesArrival and companion.PlayEchoesArrival()) then
+                R.Print("Show the Messenger sample with glow above zero to replay its arrival outside combat.")
+            end
+        end, "Replay the arrival light on the private Messenger sample beside these settings. Uses made-up artwork only and never enables or changes live tracking. Requires Arrival animation with Reduce messenger motion off.")
+        arrival:AddModifyPredicate(function() return C.Get("messengerArrival") and not C.Get("messengerReducedMotion") end)
+        arrival.why = "Turn on Arrival animation and turn off Reduce messenger motion to replay this private sample."
+        K.Checkbox(Setting("messengerCount", "Show remaining charges"), "Let the game draw the remaining charge count beside the messenger. The isolated sample uses the charge count selected beside these settings.")
+        K.Checkbox(Setting("messengerReducedMotion", "Reduce messenger motion"), "Use a steady core and faint static halo. Stops messenger ambient and arrival motion without changing Dawnweaver.")
+        K.Status("Flight between frames", function() return "Unavailable" end, function() return "Recipient transitions must be confirmed before a travelling effect can be supported." end,
+            "The game controls recipient visibility. The messenger never travels to a guessed destination.")
+        K.Header("Messenger defaults", "Restore just this display when you want a fresh start.")
+        K.Button("Divine Messenger defaults", "Restore defaults", C.ResetMessenger,
+            "Restore every Divine Messenger preference, including its enable switch and position. Keep Dawnweaver, the tracking panel and their preferences.")
+
+        Card("Portrait display", "Dawnweaver lights five crystals around your player portrait.", function()
+            return C.Get("slotDisplay") and (C.Get("theme") == "dawnweaver" and "Dawnweaver" or "Plain aura slots") or (C.Get("nativeDisplay") and "Plain portrait icon" or "Portrait display off")
+        end, {
+            { "How do the portrait options interact?", "Native aura slots take priority over the plain portrait icon. Choose Dawnweaver for the ornament or Plain for the original boxes. Dawnweaver replaces the Class Portrait Priest decoration only while active." },
+            { "What happens to hidden aura information?", "The game draws native slots and charges without exposing them to addon Lua. The plain portrait icon shows a question mark when its aura cannot be verified. Neither display guesses from a cast." },
+        })
+        Enable(K.Checkbox(Setting("nativeDisplay", "Show beside the player portrait"), "Keep the original plain spell icon, countdown and charge count beside the portrait. Native aura slots below take priority when both are selected."), main)
+        Enable(K.Checkbox(Setting("slotDisplay", "Use the game's native aura slots (experimental)"), "Use the game's aura display for yourself and your party. Choose Dawnweaver below for the ornament, or Plain for the original boxes."), main)
+        K.Dropdown(Setting("theme", "Slot theme"), function() return C.CHOICES.theme end,
+            "Choose Plain boxes or Dawnweaver artwork. The ornament needs native aura slots enabled for live use. Customize either choice without enabling tracking.")
+        Card("Holy Light effects", "Add gentle light to the Dawnweaver artwork.", function()
+            return C.Get("vfx") and (C.Get("reducedMotion") and "Reduced motion" or ("Intensity %d%%"):format(C.Get("vfxIntensity"))) or "Effects off"
+        end, { { "Which effects can play during combat?", "The game controls crystal radiance and arrival illumination. Spent-charge bursts, the last-charge pulse, cooldown shimmer and embers need a confirmed change, so they stay off when those readings are hidden." } })
+        K.Checkbox(Setting("vfx", "Animations"), "Master switch for Dawnweaver's Holy Light effects. Lit crystals remain readable when effects are off.")
+        K.Slider(Setting("vfxIntensity", "Animation intensity (%)"), 0, 100, "Strength of Dawnweaver effects. Zero turns the extra light off while keeping the charge crystals.")
+        for _, effect in ipairs({
+            { "vfxAmbient", "Crystal radiance", "Slow breathing light inside each lit crystal, drawn by the game." },
+            { "vfxDust", "Drifting embers", "Occasional painted flecks from confirmed lit crystals, at most three at once." },
+            { "vfxCast", "Cast illumination", "A short crest illumination and crystal swell when the game assigns a prayer." },
+            { "vfxBurst", "Spent-charge burst", "A brief burst where a charge was spent, only when the change is confirmed." },
+            { "vfxFinal", "Last-charge pulse", "A gentle pulse from the last confirmed lit crystal." },
+            { "vfxReady", "Cooldown-ready shimmer", "A soft crest shimmer when the spell is confirmed ready." },
+            { "reducedMotion", "Reduced motion", "Keep a steady glow and simple fades without looping or travelling motion." },
+        }) do K.Checkbox(Setting(effect[1], effect[2]), effect[3]) end
+        K.Header("Dawnweaver defaults", "Restore Holy Light effects without changing your portrait or other display choices.")
+        K.Button("Holy Light effects", "Restore defaults", C.ResetVfx, "Restore Dawnweaver effect preferences only, including its Reduced motion choice. Other settings are kept.")
+
+        Card("Tracking panel", "The original plain panel labels what is confirmed, estimated or unknown.", nil, {
+            { "What does estimated mean?", "Estimated information comes from a cast and timer, or from the last reading while auras are hidden. It is never presented as a confirmed recipient. This panel is separate from Divine Messenger." },
+        })
+        K.Status("Tracking now", StateWords, function()
+            if not On() then return "Echoes of Faith is off." end
+            if not E.Available() then return "Priest required for live readings. Simulated tests still work." end
+            return "Verified means the game's aura data confirmed the reading. Estimated and unknown states remain labelled."
+        end)
+        K.Dropdown(Setting("visibility", "Show"), function() return C.CHOICES.visibility end, "Show the tracking panel always, only in combat or only outside combat. The original simulated preview always shows.")
+        K.Checkbox(Setting("hideIdle", "Hide when no prayer is active"), "Hide the plain panel until a prayer is active. Off by default so idle and unknown states remain visible.")
+        K.Checkbox(Setting("debug", "Debug mode"), "Add each reading's source, whether auras are readable and how many other priests' prayers were seen. Estimates remain labelled.")
+        Enable(K.Checkbox(Setting("unlocked", "Unlock to move"), "Drag the tracking panel while unlocked and outside combat. Lock it again when finished."), main)
+        K.Slider(Setting("scale", "Scale (%)"), 50, 200, "Size of the tracking panel and plain portrait display. Divine Messenger has its own size choice.")
+        K.Slider(Setting("opacity", "Opacity (%)"), 20, 100, "Opacity of the tracking panel and plain portrait display. Does not change Divine Messenger.")
+        K.Button("Tracker position", "Reset", C.ResetPlace, "Restore the tracking panel's original position. Keep every display, appearance and visibility preference.")
+        Card("Simulated tests", "Try the original tracking model with made-up events.", nil, {
+            { "How is this different from the live sample?", "The sample beside settings is private artwork only. These original tests run a separate tracking model and can show its plain panel or on-screen Dawnweaver art. Neither proves live combat behavior." },
+        })
+        K.Button("Messenger preview", function() return R.EchoesMessenger and R.EchoesMessenger.IsPreview() and "Stop" or "Show on screen" end, function()
+            PauseSample()
             if R.EchoesMessenger then R.EchoesMessenger.Preview() end
-            if K.RefreshValues then K.RefreshValues() end
-        end, "Shows the current messenger artwork on a made-up unit frame. Updates with your choices and ends when settings close. This is a visual preview, not tracking or proof of combat support.")
-        K.Button("Divine Messenger defaults", "Restore defaults", function() C.ResetMessenger() end,
-            "Restores only Divine Messenger preferences, including its enable switch and placement. Keeps Dawnweaver, the tracker and their preferences.")
-
-        K.Header("Tracker", "A plain panel for checking the tracking. Use Unlock to move it, then drag.")
-        K.Under(K.Dropdown(Setting("visibility", "Show"), function() return C.CHOICES.visibility end,
-            "Always, only in combat, or only out of combat. The simulated preview always shows."), main, On)
-        K.Under(K.Checkbox(Setting("hideIdle", "Hide when no prayer is active"),
-            "Hides the panel until you have a Prayer of Mending out. Off by default so you can see the idle and unknown states."), main, On)
-        K.Under(K.Checkbox(Setting("debug", "Debug mode"),
-            "Adds a line saying where each reading came from (aura, cast, last reading), whether the game lets addons read auras and how many other Priests' prayers were seen."), main, On)
-        K.Under(K.Checkbox(Setting("unlocked", "Unlock to move"),
-            "Lets you drag the tracker. Lock it again when you are done. Moving is not possible in combat."), main, On)
-        K.Under(K.Slider(Setting("scale", "Scale (%)"), 50, 200, "Size of the tracker."), main, On)
-        K.Under(K.Slider(Setting("opacity", "Opacity (%)"), 20, 100, "How solid the tracker is."), main, On)
-        K.Under(K.Button("Tracker position", "Reset", function() C.ResetPlace() end, "Puts the tracker back where it starts."), main, On)
-
-        K.Header("Simulated preview", "Runs the same tracking model on made-up events, so you can see a cast, a jump, a used charge, hidden auras, an expiry and the cooldown finishing without a group or a fight. Nothing is read from the game and nothing is cast.")
-        K.Button("Preview", "Start / stop", function()
+            Refresh()
+        end, "Show or hide the original floating Messenger sample with made-up values. The side sample is hidden to keep the two previews separate. Ends when settings close.")
+        K.Button("Dawnweaver preview", function() return E.IsPreview() and "Stop" or "Show on screen" end, function()
+            PauseSample()
+            if R.EchoesDawn then R.EchoesDawn.TogglePreview() end
+            Refresh()
+        end, "Show the original on-screen Dawnweaver art using simulated Prayer of Mending events. Use Cast, Jump and the other actions below to drive it.")
+        K.Button("Preview", function() return E.IsPreview() and "Stop" or "Start" end, function()
+            PauseSample()
             if E.IsPreview() then R.EchoesSim.Stop() else R.EchoesSim.Start() end
-            if K.RefreshValues then K.RefreshValues() end
-        end, "Shows the tracker with simulated data until you stop it or close settings.")
-        for _, a in ipairs(R.EchoesSim.ACTIONS) do
-            K.Button(a[2], "Run", function()
-                local ok, why = R.EchoesSim.Do(a[1])
+            Refresh()
+        end, "Start or stop the original tracking-panel simulation. It uses made-up data until stopped or settings close.")
+        for _, action in ipairs(R.EchoesSim.ACTIONS) do
+            K.Button(action[2], "Run", function()
+                PauseSample()
+                local ok, why = R.EchoesSim.Do(action[1])
                 if not ok and why then R.Print("Echoes of Faith: %s", why) end
-                if K.RefreshValues then K.RefreshValues() end
-            end, a[3])
+                Refresh()
+            end, action[3])
         end
-
-        K.Header("What is verified", "The tracker says how sure it is. Verified: read from the game's aura data just now. Estimated: worked out from your own cast and a timer, or the last reading while the game hides auras. Unknown: nothing to go on. The maximum number of charges is not given by the game's aura data, so it is shown as assumed (marked *) until a higher count is seen.")
+        Card("Diagnostics and compatibility", "Read local setup details when checking a problem.", nil, {
+            { "What still needs testing?", "First application in combat, bounces, recasts, expiration, multiple priests and all supported group layouts need real-client acceptance. A successful artwork sample establishes appearance only." },
+            { "Why can an animation be absent?", "Native animation methods vary by client. The messenger keeps accurate static artwork when an optional effect is unavailable. Restricted values are never recovered from visibility or animation state." },
+        })
+        K.Button("Messenger diagnostics", "Print details", function() if R.EchoesMessenger then R.EchoesMessenger.PrintDiagnostics() end end,
+            "Print local Messenger setup and capability details in your chat. Reads setup metadata, never native aura visibility or hidden recipients.")
+        K.Button("Portrait diagnostics", "Print details", function() if R.EchoesNative then R.EchoesNative.PrintDiagnostics() end end,
+            "Run the existing plain portrait display diagnostic. This is an owner-requested read-only report, not a combat compatibility test.")
+        K.Button("Aura slot diagnostics", "Print details", function() if R.EchoesSlots then R.EchoesSlots.PrintDiagnostics(true) end end,
+            "Run the existing native-slot diagnostic report. No hidden recipient is inferred from slot visibility.")
+        K.Button("Prayer of Mending probe", "Print details", function() if R.EchoesTracker then R.EchoesTracker.Probe() end end,
+            "Run the existing spell and aura probe to inspect what the installed client allows this character to read. Nothing is cast or changed.")
+        K.Header("Reset", "Each reset states its scope. Your master enable switch and tracking-panel position are kept.")
         K.ResetButton("Echoes of Faith settings", resettable, C.ResetSettings,
-            "Restores scale, opacity, visibility and the other choices. Keeps the switch and the place.")
+            "Restore all display and appearance preferences, including Messenger placement and its enable switch. Keep the master feature switch and tracking-panel position.")
     end,
 })
 
--- the simulation belongs to this window: it ends with it
 if R.OnSettingsClosed then
     R.OnSettingsClosed(function()
         if R.EchoesSim and R.EchoesSim.Active() then R.EchoesSim.Stop() end

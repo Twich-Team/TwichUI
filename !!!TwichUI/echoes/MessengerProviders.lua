@@ -10,14 +10,39 @@ R.EchoesMessengerProviders = P
 local listeners = {}
 local watched = setmetatable({}, { __mode = "k" })
 local hooks = setmetatable({}, { __mode = "k" })
+local FRAME_METHODS = { "GetObjectType", "GetParent", "HookScript", "CreateTexture" }
 
 local function Plain(value) return not (issecretvalue and issecretvalue(value)) end
-local function Table(value) return Plain(value) and type(value) == "table" end
+-- A plain table reference does not establish permission to read its contents.
+-- Native provider pools and namespaces may deny indexing/iteration after a
+-- restriction transition even when issecretvalue(table) is false. Check the
+-- documented access APIs before touching any external table. Unknown access
+-- is unsupported; never inspect the contents to discover whether they work.
+local function Table(value)
+    if type(value) ~= "table" or not Plain(value) then return false end
+    local supported = false
+    if type(canaccesstable) == "function" then
+        local ok, accessible = pcall(canaccesstable, value)
+        if not ok or not Plain(accessible) or accessible ~= true then return false end
+        supported = true
+    end
+    if type(issecrettable) == "function" then
+        local ok, secret = pcall(issecrettable, value)
+        if not ok or not Plain(secret) or secret ~= false then return false end
+        supported = true
+    end
+    return supported
+end
 local function Frame(frame)
-    if not Table(frame) or type(frame.GetObjectType) ~= "function" or type(frame.GetParent) ~= "function"
-        or type(frame.HookScript) ~= "function" or type(frame.CreateTexture) ~= "function" then return false end
-    if frame.IsForbidden then
-        local ok, forbidden = pcall(frame.IsForbidden, frame)
+    if not Table(frame) then return false end
+    for _, method in ipairs(FRAME_METHODS) do
+        local fn = frame[method]
+        if not Plain(fn) or type(fn) ~= "function" then return false end
+    end
+    local isForbidden = frame.IsForbidden
+    if not Plain(isForbidden) then return false end
+    if type(isForbidden) == "function" then
+        local ok, forbidden = pcall(isForbidden, frame)
         if not ok or not Plain(forbidden) or forbidden then return false end
     end
     return true
@@ -52,13 +77,13 @@ end
 
 local function Notify(frame)
     for _, fn in ipairs(listeners) do pcall(fn, frame) end
-    local state = frame and watched[frame]
+    local state = Frame(frame) and watched[frame]
     if state then for _, fn in ipairs(state) do pcall(fn, frame) end end
 end
 
 local function EnsureWatch(frame)
-    if watched[frame] then return true end
     if not Frame(frame) then return false end
+    if watched[frame] then return true end
     watched[frame] = {}
     -- These are public unit/layout changes, not aura slot callbacks. No frame
     -- visibility, alpha, animation progress or hidden aura value is inspected.
@@ -187,8 +212,9 @@ function P.Collect()
     Add(Frame(pet) and pet or _G.PetFrame, "pet", Frame(pet) and "ellesmere" or "blizzard", "regular")
     local party = _G.PartyFrame
     for i = 1, 4 do
-        local frame = Table(party) and party["MemberFrame" .. i] or nil
-        frame = frame or _G["PartyMemberFrame" .. i]
+        local frame
+        if Table(party) then frame = party["MemberFrame" .. i] end
+        if Plain(frame) and frame == nil then frame = _G["PartyMemberFrame" .. i] end
         Add(frame, "party", "blizzard", "regular")
         if Table(frame) then Add(frame.PetFrame, "pet", "blizzard", "regular") end
     end

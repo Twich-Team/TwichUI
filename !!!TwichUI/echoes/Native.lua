@@ -6,6 +6,8 @@
 --     (C_UnitAuras.GetAuraDuration -> SetCooldownFromDurationObject) and the game's own count string goes into a
 --     FontString (C_UnitAuras.GetAuraApplicationDisplayCount). If either call is refused, that part is simply left off.
 --   * Nothing is inferred from casts and no value is kept from an earlier reading: each scan starts from what the game says now.
+--     A held instance is reused only with a readable current ID list and aura table; duration-object success never
+--     confirms identity when those payloads are inaccessible.
 -- Result of a scan: "active" (identified), "inactive" (every group unit read, nothing of ours found: a confirmed absence),
 -- or "unverified" (some aura could not be identified or read, so absence is not known). Opt-in: settings "nativeDisplay".
 -- The older model-based tracker (Tracker/Model/Display) is untouched and still its own opt-in debug panel.
@@ -15,14 +17,14 @@ local E, S, C, T = R.Echoes, R.EchoesSpell, R.EchoesConfig, R.EchoesTracker
 local N = {}
 R.EchoesNative = N
 
-local Plain = S.Plain
+local Plain, ReadableTable = S.Plain, S.ReadableTable
 local FILTER = "HELPFUL|PLAYER"
 local running, evf, ticker, queued, frame = false, nil, nil, false, nil
 local held                      -- { unit, id }: the instance this tracker identified as the player's prayer
 local previewOn = false
 N.state = { status = "off" }
 N.removed = {}
-N.stats = { scans = 0, found = 0, blind = 0, timerRefused = 0, countRefused = 0 }
+N.stats = { scans = 0, found = 0, blind = 0, timerRefused = 0, countRefused = 0, tableRefused = 0 }
 
 ---------------------------------------------------------------------------
 -- Reading (no widgets)
@@ -38,28 +40,23 @@ function N.Scan()
     for _, unit in ipairs(T.Roster()) do
         if UnitExists(unit) then
             local ok, ids = pcall(api.GetUnitAuraInstanceIDs, unit, FILTER)
-            if not ok or type(ids) ~= "table" or not Plain(ids) then
+            if not ok or not ReadableTable(ids) then
                 unreadable = unreadable or (ok and "ids-hidden" or "ids-error")
+                if ok and type(ids) == "table" then N.stats.tableRefused = N.stats.tableRefused + 1 end
                 if not ok then N.lastError = unit .. ": " .. tostring(ids) end
-                -- The list is refused (restricted combat), but the held instance can still be asked directly: the game
-                -- accepts a duration request only for an instance that still exists, so success confirms it is there.
-                if held and held.unit == unit and api.GetAuraDuration and not found and not N.removed[held.id] then
-                    local okD, dur = pcall(api.GetAuraDuration, unit, held.id)
-                    if okD and dur ~= nil then
-                        found = { unit = unit, id = held.id }
-                        own = own + 1
-                        N.stats.heldDirect = (N.stats.heldDirect or 0) + 1
-                    end
-                end
+                -- A duration object is an opaque display value, not evidence that a previously identified recipient
+                -- still holds the prayer. Inaccessible lists stay unverified; never attempt an alternate extraction.
             else
                 for _, id in ipairs(ids) do
                     if Plain(id) then
                         local ok2, data = pcall(api.GetAuraDataByAuraInstanceID, unit, id)
+                        local dataReadable = ok2 and ReadableTable(data)
+                        if ok2 and not dataReadable and type(data) == "table" then N.stats.tableRefused = N.stats.tableRefused + 1 end
                         local sid, nm
-                        if ok2 and type(data) == "table" and Plain(data) then sid, nm = data.spellId, data.name end
-                        local mine = sid ~= nil and Plain(sid) and S.Matches(sid, Plain(nm) and nm or nil)
-                        local readable = sid ~= nil and Plain(sid)
-                        if not mine and held and held.unit == unit and held.id == id and ok2 and data ~= nil then
+                        if dataReadable then sid, nm = data.spellId, data.name end
+                        local mine = Plain(sid) and sid ~= nil and S.Matches(sid, Plain(nm) and nm or nil)
+                        local readable = Plain(sid) and sid ~= nil
+                        if not mine and held and held.unit == unit and held.id == id and dataReadable then
                             mine = true   -- identified earlier; the game is only hiding its fields now
                         end
                         if mine then
@@ -68,6 +65,8 @@ function N.Scan()
                         elseif not readable then
                             blind = blind + 1
                         end
+                    else
+                        blind = blind + 1
                     end
                 end
             end
@@ -218,13 +217,19 @@ function N.Refresh()
                 local ok, err = pcall(function()
                     if event == "UNIT_AURA" then
                         -- a removal the game reports in plain numbers confirms the held aura is gone
-                        if held and unit == held.unit and type(info) == "table" and Plain(info) and type(info.removedAuraInstanceIDs) == "table"
-                            and Plain(info.removedAuraInstanceIDs) then
-                            for _, rid in ipairs(info.removedAuraInstanceIDs) do
-                                if Plain(rid) and rid == held.id then N.removed[rid] = true end
+                        local infoReadable = ReadableTable(info)
+                        if not infoReadable and type(info) == "table" then N.stats.tableRefused = N.stats.tableRefused + 1 end
+                        if held and Plain(unit) and unit == held.unit and infoReadable then
+                            local removed = info.removedAuraInstanceIDs
+                            if ReadableTable(removed) then
+                                for _, rid in ipairs(removed) do
+                                    if Plain(rid) and rid == held.id then N.removed[rid] = true end
+                                end
+                            elseif type(removed) == "table" then
+                                N.stats.tableRefused = N.stats.tableRefused + 1
                             end
                         end
-                        if type(unit) == "string" and (unit == "player" or unit == "pet" or unit:find("^party") or unit:find("^raid")) then ScanSoon() end
+                        if Plain(unit) and type(unit) == "string" and (unit == "player" or unit == "pet" or unit:find("^party") or unit:find("^raid")) then ScanSoon() end
                     else ScanSoon() end
                 end)
                 if not ok then R.Fault("echoes of faith native", err) end

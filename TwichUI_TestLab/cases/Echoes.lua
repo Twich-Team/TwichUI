@@ -70,7 +70,7 @@ TL.Case{ id = "echoes.messenger.facts", cat = "echoes", class = "readonly", budg
     t:Note("Setup metadata only. No aura identity, charge, native visibility or animation progress is read.")
     t:Fact("echoes.messenger.status", tostring(d.status))
     t:Fact("echoes.messenger.clientAcceptance", "pending manual gameplay tests")
-    for _, key in ipairs({ "running", "pending", "entries", "bound", "failed", "ambient", "arrival", "count", "flight" }) do
+    for _, key in ipairs({ "running", "pending", "entries", "bound", "failed", "ambient", "arrival", "count", "flight", "trackerTableRefused", "portraitTableRefused" }) do
         local value = d[key]
         if type(value) == "number" or type(value) == "boolean" or type(value) == "string" then
             t:Fact("echoes.messenger." .. key, value)
@@ -103,4 +103,25 @@ TL.Case{ id = "echoes.messenger.layout", cat = "echoes", class = "readonly", bud
     if not wasOn then M.Preview(false) end
     t:Check(ok, "synthetic layout completed without a Lua error")
     t:Check(M.IsPreview() == wasOn, "preview state restored after layout check")
+end }
+
+-- Owner opens the redesigned settings page first. Only settings-owned frames
+-- are inspected; the live native aura slots are never traversed.
+TL.Case{ id = "echoes.settings.layout", cat = "echoes", class = "readonly", budget = 3, run = function(t)
+    local UI, K, companion = R.SettingsUI, R.SettingsKit, R.SettingsCompanion
+    if not (UI and UI.IsShown() and UI.Selected() == "echoesOfFaith") then
+        t:Skip("Open TwichUI Settings > Echoes of Faith before this settings layout check.")
+    end
+    local view = UI.View("echoesOfFaith")
+    t:Check(view and view.taskButtons and #view.taskButtons == 4, "four focused Echoes tasks are available")
+    for _, id in ipairs({ "echoesMessengerPlacement", "echoesMessengerPoint", "echoesMessengerSide", "echoesMessengerX", "echoesMessengerY" }) do
+        t:Check(K.rowsById[id] ~= nil, "placement control registered: " .. id)
+    end
+    if TL.Live then TL.Live.Layout(t, UI.Frame(), UI.Frame(), "echoes.settings") end
+    if companion and companion.Active() == "echoesOfFaith" and companion.Frame() then
+        if TL.Live then TL.Live.Layout(t, companion.Frame(), companion.Frame(), "echoes.sample") end
+        t:Note("The live sample uses made-up recipients and charges; native combat tracking is not tested.")
+    else
+        t:Note("The contextual sample is hidden. Choose Show sample to inspect its layout too.")
+    end
 end }

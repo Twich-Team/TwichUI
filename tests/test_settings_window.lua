@@ -1370,7 +1370,7 @@ do
   -- besides the sheets, only a feature's own artwork cut by its own tool (Healer Watch: tools/make_healer_watch_art.py; the
   -- Reminders designer's emblem: tools/make_reminder_designer_art.py; Guild Locations: tools/make_guild_locations_art.py; Action bar glows: tools/make_bar_glows_art.py;
   -- Fishing: tools/make_fishing_art.py)
-  local OWN = { executeRange = true, classPortrait = true, healerWatch = true, healerWatchDrink = true, reminderDesigner = true, guildLocations = true, barGlows = true, camping = true, magicInventory = true, fishing = true }
+  local OWN = { echoesOfFaith = true, executeRange = true, classPortrait = true, healerWatch = true, healerWatchDrink = true, reminderDesigner = true, guildLocations = true, barGlows = true, camping = true, magicInventory = true, fishing = true }
   local count, own, loot = 0, 0, 0
   for id, e in pairs(Icons.list) do
     if e.source == "lootRolls" then loot = loot + 1 end
@@ -1383,7 +1383,7 @@ do
     assert(w == e.size and h == e.size, id .. "'s file is " .. tostring(w) .. " px, the registry says " .. e.size)
   end
   assert(count == #SHEET and count == 48, "the six original sheets: " .. count)
-  assert(own - loot == 10, "the feature paintings including Fishing and Execute Range: " .. (own - loot))
+  assert(own - loot == 11, "the feature artwork entries including the reused Priest badge for Echoes: " .. (own - loot))
   assert(loot == 14, "Loot Rolls' own icons: " .. loot)
   assert(Icons.Path("home", 20):find("%-small$") and not Icons.Path("home", 40):find("%-small$"), "the 32 px file when drawn small")
   local stub = { SetTexCoord = function() end, SetVertexColor = function() end }
@@ -1887,7 +1887,7 @@ do
   assert(companion.Active() == nil, "Home never inherits a sample")
   UI.Close(); companion.Refresh()
   assert(companion.Active() == nil and not companion.Frame():IsShown(), "closed refresh cannot resurrect a sample")
-  assert(companion.SceneCount() <= 4, "sample renderers are bounded")
+  assert(companion.SceneCount() <= 5, "sample renderers, including the private Echoes family, are bounded")
   for _, setting in ipairs(K.settings) do assert(before[setting.variable] == setting:GetValue(), "tasks and samples preserve " .. setting.variable) end
 end
 

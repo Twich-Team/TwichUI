@@ -15,14 +15,14 @@ local E, M, S, C = R.Echoes, R.EchoesModel, R.EchoesSpell, R.EchoesConfig
 local T = {}
 R.EchoesTracker = T
 
-local Plain = S.Plain
+local Plain, ReadableTable = S.Plain, S.ReadableTable
 local function Val(v) if Plain(v) then return v end end   -- the value, or nil when the game hides it
 local running, evf, ticker = false, nil, nil
 local registered = {}
 local sentTarget = {}            -- castGUID -> the target name the game reported when the cast was sent
 local scanQueued, lastScan = false, -math.huge
 local SCAN_GAP = 0.1
-local stats = { scans = 0, scansSkipped = 0, unreadable = 0, casts = 0, restricted = 0, errors = 0 }
+local stats = { scans = 0, scansSkipped = 0, unreadable = 0, casts = 0, restricted = 0, errors = 0, tableRefused = 0 }
 T.stats = stats
 
 local function Now() return E.Now() end
@@ -87,8 +87,11 @@ local function Auras(unit, filter)
     if api.GetUnitAuras then
         local ok, list = pcall(api.GetUnitAuras, unit, filter)
         if not ok then return nil, "error" end
-        if list == nil then return {} end
-        if not Plain(list) or type(list) ~= "table" then return nil, "secret" end
+        if Plain(list) and list == nil then return {} end
+        if not ReadableTable(list) then
+            if type(list) == "table" then stats.tableRefused = stats.tableRefused + 1 end
+            return nil, "secret"
+        end
         return list
     end
     if api.GetAuraDataByIndex then
@@ -96,8 +99,11 @@ local function Auras(unit, filter)
         for i = 1, 80 do
             local ok, aura = pcall(api.GetAuraDataByIndex, unit, i, filter)
             if not ok then return nil, "error" end
-            if aura == nil then break end
-            if not Plain(aura) or type(aura) ~= "table" then return nil, "secret" end
+            if Plain(aura) and aura == nil then break end
+            if not ReadableTable(aura) then
+                if type(aura) == "table" then stats.tableRefused = stats.tableRefused + 1 end
+                return nil, "secret"
+            end
             out[#out + 1] = aura
         end
         return out
@@ -107,6 +113,10 @@ end
 
 -- One aura: is it the prayer, and what does it say? Returns matches, record, readable.
 local function Read(aura)
+    if not ReadableTable(aura) then
+        if type(aura) == "table" then stats.tableRefused = stats.tableRefused + 1 end
+        return false, nil, false
+    end
     local id, name = aura.spellId, aura.name
     if not Plain(id) then return false, nil, false end   -- cannot tell which spell it is
     if not S.Matches(id, Plain(name) and name or nil) then return false, nil, true end
@@ -133,7 +143,7 @@ function T.Scan()
         end
     end
     local obs = { readable = true, ownCount = 0, others = 0, roster = {} }
-    local ownSeen, unitHidden = {}, false
+    local ownSeen, unitHidden, othersHidden = {}, false, false
     local ownBest
     for _, unit in ipairs(Roster()) do
         local who = Who(unit)
@@ -142,8 +152,10 @@ function T.Scan()
             local list, why = Auras(unit, "HELPFUL|PLAYER")
             if not list then
                 unitHidden = true
+                othersHidden = true
                 obs.reason = why
             else
+                local ownReadable = true
                 for _, aura in ipairs(list) do
                     local match, rec, ok = Read(aura)
                     if match and ok then
@@ -153,24 +165,29 @@ function T.Scan()
                         if not ownBest or (rec.expiresAt or 0) > (ownBest.expiresAt or 0) then ownBest = rec end
                     elseif match then
                         unitHidden = true
+                        ownReadable = false
                     elseif not ok then
                         unitHidden = true
+                        ownReadable = false
                     end
                 end
                 -- other Priests' prayers: the same spell in the unfiltered list, minus the player's own
-                local all = Auras(unit, "HELPFUL")
+                -- A refused own-aura payload is already unknown. Do not retry through an unfiltered list.
+                local all = ownReadable and Auras(unit, "HELPFUL") or nil
                 if all then
                     for _, aura in ipairs(all) do
-                        local match, rec = Read(aura)
+                        local match, rec, readable = Read(aura)
                         if match and rec and not (rec.instance and ownSeen[rec.instance]) then obs.others = obs.others + 1 end
+                        if not readable then othersHidden = true end
                     end
                 else
-                    obs.others = nil
+                    othersHidden = true
                 end
             end
         end
     end
-    if obs.others == nil or unitHidden then obs.othersLowerBound = true end
+    if othersHidden then obs.others = nil end
+    if othersHidden or unitHidden then obs.othersLowerBound = true end
     obs.own = ownBest
     -- Absence proves nothing when any unit could not be read; a found prayer is verified whatever else was hidden.
     if unitHidden and not ownBest then
@@ -199,7 +216,9 @@ function T.ReadCooldown()
     local cd = { readable = false }
     if C_Spell and C_Spell.GetSpellCooldown then
         local ok, info = pcall(C_Spell.GetSpellCooldown, S.CAST_ID)
-        if ok and type(info) == "table" and Plain(info.startTime) and Plain(info.duration) and type(info.startTime) == "number" and type(info.duration) == "number" then
+        local infoReadable = ok and ReadableTable(info)
+        if ok and not infoReadable and type(info) == "table" then stats.tableRefused = stats.tableRefused + 1 end
+        if infoReadable and Plain(info.startTime) and Plain(info.duration) and type(info.startTime) == "number" and type(info.duration) == "number" then
             cd.readable, cd.start, cd.duration = true, info.startTime, info.duration
             local onGcd = info.isOnGCD
             cd.gcd = (Plain(onGcd) and onGcd == true) or (onGcd == nil and info.duration > 0 and info.duration <= 1.5)
@@ -291,7 +310,9 @@ E.Subscribe(function() SyncTicker() end)
 local function NameOf(id)
     if not (Plain(id) and C_Spell and C_Spell.GetSpellInfo) then return nil end
     local ok, info = pcall(C_Spell.GetSpellInfo, id)
-    local name = ok and type(info) == "table" and info.name or nil
+    local infoReadable = ok and ReadableTable(info)
+    if ok and not infoReadable and type(info) == "table" then stats.tableRefused = stats.tableRefused + 1 end
+    local name = infoReadable and info.name or nil
     return (name ~= nil and Plain(name) and type(name) == "string") and name or nil
 end
 
@@ -410,8 +431,12 @@ function T.Probe()
     local _, class = UnitClass("player")
     P("Echoes of Faith probe. Class: %s. Feature %s, tracker %s.", tostring(class), E.Enabled() and "on" or "off", running and "running" or "not running")
     for id in pairs(S.IDS) do
-        local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id)
-        P("  spell %d: %s (known to you: %s)", id, info and tostring(info.name) or "no such spell", tostring(IsPlayerSpell and IsPlayerSpell(id)))
+        local ok, info
+        if C_Spell and C_Spell.GetSpellInfo then ok, info = pcall(C_Spell.GetSpellInfo, id) end
+        local infoReadable = ok and ReadableTable(info)
+        if ok and not infoReadable and type(info) == "table" then stats.tableRefused = stats.tableRefused + 1 end
+        local name = infoReadable and info.name or nil
+        P("  spell %d: %s (known to you: %s)", id, Plain(name) and type(name) == "string" and name or "unavailable", tostring(IsPlayerSpell and IsPlayerSpell(id)))
         if C_Secrets and C_Secrets.GetSpellAuraSecrecy then
             local ok, level = pcall(C_Secrets.GetSpellAuraSecrecy, id)
             P("    aura secrecy: %s", ok and tostring(level) or "unavailable")

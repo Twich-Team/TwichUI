@@ -81,9 +81,11 @@ N.Rescan(); Check(N.state.status == "unverified" and f.shown and f.count.text ==
 w.units.player.auras[9] = nil; w.units.party1.auras[7] = { spellId = 41635 }
 w.noDur = true; N.Rescan(); Check(N.state.status == "active" and not N.state.hasTimer and N.state.hasCount, "timer refused leaves the timer off")
 w.noDur = false; w.noCount = true; N.Rescan(); Check(N.state.hasTimer and not N.state.hasCount and f.count.text == "", "count refused leaves the charges off")
--- list refused in combat: the held instance is confirmed by the game's own duration request, else unverified
+-- A refused list cannot confirm a held recipient through success of an opaque duration-object request.
 w.noCount = false; w.noDur = false; N.Rescan(); Check(N.state.status == "active", "setup active")
-w.errIds = true; N.Rescan(); Check(N.state.status == "active" and f.shown, "list refused: held instance confirmed directly")
+local durationCalls = w.durCalls
+w.errIds = true; N.Rescan(); Check(N.state.status == "unverified" and f.shown and f.count.text == "", "list refused: recipient becomes unverified")
+Check(w.durCalls == durationCalls, "refused list does not attempt duration-object identification")
 w.gone = true; N.Rescan(); Check(N.state.status == "unverified", "list refused and instance not confirmed: unverified, not stale")
 w.errIds = false; w.gone = false; w.units.party1.auras[7] = nil; N.Rescan()
 -- opt-out clears

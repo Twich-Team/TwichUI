@@ -104,6 +104,12 @@ TwichUI's observed stale-aura problem remains a live-client acceptance gap. Remo
 
 ## Frame-provider evidence and remaining acceptance
 
+### Table-content access
+
+The audited Forever [FrameScript documentation](https://github.com/Gethe/wow-ui-source/blob/d3c9f5a2632e742b0314bd01ac547abf30d4b8f5/Interface/AddOns/Blizzard_APIDocumentationGenerated/FrameScriptDocumentation.lua#L48) defines `canaccesstable`: a nonsecret reference may still contain data the immediate caller cannot index because of taint. `issecrettable` also detects flags making accesses secret. `issecretvalue(table)` alone therefore does not establish permission to traverse its contents. Blizzard's `Blizzard_SharedXML/Dump.lua` checks table access before traversing external tables and treats denied tables as opaque.
+
+`UnitAuraDocumentation.lua` marks `GetUnitAuras` with conditional secret contents and `GetUnitAuraInstanceIDs` as requiring unit-aura access. Echoes now checks table-content access before reading returned lists/records or incremental removal data. Restricted results remain unverified, without iterating, guessing absence or using an opaque duration object to confirm the old recipient. Frame discovery applies the same defensive principle to external provider arrays and pools. This is refusal handling, not a way to recover restricted information; actual battleground error resolution still requires owner reproduction.
+
 Current EllesmereUI uses `EllesmereUIRaidFrames` for party/raid. `EUI_RaidFrames_Party.lua:626–697` defines `ERFPartyHeader`, `ERFPartySelfButton`, and `ERFPartyRaidSelfButton`. `EUI_RaidFrames_Layout.lua:81–123` defines `ERFGroupHeader1` through `8` and `ERFFlatHeader`. Secure header children can be recycled/reassigned. These are source compatibility contracts; this task did not verify the player's installed provider/version, settings, pet frames or layout.
 
 Actual Forever checks remain required for native acceptance: first combat application, existing prayer on combat entry, consecutive bounces, recast, final charge, natural expiration, two priests, self/pet recipients, death/disconnection, frame recycling/roster changes, disable, zoning/reload, scales, visual sharpness, interaction, taint and performance. Simulator and unit results cannot establish those facts. Do not advertise supported combat flight or declare later milestones accepted while essential recipient/removal behavior remains unverified.

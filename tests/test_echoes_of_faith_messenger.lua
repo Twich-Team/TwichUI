@@ -10,7 +10,10 @@ end
 local function Context()
     local c = setmetatable({}, { __index = _G }); c._G = c
     c.TwichUI = {}
-    c.issecretvalue = function(v) return type(v) == "table" and v.secret == true end
+    c.blockedTables, c.secretTables = {}, {}
+    c.issecretvalue = function(v) return type(v) == "table" and rawget(v, "secret") == true end
+    c.canaccesstable = function(v) return type(v) == "table" and not c.blockedTables[v] end
+    c.issecrettable = function(v) return type(v) == "table" and c.secretTables[v] == true end
     return c
 end
 
@@ -82,6 +85,15 @@ do
     for _, record in ipairs(list) do Check(record.frame ~= player and record.frame ~= party, "EUI selection does not add default duplicate frames") end
     eui.attribute = "party3"
     Check(P.Unit(eui) == "party3", "recycled frame resolves current public binding")
+    local opaque = setmetatable({}, { __index = function() error("unreadable external table traversed") end })
+    c.blockedTables[opaque] = true
+    c.ERFPartyHeader, c.ERFPartySelfButton, c.ERFFlatHeader = opaque, nil, nil
+    c.EllesmereUI = opaque
+    local ok, readable = pcall(P.Collect)
+    Check(ok and #readable == 3, "opaque external addon namespace and frame collection are not indexed or traversed")
+    c.blockedTables[opaque] = nil; c.secretTables[opaque] = true
+    ok, readable = pcall(P.Collect)
+    Check(ok and #readable == 3, "secret external table is rejected before frame collection traversal")
 end
 
 local function Controller(options)
@@ -236,6 +248,48 @@ do
         "aura restrictions outside combat defer adopted art and layout without disrupting native binding")
     w.restricted = false; w.events.ADDON_RESTRICTION_STATE_CHANGED()
     Check(not M.Diagnostics().pending and w.applied == applied + 1, "restriction end applies queued appearance through existing renderer")
+end
+
+do
+    local _, w, M, C = Controller()
+    local frame = w.Record("party1")
+    C.Set("messengerEnabled", true)
+    local entry = M.Entries()[frame]
+    local originalSize, objects = entry.host.width, w.created
+    local outside = {
+        LEFT = { "RIGHT", "LEFT", -3, 0 }, RIGHT = { "LEFT", "RIGHT", 3, 0 },
+        TOP = { "BOTTOM", "TOP", 0, 3 }, BOTTOM = { "TOP", "BOTTOM", 0, -3 },
+    }
+    for side, expected in pairs(outside) do
+        C.Set("messengerSide", side)
+        local point = entry.host.point
+        Check(point[1] == expected[1] and point[2] == frame and point[3] == expected[2]
+            and point[4] == expected[3] and point[5] == expected[4],
+            "legacy outside placement retains its own edge, gap and frame target: " .. side)
+    end
+    C.Set("messengerSide", "RIGHT"); C.Set("messengerPlacement", "overlay")
+    C.Set("messengerX", 8); C.Set("messengerY", -5)
+    for _, anchor in ipairs({ "CENTER", "LEFT", "RIGHT", "TOP", "BOTTOM", "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+        C.Set("messengerPoint", anchor)
+        local point = entry.host.point
+        Check(point[1] == anchor and point[2] == frame and point[3] == anchor and point[4] == 8 and point[5] == -5,
+            "live recipient host applies overlay anchor and configured offsets: " .. anchor)
+    end
+    Check(C.Get("messengerSide") == "RIGHT" and entry.host.width == originalSize and w.created == objects,
+        "changing overlay anchor preserves saved outside side and renderer size without allocations")
+    local position, layouts = entry.host.point, w.layouts
+    w.combat = true
+    C.Set("messengerPoint", "BOTTOMLEFT"); C.Set("messengerX", -11); C.Set("messengerY", 13)
+    Check(entry.host.point == position and w.layouts == layouts and w.created == objects and M.Diagnostics().pending and #w.errors == 0,
+        "overlay anchor and offsets defer during combat without changing protected-relative layout")
+    w.combat = false; w.events.PLAYER_REGEN_ENABLED()
+    local point = entry.host.point
+    Check(point[1] == "BOTTOMLEFT" and point[3] == "BOTTOMLEFT" and point[4] == -11 and point[5] == 13 and w.created == objects,
+        "combat end applies last saved overlay geometry through reused live recipient host")
+    C.Set("messengerPlacement", "outside")
+    point = entry.host.point
+    Check(point[1] == "LEFT" and point[3] == "RIGHT" and point[4] == -8 and point[5] == 13,
+        "returning outside restores previous side while retaining independent offsets")
 end
 
 do

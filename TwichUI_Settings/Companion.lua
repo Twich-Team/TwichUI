@@ -6,7 +6,7 @@ local C = {}
 R.SettingsCompanion = C
 local families = { notifications = "notification", notificationsLook = "notification", healerWatch = "healer",
     chronicle = "journal", chronicleLook = "journal", navigation = "navigation", navigationLook = "navigation",
-    lootRolls = "loot", lootRules = "loot" }
+    lootRolls = "loot", lootRules = "loot", echoesOfFaith = "echoes" }
 local scenes, muted = {}, {}
 local f, active, current, updating
 local WIDTH, PAD = 318, 16
@@ -16,6 +16,17 @@ function C.Frame() return f end
 function C.Active() return active end
 function C.SceneCount() local n = 0; for _ in pairs(scenes) do n = n + 1 end; return n end
 function C.Hits() return current and scenes[current] and scenes[current].hits end
+function C.EchoesScene() return scenes.echoes and scenes.echoes.sample end
+function C.PlayEchoesArrival()
+    local scene = scenes.echoes
+    if active ~= "echoesOfFaith" or not scene or scene.mode ~= "messenger" or not scene.sample then return false, "sample" end
+    return scene.sample:Arrival()
+end
+-- The original on-screen previews and this private canvas are separate choices.
+function C.HideEchoesPreview()
+    muted.echoes = true
+    if active == "echoesOfFaith" then C.Hide() end
+end
 function C.PlayHealerParticles(cfg)
     if active ~= "healerWatch" or not scenes.healer then return false, "page" end
     return R.HealerDisplay.PreviewParticles(scenes.healer.surface, cfg)
@@ -39,6 +50,10 @@ local function Build()
     f.pick = W.Dropdown(f, WIDTH - PAD * 2, function(value)
         local s = scenes[current]
         if s then s.choice = value end
+        if current == "echoes" and s then
+            local mode, charges = value:match("^(%a+):(%d)$")
+            if mode and charges then s.mode, s.charges = mode, tonumber(charges) end
+        end
         if current == "healer" then R.HealerWatcher.SetScenario(value) end
         C.Refresh()
     end)
@@ -50,8 +65,12 @@ local function Build()
     f.caption:SetWidth(WIDTH - PAD * 2 - 4); f.caption:SetWordWrap(true)
     f.jump = W.Button(f, "Adjust appearance", WIDTH - PAD * 2, "secondary", function()
         local key = current == "notification" and "notificationsLook" or current == "journal" and "chronicleLook"
-            or current == "navigation" and "navigationLook" or current == "loot" and "lootRolls" or "healerWatch"
+            or current == "navigation" and "navigationLook" or current == "loot" and "lootRolls" or current == "echoes" and "echoesOfFaith" or "healerWatch"
         R.SettingsUI.Navigate(key)
+        if current == "echoes" then
+            local s = scenes.echoes
+            R.SettingsUI.Navigate(key, s and s.mode == "dawnweaver" and "echoesTheme" or "echoesMessengerSize")
+        end
         local view = R.SettingsUI.View(key)
         if current == "healer" and view and view.taskButtons then view.taskButtons[3]:Click() end
     end)
@@ -63,11 +82,16 @@ function C.Hide()
     active = nil
     if f then f:Hide() end
     if scenes.healer and scenes.healer.surface then R.HealerDisplay.StopSurfaceEffects(scenes.healer.surface) end
+    if scenes.echoes and scenes.echoes.sample then scenes.echoes.sample:Stop() end
     if R.RemindersPreview then R.RemindersPreview.RestoreAnchor() end
 end
 function C.Toggle(view)
     local family = families[view.page.key]
     muted[family] = active and current == family or false
+    if family == "echoes" and not muted[family] then
+        if R.EchoesMessenger and R.EchoesMessenger.IsPreview() then R.EchoesMessenger.Preview(false) end
+        if R.EchoesSim and R.EchoesSim.Active() then R.EchoesSim.Stop() end
+    end
     C.Hide()
     R.SettingsUI.Layout(view)
 end
@@ -114,6 +138,9 @@ local function Scene(family)
         s.card = R.LootCards.NewCard(s.frame, { preview = true })
         s.card:SetPoint("CENTER", s.frame, "CENTER", 0, 0)
         s.choice = "manual"
+    elseif family == "echoes" then
+        s.mode, s.charges = "messenger", 3
+        if R.EchoesPreview then s.sample = R.EchoesPreview.Create(s.frame) end
     end
     s.hits = {}
     local function Hit(name, parent, region, page, row)
@@ -169,13 +196,39 @@ function C.Update(view)
     updating = true
     if not f then Build() end
     current, active = family, key
+    if family ~= "echoes" and scenes.echoes and scenes.echoes.sample then scenes.echoes.sample:Stop() end
     for _, s in pairs(scenes) do s.frame:Hide() end
     local s = Scene(family); s.frame:Show()
-    local picks = family == "notification" or family == "healer" or family == "loot"
+    local picks = family == "notification" or family == "healer" or family == "loot" or family == "echoes"
     f.pick:SetShown(picks)
     f.canvas:ClearAllPoints()
     f.canvas:SetPoint("TOPLEFT", PAD, picks and -116 or -78)
-    if family == "healer" then
+    if family == "echoes" then
+        if view.task == "Messenger" then s.mode = "messenger"
+        elseif view.task == "Dawnweaver" then s.mode = "dawnweaver" end
+        local modes = view.task == "Messenger" and { "messenger" } or view.task == "Dawnweaver" and { "dawnweaver" } or { "messenger", "dawnweaver" }
+        local choices = {}
+        for _, mode in ipairs(modes) do
+            for _, count in ipairs({ 3, 5, 1 }) do
+                choices[#choices + 1] = { value = mode .. ":" .. count,
+                    label = (mode == "messenger" and "Divine Messenger" or "Dawnweaver") .. " · " .. count .. (count == 1 and " charge" or " charges") }
+            end
+        end
+        s.choice = s.mode .. ":" .. s.charges
+        local label = s.choice
+        for _, choice in ipairs(choices) do if choice.value == s.choice then label = choice.label end end
+        f.pick:SetChoices(choices); f.pick:SetValue(s.choice, label)
+        local drawn, why
+        if s.sample then drawn, why = s.sample:Draw(s.mode, s.charges) end
+        f.sub:SetText("Echoes of Faith · " .. (s.mode == "messenger" and "recipient sample" or "portrait sample"))
+        if drawn == false then
+            f.caption:SetText(why == "combat" and "The sample waits until combat ends to update. Live tracking carries on independently."
+                or "This artwork sample is unavailable in this installation. Other settings and original tests remain available.")
+        else
+            f.caption:SetText(s.sample and "Made-up prayer and charges, drawn with your choices even while Echoes is off. Artwork is fitted to this sample space. No group, aura or live tracking state is read."
+                or "The isolated artwork sample is unavailable in this installation. Other settings and original tests remain available.")
+        end
+    elseif family == "healer" then
         local watcher = R.HealerWatcher
         local choices = {}
         for _, entry in ipairs(R.HealerLogic.SCENARIOS) do choices[#choices + 1] = { value = entry[1], label = entry[2] } end
@@ -256,4 +309,9 @@ end
 if R.OnSettingsClosed then R.OnSettingsClosed(C.Hide) end
 for _, model in ipairs({ R.HealerWatch, R.NavPrefs, R.ChronicleAppearance }) do
     if model and model.Subscribe then model.Subscribe(C.Refresh) end
+end
+if R.EchoesConfig and R.EchoesConfig.Subscribe then R.EchoesConfig.Subscribe(C.Refresh) end
+if R.Profiles then
+    if R.Profiles.OnApply then R.Profiles.OnApply("layout", "echoesSettingsSample", C.Refresh) end
+    if R.Profiles.OnChange then R.Profiles.OnChange(C.Refresh) end
 end
