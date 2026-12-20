@@ -476,6 +476,20 @@ class ArchiveTests(unittest.TestCase):
         nested = "!!!TwichUI/!!!TwichUI/licenses/AllTheThings-Forever.txt"
         self.assertIn(f"nested addon folder {nested}", self.make({**files, nested: "Misplaced notice\n"}))
 
+    def test_shared_media_license_line_endings_do_not_relax_content_or_binary_checks(self):
+        license_name = "!!!TwichUI/media/design-v1/Alegreya-OFL.txt"
+        font_name = "!!!TwichUI/media/design-v1/Alegreya-Medium.ttf"
+        entries = {license_name: b"Font license\nAll rights retained.\n", font_name: b"font\r\nbinary"}
+        for name, content in entries.items():
+            source = self.root / name
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(content)
+        self.assertEqual(self.make({**entries, license_name: entries[license_name].replace(b"\n", b"\r\n")}), [])
+        self.assertIn(f"shared UI media differs from source: {license_name}",
+                      self.make({**entries, license_name: b"Changed license\r\n"}))
+        self.assertIn(f"shared UI media differs from source: {font_name}",
+                      self.make({**entries, font_name: entries[font_name].replace(b"\r\n", b"\n")}))
+
     def test_shared_ui_media_is_present_and_byte_identical(self):
         media = {
             "!!!TwichUI/media/design-v1/Controls/button_neutral.tga": b"texture bytes",
