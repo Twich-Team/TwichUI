@@ -100,6 +100,7 @@ function SettingsClient(opts)
     "glows/Catalog.lua", "glows/Config.lua", "glows/Logic.lua", "glows/Buttons.lua", "glows/State.lua", "glows/Draw.lua", "glows/Notice.lua", "glows/Controller.lua",
     "hazard/Config.lua", "hazard/Rules.lua", "hazard/Alerts.lua",
     "targetart/Config.lua", "targetart/Ellesmere.lua", "targetart/Display.lua",
+    "auraweave/Config.lua", "auraweave/Appearance.lua", "auraweave/Position.lua", "auraweave/Native.lua",
     "classportrait/Config.lua", "classportrait/Art.lua", "classportrait/Display.lua",
     "execute/Config.lua", "execute/Ellesmere.lua", "execute/Display.lua",
     "modules/RestedXPSkin.lua", "modules/RestedXPTimers.lua", "qol/QoL.lua", "qol/Summons.lua", "qol/Resurrect.lua", "qol/ReleasePvP.lua",

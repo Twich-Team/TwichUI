@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "feature": "TwichUI Auraweave",
+  "kit": "TwichUI-Auraweave-v1.0",
+  "sourceManifestSha256": "5a5795583b2f5a7ea96740ed4040e80e8a3691ee0c5a9f7d65def7c738f29900",
+  "sourceValidationSha256": "c5b7825c87756aae8a736129f7d0af7ffe70b7505460563885e00db43b2ad549",
+  "policy": "Original owner-supplied TGA files copied byte-for-byte; static only. No mockups, icons, source PNG, FX or flipbooks shipped. Fixed group/manual palettes, never inferred aura school.",
+  "nativeValidation": "Pending actual Forever game loader, drain, tint, alpha orientation and UI-scale checks.",
+  "files": [
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/arcane_ink.tga",
+      "source": "art/runtime/fill/arcane_ink.tga",
+      "sha256": "3aa0b15f9861dfd11fa62ed77d7768d2f167775a6f9c2aba609274a1be5de41b",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/fire_ink.tga",
+      "source": "art/runtime/fill/fire_ink.tga",
+      "sha256": "936378c33c319854fe928788d20c7703c27cf5773a0b29dbb88011477971df47",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/frost_ink.tga",
+      "source": "art/runtime/fill/frost_ink.tga",
+      "sha256": "47a247665e928113f071689ad6a4fc7cdd6c1bb4b11503b35032036d59aa13b0",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/holy_ink.tga",
+      "source": "art/runtime/fill/holy_ink.tga",
+      "sha256": "aac76ebae6aecb4caf39f960969e3621d29116a0dd13b9418810d6406379a4c2",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/living_ink.tga",
+      "source": "art/runtime/fill/living_ink.tga",
+      "sha256": "42f2c1a2975870c509b17a9c0638763773e9a2d0f69ff136feb3244885a08509",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/minimal.tga",
+      "source": "art/runtime/fill/minimal.tga",
+      "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/nature_ink.tga",
+      "source": "art/runtime/fill/nature_ink.tga",
+      "sha256": "4662984cd05d606bfd77190ea5f5dc2b3ca86d1d15239211fb3004b53fc902c8",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/physical_ink.tga",
+      "source": "art/runtime/fill/physical_ink.tga",
+      "sha256": "cf255c47a6d49743bd9ee26d6e8dbc65bf3eb929c260b068e9db14bbff9aec8b",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/shadow_ink.tga",
+      "source": "art/runtime/fill/shadow_ink.tga",
+      "sha256": "af91e43a70fa1d66101d8af8aad9496542831d563ffbae3915ce3302788b9825",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/track/brushed_metal.tga",
+      "source": "art/runtime/track/brushed_metal.tga",
+      "sha256": "5c506f9a5287728d467c404691d264040d9363a87e5f57c4f260008d9c78563a",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Full track behind native fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/track/charcoal.tga",
+      "source": "art/runtime/track/charcoal.tga",
+      "sha256": "360ab968ae21b3f92c0f1f3e138d70e210b911f8ad99dc62282e4c1322f391d3",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Full track behind native fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/track/graphite.tga",
+      "source": "art/runtime/track/graphite.tga",
+      "sha256": "c1f8ea948780ff9f6a6f10341582941ea78777cad45761172b94d48c3b9fc51e",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Full track behind native fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/track/warm_leather.tga",
+      "source": "art/runtime/track/warm_leather.tga",
+      "sha256": "a51b55cd9ec5c9ea1861f48e093a59351ef8b529cfc971d15ba5ae9ffaa90b77",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Full track behind native fill"
+    }
+  ]
+}

@@ -75,6 +75,9 @@ pages\Fishing.lua
 pages\Skins.lua
 pages\RestedXP.lua
 pages\TargetArt.lua
+pages\AuraweavePreview.lua
+pages\AuraweaveStudio.lua
+pages\Auraweave.lua
 pages\ClassPortrait.lua
 pages\ExecuteRange.lua
 pages\EchoesOfFaith.lua

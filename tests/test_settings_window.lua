@@ -244,7 +244,9 @@ do
       assert(inSide[page.key], page.key .. " is in the sidebar")
     end
   end
-  assert(children == 26, "twenty-six secondary pages: " .. children)
+  assert(children == 29, "twenty-nine secondary pages including three Auraweave inspectors: " .. children)
+  assert(#K.Tabs("auraweave") == 4 and K.TabLabel(K.pages.auraweave) == "Design"
+      and K.TabLabel(K.pages.auraweaveProfiles) == "Profiles", "Auraweave uses the existing four-tab navigation")
   assert(#K.Tabs("adventure") == 3 and K.Tabs("adventure")[2].key == "adventureTracker",
     "the Tracker designer is a tab under the existing Adventure Center sidebar entry")
   assert(#K.Tabs("overview") == 0 and #K.Tabs("auction") == 0, "a feature without pages under it has no tabs")

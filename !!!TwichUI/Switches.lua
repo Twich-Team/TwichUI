@@ -274,6 +274,7 @@ Define("barGlows", { apply = Refresh("BarGlowController") })
 
 -- Target Portrait Decorations on EllesmereUI's target frame
 Define("targetArt", { apply = Refresh("TargetArtDisplay") })
+Define("auraweave", { apply = Refresh("AuraweaveNative") })
 Define("executeRange", { apply = Refresh("ExecuteRangeDisplay") })
 
 -- Hazard alerts: aura sounds the game plays; off removes every one TwichUI registered

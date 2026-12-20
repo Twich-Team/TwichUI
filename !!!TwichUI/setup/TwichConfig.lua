@@ -1862,6 +1862,25 @@ local function Define()
         Table(g, { "ui", "targetArt" }, TA, keys, TA and TA.ENUM)
     end
 
+    g = Group("auraweave", "Auraweave", { page = "auraweave",
+        note = "Native current-target aura bars. Common appearance and aura filters are shared; screen placement stays yours. Use Auraweave's module export to include its group overrides." })
+    Switches(g, { "auraweave" })
+    do
+        local AC = R.AuraweaveConfig
+        local keys = {}
+        if AC then
+            for key in pairs(AC.DEFAULTS) do
+                if key ~= "anchor" and key ~= "matchWidth" and key ~= "width" and key ~= "x" and key ~= "y" and key ~= "grow" and key ~= "scale" then
+                    keys[#keys + 1] = key
+                end
+            end
+            table.sort(keys)
+        end
+        Table(g, { "ui", "auraweave" }, AC, keys, AC and AC.ENUM)
+        -- Sparse overrides are module-owned data: the module export preserves inheritance exactly.
+        -- Global sharing deliberately carries the common style only, avoiding materialized group defaults.
+    end
+
     g = Group("echoesOfFaith", "Echoes of Faith", { page = "echoesOfFaith",
         note = "Whether the Prayer of Mending tracker is on, when it shows and how it looks. Where it sits on your screen stays yours. It only reads and shows; it never casts or acts for you." })
     Switches(g, { "echoesOfFaith" })

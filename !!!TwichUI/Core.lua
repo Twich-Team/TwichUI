@@ -72,6 +72,7 @@ local DEFAULT_MODULES = {
     chatClean = false,       -- Chat cleaning: hide unwanted messages in the public channels you choose (opt-in, explicit true only)
     classBars = false,       -- Class resource bars: your class's resources as bars (opt-in; nothing else's bars are hidden or moved)
     targetArt = false,       -- Target Portrait Decorations: a dragon on EllesmereUI's target frame by the target's classification (opt-in; needs EllesmereUI's target frame; decoration only)
+    auraweave = false,       -- Native current-target aura bars; opt in from Auraweave Studio.
     executeRange = false,    -- Personal health threshold on verified EllesmereUI target and enemy nameplate health bars (visual only)
     hazardAlerts = false,    -- Hazard alerts: the game plays a sound when an aura you list lands on you, grows or fades (opt-in; no combat log is read, nothing is automated)
     reminders = true,        -- Reminders: artwork, an icon or text when conditions you set are true (none exist until you make one, and each starts turned off; reminders/)
@@ -545,6 +546,9 @@ COMMANDS = {
     end },
     { name = "commtest", usage = "commtest party|guild|direct <name>", desc = "test addon messages with another TwichUI user", fn = function(arg)
         if R.CommTest then R.CommTest.Run(arg) else Unavailable("Comm test") end
+    end },
+    { name = "auraweave", usage = "auraweave status | preview", desc = "Auraweave target aura bars and Studio", fn = function(arg)
+        if R.AuraweaveNative then R.AuraweaveNative.Command(arg) else Unavailable("Auraweave") end
     end },
     -- Kept for confirming Prayer of Mending's IDs and what the game lets addons read (docs/echoes-of-faith.md).
     { name = "eof", usage = "eof probe | native | slots [log] | dawn [0-5] | preview | sim", desc = "Echoes of Faith: probe what the game says about Prayer of Mending", hidden = true, fn = function(arg)

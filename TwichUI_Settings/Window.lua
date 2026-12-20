@@ -267,6 +267,17 @@ local function MakeRow(parent, row, width)
     elseif kind == "slider" then
         v.control = Wg.Slider(f, CONTROL_W - 8, function(value) setting:SetValue(value) end)
         v.control:SetRange(row.options.min, row.options.max, row.options.step)
+        -- A hosted editor may group a real pointer drag into one local undo
+        -- transaction. Ordinary settings have no edit callbacks and keep their
+        -- existing immediate behavior; keyboard/numeric edits use their setter.
+        if row.edit and v.control.slider then
+            v.control.slider:HookScript("OnMouseDown", function()
+                if row:Enabled() and row.edit.start then row.edit.start() end
+            end)
+            local function FinishEdit() if row.edit.finish then row.edit.finish() end end
+            v.control.slider:HookScript("OnMouseUp", FinishEdit)
+            f:HookScript("OnHide", FinishEdit)
+        end
         Put(v.control, -4)
     elseif kind == "swatch" then
         v.control = Wg.Swatch(f, function(hex) setting:SetValue(hex) end)

@@ -24,12 +24,13 @@ CLEAR_ENV = (
     'CRAFT_SEED', 'CRAFT_SCENARIOS', 'CRAFT_ALL', 'CHAIN_SEED', 'CHAIN_SCENARIOS',
     'H2_SEEDS', 'H2_PIPE_SEEDS', 'VALUE_SEEDS', 'L3_MARKET_ARTIFACT',
 )
-FULL_SIMULATORS = ('lab-guard', 'smoke', 'interact', 'diagnose', 'auctionproof', 'auctionpreview', 'workshop', 'testlab', 'settings', 'reminders')
+FULL_SIMULATORS = ('lab-guard', 'smoke', 'interact', 'diagnose', 'auctionproof', 'auctionpreview', 'workshop', 'testlab', 'settings', 'reminders', 'auraweave')
 # Layout tests build many complete mock clients (baseline peak ~4 GiB). They
 # run after the worker pool, one at a time; never overlap two large heaps.
 EXCLUSIVE = ('test_layout',)
 ALIASES = {'development': 'fast', 'release': 'full'}
 COVERAGE = {
+    'auraweave': ['shared UI construction', 'contract validation', 'visual structural checks'],
     'groupfinder': ['feature interaction', 'contract validation', 'visual structural checks'],
     'adventure': ['feature interaction', 'replay/determinism', 'visual structural checks'],
     'smoke': ['shared UI construction', 'simulator lifecycle'],

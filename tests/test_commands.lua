@@ -20,9 +20,14 @@ assert(SL.TWICHUI == a.TwichUI.RunCommand)
 
 -- help
 out = {}; SL.TWICHUI("")
-local n = #out; assert(n == 21, n); assert(out[1]:find("commands"))
+local n = #out; assert(n == 22, n); assert(out[1]:find("commands"))
 local noarg = table.concat(out, "\n")
 assert(noarg:find("/tui mapdiag", 1, true), "map support command is discoverable")
+assert(noarg:find("/tui auraweave", 1, true), "Auraweave Studio and diagnostics are discoverable")
+local auraweaveArgs = {}
+a.TwichUI.AuraweaveNative = { Command = function(arg) auraweaveArgs[#auraweaveArgs+1] = arg end }
+SL.TWICHUI("auraweave status"); SL.TWICHUI("auraweave preview")
+assert(auraweaveArgs[1] == "status" and auraweaveArgs[2] == "preview", "Auraweave routes through the shared parser")
 local openedMap = 0
 a.TwichUI.DiagnosticsLauncher = { OpenMap = function() openedMap = openedMap + 1 end }
 SL.TWICHUI("mapdiag"); assert(openedMap == 1, "mapdiag uses the diagnostics launcher")

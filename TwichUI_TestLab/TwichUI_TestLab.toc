@@ -49,5 +49,6 @@ Cartography.lua
 Routing.lua
 cases\Routing.lua
 # The window's controls, then the window (last: it opens once when the addon loads and registers /tuilab)
+Catalog.lua
 Kit.lua
 Window.lua
