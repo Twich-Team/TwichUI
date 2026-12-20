@@ -120,7 +120,14 @@ local function NewButton(parent, label, onClick, tip)
     b.label:SetPoint("CENTER")
     b.label:SetText(label)
     b:SetScript("OnClick", onClick)
+    if R.GameplayLook then
+        b.face = R.GameplayLook.Slice(b, "Controls/button_neutral", 18)
+        b.face:Tint(0.82, 0.98)
+        b:HookScript("OnMouseDown", function(self) self.face:Tint(0.68) end)
+        b:HookScript("OnMouseUp", function(self) self.face:Tint(self:IsMouseOver() and 1 or 0.82) end)
+    end
     b:SetScript("OnEnter", function(self)
+        if self.face then self.face:Tint(1) end
         local r, g, bl = NP.Rgb(NP.Get("accentColor"))
         self.label:SetTextColor(math.min(1, r + 0.25), math.min(1, g + 0.25), math.min(1, bl + 0.25))
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -129,6 +136,7 @@ local function NewButton(parent, label, onClick, tip)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function(self)
+        if self.face then self.face:Tint(0.82) end
         Paint(self.label, NP.Get("textColor"), 0.8)
         GameTooltip:Hide()
     end)
@@ -204,6 +212,7 @@ function Frame:Style()
         b.label:SetFont(font, math.max(9, size - 1), "")
         Paint(b.label, NP.Get("textColor"), 0.8)
         b:SetSize(math.ceil(b.label:GetStringWidth() + 8), size + 6)
+        if b.face then b.face:SetHeight(size + 6) end
     end
     if f.tag then
         f.tag:SetFont(font, math.max(9, size - 2), "")

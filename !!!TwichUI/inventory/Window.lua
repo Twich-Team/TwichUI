@@ -647,10 +647,10 @@ local function Build()
     local scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 6, -6)
     scroll:SetPoint("BOTTOMRIGHT", -26, 6)
-    if L.ScrollBar then L.ScrollBar(scroll) end
     f.content = CreateFrame("Frame", nil, scroll)
     f.content:SetSize(WIDTH - PAD * 2 - 6 - 26, 1)
     scroll:SetScrollChild(f.content)
+    if R.QuietForged then R.QuietForged.Scroll(scroll, { shared = true }) elseif L.ScrollBar then L.ScrollBar(scroll) end
 
     f.status = L.Text(f, "small")
     f.status:SetPoint("BOTTOMLEFT", PAD, 46)
@@ -676,10 +676,14 @@ local function Build()
     -- Approved crafted materials shared with the rule workspace; no dependency on the settings addon.
     local C = R.CraftLook
     if C then
-        if f.shell.grain then f.shell.grain:Hide() end
-        C.Tile(f.shell, "BACKGROUND", -4, "dark", 1, { .90, .94, .98 }):SetAllPoints(f.shell.interior)
-        C.QuietTile(f.shell, "outer", "BACKGROUND", -3):SetAllPoints(f.shell.interior)
-        C.LegacyRails(f.shell, false); f.craftedFrame = C.Frame(f.shell)
+        if f.shell.quietForgedWindow then
+            f.craftedFrame = f.shell.quietForgedWindow
+        else
+            if f.shell.grain then f.shell.grain:Hide() end
+            C.Tile(f.shell, "BACKGROUND", -4, "dark", 1, { .90, .94, .98 }):SetAllPoints(f.shell.interior)
+            C.QuietTile(f.shell, "outer", "BACKGROUND", -3):SetAllPoints(f.shell.interior)
+            C.LegacyRails(f.shell, false); f.craftedFrame = C.Frame(f.shell)
+        end
         C.Font(f.title, 23, true, "serif")
         for _, button in ipairs({ f.stop, f.manage, f.again }) do C.Dress(button, button == f.stop and "danger" or "secondary") end
     end

@@ -36,6 +36,8 @@ local GAP, MAX_TEXT_W = 6, 420
 local PANEL_PAD = { none = 0, shade = 8, framed = 10 }
 local PANEL_BG = { 0.08, 0.065, 0.05 }      -- warm charcoal
 local PANEL_EDGE = { 0.55, 0.43, 0.22 }     -- aged bronze
+local Q = R.QuietForged
+if Q then PANEL_BG, PANEL_EDGE = Q.Color("panelBackground"), Q.Color("frameAccent") end
 local MARK = { 0.62, 0.49, 0.30 }           -- the preview outline: the settings window's accent
 local MAX_ICON_ASK = 2
 
@@ -198,6 +200,10 @@ function D.Layout(f, view)
     if hasText then
         local fallback = rawget(_G, "STANDARD_TEXT_FONT") or [[Fonts\FRIZQT__.TTF]]
         local file = MS.Fonts.Resolve(d.font, fallback)
+        local original = view.raw and view.raw.display
+        if Q and original and original.font == nil then
+            file = R.DesignTheme.Font("bodyRegular") or file
+        end
         local flags = FLAGS[d.outline] or ""
         if fs:SetFont(file, d.textSize, flags) == false then fs:SetFont(fallback, d.textSize, flags) end
         if d.outline == "shadow" then
@@ -207,6 +213,7 @@ function D.Layout(f, view)
             fs:SetShadowOffset(0, 0)
         end
         local r, g, b = MS.ParseColor(d.textColor)
+        if Q and original and original.textColor == nil then r, g, b = unpack(Q.Color("bodyText")) end
         fs:SetTextColor(r or 0.94, g or 0.91, b or 0.82)
         fs:SetWordWrap(true)
         fs:SetWidth(MAX_TEXT_W)

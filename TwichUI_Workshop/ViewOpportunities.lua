@@ -18,15 +18,16 @@ local UI = W.UI
 local F = W.Facts
 local Sg = W.Strategy
 
-local OPP_H, COL_W, DETAIL_W = 52, 80, 430
+local OPP_H, COL_W, COST_W, DETAIL_W = 52, 96, 108, 430
 local BODY_W = DETAIL_W - 26
 local MAT_ROWS, MAT_H = 3, 22
 local MK_ROW = 14          -- one market fact's row
 local MK_ROWS = 7          -- most facts shown (Market.Value x4 and Competition, Supply, Data quality)
 -- Scroll the facts and a full-height interactive chart below the fixed item
 -- header. The Add button stays outside the scroll area.
-local BOX_Y, WHY_Y, STRAT_Y, STRAT_H, COLS_Y = -4, -50, -64, 108, -178
+local BOX_Y, WHY_Y, STRAT_Y, STRAT_H, COLS_Y = -4, -64, -78, 108, -192
 local MATS_W, FACT_X = 196, 212
+local MAT_VALUE_W = 92
 local CHART_Y = COLS_Y - 126   -- the history's caption row (the facts column is 7 rows of 14 under its heading)
 local RIGHT = 8   -- a row's right margin before the profit column
 local TOP = -100  -- the list's top edge on the page (the chips sit above it)
@@ -39,50 +40,61 @@ local selected     -- the recipe whose details are shown (memory only)
 
 local function IsShift() return IsShiftKeyDown and IsShiftKeyDown() == true end
 
+-- Use the Workshop's denomination renderer throughout the compact columns.
+-- Unlike the Ledger's intentionally abbreviated figures, opportunity values
+-- retain every denomination (including the upper end of a range).
+local function SetAmount(fs, amount, width, size, role, prefix, unknown)
+    if amount ~= nil and UI.Coins then
+        UI.Coins.Fit(fs, amount, {width=width-2, size=size, min=10, role=role,
+            icon=math.min(11, size-2), prefix=prefix, exactOnly=true,
+            measure=R.DesignComponents and R.DesignComponents.TextWidth})
+    else
+        if UI.Coins then
+            UI.CL.Font(fs, size, false, role)
+            fs.exact, fs.compact, fs.level = nil, false, nil
+        end
+        fs:SetText(amount ~= nil and (prefix or "") .. UI.Money(amount) or (unknown or "Unknown"))
+    end
+end
+
 -- One money column of a row: a value, and under it "to <highest>" when the amount is a range (an uncertain output)
-local function MakeCell(row, right, strong)
+local function MakeCell(row, right, strong, width)
     local c = {}
-    c.a = UI.Text(row, strong and 15 or 14, K.text, strong and "strong" or nil)
-    c.a:SetWidth(COL_W)
+    width = width or COL_W
+    local size, role = strong and 15 or 14, strong and "strong" or nil
+    c.a = UI.Text(row, size, K.text, role)
+    c.a:SetWidth(width)
     c.a:SetJustifyH("RIGHT")
     c.b = UI.Text(row, 12, K.stone)
-    c.b:SetWidth(COL_W)
+    c.b:SetWidth(width)
     c.b:SetJustifyH("RIGHT")
     function c.Set(low, high, color)
-        color=color or K.text
-        if c.low==low and c.high==high and c.r==color[1]and c.g==color[2]and c.blue==color[3]and c.alpha==(color[4]or 1)then return end
-        c.low,c.high,c.r,c.g,c.blue,c.alpha=low,high,color[1],color[2],color[3],color[4]or 1
-        if R.Perf and R.Perf.on then R.Perf.Count('workshop.opportunities.cellUpdates')end
+        color = low ~= nil and (color or K.text) or K.stone
+        if c.low == low and c.high == high and c.money == UI.Money and c.r == color[1] and c.g == color[2] and c.blue == color[3] and c.alpha == (color[4] or 1) then return end
+        c.low, c.high, c.money, c.r, c.g, c.blue, c.alpha = low, high, UI.Money, color[1], color[2], color[3], color[4] or 1
+        if R.Perf and R.Perf.on then R.Perf.Count('workshop.opportunities.cellUpdates') end
         c.a:ClearAllPoints()
         c.b:ClearAllPoints()
-        if high then
+        if low ~= nil and high ~= nil and high ~= low then
             c.a:SetPoint("TOPRIGHT", row, "TOPRIGHT", right, -9)
             c.b:SetPoint("TOPRIGHT", row, "TOPRIGHT", right, -28)
-            c.b:SetText("to " .. high)
+            SetAmount(c.b, high, width, 12, nil, "to ")
             c.b:Show()
         else
             c.a:SetPoint("RIGHT", row, "RIGHT", right, 0)
             c.b:SetText("")
+            c.b.exact = nil
             c.b:Hide()
         end
-        c.a:SetText(low)
-        UI.Paint(c.a, color or K.text)
+        SetAmount(c.a, low, width, size, role)
+        UI.Paint(c.a, color)
     end
     return c
 end
 
-local function Known(cell,low,high,color)
-    if cell.rawLow~=low or cell.rawHigh~=high or cell.money~=UI.Money then
-        cell.rawLow,cell.rawHigh,cell.money=low,high,UI.Money
-        cell.lowText=low~=nil and UI.Money(low)or 'Unknown'
-        cell.highText=low~=nil and high~=nil and high~=low and UI.Money(high)or nil
-    end
-    cell.Set(cell.lowText,cell.highText,low~=nil and color or K.stone)
-end
-
 local function Source()
     local mk = oppView and oppView.source.market
-    return mk and { label = oppView.source.label, at = mk.at, complete = mk.complete } or nil
+    return mk and { label = oppView.source.label, at = mk.at, complete = mk.complete, reference=oppView.source.reference } or nil
 end
 
 -- The short tooltip; Shift (held while hovering, or pressed during it) shows the details instead
@@ -130,10 +142,10 @@ local function MakeOppRow(parent)
     UI.PassClicks(row.iconBtn, row)
     row.profit = MakeCell(row, -RIGHT, true)
     row.sell = MakeCell(row, -(RIGHT + COL_W + 4))
-    row.cost = MakeCell(row, -(RIGHT + 2 * (COL_W + 4)))
+    row.cost = MakeCell(row, -(RIGHT + 2 * (COL_W + 4)), false, COST_W)
     row.name = UI.Text(row, 14, K.text, "strong")
     row.name:SetPoint("TOPLEFT", row.iconBtn, "TOPRIGHT", 9, -2)
-    row.name:SetPoint("RIGHT", row, "RIGHT", -(RIGHT + 3 * (COL_W + 4)), 0)
+    row.name:SetPoint("RIGHT", row, "RIGHT", -(RIGHT + 2 * (COL_W + 4) + COST_W + 4), 0)
     row.sub = UI.Text(row, 12, K.stone)
     row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -4)
     row.sub:SetPoint("RIGHT", row.name, "RIGHT", 0, 0)
@@ -179,9 +191,9 @@ local function MakeOppRow(parent)
         UI.Paint(self.sub, e.state ~= "ok" and K.bronzeText or (warn and K.bronzeText) or (word and (r.avail.state == "ready" and K.sage or K.bronzeText))
             or (queued and K.sage) or K.stone)
         if R.Perf and R.Perf.on then R.Perf.Count('workshop.opportunities.rowPaints')end
-        Known(self.cost, e.cost)
-        Known(self.sell, e.sellLow, e.sellHigh)
-        Known(self.profit,e.state=='ok'and e.profitLow or nil,e.state=='ok'and e.profitHigh or nil,ProfitTone(e))
+        self.cost.Set(e.cost)
+        self.sell.Set(e.sellLow, e.sellHigh)
+        self.profit.Set(e.state=='ok'and e.profitLow or nil,e.state=='ok'and e.profitHigh or nil,ProfitTone(e))
         self:SetSelected(rec.id == selected)
     end
     if pt then R.Perf.Stop(pt)end
@@ -191,7 +203,17 @@ end
 ---------------------------------------------------------------------------
 -- The chosen recipe's details
 ---------------------------------------------------------------------------
-local function Range(a, b, f) if a == b or b == nil then return f(a) end return f(a) .. " to " .. f(b) end
+local function DetailMoney(value, upper, low, high)
+    SetAmount(value, low, value:GetWidth(), 14, "strong")
+    local range = low ~= nil and high ~= nil and low ~= high
+    if range then
+        SetAmount(upper, high, upper:GetWidth(), 12, nil, "to ")
+    else
+        upper:SetText("")
+        upper.exact = nil
+    end
+    upper:SetShown(range)
+end
 
 -- How the history is described under the chart: the days it really covers, never more
 local function ChartNote(series)
@@ -234,6 +256,8 @@ local function RenderDetail(rows,positions)
     d.add:SetShown(shown)
     d.empty:SetShown(not shown)
     if not shown then
+        page.strategyState, page.strategyPending = nil, 0
+        Sg.Pause("opp")
         d.chart:Clear()
         d.paintEstimate,d.paintRecipe,d.historyRevision=nil,nil,nil
         if not(oppView and oppView.calculating)then selected=nil end
@@ -257,7 +281,7 @@ local function RenderDetail(rows,positions)
     d.prof:SetText(rec.profName or "")
     d.profitLabel:SetText(Op.ProfitLabel(r))
     if e.state == "ok" then
-        d.profit:SetText(Range(e.profitLow, e.profitHigh, UI.Money))
+        DetailMoney(d.profit, d.profitUpper, e.profitLow, e.profitHigh)
         UI.Paint(d.profit, ProfitTone(e))
         -- one line under the boxes: how sure the estimate is and why, the usual profit, the deposit or a cooldown
         if W.Estimate then W.Estimate.Typical(e) end
@@ -275,14 +299,14 @@ local function RenderDetail(rows,positions)
         d.why:SetText(table.concat(parts, " \194\183 "))
         UI.Paint(d.why, (e.confidence == "low" or cd or (e.depositTotal and not e.covers)) and K.bronzeText or K.textDim)
     else
-        d.profit:SetText("Unknown")
+        DetailMoney(d.profit, d.profitUpper)
         UI.Paint(d.profit, K.stone)
         d.why:SetText(Op.WhyText(e) or "Not priced")
         UI.Paint(d.why, K.bronzeText)
     end
     d.sellLabel:SetText(e.outlet == "vendor" and "Sell to a vendor" or "Sell price")
-    d.cost:SetText(e.cost and UI.Money(e.cost) or "Unknown")
-    d.sell:SetText(e.sellLow and Range(e.sellLow, e.sellHigh, UI.Money) or "Unknown")
+    SetAmount(d.cost, e.cost, d.cost:GetWidth(), 14, "strong")
+    DetailMoney(d.sell, d.sellUpper, e.sellLow, e.sellHigh)
     -- materials of one craft, each with its item tooltip
     local n = #(e.mats or {})
     for i, line in ipairs(d.mats) do
@@ -294,7 +318,7 @@ local function RenderDetail(rows,positions)
             line.name:SetText(UI.ItemName(m.item))
             UI.ItemQuality(line.name, quality)
             line.qty:SetText("\195\151" .. m.qty)
-            line.value:SetText(m.total and UI.Money(m.total) or (m.unavailable == "few" and "too few" or "no price"))
+            SetAmount(line.value, m.total, MAT_VALUE_W, 11, nil, nil, m.unavailable == "few" and "too few" or "no price")
             UI.Paint(line.value, m.total and K.textDim or K.bronzeText)
             line:Show()
         else
@@ -310,7 +334,9 @@ local function RenderDetail(rows,positions)
     -- what the market data says about what it makes (Facts: one cached read of the Market services; nothing is calculated here)
     local market = oppView and oppView.source.market
     local f = F and rec.outItem and F.Of(rec.outItem, { market = market }) or nil
-    local rows = f and F.Rows(f, UI.Money) or {}   -- (the rows exist whatever the data: a missing figure says why)
+    local rows = f and F.Rows(f, function(amount)
+        return UI.Coins and UI.Coins.Text(amount, {icon=9}) or UI.Money(amount)
+    end) or {}   -- (the rows exist whatever the data: a missing figure says why)
     for i, pair in ipairs(d.facts) do
         local x = rows[i]
         pair.data = x
@@ -476,7 +502,7 @@ local function BuildMaterialRow(parent, y)
     line.iconFrame:SetPoint("LEFT", 4, 0)
     line.icon = line.iconFrame.tex
     line.value = UI.Text(line, 11, K.textDim)
-    line.value:SetWidth(58)
+    line.value:SetWidth(MAT_VALUE_W)
     line.value:SetPoint("RIGHT", -4, 0)
     line.value:SetJustifyH("RIGHT")
     line.qty = UI.Text(line, 12, K.bronzeText, "strong")
@@ -497,7 +523,9 @@ function Opps.PaintStrategy(rec, est)
     if not d then return end
     local st = d.strat
     local state,plan,why
-    if est and est.why=='calculating'then state='planning'
+    if est and est.why=='calculating'then
+        Sg.Pause("opp")
+        state='planning'
     else state,plan,why=S.OppStrategy(rec)end
     local function Pair(i, text, tip)
         local p = st.pairs[i]
@@ -506,6 +534,8 @@ function Opps.PaintStrategy(rec, est)
         UI.Paint(p.v, text and K.text or K.stone)
     end
     d.stratState = state
+    page.strategyState = state
+    page.strategyPending = state == "ready" and Sg.PendingPrices("opp") or 0
     d.view:SetEnabled(state == "ready")
     st.saveTip = nil
     if state ~= "ready" then
@@ -518,7 +548,7 @@ function Opps.PaintStrategy(rec, est)
         return
     end
     local words = Sg.Summary(plan, UI.Money)
-    st.status:SetText(words.status)
+    st.status:SetText(page.strategyPending > 0 and "Updating market prices" or words.status)
     UI.Paint(st.status, words.tone == "good" and K.sage or (words.tone == "warn" and K.bronzeText or K.textDim))
     st.headline:SetText(words.headline)
     UI.Paint(st.headline, K.text)
@@ -574,7 +604,7 @@ local function BuildDetail()
     local bw = math.floor((BODY_W - 28 - 16) / 3)
     local function Box(label, i)
         local b = CreateFrame("Frame", nil, body)
-        b:SetSize(bw, 42)
+        b:SetSize(bw, 56)
         b:SetPoint("TOPLEFT", 14 + (i - 1) * (bw + 8), BOX_Y)
         UI.Panel(b, "canvas")
         local l = UI.Text(b, 11, K.stone)
@@ -582,14 +612,18 @@ local function BuildDetail()
         l:SetPoint("RIGHT", -6, 0)
         l:SetText(label)
         local v = UI.Text(b, 14, K.text, "strong")
-        v:SetPoint("BOTTOMLEFT", 10, 6)
-        v:SetPoint("RIGHT", -6, 0)
-        return b, v, l
+        v:SetPoint("TOPLEFT", 10, -21)
+        v:SetWidth(bw - 16)
+        local upper = UI.Text(b, 12, K.stone)
+        upper:SetPoint("TOPLEFT", 10, -38)
+        upper:SetWidth(bw - 16)
+        upper:Hide()
+        return b, v, l, upper
     end
     local costBox, sellBox, profitBox
     costBox, d.cost = Box("Cost to make", 1)
-    sellBox, d.sell, d.sellLabel = Box("Sell price", 2)
-    profitBox, d.profit, d.profitLabel = Box("Profit before fees", 3)
+    sellBox, d.sell, d.sellLabel, d.sellUpper = Box("Sell price", 2)
+    profitBox, d.profit, d.profitLabel, d.profitUpper = Box("Profit before fees", 3)
     d.why = UI.Text(body, 12, K.bronzeText)
     d.why:SetPoint("TOPLEFT", 14, WHY_Y)
     d.why:SetPoint("RIGHT", -14, 0)
@@ -762,8 +796,9 @@ local function Build(p)
         if not (src and src.market) then
             return (src and src.open) and "No saved prices for this auction house yet." or "No saved prices for this realm yet."
         end
-        local text = ("Prices: %s \194\183 %s"):format(src.label, Op.ScanWords({ at = src.market.at, complete = src.market.complete }) or "")
-        text = text .. "\nListings, not sales: costs walk the listings for the quantity needed, sell prices follow the lowest competing listing."
+        local words=Op.ScanWords({at=src.market.at,complete=src.market.complete,reference=src.reference}) or ""
+        local text=("Prices: %s · %s"):format(src.label,words)
+        text=text..(src.reference and "\nServer reference estimates for matched items; local scans may supplement them. Current listings and sale outcomes may differ." or "\nListings, not sales: costs walk the listings for the quantity needed, sell prices follow the lowest competing listing.")
         if oppView.rate then
             text = text .. "\nProfit is after the auction house's cut." .. (oppView.cut and (" " .. oppView.cut.label:gsub("^%l", string.upper) .. ".") or "")
         elseif oppView.cutWhy == "off" then
@@ -813,10 +848,13 @@ local function Build(p)
     -- the profit heading carries its qualification on a second line ("before fees"), so it is no wider than its column
     Head("profit", "Profit", x - RIGHT, COL_W)
     Head("sell", "Sell price", x - (RIGHT + COL_W + 4), COL_W)
-    Head("cost", "Cost to make", x - (RIGHT + 2 * (COL_W + 4)), COL_W)
-    local rule = UI.Rule(card, 0.5)
-    rule:SetPoint("TOPLEFT", 12, -34); rule:SetPoint("TOPRIGHT", -12, -34)
+    Head("cost", "Cost to make", x - (RIGHT + 2 * (COL_W + 4)), COST_W)
+    if R.QuietForged then UI.HeaderBand(card,0,34) else
+        local rule = UI.Rule(card, 0.5)
+        rule:SetPoint("TOPLEFT", 12, -34); rule:SetPoint("TOPRIGHT", -12, -34)
+    end
     local list = UI.List(card, OPP_H, MakeOppRow, 360, false)
+    list.completeRows=true
     list.box:SetPoint("TOPLEFT", 4, -36)
     list.box:SetPoint("BOTTOMRIGHT", -4, 4)
     UI.lists.opps = list

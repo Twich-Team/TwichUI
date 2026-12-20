@@ -224,6 +224,18 @@ modules\BugSackBroker.lua
 # water), sharing one menu (uses the Chronicle palette, the arrival card's fonts and the training data)
 # and one background and border for it (game textures and LibSharedMedia's; uses modules\Borders.lua)
 modules\MenuStyle.lua
+# Approved Quiet Forged system and production compatibility adapters.
+design\Tokens.lua
+design\Theme.lua
+design\Components.lua
+design\Interaction.lua
+design\ListMarker.lua
+design\MediaSelectors.lua
+design\ColorPicker.lua
+design\Sound.lua
+design\Production.lua
+design\Gameplay.lua
+design\LegacyMigration.lua
 modules\SpellMenu.lua
 modules\MageTravel.lua
 modules\MageConjure.lua

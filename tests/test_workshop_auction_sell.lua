@@ -151,14 +151,94 @@ p.money.gold:SetText("2");p.money.silver:SetText("3");p.money.copper:SetText("4"
 p.money.copper:GetScript("OnTextChanged")(p.money.copper) -- recording frames do not dispatch native text events
 same(p.money:GetCopper(),20304);same(p.draft.gross,101520)
 same(p.priceOrigin,"Your unit price");same(p.matched,nil,"manual edit clears the matched row")
+Press.Must(p.list.rows[1]);same(p.money:GetCopper(),20304,"reselecting the same item preserves the entered price")
+same(p.quantity:GetText(),"5","reselecting the same item preserves quantity")
 p.quantity:SetText("1");Press.Must(p.max);same(p.quantity:GetText(),"5")
+-- Presentation belongs to the shared factory and original domain controllers.
+same(p.search:GetParent(),p.inventoryCard,"bag filter is directly above inventory")
+same(p.post:GetParent(),p.formBody,"review action is part of the posting workflow")
+same(p.grossValue:GetParent():GetParent(),p.formBody,"totals belong to the center form")
+same(p.detail.market,nil,"separate Market navigation is absent")
+assert(p.formCard:IsShown() and p.marketCard:IsShown() and not p.emptyState:IsShown(),"selected item reveals form and market")
+local frameCount=#c.testFrames
+p.LayoutSell(nil,950);same(p.compactMarket,true);same(p.marketCard:GetParent(),p.formBody,"narrow market follows the reachable form")
+p.LayoutSell(nil,1250);same(p.compactMarket,false);same(p.marketCard:GetParent(),p)
+same(#c.testFrames,frameCount,"responsive reflow reuses every frame")
+local oldChartSet,chartWrites=p.chart.Set,0
+p.chart.Set=function(...) chartWrites=chartWrites+1;return oldChartSet(...) end
+p.quantity:GetScript("OnTextChanged")(p.quantity)
+p.money.copper:GetScript("OnTextChanged")(p.money.copper)
+same(chartWrites,0,"arithmetic edits do not rebuild chart or market evidence")
+p.chart.Set=oldChartSet
+-- A later read response may update a suggestion; it cannot reprice the draft.
+local oldCompetition,oldGuidance,oldCurrent=D.Competition,D.Guidance,D.Current
+local currentPrice=p.money:GetCopper()
+D.Competition=function() return {rows={},source="live",complete=true,at=clock,returned=0} end
+D.Guidance=function() return {state="ok",price=75,source="live"},{text="Synthetic guidance",reasons={}},{} end
+D.Current=function() return true end
+p.evidenceDirty=true;p.request={intent=999};p.autoPrice=p.request
+p.quantity:GetScript("OnTextChanged")(p.quantity)
+same(p.money:GetCopper(),currentPrice,"async suggestion leaves entered unit price intact")
+D.Competition,D.Guidance,D.Current=oldCompetition,oldGuidance,oldCurrent
+p.request,p.autoPrice=nil,nil;p.evidenceDirty=true
+-- Restored default pricing uses the real selection callback and retained shared
+-- guidance, including late guidance only for an untouched matching draft.
+D.Competition=function() return {rows={},source="live",complete=true,at=clock,returned=0} end
+local ready=true
+D.Guidance=function() return ready and {state="ok",price=275,source="live"} or {state="uncertain"},{text="Synthetic guidance",reasons={}},{} end
+D.Current=function() return true end
+p.selected=nil;Press.Must(p.list.rows[1])
+same(p.money:GetCopper(),275,"cached recommendation fills selected item immediately")
+ready=false;p.selected=nil;Press.Must(p.list.rows[1]);same(p.money:GetCopper(),nil)
+ready=true;p.evidenceDirty=true;p.quantity:GetScript("OnTextChanged")(p.quantity)
+same(p.money:GetCopper(),275,"late recommendation fills an untouched draft")
+ready=false;p.selected=nil;Press.Must(p.list.rows[1]);p.money.copper:SetText("42");p.money.copper:GetScript("OnTextChanged")(p.money.copper)
+ready=true;p.evidenceDirty=true;p.quantity:GetScript("OnTextChanged")(p.quantity)
+same(p.money:GetCopper(),42,"late recommendation preserves manual edits")
+p.autoFillIdentity="previous item";p.evidenceDirty=true;p.quantity:GetScript("OnTextChanged")(p.quantity)
+same(p.money:GetCopper(),42,"previous item cannot authorize a new default")
+p.autoFillIdentity=nil
+D.Competition,D.Guidance,D.Current=oldCompetition,oldGuidance,oldCurrent
+-- Sell delegates external history to the same identity-aware service as Browse.
+local historyFor=A.Browse.HistoryFor
+local historyCalls=0
+A.Browse.HistoryFor=function(item,variant,market,timedOut,options)
+ historyCalls=historyCalls+1;same(options.identity,p.chosen,"history uses actual selected bag identity")
+ return {state="chart",key="sell-test",series={from=1,to=2,points={{day=1,price=100},{day=2,price=110}}}}
+end
+p.historyKey=nil;p.quantity:GetScript("OnTextChanged")(p.quantity)
+same(historyCalls,1);same(not not p.chart:IsShown(),true,"shared history data reveals Sell plot")
+-- A delayed shared-history completion updates the same untouched draft, and
+-- leaving Sell invalidates/cancels its owned poll rather than touching a new UI.
+local savedTimer=c.C_Timer.NewTimer
+local callback,cancelled
+c.C_Timer.NewTimer=function(_,fn) callback=fn;return {Cancel=function() cancelled=true end} end
+A.Browse.HistoryFor=function() return {state="loading",text="Loading"} end
+p.historyKey=nil;p.quantity:GetScript("OnTextChanged")(p.quantity)
+assert(p.historyTimer and callback,"loading history schedules one bounded poll")
+local timer=p.historyTimer
+p.quantity:GetScript("OnTextChanged")(p.quantity)
+same(p.historyTimer,timer,"arithmetic changes cannot create duplicate polls")
+A.Go("browse");same(cancelled,true,"leaving Sell cancels owned history timer")
+callback();same(p.historyTimer,nil,"stale callback cannot restart hidden history")
+c.C_Timer.NewTimer=savedTimer
+A.Go("sell");Press.Must(p.list.rows[1])
+A.Browse.HistoryFor=historyFor
+-- Only display fields are mocked here; economic arithmetic has its own tests.
+local oldDraft=D.Draft
+D.Draft=function(...) local d=oldDraft(...);d.fees=68;d.net=1307;d.economics={rate=.05};return d end
+p.quantity:GetScript("OnTextChanged")(p.quantity)
+same(p.feesValue:GetText(),A.Style.Money(68));same(p.netValue:GetText(),A.Style.Money(1307))
+assert(p.feesLabel:GetText():find("5%% est%."),"estimated commission is identified")
+D.Draft=oldDraft
 p.money.silver:SetText("100");same(p.money:GetCopper(),nil)
 same(p.post:IsEnabled(),false)
 local prepare=W.AuctionActions.PreparePost
 W.AuctionActions.PreparePost=function() error("standalone cannot prepare or send a posting") end
-p.post:GetScript("OnClick")()
+p.post:GetScript("OnClick")(p.post)
 W.AuctionActions.PreparePost=prepare
 qty=6;A.Render();same(p.selected,nil);same(p.money:GetCopper(),nil,"bag race clears draft price")
+assert(p.emptyState:IsShown() and not p.formCard:IsShown() and not p.marketCard:IsShown(),"no-selection state hides dead financial and market controls")
 A.Hide();same(p.competition,nil);same(p.request,nil);same(A.Snapshot().subscriptions,0)
 p.money.copper:GetScript("OnTextChanged")(p.money.copper)
 same(p.competition,nil,"deferred native text events cannot resurrect hidden competition")

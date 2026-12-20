@@ -1615,3 +1615,13 @@ m('market.opportunity.timer-token', 'TwichUI_Workshop/OpportunityEngine.lua',
 m('market.opportunity.demand-lease', 'TwichUI_Workshop/Pricing.lua',
   'while waits and waits.preparing and not failure do', 'while false do',
   'a decoder handoff advances before complete bucket demand is reserved', ['test_workshop_opportunity_ui.lua'])
+
+# The live fee quote: per-sale rounding and authoritative native deposit facts.
+m("market.economics.aggregate-commission", "TwichUI_Workshop/Fees.lua",
+  "local expected=numerator and FractionFloor(per,numerator,100)*count",
+  "local expected=numerator and FractionFloor(total,numerator,100)",
+  "separate sales are incorrectly combined before commission is rounded", ["test_auction_economics.lua"])
+m("market.economics.native-deposit-overwritten", "TwichUI_Workshop/Fees.lua",
+  'out.depositDue=paid;out.depositSource="native-quote"',
+  'out.depositDue=model or paid;out.depositSource="native-quote"',
+  "a measured policy estimate replaces the actual native deposit quote", ["test_auction_economics.lua"])

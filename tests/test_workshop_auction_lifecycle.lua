@@ -46,7 +46,7 @@ A.Hide();assert(root.resize:GetScript("OnUpdate")==nil)
 -- An interrupted shell build cannot be reused or create another partial root.
 local c2=dofile(TESTS.."auction_mock.lua")
 local B=c2.TwichUI.Workshop.AuctionUI
-c2.TwichUI.FrameLook.Shell=function() error("fixture shell failure") end
+c2.TwichUI.QuietForged.Window=function() error("fixture shell failure") end
 assert(not pcall(B.Show));assert(B.Frame() and not B.Frame():IsShown())
 local made=#c2.testFrames
 local ok,why=B.Show();assert(ok==false and why=="INCOMPLETE")

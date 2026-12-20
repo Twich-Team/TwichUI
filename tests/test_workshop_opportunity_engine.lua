@@ -49,6 +49,8 @@ drain();assert(not engine.error);assert(engine.stats.crafts==128);assert(engine.
 local q=queries['cost:10:1'];assert(q==1,'shared material/quantity not memoized')
 local all,rows=engine.all,engine.rows;local calls=engine.stats.crafts
 engine:Request(args);assert(#events==0 and engine.all==all and engine.rows==rows and engine.stats.crafts==calls,'warm work was rebuilt')
+engine:RetryWaiting()
+assert(#events==0 and not engine.co,'regen without waiting recipes restarted the warm catalog')
 reference()
 local unaffected=engine.byId[1].est
 prices[10]=999;engine:ItemsChanged({[10]=true})
@@ -144,6 +146,19 @@ engine:Request({key='source-budget',recipes={big},estimator=E.New(ctx),now=NOW,v
 assert(engine.stats.worstBatch>=6 and #engine.all==0,'source validation escaped the elapsed batch budget')
 drain();assert(depth==0 and engine.completed==1)
 assert(scopes['workshop.opportunityCallback']and scopes['workshop.opportunitySource'],'whole callback/source costs were hidden')
+engine:Cancel(true)
+-- A recipe with two asynchronous dependencies must wait for both; the
+-- first completion invalidates the memo without repeating the recipe.
+local pending={ [501]=true, [502]=true }
+local awaiting={id=901,name='Two references',outItem=503,outMin=1,outMax=1,mats={{item=501,qty=1},{item=502,qty=1}}}
+engine:Request({key='partial-dependencies',recipes={awaiting},estimator=E.New(ctx),now=NOW,
+    ready=function(item)return not pending[item]end});drain()
+assert(engine.waiting==1)
+local calculated=engine.stats.calculated
+pending[501]=nil;engine:ItemsChanged({[501]=true});drain()
+assert(engine.waiting==1 and engine.stats.calculated==calculated,'first completion needlessly recalculated a still waiting recipe')
+pending[502]=nil;engine:ItemsChanged({[502]=true});drain()
+assert(engine.waiting==0 and engine.completed==1 and engine.stats.calculated==calculated+1,'final dependency did not release the waiting recipe')
 engine:Cancel(true)
 local excess={};for i=1,W.OpportunityEngine.MAX_RECIPES+1 do excess[i]=big end
 engine:Request({key='too-large',recipes=excess,now=NOW});assert(engine.error=='recipe_limit'and #engine.all==0 and not engine.co)

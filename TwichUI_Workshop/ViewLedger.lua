@@ -78,6 +78,7 @@ local function Panel(parent, title, art)
 end
 
 local function Dropdown(parent, width, choices, current, choose)
+    if R.QuietForged then return R.QuietForged.Dropdown(parent,width,choices,current,choose) end
     local menu, b
     b = R.ChronicleStyle.DropButton(parent, width, function()
         if menu then menu:Close(); menu = nil end
@@ -575,8 +576,9 @@ local function BuildTransactions()
     local amountHead = UI.Head(p, "Amount", 150, "RIGHT")
     amountHead:SetPoint("TOPRIGHT", p, "TOPRIGHT", -30, -32)
     V.txHeads[#V.txHeads + 1] = amountHead
-    local rule = UI.Rule(p, 0.45)
-    rule:SetPoint("TOPLEFT", 10, -48); rule:SetPoint("TOPRIGHT", -10, -48)
+    if R.QuietForged then UI.HeaderBand(p,28,20) else
+        local rule=UI.Rule(p,.45);rule:SetPoint("TOPLEFT",10,-48);rule:SetPoint("TOPRIGHT",-10,-48)
+    end
     for _, h in ipairs({ { "Item", 134, 30, "LEFT" }, { "Collected", 124, 168, "RIGHT" }, { "Verified cost", 124, 294, "RIGHT" } }) do
         local fs = UI.Head(p, h[1], h[2], h[4])
         fs:SetPoint("TOPLEFT", p, "TOPLEFT", h[3] + 6, -32)

@@ -1625,6 +1625,18 @@ local function Define()
     g = Group("general", "General", { page = "overview" })
     Switches(g, { "media", "quietLogin" })
     Scalar(g, { "ui" }, "reduceSettingsMotion", "bool", false, { scope = "account" })
+    do
+        local feedback = R.UIFeedback
+        if feedback then
+            Scalar(g, { "ui" }, feedback.ENABLED_KEY, "bool", true, { scope = "account" })
+            Scalar(g, { "ui" }, feedback.VOLUME_KEY, "enum", feedback.DEFAULT_VOLUME,
+                { scope = "account", values = ChoiceSet(feedback.VOLUME_CHOICES) })
+            local sounds = ChoiceSet(feedback.Choices())
+            for _, spec in ipairs(feedback.GROUPS) do
+                Scalar(g, { "ui" }, spec.key, "enum", spec.default, { scope = "account", values = sounds })
+            end
+        end
+    end
 
     g = Group("notifications", "Notifications", { page = "notifications" })
     Switches(g, { "arrival", "arrivalSubzones", "arrivalDungeons", "arrivalReducedMotion", "trainingNotice",

@@ -1,0 +1,91 @@
+{
+  "name": "TwichUI Forged Bookmark",
+  "version": "1.3",
+  "supplements": [
+    "TwichUI Design System v1.0",
+    "Component Refinement Textures v1.1",
+    "Design System Expansion v1.2"
+  ],
+  "status": "Offline format, alpha, silhouette and decoded pixel parity verified; native rendering pending.",
+  "runtimeBytes": 43116,
+  "textures": {
+    "Controls/list_marker_outline_16": {
+      "file": "Textures/Controls/list_marker_outline_16.tga",
+      "png": "PNG/Controls/list_marker_outline_16.png",
+      "width": 16,
+      "height": 16,
+      "format": "uncompressed 32-bit straight-alpha TGA (8-bit alpha, top-left)",
+      "alphaMin": 0,
+      "alphaMax": 252,
+      "centerAlpha": 2,
+      "sha256": "ff100c0e2b4624c4f6bd0c92ec627433ec692dd567ea04f3954078419dee53b6",
+      "bytes": 1042
+    },
+    "Controls/list_marker_outline_32": {
+      "file": "Textures/Controls/list_marker_outline_32.tga",
+      "png": "PNG/Controls/list_marker_outline_32.png",
+      "width": 32,
+      "height": 32,
+      "format": "uncompressed 32-bit straight-alpha TGA (8-bit alpha, top-left)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "centerAlpha": 0,
+      "sha256": "858d2dbce8b3afcb82a4b35de6a51e8ca34b7e875c9a0fadbaa0b68b57d70c1f",
+      "bytes": 4114
+    },
+    "Controls/list_marker_outline_64": {
+      "file": "Textures/Controls/list_marker_outline_64.tga",
+      "png": "PNG/Controls/list_marker_outline_64.png",
+      "width": 64,
+      "height": 64,
+      "format": "uncompressed 32-bit straight-alpha TGA (8-bit alpha, top-left)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "centerAlpha": 0,
+      "sha256": "e32f6449ac12b320d4dda0c9e257bf65bcd29ded3285a563817a272a4c8feaf8",
+      "bytes": 16402
+    },
+    "Controls/list_marker_filled_16": {
+      "file": "Textures/Controls/list_marker_filled_16.tga",
+      "png": "PNG/Controls/list_marker_filled_16.png",
+      "width": 16,
+      "height": 16,
+      "format": "uncompressed 32-bit straight-alpha TGA (8-bit alpha, top-left)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "centerAlpha": 253,
+      "sha256": "7d4bea8d5c73f4e70ff12bca14e54e4a5a9528ef73cdda61a6862ffa38fefe26",
+      "bytes": 1042
+    },
+    "Controls/list_marker_filled_32": {
+      "file": "Textures/Controls/list_marker_filled_32.tga",
+      "png": "PNG/Controls/list_marker_filled_32.png",
+      "width": 32,
+      "height": 32,
+      "format": "uncompressed 32-bit straight-alpha TGA (8-bit alpha, top-left)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "centerAlpha": 253,
+      "sha256": "45d7f92c26f637ed4585dce4fed6a0558e3a18a32654763ce41e851127d7397a",
+      "bytes": 4114
+    },
+    "Controls/list_marker_filled_64": {
+      "file": "Textures/Controls/list_marker_filled_64.tga",
+      "png": "PNG/Controls/list_marker_filled_64.png",
+      "width": 64,
+      "height": 64,
+      "format": "uncompressed 32-bit straight-alpha TGA (8-bit alpha, top-left)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "centerAlpha": 252,
+      "sha256": "3bcd9689de6b32df549c034d17b48c6821c2f175bae500eda0e73e0150527315",
+      "bytes": 16402
+    }
+  },
+  "membership": {
+    "notListed": "Controls/list_marker_outline_{16,32,64}",
+    "inList": "Controls/list_marker_filled_{16,32,64}"
+  },
+  "interaction": "Use shared hover/focus/pressed/disabled states independently of membership.",
+  "sourceSelection": "Choose size based on effective physical pixel extent; 16 compact, 32 ordinary, 64 large. Use square aspect ratio."
+}

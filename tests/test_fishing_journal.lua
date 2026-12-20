@@ -22,6 +22,37 @@ end
 
 local function Fresh()
   local c, W = FishingClient({ names = NAMES })
+  -- Load the production adapters before the load-on-demand Journal. Add only
+  -- the native slider methods and texture tiling the existing UI mock lacks.
+  local create = c.CreateFrame
+  c.CreateFrame = function(kind, name, parent, template)
+    local f = create(kind, name, parent, template)
+    if not f.CreateTexture then return f end
+    local texture = f.CreateTexture
+    function f:CreateTexture(...)
+      local t = texture(self, ...)
+      function t:SetHorizTile() end
+      function t:SetVertTile() end
+      return t
+    end
+    function f:IsEnabled() return self.enabled ~= false end
+    function f:SetEnabled(on) self.enabled = on end
+    if kind == "Slider" then
+      function f:SetOrientation() end
+      function f:SetValueStep() end
+      function f:SetThumbTexture(thumb) self.thumb = thumb end
+      function f:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
+      function f:SetValue(value)
+        self.value = math.max(self.min or 0, math.min(self.max or value, value))
+        if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, self.value) end
+      end
+      function f:GetValue() return self.value end
+    end
+    return f
+  end
+  for _, file in ipairs({ "chronicle/Style.lua", "Look.lua", "design/Tokens.lua", "design/Theme.lua", "design/Components.lua", "design/Production.lua" }) do
+    local chunk = assert(loadfile(ROOT .. file)); setfenv(chunk, c); chunk("!!!TwichUI", {})
+  end
   local faults = {}
   c.geterrorhandler = function() return function(e) faults[#faults + 1] = tostring(e) end end
   W.faults = faults
@@ -190,6 +221,8 @@ do
   Check(text:find("Raw Mithril Head Trout", 1, true) and text:find("×40", 1, true), "favourite catches with names and counts")
   -- a recent session opens on the Sessions page
   local pg = UI.Frame()
+  Check(pg.quietForgedWindow ~= nil and pg.panel.quietForgedSurface ~= nil, "Journal owns the production window and well")
+  Check(pg.close.designClose == true, "Journal uses the shared close control")
   UI.Select("sessions", 2)
   Check(UI.Page() == "sessions" and UI.State.session == 2, "Select goes to Sessions with that session chosen")
   text = AllText()
@@ -297,6 +330,15 @@ do
     if fr.kind == "Frame" and fr.scripts.OnMouseWheel and fr:GetHeight() == 7 * 50 then list = fr end
   end
   Check(list ~= nil, "the session list takes the mouse wheel")
+  local rail
+  for _, widget in ipairs(W.UI.frames) do
+    if widget.kind == "Slider" and widget:GetParent() == list then rail = widget end
+  end
+  Check(rail and rail.SetMetrics and rail:IsShown(), "a long session history uses the shared scrollbar")
+  if rail then
+    rail:SetValue(20)
+    Check(rail:GetValue() == 20, "native rail movement updates the pooled session list")
+  end
   for _ = 1, 700 do list.scripts.OnMouseWheel(list, -1) end
   local sd = J.Sessions()
   Check(#sd.rows == 500, "all 500 kept sessions are listed")
@@ -305,6 +347,28 @@ do
   local t1 = os.clock()
   for _ = 1, 20 do J.Overview(); J.Collection(); J.Locations(); J.Treasures() end
   Check(os.clock() - t1 < 1.5, "repeated answers come from the cache")
+end
+
+-- The lifetime economy adds two longer labels to a six-cell metric strip.
+-- Both must keep two full lines available in the fixed artwork bounds.
+do
+  local c, W, F, UI, J = Fresh()
+  Seed(F, { totals = { species = { [FISH1] = { q = 1, c = 1 } }, casts = 1, catches = 1, items = 1, sessions = 1 } })
+  local overview = J.Overview
+  J.Overview = function()
+    local model = overview()
+    model.extra = { { glyph = "mark", value = "1", label = "Known subtotal *" }, { glyph = "glyph-time", value = "2", label = "Estimated / hour" } }
+    return model
+  end
+  UI.Open("overview")
+  local seen = 0
+  for _, region in ipairs(W.UI.regions) do
+    if region.text == "Known subtotal *" or region.text == "Estimated / hour" then
+      seen = seen + 1
+      Check(region.wrap and region:GetHeight() >= 2 * region.size, "metric label has room for two lines: " .. region.text)
+    end
+  end
+  Check(seen == 2, "both long metric labels are rendered")
 end
 
 ---------------------------------------------------------------------------

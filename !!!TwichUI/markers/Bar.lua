@@ -223,9 +223,14 @@ local function NewButton(bar, id)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b.icon:SetTexture(id == 0 and REMOVE_ICON or M.Texture("target", id))
-    local hot = b:CreateTexture(nil, "HIGHLIGHT")
-    hot:SetAllPoints()
-    hot:SetColorTexture(1, 1, 1, 0.16)
+    local hot = R.GameplayLook and R.GameplayLook.Highlight(b, "HIGHLIGHT")
+    if hot then
+        hot:SetAlpha(0.38)
+    else
+        hot = b:CreateTexture(nil, "HIGHLIGHT")
+        hot:SetAllPoints()
+        hot:SetColorTexture(1, 1, 1, 0.16)
+    end
     -- the marker your target wears now: a thin ring (a color and a shape, so it isn't color alone)
     local c = R.Look.pal.tealHi
     b.ring = R.Look.Shade(b, { c, 1 }, { c, 1 }, { c, 1 }, { c, 1 }, 0, "OVERLAY")

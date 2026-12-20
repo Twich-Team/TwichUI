@@ -62,12 +62,14 @@ same(S.picks[20],"auction");same(row(20).source,"auction","shared source decisio
 for _,r in ipairs(p.list.rows) do if r.data and r.data.row.item==20 then Press.Must(r);break end end
 local target=p.detail.data.row.item
 local queue,picks=digest(W.Queue.Entries()),digest(S.picks)
-Press.Must(p.detail.market);settle()
-same(A.Mode(),"market");same(A.Page("market").selected,target,"Shopping preserves material identity")
-same(digest(W.Queue.Entries()),queue,"Market inspection leaves crafting queue unchanged")
-same(digest(S.picks),picks,"Market inspection leaves acquisition decisions unchanged")
-A.Go("shopping");settle()
+same(p.detail.market,nil,"separate Market-history destination removed")
+same(p.detail.chart~=nil,true,"contextual observed history remains inline")
+same(p.detail:IsShown(),true,"populated requirement retains its workflow")
+same(p.detail.browse:GetWidth()>=p.detail.browse:PreferredWidth(80),true,"ordinary footer label has measured room")
+same(p.detail.choices.auction:GetWidth()>=p.detail.choices.auction:PreferredWidth(120),true,"Auction House choice is legible")
 Press.Must(p.detail.browse);settle()
+same(digest(W.Queue.Entries()),queue,"Browse inspection leaves crafting queue unchanged")
+same(digest(S.picks),picks,"Browse inspection leaves acquisition decisions unchanged")
 same(A.Mode(),"browse");same(A.Page("browse").forceItem,target)
 same(W.Strategy.ListenerCount(),1,"Shopping observer released; Browse owns one visible source observer")
 same(W.Storage.ListenerCount(),0)
@@ -107,7 +109,20 @@ A.Render();same(p.status:GetText():find("Basic",1,true)~=nil,true);same(p.curren
 S.ShoppingPlan=function()return {rows={},unknownBags=1,totals={}},ctx,"ready"end
 A.Render();same(p.detail.name:GetText(),"Requirements unavailable","unknown empty list never says fulfilled")
 same(p.list.empty:GetText():find("cannot be counted",1,true)~=nil,true)
+same(p.detail:IsShown(),false,"unavailable item details are hidden")
+same(p.tableCard:IsShown(),false,"empty requirements do not retain dead columns/footer")
+same(p.emptyUnavailable:IsShown(),true,"missing data has an accurate shared state")
+same(p.emptyPositive:IsShown(),false,"missing data is not presented as success")
+local clean={};for k,v in pairs(ctx) do clean[k]=v end;clean.summary={unknown=0};clean.stale=false
+S.ShoppingPlan=function()return {rows={},unknownBags=0,totals={cash=0}},clean,"ready"end
+A.Render()
+same(p.emptyPositive:IsShown(),true,"known fulfilled plan has one positive shared state")
+same(p.emptyPositive.title:GetText(),"No missing materials")
+same(p.detail:IsShown(),false,"fulfilled plan hides acquisition/advisor/history controls")
+same(p.detail.buy:IsVisible(),false,"primary purchase action cannot escape the hidden inspector")
+same(p.emptyUnavailable:IsShown(),false)
 S.ShoppingPlan=real
+A.Render()
 -- Group/filter projection never edits quantities or totals.
 local input={rows={{item=20,need=9,have=2,qty=7,kind="buy",source="auction",cash=70},{item=50,need=4,have=nil,qty=4,kind="collect",where="bank"}},totals={cash=70,low=70,high=70,priced=1,missing=0,makes=0}}
 local v=P.Rows(input,{}, {source="collect",group="purpose"})

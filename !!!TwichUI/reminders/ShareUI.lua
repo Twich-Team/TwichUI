@@ -7,6 +7,7 @@
 local R = TwichUI
 local RM = R.Reminders
 local RS = R.ReminderShare
+local Q, C = R.QuietForged, R.DesignComponents
 
 local UI = {}
 R.ReminderShareUI = UI
@@ -94,7 +95,8 @@ local function Build()
     card:SetPoint("TOP", 0, -200)
     card:SetFrameStrata("DIALOG")
     card:SetClampedToScreen(true)
-    if L and L.Surface and L.pal then
+    if Q then Q.Panel(card)
+    elseif L and L.Surface and L.pal then
         L.Surface(card, L.pal.band, 0.97, L.pal.bronze, 0.85)
         if L.Recess then L.Recess(card, 0.6) end
     end
@@ -120,15 +122,17 @@ local function Row(i)
     local L = R.Look
     local row = {}
     row.text = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    if Q then Q.Font(row.text, "supporting", 14) end
     row.text:SetJustifyH("LEFT")
     row.text:SetWordWrap(false)
     row.bar = CreateFrame("StatusBar", nil, card, "BackdropTemplate")
     row.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
+    if Q then row.bar:SetStatusBarTexture(R.DesignTheme.Asset("Gameplay/status_fill_neutral")) end
     row.bar:SetMinMaxValues(0, 1)
     row.bar:SetHeight(6)
-    local c = L and L.pal and L.pal.teal or { 0.8, 0.65, 0.36 }
+    local c = Q and { 1, 1, 1 } or L and L.pal and L.pal.teal or { 0.8, 0.65, 0.36 }
     row.bar:SetStatusBarColor(c[1], c[2], c[3])
-    if L and L.Well then L.Well(row.bar, 1) end
+    if Q then Q.Panel(row.bar, "well") elseif L and L.Well then L.Well(row.bar, 1) end
     card.rows[i] = row
     return row
 end
@@ -186,13 +190,23 @@ local function BuildPicker()
     picker:SetToplevel(true)
     picker:SetClampedToScreen(true)
     picker:EnableMouse(true)
-    picker.shell = F.Shell(picker, { below = true })
-    picker.shell:Header(34)
-    if R.CraftLook then R.CraftLook.Window(picker, picker.shell, { header = 34 }) end   -- the crafted settings family (CraftLook.lua)
-    F.Close(picker, function() picker:Hide() end):SetPoint("TOPRIGHT", -14, -12)
+    local function Button(label, width, primary, click)
+        if Q then return C.Button(Q.Context(picker), picker, label, width, primary and "primary" or "secondary", click, 26) end
+        return F.Button(picker, label, width, primary and "primary" or "secondary", click)
+    end
+    if Q then
+        Q.Window(picker)
+        Button("×", 28, false, function() picker:Hide() end):SetPoint("TOPRIGHT", -14, -12)
+    else
+        picker.shell = F.Shell(picker, { below = true })
+        picker.shell:Header(34)
+        if R.CraftLook then R.CraftLook.Window(picker, picker.shell, { header = 34 }) end
+        F.Close(picker, function() picker:Hide() end):SetPoint("TOPRIGHT", -14, -12)
+    end
     tinsert(UISpecialFrames, "TwichUIReminderSharePicker")
     local function Text(font, x, y, width)
         local t = picker:CreateFontString(nil, "OVERLAY", font)
+        if Q then Q.Font(t, font == "GameFontNormalLarge" and "windowTitle" or "body", font == "GameFontNormalLarge" and 23 or 15) end
         t:SetPoint("TOPLEFT", x, y)
         t:SetWidth(width)
         t:SetJustifyH("LEFT")
@@ -202,7 +216,7 @@ local function BuildPicker()
     picker.name = Text("GameFontHighlight", 20, -58, 420)
     Text("GameFontHighlightSmall", 20, -88, 420):SetText("Each player is asked first. The reminder arrives turned off, ready to view and enable in Reminders.")
     Text("GameFontNormal", 20, -130, 420):SetText("Player name")
-    picker.player = R.Look.EditBox(picker, 280, 26)
+    picker.player = Q and C.Input(Q.Context(picker), picker, 280, "") or R.Look.EditBox(picker, 280, 26)
     picker.player:SetPoint("TOPLEFT", 20, -150)
     picker.player:SetAutoFocus(false)
     local function Go(who)
@@ -211,11 +225,11 @@ local function BuildPicker()
         say(text, ok and "ok" or "warn")
         if ok then picker:Hide() else picker.status:SetText(text) end
     end
-    picker.send = F.Button(picker, "Share", 116, "primary", function() Go(picker.player:GetText()) end)
+    picker.send = Button("Share", 116, true, function() Go(picker.player:GetText()) end)
     picker.send:SetPoint("TOPLEFT", 314, -150)
-    picker.group = F.Button(picker, "My group", 196, "secondary", function() Go(RS.GROUP) end)
+    picker.group = Button("My group", 196, false, function() Go(RS.GROUP) end)
     picker.group:SetPoint("TOPLEFT", 20, -194)
-    picker.guild = F.Button(picker, "My guild", 196, "secondary", function() Go(RS.GUILD) end)
+    picker.guild = Button("My guild", 196, false, function() Go(RS.GUILD) end)
     picker.guild:SetPoint("TOPRIGHT", -20, -194)
     picker.status = Text("GameFontHighlightSmall", 20, -234, 420)
     picker.player:SetScript("OnEnterPressed", function() Go(picker.player:GetText()) end)

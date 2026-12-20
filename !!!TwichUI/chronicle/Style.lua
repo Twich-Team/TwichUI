@@ -184,6 +184,11 @@ end
 
 -- Title band across the top of the frame, with a bronze underline.
 function S.Header(f, height, pal)
+    if R.LegacyDesign and not pal then
+        local surface = R.DesignComponents.HeaderSurface(R.QuietForged.Context(f), f, 4, height, 4)
+        f.twichHeader = { band = surface.band, line = surface.rule, lit = surface.rule, shadow = surface.rule }
+        return
+    end
     pal = pal or DEFAULT
     local band = Solid(f, "BACKGROUND", pal.band, pal.bandAlpha)
     band:SetPoint("TOPLEFT", 4, -4)
@@ -223,6 +228,7 @@ end
 
 -- Recessed well for the entry list.
 function S.Well(box, w, h, pal)
+    if R.LegacyDesign and not pal then R.LegacyDesign.PanelFace(box, "well"); return end
     pal = pal or DEFAULT
     box:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
     box:SetBackdropColor(pal.well[1], pal.well[2], pal.well[3], pal.wellAlpha)
@@ -250,6 +256,10 @@ end
 -- arrow buttons. Scrolling and the template's enable/disable logic are untouched.
 -- Returns a function that paints it again from the palette (nil if there is no bar to restyle).
 function S.ScrollBar(scroll, pal)
+    if R.LegacyDesign and not pal then
+        R.LegacyDesign.ScrollRail(scroll)
+        return function() end
+    end
     pal = pal or DEFAULT
     local bar = scroll and scroll.ScrollBar
     if type(bar) ~= "table" then return end
@@ -312,6 +322,7 @@ end
 -- kind: "primary" (warm bronze fill) or "secondary" (quiet outline).
 -- b:Repaint() draws it again from the palette (after the palette's colours changed).
 function S.Button(parent, label, w, kind, onClick, pal)
+    if R.LegacyDesign and not pal then return R.LegacyDesign.Button(parent, label, w, kind, onClick) end
     pal = pal or DEFAULT
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(w, 24)
@@ -367,6 +378,7 @@ end
 
 -- Small bronze close box, quieter than the stock red-X button.
 function S.Close(parent, onClick, pal)
+    if R.LegacyDesign and not pal then return R.LegacyDesign.Button(parent, "×", 20, "secondary", onClick, 20) end
     pal = pal or DEFAULT
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(20, 20)
@@ -473,6 +485,7 @@ function S.DropButton(parent, w, onClick, pal)
         px:SetPoint("CENTER", b, "RIGHT", -12, 2 - row)
         pixels[row] = px
     end
+    b.chronicleArrow = pixels
     local paint = b.Repaint
     function b:Repaint() paint(); PaintAll(pixels, pal.gold, 0.95) end
     return b
@@ -480,6 +493,7 @@ end
 
 -- Two-state button for a choice between modes; SetOn(true) gives it the bronze fill.
 function S.Toggle(parent, label, w, onClick, pal)
+    if R.LegacyDesign and not pal then return R.LegacyDesign.Toggle(parent, label, w, onClick) end
     pal = pal or DEFAULT
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(w, 22)

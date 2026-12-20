@@ -23,6 +23,10 @@ local actions = {}
 ---------------------------------------------------------------------------
 -- The painted hover of a card (the settings window's material hover: a faint warm selection face and the hover rim)
 local function CardHover(frame)
+    if R.QuietForged then
+        local skin=R.QuietForged.Row(frame,{managed=true})
+        return function() skin:SetHot(true) end,function() skin:SetHot(false) end
+    end
     local CL = UI.CL
     local hot = CL.Sheet(frame, "selection-hot", { layer = "BACKGROUND", sub = 2, corner = 10 })
     hot:SetAlpha(0.45)
@@ -381,7 +385,7 @@ local function RenderProfessions()
     c.more:SetText(#rows > shown and ("and %d more"):format(#rows - shown) or "")
 end
 
-local function RenderActivity(market, info)
+local function RenderActivity(market, info, server)
     local list = S.Activity(3)
     local sawScan = false
     for _, a in ipairs(list) do if a.scan then sawScan = true end end
@@ -391,9 +395,12 @@ local function RenderActivity(market, info)
         local text = (info and info.complete) and ("Auction house scan completed (%s items)"):format(UI.Num(items or 0))
             or ("Auction house scan saved, not complete (%s items)"):format(UI.Num(items or 0))
         list[#list + 1] = { at = market.at, text = text, tone = (info and info.complete) and "done" or "current" }
-        table.sort(list, function(a, b) return (a.at or 0) > (b.at or 0) end)
-        while #list > 3 do list[#list] = nil end
     end
+    if server and server.at then
+        list[#list+1]={at=server.at,text=("Server market observation (%s variant references)"):format(UI.Num(server.n or 0)),tone="current"}
+    end
+    table.sort(list, function(a,b) return (a.at or 0)>(b.at or 0) end)
+    while #list>3 do list[#list]=nil end
     for i, line in ipairs(page.activity) do
         local a = list[i]
         if a then
@@ -425,10 +432,12 @@ local function Render()
         SetStat(cards.market, UI.Num(info and info.items or 0), (src.reference and "server variant references" or Plural(info and info.items or 0, "item priced", "items priced")),
             (info and (info.scans or 0) > 0) and ("%d %s of history"):format(info.scans, Plural(info.scans, "day", "days")) or nil)
     else
-        SetStat(cards.market, "\226\128\148", "no prices yet", nil)
+        SetStat(cards.market, "\226\128\148", "no market prices yet", nil)
     end
     if SC.Busy() then
         mf[1] = { ("Scanning: %d%%"):format(math.floor((SC.Progress() or 0) * 100 + 0.5)), "current", "bronzeText" }
+    elseif market and src.reference then
+        mf[1]={"Server observation · "..(age and PR.AgeText(age) or "unknown age"), "current", "text"}
     elseif market then
         local when = age and PR.AgeText(age) or "at an unknown time"
         local old = age and age > PR.OLD_AFTER
@@ -443,6 +452,7 @@ local function Render()
     end
     -- the market's name is not repeated here (the footer chip's tooltip and this card's tooltip hold it); what the scan covered is the fact
     if not market then mf[2] = { "Scan at the auction house", nil, "textDim" }
+    elseif src.reference then mf[2]={"Reference estimates; local scans may supplement",nil,"textDim"}
     elseif market.scope ~= "full" then mf[2] = { "Recipe items only (an older scan)", nil, "textDim" }
     elseif info and info.complete then mf[2] = { "Covers every listed item", nil, "textDim" }
     else mf[2] = { "Some listings may be missing", nil, "bronzeText" } end
@@ -452,7 +462,7 @@ local function Render()
     local of, s = {}, v.summary
     -- the best that isn't Low confidence: one listing on an emptied market can't headline (Opportunities.Best)
     local best, lowBest
-    if market then
+    if market and not v.calculating then
         if Op.Best then best, lowBest = Op.Best(v.all) else best = Op.Select(v.all, Op.DEFAULTS)[1] end
     end
     if s.total == 0 then
@@ -462,6 +472,10 @@ local function Render()
         SetStat(cards.opps, UI.Num(s.total), Plural(s.total, "known recipe", "known recipes"), nil)
         of[1] = { "Not priced yet", "current", "bronzeText" }
         of[2] = { "Profits appear after a price scan", nil, "textDim" }
+    elseif v.calculating then
+        SetStat(cards.opps, UI.Num(s.profitable), "profitable so far", ("%s of %s settled"):format(UI.Num(v.progress.settled), UI.Num(s.total)))
+        of[1] = { "Calculating prices", "current", "bronzeText" }
+        of[2] = { "Ranking provisional", nil, "textDim" }
     else
         SetStat(cards.opps, UI.Num(s.profitable), Plural(s.profitable, "profitable craft", "profitable crafts"),
             ("of %s priced"):format(UI.Num(s.priced)))
@@ -482,7 +496,8 @@ local function Render()
     SetFacts(cards.plan, PlanFacts(sum, queue))
 
     RenderProfessions()
-    RenderActivity(market, info)
+    local localMarket=src.reference and market.localMarket or (not src.reference and market or nil)
+    RenderActivity(localMarket,localMarket and MK.Info({market=localMarket}) or nil,src.reference and market or nil)
     actions.scan.text:SetText(SC.Busy() and "Scanning..." or "Scan prices")
     actions.scan:SetEnabled(not SC.Busy())
 end

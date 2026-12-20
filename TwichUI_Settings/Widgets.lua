@@ -155,6 +155,7 @@ end
 -- A button may set .menuWidth (its list's width, when wider than itself) and .menuAlignRight (the list hangs from its right edge).
 ---------------------------------------------------------------------------
 local menu   -- the one open list
+local sharedMenu, sharedOwner
 local MENU_ROWS, MENU_ROW_H = 12, 20
 
 local function BuildMenu()
@@ -273,10 +274,13 @@ function Wg.PaintMenu()
     end
 end
 
-function Wg.MenuShown() return menu ~= nil and menu:IsShown() end
+function Wg.MenuShown()
+    return sharedMenu and sharedMenu:IsMenuOpen() or menu ~= nil and menu:IsShown()
+end
 
-function Wg.CloseMenu()
-    if menu and menu:IsShown() then menu:Hide() end
+function Wg.CloseMenu(owner)
+    if sharedMenu and (not owner or owner == sharedOwner) then sharedMenu:CloseMenu() end
+    if menu and menu:IsShown() and (not owner or owner == menu.owner) then menu:Hide() end
 end
 
 -- Native region extents already include ancestor scrolling, in the owner's
@@ -288,12 +292,41 @@ function Wg.VisibleRect(owner)
 end
 
 local function OpenMenu(owner)
+    if R.QuietForged and R.DesignComponents then
+        if sharedMenu and sharedOwner == owner and sharedMenu:IsMenuOpen() then Wg.CloseMenu(); return end
+        Wg.CloseMenu()
+        sharedOwner = owner
+        if not sharedMenu then
+            local C, Q = R.DesignComponents, R.QuietForged
+            local function Choices()
+                local entries = {}
+                for i, entry in ipairs(sharedOwner.choices and sharedOwner.choices() or {}) do
+                    if entry.label ~= nil then entries[i] = entry
+                    else entries[i] = { value = entry[1], label = entry[2], tooltip = entry[3], font = entry[4] } end
+                end
+                return entries
+            end
+            sharedMenu = C.Dropdown(Q.Context(UIParent), UIParent, 160, Choices, owner.value, function(value)
+                if sharedOwner and sharedOwner.onPick then sharedOwner.onPick(value) end
+            end, { popupName = "TwichUISettingsMenu", maxRows = MENU_ROWS, maxEntries = math.huge,
+                current = function() return sharedOwner and sharedOwner.value end })
+            sharedMenu:Hide()
+        end
+        local width = math.max(owner.menuWidth or owner:GetWidth(), owner.compactMenu and 112 or 160)
+        sharedMenu:SetWidth(owner:GetWidth())
+        sharedMenu:SetMenuAnchor(owner, width, owner.menuAlignRight)
+        sharedMenu:OpenMenu()
+        return
+    end
     if not menu then BuildMenu() end
     if menu:IsShown() and menu.owner == owner then Wg.CloseMenu() return end
     local choices = owner.choices and owner.choices() or {}
     menu.owner, menu.choices, menu.current, menu.offset = owner, choices, owner.value, 0
     local M = R.SettingsMaterial
-    if M then M.MenuStyle(menu, owner.twichReminderMaterial == true) end
+    if M then
+        if M.ReminderMenuStyle then M.ReminderMenuStyle(menu, owner.quietForgedReminderMenu == true) end
+        if not owner.quietForgedReminderMenu then M.MenuStyle(menu, owner.twichReminderMaterial == true) end
+    end
     for _, row in ipairs(menu.rows) do row.baseFont = { row.text:GetFont() } end
     for i, choice in ipairs(choices) do
         if choice.value == owner.value then
@@ -332,6 +365,8 @@ local function OpenMenu(owner)
     menu:Raise()
 end
 
+Wg.OpenMenu = OpenMenu
+
 -- An action popup uses the same owner-scale, clamp and lifecycle as value menus.
 function Wg.ContextMenu(owner, choices, onPick)
     owner.choices = function() return choices end
@@ -341,15 +376,26 @@ end
 
 function Wg.Dropdown(parent, w, onPick, compact)
     local function Open(self) self:OpenMenu() end
-    local b = compact and S.Button(parent, "···", w, "secondary", Open, fieldPal)
-        or S.DropButton(parent, w, Open, fieldPal)
+    local b
+    if R.LegacyDesign then
+        b = R.LegacyDesign.Button(parent, compact and "···" or "", w, compact and "secondary" or "dropdown", Open, 22)
+        if not compact then
+            b.text:ClearAllPoints()
+            b.text:SetPoint("LEFT", 7, 0); b.text:SetPoint("RIGHT", -24, 0); b.text:SetJustifyH("LEFT")
+            local icon = R.DesignComponents.Art(R.QuietForged.Context(parent), b, "Controls/dropdown_chevron", "OVERLAY")
+            icon:SetSize(14, 10); icon:SetPoint("RIGHT", -6, 0)
+        end
+    else
+        b = compact and S.Button(parent, "···", w, "secondary", Open, fieldPal)
+            or S.DropButton(parent, w, Open, fieldPal)
+        Wg.Recess(b, 0.9)
+        local hover = Wg.Hover(b, pal.text, 0.05)
+        b:HookScript("OnEnter", function() if b.twichReminderMaterial then hover:Set(0) end end)
+    end
     b.onPick = onPick
     b.compactMenu = compact and true or false
     b.active = true
     function b:OpenMenu() if self.active ~= false then OpenMenu(self) end end
-    Wg.Recess(b, 0.9)   -- it shows a value, like a field; only its arrowhead says it opens a list
-    local hover = Wg.Hover(b, pal.text, 0.05)
-    b:HookScript("OnEnter", function() if b.twichReminderMaterial then hover:Set(0) end end)
     -- the list of choices, or a function that returns it (the sample preview's picker hands over the list itself)
     function b:SetChoices(fn)
         if type(fn) == "table" then
@@ -365,7 +411,7 @@ function Wg.Dropdown(parent, w, onPick, compact)
     function b:SetActive(on)
         self.active = on and true or false
         self:SetEnabled(self.active)
-        if not self.active and menu and menu.owner == self then Wg.CloseMenu() end
+        if not self.active then Wg.CloseMenu(self) end
     end
     b:SetMotionScriptsWhileDisabled(true)
     return b

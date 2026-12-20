@@ -77,8 +77,14 @@ end
 local function Cell(self, i)
     local c = self.cells[i]
     if c then return c end
-    c = { slot = self.frame:CreateTexture(nil, "ARTWORK", nil, -1), fill = self.frame:CreateTexture(nil, "ARTWORK", nil, 0) }
-    c.slot:SetColorTexture(0, 0, 0, 0.35)
+    local slot = R.GameplayLook and R.GameplayLook.Art(self.frame, "Gameplay/status_track_center", "ARTWORK", -1)
+    if slot then
+        slot:SetVertexColor(0.52, 0.52, 0.52, 0.48)
+    else
+        slot = self.frame:CreateTexture(nil, "ARTWORK", nil, -1)
+        slot:SetColorTexture(0, 0, 0, 0.35)
+    end
+    c = { slot = slot, fill = self.frame:CreateTexture(nil, "ARTWORK", nil, 0) }
     self.cells[i] = c
     return c
 end

@@ -34,12 +34,11 @@ local function Settle(p,pressure)
 end
 for _,mode in ipairs({"browse","market"}) do
     A.Show();A.Go(mode)
-    local p=A.Page(mode)
-    if mode=="market" then A.Market.Filter("marketKey",m.key) end
+    local p=A.Page(mode=="market" and "browse" or mode)
+    if mode=="market" then same(A.Mode(),"browse","legacy Market route shares Browse lifecycle") end
     local starts=D.Stats().starts
     local job=p.job
-    if mode=="browse" then A.Browse.Search("Item");A.Browse.Search("")
-    else A.Market.Search("Item");A.Market.Search("") end
+    A.Browse.Search("Item");A.Browse.Search("")
     same(p.job,job,"filters during discovery retain the catalog job")
     Settle(p,true)
     same(D.Stats().starts,starts,"filtering does not rediscover identities")
@@ -47,7 +46,7 @@ for _,mode in ipairs({"browse","market"}) do
     local token,rows=p.token,p.rows
     p.list.scroll:SetVerticalScroll(p.list.rowH*100+17);p.list:Layout()
     local top=p.rows[101].item
-    A[mode=="browse" and "Browse" or "Market"].Select(p.rows[500].item)
+    A.Browse.Select(p.rows[500].item)
     local selected=p.selected
     local paints=D.Stats().paints
     for i=1,100 do
@@ -69,7 +68,7 @@ for _,mode in ipairs({"browse","market"}) do
     late[top]="Renamed visible item";Events(p,top);A.Render();FlushTimers()
     same(p.list.rows[1].name:GetText(),"Renamed visible item","only the affected visible frame is refreshed")
     same(D.Stats().paints,presentations,"visible row patches also avoid list reconstruction")
-    local search=A[mode=="browse" and "Browse" or "Market"].Search
+    local search=A.Browse.Search
     search("Not Yet Known");Settle(p)
     same(#p.rows,0)
     late[11]="Not Yet Known";Events(p,11);A.Render();FlushTimers()
@@ -96,13 +95,13 @@ A.Hide();same(D.Stats().active,0)
 -- reach a visible terminal state, not leave the old loading label stranded.
 for _,mode in ipairs({"browse","market"}) do
     A.Show();A.Go(mode)
-    local p=A.Page(mode);Settle(p)
+    local p=A.Page(mode=="market" and "browse" or mode);Settle(p)
     p.dirty={[10]=true}
     local info,fault=W.AdvisorData.Info,c.TwichUI.Fault
     local faults=0
     W.AdvisorData.Info=function() error("completion metadata failure") end
     c.TwichUI.Fault=function() faults=faults+1 end
-    A[mode=="browse" and "Browse" or "Market"].Search("")
+    A.Browse.Search("")
     Settle(p)
     same(p.error,"failed","completion callback terminates visibly")
     same(p.job,nil);same(faults,1,"callback fault reported once")
@@ -117,4 +116,4 @@ local projection={catalog=catalog,rows={catalog[10],catalog[12]},dirty={[11]=tru
 late[11]="target"
 same(D.Patch(projection,{query="target"}),true)
 same(projection.rows[2].item,11,"late filtered row inserted in unit-price order")
-print("PASSED: Auction stability "..checks.." checks; 6000 items per page, sustained duplicate/late events")
+print("PASSED: Auction stability "..checks.." checks; 6000 items per current/legacy route, sustained duplicate/late events")

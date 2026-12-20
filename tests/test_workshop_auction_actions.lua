@@ -146,3 +146,88 @@ do
 end
 
 print("PASSED: integrated auction action controller "..count.." checks (synthetic, no real transactions)")
+
+-- Client restrictions stop the owned attempt; no retry or alternate protected path.
+do
+ local c,W,s=Setup();local T=W.AuctionActions;s.commodity=true
+ c.TwichUI.AuctionBuild.verified.buyCommodity=true
+ local arity
+ c.C_AuctionHouse.StartCommoditiesPurchase=function(...)
+  arity=select("#",...);T.Event("ADDON_ACTION_BLOCKED","TwichUI_Workshop","UNKNOWN()")
+ end
+ Check(T.RequestBuy({itemKey={itemID=10},unit=9500},2))
+ local review=T.Review();Check(review and T.Snapshot().timers==0,"review does not dispatch a quote")
+ Check(not T.Quote(review.id));Check(arity==2,"Forever documented quote signature")
+ Check(T.state=="blocked" and T.Snapshot().timers==0 and T.Snapshot().listeners==0,"blocked call clears pending lifecycle")
+ Check(not T.Capability("buyCommodity"),"blocked mode cannot be automatically retried")
+ Check(s.Count("ConfirmCommoditiesPurchase")==0,"a blocked quote never spends")
+end
+
+-- Restrictions can arrive after the synchronous native function has returned.
+do
+ local c,W,s=Setup();local T=W.AuctionActions;s.commodity=true
+ c.TwichUI.AuctionBuild.verified.buyCommodity=true
+ Check(T.RequestBuy({itemKey={itemID=10},unit=100},2))
+ local id=T.Review().id
+ T.ReadReady()
+ Check(s.Count("StartCommoditiesPurchase")==0,"read callback cannot quote automatically")
+ Check(T.Quote(id));Check(T.state=="quoting")
+ T.Event("ADDON_ACTION_FORBIDDEN","TwichUI_Workshop","UNKNOWN()")
+ Check(T.state=="blocked","delayed restriction fails closed")
+ Check(T.Snapshot().timers==0 and T.Snapshot().listeners==0 and T.Snapshot().pending==0,"delayed restriction releases lifecycle")
+ Check(not T.Capability("buyCommodity"),"restriction disables the mode for this session")
+ Check(not T.Quote(id));Check(s.Count("StartCommoditiesPurchase")==1,"no quote retry after restriction")
+ Check(s.Count("ConfirmCommoditiesPurchase")==0,"delayed blocked quote cannot spend")
+end
+
+-- A raw client exception may skip Send's normal return path. The existing
+-- bounded deadline must release ownership and retain an unknown outcome,
+-- whether the failing direct call was obtaining a quote or confirming it.
+for _,phase in ipairs({"quote","purchase"}) do
+ local c,W,s=Setup();local T=W.AuctionActions;s.commodity=true
+ c.TwichUI.AuctionBuild.verified.buyCommodity=true
+ local attempts=0
+ local name=phase=="quote" and "StartCommoditiesPurchase" or "ConfirmCommoditiesPurchase"
+ c.C_AuctionHouse[name]=function()
+  attempts=attempts+1;error("synthetic direct native "..phase.." failure")
+ end
+ Check(T.RequestBuy({itemKey={itemID=10},unit=100},2))
+ local id=T.Review().id
+ local returned
+ if phase=="quote" then returned=pcall(T.Quote,id)
+ else
+  s.syncQuote=true;Check(T.Quote(id));Check(T.state=="quoted")
+  returned=pcall(T.Confirm,id,T.Review())
+ end
+ Check(not returned,"synthetic direct exception reaches test caller")
+ Check(T.Snapshot().timers==1,"unreturned dispatch keeps a bounded cleanup deadline")
+ RunLongTimers(12)
+ Check(T.state=="unknown",phase.." exception cannot become retry permission")
+ Check(T.Snapshot().timers==0 and T.Snapshot().listeners==0 and T.Snapshot().pending==0,"exception cleanup releases lifecycle")
+ Check(not T.RequestBuy({itemKey={itemID=10},unit=100},2),"unknown outcome prevents another operation")
+ Check(not T.Confirm(id));Check(attempts==1,"no automatic native retry after exception")
+end
+
+-- An ordinary quote timeout also relinquishes listeners; only a new explicit
+-- click may request another quote for the retained review.
+do
+ local c,W,s=Setup();local T=W.AuctionActions;s.commodity=true
+ c.TwichUI.AuctionBuild.verified.buyCommodity=true
+ Check(T.RequestBuy({itemKey={itemID=10},unit=100},2));local id=T.Review().id
+ Check(T.Quote(id));RunLongTimers(12)
+ Check(T.state=="review" and T.Snapshot().timers==0 and T.Snapshot().listeners==0,"quote timeout releases owned work")
+ Check(s.Count("StartCommoditiesPurchase")==1 and s.Count("ConfirmCommoditiesPurchase")==0,"timeout sends neither retry nor purchase")
+ T.Cancel()
+end
+print("PASSED: protected commodity failure regressions; "..count.." total checks (synthetic only)")
+-- Success audio is evidence of native completion, never a quote or confirmation click.
+do
+ local c,W,s=Setup();local T=W.AuctionActions;s.commodity=true;s.syncQuote=true
+ c.TwichUI.AuctionBuild.verified.buyCommodity=true
+ local sounds={};c.TwichUI.UIFeedback={Play=function(event) sounds[#sounds+1]=event end}
+ Check(T.RequestBuy({itemKey={itemID=10},unit=100},3));Check(#sounds==0)
+ local id=T.Review().id;Check(T.Quote(id));Check(#sounds==0,"a quote has no success cue")
+ Check(T.Confirm(id,T.Review()));Check(#sounds==0,"sending confirmation is not completion")
+ T.Event("COMMODITY_PURCHASE_SUCCEEDED");Check(#sounds==1 and sounds[1]=="success")
+ T.Event("COMMODITY_PURCHASE_SUCCEEDED");Check(#sounds==1,"duplicate native events cannot repeat success")
+end

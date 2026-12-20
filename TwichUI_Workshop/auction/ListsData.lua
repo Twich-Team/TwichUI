@@ -115,6 +115,19 @@ function L.InAny(item, suffix, exact)
     end
     return false
 end
+-- One name per matching list, including any variants when exact is false.
+function L.MembershipNames(item, suffix, exact)
+    local key, names = L.Key(item, suffix), {}
+    for _, list in ipairs(L.Lists()) do
+        for _, entry in ipairs(list.items or {}) do
+            if entry.key == key or (not exact and entry.item == item) then
+                names[#names+1] = list.name
+                break
+            end
+        end
+    end
+    return names
+end
 -- Toggle membership; returns the new membership state (or nil, reason).
 function L.Toggle(id, item, suffix)
     local key = L.Key(item, suffix)

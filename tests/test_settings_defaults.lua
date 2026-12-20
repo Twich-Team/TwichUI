@@ -143,6 +143,22 @@ for variable, s in pairs(proxies) do
     assert(s.default ~= nil, variable .. " has a default")
   end
 end
+local feedback = assert(R.UIFeedback)
+local enabled = assert(proxies.TWICHUI_uiFeedbackEnabled)
+local volume = assert(proxies.TWICHUI_uiFeedbackVolume)
+assert(enabled.get() and volume.get() == feedback.DEFAULT_VOLUME)
+enabled.set(false); assert(not feedback.GetEnabled())
+volume.set("soft"); assert(feedback.GetVolume() == "soft")
+for _, group in ipairs(feedback.GROUPS) do
+  local key = "TWICHUI_" .. group.key
+  assert(proxies[key].get() == group.default and #dropdowns[key]() == 13)
+  proxies[key].set("None"); assert(feedback.GetSound(group.event) == "None")
+  proxies[key].set(group.default)
+end
+local preview = assert(proxies.TWICHUI_uiFeedbackAudition)
+local original = feedback.GetSound("select")
+preview.set("None"); assert(preview.get() == "None" and feedback.GetSound("select") == original)
+enabled.set(true); volume.set(feedback.DEFAULT_VOLUME)
 local trees = dropdowns.TWICHUI_gearTree()
 assert(trees[1].value == 0 and #trees == 4, "automatic and the mage's three trees: " .. #trees)
 assert(#dropdowns.TWICHUI_gearStrictness() == 3 and #dropdowns.TWICHUI_gearReveal() == 4 and #dropdowns.TWICHUI_gearBagStyle() == 4)

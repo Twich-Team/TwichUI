@@ -25,6 +25,36 @@ for i,row in ipairs(expected)do assert(list.data[i].rec.id==row.rec.id)end
 local frames=#list.rows;local calls=S.OpportunityStatus().crafts;local sorted=S.OpportunityStatus().sorts
 W.Window.Render();drain()
 assert(S.OpportunityStatus().crafts==calls and S.OpportunityStatus().sorts==sorted and #list.rows==frames,'warm UI rebuilt work/frames')
+-- The production cells retain every denomination with realistic intrinsic
+-- text measurements, including a signed amount and range endpoint.
+do
+    local r=list.rows[1]
+    local function Intrinsic(fs)
+        local _,size=fs:GetFont()
+        local icons=0
+        local plain=fs:GetText():gsub("|T[^|]+:(%d+):(%d+):2:0|t",function(_,w) icons=icons+tonumber(w)+2;return "" end)
+        return #plain*size*.56+icons
+    end
+    local function Copper(fs)
+        local text=fs:GetText():gsub("|T[^|]-GoldIcon:[^|]+|t","g"):gsub("|T[^|]-SilverIcon:[^|]+|t","s"):gsub("|T[^|]-CopperIcon:[^|]+|t","c")
+        local n=0
+        for value,unit in text:gmatch("([%d,]+)([gsc])") do
+            n=n+tonumber((value:gsub(",","")))*(unit=="g" and 10000 or unit=="s" and 100 or 1)
+        end
+        return text:find("-",1,true) and -n or n
+    end
+    for _,cell in ipairs({r.cost,r.sell,r.profit})do
+        cell.a.GetUnboundedStringWidth=Intrinsic;cell.b.GetUnboundedStringWidth=Intrinsic
+    end
+    r.cost.Set(19656)
+    r.sell.Set(458582,9876543210)
+    r.profit.Set(-415997,-45982)
+    for _,expected in ipairs({{r.cost.a,19656},{r.sell.a,458582},{r.sell.b,9876543210},{r.profit.a,-415997},{r.profit.b,-45982}})do
+        local fs,amount=expected[1],expected[2]
+        assert(fs.exact==amount and not fs.compact and Copper(fs)==amount and Intrinsic(fs)<=fs:GetWidth(),("money cell mismatch %s / exact=%s copper=%s width=%.1f/%s"):format(fs:GetText(),tostring(fs.exact),tostring(Copper(fs)),Intrinsic(fs),fs:GetWidth()))
+    end
+    r.fill(r,r.data)
+end
 local row=list.rows[2];row:GetScript('OnClick')(row);local selected=detail.rec.id
 -- An unrelated price event does not replace selected details or selection.
 local item=recipes[selected].outItem
@@ -91,12 +121,55 @@ f.header.source_watermark='905';f.Seal();W.Bridge.Begin(f.root);drain()
 assert(S.OpportunityStatus().waiting==128 and W.Pricing.PendingCount()==0)
 c.COMBAT=false;local frame=W.Window.Frame();frame:GetScript('OnEvent')(frame,'PLAYER_REGEN_ENABLED');drain()
 assert(S.Opportunities().summary.priced==128 and S.OpportunityStatus().waiting==0)
+-- Crafting estimates a populated queue without launching the hidden
+-- Opportunities worker. Cancelling already-issued catalog work stays bounded.
+assert(W.Queue.Add(recipes[1],1))
+S.ItemsChanged({[recipes[1].outItem]=true})
+W.Window.SetMode('craft')
+local paused=S.OpportunityStatus()
+assert(not paused.running,'Crafting left a hidden catalog worker running')
+drain()
+local afterCraft=S.OpportunityStatus()
+assert(not afterCraft.running and afterCraft.crafts==paused.crafts and afterCraft.batches==paused.batches,
+    'queued craft estimates restarted the full Opportunities catalog')
+assert(W.Window.ReviewState().ready,'crafting should settle independently of the paused catalog')
+do
+    local actual=S.Professions
+    S.Professions=function()
+        local out={}
+        for i,name in ipairs({"Blacksmithing","Leatherworking","Enchanting","Cooking","Tailoring"})do out[i]={id=i,name=name,selected=i==3} end
+        return out
+    end
+    local p=W.Window.Craft()
+    p.segRecipes:GetScript("OnClick")(p.segRecipes)
+    local area=p.left:GetWidth()-24
+    for _,b in ipairs(p.professionChips)do
+        assert(b:GetWidth()>=c.TwichUI.DesignComponents.TextWidth(b.text)+12 and b:GetWidth()<=area,"profession label clipped in its tab")
+    end
+    assert(p.recipeHeaderOffset>0 and p.professionChips[3].on,"wrapped profession tabs preserve the selected Enchanting state")
+    assert(p.professionChips[1].points[1][5]>p.professionChips[5].points[1][5],"profession tab rows did not wrap")
+    S.Professions=actual
+    W.Window.Render()
+end
+W.Queue.Remove(recipes[1].id)
+W.Window.SetMode('opps');drain()
+assert(W.Window.ReviewState().ready,'resumed Opportunities should finish its actual ranking')
 -- A corrupt new bank restores last-good data, never its partial estimates.
 local good=W.Bridge.Status().generation
 for b,raw in pairs(f.parts)do c.TwichUIMarketParts['B'..('%02d'):format(b)]=raw end
 c.TwichUIMarketParts.B01=c.TwichUIMarketParts.B01..' '
 f.header.source_watermark='906';f.root.bank='B';f.Seal();W.Bridge.Begin(f.root);drain()
 assert(W.Bridge.Status().generation==good and S.Opportunities().summary.priced==128 and W.Pricing.PendingCount()==0,'corrupt context escaped last-good rollback')
+-- A server generation may be ready even when this player has no local scan.
+W.Window.SetMode('overview');drain()
+local overview=W.Window.Overview();local footer=W.Window.Frame()
+assert(footer.chip.text:GetText()=='No local scan yet','local and server source statuses are independent')
+assert(footer.externalChip.text:GetText():find('Server',1,true),'server readiness is explicitly labelled')
+assert(overview.cards.market.statLabel:GetText()=='server variant references')
+assert(overview.cards.market.facts[1].text:GetText():find('Server observation',1,true),'server record must not be described as a partial scan')
+assert(overview.activity[1].text:GetText():find('Server market observation',1,true),'reference activity is attributed to the server')
+local words=W.Opps.ScanWords({at=c.time(),complete=false,reference=true})
+assert(words:find('Server reference',1,true) and not words:find('Partial scan',1,true),'detail status uses the correct source')
 W.Suspend();drain();assert(S.OpportunityStatus().retained==0 and W.Pricing.PendingCount()==0)
 -- A complete bucket demand is registered before its handoff can advance to an
 -- unrelated consumer. This deliberately pauses preparation across many frames.

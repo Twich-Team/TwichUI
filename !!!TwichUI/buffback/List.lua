@@ -208,9 +208,15 @@ local function NewRow(parent, secure, index)
     skin.spell = skin:CreateFontString(nil, "OVERLAY")
     skin.spell:SetJustifyH("LEFT")
     skin.spell:SetWordWrap(false)
-    skin.hot = skin:CreateTexture(nil, "OVERLAY")   -- shown by hand: a plain frame has no highlight of its own
-    skin.hot:SetAllPoints(skin)
-    skin.hot:SetColorTexture(1, 0.9, 0.6, 0.08)
+    -- Shown by hand: the skin is a non-interactive child of the secure row.
+    skin.hot = R.GameplayLook and R.GameplayLook.Highlight(skin, "OVERLAY")
+    if skin.hot then
+        skin.hot:SetVertexColor(1, 0.9, 0.6, 0.22)
+    else
+        skin.hot = skin:CreateTexture(nil, "OVERLAY")
+        skin.hot:SetAllPoints(skin)
+        skin.hot:SetColorTexture(1, 0.9, 0.6, 0.08)
+    end
     skin.hot:Hide()
     row:SetScript("OnEnter", OnEnter)
     row:SetScript("OnLeave", OnLeave)

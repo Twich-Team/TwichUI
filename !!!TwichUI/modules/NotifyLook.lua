@@ -492,6 +492,7 @@ function L.TextWidth(fs, limit)
     return w
 end
 
+local grains = setmetatable({}, { __mode = "k" })
 local backdrops = setmetatable({}, { __mode = "k" })   -- [card] = its backdrop texture, made the first time it is wanted
 
 -- A card's backdrop texture, or nil while it has never had one (for tests and the report). Reads only.
@@ -506,11 +507,13 @@ function L.Fit(kind, card, spec)
     local bg = backdrops[card]
     if look.bgAlpha <= 0 then
         if bg then bg:Hide() end
+        if grains[card] then grains[card]:Hide() end
         return
     end
     if not bg then
         bg = card:CreateTexture(nil, "BACKGROUND")
         backdrops[card] = bg
+        if R.GameplayLook then grains[card] = R.GameplayLook.Grain(card, bg) end
     end
     local pad = look.pad
     bg:SetColorTexture(look.bg[1], look.bg[2], look.bg[3], look.bgAlpha)
@@ -524,6 +527,12 @@ function L.Fit(kind, card, spec)
     end
     bg:SetWidth((spec.width or 0) + pad * 2)
     bg:Show()
+    local grain = grains[card]
+    if grain then
+        grain:SetVertexColor(unpack(look.bg))
+        grain:SetAlpha(look.bgAlpha * 0.28)
+        grain:Show()
+    end
 end
 
 ---------------------------------------------------------------------------

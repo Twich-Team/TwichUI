@@ -97,6 +97,39 @@ Check(Has(f, "Reserved by \"Herbs to bank\""), "herbs are shown reserved by the 
 Check(Has(f, "No money is sent and C.O.D. is never used"), "says no money and no C.O.D.")
 local prep = FindButton(f, "^Prepare mail 1 of 2 to Bankalt$")
 Check(prep ~= nil, "the action names what it does")
+-- The captured preview intentionally clips rows at the viewport boundary.
+-- All shown row actions must have a full rectangle within the content, and
+-- the last one must be reachable through the native scroll range.
+local content = f.content
+local scroll = content:GetParent()
+local lastActionTop, lastActionBottom = 0, 0
+for _, row in ipairs(content.children) do
+  if row:IsShown() and row.points[1] then
+    local y = -(row.points[1][5] or 0)
+    for _, action in pairs({ action = row.action, toggle = row.toggle }) do
+      if action:IsShown() then
+        local pos = action.points[1]
+        local bottom = -(pos[3] or 0) + action:GetHeight()
+        Check(bottom <= row:GetHeight(), "action bottom fits its scroll row")
+        Check(action:GetWidth() - (pos[2] or 0) <= row:GetWidth(), "action fits row width")
+        if y + bottom > lastActionBottom then
+          lastActionTop, lastActionBottom = y + bottom - action:GetHeight(), y + bottom
+        end
+      end
+    end
+  end
+end
+Check(lastActionBottom > 64, "fixture contains an offscreen actionable row")
+local viewportHeight = scroll:GetHeight()
+scroll:SetHeight(64)
+local targetOffset = lastActionBottom - scroll:GetHeight()
+Check(targetOffset <= scroll:GetVerticalScrollRange(), "scroll range extends through the last action")
+scroll:SetVerticalScroll(targetOffset)
+Check(lastActionTop >= scroll:GetVerticalScroll() and lastActionBottom <= scroll:GetVerticalScroll() + scroll:GetHeight(),
+  "the last row action is fully visible when scrolled into view")
+scroll:SetVerticalScroll(0)
+scroll:SetHeight(viewportHeight)
+
 -- leave one entry out of this operation
 local leave = FindButton(f, "^Leave out$")
 Click(leave)

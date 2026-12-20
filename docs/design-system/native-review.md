@@ -1,0 +1,132 @@
+# Automated native Design Studio review
+
+Design Studio extends the Adventure Center workflow in `TwichUI_TestLab/Adventure.lua`. It uses the shared `TL.Runner`, `Live.Begin/Settle/Layout/Capture/Diagnostics/End` and `TL.Window.OnDone` functions. The development-only Test Lab exports bounded reports in `TwichUITestLabEvidenceDB`. The external collector decodes those reports without executing Lua and pairs native screenshots with their acknowledged pose and request epoch.
+
+## Local development capture
+
+Use the existing `tools/deploy.sh` development deployment. The deployed Test Lab TOC contains the development revision. Leave the game at the actual resolution and UI scale you want reviewed for the entire sweep.
+
+In Forever, use `/reload` to load the deployed development build. Outside combat, open `/tui dev design` if necessary to load Test Lab, then enter **`/tuilab design capture focused`** for the 16-pose stabilization review. The complete 99-pose gallery remains available through `/tuilab design capture`. The starting message announces the expected screenshot count. Keep the mouse outside the gallery and leave the UI idle until the completion message. To cancel, enter `/tuilab design stop`.
+
+**After the completion message, use `/reload` or log out normally.** WoW flushes the matching diagnostic SavedVariables only at that point. From WSL in the TwichUI checkout, package the run with:
+
+```bash
+./tools/package_design_review.py
+```
+
+The script discovers the latest saved Design Studio report, recovers its marker from the acknowledged capture epochs, matches the original images and creates a uniquely named, verified ZIP in `test-output/design-system/`. It discovers the capture count and revision from the saved report, so the command remains the same as the gallery grows. For focused runs the packager automatically retains the full-resolution original screenshot bytes and uses a `-focused.zip` filename. For complete-gallery runs, review screenshots are resized to 85% of their original dimensions by default using Lanczos resampling and high-quality JPEG without chroma subsampling. Full-HD or smaller captures are retained, and original game screenshots and native diagnostics are untouched. Running again for the same run and image settings verifies and returns the existing ZIP. Use `--originals` for a byte-identical original complete-gallery bundle, or `--scale 75` for a smaller complete-gallery review bundle (the full-HD floor still applies). Focused runs always retain originals. The executable uses `uv` to provide Pillow. If screenshots are newer than the latest saved report, the script stops and asks you to reload and retry, preventing a stale run from being packaged. Avoid unrelated screenshots until the ZIP is created. Use `--wow` for a different Forever installation or `--out` for another output directory.
+
+### Optional marked-run collection
+
+For a capture that you want to preserve while its diagnostics are still pending, create a distinct collector folder before starting the sweep:
+
+```bash
+forever='/mnt/c/Program Files (x86)/World of Warcraft/_forever_'
+run='test-output/design-system/native-review-expansion-v1.2'
+python3 tools/live_review.py mark --wow "$forever" --out "$run" --expected 99
+```
+
+For the focused sweep use a distinct folder and `--expected 16`. After the in-game capture and reload, collect and package:
+
+```bash
+python3 tools/live_review.py collect --wow "$forever" --out "$run" --suite design-studio --wait-seconds 300
+python3 tools/live_review.py design-bundle --run "$run" --out "$run.zip"
+```
+
+The default packager requires one complete native report matched against every screenshot's acknowledged epoch, along with the expected count and pose IDs. If native screenshots have already been copied while the report is still in memory, the collector retains the full expected sequence. A subsequent collection of that same folder after `/reload` pairs the original images even if additional screenshots exist. An earlier or later run with a different set of epochs is rejected. There is no need to repeat the capture to save the report. To share incomplete evidence immediately, use `design-bundle --pending-native` with a distinct output ZIP name. After the reload, repeat `collect` against the same run folder, then write a new paired ZIP. Avoid taking unrelated screenshots during an active sweep.
+
+The previous v1.1 run was recovered this way after the owner flushed the report. `test-output/design-system/Design-Studio-v1.1-native-review-20261220.zip` retains the 44 original native captures matched to all 44 acknowledged epochs. Its observed display was 3440×1440 at an effective UI scale of approximately 0.64, and the scratch report identifies the deployed v1.1 revision. Archive integrity and original screenshot bytes were verified.
+
+## Walkthrough and diagnostics
+
+The 99-pose walkthrough covers all eleven gallery pages. The earlier expansion captures show the actual anchored submenu and a tooltip over a context menu, material and artwork selection, an artwork tooltip over the picker, a selector near a screen edge, four HSV/opacity positions spanning 0%, 50% and 100%, favorite removal, and determinate 0%, 100% and unknown progress. The polish captures add single-thumb hover and press, both range handles (including identical values), a destructive-button state matrix, expanded RGBA fields, and a repositioned compact picker beside the scratch low-health gameplay preview. The favorite and recent captures show their respective collection tabs. Repositioning uses the shared placement handler; physical dragging and keyboard input still require owner interaction. The inspector records its displayed numeric value alongside the preview width. The nested rule gallery uses inline editable parameters and shared selectable location chips.
+
+For elapsed-time hourglass captures, the native animation groups restart, wait at least the desired time, then record their live playback state immediately before the screenshot request. Rest, mid-turn and settled captures use target elapsed times of 150, 580 and 920 ms, respectively. Actual elapsed time and group progress are retained. Frame scheduling and screenshot acknowledgement make these observed phases rather than exact deterministic angles. Reduced-motion images explicitly record stopped playback; the stationary rows of the spinner matrix demonstrate the resting artwork. Physical keyboard/pointer, sustained press and drag checks remain owner observations. The hover/press button captures exercise the addon's own rendering handlers. Layout Lab's illustration sizes are simulated geometry presented in the native client. The native display dimensions and actual scale are recorded separately.
+
+Each pose records the layout's page and scroll coordinates and candidate clipping, fonts, texture-region counts and active animations. Unchanged geometry and scroll values carry forward from their last recorded occurrence. `pNN.metrics` packs the six counts in the order named by `metrics.fields`; the ZIP's Diagnostics.json also decodes these counts per pose. `pNN.capture` packs the screenshot status, call time and acknowledgement time in milliseconds. Normal and compact table captures include column geometry and right-edge alignment. More detailed specimen facts use `pNN.s.<property>` keys (`NN` references `capture.pose.NN`). `.all` means every sample shares a single property value. Otherwise numbered fields contain semicolon-delimited `sample-indices:value` groups; ranges such as `1-3,5` refer to specimen order in that capture. Repeated poses record changing properties and refer to the earlier static comparison for geometry. Texture paths starting with `@` are relative to the recorded `texture.root` path; an `assigned` texture status means the path was assigned and still needs visual checking. The report includes requested and assigned font evidence, theme tokens, lifecycle counts, blocked/forbidden events, runner errors and BugGrabber error deltas when available.
+
+The gallery capture uses its own lazy reusable instance and restores the regular Studio and Test Lab visibility at completion or cancellation. No production profile is written. The review's loading groups and listeners stop on close. The ZIP preserves a named visual index, structured Diagnostics.json, the native report and a verification summary. Review image dimensions and original image hashes are recorded when using the downsampling option; `--originals` preserves full-resolution screenshot bytes. No simulator evidence is counted as a native capture. Owner approval remains necessary before any production migration.
+
+## Native rendering corrections
+
+The latest 99-pose native package was reviewed against the actual 3440×1440 originals. Poses 20 and 24 showed the data table disappearing during scrolling and refresh. Pose 20 reported seven populated rows (6–12 of 14), five logical headers and zero wrong parents; pose 24 had seven populated rows and a refresh caption. Poses 19–24 lost the search field visually and pose 48 had an orphaned mini-table header. The owner reported correct manual table operation. Floating corners, nested tooltip hierarchy and edge placement looked cohesive in the native originals. The evidence supports a capture-synchronization hypothesis; the precise native cause remains unconfirmed.
+
+The focused review captures normal, compact, scrolled, refreshing, empty, loading and error results, repeats scrolling and tooltip display across page transitions, repeats refresh after closing and reopening the review window, and shows the nested edge artwork tooltip, range hover and three picker arrangements. The shared settling helper samples expected logical state and geometry for at least 450 ms and three client update cycles. The repeated problem poses use 750 ms. Diagnostics run immediately before the screenshot request, with one bounded rescan if the sampled state changes. Timeout evidence is retained with a failed check so reviewers can inspect the actual client image. Table loading and refresh animations are restarted for intentional elapsed-time evidence. These measures test observable stability; visual correctness still requires inspecting the pixels.
+
+The focused report includes `pNN.prepare` and `pNN.settle` (status, elapsed milliseconds, client update cycles, signature changes, stable cycles), requested settle milliseconds, post-settle changes, logical search/filter/density bounds and assigned visible textures, and aggregate timeout counts. The compact picker uses a reset-position icon and named swatch tooltips. Native confirmation at 1920×1080 and ultrawide, physical drag feel, and corrected screenshot rendering await owner-started client sweeps.
+
+## Expansion implementation and focused checks
+
+- `design/Interaction.lua` extends shared buttons, dropdown popup rows, slider, scroll and theme state helpers. `design/MediaSelectors.lua` draws from the existing `R.MediaFonts`, `R.MediaSounds`, `R.MediaBorders`, `R.ResolveSound` and `R.Artwork` registry with pooled previews. `design/ColorPicker.lua` owns a per-context reusable scratch library. No additional artwork, font or sound files were imported.
+- The rule gallery uses `R.ReminderConditions.Check` and `R.ReminderEval.Run` with synthetic observations. The existing reminder rule edit session requires a saved reminder ID; the gallery stages its small display draft and bounded history locally without opening or writing that production session. The existing Adventure Center readiness dial is reused where available. The short-list reorder/drag specimen avoids gameplay input; drop-slot validation in the gallery exercises explicit scratch states. Long-list drag autoscroll and real client pointer, keyboard, sound output and font coverage require further native validation.
+- The Design Studio Lua mock exercises the 99-pose and 16-pose walkthroughs, elapsed callback and report-size budget, gallery instance reuse, popup/tooltip strata, exact RGBA values, media preview identity, inline rule state and inspector value binding, progress and artwork placement. Separate focused color and interaction tests exercise their state transitions.
+- The earlier 79-pose native report measured 72 runner slice overruns, a worst resume of 378.7 ms, and a maximum screenshot-call duration of 0.12 ms (median 0.01 ms). The median acknowledgement interval was 112.63 ms. Those measurements do not identify the worst resume as the screenshot call itself. This iteration avoids repeated page hide/show and unnecessary scratch refresh, yields during the diagnostic layout scan, and uses a byte lookup table for report hex conversion. The new report records page build and maximum setup/diagnostic-scan wall time separately. New native timing is pending the next sweep.
+- Four technical utility textures (white ramp, black ramp, hue spectrum and checkerboard) are registered to correct the native color field and transparency reference. `tools/make_design_color_masks.py` regenerates these exact assets. No decorative artwork, fonts or sounds were introduced.
+- `python3 -m unittest discover -s tests -p test_live_review.py` passed all ten focused collector checks, including post-flush recovery of an existing screenshot set and rejection of another run's same-count report.
+- Native visual acceptance of the new iteration, real animation playback, small-scale artwork clarity and physical input checks await the next owner-started capture.
+
+## Production validation surfaces
+
+The approved v2.4 initial migration and owner-started production capture procedure are documented in [production-audit.md](production-audit.md). The intermittent initial table capture discrepancy remains under investigation during Auction House review.
+
+## V2.4 consolidated migration review
+
+The production migration uses two sequential, owner-started native suites on the same deployed candidate. Outside combat, with the normal Auction House and production windows closed, load Test Lab using `/tui dev design` if necessary and close the Studio gallery. Then:
+
+1. Open `/tui ahpreview` and run `/tuilab modern capture auction candidate`. Wait for completion, close the preview, and `/reload`. This captures thirteen poses, including actual AH and Studio instances of the shared category dropdown, Lists, the Sell empty and populated synthetic states, the disabled posting confirmation, and Owned availability and examples.
+2. With production, profession and merchant windows closed, park the physical pointer clear of the centered windows and run `/tuilab migration capture`. Wait until the completion message, then `/reload`. This categorizes Settings and reminder rule builder, Magic Inventory, Workshop pages, Adventure Center pages, Journey Chronicle, the full populated Group Finder with synthetic listings (including its dungeon dropdown and focused search), Fishing Journal pages and supported gameplay previews. Group Finder uses the real browser renderer without contacting the listing controller, changing saved filters or querying the server. The optional active dungeon tracker pose is observed only when it is already visible. Unavailable or disabled features are listed as pending, without changing their configuration.
+3. From the repository directory, run `./tools/package_design_review.py --consolidated-migration`. The packager takes the latest matching reports for the two suites, verifies they identify the same deployed candidate and pairs each native image against its acknowledged capture epoch. The ZIP contains original-resolution bytes, categorized visual index, migration coverage report, and native diagnostic reports. Keep other screenshots until the archive is created only if they were taken before these sweeps, since additional screenshots after the latest saved run cause the collector to reject stale evidence.
+
+For a focused follow-up, use `/tuilab migration capture settings`, `windows`, `workshop`, `adventure`, `fishing`, or `gameplay` as appropriate. After completion and `/reload`, package with `./tools/package_design_review.py --originals`. Auction House recaptures use the existing candidate command. A focused report replaces the latest report for its suite, so create the consolidated ZIP before focused recaptures. The separate Adventure acceptance, Tracker Designer and live Navigation sweeps remain available for their deeper feature-level cases. Passive native auctioneer evidence and actual gameplay-only interactions require owner preparation and are separate native observations. No real purchases, postings, cancellations or other gameplay transactions are submitted by these review suites.
+
+After packaging the consolidated review, open `/tui ahpreview` and use `/tuilab modern hover` or `/tuilab modern inputs` for guided physical pointer and input-state evidence. Follow the in-client prompt and package that focused run separately after `/reload`.
+
+The 47-image 20 December migration review contained two Workshop settle failures. Overview's sample changed 34 times over 5.030 seconds and Opportunities changed 41 times over 5.036 seconds. Its screenshot showed 209/209 recipes settled with the ranking still provisional. The new sweep retains the Workshop window across pages, waits for its actual recipe, opportunity and redraw readiness, and records engine state and redraw counts alongside the bounded visual signature. Any unresolved item/market data or calculation remains an explicit failed or pending native observation. The timeout is unchanged.
+
+Per-pose facts include synchronous feature setup (`feature.prepare.ms`), settle sampling work/peak/sample count (`settle.sample.ms`), readiness and signature changes (`settle.changes`), and the one bounded layout scan's wall time/work/peak chunk (`lab.layout.ms`). Screenshot call duration and acknowledgement elapsed time remain separate in `capture`. The runner's worst resume measures a Lab callback that can include feature work, while the largest client frame interval includes the rest of the game. The previous migration report recorded a 139.9 ms callback in Settings followed by a 204 ms client interval and 0.01 ms synchronous screenshot calls. Screenshot acknowledgement elapsed time was approximately 127–158 ms. Exact attribution of the prior Settings resume requires the new phase timings from the next native sweep.
+
+### V2.4 final stabilization recapture
+
+Retain the approved 49-image consolidated baseline. After deploying the stabilization build and reloading in the client, close the production, profession, merchant and Auction House windows outside combat. Load the Test Lab with `/tui dev design` if necessary and close Studio. Run the focused native command.
+
+```text
+/tuilab migration capture stabilization
+```
+
+The first step opens the Reminders Builder and prompts for a physical hover on the **Specialization** entry under Character. Hold the pointer on that entry and press F9, or use the guided five-second countdown. Keep the pointer there until its screenshot completes, then move it clear of the windows. The guided case checks the complete explanatory text, clipping and tooltip viewport bounds. Skipping the step leaves its coverage pending.
+
+The remaining poses cover Adventure Journal navigation, Chronicle and Magic Inventory. Group Finder includes the populated browser, dungeon selector and focused search, using an isolated synthetic fixture. Workshop includes Overview, Opportunities, Crafting Plan, Shopping and Item Advisor. The Magic Inventory read-only preview scrolls to its last content edge and checks the visible footer button bounds. Chronicle records whether its background, border, surfaces and typography are explicitly customized and preserves the selected appearance. The prior 49-image review used a brown customized Chronicle profile, retained when selected. A native default-appearance observation requires a suitable profile or an independently authorized default preview.
+
+The 49-image review recorded three Workshop settle timeouts. Opportunity progress was 0/211 → 19/211 in Overview and 19/211 → 75/211 in Opportunities, with 223 bounded calculation batches and 410 invalidations across those two poses. Crafting Plan had 27 readiness changes and 81 redraws during its five-second settle. The ranking was still provisional. The worst Lab resume was in Settings at 156.8 ms (156.30 ms of synchronous feature preparation); the largest whole-client frame interval was 228 ms. Workshop's longest resume was 54.3 ms, with 54.16 ms attributed to preparing Overview. Native screenshot calls were 0.01 ms, with acknowledgements measured separately. The report recorded zero new TwichUI BugGrabber errors and zero blocked TwichUI actions.
+
+For the focused recapture, native Workshop data readiness is checked against the production page's `ReviewState` contract before the existing five-second visual settle. Cold Overview and Opportunities get a bounded 45-second readiness window based on the previous measured 75/211 progress in ten seconds. Crafting, Shopping and Item Advisor get up to twenty seconds for their own page data. No wait length changes production scheduling. The capture logs readiness wall time, Lab readiness sampling time, recipe and strategy progress, and redraw counters. Unresolved references or other pending feature work remain explicit provisional failures if still unready at capture. The visual settle still requires 750 ms of unchanged state across at least four client update cycles.
+
+After the capture completion notice, use `/reload` and run the collector from the repository root.
+
+```sh
+./tools/package_design_review.py --originals
+```
+
+The focused ZIP retains original native screenshot bytes and the acknowledged report. It records the requested 12 poses, any missing or failed observations, any provisional data, and the measured diagnostic phases. It can be packaged independently of the older consolidated review. Native capture remains owner-started. No capture step submits transactions, modifies saved preferences, or establishes gameplay outcomes from fixture data.
+
+### Release qualification follow-up
+
+The stabilization archive `TwichUI-v2.4-migration-candidate-native-review-20261220-164253-8cefb64df87c-focused.zip` contains 11 of the 12 requested native poses. All eleven passed their settle checks and had no new TwichUI errors, blocked actions or capture timeouts. The Reminders guided pointer step expired at 30.16 seconds, so the suite's missing-pose assertion failed. Workshop Overview reached 211/211 published recipes in 13.281 seconds with 362 bounded batches, a worst batch of 2.28 ms and 52 coalesced redraws. Opportunities reused the settled calculation and required one additional redraw. Crafting showed 79 recipes, but its owner queue had no material rows, and Shopping showed no rows. Chronicle's owner-configured background, border, surfaces and fonts were all customized. Magic Inventory reached its measured 84.5/84.5 scroll offset.
+
+The native report recorded eight long Lab resumes, a maximum measured callback of 167.4 ms and a whole-client frame interval of 216 ms. The largest synchronous feature preparation was Chronicle (163.58 ms). Settings first preparation, Adventure and Workshop Overview accounted for another 147.2, 59.68 and 45.12 ms respectively. These measurements identify work during the Lab's callbacks. The whole-client frame interval also includes the rest of the game. Workshop readiness sampling consumed 1.17 ms spread across 65 samples and the largest Lab layout chunk was 0.89 ms. Native screenshot acknowledgements were tracked separately.
+
+Only the uncovered or changed surfaces need another native capture. With other windows closed and outside combat, start:
+
+```text
+/tuilab migration capture qualification
+```
+
+The five poses are the Reminders tooltip, the isolated Chronicle default-appearance preview, settled owner Opportunities and Crafting, and the populated synthetic Shopping list. On the first pose, move the actual mouse to **Specialization** under Character in the Add a condition palette. Hold the pointer over the complete explanatory tooltip until the screenshot is acknowledged. Holding the pointer for 750 ms triggers the guided native observation, and F9 or the five-second countdown also works. The prompt expires after 45 seconds and records a skipped observation if no physical sample succeeds. The Chronicle pose uses the isolated in-memory default appearance with the owner's appearance preferences preserved. Shopping uses two deterministic fixture material quantities and auction prices in the production Shopping renderer, and mouse actions are blocked while the fixture is visible. Its real reads and source choices are restored before the Workshop closes. The remaining two Workshop poses are observations of owner data, and the production readiness contract must settle before capture. The review records clipping in the affected money fields, visible profession labels, and the two exact fixture prices and total with their detail scroll position.
+
+Use `/reload` after completion, then run the existing collector command in the repository:
+
+```sh
+./tools/package_design_review.py --originals
+```
+
+If the tooltip is the only missing pose, retain that ZIP and use `/tuilab migration capture tooltip` for a single guided retry. The native screenshots are kept at original resolution and paired with the acknowledged report. The qualification suite does not repeat the accepted Auction House, Fishing, Adventure, Group Finder or Magic Inventory poses. Native visual approval remains pending until the new focused evidence is reviewed.

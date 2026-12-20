@@ -1,7 +1,6 @@
 -- TwichUI Workshop: the window
--- The shell in the settings window's crafted look (docs/settings-design-system.md, drawn through the core's CraftLook.lua, so the settings
--- addon is never loaded for it): a leather header with the TwichUI Workshop brand and the close box, a page list on the left, the page in a
--- recessed well, and a footer with the price status chip and the last action's message. The pages are the views (ViewOverview,
+-- The shared Workshop shell: a title bar, illustrated page navigation, a recessed content surface and a footer showing local and server
+-- market status beside the last action's message. The pages are the views (ViewOverview,
 -- ViewOpportunities, ViewCrafting, ViewShopping.lua): each builds once into its own frame and draws what Session.lua says. "Compact view" in the
 -- header swaps the window for the small companion (Compact.lua), which listens to the bags itself while it is shown. Opened with
 -- /tui workshop, the TwichUI menu or the settings page; it never opens by itself. It opens on Overview the first time; the page shown is
@@ -30,6 +29,7 @@ local SETTLE = 0.2
 local NAV_GROUPS = { { "overview", "opps", "craft", "shop", "advisor" }, { "ledger" } }
 
 local L, K
+local Design, Components=R.QuietForged,R.DesignComponents
 local f               -- the window
 local pages = {}      -- key -> the page's frame
 local navItems = {}   -- key -> its row in the page list
@@ -37,6 +37,7 @@ local mode = "overview"
 local fillToken = 0   -- changes whenever a pending batch of recipe reading should be forgotten
 local token = 0       -- changes whenever a pending redraw should be forgotten
 local scheduled = false
+local fillPending = false
 local dirtyRead = false
 local dirtyMerchant = false
 local dirtyBags = false     -- a settled bag change since the last redraw (Notice.lua looks at what became ready)
@@ -62,11 +63,12 @@ local TONES = { good = "sage", warn = "bronzeText", bad = "ember", quiet = "text
 local function PaintStatus()
     local st = MK.Status()
     f.chip.tipLines = st.tip
-    f.chip:Set(st.text, st.icon, K[TONES[st.tone] or "text"])
+    local text=st.state=="none" and "No local scan yet" or "Local · "..st.text
+    f.chip:Set(text, st.icon, K[TONES[st.tone] or "text"])
     f.chip.state = st.state
     local external=W.Bridge.Freshness()
     f.externalChip.tipLines=external.tip
-    f.externalChip:Set(external.text..' · Reload…',nil,K[TONES[external.tone] or 'textDim'])
+    f.externalChip:Set('Server · '..external.text..' · Reload…',nil,K[TONES[external.tone] or 'textDim'])
 end
 
 function Win.Render()
@@ -81,7 +83,14 @@ function Win.Render()
     f.note:SetText(S.Note() or (Q.Held() and "This queue was saved by a newer TwichUI and is read-only." or ""))
     if pt then Perf.Stop(pt) end
 end
-UI.Redraw = function() Win.Render() end
+local Schedule
+-- Synchronous player actions retain immediate feedback. Asynchronous pricing
+-- and opportunity publications share the existing coalesced render queue.
+UI.Redraw = function(deferred)
+    if deferred then
+        if f and f:IsShown() then Schedule("draw") end
+    else Win.Render() end
+end
 
 -- Reads the recipes' materials and output a batch at a time, so a long list doesn't hold up the game. It runs on every page but Crafting
 -- after a profession is read, so what the window learned is complete (and kept: Session.FillSome saves it when the last batch is in); those
@@ -90,10 +99,14 @@ local FILL_BATCH = 120
 local function Prepare()
     fillToken = fillToken + 1
     local mine = fillToken
+    fillPending = true
     local function Step()
         if mine ~= fillToken or not (f and f:IsShown()) then return end
-        local left = S.FillSome(FILL_BATCH)
-        if mode ~= "craft" then Win.Render() end
+        local pt=R.Perf and R.Perf.on and R.Perf.Start("workshop.fill")
+        local left, did = S.FillSome(FILL_BATCH)
+        if pt then R.Perf.Stop(pt) end
+        fillPending=left>0
+        if did and mode ~= "craft" then Win.Render() end
         if left > 0 then C_Timer.After(0, Step) end
     end
     Step()
@@ -103,15 +116,24 @@ local function PaintNav()
     for key, item in pairs(navItems) do
         local on = key == mode
         item.on = on
-        item.sel:SetShown(on)
-        UI.Paint(item.text, on and K.text or K.textDim)
+        if item.navSkin then item.navSkin:SetSelected(on)
+        else item.sel:SetShown(on);UI.Paint(item.text,on and K.text or K.textDim) end
     end
 end
 
 function Win.SetMode(m)
     if not UI.pages[m] then return end
+    if m ~= mode then
+        -- The opportunity catalog belongs exclusively to Overview and
+        -- Opportunities; queue estimation uses only its own bounded inputs.
+        if m ~= "opps" and m ~= "overview" then S.PauseOpportunities() end
+        if UI.StrategyView then UI.StrategyView.Close() end
+        if m ~= "opps" then W.Strategy.Pause("opp") end
+        if m ~= "craft" and m ~= "shop" and m ~= "advisor" then W.Strategy.Pause("queue") end
+        if m ~= "shop" then W.Strategy.Pause("suggest") end
+        W.Strategy.Pause("confirm")
+    end
     mode = m
-    if m~='opps'and m~='overview'and m~='craft'then S.PauseOpportunities()end
     if not f then return end
     for key, page in pairs(pages) do page:SetShown(key == m) end
     PaintNav()
@@ -143,7 +165,7 @@ local function Flush()
     Win.Render()
 end
 
-local function Schedule(kind)
+Schedule = function(kind)
     if kind == "read" then dirtyRead = true end
     if kind == "merchant" then dirtyMerchant = true end
     if scheduled then return end
@@ -158,8 +180,9 @@ end
 ---------------------------------------------------------------------------
 -- Building
 ---------------------------------------------------------------------------
--- The leather of a band (header or footer): the dark and warm style-v2 tiles under the quiet header grain, as the settings window draws it
+-- Shared title and footer band. The fallback supports tests without the design core.
 local function Band(frame)
+    if Design then return Components.Material(Design.Context(frame),frame,"charcoal_panel","panel") end
     local CL = R.CraftLook
     CL.Tile(frame, "BACKGROUND", -4, "dark", 1, { 0.90, 0.94, 0.98 })
     CL.Tile(frame, "BACKGROUND", -3, "warm", 0.04, { 0.70, 0.83, 0.96 })
@@ -170,11 +193,15 @@ local function BuildShell()
     local F, CL = R.FrameLook, R.CraftLook
     local RL, RT, RR = F.RailInsets()
     f.shell = F.Shell(f, { below = true, follow = true })
-    if f.shell.grain then f.shell.grain:Hide() end   -- the rock grain gives way to the leather
-    CL.Tile(f.shell, "BACKGROUND", -4, "dark", 1, { 0.90, 0.94, 0.98 }):SetAllPoints(f.shell.interior)
-    CL.QuietTile(f.shell, "outer", "BACKGROUND", -3):SetAllPoints(f.shell.interior)
-    CL.LegacyRails(f.shell, false)
-    f.frameArt = CL.Frame(f.shell)   -- the sculpted bronze frame of the settings window
+    if f.shell.quietForgedWindow then
+        f.frameArt = f.shell.quietForgedWindow
+    else
+        if f.shell.grain then f.shell.grain:Hide() end
+        CL.Tile(f.shell, "BACKGROUND", -4, "dark", 1, { 0.90, 0.94, 0.98 }):SetAllPoints(f.shell.interior)
+        CL.QuietTile(f.shell, "outer", "BACKGROUND", -3):SetAllPoints(f.shell.interior)
+        CL.LegacyRails(f.shell, false)
+        f.frameArt = CL.Frame(f.shell)
+    end
     F.FadeIn(f)
 
     -- header: the brand, and the close box
@@ -183,8 +210,12 @@ local function BuildShell()
     header:SetPoint("TOPRIGHT", -RR, -RT)
     header:SetHeight(HEADER_H - 4)
     Band(header)
-    f.shell:Sheen():Place(header, 0, 0, 0, 0)
-    f.shell:Groove():Place(header, "BOTTOM", 0, 0, 0)
+    if not Design then
+        f.shell:Sheen():Place(header, 0, 0, 0, 0)
+        f.shell:Groove():Place(header, "BOTTOM", 0, 0, 0)
+    else
+        local rule=UI.Rule(header);rule:SetPoint("BOTTOMLEFT");rule:SetPoint("BOTTOMRIGHT")
+    end
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart", function() f:StartMoving() end)
@@ -201,10 +232,11 @@ local function BuildShell()
     title:SetPoint("LEFT", brand, "RIGHT", 8, 0)
     title:SetText("Workshop")
     f.brand, f.title = brand, title
-    f.close = F.Close(header, function() f:Hide() end)
-    f.close:SetSize(28, 28)
-    CL.Control(f.close)
-    CL.Font(f.close.text, 16, true)
+    if Design then f.close=Components.CloseButton(Design.Context(header),header,function() f:Hide() end,28)
+    else
+        f.close = F.Close(header, function() f:Hide() end)
+        f.close:SetSize(28, 28); CL.Control(f.close); CL.Font(f.close.text, 16, true)
+    end
     f.close:SetPoint("RIGHT", header, "RIGHT", -10, 0)
     UI.Tip(f.close, "Close", "Closes the Workshop. Your queue is saved; nothing else changes.")
     -- the compact companion (Compact.lua): a small panel to keep up while travelling or crafting; it takes the window's place
@@ -219,6 +251,7 @@ local function BuildShell()
     nav:SetPoint("TOPLEFT", PAD, -PAGE_TOP)
     nav:SetPoint("BOTTOMLEFT", PAD, PAGE_BOTTOM)
     nav:SetWidth(NAV_W)
+    if Design then Design.Panel(nav,"well") else
     L.Surface(nav, K.nav, 0.97, K.bronzeLo, 0.5)
     L.Recess(nav, 1.3)
     nav:SetBackdropColor(0.075, 0.060, 0.048, 1)
@@ -229,6 +262,7 @@ local function BuildShell()
     edge:SetAllPoints(nav)
     edge:SetBackdrop({ edgeFile = CL.FILE.control, edgeSize = 8 })
     edge:SetBackdropBorderColor(0.72, 0.60, 0.48, 0.55)
+    end
     -- a faint emblem at the foot of the list, under the pages (the mockups' watermark; it takes no mouse and says nothing)
     local mark = nav:CreateTexture(nil, "BORDER")
     mark:SetSize(84, 84)
@@ -242,8 +276,10 @@ local function BuildShell()
     local well = CreateFrame("Frame", nil, f)
     well:SetPoint("TOPLEFT", nav, "TOPRIGHT", 12, 0)
     well:SetPoint("BOTTOMRIGHT", -PAD, PAGE_BOTTOM)
-    CL.Slice(well, "recess", "BACKGROUND", 0)
-    CL.QuietTile(well, "editor", "BACKGROUND", 3):SetAllPoints(well)
+    if Design then Design.Panel(well,"well") else
+        CL.Slice(well, "recess", "BACKGROUND", 0)
+        CL.QuietTile(well, "editor", "BACKGROUND", 3):SetAllPoints(well)
+    end
     f.well = well
 
     -- footer: the price status chip, and the last action's message
@@ -258,9 +294,9 @@ local function BuildShell()
     f.chip = UI.Chip(footer, 220, 22)
     f.chip.maxW = 330
     f.chip:SetPoint("LEFT", 8, 0)
-    UI.TipFn(f.chip, "Market prices", function(self) return self.tipLines and table.concat(self.tipLines, "\n") or nil end)
+    UI.TipFn(f.chip, "Local auction scans", function(self) return self.tipLines and table.concat(self.tipLines, "\n") or nil end)
     f.externalChip=UI.Chip(footer,220,22)
-    f.externalChip.maxW=260
+    f.externalChip.maxW=350
     f.externalChip:SetPoint('LEFT',f.chip,'RIGHT',8,0)
     UI.TipFn(f.externalChip,'Loaded Market server data',function() return table.concat(W.Bridge.Freshness().tip,'\n') end)
     f.externalChip:SetScript('OnMouseUp',function(_,button) if button=='LeftButton' then W.Bridge.RequestReload() end end)
@@ -287,7 +323,7 @@ local function BuildNav()
                 item:SetHeight(NAV_ROW)
                 item:SetPoint("TOPLEFT", 6, y)
                 item:SetPoint("TOPRIGHT", -6, y)
-                R.CraftLook.NavItem(item)
+                if not Design then R.CraftLook.NavItem(item) end
                 item.icon = item:CreateTexture(nil, "ARTWORK")
                 item.icon:SetSize(NAV_ICON, NAV_ICON)
                 item.icon:SetPoint("LEFT", 12, 0)
@@ -297,13 +333,16 @@ local function BuildNav()
                 item.text:SetPoint("RIGHT", -6, 0)
                 item.text:SetText(def.nav)
                 item.mode = key
-                item:SetScript("OnEnter", function(self)
-                    self.hover:SetAlpha(self.on and 0 or 0.55)
-                    if def.tip then
-                        UI.ShowTip(self, def.nav, def.tip)
-                    end
-                end)
-                item:SetScript("OnLeave", function(self) self.hover:SetAlpha(0); if GameTooltip then GameTooltip:Hide() end end)
+                if Design and Design.Navigation then
+                    item.navSkin=Design.Navigation(item,{text=item.text})
+                    if def.tip then UI.Tip(item,def.nav,def.tip) end
+                else
+                    item:SetScript("OnEnter", function(self)
+                        self.hover:SetAlpha(self.on and 0 or 0.55)
+                        if def.tip then UI.ShowTip(self, def.nav, def.tip) end
+                    end)
+                    item:SetScript("OnLeave", function(self) self.hover:SetAlpha(0); R.Interact.HideTip(self) end)
+                end
                 item:SetScript("OnClick", function(self) Win.SetMode(self.mode) end)
                 function item:SetOn(on) self.on = on and true or false end
                 navItems[key] = item
@@ -343,8 +382,9 @@ local function BuildPages()
 end
 
 local function Build()
+    local perf=R.Perf and R.Perf.on and R.Perf.Start("workshop.build")
     UI.Init()
-    L, K = R.Look, R.Look.pal
+    L, K = UI.L, UI.K
     f = CreateFrame("Frame", NAME, UIParent)
     f:Hide()
     f:SetSize(WIDTH, HEIGHT)
@@ -385,6 +425,7 @@ local function Build()
     f:HookScript("OnHide", function(self)
         token = token + 1
         fillToken = fillToken + 1
+        fillPending=false
         scheduled, dirtyRead, dirtyMerchant = false, false, false
         self:UnregisterAllEvents()
         UI.hoverRow = nil
@@ -393,6 +434,9 @@ local function Build()
             if W.Notice then W.Notice.Disarm() end
             S.Reset()
             Q.Unload()
+        else
+            S.PauseOpportunities()
+            W.Strategy.Pause("opp"); W.Strategy.Pause("suggest"); W.Strategy.Pause("confirm")
         end
     end)
     BuildShell()
@@ -412,6 +456,7 @@ local function Build()
         Compact()
     end
     if UISpecialFrames then tinsert(UISpecialFrames, NAME) end   -- Esc closes it (never the game menu's handler list)
+    if perf then R.Perf.Stop(perf) end
     return f
 end
 
@@ -433,6 +478,32 @@ end
 function Win.IsShown() return f ~= nil and f:IsShown() end
 function Win.Frame() return f end
 function Win.Lists() return UI.lists end
+function Win.ReviewState()
+    local opp=S.OpportunityStatus and S.OpportunityStatus() or {}
+    local activePage = pages[mode]
+    local dataPage = mode == "overview" or mode == "opps"
+    local strategyState = activePage and activePage.strategyState
+    local strategyPending = activePage and activePage.strategyPending or 0
+    local estimatePending = activePage and activePage.estimatePending or 0
+    local why
+    if not Win.IsShown() then why = "window hidden"
+    elseif fillPending then why = "recipe batches"
+    elseif dataPage and opp.error then why = "opportunity calculation failed"
+    elseif dataPage and (opp.running or (opp.pending or 0) > 0) then why = "opportunity calculation"
+    elseif dataPage and (opp.waiting or 0) > 0 then why = "waiting for item or market references"
+    elseif dataPage and (opp.refreshing or opp.notifying) then why = "ranking publication"
+    elseif strategyState == "planning" then why = "crafting strategy"
+    elseif strategyState == "failed" then why = "crafting strategy failed"
+    elseif strategyPending > 0 or estimatePending > 0 then why = "waiting for plan references"
+    elseif scheduled then why = "scheduled render" end
+    return {mode=mode, ready=not why, readyWhy=why or "ready",
+        strategyState=strategyState, strategyPending=strategyPending, estimatePending=estimatePending,
+        scheduled=scheduled, fillPending=fillPending, renders=renders, flushes=flushes,
+        opportunityRunning=opp.running==true, opportunityPending=opp.pending or 0,
+        opportunityWaiting=opp.waiting or 0, opportunityRefreshing=opp.refreshing==true,
+        opportunitySettled=opp.settled or 0, opportunityKnown=opp.known or 0, opportunityBatches=opp.batches or 0,
+        opportunityWorstBatch=opp.worstBatch or 0, opportunityInvalidations=(opp.invalidations or 0)+(opp.fullInvalidations or 0)}
+end
 function Win.Page(key) return pages[key] end
 function Win.Shop() return pages.shop end      -- the Shopping view (for the tests)
 function Win.Opps() return pages.opps end      -- the Opportunities view (for the tests)

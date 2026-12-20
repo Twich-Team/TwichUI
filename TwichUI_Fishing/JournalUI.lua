@@ -30,6 +30,7 @@ local function ItemValue(id, q)
     return e and ("Est. each " .. F.Economy.Text(e.unit) .. " · total " .. F.Economy.Text(e.total)) or ""
 end
 local H = F.Hud
+local Q, C = R.QuietForged, R.DesignComponents
 local J = F.Journal
 local U = {}
 F.JournalUI = U
@@ -122,13 +123,14 @@ end
 local function Button(parent, label, width, height, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, height)
-    b.bg = H.Slice(b, "j-btn", 12, "BACKGROUND")
+    if not Q then b.bg = H.Slice(b, "j-btn", 12, "BACKGROUND") end
     b.text = Text(b, 13, "strong", H.IVORY, "CENTER")
     b.text:SetAllPoints()
     b.text:SetText(label)
     b:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 0.92, 0.7, 1) end)
     b:SetScript("OnLeave", function(self) H.Color(self.text, H.IVORY) end)
     b:SetScript("OnClick", function() if onClick then onClick() end end)
+    if Q then Q.Button(b, "secondary") end
     return b
 end
 
@@ -145,9 +147,20 @@ local function List(parent, o)
     frame:EnableMouseWheel(true)
     L.frame = frame
     local bar = o.rows > 1
-    L.track = frame:CreateTexture(nil, "ARTWORK")
-    L.thumb = frame:CreateTexture(nil, "OVERLAY")
-    if bar then
+    local railWidth = 9
+    if Q and bar then
+        L.rail = C.Scrollbar(Q.Context(frame), frame, function(value)
+            L.offset = math.floor(value + 0.5)
+            L:Refresh()
+        end, 1, 1)
+        L.rail:SetPoint("TOPRIGHT", frame, "TOPRIGHT")
+        L.rail:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT")
+        railWidth = L.rail:GetWidth() + 3
+    else
+        L.track = frame:CreateTexture(nil, "ARTWORK")
+        L.thumb = frame:CreateTexture(nil, "OVERLAY")
+    end
+    if bar and not L.rail then
         Place(L.track, "TOPRIGHT", frame, "TOPRIGHT", 0, 0)
         L.track:SetSize(5, o.rows * o.h)
         L.track:SetColorTexture(0.05, 0.03, 0.02, 0.55)
@@ -155,6 +168,11 @@ local function List(parent, o)
         L.thumb:SetColorTexture(0.84, 0.62, 0.28, 0.9)
     end
     local function Look(btn)
+        if btn.sharedRow then
+            btn.sharedRow:SetSelected(btn.selected)
+            btn.sharedRow:SetHot(btn.hovered == true)
+            return
+        end
         if o.plain then
             btn.bg:SetShown(false)
             btn.plate:SetShown(btn.selected or btn.hovered)
@@ -167,14 +185,16 @@ local function List(parent, o)
     end
     for i = 1, o.rows do
         local b = CreateFrame("Button", nil, frame)
-        b:SetSize(o.width - (bar and 9 or 0), o.h - (o.gap or 3))
+        b:SetSize(o.width - (bar and railWidth or 0), o.h - (o.gap or 3))
         Place(b, "TOPLEFT", frame, "TOPLEFT", 0, -(i - 1) * o.h)
-        b.bg = H.Slice(b, "j-row", 10, "BACKGROUND")
+        if Q then b.sharedRow = Q.Row(b, { managed = true }) else b.bg = H.Slice(b, "j-row", 10, "BACKGROUND") end
         if o.plain then
-            b.plate = b:CreateTexture(nil, "BACKGROUND", nil, 2)
-            b.plate:SetAllPoints()
-            b.plate:SetColorTexture(0.96, 0.72, 0.30, 0.22)
-            b.plate:Hide()
+            if not Q then
+                b.plate = b:CreateTexture(nil, "BACKGROUND", nil, 2)
+                b.plate:SetAllPoints()
+                b.plate:SetColorTexture(0.96, 0.72, 0.30, 0.22)
+                b.plate:Hide()
+            end
             b.line = b:CreateTexture(nil, "ARTWORK")
             b.line:SetColorTexture(0.62, 0.45, 0.24, 0.22)
             b.line:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 6, 0)
@@ -204,11 +224,17 @@ local function List(parent, o)
                 Look(b)
                 o.fill(b, item, self.offset + i)
             else
+                b.hovered = false
+                if b.sharedRow then b.sharedRow:Reset() end
                 b:Hide()
             end
         end
         if bar then
             local n = #self.items
+            if self.rail then
+                self.rail:SetMetrics(n, o.rows, self.offset)
+                return
+            end
             local show = n > o.rows
             self.thumb:SetShown(show)
             self.track:SetShown(show)
@@ -257,7 +283,10 @@ local function Strip(parent, y, width, height, count)
                 c.glyph = self:CreateTexture(nil, "ARTWORK")
                 c.glyph:SetSize(26, 26)
                 c.value = Text(self, 18, "serif", H.IVORY, "CENTER")
-                c.label = Text(self, 12, "body", H.MUTED, "CENTER")
+                c.label = Text(self, 11, "body", H.MUTED, "CENTER")
+                c.label:SetWordWrap(true)
+                c.label:SetMaxLines(2)
+                c.label:SetJustifyV("TOP")
                 self.cells[i] = c
                 c.sep = self:CreateTexture(nil, "ARTWORK")
                 c.sep:SetColorTexture(0.62, 0.45, 0.24, 0.35)
@@ -266,12 +295,12 @@ local function Strip(parent, y, width, height, count)
             c.glyph:SetShown(d ~= nil); c.value:SetShown(d ~= nil); c.label:SetShown(d ~= nil); c.sep:SetShown(d ~= nil and i > 1)
             if d then
                 local cx = (i - 0.5) * w
-                c.glyph:ClearAllPoints(); c.glyph:SetPoint("TOP", self, "TOPLEFT", cx, -7)
+                c.glyph:ClearAllPoints(); c.glyph:SetPoint("TOP", self, "TOPLEFT", cx, -5)
                 if d.glyph and H.ART[d.glyph] then H.Texture(c.glyph, d.glyph) c.glyph:Show() else c.glyph:Hide() end
-                c.value:ClearAllPoints(); c.value:SetPoint("TOP", self, "TOPLEFT", cx, -35)
+                c.value:ClearAllPoints(); c.value:SetPoint("TOP", self, "TOPLEFT", cx, -29)
                 c.value:SetWidth(w - 8); c.value:SetText(d.value)
-                c.label:ClearAllPoints(); c.label:SetPoint("TOP", self, "TOPLEFT", cx, -59)
-                c.label:SetWidth(w - 8); c.label:SetText(d.label)
+                c.label:ClearAllPoints(); c.label:SetPoint("TOP", self, "TOPLEFT", cx, -51)
+                c.label:SetWidth(w - 8); c.label:SetHeight(height - 54); c.label:SetText(d.label)
                 c.sep:ClearAllPoints(); c.sep:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * w, -12)
                 c.sep:SetSize(1, height - 24)
             end
@@ -1170,7 +1199,7 @@ local function Build()
     f:SetMovable(true)
     f:EnableMouse(true)
     f:Hide()
-    f.bg = H.Slice(f, "j-frame", U.FRAME_CUT, "BACKGROUND")
+    if Q then Q.Window(f) else f.bg = H.Slice(f, "j-frame", U.FRAME_CUT, "BACKGROUND") end
     f.icon = f:CreateTexture(nil, "ARTWORK")
     f.icon:SetSize(30, 30)
     f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -24)
@@ -1190,19 +1219,23 @@ local function Build()
     drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart", function() f:StartMoving() end)
     drag:SetScript("OnDragStop", function() Dropped(f) end)
-    f.close = CreateFrame("Button", nil, f)
+    if Q then
+        f.close = C.CloseButton(Q.Context(f), f, function() U.Close() end, 30)
+    else
+        f.close = CreateFrame("Button", nil, f)
+        f.close.tex = f.close:CreateTexture(nil, "ARTWORK")
+        f.close.tex:SetAllPoints()
+        H.Texture(f.close.tex, "j-close")
+        f.close:SetScript("OnClick", function() U.Close() end)
+    end
     f.close:SetSize(30, 30)
     f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -24)
-    f.close.tex = f.close:CreateTexture(nil, "ARTWORK")
-    f.close.tex:SetAllPoints()
-    H.Texture(f.close.tex, "j-close")
-    f.close:SetScript("OnClick", function() U.Close() end)
     -- navigation
     for i, key in ipairs(U.PAGES) do
         local b = CreateFrame("Button", nil, f)
         b:SetSize(136, 38)
         b:SetPoint("TOPLEFT", f, "TOPLEFT", 30, -74 - (i - 1) * 44)
-        b.bg = H.Slice(b, "j-nav", 12, "BACKGROUND")
+        if not Q then b.bg = H.Slice(b, "j-nav", 12, "BACKGROUND") end
         b.glyph = b:CreateTexture(nil, "ARTWORK")
         b.glyph:SetSize(22, 22)
         b.glyph:SetPoint("LEFT", b, "LEFT", 12, 0)
@@ -1210,6 +1243,8 @@ local function Build()
         b.text = Text(b, 14, "strong", H.IVORY)
         b.text:SetPoint("LEFT", b, "LEFT", 42, 0)
         b.text:SetText(U.LABEL[key])
+        b.text:SetPoint("RIGHT", -6, 0)
+        if Q then b.navigation = Q.Navigation(b, { text = b.text }) end
         b.key = key
         b:SetScript("OnClick", function() U.Show(key) end)
         b:SetScript("OnEnter", function(self) self.hovered = true; U.Look() end)
@@ -1224,7 +1259,7 @@ local function Build()
     f.panel = CreateFrame("Frame", nil, f)
     f.panel:SetSize(U.W - 184, U.H - 86)
     f.panel:SetPoint("TOPLEFT", f, "TOPLEFT", 174, -66)
-    f.panel.bg = H.Slice(f.panel, "j-recess", 24, "BACKGROUND")
+    if Q then Q.Panel(f.panel, "well") else f.panel.bg = H.Slice(f.panel, "j-recess", 24, "BACKGROUND") end
     for _, key in ipairs(U.PAGES) do
         local page = CreateFrame("Frame", nil, f.panel)
         page:SetPoint("TOPLEFT", f.panel, "TOPLEFT", 22, -22)
@@ -1255,9 +1290,13 @@ function U.Clock() return clock ~= nil end
 function U.Look()
     for key, b in pairs(nav) do
         local on = key == current
-        b.bg:SetArt(on and "j-nav-on" or "j-nav")
-        b.bg:SetVertexColor(1, 1, 1, (on or b.hovered) and 1 or 0.85)
-        H.Color(b.text, on and { 0.12, 0.07, 0.03 } or (b.hovered and H.GOLD or H.IVORY))
+        if b.navigation then
+            b.navigation:SetSelected(on)
+        else
+            b.bg:SetArt(on and "j-nav-on" or "j-nav")
+            b.bg:SetVertexColor(1, 1, 1, (on or b.hovered) and 1 or 0.85)
+            H.Color(b.text, on and { 0.12, 0.07, 0.03 } or (b.hovered and H.GOLD or H.IVORY))
+        end
     end
 end
 
@@ -1370,7 +1409,7 @@ local function BuildSummary()
     f:SetMovable(true)
     f:EnableMouse(true)
     f:Hide()
-    f.bg = H.Slice(f, "j-frame", U.FRAME_CUT, "BACKGROUND")
+    if Q then Q.Window(f) else f.bg = H.Slice(f, "j-frame", U.FRAME_CUT, "BACKGROUND") end
     f.icon = f:CreateTexture(nil, "ARTWORK")
     f.icon:SetSize(28, 28)
     f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -24)
@@ -1386,13 +1425,17 @@ local function BuildSummary()
     drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart", function() f:StartMoving() end)
     drag:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
-    f.close = CreateFrame("Button", nil, f)
+    if Q then
+        f.close = C.CloseButton(Q.Context(f), f, function() U.CloseSummary() end, 28)
+    else
+        f.close = CreateFrame("Button", nil, f)
+        f.close.tex = f.close:CreateTexture(nil, "ARTWORK")
+        f.close.tex:SetAllPoints()
+        H.Texture(f.close.tex, "j-close")
+        f.close:SetScript("OnClick", function() U.CloseSummary() end)
+    end
     f.close:SetSize(28, 28)
     f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -24)
-    f.close.tex = f.close:CreateTexture(nil, "ARTWORK")
-    f.close.tex:SetAllPoints()
-    H.Texture(f.close.tex, "j-close")
-    f.close:SetScript("OnClick", function() U.CloseSummary() end)
     -- where, and how long
     f.zone = Text(f, 18, "serif", H.GOLD)
     f.zone:SetPoint("TOPLEFT", f, "TOPLEFT", 40, -74)

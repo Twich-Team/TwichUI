@@ -227,10 +227,10 @@ local function Build()
     local scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 8, -8)
     scroll:SetPoint("BOTTOMRIGHT", -26, 8)
-    if L.ScrollBar then L.ScrollBar(scroll) end
     f.content = CreateFrame("Frame", nil, scroll)
     f.content:SetSize(CELL * COLS, 1)
     scroll:SetScrollChild(f.content)
+    if R.QuietForged then R.QuietForged.Scroll(scroll, { shared = true }) elseif L.ScrollBar then L.ScrollBar(scroll) end
     f.empty = L.Text(box, "small")
     f.empty:SetPoint("CENTER", 0, 0)
 

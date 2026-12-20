@@ -19,7 +19,7 @@ local ROW = 30
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local MAX_REQUESTS = 2
 
-local function Wg() return R.SettingsWidgets end
+local function Wg() return R.SettingsMaterial.ReminderWidgets end
 local function RM() return R.Reminders end
 
 function Ed.Thumb(tex, d, size)
@@ -88,7 +88,7 @@ local function Section(parent, icon, title)
     local G = Wg()
     local s = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     s:SetWidth(W)
-    local M = R.SettingsMaterial
+    local M = R.SettingsMaterial.ReminderUI
     if M then M.PanelFace(s, "walnut") else G.Panel(s) end
     s.icon = s:CreateTexture(nil, "ARTWORK")
     s.icon:SetSize(ICON, ICON)
@@ -109,7 +109,7 @@ local function Top() return ICON + 16 end
 local function Label(parent, text)
     local fs = Wg().Text(parent, "body")
     fs:SetText(text)
-    R.SettingsMaterial.ReminderFont(fs, 14, true)
+    R.SettingsMaterial.ReminderUI.ReminderFont(fs, 14, true)
     fs:SetWidth(CTRL_X - LABEL_X - 8)
     fs:SetWordWrap(false)
     return fs
@@ -159,7 +159,7 @@ local function Dropdown(parent, w, choices, onPick, tipTitle, tip)
     local d = Wg().Dropdown(parent, w, onPick)
     d:SetChoices(choices)
     if tip then R.Interact.Tip(d, tipTitle, tip) end
-    if R.SettingsMaterial then R.SettingsMaterial.ReminderControl(d, "dropdown") end
+    if R.SettingsMaterial.ReminderUI then R.SettingsMaterial.ReminderUI.ReminderControl(d, "dropdown") end
     return d
 end
 
@@ -199,7 +199,7 @@ end
 local function ShowSection(parent, env)
     local s = Section(parent, nil, "Appearance")
     local function Set(key, value) local ok, why = RM().SetDisplay(env.id(), key, value) if not ok then env.Say(why, "warn") end end
-    local G, M = Wg(), R.SettingsMaterial
+    local G, M = Wg(), R.SettingsMaterial.ReminderUI
 
     s.subtitle = M.ReminderFont(G.Text(s, "body"), 14)
     s.subtitle:SetText("Customize how this reminder looks when it appears.")
@@ -214,7 +214,7 @@ local function ShowSection(parent, env)
         local b = M.Segment(s, "", 100, function()
             local ok, why = RM().Gallery.SetUIMode(env.id(), ui)
             if not ok then env.Say(why, "warn") end
-        end)
+        end, MODE_H)
         b:SetHeight(MODE_H)
         b.ui = ui
         b.glyph = ModeGlyph(b, ui)
@@ -372,7 +372,7 @@ local function PlacementSection(parent, env)
     s.toggle = Wg().Button(s, "Placement and effects", 220, "secondary", function()
         Ed.placementOpen = not Ed.placementOpen; env.Changed()
     end)
-    R.SettingsMaterial.Disclosure(s.toggle)
+    R.SettingsMaterial.ReminderUI.Disclosure(s.toggle)
     s.title:Hide(); s.icon:Hide()
     local function Set(key, value) local ok, why = RM().SetDisplay(env.id(), key, value) if not ok then env.Say(why, "warn") end end
     local function Whole(fn) return function(v) fn(math.floor(v + 0.5)) end end
@@ -697,7 +697,7 @@ local function GlowSection(parent, env)
     s.spellBox:SetScript("OnReceiveDrag", TakeCursor)
     s.spellBox:HookScript("OnMouseDown", function() if GetCursorInfo and GetCursorInfo() then TakeCursor() end end)
     R.Interact.Tip(s.spellBox, "Spell to glow", "Its spell ID or link, or the spell dropped here from your spellbook. Press Enter. Every rank of it counts, and a macro that casts it.")
-    s.spellName = R.SettingsMaterial.ReminderFont(G.Text(s, "body"), 14)
+    s.spellName = R.SettingsMaterial.ReminderUI.ReminderFont(G.Text(s, "body"), 14)
 
     s.lookLabel = Label(s, "Look")
     s.look = Dropdown(s, 130, Choices(RM().GLOW_CHOICES.look), function(value) Set("look", value) end, "Look", "The glow's art: the same looks Action bar glows uses.")
@@ -824,7 +824,7 @@ end
 
 -- A line for each condition and group of a decision, a group before what is in it and what is in it a step in.
 local function ResultRow(parent)
-    local G, M = Wg(), R.SettingsMaterial
+    local G, M = Wg(), R.SettingsMaterial.ReminderUI
     local row = CreateFrame("Frame", nil, parent)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(25, 25); row.icon:SetPoint("TOPLEFT", 0, -2)
@@ -881,10 +881,10 @@ local function TestSection(parent, env)
     local NODES = RM().MAX_CONDITIONS + RM().MAX_GROUPS
     s.liveHead = Wg().Text(s, "body")
     s.liveHead:SetText("Current visibility")
-    R.SettingsMaterial.ReminderFont(s.liveHead, 17, true)
+    R.SettingsMaterial.ReminderUI.ReminderFont(s.liveHead, 17, true)
     s.eye = s:CreateTexture(nil, "ARTWORK")
     s.eye:SetSize(22, 22)
-    s.conditionHead = R.SettingsMaterial.ReminderFont(Wg().Text(s, "body"), 14, true)
+    s.conditionHead = R.SettingsMaterial.ReminderUI.ReminderFont(Wg().Text(s, "body"), 14, true)
     s.conditionHead:SetText("Condition results · live observations")
     s.liveResult = Note(s)
     s.live = {}
@@ -919,13 +919,13 @@ local function TestSection(parent, env)
     s.details = Wg().Button(s, "› Technical details", 160, "secondary", function()
         Ed.technicalOpen = not Ed.technicalOpen; env.Changed()
     end)
-    R.SettingsMaterial.Disclosure(s.details)
-    R.SettingsMaterial.ReminderControl(s.details, "secondary")
+    R.SettingsMaterial.ReminderUI.Disclosure(s.details)
+    R.SettingsMaterial.ReminderUI.ReminderControl(s.details, "secondary")
     s.try = Wg().Button(s, "› Try a situation", 160, "secondary", function()
         Ed.situationOpen = not Ed.situationOpen; env.Changed()
     end)
-    R.SettingsMaterial.Disclosure(s.try)
-    R.SettingsMaterial.ReminderControl(s.try, "secondary")
+    R.SettingsMaterial.ReminderUI.Disclosure(s.try)
+    R.SettingsMaterial.ReminderUI.ReminderControl(s.try, "secondary")
     local parts = { s.liveHead, s.liveResult, s.simHead, s.simTag, s.simIntro, s.simResult, s.conditionHead, s.eye, s.details, s.technical, s.try }
     for i = 1, NODES do parts[#parts + 1] = s.live[i]; parts[#parts + 1] = s.sim[i] end
     for i = 1, RM().MAX_CONDITIONS do parts[#parts + 1] = s.picks[i]; parts[#parts + 1] = s.pickLabels[i] end
@@ -1016,10 +1016,10 @@ function Ed.Build(parent, env)
     test.toggle:SetParent(placement)
     for _, section in ipairs(Ed.sections) do
         for _, key in ipairs({ "itemBox", "textBox", "spellBox", "x", "y" }) do
-            if section[key] and R.SettingsMaterial then R.SettingsMaterial.ReminderControl(section[key], "field") end
+            if section[key] and R.SettingsMaterial.ReminderUI then R.SettingsMaterial.ReminderUI.ReminderControl(section[key], "field") end
         end
         for _, key in ipairs({ "move", "play", "toggle" }) do
-            if section[key] and R.SettingsMaterial then R.SettingsMaterial.ReminderControl(section[key]) end
+            if section[key] and R.SettingsMaterial.ReminderUI then R.SettingsMaterial.ReminderUI.ReminderControl(section[key]) end
         end
     end
     return Ed.sections

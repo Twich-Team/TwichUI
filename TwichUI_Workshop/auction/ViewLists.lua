@@ -3,7 +3,7 @@
 -- Opening a list never scans. Checking prices is explicit, one item at a time through the same read layer (and
 -- throttling) as Browse; it only updates the prices shown here. Nothing in this file buys anything.
 local R, W = TwichUI, TwichUI.Workshop
-local A, UI, L, AD, D = W.AuctionUI, W.UI, W.AuctionLists, W.AdvisorData, W.AuctionBrowseData
+local A, UI, L, AD, D = W.AuctionUI, (W.AuctionUI.Style or W.UI), W.AuctionLists, W.AdvisorData, W.AuctionBrowseData
 local V = {}
 A.Lists = V
 local page
@@ -143,7 +143,7 @@ local function Goals()
     if goals then return goals end
     local f = CreateFrame("Frame", "TwichUIAuctionListGoals", UIParent)
     f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetClampedToScreen(true); f:EnableMouse(true); f:Hide(); f:SetSize(310, 292)
-    UI.Panel(f, "card")
+    if UI.Popup then UI.Popup(f) else UI.Panel(f, "card") end
     local catcher = CreateFrame("Button", nil, UIParent)
     catcher:SetAllPoints(UIParent); catcher:SetFrameStrata("FULLSCREEN"); catcher:Hide()
     catcher:SetScript("OnClick", function() f:Hide() end)
@@ -188,11 +188,11 @@ local function Goals()
         elseif blank then L.SetPrice(self.list, e.key, nil)
         elseif not L.SetPrice(self.list, e.key, copper) then A.Note("That max price is not valid.") end
     end
-    f:SetScript("OnShow", function() catcher:Show() end)
+    f:SetScript("OnShow", function() if not R.QuietForged then catcher:Show() end end)
     f:SetScript("OnHide", function(self)
         catcher:Hide()
         if not self.skip then self:Commit() end
-        self.skip = nil
+        self.skip = nil;self.anchor=nil
         if page and A.Mode() == "lists" then A.Render() end
     end)
     if UISpecialFrames then tinsert(UISpecialFrames, "TwichUIAuctionListGoals") end
@@ -202,13 +202,13 @@ end
 function V.EditGoals(anchor, listID, entry)
     local f = Goals()
     if f:IsShown() then f:Hide() end
-    f.list, f.entry, f.skip = listID, entry, nil
+    f.list, f.entry, f.skip, f.anchor = listID, entry, nil, anchor
     f.title:SetText(AD.Info(entry.item).name or ("Item " .. entry.item))
     f.qty:SetText(entry.qty and tostring(entry.qty) or ""); f.price:SetText(MoneyText(entry.price))
     f.price.hint:SetShown(f.price:GetText() == "")
     f.view:SetEnabled((entry.suffix or 0) == 0 or A.Live())
     f:ClearAllPoints(); f:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
-    f:Show(); f:Raise()
+    A.OpenPopup(f,anchor)
     f.qty:SetFocus()
 end
 
@@ -398,12 +398,16 @@ local function ListRow(parent)
     r.text:SetPoint("TOPLEFT", 38, -7); r.text:SetPoint("RIGHT", -8, 0)
     r.count = UI.Text(r, 11, UI.K.textDim); r.count:SetJustifyH("LEFT")
     r.count:SetPoint("TOPLEFT", 38, -25); r.count:SetPoint("RIGHT", -8, 0)
-    r:SetScript("OnClick", function(self)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r:SetScript("OnClick", function(self, button)
         if not self.data then return end
-        page.selected = self.data.id; page.naming = nil; page.checked = nil
+        if button == "RightButton" then V.Options(self, self.data.id); return end
+        A.CloseActionMenu()
+        page.selected = self.data.id; page.naming = nil; page.renameTarget = nil; page.checked = nil
         A.Render()
     end)
     r.fill = function(self, list)
+        if self.data and self.data.id ~= list.id then A.CloseActionMenu(self) end
         self.data = list
         DrawIcon(self.icon, L.Icon(list), 22)
         self.text:SetText(list.name)
@@ -413,15 +417,16 @@ local function ListRow(parent)
     end
     return r
 end
-local function Naming(p, mode)
-    local list = Selected()
+local function Naming(p, mode, id)
+    local list = L.Get(id or p.selected)
     if mode == "rename" and not list then return end
     p.naming = mode
+    p.renameTarget = mode == "rename" and list.id or nil
     p.nameBox:SetText(mode == "rename" and list.name or ""); p.nameDialog:Show(); p.nameBox:SetFocus()
     A.Render()
 end
 local function CancelNaming(p)
-    p.naming = nil; p.newIcon = nil; p.nameBox:ClearFocus(); p.nameDialog:Hide()
+    p.naming = nil; p.renameTarget = nil; p.newIcon = nil; p.nameBox:ClearFocus(); p.nameDialog:Hide()
     A.Render()
 end
 local function FinishNaming(p)
@@ -432,24 +437,26 @@ local function FinishNaming(p)
         if not id then A.Note(why or "Could not create the list."); return end
         p.selected = id; p.newIcon = nil
     else
-        local list = Selected()
+        local list = L.Get(p.renameTarget or p.selected)
         if list and not L.Rename(list.id, text) then A.Note("Enter a list name."); return end
     end
-    p.naming = nil; p.newIcon = nil; p.nameBox:ClearFocus(); p.nameDialog:Hide()
+    p.naming = nil; p.renameTarget = nil; p.newIcon = nil; p.nameBox:ClearFocus(); p.nameDialog:Hide()
     A.Render()
 end
-function V.Options(anchor)
-    local list = Selected()
+function V.Options(anchor, id)
+    local list = L.Get(id or page.selected)
     if not list then return end
     A.ActionMenu(anchor, {
-        { text = "Change icon…", run = function() V.ChooseIcon(list.id) end },
-        { text = "Rename list", run = function() Naming(page, "rename") end },
-        { text = "Delete list", run = function()
+        { label = "Change icon…", action = function() V.ChooseIcon(list.id) end },
+        { label = "Rename list", action = function() Naming(page, "rename", list.id) end },
+        { label = "Delete list", destructive = true, action = function()
             A.ActionMenu(anchor, {
-                { text = "Yes, delete \"" .. UI.Shorten(list.name, 18) .. "\"", run = function()
-                    L.Delete(list.id); page.selected = nil; A.Render()
+                { label = "Yes, delete \"" .. UI.Shorten(list.name, 18) .. "\"", destructive = true, action = function()
+                    L.Delete(list.id)
+                    if page.selected == list.id then page.selected = nil end
+                    A.Render()
                 end },
-                { text = "Keep it", quiet = true },
+                { label = "Keep it", color = UI.K.textDim },
             })
         end },
     })
@@ -498,6 +505,21 @@ local function Label(parent, text, anchor, off, width)
     t:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", -(off + 20), 5); t:SetText(text)
     return t
 end
+local function FitHeader(p)
+    for _, button in ipairs({ p.options, p.addItems, p.refresh }) do
+        -- Native anchor conversion can round an integral logical width slightly below
+        -- its target. Reserve one device pixel beyond the measured minimum.
+        local minimum=button:PreferredWidth()
+        local scale=button:GetEffectiveScale()
+        local width=math.ceil(minimum+1/math.max(.1,scale))
+        if math.abs(button:GetWidth()-width)>.01 then button:SetWidth(width) end
+    end
+    local right = p.addItems:IsShown() and p.addItems or p.options
+    if p.headerAction == right then return end
+    p.headerAction = right
+    p.title:ClearAllPoints(); p.title:SetPoint("TOPLEFT", 56, -9); p.title:SetPoint("RIGHT", right, "LEFT", -12, 0)
+    p.summary:ClearAllPoints(); p.summary:SetPoint("TOPLEFT", 56, -34); p.summary:SetPoint("RIGHT", right, "LEFT", -12, 0)
+end
 local function Build(p)
     page = p
     p.queue = nil
@@ -513,7 +535,7 @@ local function Build(p)
     local box = CreateFrame("Frame", nil, dlg); dlg.card = box
     box:SetSize(400, 250); box:SetPoint("CENTER", dlg, "CENTER", 0, 20); box:SetFrameLevel(dlg:GetFrameLevel() + 2)
     UI.Panel(box, "espresso")
-    dlg.title = UI.Text(box, 16, UI.K.text); dlg.title:SetPoint("TOPLEFT", 20, -18)
+    dlg.title = UI.Text(box, 16, UI.K.text, "serif"); dlg.title:SetPoint("TOPLEFT", 20, -18)
     dlg.nameLabel = UI.Text(box, 12, UI.K.textDim); dlg.nameLabel:SetPoint("TOPLEFT", 20, -52); dlg.nameLabel:SetText("List name")
     p.nameBox = UI.L.EditBox(box, 100, 32); UI.CL.Dress(p.nameBox, "field")
     p.nameBox:SetPoint("TOPLEFT", 20, -72); p.nameBox:SetPoint("TOPRIGHT", -20, -72); p.nameBox:SetMaxLetters(L.NAME_MAX)
@@ -550,9 +572,7 @@ local function Build(p)
     p.iconButton:SetScript("OnClick", function() local l = Selected(); if l then V.ChooseIcon(l.id) end end)
     UI.Tip(p.iconButton, "Change icon", "Choose an icon for this list.")
     p.title = UI.Text(head, 19, UI.K.bronzeText, "serif"); p.title:SetJustifyH("LEFT"); p.title:SetWordWrap(false)
-    p.title:SetPoint("TOPLEFT", 56, -9); p.title:SetPoint("RIGHT", -200, 0)
     p.summary = UI.Text(head, 12, UI.K.textDim); p.summary:SetJustifyH("LEFT")
-    p.summary:SetPoint("TOPLEFT", 56, -34); p.summary:SetPoint("RIGHT", -200, 0)
     p.options = UI.Button(head, "Options", 66, "secondary", function() V.Options(p.options) end, 28)
     p.options:SetPoint("RIGHT", -10, 0)
     UI.Tip(p.options, "List options", "Rename or delete this list.")
@@ -574,6 +594,7 @@ local function Build(p)
     -- The inset table.
     p.list = UI.List(body, ROW_H, MakeRow, 360, false, true)
     p.list.box:SetPoint("TOPLEFT", 12, -136); p.list.box:SetPoint("TOPRIGHT", -12, -136)   -- fills the container
+    if UI.HeaderBand then UI.HeaderBand(body,104,31) end
     p.labels = {
         Label(body, "In bags / Wanted", p.list.box, COL.qty[1], COL.qty[2]),
         Label(body, "Price each", p.list.box, COL.price[1], COL.price[2]),
@@ -647,6 +668,7 @@ local function Render(p)
     -- Header
     p.header:SetShown(list ~= nil)
     p.addItems:SetShown(show)
+    FitHeader(p)
     p.title:SetText(list and list.name or "")
     if list then DrawIcon(p.iconButton.tex, L.Icon(list), 32) end
     local rows, restock = V.Rows(items)
@@ -691,7 +713,8 @@ local function Render(p)
     end
 end
 local function Release(p)
-    p.queue = nil; p.naming = nil; p.newIcon = nil; p.autoDone = nil
+    p.queue = nil; p.naming = nil; p.renameTarget = nil; p.newIcon = nil; p.autoDone = nil
+    A.CloseActionMenu()
     if p.events then p.events:UnregisterAllEvents() end
     if p.nameDialog then p.nameDialog:Hide() end
     if A.CloseSaveMenu then A.CloseSaveMenu() end

@@ -1,0 +1,284 @@
+{
+  "sourceArchive": "Sounds.zip",
+  "sourceArchiveSha256": "41e4ab9aa08771d89ebef1993785af108fefa13da513e93243f334f1572ae3c3",
+  "provenance": "Owner-supplied sound set for Quiet Forged. Native audition and final variant preference pending owner review.",
+  "encoding": "Ogg/Vorbis, original stereo PCM sample rate and duration; attenuation only. Extra quiet = standard -6 dB.",
+  "variants": [
+    {
+      "group": "Artisan Latch",
+      "variant": 1,
+      "source": "Sounds/Artisan Latch/A_miniature,_beautif_#1-1797783614010.wav",
+      "sourceSha256": "948a4fcd1ede3c65b2983ee356455052ebc796803ca79cf08394e24e08ee558c",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.6065,
+      "sourcePeakDbfs": -10.96,
+      "sourceActiveRmsDbfs": -32.63,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/artisan-latch-1.ogg",
+          "gainDb": 0.0,
+          "sha256": "d786c23ff8bd007d3db29dc974ad89cba5d80d951ced420736a7b6ea0724adcf"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/artisan-latch-1-soft.ogg",
+          "gainDb": -6.0,
+          "sha256": "2e00a41c4a1f8b8788e650108c2d4847149ba3e8e8580767934b6285deb79f7b"
+        }
+      }
+    },
+    {
+      "group": "Artisan Latch",
+      "variant": 2,
+      "source": "Sounds/Artisan Latch/A_miniature,_beautif_#2-1797783614011.wav",
+      "sourceSha256": "8f56036ef0c4ffb2338df851273c6aeb2ced74d90d067d7f2b956e1c8660697d",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.6065,
+      "sourcePeakDbfs": -7.83,
+      "sourceActiveRmsDbfs": -30.06,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/artisan-latch-2.ogg",
+          "gainDb": -1.94,
+          "sha256": "d9d47af35459465cf98021d0cc3ae124d2247296f2d890ed395994b22ff7f238"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/artisan-latch-2-soft.ogg",
+          "gainDb": -7.94,
+          "sha256": "6fcdc8b945a4c944baf6a76c6b878009718fd12c228401e40dc6b24b86a9a8c8"
+        }
+      }
+    },
+    {
+      "group": "Artisan Latch",
+      "variant": 3,
+      "source": "Sounds/Artisan Latch/A_miniature,_beautif_#3-1797783614011.wav",
+      "sourceSha256": "c4f1b78418c8cdbe732cc7a10f076801c60762c5f9d53acc686ece8598948e0f",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.6065,
+      "sourcePeakDbfs": -10.66,
+      "sourceActiveRmsDbfs": -31.92,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/artisan-latch-3.ogg",
+          "gainDb": -0.08,
+          "sha256": "353305e8ffd483794ee498ae75ea5d99aa079f3902c8a0b082d109f50cb6a4e7"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/artisan-latch-3-soft.ogg",
+          "gainDb": -6.08,
+          "sha256": "59187db4d3f7cf3cbd59f2344c4a8afbc4d3136e6ea055737e7812d1b84b3609"
+        }
+      }
+    },
+    {
+      "group": "Artisan Latch",
+      "variant": 4,
+      "source": "Sounds/Artisan Latch/A_miniature,_beautif_#4-1797783614011.wav",
+      "sourceSha256": "6eb21fcb689a6c4e4406d84bc1abf13ed27618c87b92961a63eacaec2867599d",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.6065,
+      "sourcePeakDbfs": -8.25,
+      "sourceActiveRmsDbfs": -30.35,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/artisan-latch-4.ogg",
+          "gainDb": -1.65,
+          "sha256": "110b00f6a29b929e73bdd0f8297fab127990c207f28eef7bac6782f8e5e38f9d"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/artisan-latch-4-soft.ogg",
+          "gainDb": -7.65,
+          "sha256": "389301fff6b80b74c9e7c8addad274d0193426fc4245ed5776672e56eb47376f"
+        }
+      }
+    },
+    {
+      "group": "Forged Click",
+      "variant": 1,
+      "source": "Sounds/Forged Click/A_single,_exceptiona_#1-1797783499817.wav",
+      "sourceSha256": "b2de7995b7526fe17505518db3a96f5b7001baf3bdd0a3a8fe6b9f482bac1bb8",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.4865,
+      "sourcePeakDbfs": -4.14,
+      "sourceActiveRmsDbfs": -28.16,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/forged-click-1.ogg",
+          "gainDb": -3.86,
+          "sha256": "08fc996385b5ea3c267113f8deea65d3c8ccde34f436695bf31d933fab22b77f"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/forged-click-1-soft.ogg",
+          "gainDb": -9.86,
+          "sha256": "c3bce531ed054f4d92f897f3322a7eb2131232c53e65cb2c73ceade36b65ef8c"
+        }
+      }
+    },
+    {
+      "group": "Forged Click",
+      "variant": 2,
+      "source": "Sounds/Forged Click/A_single,_exceptiona_#2-1797783499817.wav",
+      "sourceSha256": "b5f24a2a318df4dd64f459e96ee2e973d2b422b59fda5948ebd914e6968a54ae",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.4865,
+      "sourcePeakDbfs": -4.62,
+      "sourceActiveRmsDbfs": -28.13,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/forged-click-2.ogg",
+          "gainDb": -3.38,
+          "sha256": "a5afa4c6822469b58d4c553c13174019c0f436bec7e2bb481b2f47a1b55663ed"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/forged-click-2-soft.ogg",
+          "gainDb": -9.38,
+          "sha256": "3a90a85911561dd39f761093666e27d02350e1441b8798445b9c6c543d80b838"
+        }
+      }
+    },
+    {
+      "group": "Forged Click",
+      "variant": 3,
+      "source": "Sounds/Forged Click/A_single,_exceptiona_#3-1797783499818.wav",
+      "sourceSha256": "d62036317aa806cd8c740bb6872e17aae26c72f4f6cc7997eff09bf8e71f2b95",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.4865,
+      "sourcePeakDbfs": -0.24,
+      "sourceActiveRmsDbfs": -19.64,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/forged-click-3.ogg",
+          "gainDb": -10.36,
+          "sha256": "ac536c30c83ce7492b058dbd1b91153dadb42755a97df0f4b1a423797ff7f97e"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/forged-click-3-soft.ogg",
+          "gainDb": -16.36,
+          "sha256": "3b1a8bd3e3b9846ad0bda569085027c1b53731d0a42f5d89b8d5a9092cf979e8"
+        }
+      }
+    },
+    {
+      "group": "Forged Click",
+      "variant": 4,
+      "source": "Sounds/Forged Click/A_single,_exceptiona_#4-1797783499818.wav",
+      "sourceSha256": "55197cb2400a46ff53b7e1b38057cee2411ca1e86c6920fffe4ae500a7d83856",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.4865,
+      "sourcePeakDbfs": -0.92,
+      "sourceActiveRmsDbfs": -27.71,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/forged-click-4.ogg",
+          "gainDb": -7.08,
+          "sha256": "968551e9220db3f45df0e3b02d2ff4de55e681cf9d73802780889e28a82122a6"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/forged-click-4-soft.ogg",
+          "gainDb": -13.08,
+          "sha256": "36c71abd3ab672912f1d88bb5724c28dbbb4e629c154a2b5cb50eaaf7c540fad"
+        }
+      }
+    },
+    {
+      "group": "Gilded Confirmation",
+      "variant": 1,
+      "source": "Sounds/Gilded Confirmation/A_delicate_ascending_#1-1797783567635.wav",
+      "sourceSha256": "227c9e9fe86479e508597323e61f8ee2b3ade829c6ed9f0503d99850bc2adfae",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.6065,
+      "sourcePeakDbfs": -7.48,
+      "sourceActiveRmsDbfs": -20.37,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/gilded-confirmation-1.ogg",
+          "gainDb": -6.63,
+          "sha256": "e3d0360b76121a16ffa3d61947efe425945bd6daf2edd5c8be75c45752ad77ed"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/gilded-confirmation-1-soft.ogg",
+          "gainDb": -12.63,
+          "sha256": "3542ca9c590c36ac5c1ae822b2253a34185679a1795a3ae66e6b8775264194bb"
+        }
+      }
+    },
+    {
+      "group": "Gilded Confirmation",
+      "variant": 2,
+      "source": "Sounds/Gilded Confirmation/A_delicate_ascending_#2-1797783567636.wav",
+      "sourceSha256": "7e4eccb526ba365fd06991bafb0b6eceb48ba6b91df07360fdb5b0f3a2dedac4",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.6065,
+      "sourcePeakDbfs": -7.18,
+      "sourceActiveRmsDbfs": -20.81,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/gilded-confirmation-2.ogg",
+          "gainDb": -6.19,
+          "sha256": "8d33d2d056efeaed37cb50716eed704448e9a0ceb6ad5df0130006ac441c5c97"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/gilded-confirmation-2-soft.ogg",
+          "gainDb": -12.19,
+          "sha256": "3bb44f34d04798acd6af752b623c07004a91011487425a191436aa00a1277aa4"
+        }
+      }
+    },
+    {
+      "group": "Gilded Confirmation",
+      "variant": 3,
+      "source": "Sounds/Gilded Confirmation/A_delicate_ascending_#3-1797783567636.wav",
+      "sourceSha256": "8013ae166f1532f8eb9b0ed3be2a940d77cc47763265ae729edc202986d5433a",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.6065,
+      "sourcePeakDbfs": -6.9,
+      "sourceActiveRmsDbfs": -22.0,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/gilded-confirmation-3.ogg",
+          "gainDb": -5.0,
+          "sha256": "bbd400006a7b26e54c017a5559745333ecff59096bbaae8caca8b16a1f0843ae"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/gilded-confirmation-3-soft.ogg",
+          "gainDb": -11.0,
+          "sha256": "e2700900394530bc3bac0c45fa0d30b6972b7a84d90e2de2a8603a13bed77b8e"
+        }
+      }
+    },
+    {
+      "group": "Gilded Confirmation",
+      "variant": 4,
+      "source": "Sounds/Gilded Confirmation/A_delicate_ascending_#4-1797783567636.wav",
+      "sourceSha256": "7ecd822a239c94ee0faf0cc5d1e55b8e6cce9f5fa270519e0556c44460ec6eda",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 0.6065,
+      "sourcePeakDbfs": -4.8,
+      "sourceActiveRmsDbfs": -23.1,
+      "outputs": {
+        "normal": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/gilded-confirmation-4.ogg",
+          "gainDb": -3.9,
+          "sha256": "758508f97094987616dc3a31e8bb931b81d235b27f66bd91ad6a6fbb49d6d1d5"
+        },
+        "soft": {
+          "file": "!!!TwichUI/media/sounds/quiet-forged/gilded-confirmation-4-soft.ogg",
+          "gainDb": -9.9,
+          "sha256": "1417da4ca519c18201c48c4338d66a862e8a63245fbc8b4d275d444f7bf641e3"
+        }
+      }
+    }
+  ]
+}

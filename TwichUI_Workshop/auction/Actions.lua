@@ -9,11 +9,12 @@ local ticket,timeout,listening,sending,hooked
 local buyRequest
 local RefreshBuy
 local transactionHooks
+local blockedModes={} -- session-only refusal; never permission for a retry
 local handlers={}
 local EVENTS={"AUCTION_HOUSE_PURCHASE_COMPLETED","COMMODITY_PRICE_UPDATED","COMMODITY_PRICE_UNAVAILABLE",
     "COMMODITY_PURCHASE_SUCCEEDED","COMMODITY_PURCHASE_FAILED","AUCTION_CANCELED","AUCTION_HOUSE_AUCTION_CREATED",
     "AUCTION_MULTISELL_START","AUCTION_MULTISELL_UPDATE","AUCTION_MULTISELL_FAILURE","AUCTION_HOUSE_SHOW_ERROR",
-    "AUCTION_HOUSE_POST_ERROR"}
+    "AUCTION_HOUSE_POST_ERROR","ADDON_ACTION_BLOCKED","ADDON_ACTION_FORBIDDEN"}
 local REASONS={
     buyItem="Item buyout activation awaits Forever hardware-action and auction-ID completion verification in this interface.",
     buyCommodity="Commodity purchase is disabled: Forever's generated two-argument quote API differs from the native frame call; quote/confirmation permissions and completion must be verified.",
@@ -41,6 +42,7 @@ local function Context()
 end
 function T.Busy() return ticket~=nil and T.state~="review" end
 function T.Capability(mode)
+    if blockedModes[mode] then return false,blockedModes[mode] end
     local b=R.AuctionBuild
     local enabled=b and ((b.verified and b.verified[mode]==true) or (b.integrated and b.integrated[mode]==true))
     if not enabled then return false,REASONS[mode] or "This auction operation is unsupported." end
@@ -74,9 +76,14 @@ local function Report(p)
     if not ok then R.Fault("gold ledger",err) end
 end
 local function Finish(state,message)
+    sending=false
     StopTimer();Listen(false)
     if state~="complete" and ticket and ticket.ledger and R.AuctionLedger then R.AuctionLedger.Abort(ticket.ledger) end
     T.state,T.message=state,message
+    if R.UIFeedback then
+        if state=="complete" then R.UIFeedback.Play("success")
+        elseif state=="blocked" or state=="unknown" then R.UIFeedback.Play("error") end
+    end
     if state=="complete" and ticket and (ticket.kind=="buyItem" or ticket.kind=="buyCommodity") then Report(ticket) end
     T.last=ticket and {id=ticket.id,kind=ticket.kind,visit=ticket.visit,item=ticket.item,quantity=ticket.quantity,total=ticket.total,
         auctionID=ticket.auctionID,state=state,message=message} or T.last
@@ -108,7 +115,7 @@ function T.Review()
     local allowed,why=T.Capability(p.kind)
     return {id=p.id,kind=p.kind,item=p.item,quantity=p.quantity,total=p.total,unit=p.unit,deposit=p.deposit,
         desired=p.desired,excess=p.desired and math.max(0,p.quantity-p.desired) or 0,
-        itemKey=p.itemKey,link=p.link,retry=p.retry,duration=p.duration,vendor=p.vendor,quoteVersion=p.quoteVersion,estimated=p.kind=="buyCommodity" and T.state=="review",biddingCost=p.cost,allowed=allowed,reason=why,state=T.state,message=T.message}
+        itemKey=p.itemKey,link=p.link,retry=p.retry,duration=p.duration,vendor=p.vendor,economics=p.economics,quoteVersion=p.quoteVersion,estimated=p.kind=="buyCommodity" and T.state=="review",biddingCost=p.cost,allowed=allowed,reason=why,state=T.state,message=T.message}
 end
 local function LiveRow(p)
     local snap=Q.snapshot
@@ -182,11 +189,9 @@ function T.RequestBuy(row,quantity)
             quantity=quantity,desired=quantity,total=estimate,unit=unit,link=row.link,directQuote=true})
         if not id then return false,reason end
         if W.AuctionUI then W.AuctionUI.ReviewAction(id) end
-        local sent,why=T.Quote(id)
-        if not sent and ticket then T.message=why or T.message;Notify() end
-        -- The quantity prompt can close once the review owns this intent,
-        -- including a retryable quote refusal shown inside that review.
-        return true,why
+        -- Opening a review does not reserve a quote. Get total is its own
+        -- explicit click, directly followed by the native two-argument call.
+        return true
     end
     local snap=Q.snapshot
     if snap and Q.Fresh(snap) and snap.complete and (snap.kind=="item" or snap.kind=="commodity") then
@@ -299,7 +304,7 @@ local function PostCheck(row,quantity,price,duration)
     local kind=types and (row.mode==types.Item and "postItem" or row.mode==types.Commodity and "postCommodity")
     if not kind then return nil,"The native item/commodity posting mode is unknown." end
     return {kind=kind,item=row.item,itemKey=Key(row.itemKey),bagKey=row.key,identity=row.identity,bagQuantity=row.qty,quantity=quantity,
-        unit=price,total=draft.gross,duration=duration,deposit=draft.deposit,location=row.location,link=row.link,
+        unit=price,total=draft.gross,duration=duration,deposit=draft.deposit,economics=draft.economics,location=row.location,link=row.link,
         vendorEach=row.info.sell,vendor=p.VendorCheck(p.VendorPlan(kind=="postCommodity" and "commodity" or "item",quantity,price,row.info.sell))}
 end
 function T.PreparePost(row,quantity,price,duration)
@@ -397,8 +402,10 @@ local function Wait(p,state)
     StopTimer();T.state=state;Listen(true);Notify()
     timeout=C_Timer.NewTimer(12,function()
         if ticket==p then
-            if p.kind=="buyCommodity" and p.phase=="quote" then
-                StopTimer();T.state="review";p.retry=true;T.message="A price quote was not returned. Retry to request a new total.";Notify()
+            if p.dispatching then
+                sending=false;Finish("unknown","The client call did not return normally. Check Blizzard before retrying.")
+            elseif p.kind=="buyCommodity" and p.phase=="quote" then
+                StopTimer();Listen(false);T.state="review";p.retry=true;T.message="A price quote was not returned. Retry to request a new total.";Notify()
             else Finish("unknown","No matching completion arrived. Check Blizzard before retrying; no automatic retry was sent.") end
         end
     end)
@@ -417,7 +424,15 @@ local function Send(p,fn,...)
         local okIntent,intent=pcall(R.LedgerCost.PostIntent,p);p.lineage=okIntent and intent or nil
     end
     if audit then audit.Sending(p.ledger,true) end
-    sending=true;local ok,result=pcall(fn,...);sending=false
+    sending=true;p.dispatching=true
+    local ok,result
+    if p.kind=="buyCommodity" then
+        -- Forever's restricted commodity APIs run directly from the explicit
+        -- quote/confirm button, outside the generic pcall/profiling trampoline.
+        ok=true;result=fn(...)
+    else ok,result=pcall(fn,...) end
+    sending=false;p.dispatching=false
+    if blockedModes[p.kind] then return false,blockedModes[p.kind] end
     if audit then audit.Sending(p.ledger,false) end
     if not ok then
         if p.kind=="buyCommodity" and p.phase=="quote" then
@@ -449,7 +464,8 @@ local function TransactionHooks()
     transactionHooks=true;return true
 end
 -- Called only by a buy/review/retry button. A quote reserves a price; it never
--- confirms spending. Use the native frame's optional unit-price argument.
+-- confirms spending. Follow Forever's generated two-argument contract; the
+-- shared native frame's legacy third price argument is not our API contract.
 function T.Quote(id)
     local p=ticket
     if not p or p.id~=id or p.kind~="buyCommodity" or (T.state~="review" and T.state~="quoted") then return false,"That purchase review is no longer current." end
@@ -457,7 +473,7 @@ function T.Quote(id)
     local allowed,why=T.Capability(p.kind);if not allowed then return false,why end
     if not TransactionHooks() then return false,"Native operation ownership cannot be monitored." end
     p.phase="quote";p.quoteAt=nil;T.message="Getting your total…"
-    local sent=Send(p,C_AuctionHouse.StartCommoditiesPurchase,p.item,p.quantity,p.unit)
+    local sent=Send(p,C_AuctionHouse.StartCommoditiesPurchase,p.item,p.quantity)
     if sent and ticket==p and T.state=="waiting" then T.state="quoting" end
     Notify();return sent
 end
@@ -468,7 +484,8 @@ function T.Confirm(id,consent)
         local remaining=p.quoteAt and W.Plain(C_AuctionHouse.GetQuoteDurationRemaining())
         if T.state=="review" or not W.Finite(remaining) or remaining<=0 then return T.Quote(id) end
     end
-    local ok,why=Recheck(p)
+    local readable,ok,why=pcall(Recheck,p)
+    if not readable then return false,"The client could not validate this action. Check Blizzard before retrying." end
     if not ok then
         if p.kind=="buyItem" and Current(p) and (not Q.Fresh(p.snapshot) or why:find("changed",1,true)) then return RefreshBuy(p,Q.Fresh(p.snapshot)) end
         if p.kind=="cancel" and Current(p) and (not Q.Fresh(p.snapshot) or why:find("changed",1,true)) then
@@ -516,6 +533,12 @@ local function Provenance(p,ids)
 end
 function T.Event(event,a,b)
     local p=ticket;if not p or not Current(p) then return end
+    if (event=="ADDON_ACTION_BLOCKED" or event=="ADDON_ACTION_FORBIDDEN") and a=="TwichUI_Workshop" and (sending or T.state=="waiting" or T.state=="quoting") then
+        local reason="Forever blocked this auction action. Use Blizzard's Auction House; no automatic retry was sent."
+        blockedModes[p.kind]=reason;sending=false
+        Finish("blocked",reason)
+        return
+    end
     if event=="COMMODITY_PRICE_UPDATED" and p.kind=="buyCommodity" and p.phase=="quote" and (T.state=="quoting" or T.state=="waiting" or T.state=="quoted") then
         local unit,total=Int(a,1),Int(b,1)
         if not unit or not total or not Money() or total>Money() then Finish("cancelled","The quote is invalid or exceeds your money.");return end
@@ -579,7 +602,7 @@ end
 
 -- Keep unfamiliar native read failures local and visible. A failure after dispatch
 -- remains unknown; it can never become permission for an automatic retry.
-for _,name in ipairs({"RequestBuy","RequestCancel","Quote","PrepareBuy","PreparePost","PrepareCancel","PrepareRepost","Confirm","ConfirmWarning"}) do
+for _,name in ipairs({"RequestBuy","RequestCancel","PrepareBuy","PreparePost","PrepareCancel","PrepareRepost","ConfirmWarning"}) do
     local fn=T[name]
     T[name]=function(...)
         local ok,a,b=pcall(R.Perf.Call,"auction.actionReview",fn,...)

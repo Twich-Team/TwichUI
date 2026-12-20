@@ -89,6 +89,10 @@ local function Parts(f)
     local b = f.body
     f.bg = Line(b, "BACKGROUND", PANEL, 0)
     f.bg:SetAllPoints(b)
+    if R.GameplayLook then
+        f.grain = R.GameplayLook.Grain(b, f.bg)
+        f.grain:Hide()
+    end
     f.edges = Edges(b, b, PANEL_EDGE, 0.9)
     f.art = b:CreateTexture(nil, "ARTWORK")
     f.name = b:CreateFontString(nil, "OVERLAY")
@@ -108,6 +112,7 @@ local function Parts(f)
     bar:EnableMouse(false)
     bar.track = Line(bar, "BACKGROUND", TRACK, 0.8)
     bar.track:SetAllPoints(bar)
+    if R.GameplayLook then bar.face = R.GameplayLook.Slice(bar, "Gameplay/status_track", 8) end
     local sb = CreateFrame("StatusBar", nil, bar)
     sb:EnableMouse(false)
     sb:SetStatusBarTexture(WHITE)
@@ -156,6 +161,7 @@ local function BarBorder(f, cfg)
         if bar.twichBorders then R.Borders.Hide(bar.twichBorders) end
     end
     local w, h = bar:GetWidth() or 0, bar:GetHeight() or 0
+    if bar.face then bar.face:SetHeight(h); bar.face:SetShown(cfg.barBorder) end
     local cap = math.max(0, math.min(w, h) * 0.35)   -- a thick border can't make the fill vanish
     if edge > cap then edge = cap end
     local sb = bar.sb
@@ -407,6 +413,10 @@ function D.Layout(f, v, cfg)
     -- the optional panel behind it
     f.bg:SetShown(cfg.panelBg > 0)
     if cfg.panelBg > 0 then f.bg:SetColorTexture(PANEL[1], PANEL[2], PANEL[3], cfg.panelBg / 100) end
+    if f.grain then
+        f.grain:SetShown(cfg.panelBg > 0)
+        f.grain:SetAlpha(cfg.panelBg / 100 * 0.22)
+    end
     for _, e in ipairs(f.edges) do e:SetShown(cfg.panelBorder) end
 
     w, h = math.max(1, math.ceil(w)), math.max(1, math.ceil(h))

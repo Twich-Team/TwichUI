@@ -40,6 +40,35 @@ function M.Variants(item)
     if cut then out[#out+1]={'','More variants omitted from this selector'} end
     return out
 end
+-- Resolve only identities whose complete upstream meaning is established.
+-- A single delivered record is not proof of a match (selected scopes may omit others).
+function M.ResolveVariant(item,identity)
+    identity=identity or {}
+    local keys,why=B.Variants(item,100)
+    if not keys then return nil,why end
+    local explicit=identity.serverVariant
+    if explicit then
+        local r=B.Record(item,explicit)
+        return r and explicit or nil,r and "explicit_exact" or "not_observed"
+    end
+    local native=identity.itemKey or identity
+    if (native.itemSuffix or 0)~=0 or (native.itemLevel or 0)~=0 or (native.battlePetSpeciesID or 0)~=0 or identity.variant then
+        return nil,"native_variant_mapping_unavailable"
+    end
+    local match
+    for _,key in ipairs(keys) do
+        local r=B.Record(item,key)
+        if r and r.identity_basis=="exact_upstream" and type(r.variant_json)=="string" then
+            local ok,d=pcall(J.Parse,r.variant_json)
+            if ok and type(d)=="table" and d.id==item then
+                local plain=true
+                for k in pairs(d) do if k~="id" then plain=false end end
+                if plain then if match then return nil,"ambiguous" end;match=key end
+            end
+        end
+    end
+    return match,match and "exact_base_identity" or "identity_unavailable"
+end
 function M.Project(item,variant,metric,days)
     local context=M.Context();local header=B.Manifest();local r,why=B.Record(item,variant)
     local out={source='market_server',market=context,label=context.label,variant=variant,metric=metric or 'recent',record=r,why=why,header=header}

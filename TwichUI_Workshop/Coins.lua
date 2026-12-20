@@ -82,8 +82,8 @@ function Co.Icon(kind, height)
     return ("|T%s:%d:%d:2:0|t"):format(Co.Paths()[kind], h, h)
 end
 
-local function Unit(kind, number, height)
-    if icons then return number .. Co.Icon(kind, height) end
+local function Unit(kind, number, height, letters)
+    if icons and not letters then return number .. Co.Icon(kind, height) end
     return number .. LETTER[kind]
 end
 
@@ -102,24 +102,25 @@ function Co.Text(copper, o)
     local neg, g, s, c = Co.Split(copper)
     if neg == nil then return "" end
     local height, level = o.icon or o.height or 12, o.level or 1
+    local letters = o.letters
     local parts = {}
     if g > 0 then
         if level >= 4 and g >= 1000 then
             local text
             if g >= 1000000 then text = ("%.1fM"):format(g / 1000000) else text = ("%.1fk"):format(g / 1000) end
-            parts[#parts + 1] = Unit("gold", (text:gsub("%.0([kM])$", "%1")), height)
+            parts[#parts + 1] = Unit("gold", (text:gsub("%.0([kM])$", "%1")), height, letters)
         else
-            parts[#parts + 1] = Unit("gold", Group(g), height)
+            parts[#parts + 1] = Unit("gold", letters and tostring(g) or Group(g), height, letters)
         end
-        if level < 3 and s > 0 then parts[#parts + 1] = Unit("silver", s, height) end
-        if level < 2 and c > 0 then parts[#parts + 1] = Unit("copper", c, height) end
+        if level < 3 and s > 0 then parts[#parts + 1] = Unit("silver", s, height, letters) end
+        if level < 2 and c > 0 then parts[#parts + 1] = Unit("copper", c, height, letters) end
     elseif s > 0 then
-        parts[#parts + 1] = Unit("silver", s, height)
-        if level < 2 and c > 0 then parts[#parts + 1] = Unit("copper", c, height) end
+        parts[#parts + 1] = Unit("silver", s, height, letters)
+        if level < 2 and c > 0 then parts[#parts + 1] = Unit("copper", c, height, letters) end
     else
-        parts[#parts + 1] = Unit("copper", c, height)
+        parts[#parts + 1] = Unit("copper", c, height, letters)
     end
-    local text = table.concat(parts, " ")
+    local text = table.concat(parts, o.tight and "" or " ")
     if neg then return "-" .. text end
     if o.signed and (g > 0 or s > 0 or c > 0) then return "+" .. text end
     return text
@@ -147,7 +148,7 @@ end
 -- height instead (so a figure whose font was shrunk to fit keeps the same coins as its neighbours).
 function Co.Set(fs, copper, o)
     o = o or {}
-    local text = Co.Text(copper, { signed = o.signed, height = o.size or 12, icon = o.icon, level = o.level })
+    local text = Co.Text(copper, { signed = o.signed, height = o.size or 12, icon = o.icon, level = o.level, letters = o.letters, tight = o.tight })
     fs.exact, fs.compact, fs.level = Plain(copper), (o.level or 1) > 1, o.level or 1
     fs:SetText(text)
     return text
@@ -158,14 +159,28 @@ end
 function Co.Fit(fs, copper, o)
     local size, min = o.size or 12, o.min or math.max(10, (o.size or 12) - 3)
     local role = o.role
-    local function Try(s, level)
+    local function Try(s, level, letters, tight)
         if UI.CL and UI.CL.Font and not o.keepFont then UI.CL.Font(fs, s, false, role) end
-        Co.Set(fs, copper, { signed = o.signed, size = s, icon = o.icon, level = level })
+        local text = Co.Set(fs, copper, { signed = o.signed, size = s, icon = o.icon, level = level, letters = letters, tight = tight })
+        if o.prefix then fs:SetText(o.prefix .. text) end
         local w = o.measure and o.measure(fs) or (fs.GetStringWidth and fs:GetStringWidth()) or 0
         return w <= (o.width or math.huge)
     end
     for s = size, min, -1 do
         if Try(s, 1) then return s, 1 end
+    end
+    -- Tables that must show full currencies may use compact denomination
+    -- letters when the artwork cannot fit. The exact copper is still retained.
+    if o.exactOnly then
+        for s = size, min, -1 do
+            if Try(s, 1, true) then return s, 1 end
+        end
+        -- Very large values may need the denomination suffixes themselves
+        -- as separators; the amount and its sign remain exact.
+        for s = size, min, -1 do
+            if Try(s, 1, true, true) then return s, 1 end
+        end
+        return min, 1
     end
     local top = Co.Levels(copper)
     for level = 2, math.max(2, top) do

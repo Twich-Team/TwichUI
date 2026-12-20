@@ -1405,7 +1405,7 @@ function Pl.Explanation(view)
 end
 
 function Pl.DrawExplanation(parent, pool, view, width, y, compact)
-    local G, M = R.SettingsWidgets, R.SettingsMaterial
+    local G, M = R.SettingsMaterial.ReminderWidgets, R.SettingsMaterial.ReminderUI
     local start, data = y, Pl.Explanation(view)
     if compact and Pl.Basic(view) and #view.conditions <= 2 then
         data = { { text = Pl.RuleSummary(view), depth = 0, plain = true } }

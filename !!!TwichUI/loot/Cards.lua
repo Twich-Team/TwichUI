@@ -305,7 +305,7 @@ function C.NewCard(parent, opts)
     local CL = R.CraftLook
     if CL and CL.Frame and CL.Tile and CL.QuietTile and CL.LegacyRails then
         -- the settings window's materials, as the Workshop's window wears them: neutral espresso, quiet leather, the sculpted bronze frame
-        card.shell = FL.Shell(card, { below = true })
+        card.shell = FL.Shell(card, { below = true, legacy = true })
         if card.shell.grain then card.shell.grain:Hide() end
         CL.Tile(card.shell, "BACKGROUND", -4, "dark", 1, { 0.90, 0.94, 0.98 }):SetAllPoints(card.shell.interior)
         CL.QuietTile(card.shell, "outer", "BACKGROUND", -3):SetAllPoints(card.shell.interior)
@@ -391,6 +391,10 @@ function C.NewCard(parent, opts)
     card.timer = CreateFrame("Frame", nil, body)
     card.timer:SetHeight(14)
     card.timer.track = card.timer:CreateTexture(nil, "BACKGROUND"); card.timer.track:SetAllPoints(); Paint(card.timer.track, COL.track)
+    if R.GameplayLook then
+        card.timer.trackArt = R.GameplayLook.Slice(card.timer, "Gameplay/status_track", 14)
+        card.timer.trackArt:Tint(0.84, 0.42)
+    end
     card.timer.rim = Outline(card.timer, "BORDER", 1); card.timer.rim:Color({ 0.36, 0.27, 0.16 })
     card.timer.fill = card.timer:CreateTexture(nil, "ARTWORK")
     card.timer.fill:SetPoint("TOPLEFT", 1, -1); card.timer.fill:SetPoint("BOTTOMLEFT", 1, 1)
@@ -586,6 +590,10 @@ local function Timer(card, remaining, duration, x, width, y, expired)
     local tr, tg, tb = Rgb(LR.Get("barTrack"))
     if card.compact then tr, tg, tb = 0.06, 0.045, 0.035 end
     t.track:SetColorTexture(tr, tg, tb, 1)
+    if t.trackArt and t.artHeight ~= t:GetHeight() then
+        t.artHeight = t:GetHeight()
+        t.trackArt:SetHeight(t.artHeight)
+    end
     if card.compact then
         t.hi:SetColorTexture(1, 0.83, 0.49, 0.48)
     else
@@ -781,6 +789,7 @@ local function TimerLayout(card)
     local timer, compact = card.timer, card.compact
     if timer.compact == compact then return end
     timer.compact = compact
+    if timer.trackArt then timer.trackArt:SetShown(not compact) end
     if timer.miniTrack then
         timer.miniTrack:SetShown(compact)
         timer.track:SetShown(not compact)

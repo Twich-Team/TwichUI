@@ -96,6 +96,12 @@ local function Medal(i)
     m.numberBase = numberBase
     numberBase:SetSize(18, 15); numberBase:SetPoint("BOTTOMLEFT", 3, 3)
     m.num = UI.Text(m, 11, false); m.num:SetPoint("CENTER", numberBase); m.num:SetJustifyH("CENTER")
+    -- The shared action-socket rim draws over the portrait but below the
+    -- encounter's own defeated and failure artwork.
+    if R.GameplayLook then
+        m.socket = R.GameplayLook.Art(m, "Gameplay/icon_socket_dark_iron", "ARTWORK", 2)
+        m.socket:SetAllPoints()
+    end
     m.done = m:CreateTexture(nil, "OVERLAY", nil, 4)
     m.done:SetSize(29, 29); m.done:SetPoint("BOTTOMRIGHT", 3, -2)
     m.done:SetTexture(UI.ADV .. "defeated-seal.tga")

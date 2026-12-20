@@ -476,6 +476,25 @@ class ArchiveTests(unittest.TestCase):
         nested = "!!!TwichUI/!!!TwichUI/licenses/AllTheThings-Forever.txt"
         self.assertIn(f"nested addon folder {nested}", self.make({**files, nested: "Misplaced notice\n"}))
 
+    def test_shared_ui_media_is_present_and_byte_identical(self):
+        media = {
+            "!!!TwichUI/media/design-v1/Controls/button_neutral.tga": b"texture bytes",
+            "!!!TwichUI/media/design-v1/Alegreya-Medium.ttf": b"font bytes",
+            "!!!TwichUI/media/design-v1/Alegreya-OFL.txt": b"font license",
+            "!!!TwichUI/media/sounds/quiet-forged/forged-click-1.ogg": b"sound bytes",
+            "!!!TwichUI/media/sounds/quiet-forged/forged-click-1-soft.ogg": b"soft sound bytes",
+        }
+        for name, data in media.items():
+            source = self.root / name
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(data)
+        self.assertEqual(self.make(media), [])
+        for name in media:
+            with self.subTest(name):
+                self.assertIn(f"missing shared UI media {name}", self.make(media, drop=(name,)))
+                self.assertIn(f"shared UI media differs from source: {name}",
+                              self.make({**media, name: b"different bytes"}))
+
     def test_auction_capabilities_are_not_patched_by_packaging(self):
         core = self.root / rel.TOCS[rel.CORE]
         core.write_text(core.read_text()+"\nauction\\Build.lua\n")

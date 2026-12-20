@@ -24,7 +24,7 @@ end
 
 function RD.New(clip, validate, commit)
     local drag = { rows = {}, groups = {} }
-    local G = R.SettingsWidgets
+    local G = R.SettingsMaterial.ReminderWidgets
     local marker = CreateFrame("Frame", nil, UIParent)
     marker:SetFrameStrata("TOOLTIP")
     marker:SetSize(1, 2)
@@ -36,8 +36,8 @@ function RD.New(clip, validate, commit)
     ghost:SetSize(180, 33)
     ghost:SetFrameStrata("TOOLTIP")
     ghost:EnableMouse(false)
-    R.SettingsMaterial.PanelFace(ghost, "walnut")
-    R.SettingsMaterial.Edge(ghost, "control", 8):SetBackdropBorderColor(0.72, 0.58, 0.36, 0.9)
+    R.SettingsMaterial.ReminderUI.PanelFace(ghost, "walnut")
+    R.SettingsMaterial.ReminderUI.Edge(ghost, "control", 8):SetBackdropBorderColor(0.72, 0.58, 0.36, 0.9)
     ghost.art = ghost:CreateTexture(nil, "OVERLAY")
     ghost.art:SetPoint("CENTER", ghost, "LEFT", 18, 0)
     ghost.title = G.Text(ghost, "body")

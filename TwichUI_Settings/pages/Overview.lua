@@ -47,5 +47,27 @@ K.Page({
             "Adds Alegreya, Alegreya Sans, Barlow, Cinzel and Spectral fonts, plus the bell alert sounds, to the font and sound lists of EllesmereUI and other addons. Nothing changes until you pick them there.")
         Toggle("quietLogin", "Hide addon welcome messages",
             "Hides the \"loaded\" and \"type /command for options\" lines addons print when you log in or reload. Errors and warnings still show. Type /twichui hidden to see what was hidden this session.")
+
+        local feedback = R.UIFeedback
+        if feedback then
+            Header("Interface sounds", "Gentle sounds for explicit TwichUI interface actions. Your gameplay alerts keep their own sound settings.")
+            K.ProxyToggle(feedback.ENABLED_KEY, "Interface sounds", "Turns automatic TwichUI interaction feedback on or off, across all profiles. Quiet Screen also silences this feedback.", true,
+                feedback.GetEnabled, feedback.SetEnabled)
+            K.Dropdown(K.Proxy(feedback.VOLUME_KEY,K.STRING,"Interface sound level",feedback.DEFAULT_VOLUME,feedback.GetVolume,feedback.SetVolume),
+                function() return feedback.VOLUME_CHOICES end,
+                "Standard is the gently mastered sound; Extra quiet is six decibels softer. Both follow the game's current Sound Effects volume. The game's Audio settings are left alone.")
+            for _, spec in ipairs(feedback.GROUPS) do
+                local event=spec.event
+                K.Dropdown(K.Proxy(spec.key,K.STRING,spec.label,spec.default,
+                    function() return feedback.GetSound(event) end,function(value) feedback.SetSound(event,value) end),
+                    feedback.Choices,"Choose a supplied Quiet Forged sound, or None to silence this kind of interface feedback.")
+            end
+            local audition=feedback.GetSound("select")
+            K.Dropdown(K.Proxy("uiFeedbackAudition",K.STRING,"Sound preview",audition,
+                function() return audition end,function(value) audition=value end),feedback.Choices,
+                "Select a supplied sound to hear without changing any interaction setting.")
+            Button("Hear preview","Play",function() feedback.Preview("select",audition) end,
+                "Plays this preview at your chosen interface level, even with automatic interface sounds off. Quiet Screen and the game's sound options still apply.")
+        end
     end,
 })

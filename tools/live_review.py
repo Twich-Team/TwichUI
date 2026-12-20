@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run focused TwichUI verification and package an owner-started native UI review."""
 import argparse
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -24,6 +25,8 @@ SCRATCH_LIST = re.compile(r'\s*,?\s*\["reports"\]\s*=\s*\{(.*)\}\s*,?\s*', re.DO
 SCRATCH_ROW = re.compile(r'\s*(?:\[[1-4]\]\s*=\s*)?\{([^{}]*)\}\s*(?:,|$)')
 CAPTURE_POSE = re.compile(r'\bcapture\.pose\.(\d{2})=([a-z0-9-]+)\b')
 CAPTURE_EPOCH = re.compile(r'\bcapture\.epoch\.\d{2}=(\d{1,12})\b')
+DESIGN_EPOCH = re.compile(r'\bcapture\.epoch\.(\d{2})=(\d{1,12})\b')
+WOW_SCREENSHOT = re.compile(r'WoWScrnShot_(\d{6}_\d{6})(?:_\d+)?$', re.IGNORECASE)
 
 
 def image_files(folder):
@@ -141,8 +144,106 @@ def collect_passive(wow, out):
     return written
 
 
+def design_report_matches(report, captures, expected):
+    """Use each acknowledged epoch, not just a run's finish time or file count."""
+    poses = CAPTURE_POSE.findall(report)
+    epochs = DESIGN_EPOCH.findall(report)
+    if (not isinstance(expected, int) or len(captures) != expected or len(poses) != expected
+            or len(epochs) != expected or "evidence.kind=native-client-screenshot" not in report
+            or not any(suite in report for suite in ("design-studio", "visual-modernization", "migration-review")) or "ended: complete" not in report):
+        return False
+    pose_indices = [int(i) for i, _ in poses]
+    by_index = {int(i): int(epoch) for i, epoch in epochs}
+    if sorted(pose_indices) != list(range(1, expected + 1)) or sorted(by_index) != sorted(pose_indices):
+        return False
+    last = 0
+    for i, (mtime, original, _) in enumerate(captures, 1):
+        epoch = by_index[i]
+        # WoW names screenshots with local wall time. The file can be completed in
+        # the following second; compare the acknowledged request and filename as well.
+        match = WOW_SCREENSHOT.fullmatch(Path(original).stem)
+        if match:
+            try:
+                named = int(datetime.strptime(match[1], "%m%d%y_%H%M%S").timestamp())
+            except ValueError:
+                return False
+            if not epoch <= named <= epoch + 1:
+                return False
+        if epoch <= last or not epoch * 1_000_000_000 <= mtime < (epoch + 2) * 1_000_000_000:
+            return False
+        last = epoch
+    return True
+
+
+def archived_design_captures(out):
+    captures = []
+    for i, path in enumerate(sorted(image_files(out / "Native screenshots")), 1):
+        prefix = f"{i:02d}-"
+        if not path.name.startswith(prefix) or not path.stat().st_size:
+            return []
+        captures.append((path.stat().st_mtime_ns, path.name[len(prefix):], path))
+    return captures
+
+
+def collect_design(wow, out, record, quiet, suite="design-studio"):
+    expected = record.get("expected")
+    archived = archived_design_captures(out)
+    candidates = []
+    for path in image_files(wow / "Screenshots"):
+        sig = identity(path)
+        if sig[0] >= record["at_ns"] and sig != record["before"].get(path.name) and sig[1] > 0:
+            candidates.append((sig[0], path.name, path))
+    candidates.sort()
+    reports = set()
+    for filename in ("TwichUI_TestLab.lua", "TwichUI_TestLab.lua.bak"):
+        for path in (wow / "WTF" / "Account").glob(f"*/SavedVariables/{filename}"):
+            reports.update(decode_reports(path, record["at_ns"] // 1_000_000_000, suite))
+    # Once all expected files have been copied, retain that immutable sequence for
+    # the next collection even if another sweep or unrelated screenshots now exist.
+    captures = archived if len(archived) == expected else candidates
+    report = None
+    for finish, candidate_report in sorted(reports):
+        first = min(map(int, CAPTURE_EPOCH.findall(candidate_report)), default=finish)
+        subset = captures if len(archived) == expected else [
+            row for row in candidates if first * 1_000_000_000 <= row[0] < (finish + 1) * 1_000_000_000]
+        if design_report_matches(candidate_report, subset, expected):
+            captures, report = subset, candidate_report
+    # Previously paired diagnostics may outlive the bounded SavedVariables history.
+    previous = out / NATIVE_REPORT
+    if report is None and previous.is_file():
+        candidate_report = previous.read_text(encoding="utf-8")
+        if design_report_matches(candidate_report, captures, expected):
+            report = candidate_report
+    if report:
+        previous.write_text(report, encoding="utf-8")
+    poses = dict((int(i), name) for i, name in CAPTURE_POSE.findall(report or ""))
+    rows = []
+    for number, (_, original, source) in enumerate(captures, 1):
+        images = out / "Native screenshots"
+        images.mkdir(exist_ok=True)
+        dest = images / f"{number:02d}-{original}"
+        if source != dest and not dest.exists():
+            copy2(source, dest)
+        if identity(dest) != identity(source):
+            raise ValueError(f"Previously copied screenshot changed: {dest.name}")
+        pose = f" · {poses[number]}" if report else ""
+        rows.append(f"- [{dest.name}](Native%20screenshots/{dest.name}){pose}")
+    if len(image_files(out / "Native screenshots")) != len(rows):
+        raise ValueError("Capture folder has extra files; use a fresh run folder for a different screenshot sequence")
+    count = f"{len(rows)} native screenshot file(s); expected {expected}"
+    status = ("Native Test Lab report matched to every capture epoch." if report else
+              "Matching native report pending. Use /reload or log out after the in-game completion notice, then run collect again against this same folder. Existing captures are retained.")
+    (out / "Capture index.md").write_text(f"# Native screenshot collection\n\n{count}. {status}\n\n"
+                                           + "\n".join(rows) + "\n", encoding="utf-8")
+    if not quiet:
+        print(f"{count}. {status}")
+    return len(rows), report is not None
+
+
 def collect(wow, out, suite=None, quiet=False):
     record = json.loads((out / "capture-start.json").read_text(encoding="utf-8"))
+    if suite in ("design-studio", "visual-modernization", "migration-review"):
+        return collect_design(wow, out, record, quiet, suite)
     reports = []
     account = wow / "WTF" / "Account"
     for filename in ("TwichUI_TestLab.lua", "TwichUI_TestLab.lua.bak"):
@@ -279,6 +380,107 @@ def bundle(before, after, results, issues, output, pending_native=False):
     print(f"Wrote {output}")
 
 
+def report_facts(report):
+    facts = {}
+    for line in report.splitlines():
+        if line.startswith("facts: "):
+            raw = line[7:]
+            matches = list(re.finditer(r"(?:^| )([\w.\-]+)=", raw))
+            for j, match in enumerate(matches):
+                end = matches[j + 1].start() if j + 1 < len(matches) else len(raw)
+                facts.setdefault(match[1], []).append(raw[match.end():end].strip())
+    return facts
+
+
+def design_bundle(run, output, pending=False, quiet=False, image_transform=None):
+    """Package the existing native collector's Design Studio run, including a machine-readable visual index."""
+    report_path = run / NATIVE_REPORT
+    report = report_path.read_text(encoding="utf-8") if report_path.is_file() else ""
+    marker = json.loads((run / "capture-start.json").read_text()) if (run / "capture-start.json").is_file() else {}
+    expected = marker.get("expected")
+    timestamps_match = design_report_matches(report, archived_design_captures(run), expected)
+    if not timestamps_match:
+        report = ""  # A stale or unrelated report must never accompany a different native run.
+    captures = {int(i): name for i, name in CAPTURE_POSE.findall(report)}
+    facts = report_facts(report)
+    images = sorted(image_files(run / "Native screenshots"))
+    collector_index = (run / "Capture index.md").read_text(encoding="utf-8") if (run / "Capture index.md").is_file() else ""
+    epochs = list(map(int, CAPTURE_EPOCH.findall(report)))
+    paired = (isinstance(expected, int) and expected > 0 and (expected == 26 or facts.get("capture.expected") == [str(expected)]) and len(images) == expected and len(captures) == expected
+              and len(epochs) == expected and len(set(epochs)) == expected
+              and set(captures) == set(range(1, expected + 1))
+              and facts.get("evidence.kind") == ["native-client-screenshot"]
+              and any(suite in report for suite in ("design-studio", "visual-modernization", "migration-review")) and "ended: complete" in report
+              and all(f"{image.name}) · {captures[number]}" in collector_index for number, image in enumerate(images, 1)))
+    if not paired and not pending:
+        raise ValueError("Design review needs the marked native captures and completed matching Test Lab report; use --pending-native for incomplete evidence")
+    # Never silently relabel incomplete or unpaired screenshots as named poses.
+    index = []
+    payloads = []
+    for number, img in enumerate(images, 1):
+        label = captures[number] if paired else "unpaired"
+        row = {"number": number, "pose": label, "file": f"Native screenshots/{number:02d}-{label}{img.suffix.lower()}", "original": img.name}
+        metrics = facts.get(f"p{number:02d}.metrics", []) if paired else []
+        fields = facts.get("metrics.fields", [""])[0].split(",")
+        if len(metrics) == 1:
+            values = metrics[0].split(",")
+            if len(values) == len(fields) and all(value.isdecimal() for value in values):
+                row["metrics"] = dict(zip(fields, map(int, values)))
+        if paired:
+            for key in ("category", "origin", "feature.readiness", "workshop.data"):
+                value = facts.get(f"p{number:02d}.{key}", [])
+                if len(value) == 1:
+                    row[key] = value[0]
+            for phase in ("prepare", "settle"):
+                entries = facts.get(f"p{number:02d}.{phase}", [])
+                if len(entries) == 1:
+                    values = entries[0].split(",")
+                    if (len(values) == 5 and values[0] in ("stable", "timeout", "closed")
+                            and re.fullmatch(r"\d+(?:\.\d+)?", values[1])
+                            and all(value.isdecimal() for value in values[2:])):
+                        row[phase] = {"status": values[0], "elapsed_ms": float(values[1]),
+                                      "frames": int(values[2]), "changes": int(values[3]), "stable_frames": int(values[4])}
+            if facts.get(f"p{number:02d}.state.changed") == ["true"]:
+                row["state_changed_after_settle"] = True
+        if image_transform:
+            rendered, metadata = image_transform(img)
+            row["file"] = f"Native screenshots/{number:02d}-{label}{rendered.suffix.lower()}"
+            row["image"] = metadata
+            payloads.append(rendered)
+        else:
+            payloads.append(img)
+        index.append(row)
+    image_note = ("Screenshots are high-quality review copies; per-image source and review dimensions are in Diagnostics.json. Native display diagnostics retain their original values. Original screenshots remain in the game Screenshots folder."
+                  if image_transform else "Full-resolution original bytes are retained.")
+    title = "TwichUI production visual review" if facts.get("capture.surface") else "Design Studio visual review"
+    status = "Native captures paired with acknowledged poses; owner visual review pending." if paired else "Native capture incomplete or pending; no visual verdict."
+    focused_migration = facts.get("capture.selection") in (["stabilization"], ["qualification"], ["tooltip"])
+    input_note = ("Reminders tooltip evidence requires a guided native pointer sample. Capture origins identify synthetic fixtures and owner data. "
+                  "Native screenshots of owner data or synthetic review states do not establish live gameplay outcomes." if focused_migration else
+                  "Hover/press poses are addon-owned visual-handler states; physical input and visual approval remain manual.")
+    requested = facts.get("capture.requested", [str(expected or 26)])[0]
+    coverage = "\n".join(f"- {key.removeprefix('coverage.')} · {', '.join(values)}" for key, values in sorted(facts.items()) if key.startswith("coverage."))
+    coverage_note = "\n\n## Pose coverage\n\n" + coverage if focused_migration and coverage else ""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with ZipFile(output, "x", ZIP_DEFLATED, strict_timestamps=False) as archive:
+        archive.writestr("Start Here.md", "# " + title + "\n\n" + status + "\n\nRead Visual index.md and Diagnostics.json. " + image_note + " " + input_note + "\n")
+        archive.writestr("Diagnostics.json", json.dumps({"schema": 1, "evidence": "native-paired" if paired else "pending-or-unpaired", "expected": expected, "facts": facts, "poses": index}, indent=2))
+        archive.writestr("Visual index.md", "# Visual index\n\n" + status + "\n\n" + "\n".join(f"- {row['number']:02d} · {row['pose']} · [{row['original']}]({row['file'].replace(' ', '%20')})" for row in index) + "\n")
+        run_summary = next((line for line in report.splitlines() if line.startswith("run: ")), "Native runner result pending.")
+        archive.writestr("Verification report.md", "# Verification\n\n" + status + f"\n\nCaptures: {len(images)}/{requested}.\n\n{run_summary}\n\nThe native report records diagnostics and errors. No simulator screenshots are counted." + coverage_note + "\n")
+        for name in (OFFLINE_LOG, RUNNER_REPORT, "Run Status.md"):
+            path = run / name
+            if path.is_file() and not path.is_symlink(): archive.write(path, name)
+        if report:
+            archive.write(report_path, NATIVE_REPORT)
+        for row, img in zip(index, payloads):
+            archive.write(img, row["file"])
+        if (run / "Capture index.md").is_file():
+            archive.write(run / "Capture index.md", "Collector index.md")
+    if not quiet:
+        print(f"Wrote {output}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
@@ -296,6 +498,10 @@ def main():
     run.add_argument("--tier", choices=("development", "feature", "integration"), default="feature")
     run.add_argument("--with-group", action="append", default=[])
     run.add_argument("--out", type=Path, required=True)
+    design = commands.add_parser("design-bundle")
+    design.add_argument("--run", type=Path, required=True)
+    design.add_argument("--out", type=Path, required=True)
+    design.add_argument("--pending-native", action="store_true")
     pack = commands.add_parser("bundle")
     for flag in ("before", "after", "results", "issues", "out"):
         pack.add_argument("--" + flag, type=Path, required=True)
@@ -303,6 +509,9 @@ def main():
     args = parser.parse_args()
     if args.mode == "verify":
         return verify(args.out, args.group, args.tier, args.with_group)
+    if args.mode == "design-bundle":
+        design_bundle(args.run, args.out, args.pending_native)
+        return 0
     if args.mode == "bundle":
         bundle(args.before, args.after, args.results, args.issues, args.out, args.pending_native)
         return 0

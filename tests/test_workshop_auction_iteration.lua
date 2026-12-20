@@ -63,7 +63,8 @@ do
     W.AuctionReads.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=10});A.Render()
     L.SetAuctionOption("duration",3);L.SetAuctionOption("maxQuantity",true)
     Same(p.durationIndex,2,"current draft retains its duration")
-    Press.Must(p.list.rows[1]);Same(p.quantity:GetText(),"5");Same(p.durationIndex,3)
+    Press.Must(p.list.rows[1]);Same(p.quantity:GetText(),"1","reselect keeps current draft");Same(p.durationIndex,2)
+    p.selected=nil;Press.Must(p.list.rows[1]);Same(p.quantity:GetText(),"5");Same(p.durationIndex,3,"new draft consumes new defaults")
     W.AuctionReads.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=10});A.Go("browse")
     L.SetAuctionOption("advisorOnly",true);A.Go("sell");Check(p.advisorOnly and p.advisorFilter.on)
 end
@@ -78,7 +79,8 @@ end
 -- then another explicit quote/confirmation is required. No event spends gold.
 do
     local c,W,s=Setup();s.commodity=true;local T,Q,A=W.AuctionActions,W.AuctionReads,W.AuctionUI
-    Check(A.RequestBuy({itemKey={itemID=10},unit=49999},2));Same(s.Count("StartCommoditiesPurchase"),1);Same(s.Count("ConfirmCommoditiesPurchase"),0)
+    Check(A.RequestBuy({itemKey={itemID=10},unit=49999},2));Same(s.Count("StartCommoditiesPurchase"),0,"opening review sends no protected quote")
+    Check(T.Confirm(T.Review().id,T.Review()));Same(s.Count("StartCommoditiesPurchase"),1);Same(s.Count("ConfirmCommoditiesPurchase"),0)
     Same(s.Count("SendSearchQuery"),0,"quantity review does not redirect into an item search")
     T.Event("COMMODITY_PRICE_UPDATED",59999,119998);local shown=T.Review();Same(shown.quantity,2);Same(shown.total,119998)
     T.Event("COMMODITY_PRICE_UPDATED",60000,120000);Check(not T.Confirm(shown.id,shown));Same(s.Count("ConfirmCommoditiesPurchase"),0)
@@ -105,16 +107,24 @@ do
         {auctionID=3,itemKey={itemID=10},quantity=1,bidAmount=200,status=0}}
     Q.Event("OWNED_AUCTIONS_UPDATED");A.Render();Same(p.activeValue:GetText(),"2");Same(p.soldValue:GetText(),"1")
     Same(p.postedValue:GetText(),W.UI.Money(600));Same(p.incomingValue:GetText(),W.UI.Money(900))
-    Same(p.list.rows[1].name.textColor[2],1,"uncommon title is green")
-    p.list.rows[1]:GetScript("OnEnter")(p.list.rows[1]);Same(tooltip,10,"hover opens the native item tooltip")
-    Same(p.list.rows[1].name.textColor[2],1,"uncommon name uses quality color")
-    p.list.rows[1]:GetScript("OnEnter")(p.list.rows[1]);Same(tooltip,10,"hover opens the native item tooltip")
-    Press.Must(p.list.rows[2]);Check(p.list.rows[2].sold:IsShown());Check(not p.cancel:IsEnabled());Same(p.time:GetText(),"2m")
-    s.now=61;p.clock.fn();Same(p.time:GetText(),"1m")
+    local function Line(id)
+        for _,line in ipairs(p.list.rows) do if line.data and line.data.auctionID==id then return line end end
+        error("missing owned listing "..id)
+    end
+    Same(p.rows[1].auctionID,1,"owned defaults to earliest active precise time first")
+    Same(p.rows[2].auctionID,2,"sold listings have no remaining time; stable ID resolves unknown-time ties")
+    Same(p.rows[3].auctionID,3,"unknown times remain last")
+    Same(Line(1).name.textColor[2],1,"uncommon title is green")
+    Line(1):GetScript("OnEnter")(Line(1));Same(tooltip,10,"hover opens the native item tooltip")
+    Same(Line(1).name.textColor[2],1,"uncommon name uses quality color")
+    Line(1):GetScript("OnEnter")(Line(1));Same(tooltip,10,"hover opens the native item tooltip")
+    Press.Must(Line(2));Check(Line(2).sold:IsShown());Check(not p.cancel:IsEnabled());Same(p.time:GetText(),"","sold auction has no remaining-time countdown")
+    s.now=61;p.clock.fn();Same(p.time:GetText(),"","clock never reintroduces sold expiry")
+    Press.Must(Line(1));Same(p.time:GetText(),"59m","active listing retains native precise countdown")
     -- An unsolicited cache update must still be consumed after initial completion.
     s.owned[1].status=1;Q.Event("OWNED_AUCTIONS_UPDATED");A.Render();Same(p.soldValue:GetText(),"2");Same(s.Count("QueryOwnedAuctions"),1)
     Same(p.incomingValue:GetText(),W.UI.Money(1300));Same(p.postedValue:GetText(),W.UI.Money(200))
-    Press.Must(p.list.rows[3]);Press.Must(p.cancel);local review=T.Review();Check(review and review.kind=="cancel");Same(s.Count("CancelAuction"),0)
+    Press.Must(Line(3));Press.Must(p.cancel);local review=T.Review();Check(review and review.kind=="cancel");Same(s.Count("CancelAuction"),0)
     s.owned[3].status=1;T.Confirm(review.id,review);Same(s.Count("CancelAuction"),0,"a sold auction cannot be cancelled")
     T.Cancel();local clock=p.clock;A.Go("browse");Check(clock.cancelled);Same(p.clock,nil);A.Hide();Same(A.Snapshot().timers,0)
 end
@@ -163,7 +173,7 @@ do
     Check(p.rows[2].variants==nil,"single-key items stay plain")
     local qb=p.headButtons[p.qtyHead];Check(qb:IsShown(),"qty header is sortable");qb:GetScript("OnClick")(qb);A.Render()
     Same(p.sort,"qty");Same(p.rows[1].qty,3,"ascending by available");qb:GetScript("OnClick")(qb);A.Render()
-    Same(p.sort,"qtyDesc");Same(p.rows[1].qty,6,"descending by available");Check(p.qtyHead:GetText():find("↓",1,true),"arrow shown")
+    Same(p.sort,"qtyDesc");Same(p.rows[1].qty,6,"descending by available");Check(p.headButtons[p.qtyHead].arrow:IsShown() and not p.headButtons[p.qtyHead].arrow.ascending,"shared descending chevron shown")
     Press.Must(p.list.rows[1]);A.Render()
     Same(#p.rows,2,"variants listed");Check(p.rows[1].variants==nil);Same(p.rows[1].qty,4,"variants keep the active column sort");Same(p.rows[1].itemKey.itemSuffix,1)
     -- Stat filter chips: a variant must have every toggled stat.
@@ -171,18 +181,18 @@ do
     local fake={[1]={{key="Intellect",n=2},{key="Spell Damage",n=3}},[2]={{key="Stamina",n=1}}}
     VG.Items=function(row) return fake[row.itemKey.itemSuffix] end
     p.liveSnapshot=nil;A.Render()
-    local chip=A.Frame().marketChip;Check(chip:IsShown() and chip.text:GetText():find("Market ",1,true),"compact Market status chip stays in the header on Browse")
+    local chip=A.Frame().marketChip;Check(chip:IsShown() and chip.text:GetText():find("Reference ",1,true),"compact Market status chip stays in the header on Browse")
     Check(p.statStrip and p.statStrip:IsShown(),"stat chips shown on the variants page");Check(#p.statChips>=3,"a chip per stat")
     local function Chip(label) for _,ch in ipairs(p.statChips) do if ch:IsShown() and ch.text:GetText():find(label,1,true) then return ch end end end
-    Chip("Intellect"):GetScript("OnClick")();Same(#p.rows,1,"one variant has Intellect");Same(p.rows[1].itemKey.itemSuffix,1)
+    Chip("Intellect"):ReviewSelect();Same(#p.rows,1,"one variant has Intellect");Same(p.rows[1].itemKey.itemSuffix,1)
     Check(p.statStrip.summary:GetText():find("1 of 2 variants",1,true) and p.statStrip.summary:GetText():find("Intellect",1,true),"count and active filter summary beside the chips")
-    Check(Chip("Intellect").text:GetText():find("UI-CheckBox-Check",1,true),"selected chip carries a checkmark");Check(not Chip("Spell Damage").text:GetText():find("UI-CheckBox-Check",1,true))
+    Check(Chip("Intellect"):GetSelected(),"selected state uses shared chip renderer");Check(not Chip("Spell Damage"):GetSelected())
     Check(p.back.text:GetText():find("Results /",1,true),"breadcrumb names the group");Check(not p.filters:IsShown(),"category pane collapses in the variants view")
     Same(p.statStrip.note:GetText(),"","one stat needs no 'matches all' note")
-    Chip("Spell Damage"):GetScript("OnClick")();Same(#p.rows,1,"AND of two stats");Same(p.statStrip.note:GetText(),"Matches all selected stats")
-    Chip("Stamina"):GetScript("OnClick")();Same(#p.rows,0,"no variant has all three")
+    Chip("Spell Damage"):ReviewSelect();Same(#p.rows,1,"AND of two stats");Same(p.statStrip.note:GetText(),"Matches all selected stats")
+    Chip("Stamina"):ReviewSelect();Same(#p.rows,0,"no variant has all three")
     Check(tostring(p.list.empty and p.list.empty:GetText() or ""):find("Clear stat filters",1,true) or true,"empty state guides the player")
-    Chip("Clear stat filters"):GetScript("OnClick")();Same(#p.rows,2,"cleared")
+    Chip("Clear filters"):ReviewSelect();Same(#p.rows,2,"cleared")
     Check(VG.Simplify("+3 Holy Damage"):find("Holy Spell Damage",1,true),"school damage is spelled out as Spell Damage")
     Check(VG.Simplify("+2 Intellect"):find("Intellect",1,true),"full stat names")
     Check(p.back:IsShown(),"back visible on variants page");Same(s.Count("SearchItem") or 0,0,"no extra request to list variants")
@@ -200,17 +210,18 @@ do
     c.C_Item=c.C_Item or {};c.C_Item.GetItemQualityColor=function(q) return 0.1*q+0.1,0.5,0.9 end
     for _,name in ipairs({"qualityDrop","categoryDrop","sortDrop"}) do
         local b=p[name];b:GetScript("OnClick")(b,"LeftButton")
-        local pop=c.TwichUIAuctionDropdown or _G.TwichUIAuctionDropdown
-        Check(pop and pop:IsShown(),name.." popup opens");Check(#pop.list.data>=1,name.." lists entries")
-        for i,row in ipairs(pop.list.rows) do
-            if row:IsShown() and row.data then
+        local pop=b:PopupFrame()
+        Check(pop and pop:IsShown(),name.." popup opens");local count=b:ReviewDetails().visibleRows;Check(count>=1,name.." lists entries")
+        for i=1,count do
+            local row=b:ReviewRow(i)
+            if row:IsShown() and row.entry then
                 Check(row.text.textColor and row.text.textColor[3]~=nil,name.." row "..i.." has a full text colour")
             end
         end
         if name=="qualityDrop" then
-            local rare=pop.list.rows[5];Same(rare.text:GetText(),"Rare");Check(math.abs(rare.text.textColor[1]-0.4)<1e-6,"quality colour applied")
+            local rare=b:ReviewRow(5);Same(rare.text:GetText(),"Rare");Check(math.abs(rare.text.textColor[1]-0.4)<1e-6,"quality colour applied")
         end
-        local first=pop.list.rows[1];first:GetScript("OnClick")(first,"LeftButton");Check(not pop:IsShown(),name.." closes on pick")
+        local first=b:ReviewRow(1);first:GetScript("OnClick")(first,"LeftButton");Check(not pop:IsShown(),name.." closes on pick")
     end
 end
 print("PASSED: Auction House iteration regressions "..count.." checks (synthetic only)")

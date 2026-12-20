@@ -1,0 +1,73 @@
+# Approved Quiet Forged shared APIs
+
+The owner approved the shared visual language. Core factories live in `!!!TwichUI/design`. Design Studio and DesignExpansion remain executable developer specimens in the optional Test Lab companion. Review helpers expose evidence and do not commit domain changes.
+
+## Context
+
+`R.DesignTheme.New(globalOverrides,featureOverrides)` creates a lazy context. `Get(path)`, `Color(role)`, `Font(region,role,color,sizeOverride)`, `FontAudit()` and `Refresh(scope)` read the approved token contract. Override precedence is scratch, feature, global, approved defaults. RGB values are normalized. Supplied Alegreya and Source Sans 3 assignments have explicit fallback diagnostics. `Bind(owner,paint)` associates a callback with its owner. `Fader` and `Motion` reuse Look.Motion. Owners close popups and stop motion on hide.
+
+## Native factories
+
+Constructors receive `(context,parent,...)`. Sizes use logical units. Consumers retain domain state and callbacks. Refer to the constructor signatures for optional parameters.
+
+| Factory | Supported behavior |
+| --- | --- |
+| Frame, Text, Fill, Art | Context-owned frame/region construction and typography binding. |
+| Material, Border, Panel, Floating | Approved material/framing, quiet nested overlays and shared placement. |
+| Button | Label, width, primary/secondary/destructive/nav/dropdown variant, click and optional height. SetLabel, SetIcon, SetSelected, SetFocused. |
+| BindInputFocus, InputDetails | Baked v1.4 three-slice input surfaces: disabled > invalid > focused > hover > normal. Native caret/blur/disable/hide hooks, fixed hit bounds and read-only surface diagnostics. Shared factory and existing-frame adapter; action-control focus remains separate. |
+| PointerInside | Native mouse-focus ancestry for pooled-row reconciliation; rectangle fallback only when the client lacks the read. |
+| BindReveal | Existing context fader, restrained opacity reveal, immediate interaction, reduced motion and hide cleanup. |
+| EmptyState | Illustrated title/text/optional action with measured responsive width; domain controller chooses the state. |
+| CloseButton | Same secondary button, multiplication glyph, 38×32 logical hit target as Studio; optional compact width for overlay headers. Closing remains the caller's action. |
+| RowState | Existing-frame presentation controller shared by Table and QuietForged.Row. SetHot, SetSelected, SetStripe, SetFocused and Reset; managed mode preserves domain hover dispatch. Cached fader reuses context motion, stops on hide. |
+| HeaderSurface, HeaderFeedback, SortIndicator | Continuous flat table material with SetOffset; authored 10×8 chevron, six-unit text gap, shared tint and ascending/descending texture coordinates. Numeric labels remain right aligned. |
+| DataState | Explicit loading/empty/error presentation with shared ring, title, supporting text and optional retry callback. SetState; no text-based state detection. |
+| ListMarker | Forged Bookmark membership independent of normal/hover/pressed/focused/disabled state. SetListed, SetMarkerVisible, SetFocused, Rest. Selects original 16/32/64 raster by physical size; no membership writes. |
+| Modal | Parent-window scrim plus opaque shared Floating shell. Open, Dismiss, Close; explicit caller actions, Escape dismisses, Enter does not confirm. Inherits at least the parent stratum, with a native-warning accommodation. |
+| Input | Width, text, changed callback, validator. Callback receives text, validity and user-edit flag. |
+| Check | Checkbox/switch value and changed callback. Native enabled state. |
+| Slider, NumericSlider, RangeSlider, Stepper | Native value changes, precision controls, explicit preview/commit/cancel where supplied. Handles retain independent state. |
+| Dropdown | Static entry tables with optional search/art/color/disabled states. OpenMenu, CloseMenu, SetValue. Existing dynamic dispatch adapters retain function-driven choices. |
+| Scroll, Scrollbar | Native scrolling. Scroll returns viewport and content. RequestLayout coalesces clip updates and cancels on hide. Scrollbar exposes SetMetrics, SetPosition, MoveBy. |
+| Table | Stable row pool. SetItems, SetQuery, SetFilter, SetState, SetSelection, SetDense, SetCapacity, Scroll. Items require stable ids. States include ready, refreshing, Loading… and explicit error text. |
+| Tooltip, Popover | Anchor replaces parent argument. Open/Close follow owner visibility, screen bounds and nested strata. |
+| Tabs, Segmented, Chip, ChipStrip, Disclosure, IconButton | Shared selection and utility controls. |
+| Loading, Progress, Socket | Approved artwork and motion. Hidden loading groups stop. |
+| ReorderList, DropSlot | Reusable bounded row and drag state, explicit commits. |
+| MediaSelector | Existing font/sound/texture/artwork registries, pooled previews, filter and lifecycle. |
+| ColorPicker | Width and options value/default/alpha/preview/commit/previewAnchor. Open/GetValue/SetValue. Apply commits; Cancel and owner hide restore preview. Modeless, session-local position and exact RGBA. |
+
+## Existing-frame adapter
+
+`R.QuietForged.Context(owner)` caches the theme per top-level owner. `Font(region,role,size)` preserves intentional size overrides in diagnostics. `Window(frame,{bare=true})` optionally omits the opaque canvas. `Panel(frame,kind)`, `Button(button,variant)`, `Input(field)`/`Field`, `Row(row,{managed=true,variant="navigation"})`, `Nav(button)`, `ScrollRail(slider)` and `Scroll(viewport)` cache skins on existing feature frames. Button hooks preserve existing callbacks. Managed rows leave hover ownership with their original dispatcher. Row variants distinguish navigation slate artwork from warm category selection. `Scroll(viewport,{shared=true})` replaces the complete native template rail with the approved shared scrollbar, keeping the original viewport and pooled content. Consumers retire their old visual layers at the scoped adapter boundary.
+
+Auction and Reminder consumers are the initial production adopters. Other legacy look families remain supported for their current callers until their migration is authorized.
+
+## Semantic interface sound
+
+Factory-owned clicks and existing-frame adapters share one feedback owner; programmatic `SetValue`/selection synchronization is silent. Active native Lab automation suppresses ordinary feedback while explicit sound audition remains available. Shared `CloseButton` owns full-square glyph geometry and the close interaction semantic. `Check:SetMixed(boolean)` / `GetMixed()` represent partial multi-selection; `SetValue` clears mixed state, and a click resolves it to selected. Rich dropdown rows use `RowState(...,{variant="dropdown"})`, sharing `OptionSelection` with canonical dropdown option rows rather than navigation markers.
+
+`R.UIFeedback.Play(event)` provides select/click, open/close, confirm, cancel and warning/error feedback through the existing media resolver. `GetEnabled/SetEnabled`, `GetVolume/SetVolume`, `GetSound/SetSound` and `Choices` expose account preferences. `Preview(event,name)` is an explicit audition. `Stop()` stops the owned clip. Global disable, Quiet Screen, reduced window motion, a short event guard and active-clip priority keep feedback restrained. Gameplay alerts use their existing separate choices. Overview exposes enable, standard/extra-quiet mixes, per-role selection and audition. The initial variant choices are provisional pending owner audition of the supplied assets.
+
+Auction's `A.Bookmark` preserves membership names/counts, the existing conditional visibility policy and anchored chooser. `A.Style.List` keeps the working virtual pool, and forwards explicit third-argument `"loading"` to DataState only when there are no rows. Refreshing populated results keeps the rows visible. Normal menus use PlaceFloating/OpenFloating/BindFloatingDismissal and remain modeless.
+
+### Input states v1.4 and floating corners
+
+Inputs use supplied baked standard three-slice states and original normal art. No input focus overlay or material tint remains. Precedence: disabled, invalid, focused, hover, normal. Invalid retains the caret; geometry stays fixed. Compact art is registered for optional native qualification, not automatically selected. Action focus is unchanged.
+
+Floating backing and material now share an inset derived from snapped corner size. The old full rectangular backing extended beneath transparent chamfers. Eight original border slices, width and opacity are unchanged. Small/large geometry tests at two scales pass; native pixels remain pending.
+
+Native review: `/tuilab design inputs` shows Studio search/numeric/compact-numeric matrix. On owner-open AH Browse and Sell separately use `/tuilab modern inputs`. Follow physical pointer/focus prompts without transactions; Tab/Shift-Tab cycle Studio ready fields. `/tuilab modern stop` cancels. Package EACH run after `/reload` with `./tools/package_design_review.py --originals`. Inspect all four corners of small dropdowns/context menus/tooltips and large popovers at physical1080p/ultrawide. Existing routes remain available; no broad sweep needed.
+
+Offline package hashes/format, original normal art, state precedence/reuse, floating geometry, Studio, observer, AH adapter, Sell and color-picker checks pass. Native appearance, physical key use and client filtering remain pending. No release or further migration.
+
+### Canonical production dropdowns
+
+`QuietForged.Dropdown(parent,width,choices,current,choose,options)` adapts existing value/label/art/depth tuples or structured nested options into `DesignComponents.Dropdown`. Standard, illustrated, quality-colored, searchable, scrollable, hierarchical, disabled and multiple-selection variations use the same trigger, popup, option rows, checkmarks, slices, fonts, shared input and scrollbar. Category hierarchy remains domain data, flattened with explicit depth for searchable selection; category filter semantics stay in the feature controller. `options.art` enables the selected icon in the closed control. `options.multiple` returns a selection set without closing on each choice. Dynamic sources refresh on open and explicit Refresh, reusing a viewport-sized row pool. A 1,000-option focused check retains every value with seven rendered rows; scrolling rebinds absolute option identities. PopupFrame exposes the actual surface for diagnostics. Studio's production category specimen uses this same adapter. Reusing the approved selection artwork does not route options through navigation-row factories.
+
+### Consolidated navigation, tabs and rails
+
+`C.BindNavigation` is the common selected/unselected renderer for `C.Navigation`/Studio nav and `Q.Navigation`/`Q.Nav` native frames. Icons, counts and badges remain feature-owned children or creation options. `C.BindChoiceButton` renders both Studio `C.Tabs`/`C.Segmented` children and standalone `C.Tab`/`Q.Tab` adapters; tab selection uses a bottom indicator rather than a navigation marker. `C.Tab` supports dynamic SetText/GetText/SetLabel and selected state. Native callbacks and geometry stay with their feature controller.
+
+`LegacyDesign.ScrollRail` now installs `Q.Scroll(...,{shared=true})`. The original native rail is hidden and mouse-disabled. Its existing arrow children may be retained as hidden references solely because Forever native vertical-scroll callbacks update their enabled state. `C.Scrollbar:SetColors(trackRGB,thumbRGB)` applies explicitly configured tint; nil restores canonical artwork tint. Existing wheel scripts and vertical-scroll callbacks remain operational.

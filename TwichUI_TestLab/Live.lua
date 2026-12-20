@@ -10,7 +10,7 @@ local function ErrorCount()
     local ok, n = pcall(function()
         local count, session = 0, grab:GetSessionId()
         for _, err in ipairs(grab:GetDB() or {}) do
-            if err.session == session and type(err.message) == "string" and err.message:find("!!!TwichUI", 1, true) then
+            if err.session == session and type(err.message) == "string" and (err.message:find("!!!TwichUI", 1, true) or err.message:find("TwichUI_TestLab", 1, true) or err.message:find("TwichUI_Workshop",1,true)) then
                 count = count + (tonumber(err.counter) or 1)
             end
         end
@@ -19,10 +19,12 @@ local function ErrorCount()
     if ok then return n end
 end
 
-function Live.Layout(t, frame, host, key, checkText)
+function Live.Layout(t, frame, host, key, checkText, compact, artOnly)
+    local began = TL.Runner.Now()
+    local chunkStarted, work, peak = began, 0, 0
     local l, b, width, height = frame:GetRect()
     local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    t:Check(host:IsVisible() and l and l * scale >= -1 and b * scale >= -1 and
+    t:Check(host:IsVisible() and l and b and width and height and width > 0 and height > 0 and l * scale >= -1 and b * scale >= -1 and
         (l + width) * scale <= UIParent:GetWidth() + 1 and (b + height) * scale <= UIParent:GetHeight() + 1,
         "visible window fits UIParent")
     local frames, cursor = { host }, 1
@@ -43,27 +45,133 @@ function Live.Layout(t, frame, host, key, checkText)
             end
             for _, child in ipairs({ node:GetChildren() }) do frames[#frames + 1] = child end
         end
+        if compact and cursor % 64 == 0 and t.Yield then
+            local elapsed = TL.Runner.Now() - chunkStarted
+            work, peak = work + elapsed, math.max(peak, elapsed)
+            t:Yield()
+            chunkStarted = TL.Runner.Now()
+        end
     end
-    t:Check(fonts > 0 and textures > 0, "visible page contains text and textures")
-    t:Fact("text.regions", fonts)
-    t:Fact("texture.regions", textures)
-    t:Fact(key .. ".truncated.candidates", truncated)
-    if cursor <= #frames then t:Fact("layout", "frame budget reached") end
-    return truncated
+    if artOnly then t:Check(textures > 0, "icon-only surface contains textures")
+    else t:Check(fonts > 0 and textures > 0, "visible page contains text and textures") end
+    if not compact then
+        t:Fact("text.regions", fonts)
+        t:Fact("texture.regions", textures)
+        t:Fact(key .. ".truncated.candidates", truncated)
+    end
+    if cursor <= #frames then t:Fact(key .. ".layout.bounded", "frame budget reached") end
+    local finished = TL.Runner.Now()
+    local elapsed = finished - chunkStarted
+    return truncated, fonts, textures, { wall = finished - began, work = work + elapsed, peak = math.max(peak, elapsed) }
 end
 
-function Live.Capture(t, number, label, truncated, visible, measure)
-    badge.text:SetText(("TWICHUI %s %02d · %s · clip candidates %d"):format(active.prefix, number, label, truncated))
+-- A layout is stable only after its sampled state remains ready for a
+-- minimum wall time AND several real client update cycles. Coroutine resumes
+-- can occur multiple times within one frame, so their count is insufficient.
+-- No extra frame, timer or polling survives the runner's current case.
+function Live.Settle(t, options)
+    options = options or {}
+    local seconds = options.seconds or .45
+    local frames = options.frames or 3
+    local started, firstFrame = TL.Runner.Now(), TL.Runner.FrameNumber()
+    local notBefore = options.notBefore or started
+    local deadline = math.max(started + (options.timeout or 3), notBefore + seconds)
+    local stableAt, stableFrame, previous, wasReady
+    local changes, readinessChanges, signatureChanges, samples = 0, 0, 0, 0
+    local work, peak, reason = 0, 0
+    while true do
+        local now, frame = TL.Runner.Now(), TL.Runner.FrameNumber()
+        samples = samples + 1
+        local visible = not options.visible or options.visible()
+        local signature
+        local eligible, why = true, nil
+        if visible and options.ready then eligible, why = options.ready() end
+        if visible and eligible then
+            if options.signature then signature = options.signature() else signature = true end
+        end
+        local ready = not not (visible and eligible and signature ~= nil)
+        reason = why or (visible and eligible and signature == nil and "layout unavailable" or visible and not eligible and "feature busy" or nil)
+        if ready ~= wasReady or signature ~= previous then
+            if wasReady ~= nil then
+                changes = changes + 1
+                if ready ~= wasReady then readinessChanges = readinessChanges + 1 end
+                if ready and wasReady and signature ~= previous then signatureChanges = signatureChanges + 1 end
+            end
+            stableAt, stableFrame = now, frame
+        end
+        wasReady, previous = ready, signature
+        local stableFrames = ready and frame - stableFrame or 0
+        local stable = ready and now - stableAt >= seconds and stableFrames >= frames and now >= notBefore
+        local status = not visible and "closed" or stable and "stable" or now >= deadline and "timeout" or nil
+        local took = TL.Runner.Now() - now
+        work, peak = work + took, math.max(peak, took)
+        if status then
+            return status == "stable", {
+                status = status, elapsed = now - started, frames = frame - firstFrame,
+                changes = changes, stableFrames = stableFrames, signature = signature,
+                readinessChanges = readinessChanges, signatureChanges = signatureChanges, reason = reason,
+                samples = samples, work = work, peak = peak,
+            }
+        end
+        t:Wait(.025)
+    end
+end
+
+function Live.Capture(t, number, label, truncated, visible, measure, beforeCapture, factPrefix, options)
+    options = options or {}
+    local factKey = factPrefix or label
+    local caption = ("TWICHUI %s %02d · %s"):format(active.prefix, number, label)
+    if truncated ~= nil then caption = caption .. (" · clip candidates %d"):format(truncated) end
+    badge.text:SetText(caption)
     badge:Show()
-    -- Forever's native screenshot filenames use whole seconds. Wait past the previous capture's second boundary.
-    local delay = active.lastCapture and active.lastCapture + 1.25 - TL.Runner.Now() or 0
-    t:Wait(math.max(.4, delay))
-    if not visible() then TL.Runner.Stop("review window closed"); return end
+    -- Forever names screenshots by whole seconds. Keep a unique request epoch
+    -- while sampling settled state, rather than sleeping before diagnostics.
+    local notBefore = active.lastCapture and active.lastCapture + 1.25 or TL.Runner.Now()
+    local settled, metrics = Live.Settle(t, {
+        seconds = options.seconds, frames = options.frames, timeout = options.timeout,
+        visible = visible, signature = options.signature, ready = options.ready, notBefore = notBefore,
+    })
+    active.settleCount = (active.settleCount or 0) + 1
+    active.settleMax = math.max(active.settleMax or 0, metrics.elapsed)
+    active.settleMinFrames = math.min(active.settleMinFrames or metrics.stableFrames, metrics.stableFrames)
+    if metrics.status == "timeout" then active.settleTimeouts = (active.settleTimeouts or 0) + 1 end
+    if options.report or not settled then
+        t:Fact(factKey .. ".settle", ("%s,%.0f,%d,%d,%d"):format(metrics.status, metrics.elapsed * 1000,
+            metrics.frames, metrics.changes, metrics.stableFrames))
+        t:Fact(factKey .. ".settle.sample.ms", ("%.2f,%.2f,%d"):format(metrics.work * 1000, metrics.peak * 1000, metrics.samples))
+        t:Fact(factKey .. ".settle.changes", ("%d,%d,%s"):format(metrics.readinessChanges, metrics.signatureChanges, metrics.reason or "ready"))
+    end
+    t:Check(settled, "native capture state settled for the configured time and frame count")
+    if metrics.status == "closed" or not visible() then
+        badge:Hide(); TL.Runner.Stop("review window closed"); return false
+    end
+    -- On timeout retain evidence of the failed state, with its explicit verdict.
+    -- The caller may start intentional animation and sample its elapsed phase.
+    local finalSignature
+    if beforeCapture then
+        local ok, sampled = beforeCapture()
+        if ok == false then badge:Hide(); TL.Runner.Stop("review state unavailable"); return false end
+        finalSignature = sampled
+    end
+    if not visible() then badge:Hide(); TL.Runner.Stop("review window closed"); return false end
+    if settled and (options.signature or options.ready) then
+        local unchanged = (not options.ready or options.ready())
+            and (not options.signature or options.signature() == (finalSignature or metrics.signature))
+        if not unchanged then
+            t:Fact(factKey .. ".state.changed", true)
+            t:Check(false, "capture state changed after settling during diagnostics")
+        end
+    elseif not settled then
+        -- A timeout already failed the settle assertion. Its diagnostic image
+        -- cannot establish a change after a stable state that never existed.
+        t:Fact(factKey .. ".state.unsettled", true)
+    end
     active.capture = "waiting"
     local requestedAt = time()
     local started = TL.Runner.Now()
     Screenshot()
-    if measure then t:Fact(label .. ".capture.call.ms", ("%.2f"):format((TL.Runner.Now() - started) * 1000)) end
+    local callMs = (TL.Runner.Now() - started) * 1000
+    if measure and not factPrefix then t:Fact(factKey .. ".capture.call.ms", ("%.2f"):format(callMs)) end
     for _ = 1, 20 do
         if active.capture ~= "waiting" then break end
         t:Wait(.2)
@@ -71,9 +179,11 @@ function Live.Capture(t, number, label, truncated, visible, measure)
     local status = active.capture
     active.capture = nil
     badge:Hide()
-    t:Fact(label .. ".capture", status)
+    if measure and factPrefix then
+        t:Fact(factKey .. ".capture", string.format("%s,%.2f,%s",status,callMs,status=="success" and ("%.2f"):format((active.lastCapture-started)*1000) or "unavailable"))
+    else t:Fact(factKey .. ".capture", status) end
     if status == "success" then
-        if measure then t:Fact(label .. ".capture.ack.ms", ("%.2f"):format((active.lastCapture - started) * 1000)) end
+        if measure and not factPrefix then t:Fact(factKey .. ".capture.ack.ms", ("%.2f"):format((active.lastCapture - started) * 1000)) end
         t:Fact(("capture.pose.%02d"):format(number), label)
         t:Fact(("capture.epoch.%02d"):format(number), requestedAt)
     end
@@ -83,6 +193,12 @@ end
 
 function Live.Diagnostics(t)
     if not active then t:Skip("No live capture is active.") end
+    if active.settleCount then
+        t:Fact("capture.settle.count", active.settleCount)
+        t:Fact("capture.settle.timeout", active.settleTimeouts or 0)
+        t:Fact("capture.settle.max.ms", math.floor(active.settleMax * 1000 + .5))
+        t:Fact("capture.settle.min.stable.frames", active.settleMinFrames)
+    end
     t:Fact("blocked.twichui", active.blocked)
     t:Check(active.blocked == 0, "no blocked or forbidden TwichUI action")
     local after = ErrorCount()
@@ -103,7 +219,7 @@ function Live.Begin(prefix)
                 active.lastCapture = TL.Runner.Now()
                 active.capture = event == "SCREENSHOT_SUCCEEDED" and "success" or "failed"
             end
-        elseif active and (name == "!!!TwichUI" or name == "TwichUI_TestLab") then
+        elseif active and (name == "!!!TwichUI" or name == "TwichUI_TestLab" or name == "TwichUI_Workshop") then
             active.blocked = active.blocked + 1
         end
     end)
@@ -133,6 +249,7 @@ end
 -- WoW flushes this separate, development-only scratch variable on normal logout or reload.
 -- Hex makes the bounded report readable by the local collector without evaluating a Lua file.
 local MAX_REPORTS = 4
+local hexBytes={}; for byte=0,255 do hexBytes[string.char(byte)]=("%02x"):format(byte) end
 function Live.Export(summary, report)
     if type(report) ~= "string" or #report > TL.Report.MAX_BYTES then return end
     local suite = table.concat(summary.cats or {}, ","):gsub("[^%w_,%.%-]", "_"):sub(1, 100)
@@ -141,7 +258,7 @@ function Live.Export(summary, report)
     local reports = { {
         finishedAt = time(),
         suite = suite,
-        reportHex = report:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end),
+        reportHex = report:gsub(".", hexBytes),
     } }
     local prior
     if type(previous) == "table" then

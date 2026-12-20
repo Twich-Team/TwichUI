@@ -2,23 +2,20 @@
 -- except the player's own choice of how the cut is treated (TwichUIDB.workshop.view.cut).
 -- docs/workshop/pricing-realism-proposal.md, section 5.3.
 --
--- THE CUT. A percentage of the sale price, taken when an item sells. The Forever UI source states none; guides agree on 5% at a faction
--- auction house and 15% at a neutral one (Classic rules, which Forever reportedly keeps). Those rates are used, LABELLED "assumed", unless the
--- player chose "Don't deduct" (owner decision R10). When the Gold Ledger holds at least LEDGER_MIN verified seller invoices whose fee is
--- that rate of their gross, the rate is labelled as matching the player's own sales. An invoice does not say which auction house it came
--- from, so the Ledger confirms a rate; it never chooses one.
---
--- THE DEPOSIT. Paid when posting, refunded when the item sells, lost on expiry or cancellation. Guides disagree on its percentages and
--- durations, so no rate is assumed (R10): a deposit is known only from the player's own recorded postings of the same item (the Ledger's
--- verified auction deposits: amount, item, quantity and, from this version, the duration). Nothing else is guessed; unknown is nil, never 0.
+-- Existing planning modes and Ledger evidence remain compatible. The live
+-- Quote API below applies the measured Forever policy independently of those
+-- display preferences and never infers live house identity from market feeds.
+-- Commission rounds down per sale. A deposit is refundable, not a sale fee;
+-- a native quote wins over the separately labelled faction policy estimate.
+-- The public study did not establish Blackwater duration mapping: do not guess.
 local R = TwichUI
 local W = R.Workshop
 local PR = W.Prices
 local Int = W.Int
-local F = { POLICY = 1 }
+local F = { POLICY = 2 }
 W.Fees = F
 
-F.ASSUMED = { faction = 0.05, neutral = 0.15 }   -- the documented Classic cut rates (assumed until the Ledger agrees)
+F.ASSUMED = { faction = 0.05, neutral = 0.15 }   -- compatibility name; measured Forever policy rates
 F.LEDGER_MIN = 3                                 -- invoices that must agree before a rate is called "matches your sales"
 F.LEDGER_DAYS = 90                               -- how far back the Ledger is read (its own journal window)
 F.MODES = { assumed = true, off = true }
@@ -73,7 +70,7 @@ function F.HouseKind(side)
     if type(side) ~= "string" then return nil end
     local s = side:lower()
     if s == "alliance" or s == "horde" then return "faction" end
-    if s == "neutral" then return "neutral" end
+    if s == "neutral" or s == "blackwater" then return "neutral" end
     return nil
 end
 
@@ -108,9 +105,10 @@ function F.Evidence(now)
                                 ev.invoices = ev.invoices + 1
                                 local tenths = math.floor(1000 * f / g + 0.5)
                                 counts[tenths] = (counts[tenths] or 0) + 1
-                                -- within one copper of the assumed rate: the game's own rounding is not known, so one copper either way
-                                for kind, rate in pairs(F.ASSUMED) do
-                                    if math.abs(f - PR.Cut(g, rate)) <= 1 then ev.match[kind] = ev.match[kind] + 1 end
+                                -- A native invoice only corroborates this policy if
+                                -- its exact per-sale floor-to-copper cut agrees.
+                                for kind,rate in pairs(F.ASSUMED) do
+                                    if f==F.CutOf(g,{rate=rate}) then ev.match[kind]=ev.match[kind]+1 end
                                 end
                             end
                         end
@@ -165,8 +163,15 @@ function F.Cut(side, now)
         label = F.RateText(rate) .. (source == "ledger" and ", matches your sales" or ", assumed") }
 end
 
--- The cut of a gross amount, rounded like every Workshop cut (Prices.Cut). nil cut: 0.
-function F.CutOf(amount, cut) return cut and PR.Cut(amount, cut.rate) or 0 end
+-- The cut of one gross listing, floored to copper. nil cut is the explicit planning preference only.
+function F.CutOf(amount, cut)
+    if not cut then return 0 end -- explicit planning "do not deduct" contract
+    local rate=type(cut.rate)=="number" and cut.rate or nil
+    if not Int(amount,0,PR.MAX_COPPER) or not rate or not W.Finite(rate) or rate<0 or rate>=1 then return nil end
+    local denominator=1000000
+    local numerator=math.floor(rate*denominator+.5)
+    return math.floor(amount/denominator)*numerator+math.floor((amount%denominator)*numerator/denominator)
+end
 
 ---------------------------------------------------------------------------
 -- The deposit
@@ -218,4 +223,128 @@ function F.EvidenceText()
         parts[#parts + 1] = ("%d at %s"):format(r.n, F.RateText(r.tenths / 1000))
     end
     return ("%d verified %s in the last %d days: %s."):format(ev.invoices, ev.invoices == 1 and "sale" or "sales", F.LEDGER_DAYS, table.concat(parts, ", "))
+end
+
+---------------------------------------------------------------------------
+-- Live economics: read-only identity and pure integer-copper calculations.
+-- The planning preference never suppresses a real posting's costs.
+---------------------------------------------------------------------------
+R.AuctionEconomics=F
+F.POLICY_ID="forever-2026-12-20-measured"
+F.POLICY_SOURCE="https://wowfah.com/reports/wow-forever-auction-house-fees-measured"
+F.DEPOSIT_SOURCE="https://www.wowhead.com/forever/news/auction-house-minimum-deposit-reduced-to-1-copper-in-wow-forever-383917"
+local function Copper(v) return Int(v,0,PR.MAX_COPPER) end
+local function Positive(v) return Int(v,1,PR.MAX_COPPER) end
+local function FractionFloor(amount,numerator,denominator)
+    return math.floor(amount/denominator)*numerator+math.floor((amount%denominator)*numerator/denominator)
+end
+local function PolicyKind(house)
+    if type(house)=="table" then return house.kind end
+    if house=="faction" or house=="neutral" then return house end
+    if house=="Blackwater" or house=="blackwater" then return "neutral" end
+    return F.HouseKind(house)
+end
+-- Missing NPC faction is not neutral. Never substitute player/feed faction.
+function F.CurrentHouse()
+    local q=W.AuctionReads
+    local active=q and q.Available and q.Available()
+    if not active and W.Scan and W.Scan.AuctionOpen then active=W.Scan.AuctionOpen() end
+    if not active then return {reason="Visit an auctioneer to identify the sale commission.",source="unavailable"} end
+    local ok,side=pcall(function() return W.Plain(UnitFactionGroup and UnitFactionGroup("npc")) end)
+    local kind=ok and PolicyKind(side)
+    if not kind then return {reason="The current auctioneer's house could not be identified.",source="native-auctioneer-unresolved"} end
+    return {kind=kind,side=side,source="native-auctioneer"}
+end
+-- Recognise the reported duration policy only when current native labels
+-- confirm the complete 2/8/24-hour sequence. Other labels use native quotes.
+function F.NativeDurationHours(index)
+    local names={AUCTION_DURATION_ONE,AUCTION_DURATION_TWO,AUCTION_DURATION_THREE}
+    local hours={2,8,24}
+    for i=1,3 do
+        if type(names[i])~="string" or tonumber(names[i]:match("%d+"))~=hours[i] then return nil end
+    end
+    return hours[Int(index,1,3) or 0]
+end
+
+-- gross is aggregate, not unit price. More than one listing needs listingGross
+-- explicitly so each commission rounds before aggregation. Commodity partial
+-- sales can differ: whole-posting commission remains an estimate.
+function F.Quote(input)
+    input=input or {}
+    local out={policy=F.POLICY_ID,confidence="unknown",commissionSource="unknown",depositSource="unknown"}
+    local count=Int(input.listingCount or 1,1,W.MAX_ID)
+    local gross,per=Positive(input.gross),Positive(input.listingGross)
+    if input.gross~=nil and not gross then out.reason="The aggregate sale price is invalid.";return out end
+    if input.listingGross~=nil and not per then out.reason="The per-listing sale price is invalid.";return out end
+    if not count then out.reason="The listing count is invalid.";return out end
+    if count==1 then per=per or gross end
+    if not per then out.reason="Each listing's price is required for commission rounding.";return out end
+    if per>PR.MAX_COPPER/count then out.reason="The proposed total is out of range.";return out end
+    local total=per*count
+    if gross and gross~=total then out.reason="The aggregate and per-listing totals disagree.";return out end
+    out.gross,out.listingGross,out.listingCount=total,per,count
+    out.quantity=Int(input.quantity,1,W.MAX_ID)
+    out.grouping=count==1 and "one listing" or "separate listings"
+    if input.groupingKnown==false then
+        out.reason="The native listing structure is unavailable; per-sale commission is unknown."
+        if input.nativeDeposit~=nil then
+            out.depositDue=Copper(input.nativeDeposit)
+            if out.depositDue~=nil then out.depositSource="native-quote";out.depositConfidence="native-quote" end
+        end
+        return out
+    end
+    local kind=PolicyKind(input.house)
+    out.house=kind
+    if input.policy and input.policy~=F.POLICY_ID then out.reason="The requested auction fee policy is unsupported.";return out end
+    local numerator=kind=="faction" and 5 or kind=="neutral" and 15 or nil
+    local expected=numerator and FractionFloor(per,numerator,100)*count
+    out.expectedRate=numerator and numerator/100 or nil
+    if input.nativeCommission~=nil then
+        local fee=Copper(input.nativeCommission)
+        if fee and fee<=total then
+            out.commission=fee;out.commissionSource="native-quote";out.commissionConfidence="native-quote"
+            out.commissionMismatch=expected~=nil and expected~=fee
+            out.rate=not out.commissionMismatch and out.expectedRate or nil
+        else out.reason="The native commission quote is unreadable or inconsistent." end
+    elseif expected then
+        out.commission=expected;out.rate=out.expectedRate
+        out.commissionSource="measured-policy";out.commissionConfidence="measured-estimate"
+        out.provenance=F.POLICY_SOURCE
+    else out.reason=type(input.house)=="table" and input.house.reason or "The auction house is unknown; commission cannot be estimated." end
+    if out.commission~=nil then out.netIfSold=total-out.commission;out.confidence=out.commissionConfidence end
+    local vendor=Int(input.vendorEach,0,PR.MAX_COPPER)
+    local items=Int(input.itemsPerListing or input.quantity or 1,1,W.MAX_ID)
+    local hours=Int(input.durationHours,1,48)
+    local depositNumerator=kind=="faction" and ({[2]=5,[8]=20,[24]=60})[hours] or nil
+    local model
+    if vendor and vendor>0 and items and vendor<=PR.MAX_COPPER/items and depositNumerator then
+        local one=math.max(1,FractionFloor(vendor*items,depositNumerator,100))
+        if one<=PR.MAX_COPPER/count then model=one*count end
+    end
+    out.expectedDeposit=model
+    if input.nativeDeposit~=nil then
+        local paid=Copper(input.nativeDeposit)
+        if paid~=nil then
+            out.depositDue=paid;out.depositSource="native-quote";out.depositConfidence="native-quote"
+            out.depositMismatch=model~=nil and model~=paid
+        else out.depositReason="The native deposit quote is unreadable." end
+    elseif model~=nil then
+        out.depositDue=model;out.depositSource="reported-duration-policy";out.depositConfidence="measured-estimate"
+        out.depositProvenance=F.DEPOSIT_SOURCE
+    else
+        out.depositReason=kind=="neutral" and "Blackwater duration-to-deposit mapping needs a native quote."
+            or vendor==0 and "No-vendor-value items require a native deposit quote."
+            or not vendor and "Vendor value is unavailable."
+            or "A verified duration mapping or native deposit quote is required."
+    end
+    out.depositReturn,out.depositLoss=out.depositDue,out.depositDue
+    local settled=input.settlement
+    if type(settled)=="table" then
+        local sg,sf,sd,sc=Positive(settled.gross),Copper(settled.commission),Copper(settled.depositReturn),Copper(settled.collected)
+        if sg and sf and sd and sc and sf<=sg and sg<=PR.MAX_COPPER-sd and sg+sd-sf==sc then
+            out.actualRecordedProceeds=sg-sf;out.actualCollected=sc;out.actualDepositReturn=sd
+            out.actualCommission=sf;out.settlementSource="recorded-native-invoice"
+        else out.settlementReason="The recorded settlement does not reconcile." end
+    end
+    return out
 end

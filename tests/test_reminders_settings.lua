@@ -46,6 +46,11 @@ local function Fake(kind, parent)
     HasFocus = function(s) return s.focus end,
     IsMouseOver = function() return false end,
     GetEffectiveScale = function() return 1 end, GetScale = function() return 1 end,
+    GetParent = function(s) return s.parent end,
+    GetFrameLevel = function(s) return s.level or 1 end,
+    SetFrameLevel = function(s, level) s.level = level end,
+    GetTextColor = function(s) return unpack(s.color or {1, 1, 1, 1}) end,
+    SetTextColor = function(s, ...) s.color = {...} end,
     GetOwner = function(s) return s.owner end, SetOwner = function(s, o) s.owner = o end,
     GetFont = function(s) return unpack(s.font or { "Fonts\\FRIZQT__.TTF", 12, "" }) end,
     SetFont = function(s, file, size, flags) s.font = { file, size, flags }; return true end,
@@ -195,6 +200,7 @@ Check(DZ.Frame().workspace.shown and DZ.Frame().rail.rows[1].name.text == "Shiel
 -- for that uninitialized FontString; it cannot be passed back to SetFont.
 do
   local rail = R.RemindersBuilderRail.Build(500, 700, function() end).rail
+  Check(rail.scroll:GetHeight() == 3 * 46, "the initial reminder list shows three complete actionable rows")
   local text = rail.surface.text
   local setFont = text.SetFont
   local fontCalls = 0
@@ -1252,6 +1258,152 @@ do
   RM.SetGlow(gid, "enabled", false)
   P.Refresh(); Flush()
   Check(not glow.spellBox.shown and RM.Get(gid).glow.spell == 403, "off again: the spell is kept for next time")
+end
+
+-- Exercise actual production factory adoption using the same panel client.
+do
+  local migrated = SettingsClient({ name = "QuietForged", beforeInit = function(cl)
+    World(cl)
+    local make = cl.CreateFrame
+    cl.CreateFrame = function(kind, name, parent)
+      local frame = make(kind, name, parent)
+      if kind == "ScrollFrame" then
+        frame.ScrollBar = make("Slider", nil, frame)
+        frame.ScrollBar:SetSize(12, 200)
+        frame.ScrollBar.ThumbTexture = frame.ScrollBar:GetThumbTexture()
+        frame.ScrollBar.ThumbTexture:SetSize(10, 28)
+      end
+      return frame
+    end
+    cl.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+    for _, file in ipairs({ "Tokens", "Theme", "Components", "Interaction", "Production", "LegacyMigration" }) do
+      local chunk = assert(loadfile(ROOT .. "design/" .. file .. ".lua")); setfenv(chunk, cl); chunk()
+    end
+  end })
+  local root = migrated.TwichUI
+  local mat, widgets = root.SettingsMaterial.ReminderUI, root.SettingsMaterial.ReminderWidgets
+  local host = migrated.CreateFrame("Frame", nil, migrated.UIParent); host:SetSize(600, 500)
+  local section = migrated.CreateFrame("Frame", nil, host); section:SetSize(240, 150)
+  local frameLook, look, craft = root.FrameLook, root.Look, root.CraftLook
+  local shell = frameLook.Shell(host, { below = true })
+  Check(shell.quietForgedWindow and shell.interior.texture:find("charcoal_panel"), "fixed window uses canonical material and border")
+  local custom = frameLook.Shell(section, { bare = true, style = { interior = { .2, .3, .4 } } })
+  Check(not custom.quietForgedWindow and custom.corner.tl, "custom border keeps configured legacy treatment")
+  local activated = false
+  local action = frameLook.Button(section, "Act", 90, "danger", function() activated = true end)
+  action:Fire("OnClick")
+  Check(activated and action.quietForgedButton and action.twichCraft.quietForged, "ordinary window buttons use canonical skin and callback")
+  craft.Dress(action, "confirmation")
+  Check(action.quietForgedButton[1].texture:find("button_primary"), "retyping reuses the authored action face")
+  local input = look.EditBox(section, 110, 22)
+  input:SetText("draft")
+  input:SetFocus()
+  Check(input:GetText() == "draft" and input:ReviewDetails().focused, "legacy edit box retains native text and canonical focus state")
+  local checked
+  local check = craft.Pill(section, function(value) checked = value end)
+  check:Fire("OnClick"); check:SetChecked(checked)
+  Check(checked and check:GetChecked(), "external-state switch keeps existing value contract")
+  local panel = craft.PanelFace(section, "card")
+  panel:SetAlpha(.4)
+  Check(panel.parts[1]:GetAlpha() == .4 and panel.rim.parts[1] ~= nil, "panel compatibility preserves independently styled opacity and rim")
+  local heading = widgets.Text(section, "heading")
+  local text = widgets.Text(section, "body")
+  Check(heading.font[1]:find("Alegreya%-Semibold") and text.font[1]:find("SourceSans3%-Regular"), "reminder typography uses approved faces")
+  mat.PanelFace(section, "walnut")
+  Check(section.quietForgedSurface ~= nil, "reminder card uses production shared material")
+  local clicked = false
+  local button = widgets.Button(section, "Save", 82, "primary", function() clicked = true end)
+  button:Fire("OnClick")
+  Check(clicked and button.quietForgedReminderNative, "shared button keeps existing callback")
+  local field = widgets.EditBox(section, 100, 22)
+  Check(field.quietForgedField ~= nil, "shared input applied")
+  local companion = migrated.CreateFrame("Frame", nil, migrated.UIParent); companion:SetSize(420, 480)
+  mat.Companion(companion, true)
+  Check(companion.quietForgedWindow and companion.workspaceGrain, "preview shell retains hollow background control")
+  local dropdown = widgets.Dropdown(section, 170, function() end)
+  dropdown:SetChoices(function() return {{value = 1, label = "One"}} end)
+  dropdown:SetValue(1, "One")
+  Check(dropdown.quietForgedReminderMenu and dropdown.choices()[1].value == 1 and dropdown.text:GetText() == "One",
+    "shared dropdown retains dynamic choice and value contract")
+  dropdown:OpenMenu()
+  local menu = migrated.TwichUISettingsMenu
+  Check(menu.surfaceAsset == "Controls/button_neutral" and menu.rows[1].selected[1]:IsShown(), "dropdown uses the shared floating surface and selected state")
+  dropdown:SetActive(false)
+  Check(not menu:IsShown(), "disabling a reminder dropdown dismisses its menu")
+  local picked
+  local legacy = root.SettingsWidgets.Dropdown(section, 170, function(value) picked = value end)
+  legacy:SetChoices({{2, "Two"}, {3, "Three", "A third choice"}})
+  legacy:SetValue(2, "Two")
+  legacy:OpenMenu()
+  Check(menu == migrated.TwichUISettingsMenu and menu.owner == legacy and menu.rows[1].selected[1]:IsShown(), "ordinary settings reuse the shared menu and preserve selection")
+  menu.rows[2]:Fire("OnClick")
+  Check(picked == 3 and not menu:IsShown(), "canonical settings menu normalizes legacy tuples and keeps the choice callback")
+  root.SettingsWidgets.CloseMenu()
+  legacy:OpenMenu()
+  root.SettingsWidgets.CloseMenu()
+  dropdown:SetActive(true); dropdown:OpenMenu()
+  Check(menu.owner == dropdown and menu.rows[1].selected[1]:IsShown(), "the same shared menu rebinds to its reminder owner")
+  root.SettingsWidgets.CloseMenu()
+  -- Exercise feature adapters with the actual shared factories.
+  local adventure = root.Adventure.UI
+  local nav = migrated.CreateFrame("Button", nil, host); nav:SetSize(200, 44)
+  nav.text = adventure.Text(nav, 16); nav.text:SetText("Adventure")
+  local navigation = root.QuietForged.Navigation(nav, { text = nav.text })
+  navigation:SetSelected(true)
+  Check(nav.quietForgedNavigation == navigation and nav.navigationSelected, "Adventure navigation uses the shared selected renderer")
+  local tab = adventure.Tab(host, "Loot", 4, 4, 100, function() end)
+  tab:Select(true); tab:SetText("Loot (2)")
+  Check(tab.designChoice and tab:GetText() == "Loot (2)", "Adventure content tab uses the shared choice renderer and supports dynamic counts")
+  local current = "One"
+  local select = adventure.Dropdown(host, 4, 38, 150, function() return current end, function()
+    return { { text = "One", checked = current == "One", action = function() current = "One" end },
+      { text = "Two", checked = current == "Two", action = function() current = "Two" end } }
+  end)
+  select:OpenMenu(); select:ReviewChoose(2); select:Refresh()
+  Check(current == "Two" and select.text:GetText() == "Two" and select:GetHeight() == 26,
+    "Adventure dropdown preserves existing action and label binding using canonical geometry")
+  adventure.Tip(nav, "Reputation", "Guide to factions")
+  nav:Fire("OnEnter")
+  local ctx = root.QuietForged.Context(nav)
+  Check(ctx.activeTooltip and ctx.activeTooltip:IsShown(), "Adventure hover opens the canonical explanatory tooltip")
+  adventure.CloseTips(host)
+  Check(not ctx.activeTooltip or not ctx.activeTooltip:IsShown(), "Adventure page navigation dismisses the previous hover owner")
+  -- Real Chronicle window on the migrated frame client: a default uses the common
+  -- components and a saved appearance is applied immediately to the existing controls.
+  migrated.UISpecialFrames = migrated.UISpecialFrames or {}
+  migrated.tinsert = table.insert
+  local chronicleChunk = assert(loadfile(ROOT .. "chronicle/Window.lua"))
+  setfenv(chronicleChunk, migrated); chronicleChunk()
+  root.ChronicleWindow:Show()
+  local chronicle = migrated.TwichUIChronicle
+  Check(chronicle.commonHeader.band.shown and chronicle.box.commonWell.shown and chronicle.new.commonControl.shown,
+    "default Chronicle uses the common header, well and footer controls")
+  Check(chronicle.filter.commonControl.shown and chronicle.close.commonControl.shown,
+    "default Chronicle uses the shared date-picker trigger and close button")
+  root.ChronicleAppearance.Set("buttonStyle", "outline"); root.ChronicleAppearance.Apply()
+  Check(not chronicle.new.commonControl.shown and chronicle.new.text.shown, "explicit player button appearance is restored on the live window")
+  root.ChronicleAppearance.Reset(); root.ChronicleAppearance.Apply()
+  Check(chronicle.new.commonControl.shown, "reset restores the canonical default")
+  root.ChronicleWindow:Hide()
+  local page = root.RemindersPage
+  root.SettingsUI.IsPageActive = function(key) return key == "reminders" end
+  local actual = page.Frame()
+  actual.shown = false
+  actual:Show(); Flush()
+  Check(actual.list.quietForgedSurface and actual.nameBox.quietForgedField, "actual migrated settings page uses shared factories")
+  Check(page.Create("shield"), "migrated page creates a draft")
+  Flush()
+  local id = page.Selected()
+  local original = Deep(root.Reminders.Get(id).raw)
+  root.RemindersDesigner.Open(); Flush()
+  local designer = root.RemindersDesigner.Frame()
+  Check(designer.quietForgedWindow ~= nil, "actual rule builder shell is Quiet Forged")
+  Check(Deep(root.Reminders.Get(id).raw) == original, "opening the migrated rule builder leaves the stored rule untouched")
+  root.RemindersDesigner.Close(); Flush()
+  local built = made
+  root.RemindersDesigner.Open(); Flush()
+  root.RemindersDesigner.Close(); Flush()
+  Check(made == built, "reopening migrated designer reuses existing frames")
 end
 
 if failures == 0 then print("PASSED") else print(failures .. " FAILED") end

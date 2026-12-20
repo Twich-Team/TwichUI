@@ -131,7 +131,8 @@ function C.Geometry(d,w,h)
     end
     return geom
 end
-function UI.AdvancedMarketChart(parent,w,h)
+function UI.AdvancedMarketChart(parent,w,h,style)
+    local UI=style or UI
     local c=CreateFrame('Frame',nil,parent);c:SetSize(w,h);UI.Panel(c,'canvas')
     c.pool={};c.linePool={};c.nativePool={};c.anchors={};c.guides={};c.labels={};charts[c]=true
     c.plot=CreateFrame('Frame',nil,c);c.plot:SetPoint('TOPLEFT',100,-12);c.plot:SetPoint('BOTTOMRIGHT',-18,36)

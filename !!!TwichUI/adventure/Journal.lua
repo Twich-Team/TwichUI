@@ -228,6 +228,7 @@ local function BuildTab(tab)
 end
 
 local function SetTab(tab, deferPaint)
+    UI.CloseTips(A.Window.Frame())
     tab = J.panels[tab] and tab or "overview"
     BuildTab(tab)
     J.resetScroll = J.tab ~= tab or J.resetScroll
@@ -824,7 +825,7 @@ local function ScrollPane(parent, w, h)
     local child = CreateFrame("Frame", nil, scroll)
     child:SetSize(w - 24, 1)
     scroll:SetScrollChild(child)
-    R.CraftLook.ScrollRail(scroll)
+    if R.QuietForged then R.QuietForged.Scroll(scroll, { shared = true }) else R.CraftLook.ScrollRail(scroll) end
     return scroll, child
 end
 
@@ -950,7 +951,7 @@ local function Build(host)
     local tw = math.floor((W.CONTENT_W - 262) / #TABS)
     local tabX = W.CONTENT_W - (tw + 5) * #TABS - 5
     for i, t in ipairs(TABS) do
-        J.tabs[t[1]] = UI.Segment(header, t[2], tabX + (i - 1) * (tw + 5), 5, tw, function() SetTab(t[1]) end)
+        J.tabs[t[1]] = UI.Tab(header, t[2], tabX + (i - 1) * (tw + 5), 5, tw, function() SetTab(t[1]) end)
         local frame = CreateFrame("Frame", nil, J.detail); frame:SetPoint("TOPLEFT"); frame:SetSize(w, ph); frame:Hide()
         J.panels[t[1]] = frame
     end

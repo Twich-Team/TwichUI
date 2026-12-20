@@ -272,6 +272,7 @@ local function BuildConfirm(parent)
     cd.plain:SetPoint("BOTTOMLEFT", 16, 14)
     UI.Tip(cd.plain, "Add recipe only", "Queues this recipe once, without planning its materials.")
     cd.plain:Hide()
+    cd:HookScript("OnHide", function() Sg.Pause("confirm") end)
 end
 
 local function BuildStrategy(parent)
@@ -344,7 +345,12 @@ local function BuildStrategy(parent)
     sv.hint:SetPoint("BOTTOMLEFT", 18, 24)
     sv.hint:SetWidth(WIDTH - 18 - 100 - 190 - 40)
     sv.hint:SetText("Hover a row for prices and comparisons.")
-    sv:HookScript("OnHide", function() if cd then cd:Hide() end end)
+    sv:HookScript("OnHide", function()
+        if cd then cd:Hide() end
+        local mode = W.Window and W.Window.Mode()
+        if scope == "opp" and mode ~= "opps" then Sg.Pause("opp") end
+        if scope == "queue" and mode ~= "craft" and mode ~= "shop" and mode ~= "advisor" then Sg.Pause("queue") end
+    end)
 end
 
 local function Ensure()
@@ -368,7 +374,10 @@ function SV.Open(kind, rec)
     return true
 end
 
-function SV.Close() if sv then sv:Hide() end end
+function SV.Close()
+    if cd then cd:Hide() end
+    if sv then sv:Hide() end
+end
 
 -- "Other options considered": shown or folded away (one row of the list; it stays as chosen while the game runs)
 function SV.ToggleAlternatives()

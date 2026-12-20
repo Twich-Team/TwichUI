@@ -30,18 +30,48 @@ function UI.FillWidth(t, parent, inset)
     parent:HookScript("OnSizeChanged", Fit); Fit()
     return t
 end
+-- Explanatory tooltips use the shared surface; native item tooltips keep the game's own contents.
+local function HideNativeTip(owner)
+    if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
+end
+function UI.CloseTips(root)
+    if not root then return end
+    if R.QuietForged then
+        local ctx = R.QuietForged.Context(root)
+        if ctx.activeTooltip then ctx.activeTooltip:Hide() end
+    end
+    local owner = GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner()
+    while owner do
+        if owner == root then GameTooltip:Hide(); return end
+        owner = owner:GetParent()
+    end
+end
 function UI.Tip(host, title, body)
     if host.SetMotionScriptsWhileDisabled then host:SetMotionScriptsWhileDisabled(true) end
+    local tip
+    local function Resolve(value)
+        if type(value) == "function" then value = value(host) end
+        return value and UI.Plain(value)
+    end
     host:HookScript("OnEnter", function(self)
-        local a, b = title, body
-        if type(a) == "function" then a = a(self) end
-        if type(b) == "function" then b = b(self) end
-        if not GameTooltip or not (a or b) then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(UI.Plain(a or "Adventure Center"), 1, .94, .80)
-        if b and b ~= "" then GameTooltip:AddLine(UI.Plain(b), .85, .80, .70, true) end
-        GameTooltip:Show()
+        local a, b = Resolve(title), Resolve(body)
+        if not (a or b) then return end
+        if R.QuietForged and R.DesignComponents then
+            if not tip then
+                tip = R.DesignComponents.Tooltip(R.QuietForged.Context(self), self, {
+                    title = function() return Resolve(title) end,
+                    text = function() return Resolve(body) end,
+                })
+                tip:Open()
+            end
+        elseif GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(a or "Adventure Center", 1, .94, .80)
+            if b and b ~= "" then GameTooltip:AddLine(b, .85, .80, .70, true) end
+            GameTooltip:Show()
+        end
     end)
-    host:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    host:HookScript("OnLeave", HideNativeTip)
+    host:HookScript("OnHide", HideNativeTip)
 end
 function UI.Rule(parent, x, y, width)
     local t = L().Solid(parent, "BORDER", { .43, .33, .23 }, .55)
@@ -104,12 +134,25 @@ function UI.Segment(parent, label, x, y, width, action)
     return b
 end
 
+-- Content tabs use the shared tab selection and feedback renderer.
+function UI.Tab(parent, label, x, y, width, action)
+    local b = R.DesignComponents.Tab(R.QuietForged.Context(parent), parent, label, width, action, 26)
+    if x then b:SetPoint("TOPLEFT", x, -y) end
+    function b:Select(on) self:SetSelected(on == true) end
+    return b
+end
+
 -- A small icon button with a hover tooltip.
 function UI.IconButton(parent, texture, size, action, title, body)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(size, size)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(texture)
-    b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetTexture(texture); b.hl:SetBlendMode("ADD"); b.hl:SetAlpha(.35)
+    if R.GameplayLook then
+        b.hl = R.GameplayLook.Highlight(b, "HIGHLIGHT")
+        b.hl:SetAlpha(.4)
+    else
+        b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetTexture(texture); b.hl:SetBlendMode("ADD"); b.hl:SetAlpha(.35)
+    end
     b:SetScript("OnClick", function(self) if action then action(self) end end)
     if title then UI.Tip(b, title, body) end
     return b
@@ -175,7 +218,8 @@ function UI.ItemIcon(parent, size)
         if self.extra then GameTooltip:AddLine(self.extra, .85, .80, .70, true) end
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    b:SetScript("OnLeave", HideNativeTip)
+    b:HookScript("OnHide", HideNativeTip)
     b:SetScript("OnClick", function(self)
         if self.item and IsModifiedClick and IsModifiedClick("CHATLINK") then
             local info = A.Items.Get(self.item, self.expected)
@@ -204,29 +248,42 @@ function UI.List(parent, x, y, width, height, spec)
     list.rows, list.data, list.offset = {}, {}, 0
     local visible = math.floor((height - 4) / spec.rowHeight)
     list.visible = visible
-    list.slider = CreateFrame("Slider", nil, list); list.slider:SetPoint("TOPRIGHT", -2, -4); list.slider:SetSize(10, height - 8)
-    list.slider:SetOrientation("VERTICAL"); list.slider:SetMinMaxValues(0, 0); list.slider:SetValueStep(1)
-    list.slider:SetThumbTexture(R.PATH .. [[media\style-v2\craft\slider-thumb.tga]])
-    local thumb = list.slider:GetThumbTexture()
-    thumb:SetSize(5, 24)
-    list.ScrollBar = list.slider
-    CL().ScrollRail(list)
     local painting = false
-    list.slider:SetScript("OnValueChanged", function(_, value) if not painting then list.offset = math.floor(value + .5); list:Paint() end end)
+    local function Change(_, value)
+        if not painting then list.offset = math.floor(value + .5); list:Paint() end
+    end
+    local Q, C = R.QuietForged, R.DesignComponents
+    if Q then
+        list.slider = C.Scrollbar(Q.Context(list), list, function(value) Change(nil, value) end, 1, 1)
+        list.slider:SetPoint("TOPRIGHT", -2, -4)
+        list.slider:SetHeight(height - 8)
+    else
+        list.slider = CreateFrame("Slider", nil, list); list.slider:SetPoint("TOPRIGHT", -2, -4); list.slider:SetSize(10, height - 8)
+        list.slider:SetOrientation("VERTICAL"); list.slider:SetMinMaxValues(0, 0); list.slider:SetValueStep(1)
+        list.slider:SetThumbTexture(R.PATH .. [[media\style-v2\craft\slider-thumb.tga]])
+        local thumb = list.slider:GetThumbTexture()
+        thumb:SetSize(5, 24)
+        list.slider:SetScript("OnValueChanged", Change)
+    end
+    list.ScrollBar = list.slider
+    if not Q then CL().ScrollRail(list) end
     list:EnableMouseWheel(true)
     list:SetScript("OnMouseWheel", function(_, delta)
         list.offset = math.max(0, math.min(math.max(0, #list.data - visible), list.offset - delta)); list:Paint()
     end)
     for i = 1, visible do
         local row = CreateFrame("Button", nil, list)
-        row:SetPoint("TOPLEFT", 2, -2 - (i - 1) * spec.rowHeight); row:SetSize(width - 14, spec.rowHeight)
-        row.bg = L().Solid(row, "BACKGROUND", { .14, .105, .076 }, i % 2 == 0 and .22 or .06); row.bg:SetAllPoints()
-        -- the crafted selection sheet (the same raised leather as the navigation rail), not a flat colour
-        row.sel = CL().Sheet(row, "selection", { layer = "BACKGROUND", sub = 3, corner = 8, inset = { 1, 1, 1, 1 } }); row.sel:Hide()
-        row.rail = { SetShown = function() end, Show = function() end, Hide = function() end }
-        row.hover = CL().Sheet(row, "selection-hot", { layer = "BACKGROUND", sub = 2, corner = 8, inset = { 1, 1, 1, 1 } }); row.hover:SetAlpha(.55); row.hover:Hide()
-        row:SetScript("OnEnter", function(self) self.hover:Show() end)
-        row:SetScript("OnLeave", function(self) self.hover:Hide() end)
+        row:SetPoint("TOPLEFT", 2, -2 - (i - 1) * spec.rowHeight); row:SetSize(width - (Q and 20 or 14), spec.rowHeight)
+        if Q then
+            row.sharedRow = Q.Row(row)
+            row.sharedRow:SetStripe(i % 2 == 0)
+        else
+            row.bg = L().Solid(row, "BACKGROUND", { .14, .105, .076 }, i % 2 == 0 and .22 or .06); row.bg:SetAllPoints()
+            row.sel = CL().Sheet(row, "selection", { layer = "BACKGROUND", sub = 3, corner = 8, inset = { 1, 1, 1, 1 } }); row.sel:Hide()
+            row.hover = CL().Sheet(row, "selection-hot", { layer = "BACKGROUND", sub = 2, corner = 8, inset = { 1, 1, 1, 1 } }); row.hover:SetAlpha(.55); row.hover:Hide()
+            row:SetScript("OnEnter", function(self) self.hover:Show() end)
+            row:SetScript("OnLeave", function(self) self.hover:Hide() end)
+        end
         row:SetScript("OnClick", function(self, button) if self.data and spec.click then spec.click(self.data, button, self) end end)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row.index = i
@@ -253,16 +310,20 @@ function UI.List(parent, x, y, width, height, spec)
         painting = true
         local max = math.max(0, #self.data - visible)
         self.slider:SetHeight(self:GetHeight() - 8)
-        self.slider:SetMinMaxValues(0, max); self.slider:SetValue(self.offset)
-        if self.materialRail then self.materialRail.Fit(#self.data * spec.rowHeight + 4)
-        else self.slider:SetShown(max > 0) end
+        if Q then
+            self.slider:SetMetrics(#self.data, visible, self.offset)
+        else
+            self.slider:SetMinMaxValues(0, max); self.slider:SetValue(self.offset)
+            if self.materialRail then self.materialRail.Fit(#self.data * spec.rowHeight + 4)
+            else self.slider:SetShown(max > 0) end
+        end
         for i, row in ipairs(self.rows) do
             local d = i <= visible and self.data[self.offset + i] or nil
             row.data = d
             row:SetShown(d ~= nil)
             if d then
                 local selected = spec.selected and spec.selected(d) or false
-                row.sel:SetShown(selected); row.rail:SetShown(selected)
+                if row.sharedRow then row.sharedRow:SetSelected(selected) else row.sel:SetShown(selected) end
                 spec.paint(row, d, self.offset + i)
             end
         end
@@ -282,23 +343,40 @@ end
 ---------------------------------------------------------------------------
 -- One shared pop-up menu: entries { text, icon?, checked?, disabled?, header?, action }
 ---------------------------------------------------------------------------
-local menu
+local menu, sharedMenu, sharedEntries
 function UI.IsMenuShown(owner) return menu and menu.owner == owner and menu:IsShown() end
 function UI.CloseMenu(owner)
     if menu and (owner == nil or owner == menu.owner) then menu:Hide() end
 end
 function UI.MenuShown() return menu ~= nil and menu:IsShown() end
 function UI.Menu(anchor, title, entries, width)
+    local Q, C = R.QuietForged, R.DesignComponents
     width = width or 240
+    if Q and C then
+        UI.CloseMenu()
+        sharedEntries={}
+        for _,entry in ipairs(entries) do
+            sharedEntries[#sharedEntries+1]={label=entry.text,icon=entry.icon,checked=entry.checked,disabled=entry.disabled or entry.header,
+                color=entry.header and UI.GOLD or nil,keep=entry.keep,action=entry.action}
+        end
+        if sharedMenu then sharedMenu:CloseMenu()
+        else
+            sharedMenu=C.ContextMenu(Q.Context(UIParent),UIParent,width,function() return sharedEntries end,{maxRows=10,maxEntries=512})
+        end
+        sharedMenu:SetMenuAnchor(anchor,width,false)
+        menu=sharedMenu:PopupFrame();menu.owner=anchor;menu.menuController=sharedMenu
+        sharedMenu:OpenMenu()
+        return menu
+    end
     if not menu then
         menu = CreateFrame("Frame", nil, UIParent)
         menu:SetFrameStrata("FULLSCREEN_DIALOG"); menu:EnableMouse(true); menu:SetClampedToScreen(true)
-        CL().PanelFace(menu, "walnut")
+        if Q then C.Floating(Q.Context(menu), UIParent, menu) else CL().PanelFace(menu, "walnut") end
         menu.title = UI.Text(menu, 15, true); menu.title:SetPoint("TOPLEFT", 12, -8)
         menu.close = R.FrameLook.Close(menu, function() UI.CloseMenu() end); menu.close:SetPoint("TOPRIGHT", -6, -6); menu.close:SetSize(20, 20)
         menu.scroll = CreateFrame("ScrollFrame", nil, menu, "UIPanelScrollFrameTemplate")
         menu.content = CreateFrame("Frame", nil, menu.scroll); menu.content:SetSize(100, 1); menu.scroll:SetScrollChild(menu.content)
-        CL().ScrollRail(menu.scroll)
+        if Q then Q.Scroll(menu.scroll, { shared = true }) else CL().ScrollRail(menu.scroll) end
         menu.items = {}
     end
     local scale = anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()
@@ -314,21 +392,25 @@ function UI.Menu(anchor, title, entries, width)
         local b = menu.items[i]
         if not b then
             b = CreateFrame("Button", nil, menu.content)
-            b.hover = L().Solid(b, "BACKGROUND", { .27, .22, .15 }, .55); b.hover:SetAllPoints(); b.hover:Hide()
+            if not Q then b.hover = L().Solid(b, "BACKGROUND", { .27, .22, .15 }, .55); b.hover:SetAllPoints(); b.hover:Hide() end
             b.text = UI.Text(b, 13); b.text:SetPoint("LEFT", 24, 0); b.text:SetPoint("RIGHT", -4, 0)
             b.mark = b:CreateTexture(nil, "OVERLAY"); b.mark:SetSize(14, 14); b.mark:SetPoint("LEFT", 5, 0)
-            b:SetScript("OnEnter", function(self) if self:IsEnabled() then self.hover:Show() end end)
-            b:SetScript("OnLeave", function(self) self.hover:Hide() end)
+            if not Q then
+                b:SetScript("OnEnter", function(self) if self:IsEnabled() then self.hover:Show() end end)
+                b:SetScript("OnLeave", function(self) self.hover:Hide() end)
+            end
             b:SetScript("OnClick", function(self) local en = self.entry; if en and en.action then en.action(); if not en.keep then UI.CloseMenu() end end end)
             menu.items[i] = b
         end
         b.entry = e
         b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, -(i - 1) * rowH); b:SetSize(width - 36, rowH - 1)
+        if Q and not b.sharedRow then b.sharedRow = Q.Row(b, { variant = "category" }) end
         b:SetEnabled(not e.disabled and not e.header); b:Show()
         UI.Set(b.text, e.text)
         b.text:SetTextColor(unpack(e.header and UI.GOLD or e.disabled and UI.MUTED or UI.IVORY))
         b.mark:SetTexture(e.icon or R.PATH .. [[media\loot\check-small]])
         b.mark:SetShown(e.icon ~= nil or e.checked == true)
+        if b.sharedRow then b.sharedRow:SetSelected(e.checked == true) end
     end
     for i = n + 1, #menu.items do menu.items[i]:Hide() end
     menu.content:SetHeight(math.max(1, n * rowH))
@@ -339,8 +421,45 @@ function UI.Menu(anchor, title, entries, width)
 end
 -- A dropdown button that shows its current choice.
 function UI.Dropdown(parent, x, y, width, getLabel, getEntries, title)
+    local Q, C = R.QuietForged, R.DesignComponents
+    if Q and C then
+        local ready = false
+        local function Entries()
+            local entries = {}
+            if ready then
+                for _, entry in ipairs(getEntries()) do
+                    entries[#entries + 1] = {
+                        label = UI.Plain(entry.text), icon = entry.icon, checked = entry.checked,
+                        disabled = entry.disabled or entry.header, color = entry.header and UI.GOLD or nil,
+                        keep = entry.keep, action = entry.action,
+                    }
+                end
+            end
+            return entries
+        end
+        local config = { context = true, label = UI.Plain(getLabel()), height = 26,
+            maxRows = 10, maxEntries = 512, menuWidth = math.max(width, 220) }
+        local b = C.Dropdown(Q.Context(parent), parent, width, Entries, nil, nil, config)
+        ready = true
+        if x then b:SetPoint("TOPLEFT", x, -y) end
+        local Open = b.OpenMenu
+        function b:OpenMenu()
+            if menu and menu.owner ~= self then UI.CloseMenu() end
+            menu = self:PopupFrame(); menu.owner = self; menu.menuController = self
+            Open(self)
+        end
+        function b:Refresh()
+            config.label = UI.Plain(getLabel())
+            self:SetLabel(config.label)
+        end
+        b:Refresh()
+        return b
+    end
     local b = UI.Button(parent, "", x, y, width, 26, nil, "dropdown")
-    L().Chevron(b, b, "RIGHT", -10, 0, true, UI.IVORY)
+    if R.DesignComponents then
+        local arrow=R.DesignComponents.Art(R.QuietForged.Context(parent),b,"Controls/dropdown_chevron","OVERLAY")
+        arrow:SetSize(16,12);arrow:SetPoint("RIGHT",-8,0)
+    else L().Chevron(b, b, "RIGHT", -10, 0, true, UI.IVORY) end
     b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 10, 0); b.text:SetPoint("RIGHT", -24, 0); b.text:SetJustifyH("LEFT")
     b:SetScript("OnClick", function(self)
         if menu and menu:IsShown() and menu.owner == self then UI.CloseMenu(); return end

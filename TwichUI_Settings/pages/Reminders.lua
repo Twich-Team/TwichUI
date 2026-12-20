@@ -35,8 +35,8 @@ local SHORT = {
     waiting = "Waiting", pending = "Waiting out its delay", invalid = "Needs attention", off = "Reminders off", world = "Waiting",
 }
 
-local function Wg() return R.SettingsWidgets end
-local function Mat() return R.SettingsMaterial end   -- the settings window's leather and bronze (Material.lua)
+local function Wg() return R.SettingsMaterial.ReminderWidgets end
+local function Mat() return R.SettingsMaterial.ReminderUI end   -- the settings window's leather and bronze (Material.lua)
 local function RM() return R.Reminders end
 
 local function Tone(fs, tone)

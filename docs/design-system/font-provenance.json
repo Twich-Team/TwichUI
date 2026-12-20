@@ -1,0 +1,53 @@
+{
+  "upstream": [
+    {
+      "path": "Fonts/SourceSans3-Regular.ttf",
+      "blobSha": "c5dd0b88cc8ff4edd7ebdcefee0290df15529657",
+      "sourceUrl": "https://github.com/adobe-fonts/source-sans/blob/release/TTF/SourceSans3-Regular.ttf",
+      "encoding": "base64",
+      "originalFile": true
+    },
+    {
+      "path": "Fonts/SourceSans3-Semibold.ttf",
+      "blobSha": "4aff9a3aea9b5f1e746f03ed40e1b293740dc8a2",
+      "sourceUrl": "https://github.com/adobe-fonts/source-sans/blob/release/TTF/SourceSans3-Semibold.ttf",
+      "encoding": "base64",
+      "originalFile": true
+    },
+    {
+      "path": "TypographySource/Alegreya-wght.ttf",
+      "blobSha": "af2b22024311daaa15ec4ab879bd67f790abb9f1",
+      "sourceUrl": "https://github.com/google/fonts/blob/main/ofl/alegreya/Alegreya[wght].ttf",
+      "encoding": "base64",
+      "originalFile": true
+    },
+    {
+      "path": "Licenses/SourceSans3-OFL.txt",
+      "blobSha": "22c601b82f29fc6bb801445098c9f23ffdca4f94",
+      "sourceUrl": "https://github.com/adobe-fonts/source-sans/blob/release/LICENSE.md",
+      "encoding": "utf-8",
+      "originalFile": false
+    },
+    {
+      "path": "Licenses/Alegreya-OFL.txt",
+      "blobSha": "1a25b6d8a7f84147962200321d2ffa75b960b9af",
+      "sourceUrl": "https://github.com/google/fonts/blob/main/ofl/alegreya/OFL.txt",
+      "encoding": "utf-8",
+      "originalFile": false
+    }
+  ],
+  "derivatives": [
+    {
+      "path": "Fonts/Alegreya-Medium.ttf",
+      "source": "TypographySource/Alegreya-wght.ttf",
+      "wght": 500,
+      "processing": "Static instancing, explicit Alegreya TwichUI internal names"
+    },
+    {
+      "path": "Fonts/Alegreya-Semibold.ttf",
+      "source": "TypographySource/Alegreya-wght.ttf",
+      "wght": 600,
+      "processing": "Static instancing, explicit Alegreya TwichUI internal names"
+    }
+  ]
+}

@@ -16,7 +16,7 @@ local Sg = W.Strategy
 local UI = W.UI
 
 local SHOP_H, DETAIL_W, BAR_H, GAP = 56, 300, 70, 10
-local NEED_W, KIND_W, SPEND_W = 46, 104, 112
+local NEED_W, KIND_W, SPEND_W = 46, 104, 190
 local TOP = -66
 local BAR_TEXT = 432   -- where the spending line starts in the bar (after the four counts)
 
@@ -441,12 +441,21 @@ local function Render()
     local plan, ctx, engine = S.ShoppingPlan()
     shopView = { plan = plan, ctx = ctx }
     local updating = engine == "planning"
+    page.strategyState = engine
+    page.strategyPending = Sg.PendingPrices("queue") + (plan.pending or 0)
+    if next(S.picks) then
+        page.strategyPending = page.strategyPending + Sg.PendingPrices("suggest")
+        if Sg.State("suggest") == "planning" then page.strategyState = "planning" end
+    end
+    if ctx.summary.state == "empty" then page.strategyPending = 0 end
     shop.list.box:SetAlpha(updating and 0.6 or 1)
     shop.view:SetEnabled(engine == "ready")
     local sum, tot = ctx.summary, plan.totals
     shop.useGuild:SetOn(ctx.stock.guild.enabled)
 
-    shop.status:SetText(("Vendor prices as last seen (%d noted) \194\183 %s"):format(W.Vendor.Count(), K2.Scope(ctx.stock)))
+    local status = page.strategyPending > 0 and "Updating market prices" or
+        ("Vendor prices as last seen (%d noted) \194\183 %s"):format(W.Vendor.Count(), K2.Scope(ctx.stock))
+    shop.status:SetText(status)
 
     -- what kinds of rows there are (a row to buy counts under its source; one with none under neither)
     local n = { collect = 0, vendor = 0, auction = 0, make = 0 }
@@ -561,7 +570,7 @@ local function BuildDetail()
     UI.CL.ScrollRail(d.scroll)
     local body = CreateFrame("Frame", nil, d.scroll)
     local bodyWidth = DETAIL_W - 24
-    body:SetSize(bodyWidth, 312)
+    body:SetSize(bodyWidth, 358)
     d.scroll:SetScrollChild(body)
     d.body = body
     local ib = CreateFrame("Button", nil, body)
@@ -646,12 +655,20 @@ local function BuildDetail()
     d.costLabel = UI.Text(body, 12, K.stone)
     d.costLabel:SetPoint("TOPLEFT", 14, -278)
     d.cost = UI.Text(body, 17, K.text, "strong")
-    d.cost:SetPoint("TOPRIGHT", -14, -274)
-    d.cost:SetJustifyH("RIGHT")
+    d.cost:SetPoint("TOPLEFT", 14, -294)
+    d.cost:SetPoint("TOPRIGHT", -14, -294)
+    d.cost:SetHeight(36)
+    d.cost:SetWordWrap(true)
+    d.cost:SetMaxLines(2)
+    d.cost:SetJustifyV("TOP")
+    d.cost:SetJustifyH("LEFT")
     d.costNote = UI.Text(body, 11, K.stone)
-    d.costNote:SetPoint("TOPRIGHT", -14, -295)
-    d.costNote:SetJustifyH("RIGHT")
+    d.costNote:SetPoint("TOPLEFT", 14, -332)
+    d.costNote:SetJustifyH("LEFT")
+    d.costNote:SetJustifyV("TOP")
     d.costNote:SetWidth(bodyWidth - 28)
+    d.costNote:SetHeight(24)
+    d.costNote:SetWordWrap(true)
     d.act = UI.ArtButton(d, "Show vendor", "npc:coins", DETAIL_W - 28, "primary", function()
         local x = d.data
         if not x then return end
@@ -718,11 +735,13 @@ local function BuildBar()
     shop.total = UI.Text(bar, 14, K.text, "strong")
     shop.total:SetPoint("TOPLEFT", BAR_TEXT, -9)
     shop.total:SetPoint("RIGHT", bar, "RIGHT", -14, 0)
-    shop.total:SetHeight(18)
+    shop.total:SetHeight(30)
+    shop.total:SetWordWrap(true)
+    shop.total:SetJustifyV("TOP")
     shop.notes = UI.Text(bar, 11, K.textDim)
-    shop.notes:SetPoint("TOPLEFT", BAR_TEXT, -30)
+    shop.notes:SetPoint("TOPLEFT", BAR_TEXT, -40)
     shop.notes:SetPoint("RIGHT", bar, "RIGHT", -14, 0)
-    shop.notes:SetHeight(34)
+    shop.notes:SetHeight(26)
     shop.notes:SetWordWrap(true)
     shop.notes:SetJustifyV("TOP")
     -- a wrapped text wants an explicit width: the bar's width less its left part and margin, set now and whenever the bar is sized
@@ -768,9 +787,11 @@ local function Build(p)
     hKind:SetPoint("TOPLEFT", card, "TOPRIGHT", right - SPEND_W - 6 - KIND_W, -15)
     local hNeed = UI.Head(card, "To get", NEED_W)
     hNeed:SetPoint("TOPRIGHT", card, "TOPRIGHT", right - SPEND_W - 6 - KIND_W - 12, -15)
-    local rule = UI.Rule(card, 0.5)
-    rule:SetPoint("TOPLEFT", 12, -34); rule:SetPoint("TOPRIGHT", -12, -34)
+    if R.QuietForged then UI.HeaderBand(card,0,34) else
+        local rule=UI.Rule(card,0.5);rule:SetPoint("TOPLEFT",12,-34);rule:SetPoint("TOPRIGHT",-12,-34)
+    end
     local list = UI.List(card, SHOP_H, MakeShopRow, 360, false)
+    list.completeRows=true
     list.box:SetPoint("TOPLEFT", 4, -36)
     list.box:SetPoint("BOTTOMRIGHT", -4, 4)
     UI.lists.shop = list

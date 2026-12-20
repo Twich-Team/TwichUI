@@ -603,6 +603,11 @@ function R.RunCommand(msg)
     local word, arg = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
     word = word:lower()
     if word == "" then ShowHelp() return end
+    -- The exact development entry exists only when the excluded Test Lab companion is installed.
+    if word=="dev" and (arg:lower():match("^capture%s+") or arg:lower()=="hover" or arg:lower()=="hover stop") and R.DesignTheme then
+        R.DesignTheme.RunLabCommand("modern "..arg:lower()); return
+    end
+    if word == "dev" and arg:lower() == "design" and R.DesignTheme and R.DesignTheme.OpenStudio() then return end
     local cmd, ambiguous = FindCommand(word)
     if cmd then cmd.fn(arg) return end
     if ambiguous and ambiguous > 1 then
@@ -640,4 +645,13 @@ function R.ShareCommand(msg)
         return
     end
     if R.Window then R.Window:Toggle() end
+end
+
+-- Register the development command while its optional companion is still
+-- unloaded. Loading Test Lab replaces this forwarder with the real dispatcher.
+if C_AddOns and C_AddOns.DoesAddOnExist and C_AddOns.DoesAddOnExist("TwichUI_TestLab") then
+    SLASH_TWICHUILAB1="/tuilab"
+    SlashCmdList.TWICHUILAB=function(arg)
+        if R.DesignTheme and R.DesignTheme.RunLabCommand then R.DesignTheme.RunLabCommand(arg) end
+    end
 end

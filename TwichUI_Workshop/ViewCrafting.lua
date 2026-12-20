@@ -417,11 +417,10 @@ end
 -- Drawing
 ---------------------------------------------------------------------------
 local function LayoutChips(list)
-    local n = #list
-    local area = LEFT_W - 24
+    local n, area, gap = #list, LEFT_W - 24, 4
+    local widths, total = {}, 0
     for i = 1, math.max(n, #chips) do
-        local b = chips[i]
-        local p = list[i]
+        local b, p = chips[i], list[i]
         if p then
             if not b then
                 b = UI.Segment(page.left, "", 80, function(self)
@@ -429,17 +428,39 @@ local function LayoutChips(list)
                 end)
                 chips[i] = b
             end
-            local w = math.max(56, math.floor((area - 4 * (n - 1)) / n))
-            b:SetWidth(w)
-            b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", page.left, "TOPLEFT", 12 + (i - 1) * (w + 4), -48)
             b.profId = p.id
             b.text:SetText(p.name)
             b:SetOn(p.selected)
+            local textWidth = R.DesignComponents and R.DesignComponents.TextWidth(b.text) or math.ceil(b.text:GetStringWidth())
+            widths[i] = math.max(56, math.min(area, textWidth + 14))
+            total = total + widths[i]
             b:Show()
         elseif b then
             b:Hide()
         end
+    end
+    -- Let shorter names return horizontal space to longer ones. If the known
+    -- professions cannot fit on one row, grow the recipe header by one row
+    -- rather than clipping the tab labels or covering the search box.
+    local spare = area - total - gap * math.max(0, n-1)
+    local extra = n > 0 and math.max(0, math.floor(spare/n)) or 0
+    local x, row = 0, 0
+    for i, w in ipairs(widths) do
+        w = w + extra
+        if x > 0 and x + w > area then x, row = 0, row + 1 end
+        local b = chips[i]
+        b:SetWidth(w)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", page.left, "TOPLEFT", 12 + x, -48 - row * 30)
+        x = x + w + gap
+    end
+    local offset = row * 30
+    if page.recipeHeaderOffset ~= offset then
+        page.recipeHeaderOffset = offset
+        f.search:ClearAllPoints(); f.search:SetPoint("TOPLEFT", 12, -80-offset)
+        f.notice:ClearAllPoints(); f.notice:SetPoint("TOPLEFT", 14, -114-offset)
+        local box = UI.lists.recipes.box
+        box:ClearAllPoints(); box:SetPoint("TOPLEFT", 4, -148-offset); box:SetPoint("BOTTOMRIGHT", -4, 6)
     end
 end
 
@@ -566,7 +587,8 @@ local function PaintStrategy(state, plan, why, n)
         return
     end
     local w = Sg.Summary(plan, UI.Money)
-    st.line1:SetText(w.status .. " \194\183 " .. w.headline)
+    local status = page.strategyPending > 0 and "Updating market prices" or w.status
+    st.line1:SetText(status .. " \194\183 " .. w.headline)
     UI.Paint(st.line1, w.tone == "good" and K.sage or (w.tone == "warn" and K.bronzeText or K.textDim))
     local parts = {}
     if w.cost then parts[#parts + 1] = "Estimated cost " .. w.cost end
@@ -602,6 +624,9 @@ local function Render()
     local mats, sum, view = S.Materials()
     matView = view
     local sstate, splan, swhy = S.QueueStrategy()
+    page.strategyState = sstate
+    page.strategyPending = sstate ~= "empty" and Sg.PendingPrices("queue") or 0
+    page.estimatePending = totals.pending or 0
     if sstate == "ready" then
         local by = {}
         for _, l in ipairs(splan.items) do by[l.item] = l end
@@ -642,6 +667,7 @@ local function BuildLeft()
     local rc = Card(0, TOP, LEFT_W)
     rc:SetPoint("BOTTOMLEFT", 0, BAR_H + GAP)
     page.left = rc
+    page.professionChips = chips
     page.segQueue = UI.Segment(rc, "Craft queue", 124, function() ShowLeft("queue"); UI.Redraw() end)
     page.segQueue:SetPoint("TOPLEFT", 12, -12)
     page.segRecipes = UI.Segment(rc, "Recipes", 100, function() ShowLeft("recipes"); UI.Redraw() end)
@@ -666,12 +692,14 @@ local function BuildLeft()
     f.notice:SetWordWrap(true)
     f.notice:SetJustifyV("TOP")
     local recipes = UI.List(rc, REC_H, MakeRecipeRow, 300, false)
+    recipes.completeRows=true
     recipes.box:SetPoint("TOPLEFT", 4, -148)
     recipes.box:SetPoint("BOTTOMRIGHT", -4, 6)
     UI.lists.recipes = recipes
 
     -- queue
     local queue = UI.List(rc, QUE_H, MakeQueueRow, 330, false)
+    queue.completeRows=true
     queue.box:SetPoint("TOPLEFT", 4, -48)
     queue.box:SetPoint("BOTTOMRIGHT", -4, 6)
     UI.lists.queue = queue
@@ -823,8 +851,9 @@ local function BuildMaterials()
     local hst = UI.Head(mc, "Stored", MC_STORED); hst:SetPoint("RIGHT", hs, "LEFT", -MC_GAP, 0)
     local hb = UI.Head(mc, "In bags", MC_HAVE); hb:SetPoint("RIGHT", hst, "LEFT", -MC_GAP, 0)
     local hn = UI.Head(mc, "Need", MC_NEED); hn:SetPoint("RIGHT", hb, "LEFT", -MC_GAP, 0)
-    local rule = UI.Rule(mc, 0.5)
-    rule:SetPoint("TOPLEFT", 12, -80 - STRIP_SHIFT); rule:SetPoint("TOPRIGHT", -12, -80 - STRIP_SHIFT)
+    if R.QuietForged then UI.HeaderBand(mc,54+STRIP_SHIFT,26) else
+        local rule = UI.Rule(mc,0.5); rule:SetPoint("TOPLEFT",12,-80-STRIP_SHIFT); rule:SetPoint("TOPRIGHT",-12,-80-STRIP_SHIFT)
+    end
     local mats = UI.List(mc, MAT_H, MakeMaterialRow, 160, false)
     mats.box:SetPoint("TOPLEFT", 4, -82 - STRIP_SHIFT)
     mats.box:SetPoint("BOTTOMRIGHT", -4, 28)

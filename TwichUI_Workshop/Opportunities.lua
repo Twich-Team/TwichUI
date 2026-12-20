@@ -40,12 +40,16 @@ end
 -- headline). Returns the row and whether only Low-confidence crafts were profitable (then the best of them is the second answer).
 function Op.Best(rows)
     local best, low
-    for _, r in ipairs(Op.Select(rows, Op.DEFAULTS)) do
+    local less = Op.Comparator(Op.DEFAULTS)
+    for _, r in ipairs(rows) do
         local e = r.est
-        if e.state ~= "ok" or e.profitLow <= 0 then break end
-        if e.confidence ~= "low" then best = r break end
-        low = low or r
+        if e.state == "ok" and e.profitLow > 0 then
+            if e.confidence == "low" then
+                if not low or less(r, low) then low = r end
+            elseif not best or less(r, best) then best = r end
+        end
     end
+    if best and low and less(best, low) then low = nil end
     return best, low
 end
 
@@ -134,7 +138,8 @@ function Op.ScanWords(src, now)
     local age = PR.Age(src.at, now)
     local parts = { PR.AgeText(age) }
     if age and age > PR.OLD_AFTER then parts[#parts + 1] = "Old prices" end
-    if src.complete == false then parts[#parts + 1] = "Partial scan" end
+    if src.reference then parts[#parts + 1] = "Server reference"
+    elseif src.complete == false then parts[#parts + 1] = "Partial scan" end
     return table.concat(parts, " \194\183 ")
 end
 

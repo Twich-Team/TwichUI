@@ -1,0 +1,440 @@
+{
+  "name": "TwichUI Input State Textures",
+  "version": "1.4",
+  "supplements": "TwichUI Design System v1.0",
+  "status": "Format and artwork derivation verified offline; native rendering and interaction approval pending.",
+  "encoding": "Uncompressed truecolor TGA type 2; 32-bit BGRA, 8-bit straight alpha, top-left origin, power-of-two dimensions.",
+  "reference": "Reference/Approved-Input-State-Refinement-Board.png",
+  "source": "Original supplied Controls/text_field assets from v1.0.",
+  "states": {
+    "normal": "Reuse original text_field* assets; optional compact normal included.",
+    "hover": "text_field_hover",
+    "focus": "text_field_focus",
+    "invalid": "text_field_invalid",
+    "disabled": "text_field_disabled"
+  },
+  "geometry": {
+    "standard": {
+      "heightPx": 64,
+      "capPx": 32,
+      "centerWidthPx": 256
+    },
+    "compact": {
+      "heightPx": 32,
+      "capPx": 16,
+      "centerWidthPx": 128,
+      "usage": "optional matched set, prefiltered for very small physical controls"
+    }
+  },
+  "textures": {
+    "Controls/text_field_compact": {
+      "file": "Textures/Controls/text_field_compact.tga",
+      "png": "PNG/Controls/text_field_compact.png",
+      "width": 128,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4064,
+      "sha256": "e47d2ef7860466948445a602e0ed8fa2f9a5c54ef52f375f4eb4c2d9b89d61e0"
+    },
+    "Controls/text_field_hover": {
+      "file": "Textures/Controls/text_field_hover.tga",
+      "png": "PNG/Controls/text_field_hover.png",
+      "width": 256,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 15684,
+      "sha256": "258cc4bac5dfbe096e348a570ca1c593fd1dae73e0f9aa0de4428d176a25df35"
+    },
+    "Controls/text_field_compact_hover": {
+      "file": "Textures/Controls/text_field_compact_hover.tga",
+      "png": "PNG/Controls/text_field_compact_hover.png",
+      "width": 128,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4064,
+      "sha256": "f82fc790efd11f7df741abe802ca4a06064d974027ad595926024b3e45651359"
+    },
+    "Controls/text_field_focus": {
+      "file": "Textures/Controls/text_field_focus.tga",
+      "png": "PNG/Controls/text_field_focus.png",
+      "width": 256,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 15684,
+      "sha256": "2de6db079ee2d0148ed7382e1e18f0313f1b9ffe4f2c6bca6087a145c413486c"
+    },
+    "Controls/text_field_compact_focus": {
+      "file": "Textures/Controls/text_field_compact_focus.tga",
+      "png": "PNG/Controls/text_field_compact_focus.png",
+      "width": 128,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4064,
+      "sha256": "d4658bb695990e27446595109013d3b5fa18c632559f45bc721586ab1e864d12"
+    },
+    "Controls/text_field_invalid": {
+      "file": "Textures/Controls/text_field_invalid.tga",
+      "png": "PNG/Controls/text_field_invalid.png",
+      "width": 256,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 15684,
+      "sha256": "f18c4ed69dbded9f9174ecefe315b658a1b63942c11dcf847a0cb3ca87a328ac"
+    },
+    "Controls/text_field_compact_invalid": {
+      "file": "Textures/Controls/text_field_compact_invalid.tga",
+      "png": "PNG/Controls/text_field_compact_invalid.png",
+      "width": 128,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4064,
+      "sha256": "5d183ede519507288d9b48dd6c7619e8e037a3c2c4a6c19f5c81c2a58b07b442"
+    },
+    "Controls/text_field_disabled": {
+      "file": "Textures/Controls/text_field_disabled.tga",
+      "png": "PNG/Controls/text_field_disabled.png",
+      "width": 256,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 15684,
+      "sha256": "549667f8694eb5c1dd308e46bac78a7945988fb09de84337046e26779d69b863"
+    },
+    "Controls/text_field_compact_disabled": {
+      "file": "Textures/Controls/text_field_compact_disabled.tga",
+      "png": "PNG/Controls/text_field_compact_disabled.png",
+      "width": 128,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4064,
+      "sha256": "1d172ebc99ace08afa69f260fe03f708e32ffc8a0bb86c3d5f0d63da37da7c66"
+    },
+    "Controls/text_field_compact_left": {
+      "file": "Textures/Controls/text_field_compact_left.tga",
+      "png": "PNG/Controls/text_field_compact_left.png",
+      "width": 16,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 496,
+      "sha256": "7d7515d6ca2904c505006421e0e50bd9a606744ef120a39acd84bd6909bf7395"
+    },
+    "Controls/text_field_hover_left": {
+      "file": "Textures/Controls/text_field_hover_left.tga",
+      "png": "PNG/Controls/text_field_hover_left.png",
+      "width": 32,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1889,
+      "sha256": "6c7702092db1aa3ed12107ea42e7a1074102196dc964d223034aa0e0aeb57efd"
+    },
+    "Controls/text_field_compact_hover_left": {
+      "file": "Textures/Controls/text_field_compact_hover_left.tga",
+      "png": "PNG/Controls/text_field_compact_hover_left.png",
+      "width": 16,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 496,
+      "sha256": "bad84a2aae546e3b6e68a1ff1cdd9605c885ce355e2ee055b44559aeb551c3d2"
+    },
+    "Controls/text_field_focus_left": {
+      "file": "Textures/Controls/text_field_focus_left.tga",
+      "png": "PNG/Controls/text_field_focus_left.png",
+      "width": 32,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1889,
+      "sha256": "f068908ccbeddb48f98a32767e67f2c6b1f946cddbe0b65ef19ede73b9ecb521"
+    },
+    "Controls/text_field_compact_focus_left": {
+      "file": "Textures/Controls/text_field_compact_focus_left.tga",
+      "png": "PNG/Controls/text_field_compact_focus_left.png",
+      "width": 16,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 496,
+      "sha256": "cc0cf344862ff6a429e630309c133c4a99cd0a96cc085d9a9243cf94774416fc"
+    },
+    "Controls/text_field_invalid_left": {
+      "file": "Textures/Controls/text_field_invalid_left.tga",
+      "png": "PNG/Controls/text_field_invalid_left.png",
+      "width": 32,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1889,
+      "sha256": "8c5c165ce5d7de8bea6e83ae0f2a2b634d0c231eca7f6a637ea16633e4787120"
+    },
+    "Controls/text_field_compact_invalid_left": {
+      "file": "Textures/Controls/text_field_compact_invalid_left.tga",
+      "png": "PNG/Controls/text_field_compact_invalid_left.png",
+      "width": 16,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 496,
+      "sha256": "93a389cba277f64046a8b0e7cc3d864f32bb67773cb5e0a9fd426fb3f9729383"
+    },
+    "Controls/text_field_disabled_left": {
+      "file": "Textures/Controls/text_field_disabled_left.tga",
+      "png": "PNG/Controls/text_field_disabled_left.png",
+      "width": 32,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1889,
+      "sha256": "7039300a7415a395683c87f106a52e2b5840a917ab56866722f9d38f66fdff60"
+    },
+    "Controls/text_field_compact_disabled_left": {
+      "file": "Textures/Controls/text_field_compact_disabled_left.tga",
+      "png": "PNG/Controls/text_field_compact_disabled_left.png",
+      "width": 16,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 496,
+      "sha256": "38aca6b499e312be1d73e226b0f6a21a32317a251760d3c49bd1ab076ad14f29"
+    },
+    "Controls/text_field_compact_center": {
+      "file": "Textures/Controls/text_field_compact_center.tga",
+      "png": "PNG/Controls/text_field_compact_center.png",
+      "width": 128,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 22,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4096,
+      "sha256": "03c04c39019ff327b217bbbbc1cf4027e36240e49bcacf19ee7c2e5a6a72343f"
+    },
+    "Controls/text_field_hover_center": {
+      "file": "Textures/Controls/text_field_hover_center.tga",
+      "png": "PNG/Controls/text_field_hover_center.png",
+      "width": 256,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 15872,
+      "sha256": "fbd2d5378ff988dfddebe9c69bff12032251a5bb2d58a46a89a0df0de4bf3eac"
+    },
+    "Controls/text_field_compact_hover_center": {
+      "file": "Textures/Controls/text_field_compact_hover_center.tga",
+      "png": "PNG/Controls/text_field_compact_hover_center.png",
+      "width": 128,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 22,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4096,
+      "sha256": "300bed27358d5bc9ad8bb588888497b7c18860201426bd247125d2fb35dc8d8b"
+    },
+    "Controls/text_field_focus_center": {
+      "file": "Textures/Controls/text_field_focus_center.tga",
+      "png": "PNG/Controls/text_field_focus_center.png",
+      "width": 256,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 15872,
+      "sha256": "948d2a271fe236171349d8fdcc75793cf024b492845b07de02a8a310b031f940"
+    },
+    "Controls/text_field_compact_focus_center": {
+      "file": "Textures/Controls/text_field_compact_focus_center.tga",
+      "png": "PNG/Controls/text_field_compact_focus_center.png",
+      "width": 128,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 22,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4096,
+      "sha256": "c544248aae0d53a24e2560db588bb2535ee43694e41bcc665241ac08d8da29f1"
+    },
+    "Controls/text_field_invalid_center": {
+      "file": "Textures/Controls/text_field_invalid_center.tga",
+      "png": "PNG/Controls/text_field_invalid_center.png",
+      "width": 256,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 15872,
+      "sha256": "96413b9b1fa0bb5addd4c94179d885973a4a00c59ebc3bc983a6ea7ba6b3647d"
+    },
+    "Controls/text_field_compact_invalid_center": {
+      "file": "Textures/Controls/text_field_compact_invalid_center.tga",
+      "png": "PNG/Controls/text_field_compact_invalid_center.png",
+      "width": 128,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 22,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4096,
+      "sha256": "f5fc18a079d07f6960bd5a91c6484378192c95624e9c7bec6d0724c5555a3ac4"
+    },
+    "Controls/text_field_disabled_center": {
+      "file": "Textures/Controls/text_field_disabled_center.tga",
+      "png": "PNG/Controls/text_field_disabled_center.png",
+      "width": 256,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 15872,
+      "sha256": "3daac8406cec7188c120931246517faaa8affb5856faaed36c1fa3f84f2863fd"
+    },
+    "Controls/text_field_compact_disabled_center": {
+      "file": "Textures/Controls/text_field_compact_disabled_center.tga",
+      "png": "PNG/Controls/text_field_compact_disabled_center.png",
+      "width": 128,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 22,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4096,
+      "sha256": "fa6d6fe6bf8d7d24b6e2f33624476bf4fda0afac8dbf2316e5fd747e732dcbb0"
+    },
+    "Controls/text_field_compact_right": {
+      "file": "Textures/Controls/text_field_compact_right.tga",
+      "png": "PNG/Controls/text_field_compact_right.png",
+      "width": 16,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 496,
+      "sha256": "54233109b599ae0cc9e55b3d911b83856c2fb48297c0176c5f2bf5b89ae9a536"
+    },
+    "Controls/text_field_hover_right": {
+      "file": "Textures/Controls/text_field_hover_right.tga",
+      "png": "PNG/Controls/text_field_hover_right.png",
+      "width": 32,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1891,
+      "sha256": "c1d2a03b5d28bcfb0e518b86f52f64e9472cb7c228430d8643f5604719d90c1c"
+    },
+    "Controls/text_field_compact_hover_right": {
+      "file": "Textures/Controls/text_field_compact_hover_right.tga",
+      "png": "PNG/Controls/text_field_compact_hover_right.png",
+      "width": 16,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 496,
+      "sha256": "ca3880742ea5b5bf1705020abab0b74388f355a8712eb249dfc99051654c00a5"
+    },
+    "Controls/text_field_focus_right": {
+      "file": "Textures/Controls/text_field_focus_right.tga",
+      "png": "PNG/Controls/text_field_focus_right.png",
+      "width": 32,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1891,
+      "sha256": "de74d6e8e4b7207bf1586013f2f59483b43f2c2b2f801db496ce88afdc1c5463"
+    },
+    "Controls/text_field_compact_focus_right": {
+      "file": "Textures/Controls/text_field_compact_focus_right.tga",
+      "png": "PNG/Controls/text_field_compact_focus_right.png",
+      "width": 16,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 496,
+      "sha256": "00c3d4960591dd175ab39ed7c166f1aa4e9ce9408da13b26f38379004295142e"
+    },
+    "Controls/text_field_invalid_right": {
+      "file": "Textures/Controls/text_field_invalid_right.tga",
+      "png": "PNG/Controls/text_field_invalid_right.png",
+      "width": 32,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1891,
+      "sha256": "061c98c9d181b03a9399478307eec2b8593f788011e865647b12f625f45d693b"
+    },
+    "Controls/text_field_compact_invalid_right": {
+      "file": "Textures/Controls/text_field_compact_invalid_right.tga",
+      "png": "PNG/Controls/text_field_compact_invalid_right.png",
+      "width": 16,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 496,
+      "sha256": "b10e32ed425004459331bd43500d1acfb15b0d5a43446f71edf736b094f10923"
+    },
+    "Controls/text_field_disabled_right": {
+      "file": "Textures/Controls/text_field_disabled_right.tga",
+      "png": "PNG/Controls/text_field_disabled_right.png",
+      "width": 32,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1891,
+      "sha256": "793d6f1ecd1df376faa11ba0039ecdd5dd354b75044ddc7e0575323f12889628"
+    },
+    "Controls/text_field_compact_disabled_right": {
+      "file": "Textures/Controls/text_field_compact_disabled_right.tga",
+      "png": "PNG/Controls/text_field_compact_disabled_right.png",
+      "width": 16,
+      "height": 32,
+      "format": "uncompressed 32-bit TGA",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 496,
+      "sha256": "3d6d68619e25cfc755748a3aeecdd7f2238d758500da35bb250b6e64005e7782"
+    }
+  },
+  "sourceHashes": {
+    "text_field.png": "ec02617fbe45eeb8a1b65a2a6f3ecafd1fb5061d1b8a4dde0319ed026b891af4",
+    "text_field_left.png": "e8b55f9659f24defe1fd7fbb8d2777a9404be79a105269fba142ab5bc5086e74",
+    "text_field_center.png": "37c278e27af93131bb51096cab1bee9aa62c94beda2fd389f3a582d27f3ce0de",
+    "text_field_right.png": "e75c954c7c31e1f9c4b613124a6000065deb6be50cd67676f3ade0c75a0bd4f0"
+  },
+  "validation": {
+    "alphaInvariantStandard": true,
+    "interiorInvariantStandard": true,
+    "pngTgaPixelEquivalent": true,
+    "allPowerOfTwo": true
+  },
+  "runtimeBytes": 774792
+}

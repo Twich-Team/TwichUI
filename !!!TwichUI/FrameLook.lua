@@ -77,6 +77,8 @@ F.BORDER_LABEL = "TwichUI frame (default)"
 -- player's background is still the player's.
 F.CRAFTED_BORDER = "twichui-crafted"
 F.CRAFTED_BORDER_LABEL = "TwichUI crafted frame"
+F.QUIET_BORDER = "twichui-quiet-forged"
+F.QUIET_BORDER_LABEL = "Quiet Forged frame"
 F.PANEL_BG = "ff1b1613"
 F.PANEL_BORDER = "ffa8804a"
 
@@ -177,7 +179,14 @@ function F.Shell(parent, opts)
     s.style = F.Style(opts.style)
     s.parts = {}                       -- what repaints from the style (one function a piece)
     local bare = opts.bare
-    if not bare then
+    local shared = R.LegacyDesign and not (bare or opts.style or opts.legacy)
+        and (parent:GetHeight() or 0) >= 64
+    if shared then
+        local ctx, C = R.QuietForged.Context(parent), R.DesignComponents
+        s.interior = C.Material(ctx, s, nil, "window")
+        local corners, rails = C.Border(ctx, s)
+        s.quietForgedWindow = { corners = corners, rails = rails }
+    elseif not bare then
         s.interior = Solid(s, "BACKGROUND", -5, s.style.interior)
         Inset(s.interior, s, UNDER, UNDER, UNDER, UNDER)
         s.grain = s:CreateTexture(nil, "BACKGROUND", nil, -4)
@@ -191,8 +200,8 @@ function F.Shell(parent, opts)
         t:SetTexture(FRAME_DIR .. name .. ".tga")
         return t
     end
-    s.corner = { tl = Art("corner-tl"), tr = Art("corner-tr"), bl = Art("corner-bl"), br = Art("corner-br") }
-    s.edge = { top = Art("edge-top"), bottom = Art("edge-bottom"), left = Art("edge-left"), right = Art("edge-right") }
+    s.corner = shared and {} or { tl = Art("corner-tl"), tr = Art("corner-tr"), bl = Art("corner-bl"), br = Art("corner-br") }
+    s.edge = shared and {} or { top = Art("edge-top"), bottom = Art("edge-bottom"), left = Art("edge-left"), right = Art("edge-right") }
     local L = Look()
     for side, t in pairs(s.edge) do
         local k = RAIL_END[side]
@@ -205,7 +214,7 @@ function F.Shell(parent, opts)
 
     local function Repaint()
         local st = s.style
-        if not bare then
+        if not bare and not shared then
             Paint(s.interior, st.interior)
             s.grain:SetVertexColor(st.grain[1], st.grain[2], st.grain[3], st.grainInterior)
         end
@@ -218,6 +227,7 @@ function F.Shell(parent, opts)
         h = tonumber(h) or 0
         if self.fitH == h then return end
         self.fitH = h
+        if shared then return end
         local v = math.max(0, math.min(CORNER_UNITS, math.floor(h / 2)))
         local frac = v / CORNER_UNITS
         for name, t in pairs(self.corner) do
@@ -339,6 +349,7 @@ function F.Frame(frame, look)
     local border = look.Get("borderTexture")
     local on = border == F.BORDER
     local crafted = border == F.CRAFTED_BORDER and R.CraftLook ~= nil
+    local forged = border == F.QUIET_BORDER and R.QuietForged ~= nil
     local s = rawget(frame, "twichFrame")
     if not s and on then
         s = F.Shell(frame, { bare = true, follow = true })
@@ -354,7 +365,16 @@ function F.Frame(frame, look)
         frame.twichCraftFrame = c
     end
     if c then c:SetShown(crafted) end
-    return (on or crafted) and math.max(CL, CT, CR, CB) or 0
+    local q = rawget(frame, "twichQuietFrame")
+    if not q and forged then
+        q = CreateFrame("Frame", nil, frame)
+        q:SetAllPoints(frame)
+        q:SetFrameLevel(frame:GetFrameLevel())
+        R.QuietForged.Window(q, { bare = true })
+        frame.twichQuietFrame = q
+    end
+    if q then q:SetShown(forged) end
+    return (on or crafted or forged) and math.max(CL, CT, CR, CB) or 0
 end
 
 ---------------------------------------------------------------------------
@@ -456,6 +476,11 @@ end
 -- A button of this look: the shared button (its states, label, hit area) with this look's colors and the bevel. kind: "primary" (the one
 -- richer action), "secondary", or "danger" (the shared rust). b:Restyle(overrides) applies a changed style; b.twichLook.bevel has the pieces.
 function F.Button(parent, label, w, kind, onClick, opts)
+    if R.LegacyDesign and not (opts and opts.style) then
+        local b = R.LegacyDesign.Button(parent, label, w, kind, onClick)
+        b.twichKind = kind
+        return b
+    end
     local style = F.Style(opts and opts.style)
     local danger = kind == "danger"
     local pal = Fill(setmetatable({}, { __index = Look().pal }), style, danger)
@@ -479,6 +504,11 @@ end
 -- The close box: the shared one, its face and rim from the quiet button set (a little lighter under the pointer), and the same bevel.
 -- The caller places it.
 function F.Close(parent, onClick, opts)
+    if R.LegacyDesign and not (opts and opts.style) then
+        local b = R.LegacyDesign.Button(parent, "×", 20, "secondary", onClick, 20)
+        b.twichCloseBox = true
+        return b
+    end
     local style = F.Style(opts and opts.style)
     local pal = setmetatable({}, { __index = Look().pal })
     local function Colors(st)
@@ -504,6 +534,7 @@ end
 -- A two-state button (the shared S.Toggle: b:SetOn(bool), the primary set while on) in this look, with the same bevel. The caller keeps
 -- the state and places it. b:Restyle(overrides) applies a changed style.
 function F.Toggle(parent, label, w, onClick, opts)
+    if R.LegacyDesign and not (opts and opts.style) then return R.LegacyDesign.Toggle(parent, label, w, onClick) end
     local style = F.Style(opts and opts.style)
     local pal = Fill(setmetatable({}, { __index = Look().pal }), style, false)
     local b = S.Toggle(parent, label, w, onClick, pal)

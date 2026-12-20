@@ -52,7 +52,7 @@ for _,kind in ipairs({"construction","onshow","missing-onshow","navigation","bro
     "scale","position","missing-parent","hidden-parent","viewport","parking","parking-commit","load","load-throw","load-event","close-loading"}) do
     local t=Setup();local A,H,c=t.A,t.H,t.c
     local prepare=A.Prepare
-    if kind=="construction" then t.R.FrameLook.Shell=function() error("shell fixture") end
+    if kind=="construction" then t.R.QuietForged.Window=function() error("shell fixture") end
     elseif kind=="browse-build" then A.pages.browse.Build=function() error("Browse build fixture") end
     elseif kind=="browse-render" then A.pages.browse.Render=function() error("Browse render fixture") end
     elseif kind=="render-preamble" then A.UpdateDebug=function() error("render header fixture") end

@@ -8,7 +8,7 @@ local R = TwichUI
 local Dz = {}
 R.RemindersDesigner = Dz
 
-local function Wg() return R.SettingsWidgets end
+local function Wg() return R.SettingsMaterial.ReminderWidgets end
 local function RM() return R.Reminders end
 local function Pl() return R.RemindersPlain end
 local function Kit() return R.RemindersEditor.Kit end
@@ -18,12 +18,12 @@ local PALETTE_PAD = 10
 local companion
 local function Button(parent, label, width, kind, action)
     local b = Wg().Button(parent, label, width, kind, action)
-    if R.SettingsMaterial then R.SettingsMaterial.ReminderControl(b, kind) end
+    if R.SettingsMaterial.ReminderUI then R.SettingsMaterial.ReminderUI.ReminderControl(b, kind) end
     return b
 end
 local function Dropdown(...)
     local b = Wg().Dropdown(...)
-    if R.SettingsMaterial then R.SettingsMaterial.ReminderControl(b, "dropdown") end
+    if R.SettingsMaterial.ReminderUI then R.SettingsMaterial.ReminderUI.ReminderControl(b, "dropdown") end
     return b
 end
 local RAIL, INSET = 3, 11       -- a group's left rail, and how far what is in it moves in from its edge
@@ -113,7 +113,7 @@ end
 
 -- A tooltip that leaves the control's own hover scripts alone (a tab repaints itself on enter and leave).
 local function TipHook(frame, title, text)
-    R.SettingsMaterial.ContextTip(frame, title, text)
+    R.SettingsMaterial.ReminderUI.ContextTip(frame, title, text)
 end
 
 local function Truncate(text, n)
@@ -152,7 +152,7 @@ function Dz.Build(parent, env)
     local G = Wg()
     local pal = G.pal
     local I = R.Interact
-    local M = R.SettingsMaterial
+    local M = R.SettingsMaterial.ReminderUI
     local function View() return Dz.DraftView() end
     local function Revision() return RM().RuleEditRevision(session) end
     local s = CreateFrame("Frame", nil, parent)
@@ -369,7 +369,7 @@ function Dz.Build(parent, env)
     ---------------------------------------------------------------- the three block headings
     s.ruleHead = Add(G.Text(s, "title"))
     s.ruleHead:SetText("Show a reminder when")
-    R.SettingsMaterial.ReminderFont(s.ruleHead, 18, true)
+    R.SettingsMaterial.ReminderUI.ReminderFont(s.ruleHead, 18, true)
     s.ruleHead:SetWidth(300)
     s.onlyHead = Add(M.ReminderFont(G.Text(s, "title"), 18, true))
     s.onlyHead:SetWidth(270)
@@ -550,7 +550,7 @@ function Dz.Build(parent, env)
             M.ContextTip(g.more, "More", "Duplicate this group, move it up or down or into another group, or remove it with what is in it.")
         end
         for _, match in ipairs({ "all", "any" }) do
-            local seg = Add(R.SettingsMaterial.Segment(g.box, Pl().Words(match).short, 46, function()
+            local seg = Add(R.SettingsMaterial.ReminderUI.Segment(g.box, Pl().Words(match).short, 46, function()
                 local e = g.raw and RM().NodeByRaw(View(), g.raw)
                 if top then Mutate(RM().SetMatch, match) elseif e then Mutate(RM().SetMatch, match, e.path) end
             end))
@@ -718,7 +718,7 @@ function Dz.Build(parent, env)
 
     ---------------------------------------------------------------- the one editor
     local ep = CreateFrame("Frame", nil, s, "BackdropTemplate")
-    R.SettingsMaterial.Card(ep, G.Panel(ep))
+    R.SettingsMaterial.ReminderUI.Card(ep, G.Panel(ep))
     Add(ep)
     s.editor = ep
     ep.title = G.Text(ep, "heading")
