@@ -194,6 +194,22 @@ local function Build()
         end
         P.QueueRefresh()
     end)
+    -- The accessible component list (every part, including any the sample does not show) and the sample's backdrop.
+    -- Both are about the sample only: nothing here is saved or changes a setting.
+    f.partLabel = G.Text(f.preview, "body"); f.partLabel:SetText("Part")
+    f.part = G.Dropdown(f.preview, 150, function(value)
+        if R.SettingsElements and value ~= "" then R.SettingsElements.Select(value) end
+    end)
+    f.part:SetChoices(function()
+        local list = {}
+        for _, def in ipairs(R.SettingsElements and R.SettingsElements.List("healerWatch") or {}) do list[#list + 1] = { def.id, def.label } end
+        return list
+    end)
+    I.Tip(f.part, "Parts of the panel", "Pick a part of the sample to go to its settings. This is the same route as clicking the part, for keyboard use or when a part is not shown.")
+    f.bgLabel = G.Text(f.preview, "body"); f.bgLabel:SetText("Backdrop")
+    f.bg = G.Dropdown(f.preview, 110, function(value) f.bgMode = value; P.QueueRefresh() end)
+    f.bg:SetChoices(function() return { { "dark", "Dark" }, { "bright", "Bright" }, { "scenery", "Scenery" } } end)
+    I.Tip(f.bg, "Sample backdrop", "What the sample is drawn over, to check the panel reads on dark, bright and busy scenery. It does not change the real panel or any setting.")
     f.flashTry = G.Button(f.preview, "Try the flash", 120, "secondary", function()
         local ok, why = Watch().TestFlash("chat")
         if not ok then Say(why == "preview" and "Show the preview on screen first, then try the flash." or "Nothing flashed: Reduced motion is on in Notifications.", "warn") end
@@ -266,6 +282,7 @@ end
 ---------------------------------------------------------------------------
 local function LayoutPreview(y)
     local p, Wt = f.preview, Watch()
+    local G = Wg()
     local h = 36
     Put(f.previewNote, p, PAD, h)
     h = h + (f.previewNote:GetStringHeight() or 24) + 10
@@ -281,6 +298,19 @@ local function LayoutPreview(y)
     Put(f.move, p, W - PAD - 110, h)
     h = h + 32
     Put(f.flashTry, p, PAD, h)
+    h = h + 32
+    local E = R.SettingsElements
+    Put(f.partLabel, p, PAD, h + 4)
+    local picked = E and E.Selected("healerWatch")
+    local def = picked and E.Get(picked)
+    f.part:SetValue(picked or "", def and def.label or "Choose a part")
+    Put(f.part, p, PAD + 40, h)
+    Put(f.bgLabel, p, PAD + 210, h + 4)
+    local mode = f.bgMode or "dark"
+    f.bg:SetValue(mode, mode == "bright" and "Bright" or mode == "scenery" and "Scenery" or "Dark")
+    Put(f.bg, p, PAD + 280, h)
+    local fills = { dark = { G.pal.well, 0.75 }, bright = { { 0.80, 0.78, 0.72 }, 1 }, scenery = { { 0.27, 0.34, 0.25 }, 1 } }
+    G.Surface(f.stage, fills[mode][1], fills[mode][2], G.pal.bronzeLo, 0.45)
     h = h + 32
     local companion = R.SettingsCompanion and R.SettingsCompanion.Active() == "healerWatch"
     f.stage:SetShown(not companion)
@@ -467,6 +497,9 @@ end
 -- Registered once (this file is loaded once a session): a change anywhere redraws the frame and the status rows, but
 -- only while the page is shown.
 if R.HealerWatch then R.HealerWatch.Subscribe(function() P.QueueRefresh() end) end
+if R.SettingsElements then
+    R.SettingsElements.OnSelect(function(_, def) if def and def.page == "healerWatch" and f and f:IsShown() then P.QueueRefresh(0.05) end end)
+end
 if R.HealerWatcher then
     R.HealerWatcher.OnChange(function()
         if f and f:IsShown() then
