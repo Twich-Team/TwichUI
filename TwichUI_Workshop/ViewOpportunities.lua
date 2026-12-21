@@ -439,10 +439,11 @@ local function Render()
 
     -- the latest scan attempt, in one short line beside the button (the full source and age are in its tooltip and the footer)
     local msg, tone = SC.Message()
+    local busy = SC.Busy()
     if v.calculating then msg=("Calculating prices: %d/%d settled · Ranking provisional"):format(v.progress and v.progress.settled or 0,v.summary.total);tone='warn'end
+    if not busy and not v.calculating and v.sourceNotice then msg,tone=v.sourceNotice,'warn' end
     opps.status:SetText(msg or "")
     UI.Paint(opps.status, tone == "good" and K.sage or (tone == "warn" and K.bronzeText or K.textDim))
-    local busy = SC.Busy()
     opps.scan.text:SetText(busy and "Scanning..." or "Scan prices")
     opps.scan:SetEnabled(not busy)
     opps.statusBox:SetShown(not busy)
@@ -794,6 +795,7 @@ local function Build(p)
     UI.TipFn(sb, "Prices", function()
         local src = oppView and oppView.source
         if not (src and src.market) then
+            if oppView and oppView.sourceNotice then return oppView.sourceNotice end
             return (src and src.open) and "No saved prices for this auction house yet." or "No saved prices for this realm yet."
         end
         local words=Op.ScanWords({at=src.market.at,complete=src.market.complete,reference=src.reference}) or ""

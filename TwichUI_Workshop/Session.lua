@@ -635,10 +635,16 @@ function S.PriceSource() return MK.Source() end
 
 local EMPTY = {
     norecipes = "Open one of your professions to see which crafts could be worth making.",
-    noprices = "None of your recipes could be priced from the last scan. Some materials or products had no listings.",
+    noprices = "No complete recipe price estimates from this source.",
     noprofit = "No profitable crafts at the scanned prices. Turn off Profitable only to see them all.",
     nofilter = "No recipes match this profession.",
     lowonly = "Every priced craft here is Low confidence. Turn off Hide low confidence to see them.",
+}
+local REFERENCE_NOTICE = {
+    loading = "Market server prices are loading.",
+    stale = "Market server prices expired. No local scan for this market.",
+    market_mismatch = "Market server prices don't match this auction house.",
+    unsupported = "Market server pricing is unavailable for this data.",
 }
 
 -- What an item sells to a merchant for (C_Item.GetItemInfo's sellPrice), or nil and "loading" while the game loads the item (it is asked for, and
@@ -820,11 +826,14 @@ function S.Opportunities()
     elseif #rows == 0 then out.state = S.opp.profitOnly and "noprofit" or (S.opp.hideLow and #Op.Select(all, { prof = S.opp.prof }) > 0 and "lowonly" or "nofilter")
     else out.state = "ok" end
     if out.state == "noscan" then
-        out.empty = src.open and "No prices for this auction house yet. Choose Scan prices."
-            or "No prices saved yet. Open the auction house and choose Scan prices."
+        out.sourceNotice = src.localWhy == "realm_unavailable" and "Realm unavailable. Saved markets can't be selected yet."
+            or REFERENCE_NOTICE[src.referenceWhy]
+        out.empty = out.sourceNotice or (src.open and "No prices for this auction house yet. Choose Scan prices."
+            or "No prices saved yet. Open the auction house and choose Scan prices.")
     else
         out.empty = out.state=='calculation_failed'and 'These calculations could not be completed. Change the source or reopen Workshop to retry.'or
             out.state=='calculating'and 'Calculating prices... Ranking is provisional.'or EMPTY[out.state]
+        if out.state == "noprices" then out.sourceNotice = EMPTY.noprices end
     end
     return out
 end

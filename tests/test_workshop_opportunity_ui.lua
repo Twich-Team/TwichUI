@@ -111,9 +111,11 @@ W.Fees.SetMode('assumed');W.Fees.Evidence=originalEvidence;W.Window.Render();dra
 -- Admission/freshness and faction switches cannot keep old reference profits.
 local now=c.time();c.time=function()return now+W.Pricing.MAX_AGE+1 end
 W.Window.Render();drain();assert(S.Opportunities().summary.priced==0,'expired source retained profits')
+assert(W.Window.Opps().status:GetText():find('expired',1,true),'expired references were presented as unexplained missing prices')
 c.time=function()return now end;W.Window.Render();drain();assert(S.Opportunities().summary.priced==128)
 c.UnitFactionGroup=function()return 'Alliance'end;W.Window.Render();drain()
 assert(S.Opportunities().summary.priced==0,'wrong faction retained old prices')
+assert(W.Window.Opps().status:GetText():find("don't match",1,true),'wrong-faction references did not disclose the source issue')
 c.UnitFactionGroup=function()return 'Horde'end;W.Window.Render();drain()
 -- Combat postpones cold data without a polling loop; regen retries the demand.
 c.InCombatLockdown=function()return c.COMBAT end;c.COMBAT=true
@@ -190,5 +192,84 @@ do
     for _=1,100 do if coroutine.status(prep)=='dead'then break end;assert(coroutine.resume(prep));frame()end
     finish();assert(ww.Pricing.PendingCount()==0 and ww.Summary.Status().checked_parts==2)
     assert(ww.Pricing.Price(64).price==121 and ww.Pricing.Price(65).price==121,'shared consumer lost its completion')
+end
+
+-- A temporary empty realm response must not discard a local price source
+-- already observed for this authenticated player, or mix auction house sides.
+do
+    local cc=dofile(TESTS..'auction_mock.lua');local ww=cc.TwichUI.Workshop
+    local realm,guid,side='', 'Player-1-ABCD', 'Horde'
+    cc.GetRealmName=function()return realm end
+    cc.UnitGUID=function()return guid end
+    cc.UnitFactionGroup=function()return side end
+    cc.GetTimePreciseSec=os.clock
+    local timers={}
+    cc.C_Timer.After=function(_,fn)timers[#timers+1]=fn end
+    ww.UI.Redraw=function()end
+    local function finish()
+        for _=1,1000 do
+            if #timers==0 then return end
+            local batch=timers;timers={}
+            for _,fn in ipairs(batch)do fn()end
+        end
+        error('realm recovery left an opportunity worker running')
+    end
+    local recs={
+        {id=1,name='First craft',outItem=20,outMin=1,outMax=1,mats={{item=10,qty=2}}},
+        {id=2,name='Second craft',outItem=21,outMin=1,outMax=1,mats={{item=10,qty=3}}},
+    }
+    ww.Session.AllRecipes=function()return recs end
+    local function commit(faction,material)
+        local batch=ww.Prices.NewBatch()
+        batch:Add(10,10,material*10,true)
+        batch:Add(20,10,1000,true)
+        batch:Add(21,10,1200,true)
+        local items,n,_,_,dist=batch:Items()
+        assert(ww.Prices.Commit('Fixture Realm|'..faction,{realm='Fixture Realm',side=faction,at=cc.time(),
+            complete=true,read=3,used=3,n=n,items=items,alg=ww.Dist.ALG,dist=dist}))
+    end
+    local function view()
+        ww.Session.Opportunities();finish()
+        local v=ww.Session.Opportunities()
+        assert(not v.calculating and v.progress.settled==#recs)
+        return v
+    end
+    commit('Horde',5);commit('Alliance',9)
+    local db=cc.TwichUIWorkshopDB
+    local horde,alliance=db.markets['Fixture Realm|Horde'],db.markets['Fixture Realm|Alliance']
+    local unknown=view()
+    assert(unknown.summary.priced==0 and ww.Scan.Realm()==nil,'a realm was guessed before this character observed one')
+    assert(unknown.source.localWhy=='realm_unavailable' and unknown.sourceNotice:find('Realm unavailable',1,true)
+        and ww.Market.Status().text=='Realm unavailable','missing realm was presented as missing saved prices')
+    realm='Fixture Realm'
+    cc.AuctionHouseFrame={IsShown=function()return true end}
+    local original=view()
+    assert(original.summary.priced==2 and original.all[1].est.cost==10,'the synthetic local market must price both recipes')
+    realm=''
+    local missing=view()
+    assert(missing.summary.priced==2 and missing.source.market.side=='Horde' and missing.all[1].est.cost==10,
+        ('same-GUID realm disappearance discarded a known market: %d/%d priced'):format(missing.summary.priced,#recs))
+    cc.AuctionHouseFrame=nil
+    assert(view().summary.priced==2,'closing the auction house lost the retained local realm')
+    cc.AuctionHouseFrame={IsShown=function()return true end}
+    side='Alliance'
+    local other=view()
+    assert(other.summary.priced==2 and other.source.market.side=='Alliance' and other.all[1].est.cost==18,
+        'a retained realm must not bypass auction house faction selection')
+    guid=nil
+    assert(view().summary.priced==0,'an unavailable GUID must not reuse a retained realm')
+    guid='Player-1-ABCD'
+    assert(view().summary.priced==2,'the original GUID should regain its observed market')
+    guid='Player-1-DCBA'
+    assert(view().summary.priced==0 and ww.Scan.Realm()==nil,'a different character inherited the previous realm')
+    guid='Player-1-ABCD'
+    assert(view().summary.priced==0,'a character change did not retire the previous realm observation')
+    guid='Player-1-DCBA'
+    realm='Fixture Realm'
+    assert(view().summary.priced==2,'a newly observed realm did not restore the source')
+    realm=''
+    assert(view().summary.priced==2,'the new character did not retain its own observed realm')
+    assert(cc.TwichUIWorkshopDB==db and db.markets['Fixture Realm|Horde']==horde and db.markets['Fixture Realm|Alliance']==alliance
+        and #ww.Prices.Keys()==2,'resolving the realm must not create, replace, or merge saved markets')
 end
 print('PASSED actual Opportunities ranking, filters, selected details, pooled scrolling, lease cancellation, page/generation switching and warm reopen')

@@ -60,15 +60,16 @@ MK.REASONS = {
 -- Returns { open, key, market (checked saved scan or nil), label }.
 function MK.Source()
     local open = SC.AuctionOpen()
-    local key, market
+    local key, market, realm
     if open then
-        key = SC.Market()
+        key, realm = SC.Market()
         market = key and PR.Market(key) or nil
     else
-        local realm = SC.Realm()
+        realm = SC.Realm()
         market = realm and PR.Newest(realm) or nil
     end
-    return { open = open, key = key, market = market, label = market and PR.Label(market) or nil }
+    return { open = open, key = key, market = market, label = market and PR.Label(market) or nil,
+        localWhy = not realm and "realm_unavailable" or nil }
 end
 
 local function Resolve(opt)
@@ -562,6 +563,11 @@ function MK.Status(opt)
             icon = "current", tone = "warn", tip = tip }
     end
     if not m then
+        if src.localWhy == "realm_unavailable" then
+            return { state = "unavailable", text = "Realm unavailable", icon = "current", tone = "warn",
+                tip = { "The game has not identified this character's realm, so a local market cannot be selected safely.",
+                    "Any saved prices are kept. Wait for the realm to become available." } }
+        end
         tip[1] = src.open and "No prices are saved for this auction house yet." or "No auction house prices are saved for this realm yet."
         tip[2] = "Open the auction house and choose Scan prices."
         return { state = "none", text = "No prices yet", icon = "current", tone = "quiet", tip = tip }

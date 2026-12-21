@@ -98,9 +98,22 @@ function SC.AuctionOpen()
     return ok and shown == true
 end
 
+-- Forever can temporarily omit the realm after login. Keep the last realm
+-- actually reported for this exact player GUID in memory, so a transient
+-- omission cannot hide a valid local market. The auctioneer's faction remains
+-- independently resolved for every market; a missing or changed GUID cannot
+-- borrow another character's realm.
+local observedRealm, observedGUID
 function SC.Realm()
     local ok, name = pcall(GetRealmName)
-    return ok and Text(name, 60) or nil
+    local realm = ok and Text(name, 60) or nil
+    local identified, guid = pcall(W.Queue.CurrentGUID)
+    if not identified or not guid then return realm end
+    if guid ~= observedGUID then
+        observedGUID, observedRealm = guid, nil
+    end
+    if realm then observedRealm = realm end
+    return realm or observedRealm
 end
 
 -- The market of the auction house that is open: key, realm, side. The side is the auctioneer's faction as the game gives it
