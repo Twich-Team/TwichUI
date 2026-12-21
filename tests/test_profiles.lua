@@ -389,7 +389,8 @@ assert(same(nova.TwichUIDB.pins, before.pins), "pins are the same for every char
 local gone = copy(s4)
 gone.TwichUIDB.profileKeys["Rich - Forever"] = "Vanished"
 local g = Boot("Rich", gone)
-assert(g.TwichUI.Profiles.Current() == "Main" and heard(g, "\"Vanished\" no longer exists"), "falls back to the one for new characters, and says so once")
+assert(not g.TwichUI.Profiles.Available() and g.TwichUI.Profiles.Current()==nil, "a missing profile requires recovery, not a silent default selection")
+assert(g.TwichUIDB.profileKeys["Rich - Forever"]=="Vanished", "missing assignment evidence is retained")
 assert(g.TwichUI.Persist.Report().repairs["profile-selection-missing"] == 1 and g.TwichUI.Persist.Report().lost == 0)
 
 local late = Boot("Rich", copy(s4), function(cl)
@@ -397,14 +398,14 @@ local late = Boot("Rich", copy(s4), function(cl)
 end)
 assert(late.TwichUI.Profiles.Current() == "Rich only" and late.TwichUI.FoodDrink.Get("size") == 52, "named at login: switched then, with the rest told")
 
--- A session where the game gives no realm (WoW: Forever): the saved "Name - Realm" key is the one used, so the character keeps its
--- profile and settings instead of starting on the one for new characters; no new key is made for it.
+-- A realm-less name cannot prove which realm's character is present.
 local norealm = Boot("Rich", copy(s4), function(cl) cl.GetRealmName = function() return "" end end)
-assert(norealm.TwichUI.Profiles.Character() == "Rich - Forever", "no realm: the saved key is used")
-assert(norealm.TwichUI.Profiles.Current() == "Rich only" and norealm.TwichUI.FoodDrink.Get("size") == 52, "no realm: the character keeps its profile")
+assert(norealm.TwichUI.Profiles.Character()==nil and not norealm.TwichUI.Profiles.Available(), "no realm: defer instead of guessing from a name")
+assert(same(norealm.TwichUIDB.profileKeys,s4.TwichUIDB.profileKeys), "all existing choices are unchanged")
 assert(norealm.TwichUIDB.profileKeys["Rich"] == nil, "no realm: no stray key is made")
 local fresh = Boot("Zed", copy(s4), function(cl) cl.GetRealmName = function() return "" end end)
-assert(fresh.TwichUI.Profiles.Character() == "Zed" and fresh.TwichUI.Profiles.Current() == "Main", "no realm and nothing saved: the name alone, on the one for new characters")
+assert(fresh.TwichUI.Profiles.Character()==nil and not fresh.TwichUI.Profiles.Available(), "no bare-name default assignment is fabricated")
+assert(fresh.TwichUIDB.profileKeys.Zed==nil, "unknown identity adds no key")
 
 local future = Boot("Rich", { TwichUIDB = { schema = 99, modules = {} } })
 local fa, fwhy = future.TwichUI.Profiles.Available()
@@ -430,7 +431,7 @@ d.profileKeys[3] = "Main"
 d.profileKeys["Bad - Forever"] = {}
 local dm = Boot("Rich", damaged)
 local dd, rep = dm.TwichUIDB, dm.TwichUI.Persist.Report().repairs
-assert(dd.profiles.Broken == nil and rep["profile-dropped"] == 1, "a profile that isn't a table is dropped and counted")
+assert(dd.profiles.Broken == d.profiles.Broken and rep["profile-entry-preserved"], "unreadable profile evidence is retained and counted")
 assert(dd.profiles[7] and dd.profiles["  padded  "], "keys that aren't names are kept as they are")
 local listed = table.concat(dm.TwichUI.Profiles.List(), ",")
 assert(not listed:find("padded") and not listed:find("7"), "and never offered")
@@ -438,7 +439,7 @@ assert(dd.profiles.Odd.modules.arrival == nil and dd.profiles.Odd.modules.chroni
 assert(dd.profiles.Odd.ui.foodDrink == nil and dd.profiles.Odd.ui.arrivalHold == "short" and type(dd.profiles.Odd.gear) == "table")
 assert(dd.profiles["Rich only (2)"] and dd.profiles["Rich only (2)"].modules.chronicle == false and rep["profile-renamed"] == 1,
   "a stored copy named like the one in use is kept under a free name")
-assert(dd.profileState.newCharacters == "Rich only" and dd.profileKeys[3] == nil and dd.profileKeys["Bad - Forever"] == nil)
+assert(dd.profileState.newCharacters == "Nowhere" and dd.profileKeys[3] == "Main" and type(dd.profileKeys["Bad - Forever"])=="table", "unknown assignments are preserved instead of silently repaired")
 assert(dm.TwichUI.Profiles.Current() == "Rich only")
 dm.TwichUI.Profiles.Switch("Odd")
 assert(dm.TwichUIDB.modules.arrival == true and dm.TwichUI.Arrival and dm.TwichUIDB.ui.arrivalHold == "short", "a removed value takes its default when used")

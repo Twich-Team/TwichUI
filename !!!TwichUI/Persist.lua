@@ -47,6 +47,7 @@ local VALID_TRANSPORT = { DIRECT = true, PARTY = true, GUILD = true }
 -- A loss code means something the player stored was reset or set aside; only those earn the one notice.
 ---------------------------------------------------------------------------
 P.CODES = {
+    ["profile-entry-preserved"] = false, -- unreadable profile/index entries are retained for recovery
     ["defaults-added"] = false,          -- a setting that was missing got its default
     ["schema-invalid"] = false,          -- the stored schema number was unreadable; treated as unversioned
     ["legacy-key-removed"] = false,      -- a key an earlier build wrote and nothing reads any more
@@ -173,7 +174,8 @@ local function Release()
     end
 end
 P.Release = Release   -- tests; the game calls it at PLAYER_LOGOUT
-R:On("PLAYER_LOGOUT", Release)
+-- Core invokes Release after all TwichUI logout listeners, so a later listener
+-- cannot write runtime defaults through the preserved original.
 
 -- If the saved file holds a stand-in from a session that ended without the swap back, return the original.
 function P.Recover(name)
@@ -269,14 +271,14 @@ end
 -- Runs steps from+1 .. target on a working copy. Returns true, work, repairs  |  false, step, reason.
 -- The live table is not touched.
 function P.Migrate(db, steps, from, target)
-    local work, owned, repairs = {}, {}, {}
-    for k, v in pairs(db) do work[k] = v end
+    -- Upgrades are infrequent: isolate the entire source so even a step which
+    -- forgets ctx.own cannot partially change the player's only saved copy.
+    local work, repairs = DeepCopy(db), {}
     local ctx = {}
     function ctx.own(key)
         local cur = work[key]
         if type(cur) ~= "table" then return nil end
-        if not owned[key] then work[key] = DeepCopy(cur); owned[key] = true end
-        return work[key]
+        return cur
     end
     function ctx.repair(code, n) repairs[code] = (repairs[code] or 0) + (n or 1) end
     for n = from + 1, target do
@@ -485,7 +487,7 @@ local function NormalizeProfiles(db, fresh)
         state.live = live
     end
 
-    -- Stored profiles. One that isn't a table can't be used and is dropped. A key that isn't a usable name (a
+    -- Unreadable entries remain recovery evidence. A key that isn't a usable name (a
     -- number, a text with spaces around it) is kept as it is but never offered.
     local drop, clash = {}, nil
     for name, data in pairs(profiles) do
@@ -497,8 +499,7 @@ local function NormalizeProfiles(db, fresh)
         end
     end
     for _, name in ipairs(drop) do
-        profiles[name] = nil
-        P.Repair("profile-dropped")
+        P.Repair("profile-entry-preserved")
     end
     -- A stored copy under the name of the one in use (a hand-edited file): both are kept, the stored one
     -- under a free name.
@@ -513,14 +514,14 @@ local function NormalizeProfiles(db, fresh)
         end
         profiles[live] = nil
         local name = P.FreeProfileName(live, Taken)
-        if name then profiles[name] = clash end
+        if name then profiles[name] = clash else profiles[live]=clash end
         P.Repair("profile-renamed")
     end
 
     local nc = state.newCharacters
     if not (type(nc) == "string" and (nc == live or (type(profiles[nc]) == "table" and P.ProfileName(nc) == nc))) then
         if not fresh then P.Repair("profile-state-repaired") end
-        state.newCharacters = live
+        if nc==nil then state.newCharacters=live end
     end
 
     -- A character's choice is a name; one naming a profile that is gone is kept here and settled when that
@@ -530,8 +531,7 @@ local function NormalizeProfiles(db, fresh)
         if type(k) ~= "string" or type(v) ~= "string" then bad[#bad + 1] = k end
     end
     for _, k in ipairs(bad) do
-        keys[k] = nil
-        P.Repair("list-entry-dropped")
+        P.Repair("profile-entry-preserved")
     end
 end
 
@@ -590,6 +590,15 @@ function P.LoadMain()
     P.EnsureRoot("TwichUIShareDB")
     local db = P.EnsureRoot("TwichUIDB")
 
+    -- A queued restore must never replace a newer, unsupported installation
+    -- before the normal schema hold has had a chance to protect it.
+    if ValidSchemaNumber(db.schema) and db.schema>P.SCHEMA then
+        main.stored,main.outcome=db.schema,"future"
+        local standIn={};P.Normalize(standIn);standIn.schema=P.SCHEMA
+        P.Hold("TwichUIDB",db,standIn);P.Repair("future-schema")
+        return
+    end
+
     -- A backup's TwichUI settings (or their Undo) queued last session go in first, so the upgrade and checks
     -- below run on them exactly as on any saved file (setup/Restore.lua).
     if R.Restore and R.Restore.ApplyOwnAtLoad then
@@ -634,13 +643,14 @@ function P.LoadMain()
             for code, n in pairs(b) do P.Repair(code, n) end
             main.outcome = "migrated"
         else
-            -- Nothing was changed. The session runs on what is stored (every reader tolerates the old layout)
-            -- and the upgrade is tried again next time.
+            -- Keep the exact failed input away from runtime initializers.
             main.outcome = "failed"
             main.failedStep = a
             P.Repair("migration-failed")
             if R.Diag then R.Diag.Error("saved data upgrade", ("step %s: %s"):format(tostring(a), tostring(b))) end
-            P.Normalize(db)
+            local standIn=P.DeepCopy(db)
+            P.Normalize(standIn)
+            P.Hold("TwichUIDB",db,standIn)
             return
         end
     else

@@ -26,6 +26,7 @@ libs\LibDeflate\LibDeflate.lua
 Core.lua
 auction\Build.lua
 Persist.lua
+ProfileRecovery.lua
 Profiles.lua
 Switches.lua
 # Quiet screen: a session-only switch that keeps cards, reminders, glows and the like off the screen (docs/quiet-screen.md); the data bar menu turns it on and off
