@@ -14,6 +14,7 @@ Constructors receive `(context,parent,...)`. Sizes use logical units. Consumers 
 | --- | --- |
 | Frame, Text, Fill, Art | Context-owned frame/region construction and typography binding. |
 | EditorGlyph, PaintEditorGlyph | V2.5 playback and inheritance glyphs selected from the canonical registry by nearest nominal physical size, with POT padding cropped and UV reset on rebind. Existing controls own interaction, text and hit bounds. |
+| StatusIcon | `C.StatusIcon(ctx,parent,state,size)` returns a pixel-aligned artwork region. `SetStatus(state)` changes shape and semantic tint. States: `success` (check), `failure` (X), `pending` (clock), `unknown` (question), `warning` (triangle). Default size 18 logical pixels. Pair with meaningful text or a tooltip. Domain controllers determine actual status. |
 | Material, Border, Panel, Floating | Approved material/framing, quiet nested overlays and shared placement. |
 | Button | Label, width, primary/secondary/destructive/nav/dropdown variant, click and optional height. SetLabel, SetIcon, SetSelected, SetFocused. |
 | BindInputFocus, InputDetails | Baked v1.4 three-slice input surfaces: disabled > invalid > focused > hover > normal. Native caret/blur/disable/hide hooks, fixed hit bounds and read-only surface diagnostics. Shared factory and existing-frame adapter; action-control focus remains separate. |

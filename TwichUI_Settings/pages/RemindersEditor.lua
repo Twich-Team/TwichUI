@@ -33,9 +33,13 @@ function Ed.Thumb(tex, d, size)
         tex:SetTexCoord(l, r, t, b)
         tex:SetSize(size * math.min(1, aspect), size / math.max(1, aspect))
     elseif (mode == "icon" or mode == "iconText") and d.iconSource == "item" then
-        local icon = d.item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(d.item)
-        tex:SetTexture(icon or QUESTION)
-        tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local icon = d.item and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(d.item)
+        if icon and not (issecretvalue and issecretvalue(icon)) then
+            tex:SetTexture(icon)
+            tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        elseif not (R.Artwork and R.Artwork.Draw(tex, { kind = "art", id = "reminder-breastplate" }, size)) then
+            R.Icons.Apply(tex, "reminders", size)
+        end
     else
         R.Icons.Apply(tex, (mode == "icon" or mode == "iconText") and d.icon or "reminders", size)
     end

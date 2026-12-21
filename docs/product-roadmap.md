@@ -10,6 +10,10 @@ The permanent developer Lab now supports owner-started native walkthroughs, full
 
 The transitional Settings shell, explicit custom palettes/fonts, native Blizzard tooltips, protected controls and specialized Chronicle/Fishing/gameplay artwork are deliberate exceptions. The initial Auction House table capture reliability issue remains an investigation for actual AH validation, not grounds for another component rewrite. Unrelated action bars, unit frames, Auraweave, Timeflow and Echoes of Faith remain outside V2.4. These entries document scope; they do not authorize new implementation.
 
+### December 21, 2026 — V2.5 Settings Center checkpoint
+
+The owner approved the profile-recovery functionality and V2.4 visual foundation. V2.5 now uses the clean-sheet Settings Center and the Experience Reset Foresight workspace. The final targeted Foresight refinement establishes the component and interaction standard for subsequent current-feature workspaces. See the [current development handoff](settings-center-handoff.md), [coverage matrix](settings-experience-coverage.md) and [Foresight record](foresight-gate1.md). Preserve the approved profile baseline and legacy fallback while completing remaining configuration parity. Native window movement, final visual checks, physical 1080p and actual gameplay boundaries are tracked separately. The later Road to V3 sequence remains unchanged.
+
 ### Proposed sequence after V2.4
 
 The December 20 qualification note above records that checkpoint. Preserve the subsequent profile and recovery work through Settings Center integration. The sequence below depends on verified Forever capabilities and owner review. It does not establish release dates.

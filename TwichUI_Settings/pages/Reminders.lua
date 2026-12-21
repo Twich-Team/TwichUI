@@ -735,11 +735,11 @@ local function Count()
 end
 
 K.Page({
-    key = "reminders", icon = "reminders", name = "Reminders", order = 22, group = "everyday",
+    key = "reminders", icon = "reminders", name = "Foresight", order = 22, group = "everyday",
     description = "Create and manage reminders that appear when your conditions are met.", compact = true, materialHeader = true,
-    keywords = "reminder reminders shield equip equipment gear off hand offhand main hand weapon two-handed fishing pole item missing artwork icon picture words text alert notice condition conditions rule rules when combat dead ghost alive mounted mount resting rested inn city dungeon raid instance preview test simulate simulation position move character class ammo ammunition arrows bullets quiver ranged bow gun crossbow hunter out of ammo no ammo wrong ammo talent talents specialization spec tree weapon oil wizard oil mana oil sharpening stone weightstone poison enchant enchantment imbue temporary well fed food buff eat sound sounds alert audio play",
+    keywords = "foresight reminder reminders shield equip equipment gear off hand offhand main hand weapon two-handed fishing pole item missing artwork icon picture words text alert notice condition conditions rule rules when combat dead ghost alive mounted mount resting rested inn city dungeon raid instance preview test simulate simulation position move character class ammo ammunition arrows bullets quiver ranged bow gun crossbow hunter out of ammo no ammo wrong ammo talent talents specialization spec tree weapon oil wizard oil mana oil sharpening stone weightstone poison enchant enchantment imbue temporary well fed food buff eat sound sounds alert audio play",
     overview = {
-        label = "Reminders", tip = "Artwork, an icon or words on screen while conditions you choose are true, such as a missing shield.",
+        label = "Foresight", tip = "Artwork, an icon or words on screen while conditions you choose are true, such as a missing shield.",
         when = function() return R.Reminders ~= nil end,
         status = function()
             if not R:Enabled("reminders") then return K.OnOff(false) end

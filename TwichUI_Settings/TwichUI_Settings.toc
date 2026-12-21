@@ -104,3 +104,23 @@ Home.lua
 QuickAccess.lua
 ProfileRecoveryGuide.lua
 Window.lua
+
+# New Settings Center representative presentation
+center\Components.lua
+center\Workspace.lua
+center\RuleEditors.lua
+center\CollectionEditors.lua
+center\Home.lua
+center\Healer.lua
+center\Food.lua
+center\Adventure.lua
+center\Appearance.lua
+center\Profiles.lua
+center\InterfaceCombat.lua
+center\AdventureEconomy.lua
+center\QualityRules.lua
+center\ForesightConditions.lua
+center\ForesightAppearance.lua
+center\Foresight.lua
+center\System.lua
+center\Shell.lua

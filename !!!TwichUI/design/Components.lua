@@ -82,6 +82,29 @@ function C.Text(ctx, parent, role, label, color)
     return fs
 end
 
+-- Semantic artwork for evaluation, readiness and validation. Pair with a
+-- concise label or tooltip; the shape and color both communicate the state.
+local statusColors={success="success",failure="error",pending="warning",unknown="supportText",warning="warning"}
+function C.StatusIcon(ctx,parent,state,size)
+    local icon=parent:CreateTexture(nil,"OVERLAY")
+    size=size or 18
+    local function Paint()
+        SetArt(ctx,icon,"Controls/status_"..state)
+        icon:SetVertexColor(ctx:Color(statusColors[state]))
+        local snapped=D.SnapLength(size,D.PixelsPerUnit(parent))
+        icon:SetSize(snapped,snapped)
+        if icon.SetTexelSnappingBias then icon:SetTexelSnappingBias(0) end
+        if icon.SetSnapToPixelGrid then icon:SetSnapToPixelGrid(true) end
+    end
+    state=statusColors[state] and state or "unknown"
+    function icon:SetStatus(nextState)
+        state=statusColors[nextState] and nextState or "unknown"
+        Paint()
+    end
+    ctx:Bind(parent,Paint)
+    return icon
+end
+
 function C.TextWidth(fs)
     local ok, width = pcall(fs.GetUnboundedStringWidth, fs)
     if not ok or type(width) ~= "number" then width = fs:GetStringWidth() end
@@ -704,7 +727,7 @@ function C.Input(ctx, parent, width, value, change, validate)
     b:SetAutoFocus(false); b:SetTextInsets(10, validate and 22 or 10, 0, 0); b:SetMaxLetters(160)
     b:SetJustifyH("LEFT")
     local skin = C.Slice(ctx, b, "Controls/text_field", G.controlHeight)
-    local invalid = C.Text(ctx, b, "controlLabel", "!", "error")
+    local invalid = C.StatusIcon(ctx,b,"warning",16)
     invalid:SetPoint("RIGHT", -4, 0); invalid:Hide();b.designInvalid=invalid
     ctx:Bind(b, function() ctx:Font(b, "body") end)
     local refresh=C.BindInputFocus(ctx,b,skin)
@@ -942,25 +965,40 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
         texture:SetTexture(entry.icon); texture:SetShown(entry.icon ~= nil)
         texture:SetAlpha(entry.disabled and .55 or 1)
     end
-    local b = C.Button(ctx, parent, tostring(value), width, "dropdown", function(button) button:OpenMenu() end, config.height)
+    local overflow = context and config.overflow == true
+    local function Open(button) button:OpenMenu() end
+    local b
+    if overflow then
+        b = C.IconButton(ctx, parent, config.height or G.compactControlHeight, "overflow", config.label or "Actions", Open)
+        b:SetWidth(width)
+    else
+        b = C.Button(ctx, parent, tostring(value), width, "dropdown", Open, config.height)
+        b.text:SetJustifyH("LEFT"); b.text:ClearAllPoints()
+        b.text:SetPoint("LEFT", hasIcon and G.iconLarge + 10 or 10, 0); b.text:SetPoint("RIGHT", -28, 0)
+        local chevron = C.Art(ctx, b, "Controls/dropdown_chevron", "OVERLAY")
+        chevron:SetSize(16, 12); chevron:SetPoint("RIGHT", -8, 0)
+    end
     local anchor = config.anchor or b
-    b.text:SetJustifyH("LEFT"); b.text:ClearAllPoints()
-    b.text:SetPoint("LEFT", hasIcon and G.iconLarge + 10 or 10, 0); b.text:SetPoint("RIGHT", -28, 0)
-    local chevron = C.Art(ctx, b, "Controls/dropdown_chevron", "OVERLAY")
-    chevron:SetSize(16, 12); chevron:SetPoint("RIGHT", -8, 0)
     local buttonIcon
-    if hasIcon then
+    if hasIcon and not overflow then
         buttonIcon = b:CreateTexture(nil, "ARTWORK")
         buttonIcon:SetPoint("CENTER", b, "LEFT", 21, 0)
     end
     local function ShowValue(v)
         selected = v
-        if context then b:SetLabel(config.label or "Actions"); return end
+        if context then b:SetLabel(overflow and "" or (config.label or "Actions")); return end
         if config.multiple then
             local labels={}
             for _,entry in ipairs(entries) do if type(v)=="table" and v[EntryValue(entry)] then labels[#labels+1]=entry.label end end
             b:SetLabel(#labels>0 and table.concat(labels,", ") or (config.emptyLabel or "None selected"))
             if buttonIcon then buttonIcon:Hide() end
+            return
+        end
+        if v == nil and config.emptyLabel then
+            if buttonIcon then buttonIcon:Hide() end
+            b.labelColor = { ctx:Color("supportText") }
+            b:SetLabel(config.emptyLabel)
+            b.text:SetTextColor(ctx:Color(b:IsEnabled() and "supportText" or "disabledForeground"))
             return
         end
         for _, entry in ipairs(entries) do

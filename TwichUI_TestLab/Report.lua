@@ -16,8 +16,9 @@ TL.Report = RP
 
 RP.SCHEMA = 1
 RP.MAX_DETAIL = 240
--- The full Settings catalog can include 70 independently diagnosed poses.
-RP.MAX_BYTES = 128000
+-- A catalog can contain up to 99 independently diagnosed native poses.
+-- Keep the limit synchronized with the external evidence reader.
+RP.MAX_BYTES = 512000
 
 local WORD = { pass = "PASS", fail = "FAIL", error = "ERROR", skipped = "SKIP", timeout = "TIMEOUT", stopped = "STOP", pending = "PENDING", running = "RUNNING" }
 
@@ -106,7 +107,16 @@ function RP.Build(sum)
     for _, r in ipairs(sum.results) do
         for _, f in ipairs(r.facts or {}) do facts[#facts + 1] = f[1] .. "=" .. f[2] end
     end
-    table.sort(facts)
+    table.sort(facts, function(a, b)
+        -- Run identity, capture pairing and error diagnostics must survive even
+        -- if a future unusually large catalog reaches the report limit.
+        local function Priority(fact)
+            return fact:match("^p%d+%.") and 2 or 1
+        end
+        local ap, bp = Priority(a), Priority(b)
+        if ap ~= bp then return ap < bp end
+        return a < b
+    end)
     lines[#lines + 1] = "facts: " .. (#facts > 0 and table.concat(facts, " ") or "none")
     -- benchmarks (M7): their own section with its own schema line; the lines above are unchanged, so a report without benchmarks is as before
     local items = {}

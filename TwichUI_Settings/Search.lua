@@ -154,6 +154,11 @@ function Search.Build()
                 end
             end
         end
+        if page.key=="reminders" then
+            for _,field in ipairs({{"name","Reminder name"},{"text","Reminder text"},{"artwork","Reminder artwork"},{"font","Reminder font"},{"textColor","Reminder text color"},{"sound","Reminder sound"},{"scope","Reminder scope"},{"placement","Reminder placement"}}) do
+                Add({kind="setting",page=page.key,destination="foresight:"..field[1],label=field[2],context="Foresight"..Search.SEP.."Appearance",aliases="reminders foresight "..field[1],words="reminders appearance",desc="Edit the selected reminder's "..field[1].."."})
+            end
+        end
     end
     if pt then Perf.Stop(pt) end
     return index
@@ -207,7 +212,9 @@ function Search.Run(query)
     local results = {}
     for _, e in ipairs(Search.Build()) do
         local score
-        if e.labelLow == low then score = 120
+        if (e.destination and e.destination:lower()==low) or (e.row and (e.row.id:lower()==low or ("twichui_"..e.row.id:lower())==low)) then score=130
+        elseif e.kind=="page" and e.page=="reminders" and low=="reminders" then score=120
+        elseif e.labelLow == low then score = 120
         elseif e.labelLow:sub(1, #low) == low then score = 100
         elseif AllIn(words, e.labelLow) then score = 85
         elseif AllIn(words, e.aliasLow) then score = 70

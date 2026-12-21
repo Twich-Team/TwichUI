@@ -260,6 +260,11 @@ end
 ---------------------------------------------------------------------------
 function UI.Open(id)
     if not R:OpenSettings("reminders") then return end
+    local center=R.SettingsCenter
+    if id and center and center.IsShown() and center.Selected()=="reminders" then
+        local workspace=center.Workspace()
+        if workspace and workspace.SelectReminder then workspace:SelectReminder(id);return end
+    end
     local page = R.RemindersPage
     if id and page and page.Select and RM.Get(id) then
         local ok, err = pcall(page.Select, id)

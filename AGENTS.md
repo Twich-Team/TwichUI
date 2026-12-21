@@ -40,3 +40,5 @@ For an **explicitly owner-authorized autonomous batch only**, use
 not standing permission to implement or merge.
 
 Development follows [protected main and short-lived PR branches](docs/git-workflow.md). Workshop and release/v1.3 are preserved historical branches, not new work targets.
+
+For V2.5 Settings Center work, read the [current development handoff](docs/settings-center-handoff.md) for the latest feature scope, shared component patterns, reference boards and remaining acceptance checks.

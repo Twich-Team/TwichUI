@@ -377,6 +377,12 @@ end
 
 -- A reminder changed in the settings (or a profile change, id nil).
 RM.Subscribe(function(id, what)
+    if id and what == "foresight" then
+        local view = RM.Get(id)
+        if view then D.Update(view) end
+        CT.Refresh()
+        return
+    end
     if id and what == "sound" then return end   -- read when it next appears; nothing is drawn or decided again
     if id and what == "glow" then                -- only the glow is drawn again; nothing is decided again
         UpdateBuffVisual(RM.Get(id), rt[id])

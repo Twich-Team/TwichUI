@@ -186,7 +186,7 @@ def package(wow, output, scale=100):
     surface = facts.get("capture.surface", [""])[0]
     phase = facts.get("capture.phase", ["candidate"])[0]
     prefix = f"TwichUI-v2.4-{surface}-{phase}" if surface in ("auction", "reminders", "migration") and phase in ("baseline", "candidate", "live", "pointer-guided") else "Design-Studio"
-    if facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"]):
+    if facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"]):
         prefix = f"TwichUI-v2.5-{facts['capture.selection'][0]}"
     name = f"{prefix}-native-review-{datetime.fromtimestamp(first):%Y%m%d-%H%M%S}-{digest}{suffix}.zip"
     output.mkdir(parents=True, exist_ok=True)

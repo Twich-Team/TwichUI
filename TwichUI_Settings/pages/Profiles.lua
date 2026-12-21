@@ -131,9 +131,46 @@ local NOT_AFFECTED = "Map pins, the Journey Chronicle, backups, stat weights and
 local workspace
 local function DisplayName(value, kind)
     if R.SettingsUI and R.SettingsUI.ReviewLabel then value=R.SettingsUI.ReviewLabel(kind or "profile",value) end
+    if kind=="character" then value=PF().CharacterDisplayName(value) end
     return tostring(value or ""):gsub("[%c]", "?"):gsub("|", "||")
 end
 local function PrivateReview() return R.SettingsUI and R.SettingsUI.ReviewPrivacy and R.SettingsUI.ReviewPrivacy() end
+
+-- Shared guarded actions, independent of either Settings renderer.
+local Actions = {}
+R.SettingsProfileActions = Actions
+function Actions.Rename(old, changed)
+    if not old or not Ready(false) then return end
+    local P = PF()
+    AskName(("New name for profile %s:"):format(Quote(old)), old, "Rename", function(text)
+        local ok, code, info = P.Rename(old, text)
+        Report(ok, code, ok and nil or info, old, ok and info and info.name)
+        if ok and changed then changed(info.name) end
+    end)
+end
+
+function Actions.Restore(id)
+    local P = PF()
+    if not id or not Ready(true) then return end
+    local snap = R.ProfileRecovery and R.ProfileRecovery.Snapshot(id)
+    if not snap then R.Print("%s", P.Explain("not-found")); return end
+    local suggestion = R.Persist.FreeProfileName(snap.name .. " recovered", function(name)
+        for _, existing in ipairs(P.List()) do if existing:lower() == name:lower() then return true end end
+        return false
+    end) or ""
+    AskName("Name for the restored profile (the original profiles are kept):", suggestion, "Review", function(name)
+        local ok, token, summary = P.PreviewSnapshot(id, name)
+        if not ok then Report(false, token); return end
+        local diff = summary.changes
+        local review = ("Restore the snapshot as a new profile %s and switch this character to it?\n\n" ..
+            "Changes compared with your current profile\nFeature switches: %d\nInterface and feature choices: %d\nGear preferences: %d\n\n" ..
+            "Your current profile and all other profiles are kept."):format(Quote(DisplayName(summary.profile)),
+            diff.modules, diff.ui, diff.gear)
+        Confirm(review, "Restore as new", function()
+            Report(P.ConfirmRecovery(token))
+        end, function() P.CancelRecovery(token) end)
+    end)
+end
 
 local function BuildWorkspace()
     if workspace then return workspace end
@@ -169,13 +206,9 @@ local function BuildWorkspace()
         end)
     end)
     local rename = C.Button(ctx, inspector, "Rename selected", 142, "secondary", function()
-        if not selected or not Ready(false) then return end
-        local old = selected
-        AskName(("New name for profile %s:"):format(Quote(old)), old, "Rename", function(text)
-            local ok, code, info = P.Rename(old, text)
-            if ok then selected = info.name end
-            Report(ok, code, ok and nil or info, old, ok and info and info.name)
-            if host.Refresh then host.Refresh() end
+        R.SettingsProfileActions.Rename(selected, function(name)
+            selected = name
+            if host.Refresh then host:Refresh() end
         end)
     end)
     host.useProfile, host.details, host.renameProfile = use, details, rename
@@ -220,26 +253,7 @@ local function BuildWorkspace()
     local backupTitle = C.Text(ctx, host, "sectionTitle", "Recovery snapshots")
     backupTitle:SetPoint("TOPLEFT", profiles, "BOTTOMLEFT", 0, -10)
     local restore = C.Button(ctx, host, "Review restore…", 155, "secondary", function()
-        if not snapshotID or not Ready(true) then return end
-        local id = snapshotID
-        local snap = R.ProfileRecovery and R.ProfileRecovery.Snapshot(id)
-        if not snap then R.Print("%s", P.Explain("not-found")); return end
-        local suggestion = R.Persist.FreeProfileName(snap.name .. " recovered", function(name)
-            for _, existing in ipairs(P.List()) do if existing:lower() == name:lower() then return true end end
-            return false
-        end) or ""
-        AskName("Name for the restored profile (the original profiles are kept):", suggestion, "Review", function(name)
-            local ok, token, summary = P.PreviewSnapshot(id, name)
-            if not ok then Report(false, token); return end
-            local diff = summary.changes
-            local review = ("Restore the snapshot as a new profile %s and switch this character to it?\n\n" ..
-                "Changes compared with your current profile\nFeature switches: %d\nInterface and feature choices: %d\nGear preferences: %d\n\n" ..
-                "Your current profile and all other profiles are kept."):format(Quote(DisplayName(summary.profile)),
-                diff.modules, diff.ui, diff.gear)
-            Confirm(review, "Restore as new", function()
-                Report(P.ConfirmRecovery(token))
-            end, function() P.CancelRecovery(token) end)
-        end)
+        R.SettingsProfileActions.Restore(snapshotID)
     end)
     restore:SetPoint("TOPRIGHT", host, "TOPRIGHT", -6, -28 - profiles:GetHeight() - 8)
     host.restoreSnapshot = restore
@@ -386,7 +400,7 @@ K.Page({
                 return "No other character has chosen this profile, so its changes affect this character only. Other characters can choose it from their own options."
             end
             local shown = {}
-            for i = 1, math.min(#others, 10) do shown[i] = others[i] end
+            for i = 1, math.min(#others, 10) do shown[i] = DisplayName(others[i],"character") end
             local more = #others > 10 and ("\nand %d more"):format(#others - 10) or ""
             return "Changes to this profile also affect other characters using it. Duplicate it for an independent configuration.\n\nAlso used by:\n"
                 .. table.concat(shown, "\n") .. more

@@ -1,0 +1,347 @@
+-- Settings Center presentation primitives. SettingsKit remains the data authority.
+local R = TwichUI
+local K, C, Q = R.SettingsKit, R.DesignComponents, R.QuietForged
+local S = { pages = {}, categories = K.GROUPS, ReviewProtocol = 6 }
+R.SettingsCenter = S
+local U = {}
+S.Components = U
+
+function S.Register(key, build)
+    assert(not S.pages[key], key)
+    S.pages[key] = build
+end
+
+local function Owner(parent)
+    while parent and not parent.centerWorkspace do parent = parent:GetParent() end
+    return parent
+end
+local function Context(parent)
+    local w = Owner(parent)
+    return w and w.ctx or Q.Context(parent)
+end
+function U.Place(frame, parent, x, y, width, height)
+    frame:ClearAllPoints(); frame:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    if width then frame:SetWidth(width) end
+    if height then frame:SetHeight(height) end
+    return frame
+end
+local roles = { title = "windowTitle", heading = "sectionTitle", muted = "supporting", caption = "supporting", bodySmall = "supporting" }
+function U.Text(parent, text, role, x, y, width)
+    role = roles[role] or role or "body"
+    local fs = C.Text(Context(parent), parent, role, text, role == "supporting" and "supportText" or nil)
+    U.Place(fs, parent, x, y, width); fs:SetWordWrap(true); fs:SetJustifyV("TOP")
+    return fs
+end
+function U.Panel(parent, x, y, width, height, material)
+    local p = C.Panel(Context(parent), parent, false, material or "charcoal_panel", "panel")
+    return U.Place(p, parent, x, y, width, height)
+end
+-- A single native gradient over an illustration; retain the art and let the
+-- theme supply the dark tone behind text. Reuse for cards and preview banners.
+function U.IllustratedShade(parent,x,y,width,height,direction,alpha,reverse)
+    local ctx=Context(parent)
+    local shade=parent:CreateTexture(nil,"ARTWORK",nil,1)
+    shade:SetColorTexture(1,1,1,1)
+    U.Place(shade,parent,x,y,width,height)
+    ctx:Bind(parent,function()
+        local r,g,b=ctx:Color("windowBackground")
+        local dark,clear=CreateColor(r,g,b,alpha or .88),CreateColor(r,g,b,0)
+        shade:SetGradient(direction or "HORIZONTAL",reverse and clear or dark,reverse and dark or clear)
+    end)
+    return shade
+end
+function U.Button(parent, text, x, y, width, callback, variant, height)
+    local b = C.Button(Context(parent), parent, text, width, variant or "secondary", callback, height or 32)
+    return U.Place(b, parent, x, y)
+end
+function U.Icon(parent, key, x, y, size)
+    local art = parent:CreateTexture(nil, "ARTWORK")
+    R.Icons.Apply(art, key, size); U.Place(art, parent, x, y, size, size)
+    return art
+end
+function U.Section(parent, label, x, y, width)
+    local fs = C.Text(Context(parent), parent, "sectionTitle", label, "accentText")
+    U.Place(fs, parent, x, y, width)
+    return fs
+end
+function U.OnRefresh(parent, fn)
+    local w = assert(Owner(parent), "Settings Center workspace required")
+    w.refreshers[#w.refreshers+1] = fn
+end
+function U.Go(page, row) return S.Open(page, row) end
+function U.Legacy(page, row) return R:OpenLegacySettings(page, row) end
+
+-- Flat, illustrated collection choices use row interaction state. Unlike a
+-- floating menu they need only a restrained one-pixel material edge.
+function U.QuietCard(parent,x,y,width,height,click)
+    local ctx=Context(parent)
+    local card=C.Frame(ctx,"Button",parent)
+    U.Place(card,parent,x or 0,y or 0,width,height)
+    local border=C.Fill(ctx,card,"separator")
+    border:SetDrawLayer("BACKGROUND",-4)
+    local interior=C.Fill(ctx,card,"panelBackground",.35)
+    interior:SetDrawLayer("BACKGROUND",-3)
+    interior:ClearAllPoints();interior:SetPoint("TOPLEFT",1,-1);interior:SetPoint("BOTTOMRIGHT",-1,1)
+    card.visualState=C.RowState(ctx,card,{})
+    local chosen=false
+    local function PaintEdge()
+        border:SetColorTexture(ctx:Color(chosen and "frameAccent" or "separator"))
+        border:SetAlpha(chosen and .9 or .55)
+    end
+    function card:SetSelected(on)
+        chosen=on==true;self.visualState:SetSelected(chosen);PaintEdge()
+    end
+    ctx:Bind(card,PaintEdge)
+    function card:SetFocused(on) self.visualState:SetFocused(on) end
+    if click then card:SetScript("OnClick",function(self) if self:IsEnabled() then if R.UIFeedback then R.UIFeedback.Play("select") end;click(self) end end) end
+    return card
+end
+
+-- A card uses the canonical contained floating rim and material. Artwork is
+-- placed inside its silhouette and selection uses the authored focus slices.
+function U.Card(parent,x,y,width,height,click,selectedFn)
+    local ctx=Context(parent)
+    local card=C.Frame(ctx,"Button",parent)
+    U.Place(card,parent,x,y,width,height)
+    C.Floating(ctx,parent,card)
+    local selection=C.Art(ctx,card,"Controls/nav_selected_center","BACKGROUND",2)
+    selection:SetPoint("TOPLEFT",4,-4); selection:SetPoint("BOTTOMRIGHT",-4,4); selection:SetTexCoord(0,1,.15,.85); selection:SetAlpha(.75); selection:Hide()
+    local mark=C.Art(ctx,card,"Controls/checkmark","OVERLAY",2)
+    mark:SetPoint("TOPRIGHT",-9,-9); mark:SetSize(20,20); mark:Hide()
+    local wash=C.Art(ctx,card,"Gameplay/highlight_mask","OVERLAY",1)
+    wash:SetPoint("TOPLEFT",4,-4); wash:SetPoint("BOTTOMRIGHT",-4,4); wash:SetAlpha(0)
+    local fade=ctx:Fader(card,function(value) wash:SetAlpha(value*.15) end,0)
+    local chosen,focused=false,false
+    local function Paint()
+        local r,g,b=.94,.89,.80
+        if chosen or focused then r,g,b=ctx:Color("focus"); r,g,b=.45+.55*r,.45+.55*g,.45+.55*b end
+        for _,piece in ipairs(card.surfaceBorder) do piece.art:SetVertexColor(r,g,b) end
+        selection:SetShown(chosen); mark:SetVertexColor(ctx:Color("accentText")); mark:SetShown(chosen)
+    end
+    function card:SetSelected(on) chosen=on==true; Paint() end
+    function card:SetFocused(on) focused=on==true; Paint() end
+    ctx:Bind(card,Paint)
+    card:SetScript("OnEnter",function() if card:IsEnabled() then ctx:Motion(fade,1,"hover") end end)
+    card:SetScript("OnLeave",function() ctx:Motion(fade,0,"hover") end)
+    card:SetScript("OnMouseDown",function() if card:IsEnabled() then fade:Set(.45) end end)
+    card:SetScript("OnMouseUp",function() if card:IsEnabled() then fade:Set(card:IsMouseOver() and 1 or 0) end end)
+    card:SetScript("OnClick",function(self)
+        if self:IsEnabled() and click then if R.UIFeedback then R.UIFeedback.Play("select") end; click(self) end
+    end)
+    card:HookScript("OnHide",function() fade:Set(0) end)
+    if selectedFn then
+        U.OnRefresh(parent,function() card:SetSelected(selectedFn()) end)
+        card:SetSelected(selectedFn())
+    end
+    return card
+end
+
+function U.Tile(parent, x, y, width, height, title, description, icon, callback, selectedFn)
+    local b=U.Card(parent,x,y,width,height,callback,selectedFn)
+    if icon then U.Icon(b,icon,14,math.max(8,(height-48)/2),48) end
+    local left=icon and 76 or 14
+    U.Text(b,title,height>=100 and "sectionTitle" or "controlLabel",left,12,width-left-(selectedFn and 34 or 14))
+    if description and description~="" then U.Text(b,description,"supporting",left,height>=100 and 43 or 34,width-left-14) end
+    return b
+end
+
+-- Selected gameplay samples use the same authored focus art as shared
+-- controls, with a small semantic check so the selected part reads at scale.
+function U.PreviewCue(frame,ctx)
+    local focus=C.FocusOutline(ctx,frame,"Controls/button_neutral")
+    local mark=C.Art(ctx,frame,"Controls/checkmark","OVERLAY",3)
+    mark:SetPoint("TOPRIGHT",4,4); mark:SetSize(16,16); mark:SetVertexColor(ctx:Color("accentText")); mark:Hide()
+    return function(selected)
+        focus(selected==true); mark:SetShown(selected==true)
+    end
+end
+
+-- Small isolated render surfaces reused by discovery cards and contextual search.
+-- Their samples never read or update gameplay counters, secure buttons or profiles.
+function U.FeaturePreview(parent,pageKey,width,height)
+    local old=parent.centerPreview
+    if old then old:Hide() end
+    parent.centerPreviews=parent.centerPreviews or {}
+    if not pageKey then return false end
+    local box=parent.centerPreviews[pageKey]
+    if box==false then return false end
+    if not box then
+        box=CreateFrame("Frame",nil,parent); box:SetAllPoints(parent); box:EnableMouse(false)
+        if pageKey=="healerWatch" and R.HealerDisplay and R.HealerWatcher then
+            local preview=R.HealerDisplay.NewSurface(box); preview:SetPoint("CENTER")
+            function box:Paint(w,h)
+                local cfg={}; for key,value in pairs(R.HealerWatcher.Config()) do cfg[key]=value end
+                R.HealerDisplay.DrawSurface(preview,R.HealerWatcher.ScenarioView("normal"),cfg,w-16,h-12)
+            end
+        elseif pageKey=="food" and R.FoodDrink then
+            local F=R.FoodDrink
+            local group=CreateFrame("Frame",nil,box); group:SetPoint("CENTER")
+            local food=F.DrawSample(group,nil,[[Interface\Icons\INV_Misc_Food_11]],12)
+            local drink=F.DrawSample(group,nil,[[Interface\Icons\INV_Drink_18]],8)
+            function box:Paint(w,h)
+                F.DrawSample(group,food,[[Interface\Icons\INV_Misc_Food_11]],12)
+                F.DrawSample(group,drink,[[Interface\Icons\INV_Drink_18]],8)
+                local gap=F.Get("spacing"); local vertical=F.Get("layout")=="vertical"
+                local fw,fh=F.FootprintFor(2,F.Get("size"),gap,vertical)
+                group:SetSize(fw,fh); group:SetScale(math.min(1.6,(w-16)/fw,(h-12)/fh))
+                food:ClearAllPoints(); food:SetPoint("TOPLEFT",group,"TOPLEFT")
+                drink:ClearAllPoints()
+                if vertical then drink:SetPoint("TOPLEFT",food,"BOTTOMLEFT",0,-gap) else drink:SetPoint("TOPLEFT",food,"TOPRIGHT",gap,0) end
+            end
+        elseif (pageKey=="adventure" or pageKey=="adventureTracker" or pageKey=="adventureTrackerLook") and R.Adventure and R.Adventure.TrackerLayout then
+            local L=R.Adventure.TrackerLayout
+            local view=L.View(box,nil); view:SetPoint("CENTER")
+            function box:Paint(w,h)
+                local fw,fh=view:Paint(L.Get("floating"),L.Preview("During run"),w-24)
+                view:SetScale(math.min(1,(w-16)/math.max(1,fw),(h-12)/math.max(1,fh)))
+            end
+        elseif pageKey=="globalAppearance" then
+            local ctx=Context(parent)
+            local sample=C.Panel(ctx,box,true); U.Place(sample,box,12,10,width-24,height-20)
+            U.Text(sample,"Interface sample","sectionTitle",13,9,width-50)
+            local button=C.Button(ctx,sample,"Selected option",width-50,"nav",nil,32); U.Place(button,sample,13,41); button:SetSelected(true); button:EnableMouse(false)
+            function box:Paint() ctx:Refresh(sample) end
+        else
+            box:Hide(); parent.centerPreviews[pageKey]=false; return false
+        end
+        parent.centerPreviews[pageKey]=box
+    end
+    parent.centerPreview=box; box:Show(); box:Paint(width,height)
+    return true
+end
+
+local function RGBA(hex)
+    hex = tostring(hex or "FFFFFFFF"):gsub("^#", "")
+    if #hex == 6 then hex = "FF" .. hex end
+    if #hex ~= 8 or not hex:match("^%x+$") then hex = "FFFFFFFF" end
+    return tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255, tonumber(hex:sub(7,8),16)/255, tonumber(hex:sub(1,2),16)/255
+end
+local function Hex(r,g,b,a)
+    return ("%02x%02x%02x%02x"):format(math.floor((a or 1)*255+.5),math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5))
+end
+local function ButtonLabel(row)
+    local text = row.data.buttonText
+    return type(text) == "function" and text() or text or row:GetName()
+end
+
+-- Convert real registry choices into the canonical visual browser while
+-- keeping serialized values and feature-specific providers authoritative.
+function U.MediaForRow(row)
+    if row.kind~="dropdown" or not row.choices then return end
+    local id=row.id:lower(); local mediaKind,role
+    if id:find("bordertexture",1,true) or id:match("bordertype$") then mediaKind,role="texture","border"
+    elseif id:find("bgtexture",1,true) or id:find("backgroundtexture",1,true) then mediaKind,role="texture","background"
+    elseif id:find("texture",1,true) then mediaKind,role="texture","fill"
+    elseif id:match("font$") or id:match("fontname$") then mediaKind="font"
+    elseif id:find("sound",1,true) then mediaKind="sound" end
+    if not mediaKind then return end
+    local function Entries()
+        local out,valid={},0
+        for _,choice in ipairs(row.choices()) do
+            local value=choice.value
+            if type(value)~="string" then return {},0 end
+            local path,status,category,previewBorder
+            if mediaKind=="font" then path,status=R.MenuStyle.Fonts.Resolve(value,STANDARD_TEXT_FONT); category="Available"
+            elseif mediaKind=="sound" then path=R:ResolveSound(value); category="Sounds"; status=(path or value=="None") and "ok" or "missing"
+            elseif role=="border" then
+                path,status=R.MenuStyle.Resolve("border",value); category="Borders"; previewBorder=true
+                local F=R.FrameLook
+                if F and (value==F.BORDER or value==F.CRAFTED_BORDER or value==F.QUIET_BORDER) then status="ok";path=nil end
+            elseif role=="background" then
+                path,status=R.MenuStyle.Resolve("background",value); category="Materials"
+            else
+                path,status=R.MenuStyle.StatusBars.Resolve(value); category="Status fills"
+                if status=="missing" then path,status=R.MenuStyle.Resolve("background",value); category="Materials" end
+            end
+            if status~="missing" then valid=valid+1 else path=nil end
+            out[#out+1]={id=value,name=choice.label,path=path,category=category,previewBorder=previewBorder,missing=status=="missing"}
+        end
+        return out,valid
+    end
+    local entries,valid=Entries()
+    if #entries==0 or (valid==0 and role~="border") then return end
+    return {kind=mediaKind,options={onlyEntries=true,entries=Entries,default=row:GetSetting():GetDefaultValue()}}
+end
+
+-- A field binds an explicitly chosen setting/action, independent of legacy page layout.
+function U.Field(parent, rowId, x, y, width, options)
+    options = options or {}
+    local row = K.rowsById[rowId]
+    if not row then return nil, 0 end
+    local w, ctx = Owner(parent), Context(parent)
+    local f = C.Frame(ctx, "Frame", parent)
+    local height = options.height or (options.stacked and 64 or 36)
+    U.Place(f, parent, x, y, width, height)
+    local setting, kind = row:GetSetting(), row.kind
+    local value = setting and setting:GetValue()
+    local wideControl=kind=="dropdown" or kind=="swatch" or kind=="button" or kind=="link" or kind=="slider"
+    local cw=options.controlWidth or (options.stacked and width or math.floor(width*(wideControl and .56 or .43)))
+    if kind=="swatch" and not options.stacked then cw=options.controlWidth or math.min(width*.66,math.max(cw,180)) end
+    local labelWidth=options.labelWidth or (options.stacked and width or (kind=="checkbox" and width-56 or width-cw-12))
+    local label = U.Text(f, options.label or row:GetName(), "body", 0, options.stacked and 0 or 5, labelWidth)
+    label:SetMaxLines(options.stacked and 1 or 2)
+    local cx = options.stacked and 0 or width-cw
+    local cy = options.stacked and 24 or 2
+    local painting, control
+    local function Change(nextValue)
+        if painting or S.reviewPrivacy or not row:Enabled() or not row:Shown() then return end
+        setting:SetValue(nextValue)
+        if options.onChange then options.onChange(nextValue) end
+    end
+    if kind == "checkbox" then
+        cw = 48; cx = width-cw
+        control = C.Check(ctx, f, "", value, Change, true, {compact=true, externalState=true}); control:SetSize(42,24)
+        cy = 6
+    elseif kind == "dropdown" then
+        local media=row.media
+        if not media then media=U.MediaForRow(row) end
+        if media and C.MediaSelector then
+            local config = {}; for k,v in pairs(media.options or {}) do config[k]=v end
+            control = C.MediaSelector(ctx, f, cw, media.kind, value, Change, config)
+        else
+            control = C.Dropdown(ctx, f, cw, row.choices, value, Change, {maxRows=7, searchable=true})
+        end
+    elseif kind == "slider" then
+        local spec = row.options
+        if cw>=214 then control=C.NumericSlider(ctx,f,cw,spec.min,spec.max,spec.step,value or spec.min,Change)
+        else control=C.Stepper(ctx,f,cw,spec.min,spec.max,spec.step,value or spec.min,Change) end
+    elseif kind == "swatch" then
+        control = C.ColorPicker(ctx, f, cw, {value={RGBA(value)}, alpha=options.alpha, preview=options.previewColor, commit=function(r,g,b,a) Change(Hex(r,g,b,a)) end})
+    elseif kind == "button" or kind == "link" then
+        control = C.Button(ctx, f, ButtonLabel(row), cw, row.reset and "destructive" or "secondary", function()
+            if not S.reviewPrivacy and row:Enabled() and row:Shown() and row.click then row.click() end
+        end)
+    elseif kind == "status" then
+        control = U.Text(f, "", "body", cx, 8, cw); control:SetJustifyH("RIGHT")
+    else
+        f:Hide(); return nil, 0
+    end
+    if kind ~= "status" then U.Place(control, f, cx, cy) end
+    f.control = control; w.focus[rowId] = f; w.focus[row.id]=f
+    w.focusCandidates=w.focusCandidates or {}
+    w.focusCandidates[rowId]=w.focusCandidates[rowId] or {}
+    table.insert(w.focusCandidates[rowId],f)
+    if row.id~=rowId then w.focusCandidates[row.id]=w.focusCandidates[row.id] or {}; table.insert(w.focusCandidates[row.id],f) end
+    local function Paint()
+        painting = true
+        local enabled = row:Enabled() and row:Shown()
+        if setting then
+            local v = setting:GetValue()
+            if kind == "swatch" then
+                if f.lastColor ~= v then f.lastColor = v; control:SetValue(RGBA(v)) end
+            elseif kind == "dropdown" then
+                if f.lastValue ~= v then f.lastValue=v; control:SetValue(v) end
+            elseif kind == "slider" then control:SetValue(v or row.options.min)
+            else control:SetValue(v) end
+        elseif kind == "status" then control:SetText(row.value and tostring(row.value() or "") or "")
+        elseif kind == "button" or kind == "link" then control:SetLabel(ButtonLabel(row)) end
+        if control.SetEnabled then control:SetEnabled(enabled) end
+        label:SetAlpha(enabled and 1 or .55)
+        painting = false
+    end
+    if kind ~= "status" and C.Tooltip then
+        C.Tooltip(ctx, control, {title=options.label or row:GetName(), text=function() return row:DisabledReason() or row:GetTooltip() end})
+    end
+    U.OnRefresh(parent, Paint); Paint()
+    return f,height
+end

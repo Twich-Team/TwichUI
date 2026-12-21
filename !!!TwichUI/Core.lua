@@ -448,6 +448,7 @@ end
 COMMANDS = {
     { name = "help", usage = "help", desc = "this list", fn = ShowHelp },
     { name = "options", usage = "options", desc = "open TwichUI settings", fn = function() R:OpenSettings() end },
+    { name = "legacysettings", usage = "legacysettings", desc = "open the previous settings window", fn = function() R:OpenLegacySettings() end },
     { name = "share", usage = "share [test|status]", desc = "share setup window; test sends to yourself", fn = function(arg)
         R.ShareCommand(arg)
     end },

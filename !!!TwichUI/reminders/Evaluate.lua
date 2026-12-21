@@ -270,11 +270,10 @@ function E.ScopeSentence(view, me)
         local mine = false
         for _, c in ipairs(s.characters) do if c == me then mine = true end end
         if n == 0 then who = "No character chosen yet"
-        elseif n == 1 and mine then who = "This character only"
-        elseif n == 1 then who = "Only " .. s.characters[1]
+        elseif n == 1 then who = "Only " .. R.Profiles.CharacterDisplayName(s.characters[1])
         else who = ("%d chosen characters%s"):format(n, mine and ", this one included" or "") end
     else
-        who = "Every character using this profile"
+        who = "Every character"
     end
     if s.class then who = who .. (", %s only"):format(R.Reminders.ClassName(s.class)) end
     return who

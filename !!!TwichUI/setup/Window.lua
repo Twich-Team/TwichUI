@@ -1037,7 +1037,7 @@ function W:ShowAddonList(sourceKey)
     end
     for i = #ap.items + 1, #ap.rows do ap.rows[i]:Hide() end
     ap.content:SetHeight(math.max(1, #ap.items * ROW_H))
-    ap.title:SetText(("%s's addons"):format(pack.sourceName or "Shared"))
+    ap.title:SetText(("%s's addons"):format(pack.sourceName and SH.Short(pack.sourceName) or "Shared"))
     ap.sub:SetText(missing > 0
         and ("%d recommended, %s%d to install|r. Install them in the CurseForge app, then restart the game."):format(#ap.items, RED, missing)
         or ("%d recommended, %sall installed|r."):format(#ap.items, GREEN))
@@ -1126,7 +1126,7 @@ end
 local function EuiBody(plan)
     if not plan.ok then return RED .. (plan.why or "Nothing to import.") .. "|r" end
     local lines = {
-        ("%sFrom|r  %s's profile \"%s\""):format(Head(), plan.from, plan.sourceName),
+        ("%sFrom|r  %s's profile \"%s\""):format(Head(), SH.Short(plan.from), plan.sourceName),
         ("%sCreates|r  a new profile named \"%s\". Your existing profiles are not changed, replaced or renamed."):format(Head(), plan.dest),
         ("%sIncluded|r  %s"):format(Head(), EuiModules(plan)),
         ("%sLeft out|r  %s"):format(Head(), plan.excluded),
@@ -1155,7 +1155,7 @@ local function BuildEuiImport()
         local plan, pack = ip.plan, ST.SourcePack(ip.sourceKey)
         if not (plan and plan.ok and pack) or not NoCombat() then return end
         local text = ("Import %s's profile \"%s\" as a new EllesmereUI profile named \"%s\" and switch to it?\n\n\"%s\" and your other profiles stay as they are. Your UI reloads."):format(
-            plan.from, plan.sourceName, plan.dest, plan.active or "?")
+            SH.Short(plan.from), plan.sourceName, plan.dest, plan.active or "?")
         Confirm("TWICHUI_EUI_IMPORT", text, function()
             local ok, report = ES.Apply(pack, plan.from, plan.dest)
             if not ok then
@@ -1846,7 +1846,7 @@ local function PreviewText(r)
     local lines = {
         ("%s%s|r"):format(Head(), p.name),
         ("Saved %s%s  ·  %d addons (%d settings tables)%s  ·  about %s"):format(When(p.created),
-            p.sourceName and (" by " .. p.sourceName) or "", r.addons, r.count, r.own and " and TwichUI's settings" or "", ST.FormatSize(r.bytes)),
+            p.sourceName and (" by " .. SH.Short(p.sourceName)) or "", r.addons, r.count, r.own and " and TwichUI's settings" or "", ST.FormatSize(r.bytes)),
     }
     if r.addonVersion and r.addonVersion ~= "?" then lines[#lines + 1] = "Made with TwichUI " .. r.addonVersion end
     if r.own then
@@ -2225,7 +2225,7 @@ local function RefreshBackups()
         local r = RestoreRow(i)
         r.label:SetText(point.name)
         r.fullName = point.name
-        r.detail:SetText(("%s  ·  %s  ·  %s  ·  %s"):format(When(point.created), point.sourceName or "?",
+        r.detail:SetText(("%s  ·  %s  ·  %s  ·  %s"):format(When(point.created), SH.Short(point.sourceName),
             R.Restore.Contents(point), ST.FormatSize(R.Restore.Size(point))))
         r.go.point, r.del.point, r.export.point = point, point, point
         r:Show()

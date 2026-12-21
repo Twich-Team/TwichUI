@@ -348,7 +348,8 @@ function C.Tab(ctx,parent,label,width,click,height)
 end
 local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, tabs)
     config = config or {}; entries = Entries(entries)
-    local f = C.Frame(ctx, "Frame", parent); f:SetSize(width, G.controlHeight)
+    local height = config.height or G.controlHeight
+    local f = C.Frame(ctx, "Frame", parent); f:SetSize(width, height)
     local selected, buttons, focusIndex = {}, {}, nil
     for _, v in ipairs(config.multi and type(value) == "table" and value or {value}) do selected[v] = true end
     local function Value()
@@ -380,24 +381,29 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
         selected[v]=not config.multi or not was; Paint(); if changed then changed(Value()) end
     end
     for i, entry in ipairs(entries) do
-        local b = C.Frame(ctx, "Button", f); b:SetHeight(G.controlHeight); b:SetEnabled(not entry.disabled)
-        b.label=C.Text(ctx,b,"controlLabel",entry.label);b.label:SetPoint("LEFT",entry.icon and 30 or 6,0);b.label:SetPoint("RIGHT",-6,0);b.label:SetJustifyH("CENTER");b.label:SetWordWrap(false)
+        local b = C.Frame(ctx, "Button", f); b:SetHeight(height); b:SetEnabled(not entry.disabled)
+        b.label=C.Text(ctx,b,"controlLabel",entry.label);b.label:SetPoint("LEFT",entry.icon and 30 or 6,0);b.label:SetPoint("RIGHT",-6,0);b.label:SetJustifyH("CENTER");b.label:SetJustifyV("MIDDLE");b.label:SetWordWrap(false)
         C.BindChoiceButton(ctx,b,b.label,{tabs=tabs})
         if entry.icon then b.icon=Art(ctx, b, entry.icon, 22, entry.illustrated); b.icon:SetPoint("LEFT", 6, 0) end
         b:SetScript("OnClick", function()
             if not b:IsEnabled() then return end
             Focus(i); Choose(i)
         end)
-        C.Tooltip(ctx, b, {title = entry.label, width = 200})
+        C.Tooltip(ctx, b, {title = entry.label, text = entry.tooltip, width = 200})
         buttons[i] = b
     end
-    local surface = C.Slice(ctx, f, "Controls/button_neutral", G.controlHeight); surface:Tint(.92)
+    local surface = C.Slice(ctx, f, "Controls/button_neutral", height); surface:Tint(.92)
     local function Layout()
         local w = f:GetWidth() / math.max(1, #buttons)
-        local rows = math.max(1, math.ceil(#buttons / math.max(1, math.floor(f:GetWidth() / 85))))
+        local minimum = config.minSegmentWidth or 0
+        for i, b in ipairs(buttons) do
+            minimum = math.max(minimum, C.TextWidth(b.label) + (entries[i].icon and 36 or 12))
+        end
+        local rows = math.max(1, math.ceil(#buttons / math.max(1, math.floor(f:GetWidth() / math.max(1, minimum)))))
         local columns = math.max(1, math.ceil(#buttons / rows)); w = f:GetWidth() / columns
-        for i, b in ipairs(buttons) do b:ClearAllPoints(); b:SetPoint("TOPLEFT", ((i - 1) % columns) * w, -math.floor((i - 1) / columns) * G.controlHeight); b:SetWidth(w) end
-        f:SetHeight(rows * G.controlHeight); surface:SetShown(rows == 1)
+        for i, b in ipairs(buttons) do b:ClearAllPoints(); b:SetPoint("TOPLEFT", ((i - 1) % columns) * w, -math.floor((i - 1) / columns) * height); b:SetWidth(w) end
+        if f:GetHeight() ~= rows * height then f:SetHeight(rows * height) end
+        surface:SetShown(rows == 1)
     end
     function f:SetValue(v) selected = {}; for _, x in ipairs(config.multi and type(v) == "table" and v or {v}) do selected[x] = true end; Paint() end
     function f:GetValue() return Value() end
@@ -418,7 +424,7 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
         end
     end)
     f:HookScript("OnHide",function() Focus(nil) end)
-    f.buttons = buttons; f:HookScript("OnSizeChanged", Layout); ctx:Bind(f, Paint); Layout(); return f
+    f.buttons = buttons; f:HookScript("OnSizeChanged", Layout); ctx:Bind(f, function() Paint(); Layout() end); Layout(); return f
 end
 
 function C.Tabs(ctx, parent, width, entries, value, changed, config) return ChoiceStrip(ctx, parent, width, entries, value, changed, config, true) end
@@ -520,6 +526,12 @@ function C.NumericSlider(ctx, parent, width, lo, hi, step, value, commit, previe
     function f:ReviewAccept(n) Commit(n or now) end
     function f:ReviewCancel() Cancel() end
     function f:ReviewDetails() return { value = now, committed = committed, minimum = lo, maximum = hi, unit = unit or "", dragging = dragging, fieldText=field:GetText(), fieldWidth=field:GetWidth(), thumbState=slider:ReviewDetails().thumbState } end
+    function f:SetEnabled(enabled)
+        slider:SetEnabled(enabled)
+        if field.SetEnabled then field:SetEnabled(enabled) elseif enabled and field.Enable then field:Enable() elseif not enabled and field.Disable then field:Disable() end
+        if not enabled then field:ClearFocus() end
+        self:SetAlpha(enabled and 1 or .55)
+    end
     f.slider, f.field = slider, field; return f
 end
 
@@ -527,9 +539,10 @@ function C.Stepper(ctx, parent, width, lo, hi, step, value, changed)
     local f = C.Frame(ctx, "Frame", parent); f:SetSize(width, G.controlHeight)
     local now = Snap(lo, hi, step, value)
     local field, minus, plus
+    local enabled=true
     local function Set(n, notify)
         n = Snap(lo, hi, step, n); local different = n ~= now; now = n
-        if field then field:SetNumber(n) end; if minus then minus:SetEnabled(n > lo) end; if plus then plus:SetEnabled(n < hi) end
+        if field then field:SetNumber(n) end; if minus then minus:SetEnabled(enabled and n > lo) end; if plus then plus:SetEnabled(enabled and n < hi) end
         if notify and different and changed then changed(n) end; return n
     end
     minus = C.Button(ctx, f, "-", 32, "secondary", function() Set(now - step, true) end); minus:SetPoint("LEFT")
@@ -539,6 +552,12 @@ function C.Stepper(ctx, parent, width, lo, hi, step, value, changed)
     function f:SetValue(n, notify) return Set(n, notify) end
     function f:GetValue() return now end
     function f:ReviewDetails() return { value=now, minimum=lo, maximum=hi, canDecrease=minus:IsEnabled(), canIncrease=plus:IsEnabled() } end
+    function f:SetEnabled(on)
+        enabled=on==true
+        if field.SetEnabled then field:SetEnabled(enabled) elseif enabled and field.Enable then field:Enable() elseif not enabled and field.Disable then field:Disable() end
+        if not enabled then field:ClearFocus() end
+        self:SetAlpha(enabled and 1 or .55); Set(now,false)
+    end
     f.field = field; Set(now, false); return f
 end
 
@@ -687,6 +706,31 @@ function C.IconButton(ctx, parent, size, icon, tooltip, click)
         t = Art(ctx,b,path,math.max(12,size-12),true); t:SetPoint("CENTER")
     end
     if tooltip then C.Tooltip(ctx, b, {title=tooltip,width=200}) end
+    return b
+end
+
+-- Compact, borderless action for adding a node to a collection or rule tree.
+function C.InsertionButton(ctx, parent, width, label, click)
+    local b = C.Frame(ctx, "Button", parent)
+    b:SetSize(width, G.compactControlHeight)
+    local hover = C.Fill(ctx, b, "hoverBackground", .55)
+    hover:Hide()
+    local plus = C.Text(ctx, b, "controlLabel", "+", "accentText")
+    plus:SetPoint("LEFT", 8, 0)
+    local text = C.Text(ctx, b, "controlLabel", label, "accentText")
+    text:SetPoint("LEFT", 26, 0); text:SetPoint("RIGHT", -6, 0)
+    text:SetWordWrap(false)
+    function b:SetLabel(value) text:SetText(value) end
+    function b:PreferredWidth() return C.TextWidth(text) + 38 end
+    b:SetScript("OnEnter", function() if b:IsEnabled() then hover:Show() end end)
+    b:SetScript("OnLeave", function() hover:Hide() end)
+    b:SetScript("OnHide", function() hover:Hide() end)
+    b:SetScript("OnClick", function(self)
+        if self:IsEnabled() and click then
+            if R.UIFeedback then R.UIFeedback.Play("select") end
+            click(self)
+        end
+    end)
     return b
 end
 

@@ -1429,7 +1429,9 @@ function Dz.Build(parent, env)
         K.Put(tp, self, x, y)
         local h = 10
         if sc.who == "characters" then
-            local names = #sc.characters > 0 and table.concat(sc.characters, ", ") or "No character added yet."
+            local labels={}
+            for i,identity in ipairs(sc.characters) do labels[i]=R.Profiles.CharacterDisplayName(identity) end
+            local names = #labels > 0 and table.concat(labels, ", ") or "No character added yet."
             h = h + K.Text(tp.names, names, #sc.characters == 0 and "warn" or nil, 10, h, tp) + 6
             local mine = false
             for _, c in ipairs(sc.characters) do if c == me then mine = true end end

@@ -1,0 +1,469 @@
+-- Independent Settings Center shell. The prior renderer is available via explicit fallback.
+local R = TwichUI
+local S, K, C, Q = R.SettingsCenter, R.SettingsKit, R.DesignComponents, R.QuietForged
+local U, Search = S.Components, R.SettingsSearch
+local win, ctx, viewport, content, search, overlay, resultScroll, resultContent, detail, footer
+local views, nav, results, resultRows, selected = {}, {}, {}, {}, 1
+local current, currentKey
+local ownTitle={overview=true,explore=true,whatsNew=true,profiles=true,sharing=true,reminders=true,ammoCustom=true}
+local function HasHeader(key) return K.pages[key] and not ownTitle[key] end
+local headerOffset = 0
+local pageTitle, pageIcon, pageDescription, pageHeader
+local settingQuery=false
+local refreshTimer
+local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedFrame, clearFocus, backDestination
+local WIDTH, HEIGHT, SIDEBAR = 1460, 880, 214
+local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 754
+local side,sideRule,layoutButton,layoutRule,layoutHint,alertChild,doneButton,foresightFooter
+local function IsForesight(key) return key=="reminders" or key=="ammoCustom" end
+local SEARCH_WIDTH, SEARCH_HEIGHT, RESULT_WIDTH = 900, 594, 532
+local SEARCH_ROW = 52
+local function GroupLabel(key)
+    for _,group in ipairs(S.categories) do if group.key==key then return group.label end end
+    return "Home"
+end
+local function IconPath(id, size) return id and R.Icons.Path(id, size) end
+
+function S.CanOpen(key)
+    return key == nil or key=="foresight" or S.pages[key] ~= nil
+end
+function S.Frame() return win end
+function S.IsShown() return win ~= nil and win:IsShown() end
+function S.Selected() return currentKey end
+function S.Workspace() return current end
+
+local function Group(key)
+    if key == "overview" or key == "explore" or key == "whatsNew" then return "home" end
+    local page = K.pages[key]
+    return page and page.group or (key and key:match("^category:(.+)$"))
+end
+local function RouteLabel(key)
+    if key=="overview" then return "Home" elseif key=="explore" then return "Explore" elseif key=="whatsNew" then return "What's New" end
+    local page=key and K.pages[key]
+    return page and page.name or GroupLabel(Group(key))
+end
+local function BackRoute(key, prior)
+    if key=="overview" then return nil end
+    if key=="sharing" then return "profiles" end
+    local page=K.pages[key]
+    if page and page.parent and S.pages[page.parent] then return page.parent end
+    if key=="explore" or key=="whatsNew" or key:match("^category:") or key=="profiles" then return "overview" end
+    if prior=="explore" or prior=="category:"..tostring(Group(key)) then return prior end
+    if Group(key)=="home" then return "overview" end
+    return "category:"..tostring(Group(key))
+end
+local function NavPaint()
+    local group = Group(currentKey)
+    local compact=IsForesight(currentKey)
+    local sw=compact and FORESIGHT_SIDE or SIDEBAR
+    U.Place(side,win,8,68,sw-8,HEIGHT-116)
+    U.Place(sideRule,win,sw,68,1,HEIGHT-118)
+    local y=9
+    for _,category in ipairs(S.categories) do
+        local button=nav[category.key]
+        if button then
+            U.Place(button,side,10,y,sw-28)
+            button:SetLabel(category.key=="alerts" and "Alerts" or (category.key=="economy" and "Inventory" or category.label))
+            y=y+44
+            if category.key=="alerts" then
+                alertChild:SetShown(group=="alerts")
+                if group=="alerts" then U.Place(alertChild,side,22,y,sw-40);y=y+38 end
+            end
+        end
+    end
+    alertChild:SetSelected(compact)
+    U.Place(layoutRule,side,12,HEIGHT-195,sw-32,1)
+    U.Place(layoutButton,side,12,HEIGHT-181,sw-32,38)
+    U.Place(layoutHint,side,16,HEIGHT-139,sw-40)
+    layoutHint:Hide()
+    for key, button in pairs(nav) do
+        button:SetSelected(group == key and key~="alerts")
+        if button.release then
+            button.release:SetShown(not not (R.SettingsDiscovery and R.SettingsDiscovery.GroupBadge(key)))
+        end
+    end
+    if backButton then
+        backButton:SetShown(backDestination~=nil and not compact)
+        if backDestination then backButton:SetLabel("‹ "..RouteLabel(backDestination)) end
+        -- The back destination and the persistent feature title already
+        -- describe the hierarchy; avoid repeating the same parent or title.
+        contextText:SetText("")
+    end
+end
+local function DismissSearch()
+    if overlay then overlay:Hide() end
+    if search then search:ClearFocus() end
+end
+local function GoResult(index)
+    local hit = results[index]
+    if not hit then return end
+    local e = hit.entry
+    DismissSearch()
+    search:SetText("")
+    S.Open(e.page, e.destination or (e.row and e.row.id))
+end
+local function SelectResult(index, reveal)
+    selected=math.max(1,math.min(#results,index))
+    for i,row in ipairs(resultRows) do row:SetSelected(i==selected and results[i]~=nil) end
+    local hit=results[selected]; local e=hit and hit.entry
+    detail.title:SetText(e and e.label or "No matching settings")
+    detail.path:SetText(e and (e.breadcrumb or "") or "")
+    detail.desc:SetText(e and (e.desc or e.tip or "") or "Try a feature name or setting.")
+    detail.action:SetEnabled(e~=nil)
+    local root=e and K.Root(e.page)
+    local pageKey=root and root.key or e and e.page
+    local hasPreview=U.FeaturePreview(detail.preview,pageKey,detail.preview:GetWidth(),detail.preview:GetHeight())
+    detail.icon:SetShown(e~=nil and not hasPreview)
+    detail.preview:SetShown(e~=nil)
+    if e then
+        R.Icons.Apply(detail.icon,e.icon or "workspaceSystem",72)
+        if S.CanOpen(e.page) then
+            detail.action:SetLabel((e.row or e.destination) and "Open setting" or "Open workspace")
+            detail.status:SetText((e.row or e.destination) and "Open the setting in its feature workspace." or "Open the feature's configuration.")
+        else
+            detail.action:SetLabel("Open previous settings")
+            detail.status:SetText("This feature is available in the previous settings window.")
+        end
+    else detail.status:SetText("") end
+    if reveal and resultRows[selected] then
+        local y=resultRows[selected].offset or 0
+        local pos=resultScroll:GetVerticalScroll()
+        if y<pos then resultScroll:SetVerticalScroll(y)
+        elseif y+SEARCH_ROW>pos+resultScroll:GetHeight() then resultScroll:SetVerticalScroll(math.max(0,y+SEARCH_ROW-resultScroll:GetHeight())) end
+    end
+end
+local function DrawSearch(query)
+    if not win:IsShown() then return end
+    if query:gsub("%s", "") == "" then overlay:Hide(); return end
+    local hits = Search.Run(query)
+    results={}
+    local y, last, n = 0, nil, 0
+    local groups=Search.Groups(hits,true)
+    local order={Features=1,Settings=2,Related=3}
+    table.sort(groups,function(a,b) return order[a.name]<order[b.name] end)
+    for _, group in ipairs(groups) do
+        for _, hit in ipairs(group.results) do
+            n=n+1; results[n]=hit
+            local row=resultRows[n]
+            if not row then
+                row=C.Button(ctx,resultContent,"",resultContent:GetWidth(),"nav",function() GoResult(row.index) end,SEARCH_ROW)
+                row.text:Hide(); row.title=C.Text(ctx,row,"controlLabel"); row.title:SetPoint("TOPLEFT",46,-6); row.title:SetWidth(RESULT_WIDTH-58); row.title:SetWordWrap(false)
+                row.path=C.Text(ctx,row,"supporting","","supportText"); row.path:SetPoint("TOPLEFT",46,-28); row.path:SetWidth(RESULT_WIDTH-58); row.path:SetWordWrap(false)
+                row.icon=U.Icon(row,"workspaceSystem",8,9,34)
+                row.group=C.Text(ctx,resultContent,"sectionTitle","","accentText")
+                resultRows[n]=row
+            end
+            if last~=group.name then
+                row.group:SetText(group.name); U.Place(row.group,resultContent,4,y,resultContent:GetWidth()-8); row.group:Show(); y=y+34
+            else row.group:Hide() end
+            last=group.name
+            row.index=n; row.offset=y; U.Place(row,resultContent,0,y,resultContent:GetWidth(),SEARCH_ROW)
+            row.title:SetText(Search.Highlight(hit.entry.label,query)); row.path:SetText(hit.entry.breadcrumb or hit.entry.context or "")
+            R.Icons.Apply(row.icon,hit.entry.icon or "workspaceSystem",34); row:Show(); y=y+SEARCH_ROW+4
+        end
+    end
+    for i=n+1,#resultRows do resultRows[i]:Hide(); resultRows[i].group:Hide() end
+    resultContent:SetHeight(math.max(1,y)); resultScroll:SetVerticalScroll(0); resultScroll:RequestLayout()
+    overlay.heading:SetText("Search  ·  "..query)
+    overlay:Show(); SelectResult(1)
+end
+function S.Search(query)
+    if not S.IsShown() then S.Open("overview") end
+    -- Programmatic EditBox events can be deferred by the native client.
+    -- Populate the index synchronously before selecting an exact hit.
+    settingQuery=true; search:SetText(query); settingQuery=false
+    DrawSearch(query)
+    if not (InCombatLockdown and InCombatLockdown()) then search:SetFocus() end
+end
+
+local function BuildSearch()
+    search=C.Input(ctx,win,350,"",function(text) if overlay and not settingQuery then DrawSearch(text) end end)
+    search:SetPoint("TOPRIGHT",-57,-17)
+    local placeholder=C.Text(ctx,search,"supporting","Search settings","supportText"); placeholder:SetPoint("LEFT",12,0)
+    search:HookScript("OnTextChanged",function(self) placeholder:SetShown(self:GetText()=="") end)
+    search:SetScript("OnEscapePressed",function() search:SetText(""); DismissSearch() end)
+    search:SetScript("OnEnterPressed",function() GoResult(selected) end)
+    search:SetScript("OnArrowPressed",function(_,key)
+        if overlay:IsShown() then SelectResult(selected+(key=="DOWN" and 1 or key=="UP" and -1 or 0),true) end
+    end)
+    overlay=C.Floating(ctx,win); overlay:SetSize(SEARCH_WIDTH,SEARCH_HEIGHT); overlay:SetPoint("TOPRIGHT",win,"TOPRIGHT",-56,-62)
+    overlay:SetFrameStrata("FULLSCREEN_DIALOG"); overlay:SetFrameLevel(win:GetFrameLevel()+40); overlay:EnableMouse(true); overlay:Hide()
+    ctx.popups[#ctx.popups+1]=overlay
+    overlay.heading=U.Text(overlay,"Search","sectionTitle",20,13,800)
+    local close=C.CloseButton(ctx,overlay,function() search:SetText(""); DismissSearch() end,29); close:SetPoint("TOPRIGHT",-12,-12)
+    local divider=C.Divider(ctx,overlay); divider:SetPoint("TOPLEFT",14,-50); divider:SetPoint("TOPRIGHT",-14,-50)
+    resultScroll,resultContent=C.Scroll(ctx,overlay); resultScroll:SetPoint("TOPLEFT",16,-62); resultScroll:SetSize(RESULT_WIDTH,SEARCH_HEIGHT-79); resultContent:SetWidth(RESULT_WIDTH)
+    local detailWidth=SEARCH_WIDTH-RESULT_WIDTH-54
+    detail=U.Panel(overlay,RESULT_WIDTH+40,62,detailWidth,SEARCH_HEIGHT-79,"worked_iron")
+    detail.title=U.Text(detail,"","sectionTitle",15,14,detailWidth-30); detail.title:SetMaxLines(2)
+    detail.path=U.Text(detail,"","supporting",15,65,detailWidth-30); detail.path:SetMaxLines(2)
+    detail.preview=U.Panel(detail,15,110,detailWidth-30,144,"charcoal_panel")
+    detail.icon=U.Icon(detail.preview,"workspaceSystem",(detailWidth-30-72)/2,36,72)
+    detail.desc=U.Text(detail,"","body",15,270,detailWidth-30); detail.desc:SetMaxLines(7)
+    detail.status=U.Text(detail,"","supporting",15,SEARCH_HEIGHT-186,detailWidth-30); detail.status:SetMaxLines(2)
+    detail.action=U.Button(detail,"Open setting",15,SEARCH_HEIGHT-128,detailWidth-30,function() GoResult(selected) end,"primary",36)
+end
+
+local function Build()
+    if win then return end
+    win=CreateFrame("Frame","TwichUISettingsCenterWindow",UIParent); win:SetSize(WIDTH,HEIGHT); win:SetPoint("CENTER"); win:SetFrameStrata("DIALOG"); win:SetClampedToScreen(true); win:EnableMouse(true); win:SetMovable(true); win:Hide()
+    ctx=Q.Context(win); Q.Window(win)
+    C.HeaderSurface(ctx,win,6,61,7)
+    local brand=win:CreateTexture(nil,"ARTWORK"); brand:SetTexture(R.ICON); U.Place(brand,win,19,10,46,46)
+    U.Text(win,"TwichUI","windowTitle",77,15,146)
+    U.Text(win,"Settings Center","navigation",235,21,176)
+    local grip=CreateFrame("Frame",nil,win); U.Place(grip,win,8,6,WIDTH-16,59)
+    -- The shell itself receives mouse input; the title hit region must be
+    -- above it. Raise only the actual header controls above this region.
+    grip:SetFrameLevel(win:GetFrameLevel()+5);grip:EnableMouse(true);grip:RegisterForDrag("LeftButton")
+    local moving,moveGeneration,startX,startY
+    local function StartMovement(_,button)
+        if moving or button and button~="LeftButton" then return end
+        moving=true;moveGeneration=R.Profiles.Generation();startX,startY=win:GetCenter();win:StartMoving()
+    end
+    grip:SetScript("OnMouseDown",StartMovement)
+    grip:SetScript("OnDragStart",StartMovement)
+    local function StopMovement()
+        if not moving then return end
+        moving=false;win:StopMovingOrSizing()
+        R.SettingsUI.ClampWindowPlace(win)
+        local x,y=win:GetCenter()
+        if not S.reviewPrivacy and moveGeneration==R.Profiles.Generation() and x and y and startX and startY
+            and (math.abs(x-startX)>1 or math.abs(y-startY)>1) then
+            R.SettingsUI.SaveWindowPlace(win,false,true)
+            S.lastTitleDrag={dx=x-startX,dy=y-startY}
+        end
+    end
+    grip:SetScript("OnDragStop",StopMovement)
+    grip:SetScript("OnMouseUp",StopMovement)
+    backButton=U.Button(win,"‹ Home",426,17,214,function() if backDestination then S.Open(backDestination) end end,"secondary",32)
+    contextText=U.Text(win,"","supporting",657,24,WIDTH-1085); contextText:SetMaxLines(1)
+    local close=C.CloseButton(ctx,win,S.Close,32); close:SetPoint("TOPRIGHT",-15,-16)
+    side=U.Panel(win,8,68,SIDEBAR-8,HEIGHT-116,"worked_iron")
+    sideRule=C.Divider(ctx,win); sideRule:SetWidth(1); sideRule:SetHeight(HEIGHT-118); sideRule:SetPoint("TOPLEFT",SIDEBAR,-68)
+    local y=15
+    for _,group in ipairs(S.categories) do
+        local key=group.key
+        local route=key=="home" and "overview" or key=="profiles" and "profiles" or key=="alerts" and "reminders" or "category:"..key
+        local button=C.Navigation(ctx,side,group.label,SIDEBAR-28,function() S.Open(route) end,{icon=IconPath(group.icon,32),height=40})
+        U.Place(button,side,10,y); nav[key]=button
+        button.release=C.Fill(ctx,button,"accentText",.9,"OVERLAY"); button.release:ClearAllPoints(); button.release:SetSize(5,5); button.release:SetPoint("TOPRIGHT",-6,-6); button.release:Hide()
+        y=y+53
+    end
+    alertChild=C.Navigation(ctx,side,"Foresight",SIDEBAR-40,function() S.Open("reminders") end,{height=34});alertChild:Hide()
+    layoutRule=C.Divider(ctx,side)
+    layoutButton=U.Button(side,"Unlock & Layout",12,y+28,SIDEBAR-32,function() K.OpenLayoutSetup() end,"primary",38)
+    layoutButton:SetIcon(IconPath("settingsLayout",32))
+    layoutHint=U.Text(side,"Arrange interface elements", "supporting",16,y+77,SIDEBAR-40)
+    viewport,content=C.Scroll(ctx,win); viewport:SetPoint("TOPLEFT",SIDEBAR+24,-84); viewport:SetSize(WIDTH-SIDEBAR-57,HEIGHT-136)
+    content:SetWidth(WIDTH-SIDEBAR-57)
+    pageHeader=C.Frame(ctx,"Frame",win); U.Place(pageHeader,win,SIDEBAR+24,84,WIDTH-SIDEBAR-57,65)
+    pageIcon=U.Icon(pageHeader,"workspaceSystem",0,0,47)
+    pageTitle=U.Text(pageHeader,"","windowTitle",60,0,WIDTH-SIDEBAR-120)
+    pageDescription=U.Text(pageHeader,"","supporting",60,36,WIDTH-SIDEBAR-120); pageDescription:SetMaxLines(1)
+    local pageRule=C.Divider(ctx,pageHeader); U.Place(pageRule,pageHeader,0,59,WIDTH-SIDEBAR-57,1)
+    pageHeader:Hide()
+    local bottom=C.Divider(ctx,win); bottom:SetPoint("BOTTOMLEFT",10,45); bottom:SetPoint("BOTTOMRIGHT",-10,45)
+    footer=C.Text(ctx,win,"supporting","Changes are saved as you configure.","supportText"); footer:SetPoint("BOTTOMLEFT",18,16); footer:SetWidth(WIDTH-550); footer:SetMaxLines(1)
+    fallbackButton=U.Button(win,"Open in previous settings",WIDTH-506,HEIGHT-38,230,function() if fallbackRow then U.Legacy(currentKey,fallbackRow) end end,"secondary",30); fallbackButton:Hide()
+    doneButton=U.Button(win,"Done",WIDTH-104,HEIGHT-38,88,S.Close,"primary",30)
+    foresightFooter=C.Frame(ctx,"Frame",win);U.Place(foresightFooter,win,10,HEIGHT-43,WIDTH-20,40);foresightFooter:Hide()
+    BuildSearch()
+    for _,control in ipairs({backButton,close,search}) do control:SetFrameLevel(grip:GetFrameLevel()+1) end
+    win:SetScript("OnShow",function() R.FitToScreen(win);R.SettingsUI.RestoreWindowPlace(win,0) end)
+    win:HookScript("OnHide",function()
+        StopMovement()
+        if refreshTimer then refreshTimer:Cancel(); refreshTimer=nil end
+        DismissSearch(); if clearFocus then clearFocus(); clearFocus=nil end; if current then current:Hide() end; R.SettingsLauncher.Closed()
+    end)
+    -- The shell uses the supported Escape registration path; anchored overlays close first.
+    if UISpecialFrames then
+        local escape={}
+        function escape:IsShown() return S.IsShown() end
+        function escape:Hide()
+            if R.SettingsArtworkPicker and R.SettingsArtworkPicker.Shown() then R.SettingsArtworkPicker.Cancel()
+            elseif overlay:IsShown() then search:SetText(""); DismissSearch()
+            else
+                for i=#ctx.popups,1,-1 do local popup=ctx.popups[i]; if popup:IsShown() then ctx:ClosePopovers(); return end end
+                S.Close()
+            end
+        end
+        _G.TwichUISettingsCenterEsc=escape; table.insert(UISpecialFrames,"TwichUISettingsCenterEsc")
+    end
+end
+
+local function View(key)
+    if key=="ammoCustom" then key="reminders" end
+    local w=views[key]
+    if w then return w end
+    w=C.Frame(ctx,"Frame",content); w:SetPoint("TOPLEFT"); w:SetWidth(IsForesight(key) and FORESIGHT_WIDTH or WIDTH-SIDEBAR-57); w:SetHeight(1); w:Hide()
+    w.centerWorkspace=true; w.width=w:GetWidth(); w.page=key; w.ctx=ctx; w.refreshers={}; w.focus={}; w.review={}
+    if key=="reminders" then w.height=FORESIGHT_HEIGHT;w.footer=foresightFooter end
+    function w:Refresh()
+        for _,fn in ipairs(self.refreshers) do fn() end
+    end
+    w:HookScript("OnSizeChanged",function(self)
+        if current==self then content:SetHeight(self:GetHeight()); viewport:RequestLayout() end
+    end)
+    S.pages[key](w)
+    if K.pages[key] and not w.hasWorkspace and not w.appendedDetails and key~="explore" and key~="whatsNew" and key~="profiles" then U.AppendDetails(w) end
+    views[key]=w
+    return w
+end
+function S.Open(key,rowId)
+    K.Describe()
+    key=key or currentKey or "overview"
+    if key=="foresight" or key=="category:alerts" then key="reminders" end
+    local sameWorkspace=IsForesight(currentKey) and IsForesight(key)
+    if S.IsShown() and currentKey~=key and not sameWorkspace and current and current.RequestLeave and not S.reviewPrivacy then
+        if not current:RequestLeave(function() S.Open(key,rowId) end) then return true end
+    end
+    if not S.pages[key] or (not K.pages[key] and not key:match("^category:")) then return R:OpenLegacySettings(key,rowId) end
+    if R.SettingsUI and R.SettingsUI.IsShown() then R.SettingsUI.Close() end
+    Build(); DismissSearch(); search:SetText(""); ctx:ClosePopovers()
+    if R.SettingsArtworkPicker and R.SettingsArtworkPicker.Shown() then R.SettingsArtworkPicker.Cancel() end
+    if clearFocus then clearFocus(); clearFocus=nil end
+    fallbackRow,focusedRow,focusedFrame=nil,nil,nil; fallbackButton:Hide(); footer:SetText("Changes are saved as you configure.")
+    local prior=currentKey
+    if current and prior~=key and not sameWorkspace then current:Hide() end
+    if key~=prior or not backDestination then backDestination=BackRoute(key,prior) end
+    currentKey=key
+    local page=K.pages[key]
+    if page and page.def.onShow and (key=="fishing" or key=="troubleshooting") then page.def.onShow() end
+    current=View(key)
+    if current.SetRoute then current:SetRoute(key) end
+    headerOffset=HasHeader(key) and 67 or 0
+    pageHeader:SetShown(headerOffset>0)
+    if headerOffset>0 then
+        R.Icons.Apply(pageIcon,page.def.icon or (K.Root(key) and K.Root(key).def.icon) or "workspaceSystem",47)
+        pageTitle:SetText(page.name); pageDescription:SetText(page.def.description or "")
+    end
+    local full=IsForesight(key)
+    local narrow=IsForesight(key)
+    local x=narrow and FORESIGHT_SIDE+12 or SIDEBAR+24
+    U.Place(viewport,win,x,full and 68 or 84+headerOffset,current.width,full and FORESIGHT_HEIGHT or HEIGHT-136-headerOffset)
+    if narrow and not full then U.Place(pageHeader,win,x,84,current.width,65) else U.Place(pageHeader,win,SIDEBAR+24,84,WIDTH-SIDEBAR-57,65) end
+    content:SetWidth(current.width)
+    foresightFooter:SetShown(full);footer:SetShown(not full);doneButton:SetShown(not full)
+    U.Place(current,content,0,0); content:SetHeight(current:GetHeight()); viewport:SetVerticalScroll(0)
+    win:Show(); current:Show()
+    if not S.reviewPrivacy then
+        if R.SettingsDiscovery then R.SettingsDiscovery.Visit(key,rowId) end
+        local root=K.Root(key)
+        if root and R.SettingsQuick and R.SettingsQuick.Eligible(root) then R.SettingsQuick.Visit(root.key) end
+    end
+    ctx:Refresh(current); current:Refresh(); viewport:RefreshLayout()
+    if rowId then
+        if current.selectRow then current.selectRow(rowId) end
+        local f=current.focus[rowId]
+        if not (f and f:IsVisible()) then
+            for _,candidate in ipairs(current.focusCandidates and current.focusCandidates[rowId] or {}) do
+                if candidate:IsVisible() then f=candidate; break end
+            end
+        end
+        if f and f:IsVisible() then
+            viewport:RefreshLayout(); local top,target=content:GetTop(),f:GetTop()
+            if top and target then viewport:SetVerticalScroll(math.max(0,math.min(content:GetHeight()-viewport:GetHeight(),top-target-34))) end
+            local control=f.control or f
+            if control.SetFocused then control:SetFocused(true); clearFocus=function() control:SetFocused(false) end
+            else
+                local paint=f.centerSearchFocus or C.FocusOutline(ctx,f,"Controls/button_neutral"); f.centerSearchFocus=paint
+                paint(true); clearFocus=function() paint(false) end
+            end
+            focusedRow,focusedFrame=rowId,f
+            local row=K.rowsById[rowId]; footer:SetText(row and ("Selected setting · "..row:GetName()) or "Selected setting")
+        else
+            fallbackRow=rowId; fallbackButton:SetShown(not narrow)
+            local row=K.rowsById[rowId]; footer:SetText((row and row:GetName() or "This setting").." is available in the previous settings window.")
+        end
+    end
+    NavPaint(); win:Raise()
+    return true
+end
+function S.Close()
+    if current and S.IsShown() and current.RequestLeave and not S.reviewPrivacy and not current:RequestLeave(S.Close) then return end
+    if win then win:Hide() end
+end
+function S.RestoreReviewRoute(key)
+    if S.IsShown() then S.Close() end
+    currentKey=key; backDestination=nil
+end
+function S.ReviewForesight1080()
+    if not (S.reviewPrivacy and win and currentKey=="reminders") then return false end
+    local pw,ph=GetPhysicalScreenSize()
+    local logicalWidth,logicalHeight=UIParent:GetWidth(),UIParent:GetHeight()
+    if not pw or not ph or pw<=0 or ph<=0 then return false end
+    local fit=R.FitScale(WIDTH,HEIGHT,logicalWidth*1920/pw,logicalHeight*1080/ph)
+    win:SetScale(math.min(win:GetScale(),fit))
+    R.SettingsUI.ClampWindowPlace(win)
+    return true
+end
+function S.ScrollToTop() if current then viewport:SetVerticalScroll(0) end end
+function S.Reveal(frame)
+    if not (current and frame and frame:IsVisible()) then return end
+    viewport:RefreshLayout()
+    local top,target=content:GetTop(),frame:GetTop()
+    if not top or not target then return end
+    local y,pos=top-target,viewport:GetVerticalScroll()
+    local last=math.max(0,content:GetHeight()-viewport:GetHeight())
+    if y<pos then viewport:SetVerticalScroll(math.min(last,math.max(0,y-12)))
+    elseif y+frame:GetHeight()>pos+viewport:GetHeight() then viewport:SetVerticalScroll(math.min(last,math.max(0,y+frame:GetHeight()-viewport:GetHeight()+12))) end
+end
+function S.ScrollToBottom()
+    if current then viewport:SetVerticalScroll(math.max(0,content:GetHeight()-viewport:GetHeight())) end
+end
+function S.Refresh()
+    if S.IsShown() and current then current:Refresh(); NavPaint() end
+end
+function S.ReviewState(state, ...)
+    if current and current.review and current.review[state] then return current.review[state](...) ~= false end
+    return false
+end
+function S.ReviewSelectResult(page,rowId,activate)
+    for i,hit in ipairs(results) do
+        local e=hit.entry
+        if e.page==page and ((not rowId and not e.row and not e.destination) or (e.destination==rowId and rowId~=nil) or (e.row and e.row.id==rowId)) then
+            SelectResult(i,true)
+            if activate then GoResult(i) end
+            return true
+        end
+    end
+    return false
+end
+function S.ReviewOpenControl(id)
+    if not current then return false end
+    local ids={}
+    if id then ids[1]=id else for rowId in pairs(current.focus) do ids[#ids+1]=rowId end; table.sort(ids) end
+    for _,rowId in ipairs(ids) do
+        if id and current.selectRow then current.selectRow(rowId) end
+        local f=current.focus[rowId]; local control=f and f.control
+        if f and f:IsVisible() and control and (not control.IsEnabled or control:IsEnabled()) and (control.OpenMenu or control.Open) then
+            S.Reveal(f)
+            if control.OpenMenu then control:OpenMenu() else control:Open() end
+            return true
+        end
+    end
+    return false
+end
+function S.ReviewDiagnostics()
+    local popups=0
+    for _,popup in ipairs(ctx and ctx.popups or {}) do if popup:IsVisible() then popups=popups+1 end end
+    return { titleDrag=S.lastTitleDrag, openPopups=popups, focusedVisible=focusedFrame and C.InScrollViewport(focusedFrame,true)==true or false, foresight=current and current.ForesightReviewDetails and current:ForesightReviewDetails(), tracker=current and current.TrackerReviewDetails and current:TrackerReviewDetails(), transfer=current and current.TransferReviewDetails and current:TransferReviewDetails(), reorder=current and current.ReorderReviewDetails and current:ReorderReviewDetails(), focusedRow=focusedRow, fallbackRow=fallbackRow, page=currentKey, width=win and win:GetWidth(), height=win and win:GetHeight(), scale=win and win:GetEffectiveScale(), fonts=ctx and ctx:FontAudit(), frames=ctx and ctx.frames, active=ctx and ctx:Active(), contentHeight=current and current:GetHeight(), search=overlay and overlay:IsShown() }
+end
+-- Profile application can notify hundreds of settings in one transaction. Paint once
+-- after the transaction and cancel the pending callback on window dismissal.
+local function RequestRefresh()
+    if not S.IsShown() or refreshTimer then return end
+    refreshTimer=C_Timer.NewTimer(0,function() refreshTimer=nil; S.Refresh() end)
+end
+local oldChanged,oldRefresh=K.onSettingChanged,K.onRefresh
+K.onSettingChanged=function(setting) if oldChanged then oldChanged(setting) end; RequestRefresh() end
+K.onRefresh=function() if oldRefresh then oldRefresh() end; RequestRefresh() end
+R.Switches.OnChange(RequestRefresh)
+R.Profiles.OnChange(RequestRefresh)
+R:On("PLAYER_REGEN_DISABLED",S.Refresh); R:On("PLAYER_REGEN_ENABLED",S.Refresh)
+local function Refit()
+    if S.IsShown() then R.FitToScreen(win);R.SettingsUI.ClampWindowPlace(win) end
+end
+R:On("UI_SCALE_CHANGED",Refit)
+R:On("DISPLAY_SIZE_CHANGED",Refit)

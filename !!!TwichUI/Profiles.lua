@@ -249,6 +249,14 @@ end
 -- This character, as profiles know it: "Name - Realm".
 function PF.Character() return me end
 
+-- The stored association is an identity, not a player-facing label. Keep the
+-- actual key for every lookup, including historical Forever server labels.
+function PF.CharacterDisplayName(identity)
+    if not IdentityText(identity) then return "Unknown character" end
+    local name = identity:match("^(.-)%s+%-%s+") or identity:match("^([^%s%-]+)%-[^%s]+$") or identity
+    return name ~= "" and name or "Unknown character"
+end
+
 -- Every usable profile name, sorted without regard to case.
 function PF.List()
     local _, state, profiles = Store()
@@ -700,7 +708,7 @@ local EXPLAIN = {
 function PF.Explain(code, users)
     if code == "in-use" and type(users) == "table" and #users > 0 then
         local shown = {}
-        for i = 1, math.min(#users, 5) do shown[i] = users[i] end
+        for i = 1, math.min(#users, 5) do shown[i] = PF.CharacterDisplayName(users[i]) end
         local more = #users > 5 and (" and %d more"):format(#users - 5) or ""
         return ("It can't be deleted while %s use%s it. Switch %s to another profile first."):format(
             table.concat(shown, ", ") .. more, #users == 1 and "s" or "", #users == 1 and "that character" or "those characters")

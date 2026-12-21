@@ -99,16 +99,40 @@ local function ProfileShare()
         or ("shared with " .. (others == 1 and "1 other character" or (others .. " other characters")))
 end
 
-local function Place()
-    local saved = TwichUIDB.ui.settingsWindow
-    win:ClearAllPoints()
-    if type(saved) == "table" and type(saved.point) == "string" and type(saved.relativePoint) == "string"
-        and type(saved.x) == "number" and type(saved.y) == "number" and saved.x == saved.x and saved.y == saved.y then
-        win:SetPoint(saved.point, UIParent, saved.relativePoint, saved.x, saved.y)
-    else
-        win:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+local anchors={TOPLEFT=true,TOP=true,TOPRIGHT=true,LEFT=true,CENTER=true,RIGHT=true,BOTTOMLEFT=true,BOTTOM=true,BOTTOMRIGHT=true}
+local function FinitePlace(value) return type(value)=="number" and value==value and math.abs(value)<math.huge end
+
+-- Both Settings presentations use the existing profile-scoped position.
+-- A display or scale change clamps the visible frame without rewriting it.
+function UI.ClampWindowPlace(frame)
+    if not frame or not UIParent then return end
+    local x,y=frame:GetCenter()
+    local sw,sh=UIParent:GetWidth(),UIParent:GetHeight()
+    local scale=frame:GetEffectiveScale()/UIParent:GetEffectiveScale()
+    if not (FinitePlace(x) and FinitePlace(y) and FinitePlace(sw) and FinitePlace(sh) and scale>0) then return end
+    local halfW,halfH=frame:GetWidth()*scale/2,frame:GetHeight()*scale/2
+    local function Clamp(pos,size,half)
+        local lo=math.min(size/2,half+8);local hi=math.max(size/2,size-half-8)
+        return math.max(lo,math.min(hi,pos))
+    end
+    local cx,cy=Clamp(x*scale,sw,halfW),Clamp(y*scale,sh,halfH)
+    if math.abs(cx-x*scale)>.5 or math.abs(cy-y*scale)>.5 then
+        frame:ClearAllPoints();frame:SetPoint("CENTER",UIParent,"CENTER",(cx-sw/2)/scale,(cy-sh/2)/scale)
     end
 end
+
+function UI.RestoreWindowPlace(frame,defaultY)
+    local saved = TwichUIDB and TwichUIDB.ui and TwichUIDB.ui.settingsWindow
+    frame:ClearAllPoints()
+    if type(saved)=="table" and anchors[saved.point] and anchors[saved.relativePoint]
+        and FinitePlace(saved.x) and FinitePlace(saved.y) then
+        frame:SetPoint(saved.point, UIParent, saved.relativePoint, saved.x, saved.y)
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", defaultY or 20)
+    end
+    UI.ClampWindowPlace(frame)
+end
+local function Place() UI.RestoreWindowPlace(win,20) end
 
 -- The sizes the window can take on a screen (UIParent's units) at a scale, in the window's own units:
 -- minimum width and height, then maximum width and height. The maximum leaves a margin; the minimum wins on a
@@ -146,13 +170,20 @@ end
 
 -- Where the window is, and (once the player has sized it) how large. The size is only written when there is one,
 -- so a window never sized keeps following the first size.
-local function SavePlace()
-    local point, _, relativePoint, x, y = win:GetPoint(1)
-    if not point then return end
+function UI.SaveWindowPlace(frame,sized,preserveSize)
+    if not (TwichUIDB and TwichUIDB.ui and R.Profiles.Available()) then return end
+    UI.ClampWindowPlace(frame)
+    local point, _, relativePoint, x, y = frame:GetPoint(1)
+    if not (anchors[point] and anchors[relativePoint] and FinitePlace(x) and FinitePlace(y)) then return end
     local record = { point = point, relativePoint = relativePoint, x = x, y = y }
-    if state.sized then record.w, record.h = math.floor(win:GetWidth() + 0.5), math.floor(win:GetHeight() + 0.5) end
+    if sized then record.w, record.h = math.floor(frame:GetWidth() + 0.5), math.floor(frame:GetHeight() + 0.5)
+    elseif preserveSize then
+        local prior=TwichUIDB.ui.settingsWindow
+        if type(prior)=="table" then record.w,record.h=prior.w,prior.h end
+    end
     TwichUIDB.ui.settingsWindow = record
 end
+local function SavePlace() UI.SaveWindowPlace(win,state.sized,false) end
 
 ---------------------------------------------------------------------------
 -- Rows

@@ -17,7 +17,7 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tga"}
 NATIVE_REPORT = "Native report.txt"
 OFFLINE_LOG = "Regression results.txt"
 RUNNER_REPORT = "Runner report.json"
-MAX_REPORT_BYTES = 128_000
+MAX_REPORT_BYTES = 512_000
 MAX_REPORTS = 4
 SCRATCH_ROOT = re.compile(r"\s*(TwichUITestLabEvidenceDB|TwichUITestLabPassiveDB)\s*=\s*\{(.*)\}\s*", re.DOTALL)
 SCRATCH_SCHEMA = re.compile(r'\["schema"\]\s*=\s*([12])(?:\s*,|(?=\s*$))')
@@ -479,7 +479,7 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
               and all(f"{image.name}) · {captures[number]}" in collector_index for number, image in enumerate(images, 1)))
     if not paired and not pending:
         raise ValueError("Design review needs the marked native captures and completed matching Test Lab report; use --pending-native for incomplete evidence")
-    settings_review = facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"])
+    settings_review = facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"])
     # Never silently relabel incomplete or unpaired screenshots as named poses.
     index = []
     payloads = []

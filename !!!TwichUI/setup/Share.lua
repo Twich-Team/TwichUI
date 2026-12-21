@@ -240,7 +240,9 @@ function SH.NameHint()
 end
 
 function SH.Short(name)
-    if not name then return "?" end
+    if type(name)~="string" or (issecretvalue and issecretvalue(name)) then return "?" end
+    if R.Profiles and R.Profiles.CharacterDisplayName and name:find(" - ",1,true) then return R.Profiles.CharacterDisplayName(name) end
+    if not name:find("-",1,true) then return name end
     if SH.Realmless() then return (name:gsub("%-[^%s%-]+$", "")) end
     return Ambiguate(name, "short")
 end

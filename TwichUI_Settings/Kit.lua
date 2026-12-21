@@ -30,6 +30,7 @@ K.GROUPS = {
     { key = "home", icon = "workspaceHome", label = "Home" },
     { key = "interface", icon = "workspaceInterface", label = "Interface" },
     { key = "combat", icon = "workspaceCombat", label = "Combat" },
+    { key = "alerts", icon = "reminders", label = "Alerts & Reminders" },
     { key = "adventure", icon = "workspaceAdventure", label = "Adventure" },
     { key = "economy", icon = "workspaceEconomy", label = "Inventory & Economy" },
     { key = "qol", icon = "workspaceQualityOfLife", label = "Quality of Life" },
@@ -49,7 +50,7 @@ local categories = {
     pins = "adventure", npcs = "adventure", guildLocations = "adventure", restedxp = "adventure",
     magicInventory = "economy", workshop = "economy", auction = "economy", lootRolls = "economy",
     junkMarking = "economy", restock = "economy",
-    notifications = "qol", reminders = "qol", qol = "qol", markers = "qol", chatClean = "qol",
+    notifications = "qol", reminders = "alerts", qol = "qol", markers = "qol", chatClean = "qol",
     food = "qol", camping = "qol", cozyBag = "qol", hazard = "qol", gear = "qol",
     skins = "appearance", profiles = "profiles", sharing = "profiles", troubleshooting = "system",
 }
@@ -239,7 +240,7 @@ end
 
 -- Closes the settings window before a TwichUI window of its own opens (sharing, the report, ...).
 function K.CloseOptions()
-    if R.SettingsUI then R.SettingsUI.Close() end
+    R:CloseSettings()
 end
 
 -- Puts a row in a section other than the one it was described under (a page's own Reset, described after its

@@ -5,8 +5,12 @@ local M = {}
 TL.MigrationReview = M
 local selection, cleanup, count, workshopReview, workshopLists
 local catalogOriginal, catalogOriginalDestination, reviewObstructed
+local cleanOriginal
+local function IsCleanReview(group)
+    return group=="settingsclean" or group=="settingseditors" or group=="foresight"
+end
 local function IsSettingsCatalog(group)
-    return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience"
+    return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience" or IsCleanReview(group)
 end
 local function IsSettingsReview(group)
     return group=="settingscenter" or IsSettingsCatalog(group)
@@ -70,7 +74,7 @@ local function Settings(page, designer)
     if R.SettingsUI and R.SettingsUI.IsShown() then return nil,nil,"close Settings before automated review" end
     local original=R.SettingsUI and R.SettingsUI.Selected()
     local timing={readOnly=true,now=TL.Runner.Now,record=function() end}
-    R:OpenSettings(page,nil,timing)
+    R:OpenLegacySettings(page,nil,timing)
     local ui=R.SettingsUI
     if ui and ui.IsShown() then
         cleanup=function()
@@ -513,7 +517,7 @@ end
 
 local function RunPose(t,pose)
     local name=pose.category.."-"..pose.id
-    if selection=="settingsexperience" then
+    if (selection=="settingsexperience" or IsCleanReview(selection)) then
         reviewObstructed=reviewObstructed or TL.Live.Obstruction()
         if reviewObstructed then
             t:Fact("coverage."..name,"pending: "..reviewObstructed)
@@ -525,7 +529,7 @@ local function RunPose(t,pose)
     local prepareMs=(TL.Runner.Now()-openedAt)*1000
     if not ok then
         t:Check(false,"could not prepare "..name);t:Fact("coverage."..name,"error preparing interface")
-        if selection=="settingsexperience" then reviewObstructed="error preparing "..name end
+        if (selection=="settingsexperience" or IsCleanReview(selection)) then reviewObstructed="error preparing "..name end
         R.Fault("migration review "..name,frame)
     elseif not frame or not frame:IsVisible() then
         t:Fact("coverage."..name,"pending: "..(why or "interface did not become visible"))
@@ -562,8 +566,8 @@ local function RunPose(t,pose)
             t:Fact(key..".lab.layout.ms",("%.2f,%.2f,%.2f"):format(timing.wall*1000,timing.work*1000,timing.peak*1000))
             if review and review.verify then review.verify(t,key) end
         end,key,{seconds=.75,frames=4,timeout=5,signature=review and review.signature or function() return Signature(frame) end,ready=review and review.ready,report=true,
-            requireUnobstructed=selection=="settingsexperience"})==false then
-            if selection=="settingsexperience" then
+            requireUnobstructed=(selection=="settingsexperience" or IsCleanReview(selection))})==false then
+            if (selection=="settingsexperience" or IsCleanReview(selection)) then
                 reviewObstructed=TL.Live.Obstruction() or "native capture interrupted"
                 count=count-1
                 t:Fact("coverage."..name,"pending: "..reviewObstructed)
@@ -1036,14 +1040,218 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
     end
     TL.Live.Diagnostics(t)
 end}
+-- Clean-sheet framework: read-only poses using the actual replacement presentation.
+function M.SettingsCleanPlan(focused)
+    local plan={}
+    local function Pose(category,id,page,state,query,bottom,exact,arg)
+        plan[#plan+1]={category="settings-"..category,id=id,page=page,open=function()
+            local ui=R.SettingsCenter
+            local reminderRevision,reminderCount,profileGeneration
+            if category=="foresight" then reminderRevision=R.Reminders.Rev();reminderCount=R.Reminders.Count();profileGeneration=R.Profiles.Generation() end
+            cleanup=function() ui.Close() end
+            if not ui.Open(exact and "overview" or page) then return nil,nil,"new Settings Center route unavailable" end
+            if bottom then ui.ScrollToBottom() end
+            local before=ui.ReviewDiagnostics()
+            if state then
+                if state=="openControl" then
+                    if not ui.ReviewOpenControl(arg) then return nil,nil,"native control unavailable" end
+                else
+                    local workspace=ui.Workspace()
+                    if not (workspace.review and workspace.review[state]) then return nil,nil,"review state unavailable: "..state end
+                    if not ui.ReviewState(state,arg) then return nil,nil,"review state could not open: "..state end
+                end
+            end
+            if query then ui.Search(query) end
+            if exact and not ui.ReviewSelectResult(page,exact,true) then return nil,nil,"exact search result unavailable" end
+            local dragPose=state and state:find("^drag")
+            local synthetic=category=="combat" or category=="quality" or category=="adventure" or category=="appearance" or category=="economy" or (category=="foresight" and page=="reminders")
+            local origin=state=="compact" and "native-simulated-1080-canvas" or state=="sampleSnapshots" and "native-synthetic-recovery-preview" or dragPose and "native-isolated-drag-preview" or page=="ammoCustom" and "native-owner-ammunition-isolated-reminder-shelf" or synthetic and "native-isolated-preview" or "native-owner-config-preview"
+            return ui.Frame(),origin,nil,{
+                visible=function() return ui.IsShown() and ui.Selected()==page end,
+                verify=function(t,key)
+                    local d=ui.ReviewDiagnostics()
+                    t:Fact(key..".center.page",d.page)
+                    t:Fact(key..".center.frames",d.frames or 0)
+                    t:Fact(key..".center.active",d.active or 0)
+                    t:Fact(key..".center.content-height",d.contentHeight or 0)
+                    t:Check(d.page==page,"replacement presentation route displayed")
+                    t:Fact(key..".center.open-popups",d.openPopups or 0)
+                    if d.titleDrag then
+                        t:Fact(key..".center.owner-title-drag-dx",d.titleDrag.dx)
+                        t:Fact(key..".center.owner-title-drag-dy",d.titleDrag.dy)
+                    end
+                    if category=="foresight" then
+                        t:Check(reminderRevision==R.Reminders.Rev() and reminderCount==R.Reminders.Count() and profileGeneration==R.Profiles.Generation(),"review did not change saved reminders or profile generation")
+                    end
+                    if d.foresight then
+                        local f=d.foresight
+                        for _,field in ipairs({"mode","fixture","shelf","conditions","valid","dirty","drag","drop","treeMode","group","scenario","artworkOpen","ammoRoundTrip","matchControls","truncatedMatchLabels"}) do
+                            t:Fact(key..".foresight."..field,tostring(f[field]))
+                        end
+                        if f.truncatedMatchLabels then t:Check(f.truncatedMatchLabels==0,"ALL/ANY labels fit their shared control") end
+                        t:Fact(key..".foresight.scale",d.scale)
+                        t:Check(f.fixture,"isolated native reminder draft")
+                        if before.foresight then t:Check(f.revision==before.foresight.revision and f.generation==before.foresight.generation and f.saved==before.foresight.saved,"saved reminder collection and profile preserved") end
+                        if dragPose then t:Check(f.drag and f.drop,"synthetic drag shows valid insertion target") end
+                        if state=="artwork" then t:Check(f.artworkOpen,"canonical artwork picker opened") end
+                        if state=="ammoPicker" then t:Check(f.ammoRoundTrip and d.openPopups>0,"ammunition route preserved reminder draft and opened the item picker") end
+                        if state=="scenarioMatch" then t:Check(f.scenario=="showing","sample rule matched") end
+                        if state=="scenarioMiss" then t:Check(f.scenario=="hidden","sample rule did not match") end
+                        if state=="compact" then t:Fact(key..".viewport.simulated","1920x1080 canvas; native physical resolution unchanged") end
+                    end
+                    if exact then
+                        t:Fact(key..".center.focused-setting",d.focusedRow or "unavailable")
+                        t:Check(d.focusedRow==exact and d.focusedVisible and not d.fallbackRow and not d.search,"exact result focused the visible new workspace control")
+                    elseif query then t:Check(d.search==true,"native search overlay open") end
+                    if state and state:find("^open") then t:Check(d.openPopups>0,"requested native selector open") end
+                    if d.tracker then
+                        for _,field in ipairs({"surface","selected","undo","redo","dragging","source","ghost","insertion","destination"}) do
+                            t:Fact(key..".tracker."..field,tostring(d.tracker[field]))
+                        end
+                        if dragPose then
+                            t:Check(d.tracker.dragging and d.tracker.ghost and before.tracker and d.tracker.layoutSignature==before.tracker.layoutSignature,"transient native drag feedback with saved layout preserved")
+                        end
+                    end
+                    if dragPose and d.transfer then
+                        t:Fact(key..".transfer.dragging",tostring(d.transfer.dragging)); t:Fact(key..".transfer.fixture",tostring(d.transfer.sample))
+                        t:Check(d.transfer.dragging and d.transfer.insertionVisible and before.transfer and d.transfer.savedOrder==before.transfer.savedOrder,"transfer drag feedback without changing saved priorities")
+                    end
+                    if dragPose and d.reorder then
+                        t:Fact(key..".collection.sample",tostring(d.reorder.sample==true)); t:Fact(key..".collection.dragging",tostring(d.reorder.dragging)); t:Fact(key..".collection.insertion",tostring(d.reorder.insertionVisible))
+                        t:Check(d.reorder.dragging and d.reorder.insertionVisible and before.reorder and (d.reorder.savedOrder or d.reorder.order)==(before.reorder.savedOrder or before.reorder.order),"collection drag feedback without committing a reorder")
+                    end
+                    for role, info in pairs(d.fonts or {}) do
+                        local files={}; for file in pairs(info.actual or {}) do files[#files+1]=file end; table.sort(files)
+                        t:Fact(key..".center.font."..role,table.concat(files,","))
+                        t:Fact(key..".center.font."..role..".failed",info.failed or 0)
+                    end
+                end}
+        end}
+    end
+    if focused=="foresight" then
+        local function Editor(id,state,arg) Pose("foresight",id,"reminders",state,nil,nil,nil,arg) end
+        Editor("conditions-match","scenarioMatch")
+        Editor("template-chooser","templates")
+        Editor("template-draft","newDraft")
+        Editor("condition-library","library")
+        Editor("condition-drag","drag")
+        Editor("condition-edit","edit")
+        Editor("appearance","appearance")
+        Editor("artwork-picker","artwork")
+        Editor("conditions-unmatched","scenarioMiss")
+        if R.SettingsKit.pages.ammoCustom then
+            Pose("foresight","known-ammunition","ammoCustom")
+            Pose("foresight","ammunition-picker","ammoCustom","ammoPicker")
+        end
+        Pose("foresight","search-reminder-sound","reminders",nil,"Reminder sound",nil,"foresight:sound")
+        Pose("home","illustrated-gradient","overview")
+        Editor("1080-canvas","compact")
+        return plan
+    end
+    if focused then
+        local function Editor(category,id,page,state,arg)
+            if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose(category,id,page,state,nil,nil,nil,arg) end
+        end
+        Pose("home","discovery","explore","selected")
+        Pose("combat","search-exact-setting","healerWatch",nil,"Mana bar texture",nil,"healerWatchBarTexture")
+        Editor("adventure","tracker-layout","adventureTracker","zoomFit")
+        Editor("adventure","tracker-zoom","adventureTracker","zoomDetail")
+        Editor("adventure","tracker-drag-component","adventureTracker","dragComponent")
+        Editor("adventure","tracker-drag-row","adventureTracker","dragToRow")
+        Editor("adventure","tracker-appearance","adventureTrackerLook","selectText")
+        Editor("quality","reminder-condition-library","reminders","ruleLibrary")
+        Editor("quality","reminder-condition-drag","reminders","drag")
+        Editor("economy","junk-condition-editor","junkMarking","ruleLibrary")
+        Editor("economy","loot-condition-editor","lootRules","ruleLibrary")
+        Editor("economy","transfer-rules","magicInventory","transferEditor")
+        Editor("economy","transfer-priority-drag","magicInventory","drag")
+        Editor("quality","chat-rule-editor","chatCleanRules")
+        Editor("quality","chat-rule-drag","chatCleanRules","drag")
+        Editor("economy","restock-collection","restockItems")
+        Editor("economy","restock-item-entry","restockItems","restockAdd",117)
+        Editor("economy","restock-item-browser","restockItems","openPicker")
+        Editor("economy","restock-priority-drag","restockItems","drag")
+        Editor("quality","ammunition-collection","ammoCustom")
+        Editor("quality","hazard-collection","hazardRules")
+        Editor("quality","hazard-spell-browser","hazardRules","openPicker")
+        Editor("quality","stat-priority","statWeights")
+        Editor("quality","stat-priority-drag","statWeights","drag")
+        Editor("combat","target-portrait","targetArt","selectRare")
+        Editor("combat","class-portrait","classPortrait")
+        Editor("combat","class-bars-appearance","classBarsLook","selectPrimary")
+        Editor("combat","bar-glow-selection","barGlowsSpells","showCategoryStyle")
+        Editor("combat","echoes-last-charge","echoesOfFaith","lastCharge")
+        Editor("quality","notification-appearance","notificationsLook")
+        Editor("combat","healer-border-browser","healerWatch","openControl","healerWatchBarBorderTexture")
+        Editor("appearance","theme","globalAppearance")
+        Pose("appearance","sound-audition","globalAppearance","openSound")
+        Editor("profiles","management","profiles","selected")
+        Editor("profiles","sharing","sharing")
+        return plan
+    end
+    Pose("home","home","overview")
+    Pose("home","discovery","explore","selected")
+    Pose("home","combat-directory","category:combat")
+    Pose("home","search","overview",nil,"healer")
+    Pose("combat","search-exact-setting","healerWatch",nil,"Mana bar texture",nil,"healerWatchBarTexture")
+    Pose("home","whats-new","whatsNew")
+    Pose("combat","healer-overview","healerWatch","selectBar")
+    Pose("combat","healer-inspector","healerWatch","selectFlask")
+    Pose("combat","healer-critical","healerWatch","critical")
+    Pose("combat","healer-textures","healerWatch","openTexture")
+    Pose("quality","food-choices","food","selectFood")
+    Pose("quality","drink-choices","food","selectDrink")
+    Pose("quality","food-texture-menu","food","openTexture")
+    Pose("adventure","adventure-overview","adventure")
+    Pose("adventure","tracker-editor","adventureTracker","selectPortraits")
+    Pose("adventure","tracker-complete","adventureTracker","sampleComplete")
+    Pose("adventure","tracker-detail","adventureTracker","zoomDetail")
+    Pose("adventure","tracker-appearance","adventureTrackerLook")
+    Pose("profiles","management","profiles","selected")
+    Pose("profiles","snapshots","profiles","snapshots",nil,true)
+    Pose("profiles","snapshot-fixture","profiles","sampleSnapshots",nil,true)
+    Pose("appearance","theme","globalAppearance")
+    Pose("appearance","color-picker","globalAppearance","openColor")
+    Pose("appearance","font-browser","globalAppearance","openFont")
+    Pose("appearance","material-browser","globalAppearance","openMaterial")
+    Pose("appearance","sound-audition","globalAppearance","openSound",nil,true)
+    -- All registered and available feature routes, including children, share
+    -- the same capture pipeline. Conditional providers are enumerated natively.
+    local covered={}
+    for _,pose in ipairs(plan) do covered[pose.page]=true end
+    for _,page in ipairs(R.SettingsKit.NavOrder()) do
+        if not covered[page.key] and R.SettingsCenter.CanOpen(page.key) then
+            local category=page.group=="qol" and "quality" or page.group
+            Pose(category,"workspace-"..page.key,page.key)
+        end
+    end
+    local function Extra(category,id,page,state,arg)
+        if #plan<99 and R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose(category,id,page,state,nil,nil,nil,arg) end
+    end
+    Extra("adventure","tracker-drag-component","adventureTracker","dragComponent")
+    Extra("adventure","tracker-drag-row","adventureTracker","dragToRow")
+    Extra("combat","target-art-selection","targetArt","selectRare")
+    Extra("combat","class-bars-selection","classBars","selectPrimary")
+    Extra("combat","bar-glow-selection","barGlowsSpells","showCategoryStyle")
+    Extra("combat","echoes-preview-state","echoesOfFaith","lastCharge")
+    Extra("economy","transfer-priority-drag","magicInventory","drag")
+    Extra("quality","marker-cycle-drag","markersTarget","drag")
+    Extra("quality","reminder-condition-drag","reminders","drag")
+    Extra("quality","chat-rule-drag","chatCleanRules","drag")
+    Extra("quality","stat-priority-drag","statWeights","drag")
+    Extra("economy","restock-item-entry","restockItems","restockAdd",117)
+    Extra("combat","healer-border-browser","healerWatch","openControl","healerWatchBarBorderTexture")
+    if #plan<99 then Pose("combat","search-detailed-setting","healerWatch",nil,"Mana bar border color",nil,"healerWatchBarBorderColor") end
+    return plan
+end
 function M.Start(group)
     if selection or TL.Runner.Active() or InCombatLockdown() then return false end
     group=group and group~="" and group or "all"
-    if group=="settingsexperience" and TL.Live.Obstruction() then
+    if (group=="settingsexperience" or IsCleanReview(group)) and TL.Live.Obstruction() then
         R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
     end
     if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and not IsSettingsReview(group) then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience].");return false
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight].");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false
@@ -1058,19 +1266,23 @@ function M.Start(group)
         if not ui or not R.SettingsKit then
             R.Print("Installed Settings Center does not match the development Test Lab. Redeploy TwichUI and /reload before capturing. Check whether an addon updater replaced the development files.");return false
         end
-        if ui.IsShown() then R.Print("Close Settings before the automated review.");return false end
+        if ui.IsShown() or (R.SettingsCenter and R.SettingsCenter.IsShown()) then R.Print("Close Settings before the automated review.");return false end
+        if IsCleanReview(group) and (not R.SettingsCenter or R.SettingsCenter.ReviewProtocol~=6) then R.Print("Replacement Settings Center unavailable. Redeploy and reload.");return false end
     end
     if IsSettingsCatalog(group) then
         if not R.SettingsKit.described then R.SettingsKit.Describe() end
-        catalog=group=="settingsexperience" and M.SettingsExperiencePlan() or group=="settingspolish" and M.SettingsPolishPlan() or group=="settingsreview" and M.SettingsReviewPlan() or M.SettingsCatalogPlan()
-        catalogOriginal=R.SettingsUI and (R.SettingsUI.Selected() or "overview")
-        local originalView=R.SettingsUI.View(catalogOriginal)
-        catalogOriginalDestination=originalView and originalView.experience and originalView.task
+        catalog=IsCleanReview(group) and M.SettingsCleanPlan(group=="foresight" and "foresight" or group=="settingseditors") or group=="settingsexperience" and M.SettingsExperiencePlan() or group=="settingspolish" and M.SettingsPolishPlan() or group=="settingsreview" and M.SettingsReviewPlan() or M.SettingsCatalogPlan()
+        if not IsCleanReview(group) then
+            catalogOriginal=R.SettingsUI and (R.SettingsUI.Selected() or "overview")
+            local originalView=R.SettingsUI.View(catalogOriginal)
+            catalogOriginalDestination=originalView and originalView.experience and originalView.task
+        end
         catalogRequested=#catalog
         if catalogRequested==0 or catalogRequested>99 then catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false end
     end
     if not TL.Live.Begin("MIGRATION") then catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false end
     selection,count,reviewObstructed=group,0,nil
+    if IsCleanReview(group) then cleanOriginal=R.SettingsCenter.Selected(); R.SettingsCenter.reviewPrivacy=true end
     local lab=TL.Window.Frame();local shown=lab and lab:IsShown()
     if shown then lab:Hide() end
     local function Done(summary)
@@ -1083,6 +1295,11 @@ function M.Start(group)
                 ui.Close()
             end)
             if not restored then R.Fault("restore settings review route",err) end
+        end
+        if IsCleanReview(group) then
+            R.SettingsCenter.reviewPrivacy=false
+            R.SettingsCenter.RestoreReviewRoute(cleanOriginal)
+            cleanOriginal=nil
         end
         selection=nil;workshopLists=nil;catalogRequested=nil;catalogOriginal=nil;catalogOriginalDestination=nil;reviewObstructed=nil
         if summary then TL.Window.OnDone(summary) end
