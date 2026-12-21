@@ -196,6 +196,15 @@ local function MakeRow(parent, row, width)
     local wash = Wg.Solid(f, "BACKGROUND", pal.text, 0.04)   -- the pointer's wash, eased
     wash:SetAllPoints()
     v.wash = Motion.Fader(function(x) wash:SetAlpha(x) end, 0)
+    -- a setting that configures a preview part points at it while the pointer is on the row (hover only; no write)
+    if row.id and f.HookScript then
+        f:HookScript("OnEnter", function()
+            local E = R.SettingsElements
+            local ids = E and E.ForSetting(row.id)
+            if ids and ids[1] then E.Hover(ids[1]) end
+        end)
+        f:HookScript("OnLeave", function() if R.SettingsElements then R.SettingsElements.Unhover() end end)
+    end
     local indent = row.parent and 18 or 0
     if row.parent then
         -- the rail a child setting hangs from: the whole height of the row, so rows in a run join up
@@ -2005,6 +2014,7 @@ function UI.Open(page, setting, timing)
 end
 
 function UI.Close()
+    if R.SettingsElements then R.SettingsElements.Reset() end
     if R.RemindersPlacement and R.RemindersPlacement.Active() then R.RemindersPlacement.Cancel(false) end
     if win and win:IsShown() then win:Hide() end
 end

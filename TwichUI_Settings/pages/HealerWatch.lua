@@ -287,6 +287,13 @@ local function LayoutPreview(y)
     if not companion then
         Put(f.stage, p, PAD, h)
         R.HealerDisplay.DrawSurface(f.surface, Wt.ScenarioView(key), Wt.Config(), W - PAD * 2 - 20, PREVIEW_H - 20)
+        local E, sf = R.SettingsElements, f.surface
+        if E and sf.bar then
+            E.BindParts(f.stage, {
+                { id = "healerWatch.panel", region = sf.body }, { id = "healerWatch.name", region = sf.name },
+                { id = "healerWatch.bar", region = sf.bar }, { id = "healerWatch.value", region = sf.value },
+                { id = "healerWatch.status", region = sf.status } })
+        end
         h = h + PREVIEW_H + 12
     end
     p:SetHeight(h)

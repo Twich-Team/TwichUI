@@ -93,7 +93,9 @@ Craft.lua
 Design.lua
 Companion.lua
 Previews.lua
+Elements.lua
 previews\QoL.lua
+previews\HealerWatchElements.lua
 previews\ReturnTheFavor.lua
 Cards.lua
 QoLCards.lua
