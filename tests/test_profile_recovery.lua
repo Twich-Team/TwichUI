@@ -658,4 +658,35 @@ do
     PreservedProfiles(fixture.TwichUIDB,c)
 end
 
+-- A large preserved profile does not need a redundant content backup when
+-- the approved operation only adds a verified character association.
+do
+    local fixture=Copy(before)
+    fixture.TwichUIDB.ui.largeFutureSetting=string.rep("x",140000)
+    local c,PF=Boot(fixture,"Sample",nil,"Player-1-1001")
+    local needed,reason=PF.NeedsRecovery()
+    assert(needed and reason=="limit")
+    local preserved=fixture.TwichUIDB.profileState.live
+    local other=preserved=="Traveler A" and "Traveler B" or "Traveler A"
+    local saved=Saved(c)
+    local ok,code=PF.RecoverProfile(other)
+    assert(not ok and code=="limit" and Same(saved,Saved(c)),"a copy is still required for a replacement")
+    local legacyKey
+    for key,profile in pairs(fixture.TwichUIDB.profileKeys) do
+        if key:sub(1,9)=="Sample - " and profile~=preserved then legacyKey=key;break end
+    end
+    assert(legacyKey,"fixture has a different historical assignment")
+    local preview,token=PF.PreviewRecovery(preserved,legacyKey)
+    assert(preview)
+    ok,code=PF.ConfirmRecovery(token)
+    assert(not ok and code=="limit" and Same(saved,Saved(c)),"same-profile recovery must still protect a replaced assignment")
+    assert(PF.RecoverProfile(preserved),"association-only recovery must work even for a large preserved profile")
+    assert(PF.Available() and PF.Current()==preserved)
+    PreservedProfiles(fixture.TwichUIDB,c)
+    for key,name in pairs(fixture.TwichUIDB.profileKeys) do assert(c.TwichUIDB.profileKeys[key]==name) end
+    local reloaded,RP=Boot(Logout(c),"Sample",nil,"Player-1-1001")
+    assert(RP.Available() and RP.Current()==preserved,"verified association survives reload")
+    PreservedProfiles(fixture.TwichUIDB,reloaded)
+end
+
 print("PASSED test_profile_recovery")

@@ -573,6 +573,21 @@ local function RegisterFocused(group,plan)
 end
 RegisterFocused("stabilization",M.StabilizationPlan())
 RegisterFocused("qualification",M.QualificationPlan())
+-- The owner controls this real recovery surface. Capture its current step
+-- without choosing a profile or confirming an association on their behalf.
+TL.Case{id="migration-review.profile",cat="migration-review",class="owned",budget=15,run=function(t)
+    if selection~="profile" then t:Skip("Start /tuilab migration capture profile") end
+    local guide=R.ProfileRecoveryUI
+    local frame=guide and guide.Frame()
+    if not frame or not guide.IsShown() then t:Skip("Open the profile recovery guide first") end
+    local function Visible() return guide.IsShown() and not InCombatLockdown() end
+    count=count+1
+    t:Fact("p01.category","profile");t:Fact("p01.origin","owner-profile-native")
+    TL.Live.Capture(t,count,"profile-recovery-guide",nil,Visible,true,function()
+        local clipped=TL.Live.Layout(t,frame,frame,"p01",nil,true)
+        t:Check(clipped==0,"recovery guide text is readable")
+    end,"p01",{seconds=.55,frames=3,timeout=5,signature=function() return Signature(frame) end,report=true})
+end}
 TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",run=function(t)
     if not selection then t:Skip("Start /tuilab migration capture [category]") end
     t:Fact("capture.surface","migration");t:Fact("capture.mode","focused");t:Fact("capture.phase","candidate")
@@ -582,7 +597,7 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
     local meta=C_AddOns and C_AddOns.GetAddOnMetadata
     t:Fact("source.revision",meta and meta("TwichUI_TestLab","X-TwichUI-Revision") or "unavailable")
     t:Fact("capture.expected",count)
-    local requested=selection=="stabilization" and #M.StabilizationPlan() or selection=="qualification" and #M.QualificationPlan() or selection=="tooltip" and 1
+    local requested=selection=="stabilization" and #M.StabilizationPlan() or selection=="qualification" and #M.QualificationPlan() or (selection=="tooltip" or selection=="profile") and 1
     if requested then
         t:Fact("capture.requested",requested)
         t:Check(count==requested,"all requested focused poses captured")
@@ -592,8 +607,11 @@ end}
 function M.Start(group)
     if selection or TL.Runner.Active() or InCombatLockdown() then return false end
     group=group and group~="" and group or "all"
-    if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip].");return false
+    if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" then
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile].");return false
+    end
+    if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
+        R.Print("Open the profile recovery guide first.");return false
     end
     if not TL.Live.Begin("MIGRATION") then return false end
     selection,count=group,0
@@ -612,7 +630,7 @@ function M.Start(group)
         local qualification=case.id:find("migration-review.qualification-",1,true)==1
         if case.id=="migration-review.diagnostics" or (group=="stabilization" and stabilization)
             or (group=="qualification" and qualification) or (group=="tooltip" and qualification and case.class=="guided")
-            or (not stabilization and not qualification and (group=="all" or case.id=="migration-review."..group)) then cases[#cases+1]=case end
+            or (not stabilization and not qualification and (group=="all" and case.id~="migration-review.profile" or case.id=="migration-review."..group)) then cases[#cases+1]=case end
     end
     local ok=TL.Runner.Start(cases,{cats={"migration-review"},onDone=Done})
     if not ok then Done() end

@@ -30,8 +30,46 @@ local function Configure(c, fixture, identity)
     c.print = function() end
 end
 
--- The actual page's picker, confirmation button, inline refusal, and return
--- to the ordinary profile controls after a successful recovery.
+-- Standalone guide uses the real service. The factory test double records the
+-- same frame, controls and click handlers without requiring the game renderer.
+local function GuideFactories(c)
+    local function Node()
+        local f = { shown = true, enabled = true, hooks = {}, scripts = {} }
+        function f:SetText(v) self.text = v end
+        function f:SetLabel(v) self.text = v end
+        function f:SetValue(v) self.value = v end
+        function f:SetEnabled(v) self.enabled = v end
+        function f:IsShown() return self.shown end
+        function f:HookScript(event, fn) self.hooks[event] = fn end
+        function f:SetScript(event, fn) self.scripts[event] = fn end
+        function f:SetShown(v)
+            if self.shown == v then return end
+            self.shown = v
+            local hook = self.hooks[v and "OnShow" or "OnHide"]
+            if hook then hook(self) end
+        end
+        function f:Show() self:SetShown(true) end
+        function f:Hide() self:SetShown(false) end
+        function f:GetWidth() return 1920 end
+        function f:GetHeight() return 1080 end
+        for _, name in ipairs({"SetSize", "SetPoint", "SetHeight", "SetFrameStrata", "SetToplevel", "SetClampedToScreen", "EnableMouse", "SetMovable", "RegisterForDrag", "SetWordWrap", "SetScale", "Raise", "Refresh"}) do
+            f[name] = function() end
+        end
+        return f
+    end
+    c.UIParent = Node()
+    c.UISpecialFrames = {}
+    c.CreateFrame = function(_, name) local f = Node(); if name then c[name] = f end; return f end
+    local R = c.TwichUI
+    R.QuietForged = {Window = function() end, Context = function() return {} end}
+    R.DesignComponents = {
+        Text = function(_, _, _, text) local f = Node(); f:SetText(text); return f end,
+        Button = function(_, _, label, _, _, fn) local f = Node(); f:SetLabel(label); f.click = fn; return f end,
+        CloseButton = function(_, _, fn) local f = Node(); f.click = fn; return f end,
+        Dropdown = function(_, _, _, choices, value, fn) local f = Node(); f.choices = choices; f.value = value; f.pick = fn; return f end,
+    }
+end
+
 do
     local identity = { guid = GUID, combat = false }
     local c, S = SettingsClient({ name = "Sample", beforeInit = function(c)
@@ -41,50 +79,44 @@ do
     local R, db = c.TwichUI, c.TwichUIDB
     local PF, K = R.Profiles, S.K
     local choice = K.rowsById.profileCurrent
-    local use = K.rowsById["profiles:restore-selected-profile"]
-    local retry = K.rowsById["profiles:find-my-profile-automatically"]
-    local later = K.rowsById["profiles:decide-later"]
-    local status = K.rowsById["profiles:recovery-status"]
-    local setting = S.variables.TWICHUI_profileCurrent
-    assert(PF.NeedsRecovery() and not PF.Available())
-    assert(choice:GetName() == "Choose saved profile" and setting:GetValue() == "")
-    assert(use:Shown() and not use:Enabled(), "no profile is automatically selected")
-    assert(retry:Shown() and later:Shown() and not status:Shown())
+    local link = K.rowsById["profiles:recover-saved-profile"]
+    assert(PF.NeedsRecovery() and not PF.Available() and not choice:Shown())
+    assert(link:Shown() and not R.ProfileRecoveryUI.Frame())
     local managed = {"profiles:make-a-profile", "profiles:delete-or-reset", "profiles:new-profile",
         "profiles:duplicate-current", "profileCopyFrom", "profiles:rename", "profileDelete", "profiles:reset-current-profile"}
     for _, id in ipairs(managed) do assert(not K.rowsById[id]:Shown(), id .. " must be hidden during recovery") end
+    GuideFactories(c)
+    link.click()
+    local f = R.ProfileRecoveryUI.Frame()
+    assert(f:IsShown() and not c.opened and not f.next.enabled, "guide opens separately with no selection")
     local names = {}
-    for _, option in ipairs(choice.choices()) do names[option.value] = true end
-    assert(names[""] and names["Traveler A"] and names["Traveler B"], "existing choices are offered")
+    for _, option in ipairs(f.choice.choices()) do names[option.value] = true end
+    assert(names["Traveler A"] and names["Traveler B"])
     local state, keys, saved = Copy(db.profileState), Copy(db.profileKeys), Copy(db.profiles)
-    setting:SetValue("Traveler A")
-    assert(use:Enabled() and setting:GetValue() == "Traveler A")
-    assert(not PF.Available() and Same(state, db.profileState) and Same(keys, db.profileKeys) and Same(saved, db.profiles),
-        "choosing a name alone must not change profiles or associations")
-    assert(not setting:SetValueToDefault(), "the choice cannot be reset by Settings defaults")
-    later.click()
-    assert(PF.NeedsRecovery() and Same(keys, db.profileKeys), "deciding later does not change the saved association")
-    assert(R:OpenSettings("profiles") and c.opened == "profiles", "the player can reopen Profiles")
-
-    retry.click()
-    assert(status:Shown() and not status.detail():find("/tui", 1, true), "automatic retry explains an unresolved match inline")
-    assert(not PF.Available() and Same(keys, db.profileKeys))
+    f.choice.pick("Traveler A")
+    assert(f.next.enabled and Same(state, db.profileState) and Same(keys, db.profileKeys) and Same(saved, db.profiles))
+    f.next.click()
+    assert(f.next.text == "Use this profile" and Same(keys, db.profileKeys), "review alone is read-only")
+    f.later.click()
+    assert(not f:IsShown() and PF.NeedsRecovery() and Same(keys, db.profileKeys))
+    link.click(); assert(R.ProfileRecoveryUI.Frame() == f and not f.next.enabled)
+    f.retry.click()
+    assert(f.error.text ~= "" and Same(keys, db.profileKeys))
+    f.choice.pick("Traveler A"); f.next.click()
     identity.combat = true
-    assert(not use:Enabled(), "recovery application is disabled in combat")
-    use.click()
-    assert(status.detail():find("combat", 1, true) and Same(keys, db.profileKeys))
-    identity.combat = false
+    c.FireEvent("PLAYER_REGEN_DISABLED")
+    assert(not f.next.enabled)
+    f.next.click(); assert(Same(keys, db.profileKeys))
+    identity.combat = false; c.FireEvent("PLAYER_REGEN_ENABLED")
     identity.guid = nil
-    use.click()
-    assert(status:Shown() and not status.detail():find("/tui", 1, true) and Same(keys, db.profileKeys),
-        "a real recovery refusal is explained inline and preserves the original assignment")
+    f.next.click(); assert(f.error.text ~= "" and Same(keys, db.profileKeys))
     identity.guid = GUID
-    use.click()
+    f.back.click(); f.choice.pick("Traveler A"); f.next.click(); f.next.click()
     assert(PF.Available() and PF.Current() == "Traveler A" and not PF.NeedsRecovery())
     assert(db.ui.foodDrink.size == 43 and db.profiles["Traveler B"].ui.foodDrink.size == 51)
     for key, name in pairs(keys) do assert(db.profileKeys[key] == name) end
-    assert(not use:Shown() and not retry:Shown() and not later:Shown() and not status:Shown())
-    assert(choice:GetName() == "Current profile" and setting:GetValue() == "Traveler A")
+    assert(not link:Shown() and choice:Shown() and f.next.text == "Done")
+    f.next.click(); assert(not f:IsShown())
     for _, id in ipairs(managed) do assert(K.rowsById[id]:Shown(), id .. " returns after recovery") end
 end
 
@@ -99,10 +131,11 @@ local function Client(identity, fixture, unavailable)
         loads = loads + 1
         if unavailable then return false, "DISABLED" end
         c.TwichUI.SettingsUI = {
-            Open = function(page) opens[#opens + 1] = page; shown = true end,
+            Open = function(page) error("Settings must not open automatically: " .. tostring(page)) end,
             Close = function() shown = false end,
             IsShown = function() return shown end,
         }
+        c.TwichUI.ProfileRecoveryUI = { Open = function() opens[#opens + 1] = "guide"; shown = true; return true end }
         return true
     end
     c.LOADED["!!!TwichUI"] = true
@@ -122,13 +155,13 @@ do
     assert(loads() == 0, "no settings window is opened in combat")
     identity.combat = false
     c.FireEvent("PLAYER_REGEN_ENABLED")
-    assert(loads() == 1 and #opens == 1 and opens[1] == "profiles", "opening is deferred until combat ends")
-    R:CloseSettings()
+    assert(loads() == 1 and #opens == 1 and opens[1] == "guide", "opening is deferred until combat ends")
+    R.SettingsLauncher.DeferProfileRecovery()
     c.FireEvent("PLAYER_LEAVING_WORLD")
     c.FireEvent("PLAYER_ENTERING_WORLD", false, false)
     c.FireEvent("PLAYER_REGEN_ENABLED")
     assert(#opens == 1 and loads() == 1 and R.Profiles.NeedsRecovery(), "closing the guide does not reopen it")
-    assert(R:OpenSettings("profiles") and #opens == 2, "Profiles can be opened voluntarily")
+    assert(R:OpenProfileRecovery() and #opens == 2, "Profiles can be opened voluntarily")
 end
 
 do
@@ -160,7 +193,7 @@ do
     c.FireEvent("PLAYER_ENTERING_WORLD", true, false)
     c.FireEvent("PLAYER_REGEN_ENABLED")
     assert(loads() == 0 and #opens == 0 and c.TwichUI.Profiles.NeedsRecovery(), "deciding later retires the waiting automatic prompt")
-    assert(c.TwichUI:OpenSettings("profiles") and #opens == 1)
+    assert(c.TwichUI:OpenProfileRecovery() and #opens == 1)
 end
 
 do

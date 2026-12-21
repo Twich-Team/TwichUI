@@ -98,4 +98,5 @@ Cards.lua
 QoLCards.lua
 Home.lua
 QuickAccess.lua
+ProfileRecoveryGuide.lua
 Window.lua

@@ -231,6 +231,15 @@ function PF.NeedsRecovery()
     return true,recoveryHoldReason or why
 end
 
+-- Read-only summary for the recovery guide. The held profile is the original
+-- configuration, not evidence that it belongs to the current character.
+function PF.RecoveryDetails()
+    local needed, reason = PF.NeedsRecovery()
+    if not needed then return nil end
+    local _, state = Store()
+    return { preserved = state.live, reason = reason }
+end
+
 -- The profile this character uses (nil until it is known).
 function PF.Current()
     local _, state = Store()
@@ -764,10 +773,12 @@ function SelectLate()
         R:On("PLAYER_REGEN_ENABLED", AfterCombat)   -- one registration, however often this runs
         return false,"combat"
     end
-    local held=ReleaseSelection()
     local switched=target~=state.live
     if switched then
-        local ok,code=Protect("login-select");if not ok then available,why=false,code;HoldSelection();NotifyRecovery();return false,code end
+        local ok,code=Protect("login-select",nil,selectionHold);if not ok then available,why=false,code;HoldSelection();NotifyRecovery();return false,code end
+    end
+    local held=ReleaseSelection()
+    if switched then
         Swap(target)
     else keys[me]=target end
     available, why = true, nil
@@ -885,7 +896,12 @@ function PF.PreviewRecovery(name,explicitKey)
     recoveryPlan={id=recoverySerial,key=key,name=name,guid=guid,player=player,realm=realm,
         source=P.DeepCopy(source),target=P.DeepCopy(target),keys=P.DeepCopy(keys),state=P.DeepCopy(state),
         binding=V and V.Binding(guid),live=state.live,generation=generation}
-    return true,recoverySerial,{profile=name,key=key,sharedWith=#PF.UsedBy(name),operation="reassociate"}
+    return true,recoverySerial,{profile=name,key=key,sharedWith=#PF.UsedBy(name),operation="reassociate",preserved=state.live,
+        sameProfile=name==state.live}
+end
+
+function PF.CancelRecovery(token)
+    if recoveryPlan and recoveryPlan.id == token then recoveryPlan = nil end
 end
 
 function PF.ConfirmRecovery(token)
@@ -914,14 +930,23 @@ function PF.ConfirmRecovery(token)
     local V=R.ProfileRecovery
     if not V then return false,"recovery-unavailable" end
     if V.CanBind then local ok,code=V.CanBind(guid,plan.key,plan.name);if not ok then return false,code end end
+    -- Reconnecting the already-preserved profile to a new identity does not
+    -- replace profile contents or an existing different assignment. A second
+    -- full recovery copy is unnecessary and must not block that operation.
+    local associationOnly = selectionHold and plan.name == state.live
+        and (keys[plan.key] == nil or keys[plan.key] == plan.name)
+    if not associationOnly then
+        local ok,code=V.Capture("reassociate",state.live,RecoveryData(selectionHold or plan.source),
+            {key=plan.key,previous=keys[plan.key],from=state.live,to=plan.name})
+        if not ok then return false,code end
+    end
+    local bound,reason=V.Bind(guid,plan.key,plan.name)
+    if not bound then return false,reason end
     ReleaseSelection()
-    local ok,code=Protect("reassociate");if not ok then HoldSelection();return false,code end
     me=plan.key
     if plan.name~=state.live then Swap(plan.name) else keys[me]=plan.name end
     available,why=true,nil
-    local bound,reason=V.Bind(guid,me,plan.name)
     recoveryPlan=nil
-    if not bound then return false,reason end
     return Finish("reassociate")
 end
 
