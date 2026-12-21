@@ -293,12 +293,23 @@ function P.Migrate(db, steps, from, target)
 end
 
 -- Puts a validated working copy into the live table. Plain assignments only, after everything has passed.
+local function SameData(a,b,seen)
+    if type(a)~=type(b) then return false end
+    if type(a)~="table" then return a==b end
+    seen=seen or {};if seen[a]==b then return true end;seen[a]=b
+    for k,v in pairs(a) do if not SameData(v,b[k],seen) then return false end end
+    for k in pairs(b) do if a[k]==nil then return false end end
+    return true
+end
 function P.Commit(db, work)
     for k in pairs(db) do
         if work[k] == nil then db[k] = nil end
     end
     for k, v in pairs(work) do
-        if db[k] ~= v then db[k] = v end
+        -- Keep untouched groups' original references, as the former copy-on-
+        -- write migration did. Isolation is needed while steps run, not after
+        -- a successful validation of an unchanged branch.
+        if db[k] ~= v and not SameData(db[k],v) then db[k] = v end
     end
 end
 

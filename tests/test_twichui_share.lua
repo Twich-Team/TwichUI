@@ -568,6 +568,8 @@ end
 do
   local C = Boot("ImportFailure")
   local R = C.TwichUI
+  local fault, faults = R.Fault, {}
+  R.Fault = function(source,err) faults[#faults+1]={source=source,message=tostring(err)} end
   local CT, PF = R.TwichConfig, R.Profiles
   local db = C.TwichUIDB
   PF.Duplicate("Other")
@@ -635,6 +637,12 @@ do
   Check(Same(before, Configuration()) and not PF.Exists("From Rich"), "preparation failure left the configuration and profile list intact")
   local retried, report = CT.Apply(entry, { from = "Rich", newProfile = true })
   Check(retried and report.newProfile == "From Rich" and PF.Current() == "From Rich", "the import could be retried after the aborted operations")
+  Check(#faults==3 and faults[1].source=="applying TwichUI settings" and faults[2].source=="applying TwichUI settings"
+    and faults[3].source=="preparing TwichUI settings", "every injected exception reaches the established error service")
+  Check(faults[1].message:find("injected failure after writing custom phrases",1,true)
+    and faults[2].message:find("injected failure after writing custom phrases",1,true)
+    and faults[3].message:find("injected failure while preparing writes",1,true),"only the expected injected failures were reported")
+  R.Fault=fault
 end
 
 do
