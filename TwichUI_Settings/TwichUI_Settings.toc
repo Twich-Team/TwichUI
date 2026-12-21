@@ -92,7 +92,6 @@ ArtworkPicker.lua
 Craft.lua
 Design.lua
 Companion.lua
-ColorPicker.lua
 Previews.lua
 Elements.lua
 previews\QoL.lua

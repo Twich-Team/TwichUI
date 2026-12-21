@@ -125,7 +125,6 @@ local c, S = SettingsClient({ beforeInit = function(c)
   c.GetLocale = function() return "enUS" end
 end })
 local R, K = c.TwichUI, S.K
-R.SettingsColorPicker.disabled = true   -- this file exercises the fallback pickers (the game's, EllesmereUI's); test_settings_color_picker.lua covers the TwichUI one
 -- The game's CloseSpecialWindows (Blizzard_UIParentPanelManager): every listed frame that is shown is hidden.
 local function PressEsc()
   local found = false
@@ -660,49 +659,6 @@ do
   assert(setting:GetValue() == original, "Cancel puts the old color back")
   picker.shown = false
   c.ColorPickerFrame = nil
-end
-
----------------------------------------------------------------------------
--- 4b-own. The compact TwichUI picker speaks the same edit protocol (color_picker test covers its math and lists)
----------------------------------------------------------------------------
-do
-  local CP = R.SettingsColorPicker
-  CP.disabled = false
-  -- the edit protocol through a real swatch
-  UI.Navigate("chronicleLook", "chronicleLookBgColor")
-  local swatch
-  local function Walk(frame)
-    for _, ch in ipairs(frame.children or {}) do
-      if rawget(ch, "SetColorRGB") and ch:IsVisible() and not swatch then swatch = ch end
-      Walk(ch)
-    end
-  end
-  Walk(UI.Frame())
-  assert(swatch, "a swatch is on the page")
-  local setting = S.variables.TWICHUI_chronicleLookBgColor
-  local original = setting:GetValue()
-  swatch.scripts.OnClick(swatch)
-  local f = CP.Frame()
-  assert(f and f:IsShown(), "the TwichUI picker opens")
-  assert(setting:GetValue() == original, "opening changes nothing")
-  f.hexBox:SetText("ff336699"); f.hexBox.scripts.OnEnterPressed(f.hexBox)
-  assert(setting:GetValue() == "ff336699", "a hex entry is live: " .. tostring(setting:GetValue()))
-  f.cancel.scripts.OnClick(f.cancel)
-  assert(setting:GetValue() == original and not f:IsShown(), "Cancel puts the first color back")
-  assert(#CP.Recents() == 0, "a cancelled color is not remembered")
-  swatch.scripts.OnClick(swatch)
-  f.hexBox:SetText("ff102030"); f.hexBox.scripts.OnEnterPressed(f.hexBox)
-  f.ok.scripts.OnClick(f.ok)
-  assert(setting:GetValue() == "ff102030", "Apply keeps the color")
-  assert(CP.Recents()[1] == "ff102030", "and remembers it")
-  -- a bad hex is refused and the field returns to the current color
-  swatch.scripts.OnClick(swatch)
-  f.hexBox:SetText("zzz"); f.hexBox.scripts.OnEnterPressed(f.hexBox)
-  assert(setting:GetValue() == "ff102030" and f.hexBox:GetText() == "ff102030")
-  f:Hide()
-  assert(setting:GetValue() == "ff102030", "closing without a change keeps the color")
-
-  CP.disabled = true
 end
 
 ---------------------------------------------------------------------------
