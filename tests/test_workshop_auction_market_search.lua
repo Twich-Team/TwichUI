@@ -42,7 +42,9 @@ local history=selected.series
 -- A broad query needs a fresh complete catalog, not the focused subset. Reader
 -- work yields to normal test frames while keeping the selected projection intact.
 W.Summary.RESUMES=8
+local contextKey=M.Context().key
 assert(not B.Record(2591,P.BaseKey(2591))and B.Status().loading)
+assert(M.Context().key==contextKey,'transient partition loading changed the external market identity')
 local broad=finish(M.Catalog({query='Cloth'}))
 assert(#broad.rows==24,'server name search lost unrequested partitions: '..#broad.rows)
 assert(selected.series==history and #history.points>0,'other partition validation mutated selected historical evidence')
@@ -71,4 +73,29 @@ local slices=B.Status().slices
 for i=1,10 do FlushTimers()end
 assert(B.Status().slices==slices and not B.Status().loading,'idle reader kept validating completed work')
 assert(B.Status().decoded_parts<=1,'history research exceeded bounded partition cache')
+-- The inline Browse detail is the surviving history consumer. Its selected
+-- projection must remain cached across redraws, and a new item without an
+-- explicit variant must never inherit the previous history link's variant.
+assert(A.Show())
+local exact=P.BaseKey(2589)
+assert(A.OpenMarket(2589,{market='server',serverVariant=exact}))
+local function FinishBrowse()
+ for i=1,3000 do
+  FlushTimers()
+  local p=A.Page('browse')
+  if p and not p.job and not B.Status().loading and p.detail.chartKind=='chart' then return p end
+ end
+ error('inline history did not settle')
+end
+local p=FinishBrowse()
+assert(p.historyVariant==exact and p.detail.chart.series and #p.detail.chart.series.points>0)
+for i=1,5 do FlushTimers()end
+local project,projections=M.Project,0
+M.Project=function(...)projections=projections+1;return project(...)end
+for i=1,5 do A.Render()end
+assert(projections==0,'unchanged selected history was re-read on redraw')
+M.Project=project
+assert(A.OpenMarket(2590,{market='server'}))
+assert(p.historyVariant==nil,'new inline history selection inherited an exact variant')
+A.Hide()
 print('PASSED: retained server name search, complete/focused catalog isolation, exact history and generation updates')

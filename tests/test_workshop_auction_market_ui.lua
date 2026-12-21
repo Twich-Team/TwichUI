@@ -31,6 +31,17 @@ end
 assert(A.OpenMarket(10,{market="Realm|Horde",live=true}));local browse=Settle()
 same(browse.researchMarketKey,"Realm|Horde");same(browse.market.key,"Realm|Horde","explicit saved house retained")
 same(browse.rows[1].unit,900,"historical source never falls back to automatic prices")
+-- The inline detail replaced the variant Advisor action. Selecting an exact
+-- native variant must still avoid the base-item advice service.
+local row=browse.rows[1]
+local oldKey=row.itemKey
+row.itemKey=key
+local decide=W.AdvisorData.Decide
+W.AdvisorData.Decide=function()error("exact variant requested base-item advice")end
+A.Browse.Select(10,"10:0:4:0")
+same(browse.detail.recommendation.text,"Variant-specific advice unavailable","inline variant excludes base-item advice")
+W.AdvisorData.Decide=decide
+row.itemKey=oldKey
 local frames=#c.testFrames
 for i=1,5 do assert(A.Go("market"));Settle();assert(A.Go("browse"));Settle() end
 same(#c.testFrames,frames,"legacy route reuses the Browse window")

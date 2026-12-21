@@ -94,5 +94,10 @@ end
 W.AuctionMarketData.Clear()
 local localProjection=W.AuctionMarketData.Project(10,m,60)
 assert(#localProjection.series.points==60,'local history window was truncated by UI removal')
+-- The inline Browse history consumes this retained local evidence even when
+-- the external source has previously been selected or rejected.
+local inline=A.Browse.HistoryFor(10,false,m,false,{market=m.key})
+assert(inline.state=='chart' and inline.series and #inline.series.points==14 and inline.label:find('Your scans',1,true),
+    'the replacement Browse chart lost local evidence')
 W.Market.History=history
 print('PASSED: retained scoped history, exact absence/unknown/exclusion, compatibility and local isolation')

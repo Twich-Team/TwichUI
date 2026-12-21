@@ -57,6 +57,17 @@ c.TwichUIMarketData=packet;B.Begin(packet)
 for i=1,3000 do local ok,why=B.Step(3);if why~='loading'then assert(ok);break end end
 x=M.Project(2589,key,'recent',14);assert(#x.series.points==1 and x.series.metric=='recent')
 local supply=M.Project(2589,key,'supply',14);assert(supply.series.metric=='supply' and #supply.series.points==1)
+-- The retired Market page used this same chart renderer. A resize still
+-- must preserve the caller's metric-specific formatter and observation basis.
+W.UI.Init()
+local chart=W.UI.AdvancedMarketChart(c.UIParent,260,160)
+local function SupplyText(value)return tostring(value)..' items' end
+chart:Set(supply.series,SupplyText,'server-supply')
+chart:SetWidth(320)
+chart:GetScript('OnSizeChanged')(chart)
+assert(chart.format==SupplyText and chart.data.metric=='supply' and chart.series.basis==supply.series.basis,
+    'resizing external supply replaced its formatter or evidence')
+chart:Hide()
 local minimum=M.Project(2589,key,'minimum',14);assert(minimum.series.metric=='minimum')
 assert(x.series.points[1].provenance and x.source=='market_server','external provenance remains distinct from local minima')
 assert(c.TwichUIWorkshopDB==db and fingerprint(db)==before and native==0 and loads==1,'research altered local data or native AH')
