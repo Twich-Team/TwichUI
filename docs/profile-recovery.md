@@ -48,7 +48,11 @@ The currently released `/tui diagnostics` command opens the existing support/dia
 
 ### Player recovery experience
 
-The addon first checks existing verified GUID bindings and exact GUID ownership in the supported Workshop character store. A unique, valid assignment restores automatically; ambiguous or contradictory records never choose a default by guesswork. When a choice is necessary, Profiles opens once after entering the world and leaving combat. The player selects a saved profile and clicks **Use this profile**; safety-copy, identity and apply checks remain centralized. **Try again** retries reliable automatic matching, and **Later** closes the view without repeated prompts. Normal reset/delete/create controls are hidden during recovery. Recovery failures are explained inline. No recovery command is required for normal player use.
+The addon first checks existing verified GUID bindings and exact GUID ownership in the supported Workshop character store. A unique, valid assignment restores automatically; ambiguous or contradictory records never choose a default by guesswork. A standalone recovery guide opens once after entering the world and leaving combat. It explains the unmatched identity, identifies the currently preserved profile, and lets the player choose a saved profile, review the operation, then click **Use this profile**. **Find automatically** retries reliable matching, and **Later** closes the guide without repeated prompts. The Profiles page can reopen it; normal reset/delete/create controls remain hidden during recovery. Recovery failures are explained inline. No recovery command is required for normal player use.
+
+When confirmation only associates the character with the already-preserved live profile and does not replace a different existing assignment, the service retains that profile's data and adds the verified binding without requiring a redundant full snapshot. This avoids blocking large profiles on the bounded recovery-copy budget. Switching to another saved profile or replacing an existing different assignment still requires the safety copy. A failed or stale confirmation leaves the original configuration held.
+
+For optional developer review, `/tuilab migration capture profile` captures the currently open guide step, with layout and error diagnostics. It never confirms a recovery. Keep screenshots containing player profile names private.
 
 ### Optional support/developer diagnostic and recovery commands
 

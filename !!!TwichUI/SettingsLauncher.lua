@@ -89,9 +89,7 @@ function TryRecoveryPrompt()
     L.DeferProfileRecovery()
     -- Identity may have become reliable during the combat/world wait.
     if R.Profiles.TryAutomaticRecovery and R.Profiles.TryAutomaticRecovery() and not NeedsProfileRecovery() then return end
-    if not R:OpenSettings("profiles") then
-        R.Print("Your saved profiles are kept. Open Profiles when the settings window is available.")
-    end
+    R:OpenProfileRecovery()
 end
 
 if R.Profiles and R.Profiles.OnChange then
@@ -103,6 +101,23 @@ if R.Profiles and R.Profiles.OnChange then
             StopRecoveryWait()
         end
     end)
+end
+
+-- The guide is a separate, lazily constructed window in the existing
+-- companion addon. It can open without constructing the Settings window.
+function R:OpenProfileRecovery()
+    if not NeedsProfileRecovery() then return false, "same" end
+    if InCombatLockdown and InCombatLockdown() then return false, "combat" end
+    L.DeferProfileRecovery()
+    local ok, reason = L.Load()
+    if not ok then
+        R.Print("Your saved profiles are kept. %s", L.Explain(reason))
+        return false, reason
+    end
+    if not R.ProfileRecoveryUI then return false, "INCOMPLETE" end
+    local opened, result = pcall(R.ProfileRecoveryUI.Open)
+    if not opened then R.Fault("profile recovery guide", result); return false, "ERROR" end
+    return result
 end
 
 function R:OpenSettings(page, setting, timing)

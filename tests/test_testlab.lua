@@ -962,6 +962,13 @@ do
   Same(#selected,2,"missed guided tooltip can be recaptured independently")
   Same(selected[1].class,"guided")
   done(nil)
+  Check(not TL.MigrationReview.Start("profile"),"profile capture requires the guide already open")
+  c.TwichUI.ProfileRecoveryUI={IsShown=function() return true end,Frame=function() return frame end}
+  Check(TL.MigrationReview.Start("profile"))
+  Same(#selected,2,"profile capture is isolated from other migration poses")
+  Same(selected[1].id,"migration-review.profile")
+  Same(selected[2].id,"migration-review.diagnostics")
+  done(nil)
 end
 
 ---------------------------------------------------------------------------
