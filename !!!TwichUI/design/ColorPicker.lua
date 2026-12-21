@@ -96,6 +96,11 @@ local function SavedName(ctx, library, color)
     return index and library.favorites[index].name or PaletteName(ctx, color)
 end
 
+-- A host that keeps the library (the settings window) sets ctx.colorLibraryChanged(library); nothing else changes.
+local function Changed(ctx)
+    if ctx.colorLibraryChanged then ctx.colorLibraryChanged(Library(ctx)) end
+end
+
 local function Recent(library, value)
     local list = library.recent
     local old = Find(list, value)
@@ -666,6 +671,7 @@ local function Build(ctx, host)
         else
             session.notice = "Favorites full. Remove an entry."; Paint(); return false
         end
+        Changed(ctx)
         SwitchCollection("Favorites"); session.notice = "Favorite saved. Apply when ready."; Paint()
         collectionScroll:SetVerticalScroll(math.min(collectionScroll:GetVerticalScrollRange(), math.floor((index - 1) / favoriteColumns) * gridStep))
         return index
@@ -677,7 +683,8 @@ local function Build(ctx, host)
     function popup:RemoveFavorite(index)
         if not session or not library.favorites[index] then return false end
         DismissSwatchTooltip()
-        table.remove(library.favorites, index); SwitchCollection("Favorites"); LayoutGrid(); Paint(); return true
+        table.remove(library.favorites, index); Changed(ctx)
+        SwitchCollection("Favorites"); LayoutGrid(); Paint(); return true
     end
     function popup:SelectRecent(index)
         local entry = library.recent[index]; if not session or not entry then return false end
@@ -690,7 +697,7 @@ local function Build(ctx, host)
         session = nil; invalid = {}
         popup:Hide()
         if commit then
-            Recent(library, edit.current); edit.owner:_CommitColor(edit.current)
+            Recent(library, edit.current); Changed(ctx); edit.owner:_CommitColor(edit.current)
             if edit.commit then edit.commit(unpack(edit.current)) end
         elseif not Equal(edit.current, edit.original) and edit.preview then edit.preview(unpack(edit.original)) end
         return true
@@ -758,6 +765,13 @@ end
 
 -- The trigger owns only its committed value. All popup motion and edits are scratch-local;
 -- callers receive live preview separately from their explicit Apply transaction.
+-- The shared popup for a context, built on first use. Callers begin an edit with
+-- popup:Begin(owner, { alpha, default, preview, commit, previewAnchor }, { r, g, b, a }); owner needs _CommitColor(color).
+function C.ColorPickerPopup(ctx, host)
+    if not ctx.colorPicker then ctx.colorPicker = Build(ctx, host) end
+    return ctx.colorPicker
+end
+
 function C.ColorPicker(ctx, parent, width, options)
     options = options or {}
     local initial = ExactColor(unpack(options.value or { 1, 1, 1, 1 }))

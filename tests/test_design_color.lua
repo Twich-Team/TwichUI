@@ -204,6 +204,11 @@ assert(picker:Cancel()); Same(#commits,1); Same(previews[#previews][4],128/255);
 Same(trigger:ReviewDetails().recent,1); Same(trigger:ReviewDetails().favorites,1)
 assert(trigger:Open()); assert(picker:Reset()); Same(picker:ReviewDetails().current,"#33996633")
 ctx:ClosePopovers(); Same(picker:ReviewDetails().open,false); Same(#commits,1)
+-- a host that keeps the library hears every change to it (settings persists favorites and recents this way)
+local heard = 0; ctx.colorLibraryChanged = function(lib) heard = heard + 1; assert(lib.favorites and lib.recent) end
+assert(trigger:Open()); assert(picker:RemoveFavorite(1)); Same(picker:ReviewDetails().favorites,0); Same(heard,1)
+assert(picker:SaveFavorite("Heard")); Same(heard,2); assert(picker:AcceptColor()); Same(heard,3)
+ctx.colorLibraryChanged = nil
 assert(trigger:Open()); assert(picker:RemoveFavorite(1)); Same(picker:ReviewDetails().favorites,0)
 trigger:Hide(); Same(picker:ReviewDetails().open,false)
 trigger:Show(); trigger:ResetReview(); Same(trigger:ReviewDetails().committed,"#FF6633FF"); Same(trigger:ReviewDetails().recent,0)

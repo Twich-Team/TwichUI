@@ -539,6 +539,76 @@ local function Restore(e)
     end
 end
 
+-- The approved V2.4 picker (design/ColorPicker.lua): hex and exact RGBA, the named TwichUI palette, favorites and
+-- recent colors. It speaks the edit protocol below: live colors reach the setting through its own path, Cancel and
+-- Esc put the first color back once, Apply keeps it, a profile change or the window closing ends the edit. Its
+-- favorites and recent colors are kept in TwichUIDB.ui.colorPicker (bounded by the picker), nowhere else.
+local function Library(ctx)
+    local ui = type(TwichUIDB) == "table" and type(TwichUIDB.ui) == "table" and TwichUIDB.ui.colorPicker
+    local lib = { favorites = {}, recent = {} }
+    if type(ui) ~= "table" then return lib end
+    for _, v in ipairs(type(ui.favorites) == "table" and ui.favorites or {}) do
+        if type(v) == "table" and type(v.c) == "string" and v.c:match("^%x%x%x%x%x%x%x%x$") and #lib.favorites < 24 then
+            local r, g, b = Wg.ParseHex(v.c)
+            lib.favorites[#lib.favorites + 1] = { color = { r, g, b, tonumber(v.c:sub(1, 2), 16) / 255 }, name = type(v.n) == "string" and v.n:sub(1, 40) or nil }
+        end
+    end
+    for _, v in ipairs(type(ui.recent) == "table" and ui.recent or {}) do
+        if type(v) == "string" and v:match("^%x%x%x%x%x%x%x%x$") and #lib.recent < 8 then
+            local r, g, b = Wg.ParseHex(v)
+            lib.recent[#lib.recent + 1] = { color = { r, g, b, tonumber(v:sub(1, 2), 16) / 255 } }
+        end
+    end
+    return lib
+end
+
+local function SaveLibrary(lib)
+    if R.Persist and R.Persist.IsHeld("TwichUIDB") or type(TwichUIDB) ~= "table" then return end
+    if type(TwichUIDB.ui) ~= "table" then TwichUIDB.ui = {} end
+    local function Text(c) local h = Hex(c[1], c[2], c[3]); return ("%02x"):format(math.floor((c[4] or 1) * 255 + 0.5)) .. h:sub(3) end
+    local out = { favorites = {}, recent = {} }
+    for _, f in ipairs(lib.favorites) do out.favorites[#out.favorites + 1] = { c = Text(f.color), n = f.name } end
+    for _, f in ipairs(lib.recent) do out.recent[#out.recent + 1] = Text(f.color) end
+    TwichUIDB.ui.colorPicker = out
+end
+
+ColorPicker.LoadLibrary, ColorPicker.SaveLibrary = Library, SaveLibrary
+
+local function OpenOwn(e, hex)
+    local Q, C = R.QuietForged, R.DesignComponents
+    if not (Q and C and C.ColorPickerPopup) or not e.owner then return false end
+    local host = e.owner
+    while host:GetParent() and host:GetParent() ~= UIParent do host = host:GetParent() end
+    local ok, popup = pcall(function()
+        local ctx = Q.Context(host)
+        if not ctx.colorPicker then
+            ctx.colorLibrary = Library(ctx)
+            ctx.colorLibraryChanged = SaveLibrary
+        end
+        return C.ColorPickerPopup(ctx, host)
+    end)
+    if not ok or not popup then return false end
+    function e.owner:_CommitColor(color) if self.SetColorRGB then self:SetColorRGB(color[1], color[2], color[3]) end end
+    local function Live2() return Live(e) and e.generation == Generation() end
+    local function Pass(r, g, b)
+        if not Live2() or r == nil then return end
+        local out = Hex(r, g, b)
+        if out == e.last then return end
+        e.last = out
+        e.onPick(out)
+    end
+    e.frame = function() return popup end
+    local r, g, b = Wg.ParseHex(hex)
+    e.opening = true
+    local began = pcall(popup.Begin, popup, e.owner, {
+        alpha = false, default = { r, g, b, 1 },
+        preview = Pass,
+        commit = function(nr, ng, nb) Pass(nr, ng, nb); if Live(e) then e.done = true; edit = nil end end,
+    }, { r, g, b, 1 })
+    e.opening = false
+    return began
+end
+
 local function OpenEllesmere(e, r, g, b)
     local eui = Ellesmere()
     if not eui then return false end
@@ -579,6 +649,7 @@ end
 
 -- Whether any color picker (the game's or EllesmereUI's) is up; Esc then belongs to it.
 function ColorPicker.Shown()
+    if edit and edit.frame and edit.frame() and edit.frame():IsShown() then return true end
     local f = _G.ColorPickerFrame
     if f and f:IsShown() then return true end
     f = EllesmereFrame()
@@ -604,6 +675,8 @@ function ColorPicker.Open(owner, hex, onPick)
         if edit == e then edit = nil end
         return false
     end
+    if OpenOwn(e, e.original) then return true end
+    e.done = false
     if not Ellesmere() and LoadEllesmere() and C_Timer and C_Timer.After then
         -- just loaded: open next frame, unless the edit was given up meanwhile (Cancel clears it)
         C_Timer.After(0, function() if edit == e then Start() end end)

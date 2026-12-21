@@ -662,6 +662,31 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- 4b-own. The approved V2.4 picker's favorites and recents are kept in one bounded place and read back safely
+-- (the picker itself needs the design files, which this client does not load; design color tests cover it)
+---------------------------------------------------------------------------
+do
+  local CPK = R.SettingsWidgets.ColorPicker
+  assert(c.TwichUIDB.ui.colorPicker == nil, "reading the library creates nothing")
+  local lib = CPK.LoadLibrary()
+  assert(#lib.favorites == 0 and #lib.recent == 0)
+  lib.favorites[1] = { color = { 0.2, 0.4, 0.6, 1 }, name = "Sea" }
+  lib.recent[1] = { color = { 1, 0, 0, 0.5 } }
+  CPK.SaveLibrary(lib)
+  local saved = c.TwichUIDB.ui.colorPicker
+  assert(saved.favorites[1].c == "ff336699" and saved.favorites[1].n == "Sea" and saved.recent[1] == "80ff0000", "saved as AARRGGBB text")
+  local back = CPK.LoadLibrary()
+  assert(#back.favorites == 1 and back.favorites[1].name == "Sea" and math.abs(back.recent[1].color[4] - 0x80 / 255) < 0.004, "and read back")
+  saved.favorites[2] = "junk"; saved.favorites[3] = { c = "zz" }; saved.recent[2] = 5
+  back = CPK.LoadLibrary()
+  assert(#back.favorites == 1 and #back.recent == 1, "damaged entries are ignored")
+  for i = 1, 40 do saved.favorites[i] = { c = ("ff0000%02x"):format(i) }; saved.recent[i] = ("ff00ff%02x"):format(i) end
+  back = CPK.LoadLibrary()
+  assert(#back.favorites == 24 and #back.recent == 8, "bounded as the picker is")
+  c.TwichUIDB.ui.colorPicker = nil
+end
+
+---------------------------------------------------------------------------
 -- 4b2. Notification appearance (TwichUI_Settings/pages/Notifications.lua, modules/NotifyLook.lua): the page edits
 -- the shared look or one card; a card that follows the shared look is greyed out and says so; a color edit that is
 -- cancelled puts the card's look back; a preview card stays up while it is edited
