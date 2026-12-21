@@ -11,6 +11,7 @@
 
 # The page list and the controls pages describe themselves with (no frames)
 Kit.lua
+Directory.lua
 
 # One file per page, in any order (each page says its place)
 pages\Overview.lua

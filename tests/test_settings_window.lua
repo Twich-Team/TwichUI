@@ -1320,8 +1320,8 @@ do
   c.LibStub = nil   -- section 5e leaves a stand-in that isn't callable; pages drawn here call LibStub when it exists
 
   -- Return the Favor uses the same card host, without turning on the feature or its movable sample.
-  local savedBeforePreview = Saved()
   UI.Navigate("buffBack")
+  local savedBeforePreview = Saved()   -- after the visit, which Quick access may count
   local favorCard = K.pages.buffBack.rows[1]
   assert(favorCard.card.preview == "buffBack.list", "the feature card declares its preview")
   local favorHost = P.Host(win, favorCard.card.preview, 560)
@@ -1957,12 +1957,15 @@ do
   local keys = Shown()
   assert(not Has("QUICK ACCESS"), "no history: no section")
   assert(c.TwichUIDB.quickAccess == nil, "opening and looking writes nothing")
-  assert(Has("EVERYDAY") and Has("ADVENTURE") and Has("TOOLS"), "the fixed groups are as they were")
-  local fixed = {}   -- Home and the three groups, in order (a page this build does not have is not in the list)
-  for _, key in ipairs({ "overview", "notifications", "reminders", "healerWatch", "qol", "chronicle", "navigation", "fishing", "workshop", "magicInventory", "auction" }) do
-    if K.pages[key] then fixed[#fixed + 1] = key end
+  local fixed = { "overview" }   -- Home, then the V2.5 categories in order (a page this build does not have is not in the list)
+  for _, cat in ipairs(K.CATEGORIES) do
+    local any = false
+    for _, page in ipairs(K.SidebarOrder()) do
+      if K.CategoryOf(page) == cat.key then fixed[#fixed + 1] = page.key; any = true end
+    end
+    assert(not any or Has(cat.label:upper()), "the category heading is shown: " .. cat.label)
   end
-  assert(table.concat(keys, ",") == table.concat(fixed, ","), "the fixed list and its order are unchanged: " .. table.concat(keys, ","))
+  assert(table.concat(keys, ",") == table.concat(fixed, ","), "the category list and its order: " .. table.concat(keys, ","))
 
   -- a feature opened once is not yet a habit; opened again later it is offered
   Click("pins"); assert(Score("pins") == 1, "a click on a row counts")
@@ -1973,7 +1976,7 @@ do
   keys = Shown()
   assert(Has("QUICK ACCESS"), "the section appears without a reload")
   local at = Index(keys, "pins")
-  assert(at and at > Index(keys, "auction") and #keys == #fixed + 1, "its shortcut sits below Tools: " .. table.concat(keys, ","))
+  assert(at and at == 2 and #keys == #fixed, "its shortcut sits first, under Home, and leaves its category: " .. table.concat(keys, ","))
   local seen = 0 for _, k in ipairs(keys) do if k == "pins" then seen = seen + 1 end end
   assert(seen == 1, "shown once, even though it is the page on screen")
 
@@ -2013,9 +2016,7 @@ do
   for _, key in ipairs({ "overview", "profiles", "sharing", "troubleshooting" }) do UI.Navigate(key); now = now + 11 * MIN; UI.Navigate("overview"); now = now + 11 * MIN end
   local f = QA.Records()
   assert(f.overview == nil and f.profiles == nil and f.sharing == nil and f.troubleshooting == nil, "utility pages are never counted")
-  -- nor the fixed features
-  UI.Navigate("chronicle"); UI.Navigate("auction")
-  assert(f.chronicle == nil and f.auction == nil, "features already in the list are not tracked")
+  -- V2.5: every feature sits in a category, so any of them can become a shortcut (no fixed, untracked list)
 
   -- the window coming back is not a visit; a command naming a page is
   Reset(); now = now + 86400
@@ -2048,14 +2049,17 @@ do
     for _ = 1, 2 do Click(key); now = now + 11 * MIN; Click("overview"); now = now + 11 * MIN end
   end
   keys = Shown()
+  local habit = { pins = true, food = true, hazard = true, gear = true, mage = true, cozyBag = true }
   local quick = 0
-  for _, k in ipairs(keys) do if k == "pins" or k == "food" or k == "hazard" or k == "gear" or k == "mage" or k == "cozyBag" then quick = quick + 1 end end
-  assert(quick == 3, "never more than three shortcuts: " .. table.concat(keys, ","))
+  for i = 2, 4 do if habit[keys[i]] then quick = quick + 1 end end
+  local once = 0
+  for _, k in ipairs(keys) do if habit[k] then once = once + 1 end end
+  assert(quick == 3 and once == 6, "never more than three shortcuts, and no page is listed twice: " .. table.concat(keys, ","))
 
   -- a page that is not a shortcut still shows in the list while it is on screen, once
   Click("restedxp")
   keys = Shown()
-  assert(Index(keys, "restedxp") and Index(keys, "restedxp") == #keys, "the page being shown is the last row")
+  assert(Index(keys, "restedxp"), "the page being shown is listed in its category")
   local n = 0 for _, k in ipairs(keys) do if k == "restedxp" then n = n + 1 end end
   assert(n == 1)
 

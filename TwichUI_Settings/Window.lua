@@ -1254,14 +1254,19 @@ local function BuildNav()
         state.navItems[#state.navItems + 1] = item
         byKey[page.key] = item
     end
-    local groups = {
-        { label = "Everyday", keys = { "notifications", "reminders", "healerWatch", "qol" } },
-        { label = "Adventure", keys = { "chronicle", "navigation", "fishing" } },
-        { label = "Tools", keys = { "workshop", "magicInventory", "auction" } },
-        { label = "Quick access", keys = {}, tip = "Features you visit often or recently." },
-        { label = "More features", keys = {} },
-    }
-    local quickGroup, moreGroup = groups[4], groups[5]
+    local groups = { { label = "Quick access", keys = {}, tip = "Features you visit often or recently." } }
+    local byCategory = {}
+    for _, cat in ipairs(K.CATEGORIES) do
+        local group = { label = cat.label, keys = {} }
+        groups[#groups + 1] = group
+        byCategory[cat.key] = group
+    end
+    for _, page in ipairs(K.SidebarOrder()) do
+        local group = byCategory[K.CategoryOf(page)]
+        if group then group.keys[#group.keys + 1] = page.key end
+    end
+    groups[#groups + 1] = { label = "More features", keys = {} }
+    local quickGroup, moreGroup = groups[1], groups[#groups]
     for _, group in ipairs(groups) do
         group.frame = CreateFrame("Frame", nil, child)
         group.frame:SetHeight(NAV_GROUP)
@@ -1275,7 +1280,6 @@ local function BuildNav()
         end
     end
     local pinned = { overview = true }
-    for _, group in ipairs(groups) do for _, key in ipairs(group.keys) do pinned[key] = true end end
     state.pinned = pinned
     -- Quick access: looked at when the window opens and when a visit is counted, never otherwise. A change only
     -- marks the list to be laid out again.
@@ -1307,13 +1311,17 @@ local function BuildNav()
         moreGroup.keys = root and not pinned[root.key] and not listed[root.key] and { root.key } or {}
         for _, group in ipairs(groups) do
             local exists = false
-            for _, key in ipairs(group.keys) do if byKey[key] then exists = true end end
+            local shown = {}
+            for _, key in ipairs(group.keys) do
+                -- a shortcut sits in Quick access, not again in its category
+                if byKey[key] and (group == quickGroup or not listed[key]) then exists = true; shown[#shown + 1] = key end
+            end
             group.frame:SetShown(exists)
             if exists then
                 y = y + 10
                 group.frame:ClearAllPoints(); group.frame:SetPoint("TOPLEFT", 0, -y); group.frame:SetPoint("TOPRIGHT", 0, -y)
                 y = y + NAV_GROUP
-                for _, key in ipairs(group.keys) do Place(key) end
+                for _, key in ipairs(shown) do Place(key) end
             end
         end
         child:SetHeight(y + 4)
