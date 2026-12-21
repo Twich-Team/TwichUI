@@ -346,6 +346,8 @@ local function StyleText(fs, fresh)
         fs:SetTextColor(unpack(fs.twichColor)); fs.twichColor = nil
     end
 end
+-- Settings-only samples use the same text style in their private layout renderer.
+function T.StyleSampleText(fs) StyleText(fs, true) end
 function A.TrackerLookColor(hex)
     local MS = R.MenuStyle
     local r, g, b = MS and MS.ParseColor(hex)

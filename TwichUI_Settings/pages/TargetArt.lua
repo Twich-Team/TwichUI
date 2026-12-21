@@ -10,9 +10,9 @@ local P = {}
 R.TargetArtPage = P
 
 local W = 644                  -- the settings window's content width
-local HOST_H = 584
+local HOST_H = 412
 local CANVAS_W, CANVAS_H = 430, 200
-local CHOICE_STEP = 25        -- the artwork buttons beside the sample, one under another
+local CHOICE_STEP = 28        -- compact artwork choices beside the preview
 local SAMPLE_W, SAMPLE_H = 181, 52   -- EllesmereUI's default target frame, when the real one can't be measured
 
 local function Wg() return R.SettingsWidgets end
@@ -45,6 +45,18 @@ end
 local function Refresh()
     if not (f and built and f:IsVisible()) then return end
     local ta, d = TA(), D()
+    local width = math.max(W, f:GetWidth() or W)
+    local styleWidth = math.floor((width - 22) / 2)
+    for i, card in ipairs(f.styles) do
+        card:SetWidth(styleWidth)
+        card:ClearAllPoints()
+        card:SetPoint("TOPLEFT", 4 + (i - 1) * (styleWidth + 14), -2)
+    end
+    local canvasWidth = width - (W - CANVAS_W)
+    f.body:SetWidth(width)
+    f.canvas:SetWidth(canvasWidth)
+    f.size:SetWidth(canvasWidth)
+    f.about:SetWidth(width - 8)
     local w, h, real = SampleSize()
     f.sample:SetSize(w, h)
     f.health:SetHeight(math.max(1, h * 0.85))
@@ -65,16 +77,23 @@ local function Refresh()
     tex:SetDrawLayer(not modern and ta.Get("layer") == "behind" and "BACKGROUND" or "OVERLAY", 1)
     f.portrait:SetSize(h, h)
     f.portrait:SetShown(modern)
+    local count = 0
     for _, b in ipairs(f.choices) do
-        b:SetShown(not modern or ta.MODERN[b.id] ~= nil)
+        local shown = not modern or ta.MODERN[b.id] ~= nil
+        b:SetShown(shown)
         b.mark:SetShown(b.id == id)
+        if shown then
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", f.canvas, "TOPRIGHT", 12 + (count % 2) * 94, -23 - math.floor(count / 2) * CHOICE_STEP)
+            count = count + 1
+        end
     end
     for _, card in ipairs(f.styles) do
         card.mark:SetShown(card.id == ta.Get("style"))
         card.selected:SetText(card.id == ta.Get("style") and "Selected" or "Choose style")
     end
     f.live:ClearAllPoints()
-    f.live:SetPoint("TOPLEFT", f.choices[1]:GetParent(), "TOPLEFT", CANVAS_W + 20, -40 - ((modern and 3 or #ta.ART_ORDER) + 1) * CHOICE_STEP)
+    f.live:SetPoint("TOPLEFT", f.canvas, "TOPRIGHT", 12, -28 - math.ceil(count / 2) * CHOICE_STEP)
     f.live:SetText(d.PreviewActive() and "Stop" or "Show on my target frame")
     f.liveNote:SetText(d.PreviewActive()
         and "Showing on your target frame whatever you target. Target something to see it; it stops when you close these settings or enter combat."
@@ -91,7 +110,7 @@ local function Build()
         { "legacy", "Legacy Dragons", "Customizable positioning and sizing.", "Classic" },
     }) do
         local card = CreateFrame("Button", nil, f, "BackdropTemplate")
-        card:SetSize(310, 166)
+        card:SetSize(310, 114)
         card:SetPoint("TOPLEFT", 4 + (i - 1) * 324, -2)
         G.Surface(card, pal.surface, 1, pal.bronzeLo, 0.8)
         card.id = style[1]
@@ -111,31 +130,33 @@ local function Build()
         local caption = G.Text(card, "meta")
         caption:SetPoint("TOPLEFT", 12, -32)
         caption:SetText(style[3])
+        caption:SetWidth(180); caption:SetWordWrap(true)
         local badge = G.Text(card, "meta")
         badge:SetPoint("BOTTOMLEFT", 12, 12)
         badge:SetText(style[4])
         card.selected = G.Text(card, "meta")
-        card.selected:SetPoint("BOTTOMRIGHT", -12, 12)
+        card.selected:SetPoint("BOTTOMLEFT", 90, 12)
         local art = card:CreateTexture(nil, "ARTWORK")
         if style[1] == "modern" then
             art:SetTexture(ta.MODERN.boss.path)
-            art:SetSize(140, 140)
-            art:SetPoint("CENTER", 0, -12)
+            art:SetSize(108, 108)
+            art:SetPoint("RIGHT", -4, 0)
         else
             art:SetTexture(ta.ART.boss.path)
             art:SetTexCoord(0, ta.ART.boss.width / ta.TEXTURE_SIZE, 0, ta.ART.boss.height / ta.TEXTURE_SIZE)
-            art:SetSize(68, 95)
-            art:SetPoint("CENTER", 0, -5)
+            art:SetSize(64, 89)
+            art:SetPoint("RIGHT", -14, 0)
         end
         f.styles[i] = card
     end
     local body = CreateFrame("Frame", nil, f)
+    f.body = body
     body:SetSize(W, 400)
-    body:SetPoint("TOPLEFT", 0, -184)
+    body:SetPoint("TOPLEFT", 0, -126)
     f.about = G.Text(body, "small")
     f.about:SetPoint("TOPLEFT", 4, -2)
     f.about:SetWidth(W - 8)
-    f.about:SetText("Choose artwork on the right to try it on this sample. Preview choices are never saved.")
+    f.about:SetText("Choose an artwork to preview it, or click the canvas to edit the selected style.")
 
     local canvas = CreateFrame("Frame", nil, body, "BackdropTemplate")
     canvas:SetSize(CANVAS_W, CANVAS_H)
@@ -145,7 +166,7 @@ local function Build()
     f.canvas = canvas
 
     local sample = CreateFrame("Frame", nil, canvas, "BackdropTemplate")
-    sample:SetPoint("TOPLEFT", 40, -78)
+    sample:SetPoint("CENTER", canvas, "CENTER", -40, 0)
     G.Surface(sample, pal.surface, 1, pal.bronzeLo, 0.8)
     f.sample = sample
     local health = sample:CreateTexture(nil, "BORDER")
@@ -160,6 +181,14 @@ local function Build()
     f.portrait:SetTexture([[Interface\Icons\Ability_Hunter_Pet_Bear]])
     f.portrait:SetPoint("RIGHT", sample, "RIGHT", 0, 0)
     f.art = sample:CreateTexture(nil, "OVERLAY", nil, 1)
+    f.inspect = CreateFrame("Button", nil, canvas)
+    f.inspect:SetAllPoints(canvas)
+    f.inspect:SetFrameLevel(sample:GetFrameLevel() + 3)
+    R.SettingsMaterial.MaterialHover(f.inspect)
+    f.inspect:SetScript("OnClick", function()
+        R.SettingsUI.Navigate("targetArt", Legacy() and "targetArtTuneScale" or "targetArtStyle")
+    end)
+    R.Interact.Tip(f.inspect, "Edit decoration", "Open the selected artwork's tuning controls or choose the artwork style.")
 
     f.size = G.Text(body, "meta")
     f.size:SetPoint("TOPLEFT", canvas, "BOTTOMLEFT", 0, -4)
@@ -167,16 +196,19 @@ local function Build()
 
     local x = CANVAS_W + 20
     local label = G.Text(body, "heading")
-    label:SetPoint("TOPLEFT", x, -34)
+    label:SetPoint("TOPLEFT", canvas, "TOPRIGHT", 16, -2)
     label:SetText("Artwork in this preview")
     f.choices = {}
+    local labels = { boss = "Boss", elite = "Elite", rare = "Rare", bossWide = "Boss wide", eliteWide = "Elite wide", rareWide = "Rare wide",
+        bossSpear = "Boss spear", eliteSpear = "Elite spear", rareSpear = "Rare spear" }
     for i, id in ipairs(ta.ART_ORDER) do
-        local b = G.Button(body, ({ boss = "Boss", elite = "Elite", rare = "Rare" })[id] or ta.ART[id].label, 170, "secondary", function()
+        local b = G.Button(body, labels[id], 90, "secondary", function()
             D().SetPreviewArt(id)
             Refresh()
             K.RefreshOverview()   -- the fine-tune rows follow this choice
         end)
-        b:SetPoint("TOPLEFT", x, -34 - i * CHOICE_STEP)
+        b:SetPoint("TOPLEFT", canvas, "TOPRIGHT", 12, -23 - i * CHOICE_STEP)
+        R.Interact.Tip(b, ta.ART[id].label, "Show this artwork in the preview.")
         b.id = id
         b.mark = b:CreateTexture(nil, "OVERLAY")
         b.mark:SetColorTexture(pal.teal[1], pal.teal[2], pal.teal[3], 1)
@@ -211,6 +243,7 @@ function P.Frame()
         if not built then Build() end
         Refresh()
     end)
+    f:SetScript("OnSizeChanged", Refresh)
     f:SetScript("OnHide", function() if D() then D().PreviewStop() end end)   -- leaving the page or closing the window
     return f
 end
@@ -241,7 +274,7 @@ K.Page({
         status = function() return K.OnOff(On()) end,
     },
     when = function() return R.TargetArt ~= nil and R.TargetArtDisplay ~= nil end,
-    host = function() return P.Frame() end, hostAfter = "Artwork style", hostHeight = function() return Legacy() and HOST_H or HOST_H - 100 end,
+    host = function() return P.Frame() end, hostAfter = "Target Portrait Decorations", hostHeight = HOST_H,
     build = function()
         local Header, Toggle, Under = K.Header, K.Toggle, K.Under
         local BOOL, STRING, NUMBER = K.BOOL, K.STRING, K.NUMBER

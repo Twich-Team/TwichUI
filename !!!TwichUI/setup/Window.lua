@@ -9,7 +9,7 @@ local W = {}
 R.Window = W
 
 local GOLD, GREY, RED, GREEN = R.GOLD, R.GREY, R.RED, R.GREEN
-local WIDTH, HEIGHT = 720, 580
+local WIDTH, HEIGHT = 752, 600
 local ROW_H = 24
 local MAIN_HEADER = 66        -- the main window's strip: the name and the tabs, whose lower line is the tabs' rule
 local POPUP_HEADER = 34       -- the title strip of a popup, inside the frame's rails (FrameLook.lua)
@@ -30,8 +30,10 @@ local toast                      -- transfer toast (built on first use)
 local function Look() return R.Look end
 
 -- A font string's color from the palette's role ("text", "textDim", "stone", "bronzeText"), dimmed by k.
+local COLOR_ROLE = { text = "bodyText", textDim = "supportText", stone = "supportText", bronzeText = "accentText" }
 local function Ink(fs, role, k)
-    local c = Look().pal[role]
+    local c = R.QuietForged and COLOR_ROLE[role] and { R.QuietForged.Context(fs:GetParent()):Color(COLOR_ROLE[role]) }
+        or Look().pal[role]
     k = k or 1
     fs:SetTextColor(c[1] * k, c[2] * k, c[3] * k)
 end
@@ -56,6 +58,11 @@ local function Text(parent, template, size)
         fs = Look().Text(parent, "title")   -- the title face, as the settings window's
     else
         fs = parent:CreateFontString(nil, "OVERLAY", template)
+    end
+    if R.QuietForged then
+        local fontRole = template == "GameFontNormalLarge" and "sectionTitle"
+            or (template == "GameFontHighlight" or template == "GameFontNormal") and "body" or "supporting"
+        R.QuietForged.Font(fs, fontRole, size or (fontRole == "sectionTitle" and 20 or fontRole == "body" and 14 or 13))
     end
     fs:SetJustifyH("LEFT")
     Ink(fs, ROLE[template] or "text")
@@ -107,17 +114,20 @@ end
 
 local function Section(parent, num, title, y)
     local n = Text(parent, "GameFontNormalLarge")
-    n:SetPoint("TOPLEFT", 16, y)
+    n:SetPoint("TOPLEFT", 24, y)
     n:SetText(num)
     Ink(n, "bronzeText")
-    local t = Text(parent, "GameFontNormal")
+    local t = Text(parent, "GameFontNormalLarge")
     t:SetPoint("LEFT", n, "RIGHT", 8, 0)
     t:SetText(title)
     Ink(t, "text")
     return n, t
 end
 
-local function ProgressBar(parent)
+local function ProgressBar(parent, toastBar)
+    if not toastBar and R.LegacyDesign and R.CraftLook then
+        return R.CraftLook.Progress(parent, WIDTH - 32, 8, false)
+    end
     local L = Look()
     local bar = CreateFrame("StatusBar", nil, parent, "BackdropTemplate")
     bar:SetSize(WIDTH - 32, 8)
@@ -130,11 +140,38 @@ local function ProgressBar(parent)
     return bar
 end
 
+local function Well(frame)
+    if R.LegacyDesign then return R.LegacyDesign.PanelFace(frame, "well") end
+    return Look().Well(frame, 0.9)
+end
+
+-- Keep cards as regions behind the existing controls, using the same material and divider as Settings Center.
+local function Card(parent, top, bottom)
+    local x1, x2 = 12, WIDTH - 12
+    if not (R.QuietForged and R.DesignComponents) then
+        return Look().Card(parent, x1, top, x2, bottom)
+    end
+    local Q, C = R.QuietForged, R.DesignComponents
+    local ctx = Q.Context(parent)
+    local art, backing = C.Material(ctx, parent, "charcoal_panel", "panel")
+    local function Bounds(region, left, y1, right, y2)
+        region:ClearAllPoints()
+        region:SetPoint("TOPLEFT", parent, "TOPLEFT", left, y1)
+        region:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", right, y2)
+    end
+    Bounds(backing, x1, top, x2, bottom)
+    Bounds(art, x1, top, x2, bottom)
+    Bounds(C.Fill(ctx, parent, "separator", 1, "BORDER"), x1, top, x2, top - 1)
+    Bounds(C.Fill(ctx, parent, "separator", 1, "BORDER"), x1, bottom + 1, x2, bottom)
+    Bounds(C.Fill(ctx, parent, "separator", 1, "BORDER"), x1, top, x1 + 1, bottom)
+    Bounds(C.Fill(ctx, parent, "separator", 1, "BORDER"), x2 - 1, top, x2, bottom)
+end
+
 local function ListBox(parent, height, width)
     width = width or (WIDTH - 32)
     local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     box:SetSize(width, height)
-    Look().Well(box, 0.9)
+    Well(box)
     local scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 6, -6)
     scroll:SetPoint("BOTTOMRIGHT", -26, 6)
@@ -640,33 +677,33 @@ local function BuildShare(p)
     mine.intro:SetText("Send your selected addon settings and optional layout to a friend. They can review everything before applying it.")
 
     -- The three steps each sit on a card, as the settings window's sections do.
-    local L = Look()
-    L.Card(p, 8, -34, WIDTH - 8, -124)
-    L.Card(p, 8, -130, WIDTH - 8, -252)
-    L.Card(p, 8, -258, WIDTH - 8, -378)
+    Card(p, -34, -132)
+    Card(p, -140, -266)
+    Card(p, -274, -396)
 
-    Section(p, "1", "Choose what to include", -40)
+    Section(p, "1", "Choose what to include", -42)
     mine.summary = Text(p, "GameFontHighlight")
-    mine.summary:SetPoint("TOPLEFT", 16, -70)
+    mine.summary:SetPoint("TOPLEFT", 24, -72)
+    mine.summary:SetWidth(WIDTH - 372)
     mine.choose = Btn(p, "Choose addons", 130, function() W:ShowChoose() end,
         "Pick which addons' settings go into your setup. You can search the list and open an addon to pick individual parts.")
-    mine.choose:SetPoint("TOPRIGHT", -16, -62)
+    mine.choose:SetPoint("TOPRIGHT", -24, -68)
     mine.scan = Btn(p, "Scan installed addons", 170, AskScan,
         "Reloads your UI once and lists every addon that has saved settings. Scanning never saves or sends anything; it's needed before you can save a setup or create a backup.")
     mine.scan:SetPoint("RIGHT", mine.choose, "LEFT", -8, 0)
     mine.help = Text(p, "GameFontDisableSmall")
-    mine.help:SetPoint("TOPLEFT", 16, -92)
-    mine.help:SetWidth(WIDTH - 32)
+    mine.help:SetPoint("TOPLEFT", 24, -101)
+    mine.help:SetWidth(WIDTH - 48)
 
-    Section(p, "2", "Save", -136)
+    Section(p, "2", "Save setup", -148)
     mine.em = Check(p, "Include my Edit Mode layout")
-    mine.em:SetPoint("TOPLEFT", 14, -162)
+    mine.em:SetPoint("TOPLEFT", 24, -177)
     mine.em:SetChecked(true)
     mine.eui = Btn(p, "EllesmereUI profile: none", 270, function() W:ShowEuiShare() end, function()
         local _, why = ES.Api()
         return why or "Choose one EllesmereUI profile to send with your setup. It reaches your friend as a new profile; nothing of theirs is replaced."
     end)
-    mine.eui:SetPoint("TOPLEFT", 214, -158)
+    mine.eui:SetPoint("TOPLEFT", 232, -174)
     mine.save = Btn(p, "Save setup", 150, function()
         ST:SaveMine(mine.em:GetChecked())
         local saved = ST.Mine()
@@ -681,33 +718,33 @@ local function BuildShare(p)
             return "Saves TwichUI's own settings (and the EllesmereUI profile, if you chose one) as they are now. The addon settings already in your saved setup stay as they were; scan first to bring those up to date."
         end
         return "Click \"Scan installed addons\" first. Saving uses the settings found in that scan."
-    end)
-    mine.save:SetPoint("TOPRIGHT", -16, -158)
+    end, "primary")
+    mine.save:SetPoint("TOPRIGHT", -24, -174)
     mine.saved = Text(p, "GameFontHighlightSmall")
-    mine.saved:SetPoint("TOPLEFT", 16, -192)
+    mine.saved:SetPoint("TOPLEFT", 24, -205)
     mine.saved:SetWidth(WIDTH - 260)
     mine.delete = Btn(p, "Delete", 70, function()
         Confirm("TWICHUI_DELETE_MINE", "Delete your saved setup?\n\nFriends keep the copy they already have. This can't be undone, but you can save a new one any time.", function()
             ST:DeleteMine(); W:Refresh()
         end, { accept = DELETE })
     end)
-    mine.delete:SetPoint("TOPRIGHT", -16, -187)
+    mine.delete:SetPoint("TOPRIGHT", -24, -201)
     mine.review = Btn(p, "Review", 70, function()
         if R.ExplorerWindow then R.ExplorerWindow.Show("share:preview") end
     end, "Opens the Saved Data Explorer on exactly what Send sends from your saved setup: every message, what is in it, what is left out, and its size. Nothing is sent.")
     mine.review:SetPoint("RIGHT", mine.delete, "LEFT", -6, 0)
     mine.recommend = Btn(p, "Recommend addons to friends", 220, function() W:ShowRecommend() end,
         "Optional. Lists addons your friends may want to install, with download links. It doesn't include their settings.")
-    mine.recommend:SetPoint("TOPLEFT", 16, -222)
+    mine.recommend:SetPoint("TOPLEFT", 24, -236)
     mine.recommendHelp = Text(p, "GameFontDisableSmall")
     mine.recommendHelp:SetPoint("LEFT", mine.recommend, "RIGHT", 12, 0)
     mine.recommendHelp:SetWidth(WIDTH - 280)
     mine.recommendHelp:SetText("Optional. Names addons to install; it doesn't include their settings.")
 
-    Section(p, "3", "Send to a friend", -264)
+    Section(p, "3", "Send to a friend", -282)
     mine.name = Look().EditBox(p, 100, 24)
     mine.name:SetSize(230, 24)
-    mine.name:SetPoint("TOPLEFT", 22, -294)
+    mine.name:SetPoint("TOPLEFT", 24, -313)
     mine.name:SetAutoFocus(false)
     mine.name:SetScript("OnEnterPressed", function() mine.send:Click() end)
     mine.name:SetScript("OnEscapePressed", mine.name.ClearFocus)
@@ -730,26 +767,27 @@ local function BuildShare(p)
         W:Refresh()
     end, function()
         return "They get a prompt to accept. After the first time, only the addons you changed are sent again.", mine.sendWhy
-    end)
-    mine.send:SetPoint("LEFT", mine.target, "RIGHT", 8, 0)
+    end, "primary")
+    mine.send:SetPoint("TOPRIGHT", -24, -313)
     mine.cancel = Btn(p, "Stop", 70, function() SH:CancelSend() end)
-    mine.cancel:SetPoint("LEFT", mine.send, "RIGHT", 8, 0)
+    mine.cancel:SetPoint("RIGHT", mine.send, "LEFT", -8, 0)
 
     mine.bar = ProgressBar(p)
-    mine.bar:SetPoint("TOPLEFT", 16, -330)
+    mine.bar:SetPoint("TOPLEFT", 24, -349)
+    mine.bar:SetWidth(WIDTH - 48)
     mine.status = Text(p, "GameFontHighlightSmall")
     mine.status:SetPoint("TOPLEFT", mine.bar, "BOTTOMLEFT", 0, -6)
-    mine.status:SetWidth(WIDTH - 32)
+    mine.status:SetWidth(WIDTH - 48)
 
     -- Secondary tools, kept apart from the three-step path.
     local rule = p:CreateTexture(nil, "ARTWORK")
-    local rc = Look().pal.bronzeLo
-    rule:SetColorTexture(rc[1], rc[2], rc[3], 0.6)
+    local color = R.QuietForged and { R.QuietForged.Context(p):Color("separator") } or Look().pal.bronzeLo
+    rule:SetColorTexture(color[1], color[2], color[3], 0.8)
     rule:SetHeight(1)
-    rule:SetPoint("TOPLEFT", 16, -396)
-    rule:SetPoint("TOPRIGHT", -16, -396)
+    rule:SetPoint("TOPLEFT", 24, -413)
+    rule:SetPoint("TOPRIGHT", -24, -413)
     mine.more = Text(p, "GameFontDisableSmall")
-    mine.more:SetPoint("TOPLEFT", 16, -408)
+    mine.more:SetPoint("TOPLEFT", 24, -425)
     mine.more:SetText("More tools")
     mine.selfTest = Btn(p, "Test on myself", 130, function()
         local ok, why = SH:SendToSelf()
@@ -758,7 +796,7 @@ local function BuildShare(p)
     end, function()
         return "A rehearsal, not a send to someone else: sends your setup to your own character through the real in-game channel, so you get the accept prompt, the progress bars and the received copy under Received setups, exactly like a friend would.", mine.testWhy
     end)
-    mine.selfTest:SetPoint("TOPLEFT", 16, -428)
+    mine.selfTest:SetPoint("TOPLEFT", 24, -446)
     mine.channels = Btn(p, "Sending options", 130, function() W:ShowChannels() end,
         "Choose how setups are sent: Direct to one character, over your Party, or over your Guild.")
     mine.channels:SetPoint("LEFT", mine.selfTest, "RIGHT", 8, 0)
@@ -767,7 +805,7 @@ local function BuildShare(p)
     mine.party:SetPoint("LEFT", mine.channels, "RIGHT", 8, 0)
     mine.moreHelp = Text(p, "GameFontDisableSmall")
     mine.moreHelp:SetPoint("TOPLEFT", mine.selfTest, "BOTTOMLEFT", 0, -8)
-    mine.moreHelp:SetWidth(WIDTH - 32)
+    mine.moreHelp:SetWidth(WIDTH - 48)
     mine.moreHelp:SetText("Test on myself sends the setup to your own character as a rehearsal. It doesn't go to anyone else.")
 end
 
@@ -848,8 +886,11 @@ local function RefreshShare()
         elseif o.stage == "packing" then
             mine.bar:SetValue(0)
             mine.status:SetText(("%s accepted. Packing your setup..."):format(who))
-        elseif o.stage == "sending" or o.stage == "delivered" then
-            local frac = (o.total or 0) > 0 and (o.sent or 0) / o.total or 0
+        elseif o.stage == "delivered" then
+            mine.bar:SetValue(1)
+            mine.status:SetText(("Waiting for %s to confirm receipt..."):format(who))
+        elseif o.stage == "sending" then
+            local _, _, frac = SH.OutgoingStatus(o)
             mine.bar:SetValue(frac)
             if (o.parts or 0) == 0 then
                 mine.status:SetText(("%s already has everything. Updating their list..."):format(who))
@@ -859,7 +900,7 @@ local function RefreshShare()
             end
         elseif o.stage == "done" then
             mine.bar:SetValue(1)
-            mine.status:SetText(("%sDone.|r %s has your setup."):format(GREEN, who))
+            mine.status:SetText(("%sReceived.|r %s has your %s."):format(GREEN, who, o.kind == "layout" and "layout package" or "setup"))
         elseif o.stage == "failed" then
             mine.bar:SetValue(0)
             mine.status:SetText(RED .. (o.reason or "That didn't work.") .. "|r")
@@ -898,7 +939,7 @@ local function BuildAddonPopup()
     local box = CreateFrame("Frame", nil, ap, "BackdropTemplate")
     box:SetPoint("TOPLEFT", 16, -(64 + DT))
     box:SetSize(528, 250)
-    Look().Well(box, 0.9)
+    Well(box)
     local scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 6, -6)
     scroll:SetPoint("BOTTOMRIGHT", -26, 6)
@@ -915,7 +956,7 @@ local function BuildAddonPopup()
     local copyBox = CreateFrame("Frame", nil, ap, "BackdropTemplate")
     copyBox:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -28)
     copyBox:SetSize(528, 110)
-    Look().Well(copyBox, 0.9)
+    Well(copyBox)
     local cs = CreateFrame("ScrollFrame", nil, copyBox, "UIPanelScrollFrameTemplate")
     cs:SetPoint("TOPLEFT", 6, -6)
     cs:SetPoint("BOTTOMRIGHT", -26, 6)
@@ -1629,6 +1670,17 @@ local function BuildGet(p)
     get.clearTrust:SetPoint("BOTTOMRIGHT", -16, 6)
 end
 
+local function IncomingLabel(inc, who)
+    if inc.kind == "layout" then
+        if inc.stage == "checking" then
+            return InCombatLockdown() and "Layout check waits for combat to end." or "Checking the layout package..."
+        end
+        if inc.stage == "done" then return ("Stored %s's layout. Review it with /tui layout."):format(who) end
+        return ("%s's layout package"):format(who)
+    end
+    return ("%s's setup"):format(who)
+end
+
 local function RefreshGet()
     -- Incoming transfer
     local inc, incFrom
@@ -1639,17 +1691,19 @@ local function RefreshGet()
     if inc then
         local who = SH.Short(incFrom)
         if inc.stage == "asking" then
-            get.incoming:SetText(("%s wants to share their setup with you. Answer the prompt."):format(who))
+            get.incoming:SetText(("Review the offer for %s."):format(IncomingLabel(inc, who)))
         elseif inc.stage == "waiting" then
             get.bar:SetValue(0)
             get.incoming:SetText(("Getting ready to receive from %s..."):format(who))
         elseif inc.stage == "receiving" then
             local frac = (inc.expected or 0) > 0 and math.min(1, inc.got / inc.expected) or 0
             get.bar:SetValue(frac)
-            get.incoming:SetText(("Receiving %s's setup: %d%%"):format(who, frac * 100))
+            get.incoming:SetText(("Receiving %s: %d%%"):format(IncomingLabel(inc, who), frac * 100))
         elseif inc.stage == "unpacking" then
             get.bar:SetValue(1)
-            get.incoming:SetText(("Unpacking %s's setup..."):format(who))
+            get.incoming:SetText(("Unpacking %s..."):format(IncomingLabel(inc, who)))
+        elseif inc.kind == "layout" and (inc.stage == "checking" or inc.stage == "done") then
+            get.incoming:SetText(IncomingLabel(inc, who))
         elseif inc.stage == "done" then
             get.incoming:SetText(("%sReceived|r %s's setup."):format(GREEN, who))
         elseif inc.stage == "failed" then
@@ -1860,7 +1914,7 @@ local function BuildTransfer()
     local box = CreateFrame("Frame", nil, tp, "BackdropTemplate")
     box:SetPoint("TOPLEFT", 16, -(88 + DT))
     box:SetPoint("BOTTOMRIGHT", tp.status, "TOPRIGHT", 2, 10)
-    Look().Well(box, 0.9)
+    Well(box)
     local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
     sf:SetPoint("TOPLEFT", 6, -6)
     sf:SetPoint("BOTTOMRIGHT", -26, 6)
@@ -2225,12 +2279,12 @@ local function Build()
     logo:SetSize(26, 26)
     logo:SetPoint("TOPLEFT", 16, -(8 + DT))
     logo:SetTexture(R.ICON)
-    local title = Look().Text(f, "brand")   -- the name, as the settings window shows it
+    local title = Text(f, "GameFontNormalLarge", 23)
     title:SetPoint("LEFT", logo, "RIGHT", 8, 0)
-    title:SetText("TwichUI")
+    title:SetText("Configuration sharing")
     local sub = Text(f, "GameFontDisableSmall")
     sub:SetPoint("LEFT", title, "RIGHT", 10, -1)
-    sub:SetText("share and back up your addon setup")
+    sub:SetText("TwichUI")
 
     local storage = Btn(f, "Saved data", 100, function() W:ShowStorage() end,
         "See and delete what TwichUI keeps: your saved setup, setups friends sent you, backups, and Undo copies.")
@@ -2293,6 +2347,14 @@ function W:Show(which)
     f:Show()
     if toast then toast:Hide() end
     SetPage(which or page)
+end
+
+-- Developer review may inspect the closed window's remembered destination.
+function W:ReviewRoute()
+    if R.TestLab then return page end
+end
+function W:RestoreReviewRoute(route)
+    if R.TestLab and f and not f:IsShown() then page = route end
 end
 
 function W:Toggle()
@@ -2367,7 +2429,7 @@ local function BuildToast()
     toast.text:SetPoint("TOPLEFT", toast.icon, "TOPRIGHT", 10, -2)
     toast.text:SetPoint("RIGHT", -10, 0)
     toast.text:SetWordWrap(false)
-    toast.bar = ProgressBar(toast)
+    toast.bar = ProgressBar(toast, true)
     toast.bar:SetWidth(280)
     toast.bar:SetPoint("BOTTOMLEFT", toast.icon, "BOTTOMRIGHT", 10, 2)
     toast.bar:SetPoint("RIGHT", -10, 0)
@@ -2384,22 +2446,26 @@ function W:UpdateToast()
         pagename = "share"
         if o.stage == "offered" then text, frac = ("Waiting for %s to accept..."):format(who), 0
         elseif o.stage == "packing" then text, frac = "Packing your setup...", 0
-        elseif o.stage == "sending" or o.stage == "delivered" then
-            frac = (o.total or 0) > 0 and (o.sent or 0) / o.total or 0
+        elseif o.stage == "delivered" then
+            text, frac = ("Waiting for %s to confirm receipt..."):format(who), 1
+        elseif o.stage == "sending" then
+            frac = select(3, SH.OutgoingStatus(o))
             text = ("Sending to %s: %d%%"):format(who, frac * 100)
-        elseif o.stage == "done" then text, frac, finished = ("%s has your setup."):format(who), 1, o
+        elseif o.stage == "done" then text, frac, finished = ("%s has your %s."):format(who, o.kind == "layout" and "layout package" or "setup"), 1, o
         elseif o.stage == "failed" then text, frac, finished = RED .. (o.reason or "Sending failed.") .. "|r", 0, o end
     end
     for sender, inc in pairs(SH.incoming) do
-        if inc.stage == "unpacking" then
-            text, frac, pagename, finished = ("Unpacking %s's setup..."):format(SH.Short(sender)), 1, "received", nil
+        if inc.kind == "layout" and inc.stage == "checking" then
+            text, frac, pagename, finished = IncomingLabel(inc, SH.Short(sender)), 1, "received", nil
+        elseif inc.stage == "unpacking" then
+            text, frac, pagename, finished = ("Unpacking %s..."):format(IncomingLabel(inc, SH.Short(sender))), 1, "received", nil
         elseif inc.stage == "waiting" or inc.stage == "receiving" then
             local who = SH.Short(sender)
             frac = (inc.expected or 0) > 0 and math.min(1, inc.got / inc.expected) or 0
-            text, pagename, finished = ("Receiving %s's setup: %d%%"):format(who, frac * 100), "received", nil
+            text, pagename, finished = ("Receiving %s: %d%%"):format(IncomingLabel(inc, who), frac * 100), "received", nil
         elseif (inc.stage == "done" or inc.stage == "failed") and not inc.toasted then
             local who = SH.Short(sender)
-            text = inc.stage == "done" and ("%s's setup arrived. Click to open."):format(who)
+            text = inc.stage == "done" and (inc.kind == "layout" and IncomingLabel(inc, who) or ("%s's setup arrived. Click to open."):format(who))
                 or (RED .. (inc.reason or "Receiving failed.") .. "|r")
             frac, pagename, finished = inc.stage == "done" and 1 or 0, "received", inc
         end
@@ -2451,7 +2517,7 @@ local function BuildStorage()
     local box = CreateFrame("Frame", nil, sp, "BackdropTemplate")
     box:SetPoint("TOPLEFT", 16, -(76 + DT))
     box:SetSize(528, 280)
-    Look().Well(box, 0.9)
+    Well(box)
     local scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 6, -6)
     scroll:SetPoint("BOTTOMRIGHT", -26, 6)

@@ -79,7 +79,7 @@ function Rail.Build(rightWidth, height, onSelect, onEdit)
     local rows = {}
     left.rows, left.scroll = rows, scroll
     Divider(241)
-    Heading(left, "Reminder", 258)
+    Heading(left, "Selected reminder", 258)
     local chosen = CreateFrame("Frame", nil, left)
     chosen:SetSize(w, 40)
     chosen:SetPoint("TOPLEFT", INSET, -283)
@@ -91,20 +91,22 @@ function Rail.Build(rightWidth, height, onSelect, onEdit)
     chosenName:SetWidth(w - 52)
     chosenName:SetMaxLines(2)
     Divider(340)
-    Heading(left, "When", 357)
+    Heading(left, "Rule summary", 357)
     local summaryScroll, summary = G.Scroll(left, w - 12)
     summaryScroll:SetPoint("TOPLEFT", INSET, -384)
     summaryScroll:SetSize(w - 12, 112)
     local fitSummary = M.ScrollRail(summaryScroll)
     local summaryRows = {}
     Divider(512)
-    Heading(left, "Appearance", 529)
+    Heading(left, "On-screen appearance", 529)
     local sample = CreateFrame("Frame", nil, left)
     sample:SetPoint("TOPLEFT", INSET, -557)
     sample:SetSize(w, 111)
-    local paper = sample:CreateTexture(nil, "BACKGROUND")
-    paper:SetAllPoints()
-    paper:SetTexture(R.PATH .. [[media\reminders\preview-parchment.tga]])
+    M.PanelFace(sample, "canvas")
+    local sampleCaption = M.ReminderFont(G.Text(left, "small"), 13)
+    sampleCaption:SetPoint("TOPLEFT", sample, "BOTTOMLEFT", 0, -10)
+    sampleCaption:SetWidth(w)
+    sampleCaption:SetText("Preview of the selected reminder")
     left.sample = sample
     local surface = D.NewSurface(sample)
     left.surface = surface
@@ -162,13 +164,6 @@ function Rail.Build(rightWidth, height, onSelect, onEdit)
         summary:SetHeight(summaryHeight)
         if fitSummary then fitSummary(summaryHeight) end
         D.DrawSurface(surface, draft, w - 34, 78)
-        surface.text:SetTextColor(.18, .13, .08, 1)
-        local file, size = surface.text:GetFont()
-        -- Image-only previews may never have initialized this FontString.
-        if type(file) == "string" and file ~= "" and type(size) == "number" and size > 0 then
-            surface.text:SetFont(file, size, "")
-        end
-        surface.text:SetShadowOffset(0, 0)
         surface:ClearAllPoints()
         surface:SetPoint("CENTER", sample)
     end

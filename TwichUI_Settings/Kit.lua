@@ -27,15 +27,15 @@ K.BOOL, K.STRING, K.NUMBER = "boolean", "string", "number"
 
 -- The left-hand list's groups, in order. A page names its group; a page under another takes its parent's.
 K.GROUPS = {
-    { key = "home", label = "Home" },
-    { key = "interface", label = "Interface" },
-    { key = "combat", label = "Combat" },
-    { key = "adventure", label = "Adventure" },
-    { key = "economy", label = "Inventory & Economy" },
-    { key = "qol", label = "Quality of Life" },
-    { key = "appearance", label = "Appearance" },
-    { key = "profiles", label = "Profiles" },
-    { key = "system", label = "System" },
+    { key = "home", icon = "workspaceHome", label = "Home" },
+    { key = "interface", icon = "workspaceInterface", label = "Interface" },
+    { key = "combat", icon = "workspaceCombat", label = "Combat" },
+    { key = "adventure", icon = "workspaceAdventure", label = "Adventure" },
+    { key = "economy", icon = "workspaceEconomy", label = "Inventory & Economy" },
+    { key = "qol", icon = "workspaceQualityOfLife", label = "Quality of Life" },
+    { key = "appearance", icon = "workspaceAppearance", label = "Appearance" },
+    { key = "profiles", icon = "workspaceProfiles", label = "Profiles" },
+    { key = "system", icon = "workspaceSystem", label = "System" },
 }
 
 -- One primary category for each existing root; the page's tabs follow it. Existing page keys and
@@ -483,12 +483,22 @@ end
 -- settings: a list of settings (with defaults). Returns { total, count (how many differ from their default now),
 -- on, off (names of on/off settings that would be turned on or off), reload (names of those that take effect
 -- only after a reload) }. Reads only.
+-- Compare the effective value shown by the control. Unset false booleans are
+-- equivalent to Off; color strings are case insensitive. This never writes defaults.
+function K.SameValue(setting, current, default)
+    if setting.varType == K.BOOL then return (not not current) == (not not default) end
+    if setting.swatch and type(current) == "string" and type(default) == "string" then
+        return current:upper() == default:upper()
+    end
+    return current == default
+end
+
 function K.ResetPlan(settings)
     local plan = { total = #settings, count = 0, on = {}, off = {}, reload = {} }
     for _, s in ipairs(settings) do
         if s.default ~= nil then
             local ok, current = pcall(s.get)
-            if ok and current ~= s.default then
+            if ok and not K.SameValue(s, current, s.default) then
                 plan.count = plan.count + 1
                 if s.varType == K.BOOL then
                     local list = s.default and plan.on or plan.off
@@ -720,12 +730,10 @@ end
 function K.NavOrder()
     local out = {}
     for _, group in ipairs(K.GROUPS) do
-        for _, page in ipairs(K.list) do
-            if page.group == group.key and not page.parent then
-                out[#out + 1] = page
-                for _, child in ipairs(K.Tabs(page.key)) do
-                    if child ~= page then out[#out + 1] = child end
-                end
+        for _, page in ipairs(K.GroupPages(group.key)) do
+            out[#out + 1] = page
+            for _, child in ipairs(K.Tabs(page.key)) do
+                if child ~= page then out[#out + 1] = child end
             end
         end
     end
@@ -737,7 +745,9 @@ end
 function K.GroupPages(groupKey)
     local out = {}
     for _, page in ipairs(K.list) do
-        if page.group == groupKey and not page.parent then out[#out + 1] = page end
+        if page.group == groupKey and not page.parent then
+            if page.key == "overview" then table.insert(out, 1, page) else out[#out + 1] = page end
+        end
     end
     return out
 end
@@ -822,7 +832,7 @@ function K.Changed()
             if s and s.default ~= nil and s.pageKey == page.key and not seen[s] then
                 seen[s] = true
                 local ok, value = pcall(s.get)
-                if ok and value ~= s.default then out[#out + 1] = { setting = s, page = page, row = row } end
+                if ok and not K.SameValue(s, value, s.default) then out[#out + 1] = { setting = s, page = page, row = row } end
             end
         end
     end
@@ -833,7 +843,7 @@ end
 function K.ValueText(s, value)
     if value == nil then
         local ok, v = pcall(s.get)
-        value = ok and v or nil
+        if ok then value = v end
     end
     if s.varType == K.BOOL then return value and "On" or "Off" end
     if s.options then

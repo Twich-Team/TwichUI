@@ -5,6 +5,12 @@ single-quote it in shell commands. Start with the task, not a historical milesto
 
 ## Efficient AI development
 
+- Use the lowest-cost capable model and appropriate reasoning effort. Reserve premium models and high reasoning for complex architecture, data integrity, security, compatibility, and difficult debugging.
+- Delegate routine implementation, styling, asset integration, documentation, and focused verification to less expensive models. Spawn subagents only when parallel work provides a meaningful benefit.
+- Avoid duplicated research, repository scans, and unnecessary agent restarts. Reuse established architecture, documentation, and prior findings.
+- Run focused tests relevant to changed code during development; reserve full regression testing for PR integration, main, and release qualification.
+- Prioritize straightforward implementation and preserve correctness and data integrity even when conserving usage.
+
 - Optimize for a responsive, premium, cohesive player experience and maintainable code; reuse existing primitives instead of inventing frameworks.
 - Read only relevant source, contracts, and documentation sections. Avoid broad scans and planning artifacts for routine changes.
 - Run the smallest useful tests while iterating; expand to affected feature/integration coverage at checkpoints and the documented full gate for release or high-risk changes.

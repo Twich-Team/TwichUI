@@ -10,13 +10,24 @@ local function ErrorCount()
     local ok, n = pcall(function()
         local count, session = 0, grab:GetSessionId()
         for _, err in ipairs(grab:GetDB() or {}) do
-            if err.session == session and type(err.message) == "string" and (err.message:find("!!!TwichUI", 1, true) or err.message:find("TwichUI_TestLab", 1, true) or err.message:find("TwichUI_Workshop",1,true)) then
+            if err.session == session and type(err.message) == "string" and (err.message:find("!!!TwichUI", 1, true) or err.message:find("TwichUI_", 1, true)) then
                 count = count + (tonumber(err.counter) or 1)
             end
         end
         return count
     end)
     if ok then return n end
+end
+
+-- A representative visual review must never continue to photograph an error
+-- window. Preserve the errors and record the interruption in the report.
+function Live.Obstruction()
+    local window = rawget(_G, "BugSackFrame")
+    if window and window:IsShown() then return "BugSack error window visible" end
+    if not active then return nil end
+    if active.blocked > 0 then return "new blocked or forbidden TwichUI action" end
+    local errors = ErrorCount()
+    if errors and active.errors and errors > active.errors then return "new TwichUI Lua error recorded" end
 end
 
 function Live.Layout(t, frame, host, key, checkText, compact, artOnly)
@@ -166,6 +177,15 @@ function Live.Capture(t, number, label, truncated, visible, measure, beforeCaptu
         -- cannot establish a change after a stable state that never existed.
         t:Fact(factKey .. ".state.unsettled", true)
     end
+    if options.requireUnobstructed then
+        local obstruction = Live.Obstruction()
+        if obstruction then
+            badge:Hide()
+            t:Fact(factKey .. ".obstruction", obstruction)
+            t:Check(false, "native capture obstructed: " .. obstruction)
+            return false
+        end
+    end
     active.capture = "waiting"
     local requestedAt = time()
     local started = TL.Runner.Now()
@@ -219,7 +239,7 @@ function Live.Begin(prefix)
                 active.lastCapture = TL.Runner.Now()
                 active.capture = event == "SCREENSHOT_SUCCEEDED" and "success" or "failed"
             end
-        elseif active and (name == "!!!TwichUI" or name == "TwichUI_TestLab" or name == "TwichUI_Workshop") then
+        elseif active and (name == "!!!TwichUI" or type(name) == "string" and name:find("^TwichUI_")) then
             active.blocked = active.blocked + 1
         end
     end)

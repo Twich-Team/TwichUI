@@ -151,12 +151,16 @@ local function BuildWorkspace()
     status:SetPoint("TOPRIGHT", -4, -28)
     status:SetWordWrap(true)
 
-    local details = C.Text(ctx, host, "body", "")
-    details:SetPoint("TOPRIGHT", -6, -30)
+    local inspector = C.Panel and C.Panel(ctx, host) or CreateFrame("Frame", nil, host)
+    inspector:SetPoint("TOPRIGHT", -4, -28)
+    local inspectTitle = C.Text(ctx, inspector, "sectionTitle", "Selected profile")
+    inspectTitle:SetPoint("TOPLEFT", 12, -10)
+    local details = C.Text(ctx, inspector, "body", "")
+    details:SetPoint("TOPLEFT", 12, -36)
     details:SetJustifyH("LEFT")
     details:SetJustifyV("TOP")
     details:SetWordWrap(true)
-    local use = C.Button(ctx, host, "Use selected", 142, "primary", function()
+    local use = C.Button(ctx, inspector, "Use selected", 142, "primary", function()
         if not selected or selected == P.Current() or not Ready(true) then return end
         local name, note = selected, SharedNote(selected)
         Confirm(("Switch this character to profile %s?%s"):format(Quote(DisplayName(name)),
@@ -164,7 +168,17 @@ local function BuildWorkspace()
             Report(P.Switch(name))
         end)
     end)
-    host.useProfile, host.details = use, details
+    local rename = C.Button(ctx, inspector, "Rename selected", 142, "secondary", function()
+        if not selected or not Ready(false) then return end
+        local old = selected
+        AskName(("New name for profile %s:"):format(Quote(old)), old, "Rename", function(text)
+            local ok, code, info = P.Rename(old, text)
+            if ok then selected = info.name end
+            Report(ok, code, ok and nil or info, old, ok and info and info.name)
+            if host.Refresh then host.Refresh() end
+        end)
+    end)
+    host.useProfile, host.details, host.renameProfile = use, details, rename
     local function ShowProfile(item)
         selected = item and item.id or nil
         if not selected then
@@ -179,6 +193,7 @@ local function BuildWorkspace()
             details:SetText(table.concat(lines, "\n"))
         end
         use:SetEnabled(not PrivateReview() and selected ~= nil and selected ~= P.Current() and P.Available() and not InCombatLockdown())
+        rename:SetEnabled(not PrivateReview() and selected ~= nil and P.Available())
     end
     local profiles = C.Table(ctx, host, {
         { key = "name", label = "Profile", fraction = 2, min = 100 },
@@ -187,7 +202,8 @@ local function BuildWorkspace()
     }, 4, ShowProfile)
     host.profiles = profiles
     profiles:SetPoint("TOPLEFT", 4, -28)
-    use:SetPoint("TOPRIGHT", -6, -profiles:GetHeight())
+    use:SetPoint("BOTTOMLEFT", 12, 12)
+    rename:SetPoint("BOTTOMLEFT", 12, 44)
     local assignments = CreateFrame("Frame", nil, host)
     assignments:SetPoint("TOPRIGHT", details, "TOPRIGHT")
     assignments:SetPoint("BOTTOMLEFT", details, "BOTTOMLEFT")
@@ -244,7 +260,7 @@ local function BuildWorkspace()
     local function Refresh()
         local available = P.Available()
         status:SetShown(not available)
-        for _, item in ipairs({ profiles, details, assignments, use, backupTitle, snapshots, restore, empty }) do item:SetShown(available) end
+        for _, item in ipairs({ profiles, inspector, details, assignments, use, rename, backupTitle, snapshots, restore, empty }) do item:SetShown(available) end
         if not available then
             status:SetText(Recovering() and "Reconnect your saved profile using the recovery guide below." or P.Explain(select(2, P.Available())))
             return
@@ -256,10 +272,15 @@ local function BuildWorkspace()
                 users = #P.UsedBy(name) }
         end
         profiles:SetCapacity(math.max(3,math.min(#profileRows,4)))
-        use:ClearAllPoints();use:SetPoint("TOPRIGHT",-6,-profiles:GetHeight())
-        restore:ClearAllPoints();restore:SetPoint("TOPRIGHT",host,"TOPRIGHT",-6,-28-profiles:GetHeight()-8)
+        local inspectorHeight = math.max(246, profiles:GetHeight())
+        inspector:SetHeight(inspectorHeight)
+        backupTitle:ClearAllPoints()
+        backupTitle:SetPoint("TOPLEFT", host, "TOPLEFT", 4, -28-inspectorHeight-10)
+        restore:ClearAllPoints();restore:SetPoint("TOPRIGHT",host,"TOPRIGHT",-4,-28-inspectorHeight-8)
         profiles:SetItems(profileRows)
-        profiles:SetSelection(selected or P.Current())
+        local exists = false
+        for _, item in ipairs(profileRows) do if item.id == selected then exists = true; break end end
+        profiles:SetSelection(exists and selected or P.Current())
         local snapshotsRows = {}
         local records, reason = R.ProfileRecovery.List()
         for _, rec in ipairs(records) do
@@ -282,9 +303,10 @@ local function BuildWorkspace()
     host:HookScript("OnSizeChanged", function(self)
         local width = self:GetWidth()
         if width <= 0 then return end
-        local detailWidth = math.min(240, math.floor(width * .38))
-        profiles:SetWidth(width - detailWidth - 22)
-        details:SetWidth(detailWidth)
+        local detailWidth = math.floor(width * .37)
+        profiles:SetWidth(width - detailWidth - 18)
+        inspector:SetWidth(detailWidth)
+        details:SetWidth(detailWidth - 24)
         snapshots:SetWidth(width - 10)
     end)
     P.OnChange(function()
@@ -307,7 +329,7 @@ local function WorkspaceHeight()
     if not workspace then return 1 end
     if not PF().Available() then return 75 end
     local snapshotHeight = (workspace.snapshotCount or 0) > 0 and workspace.snapshots:GetHeight() or 28
-    return 82 + workspace.profiles:GetHeight() + snapshotHeight
+    return 82 + math.max(246, workspace.profiles:GetHeight()) + snapshotHeight
 end
 
 K.Page({

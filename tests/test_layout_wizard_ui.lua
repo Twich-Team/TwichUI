@@ -113,6 +113,33 @@ end
 ---------------------------------------------------------------------------
 -- 1. Welcome: a calm opening, a verdict, the checks behind a button
 ---------------------------------------------------------------------------
+-- Production tabs own the selected artwork. The older fallback tab exposes
+-- bar/fill textures and masks attempts to reach into the production control.
+do
+  local forged = LM.Boot("Forged")
+  forged.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+  for _, file in ipairs({ "Tokens", "Theme", "Components", "Interaction", "Production", "LegacyMigration" }) do
+    local chunk = assert(loadfile(ROOT .. "design/" .. file .. ".lua"))
+    setfenv(chunk, forged)
+    chunk()
+  end
+  local root = forged.TwichUI
+  local closes = 0
+  root.SettingsUI.Close = function() closes = closes + 1 end
+  assert(root.SettingsKit.OpenLayoutSetup())
+  local wizard = forged.TwichUILayoutWizard
+  Check(wizard:IsShown() and closes == 1, "the production wizard opens before Settings closes")
+  Click(wizard, "Get started")
+  Check(root.LayoutWizard.Model.Step() == 2, "the production stepper advances")
+  root.LayoutWizard.Window.Close()
+  Check(root.SettingsKit.OpenLayoutSetup() and root.LayoutWizard.Window.builds == 1, "production wizard reopens without rebuilding")
+  root.LayoutWizard.Window.Close()
+  local missing = LM.Boot("NoWizard", nil, { wizardMissing = true })
+  missing.TwichUI.SettingsUI.Close = function() error("failed launch closed Settings") end
+  local ok, why = missing.TwichUI.SettingsKit.OpenLayoutSetup()
+  Check(not ok and why == "MISSING", "a missing wizard keeps Settings open with the launcher reason")
+end
+
 local c = LM.Boot("Ui", nil, { euiVersion = "9.6.9" })   -- the version the bundled layout was tested with
 local win, WK = Open(c)
 P.origin = win

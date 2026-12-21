@@ -154,6 +154,15 @@ do
     host.profiles:SetSelection("Management test")
     assert(PF.Current() == original and Same(before, db) and host.useProfile.enabled)
     assert(host.details.text:find("Management test", 1, true) and host.details.text:find("Assigned characters", 1, true))
+    assert(host.renameProfile.enabled)
+    host.renameProfile.click()
+    assert(popup.which == "TWICHUI_PROFILE_NAME" and popup.data.initial == "Management test" and Same(before, db))
+    -- Rename through the selected profile's authority, with no switch.
+    popup.data.accept("Management renamed")
+    assert(PF.Current() == original and db.profiles["Management renamed"] and not db.profiles["Management test"])
+    assert(host.details.text:find("Management renamed", 1, true))
+    before = Copy(db)
+
     local snaps = R.ProfileRecovery.List()
     assert(#snaps > 0)
     host.snapshots:SetSelection(snaps[1].id)
@@ -165,8 +174,24 @@ do
     popup.data.cancel()
     assert(Same(before, db) and PF.Current() == original)
     host.restoreSnapshot.click(); popup.data.accept("Reviewed copy"); popup.data.accept()
-    assert(PF.Current() == "Reviewed copy" and db.profiles[original] and db.profiles["Management test"],
+    assert(PF.Current() == "Reviewed copy" and db.profiles[original] and db.profiles["Management renamed"],
         "confirmation restores as an independent profile through the recovery service")
+
+    -- Fixture review renders the real guide without contacting recovery services.
+    local guide, fixture = R.ProfileRecoveryUI, {
+        preserved = "Sample A", selected = "Sample B", profiles = {"Sample A","Sample B"},
+    }
+    before = Copy(db)
+    assert(not guide.OpenReview(fixture))
+    R.TestLab = {}
+    assert(guide.OpenReview(fixture) and guide.ReviewActive())
+    local frame = guide.Frame()
+    assert(frame.body.text:find("Sample B",1,true) and not frame.next.enabled)
+    frame.next.click(); frame.retry.click()
+    assert(Same(before,db) and PF.Current()=="Reviewed copy")
+    frame:Hide()
+    assert(not guide.ReviewActive() and Same(before,db))
+    R.TestLab = nil
 end
 
 -- A light settings companion records actual opens at the usual loader

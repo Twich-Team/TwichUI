@@ -14,6 +14,60 @@ local UNLOCK_STATUS = {
     active = { "In EllesmereUI's Unlock Mode", "Type /unlock and look for \"TwichUI Food & Drink\"." },
 }
 
+-- These are ordinary, non-secure samples from the same renderer as the gameplay buttons.
+local function LayoutPreview(button, value)
+    local FD = R.FoodDrink
+    local group = CreateFrame("Frame", nil, button)
+    group:SetPoint("CENTER", button, "CENTER", 0, -1)
+    local food, drink
+    local width, height
+    local function Draw()
+        if not width or not button:IsVisible() then return end
+        local size, gap = FD.Get("size"), FD.Get("spacing")
+        local vertical = value == "vertical"
+        local w, h = FD.FootprintFor(2, size, gap, vertical)
+        group:SetSize(w, h)
+        local maxExtent = size * 2 + gap
+        group:SetScale(math.min(1.25, (width - 16) / maxExtent, (height - 48) / maxExtent))
+        food = FD.DrawSample(group, food, [[Interface\Icons\INV_Misc_Food_11]], 12)
+        drink = FD.DrawSample(group, drink, [[Interface\Icons\INV_Drink_18]], 8)
+        food:ClearAllPoints()
+        food:SetPoint("TOPLEFT", group, "TOPLEFT")
+        drink:ClearAllPoints()
+        if vertical then drink:SetPoint("TOPLEFT", food, "BOTTOMLEFT", 0, -gap)
+        else drink:SetPoint("TOPLEFT", food, "TOPRIGHT", gap, 0) end
+        local opacity = FD.Get("buttonOpacity")
+        if FD.Get("mouseover") and not button:IsMouseOver() then opacity = FD.Get("idleOpacity") end
+        group:SetAlpha(opacity / 100)
+    end
+    -- Sliders and swatches repaint only their own rows while being dragged.
+    -- Register on the existing settings so both samples update immediately as well.
+    for _, row in ipairs(K.pages.food.rows) do
+        local setting = row:GetSetting()
+        if setting then setting:SetValueChangedCallback(Draw) end
+    end
+    button:HookScript("OnEnter", Draw)
+    button:HookScript("OnLeave", Draw)
+    button:HookScript("OnShow", Draw)
+    return function(w, h) width, height = w, h; Draw() end
+end
+
+-- A fixed example resolves with the actual selection algorithm. It never reads
+-- bags, creates a secure button, or writes any item or gameplay state.
+local function ExampleChoice()
+    local FD = R.FoodDrink
+    local buffs, conjured = FD.Get("useBuffFood"), FD.Get("preferConjured")
+    local candidates = {
+        { id = 1, amount = 1500, count = 10, label = "Plain food" },
+        { id = 2, amount = 1000, count = 10, conjured = true, label = "Conjured food" },
+    }
+    if buffs then
+        candidates[#candidates + 1] = { id = 3, amount = 900, count = 10, buff = true, label = "Buff food" }
+    end
+    local chosen = FD.Pick(candidates, conjured, buffs)
+    return ("Example: plain 1500, conjured 1000, buff 900 health. %s wins."):format(chosen.label)
+end
+
 K.Page({
     key = "food", icon = "foodAndDrink", name = "Food and drink", order = 40, group = "everyday",
     description = "Two buttons you click to eat or drink the best food or drink in your bags. TwichUI never uses anything for you.",
@@ -26,17 +80,49 @@ K.Page({
         local Header, Toggle, Button, Proxy, ProxyToggle, Under = K.Header, K.Toggle, K.Button, K.Proxy, K.ProxyToggle, K.Under
         local BOOL, STRING, NUMBER = K.BOOL, K.STRING, K.NUMBER
 
-        Header("Food and Drink buttons", "Two small buttons you click to eat or drink. TwichUI never uses anything for you.")
+        Header("Food and Drink buttons", "Enable food, drink or both.")
         local foodDrink = Toggle("foodDrink", "Show Food and Drink buttons",
             "Adds a Food button and a Drink button. Each holds the food or drink in your bags that restores the most (by the amount the item's own text states) among what you can use, and eats or drinks it only when you click it. It chooses only plain food and drink, judged from the item's own text: buff food (unless you turn on Use buff food), feasts and anything it can't read are never picked. An empty button means there is nothing it can tell is plain food or drink in your bags.\n\nThe choice updates when your bags change; if they change during combat, it updates when combat ends. Move the buttons in Edit Mode. Nothing is saved but where you put them and the look you choose below.")
         local function FoodDrinkOn() return R:Enabled("foodDrink") end
-        Under(Toggle("foodDrinkFood", "Show the Food button",
+        local food = Under(Toggle("foodDrinkFood", "Show the Food button",
             "Off: only the Drink button is shown."), foodDrink, FoodDrinkOn)
-        Under(Toggle("foodDrinkDrink", "Show the Drink button",
+        local drink = Under(Toggle("foodDrinkDrink", "Show the Drink button",
             "Off: only the Food button is shown. Classes without mana may not want this one."), foodDrink, FoodDrinkOn)
+        food.visualToggle = [[Interface\Icons\INV_Misc_Food_11]]
+        drink.visualToggle = [[Interface\Icons\INV_Drink_18]]
 
         local FD = R.FoodDrink
         if not FD then return end
+        local resettable = {}   -- { setting, default }, for Reset
+        local function Remember(variable, varType, label, key, set)
+            local setting = Proxy(variable, varType, label, FD.DEFAULTS[key], function() return FD.Get(key) end, set)
+            if setting then resettable[#resettable + 1] = { setting = setting, default = FD.DEFAULTS[key] } end
+            return setting
+        end
+        local function Slider(variable, key, label, tooltip, parent, isOn, why)
+            local limit = FD.LIMITS[key]
+            local setting = Remember(variable, NUMBER, label, key, function(value) FD.Set(key, math.floor(value + 0.5)) end)
+            return Under(K.Slider(setting, limit[1], limit[2], tooltip), parent or foodDrink, isOn or FoodDrinkOn, why)
+        end
+        Header("Button layout", "Select a layout. The samples use your current button styling.")
+        local layoutSetting = Remember("foodDrinkLayout", STRING, "Layout", "layout", function(value) FD.Set("layout", value) end)
+        local layout = Under(K.Dropdown(layoutSetting, function() return { { "horizontal", "Side by side" }, { "vertical", "Stacked" } } end,
+            "Whether the buttons sit next to each other or one above the other."), foodDrink, FoodDrinkOn)
+        if layout then
+            layout.choiceTiles = { horizontal = "", vertical = "" }
+            layout.choiceWidth, layout.choiceHeight = 200, 146
+            layout.choicePreview = LayoutPreview
+        end
+        Slider("foodDrinkSize", "size", "Button size", "The width and height of each button, in pixels.")
+        Slider("foodDrinkSpacing", "spacing", "Space between buttons", "The gap between the two buttons, in pixels.")
+
+        Header("Food selection", "Priority and restoration are evaluated separately for food and drinks.")
+        K.Status("Selection priority", function()
+            if FD.Get("useBuffFood") and FD.Get("preferConjured") then return "Buffs, then conjured" end
+            if FD.Get("useBuffFood") then return "Buff food first" end
+            if FD.Get("preferConjured") then return "Conjured items first" end
+            return "Best restoration"
+        end, ExampleChoice)
         Under(ProxyToggle("foodDrinkUseBuffFood", "Use buff food",
             "Off, the buttons choose only plain food and drink, and food that also gives you a buff (Well Fed: Stamina, Agility and the like) is skipped. On, such food is allowed, and when you carry any the Food button holds it instead of plain food, even when plain food restores more health. The Drink button does the same for any drink that gives a buff. Among buff items the one that restores the most is chosen. Buff food is recognised from the item's own text (a restore sentence followed by a buff), never from a list, and text the buttons can't read is still skipped. If you also prefer Mage-conjured items, buff food is considered first and conjured items only break the choice among buff food. Nothing is eaten for you: you still click.",
             FD.DEFAULTS.useBuffFood, function() return FD.Get("useBuffFood") end,
@@ -52,10 +138,9 @@ K.Page({
             foodDrink, FoodDrinkOn)
         
         -- Where they go. Edit Mode moves the buttons unless this is on and EllesmereUI is there.
-
-        -- Where they go. Edit Mode moves the buttons unless this is on and EllesmereUI is there.
         local FDU = FD.Unlock
         if FDU then
+            local placement = Header("Placement", "Set the supported placement mode or restore the default position.")
             local unlockBase = "Move the buttons in EllesmereUI's Unlock Mode instead of Edit Mode. A \"TwichUI Food & Drink\" anchor appears there, and you drag it, nudge it, type its X and Y or anchor it to another element the way you do the rest of your interface. Turning this on keeps the buttons where they are. The place is still saved by TwichUI; EllesmereUI's anchor links are saved by EllesmereUI.\n\nOpen Unlock Mode with /unlock. It can't be opened in combat, and nothing is moved then.\n\nOff, or without EllesmereUI, the buttons are moved in Edit Mode as before. Your choice is kept while EllesmereUI is away."
             local unlock = Under(Toggle("foodDrinkUnlock", "Use EllesmereUI Unlock Mode", unlockBase), foodDrink, FoodDrinkOn)
             if unlock and unlock.GetTooltip ~= nil then
@@ -74,23 +159,7 @@ K.Page({
                 foodDrink, FoodDrinkOn)
         end
 
-        K.Badge(Header("Appearance", "Make the buttons match the rest of your interface. In combat the game doesn't let the buttons change, so a change waits until combat ends; opacity changes at once. There is no separate sample: the buttons themselves change, so watch them on your screen."), "Waits for combat")
-        local resettable = {}   -- { setting, default }, for Reset
-        local function Remember(variable, varType, label, key, set)
-            local setting = Proxy(variable, varType, label, FD.DEFAULTS[key], function() return FD.Get(key) end, set)
-            if setting then resettable[#resettable + 1] = { setting = setting, default = FD.DEFAULTS[key] } end
-            return setting
-        end
-        local function Slider(variable, key, label, tooltip, parent, isOn, why)
-            local limit = FD.LIMITS[key]
-            local setting = Remember(variable, NUMBER, label, key, function(value) FD.Set(key, math.floor(value + 0.5)) end)
-            return Under(K.Slider(setting, limit[1], limit[2], tooltip), parent or foodDrink, isOn or FoodDrinkOn, why)
-        end
-        Slider("foodDrinkSize", "size", "Button size", "The width and height of each button, in pixels.")
-        Slider("foodDrinkSpacing", "spacing", "Space between buttons", "The gap between the two buttons, in pixels.")
-        local layoutSetting = Remember("foodDrinkLayout", STRING, "Layout", "layout", function(value) FD.Set("layout", value) end)
-        Under(K.Dropdown(layoutSetting, function() return { { "horizontal", "Side by side" }, { "vertical", "Stacked" } } end,
-            "Whether the buttons sit next to each other or one above the other."), foodDrink, FoodDrinkOn)
+        Header("Appearance", "See changes on the layout samples. Appearance changes to gameplay buttons can wait until combat ends.")
         local textureSetting = Remember("foodDrinkBorderTexture", STRING, "Border texture", "borderTexture", function(value) FD.Set("borderTexture", value) end)
         Under(K.Dropdown(textureSetting, FD.TextureChoices,
             "Solid is a plain line. With EllesmereUI installed, its own border textures (such as Pixels Textured) are listed too, drawn the way its bars draw them. The rest are border textures from LibSharedMedia, so any addon that adds borders to it adds them here. Picking one sets a thickness and color that suit it unless you have set your own; change them below."), foodDrink, FoodDrinkOn)

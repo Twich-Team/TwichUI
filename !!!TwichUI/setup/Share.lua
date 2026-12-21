@@ -636,6 +636,30 @@ function SH:SendLayout(name, entry, selfTest)
     return true
 end
 
+-- Common read-only projection for setup, published layout and reminder sends.
+-- Never expose the recipient or payload. Only the remote receipt means done.
+local PHASE = {
+    offered = "Awaiting acceptance", packing = "Preparing", sending = "Sending",
+    delivered = "Awaiting receipt", done = "Received", declined = "Declined",
+    failed = "Failed", cancelled = "Cancelled", timeout = "Timed out",
+}
+function SH.OutgoingStatus(transfer)
+    if not transfer then return "idle", "No transfer", 0 end
+    local stage, code = transfer.stage, transfer.code
+    if stage == "failed" then
+        if code == "cancelled" then stage = "cancelled"
+        elseif code == "stalled" or code == "offer-no-answer" or code == "no-confirmation" then stage = "timeout"
+        elseif code == "declined" or code == "declined-version" or code == "declined-receiving-off" then stage = "declined" end
+    end
+    local fraction = 0
+    if stage == "delivered" or stage == "done" then fraction = 1
+    elseif stage == "sending" and (transfer.total or 0) > 0 then
+        fraction = math.min(1, math.max(0, (transfer.sent or 0) / transfer.total))
+    end
+    if not PHASE[stage] then return "unknown", "Unknown", 0 end
+    return stage, PHASE[stage], fraction
+end
+
 -- /tui share status: what the transfer code thinks is happening (for bug reports).
 function SH:Status()
     local P = R.Print

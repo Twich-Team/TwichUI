@@ -12,32 +12,110 @@ local function Preview()
     host.previewContext=ctx
     host:HookScript("OnHide",function() ctx:Reset() end)
     R.Profiles.OnChange(function() ctx:Reset() end)
-    local bg = host:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(.09,.10,.11,1)
     local shell = C.Panel(ctx, host, true)
-    shell:SetPoint("TOPLEFT", 22, -14); shell:SetPoint("BOTTOMRIGHT", -22, 48)
-    local title = C.Text(ctx,shell,"windowTitle","Interface preview")
-    title:SetPoint("TOPLEFT",16,-12)
-    local body = C.Text(ctx,shell,"body","A sample of the shared theme")
-    body:SetPoint("TOPLEFT", title,"BOTTOMLEFT",0,-6)
-    local palette = {"selectionBackground","accentText","success","warning","bodyText"}
-    for i,role in ipairs(palette) do
-        local chip = C.Frame(ctx,"Frame",shell);chip:SetSize(42,28)
-        chip:SetPoint("TOPLEFT",16+(i-1)*50,-83)
-        C.Fill(ctx,chip,role,1)
+    shell:SetAllPoints(host)
+    local function Focus(id)
+        return function()
+            local ui = R.SettingsUI
+            if not ui or not ui.IsShown() then return end
+            ui.Navigate("globalAppearance", id)
+            local view = ui.View("globalAppearance")
+            local target = view and view.rows[id]
+            -- Open the real registered editor from the sample, never a second
+            -- picker or a second source of appearance values.
+            if not (target and target.row:Enabled() and target.control:IsVisible()) then return end
+            if target.media and target.control.OpenMenu then target.control:OpenMenu()
+            elseif target.row.kind == "swatch" and target.control.Click then target.control:Click() end
+        end
     end
-    local action = C.Button(ctx,shell,"Sample action",140,"primary",function() body:SetText("Sample action selected") end)
-    action:SetPoint("TOPLEFT",16,-124)
-    local input = C.Input(ctx,shell,180,"",function() end)
-    input:SetPoint("LEFT",action,"RIGHT",12,0)
-    local label = C.Text(ctx,host,"supporting","Preview background")
-    label:SetPoint("BOTTOMLEFT",14,16);label:SetWidth(136)
-    local strip = C.Segmented(ctx,host,330,{{value="dark",label="Dark"},{value="bright",label="Bright"},{value="game",label="Landscape"}},"dark",function(value)
-        if value=="game" then bg:SetTexture(R.PATH..[[media\reminders\preview-landscape.tga]])
-        elseif value=="bright" then bg:SetColorTexture(.80,.79,.75,1)
-        else bg:SetColorTexture(.09,.10,.11,1) end
-    end)
-    strip:SetPoint("LEFT",label,"RIGHT",12,0)
-    host.previewShell, host.backgroundChoice = shell, strip
+    local sample = CreateFrame("Frame", nil, shell)
+    sample:SetPoint("TOPLEFT", shell, "TOPLEFT", 14, -12)
+    sample:SetPoint("BOTTOMRIGHT", shell, "BOTTOM", -12, 12)
+    local palette = CreateFrame("Frame", nil, shell)
+    palette:SetPoint("TOPLEFT", shell, "TOP", 12, -12)
+    palette:SetPoint("BOTTOMRIGHT", shell, "BOTTOMRIGHT", -14, 12)
+
+    local function SampleText(parent, role, text, id, x, y, color)
+        local target = CreateFrame("Button", nil, parent)
+        target:SetPoint("TOPLEFT", x, y)
+        target:SetPoint("TOPRIGHT", -12, y)
+        target:SetHeight(26)
+        local fs = C.Text(ctx, target, role, text, color)
+        fs:SetPoint("LEFT")
+        fs:SetPoint("RIGHT")
+        fs:SetWordWrap(false)
+        target:SetScript("OnClick", Focus(id))
+        R.Interact.Tip(target, text, "Click to edit the appearance setting represented here.")
+        return target
+    end
+    SampleText(sample, "windowTitle", "Interface preview", "themeHeadingFont", 8, -3)
+    SampleText(sample, "body", "Select text to change its font", "themeBodyFont", 8, -33)
+
+    local selected = CreateFrame("Button", nil, sample)
+    selected:SetPoint("TOPLEFT", 8, -63)
+    selected:SetPoint("TOPRIGHT", -8, -63)
+    selected:SetHeight(34)
+    C.Fill(ctx, selected, "selectionBackground", 1)
+    local glyph = selected:CreateTexture(nil, "ARTWORK")
+    glyph:SetPoint("LEFT", 10, 0)
+    R.Icons.Apply(glyph, "appearance", 24)
+    local selectedText = C.Text(ctx, selected, "controlLabel", "Selected feature", "bodyText")
+    selectedText:SetPoint("LEFT", 42, 0)
+    selectedText:SetPoint("RIGHT", -8, 0)
+    selectedText:SetWordWrap(false)
+    selected:SetScript("OnClick", Focus("themeSelection"))
+    R.Interact.Tip(selected, "Selected feature", "Click to adjust the shared selection color.")
+    SampleText(sample, "body", "Ready", "themeSuccess", 8, -104, "success")
+    SampleText(sample, "body", "Review required", "themeWarning", 8, -126, "warning")
+    local action = C.Button(ctx, sample, "Choose window material", 160, "secondary", Focus("themeWindowMaterial"), 28)
+    action:ClearAllPoints()
+    action:SetPoint("BOTTOMLEFT", 12, 8)
+    action:SetPoint("BOTTOMRIGHT", -12, 8)
+
+    local paletteTitle = C.Text(ctx, palette, "sectionTitle", "Theme colors")
+    paletteTitle:SetPoint("TOPLEFT", 4, -3)
+    local chips = {}
+    local colors = {
+        {"panelBackground", "Surface", "themeSurface"}, {"accentText", "Accent", "themeAccent"},
+        {"selectionBackground", "Selection", "themeSelection"}, {"bodyText", "Text", "themeText"},
+        {"success", "Ready", "themeSuccess"}, {"warning", "Warning", "themeWarning"},
+    }
+    for i, entry in ipairs(colors) do
+        local chip = CreateFrame("Button", nil, palette)
+        chip:SetHeight(68)
+        local fieldPath
+        for _, field in ipairs(A.Fields) do if field.id == entry[3] then fieldPath = field.path; break end end
+        C.RowState(ctx, chip)
+        local color = C.Fill(ctx, chip, entry[1], 1, "ARTWORK")
+        color:ClearAllPoints()
+        color:SetPoint("TOPLEFT", 4, -4); color:SetPoint("BOTTOMRIGHT", -4, 31)
+        local line = C.Fill(ctx, chip, "separator", 1, "BACKGROUND")
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", 3, -3); line:SetPoint("BOTTOMRIGHT", -3, 30)
+        local name = C.Text(ctx, chip, "controlLabel", entry[2])
+        name:SetPoint("BOTTOM", 0, 16)
+        local state = C.Text(ctx, chip, "supporting", "")
+        state:SetPoint("BOTTOM", 0, 1)
+        ctx:Bind(chip, function()
+            local overridden = fieldPath and A.Override(fieldPath) ~= nil
+            state:SetText(overridden and "Custom" or "Inherited")
+        end)
+        chip:SetScript("OnClick", Focus(entry[3]))
+        R.Interact.Tip(chip, entry[2], "Click to edit this profile's shared theme color.")
+        chips[i] = chip
+    end
+    local function FitPalette()
+        local width = math.max(40, math.floor((palette:GetWidth() - 8) / 3))
+        for i, chip in ipairs(chips) do
+            chip:ClearAllPoints()
+            chip:SetSize(width, 68)
+            chip:SetPoint("TOPLEFT", palette, "TOPLEFT", 4 + ((i - 1) % 3) * width,
+                -27 - math.floor((i - 1) / 3) * 74)
+        end
+    end
+    palette:SetScript("OnSizeChanged", FitPalette)
+    FitPalette()
+    host.previewShell = shell
     return host
 end
 
@@ -86,20 +164,21 @@ end
 K.Page({key="globalAppearance",name="Global appearance",nav="Global appearance",icon="appearance",group="appearance",order=89,
     description="Make the shared theme your own. Individual feature appearance choices remain in their own editors.",
     keywords="global theme palette typography media inherited overrides color font texture material",designReference=false, hidePageReset=true,
-    when=function() return A~=nil end, host=Preview, hostHeight=230,
+    when=function() return A~=nil end, host=Preview, hostHeight=218, experienceHost={"Theme"}, experiencePinnedHost=true,
     build=function()
         local entries={}
-        K.Header("Palette","The canonical Quiet Forged colors are inherited until you customize them for this profile.")
+        K.Header("Palette","Click a color above or below to customize it for this profile.").experienceSpan = true
         for _, field in ipairs(A.Fields) do
             if field.kind=="color" then
                 local path=field.path
                 local setting=K.Proxy(field.id,K.STRING,field.label,"FF"..field.default:sub(2),function() return Color(path) end,function(value) SetColor(path,value) end)
                 local row=K.Swatch(setting,"Choose a shared theme color. The preview and themed components follow the saved value.")
+                row.largeSwatch = true
                 row.previewColor=function(r,g,b) PreviewColor(path,r,g,b) end
                 State(row,path);entries[#entries+1]={setting=setting,default=setting.default}
             end
         end
-        K.Header("Typography","The original Quiet Forged fonts remain the default. Supported bundled alternatives are available for shared heading and body roles.")
+        K.Header("Typography","Preview a font in the selector or choose it to apply to shared headings and body text.")
         for _,field in ipairs(A.Fields) do
             if field.kind=="font" then
                 local path=field.path
@@ -108,14 +187,67 @@ K.Page({key="globalAppearance",name="Global appearance",nav="Global appearance",
                 State(row,path);entries[#entries+1]={setting=row:GetSetting(),default=field.default}
             end
         end
-        K.Header("Materials")
+        K.Header("Materials", "Choose a texture for framed TwichUI windows. See its effect on the preview above.")
         local field=A.Fields[#A.Fields]
         local row=K.Choice(field.id,field.label,"Shared framed-window material. Explicitly chosen gameplay textures retain their own settings.",K.STRING,field.default,function() return A.Get(field.path) end,function(value) A.Set(field.path,value) end,MaterialChoices)
         row.media={kind="texture",options={default=field.default}}
         State(row,field.path);entries[#entries+1]={setting=row:GetSetting(),default=field.default}
-        K.Header("Interface sounds and accessibility")
-        K.Button("Interface sounds","Open controls",function() R:OpenSettings("overview","uiFeedbackEnabled") end,"Edit the account-wide interaction feedback and preview its sounds.")
-        K.Button("Reduce window motion","Open control",function() R:OpenSettings("overview","reduceSettingsMotion") end,"Edit the account-wide motion preference.")
+        K.Header("Effects", "Account-wide motion preferences for TwichUI windows.")
+        local motionSetting = K.TableSetting("reduceSettingsMotion", "reduceSettingsMotion", function() return TwichUIDB.ui end,
+            "Reduce window motion", false, "switch:ui.reduceSettingsMotion")
+        motionSetting:SetValueChangedCallback(function()
+            local Wg = R.SettingsWidgets
+            if Wg and Wg.Motion then Wg.Motion.Settle() end
+        end)
+        local motion = K.Checkbox(motionSetting,
+            "Turns off the fades in TwichUI's own windows, settings and sharing window. Applies account-wide. Notifications have a separate motion preference.")
+        K.rowsById["globalAppearance:reduce-window-motion"] = motion
+        K.ResetButton("Window motion", { { setting = motionSetting, default = motionSetting.default } }, function()
+            motionSetting:SetValueToDefault()
+        end, "Restore the account-wide window motion preference.")
+
+        K.Header("Interface sounds and accessibility", "Choose the account-wide sounds for TwichUI interface actions and hear them here.")
+        local feedback = R.UIFeedback
+        if feedback then
+            local sounds = {}
+            local function Remember(row)
+                local setting = row:GetSetting()
+                sounds[#sounds + 1] = { setting = setting, default = setting.default }
+                return row
+            end
+            local enabled = K.ProxyToggle(feedback.ENABLED_KEY, "Interface sounds", "Turns automatic TwichUI interaction feedback on or off, across all profiles. Quiet Screen also silences this feedback.", true,
+                feedback.GetEnabled, feedback.SetEnabled)
+            Remember(enabled)
+            K.rowsById["globalAppearance:interface-sounds"] = enabled
+            Remember(K.Dropdown(K.Proxy(feedback.VOLUME_KEY,K.STRING,"Interface sound level",feedback.DEFAULT_VOLUME,feedback.GetVolume,feedback.SetVolume),
+                function() return feedback.VOLUME_CHOICES end,
+                "Standard is the gently mastered sound; Extra quiet is six decibels softer. Both follow the game's current Sound Effects volume. The game's Audio settings are left alone."))
+            for _, spec in ipairs(feedback.GROUPS) do
+                local event=spec.event
+                Remember(K.Dropdown(K.Proxy(spec.key,K.STRING,spec.label,spec.default,
+                    function() return feedback.GetSound(event) end,function(value) feedback.SetSound(event,value) end),
+                    feedback.Choices,"Choose a supplied Quiet Forged sound, or None to silence this kind of interface feedback."))
+            end
+            K.Header("Sound preview", "Hear a supplied sound without changing any interaction setting.")
+            local audition=feedback.GetSound("select")
+            K.Dropdown(K.Proxy("uiFeedbackAudition",K.STRING,"Sound preview",audition,
+                function() return audition end,function(value) audition=value end),feedback.Choices,
+                "Select a supplied sound to hear without changing any interaction setting.")
+            local hear = K.Button("Hear preview","Play",function() feedback.Preview("select",audition) end,
+                "Plays this preview at your chosen interface level, even with automatic interface sounds off. Quiet Screen and the game's sound options still apply.")
+            K.rowsById["overview:hear-preview"] = hear
+            K.ResetButton("Interface sounds", sounds, function()
+                for _, item in ipairs(sounds) do item.setting:SetValueToDefault() end
+            end, "Restore your account-wide interface feedback presets. Gameplay sounds and profile appearance stay separate.")
+        end
+        K.Header("Restore defaults", "Restore the inherited Quiet Forged appearance for this profile. Motion and sound preferences are account-wide.")
+        K.Status("Appearance overrides", function()
+            local count = 0
+            for _, item in ipairs(A.Fields) do
+                if A.Stored(item.path) ~= nil then count = count + 1 end
+            end
+            return count == 0 and "All inherited" or (count .. " customized")
+        end, function() return "Shared colors, fonts and window material." end)
         local restore=K.ResetButton("Restore Quiet Forged",entries,A.Reset,"Resets only the shared appearance palette, fonts and material for the current profile.")
         if restore then
             restore:AddModifyPredicate(A.CanEdit)

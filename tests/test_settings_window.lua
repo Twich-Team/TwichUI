@@ -85,6 +85,14 @@ local function Fake(kind, parent, template)
     SetFrameStrata = function(s, value) s.strata = value end,
     IsOwned = function() return false end,
     GetParent = function(s) return s.parent end,
+    SetParent = function(s, parent)
+      if s.parent == parent then return end
+      if s.parent and s.parent.children then
+        for i, child in ipairs(s.parent.children) do if child == s then table.remove(s.parent.children, i); break end end
+      end
+      s.parent = parent
+      if parent and parent.children then parent.children[#parent.children+1] = s end
+    end,
     GetOwner = function(s) return s.owner end,
     SetOwner = function(s, o) s.owner = o end,
     GetFont = function() return "Fonts\\FRIZQT__.TTF", 12, "" end,
@@ -287,17 +295,19 @@ do
   local St = R.DiagStatus
   R:OpenSettings("troubleshooting")
   for _, label in ipairs({ "TwichUI version", "Release channel", "Game client", "Core", "Settings window", "Reload needed",
-    "Status snapshot", "Support information", "Optional integrations", "Skin for Attune", "Data bar library (LibDataBroker)" }) do
+    "Status snapshot", "Support information", "Optional integrations" }) do
     assert(Visible(win, label), label .. " is drawn on the Troubleshooting page")
   end
   assert(Visible(win, "1.60.1 (build 70009)") and Visible(win, "Loaded this session") and Visible(win, "Started"), "the values are drawn")
+  assert(not Visible(win, "Skin for Attune"), "integration detail is initially disclosed on demand")
+  for _, section in ipairs(UI.View("troubleshooting").sections) do
+    if section.header and section.header:GetName()=="Optional integrations" then section.toggle:Fire("OnClick") end
+  end
+  assert(Visible(win, "Skin for Attune") and Visible(win, "Data bar library (LibDataBroker)"), "all integration detail remains reachable")
   assert(Visible(win, "EllesmereUI") and Visible(win, "RestedXP") and not Visible(win, "EllesmereUI: Color picker"),
     "EllesmereUI is not installed here: one line, not five")
   assert(not Visible(win, "Healthy") and not Visible(win, "Safe"), "no verdict is drawn")
-  assert(not Visible(win, "Full report"), "diagnostic actions are secondary to status")
-  UI.View("troubleshooting").taskButtons[2]:Fire("OnClick")
-  assert(Visible(win, "Full report"), "the Tools task retains the full report")
-  UI.View("troubleshooting").taskButtons[1]:Fire("OnClick")
+  assert(Visible(win, "Full report"), "diagnostic actions remain with the status workspace")
   -- the snapshot is taken when the page opens, and the next page's navigation leaves it alone
   local snap = St.Current()
   UI.Navigate("troubleshooting")
@@ -404,7 +414,12 @@ local labels = {}
 for _, r in ipairs(results) do labels[#labels + 1] = r.entry.label end
 local text = table.concat(labels, " | ")
 assert(text:find("Show pins on the minimap", 1, true) and text:find("Pin names on the minimap", 1, true), text)
-assert(results[1].entry.label:lower():find("minimap"), "label matches first")
+for _, result in ipairs(results) do
+  if result.group == "Settings" then
+    assert(result.entry.label:lower():find("minimap"), "direct label matches first among settings")
+    break
+  end
+end
 local sparkles = Search.Run("quest item sparkles")
 local sparkleRow
 for _, result in ipairs(sparkles) do
@@ -429,11 +444,11 @@ do
   UI.Navigate("sharing")
   local view = UI.View("sharing")
   local sending
-  for _, sec in pairs(view.sectionsById) do if sec.header and sec.header:GetName() == "Sending options" then sending = sec end end
+  for _, sec in pairs(view.sectionsById) do if sec.header and sec.header:GetName() == "Transport and compatibility" then sending = sec end end
   assert(sending and sending.collapsible, "sharing's transport options are a secondary section")
   sending.expanded = false
   local hit
-  for _, r in ipairs(Search.Run("send configurations by")) do if r.entry.page == "sharing" and r.entry.row then hit = r end end
+  for _, r in ipairs(Search.Run("send configurations by")) do if r.entry.page == "sharing" and r.entry.row and r.entry.row.id == "shareTransport" then hit = r end end
   assert(hit, "search finds the transport choice")
   UI.Navigate(hit.entry.page, hit.entry.row.id)
   assert(sending.expanded, "and opening it expands the section that holds it")
@@ -460,54 +475,43 @@ do
   local found = Search.Run("refreshment shares")
   assert(found[1] and found[1].entry.page == "refreshmentShares" and found[1].entry.kind == "page")
 end
--- Matching each word in the summary or the tooltip separately (instead of joining the two for every entry at
--- every keystroke) ranks exactly as joining them did: the same results, scores and order as the old way, for
--- whole and partial words, many matches, no match, and words split between a setting's name and its tooltip.
+-- Search matches whole words or their prefixes, groups related results, and
+-- only considers narrowly bounded title typos when no direct result exists.
 do
-  local function OldRun(query)
-    query = query:gsub("^%s+", ""):gsub("%s+$", "")
-    if query == "" then return {} end
-    local words = {}
-    for w in query:lower():gmatch("%S+") do words[#words + 1] = w end
-    local function AllIn(text) for _, w in ipairs(words) do if not text:find(w, 1, true) then return false end end return true end
-    local low = query:lower()
-    local out = {}
-    for _, e in ipairs(Search.Build()) do
-      local score
-      if e.labelLow == low then score = 120
-      elseif e.labelLow:sub(1, #low) == low then score = 100
-      elseif AllIn(e.labelLow) then
-        score = 80
-        if e.labelLow:find("%f[%w]" .. words[1]:gsub("%p", "%%%0")) then score = 85 end
-      elseif AllIn(e.hay) then score = 50
-      elseif e.tip and AllIn(e.hay .. " " .. e.tip) then score = 10 end
-      if score then
-        if e.kind == "page" then score = score + 5 elseif e.kind == "section" then score = score + 2 end
-        out[#out + 1] = { entry = e, score = score }
-      end
-    end
-    table.sort(out, function(a, b) if a.score ~= b.score then return a.score > b.score end return a.entry.order < b.entry.order end)
-    for i = #out, Search.LIMIT + 1, -1 do out[i] = nil end
-    return out
+  local results = Search.Run("porta")
+  assert(#results > 0, "portal prefix finds real controls")
+  for _, hit in ipairs(results) do
+    assert(not hit.entry.label:lower():find("important", 1, true), "midword important is unrelated to portal")
   end
-  -- one word only in a setting's name, another only in its tooltip
-  local split
-  for _, e in ipairs(Search.Build()) do
-    local a, b = e.labelLow:match("%a%a%a%a+"), e.tip and e.tip:match("%a%a%a%a%a+")
-    if a and b and not e.hay:find(b, 1, true) then split = a .. " " .. b break end
+  local exact = Search.Run("target portrait")
+  assert(#exact > 0 and exact[1].entry.label:lower():find("portrait", 1, true))
+  local typo = Search.Run("chroncile")
+  assert(#typo > 0 and typo[1].group == "Related", "bounded title typo")
+  for _, query in ipairs({"minimap", "sound", "zone card", "chronicle"}) do
+    local found = Search.Run(query)
+    assert(#found > 0 and #found <= Search.LIMIT)
+    for _, result in ipairs(found) do assert(result.group and result.entry.breadcrumb) end
   end
-  assert(split, "an entry with a word only in its tooltip")
-  local tipOnly = false
-  for _, q in ipairs({ "minimap", "pins", "p", "a", "so", "sound", "notification sound", "zone card", "card zone",
-      "reset", "chronicle", "xyzzy", split }) do
-    local new, old = Search.Run(q), OldRun(q)
-    assert(#new == #old, q .. ": " .. #new .. " results, the old way " .. #old)
-    for i = 1, #new do
-      assert(new[i].entry == old[i].entry and new[i].score == old[i].score, q .. ": result " .. i .. " differs")
-      if new[i].tipOnly then tipOnly = true end
-    end
+  local mana = Search.Run("mana")
+  assert(mana[1] and mana[1].entry.page == "healerWatch" and mana[1].group == "Features",
+    "a broad feature query prioritizes its relevant feature")
+  local exactSetting = Search.Run("mana messages in chat")
+  assert(exactSetting[1] and exactSetting[1].entry.label:lower() == "mana messages in chat",
+    "an exact setting query still takes priority")
+  local groups=Search.Groups(mana)
+  assert(groups[1].name == "Features", "the feature group appears before the settings group")
+  local seen,count={},0
+  for _, group in ipairs(groups) do
+    assert(not seen[group.name], "one heading per result group");seen[group.name]=true
+    count=count+#group.results
   end
-  assert(tipOnly, "the comparison covered a match found only in a tooltip")
+  assert(count<=10,"initial result group rendering is compact and bounded")
+  local expandedCount=0
+  for _, group in ipairs(Search.Groups(mana, true)) do expandedCount=expandedCount+#group.results end
+  assert(expandedCount==#mana, "all ranked results remain reachable")
+  assert(Search.Highlight("Target Portrait","portrait")=="Target |cffffd497Portrait|r","matching title is emphasized")
+  assert(K.SameValue({varType=K.BOOL},nil,false), "unset Off equals effective default Off")
+  assert(not K.SameValue({varType=K.BOOL},true,false), "real On change stays visible")
 end
 -- through the window: type, move, Enter
 R:OpenSettings("overview")
@@ -595,7 +599,7 @@ end
 assert(win.shell and win.shell.corner and win.shell.edge and win.shell.parent == win, "the window's frame is the shared shell, on a frame of its own")
 assert(not win.twichShell and not win.twichBand, "...and not the older rim and band as well")
 assert(resetButton.twichLook and resetButton.twichLook.bevel.lit, "the settings' buttons are the framed look's")
-assert(resetButton.twichCraft.skin == "danger" and resetButton.twichLook.bevel.lit.alpha == 0, "painted danger artwork replaces the old bevel")
+assert(resetButton.twichCraft.skin == "button" and resetButton.twichLook.bevel.lit.alpha == 0, "quiet shared reset artwork replaces the old bevel")
 local function FindText(frame, label)
   for _, ch in ipairs(frame.children or {}) do
     if type(ch.text) == "table" and ch.text.text == label and ch.kind == "Button" then return ch end
@@ -1072,19 +1076,24 @@ do
   assert(scroll and scroll.scrollBarHideable, "the content's scroll bar hides while nothing overflows")
 
   UI.Navigate("overview")
-  assert(Has(win, "Show welcome") and Has(win, "View commands"), "Home's buttons say what they do")
+  local home=UI.View("overview").hero
+  home.utilities=false;UI.Layout(UI.View("overview"))
+  assert(Has(win,"General & help"), "Home keeps the utility disclosure available")
+  home.views.utilities:Fire("OnClick")
+  assert(Has(win, "Show welcome") and Has(win, "View commands"), "Home utilities retain descriptive help actions")
+  home.views.utilities:Fire("OnClick")
   assert(not Has(win, "List"), "actions keep descriptive labels")
   -- Home opens with its three ways in at the top (its feature list is long enough to scroll below them)
   local homeHeight = scroll.child.h
   assert(homeHeight > 0, "Home is drawn: " .. homeHeight)
-  assert(Has(win, "Explore features") and Has(win, "Appearance") and Has(win, "Changed settings"),
+  assert(Has(win, "Explore TwichUI") and Has(win, "Customize") and Has(win, "What's New") and Has(win, "Changed settings"),
     "Settings Center opens with directory, appearance and changed settings")
   local blurb = false
   for _, t in ipairs(Texts(win)) do
     if t:find("Reset this page's settings to their defaults", 1, true) then blurb = true end
     assert(not t:find("Restore defaults:", 1, true), "the long scope sentence is not drawn")
   end
-  assert(blurb, "Reset says what it covers in one line")
+  assert(not blurb and UI.View("overview").reset.button.twichuiTip.title == "Restore this page's defaults", "scope help stays with the quiet Reset action")
 
   UI.Navigate("notifications")
   assert(scroll.child.h < viewport, "the focused notification task fits without scrolling: " .. scroll.child.h)
@@ -1379,17 +1388,22 @@ do
   -- Reminders designer's emblem: tools/make_reminder_designer_art.py; Guild Locations: tools/make_guild_locations_art.py; Action bar glows: tools/make_bar_glows_art.py;
   -- Fishing: tools/make_fishing_art.py)
   local OWN = { executeRange = true, classPortrait = true, healerWatch = true, healerWatchDrink = true, reminderDesigner = true, guildLocations = true, barGlows = true, camping = true, magicInventory = true, fishing = true }
-  local count, own, loot = 0, 0, 0
+  local count, own, loot, center = 0, 0, 0, 0
   for id, e in pairs(Icons.list) do
     if e.source == "lootRolls" then loot = loot + 1 end
-    if e.source == "sheet" then count = count + 1 else
+    if e.source == "sheet" then count = count + 1
+    elseif e.source == "settingsCenterV25" then
+      center = center + 1
+      if not e.aspect then assert(TgaSide(e.small) == 32, id .. " has its small icon") end
+    else
       assert(OWN[id] or e.source == "lootRolls", id .. " is an icon of a known source")   -- Loot Rolls: tools/make_loot_roll_art.py
       own = own + 1
       assert(TgaSide(e.small) == 32, id .. " has its 32 px file")
     end
     local w, h = TgaSide(e.file)
-    assert(w == e.size and h == e.size, id .. "'s file is " .. tostring(w) .. " px, the registry says " .. e.size)
+    assert(w == e.size and h == e.size / (e.aspect or 1), id .. "'s file is " .. tostring(w) .. " px, the registry says " .. e.size)
   end
+  assert(center == 15, "registered artwork used by V2.5 Settings Center")
   assert(count == #SHEET and count == 48, "the six original sheets: " .. count)
   assert(own - loot == 10, "the feature paintings including Fishing and Execute Range: " .. (own - loot))
   assert(loot == 14, "Loot Rolls' own icons: " .. loot)
@@ -1660,9 +1674,34 @@ do
   -- 8e. Home: the ways in, the features, and settings that differ from their defaults
   R:OpenSettings("overview")
   local home = UI.View("overview").hero
-  assert(home and #home.grid == #K.SidebarOrder() - 1, "Explore lists every feature in the list")
-  Click(home.grid[1])
-  assert(UI.Selected() == home.grid[1].page.key, "a feature opens its page")
+  assert(home and #home.grid == 0, "Home has its own overview, separate from the directory")
+  local recent = assert(home.recentRows[1].page, "a real visited feature appears among recents")
+  Click(home.recentRows[1]); assert(UI.Selected() == recent.key, "recent configuration navigates to its canonical page")
+  UI.Navigate("overview")
+  local releaseState = c.TwichUISettingsDiscoveryDB
+  c.TwichUISettingsDiscoveryDB = nil
+  Click(home.editorial[2])
+  assert(UI.Selected() == "explore", "Explore has its own destination")
+  local explore = UI.View("explore").hero
+  assert(#explore.grid == #K.SidebarOrder() - #K.GroupPages("home"), "Explore lists every available feature")
+  Click(explore.filters[2].button)
+  assert(R.SettingsDiscovery.Badge("healerWatch") == "Updated", "the Healer Watch release change is readable")
+  for _, card in ipairs(explore.grid) do
+    assert(card:IsShown() == (card.page.key == "healerWatch"), "unread filter shows matching actual features")
+  end
+  Click(explore.filters[1].button)
+  Click(explore.grid[1])
+  assert(UI.Selected() == "explore" and explore.selected == explore.grid[1].page, "a feature selects its inspector")
+  Click(explore.inspector)
+  assert(UI.Selected() == explore.grid[1].page.key, "the inspector opens its canonical page")
+  UI.Navigate("whatsNew")
+  local news = UI.View("whatsNew").hero
+  assert(#news.newsRows > 0, "versioned release entries have their own screen")
+  Click(news.mark)
+  assert(R.SettingsDiscovery.UnreadCount() == 0 and R.SettingsDiscovery.GroupBadge("combat") == nil,
+    "Mark all clears unread items and their parent badges")
+  c.TwichUISettingsDiscoveryDB = releaseState
+  UI.Navigate("globalAppearance")
   local wasChanged = #K.Changed()
   K.variables.TWICHUI_qolSummonsWait:SetValue(5)
   local found
@@ -1682,7 +1721,7 @@ do
   frames = made
   for _ = 1, 3 do
     R:OpenSettings("qol"); Click(summons.detailsButton); Click(summons.detailsButton)
-    R:OpenSettings("overview"); Click(home.views.explore); Click(home.views.appearance)
+    R:OpenSettings("overview"); Click(home.editorial[2]); UI.Navigate("overview"); Click(home.editorial[1])
     UI.Close()
   end
   assert(made == frames, "opening, folding and switching Home's views make no new frames: " .. (made - frames))
@@ -1766,12 +1805,12 @@ assert(win:IsShown() and not placement.Active(), "closing the placement toolbar 
 UI.Close()
 for _ = 1, 3 do RP.Refresh(); PV.SetBackground("landscape"); Flush(); assert(not PV.Shown(), "background requests cannot show a gameplay companion") end
 
--- Only the pilot Reset button adopts the art-backed destructive state family.
+-- Quiet reset actions retain the same explicit destructive confirmation.
 UI.Open("reminders")
 local reset = UI.View("reminders").reset.button
-assert(reset.twichReminderMaterial and reset.twichCraft.skin == "danger", "Reminders reset uses painted danger artwork")
-reset:Fire("OnEnter"); assert(reset.twichCraft.skin == "danger-hot", "Reset hover retains destructive semantics")
-reset:Fire("OnMouseDown"); assert(reset.twichCraft.skin == "danger-down", "Reset has a pressed art state")
+assert(reset.twichReminderMaterial and reset.twichCraft.skin == "button", "Reminders reset uses shared quiet artwork")
+reset:Fire("OnEnter"); assert(reset.twichCraft.skin == "button-hot", "Reset hover is visible before confirmation")
+reset:Fire("OnMouseDown"); assert(reset.twichCraft.skin == "button-down", "Reset has a pressed art state")
 reset:Fire("OnMouseUp"); reset:Fire("OnLeave")
 local countBefore = #R.Reminders.List()
 R:SetEnabled("reminders", false)
@@ -1782,7 +1821,7 @@ assert(not R:Enabled("reminders") and #R.Reminders.List() == countBefore, "cance
 reset:Fire("OnClick"); asked.dlg.OnAccept()
 assert(R:Enabled("reminders") and #R.Reminders.List() == countBefore, "confirmed reset keeps its original page-only scope")
 UI.Navigate("food")
-assert(UI.View("food").reset.button.twichCraft.skin == "danger", "all pages share the destructive Reset appearance")
+assert(UI.View("food").reset.button.twichCraft.skin == "button", "page reset uses a quiet action before confirmation")
 UI.Close()
 
 -- Modernized disclosures remain reachable by direct/search navigation and never mutate settings.
@@ -1831,8 +1870,8 @@ do
     end
   end
   UI.Navigate("overview")
-  local hero = UI.View("overview").hero
-  hero.shown = "home"; UI.Layout(UI.View("overview"))
+  UI.Navigate("explore")
+  local hero = UI.View("explore").hero
   hero.find:SetText("zzzznoexistingfeaturezzzz")
   assert(hero.empty:IsShown(), "local search has an honest empty state")
   hero.find:SetText("reminders")
@@ -1840,19 +1879,49 @@ do
   for _, cell in ipairs(hero.grid) do if cell:IsShown() then shown = shown + 1; assert(cell.page.key == "reminders") end end
   assert(shown == 1, "local search finds the actual feature")
   hero.find:SetText("")
-  hero.all:Fire("OnClick")
-  assert(hero.shown == "explore", "All features opens the full catalog")
+  assert(hero.shown == "explore", "Explore opens the full catalog")
   for _, cell in ipairs(hero.grid) do assert(cell:IsShown(), "every registered feature is reachable") end
   hero.all:Fire("OnClick")
-  assert(hero.shown == "home", "the full catalog returns to Home")
-  local sidebarCatalog = FindButton(win, "All features...")
-  assert(sidebarCatalog, "the full catalog is always reachable from the sidebar")
+  assert(UI.Selected() == "overview", "the full catalog returns to Home")
+  local sidebarCatalog = FindButton(win, "Explore")
+  assert(sidebarCatalog, "the full catalog is always reachable from the pinned sidebar")
   UI.Navigate("profiles")
   sidebarCatalog:Fire("OnClick")
-  assert(UI.Selected() == "overview" and hero.shown == "explore", "the sidebar opens the full catalog from a configuration page")
+  assert(UI.Selected() == "explore", "the sidebar opens the full catalog from a configuration page")
   for _, setting in ipairs(K.settings) do
     assert(before[setting.variable] == setting:GetValue(), "presentation preserves " .. setting.variable)
   end
+  UI.Close()
+end
+
+-- The compact Maps utility uses actual shared column geometry on wide screens
+-- and returns to a single column on smaller screens without changing settings.
+do
+  local saved = c.TwichUIDB.ui.settingsWindow
+  UI.Close()
+  c.TwichUIDB.ui.settingsWindow={w=1750,h=900}
+  UI.Open("mapToolbar")
+  local view=UI.View("mapToolbar")
+  local first,second,third=view.sections[1],view.sections[2],view.sections[3]
+  assert(first.card:GetWidth()<view.w and first.top==second.top and second.top==third.top,"compact tiles occupy the same responsive layout row")
+  local _,_,_,controlX=first.rows[1].control:GetPoint(1)
+  assert(controlX and controlX>=120 and controlX<=345,"wide form controls stay near their labels")
+  local _,_,_,x1=first.card:GetPoint(1)
+  local _,_,_,x2=second.card:GetPoint(1)
+  assert(x2>x1,"adjacent tiles occupy distinct columns")
+  UI.Close();c.TwichUIDB.ui.settingsWindow={w=936,h=660}
+  UI.Open("mapToolbar")
+  assert(first.card:GetWidth()==view.w and second.top>first.top and third.top>second.top,"small layout stacks the same settings")
+  UI.Close();c.TwichUIDB.ui.settingsWindow=saved
+end
+
+-- Descriptions in untitled sections share their top row with the help button.
+do
+  UI.Open("adventure")
+  local section = UI.View("adventure").sections[1]
+  assert(not section.titled and section.help and section.desc:IsShown())
+  assert(section.desc:GetWidth() + section.help:GetWidth() + 40 <= section.card:GetWidth(),
+    "untitled section text reserves the help button's width and padding")
   UI.Close()
 end
 
@@ -1884,10 +1953,22 @@ do
   local companion = R.SettingsCompanion
   UI.Open("healerWatch")
   local hwSample, hwView = companion.Frame(), UI.View("healerWatch")
+  assert(hwSample.placement == "inline" and hwSample:GetWidth() == hwView.w, "the healer inspector fits the content area")
+  assert(hwSample:GetParent() == hwView.chrome, "the sample stays in the fixed header outside the scrolling editor")
+  assert(hwView.sampleHeight == hwSample:GetHeight(), "the layout reserves the complete sample")
+  hwView.taskButtons[4]:Fire("OnClick")
+  assert(not companion.Active() and hwView.hosted:IsShown() and R.HealerWatchPage.Parts().frame.stage:IsShown(), "Try it owns one isolated example")
+  hwView.taskButtons[1]:Fire("OnClick")
+  assert(hwView.headerHeight >= hwView.sampleTop + hwView.sampleHeight, "the fixed header reserves preview space")
+  local preset = hwView.rows.healerWatchPreset
+  assert(preset.strip and #preset.strip.buttons == 3 and preset.strip.value == preset.row:GetSetting():GetValue(),
+    "the three layout choices reflect the authoritative Healer Watch setting")
+  assert(UI.View("classPortrait").rows.classPortraitartwork.strip, "the two portrait styles are directly selectable")
   local manualScenario = R.HealerWatcher.Scenario()
   assert(companion.Hits().bar and companion.Hits().drink, "healer surface exposes semantic component targets")
   assert(companion.SelectPart("healerWatch.bar"), "the component list selects a real preview part")
   assert(companion.SelectedPart() == "healerWatch.bar" and hwView.rows.healerWatchBarTexture.frame:IsVisible(), "mana bar selection reveals the existing texture row")
+  assert(hwSample:GetParent() == hwView.chrome and hwSample:IsVisible(), "deep navigation preserves the preview outside the scroll child")
   UI.Navigate("healerWatch", "healerWatchShowName")
   assert(companion.SelectedPart() == "healerWatch.name", "direct row reveal selects the corresponding preview part")
   hwView.rows.healerWatchManaFormat.frame:Fire("OnEnter")
@@ -1895,6 +1976,33 @@ do
   hwView.rows.healerWatchManaFormat.frame:Fire("OnLeave")
   assert(companion.HighlightedPart() == "healerWatch.name", "leaving a row restores the selected part")
   assert(companion.SelectPart("healerWatch.drink") and hwView.rows.healerWatchShowDrinking.frame:IsVisible(), "hidden scenario parts remain editable from the list")
+  local surface = companion.Hits().bar:GetParent()
+  -- The fake frames normally ignore scale. Record it on this private renderer
+  -- to check the actual-size and fit contracts.
+  surface.SetScale = function(frame, value) frame.sampleScale = value end
+  surface.GetScale = function(frame) return frame.sampleScale or 1 end
+  local function actual()
+    return R.HealerWatcher.Config().scale / 100 * c.UIParent:GetEffectiveScale() / hwSample.canvas:GetEffectiveScale()
+  end
+  hwSample.zoom.onPick("actual")
+  assert(math.abs(surface:GetScale() - actual()) < .001, "actual size tracks the configured gameplay scale")
+  hwSample.zoom.onPick("half")
+  assert(math.abs(surface:GetScale() - math.max(.25, actual() / 2)) < .001, "half size is relative to gameplay")
+  hwSample.zoom.onPick("fit")
+  assert(surface:GetScale() > actual(), "fit enlarges the small healer sample for inspection")
+  assert(surface:GetWidth() * surface:GetScale() <= hwSample.canvas:GetWidth()
+    and surface:GetHeight() * surface:GetScale() <= hwSample.canvas:GetHeight(), "fit stays within the canvas")
+  hwSample.dock:Fire("OnClick")
+  assert(hwView.sampleHeight == nil and hwSample:GetParent() == c.UIParent, "detaching reuses the scene in the screen companion")
+  assert(surface:GetWidth() * surface:GetScale() <= hwSample.canvas:GetWidth(), "detached fit stays within its narrower canvas")
+  hwSample.dock:Fire("OnClick")
+  assert(hwSample.placement == "inline" and hwSample:GetParent() == hwView.chrome, "inline restores the same private renderer")
+  local screenWidth = c.UIParent:GetWidth()
+  c.UIParent:SetWidth(UI.Frame():GetWidth() + 120)
+  UI.Layout(hwView)
+  assert(not hwView.canDock and hwSample.placement == "inline", "a narrower client keeps the sample within the editor")
+  c.UIParent:SetWidth(screenWidth)
+  UI.Layout(hwView)
   hwSample.zoom.onPick("actual")
   hwSample.background.onPick("bright")
   assert(hwSample.zoom.value == "actual" and hwSample.background.value == "bright", "canvas options update the private sample")
@@ -1913,11 +2021,16 @@ do
   c.TwichUIDB.ui.reduceSettingsMotion = false
   hwSample.play:Fire("OnClick")
   UI.Navigate("overview")
-  assert(R.SettingsPreviews.Playing() == 0, "leaving the scene stops the timeline")
+  assert(R.SettingsPreviews.Playing() == 0 and not sceneFrame:IsShown(), "leaving the scene stops the timeline and hides the private scene")
   UI.Open("healerWatch")
   assert(companion.SelectedPart() == "healerWatch.drink" and hwSample.pick.value == manualScenario, "selection persists; sequence does not")
   UI.Open("notifications")
   assert(companion.Active() == "notifications" and companion.Frame():IsShown(), "visual page opens its isolated sample")
+  local notifyCard = companion.Hits().title:GetParent()
+  notifyCard.SetScale = function(frame, value) frame.sampleScale = value end
+  companion.Refresh()
+  assert(notifyCard.sampleScale and notifyCard:GetHeight() * notifyCard.sampleScale <= hwSample.canvas:GetHeight(),
+    "notification content fits the canvas including its title")
   companion.Hits().title:Fire("OnClick")
   assert(UI.Selected() == "notificationsLook" and UI.View("notificationsLook").rows.notifyLookTitleFont.frame:IsVisible(), "sample text reveals its actual setting")
   UI.Navigate("notifications")
@@ -1927,9 +2040,17 @@ do
   assert(companion.Active() == "notifications", "returning to the editor restores its sample")
   UI.Navigate("overview")
   assert(companion.Active() == nil, "Home never inherits a sample")
+  UI.Navigate("classBarsLayout")
+  assert(companion.Active() == "classBarsLayout" and companion.Hits().primary, "class resource bars use a persistent actual renderer")
+  companion.Hits().primary:Fire("OnClick")
+  assert(UI.Selected() == "classBarsLayout" and UI.View("classBarsLayout").rows.classBarsPrimaryWidth.frame:IsVisible(), "the bar opens its existing width setting")
+  UI.Navigate("classPortrait")
+  assert(companion.Active() == "classPortrait" and companion.Hits().art, "portrait artwork has its own sample")
+  UI.Navigate("echoesOfFaith")
+  assert(companion.Active() == "echoesOfFaith" and companion.Hits().slots, "the prayer sample has semantic edit targets")
   UI.Close(); companion.Refresh()
   assert(companion.Active() == nil and not companion.Frame():IsShown(), "closed refresh cannot resurrect a sample")
-  assert(companion.SceneCount() <= 4, "sample renderers are bounded")
+  assert(companion.SceneCount() <= 8, "sample renderers are bounded")
   for _, setting in ipairs(K.settings) do assert(before[setting.variable] == setting:GetValue(), "tasks and samples preserve " .. setting.variable) end
 end
 
@@ -1950,6 +2071,8 @@ do
   style:SetValue("legacy")
   assert(appearance.card.shown and K.rowsById.targetArtScale:Shown(), "legacy restores its settings immediately")
   assert(made == beforeStyle, "switching styles reuses its frames")
+  R.TargetArtPage.Frame().inspect:Fire("OnClick")
+  assert(view.rows.targetArtTuneScale.frame:IsVisible(), "clicking the preview opens the chosen artwork tuning")
   style:SetValue("modern")
   assert(not appearance.card.shown, "returning to modern hides legacy sections again")
   local found = false
@@ -2115,21 +2238,48 @@ do
   assert(Index(keys, "restedxp"), "the active page is visible in its primary category")
   assert(not Index(Shown(true), "restedxp"), "a single visit is not a shortcut")
 
-  -- the page is as the rows above say; everything stays inside the scrolling list, and All features is outside it
-  local all
-  local function FindAll(frame)
-    if frame.text == "All features..." then all = frame end
-    for _, ch in ipairs(frame.children or {}) do FindAll(ch) end
-  end
-  FindAll(win)
-  assert(all, "the All features button is still there")
+  -- Navigation pins discovery outside the scrolling workspace and opens only the current module category.
   local _, rows = Shown()
-  local inList = rows[1].parent
-  assert(inList.parent and inList.parent.GetScrollChild and inList.parent:GetScrollChild() == inList, "rows live in the scrolling list")
-  assert(all.parent ~= inList and all.parent ~= inList.parent, "All features is anchored outside the scrolling list")
-  for i = 2, #rows do assert(rows[i].navTop > rows[i - 1].navTop, "rows do not overlap") end
-  assert(inList.h >= rows[#rows].navTop + 38, "the list is as tall as its rows, so it scrolls when the window is small")
-
+  local inList, pinned = nil, 0
+  local lastTop
+  for _, row in ipairs(rows) do
+    if row.pinned then
+      pinned = pinned + 1
+      assert(row.parent == rows[1].parent, "discovery is pinned together")
+    else
+      inList = inList or row.parent
+      assert(row.parent == inList, "workspace and shortcut rows share one scroll child")
+      if lastTop then assert(row.navTop > lastTop, "workspace rows do not overlap") end
+      lastTop = row.navTop
+    end
+  end
+  assert(pinned == 3, "Home, Explore and What's New stay pinned")
+  assert(inList and inList.parent:GetScrollChild() == inList, "workspace rows are scrollable")
+  local priorBadge = R.SettingsDiscovery.Badge
+  R.SettingsDiscovery.Badge = function(key) if key == "healerWatch" then return "Updated" end return priorBadge(key) end
+  UI.Navigate("healerWatch")
+  local healer, combat
+  for _, row in ipairs(inList.children) do
+    if row.page and row.page.key == "healerWatch" and not row.shortcut then healer = row end
+    if row.text and row.text.GetText and row.text:GetText() == "Combat" then combat = row end
+  end
+  assert(healer and healer.badge:IsShown() and healer.badge:GetText() == "•", "discovery uses a compact indicator")
+  local _, labelX = healer.text:GetPoint(1)
+  assert(labelX + healer.text:GetWidth() <= inList:GetWidth() - 18,
+    "Healer Watch label has reserved space before the badge")
+  local function SelectedNavigation(row)
+    if row.navigationSelected ~= nil then return row.navigationSelected end
+    return row.sel.parts[1]:IsShown()
+  end
+  assert(combat and SelectedNavigation(healer) and not SelectedNavigation(combat),
+    "only the chosen destination has the navigation selection marker")
+  assert(healer.twichuiTip.body():find("Updated", 1, true), "the full release status stays accessible")
+  R.SettingsDiscovery.Badge = priorBadge
+  UI.Navigate("mapToolbar")
+  assert(Index(Shown(false),"mapToolbar") and Index(Shown(false),"worldMap"), "related map tools share a disclosure")
+  assert(not Index(Shown(false),"restedxp"), "navigation closes unrelated expanded workspaces")
+  UI.Navigate("worldMapPlaces")
+  assert(UI.Selected()=="worldMapPlaces" and Index(Shown(false),"worldMap"), "deep map links keep the group reachable")
   UI.Close(); QA.Now = function() return time() end; Reset()
 end
 

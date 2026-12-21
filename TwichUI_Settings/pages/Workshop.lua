@@ -80,15 +80,17 @@ K.Page({
         load:AddShownPredicate(function() return not Loaded() end)
         load:AddModifyPredicate(Enabled)
         load.why = "Enable Workshop — Experimental first."
+        local open = K.Button("Workshop window", "Open Workshop", function() Launcher().Open(); K.RefreshOverview() end,
+            "Open Workshop. You can also use /tui workshop.")
+        open:AddModifyPredicate(Enabled)
+        open.why = "Enable Workshop — Experimental first."
+
+        K.Header("Price preferences", "Choose how uncertain costs are displayed and the minimum gain considered by the Advisor.")
         Option("prices", "workshopDetailedPrices", "Detailed price display",
             "Off: uncertain costs say from or at least. On: show supported price ranges. Pricing and calculations are unchanged.", false)
         Choice("advisorGain", "workshopAdvisorGain", "Advisor minimum gain", "0", {
             { "0", "No copper minimum" }, { "100", "1 silver" }, { "1000", "10 silver" }, { "10000", "1 gold" },
         }, "Minimum gross listing gain per item above vendor sell value before considering Auction. The Advisor also requires a 1.5x vendor margin. Fees, deposits and a sale are not guaranteed.")
-        local open = K.Button("Workshop window", "Open Workshop", function() Launcher().Open(); K.RefreshOverview() end,
-            "Open Workshop. You can also use /tui workshop.")
-        open:AddModifyPredicate(Enabled)
-        open.why = "Enable Workshop — Experimental first."
 
         K.Header("Auction House", "Choose the auction interface and defaults for new selling drafts. Every auction action still requires your confirmation.")
         local auction = K.ProxyToggle("auctionDebug", "Use TwichUI Auction House (Experimental)",

@@ -567,6 +567,25 @@ f.nameBox:SetText("Hearth check")
 f.nameBox.scripts.OnEnterPressed(f.nameBox)
 Flush()
 Check(RM.Get(iid).name == "Hearth check" and parts.rows[2].name.text == "Hearth check", "renamed")
+do
+  local rev = RM.Rev()
+  f.find:SetText("SHIELD"); f.find:Fire("OnTextChanged"); Flush()
+  Check(parts.rows[1].id == id and not parts.rows[2].shown and P.Selected() == iid, "filtering keeps the current editor separate from matching rows")
+  f.find:SetText("no such name"); f.find:Fire("OnTextChanged"); Flush()
+  Check(f.empty.shown and f.empty.text:find("No matching") and f.head.shown, "empty matches retain the editor")
+  Click(f.clearFind); f.find:Fire("OnTextChanged"); Flush()
+  Check(parts.rows[2].id == iid and P.Selected() == iid and RM.Rev() == rev, "clearing a filter restores the list without writing")
+  f.filter:OpenMenu()
+  c.TwichUISettingsMenu.rows[3]:Fire("OnClick"); Flush()
+  for _, row in ipairs(parts.rows) do
+    if row.shown then Check(not RM.Get(row.id).enabled, "disabled filter lists only disabled reminders") end
+  end
+  Check(P.Selected() == iid and RM.Rev() == rev, "status filter leaves selection and settings untouched")
+  f.filter:OpenMenu()
+  c.TwichUISettingsMenu.rows[1]:Fire("OnClick"); Flush()
+  Check(parts.rows[2].id == iid and f.head.shown, "all reminders restores collection and inspector")
+
+end
 f.nameBox:SetText("")
 f.nameBox.scripts.OnEnterPressed(f.nameBox)
 Flush()

@@ -78,6 +78,7 @@ TC.LOCAL = {
     ["ui.echoes.point"] = "place", ["ui.echoes.x"] = "place", ["ui.echoes.y"] = "place", ["ui.echoes.unlocked"] = "place",
     ["ui.buffBack.x"] = "place", ["ui.buffBack.y"] = "place", ["ui.buffBack.unlockMode"] = "place",
     -- the rest
+    ["ui.designAppearance"] = "other",   -- profile theme overrides need their own reviewed, versioned scope
     ["modules.restedxpSkin"] = "other", ["modules.qolTwichUISettingsButton"] = "other",
     ["modules.qolHideErrors"] = "other", ["modules.qolHideErrorsKeep"] = "other", ["modules.qolHideErrorSpeech"] = "other",
     ["ui.adventure.trackerX"] = "place", ["ui.adventure.trackerY"] = "place", ["ui.adventure.trackerScale"] = "place", ["ui.adventure.trackerLocked"] = "place",

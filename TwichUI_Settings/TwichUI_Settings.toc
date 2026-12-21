@@ -5,12 +5,14 @@
 ## Version: 1.0.0
 ## RequiredDeps: !!!TwichUI
 ## LoadOnDemand: 1
+## SavedVariables: TwichUISettingsDiscoveryDB
 ## IconTexture: Interface\AddOns\!!!TwichUI\media\icon
 ## X-License: MIT (code); see !!!TwichUI\LICENSE
 ## Category: Interface Enhancements
 
 # The page list and the controls pages describe themselves with (no frames)
 Kit.lua
+Platform.lua
 
 # One file per page, in any order (each page says its place)
 pages\Overview.lua
@@ -97,6 +99,7 @@ previews\QoL.lua
 previews\ReturnTheFavor.lua
 Cards.lua
 QoLCards.lua
+Discovery.lua
 Home.lua
 QuickAccess.lua
 ProfileRecoveryGuide.lua

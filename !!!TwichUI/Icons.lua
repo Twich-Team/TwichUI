@@ -33,7 +33,27 @@ local function Sheet(id)
     return { file = ICONS .. id, small = ICONS .. id .. "-small", size = 64, pad = 3, source = "sheet" }
 end
 
+-- Owner-approved V2.5 settings center supplemental illustrations; feature-specific art above remains canonical.
+local function CenterIcon(id)
+    return {file = ICONS .. id, small = ICONS .. id .. "-small", size = 64, pad = 0, source = "settingsCenterV25"}
+end
+
 local list = {
+    workspaceHome = CenterIcon("workspaceHome"),
+    workspaceInterface = CenterIcon("workspaceInterface"),
+    workspaceCombat = CenterIcon("workspaceCombat"),
+    workspaceAdventure = CenterIcon("workspaceAdventure"),
+    workspaceEconomy = CenterIcon("workspaceEconomy"),
+    workspaceQualityOfLife = CenterIcon("workspaceQualityOfLife"),
+    workspaceAppearance = CenterIcon("workspaceAppearance"),
+    workspaceProfiles = CenterIcon("workspaceProfiles"),
+    workspaceSystem = CenterIcon("workspaceSystem"),
+    settingsDiscover = CenterIcon("settingsDiscover"),
+    settingsLayout = CenterIcon("settingsLayout"),
+    settingsRelease = CenterIcon("settingsRelease"),
+    settingsCustomize = {file = ICONS .. "settingsCustomize", size = 512, aspect = 2, source = "settingsCenterV25"},
+    settingsExplore = {file = ICONS .. "settingsExplore", size = 512, aspect = 2, source = "settingsCenterV25"},
+    settingsWhatsNew = {file = ICONS .. "settingsWhatsNew", size = 512, aspect = 2, source = "settingsCenterV25"},
     -- the first sheet, row by row
     home = Sheet("home"),                         -- a cottage
     magicInventory = { file = ICONS .. "magicInventory", small = ICONS .. "magicInventory-small", size = 64, pad = 3, source = "settingsHome" }, -- assets/settings-satchel-source.png

@@ -1,6 +1,10 @@
 dofile(TESTS .. "harness.lua")
 dofile(TESTS .. "settings_mock.lua")
 local c, S = SettingsClient({ beforeInit = function(c)
+  -- Include the actual loot card and rule descriptors in the presentation inventory.
+  for _, name in ipairs({ "Rules", "Config", "Roll", "Auto", "Blizzard", "Cards", "Victory", "Main" }) do
+    local chunk = assert(loadfile(ROOT .. "loot/" .. name .. ".lua")); setfenv(chunk, c); chunk()
+  end
   -- Describe the optional Workshop settings without loading or opening its window.
   c.TwichUI.WorkshopLauncher = { JunkRules = function() return {} end, Loaded = function() return false end }
   -- and Fishing's (a load-on-demand addon too): described, never loaded
@@ -23,7 +27,13 @@ end
 for _, definition in ipairs(K.definitions) do
   assert(D.pages[definition.key], "every registered page needs a purposeful presentation review: " .. definition.key)
 end
-assert(#S.pages == 66, "all conditional pages and Global appearance are included for this synthetic Mage")
+local patterns={}
+for _,page in ipairs(K.NavOrder()) do patterns[D.Pattern(page)]=true end
+for _,pattern in ipairs({"major","visual","collection","compact","management"}) do assert(patterns[pattern],"catalog uses "..pattern.." pattern") end
+assert(D.ControlColumn(1200, 210, 62, 0) == 210, "wide simple controls follow the shared label demand")
+assert(D.ControlColumn(360, 340, 144, 18) == 216, "narrow controls preserve room for the input")
+assert(D.ControlColumn(1200, 550, 300, 18) == 345, "long labels wrap instead of pushing controls across a large window")
+assert(#S.pages == 70, "all conditional pages and Global appearance are included for this synthetic Mage")
 assert(not c.LOADED.TwichUI_Fishing, "describing Fishing never loads it")
 assert(not c.LOADED.TwichUI_Workshop, "describing Home and Workshop never loads the Workshop")
 assert(not c.TwichUIDB.ui.settingsWindow, "describing settings never writes a window size")
@@ -41,7 +51,7 @@ if os.getenv("TWICHUI_SETTINGS_INVENTORY") == "1" then
   for _, page in ipairs(K.NavOrder()) do
     file:write("## ", page.name, " (`", page.key, "`)\n\n", Plain(page.def.description), "\n\n")
     file:write("Navigation: ", page.parent and K.pages[page.parent].name or "sidebar", "; ", page.group,
-      ". ", page.def.host and "Contains a hosted editor. " or "", "Presentation: ", D.Intro(page), "\n\n")
+      ". ", page.def.host and "Contains a hosted editor. " or "", "Pattern: ", D.Pattern(page), ". ", "Presentation: ", D.Intro(page), "\n\n")
     if #page.rows > 0 then
       file:write("| ID | Control / task | Kind | Saved variable / default | Dependency |\n|---|---|---|---|---|\n")
       for _, row in ipairs(page.rows) do

@@ -1,5 +1,5 @@
-## X-TwichUI-Revision: v2.5-settings-center-first-review
-## X-TwichUI-Source-Base: 96fddc415484a1d6fc9b2fb7c34778a333791ac0
+## X-TwichUI-Revision: v2.5-settings-experience-workspaces
+## X-TwichUI-Source-Base: 1cbd98398e06a9f66da5478e8619ac228eef7ed8
 ## Interface: 16001
 ## Title: |cffC9A24ATwich|rUI Test Lab (development)
 ## Notes: Development tool, never part of a release: runs selected TwichUI checks inside the game and makes a report to copy. Loaded only on request.
@@ -55,6 +55,7 @@ Kit.lua
 DesignExpansion.lua
 DesignStudio.lua
 Modernization.lua
+SettingsReviewFixtures.lua
 MigrationReview.lua
 NativeHover.lua
 Window.lua

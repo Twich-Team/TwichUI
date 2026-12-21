@@ -1,12 +1,11 @@
--- TwichUI settings: how the in-game Dungeon Tracker looks (adventure/Tracker.lua): frame, text and strata. Nothing here
--- changes what the tracker shows or where it sits; the layout designer on the Tracker page stays where it was.
+-- TwichUI settings: styling and placement of the in-game Dungeon Tracker.
 
 local R = TwichUI
 local K = R.SettingsKit
 
 K.Page({
     key = "adventureTrackerLook", name = "Dungeon Tracker appearance", nav = "Tracker appearance", parent = "adventure", order = 64,
-    description = "The in-game Dungeon Tracker's background, border, text and layer. Nothing here changes what it shows.",
+    description = "Style the in-game tracker and place it precisely on your screen.",
     keywords = "dungeon tracker appearance look background color opacity texture border font size color strata layer frame",
     build = function()
         local Header, Proxy, Under = K.Header, K.Proxy, K.Under
@@ -27,7 +26,7 @@ K.Page({
             return setting
         end
 
-        local intro = Header("Frame", "Draws the tracker's frame with a background and border you choose. Off: the tracker keeps its own walnut frame and the opacity set on the Tracker page. The tracker only appears in a party dungeon or raid, so changes show there.")
+        local intro = Header("Frame", "Choose a background and border, or keep the walnut frame.")
         local custom = K.Checkbox(Setting("CustomLook", BOOL, "Use a custom frame", "trackerCustomLook"),
             "Replaces the walnut frame with the background and border below. Text and layout are not affected.")
         local function CustomOn() return S.Get("trackerCustomLook") end
@@ -42,7 +41,7 @@ K.Page({
         K.Slider(Setting("Padding", NUMBER, "Padding", "trackerPadding"), 0, 32,
             "Space between the tracker's contents and the edge of its frame, in pixels. 0 puts the frame right against the contents. Applies to the layout-designed tracker.")
 
-        Header("Text", "The font, size and color of the tracker's text. Fonts come from LibSharedMedia, so TwichUI's, EllesmereUI's and any other addon's fonts are listed. The game's frame keeps its own look until you change something.")
+        Header("Text", "Choose the tracker font, size and colors.")
         K.Dropdown(Setting("Font", STRING, "Font", "trackerFont"), function()
             return Fonts and Fonts.Choices(S.Get("trackerFont"), { { "default", "TwichUI font (default)" } }) or { { "default", "TwichUI font (default)" } }
         end, "The font for everything the tracker writes. A font that has gone is drawn as the default and stays chosen.")
@@ -53,7 +52,7 @@ K.Page({
         local swatch = K.Swatch(Setting("TextColor", STRING, "Text color", "trackerTextColor"), "The color of all the tracker's text.")
         if swatch and color then Under(swatch, color, function() return S.Get("trackerTextColorOn") end, function() return "Greyed out: needs \"Use one text color\" turned on." end) end
 
-        Header("Position", "Exact placement of the tracker's center, in pixels from the center of the screen. Positive X is right, positive Y is up. Dragging the tracker (unlock it on the Tracker page) sets these too.")
+        Header("Position", "Place the tracker in screen coordinates. Unlock it in Dungeon Tracker to drag it in game.")
         local function Axis(variable, label, index, tip)
             local setting = Proxy("adventureTracker" .. variable, NUMBER, label, 0,
                 function() return (select(index, T.Position())) end,

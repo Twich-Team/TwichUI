@@ -13,7 +13,7 @@ R.LootRulesPage = P
 
 local PAD, GAP = 14, 8
 local LIST_W = 224
-local ROW_H = 54
+local ROW_H = 60
 local STRIP_H = 40
 local COND_H = 62
 local GROUP_H = 34
@@ -532,6 +532,7 @@ local function LayoutEditor(v, w)
     Put(f.summary, f.editor, PAD + 44, y + 28)
     y = y + 28 + math.max(26, f.summary:GetStringHeight() or 26) + 8
     Put(f.chooseIcon, f.editor, PAD, y)
+    Put(f.previewRule, f.editor, w - PAD - 150, y)
     y = y + 34
     if unavailable then
         f.artStatus:SetWidth(w - PAD * 2); f.artStatus:SetText("Selected icon unavailable — showing automatic")
@@ -631,8 +632,6 @@ local function LayoutEditor(v, w)
     local bh = math.max(34, (f.barText:GetStringHeight() or 14) + 20)
     f.bar:SetHeight(bh)
     y = y + bh + 8
-    Put(f.previewRule, f.editor, PAD, y)
-    y = y + 34
     f.say:SetWidth(w - PAD * 2)
     Put(f.say, f.editor, PAD, y)
     f.say:SetText(say or "")
@@ -719,7 +718,7 @@ local function Build()
     -- list
     f.listTitle = G.Text(f.list, "heading"); f.listTitle:SetPoint("TOPLEFT", 12, -12); f.listTitle:SetText("Your rules")
     f.count = G.Text(f.list, "meta"); f.count:SetPoint("TOPLEFT", 12, -29)
-    f.new = G.Button(f.list, "+ New", 64, "secondary", function()
+    f.new = G.Button(f.list, "+ New", 64, "primary", function()
         local choices = {}
         for _, t in ipairs(LR().TEMPLATES) do choices[#choices + 1] = { value = t.key, label = t.label } end
         G.ContextMenu(f.new, choices, function(key)
@@ -912,7 +911,7 @@ K.Page({
         end
         K.Card({
             title = "Automatic rolling", icon = "lootRolls", switch = false,
-            what = "Lets your rules choose Need, Greed or Pass for you. Off until you turn it on. Every choice starts as a visible countdown on the card, which you can stop, roll at once, or answer yourself.",
+            what = "Automatic rules start a countdown. You can stop or answer a roll at any time.",
             summary = function()
                 if lr.Get("paused") then return "Paused" end
                 if not lr.Get("auto") then return "Off: nothing is chosen for you" end

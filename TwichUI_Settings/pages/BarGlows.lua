@@ -82,7 +82,7 @@ K.Page({
         -- 1. The feature
         K.Card({
             title = "Action bar glows", icon = "barGlows",
-            what = "A button on your action bars glows when it is the one to press: a buff of yours is missing, a weapon buff, seal or tracking is off, a reagent runs low, an important cooldown is back, a proc can be used, or the button holds an old rank.",
+            what = "Highlight relevant action buttons for buffs, cooldowns, supplies, usable procs and old spell ranks.",
             summary = function()
                 if not On() then return "Off." end
                 local n, total = KindsOn()
@@ -90,8 +90,9 @@ K.Page({
                 if bg.Get("quietInTowns") then parts[#parts + 1] = "quiet in towns" end
                 return table.concat(parts, DOT)
             end,
-            consequence = "It only reads and draws: nothing is ever cast, used or clicked for you, and nothing is said in chat. Each kind and each spell can be turned off, and each has its own look, on the Spells and looks tab. A spell that is not on your bars has no button to glow; a message can still say it is missing.",
+            consequence = "Visual reminders only. TwichUI casts nothing and sends no chat messages.",
             details = {
+                { "Customize individual spells", "Each kind and spell can be enabled and styled under Spells and looks. A spell off your bars can still have a reminder message." },
                 { "Which bars?", "Blizzard's action bars and stance bar, and EllesmereUI's Action Bars (they keep the same slots). Turn a bar off below to keep it quiet." },
                 { "What counts as missing?", "A buff is missing when none of its names is on you: any rank, and its group version (Arcane Brilliance counts for Arcane Intellect). Where you use one of a set (an aspect, an armor, a paladin aura, a blessing on yourself, a seal, a tracking), any of them is enough, and the one you used last glows when none is up." },
                 { "What can't it see?", "When the game hides auras or cooldowns (it can, in some fights), those reminders wait and nothing glows on a guess. Other players' buffs are only looked at out of combat." },
@@ -126,13 +127,17 @@ K.Page({
         -- 2. Messages
         K.Card({
             title = "Messages", icon = "notifications", switch = false,
-            what = "A reminder whose message is on shows a small card under the zone arrival card's place, drawn in the same look: the spell's name, the bronze rule and a line saying what is wanted.",
+            what = "Show message cards for reminders that need additional context.",
             summary = function()
                 local parts = { bg.Get("noticeFade") and ("fades after %d s"):format(bg.Get("noticeSeconds")) or "stays until done" }
                 if bg.Get("noticeIcon") then parts[#parts + 1] = "with the spell's icon" end
                 return table.concat(parts, DOT)
             end,
-            consequence = "Its fonts, colors, text size, outline, accent and backdrop are the zone arrival card's, set under Notifications > Notification appearance; Reduced motion there stops its small rise. A card goes as soon as its reminder is done (you cast the buff, used the cooldown ...). At most three show at once, the newest on top. Which reminders have a message is chosen per kind or spell on the Spells and looks tab (low reagents, low stock and old ranks have one as they ship).",
+            consequence = "Cards disappear when the reminder is resolved, with up to three shown at once.",
+            details = {
+                { "Message appearance", "Messages share Notifications > Notification appearance, including the reduced motion preference." },
+                { "Which reminders show a message?", "Choose messages per kind or spell under Spells and looks. Low reagents, low stock and old ranks include messages by default." },
+            },
         })
         Check("noticeIcon", "Show the spell's icon",
             "The spell's or item's icon beside the card's title.")
@@ -147,14 +152,17 @@ K.Page({
         -- 2. Group buffs
         K.Card({
             title = "Group buffs", icon = "profilesSharing", switch = false,
-            what = "Out of combat in a group, members in range who are missing one of your buffs make its button glow, with their names in its message.",
+            what = "Highlight buffs that nearby group members are missing outside combat.",
             summary = function()
                 local parts = {}
                 if bg.Get("partyBuffs") then parts[#parts + 1] = ("party: group version from %d"):format(bg.Get("partyGroupFrom")) end
                 if bg.Get("raidBuffs") then parts[#parts + 1] = ("raid: from %d"):format(bg.Get("raidGroupFrom")) end
                 return #parts > 0 and table.concat(parts, DOT) or "Only your own buffs are watched."
             end,
-            consequence = "Only out of combat, only members in range of the spell. The group version (Prayer of Fortitude, Arcane Brilliance, Gift of the Wild, a Greater Blessing for one class) glows instead once enough are missing it, counting you but never you alone, and only while its reagent is in your bags. A paladin's blessings are watched by class: the one you last gave each class.",
+            consequence = "Group spells glow only when enough members need the buff and the required reagent is available.",
+            details = {
+                { "How group buffs are chosen", "Only members in spell range are checked outside combat. The group threshold counts you, but never you alone. Paladin blessings are tracked by class using the last blessing you gave that class." },
+            },
         })
         Check("partyBuffs", "Party members missing my buffs", "In a party: members in range who lack one of your buffs make its button glow. Off: only your own buffs are watched in a party.")
         local from = bg.LIMITS.partyGroupFrom

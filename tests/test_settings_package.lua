@@ -1,6 +1,6 @@
 -- The settings window ships as an addon of its own (TwichUI_Settings), loaded on demand. Its .toc and the
 -- packaging must stay in step with TwichUI's: same interface and version, load on demand, needing TwichUI,
--- no saved variables of its own, every file listed once, and the release zip putting it beside !!!TwichUI.
+-- one bounded account-wide release discovery record, every file listed once, and the release zip putting it beside !!!TwichUI.
 -- (What the packager actually builds is checked by unzipping a release: RELEASING.md.)
 -- Layout: ROOT is the core addon's folder (!!!TwichUI/), TwichUI_Settings/ its sibling, REPO the repository root.
 
@@ -17,7 +17,7 @@ assert(Meta(settings, "Interface") == Meta(main, "Interface"), "the same interfa
 assert(Meta(settings, "Version") == Meta(main, "Version"), "the same TwichUI version (update both when releasing)")
 assert(Meta(settings, "LoadOnDemand") == "1", "loaded on demand")
 assert(Meta(settings, "RequiredDeps") == "!!!TwichUI", "needs TwichUI")
-assert(not Meta(settings, "SavedVariables") and not Meta(settings, "SavedVariablesPerCharacter"), "keeps nothing of its own")
+assert(Meta(settings, "SavedVariables") == "TwichUISettingsDiscoveryDB" and not Meta(settings, "SavedVariablesPerCharacter"), "only account-wide discovery state belongs to Settings Center")
 
 -- every Lua file of the settings window is listed once in its .toc, and none in TwichUI's
 local listed = {}

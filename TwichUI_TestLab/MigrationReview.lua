@@ -4,6 +4,13 @@ local R, TL = TwichUI, TwichUI.TestLab
 local M = {}
 TL.MigrationReview = M
 local selection, cleanup, count, workshopReview, workshopLists
+local catalogOriginal, catalogOriginalDestination, reviewObstructed
+local function IsSettingsCatalog(group)
+    return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience"
+end
+local function IsSettingsReview(group)
+    return group=="settingscenter" or IsSettingsCatalog(group)
+end
 local function Rect(frame)
     local x,y,w,h=frame:GetRect()
     return x and y and w and h and ("%.2f,%.2f,%.2f,%.2f"):format(x,y,w,h) or "unavailable"
@@ -66,7 +73,11 @@ local function Settings(page, designer)
     R:OpenSettings(page,nil,timing)
     local ui=R.SettingsUI
     if ui and ui.IsShown() then
-        cleanup=function() if original then ui.Open(original,nil,timing) end;ui.Close() end
+        cleanup=function()
+            -- Restore the original route once after a catalog, not after every image.
+            if original and not IsSettingsCatalog(selection) then ui.Open(original,nil,timing) end
+            ui.Close()
+        end
     end
     if not (ui and ui.IsPageActive(page)) then return nil,nil,"Settings page unavailable" end
     if designer then
@@ -502,11 +513,19 @@ end
 
 local function RunPose(t,pose)
     local name=pose.category.."-"..pose.id
+    if selection=="settingsexperience" then
+        reviewObstructed=reviewObstructed or TL.Live.Obstruction()
+        if reviewObstructed then
+            t:Fact("coverage."..name,"pending: "..reviewObstructed)
+            t:Skip("native review interrupted: "..reviewObstructed)
+        end
+    end
     local openedAt=TL.Runner.Now()
     local ok,frame,origin,why,review=pcall(pose.open)
     local prepareMs=(TL.Runner.Now()-openedAt)*1000
     if not ok then
         t:Check(false,"could not prepare "..name);t:Fact("coverage."..name,"error preparing interface")
+        if selection=="settingsexperience" then reviewObstructed="error preparing "..name end
         R.Fault("migration review "..name,frame)
     elseif not frame or not frame:IsVisible() then
         t:Fact("coverage."..name,"pending: "..(why or "interface did not become visible"))
@@ -527,12 +546,30 @@ local function RunPose(t,pose)
         t:Fact(key..".category",pose.category);t:Fact(key..".origin",origin)
         if (selection=="stabilization" or selection=="qualification") and review and review.dataWait then AwaitReadiness(t,review,Visible,key) end
         local failedBefore=t.failed or 0
-        if TL.Live.Capture(t,count,name.."-"..origin,nil,Visible,true,function()
+        local label=name.."-"..origin
+        if IsSettingsReview(selection) then
+            label=name:gsub("(%l)(%u)","%1-%2"):lower()
+            if pose.page then t:Fact(key..".page",pose.page) end
+        end
+        if TL.Live.Capture(t,count,label,nil,Visible,true,function()
             local clipped,fonts,textures,timing=TL.Live.Layout(t,frame,frame,key,nil,true,pose.artOnly)
+            if IsSettingsReview(selection) then
+                local l,b,w,h=frame:GetRect()
+                if l and b and w and h then t:Fact(key..".bounds",("%.1f,%.1f,%.1f,%.1f"):format(l,b,w,h)) end
+                t:Fact(key..".scale",frame:GetEffectiveScale())
+            end
             t:Fact(key..".layout",table.concat({clipped,fonts,textures},","))
             t:Fact(key..".lab.layout.ms",("%.2f,%.2f,%.2f"):format(timing.wall*1000,timing.work*1000,timing.peak*1000))
             if review and review.verify then review.verify(t,key) end
-        end,key,{seconds=.75,frames=4,timeout=5,signature=review and review.signature or function() return Signature(frame) end,ready=review and review.ready,report=true})==false then return false end
+        end,key,{seconds=.75,frames=4,timeout=5,signature=review and review.signature or function() return Signature(frame) end,ready=review and review.ready,report=true,
+            requireUnobstructed=selection=="settingsexperience"})==false then
+            if selection=="settingsexperience" then
+                reviewObstructed=TL.Live.Obstruction() or "native capture interrupted"
+                count=count-1
+                t:Fact("coverage."..name,"pending: "..reviewObstructed)
+            end
+            return false
+        end
         t:Fact("coverage."..name,((t.failed or 0)>failedBefore and "captured with exceptions: " or "captured: ")..origin)
     end
 end
@@ -576,18 +613,33 @@ RegisterFocused("qualification",M.QualificationPlan())
 
 -- The Settings Center review uses its real workspace, read-only page routes
 -- and transient preview controls. Names in the profile workspace are aliased.
-local function Center(page, prepare, designer)
-    local frame,origin,why=Settings(page,designer)
-    if not frame then return frame,origin,why end
+local function SettingsReviewUI()
     local ui=R.SettingsUI
+    if not ui or ui.VisualReviewProtocol~=5 then return nil end
+    for _, method in ipairs({"IsShown","Selected","Open","Close","Frame","IsPageActive","Navigate","Layout","View","Stats","SetReviewPrivacy","ReviewPrivacy"}) do
+        if type(ui[method])~="function" then return nil end
+    end
+    return ui
+end
+local function Center(page, prepare, designer)
+    local ui=SettingsReviewUI()
+    if not ui then return nil,nil,"Settings Center development build does not match Test Lab" end
+    if ui.IsShown() then return nil,nil,"close Settings before automated review" end
+    if not ui.SetReviewPrivacy(true) then return nil,nil,"Settings review privacy could not be enabled" end
+    local opened,frame,origin,why=pcall(Settings,page,designer)
     local previous=cleanup
-    ui.SetReviewPrivacy(true)
     local restore
     cleanup=function()
-        if restore then restore() end
+        local ok,err=true,nil
+        if restore then ok,err=pcall(restore) end
+        local closed,why=true,nil
+        if previous then closed,why=pcall(previous) end
         ui.SetReviewPrivacy(false)
-        if previous then previous() end
+        if not ok then R.Fault("restore settings visual pose",err) end
+        if not closed then R.Fault("close settings visual pose",why) end
     end
+    if not opened then error(frame,0) end
+    if not frame then return frame,origin,why end
     local review
     if prepare then review,restore=prepare(ui,frame) end
     review=review or {}
@@ -597,6 +649,18 @@ local function Center(page, prepare, designer)
         t:Fact(key..".settings.described",stats.described)
         t:Fact(key..".settings.drawn",stats.drawn)
         t:Fact(key..".settings.search-index",stats.searchIndex)
+        local function Font(role,field)
+            if not field or not field.GetFont then return end
+            local file,size=field:GetFont()
+            if type(file)=="string" and type(size)=="number" then
+                t:Fact(key..".font."..role,("%s,%.1f"):format(file:match("[^/\\]+$") or file,size))
+            end
+        end
+        local window=ui.Frame()
+        local view=ui.View(page)
+        Font("window",window.craftElements and window.craftElements.brand)
+        Font("heading",view and view.title)
+        if view and view.experience then t:Fact(key..".settings.destination",view.task or "single page") end
         if R.SettingsPreviews then t:Fact(key..".preview.playing",R.SettingsPreviews.Playing()) end
         if R.SettingsCompanion then t:Fact(key..".preview.scenes",R.SettingsCompanion.SceneCount()) end
         if verify then verify(t,key) end
@@ -605,7 +669,7 @@ local function Center(page, prepare, designer)
 end
 function M.SettingsCenterPlan()
     local function Pose(id,page,prepare,designer)
-        return {category="settingscenter",id=id,open=function() return Center(page,prepare,designer) end}
+        return {category="settingscenter",id=id,page=page,open=function() return Center(page,prepare,designer) end}
     end
     local function Home(mode)
         return function(ui)
@@ -630,11 +694,16 @@ function M.SettingsCenterPlan()
         end
     end
     return {
-        Pose("home","overview",Home("home")),
-        Pose("directory","overview",Home("explore")),
+        Pose("home","overview"),
+        Pose("directory","explore"),
+        Pose("whats-new","whatsNew"),
         Pose("search","overview",function(ui)
             local search=ui.Frame().craftElements and ui.Frame().craftElements.search
             if search then search:SetText("mana") else ui.SetQuery("mana") end
+        end),
+        Pose("search-portal","overview",function(ui)
+            local search=ui.Frame().craftElements and ui.Frame().craftElements.search
+            if search then search:SetText("porta") else ui.SetQuery("porta") end
         end),
         Pose("changed","overview",Home("changed")),
         Pose("healer-selection","healerWatch",function(ui)
@@ -655,6 +724,8 @@ function M.SettingsCenterPlan()
         end),
         Pose("reminders-collection","reminders"),
         Pose("reminders-builder","reminders",nil,true),
+        Pose("inventory-rules","magicInventory"),
+        Pose("sharing","sharing"),
         Pose("profiles","profiles"),
         Pose("appearance","globalAppearance"),
         Pose("font-browser","globalAppearance",Control("themeHeadingFont",function(v) v.control:OpenMenu() end,
@@ -665,6 +736,272 @@ function M.SettingsCenterPlan()
     }
 end
 RegisterFocused("settingscenter",M.SettingsCenterPlan())
+local catalogRequested
+function M.SettingsCatalogPlan()
+    local plan = {}
+    for _, page in ipairs(R.SettingsKit.NavOrder()) do
+        local key = page.key
+        plan[#plan+1] = {category="settings-"..page.group,id=key,page=key,open=function() return Center(key) end}
+    end
+    return plan
+end
+-- Representative interaction states and the actual page catalog share one report.
+function M.SettingsReviewPlan()
+    local plan, covered = {}, {}
+    local primary = { home=true, directory=true, ["whats-new"]=true,
+        ["reminders-collection"]=true, ["inventory-rules"]=true,
+        sharing=true,profiles=true,appearance=true }
+    for _, pose in ipairs(M.SettingsCenterPlan()) do
+        local page=R.SettingsKit.pages[pose.page]
+        if page then
+            pose.category="settings-"..page.group
+            plan[#plan+1]=pose
+            if primary[pose.id] then covered[pose.page]=true end
+        end
+    end
+    local function Advanced()
+        return Center("healerWatch",function(ui)
+            local v=ui.View("healerWatch")
+            local target="healerWatchBarTexture"
+            ui.Navigate("healerWatch",target)
+            return {verify=function(t) t:Check(v.task=="Overview" and v.rows[target].frame:IsVisible(),"exact setting opens its directly accessible destination") end}
+        end)
+    end
+    if R.SettingsKit.pages.healerWatch then
+        plan[#plan+1]={category="settings-combat",id="healer-advanced",page="healerWatch",open=Advanced}
+    end
+    local fixtures=TL.SettingsReviewFixtures
+    if fixtures then
+        local function Fixture(id,open)
+            plan[#plan+1]={category="settings-profiles",id=id,open=function()
+                local f,o,w,r,c=open();cleanup=c;return f,o,w,r
+            end}
+        end
+        Fixture("recovery-review",fixtures.ProfileRecovery)
+        Fixture("sharing-scope",fixtures.Sharing)
+    end
+    for _, pose in ipairs(M.SettingsCatalogPlan()) do
+        if not covered[pose.page] then plan[#plan+1]=pose end
+    end
+    local grouped={}
+    for _, group in ipairs(R.SettingsKit.GROUPS or {}) do
+        local category="settings-"..group.key
+        for _, pose in ipairs(plan) do if pose.category==category then grouped[#grouped+1]=pose end end
+    end
+    if #grouped==#plan then return grouped end
+    return plan
+end
+
+-- Final UX polish deliberately samples only changed areas and real open
+-- overlays. The established catalog and representative commands remain usable.
+function M.SettingsPolishPlan()
+    local plan, existing = {}, {}
+    for _, pose in ipairs(M.SettingsCenterPlan()) do existing[pose.id]=pose end
+    local function Reuse(id,category)
+        local pose=existing[id]
+        pose.category="settings-"..category
+        plan[#plan+1]=pose
+    end
+    local function Page(id,category,key,prepare)
+        plan[#plan+1]={category="settings-"..category,id=id,page=key,
+            open=function() return Center(key,prepare) end}
+    end
+    Reuse("home","home")
+    Reuse("directory","home")
+    Reuse("search","home")
+    Page("search-exact-setting","home","overview",function(ui)
+        local search=ui.Frame().craftElements and ui.Frame().craftElements.search
+        if search then search:SetText("Show the Food button") else ui.SetQuery("Show the Food button") end
+    end)
+    Reuse("healer-selection","combat")
+    Page("healer-docked-actual","combat","healerWatch",function(ui)
+        local c=R.SettingsCompanion
+        local view=ui.View("healerWatch")
+        local reopen=c.Active()~="healerWatch"
+        if reopen then c.Toggle(view) end
+        local sample=c.Frame()
+        local oldZoom=sample and sample.zoom and sample.zoom.value
+        local moved=false
+        if sample and sample.placement=="inline" and view.canDock and sample.dock:IsShown() then
+            sample.dock:Click();moved=true
+        end
+        if sample and sample.zoom and sample.zoom.onPick then sample.zoom.onPick("actual") end
+        return {verify=function(t,key)
+            t:Check(sample and sample:IsVisible() and sample.zoom.value=="actual","actual-size preview remains visible")
+            if sample and sample:IsVisible() then
+                t:Fact(key..".preview.placement",sample.placement)
+                t:Fact(key..".preview.docking",view.canDock and "supported" or "inline or overlay fallback")
+                if view.canDock then t:Check(sample.placement=="right" or sample.placement=="left","preview docked beside Settings") end
+                TL.Live.Layout(t,sample,sample,"healer-docked-preview",nil,true)
+            end
+        end,signature=function()
+            local signature=Signature(ui.Frame())
+            local previewSignature=sample and sample:IsVisible() and Signature(sample)
+            return signature and previewSignature and signature..":"..previewSignature..":"..tostring(sample.placement)..":"..tostring(sample.zoom and sample.zoom.value) or nil
+        end},function()
+            if sample and oldZoom then sample.zoom.onPick(oldZoom) end
+            if moved and sample and sample.placement~="inline" then sample.dock:Click() end
+            if reopen and c.Active()=="healerWatch" then c.Toggle(view) end
+        end
+    end)
+    Page("bar-glows","combat","barGlows")
+    Page("fishing","adventure","fishing")
+    Page("adventure","adventure","adventure")
+    Page("workshop","economy","workshop")
+    Page("notifications-look","qol","notificationsLook")
+    Page("food","qol","food")
+    Reuse("font-browser","appearance")
+    Reuse("color-picker","appearance")
+    plan[#plan+1]={category="settings-profiles",id="sharing-scope",open=function()
+        local fixture=TL.SettingsReviewFixtures
+        if not fixture then return nil,nil,"sharing review helper unavailable" end
+        local frame,origin,why,review,close=fixture.Sharing()
+        cleanup=close
+        return frame,origin,why,review
+    end}
+    return plan
+end
+
+-- Six representative experiences, their real navigation, visual choices and
+-- transient editor states. The walkthrough never clicks a persisted choice,
+-- starts fishing, runs a protected action, saves a reminder or applies a theme.
+function M.SettingsExperiencePlan()
+    local plan, existing = {}, {}
+    for _, pose in ipairs(M.SettingsCenterPlan()) do existing[pose.id]=pose end
+    local function Reuse(id, category)
+        local pose=existing[id]
+        pose.category="settings-"..category
+        plan[#plan+1]=pose
+    end
+    local function Page(id, category, key, destination, extra, designer, synthetic)
+        plan[#plan+1]={category="settings-"..category,id=id,page=key,open=function()
+            local frame,origin,why,details=Center(key,function(ui,frame)
+                if destination then ui.Navigate(key,nil,destination) end
+                local review,restore
+                if extra then review,restore=extra(ui,frame) end
+                review=review or {}
+                local verify=review.verify
+                review.verify=function(t,tag)
+                    local view=ui.View(key)
+                    if destination then t:Check(view and view.task==destination and ui.Selected()==key,"canonical destination selected") end
+                    if verify then verify(t,tag) end
+                end
+                return review,restore
+            end,designer)
+            return frame,synthetic and "synthetic-fixture" or origin,why,details
+        end}
+    end
+    local function Choice(rowId, selector)
+        return function(ui)
+            local page=ui.Selected()
+            ui.Navigate(page,rowId)
+            local row=ui.View(page).rows[rowId]
+            return {prepare=function(t)
+                t:Wait(.25)
+                if row and row.control and selector and row.control.OpenMenu then row.control:OpenMenu() end
+            end,verify=function(t)
+                t:Check(row and row.frame:IsVisible(),"registered control revealed")
+                if selector then t:Check(row and row.control and (R.SettingsWidgets.MenuShown() or row.control.ReviewDetails and row.control:ReviewDetails().shown),"registered selector open") end
+            end}
+        end
+    end
+    local function Healer(part, scenario, rowId)
+        return function(ui)
+            local c,watcher=R.SettingsCompanion,R.HealerWatcher
+            local view=ui.View("healerWatch")
+            local reopen=c.Active()~="healerWatch"
+            if reopen then c.Toggle(view) end
+            local sample=c.Frame()
+            local oldPart,oldScenario=c.SelectedPart(),watcher.Scenario()
+            local oldZoom=sample and sample.zoom and sample.zoom.value
+            local moved=sample and sample.placement~="inline" and sample.dock:IsShown()
+            if moved then sample.dock:Click() end
+            if sample and sample.zoom and sample.zoom.onPick then sample.zoom.onPick("fit") end
+            watcher.SetScenario(scenario or "normal");c.Refresh()
+            if part then c.SelectPart("healerWatch."..part) end
+            if rowId then ui.Navigate("healerWatch",rowId) end
+            return {verify=function(t,key)
+                t:Check(sample and sample:IsVisible(),"configured gameplay preview visible")
+                if part then t:Check(c.SelectedPart()=="healerWatch."..part,"semantic component selected") end
+                local inspector=view.inspector
+                if view.w>=780 and view.task=="Overview" then
+                    t:Check(inspector and inspector.card:IsVisible() and #inspector.rows>0,"existing setting controls displayed in contextual inspector")
+                end
+                if sample then TL.Live.Layout(t,sample,sample,"healer-preview",nil,true) end
+                if c.ComparisonCount then
+                    local count=c.ComparisonCount()
+                    t:Fact(key..".preview.state-comparison",count)
+                    if sample and sample.canvas:GetWidth()>=666 then t:Check(count==3,"normal, low and critical examples displayed") end
+                end
+            end},function()
+                watcher.SetScenario(oldScenario);c.Refresh()
+                if oldPart then c.SelectPart(oldPart) end
+                if oldZoom and sample then sample.zoom.onPick(oldZoom) end
+                if moved and sample and sample.placement=="inline" then sample.dock:Click() end
+                if reopen and c.Active()=="healerWatch" then c.Toggle(view) end
+            end
+        end
+    end
+    Page("healer-overview","combat","healerWatch","Overview",Healer("bar","normal"))
+    Page("healer-selection","combat","healerWatch","Overview",Healer("name","low"))
+    Page("healer-layout-choices","combat","healerWatch","Overview",Healer("panel","normal","healerWatchPreset"))
+    Page("healer-behavior","combat","healerWatch","Behavior")
+    Page("healer-visibility","combat","healerWatch","Visibility")
+    Page("fishing-mode-choices","adventure","fishing","Overview",Choice("fishingMode"))
+    Page("fishing-assistance","adventure","fishing","Assistance",Choice("fishingLure",true))
+    Page("fishing-presentation","adventure","fishing","Presentation")
+    Page("adventure-overview","adventure","adventure","Overview")
+    Page("adventure-tracker-selection","adventure","adventureTracker","Dungeon Tracker",function()
+        local editor=R.AdventureTrackerDesigner
+        local demo=editor.BeginDemo()
+        local selected=demo and editor.SelectComponent("portraits")
+        if demo and not selected then
+            local layout=editor.Layout()
+            selected=layout.items[1] and editor.SelectComponent(layout.items[1].id)
+        end
+        return {verify=function(t) t:Check(demo and selected,"isolated tracker component selected for inspector") end},function() if demo then editor.EndDemo() end end
+    end,nil,true)
+    Page("adventure-appearance","adventure","adventureTrackerLook","Tracker appearance")
+    Page("adventure-group-finder","adventure","adventure","Group Finder")
+    Page("food-overview-choices","qol","food","Overview",function(ui)
+        local rows=ui.View("food").rows
+        return {verify=function(t) t:Check(rows.foodDrinkFood and rows.foodDrinkFood.visualToggle and rows.foodDrinkDrink and rows.foodDrinkDrink.visualToggle and rows.foodDrinkLayout and rows.foodDrinkLayout.strip,"independent display and real layout choices use registered settings") end}
+    end)
+    Page("food-layout-preview","qol","food","Overview",Choice("foodDrinkLayout"))
+    Page("food-appearance-selector","qol","food","Overview",Choice("foodDrinkBorderTexture",true))
+    Page("reminders-collection","qol","reminders","Overview",function()
+        local page=R.RemindersPage
+        local previous=page.Destination()
+        page.ShowDestination(1)
+        return {verify=function(t) t:Check(page.Parts().frame:IsVisible(),"reminder collection prepared") end},function() page.ShowDestination(previous) end
+    end)
+    Page("reminders-placement","qol","reminders","Overview",function()
+        local page=R.RemindersPage
+        local previous=page.Destination()
+        page.ShowDestination(3)
+        return {verify=function(t) t:Check(page.Selected()~=nil and page.Destination()==3,"existing reminder placement editor selected") end},function() page.ShowDestination(previous) end
+    end)
+    Page("reminders-guided-rules","qol","reminders",nil,function()
+        local designer=R.RemindersDesigner
+        return {prepare=function(t)
+            t:Wait(.2)
+            local draft=designer.DraftView()
+            if draft and draft.conditions and draft.conditions[1] then designer.SelectPath({1}) end
+        end,verify=function(t) t:Check(designer.Shown() and designer.DraftView()~=nil,"existing reminder condition draft shown without saving") end}
+    end,true)
+    Page("reminders-grouped-rules","qol","reminders",nil,function()
+        local designer=R.RemindersDesigner
+        designer.SetAdvanced(true)
+        return {verify=function(t) t:Check(designer.Shown() and designer.DraftView()~=nil,"condition groups shown in unsaved draft") end}
+    end,true)
+    Page("theme-overview","appearance","globalAppearance","Theme")
+    Reuse("color-picker","appearance")
+    Reuse("font-browser","appearance")
+    Page("theme-texture-browser","appearance","globalAppearance","Theme",Choice("themeWindowMaterial",true))
+    Page("theme-sounds","appearance","globalAppearance","Sounds & motion")
+    return plan
+end
+
 -- The owner controls this real recovery surface. Capture its current step
 -- without choosing a profile or confirming an association on their behalf.
 TL.Case{id="migration-review.profile",cat="migration-review",class="owned",budget=15,run=function(t)
@@ -686,11 +1023,13 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
     t:Fact("capture.selection",selection);t:Fact("evidence.kind","native-client-screenshot")
     local width,height=GetPhysicalScreenSize()
     t:Fact("physical.width",width);t:Fact("physical.height",height);t:Fact("effective.scale",UIParent:GetEffectiveScale())
+    t:Fact("ui.width",UIParent:GetWidth());t:Fact("ui.height",UIParent:GetHeight())
     local meta=C_AddOns and C_AddOns.GetAddOnMetadata
     t:Fact("source.revision",meta and meta("TwichUI_TestLab","X-TwichUI-Revision") or "unavailable")
+    t:Fact("source.base",meta and meta("TwichUI_TestLab","X-TwichUI-Source-Base") or "unavailable")
     t:Fact("capture.expected",count)
     local requested=selection=="stabilization" and #M.StabilizationPlan() or selection=="qualification" and #M.QualificationPlan()
-        or selection=="settingscenter" and #M.SettingsCenterPlan() or (selection=="tooltip" or selection=="profile") and 1
+        or selection=="settingscenter" and #M.SettingsCenterPlan() or IsSettingsCatalog(selection) and catalogRequested or (selection=="tooltip" or selection=="profile") and 1
     if requested then
         t:Fact("capture.requested",requested)
         t:Check(count==requested,"all requested focused poses captured")
@@ -700,19 +1039,52 @@ end}
 function M.Start(group)
     if selection or TL.Runner.Active() or InCombatLockdown() then return false end
     group=group and group~="" and group or "all"
-    if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and group~="settingscenter" then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter].");return false
+    if group=="settingsexperience" and TL.Live.Obstruction() then
+        R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
+    end
+    if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and not IsSettingsReview(group) then
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience].");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false
     end
-    if not TL.Live.Begin("MIGRATION") then return false end
-    selection,count=group,0
+    local catalog
+    local settingsReview=IsSettingsReview(group)
+    if settingsReview then
+        if not R.SettingsLauncher or not R.SettingsLauncher.Load() then
+            R.Print("Settings Center could not load for visual review. Redeploy the development build and /reload.");return false
+        end
+        local ui=SettingsReviewUI()
+        if not ui or not R.SettingsKit then
+            R.Print("Installed Settings Center does not match the development Test Lab. Redeploy TwichUI and /reload before capturing. Check whether an addon updater replaced the development files.");return false
+        end
+        if ui.IsShown() then R.Print("Close Settings before the automated review.");return false end
+    end
+    if IsSettingsCatalog(group) then
+        if not R.SettingsKit.described then R.SettingsKit.Describe() end
+        catalog=group=="settingsexperience" and M.SettingsExperiencePlan() or group=="settingspolish" and M.SettingsPolishPlan() or group=="settingsreview" and M.SettingsReviewPlan() or M.SettingsCatalogPlan()
+        catalogOriginal=R.SettingsUI and (R.SettingsUI.Selected() or "overview")
+        local originalView=R.SettingsUI.View(catalogOriginal)
+        catalogOriginalDestination=originalView and originalView.experience and originalView.task
+        catalogRequested=#catalog
+        if catalogRequested==0 or catalogRequested>99 then catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false end
+    end
+    if not TL.Live.Begin("MIGRATION") then catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false end
+    selection,count,reviewObstructed=group,0,nil
     local lab=TL.Window.Frame();local shown=lab and lab:IsShown()
     if shown then lab:Hide() end
     local function Done(summary)
         local ok,why=pcall(Close);if not ok then R.Fault("migration preview cleanup",why) end
-        TL.Live.End();selection=nil;workshopLists=nil
+        TL.Live.End()
+        if catalogOriginal and R.SettingsUI then
+            local ui=R.SettingsUI
+            local restored,err=pcall(function()
+                ui.Open(catalogOriginal,nil,{readOnly=true,destination=catalogOriginalDestination,now=TL.Runner.Now,record=function() end})
+                ui.Close()
+            end)
+            if not restored then R.Fault("restore settings review route",err) end
+        end
+        selection=nil;workshopLists=nil;catalogRequested=nil;catalogOriginal=nil;catalogOriginalDestination=nil;reviewObstructed=nil
         if summary then TL.Window.OnDone(summary) end
         if shown then lab:Show() end
         R.Print("Migration capture ended. Use /reload, then package the native review.")
@@ -727,7 +1099,17 @@ function M.Start(group)
             or (group=="settingscenter" and center)
             or (not stabilization and not qualification and not center and (group=="all" and case.id~="migration-review.profile" or case.id=="migration-review."..group)) then cases[#cases+1]=case end
     end
-    local ok=TL.Runner.Start(cases,{cats={"migration-review"},onDone=Done})
+    if catalog then
+        local diagnostics=table.remove(cases)
+        for _, pose in ipairs(catalog) do
+            local item=pose
+            cases[#cases+1]={id="migration-review."..group.."-"..item.category.."-"..item.id,cat="migration-review",class="owned",budget=60,run=function(t)
+                Close();RunPose(t,item);Close()
+            end}
+        end
+        cases[#cases+1]=diagnostics
+    end
+    local ok=TL.Runner.Start(cases,{cats={"migration-review"},onDone=Done,cap=catalog and 600 or nil})
     if not ok then Done() end
     return ok
 end

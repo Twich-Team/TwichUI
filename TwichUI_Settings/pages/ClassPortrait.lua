@@ -32,6 +32,7 @@ K.Page({
         K.Status("EllesmereUI", function() return STATUS[D.Status()] or STATUS.missing end)
         K.Dropdown(Setting("artwork", "Artwork style"), function() return C.CHOICES.artwork end,
             "Choose Original or the alternate Slim set for your class. Mage, Warlock and Druid reuse the earlier designs in the Slim set. Each set fits its own measured portrait opening. Changes in combat wait until combat ends.")
+        K.Header("Placement and layering", "Adjust only when automatic sizing and layering need fine-tuning.")
         K.Checkbox(Setting("automatic", "Automatic Fit"),
             "Follow the portrait's size automatically. Turn off to use a fixed starting size; the artwork still follows the portrait when moved or scaled.")
         for _, row in ipairs({ { "size", "Size Adjustment", "Percent of the automatic fit. 100% uses the measured portrait opening." },

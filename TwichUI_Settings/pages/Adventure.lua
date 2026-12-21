@@ -32,13 +32,13 @@ K.Page({
             if A and A.Open then A.Open("overview") end
         end, "Opens the Adventure Center (same as typing /tui adventure).")
 
-        Header("After a run", "A short summary when you leave an instance or finish it.")
+        Header("After a run", "Choose what you see when a run ends.")
         Pref("adventureSummaryShown", "summaryShown", "Show a run summary card",
             "When you leave an instance after a kill, or clear it, a card lists bosses, quests progressed, gold looted, items, deaths and time, with an optional Rate group button.", main)
         Pref("adventureReviewReminder", "reviewReminder", "Suggest rating the group on the summary",
             "Adds a quiet line to the summary card inviting you to rate the people you ran with. Rating is always optional and private. Off by default.", main)
 
-        Header("Group Finder", "What the Adventure Center adds to the Group Finder. Joining, signing up and listing stay Blizzard's own.")
+        Header("Group Finder", "Listing suggestions and badges.")
         Pref("adventureBadgeRecommend", "badgeRecommend", "Show suggested dungeons",
             "Shows level-appropriate and upcoming dungeons above the Group Finder. Hide suggestions to show more listings.", main)
         Pref("adventureBadgeWishlist", "badgeWishlist", "Mark listings with your wishlist drops",
@@ -62,6 +62,7 @@ K.Page({
                 "Update the results of your last search when Forever announces a change. Applies to both group and player listings while the browser is open. Search and Refresh fetch results when you click them.")
             local interval = GroupSetting("liveInterval", K.NUMBER, "Live update interval (seconds)")
             Under(K.Slider(interval, 1, 15, "Collect multiple listing-list changes before updating the browser."), live, Live)
+            Header("Recruitment alerts", "Choose the recruits you want to be notified about and how they appear.")
             local notice = GroupToggle("recruitAlerts", "Notice matching recruits",
                 "In Recruit Players, review new listings that meet your filters and at least one role below. The review button opens the listing without contacting the player.")
             Under(GroupToggle("recruitTank", "Notice tanks", "The listing advertises Tank and matches your recruitment filters."), notice, Notice)
@@ -70,8 +71,10 @@ K.Page({
             Under(GroupToggle("recruitHighlight", "Highlight matching recruits", "Shows an amber edge and match reason on the listing."), notice, Notice)
             Under(GroupToggle("recruitPrioritize", "Show matching recruits first", "Keeps your sort order within matched and other results."), notice, Notice)
             Under(GroupToggle("recruitMotion", "Animate new match highlights", "A brief pulse follows your motion preferences."), notice, Notice)
+            Header("Sounds", "Recruitment notification.")
             Under(K.Dropdown(GroupSetting("recruitSound", K.STRING, "Recruitment notification sound"), function() return model.SOUND_CHOICES end,
                 "Plays once when a successful update brings in matching candidates."), notice, Notice)
+            Header("Preview listings", "Inspect the Group Finder using isolated sample listings.")
             Button("Group Finder preview", "Open preview", function() GF.Window.ShowPreview() end,
                 "Try sample party tooltips, filled and open roles, and recruitment alerts using isolated demonstration data.")
         end

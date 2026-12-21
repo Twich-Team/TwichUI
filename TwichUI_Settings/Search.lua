@@ -15,6 +15,11 @@ Search.SEP = "  \194\183  "   -- a middle dot between a page and its section
 
 -- Other words for things, by row id (a setting's name) or page key.
 local ALIASES = {
+    classPortrait = "portrait portraits character player target avatar",
+    targetArt = "target portrait frame artwork",
+    healerWatch = "healing healer health hp mana party preview",
+    executeRange = "execute enemy health hp nameplate",
+    echoesOfFaith = "prayer of mending pom priest",
     arrival = "zone text banner title",
     arrivalReducedMotion = "animation motion",
     friendLogin = "battle.net bnet toast popup online",
@@ -99,15 +104,25 @@ function Search.Build()
         order = order + 1
         entry.order = order
         entry.labelLow = Plain(entry.label)
+        entry.aliasLow = Plain(entry.aliases)
         entry.hay = Plain(table.concat({ entry.label, entry.context or "", entry.words or "" }, " "))
+        local page = K.pages[entry.page]
+        local root = K.Root(entry.page)
+        entry.icon = root and root.def.icon
+        local workspace = groupLabel[page.group] or "TwichUI"
+        if entry.kind=="page" and not page.parent then entry.breadcrumb=workspace
+        else entry.breadcrumb=workspace .. Search.SEP .. (entry.context or page.name) end
         index[#index + 1] = entry
     end
     for _, page in ipairs(K.NavOrder()) do
         local def = page.def
         local parent = page.parent and K.pages[page.parent]
+        local design = R.SettingsDesign
+        local experience = design and design.Experience(page)
         Add({
             kind = "page", page = page.key, label = page.name, desc = FirstSentence(def.description),
             context = parent and parent.name or groupLabel[page.group] or "TwichUI",
+            aliases = table.concat({ page.nav or "", def.keywords or "", ALIASES[page.key] or "" }, " "),
             words = table.concat({ page.nav or "", def.keywords or "", def.description or "", ALIASES[page.key] or "" }, " "),
         })
         for _, row in ipairs(page.rows) do
@@ -119,13 +134,21 @@ function Search.Build()
                     local section = row.section and Clean(row.section:GetName()) or nil
                     -- a page under another is a tab of it: "Mage . Refreshment shares . Section"
                     local context = parent and (parent.name .. Search.SEP .. K.TabLabel(page)) or page.name
+                    local oldLabel = label
+                    if experience then
+                        local header = row.kind == "header" and label or section
+                        local destination = design.TaskFor(page, header)
+                        context = (parent or page).name .. (destination and Search.SEP .. destination or "")
+                        if row.kind == "header" then label = design.SectionTitle(page, label) end
+                        if section then section = design.SectionTitle(page, section) end
+                    end
                     if row.kind ~= "header" and section and section ~= "" and section:lower() ~= page.name:lower() then
                         context = context .. Search.SEP .. section
                     end
                     local ok, tip = pcall(row.GetTooltip, row)
                     Add({
                         kind = row.kind == "header" and "section" or "setting", page = page.key, row = row,
-                        label = label, context = context, words = ALIASES[row.id] or "",
+                        label = label, context = context, aliases = (ALIASES[row.id] or "") .. (oldLabel ~= label and " " .. oldLabel or ""), words = ALIASES[row.id] or "",
                         tip = ok and Plain(tip) or "", desc = Describe(row, ok and tip or nil),
                     })
                 end
@@ -148,50 +171,116 @@ local function Words(query)
     return list
 end
 
-local function AllIn(words, text)
-    for _, w in ipairs(words) do
-        if not text:find(w, 1, true) then return false end
+local function HasPrefix(text, word)
+    local from = 1
+    while true do
+        local i = text:find(word, from, true)
+        if not i then return false end
+        if i == 1 or not text:sub(i - 1, i - 1):match("%w") then return true end
+        from = i + 1
+    end
+end
+
+local function AllIn(words, text, more)
+    for _, word in ipairs(words) do
+        if not (HasPrefix(text, word) or more and HasPrefix(more, word)) then return false end
     end
     return true
 end
 
--- Every word in one text or the other. The same as AllIn on the two joined (a word has no spaces, so it can't
--- span the join), without making that joined text for every entry at every keystroke.
-local function AllInEither(words, text, more)
-    for _, w in ipairs(words) do
-        if not (text:find(w, 1, true) or more:find(w, 1, true)) then return false end
-    end
-    return true
+-- One edit, including adjacent transposition, on meaningful title words only.
+local function Near(a, b)
+    if #a < 4 or math.abs(#a - #b) > 1 then return false end
+    if #a > #b then a, b = b, a end
+    local i = 1
+    while i <= #a and a:sub(i,i) == b:sub(i,i) do i = i + 1 end
+    if #a ~= #b then return a:sub(i) == b:sub(i+1) end
+    return a:sub(i+1) == b:sub(i+1) or
+        (a:sub(i,i) == b:sub(i+1,i+1) and a:sub(i+1,i+1) == b:sub(i,i) and a:sub(i+2) == b:sub(i+2))
 end
 
--- Returns { { entry, score, tipOnly }, ... } best first, at most Search.LIMIT, for a query of plain text.
 function Search.Run(query)
     query = (query or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if query == "" then return {} end
     local words = Words(query)
     local low = query:lower()
-    local wordStart = "%f[%w]" .. words[1]:gsub("%p", "%%%0")   -- the first word at the start of a word
     local results = {}
     for _, e in ipairs(Search.Build()) do
         local score
         if e.labelLow == low then score = 120
-        elseif e.labelLow:find(low, 1, true) == 1 then score = 100   -- starts with it
-        elseif AllIn(words, e.labelLow) then
-            score = 80
-            if e.labelLow:find(wordStart) then score = 85 end
+        elseif e.labelLow:sub(1, #low) == low then score = 100
+        elseif AllIn(words, e.labelLow) then score = 85
+        elseif AllIn(words, e.aliasLow) then score = 70
         elseif AllIn(words, e.hay) then score = 50
-        elseif e.tip and AllInEither(words, e.hay, e.tip) then score = 10 end
+        elseif e.tip and AllIn(words, e.hay, e.tip) then score = 10 end
         if score then
+            local group = score < 50 and "Related" or e.kind == "page" and score >= 70 and "Features" or e.kind == "page" and "Related" or "Settings"
             if e.kind == "page" then score = score + 5 elseif e.kind == "section" then score = score + 2 end
-            results[#results + 1] = { entry = e, score = score, tipOnly = score < 20 }
+            results[#results + 1] = { entry = e, score = score, group = group, tipOnly = group == "Related" }
         end
     end
+    if #results == 0 and #words == 1 and #low >= 4 and #low <= 24 then
+        for _, e in ipairs(Search.Build()) do
+            for titleWord in e.labelLow:gmatch("%w+") do
+                if #titleWord >= 4 and Near(low, titleWord) then
+                    results[#results + 1] = { entry = e, score = 1, group = "Related", tipOnly = true }
+                    break
+                end
+            end
+        end
+    end
+    local groups = { Features = 1, Settings = 2, Related = 3 }
     table.sort(results, function(a, b)
+        -- The exact query remains first, even if it names a setting.
+        if (a.score >= 120) ~= (b.score >= 120) then return a.score >= 120 end
+        if a.group ~= b.group then return groups[a.group] < groups[b.group] end
         if a.score ~= b.score then return a.score > b.score end
         return a.entry.order < b.entry.order
     end)
     for i = #results, Search.LIMIT + 1, -1 do results[i] = nil end
     return results
+end
+
+-- Partition already-ranked hits so each result type has one heading and smaller groups remain discoverable.
+function Search.Groups(results, expanded)
+    local buckets, order = {}, {}
+    local caps = {Features=3, Settings=5, Related=2}
+    for _, result in ipairs(results) do
+        local name=result.group
+        if not buckets[name] then
+            buckets[name]={name=name,results={},count=0}
+            order[#order+1]=buckets[name]
+        end
+        local bucket=buckets[name]
+        bucket.count=bucket.count+1
+        if expanded or #bucket.results<caps[name] then bucket.results[#bucket.results+1]=result end
+    end
+    return order
+end
+
+-- Highlight title prefixes that actually match, keeping queries plain text.
+function Search.Highlight(text, query)
+    text=text or ""
+    local low=Plain(text)
+    local spans={}
+    for _,word in ipairs(Words(query or "")) do
+        local from=1
+        while true do
+            local first,last=low:find(word,from,true)
+            if not first then break end
+            if first==1 or not low:sub(first-1,first-1):match("%w") then
+                for i=first,last do spans[i]=true end
+            end
+            from=last+1
+        end
+    end
+    local out={}
+    for i=1,#text do
+        if spans[i] and not spans[i-1] then out[#out+1]="|cffffd497" end
+        out[#out+1]=text:sub(i,i)
+        if spans[i] and not spans[i+1] then out[#out+1]="|r" end
+    end
+    return table.concat(out)
 end
 
 -- A short note for a result that can't be used as it is: greyed out, or not shown with the current

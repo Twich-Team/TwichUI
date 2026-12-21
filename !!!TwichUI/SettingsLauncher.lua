@@ -1,6 +1,6 @@
 -- TwichUI: opening the settings window, and TwichUI's entry in the game's own options
 -- The settings window is its own addon, TwichUI_Settings, loaded the first time it is asked for (it is
--- load-on-demand and keeps no saved variables). Everything TwichUI does in play lives here in the core addon
+-- load-on-demand and keeps only release-discovery acknowledgements). Everything TwichUI does in play lives here in the core addon
 -- and never needs it: defaults, profiles, switches (Switches.lua) and each feature's own Get/Set.
 --
 --   R:OpenSettings(page, setting)  the one way to open it: loads it if needed, shows the one window (or brings

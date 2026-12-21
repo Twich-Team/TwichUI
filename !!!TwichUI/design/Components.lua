@@ -514,7 +514,10 @@ function C.BindNavigation(ctx,b,skin,text)
         b.labelColor=nil
         if text then text:SetTextColor(ctx:Color(b:IsEnabled() and "bodyText" or "disabledForeground")) end
     end
-    b:HookScript("OnSizeChanged",function() marker:SetHeight(math.max(8,b:GetHeight()-12)) end)
+    b:HookScript("OnSizeChanged",function()
+        skin:SetHeight(math.max(1,b:GetHeight()))
+        marker:SetHeight(math.max(8,b:GetHeight()-12))
+    end)
     ctx:Bind(b,function() ResolveText();if text then ctx:Font(text,"navigation") end end)
     b:HookScript("OnShow",function() skin:SetSelected(selected) end)
     b:HookScript("OnEnable",function() skin:SetSelected(selected) end)

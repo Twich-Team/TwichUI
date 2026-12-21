@@ -16,7 +16,8 @@ TL.Report = RP
 
 RP.SCHEMA = 1
 RP.MAX_DETAIL = 240
-RP.MAX_BYTES = 64000
+-- The full Settings catalog can include 70 independently diagnosed poses.
+RP.MAX_BYTES = 128000
 
 local WORD = { pass = "PASS", fail = "FAIL", error = "ERROR", skipped = "SKIP", timeout = "TIMEOUT", stopped = "STOP", pending = "PENDING", running = "RUNNING" }
 

@@ -27,7 +27,38 @@ assert(#P.Entries("bags","200")==1)
 assert(not L.Loaded() and not L.Enabled())
 assert(S.K.pages.junkMarking.def.overview and S.K.pages.junkMarking.parent==nil,"standalone feature has its own card")
 for _,row in ipairs(S.K.pages.workshop.rows) do assert(row.id~="workshopVendorJunk","Workshop no longer owns junk controls") end
-assert(S.K.pages.junkMarking.def.host==nil,"the rule editor is its own window, not a hosted frame")
+-- The collection is read-only, with the existing rule editor still a separate transaction.
+do
+    local components, theme = R.DesignComponents, R.QuietForged
+    R.QuietForged = { Context=function() return {} end }
+    R.DesignComponents = {
+        Text=function(_, parent, _, text)
+            local f = MIFake("Text", parent); f:SetText(text); return f
+        end,
+        Panel=function(_,parent) return MIFake("Frame",parent) end,
+        Button=function(_,parent,_,_,_,click)
+            local f=MIFake("Button",parent); f.click=click; return f
+        end,
+        Table=function(_,parent,_,_,choose)
+            local f=MIFake("Frame",parent)
+            function f:SetItems(items) self.items=items end
+            function f:SetSelection(id) choose(id and self.items[id]) end
+            return f
+        end,
+    }
+    local opening
+    local builder=R.JunkBuilder
+    R.JunkBuilder={Shown=function() return false end,Open=function(index) opening=index end}
+    local before=c.TwichUIDB.ui.workshopJunk
+    local collection=S.K.pages.junkMarking.def.host()
+    assert(#collection.list.items>0 and collection.edit.enabled)
+    collection.list:SetSelection(2)
+    assert(collection.detail.text:find("Mark an item",1,true))
+    assert(c.TwichUIDB.ui.workshopJunk==before and not L.Loaded())
+    collection.edit.click()
+    assert(opening==2,"the inspector opens the selected rule through the private draft editor")
+    R.DesignComponents,R.QuietForged,R.JunkBuilder=components,theme,builder
+end
 local settings=c.CreateFrame("Frame",nil,c.UIParent);settings:Show()
 R.SettingsUI.Frame=function() return settings end
 R.SettingsUI.IsShown=function() return settings:IsShown() end

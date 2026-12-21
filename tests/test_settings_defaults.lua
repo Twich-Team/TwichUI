@@ -27,7 +27,7 @@ for name, s in pairs(K.variables) do
   if s.kind == "proxy" then proxies[name] = s end
 end
 for _, page in ipairs(K.NavOrder()) do
-  if page.key ~= "overview" and (not page.def.host or page.key == "profiles") then pageOrder[#pageOrder + 1] = page.name end
+  if page.key ~= "overview" and (not page.def.host or page.key == "profiles" or page.key == "sharing") then pageOrder[#pageOrder + 1] = page.name end
 end
 c.canvases = {}
 for _, page in ipairs(K.list) do if page.def.host and page.parent then c.canvases[page.name] = K.pages[page.parent].name end end
@@ -280,7 +280,7 @@ assert(K.pages.executeRange.def.host and K.rowsById.executeRangeThreshold, "Exec
 
 -- The overview links to one page per feature, in this order; every setting
 -- is on exactly one page (registration above refuses a repeat).
-assert(table.concat(pageOrder, ",") == "Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,RestedXP,Vendor restocking,Auction House,Gear comparison,Notifications,Notification appearance,Quality of life,Markers,Chat cleaning,Food and drink,Camping bar,Sleeping bag bar,Hazard alerts,Cozy Sleeping Bag,Addon skins,Configuration sharing,Profiles,Troubleshooting", table.concat(pageOrder, ","))
+assert(table.concat(pageOrder, ",") == "Explore TwichUI,What's New,Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,RestedXP,Vendor restocking,Auction House,Gear comparison,Notifications,Notification appearance,Quality of life,Markers,Chat cleaning,Food and drink,Camping bar,Sleeping bag bar,Hazard alerts,Cozy Sleeping Bag,Addon skins,Configuration sharing,Profiles,Troubleshooting", table.concat(pageOrder, ","))
 for variable, page in pairs({
   TWICHUI_media = "TwichUI", TWICHUI_quietLogin = "TwichUI", 
   TWICHUI_gearHints = "Gear comparison", TWICHUI_gearTree = "Gear comparison", TWICHUI_gearBagStyle = "Gear comparison",

@@ -10,6 +10,20 @@ The permanent developer Lab now supports owner-started native walkthroughs, full
 
 The transitional Settings shell, explicit custom palettes/fonts, native Blizzard tooltips, protected controls and specialized Chronicle/Fishing/gameplay artwork are deliberate exceptions. The initial Auction House table capture reliability issue remains an investigation for actual AH validation, not grounds for another component rewrite. Unrelated action bars, unit frames, Auraweave, Timeflow and Echoes of Faith remain outside V2.4. These entries document scope; they do not authorize new implementation.
 
+### Proposed sequence after V2.4
+
+The December 20 qualification note above records that checkpoint. Preserve the subsequent profile and recovery work through Settings Center integration. The sequence below depends on verified Forever capabilities and owner review. It does not establish release dates.
+
+| Milestone | Scope and dependencies |
+| --- | --- |
+| V2.5 | Settings Center, shared descriptors and routes, Home, Explore, ranked search, release discovery, reusable previews and feature-by-feature migration. Preserve profile authority and recovery. Consolidate real sharing reviews and [register service contracts](settings-capabilities.md). Retain the prior entry path until parity and native approval. |
+| V2.6 | Compose role, layout, theme and feature presets once scoped validation, diff and recovery work. Extend supported sharing only after consent and two-client checks. Expand Developer Lab scenarios and continue Echoes of Faith, Auraweave and feasible Timeflow work. |
+| V2.7+ | Build Layout Studio and guided setup on verified positioning APIs. Require independent ownership, combat-safe transitions, global suspension and recovery before the first action bar or unit frame replacement. |
+| V2.8–V2.9 | Add independently verified surfaces incrementally, including group frames, nameplates, cast bars, map, chat, bags and tooltips. Expand preset recipes and gameplay coverage with each release. |
+| V3.0 | Qualify a cohesive alternative UI with modular adoption, onboarding, profile recovery, compatibility, native performance and CI evidence. |
+
+Across milestones preserve reduced motion, accessibility and sound choices. Track cold and warm UI work separately from capture overhead, bound hidden work and keep diagnostic exports player-controlled. Isolated samples and replay tests supplement physical client checks.
+
 ## Owner-authorized Batch 12 — November 23, 2026
 
 **In review:** [Batch 12 draft PR #146](https://github.com/Twich-Team/TwichUI/pull/146). No merge/release authorization. [Combined verification](workshop/batch12-verification.md). Original notes below

@@ -969,9 +969,85 @@ do
   Same(selected[1].id,"migration-review.profile")
   Same(selected[2].id,"migration-review.diagnostics")
   done(nil)
+  c.TwichUI.SettingsLauncher={Load=function() return true end}
+  c.TwichUI.SettingsKit={described=true,NavOrder=function() return {{key="overview",group="home"},{key="healerWatch",group="combat"}} end}
+  local begins=0
+  TL.Live.Begin=function() begins=begins+1;return true end
+  -- A released Settings companion can load successfully but have no review API.
+  c.TwichUI.SettingsUI={IsShown=function() return false end}
+  for _, group in ipairs({"settingscenter","settingsall","settingsreview","settingspolish"}) do
+    Check(not TL.MigrationReview.Start(group),"mixed release/development companion is rejected: "..group)
+  end
+  Same(begins,0,"a mixed installation does not start the capture observer")
+  local surface=c.CreateFrame("Frame",nil,c.UIParent)
+  surface:SetSize(936,660);surface:Hide()
+  surface.GetRect=function() return 20,20,936,660 end
+  surface.GetEffectiveScale=function() return 1 end
+  local privacy,route=false,"overview"
+  local ui={VisualReviewProtocol=3,IsShown=function() return surface:IsShown() end,
+    Selected=function() return route end,Open=function(page) route=page;surface:Show() end,
+    Close=function() surface:Hide() end,Frame=function() return surface end,
+    IsPageActive=function(page) return surface:IsShown() and route==page end,
+    Navigate=function(page) route=page end,Layout=function() end,View=function() return {} end,
+    Stats=function() return {described=2,drawn=1,searchIndex=false} end,
+    ReviewPrivacy=function() return privacy end}
+  c.TwichUI.SettingsUI=ui
+  Check(not TL.MigrationReview.Start("settingsreview"),"an incomplete companion with the protocol marker is also rejected")
+  Same(begins,0)
+  ui.SetReviewPrivacy=function(on) privacy=on;return true end
+  c.TwichUI.OpenSettings=function(_,page,_,timing)
+    Check(privacy and timing.readOnly,"privacy is set before the first read-only page opens")
+    ui.Open(page)
+    return true
+  end
+  local captured=0
+  TL.Live.Capture=function(_,_,_,_,visible,_,verify)
+    Check(privacy and visible(),"the real capture path sees a visible, aliased settings surface")
+    captured=captured+1;verify();return true
+  end
   Check(TL.MigrationReview.Start("settingscenter"))
   Same(#selected,#TL.MigrationReview.SettingsCenterPlan()+1,"Settings Center capture is isolated from the other native sweeps")
   Same(selected[#selected].id,"migration-review.diagnostics")
+  local failures=context.failed
+  selected[1].run(context)
+  Same(context.failed,failures,"first Home pose succeeds with matching Settings")
+  Same(captured,1,"the pose actually executes capture")
+  Check(not privacy and not surface:IsShown(),"capture restores privacy and closes Settings")
+  done(nil)
+  Check(TL.MigrationReview.Start("settingsall"))
+  Same(#selected,3,"catalog uses the actual available destinations with diagnostics last")
+  Same(selected[1].id,"migration-review.settingsall-settings-home-overview")
+  Same(selected[2].id,"migration-review.settingsall-settings-combat-healerWatch")
+  Same(selected[3].id,"migration-review.diagnostics")
+  done(nil)
+  local pages={{key="overview",group="home"},{key="healerWatch",group="combat"}}
+  c.TwichUI.SettingsKit.pages={overview=pages[1],healerWatch=pages[2]}
+  c.TwichUI.SettingsKit.GROUPS={{key="home"},{key="combat"}}
+  local plan=TL.MigrationReview.SettingsReviewPlan()
+  Check(#plan>2,"combined catalog includes interactive states")
+  local seen={}
+  for _,pose in ipairs(plan) do
+    Check(not seen[pose.category.."/"..pose.id],"unique pose IDs")
+    seen[pose.category.."/"..pose.id]=true
+  end
+  Check(seen["settings-home/home"] and seen["settings-combat/healer-selection"] and seen["settings-combat/healer-advanced"])
+  Check(TL.MigrationReview.Start("settingsreview"))
+  Same(#selected,#plan+1,"combined review includes the complete plan and diagnostics")
+  Same(selected[#selected].id,"migration-review.diagnostics")
+  selected[1].run(context)
+  Same(captured,2,"combined review also executes the Home pose")
+  Check(not privacy and not surface:IsShown(),"catalog cleanup restores the prior hidden state")
+  done(nil)
+  local polish=TL.MigrationReview.SettingsPolishPlan()
+  Same(#polish,15,"final review contains only 15 representative poses")
+  local polishIDs={}
+  for _,pose in ipairs(polish) do polishIDs[pose.id]=true end
+  Check(polishIDs["healer-docked-actual"] and polishIDs["font-browser"] and polishIDs["sharing-scope"] and polishIDs["bar-glows"],"focused plan includes native preview, overlays and changed features")
+  Check(TL.MigrationReview.Start("settingspolish"))
+  Same(#selected,16,"polish review excludes the exhaustive catalog")
+  selected[1].run(context)
+  Same(captured,3,"polish capture executes a real Home pose")
+  Check(not privacy and not surface:IsShown(),"polish capture restores privacy and the hidden state")
   done(nil)
 end
 

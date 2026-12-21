@@ -168,12 +168,12 @@ function Dz.Build(parent, env)
     local summary = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     M.PanelFace(summary, "espresso")
     summary.title = M.ReminderFont(G.Text(summary, "heading"), 17, true, "serif")
-    summary.title:SetPoint("TOPLEFT", PAD, -12); summary.title:SetText("When")
+    summary.title:SetPoint("TOPLEFT", PAD, -12); summary.title:SetText("When it appears")
     summary.rule = G.Text(summary, "body")
     summary.rule:SetPoint("TOPLEFT", PAD, -36)
     summary.restriction = G.Text(summary, "small")
     summary.status = G.Text(summary, "small")
-    summary.edit = Button(summary, "Edit conditions", 140, "secondary", Dz.Open)
+    summary.edit = Button(summary, "Edit conditions", 152, "primary", Dz.Open)
     s.summary = summary
 
     companion = R.RemindersBuilderRail.Build(W + PALETTE_W + 64, 800, function(id)
@@ -204,26 +204,6 @@ function Dz.Build(parent, env)
     companion.close:SetSize(27, 27)
     M.ReminderControl(companion.close, "action")
     companion.close:SetPoint("TOPRIGHT", -17, -16)
-    local function Disclosure(parent, label, width, click)
-        local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
-        button:SetSize(width, 26)
-        G.Hover(button, pal.bronzeText, 0.12)
-        button.mark = M.ReminderFont(G.Text(button, "heading"), 19)
-        button.mark:SetPoint("LEFT", 6, 0)
-        button.text = M.ReminderFont(G.Text(button, "body"), 14)
-        button.text:SetPoint("LEFT", 23, 0)
-        button.text:SetText(label)
-        button.down = G.Chevron(button, button, "LEFT", 10, 0, true, pal.bronzeText)
-        button:SetScript("OnClick", click)
-        function button:Paint(open)
-            self.mark:SetText(open and "" or "›")
-            for _, piece in ipairs(self.down) do piece:SetShown(open and true or false) end
-            G.Color(self.mark, pal.bronzeText)
-            G.Color(self.text, self:IsEnabled() and pal.textDim or pal.stone)
-        end
-        button:Paint(false)
-        return button
-    end
 
     local function Band(parent)
         local line = G.Solid(parent, "ARTWORK", { 0.53, 0.41, 0.26 }, 0.63)
@@ -244,7 +224,7 @@ function Dz.Build(parent, env)
         return button
     end
     companion.cancel = Action("Cancel", 108, "action", Dz.Close)
-    companion.save = Action("Save", 116, "confirmation", function() Dz.Save() end)
+    companion.save = Action("Save conditions", 154, "confirmation", function() Dz.Save() end)
     companion.save:SetPoint("RIGHT", -13, 0)
     companion.cancel:SetPoint("RIGHT", companion.save, "LEFT", -10, 0)
     companion.dirty = M.ReminderFont(G.Text(footer, "small"), 13)
@@ -258,11 +238,11 @@ function Dz.Build(parent, env)
     Band(feedback)
     companion.message = M.ReminderFont(G.Text(feedback, "small"), 13)
     companion.message:SetPoint("TOPLEFT", 165, -84)
-    companion.message:SetWidth(W + PALETTE_W - 144)
+    companion.message:SetWidth(W + PALETTE_W - 190)
     companion.message:SetMaxLines(2)
     companion.result = M.ReminderFont(G.Text(feedback, "body"), 15, true)
     companion.result:SetPoint("TOPLEFT", 45, -11)
-    companion.result:SetWidth(W + PALETTE_W - 1)
+    companion.result:SetWidth(W + PALETTE_W - 50)
     companion.result:SetMaxLines(2)
     local summaryEye = feedback:CreateTexture(nil, "ARTWORK")
     summaryEye:SetSize(22, 22)
@@ -276,9 +256,9 @@ function Dz.Build(parent, env)
     companion.live:SetWidth(124)
     companion.reason = M.ReminderFont(G.Text(feedback, "body"), 14)
     companion.reason:SetPoint("TOPLEFT", 178, -48)
-    companion.reason:SetWidth(350)
+    companion.reason:SetWidth(390)
     companion.reason:SetMaxLines(2)
-    companion.try = Disclosure(feedback, "Try a situation", 146, function()
+    companion.try = M.Segment(feedback, "Try a situation", 146, function()
         ui.try = not ui.try
         explainOpen = false
         companion.diagnosticsScroll:SetVerticalScroll(0)
@@ -383,18 +363,20 @@ function Dz.Build(parent, env)
         companion.scroll:SetVerticalScroll(0)
         Poke()
     end
-    s.advanced = Disclosure(companion, "Advanced logic", 168, function()
+    s.advanced = Button(s, "Use condition groups", 180, "secondary", function()
         local v = View()
         if v and Pl().Basic(v) and not ui.draft then Dz.SetAdvanced(not ui.advanced) end
     end)
-    s.advanced:SetPoint("BOTTOMLEFT", baseline, "BOTTOMLEFT", 28, 5)
-    M.ContextTip(s.advanced, "Advanced logic", "Edit All/Any groups and nested conditions.")
+    M.ContextTip(s.advanced, "Condition groups", "Use All to require each condition, or Any to allow alternatives. Groups can contain their own conditions.")
 
     ---------------------------------------------------------------- the three block headings
     s.ruleHead = Add(G.Text(s, "title"))
     s.ruleHead:SetText("Show a reminder when")
     R.SettingsMaterial.ReminderUI.ReminderFont(s.ruleHead, 18, true)
-    s.ruleHead:SetWidth(300)
+    s.ruleHead:SetWidth(365)
+    s.ruleGuide = Add(G.Text(s, "small"))
+    s.ruleGuide:SetWidth(W - PAD * 2)
+    s.ruleGuide:SetWordWrap(true)
     s.onlyHead = Add(M.ReminderFont(G.Text(s, "title"), 18, true))
     s.onlyHead:SetWidth(270)
     s.onlyHead:SetText("Only while")
@@ -990,7 +972,7 @@ function Dz.Build(parent, env)
     end
 
     ---------------------------------------------------------------- why
-    s.explain = Disclosure(feedback, "Details", 88, function()
+    s.explain = M.Segment(feedback, "Why?", 88, function()
         explainOpen = not explainOpen
         ui.try = nil
         diagnosticScroll:SetVerticalScroll(0)
@@ -1608,17 +1590,16 @@ function Dz.Build(parent, env)
         local group = ui.groupRaw ~= "top" and Entry(ui.groupRaw)
         local match = group and group.match or v.match
         local picking = ui.mode == "pick" or ui.mode == "newgroup"
-        local title = "Add a condition"
+        local title = s.isAdvanced and "Conditions & groups" or "Choose a condition"
         pp:SetWidth(w)
         pp.title:SetWidth(w - pad * 2)
         local h = 12 + K.Text(pp.title, title, nil, pad, 10, pp) + 5
         pp.where:SetWidth(w - pad * 2)
-        if picking then
-            local context = group and "Adding to this group" or "Choose a condition"
-            h = h + K.Text(pp.where, context, "quiet", pad, h, pp) + 8
-        else
-            pp.where:Hide()
-        end
+        local context
+        if picking then context = group and "Choose a condition for this group." or "Choose what the reminder should check."
+        elseif s.isAdvanced then context = "Add a condition or create a group of alternatives."
+        else context = "Choose a trigger or add another requirement." end
+        h = h + K.Text(pp.where, context, "quiet", pad, h, pp) + 8
         if ui.mode == "newgroup" then
             pp.search:Hide()
             pp.category:Hide()
@@ -1730,44 +1711,39 @@ function Dz.Build(parent, env)
         local inner = x + RAIL + INSET
         local cw = w - (RAIL + INSET) - 10
         local function Rel(yAbs) return yAbs - boxTop end
-        local showHead = not top or n >= 2
         local words = Pl().Words(match)
         local isFolded = (not top) and owner.raw and folded[owner.raw]
-        if showHead then
-            local hx = 10
-            if g.fold then
-                K.Put(g.grip, g.box, hx - 5, Rel(cur) + 1)
-                hx = hx + 19
-                K.Put(g.fold, g.box, hx - 2, Rel(cur) + 4)
-                for _, t in ipairs(g.fold.down) do t:SetShown(isFolded and true or false) end
-                for _, t in ipairs(g.fold.up) do t:SetShown(not isFolded) end
-                hx = hx + 22
-            end
-            g.heading:SetText(words.heading)
-            g.heading:SetWidth(w - hx - (top and 120 or 200))
-            K.Put(g.heading, g.box, hx, Rel(cur) + 8)
-            if g.select then
-                g.select:Show()
-                if ui.selectedRaw == owner.raw then MarkSelection(g.box) end
-            end
-            G.Color(g.heading, pal.text)
-            local right = w - 10
-            for _, m in ipairs({ "any", "all" }) do
-                local seg = g["seg" .. m]
-                seg:SetSelected(match == m)
-                right = right - 46
-                K.Put(seg, g.box, right, Rel(cur) + 2)
-            end
-            if g.more then
-                right = right - MORE_W - 8
-                K.Put(g.more, g.box, right, Rel(cur) + 4)
-            end
-            local rail = match == "any" and { 0.46, 0.53, 0.42 } or { 0.57, 0.46, 0.32 }
-            g.rail:SetColorTexture(rail[1], rail[2], rail[3], 0.63)
-            cur = cur + HEAD_H + 2
-        else
-            g.rail:SetColorTexture(0.57, 0.46, 0.32, 0.63)
+        local hx = 10
+        if g.fold then
+            K.Put(g.grip, g.box, hx - 5, Rel(cur) + 1)
+            hx = hx + 19
+            K.Put(g.fold, g.box, hx - 2, Rel(cur) + 4)
+            for _, t in ipairs(g.fold.down) do t:SetShown(isFolded and true or false) end
+            for _, t in ipairs(g.fold.up) do t:SetShown(not isFolded) end
+            hx = hx + 22
         end
+        g.heading:SetText(words.heading)
+        g.heading:SetWidth(w - hx - (top and 120 or 200))
+        K.Put(g.heading, g.box, hx, Rel(cur) + 8)
+        if g.select then
+            g.select:Show()
+            if ui.selectedRaw == owner.raw then MarkSelection(g.box) end
+        end
+        G.Color(g.heading, pal.text)
+        local right = w - 10
+        for _, m in ipairs({ "any", "all" }) do
+            local seg = g["seg" .. m]
+            seg:SetSelected(match == m)
+            right = right - 46
+            K.Put(seg, g.box, right, Rel(cur) + 2)
+        end
+        if g.more then
+            right = right - MORE_W - 8
+            K.Put(g.more, g.box, right, Rel(cur) + 4)
+        end
+        local rail = match == "any" and { 0.46, 0.53, 0.42 } or { 0.57, 0.46, 0.32 }
+        g.rail:SetColorTexture(rail[1], rail[2], rail[3], 0.63)
+        cur = cur + HEAD_H + 2
         if isFolded then
             K.Text(g.folded, Pl().GroupLine(owner), "quiet", 10 + 22, Rel(cur), g.box)
             g.folded:SetWidth(w - 50)
@@ -1849,7 +1825,7 @@ function Dz.Build(parent, env)
                 card.more:SetValue(nil, "···")
                 card.more:ClearAllPoints()
                 card.more:SetPoint("TOPRIGHT", -10, -7)
-                card.more:SetShown((card:IsMouseOver() or ui.selectedRaw == entry.raw) and not ui.draft)
+                card.more:SetShown(not ui.draft)
                 cur = cur + ch + GAP
                 if ui.mode == "edit" and ui.nodeRaw == entry.raw and ui.draft then
                     cur = cur + LayoutEditor(self, inner, cur, cw) + GAP
@@ -1932,7 +1908,7 @@ function Dz.Build(parent, env)
             card.more:SetValue(nil, "···")
             card.more:ClearAllPoints()
             card.more:SetPoint("TOPRIGHT", -10, -9)
-            card.more:SetShown((card:IsMouseOver() or ui.selectedRaw == entry.raw) and not ui.draft)
+            card.more:SetShown(not ui.draft)
             local needsItem = Pl().NeedsId(cond) ~= nil
             if needsItem then
                 card.item.text:SetText(Pl().IdButton(cond))
@@ -2035,26 +2011,35 @@ function Dz.Build(parent, env)
         local dirty, undo, redo = RM().RuleEditState(session)
         local status = dirty and out.status or R.ReminderController.Status(v.id)
         local ex = Pl().Explain(v, out, status, context)
-        self.ruleHead:SetText(self.isAdvanced and "Advanced logic" or "Show a reminder when")
+        self.ruleHead:SetText(self.isAdvanced and "Combine conditions" or "Show a reminder when")
         K.Put(self.ruleHead, self, PAD, h)
-        h = h + 32
+        K.Put(self.advanced, self, W - PAD - 180, h)
+        h = h + 38
+        local guide
+        if self.isAdvanced then
+            guide = "All: every condition must match. Any: at least one must match."
+        elseif #v.conditions == 0 then
+            guide = "Choose a condition on the right to start."
+        else
+            guide = "Select a condition to edit its values or add another requirement."
+        end
+        h = h + K.Text(self.ruleGuide, guide, "quiet", PAD, h, self) + 12
         if self.isAdvanced then
             h = LayoutGroup(self, v, nil, 1, PAD, inner, h, { card = 0, group = 0, sep = 0 }, ex)
         else
             h = LayoutBasic(self, v, h, inner, ex)
         end
-        self.advanced.text:SetText(self.isAdvanced and (canUseBasic and "Basic view" or "Uses Advanced logic") or "Advanced logic")
+        self.advanced.text:SetText(self.isAdvanced and (canUseBasic and "Use simple rule" or "Grouped rule") or "Use condition groups")
         self.advanced:SetEnabled(canUseBasic and not ui.draft)
-        self.advanced:Paint(self.isAdvanced)
         self.undo:SetEnabled(undo and not ui.draft)
         self.redo:SetEnabled(redo and not ui.draft)
         self.undo:PaintIcon(); self.redo:PaintIcon()
         companion.save:SetEnabled(dirty and not ui.draft and RM().Writable())
         companion.dirty:SetText(dirty and "Unsaved changes" or "No unsaved changes")
         G.Color(companion.dirty, dirty and pal.bronzeText or pal.stone)
-        companion.subtitle:SetText("Choose what matters. See when it will show.")
-        companion.try:Paint(ui.try)
-        self.explain:Paint(explainOpen)
+        companion.subtitle:SetText("Choose when this reminder should appear.")
+        companion.try:SetSelected(ui.try and true or false)
+        self.explain:SetSelected(explainOpen)
         PlaceFeedback(LayoutDiagnostics(v, ex, out))
         LayoutPalette(v, ex)
         for _, p in ipairs(v.problems) do
@@ -2073,9 +2058,10 @@ function Dz.Build(parent, env)
         summary:SetWidth(width)
         summary.rule:SetWidth(width - PAD * 2)
         local trigger, restriction = Pl().CompactRule(v)
-        summary.rule:SetText(trigger)
+        summary.rule:SetText(Pl().Basic(v) and trigger or R.ReminderEval.RuleSentence(v))
         summary.edit:ClearAllPoints()
         summary.edit:SetPoint("TOPRIGHT", summary, "TOPRIGHT", -PAD, -7)
+        summary.edit.text:SetText(#v.conditions == 0 and "Add first condition" or "Edit conditions")
         summary.edit:Show()
         local h = 37 + (summary.rule:GetStringHeight() or 14)
         summary.explanation = summary.explanation or {}
@@ -2103,7 +2089,7 @@ function Dz.Build(parent, env)
         summary:SetHeight(h); K.Put(summary, parent, 0, y)
         if not Dz.Shown() then self:Hide(); return h end
         self:SetWidth(W)
-        companion.title:SetText("When — " .. v.name)
+        companion.title:SetText("Conditions · " .. v.name)
         if companion.reminderRaw ~= v.raw or not session then
             Reset(v.id)
             local why
@@ -2137,7 +2123,7 @@ function Dz.Build(parent, env)
         companion.reason:SetPoint("TOPLEFT", feedback, "TOPLEFT", 178, -(liveTop + 1))
         companion.eye:ClearAllPoints()
         companion.eye:SetPoint("TOPLEFT", feedback, "TOPLEFT", 16, -(liveTop - 3))
-        local detailX = 178 + math.min(350, companion.reason:GetStringWidth() or 0) + 18
+        local detailX = 178 + math.min(390, companion.reason:GetStringWidth() or 0) + 18
         self.explain:ClearAllPoints()
         self.explain:SetPoint("TOPLEFT", feedback, "TOPLEFT", detailX, -(liveTop - 7))
         companion.try:ClearAllPoints()

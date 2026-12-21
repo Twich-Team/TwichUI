@@ -8,7 +8,7 @@ This is the actual registered catalog, including subsections, setting IDs, contr
 
 A quiet interface companion for WoW: Forever. Every feature has its own page, and every one can be turned off.
 
-Navigation: sidebar; home. Presentation: Make yourself at home.
+Navigation: sidebar; home. Pattern: management. Presentation: Make yourself at home.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -32,11 +32,27 @@ Navigation: sidebar; home. Presentation: Make yourself at home.
 | uiFeedbackAudition | Sound preview | dropdown | TWICHUI_uiFeedbackAudition = Forged Click 1 | — |
 | overview:hear-preview | Hear preview | button | — | — |
 
+## Explore TwichUI (`explore`)
+
+Discover available features, browse by workspace and open their settings.
+
+Navigation: sidebar; home. Pattern: management. Presentation: Browse available features by workspace.
+
+Controls are provided by the hosted editor; source and tests are listed in the tracker.
+
+## What's New (`whatsNew`)
+
+See new and improved settings in TwichUI.
+
+Navigation: sidebar; home. Pattern: management. Presentation: Review changes and open the settings they affect.
+
+Controls are provided by the hosted editor; source and tests are listed in the tracker.
+
 ## Map Toolbar (`mapToolbar`)
 
 The bar in the world map's title row, with buttons for your pins, group pins, group pings and navigation.
 
-Navigation: sidebar; interface. Presentation: Keep your map tools and filters together.
+Navigation: sidebar; interface. Pattern: compact. Presentation: Keep your map tools and filters together.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -51,7 +67,7 @@ Navigation: sidebar; interface. Presentation: Keep your map tools and filters to
 
 One seamless world map: zoom from the whole world into any zone, with terrain detail, caves' and dungeons' maps.
 
-Navigation: sidebar; interface. Presentation: Make the world map easier to explore.
+Navigation: sidebar; interface. Pattern: compact. Presentation: Make the world map easier to explore.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -74,7 +90,7 @@ Navigation: sidebar; interface. Presentation: Make the world map easier to explo
 
 Dungeon entrances, caves, and boat and zeppelin docks on the world map, and what clicking them does.
 
-Navigation: World map; interface. Presentation: Choose the places shown on your map.
+Navigation: World map; interface. Pattern: compact. Presentation: Choose the places shown on your map.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -98,7 +114,7 @@ Navigation: World map; interface. Presentation: Choose the places shown on your 
 
 Decorate your target's portrait with unique artwork for bosses, elites, and rare enemies.
 
-Navigation: sidebar; interface. Contains a hosted editor. Presentation: Decorate your target portrait by enemy classification.
+Navigation: sidebar; interface. Contains a hosted editor. Pattern: visual. Presentation: Decorate your target portrait by enemy classification.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -136,7 +152,7 @@ Navigation: sidebar; interface. Contains a hosted editor. Presentation: Decorate
 
 Add a class-themed decorative frame around your EllesmereUI player portrait.
 
-Navigation: sidebar; interface. Presentation: Add class artwork around your EllesmereUI player portrait.
+Navigation: sidebar; interface. Pattern: visual. Presentation: Add class artwork around your EllesmereUI player portrait.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -145,6 +161,7 @@ Navigation: sidebar; interface. Presentation: Add class artwork around your Elle
 | classPortrait:player-class | Player class | status | — | — |
 | classPortrait:ellesmereui | EllesmereUI | status | — | — |
 | classPortraitartwork | Artwork style | dropdown | TWICHUI_classPortraitartwork = original | — |
+| classPortrait:placement-and-layering | Placement and layering | header | — | — |
 | classPortraitautomatic | Automatic Fit | checkbox | TWICHUI_classPortraitautomatic = true | — |
 | classPortraitsize | Size Adjustment | slider | TWICHUI_classPortraitsize = 100 | — |
 | classPortraitx | Horizontal Offset | slider | TWICHUI_classPortraitx = 0 | — |
@@ -158,7 +175,7 @@ Navigation: sidebar; interface. Presentation: Add class artwork around your Elle
 
 One healer's mana, whether they are drinking, and what they just said about mana, in a small panel. Off until you turn it on.
 
-Navigation: sidebar; combat. Contains a hosted editor. Presentation: Keep your healer's mana and messages in view.
+Navigation: sidebar; combat. Contains a hosted editor. Pattern: visual. Presentation: Keep your healer's mana and messages in view.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -172,11 +189,6 @@ Navigation: sidebar; combat. Contains a hosted editor. Presentation: Keep your h
 | healerWatchManaFormat | Mana number | dropdown | TWICHUI_healerWatchManaFormat = percent | Show Healer Watch |
 | healerWatchShowBar | Show a mana bar | checkbox | TWICHUI_healerWatchShowBar = true | Show Healer Watch |
 | healerWatchShowManaState | Say "Low mana" and "Critical mana" | checkbox | TWICHUI_healerWatchShowManaState = true | Show Healer Watch |
-| healerWatch:mana-thresholds | Mana thresholds | header | — | — |
-| healerWatchLowAt | Low mana below (%) | slider | TWICHUI_healerWatchLowAt = 30 | Show Healer Watch |
-| healerWatchLowClear | Low mana ends at (%) | slider | TWICHUI_healerWatchLowClear = 35 | Show Healer Watch |
-| healerWatchCriticalAt | Critical mana below (%) | slider | TWICHUI_healerWatchCriticalAt = 15 | Show Healer Watch |
-| healerWatchCriticalClear | Critical mana ends at (%) | slider | TWICHUI_healerWatchCriticalClear = 20 | Show Healer Watch |
 | healerWatch:drinking-and-messages | Drinking and messages | header | — | — |
 | healerWatchShowDrinking | Mark confirmed drinking | checkbox | TWICHUI_healerWatchShowDrinking = true | Show Healer Watch |
 | healerWatchChatDisplay | Mana messages in chat | dropdown | TWICHUI_healerWatchChatDisplay = text | Show Healer Watch |
@@ -212,6 +224,11 @@ Navigation: sidebar; combat. Contains a hosted editor. Presentation: Keep your h
 | healerWatchTextSize | Text size | slider | TWICHUI_healerWatchTextSize = 13 | Show Healer Watch |
 | healerWatchOutline | Text outline | dropdown | TWICHUI_healerWatchOutline = shadow | Show Healer Watch |
 | healerWatchStatusPlace | Status line | dropdown | TWICHUI_healerWatchStatusPlace = below | Show Healer Watch |
+| healerWatch:mana-thresholds | Mana thresholds | header | — | — |
+| healerWatchLowAt | Low mana below (%) | slider | TWICHUI_healerWatchLowAt = 30 | Show Healer Watch |
+| healerWatchLowClear | Low mana ends at (%) | slider | TWICHUI_healerWatchLowClear = 35 | Show Healer Watch |
+| healerWatchCriticalAt | Critical mana below (%) | slider | TWICHUI_healerWatchCriticalAt = 15 | Show Healer Watch |
+| healerWatchCriticalClear | Critical mana ends at (%) | slider | TWICHUI_healerWatchCriticalClear = 20 | Show Healer Watch |
 | healerWatch:colors | Colors | header | — | — |
 | healerWatchColorMana | Mana color | swatch | TWICHUI_healerWatchColorMana = ff4a78ad | Show Healer Watch |
 | healerWatchColorLow | Low mana color | swatch | TWICHUI_healerWatchColorLow = ffc29a48 | Show Healer Watch |
@@ -247,7 +264,7 @@ Navigation: sidebar; combat. Contains a hosted editor. Presentation: Keep your h
 
 A short list of the players who just buffed you. Click a name to buff them back. Off until you turn it on.
 
-Navigation: sidebar; combat. Presentation: Choose which friendly buffs you want to return.
+Navigation: sidebar; combat. Pattern: compact. Presentation: Choose which friendly buffs you want to return.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -300,7 +317,7 @@ Navigation: sidebar; combat. Presentation: Choose which friendly buffs you want 
 
 Data bar launchers for your teleports, portals and conjuring, a refreshments panel for your group, and selling ordinary food and drink.
 
-Navigation: sidebar; combat. Presentation: Keep travel, conjuring and refreshments ready.
+Navigation: sidebar; combat. Pattern: compact. Presentation: Keep travel, conjuring and refreshments ready.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -351,7 +368,7 @@ Navigation: sidebar; combat. Presentation: Keep travel, conjuring and refreshmen
 
 How many conjured water and food each class gets in a party and in a raid, and how many you keep.
 
-Navigation: Mage; combat. Contains a hosted editor. Presentation: Plan the refreshments you want to share with your group.
+Navigation: Mage; combat. Contains a hosted editor. Pattern: collection. Presentation: Plan the refreshments you want to share with your group.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -359,7 +376,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Your class's resources as bars: mana, rage or energy, and combo points on your target. Off until you turn it on.
 
-Navigation: sidebar; combat. Presentation: Choose your resources and when to show them.
+Navigation: sidebar; combat. Pattern: major. Presentation: Choose your resources and when to show them.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -385,7 +402,7 @@ Navigation: sidebar; combat. Presentation: Choose your resources and when to sho
 
 How big the bars are and where the secondary ones sit.
 
-Navigation: Class resource bars; combat. Presentation: Arrange your resource bars.
+Navigation: Class resource bars; combat. Pattern: visual. Presentation: Arrange your resource bars.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -404,7 +421,7 @@ Navigation: Class resource bars; combat. Presentation: Arrange your resource bar
 
 The fill, the text, the background and border, and what your class's own resources do differently.
 
-Navigation: Class resource bars; combat. Presentation: Choose the shared look, then customize individual resources.
+Navigation: Class resource bars; combat. Pattern: visual. Presentation: Choose the shared look, then customize individual resources.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -446,7 +463,7 @@ Navigation: Class resource bars; combat. Presentation: Choose the shared look, t
 
 Optional touches when a resource reaches full. Off by default; the bars are complete without them.
 
-Navigation: Class resource bars; combat. Presentation: Choose the moments your resource bars emphasize.
+Navigation: Class resource bars; combat. Pattern: visual. Presentation: Choose the moments your resource bars emphasize.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -466,7 +483,7 @@ Navigation: Class resource bars; combat. Presentation: Choose the moments your r
 
 Your action bar buttons glow when something wants doing: a missing buff, a weapon buff, a seal or tracking, a low reagent, a ready cooldown, a proc or an old rank.
 
-Navigation: sidebar; combat. Presentation: Make the action buttons you care about stand out.
+Navigation: sidebar; combat. Pattern: visual. Presentation: Make the action buttons you care about stand out.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -522,7 +539,7 @@ Navigation: sidebar; combat. Presentation: Make the action buttons you care abou
 
 Every kind of glow and each of its spells or items: on or off, and how each one looks, when it shows, its message and sound.
 
-Navigation: Action bar glows; combat. Contains a hosted editor. Presentation: Choose spells and customize their glow.
+Navigation: Action bar glows; combat. Contains a hosted editor. Pattern: collection. Presentation: Choose spells and customize their glow.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -530,7 +547,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Mark a health percentage you choose on EllesmereUI's target frame and enemy nameplates.
 
-Navigation: sidebar; combat. Contains a hosted editor. Presentation: Your health threshold on EllesmereUI target frames and enemy nameplates.
+Navigation: sidebar; combat. Contains a hosted editor. Pattern: visual. Presentation: Your health threshold on EllesmereUI target frames and enemy nameplates.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -553,7 +570,7 @@ Navigation: sidebar; combat. Contains a hosted editor. Presentation: Your health
 
 Follow your own Prayer of Mending: who has it, how many charges are left, how long it lasts and when you can cast it again.
 
-Navigation: sidebar; combat. Presentation: Follow your own Prayer of Mending.
+Navigation: sidebar; combat. Pattern: visual. Presentation: Follow your own Prayer of Mending.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -605,16 +622,18 @@ Navigation: sidebar; combat. Presentation: Follow your own Prayer of Mending.
 
 One key that fishes for you to press, Fishing Mode's calm, immersive view, and a record of your catches.
 
-Navigation: sidebar; adventure. Presentation: One key to fish with, and a calmer screen while you do.
+Navigation: sidebar; adventure. Pattern: visual. Presentation: One key to fish with, and a calmer screen while you do.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
 | fishing:fishing | Fishing | header | — | — |
 | fishing:status | Status | status | — | — |
 | fishingEnabled | TwichUI Fishing | checkbox | TWICHUI_fishingEnabled = true | — |
+| fishing:fishing-keys | Fishing keys | header | — | — |
 | fishing:your-fishing-key | Your Fishing key | status | — | — |
 | fishing:fishing-mode-keys | Fishing Mode keys | status | — | — |
 | fishing:key-bindings | Key bindings | button | — | — |
+| fishing:fishing-session | Fishing session | header | — | — |
 | fishing:fishing-mode | Fishing Mode | button | — | — |
 | fishing:fishing-journal | Fishing Journal | button | — | — |
 | fishing:your-gear | Your gear | status | — | — |
@@ -638,6 +657,7 @@ Navigation: sidebar; adventure. Presentation: One key to fish with, and a calmer
 | fishing:pricing-source | Pricing source | status | — | — |
 | fishing:fishing-mode-2 | Fishing Mode | header | — | — |
 | fishingMode | Presentation | dropdown | TWICHUI_fishingMode = immersive | — |
+| fishing:try-fishing-mode | Try Fishing Mode | button | — | — |
 | fishingAuto | Start Fishing Mode when I cast | checkbox | TWICHUI_fishingAuto = true | — |
 | fishingCamera | Move the camera | checkbox | TWICHUI_fishingCamera = true | — |
 | fishingZoom | Camera distance (yards) | slider | TWICHUI_fishingZoom = 7 | — |
@@ -677,13 +697,12 @@ Navigation: sidebar; adventure. Presentation: One key to fish with, and a calmer
 | fishingValueArea | Show the catch-list value area | checkbox | TWICHUI_fishingValueArea = true | — |
 | fishing:place-on-screen | Place on screen | button | — | — |
 | fishing:starting-places | Starting places | button | — | — |
-| fishing:try-fishing-mode | Try Fishing Mode | button | — | — |
 
 ## Journey Chronicle (`chronicle`)
 
 A quiet, private journal for this character. It isn't shared, sent or backed up with your configuration.
 
-Navigation: sidebar; adventure. Presentation: Keep a journal of your adventures.
+Navigation: sidebar; adventure. Pattern: compact. Presentation: Keep a journal of your adventures.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -708,7 +727,7 @@ Navigation: sidebar; adventure. Presentation: Keep a journal of your adventures.
 
 How the Chronicle window looks. Nothing here changes what is recorded, your entries or notes.
 
-Navigation: Journey Chronicle; adventure. Presentation: Make your journal comfortable to read.
+Navigation: Journey Chronicle; adventure. Pattern: visual. Presentation: Make your journal comfortable to read.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -760,7 +779,7 @@ Navigation: Journey Chronicle; adventure. Presentation: Make your journal comfor
 
 Where to go next, a run tracker, the loot index and wishlist, readiness, and a private player journal.
 
-Navigation: sidebar; adventure. Presentation: Plan a dungeon, follow the run, and remember who you played with.
+Navigation: sidebar; adventure. Pattern: major. Presentation: Plan a dungeon, follow the run, and remember who you played with.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -792,7 +811,7 @@ Navigation: sidebar; adventure. Presentation: Plan a dungeon, follow the run, an
 
 Arrange the in-game tracker and the Dungeon Tracker data feed.
 
-Navigation: Adventure Center; adventure. Contains a hosted editor. Presentation: Arrange the in-game tracker and the Dungeon Tracker data feed.
+Navigation: Adventure Center; adventure. Contains a hosted editor. Pattern: visual. Presentation: Arrange the in-game tracker and the Dungeon Tracker data feed.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -800,7 +819,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 The in-game Dungeon Tracker's background, border, text and layer. Nothing here changes what it shows.
 
-Navigation: Adventure Center; adventure. Presentation: Style the in-game tracker's frame, text and layer.
+Navigation: Adventure Center; adventure. Pattern: visual. Presentation: Style the in-game tracker's frame, text and layer.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -810,7 +829,7 @@ Navigation: Adventure Center; adventure. Presentation: Style the in-game tracker
 
 Named pins on your world map: local pins only you see, and party pins shared with party members who have TwichUI.
 
-Navigation: sidebar; adventure. Presentation: Save places and share a destination with your group.
+Navigation: sidebar; adventure. Pattern: compact. Presentation: Save places and share a destination with your group.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -845,7 +864,7 @@ Navigation: sidebar; adventure. Presentation: Save places and share a destinatio
 
 Ping a spot on the world map to show your group where, and see the pings they send you.
 
-Navigation: Pins and Pings; adventure. Presentation: Point out a place to your group.
+Navigation: Pins and Pings; adventure. Pattern: compact. Presentation: Point out a place to your group.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -875,7 +894,7 @@ Navigation: Pins and Pings; adventure. Presentation: Point out a place to your g
 
 How the pin window, its data bar menu, the new pin window and pin names on the maps look. Nothing here changes your pins.
 
-Navigation: Pins and Pings; adventure. Presentation: Choose how your pins, labels and windows look.
+Navigation: Pins and Pings; adventure. Pattern: visual. Presentation: Choose how your pins, labels and windows look.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -924,7 +943,7 @@ Navigation: Pins and Pings; adventure. Presentation: Choose how your pins, label
 
 A walking route to a place you choose, with a frame, a direction arrow and the route on your maps.
 
-Navigation: sidebar; adventure. Presentation: Choose how you follow a route.
+Navigation: sidebar; adventure. Pattern: compact. Presentation: Choose how you follow a route.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -958,7 +977,7 @@ Navigation: sidebar; adventure. Presentation: Choose how you follow a route.
 
 How the navigation frame, the arrow and the route on the maps look. Nothing here changes a route.
 
-Navigation: Navigation; adventure. Contains a hosted editor. Presentation: Preview your route display while you adjust it.
+Navigation: Navigation; adventure. Contains a hosted editor. Pattern: visual. Presentation: Preview your route display while you adjust it.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1003,7 +1022,7 @@ Navigation: Navigation; adventure. Contains a hosted editor. Presentation: Previ
 
 The vendors, trainers and services you deal with, noted where they stand and shown on your world map by the kinds you choose.
 
-Navigation: sidebar; adventure. Presentation: Remember the vendors and trainers you discover.
+Navigation: sidebar; adventure. Pattern: compact. Presentation: Remember the vendors and trainers you discover.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1045,7 +1064,7 @@ Navigation: sidebar; adventure. Presentation: Remember the vendors and trainers 
 
 How many NPCs you know, sending your list to other TwichUI users, how lists sent to you are taken in, and removing what is in it.
 
-Navigation: Vendors and trainers; adventure. Presentation: Manage and share your discovered services.
+Navigation: Vendors and trainers; adventure. Pattern: collection. Presentation: Manage and share your discovered services.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1071,7 +1090,7 @@ Navigation: Vendors and trainers; adventure. Presentation: Manage and share your
 
 Browse the vendors, trainers and services you have noted or been sent, send or forget one, and clear an area.
 
-Navigation: Vendors and trainers; adventure. Contains a hosted editor. Presentation: Browse known services and find one on the map.
+Navigation: Vendors and trainers; adventure. Contains a hosted editor. Pattern: collection. Presentation: Browse known services and find one on the map.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -1079,7 +1098,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Share your own map position with guildmates who use TwichUI, and see theirs.
 
-Navigation: sidebar; adventure. Presentation: Choose whether guildmates can see your location.
+Navigation: sidebar; adventure. Pattern: compact. Presentation: Choose whether guildmates can see your location.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1095,7 +1114,7 @@ Navigation: sidebar; adventure. Presentation: Choose whether guildmates can see 
 
 The game's waypoint on RestedXP's destination, hiding the guide in situations you choose, and a TwichUI look for the RestedXP Guides window, its waypoint arrow and its timer bars. Guide content and progress are RestedXP's own.
 
-Navigation: sidebar; adventure. Presentation: Choose your guide's behavior and appearance.
+Navigation: sidebar; adventure. Pattern: visual. Presentation: Choose your guide's behavior and appearance.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1181,11 +1200,74 @@ Navigation: sidebar; adventure. Presentation: Choose your guide's behavior and a
 | restedxp:reset-timer-bars | Reset timer bars | button | — | Skin the RestedXP guide window |
 | restedxp:reset-appearance | Reset appearance | button | — | Skin the RestedXP guide window |
 
+## Loot Rolls (`lootRolls`)
+
+Loot cards and simple automatic rolling rules.
+
+Navigation: sidebar; economy. Pattern: major. Presentation: Beautiful loot cards and simple automatic rolling rules.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| lootRolls:loot-cards | Loot cards | header | — | — |
+| lootRolls | Show loot cards | checkbox | TWICHUI_lootRolls = false | — |
+| lootRolls:right-now | Right now | status | — | — |
+| lootRolls:size-and-place | Size and place | header | — | — |
+| lootRollsScale | Card size (%) | slider | TWICHUI_lootRollsScale = 100 | Show loot cards |
+| lootRollsSpacing | Space between cards | slider | TWICHUI_lootRollsSpacing = 8 | Show loot cards |
+| lootRollsMaxCards | Most cards at once | slider | TWICHUI_lootRollsMaxCards = 4 | Show loot cards |
+| lootRollsGrowth | Stack grows | dropdown | TWICHUI_lootRollsGrowth = down | Show loot cards |
+| lootRolls:place-the-cards | Place the cards | button | — | Show loot cards |
+| lootRolls:preview-a-sample-roll | Preview a sample roll | button | — | — |
+| lootRolls:position | Position | button | — | Show loot cards |
+| lootRolls:what-a-card-shows | What a card shows | header | — | — |
+| lootRollsShowUpgrade | Show the potential upgrade mark | checkbox | TWICHUI_lootRollsShowUpgrade = true | Show loot cards |
+| lootRollsShowValue | Show the vendor price | checkbox | TWICHUI_lootRollsShowValue = true | Show loot cards |
+| lootRollsShowResults | Show other players' rolls | checkbox | TWICHUI_lootRollsShowResults = true | Show loot cards |
+| lootRollsTimer | Timer | dropdown | TWICHUI_lootRollsTimer = both | Show loot cards |
+| lootRollsAfterResult | Keep a finished card for (seconds) | slider | TWICHUI_lootRollsAfterResult = 8 | Show loot cards |
+| lootRollsAnimate | Fade cards in and out | checkbox | TWICHUI_lootRollsAnimate = true | Show loot cards |
+| lootRollsFadeIn | Fade in (milliseconds) | slider | TWICHUI_lootRollsFadeIn = 250 | Show loot cards |
+| lootRollsFadeOut | Fade out (milliseconds) | slider | TWICHUI_lootRollsFadeOut = 450 | Show loot cards |
+| lootRolls:victory-celebration | Victory Celebration | header | — | — |
+| lootRollsVictory | Custom victory notification | checkbox | TWICHUI_lootRollsVictory = true | Show loot cards |
+| lootRollsVictoryIntensity | Animation intensity | dropdown | TWICHUI_lootRollsVictoryIntensity = subtle | Show loot cards |
+| lootRollsVictorySound | Victory sound | checkbox | TWICHUI_lootRollsVictorySound = false | Show loot cards |
+| lootRollsVictoryDuration | Hold finished victory card | dropdown | TWICHUI_lootRollsVictoryDuration = normal | Show loot cards |
+| lootRollsVictoryPreviewChoice | Preview roll | dropdown | TWICHUI_lootRollsVictoryPreviewChoice = need | — |
+| lootRollsVictoryPreviewQuality | Preview item quality | dropdown | TWICHUI_lootRollsVictoryPreviewQuality = 2 | — |
+| lootRolls:preview-victory-card | Preview victory card | button | — | — |
+| lootRolls:countdown-bar | Countdown bar | header | — | — |
+| lootRollsBarTexture | Bar texture | dropdown | TWICHUI_lootRollsBarTexture = eui:sheer | Show loot cards |
+| lootRollsBarHeight | Bar height | slider | TWICHUI_lootRollsBarHeight = 14 | Show loot cards |
+| lootRollsBarShine | Highlight along the top of the bar | checkbox | TWICHUI_lootRollsBarShine = false | Show loot cards |
+| lootRollsBarShift | Change color as time runs out | checkbox | TWICHUI_lootRollsBarShift = true | Show loot cards |
+| lootRollsBarColorHigh | Bar color | swatch | TWICHUI_lootRollsBarColorHigh = ff91ad78 | Show loot cards |
+| lootRollsBarColorMid | Half-gone color | swatch | TWICHUI_lootRollsBarColorMid = ffd0aa60 | Show loot cards |
+| lootRollsBarColorLow | Nearly-out color | swatch | TWICHUI_lootRollsBarColorLow = ffd18450 | Show loot cards |
+| lootRollsBarColorExpired | Ran-out color | swatch | TWICHUI_lootRollsBarColorExpired = ffba5d55 | Show loot cards |
+| lootRollsBarColorRule | Rule countdown color | swatch | TWICHUI_lootRollsBarColorRule = ff91ad78 | Show loot cards |
+| lootRollsBarTrack | Track color | swatch | TWICHUI_lootRollsBarTrack = ff211a16 | Show loot cards |
+| lootRolls:loot-card-settings | Loot card settings | button | — | — |
+
+## Loot rules (`lootRules`)
+
+Independent rules for roll choices and Expanded or Collapsed card display.
+
+Navigation: Loot Rolls; economy. Contains a hosted editor. Pattern: collection. Presentation: Choose when rules apply, roll choices, and card display.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| lootRules:automatic-rolling | Automatic rolling | header | — | — |
+| lootRollsAuto | Roll automatically using my rules | checkbox | TWICHUI_lootRollsAuto = false | — |
+| lootRollsPaused | Pause automatic rolling | checkbox | TWICHUI_lootRollsPaused = false | Roll automatically using my rules |
+| lootRollsAutoNeed | Allow rules to choose Need | checkbox | TWICHUI_lootRollsAutoNeed = false | Roll automatically using my rules |
+| lootRollsAutoUpgrade | Allow rules that ask about upgrades | checkbox | TWICHUI_lootRollsAutoUpgrade = false | Roll automatically using my rules |
+
 ## Vendor restocking (`restock`)
 
 Keep chosen items, such as reagents and ammunition, at a set number in your bags, bought from merchants that sell them.
 
-Navigation: sidebar; economy. Presentation: Choose what to keep stocked at merchants.
+Navigation: sidebar; economy. Pattern: compact. Presentation: Choose what to keep stocked at merchants.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1213,7 +1295,7 @@ Navigation: sidebar; economy. Presentation: Choose what to keep stocked at merch
 
 The items vendor restocking keeps in your bags, how many of each, and suggestions for your class's reagents.
 
-Navigation: Vendor restocking; economy. Contains a hosted editor. Presentation: Set a target quantity for each item you keep stocked.
+Navigation: Vendor restocking; economy. Contains a hosted editor. Pattern: collection. Presentation: Set a target quantity for each item you keep stocked.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -1221,7 +1303,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Choose which items are marked as junk using your own rules.
 
-Navigation: sidebar; economy. Presentation: Choose which Vendor recommendations may be marked as junk, using rules you build.
+Navigation: sidebar; economy. Contains a hosted editor. Pattern: collection. Presentation: Choose which Vendor recommendations may be marked as junk, using rules you build.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1240,7 +1322,7 @@ Navigation: sidebar; economy. Presentation: Choose which Vendor recommendations 
 
 Experimental professions, crafting plans, shopping and market research. Enable it when you want to try it.
 
-Navigation: sidebar; economy. Contains a hosted editor. Presentation: Experimental crafting, shopping and market research. Enable it when you want to try it.
+Navigation: sidebar; economy. Contains a hosted editor. Pattern: major. Presentation: Experimental crafting, shopping and market research. Enable it when you want to try it.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1248,9 +1330,10 @@ Navigation: sidebar; economy. Contains a hosted editor. Presentation: Experiment
 | workshopEnabled | Workshop — Experimental | checkbox | TWICHUI_workshopEnabled = false | — |
 | workshopLoadOnLogin | Load Workshop when I log in | checkbox | TWICHUI_workshopLoadOnLogin = false | — |
 | workshop:workshop-options | Workshop options | button | — | — |
+| workshop:workshop-window | Workshop window | button | — | — |
+| workshop:price-preferences | Price preferences | header | — | — |
 | workshopDetailedPrices | Detailed price display | checkbox | TWICHUI_workshopDetailedPrices = false | — |
 | workshopAdvisorGain | Advisor minimum gain | dropdown | TWICHUI_workshopAdvisorGain = 0 | — |
-| workshop:workshop-window | Workshop window | button | — | — |
 | workshop:auction-house | Auction House | header | — | — |
 | auctionDebug | Use TwichUI Auction House (Experimental) | checkbox | TWICHUI_auctionDebug = false | — |
 | workshopAuctionAdvisorOnly | Start Sell with advisor recommendations only | checkbox | TWICHUI_workshopAuctionAdvisorOnly = false | — |
@@ -1288,7 +1371,7 @@ Navigation: sidebar; economy. Contains a hosted editor. Presentation: Experiment
 
 Rules that pick out items to mail to a character you name, or deposit in your bank or a guild bank tab. Nothing moves until you review it and press the action yourself.
 
-Navigation: sidebar; economy. Contains a hosted editor. Presentation: Choose where your items belong, then review the moves.
+Navigation: sidebar; economy. Contains a hosted editor. Pattern: major. Presentation: Choose where your items belong, then review the moves.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1299,7 +1382,7 @@ Navigation: sidebar; economy. Contains a hosted editor. Presentation: Choose whe
 
 A Sell from Bags tab for listing items from your bags, one at a time, and a mailbox gold summary.
 
-Navigation: sidebar; economy. Presentation: Keep selling and collecting mail close at hand.
+Navigation: sidebar; economy. Pattern: compact. Presentation: Keep selling and collecting mail close at hand.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1317,7 +1400,7 @@ Navigation: sidebar; economy. Presentation: Keep selling and collecting mail clo
 
 Quiet upgrade hints in item tooltips and bags. A rough guide from item stats, not a simulation.
 
-Navigation: sidebar; qol. Presentation: Choose where you see estimated gear upgrades.
+Navigation: sidebar; qol. Pattern: compact. Presentation: Choose where you see estimated gear upgrades.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1339,7 +1422,7 @@ Navigation: sidebar; qol. Presentation: Choose where you see estimated gear upgr
 
 How each of your talent trees values stats. Optional: change them only to follow a guide.
 
-Navigation: Gear comparison; qol. Contains a hosted editor. Presentation: Choose a talent tree for your class, then a priority or numeric weights.
+Navigation: Gear comparison; qol. Contains a hosted editor. Pattern: collection. Presentation: Choose a talent tree for your class, then a priority or numeric weights.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -1347,7 +1430,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Small, quiet cards for arriving somewhere new, new training at a level-up, and friends logging in.
 
-Navigation: sidebar; qol. Presentation: Choose the moments you want to hear about.
+Navigation: sidebar; qol. Pattern: compact. Presentation: Choose the moments you want to hear about.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1384,7 +1467,7 @@ Navigation: sidebar; qol. Presentation: Choose the moments you want to hear abou
 
 How the notification cards look. Nothing here changes when a card appears, what it says, where it sits or its sound.
 
-Navigation: Notifications; qol. Presentation: Preview a card, then make it your own.
+Navigation: Notifications; qol. Pattern: visual. Presentation: Preview a card, then make it your own.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1422,7 +1505,7 @@ Navigation: Notifications; qol. Presentation: Preview a card, then make it your 
 
 
 
-Navigation: sidebar; qol. Contains a hosted editor. Presentation: Your reminders, your way.
+Navigation: sidebar; qol. Contains a hosted editor. Pattern: major. Presentation: Your reminders, your way.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1433,7 +1516,7 @@ Navigation: sidebar; qol. Contains a hosted editor. Presentation: Your reminders
 
 Ammunition you register yourself, such as an item a server added, as arrows or bullets, for reminders about ammunition.
 
-Navigation: Reminders; qol. Contains a hosted editor. Presentation: Teach reminders which ammunition your character can use.
+Navigation: Reminders; qol. Contains a hosted editor. Pattern: collection. Presentation: Teach reminders which ammunition your character can use.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -1441,7 +1524,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Small opt-in conveniences. Each is off until you turn it on, and each does only the one thing it says.
 
-Navigation: sidebar; qol. Presentation: Small conveniences. Choose what works for you.
+Navigation: sidebar; qol. Pattern: compact. Presentation: Small conveniences. Choose what works for you.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1485,7 +1568,7 @@ Navigation: sidebar; qol. Presentation: Small conveniences. Choose what works fo
 
 Keys and a bar for marking your target and the ground. Each is off until you turn it on.
 
-Navigation: sidebar; qol. Presentation: Mark targets and places with your own shortcuts.
+Navigation: sidebar; qol. Pattern: compact. Presentation: Mark targets and places with your own shortcuts.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1501,7 +1584,7 @@ Navigation: sidebar; qol. Presentation: Mark targets and places with your own sh
 
 A key that marks your target with the next marker, in an order you choose.
 
-Navigation: Markers; qol. Contains a hosted editor. Presentation: Choose your target sequence and keys.
+Navigation: Markers; qol. Contains a hosted editor. Pattern: collection. Presentation: Choose your target sequence and keys.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1519,7 +1602,7 @@ Navigation: Markers; qol. Contains a hosted editor. Presentation: Choose your ta
 
 A key that places the next world marker at your mouse pointer, in an order you choose.
 
-Navigation: Markers; qol. Contains a hosted editor. Presentation: Choose your world marker sequence and keys.
+Navigation: Markers; qol. Contains a hosted editor. Pattern: collection. Presentation: Choose your world marker sequence and keys.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1535,7 +1618,7 @@ Navigation: Markers; qol. Contains a hosted editor. Presentation: Choose your wo
 
 Hold a key to show a bar of target markers for your target, and click one to mark it.
 
-Navigation: Markers; qol. Contains a hosted editor. Presentation: Put your markers within easy reach.
+Navigation: Markers; qol. Contains a hosted editor. Pattern: visual. Presentation: Put your markers within easy reach.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1572,7 +1655,7 @@ Navigation: Markers; qol. Contains a hosted editor. Presentation: Put your marke
 
 Hide unwanted messages, such as gold-selling spam, in the public channels you choose.
 
-Navigation: sidebar; qol. Presentation: Keep the conversations you want to read.
+Navigation: sidebar; qol. Pattern: compact. Presentation: Keep the conversations you want to read.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1597,7 +1680,7 @@ Navigation: sidebar; qol. Presentation: Keep the conversations you want to read.
 
 Which channels are cleaned, and which built-in filters each one uses.
 
-Navigation: Chat cleaning; qol. Contains a hosted editor. Presentation: Choose which channels your filters cover.
+Navigation: Chat cleaning; qol. Contains a hosted editor. Pattern: collection. Presentation: Choose which channels your filters cover.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -1605,7 +1688,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Your own words or patterns to hide, each with the channels it applies to.
 
-Navigation: Chat cleaning; qol. Contains a hosted editor. Presentation: Build filters and try them before using them.
+Navigation: Chat cleaning; qol. Contains a hosted editor. Pattern: collection. Presentation: Build filters and try them before using them.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -1613,7 +1696,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Messages TwichUI hides while this view is open, and a place to try a message against your rules.
 
-Navigation: Chat cleaning; qol. Contains a hosted editor. Presentation: See what was filtered and test a message.
+Navigation: Chat cleaning; qol. Contains a hosted editor. Pattern: collection. Presentation: See what was filtered and test a message.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -1621,7 +1704,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Two buttons you click to eat or drink the best food or drink in your bags. TwichUI never uses anything for you.
 
-Navigation: sidebar; qol. Presentation: Keep food and water ready to use.
+Navigation: sidebar; qol. Pattern: compact. Presentation: Keep food and water ready to use.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1629,9 +1712,11 @@ Navigation: sidebar; qol. Presentation: Keep food and water ready to use.
 | foodDrink | Show Food and Drink buttons | checkbox | TWICHUI_foodDrink = false | — |
 | foodDrinkFood | Show the Food button | checkbox | TWICHUI_foodDrinkFood = true | Show Food and Drink buttons |
 | foodDrinkDrink | Show the Drink button | checkbox | TWICHUI_foodDrinkDrink = true | Show Food and Drink buttons |
+| food:food-selection | Food selection | header | — | — |
 | foodDrinkUseBuffFood | Use buff food | checkbox | TWICHUI_foodDrinkUseBuffFood = false | Show Food and Drink buttons |
 | foodDrinkPreferConjured | Prefer Mage-conjured food and water | checkbox | TWICHUI_foodDrinkPreferConjured = false | Show Food and Drink buttons |
 | qolMageConjureFoodDrink | Show conjure food/water when no consumables in bags | checkbox | TWICHUI_qolMageConjureFoodDrink = false | Show Food and Drink buttons |
+| food:placement | Placement | header | — | — |
 | foodDrinkUnlock | Use EllesmereUI Unlock Mode | checkbox | TWICHUI_foodDrinkUnlock = false | Show Food and Drink buttons |
 | food:position | Position | button | — | Show Food and Drink buttons |
 | food:appearance | Appearance | header | — | — |
@@ -1654,7 +1739,7 @@ Navigation: sidebar; qol. Presentation: Keep food and water ready to use.
 
 A bar for camping: your campfire kit, the camp objects your professions make, and the Cozy Sleeping Bag. You click; nothing is placed for you.
 
-Navigation: sidebar; qol. Presentation: Your camp essentials in one place.
+Navigation: sidebar; qol. Pattern: compact. Presentation: Your camp essentials in one place.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1760,7 +1845,7 @@ Navigation: sidebar; qol. Presentation: Your camp essentials in one place.
 
 A progress bar while you lie in the Cozy Sleeping Bag: three minutes, a notch at each minute you earn another 1% experience, and a timer.
 
-Navigation: Camping bar; qol. Presentation: Watch your Sleeping Bag rest progress.
+Navigation: Camping bar; qol. Pattern: visual. Presentation: Watch your Sleeping Bag rest progress.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1806,7 +1891,7 @@ Navigation: Camping bar; qol. Presentation: Watch your Sleeping Bag rest progres
 
 A sound when an aura you listed lands on you, grows or fades. Off until you turn it on.
 
-Navigation: sidebar; qol. Presentation: Choose sounds for the auras you want to notice.
+Navigation: sidebar; qol. Pattern: compact. Presentation: Choose sounds for the auras you want to notice.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1834,7 +1919,7 @@ Navigation: sidebar; qol. Presentation: Choose sounds for the auras you want to 
 
 The auras you listed, by spell ID, with the category that picks each one's sound.
 
-Navigation: Hazard alerts; qol. Contains a hosted editor. Presentation: Choose an aura, an event and an alert sound.
+Navigation: Hazard alerts; qol. Contains a hosted editor. Pattern: compact. Presentation: Choose an aura, an event and an alert sound.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -1842,7 +1927,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 A small guide to the hidden quest chain behind the Cozy Sleeping Bag, following your own quest history.
 
-Navigation: sidebar; qol. Presentation: Follow your progress toward the Cozy Sleeping Bag.
+Navigation: sidebar; qol. Pattern: compact. Presentation: Follow your progress toward the Cozy Sleeping Bag.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1868,7 +1953,7 @@ Navigation: sidebar; qol. Presentation: Follow your progress toward the Cozy Sle
 
 Make the shared theme your own. Individual feature appearance choices remain in their own editors.
 
-Navigation: sidebar; appearance. Contains a hosted editor. Presentation: Customize the shared Quiet Forged theme for this profile.
+Navigation: sidebar; appearance. Contains a hosted editor. Pattern: management. Presentation: Customize the shared Quiet Forged theme for this profile.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1893,7 +1978,7 @@ Navigation: sidebar; appearance. Contains a hosted editor. Presentation: Customi
 
 The EllesmereUI look for supported addons, and TwichUI's own look for the RestedXP guide window (in its own section). The rest of TwichUI works without them.
 
-Navigation: sidebar; appearance. Presentation: Make supported addons feel at home with TwichUI.
+Navigation: sidebar; appearance. Pattern: compact. Presentation: Make supported addons feel at home with TwichUI.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1911,17 +1996,22 @@ Navigation: sidebar; appearance. Presentation: Make supported addons feel at hom
 
 ## Configuration sharing (`sharing`)
 
-Share the settings of the addons you choose with friends, keep backups, and look through saved data. The work itself happens in its own windows.
+Choose what to send, review incoming setups and keep local backups.
 
-Navigation: sidebar; profiles. Presentation: Share selected configurations and review incoming changes.
+Navigation: sidebar; profiles. Contains a hosted editor. Pattern: management. Presentation: Share selected configurations and review incoming changes.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
 | sharing:addon-configurations | Addon configurations | header | — | — |
 | setupSharing | Configuration sharing | checkbox | TWICHUI_setupSharing = true | — |
 | acceptSetups | Let friends send me addon configurations | checkbox | TWICHUI_acceptSetups = true | Configuration sharing |
-| sharing:configuration-sharing | Configuration sharing | button | — | Configuration sharing |
 | sharing:sending-options | Sending options | header | — | — |
+| sharing:configuration-sharing | Configuration sharing | button | — | Configuration sharing |
+| sharing:received-setups | Received setups | button | — | Configuration sharing |
+| sharing:outgoing-setup-or-layout | Outgoing setup or layout | status | — | — |
+| sharing:local-backups | Local backups | header | — | — |
+| sharing:backups-and-recovery | Backups and recovery | button | — | — |
+| sharing:transport-and-compatibility | Transport and compatibility | header | — | — |
 | shareTransport | Send configurations by | dropdown | TWICHUI_shareTransport = DIRECT | — |
 | groupCheck | Version and group check | checkbox | TWICHUI_groupCheck = true | — |
 | sharing:inspect-saved-data | Inspect saved data | header | — | — |
@@ -1932,7 +2022,7 @@ Navigation: sidebar; profiles. Presentation: Share selected configurations and r
 
 Saved sets of TwichUI's options. Each character uses one; characters using the same profile share it.
 
-Navigation: sidebar; profiles. Contains a hosted editor. Presentation: Choose the settings this character uses.
+Navigation: sidebar; profiles. Contains a hosted editor. Pattern: management. Presentation: Choose the settings this character uses.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1953,7 +2043,7 @@ Navigation: sidebar; profiles. Contains a hosted editor. Presentation: Choose th
 
 How TwichUI and its optional addons look right now, support information to copy when something does not work, and optional temporary tracing. Nothing is sent anywhere.
 
-Navigation: sidebar; system. Presentation: Check status, then open the tools you need.
+Navigation: sidebar; system. Pattern: management. Presentation: Check status, then open the tools you need.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
