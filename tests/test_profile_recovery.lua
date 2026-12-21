@@ -333,6 +333,8 @@ do
     end)
     local P = c.TwichUI.Persist
     assert(P.IsHeld("TwichUIDB") and P.Report().main.outcome == "failed" and not PF.Available())
+    assert(table.concat(PF.DiagnosticLines(false),"\n"):find("Failed migration step: 2",1,true),
+        "migration diagnosis identifies the failing step without exposing settings")
     assert(not PF.RestoreSnapshot(1, "A recovered profile"))
     c.TwichUIDB.ui = {foodDrink = {size = 7}, futureFeature = {runtimeOnly = true}}
     local saved = Logout(c)
@@ -376,6 +378,10 @@ do
 end
 do
     local c=Boot(before,"Sample",nil,"Player-1-1001")
+    local PF=c.TwichUI.Profiles
+    assert(table.concat(PF.DiagnosticLines(false),"\n"):find("realm=pending",1,true))
+    assert(table.concat(PF.DiagnosticLines(true),"\n"):find("Client character: Sample; realm: unknown",1,true),
+        "opt-in identity diagnostics remain useful before a character key resolves")
     local live=Copy(c.TwichUIDB.ui)
     c.TwichUI:On("PLAYER_LOGOUT",function() c.TwichUIDB.ui.foodDrink.size=1000 end)
     local saved=Logout(c)

@@ -590,17 +590,10 @@ function P.LoadMain()
     P.EnsureRoot("TwichUIShareDB")
     local db = P.EnsureRoot("TwichUIDB")
 
-    -- A queued restore must never replace a newer, unsupported installation
-    -- before the normal schema hold has had a chance to protect it.
-    if ValidSchemaNumber(db.schema) and db.schema>P.SCHEMA then
-        main.stored,main.outcome=db.schema,"future"
-        local standIn={};P.Normalize(standIn);standIn.schema=P.SCHEMA
-        P.Hold("TwichUIDB",db,standIn);P.Repair("future-schema")
-        return
-    end
-
     -- A backup's TwichUI settings (or their Undo) queued last session go in first, so the upgrade and checks
     -- below run on them exactly as on any saved file (setup/Restore.lua).
+    -- ApplyOwnAtLoad already refuses newer current settings before any writes;
+    -- let it consume/refuse the queued job and retain its player notification.
     if R.Restore and R.Restore.ApplyOwnAtLoad then
         local okRestore, err = pcall(R.Restore.ApplyOwnAtLoad, db)
         if not okRestore and R.Diag then R.Diag.Error("backup restore", tostring(err)) end

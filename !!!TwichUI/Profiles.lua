@@ -826,6 +826,11 @@ function PF.DiagnosticLines(reveal)
     lines[#lines+1]="Addon version: "..SafeLabel(version).."; settings schema: "..tostring(P.SCHEMA)
     local report=P.Report().main
     lines[#lines+1]="Load: "..SafeLabel(report.outcome).."; stored schema: "..SafeLabel(report.stored)
+    if report.failedStep then lines[#lines+1]="Failed migration step: "..SafeLabel(report.failedStep) end
+    local player,realm,guid=Identity()
+    lines[#lines+1]="Client identity: name="..(player and "available" or "pending")
+        .."; realm="..(realm and "available" or "pending").."; GUID="..(guid and "available" or "pending")
+    if reveal then lines[#lines+1]="Client character: "..SafeLabel(player).."; realm: "..SafeLabel(realm) end
     local raw=type(TwichUIDB)=="table" and TwichUIDB or {}
     local recovery=type(raw.profileRecovery)=="table" and raw.profileRecovery or {}
     lines[#lines+1]="Recovery schema: "..SafeLabel(recovery.version or "not initialized")
