@@ -46,7 +46,11 @@ The evidence review may find a recoverable original profile, a changed character
 
 The currently released `/tui diagnostics` command opens the existing support/diagnostics window, where its Saved data section reports profile and persistence counts. A collection of closed-game files is the first priority. A new `/tui profile diagnose` or recovery command belongs to the hotfix under development and should only be used once that build has been installed and its instructions verified. Diagnostics and any recovery preview should identify the target assignment without changing saved settings. Recovery must preserve existing profiles and use an explicit, approved association or a new uniquely named recovered copy if a stored record needs restoration.
 
-### Candidate diagnostic and recovery commands
+### Player recovery experience
+
+The addon first checks existing verified GUID bindings and exact GUID ownership in the supported Workshop character store. A unique, valid assignment restores automatically; ambiguous or contradictory records never choose a default by guesswork. When a choice is necessary, Profiles opens once after entering the world and leaving combat. The player selects a saved profile and clicks **Use this profile**; safety-copy, identity and apply checks remain centralized. **Try again** retries reliable automatic matching, and **Later** closes the view without repeated prompts. Normal reset/delete/create controls are hidden during recovery. Recovery failures are explained inline. No recovery command is required for normal player use.
+
+### Optional support/developer diagnostic and recovery commands
 
 These commands describe the hotfix implementation. They require the hotfix to be installed after the original files have been preserved. Recovery of an affected player's original configuration also requires the owner's approval of the identified profile, character and proposed operation.
 

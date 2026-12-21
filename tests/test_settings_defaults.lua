@@ -99,12 +99,17 @@ assert(not proxies.TWICHUI_showAdvanced, "there is no 'Show advanced options' se
 local IMAGE_ONLY = { ["Background tiling"] = true, ["Background tile size"] = true, ["Background inset"] = true,
   -- only while a card (not the shared look) is being edited in the notification appearance page
   ["Give this card its own look"] = true, ["Reset this card"] = true }
+local RECOVERY_ONLY = { ["Restore selected profile"] = true, ["Find my profile automatically"] = true, ["Decide later"] = true }
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls
 for _, i in ipairs(initializers) do
   local name = i:GetName()
   -- (a status line of the troubleshooting page is shown or folded away by whether its addon is there: test_status.lua)
-  if name and i.kind ~= "header" and i.kind ~= "status" then assert(IMAGE_ONLY[name] or i:Shown(), name .. " is drawn") end
+  if RECOVERY_ONLY[name] then
+    assert(not i:Shown(), name .. " is hidden when the profile is available")
+  elseif name and i.kind ~= "header" and i.kind ~= "status" then
+    assert(IMAGE_ONLY[name] or i:Shown(), name .. " is drawn")
+  end
 end
 R.TargetArt.Set("style", "modern")
 for _, name in ipairs({"Upgrade hints in item tooltips", "Mark upgrades in my bags", "Weigh gear for", "Stat weights",

@@ -530,4 +530,132 @@ do
         "a reused name cannot inherit aliases owned by another verified GUID")
 end
 
+-- The existing Workshop GUID record, unlike the bare name or a surname,
+-- proves ownership of an old profile association even when two aliases conflict.
+local function WorkshopRecoveryFixture()
+    local fixture=Copy(reassigned)
+    local db=fixture.TwichUIDB
+    db.profileKeys.Fresh="Default"
+    db.profileKeys["Fresh - Internal Server"]="Bare-name custom"
+    db.workshop={v=1,chars={["Fresh - Internal Server"]={guid="Player-1-1003",queue={}}}}
+    return fixture
+end
+
+do
+    local fixture=WorkshopRecoveryFixture()
+    local c,PF=Boot(fixture,"Fresh",nil,"Player-1-1003")
+    assert(PF.Available() and not PF.NeedsRecovery() and PF.Current()=="Bare-name custom",
+        "unique saved Workshop GUID ownership resolves the profile before conflicting realm-free aliases")
+    assert(PF.Character()=="Fresh - Internal Server" and c.TwichUIDB.ui.foodDrink.size==67)
+    assert(Same(c.TwichUIDB.profileKeys,fixture.TwichUIDB.profileKeys),"automatic recovery retains every old association")
+    assert(Same(c.TwichUIDB.workshop,fixture.TwichUIDB.workshop),"the ownership evidence is read-only")
+    PreservedProfiles(fixture.TwichUIDB,c)
+    local V=c.TwichUI.ProfileRecovery
+    assert(V.Binding("Player-1-1003").key=="Fresh - Internal Server")
+    local snapshot=V.Snapshot(V.List()[1].id)
+    assert(snapshot.name=="Default" and snapshot.kind=="login-select","outgoing settings are captured before replacing the live configuration")
+    local saved=Logout(c)
+    -- A verified binding remains sufficient, even if the Workshop record
+    -- is unavailable in a subsequent client session.
+    saved.TwichUIDB.workshop=nil
+    local again,AP=Boot(saved,"Fresh",nil,"Player-1-1003")
+    assert(AP.Current()=="Bare-name custom" and again.TwichUIDB.ui.foodDrink.size==67)
+    PreservedProfiles(saved.TwichUIDB,again)
+end
+
+do
+    local fixture=WorkshopRecoveryFixture()
+    local c,PF,identity=Boot(fixture,"Fresh",nil,nil)
+    assert(PF.NeedsRecovery() and not PF.Available())
+    local events=0
+    PF.OnChange(function(kind) if kind=="select" then events=events+1 end end)
+    identity.guid="Player-1-1003"
+    identity.combat=true
+    local held=Saved(c)
+    local ok,reason=PF.TryAutomaticRecovery()
+    assert(not ok and reason=="combat" and Same(held,Saved(c)),"automatic recovery cannot switch a profile during combat")
+    identity.combat=false
+    assert(PF.TryAutomaticRecovery() and PF.Current()=="Bare-name custom" and events==1,
+        "when the GUID becomes available later the guided retry uses the same safe transaction")
+    assert(not PF.NeedsRecovery())
+    PreservedProfiles(fixture.TwichUIDB,c)
+end
+
+do
+    local fixture=WorkshopRecoveryFixture()
+    fixture.TwichUIDB.workshop.chars["Fresh - Other"]={guid="Player-1-1003"}
+    fixture.TwichUIDB.profileKeys["Fresh - Other"]="Bare-name custom"
+    local c,PF=Boot(fixture,"Fresh",nil,"Player-1-1003")
+    assert(PF.NeedsRecovery() and not PF.Available(),"duplicate GUID proof remains ambiguous even for the same profile")
+    assert(not PF.TryAutomaticRecovery())
+    assert(Same(c.TwichUIDB.profileKeys,fixture.TwichUIDB.profileKeys))
+    assert(Same(c.TwichUIDB.workshop,fixture.TwichUIDB.workshop))
+    PreservedProfiles(fixture.TwichUIDB,c)
+end
+
+do
+    local fixture=WorkshopRecoveryFixture()
+    fixture.TwichUIDB.profileKeys["Fresh - Internal Server"]="Missing profile"
+    local c,PF=Boot(fixture,"Fresh",nil,"Player-1-1003")
+    assert(PF.NeedsRecovery() and not PF.Available(),"missing verified target cannot fall back to defaults")
+    assert(not PF.TryAutomaticRecovery())
+    assert(Same(c.TwichUIDB.profileKeys,fixture.TwichUIDB.profileKeys))
+    PreservedProfiles(fixture.TwichUIDB,c)
+end
+
+do
+    local fixture=WorkshopRecoveryFixture()
+    fixture.TwichUIDB.profileRecovery={version=1,nextID=1,snapshots={},history={},
+        identities={["Player-1-BBBB"]={key="Fresh - Internal Server",profile="Bare-name custom"}}}
+    local c,PF=Boot(fixture,"Fresh",nil,"Player-1-1003")
+    assert(PF.NeedsRecovery() and not PF.Available(),"conflicting verified GUID ownership refuses automatic recovery")
+    assert(not PF.TryAutomaticRecovery())
+    assert(Same(c.TwichUIDB.profileKeys,fixture.TwichUIDB.profileKeys))
+    assert(c.TwichUIDB.profileRecovery.identities["Player-1-BBBB"].key=="Fresh - Internal Server")
+    PreservedProfiles(fixture.TwichUIDB,c)
+end
+
+do
+    local fixture=WorkshopRecoveryFixture()
+    fixture.TwichUIDB.ui.largeFutureSetting=string.rep("x",140000)
+    local c,PF=Boot(fixture,"Fresh",nil,"Player-1-1003")
+    local needed,reason=PF.NeedsRecovery()
+    assert(needed and reason=="limit" and not PF.Available(),"oversized outgoing configuration blocks the automatic transaction")
+    assert(not PF.TryAutomaticRecovery() and Same(c.TwichUIDB.profileKeys,fixture.TwichUIDB.profileKeys))
+    assert(c.TwichUIDB.ui.largeFutureSetting==fixture.TwichUIDB.ui.largeFutureSetting)
+    PreservedProfiles(fixture.TwichUIDB,c)
+end
+
+do
+    local fixture=WorkshopRecoveryFixture()
+    fixture.TwichUIDB.workshop.chars["Fresh - Internal Server"].guid="Player-1-9999"
+    fixture.TwichUIDB.profileKeys.Fresh="Bare-name custom"
+    fixture.TwichUIDB.profileKeys["Fresh - Realm A"]="Bare-name custom"
+    local c,PF=Boot(fixture,"Fresh",nil,"Player-1-1003",true)
+    local notices=0
+    PF.OnChange(function(kind) if kind=="recovery-needed" then notices=notices+1 end end)
+    c.FireEvent("PLAYER_LOGIN")
+    c.FireEvent("PLAYER_ENTERING_WORLD",true,false)
+    assert(notices==1,"guided recovery notification is issued once after automatic proof fails")
+    assert(PF.NeedsRecovery() and not PF.Available(),
+        "matching profile names cannot override another character's exact Workshop GUID")
+    assert(not PF.TryAutomaticRecovery() and Same(c.TwichUIDB.profileKeys,fixture.TwichUIDB.profileKeys))
+end
+
+do
+    local fixture=WorkshopRecoveryFixture()
+    fixture.TwichUIDB.workshop.chars["Fresh - Internal Server"].guid="Player-1-9999"
+    local c,PF=Boot(fixture,"Fresh",nil,"Player-1-1003")
+    assert(PF.NeedsRecovery() and not PF.TryAutomaticRecovery(),"without matching ownership the owner must choose a profile")
+    local events=0
+    PF.OnChange(function(kind) if kind=="reassociate" then events=events+1 end end)
+    assert(PF.RecoverProfile("Bare-name custom") and events==1 and not PF.NeedsRecovery())
+    assert(PF.Current()=="Bare-name custom" and c.TwichUIDB.ui.foodDrink.size==67)
+    for key,profile in pairs(fixture.TwichUIDB.profileKeys) do
+        assert(c.TwichUIDB.profileKeys[key]==profile,"guided recovery retains historical mapping " .. key)
+    end
+    assert(Same(c.TwichUIDB.workshop,fixture.TwichUIDB.workshop))
+    PreservedProfiles(fixture.TwichUIDB,c)
+end
+
 print("PASSED test_profile_recovery")
