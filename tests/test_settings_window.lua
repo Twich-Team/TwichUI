@@ -1077,8 +1077,8 @@ do
   -- Home opens with its three ways in at the top (its feature list is long enough to scroll below them)
   local homeHeight = scroll.child.h
   assert(homeHeight > 0, "Home is drawn: " .. homeHeight)
-  assert(Has(win, "Explore features") and Has(win, "Adjust appearance") and Has(win, "Review changed settings"),
-    "Home opens with its three ways in")
+  assert(Has(win, "Explore features") and Has(win, "Appearance") and Has(win, "Changed settings"),
+    "Settings Center opens with directory, appearance and changed settings")
   local blurb = false
   for _, t in ipairs(Texts(win)) do
     if t:find("Reset this page's settings to their defaults", 1, true) then blurb = true end
@@ -1315,7 +1315,15 @@ do
     end
     return out
   end
-  local function Saved() return table.concat(Snapshot(c.TwichUIDB), "\n") end
+  local function Saved()
+    -- Navigation can update the character's local shortcut history. All feature/profile
+    -- settings and other records must still be unchanged during preview and browsing.
+    local saved = {}
+    for key, value in pairs(c.TwichUIDB) do
+      if key ~= "quickAccess" then saved[key] = value end
+    end
+    return table.concat(Snapshot(saved), "\n")
+  end
   local function Click(b) b:GetScript("OnClick")(b) end
   c.LibStub = nil   -- section 5e leaves a stand-in that isn't callable; pages drawn here call LibStub when it exists
 
@@ -1874,6 +1882,40 @@ do
     end
   end
   local companion = R.SettingsCompanion
+  UI.Open("healerWatch")
+  local hwSample, hwView = companion.Frame(), UI.View("healerWatch")
+  local manualScenario = R.HealerWatcher.Scenario()
+  assert(companion.Hits().bar and companion.Hits().drink, "healer surface exposes semantic component targets")
+  assert(companion.SelectPart("healerWatch.bar"), "the component list selects a real preview part")
+  assert(companion.SelectedPart() == "healerWatch.bar" and hwView.rows.healerWatchBarTexture.frame:IsVisible(), "mana bar selection reveals the existing texture row")
+  UI.Navigate("healerWatch", "healerWatchShowName")
+  assert(companion.SelectedPart() == "healerWatch.name", "direct row reveal selects the corresponding preview part")
+  hwView.rows.healerWatchManaFormat.frame:Fire("OnEnter")
+  assert(companion.HighlightedPart() == "healerWatch.value" and companion.SelectedPart() == "healerWatch.name", "hover highlights the corresponding part without replacing selection")
+  hwView.rows.healerWatchManaFormat.frame:Fire("OnLeave")
+  assert(companion.HighlightedPart() == "healerWatch.name", "leaving a row restores the selected part")
+  assert(companion.SelectPart("healerWatch.drink") and hwView.rows.healerWatchShowDrinking.frame:IsVisible(), "hidden scenario parts remain editable from the list")
+  hwSample.zoom.onPick("actual")
+  hwSample.background.onPick("bright")
+  assert(hwSample.zoom.value == "actual" and hwSample.background.value == "bright", "canvas options update the private sample")
+  hwSample.play:Fire("OnClick")
+  assert(R.SettingsPreviews.Playing() == 1, "the example sequence starts a single preview updater")
+  local sceneFrame = companion.Hits().bar:GetParent():GetParent()
+  for _ = 1, 15 do sceneFrame:Fire("OnUpdate", .1) end
+  assert(hwSample.pick.value == "low", "playback advances to the next provider-owned scenario")
+  hwSample.play:Fire("OnClick")
+  assert(R.SettingsPreviews.Playing() == 0, "pausing removes the updater")
+  hwSample.scrub.slider:SetValue(4)
+  assert(hwSample.pick.value == "drinking" and R.HealerWatcher.Scenario() == manualScenario, "seeking displays a made-up pose without changing the on-screen scenario")
+  c.TwichUIDB.ui.reduceSettingsMotion = true
+  hwSample.play:Fire("OnClick")
+  assert(R.SettingsPreviews.Playing() == 0 and hwSample.scrub.slider:GetValue() == 5, "reduced motion displays the final pose without an updater")
+  c.TwichUIDB.ui.reduceSettingsMotion = false
+  hwSample.play:Fire("OnClick")
+  UI.Navigate("overview")
+  assert(R.SettingsPreviews.Playing() == 0, "leaving the scene stops the timeline")
+  UI.Open("healerWatch")
+  assert(companion.SelectedPart() == "healerWatch.drink" and hwSample.pick.value == manualScenario, "selection persists; sequence does not")
   UI.Open("notifications")
   assert(companion.Active() == "notifications" and companion.Frame():IsShown(), "visual page opens its isolated sample")
   companion.Hits().title:Fire("OnClick")
@@ -1933,9 +1975,9 @@ do
     for _, ch in ipairs(frame.children or {}) do Items(ch, out) end
     return out
   end
-  local function Shown()   -- keys of the rows now in the list, top to bottom
+  local function Shown(shortcuts)   -- keys of visible primary or shortcut rows, top to bottom
     local rows = {}
-    for _, item in ipairs(Items(win, {})) do if item.shown then rows[#rows + 1] = item end end
+    for _, item in ipairs(Items(win, {})) do if item.shown and (shortcuts == nil or (item.shortcut == true) == shortcuts) then rows[#rows + 1] = item end end
     table.sort(rows, function(a, b) return a.navTop < b.navTop end)
     local keys = {}
     for _, item in ipairs(rows) do keys[#keys + 1] = item.page.key end
@@ -1955,29 +1997,44 @@ do
   UI.Close(); Reset()
   R:OpenSettings("overview")
   local keys = Shown()
-  assert(not Has("QUICK ACCESS"), "no history: no section")
+  assert(not Has("Quick access"), "no history: no section")
   assert(c.TwichUIDB.quickAccess == nil, "opening and looking writes nothing")
-  assert(Has("EVERYDAY") and Has("ADVENTURE") and Has("TOOLS"), "the fixed groups are as they were")
-  local fixed = {}   -- Home and the three groups, in order (a page this build does not have is not in the list)
-  for _, key in ipairs({ "overview", "notifications", "reminders", "healerWatch", "qol", "chronicle", "navigation", "fishing", "workshop", "magicInventory", "auction" }) do
-    if K.pages[key] then fixed[#fixed + 1] = key end
+  for _, category in ipairs(K.GROUPS) do
+    if category.key ~= "home" and #K.GroupPages(category.key) > 0 then
+      assert(Has(category.label), "the category is reachable: " .. category.label)
+    end
   end
-  assert(table.concat(keys, ",") == table.concat(fixed, ","), "the fixed list and its order are unchanged: " .. table.concat(keys, ","))
-
-  -- a feature opened once is not yet a habit; opened again later it is offered
-  Click("pins"); assert(Score("pins") == 1, "a click on a row counts")
+  -- Every registered root has one primary row, even when its category is collapsed.
+  local found = {}
+  for _, item in ipairs(Items(win, {})) do
+    if not item.shortcut then
+      assert(not found[item.page.key], "one primary row per feature")
+      found[item.page.key] = true
+    end
+  end
+  for _, page in ipairs(K.SidebarOrder()) do assert(found[page.key], page.key) end
+  local category
+  local function FindCategory(frame)
+    if frame.twichuiTip and frame.twichuiTip.title == "Adventure" and frame.scripts.OnClick then category = frame end
+    for _, ch in ipairs(frame.children or {}) do FindCategory(ch) end
+  end
+  FindCategory(win)
+  assert(category, "Adventure has a category disclosure")
+  UI.Navigate("pins")
+  assert(Index(Shown(false), "pins"), "locating a feature expands its category")
+  category:Fire("OnClick")
+  assert(not Index(Shown(false), "pins"), "category collapses without navigating")
+  assert(UI.Selected() == "pins")
+  category:Fire("OnClick")
+  assert(Index(Shown(false), "pins"), "category expands")
   Click("overview"); now = now + 11 * MIN
-  assert(not Has("QUICK ACCESS"), "one visit offers nothing")
+  assert(not Has("Quick access"), "one visit offers nothing")
   Click("pins")
   assert(Score("pins") > 1.9, "the second visit counts")
-  keys = Shown()
-  assert(Has("QUICK ACCESS"), "the section appears without a reload")
-  local at = Index(keys, "pins")
-  assert(at and at > Index(keys, "auction") and #keys == #fixed + 1, "its shortcut sits below Tools: " .. table.concat(keys, ","))
-  local seen = 0 for _, k in ipairs(keys) do if k == "pins" then seen = seen + 1 end end
-  assert(seen == 1, "shown once, even though it is the page on screen")
+  assert(Has("Quick access"), "the section appears without a reload")
+  assert(Index(Shown(true), "pins"), "its shortcut is drawn separately")
+  assert(Index(Shown(false), "pins"), "the primary row remains in its category")
 
-  -- the heading explains itself the way the other controls do
   local heading
   local function Find(frame)
     if frame.twichuiTip and frame.twichuiTip.title == "Quick access" then heading = frame end
@@ -2013,9 +2070,9 @@ do
   for _, key in ipairs({ "overview", "profiles", "sharing", "troubleshooting" }) do UI.Navigate(key); now = now + 11 * MIN; UI.Navigate("overview"); now = now + 11 * MIN end
   local f = QA.Records()
   assert(f.overview == nil and f.profiles == nil and f.sharing == nil and f.troubleshooting == nil, "utility pages are never counted")
-  -- nor the fixed features
+  -- primary category membership does not prevent a feature from becoming a shortcut.
   UI.Navigate("chronicle"); UI.Navigate("auction")
-  assert(f.chronicle == nil and f.auction == nil, "features already in the list are not tracked")
+  assert(f.chronicle and f.auction, "categorized features are tracked")
 
   -- the window coming back is not a visit; a command naming a page is
   Reset(); now = now + 86400
@@ -2038,26 +2095,25 @@ do
   for _, key in ipairs({ "pins", "food", "hazard" }) do
     for _ = 1, 3 do Click(key); now = now + 11 * MIN; Click("overview"); now = now + 11 * MIN end
   end
-  keys = Shown()
+  keys = Shown(true)
   local order = { Index(keys, "pins"), Index(keys, "food"), Index(keys, "hazard") }
   assert(order[1] and order[1] < order[2] and order[2] < order[3], "the order they became habits: " .. table.concat(keys, ","))
   for _ = 1, 5 do Click("hazard"); now = now + 11 * MIN; Click("overview"); now = now + 11 * MIN end
-  keys = Shown()
+  keys = Shown(true)
   assert(Index(keys, "pins") < Index(keys, "food") and Index(keys, "food") < Index(keys, "hazard"), "using a shortcut does not move it")
   for _, key in ipairs({ "gear", "mage", "cozyBag" }) do
     for _ = 1, 2 do Click(key); now = now + 11 * MIN; Click("overview"); now = now + 11 * MIN end
   end
-  keys = Shown()
+  keys = Shown(true)
   local quick = 0
   for _, k in ipairs(keys) do if k == "pins" or k == "food" or k == "hazard" or k == "gear" or k == "mage" or k == "cozyBag" then quick = quick + 1 end end
   assert(quick == 3, "never more than three shortcuts: " .. table.concat(keys, ","))
 
-  -- a page that is not a shortcut still shows in the list while it is on screen, once
+  -- A page that is not a shortcut remains reachable and its category expands on navigation.
   Click("restedxp")
-  keys = Shown()
-  assert(Index(keys, "restedxp") and Index(keys, "restedxp") == #keys, "the page being shown is the last row")
-  local n = 0 for _, k in ipairs(keys) do if k == "restedxp" then n = n + 1 end end
-  assert(n == 1)
+  keys = Shown(false)
+  assert(Index(keys, "restedxp"), "the active page is visible in its primary category")
+  assert(not Index(Shown(true), "restedxp"), "a single visit is not a shortcut")
 
   -- the page is as the rows above say; everything stays inside the scrolling list, and All features is outside it
   local all
@@ -2077,5 +2133,16 @@ do
   UI.Close(); QA.Now = function() return time() end; Reset()
 end
 
+
+do
+  local active=R.Profiles.Current()
+  assert(not UI.SetReviewPrivacy(true),"review aliases require the developer companion")
+  local prior=R.TestLab; R.TestLab={}
+  assert(UI.SetReviewPrivacy(true))
+  assert(UI.ReviewLabel("profile",active)~=active and UI.ReviewLabel("profile","count"):find("Profile",1,true))
+  assert(UI.ReviewLabel("character","count"):find("Character",1,true))
+  UI.SetReviewPrivacy(false); R.TestLab=prior
+  assert(UI.ReviewLabel("profile",active)==active and R.Profiles.Current()==active,"review aliases never change profile identity")
+end
 
 print("PASSED")

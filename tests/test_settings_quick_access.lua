@@ -201,6 +201,15 @@ c.UnitName = function() return nil end
 assert(QA.Visit("pins") == false and QA.CharKey() == nil, "while the game cannot say who this is, nothing is counted")
 name = "Rich"; c.UnitName = function() return name end
 
+-- A realm-free session may use the profile service's validated character key.
+local oldRealm, oldProfiles = c.GetRealmName, R.Profiles
+c.GetRealmName = function() return nil end
+R.Profiles = { Available = function() return true end, Character = function() return "Rich - Forever" end }
+assert(QA.CharKey() == "Rich - Forever" and QA.Records().pins, "the validated key preserves existing visits")
+R.Profiles.Available = function() return false end
+assert(QA.CharKey() == nil and QA.Records() == nil and not QA.Visit("pins"), "unresolved identity reads and writes nothing")
+c.GetRealmName, R.Profiles = oldRealm, oldProfiles
+
 ---------------------------------------------------------------------------
 -- Saved data: shape, bounds, repair, a newer record, held data, other settings
 ---------------------------------------------------------------------------

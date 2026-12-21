@@ -314,9 +314,13 @@ Lab.Step("disclosures and navigation", function()
         if v and row.kind == "dropdown" and row:Shown() and row:Enabled() then
             UI.Navigate(key, row.id)
             v.control:Click()
-            Lab.Check("interact", "dropdown opens " .. row.id, true, W.MenuShown())
-            W.CloseMenu()
-            Lab.Check("interact", "dropdown closes " .. row.id, false, W.MenuShown())
+            local function MenuOpen()
+                if v.media then return v.control:ReviewDetails().shown end
+                return W.MenuShown()
+            end
+            Lab.Check("interact", "dropdown opens " .. row.id, true, MenuOpen())
+            if v.media then v.control:CloseMenu() else W.CloseMenu() end
+            Lab.Check("interact", "dropdown closes " .. row.id, false, MenuOpen())
             break
         end
     end

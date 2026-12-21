@@ -445,7 +445,7 @@ end
 do
   local page
   for _, p in ipairs(S.pages) do if p.key == "targetArt" then page = p end end
-  Check(page and page.kind == "hosted" and page.group == "addons", "a page under Other addons, with its preview")
+  Check(page and page.kind == "hosted" and page.group == "interface", "a page under Interface, with its preview")
   local labels = {}
   for _, row in ipairs(page.rows) do if row.GetName then labels[row:GetName()] = row end end
   for _, l in ipairs({ "Enable Target Portrait Decorations", "EllesmereUI target frame", "Boss", "World boss", "Rare elite",

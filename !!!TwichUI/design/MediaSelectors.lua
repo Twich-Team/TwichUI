@@ -97,6 +97,11 @@ local function MediaEntries(kind, options)
         local role = roleCategory[options.role] or options.role
         for i = #entries, 1, -1 do if entries[i].category ~= role then table.remove(entries, i) end end
     end
+    if options.allowed then
+        for i = #entries, 1, -1 do
+            if not options.allowed[entries[i].id] then table.remove(entries, i) end
+        end
+    end
     table.sort(entries, function(a, b) return a.name:lower() < b.name:lower() end)
     return entries
 end

@@ -25,6 +25,55 @@ function C.Art(ctx, parent, key, layer, sub)
     return t
 end
 
+-- The editor glyphs have nominal square art inside POT storage. Their source
+-- manifest specifies nearest physical size (ties larger) and a cropped region
+-- for 12/24px variants. The existing SizedAsset policy is for other artwork.
+local editorSizes = { 12, 16, 24, 32 }
+function C.EditorGlyphSpec(id, physicalSize)
+    if type(id) ~= "string" or type(physicalSize) ~= "number" or physicalSize ~= physicalSize or physicalSize <= 0 then return end
+    local nominal = editorSizes[1]
+    for i = 2, #editorSizes do
+        local candidate = editorSizes[i]
+        if math.abs(physicalSize - candidate) <= math.abs(physicalSize - nominal) then nominal = candidate end
+    end
+    local key = "Editor/" .. id .. "_" .. nominal
+    if not D.Asset(key) then return end
+    local inset = (nominal == 12 or nominal == 24) and .125 or 0
+    return key, nominal, inset
+end
+
+function C.PaintEditorGlyph(ctx, texture, parent, id, logicalSize, role)
+    local ppu = D.PixelsPerUnit(parent)
+    local key, nominal, inset = C.EditorGlyphSpec(id, logicalSize * ppu)
+    if not key then
+        texture:SetTexture(nil)
+        texture:SetTexCoord(0, 1, 0, 1)
+        return false
+    end
+    SetArt(ctx, texture, key)
+    texture:SetTexCoord(inset, 1 - inset, inset, 1 - inset)
+    local size = D.SnapLength(logicalSize, ppu)
+    texture:SetSize(size, size)
+    texture:SetVertexColor(ctx:Color(role or "bodyText"))
+    if texture.SetTexelSnappingBias then texture:SetTexelSnappingBias(0) end
+    if texture.SetSnapToPixelGrid then texture:SetSnapToPixelGrid(true) end
+    return true, nominal
+end
+
+-- Consumers keep the ordinary button text, hit target and input state.
+-- Rebinding this region always resets UV coordinates and semantic tint.
+function C.EditorGlyph(ctx, parent, id, logicalSize, role)
+    local texture = parent:CreateTexture(nil, "OVERLAY")
+    local function Paint()
+        return C.PaintEditorGlyph(ctx, texture, parent, id, logicalSize, role)
+    end
+    ctx:Bind(parent, Paint)
+    return texture, function(nextID, nextRole)
+        id, role = nextID, nextRole or role
+        return Paint()
+    end
+end
+
 function C.Text(ctx, parent, role, label, color)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fs:SetJustifyH("LEFT")

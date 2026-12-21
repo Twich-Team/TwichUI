@@ -1,391 +1,310 @@
--- TwichUI Settings: the top of the Home page
--- Three ways in, side by side: Explore features (every feature with its icon and whether it is on, each opening
--- its page), Adjust appearance (the pages that change how things look) and Review changed settings (every setting
--- that now differs from TwichUI's default, each opening its control). Choosing one shows it beneath; it is not a
--- wizard, nothing is turned on from here, and which one is shown is kept for the session only. The rest of Home
--- (Help, General) follows as before.
---
---   Home.Build(parent, width, env) -> hero     env: { Navigate(pageKey, rowId), Relayout() }
---   hero:Layout(y) -> height                   places it y below the top of parent and draws what is shown now
---   hero:Resize(width)                         the window was resized: every piece takes the new width (nothing is rebuilt)
-
+-- Settings Center home and feature directory. The Kit registry remains the
+-- authority for available pages, their categories, descriptors and deep links.
 local R = TwichUI
-local K = R.SettingsKit
-local Wg = R.SettingsWidgets
-local I = R.Interact
-local pal = Wg.pal
+local K, Wg, M, I = R.SettingsKit, R.SettingsWidgets, R.SettingsMaterial, R.Interact
+local Q, C = R.QuietForged, R.DesignComponents
 local Home = {}
 R.SettingsHome = Home
-local M = R.SettingsMaterial
 
-local TILE_H, TILE_GAP = 88, 12
-local GRID_H, GRID_GAP = 76, 12
-local GRID_MIN_COLS, GRID_MAX_COLS, GRID_CELL = 2, 3, 240
-local FEATURED = { "notifications", "reminders", "healerWatch", "qol", "magicInventory", "auction",
-    "chronicle", "navigation", "cozyBag", "food", "hazard", "workshop", "fishing" }
-local featured = {}
-for i, key in ipairs(FEATURED) do featured[key] = i end
+local GAP, ROW_H, CARD_H, CHANGED_SHOWN = 14, 38, 96, 40
+local FEATURED = {notifications=true, reminders=true, healerWatch=true, qol=true,
+    magicInventory=true, auction=true, chronicle=true, adventure=true, navigation=true,
+    fishing=true, workshop=true, skins=true, profiles=true, globalAppearance=true,
+    classBars=true, troubleshooting=true}
 
--- How many feature cells fit side by side in a row this wide.
-local function Columns(width)
-    return math.max(GRID_MIN_COLS, math.min(GRID_MAX_COLS, math.floor((width + GRID_GAP) / (GRID_CELL + GRID_GAP))))
+local function Text(parent, kind)
+    if Q and C then
+        local roles = {heading="sectionTitle", body="body", small="supporting", meta="supporting"}
+        return C.Text(Q.Context(parent), parent, roles[kind] or "body", "", kind == "heading" and "accentText" or nil)
+    end
+    return Wg.Text(parent, kind)
 end
-local LIST_H = 42
-local CHANGED_SHOWN = 50
-
-local VIEWS = {
-    { key = "explore", icon = "explore", title = "Explore features",
-        line = "What each feature does, and whether it is on." },
-    { key = "appearance", icon = "appearance", title = "Adjust appearance",
-        line = "The pages that change how things look." },
-    { key = "changed", icon = "reviewChanges", title = "Review changed settings",
-        line = function(n) return n == 0 and "Everything is at its default." or (n == 1 and "1 setting differs from its default." or (n .. " settings differ from their defaults.")) end },
-}
 
 local function Icon(parent, id, size)
-    -- above the hover wash (ARTWORK sublevel 1), which must tint only the background
     local t = parent:CreateTexture(nil, "ARTWORK", nil, 2)
     t:SetSize(size, size)
-    if R.Icons then R.Icons.Apply(t, id, size) else t:Hide() end
+    if R.Icons and id then R.Icons.Apply(t, id, size) else t:Hide() end
     return t
 end
 
--- A flat, clickable panel with a wash under the pointer (Look's Hover) and, when chosen, a gold bar along its
--- foot and a golden-brown fill, like a tab: the title's color and the bar say it is chosen, not color alone.
-local function Panel(parent, w, h, onClick)
+local function Button(parent, label, width, click)
+    if Q and C then return C.Button(Q.Context(parent), parent, label, width, "secondary", click, 28) end
+    return Wg.Button(parent, label, width, "secondary", click)
+end
+
+local function SetLabel(button, text)
+    if button.SetLabel then button:SetLabel(text) elseif button.text then button.text:SetText(text) else button:SetText(text) end
+end
+
+local function Row(parent, width, height, click, card)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    b:SetSize(w, h)
-    M.PanelFace(b, "card")
-    M.MaterialHover(b)
-    b.fill = R.SettingsCraft.Sheet(b, "selection", { layer = "BACKGROUND", sub = 2, corner = 10 })
-    b.fill:Hide()
-    b.bar = Wg.Solid(b, "ARTWORK", pal.bronzeText, 1)
-    b.bar:SetDrawLayer("ARTWORK", 2)
-    b.bar:SetHeight(2)
-    b.bar:SetPoint("BOTTOMLEFT", 1, 1)
-    b.bar:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.bar:Hide()
-    -- the sound goes with the press, not the release, so it is not heard after the page has changed
-    b:SetScript("OnMouseDown", function() R:PlayMenuSound() end)
-    b:SetScript("OnClick", onClick)
+    b:SetSize(width, height)
+    if Q and C then
+        if card then
+            Q.Panel(b)
+            local ctx=Q.Context(b)
+            for _,edge in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
+                local t=C.Fill(ctx,b,"separator",.9,"ARTWORK");t:ClearAllPoints()
+                if edge=="TOP" or edge=="BOTTOM" then
+                    t:SetHeight(1);t:SetPoint(edge.."LEFT");t:SetPoint(edge.."RIGHT")
+                else
+                    t:SetWidth(1);t:SetPoint("TOP"..edge);t:SetPoint("BOTTOM"..edge)
+                end
+            end
+        end
+        b.selection = Q.Row(b, {variant="navigation"})
+        if not card then
+            local line = C.Fill(Q.Context(b), b, "separator", .25, "ARTWORK")
+            line:ClearAllPoints(); line:SetPoint("BOTTOMLEFT", 3, 0); line:SetPoint("BOTTOMRIGHT", -3, 0); line:SetHeight(1)
+        end
+        b:SetScript("OnClick", function(self) if R.UIFeedback then R.UIFeedback.Play("select") end; click(self) end)
+    else
+        if card then M.PanelFace(b, "card") end
+        M.MaterialHover(b)
+        b:SetScript("OnClick", click)
+    end
     return b
 end
 
-function Home.Build(parent, width, env)
-    local hero = { views = {}, shown = "home", grid = {}, looks = {}, changedRows = {}, env = env, query = "" }
-    local frame = CreateFrame("Frame", nil, parent)
-    frame:SetWidth(width)
-    hero.frame = frame
+local function Card(parent, width, click)
+    local b = Row(parent, width, CARD_H, click, true)
+    b.title = Text(b, "heading"); b.title:SetPoint("TOPLEFT", 14, -10)
+    b.title:SetWordWrap(true)
+    b.line = Text(b, "body"); b.line:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -3); b.line:SetWordWrap(true)
+    b.action = Text(b, "small"); b.action:SetPoint("BOTTOMLEFT", 14, 10)
+    b.icon = Icon(b, nil, 44); b.icon:SetPoint("RIGHT", -14, 0)
+    return b
+end
 
-    -- the three ways in
-    local tileW = math.floor((width - TILE_GAP * 2) / 3)
-    for i, view in ipairs(VIEWS) do
-        local tile = Panel(frame, tileW, TILE_H, function()
-            hero.shown = view.key
-            env.Relayout()
-        end)
-        tile:SetPoint("TOPLEFT", (i - 1) * (tileW + TILE_GAP), 0)
-        tile.icon = Icon(tile, view.icon, 48)
-        tile.icon:SetPoint("LEFT", 8, 0)
-        tile.title = M.ReminderFont(Wg.Text(tile, "body"), 16, true, "serif")
-        tile.title:SetPoint("TOPLEFT", 62, -12)
-        tile.title:SetWidth(tileW - 72)
-        tile.title:SetText(view.title)
-        tile.line = Wg.Text(tile, "small")
-        tile.line:SetPoint("TOPLEFT", tile.title, "BOTTOMLEFT", 0, -4)
-        tile.line:SetWidth(tileW - 72)
-        tile.line:SetWordWrap(true)
-        tile.view = view
-        tile.index = i
-        hero.views[view.key] = tile
-    end
+local function FeatureRow(parent, page, width, env)
+    local cell = Row(parent, width, ROW_H, function() env.Navigate(page.key) end)
+    cell.page = page
+    cell.icon = Icon(cell, page.def.icon, 22); cell.icon:SetPoint("LEFT", 6, 0)
+    cell.name = Text(cell, "body"); cell.name:SetPoint("TOPLEFT", 36, -5); cell.name:SetText(page.nav)
+    cell.name:SetWordWrap(false)
+    cell.status = Text(cell, "small"); cell.status:SetPoint("TOPLEFT", cell.name, "BOTTOMLEFT", 0, -1); cell.status:SetWordWrap(false)
+    cell.arrow = Text(cell, "body"); cell.arrow:SetPoint("RIGHT", -8, 0); cell.arrow:SetSize(16,22);cell.arrow:SetJustifyH("CENTER");cell.arrow:SetText("›")
+    I.Tip(cell, page.name, page.def.overview and page.def.overview.tip or page.def.description)
+    return cell
+end
 
-    hero.heading = Wg.Text(frame, "heading")
-    hero.help = Wg.Text(frame, "small")
-    hero.help:SetWidth(width - 4)
-    hero.help:SetWordWrap(true)
-    hero.find = Wg.EditBox(frame, 220, 28)
-    M.SearchDecoration(hero.find, "Find a feature...")
-    hero.find:SetScript("OnTextChanged", function(self)
-        hero.query = self:GetText():lower():gsub("^%s+", ""):gsub("%s+$", "")
-        env.Relayout()
-    end)
-    hero.find:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
-    hero.all = Panel(frame, width, 64, function()
-        hero.shown = hero.shown == "home" and "explore" or "home"
-        env.Relayout()
-    end)
-    hero.all.icon = Icon(hero.all, "journeyChronicle", 42)
-    hero.all.icon:SetPoint("LEFT", 12, 0)
-    hero.all.title = M.ReminderFont(Wg.Text(hero.all, "body"), 17, true, "serif")
-    hero.all.title:SetPoint("TOPLEFT", 68, -10)
-    hero.all.line = Wg.Text(hero.all, "small")
-    hero.all.line:SetPoint("TOPLEFT", 68, -34)
-    hero.all.arrow = Wg.Text(hero.all, "heading")
-    hero.all.arrow:SetPoint("RIGHT", -16, 0); hero.all.arrow:SetText("›")
+local function Plain(text)
+    return (tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
 
-    -- Explore: every feature in the list, with its status
-    local cols = Columns(width)
-    local cellW = math.floor((width - GRID_GAP * (cols - 1)) / cols)
-    for _, page in ipairs(K.SidebarOrder()) do
-        if page.key ~= "overview" then
-            local cell = Panel(frame, cellW, GRID_H, function() env.Navigate(page.key) end)
-            cell.page = page
-            cell.icon = Icon(cell, page.def.icon, 48)
-            cell.icon:SetPoint("LEFT", 10, 0)
-            local textX = page.def.icon and 68 or 12
-            cell.textX = textX
-            cell.name = M.ReminderFont(Wg.Text(cell, "body"), 16, true, "serif")
-            cell.name:SetPoint("TOPLEFT", textX, -12)
-            cell.name:SetWidth(cellW - textX - 24)
-            cell.name:SetWordWrap(true)
-            cell.name:SetText(page.nav)
-            cell.status = Wg.Text(cell, "small")
-            cell.status:SetPoint("TOPLEFT", cell.name, "BOTTOMLEFT", 0, -3)
-            cell.status:SetWidth(cellW - textX - 8)
-            cell.status:SetWordWrap(false)
-            cell.arrow = Wg.Text(cell, "heading")
-            cell.arrow:SetPoint("RIGHT", -10, 0); cell.arrow:SetText("›")
-            local tip = page.def.overview and page.def.overview.tip or page.def.description
-            I.Tip(cell, page.name, tip)
-            hero.grid[#hero.grid + 1] = cell
+local function Recent()
+    local qa = R.SettingsQuick
+    local best, latest
+    for key, record in pairs(qa and qa.Records() or {}) do
+        local page = K.pages[key]
+        if page and not page.parent and not page.failed and type(record) == "table" and type(record.t) == "number"
+            and (not latest or record.t > latest or (record.t == latest and (page.def.order or 0) < (best.def.order or 0))) then
+            best, latest = page, record.t
         end
     end
-    table.sort(hero.grid, function(a, b)
-        return (featured[a.page.key] or 1000 + a.page.def.order) < (featured[b.page.key] or 1000 + b.page.def.order)
-    end)
+    return best
+end
 
-    -- Appearance: the pages that change how something looks (appearance tabs, skins, artwork)
-    local function Look(page)
-        local root = K.Root(page.key)
-        local row = Panel(frame, width, LIST_H, function() env.Navigate(page.key) end)
-        row.icon = Icon(row, root and root.def.icon, 22)
-        row.icon:SetPoint("LEFT", 10, 0)
-        row.label = Wg.Text(row, "body")
-        row.label:SetPoint("TOPLEFT", 42, -7)
-        row.label:SetWidth(width - 120)
-        row.label:SetWordWrap(false)
-        row.label:SetText(page.parent and (root.name .. "  \226\128\186  " .. K.TabLabel(page)) or page.name)
-        row.desc = Wg.Text(row, "small")
-        row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -3)
-        row.desc:SetWidth(width - 120)
-        row.desc:SetWordWrap(false)
-        row.desc:SetText(page.def.description or "")
-        row.open = Wg.Text(row, "meta")
-        row.open:SetPoint("RIGHT", -12, 0)
-        row.open:SetText("Open")
-        hero.looks[#hero.looks + 1] = row
+function Home.Build(parent, width, env)
+    local hero = {views={}, shown="home", grid={}, groups={}, looks={}, changedRows={}, env=env, query="", changedPage=1}
+    local frame = CreateFrame("Frame", nil, parent); frame:SetWidth(width); hero.frame = frame
+    local function Mode(mode)
+        hero.shown = mode; hero.changedPage = 1; hero.query = ""
+        if hero.find:GetText() ~= "" then hero.find:SetText("") else env.Relayout() end
+    end
+    hero.recent = Card(frame, width, function()
+        if hero.recent.page then env.Navigate(hero.recent.page.key) else Mode("explore") end
+    end)
+    hero.layout = Card(frame, width, function()
+        if R.LayoutsLauncher then K.CloseOptions(); R.LayoutsLauncher.OpenWizard() end
+    end)
+    hero.layout.title:SetText("Interface layout")
+    hero.layout.line:SetText("Set up your interface for this screen.")
+    hero.layout.action:SetText("Open layout setup  ›")
+    if R.Icons then R.Icons.Apply(hero.layout.icon, "appearance", 44); hero.layout.icon:Show() end
+    for i, spec in ipairs({{"explore","Explore features"},{"appearance","Appearance"},{"changed","Changed settings"}}) do
+        local key, title = spec[1], spec[2]
+        local button = Button(frame, title, 140, function() Mode(key) end)
+        button.index = i; hero.views[key] = button
+    end
+    hero.heading = Text(frame, "heading")
+    hero.help = Text(frame, "small"); hero.help:SetWordWrap(true)
+    hero.find = Wg.EditBox(frame, 210, 28)
+    M.SearchDecoration(hero.find, "Find a setting or feature…")
+    if Q then Q.Input(hero.find) end
+    hero.find:SetScript("OnTextChanged", function(self)
+        hero.query = self:GetText():lower():gsub("^%s+", ""):gsub("%s+$", "")
+        hero.changedPage = 1; env.Relayout()
+    end)
+    hero.find:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
+    hero.all = Button(frame, "All features", 170, function() Mode(hero.shown == "home" and "explore" or "home") end)
+    local directory=K.SidebarOrder()
+    for _, group in ipairs(K.GROUPS) do
+        if group.key ~= "home" then
+            local section = {key=group.key, heading=Text(frame, "heading"), rows={}}
+            section.heading:SetText(group.label or group.key)
+            hero.groups[#hero.groups+1] = section
+            for _, page in ipairs(directory) do
+                if page.group == group.key then
+                    local cell = FeatureRow(frame, page, width, env)
+                    hero.grid[#hero.grid+1] = cell; section.rows[#section.rows+1] = cell
+                end
+            end
+        end
     end
     for _, page in ipairs(K.NavOrder()) do
-        if page.nav == "Appearance" or page.key == "skins" or page.key == "targetArt" or page.key == "classPortrait" then Look(page) end
+        if page.group == "appearance" or page.nav == "Appearance" or page.key == "targetArt" or page.key == "classPortrait" then
+            local row = FeatureRow(frame, page, width, env)
+            if page.parent then row.name:SetText(K.Root(page.key).name .. "  ›  " .. K.TabLabel(page)) end
+            row.status:SetText("Edit appearance")
+            hero.looks[#hero.looks+1] = row
+        end
     end
-
-    hero.empty = Wg.Text(frame, "small")
-    hero.empty:SetWidth(width - 4)
-    hero.more = Wg.Text(frame, "meta")
-
-    setmetatable(hero, { __index = Home })
-    return hero
+    hero.empty = Text(frame, "small"); hero.more = Text(frame, "meta")
+    hero.previous = Button(frame, "Previous", 90, function() hero.changedPage = math.max(1, hero.changedPage-1); env.Relayout() end)
+    hero.next = Button(frame, "Next", 90, function() hero.changedPage = hero.changedPage+1; env.Relayout() end)
+    setmetatable(hero, {__index=Home}); return hero
 end
 
--- A row of the changed-settings list (made when first needed, reused after).
-local function ChangedRow(hero, i, width, env)
+local function FitCell(cell, width)
+    cell:SetWidth(width); cell.name:SetWidth(width-60); cell.status:SetWidth(width-60)
+end
+
+local function ChangedRow(hero, i, width)
     local row = hero.changedRows[i]
     if row then return row end
-    row = Panel(hero.frame, width, LIST_H, function(self)
-        if self.item then env.Navigate(self.item.page.key, self.item.row.id) end
+    row = Row(hero.frame, width, ROW_H+6, function(self)
+        if self.item then hero.env.Navigate(self.item.page.key, self.item.row.id) end
     end)
-    row.label = Wg.Text(row, "body")
-    row.label:SetPoint("TOPLEFT", 12, -7)
-    row.label:SetWidth(width - 260)
-    row.label:SetWordWrap(false)
-    row.context = Wg.Text(row, "meta")
-    row.context:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -3)
-    row.context:SetWidth(width - 260)
-    row.context:SetWordWrap(false)
-    row.now = Wg.Text(row, "small")
-    row.now:SetPoint("TOPRIGHT", -12, -7)
-    row.now:SetWidth(230)
-    row.now:SetJustifyH("RIGHT")
-    row.now:SetWordWrap(false)
-    row.default = Wg.Text(row, "meta")
-    row.default:SetPoint("TOPRIGHT", row.now, "BOTTOMRIGHT", 0, -3)
-    row.default:SetWidth(230)
-    row.default:SetJustifyH("RIGHT")
-    row.default:SetWordWrap(false)
-    hero.changedRows[i] = row
-    return row
+    row.label = Text(row, "body"); row.label:SetPoint("TOPLEFT", 8, -5); row.label:SetWordWrap(false)
+    row.context = Text(row, "small"); row.context:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -2); row.context:SetWordWrap(false)
+    row.now = Text(row, "body"); row.now:SetPoint("TOPRIGHT", -8, -5); row.now:SetJustifyH("RIGHT"); row.now:SetWordWrap(false)
+    row.default = Text(row, "small"); row.default:SetPoint("TOPRIGHT", row.now, "BOTTOMRIGHT", 0, -2); row.default:SetJustifyH("RIGHT"); row.default:SetWordWrap(false)
+    hero.changedRows[i] = row; return row
 end
 
--- The window was made wider or narrower: the pieces made already take the new width. Everything here is anchored to
--- the top left of the frame, so only widths (and the tiles' places) change; Layout places the rest, and sizes the
--- cells of the grid to the columns it now has.
 function Home:Resize(width)
-    local frame = self.frame
-    frame:SetWidth(width)
-    local tileW = math.floor((width - TILE_GAP * 2) / 3)
-    for _, tile in pairs(self.views) do
-        tile:SetWidth(tileW)
-        tile:ClearAllPoints()
-        tile:SetPoint("TOPLEFT", (tile.index - 1) * (tileW + TILE_GAP), 0)
-        tile.title:SetWidth(tileW - 72)
-        tile.line:SetWidth(tileW - 72)
-    end
-    self.help:SetWidth(width - 4)
-    self.empty:SetWidth(width - 4)
-    self.all:SetWidth(width)
-    self.find:SetWidth(math.min(220, math.floor(width * .42)))
-    for _, row in ipairs(self.looks) do
-        row:SetWidth(width)
-        row.label:SetWidth(width - 120)
-        row.desc:SetWidth(width - 120)
-    end
-    for _, row in ipairs(self.changedRows) do
-        row:SetWidth(width)
-        row.label:SetWidth(width - 260)
-        row.context:SetWidth(width - 260)
-    end
+    self.frame:SetWidth(width)
 end
-
-local function Plain(text) return (tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
 function Home:Layout(y)
     self.y = y
     local frame, width = self.frame, self.frame:GetWidth()
-    frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", frame:GetParent(), "TOPLEFT", 0, -y)
-    local changed = K.Changed()
-
-    local tileHeight = TILE_H
-    for key, tile in pairs(self.views) do
-        local chosen = key == self.shown
-        tile.fill:SetShown(chosen)
-        tile.bar:SetShown(chosen)
-        Wg.Color(tile.title, pal.text)
-        local line = tile.view.line
-        tile.line:SetText(type(line) == "function" and line(#changed) or line)
-        tileHeight = math.max(tileHeight, 28 + tile.title:GetStringHeight() + tile.line:GetStringHeight())
+    frame:ClearAllPoints(); frame:SetPoint("TOPLEFT", frame:GetParent(), "TOPLEFT", 0, -y)
+    local browsing = self.shown == "home" or self.shown == "explore"
+    local showCards = self.shown == "home" and self.query == ""
+    local h = 0
+    self.recent:SetShown(showCards); self.layout:SetShown(showCards and R.LayoutsLauncher ~= nil)
+    if showCards then
+        local recent = Recent()
+        self.recent.page = recent
+        self.recent.title:SetText("Continue customizing")
+        self.recent.line:SetText(recent and recent.nav or "Choose a feature to customize.")
+        self.recent.action:SetText(recent and "Open editor  ›" or "Explore features  ›")
+        if recent and recent.def.icon and R.Icons then R.Icons.Apply(self.recent.icon, recent.def.icon, 44); self.recent.icon:Show() else self.recent.icon:Hide() end
+        local cardWidth = R.LayoutsLauncher and math.floor((width-GAP)/2) or width
+        for i, card in ipairs({self.recent,self.layout}) do
+            card:SetWidth(cardWidth); card:ClearAllPoints(); card:SetPoint("TOPLEFT", (i-1)*(cardWidth+GAP), 0)
+            card.title:SetWidth(cardWidth-80); card.line:SetWidth(cardWidth-80)
+        end
+        h = CARD_H+GAP
     end
-    for _, tile in pairs(self.views) do tile:SetHeight(tileHeight) end
-    local h = tileHeight + 24
-
-    local heading, help
-    if self.shown == "explore" or self.shown == "home" then
-        heading, help = self.shown == "home" and "Your features" or "All features", ""
-    elseif self.shown == "appearance" then
-        heading, help = "Appearance", "Choose a feature to adjust its look."
-    else
-        local P = R.Profiles
-        local profile = P and P.Current and P.Current()
-        heading = "Changed settings"
-        help = "Compared with defaults" .. (profile and (" in \"" .. profile .. "\"") or "") .. ". Select a setting to edit it."
+    local tabWidth = math.floor((width-12)/3)
+    for key, button in pairs(self.views) do
+        button:SetWidth(tabWidth); button:ClearAllPoints(); button:SetPoint("TOPLEFT", (button.index-1)*(tabWidth+6), -h)
+        if button.SetSelected then button:SetSelected(key==self.shown) end
     end
-    self.heading:SetText(heading)
-    self.heading:ClearAllPoints()
-    self.heading:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -h)
-    self.find:ClearAllPoints()
-    self.find:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -h + 2)
-    self.find:SetShown(self.shown == "home" or self.shown == "explore")
-    h = h + math.max(28, self.heading:GetStringHeight() or 14) + 12
-    self.help:SetText(help)
-    self.help:ClearAllPoints()
-    self.help:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -h)
-    self.help:SetShown(help ~= "")
-    if help ~= "" then h = h + (self.help:GetStringHeight() or 12) + 10 end
+    h = h+42
+    local heading = self.shown=="changed" and "Changed settings" or self.shown=="appearance" and "Adjust appearance" or "Explore features"
+    self.heading:SetText(heading); self.heading:ClearAllPoints(); self.heading:SetPoint("TOPLEFT", 0, -h)
+    self.find:ClearAllPoints(); self.find:SetPoint("TOPRIGHT", 0, -h+2); self.find:SetWidth(math.min(220, math.floor(width*.38)))
+    self.find:SetShown(self.shown~="appearance")
+    h = h+36
+    self.help:SetShown(self.shown=="changed")
+    if self.shown=="changed" then
+        self.help:SetWidth(width); self.help:SetText("Current values compared with their defaults. Select a setting to edit it.")
+        self.help:ClearAllPoints(); self.help:SetPoint("TOPLEFT",0,-h); h=h+self.help:GetStringHeight()+10
+    end
 
-    -- explore grid
-    local cols = Columns(width)
-    local cellW = math.floor((width - GRID_GAP * (cols - 1)) / cols)
-    local count = 0
-    for _, cell in ipairs(self.grid) do
-        local browsing = self.shown == "explore" or self.shown == "home"
-        local match = self.query == "" or (cell.page.name .. " " .. (cell.page.def.keywords or "")):lower():find(self.query, 1, true)
-        local show = browsing and match and (self.shown == "explore" or self.query ~= "" or featured[cell.page.key])
-        cell:SetShown(show)
-        if show then
-            local col, row = count % cols, math.floor(count / cols)
-            count = count + 1
-            cell:SetWidth(cellW)
-            cell.name:SetWidth(cellW - cell.textX - 24)
-            cell.status:SetWidth(cellW - cell.textX - 24)
-            cell:ClearAllPoints()
-            cell:SetPoint("TOPLEFT", frame, "TOPLEFT", col * (cellW + GRID_GAP), -(h + row * (GRID_H + GRID_GAP)))
-            local status = cell.page.def.overview and cell.page.def.overview.status
-            local ok, text = true, nil
-            if status then ok, text = pcall(status) end
-            if not ok or type(text) ~= "string" or text == "" then text = "Open its page" end
-            cell.status:SetText(text)
+    -- Fit complete categories into the shorter column. The single-column
+    -- fallback preserves the same registry order at narrow window widths.
+    local cols = width >= 580 and 2 or 1
+    local colWidth = math.floor((width-(cols-1)*GAP)/cols)
+    local bottoms = {h,h}
+    local shown = 0
+    for _, group in ipairs(self.groups) do
+        local rows = {}
+        for _, cell in ipairs(group.rows) do
+            local match = self.query=="" or (cell.page.name.." "..(cell.page.def.keywords or "")):lower():find(self.query,1,true)
+            local visible = browsing and match and (self.shown=="explore" or self.query~="" or FEATURED[cell.page.key])
+            cell:SetShown(visible and true or false)
+            if visible then rows[#rows+1]=cell end
+        end
+        group.heading:SetShown(#rows>0)
+        if #rows>0 then
+            local col = cols==2 and bottoms[2]<bottoms[1] and 2 or 1
+            local x, top = (col-1)*(colWidth+GAP),bottoms[col]
+            group.heading:ClearAllPoints(); group.heading:SetPoint("TOPLEFT",x,-top)
+            top=top+28
+            for _, cell in ipairs(rows) do
+                FitCell(cell,colWidth); cell:ClearAllPoints(); cell:SetPoint("TOPLEFT",x,-top)
+                local status=cell.page.def.overview and cell.page.def.overview.status
+                local ok,value=true,nil; if status then ok,value=pcall(status) end
+                cell.status:SetText(ok and type(value)=="string" and value or "")
+                top=top+ROW_H; shown=shown+1
+            end
+            bottoms[col]=top+GAP
         end
     end
-    if self.shown == "explore" or self.shown == "home" then
-        local rows = math.ceil(count / cols)
-        if rows > 0 then h = h + rows * (GRID_H + GRID_GAP) - GRID_GAP end
-    end
-    local browsing = self.shown == "home" or self.shown == "explore"
+    h=math.max(bottoms[1],bottoms[2])
     self.all:SetShown(browsing)
     if browsing then
-        self.all:ClearAllPoints(); self.all:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(h + 14))
-        self.all.title:SetText(self.shown == "home" and "All features" or "Back to your features")
-        self.all.line:SetText(self.shown == "home" and "Browse every TwichUI feature" or "Return to Home's featured collection")
-        h = h + 78
+        SetLabel(self.all,self.shown=="home" and "All features" or "Back to Home")
+        self.all:ClearAllPoints();self.all:SetPoint("TOPLEFT",0,-h); h=h+42
+    end
+    for _, row in ipairs(self.looks) do
+        row:SetShown(self.shown=="appearance")
+        if self.shown=="appearance" then FitCell(row,width);row:ClearAllPoints();row:SetPoint("TOPLEFT",0,-h);h=h+ROW_H end
     end
 
-    -- appearance list
-    for i, row in ipairs(self.looks) do
-        local show = self.shown == "appearance"
-        row:SetShown(show)
-        if show then
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -h)
-            h = h + LIST_H + 6
+    local matches = {}
+    if self.shown=="changed" then
+        for _, item in ipairs(K.Changed()) do
+            if self.query=="" or (item.setting.name.." "..item.page.name):lower():find(self.query,1,true) then matches[#matches+1]=item end
         end
+        self.changedPage=math.min(self.changedPage,math.max(1,math.ceil(#matches/CHANGED_SHOWN)))
     end
-    if self.shown == "appearance" then h = h - 6 end
-
-    -- changed settings
-    local showChanged = self.shown == "changed"
-    local n = showChanged and math.min(#changed, CHANGED_SHOWN) or 0
-    for i = 1, n do
-        local item = changed[i]
-        local row = ChangedRow(self, i, width, self.env)
-        row.item = item
-        local s = item.setting
-        row.label:SetText(Plain(s.name))
-        local section = item.row.section and item.row.section:GetName()
-        local root = K.Root(item.page.key)
-        local where = item.page.parent and (root.name .. "  \194\183  " .. K.TabLabel(item.page)) or item.page.name
-        if section and section ~= "" and section:lower() ~= item.page.name:lower() then where = where .. "  \194\183  " .. section end
-        row.context:SetText(where)
-        row.now:SetText("Now: " .. Plain(K.ValueText(s)))
-        row.default:SetText("Default: " .. Plain(K.ValueText(s, s.default)))
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -h)
-        row:Show()
-        h = h + LIST_H + 6
+    local offset=(self.changedPage-1)*CHANGED_SHOWN
+    local n=math.max(0,math.min(#matches-offset,CHANGED_SHOWN))
+    for i=1,n do
+        local item=matches[offset+i]
+        local row=ChangedRow(self,i,width);row.item=item;row:Show()
+        row:SetWidth(width);row:ClearAllPoints();row:SetPoint("TOPLEFT",0,-h)
+        local valueWidth=math.min(240,math.floor(width*.40))
+        row.label:SetWidth(width-valueWidth-26);row.context:SetWidth(width-valueWidth-26)
+        row.now:SetWidth(valueWidth);row.default:SetWidth(valueWidth)
+        row.label:SetText(Plain(item.setting.name))
+        local section=item.row.section and item.row.section:GetName()
+        row.context:SetText(item.page.name .. (section and "  ·  "..section or ""))
+        row.now:SetText("Now: "..Plain(K.ValueText(item.setting)))
+        row.default:SetText("Default: "..Plain(K.ValueText(item.setting,item.setting.default)))
+        h=h+ROW_H+6
     end
-    for i = n + 1, #self.changedRows do self.changedRows[i]:Hide(); self.changedRows[i].item = nil end
-    self.empty:SetShown((showChanged and #changed == 0) or (browsing and count == 0))
-    if browsing and count == 0 then
-        self.empty:SetText("No features found. Try another name.")
-        self.empty:ClearAllPoints(); self.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -h)
-        h = h + 24
+    for i=n+1,#self.changedRows do self.changedRows[i]:Hide(); self.changedRows[i].item=nil end
+    local paged=self.shown=="changed" and #matches>CHANGED_SHOWN
+    self.previous:SetShown(paged);self.next:SetShown(paged);self.more:SetShown(paged)
+    if paged then
+        self.previous:SetEnabled(self.changedPage>1);self.next:SetEnabled(offset+n<#matches)
+        self.previous:ClearAllPoints();self.previous:SetPoint("TOPLEFT",0,-h)
+        self.next:ClearAllPoints();self.next:SetPoint("TOPRIGHT",0,-h)
+        self.more:SetText(("%d–%d of %d"):format(offset+1,offset+n,#matches));self.more:ClearAllPoints();self.more:SetPoint("TOP",0,-h-5)
+        h=h+40
     end
-    if showChanged and #changed == 0 then
-        self.empty:SetText("Every setting is at its default.")
-        self.empty:ClearAllPoints()
-        self.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -h)
-        h = h + (self.empty:GetStringHeight() or 12) + 6
-    elseif n > 0 then
-        h = h - 6
+    local empty=(browsing and shown==0) or (self.shown=="changed" and #matches==0)
+    self.empty:SetShown(empty)
+    if empty then
+        self.empty:SetText(self.shown=="changed" and "No changed settings match." or "No features match your search.")
+        self.empty:SetWidth(width);self.empty:ClearAllPoints();self.empty:SetPoint("TOPLEFT",0,-h);h=h+24
     end
-    self.more:SetShown(showChanged and #changed > n)
-    if showChanged and #changed > n then
-        self.more:SetText(("And %d more. Search finds any of them by name."):format(#changed - n))
-        self.more:ClearAllPoints()
-        self.more:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -(h + 8))
-        h = h + 8 + (self.more:GetStringHeight() or 12)
-    end
-
-    frame:SetHeight(h)
-    return h
+    frame:SetHeight(h);return h
 end

@@ -982,7 +982,21 @@ function PF.PreviewSnapshot(id,raw)
     recoveryPlan={id=recoverySerial,restore=true,snapshot=id,name=name,player=player,realm=realm,guid=guid,
         generation=generation,source=Extract(),target=snapshot,state=P.DeepCopy(state),keys=P.DeepCopy(keys),
         binding=V and V.Binding(guid)}
-    return true,recoverySerial,{profile=name,key=me,operation="restore-as-new"}
+    -- Review exactly the prepared profile that ConfirmRecovery would apply. Return counts
+    -- of differing top-level choices only; snapshot data and account preferences stay private.
+    local incoming, changes = Prepare(snapshot.data), {}
+    for _, group in ipairs(GROUPS) do
+        local current, target = recoveryPlan.source[group], incoming[group]
+        local count = 0
+        for key, value in pairs(current) do
+            if not Equal(value, target[key]) then count = count + 1 end
+        end
+        for key in pairs(target) do
+            if current[key] == nil then count = count + 1 end
+        end
+        changes[group] = count
+    end
+    return true,recoverySerial,{profile=name,key=me,operation="restore-as-new",changes=changes}
 end
 
 local function SafeLabel(value)

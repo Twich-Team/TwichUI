@@ -198,16 +198,20 @@ S.GROUPS = {
             {
                 id = "eui-colorpicker", label = "Color picker",
                 affects = "the color picker the settings window's swatches open",
-                fallback = "The game's own color picker is used.",
+                fallback = "TwichUI's own shared color picker is used when available. The game's picker is also supported.",
                 check = function()
-                    local gate = Gate(EUI)
-                    if gate then return gate end
                     local Wg = R.SettingsWidgets
                     local CP = Wg and Wg.ColorPicker
+                    local state = CP and CP.Status and CP.Status()
+                    local design, quiet = R.DesignComponents, R.QuietForged
+                    if state == "twichui" or (not state and design and design.OpenColorPicker and quiet and quiet.Context) then
+                        return Result("available", "twichui", "TwichUI's shared color picker provides saved favorites and recent colors.")
+                    end
+                    local gate = Gate(EUI)
+                    if gate then return gate end
                     if not (CP and CP.Status) then
                         return Result("not-initialized", "settings-not-loaded", "The settings window is not loaded, so its color picker has not been checked.")
                     end
-                    local state = CP.Status()
                     if state == "ready" then return Result("available", "ready") end
                     if state == "on-demand" then
                         return Result("not-initialized", "loads-on-use", "EllesmereUI loads its picker the first time a color swatch is clicked.")

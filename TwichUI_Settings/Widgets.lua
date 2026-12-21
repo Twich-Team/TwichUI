@@ -432,14 +432,17 @@ end
 Wg.Hex = Hex
 
 function Wg.ParseHex(text)
-    if type(text) ~= "string" then return 1, 1, 1 end
-    local hex = text:match("^%x%x(%x%x%x%x%x%x)$") or text:match("^(%x%x%x%x%x%x)$")
-    if not hex then return 1, 1, 1 end
-    return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+    if type(text) ~= "string" then return 1, 1, 1, 1 end
+    local alpha, hex = text:match("^(%x%x)(%x%x%x%x%x%x)$")
+    hex = hex or text:match("^(%x%x%x%x%x%x)$")
+    if not hex then return 1, 1, 1, 1 end
+    return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255,
+        alpha and tonumber(alpha, 16) / 255 or 1
 end
 
 ---------------------------------------------------------------------------
--- The color picker a swatch opens: EllesmereUI's while it offers one, else the game's.
+-- Settings uses the shared TwichUI picker. The original native picker adapter
+-- is retained for consumers without the shared design components.
 --
 -- EllesmereUI's picker (EllesmereUI:ShowColorPicker(info, anchor), EllesmereUIOptions/EllesmereUI_Widgets_Color.lua)
 -- is defined by EllesmereUI's load-on-demand EllesmereUIOptions addon and its deferred inits, which
@@ -472,6 +475,11 @@ local function Generation()
     return P and P.Generation and P.Generation() or 0
 end
 
+local function SharedPicker()
+    local C, Q = R.DesignComponents, R.QuietForged
+    if C and C.OpenColorPicker and Q and Q.Context then return C, Q end
+end
+
 -- EllesmereUI when its picker can be opened now, else nil.
 local function Ellesmere()
     local e = _G.EllesmereUI
@@ -498,6 +506,7 @@ end
 -- here and loads it on the first swatch click), "load-failed" (that load was tried and left no picker) or
 -- "unsupported" (no EllesmereUI, or one with neither the picker nor a way to load it: the game's picker is used).
 function ColorPicker.Status()
+    if SharedPicker() then return "twichui" end
     if Ellesmere() then return "ready" end
     local e = _G.EllesmereUI
     if loadFailed then return "load-failed" end
@@ -579,6 +588,7 @@ end
 
 -- Whether any color picker (the game's or EllesmereUI's) is up; Esc then belongs to it.
 function ColorPicker.Shown()
+    if edit and edit.popup and edit.popup:IsShown() then return true end
     local f = _G.ColorPickerFrame
     if f and f:IsShown() then return true end
     f = EllesmereFrame()
@@ -590,13 +600,45 @@ end
 -- whether a picker opened (or, the first time EllesmereUI is loaded for it, will open next frame).
 function ColorPicker.Open(owner, hex, onPick)
     ColorPicker.Cancel()   -- an edit still open is cancelled first, so it is never left half-applied
-    local r, g, b = Wg.ParseHex(hex)
+    local r, g, b, alpha = Wg.ParseHex(hex)
     local e = {
         owner = owner, onPick = onPick, generation = Generation(),
         original = type(hex) == "string" and hex or Hex(r, g, b),
     }
     e.last = e.original
     edit = e
+    local C, Q = SharedPicker()
+    if C then
+        local ctx = Q.Context(owner)
+        C.UseAccountColorLibrary(ctx)
+        -- The legacy setting accepts only an opaque RGB edit. Keep any
+        -- pre-existing alpha byte and preview the candidate on its swatch.
+        -- The production setter runs only on Apply, so a profile change
+        -- cannot snapshot or copy a color that has not been confirmed.
+        local original = Hex(r, g, b):sub(3):lower()
+        local prefix = ("%02x"):format(math.floor(alpha * 255 + .5))
+        e.popup = C.OpenColorPicker(ctx, owner, {
+            value = { r, g, b, alpha }, alpha = false,
+            preview = function(red, green, blue)
+                if Live(e) and e.generation == Generation() and owner.SetColorRGB then
+                    owner:SetColorRGB(red, green, blue)
+                end
+            end,
+            commit = function(red, green, blue)
+                if not Live(e) or e.generation ~= Generation() then return end
+                local rgb = Hex(red, green, blue):sub(3):lower()
+                if rgb ~= original then
+                    local selected = prefix .. rgb
+                    if owner.SetValue then owner:SetValue(selected) end
+                    e.onPick(selected)
+                elseif owner.SetColorRGB then owner:SetColorRGB(r, g, b) end
+            end,
+            onClose = function()
+                if Live(e) then e.done = true; edit = nil end
+            end,
+        })
+        return e.popup ~= nil
+    end
     local function Start()
         if OpenEllesmere(e, r, g, b) then return true end
         e.done = false
@@ -618,6 +660,11 @@ end
 function ColorPicker.Cancel()
     local e = edit
     if not e then return end
+    if e.popup then
+        local popup = e.popup
+        if not popup:Cancel() then e.done = true; edit = nil end
+        return
+    end
     local f = e.frame and e.frame()
     if f and f:IsShown() then
         Restore(e)
@@ -657,6 +704,7 @@ function Wg.Swatch(parent, onPick)
         self:SetValue(value)
         local edge = active and pal.control or pal.bronzeLo
         self:SetBackdropBorderColor(edge[1], edge[2], edge[3], active and 0.95 or 0.6)
+        if not active and edit and edit.owner == self then ColorPicker.Cancel() end
     end
     b:SetScript("OnEnter", function(self) if active then self:SetBackdropBorderColor(pal.tealHi[1], pal.tealHi[2], pal.tealHi[3], 1) end end)
     b:SetScript("OnLeave", function(self) self:SetActive(active) end)
@@ -664,6 +712,7 @@ function Wg.Swatch(parent, onPick)
         if not active then return end
         ColorPicker.Open(self, value, onPick)
     end)
+    b:HookScript("OnHide", function(self) if edit and edit.owner == self then ColorPicker.Cancel() end end)
     b:SetMotionScriptsWhileDisabled(true)
     return b
 end

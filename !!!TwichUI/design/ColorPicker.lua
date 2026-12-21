@@ -1,5 +1,5 @@
--- One native, scratch-only color editor per explicit design context. Production settings
--- continue to own their existing picker and profile transaction model until approval.
+-- One native color editor per explicit design context. Callers own their
+-- settings transaction and may opt in to the account-wide color library.
 local R = TwichUI
 local D, C = R.DesignTheme, R.DesignComponents
 
@@ -74,6 +74,62 @@ local MAX_FAVORITES, MAX_RECENT = 24, 8
 local function Library(ctx)
     if not ctx.colorLibrary then ctx.colorLibrary = { favorites = {}, recent = {} } end
     return ctx.colorLibrary
+end
+
+local accountLibrary, accountRoot, accountStored
+local function AccountRoot()
+    if type(TwichUIDB) ~= "table" or (R.Persist and R.Persist.IsHeld and R.Persist.IsHeld("TwichUIDB")) then return end
+    local saved = TwichUIDB.colorLibrary
+    if saved ~= nil and (type(saved) ~= "table" or saved.v ~= 1) then return end
+    return TwichUIDB, saved
+end
+
+local function ReadColors(list, limit)
+    local result = {}
+    if type(list) ~= "table" then return result end
+    for i = 1, limit do
+        local entry = list[i]
+        local color = type(entry) == "table" and entry.color
+        local valid = type(color) == "table"
+        if valid then
+            for channel = 1, 4 do
+                local value = color[channel]
+                if type(value) ~= "number" or value ~= value or value < 0 or value > 1 then valid = false; break end
+            end
+        end
+        if valid then
+            local name = type(entry.name) == "string" and entry.name:sub(1, 24) or nil
+            result[#result + 1] = { color = ExactColor(unpack(color, 1, 4)), name = name }
+        end
+    end
+    return result
+end
+
+-- This is personal picker history, outside the profile groups. Read only
+-- bounded, plain color data and leave unknown or held saves untouched.
+-- Merely opening the picker does not write a SavedVariables record.
+function C.UseAccountColorLibrary(ctx)
+    if ctx.colorPicker then return false end
+    local root, saved = AccountRoot()
+    if not accountLibrary or accountRoot ~= root or accountStored ~= saved then
+        accountRoot, accountStored = root, saved
+        accountLibrary = {
+            favorites = ReadColors(saved and saved.favorites, MAX_FAVORITES),
+            recent = ReadColors(saved and saved.recent, MAX_RECENT),
+        }
+    end
+    ctx.colorLibrary = accountLibrary
+    return true
+end
+
+local function SaveLibrary(library)
+    if library ~= accountLibrary then return end
+    local root, saved = AccountRoot()
+    if not root or root ~= accountRoot or saved ~= accountStored then return end
+    local record = { v = 1, favorites = ReadColors(library.favorites, MAX_FAVORITES),
+        recent = ReadColors(library.recent, MAX_RECENT) }
+    root.colorLibrary = record
+    accountStored = record
 end
 
 local function Find(list, value)
@@ -657,7 +713,7 @@ local function Build(ctx, host)
         if not session or next(invalid) then return false end
         DismissSwatchTooltip()
         local index = Find(library.favorites, session.current)
-        if type(name) == "string" then name = name:match("^%s*(.-)%s*$") end
+        if type(name) == "string" then name = name:match("^%s*(.-)%s*$"):sub(1, 24) else name = nil end
         if name == "" then name = nil end
         if index then
             if name then library.favorites[index].name = name end
@@ -667,6 +723,7 @@ local function Build(ctx, host)
             session.notice = "Favorites full. Remove an entry."; Paint(); return false
         end
         SwitchCollection("Favorites"); session.notice = "Favorite saved. Apply when ready."; Paint()
+        SaveLibrary(library)
         collectionScroll:SetVerticalScroll(math.min(collectionScroll:GetVerticalScrollRange(), math.floor((index - 1) / favoriteColumns) * gridStep))
         return index
     end
@@ -677,7 +734,7 @@ local function Build(ctx, host)
     function popup:RemoveFavorite(index)
         if not session or not library.favorites[index] then return false end
         DismissSwatchTooltip()
-        table.remove(library.favorites, index); SwitchCollection("Favorites"); LayoutGrid(); Paint(); return true
+        table.remove(library.favorites, index); SaveLibrary(library); SwitchCollection("Favorites"); LayoutGrid(); Paint(); return true
     end
     function popup:SelectRecent(index)
         local entry = library.recent[index]; if not session or not entry then return false end
@@ -690,9 +747,11 @@ local function Build(ctx, host)
         session = nil; invalid = {}
         popup:Hide()
         if commit then
-            Recent(library, edit.current); edit.owner:_CommitColor(edit.current)
+            Recent(library, edit.current); SaveLibrary(library)
+            if edit.owner._CommitColor then edit.owner:_CommitColor(edit.current) end
             if edit.commit then edit.commit(unpack(edit.current)) end
         elseif not Equal(edit.current, edit.original) and edit.preview then edit.preview(unpack(edit.original)) end
+        if edit.onClose then edit.onClose(commit) end
         return true
     end
     function popup:AcceptColor()
@@ -721,7 +780,7 @@ local function Build(ctx, host)
         local default = opts.default or color
         local defaultColor = ExactColor(default[1], default[2], default[3], default[4] == nil and color[4] or default[4])
         session = { owner = owner, original = color, current = color, default = defaultColor, alpha = opts.alpha ~= false,
-            preview = opts.preview, commit = opts.commit, anchor = opts.previewAnchor }
+            preview = opts.preview, commit = opts.commit, anchor = opts.previewAnchor, onClose = opts.onClose }
         invalid = {}; hue, saturation, value = ToHSV(color)
         syncing = true; nameInput:SetText(""); syncing = false
         tabs:SetValue(collection); Fit(); Reposition()
@@ -756,6 +815,17 @@ local function Build(ctx, host)
     return popup
 end
 
+-- The same popup can be opened from an existing swatch without constructing
+-- a second trigger or renderer. The caller owns preview, commit and cancel.
+function C.OpenColorPicker(ctx, owner, options, value)
+    options = options or {}
+    local host = owner:GetParent() or owner
+    while host:GetParent() and host:GetParent() ~= UIParent do host = host:GetParent() end
+    if not ctx.colorPicker then ctx.colorPicker = Build(ctx, host) end
+    local color = ExactColor(unpack(value or options.value or { 1, 1, 1, 1 }))
+    return ctx.colorPicker:Begin(owner, options, color)
+end
+
 -- The trigger owns only its committed value. All popup motion and edits are scratch-local;
 -- callers receive live preview separately from their explicit Apply transaction.
 function C.ColorPicker(ctx, parent, width, options)
@@ -777,15 +847,13 @@ function C.ColorPicker(ctx, parent, width, options)
         self:_CommitColor(ExactColor(r, g, b, a == nil and value[4] or a))
     end
     function trigger:Open()
-        local host = parent
-        while host:GetParent() and host:GetParent() ~= UIParent do host = host:GetParent() end
-        if not ctx.colorPicker then ctx.colorPicker = Build(ctx, host) end
-        return ctx.colorPicker:Begin(self, options, value)
+        return C.OpenColorPicker(ctx, self, options, value)
     end
     function trigger:Picker() return ctx.colorPicker end
     function trigger:ResetReview()
         if ctx.colorPicker then ctx.colorPicker:Cancel(); ctx.colorPicker:ClearReviewLayout() end
-        local library = Library(ctx); library.favorites, library.recent = {}, {}
+        local library = Library(ctx)
+        if library ~= accountLibrary then library.favorites, library.recent = {}, {} end
         self:_CommitColor(initial)
         if options.preview then options.preview(unpack(initial)) end
     end

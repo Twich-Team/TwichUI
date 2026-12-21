@@ -294,7 +294,7 @@ end
 -- What a simulation lets the player choose: one input for each thing in the world a rule asks about. Conditions whose
 -- provider names the same Subject (three "Player class is ..." in one group) share one input, so the made-up facts can't
 -- contradict each other; every other condition has an input of its own. { { entry (the first), leaves = { entries },
--- label (when shared), scenarios }, ... } in reading order.
+-- subject (when shared), label, scenarios }, ... } in reading order.
 function E.SimInputs(view)
     local inputs, bySubject = {}, {}
     for _, entry in ipairs(view.leaves) do
@@ -308,7 +308,7 @@ function E.SimInputs(view)
             if input then
                 input.leaves[#input.leaves + 1] = entry
             else
-                input = { entry = entry, leaves = { entry }, label = label }
+                input = { entry = entry, leaves = { entry }, subject = key, label = label }
                 inputs[#inputs + 1] = input
                 if key then bySubject[key] = input end
             end

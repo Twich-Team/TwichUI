@@ -80,7 +80,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 135)
+Same(count, 159, "original approved assets plus 24 registered V2.5 glyphs")
 for key in pairs(tokens.fontFiles) do
     local path = D.Font(key):gsub("^.*media\\", ROOT .. "media/"):gsub("\\", "/")
     local f = assert(io.open(path, "rb"), path); Same(f:read(4), string.char(0, 1, 0, 0), "TrueType header"); f:close()
@@ -467,6 +467,8 @@ Same(PoseFact("editor-artwork-progress","artworkVisible","1"),"2:true")
 Same(PoseFact("editor-progress-zero","percent","1"),"1:0")
 Same(PoseFact("editor-progress-full","percent","1"),"1:100")
 Same(PoseFact("editor-progress-unknown","percent","1"),"1:unknown")
+Same(captureFacts["texture.Editor/play.assigned"],"12,16,24,32")
+Same(captureFacts["texture.Editor/inherited.assigned"],"12,16,24,32")
 assert(factBytes<56000, "mock capture facts leave room for true client geometry and report header: "..factBytes)
 Same(studio.Frame(),original); Same(studio.Context(),originalCtx); Same(originalCtx:Hex("bodyText"),"#FFFFFF"); Same(original:IsShown(),true); Same(original:GetAlpha(),1); Same(labFrame:IsShown(),true)
 local count=MI_MADE; assert(studio.Capture()); Same(MI_MADE,count,"review gallery frame reuse")

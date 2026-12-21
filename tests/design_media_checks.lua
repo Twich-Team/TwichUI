@@ -16,6 +16,9 @@ return function(c, C, ctx)
     end
     local fonts = {}
     for i = 1, 18 do fonts[i] = { id = "test-font-" .. i, name = "A " .. i, path = c.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF" } end
+    local restricted = C.MediaEntries("font", { entries = fonts, allowed = { headingMedium = true, ["test-font-2"] = true } })
+    Same(#restricted, 2, "feature allowlist limits media choices")
+    assert(restricted[1].id == "test-font-2" and restricted[2].id == "headingMedium")
     local font = C.MediaSelector(ctx, c.UIParent, 240, "font", "bodyRegular", Choose, { entries = fonts })
     Same(font:ReviewDetails().pool, 0, "font browser starts lazy")
     font:OpenMenu()

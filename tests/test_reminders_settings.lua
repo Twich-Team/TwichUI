@@ -131,7 +131,7 @@ end
 ---------------------------------------------------------------------------
 local page
 for _, p in ipairs(S.pages) do if p.key == "reminders" then page = p end end
-Check(page and page.group == "everyday" and page.kind == "hosted" and page.name == "Reminders", "a page of its own under Everyday, with a frame of its own")
+Check(page and page.group == "qol" and page.kind == "hosted" and page.name == "Reminders", "a page of its own under Quality of Life, with a frame of its own")
 Check(K.pages.reminders.def.icon == "reminders" and R.Icons.Get("reminders"), "with the bell icon")
 local sw = S.variables.TWICHUI_reminders
 Check(sw and sw:GetValue() == true and sw:GetDefaultValue() == true, "the switch is on by default (no reminder exists, and each starts off)")
@@ -343,9 +343,23 @@ Click(ed.done)
 local loc = when.cards[3]
 Check(loc.title.text == "Location" and loc.chips[1].text.text == "Dungeon  ×" and loc.choose.shown,
     "a location has a selected token and additive choice")
+Click(loc, "LeftButton")
+local inspector = builder.inspector
+Check(DZ.SelectedCondition() and DZ.SelectedCondition().path[1] == 3 and inspector.shown and builder.selection.shown and builder.selection.points[1][2] == loc,
+    "the selected condition and right inspector follow the actual draft node")
+Check(inspector.title.text == "Location" and inspector.locations[1].check:GetChecked() and not inspector.locations[2].check:GetChecked()
+    and inspector.state.text:find("Observed draft"), "location inspector exposes only supported location choices and separate observation")
 loc.choose.onPick("raid"); Flush()
 Check(#Draft().conditions[3].children == 2 and Draft().conditions[3].match == "any" and not when.isAdvanced,
     "adding a second location uses the existing Any group and stays in the simple presentation")
+Check(DZ.SelectedCondition() and DZ.SelectedCondition().group and inspector.locations[1].check:GetChecked() and inspector.locations[2].check:GetChecked(),
+    "the selection follows a leaf converted into an existing-model location group")
+Click(inspector.locations[1].check)
+Check(#Draft().conditions[3].children == 1 and Draft().conditions[3].children[1].cond.state == "raid" and RM.Rev() == revision,
+    "contextual location editing stages the existing validated rule operation")
+Click(when.undo)
+Check(DZ.SelectedCondition() and inspector.locations[1].check:GetChecked() and inspector.locations[2].check:GetChecked(),
+    "undo restores the location group and its contextual selection")
 Check(builder.result.text:find("raid") and builder.result.text:find("or"),
     "the chip summary retains OR semantics")
 Click(loc.chips[1])
@@ -368,6 +382,16 @@ Click(builder.try)
 Check(DZ.State().try, "Try a situation exposes the draft simulation")
 Check(builder.diagnostics.shown and builder.diagnosticsScroll.parent == builder.diagnostics,
     "situation testing stays in the bottom evaluation region")
+local firstSample = builder.samples.rows[1]
+local inputKey, scenario = firstSample.key, firstSample.choices[2].value
+firstSample.pick.onPick(scenario); Flush()
+when.cards[1].more.onPick("down"); Flush()
+local retained
+for _, row in ipairs(builder.samples.rows) do
+    if row.pick.shown and row.key == inputKey and row.pick.value == scenario then retained = true end
+end
+Check(retained, "simulation choices follow the world subject after draft reorder")
+Click(when.undo)
 Check(RM.Rev() == revision and Deep(RM.Get(id).raw) == saved and CT.Status(id) == "hidden",
     "conditions, targeting and simulation leave live state and saved configuration alone")
 S.popup = nil

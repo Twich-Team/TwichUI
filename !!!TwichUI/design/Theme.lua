@@ -21,6 +21,7 @@ D.DefaultMaterial = "charcoal_panel"
 local function Valid(path, v)
     if type(path) ~= "string" then return false end
     if path == "material.window" then return materials[v] == true end
+    if path == "font.heading" or path == "font.body" then return D.Appearance and D.Appearance.FontPath(v) ~= nil or false end
     if path == "motion.reduced" then return type(v) == "boolean" end
     local old = Value(path)
     if (path:match("^palette%.") or path:match("^derivedPaletteProposed%.")) and type(old) == "string" then
@@ -213,7 +214,9 @@ end
 
 function Context:Font(text, role, color, sizeOverride)
     local spec = assert(T.typography[role], role)
-    local path, size = D.Font(spec.font), sizeOverride or self:Get("typography." .. role .. ".size")
+    local fontRole = spec.font:find("heading", 1, true) == 1 and "heading" or "body"
+    local custom = D.Appearance and D.Appearance.FontPath(self:Get("font." .. fontRole))
+    local path, size = custom or D.Font(spec.font), sizeOverride or self:Get("typography." .. role .. ".size")
     local locale = GetLocale and GetLocale()
     local localeFallback = locale == "koKR" or locale == "zhCN" or locale == "zhTW"
     local assigned, assignedSize = ReadFont(text)

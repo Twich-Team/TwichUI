@@ -185,6 +185,51 @@ function P.StopAll()
     for host in pairs(playing) do host:Reset() end
 end
 
+-- An optional sequence of provider-owned sample poses. The renderer is called only
+-- when the pose changes; pause and seek leave the scene available for inspection.
+-- Reset clears the sequence and restores the provider's manually chosen sample.
+function P.Sequence(frame, count, interval, render)
+    assert(count >= 2 and interval > 0 and type(render) == "function")
+    local seq = { frame = frame, index = 1, elapsed = 0 }
+    local function Draw(index)
+        local ok, problem = pcall(render, index)
+        if not ok then
+            Detach(seq)
+            R.Fault("settings preview sequence", problem)
+        end
+    end
+    function seq:IsPlaying() return playing[self] == true end
+    function seq:Pause() Detach(self) end
+    function seq:Seek(index)
+        self:Pause()
+        self.index = math.max(1, math.min(count, math.floor(index)))
+        self.elapsed = 0
+        Draw(self.index)
+    end
+    function seq:Reset()
+        self:Pause()
+        self.index, self.elapsed = 1, 0
+        Draw(nil)
+    end
+    function seq:Play()
+        if self:IsPlaying() then return end
+        if not Motion.Enabled() then self:Seek(count); return end
+        if self.index == count then self.index, self.elapsed = 1, 0 end
+        playing[self], playCount = true, playCount + 1
+        frame:SetScript("OnUpdate", function(_, elapsed)
+            self.elapsed = self.elapsed + math.min(elapsed, Motion.MAX_STEP)
+            if self.elapsed < interval then return end
+            self.elapsed = self.elapsed - interval
+            self.index = self.index + 1
+            if self.index >= count then self:Pause() end
+            Draw(self.index)
+        end)
+        Draw(self.index)
+    end
+    frame:HookScript("OnHide", function() seq:Reset() end)
+    return seq
+end
+
 ---------------------------------------------------------------------------
 -- Pieces previews draw with: flat, inert copies of the game's shapes (a pop-up, a button), so a sample reads as
 -- what it shows. None takes the mouse: a sample button can't be pressed, and there is nothing behind it.

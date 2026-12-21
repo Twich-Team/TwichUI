@@ -146,7 +146,7 @@ assert(not Row("Pin appearance", "Accent color"):Enabled(), "the pins' look is g
 c.TwichUIDB.modules.partyPins = true
 
 -- The map tools bar is its own page under Map, beside Pins and Pings (not on it), and is greyed out under Party pins.
-assert(Page("Pins and Pings").group == "map" and Page("Map Toolbar").group == "map" and not K.pages.mapToolbar.parent)
+assert(Page("Pins and Pings").group == "adventure" and Page("Map Toolbar").group == "interface" and not K.pages.mapToolbar.parent)
 assert(S.variables.TWICHUI_pinsToolbar.page == "Map Toolbar" and not Row("Pins and Pings", "Show the map tools bar"))
 assert(Row("Map Toolbar", "Show the map tools bar", "checkbox"):Enabled(), "the bar is on its page, enabled with Party pins")
 c.TwichUIDB.modules.partyPins = false

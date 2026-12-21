@@ -11,7 +11,7 @@ local K, E, C, Sim = S.K, R.Echoes, R.EchoesConfig, R.EchoesSim
 
 local page
 for _, p in ipairs(S.pages) do if p.key == "echoesOfFaith" then page = p end end
-Check(page and page.name == "Echoes of Faith" and page.group == "addons", "a page of its own")
+Check(page and page.name == "Echoes of Faith" and page.group == "combat", "a page of its own")
 local sw = S.variables.TWICHUI_echoesOfFaith
 Check(sw and sw:GetValue() == false and sw:GetDefaultValue() == false, "off by default")
 Check(R.Icons.Get(K.pages.echoesOfFaith.def.icon), "its icon exists")

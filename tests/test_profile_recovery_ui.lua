@@ -40,6 +40,7 @@ local function GuideFactories(c)
         function f:SetValue(v) self.value = v end
         function f:SetEnabled(v) self.enabled = v end
         function f:IsShown() return self.shown end
+        function f:IsVisible() return self.shown end
         function f:HookScript(event, fn) self.hooks[event] = fn end
         function f:SetScript(event, fn) self.scripts[event] = fn end
         function f:SetShown(v)
@@ -52,7 +53,7 @@ local function GuideFactories(c)
         function f:Hide() self:SetShown(false) end
         function f:GetWidth() return 1920 end
         function f:GetHeight() return 1080 end
-        for _, name in ipairs({"SetSize", "SetPoint", "SetHeight", "SetFrameStrata", "SetToplevel", "SetClampedToScreen", "EnableMouse", "SetMovable", "RegisterForDrag", "SetWordWrap", "SetScale", "Raise", "Refresh"}) do
+        for _, name in ipairs({"SetSize", "SetPoint", "ClearAllPoints", "SetHeight", "SetWidth", "SetJustifyH", "SetJustifyV", "SetFrameStrata", "SetToplevel", "SetClampedToScreen", "EnableMouse", "SetMovable", "RegisterForDrag", "SetWordWrap", "SetScale", "Raise", "Refresh"}) do
             f[name] = function() end
         end
         return f
@@ -67,6 +68,18 @@ local function GuideFactories(c)
         Button = function(_, _, label, _, _, fn) local f = Node(); f:SetLabel(label); f.click = fn; return f end,
         CloseButton = function(_, _, fn) local f = Node(); f.click = fn; return f end,
         Dropdown = function(_, _, _, choices, value, fn) local f = Node(); f.choices = choices; f.value = value; f.pick = fn; return f end,
+        Table = function(_, _, _, _, choose)
+            local f = Node()
+            function f:SetItems(items) self.items = items end
+            function f:SetCapacity(capacity) self.capacity = capacity end
+            function f:SetSelection(id)
+                for _, item in ipairs(self.items) do
+                    if item.id == id then choose(item); return end
+                end
+                choose(nil)
+            end
+            return f
+        end,
     }
 end
 
@@ -118,6 +131,42 @@ do
     assert(not link:Shown() and choice:Shown() and f.next.text == "Done")
     f.next.click(); assert(not f:IsShown())
     for _, id in ipairs(managed) do assert(K.rowsById[id]:Shown(), id .. " returns after recovery") end
+end
+
+-- The Settings workspace selects a profile or recovery snapshot without changing assignments.
+do
+    local identity = { guid = GUID, realm = "Realm A", combat = false }
+    local c, S = SettingsClient({ name = "Sample", beforeInit = function(c)
+        Configure(c, dofile(FIX), identity)
+    end })
+    local R, PF, db = c.TwichUI, c.TwichUI.Profiles, c.TwichUIDB
+    assert(PF.Available())
+    local original = PF.Current()
+    assert(PF.Duplicate("Management test"))
+    assert(PF.Switch(original))
+    GuideFactories(c)
+    local popup
+    c.StaticPopup_Show = function(which, text, _, data)
+        popup = { which = which, text = text, data = data }
+    end
+    local host = S.K.pages.profiles.def.host()
+    local before = Copy(db)
+    host.profiles:SetSelection("Management test")
+    assert(PF.Current() == original and Same(before, db) and host.useProfile.enabled)
+    assert(host.details.text:find("Management test", 1, true) and host.details.text:find("Assigned characters", 1, true))
+    local snaps = R.ProfileRecovery.List()
+    assert(#snaps > 0)
+    host.snapshots:SetSelection(snaps[1].id)
+    assert(host.restoreSnapshot.enabled and Same(before, db))
+    host.restoreSnapshot.click()
+    assert(popup.which == "TWICHUI_PROFILE_NAME")
+    popup.data.accept("Reviewed copy")
+    assert(popup.which == "TWICHUI_PROFILE_CONFIRM" and popup.text:find("Feature switches", 1, true) and Same(before, db))
+    popup.data.cancel()
+    assert(Same(before, db) and PF.Current() == original)
+    host.restoreSnapshot.click(); popup.data.accept("Reviewed copy"); popup.data.accept()
+    assert(PF.Current() == "Reviewed copy" and db.profiles[original] and db.profiles["Management test"],
+        "confirmation restores as an independent profile through the recovery service")
 end
 
 -- A light settings companion records actual opens at the usual loader

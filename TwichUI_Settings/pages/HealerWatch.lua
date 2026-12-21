@@ -10,6 +10,24 @@ local K = R.SettingsKit
 local P = {}
 R.HealerWatchPage = P
 
+-- Semantic inspection targets for the private display surface. The same settings
+-- rows remain accessible when an appearance or scenario hides one of these parts.
+P.PreviewParts = {
+    { id = "panel", label = "Panel", region = false, row = "healerWatchPreset",
+        rows = { "healerWatchScale", "healerWatchOpacity", "healerWatchWidth", "healerWatchPanelBg", "healerWatchPanelBorder", "healerWatchPoint", "healerWatchX", "healerWatchY" } },
+    { id = "art", label = "Flask artwork", region = "art", row = "healerWatchArtSize", rows = { "healerWatchShowArt" } },
+    { id = "name", label = "Healer name", region = "name", row = "healerWatchShowName",
+        rows = { "healerWatchFont", "healerWatchTextSize", "healerWatchOutline", "healerWatchColorText" } },
+    { id = "value", label = "Mana number", region = "value", row = "healerWatchManaFormat" },
+    { id = "bar", label = "Mana bar", region = "bar", row = "healerWatchBarTexture",
+        rows = { "healerWatchShowBar", "healerWatchBarHeight", "healerWatchBarBorder", "healerWatchBarBorderTexture", "healerWatchBarBorderSize", "healerWatchBarBorderColor", "healerWatchBarBorderOpacity", "healerWatchColorMana", "healerWatchColorLow", "healerWatchColorCritical" } },
+    { id = "status", label = "Status line", region = "status", row = "healerWatchStatusPlace",
+        rows = { "healerWatchShowManaState", "healerWatchColorDim", "healerWatchLowAt", "healerWatchLowClear", "healerWatchCriticalAt", "healerWatchCriticalClear" } },
+    { id = "drink", label = "Drinking mark", region = "drink", row = "healerWatchShowDrinking", rows = { "healerWatchEffectDrinking" } },
+    { id = "chat", label = "Mana message", region = "chat", row = "healerWatchChatDisplay",
+        rows = { "healerWatchChatExpiry", "healerWatchShowElapsed", "healerWatchEffectChat", "healerWatchChatSound" } },
+}
+
 local W = 644                 -- initial width; follows the hosted frame when laid out
 local PAD, GAP = 14, 12
 local PREVIEW_H = 128

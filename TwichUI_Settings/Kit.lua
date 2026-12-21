@@ -27,14 +27,34 @@ K.BOOL, K.STRING, K.NUMBER = "boolean", "string", "number"
 
 -- The left-hand list's groups, in order. A page names its group; a page under another takes its parent's.
 K.GROUPS = {
-    { key = "home" },
-    { key = "everyday", label = "Everyday" },
-    { key = "journey", label = "Journey" },
-    { key = "map", label = "Map" },
-    { key = "class", label = "Gear & class" },
-    { key = "addons", label = "Other addons" },
-    { key = "config", label = "Your configuration" },
+    { key = "home", label = "Home" },
+    { key = "interface", label = "Interface" },
+    { key = "combat", label = "Combat" },
+    { key = "adventure", label = "Adventure" },
+    { key = "economy", label = "Inventory & Economy" },
+    { key = "qol", label = "Quality of Life" },
+    { key = "appearance", label = "Appearance" },
+    { key = "profiles", label = "Profiles" },
+    { key = "system", label = "System" },
 }
+
+-- One primary category for each existing root; the page's tabs follow it. Existing page keys and
+-- descriptor definitions remain the link and storage identities.
+local categories = {
+    overview = "home", mapToolbar = "interface", worldMap = "interface",
+    targetArt = "interface", classPortrait = "interface",
+    healerWatch = "combat", mage = "combat", classBars = "combat", barGlows = "combat",
+    executeRange = "combat", echoesOfFaith = "combat", buffBack = "combat",
+    adventure = "adventure", chronicle = "adventure", navigation = "adventure", fishing = "adventure",
+    pins = "adventure", npcs = "adventure", guildLocations = "adventure", restedxp = "adventure",
+    magicInventory = "economy", workshop = "economy", auction = "economy", lootRolls = "economy",
+    junkMarking = "economy", restock = "economy",
+    notifications = "qol", reminders = "qol", qol = "qol", markers = "qol", chatClean = "qol",
+    food = "qol", camping = "qol", cozyBag = "qol", hazard = "qol", gear = "qol",
+    skins = "appearance", profiles = "profiles", sharing = "profiles", troubleshooting = "system",
+}
+local legacyGroups = { everyday = "qol", journey = "adventure", map = "adventure", class = "combat",
+    addons = "appearance", config = "system" }
 
 ---------------------------------------------------------------------------
 -- Pages
@@ -644,9 +664,9 @@ end
 -- Describing every page (once)
 ---------------------------------------------------------------------------
 local function GroupOf(def)
-    if def.group then return def.group end
     local parent = def.parent and K.pages[def.parent]
-    return parent and parent.group or "everyday"
+    if parent then return parent.group end
+    return categories[def.key] or legacyGroups[def.group] or def.group or "qol"
 end
 
 -- Makes every page that exists this session, in order, and describes its rows. A page that fails to describe
@@ -714,12 +734,18 @@ end
 
 -- The pages the left-hand list shows: the top-level ones, by group. A page under another is reached through its
 -- parent's tabs, so it has no row of its own.
+function K.GroupPages(groupKey)
+    local out = {}
+    for _, page in ipairs(K.list) do
+        if page.group == groupKey and not page.parent then out[#out + 1] = page end
+    end
+    return out
+end
+
 function K.SidebarOrder()
     local out = {}
     for _, group in ipairs(K.GROUPS) do
-        for _, page in ipairs(K.list) do
-            if page.group == group.key and not page.parent then out[#out + 1] = page end
-        end
+        for _, page in ipairs(K.GroupPages(group.key)) do out[#out + 1] = page end
     end
     return out
 end

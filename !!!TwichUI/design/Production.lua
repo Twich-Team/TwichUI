@@ -4,6 +4,16 @@ local R = TwichUI
 local D, C = R.DesignTheme, R.DesignComponents
 local Q = {}
 R.QuietForged = Q
+local contexts = setmetatable({}, { __mode = "k" })
+local function RefreshAdapterFonts(ctx)
+    if not ctx.adapterFontsDirty then return end
+    ctx.adapterFontsDirty = nil
+    for text, spec in pairs(ctx.adapterFonts or {}) do
+        local r,g,b,a = text:GetTextColor()
+        ctx:Font(text, spec.role, nil, spec.size)
+        text:SetTextColor(r,g,b,a)
+    end
+end
 
 local function Owner(frame)
     local owner = frame
@@ -14,23 +24,46 @@ function Q.Context(frame)
     local owner = Owner(frame)
     if not owner.quietForgedContext then
         D.RegisterFonts()
-        local ctx = D.New()
+        local ctx = D.New(R.DesignAppearance and R.DesignAppearance.Overrides())
         local get=ctx.Get
         function ctx:Get(path)
             if path=="motion.reduced" and R.Look.Motion.Enabled and not R.Look.Motion.Enabled() then return true end
             return get(self,path)
         end
         owner.quietForgedContext = ctx
-        owner:HookScript("OnShow",function() ctx:Refresh(owner) end)
+        contexts[owner] = ctx
+        owner:HookScript("OnShow",function() ctx:Refresh(owner); RefreshAdapterFonts(ctx) end)
         owner:HookScript("OnHide", function() ctx:ClosePopovers(); ctx:Stop() end)
     end
     return owner.quietForgedContext
 end
+-- Re-resolve on explicit theme changes and profile application; hidden
+-- frames paint the new profile when their existing OnShow runs.
+function Q.RefreshTheme()
+    local values = R.DesignAppearance and R.DesignAppearance.Overrides() or {}
+    for owner, ctx in pairs(contexts) do
+        local prior = ctx.global
+        ctx.global = values
+        if prior["font.heading"] ~= values["font.heading"] or prior["font.body"] ~= values["font.body"] then ctx.adapterFontsDirty = true end
+        if owner:IsVisible() then
+            local ok, err = pcall(function()
+                ctx:Refresh(owner)
+                RefreshAdapterFonts(ctx)
+            end)
+            if not ok then R.Fault("shared appearance", err) end
+        end
+    end
+end
+if R.Profiles and R.Profiles.OnApply then R.Profiles.OnApply("look", "quiet-forged-appearance", Q.RefreshTheme) end
 function Q.Color(role) return {Q.Context(UIParent):Color(role)} end
 function Q.Font(text, role, size)
     local parent = text:GetParent() or UIParent
     local ctx = Q.Context(parent)
     ctx:Font(text, role or "body", nil, size)
+    ctx.adapterFonts = ctx.adapterFonts or setmetatable({}, {__mode="k"})
+    local spec = ctx.adapterFonts[text]
+    if not spec then spec = {}; ctx.adapterFonts[text] = spec end
+    spec.role, spec.size = role or "body", size
     return text
 end
 function Q.Panel(frame, kind)

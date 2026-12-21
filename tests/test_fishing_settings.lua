@@ -87,7 +87,7 @@ do
   local c, S = Client()
   local K, R = S.K, c.TwichUI
   local page = K.pages.fishing
-  Check(page and page.group == "everyday" and page.def.icon == "fishing", "Fishing is a page in Everyday, with its own icon")
+  Check(page and page.group == "adventure" and page.def.icon == "fishing", "Fishing is a page in Adventure, with its own icon")
   local listed = false
   for _, p in ipairs(K.SidebarOrder()) do if p.key == "fishing" then listed = true end end
   Check(listed, "it is in the page list, and so on Home's Explore features")

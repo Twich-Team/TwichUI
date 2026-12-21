@@ -21,106 +21,144 @@ Navigation: sidebar; home. Presentation: Make yourself at home.
 | reduceSettingsMotion | Reduce window motion | checkbox | TWICHUI_reduceSettingsMotion = false | — |
 | media | Custom fonts and sounds | checkbox | TWICHUI_media = true | — |
 | quietLogin | Hide addon welcome messages | checkbox | TWICHUI_quietLogin = true | — |
+| overview:interface-sounds | Interface sounds | header | — | — |
+| uiFeedbackEnabled | Interface sounds | checkbox | TWICHUI_uiFeedbackEnabled = true | — |
+| uiFeedbackVolume | Interface sound level | dropdown | TWICHUI_uiFeedbackVolume = normal | — |
+| uiFeedbackSelect | Click and selection | dropdown | TWICHUI_uiFeedbackSelect = Forged Click 1 | — |
+| uiFeedbackWindow | Window open and close | dropdown | TWICHUI_uiFeedbackWindow = Artisan Latch 1 | — |
+| uiFeedbackConfirm | Confirmation | dropdown | TWICHUI_uiFeedbackConfirm = Gilded Confirmation 3 | — |
+| uiFeedbackCancel | Cancel | dropdown | TWICHUI_uiFeedbackCancel = Artisan Latch 1 | — |
+| uiFeedbackWarning | Warning and error | dropdown | TWICHUI_uiFeedbackWarning = None | — |
+| uiFeedbackAudition | Sound preview | dropdown | TWICHUI_uiFeedbackAudition = Forged Click 1 | — |
+| overview:hear-preview | Hear preview | button | — | — |
 
-## Notifications (`notifications`)
+## Map Toolbar (`mapToolbar`)
 
-Small, quiet cards for arriving somewhere new, new training at a level-up, and friends logging in.
+The bar in the world map's title row, with buttons for your pins, group pins, group pings and navigation.
 
-Navigation: sidebar; everyday. Presentation: Choose the moments you want to hear about.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| notifications:accessibility | Accessibility | header | — | — |
-| arrivalReducedMotion | Reduced motion | checkbox | TWICHUI_arrivalReducedMotion = false | — |
-| notifications:zone-arrival | Zone arrival | header | — | — |
-| arrival | Show a title card when I arrive in a new zone | checkbox | TWICHUI_arrival = true | — |
-| arrivalSubzones | Also for smaller places | checkbox | TWICHUI_arrivalSubzones = true | Show a title card when I arrive in a new zone |
-| arrivalDungeons | Show dungeon and raid arrival cards | checkbox | TWICHUI_arrivalDungeons = true | Show a title card when I arrive in a new zone |
-| arrivalHold | How long the zone card stays | dropdown | TWICHUI_arrivalHold = standard | Show a title card when I arrive in a new zone |
-| notifications:new-training | New training | header | — | — |
-| trainingNotice | Show new training when I level up | checkbox | TWICHUI_trainingNotice = true | — |
-| trainingStyle | Training notification style | dropdown | TWICHUI_trainingStyle = classic | — |
-| notifications:friend-login | Friend login | header | — | — |
-| friendLogin | Show Battle.net friend logins as a TwichUI card | checkbox | TWICHUI_friendLogin = true | — |
-| friendLoginSound | Play a soft chime with it | checkbox | TWICHUI_friendLoginSound = true | Show Battle.net friend logins as a TwichUI card |
-| friendLoginChime | Chime sound | dropdown | TWICHUI_friendLoginChime = TwichUI Friend | Show Battle.net friend logins as a TwichUI card |
-| friendLoginChannel | Chime volume follows | dropdown | TWICHUI_friendLoginChannel = SFX | Show Battle.net friend logins as a TwichUI card |
-| notifications:hear-the-chime | Hear the chime | button | — | Show Battle.net friend logins as a TwichUI card |
-| notifications:party-deaths | Party deaths | header | — | — |
-| partyDeath | Show a card when a party member dies | checkbox | TWICHUI_partyDeath = true | — |
-| partyDeathSound | Play a lament with it | checkbox | TWICHUI_partyDeathSound = true | Show a card when a party member dies |
-| notifications:notification-previews | Notification previews | header | — | — |
-| previewSounds | Play notification sounds in previews | checkbox | TWICHUI_previewSounds = false | — |
-| notifications:zone-arrival-2 | Zone arrival | button | — | — |
-| notifications:training-available | Training available | button | — | — |
-| notifications:friend-login-2 | Friend login | button | — | — |
-| notifications:test-coordinated-sequence | Test coordinated sequence | button | — | — |
-| notifications:clear-previews | Clear previews | button | — | — |
-| notifications:appearance | Appearance | header | — | — |
-| notifications:notification-appearance | Notification appearance | button | — | — |
-
-## Notification appearance (`notificationsLook`)
-
-How the notification cards look. Nothing here changes when a card appears, what it says, where it sits or its sound.
-
-Navigation: Notifications; everyday. Presentation: Preview a card, then make it your own.
+Navigation: sidebar; interface. Presentation: Keep your map tools and filters together.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
-| notificationsLook:notification-appearance | Notification appearance | header | — | — |
-| notifyLookScope | Customize | dropdown | TWICHUI_notifyLookScope = nil | — |
-| notifyLookOwn | Give this card its own look | checkbox | TWICHUI_notifyLookOwn = nil | — |
-| notificationsLook:divider | Divider | header | — | — |
-| notifyDivider | Divider style | dropdown | TWICHUI_notifyDivider = classic | — |
-| notificationsLook:preview | Preview | header | — | — |
-| notificationsLook:zone-arrival-card | Zone arrival card | button | — | — |
-| notificationsLook:new-training-card | New training card | button | — | — |
-| notificationsLook:friend-login-card | Friend login card | button | — | — |
-| notificationsLook:welcome-back-card | Welcome Back card | button | — | — |
-| notificationsLook:hide-all-previews | Hide all previews | button | — | — |
-| notificationsLook:text | Text | header | — | — |
-| notifyLookTitleFont | Title font | dropdown | TWICHUI_notifyLookTitleFont = nil | — |
-| notifyLookTextFont | Text font | dropdown | TWICHUI_notifyLookTextFont = nil | — |
-| notifyLookTextScale | Text size | slider | TWICHUI_notifyLookTextScale = nil | — |
-| notifyLookOutline | Text outline | dropdown | TWICHUI_notifyLookOutline = nil | — |
-| notifyLookTitleColor | Title color | swatch | TWICHUI_notifyLookTitleColor = nil | — |
-| notifyLookBodyColor | Main text color | swatch | TWICHUI_notifyLookBodyColor = nil | — |
-| notifyLookDetailColor | Detail text color | swatch | TWICHUI_notifyLookDetailColor = nil | — |
-| notifyLookTextOpacity | Text opacity | slider | TWICHUI_notifyLookTextOpacity = nil | — |
-| notificationsLook:accent-and-backdrop | Accent and backdrop | header | — | — |
-| notifyLookAccentColor | Accent color | swatch | TWICHUI_notifyLookAccentColor = nil | — |
-| notifyLookAccentOpacity | Accent opacity | slider | TWICHUI_notifyLookAccentOpacity = nil | — |
-| notifyLookBgColor | Backdrop color | swatch | TWICHUI_notifyLookBgColor = nil | — |
-| notifyLookBgOpacity | Backdrop opacity | slider | TWICHUI_notifyLookBgOpacity = nil | — |
-| notifyLookPadding | Backdrop padding | slider | TWICHUI_notifyLookPadding = nil | — |
-| notificationsLook:reset | Reset | header | — | — |
-| notificationsLook:reset-the-shared-look | Reset the shared look | button | — | — |
-| notificationsLook:reset-this-card | Reset this card | button | — | — |
+| mapToolbar:map-tools-bar | Map tools bar | header | — | — |
+| pinsToolbar | Show the map tools bar | checkbox | TWICHUI_pinsToolbar = true | Party pins |
+| mapToolbar:npc-search | NPC search | header | — | — |
+| pinsNpcSearch | Show NPC search | checkbox | TWICHUI_pinsNpcSearch = false | Show the map tools bar |
+| mapToolbar:npc-filters | NPC filters | header | — | — |
+| pinsNpcFilter | Show NPC filter button | checkbox | TWICHUI_pinsNpcFilter = true | Show the map tools bar |
 
-## Reminders (`reminders`)
+## World map (`worldMap`)
 
+One seamless world map: zoom from the whole world into any zone, with terrain detail, caves' and dungeons' maps.
 
-
-Navigation: sidebar; everyday. Contains a hosted editor. Presentation: Your reminders, your way.
+Navigation: sidebar; interface. Presentation: Make the world map easier to explore.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
-| reminders:reminders | Reminders | header | — | — |
-| reminders | Show my reminders | checkbox | TWICHUI_reminders = true | — |
+| worldMap:world-map | World map | header | — | — |
+| mapExplore | Turn on map exploration | checkbox | TWICHUI_mapExplore = false | — |
+| worldMap:status | Status | status | — | Turn on map exploration |
+| worldMap:zoom-and-panning | Zoom and panning | header | — | — |
+| mapExploreMaxZoom | Deepest zoom | slider | TWICHUI_mapExploreMaxZoom = 48 | Turn on map exploration |
+| mapExploreWheelStep | Zoom per wheel notch | slider | TWICHUI_mapExploreWheelStep = 25 | Turn on map exploration |
+| mapExploreSmooth | Smooth zoom and moves | checkbox | TWICHUI_mapExploreSmooth = true | Turn on map exploration |
+| mapExploreControls | Show the zoom buttons on the map | checkbox | TWICHUI_mapExploreControls = true | Turn on map exploration |
+| mapExploreUnexplored | Unexplored areas | dropdown | TWICHUI_mapExploreUnexplored = dim | Turn on map exploration |
+| worldMap:current-view | Current view | button | — | — |
+| worldMap:detail | Detail | header | — | — |
+| mapExploreDetail | Terrain detail up close | checkbox | TWICHUI_mapExploreDetail = true | Turn on map exploration |
+| mapExploreDetailStrength | Detail strength | slider | TWICHUI_mapExploreDetailStrength = 100 | Turn on map exploration |
+| worldMap:reset-map-exploration-settings | Reset map exploration settings | button | — | — |
 
-## Known ammunition (`ammoCustom`)
+## World map places (`worldMapPlaces`)
 
-Ammunition you register yourself, such as an item a server added, as arrows or bullets, for reminders about ammunition.
+Dungeon entrances, caves, and boat and zeppelin docks on the world map, and what clicking them does.
 
-Navigation: Reminders; everyday. Contains a hosted editor. Presentation: Teach reminders which ammunition your character can use.
+Navigation: World map; interface. Presentation: Choose the places shown on your map.
 
-Controls are provided by the hosted editor; source and tests are listed in the tracker.
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| worldMapPlaces:choose-places-to-show | Choose places to show | header | — | — |
+| worldMapPlaces:map-exploration | Map exploration | button | — | — |
+| mapExploreDungeons | Dungeon and raid entrances | checkbox | TWICHUI_mapExploreDungeons = true | — |
+| mapExploreCaves | Caves | checkbox | TWICHUI_mapExploreCaves = true | — |
+| mapExploreTravel | Boat and zeppelin docks | checkbox | TWICHUI_mapExploreTravel = true | — |
+| worldMapPlaces:marker-readability | Marker readability | header | — | — |
+| mapExploreLabels | Names when zoomed in | checkbox | TWICHUI_mapExploreLabels = true | — |
+| mapExploreIconSize | Marker size | slider | TWICHUI_mapExploreIconSize = 100 | — |
+| mapExploreIconOpacity | Marker opacity | slider | TWICHUI_mapExploreIconOpacity = 100 | — |
+| worldMapPlaces:map-actions-and-coverage | Map actions and coverage | header | — | — |
+| worldMapPlaces:built-in-coverage | Built-in coverage | status | — | — |
+| worldMapPlaces:inspect-a-place | Inspect a place | status | — | — |
+| worldMapPlaces:pin-or-navigate | Pin or navigate | status | — | — |
+| worldMapPlaces:cave-markers | Cave markers | status | — | — |
+| worldMapPlaces:reset-places | Reset places | button | — | — |
+
+## Target Portrait Decorations (`targetArt`)
+
+Decorate your target's portrait with unique artwork for bosses, elites, and rare enemies.
+
+Navigation: sidebar; interface. Contains a hosted editor. Presentation: Decorate your target portrait by enemy classification.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| targetArt:target-portrait-decorations | Target Portrait Decorations | header | — | — |
+| targetArt | Enable Target Portrait Decorations | checkbox | TWICHUI_targetArt = false | — |
+| targetArt:ellesmereui-target-frame | EllesmereUI target frame | status | — | Enable Target Portrait Decorations |
+| targetArt:artwork-style | Artwork style | header | — | — |
+| targetArtStyle | Artwork style | dropdown | TWICHUI_targetArtStyle = modern | — |
+| targetArt:automatic-fit | Automatic fit | status | — | — |
+| targetArtHideEllesmere | Hide EllesmereUI's own target dragon while this one shows | checkbox | TWICHUI_targetArtHideEllesmere = false | Enable Target Portrait Decorations |
+| targetArt:artwork-for-each-kind-of-enemy | Artwork for each kind of enemy | header | — | — |
+| targetArtMapBoss | Boss | dropdown | TWICHUI_targetArtMapBoss = boss | Enable Target Portrait Decorations |
+| targetArtMapWorldboss | World boss | dropdown | TWICHUI_targetArtMapWorldboss = boss | Enable Target Portrait Decorations |
+| targetArtMapRareelite | Rare elite | dropdown | TWICHUI_targetArtMapRareelite = boss | Enable Target Portrait Decorations |
+| targetArtMapElite | Elite | dropdown | TWICHUI_targetArtMapElite = elite | Enable Target Portrait Decorations |
+| targetArtMapRare | Rare | dropdown | TWICHUI_targetArtMapRare = rare | Enable Target Portrait Decorations |
+| targetArt:appearance | Appearance | header | — | — |
+| targetArtOpacity | Opacity | slider | TWICHUI_targetArtOpacity = 100 | Enable Target Portrait Decorations |
+| targetArtScale | Scale | slider | TWICHUI_targetArtScale = 100 | Enable Target Portrait Decorations |
+| targetArtFramePoint | Point on the target frame | dropdown | TWICHUI_targetArtFramePoint = TOPRIGHT | Enable Target Portrait Decorations |
+| targetArtArtPoint | Point on the artwork | dropdown | TWICHUI_targetArtArtPoint = crook | Enable Target Portrait Decorations |
+| targetArtX | Horizontal offset | slider | TWICHUI_targetArtX = 0 | Enable Target Portrait Decorations |
+| targetArtY | Vertical offset | slider | TWICHUI_targetArtY = 0 | Enable Target Portrait Decorations |
+| targetArtMirror | Mirror the artwork | checkbox | TWICHUI_targetArtMirror = false | Enable Target Portrait Decorations |
+| targetArtLayer | Draw it | dropdown | TWICHUI_targetArtLayer = front | Enable Target Portrait Decorations |
+| targetArt:fine-tune-each-artwork | Fine-tune each artwork | header | — | — |
+| targetArtTuneX | This artwork's horizontal offset | slider | TWICHUI_targetArtTuneX = 0 | Enable Target Portrait Decorations |
+| targetArtTuneY | This artwork's vertical offset | slider | TWICHUI_targetArtTuneY = 0 | Enable Target Portrait Decorations |
+| targetArtTuneScale | This artwork's size | slider | TWICHUI_targetArtTuneScale = 100 | Enable Target Portrait Decorations |
+| targetArt:put-this-artwork-back | Put this artwork back | button | — | Enable Target Portrait Decorations |
+| targetArt:reset | Reset | header | — | — |
+| targetArt:legacy-dragon-settings | Legacy dragon settings | button | — | — |
+
+## Class Portrait Decorations (`classPortrait`)
+
+Add a class-themed decorative frame around your EllesmereUI player portrait.
+
+Navigation: sidebar; interface. Presentation: Add class artwork around your EllesmereUI player portrait.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| classPortrait:class-portrait-decorations | Class Portrait Decorations | header | — | — |
+| classPortraitenabled | Enable Class Decoration | checkbox | TWICHUI_classPortraitenabled = false | — |
+| classPortrait:player-class | Player class | status | — | — |
+| classPortrait:ellesmereui | EllesmereUI | status | — | — |
+| classPortraitartwork | Artwork style | dropdown | TWICHUI_classPortraitartwork = original | — |
+| classPortraitautomatic | Automatic Fit | checkbox | TWICHUI_classPortraitautomatic = true | — |
+| classPortraitsize | Size Adjustment | slider | TWICHUI_classPortraitsize = 100 | — |
+| classPortraitx | Horizontal Offset | slider | TWICHUI_classPortraitx = 0 | — |
+| classPortraity | Vertical Offset | slider | TWICHUI_classPortraity = 0 | — |
+| classPortraitabove | Draw above unit frame | checkbox | TWICHUI_classPortraitabove = false | — |
+| classPortraitstrata | Frame strata | dropdown | TWICHUI_classPortraitstrata = inherit | — |
+| classPortrait:reset-to-automatic | Reset to Automatic | button | — | — |
+| classPortrait:show-decoration-preview | Show Decoration Preview | button | — | — |
 
 ## Healer Watch (`healerWatch`)
 
 One healer's mana, whether they are drinking, and what they just said about mana, in a small panel. Off until you turn it on.
 
-Navigation: sidebar; everyday. Contains a hosted editor. Presentation: Keep your healer's mana and messages in view.
+Navigation: sidebar; combat. Contains a hosted editor. Presentation: Keep your healer's mana and messages in view.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -160,6 +198,7 @@ Navigation: sidebar; everyday. Contains a hosted editor. Presentation: Keep your
 | healerWatchScope | Where it applies | dropdown | TWICHUI_healerWatchScope = dungeon | Show Healer Watch |
 | healerWatchShowInCombat | Show in combat | checkbox | TWICHUI_healerWatchShowInCombat = true | Show Healer Watch |
 | healerWatchShowOutOfCombat | Show out of combat | checkbox | TWICHUI_healerWatchShowOutOfCombat = true | Show Healer Watch |
+| healerWatchHideWhenHealer | Hide it when I am the healer | checkbox | TWICHUI_healerWatchHideWhenHealer = true | Show Healer Watch |
 | healerWatchShowSetup | Keep "Choose a healer" on screen during play | checkbox | TWICHUI_healerWatchShowSetup = false | Show Healer Watch |
 | healerWatch:appearance-and-testing | Appearance and testing | header | — | — |
 | healerWatchPreset | Layout | dropdown | TWICHUI_healerWatchPreset = compact | Show Healer Watch |
@@ -208,7 +247,7 @@ Navigation: sidebar; everyday. Contains a hosted editor. Presentation: Keep your
 
 A short list of the players who just buffed you. Click a name to buff them back. Off until you turn it on.
 
-Navigation: sidebar; everyday. Presentation: Choose which friendly buffs you want to return.
+Navigation: sidebar; combat. Presentation: Choose which friendly buffs you want to return.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -257,11 +296,1152 @@ Navigation: sidebar; everyday. Presentation: Choose which friendly buffs you wan
 | buffBack:position | Position | button | — | Show who buffed me |
 | buffBack:return-the-favor-settings | Return the Favor settings | button | — | — |
 
+## Mage (`mage`)
+
+Data bar launchers for your teleports, portals and conjuring, a refreshments panel for your group, and selling ordinary food and drink.
+
+Navigation: sidebar; combat. Presentation: Keep travel, conjuring and refreshments ready.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| mage:mage-travel | Mage Travel | header | — | — |
+| mageTravel | Mage Travel launcher on my data bar | checkbox | TWICHUI_mageTravel = true | — |
+| mageTravelText | Text on the data bar | dropdown | TWICHUI_mageTravelText = Travel | Mage Travel launcher on my data bar |
+| mage:mage-conjuring | Mage Conjuring | header | — | — |
+| mageConjure | Mage Conjuring launcher on my data bar | checkbox | TWICHUI_mageConjure = true | — |
+| mageConjureText | Text on the data bar | dropdown | TWICHUI_mageConjureText = Conjure | Mage Conjuring launcher on my data bar |
+| mage:mage-refreshments | Mage refreshments | header | — | — |
+| mageRefreshments | Refreshments panel | checkbox | TWICHUI_mageRefreshments = false | — |
+| mage:refreshments-panel | Refreshments panel | button | — | Refreshments panel |
+| refreshmentsText | Text on the data bar | dropdown | TWICHUI_refreshmentsText = progress | Refreshments panel |
+| mageRefreshmentsTrade | Fill trade button and trade tracking | checkbox | TWICHUI_mageRefreshmentsTrade = true | Refreshments panel |
+| mageRefreshmentsAutoFill | Fill trades automatically | checkbox | TWICHUI_mageRefreshmentsAutoFill = true | Fill trade button and trade tracking |
+| refreshmentsTradeGives | Each trade puts in | dropdown | TWICHUI_refreshmentsTradeGives = share | Fill trade button and trade tracking |
+| mage:refreshment-shares | Refreshment shares | button | — | — |
+| mage:sell-ordinary-food-and-drink | Sell ordinary food and drink | header | — | — |
+| mageSell | Sell non-conjured food and drink | checkbox | TWICHUI_mageSell = false | — |
+| mageSellMode | Handling mode | dropdown | TWICHUI_mageSellMode = direct | Sell non-conjured food and drink |
+| mage:ellesmereui-marking-status | EllesmereUI marking status | button | — | Sell non-conjured food and drink |
+| mageSellFood | Sell ordinary food | checkbox | TWICHUI_mageSellFood = true | Sell non-conjured food and drink |
+| mageSellDrink | Sell ordinary drink | checkbox | TWICHUI_mageSellDrink = true | Sell non-conjured food and drink |
+| mageSellDryRun | Dry run: report only, sell nothing | checkbox | TWICHUI_mageSellDryRun = true | Sell non-conjured food and drink |
+| mage:eligible-items-and-never-sell-list | Eligible items and never-sell list | button | — | Sell non-conjured food and drink |
+| mage:broker-menu-appearance | Broker menu appearance | header | — | — |
+| brokerMenuBgTexture | Background texture | dropdown | TWICHUI_brokerMenuBgTexture = solid | — |
+| brokerMenuBgColor | Background color | swatch | TWICHUI_brokerMenuBgColor = ff2b2117 | — |
+| brokerMenuBgOpacity | Background opacity | slider | TWICHUI_brokerMenuBgOpacity = 100 | — |
+| brokerMenuBorderTexture | Border texture | dropdown | TWICHUI_brokerMenuBorderTexture = solid | — |
+| brokerMenuBorderSize | Border thickness | slider | TWICHUI_brokerMenuBorderSize = 1 | — |
+| brokerMenuBorderColor | Border color | swatch | TWICHUI_brokerMenuBorderColor = ff8c6e38 | — |
+| brokerMenuBorderOpacity | Border opacity | slider | TWICHUI_brokerMenuBorderOpacity = 95 | — |
+| mage:preview | Preview | button | — | — |
+| mage:menu-appearance | Menu appearance | button | — | — |
+| mage:refreshments-panel-appearance | Refreshments panel appearance | header | — | — |
+| refreshmentsPanelBgTexture | Background texture | dropdown | TWICHUI_refreshmentsPanelBgTexture = solid | Refreshments panel |
+| refreshmentsPanelBgColor | Background color | swatch | TWICHUI_refreshmentsPanelBgColor = ff1b1613 | Refreshments panel |
+| refreshmentsPanelBgOpacity | Background opacity | slider | TWICHUI_refreshmentsPanelBgOpacity = 98 | Refreshments panel |
+| refreshmentsPanelBorderTexture | Border texture | dropdown | TWICHUI_refreshmentsPanelBorderTexture = twichui-frame | Refreshments panel |
+| refreshmentsPanelBorderSize | Border thickness | slider | TWICHUI_refreshmentsPanelBorderSize = 1 | Refreshments panel |
+| refreshmentsPanelBorderColor | Border color | swatch | TWICHUI_refreshmentsPanelBorderColor = ffa8804a | Refreshments panel |
+| refreshmentsPanelBorderOpacity | Border opacity | slider | TWICHUI_refreshmentsPanelBorderOpacity = 90 | Refreshments panel |
+| mage:preview-2 | Preview | button | — | Refreshments panel |
+| mage:panel-appearance | Panel appearance | button | — | Refreshments panel |
+
+## Refreshment shares (`refreshmentShares`)
+
+How many conjured water and food each class gets in a party and in a raid, and how many you keep.
+
+Navigation: Mage; combat. Contains a hosted editor. Presentation: Plan the refreshments you want to share with your group.
+
+Controls are provided by the hosted editor; source and tests are listed in the tracker.
+
+## Class resource bars (`classBars`)
+
+Your class's resources as bars: mana, rage or energy, and combo points on your target. Off until you turn it on.
+
+Navigation: sidebar; combat. Presentation: Choose your resources and when to show them.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| classBars:class-resource-bars | Class resource bars | header | — | — |
+| classBars | Show class resource bars | checkbox | TWICHUI_classBars = false | — |
+| classBars:showing-now | Showing now | status | — | Show class resource bars |
+| classBars:when-to-show | When to show | header | — | — |
+| classBarsShow | Show the bars | dropdown | TWICHUI_classBarsShow = always | Show class resource bars |
+| classBarsFadeIdle | Opacity out of combat | slider | TWICHUI_classBarsFadeIdle = 0 | Show class resource bars |
+| classBarsHideDead | Hide while dead or a ghost | checkbox | TWICHUI_classBarsHideDead = true | Show class resource bars |
+| classBarsHideMounted | Hide while mounted | checkbox | TWICHUI_classBarsHideMounted = false | Show class resource bars |
+| classBarsHideVehicle | Hide in vehicles | checkbox | TWICHUI_classBarsHideVehicle = true | Show class resource bars |
+| classBars:place-and-preview | Place and preview | header | — | — |
+| classBars:preview | Preview | button | — | Show class resource bars |
+| classBarsSampleLevel | Sample level | slider | TWICHUI_classBarsSampleLevel = 70 | Preview |
+| classBarsSamplePoints | Sample combo points | slider | TWICHUI_classBarsSamplePoints = 3 | Preview |
+| classBars:move-the-bars | Move the bars | button | — | Show class resource bars |
+| classBars:reset-position | Reset position | button | — | Show class resource bars |
+| classBars:reset | Reset | header | — | — |
+| classBars:when-to-show-2 | When to show | button | — | — |
+
+## Class resource bar layout (`classBarsLayout`)
+
+How big the bars are and where the secondary ones sit.
+
+Navigation: Class resource bars; combat. Presentation: Arrange your resource bars.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| classBarsLayout:the-whole-display | The whole display | header | — | — |
+| classBarsScale | Scale | slider | TWICHUI_classBarsScale = 100 | Show class resource bars |
+| classBarsOpacity | Overall opacity | slider | TWICHUI_classBarsOpacity = 100 | Show class resource bars |
+| classBarsSegmentGap | Space between segments | slider | TWICHUI_classBarsSegmentGap = 3 | Show class resource bars |
+| classBarsLayout:main-bar | Main bar | header | — | — |
+| classBarsPrimaryOn | Show the main bar | checkbox | TWICHUI_classBarsPrimaryOn = true | Show class resource bars |
+| classBarsPrimaryWidth | Width | slider | TWICHUI_classBarsPrimaryWidth = 240 | Show class resource bars |
+| classBarsPrimaryHeight | Height | slider | TWICHUI_classBarsPrimaryHeight = 18 | Show class resource bars |
+| classBarsLayout:reset | Reset | header | — | — |
+| classBarsLayout:layout | Layout | button | — | — |
+
+## Class resource bar appearance (`classBarsLook`)
+
+The fill, the text, the background and border, and what your class's own resources do differently.
+
+Navigation: Class resource bars; combat. Presentation: Choose the shared look, then customize individual resources.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| classBarsLook:fill | Fill | header | — | — |
+| classBarsTexture | Bar texture | dropdown | TWICHUI_classBarsTexture = solid | Show class resource bars |
+| classBarsFillStyle | Fill | dropdown | TWICHUI_classBarsFillStyle = solid | Show class resource bars |
+| classBarsGradientDir | Gradient direction | dropdown | TWICHUI_classBarsGradientDir = horizontal | Fill |
+| classBarsColorSource | Fill color | dropdown | TWICHUI_classBarsColorSource = resource | Show class resource bars |
+| classBarsColor | Custom color | swatch | TWICHUI_classBarsColor = ffc9a24a | Fill color |
+| classBarsColor2 | Gradient end color | swatch | TWICHUI_classBarsColor2 = ff7a5c1e | Custom color |
+| classBarsShade | Gradient end brightness | slider | TWICHUI_classBarsShade = 60 | Fill |
+| classBarsSmoothing | Ease the fill | checkbox | TWICHUI_classBarsSmoothing = false | Show class resource bars |
+| classBarsLook:text | Text | header | — | — |
+| classBarsPrimaryText | Main bar text | dropdown | TWICHUI_classBarsPrimaryText = current | Show class resource bars |
+| classBarsFont | Font | dropdown | TWICHUI_classBarsFont = default | Show class resource bars |
+| classBarsFontSize | Text size | slider | TWICHUI_classBarsFontSize = 12 | Show class resource bars |
+| classBarsFontOutline | Text outline | dropdown | TWICHUI_classBarsFontOutline = outline | Show class resource bars |
+| classBarsTextColor | Text color | swatch | TWICHUI_classBarsTextColor = fff0e8d2 | Show class resource bars |
+| classBarsTextPlace | Text position | dropdown | TWICHUI_classBarsTextPlace = center | Show class resource bars |
+| classBarsLook:background-and-border | Background and border | header | — | — |
+| classBarsLookBgTexture | Background texture | dropdown | TWICHUI_classBarsLookBgTexture = solid | Show class resource bars |
+| classBarsLookBgColor | Background color | swatch | TWICHUI_classBarsLookBgColor = ff17130e | Show class resource bars |
+| classBarsLookBgOpacity | Background opacity | slider | TWICHUI_classBarsLookBgOpacity = 75 | Show class resource bars |
+| classBarsLookBorderTexture | Border texture | dropdown | TWICHUI_classBarsLookBorderTexture = solid | Show class resource bars |
+| classBarsLookBorderSize | Border thickness | slider | TWICHUI_classBarsLookBorderSize = 1 | Show class resource bars |
+| classBarsLookBorderColor | Border color | swatch | TWICHUI_classBarsLookBorderColor = ff8c6e38 | Show class resource bars |
+| classBarsLookBorderOpacity | Border opacity | slider | TWICHUI_classBarsLookBorderOpacity = 95 | Show class resource bars |
+| classBarsLook:background-and-border-2 | Background and border | button | — | Show class resource bars |
+| classBarsLook:reset | Reset | header | — | — |
+| classBarsLook:fill-and-text | Fill and text | button | — | — |
+| classBarsLook:mage-mana | Mage: Mana | header | — | — |
+| classBarsOvMANASource | Mana fill color | dropdown | TWICHUI_classBarsOvMANASource = inherit | Show class resource bars |
+| classBarsOvMANAColor | Mana custom color | swatch | TWICHUI_classBarsOvMANAColor = nil | Mana fill color |
+| classBarsOvMANAText | Mana text | dropdown | TWICHUI_classBarsOvMANAText = inherit | Show class resource bars |
+| classBarsOvMANAShow | Mana shows | dropdown | TWICHUI_classBarsOvMANAShow = inherit | Show class resource bars |
+| classBarsLook:reset-mana | Reset Mana | button | — | — |
+
+## Class resource bar effects (`classBarsEffects`)
+
+Optional touches when a resource reaches full. Off by default; the bars are complete without them.
+
+Navigation: Class resource bars; combat. Presentation: Choose the moments your resource bars emphasize.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| classBarsEffects:effects | Effects | header | — | — |
+| classBarsEffects | Effects | checkbox | TWICHUI_classBarsEffects = false | Show class resource bars |
+| classBarsEffectsAccent | Highlight at the threshold | checkbox | TWICHUI_classBarsEffectsAccent = true | Effects |
+| classBarsEffectsClass | My class's touch | checkbox | TWICHUI_classBarsEffectsClass = true | Effects |
+| classBarsEffectsPoison | Rogue: venom drips | checkbox | TWICHUI_classBarsEffectsPoison = true | Effects |
+| classBarsEffectsThreshold | Threshold | slider | TWICHUI_classBarsEffectsThreshold = 100 | Effects |
+| classBarsEffectsReducedMotion | Reduced motion | checkbox | TWICHUI_classBarsEffectsReducedMotion = false | Effects |
+| classBarsEffects:try-it | Try it | header | — | — |
+| classBarsEffects:test-the-effects | Test the effects | button | — | Effects |
+| classBarsEffects:reset | Reset | header | — | — |
+| classBarsEffects:effects-2 | Effects | button | — | — |
+
+## Action bar glows (`barGlows`)
+
+Your action bar buttons glow when something wants doing: a missing buff, a weapon buff, a seal or tracking, a low reagent, a ready cooldown, a proc or an old rank.
+
+Navigation: sidebar; combat. Presentation: Make the action buttons you care about stand out.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| barGlows:action-bar-glows | Action bar glows | header | — | — |
+| barGlows | Make my action buttons glow | checkbox | TWICHUI_barGlows = true | — |
+| barGlows:right-now | Right now | status | — | — |
+| barGlowsQuietInTowns | Stay quiet in towns and inns | checkbox | TWICHUI_barGlowsQuietInTowns = true | Make my action buttons glow |
+| barGlows:spells-and-looks | Spells and looks | button | — | Make my action buttons glow |
+| barGlows:messages | Messages | header | — | — |
+| barGlowsNoticeIcon | Show the spell's icon | checkbox | TWICHUI_barGlowsNoticeIcon = true | Make my action buttons glow |
+| barGlowsNoticeFade | Fade out after a while | checkbox | TWICHUI_barGlowsNoticeFade = true | Make my action buttons glow |
+| barGlowsNoticeSeconds | Fade out after (seconds) | slider | TWICHUI_barGlowsNoticeSeconds = 5 | Make my action buttons glow |
+| barGlows:sample-message | Sample message | button | — | Make my action buttons glow |
+| barGlows:group-buffs | Group buffs | header | — | — |
+| barGlowsPartyBuffs | Party members missing my buffs | checkbox | TWICHUI_barGlowsPartyBuffs = true | Make my action buttons glow |
+| barGlowsPartyGroupFrom | Party: group version from | dropdown | TWICHUI_barGlowsPartyGroupFrom = 2 | Make my action buttons glow |
+| barGlowsRaidBuffs | Raid members missing my buffs | checkbox | TWICHUI_barGlowsRaidBuffs = true | Make my action buttons glow |
+| barGlowsRaidGroupFrom | Raid: group version from | dropdown | TWICHUI_barGlowsRaidGroupFrom = 1 | Make my action buttons glow |
+| barGlows:cooldowns-weapons-and-supplies | Cooldowns, weapons and supplies | header | — | — |
+| barGlowsCooldownsAtFightStart | Ready cooldowns also glow as a fight starts | checkbox | TWICHUI_barGlowsCooldownsAtFightStart = false | Make my action buttons glow |
+| barGlowsWeaponMain | Main-hand weapon buff | dropdown | TWICHUI_barGlowsWeaponMain = auto | Make my action buttons glow |
+| barGlowsWeaponOff | Off-hand weapon buff | dropdown | TWICHUI_barGlowsWeaponOff = auto | Make my action buttons glow |
+| barGlowsReagentBelow | Reagents are low below | slider | TWICHUI_barGlowsReagentBelow = 10 | Make my action buttons glow |
+| barGlowsStockBelow | Items are low below | slider | TWICHUI_barGlowsStockBelow = 20 | Make my action buttons glow |
+| barGlows:bars-that-glow | Bars that glow | header | — | — |
+| barGlowsBar1On | Action Bar 1 | checkbox | TWICHUI_barGlowsBar1On = true | Make my action buttons glow |
+| barGlowsBar2On | Action Bar 2 | checkbox | TWICHUI_barGlowsBar2On = true | Make my action buttons glow |
+| barGlowsBar3On | Action Bar 3 | checkbox | TWICHUI_barGlowsBar3On = true | Make my action buttons glow |
+| barGlowsBar4On | Action Bar 4 | checkbox | TWICHUI_barGlowsBar4On = true | Make my action buttons glow |
+| barGlowsBar5On | Action Bar 5 | checkbox | TWICHUI_barGlowsBar5On = true | Make my action buttons glow |
+| barGlowsBar6On | Action Bar 6 | checkbox | TWICHUI_barGlowsBar6On = true | Make my action buttons glow |
+| barGlowsBar7On | Action Bar 7 | checkbox | TWICHUI_barGlowsBar7On = true | Make my action buttons glow |
+| barGlowsBar8On | Action Bar 8 | checkbox | TWICHUI_barGlowsBar8On = true | Make my action buttons glow |
+| barGlowsBar9On | Action Bar 9 | checkbox | TWICHUI_barGlowsBar9On = true | Make my action buttons glow |
+| barGlowsBar10On | Action Bar 10 | checkbox | TWICHUI_barGlowsBar10On = true | Make my action buttons glow |
+| barGlowsStanceOn | Stance bar | checkbox | TWICHUI_barGlowsStanceOn = true | Make my action buttons glow |
+| barGlows:faded-until-they-glow | Faded until they glow | header | — | — |
+| barGlowsBar1Faded | Fade Action Bar 1 | checkbox | TWICHUI_barGlowsBar1Faded = false | Make my action buttons glow |
+| barGlowsBar2Faded | Fade Action Bar 2 | checkbox | TWICHUI_barGlowsBar2Faded = false | Make my action buttons glow |
+| barGlowsBar3Faded | Fade Action Bar 3 | checkbox | TWICHUI_barGlowsBar3Faded = false | Make my action buttons glow |
+| barGlowsBar4Faded | Fade Action Bar 4 | checkbox | TWICHUI_barGlowsBar4Faded = false | Make my action buttons glow |
+| barGlowsBar5Faded | Fade Action Bar 5 | checkbox | TWICHUI_barGlowsBar5Faded = false | Make my action buttons glow |
+| barGlowsBar6Faded | Fade Action Bar 6 | checkbox | TWICHUI_barGlowsBar6Faded = false | Make my action buttons glow |
+| barGlowsBar7Faded | Fade Action Bar 7 | checkbox | TWICHUI_barGlowsBar7Faded = false | Make my action buttons glow |
+| barGlowsBar8Faded | Fade Action Bar 8 | checkbox | TWICHUI_barGlowsBar8Faded = false | Make my action buttons glow |
+| barGlowsBar9Faded | Fade Action Bar 9 | checkbox | TWICHUI_barGlowsBar9Faded = false | Make my action buttons glow |
+| barGlowsBar10Faded | Fade Action Bar 10 | checkbox | TWICHUI_barGlowsBar10Faded = false | Make my action buttons glow |
+| barGlowsStanceFaded | Fade Stance bar | checkbox | TWICHUI_barGlowsStanceFaded = false | Make my action buttons glow |
+| barGlowsFadedOpacity | Faded opacity (%) | slider | TWICHUI_barGlowsFadedOpacity = 50 | Make my action buttons glow |
+| barGlows:reset-action-bar-glows | Reset action bar glows | button | — | — |
+
+## Action bar glow spells and looks (`barGlowsSpells`)
+
+Every kind of glow and each of its spells or items: on or off, and how each one looks, when it shows, its message and sound.
+
+Navigation: Action bar glows; combat. Contains a hosted editor. Presentation: Choose spells and customize their glow.
+
+Controls are provided by the hosted editor; source and tests are listed in the tracker.
+
+## Execute Range (`executeRange`)
+
+Mark a health percentage you choose on EllesmereUI's target frame and enemy nameplates.
+
+Navigation: sidebar; combat. Contains a hosted editor. Presentation: Your health threshold on EllesmereUI target frames and enemy nameplates.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| executeRange:execute-range | Execute Range | header | — | — |
+| executeRange | Enable Execute Range | checkbox | TWICHUI_executeRange = false | — |
+| executeRangeThreshold | Health threshold (%) | slider | TWICHUI_executeRangeThreshold = 20 | Enable Execute Range |
+| executeRangeTarget | Show on target frame | checkbox | TWICHUI_executeRangeTarget = true | Enable Execute Range |
+| executeRangeNameplates | Show on enemy nameplates | checkbox | TWICHUI_executeRangeNameplates = true | Enable Execute Range |
+| executeRange:appearance | Appearance | header | — | — |
+| executeRangeAppearance | Indicator style | dropdown | TWICHUI_executeRangeAppearance = both | Enable Execute Range |
+| executeRangeColor | Fill color | swatch | TWICHUI_executeRangeColor = ffcc7847 | Enable Execute Range |
+| executeRangeOpacity | Fill opacity (%) | slider | TWICHUI_executeRangeOpacity = 25 | Enable Execute Range |
+| executeRangeTexture | Fill texture | dropdown | TWICHUI_executeRangeTexture = solid | Enable Execute Range |
+| executeRange:appearance-preview | Appearance preview | header | — | — |
+| executeRange:ellesmereui-health-bars | EllesmereUI health bars | status | — | — |
+| executeRange:protected-health-and-combat | Protected health and combat | header | — | — |
+| executeRange:execute-range-settings | Execute Range settings | button | — | — |
+
+## Echoes of Faith (`echoesOfFaith`)
+
+Follow your own Prayer of Mending: who has it, how many charges are left, how long it lasts and when you can cast it again.
+
+Navigation: sidebar; combat. Presentation: Follow your own Prayer of Mending.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| echoesOfFaith:echoes-of-faith | Echoes of Faith | header | — | — |
+| echoesOfFaith | Enable Echoes of Faith | checkbox | TWICHUI_echoesOfFaith = false | — |
+| echoesOfFaith:tracking-now | Tracking now | status | — | — |
+| echoesOfFaith:portrait-display | Portrait display | header | — | — |
+| echoesNativeDisplay | Show beside the player portrait | checkbox | TWICHUI_echoesNativeDisplay = false | Enable Echoes of Faith |
+| echoesSlotDisplay | Use the game's native aura slots (experimental) | checkbox | TWICHUI_echoesSlotDisplay = false | Enable Echoes of Faith |
+| echoesTheme | Slot theme | dropdown | TWICHUI_echoesTheme = plain | Enable Echoes of Faith |
+| echoesOfFaith:holy-light-effects-dawnweaver | Holy Light effects (Dawnweaver) | header | — | — |
+| echoesVfx | Animations | checkbox | TWICHUI_echoesVfx = true | Enable Echoes of Faith |
+| echoesVfxIntensity | Animation intensity (%) | slider | TWICHUI_echoesVfxIntensity = 65 | Enable Echoes of Faith |
+| echoesVfxAmbient | Crystal radiance | checkbox | TWICHUI_echoesVfxAmbient = true | Enable Echoes of Faith |
+| echoesVfxDust | Drifting embers | checkbox | TWICHUI_echoesVfxDust = true | Enable Echoes of Faith |
+| echoesVfxCast | Cast illumination | checkbox | TWICHUI_echoesVfxCast = true | Enable Echoes of Faith |
+| echoesVfxBurst | Spent-charge burst | checkbox | TWICHUI_echoesVfxBurst = true | Enable Echoes of Faith |
+| echoesVfxFinal | Last-charge pulse | checkbox | TWICHUI_echoesVfxFinal = true | Enable Echoes of Faith |
+| echoesVfxReady | Cooldown-ready shimmer | checkbox | TWICHUI_echoesVfxReady = true | Enable Echoes of Faith |
+| echoesReducedMotion | Reduced motion | checkbox | TWICHUI_echoesReducedMotion = false | Enable Echoes of Faith |
+| echoesOfFaith:dawnweaver-preview | Dawnweaver preview | button | — | — |
+| echoesOfFaith:holy-light-effects | Holy Light effects | button | — | — |
+| echoesOfFaith:tracker | Tracker | header | — | — |
+| echoesVisibility | Show | dropdown | TWICHUI_echoesVisibility = always | Enable Echoes of Faith |
+| echoesHideIdle | Hide when no prayer is active | checkbox | TWICHUI_echoesHideIdle = false | Enable Echoes of Faith |
+| echoesDebug | Debug mode | checkbox | TWICHUI_echoesDebug = false | Enable Echoes of Faith |
+| echoesUnlocked | Unlock to move | checkbox | TWICHUI_echoesUnlocked = false | Enable Echoes of Faith |
+| echoesScale | Scale (%) | slider | TWICHUI_echoesScale = 100 | Enable Echoes of Faith |
+| echoesOpacity | Opacity (%) | slider | TWICHUI_echoesOpacity = 100 | Enable Echoes of Faith |
+| echoesOfFaith:tracker-position | Tracker position | button | — | Enable Echoes of Faith |
+| echoesOfFaith:simulated-preview | Simulated preview | header | — | — |
+| echoesOfFaith:preview | Preview | button | — | — |
+| echoesOfFaith:cast | Cast | button | — | — |
+| echoesOfFaith:jump | Jump | button | — | — |
+| echoesOfFaith:use-a-charge | Use a charge | button | — | — |
+| echoesOfFaith:last-charge | Last charge | button | — | — |
+| echoesOfFaith:expire | Expire | button | — | — |
+| echoesOfFaith:recast | Recast | button | — | — |
+| echoesOfFaith:recipient-dies | Recipient dies | button | — | — |
+| echoesOfFaith:hide-auras | Hide auras | button | — | — |
+| echoesOfFaith:show-auras | Show auras | button | — | — |
+| echoesOfFaith:start-cooldown | Start cooldown | button | — | — |
+| echoesOfFaith:cooldown-done | Cooldown done | button | — | — |
+| echoesOfFaith:reset | Reset | button | — | — |
+| echoesOfFaith:what-is-verified | What is verified | header | — | — |
+| echoesOfFaith:echoes-of-faith-settings | Echoes of Faith settings | button | — | — |
+
+## Fishing (`fishing`)
+
+One key that fishes for you to press, Fishing Mode's calm, immersive view, and a record of your catches.
+
+Navigation: sidebar; adventure. Presentation: One key to fish with, and a calmer screen while you do.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| fishing:fishing | Fishing | header | — | — |
+| fishing:status | Status | status | — | — |
+| fishingEnabled | TwichUI Fishing | checkbox | TWICHUI_fishingEnabled = true | — |
+| fishing:your-fishing-key | Your Fishing key | status | — | — |
+| fishing:fishing-mode-keys | Fishing Mode keys | status | — | — |
+| fishing:key-bindings | Key bindings | button | — | — |
+| fishing:fishing-mode | Fishing Mode | button | — | — |
+| fishing:fishing-journal | Fishing Journal | button | — | — |
+| fishing:your-gear | Your gear | status | — | — |
+| fishing:put-things-back | Put things back | button | — | — |
+| fishing:fishing-assistance | Fishing assistance | header | — | — |
+| fishingManageGear | Manage fishing equipment | checkbox | TWICHUI_fishingManageGear = true | — |
+| fishingPole | Preferred fishing pole | dropdown | TWICHUI_fishingPole = 0 | — |
+| fishingRestoreGear | Put my own gear back when I stop fishing | checkbox | TWICHUI_fishingRestoreGear = true | — |
+| fishingCombatWeapons | Weapons back on a press in combat | checkbox | TWICHUI_fishingCombatWeapons = true | — |
+| fishingLureAuto | Apply a lure when needed | checkbox | TWICHUI_fishingLureAuto = true | — |
+| fishingLure | Preferred lure | dropdown | TWICHUI_fishingLure = 0 | — |
+| fishingLureAlternative | Use another lure when mine runs out | checkbox | TWICHUI_fishingLureAlternative = false | — |
+| fishingContainers | Clams and other containers | dropdown | TWICHUI_fishingContainers = queue | — |
+| fishingOpenWithKey | Open queued clams with the Fishing key | checkbox | TWICHUI_fishingOpenWithKey = true | — |
+| fishing:estimated-values | Estimated values | header | — | — |
+| fishingEconomy | Display estimated values | checkbox | TWICHUI_fishingEconomy = true | — |
+| fishingValuation | Valuation method | dropdown | TWICHUI_fishingValuation = market | — |
+| fishingVendorValue | Display vendor values | checkbox | TWICHUI_fishingVendorValue = false | — |
+| fishingGoldHour | Display estimated gold per hour | checkbox | TWICHUI_fishingGoldHour = true | — |
+| fishingProvisional | Value unopened containers provisionally | checkbox | TWICHUI_fishingProvisional = true | — |
+| fishing:pricing-source | Pricing source | status | — | — |
+| fishing:fishing-mode-2 | Fishing Mode | header | — | — |
+| fishingMode | Presentation | dropdown | TWICHUI_fishingMode = immersive | — |
+| fishingAuto | Start Fishing Mode when I cast | checkbox | TWICHUI_fishingAuto = true | — |
+| fishingCamera | Move the camera | checkbox | TWICHUI_fishingCamera = true | — |
+| fishingZoom | Camera distance (yards) | slider | TWICHUI_fishingZoom = 7 | — |
+| fishingOffset | Camera to the side | dropdown | TWICHUI_fishingOffset = 0 | — |
+| fishingFade | Fade the interface | checkbox | TWICHUI_fishingFade = true | — |
+| fishingMotion | Smooth transitions | checkbox | TWICHUI_fishingMotion = true | — |
+| fishingPrompts | Show key prompts | checkbox | TWICHUI_fishingPrompts = true | — |
+| fishingVibrate | Gamepad pulse on a catch | checkbox | TWICHUI_fishingVibrate = false | — |
+| fishingBrand | Show the TwichUI Fishing emblem | checkbox | TWICHUI_fishingBrand = true | — |
+| fishing:interface-fading | Interface fading | header | — | — |
+| fishingFadeBars | Action bars | checkbox | TWICHUI_fishingFadeBars = true | — |
+| fishingFadeUnits | Unit frames | checkbox | TWICHUI_fishingFadeUnits = true | — |
+| fishingFadeMinimap | Minimap | checkbox | TWICHUI_fishingFadeMinimap = true | — |
+| fishingFadeMeters | Damage meters | checkbox | TWICHUI_fishingFadeMeters = true | — |
+| fishingFadeTwichui | TwichUI camping bar | checkbox | TWICHUI_fishingFadeTwichui = true | — |
+| fishingFadePanels | Other panels | checkbox | TWICHUI_fishingFadePanels = false | — |
+| fishingFadeNotices | Quiet TwichUI's own notices | checkbox | TWICHUI_fishingFadeNotices = true | — |
+| fishingFadeAlpha | Faded opacity (%) | slider | TWICHUI_fishingFadeAlpha = 0 | — |
+| fishingEllesmere | Include EllesmereUI | checkbox | TWICHUI_fishingEllesmere = true | — |
+| fishing:ellesmereui | EllesmereUI | status | — | — |
+| fishing:fishing-mode-can-fade | Fishing Mode can fade | status | — | — |
+| fishing:last-time | Last time | status | — | — |
+| fishing:frames-you-added | Frames you added | status | — | — |
+| fishing:frames-you-added-2 | Frames you added | button | — | — |
+| fishing:fishing-hud | Fishing HUD | header | — | — |
+| fishingCastBar | Show the cast bar | checkbox | TWICHUI_fishingCastBar = true | — |
+| fishingList | Show this session's catches | checkbox | TWICHUI_fishingList = true | — |
+| fishingToasts | Show catch notifications | checkbox | TWICHUI_fishingToasts = true | — |
+| fishingJournalSummary | Show a summary when a session ends | checkbox | TWICHUI_fishingJournalSummary = true | — |
+| fishingJournalScale | Journal size | slider | TWICHUI_fishingJournalScale = 100 | — |
+| fishing:journal-position | Journal position | button | — | — |
+| fishingCastScale | Cast bar size (%) | slider | TWICHUI_fishingCastScale = 100 | — |
+| fishingListScale | Catch list size (%) | slider | TWICHUI_fishingListScale = 100 | — |
+| fishingToastScale | Notification size (%) | slider | TWICHUI_fishingToastScale = 100 | — |
+| fishingRows | Catches shown | slider | TWICHUI_fishingRows = 6 | — |
+| fishingSort | Order catches by | dropdown | TWICHUI_fishingSort = count | — |
+| fishingValueArea | Show the catch-list value area | checkbox | TWICHUI_fishingValueArea = true | — |
+| fishing:place-on-screen | Place on screen | button | — | — |
+| fishing:starting-places | Starting places | button | — | — |
+| fishing:try-fishing-mode | Try Fishing Mode | button | — | — |
+
+## Journey Chronicle (`chronicle`)
+
+A quiet, private journal for this character. It isn't shared, sent or backed up with your configuration.
+
+Navigation: sidebar; adventure. Presentation: Keep a journal of your adventures.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| chronicle:automatic-entries | Automatic entries | header | — | — |
+| chronicle | Keep moments for me automatically | checkbox | TWICHUI_chronicle = true | — |
+| chronicleLevels | Reaching a new level | checkbox | TWICHUI_chronicleLevels = true | Keep moments for me automatically |
+| chronicleZones | Arriving somewhere new | checkbox | TWICHUI_chronicleZones = true | Keep moments for me automatically |
+| chronicleBosses | Defeating an encounter | checkbox | TWICHUI_chronicleBosses = true | Keep moments for me automatically |
+| chronicleDeaths | Falling in battle | checkbox | TWICHUI_chronicleDeaths = false | Keep moments for me automatically |
+| chronicleGold | Gold earned milestones | checkbox | TWICHUI_chronicleGold = true | Keep moments for me automatically |
+| chronicleRiding | Learning to ride | checkbox | TWICHUI_chronicleRiding = true | Keep moments for me automatically |
+| chronicleProfessions | Professions | checkbox | TWICHUI_chronicleProfessions = true | Keep moments for me automatically |
+| chronicleChat | Show Chronicle entries in chat | checkbox | TWICHUI_chronicleChat = true | Keep moments for me automatically |
+| chronicleSound | Play Chronicle opening sound | checkbox | TWICHUI_chronicleSound = true | — |
+| welcomeBack | Show a Welcome Back bookmark | checkbox | TWICHUI_welcomeBack = true | — |
+| chronicleClock | Time format | dropdown | TWICHUI_chronicleClock = 12 | — |
+| chronicle:journey-chronicle | Journey Chronicle | button | — | — |
+| chronicle:appearance | Appearance | header | — | — |
+| chronicle:chronicle-appearance | Chronicle appearance | button | — | — |
+
+## Chronicle appearance (`chronicleLook`)
+
+How the Chronicle window looks. Nothing here changes what is recorded, your entries or notes.
+
+Navigation: Journey Chronicle; adventure. Presentation: Make your journal comfortable to read.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| chronicleLook:the-chronicle-window | The Chronicle window | header | — | — |
+| chronicleLook:chronicle-window | Chronicle window | button | — | — |
+| chronicleLook:background | Background | header | — | — |
+| chronicleLookBgTexture | Background texture | dropdown | TWICHUI_chronicleLookBgTexture = solid | — |
+| chronicleLookBgColor | Background color | swatch | TWICHUI_chronicleLookBgColor = ff261d15 | — |
+| chronicleLookBgOpacity | Background opacity | slider | TWICHUI_chronicleLookBgOpacity = 98 | — |
+| chronicleLookBgTiling | Background tiling | dropdown | TWICHUI_chronicleLookBgTiling = auto | — |
+| chronicleLookBgTileSize | Background tile size | slider | TWICHUI_chronicleLookBgTileSize = 64 | — |
+| chronicleLookBgInset | Background inset | slider | TWICHUI_chronicleLookBgInset = 0 | — |
+| chronicleWindowOpacity | Overall window opacity | slider | TWICHUI_chronicleWindowOpacity = 100 | — |
+| chronicleLook:border | Border | header | — | — |
+| chronicleLookBorderTexture | Border style | dropdown | TWICHUI_chronicleLookBorderTexture = ledger | — |
+| chronicleLookBorderColor | Border color | swatch | TWICHUI_chronicleLookBorderColor = ff8c6e38 | Border style |
+| chronicleLookBorderOpacity | Border opacity | slider | TWICHUI_chronicleLookBorderOpacity = 90 | Border style |
+| chronicleLookBorderSize | Border thickness | slider | TWICHUI_chronicleLookBorderSize = 1 | Border style |
+| chroniclePadding | Content padding | slider | TWICHUI_chroniclePadding = 0 | — |
+| chronicleLook:typography | Typography | header | — | — |
+| chronicleFont | Text font | dropdown | TWICHUI_chronicleFont = default | — |
+| chronicleHeadingFont | Title and headline font | dropdown | TWICHUI_chronicleHeadingFont = inherit | — |
+| chronicleTitleColor | Title color | swatch | TWICHUI_chronicleTitleColor = ffede0c2 | — |
+| chronicleHeadingColor | Headline color | swatch | TWICHUI_chronicleHeadingColor = ffede0c2 | — |
+| chronicleBodyColor | Note color | swatch | TWICHUI_chronicleBodyColor = ffc7bda8 | — |
+| chronicleMetaColor | Date and detail color | swatch | TWICHUI_chronicleMetaColor = ff9e9482 | — |
+| chronicleTextOpacity | Text opacity | slider | TWICHUI_chronicleTextOpacity = 100 | — |
+| chronicleCustomSizes | Set text sizes here | checkbox | TWICHUI_chronicleCustomSizes = false | — |
+| chronicleTitleSize | Title size | slider | TWICHUI_chronicleTitleSize = 16 | Set text sizes here |
+| chronicleHeadingSize | Headline size | slider | TWICHUI_chronicleHeadingSize = 12 | Set text sizes here |
+| chronicleBodySize | Note size | slider | TWICHUI_chronicleBodySize = 10 | Set text sizes here |
+| chronicleMetaSize | Date and detail size | slider | TWICHUI_chronicleMetaSize = 10 | Set text sizes here |
+| chronicleLineSpacing | Line spacing | slider | TWICHUI_chronicleLineSpacing = 0 | — |
+| chronicleOutline | Text outline | dropdown | TWICHUI_chronicleOutline = none | — |
+| chronicleLook:controls-and-accents | Controls and accents | header | — | — |
+| chronicleAccentColor | Accent color | swatch | TWICHUI_chronicleAccentColor = ffc9a34a | — |
+| chronicleHeaderColor | Header band color | swatch | TWICHUI_chronicleHeaderColor = ff33261a | — |
+| chronicleListColor | Entry list color | swatch | TWICHUI_chronicleListColor = ff1d150f | — |
+| chronicleHoverOpacity | Entry highlight | slider | TWICHUI_chronicleHoverOpacity = 6 | — |
+| chronicleShowDividers | Show dividers | checkbox | TWICHUI_chronicleShowDividers = true | — |
+| chronicleWorn | Worn surface | checkbox | TWICHUI_chronicleWorn = true | — |
+| chronicleButtonStyle | Main button | dropdown | TWICHUI_chronicleButtonStyle = filled | — |
+| chronicleScrollThumbColor | Scroll bar thumb | swatch | TWICHUI_chronicleScrollThumbColor = ff8c6e38 | — |
+| chronicleScrollTrackColor | Scroll bar track | swatch | TWICHUI_chronicleScrollTrackColor = ff000000 | — |
+| chronicleDividerColor | Divider color | swatch | TWICHUI_chronicleDividerColor = ff4d3b21 | — |
+| chronicleLook:reset-chronicle-appearance | Reset Chronicle appearance | button | — | — |
+
+## Adventure Center (`adventure`)
+
+Where to go next, a run tracker, the loot index and wishlist, readiness, and a private player journal.
+
+Navigation: sidebar; adventure. Presentation: Plan a dungeon, follow the run, and remember who you played with.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| adventure:adventure-center | Adventure Center | header | — | — |
+| adventureCenter | Use the Adventure Center | checkbox | TWICHUI_adventureCenter = false | — |
+| adventure:adventure-center-2 | Adventure Center | button | — | — |
+| adventure:after-a-run | After a run | header | — | — |
+| adventureSummaryShown | Show a run summary card | checkbox | TWICHUI_adventureSummaryShown = true | Use the Adventure Center |
+| adventureReviewReminder | Suggest rating the group on the summary | checkbox | TWICHUI_adventureReviewReminder = false | Use the Adventure Center |
+| adventure:group-finder | Group Finder | header | — | — |
+| adventureBadgeRecommend | Show suggested dungeons | checkbox | TWICHUI_adventureBadgeRecommend = true | Use the Adventure Center |
+| adventureBadgeWishlist | Mark listings with your wishlist drops | checkbox | TWICHUI_adventureBadgeWishlist = false | Use the Adventure Center |
+| adventureBadgeRating | Mark leaders you have met | checkbox | TWICHUI_adventureBadgeRating = false | Use the Adventure Center |
+| groupFinder_liveUpdates | Follow live listing updates | checkbox | TWICHUI_groupFinder_liveUpdates = true | — |
+| groupFinder_liveInterval | Live update interval (seconds) | slider | TWICHUI_groupFinder_liveInterval = 3 | Follow live listing updates |
+| groupFinder_recruitAlerts | Notice matching recruits | checkbox | TWICHUI_groupFinder_recruitAlerts = false | — |
+| groupFinder_recruitTank | Notice tanks | checkbox | TWICHUI_groupFinder_recruitTank = true | Notice matching recruits |
+| groupFinder_recruitHealer | Notice healers | checkbox | TWICHUI_groupFinder_recruitHealer = true | Notice matching recruits |
+| groupFinder_recruitDamage | Notice damage dealers | checkbox | TWICHUI_groupFinder_recruitDamage = true | Notice matching recruits |
+| groupFinder_recruitHighlight | Highlight matching recruits | checkbox | TWICHUI_groupFinder_recruitHighlight = true | Notice matching recruits |
+| groupFinder_recruitPrioritize | Show matching recruits first | checkbox | TWICHUI_groupFinder_recruitPrioritize = false | Notice matching recruits |
+| groupFinder_recruitMotion | Animate new match highlights | checkbox | TWICHUI_groupFinder_recruitMotion = true | Notice matching recruits |
+| groupFinder_recruitSound | Recruitment notification sound | dropdown | TWICHUI_groupFinder_recruitSound = off | Notice matching recruits |
+| adventure:group-finder-preview | Group Finder preview | button | — | — |
+| adventure:player-journal | Player Journal | header | — | — |
+| adventureRatingTooltips | Show your rating on player tooltips | checkbox | TWICHUI_adventureRatingTooltips = false | Use the Adventure Center |
+
+## Dungeon Tracker (`adventureTracker`)
+
+Arrange the in-game tracker and the Dungeon Tracker data feed.
+
+Navigation: Adventure Center; adventure. Contains a hosted editor. Presentation: Arrange the in-game tracker and the Dungeon Tracker data feed.
+
+Controls are provided by the hosted editor; source and tests are listed in the tracker.
+
+## Dungeon Tracker appearance (`adventureTrackerLook`)
+
+The in-game Dungeon Tracker's background, border, text and layer. Nothing here changes what it shows.
+
+Navigation: Adventure Center; adventure. Presentation: Style the in-game tracker's frame, text and layer.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| adventureTrackerLook:dungeon-tracker | Dungeon Tracker | header | — | — |
+
+## Pins and Pings (`pins`)
+
+Named pins on your world map: local pins only you see, and party pins shared with party members who have TwichUI.
+
+Navigation: sidebar; adventure. Presentation: Save places and share a destination with your group.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| pins:party-pins | Party pins | header | — | — |
+| partyPins | Party pins | checkbox | TWICHUI_partyPins = true | — |
+| pins:your-pins | Your pins | button | — | Party pins |
+| pins:waypoint-commands | Waypoint commands | header | — | — |
+| pinsWayAlso | Also make a pin from /way | checkbox | TWICHUI_pinsWayAlso = false | Party pins |
+| pins:placing-and-showing | Placing and showing | header | — | — |
+| pinsLocalClick | Map click for a local pin | dropdown | TWICHUI_pinsLocalClick = alt | Party pins |
+| pinsPartyClick | Map click for a party pin | dropdown | TWICHUI_pinsPartyClick = altshift | Party pins |
+| pinsLabels | Pin names on the map | dropdown | TWICHUI_pinsLabels = hover | Party pins |
+| pinsMinimap | Show pins on the minimap | checkbox | TWICHUI_pinsMinimap = true | Party pins |
+| pinsMinimapLabels | Pin names on the minimap | dropdown | TWICHUI_pinsMinimapLabels = off | Party pins |
+| pins:data-bar | Data bar | header | — | — |
+| pinsBarText | Text on the data bar | dropdown | TWICHUI_pinsBarText = count | Party pins |
+| pinsBarIcon | Show the icon on the data bar | checkbox | TWICHUI_pinsBarIcon = true | Party pins |
+| pinsBarCustomColor | Use my own text color | checkbox | TWICHUI_pinsBarCustomColor = false | Party pins |
+| pinsBarColor | Data bar text color | swatch | TWICHUI_pinsBarColor = ffc9a34a | Use my own text color |
+| pinsBarFlash | Point out a new pin on the data bar | checkbox | TWICHUI_pinsBarFlash = true | Party pins |
+| pinsBarFlashSeconds | New pin shown for (seconds) | slider | TWICHUI_pinsBarFlashSeconds = 8 | Point out a new pin on the data bar |
+| pinsBarFlashColor | New pin color | swatch | TWICHUI_pinsBarFlashColor = ffe8b64a | Point out a new pin on the data bar |
+| pins:sound | Sound | header | — | — |
+| pinsSound | Play a sound when a party pin arrives | checkbox | TWICHUI_pinsSound = true | Party pins |
+| pinsSoundFile | Sound | dropdown | TWICHUI_pinsSoundFile = TwichUI Map Pin | Play a sound when a party pin arrives |
+| pinsSoundChannel | Volume follows | dropdown | TWICHUI_pinsSoundChannel = SFX | Play a sound when a party pin arrives |
+| pins:hear-the-sound | Hear the sound | button | — | Play a sound when a party pin arrives |
+| pins:appearance | Appearance | header | — | — |
+| pins:pin-appearance | Pin appearance | button | — | Party pins |
+
+## Map pings (`pings`)
+
+Ping a spot on the world map to show your group where, and see the pings they send you.
+
+Navigation: Pins and Pings; adventure. Presentation: Point out a place to your group.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| pings:map-pings | Map pings | header | — | — |
+| mapPings | Map pings | checkbox | TWICHUI_mapPings = true | Party pins |
+| mapPingsSend | Send pings with the gesture | checkbox | TWICHUI_mapPingsSend = true | Map pings |
+| mapPingsReceive | Take in pings from my group | checkbox | TWICHUI_mapPingsReceive = true | Map pings |
+| pinsPingGesture | Ping gesture | dropdown | TWICHUI_pinsPingGesture = ctrlalt | Map pings |
+| pinsPingHint | Show a hint while the gesture's keys are held | checkbox | TWICHUI_pinsPingHint = true | Map pings |
+| pings:ping-the-map | Ping the map | button | — | Map pings |
+| pings:marker-and-sound | Marker and sound | header | — | — |
+| pinsPingSeconds | Ping shown for (seconds) | slider | TWICHUI_pinsPingSeconds = 4 | Map pings |
+| pinsPingReduced | Reduced motion for pings | checkbox | TWICHUI_pinsPingReduced = false | Map pings |
+| pinsPingSound | Play a sound when a ping arrives | checkbox | TWICHUI_pinsPingSound = true | Map pings |
+| pinsPingSoundFile | Ping sound | dropdown | TWICHUI_pinsPingSoundFile = Game map ping | Play a sound when a ping arrives |
+| pinsPingChannel | Volume follows | dropdown | TWICHUI_pinsPingChannel = SFX | Play a sound when a ping arrives |
+| pings:hear-the-sound | Hear the sound | button | — | Play a sound when a ping arrives |
+| pings:recent-pings | Recent pings | header | — | — |
+| pinsPingList | Show the recent pings list | checkbox | TWICHUI_pinsPingList = true | Map pings |
+| pinsPingListSize | Entries in the list (at most) | slider | TWICHUI_pinsPingListSize = 5 | Map pings |
+| pinsPingListMinutes | Keep an entry for (minutes) | slider | TWICHUI_pinsPingListMinutes = 3 | Map pings |
+| pings:try-and-reset | Try and reset | header | — | — |
+| pings:test-ping | Test ping | button | — | Map pings |
+| pings:reset-map-pings | Reset map pings | button | — | Map pings |
+
+## Pin appearance (`pinsLook`)
+
+How the pin window, its data bar menu, the new pin window and pin names on the maps look. Nothing here changes your pins.
+
+Navigation: Pins and Pings; adventure. Presentation: Choose how your pins, labels and windows look.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| pinsLook:data-bar-menu-appearance | Data bar menu appearance | header | — | — |
+| pinsMenuBgTexture | Background texture | dropdown | TWICHUI_pinsMenuBgTexture = solid | Party pins |
+| pinsMenuBgColor | Background color | swatch | TWICHUI_pinsMenuBgColor = ff2b2117 | Party pins |
+| pinsMenuBgOpacity | Background opacity | slider | TWICHUI_pinsMenuBgOpacity = 100 | Party pins |
+| pinsMenuBorderTexture | Border texture | dropdown | TWICHUI_pinsMenuBorderTexture = solid | Party pins |
+| pinsMenuBorderSize | Border thickness | slider | TWICHUI_pinsMenuBorderSize = 1 | Party pins |
+| pinsMenuBorderColor | Border color | swatch | TWICHUI_pinsMenuBorderColor = ff8c6e38 | Party pins |
+| pinsMenuBorderOpacity | Border opacity | slider | TWICHUI_pinsMenuBorderOpacity = 95 | Party pins |
+| pinsLook:preview | Preview | button | — | Party pins |
+| pinsLook:pin-menu-appearance | Pin menu appearance | button | — | Party pins |
+| pinsLook:map-text | Map text | header | — | — |
+| pinsMapFont | Name font | dropdown | TWICHUI_pinsMapFont = default | Party pins |
+| pinsMapSize | Name size | slider | TWICHUI_pinsMapSize = 10 | Party pins |
+| pinsMapColor | Name color | swatch | TWICHUI_pinsMapColor = ffffffff | Party pins |
+| pinsMapOutline | Name outline | dropdown | TWICHUI_pinsMapOutline = none | Party pins |
+| pinsMapShadow | Name shadow | checkbox | TWICHUI_pinsMapShadow = true | Party pins |
+| pinsLook:reset-map-text | Reset map text | button | — | Party pins |
+| pinsLook:window-appearance | Window appearance | header | — | — |
+| pinsLookBgTexture | Background texture | dropdown | TWICHUI_pinsLookBgTexture = solid | Party pins |
+| pinsLookBgColor | Background color | swatch | TWICHUI_pinsLookBgColor = ff1b1613 | Party pins |
+| pinsLookBgOpacity | Background opacity | slider | TWICHUI_pinsLookBgOpacity = 98 | Party pins |
+| pinsLookBorderTexture | Border texture | dropdown | TWICHUI_pinsLookBorderTexture = twichui-frame | Party pins |
+| pinsLookBorderSize | Border thickness | slider | TWICHUI_pinsLookBorderSize = 1 | Party pins |
+| pinsLookBorderColor | Border color | swatch | TWICHUI_pinsLookBorderColor = ffa8804a | Party pins |
+| pinsLookBorderOpacity | Border opacity | slider | TWICHUI_pinsLookBorderOpacity = 90 | Party pins |
+| pinsFont | Text font | dropdown | TWICHUI_pinsFont = default | Party pins |
+| pinsTextSize | Text size | slider | TWICHUI_pinsTextSize = 12 | Party pins |
+| pinsAccent | Accent color | swatch | TWICHUI_pinsAccent = ffc9a34a | Party pins |
+| pinsDensity | Rows | dropdown | TWICHUI_pinsDensity = comfortable | Party pins |
+| pinsLook:reset-window-appearance | Reset window appearance | button | — | Party pins |
+| pinsLook:new-pin-window-appearance | New pin window appearance | header | — | — |
+| pinsEditorBgTexture | Background texture | dropdown | TWICHUI_pinsEditorBgTexture = solid | Party pins |
+| pinsEditorBgColor | Background color | swatch | TWICHUI_pinsEditorBgColor = ff1b1613 | Party pins |
+| pinsEditorBgOpacity | Background opacity | slider | TWICHUI_pinsEditorBgOpacity = 98 | Party pins |
+| pinsEditorBorderTexture | Border texture | dropdown | TWICHUI_pinsEditorBorderTexture = twichui-frame | Party pins |
+| pinsEditorBorderSize | Border thickness | slider | TWICHUI_pinsEditorBorderSize = 1 | Party pins |
+| pinsEditorBorderColor | Border color | swatch | TWICHUI_pinsEditorBorderColor = ffa8804a | Party pins |
+| pinsEditorBorderOpacity | Border opacity | slider | TWICHUI_pinsEditorBorderOpacity = 90 | Party pins |
+| pinsLook:preview-2 | Preview | button | — | Party pins |
+| pinsLook:new-pin-window-appearance-2 | New pin window appearance | button | — | Party pins |
+
+## Navigation (`navigation`)
+
+A walking route to a place you choose, with a frame, a direction arrow and the route on your maps.
+
+Navigation: sidebar; adventure. Presentation: Choose how you follow a route.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| navigation:navigation | Navigation | header | — | — |
+| navigation | Turn on navigation | checkbox | TWICHUI_navigation = false | — |
+| navigation:walking-maps | Walking maps | status | — | Turn on navigation |
+| navigation:how-to-start | How to start | header | — | — |
+| navigationAutoStart | Start when I place a marker | checkbox | TWICHUI_navigationAutoStart = false | Turn on navigation |
+| navigation:what-it-shows | What it shows | header | — | — |
+| navigationFrame | Show the navigation frame | checkbox | TWICHUI_navigationFrame = true | Turn on navigation |
+| navigationArrow | Show the direction arrow | checkbox | TWICHUI_navigationArrow = true | Turn on navigation |
+| navigationWorldTrail | Draw the route on the world map | checkbox | TWICHUI_navigationWorldTrail = true | Turn on navigation |
+| navigationMinimapTrail | Draw the route on the minimap | checkbox | TWICHUI_navigationMinimapTrail = true | Turn on navigation |
+| navigation:getting-there | Getting there | header | — | — |
+| navigationShips | Use boats and zeppelins | checkbox | TWICHUI_navigationShips = true | Turn on navigation |
+| navigationFlights | Use flights you have learned | checkbox | TWICHUI_navigationFlights = true | Turn on navigation |
+| navigationTeleports | Use Mage teleports | checkbox | TWICHUI_navigationTeleports = true | Turn on navigation |
+| navigationHearth | Use the Hearthstone | checkbox | TWICHUI_navigationHearth = true | Turn on navigation |
+| navigationSpeed | How you travel on the ground | dropdown | TWICHUI_navigationSpeed = foot | Turn on navigation |
+| navigation:flights | Flights | header | — | — |
+| navigationHighlightFlight | Highlight the flight to take | checkbox | TWICHUI_navigationHighlightFlight = true | Turn on navigation |
+| navigationAutoFlight | Take the flight for me | checkbox | TWICHUI_navigationAutoFlight = false | Turn on navigation |
+| navigation:arriving-and-leaving-the-route | Arriving and leaving the route | header | — | — |
+| navigationArrival | Arrived within | slider | TWICHUI_navigationArrival = 8 | Turn on navigation |
+| navigationOffRoute | Off the route beyond | slider | TWICHUI_navigationOffRoute = 20 | Turn on navigation |
+| navigationSound | Play a sound on arrival | checkbox | TWICHUI_navigationSound = true | Turn on navigation |
+| navigationReducedMotion | Reduced motion | checkbox | TWICHUI_navigationReducedMotion = false | Turn on navigation |
+| navigation:reset-navigation-settings | Reset navigation settings | button | — | — |
+
+## Navigation appearance (`navigationLook`)
+
+How the navigation frame, the arrow and the route on the maps look. Nothing here changes a route.
+
+Navigation: Navigation; adventure. Contains a hosted editor. Presentation: Preview your route display while you adjust it.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| navigationLook:preview | Preview | header | — | — |
+| navigationLook:preview-2 | Preview | button | — | — |
+| navigationLook:frame-and-arrow | Frame and arrow | header | — | — |
+| navigationLocked | Lock the frame and arrow | checkbox | TWICHUI_navigationLocked = true | — |
+| navigationUnlockMode | Move them in EllesmereUI's Unlock Mode | checkbox | TWICHUI_navigationUnlockMode = false | — |
+| navigationArrowAttached | Show the arrow in the frame | checkbox | TWICHUI_navigationArrowAttached = false | — |
+| navigationFrameScale | Frame size | slider | TWICHUI_navigationFrameScale = 100 | — |
+| navigationArrowScale | Arrow size | slider | TWICHUI_navigationArrowScale = 100 | — |
+| navigationArrowColor | Arrow color | swatch | TWICHUI_navigationArrowColor = ffffffff | — |
+| navigationLook:put-the-frame-and-arrow-back | Put the frame and arrow back | button | — | — |
+| navigationLook:text | Text | header | — | — |
+| navigationFont | Font | dropdown | TWICHUI_navigationFont = default | — |
+| navigationTextSize | Text size | slider | TWICHUI_navigationTextSize = 12 | — |
+| navigationTitleColor | Destination color | swatch | TWICHUI_navigationTitleColor = ffefe6d0 | — |
+| navigationTextColor | Text color | swatch | TWICHUI_navigationTextColor = ffd6cfbd | — |
+| navigationAccent | Accent color | swatch | TWICHUI_navigationAccent = ff5c9491 | — |
+| navigationLook:the-trail | The trail | header | — | — |
+| navigationTrailStyle | Style | dropdown | TWICHUI_navigationTrailStyle = line | — |
+| navigationTrailColor | Trail color | swatch | TWICHUI_navigationTrailColor = ff6cc0b8 | — |
+| navigationTrailOpacity | Trail opacity | slider | TWICHUI_navigationTrailOpacity = 85 | — |
+| navigationTrailWidth | Trail thickness | slider | TWICHUI_navigationTrailWidth = 3 | — |
+| navigationAnts | Moving ants | checkbox | TWICHUI_navigationAnts = true | — |
+| navigationAntSpeed | Ant speed | slider | TWICHUI_navigationAntSpeed = 2 | — |
+| navigationLook:frame-theme | Frame theme | header | — | — |
+| navigationTheme | Theme | dropdown | TWICHUI_navigationTheme = classic | — |
+| navigationLook:frame-background-and-border | Frame background and border | header | — | — |
+| navigationLookBgTexture | Background texture | dropdown | TWICHUI_navigationLookBgTexture = solid | — |
+| navigationLookBgColor | Background color | swatch | TWICHUI_navigationLookBgColor = ff1b1613 | — |
+| navigationLookBgOpacity | Background opacity | slider | TWICHUI_navigationLookBgOpacity = 92 | — |
+| navigationLookBorderTexture | Border texture | dropdown | TWICHUI_navigationLookBorderTexture = solid | — |
+| navigationLookBorderSize | Border thickness | slider | TWICHUI_navigationLookBorderSize = 1 | — |
+| navigationLookBorderColor | Border color | swatch | TWICHUI_navigationLookBorderColor = ffa8804a | — |
+| navigationLookBorderOpacity | Border opacity | slider | TWICHUI_navigationLookBorderOpacity = 80 | — |
+| navigationLook:preview-3 | Preview | button | — | — |
+| navigationLook:reset-the-frame-s-background-and-border | Reset the frame's background and border | button | — | — |
+| navigationLook:reset-navigation-appearance | Reset navigation appearance | button | — | — |
+
+## Vendors and trainers (`npcs`)
+
+The vendors, trainers and services you deal with, noted where they stand and shown on your world map by the kinds you choose.
+
+Navigation: sidebar; adventure. Presentation: Remember the vendors and trainers you discover.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| npcs:vendors-and-trainers | Vendors and trainers | header | — | — |
+| npcMap | Note vendors, trainers and services | checkbox | TWICHUI_npcMap = true | — |
+| npcs:your-list | Your list | status | — | Note vendors, trainers and services |
+| npcs:vendors | Vendors | header | — | — |
+| npcMapShowReagents | Reagent vendors | checkbox | TWICHUI_npcMapShowReagents = true | Note vendors, trainers and services |
+| npcMapShowAmmo | Ammunition | checkbox | TWICHUI_npcMapShowAmmo = true | Note vendors, trainers and services |
+| npcMapShowRepair | Repairs | checkbox | TWICHUI_npcMapShowRepair = true | Note vendors, trainers and services |
+| npcMapShowTrade | Trade supplies | checkbox | TWICHUI_npcMapShowTrade = true | Note vendors, trainers and services |
+| npcMapShowFood | Food and drink | checkbox | TWICHUI_npcMapShowFood = true | Note vendors, trainers and services |
+| npcMapShowRecipes | Recipes | checkbox | TWICHUI_npcMapShowRecipes = false | Note vendors, trainers and services |
+| npcMapShowBags | Bags and quivers | checkbox | TWICHUI_npcMapShowBags = false | Note vendors, trainers and services |
+| npcMapShowVendor | Other merchants | checkbox | TWICHUI_npcMapShowVendor = false | Note vendors, trainers and services |
+| npcs:trainers | Trainers | header | — | — |
+| npcMapShowClassTrainer | Class trainers | checkbox | TWICHUI_npcMapShowClassTrainer = true | Note vendors, trainers and services |
+| npcMapShowProfTrainer | Profession trainers | checkbox | TWICHUI_npcMapShowProfTrainer = true | Note vendors, trainers and services |
+| npcMapShowPetTrainer | Pet trainers | checkbox | TWICHUI_npcMapShowPetTrainer = true | Note vendors, trainers and services |
+| npcMapTrainerClass | Class trainers shown | dropdown | TWICHUI_npcMapTrainerClass = mine | Note vendors, trainers and services |
+| npcs:services | Services | header | — | — |
+| npcMapShowInnkeeper | Innkeepers | checkbox | TWICHUI_npcMapShowInnkeeper = true | Note vendors, trainers and services |
+| npcMapShowBanker | Bankers | checkbox | TWICHUI_npcMapShowBanker = true | Note vendors, trainers and services |
+| npcMapShowAuctioneer | Auctioneers | checkbox | TWICHUI_npcMapShowAuctioneer = true | Note vendors, trainers and services |
+| npcMapShowFlight | Flight masters | checkbox | TWICHUI_npcMapShowFlight = false | Note vendors, trainers and services |
+| npcMapShowStable | Stable masters | checkbox | TWICHUI_npcMapShowStable = false | Note vendors, trainers and services |
+| npcMapShowGuild | Guild masters | checkbox | TWICHUI_npcMapShowGuild = false | Note vendors, trainers and services |
+| npcMapShowSpirit | Spirit healers | checkbox | TWICHUI_npcMapShowSpirit = false | Note vendors, trainers and services |
+| npcs:how-they-show | How they show | header | — | — |
+| npcMapReports | Show NPCs others sent you | checkbox | TWICHUI_npcMapReports = true | Note vendors, trainers and services |
+| npcMapBackdrop | Behind the markers | dropdown | TWICHUI_npcMapBackdrop = none | Note vendors, trainers and services |
+| npcMapReportAlpha | Opacity of NPCs others sent you | slider | TWICHUI_npcMapReportAlpha = 60 | Note vendors, trainers and services |
+| npcMapLabels | Names under the markers | checkbox | TWICHUI_npcMapLabels = false | Note vendors, trainers and services |
+| npcMapMinimap | Also show on the minimap | checkbox | TWICHUI_npcMapMinimap = false | Note vendors, trainers and services |
+| npcMapIconSize | Marker size | slider | TWICHUI_npcMapIconSize = 100 | Note vendors, trainers and services |
+| npcs:reset-what-the-map-shows | Reset what the map shows | button | — | — |
+
+## Vendors and trainers: your list (`npcsList`)
+
+How many NPCs you know, sending your list to other TwichUI users, how lists sent to you are taken in, and removing what is in it.
+
+Navigation: Vendors and trainers; adventure. Presentation: Manage and share your discovered services.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| npcsList:your-list | Your list | header | — | — |
+| npcsList:in-your-list | In your list | status | — | Note vendors, trainers and services |
+| npcsList:sharing | Sharing | header | — | — |
+| npcMapReceive | Lists sent to you | dropdown | TWICHUI_npcMapReceive = ask | Note vendors, trainers and services |
+| npcMapSendReports | Also send what others sent you | checkbox | TWICHUI_npcMapSendReports = false | Note vendors, trainers and services |
+| npcMapLiveGroup | Tell your group about new NPCs as you find them | checkbox | TWICHUI_npcMapLiveGroup = true | Note vendors, trainers and services |
+| npcMapLiveGuild | Tell your guild about new NPCs as you find them | checkbox | TWICHUI_npcMapLiveGuild = true | Note vendors, trainers and services |
+| npcMapLiveReceive | Take in NPCs your group and guild find | checkbox | TWICHUI_npcMapLiveReceive = true | Note vendors, trainers and services |
+| npcsList:send-to-your-group | Send to your group | button | — | Note vendors, trainers and services |
+| npcsList:send-to-your-guild | Send to your guild | button | — | Note vendors, trainers and services |
+| npcsList:send-to-a-player | Send to a player | button | — | Note vendors, trainers and services |
+| npcsList:checking-what-the-game-reports | Checking what the game reports | header | — | — |
+| npcsList:probe | Probe | button | — | — |
+| npcsList:remove | Remove | header | — | — |
+| npcsList:npcs-others-sent-you | NPCs others sent you | button | — | — |
+| npcsList:your-whole-list | Your whole list | button | — | — |
+| npcsList:reset-sharing-choices | Reset sharing choices | button | — | — |
+
+## World Knowledge (`npcsKnowledge`)
+
+Browse the vendors, trainers and services you have noted or been sent, send or forget one, and clear an area.
+
+Navigation: Vendors and trainers; adventure. Contains a hosted editor. Presentation: Browse known services and find one on the map.
+
+Controls are provided by the hosted editor; source and tests are listed in the tracker.
+
+## Guild Locations (`guildLocations`)
+
+Share your own map position with guildmates who use TwichUI, and see theirs.
+
+Navigation: sidebar; adventure. Presentation: Choose whether guildmates can see your location.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| guildLocations:your-location | Your location | header | — | — |
+| guildLocationsState | Guild Locations | dropdown | TWICHUI_guildLocationsState = nil | — |
+| guildLocationsInterval | Update interval while moving | dropdown | TWICHUI_guildLocationsInterval = 15 | — |
+| guildLocations:right-now | Right now | header | — | — |
+| guildLocations:your-choice | Your choice | status | — | — |
+| guildLocations:status | Status | status | — | — |
+| guildLocations:diagnostics | Diagnostics | button | — | — |
+
+## RestedXP (`restedxp`)
+
+The game's waypoint on RestedXP's destination, hiding the guide in situations you choose, and a TwichUI look for the RestedXP Guides window, its waypoint arrow and its timer bars. Guide content and progress are RestedXP's own.
+
+Navigation: sidebar; adventure. Presentation: Choose your guide's behavior and appearance.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| restedxp:restedxp-guide-window | RestedXP guide window | header | — | — |
+| restedxpSkin | Skin the RestedXP guide window | checkbox | TWICHUI_restedxpSkin = false | — |
+| restedxp:restedxp-availability | RestedXP availability | status | — | — |
+| restedxp:guide-window-look | Guide window look | status | — | — |
+| restedxp:twichui-look-in-restedxp | TwichUI look in RestedXP | button | — | Skin the RestedXP guide window |
+| restedxp:map-waypoint | Map waypoint | header | — | — |
+| qolGuideWaypoint | Mark RestedXP's destination | checkbox | TWICHUI_qolGuideWaypoint = false | — |
+| restedxp:window-background-and-border | Window background and border | header | — | — |
+| restedxpLookBgTexture | Window background texture | dropdown | TWICHUI_restedxpLookBgTexture = solid | Skin the RestedXP guide window |
+| restedxpLookBgColor | Window background color | swatch | TWICHUI_restedxpLookBgColor = ff211a12 | Skin the RestedXP guide window |
+| restedxpLookBgOpacity | Window background opacity | slider | TWICHUI_restedxpLookBgOpacity = 92 | Skin the RestedXP guide window |
+| restedxpLookBorderTexture | Window border texture | dropdown | TWICHUI_restedxpLookBorderTexture = solid | Skin the RestedXP guide window |
+| restedxpLookBorderSize | Window border thickness | slider | TWICHUI_restedxpLookBorderSize = 1 | Skin the RestedXP guide window |
+| restedxpLookBorderColor | Window border color | swatch | TWICHUI_restedxpLookBorderColor = ff8c6e38 | Skin the RestedXP guide window |
+| restedxpLookBorderOpacity | Window border opacity | slider | TWICHUI_restedxpLookBorderOpacity = 90 | Skin the RestedXP guide window |
+| restedxp:text | Text | header | — | — |
+| restedxpTitleColor | Title text color | swatch | TWICHUI_restedxpTitleColor = ffe3cf9a | Skin the RestedXP guide window |
+| restedxpTitleFont | Title font | dropdown | TWICHUI_restedxpTitleFont = default | Skin the RestedXP guide window |
+| restedxpTitleOutline | Title outline | dropdown | TWICHUI_restedxpTitleOutline = none | Skin the RestedXP guide window |
+| restedxpBodyColor | Step text color | swatch | TWICHUI_restedxpBodyColor = ffe9e1cf | Skin the RestedXP guide window |
+| restedxpBodyFont | Step text font | dropdown | TWICHUI_restedxpBodyFont = default | Skin the RestedXP guide window |
+| restedxpBodyOutline | Step text outline | dropdown | TWICHUI_restedxpBodyOutline = none | Skin the RestedXP guide window |
+| restedxp:current-step | Current step | header | — | — |
+| restedxpSettingsButton | Show settings button on current-step hover | checkbox | TWICHUI_restedxpSettingsButton = true | Skin the RestedXP guide window |
+| restedxpStepLabel | Step label format | dropdown | TWICHUI_restedxpStepLabel = step | Skin the RestedXP guide window |
+| restedxp:header-and-footer | Header and footer | header | — | — |
+| restedxpShowTitle | Show the guide's title | checkbox | TWICHUI_restedxpShowTitle = true | Skin the RestedXP guide window |
+| restedxpShowLogo | Show RestedXP's logo | checkbox | TWICHUI_restedxpShowLogo = false | Skin the RestedXP guide window |
+| restedxpShowClassIcon | Show the class badge | checkbox | TWICHUI_restedxpShowClassIcon = false | Skin the RestedXP guide window |
+| restedxpShowCog | Show the menu button | checkbox | TWICHUI_restedxpShowCog = true | Skin the RestedXP guide window |
+| restedxpShowResizeHandle | Show the resize handle | checkbox | TWICHUI_restedxpShowResizeHandle = true | Skin the RestedXP guide window |
+| restedxpFooter | Version text | dropdown | TWICHUI_restedxpFooter = subtle | Skin the RestedXP guide window |
+| restedxpDividers | Header and footer borders | dropdown | TWICHUI_restedxpDividers = subtle | Skin the RestedXP guide window |
+| restedxp:text-size | Text size | header | — | — |
+| restedxpCustomSizes | Set text sizes here | checkbox | TWICHUI_restedxpCustomSizes = false | Skin the RestedXP guide window |
+| restedxpTitleSize | Guide title size | slider | TWICHUI_restedxpTitleSize = 11 | Set text sizes here |
+| restedxpActiveSize | Current step text size | slider | TWICHUI_restedxpActiveSize = 11 | Set text sizes here |
+| restedxpListSize | Guide list text size | slider | TWICHUI_restedxpListSize = 9 | Set text sizes here |
+| restedxp:spacing | Spacing | header | — | — |
+| restedxpLineSpacing | Line spacing | slider | TWICHUI_restedxpLineSpacing = 1 | Skin the RestedXP guide window |
+| restedxpStepPadding | Step padding | slider | TWICHUI_restedxpStepPadding = 2 | Skin the RestedXP guide window |
+| restedxpFutureFade | Fade the guide list | slider | TWICHUI_restedxpFutureFade = 35 | Skin the RestedXP guide window |
+| restedxp:scroll-bar | Scroll bar | header | — | — |
+| restedxpScrollbar | Scroll bar style | dropdown | TWICHUI_restedxpScrollbar = slim | Skin the RestedXP guide window |
+| restedxpTintScrollbar | Tint the scroll bar | checkbox | TWICHUI_restedxpTintScrollbar = true | Skin the RestedXP guide window |
+| restedxp:waypoint-arrow | Waypoint arrow | header | — | — |
+| restedxpArrowShape | Arrow shape | dropdown | TWICHUI_restedxpArrowShape = bronze | Skin the RestedXP guide window |
+| restedxpArrowColor | Arrow color | swatch | TWICHUI_restedxpArrowColor = ffffffff | Skin the RestedXP guide window |
+| restedxpArrowOpacity | Arrow opacity | slider | TWICHUI_restedxpArrowOpacity = 100 | Skin the RestedXP guide window |
+| restedxpArrowSize | Arrow size | slider | TWICHUI_restedxpArrowSize = 100 | Skin the RestedXP guide window |
+| restedxpArrowTextShown | Show the arrow's text | checkbox | TWICHUI_restedxpArrowTextShown = true | Skin the RestedXP guide window |
+| restedxpArrowTextSize | Arrow text size | slider | TWICHUI_restedxpArrowTextSize = 100 | Skin the RestedXP guide window |
+| restedxpSkinTimers | Skin timer bars | checkbox | TWICHUI_restedxpSkinTimers = true | Skin the RestedXP guide window |
+| restedxp:timer-bars | Timer bars | header | — | — |
+| restedxpTimerFillGradient | Fill gradient | dropdown | TWICHUI_restedxpTimerFillGradient = horizontal | Skin timer bars |
+| restedxpTimerFillColor | Fill color | swatch | TWICHUI_restedxpTimerFillColor = ff80502d | Skin timer bars |
+| restedxpTimerFillColor2 | Fill gradient end color | swatch | TWICHUI_restedxpTimerFillColor2 = ffc69a52 | Skin timer bars |
+| restedxpTimerFillOpacity | Fill opacity | slider | TWICHUI_restedxpTimerFillOpacity = 100 | Skin timer bars |
+| restedxpTimerFillTexture | Fill texture | dropdown | TWICHUI_restedxpTimerFillTexture = solid | Skin timer bars |
+| restedxpTimerLabelColor | Label color | swatch | TWICHUI_restedxpTimerLabelColor = ffe9e1cf | Skin timer bars |
+| restedxpTimerLabelFont | Label font | dropdown | TWICHUI_restedxpTimerLabelFont = inherit | Skin timer bars |
+| restedxpTimerLabelOutline | Label outline | dropdown | TWICHUI_restedxpTimerLabelOutline = outline | Skin timer bars |
+| restedxpTimerTimeColor | Time color | swatch | TWICHUI_restedxpTimerTimeColor = ffe9e1cf | Skin timer bars |
+| restedxpTimerLabelSize | Label size | slider | TWICHUI_restedxpTimerLabelSize = 10 | Skin timer bars |
+| restedxpTimerTimeSize | Time size | slider | TWICHUI_restedxpTimerTimeSize = 10 | Skin timer bars |
+| restedxpTimerTimeFont | Time font | dropdown | TWICHUI_restedxpTimerTimeFont = inherit | Skin timer bars |
+| restedxpTimerTimeOutline | Time outline | dropdown | TWICHUI_restedxpTimerTimeOutline = inherit | Skin timer bars |
+| restedxpTimerShowIcon | Show RestedXP's clock icon | checkbox | TWICHUI_restedxpTimerShowIcon = false | Skin timer bars |
+| restedxpTimerBarHeight | Bar height | slider | TWICHUI_restedxpTimerBarHeight = 16 | Skin timer bars |
+| restedxpTimerTextPadding | Text padding | slider | TWICHUI_restedxpTimerTextPadding = 4 | Skin timer bars |
+| restedxp:timer-bar-background-and-border | Timer bar background and border | header | — | — |
+| restedxpTimerLookBgTexture | Timer background texture | dropdown | TWICHUI_restedxpTimerLookBgTexture = solid | Skin timer bars |
+| restedxpTimerLookBgColor | Timer background color | swatch | TWICHUI_restedxpTimerLookBgColor = ff17110b | Skin timer bars |
+| restedxpTimerLookBgOpacity | Timer background opacity | slider | TWICHUI_restedxpTimerLookBgOpacity = 85 | Skin timer bars |
+| restedxpTimerLookBorderTexture | Timer border texture | dropdown | TWICHUI_restedxpTimerLookBorderTexture = solid | Skin timer bars |
+| restedxpTimerLookBorderSize | Timer border thickness | slider | TWICHUI_restedxpTimerLookBorderSize = 1 | Skin timer bars |
+| restedxpTimerLookBorderColor | Timer border color | swatch | TWICHUI_restedxpTimerLookBorderColor = ff8c6e38 | Skin timer bars |
+| restedxpTimerLookBorderOpacity | Timer border opacity | slider | TWICHUI_restedxpTimerLookBorderOpacity = 90 | Skin timer bars |
+| restedxp:preview | Preview | button | — | Skin timer bars |
+| restedxp:reset-timer-bars | Reset timer bars | button | — | Skin the RestedXP guide window |
+| restedxp:reset-appearance | Reset appearance | button | — | Skin the RestedXP guide window |
+
+## Vendor restocking (`restock`)
+
+Keep chosen items, such as reagents and ammunition, at a set number in your bags, bought from merchants that sell them.
+
+Navigation: sidebar; economy. Presentation: Choose what to keep stocked at merchants.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| restock:vendor-restocking | Vendor restocking | header | — | — |
+| restock | Restock from merchants | checkbox | TWICHUI_restock = false | — |
+| restockMode | When a merchant sells what you need | dropdown | TWICHUI_restockMode = ask | Restock from merchants |
+| restock:confirm-automatic-buying | Confirm automatic buying | button | — | Restock from merchants |
+| restockUseLimit | Limit spending per merchant visit | checkbox | TWICHUI_restockUseLimit = false | Restock from merchants |
+| restock:spending-limit-per-visit | Spending limit per visit | button | — | Limit spending per merchant visit |
+| restock:restock-items | Restock items | header | — | — |
+| restock:restock-items-2 | Restock items | button | — | — |
+| restock:on-your-list | On your list | status | — | — |
+| restock:question-window-appearance | Question window appearance | header | — | — |
+| restockPromptBgTexture | Background texture | dropdown | TWICHUI_restockPromptBgTexture = solid | — |
+| restockPromptBgColor | Background color | swatch | TWICHUI_restockPromptBgColor = ff1b1613 | — |
+| restockPromptBgOpacity | Background opacity | slider | TWICHUI_restockPromptBgOpacity = 98 | — |
+| restockPromptBorderTexture | Border texture | dropdown | TWICHUI_restockPromptBorderTexture = twichui-crafted | — |
+| restockPromptBorderSize | Border thickness | slider | TWICHUI_restockPromptBorderSize = 1 | Border texture |
+| restockPromptBorderColor | Border color | swatch | TWICHUI_restockPromptBorderColor = ffa8804a | Border texture |
+| restockPromptBorderOpacity | Border opacity | slider | TWICHUI_restockPromptBorderOpacity = 90 | Border texture |
+| restock:preview | Preview | button | — | — |
+| restock:question-window-appearance-2 | Question window appearance | button | — | — |
+
+## Restock items (`restockItems`)
+
+The items vendor restocking keeps in your bags, how many of each, and suggestions for your class's reagents.
+
+Navigation: Vendor restocking; economy. Contains a hosted editor. Presentation: Set a target quantity for each item you keep stocked.
+
+Controls are provided by the hosted editor; source and tests are listed in the tracker.
+
+## Junk marking (`junkMarking`)
+
+Choose which items are marked as junk using your own rules.
+
+Navigation: sidebar; economy. Presentation: Choose which Vendor recommendations may be marked as junk, using rules you build.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| junkMarking:junk-marking | Junk marking | header | — | — |
+| workshopVendorJunk | Mark items as junk | checkbox | TWICHUI_workshopVendorJunk = false | — |
+| junkMarking:item-advisor-service | Item Advisor service | button | — | — |
+| junkMarking:junk-marking-2 | Junk marking | status | — | — |
+| junkMarking:marking-rules | Marking rules | header | — | — |
+| junkMarking:your-rules | Your rules | status | — | — |
+| junkMarking:marking-rules-2 | Marking rules | button | — | — |
+| junkMarking:protections | Protections | header | — | — |
+| junkMarking:never-mark-items | Never mark items | button | — | — |
+| junkMarking:never-mark-list | Never mark list | status | — | — |
+
+## Workshop (`workshop`)
+
+Experimental professions, crafting plans, shopping and market research. Enable it when you want to try it.
+
+Navigation: sidebar; economy. Contains a hosted editor. Presentation: Experimental crafting, shopping and market research. Enable it when you want to try it.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| workshop:general | General | header | — | — |
+| workshopEnabled | Workshop — Experimental | checkbox | TWICHUI_workshopEnabled = false | — |
+| workshopLoadOnLogin | Load Workshop when I log in | checkbox | TWICHUI_workshopLoadOnLogin = false | — |
+| workshop:workshop-options | Workshop options | button | — | — |
+| workshopDetailedPrices | Detailed price display | checkbox | TWICHUI_workshopDetailedPrices = false | — |
+| workshopAdvisorGain | Advisor minimum gain | dropdown | TWICHUI_workshopAdvisorGain = 0 | — |
+| workshop:workshop-window | Workshop window | button | — | — |
+| workshop:auction-house | Auction House | header | — | — |
+| auctionDebug | Use TwichUI Auction House (Experimental) | checkbox | TWICHUI_auctionDebug = false | — |
+| workshopAuctionAdvisorOnly | Start Sell with advisor recommendations only | checkbox | TWICHUI_workshopAuctionAdvisorOnly = false | — |
+| workshopAuctionMaxQuantity | Start with maximum sell quantity | checkbox | TWICHUI_workshopAuctionMaxQuantity = true | — |
+| workshopAuctionDuration | Default auction duration | dropdown | TWICHUI_workshopAuctionDuration = 1 | — |
+| workshop:tooltip-designer | Tooltip Designer | header | — | — |
+| workshop:market-data | Market Data | header | — | — |
+| workshop:saved-market-data | Saved market data | button | — | — |
+| workshop:local-scan-market | Local scan market | status | — | — |
+| workshop:local-scan-faction | Local scan faction | status | — | — |
+| workshop:last-local-scan | Last local scan | status | — | — |
+| workshop:local-scan-freshness | Local scan freshness | status | — | — |
+| workshop:local-scan-coverage | Local scan coverage | status | — | — |
+| workshop:local-scan-history | Local scan history | status | — | — |
+| workshop:data-quality | Data quality | status | — | — |
+| workshop:collection | Collection | status | — | — |
+| workshop:pricing-source | Pricing source | status | — | — |
+| workshop:companion-data | Companion data | status | — | — |
+| workshop:companion-market | Companion market | status | — | — |
+| workshop:loaded-market-generation | Loaded Market generation | status | — | — |
+| workshop:companion-observations | Companion observations | status | — | — |
+| workshop:market-validation | Market validation | status | — | — |
+| workshop:crafting-shopping | Crafting & Shopping | header | — | — |
+| workshop:crafting-options | Crafting options | button | — | — |
+| workshopObjective | Planning objective | dropdown | TWICHUI_workshopObjective = economic | — |
+| workshopCompactMode | Compact view | dropdown | TWICHUI_workshopCompactMode = travel | — |
+| workshopCutMode | Auction house cut in estimates | dropdown | TWICHUI_workshopCutMode = assumed | — |
+| workshop:cut-in-your-sales | Cut in your sales | status | — | — |
+| workshop:deposits-in-estimates | Deposits in estimates | status | — | — |
+| workshopUseGuild | Include guild-bank materials | checkbox | TWICHUI_workshopUseGuild = false | — |
+| workshopProgressNotices | Crafting progress notifications | checkbox | TWICHUI_workshopProgressNotices = true | — |
+| workshop:crafting-progress | Crafting progress | status | — | — |
+
+## Magic Inventory (`magicInventory`)
+
+Rules that pick out items to mail to a character you name, or deposit in your bank or a guild bank tab. Nothing moves until you review it and press the action yourself.
+
+Navigation: sidebar; economy. Contains a hosted editor. Presentation: Choose where your items belong, then review the moves.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| magicInventory:magic-inventory | Magic Inventory | header | — | — |
+| magicInventory | Use Magic Inventory | checkbox | TWICHUI_magicInventory = false | — |
+
+## Auction House (`auction`)
+
+A Sell from Bags tab for listing items from your bags, one at a time, and a mailbox gold summary.
+
+Navigation: sidebar; economy. Presentation: Keep selling and collecting mail close at hand.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| auction:sell-from-your-bags | Sell from your bags | header | — | — |
+| auctionPosting | Show Sell from Bags | checkbox | TWICHUI_auctionPosting = true | — |
+| auction:track-money-collected-from-mail | Track money collected from mail | header | — | — |
+| mailGoldSummary | Show collected mail gold | checkbox | TWICHUI_mailGoldSummary = true | — |
+| auction:pricing-and-totals-explained | Pricing and totals explained | header | — | — |
+| auction:suggested-price | Suggested price | status | — | — |
+| auction:missing-price-data | Missing price data | status | — | — |
+| auction:vendor-warning | Vendor warning | status | — | — |
+| auction:mail-total | Mail total | status | — | — |
+
+## Gear comparison (`gear`)
+
+Quiet upgrade hints in item tooltips and bags. A rough guide from item stats, not a simulation.
+
+Navigation: sidebar; qol. Presentation: Choose where you see estimated gear upgrades.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| gear:upgrade-hints | Upgrade hints | header | — | — |
+| gearHints | Upgrade hints in item tooltips | checkbox | TWICHUI_gearHints = true | — |
+| gearPossible | Show possible upgrades too | checkbox | TWICHUI_gearPossible = true | — |
+| gearFuture | Hint at gear for higher levels | checkbox | TWICHUI_gearFuture = true | — |
+| gearStrictness | How big a gain counts | dropdown | TWICHUI_gearStrictness = balanced | — |
+| gearReveal | Show the reasoning | dropdown | TWICHUI_gearReveal = compare | — |
+| gearTree | Weigh gear for | dropdown | TWICHUI_gearTree = 0 | — |
+| gear:stat-weights | Stat weights | button | — | — |
+| gear:bag-marks | Bag marks | header | — | — |
+| gearBagIcons | Mark upgrades in my bags | checkbox | TWICHUI_gearBagIcons = false | — |
+| gearBagStyle | Bag mark style | dropdown | TWICHUI_gearBagStyle = gold | Mark upgrades in my bags |
+| gear:loot-rolls | Loot rolls | header | — | — |
+| gearRollIcons | Mark upgrades on loot rolls | checkbox | TWICHUI_gearRollIcons = false | — |
+
+## Stat weights (`statWeights`)
+
+How each of your talent trees values stats. Optional: change them only to follow a guide.
+
+Navigation: Gear comparison; qol. Contains a hosted editor. Presentation: Choose a talent tree for your class, then a priority or numeric weights.
+
+Controls are provided by the hosted editor; source and tests are listed in the tracker.
+
+## Notifications (`notifications`)
+
+Small, quiet cards for arriving somewhere new, new training at a level-up, and friends logging in.
+
+Navigation: sidebar; qol. Presentation: Choose the moments you want to hear about.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| notifications:accessibility | Accessibility | header | — | — |
+| arrivalReducedMotion | Reduced motion | checkbox | TWICHUI_arrivalReducedMotion = false | — |
+| notifications:zone-arrival | Zone arrival | header | — | — |
+| arrival | Show a title card when I arrive in a new zone | checkbox | TWICHUI_arrival = true | — |
+| arrivalSubzones | Also for smaller places | checkbox | TWICHUI_arrivalSubzones = true | Show a title card when I arrive in a new zone |
+| arrivalDungeons | Show dungeon and raid arrival cards | checkbox | TWICHUI_arrivalDungeons = true | Show a title card when I arrive in a new zone |
+| arrivalHold | How long the zone card stays | dropdown | TWICHUI_arrivalHold = standard | Show a title card when I arrive in a new zone |
+| notifications:new-training | New training | header | — | — |
+| trainingNotice | Show new training when I level up | checkbox | TWICHUI_trainingNotice = true | — |
+| trainingStyle | Training notification style | dropdown | TWICHUI_trainingStyle = classic | — |
+| notifications:friend-login | Friend login | header | — | — |
+| friendLogin | Show Battle.net friend logins as a TwichUI card | checkbox | TWICHUI_friendLogin = true | — |
+| friendLoginSound | Play a soft chime with it | checkbox | TWICHUI_friendLoginSound = true | Show Battle.net friend logins as a TwichUI card |
+| friendLoginChime | Chime sound | dropdown | TWICHUI_friendLoginChime = TwichUI Friend | Show Battle.net friend logins as a TwichUI card |
+| friendLoginChannel | Chime volume follows | dropdown | TWICHUI_friendLoginChannel = SFX | Show Battle.net friend logins as a TwichUI card |
+| notifications:hear-the-chime | Hear the chime | button | — | Show Battle.net friend logins as a TwichUI card |
+| notifications:party-deaths | Party deaths | header | — | — |
+| partyDeath | Show a card when a party member dies | checkbox | TWICHUI_partyDeath = true | — |
+| partyDeathSound | Play a lament with it | checkbox | TWICHUI_partyDeathSound = true | Show a card when a party member dies |
+| notifications:notification-previews | Notification previews | header | — | — |
+| previewSounds | Play notification sounds in previews | checkbox | TWICHUI_previewSounds = false | — |
+| notifications:zone-arrival-2 | Zone arrival | button | — | — |
+| notifications:training-available | Training available | button | — | — |
+| notifications:friend-login-2 | Friend login | button | — | — |
+| notifications:test-coordinated-sequence | Test coordinated sequence | button | — | — |
+| notifications:clear-previews | Clear previews | button | — | — |
+| notifications:appearance | Appearance | header | — | — |
+| notifications:notification-appearance | Notification appearance | button | — | — |
+
+## Notification appearance (`notificationsLook`)
+
+How the notification cards look. Nothing here changes when a card appears, what it says, where it sits or its sound.
+
+Navigation: Notifications; qol. Presentation: Preview a card, then make it your own.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| notificationsLook:notification-appearance | Notification appearance | header | — | — |
+| notifyLookScope | Customize | dropdown | TWICHUI_notifyLookScope = nil | — |
+| notifyLookOwn | Give this card its own look | checkbox | TWICHUI_notifyLookOwn = nil | — |
+| notificationsLook:divider | Divider | header | — | — |
+| notifyDivider | Divider style | dropdown | TWICHUI_notifyDivider = classic | — |
+| notificationsLook:preview | Preview | header | — | — |
+| notificationsLook:zone-arrival-card | Zone arrival card | button | — | — |
+| notificationsLook:new-training-card | New training card | button | — | — |
+| notificationsLook:friend-login-card | Friend login card | button | — | — |
+| notificationsLook:welcome-back-card | Welcome Back card | button | — | — |
+| notificationsLook:hide-all-previews | Hide all previews | button | — | — |
+| notificationsLook:text | Text | header | — | — |
+| notifyLookTitleFont | Title font | dropdown | TWICHUI_notifyLookTitleFont = nil | — |
+| notifyLookTextFont | Text font | dropdown | TWICHUI_notifyLookTextFont = nil | — |
+| notifyLookTextScale | Text size | slider | TWICHUI_notifyLookTextScale = nil | — |
+| notifyLookOutline | Text outline | dropdown | TWICHUI_notifyLookOutline = nil | — |
+| notifyLookTitleColor | Title color | swatch | TWICHUI_notifyLookTitleColor = nil | — |
+| notifyLookBodyColor | Main text color | swatch | TWICHUI_notifyLookBodyColor = nil | — |
+| notifyLookDetailColor | Detail text color | swatch | TWICHUI_notifyLookDetailColor = nil | — |
+| notifyLookTextOpacity | Text opacity | slider | TWICHUI_notifyLookTextOpacity = nil | — |
+| notificationsLook:accent-and-backdrop | Accent and backdrop | header | — | — |
+| notifyLookAccentColor | Accent color | swatch | TWICHUI_notifyLookAccentColor = nil | — |
+| notifyLookAccentOpacity | Accent opacity | slider | TWICHUI_notifyLookAccentOpacity = nil | — |
+| notifyLookBgColor | Backdrop color | swatch | TWICHUI_notifyLookBgColor = nil | — |
+| notifyLookBgOpacity | Backdrop opacity | slider | TWICHUI_notifyLookBgOpacity = nil | — |
+| notifyLookPadding | Backdrop padding | slider | TWICHUI_notifyLookPadding = nil | — |
+| notificationsLook:reset | Reset | header | — | — |
+| notificationsLook:reset-the-shared-look | Reset the shared look | button | — | — |
+| notificationsLook:reset-this-card | Reset this card | button | — | — |
+
+## Reminders (`reminders`)
+
+
+
+Navigation: sidebar; qol. Contains a hosted editor. Presentation: Your reminders, your way.
+
+| ID | Control / task | Kind | Saved variable / default | Dependency |
+|---|---|---|---|---|
+| reminders:reminders | Reminders | header | — | — |
+| reminders | Show my reminders | checkbox | TWICHUI_reminders = true | — |
+
+## Known ammunition (`ammoCustom`)
+
+Ammunition you register yourself, such as an item a server added, as arrows or bullets, for reminders about ammunition.
+
+Navigation: Reminders; qol. Contains a hosted editor. Presentation: Teach reminders which ammunition your character can use.
+
+Controls are provided by the hosted editor; source and tests are listed in the tracker.
+
 ## Quality of life (`qol`)
 
 Small opt-in conveniences. Each is off until you turn it on, and each does only the one thing it says.
 
-Navigation: sidebar; everyday. Presentation: Small conveniences. Choose what works for you.
+Navigation: sidebar; qol. Presentation: Small conveniences. Choose what works for you.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -287,16 +1467,25 @@ Navigation: sidebar; everyday. Presentation: Small conveniences. Choose what wor
 | qolDeclineInvitesFrom | Still allow invitations from | dropdown | TWICHUI_qolDeclineInvitesFrom = friendsGuild | Decline group invitations |
 | qol:quick-keybind-button | Quick Keybind button | header | — | — |
 | qolQuickKeybind | Quick Keybind button | checkbox | TWICHUI_qolQuickKeybind = false | — |
+| qol:group-finder-zones | Group Finder zones | header | — | — |
+| qolGroupFinderZones | Show zones in the Group Finder | checkbox | TWICHUI_qolGroupFinderZones = false | — |
 | qol:hide-error-messages | Hide error messages | header | — | — |
 | qolHideErrors | Hide error messages | checkbox | TWICHUI_qolHideErrors = false | — |
 | qolHideErrorsKeep | Still show important errors | checkbox | TWICHUI_qolHideErrorsKeep = true | Hide error messages |
+| qol:silence-error-speech | Silence error speech | header | — | — |
 | qolHideErrorSpeech | Silence error speech | checkbox | TWICHUI_qolHideErrorSpeech = false | — |
+| qol:quest-item-sparkles | Quest item sparkles | header | — | — |
+| qolLootSparkles | Show quest item sparkles | checkbox | TWICHUI_qolLootSparkles = false | — |
+| qol:herb-sparkles | Herb sparkles | header | — | — |
+| qolHerbSparkles | Show herb sparkles | checkbox | TWICHUI_qolHerbSparkles = false | — |
+| qol:ore-sparkles | Ore sparkles | header | — | — |
+| qolOreSparkles | Show ore sparkles | checkbox | TWICHUI_qolOreSparkles = false | — |
 
 ## Markers (`markers`)
 
 Keys and a bar for marking your target and the ground. Each is off until you turn it on.
 
-Navigation: sidebar; everyday. Presentation: Mark targets and places with your own shortcuts.
+Navigation: sidebar; qol. Presentation: Mark targets and places with your own shortcuts.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -312,7 +1501,7 @@ Navigation: sidebar; everyday. Presentation: Mark targets and places with your o
 
 A key that marks your target with the next marker, in an order you choose.
 
-Navigation: Markers; everyday. Contains a hosted editor. Presentation: Choose your target sequence and keys.
+Navigation: Markers; qol. Contains a hosted editor. Presentation: Choose your target sequence and keys.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -330,7 +1519,7 @@ Navigation: Markers; everyday. Contains a hosted editor. Presentation: Choose yo
 
 A key that places the next world marker at your mouse pointer, in an order you choose.
 
-Navigation: Markers; everyday. Contains a hosted editor. Presentation: Choose your world marker sequence and keys.
+Navigation: Markers; qol. Contains a hosted editor. Presentation: Choose your world marker sequence and keys.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -346,7 +1535,7 @@ Navigation: Markers; everyday. Contains a hosted editor. Presentation: Choose yo
 
 Hold a key to show a bar of target markers for your target, and click one to mark it.
 
-Navigation: Markers; everyday. Contains a hosted editor. Presentation: Put your markers within easy reach.
+Navigation: Markers; qol. Contains a hosted editor. Presentation: Put your markers within easy reach.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -383,7 +1572,7 @@ Navigation: Markers; everyday. Contains a hosted editor. Presentation: Put your 
 
 Hide unwanted messages, such as gold-selling spam, in the public channels you choose.
 
-Navigation: sidebar; everyday. Presentation: Keep the conversations you want to read.
+Navigation: sidebar; qol. Presentation: Keep the conversations you want to read.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -408,7 +1597,7 @@ Navigation: sidebar; everyday. Presentation: Keep the conversations you want to 
 
 Which channels are cleaned, and which built-in filters each one uses.
 
-Navigation: Chat cleaning; everyday. Contains a hosted editor. Presentation: Choose which channels your filters cover.
+Navigation: Chat cleaning; qol. Contains a hosted editor. Presentation: Choose which channels your filters cover.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -416,7 +1605,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Your own words or patterns to hide, each with the channels it applies to.
 
-Navigation: Chat cleaning; everyday. Contains a hosted editor. Presentation: Build filters and try them before using them.
+Navigation: Chat cleaning; qol. Contains a hosted editor. Presentation: Build filters and try them before using them.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -424,7 +1613,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Messages TwichUI hides while this view is open, and a place to try a message against your rules.
 
-Navigation: Chat cleaning; everyday. Contains a hosted editor. Presentation: See what was filtered and test a message.
+Navigation: Chat cleaning; qol. Contains a hosted editor. Presentation: See what was filtered and test a message.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
 
@@ -432,7 +1621,7 @@ Controls are provided by the hosted editor; source and tests are listed in the t
 
 Two buttons you click to eat or drink the best food or drink in your bags. TwichUI never uses anything for you.
 
-Navigation: sidebar; everyday. Presentation: Keep food and water ready to use.
+Navigation: sidebar; qol. Presentation: Keep food and water ready to use.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -465,7 +1654,7 @@ Navigation: sidebar; everyday. Presentation: Keep food and water ready to use.
 
 A bar for camping: your campfire kit, the camp objects your professions make, and the Cozy Sleeping Bag. You click; nothing is placed for you.
 
-Navigation: sidebar; everyday. Presentation: Your camp essentials in one place.
+Navigation: sidebar; qol. Presentation: Your camp essentials in one place.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -571,7 +1760,7 @@ Navigation: sidebar; everyday. Presentation: Your camp essentials in one place.
 
 A progress bar while you lie in the Cozy Sleeping Bag: three minutes, a notch at each minute you earn another 1% experience, and a timer.
 
-Navigation: Camping bar; everyday. Presentation: Watch your Sleeping Bag rest progress.
+Navigation: Camping bar; qol. Presentation: Watch your Sleeping Bag rest progress.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -617,7 +1806,7 @@ Navigation: Camping bar; everyday. Presentation: Watch your Sleeping Bag rest pr
 
 A sound when an aura you listed lands on you, grows or fades. Off until you turn it on.
 
-Navigation: sidebar; everyday. Presentation: Choose sounds for the auras you want to notice.
+Navigation: sidebar; qol. Presentation: Choose sounds for the auras you want to notice.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -645,168 +1834,15 @@ Navigation: sidebar; everyday. Presentation: Choose sounds for the auras you wan
 
 The auras you listed, by spell ID, with the category that picks each one's sound.
 
-Navigation: Hazard alerts; everyday. Contains a hosted editor. Presentation: Choose an aura, an event and an alert sound.
+Navigation: Hazard alerts; qol. Contains a hosted editor. Presentation: Choose an aura, an event and an alert sound.
 
 Controls are provided by the hosted editor; source and tests are listed in the tracker.
-
-## Vendor restocking (`restock`)
-
-Keep chosen items, such as reagents and ammunition, at a set number in your bags, bought from merchants that sell them.
-
-Navigation: sidebar; everyday. Presentation: Choose what to keep stocked at merchants.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| restock:vendor-restocking | Vendor restocking | header | — | — |
-| restock | Restock from merchants | checkbox | TWICHUI_restock = false | — |
-| restockMode | When a merchant sells what you need | dropdown | TWICHUI_restockMode = ask | Restock from merchants |
-| restock:confirm-automatic-buying | Confirm automatic buying | button | — | Restock from merchants |
-| restockUseLimit | Limit spending per merchant visit | checkbox | TWICHUI_restockUseLimit = false | Restock from merchants |
-| restock:spending-limit-per-visit | Spending limit per visit | button | — | Limit spending per merchant visit |
-| restock:restock-items | Restock items | header | — | — |
-| restock:restock-items-2 | Restock items | button | — | — |
-| restock:on-your-list | On your list | status | — | — |
-| restock:question-window-appearance | Question window appearance | header | — | — |
-| restockPromptBgTexture | Background texture | dropdown | TWICHUI_restockPromptBgTexture = solid | — |
-| restockPromptBgColor | Background color | swatch | TWICHUI_restockPromptBgColor = ff1b1613 | — |
-| restockPromptBgOpacity | Background opacity | slider | TWICHUI_restockPromptBgOpacity = 98 | — |
-| restockPromptBorderTexture | Border texture | dropdown | TWICHUI_restockPromptBorderTexture = twichui-frame | — |
-| restockPromptBorderSize | Border thickness | slider | TWICHUI_restockPromptBorderSize = 1 | Border texture |
-| restockPromptBorderColor | Border color | swatch | TWICHUI_restockPromptBorderColor = ffa8804a | Border texture |
-| restockPromptBorderOpacity | Border opacity | slider | TWICHUI_restockPromptBorderOpacity = 90 | Border texture |
-| restock:preview | Preview | button | — | — |
-| restock:question-window-appearance-2 | Question window appearance | button | — | — |
-
-## Restock items (`restockItems`)
-
-The items vendor restocking keeps in your bags, how many of each, and suggestions for your class's reagents.
-
-Navigation: Vendor restocking; everyday. Contains a hosted editor. Presentation: Set a target quantity for each item you keep stocked.
-
-Controls are provided by the hosted editor; source and tests are listed in the tracker.
-
-## Workshop (`workshop`)
-
-Your professions' recipes in one window: queue crafts and see the materials you still need.
-
-Navigation: sidebar; everyday. Contains a hosted editor. Presentation: Plan your crafts and see the materials you still need.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| workshop:workshop | Workshop | header | — | — |
-| workshop:workshop-window | Workshop window | button | — | — |
-| workshop:loaded | Loaded | status | — | — |
-| workshop:what-it-does | What it does | header | — | — |
-| workshop:shopping | Shopping | header | — | — |
-| workshop:opportunities | Opportunities | header | — | — |
-| workshop:what-s-it-worth | What's it worth? | header | — | — |
-
-## Magic Inventory (`magicInventory`)
-
-Rules that pick out items to mail to a character you name, or deposit in your bank or a guild bank tab. Nothing moves until you review it and press the action yourself.
-
-Navigation: sidebar; everyday. Contains a hosted editor. Presentation: Choose where your items belong, then review the moves.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| magicInventory:magic-inventory | Magic Inventory | header | — | — |
-| magicInventory | Use Magic Inventory | checkbox | TWICHUI_magicInventory = false | — |
-
-## Auction House (`auction`)
-
-A Sell from Bags tab for listing items from your bags, one at a time, and a mailbox gold summary.
-
-Navigation: sidebar; everyday. Presentation: Keep selling and collecting mail close at hand.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| auction:sell-from-bags | Sell from Bags | header | — | — |
-| auctionPosting | Add a Sell from Bags tab to the Auction House | checkbox | TWICHUI_auctionPosting = true | — |
-| auction:mailbox | Mailbox | header | — | — |
-| mailGoldSummary | Show mailbox gold summary | checkbox | TWICHUI_mailGoldSummary = true | — |
-
-## Journey Chronicle (`chronicle`)
-
-A quiet, private journal for this character. It isn't shared, sent or backed up with your configuration.
-
-Navigation: sidebar; journey. Presentation: Keep a journal of your adventures.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| chronicle:automatic-entries | Automatic entries | header | — | — |
-| chronicle | Keep moments for me automatically | checkbox | TWICHUI_chronicle = true | — |
-| chronicleLevels | Reaching a new level | checkbox | TWICHUI_chronicleLevels = true | Keep moments for me automatically |
-| chronicleZones | Arriving somewhere new | checkbox | TWICHUI_chronicleZones = true | Keep moments for me automatically |
-| chronicleBosses | Defeating an encounter | checkbox | TWICHUI_chronicleBosses = true | Keep moments for me automatically |
-| chronicleDeaths | Falling in battle | checkbox | TWICHUI_chronicleDeaths = false | Keep moments for me automatically |
-| chronicleGold | Gold earned milestones | checkbox | TWICHUI_chronicleGold = true | Keep moments for me automatically |
-| chronicleRiding | Learning to ride | checkbox | TWICHUI_chronicleRiding = true | Keep moments for me automatically |
-| chronicleProfessions | Professions | checkbox | TWICHUI_chronicleProfessions = true | Keep moments for me automatically |
-| chronicleChat | Show Chronicle entries in chat | checkbox | TWICHUI_chronicleChat = true | Keep moments for me automatically |
-| chronicleSound | Play Chronicle opening sound | checkbox | TWICHUI_chronicleSound = true | — |
-| welcomeBack | Show a Welcome Back bookmark | checkbox | TWICHUI_welcomeBack = true | — |
-| chronicleClock | Time format | dropdown | TWICHUI_chronicleClock = 12 | — |
-| chronicle:journey-chronicle | Journey Chronicle | button | — | — |
-| chronicle:appearance | Appearance | header | — | — |
-| chronicle:chronicle-appearance | Chronicle appearance | button | — | — |
-
-## Chronicle appearance (`chronicleLook`)
-
-How the Chronicle window looks. Nothing here changes what is recorded, your entries or notes.
-
-Navigation: Journey Chronicle; journey. Presentation: Make your journal comfortable to read.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| chronicleLook:the-chronicle-window | The Chronicle window | header | — | — |
-| chronicleLook:chronicle-window | Chronicle window | button | — | — |
-| chronicleLook:background | Background | header | — | — |
-| chronicleLookBgTexture | Background texture | dropdown | TWICHUI_chronicleLookBgTexture = solid | — |
-| chronicleLookBgColor | Background color | swatch | TWICHUI_chronicleLookBgColor = ff261d15 | — |
-| chronicleLookBgOpacity | Background opacity | slider | TWICHUI_chronicleLookBgOpacity = 98 | — |
-| chronicleLookBgTiling | Background tiling | dropdown | TWICHUI_chronicleLookBgTiling = auto | — |
-| chronicleLookBgTileSize | Background tile size | slider | TWICHUI_chronicleLookBgTileSize = 64 | — |
-| chronicleLookBgInset | Background inset | slider | TWICHUI_chronicleLookBgInset = 0 | — |
-| chronicleWindowOpacity | Overall window opacity | slider | TWICHUI_chronicleWindowOpacity = 100 | — |
-| chronicleLook:border | Border | header | — | — |
-| chronicleLookBorderTexture | Border style | dropdown | TWICHUI_chronicleLookBorderTexture = ledger | — |
-| chronicleLookBorderColor | Border color | swatch | TWICHUI_chronicleLookBorderColor = ff8c6e38 | Border style |
-| chronicleLookBorderOpacity | Border opacity | slider | TWICHUI_chronicleLookBorderOpacity = 90 | Border style |
-| chronicleLookBorderSize | Border thickness | slider | TWICHUI_chronicleLookBorderSize = 1 | Border style |
-| chroniclePadding | Content padding | slider | TWICHUI_chroniclePadding = 0 | — |
-| chronicleLook:typography | Typography | header | — | — |
-| chronicleFont | Text font | dropdown | TWICHUI_chronicleFont = default | — |
-| chronicleHeadingFont | Title and headline font | dropdown | TWICHUI_chronicleHeadingFont = inherit | — |
-| chronicleTitleColor | Title color | swatch | TWICHUI_chronicleTitleColor = ffede0c2 | — |
-| chronicleHeadingColor | Headline color | swatch | TWICHUI_chronicleHeadingColor = ffede0c2 | — |
-| chronicleBodyColor | Note color | swatch | TWICHUI_chronicleBodyColor = ffc7bda8 | — |
-| chronicleMetaColor | Date and detail color | swatch | TWICHUI_chronicleMetaColor = ff9e9482 | — |
-| chronicleTextOpacity | Text opacity | slider | TWICHUI_chronicleTextOpacity = 100 | — |
-| chronicleCustomSizes | Set text sizes here | checkbox | TWICHUI_chronicleCustomSizes = false | — |
-| chronicleTitleSize | Title size | slider | TWICHUI_chronicleTitleSize = 16 | Set text sizes here |
-| chronicleHeadingSize | Headline size | slider | TWICHUI_chronicleHeadingSize = 12 | Set text sizes here |
-| chronicleBodySize | Note size | slider | TWICHUI_chronicleBodySize = 10 | Set text sizes here |
-| chronicleMetaSize | Date and detail size | slider | TWICHUI_chronicleMetaSize = 10 | Set text sizes here |
-| chronicleLineSpacing | Line spacing | slider | TWICHUI_chronicleLineSpacing = 0 | — |
-| chronicleOutline | Text outline | dropdown | TWICHUI_chronicleOutline = none | — |
-| chronicleLook:controls-and-accents | Controls and accents | header | — | — |
-| chronicleAccentColor | Accent color | swatch | TWICHUI_chronicleAccentColor = ffc9a34a | — |
-| chronicleHeaderColor | Header band color | swatch | TWICHUI_chronicleHeaderColor = ff33261a | — |
-| chronicleListColor | Entry list color | swatch | TWICHUI_chronicleListColor = ff1d150f | — |
-| chronicleHoverOpacity | Entry highlight | slider | TWICHUI_chronicleHoverOpacity = 6 | — |
-| chronicleShowDividers | Show dividers | checkbox | TWICHUI_chronicleShowDividers = true | — |
-| chronicleWorn | Worn surface | checkbox | TWICHUI_chronicleWorn = true | — |
-| chronicleButtonStyle | Main button | dropdown | TWICHUI_chronicleButtonStyle = filled | — |
-| chronicleScrollThumbColor | Scroll bar thumb | swatch | TWICHUI_chronicleScrollThumbColor = ff8c6e38 | — |
-| chronicleScrollTrackColor | Scroll bar track | swatch | TWICHUI_chronicleScrollTrackColor = ff000000 | — |
-| chronicleDividerColor | Divider color | swatch | TWICHUI_chronicleDividerColor = ff4d3b21 | — |
-| chronicleLook:reset-chronicle-appearance | Reset Chronicle appearance | button | — | — |
 
 ## Cozy Sleeping Bag (`cozyBag`)
 
 A small guide to the hidden quest chain behind the Cozy Sleeping Bag, following your own quest history.
 
-Navigation: sidebar; journey. Presentation: Follow your progress toward the Cozy Sleeping Bag.
+Navigation: sidebar; qol. Presentation: Follow your progress toward the Cozy Sleeping Bag.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -828,811 +1864,67 @@ Navigation: sidebar; journey. Presentation: Follow your progress toward the Cozy
 | cozyBag:unlock-card | Unlock card | button | — | — |
 | cozyBag:guide-button | Guide button | button | — | — |
 
-## Pins and Pings (`pins`)
+## Global appearance (`globalAppearance`)
 
-Named pins on your world map: local pins only you see, and party pins shared with party members who have TwichUI.
+Make the shared theme your own. Individual feature appearance choices remain in their own editors.
 
-Navigation: sidebar; map. Presentation: Save places and share a destination with your group.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| pins:party-pins | Party pins | header | — | — |
-| partyPins | Party pins | checkbox | TWICHUI_partyPins = true | — |
-| pins:your-pins | Your pins | button | — | Party pins |
-| pins:waypoint-commands | Waypoint commands | header | — | — |
-| pinsWayAlso | Also make a pin from /way | checkbox | TWICHUI_pinsWayAlso = false | Party pins |
-| pins:placing-and-showing | Placing and showing | header | — | — |
-| pinsLocalClick | Map click for a local pin | dropdown | TWICHUI_pinsLocalClick = alt | Party pins |
-| pinsPartyClick | Map click for a party pin | dropdown | TWICHUI_pinsPartyClick = altshift | Party pins |
-| pinsLabels | Pin names on the map | dropdown | TWICHUI_pinsLabels = hover | Party pins |
-| pinsMinimap | Show pins on the minimap | checkbox | TWICHUI_pinsMinimap = true | Party pins |
-| pinsMinimapLabels | Pin names on the minimap | dropdown | TWICHUI_pinsMinimapLabels = off | Party pins |
-| pins:data-bar | Data bar | header | — | — |
-| pinsBarText | Text on the data bar | dropdown | TWICHUI_pinsBarText = count | Party pins |
-| pinsBarIcon | Show the icon on the data bar | checkbox | TWICHUI_pinsBarIcon = true | Party pins |
-| pinsBarCustomColor | Use my own text color | checkbox | TWICHUI_pinsBarCustomColor = false | Party pins |
-| pinsBarColor | Data bar text color | swatch | TWICHUI_pinsBarColor = ffc9a34a | Use my own text color |
-| pinsBarFlash | Point out a new pin on the data bar | checkbox | TWICHUI_pinsBarFlash = true | Party pins |
-| pinsBarFlashSeconds | New pin shown for (seconds) | slider | TWICHUI_pinsBarFlashSeconds = 8 | Point out a new pin on the data bar |
-| pinsBarFlashColor | New pin color | swatch | TWICHUI_pinsBarFlashColor = ffe8b64a | Point out a new pin on the data bar |
-| pins:sound | Sound | header | — | — |
-| pinsSound | Play a sound when a party pin arrives | checkbox | TWICHUI_pinsSound = true | Party pins |
-| pinsSoundFile | Sound | dropdown | TWICHUI_pinsSoundFile = TwichUI Map Pin | Play a sound when a party pin arrives |
-| pinsSoundChannel | Volume follows | dropdown | TWICHUI_pinsSoundChannel = SFX | Play a sound when a party pin arrives |
-| pins:hear-the-sound | Hear the sound | button | — | Play a sound when a party pin arrives |
-| pins:appearance | Appearance | header | — | — |
-| pins:pin-appearance | Pin appearance | button | — | Party pins |
-
-## Map pings (`pings`)
-
-Ping a spot on the world map to show your group where, and see the pings they send you.
-
-Navigation: Pins and Pings; map. Presentation: Point out a place to your group.
+Navigation: sidebar; appearance. Contains a hosted editor. Presentation: Customize the shared Quiet Forged theme for this profile.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
-| pings:map-pings | Map pings | header | — | — |
-| mapPings | Map pings | checkbox | TWICHUI_mapPings = true | Party pins |
-| mapPingsSend | Send pings with the gesture | checkbox | TWICHUI_mapPingsSend = true | Map pings |
-| mapPingsReceive | Take in pings from my group | checkbox | TWICHUI_mapPingsReceive = true | Map pings |
-| pinsPingGesture | Ping gesture | dropdown | TWICHUI_pinsPingGesture = ctrlalt | Map pings |
-| pinsPingHint | Show a hint while the gesture's keys are held | checkbox | TWICHUI_pinsPingHint = true | Map pings |
-| pings:ping-the-map | Ping the map | button | — | Map pings |
-| pings:marker-and-sound | Marker and sound | header | — | — |
-| pinsPingSeconds | Ping shown for (seconds) | slider | TWICHUI_pinsPingSeconds = 4 | Map pings |
-| pinsPingReduced | Reduced motion for pings | checkbox | TWICHUI_pinsPingReduced = false | Map pings |
-| pinsPingSound | Play a sound when a ping arrives | checkbox | TWICHUI_pinsPingSound = true | Map pings |
-| pinsPingSoundFile | Ping sound | dropdown | TWICHUI_pinsPingSoundFile = Game map ping | Play a sound when a ping arrives |
-| pinsPingChannel | Volume follows | dropdown | TWICHUI_pinsPingChannel = SFX | Play a sound when a ping arrives |
-| pings:hear-the-sound | Hear the sound | button | — | Play a sound when a ping arrives |
-| pings:recent-pings | Recent pings | header | — | — |
-| pinsPingList | Show the recent pings list | checkbox | TWICHUI_pinsPingList = true | Map pings |
-| pinsPingListSize | Entries in the list (at most) | slider | TWICHUI_pinsPingListSize = 5 | Map pings |
-| pinsPingListMinutes | Keep an entry for (minutes) | slider | TWICHUI_pinsPingListMinutes = 3 | Map pings |
-| pings:try-and-reset | Try and reset | header | — | — |
-| pings:test-ping | Test ping | button | — | Map pings |
-| pings:reset-map-pings | Reset map pings | button | — | Map pings |
-
-## Pin appearance (`pinsLook`)
-
-How the pin window, its data bar menu, the new pin window and pin names on the maps look. Nothing here changes your pins.
-
-Navigation: Pins and Pings; map. Presentation: Choose how your pins, labels and windows look.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| pinsLook:data-bar-menu-appearance | Data bar menu appearance | header | — | — |
-| pinsMenuBgTexture | Background texture | dropdown | TWICHUI_pinsMenuBgTexture = solid | Party pins |
-| pinsMenuBgColor | Background color | swatch | TWICHUI_pinsMenuBgColor = ff2b2117 | Party pins |
-| pinsMenuBgOpacity | Background opacity | slider | TWICHUI_pinsMenuBgOpacity = 100 | Party pins |
-| pinsMenuBorderTexture | Border texture | dropdown | TWICHUI_pinsMenuBorderTexture = solid | Party pins |
-| pinsMenuBorderSize | Border thickness | slider | TWICHUI_pinsMenuBorderSize = 1 | Party pins |
-| pinsMenuBorderColor | Border color | swatch | TWICHUI_pinsMenuBorderColor = ff8c6e38 | Party pins |
-| pinsMenuBorderOpacity | Border opacity | slider | TWICHUI_pinsMenuBorderOpacity = 95 | Party pins |
-| pinsLook:preview | Preview | button | — | Party pins |
-| pinsLook:pin-menu-appearance | Pin menu appearance | button | — | Party pins |
-| pinsLook:map-text | Map text | header | — | — |
-| pinsMapFont | Name font | dropdown | TWICHUI_pinsMapFont = default | Party pins |
-| pinsMapSize | Name size | slider | TWICHUI_pinsMapSize = 10 | Party pins |
-| pinsMapColor | Name color | swatch | TWICHUI_pinsMapColor = ffffffff | Party pins |
-| pinsMapOutline | Name outline | dropdown | TWICHUI_pinsMapOutline = none | Party pins |
-| pinsMapShadow | Name shadow | checkbox | TWICHUI_pinsMapShadow = true | Party pins |
-| pinsLook:reset-map-text | Reset map text | button | — | Party pins |
-| pinsLook:window-appearance | Window appearance | header | — | — |
-| pinsLookBgTexture | Background texture | dropdown | TWICHUI_pinsLookBgTexture = solid | Party pins |
-| pinsLookBgColor | Background color | swatch | TWICHUI_pinsLookBgColor = ff1b1613 | Party pins |
-| pinsLookBgOpacity | Background opacity | slider | TWICHUI_pinsLookBgOpacity = 98 | Party pins |
-| pinsLookBorderTexture | Border texture | dropdown | TWICHUI_pinsLookBorderTexture = twichui-frame | Party pins |
-| pinsLookBorderSize | Border thickness | slider | TWICHUI_pinsLookBorderSize = 1 | Party pins |
-| pinsLookBorderColor | Border color | swatch | TWICHUI_pinsLookBorderColor = ffa8804a | Party pins |
-| pinsLookBorderOpacity | Border opacity | slider | TWICHUI_pinsLookBorderOpacity = 90 | Party pins |
-| pinsFont | Text font | dropdown | TWICHUI_pinsFont = default | Party pins |
-| pinsTextSize | Text size | slider | TWICHUI_pinsTextSize = 12 | Party pins |
-| pinsAccent | Accent color | swatch | TWICHUI_pinsAccent = ffc9a34a | Party pins |
-| pinsDensity | Rows | dropdown | TWICHUI_pinsDensity = comfortable | Party pins |
-| pinsLook:reset-window-appearance | Reset window appearance | button | — | Party pins |
-| pinsLook:new-pin-window-appearance | New pin window appearance | header | — | — |
-| pinsEditorBgTexture | Background texture | dropdown | TWICHUI_pinsEditorBgTexture = solid | Party pins |
-| pinsEditorBgColor | Background color | swatch | TWICHUI_pinsEditorBgColor = ff1b1613 | Party pins |
-| pinsEditorBgOpacity | Background opacity | slider | TWICHUI_pinsEditorBgOpacity = 98 | Party pins |
-| pinsEditorBorderTexture | Border texture | dropdown | TWICHUI_pinsEditorBorderTexture = twichui-frame | Party pins |
-| pinsEditorBorderSize | Border thickness | slider | TWICHUI_pinsEditorBorderSize = 1 | Party pins |
-| pinsEditorBorderColor | Border color | swatch | TWICHUI_pinsEditorBorderColor = ffa8804a | Party pins |
-| pinsEditorBorderOpacity | Border opacity | slider | TWICHUI_pinsEditorBorderOpacity = 90 | Party pins |
-| pinsLook:preview-2 | Preview | button | — | Party pins |
-| pinsLook:new-pin-window-appearance-2 | New pin window appearance | button | — | Party pins |
-
-## Map Toolbar (`mapToolbar`)
-
-The bar in the world map's title row, with buttons for your pins, group pins, group pings and navigation.
-
-Navigation: sidebar; map. Presentation: Keep your map tools and filters together.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| mapToolbar:map-tools-bar | Map tools bar | header | — | — |
-| pinsToolbar | Show the map tools bar | checkbox | TWICHUI_pinsToolbar = true | Party pins |
-| mapToolbar:npc-search | NPC search | header | — | — |
-| pinsNpcSearch | Show NPC search | checkbox | TWICHUI_pinsNpcSearch = false | Show the map tools bar |
-| mapToolbar:npc-filters | NPC filters | header | — | — |
-| pinsNpcFilter | Show NPC filter button | checkbox | TWICHUI_pinsNpcFilter = true | Show the map tools bar |
-
-## World map (`worldMap`)
-
-One seamless world map: zoom from the whole world into any zone, with terrain detail, caves' and dungeons' maps.
-
-Navigation: sidebar; map. Presentation: Make the world map easier to explore.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| worldMap:world-map | World map | header | — | — |
-| mapExplore | Turn on map exploration | checkbox | TWICHUI_mapExplore = false | — |
-| worldMap:status | Status | status | — | Turn on map exploration |
-| worldMap:zoom-and-panning | Zoom and panning | header | — | — |
-| mapExploreMaxZoom | Deepest zoom | slider | TWICHUI_mapExploreMaxZoom = 48 | Turn on map exploration |
-| mapExploreWheelStep | Zoom per wheel notch | slider | TWICHUI_mapExploreWheelStep = 25 | Turn on map exploration |
-| mapExploreSmooth | Smooth zoom and moves | checkbox | TWICHUI_mapExploreSmooth = true | Turn on map exploration |
-| mapExploreControls | Show the zoom buttons on the map | checkbox | TWICHUI_mapExploreControls = true | Turn on map exploration |
-| mapExploreUnexplored | Unexplored areas | dropdown | TWICHUI_mapExploreUnexplored = dim | Turn on map exploration |
-| worldMap:current-view | Current view | button | — | — |
-| worldMap:detail | Detail | header | — | — |
-| mapExploreDetail | Terrain detail up close | checkbox | TWICHUI_mapExploreDetail = true | Turn on map exploration |
-| mapExploreDetailStrength | Detail strength | slider | TWICHUI_mapExploreDetailStrength = 70 | Turn on map exploration |
-| worldMap:reset-map-exploration-settings | Reset map exploration settings | button | — | — |
-
-## World map places (`worldMapPlaces`)
-
-Dungeon entrances, caves, and boat and zeppelin docks on the world map, and what clicking them does.
-
-Navigation: World map; map. Presentation: Choose the places shown on your map.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| worldMapPlaces:places | Places | header | — | — |
-| worldMapPlaces:what-is-known | What is known | status | — | — |
-| mapExploreDungeons | Dungeon and raid entrances | checkbox | TWICHUI_mapExploreDungeons = true | — |
-| mapExploreCaves | Caves | checkbox | TWICHUI_mapExploreCaves = true | — |
-| mapExploreTravel | Boat and zeppelin docks | checkbox | TWICHUI_mapExploreTravel = true | — |
-| mapExploreLabels | Names when zoomed in | checkbox | TWICHUI_mapExploreLabels = true | — |
-| mapExploreIconSize | Marker size | slider | TWICHUI_mapExploreIconSize = 100 | — |
-| mapExploreIconOpacity | Marker opacity | slider | TWICHUI_mapExploreIconOpacity = 100 | — |
-| worldMapPlaces:reset-places | Reset places | button | — | — |
-
-## Navigation (`navigation`)
-
-A walking route to a place you choose, with a frame, a direction arrow and the route on your maps.
-
-Navigation: sidebar; map. Presentation: Choose how you follow a route.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| navigation:navigation | Navigation | header | — | — |
-| navigation | Turn on navigation | checkbox | TWICHUI_navigation = false | — |
-| navigation:walking-maps | Walking maps | status | — | Turn on navigation |
-| navigation:how-to-start | How to start | header | — | — |
-| navigationAutoStart | Start when I place a marker | checkbox | TWICHUI_navigationAutoStart = false | Turn on navigation |
-| navigation:what-it-shows | What it shows | header | — | — |
-| navigationFrame | Show the navigation frame | checkbox | TWICHUI_navigationFrame = true | Turn on navigation |
-| navigationArrow | Show the direction arrow | checkbox | TWICHUI_navigationArrow = true | Turn on navigation |
-| navigationWorldTrail | Draw the route on the world map | checkbox | TWICHUI_navigationWorldTrail = true | Turn on navigation |
-| navigationMinimapTrail | Draw the route on the minimap | checkbox | TWICHUI_navigationMinimapTrail = true | Turn on navigation |
-| navigation:getting-there | Getting there | header | — | — |
-| navigationShips | Use boats and zeppelins | checkbox | TWICHUI_navigationShips = true | Turn on navigation |
-| navigationFlights | Use flights you have learned | checkbox | TWICHUI_navigationFlights = true | Turn on navigation |
-| navigationTeleports | Use Mage teleports | checkbox | TWICHUI_navigationTeleports = true | Turn on navigation |
-| navigationHearth | Use the Hearthstone | checkbox | TWICHUI_navigationHearth = true | Turn on navigation |
-| navigationSpeed | How you travel on the ground | dropdown | TWICHUI_navigationSpeed = foot | Turn on navigation |
-| navigation:arriving-and-leaving-the-route | Arriving and leaving the route | header | — | — |
-| navigationArrival | Arrived within | slider | TWICHUI_navigationArrival = 8 | Turn on navigation |
-| navigationOffRoute | Off the route beyond | slider | TWICHUI_navigationOffRoute = 20 | Turn on navigation |
-| navigationSound | Play a sound on arrival | checkbox | TWICHUI_navigationSound = true | Turn on navigation |
-| navigationReducedMotion | Reduced motion | checkbox | TWICHUI_navigationReducedMotion = false | Turn on navigation |
-| navigation:reset-navigation-settings | Reset navigation settings | button | — | — |
-
-## Navigation appearance (`navigationLook`)
-
-How the navigation frame, the arrow and the route on the maps look. Nothing here changes a route.
-
-Navigation: Navigation; map. Contains a hosted editor. Presentation: Preview your route display while you adjust it.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| navigationLook:preview | Preview | header | — | — |
-| navigationLook:preview-2 | Preview | button | — | — |
-| navigationLook:frame-and-arrow | Frame and arrow | header | — | — |
-| navigationLocked | Lock the frame and arrow | checkbox | TWICHUI_navigationLocked = true | — |
-| navigationUnlockMode | Move them in EllesmereUI's Unlock Mode | checkbox | TWICHUI_navigationUnlockMode = false | — |
-| navigationArrowAttached | Show the arrow in the frame | checkbox | TWICHUI_navigationArrowAttached = false | — |
-| navigationFrameScale | Frame size | slider | TWICHUI_navigationFrameScale = 100 | — |
-| navigationArrowScale | Arrow size | slider | TWICHUI_navigationArrowScale = 100 | — |
-| navigationArrowColor | Arrow color | swatch | TWICHUI_navigationArrowColor = ffffffff | — |
-| navigationLook:put-the-frame-and-arrow-back | Put the frame and arrow back | button | — | — |
-| navigationLook:text | Text | header | — | — |
-| navigationFont | Font | dropdown | TWICHUI_navigationFont = default | — |
-| navigationTextSize | Text size | slider | TWICHUI_navigationTextSize = 12 | — |
-| navigationTitleColor | Destination color | swatch | TWICHUI_navigationTitleColor = ffefe6d0 | — |
-| navigationTextColor | Text color | swatch | TWICHUI_navigationTextColor = ffd6cfbd | — |
-| navigationAccent | Accent color | swatch | TWICHUI_navigationAccent = ff5c9491 | — |
-| navigationLook:the-trail | The trail | header | — | — |
-| navigationTrailStyle | Style | dropdown | TWICHUI_navigationTrailStyle = line | — |
-| navigationTrailColor | Trail color | swatch | TWICHUI_navigationTrailColor = ff6cc0b8 | — |
-| navigationTrailOpacity | Trail opacity | slider | TWICHUI_navigationTrailOpacity = 85 | — |
-| navigationTrailWidth | Trail thickness | slider | TWICHUI_navigationTrailWidth = 3 | — |
-| navigationAnts | Moving ants | checkbox | TWICHUI_navigationAnts = true | — |
-| navigationAntSpeed | Ant speed | slider | TWICHUI_navigationAntSpeed = 2 | — |
-| navigationLook:frame-theme | Frame theme | header | — | — |
-| navigationTheme | Theme | dropdown | TWICHUI_navigationTheme = classic | — |
-| navigationLook:frame-background-and-border | Frame background and border | header | — | — |
-| navigationLookBgTexture | Background texture | dropdown | TWICHUI_navigationLookBgTexture = solid | — |
-| navigationLookBgColor | Background color | swatch | TWICHUI_navigationLookBgColor = ff1b1613 | — |
-| navigationLookBgOpacity | Background opacity | slider | TWICHUI_navigationLookBgOpacity = 92 | — |
-| navigationLookBorderTexture | Border texture | dropdown | TWICHUI_navigationLookBorderTexture = solid | — |
-| navigationLookBorderSize | Border thickness | slider | TWICHUI_navigationLookBorderSize = 1 | — |
-| navigationLookBorderColor | Border color | swatch | TWICHUI_navigationLookBorderColor = ffa8804a | — |
-| navigationLookBorderOpacity | Border opacity | slider | TWICHUI_navigationLookBorderOpacity = 80 | — |
-| navigationLook:preview-3 | Preview | button | — | — |
-| navigationLook:reset-the-frame-s-background-and-border | Reset the frame's background and border | button | — | — |
-| navigationLook:reset-navigation-appearance | Reset navigation appearance | button | — | — |
-
-## Vendors and trainers (`npcs`)
-
-The vendors, trainers and services you deal with, noted where they stand and shown on your world map by the kinds you choose.
-
-Navigation: sidebar; map. Presentation: Remember the vendors and trainers you discover.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| npcs:vendors-and-trainers | Vendors and trainers | header | — | — |
-| npcMap | Note vendors, trainers and services | checkbox | TWICHUI_npcMap = true | — |
-| npcs:your-list | Your list | status | — | Note vendors, trainers and services |
-| npcs:vendors | Vendors | header | — | — |
-| npcMapShowReagents | Reagent vendors | checkbox | TWICHUI_npcMapShowReagents = true | Note vendors, trainers and services |
-| npcMapShowAmmo | Ammunition | checkbox | TWICHUI_npcMapShowAmmo = true | Note vendors, trainers and services |
-| npcMapShowRepair | Repairs | checkbox | TWICHUI_npcMapShowRepair = true | Note vendors, trainers and services |
-| npcMapShowTrade | Trade supplies | checkbox | TWICHUI_npcMapShowTrade = true | Note vendors, trainers and services |
-| npcMapShowFood | Food and drink | checkbox | TWICHUI_npcMapShowFood = true | Note vendors, trainers and services |
-| npcMapShowRecipes | Recipes | checkbox | TWICHUI_npcMapShowRecipes = false | Note vendors, trainers and services |
-| npcMapShowBags | Bags and quivers | checkbox | TWICHUI_npcMapShowBags = false | Note vendors, trainers and services |
-| npcMapShowVendor | Other merchants | checkbox | TWICHUI_npcMapShowVendor = false | Note vendors, trainers and services |
-| npcs:trainers | Trainers | header | — | — |
-| npcMapShowClassTrainer | Class trainers | checkbox | TWICHUI_npcMapShowClassTrainer = true | Note vendors, trainers and services |
-| npcMapShowProfTrainer | Profession trainers | checkbox | TWICHUI_npcMapShowProfTrainer = true | Note vendors, trainers and services |
-| npcMapShowPetTrainer | Pet trainers | checkbox | TWICHUI_npcMapShowPetTrainer = true | Note vendors, trainers and services |
-| npcMapTrainerClass | Class trainers shown | dropdown | TWICHUI_npcMapTrainerClass = mine | Note vendors, trainers and services |
-| npcs:services | Services | header | — | — |
-| npcMapShowInnkeeper | Innkeepers | checkbox | TWICHUI_npcMapShowInnkeeper = true | Note vendors, trainers and services |
-| npcMapShowBanker | Bankers | checkbox | TWICHUI_npcMapShowBanker = true | Note vendors, trainers and services |
-| npcMapShowAuctioneer | Auctioneers | checkbox | TWICHUI_npcMapShowAuctioneer = true | Note vendors, trainers and services |
-| npcMapShowFlight | Flight masters | checkbox | TWICHUI_npcMapShowFlight = false | Note vendors, trainers and services |
-| npcMapShowStable | Stable masters | checkbox | TWICHUI_npcMapShowStable = false | Note vendors, trainers and services |
-| npcMapShowGuild | Guild masters | checkbox | TWICHUI_npcMapShowGuild = false | Note vendors, trainers and services |
-| npcMapShowSpirit | Spirit healers | checkbox | TWICHUI_npcMapShowSpirit = false | Note vendors, trainers and services |
-| npcs:how-they-show | How they show | header | — | — |
-| npcMapReports | Show NPCs others sent you | checkbox | TWICHUI_npcMapReports = true | Note vendors, trainers and services |
-| npcMapBackdrop | Behind the markers | dropdown | TWICHUI_npcMapBackdrop = none | Note vendors, trainers and services |
-| npcMapReportAlpha | Opacity of NPCs others sent you | slider | TWICHUI_npcMapReportAlpha = 60 | Note vendors, trainers and services |
-| npcMapLabels | Names under the markers | checkbox | TWICHUI_npcMapLabels = false | Note vendors, trainers and services |
-| npcMapMinimap | Also show on the minimap | checkbox | TWICHUI_npcMapMinimap = false | Note vendors, trainers and services |
-| npcMapIconSize | Marker size | slider | TWICHUI_npcMapIconSize = 100 | Note vendors, trainers and services |
-| npcs:reset-what-the-map-shows | Reset what the map shows | button | — | — |
-
-## Vendors and trainers: your list (`npcsList`)
-
-How many NPCs you know, sending your list to other TwichUI users, how lists sent to you are taken in, and removing what is in it.
-
-Navigation: Vendors and trainers; map. Presentation: Manage and share your discovered services.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| npcsList:your-list | Your list | header | — | — |
-| npcsList:in-your-list | In your list | status | — | Note vendors, trainers and services |
-| npcsList:sharing | Sharing | header | — | — |
-| npcMapReceive | Lists sent to you | dropdown | TWICHUI_npcMapReceive = ask | Note vendors, trainers and services |
-| npcMapSendReports | Also send what others sent you | checkbox | TWICHUI_npcMapSendReports = false | Note vendors, trainers and services |
-| npcMapLiveGroup | Tell your group about new NPCs as you find them | checkbox | TWICHUI_npcMapLiveGroup = true | Note vendors, trainers and services |
-| npcMapLiveGuild | Tell your guild about new NPCs as you find them | checkbox | TWICHUI_npcMapLiveGuild = true | Note vendors, trainers and services |
-| npcMapLiveReceive | Take in NPCs your group and guild find | checkbox | TWICHUI_npcMapLiveReceive = true | Note vendors, trainers and services |
-| npcsList:send-to-your-group | Send to your group | button | — | Note vendors, trainers and services |
-| npcsList:send-to-your-guild | Send to your guild | button | — | Note vendors, trainers and services |
-| npcsList:send-to-a-player | Send to a player | button | — | Note vendors, trainers and services |
-| npcsList:checking-what-the-game-reports | Checking what the game reports | header | — | — |
-| npcsList:probe | Probe | button | — | — |
-| npcsList:remove | Remove | header | — | — |
-| npcsList:npcs-others-sent-you | NPCs others sent you | button | — | — |
-| npcsList:your-whole-list | Your whole list | button | — | — |
-| npcsList:reset-sharing-choices | Reset sharing choices | button | — | — |
-
-## World Knowledge (`npcsKnowledge`)
-
-Browse the vendors, trainers and services you have noted or been sent, send or forget one, and clear an area.
-
-Navigation: Vendors and trainers; map. Contains a hosted editor. Presentation: Browse known services and find one on the map.
-
-Controls are provided by the hosted editor; source and tests are listed in the tracker.
-
-## Guild Locations (`guildLocations`)
-
-Share your own map position with guildmates who use TwichUI, and see theirs.
-
-Navigation: sidebar; map. Presentation: Choose whether guildmates can see your location.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| guildLocations:your-location | Your location | header | — | — |
-| guildLocationsState | Guild Locations | dropdown | TWICHUI_guildLocationsState = nil | — |
-| guildLocationsInterval | Update interval while moving | dropdown | TWICHUI_guildLocationsInterval = 15 | — |
-| guildLocations:right-now | Right now | header | — | — |
-| guildLocations:your-choice | Your choice | status | — | — |
-| guildLocations:status | Status | status | — | — |
-
-## Gear comparison (`gear`)
-
-Quiet upgrade hints in item tooltips and bags. A rough guide from item stats, not a simulation.
-
-Navigation: sidebar; class. Presentation: Choose where you see estimated gear upgrades.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| gear:upgrade-hints | Upgrade hints | header | — | — |
-| gearHints | Upgrade hints in item tooltips | checkbox | TWICHUI_gearHints = true | — |
-| gearPossible | Show possible upgrades too | checkbox | TWICHUI_gearPossible = true | — |
-| gearFuture | Hint at gear for higher levels | checkbox | TWICHUI_gearFuture = true | — |
-| gearStrictness | How big a gain counts | dropdown | TWICHUI_gearStrictness = balanced | — |
-| gearReveal | Show the reasoning | dropdown | TWICHUI_gearReveal = compare | — |
-| gearTree | Weigh gear for | dropdown | TWICHUI_gearTree = 0 | — |
-| gear:stat-weights | Stat weights | button | — | — |
-| gear:bag-marks | Bag marks | header | — | — |
-| gearBagIcons | Mark upgrades in my bags | checkbox | TWICHUI_gearBagIcons = false | — |
-| gearBagStyle | Bag mark style | dropdown | TWICHUI_gearBagStyle = gold | Mark upgrades in my bags |
-| gear:loot-rolls | Loot rolls | header | — | — |
-| gearRollIcons | Mark upgrades on loot rolls | checkbox | TWICHUI_gearRollIcons = false | — |
-
-## Stat weights (`statWeights`)
-
-How each of your talent trees values stats. Optional: change them only to follow a guide.
-
-Navigation: Gear comparison; class. Contains a hosted editor. Presentation: Choose a class and talent tree, then adjust its stat weights.
-
-Controls are provided by the hosted editor; source and tests are listed in the tracker.
-
-## Mage (`mage`)
-
-Data bar launchers for your teleports, portals and conjuring, a refreshments panel for your group, and selling ordinary food and drink.
-
-Navigation: sidebar; class. Presentation: Keep travel, conjuring and refreshments ready.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| mage:mage-travel | Mage Travel | header | — | — |
-| mageTravel | Mage Travel launcher on my data bar | checkbox | TWICHUI_mageTravel = true | — |
-| mageTravelText | Text on the data bar | dropdown | TWICHUI_mageTravelText = Travel | Mage Travel launcher on my data bar |
-| mage:mage-conjuring | Mage Conjuring | header | — | — |
-| mageConjure | Mage Conjuring launcher on my data bar | checkbox | TWICHUI_mageConjure = true | — |
-| mageConjureText | Text on the data bar | dropdown | TWICHUI_mageConjureText = Conjure | Mage Conjuring launcher on my data bar |
-| mage:mage-refreshments | Mage refreshments | header | — | — |
-| mageRefreshments | Refreshments panel | checkbox | TWICHUI_mageRefreshments = false | — |
-| mage:refreshments-panel | Refreshments panel | button | — | Refreshments panel |
-| refreshmentsText | Text on the data bar | dropdown | TWICHUI_refreshmentsText = progress | Refreshments panel |
-| mageRefreshmentsTrade | Fill trade button and trade tracking | checkbox | TWICHUI_mageRefreshmentsTrade = true | Refreshments panel |
-| mageRefreshmentsAutoFill | Fill trades automatically | checkbox | TWICHUI_mageRefreshmentsAutoFill = true | Fill trade button and trade tracking |
-| refreshmentsTradeGives | Each trade puts in | dropdown | TWICHUI_refreshmentsTradeGives = share | Fill trade button and trade tracking |
-| mage:refreshment-shares | Refreshment shares | button | — | — |
-| mage:sell-ordinary-food-and-drink | Sell ordinary food and drink | header | — | — |
-| mageSell | Sell non-conjured food and drink | checkbox | TWICHUI_mageSell = false | — |
-| mageSellMode | Handling mode | dropdown | TWICHUI_mageSellMode = direct | Sell non-conjured food and drink |
-| mage:ellesmereui-marking-status | EllesmereUI marking status | button | — | Sell non-conjured food and drink |
-| mageSellFood | Sell ordinary food | checkbox | TWICHUI_mageSellFood = true | Sell non-conjured food and drink |
-| mageSellDrink | Sell ordinary drink | checkbox | TWICHUI_mageSellDrink = true | Sell non-conjured food and drink |
-| mageSellDryRun | Dry run: report only, sell nothing | checkbox | TWICHUI_mageSellDryRun = true | Sell non-conjured food and drink |
-| mage:eligible-items-and-never-sell-list | Eligible items and never-sell list | button | — | Sell non-conjured food and drink |
-| mage:broker-menu-appearance | Broker menu appearance | header | — | — |
-| brokerMenuBgTexture | Background texture | dropdown | TWICHUI_brokerMenuBgTexture = solid | — |
-| brokerMenuBgColor | Background color | swatch | TWICHUI_brokerMenuBgColor = ff2b2117 | — |
-| brokerMenuBgOpacity | Background opacity | slider | TWICHUI_brokerMenuBgOpacity = 100 | — |
-| brokerMenuBorderTexture | Border texture | dropdown | TWICHUI_brokerMenuBorderTexture = solid | — |
-| brokerMenuBorderSize | Border thickness | slider | TWICHUI_brokerMenuBorderSize = 1 | — |
-| brokerMenuBorderColor | Border color | swatch | TWICHUI_brokerMenuBorderColor = ff8c6e38 | — |
-| brokerMenuBorderOpacity | Border opacity | slider | TWICHUI_brokerMenuBorderOpacity = 95 | — |
-| mage:preview | Preview | button | — | — |
-| mage:menu-appearance | Menu appearance | button | — | — |
-| mage:refreshments-panel-appearance | Refreshments panel appearance | header | — | — |
-| refreshmentsPanelBgTexture | Background texture | dropdown | TWICHUI_refreshmentsPanelBgTexture = solid | Refreshments panel |
-| refreshmentsPanelBgColor | Background color | swatch | TWICHUI_refreshmentsPanelBgColor = ff1b1613 | Refreshments panel |
-| refreshmentsPanelBgOpacity | Background opacity | slider | TWICHUI_refreshmentsPanelBgOpacity = 98 | Refreshments panel |
-| refreshmentsPanelBorderTexture | Border texture | dropdown | TWICHUI_refreshmentsPanelBorderTexture = twichui-frame | Refreshments panel |
-| refreshmentsPanelBorderSize | Border thickness | slider | TWICHUI_refreshmentsPanelBorderSize = 1 | Refreshments panel |
-| refreshmentsPanelBorderColor | Border color | swatch | TWICHUI_refreshmentsPanelBorderColor = ffa8804a | Refreshments panel |
-| refreshmentsPanelBorderOpacity | Border opacity | slider | TWICHUI_refreshmentsPanelBorderOpacity = 90 | Refreshments panel |
-| mage:preview-2 | Preview | button | — | Refreshments panel |
-| mage:panel-appearance | Panel appearance | button | — | Refreshments panel |
-
-## Refreshment shares (`refreshmentShares`)
-
-How many conjured water and food each class gets in a party and in a raid, and how many you keep.
-
-Navigation: Mage; class. Contains a hosted editor. Presentation: Plan the refreshments you want to share with your group.
-
-Controls are provided by the hosted editor; source and tests are listed in the tracker.
-
-## Class resource bars (`classBars`)
-
-Your class's resources as bars: mana, rage or energy, and combo points on your target. Off until you turn it on.
-
-Navigation: sidebar; class. Presentation: Choose your resources and when to show them.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| classBars:class-resource-bars | Class resource bars | header | — | — |
-| classBars | Show class resource bars | checkbox | TWICHUI_classBars = false | — |
-| classBars:showing-now | Showing now | status | — | Show class resource bars |
-| classBars:when-to-show | When to show | header | — | — |
-| classBarsShow | Show the bars | dropdown | TWICHUI_classBarsShow = always | Show class resource bars |
-| classBarsFadeIdle | Opacity out of combat | slider | TWICHUI_classBarsFadeIdle = 0 | Show class resource bars |
-| classBarsHideDead | Hide while dead or a ghost | checkbox | TWICHUI_classBarsHideDead = true | Show class resource bars |
-| classBarsHideMounted | Hide while mounted | checkbox | TWICHUI_classBarsHideMounted = false | Show class resource bars |
-| classBarsHideVehicle | Hide in vehicles | checkbox | TWICHUI_classBarsHideVehicle = true | Show class resource bars |
-| classBars:place-and-preview | Place and preview | header | — | — |
-| classBars:preview | Preview | button | — | Show class resource bars |
-| classBarsSampleLevel | Sample level | slider | TWICHUI_classBarsSampleLevel = 70 | Preview |
-| classBarsSamplePoints | Sample combo points | slider | TWICHUI_classBarsSamplePoints = 3 | Preview |
-| classBars:move-the-bars | Move the bars | button | — | Show class resource bars |
-| classBars:reset-position | Reset position | button | — | Show class resource bars |
-| classBars:reset | Reset | header | — | — |
-| classBars:when-to-show-2 | When to show | button | — | — |
-
-## Class resource bar layout (`classBarsLayout`)
-
-How big the bars are and where the secondary ones sit.
-
-Navigation: Class resource bars; class. Presentation: Arrange your resource bars.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| classBarsLayout:the-whole-display | The whole display | header | — | — |
-| classBarsScale | Scale | slider | TWICHUI_classBarsScale = 100 | Show class resource bars |
-| classBarsOpacity | Overall opacity | slider | TWICHUI_classBarsOpacity = 100 | Show class resource bars |
-| classBarsSegmentGap | Space between segments | slider | TWICHUI_classBarsSegmentGap = 3 | Show class resource bars |
-| classBarsLayout:main-bar | Main bar | header | — | — |
-| classBarsPrimaryOn | Show the main bar | checkbox | TWICHUI_classBarsPrimaryOn = true | Show class resource bars |
-| classBarsPrimaryWidth | Width | slider | TWICHUI_classBarsPrimaryWidth = 240 | Show class resource bars |
-| classBarsPrimaryHeight | Height | slider | TWICHUI_classBarsPrimaryHeight = 18 | Show class resource bars |
-| classBarsLayout:reset | Reset | header | — | — |
-| classBarsLayout:layout | Layout | button | — | — |
-
-## Class resource bar appearance (`classBarsLook`)
-
-The fill, the text, the background and border, and what your class's own resources do differently.
-
-Navigation: Class resource bars; class. Presentation: Choose the shared look, then customize individual resources.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| classBarsLook:fill | Fill | header | — | — |
-| classBarsTexture | Bar texture | dropdown | TWICHUI_classBarsTexture = solid | Show class resource bars |
-| classBarsFillStyle | Fill | dropdown | TWICHUI_classBarsFillStyle = solid | Show class resource bars |
-| classBarsGradientDir | Gradient direction | dropdown | TWICHUI_classBarsGradientDir = horizontal | Fill |
-| classBarsColorSource | Fill color | dropdown | TWICHUI_classBarsColorSource = resource | Show class resource bars |
-| classBarsColor | Custom color | swatch | TWICHUI_classBarsColor = ffc9a24a | Fill color |
-| classBarsColor2 | Gradient end color | swatch | TWICHUI_classBarsColor2 = ff7a5c1e | Custom color |
-| classBarsShade | Gradient end brightness | slider | TWICHUI_classBarsShade = 60 | Fill |
-| classBarsSmoothing | Ease the fill | checkbox | TWICHUI_classBarsSmoothing = false | Show class resource bars |
-| classBarsLook:text | Text | header | — | — |
-| classBarsPrimaryText | Main bar text | dropdown | TWICHUI_classBarsPrimaryText = current | Show class resource bars |
-| classBarsFont | Font | dropdown | TWICHUI_classBarsFont = default | Show class resource bars |
-| classBarsFontSize | Text size | slider | TWICHUI_classBarsFontSize = 12 | Show class resource bars |
-| classBarsFontOutline | Text outline | dropdown | TWICHUI_classBarsFontOutline = outline | Show class resource bars |
-| classBarsTextColor | Text color | swatch | TWICHUI_classBarsTextColor = fff0e8d2 | Show class resource bars |
-| classBarsTextPlace | Text position | dropdown | TWICHUI_classBarsTextPlace = center | Show class resource bars |
-| classBarsLook:background-and-border | Background and border | header | — | — |
-| classBarsLookBgTexture | Background texture | dropdown | TWICHUI_classBarsLookBgTexture = solid | Show class resource bars |
-| classBarsLookBgColor | Background color | swatch | TWICHUI_classBarsLookBgColor = ff17130e | Show class resource bars |
-| classBarsLookBgOpacity | Background opacity | slider | TWICHUI_classBarsLookBgOpacity = 75 | Show class resource bars |
-| classBarsLookBorderTexture | Border texture | dropdown | TWICHUI_classBarsLookBorderTexture = solid | Show class resource bars |
-| classBarsLookBorderSize | Border thickness | slider | TWICHUI_classBarsLookBorderSize = 1 | Show class resource bars |
-| classBarsLookBorderColor | Border color | swatch | TWICHUI_classBarsLookBorderColor = ff8c6e38 | Show class resource bars |
-| classBarsLookBorderOpacity | Border opacity | slider | TWICHUI_classBarsLookBorderOpacity = 95 | Show class resource bars |
-| classBarsLook:background-and-border-2 | Background and border | button | — | Show class resource bars |
-| classBarsLook:reset | Reset | header | — | — |
-| classBarsLook:fill-and-text | Fill and text | button | — | — |
-| classBarsLook:mage-mana | Mage: Mana | header | — | — |
-| classBarsOvMANASource | Mana fill color | dropdown | TWICHUI_classBarsOvMANASource = inherit | Show class resource bars |
-| classBarsOvMANAColor | Mana custom color | swatch | TWICHUI_classBarsOvMANAColor = nil | Mana fill color |
-| classBarsOvMANAText | Mana text | dropdown | TWICHUI_classBarsOvMANAText = inherit | Show class resource bars |
-| classBarsOvMANAShow | Mana shows | dropdown | TWICHUI_classBarsOvMANAShow = inherit | Show class resource bars |
-| classBarsLook:reset-mana | Reset Mana | button | — | — |
-
-## Class resource bar effects (`classBarsEffects`)
-
-Optional touches when a resource reaches full. Off by default; the bars are complete without them.
-
-Navigation: Class resource bars; class. Presentation: Choose the moments your resource bars emphasize.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| classBarsEffects:effects | Effects | header | — | — |
-| classBarsEffects | Effects | checkbox | TWICHUI_classBarsEffects = false | Show class resource bars |
-| classBarsEffectsAccent | Highlight at the threshold | checkbox | TWICHUI_classBarsEffectsAccent = true | Effects |
-| classBarsEffectsClass | My class's touch | checkbox | TWICHUI_classBarsEffectsClass = true | Effects |
-| classBarsEffectsPoison | Rogue: venom drips | checkbox | TWICHUI_classBarsEffectsPoison = true | Effects |
-| classBarsEffectsThreshold | Threshold | slider | TWICHUI_classBarsEffectsThreshold = 100 | Effects |
-| classBarsEffectsReducedMotion | Reduced motion | checkbox | TWICHUI_classBarsEffectsReducedMotion = false | Effects |
-| classBarsEffects:try-it | Try it | header | — | — |
-| classBarsEffects:test-the-effects | Test the effects | button | — | Effects |
-| classBarsEffects:reset | Reset | header | — | — |
-| classBarsEffects:effects-2 | Effects | button | — | — |
-
-## Action bar glows (`barGlows`)
-
-Your action bar buttons glow when something wants doing: a missing buff, a weapon buff, a seal or tracking, a low reagent, a ready cooldown, a proc or an old rank.
-
-Navigation: sidebar; class. Presentation: Make the action buttons you care about stand out.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| barGlows:action-bar-glows | Action bar glows | header | — | — |
-| barGlows | Make my action buttons glow | checkbox | TWICHUI_barGlows = true | — |
-| barGlows:right-now | Right now | status | — | — |
-| barGlowsQuietInTowns | Stay quiet in towns and inns | checkbox | TWICHUI_barGlowsQuietInTowns = true | Make my action buttons glow |
-| barGlows:spells-and-looks | Spells and looks | button | — | Make my action buttons glow |
-| barGlows:messages | Messages | header | — | — |
-| barGlowsNoticeIcon | Show the spell's icon | checkbox | TWICHUI_barGlowsNoticeIcon = true | Make my action buttons glow |
-| barGlowsNoticeFade | Fade out after a while | checkbox | TWICHUI_barGlowsNoticeFade = true | Make my action buttons glow |
-| barGlowsNoticeSeconds | Fade out after (seconds) | slider | TWICHUI_barGlowsNoticeSeconds = 5 | Make my action buttons glow |
-| barGlows:sample-message | Sample message | button | — | Make my action buttons glow |
-| barGlows:group-buffs | Group buffs | header | — | — |
-| barGlowsPartyBuffs | Party members missing my buffs | checkbox | TWICHUI_barGlowsPartyBuffs = true | Make my action buttons glow |
-| barGlowsPartyGroupFrom | Party: group version from | dropdown | TWICHUI_barGlowsPartyGroupFrom = 2 | Make my action buttons glow |
-| barGlowsRaidBuffs | Raid members missing my buffs | checkbox | TWICHUI_barGlowsRaidBuffs = true | Make my action buttons glow |
-| barGlowsRaidGroupFrom | Raid: group version from | dropdown | TWICHUI_barGlowsRaidGroupFrom = 1 | Make my action buttons glow |
-| barGlows:cooldowns-weapons-and-supplies | Cooldowns, weapons and supplies | header | — | — |
-| barGlowsCooldownsAtFightStart | Ready cooldowns also glow as a fight starts | checkbox | TWICHUI_barGlowsCooldownsAtFightStart = false | Make my action buttons glow |
-| barGlowsWeaponMain | Main-hand weapon buff | dropdown | TWICHUI_barGlowsWeaponMain = auto | Make my action buttons glow |
-| barGlowsWeaponOff | Off-hand weapon buff | dropdown | TWICHUI_barGlowsWeaponOff = auto | Make my action buttons glow |
-| barGlowsReagentBelow | Reagents are low below | slider | TWICHUI_barGlowsReagentBelow = 10 | Make my action buttons glow |
-| barGlowsStockBelow | Items are low below | slider | TWICHUI_barGlowsStockBelow = 20 | Make my action buttons glow |
-| barGlows:bars-that-glow | Bars that glow | header | — | — |
-| barGlowsBar1On | Action Bar 1 | checkbox | TWICHUI_barGlowsBar1On = true | Make my action buttons glow |
-| barGlowsBar2On | Action Bar 2 | checkbox | TWICHUI_barGlowsBar2On = true | Make my action buttons glow |
-| barGlowsBar3On | Action Bar 3 | checkbox | TWICHUI_barGlowsBar3On = true | Make my action buttons glow |
-| barGlowsBar4On | Action Bar 4 | checkbox | TWICHUI_barGlowsBar4On = true | Make my action buttons glow |
-| barGlowsBar5On | Action Bar 5 | checkbox | TWICHUI_barGlowsBar5On = true | Make my action buttons glow |
-| barGlowsBar6On | Action Bar 6 | checkbox | TWICHUI_barGlowsBar6On = true | Make my action buttons glow |
-| barGlowsBar7On | Action Bar 7 | checkbox | TWICHUI_barGlowsBar7On = true | Make my action buttons glow |
-| barGlowsBar8On | Action Bar 8 | checkbox | TWICHUI_barGlowsBar8On = true | Make my action buttons glow |
-| barGlowsBar9On | Action Bar 9 | checkbox | TWICHUI_barGlowsBar9On = true | Make my action buttons glow |
-| barGlowsBar10On | Action Bar 10 | checkbox | TWICHUI_barGlowsBar10On = true | Make my action buttons glow |
-| barGlowsStanceOn | Stance bar | checkbox | TWICHUI_barGlowsStanceOn = true | Make my action buttons glow |
-| barGlows:faded-until-they-glow | Faded until they glow | header | — | — |
-| barGlowsBar1Faded | Fade Action Bar 1 | checkbox | TWICHUI_barGlowsBar1Faded = false | Make my action buttons glow |
-| barGlowsBar2Faded | Fade Action Bar 2 | checkbox | TWICHUI_barGlowsBar2Faded = false | Make my action buttons glow |
-| barGlowsBar3Faded | Fade Action Bar 3 | checkbox | TWICHUI_barGlowsBar3Faded = false | Make my action buttons glow |
-| barGlowsBar4Faded | Fade Action Bar 4 | checkbox | TWICHUI_barGlowsBar4Faded = false | Make my action buttons glow |
-| barGlowsBar5Faded | Fade Action Bar 5 | checkbox | TWICHUI_barGlowsBar5Faded = false | Make my action buttons glow |
-| barGlowsBar6Faded | Fade Action Bar 6 | checkbox | TWICHUI_barGlowsBar6Faded = false | Make my action buttons glow |
-| barGlowsBar7Faded | Fade Action Bar 7 | checkbox | TWICHUI_barGlowsBar7Faded = false | Make my action buttons glow |
-| barGlowsBar8Faded | Fade Action Bar 8 | checkbox | TWICHUI_barGlowsBar8Faded = false | Make my action buttons glow |
-| barGlowsBar9Faded | Fade Action Bar 9 | checkbox | TWICHUI_barGlowsBar9Faded = false | Make my action buttons glow |
-| barGlowsBar10Faded | Fade Action Bar 10 | checkbox | TWICHUI_barGlowsBar10Faded = false | Make my action buttons glow |
-| barGlowsStanceFaded | Fade Stance bar | checkbox | TWICHUI_barGlowsStanceFaded = false | Make my action buttons glow |
-| barGlowsFadedOpacity | Faded opacity (%) | slider | TWICHUI_barGlowsFadedOpacity = 50 | Make my action buttons glow |
-| barGlows:reset-action-bar-glows | Reset action bar glows | button | — | — |
-
-## Action bar glow spells and looks (`barGlowsSpells`)
-
-Every kind of glow and each of its spells or items: on or off, and how each one looks, when it shows, its message and sound.
-
-Navigation: Action bar glows; class. Contains a hosted editor. Presentation: Choose spells and customize their glow.
-
-Controls are provided by the hosted editor; source and tests are listed in the tracker.
+| globalAppearance:palette | Palette | header | — | — |
+| themeSurface | Surface | swatch | TWICHUI_themeSurface = FF1C1E20 | — |
+| themeAccent | Accent | swatch | TWICHUI_themeAccent = FFC3A16A | — |
+| themeSelection | Selection | swatch | TWICHUI_themeSelection = FF293B46 | — |
+| themeText | Text | swatch | TWICHUI_themeText = FFEAE3D5 | — |
+| themeSuccess | Ready | swatch | TWICHUI_themeSuccess = FF79A579 | — |
+| themeWarning | Warning | swatch | TWICHUI_themeWarning = FFC8A66A | — |
+| globalAppearance:typography | Typography | header | — | — |
+| themeHeadingFont | Heading font | dropdown | TWICHUI_themeHeadingFont = headingSemibold | — |
+| themeBodyFont | Body font | dropdown | TWICHUI_themeBodyFont = bodyRegular | — |
+| globalAppearance:materials | Materials | header | — | — |
+| themeWindowMaterial | Window material | dropdown | TWICHUI_themeWindowMaterial = Materials/charcoal_panel | — |
+| globalAppearance:interface-sounds-and-accessibility | Interface sounds and accessibility | header | — | — |
+| globalAppearance:interface-sounds | Interface sounds | button | — | — |
+| globalAppearance:reduce-window-motion | Reduce window motion | button | — | — |
+| globalAppearance:restore-quiet-forged | Restore Quiet Forged | button | — | — |
 
 ## Addon skins (`skins`)
 
-The EllesmereUI look for supported addons, and TwichUI's own look for SpeakStone and the RestedXP guide window (in its own section). The rest of TwichUI works without them.
+The EllesmereUI look for supported addons, and TwichUI's own look for the RestedXP guide window (in its own section). The rest of TwichUI works without them.
 
-Navigation: sidebar; addons. Presentation: Make supported addons feel at home with TwichUI.
+Navigation: sidebar; appearance. Presentation: Make supported addons feel at home with TwichUI.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
-| skins:ellesmereui-look | EllesmereUI look | header | — | — |
+| skins:skin-setup | Skin setup | header | — | — |
+| skins:ellesmereui | EllesmereUI | status | — | — |
+| skins:apply-or-restore | Apply or restore | status | — | — |
+| skins:attune-look | Attune look | header | — | — |
 | attuneSkin | Attune | checkbox | TWICHUI_attuneSkin = true | — |
-| auctionatorSkin | Auctionator  (not installed) | checkbox | TWICHUI_auctionatorSkin = true | — |
+| skins:dungeon-journal-look | Dungeon Journal look | header | — | — |
 | foreverDungeonJournalSkin | Dungeon Journal  (not installed) | checkbox | TWICHUI_foreverDungeonJournalSkin = true | — |
+| skins:whatstraining-look | WhatsTraining look | header | — | — |
 | whatsTrainingSkin | WhatsTraining  (not installed) | checkbox | TWICHUI_whatsTrainingSkin = true | — |
 | skins:restedxp-guide-window | RestedXP guide window | header | — | — |
 | skins:restedxp-guide-window-2 | RestedXP guide window | button | — | — |
-| skins:speakstone-speech-frame | SpeakStone speech frame | header | — | — |
-| skins:speakstone-speech-frame-2 | SpeakStone speech frame | button | — | — |
-
-## SpeakStone speech frame (`speakstone`)
-
-A TwichUI look for SpeakStone's speech frame. Narration, timing and position stay SpeakStone's own.
-
-Navigation: Addon skins; addons. Presentation: Make dialogue comfortable to read.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| speakstone:speakstone-speech-frame | SpeakStone speech frame | header | — | — |
-| speakstoneSkin | Skin the SpeakStone speech frame | checkbox | TWICHUI_speakstoneSkin = false | — |
-| speakstone:sample-line | Sample line | button | — | Skin the SpeakStone speech frame |
-| speakstone:frame | Frame | header | — | — |
-| speakstoneLookBgTexture | Frame background texture | dropdown | TWICHUI_speakstoneLookBgTexture = solid | Skin the SpeakStone speech frame |
-| speakstoneLookBgColor | Frame background color | swatch | TWICHUI_speakstoneLookBgColor = ff241b13 | Skin the SpeakStone speech frame |
-| speakstoneLookBgOpacity | Frame background opacity | slider | TWICHUI_speakstoneLookBgOpacity = 90 | Skin the SpeakStone speech frame |
-| speakstoneLookBorderTexture | Frame border texture | dropdown | TWICHUI_speakstoneLookBorderTexture = solid | Skin the SpeakStone speech frame |
-| speakstoneLookBorderSize | Frame border thickness | slider | TWICHUI_speakstoneLookBorderSize = 1 | Skin the SpeakStone speech frame |
-| speakstoneLookBorderColor | Frame border color | swatch | TWICHUI_speakstoneLookBorderColor = ff8c6e38 | Skin the SpeakStone speech frame |
-| speakstoneLookBorderOpacity | Frame border opacity | slider | TWICHUI_speakstoneLookBorderOpacity = 90 | Skin the SpeakStone speech frame |
-| speakstonePadding | Padding | slider | TWICHUI_speakstonePadding = 12 | Skin the SpeakStone speech frame |
-| speakstone:text | Text | header | — | — |
-| speakstoneNameFont | Speaker font | dropdown | TWICHUI_speakstoneNameFont = Cinzel | Skin the SpeakStone speech frame |
-| speakstoneNameSize | Speaker size | slider | TWICHUI_speakstoneNameSize = 16 | Skin the SpeakStone speech frame |
-| speakstoneNameColor | Speaker color | swatch | TWICHUI_speakstoneNameColor = ffd4b05c | Skin the SpeakStone speech frame |
-| speakstoneTextFont | Dialogue font | dropdown | TWICHUI_speakstoneTextFont = default | Skin the SpeakStone speech frame |
-| speakstoneTextSize | Dialogue size | slider | TWICHUI_speakstoneTextSize = 13 | Skin the SpeakStone speech frame |
-| speakstoneTextColor | Dialogue color | swatch | TWICHUI_speakstoneTextColor = ffeee3c4 | Skin the SpeakStone speech frame |
-| speakstoneLineSpacing | Line spacing | slider | TWICHUI_speakstoneLineSpacing = 3 | Skin the SpeakStone speech frame |
-| speakstoneTimeFont | Playback time font | dropdown | TWICHUI_speakstoneTimeFont = default | Skin the SpeakStone speech frame |
-| speakstoneTimeSize | Playback time size | slider | TWICHUI_speakstoneTimeSize = 11 | Skin the SpeakStone speech frame |
-| speakstoneTimeColor | Playback time color | swatch | TWICHUI_speakstoneTimeColor = ff9e9482 | Skin the SpeakStone speech frame |
-| speakstone:controls | Controls | header | — | — |
-| speakstoneButtonFont | Button font | dropdown | TWICHUI_speakstoneButtonFont = default | Skin the SpeakStone speech frame |
-| speakstoneButtonSize | Button label size | slider | TWICHUI_speakstoneButtonSize = 11 | Skin the SpeakStone speech frame |
-| speakstoneButtonText | Button label color | swatch | TWICHUI_speakstoneButtonText = ffe3d6b4 | Skin the SpeakStone speech frame |
-| speakstoneButtonFill | Button fill color | swatch | TWICHUI_speakstoneButtonFill = ff2c2218 | Skin the SpeakStone speech frame |
-| speakstoneButtonBorder | Button border color | swatch | TWICHUI_speakstoneButtonBorder = ff6f5a30 | Skin the SpeakStone speech frame |
-| speakstoneAccentColor | Hover accent color | swatch | TWICHUI_speakstoneAccentColor = ffd4b05c | Skin the SpeakStone speech frame |
-| speakstoneRightClickClose | Close with a right-click | checkbox | TWICHUI_speakstoneRightClickClose = true | Skin the SpeakStone speech frame |
-| speakstone:portrait | Portrait | header | — | — |
-| speakstoneShowPortrait | Show the portrait | checkbox | TWICHUI_speakstoneShowPortrait = true | Skin the SpeakStone speech frame |
-| speakstonePortraitSize | Portrait size | slider | TWICHUI_speakstonePortraitSize = 72 | Skin the SpeakStone speech frame |
-| speakstonePortraitShape | Portrait shape | dropdown | TWICHUI_speakstonePortraitShape = round | Skin the SpeakStone speech frame |
-| speakstonePortraitBorderColor | Portrait ring color | swatch | TWICHUI_speakstonePortraitBorderColor = ff8c6e38 | Skin the SpeakStone speech frame |
-| speakstonePortraitBorderSize | Portrait ring thickness | slider | TWICHUI_speakstonePortraitBorderSize = 2 | Skin the SpeakStone speech frame |
-| speakstone:progress-line | Progress line | header | — | — |
-| speakstoneShowProgress | Show the progress line | checkbox | TWICHUI_speakstoneShowProgress = true | Skin the SpeakStone speech frame |
-| speakstoneProgressColor | Progress fill color | swatch | TWICHUI_speakstoneProgressColor = ffc9a24a | Skin the SpeakStone speech frame |
-| speakstoneTrackColor | Progress track color | swatch | TWICHUI_speakstoneTrackColor = ff4a3a22 | Skin the SpeakStone speech frame |
-| speakstoneProgressHeight | Progress line thickness | slider | TWICHUI_speakstoneProgressHeight = 2 | Skin the SpeakStone speech frame |
-| speakstone:reset-appearance | Reset appearance | button | — | Skin the SpeakStone speech frame |
-
-## RestedXP (`restedxp`)
-
-The game's waypoint on RestedXP's destination, hiding the guide in situations you choose, and a TwichUI look for the RestedXP Guides window, its waypoint arrow and its timer bars. Guide content and progress are RestedXP's own.
-
-Navigation: sidebar; addons. Presentation: Choose your guide's behavior and appearance.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| restedxp:map-waypoint | Map waypoint | header | — | — |
-| qolGuideWaypoint | Mark RestedXP's destination | checkbox | TWICHUI_qolGuideWaypoint = false | — |
-| restedxp:restedxp-guide-window | RestedXP guide window | header | — | — |
-| restedxpSkin | Skin the RestedXP guide window | checkbox | TWICHUI_restedxpSkin = false | — |
-| restedxp:twichui-look-in-restedxp | TwichUI look in RestedXP | button | — | Skin the RestedXP guide window |
-| restedxp:window-background-and-border | Window background and border | header | — | — |
-| restedxpLookBgTexture | Window background texture | dropdown | TWICHUI_restedxpLookBgTexture = solid | Skin the RestedXP guide window |
-| restedxpLookBgColor | Window background color | swatch | TWICHUI_restedxpLookBgColor = ff211a12 | Skin the RestedXP guide window |
-| restedxpLookBgOpacity | Window background opacity | slider | TWICHUI_restedxpLookBgOpacity = 92 | Skin the RestedXP guide window |
-| restedxpLookBorderTexture | Window border texture | dropdown | TWICHUI_restedxpLookBorderTexture = solid | Skin the RestedXP guide window |
-| restedxpLookBorderSize | Window border thickness | slider | TWICHUI_restedxpLookBorderSize = 1 | Skin the RestedXP guide window |
-| restedxpLookBorderColor | Window border color | swatch | TWICHUI_restedxpLookBorderColor = ff8c6e38 | Skin the RestedXP guide window |
-| restedxpLookBorderOpacity | Window border opacity | slider | TWICHUI_restedxpLookBorderOpacity = 90 | Skin the RestedXP guide window |
-| restedxp:text | Text | header | — | — |
-| restedxpTitleColor | Title text color | swatch | TWICHUI_restedxpTitleColor = ffe3cf9a | Skin the RestedXP guide window |
-| restedxpTitleFont | Title font | dropdown | TWICHUI_restedxpTitleFont = default | Skin the RestedXP guide window |
-| restedxpTitleOutline | Title outline | dropdown | TWICHUI_restedxpTitleOutline = none | Skin the RestedXP guide window |
-| restedxpBodyColor | Step text color | swatch | TWICHUI_restedxpBodyColor = ffe9e1cf | Skin the RestedXP guide window |
-| restedxpBodyFont | Step text font | dropdown | TWICHUI_restedxpBodyFont = default | Skin the RestedXP guide window |
-| restedxpBodyOutline | Step text outline | dropdown | TWICHUI_restedxpBodyOutline = none | Skin the RestedXP guide window |
-| restedxp:current-step | Current step | header | — | — |
-| restedxpSettingsButton | Show settings button on current-step hover | checkbox | TWICHUI_restedxpSettingsButton = true | Skin the RestedXP guide window |
-| restedxpStepLabel | Step label format | dropdown | TWICHUI_restedxpStepLabel = step | Skin the RestedXP guide window |
-| restedxp:header-and-footer | Header and footer | header | — | — |
-| restedxpShowTitle | Show the guide's title | checkbox | TWICHUI_restedxpShowTitle = true | Skin the RestedXP guide window |
-| restedxpShowLogo | Show RestedXP's logo | checkbox | TWICHUI_restedxpShowLogo = false | Skin the RestedXP guide window |
-| restedxpShowClassIcon | Show the class badge | checkbox | TWICHUI_restedxpShowClassIcon = false | Skin the RestedXP guide window |
-| restedxpShowCog | Show the menu button | checkbox | TWICHUI_restedxpShowCog = true | Skin the RestedXP guide window |
-| restedxpShowResizeHandle | Show the resize handle | checkbox | TWICHUI_restedxpShowResizeHandle = true | Skin the RestedXP guide window |
-| restedxpFooter | Version text | dropdown | TWICHUI_restedxpFooter = subtle | Skin the RestedXP guide window |
-| restedxpDividers | Header and footer borders | dropdown | TWICHUI_restedxpDividers = subtle | Skin the RestedXP guide window |
-| restedxp:text-size | Text size | header | — | — |
-| restedxpCustomSizes | Set text sizes here | checkbox | TWICHUI_restedxpCustomSizes = false | Skin the RestedXP guide window |
-| restedxpTitleSize | Guide title size | slider | TWICHUI_restedxpTitleSize = 11 | Set text sizes here |
-| restedxpActiveSize | Current step text size | slider | TWICHUI_restedxpActiveSize = 11 | Set text sizes here |
-| restedxpListSize | Guide list text size | slider | TWICHUI_restedxpListSize = 9 | Set text sizes here |
-| restedxp:spacing | Spacing | header | — | — |
-| restedxpLineSpacing | Line spacing | slider | TWICHUI_restedxpLineSpacing = 1 | Skin the RestedXP guide window |
-| restedxpStepPadding | Step padding | slider | TWICHUI_restedxpStepPadding = 2 | Skin the RestedXP guide window |
-| restedxpFutureFade | Fade the guide list | slider | TWICHUI_restedxpFutureFade = 35 | Skin the RestedXP guide window |
-| restedxp:scroll-bar | Scroll bar | header | — | — |
-| restedxpScrollbar | Scroll bar style | dropdown | TWICHUI_restedxpScrollbar = slim | Skin the RestedXP guide window |
-| restedxpTintScrollbar | Tint the scroll bar | checkbox | TWICHUI_restedxpTintScrollbar = true | Skin the RestedXP guide window |
-| restedxp:waypoint-arrow | Waypoint arrow | header | — | — |
-| restedxpArrowShape | Arrow shape | dropdown | TWICHUI_restedxpArrowShape = bronze | Skin the RestedXP guide window |
-| restedxpArrowColor | Arrow color | swatch | TWICHUI_restedxpArrowColor = ffffffff | Skin the RestedXP guide window |
-| restedxpArrowOpacity | Arrow opacity | slider | TWICHUI_restedxpArrowOpacity = 100 | Skin the RestedXP guide window |
-| restedxpArrowSize | Arrow size | slider | TWICHUI_restedxpArrowSize = 100 | Skin the RestedXP guide window |
-| restedxpArrowTextShown | Show the arrow's text | checkbox | TWICHUI_restedxpArrowTextShown = true | Skin the RestedXP guide window |
-| restedxpArrowTextSize | Arrow text size | slider | TWICHUI_restedxpArrowTextSize = 100 | Skin the RestedXP guide window |
-| restedxpSkinTimers | Skin timer bars | checkbox | TWICHUI_restedxpSkinTimers = true | Skin the RestedXP guide window |
-| restedxp:timer-bars | Timer bars | header | — | — |
-| restedxpTimerFillGradient | Fill gradient | dropdown | TWICHUI_restedxpTimerFillGradient = horizontal | Skin timer bars |
-| restedxpTimerFillColor | Fill color | swatch | TWICHUI_restedxpTimerFillColor = ff80502d | Skin timer bars |
-| restedxpTimerFillColor2 | Fill gradient end color | swatch | TWICHUI_restedxpTimerFillColor2 = ffc69a52 | Skin timer bars |
-| restedxpTimerFillOpacity | Fill opacity | slider | TWICHUI_restedxpTimerFillOpacity = 100 | Skin timer bars |
-| restedxpTimerFillTexture | Fill texture | dropdown | TWICHUI_restedxpTimerFillTexture = solid | Skin timer bars |
-| restedxpTimerLabelColor | Label color | swatch | TWICHUI_restedxpTimerLabelColor = ffe9e1cf | Skin timer bars |
-| restedxpTimerLabelFont | Label font | dropdown | TWICHUI_restedxpTimerLabelFont = inherit | Skin timer bars |
-| restedxpTimerLabelOutline | Label outline | dropdown | TWICHUI_restedxpTimerLabelOutline = outline | Skin timer bars |
-| restedxpTimerTimeColor | Time color | swatch | TWICHUI_restedxpTimerTimeColor = ffe9e1cf | Skin timer bars |
-| restedxpTimerLabelSize | Label size | slider | TWICHUI_restedxpTimerLabelSize = 10 | Skin timer bars |
-| restedxpTimerTimeSize | Time size | slider | TWICHUI_restedxpTimerTimeSize = 10 | Skin timer bars |
-| restedxpTimerTimeFont | Time font | dropdown | TWICHUI_restedxpTimerTimeFont = inherit | Skin timer bars |
-| restedxpTimerTimeOutline | Time outline | dropdown | TWICHUI_restedxpTimerTimeOutline = inherit | Skin timer bars |
-| restedxpTimerShowIcon | Show RestedXP's clock icon | checkbox | TWICHUI_restedxpTimerShowIcon = false | Skin timer bars |
-| restedxpTimerBarHeight | Bar height | slider | TWICHUI_restedxpTimerBarHeight = 16 | Skin timer bars |
-| restedxpTimerTextPadding | Text padding | slider | TWICHUI_restedxpTimerTextPadding = 4 | Skin timer bars |
-| restedxp:timer-bar-background-and-border | Timer bar background and border | header | — | — |
-| restedxpTimerLookBgTexture | Timer background texture | dropdown | TWICHUI_restedxpTimerLookBgTexture = solid | Skin timer bars |
-| restedxpTimerLookBgColor | Timer background color | swatch | TWICHUI_restedxpTimerLookBgColor = ff17110b | Skin timer bars |
-| restedxpTimerLookBgOpacity | Timer background opacity | slider | TWICHUI_restedxpTimerLookBgOpacity = 85 | Skin timer bars |
-| restedxpTimerLookBorderTexture | Timer border texture | dropdown | TWICHUI_restedxpTimerLookBorderTexture = solid | Skin timer bars |
-| restedxpTimerLookBorderSize | Timer border thickness | slider | TWICHUI_restedxpTimerLookBorderSize = 1 | Skin timer bars |
-| restedxpTimerLookBorderColor | Timer border color | swatch | TWICHUI_restedxpTimerLookBorderColor = ff8c6e38 | Skin timer bars |
-| restedxpTimerLookBorderOpacity | Timer border opacity | slider | TWICHUI_restedxpTimerLookBorderOpacity = 90 | Skin timer bars |
-| restedxp:preview | Preview | button | — | Skin timer bars |
-| restedxp:reset-timer-bars | Reset timer bars | button | — | Skin the RestedXP guide window |
-| restedxp:reset-appearance | Reset appearance | button | — | Skin the RestedXP guide window |
-
-## Target dragon artwork (`targetArt`)
-
-A dragon on EllesmereUI's target frame for bosses, rares and elites, in the artwork you choose for each. Off until you turn it on.
-
-Navigation: sidebar; addons. Contains a hosted editor. Presentation: Choose dragon artwork for your target frame.
-
-| ID | Control / task | Kind | Saved variable / default | Dependency |
-|---|---|---|---|---|
-| targetArt:target-dragon-artwork | Target dragon artwork | header | — | — |
-| targetArt | Show dragon artwork on the target frame | checkbox | TWICHUI_targetArt = false | — |
-| targetArt:ellesmereui-target-frame | EllesmereUI target frame | status | — | Show dragon artwork on the target frame |
-| targetArtHideEllesmere | Hide EllesmereUI's own target dragon while this one shows | checkbox | TWICHUI_targetArtHideEllesmere = false | Show dragon artwork on the target frame |
-| targetArt:artwork-for-each-kind-of-enemy | Artwork for each kind of enemy | header | — | — |
-| targetArtMapBoss | Boss | dropdown | TWICHUI_targetArtMapBoss = boss | Show dragon artwork on the target frame |
-| targetArtMapWorldboss | World boss | dropdown | TWICHUI_targetArtMapWorldboss = boss | Show dragon artwork on the target frame |
-| targetArtMapRareelite | Rare elite | dropdown | TWICHUI_targetArtMapRareelite = boss | Show dragon artwork on the target frame |
-| targetArtMapElite | Elite | dropdown | TWICHUI_targetArtMapElite = elite | Show dragon artwork on the target frame |
-| targetArtMapRare | Rare | dropdown | TWICHUI_targetArtMapRare = rare | Show dragon artwork on the target frame |
-| targetArt:appearance | Appearance | header | — | — |
-| targetArtOpacity | Opacity | slider | TWICHUI_targetArtOpacity = 100 | Show dragon artwork on the target frame |
-| targetArtScale | Scale | slider | TWICHUI_targetArtScale = 100 | Show dragon artwork on the target frame |
-| targetArtFramePoint | Point on the target frame | dropdown | TWICHUI_targetArtFramePoint = TOPRIGHT | Show dragon artwork on the target frame |
-| targetArtArtPoint | Point on the artwork | dropdown | TWICHUI_targetArtArtPoint = crook | Show dragon artwork on the target frame |
-| targetArtX | Horizontal offset | slider | TWICHUI_targetArtX = 0 | Show dragon artwork on the target frame |
-| targetArtY | Vertical offset | slider | TWICHUI_targetArtY = 0 | Show dragon artwork on the target frame |
-| targetArtMirror | Mirror the artwork | checkbox | TWICHUI_targetArtMirror = false | Show dragon artwork on the target frame |
-| targetArtLayer | Draw it | dropdown | TWICHUI_targetArtLayer = front | Show dragon artwork on the target frame |
-| targetArt:preview | Preview | header | — | — |
-| targetArt:fine-tune-each-artwork | Fine-tune each artwork | header | — | — |
-| targetArtTuneX | This artwork's horizontal offset | slider | TWICHUI_targetArtTuneX = 0 | Show dragon artwork on the target frame |
-| targetArtTuneY | This artwork's vertical offset | slider | TWICHUI_targetArtTuneY = 0 | Show dragon artwork on the target frame |
-| targetArtTuneScale | This artwork's size | slider | TWICHUI_targetArtTuneScale = 100 | Show dragon artwork on the target frame |
-| targetArt:put-this-artwork-back | Put this artwork back | button | — | Show dragon artwork on the target frame |
-| targetArt:reset | Reset | header | — | — |
-| targetArt:target-dragon-artwork-settings | Target dragon artwork settings | button | — | — |
 
 ## Configuration sharing (`sharing`)
 
 Share the settings of the addons you choose with friends, keep backups, and look through saved data. The work itself happens in its own windows.
 
-Navigation: sidebar; config. Presentation: Share selected configurations and review incoming changes.
+Navigation: sidebar; profiles. Presentation: Share selected configurations and review incoming changes.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
 | sharing:addon-configurations | Addon configurations | header | — | — |
 | setupSharing | Configuration sharing | checkbox | TWICHUI_setupSharing = true | — |
 | acceptSetups | Let friends send me addon configurations | checkbox | TWICHUI_acceptSetups = true | Configuration sharing |
+| sharing:configuration-sharing | Configuration sharing | button | — | Configuration sharing |
+| sharing:sending-options | Sending options | header | — | — |
 | shareTransport | Send configurations by | dropdown | TWICHUI_shareTransport = DIRECT | — |
 | groupCheck | Version and group check | checkbox | TWICHUI_groupCheck = true | — |
-| sharing:configuration-sharing | Configuration sharing | button | — | Configuration sharing |
+| sharing:inspect-saved-data | Inspect saved data | header | — | — |
 | sharing:addon-data | Addon data | button | — | — |
 | sharing:saved-data-explorer | Saved Data Explorer | button | — | — |
 
@@ -1640,13 +1932,14 @@ Navigation: sidebar; config. Presentation: Share selected configurations and rev
 
 Saved sets of TwichUI's options. Each character uses one; characters using the same profile share it.
 
-Navigation: sidebar; config. Presentation: Choose the settings this character uses.
+Navigation: sidebar; profiles. Contains a hosted editor. Presentation: Choose the settings this character uses.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
 | profiles:profiles | Profiles | header | — | — |
 | profiles:used-only-by-this-character | Used only by this character | header | — | — |
 | profileCurrent | Current profile | dropdown | TWICHUI_profileCurrent = nil | — |
+| profiles:recover-saved-profile | Recover saved profile | button | — | — |
 | profiles:make-a-profile | Make a profile | header | — | — |
 | profiles:new-profile | New profile | button | — | — |
 | profiles:duplicate-current | Duplicate current | button | — | — |
@@ -1660,7 +1953,7 @@ Navigation: sidebar; config. Presentation: Choose the settings this character us
 
 How TwichUI and its optional addons look right now, support information to copy when something does not work, and optional temporary tracing. Nothing is sent anywhere.
 
-Navigation: sidebar; config. Presentation: Check status, then open the tools you need.
+Navigation: sidebar; system. Presentation: Check status, then open the tools you need.
 
 | ID | Control / task | Kind | Saved variable / default | Dependency |
 |---|---|---|---|---|
@@ -1687,8 +1980,6 @@ Navigation: sidebar; config. Presentation: Check status, then open the tools you
 | troubleshooting:restedxp-guide-waypoint | RestedXP: Guide waypoint | status | — | — |
 | troubleshooting:restedxp-hide-the-guide-in-some-situations | RestedXP: Hide the guide in some situations | status | — | — |
 | troubleshooting:restedxp-ellesmereui-quest-tracker-on-mouseover | RestedXP: EllesmereUI quest tracker on mouseover | status | — | — |
-| troubleshooting:skin-for-speakstone | Skin for SpeakStone | status | — | — |
-| troubleshooting:skin-for-auctionator | Skin for Auctionator | status | — | — |
 | troubleshooting:skin-for-what-s-training | Skin for What's Training? | status | — | — |
 | troubleshooting:skin-for-forever-dungeon-journal | Skin for Forever Dungeon Journal | status | — | — |
 | troubleshooting:skin-for-attune | Skin for Attune | status | — | — |

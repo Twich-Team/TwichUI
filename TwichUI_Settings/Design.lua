@@ -9,6 +9,7 @@ local function Page(key, intro, secondary)
     D.pages[key] = { intro = intro, secondary = secondary or {} }
 end
 Page("overview", "Make yourself at home.", { "Interface layout", "General" })
+Page("globalAppearance", "Customize the shared Quiet Forged theme for this profile.")
 Page("notifications", "Choose the moments you want to hear about.", { "Notification previews" })
 Page("notificationsLook", "Preview a card, then make it your own.", { "Divider", "Accent and backdrop", "Reset" })
 Page("reminders", "Your reminders, your way.")

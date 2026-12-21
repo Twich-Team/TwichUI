@@ -40,6 +40,7 @@ local function Report(ok, code, info, name, extra)
     elseif code == "reset" then text = ("Profile %s is back to the default settings."):format(Quote(current))
     elseif code == "rename" then text = ("Renamed %s to %s."):format(Quote(name), Quote(extra))
     elseif code == "delete" then text = ("Deleted profile %s."):format(Quote(name))
+    elseif code == "restore-snapshot" then text = ("Restored a copy as profile %s."):format(Quote(current))
     else text = "Done." end
     if code == "switch" or code == "copy" or code == "reset" or code == "duplicate" then
         local shared = code ~= "duplicate" and SharedNote(current)
@@ -108,6 +109,7 @@ local function Dialogs()
             if data and data.button and dialog.GetButton1 then dialog:GetButton1():SetText(data.button) end
         end,
         OnAccept = function(_, data) if data then data.accept() end end,
+        OnCancel = function(_, data) if data and data.cancel then data.cancel() end end,
         timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
     }
 end
@@ -117,23 +119,208 @@ local function AskName(prompt, initial, button, accept)
     StaticPopup_Show("TWICHUI_PROFILE_NAME", prompt, nil, { initial = initial, button = button, accept = accept })
 end
 
-local function Confirm(question, button, accept)
+local function Confirm(question, button, accept, cancel)
     Dialogs()
-    StaticPopup_Show("TWICHUI_PROFILE_CONFIRM", question, nil, { button = button, accept = accept })
+    StaticPopup_Show("TWICHUI_PROFILE_CONFIRM", question, nil, { button = button, accept = accept, cancel = cancel })
 end
 
 local NOT_AFFECTED = "Map pins, the Journey Chronicle, backups, stat weights and other addons' own settings are not affected."
 
+-- The management view owns selection only. Changing profile tables or restoring a snapshot
+-- remains the profile service's responsibility; listing and selecting never writes options.
+local workspace
+local function DisplayName(value, kind)
+    if R.SettingsUI and R.SettingsUI.ReviewLabel then value=R.SettingsUI.ReviewLabel(kind or "profile",value) end
+    return tostring(value or ""):gsub("[%c]", "?"):gsub("|", "||")
+end
+local function PrivateReview() return R.SettingsUI and R.SettingsUI.ReviewPrivacy and R.SettingsUI.ReviewPrivacy() end
+
+local function BuildWorkspace()
+    if workspace then return workspace end
+    local P = PF()
+    local C, Q = R.DesignComponents, R.QuietForged
+    local host = CreateFrame("Frame", nil, UIParent)
+    if not (C and C.Table and Q and Q.Context) then return host end
+    local ctx = Q.Context(host)
+    workspace = host
+    local selected, snapshotID
+    local title = C.Text(ctx, host, "sectionTitle", "Saved profiles")
+    title:SetPoint("TOPLEFT", 4, 0)
+    local status = C.Text(ctx, host, "body", "", "supportText")
+    status:SetPoint("TOPLEFT", 4, -28)
+    status:SetPoint("TOPRIGHT", -4, -28)
+    status:SetWordWrap(true)
+
+    local details = C.Text(ctx, host, "body", "")
+    details:SetPoint("TOPRIGHT", -6, -30)
+    details:SetJustifyH("LEFT")
+    details:SetJustifyV("TOP")
+    details:SetWordWrap(true)
+    local use = C.Button(ctx, host, "Use selected", 142, "primary", function()
+        if not selected or selected == P.Current() or not Ready(true) then return end
+        local name, note = selected, SharedNote(selected)
+        Confirm(("Switch this character to profile %s?%s"):format(Quote(DisplayName(name)),
+            note and (" " .. note) or ""), "Use profile", function()
+            Report(P.Switch(name))
+        end)
+    end)
+    host.useProfile, host.details = use, details
+    local function ShowProfile(item)
+        selected = item and item.id or nil
+        if not selected then
+            details:SetText("Choose a profile to see its assignments.")
+        else
+            local users = P.UsedBy(selected)
+            local lines = { DisplayName(selected), selected == P.Current() and "Active on this character" or "Saved profile",
+                ("Assigned characters: %d"):format(#users) }
+            if selected == P.NewCharacterProfile() then lines[#lines + 1] = "Default for new characters" end
+            for i = 1, math.min(#users, 2) do lines[#lines + 1] = DisplayName(users[i],"character") end
+            if #users > 2 then lines[#lines + 1] = ("and %d more"):format(#users - 2) end
+            details:SetText(table.concat(lines, "\n"))
+        end
+        use:SetEnabled(not PrivateReview() and selected ~= nil and selected ~= P.Current() and P.Available() and not InCombatLockdown())
+    end
+    local profiles = C.Table(ctx, host, {
+        { key = "name", label = "Profile", fraction = 2, min = 100 },
+        { key = "state", label = "Status", fraction = 1, min = 64 },
+        { key = "users", label = "Characters", shortLabel = "Chars", fraction = 1, min = 56, numeric = true },
+    }, 4, ShowProfile)
+    host.profiles = profiles
+    profiles:SetPoint("TOPLEFT", 4, -28)
+    use:SetPoint("TOPRIGHT", -6, -profiles:GetHeight())
+    local assignments = CreateFrame("Frame", nil, host)
+    assignments:SetPoint("TOPRIGHT", details, "TOPRIGHT")
+    assignments:SetPoint("BOTTOMLEFT", details, "BOTTOMLEFT")
+    assignments:EnableMouse(true)
+    R.Interact.Tip(assignments, "Assigned characters", function()
+        if not selected then return "Choose a profile to see its assignments." end
+        local users, shown = P.UsedBy(selected), {}
+        if #users == 0 then return "No character uses this profile." end
+        for i = 1, math.min(#users, 30) do shown[i] = DisplayName(users[i],"character") end
+        if #users > 30 then shown[#shown + 1] = ("and %d more"):format(#users - 30) end
+        return table.concat(shown, "\n")
+    end)
+
+    local backupTitle = C.Text(ctx, host, "sectionTitle", "Recovery snapshots")
+    backupTitle:SetPoint("TOPLEFT", profiles, "BOTTOMLEFT", 0, -10)
+    local restore = C.Button(ctx, host, "Review restore…", 155, "secondary", function()
+        if not snapshotID or not Ready(true) then return end
+        local id = snapshotID
+        local snap = R.ProfileRecovery and R.ProfileRecovery.Snapshot(id)
+        if not snap then R.Print("%s", P.Explain("not-found")); return end
+        local suggestion = R.Persist.FreeProfileName(snap.name .. " recovered", function(name)
+            for _, existing in ipairs(P.List()) do if existing:lower() == name:lower() then return true end end
+            return false
+        end) or ""
+        AskName("Name for the restored profile (the original profiles are kept):", suggestion, "Review", function(name)
+            local ok, token, summary = P.PreviewSnapshot(id, name)
+            if not ok then Report(false, token); return end
+            local diff = summary.changes
+            local review = ("Restore the snapshot as a new profile %s and switch this character to it?\n\n" ..
+                "Changes compared with your current profile\nFeature switches: %d\nInterface and feature choices: %d\nGear preferences: %d\n\n" ..
+                "Your current profile and all other profiles are kept."):format(Quote(DisplayName(summary.profile)),
+                diff.modules, diff.ui, diff.gear)
+            Confirm(review, "Restore as new", function()
+                Report(P.ConfirmRecovery(token))
+            end, function() P.CancelRecovery(token) end)
+        end)
+    end)
+    restore:SetPoint("TOPRIGHT", host, "TOPRIGHT", -6, -28 - profiles:GetHeight() - 8)
+    host.restoreSnapshot = restore
+    local function ShowSnapshot(item)
+        snapshotID = item and item.id or nil
+        restore:SetEnabled(not PrivateReview() and snapshotID ~= nil and P.Available() and not InCombatLockdown())
+    end
+    local snapshots = C.Table(ctx, host, {
+        { key = "name", label = "Profile", fraction = 2, min = 126 },
+        { key = "kind", label = "Captured before", fraction = 1, min = 106 },
+        { key = "at", label = "Captured", fraction = 1, min = 128 },
+    }, 3, ShowSnapshot, { sortKey = "at", ascending = false })
+    host.snapshots = snapshots
+    snapshots:SetPoint("TOPLEFT", backupTitle, "BOTTOMLEFT", 0, -12)
+    local empty = C.Text(ctx, host, "body", "", "supportText")
+    empty:SetPoint("TOPLEFT", snapshots, "TOPLEFT")
+
+    local function Refresh()
+        local available = P.Available()
+        status:SetShown(not available)
+        for _, item in ipairs({ profiles, details, assignments, use, backupTitle, snapshots, restore, empty }) do item:SetShown(available) end
+        if not available then
+            status:SetText(Recovering() and "Reconnect your saved profile using the recovery guide below." or P.Explain(select(2, P.Available())))
+            return
+        end
+        local profileRows = {}
+        for _, name in ipairs(P.List()) do
+            profileRows[#profileRows + 1] = { id = name, name = DisplayName(name),
+                state = name == P.Current() and "Active" or (name == P.NewCharacterProfile() and "Default" or "Saved"),
+                users = #P.UsedBy(name) }
+        end
+        profiles:SetCapacity(math.max(3,math.min(#profileRows,4)))
+        use:ClearAllPoints();use:SetPoint("TOPRIGHT",-6,-profiles:GetHeight())
+        restore:ClearAllPoints();restore:SetPoint("TOPRIGHT",host,"TOPRIGHT",-6,-28-profiles:GetHeight()-8)
+        profiles:SetItems(profileRows)
+        profiles:SetSelection(selected or P.Current())
+        local snapshotsRows = {}
+        local records, reason = R.ProfileRecovery.List()
+        for _, rec in ipairs(records) do
+            local when = type(date) == "function" and date("%Y-%m-%d %H:%M", rec.at) or tostring(rec.at)
+            snapshotsRows[#snapshotsRows + 1] = { id = rec.id, name = DisplayName(rec.name),
+                kind = DisplayName(rec.kind):gsub("-", " "):gsub("^%l", string.upper), at = when }
+        end
+        snapshots:SetCapacity(math.max(1,math.min(#snapshotsRows,3)))
+        snapshots:SetItems(snapshotsRows)
+        snapshots:SetSelection(snapshotID)
+        local hasSnapshots = #snapshotsRows > 0
+        snapshots:SetShown(hasSnapshots)
+        empty:SetShown(not hasSnapshots)
+        empty:SetText(reason and "Recovery snapshots are unavailable." or "No recovery snapshots yet.")
+        restore:SetShown(hasSnapshots)
+        host.snapshotCount = #snapshotsRows
+    end
+    host.Refresh = Refresh
+    host:HookScript("OnShow", Refresh)
+    host:HookScript("OnSizeChanged", function(self)
+        local width = self:GetWidth()
+        if width <= 0 then return end
+        local detailWidth = math.min(240, math.floor(width * .38))
+        profiles:SetWidth(width - detailWidth - 22)
+        details:SetWidth(detailWidth)
+        snapshots:SetWidth(width - 10)
+    end)
+    P.OnChange(function()
+        if not host:IsVisible() then return end
+        Refresh()
+        K.RefreshOverview()
+    end)
+    local function CombatChanged()
+        if not host:IsVisible() then return end
+        use:SetEnabled(not PrivateReview() and selected ~= nil and selected ~= P.Current() and P.Available() and not InCombatLockdown())
+        restore:SetEnabled(not PrivateReview() and snapshotID ~= nil and P.Available() and not InCombatLockdown())
+    end
+    R:On("PLAYER_REGEN_DISABLED", CombatChanged)
+    R:On("PLAYER_REGEN_ENABLED", CombatChanged)
+    Refresh()
+    return host
+end
+
+local function WorkspaceHeight()
+    if not workspace then return 1 end
+    if not PF().Available() then return 75 end
+    local snapshotHeight = (workspace.snapshotCount or 0) > 0 and workspace.snapshots:GetHeight() or 28
+    return 82 + workspace.profiles:GetHeight() + snapshotHeight
+end
+
 K.Page({
     key = "profiles", icon = "profiles", name = "Profiles", order = 105, group = "config",
     description = "Saved sets of TwichUI's options. Each character uses one; characters using the same profile share it.",
-    keywords = "profile character alt copy duplicate rename delete reset new",
+    keywords = "profile character alt copy duplicate rename delete reset new recovery snapshots",
+    host = BuildWorkspace, hostHeight = WorkspaceHeight,
     overview = {
         label = "Profiles", tip = "Save sets of TwichUI options, choose one for each character, and share one between characters.",
         status = function()
             local current = R.Profiles and R.Profiles.Current()
             if R.Profiles and Recovering() then return R.GOLD .. "Choose your saved profile|r" end
-            return current and (R.GOLD .. current .. "|r") or (R.GREY .. "Not available|r")
+            return current and (R.GOLD .. DisplayName(current) .. "|r") or (R.GREY .. "Not available|r")
         end,
     },
     build = function()
@@ -142,7 +329,7 @@ K.Page({
         local STRING = K.STRING
         local controls = {}   -- settings to show again after a change
         local function Normal(row)
-            if row then row:AddShownPredicate(function() return not Recovering() end) end
+            if row then row:AddShownPredicate(function() return not Recovering() and not PrivateReview() end) end
             return row
         end
         local function Recovery(row)

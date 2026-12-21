@@ -101,7 +101,7 @@ local function Flush() for _ = 1, 6 do FlushTimers() end end
 ---------------------------------------------------------------------------
 local page
 for _, p in ipairs(S.pages) do if p.key == "healerWatch" then page = p end end
-Check(page and page.group == "everyday" and page.kind == "hosted" and page.name == "Healer Watch", "a page of its own under Everyday, with a frame of its own")
+Check(page and page.group == "combat" and page.kind == "hosted" and page.name == "Healer Watch", "a page of its own under Combat, with a frame of its own")
 Check(K.pages.healerWatch.def.icon == "healerWatch" and R.Icons.Get("healerWatch"), "with the flask as its icon")
 local sw = S.variables.TWICHUI_healerWatch
 Check(sw and sw:GetValue() == false and sw:GetDefaultValue() == false, "off by default")

@@ -27,7 +27,7 @@ for name, s in pairs(K.variables) do
   if s.kind == "proxy" then proxies[name] = s end
 end
 for _, page in ipairs(K.NavOrder()) do
-  if page.key ~= "overview" and not page.def.host then pageOrder[#pageOrder + 1] = page.name end
+  if page.key ~= "overview" and (not page.def.host or page.key == "profiles") then pageOrder[#pageOrder + 1] = page.name end
 end
 c.canvases = {}
 for _, page in ipairs(K.list) do if page.def.host and page.parent then c.canvases[page.name] = K.pages[page.parent].name end end
@@ -280,7 +280,7 @@ assert(K.pages.executeRange.def.host and K.rowsById.executeRangeThreshold, "Exec
 
 -- The overview links to one page per feature, in this order; every setting
 -- is on exactly one page (registration above refuses a repeat).
-assert(table.concat(pageOrder, ",") == "Notifications,Notification appearance,Return the Favor,Quality of life,Markers,Chat cleaning,Food and drink,Camping bar,Sleeping bag bar,Hazard alerts,Vendor restocking,Auction House,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Cozy Sleeping Bag,Pins and Pings,Map pings,Pin appearance,Map Toolbar,World map,World map places,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Gear comparison,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Addon skins,RestedXP,Echoes of Faith,Class Portrait Decorations,Configuration sharing,Profiles,Troubleshooting", table.concat(pageOrder, ","))
+assert(table.concat(pageOrder, ",") == "Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,RestedXP,Vendor restocking,Auction House,Gear comparison,Notifications,Notification appearance,Quality of life,Markers,Chat cleaning,Food and drink,Camping bar,Sleeping bag bar,Hazard alerts,Cozy Sleeping Bag,Addon skins,Configuration sharing,Profiles,Troubleshooting", table.concat(pageOrder, ","))
 for variable, page in pairs({
   TWICHUI_media = "TwichUI", TWICHUI_quietLogin = "TwichUI", 
   TWICHUI_gearHints = "Gear comparison", TWICHUI_gearTree = "Gear comparison", TWICHUI_gearBagStyle = "Gear comparison",
@@ -751,7 +751,7 @@ do
   assert(variables.TWICHUI_restedxpSkin == "RestedXP", "the switch is on RestedXP's page: " .. tostring(variables.TWICHUI_restedxpSkin))
   assert(variables.TWICHUI_restedxpLookBgColor == "RestedXP" and variables.TWICHUI_restedxpArrowShape == "RestedXP")
   assert(variables.TWICHUI_qolGuideWaypoint == "RestedXP", "the map waypoint switch moved with it: " .. tostring(variables.TWICHUI_qolGuideWaypoint))
-  assert(K.pages.restedxp.group == "addons" and K.pages.restedxp.parent == nil, "a top-level page under Other addons")
+  assert(K.pages.restedxp.group == "adventure" and K.pages.restedxp.parent == nil, "a top-level page under Adventure")
   for _, g in ipairs(K.GROUPS) do assert(g.key ~= "restedxp", "no separate RestedXP section in the list") end
   assert(K.pages.restedxp, "R:OpenSettings can open it")
   local pointer = Find("RestedXP guide window")
@@ -764,7 +764,7 @@ do
   for i, name in ipairs(pageOrder) do
     if name == "Addon skins" then skinsPageIndex = i elseif name == "RestedXP" then restedxpPageIndex = i end
   end
-  assert(skinsPageIndex and restedxpPageIndex and restedxpPageIndex > skinsPageIndex, "listed after Addon skins")
+  assert(skinsPageIndex and restedxpPageIndex and restedxpPageIndex < skinsPageIndex, "Adventure precedes Appearance")
 
   -- the waypoint arrow: common settings, validated, written through, and part of the appearance reset
   for _, v in ipairs({ "TWICHUI_restedxpArrowShape", "TWICHUI_restedxpArrowColor", "TWICHUI_restedxpArrowOpacity",

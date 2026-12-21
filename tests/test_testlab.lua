@@ -969,6 +969,10 @@ do
   Same(selected[1].id,"migration-review.profile")
   Same(selected[2].id,"migration-review.diagnostics")
   done(nil)
+  Check(TL.MigrationReview.Start("settingscenter"))
+  Same(#selected,#TL.MigrationReview.SettingsCenterPlan()+1,"Settings Center capture is isolated from the other native sweeps")
+  Same(selected[#selected].id,"migration-review.diagnostics")
+  done(nil)
 end
 
 ---------------------------------------------------------------------------

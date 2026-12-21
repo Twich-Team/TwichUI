@@ -160,6 +160,11 @@ c.EllesmereUI.ShowColorPicker, c.EllesmereUI.EnsureLoaded = nil, nil
 assert(Cap("eui-colorpicker").state == "unavailable" and Cap("eui-colorpicker").code == "no-picker-api", "no picker and no way to load one")
 local CP = R.SettingsWidgets.ColorPicker
 local realStatus = CP.Status
+CP.Status = function() return "twichui" end
+c.LOADED.EllesmereUI = nil
+local sharedPicker = Cap("eui-colorpicker")
+assert(sharedPicker.state == "available" and sharedPicker.code == "twichui", "shared picker is available without EllesmereUI")
+c.LOADED.EllesmereUI = true
 CP.Status = function() return "load-failed" end
 assert(Cap("eui-colorpicker").state == "unavailable" and Cap("eui-colorpicker").code == "load-failed")
 CP.Status = realStatus

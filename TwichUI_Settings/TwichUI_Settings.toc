@@ -72,6 +72,7 @@ pages\JunkBuilder.lua
 pages\JunkMarking.lua
 pages\Workshop.lua
 pages\Fishing.lua
+pages\GlobalAppearance.lua
 pages\Skins.lua
 pages\RestedXP.lua
 pages\TargetArt.lua

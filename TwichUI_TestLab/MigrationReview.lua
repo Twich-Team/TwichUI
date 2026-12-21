@@ -573,6 +573,98 @@ local function RegisterFocused(group,plan)
 end
 RegisterFocused("stabilization",M.StabilizationPlan())
 RegisterFocused("qualification",M.QualificationPlan())
+
+-- The Settings Center review uses its real workspace, read-only page routes
+-- and transient preview controls. Names in the profile workspace are aliased.
+local function Center(page, prepare, designer)
+    local frame,origin,why=Settings(page,designer)
+    if not frame then return frame,origin,why end
+    local ui=R.SettingsUI
+    local previous=cleanup
+    ui.SetReviewPrivacy(true)
+    local restore
+    cleanup=function()
+        if restore then restore() end
+        ui.SetReviewPrivacy(false)
+        if previous then previous() end
+    end
+    local review
+    if prepare then review,restore=prepare(ui,frame) end
+    review=review or {}
+    local verify=review.verify
+    review.verify=function(t,key)
+        local stats=ui.Stats()
+        t:Fact(key..".settings.described",stats.described)
+        t:Fact(key..".settings.drawn",stats.drawn)
+        t:Fact(key..".settings.search-index",stats.searchIndex)
+        if R.SettingsPreviews then t:Fact(key..".preview.playing",R.SettingsPreviews.Playing()) end
+        if R.SettingsCompanion then t:Fact(key..".preview.scenes",R.SettingsCompanion.SceneCount()) end
+        if verify then verify(t,key) end
+    end
+    return frame, "native-owner-config-preview", nil, review
+end
+function M.SettingsCenterPlan()
+    local function Pose(id,page,prepare,designer)
+        return {category="settingscenter",id=id,open=function() return Center(page,prepare,designer) end}
+    end
+    local function Home(mode)
+        return function(ui)
+            local view=ui.View("overview");local hero=view.hero
+            local old,query=hero.shown,hero.find:GetText()
+            hero.shown=mode;hero.find:SetText("");ui.Layout(view)
+            return nil,function() hero.shown=old;hero.find:SetText(query);ui.Layout(view) end
+        end
+    end
+    local function Control(id,open,verify)
+        return function(ui)
+            ui.Navigate("globalAppearance",id)
+            local v=ui.View("globalAppearance").rows[id]
+            return {prepare=function(t)
+                t:Wait(.25) -- the existing reveal may scroll again on its next frame
+                if v and v.control then open(v) end
+            end,verify=function(t) t:Check(v and v.control and verify(v),"shared editor popup opened") end,
+            signature=function()
+                local signature=Signature(ui.Frame())
+                return signature and signature..":"..tostring(v and v.control and verify(v)) or nil
+            end}
+        end
+    end
+    return {
+        Pose("home","overview",Home("home")),
+        Pose("directory","overview",Home("explore")),
+        Pose("search","overview",function(ui)
+            local search=ui.Frame().craftElements and ui.Frame().craftElements.search
+            if search then search:SetText("mana") else ui.SetQuery("mana") end
+        end),
+        Pose("changed","overview",Home("changed")),
+        Pose("healer-selection","healerWatch",function(ui)
+            local c=R.SettingsCompanion;local watcher=R.HealerWatcher
+            local old,scenario=c.SelectedPart(),watcher.Scenario()
+            local reopen=c.Active()~="healerWatch"
+            if reopen then c.Toggle(ui.View("healerWatch")) end
+            watcher.SetScenario("low");c.Refresh()
+            local selected=c.SelectPart("healerWatch.bar")
+            return {verify=function(t)
+                t:Check(selected and c.SelectedPart()=="healerWatch.bar","semantic mana-bar selection reached the inspector")
+                local f=c.Frame();if f and f:IsVisible() then TL.Live.Layout(t,f,f,"healer-preview",nil,true) end
+            end},function()
+                watcher.SetScenario(scenario);c.Refresh()
+                if old then c.SelectPart(old) end
+                if reopen and c.Active()=="healerWatch" then c.Toggle(ui.View("healerWatch")) end
+            end
+        end),
+        Pose("reminders-collection","reminders"),
+        Pose("reminders-builder","reminders",nil,true),
+        Pose("profiles","profiles"),
+        Pose("appearance","globalAppearance"),
+        Pose("font-browser","globalAppearance",Control("themeHeadingFont",function(v) v.control:OpenMenu() end,
+            function(v) return v.control.ReviewDetails and v.control:ReviewDetails().shown or R.SettingsWidgets.MenuShown() end)),
+        Pose("color-picker","globalAppearance",Control("themeAccent",function(v)
+            R.SettingsWidgets.ColorPicker.Open(v.control,v.row:GetSetting():GetValue(),function() end)
+        end,function() return R.SettingsWidgets.ColorPicker.Shown() end)),
+    }
+end
+RegisterFocused("settingscenter",M.SettingsCenterPlan())
 -- The owner controls this real recovery surface. Capture its current step
 -- without choosing a profile or confirming an association on their behalf.
 TL.Case{id="migration-review.profile",cat="migration-review",class="owned",budget=15,run=function(t)
@@ -597,7 +689,8 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
     local meta=C_AddOns and C_AddOns.GetAddOnMetadata
     t:Fact("source.revision",meta and meta("TwichUI_TestLab","X-TwichUI-Revision") or "unavailable")
     t:Fact("capture.expected",count)
-    local requested=selection=="stabilization" and #M.StabilizationPlan() or selection=="qualification" and #M.QualificationPlan() or (selection=="tooltip" or selection=="profile") and 1
+    local requested=selection=="stabilization" and #M.StabilizationPlan() or selection=="qualification" and #M.QualificationPlan()
+        or selection=="settingscenter" and #M.SettingsCenterPlan() or (selection=="tooltip" or selection=="profile") and 1
     if requested then
         t:Fact("capture.requested",requested)
         t:Check(count==requested,"all requested focused poses captured")
@@ -607,8 +700,8 @@ end}
 function M.Start(group)
     if selection or TL.Runner.Active() or InCombatLockdown() then return false end
     group=group and group~="" and group or "all"
-    if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile].");return false
+    if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and group~="settingscenter" then
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter].");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false
@@ -628,9 +721,11 @@ function M.Start(group)
     for _,case in ipairs(TL.Select({["migration-review"]=true})) do
         local stabilization=case.id:find("migration-review.stabilization-",1,true)==1
         local qualification=case.id:find("migration-review.qualification-",1,true)==1
+        local center=case.id:find("migration-review.settingscenter-",1,true)==1
         if case.id=="migration-review.diagnostics" or (group=="stabilization" and stabilization)
             or (group=="qualification" and qualification) or (group=="tooltip" and qualification and case.class=="guided")
-            or (not stabilization and not qualification and (group=="all" and case.id~="migration-review.profile" or case.id=="migration-review."..group)) then cases[#cases+1]=case end
+            or (group=="settingscenter" and center)
+            or (not stabilization and not qualification and not center and (group=="all" and case.id~="migration-review.profile" or case.id=="migration-review."..group)) then cases[#cases+1]=case end
     end
     local ok=TL.Runner.Start(cases,{cats={"migration-review"},onDone=Done})
     if not ok then Done() end

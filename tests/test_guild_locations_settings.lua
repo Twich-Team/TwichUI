@@ -17,7 +17,7 @@ local function Page(S) for _, p in ipairs(S.pages) do if p.key == "guildLocation
 do
   local c, S = SettingsClient()
   local p = Page(S)
-  assert(p and p.group == "map" and not p.parent, "a top-level page in the Map group")
+  assert(p and p.group == "adventure" and not p.parent, "a top-level page in the Adventure group")
   assert(p and Row(S, "Guild Locations") and Row(S, "Update interval while moving"), "both controls are on the page")
   assert(c.TwichUIDB.guildLoc == nil, "the default is not written by describing the page")
   assert(c.TwichUI.GuildLoc.State() == "sharing", "the default state is unchanged")

@@ -228,6 +228,7 @@ modules\MenuStyle.lua
 # Approved Quiet Forged system and production compatibility adapters.
 design\Tokens.lua
 design\Theme.lua
+design\Appearance.lua
 design\Components.lua
 design\Interaction.lua
 design\ListMarker.lua
