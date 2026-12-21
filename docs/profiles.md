@@ -88,7 +88,7 @@ Load-time checks (`Persist.NormalizeProfiles`, every load from schema 2):
 choice is not the profile in use, the two are swapped. This is data only, and the features read the result when they
 start, as on any load, so it is safe at a load in combat too.
 
-It requires authoritative name/realm information (including supported `UnitFullName` fallback), or a previously verified GUID binding. It never guesses among same-name characters, uses alphabetic order or creates a bare-name assignment. Incomplete identity is retried at `PLAYER_LOGIN` and `PLAYER_ENTERING_WORLD`, after combat if necessary. Pending sessions lock profile operations and restore their profile-scoped preselection values before logout. Native persistence remains a separate qualification check.
+It requires authoritative legacy realm API information, or a previously verified GUID binding. Forever surnames returned by `UnitFullName` are never realm evidence. With an empty realm API, an explicitly approved legacy assignment can establish the GUID binding without changing or deleting the old records. It never guesses among same-name characters, uses alphabetic order or creates a bare-name assignment. Incomplete identity is retried at `PLAYER_LOGIN` and `PLAYER_ENTERING_WORLD`, after combat if necessary. Pending sessions lock profile operations and restore their profile-scoped preselection values before logout. Native persistence remains a separate qualification check.
 
 ## Operations
 

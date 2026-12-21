@@ -81,6 +81,7 @@ local missing                             -- the name of a chosen profile that w
 local generation = 0                      -- bumped by every profile change (for callbacks that must not run stale)
 local identityReason, selectionHold, recoveryPlan, recoverySerial = nil, nil, nil, 0
 local importToken
+local recoveryHoldReason
 
 local function Store()
     local db = TwichUIDB
@@ -131,10 +132,8 @@ end
 local function Identity()
     local name=UnitName and UnitName("player")
     local realm=GetRealmName and GetRealmName()
-    if not IdentityText(realm) and UnitFullName then
-        local ok,fullName,fullRealm=pcall(UnitFullName,"player")
-        if ok then name=IdentityText(name) and name or fullName;realm=fullRealm end
-    end
+    -- Forever has surnames: UnitFullName's second result is not realm
+    -- evidence. With no realm API value, use only a verified GUID binding.
     local guid=UnitGUID and UnitGUID("player")
     return IdentityText(name) and name or nil,IdentityText(realm) and realm or nil,
         IdentityText(guid) and guid or nil
@@ -145,6 +144,13 @@ local function CharacterKey()
     local V=R.ProfileRecovery
     local binding=guid and V and V.Binding(guid)
     local _,state,_,keys=Store()
+    -- A verified GUID wins over display names and historical server labels.
+    if binding then
+        if Exists(binding.profile) and keys and keys[binding.key]==binding.profile then
+            identityReason=nil;return binding.key
+        end
+        identityReason="assignment-missing";return nil
+    end
     if realm then
         local key=name.." - "..realm
         if guid and V and V.CanBind and state then
@@ -156,8 +162,17 @@ local function CharacterKey()
         end
         identityReason=nil;return key
     end
-    if binding and Exists(binding.profile) and keys and keys[binding.key]==binding.profile then
-        identityReason=nil;return binding.key
+    if guid and V and state then
+        local chosen
+        for key,profile in pairs(keys) do
+            if type(key)=="string" and (key==name or key:sub(1,#name+3)==name.." - ") then
+                local owns,reason=V.CanBind(guid,key,profile)
+                if not owns and reason=="conflict" then identityReason="identity-conflict";return nil end
+                if not Exists(profile) or (chosen and chosen~=profile) then identityReason="assignment-missing";return nil end
+                chosen=profile
+            end
+        end
+        if V.CanBind(guid,name,chosen or state.newCharacters) then identityReason=nil;return name end
     end
     -- Names, the globally live profile and alphabetic order do not establish
     -- cross-realm identity. Preserve every old association until resolved.
@@ -307,7 +322,8 @@ end
 local function HoldSelection()
     if selectionHold then return end
     selectionHold=Extract()
-    Protect("identity-pending",nil,selectionHold)
+    local ok,code=Protect("identity-pending",nil,selectionHold)
+    recoveryHoldReason=not ok and code or nil
 end
 local function ReleaseSelection()
     if not selectionHold then return false end
@@ -655,6 +671,16 @@ local function Choice()
         if Exists(binding.profile) and keys[binding.key]==binding.profile then return binding.profile end
         return nil,"assignment-missing"
     end
+    if me==name then
+        local target
+        for key,profile in pairs(keys) do
+            if type(key)=="string" and key:sub(1,#name+3)==name.." - " then
+                if not Exists(profile) or (target and target~=profile) then return nil,"assignment-missing" end
+                target=profile
+            end
+        end
+        if target then return target end
+    end
     for key in pairs(keys) do
         if type(key)=="string" and name and key~=me and (key==name or key:sub(1,#name+3)==name.." - ") then
             return nil,"assignment-missing"
@@ -755,10 +781,11 @@ function PF.PreviewRecovery(name,explicitKey)
     if not Exists(name) then return false,"not-found" end
     local player,realm,guid=Identity()
     if not player or not guid then return false,"identity" end
-    local key=realm and (player.." - "..realm) or explicitKey
-    if not IdentityText(key) or (realm and explicitKey and explicitKey~=key)
-        or (not realm and (not keys[key] or not (key==player or key:sub(1,#player+3)==player.." - "))) then return false,"identity" end
     local V=R.ProfileRecovery
+    local binding=V and V.Binding(guid)
+    local key=realm and (player.." - "..realm) or explicitKey or (binding and binding.key) or (player.." - "..guid)
+    if not IdentityText(key) or (realm and explicitKey and explicitKey~=key)
+        or (not realm and explicitKey and (not keys[key] or not (key==player or key:sub(1,#player+3)==player.." - "))) then return false,"identity" end
     if V and V.CanBind then local ok,code=V.CanBind(guid,key,name);if not ok then return false,code end end
     local source=selectionHold or Extract()
     local target=name==state.live and source or profiles[name]
@@ -879,6 +906,7 @@ function PF.DiagnosticLines(reveal)
     local copies=V and V.List() or {}
     for _,snapshot in ipairs(copies) do lines[#lines+1]="snapshot "..snapshot.id..": "..SafeLabel(snapshot.kind).."; "..(labels[snapshot.name] or "earlier profile") end
     lines[#lines+1]="Backups: "..#copies.." (at most 4; disk persistence requires normal client save)"
+    if recoveryHoldReason then lines[#lines+1]="Pending safety-copy status: "..SafeLabel(recoveryHoldReason) end
     lines[#lines+1]="Scopes: profile modules/ui/gear; account protections excluded; feature records and per-character data stay separate."
     local errors=0
     for _,event in ipairs(V and V.History() or {}) do
