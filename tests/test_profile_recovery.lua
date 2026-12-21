@@ -416,6 +416,12 @@ do
     saved=Saved(c)
     applied,code=PF.ConfirmRecovery(token)
     assert(not applied and code=="stale-recovery" and Same(saved,Saved(c)),"changed default assignments invalidate recovery previews")
+    ok,token=PF.PreviewRecovery("Traveler B");assert(ok)
+    c.TwichUIDB.profiles[PF.Current()]={modules={},ui={forensicChoice=false},gear={}}
+    saved=Saved(c)
+    applied,code=PF.ConfirmRecovery(token)
+    assert(not applied and code=="stale-recovery" and Same(saved,Saved(c)),"a new conflicting stored record invalidates a recovery preview")
+    assert(not PF.Switch("Traveler B"),"ordinary operations also refuse a conflicting live record")
 end
 
 -- Explicit Forget preserves its prior association and settings before retiring
@@ -447,6 +453,10 @@ do
     fixture.TwichUIDB.profiles["Future record"]={modules={},ui={},gear={},futureGroup={explicit=false}}
     local c,PF=Boot(fixture,"Sample","Realm A","Player-1-1001")
     assert(not PF.Switch("Future record") and not PF.Delete("Future record"),"unsupported profile envelopes stay untouched")
+    assert(not PF.Create("Future record") and not PF.Duplicate("future RECORD")
+        and not PF.Rename(PF.Current(),"Future record"),"unsupported records reserve their names for recovery")
+    c.TwichUIDB.profiles["Unreadable record"]=false
+    assert(not PF.Create("Unreadable record") and PF.NameTaken("unreadable RECORD"),"unreadable records also reserve their names")
     assert(Same(fixture.TwichUIDB.profiles["Future record"],c.TwichUIDB.profiles["Future record"]))
     c.TwichUIDB.profiles["Raw recovery"]={modules={},ui={futureToggle=false},gear={unknownFutureWeight=0}}
     assert(PF.Delete("Raw recovery"))
@@ -454,6 +464,23 @@ do
     local snapshot=V.Snapshot(V.List()[1].id)
     assert(snapshot.data.gear.unknownFutureWeight==0 and snapshot.data.ui.futureToggle==false,
         "destructive operation captures the stored record without filtering unknown values")
+    c.TwichUIDB.profiles["Partial record"]={modules={quietLogin=false}}
+    assert(PF.Exists("Partial record") and PF.Delete("Partial record"),"valid partial profile records remain supported")
+    snapshot=V.Snapshot(V.List()[1].id)
+    assert(snapshot.data.modules.quietLogin==false and next(snapshot.data.ui)==nil and next(snapshot.data.gear)==nil,
+        "partial-record snapshots add only missing empty containers")
+end
+
+do
+    local fixture=Copy(before)
+    local live=fixture.TwichUIDB.profileState.live
+    fixture.TwichUIDB.profiles[live]={modules={},ui={forensicChoice=false},gear={}}
+    local c,PF=Boot(fixture,"Sample","Realm A","Player-1-1001",false,function(client)
+        client.TwichUI.Persist.FreeProfileName=function() return nil end
+    end)
+    assert(not PF.Available() and not PF.PreviewRecovery("Traveler B"),"an unresolved duplicate live name locks selection and recovery writes")
+    assert(c.TwichUIDB.profiles[live].ui.forensicChoice==false,"name exhaustion never overwrites the second stored record")
+    assert(Logout(c).TwichUIDB.profiles[live].ui.forensicChoice==false,"the conflicting record survives logout")
 end
 
 print("PASSED test_profile_recovery")

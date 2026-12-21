@@ -90,7 +90,9 @@ local function SupportedProfile(data)
     for key in pairs(data) do
         if key~="modules" and key~="ui" and key~="gear" then return false end
     end
-    for _,group in ipairs(GROUPS) do if type(data[group])~="table" then return false end end
+    for _,group in ipairs(GROUPS) do
+        if data[group]~=nil and type(data[group])~="table" then return false end
+    end
     return true
 end
 local function Exists(name)
@@ -104,11 +106,16 @@ end
 -- leave out (the profile being renamed).
 local function Taken(name, except)
     local lower = name:lower()
-    for _, other in ipairs(PF.List()) do
-        if other ~= except and other:lower() == lower then return true end
+    local _,state,profiles=Store()
+    if not state then return true end
+    if state.live~=except and state.live:lower()==lower then return true end
+    -- Unreadable and unsupported entries are evidence, not free names.
+    for other in pairs(profiles) do
+        if type(other)=="string" and other~=except and other:lower()==lower then return true end
     end
     return false
 end
+PF.NameTaken=Taken
 
 local function IdentityText(value)
     return not (issecretvalue and issecretvalue(value)) and type(value)=="string" and value~=""
@@ -268,11 +275,18 @@ local function Commit(incoming)
     end
 end
 
+local function RecoveryData(data)
+    local out={};for key,value in pairs(data) do out[key]=value end
+    -- Older partial profile records omit empty groups. Add only those missing
+    -- containers; retain every existing field and let recovery reject unsafe data.
+    for _,group in ipairs(GROUPS) do if out[group]==nil then out[group]={} end end
+    return out
+end
 local function Protect(kind, name, data)
     local V=R.ProfileRecovery
     if not V then return false,"recovery-unavailable" end
     local _,state=Store()
-    return V.Capture(kind,name or (state and state.live),data or Extract(),
+    return V.Capture(kind,name or (state and state.live),RecoveryData(data or Extract()),
         {key=me,previous=state and state.live})
 end
 
@@ -394,6 +408,8 @@ end
 ---------------------------------------------------------------------------
 local function Guard(changesOptions,allowImport)
     if not available then return false, why end
+    local _,state,profiles=Store()
+    if not state or profiles[state.live]~=nil then return false,"damaged" end
     if importToken and not allowImport then return false,"busy" end
     if changesOptions and InCombatLockdown and InCombatLockdown() then return false, "combat" end
     return true
@@ -562,7 +578,7 @@ function PF.Forget(char)
     if not V then return false,"recovery-unavailable" end
     local chosen=keys[char]
     local payload=chosen==state.live and Extract() or (Exists(chosen) and profiles[chosen] or Extract())
-    local saved,reason=V.Capture("forget",Exists(chosen) and chosen or state.live,payload,
+    local saved,reason=V.Capture("forget",Exists(chosen) and chosen or state.live,RecoveryData(payload),
         {key=char,previous=type(chosen)=="string" and chosen or "unreadable"})
     if not saved then return false,reason end
     local retired,code=V.ForgetHints(char);if not retired then return false,code end
@@ -617,7 +633,8 @@ end
 ---------------------------------------------------------------------------
 -- The profile this character should use: its own choice, or (none yet, or gone) the one for new characters.
 local function Choice()
-    local _, state, _, keys = Store()
+    local _, state, profiles, keys = Store()
+    if profiles[state.live]~=nil then return nil,"damaged" end
     local chosen = keys[me]
     if chosen ~= nil and not Exists(chosen) then
         if missing~=chosen then P.Repair("profile-selection-missing") end
@@ -727,6 +744,7 @@ function PF.PreviewRecovery(name,explicitKey)
     local db,state,profiles,keys=Store()
     local outcome=P.Report().main.outcome
     if not db or (outcome~="current" and outcome~="migrated" and outcome~="fresh") then return false,"damaged" end
+    if profiles[state.live]~=nil then return false,"damaged" end
     if not Exists(name) then return false,"not-found" end
     local player,realm,guid=Identity()
     if not player or not guid then return false,"identity" end
@@ -761,7 +779,7 @@ function PF.ConfirmRecovery(token)
         recoveryPlan=nil;return PF.RestoreSnapshot(plan.snapshot,plan.name)
     end
     local db,state,profiles,keys=Store();local name,realm,guid=Identity()
-    if not db or name~=plan.player or realm~=plan.realm or guid~=plan.guid or generation~=plan.generation
+    if not db or profiles[state.live]~=nil or name~=plan.player or realm~=plan.realm or guid~=plan.guid or generation~=plan.generation
         or not Equal(state,plan.state) or not Equal(keys,plan.keys) or not Equal(selectionHold or Extract(),plan.source)
         or not Equal(R.ProfileRecovery and R.ProfileRecovery.Binding(guid),plan.binding)
         or not Equal(plan.name==state.live and (selectionHold or Extract()) or profiles[plan.name],plan.target) then

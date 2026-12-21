@@ -2463,6 +2463,7 @@ function TC.Explain(code, extra)
 end
 
 local function TakenProfile(name)
+    if R.Profiles.NameTaken then return R.Profiles.NameTaken(name) end
     local low = name:lower()
     for _, other in ipairs(R.Profiles.List()) do
         if other:lower() == low then return true end
