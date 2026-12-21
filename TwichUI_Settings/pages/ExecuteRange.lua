@@ -17,6 +17,12 @@ local function RefreshPreview()
             .. (" — %.1f%%"):format(fractions[i] * 100))
         D.Preview(sample.decoration, width, 22, fractions[i])
     end
+    local E, s = R.SettingsElements, preview.samples[2]
+    if E and s and preview.part then
+        preview.part:Sync()
+        E.BindParts(preview, { { id = "executeRange.bar", region = s.bar }, { id = "executeRange.threshold", region = s.label },
+            { id = "executeRange.fill", region = s.health } })
+    end
 end
 local function Preview()
     if preview then return preview end
@@ -38,6 +44,11 @@ local function Preview()
                 label:SetPoint("BOTTOMLEFT",bar,"TOPLEFT",0,3)
                 preview.samples[i] = { bar=bar, health=health, label=label, decoration=D.CreateDecoration(bar) }
             end
+        end
+        if R.SettingsElements and not preview.part then
+            preview.part = R.SettingsElements.PartPicker(preview, "executeRange", 150)
+            preview.part:SetPoint("TOPRIGHT", -12, -20)
+            R.SettingsElements.OnSelect(function(_, def) if def and def.page == "executeRange" then RefreshPreview() end end)
         end
         RefreshPreview()
     end)

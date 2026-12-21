@@ -60,4 +60,17 @@ assert(table.concat(Snapshot(c.TwichUIDB), "\n") == before, "selecting and hover
 -- an unavailable part drops out of the list but the others stay
 E.Register("test.hidden", { page = "healerWatch", label = "Hidden", available = function() return false end })
 assert(#E.List("healerWatch") == n, "an unavailable part is not listed")
+-- Navigation appearance's parts all point at real rows on that page
+do
+  local nl = E.List("navigationLook")
+  assert(#nl > 0, "navigationLook parts are listed")
+  for _, def in ipairs(nl) do
+    for _, setting in ipairs(def.settings) do
+      local row = K.rowsById[setting]
+      assert(row, def.id .. " names a setting that does not exist: " .. setting)
+      assert(row.page == "navigationLook", setting .. " is on another page")
+    end
+  end
+end
+
 print("PASSED")

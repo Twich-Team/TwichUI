@@ -71,6 +71,16 @@ function P.Strip()
     tag:SetPoint("TOPRIGHT", strip, "TOPRIGHT", -6, -4)
     tag:SetText("Preview: a sample shape, not a route")
     tag:SetTextColor(0.62, 0.60, 0.56)
+    -- The accessible part list and a click target over the sample; selection only, nothing is saved.
+    local E = R.SettingsElements
+    if E and G and G.Dropdown then
+        strip.part = E.PartPicker(strip, "navigationLook", 150)
+        strip.part:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", 6, 6)
+        strip.part:SetFrameLevel(strip:GetFrameLevel() + 30)
+        strip.part:Sync()
+        E.BindParts(strip, { { id = "navigationLook.trail", region = strip } })
+        E.OnSelect(function(_, def) if def and def.page == "navigationLook" and strip.part then strip.part:Sync() end end)
+    end
     strip:SetScript("OnShow", Animate)
     strip:SetScript("OnHide", function(f) f:SetScript("OnUpdate", nil) end)
     strip:SetScript("OnSizeChanged", DrawStrip)

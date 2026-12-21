@@ -75,6 +75,14 @@ local function Refresh()
     end
     f.live:ClearAllPoints()
     f.live:SetPoint("TOPLEFT", f.choices[1]:GetParent(), "TOPLEFT", CANVAS_W + 20, -40 - ((modern and 3 or #ta.ART_ORDER) + 1) * CHOICE_STEP)
+    local E = R.SettingsElements
+    if E and f.part then
+        f.part:Sync()
+        E.BindParts(f.canvas, { { id = "targetArt.frame", region = f.sample }, { id = "targetArt.artwork", region = f.art },
+            { id = "targetArt.portrait", region = f.portrait } })
+        local hit = f.canvas.elementHits["targetArt.portrait"]
+        if hit and not modern then hit:Hide() end
+    end
     f.live:SetText(d.PreviewActive() and "Stop" or "Show on my target frame")
     f.liveNote:SetText(d.PreviewActive()
         and "Showing on your target frame whatever you target. Target something to see it; it stops when you close these settings or enter combat."
@@ -200,6 +208,11 @@ local function Build()
     f.liveNote = G.Text(body, "meta")
     f.liveNote:SetPoint("TOPLEFT", f.live, "BOTTOMLEFT", 0, -4)
     f.liveNote:SetWidth(W - x - 8)
+    if R.SettingsElements then
+        f.part = R.SettingsElements.PartPicker(body, "targetArt", 170)
+        f.part:SetPoint("TOPLEFT", f.liveNote, "BOTTOMLEFT", 0, -34)
+        R.SettingsElements.OnSelect(function(_, def) if def and def.page == "targetArt" then Refresh() end end)
+    end
 end
 
 -- The page's frame (the window shows it under "Preview"). Built the first time it is shown.

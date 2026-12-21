@@ -96,6 +96,9 @@ Previews.lua
 Elements.lua
 previews\QoL.lua
 previews\HealerWatchElements.lua
+previews\ExecuteRangeElements.lua
+previews\TargetArtElements.lua
+previews\NavigationElements.lua
 previews\ReturnTheFavor.lua
 Cards.lua
 QoLCards.lua
