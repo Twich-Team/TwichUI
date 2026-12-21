@@ -539,6 +539,31 @@ local function Restore(e)
     end
 end
 
+-- The compact TwichUI picker (ColorPicker.lua). It speaks the same edit protocol: live colors through Preview,
+-- Cancel/Esc/click-away/profile change through Restore, Apply ends the edit with the color kept.
+local function OpenOwn(e, hex)
+    local CP = R.SettingsColorPicker
+    if not (CP and CP.Show) or CP.disabled then return false end   -- disabled: tests of the fallback pickers
+    local api = {
+        preview = function(r, g, b, a)
+            if not Live(e) or e.opening or r == nil then return end
+            if e.generation ~= Generation() then return end
+            local out = a and CP.Logic.ToHex(r, g, b, a) or Hex(r, g, b)
+            if out == e.last then return end
+            e.last = out
+            e.onPick(out)
+        end,
+        restore = function() Restore(e) end,
+        confirm = function() if Live(e) then e.done = true; edit = nil end end,
+        hidden = function() if Live(e) then Restore(e) end end,
+    }
+    e.frame = function() return CP.Frame() end
+    e.opening = true
+    local ok = pcall(CP.Show, e, api, hex, e.alpha, e.owner)
+    e.opening = false
+    return ok
+end
+
 local function OpenEllesmere(e, r, g, b)
     local eui = Ellesmere()
     if not eui then return false end
@@ -579,6 +604,8 @@ end
 
 -- Whether any color picker (the game's or EllesmereUI's) is up; Esc then belongs to it.
 function ColorPicker.Shown()
+    local own = R.SettingsColorPicker
+    if own and own.Shown() then return true end
     local f = _G.ColorPickerFrame
     if f and f:IsShown() then return true end
     f = EllesmereFrame()
@@ -588,11 +615,11 @@ end
 -- Opens a picker on the color hex (AARRGGBB text, or nil for white) for owner, the swatch. onPick(hex) is how
 -- each color goes to the setting, live; the color the setting had goes back through it on Cancel. Returns
 -- whether a picker opened (or, the first time EllesmereUI is loaded for it, will open next frame).
-function ColorPicker.Open(owner, hex, onPick)
+function ColorPicker.Open(owner, hex, onPick, opts)
     ColorPicker.Cancel()   -- an edit still open is cancelled first, so it is never left half-applied
     local r, g, b = Wg.ParseHex(hex)
     local e = {
-        owner = owner, onPick = onPick, generation = Generation(),
+        owner = owner, onPick = onPick, generation = Generation(), alpha = opts and opts.alpha or false,
         original = type(hex) == "string" and hex or Hex(r, g, b),
     }
     e.last = e.original
@@ -604,6 +631,8 @@ function ColorPicker.Open(owner, hex, onPick)
         if edit == e then edit = nil end
         return false
     end
+    if OpenOwn(e, e.original) then return true end
+    e.done = false
     if not Ellesmere() and LoadEllesmere() and C_Timer and C_Timer.After then
         -- just loaded: open next frame, unless the edit was given up meanwhile (Cancel clears it)
         C_Timer.After(0, function() if edit == e then Start() end end)
