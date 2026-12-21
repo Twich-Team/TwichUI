@@ -266,6 +266,14 @@ function M.Plan()
     Add("settings","reminders",function() return Settings("reminders") end)
     Add("settings","rule-builder",function() return Settings("reminders",true) end)
     Add("settings","notification-controls",function() return Settings("notifications") end)
+    -- V2.5 Settings Center: category sidebar, a visual-editor page, and a selected preview part with its inspector row
+    Add("settings","center-home",function() return Settings("overview") end)
+    Add("settings","healer-watch",function() return Settings("healerWatch") end)
+    Add("settings","healer-watch-selected-part",function()
+        local frame,source,why=Settings("healerWatch")
+        if frame and R.SettingsElements then R.SettingsElements.Select("healerWatch.bar") end
+        return frame,source,why
+    end)
     Add("windows","magic-inventory",function()
         local w=R.MagicInventory and R.MagicInventory.Window
         if not w or w.IsShown() then return nil,nil,"close Magic Inventory or enable the feature" end
