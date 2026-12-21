@@ -138,6 +138,41 @@ local function Identity()
     return IdentityText(name) and name or nil,IdentityText(realm) and realm or nil,
         IdentityText(guid) and guid or nil
 end
+-- Workshop's existing character record is corroborating ownership evidence
+-- only when the exact stable player GUID is recorded for one legacy key.
+-- Names, surnames and the live configuration are not evidence.
+local function ValidPlayerGUID(guid)
+    return IdentityText(guid) and guid:match("^Player%-%d+%-%x+$")~=nil
+end
+local function WorkshopAssociation(guid,name)
+    if not ValidPlayerGUID(guid) then return nil end
+    local db, _, _, keys=Store()
+    local ws=db and db.workshop
+    if type(ws)~="table" or ws.v~=1 or type(ws.chars)~="table" then return nil end
+    local found,count,foreign=nil,0,false
+    for key,record in pairs(ws.chars) do
+        count=count+1
+        if count>512 then return nil,"limit" end
+        local owner=type(record)=="table" and record.guid
+        if ValidPlayerGUID(owner) then
+            if owner==guid then
+                if found or not IdentityText(key) then return nil,"identity-conflict" end
+                found=key
+            elseif IdentityText(key) and name and (key==name or key:sub(1,#name+3)==name.." - ") then
+                foreign=true
+            end
+        end
+    end
+    if not found then return nil,foreign and "identity-conflict" or nil end
+    local profile=keys[found]
+    if not Exists(profile) then return nil,"assignment-missing" end
+    local V=R.ProfileRecovery
+    if not V or not V.CanBind then return nil,"recovery-unavailable" end
+    local ok,reason=V.CanBind(guid,found,profile)
+    if not ok then return nil,reason end
+    return found,nil,profile
+end
+
 local function CharacterKey()
     local name,realm,guid=Identity()
     if not name then identityReason="no-character";return nil end
@@ -163,6 +198,9 @@ local function CharacterKey()
         identityReason=nil;return key
     end
     if guid and V and state then
+        local legacy,reason=WorkshopAssociation(guid,name)
+        if legacy then identityReason=nil;return legacy end
+        if reason then identityReason=reason;return nil end
         local chosen
         for key,profile in pairs(keys) do
             if type(key)=="string" and (key==name or key:sub(1,#name+3)==name.." - ") then
@@ -184,6 +222,14 @@ end
 ---------------------------------------------------------------------------
 -- Whether profiles can be used this session; when not, a reason code (see PF.Explain).
 function PF.Available() return available, why end
+-- A readable original configuration is held awaiting safe association.
+-- Schema failures/newer files require diagnosis before profile recovery.
+function PF.NeedsRecovery()
+    if available or not selectionHold then return false,why end
+    local _,state,profiles=Store()
+    if not state or profiles[state.live]~=nil then return false,why end
+    return true,recoveryHoldReason or why
+end
 
 -- The profile this character uses (nil until it is known).
 function PF.Current()
@@ -614,13 +660,15 @@ end
 -- Words for the codes above, for chat and the options page.
 ---------------------------------------------------------------------------
 local EXPLAIN = {
-    identity = "The client has not supplied a reliable character identity. Existing assignments are preserved. Use /tui profile diagnose.",
+    identity = "The client has not supplied a reliable character identity. Existing assignments are preserved.",
     ["identity-conflict"] = "Character identities conflict. Existing assignments are preserved; inspect diagnostics before recovery.",
     ["missing-profile"] = "The assigned profile is missing. Its assignment was preserved; inspect recovery copies before choosing another.",
-    ["assignment-missing"] = "An older character assignment exists. Inspect /tui profile diagnose names before recovery.",
+    ["assignment-missing"] = "An older character assignment needs confirmation. Choose the profile you recognize.",
     ["recovery-unavailable"] = "Recovery is unavailable; profile changes are blocked to preserve settings.",
     ["stale-recovery"] = "The recovery preview changed. Create a fresh preview before confirming.",
     limit = "The recovery copy would exceed its safety budget. No profile was changed.",
+    unsafe = "The recovery copy or character association could not be validated. No profile was changed.",
+    conflict = "This character key belongs to a different verified character. No profile was changed.",
     combat = "Profile changes are unavailable during combat.",
     loading = "Profiles aren't ready yet. Try again in a moment.",
     future = "Profiles aren't available this session: your saved settings were made by a newer TwichUI.",
@@ -690,42 +738,82 @@ local function Choice()
     return state.newCharacters
 end
 
-local SelectLate
+local SelectLate, OnLogin
+local announcedRecovery
+
+local function NotifyRecovery()
+    local needed,reason=PF.NeedsRecovery()
+    if not needed then announcedRecovery=nil;return end
+    if announcedRecovery==reason then return end
+    announcedRecovery=reason
+    Changed("recovery-needed")
+end
 
 local function AfterCombat()
     R:Off("PLAYER_REGEN_ENABLED", AfterCombat)
-    SelectLate()
+    OnLogin()
 end
 
 -- Known only after login (the game didn't say who this is at load): switched like any change, out of combat.
 -- Until then the session runs on the profile in use, and profile actions wait ("loading").
 function SelectLate()
     local target,reason = Choice()
-    if not target then available,why=false,reason;HoldSelection();return end
+    if not target then available,why=false,reason;HoldSelection();NotifyRecovery();return false,reason end
     local _, state, _, keys = Store()
     if InCombatLockdown and InCombatLockdown() then
         R:On("PLAYER_REGEN_ENABLED", AfterCombat)   -- one registration, however often this runs
-        return
+        return false,"combat"
     end
     local held=ReleaseSelection()
     local switched=target~=state.live
     if switched then
-        local ok,code=Protect("login-select");if not ok then available,why=false,code;HoldSelection();return end
+        local ok,code=Protect("login-select");if not ok then available,why=false,code;HoldSelection();NotifyRecovery();return false,code end
         Swap(target)
     else keys[me]=target end
     available, why = true, nil
     BindCurrent()
-    if held or switched then Finish("select") else Changed("select") end
+    if held or switched then return Finish("select") end
+    Changed("select")
+    return true,"select"
 end
 
-local function OnLogin()
+OnLogin = function()
     if available then return end
     me = CharacterKey()
     if not me then
-        why=identityReason or "identity";HoldSelection()
+        why=identityReason or "identity";HoldSelection();NotifyRecovery()
         return
     end
     SelectLate()
+end
+
+-- A guided surface may retry after identity becomes available. The login
+-- path already tries this before any realm-free name fallback.
+function PF.TryAutomaticRecovery()
+    if available then return true,"same" end
+    if not PF.NeedsRecovery() then return false,why end
+    if InCombatLockdown and InCombatLockdown() then return false,"combat" end
+    local name,realm,guid=Identity()
+    if not name then return false,"identity" end
+    local V=R.ProfileRecovery
+    local binding=guid and V and V.Binding(guid)
+    if binding then
+        local _,_,_,keys=Store()
+        if not Exists(binding.profile) or keys[binding.key]~=binding.profile then return false,"assignment-missing" end
+        me=binding.key
+    elseif realm then
+        -- If a reliable realm arrived late, retry only an exact existing
+        -- association, never a default that happens to be live.
+        local key=CharacterKey()
+        local _,_,_,keys=Store()
+        if not key or not Exists(keys[key]) then return false,identityReason or "assignment-missing" end
+        me=key
+    else
+        local key,reason=WorkshopAssociation(guid,name)
+        if not key then return false,reason or recoveryHoldReason or why or "identity" end
+        me=key
+    end
+    return SelectLate()
 end
 
 -- Called once by Core.lua as soon as Persist.lua has loaded the saved variables, before any feature starts.
@@ -745,6 +833,11 @@ function PF.Load()
     local target,reason = Choice()
     if not target then why=reason;HoldSelection();return end
     local _, state, _, keys = Store()
+    if InCombatLockdown and InCombatLockdown() then
+        why="combat";HoldSelection()
+        R:On("PLAYER_REGEN_ENABLED",AfterCombat)
+        return
+    end
     if target ~= state.live then
         local ok,code=Protect("login-select");if not ok then why=code;HoldSelection();return end
         Swap(target)
@@ -756,7 +849,6 @@ end
 -- Says once, at login, when this character's profile was gone and it now uses another.
 R:On("PLAYER_LOGIN", function()
     if not available then
-        R.Print("profile identity/assignment needs attention (%s). Existing profiles are preserved; profile edits are locked. Use /tui profile diagnose.",why or "loading")
         return
     end
     if not missing then return end
@@ -831,6 +923,15 @@ function PF.ConfirmRecovery(token)
     recoveryPlan=nil
     if not bound then return false,reason end
     return Finish("reassociate")
+end
+
+-- The guided Settings action is an explicit profile choice. Retain the
+-- existing preview/confirm staleness and backup checks for each click.
+function PF.RecoverProfile(name)
+    if not PF.NeedsRecovery() then return false,why or "same" end
+    local ok,token=PF.PreviewRecovery(name)
+    if not ok then return false,token end
+    return PF.ConfirmRecovery(token)
 end
 
 function PF.RestoreSnapshot(id,raw)

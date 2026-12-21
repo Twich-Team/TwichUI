@@ -11,6 +11,7 @@ local R = TwichUI
 local K = R.SettingsKit
 
 local function PF() return R.Profiles end
+local function Recovering() return PF().NeedsRecovery and PF().NeedsRecovery() end
 
 local function Quote(name) return "\"" .. tostring(name) .. "\"" end
 
@@ -54,7 +55,10 @@ end
 -- Refuses at once what can't be done now (rechecked when it runs).
 local function Ready(changesOptions)
     local ok, why = PF().Available()
-    if not ok then R.Print("%s", PF().Explain(why)) return false end
+    if not ok then
+        R.Print("%s", Recovering() and "Choose a saved profile in Profiles to recover your settings." or PF().Explain(why))
+        return false
+    end
     if changesOptions and InCombatLockdown() then R.Print("%s", PF().Explain("combat")) return false end
     return true
 end
@@ -128,6 +132,7 @@ K.Page({
         label = "Profiles", tip = "Save sets of TwichUI options, choose one for each character, and share one between characters.",
         status = function()
             local current = R.Profiles and R.Profiles.Current()
+            if R.Profiles and Recovering() then return R.GOLD .. "Choose your saved profile|r" end
             return current and (R.GOLD .. current .. "|r") or (R.GREY .. "Not available|r")
         end,
     },
@@ -136,13 +141,23 @@ K.Page({
         local Header, Button, Choice = K.Header, K.Button, K.Choice
         local STRING = K.STRING
         local controls = {}   -- settings to show again after a change
+        local selected, recoveryError = "", nil
+        local function Normal(row)
+            if row then row:AddShownPredicate(function() return not Recovering() end) end
+            return row
+        end
+        local function Recovery(row)
+            if row then row:AddShownPredicate(Recovering) end
+            return row
+        end
 
-        Header("Profiles",
+        Normal(Header("Profiles",
             "A profile is a saved set of TwichUI's options: which features are on, their looks, fonts and places. Each character uses one and remembers which. Characters using the same profile share it; a copy is independent.\n\n"
-            .. NOT_AFFECTED .. " The Mage never-sell list and the RestedXP skin's on/off switch are the same for every profile.")
+            .. NOT_AFFECTED .. " The Mage never-sell list and the RestedXP skin's on/off switch are the same for every profile."))
 
         -- Who uses the profile in use: rewritten after every change (the panel shows it when the page is drawn).
         local function SharedLabel()
+            if Recovering() then return "Recover your profile" end
             local current = P.Current()
             if not current then
                 local _, why = P.Available()
@@ -153,6 +168,9 @@ K.Page({
             return ("Shared with %s"):format(Characters(others))
         end
         local function SharedTip()
+            if Recovering() then
+                return "TwichUI couldn't safely match this character to its saved settings. Your saved profiles are kept. Choose the profile you recognise, then select Use this profile. If another character uses the same profile, your changes will be shared."
+            end
             local current = P.Current()
             if not current then return nil end
             local others = P.UsedBy(current, true)
@@ -172,8 +190,14 @@ K.Page({
         local current = Choice("profileCurrent", "Current profile",
             "The profile this character uses. Choosing another switches to it at once; this character remembers the choice. Some options (custom fonts, quiet login, addon skins, configuration sharing) take effect after a reload, as they do when changed by hand. Not available during combat.",
             STRING, nil,
-            function() return P.Current() or "" end,
+            function() return Recovering() and selected or P.Current() or "" end,
             function(name)
+                if Recovering() then
+                    selected = P.Exists(name) and name or ""
+                    recoveryError = nil
+                    K.RefreshOverview()
+                    return
+                end
                 if name == "" or name == P.Current() then return end
                 -- after the panel has finished with the click; the switch checks combat when it runs
                 C_Timer.After(0, function()
@@ -188,6 +212,7 @@ K.Page({
             end,
             function()
                 local list = {}
+                if Recovering() then list[1] = { "", "Choose a saved profile" } end
                 for _, name in ipairs(P.List()) do
                     local users = #P.UsedBy(name)
                     local tip = users == 0 and "No character uses it." or (users == 1 and "Used by 1 character." or ("Used by %d characters."):format(users))
@@ -201,20 +226,69 @@ K.Page({
         if current then
             local base = current.GetTooltip
             current.GetTooltip = function(self)
+                if Recovering() then return "Select the saved profile you want to use, then click Use this profile. Choosing from this list alone changes no settings." end
                 local tip = base and base(self) or ""
                 local extra = SharedTip()
                 return extra and (tip .. "\n\n" .. extra) or tip
             end
         end
 
-        Header("Make a profile", "New starts from the default settings; Duplicate copies the one you use. Either way this character switches to it, and the profile it leaves is kept as it was.")
-        WaitsForCombat(Button("New profile", "New...", function()
+        -- Recovery deliberately uses the existing profile picker, without a
+        -- default selection or applying anything until the player presses Use.
+        local function RecoveryResult(ok, code, info)
+            if ok then
+                selected, recoveryError = "", nil
+                local text = ("Now using saved profile %s."):format(Quote(P.Current()))
+                if info and info.reload then text = text .. " Some settings take effect after a UI reload." end
+                if info and info.failed and #info.failed > 0 then text = text .. " Some features need a UI reload to finish applying your settings." end
+                R.Print("%s", text)
+            else
+                local messages = {
+                    identity = "The game hasn't identified this character reliably yet. Try again in a moment.",
+                    ["identity-conflict"] = "The character's identity still conflicts with a saved association. Try again when you're on the intended character.",
+                    ["missing-profile"] = "The previous profile couldn't be located. Choose the saved profile you recognise.",
+                    ["assignment-missing"] = "TwichUI still can't match a profile automatically. Choose the saved profile you recognise.",
+                    ["not-found"] = "That saved profile is no longer available. Choose another one.",
+                    ["stale-recovery"] = "The profile information changed. Please select your profile again.",
+                    combat = "Wait until combat ends, then try again.",
+                    limit = "A recovery copy couldn't fit within its safety limit. Your saved profiles were kept.",
+                }
+                recoveryError = messages[code] or "TwichUI couldn't safely complete recovery. Your saved profiles are kept. Please try again."
+                if selected ~= "" and not P.Exists(selected) then selected = "" end
+            end
+            K.RefreshOverview()
+        end
+        local use = Recovery(Button("Restore selected profile", "Use this profile", function()
+            if not Recovering() or selected == "" then return end
+            if InCombatLockdown() then RecoveryResult(false, "combat") return end
+            RecoveryResult(P.RecoverProfile(selected))
+        end, "Associates the selected saved profile with this character and applies its settings. Your other profiles are kept."))
+        if use then
+            use:AddModifyPredicate(function() return selected ~= "" and P.Exists(selected) end)
+            WaitsForCombat(use)
+            use.why = function() return InCombatLockdown() and COMBAT_WHY or "Choose your saved profile above." end
+        end
+        Recovery(WaitsForCombat(Button("Find my profile automatically", "Try again", function()
+            if not Recovering() then return end
+            if InCombatLockdown() then RecoveryResult(false, "combat") return end
+            RecoveryResult(P.TryAutomaticRecovery())
+        end, "Retry matching this character to its prior profile.")))
+        local result = Recovery(K.Status("Recovery status", function() return "Needs attention" end,
+            function() return recoveryError end, nil, function() return "warn" end))
+        if result then result:AddShownPredicate(function() return recoveryError ~= nil end) end
+        Recovery(Button("Decide later", "Later", function()
+            if R.SettingsLauncher and R.SettingsLauncher.DeferProfileRecovery then R.SettingsLauncher.DeferProfileRecovery() end
+            K.CloseOptions()
+        end, "Closes settings. Return to Profiles when you're ready to choose. Your saved profiles are kept."))
+
+        Normal(Header("Make a profile", "New starts from the default settings; Duplicate copies the one you use. Either way this character switches to it, and the profile it leaves is kept as it was."))
+        Normal(WaitsForCombat(Button("New profile", "New...", function()
             if not Ready(true) then return end
             AskName("Name for the new profile (it starts with the default settings):", "", "Create", function(text)
                 Report(P.Create(text))
             end)
-        end, "Makes a profile with TwichUI's default settings, and switches this character to it. The profile you are using now is kept as it is."))
-        WaitsForCombat(Button("Duplicate current", "Duplicate...", function()
+        end, "Makes a profile with TwichUI's default settings, and switches this character to it. The profile you are using now is kept as it is.")))
+        Normal(WaitsForCombat(Button("Duplicate current", "Duplicate...", function()
             if not Ready(true) then return end
             local from = P.Current()
             local suggestion = R.Persist.FreeProfileName(from .. " copy", function(n)
@@ -225,7 +299,7 @@ K.Page({
                 local ok, code, info = P.Duplicate(text)
                 Report(ok, code, info, from)
             end)
-        end, "Makes a new, independent copy of the profile you are using and switches this character to it. Changes to the copy never affect the original or the characters using it."))
+        end, "Makes a new, independent copy of the profile you are using and switches this character to it. Changes to the copy never affect the original or the characters using it.")))
 
         -- Copy settings from: the profile in use takes another's settings and keeps its name.
         local copy = Choice("profileCopyFrom", "Copy settings from...",
@@ -256,18 +330,18 @@ K.Page({
                 return list
             end)
         controls.copy = copy and copy.GetSetting and copy:GetSetting() or (copy and copy.data and copy.data.setting)
-        WaitsForCombat(copy)
+        Normal(WaitsForCombat(copy))
 
-        Button("Rename", "Rename...", function()
+        Normal(Button("Rename", "Rename...", function()
             if not Ready(false) then return end
             local old = P.Current()
             AskName(("New name for profile %s:"):format(Quote(old)), old, "Rename", function(text)
                 local ok, code, info = P.Rename(old, text)
                 Report(ok, code, ok and nil or info, old, ok and info and info.name)
             end)
-        end, "Gives the profile you are using a new name. Every character using it keeps using it under the new name.")
+        end, "Gives the profile you are using a new name. Every character using it keeps using it under the new name."))
 
-        Header("Delete or reset", "These can't be undone.")
+        Normal(Header("Delete or reset", "These can't be undone."))
         local delete = Choice("profileDelete", "Delete profile...",
             "Removes a profile for good. Only a profile no character uses can be deleted: the one you are using, one another character has chosen and the one new characters start with are kept. Asks first.",
             STRING, nil,
@@ -305,6 +379,7 @@ K.Page({
                 return list
             end)
         controls.delete = delete and delete.GetSetting and delete:GetSetting() or (delete and delete.data and delete.data.setting)
+        Normal(delete)
 
         -- Which switches that take effect only after a reload would end up different from what this session loaded
         -- with if the profile went back to its defaults (read from Switches.lua; a reload is never done for you).
@@ -332,11 +407,17 @@ K.Page({
                 end)
         end, "Puts every TwichUI option in the profile you are using back to its default, including which features are on. Asks first and says who else uses it. Not available during combat.")
         if resetRow then resetRow.reset = true end   -- apart from ordinary controls, in the danger style
-        WaitsForCombat(resetRow)
+        Normal(WaitsForCombat(resetRow))
 
         -- After any change to profiles: the labels and choices show what is true now.
-        P.OnChange(function()
+        local function RefreshLabels()
             if shared and shared.data then shared.data.name = SharedLabel() end
+            if not Recovering() then selected, recoveryError = "", nil end
+            if controls.current then controls.current.name = Recovering() and "Choose saved profile" or "Current profile" end
+        end
+        RefreshLabels()
+        P.OnChange(function()
+            RefreshLabels()
             for _, setting in pairs(controls) do
                 if setting and setting.NotifyUpdate then setting:NotifyUpdate() end
             end

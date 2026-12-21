@@ -50,6 +50,61 @@ function L.Explain(code)
     return "couldn't open the settings: " .. (WHY[code] or ("the game says " .. tostring(code) .. "."))
 end
 
+local function NeedsProfileRecovery()
+    local PF = R.Profiles
+    return PF and PF.NeedsRecovery and PF.NeedsRecovery()
+end
+
+-- The profile service signals this only after it has tried a reliable
+-- automatic match. Open the guided picker once, in the world and out of
+-- combat. Closing or deferring the picker leaves the player's choice pending,
+-- but does not reopen it. The normal Profiles page remains available.
+local recoveryPending, recoveryPrompted = false, false
+local TryRecoveryPrompt
+local function StopRecoveryWait()
+    recoveryPending = false
+    R:Off("PLAYER_ENTERING_WORLD", TryRecoveryPrompt)
+    R:Off("PLAYER_REGEN_ENABLED", TryRecoveryPrompt)
+end
+
+function L.DeferProfileRecovery()
+    recoveryPrompted = true
+    StopRecoveryWait()
+end
+
+function TryRecoveryPrompt()
+    if recoveryPrompted or not recoveryPending or not NeedsProfileRecovery() then
+        StopRecoveryWait()
+        return
+    end
+    if not R.Life.InWorld() then
+        R:On("PLAYER_ENTERING_WORLD", TryRecoveryPrompt)
+        return
+    end
+    R:Off("PLAYER_ENTERING_WORLD", TryRecoveryPrompt)
+    if InCombatLockdown and InCombatLockdown() then
+        R:On("PLAYER_REGEN_ENABLED", TryRecoveryPrompt)
+        return
+    end
+    L.DeferProfileRecovery()
+    -- Identity may have become reliable during the combat/world wait.
+    if R.Profiles.TryAutomaticRecovery and R.Profiles.TryAutomaticRecovery() and not NeedsProfileRecovery() then return end
+    if not R:OpenSettings("profiles") then
+        R.Print("Your saved profiles are kept. Open Profiles when the settings window is available.")
+    end
+end
+
+if R.Profiles and R.Profiles.OnChange then
+    R.Profiles.OnChange(function(kind)
+        if kind == "recovery-needed" and not recoveryPrompted then
+            recoveryPending = true
+            TryRecoveryPrompt()
+        elseif recoveryPending and not NeedsProfileRecovery() then
+            StopRecoveryWait()
+        end
+    end)
+end
+
 function R:OpenSettings(page, setting, timing)
     local started = timing and timing.now()
     local phase = R.SettingsUI and "already-loaded" or "cold-load"
@@ -68,6 +123,7 @@ function R:OpenSettings(page, setting, timing)
         R.Print("%s", L.Explain("ERROR"))
         return false, "ERROR"
     end
+    if page == "profiles" and NeedsProfileRecovery() then L.DeferProfileRecovery() end
     return true
 end
 
