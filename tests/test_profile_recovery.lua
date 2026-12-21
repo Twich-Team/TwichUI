@@ -175,7 +175,8 @@ do
     PreservedProfiles(before.TwichUIDB, world)
 
     local stranger, SP = Boot(before, "NoRealm", "", "Player-1-9000")
-    assert(not SP.Available() and stranger.TwichUIDB.profileKeys.NoRealm == nil, "new incomplete identity has no assignment")
+    assert(SP.Available() and stranger.TwichUIDB.profileKeys.NoRealm==before.TwichUIDB.profileState.newCharacters,
+        "a verified new character uses the intended default without any realm")
     local new, NP = Boot(before, "Newcomer", "Realm A", "Player-1-9001")
     assert(NP.Available() and NP.Current() == before.TwichUIDB.profileState.newCharacters)
     assert(new.TwichUIDB.profileKeys["Newcomer - Realm A"] == NP.Current(), "complete new identity uses the intended default")
@@ -215,7 +216,9 @@ end
 -- when the player's stable GUID is available and their realm is still unknown.
 do
     local c, PF = Boot(ambiguous, "Sample", "", "Player-1-1001")
-    assert(not PF.PreviewRecovery("Traveler A"), "missing realm cannot be guessed from profile name")
+    local previewBefore=Saved(c)
+    assert(PF.PreviewRecovery("Traveler A"), "an explicit profile choice can preview a GUID association without inventing a realm")
+    assert(Same(previewBefore,Saved(c)),"GUID recovery preview is read-only")
     assert(not PF.PreviewRecovery("Traveler A", "Companion - Realm A"), "another character key is rejected")
     local anonymous, AnonymousPF = Boot(ambiguous, "Sample", "", nil)
     assert(not AnonymousPF.PreviewRecovery("Traveler A", "Sample - Realm A"), "explicit realm recovery requires a stable GUID")
@@ -233,8 +236,8 @@ do
     assert(not OP.Available() and other.TwichUIDB.profileKeys["Sample - Realm B"] == "Traveler B",
         "a different unknown GUID never inherits the prior character's association")
     local conflicting, CP = Boot(saved, "Sample", "Realm B", "Player-1-1001")
-    assert(not CP.Available() and Same(conflicting.TwichUIDB.profileKeys, saved.TwichUIDB.profileKeys),
-        "known GUID conflicting with another existing realm assignment is preserved for recovery")
+    assert(CP.Current()=="Traveler A" and Same(conflicting.TwichUIDB.profileKeys, saved.TwichUIDB.profileKeys),
+        "verified GUID retains its profile across changed internal realm labels without rewriting other assignments")
 end
 
 -- The post-regression output has the new Default association and its old
@@ -481,6 +484,50 @@ do
     assert(not PF.Available() and not PF.PreviewRecovery("Traveler B"),"an unresolved duplicate live name locks selection and recovery writes")
     assert(c.TwichUIDB.profiles[live].ui.forensicChoice==false,"name exhaustion never overwrites the second stored record")
     assert(Logout(c).TwichUIDB.profiles[live].ui.forensicChoice==false,"the conflicting record survives logout")
+end
+
+-- Forever surnames must never become invented realm/profile identities.
+do
+    local c,PF=Boot(before,"Sample",nil,"Player-1-1001",false,function(client)
+        client.UnitFullName=function() return "Sample","Surname" end
+    end)
+    assert(not PF.Available() and PF.Character()==nil,"a surname is not an authoritative realm")
+    assert(c.TwichUIDB.profileKeys["Sample - Surname"]==nil,"no surname-based mapping is created")
+    local ok,token=PF.PreviewRecovery("Traveler A","Sample - Realm A")
+    assert(ok and PF.ConfirmRecovery(token),"explicit legacy association establishes a verified GUID binding without realms")
+    local saved=Logout(c)
+    local reload,RP=Boot(saved,"Sample",nil,"Player-1-1001",false,function(client)
+        client.UnitFullName=function() return "Sample","Surname" end
+    end)
+    assert(RP.Available() and RP.Current()=="Traveler A" and RP.Character()=="Sample - Realm A",
+        "GUID binding resolves the preserved profile after realm-less reload")
+    assert(reload.TwichUIDB.profileKeys["Sample - Surname"]==nil)
+end
+do
+    local c,PF=Boot({},"Newcomer",nil,"Player-1-1007")
+    assert(PF.Available() and PF.Current()=="Default" and PF.Character()=="Newcomer",
+        "a fresh Forever installation uses functional defaults with GUID identity and no realm")
+    local old,OP=Boot(before,"Sample",nil,"Player-1-1001")
+    local ok,token=OP.PreviewRecovery("Traveler A")
+    assert(ok and OP.ConfirmRecovery(token),"realm-less approval can establish a new GUID key without choosing an old alias")
+    assert(old.TwichUIDB.profileKeys["Sample - Player-1-1001"]=="Traveler A")
+    assert(old.TwichUIDB.profileKeys["Sample - Realm A"]==before.TwichUIDB.profileKeys["Sample - Realm A"],
+        "the historical assignment is retained")
+end
+
+do
+    local fixture=Copy(before)
+    fixture.TwichUIDB.profileKeys["Sample - Realm B"]=nil
+    local c,PF=Boot(fixture,"Sample",nil,"Player-1-1001")
+    assert(PF.Current()=="Traveler A" and PF.Character()=="Sample","unambiguous legacy settings migrate to character-name fallback")
+    assert(c.TwichUIDB.profileKeys.Sample=="Traveler A" and c.TwichUIDB.profileKeys["Sample - Realm A"]=="Traveler A")
+    local saved=Logout(c)
+    local reload,RP=Boot(saved,"Renamed", "Changing Internal Label", "Player-1-1001")
+    assert(RP.Current()=="Traveler A" and RP.Character()=="Sample","GUID identity survives character or internal server label changes")
+    PreservedProfiles(fixture.TwichUIDB,reload)
+    local other,OP=Boot(saved,"Sample",nil,"Player-1-1008")
+    assert(not OP.Available() and other.TwichUIDB.profileKeys.Sample=="Traveler A",
+        "a reused name cannot inherit aliases owned by another verified GUID")
 end
 
 print("PASSED test_profile_recovery")
