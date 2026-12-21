@@ -327,6 +327,53 @@ local function MakeRow(parent, row, width)
         end
     end
 
+    -- Custom or default (V2.5 smallest inheritance model): a setting with a default of its own says when its value
+    -- is the player's own, and one click puts the default back through the setting's normal setter. The value that
+    -- was replaced is kept for one Undo, only while the row still shows the restored default (so a profile change or
+    -- any other edit ends it). Nothing is saved here and no setting gains a scope.
+    local stateKinds = { checkbox = true, dropdown = true, slider = true, swatch = true }
+    local function BuildState()
+            v.state = CreateFrame("Button", nil, f)
+            v.state:SetHeight(16)
+            v.state.text = Wg.Text(v.state, "meta")
+            v.state.text:SetPoint("LEFT", 0, 0)
+            v.state:SetScript("OnClick", function()
+                local ok2, now = pcall(setting.GetValue, setting)
+                if not ok2 then return end
+                if now ~= setting.default then
+                    v.undoTo, v.undoFor = now, setting.default
+                    setting:SetValueToDefault()
+                elseif v.undoTo ~= nil then
+                    local back = v.undoTo
+                    v.undoTo = nil
+                    setting:SetValue(back)
+                end
+                v.RefreshValue()
+            end)
+            I.Tip(v.state, "Custom value", function()
+                local now = select(2, pcall(setting.GetValue, setting))
+                if now ~= setting.default then return "This is not the default. Select it to restore the default; you can undo that straight away." end
+                return "Restored to the default. Select it to put your value back."
+            end)
+    end
+    if stateKinds[kind] and setting and setting.default ~= nil then BuildState(); v.state:Hide() end   -- with the row, never later
+    function v.RefreshState(enabled)
+        if not (stateKinds[kind] and setting and setting.default ~= nil) then return end
+        local ok, value = pcall(setting.GetValue, setting)
+        if not ok then return end
+        local custom = value ~= setting.default
+        if custom then v.undoTo = nil end
+        if not custom and v.undoTo ~= nil and v.undoFor ~= value then v.undoTo = nil end
+        local text = custom and "Custom" or (v.undoTo ~= nil and "Restored. Undo" or nil)
+        if not text then if v.state then v.state:Hide() end return end
+        v.state.text:SetText(text)
+        v.state:SetWidth(v.state.text:GetStringWidth() + 2)
+        Wg.Color(v.state.text, custom and pal.tealHi or pal.textDim)
+        v.state:ClearAllPoints()
+        v.state:SetPoint("LEFT", v.label, "LEFT", math.min(v.label:GetStringWidth(), v.label:GetWidth()) + (v.badge and (v.badge:GetWidth() + 16) or 10), 0)
+        v.state:SetShown(enabled ~= false)
+    end
+
     -- What it shows now. Cheap: values and states only.
     function v.RefreshValue()
         local enabled = row:Enabled()
@@ -363,6 +410,7 @@ local function MakeRow(parent, row, width)
             Wg.Color(v.status, c)
         end
         if v.extra and row.refreshExtra then pcall(row.refreshExtra, v.extra) end
+        v.RefreshState(enabled)
         return enabled
     end
 

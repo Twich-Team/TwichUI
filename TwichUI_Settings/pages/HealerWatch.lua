@@ -197,15 +197,7 @@ local function Build()
     -- The accessible component list (every part, including any the sample does not show) and the sample's backdrop.
     -- Both are about the sample only: nothing here is saved or changes a setting.
     f.partLabel = G.Text(f.preview, "body"); f.partLabel:SetText("Part")
-    f.part = G.Dropdown(f.preview, 150, function(value)
-        if R.SettingsElements and value ~= "" then R.SettingsElements.Select(value) end
-    end)
-    f.part:SetChoices(function()
-        local list = {}
-        for _, def in ipairs(R.SettingsElements and R.SettingsElements.List("healerWatch") or {}) do list[#list + 1] = { def.id, def.label } end
-        return list
-    end)
-    I.Tip(f.part, "Parts of the panel", "Pick a part of the sample to go to its settings. This is the same route as clicking the part, for keyboard use or when a part is not shown.")
+    f.part = R.SettingsElements.PartPicker(f.preview, "healerWatch", 150)
     f.bgLabel = G.Text(f.preview, "body"); f.bgLabel:SetText("Backdrop")
     f.bg = G.Dropdown(f.preview, 110, function(value) f.bgMode = value; P.QueueRefresh() end)
     f.bg:SetChoices(function() return { { "dark", "Dark" }, { "bright", "Bright" }, { "scenery", "Scenery" } } end)
@@ -301,9 +293,7 @@ local function LayoutPreview(y)
     h = h + 32
     local E = R.SettingsElements
     Put(f.partLabel, p, PAD, h + 4)
-    local picked = E and E.Selected("healerWatch")
-    local def = picked and E.Get(picked)
-    f.part:SetValue(picked or "", def and def.label or "Choose a part")
+    f.part:Sync()
     Put(f.part, p, PAD + 40, h)
     Put(f.bgLabel, p, PAD + 210, h + 4)
     local mode = f.bgMode or "dark"

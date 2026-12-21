@@ -687,6 +687,35 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- 4b-state. Custom values say so, restore the default through the setter, and undo once
+---------------------------------------------------------------------------
+do
+  R:OpenSettings("chronicleLook")
+  local view, row = UI.View("chronicleLook")
+  for _, r in ipairs(K.pages.chronicleLook.rows) do
+    local rv = view.rows[r.id]
+    if r.kind == "checkbox" and r.data.setting and r.data.setting.default ~= nil and rv and rv.state and not row then row = r end
+  end
+  assert(row, "the page has a visible switch with a default")
+  local v = view.rows[row.id]
+  local setting = row.data.setting
+  local default = setting.default
+  assert(v.state and not v.state:IsShown(), "a default value shows no mark")
+  local other = not default
+  setting:SetValue(other); v.RefreshValue()
+  assert(v.state:IsShown() and v.state.text.text == "Custom", "a changed value is marked Custom")
+  v.state.scripts.OnClick(v.state)
+  assert(setting:GetValue() == default and v.state.text.text == "Restored. Undo", "one click restores the default and offers undo")
+  v.state.scripts.OnClick(v.state)
+  assert(setting:GetValue() == other and v.state.text.text == "Custom", "undo puts the value back")
+  v.state.scripts.OnClick(v.state)
+  setting:SetValue(other); v.RefreshValue()
+  assert(v.state.text.text == "Custom", "another edit ends the undo")
+  setting:SetValueToDefault(); v.RefreshValue()
+  assert(not v.state:IsShown(), "back at the default, no mark")
+end
+
+---------------------------------------------------------------------------
 -- 4b2. Notification appearance (TwichUI_Settings/pages/Notifications.lua, modules/NotifyLook.lua): the page edits
 -- the shared look or one card; a card that follows the shared look is greyed out and says so; a color edit that is
 -- cancelled puts the card's look back; a preview card stays up while it is edited

@@ -155,3 +155,27 @@ function E.BindParts(stage, parts)
         hit:Show()
     end
 end
+
+-- The accessible component list as a dropdown: `host` is the frame it sits on, `page` the page key. Picking a part
+-- is the same route as clicking it. Returns the dropdown; call picker:Sync() when the page redraws to show the
+-- part now selected. Writes nothing.
+function E.PartPicker(host, page, width)
+    local Wg = R.SettingsWidgets
+    local dd = Wg.Dropdown(host, width or 150, function(value)
+        if value ~= "" then E.Select(value) end
+    end)
+    dd:SetChoices(function()
+        local list = {}
+        for _, def in ipairs(E.List(page)) do list[#list + 1] = { def.id, def.label } end
+        return list
+    end)
+    function dd:Sync()
+        local picked = E.Selected(page)
+        local def = picked and E.Get(picked)
+        self:SetValue(picked or "", def and def.label or "Choose a part")
+    end
+    if R.Interact then
+        R.Interact.Tip(dd, "Parts of the sample", "Pick a part of the sample to go to its settings. This is the same route as clicking the part, for keyboard use or when a part is not shown.")
+    end
+    return dd
+end
