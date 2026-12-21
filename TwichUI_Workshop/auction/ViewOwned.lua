@@ -1,19 +1,21 @@
--- Current owned auctions, with server-reported sold state and explicit cancellation.
--- Timers update display countdowns only; they never submit auction operations.
+-- Current owned auctions: one bounded table and a selection action dock.
+-- Native listing status/precision and explicit transaction reviews remain authoritative.
 local R,W=TwichUI,TwichUI.Workshop
-local A,UI,Q,AD=W.AuctionUI,W.UI,W.AuctionReads,W.AdvisorData
-local ACTIVE,SOLD=0,1 -- Forever's AuctionStatus enum
-local DONE=R.PATH..[[media\guides\status-done]]
+local A,UI,Q,AD=W.AuctionUI,(W.AuctionUI.Style or W.UI),W.AuctionReads,W.AdvisorData
+local C,QF=R.DesignComponents,R.QuietForged
+local ACTIVE,SOLD=0,1
 local DONE_SMALL=R.PATH..[[media\guides\status-done-small]]
-local function Money(n) return type(n)=="number" and UI.Money(n) or "Unavailable" end
+local function Money(n) return type(n)=="number" and UI.Money(n) or "Unknown" end
 local function Sold(row) return row and row.status==SOLD end
-local function Incoming(row) return Sold(row) and (row.total or row.bid) or nil end
+local function SaleTotal(row) return Sold(row) and (row.total or row.bid) or nil end
 local function PendingAction() return W.AuctionActions.Snapshot().pending>0 end
+local function Actionable(p) return not p.visualReview and A.Live() and Q.Available() and Q.Pending()==0 and not PendingAction() end
 local function Remaining(row,snapshot)
-    if not row or row.seconds==nil or not snapshot or not W.Finite(snapshot.at) then return nil end
+    if not row or row.status~=ACTIVE or row.seconds==nil or not snapshot or not W.Finite(snapshot.at) then return nil end
     return math.max(0,row.seconds-math.max(0,GetTime()-snapshot.at))
 end
 local function TimeText(row,snapshot)
+    if not row or row.status~=ACTIVE then return "" end
     local seconds=Remaining(row,snapshot)
     if seconds~=nil then
         if seconds<=0 then return Sold(row) and "Delivery due" or "Ending now" end
@@ -30,6 +32,7 @@ local function TimeText(row,snapshot)
     return "Time unavailable"
 end
 local function Info(row)
+    if row.reviewInfo then return row.reviewInfo end
     local info=AD.Info(row.link or row.item);info.item=row.item
     if C_AuctionHouse and C_AuctionHouse.GetItemKeyInfo then
         local ok,native=pcall(C_AuctionHouse.GetItemKeyInfo,row.itemKey)
@@ -41,11 +44,9 @@ local function Info(row)
     end
     return info
 end
-local function Quality(text,info)
-    UI.ItemQuality(text, info and info.quality)
-end
 local function ItemTip(owner,row)
     if not row or not GameTooltip then return end
+    if row.reviewInfo then return end
     local link=row.link
     if not link and C_AuctionHouse and C_AuctionHouse.GetItemKeySampleLink then
         local ok,value=pcall(C_AuctionHouse.GetItemKeySampleLink,row.itemKey)
@@ -57,62 +58,90 @@ local function ItemTip(owner,row)
 end
 local function UpdateTimes(p)
     for _,line in ipairs(p.list.rows) do
-        if line:IsShown() and line.data then line.time:SetText(TimeText(line.data,p.snapshot)) end
+        if line:IsShown() and line.data then
+            line.time:SetText(TimeText(line.data,p.snapshot))
+            local left=Remaining(line.data,p.snapshot)
+            UI.Paint(line.time,left and left<=1800 and not Sold(line.data) and UI.K.bronzeText or UI.K.text)
+        end
     end
     local row=p.chosen
-    if not row then p.time:SetText("—");p.timeNote:SetText("");return end
-    p.time:SetText(TimeText(row,p.snapshot))
+    p.time:SetText(row and TimeText(row,p.snapshot) or "")
     local seconds=Remaining(row,p.snapshot)
-    if seconds and seconds>0 then
-        local clock=date("%I:%M %p",time()+math.ceil(seconds)):gsub("^0","")
-        p.timeNote:SetText((Sold(row) and "Expected around " or "Ends around ")..clock.." · local time")
-    elseif seconds==0 then
-        p.timeNote:SetText(Sold(row) and "Check your mailbox for payment." or "Waiting for the auction's final status.")
-    else p.timeNote:SetText("The auction house has not provided an exact time.") end
+    p.timeNote:SetText(not row and "" or Sold(row) and "Check your mailbox for payment." or row.status~=ACTIVE and "" or seconds==0 and "Waiting for final status."
+        or seconds==nil and "Native time band; no exact expiry supplied." or "")
 end
 local function RequestRefresh(p)
-    if not p.needsRefresh or not A.Live() or not Q.Available() or Q.Pending()>0 or PendingAction()
+    if p.visualReview or not p.needsRefresh or not A.Live() or not Q.Available() or Q.Pending()>0 or PendingAction()
         or not C_AuctionHouse.IsThrottledMessageSystemReady() then return end
     p.needsRefresh=false
     local ok,why=Q.Begin("owned")
     if not ok then p.error=why;A.Note(why) else p.error=nil end
 end
+local function Repost(p)
+    if not Actionable(p) or not p.chosen or p.chosen.status~=ACTIVE then return end
+    local ok,why=W.AuctionActions.PrepareRepost(p.chosen);A.Note(ok and W.AuctionActions.message or why)
+end
+local function Cancel(p)
+    if not Actionable(p) or not p.chosen or p.chosen.status~=ACTIVE then return end
+    local ok,why=W.AuctionActions.RequestCancel(p.chosen);if not ok then A.Note(why) end
+end
+local Layout
 local function Detail(p)
     local chosen
     for _,row in ipairs(p.rows or {}) do if row.auctionID==p.selected then chosen=row;break end end
     if not chosen then chosen=p.rows[1];p.selected=chosen and chosen.auctionID end
-    p.chosen=chosen
-    local d=p.detail
-    d.market:SetEnabled(chosen~=nil)
-    p.cancel:SetEnabled(A.Live() and Q.Available() and chosen~=nil and chosen.status==ACTIVE and Q.Pending()==0 and not PendingAction())
-    p.repost:SetEnabled(A.Live() and chosen~=nil and chosen.status==ACTIVE and not PendingAction())
-    p.cancel.text:SetText(A.Live() and "Cancel auction…" or "Cancel unavailable")
+    p.chosen=chosen;p.detail:SetShown(chosen~=nil)
+    p.cancel:SetShown(chosen~=nil and chosen.status==ACTIVE);p.repost:SetShown(chosen~=nil and chosen.status==ACTIVE)
+    p.cancel:SetEnabled(Actionable(p) and chosen~=nil and chosen.status==ACTIVE)
+    p.repost:SetEnabled(Actionable(p) and chosen~=nil and chosen.status==ACTIVE)
+    p.cancel.text:SetText("Cancel auction…")
     local info=chosen and p.infoByID[chosen.auctionID]
-    d.name:SetText(info and info.name or "Choose an auction")
-    d.pic.tex:SetTexture(info and info.icon or UI.ICON_BLANK);Quality(d.name,info)
-    d.kind:SetText(chosen and (chosen.qty..(chosen.qty==1 and " item" or " items")) or "Your current listings and incoming payments")
+    p.detail.name:SetText(info and info.name or "")
+    A.DetailArt(p.detail.pic,info and info.icon,"npc:gavel");UI.ItemQuality(p.detail.name,info and info.quality)
     local sold=Sold(chosen)
-    p.saleTitle:SetText(chosen and (sold and "Sold" or chosen.status==ACTIVE and "Listed for sale" or "Status unavailable") or "Your auctions")
-    UI.Paint(p.saleTitle,sold and UI.K.sage or UI.K.bronzeText)
-    if sold then p.saleArt:SetTexture(DONE) else UI.Art(p.saleArt,"npc:gavel",40) end
-    p.saleNote:SetText(chosen and (sold and "Your payment is on the way." or chosen.status==ACTIVE and "This auction is still open." or "Waiting for the current auction status.") or "Select a listing to view its details.")
-    p.amountCard.heading:SetText(sold and "Incoming payment" or "Listing price")
-    p.amount:SetText(chosen and Money(sold and Incoming(chosen) or chosen.total or chosen.bid) or "—")
-    UI.Paint(p.amount,sold and UI.K.sage or UI.K.bronzeText)
-    local unit=chosen and (sold and Incoming(chosen) and math.ceil(Incoming(chosen)/chosen.qty) or not sold and chosen.unit)
-    p.unit:SetText("Per item:  "..(chosen and Money(unit) or "—"))
-    p.bid:SetText(chosen and not sold and ("Current bid:  "..Money(chosen.bid)) or "")
-    p.priceNote:SetText(sold and "Amount shown by the auction house; collect payment from your mailbox."
-        or chosen and not chosen.total and "This auction has no buyout price." or "The full listing price for this quantity.")
-    p.timeCard.heading:SetText(sold and "Payment delivery" or "Auction time remaining")
-    UI.Paint(p.time,sold and UI.K.sage or UI.K.text)
-    if chosen then
-        local k=chosen.itemKey
-        local variant=(k.itemSuffix or 0)~=0 or (k.itemLevel or 0)~=0 or (k.battlePetSpeciesID or 0)~=0
-        local rec=variant and {text="Variant-specific advice unavailable",reasons={}} or AD.Decide(chosen.item,false)
-        p.advice:SetText((rec.text or "Limited market information").."\n"..((rec.reasons or {})[1] or ""))
-    else p.advice:SetText("Select an auction to see Item Advisor guidance.") end
-    p.list:Layout();UpdateTimes(p)
+    p.detail.kind:SetText(chosen and ((sold and "Sold" or chosen.status==ACTIVE and "Active" or "Status unavailable").." · "..chosen.qty..(chosen.qty==1 and " item" or " items")) or "")
+    local economics
+    local fees=W.Fees or R.AuctionEconomics
+    if chosen and (sold or chosen.status==ACTIVE) and fees and fees.Quote then
+        local house
+        if p.visualReview then house=p.visualReview.house or {reason="Synthetic review: no auctioneer house supplied."}
+        elseif fees.CurrentHouse then house=fees.CurrentHouse() end
+        economics=fees.Quote({house=house,gross=chosen.total or chosen.bid,quantity=chosen.qty,listingCount=1})
+    end
+    economics=economics or {}
+    p.commissionLabel:SetText("Sale commission"..(economics.rate and (" ("..math.floor(economics.rate*100+.5).."%)") or ""))
+    p.commission:SetText(Money(economics.commission))
+    p.netLabel:SetText(chosen and chosen.status~=ACTIVE and not sold and "Net unavailable" or sold and "Net proceeds estimate" or chosen and not chosen.total and chosen.bid and "Net at current bid · estimate" or "Net if sold · estimate")
+    p.net:SetText(Money(economics.netIfSold))
+    p.economicsNote:SetText(chosen and (chosen.status~=ACTIVE and not sold and "Auction status unavailable. Refresh before taking action." or economics.commission==nil and (economics.reason or "Auction-house fee policy unavailable.")
+        or sold and "Sale price reported by the house; actual payment is confirmed by mail."
+        or "Deposit refunded on sale; cancellation can forfeit it.") or "")
+    p.list:Layout();UpdateTimes(p);Layout(p)
+end
+local function SortRows(p)
+    local key,descending=p.sortKey,p.descending
+    local function Value(row)
+        if key=="name" then return (p.infoByID[row.auctionID].name or ""):lower()
+        elseif key=="qty" then return row.qty
+        elseif key=="amount" then return row.total or row.bid
+        else return Remaining(row,p.snapshot) end
+    end
+    table.sort(p.rows,function(a,b)
+        local av,bv=Value(a),Value(b)
+        if av==bv then return a.auctionID<b.auctionID end
+        if av==nil then return false elseif bv==nil then return true end
+        if descending then return av>bv end
+        return av<bv
+    end)
+    local bidOnly,hasActive=false,false
+    for _,row in ipairs(p.rows) do
+        if row.status==ACTIVE then hasActive=true;if not row.total and row.bid then bidOnly=true end end
+    end
+    p.hasActive=hasActive
+    for _,head in ipairs(p.headings) do
+        if head.key=="amount" then head.text:SetText(p.filter=="sold" and "Sale total" or bidOnly and "Buyout / bid" or "Total buyout") end
+        if head.arrow then head.arrow:SetState(head.key==key,not descending) end
+    end
 end
 local function Render(p)
     if not p.listening then
@@ -121,42 +150,42 @@ local function Render(p)
             "ITEM_KEY_ITEM_INFO_RECEIVED","AUCTION_HOUSE_THROTTLED_SYSTEM_READY"}) do p:RegisterEvent(event) end
         p.listening=true;p.eventCount=9;p.needsRefresh=A.Live()
         if A.Live() then
-            p.clock=C_Timer.NewTicker(1,function()
+            -- Native time labels have minute/band precision. No per-row ticker.
+            p.clock=C_Timer.NewTicker(30,function()
                 if not p:IsShown() or not A.IsShown() or A.Mode()~="owned" then return end
                 UpdateTimes(p)
-                p.clockTicks=(p.clockTicks or 0)+1
-                if p.filter=="soon" and p.clockTicks%30==0 then A.Schedule() end
+                if p.filter=="soon" then A.Schedule() end
             end)
         end
     end
     RequestRefresh(p)
-    local snapshot=Q.snapshot
-    if snapshot and snapshot.kind=="owned" and snapshot.epoch==Q.epoch and Q.Available() then p.snapshot=snapshot end
+    local fixture=R.TestLab and A.Context()=="preview" and p.visualReview
+    local snapshot=fixture and {rows=fixture.rows or {},complete=fixture.complete~=false,at=fixture.at or GetTime(),epoch=Q.epoch} or Q.snapshot
+    if fixture or snapshot and snapshot.kind=="owned" and snapshot.epoch==Q.epoch and Q.Available() then p.snapshot=snapshot end
     snapshot=p.snapshot
-    if snapshot and (snapshot.epoch~=Q.epoch or not Q.Available()) then snapshot=nil;p.snapshot=nil end
+    if not fixture and snapshot and (snapshot.epoch~=Q.epoch or not Q.Available()) then snapshot=nil;p.snapshot=nil end
     local view=A.Capture(p.list,function(row) return row.auctionID end)
-    p.rows={};p.infoByID={};p.known={}
-    p.complete=snapshot and snapshot.complete==true
-    local active,sold,incoming,missing,total,posted,unpriced=0,0,0,0,0,0,0
+    p.rows={};p.infoByID={};p.known={};p.complete=snapshot and snapshot.complete==true
+    local active,sold,saleTotal,missing,total,posted,unpriced=0,0,0,0,0,0,0
+    local query=(p.query or ""):lower()
     if snapshot then
         local seen={}
         for _,row in ipairs(snapshot.rows) do
             if not seen[row.auctionID] then
                 seen[row.auctionID]=true;total=total+1;p.known[row.item]=true
                 if row.status==ACTIVE then
-                    active=active+1
-                    local value=row.total or row.bid
+                    active=active+1;local value=row.total or row.bid
                     if value then posted=posted+value else unpriced=unpriced+1 end
                 end
-                if Sold(row) then
-                    sold=sold+1
-                    local amount=Incoming(row)
-                    if amount then incoming=incoming+amount else missing=missing+1 end
-                end
+                if Sold(row) then sold=sold+1;local amount=SaleTotal(row);if amount then saleTotal=saleTotal+amount else missing=missing+1 end end
                 local seconds=Remaining(row,snapshot)
-                if p.filter=="all" or p.filter=="active" and row.status==ACTIVE or p.filter=="sold" and Sold(row)
-                    or p.filter=="soon" and row.status==ACTIVE and seconds and seconds<=3600 then
-                    p.rows[#p.rows+1]=row;p.infoByID[row.auctionID]=Info(row)
+                local matches=p.filter=="all" or p.filter=="active" and row.status==ACTIVE or p.filter=="sold" and Sold(row)
+                    or p.filter=="soon" and row.status==ACTIVE and seconds and seconds<=3600
+                if matches then
+                    local info=Info(row)
+                    if query=="" or (info.name or ""):lower():find(query,1,true) then
+                        p.rows[#p.rows+1]=row;p.infoByID[row.auctionID]=info
+                    end
                 end
             end
         end
@@ -165,122 +194,188 @@ local function Render(p)
     p.postedValue:SetText(snapshot and (((partial or unpriced>0) and "≥ " or "")..Money(posted)) or "—")
     p.activeValue:SetText(snapshot and ((partial and "≥ " or "")..active) or "—")
     p.soldValue:SetText(snapshot and ((partial and "≥ " or "")..sold) or "—")
-    p.incomingValue:SetText(snapshot and (((partial or missing>0) and "≥ " or "")..Money(incoming)) or "—")
+    p.incomingValue:SetText(snapshot and (((partial or missing>0) and "≥ " or "")..Money(saleTotal)) or "—")
+    p.soldSummary:SetShown(snapshot~=nil and sold>0)
+    for key,button in pairs(p.statusButtons) do button:SetOn(p.filter==key) end
+    p.statusButtons.active.text:SetText("Active"..(snapshot and (" ("..active..")") or ""))
+    p.statusButtons.sold.text:SetText("Sold"..(snapshot and (" ("..sold..")") or ""))
     local empty=not A.Live() and "Visit an auctioneer to see your auctions." or
         (Q.Pending()>0 or p.needsRefresh) and "Loading your auctions…" or p.error or Q.lastError or "Your auctions are unavailable. Try Refresh listings."
-    if snapshot then
-        empty=total>0 and "No auctions match this filter." or p.complete and "You have no active auctions or pending sales." or "No auctions returned yet."
-    end
-    p.list:SetData(p.rows,empty)
-    p.refresh:SetEnabled(A.Live() and Q.Available() and Q.Pending()==0 and not PendingAction())
-    p.refresh.text:SetText(Q.Pending()>0 and "Refreshing…" or "Refresh listings")
-    p.status:SetText(snapshot and (#p.rows..(#p.rows==1 and " auction" or " auctions")..(partial and " · partial results" or "")..
-        " · Updated "..UI.Ago(time()-math.max(0,GetTime()-snapshot.at))) or "")
+    if snapshot then empty=total>0 and "No auctions match this filter." or p.complete and "You have no active auctions or pending sales." or "No auctions returned yet." end
+    SortRows(p);p.list:SetData(p.rows,empty,Q.Pending()>0 and "loading")
+    local loading=not fixture and Q.Pending()>0 and #p.rows==0
+    p.emptyState:SetState(#p.rows==0 and not loading and "empty" or "ready",total>0 and "No matching auctions" or "Your auctions",empty)
+    p.emptyArt:SetShown(#p.rows==0 and not loading)
+    if #p.rows==0 and not loading then p.list.empty:Hide() end
+    for _,head in ipairs(p.headings) do head:SetShown(#p.rows>0 and (head.key~="time" or p.hasActive)) end
+    p.refresh:SetEnabled(not fixture and A.Live() and Q.Available() and Q.Pending()==0 and not PendingAction())
+    p.refresh.text:SetText(Q.Pending()>0 and "Refreshing…" or "Refresh")
+    p.status:SetText(snapshot and #p.rows>0 and (#p.rows..(#p.rows==1 and " auction" or " auctions")..(partial and " · partial results" or "")..
+        " · Updated "..UI.Ago(time()-math.max(0,GetTime()-snapshot.at))..(fixture and " · synthetic review" or "")) or "")
     Detail(p);A.Restore(p.list,view,function(row) return row.auctionID end)
 end
-local function Build(p)
-    p.filter="all";p.requested={};p.rows={};p.infoByID={}
-    p.refresh=UI.Button(p,"Refresh listings",170,"secondary",function() p.needsRefresh=true;Render(p) end,32)
-    p.refresh:SetPoint("TOPLEFT",0,0)
-    p.filters=A.Dropdown(p,220,function() return {{"all","All auctions"},{"active","Active auctions"},{"sold","Sold · payment incoming"},{"soon","Expiring within 1 hour"}} end,
-        function() return p.filter end,function(value) p.filter=value;Render(p) end)
-    p.filters:SetPoint("LEFT",p.refresh,"RIGHT",12,0)
-    local summary=CreateFrame("Frame",nil,p);summary:SetPoint("TOPLEFT",0,-48);summary:SetPoint("TOPRIGHT",0,-48);summary:SetHeight(76)
-    local metrics={}
-    for i,def in ipairs({{"Active auctions","npc:gavel",UI.K.bronzeText},{"Sold",nil,UI.K.sage},{"Incoming", "npc:coins",UI.K.sage},{"Posted value","npc:balance-scales",UI.K.bronzeText}}) do
-        local m=CreateFrame("Frame",nil,summary);UI.Panel(m,"card");m:SetHeight(76)
-        m.art=m:CreateTexture(nil,"ARTWORK");m.art:SetSize(32,32);m.art:SetPoint("LEFT",12,0)
-        if def[2] then UI.Art(m.art,def[2],32) else m.art:SetTexture(DONE) end
-        m.value=A.Text(m,"—",i>=3 and 16 or 20,56,-14,-10,def[3]);m.value:SetHeight(26)
-        m.label=A.Text(m,def[1],12,56,-45,-10,UI.K.textDim);metrics[i]=m
+local function OpenMenu(p,row)
+    if not row.data then return false end
+    p.selected=row.data.auctionID;Detail(p)
+    if row.data.status~=ACTIVE or not C or not QF then return false end
+    if not row.menu then
+        row.menuEntries={{label="Prepare repost",action=function() Repost(p) end},
+            {label="Cancel auction…",destructive=true,action=function() Cancel(p) end}}
+        row.menu=C.ContextMenu(QF.Context(p),row.more,230,row.menuEntries)
     end
-    local function SizeSummary(_,width)
-        local w=math.max(1,(width-30)/4)
-        for i,m in ipairs(metrics) do m:ClearAllPoints();m:SetPoint("TOPLEFT",(i-1)*(w+10),0);m:SetWidth(w) end
-    end
-    summary:SetScript("OnSizeChanged",SizeSummary);SizeSummary(summary,summary:GetWidth())
-    p.activeValue,p.soldValue,p.incomingValue,p.postedValue=metrics[1].value,metrics[2].value,metrics[3].value,metrics[4].value
-    UI.Tip(metrics[4],"Posted value","Total buyout value of active auctions. Bid-only auctions use their current bid when available. Sold payments are shown separately under Incoming.")
-    local card=A.Card(p,"My Auctions",100);card:SetPoint("TOPLEFT",0,-136);card:SetPoint("BOTTOMRIGHT",-380,0);card.heading:Hide()
-    A.Text(card,"Item",12,12,-14,-330,UI.K.bronzeText)
-    local amountHead=UI.Head(card,"Amount",160,"RIGHT");amountHead:SetPoint("TOPRIGHT",-196,-14)
-    local timeHead=UI.Head(card,"Time",150,"RIGHT");timeHead:SetPoint("TOPRIGHT",-34,-14)
-    p.list=UI.List(card,68,function(parent)
-        local row=CreateFrame("Button",nil,parent);UI.Hover(row)
-        row.pic=UI.ItemIcon(row,40);row.pic:SetPoint("LEFT",8,0)
-        row.sold=row.pic:CreateTexture(nil,"OVERLAY");row.sold:SetTexture(DONE_SMALL);row.sold:SetSize(20,20);row.sold:SetPoint("BOTTOMRIGHT",row.pic,"BOTTOMRIGHT",5,-3)
-        row.name=A.Text(row,"",14,60,-12,-330);row.name:SetHeight(22)
-        row.sub=A.Text(row,"",11,60,-38,-330,UI.K.textDim)
-        local function Right(size,width,x,y,color)
-            local text=UI.Text(row,size,color or UI.K.text);text:SetWidth(width);text:SetJustifyH("RIGHT");text:SetPoint("RIGHT",x,y);return text
+    for _,entry in ipairs(row.menuEntries) do entry.disabled=not (Actionable(p) and row.data.status==ACTIVE) end
+    row.menu:OpenMenu();return true
+end
+Layout=function(p)
+    if not p.list or not p.detail then return end
+    local width=p:GetWidth();local compact=width>0 and width<980
+    local dockH=compact and 176 or 112
+    p.detail:SetHeight(dockH)
+    p.card:ClearAllPoints();p.card:SetPoint("TOPLEFT",0,-118);p.card:SetPoint("BOTTOMRIGHT",0,p.chosen and dockH+10 or 0)
+    local dock=p.detail
+    dock.name:ClearAllPoints();dock.name:SetPoint("TOPLEFT",64,-14);dock.name:SetPoint("RIGHT",compact and -20 or -math.max(680,width*.66),0)
+    dock.kind:ClearAllPoints();dock.kind:SetPoint("TOPLEFT",64,-42)
+    p.time:ClearAllPoints();p.time:SetPoint("TOPLEFT",64,-66)
+    p.timeNote:ClearAllPoints();p.timeNote:SetPoint("LEFT",p.time,"RIGHT",8,0);p.timeNote:SetPoint("RIGHT",dock,"RIGHT",compact and -20 or -math.max(680,width*.66),0)
+    local x=compact and 14 or math.max(280,width*.35)
+    local y=compact and -86 or -18
+    p.commissionLabel:ClearAllPoints();p.commissionLabel:SetPoint("TOPLEFT",x,y)
+    p.commission:ClearAllPoints();p.commission:SetPoint("TOPLEFT",x+182,y)
+    p.netLabel:ClearAllPoints();p.netLabel:SetPoint("TOPLEFT",x,y-24)
+    p.net:ClearAllPoints();p.net:SetPoint("TOPLEFT",x+182,y-24)
+    p.economicsNote:ClearAllPoints();p.economicsNote:SetPoint("TOPLEFT",x,y-48);p.economicsNote:SetWidth(math.max(220,width-x-354));p.economicsNote:SetHeight(32)
+    p.repost:ClearAllPoints();p.repost:SetPoint("BOTTOMRIGHT",-180,compact and 20 or 38)
+    p.cancel:ClearAllPoints();p.cancel:SetPoint("BOTTOMRIGHT",-12,compact and 20 or 38)
+    local qtyRight,amountRight,timeRight=compact and 344 or 420,compact and 190 or 240,compact and 100 or 110
+    p.columnRight={name=compact and 420 or 500,qty=qtyRight,amount=amountRight,time=timeRight}
+    for _,head in ipairs(p.headings) do
+        head:ClearAllPoints()
+        if head.key=="name" then head:SetPoint("TOPLEFT",14,-8);head:SetPoint("RIGHT",-p.columnRight.name,0)
+        else
+            head:SetWidth(head.key=="amount" and (compact and 132 or 160) or head.key=="time" and (compact and 84 or 108) or 70)
+            head:SetPoint("TOPRIGHT",-p.columnRight[head.key],-8)
         end
-        row.amount=Right(14,160,-172,9,UI.K.bronzeText);row.amountHint=Right(10,160,-172,-14,UI.K.textDim)
-        row.time=Right(13,150,-10,9);row.timeHint=Right(10,150,-10,-14,UI.K.textDim)
+    end
+    if p.list then p.list:Layout() end
+    local searchWidth=math.max(140,width-688)
+    p.search:SetWidth(math.min(390,searchWidth))
+end
+local function Build(p)
+    p.filter="all";p.query="";p.sortKey="time";p.descending=false;p.requested={};p.rows={};p.infoByID={};p.statusButtons={};p.headings={}
+    p.heading=A.Text(p,"My Auctions",24,0,-2,-20,UI.K.bronzeText,"serif");p.heading:SetHeight(32)
+    local summary=CreateFrame("Frame",nil,p);summary:SetPoint("TOPLEFT",0,-36);summary:SetPoint("TOPRIGHT",0,-36);summary:SetHeight(26)
+    p.summary=summary
+    local label=UI.Text(summary,13,UI.K.textDim);label:SetText("Posted value");label:SetPoint("LEFT",0,0)
+    p.postedValue=UI.Text(summary,14,UI.K.text);p.postedValue:SetPoint("LEFT",label,"RIGHT",8,0)
+    p.soldSummary=CreateFrame("Frame",nil,summary);p.soldSummary:SetPoint("LEFT",p.postedValue,"RIGHT",26,0);p.soldSummary:SetSize(400,26)
+    local soldLabel=UI.Text(p.soldSummary,13,UI.K.textDim);soldLabel:SetText("Sold value · before fees");soldLabel:SetPoint("LEFT")
+    p.incomingValue=UI.Text(p.soldSummary,14,UI.K.text);p.incomingValue:SetPoint("LEFT",soldLabel,"RIGHT",8,0)
+    -- Counts remain available for state evidence without disconnected metric cards.
+    p.activeValue=UI.Text(summary,13,UI.K.text);p.activeValue:Hide();p.soldValue=UI.Text(summary,13,UI.K.text);p.soldValue:Hide()
+    UI.Tip(p.soldSummary,"Sold value before fees","Native listed sale amounts, before commission. Actual mail proceeds and deposit reimbursement can differ.")
+    for i,entry in ipairs({{"active","Active"},{"sold","Sold"},{"all","All"}}) do
+        local key=entry[1]
+        local button=UI.Segment(p,entry[2],108,function() p.filter=key;p.list:ScrollTop();Render(p) end)
+        button:SetHeight(32);button:SetPoint("TOPLEFT",(i-1)*112,-76);p.statusButtons[key]=button
+    end
+    p.filters=A.Dropdown(p,148,function() return {{"all","Other filters"},{"soon","Ending soon"}} end,
+        function() return p.filter=="soon" and "soon" or "all" end,function(value) p.filter=value;p.list:ScrollTop();Render(p) end)
+    p.filters:SetPoint("TOPLEFT",342,-76)
+    UI.Tip(p.filters,"Ending soon","Filters auctions with a native precise time remaining of at most one hour. Coarse time bands do not become invented countdowns.")
+    p.search=UI.Search(p,300,32,"Find an auction…");p.search:SetPoint("TOPLEFT",500,-76)
+    p.search:SetScript("OnEnterPressed",function(self) self:ClearFocus();p.query=W.Text(self:GetText(),200) or "";p.list:ScrollTop();Render(p) end)
+    p.search:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+    p.refresh=UI.Button(p,"Refresh",116,"secondary",function() p.needsRefresh=true;Render(p) end,32);p.refresh:SetPoint("TOPRIGHT",0,-76)
+    p.card=A.Card(p,"My Auctions",100);p.card.heading:Hide();p.card:SetPoint("TOPLEFT",0,-118);p.card:SetPoint("BOTTOMRIGHT",0,0)
+    if UI.HeaderBand then UI.HeaderBand(p.card,4,31) end
+    for _,entry in ipairs({{"name","Item",0},{"qty","Qty",70},{"amount","Total buyout",160},{"time","Time left",132}}) do
+        local head=CreateFrame("Button",nil,p.card);head:SetSize(entry[3],26);head.key=entry[1]
+        head.text=UI.Head(head,entry[2],entry[3],head.key=="name" and "LEFT" or "RIGHT");head.text:SetPoint("LEFT");head.text:SetPoint("RIGHT")
+        if C and QF then head.arrow=C.SortIndicator(QF.Context(p),head,head.text,head.key~="name");C.HeaderFeedback(QF.Context(p),head) end
+        head:SetScript("OnClick",function()
+            if p.sortKey==head.key then p.descending=not p.descending else p.sortKey=head.key;p.descending=false end
+            p.list:ScrollTop();Render(p)
+        end)
+        p.headings[#p.headings+1]=head
+    end
+    p.columnRight={name=500,qty=420,amount=240,time=110}
+    p.list=UI.List(p.card,QF and R.DesignTokens.geometry.tableRowHeight or 48,function(parent)
+        local row=CreateFrame("Button",nil,parent);UI.Hover(row)
+        row.pic=UI.ItemIcon(row,QF and R.DesignTokens.geometry.tableIconSize or 34);row.pic:SetPoint("LEFT",6,0)
+        row.sold=row.pic:CreateTexture(nil,"OVERLAY");row.sold:SetTexture(DONE_SMALL);row.sold:SetSize(16,16);row.sold:SetPoint("BOTTOMRIGHT",3,-2)
+        row.name=UI.Text(row,14,UI.K.text);row.name:SetPoint("LEFT",50,0);row.name:SetWordWrap(false)
+        row.sub=UI.Text(row,11,UI.K.textDim);row.sub:SetPoint("LEFT",50,-12)
+        local function Number(width)
+            local text=UI.Text(row,13,UI.K.text);text:SetWidth(width);text:SetJustifyH("RIGHT");return text
+        end
+        row.qty=Number(70);row.amount=Number(160);row.time=Number(132)
+        row.more=UI.Button(row,"Actions",72,"secondary",function() OpenMenu(p,row) end,26);row.more:SetPoint("RIGHT",-6,0);row:Follow(row.more)
         row.fill=function(self,data)
+            if self.data~=data and self.menu then self.menu:CloseMenu() end
             self.data=data
             local info=p.infoByID[data.auctionID] or Info(data)
-            self.name:SetText(info.name);Quality(self.name,info);self.pic.tex:SetTexture(info.icon or UI.ICON_BLANK)
-            local sold=Sold(data);self.sold:SetShown(sold)
-            self.sub:SetText((sold and "Sold" or data.status==ACTIVE and "Active" or "Status unavailable").." · "..data.qty..(data.qty==1 and " item" or " items"))
-            UI.Paint(self.sub,sold and UI.K.sage or UI.K.textDim)
-            self.amount:SetText(Money(sold and Incoming(data) or not sold and (data.total or data.bid)))
-            UI.Paint(self.amount,sold and UI.K.sage or UI.K.bronzeText)
-            self.amountHint:SetText(sold and "Incoming" or data.total and "Buyout" or "Highest bid")
-            self.time:SetText(TimeText(data,p.snapshot));self.timeHint:SetText(sold and "Until delivery" or "Remaining")
+            self.name:SetText(info.name);UI.ItemQuality(self.name,info.quality);self.pic.tex:SetTexture(info.icon or UI.ICON_BLANK)
+            self.sold:SetShown(Sold(data));self.more:SetShown(data.status==ACTIVE)
+            self.qty:SetText(tostring(data.qty));self.amount:SetText(Money(data.total or data.bid))
+            self.time:SetText(TimeText(data,p.snapshot))
+            self.sub:SetText(Sold(data) and "Sold · sale total" or data.status==ACTIVE and (not data.total and (data.bid and "Bid only" or "No buyout") or "") or "Status unavailable")
+            self.sub:SetShown(self.sub:GetText()~="")
+            self.name:ClearAllPoints();self.name:SetPoint("LEFT",50,self.sub:IsShown() and 6 or 0);self.name:SetPoint("RIGHT",-p.columnRight.name+24,0)
+            self.amount:SetWidth(p:GetWidth()>0 and p:GetWidth()<980 and 132 or 160)
+            self.time:SetWidth(p:GetWidth()>0 and p:GetWidth()<980 and 84 or 108)
+            for _,key in ipairs({"qty","amount","time"}) do self[key]:ClearAllPoints();self[key]:SetPoint("RIGHT",-p.columnRight[key]+24,0) end
             self:SetSelected(data.auctionID==p.selected)
-            if not info.known and not p.requested[data.item] then p.requested[data.item]=true;AD.Request(data.item,true) end
+            if not info.known and not data.reviewInfo and not p.requested[data.item] then p.requested[data.item]=true;AD.Request(data.item,true) end
         end
-        row:SetScript("OnClick",function(self)
-            if self.data then p.selected=self.data.auctionID;AD.Request(self.data.item);Detail(p) end
+        row:RegisterForClicks("LeftButtonUp","RightButtonUp")
+        row:SetScript("OnClick",function(self,button)
+            if not self.data then return end
+            if button=="RightButton" then OpenMenu(p,self)
+            else p.selected=self.data.auctionID;if not self.data.reviewInfo then AD.Request(self.data.item) end;Detail(p) end
         end)
-        row.TipEnter=function(self) ItemTip(self,self.data) end
-        row.TipLeave=function(self) R.Interact.HideTip(self) end
+        row.TipEnter=function(self) ItemTip(self,self.data) end;row.TipLeave=function(self) R.Interact.HideTip(self) end
         return row
     end,400,false)
-    p.list.box:SetPoint("TOPLEFT",4,-36);p.list.box:SetPoint("BOTTOMRIGHT",-4,42)
-    p.status=A.Text(card,"",11,12,-1,-12,UI.K.textDim);p.status:ClearAllPoints();p.status:SetPoint("BOTTOMLEFT",12,14);p.status:SetPoint("RIGHT",-12,0)
-    p.detail=A.Details(p,370);p.detail:SetPoint("TOPRIGHT",0,-136);p.detail:SetPoint("BOTTOMRIGHT",0,0)
+    p.list.box:SetPoint("TOPLEFT",4,-36);p.list.box:SetPoint("BOTTOMRIGHT",-4,38)
+    p.status=UI.Text(p.card,12,UI.K.textDim);p.status:SetPoint("BOTTOMLEFT",12,12);p.status:SetPoint("RIGHT",-12,0)
+    p.emptyState=C.DataState(QF.Context(p),p.list.box)
+    p.emptyArt=UI.ItemIcon(p.emptyState,32);p.emptyArt:SetPoint("TOP",0,-4);A.DetailArt(p.emptyArt,nil,"npc:gavel")
+    p.detail=CreateFrame("Frame",nil,p);UI.Panel(p.detail,"espresso");p.detail:SetPoint("BOTTOMLEFT");p.detail:SetPoint("BOTTOMRIGHT");p.detail:SetHeight(112);p.detail:Hide()
     local d=p.detail
-    local item=CreateFrame("Button",nil,d.body);item:SetPoint("TOPLEFT",8,-8);item:SetPoint("TOPRIGHT",-8,-8);item:SetHeight(68)
-    item:SetScript("OnEnter",function(self) ItemTip(self,p.chosen) end);item:SetScript("OnLeave",function(self) R.Interact.HideTip(self) end)
-    local sale=CreateFrame("Frame",nil,d.body);UI.Panel(sale,"espresso");sale:SetHeight(78);sale:SetPoint("TOPLEFT",6,-104);sale:SetPoint("TOPRIGHT",-6,-104)
-    p.saleArt=sale:CreateTexture(nil,"ARTWORK");p.saleArt:SetSize(40,40);p.saleArt:SetPoint("LEFT",10,0)
-    p.saleTitle=A.Text(sale,"",18,60,-12,-10,UI.K.bronzeText)
-    p.saleNote=A.Text(sale,"",11,60,-40,-10,UI.K.textDim);p.saleNote:SetHeight(28);p.saleNote:SetWordWrap(true)
-    p.amountCard=A.Card(d.body,"Listing price",174);p.amountCard:SetPoint("TOPLEFT",6,-194);p.amountCard:SetPoint("TOPRIGHT",-6,-194)
-    p.amount=A.Text(p.amountCard,"",21,12,-40,-12,UI.K.bronzeText);p.amount:SetHeight(28)
-    p.unit=A.Text(p.amountCard,"",12,12,-80,-12,UI.K.textDim)
-    p.bid=A.Text(p.amountCard,"",12,12,-104,-12,UI.K.textDim)
-    p.priceNote=A.Text(p.amountCard,"",11,12,-130,-12,UI.K.textDim);p.priceNote:SetHeight(32);p.priceNote:SetWordWrap(true)
-    p.timeCard=A.Card(d.body,"Auction time remaining",112);p.timeCard:SetPoint("TOPLEFT",6,-380);p.timeCard:SetPoint("TOPRIGHT",-6,-380)
-    p.time=A.Text(p.timeCard,"",21,12,-36,-12);p.time:SetHeight(28)
-    p.timeNote=A.Text(p.timeCard,"",11,12,-74,-12,UI.K.textDim);p.timeNote:SetHeight(28);p.timeNote:SetWordWrap(true)
-    local advice=A.Card(d.body,"Item Advisor",100);advice:SetPoint("TOPLEFT",6,-504);advice:SetPoint("TOPRIGHT",-6,-504)
-    p.advice=A.Text(advice,"",12,12,-34,-12,UI.K.textDim);p.advice:SetHeight(54);p.advice:SetWordWrap(true)
-    p.cancel=UI.Button(d,"Cancel auction…",158,"secondary",function()
-        if not A.Live() then return end
-        local ok,why=W.AuctionActions.RequestCancel(p.chosen);if not ok then A.Note(why) end
-    end,30);p.cancel:SetPoint("BOTTOMLEFT",10,10);p.cancel:SetEnabled(false)
-    p.repost=UI.Button(d,"Prepare repost",158,"secondary",function()
-        if not A.Live() then return end
-        local ok,why=W.AuctionActions.PrepareRepost(p.chosen);A.Note(ok and W.AuctionActions.message or why)
-    end,30);p.repost:SetPoint("BOTTOMRIGHT",-10,10);p.repost:SetEnabled(false)
-    UI.Tip(p.repost,"Prepare repost","Cancel the auction separately and collect its returned items from your mailbox. Select the returned bag item under Sell to review a new posting.")
-    d.market=A.HistoryButton(d.body,function() return p.chosen and p.chosen.item,{itemKey=p.chosen and p.chosen.itemKey} end,300)
-    d.market:SetPoint("TOPLEFT",12,-618);d.body:SetHeight(662)
+    d.pic=UI.ItemIcon(d,44);d.pic:SetPoint("TOPLEFT",10,-15)
+    d.name=UI.Text(d,21,UI.K.bronzeText,"serif");d.name:SetHeight(26);d.name:SetWordWrap(false)
+    d.kind=UI.Text(d,13,UI.K.textDim)
+    p.time=UI.Text(d,13,UI.K.textDim);p.timeNote=UI.Text(d,11,UI.K.textDim);p.timeNote:SetWordWrap(false)
+    p.commissionLabel=UI.Text(d,13,UI.K.textDim);p.commission=UI.Text(d,13,UI.K.text)
+    p.netLabel=UI.Text(d,13,UI.K.textDim);p.net=UI.Text(d,13,UI.K.text)
+    p.economicsNote=UI.Text(d,11,UI.K.textDim);p.economicsNote:SetWordWrap(true)
+    p.repost=UI.Button(d,"Prepare repost",156,"secondary",function() Repost(p) end,32)
+    p.cancel=UI.Button(d,"Cancel auction…",156,"danger",function() Cancel(p) end,32)
+    p.repost:SetEnabled(false);p.cancel:SetEnabled(false)
+    UI.Tip(p.repost,"Prepare repost","Prepare a later posting. Cancel separately and collect the returned item, then review a new posting under Sell. This action never cancels or posts.")
+    d:EnableMouse(true);d:SetScript("OnEnter",function(self) ItemTip(self,p.chosen) end);d:SetScript("OnLeave",function(self) R.Interact.HideTip(self) end)
+    d:HookScript("OnHide",function(self) R.Interact.HideTip(self) end)
+    p:HookScript("OnSizeChanged",function() Layout(p) end)
     p:SetScript("OnEvent",function(_,event,itemID)
         if event=="AUCTION_CANCELED" or event=="AUCTION_HOUSE_NEW_BID_RECEIVED" then p.needsRefresh=true end
         if event=="GET_ITEM_INFO_RECEIVED" or event=="ITEM_DATA_LOAD_RESULT" or event=="ITEM_KEY_ITEM_INFO_RECEIVED" then
-            local value=W.Plain(itemID)
-            local id=W.Int(type(value)=="table" and W.Plain(value.itemID) or value,1,W.MAX_ID)
+            local value=W.Plain(itemID);local id=W.Int(type(value)=="table" and W.Plain(value.itemID) or value,1,W.MAX_ID)
             if not id or not p.known or not p.known[id] then return end
         end
         A.Schedule()
     end)
+    function p:ReviewDetails()
+        local menus=0;for _,row in ipairs(self.list.rows) do if row.menu and row.menu:IsMenuOpen() then menus=menus+1 end end
+        return {rows=#self.rows,populated=self.list:RowCount(),selected=self.selected or 0,dock=self.detail:IsShown(),
+            fixture=self.visualReview~=nil,filter=self.filter,sort=self.sortKey,descending=self.descending,
+            clock=self.clock~=nil,listeners=self.listening and self.eventCount or 0,menus=menus}
+    end
+    Layout(p)
 end
 A.Register("owned",{Build=Build,Render=Render,Release=function(p)
     if p.clock then p.clock:Cancel();p.clock=nil end
-    Q.Cancel("page hidden");p:UnregisterAllEvents();p.listening=false;p.needsRefresh=false;p.clockTicks=nil
-    p.rows,p.chosen,p.selected,p.snapshot,p.known=nil,nil,nil,nil,nil;p.requested={};p.infoByID={};p.list:SetData({})
-    for _,row in ipairs(p.list.rows) do row.data=nil end
+    Q.Cancel("page hidden");p:UnregisterAllEvents();p.listening=false;p.needsRefresh=false
+    for _,row in ipairs(p.list.rows) do if row.menu then row.menu:CloseMenu() end;row.data=nil end
+    p.rows,p.chosen,p.selected,p.snapshot,p.known,p.visualReview=nil,nil,nil,nil,nil,nil
+    p.requested={};p.infoByID={};p.list:SetData({});p.detail:Hide();p.emptyState:Hide()
 end})

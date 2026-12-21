@@ -123,6 +123,34 @@ local function Saved()
     return type(saved) == "table" and saved or nil
 end
 
+-- A saved appearance remains authoritative even when equal to an earlier default.
+function A.HasCustomAppearance(...)
+    local saved = Saved()
+    for i = 1, select("#", ...) do
+        local key = select(i, ...)
+        if saved and Valid(key, saved[key]) then return true end
+    end
+    return false
+end
+
+function A.HasCustomLook(...)
+    local ui = TwichUIDB and TwichUIDB.ui
+    local saved = ui and ui.chronicleLook
+    if type(saved) ~= "table" then return false end
+    for i = 1, select("#", ...) do
+        local key = select(i, ...)
+        local value = saved[key]
+        -- An invalid field already falls back through MenuStyle.Get. Do not
+        -- make it suppress the shared default merely because it exists.
+        if value ~= nil and (not A.Look or A.Look.Get(key) == value) then return true end
+    end
+    return false
+end
+
+function A.HasCustomBackground()
+    return A.HasCustomLook("bgTexture", "bgColor", "bgOpacity", "bgTiling", "bgTileSize", "bgInset")
+end
+
 function A.Get(key)
     local saved = Saved()
     local value = saved and saved[key]
@@ -130,12 +158,45 @@ function A.Get(key)
     return DEFAULTS[key]
 end
 
+-- Development review has a separate read-only render configuration. The
+-- public settings getters keep reporting the player's actual preferences.
+local defaultReview, reviewLook, lookOptions
+local function RenderGet(key)
+    if defaultReview then return DEFAULTS[key] end
+    return A.Get(key)
+end
+local function RenderLook()
+    return defaultReview and reviewLook or A.Look
+end
+function A.RenderHasCustomAppearance(...) return not defaultReview and A.HasCustomAppearance(...) end
+function A.RenderHasCustomLook(...) return not defaultReview and A.HasCustomLook(...) end
+function A.RenderHasCustomBackground() return not defaultReview and A.HasCustomBackground() end
+
 local Request   -- below
 
 local function Changed(typeToo)
     rev = rev + 1
     if typeToo then fontRev = fontRev + 1 end
     Request()
+end
+
+-- Used only by the developer companion and normal window renderer. A nil
+-- saved key resolves no table through MenuStyle, so even existing profile
+-- values are never consulted. The object is reused and never exposed as a
+-- settings model or written to SavedVariables.
+function A.BeginDefaultReview()
+    if not R.TestLab or defaultReview or not A.Look or not lookOptions then return false end
+    if not reviewLook then reviewLook = R.MenuStyle.New(nil, LOOK_DEFAULTS, lookOptions) end
+    defaultReview = true
+    Changed(true)
+    return true
+end
+
+function A.EndDefaultReview()
+    if not defaultReview then return end
+    defaultReview = false
+    Changed(true)
+    A.Sync()
 end
 
 -- Saves one setting (a value that can't be used is refused) and redraws. Returns whether it was kept.
@@ -167,12 +228,17 @@ R.Profiles.OnApply("look", "chronicle-appearance", function() Changed(true) end)
 R:OnInit(function()
     local MS = R.MenuStyle
     if not (MS and MS.New) then return end
-    A.Look = MS.New("chronicleLook", LOOK_DEFAULTS, {
+    local FL = R.FrameLook
+    local quiet = FL and R.LegacyDesign and FL.QUIET_BORDER
+    if quiet then LOOK_DEFAULTS.borderTexture = quiet; LOOK_DEFAULTS.bgColor = "ff202326" end
+    lookOptions = {
         -- the ledger rim stays the default; the crafted settings frame (FrameLook.Frame) is a choice beside it, frame only
-        extraBorders = { { A.LEDGER, "Chronicle ledger (default)" },
-            R.FrameLook and R.FrameLook.CRAFTED_BORDER and { R.FrameLook.CRAFTED_BORDER, R.FrameLook.CRAFTED_BORDER_LABEL } or nil },
+        extraBorders = { { A.LEDGER, quiet and "Chronicle ledger" or "Chronicle ledger (default)" },
+            FL and FL.CRAFTED_BORDER and { FL.CRAFTED_BORDER, FL.CRAFTED_BORDER_LABEL } or nil,
+            quiet and { quiet, FL.QUIET_BORDER_LABEL } or nil },
         sources = true,
-    })
+    }
+    A.Look = MS.New("chronicleLook", LOOK_DEFAULTS, lookOptions)
     A.Look.Subscribe(function() Changed(false) end)
     if MS.Fonts then
         MS.Fonts.Subscribe(function()
@@ -225,14 +291,15 @@ local function Copy(dst, src) dst[1], dst[2], dst[3] = src[1], src[2], src[3] en
 pal.titleText = { D.text[1], D.text[2], D.text[3] }
 
 local function SyncPalette()
-    local Look = A.Look
-    local function Get(key) return A.Get(key) end
+    local Look = RenderLook()
+    local function Get(key) return RenderGet(key) end
     local bgHex = Look and Look.Get("bgColor") or LOOK_DEFAULTS.bgColor
     local borderHex = Look and Look.Get("borderColor") or LOOK_DEFAULTS.borderColor
     local bgOpacity = Look and Look.Get("bgOpacity") or LOOK_DEFAULTS.bgOpacity
     local borderOpacity = Look and Look.Get("borderOpacity") or LOOK_DEFAULTS.borderOpacity
 
-    Put(pal.bg, bgHex, LOOK_DEFAULTS.bgColor, D.bg)
+    if R.QuietForged then pal.bg[1], pal.bg[2], pal.bg[3] = Rgb(bgHex)
+    else Put(pal.bg, bgHex, LOOK_DEFAULTS.bgColor, D.bg) end
     Put(pal.bronze, borderHex, LOOK_DEFAULTS.borderColor, D.bronze)
     Mul(pal.bronzeLo, D.bronzeLo, pal.bronze, D.bronze)
     Put(pal.band, Get("headerColor"), DEFAULTS.headerColor, D.band)
@@ -291,10 +358,10 @@ local SIZE_KEY = { title = "titleSize", heading = "headingSize", body = "bodySiz
 
 local function Face(role)
     if role == "title" or role == "heading" then
-        local heading = A.Get("headingFont")
+        local heading = RenderGet("headingFont")
         if heading ~= "inherit" then return heading end
     end
-    return A.Get("font")
+    return RenderGet("font")
 end
 
 local function StyleEntry(e)
@@ -308,8 +375,8 @@ local function StyleEntry(e)
     fallbacks[role] = state == "missing" or nil
     local size = baseSize
     local key = SIZE_KEY[role]
-    if key and A.Get("customSizes") then size = A.Get(key) end
-    local flags = OUTLINES[A.Get("outline")] or ""
+    if key and RenderGet("customSizes") then size = RenderGet(key) end
+    local flags = OUTLINES[RenderGet("outline")] or ""
     local plain = (path == nil or path == basePath) and (size == nil or size == baseSize) and flags == ""
     if plain then
         if e.styled and e.template then fs:SetFontObject(e.template) end
@@ -324,10 +391,10 @@ local function StyleEntry(e)
             stats.styled = stats.styled + 1
         end
     end
-    local spacing = role ~= "control" and A.Get("lineSpacing") or 0
+    local spacing = role ~= "control" and RenderGet("lineSpacing") or 0
     if spacing ~= (e.spacing or 0) then fs:SetSpacing(spacing) end
     e.spacing = spacing
-    local alpha = role ~= "control" and A.Get("textOpacity") / 100 or 1
+    local alpha = role ~= "control" and RenderGet("textOpacity") / 100 or 1
     if alpha ~= (e.alpha or 1) then fs:SetAlpha(alpha) end
     e.alpha = alpha
 end
@@ -377,8 +444,8 @@ function A.TrackEdit(box)
         local resolved = path
         if MS and MS.Fonts then resolved = MS.Fonts.Resolve(Face("body"), path) end
         local want = size
-        if A.Get("customSizes") then want = A.Get("bodySize") end
-        local outline = OUTLINES[A.Get("outline")] or ""
+        if RenderGet("customSizes") then want = RenderGet("bodySize") end
+        local outline = OUTLINES[RenderGet("outline")] or ""
         if not (resolved and want) then return end
         local plain = resolved == path and want == size and outline == ""
         if plain then
@@ -398,23 +465,40 @@ end
 -- border ("custom" is the ledger rim). The frame's size and position are not touched.
 ---------------------------------------------------------------------------
 function A.Surface(frame)
-    local Look = A.Look
+    local Look = RenderLook()
     local ledger = Look == nil or Look.Get("borderTexture") == A.LEDGER
     local edge, drawn = 0, "custom"
     if Look then edge, drawn = Look.Apply(frame) end
     -- the fill's color, exactly: the default is the ledger's own umber, not its nearest 8-bit neighbour
     frame:SetBackdropColor(pal.bg[1], pal.bg[2], pal.bg[3], pal.bgAlpha)
     S.PaintFrame(frame, pal, ledger, true)
+    if R.QuietForged then
+        if not frame.chronicleMaterial then
+            frame.chronicleMaterial, frame.chronicleBacking = R.DesignComponents.Material(R.QuietForged.Context(frame), frame, nil, "window")
+        end
+        local shared = not A.RenderHasCustomBackground()
+        frame.chronicleMaterial:SetShown(shared); frame.chronicleBacking:SetShown(shared)
+        if shared and not A.RenderHasCustomAppearance("worn") then
+            -- The default charcoal material already has texture and lighting.
+            for _, part in ipairs(frame.twichFrame.speckle) do part:Hide() end
+            for _, part in ipairs(frame.twichFrame.bands) do part:Hide() end
+        end
+    end
     -- the crafted frame, only while it is the chosen border (hidden again for any other): over the player's background, never instead of it
     local FL = R.FrameLook
     local framed = 0
-    if Look and FL and FL.CRAFTED_BORDER and (Look.Get("borderTexture") == FL.CRAFTED_BORDER or rawget(frame, "twichCraftFrame")) then
+    if Look and FL and FL.CRAFTED_BORDER and (Look.Get("borderTexture") == FL.CRAFTED_BORDER
+        or Look.Get("borderTexture") == FL.QUIET_BORDER or rawget(frame, "twichCraftFrame") or rawget(frame, "twichQuietFrame")) then
+        -- The Chronicle's ledger regions predate FrameLook's identically named shell slot.
+        local ledgerParts = frame.twichFrame
+        frame.twichFrame = nil
         framed = FL.Frame(frame, Look)
+        frame.twichFrame = ledgerParts
     end
-    frame:SetAlpha(A.Get("windowOpacity") / 100)
+    frame:SetAlpha(RenderGet("windowOpacity") / 100)
     frame.paintScale = frame:GetScale() or 1     -- the scale the border's pixels were worked out at
     local inset = ledger and A.MIN_INSET or math.max(A.MIN_INSET, framed > 0 and framed or math.ceil(edge or 0))
-    return inset + A.Get("padding"), drawn
+    return inset + RenderGet("padding"), drawn
 end
 
 -- Whether the background chosen is an image (tiling, tile size and inset mean something for it) and
@@ -427,7 +511,7 @@ function A.BorderHasWidth()
     local Look = A.Look
     if not Look then return false end
     local name = Look.Get("borderTexture")
-    return name ~= A.LEDGER and name ~= "none" and not (R.FrameLook and name == R.FrameLook.CRAFTED_BORDER)
+    return name ~= A.LEDGER and name ~= "none" and not (R.FrameLook and (name == R.FrameLook.CRAFTED_BORDER or name == R.FrameLook.QUIET_BORDER))
 end
 
 function A.BorderIsShown()

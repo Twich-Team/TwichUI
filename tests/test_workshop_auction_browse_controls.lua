@@ -11,10 +11,10 @@ c.C_AuctionHouse=setmetatable({GetItemKeyInfo=function() return nil end,GetItemK
 A.Show();Settle();local p=A.Page("browse")
 same(p.submit.text:GetText(),"Search Saved Data","saved search has an honest action label")
 same(p.filters:GetWidth(),222);same(p.categoryList.rowH,42)
-same(p.categoryList.rows[2].arrow:GetText(),"›","collapsed category chevron")
+same(p.categoryList.rows[2].arrow.expanded,false,"collapsed category chevron")
 A.Browse.Filter("category","native:1.1.1");Settle()
 same(p.expanded["native:1"],true);same(p.expanded["native:1.1"],true)
-same(p.categoryList.rows[2].arrow:GetText(),"▾","expanded category chevron")
+same(p.categoryList.rows[2].arrow.expanded,true,"expanded category chevron")
 same(p.categoryList.data[#p.categoryList.data].name,"Swords","dropdown selection reveals the side-tree path")
 same(p.categoryDrop.text:GetText():find("Swords",1,true)~=nil,true)
 same(p.category,"native:1.1.1")
@@ -31,7 +31,7 @@ local rows={
  [11]={item=11,info={name="Birch"},unit=200},
  [12]={item=12,info={name="Aspen"}},
 }
-for _,case in ipairs({{{reverse=true},{11,10,12}},{{sort="Name"},{12,11,10}},{{},{10,11,12}}}) do
+for _,case in ipairs({{{reverse=true},{11,10,12}},{{sort="Name"},{12,11,10}},{{sort="Name",reverse=true},{10,11,12}},{{},{10,11,12}}}) do
     local opt=case[1];opt.catalog=rows
     local job=D.Job(opt);while not job:Step() do end
     for i,id in ipairs(case[2]) do same(job.rows[i].item,id,"sort and unknown-price placement") end

@@ -381,47 +381,33 @@ local function SellLive(W,p)
         Q.Listing({auctionID=203,itemKey=key,quantity=1,buyoutAmount=1,containsOwnerItem=true,containsAccountItem=false},"item")}}
     Q.state="results";A.Render()
 end
-Lab.Step("Market research and cross-page safety",function()
+Lab.Step("Legacy Market links and retained history services",function()
     local W=R.Workshop
     local saved=TwichUIWorkshopDB
     local key=MarketSeed(W)
-    A.OpenMarket(7067,{market=key});Lab.Settle(0.5)
-    local p=A.Page("market")
-    Lab.Check("construct","Market functional page",nil,p.failed)
-    Lab.Check("state","Market identity retained",7067,p.selected)
-    Lab.Check("state","Market selected faction",key,p.projection.market)
-    Lab.Check("state","Market no actionable row",false,p.rows[1].actionable)
-    Lab.Check("state","Market observed supply",50,p.projection.facts.supply.items)
-    Lab.Check("state","Market price history",true,#p.projection.series.points>2)
-    local history=p.projection.history
-    A.Market.Range(120)
-    Lab.Check("interact","Market range reuses projection",true,history==p.projection.history)
-    Lab.Check("state","Market old aggregates separate",true,#p.projection.series.groups>0)
-    A.Market.Range(2)
-    Lab.Check("state","Market recent timestamp record","obs",p.projection.series.points[1].kind)
-    A.Market.Range(14)
-    p.browse:Click();Lab.Settle(0.5)
-    Lab.Check("interact","Market opens saved Browse","browse",A.Mode())
-    Lab.Check("state","Market Browse retains faction",key,A.Page("browse").market.key)
-    A.Page("browse").detail.market:Click();Lab.Settle(0.5)
-    Lab.Check("interact","Browse opens Market","market",A.Mode())
-    Lab.Check("state","Market shared track state",true,W.AdvisorData.Tracked()[7067])
-    p.track:Click();Lab.Check("interact","Market untracks shared list",nil,W.AdvisorData.Tracked()[7067])
-    p.track:Click();Lab.Check("interact","Market tracks shared list",true,W.AdvisorData.Tracked()[7067])
-    A.OpenMarket(7067,{market=key,itemKey={itemID=7067,itemSuffix=4}});Lab.Settle(0.4)
-    Lab.Check("state","Market variant unpriced",nil,p.projection.facts.min)
-    Lab.Check("state","Market variant not collapsed",false,p.browse:IsEnabled())
-    A.OpenMarket(7067,{market="missing|Horde"});Lab.Settle(0.4)
-    Lab.Check("state","Market absent faction honest",true,p.projection.facts.nomarket)
-    Lab.Check("state","Market zero native operations",0,calls)
+    Lab.Check("interact","legacy history link accepted",true,A.OpenMarket(7067,{market=key}))
+    Lab.Settle(.5)
+    local p=A.Page("browse")
+    Lab.Check("state","legacy route opens Browse","browse",A.Mode())
+    Lab.Check("state","retired destination is not registered",nil,A.pages.market)
+    Lab.Check("state","legacy route has no separate frame",nil,A.Page("market"))
+    Lab.Check("state","saved house context retained",key,p.researchMarketKey)
+    local m=W.AuctionMarketData.Resolve(key)
+    local x=W.AuctionMarketData.Project(7067,m,14)
+    Lab.Check("state","saved history remains readable",true,#x.series.points>2)
+    Lab.Check("state","observed supply retained",50,x.facts.supply.items)
+    local long=W.AuctionMarketData.Project(7067,m,120)
+    Lab.Check("state","long history retains aggregates",true,#long.series.groups>0)
+    local variant=W.AuctionMarketData.Project(7067,m,14,{variant=true})
+    Lab.Check("state","native suffix never borrows base price",nil,variant.facts.min)
+    local absent=W.AuctionMarketData.Project(7067,nil,14)
+    Lab.Check("state","missing source stays unavailable",true,absent.facts.nomarket)
+    Lab.Check("state","legacy history sends no native operation",0,calls)
     A.Go("shopping")
-    Lab.Check("state","Shopping owns one bounded shared chart projection",1,W.AuctionMarketData.Stats().cache)
-    Lab.Check("state","Shopping chart context replaces Market",true,A.Page("shopping").detail.chart.context:find(":shopping:",1,true)~=nil)
-    Lab.Check("state","Market hidden index released",nil,p.index)
-    Lab.Check("state","Market hidden events released",false,p.listening)
+    Lab.Check("state","retired page owns no lingering frames",nil,A.Page("market"))
     TwichUIWorkshopDB=saved;W.Facts.CacheClear()
     A.Go("browse");A.Page("browse").researchMarketKey=nil
-    A.Browse.Search("");Lab.Settle(0.5);A.Browse.Select(7067)
+    A.Browse.Search("");Lab.Settle(.5);A.Browse.Select(7067)
 end)
 
 Lab.Step("native untouched and fit", function()
@@ -579,30 +565,28 @@ if P.owned then
     local p=A.Page("owned")
     if p.list.rows[1] and p.list.rows[1].data then p.list.rows[1]:Click() end
 end
+-- Historical simulator scenario names remain aliases for inline Browse history.
+-- These handler poses are synthetic; they cannot establish physical hover.
 if P.market then
     local W=R.Workshop
-    MarketSeed(W,P.marketSparse,P.marketStale and 20 or 0)
+    local key=MarketSeed(W,P.marketSparse,P.marketStale and 20 or 0)
     if P.marketEmpty then TwichUIWorkshopDB={v=2,markets={}} end
     if P.marketLarge then
-        local m=TwichUIWorkshopDB.markets["Fixture Realm|Alliance"]
+        local m=TwichUIWorkshopDB.markets[key]
         for id=20000,22999 do m.items[id]=m.items[7067] end
         m.n=3008
     end
-    if P.marketMetadata then
-        itemNames[7067]="A Very Long Elemental Earth Name With Unavailable Late Metadata"
-        local original=C_Item.GetItemInfo
-        C_Item.GetItemInfo=function(id) if id==4306 then return nil end;return original(id) end
-    end
-    A.Go("market")
-    A.Market.Filter("marketKey","Fixture Realm|Alliance")
-    if P.marketError then
-        W.AuctionMarketData.Catalog=function() return {Step=function() error("synthetic unavailable catalog") end} end
-    end
-    A.Market.Search("");Lab.Settle(0.5)
-    local p=A.Page("market")
-    for _=1,100 do if not p.job then break end;Lab.Settle(0.05) end
-    A.Market.Select(7067)
-    if P.marketRecent then A.Market.Range(2) elseif P.marketLong then A.Market.Range(120) else A.Market.Range(14) end
+    if P.marketMetadata then itemNames[7067]="A Very Long Elemental Earth Name With Unavailable Late Metadata" end
+    A.OpenMarket(7067,{market=P.marketError and "unavailable-fixture-source" or key})
+    Lab.Settle(.5)
+    local browse=A.Page("browse")
+    for _=1,100 do if not browse.job then break end;Lab.Settle(.05) end
+    local days=P.marketRecent and 2 or P.marketLong and 120 or 14
+    local projection=W.AuctionMarketData.Project(7067,W.AuctionMarketData.Resolve(P.marketError and "unavailable-fixture-source" or key),days)
+    local p={chart=browse.detail.chart,projection=projection,coverage=browse.detail.chartLabel,name=browse.detail.name}
+    Lab.Check("state","historical Market pose uses Browse","browse",A.Mode())
+    Lab.Check("state","no standalone research surface",nil,A.Page("market"))
+    if projection.series then p.chart:Set(projection.series,W.UI.Money,"simulator-inline-history:"..key..":"..days) end
     if P.chartCopper then
         local original=p.projection.series
         local s={from=original.from,to=original.to,points={},groups={},gaps={},metric='min'}
@@ -658,121 +642,95 @@ if P.market then
         chart:Set(R.Workshop.BridgeCodec.Copy(s),chart.format,chart.context)
         Lab.Check('state','equivalent refresh preserves active inspection',true,chart.hit:GetScript('OnUpdate')==update and chart.tip:IsShown())
     end
-    if P.marketTracked then A.Market.Filter("scope","tracked");Lab.Settle(0.5) end
+    if P.marketTracked then Lab.Check("state","shared watch list survives UI removal",true,W.AdvisorData.Tracked()[7067]==true) end
     if P.marketMetadata then
-        Lab.Check("construct","Market long title fits its heading",true,p.name:GetText()==itemNames[7067] and not p.name:IsTruncated() and p.name:GetStringHeight()<=p.name:GetHeight())
+        Lab.Check("construct","Inline item title fits its heading",true,p.name:GetText()==itemNames[7067] and not p.name:IsTruncated() and p.name:GetStringHeight()<=p.name:GetHeight())
     end
 end
 if P.bridge and not P.scopedState then
     local W=R.Workshop;local B=W.Bridge
-    local saved=TwichUIWorkshopDB
-    local function fingerprint(v)
-        if type(v)~='table' then return tostring(v) end
-        local keys={};for k in pairs(v) do keys[#keys+1]=k end
-        table.sort(keys,function(a,b)return tostring(a)<tostring(b)end)
-        local out={};for _,k in ipairs(keys) do out[#out+1]=tostring(k)..'='..fingerprint(v[k]) end
-        return '{'..table.concat(out,',')..'}'
-    end
-    local before=fingerprint(saved)
-    Lab.Check('init','bridge remains idle through ordinary page navigation',false,B.Status().ready)
     B.Begin(SIMLAB_BRIDGE)
-    for i=1,3000 do local ok,why=B.Step(3);if why~='loading' then break end end
+    for i=1,3000 do local _,why=B.Step(3);if why~='loading' then break end end
     Lab.Check('state','complete external generation validated',true,B.Status().ready)
-    A.Go('market');A.Market.Filter('marketKey','server');A.Market.Filter('scope','all');A.Market.Filter('category','all');A.Market.Filter('quality',-1);A.Market.Search('');Lab.Settle(0.5)
-    local p=A.Page('market');for i=1,100 do if not p.job then break end;Lab.Settle(0.05) end
-    Lab.Check('interact','server item selectable',true,A.Market.Select(2589))
-    Lab.Check('state','exact variant required',nil,p.projection.record)
     local key=SIMLAB_BRIDGE.records[2]:match('"variant_key":"([a-f0-9]+)"')
-    Lab.Check('interact','exact server variant selectable',true,A.Market.Variant(key));A.Market.Range(2)
-    local points=p.projection.series and p.projection.series.points or {}
+    Lab.Check('state','aggregate requires exact upstream variant',nil,W.ServerMarket.Project(2589,'','recent',14).record)
+    Lab.Check('interact','legacy server link reaches inline history',true,A.OpenMarket(2589,{market='server',serverVariant=key}))
+    Lab.Settle(.5)
+    Lab.Check('state','server deep link uses Browse','browse',A.Mode())
+    Lab.Check('state','no obsolete Market frame',nil,A.Page('market'))
+    local x=W.ServerMarket.Project(2589,key,'recent',14)
+    local points=x.series and x.series.points or {}
     Lab.Check('state','two actual server dates',2,#points)
-    Lab.Check('state','first daily price',100,points[1] and points[1].price)
-    Lab.Check('state','latest daily price',120,points[2] and points[2].price)
-    Lab.Check('state','source timestamp preserved','2026-11-14T12:00:00.123456Z',points[1] and points[1].at)
-    Lab.Check('state','external data cannot enable trading',false,p.browse:IsEnabled() or p.advisor:IsEnabled() or p.track:IsEnabled())
-    Lab.Check('state','local saved observations unchanged',before,fingerprint(TwichUIWorkshopDB))
+    Lab.Check('state','first daily price',100,points[1]and points[1].price)
+    Lab.Check('state','latest daily price',120,points[2]and points[2].price)
+    Lab.Check('state','source timestamp preserved','2026-11-14T12:00:00.123456Z',points[1]and points[1].at)
+    Lab.Check('state','external history cannot supply local competition',nil,x.facts and x.facts.comp)
+    Lab.Check('state','history navigation sends no native operations',0,calls)
 end
 if P.scopedState then
     local W=R.Workshop;local B=W.Bridge
-    local saved=TwichUIWorkshopDB
-    local function fingerprint(v)
-        if type(v)~='table' then return tostring(v) end
-        local keys={};for k in pairs(v) do keys[#keys+1]=k end;table.sort(keys,function(a,b)return tostring(a)<tostring(b)end)
-        local out={};for _,k in ipairs(keys) do out[#out+1]=tostring(k)..'='..fingerprint(v[k]) end;return '{'..table.concat(out,',')..'}'
-    end
-    local before=fingerprint(saved)
-    local valid=P.scopedState~='corrupt' and P.scopedState~='future'
-    Lab.Check('init','scoped bridge initially idle',false,B.Status().ready)
+    local valid=P.scopedState~='corrupt'and P.scopedState~='future'
     B.Begin(SIMLAB_BRIDGE)
-    for i=1,3000 do local ok,why=B.Step(3);if why~='loading' then break end end
+    for i=1,3000 do local _,why=B.Step(3);if why~='loading'then break end end
     Lab.Check('state','scoped candidate acceptance',valid,B.Status().ready)
-    Lab.Check('state','scoped validation status',valid and 'ready' or 'invalid',B.Status().state)
     local scope=B.Scope()
     Lab.Check('state','scope never claims whole market',false,scope and scope.whole_market_complete or false)
-    local item=P.scopedState=='unknown' and 2 or P.scopedState=='absent' and 10000 or P.scopedState=='outside' and 10005 or 10001
-    local variant=SIMLAB_BRIDGE.records[P.scopedState=='unknown' and 1 or P.scopedState=='absent' and 1 or 2]:match('"variant_key":"([a-f0-9]+)"')
-    if P.scopedState=='outside' then variant=string.rep('f',64) end
-    Lab.Check('interact','explicit scoped item navigation',true,A.OpenMarket(item,{market='server',serverVariant=variant}))
-    Lab.Settle(0.8);local p=A.Page('market')
+    local item=P.scopedState=='unknown'and 2 or P.scopedState=='absent'and 10000 or P.scopedState=='outside'and 10005 or 10001
+    local variant=SIMLAB_BRIDGE.records[P.scopedState=='unknown'and 1 or P.scopedState=='absent'and 1 or 2]:match('"variant_key":"([a-f0-9]+)"')
+    if P.scopedState=='outside'then variant=string.rep('f',64)end
+    Lab.Check('interact','explicit scoped history navigation',true,A.OpenMarket(item,{market='server',serverVariant=variant}))
+    Lab.Settle(.5)
+    local x=W.ServerMarket.Project(item,variant,'recent',14)
     local expected=({priced='priced',absent='observed_absent',unknown='unknown_coverage',outside='outside_scope',corrupt='invalid_generation',future='invalid_generation'})[P.scopedState]
-    Lab.Check('state','exact scope availability',expected,p.projection.availability.state)
-    local price=p.projection.facts and p.projection.facts.recent
-    Lab.Check('state','supported price or explicit unavailable',P.scopedState=='priced' and 100 or nil,price and price.value)
+    Lab.Check('state','exact scope availability',expected,x.availability.state)
+    local price=x.facts and x.facts.recent
+    Lab.Check('state','supported price or explicit unavailable',P.scopedState=='priced'and 100 or nil,price and price.value)
     Lab.Check('state','unavailable never becomes zero',false,price and price.value==0 or false)
-    Lab.Check('state','generation stays inactive after rejection',valid,B.Status().ready)
-    Lab.Check('state','scoped observations cannot trade',false,p.browse:IsEnabled() or p.advisor:IsEnabled() or p.track:IsEnabled())
-    Lab.Check('state','scoped local history unchanged',before,fingerprint(TwichUIWorkshopDB))
+    Lab.Check('state','scoped history has no local competition',nil,x.facts and x.facts.comp)
+    Lab.Check('state','scoped route is Browse','browse',A.Mode())
     if P.compatibility then
         local J=W.BridgeCodec
         local generation=B.Status().generation
         local receipt=J.Encode((B.Receipt()))
         local record=J.Encode((B.Record(item,variant)))
-        Lab.Check('state','Companion summary','Market data from Companion synthetic-simulator',B.CompatibilityText())
-        Lab.Check('state','explicit contract diagnostics',true,B.CompatibilityText(true):find('transport 1 · contract 1 · schema 3',1,true)~=nil)
-        Lab.Check('state','minimum reader capability',3,B.Compatibility().minimum_reader_version)
-        Lab.Check('state','validated receipt producer','synthetic-simulator',B.Status().desktop_build)
+        Lab.Check('state','Companion source provenance','Market data from Companion synthetic-simulator',B.CompatibilityText())
+        Lab.Check('state','contract diagnostics retained',true,B.CompatibilityText(true):find('transport 1 · contract 1 · schema 3',1,true)~=nil)
         local candidate=J.Copy(SIMLAB_BRIDGE)
-        if P.compatibility=='newer' then
-            local header=J.Parse(candidate.manifest);header.schema_version=999;candidate.manifest=J.Encode(header)
-        elseif P.compatibility=='older' then candidate.transport_version=0 end
-        TwichUIMarketData=candidate
-        B.Begin(candidate)
+        if P.compatibility=='newer'then local h=J.Parse(candidate.manifest);h.schema_version=999;candidate.manifest=J.Encode(h)
+        elseif P.compatibility=='older'then candidate.transport_version=0 end
+        TwichUIMarketData=candidate;B.Begin(candidate)
         local accepted
-        for i=1,3000 do local ok,why=B.Step(3);if why~='loading' then accepted=ok;break end end
+        for i=1,3000 do local ok,why=B.Step(3);if why~='loading'then accepted=ok;break end end
         Lab.Check('state','replacement compatibility',P.compatibility=='valid',accepted)
         Lab.Check('state','validated generation retained',generation,B.Status().generation)
         Lab.Check('state','validated receipt retained',receipt,J.Encode((B.Receipt())))
-        Lab.Check('state','replacement leaves local history unchanged',before,fingerprint(TwichUIWorkshopDB))
         Lab.Check('state','validated record retained',record,J.Encode((B.Record(item,variant))))
         Lab.Check('state','previous dataset remains ready',true,B.Status().ready)
-        A.OpenMarket(item,{market='server',serverVariant=variant});Lab.Settle(0.8)
-        p=A.Page('market')
-        Lab.Check('state','player provenance visible',true,p.contextText:GetText():find('Market data from Companion synthetic-simulator',1,true)~=nil)
-        Lab.Check('state','contract internals are optional',false,p.contextText:GetText():find('transport ',1,true)~=nil)
-        Lab.Check('state','receipt diagnostics available',true,p.aggregateText:find('receipt 1',1,true)~=nil)
         local reason=({newer='newer_addon',older='older_companion'})[P.compatibility]
         Lab.Check('state','correct update direction',reason,B.Status().compatibility_reason)
         local message=({newer='Update TwichUI to import it.',older='Update TwichUI Market Companion'})[P.compatibility]
-        Lab.Check('state','player update instruction visible',true,message and p.source:GetText():find(message,1,true)~=nil or not message)
-        Lab.Check('state','player sees retained data status',P.compatibility~='valid',p.kind:GetText():find('previous compatible data retained',1,true)~=nil)
+        Lab.Check('state','update guidance remains available',true,message and B.Status().compatibility_message:find(message,1,true)~=nil or not message)
+        Lab.Check('state','legacy research page remains absent',nil,A.Page('market'))
     end
+    Lab.Check('state','scoped history sends no native operations',0,calls)
 end
 if P.summary then
     local W=R.Workshop;local B=W.Bridge;local valid=P.summary=='valid'
-    Lab.Settle(0.5)
+    Lab.Settle(.5)
     Lab.Check('init','summary automatically recognized',valid,B.Status().ready)
-    Lab.Check('state','root does not eagerly decode parts',0,B.Status().loaded_parts)
-    Lab.Check('interact','summary research navigation',true,A.OpenMarket(2589,{market='server'}))
-    Lab.Settle(1);local p=A.Page('market');local x=p.projection
+    Lab.Check('interact','summary deep link uses inline history',true,A.OpenMarket(2589,{market='server'}))
+    local variants
+    for i=1,80 do variants=B.Variants(2589,2);Lab.Settle(.05);if variants and #variants>0 and not B.Status().loading then break end end
+    local x=W.ServerMarket.Project(2589,variants and variants[1]or '','recent',14)
     Lab.Check('state','supported current reference',valid and 120 or nil,x.facts and x.facts.recent and x.facts.recent.value)
     Lab.Check('state','supported market reference',valid and 100 or nil,x.facts and x.facts.mval and x.facts.mval.value)
-    Lab.Check('state','summary contains no daily series',nil,x.series)
+    Lab.Check('state','price-only summary creates no daily history',nil,x.series)
     Lab.Check('state','local competition not supplied',nil,x.facts and x.facts.comp)
-    Lab.Check('state','two closes do not imply historical value',nil,x.facts and x.facts.hist)
-    Lab.Check('state','no transactions authorized',false,p.browse:IsEnabled() or p.advisor:IsEnabled() or p.track:IsEnabled())
-    Lab.Check('state','valid summary preserves market faction',valid and 'Horde' or nil,B.Market() and B.Market().faction)
-    Lab.Check('state','active decoded partition bounded',true,B.Status().decoded_parts<=1)
-    Lab.Check('state','declared coverage only when valid',valid,B.Scope()~=nil)
-    Lab.Check('state','future contract actionable',P.summary=='future',B.Status().compatibility_message~=nil)
+    Lab.Check('state','summary is not settled-sale proceeds',nil,x.facts and x.facts.hist)
+    Lab.Check('state','valid summary preserves house context',valid and 'Horde'or nil,B.Market()and B.Market().faction)
+    Lab.Check('state','decoded partition remains bounded',true,B.Status().decoded_parts<=1)
+    Lab.Check('state','future contract guidance retained',P.summary=='future',B.Status().compatibility_message~=nil)
+    Lab.Check('state','legacy summary destination is Browse','browse',A.Mode())
+    Lab.Check('state','summary navigation sends no native operations',0,calls)
 end
 Lab.Finish()

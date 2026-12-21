@@ -88,7 +88,7 @@ c.PlaySoundFile = function() c.sounds = c.sounds + 1; return true end
 c.PlaySound = function() c.sounds = c.sounds + 1; return true end
 c.C_Texture = { GetAtlasInfo = function() return nil end }
 
-for _, f in ipairs({ "chronicle/Style.lua", "FrameLook.lua", "modules/Notify.lua", "modules/NotifyLook.lua", "modules/Arrival.lua",
+for _, f in ipairs({ "chronicle/Style.lua", "FrameLook.lua", "design/Tokens.lua", "design/Theme.lua", "design/Components.lua", "design/Gameplay.lua", "modules/Notify.lua", "modules/NotifyLook.lua", "modules/Arrival.lua",
   "modules/WelcomeBack.lua", "modules/Training.lua", "modules/FriendLogin.lua", "modules/Borders.lua", "modules/MenuStyle.lua" }) do
   local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})
 end
@@ -326,6 +326,11 @@ NL.Set("shared", "textOpacity", 80)
 Show("arrival")
 local bg = NL.BackdropOf(arrival)
 assert(bg and bg.shown, "the backdrop is there")
+local grain
+for _, texture in ipairs(allTextures) do
+  if texture.texture == c.TwichUI.DesignTheme.Asset("Materials/charcoal_panel") and texture.shown then grain = texture end
+end
+assert(grain and Eq(grain.alpha, 0.4 * 0.28), "the shared material follows the optional backdrop opacity")
 assert(Eq(bg.ctex[1], 0x10 / 255) and Eq(bg.ctex[2], 0x20 / 255) and Eq(bg.ctex[3], 0x30 / 255) and Eq(bg.ctex[4], 0.4), "its color, at its own opacity")
 assert(bg.width and bg.width > 28, "sized to the text and its padding of 14 each side: " .. tostring(bg.width))
 assert(bg.pts[1][1] == "TOP" and bg.pts[1][2] == arrival.title and bg.pts[1][5] == 14, "anchored above the heading by the padding")

@@ -15,6 +15,21 @@ local function Event(event, ...) A_Admin.FireEvent(event, ...); Lab.Settle(.15) 
 -- Blizzard's item overlay APIs used by its unrelated loot toast.
 if BossBanner then BossBanner:UnregisterEvent("ENCOUNTER_LOOT_RECEIVED") end
 
+if pose == "small-rail-labels" then
+    Lab.Step("fit all Adventure Center navigation labels at reduced viewport", function()
+        R:SetEnabled("adventureCenter", true)
+        A.Open("journal", { instance = 389, tab = "overview" })
+        Lab.Settle(.2)
+        local window = assert(A.Window.frame)
+        Lab.Check("layout", "window is visible at the compact viewport", true, window:IsVisible())
+        for id, button in pairs(window.nav) do
+            Lab.Check("layout", "full navigation label fits for " .. id, true,
+                R.DesignComponents.TextWidth(button.text) <= button.text:GetWidth() and not button.text:IsTruncated())
+        end
+    end)
+    Lab.Finish(); return
+end
+
 if pose == "atlas-visibility-sweep" then
     Lab.Step("rehearse the owner-started atlas visibility sweep", function()
         GetBuildInfo = function() return "1.60.1", "71427" end

@@ -128,7 +128,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
     local noteBody = CreateFrame("Frame", nil, noteScroll)
     noteBody:SetSize(noteScroll:GetWidth(), 1)
     noteScroll:SetScrollChild(noteBody)
-    R.CraftLook.ScrollRail(noteScroll)
+    if R.QuietForged then R.QuietForged.Scroll(noteScroll, { shared = true }) else R.CraftLook.ScrollRail(noteScroll) end
     panel.noteScroll = noteScroll
     panel.note = UI.Text(noteBody, 14, false, UI.IVORY, true)
     panel.note:SetPoint("TOPLEFT")

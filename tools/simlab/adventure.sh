@@ -8,7 +8,7 @@ export SIMLAB_ASSETS="${SIMLAB_ASSETS:-1}"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
 poses=("$@")
 catalog=(
-    fresh fresh-quests fresh-finder fresh-finder-levels fresh-finder-list-myself fresh-finder-upper-spire fresh-journal fresh-bosses fresh-compact-boss-note fresh-loot
+    small-rail-labels fresh fresh-quests fresh-finder fresh-finder-levels fresh-finder-list-myself fresh-finder-upper-spire fresh-journal fresh-bosses fresh-compact-boss-note fresh-loot
     fresh-ragefire-chain fresh-wailing-quest-planner fresh-compact-wailing-quests fresh-quest-checklist fresh-quest-tree fresh-compact-quest-tree fresh-hall-tree fresh-hall-quests fresh-hall-bosses fresh-hall-map fresh-archive fresh-watchers fresh-gnomeregan fresh-uldaman
     fresh-hall-minimap fresh-ruins-minimap fresh-excavation-minimap fresh-dalaran-minimap fresh-drowned-excerpt
     fresh-readiness fresh-journal-loot fresh-players fresh-history fresh-progression fresh-reputation fresh-broker fresh-endgame

@@ -58,13 +58,23 @@ class PromotionTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
+        # Archive validation must inspect this fixture's source, not the real
+        # checkout's newly added fonts/artwork. Keep the validator itself real.
+        source = mock.patch.object(rel, 'REPO_ROOT', self.root)
+        source.start()
+        self.addCleanup(source.stop)
         self.zip = self.root / 'candidate.zip'
         self.meta = dict(schema=2, channel='alpha', release_kind='alpha', version='1.0.1-alpha.2.gabcdef0',
                          commit='abcdef0' + 'a' * 33, tag='v1.0.1-alpha.2.gabcdef0', prerelease=True, make_latest=False)
         self.notes = 'Reviewed notes\n'
         texts = [fixtures.CORE_TOC, fixtures.SETTINGS_TOC, fixtures.NAVDATA_TOC, fixtures.DIAG_TOC,
                  fixtures.LAYOUTS_TOC, fixtures.WIZARD_TOC, fixtures.WORKSHOP_TOC, fixtures.FISHING_TOC]
+        self.shared_font = '!!!TwichUI/media/design-v1/fixture-font.ttf'
+        font_source = self.root / self.shared_font
+        font_source.parent.mkdir(parents=True)
+        font_source.write_bytes(b'fixture binary font')
         with zipfile.ZipFile(self.zip, 'w') as archive:
+            archive.writestr(self.shared_font, font_source.read_bytes())
             for addon, text in zip(rel.ADDONS, texts):
                 archive.writestr(rel.TOCS[addon], text.replace('1.0.0', self.meta['version']))
                 for line in text.splitlines():
@@ -92,6 +102,18 @@ class PromotionTests(unittest.TestCase):
 
     def validate(self):
         return rel.validate_promotion(self.meta, self.zip, self.notes, self.request, self.evidence)
+
+    def test_shared_media_is_required_even_for_an_identity_bound_archive(self):
+        with zipfile.ZipFile(self.zip) as archive:
+            files = {name: archive.read(name) for name in archive.namelist() if name != self.shared_font}
+        with zipfile.ZipFile(self.zip, 'w') as archive:
+            for name, data in files.items():
+                archive.writestr(name, data)
+        self.meta['candidate'] = rel.candidate_identity(self.meta, self.zip, self.notes)
+        self.request['sha256'] = rel.sha256(self.zip)
+        self.evidence['candidate'] = dict(self.request)
+        with self.assertRaisesRegex(rel.ReleaseError, 'missing shared UI media'):
+            self.validate()
 
     def test_exact_candidate_passes_and_binding_changes_fail(self):
         self.assertEqual(self.validate()['sha256'], self.request['sha256'])

@@ -32,14 +32,11 @@ local function NavItem(i, id)
     local page = W.pages[id]
     local b = CreateFrame("Button", nil, f.rail)
     b:SetSize(RAIL - 8, 44); b:SetPoint("TOPLEFT", 4, -10 - (i - 1) * 47)
-    CL().NavItem(b)
-    b.face = CL().Sheet(b, "button", { layer = "BACKGROUND", sub = 0, corner = 8, inset = { 5, 2, 5, 2 } })
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(32, 32); b.icon:SetPoint("LEFT", 10, 0)
     UI.Icon(b.icon, id, 32)
-    b.text = UI.Text(b, 16, true); b.text:SetPoint("LEFT", 46, 0); b.text:SetWidth(RAIL - 62); UI.Set(b.text, page.label)
+    b.text = UI.Text(b, 16, true); b.text:SetPoint("LEFT", 46, 0); b.text:SetPoint("RIGHT", (id == "loot" or id == "players" or id == "history") and -32 or -10, 0); UI.Set(b.text, page.label)
     b.count = UI.Text(b, 12, false, UI.GOLD); b.count:SetPoint("RIGHT", -12, 0); b.count:SetJustifyH("RIGHT")
-    b:SetScript("OnEnter", function(self) if self.hover then self.hover:SetAlpha(1) end end)
-    b:SetScript("OnLeave", function(self) if self.hover then self.hover:SetAlpha(0) end end)
+    b.navigation = R.QuietForged.Navigation(b, { text = b.text })
     b:SetScript("OnClick", function() trail = {}; W.Open(id) end)
     if page.tip then UI.Tip(b, page.label, page.tip) end
     f.nav[id] = b
@@ -169,7 +166,7 @@ local function Build()
     end)
     f.back:SetPoint("BOTTOMLEFT", W.CONTENT_X, 8)
     f.held = UI.Text(f, 12, false, UI.AMBER, true); f.held:SetPoint("BOTTOMRIGHT", -16, 10); f.held:SetSize(560, 16); f.held:SetJustifyH("RIGHT")
-    f:SetScript("OnHide", function() UI.CloseMenu(); f.searchDrop:Hide(); if W.page and W.pages[W.page].Hidden then W.pages[W.page].Hidden() end end)
+    f:SetScript("OnHide", function() UI.CloseMenu(); UI.CloseTips(f); f.searchDrop:Hide(); if W.page and W.pages[W.page].Hidden then W.pages[W.page].Hidden() end end)
     f:SetScript("OnShow", function() Fit() end)
     UIParent:HookScript("OnSizeChanged", function() if f:IsShown() then Fit() end end)
     tinsert(UISpecialFrames, "TwichUIAdventureCenter")
@@ -246,6 +243,7 @@ function W.Open(id, arg, returning, timing)
         if old.Hidden then old.Hidden() end
         old.host:Hide()
     end
+    UI.CloseTips(f)
     W.page = id
     W.argument = arg
     UI.CloseMenu()
@@ -255,7 +253,7 @@ function W.Open(id, arg, returning, timing)
         page.host = CreateFrame("Frame", nil, f.content); page.host:SetAllPoints()
         OpenStage(timing, "build", "adventure.pageBuild", page.Build, page.host)
     end
-    for pid, b in pairs(f.nav) do b.sel:SetShown(pid == id); b.text:SetTextColor(unpack(pid == id and UI.IVORY or UI.MUTED)) end
+    for pid, b in pairs(f.nav) do b.navigation:SetSelected(pid == id) end
     f:Show(); f:Raise()
     page.host:Show()
     if page.Shown then OpenStage(timing, "select", nil, page.Shown, arg) end

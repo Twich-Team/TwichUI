@@ -1,6 +1,6 @@
 -- Shared presentation pieces for the approved AH cards and filters. No game actions.
 local R, W = TwichUI, TwichUI.Workshop
-local A, UI = W.AuctionUI, W.UI
+local A, UI = W.AuctionUI, (W.AuctionUI.Style or W.UI)
 function A.PatchRows(list,updates)
     for _,row in ipairs(list.rows) do
         if row:IsShown() and row.data and updates[row.data.item] then
@@ -41,8 +41,8 @@ function A.MoneyInputs(parent,changed)
     return f
 end
 
-function A.Text(parent, text, size, x, y, right, color)
-    local t = UI.Text(parent, size or 14, color or UI.K.text)
+function A.Text(parent, text, size, x, y, right, color, role)
+    local t = UI.Text(parent, size or 14, color or UI.K.text, role)
     t:SetPoint("TOPLEFT", x or 12, y or -12)
     t:SetPoint("RIGHT", right or -12, 0); t:SetText(text or "")
     return t
@@ -50,124 +50,29 @@ end
 function A.Card(parent, title, height)
     local c = CreateFrame("Frame", nil, parent)
     c:SetHeight(height); UI.Panel(c, "card")
-    c.heading = A.Text(c, title, 17, 12, -9, -12, UI.K.bronzeText)
+    c.heading = A.Text(c, title, 17, 12, -9, -12, UI.K.bronzeText, "serif")
     return c
 end
--- Dropdown with a TwichUI popup: optional filter box, per-entry colour and art,
--- and the addon's own scroll rail. entry = {value, text, art, depth}.
-local DROP_ROW, DROP_MAX = 26, 12
-local pop
-local function PopupRow(parent)
-    local r = CreateFrame("Button", nil, parent)
-    UI.Hover(r)
-    r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(20, 20)
-    r.text = UI.Text(r, 13, UI.K.text); r.text:SetJustifyH("LEFT")
-    r:SetScript("OnClick", function(self)
-        local d, owner = self.data, pop and pop.owner
-        if not (d and owner) then return end
-        pop:Hide()
-        if A.MenuSound then A.MenuSound() end
-        owner.choose(d.entry[1]); owner:Refresh()
-    end)
-    r.fill = function(self, d)
-        self.data = d
-        local e = d.entry
-        local left = 8 + (e[4] or 0) * 14
-        self.icon:ClearAllPoints()
-        self.text:ClearAllPoints()
-        if e[3] and pop.owner.opts.art then
-            UI.Art(self.icon, e[3], 20); self.icon:SetPoint("LEFT", left, 0); self.icon:Show()
-            self.text:SetPoint("LEFT", left + 26, 0)
-        else
-            self.icon:Hide(); self.text:SetPoint("LEFT", left, 0)
+-- Canonical shared dropdown presentation.
+local dropdowns={}
+function A.OpenPopup(frame,anchor)
+    local Q,C=R.QuietForged,R.DesignComponents
+    if Q then
+        local ctx=Q.Context(anchor)
+        if not frame.auctionPopupContext then
+            frame.auctionPopupContext=ctx;ctx.popups[#ctx.popups+1]=frame
+            C.BindFloatingDismissal(ctx,frame,function() return frame.owner or frame.anchor end)
         end
-        self.text:SetPoint("RIGHT", -8, 0)
-        self.text:SetText(e[2])
-        local color = pop.owner.opts.color
-        local cr, cg, cb
-        if color then cr, cg, cb = color(e) end
-        if cr then self.text:SetTextColor(cr, cg, cb) else UI.Paint(self.text, UI.K.text) end
-        if self.SetSelected then self:SetSelected(d.selected) end
-    end
-    return r
+        C.PlaceFloating(frame,anchor,nil,4)
+        C.OpenFloating(ctx,frame,anchor,"popup")
+        ctx:Refresh(frame)
+    else frame:Show();frame:Raise() end
 end
-local function Popup()
-    if pop then return pop end
-    local f = CreateFrame("Frame", "TwichUIAuctionDropdown", UIParent)
-    f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetClampedToScreen(true); f:EnableMouse(true); f:Hide()
-    UI.Panel(f, "card")
-    local catcher = CreateFrame("Button", nil, UIParent)
-    catcher:SetAllPoints(UIParent); catcher:SetFrameStrata("FULLSCREEN"); catcher:Hide()
-    catcher:SetScript("OnClick", function() f:Hide() end)
-    f.catcher = catcher
-    f.search = UI.Search(f, 100, 26, "Filter…")
-    f.search:SetPoint("TOPLEFT", 6, -6); f.search:SetPoint("TOPRIGHT", -6, -6)
-    f.search:SetMaxLetters(40)
-    f.search:SetScript("OnEscapePressed", function() f:Hide() end)
-    f.search:HookScript("OnTextChanged", function(self)
-        self.hint:SetShown(self:GetText() == "" and not self:HasFocus())
-        if f:IsShown() then f:Apply(true) end
-    end)
-    pop = f
-    f.list = UI.List(f, DROP_ROW, PopupRow, DROP_ROW * 6, false, true)
-    function f:Apply(keepScroll)
-        local owner = self.owner
-        if not owner then return end
-        local needle = owner.opts.search and self.search:GetText():lower() or ""
-        local rows, current, selectedIndex = {}, owner.current(), nil
-        for _, e in ipairs(self.entries) do
-            if needle == "" or e[2]:lower():find(needle, 1, true) then
-                rows[#rows + 1] = { entry = e, selected = e[1] == current }
-                if e[1] == current then selectedIndex = #rows end
-            end
-        end
-        local top = owner.opts.search and 38 or 6
-        self.list.box:ClearAllPoints()
-        self.list.box:SetPoint("TOPLEFT", 6, -top); self.list.box:SetPoint("BOTTOMRIGHT", -6, 6)
-        self.list:SetData(rows, "No matches")
-        self:SetHeight(top + math.max(1, math.min(#rows, DROP_MAX)) * DROP_ROW + 10)
-        if not keepScroll then
-            local first = selectedIndex and math.max(0, selectedIndex - 3) or 0
-            self.list.scroll:SetVerticalScroll(first * DROP_ROW)
-        else self.list.scroll:SetVerticalScroll(0) end
-        self.list:Layout()
-    end
-    f:SetScript("OnHide", function(self) catcher:Hide(); self.owner = nil end)
-    f:SetScript("OnShow", function() catcher:Show() end)
-    if UISpecialFrames then tinsert(UISpecialFrames, "TwichUIAuctionDropdown") end
-    return f
-end
-function A.Dropdown(parent, width, choices, current, choose, opts)
-    local b
-    opts = opts or {}
-    b = R.ChronicleStyle.DropButton(parent, width, function()
-        local f = Popup()
-        if f:IsShown() and f.owner == b then f:Hide(); return end
-        f.owner, f.entries = b, choices()
-        f.search:SetShown(opts.search == true); f.search:SetText("")
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
-        f:SetWidth(math.max(width, opts.width or width))
-        f:Show(); f:Raise()
-        f:Apply(false)
-        if opts.search then f.search:SetFocus() end
-    end, UI.K)
-    b.opts, b.current, b.choose = opts, current, choose
-    b:SetHeight(32); UI.CL.Dress(b, "dropdown")
-    function b:Refresh()
-        for _, entry in ipairs(choices()) do
-            if entry[1] == current() then
-                self.text:SetText(entry[2])
-                local r, g, bl
-                if opts.color then r, g, bl = opts.color(entry) end
-                if r then self.text:SetTextColor(r, g, bl) elseif UI.Paint then UI.Paint(self.text, UI.K.text) end
-                return
-            end
-        end
-    end
-    b:HookScript("OnHide", function() if pop and pop.owner == b then pop:Hide() end end)
-    b:Refresh()
-    return b
+function A.CloseDropdown() for _,dropdown in ipairs(dropdowns) do dropdown:CloseMenu() end end
+function A.Dropdown(parent,width,choices,current,choose,opts)
+    local dropdown=R.QuietForged.Dropdown(parent,width,choices,current,choose,opts)
+    dropdowns[#dropdowns+1]=dropdown
+    return dropdown
 end
 -- Keep the top identity and within-row offset independently from selection.
 function A.Capture(list, key)
@@ -188,6 +93,17 @@ function A.Restore(list, view, key)
     list:Layout()
 end
 -- A page-local detail scroller keeps actions below the cards and inside the frame.
+function A.DetailArt(holder,icon,illustration,status)
+    if icon and icon~=UI.ICON_BLANK then
+        if holder.SetIcon then holder:SetIcon(icon) else holder.tex:SetTexture(icon); holder.tex:SetTexCoord(.08,.92,.08,.92) end
+        return
+    end
+    local function Draw(texture,size)
+        if status then UI.Status(texture,status,size) else UI.Art(texture,illustration or "npc:balance-scales",size) end
+    end
+    if holder.SetPlaceholder then holder:SetPlaceholder(Draw)
+    else Draw(holder.tex,holder:GetWidth()) end
+end
 function A.Details(parent, width)
     local d = CreateFrame("Frame", nil, parent)
     d:SetWidth(width); UI.Panel(d, "card")
@@ -198,27 +114,15 @@ function A.Details(parent, width)
     d.body:SetSize(width - 32, 620); d.scroll:SetScrollChild(d.body)
     d.scroll:HookScript("OnSizeChanged", function(_, w) if w and w > 1 then d.body:SetWidth(w) end end)
     d.pic = UI.ItemIcon(d.body, 58); d.pic:SetPoint("TOPLEFT", 12, -12)
-    d.name = A.Text(d.body, "Choose an item", 22, 82, -14)
+    A.DetailArt(d.pic,nil,"npc:balance-scales")
+    d.name = A.Text(d.body, "Choose an item", 22, 82, -14, nil, nil, "serif")
     d.name:SetWordWrap(true); d.name:SetHeight(52)
     d.kind = A.Text(d.body, "", 12, 12, -78, -12, UI.K.textDim)
     return d
 end
-function A.TrackButton(parent, getItem)
-    local b
-    b = UI.Button(parent, "Track", 100, "secondary", function()
-        local item = getItem()
-        if item then
-            local ok = W.AdvisorData.Track(item)
-            A.Note(ok and "Tracking updated in the shared Item Advisor list." or "Tracking could not be saved (list full or saved data read-only).")
-            b.text:SetText(W.AdvisorData.Tracked()[item] and "Untrack" or "Track")
-        end
-    end, 32)
-    return b
-end
-
 -- Explicit research navigation only. Resolve context before Go releases the source page.
 function A.HistoryButton(parent, getContext, width)
-    return UI.Button(parent, "Open Market history", width or 240, "secondary", function()
+    return UI.Button(parent, "Observed item history", width or 240, "secondary", function()
         local item,opt=getContext()
         if item then A.OpenMarket(item,opt) end
     end, 30)

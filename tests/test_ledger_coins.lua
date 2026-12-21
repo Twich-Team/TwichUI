@@ -79,6 +79,12 @@ do
     size, level = Co.Fit(fs, 9876543210, { size = 19, min = 15, width = 130, measure = Measure })
     Check(size >= 15, "never below the minimum size"); Check(level > 1, "compacted when it does not fit"); Same(fs.exact, 9876543210, "the exact amount survives compaction"); Same(fs.compact, true)
     Check(Measure(fs) <= 130 or level == Co.Levels(9876543210), "it fits, or it is as compact as it gets")
+    -- Exact-only table cells retain every denomination, even when only
+    -- compact letters fit alongside the range qualifier.
+    size, level = Co.Fit(fs, -9876543210, {size=19,min=15,width=135,measure=Measure,exactOnly=true,prefix="to "})
+    Same(level,1); Same(fs.exact,-9876543210); Same(fs.compact,false)
+    Same(fs.text,"to -987654g 32s 10c")
+    Check(Measure(fs)<=135,"full signed range amount fits with the compact exact notation")
     -- a short amount in a narrow field simply fits
     size, level = Co.Fit(fs, 16, { size = 13, min = 10, width = 60, measure = Measure })
     Same(level, 1)

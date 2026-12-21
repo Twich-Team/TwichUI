@@ -17,23 +17,25 @@ local f=A.Frame()
 same(A.Mode(),"browse","Browse default")
 same(W.Window.Frame(),nil,"preview never opens Workshop")
 same(A.Snapshot().events,11,"visible shell and Browse events, including native item-key metadata")
-for _,key in ipairs({"browse","shopping","sell","owned","market"}) do
+same(A.nav.market,nil,"retired Market navigation removed")
+same(A.Go("market"),true,"legacy Market route");same(A.Mode(),"browse")
+same(A.Page("market"),nil,"inline history shares Browse")
+for _,key in ipairs({"browse","shopping","sell","owned"}) do
     Press.Must(A.nav[key]); same(A.Mode(),key,"navigation")
     same(A.Page(key):IsShown(),true,"active page")
-    if key=="market" then same(A.Page(key).chart~=nil,true,"functional read-only Market") end
 end
 same(A.Page("sell").post:IsEnabled(),false,"preparation cannot post")
 same(A.Page("owned").cancel:IsEnabled(),false,"read-only cannot cancel")
 same(A.Page("owned").repost:IsEnabled(),false,"read-only cannot repost")
 local frames=#c.testFrames
 for i=1,50 do
-    for _,key in ipairs({"browse","shopping","sell","owned","market"}) do Press.Must(A.nav[key]) end
+    for _,key in ipairs({"browse","shopping","sell","owned"}) do Press.Must(A.nav[key]) end
     Press.Must(f.close); same(A.Snapshot().events,0,"closed unsubscribed")
     A.Show(); same(A.Mode(),"browse","reopen defaults Browse")
     for key,page in pairs(A.views) do same(page:IsShown(),key=="browse","only Browse visible after reopen") end
 end
 same(#c.testFrames,frames,"repeat use has no new frames")
-same(A.Snapshot().pages,5,"five pages built once")
+same(A.Snapshot().pages,4,"four pages built once")
 Press.Must(f.blizzard); same(f:IsShown(),false,"Blizzard switch closes preview")
 same(nativeCalls,0,"native never mutated")
 c.InCombatLockdown=function() return true end

@@ -980,7 +980,22 @@ function W.Frame() return win end
 
 SLASH_TWICHUILAB1 = "/tuilab"
 SlashCmdList["TWICHUILAB"] = function(arg)
-    if arg == "acceptance" and TL.Adventure then TL.Adventure.StartAcceptance()
+    local surface,phase=(arg or ""):match("^modern capture (%a+)%s*(%a*)$")
+    local migration=(arg or ""):match("^migration capture%s*(%a*)$")
+    if migration and TL.MigrationReview then TL.MigrationReview.Start(migration)
+    elseif surface and TL.Modernization then TL.Modernization.Start(surface,phase)
+    elseif arg=="modern inputs" and TL.NativeHover then TL.NativeHover.Start("auction-inputs")
+    elseif arg=="design inputs" and TL.NativeHover then TL.NativeHover.Start("studio-inputs")
+    elseif arg=="modern hover" and TL.NativeHover then TL.NativeHover.Start()
+    elseif arg=="modern hover stop" and TL.NativeHover then TL.NativeHover.Stop()
+    elseif arg == "modern stop" then TL.Runner.Stop("user")
+    elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
+    elseif arg == "design capture focused" and TL.DesignStudio then TL.DesignStudio.Capture("focused")
+    elseif arg == "design capture" and TL.DesignStudio then TL.DesignStudio.Capture()
+    elseif arg == "design" and TL.DesignStudio then
+        if win then win:Hide() end
+        TL.DesignStudio.Show()
+    elseif arg == "acceptance" and TL.Adventure then TL.Adventure.StartAcceptance()
     elseif arg == "acceptance stop" and TL.Adventure and TL.Adventure.AcceptanceActive() then TL.Runner.Stop("user")
     elseif arg == "adventure" and TL.Adventure then TL.Adventure.Start()
     elseif arg == "adventure stop" and TL.Adventure and TL.Adventure.Active() then TL.Runner.Stop("user")

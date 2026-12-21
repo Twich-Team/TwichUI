@@ -1,0 +1,7 @@
+PASS list_marker_outline_16: 16x16; 32bpp RGBA; center alpha=2; exact PNG/TGA pixel parity
+PASS list_marker_outline_32: 32x32; 32bpp RGBA; center alpha=0; exact PNG/TGA pixel parity
+PASS list_marker_outline_64: 64x64; 32bpp RGBA; center alpha=0; exact PNG/TGA pixel parity
+PASS list_marker_filled_16: 16x16; 32bpp RGBA; center alpha=253; exact PNG/TGA pixel parity
+PASS list_marker_filled_32: 32x32; 32bpp RGBA; center alpha=253; exact PNG/TGA pixel parity
+PASS list_marker_filled_64: 64x64; 32bpp RGBA; center alpha=252; exact PNG/TGA pixel parity
+PASS all six textures; native client verification not performed.

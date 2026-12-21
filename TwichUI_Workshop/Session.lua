@@ -594,7 +594,7 @@ function S.FillSome(n)
     end
     if did then recipesCache=nil;Sg.Bump() end
     if did and left == 0 then S.Save() end
-    return left
+    return left, did
 end
 
 -- The items of the known recipes: what a full scan keeps FIRST should the auction house list more items than a market holds. It limits
@@ -635,10 +635,16 @@ function S.PriceSource() return MK.Source() end
 
 local EMPTY = {
     norecipes = "Open one of your professions to see which crafts could be worth making.",
-    noprices = "None of your recipes could be priced from the last scan. Some materials or products had no listings.",
+    noprices = "No complete recipe price estimates from this source.",
     noprofit = "No profitable crafts at the scanned prices. Turn off Profitable only to see them all.",
     nofilter = "No recipes match this profession.",
     lowonly = "Every priced craft here is Low confidence. Turn off Hide low confidence to see them.",
+}
+local REFERENCE_NOTICE = {
+    loading = "Market server prices are loading.",
+    stale = "Market server prices expired. No local scan for this market.",
+    market_mismatch = "Market server prices don't match this auction house.",
+    unsupported = "Market server pricing is unavailable for this data.",
 }
 
 -- What an item sells to a merchant for (C_Item.GetItemInfo's sellPrice), or nil and "loading" while the game loads the item (it is asked for, and
@@ -732,8 +738,14 @@ function S.ForgetEstimator()
     if opportunityEngine then opportunityEngine:Cancel(true)end
 end
 function S.ItemsChanged(items)
-    if lastEstimator and(not opportunityEngine or not opportunityEngine.args or opportunityEngine.args.estimator~=lastEstimator)then
-        for item in pairs(items or {})do lastEstimator:InvalidateItem(item)end
+    if lastEstimator then
+        for item in pairs(items or {}) do
+            -- The catalog invalidates its own dependencies. Queue estimates
+            -- can also use this memo while the catalog is paused or absent.
+            local owned = opportunityEngine and opportunityEngine.args and opportunityEngine.args.estimator == lastEstimator
+                and (opportunityEngine.building or opportunityEngine.dependencies[item])
+            if not owned then lastEstimator:InvalidateItem(item) end
+        end
     end
     if opportunityEngine then opportunityEngine:ItemsChanged(items)end
 end
@@ -741,7 +753,10 @@ function S.OpportunityStatus()return opportunityEngine and opportunityEngine:Sta
 function S.OpportunityItemRevision(item)return opportunityEngine and opportunityEngine.versions[item]or 0 end
 function S.PrioritizeOpportunities(ids)if opportunityEngine then opportunityEngine:Prioritize(ids)end end
 function S.PauseOpportunities()if opportunityEngine then opportunityEngine:Cancel(false)end end
-function S.RetryOpportunities()if opportunityEngine then opportunityEngine:RetryWaiting()end end
+function S.RetryOpportunities()
+    if opportunityEngine then opportunityEngine:RetryWaiting() end
+    if Sg.RetryCombatPrices then Sg.RetryCombatPrices() end
+end
 if R.Perf and R.Perf.Gauge then
     R.Perf.Gauge("workshop.estimate", { label = "Workshop: answers kept by the last Opportunities estimate", kind = "cache", group = "workshop", unit = "count", read = S.EstimatorSize })
 end
@@ -759,7 +774,7 @@ function S.Opportunities()
     local lookup = function(item) return market and MK.Price(item, { market = market }) or nil end
     local all,rows,summary,calculating,positions,viewRevision,progress,criteria
     if W.OpportunityEngine then
-        if not opportunityEngine then opportunityEngine=W.OpportunityEngine.New(function()if W.Active()and W.UI and W.UI.Redraw then W.UI.Redraw()end end)end
+        if not opportunityEngine then opportunityEngine=W.OpportunityEngine.New(function()if W.Active()and W.UI and W.UI.Redraw then W.UI.Redraw(true)end end)end
         local key=estimator and lastKey or 'none:'..tostring(src.label)
         local sourceVersion=market and market.pricing and MK.ContextGeneration()
         local lm=market and(market.pricing and market.localMarket or market)
@@ -811,11 +826,14 @@ function S.Opportunities()
     elseif #rows == 0 then out.state = S.opp.profitOnly and "noprofit" or (S.opp.hideLow and #Op.Select(all, { prof = S.opp.prof }) > 0 and "lowonly" or "nofilter")
     else out.state = "ok" end
     if out.state == "noscan" then
-        out.empty = src.open and "No prices for this auction house yet. Choose Scan prices."
-            or "No prices saved yet. Open the auction house and choose Scan prices."
+        out.sourceNotice = src.localWhy == "realm_unavailable" and "Realm unavailable. Saved markets can't be selected yet."
+            or REFERENCE_NOTICE[src.referenceWhy]
+        out.empty = out.sourceNotice or (src.open and "No prices for this auction house yet. Choose Scan prices."
+            or "No prices saved yet. Open the auction house and choose Scan prices.")
     else
         out.empty = out.state=='calculation_failed'and 'These calculations could not be completed. Change the source or reopen Workshop to retry.'or
             out.state=='calculating'and 'Calculating prices... Ranking is provisional.'or EMPTY[out.state]
+        if out.state == "noprices" then out.sourceNotice = EMPTY.noprices end
     end
     return out
 end
@@ -841,17 +859,47 @@ function S.PlanEstimates(v)
     local entries = Q.Entries()
     local byId, t = {}, { entries = #entries, priced = 0, unpriced = 0, crafts = 0, cost = 0, sellLow = 0, sellHigh = 0, profitLow = 0, profitHigh = 0 }
     if #entries == 0 then return byId, t end
-    v = v or S.Opportunities()
-    t.rate = v.rate
-    local rows, recs = {}, {}
-    for _, r in ipairs(v.all) do rows[r.rec.id] = r.est recs[r.rec.id] = r.rec end
+    -- Crafting needs at most MAX_QUEUE estimates. It must not start the entire
+    -- Opportunities catalog and its cold reference preparation in the background.
+    local estimator, lookup, rate, recs
+    local rows, pending = {}, {}
+    if v then
+        estimator, lookup, rate = v.estimator, v.lookup, v.rate
+        recs = {}
+        for _, r in ipairs(v.all) do rows[r.rec.id] = r.est; recs[r.rec.id] = r.rec end
+    else
+        local src = S.PriceSource()
+        local market = src.market
+        local cut
+        estimator, cut = S.Estimator(src)
+        rate = estimator and cut and cut.rate or (not estimator and market and PR.CutRate(market.side) or nil)
+        lookup = function(item) return market and MK.Price(item, { market = market }) or nil end
+        recs = Index()
+    end
+    t.rate = rate
     for _, e in ipairs(entries) do
         t.crafts = t.crafts + e.crafts
+        local rec = recs[e.id]
         local est = rows[e.id]
-        -- the planning estimate of the queued number of crafts: materials walk the listings for the whole quantity and selling that many is
-        -- checked against what is listed (never one craft's figures multiplied)
-        if v.estimator and recs[e.id] and e.crafts > 1 then est = v.estimator:Craft(recs[e.id], e.crafts) end
-        local mult = (v.estimator and recs[e.id]) and 1 or e.crafts
+        if rec then
+            if estimator and (not est or e.crafts > 1 or est.why == "calculating") then
+                est = estimator:Craft(rec, e.crafts)
+            elseif not est then
+                est = PR.Estimate(rec, lookup, rate)
+            end
+            if estimator and estimator.ctx.reference and MK.Ready then
+                local function Check(item)
+                    if item and (not MK.Ready(item) or
+                        (InCombatLockdown and InCombatLockdown() and MK.Settled and not MK.Settled(item))) then
+                        pending[item] = true
+                    end
+                end
+                Check(rec.outItem)
+                for _, mat in ipairs(rec.mats or {}) do Check(mat.item) end
+            end
+        end
+        -- The whole quantity is priced at once with the planning estimator.
+        local mult = (estimator and rec) and 1 or e.crafts
         if est and est.state == "ok" then
             local x = { reference=est.reference, crafts = e.crafts, cost = est.cost * mult, sellLow = est.sellLow * mult, sellHigh = est.sellHigh * mult,
                 profitLow = est.profitLow * mult, profitHigh = est.profitHigh * mult, confidence = est.confidence, absorb = est.absorb,
@@ -868,6 +916,8 @@ function S.PlanEstimates(v)
             t.unpriced = t.unpriced + 1
         end
     end
+    t.pending = 0
+    for _ in pairs(pending) do t.pending = t.pending + 1 end
     return byId, t
 end
 
@@ -992,19 +1042,37 @@ function S.PlanKey(scope, entries, view, src, extra, nopicks)
     local g, b, mk = view.guild, view.bank, src.market
     -- what the remembered bank and guild bank can supply right now (a tab turning uncertain, or read again, changes it without a new time)
     local stock = table.concat({ tostring(g.tabs), tostring(g.unread), tostring(g.uncertain), tostring(g.limitedTabs), b.counted and "B" or "b", tostring(b.tabs) }, ".")
-    return table.concat({ Sg.epoch, scope, S.Objective(), extra or "", table.concat(q, ","), table.concat(bags, ","), nopicks and "" or PicksSig(), g.enabled and "G" or "g", tostring(g.at or 0),
-        tostring(b.at or 0), stock, mk and (tostring(src.label) .. "@" .. tostring(mk.at) .. ":" .. tostring(src.generation or "")) or "none", tostring(SC.ended or 0), V.Count(), V.Revision and V.Revision()or 0, S.observations }, "|")
+    local generation = mk and mk.pricing and MK.ContextGeneration and MK.ContextGeneration() or src.generation
+    return table.concat({ Sg.epoch, scope, Sg.PriceRevision and Sg.PriceRevision(scope) or 0, S.Objective(), extra or "", table.concat(q, ","), table.concat(bags, ","), nopicks and "" or PicksSig(), g.enabled and "G" or "g", tostring(g.at or 0),
+        tostring(b.at or 0), stock, mk and (tostring(src.label) .. "@" .. tostring(mk.at) .. ":" .. tostring(generation or "")) or "none", tostring(SC.ended or 0), V.Count(), V.Revision and V.Revision()or 0, S.observations }, "|")
 end
 
 -- the planner's input for a list of queue-shaped entries: Shopping's functions over the same price, vendor, stock and recipe services
-local function PlanInput(entries, byOut, view, src, nopicks)
+local function PlanInput(entries, byOut, view, src, nopicks, pending)
     local market = src.market
     local sellers
+    local function Watch(item, why)
+        if not (pending and market and market.pricing and MK.Ready) then return end
+        if why == "combat" or (MK.Ready(item) and InCombatLockdown and InCombatLockdown() and MK.Settled and not MK.Settled(item)) then
+            pending[item] = "combat"
+        elseif not MK.Ready(item) and not pending[item] then
+            pending[item] = true
+        end
+    end
     return {
         entries = entries, have = O.BagCount, stock = K.Fn(view), picks = nopicks and {} or S.picks,
         stockMeta = function(item, where) return K.Meta(view, item, where) end,
-        auction = function(item) return market and MK.Price(item, { market = market }) or nil end,
-        cost = (market and MK.Cost) and function(item, qty) return MK.Cost(item, qty, { market = market }) end or nil,
+        auction = function(item)
+            if not market then return nil end
+            local p, why = MK.Price(item, { market = market })
+            Watch(item, (p and p.fallback) or why)
+            return p
+        end,
+        cost = (market and MK.Cost) and function(item, qty)
+            local c = MK.Cost(item, qty, { market = market })
+            Watch(item)
+            return c
+        end or nil,
         vendor = V.Entry,
         sells = function(item)
             if not sellers then sellers = V.Sellers(S.WantedMaterials()) end
@@ -1012,6 +1080,11 @@ local function PlanInput(entries, byOut, view, src, nopicks)
         end,
         recipes = function(item) return byOut[item] or {} end,
     }
+end
+
+local function PlanJob(entries, byOut, view, src, nopicks)
+    local pending = {}
+    return PlanInput(entries, byOut, view, src, nopicks, pending), { objective = S.Objective() }, pending
 end
 
 -- the queue entry of a known recipe for one craft (a recipe the planner is asked about, not a queued one)
@@ -1037,7 +1110,7 @@ local function QueuePlan()
     if #entries == 0 then return "empty", nil, nil, env end
     local key = S.PlanKey("queue", entries, view, src)
     env.key = key
-    local state, plan, why = Sg.Request("queue", key, function() return PlanInput(entries, byOut, view, src), { objective = S.Objective() } end)
+    local state, plan, why = Sg.Request("queue", key, function() return PlanJob(entries, byOut, view, src) end)
     return state, plan, why, env
 end
 
@@ -1082,12 +1155,13 @@ function S.ShoppingPlan()
             plan = { rows = {}, totals = { cash = 0, low = 0, high = 0, open = false, priced = 0, missing = 0, estimate = false, makes = 0, incomplete = false, collect = 0 },
                 unknownBags = 0, engine = "multilevel" }
         else
-            local inp = PlanInput(env.entries, env.byOut, env.view, env.src)
+            local adaptPending = {}
+            local inp = PlanInput(env.entries, env.byOut, env.view, env.src, nil, adaptPending)
             -- the player's own choices: what Workshop would suggest without them is worked out as a second plan (only while choices exist)
             local suggest
             if next(S.picks) then
                 local skey = S.PlanKey("suggest", env.entries, env.view, env.src, nil, true)
-                local st, sp = Sg.Request("suggest", skey, function() return PlanInput(env.entries, env.byOut, env.view, env.src, true), { objective = S.Objective() } end)
+                local st, sp = Sg.Request("suggest", skey, function() return PlanJob(env.entries, env.byOut, env.view, env.src, true) end)
                 if st == "ready" and sp then
                     suggest = {}
                     for _, l in ipairs(sp.items) do
@@ -1096,6 +1170,8 @@ function S.ShoppingPlan()
                 end
             end
             plan = Sg.Adapt(cp, { mrows = env.mrows, inp = inp, recById = function(id) return env.byId[id] end, stockMeta = inp.stockMeta, suggest = suggest })
+            plan.pending = 0
+            for _ in pairs(adaptPending) do plan.pending = plan.pending + 1 end
         end
         local ctx = Ctx(plan)
         ctx.engine = "multilevel"
@@ -1127,12 +1203,15 @@ end
 -- One recipe's strategy for Opportunities: the recipe made once, on its own (the queue is not part of it). Returns state ("ready" | "planning" |
 -- "failed" | "unknown" when its materials or output aren't known), the plan, why.
 function S.OppStrategy(rec)
-    if not Plannable(rec) then return "unknown", nil, "Its materials or what it makes aren't known yet, or it makes a varying amount." end
+    if not Plannable(rec) then
+        if Sg.Pause then Sg.Pause("opp") end
+        return "unknown", nil, "Its materials or what it makes aren't known yet, or it makes a varying amount."
+    end
     local byId, byOut = Index()
     local view, src = S.Stock(), S.PriceSource()
     local entries = { RecipeEntry(rec, 1) }
     local key = S.PlanKey("opp", entries, view, src)
-    local state, plan, why = Sg.Request("opp", key, function() return PlanInput(entries, byOut, view, src), { objective = S.Objective() } end)
+    local state, plan, why = Sg.Request("opp", key, function() return PlanJob(entries, byOut, view, src) end)
     return state, plan, why
 end
 
@@ -1151,7 +1230,7 @@ function S.PreviewOptimized(rec)
     end
     if #entries == 0 then return "empty" end
     local key = S.PlanKey("confirm", entries, view, src, rec and rec.id or nil)
-    local state, plan, why = Sg.Request("confirm", key, function() return PlanInput(entries, byOut, view, src), { objective = S.Objective() } end)
+    local state, plan, why = Sg.Request("confirm", key, function() return PlanJob(entries, byOut, view, src) end)
     if state ~= "ready" then return state, nil, nil, key, why end
     return state, plan, Sg.Ops(plan, final), key
 end

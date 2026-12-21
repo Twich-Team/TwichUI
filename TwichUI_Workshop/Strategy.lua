@@ -233,6 +233,7 @@ local function Advance(s)
         return true
     end
     s.state, s.result, s.resultKey = "ready", result, s.key
+    result.pendingPriceItems = s.pendingPriceItems
     Remember(s, s.key, result)
     stats.finished = stats.finished + 1
     return true
@@ -290,7 +291,9 @@ function St.Request(name, key, make, manual)
     local s = Slot(name)
     local hit = s.cache[key]
     if hit then
+        if s.job then s.job:Cancel(); stats.cancelled = stats.cancelled + 1 end
         s.key, s.state, s.result, s.resultKey, s.job = key, "ready", hit, key, nil
+        s.pendingPriceItems = hit.pendingPriceItems
         return "ready", hit
     end
     if s.key == key then
@@ -305,7 +308,8 @@ function St.Request(name, key, make, manual)
     gen = gen + 1
     s.gen, s.key, s.state, s.err = gen, key, "planning", nil
     local ok, job = pcall(function()
-        local inp, opt = make()
+        local inp, opt, pending = make()
+        s.pendingPriceItems = pending
         return CP.Job(inp, opt)
     end)
     if not ok then
@@ -344,6 +348,83 @@ function St.State(name)
     return s and s.state or nil
 end
 
+-- Pending references recorded by the actual inputs of this plan. A cached
+-- plan using a fallback while loading remains provisional until refreshed.
+function St.PendingPrices(name)
+    local s = slots[name]
+    local n = 0
+    for _ in pairs(s and s.pendingPriceItems or {}) do n = n + 1 end
+    return n
+end
+
+-- Cancel a hidden consumer's unfinished job while retaining its bounded
+-- completed cache for a later request with the same valid key.
+function St.Pause(name)
+    local s = slots[name]
+    if s and s.job then
+        s.job:Cancel()
+        s.job, s.state, s.key, s.pendingPriceItems = nil, "stale", nil, nil
+        stats.cancelled = stats.cancelled + 1
+    end
+end
+
+-- Partial reference completions cannot change a plan that never consulted
+-- the still-loading price. Invalidate only affected slots, preserving the
+-- broader epoch boundary for changes of market, stock, recipes and settings.
+function St.PriceRevision(name)
+    local s = slots[name]
+    return s and s.priceRevision or 0
+end
+
+function St.PricesSettled(items)
+    local function Affected(pendingItems)
+        for item in pairs(pendingItems or {}) do
+            if items[item] then return true end
+        end
+        return false
+    end
+    for _, s in pairs(slots) do
+        if Affected(s.pendingPriceItems) then
+            St.Pause(s.name)
+            s.key, s.state, s.result, s.resultKey, s.pendingPriceItems = nil, "stale", nil, nil, nil
+            s.cache, s.keys = {}, {}
+            s.priceRevision = (s.priceRevision or 0) + 1
+        else
+            -- An older affected cached answer must not survive, but it cannot
+            -- cancel the current job when that job never asked for the item.
+            for i = #s.keys, 1, -1 do
+                local key = s.keys[i]
+                local plan = s.cache[key]
+                if plan and Affected(plan.pendingPriceItems) then
+                    if s.resultKey == key then s.result, s.resultKey = nil, nil end
+                    s.cache[key] = nil
+                    table.remove(s.keys, i)
+                end
+            end
+        end
+    end
+end
+
+-- A combat-blocked fetch has no outstanding request to notify the slot.
+-- Retry only plans that actually encountered this boundary on leaving combat.
+function St.RetryCombatPrices()
+    local items = {}
+    local function Collect(pendingItems)
+        for item, why in pairs(pendingItems or {}) do
+            if why == "combat" then items[item] = true end
+        end
+    end
+    for _, s in pairs(slots) do
+        Collect(s.pendingPriceItems)
+        for _, plan in pairs(s.cache) do Collect(plan.pendingPriceItems) end
+    end
+    if next(items) then St.PricesSettled(items) end
+end
+
+function St.PriceNotification()
+    Notify()
+end
+
 -- Something a plan depends on changed: every running job is cancelled and every kept result is forgotten (the keys carry the epoch, so none
 -- could match again). The page is told once, so it asks for the plan again.
 function St.Bump(pricingOnly)
@@ -358,7 +439,7 @@ function St.Bump(pricingOnly)
             stats.cancelled = stats.cancelled + 1
             dropped = true
         end
-        s.cache, s.keys = {}, {}
+        s.cache, s.keys, s.pendingPriceItems = {}, {}, nil
     end
     if dropped and not pending then
         pending = true

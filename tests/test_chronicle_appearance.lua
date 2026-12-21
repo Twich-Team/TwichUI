@@ -490,4 +490,87 @@ for _, file in ipairs({ "modules/Arrival.lua", "modules/WelcomeBack.lua", "modul
   assert(not text:find("ChronicleAppearance", 1, true), file .. " is not drawn from the Chronicle's appearance")
 end
 
+-- The migrated default is selected only where the player has made no appearance choice.
+do
+    local ui = c.TwichUIDB.ui
+    local savedAppearance, savedLook = ui.chronicleAppearance, ui.chronicleLook
+    ui.chronicleAppearance, ui.chronicleLook = nil, nil
+    assert(not A.HasCustomAppearance("worn", "accentColor") and not A.HasCustomBackground())
+    ui.chronicleAppearance = { worn = false, accentColor = A.DEFAULTS.accentColor }
+    ui.chronicleLook = { bgColor = A.LOOK_DEFAULTS.bgColor }
+    assert(A.HasCustomAppearance("worn") and A.HasCustomAppearance("accentColor") and A.HasCustomBackground(),
+        "explicit false and values matching previous defaults are still player choices")
+    ui.chronicleLook = { bgColor = "invalid", bgOpacity = 999 }
+    assert(not A.HasCustomBackground() and ui.chronicleLook.bgColor == "invalid",
+        "invalid saved look values read as defaults without erasing preferences")
+    ui.chronicleLook = { bgColor = "ff342419", bgOpacity = 85, borderTexture = "eui:pixels-textured", borderColor = "ffffffff" }
+    ui.chronicleAppearance = { headerColor = "ff382718", accentColor = "ffbe9948", font = "Late Font" }
+    assert(A.HasCustomBackground() and A.HasCustomLook("bgOpacity", "borderColor")
+        and A.HasCustomAppearance("headerColor", "font"),
+        "legacy-looking explicit background, border, header and font stay authoritative")
+    ui.chronicleAppearance, ui.chronicleLook = savedAppearance, savedLook
+end
+
+-- Qualification uses the production renderer with temporary default
+-- appearance settings. No table swap, save/reset, profile mutation or entry
+-- modification is allowed, even while the preview is displayed.
+do
+    W:Hide()
+    A.Look.Set("bgColor", "ff35271b")
+    A.Look.Set("bgOpacity", 82)
+    A.Set("accentColor", "ffcd9b54")
+    A.Set("windowOpacity", 55)
+    A.Set("font", "Late Font")
+    A.Set("customSizes", true)
+    A.Set("titleSize", 22)
+    local savedDB = DeepCopy(c.TwichUIDB)
+    local savedEntries = DeepCopy(c.TwichUIChronicleDB)
+    local look, prefs = c.TwichUIDB.ui.chronicleLook, c.TwichUIDB.ui.chronicleAppearance
+    assert(not W:ShowDefaultReview(), "the preview is unavailable without the developer addon")
+    R.TestLab = {}
+    local nativeSoundCalls, playedRequests = 0, 0
+    local oldSound = c.PlaySound
+    local oldPlayed = R.ChronicleRecorder and R.ChronicleRecorder.RequestPlayed
+    c.PlaySound = function() nativeSoundCalls = nativeSoundCalls + 1 end
+    if R.ChronicleRecorder then R.ChronicleRecorder.RequestPlayed = function() playedRequests = playedRequests + 1 end end
+    c.InCombatLockdown = function() return true end
+    assert(not W:ShowDefaultReview(), "the preview is unavailable during combat")
+    c.InCombatLockdown = function() return false end
+    assert(W:ShowDefaultReview() == f and W:IsDefaultReview() and f:IsShown())
+    assert(nativeSoundCalls == 0 and playedRequests == 0, "the preview does not request a sound or native played time")
+    near(f.bgColor[1], S.color.bg[1], "the actual renderer uses the isolated default background")
+    near(f.bgColor[4], A.LOOK_DEFAULTS.bgOpacity / 100, "default background opacity")
+    near(f.alphaSet, 1, "default window opacity")
+    assert(f.title.font[2] == 16, "default text size")
+    assert(A.Get("titleSize") == 22 and A.Look.Get("bgColor") == "ff35271b",
+        "the actual settings getters remain attached to saved preferences")
+    assert(A.HasCustomBackground() and A.HasCustomAppearance("font") and not A.RenderHasCustomAppearance("font"),
+        "the default renderer bypasses custom flags without changing the saved configuration")
+    assert(look == c.TwichUIDB.ui.chronicleLook and prefs == c.TwichUIDB.ui.chronicleAppearance
+        and Equal(savedDB, c.TwichUIDB), "the live and stored profile tables remain untouched during the preview")
+    f.new.scripts.OnClick(f.new); f.options.scripts.OnClick(f.options); f.filter.scripts.OnClick(f.filter)
+    assert(W:IsDefaultReview() and not c.TwichUIChronicleDate:IsShown() and not c.TwichUIChronicleNote:IsShown(),
+        "editing, settings and filter actions cannot leave the readonly review")
+    assert(Equal(savedEntries, c.TwichUIChronicleDB), "preview actions leave Chronicle records untouched")
+    -- Closing via the frame, including Escape, follows the same cleanup.
+    f:Hide()
+    assert(not W:IsDefaultReview())
+    near(f.bgColor[1], 0x35 / 255, "custom background restored immediately")
+    near(f.bgColor[4], .82, "custom background opacity restored")
+    near(f.alphaSet, .55, "custom window opacity restored")
+    assert(f.title.font[2] == 22, "custom text size restored")
+    assert(Equal(savedDB, c.TwichUIDB) and Equal(savedEntries, c.TwichUIChronicleDB), "cleanup does not save anything")
+    assert(W:ShowDefaultReview() == f)
+    W:HideDefaultReview(); W:HideDefaultReview()
+    assert(not f:IsShown() and not W:IsDefaultReview())
+    assert(W:ShowDefaultReview() == f)
+    W:Show()
+    assert(not W:IsDefaultReview() and f:IsShown(), "a normal owner opening supersedes the review")
+    assert(not W:ShowDefaultReview(), "an existing owner window is not taken over")
+    near(f.bgColor[1], 0x35 / 255, "ordinary opening still uses the owner preference")
+    W:Hide(); R.TestLab = nil
+    c.PlaySound = oldSound
+    if R.ChronicleRecorder then R.ChronicleRecorder.RequestPlayed = oldPlayed end
+end
+
 print("CHRONICLE APPEARANCE OK")

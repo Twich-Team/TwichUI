@@ -32,6 +32,23 @@ local SOUNDS = {
     ["TwichUI Drums"]    = "TwichUI_Drums.mp3",
     ["TwichUI Success"]  = "TwichUI_Success.mp3",
 }
+-- The supplied Quiet Forged interaction sounds use the same media authority.
+-- Their categories are separate from gameplay-alert choices, and the optional
+-- quieter mix avoids changing any of the player's global audio CVars.
+local FEEDBACK = {}
+for _, group in ipairs({
+    { "Forged Click", "forged-click", .486 },
+    { "Artisan Latch", "artisan-latch", .607 },
+    { "Gilded Confirmation", "gilded-confirmation", .607 },
+}) do
+    for variant = 1, 4 do
+        local name = group[1] .. " " .. variant
+        local file = "quiet-forged\\" .. group[2] .. "-" .. variant
+        SOUNDS[name] = file .. ".ogg"
+        FEEDBACK[name] = { group = group[1], soft = file .. "-soft.ogg", duration = group[3] }
+    end
+end
+R.MediaFeedbackSounds = FEEDBACK
 -- Border (edge) files: eight 32 px cells in a 256x32 image, the layout Blizzard's backdrop draws. Built from
 -- the paintings in assets/ by tools/make_border_texture.py. The name is ASCII like the rest of the
 -- UI's labels; it is also what a consumer stores in its own settings, so it must not change once released.
@@ -68,6 +85,7 @@ function R:SoundPath(file) return R.PATH .. [[media\sounds\]] .. file end
 -- a moment shares the first one's sound.
 local menuSoundUntil = 0
 function R:PlayMenuSound()
+    if R.UIFeedback then return R.UIFeedback.Play("select") end
     if not PlaySoundFile or not GetTime then return false end
     local now = GetTime()
     if now < menuSoundUntil then return false end
@@ -83,8 +101,9 @@ end
 
 -- What to hand PlaySoundFile for a sound name: TwichUI's own by its file (found without LibSharedMedia,
 -- and whether or not the module below registered them), then LibSharedMedia's list. nil when it isn't there.
-function R:ResolveSound(name)
+function R:ResolveSound(name, level)
     local file = SOUNDS[name]
+    if level == "soft" and FEEDBACK[name] then file = FEEDBACK[name].soft end
     if file then return R:SoundPath(file) end
     local lib = LibStub and LibStub("LibSharedMedia-3.0", true)
     if lib and lib.Fetch then return lib:Fetch("sound", name, true) end
@@ -92,25 +111,29 @@ function R:ResolveSound(name)
 end
 
 -- { { name, label }, ... } for a sound dropdown: TwichUI's sounds, then every other LibSharedMedia sound.
--- current stays listed, marked, when it has gone.
-function R:SoundChoices(current)
+-- current stays listed, marked, when it has gone. The interaction-sound
+-- choices are not mixed into the gameplay-alert list.
+function R:SoundChoices(current, category)
     local list, seen = {}, {}
     local own = {}
-    for name in pairs(SOUNDS) do own[#own + 1] = name end
+    for name in pairs(SOUNDS) do
+        if (category == "ui") == (FEEDBACK[name] ~= nil) then own[#own + 1] = name end
+    end
     table.sort(own)
     for _, name in ipairs(own) do
         seen[name] = true
         list[#list + 1] = { name, name }
     end
+    if category == "ui" then table.insert(list, 1, { "None", "None" }); return list end
     local lib = LibStub and LibStub("LibSharedMedia-3.0", true)
     local names = lib and lib.List and lib:List("sound") or {}
     for _, name in ipairs(names) do
-        if name ~= "None" and not seen[name] then
+        if name ~= "None" and not seen[name] and not FEEDBACK[name] then
             seen[name] = true
             list[#list + 1] = { name, name }
         end
     end
-    if current and not seen[current] then list[#list + 1] = { current, current .. " (not available)" } end
+    if current and not seen[current] then list[#list + 1] = { current, FEEDBACK[current] and current or current .. " (not available)" } end
     return list
 end
 

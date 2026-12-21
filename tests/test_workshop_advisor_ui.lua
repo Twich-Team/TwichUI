@@ -144,6 +144,21 @@ Check(opened.entries[1].selected(),"current source marked")
 opened:Close(); Same(W.AdvisorData.Source(),"bags","dismissal preserves preference")
 Choose(p.source,"All known items"); Pump()
 Same(W.AdvisorData.Source(),"all","explicit source persisted")
+Same(p.source.text:GetText(),"All known items")
+Check(p.source:GetWidth()>=180,"the full source label has room beside its disclosure glyph")
+-- The competition tile keeps the two measures legible and distinct even
+-- when listing coverage is unknown in server-reference data.
+local decide=W.AdvisorData.Decide
+W.AdvisorData.Decide=function(item,full,row)
+  local result=decide(item,full,row)
+  if full then result.facts=result.facts or {}; result.facts.supply={items=1560} end
+  return result
+end
+W.Window.Render(); Pump()
+Same(p.detail.cards[5].value:GetText(),"1,560 items\nListings unknown")
+Check(p.detail.cards[5]:GetHeight()>=56,"two separate competition measures fit in their card")
+W.AdvisorData.Decide=decide
+W.Window.Render(); Pump()
 Same(opened.anchor[1],"TOPLEFT","menu is anchored below its trigger")
 Same(opened.anchor[3],"BOTTOMLEFT")
 c.TwichUIDB.workshop.view.advisorSource="invalid"

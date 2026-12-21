@@ -303,6 +303,11 @@ assert(ok == false and why == "no-such-step")
 ok, work = P.Migrate(frozen, P.STEPS, 0, 1)
 assert(ok and work.modules ~= frozen.modules and work.ui ~= frozen.ui, "the working copy has its own tables")
 assert(same(frozen, snap), "making the copy changed nothing")
+local untouched={accountRecord={explicit=false,nested={value=0}}}
+local keep=untouched.accountRecord
+P.Commit(untouched,P.DeepCopy(untouched))
+assert(untouched.accountRecord==keep and untouched.accountRecord.nested==keep.nested,
+  "committing a validated unchanged branch preserves existing references")
 
 -- ... and the same through a real load
 local failing = boot("Failing", { TwichUIDB = legacy() }, { before = function(c)

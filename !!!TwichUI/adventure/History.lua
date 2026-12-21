@@ -120,7 +120,7 @@ local function BuildDetails(host)
     local tabY = 203
     for i, data in ipairs(TABS) do
         local id = data[1]
-        H.tabs[id] = UI.Segment(d, data[2], (i - 1) * 108, tabY, 102, function() ChooseTab(id) end)
+        H.tabs[id] = UI.Tab(d, data[2], (i - 1) * 108, tabY, 102, function() ChooseTab(id) end)
         local pane = CreateFrame("Frame", nil, d); pane:SetPoint("TOPLEFT", 0, -239); pane:SetSize(w, 277)
         H.panes[id] = pane
     end

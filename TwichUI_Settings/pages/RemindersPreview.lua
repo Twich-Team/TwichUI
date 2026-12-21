@@ -7,18 +7,18 @@ local WIDTH, PAD, BOX_H = 318, 16, 360
 local PANEL_H, BOX_Y = 666, 66
 local f, hooks
 local enabled = true -- session preference; never written to the reminder or profile
-local function Wg() return R.SettingsWidgets end
+local function Wg() return R.SettingsMaterial.ReminderWidgets end
 local function D() return R.ReminderDisplay end
 
-function PV.RestoreAnchor() return R.SettingsMaterial.RestoreCompanionAnchor() end
-function PV.Place(frame, context) return R.SettingsMaterial.PlaceCompanion(frame, context) end
+function PV.RestoreAnchor() return R.SettingsMaterial.ReminderUI.RestoreCompanionAnchor() end
+function PV.Place(frame, context) return R.SettingsMaterial.ReminderUI.PlaceCompanion(frame, context) end
 
 local function Build()
-    local G, M = Wg(), R.SettingsMaterial
+    local G, M = Wg(), R.SettingsMaterial.ReminderUI
     f = CreateFrame("Frame", "TwichUIReminderPreview", UIParent)
     f:SetSize(WIDTH, PANEL_H); f:SetFrameStrata("HIGH"); f:SetToplevel(true); f:SetClampedToScreen(true)
     f:EnableMouse(true); f:Hide()
-    M.Companion(f)
+    M.Companion(f, true)
     M.HeaderBand(f, 60)
     f.connector = M.FrameConnector(f, 44)
     f.title = G.Text(f, "heading"); f.title:SetPoint("TOPLEFT", PAD, -16); f.title:SetWidth(WIDTH - 64)

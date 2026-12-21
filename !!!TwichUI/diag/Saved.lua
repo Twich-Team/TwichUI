@@ -58,6 +58,9 @@ local function Saved()
     end
 
     local status, reason = "ready", nil
+    if PF and PF.DiagnosticLines then
+        for _,line in ipairs(PF.DiagnosticLines(false)) do lines[#lines+1]=line end
+    end
     if r.main.outcome == "future" or r.chronicle.outcome == "future" then status, reason = "unavailable", "newer-saved-data"
     elseif r.main.outcome == "failed" then status, reason = "unavailable", "migration-failed"
     elseif r.lost > 0 then reason = "repaired" end

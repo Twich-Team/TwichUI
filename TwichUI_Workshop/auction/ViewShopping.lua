@@ -1,8 +1,26 @@
 -- AH-3 Shopping presentation over the existing shared planner, inventory and
 -- source decisions. No buys, inventory writes, queue edits or second engine.
 local R,W=TwichUI,TwichUI.Workshop
-local A,UI,P,S=W.AuctionUI,W.UI,W.AuctionShoppingData,W.Session
+local A,UI,P,S=W.AuctionUI,(W.AuctionUI.Style or W.UI),W.AuctionShoppingData,W.Session
 local page
+local function OpenWorkshop()
+    W.Window.Show();W.Window.SetMode("craft");A.Hide()
+end
+local function ButtonWidth(button,minimum)
+    return button.PreferredWidth and button:PreferredWidth(minimum) or math.max(minimum,math.ceil(button.text:GetStringWidth() or 0)+24)
+end
+local function Footer(d)
+    local x,y,available=7,10,math.max(180,d:GetWidth()-14)
+    for _,button in ipairs({d.vendor,d.browse,d.recipe,d.buy}) do
+        if button:IsShown() then
+            local width=ButtonWidth(button,button==d.buy and 180 or 80)
+            if x>7 and x+width>available+7 then x=7;y=y+36 end
+            button:SetWidth(width);button:ClearAllPoints();button:SetPoint("BOTTOMLEFT",d,"BOTTOMLEFT",x,y)
+            x=x+width+6
+        end
+    end
+    d.scroll:ClearAllPoints();d.scroll:SetPoint("TOPLEFT",6,-6);d.scroll:SetPoint("BOTTOMRIGHT",-24,y+38)
+end
 local SOURCE={auction="Auction House",vendor="Vendor",make="Craft",collect="Collect",none="No source"}
 local function Key(r) return r.key end
 local function Num(n) return n~=nil and tostring(n) or "Unknown" end
@@ -57,8 +75,7 @@ local function Purposes(d,v)
     local h=math.max(62,32+#items*36)
     d.used:SetHeight(h)
     d.adviceCard:ClearAllPoints();d.adviceCard:SetPoint("TOPLEFT",d.used,"BOTTOMLEFT",0,-8);d.adviceCard:SetPoint("TOPRIGHT",d.used,"BOTTOMRIGHT",0,-8)
-    d.market:ClearAllPoints();d.market:SetPoint("TOPLEFT",d.adviceCard,"BOTTOMLEFT",8,-14)
-    d.body:SetHeight(564+h+8+68+14+42)
+    d.body:SetHeight(564+h+8+68+14)
     A.BindSounds(d.used)
 end
 local function Detail(p)
@@ -68,18 +85,20 @@ local function Detail(p)
     d.data=selected
     d.buy:SetEnabled(A.Live() and selected~=nil and p.current and selected.row.kind=="buy" and W.Int(selected.row.qty,1,W.MAX_ID)~=nil)
     d.buy.text:SetText(A.Live() and "Quick buy needed…" or "Purchasing unavailable")
-    d.track:SetEnabled(selected~=nil)
-    d.market:SetEnabled(selected~=nil)
     d.browse:SetEnabled(selected~=nil and p.current)
     d.vendor:SetEnabled(selected~=nil and p.current and p.ctx.sellers and p.ctx.sellers[selected.row.item]~=nil)
     local recipe=selected and selected.row.make and selected.row.make.rec
     d.recipe:SetEnabled(p.current and recipe~=nil)
     d.recipeID=recipe and recipe.id
+    d:SetShown(selected~=nil)
+    d.vendor:SetShown(d.vendor:IsEnabled());d.recipe:SetShown(d.recipe:IsEnabled())
+    d.browse:SetShown(selected~=nil)
+    d.buy:SetShown(selected~=nil and A.Live() and selected.row.kind=="buy")
+    Footer(d)
     for _,b in pairs(d.choices) do b:SetEnabled(false);b:SetOn(false) end
     if not selected then
         local incomplete=P.Incomplete(p.plan,p.ctx)
-        d.track.text:SetText("Track")
-        d.pic.tex:SetTexture(UI.ICON_BLANK);d.name:SetText(incomplete and "Requirements unavailable" or "No missing materials")
+        A.DetailArt(d.pic,nil,"npc:reagent-pouch",not incomplete and "done" or nil);d.name:SetText(incomplete and "Requirements unavailable" or "No missing materials")
         UI.ItemQuality(d.name, nil)
         d.kind:SetText(incomplete and "Some recipe or bag data is missing." or "The shared Workshop queue is unchanged.")
         d.quantities:SetText(incomplete and "Unknown quantities are not counted as owned." or "Choose a material to inspect its quantities.")
@@ -88,7 +107,7 @@ local function Detail(p)
         d.chart:Set(nil,UI.Money);d.basis=nil;return
     end
     local r=selected.row
-    d.name:SetText(selected.info.name);d.pic.tex:SetTexture(selected.info.icon or UI.ICON_BLANK)
+    d.name:SetText(selected.info.name);A.DetailArt(d.pic,selected.info.icon,"npc:reagent-pouch")
     UI.ItemQuality(d.name, selected.info.quality)
     d.kind:SetText(selected.info.category or "Metadata unavailable")
     d.quantities:SetText("Required: "..Num(r.need).."    In bags: "..Num(r.have).."\n"..
@@ -113,23 +132,23 @@ local function Detail(p)
     local rec=W.AdvisorData.Decide(r.item,false)
     d.advice:SetText((rec.text or "Limited evidence")..(p.current and "" or "\nWait for the plan to finish."))
     d.advisorTip=table.concat(rec.reasons or {},"\n")
-    d.track.text:SetText(W.AdvisorData.Tracked()[r.item] and "Untrack" or "Track")
     Evidence(d,selected,p)
 end
 local function Row(parent)
     local r=CreateFrame("Button",nil,parent);UI.Hover(r)
-    r.pic=UI.ItemIcon(r,34);r.pic:SetPoint("LEFT",8,0)
-    r.name=A.Text(r,"",14,50,-8,-506)
+    r.pic=UI.ItemIcon(r,R.QuietForged and 36 or 34);r.pic:SetPoint("LEFT",8,0)
+    r.name=A.Text(r,"",14,50,-8,-518)
     r.sub=A.Text(r,"",11,50,-31,-12,UI.K.textDim)
     local function Cell(w,x)
         local t=UI.Text(r,12,UI.K.text);t:SetWidth(w);t:SetJustifyH("RIGHT");t:SetPoint("RIGHT",x,7);return t
     end
-    r.need=Cell(46,-454);r.have=Cell(46,-402);r.missing=Cell(46,-350)
-    r.source=Cell(82,-246);r.cost=Cell(110,-126)
-    r.buy=UI.Button(r,"Quick buy…",108,"secondary",function() QuickBuy(r.data) end,28)
-    r.buy:SetPoint("RIGHT",-8,0);A.BindSound(r.buy)
+    r.need=Cell(46,-460);r.have=Cell(46,-404);r.missing=Cell(56,-338)
+    r.source=Cell(104,-196);r.cost=Cell(96,-90)
+    r.buy=UI.Button(r,"Buy…",72,"secondary",function() QuickBuy(r.data) end,28)
+    r.buy:SetPoint("RIGHT",-8,0);A.BindSound(r.buy);r:Follow(r.buy)
+    UI.Tip(r.buy,"Review missing quantity","Checks the current total for this requirement before any purchase confirmation.")
     UI.CL.Font(r.source,11)
-    r.sourceIcon=r:CreateTexture(nil,"ARTWORK");r.sourceIcon:SetSize(18,18);r.sourceIcon:SetPoint("RIGHT",-332,7)
+    r.sourceIcon=r:CreateTexture(nil,"ARTWORK");r.sourceIcon:SetSize(18,18);r.sourceIcon:SetPoint("RIGHT",-306,7)
     r:SetScript("OnClick",function(self) if self.data then Select(self.data.key) end end)
     r.fill=function(self,v)
         self.data=v
@@ -168,6 +187,7 @@ local function BuildDetail(p)
     sources:SetPoint("TOPLEFT",4,-154);sources:SetPoint("TOPRIGHT",-4,-154)
     d.sourceText=A.Text(sources,"",11,12,-32);d.sourceText:SetHeight(28);d.sourceText:SetWordWrap(true)
     d.choices={}
+    local choiceX=12
     for i,k in ipairs({"vendor","auction","make"}) do
         local b=UI.Segment(sources,SOURCE[k],106,function()
             local v=d.data
@@ -177,7 +197,8 @@ local function BuildDetail(p)
                 S.PickSource(v.row.item,choice);A.Schedule()
             end
         end)
-        b:SetPoint("TOPLEFT",12+(i-1)*112,-64);d.choices[k]=b
+        local width=ButtonWidth(b,k=="auction" and 120 or 84)
+        b:SetWidth(width);b:SetPoint("TOPLEFT",choiceX,-64);choiceX=choiceX+width+6;d.choices[k]=b
     end
     local costs=A.Card(d.body,"Cost Summary",74)
     costs:SetPoint("TOPLEFT",4,-260);costs:SetPoint("TOPRIGHT",-4,-260)
@@ -194,8 +215,6 @@ local function BuildDetail(p)
     advice:SetPoint("TOPLEFT",4,-500);advice:SetPoint("TOPRIGHT",-4,-500)
     d.advice=A.Text(advice,"",11,12,-29);d.advice:SetWordWrap(true);d.advice:SetHeight(34)
     UI.TipFn(advice,"Advisor evidence",function() return d.advisorTip end)
-    d.market=A.HistoryButton(d.body,function() return d.data and d.data.row.item end,300)
-    d.market:SetPoint("TOPLEFT",12,-582)
     d.body:SetHeight(626)
     d.vendor=UI.Button(d,"Show vendor",91,"secondary",function()
         if d.data and p.current then S.ShowVendor(d.data.row.item) end
@@ -207,15 +226,14 @@ local function BuildDetail(p)
     d.recipe=UI.Button(d,"Open recipe",91,"secondary",function()
         if d.recipeID and p.current then S.OpenRecipe(d.recipeID) end
     end,28);d.recipe:SetPoint("LEFT",d.browse,"RIGHT",4,0)
-    d.track=A.TrackButton(d,function() return d.data and d.data.row.item end)
-    d.track:SetWidth(86);d.track:SetHeight(28);d.track:SetPoint("BOTTOMRIGHT",-7,10)
     -- Reuse the existing purchase-action area for an individually reviewed search.
-    d.buy=UI.Button(p,"Purchasing unavailable",186,"primary",function()
+    d.buy=UI.Button(d,"Purchasing unavailable",186,"primary",function()
         if not A.Live() then return end
         local v=d.data
         if v and p.current then QuickBuy(v) end
     end,30)
-    d.buy:SetPoint("BOTTOMRIGHT",d,"BOTTOMLEFT",-24,12);d.buy:SetEnabled(false)
+    d.buy:SetEnabled(false)
+    d:HookScript("OnSizeChanged",function() Footer(d) end)
 end
 
 local function Build(p)
@@ -236,9 +254,11 @@ local function Build(p)
     UI.Tip(p.refresh,"Refresh stock","Re-read the existing plan against current bag and remembered bank stock. No scan, purchase or inventory move.")
     local tableCard=A.Card(p,"Shopping requirements",200);p.tableCard=tableCard
     tableCard:SetPoint("TOPLEFT",0,-52);tableCard:SetPoint("BOTTOMRIGHT",-410,0);tableCard.heading:Hide()
-    A.Text(tableCard,"Item",13,14,-14,-500,UI.K.bronzeText)
-    for _,h in ipairs({{"Need",46,-478},{"Bags",46,-426},{"Missing",46,-374},{"Source",92,-274},{"Est. cost",118,-150},{"Purchase",112,-32}}) do
-        local t=UI.Head(tableCard,h[1],h[2],"RIGHT");t:SetPoint("TOPRIGHT",h[3],-14)
+    if UI.HeaderBand then UI.HeaderBand(tableCard,4,31) end
+    p.itemHead=A.Text(tableCard,"Item",13,14,-14,-542,UI.K.bronzeText)
+    p.columnHeads={}
+    for _,h in ipairs({{"Need",46,-484},{"Bags",46,-428},{"Missing",56,-362},{"Source",104,-220},{"Est. cost",96,-114},{"Purchase",72,-32}}) do
+        local t=UI.Head(tableCard,h[1],h[2],"RIGHT");t:SetPoint("TOPRIGHT",h[3],-14);p.columnHeads[#p.columnHeads+1]=t
     end
     p.list=UI.List(tableCard,58,Row,360,false)
     p.list.box:SetPoint("TOPLEFT",4,-36);p.list.box:SetPoint("BOTTOMRIGHT",-4,146)
@@ -248,13 +268,22 @@ local function Build(p)
     p.total:ClearAllPoints();p.total:SetPoint("BOTTOMLEFT",12,94);p.total:SetPoint("RIGHT",-12,0)
     p.scope=A.Text(tableCard,"",11,12,-1,-12,UI.K.textDim)
     p.scope:ClearAllPoints();p.scope:SetPoint("BOTTOMLEFT",12,50);p.scope:SetPoint("RIGHT",-12,0);p.scope:SetHeight(38);p.scope:SetWordWrap(true)
-    p.recipes=UI.Button(tableCard,"Workshop recipes",166,"secondary",function()
-        W.Window.Show();W.Window.SetMode("craft");A.Hide()
-    end,30);p.recipes:SetPoint("BOTTOMLEFT",12,12)
+    p.recipes=UI.Button(tableCard,"Workshop recipes",166,"secondary",OpenWorkshop,30);p.recipes:SetPoint("BOTTOMLEFT",12,12)
     p.guild=UI.Switch(tableCard,"Use guild bank",function() S.SetUseGuild(not S.UseGuild());A.Schedule() end)
     p.guild:SetPoint("BOTTOMRIGHT",-214,14)
     UI.Tip(p.guild,"Use guild bank stock","Uses the existing Workshop stock preference. Remembered shared stock may change; no inventory is moved.")
     BuildDetail(p)
+    local C,QF=R.DesignComponents,R.QuietForged
+    local function SharedEmpty(title,text,positive,actionLabel,action)
+        local state=C.EmptyState(QF.Context(p),p,{title=title,text=text,actionLabel=actionLabel,onAction=action,
+            draw=function(texture,size) if positive then UI.Status(texture,"done",size) else UI.Art(texture,"npc:reagent-pouch",size) end end})
+        state:Hide();return state
+    end
+    p.emptyPositive=SharedEmpty("No missing materials","Review or add recipes in Workshop.",true,"Open Workshop",OpenWorkshop)
+    p.emptyUnavailable=SharedEmpty("Requirements unavailable","Some recipe or stock data is missing. Open Workshop to refresh it.",false,"Open Workshop",OpenWorkshop)
+    p.emptyFiltered=SharedEmpty("No matching materials","Adjust your search or acquisition-source filters.",false,"Clear filters",function()
+        p.query,p.source,p.group="","all","item";p.search:SetText("");p.sourceDrop:Refresh();p.groupDrop:Refresh();p.resetView=true;A.Render()
+    end)
     p:SetScript("OnEvent",function(_,event)
         if event=="BAG_UPDATE_DELAYED" then W.Strategy.Bump() end
         if event=="MERCHANT_SHOW" or event=="MERCHANT_UPDATE" then S.ReadMerchant() end
@@ -277,12 +306,21 @@ local function Render(p)
     p.list.box:SetAlpha(current and 1 or 0.55)
     p.list:SetData(p.rows,p.state=="planning" and "Planning shared requirements…" or
         P.Incomplete(p.plan,p.ctx) and "Some requirements cannot be counted. Open their profession and refresh stock." or
-        #p.plan.rows==0 and "No missing materials. Open Workshop to review or add recipes." or "No requirements match these filters.")
+        #p.plan.rows==0 and "No missing materials. Open Workshop to review or add recipes." or "No requirements match these filters.",p.state=="planning" and "loading")
     p.total:SetText(P.Total(p.plan,UI.Money,p.ctx))
     local stockNote=S.StockNote(p.ctx.summary,p.ctx.stock)
     p.scope:SetText(W.Stock.Scope(p.ctx.stock)..(stockNote and ("\n"..stockNote) or "")..(A.Live() and "\nObserved costs are estimates. Quick buy reviews the current total for the missing quantity." or "\nObserved costs are estimates; purchasing is unavailable."))
     p.guild:SetOn(S.UseGuild())
-    Detail(p);p.list:Layout();A.Restore(p.list,view,Key)
+    Detail(p)
+    local noRows=#p.rows==0
+    local planning=p.state=="planning"
+    local incomplete=P.Incomplete(p.plan,p.ctx)
+    p.emptyPositive:SetShown(noRows and not planning and not incomplete and #p.plan.rows==0)
+    p.emptyUnavailable:SetShown(noRows and not planning and incomplete)
+    p.emptyFiltered:SetShown(noRows and not planning and not incomplete and #p.plan.rows>0)
+    p.tableCard:SetShown(not noRows or planning)
+    p.tableCard:ClearAllPoints();p.tableCard:SetPoint("TOPLEFT",0,-52);p.tableCard:SetPoint("BOTTOMRIGHT",p.detail:IsShown() and -410 or 0,0)
+    p.list:Layout();A.Restore(p.list,view,Key)
 end
 local function Release(p)
     p.viewport=A.Capture(p.list,Key)
@@ -292,6 +330,7 @@ local function Release(p)
     p.list:SetData({})
     for _,r in ipairs(p.list.rows) do r.data=nil end
     p.detail.data,p.detail.basis,p.detail.advisorTip=nil,nil,nil
+    p.detail:Hide();p.emptyPositive:Hide();p.emptyUnavailable:Hide();p.emptyFiltered:Hide()
     -- Cancel the shared pending slot only when no other presentation uses it.
     if not W.Window.IsShown() and not (W.Compact and W.Compact.IsShown()) then
         W.Strategy.Drop("queue");W.Strategy.Drop("suggest")

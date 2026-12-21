@@ -55,19 +55,26 @@ do
     Same(#menu.list.data,1,"only the new-list action with no lists");menu:Choose({new=true});Check(menu.creating)
     menu.name:SetText("Priest Reagents");menu.name:GetScript("OnEnterPressed")(menu.name)
     local pr=L.Lists()[1];Same(pr.name,"Priest Reagents");Check(L.Has(pr.id,"10:0"),"created and added in one step")
-    Check(row.mark.saved,"bookmark is filled once saved");Same(#p.rows,before);Check(p.liveSnapshot==snap,"search and results are untouched")
+    Check(row.mark.saved,"bookmark is filled once saved");Same(#row.mark.listNames,1);Same(row.mark.listNames[1],"Priest Reagents");Same(#p.rows,before);Check(p.liveSnapshot==snap,"search and results are untouched")
     Check(not menu:IsShown(),"choosing a list closes the menu")
     local function Choose(n) row.mark:GetScript("OnClick")(row.mark);Check(menu:IsShown());menu:Choose(menu.list.data[n or 1]);Check(not menu:IsShown(),"menu closes after a choice") end
     Choose();Check(not L.Has(pr.id,"10:0"));Check(not row.mark.saved);Choose();Check(L.Has(pr.id,"10:0"))
     -- The packaged art is chosen from the saved state; removing the last membership restores the unsaved art, and a
     -- recycled row never carries one item's state to another.
-    Check(tostring(row.mark.art):find("list-bookmark-saved",1,true),"saved art when in a list")
-    Choose();Check(tostring(row.mark.art):find("list-bookmark-unsaved",1,true),"unsaved art after removing the last membership")
+    Check(tostring(row.mark.art):find("list_marker_filled_",1,true),"saved art when in a list")
+    Choose();Check(tostring(row.mark.art):find("list_marker_outline_",1,true),"unsaved art after removing the last membership")
     Choose()
     for _,rw in ipairs(p.list.rows) do if rw:IsShown() and rw.data then
         Same(rw.mark.saved,rw.data.item==10,"only the saved item shows saved art (item "..rw.data.item..")")
     end end
-    local other=row.data;row:fill(p.rows[1].item==10 and p.rows[2] or p.rows[1]);Check(not row.mark.saved,"recycled row shows another item's own state");row:fill(other);Check(row.mark.saved)
+    local other=row.data
+    local replacement=p.rows[1].item==10 and p.rows[2] or p.rows[1]
+    A.OpenSaveMenu(row.mark,other.item,0)
+    row:fill(replacement)
+    Check(not menu:IsShown(),"recycling dismisses a chooser belonging to the prior row")
+    Check(not row.mark.saved,"recycled row shows another item's own state")
+    Same(#row.mark.listNames,0,"new identity never inherits stale membership names")
+    row:fill(other);Check(row.mark.saved);Same(row.mark.listNames[1],"Priest Reagents")
     Same(row.mark:GetWidth()>26 and row.mark:GetHeight()>26,true,"hit area is larger than the art")
     -- Placement and visibility: right after the label inside the Item column; saved is always visible, the outline only
     -- while the row is hot or the menu is open, and the slot never changes size.
@@ -75,18 +82,18 @@ do
     Check(row.mark.visible,"saved bookmark always visible");Check(not fresh.mark.visible,"unsaved outline hidden at rest")
     fresh:SetHot(true);Check(fresh.mark.visible,"outline shows on row hover");fresh:SetHot(false);Check(not fresh.mark.visible)
     local w0,h0=fresh.mark:GetWidth(),fresh.mark:GetHeight();fresh:SetHot(true);Same(fresh.mark:GetWidth(),w0,"no size change on hover");fresh:SetHot(false)
-    -- Direct hover animates only the art (target 112%); the hit area never changes; rapid enter/leave is safe; a recycled
-    -- or hidden row starts at rest.
+    -- Hover uses the shared art feedback at a fixed size; rapid enter/leave is safe,
+    -- and a recycled or hidden row starts at rest.
     local mk=fresh.mark;mk:GetScript("OnEnter")(mk);Same(mk.motion,1);Check(mk.visible)
     mk:GetScript("OnLeave")(mk);Same(mk.motion,0);mk:GetScript("OnEnter")(mk);mk:GetScript("OnLeave")(mk);mk:GetScript("OnEnter")(mk);Same(mk.motion,1)
-    Same(mk:GetWidth(),w0,"hit area stays put while the art scales")
+    Same(mk:GetWidth(),w0,"hit area stays put while the artwork tint changes")
     local item=fresh.data;fresh:fill(row.data);Same(mk.motion,0,"recycling to another item resets the animation");Check(mk.saved==true)
     mk:GetScript("OnEnter")(mk);mk:GetScript("OnHide")(mk);Same(mk.motion,0,"hiding resets it");fresh:fill(item);Check(not mk.saved);mk:GetScript("OnLeave")(mk)
-    -- The row you worked on keeps its highlight after the menu closes, even with the pointer over a neighbour.
+    -- Closing a chooser returns to the actual pointer; no artificial held-row polling.
     c.GetCursorPosition=function() return 10,10 end
     row:SetHot(false);Choose();Choose()   -- off then on again: membership ends as it began
-    Check(row.hovered,"row keeps the highlight after the menu closes")
-    fresh:SetHot(true);Check(not fresh.hovered,"a neighbour under the pointer does not take it");c.GetCursorPosition=function() return 40,40 end
+    Check(not row.hovered,"a row outside the actual pointer clears after chooser close")
+    fresh:SetHot(true);Check(fresh.hovered,"a neighbouring row can receive normal pointer feedback");c.GetCursorPosition=function() return 40,40 end
     A.Browse.Release();fresh:SetHot(false);row:SetHot(false)
     A.OpenSaveMenu(fresh.mark,fresh.data.item,0,function() end);Check(fresh.mark.visible,"outline stays while its menu is open")
     A.CloseSaveMenu();A.OpenSaveMenu(fresh.mark,fresh.data.item,0,function() end,"Any Carving Knife")
@@ -256,5 +263,79 @@ do
     local c2,W2=Setup(c.TwichUIDB.workshop.view.ahLists);local L2=W2.AuctionLists
     local chunk=assert(loadfile(ROOT.."artwork/Catalog.lua"));setfenv(chunk,c2);chunk()
     Same(L2.Icon(L2.Get(a)).id,"art-herbs");Same(L2.Icon(L2.Get(b)).id,6948)
+end
+-- Both list options entry points share the context interaction and operate on the invoking list.
+do
+    local c,W,s,Press=Setup();local A,L=W.AuctionUI,W.AuctionLists
+    local a,b=L.Create("Supplies"),L.Create("Crafting")
+    L.Toggle(a,10,0)
+    A.Go("lists");A.Render();local p=A.Page("lists")
+    Same(p.selected,a)
+    for _,button in ipairs({p.options,p.addItems,p.refresh}) do
+        Check(button:GetWidth()>=button:PreferredWidth(),"control fits its full label")
+    end
+    -- A native fractional-scale anchor reports widths just below their requested value.
+    for _,button in ipairs({p.options,p.addItems,p.refresh}) do
+        local width=button.GetWidth
+        button.GetWidth=function(self) return width(self)-.00005 end
+        button.GetEffectiveScale=function() return .64 end
+    end
+    A.Render()
+    for _,button in ipairs({p.options,p.addItems,p.refresh}) do
+        Check(button:GetWidth()>=button:PreferredWidth(),"measured minimum survives native fractional-scale rounding")
+    end
+    local other=p.pick.rows[2]
+    Same(other.data.id,b)
+    Press.Must(p.options)
+    local header=p.options.listOptionsMenu
+    Check(header:IsMenuOpen());Same(header:ReviewRow(1).entry.label,"Change icon…")
+    other:GetScript("OnClick")(other,"RightButton")
+    local menu=other.listOptionsMenu
+    Check(menu:IsMenuOpen() and not header:IsMenuOpen(),"sidebar opens the shared menu at its own anchor")
+    Same(p.selected,a,"right click preserves current list")
+    other:fill(L.Get(a));Check(not menu:IsMenuOpen(),"recycling dismisses the prior list menu")
+    other:fill(L.Get(b));other:GetScript("OnClick")(other,"RightButton")
+    Check(menu:IsMenuOpen(),"the recycled row opens actions for its current list")
+    for i=1,3 do Same(menu:ReviewRow(i).entry.label,header:ReviewRow(i).entry.label) end
+    Check(menu:ReviewRow(3).entry.destructive,"destructive action uses shared styling")
+    local iconTarget
+    A.Lists.ChooseIcon=function(id) iconTarget=id end
+    menu:ReviewChoose(1);Same(iconTarget,b,"change icon targets unselected list")
+    other:GetScript("OnClick")(other,"RightButton");menu:ReviewChoose(2)
+    Same(p.nameBox:GetText(),"Crafting");p.nameBox:SetText("Crafted goods")
+    p.nameBox:GetScript("OnEnterPressed")(p.nameBox)
+    Same(L.Get(b).name,"Crafted goods");Same(L.Get(a).name,"Supplies");Same(p.selected,a)
+    other:GetScript("OnClick")(other,"RightButton");menu:ReviewChoose(3)
+    Check(L.Get(b) and menu:IsMenuOpen(),"delete requires confirmation")
+    Same(menu:ReviewRow(1).entry.label,'Yes, delete "Crafted goods"')
+    menu:ReviewChoose(2);Check(L.Get(b) and not menu:IsMenuOpen(),"Keep it cancels")
+    other:GetScript("OnClick")(other,"RightButton");menu:ReviewChoose(3);menu:ReviewChoose(1)
+    Check(not L.Get(b) and L.Get(a),"confirmation deletes only the invoking list");Same(p.selected,a)
+    Press.Must(p.options);header:ReviewChoose(3);header:ReviewChoose(2)
+    Check(L.Get(a) and not header:IsMenuOpen(),"Options retains the same confirmation")
+end
+-- The native-review chooser uses real geometry with explicitly synthetic
+-- choices and cannot call the saved-list mutation paths.
+do
+    local c,W,s=Setup();local A,L=W.AuctionUI,W.AuctionLists
+    c.TwichUI.TestLab={}
+    local original=L.Create("Keep this list")
+    assert(L.Toggle(original,10,0))
+    local marker=A.Bookmark(A.Frame(),function() error("fixture must not invoke live callback") end)
+    Check(not A.OpenReviewSaveMenu(marker,{names={"Fixture"}}),"review chooser refused in real auctioneer context")
+    A.Hide();A.Show()
+    marker:Show();marker.reviewOnly=true
+    marker:SetSaved(true,"review:marker",{"Synthetic Supplies"})
+    Check(A.OpenReviewSaveMenu(marker,{names={"Synthetic Supplies","Crafting"},members={true,false}}))
+    local menu=A.SaveMenu();Check(menu:IsShown());Same(menu.list.data[1].list.name,"Synthetic Supplies")
+    Check(menu.list.data[1].member and not menu.list.data[2].member)
+    Check(not menu:Choose(menu.list.data[2]),"review choice never toggles membership")
+    Check(not menu:Choose(menu.list.data[3]),"review fixture never creates a list")
+    Check(not menu:Apply(original),"review apply cannot write saved data")
+    menu.name:SetText("Do not create");menu.name:GetScript("OnEnterPressed")(menu.name)
+    Same(#L.Lists(),1,"fixture did not read or create real list choices")
+    Check(L.Has(original,"10:0"),"real membership untouched")
+    A.CloseSaveMenu();Check(not menu:IsShown());Check(menu.reviewRows==nil)
+    A.Hide()
 end
 print("PASSED: Auction Lists "..count.." checks (synthetic only)")

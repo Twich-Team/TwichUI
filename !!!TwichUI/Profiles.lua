@@ -37,6 +37,13 @@ PF.ACCOUNT = {
         showAdvanced = true,      -- removed (Persist.lua deletes it on load): kept out of profiles so an old copy never travels in one
         easyFishingClient = true, -- removed with Easy Fishing (Persist.lua deletes it on load): kept out of profiles for the same reason
         reduceSettingsMotion = true, -- how the settings window itself moves: no fades
+        uiFeedbackEnabled = true, -- interface audio is an account accessibility/preference choice
+        uiFeedbackVolume = true,
+        uiFeedbackSelect = true,
+        uiFeedbackWindow = true,
+        uiFeedbackConfirm = true,
+        uiFeedbackCancel = true,
+        uiFeedbackWarning = true,
         settingsWindow = true,    -- where the settings window sits
         restedxpSkinState = true, -- the RestedXP theme to go back to: a record of RestedXP's setting, not a choice
         mageSell = true,          -- the never-sell list: a protection, which no profile change may lift
@@ -72,6 +79,8 @@ local available, why = false, "loading"   -- why: "loading", "future", "failed",
 local me                                  -- "Name - Realm", once known
 local missing                             -- the name of a chosen profile that was gone at login, to tell once
 local generation = 0                      -- bumped by every profile change (for callbacks that must not run stale)
+local identityReason, selectionHold, recoveryPlan, recoverySerial = nil, nil, nil, 0
+local importToken
 
 local function Store()
     local db = TwichUIDB
@@ -83,43 +92,76 @@ local function Store()
 end
 
 -- Whether a usable profile has this exact name.
+local function SupportedProfile(data)
+    if type(data)~="table" then return false end
+    for key in pairs(data) do
+        if key~="modules" and key~="ui" and key~="gear" then return false end
+    end
+    for _,group in ipairs(GROUPS) do
+        if data[group]~=nil and type(data[group])~="table" then return false end
+    end
+    return true
+end
 local function Exists(name)
     local _, state, profiles = Store()
     if not state or type(name) ~= "string" then return false end
     if name == state.live then return true end
-    return type(profiles[name]) == "table" and P.ProfileName(name) == name
+    return SupportedProfile(profiles[name]) and P.ProfileName(name) == name
 end
 
 -- Whether a profile has this name, in any case ("raid" and "Raid" are the same name). except: a name to
 -- leave out (the profile being renamed).
 local function Taken(name, except)
     local lower = name:lower()
-    for _, other in ipairs(PF.List()) do
-        if other ~= except and other:lower() == lower then return true end
+    local _,state,profiles=Store()
+    if not state then return true end
+    if state.live~=except and state.live:lower()==lower then return true end
+    -- Unreadable and unsupported entries are evidence, not free names.
+    for other in pairs(profiles) do
+        if type(other)=="string" and other~=except and other:lower()==lower then return true end
     end
     return false
 end
+PF.NameTaken=Taken
 
-local function CharacterKey()
-    local name = UnitName and UnitName("player")
-    local realm = GetRealmName and GetRealmName()
-    if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT then return nil end
-    if type(realm) ~= "string" or realm == "" then
-        -- The game didn't say the realm this session. This character's saved choice is kept under "Name - Realm": use that very key,
-        -- so its profile (and every setting in it) is found. Several realms with this name: the one on the profile in use, else the first.
-        local _, state, _, keys = Store()
-        if keys then
-            local prefix, found = name .. " - ", {}
-            for k in pairs(keys) do
-                if type(k) == "string" and k:sub(1, #prefix) == prefix then found[#found + 1] = k end
-            end
-            table.sort(found)
-            for _, k in ipairs(found) do if state and keys[k] == state.live then return k end end
-            if found[1] then return found[1] end
-        end
-        return name   -- no realms at all and nothing saved: the name alone
+local function IdentityText(value)
+    return not (issecretvalue and issecretvalue(value)) and type(value)=="string" and value~=""
+        and #value<=160 and not value:find("[%c|]") and value~=UNKNOWNOBJECT
+end
+local function Identity()
+    local name=UnitName and UnitName("player")
+    local realm=GetRealmName and GetRealmName()
+    if not IdentityText(realm) and UnitFullName then
+        local ok,fullName,fullRealm=pcall(UnitFullName,"player")
+        if ok then name=IdentityText(name) and name or fullName;realm=fullRealm end
     end
-    return name .. " - " .. realm
+    local guid=UnitGUID and UnitGUID("player")
+    return IdentityText(name) and name or nil,IdentityText(realm) and realm or nil,
+        IdentityText(guid) and guid or nil
+end
+local function CharacterKey()
+    local name,realm,guid=Identity()
+    if not name then identityReason="no-character";return nil end
+    local V=R.ProfileRecovery
+    local binding=guid and V and V.Binding(guid)
+    local _,state,_,keys=Store()
+    if realm then
+        local key=name.." - "..realm
+        if guid and V and V.CanBind and state then
+            local ok,code=V.CanBind(guid,key,keys[key] or state.newCharacters)
+            if not ok and code=="conflict" then identityReason="identity-conflict";return nil end
+        end
+        if binding and binding.key~=key and keys and keys[key] and keys[key]~=binding.profile then
+            identityReason="identity-conflict";return nil
+        end
+        identityReason=nil;return key
+    end
+    if binding and Exists(binding.profile) and keys and keys[binding.key]==binding.profile then
+        identityReason=nil;return binding.key
+    end
+    -- Names, the globally live profile and alphabetic order do not establish
+    -- cross-realm identity. Preserve every old association until resolved.
+    identityReason="identity";return nil
 end
 
 ---------------------------------------------------------------------------
@@ -143,7 +185,7 @@ function PF.List()
     if not state then return {} end
     local list = { state.live }
     for name, data in pairs(profiles) do
-        if type(data) == "table" and P.ProfileName(name) == name and name ~= state.live then list[#list + 1] = name end
+        if SupportedProfile(data) and P.ProfileName(name) == name and name ~= state.live then list[#list + 1] = name end
     end
     table.sort(list, function(a, b)
         local la, lb = a:lower(), b:lower()
@@ -161,7 +203,7 @@ function PF.UsedBy(name, othersOnly)
     local list = {}
     if not keys then return list end
     for char, chosen in pairs(keys) do
-        if chosen == name and not (othersOnly and char == me) then list[#list + 1] = char end
+        if type(char)=="string" and chosen == name and not (othersOnly and char == me) then list[#list + 1] = char end
     end
     table.sort(list)
     return list
@@ -240,6 +282,48 @@ local function Commit(incoming)
     end
 end
 
+local function RecoveryData(data)
+    local out={};for key,value in pairs(data) do out[key]=value end
+    -- Older partial profile records omit empty groups. Add only those missing
+    -- containers; retain every existing field and let recovery reject unsafe data.
+    for _,group in ipairs(GROUPS) do if out[group]==nil then out[group]={} end end
+    return out
+end
+local function Protect(kind, name, data)
+    local V=R.ProfileRecovery
+    if not V then return false,"recovery-unavailable" end
+    local _,state=Store()
+    return V.Capture(kind,name or (state and state.live),RecoveryData(data or Extract()),
+        {key=me,previous=state and state.live})
+end
+
+local function BindCurrent()
+    local _,_,guid=Identity()
+    if guid and me and R.ProfileRecovery then
+        R.ProfileRecovery.Bind(guid,me,PF.Current())
+    end
+end
+
+local function HoldSelection()
+    if selectionHold then return end
+    selectionHold=Extract()
+    Protect("identity-pending",nil,selectionHold)
+end
+local function ReleaseSelection()
+    if not selectionHold then return false end
+    Commit(selectionHold);selectionHold=nil;return true
+end
+PF.BeforeSave=ReleaseSelection
+
+local function Equal(a,b,seen)
+    if type(a)~=type(b) then return false end
+    if type(a)~="table" then return a==b end
+    seen=seen or {};if seen[a]==b then return true end;seen[a]=b
+    for k,v in pairs(a) do if not Equal(v,b[k],seen) then return false end end
+    for k in pairs(b) do if a[k]==nil then return false end end
+    return true
+end
+
 -- This character moves to another stored profile: the one in use is stored, the other one is put in place.
 local function Swap(target)
     local _, state, profiles, keys = Store()
@@ -311,6 +395,9 @@ local function Finish(kind)
     local failed = Apply()
     local info = { failed = failed, reload = R.Switches.ReloadPending() }
     if #failed > 0 and R.Life then R.Life.Note("profile-apply-failed") end
+    if R.ProfileRecovery then R.ProfileRecovery.Record(kind,{profile=PF.Current(),key=me,
+        code=#failed>0 and "apply-failed" or "applied"}) end
+    BindCurrent()
     Changed(kind)
     return true, kind, info
 end
@@ -326,11 +413,42 @@ end
 ---------------------------------------------------------------------------
 -- Operations. Each returns true, what was done, { failed, reload }, or false and a reason code (PF.Explain).
 ---------------------------------------------------------------------------
-local function Guard(changesOptions)
+local function Guard(changesOptions,allowImport)
     if not available then return false, why end
+    local _,state,profiles=Store()
+    if not state or profiles[state.live]~=nil then return false,"damaged" end
+    if importToken and not allowImport then return false,"busy" end
     if changesOptions and InCombatLockdown and InCombatLockdown() then return false, "combat" end
     return true
 end
+
+-- An import may briefly duplicate the current profile. The importing service
+-- owns its exact settings rollback; this token owns only profile bookkeeping.
+function PF.BeginImport()
+    local ok,code=Guard(true);if not ok then return nil,code end
+    if importToken then return nil,"busy" end
+    local saved,reason=Protect("import");if not saved then return nil,reason end
+    local _,state,profiles,keys=Store()
+    local refs={};for k,v in pairs(profiles) do refs[k]=v end
+    importToken={state=P.DeepCopy(state),profiles=refs,keys=P.DeepCopy(keys),me=me,generation=generation}
+    return importToken
+end
+function PF.RollbackImport(token,restoreConfig)
+    if token~=importToken or me~=token.me or generation<token.generation or generation>token.generation+1 then
+        return false,"stale-import"
+    end
+    local _,state,profiles,keys=Store();if not state then return false,"damaged" end
+    if generation==token.generation+1 and (state.live~=token.duplicate or keys[me]~=state.live or profiles[token.state.live]==nil) then return false,"stale-import" end
+    if restoreConfig then local ok,err=pcall(restoreConfig);if not ok then return false,"rollback-failed" end end
+    for k in pairs(state) do state[k]=nil end;for k,v in pairs(token.state) do state[k]=v end
+    for k in pairs(profiles) do profiles[k]=nil end;for k,v in pairs(token.profiles) do profiles[k]=v end
+    for k in pairs(keys) do keys[k]=nil end;for k,v in pairs(token.keys) do keys[k]=v end
+    if token.duplicate then generation=generation+1 end
+    BindCurrent()
+    Changed("import-rollback")
+    return true
+end
+function PF.EndImport(token) if token==importToken then importToken=nil end end
 
 -- A name for a new or renamed profile: trimmed, checked, and not one already in use (in any case).
 local function NewName(raw, except)
@@ -346,6 +464,7 @@ function PF.Switch(name)
     if not ok then return false, code end
     if not Exists(name) then return false, "not-found" end
     if name == PF.Current() then return false, "same" end
+    local saved,reason=Protect("switch");if not saved then return false,reason end
     Swap(name)
     return Finish("switch")
 end
@@ -356,6 +475,7 @@ function PF.Create(raw)
     if not ok then return false, code end
     local name, reason = NewName(raw)
     if not name then return false, reason end
+    local saved,code=Protect("create");if not saved then return false,code end
     local _, state, profiles, keys = Store()
     local outgoing = Extract()
     local incoming = Prepare(nil)
@@ -369,15 +489,19 @@ end
 -- A new, independent copy of the profile in use; this character uses it. No option changes, so nothing is
 -- applied: the one being left is stored as a copy and the live tables keep their values under the new name.
 function PF.Duplicate(raw)
-    local ok, code = Guard(true)
+    local ok, code = Guard(true,true)
     if not ok then return false, code end
     local name, reason = NewName(raw)
     if not name then return false, reason end
+    if importToken and importToken.duplicate then return false,"busy" end
+    if not importToken then local saved,code=Protect("duplicate");if not saved then return false,code end end
     local _, state, profiles, keys = Store()
     profiles[state.live] = Extract()
     state.live = name
     keys[me] = name
+    if importToken then importToken.duplicate=name end
     generation = generation + 1
+    BindCurrent()
     Changed("duplicate")
     return true, "duplicate", { failed = {}, reload = false }
 end
@@ -388,6 +512,7 @@ function PF.CopyFrom(source)
     if not ok then return false, code end
     if not Exists(source) then return false, "not-found" end
     if source == PF.Current() then return false, "same" end
+    local saved,reason=Protect("copy");if not saved then return false,reason end
     local _, _, profiles = Store()
     Commit(Prepare(profiles[source]))
     return Finish("copy")
@@ -397,6 +522,7 @@ end
 function PF.Reset()
     local ok, code = Guard(true)
     if not ok then return false, code end
+    local saved,reason=Protect("reset");if not saved then return false,reason end
     Commit(Prepare(nil))
     return Finish("reset")
 end
@@ -411,6 +537,8 @@ function PF.Rename(old, raw)
     if not name then return false, reason end
     if name == old then return false, "unchanged" end
     local _, state, profiles, keys = Store()
+    local saved,code=Protect("rename",old,old==state.live and Extract() or profiles[old])
+    if not saved then return false,code end
     if old == state.live then
         state.live = name
     else
@@ -421,6 +549,7 @@ function PF.Rename(old, raw)
     for char, chosen in pairs(keys) do
         if chosen == old then keys[char] = name end
     end
+    if R.ProfileRecovery then R.ProfileRecovery.RenameHints(old,name) end
     Changed("rename")
     return true, "rename", { name = name }
 end
@@ -436,6 +565,7 @@ function PF.Delete(name)
     if name == state.newCharacters then return false, "new-characters" end
     local users = PF.UsedBy(name)
     if #users > 0 then return false, "in-use", users end
+    local saved,code=Protect("delete",name,profiles[name]);if not saved then return false,code end
     profiles[name] = nil
     Changed("delete")
     return true, "delete"
@@ -448,9 +578,17 @@ end
 function PF.Forget(char)
     local ok, code = Guard(false)
     if not ok then return false, code end
-    local _, _, _, keys = Store()
+    local _, state, profiles, keys = Store()
     if type(char) ~= "string" or keys[char] == nil then return false, "not-found" end
     if char == me then return false, "this-character" end
+    local V=R.ProfileRecovery
+    if not V then return false,"recovery-unavailable" end
+    local chosen=keys[char]
+    local payload=chosen==state.live and Extract() or (Exists(chosen) and profiles[chosen] or Extract())
+    local saved,reason=V.Capture("forget",Exists(chosen) and chosen or state.live,RecoveryData(payload),
+        {key=char,previous=type(chosen)=="string" and chosen or "unreadable"})
+    if not saved then return false,reason end
+    local retired,code=V.ForgetHints(char);if not retired then return false,code end
     keys[char] = nil
     Changed("forget")
     return true, "forget"
@@ -460,6 +598,13 @@ end
 -- Words for the codes above, for chat and the options page.
 ---------------------------------------------------------------------------
 local EXPLAIN = {
+    identity = "The client has not supplied a reliable character identity. Existing assignments are preserved. Use /tui profile diagnose.",
+    ["identity-conflict"] = "Character identities conflict. Existing assignments are preserved; inspect diagnostics before recovery.",
+    ["missing-profile"] = "The assigned profile is missing. Its assignment was preserved; inspect recovery copies before choosing another.",
+    ["assignment-missing"] = "An older character assignment exists. Inspect /tui profile diagnose names before recovery.",
+    ["recovery-unavailable"] = "Recovery is unavailable; profile changes are blocked to preserve settings.",
+    ["stale-recovery"] = "The recovery preview changed. Create a fresh preview before confirming.",
+    limit = "The recovery copy would exceed its safety budget. No profile was changed.",
     combat = "Profile changes are unavailable during combat.",
     loading = "Profiles aren't ready yet. Try again in a moment.",
     future = "Profiles aren't available this session: your saved settings were made by a newer TwichUI.",
@@ -495,14 +640,28 @@ end
 ---------------------------------------------------------------------------
 -- The profile this character should use: its own choice, or (none yet, or gone) the one for new characters.
 local function Choice()
-    local _, state, _, keys = Store()
+    local _, state, profiles, keys = Store()
+    if profiles[state.live]~=nil then return nil,"damaged" end
     local chosen = keys[me]
     if chosen ~= nil and not Exists(chosen) then
+        if missing~=chosen then P.Repair("profile-selection-missing") end
         missing = chosen
-        chosen = nil
-        P.Repair("profile-selection-missing")
+        return nil,"missing-profile"
     end
-    return chosen or state.newCharacters
+    if chosen then return chosen end
+    local name,_,guid=Identity()
+    local binding=guid and R.ProfileRecovery and R.ProfileRecovery.Binding(guid)
+    if binding then
+        if Exists(binding.profile) and keys[binding.key]==binding.profile then return binding.profile end
+        return nil,"assignment-missing"
+    end
+    for key in pairs(keys) do
+        if type(key)=="string" and name and key~=me and (key==name or key:sub(1,#name+3)==name.." - ") then
+            return nil,"assignment-missing"
+        end
+    end
+    if not Exists(state.newCharacters) then return nil,"missing-profile" end
+    return state.newCharacters
 end
 
 local SelectLate
@@ -515,34 +674,29 @@ end
 -- Known only after login (the game didn't say who this is at load): switched like any change, out of combat.
 -- Until then the session runs on the profile in use, and profile actions wait ("loading").
 function SelectLate()
-    local target = Choice()
+    local target,reason = Choice()
+    if not target then available,why=false,reason;HoldSelection();return end
     local _, state, _, keys = Store()
-    keys[me] = target
-    if target == state.live then
-        available, why = true, nil
-        Changed("select")
-        return
-    end
     if InCombatLockdown and InCombatLockdown() then
         R:On("PLAYER_REGEN_ENABLED", AfterCombat)   -- one registration, however often this runs
         return
     end
-    Swap(target)
+    local held=ReleaseSelection()
+    local switched=target~=state.live
+    if switched then
+        local ok,code=Protect("login-select");if not ok then available,why=false,code;HoldSelection();return end
+        Swap(target)
+    else keys[me]=target end
     available, why = true, nil
-    Finish("select")
+    BindCurrent()
+    if held or switched then Finish("select") else Changed("select") end
 end
 
 local function OnLogin()
-    if available or me then return end
+    if available then return end
     me = CharacterKey()
     if not me then
-        why = "no-character"
-        -- the name and realm are certainly known once the world has loaded: one more try there
-        R:On("PLAYER_ENTERING_WORLD", function()
-            if available or me then return end
-            me = CharacterKey()
-            if me then SelectLate() end
-        end)
+        why=identityReason or "identity";HoldSelection()
         return
     end
     SelectLate()
@@ -555,20 +709,30 @@ function PF.Load()
     if outcome == "future" or outcome == "failed" then why = outcome return end
     if outcome ~= "fresh" and outcome ~= "current" and outcome ~= "migrated" then why = "damaged" return end
     if not Store() then why = "damaged" return end
+    R:On("PLAYER_LOGIN",OnLogin)
+    R:On("PLAYER_ENTERING_WORLD",OnLogin)
     me = CharacterKey()
     if not me then
-        R:On("PLAYER_LOGIN", OnLogin)
+        why=identityReason or "identity";HoldSelection()
         return
     end
-    local target = Choice()
+    local target,reason = Choice()
+    if not target then why=reason;HoldSelection();return end
     local _, state, _, keys = Store()
-    keys[me] = target
-    if target ~= state.live then Swap(target) end
+    if target ~= state.live then
+        local ok,code=Protect("login-select");if not ok then why=code;HoldSelection();return end
+        Swap(target)
+    else keys[me]=target end
     available, why = true, nil
+    BindCurrent()
 end
 
 -- Says once, at login, when this character's profile was gone and it now uses another.
 R:On("PLAYER_LOGIN", function()
+    if not available then
+        R.Print("profile identity/assignment needs attention (%s). Existing profiles are preserved; profile edits are locked. Use /tui profile diagnose.",why or "loading")
+        return
+    end
     if not missing then return end
     local now = PF.Current()
     if now then
@@ -579,3 +743,179 @@ end)
 
 -- For callbacks that must notice a profile change since they were scheduled.
 function PF.Generation() return generation end
+
+-- Preview holds only a session token. Confirmation reassociates the verified
+-- character with an existing profile; no existing profile is overwritten.
+function PF.PreviewRecovery(name,explicitKey)
+    if InCombatLockdown and InCombatLockdown() then return false,"combat" end
+    local db,state,profiles,keys=Store()
+    local outcome=P.Report().main.outcome
+    if not db or (outcome~="current" and outcome~="migrated" and outcome~="fresh") then return false,"damaged" end
+    if profiles[state.live]~=nil then return false,"damaged" end
+    if not Exists(name) then return false,"not-found" end
+    local player,realm,guid=Identity()
+    if not player or not guid then return false,"identity" end
+    local key=realm and (player.." - "..realm) or explicitKey
+    if not IdentityText(key) or (realm and explicitKey and explicitKey~=key)
+        or (not realm and (not keys[key] or not (key==player or key:sub(1,#player+3)==player.." - "))) then return false,"identity" end
+    local V=R.ProfileRecovery
+    if V and V.CanBind then local ok,code=V.CanBind(guid,key,name);if not ok then return false,code end end
+    local source=selectionHold or Extract()
+    local target=name==state.live and source or profiles[name]
+    recoverySerial=recoverySerial+1
+    recoveryPlan={id=recoverySerial,key=key,name=name,guid=guid,player=player,realm=realm,
+        source=P.DeepCopy(source),target=P.DeepCopy(target),keys=P.DeepCopy(keys),state=P.DeepCopy(state),
+        binding=V and V.Binding(guid),live=state.live,generation=generation}
+    return true,recoverySerial,{profile=name,key=key,sharedWith=#PF.UsedBy(name),operation="reassociate"}
+end
+
+function PF.ConfirmRecovery(token)
+    local plan=recoveryPlan
+    if not plan or token~=plan.id then return false,"stale-recovery" end
+    if InCombatLockdown and InCombatLockdown() then return false,"combat" end
+    if plan.restore then
+        local name,realm,guid=Identity()
+        local V=R.ProfileRecovery;local snapshot=V and V.Snapshot(plan.snapshot)
+        local db,state,_,keys=Store()
+        if name~=plan.player or realm~=plan.realm or guid~=plan.guid or generation~=plan.generation
+            or not db or not Equal(state,plan.state) or not Equal(keys,plan.keys)
+            or not Equal(V and V.Binding(guid),plan.binding)
+            or not Equal(Extract(),plan.source) or not Equal(snapshot,plan.target) or Exists(plan.name) then
+            recoveryPlan=nil;return false,"stale-recovery"
+        end
+        recoveryPlan=nil;return PF.RestoreSnapshot(plan.snapshot,plan.name)
+    end
+    local db,state,profiles,keys=Store();local name,realm,guid=Identity()
+    if not db or profiles[state.live]~=nil or name~=plan.player or realm~=plan.realm or guid~=plan.guid or generation~=plan.generation
+        or not Equal(state,plan.state) or not Equal(keys,plan.keys) or not Equal(selectionHold or Extract(),plan.source)
+        or not Equal(R.ProfileRecovery and R.ProfileRecovery.Binding(guid),plan.binding)
+        or not Equal(plan.name==state.live and (selectionHold or Extract()) or profiles[plan.name],plan.target) then
+        recoveryPlan=nil;return false,"stale-recovery"
+    end
+    local V=R.ProfileRecovery
+    if not V then return false,"recovery-unavailable" end
+    if V.CanBind then local ok,code=V.CanBind(guid,plan.key,plan.name);if not ok then return false,code end end
+    ReleaseSelection()
+    local ok,code=Protect("reassociate");if not ok then HoldSelection();return false,code end
+    me=plan.key
+    if plan.name~=state.live then Swap(plan.name) else keys[me]=plan.name end
+    available,why=true,nil
+    local bound,reason=V.Bind(guid,me,plan.name)
+    recoveryPlan=nil
+    if not bound then return false,reason end
+    return Finish("reassociate")
+end
+
+function PF.RestoreSnapshot(id,raw)
+    local ok,code=Guard(true);if not ok then return false,code end
+    local name,reason=NewName(raw);if not name then return false,reason end
+    local V=R.ProfileRecovery;local snapshot=V and V.Snapshot(id)
+    if not snapshot then return false,"not-found" end
+    local saved,why=Protect("restore-snapshot");if not saved then return false,why end
+    local _,state,profiles,keys=Store()
+    local incoming=Prepare(snapshot.data)
+    profiles[state.live]=Extract();Commit(incoming);state.live=name;keys[me]=name
+    return Finish("restore-snapshot")
+end
+
+function PF.PreviewSnapshot(id,raw)
+    local ok,code=Guard(true);if not ok then return false,code end
+    local name,reason=NewName(raw);if not name then return false,reason end
+    local V=R.ProfileRecovery;local snapshot=V and V.Snapshot(id)
+    if not snapshot then return false,"not-found" end
+    local player,realm,guid=Identity()
+    local _,state,_,keys=Store()
+    recoverySerial=recoverySerial+1
+    recoveryPlan={id=recoverySerial,restore=true,snapshot=id,name=name,player=player,realm=realm,guid=guid,
+        generation=generation,source=Extract(),target=snapshot,state=P.DeepCopy(state),keys=P.DeepCopy(keys),
+        binding=V and V.Binding(guid)}
+    return true,recoverySerial,{profile=name,key=me,operation="restore-as-new"}
+end
+
+local function SafeLabel(value)
+    return tostring(value or "unknown"):gsub("[%c]","?"):gsub("|","||"):sub(1,160)
+end
+local function DiagnosticKeys()
+    local _,_,_,keys=Store();local out={}
+    for key in pairs(keys or {}) do if type(key)=="string" then out[#out+1]=key end end
+    table.sort(out);return out
+end
+
+-- Read-only, bounded and anonymous by default. No setting values, character
+-- notes, raw errors or GUIDs are included. Names are an explicit local opt-in.
+function PF.DiagnosticLines(reveal)
+    local db,state,_,keys=Store();local V=R.ProfileRecovery
+    local names=PF.List();local labels={};local lines={"Profile diagnostics (read-only)"}
+    local get=(C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local version=get and get(R.ADDON or "!!!TwichUI","Version") or "unknown"
+    lines[#lines+1]="Addon version: "..SafeLabel(version).."; settings schema: "..tostring(P.SCHEMA)
+    local report=P.Report().main
+    lines[#lines+1]="Load: "..SafeLabel(report.outcome).."; stored schema: "..SafeLabel(report.stored)
+    if report.failedStep then lines[#lines+1]="Failed migration step: "..SafeLabel(report.failedStep) end
+    local player,realm,guid=Identity()
+    lines[#lines+1]="Client identity: name="..(player and "available" or "pending")
+        .."; realm="..(realm and "available" or "pending").."; GUID="..(guid and "available" or "pending")
+    if reveal then lines[#lines+1]="Client character: "..SafeLabel(player).."; realm: "..SafeLabel(realm) end
+    local raw=type(TwichUIDB)=="table" and TwichUIDB or {}
+    local recovery=type(raw.profileRecovery)=="table" and raw.profileRecovery or {}
+    lines[#lines+1]="Recovery schema: "..SafeLabel(recovery.version or "not initialized")
+    for i,name in ipairs(names) do labels[name]=reveal and SafeLabel(name) or ("profile "..i) end
+    lines[#lines+1]="Identity: "..(available and "resolved" or SafeLabel(why)).."; edits: "..(available and "available" or "locked")
+    lines[#lines+1]="Resolved profile: "..(labels[PF.Current()] or "none").."; preserved live configuration: "..(state and labels[state.live] or "unavailable")
+    if reveal then lines[#lines+1]="Current character key: "..SafeLabel(me).." (names included; share privately)" end
+    local orphaned=0
+    for i,name in ipairs(names) do
+        local used=#PF.UsedBy(name)
+        local orphan=used==0 and state and name~=state.live and name~=state.newCharacters
+        if orphan then orphaned=orphaned+1 end
+        if i<=64 then lines[#lines+1]=i..": "..labels[name].."; assignments="..used..(orphan and "; recoverable unassigned profile" or "") end
+    end
+    lines[#lines+1]="Profiles: "..#names.."; unassigned recovery candidates: "..orphaned
+    local keyList=DiagnosticKeys()
+    for i=1,math.min(64,#keyList) do
+        local key=keyList[i]
+        lines[#lines+1]="key "..i..": "..(reveal and SafeLabel(key) or ("character "..i)).." -> "..(labels[keys[key]] or "missing/unreadable profile")
+    end
+    local copies=V and V.List() or {}
+    for _,snapshot in ipairs(copies) do lines[#lines+1]="snapshot "..snapshot.id..": "..SafeLabel(snapshot.kind).."; "..(labels[snapshot.name] or "earlier profile") end
+    lines[#lines+1]="Backups: "..#copies.." (at most 4; disk persistence requires normal client save)"
+    lines[#lines+1]="Scopes: profile modules/ui/gear; account protections excluded; feature records and per-character data stay separate."
+    local errors=0
+    for _,event in ipairs(V and V.History() or {}) do
+        if event.info and event.info.code=="apply-failed" then errors=errors+1 end
+    end
+    lines[#lines+1]="Recent profile apply failures recorded: "..errors
+    lines[#lines+1]="Next: preserve WTF and .bak with the game closed; inspect names privately; preview recovery before confirming."
+    if P.IsHeld("TwichUIDB") then lines[#lines+1]="Original database is held unchanged; update/migration diagnosis is required before profile operations." end
+    return lines
+end
+
+function PF.Command(arg)
+    local action,rest=(arg or ""):match("^%s*(%S*)%s*(.-)%s*$");action=action:lower()
+    if action=="diagnose" then
+        local reveal=rest:lower()=="names"
+        if R.DiagWindow and R.DiagWindow.ShowProfileReport then R.DiagWindow.ShowProfileReport(reveal)
+        else for _,line in ipairs(PF.DiagnosticLines(reveal)) do R.Print("%s",line) end end
+        return
+    end
+    local ok,token,summary
+    if action=="recover" then
+        local index,keyIndex=rest:match("^(%d+)%s+for%s+(%d+)$")
+        index=tonumber(index or rest:match("^(%d+)$"))
+        local name=index and PF.List()[index]
+        ok,token,summary=PF.PreviewRecovery(name,keyIndex and DiagnosticKeys()[tonumber(keyIndex)])
+    elseif action=="restore" then
+        local id,name=rest:match("^(%d+)%s+(.+)$")
+        ok,token,summary=PF.PreviewSnapshot(tonumber(id),name)
+    elseif action=="confirm" then
+        local success,code=PF.ConfirmRecovery(tonumber(rest))
+        R.Print("%s",success and "Profile recovery applied in memory. Verify the settings before a normal client save; backups do not guarantee crash durability." or PF.Explain(code))
+        return
+    else
+        R.Print("/tui profile diagnose [names] | recover <profile number> [for <key number>] | restore <snapshot ID> <new name> | confirm <preview number>")
+        return
+    end
+    if not ok then R.Print("%s",PF.Explain(token));return end
+    R.Print("Preview only: %s -> %s (%s). No existing profile will be overwritten. Confirm with /tui profile confirm %d.",
+        SafeLabel(summary.key),SafeLabel(summary.profile),summary.operation,token)
+end

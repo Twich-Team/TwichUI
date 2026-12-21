@@ -455,8 +455,8 @@ Check(PF.Current() == "Layout Test" and a.TwichUIDB.ui.arrivalHold == "longer" a
   and a.TwichUIDB.modules.arrivalSubzones == false, "TwichUI's values are written into the install's own profile")
 -- nothing else changed
 local function Without(t, keys) local o = Copy(t) for _, k in ipairs(keys) do o[k] = nil end return o end
-Check(Same(Without(a.TwichUIDB, { "layouts", "profiles", "profileState", "profileKeys", "modules", "ui", "gear" }),
-  Without(before.tw, { "layouts", "profiles", "profileState", "profileKeys", "modules", "ui", "gear" })), "no other TwichUI saved data changed")
+Check(Same(Without(a.TwichUIDB, { "layouts", "profiles", "profileState", "profileKeys", "modules", "ui", "gear", "profileRecovery" }),
+  Without(before.tw, { "layouts", "profiles", "profileState", "profileKeys", "modules", "ui", "gear", "profileRecovery" })), "no other TwichUI saved data changed")
 Check(Same(a.TwichUIRestoreDB, before.restore) and Same(a.TwichUIShareDB, before.share) and Same(a.TwichUIChronicleDB, before.chron), "backups, shares and the Chronicle unchanged")
 local stored = a.TwichUIDB.profiles.Default
 local function InProfile(t, group)
@@ -465,6 +465,14 @@ local function InProfile(t, group)
   return o
 end
 Check(stored and Same(stored.modules, InProfile(before.tw.modules, "modules")) and Same(stored.ui, InProfile(before.tw.ui, "ui")), "your own profile is kept as it was")
+local function RecoverySnapshot(client,kind,name)
+  local V=client.TwichUI.ProfileRecovery
+  for _,record in ipairs(V.List()) do
+    if record.kind==kind and record.name==name then return V.Snapshot(record.id) end
+  end
+end
+local profileCopy=RecoverySnapshot(a,"duplicate","Default")
+Check(profileCopy and Same(profileCopy.data,stored),"the profile recovery ledger preserves the complete pre-install profile")
 for k, v in pairs(before.tw.ui) do
   if k ~= "arrivalHold" and k ~= "trainingStyle" then Check(Same(a.TwichUIDB.ui[k], v), "ui." .. k .. " unchanged") end
 end
@@ -554,6 +562,8 @@ Check(select(2, LYb.Restore("nope")) == "stale", "restore needs the key of the p
 b2.combat = true
 Check(select(2, LYb.Restore(rplan.key)) == "combat", "restore is refused in combat, centrally")
 b2.combat = false
+local outgoingLayout={modules=InProfile(b2.TwichUIDB.modules,"modules"),ui=InProfile(b2.TwichUIDB.ui,"ui"),gear={}}
+for key in pairs(b2.TwichUI.Profiles.GEAR) do outgoingLayout.gear[key]=Copy((b2.TwichUIDB.gear or {})[key]) end
 local okR, resR = LYb.Restore(rplan.key)
 Check(okR and resR.state == "restoring", "restored as far as possible now, EllesmereUI waits for the reload")
 Check(b2.TwichUI.Profiles.Current() == "Default" and b2.TwichUIDB.profiles["Layout Test"] == nil, "TwichUI is back on Default and the copy is gone")
@@ -564,7 +574,10 @@ Check(c3.layoutLoads == 1 and not c3.TwichUI.Layouts.Journal.Exists(), "checked 
 Check(Heard(c3, "restored: everything the layout install changed is back"), "said once")
 Check(c3.TwichUI.TwichConfig.Effective(c3.TwichUI.Layouts.TwichUIAdapter.FieldOf("twichui:ui.arrivalHold")) == beforeHold
   and c3.TwichUIDB.ui.trainingStyle == beforeStyle and c3.TwichUIDB.modules.arrivalSubzones == true, "TwichUI's values are as before the install")
-Check(Same(Without(c3.TwichUIDB, { "gear" }), Without(before.tw, { "gear" })), "TwichUI's saved data is as it was before the install")
+Check(Same(Without(c3.TwichUIDB, { "gear", "profileRecovery" }), Without(before.tw, { "gear", "profileRecovery" })), "TwichUI's configuration and gameplay data are as they were before the install")
+local deletedCopy=RecoverySnapshot(c3,"delete","Layout Test")
+Check(deletedCopy and Same(deletedCopy.data,outgoingLayout),
+  "layout restoration retains the deleted layout profile's recovery copy after reload")
 local mineNow = Copy(c3.EllesmereUIDB.profiles.Mine)
 local mineThen = Copy(before.eui.profiles.Mine)
 Check(Same(mineNow, mineThen) and Same(c3.EllesmereUIDB.profiles.Raid, before.eui.profiles.Raid) and #c3.EllesmereUIDB.profileOrder == 2, "EllesmereUI's profiles are as before")

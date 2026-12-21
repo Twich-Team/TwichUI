@@ -110,29 +110,32 @@ local function BuildDetails(parent)
     d.scroll=CreateFrame("ScrollFrame",nil,d,"UIPanelScrollFrameTemplate")
     d.scroll:SetPoint("TOPLEFT",6,-6); d.scroll:SetPoint("BOTTOMRIGHT",-22,52)
     UI.CL.ScrollRail(d.scroll)
-    local b=CreateFrame("Frame",nil,d.scroll); d.body=b; b:SetSize(540,828); d.scroll:SetScrollChild(b)
+    local b=CreateFrame("Frame",nil,d.scroll); d.body=b; b:SetSize(540,850); d.scroll:SetScrollChild(b)
     d.icon=UI.ItemIcon(b,44); d.icon:SetPoint("TOPLEFT",10,-8)
     d.itemButton=CreateFrame("Button",nil,b); d.itemButton:SetAllPoints(d.icon); UI.ItemTip(d.itemButton,function() return selected end)
     d.name=Text(b,23,K.text,64,-8,-10); d.name:SetWordWrap(true); d.name:SetMaxLines(2)
     d.type=Text(b,12,K.textDim,64,-42,-10)
-    d.rec=CreateFrame("Frame",nil,b); d.rec:SetPoint("TOPLEFT",8,-66); d.rec:SetPoint("TOPRIGHT",-8,-66); d.rec:SetHeight(68); UI.Panel(d.rec,"card"); UI.CL.Sheet(d.rec,"selection",{layer="BACKGROUND",sub=4,corner=8})
+    d.rec=CreateFrame("Frame",nil,b); d.rec:SetPoint("TOPLEFT",8,-66); d.rec:SetPoint("TOPRIGHT",-8,-66); d.rec:SetHeight(68); UI.Panel(d.rec,"card")
     d.action=Text(d.rec,17,K.bronzeText,12,-8,-12); d.action:SetWordWrap(true); d.action:SetMaxLines(2)
     d.evidence=Text(d.rec,11,K.textDim,12,-46,-12)
     UI.TipFn(d.rec,"Recommendation evidence",function() return result and (table.concat(result.reasons,"\n") .. "\n" .. table.concat(result.missing,"\n")) end)
     d.cards={}
     local labels={"Suggested listing / item","Market value (14d)","Recent listing / item","Historical value (60d)","Listed competition","Vendor sell / item"}
     for i,label in ipairs(labels) do
-        local f=CreateFrame("Frame",nil,b); f:SetHeight(45); UI.Panel(f,"canvas")
+        local f=CreateFrame("Frame",nil,b); f:SetHeight(56); UI.Panel(f,"canvas")
         f.label=Text(f,10,K.textDim,9,-6,-6); f.label:SetText(label)
-        f.value=Text(f,15,K.text,9,-22,-6)
+        f.value=Text(f,i==5 and 13 or 15,K.text,9,-22,-6)
+        if i==5 then
+            f.value:SetHeight(30); f.value:SetWordWrap(true); f.value:SetMaxLines(2); f.value:SetJustifyV("TOP")
+        end
         d.cards[i]=f
     end
-    d.history=Text(b,16,K.text,10,-246,-10); d.history:SetText("Observed price history")
-    d.chart=UI.AdvancedMarketChart(b,524,184); d.chart:SetPoint("TOPLEFT",8,-268)
-    d.chartLabel=Text(b,10,K.stone,12,-460,-10)
-    d.why=UI.Text(b,16,K.bronzeText,"serif"); d.why:SetPoint("TOPLEFT",12,-490);d.why:SetPoint("RIGHT",-12,0);d.why:SetHeight(22); d.why:SetText("Why this recommendation?")
-    d.reasons=UI.Text(b,12,K.textDim); d.reasons:SetPoint("TOPLEFT",12,-518); d.reasons:SetPoint("RIGHT",-10,0); d.reasons:SetHeight(106); d.reasons:SetWordWrap(true); d.reasons:SetJustifyV("TOP")
-    d.alt=CreateFrame("Frame",nil,b); d.alt:SetPoint("TOPLEFT",8,-640); d.alt:SetPoint("TOPRIGHT",-8,-640); d.alt:SetHeight(136); UI.Panel(d.alt,"canvas")
+    d.history=Text(b,16,K.text,10,-268,-10); d.history:SetText("Observed price history")
+    d.chart=UI.AdvancedMarketChart(b,524,184); d.chart:SetPoint("TOPLEFT",8,-290)
+    d.chartLabel=Text(b,10,K.stone,12,-482,-10)
+    d.why=UI.Text(b,16,K.bronzeText,"serif"); d.why:SetPoint("TOPLEFT",12,-512);d.why:SetPoint("RIGHT",-12,0);d.why:SetHeight(22); d.why:SetText("Why this recommendation?")
+    d.reasons=UI.Text(b,12,K.textDim); d.reasons:SetPoint("TOPLEFT",12,-540); d.reasons:SetPoint("RIGHT",-10,0); d.reasons:SetHeight(106); d.reasons:SetWordWrap(true); d.reasons:SetJustifyV("TOP")
+    d.alt=CreateFrame("Frame",nil,b); d.alt:SetPoint("TOPLEFT",8,-662); d.alt:SetPoint("TOPRIGHT",-8,-662); d.alt:SetHeight(136); UI.Panel(d.alt,"canvas")
     d.altTitle=Text(d.alt,17,K.bronzeText,10,-7,-10); d.altTitle:SetText("Alternatives")
     d.alts={}
     for i=1,5 do
@@ -141,7 +144,7 @@ local function BuildDetails(parent)
         f.value=Text(f,12,K.textDim,80,0,-10)
         d.alts[i]=f
     end
-    d.limit=Text(b,11,K.stone,12,-784,-12); d.limit:SetWordWrap(true); d.limit:SetHeight(32)
+    d.limit=Text(b,11,K.stone,12,-806,-12); d.limit:SetWordWrap(true); d.limit:SetHeight(32)
     d.track=UI.ArtButton(d,"Track item","guide",150,"secondary",function() if selected then D.Track(selected); stamp=nil; Render() end end,30)
     d.recipes=UI.ArtButton(d,"Recipe uses","npc:hammer",150,"secondary",Uses,30)
     d.sources=UI.ArtButton(d,"Shopping sources","npc:leather-backpack",150,"secondary",function()
@@ -153,20 +156,20 @@ local function BuildDetails(parent)
         b:SetWidth(w)
         local cw=(w-28)/3
         for i,f in ipairs(d.cards) do
-            f:ClearAllPoints(); f:SetWidth(cw); f:SetPoint("TOPLEFT",8+((i-1)%3)*(cw+6),-(144+math.floor((i-1)/3)*51))
+            f:ClearAllPoints(); f:SetWidth(cw); f:SetPoint("TOPLEFT",8+((i-1)%3)*(cw+6),-(144+math.floor((i-1)/3)*62))
         end
         local extra=math.max(0,(d.name:GetStringHeight() or 24)-24)
         d.type:ClearAllPoints(); d.type:SetPoint("TOPLEFT",64,-42-extra); d.type:SetPoint("RIGHT",-10,0)
         d.rec:ClearAllPoints(); d.rec:SetPoint("TOPLEFT",8,-66-extra); d.rec:SetPoint("TOPRIGHT",-8,-66-extra)
-        for i,f in ipairs(d.cards) do f:ClearAllPoints(); f:SetPoint("TOPLEFT",8+((i-1)%3)*(cw+6),-(144+extra+math.floor((i-1)/3)*51)) end
-        d.history:ClearAllPoints(); d.history:SetPoint("TOPLEFT",10,-246-extra)
-        d.chart:ClearAllPoints(); d.chart:SetPoint("TOPLEFT",8,-268-extra);d.chart:SetPoint("TOPRIGHT",-8,-268-extra)
-        d.chartLabel:ClearAllPoints(); d.chartLabel:SetPoint("TOPLEFT",12,-460-extra)
-        d.why:ClearAllPoints();d.why:SetPoint("TOPLEFT",12,-490-extra);d.why:SetPoint("RIGHT",-12,0)
-        d.reasons:ClearAllPoints();d.reasons:SetPoint("TOPLEFT",12,-518-extra);d.reasons:SetPoint("RIGHT",-12,0)
-        d.alt:ClearAllPoints(); d.alt:SetPoint("TOPLEFT",8,-640-extra); d.alt:SetPoint("TOPRIGHT",-8,-640-extra)
-        d.limit:ClearAllPoints(); d.limit:SetPoint("TOPLEFT",12,-784-extra); d.limit:SetPoint("RIGHT",-12,0)
-        b:SetHeight(828+extra)
+        for i,f in ipairs(d.cards) do f:ClearAllPoints(); f:SetPoint("TOPLEFT",8+((i-1)%3)*(cw+6),-(144+extra+math.floor((i-1)/3)*62)) end
+        d.history:ClearAllPoints(); d.history:SetPoint("TOPLEFT",10,-268-extra)
+        d.chart:ClearAllPoints(); d.chart:SetPoint("TOPLEFT",8,-290-extra);d.chart:SetPoint("TOPRIGHT",-8,-290-extra)
+        d.chartLabel:ClearAllPoints(); d.chartLabel:SetPoint("TOPLEFT",12,-482-extra)
+        d.why:ClearAllPoints();d.why:SetPoint("TOPLEFT",12,-512-extra);d.why:SetPoint("RIGHT",-12,0)
+        d.reasons:ClearAllPoints();d.reasons:SetPoint("TOPLEFT",12,-540-extra);d.reasons:SetPoint("RIGHT",-12,0)
+        d.alt:ClearAllPoints(); d.alt:SetPoint("TOPLEFT",8,-662-extra); d.alt:SetPoint("TOPRIGHT",-8,-662-extra)
+        d.limit:ClearAllPoints(); d.limit:SetPoint("TOPLEFT",12,-806-extra); d.limit:SetPoint("RIGHT",-12,0)
+        b:SetHeight(850+extra)
         local bw=(d:GetWidth()-32)/3
         for _,button in ipairs({d.track,d.recipes,d.sources}) do button:SetWidth(bw) end
     end
@@ -186,7 +189,8 @@ local function PaintDetail()
     d.action:SetText(r.text); d.evidence:SetText(r.evidenceText)
     local vals={r.suggestion.price, f.mval and f.mval.value, f.recent and f.recent.value, f.hist and f.hist.value, false, info.sell}
     for i,card in ipairs(d.cards) do card.value:SetText(vals[i]~=nil and vals[i]~=false and UI.Money(vals[i]) or "Unavailable") end
-    d.cards[5].value:SetText(f.supply and (UI.Num(f.supply.items) .. " items / " .. (f.supply.listings and UI.Num(f.supply.listings) or "unknown") .. " listings") or "Unknown")
+    d.cards[5].value:SetText(f.supply and (UI.Num(f.supply.items) .. " items\n" ..
+        (f.supply.listings and (UI.Num(f.supply.listings) .. " listings") or "Listings unknown")) or "Unknown")
     for i,card in ipairs(d.cards) do
         UI.Tip(card,card.label:GetText(),i==1 and "Match the lowest supported competing tier per item. Gross listing value; a sale is not guaranteed." or
             (i==6 and "Actual vendor sell value for one item, not the price to buy it." or "Observed listings only. Historical values are references, not selling prices."))
@@ -311,13 +315,20 @@ local function Build(p)
     -- Use the core's dropdown trigger and Forever's native radio menus: the
     -- menu manager owns positioning, scale, Escape/outside dismissal and pooling.
     local menu
-    local function Dropdown(label, choices, current, choose)
+    local function Dropdown(label, choices, current, choose, width)
+        width=width or 145
+        if R.QuietForged then
+            return R.QuietForged.Dropdown(p,width,choices,current,function(value)
+                local changed=current()~=value; choose(value)
+                if changed then Search(true) end
+            end,{searchable=true,maxRows=10})
+        end
         local b
-        b=R.ChronicleStyle.DropButton(p,145,function()
+        b=R.ChronicleStyle.DropButton(p,width,function()
             if menu then menu:Close(); menu=nil end
             local root=MenuUtil.CreateRootMenuDescription(MenuVariants.GetDefaultMenuMixin())
             do
-                root:SetMinimumWidth(145); root:SetScrollMode(320)
+                root:SetMinimumWidth(width); root:SetScrollMode(320)
                 for _,entry in ipairs(choices()) do
                     local value,text=entry[1],entry[2]
                     local radio=root:CreateRadio(text,function() return current()==value end,function()
@@ -338,7 +349,7 @@ local function Build(p)
     end
     p.source=Dropdown(SourceLabel(),function() return sources end,function() return source end,function(value)
         source=value; D.SetSource(value); p.source.text:SetText(SourceLabel())
-    end); p.source:SetPoint("LEFT",p.search,"RIGHT",10,0)
+    end,180); p.source:SetPoint("LEFT",p.search,"RIGHT",10,0)
     UI.Tip(p.source,"Item source","Choose carried items, tracked items or known identities from your saved market and recipes. No bank contents or global item database are implied.")
     p.category=Dropdown("All categories",function()
         local choices={{false,"All categories"}}
@@ -352,7 +363,7 @@ local function Build(p)
     UI.Tip(p.auctionable,"Known auction eligibility","Only item types confirmed unbound. Bound-on-equip and bound-on-use copies require individual inspection.")
     p.card=CreateFrame("Frame",nil,p); p.card:SetPoint("TOPLEFT",0,-104); p.card:SetPoint("BOTTOMLEFT",0,0); p.card:SetWidth(300); UI.Panel(p.card,"card")
     p.results=Text(p.card,12,K.textDim,12,-12,-10)
-    p.list=UI.List(p.card,64,MakeRow,320,false); UI.lists.advisor=p.list
+    p.list=UI.List(p.card,64,MakeRow,320,false); p.list.completeRows=true; UI.lists.advisor=p.list
     p.list.box:SetPoint("TOPLEFT",4,-35); p.list.box:SetPoint("BOTTOMRIGHT",-4,8)
     local d=BuildDetails(p); d:SetPoint("TOPLEFT",p.card,"TOPRIGHT",10,0); d:SetPoint("BOTTOMRIGHT",0,0)
     local function Layout()
@@ -360,10 +371,11 @@ local function Build(p)
         p.card:SetWidth(math.max(260,math.floor(w*0.34)))
         p.list.empty:ClearAllPoints(); p.list.empty:SetPoint("TOPLEFT",14,-14); p.list.empty:SetWidth(math.max(180,p.card:GetWidth()-46)); p.list.empty:SetHeight(92)
         p.detail.empty:ClearAllPoints(); p.detail.empty:SetPoint("TOPLEFT",18,-20); p.detail.empty:SetWidth(math.max(300,w-p.card:GetWidth()-52)); p.detail.empty:SetHeight(92)
-        p.search:SetWidth(math.max(220,w-534))
+        p.search:SetWidth(math.max(185,w-569))
     end
     p.resetFilters=function()
         p.search:SetText(""); p.source.text:SetText(SourceLabel()); p.category.text:SetText("All categories"); p.auctionable:SetOn(false)
+        if R.QuietForged then p.source:Refresh(); p.category:Refresh() end
     end
     p:SetScript("OnSizeChanged",Layout)
     p:HookScript("OnHide",function()

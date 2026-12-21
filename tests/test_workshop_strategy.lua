@@ -250,6 +250,48 @@ do
   St.Pump()
   Check(St.Peek("one", "ka") and St.Peek("two", "kb"), "both slots finished: a request of another slot does not make a job stale")
   Same(St.Stats().dropped, 0)
+  -- Reference completion is scoped to the slot that actually consulted the
+  -- loading identity. Unrelated notifications preserve both work and cache.
+  St.Reset()
+  local function PendingMake(e, item)
+    return function()
+      local inp = MakeOf(e)()
+      return inp, {}, { [item] = true }
+    end
+  end
+  local one, two = PendingMake(ea, 200101), PendingMake(eb, 300101)
+  Same(St.Request("one", "a", one), "planning")
+  Same(St.Request("two", "b", two), "planning")
+  local started, cancelled = St.Stats().started, St.Stats().cancelled
+  St.PricesSettled({ [400101] = true })
+  Same(St.Stats().cancelled, cancelled, "irrelevant reference must not cancel a planner")
+  Same(St.Request("one", "a", one), "planning")
+  Same(St.Stats().started, started, "irrelevant reference must not restart a planner")
+  St.PricesSettled({ [200101] = true })
+  Same(St.PriceRevision("one"), 1)
+  Same(St.PriceRevision("two"), 0)
+  Same(St.Stats().cancelled, cancelled + 1, "only affected planner is cancelled")
+  St.Pump()
+  Check(St.Peek("one", "a") == nil, "affected snapshot cannot publish")
+  Check(St.Peek("two", "b") ~= nil and St.PendingPrices("two") == 1, "unrelated planner finishes provisionally")
+  St.PricesSettled({ [300101] = true })
+  Check(St.Peek("two", "b") == nil and St.PriceRevision("two") == 1, "affected finished plan is retired")
+  Same(St.Request("one", "c", MakeOf(ea)), "planning")
+  St.Pump()
+  Check(St.Peek("one", "c") ~= nil and St.PendingPrices("one") == 0)
+  St.PricesSettled({ [200101] = true })
+  Check(St.Peek("one", "c") ~= nil, "a terminal reference completion cannot affect an already resolved local plan")
+  local function CombatMake()
+    return MakeOf(eb)(), {}, { [300101] = "combat" }
+  end
+  Same(St.Request("two", "d", CombatMake), "planning")
+  St.Pump()
+  Check(St.Peek("two", "d") ~= nil, "combat fallback is a provisional plan")
+  St.RetryCombatPrices()
+  Check(St.Peek("two", "d") == nil and St.Peek("one", "c") ~= nil,
+    "regen retires combat-blocked plan without discarding a settled one")
+  St.Bump()
+  Check(St.Peek("one", "c") == nil, "full market or known inputs change retires every plan")
   -- the window closes: nothing runs, nothing is kept
   St.Request("t", "c", make)
   St.Reset()

@@ -120,6 +120,9 @@ function CL.LegacyRails(shell, shown)
 end
 
 function CL.Control(control, kind, when)
+    if R.LegacyDesign and control.quietForgedLegacyControl then
+        return R.LegacyDesign.Control(control, kind)
+    end
     if control.twichCraft then
         if control.twichCraft.Retype then control.twichCraft.Retype(kind) end
         return control.twichCraft
@@ -249,6 +252,20 @@ end
 -- A recessed material trough with a shaded fill. Compact callers can keep their
 -- progress label beside the bar. Taller bars may opt in to an inline value.
 function CL.Progress(parent, width, height, showValue)
+    if R.LegacyDesign then
+        local frame, bar, label = R.DesignComponents.Progress(R.QuietForged.Context(parent),
+            parent, width, height, { .83, .64, .34 }, 0, showValue and "—" or false)
+        frame.label = label
+        function frame:SetValue(value, color, text)
+            if type(value) ~= "number" or value ~= value then value = nil end
+            self.fraction = math.max(0, math.min(1, value or 0))
+            bar:SetValue(self.fraction * 100)
+            bar:SetStatusBarColor(unpack(color or { .83, .64, .34 }))
+            if label then label:SetText(text or (value and ("%d%%"):format(math.floor(self.fraction * 100)) or "—")) end
+        end
+        frame:SetValue(nil)
+        return frame
+    end
     local look = Look()
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetSize(width, height)
@@ -375,6 +392,7 @@ function CL.QuietGrain(frame, role)
 end
 
 function CL.PanelFace(frame, kind)
+    if R.LegacyDesign then return R.LegacyDesign.PanelFace(frame, kind) end
     local role = (kind == "card" or kind == "walnut") and "card"
         or kind == "canvas" and "viewport" or kind == "espresso" and "outer" or "editor"
     local pieces = CL.Slice(frame, "quiet-" .. role, "BACKGROUND", 0)
@@ -385,6 +403,15 @@ function CL.PanelFace(frame, kind)
 end
 
 function CL.Font(text, size, ivory, role)
+    if R.LegacyDesign then
+        local color = { text:GetTextColor() }
+        local fontRole = (role == "serif" or role == nil and size >= 17) and "sectionTitle"
+            or role == "strong" and "controlLabel" or "body"
+        R.QuietForged.Font(text, fontRole, size)
+        if not ivory and color[1] then text:SetTextColor(unpack(color)) end
+        if CL.TextHook then CL.TextHook(text) end
+        return text
+    end
     local file, _, flags = text:GetFont()
     local locale = GetLocale and GetLocale()
     local western = locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" and locale ~= "ruRU"
@@ -402,6 +429,7 @@ end
 -- A navigation row: the chosen row's raised selection sheet (item.sel) and a fainter one under the pointer (item.hover).
 local NAV_INSET = { 4, 1, 4, 1 }
 function CL.NavItem(item)
+    if R.LegacyDesign then return R.LegacyDesign.NavItem(item) end
     item.sel = CL.Sheet(item, "selection", { layer = "BACKGROUND", sub = 2, corner = 10, inset = NAV_INSET })
     item.sel:SetShown(false)
     item.hover = CL.Sheet(item, "selection-hot", { layer = "BACKGROUND", sub = 1, corner = 10, inset = NAV_INSET })
@@ -435,6 +463,7 @@ end
 
 -- Same contract as the settings checkbox, with separate hit, track and thumb regions.
 function CL.Pill(parent, onToggle, small)
+    if R.LegacyDesign then return R.LegacyDesign.Check(parent, onToggle, true, small and 32 or 42, small and 16 or 21) end
     local b = CreateFrame("Button", nil, parent)
     local w, h = small and 32 or 42, small and 16 or 21
     b:SetSize(w, h)
@@ -510,6 +539,7 @@ end
 -- Skin the existing slider geometry. The native bar retains its full hit and drag region. `motion` (optional) adds wheel easing
 -- (the settings window passes its own); `active` (optional) says when the painted rail applies.
 function CL.ScrollRail(scroll, active, motion, style)
+    if R.LegacyDesign then return R.LegacyDesign.ScrollRail(scroll, active, motion) end
     if scroll.materialRail then return scroll.materialRail.Fit end
     local bar = scroll.ScrollBar
     if type(bar) ~= "table" then return end
@@ -639,6 +669,16 @@ function CL.Window(window, shell, opts)
     opts = opts or {}
     if not (window and shell) then return nil end
     if shell.twichCrafted then return shell.twichCrafted end
+    if shell.quietForgedWindow then
+        local parts = { frame = shell.quietForgedWindow }
+        if opts.header and opts.header > 0 then
+            parts.header = R.DesignComponents.HeaderSurface(R.QuietForged.Context(window), shell, 9, opts.header - 9, 9).band
+        end
+        if opts.title then CL.Font(opts.title, opts.titleSize or 21, true, "serif") end
+        shell.twichCrafted = parts
+        window.twichCraftedWindow = true
+        return parts
+    end
     local parts = {}
     if not opts.bare then
         local interior = shell.interior or shell

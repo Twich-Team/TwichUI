@@ -90,7 +90,7 @@ TC.LOCAL = {
     ["ui.restedxpSkinState"] = "other", ["ui.showAdvanced"] = "other", ["gear.trees"] = "other",
     ["pins"] = "other", ["npcs"] = "other", ["ui.mapToolsIntro"] = "other", ["ui.navTravel"] = "other", ["ui.cozyBagOffer"] = "other", ["ui.barGlows"] = "other", ["ui.barGlowsMemory"] = "other", ["setup"] = "other", ["storedData"] = "other", ["whisperProbe"] = "other", ["welcome"] = "other", ["onboarding"] = "other",
     ["schema"] = "other", ["migrated"] = "other", ["heldStored"] = "other",
-    ["profiles"] = "other", ["profileKeys"] = "other", ["profileState"] = "other", ["layouts"] = "other", ["workshop"] = "other", ["quickAccess"] = "other",
+    ["profiles"] = "other", ["profileKeys"] = "other", ["profileState"] = "other", ["profileRecovery"] = "other", ["layouts"] = "other", ["workshop"] = "other", ["quickAccess"] = "other",
 }
 
 ---------------------------------------------------------------------------
@@ -709,18 +709,20 @@ function AmmoList.review(clean)
     return rows, #clean.items - #changes - changes.full
 end
 
-local function WriteAmmo(list)
+local function WriteAmmo(list, deferRefresh)
     if type(TwichUIDB.ui) ~= "table" then TwichUIDB.ui = {} end
     local ui = TwichUIDB.ui
     if type(ui.ammoCustom) ~= "table" then ui.ammoCustom = {} end
     ui.ammoCustom.items = list
     -- what was built from the list is dropped, the page redraws, and running reminders read their ammunition again
-    if R.AmmoItems then R.AmmoItems.Reindex() end
-    if R.Reminders then R.Reminders.Invalidate() end
+    if not deferRefresh then
+        if R.AmmoItems then R.AmmoItems.Reindex() end
+        if R.Reminders then R.Reminders.Invalidate() end
+    end
 end
 
 -- Plain writes into the list in use. Returns undo records: { id, had, kind, at }.
-function AmmoList.apply(clean, plan)
+function AmmoList.apply(clean, plan, deferRefresh)
     local list = AmmoEntries()
     local undo = {}
     for _, c in ipairs(plan) do
@@ -734,7 +736,7 @@ function AmmoList.apply(clean, plan)
             list[#list + 1] = { id = c.id, kind = c.new.kind }
         end
     end
-    WriteAmmo(list)
+    WriteAmmo(list, deferRefresh)
     return undo
 end
 
@@ -1018,7 +1020,7 @@ local function HzStore(name, create)
 end
 
 -- Plain writes. Returns undo records: { rule = id, had = false } | { rule = id, had = true, old = rule } | { off = id }.
-function HazardRules.apply(clean, plan)
+function HazardRules.apply(clean, plan, deferRefresh)
     local HZ = R.Hazard
     local undo = {}
     local store = HzStore("hazardCustom", true)
@@ -1051,7 +1053,7 @@ function HazardRules.apply(clean, plan)
             undo[#undo + 1] = { off = c.off }
         end
     end
-    HZ.Invalidate()
+    if not deferRefresh then HZ.Invalidate() end
     return undo
 end
 
@@ -1625,6 +1627,18 @@ local function Define()
     g = Group("general", "General", { page = "overview" })
     Switches(g, { "media", "quietLogin" })
     Scalar(g, { "ui" }, "reduceSettingsMotion", "bool", false, { scope = "account" })
+    do
+        local feedback = R.UIFeedback
+        if feedback then
+            Scalar(g, { "ui" }, feedback.ENABLED_KEY, "bool", true, { scope = "account" })
+            Scalar(g, { "ui" }, feedback.VOLUME_KEY, "enum", feedback.DEFAULT_VOLUME,
+                { scope = "account", values = ChoiceSet(feedback.VOLUME_CHOICES) })
+            local sounds = ChoiceSet(feedback.Choices())
+            for _, spec in ipairs(feedback.GROUPS) do
+                Scalar(g, { "ui" }, spec.key, "enum", spec.default, { scope = "account", values = sounds })
+            end
+        end
+    end
 
     g = Group("notifications", "Notifications", { page = "notifications" })
     Switches(g, { "arrival", "arrivalSubzones", "arrivalDungeons", "arrivalReducedMotion", "trainingNotice",
@@ -2461,6 +2475,7 @@ function TC.Explain(code, extra)
 end
 
 local function TakenProfile(name)
+    if R.Profiles.NameTaken then return R.Profiles.NameTaken(name) end
     local low = name:lower()
     for _, other in ipairs(R.Profiles.List()) do
         if other:lower() == low then return true end
@@ -2474,6 +2489,36 @@ function TC.NewProfileName(who)
     local base = ("From " .. tostring(who or "a friend")):gsub("[%c|]", ""):gsub("%s+", " ")
     if P.ProfileName(base) == nil then base = "Shared settings" end
     return P.FreeProfileName(base, TakenProfile) or P.FreeProfileName("Shared settings", TakenProfile)
+end
+
+-- All imported values, including account-wide ones and custom lists, are in these three groups.
+-- Remember each original table and its entries so an aborted write can restore absent containers,
+-- explicit false values and existing table references, even if a custom writer failed before
+-- returning its Undo records. This copy only lives for the duration of the import.
+local function RememberImportConfig()
+    local db = TwichUIDB
+    local groups = { "modules", "ui", "gear" }
+    local roots, saved = {}, {}
+    local function Remember(t)
+        if type(t) ~= "table" or saved[t] then return end
+        local entries = {}
+        saved[t] = entries
+        for k, v in next, t do
+            entries[k] = v
+            Remember(v)
+        end
+    end
+    for _, group in ipairs(groups) do
+        roots[group] = db[group]
+        Remember(db[group])
+    end
+    return function()
+        for original, entries in pairs(saved) do
+            for k in next, original do rawset(original, k, nil) end
+            for k, v in pairs(entries) do rawset(original, k, v) end
+        end
+        for _, group in ipairs(groups) do db[group] = roots[group] end
+    end
 end
 
 -- entry: a cleaned entry (pack.twichui). opts: selection, from (a name, for the Undo copy and the profile name),
@@ -2496,68 +2541,90 @@ function TC.Apply(entry, opts)
     if opts.newProfile then
         newName = TC.NewProfileName(opts.from)
         if not newName then return false, "profiles", "taken" end
-        local ok, code = PF.Duplicate(newName)
-        if not ok then return false, "profiles", code end
     end
 
+    local restoreConfig = RememberImportConfig()
     local data = plan.entry.groups
     local undo = { created = time(), from = type(opts.from) == "string" and opts.from:sub(1, 64) or nil,
-        profile = PF.Current(), fields = {}, weights = {}, custom = {} }
+        fields = {}, weights = {}, custom = {} }
     local writes, groups = {}, {}
     local weightPlans = {}
-    for _, row in ipairs(plan.groups) do
-        if row.selected and row.state == "changed" then
-            groups[#groups + 1] = row.label
-            local g = TC.Group(row.id)
-            if g.custom then
-                weightPlans[#weightPlans + 1] = { g = g, plan = g.custom.plan(data[row.id]), data = data[row.id] }
-            else
-                for _, f in ipairs(g.fields) do
-                    local v = data[row.id][f.slot] and data[row.id][f.slot][f.key]
-                    if v ~= nil and Effective(f) ~= v then
-                        writes[#writes + 1] = { f = f, value = v }
-                        local raw = Raw(f)
-                        undo.fields[#undo.fields + 1] = { g = g.id, s = f.slot, k = f.key, had = raw ~= nil, v = Copy(raw) }
+    local prepared, prepareError = pcall(function()
+        for _, row in ipairs(plan.groups) do
+            if row.selected and row.state == "changed" then
+                groups[#groups + 1] = row.label
+                local g = TC.Group(row.id)
+                if g.custom then
+                    weightPlans[#weightPlans + 1] = { g = g, plan = g.custom.plan(data[row.id]), data = data[row.id] }
+                else
+                    for _, f in ipairs(g.fields) do
+                        local v = data[row.id][f.slot] and data[row.id][f.slot][f.key]
+                        if v ~= nil and Effective(f) ~= v then
+                            writes[#writes + 1] = { f = f, value = v }
+                            local raw = Raw(f)
+                            undo.fields[#undo.fields + 1] = { g = g.id, s = f.slot, k = f.key, had = raw ~= nil, v = Copy(raw) }
+                        end
                     end
                 end
             end
         end
+    end)
+    if not prepared then
+        restoreConfig()
+        R.Fault("preparing TwichUI settings", prepareError)
+        return false, "failed"
     end
 
-    -- Plain assignments only. Everything above has been checked, so nothing here is expected to fail; if it
-    -- does, what was written is put back.
+    local transaction
+    if PF.BeginImport then
+        local reason
+        transaction, reason = PF.BeginImport()
+        if not transaction then
+            restoreConfig()
+            return false, "profiles", reason
+        end
+    elseif newName then
+        return false, "profiles", "loading"
+    end
+
+    -- Custom writers defer their notifications until Profiles.Refresh, so an aborted import has not
+    -- applied the new values to features. The original profile association is kept with the transaction.
+    local duplicateFailure
     local ok, err = pcall(function()
+        if newName then
+            local duplicated, code = PF.Duplicate(newName)
+            if not duplicated then duplicateFailure = code or "failed" return end
+        end
+        undo.profile = PF.Current()
         for _, w in ipairs(writes) do Container(w.f, true)[w.f.key] = w.value end
         for _, wp in ipairs(weightPlans) do
-            local records = wp.g.custom.apply(wp.data, wp.plan)
+            local records = wp.g.custom.apply(wp.data, wp.plan, true)
+            if type(records) ~= "table" then error("missing import Undo records") end
             if wp.g.custom == Weights then
                 for _, r in ipairs(records) do undo.weights[#undo.weights + 1] = r end
             else
                 undo.custom[wp.g.id] = records
             end
         end
+        undo.count = #undo.fields + #undo.weights
+        for _, records in pairs(undo.custom) do
+            undo.count = undo.count + (type(records.count) == "number" and records.count or #records)
+        end
     end)
-    if not ok then
+    if not ok or duplicateFailure then
+        if transaction then
+            local restored, reason = PF.RollbackImport(transaction, restoreConfig)
+            PF.EndImport(transaction)
+            if not restored then R.Fault("restoring import profile", reason) end
+        else
+            restoreConfig()
+        end
+        if duplicateFailure then return false, "profiles", duplicateFailure end
         R.Fault("applying TwichUI settings", err)
-        for i = #undo.fields, 1, -1 do
-            local u = undo.fields[i]
-            local g = TC.Group(u.g)
-            local f = g and g.index[u.s] and g.index[u.s][u.k]
-            if f then
-                local c = Container(f, true)
-                if c then c[f.key] = u.had and u.v or nil end
-            end
-        end
-        Weights.restore(undo.weights)
-        for id, records in pairs(undo.custom) do
-            local g = TC.Group(id)
-            if g and g.custom then pcall(g.custom.restore, records) end
-        end
         return false, "failed"
     end
 
-    undo.count = #undo.fields + #undo.weights
-    for _, records in pairs(undo.custom) do undo.count = undo.count + (type(records.count) == "number" and records.count or #records) end
+    if transaction then PF.EndImport(transaction) end
     if ST.db then ST.db.twichUndo = undo end
 
     local refreshOk, _, info = PF.Refresh("import")

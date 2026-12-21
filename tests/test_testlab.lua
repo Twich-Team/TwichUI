@@ -757,6 +757,214 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- Native capture settling must span actual runner frames, including a changed
+-- layout and a bounded timeout that still preserves diagnostic evidence.
+---------------------------------------------------------------------------
+do
+  local t = Setup({ noWorkshop = true })
+  local wire = WireFrames(t)
+  t.Load({ "Lab.lua", "Runner.lua", "Live.lua" })
+  local TL, RN, live = t.TL, t.TL.Runner, t.TL.Live
+  local made = wire(RN)
+  local shots, sampled, settled = {}, {}, nil
+  t.c.time = function() return 1760000000 + math.floor(t.Now()) end
+  t.c.Screenshot = function()
+    shots[#shots + 1] = t.Now()
+    for _, f in ipairs(made) do
+      if f.events.SCREENSHOT_SUCCEEDED then f.scripts.OnEvent(f, "SCREENSHOT_SUCCEEDED") end
+    end
+  end
+  Check(live.Begin("DESIGN"))
+  TL.Category{ id = "native-settle", label = "Native settle test" }
+  TL.Case{ id = "native-settle.capture", cat = "native-settle", class = "owned", budget = 5, run = function(ctx)
+    local started = RN.Now()
+    local sampledBeforeReady = false
+    local ok, metrics = live.Settle(ctx, {
+      seconds = .10, frames = 3, timeout = 1,
+      signature = function()
+        if RN.Now() - started < .08 then sampledBeforeReady = true end
+        return RN.Now() - started < .16 and "old" or "new"
+      end,
+      ready = function() if RN.Now() - started < .08 then return false, "feature calculating" end; return true end,
+    })
+    settled = metrics
+    Check(ok and metrics.changes >= 2 and metrics.stableFrames >= 3 and metrics.elapsed >= .26,
+      "readiness and a changing signature reset the actual-frame settle interval")
+    Check(not sampledBeforeReady and metrics.readinessChanges == 1 and metrics.signatureChanges == 1 and metrics.samples > 3,
+      "busy feature readiness suppresses redundant visual samples and reports the separate changes")
+    local before = RN.Now()
+    live.Capture(ctx, 1, "stable", nil, function() return true end, true,
+      function() sampled[1] = RN.Now() end, "p01", { seconds = .10, frames = 3, report = true })
+    Check(shots[1] >= before + .10 and sampled[1] == shots[1], "diagnostics immediately precede the settled capture")
+    live.Capture(ctx, 2, "timeout", nil, function() return true end, true,
+      function() sampled[2] = RN.Now() end, "p02", { seconds = .10, timeout = .2, ready = function() return false end, report = true })
+    Check(shots[2] - shots[1] >= 1.25 and sampled[2] == shots[2], "timeout evidence remains paired and uniquely timed")
+    local closed, closedMetrics = live.Settle(ctx, {visible = function() return false end})
+    Check(not closed and closedMetrics.status == "closed" and closedMetrics.frames == 0, "closed windows stop settling immediately")
+  end }
+  Check(RN.Start(TL.Select({ ["native-settle"] = true }), { clock = t.Now, onDone = function() live.End() end }))
+  Drive(RN, 180, .02, t)
+  Same(#shots, 2)
+  Check(settled and settled.status == "stable")
+  Same(RN.last.counts.fail, 1, "unready state is explicitly failed even with a screenshot")
+  local facts = {}
+  for _, fact in ipairs(RN.last.results[1].facts) do facts[fact[1]] = fact[2] end
+  Check(facts["p01.settle"]:find("^stable,") and facts["p02.settle"]:find("^timeout,"))
+  Check(facts["p02.settle.changes"]:find("feature busy", 1, true), "timeout reports remaining readiness dependency")
+  Check(facts["p02.state.unsettled"] and not facts["p02.state.changed"], "a timeout cannot report a change after an unobserved settled state")
+  Same(facts["capture.pose.01"], "stable"); Same(facts["capture.pose.02"], "timeout")
+  Check(not RN.Snapshot().updating and not RN.Snapshot().listening and t.timers() == 0,
+    "settle creates no persistent timers or updates")
+  for _, f in ipairs(made) do Check(not f.events.SCREENSHOT_SUCCEEDED, "capture observer stopped") end
+end
+
+do
+  local t=Setup({noWorkshop=true})
+  t.Load({"Lab.lua"})
+  local TL,c=t.TL,t.c
+  local frame=c.CreateFrame("Frame",nil,c.UIParent); frame:SetSize(1000,700)
+  frame.GetRect=function() return 50,50,1000,700 end
+  local context="auctioneer"
+  TL.Runner={Active=function() return false end}
+  c.TwichUI.Workshop={AuctionUI={Context=function() return context end,IsShown=function() return false end}}
+  t.Load({"Modernization.lua"})
+  local plan=TL.Modernization.AuctionPlan({{key="weapon",name="Weapons",filters={{classID=2}},children={}}})
+  Same(#plan,13)
+  Check(plan[1].spec.variant and plan[1].spec.sort=="Price")
+  Same(plan[2].spec.sort,"PriceDesc");Check(plan[2].spec.inspect and plan[2].spec.hover)
+  Check(plan[3].spec.contextLists and plan[4].spec.chartLoading and plan[5].spec.dropdown)
+  Check(plan[6].studio=="category-dropdown","same production adapter in Studio")
+  Check(plan[7].lists,"actual list toolbar and context menu")
+  Check(plan[8].sell=="empty" and plan[10].modal and plan[10].tooltip)
+  Check(plan[11].owned=="real" and plan[12].menu and plan[13].owned=="sold")
+  Check(not TL.Modernization.Start("auction","candidate"),"integrated auctioneer is never mutated by offline visual review")
+  context="preview";Check(not TL.Modernization.Start("auction","candidate"))
+  t.Load({"MigrationReview.lua"})
+  local seen={}
+  for _,pose in ipairs(TL.MigrationReview.Plan()) do
+      local key=pose.category..":"..pose.id
+      Check(not seen[key] and type(pose.open)=="function","unique executable categorized review pose")
+      seen[key]=true
+  end
+  Check(seen["windows:magic-inventory"] and seen["settings:rule-builder"] and seen["workshop:advisor"] and seen["adventure:journal-map"] and seen["gameplay:active-dungeon-tracker"])
+  Check(seen["windows:group-finder-populated"] and seen["windows:group-finder-dungeons-dropdown"] and seen["windows:group-finder-focused-search"], "consolidated review covers the full scratch Group Finder and its controls")
+  local stabilization=TL.MigrationReview.StabilizationPlan()
+  Same(#stabilization,12,"focused stabilization captures 12 poses only")
+  local expected={"rule-builder-tooltip","journal-overview","group-finder-populated","group-finder-dungeons-dropdown",
+    "group-finder-focused-search","journey-chronicle","magic-inventory","overview","opps","craft","shop","advisor"}
+  for i,pose in ipairs(stabilization) do Same(pose.id,expected[i],"specific stabilization pose") end
+  Check(stabilization[1].guided and not stabilization[2].guided,"only the tooltip requires guided pointer input")
+  TL.Live={Begin=function() return true end,End=function() end}
+  TL.Window={Frame=function() return nil end}
+  local selected,done
+  TL.Runner.Start=function(cases,opts) selected=cases;done=opts.onDone;return true end
+  Check(TL.MigrationReview.Start("stabilization"))
+  Same(#selected,13,"focused command executes the 12 poses and suite diagnostics")
+  Same(selected[1].class,"guided")
+  Same(selected[13].id,"migration-review.diagnostics")
+  local now,mode,shown=0,"advisor",false
+  local win={IsShown=function() return shown end,Frame=function() return frame end,
+    Mode=function() return mode end,SetMode=function(value) mode=value end,
+    Show=function() shown=true end,Hide=function() shown=false end,Lists=function() return {} end,
+    ReviewState=function()
+      return {mode=mode,ready=mode=="overview" and now>=2,readyWhy="opportunity calculation",
+        renders=0,flushes=0,fillPending=false,scheduled=false,opportunitySettled=19,opportunityKnown=211,
+        opportunityWaiting=192,opportunityPending=0,opportunityRunning=true,opportunityRefreshing=true,
+        opportunityBatches=1,opportunityInvalidations=0,opportunityWorstBatch=1}
+    end}
+  c.TwichUI.WorkshopLauncher={Enabled=function() return true end,Load=function() return true end}
+  c.TwichUI.Workshop.Window=win
+  frame:Show()
+  TL.Runner.Now=function() return now end
+  TL.Live.Layout=function() return 0,1,1,{wall=0,work=0,peak=0} end
+  TL.Live.Capture=function(ctx,_,_,_,_,_,verify,_,opts)
+    Same(opts.timeout,5,"visual settling retains its existing timeout")
+    ctx:Check(not opts.ready or opts.ready(),"production readiness at capture")
+    verify()
+  end
+  local facts={}
+  local context={failed=0,Wait=function(_,sec) now=now+sec end,
+    Fact=function(_,key,value) facts[key]=value end,
+    Check=function(self,pass) if not pass then self.failed=self.failed+1 end end}
+  selected[8].run(context)
+  Check(now>=2 and now<3,"capture preflight waits only until production readiness")
+  Same(context.failed,0)
+  Same(facts["p01.workshop.data"],"settled")
+  local start=now
+  selected[9].run(context)
+  Check(now-start>=45 and now-start<45.3,"unresolved opportunity work has a bounded preflight wait")
+  Check(context.failed>0 and facts["p02.workshop.data"]=="provisional: opportunity calculation","timed out data remains provisional and fails")
+  local offset,inventoryShown=4,false
+  local scroll={GetVerticalScroll=function() return offset end,GetVerticalScrollRange=function() return 100 end,
+    SetVerticalScroll=function(_,value) offset=value end,GetBottom=function() return 10 end,GetTop=function() return 510 end}
+  frame.content={GetParent=function() return scroll end,GetBottom=function() return 10+offset-100 end}
+  frame.stop=frame;frame.manage=frame;frame.again=frame
+  c.TwichUIMagicInventory=frame
+  c.TwichUI.MagicInventory={Window={IsShown=function() return inventoryShown end,Show=function() inventoryShown=true end,
+    Hide=function() inventoryShown=false end}}
+  local failures=context.failed
+  selected[7].run(context)
+  Same(facts["p03.inventory.scroll"],"100.0,100.0","capture observes the terminal native scroll offset")
+  Same(context.failed,failures,"reachable content and footer geometry pass the capture checks")
+  Check(not inventoryShown and offset==4,"read-only inventory scroll is restored after capture")
+  done(nil)
+  Check(not shown and mode=="advisor","the focused review restores the prior Workshop mode and closes its window")
+  Check(TL.MigrationReview.Start("all"))
+  Same(#selected,7,"existing full category sweep does not rerun the focused poses")
+  done(nil)
+  Check(TL.MigrationReview.Start("qualification"))
+  Same(#selected,6,"qualification executes five unresolved poses and diagnostics")
+  Same(selected[1].id,"migration-review.qualification-settings-rule-builder-tooltip")
+  Same(selected[2].id,"migration-review.qualification-windows-journey-chronicle-default")
+  Same(selected[3].id,"migration-review.qualification-workshop-opps")
+  Same(selected[4].id,"migration-review.qualification-workshop-craft")
+  Same(selected[5].id,"migration-review.qualification-workshop-shop-populated")
+  local actual=Setup().R.Workshop
+  local W=c.TwichUI.Workshop
+  W.Materials,W.Shopping=actual.Materials,actual.Shopping
+  local picks,ownerPlan,ownerNeeded={ [10]="vendor" },function() end,function() end
+  W.Session={picks=picks,ShoppingPlan=ownerPlan,NeededFor=ownerNeeded}
+  W.UI={Money=function(copper) return tostring(copper).."c" end}
+  c.time=function() return 100 end
+  local create=c.CreateFrame
+  c.CreateFrame=function(...)
+    local object=create(...);object.EnableMouseWheel=function() end;return object
+  end
+  local shopping={list={box=frame,rows={}},detail={scroll=scroll}}
+  local function Font(text)
+    return {GetText=function() return text end,IsVisible=function() return true end,IsTruncated=function() return false end,
+        GetBottom=function() return 25 end,GetTop=function() return 50 end}
+  end
+  local ownerState=win.ReviewState
+  win.ReviewState=function() local state=ownerState();state.ready=true;return state end
+  win.Shop=function() return shopping end
+  win.Lists=function() return {shop=shopping.list} end
+  win.Render=function()
+    local plan,ctx,engine=W.Session.ShoppingPlan()
+    Check(engine=="ready" and ctx.summary.state=="short","fixture uses production material aggregation")
+    Same(#plan.rows,2)
+    Same(plan.totals.cash,13699571,"fixture copper total")
+    shopping.list.data=plan.rows
+    for i,row in ipairs(plan.rows) do
+      shopping.list.rows[i]={data=row,IsVisible=function() return true end,spend={a=Font(W.UI.Money(row.cash))}}
+    end
+    shopping.detail.data=plan.rows[1]
+    shopping.detail.cost=Font(W.UI.Money(plan.rows[1].cash))
+    shopping.total=Font("Estimated spending: "..W.UI.Money(plan.totals.cash))
+  end
+  local failed=context.failed
+  selected[5].run(context)
+  Same(context.failed,failed,"populated Shopping fixture validates its renderer-facing data")
+  Check(W.Session.picks==picks and W.Session.ShoppingPlan==ownerPlan and W.Session.NeededFor==ownerNeeded,"fixture restores read providers and picks")
+  Check(not shown and mode=="advisor","fixture closes and restores prior Workshop mode")
+  done(nil)
+  Check(TL.MigrationReview.Start("tooltip"))
+  Same(#selected,2,"missed guided tooltip can be recaptured independently")
+  Same(selected[1].class,"guided")
+  done(nil)
+end
+
+---------------------------------------------------------------------------
 -- A static scan of the Lab's files: no consequential API, no hooks, no loading of data as code, no writes to the player's saved roots
 ---------------------------------------------------------------------------
 do
@@ -793,7 +1001,10 @@ do
       -- the ONE exception (A6): the automatic-update probe makes the whole-house request itself, because that is what it asks the client about;
       -- it is checked tightly below. Every other file, and every other name, stays forbidden.
       local allowed = name == "ReplicateItems" and path:sub(#LAB + 1) == "cases/AutoScan.lua"
-      Check(allowed or not code:find(name, 1, true), path:sub(#LAB + 1) .. " uses forbidden name " .. name)
+      -- The identifier require is forbidden; ordinary fields such as requiredLevel are legal.
+      local found
+      if name == "require" then found=code:find("%f[%w_]require%f[^%w_]") else found=code:find(name,1,true) end
+      Check(allowed or not found, path:sub(#LAB + 1) .. " uses forbidden name " .. name)
     end
     for _, root in ipairs({ "TwichUIDB", "TwichUIWorkshopDB", "TwichUIDiagnosticsDB" }) do
       Check(not code:find(root .. "%s*[=%.%[]"), path:sub(#LAB + 1) .. " touches the saved root " .. root)

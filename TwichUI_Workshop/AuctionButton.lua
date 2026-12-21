@@ -29,6 +29,16 @@ local function Paint(fs, c) fs:SetTextColor(c[1], c[2], c[3]) end
 ---------------------------------------------------------------------------
 -- bar:Set(fraction 0..1, text) ; bar:Set(nil) clears the fill. Used by the Opportunities view and the auction house button.
 function W.NewBar(parent, w, h)
+    if R.QuietForged then
+        local C,Q=R.DesignComponents,R.QuietForged
+        -- The native scan control already owns exactly two auction-house hooks;
+        -- this static bar does not need another native window lifecycle context.
+        local ctx=Q.Context(parent==AuctionHouseFrame and UIParent or parent)
+        local frame,bar,label=C.Progress(ctx,parent,w,h,Q.Color("success"),0,"")
+        frame.text=label
+        function frame:Set(frac,text) bar:SetValue(math.max(0,math.min(1,frac or 0))*100); label:SetText(text or "") end
+        return frame
+    end
     L = L or R.Look
     K = K or L.pal
     local b = CreateFrame("Frame", nil, parent, "BackdropTemplate")

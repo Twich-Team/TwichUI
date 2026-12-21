@@ -1,7 +1,8 @@
 -- Compact native-listing browser. Frames own input; the controller owns queries,
 -- identity, party eligibility and saved filters. No search is initiated by drawing.
 local R = TwichUI
-local GF, W = R.GroupFinder, {}
+local Controller, W = R.GroupFinder, {}
+local GF = Controller
 GF.Window = W
 local WIDTH, HEIGHT, ROW_H, VISIBLE = 920, 548, 42, 8
 local EMBEDDED_ROW_H = 46
@@ -17,6 +18,7 @@ local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "
 local IVORY, MUTED, GREEN = { .97, .91, .78 }, { .68, .63, .54 }, { .63, .80, .47 }
 local f, popup, painting, offset, lastMode = nil, nil, false, 0, nil
 local embedded = nil   -- the Adventure Center page hosting the browser, or nil for the standalone window
+local review, EndReview
 local rows, pickerSearch, visible = {}, "", VISIBLE
 local widthExtra, viewport, layoutHost = 0, 357, nil
 local ActivitiesMenu, ListingActivitiesMenu, MoreMenu, PresetsMenu, LevelMenu
@@ -46,6 +48,7 @@ end
 local function Tip(host, title, body)
     if host.SetMotionScriptsWhileDisabled then host:SetMotionScriptsWhileDisabled(true) end
     host:HookScript("OnEnter", function(self)
+        if review then return end
         local a, b = title, body
         if type(a) == "function" then a = a() end
         if type(b) == "function" then b = b() end
@@ -61,7 +64,9 @@ local function Rule(parent, x, y, width)
     t:SetPoint("TOPLEFT", x, -y); t:SetSize(width, 1); return t
 end
 local function Button(parent, label, x, y, width, height, action, kind)
-    local b = R.FrameLook.Button(parent, label, width, kind == "confirmation" and "primary" or "secondary", action)
+    local b = R.FrameLook.Button(parent, label, width, kind == "confirmation" and "primary" or "secondary", function(...)
+        if not review and action then return action(...) end
+    end)
     b:SetPoint("TOPLEFT", x, -y); b:SetHeight(height or 27)
     CL().Control(b, kind); CL().Font(b.text, 14, true, kind == "confirmation" and "strong" or "functional")
     return b
@@ -74,7 +79,7 @@ local function Edit(parent, x, y, width, text, changed, numeric)
     b:SetText(text or "")
     b:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     b:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    b:SetScript("OnTextChanged", function(self, user) if user and not painting then changed(self:GetText()) end end)
+    b:SetScript("OnTextChanged", function(self, user) if user and not painting and not review then changed(self:GetText()) end end)
     return b
 end
 local function Filters() return GF.filters or {} end
@@ -188,7 +193,7 @@ function W.MemberTooltip(member, demo)
     if member.specName then lines[#lines + 1] = "Specialization · " .. member.specName end
     if member.role then lines[#lines + 1] = "Role · " .. (ROLE_NAME[member.role] or member.role) end
     local a = R.Adventure
-    local found = demo or (a and a.active and a.Players and a.Players.Lookup(member.name, nil))
+    local found = demo or (not review and a and a.active and a.Players and a.Players.Lookup(member.name, nil))
     if found and found.record then
         if found.rating then lines[#lines + 1] = "Your private rating · " .. found.rating .. "/5" end
         if found.record.note then lines[#lines + 1] = "Your note · " .. found.record.note end
@@ -208,7 +213,7 @@ function W.ListingInfo(r, players)
         if ok and type(label) == "string" and label ~= "" then info.style = label else info.style = STYLE_FALLBACK[v] end
     end
     local a = R.Adventure
-    local found = type(r.leader) == "string" and a and a.active and a.Players and a.Players.Lookup(r.leader, nil)
+    local found = not review and type(r.leader) == "string" and a and a.active and a.Players and a.Players.Lookup(r.leader, nil)
     if found and found.record then
         if found.rating then info.rating = found.rating end
         info.runs = found.runs
@@ -241,37 +246,57 @@ end
 local function Indicator(parent)
     local c = CreateFrame("CheckButton", nil, parent)
     c:SetSize(17, 17); c:EnableMouse(false)
-    c.face = CL().Sheet(c, "field", { layer = "ARTWORK", corner = 4 })
+    if R.QuietForged then
+        c.sharedCheck = R.DesignComponents.Check(R.QuietForged.Context(c), c, "", false, nil, false,
+            { compact = true, width = 17, height = 17 })
+        c.sharedCheck:SetAllPoints()
+        c.sharedCheck:EnableMouse(false)
+    else
+        c.face = CL().Sheet(c, "field", { layer = "ARTWORK", corner = 4 })
+        c.tick = c:CreateTexture(nil, "OVERLAY"); c.tick:SetAllPoints(); c.tick:SetTexture(R.PATH .. [[media\loot\check-small]])
+        c.mixed = L().Solid(c, "OVERLAY", { .95, .69, .28 }, 1); c.mixed:SetSize(9, 2); c.mixed:SetPoint("CENTER")
+    end
     c.circle = c:CreateTexture(nil, "OVERLAY"); c.circle:SetAllPoints(); c.circle:SetTexture(R.PATH .. [[media\style-v2\switch-thumb.tga]])
     c.circle:SetVertexColor(.56, .47, .31)
     c.dot = c:CreateTexture(nil, "OVERLAY"); c.dot:SetSize(8, 8); c.dot:SetPoint("CENTER"); c.dot:SetTexture(R.PATH .. [[media\style-v2\switch-thumb.tga]])
     c.dot:SetVertexColor(1, .74, .26)
-    c.tick = c:CreateTexture(nil, "OVERLAY"); c.tick:SetAllPoints(); c.tick:SetTexture(R.PATH .. [[media\loot\check-small]])
-    c.mixed = L().Solid(c, "OVERLAY", { .95, .69, .28 }, 1); c.mixed:SetSize(9, 2); c.mixed:SetPoint("CENTER")
     function c:Paint(checked, radio, mixed)
         self:SetChecked(checked == true)
-        self.face:SetShown(not radio); self.circle:SetShown(radio == true)
+        if self.sharedCheck then
+            self.sharedCheck:SetShown(not radio)
+            self.sharedCheck:SetEnabled(not parent.IsEnabled or parent:IsEnabled())
+            self.sharedCheck:SetValue(checked == true)
+            self.sharedCheck:SetMixed(mixed == true)
+        else
+            self.face:SetShown(not radio)
+            self.tick:SetShown(not radio and checked == true and not mixed)
+            self.mixed:SetShown(mixed == true)
+        end
+        self.circle:SetShown(radio == true)
         self.dot:SetShown(radio == true and checked == true)
-        self.tick:SetShown(not radio and checked == true and not mixed)
-        self.mixed:SetShown(mixed == true)
     end
     return c
 end
 local function ClosePopup() if popup then popup:Hide() end end
 local function NewOption(parent)
     local b = CreateFrame("Button", nil, parent)
-    b.hover = L().Solid(b, "BACKGROUND", { .27, .22, .15 }, .55); b.hover:SetAllPoints(); b.hover:Hide()
-    b.selected = L().Solid(b, "BACKGROUND", { .055, .20, .16 }, .65); b.selected:SetAllPoints(); b.selected:Hide()
+    if not R.QuietForged then
+        b.hover = L().Solid(b, "BACKGROUND", { .27, .22, .15 }, .55); b.hover:SetAllPoints(); b.hover:Hide()
+        b.selected = L().Solid(b, "BACKGROUND", { .055, .20, .16 }, .65); b.selected:SetAllPoints(); b.selected:Hide()
+    end
     b.icon = b:CreateTexture(nil, "OVERLAY"); b.icon:SetSize(26, 26)
     b.mark = Indicator(b)
     b.text = Text(b, 13); b.secondary = Text(b, 11, false, MUTED)
     b.input = Edit(parent, 0, 0, 100, "", function(value) if b.entry then b.entry.value = value end end)
     b:SetScript("OnClick", function(self)
+        if review then return end
         local e = self.entry
         if e and e.action then e.action(); if e.close then ClosePopup() end end
     end)
-    b:HookScript("OnEnter", function(self) if self:IsEnabled() then self.hover:Show() end end)
-    b:HookScript("OnLeave", function(self) self.hover:Hide() end)
+    if not R.QuietForged then
+        b:HookScript("OnEnter", function(self) if self:IsEnabled() then self.hover:Show() end end)
+        b:HookScript("OnLeave", function(self) self.hover:Hide() end)
+    end
     Tip(b, function() return b.entry and b.entry.text end, function() return b.entry and b.entry.tip end)
     return b
 end
@@ -282,7 +307,7 @@ local function Menu(anchor, title, kind, entries, width, height, options)
     if not popup then
         popup = CreateFrame("Frame", nil, f); W.popup = popup
         popup:SetFrameStrata("FULLSCREEN_DIALOG"); popup:SetFrameLevel(f:GetFrameLevel() + 40); popup:EnableMouse(true); popup:SetClampedToScreen(true)
-        CL().PanelFace(popup, "walnut")
+        if R.QuietForged then R.DesignComponents.Floating(R.QuietForged.Context(popup), f, popup) else CL().PanelFace(popup, "walnut") end
         popup.title = Text(popup, 18, true); popup.title:SetPoint("TOPLEFT", 13, -9)
         popup.close = R.FrameLook.Close(popup, ClosePopup); popup.close:SetPoint("TOPRIGHT", -8, -8); popup.close:SetSize(24, 24)
         popup.search = Edit(popup, 12, 41, 340, "", function(value)
@@ -295,7 +320,8 @@ local function Menu(anchor, title, kind, entries, width, height, options)
         end)
         popup.scroll = CreateFrame("ScrollFrame", nil, popup, "UIPanelScrollFrameTemplate")
         popup.content = CreateFrame("Frame", nil, popup.scroll); popup.content:SetSize(100, 1); popup.scroll:SetScrollChild(popup.content)
-        popup.items = {}; CL().ScrollRail(popup.scroll)
+        popup.items = {}
+        if R.QuietForged then R.QuietForged.Scroll(popup.scroll, { shared = true }) else CL().ScrollRail(popup.scroll) end
         popup.action = Button(popup, "", 12, 0, 100, 29, function()
             if popup.options and popup.options.action then popup.options.action() end
         end, "confirmation")
@@ -323,7 +349,13 @@ local function Menu(anchor, title, kind, entries, width, height, options)
         local x, y, w, h = entry.x or 0, entry.y or (i - 1) * 29, entry.width or contentWidth, entry.height or 28
         item:ClearAllPoints(); item:SetPoint("TOPLEFT", x, -y); item:SetSize(w, h)
         item.input:ClearAllPoints(); item.input:SetPoint("TOPLEFT", x, -y); item.input:SetSize(w, h)
-        item.hover:Hide(); item.selected:SetShown(entry.checked == true and not entry.header)
+        if R.QuietForged then
+            item.sharedRow = item.sharedRow or R.QuietForged.Row(item, { variant = "dropdown" })
+            item.sharedRow:SetSelected((entry.checked == true or entry.mixed == true) and not entry.header)
+            item.sharedRow:SyncPointer()
+        else
+            item.hover:Hide(); item.selected:SetShown(entry.checked == true and not entry.header)
+        end
         if entry.input then
             item:Hide(); item.input:Show(); item.input:SetText(entry.value or "")
             if entry.id then W.controls[entry.id] = item.input end
@@ -383,7 +415,7 @@ ActivitiesMenu = function(keep)
     local filters, all, entries = Filters(), Activities(), {}
     local selected = filters.activities or {}
     local implicitAll = not filters.activitiesNone and not next(selected)
-    local level = GF.Data.Plain(UnitLevel and UnitLevel("player"))
+    local level = review and review.level or GF.Data.Plain(UnitLevel and UnitLevel("player"))
     local suggested, matched, selectedCount = {}, 0, 0
     for _, a in ipairs(all) do
         if a.minLevel and a.maxLevel and type(level) == "number" and level >= a.minLevel and level <= a.maxLevel then suggested[a.id] = true; matched = matched + 1 end
@@ -561,11 +593,15 @@ function W.ActiveFilterText(filters, players)
 end
 local function Row(index)
     local row = CreateFrame("Button", nil, f.list)
-    row:SetPoint("TOPLEFT", 8, -8 - (index - 1) * ROW_H); row:SetSize(LIST_W - 20, ROW_H)
-    row.background = L().Solid(row, "BACKGROUND", { .14, .105, .076 }, index % 2 == 0 and .2 or .06); row.background:SetAllPoints()
-    -- the crafted selection sheet shared with the Adventure Center rail and lists (no flat green fill)
-    row.selection = R.CraftLook.Sheet(row, "selection", { layer = "BACKGROUND", sub = 3, corner = 8, inset = { 1, 1, 1, 1 } })
-    row.hover = R.CraftLook.Sheet(row, "selection-hot", { layer = "BACKGROUND", sub = 2, corner = 8, inset = { 1, 1, 1, 1 } }); row.hover:SetAlpha(.6); row.hover:Hide()
+    row:SetPoint("TOPLEFT", 8, -8 - (index - 1) * ROW_H); row:SetSize(LIST_W - (R.QuietForged and 26 or 20), ROW_H)
+    if R.QuietForged then
+        row.sharedRow = R.QuietForged.Row(row)
+        row.sharedRow:SetStripe(index % 2 == 0)
+    else
+        row.background = L().Solid(row, "BACKGROUND", { .14, .105, .076 }, index % 2 == 0 and .2 or .06); row.background:SetAllPoints()
+        row.selection = R.CraftLook.Sheet(row, "selection", { layer = "BACKGROUND", sub = 3, corner = 8, inset = { 1, 1, 1, 1 } })
+        row.hover = R.CraftLook.Sheet(row, "selection-hot", { layer = "BACKGROUND", sub = 2, corner = 8, inset = { 1, 1, 1, 1 } }); row.hover:SetAlpha(.6); row.hover:Hide()
+    end
     row.recruitEdge = L().Solid(row, "OVERLAY", { .96, .71, .29 }, 1)
     row.recruitEdge:SetPoint("TOPLEFT", 1, -3); row.recruitEdge:SetPoint("BOTTOMLEFT", 1, 3); row.recruitEdge:SetWidth(2); row.recruitEdge:Hide()
     row.recruitMotion = Attention(row.recruitEdge)
@@ -588,8 +624,8 @@ local function Row(index)
     row.metText = Text(row.badges, 12, false, { .80, .86, .70 })
     row.metStar = row.badges:CreateTexture(nil, "OVERLAY"); row.metStar:SetSize(13, 13)
     row.metStar:SetTexture([[Interface\Common\ReputationStar]]); row.metStar:SetTexCoord(0, .5, 0, .5)
-    row:SetScript("OnClick", function(self) ClosePopup(); if self.result then GF.Select(self.result.id) end end)
-    row:SetScript("OnEnter", function() row.hover:Show() end); row:SetScript("OnLeave", function() row.hover:Hide() end)
+    row:SetScript("OnClick", function(self) if review then return end; ClosePopup(); if self.result then GF.Select(self.result.id) end end)
+    if not R.QuietForged then row:SetScript("OnEnter", function() row.hover:Show() end); row:SetScript("OnLeave", function() row.hover:Hide() end) end
     Tip(row, function() return row.result and (GF.mode == "players" and row.result.leader or row.result.activityName) end, function()
         local r = row.result; if not r then return end
         return (r.leader or "Unknown leader") .. "\nLevel " .. (r.level or "?") .. " " .. (r.className or "") .. " · " .. (r.zone or "Location unknown")
@@ -610,7 +646,7 @@ end
 -- only inputs, so a badge never claims an activity or a person the client did not give.
 function W.PaintBadges(row, r, players)
     local AC = R.Adventure
-    local b = AC and AC.active and AC.Badges and AC.Badges(r, players, GF.GetActivities())
+    local b = not review and AC and AC.active and AC.Badges and AC.Badges(r, players, GF.GetActivities())
     row.badgeTip = b and b.tip or nil
     if not b or (not b.wish and not b.met) then row.badges:Hide(); return 0 end
     row.badges:Show(); row.badges:ClearAllPoints()
@@ -664,8 +700,8 @@ local function Build()
     local header = CreateFrame("Frame", nil, f); header:SetAllPoints(); header:SetFrameLevel(f:GetFrameLevel() + 2); f.header = header
     f.crest = header:CreateTexture(nil, "OVERLAY"); f.crest:SetTexture(R.PATH .. [[media\icon]]); f.crest:SetSize(38, 38); f.crest:SetPoint("TOPLEFT", 14, -3)
     f.title = Text(header, 23, true); f.title:SetPoint("TOPLEFT", 59, -6); f.title:SetSize(530, 32); f.title:SetText("TwichUI Group Finder")
-    f.native = Button(header, "Blizzard Browse", 730, 9, 142, 25, GF.ReturnToNative)
-    f.close = R.FrameLook.Close(header, GF.Close); f.close:SetPoint("TOPRIGHT", -13, -10); f.close:SetSize(24, 24)
+    f.native = Button(header, "Blizzard Browse", 730, 9, 142, 25, function() GF.ReturnToNative() end)
+    f.close = R.FrameLook.Close(header, function() if review then W.HideReview() else GF.Close() end end); f.close:SetPoint("TOPRIGHT", -13, -10); f.close:SetSize(24, 24)
     f.filterFace = CreateFrame("Frame", nil, f)
     f.filterFace:SetFrameLevel(f:GetFrameLevel())
     CL().PanelFace(f.filterFace, "walnut")
@@ -753,19 +789,28 @@ local function Build()
     f.list.columns = Text(f.list, 12, false, MUTED); f.list.columns:SetPoint("TOPRIGHT", -18, -8); f.list.columns:SetHeight(19)
     f.list.leader = Text(f.list, 13, false, MUTED); f.list.leader:SetHeight(19); f.list.leader:SetText("Leader")
     f.detail = CreateFrame("Frame", nil, f); f.detail:SetPoint("TOPLEFT", 605, -158); f.detail:SetSize(DETAIL_W, 357); CL().PanelFace(f.detail, "walnut")
-    f.slider = CreateFrame("Slider", nil, f.list); f.slider:SetPoint("TOPRIGHT", -4, -9); f.slider:SetSize(10, 337)
-    f.slider:SetOrientation("VERTICAL"); f.slider:SetMinMaxValues(0, 0); f.slider:SetValueStep(1)
-    f.slider:SetThumbTexture(R.PATH .. [[media\style-v2\craft\slider-thumb.tga]])
-    local thumb = f.slider:GetThumbTexture(); thumb:SetSize(5, 24)
-    f.list.ScrollBar = f.slider; CL().ScrollRail(f.list)
-    f.slider:SetScript("OnValueChanged", function(_, value) if not painting then offset = math.floor(value + .5); W.Render() end end)
+    local function ScrollValue(_, value)
+        if not painting then offset = math.floor(value + .5); W.Render() end
+    end
+    if R.QuietForged then
+        f.slider = R.DesignComponents.Scrollbar(R.QuietForged.Context(f.list), f.list, function(value) ScrollValue(nil, value) end, 1, 1)
+        f.slider:SetPoint("TOPRIGHT", -4, -9); f.slider:SetHeight(337)
+        f.list.ScrollBar = f.slider
+    else
+        f.slider = CreateFrame("Slider", nil, f.list); f.slider:SetPoint("TOPRIGHT", -4, -9); f.slider:SetSize(10, 337)
+        f.slider:SetOrientation("VERTICAL"); f.slider:SetMinMaxValues(0, 0); f.slider:SetValueStep(1)
+        f.slider:SetThumbTexture(R.PATH .. [[media\style-v2\craft\slider-thumb.tga]])
+        local thumb = f.slider:GetThumbTexture(); thumb:SetSize(5, 24)
+        f.list.ScrollBar = f.slider; CL().ScrollRail(f.list)
+        f.slider:SetScript("OnValueChanged", ScrollValue)
+    end
     f.list:EnableMouseWheel(true); f.list:SetScript("OnMouseWheel", function(_, delta)
         offset = math.max(0, math.min(math.max(0, #(GF.rows or {}) - visible), offset - delta)); W.Render()
     end)
     for i = 1, VISIBLE do Row(i) end
     f.emptyArt = f.list:CreateTexture(nil, "ARTWORK"); f.emptyArt:SetSize(48, 48); f.emptyArt:SetPoint("TOP", 0, -41)
     f.empty = Text(f.list, 16, true, MUTED); f.empty:SetPoint("CENTER", 0, 15); f.empty:SetSize(500, 78); f.empty:SetWordWrap(true); f.empty:SetJustifyH("CENTER")
-    f.clear = Button(f.list, "Clear local filters", 190, 219, 200, 28, GF.ClearFilters); f.clear:Hide()
+    f.clear = Button(f.list, "Clear local filters", 190, 219, 200, 28, function() GF.ClearFilters() end); f.clear:Hide()
     local d = f.detail
     d.hero = d:CreateTexture(nil, "ARTWORK"); d.hero:SetPoint("TOPLEFT", 4, -4); d.hero:SetPoint("TOPRIGHT", -4, -4); d.hero:SetHeight(103); d.hero:Hide()
     d.shade = L().Solid(d, "ARTWORK", { .06, .045, .033 }, 1); d.shade:SetDrawLayer("ARTWORK", 1); d.shade:SetAllPoints(d.hero); d.shade:Hide()
@@ -791,7 +836,12 @@ local function Build()
         slot:SetSize(276, 24)
         if i == 1 then slot:SetPoint("TOPLEFT", d.section, "BOTTOMLEFT", 0, -2)
         else slot:SetPoint("TOPLEFT", d.slots[i - 1], "BOTTOMLEFT", 0, -1) end
-        slot.face = CL().Sheet(slot, "field", { layer = "BACKGROUND", corner = 5 })
+        if R.QuietForged then
+            slot.sharedRow = R.QuietForged.Row(slot)
+            slot.sharedRow:SetStripe(i % 2 == 0)
+        else
+            slot.face = CL().Sheet(slot, "field", { layer = "BACKGROUND", corner = 5 })
+        end
         slot.icon = RoleIcon(slot, nil, 6, 3, 18)
         slot.classIcon = slot:CreateTexture(nil, "ARTWORK"); slot.classIcon:SetPoint("RIGHT", -7, 0); slot.classIcon:SetSize(19, 19)
         slot.text = Text(slot, 13); slot.text:SetPoint("LEFT", 32, 0); slot.text:SetWidth(209)
@@ -803,6 +853,7 @@ local function Build()
             slot.stars[k] = star
         end
         slot:SetScript("OnClick", function(self)
+            if review then return end
             if self.more and d.roster then
                 local entries = {}
                 for j, member in ipairs(d.roster) do
@@ -892,7 +943,7 @@ local function Build()
         ClosePopup(); f.search:ClearFocus()
         if f.listing then f.listing:Hide() end
         SetBrowseHidden(false)
-        GF.OnWindowHidden()
+        if review then EndReview() else GF.OnWindowHidden() end
     end)
 end
 
@@ -1007,7 +1058,7 @@ local function Details(scope, candidate)
     local identity = players and ("Level " .. (r.level or "?") .. " " .. (r.className or r.class or "Player"))
         or ((r.leader or "Unknown leader") .. " · Level " .. (r.level or "?"))
     SetText(d.meta, players and r.specName and (identity .. " · " .. r.specName) or identity)
-    local near = r.zone and R.QoLGroupFinderZones and R.QoLGroupFinderZones.Nearby(r.zone)
+    local near = not review and r.zone and R.QoLGroupFinderZones and R.QoLGroupFinderZones.Nearby(r.zone)
     SetText(d.zone, (r.zone or "Location unknown") .. (near and " · Same area" or "")); d.zone:SetTextColor(unpack(r.zone and GREEN or MUTED))
     SetText(d.section, players and "Listed for" or "Party")
     EmbeddedDetail(d, r, players)
@@ -1047,7 +1098,7 @@ local function Details(scope, candidate)
             slot.classIcon:SetShown(adventure ~= nil and cc ~= nil)
             if cc then slot.classIcon:SetTexture(R.PATH .. [[media\guildloc\class-]] .. class .. "-small") end
             local ac = R.Adventure
-            local found = member and member.name and ac and ac.active and ac.Players and ac.Players.Lookup(member.name, nil)
+            local found = not review and member and member.name and ac and ac.active and ac.Players and ac.Players.Lookup(member.name, nil)
             local rating = found and found.rating or 0
             for k, star in ipairs(slot.stars) do star:SetShown(k <= rating) end
             slot.text:SetWidth(209 - (rating > 0 and rating * 11 + 4 or 0))
@@ -1310,7 +1361,7 @@ function W.Render()
     if compact then f.emptyArt:SetTexture(adventure.UI.Emblem("groupFinder")) end
     f.back:SetShown(contextual == true)
     f.back:ClearAllPoints(); f.back:SetPoint("TOP", f.bottomRule, "BOTTOM", 0, -2)
-    f.status:SetWidth((adventure and 160 or 188) + widthExtra)
+    f.status:SetWidth(f.statusMaxWidth or ((adventure and 160 or 188) + widthExtra))
     f.list.heading:SetText(players and "Recruitment listings" or "Available groups")
     f.list.leader:SetShown(adventure ~= nil and not players and #list > 0)
     f.list.leader:SetText("Listing")
@@ -1349,7 +1400,8 @@ function W.Render()
     f.refresh.text:SetText(GF.state == "searching" and "Searching…" or GF.queryDirty and (adventure and "Search" or "Search selected dungeons") or "Refresh")
     CL().Control(f.refresh, GF.queryDirty and "confirmation" or "secondary")
     offset = math.max(0, math.min(math.max(0, #list - visible), offset))
-    f.slider:SetMinMaxValues(0, math.max(0, #list - visible)); f.slider:SetValue(offset); f.slider:SetShown(#list > visible)
+    if R.QuietForged then f.slider:SetMetrics(#list, visible, offset)
+    else f.slider:SetMinMaxValues(0, math.max(0, #list - visible)); f.slider:SetValue(offset); f.slider:SetShown(#list > visible) end
     if f.list.materialRail then
         local totalH = adventure and (36 + #list * EMBEDDED_ROW_H) or (16 + #list * ROW_H)
         f.list.materialRail.Fit(totalH)
@@ -1362,7 +1414,7 @@ function W.Render()
         if r then
             W.visibleRows = W.visibleRows + 1
             local selected = GF.selected and GF.selected.id == r.id and GF.selected.identity == r.identity
-            row.selection:SetShown(selected); row.rail:SetShown(selected)
+            if row.sharedRow then row.sharedRow:SetSelected(selected) else row.selection:SetShown(selected); row.rail:SetShown(selected) end
             local inst, fit, rank, native
             if adventure and not players then inst, fit, rank, native = adventure.GroupLevelFit(r, level) end
             if adventure and inst then adventure.UI.SetInstanceIcon(row.icon, inst)
@@ -1471,13 +1523,16 @@ function W.UpdateStatus()
 end
 
 function W.ScrollAnchor()
+    if review then return end
     local top = offset > 0 and rows[1] and rows[1].result
     return top and top.identity or nil
 end
 function W.RestoreScroll(identity, data)
+    if review then return end
     for i, row in ipairs(data) do if row.identity == identity then offset = i - 1; return end end
 end
 function W.RevealRow(index)
+    if review then return end
     if index <= offset then offset = index - 1
     elseif index > offset + visible then offset = index - visible end
 end
@@ -1516,12 +1571,16 @@ function W.Resize(force)
     f.filterFace:SetShown(host ~= nil); PlaceAt(f.filterFace, 13, 83); f.filterFace:SetSize(WIDTH - 26 + extra, 104)
     PlaceAt(f.myRoleTitle, host and 21 or 418, host and 88 or 43)
     PlaceAt(f.myRoleSource, host and 88 or 418, host and 91 or 61)
-    for i, role in ipairs({ "auto", "TANK", "HEALER", "DAMAGER" }) do
+    local roleX = 478
+    local roleOrder = host and { "auto", "TANK", "HEALER", "DAMAGER" } or { "TANK", "HEALER", "DAMAGER", "auto" }
+    for i, role in ipairs(roleOrder) do
         local b = f.myRoles[role]
-        local x = role == "auto" and 662 or 478 + (i - 2) * 61 + (role == "DAMAGER" and 6 or 0)
-        local width = role == "auto" and 47 or role == "HEALER" and 65 or role == "DAMAGER" and 54 or 59
-        PlaceAt(b, host and (20 + (i - 1) * 67) or x, host and 108 or 43)
+        local minimum = role == "auto" and 47 or role == "HEALER" and 76 or role == "DAMAGER" and 54 or 59
+        local textWidth = R.DesignComponents and R.DesignComponents.TextWidth(b.text) or b.text:GetStringWidth()
+        local width = math.max(minimum, textWidth + (role == "auto" and 12 or 30))
+        PlaceAt(b, host and (20 + (i - 1) * 67) or roleX, host and 108 or 43)
         b:SetSize(host and 64 or width, host and 45 or 31)
+        if not host then roleX = roleX + width + 4 end
         b.art:ClearAllPoints(); b.text:ClearAllPoints()
         if host then
             b.art:SetPoint("TOP", 0, -3); b.art:SetSize(26, 26)
@@ -1534,6 +1593,7 @@ function W.Resize(force)
         end
     end
     f.myRoles.auto.art:SetShown(host ~= nil)
+    f.statusMaxWidth = not host and math.max(80, WIDTH + extra - 18 - roleX - 4) or nil
     f.activityLabel:SetShown(host ~= nil); PlaceAt(f.activityLabel, 300, 88)
     f.searchLabel:SetShown(host ~= nil); PlaceAt(f.searchLabel, 520, 88)
     PlaceAt(f.activities, host and 299 or 18, host and 108 or 84); f.activities:SetWidth(host and 209 or 240)
@@ -1563,7 +1623,7 @@ function W.Resize(force)
     PlaceAt(f.list.leader, leaderX + 8, 8)
     for i, row in ipairs(rows) do
         row:ClearAllPoints(); row:SetPoint("TOPLEFT", 8, -(host and 30 or 8) - (i - 1) * rowHeight)
-        row:SetSize(LIST_W - 20 + extra, rowHeight)
+        row:SetSize(LIST_W - (R.QuietForged and 26 or 20) + extra, rowHeight)
         row.title:SetWidth(313 + extra); row.meta:SetWidth(303 + extra); row.rule:SetWidth(LIST_W - 29 + extra)
         row.rule:ClearAllPoints(); row.rule:SetPoint("TOPLEFT", 4, -(rowHeight - 1))
         row.icon:SetSize(host and 40 or 34, host and 40 or 34)
@@ -1594,12 +1654,14 @@ local function Place(host)
     end
 end
 function W.Show(host)
+    if review then W.HideReview() end
     Build()
     Place(host)
     f:Show(); W.Render()
 end
-function W.Hide() if f then f:Hide() end end
+function W.Hide() if review then W.HideReview() elseif f then f:Hide() end end
 function W.IsShown()
+    if review then return false end -- the controller never searches, ticks or refilters the fixture
     if not f then return false end
     if embedded then return f:IsVisible() and true or false end
     return f:IsShown() and true or false
@@ -1609,6 +1671,60 @@ function W.RowCount() return visible end
 function W.Metrics()
     return { width = f and f:GetWidth() or WIDTH, height = f and f:GetHeight() or HEIGHT,
         rowHeight = rows[1] and rows[1]:GetHeight() or ROW_H, visibleRows = visible }
+end
+
+-- Development review uses the complete standalone browser with its normal
+-- renderers. Only this window sees the synthetic view model; the controller,
+-- native listing APIs and persisted filters are never called or replaced.
+EndReview = function()
+    if not review then return end
+    local prior = review
+    review, GF = nil, Controller
+    offset, lastMode = prior.offset, prior.mode
+    if prior.existed then Place(prior.host) else SpecialFrame(false) end
+end
+
+function W.HideReview()
+    if not review then return end
+    f:Hide()
+    EndReview()
+end
+
+function W.ReviewActive()
+    return review ~= nil and f:IsVisible()
+end
+
+function W.ShowReview(fixture, interaction)
+    if not R.TestLab or InCombatLockdown() or review or W.IsShown() then return nil end
+    if type(fixture) ~= "table" or type(fixture.rows) ~= "table" or #fixture.rows == 0 or type(fixture.activities) ~= "table" then return nil end
+    local prior = { existed = f ~= nil, host = embedded, offset = offset, mode = lastMode, level = fixture.level or 60 }
+    Build()
+    review = prior
+    GF = {
+        Data = Controller.Data,
+        Model = setmetatable({ GetOption = function(key) return key == "myRole" and "HEALER" or Controller.Model.OPTION_DEFAULTS[key] end },
+            { __index = Controller.Model }),
+        mode = "groups", filters = Controller.Model.Defaults(), rows = fixture.rows, selected = fixture.rows[1],
+        state = "ready", queryDirty = false, availableCount = #fixture.rows, lastSuccess = true,
+        party = { solo = true, known = true, count = 1 },
+        GetActivities = function() return fixture.activities end,
+        HiddenFilterCount = function() return 0 end,
+        RecruitUnread = function() return 0 end,
+        GetStatus = function() return "Sample listings", "Synthetic review listings" end,
+        GetLiveStatus = function() return nil end,
+        ContactReason = function() return "Contact disabled in review" end,
+    }
+    offset, lastMode = 0, nil
+    Place(nil)
+    if f.listing then f.listing:Hide(); SetBrowseHidden(false) end
+    f:Show()
+    W.Render()
+    if interaction == "dropdown" then
+        pickerSearch = ""; ActivitiesMenu()
+    elseif interaction == "focused-input" then
+        f.search:SetFocus()
+    end
+    return f
 end
 
 -- Shared Settings and Test Lab preview. The samples never enter the controller or Player Journal.

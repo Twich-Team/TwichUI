@@ -1784,7 +1784,7 @@ local function BuildWindow()
     if win.SetDontSavePosition then win:SetDontSavePosition(true) end
     win:Hide()
     -- the shared frame and interior (FrameLook.lua), one level under the window so the window's own text is drawn over it
-    win.shell = F.Shell(win, { below = true, follow = true })
+    win.shell = F.Shell(win, { below = true, follow = true, legacy = true })
     M.Window(win)
 
     local header = CreateFrame("Frame", nil, win)

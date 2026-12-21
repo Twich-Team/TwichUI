@@ -26,7 +26,7 @@ local ORDER = { "enchant", "wellFed", "shield", "ammo", "item" }
 local NAME = "TwichUIReminderCatalog"
 
 local f
-local function Wg() return R.SettingsWidgets end
+local function Wg() return R.SettingsMaterial.ReminderWidgets end
 local function RM() return R.Reminders end
 
 -- The template's own picture: its artwork where it has some, else the feature's icon.
@@ -97,7 +97,7 @@ local function Filter(resetScroll)
 end
 
 local function Build()
-    local G, M = Wg(), R.SettingsMaterial
+    local G, M = Wg(), R.SettingsMaterial.ReminderUI
     f = CreateFrame("Frame", NAME, UIParent)
     f.companionHeight = 706
     f:SetSize(WIDTH, f.companionHeight)

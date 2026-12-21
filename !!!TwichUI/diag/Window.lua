@@ -238,6 +238,16 @@ end
 
 function W.IsShown() return window ~= nil and window:IsShown() end
 
+-- Use the existing copyable report window, including its edit protection and
+-- native Ctrl+A/Ctrl+C workflow. Refresh returns to the normal redacted report.
+function W.ShowProfileReport(reveal)
+    W.Show()
+    local lines=R.Profiles and R.Profiles.DiagnosticLines(reveal)
+    if not (window and lines) then return end
+    local text=table.concat(lines,"\n")
+    window.text=text;window.edit:SetText(text);window.edit:SetCursorPosition(0)
+end
+
 -- Whatever changes the tracing state (a timeout, a command, a button) keeps the status line true.
 D.OnChange(W.RefreshStatus)
 

@@ -562,6 +562,105 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- 3c. An exception in an import restores its settings and profile assignment,
+-- including a custom writer that has already changed the live database.
+---------------------------------------------------------------------------
+do
+  local C = Boot("ImportFailure")
+  local R = C.TwichUI
+  local fault, faults = R.Fault, {}
+  R.Fault = function(source,err) faults[#faults+1]={source=source,message=tostring(err)} end
+  local CT, PF = R.TwichConfig, R.Profiles
+  local db = C.TwichUIDB
+  PF.Duplicate("Other")
+  PF.Switch("Default")
+  db.profileKeys["Other - Forever"] = "Other"
+  db.profileKeys["Shared - Forever"] = "Default"
+  db.modules.quietLogin = false
+  db.ui.reduceSettingsMotion = false
+  db.ui.foodDrink = nil
+  db.ui.futureFeature = { enabled = false, size = 0, text = "" }
+  local future = db.ui.futureFeature
+  local previousUndo = { profile = "Default", fields = {}, weights = {} }
+  R.Setups.db.twichUndo = previousUndo
+  local entry = CT.CleanEntry({ schema = 1, groups = {
+    general = { modules = { quietLogin = true }, ui = { reduceSettingsMotion = true } },
+    food = { foodDrink = { size = 60 } },
+    healerWatchPhrases = { phrases = { { text = "oom", mode = "exact" }, { text = "drinking", mode = "word" } } },
+  } })
+  Check(CT.Plan(entry).changed >= 4, "failure fixture changes flat settings and a custom list")
+  local phrases = CT.Group("healerWatchPhrases").custom
+  local apply = phrases.apply
+  local called = 0
+  phrases.apply = function(...)
+    apply(...)
+    called = called + 1
+    Check(db.modules.quietLogin == true and db.ui.foodDrink.size == 60, "flat writes happened before the injected failure")
+    Check(db.ui.healerWatch.phrases ~= nil, "the custom writer changed the database before throwing")
+    error("injected failure after writing custom phrases")
+  end
+  -- Recovery snapshots and audit records are intentionally retained after an aborted operation.
+  local function Configuration()
+    local snapshot = Copy(db)
+    snapshot.profileRecovery = nil
+    return snapshot
+  end
+  local before = Configuration()
+  local liveUI, liveModules, liveGear = db.ui, db.modules, db.gear
+  local character = PF.Character()
+  for _, newProfile in ipairs({ false, true }) do
+    local ok, code = CT.Apply(entry, { from = "Rich", newProfile = newProfile })
+    Check(not ok and code == "failed", "the import reported the injected failure")
+    Check(Same(before, Configuration()), "the whole saved configuration survived failure (duplicate: " .. tostring(newProfile) .. ")")
+    Check(PF.Current() == "Default" and db.profileKeys[character] == "Default" and not PF.Exists("From Rich"),
+      "the original assignment and profile list survived failure")
+    Check(db.modules.quietLogin == false and db.ui.reduceSettingsMotion == false and db.ui.foodDrink == nil,
+      "explicit false, account-wide values and absent containers were restored")
+    Check(db.ui == liveUI and db.modules == liveModules and db.gear == liveGear and db.ui.futureFeature == future,
+      "live and nested settings table identities survived failure")
+    Check(R.Setups.db.twichUndo == previousUndo, "the preceding import's Undo survived failure")
+  end
+  Check(called == 2, "both imports reached the injected partial write")
+  phrases.apply = apply
+
+  -- The custom group's plan is read once by the review and again to prepare its writes.
+  -- A failure on the second read must not create the new profile either.
+  local prepare, reads = phrases.plan, 0
+  phrases.plan = function(...)
+    reads = reads + 1
+    if reads == 2 then error("injected failure while preparing writes") end
+    return prepare(...)
+  end
+  local ok, code = CT.Apply(entry, { from = "Rich", newProfile = true })
+  phrases.plan = prepare
+  Check(not ok and code == "failed" and reads == 2, "an error preparing writes was reported")
+  Check(Same(before, Configuration()) and not PF.Exists("From Rich"), "preparation failure left the configuration and profile list intact")
+  local retried, report = CT.Apply(entry, { from = "Rich", newProfile = true })
+  Check(retried and report.newProfile == "From Rich" and PF.Current() == "From Rich", "the import could be retried after the aborted operations")
+  Check(#faults==3 and faults[1].source=="applying TwichUI settings" and faults[2].source=="applying TwichUI settings"
+    and faults[3].source=="preparing TwichUI settings", "every injected exception reaches the established error service")
+  Check(faults[1].message:find("injected failure after writing custom phrases",1,true)
+    and faults[2].message:find("injected failure after writing custom phrases",1,true)
+    and faults[3].message:find("injected failure while preparing writes",1,true),"only the expected injected failures were reported")
+  R.Fault=fault
+end
+
+do
+  local C = Boot("FutureImport", function(c)
+    c.TwichUIDB = { schema = 99, profileKeys = { ["FutureImport - Forever"] = "Raid" },
+      profileState = { live = "Raid", newCharacters = "Raid" }, profiles = {}, modules = { quietLogin = false } }
+  end)
+  local R = C.TwichUI
+  local CT = R.TwichConfig
+  Check(R.Persist.IsHeld("TwichUIDB"), "a newer database is held intact")
+  local entry = CT.CleanEntry({ schema = 1, groups = { general = { modules = { quietLogin = true } } } })
+  local before = Copy(C.TwichUIDB)
+  local ok, code, reason = CT.Apply(entry, { from = "Rich", newProfile = true })
+  Check(not ok and code == "profiles" and reason == "future", "an import was refused on newer held profile data")
+  Check(Same(before, C.TwichUIDB), "neither the held database nor its stand-in changed")
+end
+
+---------------------------------------------------------------------------
 -- 4. Defaulted settings: a sender who never changed anything sends the defaults
 ---------------------------------------------------------------------------
 do

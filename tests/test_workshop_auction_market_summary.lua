@@ -46,28 +46,37 @@ local item=tonumber(os.getenv('WORKSHOP_SUMMARY_EXPECTED_ITEM')) or 2589
 local recent=tonumber(os.getenv('WORKSHOP_SUMMARY_EXPECTED_RECENT')) or 120
 local market=os.getenv('WORKSHOP_SUMMARY_EXPECTED_MARKET')
 local function settle()
- for i=1,5000 do FlushTimers();local p=A.Page('market');if p and not p.job and not p.summaryWaiting and not B.Status().loading then return p end end
- error('Market summary did not settle')
+ for i=1,5000 do FlushTimers();if not B.Status().loading then return end end
+ error('summary history service did not settle')
 end
-assert(A.Show('market'));local initial=settle();assert(initial.projection.source=='market_server','automatic research source ignored loaded Companion data')
+assert(A.pages.market==nil,'retired page must not be registered')
 local initiallyLoaded=B.Status().loaded_parts
-assert(A.OpenMarket(item,{market='server'}));local p=settle()
-assert(B.Status().loaded_parts<=math.max(1,initiallyLoaded),'focused research walked unrelated partitions')
-assert(p.projection.record and p.projection.facts.recent.value==recent and (market=='unavailable' and p.projection.facts.mval==nil or market~='unavailable' and p.projection.facts.mval and p.projection.facts.mval.value==100),'Market references differ: record='..tostring(p.projection.record)..' variant='..tostring(p.serverVariant)..' recent='..tostring(p.projection.facts and p.projection.facts.recent and p.projection.facts.recent.value)..' market='..tostring(p.projection.facts and p.projection.facts.mval and p.projection.facts.mval.value)..' state='..tostring(p.projection.why)..' selected='..tostring(p.selected)..' chosen='..tostring(p.chosen and p.chosen.item)..' rows='..tostring(#p.rows)..' error='..tostring(p.error)..' checked='..tostring(B.Status().checked_parts)..' readerError='..tostring(B.Status().error))
-assert(p.projection.facts.supply.items==10 and p.projection.facts.comp==nil)
+local variants
+for i=1,5000 do variants=B.Variants(item,2);FlushTimers();if variants and #variants>0 and not B.Status().loading then break end end
+assert(variants and #variants==1,'exact variant remains discoverable for inline selector')
+local key=variants[1]
+local x=W.ServerMarket.Project(item,key,'recent',14);settle()
+assert(B.Status().loaded_parts<=math.max(1,initiallyLoaded),'focused history walked unrelated partitions')
+assert(x.record and x.facts.recent.value==recent and (market=='unavailable'and x.facts.mval==nil or market~='unavailable'and x.facts.mval and x.facts.mval.value==100),'summary reference values changed')
+assert(x.facts.supply.items==10 and x.facts.comp==nil,'external summary cannot authorize competition')
 if B.Manifest().contract_version==2 then
- assert(p.projection.series and #p.projection.series.points>=1 and p.projection.series.points[#p.projection.series.points].price==recent,'actual Market daily chart missing')
- assert(p.chartCard.heading:GetText():find('actual daily observations',1,true))
+ assert(x.series and #x.series.points>=1 and x.series.points[#x.series.points].price==recent,'actual daily history must remain available inline')
 else
- assert(p.projection.series==nil and p.chart.msg:GetText():find('not a daily price series',1,true),'summary became a daily chart')
+ assert(x.series==nil,'price-only compact summary must not become invented daily history')
 end
-assert(p.contextText:GetText():find('Horde',1,true) and p.coverage:GetText():find('current observed exact variants',1,true))
-assert(p.aggregateText:find(B.Status().generation,1,true),'diagnostics lost actual generation')
-assert(#p.serverVariant==64 and not p.contextText:GetText():find(p.serverVariant,1,true),'ordinary view requires a variant hash')
-A.Market.Variant('');settle()
-local evidence=W.ServerMarket.Evidence(item,p.serverVariant)
-assert(evidence.tier=='broad_summary' and not evidence.local_competition)
-for i=1,25 do A.Go('browse');A.Go('market');settle()end
-assert(fingerprint(profile)..fingerprint(db)==before,'external research rewrote local scans, history or preferences')
-assert(B.Status().decoded_parts<=1 and W.Market.Source().market.key~='server','external data changed pricing defaults')
-print('PASSED actual Workshop Market summary presentation, automatic recognition, exact research selection, no fabricated history or local mutation')
+assert(x.header.market.faction=='Horde'and x.source=='market_server')
+assert(x.header.generation_id==B.Status().generation,'exact generation provenance retained')
+local evidence=W.ServerMarket.Evidence(item,key)
+assert(evidence.tier=='broad_summary'and not evidence.local_competition)
+-- Check the legacy Opportunities/ServerMarket link keeps the exact upstream
+-- selection without asking its caller to know the new Browse presentation.
+local shown,open=A.IsShown,A.OpenBrowse
+local routed
+A.IsShown=function()return true end
+A.OpenBrowse=function(id,quantity,opt)routed={item=id,quantity=quantity,options=opt};return true end
+assert(A.OpenMarket(item,{market='server',serverVariant=key}))
+assert(routed.item==item and routed.options.serverVariant==key and routed.options.market=='server'and not routed.options.live)
+A.IsShown,A.OpenBrowse=shown,open
+assert(fingerprint(profile)..fingerprint(db)==before,'inline research changed saved scans/history/preferences')
+assert(B.Status().decoded_parts<=1 and W.Market.Source().market.key~='server','external history changed pricing defaults')
+print('PASSED: retained compact-summary history, exact deep-link context and bounded partition reads')

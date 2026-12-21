@@ -576,3 +576,217 @@ function M.PlaceCompanion(frame, context)
     if frame.minimized then frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -12, -12)
     else frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
 end
+
+-- Feature-scoped adapters retain the reminder editor's existing contracts.
+local RM = setmetatable({}, { __index = M })
+local RW = setmetatable({}, { __index = Wg })
+M.ReminderUI, M.ReminderWidgets = RM, RW
+local Q, C = R.QuietForged, R.DesignComponents
+if Q and C then
+    local roles = { title = "windowTitle", brand = "windowTitle", heading = "sectionTitle",
+        small = "supporting", meta = "supporting", body = "body" }
+    RW.pal = setmetatable({
+        text = Q.Color("bodyText"), textDim = Q.Color("supportText"),
+        bronzeText = Q.Color("accentText"), bronzeLo = Q.Color("separator"),
+        sage = Q.Color("success"), stone = Q.Color("disabledForeground"),
+        teal = Q.Color("accentText"), tealHi = Q.Color("accentText"),
+        tealLo = Q.Color("selectionBackground"),
+    }, { __index = pal })
+    function RW.Text(parent, kind, layer)
+        return Q.Font(R.Look.Text(parent, kind, layer), roles[kind] or "body")
+    end
+    function RM.ReminderFont(fs, size, ivory, role)
+        local color = { fs:GetTextColor() }
+        Q.Font(fs, (role == "serif" or size >= 17) and "sectionTitle" or "body", size)
+        if not ivory and color[1] then fs:SetTextColor(unpack(color)) end
+        return fs
+    end
+    local function Button(parent, label, width, variant, onClick, height)
+        local b = C.Button(Q.Context(parent), parent, label, width, variant, onClick, height or 24)
+        b.quietForgedReminderNative = true
+        Q.Font(b.text, "controlLabel", 14)
+        b.text:ClearAllPoints()
+        b.text:SetPoint("CENTER")
+        b.text:SetWidth(math.max(1, width - 9))
+        function b:SetActive(on) self:SetEnabled(on == true) end
+        return b
+    end
+    function RW.Button(parent, label, width, kind, onClick)
+        return Button(parent, label, width, kind == "danger" and "destructive" or kind == "primary" and "primary" or "secondary", onClick)
+    end
+    function RM.Segment(parent, label, width, onClick, height)
+        return Button(parent, label, width, "secondary", onClick, height)
+    end
+    function RW.Dropdown(parent, width, onPick, compact)
+        local b = Button(parent, compact and "···" or "", width, compact and "secondary" or "dropdown",
+            function(self) self:OpenMenu() end)
+        b.onPick, b.compactMenu, b.active = onPick, compact == true, true
+        b.quietForgedReminderMenu = true
+        if not compact then
+            b.text:ClearAllPoints()
+            b.text:SetPoint("LEFT", 7, 0)
+            b.text:SetJustifyH("LEFT")
+            b.text:SetWidth(math.max(1, width - 28))
+            b:HookScript("OnSizeChanged", function() b.text:SetWidth(math.max(1, b:GetWidth() - 28)) end)
+            local arrow = C.Art(Q.Context(parent), b, "Controls/dropdown_chevron", "OVERLAY")
+            arrow:SetSize(14, 10); arrow:SetPoint("RIGHT", -6, 0)
+        end
+        function b:OpenMenu() if self.active then Wg.OpenMenu(self) end end
+        function b:SetChoices(choices)
+            self.choices = type(choices) == "function" and choices or function() return choices end
+        end
+        function b:SetValue(value, label)
+            self.value = value
+            self.text:SetText(label or tostring(value or ""))
+        end
+        function b:SetActive(on)
+            self.active = on == true; self:SetEnabled(self.active)
+            if not self.active then Wg.CloseMenu(self) end
+        end
+        b:HookScript("OnHide", function() Wg.CloseMenu(b) end)
+        return b
+    end
+    function RW.ContextMenu(owner, choices, onPick)
+        owner.quietForgedReminderMenu = true
+        return Wg.ContextMenu(owner, choices, onPick)
+    end
+    -- Keep the single settings menu and its native input, choice callbacks
+    -- and font previews, switching paint only for scoped reminder controls.
+    function M.ReminderMenuStyle(menu, on)
+        if not on then
+            if menu.quietReminderBackground and menu.quietReminderBackground:IsShown() then
+                menu.quietReminderBackground:Hide()
+                for _, row in ipairs(menu.rows) do
+                    row.quietReminderSelected:Hide()
+                    row.materialSelected = row.legacyReminderSelected
+                    if row.quietReminderPriorFont then row.text:SetFont(unpack(row.quietReminderPriorFont)) end
+                end
+            end
+            return
+        end
+        M.MenuStyle(menu, false)
+        if not menu.quietReminderBackground then
+            local bg = CreateFrame("Frame", nil, menu)
+            bg:SetAllPoints(menu); bg:SetFrameLevel(menu:GetFrameLevel())
+            C.Floating(Q.Context(menu), menu, bg)
+            menu.quietReminderBackground = bg
+            for _, row in ipairs(menu.rows) do
+                row.quietReminderPriorFont = { row.text:GetFont() }
+                row.quietReminderSelected = C.Fill(Q.Context(menu), row, "selectionBackground", .8)
+            end
+        end
+        menu.quietReminderBackground:Show()
+        menu.materialMode = true
+        menu:SetBackdropColor(0, 0, 0, 0)
+        menu:SetBackdropBorderColor(0, 0, 0, 0)
+        for _, piece in pairs(menu.twichPopover or {}) do piece:Hide() end
+        for _, row in ipairs(menu.rows) do
+            if row.materialSelected ~= row.quietReminderSelected then row.legacyReminderSelected = row.materialSelected end
+            row.materialSelected = row.quietReminderSelected
+            row.materialSelected:Hide(); row.hover:SetAlpha(1)
+            Q.Font(row.text, "body", 14)
+            row.mark:SetColorTexture(unpack(Q.Color("frameAccent")))
+        end
+    end
+    function RW.EditBox(parent, width, height)
+        local box = CreateFrame("EditBox", nil, parent)
+        box:SetSize(width, height or 22)
+        box:SetAutoFocus(false)
+        box:SetTextInsets(6, 6, 0, 0)
+        box:SetScript("OnEscapePressed", box.ClearFocus)
+        box:SetScript("OnEnterPressed", box.ClearFocus)
+        Q.Field(box)
+        Q.Font(box, "body", 14)
+        box.quietForgedReminderNative = true
+        return box
+    end
+    function RM.ReminderControl(control, kind)
+        if not control or control.quietForgedReminderNative or control.quietForgedButton or control.quietForgedField then return end
+        if kind == "field" then Q.Field(control)
+        else
+            Q.Button(control, kind == "confirmation" and "primary" or kind == "danger" and "destructive" or kind == "dropdown" and "dropdown" or "secondary")
+            if control.text then Q.Font(control.text, "controlLabel", 14) end
+        end
+    end
+    function RM.PanelFace(frame, kind)
+        if kind == "canvas" then
+            local bg = CreateFrame("Frame", nil, frame)
+            bg:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
+            bg:SetAllPoints(frame)
+            Q.Panel(bg, "well")
+            return bg
+        end
+        return Q.Panel(frame, (kind == "espresso" or kind == "well" or kind == "editor") and "well" or nil)
+    end
+    function RW.Panel(frame) Q.Panel(frame); return {} end
+    function RW.Well(frame) Q.Panel(frame, "well"); return {} end
+    function RM.Card(frame, lines)
+        for _, line in pairs(lines or {}) do line:Hide() end
+        Q.Panel(frame)
+    end
+    function RM.QuietTile(frame, role, layer, sub)
+        local texture = C.Art(Q.Context(frame), frame, "Materials/charcoal_panel", layer or "BACKGROUND", sub or 0)
+        texture:SetAllPoints(frame)
+        texture:SetHorizTile(true)
+        texture:SetVertTile(true)
+        return texture
+    end
+    function RM.WorkspaceFrame(frame, hollow)
+        local skin = Q.Window(frame, { bare = hollow == true })
+        if hollow then frame.workspaceGrain = RM.QuietTile(frame, "outer", "BACKGROUND", -7) end
+        return skin
+    end
+    function RM.Companion(frame, hollow) return RM.WorkspaceFrame(frame, hollow) end
+    function RM.HeaderBand(frame, height)
+        local seam = C.Fill(Q.Context(frame), frame, "separator", .8, "BORDER")
+        seam:ClearAllPoints()
+        seam:SetPoint("TOPLEFT", 12, -height)
+        seam:SetPoint("TOPRIGHT", -12, -height)
+        seam:SetHeight(1)
+    end
+    function RM.ReminderRow(row) row.sel = Q.Row(row).sel end
+    function RM.MaterialHover(frame, when)
+        if frame.quietForgedRow then return end
+        local skin = Q.Row(frame, { managed = when ~= nil })
+        skin:SetStripe(false)
+        if when then
+            frame:HookScript("OnEnter", function() skin:SetHot(when() and frame:IsEnabled()) end)
+            frame:HookScript("OnLeave", function() skin:SetHot(false) end)
+        end
+    end
+    function RM.ScrollRail(scroll, active)
+        if scroll.quietReminderFit then return scroll.quietReminderFit end
+        Q.Scroll(scroll, { shared = true })
+        local bar = scroll.ScrollBar
+        local full
+        local function Fit()
+            if not full then return end
+            local height = math.max(0, scroll:GetHeight())
+            local position = math.min(scroll:GetVerticalScroll(), math.max(0, full - height))
+            if position ~= scroll:GetVerticalScroll() then scroll:SetVerticalScroll(position) end
+            bar:SetMetrics(full, height, position)
+        end
+        scroll:HookScript("OnSizeChanged", Fit)
+        scroll.quietReminderFit = function(contentHeight) full = contentHeight; Fit() end
+        return scroll.quietReminderFit
+    end
+    function RW.Scroll(parent, contentWidth)
+        local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+        scroll.scrollBarHideable = 1
+        if type(ScrollFrame_OnScrollRangeChanged) == "function" then pcall(ScrollFrame_OnScrollRangeChanged, scroll) end
+        local content = CreateFrame("Frame", nil, scroll)
+        content:SetSize(contentWidth, 1)
+        scroll:SetScrollChild(content)
+        local fit = RM.ScrollRail(scroll)
+        if fit then content:HookScript("OnSizeChanged", function() fit(content:GetHeight()) end) end
+        return scroll, content
+    end
+    function RM.ContextTip(owner, title, body)
+        return C.Tooltip(Q.Context(owner), owner, { title = title, width = 246,
+            text = function()
+                local a, b = body
+                if type(body) == "function" then a, b = body(owner) end
+                return (a or "") .. (b and "\n" .. b or "")
+            end })
+    end
+end

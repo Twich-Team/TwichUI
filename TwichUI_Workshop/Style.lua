@@ -1,8 +1,6 @@
 -- TwichUI Workshop: the window's presentation helpers (W.UI)
--- The approved settings look, drawn through the core's shared pieces (R.CraftLook, R.Look, R.FrameLook), so the Workshop looks like the
--- settings window's family without that addon being loaded. Nothing here reads or writes saved data, registers an event or runs per frame;
--- every helper makes its textures once, when the window is built. The views (View*.lua) register themselves in UI.pages; Window.lua builds
--- the shell and calls them.
+-- Presentation adapters for the shared design components. The Workshop retains its pooled row and view contracts, and can run against
+-- the stand-in look in isolated tests. This file does not read or write saved data; the views register in UI.pages and Window.lua calls them.
 --
 --   UI.Text(parent, size, color, role)      a native font string in the crafted fonts (role "serif" / "strong"; see CraftLook.Font)
 --   UI.Panel(frame, kind)                   a card ("card"), editor ("editor"), well ("canvas") or dark ("espresso") surface
@@ -18,7 +16,7 @@
 --                                           row:SyncHover()); the row owns OnEnter / OnLeave, tooltips go in row.TipEnter / row.TipLeave
 --   UI.WrapHover(frame, on, off)            a hover for a non-row (a card) that wraps its scripts: call after its tooltip is set
 --   UI.PassClicks(btn, row)                 a picture's unmodified click chooses the row it sits on
---   UI.Chip(parent, w, h)                   a status chip (chip:Set(text, status, tone)): a bronze-framed leather pill, a status picture and a line
+--   UI.Chip(parent, w, h)                   a shared status chip (chip:Set(text, status, tone)) with an optional status picture
 --   UI.Chevron(parent)                      a "›" in the heading font
 --   UI.Triangle(parent, w)                  a small solid triangle (:SetDirection("up"|"down"), :SetColor(c, a)); no texture file
 --   UI.SortHead(parent, text, w, onClick)   a sortable column heading: :SetSort(active, desc) draws the direction, gold when it is the sort
@@ -35,9 +33,26 @@ local W = R.Workshop
 local UI = { pages = {}, order = {}, lists = {}, heads = {} }   -- lists: recipes, queue, mats, shop, opps; heads: the sortable headings
 W.UI = UI
 
+local Q, C = R.QuietForged, R.DesignComponents
 local L, K, CL, F   -- Look, its palette, CraftLook, FrameLook: looked up when the window is first built
 function UI.Init()
     L, K, CL, F = R.Look, R.Look.pal, R.CraftLook, R.FrameLook
+    if Q then
+        K = setmetatable({text=Q.Color("bodyText"), textDim=Q.Color("supportText"), stone=Q.Color("supportText"),
+            bronzeLo=Q.Color("separator"), bronze=Q.Color("frameAccent"), bronzeText=Q.Color("accentText"),
+            ink=Q.Color("inputBackground"), sage=Q.Color("success"), ember=Q.Color("error")}, {__index=K})
+        if not R.LegacyDesign then
+            CL = setmetatable({}, {__index=CL})
+            function CL.ScrollRail(scroll)
+                Q.Scroll(scroll,{shared=true})
+                local rail=scroll.ScrollBar
+                return function(length)
+                    local height=scroll:GetHeight()
+                    if height>0 then rail:SetMetrics(length,height,scroll:GetVerticalScroll()) end
+                end
+            end
+        end
+    end
     UI.L, UI.K, UI.CL, UI.F = L, K, CL, F
 end
 
@@ -122,6 +137,7 @@ end
 -- Surfaces
 ---------------------------------------------------------------------------
 function UI.Panel(frame, kind)
+    if Q then return Q.Panel(frame, (kind=="canvas" or kind=="editor") and "well" or kind) end
     return CL.PanelFace(frame, kind or "card")
 end
 
@@ -138,33 +154,39 @@ end
 -- never replaces the scripts, so the hover cannot be lost to the order two pieces of code touched the row in. A picture or button that sits
 -- on the row takes the pointer from it, so row:Follow(child) (after the child's own scripts are final) keeps the row lit while the pointer is
 -- on the child. row.hovered says whether the row is lit; row:SyncHover() re-reads the pointer (a recycled row that scrolled under it).
-function UI.Hover(row, corner)
-    local c = corner or 8
-    local stripe = L.Solid(row, "BACKGROUND", K.text, 0.028)
-    stripe:SetDrawLayer("BACKGROUND", 0)
-    stripe:SetPoint("TOPLEFT", 2, 0); stripe:SetPoint("BOTTOMRIGHT", -2, 0)
-    stripe:Hide()
-    local sel = CL.Sheet(row, "selection", { layer = "BACKGROUND", sub = 3, corner = c })
-    sel:SetShown(false)
-    local hot = CL.Sheet(row, "selection-hot", { layer = "BACKGROUND", sub = 2, corner = c })
-    hot:SetAlpha(0)
-    local rim = CL.Sheet(row, "hover-rim", { layer = "OVERLAY", sub = 2, corner = c })
-    rim:SetAlpha(0)
-    local lift = L.Solid(row, "OVERLAY", K.bronzeHi, 1)   -- the lit top edge (shown by its alpha)
-    lift:SetHeight(1)
-    lift:SetPoint("TOPLEFT", 7, -1); lift:SetPoint("TOPRIGHT", -7, -1)
-    local bar = L.Solid(row, "ARTWORK", K.bronzeText, 0.95)
-    bar:SetWidth(3)
-    bar:SetPoint("TOPLEFT", 3, -6); bar:SetPoint("BOTTOMLEFT", 3, 6)
-    bar:Hide()
-    row.twichSel, row.twichHot, row.twichRim, row.twichStripe = sel, hot, rim, stripe
+function UI.Hover(row, corner, skin)
+    if not skin and R.QuietForged then skin=R.QuietForged.Row(row,{managed=true}) end
+    row:EnableMouse(true)
+    local stripe, sel, hot, rim, lift, bar, fade
+    if not skin then
+        local c = corner or 8
+        stripe = L.Solid(row, "BACKGROUND", K.text, 0.028)
+        stripe:SetDrawLayer("BACKGROUND", 0)
+        stripe:SetPoint("TOPLEFT", 2, 0); stripe:SetPoint("BOTTOMRIGHT", -2, 0)
+        stripe:Hide()
+        sel = CL.Sheet(row, "selection", { layer = "BACKGROUND", sub = 3, corner = c })
+        sel:SetShown(false)
+        hot = CL.Sheet(row, "selection-hot", { layer = "BACKGROUND", sub = 2, corner = c })
+        hot:SetAlpha(0)
+        rim = CL.Sheet(row, "hover-rim", { layer = "OVERLAY", sub = 2, corner = c })
+        rim:SetAlpha(0)
+        lift = L.Solid(row, "OVERLAY", K.bronzeHi, 1)   -- the lit top edge (shown by its alpha)
+        lift:SetHeight(1)
+        lift:SetPoint("TOPLEFT", 7, -1); lift:SetPoint("TOPRIGHT", -7, -1)
+        bar = L.Solid(row, "ARTWORK", K.bronzeText, 0.95)
+        bar:SetWidth(3)
+        bar:SetPoint("TOPLEFT", 3, -6); bar:SetPoint("BOTTOMLEFT", 3, 6)
+        bar:Hide()
+        row.twichSel, row.twichHot, row.twichRim, row.twichStripe = sel, hot, rim, stripe
+    end
     local M = L.Motion
     local function Apply(v)   -- v: how lit the row is, 0 to 1
+        if skin then skin:SetHot(v > 0); return end
         hot:SetAlpha(v * (row.selected and 0.4 or 1))
         rim:SetAlpha(v * (row.selected and 0.6 or 1))
         lift:SetAlpha(v * 0.55)
     end
-    local fade = M and M.Fader(Apply, 0) or nil
+    fade = not skin and M and M.Fader(Apply, 0) or nil
     row.twichFade = fade
     row.hovered = false
     function row:SetHot(on)
@@ -186,11 +208,13 @@ function UI.Hover(row, corner)
     end
     row:SetScript("OnEnter", function(self)
         self:SetHot(true)
+        if skin and skin.RecordPointer then skin:RecordPointer("enter",self) end
         if self.TipEnter then self:TipEnter() end
     end)
     row:SetScript("OnLeave", function(self)
         if self.TipLeave then self:TipLeave() end
         if not Pointer(self) then self:SetHot(false) end
+        if skin and skin.RecordPointer then skin:RecordPointer("leave",self) end
     end)
     local function TipIsMine(self)
         if not (GameTooltip and GameTooltip.GetOwner) then return false end
@@ -208,14 +232,16 @@ function UI.Hover(row, corner)
         follow = follow or {}
         follow[#follow + 1] = child
         local enter, leave = child:GetScript("OnEnter"), child:GetScript("OnLeave")
-        child:SetScript("OnEnter", function(...) row:SetHot(true); if enter then enter(...) end end)
+        child:SetScript("OnEnter", function(...) row:SetHot(true);if skin and skin.RecordPointer then skin:RecordPointer("enter",child) end; if enter then enter(...) end end)
         child:SetScript("OnLeave", function(...)
             if leave then leave(...) end
-            if not (row.IsMouseOver and row:IsMouseOver()) then row:SetHot(false) end
+            if not (row.IsMouseOver and row:IsMouseOver()) and not Pointer(row) then row:SetHot(false) end
+            if skin and skin.RecordPointer then skin:RecordPointer("leave",child) end
         end)
     end
     function row:SyncHover()
-        local over = self.IsMouseOver and self:IsMouseOver() and true or false
+        local c=TwichUI.DesignComponents
+        local over = skin and c and c.PointerInside(self) or (not skin and (self.IsMouseOver and self:IsMouseOver() or Pointer(self))) or false
         if over ~= self.hovered then self:SetHot(over) end
     end
     -- after the list filled this row with other data: the lit state follows the pointer, and a tooltip it shows is drawn again from the new data
@@ -225,10 +251,15 @@ function UI.Hover(row, corner)
     end
     function row:SetSelected(on)
         self.selected = on and true or false
-        sel:SetShown(self.selected); bar:SetShown(self.selected)
+        if skin then skin:SetSelected(self.selected)
+        else sel:SetShown(self.selected); bar:SetShown(self.selected) end
         Apply(fade and fade.value or (self.hovered and 1 or 0))   -- hover and the chosen state share the row: re-weigh them
     end
-    function row:SetStripe(on) stripe:SetShown(on and not self.selected and true or false); self.striped = on and true or false end
+    function row:SetStripe(on)
+        self.striped = on and true or false
+        if skin then skin:SetStripe(self.striped)
+        else stripe:SetShown(on and not self.selected and true or false) end
+    end
     -- Auction rows are pooled after page construction. The binder scopes itself
     -- to the Auction House root, leaving other Workshop rows untouched.
     local auction=W.AuctionUI
@@ -236,6 +267,10 @@ function UI.Hover(row, corner)
 end
 
 function UI.ItemIcon(parent, size)
+    if Q then
+        local frame, _, art=C.Icon(Q.Context(parent),parent,size,nil)
+        frame.tex=art; art:Show(); return frame
+    end
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetSize(size, size)
     local back = L.Solid(holder, "BACKGROUND", K.ink, 1)
@@ -359,7 +394,7 @@ function UI.ArtButton(parent, label, art, w, kind, onClick, h)
 end
 
 function UI.Segment(parent, label, w, onClick)
-    local b = CL.Segment(parent, label, w, onClick)
+    local b = Q and C.Tab and C.Tab(Q.Context(parent),parent,label,w,onClick,26) or CL.Segment(parent, label, w, onClick)
     b:SetHeight(26)
     CL.Font(b.text, 13)
     function b:SetOn(on) self.on = on and true or false; self:SetSelected(self.on) end
@@ -397,7 +432,12 @@ end
 -- A scrolling list that makes only the rows it can show. The caller places list.box. minH is the height assumed until the game has
 -- laid the list out (and in the tests, which have no layout); afterwards the real height decides how many rows exist.
 ---------------------------------------------------------------------------
-function UI.List(parent, rowH, make, minH, surface, slim)
+function UI.HeaderBand(parent,top,height)
+    if Q then return C.HeaderSurface(Q.Context(parent),parent,top,height,4) end
+end
+
+function UI.List(parent, rowH, make, minH, surface, slim, style)
+    local UI = style or UI
     local box = CreateFrame("Frame", nil, parent)
     if surface ~= false then UI.Panel(box, surface or "canvas") end
     local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
@@ -409,10 +449,11 @@ function UI.List(parent, rowH, make, minH, surface, slim)
         bar:SetPoint("TOPLEFT", sf, "TOPRIGHT", 3, -16)
         bar:SetPoint("BOTTOMLEFT", sf, "BOTTOMRIGHT", 3, 16)
     end
-    local fit = CL.ScrollRail(sf, nil, nil, slim and "slim" or nil)
+    local fit = UI.CL.ScrollRail(sf, nil, nil, slim and "slim" or nil)
     local content = CreateFrame("Frame", nil, sf)
     content:SetSize(math.max(1, (sf:GetWidth() or 0)), 1)
     sf:SetScrollChild(content)
+    if sf.SetClipsChildren then sf:SetClipsChildren(true) end
     local list = { box = box, scroll = sf, content = content, rows = {}, data = {}, rowH = rowH, fit = fit, minH = minH or rowH * 4 }
     list.empty = UI.Text(box, 14, K.textDim)
     list.empty:SetPoint("TOPLEFT", 14, -14)
@@ -424,12 +465,16 @@ function UI.List(parent, rowH, make, minH, surface, slim)
         return h > rowH and h or list.minH
     end
     function list:Layout()
+        local perf=R.Perf and R.Perf.on and R.Perf.Start("workshop.listLayout")
         local data, rows = self.data, self.rows
-        content:SetHeight(math.max(#data * rowH, 1))
-        local w = sf:GetWidth() or 0
-        if w > 1 then content:SetWidth(w) end
-        local first = math.floor((sf:GetVerticalScroll() or 0) / rowH)
-        local count = math.ceil(Height() / rowH) + 1
+        local total=math.max(#data*rowH,1)
+        if math.abs(content:GetHeight()-total)>.01 then content:SetHeight(total) end
+        local w=sf:GetWidth() or 0
+        if w>1 and math.abs(content:GetWidth()-w)>.01 then content:SetWidth(w) end
+        local scrolled=sf:GetVerticalScroll() or 0
+        local height=Height()
+        local first=math.floor(scrolled/rowH)
+        local count=math.ceil(height/rowH)+1
         for i = 1, count do
             local idx = first + i
             local row = rows[i]
@@ -439,10 +484,16 @@ function UI.List(parent, rowH, make, minH, surface, slim)
                     row:SetHeight(rowH)
                     rows[i] = row
                 end
-                row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(idx - 1) * rowH)
-                row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -(idx - 1) * rowH)
-                row:Show()
+                if row.twichListIndex~=idx then
+                    row.twichListIndex=idx
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT",content,"TOPLEFT",0,-(idx-1)*rowH)
+                    row:SetPoint("TOPRIGHT",content,"TOPRIGHT",0,-(idx-1)*rowH)
+                end
+                local rowTop=(idx-1)*rowH-scrolled
+                local complete=not self.completeRows or (rowTop>=-.01 and rowTop+rowH<=height+.01)
+                row:SetShown(complete)
+                if (style or Q) and row.data~=data[idx] and row.quietForgedRow then row.quietForgedRow:Reset();row.hovered,row.selected=false,false end
                 row.fill(row, data[idx], idx)
                 if row.SetStripe then row:SetStripe(idx % 2 == 0) end
                 if row.RefreshHover then row:RefreshHover() end
@@ -452,6 +503,7 @@ function UI.List(parent, rowH, make, minH, surface, slim)
         end
         for i = count + 1, #rows do rows[i]:Hide() end
         if self.fit then self.fit(#data * rowH) end
+        if perf then R.Perf.Stop(perf) end
     end
     local function Viewport()
         list:Layout()
@@ -474,10 +526,17 @@ end
 
 -- A column heading over a list (meta text, right-aligned by default)
 function UI.Head(parent, text, w, justify)
-    local h = UI.Text(parent, 12, K.stone)
+    local h = UI.Text(parent, Q and 14 or 12, K.stone)
     h:SetWidth(w)
     h:SetJustifyH(justify or "RIGHT")
     h:SetText(text)
+    if Q then
+        for size=14,11,-1 do
+            Q.Font(h,"tableHeader",size)
+            if C.TextWidth(h)<=w then break end
+        end
+        UI.Paint(h,K.stone)
+    end
     return h
 end
 
@@ -595,6 +654,32 @@ end
 -- A column heading that sorts. Not the sort: a quiet pair of small triangles says "this can be sorted"; the sort shows one gold triangle,
 -- pointing down for highest first and up for lowest first, so the state is a shape as well as a colour. h.text is the label.
 function UI.SortHead(parent, text, w, onClick)
+    if Q then
+        local ctx=Q.Context(parent)
+        local h=CreateFrame("Button",nil,parent); h:SetSize(w,30)
+        h.text=UI.Head(h,text,w-16,"RIGHT")
+        h.text:SetPoint("TOPRIGHT",-16,0); h.text:SetHeight(16)
+        h.sub=UI.Text(h,11,K.stone);h.sub:SetPoint("TOPLEFT",0,-17);h.sub:SetPoint("TOPRIGHT",0,-17);h.sub:SetJustifyH("RIGHT")
+        local indicator=C.SortIndicator(ctx,h,h.text,true)
+        C.HeaderFeedback(ctx,h)
+        h.label=text
+        function h:SetLabel(label,sub)
+            self.label=label; self.text:SetText(label); self.sub:SetText(sub or "")
+            for size=14,11,-1 do
+                Q.Font(self.text,"tableHeader",size)
+                if C.TextWidth(self.text)<=w-16 then break end
+            end
+            UI.Paint(self.text,self.active and K.bronzeText or K.stone)
+        end
+        function h:SetSort(active,desc)
+            self.active,self.desc=active==true,desc==true
+            indicator:SetState(self.active,not self.desc)
+            UI.Paint(self.text,self.active and K.bronzeText or K.stone)
+        end
+        h:SetScript("OnClick",function(self) if onClick then onClick(self) end end)
+        h:SetSort(false,true)
+        return h
+    end
     local h = CreateFrame("Button", nil, parent)
     h:SetSize(w, 30)
     h.text = UI.Text(h, 12, K.stone)
@@ -644,6 +729,15 @@ end
 -- its walls so the unfilled part reads as empty; the fill is a flat tone with a darker lower half, a lit top line and a lit end, so it reads
 -- as a raised bar without relying on a gradient. Every texture is made once; :SetFraction only moves the fill's width.
 function UI.Meter(parent, w, h)
+    if Q then
+        local meter,bar=C.Progress(Q.Context(parent),parent,w,h or 10,K.sage,0,false)
+        meter.frac=0
+        function meter:SetFraction(value)
+            self.frac=math.max(0,math.min(1,tonumber(value) or 0)); bar:SetValue(self.frac*100)
+        end
+        function meter:SetTone(color) bar:SetStatusBarColor(unpack(color)) end
+        return meter
+    end
     local m = CreateFrame("Frame", nil, parent)
     h = h or 10
     m:SetSize(w, h)
@@ -693,18 +787,18 @@ function UI.Meter(parent, w, h)
     return m
 end
 
--- A status chip: a shallow bronze-framed leather pill with a small status picture and a short line (chip:Set(text, status, tone)). status is
--- "done" | "current" | "failed" | nil (no picture); tone a palette colour for the text. Decorative: the caller adds a tooltip (UI.TipFn).
-function UI.Chip(parent, w, h)
-    local chip = CreateFrame("Frame", nil, parent)
+-- A status chip with an optional status picture. status is "done" | "current" | "failed" | nil; tone is a palette colour for the text.
+-- The caller supplies its domain tooltip and click behavior, if any.
+function UI.Chip(parent, w, h, style)
+    local UI = style or UI
+    local chip = Q and C.Chip(Q.Context(parent),parent,w,"",{kind="info"}) or CreateFrame("Frame",nil,parent)
     h = h or 24
-    chip:SetSize(w, h)
-    chip:EnableMouse(true)
-    chip.sheet = CL.Sheet(chip, "chip", { layer = "ARTWORK", sub = 4, corner = 12 })
+    chip:SetSize(w,h);chip:EnableMouse(true)
+    if Q then chip.button:EnableMouse(false) else chip.sheet=style and style.ChipSkin(chip,h) or CL.Sheet(chip,"chip",{layer="ARTWORK",sub=4,corner=12}) end
     chip.icon = chip:CreateTexture(nil, "OVERLAY")
     chip.icon:SetSize(14, 14)
     chip.icon:SetPoint("LEFT", 10, 0)
-    chip.text = UI.Text(chip, 13, K.text)
+    if Q then chip.text:ClearAllPoints() else chip.text=UI.Text(chip,13,K.text) end
     chip.text:SetPoint("LEFT", chip.icon, "RIGHT", 6, 0)
     chip.text:SetPoint("RIGHT", -12, 0)
     function chip:Set(text, status, tone)
@@ -723,7 +817,7 @@ function UI.Chip(parent, w, h)
             self.text:SetPoint("RIGHT", -12, 0)
         end
         self.status = status
-        local want = math.ceil((self.text:GetStringWidth() or 0)) + (status and 30 or 12) + 12
+        local want = (Q and C.TextWidth(self.text) or math.ceil((self.text:GetStringWidth() or 0))) + (status and 30 or 12) + 12
         self:SetWidth(math.max(90, math.min(self.maxW or want, want)))
     end
     return chip

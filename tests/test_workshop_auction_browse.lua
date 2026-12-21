@@ -61,21 +61,40 @@ for seed=1,80 do
   same(row.unit>=prior,true,"ascending normalized prices");prior=row.unit
  end
 end
+assert(W.AdvisorData.Track(11));local trackedBefore=W.AdvisorData.Tracked()
 A.Show();local p=A.Page("browse")
 for i=1,30 do FlushTimers() end
 same(#p.list.data,4,"actual view uses market adapter")
 same(p.detail.buy:IsEnabled(),false,"Buy disabled centrally and in UI")
 same(p.selected,10);same(p.list.data[1].estimate,300)
 Press.Must(p.list.rows[2]);same(p.selected,11,"row resolves current pooled data")
-Press.Must(p.detail.track);same(W.AdvisorData.Tracked()[11],true,"shared tracked set")
-Press.Must(p.detail.track);same(W.AdvisorData.Tracked()[11],nil,"untrack uses shared set")
+same(p.detail.more,nil,"no tracking-only inspector control")
+same(p.detail.actionsMenu,nil,"no orphan tracking menu")
+same(A.TrackButton,nil,"Auction House tracking factory removed")
+same(W.AdvisorData.Tracked(),trackedBefore,"existing tracked table is preserved")
+same(W.AdvisorData.Tracked()[11],true,"existing tracked item remains")
+local lists=W.AuctionLists
+local listOne=assert(lists.Create("Context supplies"));local listTwo=assert(lists.Create("Context crafting"))
+local contextRow=p.list.rows[2]
+contextRow:GetScript("OnClick")(contextRow,"RightButton")
+contextRow.contextMenu:ReviewChoose(3);contextRow.contextMenu:ReviewChoose(1)
+same(lists.Has(listOne,"11:0"),true,"context uses selected item identity")
+same(contextRow.mark.saved,true,"row bookmark updates immediately")
+same(p.detail.mark.saved,true,"inspector bookmark updates immediately")
+contextRow:GetScript("OnClick")(contextRow,"RightButton")
+contextRow.contextMenu:ReviewChoose(3);contextRow.contextMenu:ReviewChoose(2)
+same(lists.Has(listTwo,"11:0"),true,"second membership added")
+same(#contextRow.mark.listNames,2,"row artwork membership details synchronize")
+same(#p.detail.mark.listNames,2,"inspector membership details synchronize")
+same(W.AdvisorData.Tracked(),trackedBefore,"list edits preserve shared tracked data")
+
 A.Browse.Filter("quality",3); for i=1,30 do FlushTimers() end
 same(#p.list.data,1,"quality filter");same(p.list.data[1].item,12)
 Press.Must(p.reset);for i=1,30 do FlushTimers() end
 A.Browse.Search("absent");for i=1,30 do FlushTimers() end
 same(p.search.hint:IsShown(),false,"programmatic search hides placeholder")
-same(p.detail.compare:IsEnabled(),false,"empty comparison disabled")
-same(p.detail.track.text:GetText(),"Track","empty tracking label reset")
+same(p.detail.compare,nil,"redundant scroll-only Compare removed")
+same(p.detail.more,nil,"tracking-only inspector action is absent")
 same(#p.list.data,0);same(p.list.empty:GetText():find("No stored",1,true)~=nil,true,"honest empty")
 A.OpenBrowse(14,8);for i=1,30 do FlushTimers() end
 same(#p.list.data,1);same(p.list.data[1].unit,nil,"Shopping item without price")
@@ -89,19 +108,19 @@ local ticks=0
 while p.job do FlushTimers();ticks=ticks+1;assert(ticks<3000,"job finishes") end
 same(#p.rows,6000);same(#p.list.rows<30,true,"bounded row pool")
 same(ticks>50,true,"sort and catalog cooperatively sliced")
-p.list.scroll:SetVerticalScroll(56*120+17);p.list:Layout()
+p.list.scroll:SetVerticalScroll(p.list.rowH*120+17);p.list:Layout()
 local top=p.list.data[121].item
 A.Browse.Select(p.list.data[500].item);local selected=p.selected
 p:GetScript("OnEvent")(p,"GET_ITEM_INFO_RECEIVED",10,true)
 FlushTimers()
 while p.job do FlushTimers() end
 same(p.selected,selected,"metadata preserves selection")
-same(p.list.data[math.floor(p.list.scroll:GetVerticalScroll()/56)+1].item,top,"metadata preserves top identity")
-same(p.list.scroll:GetVerticalScroll()%56,17,"metadata preserves within-row offset")
+same(p.list.data[math.floor(p.list.scroll:GetVerticalScroll()/p.list.rowH)+1].item,top,"metadata preserves top identity")
+same(p.list.scroll:GetVerticalScroll()%p.list.rowH,17,"metadata preserves within-row offset")
 A.Go("shopping");same(#p.list.data,0,"hidden results released");same(p.rows,nil);same(p.market,nil)
 A.Go("browse");while p.job do FlushTimers() end
 same(p.selected,selected,"page return preserves selected identity")
-same(p.list.scroll:GetVerticalScroll(),56*120+17,"page return keeps viewport")
+same(p.list.scroll:GetVerticalScroll(),p.list.rowH*120+17,"page return keeps viewport")
 -- Cancelled metadata jobs never repaint a hidden page.
 A.Browse.Search("Earth");A.Hide();for i=1,20 do FlushTimers() end
 same(p.job,nil);same(#p.list.data,0)
@@ -123,8 +142,8 @@ print(("Auction Browse 20k synthetic: %d slices, %.3f s total, %.3f ms longest (
 A.Show();W.AdvisorData.Info=function() error("synthetic unavailable metadata") end
 for i=1,20 do FlushTimers() end
 same(p.error~=nil,true);same(p.search.hint:IsShown(),false,"programmatic search hides placeholder")
-same(p.detail.compare:IsEnabled(),false,"empty comparison disabled")
-same(p.detail.track.text:GetText(),"Track","empty tracking label reset")
+same(p.detail.compare,nil,"redundant scroll-only Compare removed")
+same(p.detail.more,nil,"tracking-only inspector action is absent")
 same(#p.list.data,0);same(p.list.empty:GetText():find("could not",1,true)~=nil,true)
 A.Hide()
 print("PASSED: Auction Browse "..n.." checks")

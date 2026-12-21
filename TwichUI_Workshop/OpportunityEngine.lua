@@ -64,7 +64,7 @@ function Engine:Prioritize(ids)
     for i=math.min(#ids,128),1,-1 do local row=self.byId[ids[i]];if row and row.queued then self:Add(row,true)end end
 end
 function Engine:RetryWaiting()
-    if not self.args or self.paused then return end
+    if not self.args or self.paused or self.waiting == 0 then return end
     self.retry=true;self:EnsureWorker();self:Schedule()
 end
 function Engine:Work()coroutine.yield()end
@@ -101,7 +101,17 @@ function Engine:ApplyIncoming()
         local item,version=next(self.incoming);if not item then return end
         self.incoming[item]=nil
         for _,row in ipairs(self.dependencies[item]or {})do
-            if row.serial<version then self:Dirty(row)end
+            if row.serial < version then
+                -- A waiting row already asked for its dependencies. Do not
+                -- recalculate it for each completion while another still loads.
+                local waiting = false
+                if row.waiting and self.args.ready then
+                    for _, dep in ipairs(row.dependencies) do
+                        if not self.args.ready(dep) then waiting = true; break end
+                    end
+                end
+                if not waiting then self:Dirty(row) end
+            end
             self:Work()
         end
     end
@@ -115,7 +125,7 @@ function Engine:Notify()
     end)
 end
 function Engine:Cancel(clear)
-    local hadWork=self.co~=nil or self.pending>0
+    local hadWork=not self.paused and (self.co~=nil or self.pending>0)
     if self.args and self.args.release then self.args.release()end
     self.token=self.token+1;self.co=nil;self.scheduled=false;self.notifying=false;self.paused=true
     if self.args and self.args.estimator then self.args.estimator.work=nil;self.args.estimator.worker=nil end
@@ -391,6 +401,7 @@ end
 function Engine:Status()
     local out={};for k,v in pairs(self.stats)do out[k]=v end
     out.known=self.summary.total;out.pending=self.pending;out.waiting=self.waiting;out.settled=self.completed;out.running=self.co~=nil
+    out.error=self.error;out.notifying=self.notifying==true
     out.retained=#self.all;out.refreshing=self.co~=nil or self.pending>0 or self.waiting>0 or self.presentDirty==true
     return out
 end

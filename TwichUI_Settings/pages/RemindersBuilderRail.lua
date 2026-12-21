@@ -4,10 +4,10 @@ local Rail = {}
 R.RemindersBuilderRail = Rail
 
 local WIDTH, GAP, INSET = 292, 22, 22
-local ROW, LIST_H = 46, 150
+local ROW, LIST_H = 46, 3 * 46 -- three complete reminder rows in the initial viewport
 
 function Rail.Build(rightWidth, height, onSelect, onEdit)
-    local G, M, D = R.SettingsWidgets, R.SettingsMaterial, R.ReminderDisplay
+    local G, M, D = R.SettingsMaterial.ReminderWidgets, R.SettingsMaterial.ReminderUI, R.ReminderDisplay
     local root = CreateFrame("Frame", nil, UIParent)
     root:SetAllPoints(UIParent)
     root:SetFrameStrata("HIGH")

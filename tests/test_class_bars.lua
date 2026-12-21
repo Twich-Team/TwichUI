@@ -150,7 +150,7 @@ local function UpdateScripts()
   return n
 end
 
-for _, f in ipairs({ "modules/Borders.lua", "modules/MenuStyle.lua", "classbars/Anim.lua", "classbars/Resources.lua",
+for _, f in ipairs({ "modules/Borders.lua", "modules/MenuStyle.lua", "design/Tokens.lua", "design/Theme.lua", "design/Components.lua", "design/Gameplay.lua", "classbars/Anim.lua", "classbars/Resources.lua",
   "classbars/Config.lua", "classbars/Bar.lua", "classbars/Effects.lua", "classbars/Controller.lua" }) do
   local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})
 end
@@ -537,11 +537,13 @@ do
   assert(lit() == 3, "points moved to a new target")
   local first = seg.cells[1]
   assert(first.slot.shown and first.fill.width == first.slot.width, "each cell has its dim slot and a lit fill")
+  assert(first.slot.texture == R.DesignTheme.Asset("Gameplay/status_track_center"), "a depleted cell uses the shared gameplay track artwork")
   -- spacing and sizes
   CB.Set("segmentGap", 10)
   assert(near(seg.cells[2].fill.points[1][4] - seg.cells[1].fill.points[1][4], seg.cells[1].fill.width + 10), "the gap is the spacing")
   CB.Set("secondaryWidth", 40)
   assert(seg.cells[1].fill.width >= 1, "a narrow bar still has visible cells")
+  assert(seg.cells[1].slot == first.slot, "resizing reuses the same artwork")
   CB.ResetGroup("layout")
   -- a Druid changing form
   Reset(); World("DRUID"); W.P[3] = 60

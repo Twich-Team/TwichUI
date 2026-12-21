@@ -21,6 +21,7 @@ local ed                                 -- note editor
 local editingId                          -- nil while writing a new note
 local rows = {}                          -- row frames, reused
 local windows = {}                       -- the Chronicle's own windows, for the appearance code
+local defaultReview = false
 local hintWarn = false                   -- the editor's hint is showing a problem
 
 -- Text and controls are made through chronicle/Appearance.lua, which gives them the player's fonts and
@@ -40,9 +41,49 @@ end
 
 local function Escape(text) return (text or ""):gsub("|", "||") end
 
+-- The legacy palette remains available to the appearance editor. The default
+-- renders the real shared control and forwards its click to the same action.
+local function CommonControl(b, kind)
+    if not R.QuietForged then return b end
+    local Q, DC = R.QuietForged, R.DesignComponents
+    local ctx = Q.Context(b)
+    local function Click() local action = b:GetScript("OnClick"); if action then action(b) end end
+    local shared
+    if kind == "close" then shared = DC.CloseButton(ctx, b, Click, b:GetWidth())
+    else
+        shared = DC.Button(ctx, b, b.text:GetText(), b:GetWidth(), kind, Click, b:GetHeight())
+        if kind == "dropdown" then
+            shared.text:ClearAllPoints(); shared.text:SetPoint("LEFT", 8, 0); shared.text:SetPoint("RIGHT", -24, 0)
+            shared.text:SetJustifyH("LEFT")
+            local chevron = DC.Art(ctx, shared, "Controls/dropdown_chevron", "OVERLAY")
+            chevron:SetSize(16, 12); chevron:SetPoint("RIGHT", -6, 0)
+        end
+    end
+    shared:SetAllPoints(b)
+    b.commonControl = shared
+    local paint = b.Repaint
+    function b:Repaint()
+        paint(self)
+        local useShared = not A.RenderHasCustomLook("borderColor", "borderOpacity")
+            and not A.RenderHasCustomAppearance("buttonStyle", "accentColor", "headerColor", "listColor",
+            "bodyColor", "headingColor", "font", "headingFont", "outline", "customSizes")
+        shared:SetShown(useShared)
+        self.text:SetShown(not useShared)
+        for _, pixel in ipairs(self.chronicleArrow or {}) do pixel:SetShown(not useShared) end
+        if useShared then self:SetBackdropColor(0, 0, 0, 0); self:SetBackdropBorderColor(0, 0, 0, 0) end
+        if kind ~= "close" then shared:SetLabel(self.text:GetText()) end
+        shared:SetEnabled(self:IsEnabled())
+    end
+    b:HookScript("OnEnable", function() b:Repaint() end)
+    b:HookScript("OnDisable", function() b:Repaint() end)
+    b:Repaint()
+    return b
+end
+
 local function Btn(parent, label, w, kind, onClick)
     local b = S.Button(parent, label, w, kind, onClick, PAL)
     A.Track(b.text, "GameFontNormalSmall", "control")
+    CommonControl(b, kind)
     A.Widget(b)
     b.baseWidth = w
     return b
@@ -50,7 +91,8 @@ end
 
 -- A button wide enough for its label in the font in use (never narrower than it was made).
 local function FitButton(b)
-    local width = b.text:GetStringWidth()
+    local label = R.QuietForged and b.commonControl and b.commonControl:IsShown() and b.commonControl.text or b.text
+    local width = R.DesignComponents and R.DesignComponents.TextWidth(label) or label:GetStringWidth()
     if type(width) == "number" and width > 0 then
         local want = math.max(b.baseWidth, math.ceil(width + 20))
         if math.abs((b:GetWidth() or 0) - want) > 0.5 then b:SetWidth(want) end
@@ -78,7 +120,7 @@ local function Window(name, w, h, title, bandH)
     p.title = Text(p, "GameFontNormalLarge", "title", PAL.titleText)
     p.title:SetPoint("TOPLEFT", 18, -12)
     p.title:SetText(title)
-    p.close = A.Widget(S.Close(p, function() p:Hide() end, PAL))
+    p.close = A.Widget(CommonControl(S.Close(p, function() p:Hide() end, PAL), "close"))
     p.close:SetPoint("TOPRIGHT", -9, -9)
     windows[#windows + 1] = p
     return p
@@ -100,7 +142,17 @@ end
 local function Chrome(p, more)
     local inset = A.Surface(p)
     local titleGrow = A.Grow(p.title, 16)
-    S.PaintHeader(p, PAL, inset, p.band + titleGrow + (more or 0))
+    local height = p.band + titleGrow + (more or 0)
+    S.PaintHeader(p, PAL, inset, height)
+    if R.QuietForged then
+        if not p.commonHeader then p.commonHeader = R.DesignComponents.HeaderSurface(R.QuietForged.Context(p), p, inset, height, inset) end
+        local common = p.commonHeader
+        local useShared = not A.RenderHasCustomLook("bgOpacity") and not A.RenderHasCustomAppearance("headerColor", "dividerColor", "showDividers", "accentColor")
+        common.band:SetShown(useShared); common.rule:SetShown(useShared)
+        common.band:ClearAllPoints(); common.band:SetPoint("TOPLEFT", inset, -inset); common.band:SetPoint("TOPRIGHT", -inset, -inset); common.band:SetHeight(height)
+        common.rule:ClearAllPoints(); common.rule:SetPoint("TOPLEFT", common.band, "BOTTOMLEFT"); common.rule:SetPoint("TOPRIGHT", common.band, "BOTTOMRIGHT")
+        for _, part in pairs(p.twichHeader) do part:SetShown(not useShared) end
+    end
     p.title:ClearAllPoints()
     p.title:SetPoint("TOPLEFT", inset + 14, -(inset + 8))
     p.close:ClearAllPoints()
@@ -214,6 +266,7 @@ end
 
 -- entry: the note being changed, or nil to write a new one.
 local function OpenEditor(entry)
+    if defaultReview then return end
     if not ed then BuildEditor() end
     editingId = entry and entry.id or nil
     ed.title:SetText(entry and "Edit note" or "Write a note")
@@ -256,6 +309,7 @@ local function Snippet(entry)
 end
 
 local function AskDelete(entry)
+    if defaultReview then return end
     local id = entry.id
     local what = entry.kind == "note" and "note" or "entry"
     R.Interact.Confirm("TWICHUI_CHRONICLE_DELETE",
@@ -272,9 +326,11 @@ end
 -- Edit and Delete show only while the pointer is on the row (or on one of them).
 local function ShowActions(r)
     local over = r:IsMouseOver()
-    r.hover:SetShown(over)
-    r.delete:SetShown(over)
-    r.edit:SetShown(over and r.entry ~= nil and r.entry.kind == "note")
+    local shared = R.QuietForged and r.commonRow and not A.RenderHasCustomAppearance("hoverOpacity", "accentColor")
+    r.hover:SetShown(over and not shared)
+    if R.QuietForged and r.commonRow then r.commonRow:SetHot(over and shared) end
+    r.delete:SetShown(over and not defaultReview)
+    r.edit:SetShown(over and not defaultReview and r.entry ~= nil and r.entry.kind == "note")
 end
 
 local function Row(i)
@@ -284,6 +340,12 @@ local function Row(i)
     r:SetWidth(ROW_W)
     r:EnableMouse(true)
     S.RowArt(r, PAL)
+    if R.QuietForged then
+        r.commonRow = R.QuietForged.Row(r, { managed = true })
+        r.commonDivider = R.DesignComponents.Divider(R.QuietForged.Context(r), r)
+        r.commonDivider:SetPoint("TOPLEFT", 4, 0)
+        r.commonDivider:SetPoint("TOPRIGHT", -4, 0)
+    end
     r.marker = S.Marker(r, PAL)
     r.when = Text(r, "GameFontDisableSmall", "meta", PAL.stone)
     r.when:SetPoint("TOPLEFT", 32, -8)
@@ -348,6 +410,12 @@ local function Layout()
             r.note:Hide()
         end
         r.hover:Hide(); r.delete:Hide(); r.edit:Hide()
+        if R.QuietForged and r.commonRow then
+            r.commonRow:Reset()
+            local common = not A.RenderHasCustomAppearance("dividerColor", "showDividers")
+            r.line:SetShown(not common and PAL.dividers)
+            r.commonDivider:SetShown(common and PAL.dividers)
+        end
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -y)
         r:SetHeight(h)
@@ -371,6 +439,7 @@ local viewY, viewM                   -- month being shown
 local pickMode = "day"               -- what choosing a day does: "day" or "since"
 
 local function SetFilter(mode, day)
+    if defaultReview then return end
     C.SetFilter(mode, day)
     if mode == "day" or mode == "since" then pickMode = mode end
     W:Refresh()
@@ -426,6 +495,16 @@ local function ShiftMonth(months)
     PaintCalendar()
 end
 
+local function PaintPickerSurface()
+    S.PaintPopover(pop, PAL)
+    if not R.QuietForged or not pop.commonSurface then return end
+    local shared = not A.RenderHasCustomBackground() and not A.RenderHasCustomLook("borderColor", "borderOpacity")
+        and not A.RenderHasCustomAppearance("accentColor")
+    pop.commonSurface:SetShown(shared)
+    for _, part in pairs(pop.twichPopover) do part:SetShown(not shared) end
+    if shared then pop:SetBackdropColor(0, 0, 0, 0); pop:SetBackdropBorderColor(0, 0, 0, 0) end
+end
+
 local function BuildPicker()
     catcher = CreateFrame("Button", nil, f)
     catcher:SetAllPoints(f)
@@ -438,7 +517,13 @@ local function BuildPicker()
     pop:EnableMouse(true)
     pop:SetPoint("TOPLEFT", f.filter, "BOTTOMLEFT", 0, -2)
     S.Popover(pop, PAL)
-    pop:SetScript("OnShow", function() catcher:Show() end)
+    if R.QuietForged then
+        pop.commonSurface = R.DesignComponents.Floating(R.QuietForged.Context(pop), pop)
+        pop.commonSurface:SetAllPoints(pop)
+        pop.commonSurface:SetFrameLevel(pop:GetFrameLevel() - 1)
+        pop.commonSurface:EnableMouse(false)
+    end
+    pop:SetScript("OnShow", function() PaintPickerSurface(); catcher:Show() end)
     pop:SetScript("OnHide", function()
         catcher:Hide()
         for _, cell in ipairs(pop.cells) do R.Interact.HideTip(cell) end   -- a day's tooltip doesn't outlive its calendar
@@ -532,6 +617,7 @@ local function BuildPicker()
 end
 
 local function TogglePicker()
+    if defaultReview then return end
     if not pop then BuildPicker() end
     if pop:IsShown() then pop:Hide() return end
     local _, day = C.GetFilter()
@@ -578,6 +664,7 @@ function W:Refresh()
     local count = active and ("%d of %d entries"):format(n, total) or ("%d %s"):format(total, total == 1 and "entry" or "entries")
     f.sub:SetText(("%s  %s·  %s|r"):format(Escape(C.CharKey()), GREY, count))
     f.filter.text:SetText(C.FilterLabel())
+    if R.QuietForged and f.filter.commonControl then f.filter.commonControl:SetLabel(C.FilterLabel()) end
     f.undated:SetText(active and undated > 0
         and (undated == 1 and "1 entry without a date is only in All time" or undated .. " entries without a date are only in All time") or "")
     f.empty:SetShown(total == 0)
@@ -601,6 +688,22 @@ function StyleMain()
     local inset, titleGrow = Chrome(f, metaGrow)
     local hx = titleGrow + metaGrow
     S.PaintWell(f.box, PAL)
+    if R.QuietForged then
+        local box = f.box
+        if not box.commonWell then
+            box.commonWell, box.commonWellBacking = R.DesignComponents.Material(R.QuietForged.Context(box), box, "worked_iron", "panel")
+        end
+        local useShared = not A.RenderHasCustomLook("bgOpacity", "borderColor", "borderOpacity")
+            and not A.RenderHasCustomAppearance("listColor", "accentColor", "worn")
+        box.commonWell:SetShown(useShared); box.commonWellBacking:SetShown(useShared)
+        if useShared then
+            box:SetBackdropColor(0, 0, 0, 0); box:SetBackdropBorderColor(0, 0, 0, 0)
+            for _, speckle in ipairs(box.twichWell.speckle) do speckle:Hide() end
+            for _, edge in ipairs({ box.twichWell.top, box.twichWell.left, box.twichWell.bottom }) do edge:Hide() end
+        else
+            for _, edge in ipairs({ box.twichWell.top, box.twichWell.left, box.twichWell.bottom }) do edge:Show() end
+        end
+    end
     if f.paintScroll then f.paintScroll() end
     local key = inset .. ":" .. hx
     if f.geoKey ~= key then
@@ -630,7 +733,8 @@ function StyleMain()
     FitButton(f.options)
     FitButton(f.clearBtn)
     -- the filter's label is the chosen day or span: give it room in the font in use
-    local label = f.filter.text:GetStringWidth()
+    local text = R.QuietForged and f.filter.commonControl and f.filter.commonControl:IsShown() and f.filter.commonControl.text or f.filter.text
+    local label = R.DesignComponents and R.DesignComponents.TextWidth(text) or text:GetStringWidth()
     if type(label) == "number" and label > 0 then
         local want = math.max(170, math.ceil(label + 34))
         if math.abs((f.filter:GetWidth() or 0) - want) > 0.5 then f.filter:SetWidth(want) end
@@ -644,7 +748,7 @@ local function Restyle()
     if f then StyleMain() end
     if ed then StyleEditor() end
     if pop then
-        S.PaintPopover(pop, PAL)
+        PaintPickerSurface()
         PaintCalendarColors()
         if pop:IsShown() then PaintCalendar() end
     end
@@ -669,7 +773,7 @@ local function Build()
     f.played:SetPoint("TOPRIGHT", -40, -39)
     f.played:SetJustifyH("RIGHT")
     f.played:SetText("Journey time: \226\128\148")
-    f.filter = A.Widget(S.DropButton(f, 170, TogglePicker, PAL))
+    f.filter = A.Widget(CommonControl(S.DropButton(f, 170, TogglePicker, PAL), "dropdown"))
     A.Track(f.filter.text, "GameFontNormalSmall", "control")
     f.filter:SetPoint("TOPLEFT", 16, -66)
     f.undated = Text(f, "GameFontDisableSmall", "meta", PAL.stone)
@@ -688,7 +792,14 @@ local function Build()
     f.content = CreateFrame("Frame", nil, scroll)
     f.content:SetSize(ROW_W, 1)
     scroll:SetScrollChild(f.content)
-    f.paintScroll = S.ScrollBar(scroll, PAL)
+    if R.QuietForged then
+        R.QuietForged.Scroll(scroll, { shared = true })
+        f.paintScroll = function()
+            local bar = scroll.ScrollBar
+            if bar.SetColors then bar:SetColors(A.RenderHasCustomAppearance("scrollTrackColor") and PAL.track or nil,
+                A.RenderHasCustomAppearance("scrollThumbColor") and PAL.thumb or nil) end
+        end
+    else f.paintScroll = S.ScrollBar(scroll, PAL) end
 
     f.empty = Text(box, "GameFontDisable", "meta", PAL.stone)
     f.empty:SetPoint("CENTER")
@@ -710,6 +821,7 @@ local function Build()
     f.new = Btn(f, "Write a note", 120, "primary", function() OpenEditor(nil) end)
     f.new:SetPoint("BOTTOMLEFT", 16, 16)
     f.options = Btn(f, "Options", 90, "secondary", function()
+        if defaultReview then return end
         f:Hide()
         R:OpenSettings("chronicle")
     end)
@@ -718,14 +830,24 @@ local function Build()
     -- A.Sync first: a setting changed while the window was closed is drawn before it is seen.
     f:SetScript("OnShow", function()
         A.Sync()
-        if R:Enabled("chronicleSound") and PlaySound and SOUNDKIT and SOUNDKIT.IG_ABILITY_PAGE_TURN then
+        if not defaultReview and R:Enabled("chronicleSound") and PlaySound and SOUNDKIT and SOUNDKIT.IG_ABILITY_PAGE_TURN then
             PlaySound(SOUNDKIT.IG_ABILITY_PAGE_TURN)
         end
-        RequestPlayed()
+        if defaultReview then
+            f.played:SetText("Journey time: \226\128\148")
+            FitHeader()
+        else RequestPlayed() end
         W:Refresh()
     end)
     -- The date filter is only for this viewing; the next time the Chronicle opens it starts at All time.
     f:SetScript("OnHide", function()
+        if defaultReview then
+            defaultReview = false
+            if pop then pop:Hide() end
+            A.Cancel()
+            A.EndDefaultReview()
+            return
+        end
         C.ClearFilter()
         pickMode = "day"
         if pop then pop:Hide() end
@@ -735,10 +857,47 @@ local function Build()
     f:Hide()
 end
 
-function W:Show()
+local function ShowWindow()
     if not f then Build() end
     f:Show()
     W:Refresh()
+end
+
+function W:Show()
+    if defaultReview then W:HideDefaultReview() end
+    ShowWindow()
+end
+
+function W:IsDefaultReview()
+    return defaultReview and f ~= nil and f:IsShown()
+end
+
+-- The development-only default review renders the actual Chronicle window.
+-- Its controls cannot edit notes, delete entries, change filters or open
+-- settings; closing the window by any route restores the owner's appearance.
+function W:ShowDefaultReview()
+    if not R.TestLab or InCombatLockdown and InCombatLockdown() or defaultReview
+        or (f and f:IsShown()) or (ed and ed:IsShown()) then return nil end
+    if not f then Build() end
+    if not A.BeginDefaultReview() then return nil end
+    defaultReview = true
+    local ok, err = pcall(ShowWindow)
+    if not ok then
+        W:HideDefaultReview()
+        error(err, 0)
+    end
+    return f
+end
+
+function W:HideDefaultReview()
+    if not defaultReview then return end
+    if f and f:IsShown() then
+        f:Hide() -- the same OnHide cleanup as Esc and the close button
+    else
+        defaultReview = false
+        A.Cancel()
+        A.EndDefaultReview()
+    end
 end
 
 function W:Hide()

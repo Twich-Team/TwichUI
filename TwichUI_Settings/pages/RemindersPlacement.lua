@@ -25,7 +25,7 @@ function P.Start(view)
     if active or InCombatLockdown() then return false end
     if (R.RemindersDesigner and R.RemindersDesigner.Shown()) or (R.RemindersCatalog and R.RemindersCatalog.Shown()) then return false end
     if not (R.SettingsUI.IsPageActive("reminders") and R.SettingsUI.SuspendForPlacement) then return false end
-    local G, M = R.SettingsWidgets, R.SettingsMaterial
+    local G, M = R.SettingsMaterial.ReminderWidgets, R.SettingsMaterial.ReminderUI
     if not bar then
         bar = CreateFrame("Frame", "TwichUIReminderPlacement", UIParent)
         bar:SetSize(500, 78)

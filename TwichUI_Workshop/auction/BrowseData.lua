@@ -34,7 +34,10 @@ function D.Less(a,b,opt)
     end
     if opt and opt.sort=="Name" then
         local an,bn=a.info.name:lower(),b.info.name:lower()
-        if an~=bn then return an<bn end
+        if an~=bn then
+            if opt.reverse then return an>bn end
+            return an<bn
+        end
     elseif a.unit~=b.unit then
         if not a.unit then return false end
         if not b.unit then return true end

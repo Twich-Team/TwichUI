@@ -596,6 +596,8 @@ do
   Same(S.picks[10], nil)
   sd = Select(seed)
   Same(seed.name:GetText(), "Seed"); Same(seed.need:GetText(), "2"); Same(seed.spend.a:GetText(), "20c", "2 seeds at 10 each")
+  Check(seed.spend.a:GetWidth() >= 190, "the spend column reserves room for all denominations")
+  Check(sd.cost:GetHeight() >= 36 and shop.total:GetHeight() >= 30, "detail and total reserve wrapping room for full monetary ranges")
   Same(seed.kind:GetText(), "Auction", "an auction purchase says Auction, not just Buy")
   Check(sd.explain:GetText():find("Needed to make Peacebloom Bundle", 1, true), sd.explain:GetText())
   Check(seed.spend.b:GetText():find("1 day ago", 1, true), "the price age is shown: " .. seed.spend.b:GetText())
@@ -1053,7 +1055,10 @@ do
     if wasRecipes then cr.segRecipes:GetScript("OnClick")(cr.segRecipes) end
   end
   -- Healing Potion x2: cost 2 x 200, sells 2 x 1000, profit 2 x 800. Mana Potion x1: cost 100 + 50, sells 300, profit 150.
+  local allOpportunities = S.Opportunities
+  S.Opportunities = function() error("the queued estimate must not request the catalog") end
   local byId, tot = S.PlanEstimates()
+  S.Opportunities = allOpportunities
   Same(byId[1].cost, 400); Same(byId[1].sellLow, 2000); Same(byId[1].profitLow, 1600)
   Same(byId[2].cost, 150); Same(byId[2].profitLow, 150)
   Same(tot.cost, 550); Same(tot.sellLow, 2300); Same(tot.profitLow, 1750); Same(tot.priced, 2); Same(tot.unpriced, 0); Same(tot.crafts, 3)
@@ -1645,17 +1650,17 @@ do
   c.TwichUIWorkshopDB.markets = { ["Realm|Alliance"] = Market({ at = os.time() - 1920 }) }
   local timers = #pend
   Win.Render()
-  Same(f.chip.text:GetText(), "Prices updated 32m ago"); Same(f.chip.status, "done")
+  Same(f.chip.text:GetText(), "Local · Prices updated 32m ago"); Same(f.chip.status, "done")
   Check(not f.chip.text:GetText():find("Realm", 1, true) and not f.note:GetText():find("Realm", 1, true), "the footer names no market")
   Check(f.chip.twichuiTip.body(f.chip):find("Alliance auction house on Realm", 1, true), "the chip's tooltip names it")
   Check(f.chip.w >= 90 and f.chip.w <= 330, "the chip fits its text: " .. f.chip.w)
   Same(#pend, timers, "drawing the status made no timer: the age is read when drawn, never kept current in the background")
   c.TwichUIWorkshopDB.markets = { ["Realm|Alliance"] = Market({ at = os.time() - 3 * 86400, complete = false }) }
   Win.Render()
-  Same(f.chip.text:GetText(), "Old partial scan \194\183 3d ago")
+  Same(f.chip.text:GetText(), "Local · Old partial scan \194\183 3d ago")
   c.TwichUIWorkshopDB.markets = {}
   Win.Render()
-  Same(f.chip.text:GetText(), "No prices yet")
+  Same(f.chip.text:GetText(), "No local scan yet")
   Check(next(c.TwichUIWorkshopDB.markets) == nil, "the status read the markets and changed none")
   c.TwichUIWorkshopDB.markets = { ["Realm|Alliance"] = Market() }
 

@@ -38,8 +38,13 @@ local function Row(i)
     local b = CreateFrame("Button", nil, menu)
     b:SetHeight(ROW_HEIGHT)
     b:RegisterForClicks("LeftButtonUp")
-    b.hover = SM.Solid(b, "HIGHLIGHT", K.gold, 0.10)
-    b.hover:SetAllPoints()
+    b.hover = R.GameplayLook and R.GameplayLook.Highlight(b, "HIGHLIGHT")
+    if b.hover then
+        b.hover:SetVertexColor(K.gold[1], K.gold[2], K.gold[3], 0.24)
+    else
+        b.hover = SM.Solid(b, "HIGHLIGHT", K.gold, 0.10)
+        b.hover:SetAllPoints()
+    end
     b.accent = SM.Solid(b, "ARTWORK", K.gold, 0.9)   -- a short bar at the left edge of the row being watched
     b.accent:SetWidth(2)
     b.accent:SetPoint("TOPLEFT", 0, -3)

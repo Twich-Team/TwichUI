@@ -1,0 +1,515 @@
+-- Synthetic factory/layout and gallery lifecycle checks. Native visuals, focus and clipping require the owner sweep.
+dofile(TESTS .. "mi_mock.lua")
+local core = ROOT .. "design/"
+local base = ROOT .. "../TwichUI_TestLab/"
+local function Load(c, file)
+    local chunk = assert(loadfile(file)); setfenv(chunk, c); chunk("!!!TwichUI", {})
+end
+local function Same(a, b, label) assert(a == b, (label or "value") .. ": " .. tostring(a) .. " ~= " .. tostring(b)) end
+local c = MIClient("Design", { files = {}, db = { modules = {}, ui = { sentinel = "preserve" } } })
+c.UISpecialFrames = {}
+local function Frame(kind, name, parent)
+    local f = MIFake(kind, parent)
+    f.SetFrameStrata = function(self, strata) self.strata = strata end
+    f.IsEventRegistered = function(self, event) return self.events[event] == true end
+    f.UnregisterAllEvents = function(self) self.events = {} end
+    f.SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end
+    f.SetValue = function(self, v)
+        if self.min then v = math.max(self.min, math.min(self.max, v)) end
+        if self.value ~= v then self.value = v; self:Fire("OnValueChanged", v) end
+    end
+    f.GetValue = function(self) return self.value end
+    f.SetThumbTexture = function(self, texture) self.thumb = texture end
+    f.GetThumbTexture = function(self) return self.thumb end
+    f.GetTexture = function(self) return self.texture end
+    f.CreateAnimationGroup = function(self)
+        local rotation = {}
+        function rotation:SetDegrees(degrees) self.degrees = degrees end
+        function rotation:SetDuration(duration) self.duration = duration end
+        function rotation:SetOrder() end
+        function rotation:SetOrigin(point) self.origin = point end
+        function rotation:SetSmoothing(smoothing) self.smoothing = smoothing end
+        function rotation:SetStartDelay(delay) self.startDelay = delay end
+        function rotation:SetEndDelay(delay) self.endDelay = delay end
+        function rotation:GetProgress() return 0 end
+        function rotation:GetSmoothProgress() return 0 end
+        function rotation:GetDegrees() return self.degrees end
+        local group = { playing = false, rotation = rotation }
+        function group:CreateAnimation(kind) Same(kind, "Rotation"); return self.rotation end
+        function group:SetLooping(mode) self.loop = mode end
+        function group:IsPlaying() return self.playing end
+        function group:Play() self.playing = true end
+        function group:Stop() self.playing = false end
+        function group:GetElapsed() return 0 end
+        self.group = group
+        return group
+    end
+    f.SetTexCoord = function(self, ...) self.coords = { ... } end
+    f.SetColorTexture = function(self, ...) self.rgba = { ... } end
+    f.SetFont = function(self, path, size) self.fontPath, self.fontSize = path, size end -- native may return nil
+    f.GetFont = function(self) return self.fontPath or "Fonts\\FRIZQT__.TTF", self.fontSize or 12, "" end
+    f.SetText = function(self, t) self.text = tostring(t or ""); self:Fire("OnTextChanged", false) end
+    f.Disable = function(self) self:SetEnabled(false) end
+    f.Enable = function(self) self:SetEnabled(true) end
+    f.CreateTexture = function(self) return Frame("Texture", nil, self) end
+    f.CreateFontString = function(self) return Frame("FontString", nil, self) end
+    f.SetSize = function(self, w, h) local changed = self.w ~= w or self.h ~= h; self.w, self.h = w, h; if changed then self:Fire("OnSizeChanged", w, h) end end
+    f.SetWidth = function(self, w) self:SetSize(w, self.h) end
+    f.SetHeight = function(self, h) self:SetSize(self.w, h) end
+    if name then c[name] = f end
+    return f
+end
+c.CreateFrame = Frame
+c.UIParent = Frame("Frame"); c.UIParent:SetSize(1280, 720)
+c.GetPhysicalScreenSize = function() return 1920, 1080 end
+c.GetTime = function() return 100 end
+c.GetBuildInfo = function() return "1.60.1", "71542" end
+c.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+c.TwichUI.MenuStyle = { Fonts = { Usable = function() return true end } }
+Load(c, ROOT .. "chronicle/Style.lua"); Load(c, ROOT .. "Look.lua")
+local before = MI_MADE
+Load(c, core .. "Tokens.lua"); Load(c, core .. "Theme.lua"); Load(c, core .. "Components.lua")
+Load(c, core .. "Interaction.lua"); Load(c, core .. "ListMarker.lua"); Load(c, core .. "MediaSelectors.lua"); Load(c, core .. "ColorPicker.lua"); Load(c, core .. "Production.lua")
+Same(MI_MADE, before, "core candidate creates no frames at load")
+local D, C = c.TwichUI.DesignTheme, c.TwichUI.DesignComponents
+local tokens = D.Tokens
+local count = 0
+for key in pairs(tokens.assets) do
+    count = count + 1
+    local path = D.Asset(key):gsub("^.*media\\", ROOT .. "media/"):gsub("\\", "/")
+    local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
+    Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
+end
+Same(count, 135)
+for key in pairs(tokens.fontFiles) do
+    local path = D.Font(key):gsub("^.*media\\", ROOT .. "media/"):gsub("\\", "/")
+    local f = assert(io.open(path, "rb"), path); Same(f:read(4), string.char(0, 1, 0, 0), "TrueType header"); f:close()
+end
+local ctx = D.New({ ["palette.warmIvory"] = "#FFFFFF" }, { ["palette.warmIvory"] = "#EEEEEE" })
+Same(ctx:Hex("bodyText"), "#EEEEEE", "feature beats global")
+assert(ctx:Set("palette.warmIvory", "#AABBCC")); Same(ctx:Hex("bodyText"), "#AABBCC")
+assert(not ctx:Set("opacity.window", 0)); assert(not ctx:Set("palette.warmIvory", "bad")); assert(not ctx:Set("motionMs.hover", 1000))
+ctx:Compare(true); Same(ctx:Hex("bodyText"), "#EAE3D5"); ctx:Compare(false)
+ctx:Set("opacity.window", .95); Same(ctx:Export(), "schemaVersion=1\npreset=twichui-quiet-forged\nopacity.window=0.95\npalette.warmIvory=#AABBCC")
+ctx:Reset({ "palette.warmIvory" }); Same(ctx:Hex("bodyText"), "#EEEEEE"); ctx:Reset(); Same(ctx:Get("opacity.window"), .98)
+-- Physical-size selection reuses approved artwork rather than overscaling every original.
+Same(D.PixelsPerUnit(c.UIParent),1.5)
+Same(D.SizedAsset("Loading/forged_ring_arc",16),"Loading/forged_ring_arc_16")
+Same(D.SizedAsset("Loading/forged_ring_arc",30),"Loading/forged_ring_arc_32")
+Same(D.SizedAsset("Loading/forged_ring_arc",220),"Loading/forged_ring_arc")
+local artCtx = D.New()
+local hourglass = C.Loading(artCtx,c.UIParent,20,"turning_hourglass")
+local loadingGroup = artCtx.loadingGroups[1]
+Same(loadingGroup.loop,"BOUNCE"); Same(loadingGroup.rotation.degrees,180)
+Same(loadingGroup.rotation.duration,.35); Same(loadingGroup.rotation.startDelay,.4); Same(loadingGroup.rotation.endDelay,.4)
+Same(hourglass:ReviewDetails().sourcePixels,32); Same(hourglass:ReviewDetails().animation,"elapsed")
+artCtx:Set("motion.reduced",true); Same(loadingGroup:IsPlaying(),false)
+artCtx:Set("motion.reduced",false); Same(loadingGroup:IsPlaying(),true)
+hourglass:Hide(); Same(loadingGroup:IsPlaying(),false); hourglass:Show(); Same(loadingGroup:IsPlaying(),true)
+hourglass:SetReviewStationary(true); Same(loadingGroup:IsPlaying(),false)
+hourglass:SetReviewStationary(false); Same(loadingGroup:IsPlaying(),true)
+hourglass:SetPhase(.25); Same(hourglass:ReviewDetails().animation,"posed")
+hourglass:SetActive(true); Same(hourglass:ReviewDetails().animation,"elapsed")
+hourglass:SetActive(false); Same(loadingGroup:IsPlaying(),false)
+local slider = C.Slider(artCtx,c.UIParent,160,0,180,10,120)
+assert(slider:ReviewDetails().thumbVisible); Same(slider:ReviewDetails().thumbX,92)
+slider:SetValue(0); Same(slider:ReviewDetails().thumbX,0)
+slider:SetValue(180); Same(slider:ReviewDetails().thumbX,138)
+slider:Disable(); assert(slider:ReviewDetails().thumbVisible); slider:Enable()
+-- Both physical sizes use the same state controller and original silhouettes.
+local clicked=0
+local marker=C.ListMarker(artCtx,c.UIParent,16,{onClick=function() clicked=clicked+1 end})
+Same(marker:ReviewDetails().sourcePixels,32,"16 logical at 1.5 UI pixels")
+assert(marker:ReviewDetails().texture:find("list_marker_outline_32.tga",1,true))
+local spacious=C.ListMarker(artCtx,c.UIParent,24,{listed=true})
+Same(spacious:ReviewDetails().sourcePixels,64,"24 logical at 1.5 UI pixels")
+assert(spacious:ReviewDetails().texture:find("list_marker_filled_64.tga",1,true))
+for _,listed in ipairs({false,true}) do
+    marker:SetListed(listed)
+    for _,state in ipairs({"normal","hover","pressed","focused","disabled"}) do
+        marker:SetReviewState(state)
+        local facts=marker:ReviewDetails()
+        Same(facts.interaction,state);Same(facts.listed,listed);Same(facts.artWidth,16)
+        assert(facts.texture:find(listed and "list_marker_filled" or "list_marker_outline",1,true))
+    end
+end
+marker:Fire("OnClick");Same(clicked,0,"disabled marker cannot invoke chooser")
+marker:SetReviewState("normal");marker:Fire("OnClick");Same(clicked,1)
+marker:SetReviewState("hover");marker:Hide();Same(marker:ReviewDetails().interaction,"normal")
+marker:Show()
+c.GetPhysicalScreenSize=function() return 1280,720 end
+marker:SetListed(false);Same(marker:ReviewDetails().sourcePixels,16)
+c.GetPhysicalScreenSize=function() return 1920,1080 end
+marker:Hide()
+local socket = C.Socket(artCtx,c.UIParent,48,132223,"antique_brass")
+local socketFacts = socket:ReviewDetails()
+assert(socketFacts.socket:find("icon_socket_antique_brass.tga",1,true)); assert(socketFacts.iconInset >= 4.5)
+socket:SetState("selected","1","8"); socket:Fire("OnEnter"); Same(socket:ReviewDetails().state,"selected")
+Same(socket:ReviewDetails().keybind,"1"); Same(socket:ReviewDetails().count,"8")
+socket:SetState("empty"); Same(socket:ReviewDetails().iconVisible,false)
+socket:SetState("cooldown"); Same(socket:ReviewDetails().cooldownVisible,true); socket:Hide(); Same(socket:ReviewDetails().cooldownVisible,false)
+for _, height in ipairs({ 10, 24 }) do
+    local outer, fill = C.Progress(artCtx,c.UIParent,200,height,{.26,.67,.22},0)
+    local facts = outer:ReviewDetails()
+    Same(facts.inset,height*6/32); assert(facts.edgeLevel > facts.barLevel)
+    for _, value in ipairs({0,1,25,50,99,100}) do fill:SetValue(value); Same(outer:ReviewDetails().value,value) end
+end
+-- Read the actual assigned path, including a nil-returning successful setter, and detect silent fallback.
+local heading = C.Text(ctx, c.UIParent, "windowTitle", "Window title")
+Same(ctx:FontStatus(heading), "assigned"); Same(heading:GetFont(), D.Font("headingSemibold"))
+local body = C.Text(ctx, c.UIParent, "body", "Body")
+Same(ctx:FontStatus(body), "assigned"); Same(body:GetFont(), D.Font("bodyRegular"))
+heading:SetFont(c.STANDARD_TEXT_FONT,25)
+Same(ctx:FontAudit().windowTitle.failed,1,"external overwrite detected")
+ctx:Refresh(); Same(ctx:FontAudit().windowTitle.assigned,1,"refresh restores requested face")
+local broken = Frame("FontString", nil, c.UIParent)
+broken.SetFont = function(self, path, size) self.fontPath, self.fontSize = c.STANDARD_TEXT_FONT, size; return true end
+ctx:Font(broken,"sectionTitle"); Same(ctx:FontStatus(broken),"assignment mismatch","silent native fallback reported")
+local rejected = Frame("FontString", nil, c.UIParent)
+rejected.SetFont = function(self,path,size) if path == c.STANDARD_TEXT_FONT then self.fontPath,self.fontSize=path,size; return true end return false end
+ctx:Font(rejected,"navigation"); Same(ctx:FontStatus(rejected),"font rejected")
+local status,path = ctx:FontStatus(rejected); Same(path,c.STANDARD_TEXT_FONT)
+
+for _, display in ipairs({ {1920,1080,1}, {2560,1440,1}, {3440,1440,1}, {5120,1440,1}, {1920,1080,1.5} }) do
+    local w, h = display[1]/display[3], display[2]/display[3]
+    local l = D.Layout(w,h,display[3]); assert(l.windowWidth <= w-32 and l.windowHeight <= h-32)
+    Same(l.centerX,w/2); Same(l.centerY,h/2-130); Same(l.edgeX,w-16)
+end
+local button = C.Button(ctx, c.UIParent, "Test", 120, "primary")
+button:Fire("OnEnter"); Same(ctx:Active(), 1); button:Fire("OnLeave"); ctx:Stop(); Same(ctx:Active(),0)
+ctx:Set("motion.reduced", true); button:Fire("OnEnter"); Same(ctx:Active(),0)
+local values = {}
+local toggle = C.Check(ctx, c.UIParent, "Mock", false, function(v) values[#values+1] = v end, true)
+toggle:Fire("OnClick"); Same(toggle:GetValue(), true); Same(values[1], true)
+toggle:Fire("OnClick"); Same(toggle:GetValue(), false)
+local dropdown = C.Dropdown(ctx, c.UIParent, 160, { "One", "Two" }, "One", function(v) values[#values+1] = v end)
+dropdown:Fire("OnClick"); Same(ctx.popups[1]:IsShown(), true)
+local menu = dropdown:ReviewDetails()
+Same(menu.popupWidth, 160, "short menu matches the trigger")
+Same(menu.scrollbarShown, false, "short menu has no gutter")
+Same(menu.selectedRows, 1); Same(menu.focusRows, 0, "opening does not duplicate selection")
+ctx:ClosePopovers(); Same(ctx.popups[1]:IsShown(), false)
+local searchable = C.Dropdown(ctx, c.UIParent, 200, {
+    { label = "Cloth", icon = "category-art", illustrated = true }, { label = "Leather", icon = 134252 },
+    { label = "Ore", disabled = true }, "Herbs", "Gems", "Coins",
+}, "Leather", function(v) values[#values+1] = v end, { searchable = true, maxRows = 3 })
+searchable:OpenMenu(); menu = searchable:ReviewDetails()
+Same(menu.scrollbarShown, true); Same(menu.searchFocused, true); Same(menu.selectedRows, 1)
+Same(menu.viewportWidth, 200 - 10 - tokens.geometry.scrollbarWidth - tokens.geometry.scrollbarGap)
+local scrollableHeight = menu.popupHeight
+searchable:ReviewSearch("herbs"); menu = searchable:ReviewDetails()
+Same(menu.scrollbarShown, false); Same(menu.visibleRows, 1); Same(menu.viewportWidth, 190)
+assert(menu.popupHeight < scrollableHeight, "filter shrinks menu height")
+searchable:ReviewSearch("zzz"); menu = searchable:ReviewDetails()
+Same(menu.visibleRows, 0); Same(menu.scrollbarShown, false); Same(menu.viewportHeight, tokens.geometry.controlHeight)
+searchable:ReviewSearch(""); Same(searchable:ReviewDetails().scrollbarShown, true)
+local searchBox
+for _, child in ipairs(ctx.popups[#ctx.popups].children) do if child.kind == "EditBox" then searchBox = child; break end end
+assert(searchBox); searchBox:Fire("OnArrowPressed", "DOWN")
+menu = searchable:ReviewDetails(); Same(menu.focusRows, 1); Same(menu.selectedRows, 1); Same(menu.keyboardIndex, 4, "keyboard skips disabled entries")
+searchBox:Fire("OnEnterPressed"); Same(values[#values], "Herbs"); Same(searchable:ReviewDetails().popupShown, false)
+Same(searchBox:HasFocus(), false, "closing search releases keyboard focus")
+searchable:OpenMenu(); searchable:Hide(); Same(searchable:ReviewDetails().popupShown, false, "hiding trigger closes its popup")
+local edgeMenu = C.Dropdown(ctx, c.UIParent, 110, { "Short", "A deliberately much longer menu option" }, "Short", nil)
+edgeMenu.GetBottom = function() return 25 end
+edgeMenu.GetTop = function() return 57 end
+edgeMenu:OpenMenu(); menu = edgeMenu:ReviewDetails()
+Same(menu.placement, "above", "opens above a trigger near the screen bottom")
+assert(menu.popupWidth > 110, "long labels widen the popup")
+ctx:ClosePopovers()
+-- The very same scrollbar is used by scroll frames and pooled tabular rows. Proportional sizing,
+-- minimum thumb and top-origin movement work without a polling handler.
+local changes = 0
+local bar = C.Scrollbar(ctx, c.UIParent, function(v) changes = changes + 1; values.last = v end)
+bar:SetSize(14,200); bar:SetMetrics(1000,100,0)
+Same(bar:GetThumbTexture():GetHeight(),tokens.geometry.scrollbarMinThumb)
+Same(bar:GetValue(),0); Same(changes,0,"programmatic range does not call consumer")
+bar:MoveBy(3); Same(values.last,3); Same(changes,1)
+bar:SetMetrics(8,4,1); Same(bar:GetThumbTexture():GetHeight(),100); Same(bar:GetValue(),1); Same(changes,1)
+bar:SetMetrics(4,4,0); Same(bar:IsShown(),false); Same(bar:GetScript("OnUpdate"),nil)
+local scrollArea, scrollContent = C.Scroll(ctx,c.UIParent)
+scrollArea:SetSize(250,200); scrollContent:SetHeight(500); Same(scrollArea.ScrollBar:IsShown(),true)
+scrollContent:SetHeight(100); Same(scrollArea.ScrollBar:IsShown(),false,"short content hides the scrollbar")
+-- Native scroll clipping gets one cancellable settled-layout refresh, even when
+-- several regions change during a single reflow.
+scrollArea:RefreshLayout()
+local previousTimer, clipRefreshes, scheduled, canceled, flush = c.C_Timer, 0, 0, 0, nil
+c.C_Timer = { NewTimer=function(_, callback)
+    scheduled,flush=scheduled+1,callback
+    return {Cancel=function() canceled=canceled+1 end}
+end }
+scrollArea.UpdateScrollChildRect=function() clipRefreshes=clipRefreshes+1 end
+scrollArea:RequestLayout(); scrollArea:RequestLayout()
+Same(scheduled,1,"coalesced native viewport refresh")
+flush(); Same(clipRefreshes,1,"settled child rect refreshed")
+scrollArea:RequestLayout(); scrollArea:Hide()
+Same(canceled,1,"hidden viewport cancels pending layout refresh")
+c.C_Timer=previousTimer
+scrollArea:Show(); scrollArea:RefreshLayout()
+local function Coins(v) return C.CoinText(v) end
+c.C_CurrencyInfo = nil
+assert(Coins(72):find("72 ",1,true) and Coins(72):find("CopperIcon",1,true) and not Coins(72):find("SilverIcon",1,true))
+assert(Coins(110):find("SilverIcon",1,true) and Coins(110):find("CopperIcon",1,true) and not Coins(110):find("GoldIcon",1,true))
+assert(Coins(10203):find("GoldIcon",1,true) and Coins(10203):find("SilverIcon",1,true) and Coins(10203):find("CopperIcon",1,true))
+Same(Coins(-1), ""); Same(Coins(.5), "")
+c.C_CurrencyInfo = { GetCoinTextureString = function(n,size) return tostring(n) .. "|TNativeCoin:14|t" end }
+Same(Coins(72),"72|TNativeCoin:14|t"); c.C_CurrencyInfo=nil
+local money = C.MoneyCell(ctx,c.UIParent)
+local function Denominations()
+    local n=0; for _, child in ipairs(money.children) do if child.kind == "Texture" and child:IsShown() then n=n+1 end end; return n
+end
+money:SetAmount(72); Same(Denominations(),1,"copper only")
+money:SetAmount(110); Same(Denominations(),2,"silver and copper")
+money:SetAmount(10203); Same(Denominations(),3,"all denominations")
+local data = {
+    { id=1, name="Cheap", price=72 }, { id=2, name="Middle", price=110 }, { id=3, name="Expensive", price=10203 },
+}
+local grid = C.Table(ctx,c.UIParent,{
+    {key="name",label="Item",fraction=.7,min=140,icon=true},
+    {key="price",label="Lowest price",shortLabel="Price",labelWidth=132,fraction=.3,min=100,numeric=true,coin=true},
+},2,nil,{sortKey="price"})
+grid:SetItems(data)
+assert(not grid:ReviewDetails().layoutReady and not grid.rows[1]:IsShown(),"unresolved table width cannot publish detached artwork")
+grid:SetWidth(620)
+Same(grid:ReviewDetails().populated,2,"resolved geometry publishes pooled rows")
+Same(grid.rows[1].item.id,1); Same(grid.rows[1].icon:GetWidth(),tokens.geometry.tableIconSize)
+local state=grid.rows[1].visualState
+Same(state.wash.rgba[4],1,"hover tint must have opaque intrinsic alpha")
+ctx:Set("motion.reduced",true);grid.rows[1]:Fire("OnEnter")
+assert(state.wash:GetAlpha()*state.wash.rgba[4]>.17,"rendered wash combines nonzero texture and object alpha")
+grid.rows[1]:Fire("OnLeave");Same(state.wash:GetAlpha(),0,"leave clears actual rendered wash")
+local field=C.Input(ctx,c.UIParent,280,"Focus geometry")
+field:Fire("OnEditFocusGained")
+assert(field.designFocus.shown and #field.designFocus.pieces==3 and field.designFocus.asset=="Controls/text_field_focus","focus samples the real control silhouette")
+Same(field.designFocus.capX,field:GetHeight()/2);Same(field.designFocus.capY,0)
+field:Fire("OnEditFocusLost");assert(not field.designFocus.shown,"blur hides authored rim")
+local oldHook=c.hooksecurefunc
+c.hooksecurefunc=function(object,key,callback)
+ local original=object[key]
+ object[key]=function(...) local values={original(...)};callback(...);return unpack(values) end
+end
+for _,width in ipairs({96,280,520}) do
+ local input=C.Input(ctx,c.UIParent,width,"2",nil,function(value) return tonumber(value) and tonumber(value)>0 end)
+ input:Fire("OnEditFocusGained");Same(input:GetWidth(),width,"focus never changes hit bounds")
+ Same(input.designFocus.capX,16);Same(input.designFocus.capY,0)
+ input:SetText("-1");assert(input:ReviewDetails().invalid and input.designFocus.shown and input.designFocus.asset=="Controls/text_field_invalid","invalid overrides focus without losing caret")
+ input:Disable();assert(not input.designFocus.shown and input.designFocus.asset=="Controls/text_field_disabled","disabled overrides invalid/focus")
+ input:Enable();assert(not input.designFocus.shown and input.designFocus.asset=="Controls/text_field_invalid","enable preserves validation without stealing focus")
+ input:SetText("2");input:Fire("OnEnter");assert(input.designFocus.asset=="Controls/text_field_hover")
+ input:Fire("OnLeave");assert(input.designFocus.asset=="Controls/text_field")
+ local surface=input.designInput.surface;input:Fire("OnEditFocusGained");input:Fire("OnEditFocusLost");assert(input.designInput.surface==surface,"states reuse same textures")
+end
+c.hooksecurefunc=oldHook
+ctx:Set("motion.reduced",false)
+Same(grid.rows[1]:GetHeight(),tokens.geometry.tableRowHeight); Same(grid.headings[1].arrow:IsShown(),false); Same(grid.headings[2].arrow:IsShown(),true)
+Same(grid.headings[2].arrow.coords[3],1,"upward ascending arrow")
+grid.headings[2]:Fire("OnClick"); Same(grid.rows[1].item.id,3); Same(grid.headings[2].arrow.coords[3],0,"downward descending arrow")
+grid:Scroll(-1); Same(grid.first,2); Same(grid.rows[1].item.id,2)
+local scrolled = grid:ReviewDetails()
+assert(scrolled.first==2 and scrolled.last==3 and scrolled.populated==2 and scrolled.headings==2 and scrolled.badParents==0,"scrolled result/header ownership stays complete")
+grid:SetSelection(2); Same(grid.rows[1].selection:IsShown(),true)
+grid:SetQuery("cheap"); Same(grid.first,1); Same(grid.rows[1].item.id,1); Same(grid.scrollbar:IsShown(),false)
+local recycled=grid.rows[2]; assert(not recycled:IsShown() and not recycled.icon:IsShown() and recycled.cells[1]:GetText()=="","hidden row clears artwork and label")
+for _, part in ipairs(recycled.cells[2].children) do assert(not part:IsShown(),"hidden row clears coin regions") end
+grid:SetQuery(""); grid:SetCapacity(1); Same(grid.rows[2]:IsShown(),false); grid:SetCapacity(2); Same(grid.rows[2]:IsShown(),true)
+grid:SetDense(true); Same(grid.rows[1]:GetHeight(),tokens.geometry.denseTableRowHeight); Same(grid.rows[1].icon:GetWidth(),tokens.geometry.denseTableIconSize)
+local denseAnchors=grid.rows[1].points
+grid:SetDense(true); Same(grid.rows[1].points,denseAnchors,"unchanged density keeps native row anchors")
+grid:SetDense(false); Same(grid:ReviewDetails().populated,2,"density round trip retains both rows")
+grid:SetWidth(240); Same(grid.headings[2].text:GetText(),"Price","short heading retained at narrow widths")
+
+local panel = C.Frame(ctx, "Frame", c.UIParent); panel:SetSize(420, 300)
+local corners, rails = C.Border(ctx, panel); Same(#corners,4); Same(#rails,4)
+for _, corner in ipairs(corners) do Same(corner:GetWidth(),32); Same(corner:GetHeight(),32) end
+panel:SetSize(640,384); for _, corner in ipairs(corners) do Same(corner:GetWidth(),32) end
+Load(c,ROOT.."modules/Media.lua"); Load(c,ROOT.."reminders/ArtData.lua"); Load(c,ROOT.."artwork/Catalog.lua")
+dofile(TESTS.."design_media_checks.lua")(c,C,D.New())
+local registered, captured = {}, {}
+local factBytes, captureClock, captureFacts = 0, 0, {}
+local labFrame = Frame("Frame",nil,c.UIParent)
+c.TwichUI.TestLab = {
+    Category=function() end, Case=function(case) registered[#registered+1]=case end,
+    Select=function() return registered end,
+    Live={ Begin=function() return true end, End=function() end, Layout=function() return 0,1,1 end,
+        Settle=function(t,options)
+            assert(options.seconds>=.3 and options.frames>=3 and options.signature and options.ready)
+            local before=options.signature(); t:Wait(options.seconds)
+            local okay=options.visible() and options.ready() and before==options.signature()
+            return okay,{status=okay and "stable" or "timeout",elapsed=options.seconds,frames=3,changes=0,stableFrames=3}
+        end,
+        Capture=function(t,i,id,_,visible,_,beforeCapture,factPrefix,options)
+            assert(visible()); options.visible=visible
+            local stable=c.TwichUI.TestLab.Live.Settle(t,options)
+            assert(beforeCapture()~=false); captured[i]=id
+            t:Fact(("capture.pose.%02d"):format(i),id)
+            t:Fact(("capture.epoch.%02d"):format(i),1797783868+i)
+            local key=factPrefix or id
+            t:Fact(key..".capture","success,1.00,120.00")
+            if options.report then t:Fact(key..".settle",(stable and "stable" or "timeout")..","..math.floor(options.seconds*1000+.5)..",3,0,3") end
+        end, Diagnostics=function() end },
+    Window={ Frame=function() return labFrame end, OnDone=function() end },
+    Runner={ Active=function() return false end, Now=function() return captureClock end, Stop=function() error("unexpected stop") end,
+        Start=function(cases,opts)
+            factBytes,captureClock,captureFacts=0,0,{}
+            captured={}
+            local t={Wait=function(_,s) captureClock=captureClock+s end, Fact=function(_,k,v)
+                k=tostring(k):sub(1,60); v=tostring(v):sub(1,60)
+                factBytes=factBytes+#k+#v+2; captureFacts[k]=v
+            end,Check=function() end}
+            for _,case in ipairs(cases) do case.run(t) end
+            opts.onDone({}); return true
+        end },
+}
+c.IsInInstance=function() return false end; c.IsMounted=function() return false end; c.IsResting=function() return false end
+Load(c,ROOT.."reminders/Conditions.lua"); Load(c,ROOT.."reminders/Evaluate.lua")
+before = MI_MADE; Load(c,base.."DesignExpansion.lua"); Load(c, base .. "DesignStudio.lua"); Same(MI_MADE, before, "studio addon lazy load")
+local studio = c.TwichUI.TestLab.DesignStudio
+c.C_AddOns = { DoesAddOnExist = function() return false end }
+assert(not D.OpenStudio(), "entry absent without the development addon")
+local function Copy(value)
+    if type(value) ~= "table" then return value end
+    local result = {}; for k,v in pairs(value) do result[k] = Copy(v) end; return result
+end
+local function Equal(a,b)
+    if type(a) ~= type(b) then return false end
+    if type(a) ~= "table" then return a == b end
+    for k,v in pairs(a) do if not Equal(v,b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+local profile = Copy(c.TwichUIDB)
+Same(studio.Stats().frames,0)
+c.C_AddOns.DoesAddOnExist = function(name) return name == "TwichUI_TestLab" end
+local lab = c.TwichUI.TestLab; c.TwichUI.TestLab = nil
+c.C_AddOns.LoadAddOn = function(name) Same(name, "TwichUI_TestLab"); c.TwichUI.TestLab = lab; return true end
+local delivered, loads=nil,0
+local dispatch=c.SlashCmdList.TWICHUILAB
+c.C_AddOns.LoadAddOn=function(name)
+    Same(name,"TwichUI_TestLab"); loads=loads+1; c.TwichUI.TestLab=lab
+    c.SlashCmdList.TWICHUILAB=function(command) delivered=command end
+    return true
+end
+assert(D.RunLabCommand("modern capture reminders candidate"))
+Same(delivered,"modern capture reminders candidate"); Same(loads,1)
+Same(studio.Stats().visible,false,"capture loader does not open Design Studio")
+assert(D.RunLabCommand("modern capture auction candidate")); Same(loads,1,"loaded Lab reused")
+c.SlashCmdList.TWICHUILAB=dispatch
+assert(D.OpenStudio(), "explicit entry lazily loads the development companion"); Same(studio.Stats().visible,true)
+for _, name in ipairs(studio.Pages()) do assert(studio.Page(name), name) end
+local seen = studio.Stats(); Same(seen.pages,#studio.Pages()); assert(seen.pages==11 and seen.frames > 100)
+local _,inputMatrix=studio.InputMatrix()
+Same(#inputMatrix,3)
+for i,row in ipairs(inputMatrix) do
+    Same(row.fields[1].designFocus.state,"normal")
+    Same(row.fields[2].designFocus.state,"invalid")
+    Same(row.fields[3].designFocus.state,"disabled")
+    Same(row.fields[1]:GetHeight(),i==3 and 22 or 32)
+    Same(#row.fields[1].designFocus.pieces,3)
+end
+
+local fonts = studio.Context():FontAudit()
+for _, role in ipairs({ "windowTitle", "sectionTitle", "navigation", "body", "table", "tableHeader" }) do
+    assert(fonts[role] and fonts[role].assigned > 0, role); Same(fonts[role].failed,0,role)
+end
+local scratch = studio.Context(); scratch:Set("palette.warmIvory", "#FFFFFF"); scratch:Compare(true); scratch:Compare(false); scratch:Reset()
+studio.Close(); Same(studio.Stats().active,0); Same(studio.Stats().listening,false)
+for i=1,3 do studio.Show(); for _, name in ipairs(studio.Pages()) do studio.Page(name) end; studio.Close() end
+Same(studio.Stats().frames,seen.frames); Same(studio.Stats().pages,seen.pages); Same(studio.Stats().listening,false)
+assert(Equal(c.TwichUIDB, profile), "entire synthetic profile is unchanged")
+studio.Show(); studio.Page("Motion"); labFrame:Show(); local original=studio.Frame(); local originalCtx=studio.Context()
+originalCtx:Set("palette.warmIvory","#FFFFFF")
+assert(studio.Capture()); Same(#captured,studio.CapturePoseCount()); Same(captured[1],"foundations"); Same(captured[#captured],"diagnostics")
+Same(captureFacts["capture.mode"],"full")
+Same(captureFacts["hourglass-elapsed-turn.animation.mode"],"elapsed native playback")
+Same(captureFacts["hourglass-elapsed-turn.animation.elapsedMs"],"580")
+Same(captureFacts["loading-reduced-motion.animation.mode"],"reduced motion")
+local function PoseFact(id,field,group)
+    for i,pose in ipairs(captured) do if pose==id then return captureFacts[("p%02d.s.%s.%s"):format(i,field,group or "all")] end end
+end
+Same(PoseFact("color-picker-open","collection"),"TwichUI")
+Same(PoseFact("color-picker-expanded","expanded"),"true")
+Same(PoseFact("color-picker-repositioned","remembered"),"true")
+Same(PoseFact("color-save-favorite","collection"),"Favorites")
+Same(PoseFact("color-recent-applied","collection"),"Recent")
+Same(PoseFact("color-hex-alpha","current"),"#AC795A80")
+Same(PoseFact("color-save-favorite","favorites"),"1")
+Same(PoseFact("color-palette-select","current"),"#293B46FF")
+Same(PoseFact("color-favorite-select","favoriteMatch"),"1")
+Same(PoseFact("color-recent-applied","recentMatch"),"1")
+Same(PoseFact("color-cancel-restored","committed"),"#AC795A80")
+Same(PoseFact("editor-nested-rule","status"),"hidden")
+Same(PoseFact("editor-rule-match","status"),"showing")
+Same(PoseFact("media-font","chosen"),"headingSemibold")
+Same(PoseFact("media-texture","chosen"),"Gameplay/status_fill_neutral")
+Same(PoseFact("media-artwork","chosen"),"art:shield")
+Same(#captured,99)
+Same(PoseFact("slider-handle-hover","thumbState","1"),"1:hover")
+Same(PoseFact("slider-handle-pressed","lowerState","1"),"2:pressed")
+Same(PoseFact("range-upper-hover","upperState","1"),"2:hover")
+Same(PoseFact("range-overlap-lower-pressed","lowerState","1"),"2:pressed")
+Same(PoseFact("range-overlap-pressed","upperState","1"),"2:pressed")
+Same(PoseFact("destructive-button-states","variant"),"destructive")
+Same(PoseFact("interaction-context-submenu","submenuDepth"),"1")
+Same(PoseFact("interaction-menu-tooltip","strata","1"),"2:TOOLTIP")
+Same(PoseFact("media-artwork-tooltip","tooltipStrata"),"TOOLTIP")
+Same(PoseFact("media-artwork-tooltip","tooltipAnchorVisible"),"true")
+Same(PoseFact("media-artwork-tooltip","tooltipEntry"),"art:shield")
+Same(PoseFact("data-scrolled","first"),"6")
+Same(PoseFact("data-scrolled","badParents"),"0")
+Same(PoseFact("media-artwork-tooltip","popupStrata"),"FULLSCREEN_DIALOG")
+Same(PoseFact("color-hsv-red-full","rgbaBytes"),"255,0,0,255")
+Same(PoseFact("color-hsv-blue-transparent","opacity"),"0")
+Same(PoseFact("color-hsv-black","rgbaBytes"),"0,0,0,255")
+Same(PoseFact("color-favorite-removed","favorites"),"0")
+Same(PoseFact("editor-inspector","widthText","1"),"1:265 px")
+Same(PoseFact("editor-inspector","previewWidth","1"),"1:265")
+Same(PoseFact("editor-artwork-progress","artworkVisible","1"),"2:true")
+Same(PoseFact("editor-progress-zero","percent","1"),"1:0")
+Same(PoseFact("editor-progress-full","percent","1"),"1:100")
+Same(PoseFact("editor-progress-unknown","percent","1"),"1:unknown")
+assert(factBytes<56000, "mock capture facts leave room for true client geometry and report header: "..factBytes)
+Same(studio.Frame(),original); Same(studio.Context(),originalCtx); Same(originalCtx:Hex("bodyText"),"#FFFFFF"); Same(original:IsShown(),true); Same(original:GetAlpha(),1); Same(labFrame:IsShown(),true)
+local count=MI_MADE; assert(studio.Capture()); Same(MI_MADE,count,"review gallery frame reuse")
+assert(studio.Capture("focused")); Same(#captured,studio.CapturePoseCount("focused")); Same(#captured,16)
+Same(captureFacts["capture.mode"],"focused"); Same(captureFacts["capture.expected"],"16")
+Same(captured[1],"data-normal"); Same(captured[9],"data-scrolled-repeat"); Same(captured[10],"tooltip-repeat")
+Same(captured[11],"data-refresh-reopened"); Same(captureFacts["p11.reopened"],"true")
+Same(captured[#captured],"color-picker-repositioned")
+Same(PoseFact("data-scrolled-repeat","first"),"6")
+Same(PoseFact("data-refresh-reopened","total"),"14")
+Same(PoseFact("data-empty","message"),"No results")
+Same(PoseFact("data-loading","message"),"Searching auctions…")
+Same(PoseFact("data-error","message"),"Unable to load")
+Same(captureFacts["p09.settle.request.ms"],"750")
+Same(captureFacts["p10.settle.request.ms"],"750")
+Same(captureFacts["p11.settle.request.ms"],"750")
+assert(captureFacts["p03.control.search"]:find("^true,1%.00"),"search control logical evidence recorded")
+Same(captureFacts["data-loading.animation.elapsedMs"],"250")
+Same(captureFacts["data-refresh-reopened.animation.elapsedMs"],"250")
+Same(PoseFact("media-artwork-tooltip-edge","tooltipEntry"),"art:shield")
+for i=1,#captured do assert(captureFacts[("p%02d.settle"):format(i)]:find("^stable"),"focused pose settles: "..captured[i]) end
+Same(studio.Frame(),original); Same(studio.Context(),originalCtx); Same(original:IsShown(),true); Same(original:GetAlpha(),1); Same(labFrame:IsShown(),true)
+local compare=lab.DesignComparison
+for _,mode in ipairs({"table-asc","table-desc","bookmarks","modal"}) do
+    local frame,component,prepare=compare.Open(mode)
+    assert(frame~=original and frame:IsShown() and component:IsShown(),"isolated parity specimen "..mode)
+    if prepare then prepare() end
+    if mode=="modal" then assert(component.blocker:IsShown(),"shared modal specimen blocker") end
+    if mode=="bookmarks" then Same(component:ReviewDetails().logical,16,"compact marker native logical size") end
+end
+compare.Close()
+Same(studio.Frame(),original);Same(original:IsShown(),true);Same(originalCtx:Hex("bodyText"),"#FFFFFF")
+assert(Equal(c.TwichUIDB, profile),"capture leaves synthetic profile unchanged")
+print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")
+
+-- The core slash forwarder must exist before the load-on-demand Lab is opened.
+local bootstrap=MakeClient("Bootstrap",{"!!!TwichUI"})
+bootstrap.C_AddOns.DoesAddOnExist=function(name) return name=="TwichUI_TestLab" end
+Load(bootstrap,ROOT.."Core.lua")
+local forwarded
+bootstrap.TwichUI.DesignTheme={RunLabCommand=function(command) forwarded=command end}
+Same(bootstrap.SLASH_TWICHUILAB1,"/tuilab")
+bootstrap.SlashCmdList.TWICHUILAB("modern capture reminders candidate")
+Same(forwarded,"modern capture reminders candidate")
+bootstrap.TwichUI.RunCommand("dev capture reminders candidate")
+Same(forwarded,"modern capture reminders candidate")

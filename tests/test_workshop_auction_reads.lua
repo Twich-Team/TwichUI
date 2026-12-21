@@ -162,7 +162,7 @@ W.Market.Source=source;c.TwichUI.Fault=fault
 p.liveMode=true;Q.state="results"
 Q.snapshot={kind="item",epoch=Q.epoch,at=c.GetTime(),rows={{auctionID=71,item=10,itemKey={itemID=10},qty=3,total=299,unit=100}}}
 A.Render()
-same(p.totalHead:GetText(),"Buyout / bid","live columns do not claim historical estimates")
+same(p.totalHead:GetText(),"Buyout total","live columns identify exact buyout totals rather than historical estimates")
 same(p.scope:GetText(),"","the bottom explanatory text was removed")
 same(p.rows[1].total,299,"live exact total remains distinct")
 same(p.unitHead:GetText(),"Price each")

@@ -181,6 +181,7 @@ local function Say(event, text, guid, name)
 end
 
 for _, f in ipairs({ "modules/Borders.lua", "modules/MenuStyle.lua", "modules/Media.lua", "Icons.lua", "modules/SpellMenu.lua",
+  "design/Tokens.lua", "design/Theme.lua", "design/Components.lua", "design/Gameplay.lua",
   "healer/Config.lua", "healer/Logic.lua", "healer/Drinks.lua", "healer/Particles.lua", "healer/Display.lua", "healer/Picker.lua", "healer/Communication.lua", "healer/Watch.lua", "setup/TwichConfig.lua" }) do
   local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})
 end
@@ -993,6 +994,9 @@ do
 
   -- the preview: a sample surface, no healer, no trigger
   local surface = D.NewSurface(Panel())
+  Check(surface.grain.texture == R.DesignTheme.Asset("Materials/charcoal_panel") and not surface.grain.shown,
+    "the optional background has shared artwork but starts hidden")
+  Check(surface.bar.face[2].texture == R.DesignTheme.Asset("Gameplay/status_track_center"), "the mana track uses the shared gameplay art")
   local snap = Wt.Snapshot()
   local liveBursts = Bursts()
   local cfgv = { particleColor = "ff3fc9bd", particleIntensity = "standard" }

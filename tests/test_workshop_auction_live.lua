@@ -120,4 +120,93 @@ do
  c.C_Item.GetItemInfo=info
  Check(not S.SearchQueuedOutput(9001),"direct call cannot create an AH visit")
 end
+do
+ local c,W,s,Press=Setup();local A,Q=W.AuctionUI,W.AuctionReads
+ local p=A.Page("browse")
+ c.AuctionCategories={{name="Weapons",filters={{classID=2}}},{name="Armor",filters={{classID=4}}},{name="Trade Goods",filters={{classID=7}}},{name="Containers",filters={{classID=1}}}}
+ -- Real browse controller and broker; a deliberately small native API fixture.
+ c.Enum.AuctionHouseSortOrder={Name=0,Price=1}
+ local metadata={
+    [10]={"Cedar",120,33}, [11]={"Birch",90,40}, [12]={"Aspen",150,20}, [13]={"Unknown",nil,nil},
+ }
+ c.C_Item.GetItemInfo=function(item)
+    local m=metadata[item];if not m then return nil end
+    return m[1],nil,1,m[2],m[3],"Weapons","Sword",nil,"INVTYPE_WEAPON",134572,40,2,7,0
+ end
+ c.C_AuctionHouse.GetItemKeyRequiredLevel=function(key)
+    if key.itemID==10 then return 35 end -- key-specific value is authoritative
+    return nil -- pending native key must preserve an available item-info level
+ end
+ s.browse={
+    {itemKey={itemID=10,itemLevel=120},totalQuantity=5,minPrice=100},
+    {itemKey={itemID=11,itemLevel=90},totalQuantity=3,minPrice=300},
+    {itemKey={itemID=12,itemLevel=150},totalQuantity=9,minPrice=200},
+    {itemKey={itemID=13},totalQuantity=1},
+ }
+ A.Render()
+ A.Browse.Filter("category","native:1")
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+ Check(p.extraHeads[1]:IsShown() and p.extraCols[1][2]=="req" and p.extraHeads[2]:IsShown() and p.extraCols[2][2]=="ilvl","weapons display both level columns")
+ Check(p.rows[1].item==10 and p.rows[1].info.requiredLevel==35,"key-specific required level wins")
+ local function Order(expected)
+    for i,item in ipairs(expected) do Check(p.rows[i].item==item,"displayed sorted order at "..i) end
+ end
+ local function Indicator(head,ascending)
+    local button=p.headButtons[head]
+    local arrow=button and button.arrow
+    return arrow and arrow:IsShown() and arrow.active and arrow.ascending==ascending
+ end
+ local requests=s.Count("SendBrowseQuery")
+ local level=p.headButtons[p.extraHeads[1]]
+ Press.Must(level);Order({12,10,11,13})
+ Check(p.sort=="requiredLevel" and Indicator(p.extraHeads[1],true),"required-level header displays asc")
+ Press.Must(level);Order({11,10,12,13})
+ Check(p.list.rows[1].extra[1]:GetText()=="40","cached required level shown under descending header")
+ Check(Indicator(p.extraHeads[1],false),"required-level header displays desc")
+ A.Browse.Filter("sort","itemLevel");Order({11,10,12,13})
+ Check(Indicator(p.extraHeads[2],true),"public sort filter uses same handler and ascending indicator")
+ Press.Must(p.headButtons[p.extraHeads[2]]);Order({12,10,11,13})
+ Check(Indicator(p.extraHeads[2],false),"item-level descending indicator")
+ Press.Must(p.headButtons[p.qtyHead]);Order({13,11,10,12})
+ Check(p.sortDrop.text:GetText()=="Quantity: low to high","dropdown label follows quantity header")
+ Press.Must(p.headButtons[p.qtyHead]);Order({12,10,11,13})
+ Check(p.sortDrop.text:GetText()=="Quantity: high to low","descending quantity label follows header")
+ Check(s.Count("SendBrowseQuery")==requests,"local sort changes send no extra native request")
+ A.Browse.Filter("sort","NameDesc")
+ local sort=s.calls[#s.calls].args[1].sorts[1]
+ Check(sort.sortOrder==c.Enum.AuctionHouseSortOrder.Name and sort.reverseSort,"name descending requests correct server sort")
+ Check(p.sortDrop.text:GetText()=="Item name: Z–A","descending name label follows control")
+ -- The broker may return another order; the displayed loaded results
+ -- must still follow the selected semantic sort direction.
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+ Order({13,10,11,12})
+ Check(Indicator(p.itemHead,false),"name descending indicator follows the server result order")
+ Press.Must(p.headButtons[p.unitHead])
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+ Order({10,12,11,13})
+ Check(p.sort=="Price" and Indicator(p.unitHead,true),"ascending price sorts loaded results and indicates direction")
+ Press.Must(p.headButtons[p.unitHead])
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+ Order({11,12,10,13})
+ Check(p.sort=="PriceDesc" and Indicator(p.unitHead,false),"descending price keeps unknown price last")
+ -- Changing category really issues a new query with a new class filter.
+ A.Browse.Filter("category","native:2")
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+ Check(p.extraCols[1][2]=="req" and p.extraCols[2][2]=="ilvl","armor displays both level columns")
+ A.Browse.Filter("category","native:3")
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+ Check(not p.extraHeads[1]:IsShown() and not p.extraHeads[2]:IsShown(),"trade goods suppress irrelevant level columns")
+ A.Browse.Filter("category","native:4")
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+ local extra=A.Variants.Extra
+ A.Variants.Extra=function(row,kind) if kind=="slots" then return ({[10]=16,[11]=8,[12]=12})[row.item] end end
+ Press.Must(p.headButtons[p.extraHeads[1]]);Order({11,12,10,13})
+ Check(p.sortDrop.text:GetText()=="Slots: low to high","category-specific header sort is an actual selectable label")
+ A.Browse.Filter("category","native:3")
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+ Order({10,12,11,13})
+ Check(p.sort=="Price" and p.sortDrop.text:GetText()=="Lowest price","leaving the slots category resets the invisible unsupported sort to price")
+ A.Variants.Extra=extra
+ A.Hide()
+end
 print("PASSED: integrated live search "..count.." checks")

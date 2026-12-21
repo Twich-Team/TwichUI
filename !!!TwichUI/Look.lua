@@ -360,6 +360,7 @@ end
 -- Buttons
 ---------------------------------------------------------------------------
 function Wg.Button(parent, label, w, kind, onClick)
+    if R.LegacyDesign then return R.LegacyDesign.Button(parent, label, w, kind, onClick) end
     local b
     if kind == "danger" then
         b = S.Button(parent, label, w, "secondary", onClick, dangerPal)
@@ -473,6 +474,7 @@ end
 -- Checkbox: an inset square with a gold mark. SetChecked / GetChecked / SetActive(enabled).
 ---------------------------------------------------------------------------
 function Wg.Checkbox(parent, onToggle)
+    if R.LegacyDesign then return R.LegacyDesign.Check(parent, onToggle, false, 18, 18) end
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(18, 18)
     Wg.Surface(b, pal.well, 1, pal.control, 0.95)
@@ -523,6 +525,7 @@ end
 -- Edit box: an inset field. Plain text in and out.
 ---------------------------------------------------------------------------
 function Wg.EditBox(parent, w, h)
+    if R.LegacyDesign then return R.LegacyDesign.Input(parent, w, h) end
     local eb = CreateFrame("EditBox", nil, parent, "BackdropTemplate")
     eb:SetSize(w, h or 22)
     eb:SetAutoFocus(false)
@@ -707,6 +710,11 @@ end
 
 -- The small bronze-edged close box, raised, in the top right corner of `frame`.
 function Wg.CloseBox(frame, onClick)
+    if R.LegacyDesign then
+        local b = R.LegacyDesign.Button(frame, "×", 20, "secondary", onClick or function() frame:Hide() end, 20)
+        b:SetPoint("TOPRIGHT", -10, -11)
+        return b
+    end
     local b = S.Close(frame, onClick or function() frame:Hide() end, pal)
     b:SetPoint("TOPRIGHT", -10, -11)
     Wg.Raise(b)
@@ -717,6 +725,7 @@ end
 -- bronze bar on its bottom edge (the label never moves). b:SetSelected(bool). It is a plain button (no
 -- Blizzard template, whose art repaints on every click).
 function Wg.Tab(parent, label, width, onClick)
+    if R.LegacyDesign then return R.LegacyDesign.Tab(parent, label, width, onClick) end
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width or 130, 26)
     b.text = Wg.Text(b, "body")
@@ -754,6 +763,10 @@ end
 -- (lighter under it, teal while dragged). The scrolling is the template's own.
 ---------------------------------------------------------------------------
 function Wg.ScrollBar(scroll)
+    if R.LegacyDesign then
+        R.LegacyDesign.ScrollRail(scroll)
+        return
+    end
     S.ScrollBar(scroll, barPal)
     local bar = scroll and scroll.ScrollBar
     local thumb = type(bar) == "table" and (bar.ThumbTexture or (bar.GetThumbTexture and bar:GetThumbTexture()))

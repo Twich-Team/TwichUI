@@ -255,8 +255,10 @@ function P.ItemReady(item,key,failure,answer)
     local live=false;for _,id in ipairs(waits.ids)do if waits[id]then live=true;break end end
     if not live then pending[bucket]=nil end
     revision=revision+1;observed('settled')
-    if W.Session and W.Session.ItemsChanged then W.Session.ItemsChanged({[item]=true})end
-    if W.Junk and W.Junk.ItemsChanged then W.Junk.ItemsChanged({[item]=true})end
+    local items = {[item]=true}
+    if W.Session and W.Session.ItemsChanged then W.Session.ItemsChanged(items)end
+    if W.Strategy and W.Strategy.PricesSettled then W.Strategy.PricesSettled(items)end
+    if W.Junk and W.Junk.ItemsChanged then W.Junk.ItemsChanged(items)end
     P.Notify(nil,true)
 end
 -- Reserve one bucket's complete demand before allowing its decoder handoff.
@@ -484,10 +486,11 @@ local function finishBucket(bucket,work,failure)
     if changed then
         revision=revision+1
         if W.Session and W.Session.ItemsChanged then W.Session.ItemsChanged(items)end
+        if W.Strategy and W.Strategy.PricesSettled then W.Strategy.PricesSettled(items)end
         if W.Junk and W.Junk.ItemsChanged then W.Junk.ItemsChanged(items)end
         P.Notify(nil,true)
     end
-    if chartPending==bucket then chartPending=nil;chartRevision=chartRevision+1;P.Notify(0) end
+    if chartPending==bucket then chartPending=nil;chartRevision=chartRevision+1;P.Notify(0,true) end
 end
 function P.NeedsHandoff(bucket) return pending[bucket]~=nil or chartPending==bucket end
 function P.Decoded(bucket,work) return finishBucket(bucket,work) end
@@ -496,8 +499,11 @@ function P.PendingCount() return pendingCount end
 function P.CacheSize() return count end
 function P.Changed(partial)
     if W.Facts then W.Facts.CacheClear() end
-    if W.Strategy then W.Strategy.Bump(partial) end
-    if W.UI and W.UI.Redraw then W.UI.Redraw() end
+    if W.Strategy then
+        if partial and W.Strategy.PriceNotification then W.Strategy.PriceNotification()
+        else W.Strategy.Bump(partial) end
+    end
+    if W.UI and W.UI.Redraw then W.UI.Redraw(true) end
     if W.AuctionUI and W.AuctionUI.Schedule then W.AuctionUI.Schedule() end
     if W.WorthTip and W.WorthTip.Refresh then W.WorthTip.Refresh() end
     if W.Junk and not partial then W.Junk.Request() end

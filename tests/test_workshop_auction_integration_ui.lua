@@ -16,7 +16,9 @@ assert(not A.IsShown() and A.Page("browse"),"preparation builds hidden before na
 assert(A.ShowIntegrated(7),"render precedes Host lease");A.Hide();closed=0
 leased=true;assert(A.ShowIntegrated(7));assert(A.Context()=="auctioneer")
 assert(root.note:GetText():find("TwichUI Auction House",1,true))
-for _,key in ipairs({"shopping","sell","owned","market","browse"}) do
+assert(A.nav.market==nil and A.pages.market==nil,"retired Market has no separate page or navigation")
+assert(A.Go("market") and A.Mode()=="browse","historical navigation reaches Browse")
+for _,key in ipairs({"shopping","sell","owned","browse"}) do
  Press.Must(A.nav[key]);assert(A.Mode()==key and A.Page(key):IsVisible())
 end
 assert(not A.Page("browse").detail.buy:IsEnabled())
@@ -26,10 +28,10 @@ for i=1,20 do
  assert(A.Snapshot().jobs==0 and A.Snapshot().subscriptions==0)
  assert(A.Prepare());assert(A.ShowIntegrated(7))
 end
-assert(#c.testFrames==frames,"switches reuse the shell, five pages and chart")
+assert(#c.testFrames==frames,"switches reuse the shell, four pages and inline chart")
 Press.Must(root.close);assert(not A.IsShown() and closed==21)
 assert(A.Context()=="preview");assert(A.Show());assert(A.Context()=="preview")
 Press.Must(root.blizzard);assert(restored==20,"standalone header never enters Host")
 assert(not A.IsShown())
 current=false;assert(not A.ShowIntegrated(7),"stale visit cannot show shell")
-print("PASSED: shared integrated shell, five-page reachability and retained-resource bounds (offline)")
+print("PASSED: shared integrated shell, four-page reachability and retained-resource bounds (offline)")

@@ -385,6 +385,24 @@ def check_archive(zip_path, version, root=None):
             for notice in notices:
                 if notice.encode("ascii") in data and f"{CORE}/{notice}" not in files:
                     problems.append(f"missing Adventure Center source notice {CORE}/{notice}")
+        # Shared UI media is loaded by path, so the .toc checks above cannot
+        # detect a missing or changed font, texture or interface sound.
+        for directory in ("media/design-v1", "media/sounds/quiet-forged"):
+            for source in sorted((root / CORE / directory).rglob("*")):
+                if not source.is_file():
+                    continue
+                name = source.relative_to(root).as_posix()
+                if name not in files:
+                    problems.append(f"missing shared UI media {name}")
+                else:
+                    packaged, expected = z.read(name), source.read_bytes()
+                    # The pinned packager normalizes text licenses to CRLF.
+                    # Font, texture and sound bytes must remain exact.
+                    if source.suffix.lower() == ".txt":
+                        packaged = packaged.replace(b"\r\n", b"\n")
+                        expected = expected.replace(b"\r\n", b"\n")
+                    if packaged != expected:
+                        problems.append(f"shared UI media differs from source: {name}")
         # Auction presentation must behave like committed source in normal packages.
         # Build.lua is never version-stamped; normalize only packager line endings.
         auction_build = "!!!TwichUI/auction/Build.lua"

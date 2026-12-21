@@ -9,8 +9,7 @@ options page). Nothing here has been checked in the game yet; see "In-game check
 A named set of TwichUI's own options. Any character on the account can use any profile. Each character remembers
 its choice. Characters that choose the same profile share it on purpose: a change made on one is a change for all of
 them. **Duplicate current** makes an independent copy. No profile is ever duplicated or switched without the player
-asking. Exception: a character whose chosen profile is gone falls back to the profile for new characters, and says so
-once at login.
+asking. A missing chosen profile or ambiguous identity now locks profile operations and preserves the existing assignment for explicit recovery; it never silently assigns defaults. See [profile recovery](profile-recovery.md).
 
 Profiles hold configuration only. Map pins, the Chronicle, backups and other addons' settings are never in one.
 
@@ -24,7 +23,8 @@ All in `TwichUIDB` (account-wide), schema 2:
 | `profiles[name]` | every other profile: `{ modules = {}, ui = {}, gear = {} }`, a copy of its own |
 | `profileState.live` | the name of the profile `modules`/`ui`/`gear` hold |
 | `profileState.newCharacters` | the profile a character without a choice uses (at first "Default") |
-| `profileKeys["Name - Realm"]` | each character's choice (the same key the Chronicle and Undo copies use) |
+| `profileKeys["Name - Realm"]` | each character's choice (legacy feature identity conventions differ; see the recovery audit) |
+| `profileRecovery` | bounded versioned profile copies, assignment history and verified GUID bindings; excluded from configuration sharing and restores |
 
 Why the profile in use stays in `modules`/`ui`/`gear`:
 
@@ -74,15 +74,13 @@ is lost, but that session doesn't use your settings.
 
 Load-time checks (`Persist.NormalizeProfiles`, every load from schema 2):
 
-- A stored profile that is not a table is dropped (`profile-dropped`, counted as lost).
+- An unreadable stored profile remains as evidence (`profile-entry-preserved`); it is never offered as a usable profile. Unsupported profile envelopes are also preserved and cannot be selected or deleted through profile operations.
 - In a stored profile, a group that is not a table, or a switch that is not a boolean, is removed and takes its
   default when the profile is used. Its neighbours are kept.
 - A key that is not a usable name (a number, untrimmed text) is kept as it is and never offered.
 - A stored copy with the same name as the profile in use is kept under a free name, `Name (2)` (`profile-renamed`).
-- A missing `live` becomes "Default". A `newCharacters` that names nothing becomes the profile in use
-  (`profile-state-repaired`).
-- A choice whose key or value is not text is dropped. A choice naming a profile that is gone is left until that
-  character logs in. It then uses the profile for new characters and says so once (`profile-selection-missing`).
+- Missing metadata receives defaults. An existing `newCharacters` value naming nothing remains evidence and blocks automatic default selection.
+- Non-text choices and missing targets are retained. A missing assigned profile locks profile operations (`profile-selection-missing`) and requires diagnosis and explicit recovery.
 
 ## Choosing at load
 
@@ -90,9 +88,7 @@ Load-time checks (`Persist.NormalizeProfiles`, every load from schema 2):
 choice is not the profile in use, the two are swapped. This is data only, and the features read the result when they
 start, as on any load, so it is safe at a load in combat too.
 
-It needs `UnitName("player")` and `GetRealmName()` at `ADDON_LOADED`. AceDB relies on the same thing, but it is
-**not verified in Forever**. If no name is given, the session starts on the profile in use and profile actions wait.
-At `PLAYER_LOGIN` the choice is made like any switch, after combat if need be.
+It requires authoritative name/realm information (including supported `UnitFullName` fallback), or a previously verified GUID binding. It never guesses among same-name characters, uses alphabetic order or creates a bare-name assignment. Incomplete identity is retried at `PLAYER_LOGIN` and `PLAYER_ENTERING_WORLD`, after combat if necessary. Pending sessions lock profile operations and restore their profile-scoped preselection values before logout. Native persistence remains a separate qualification check.
 
 ## Operations
 

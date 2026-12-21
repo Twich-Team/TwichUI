@@ -27,7 +27,7 @@ local function PlayerGUID(value)
     value = Plain(value)
     if type(value) == "string" and #value <= 80 and value:match("^Player%-%d+%-%x+$") then return value end
 end
-local function CurrentGUID() return PlayerGUID(UnitGUID and UnitGUID("player")) end
+function Q.CurrentGUID() return PlayerGUID(UnitGUID and UnitGUID("player")) end
 local function NamedKey(key, name)
     local prefix = name .. " - "
     return type(key) == "string" and #key <= 160 and key:sub(1, #prefix) == prefix and #key > #prefix
@@ -42,7 +42,7 @@ function Q.CharKey()
     local name = Plain(UnitName and UnitName("player"))
     if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT then return nil end
     local realm = Plain(GetRealmName and GetRealmName())
-    local guid = CurrentGUID()
+    local guid = Q.CurrentGUID()
     local ws = type(TwichUIDB) == "table" and TwichUIDB.workshop
     local chars = type(ws) == "table" and ws.chars
     local key
@@ -167,7 +167,7 @@ local function Slot(create)
         root.chars[key] = {}
     end
     if create then
-        local guid = CurrentGUID()
+        local guid = Q.CurrentGUID()
         if guid then root.chars[key].guid = guid end
     end
     return root.chars[key], root
@@ -189,7 +189,7 @@ function Q.BindCharacter(key)
     local name = Plain(UnitName and UnitName("player"))
     key = Plain(key)
     if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT or not NamedKey(key, name) then return false, "bad" end
-    local guid = CurrentGUID()
+    local guid = Q.CurrentGUID()
     if not guid then return false, "identity" end
     local root = Root(false)
     local chars = root and root.chars

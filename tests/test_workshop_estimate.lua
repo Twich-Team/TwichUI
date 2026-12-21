@@ -290,7 +290,7 @@ do
   -- a fake Ledger: three 5% invoices, one 15%, deposits of item 300 at two durations
   local entries = {
     { t = NOW - 100, k = "ahSale", s = { invoices = { { g = 1000, f = 50 }, { g = 2000, f = 100 } } } },
-    { t = NOW - 200, k = "ahSale", s = { invoices = { { g = 999, f = 50 }, { g = 400, f = 60 } } } },
+    { t = NOW - 200, k = "ahSale", s = { invoices = { { g = 999, f = 49 }, { g = 400, f = 60 } } } },
     { t = NOW - 100 * 86400, k = "ahSale", s = { invoices = { { g = 1000, f = 50 } } } },   -- older than the 90 days read
     { t = NOW - 50, k = "ahDeposit", a = -40, i = 300, q = 4, r = 1 },
     { t = NOW - 60, k = "ahDeposit", a = -60, i = 300, q = 2, r = 3 },
@@ -302,8 +302,8 @@ do
     Record = function() return { entries = entries } end }
   F.ClearCache()
   local ev = F.Evidence(NOW)
-  Same(ev.invoices, 4) Same(ev.match.faction, 3, "50 of 999 is within a copper of 5%") Same(ev.match.neutral, 1)
-  Same(ev.rates[1].tenths, 50) Same(ev.rates[1].n, 3)
+  Same(ev.invoices, 4) Same(ev.match.faction, 3, "49 of 999 exactly matches floored 5%") Same(ev.match.neutral, 1)
+  Same(ev.rates[1].tenths, 50) Same(ev.rates[1].n, 2) Same(ev.rates[2].tenths, 49) Same(ev.rates[2].n, 1,"observed ratios remain distinct from the matched integer policy")
   cut = F.Cut("Alliance", NOW)
   Same(cut.source, "ledger") Same(cut.label, "5%, matches your sales") Same(F.Cut("Neutral", NOW).source, "assumed", "one 15% invoice is not enough")
   Check(F.EvidenceText():find("4 verified sales", 1, true), F.EvidenceText())

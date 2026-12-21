@@ -2,6 +2,14 @@
 
 **Planning snapshot:** November 21, 2026. **Status:** Living planning register, not a commitment to implement everything. 57 original notes preserved below (5 polish, 23 Workshop, 29 feature ideas), plus audit-derived recommendations. Statuses are based on a source/PR review and can change as branches merge; they are not a full in-game verification.
 
+## V2.4 qualification and Road to V3 — December 20, 2026
+
+The Quiet Forged style-system migration and focused native qualification are owner-accepted. V2.4 is completing CI qualification and a clean development checkpoint, not another refinement cycle. See [V2.4.0 release preparation](releases/v2.4.0.md) for migration, evidence boundaries and release gates. Preserve explicit appearances and specialized artwork. **The V2.5 Settings Center remains the next feature milestone.** The immediate priority after this checkpoint is the owner-reported profile regression, settings recovery and persistence/migration hardening; the owner explicitly deferred that investigation. No merge, tag or publication is authorized.
+
+The permanent developer Lab now supports owner-started native walkthroughs, full-resolution screenshots, structured diagnostics, genuine pointer evidence and isolated feature/default-appearance fixtures. Keep it out of end-user releases. Deferred performance work covers cold window construction, callback tails, native frame attribution and minimal hidden-component activity; retain Workshop's corrected bounded calculations, dependency invalidation and scheduling. The latest native review settled all 211 recipes without capture timeouts and reduced callback overruns from 23 to 8, but did not establish live transaction behavior.
+
+The transitional Settings shell, explicit custom palettes/fonts, native Blizzard tooltips, protected controls and specialized Chronicle/Fishing/gameplay artwork are deliberate exceptions. The initial Auction House table capture reliability issue remains an investigation for actual AH validation, not grounds for another component rewrite. Unrelated action bars, unit frames, Auraweave, Timeflow and Echoes of Faith remain outside V2.4. These entries document scope; they do not authorize new implementation.
+
 ## Owner-authorized Batch 12 — November 23, 2026
 
 **In review:** [Batch 12 draft PR #146](https://github.com/Twich-Team/TwichUI/pull/146). No merge/release authorization. [Combined verification](workshop/batch12-verification.md). Original notes below

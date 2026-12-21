@@ -160,6 +160,79 @@ class LiveReviewTest(unittest.TestCase):
                 with patch.object(review.time, "monotonic", side_effect=[0, 60]):
                     self.assertFalse(review.wait_for_run(wow, out, "adventure", 60))
 
+    def test_design_bundle_pairs_only_completed_collector_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); wow = root / "wow"; run = root / "review"
+            shots = wow / "Screenshots"; shots.mkdir(parents=True)
+            with patch.object(review.time, "time_ns", return_value=100_000_000_000):
+                review.mark(wow, run, 26)
+            facts = ["evidence.kind=native-client-screenshot", "font.windowTitle.actual.1=Alegreya-Semibold.ttf,25,assigned",
+                     "metrics.fields=fonts,textures,clip,chrome,animations,loading", "p01.metrics=13,20,2,0,0,1"]
+            for i in range(1, 27):
+                img = shots / f"native-{i:02d}.jpg"; img.write_bytes(f"original-{i}".encode())
+                at = (100 + i) * 1_000_000_000; os.utime(img, ns=(at, at))
+                facts.extend((f"capture.pose.{i:02d}=pose-{i:02d}", f"capture.epoch.{i:02d}={100+i}"))
+            report = "TWICHUI-TESTLAB REPORT schema 1\nrun: design-studio | ended: complete\nfacts: " + " ".join(facts) + "\n"
+            save = wow / "WTF/Account/Private/SavedVariables"; save.mkdir(parents=True)
+            (save / "TwichUI_TestLab.lua").write_text('TwichUITestLabEvidenceDB = {["schema"] = 2, ["reports"] = {' + self.scratch_row("design-studio", 127, report) + '}}')
+            self.assertEqual(review.collect(wow, run, "design-studio"), (26, True))
+            output = root / "design.zip"; review.design_bundle(run, output)
+            with ZipFile(output) as archive:
+                evidence = json.loads(archive.read("Diagnostics.json"))
+                self.assertEqual(evidence["evidence"], "native-paired")
+                self.assertEqual(evidence["facts"]["font.windowTitle.actual.1"], ["Alegreya-Semibold.ttf,25,assigned"])
+                self.assertEqual(archive.read("Native screenshots/01-pose-01.jpg"), b"original-1")
+                self.assertEqual(len(evidence["poses"]), 26)
+                self.assertEqual(evidence["poses"][0]["metrics"], {"fonts": 13, "textures": 20, "clip": 2, "chrome": 0, "animations": 0, "loading": 1})
+                self.assertIn("Visual index.md", archive.namelist())
+            (run / "Capture index.md").write_text("unpaired")
+            with self.assertRaises(ValueError): review.design_bundle(run, root / "invalid.zip")
+            review.design_bundle(run, root / "pending.zip", pending=True)
+            with ZipFile(root / "pending.zip") as archive:
+                self.assertEqual(json.loads(archive.read("Diagnostics.json"))["evidence"], "pending-or-unpaired")
+
+    def test_design_recollect_retains_pending_images_and_rejects_other_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wow, run = root / "wow", root / "review"
+            shots = wow / "Screenshots"; shots.mkdir(parents=True)
+            save = wow / "WTF/Account/PrivateAccount/SavedVariables"; save.mkdir(parents=True)
+            scratch = save / "TwichUI_TestLab.lua"
+            with patch.object(review.time, "time_ns", return_value=100_000_000_000):
+                review.mark(wow, run, 2)
+
+            def write_capture(epoch):
+                img = shots / f"native-{epoch}.jpg"
+                img.write_bytes(str(epoch).encode())
+                os.utime(img, ns=(epoch * 1_000_000_000,) * 2)
+
+            def report(first):
+                facts = (f"capture.pose.01=one capture.epoch.01={first} "
+                         f"capture.pose.02=two capture.epoch.02={first+2} "
+                         "capture.expected=2 evidence.kind=native-client-screenshot")
+                return "TWICHUI-TESTLAB REPORT schema 1\nrun: design-studio | ended: complete\nfacts: " + facts
+
+            def write_report(first):
+                scratch.write_text('TwichUITestLabEvidenceDB = {["schema"] = 2, ["reports"] = {'
+                                   + self.scratch_row("design-studio", first+3, report(first)) + '}}')
+
+            write_capture(101); write_capture(103)
+            # Another same-count report finished after the marker; its epochs do not describe these images.
+            write_report(100)
+            os.utime(shots / "native-103.jpg", ns=(104_000_000_000,) * 2)
+            self.assertEqual(review.collect(wow, run, "design-studio"), (2, False))
+            review.design_bundle(run, root / "pending.zip", pending=True)
+            # A new walk after the initial collection must not change the two images already archived.
+            write_capture(111); write_capture(113); write_report(111)
+            self.assertEqual(review.collect(wow, run, "design-studio"), (2, False))
+            write_report(101)
+            self.assertEqual(review.collect(wow, run, "design-studio"), (2, True))
+            review.design_bundle(run, root / "paired.zip")
+            with ZipFile(root / "paired.zip") as archive:
+                self.assertEqual(archive.read("Native screenshots/01-one.jpg"), b"101")
+                self.assertEqual(archive.read("Native screenshots/02-two.jpg"), b"103")
+                self.assertEqual(archive.read(review.NATIVE_REPORT).decode(), report(101))
+
     def test_bundle_includes_before_after_tests_and_issues(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

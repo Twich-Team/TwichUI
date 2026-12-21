@@ -121,6 +121,26 @@ function D.Bags(query)
     end
     return rows,err
 end
+-- Uses the real auctioneer independently of cached market research context.
+function D.Economics(row,quantity,price,duration,deposit)
+    local fee=W.Fees
+    if not fee or not fee.Quote then return nil end
+    local mode=Enum and Enum.ItemCommodityStatus
+    local separate=mode and row.mode==mode.Item
+    return fee.Quote({house=fee.CurrentHouse(),gross=price*quantity,quantity=quantity,
+        listingCount=separate and quantity or 1,listingGross=separate and price or price*quantity,
+        groupingKnown=mode and (row.mode==mode.Item or row.mode==mode.Commodity) or false,
+        itemsPerListing=separate and 1 or quantity,vendorEach=row.info and row.info.sell,
+        durationHours=fee.NativeDurationHours(duration),nativeDeposit=deposit})
+end
+local function Economics(result,row,quantity,price,duration)
+    result.economics=D.Economics(row,quantity,price,duration,result.deposit)
+    if result.economics then
+        result.fees,result.net=result.economics.commission,result.economics.netIfSold
+        -- A policy estimate never replaces the native quote required to post.
+        result.depositEstimate=result.economics.depositDue
+    end
+end
 function D.Draft(row,quantity,price,duration)
     local result={valid=false,deposit=nil,fees=nil,net=nil}
     if not row then result.reason="Choose a bag item.";return result end
@@ -132,6 +152,7 @@ function D.Draft(row,quantity,price,duration)
     local proceeds=W.Sell.Proceeds(price,quantity)
     if proceeds.state~="ok" then result.reason="Proposed total is out of range.";return result end
     result.gross,result.quantity,result.unit=proceeds.gross,quantity,price
+    Economics(result,row,quantity,price,duration)
     if row.locked or row.bound~=false or row.eligible~=true then result.reason="Auction eligibility is unavailable or this item cannot be auctioned.";return result end
     if row.copper==false and price%100~=0 then result.reason="This auctioneer requires whole-silver prices.";return result end
     if Q.Available() and row.location and row.itemKey and type(row.copper)=="boolean" and W.Int(duration,1,3) and D.BagCurrent(row) then
@@ -151,6 +172,7 @@ function D.Draft(row,quantity,price,duration)
             end
         end
     end
+    Economics(result,row,quantity,price,duration)
     result.valid=true;result.reason="Review the quantity, price and duration before posting."
     return result
 end

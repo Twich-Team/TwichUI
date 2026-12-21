@@ -147,10 +147,10 @@ m("market.sell.deposit-unknown-precision", SELL_PREP, 'type(row.copper)=="boolea
 m("market.bridge.catalog-reuse", "TwichUI_Workshop/ServerMarket.lua",
   "index=true,catalog=opt.catalog,item=focus", "index=true,item=focus",
   "external filtering rediscovers identities instead of retaining completed rows", ["test_workshop_auction_market_server.lua"])
-m("market.bridge.resize-label", "TwichUI_Workshop/auction/ViewMarket.lua",
-  'if p.projection then p.chart:Render() end',
-  'if p.projection then p.chart:Set(p.projection.series,UI.Money) end',
-  "resizing replaces external supply formatting and loses its observation caption", ["test_workshop_auction_market_server.lua"])
+m("market.bridge.resize-label", "TwichUI_Workshop/auction/AdvancedChart.lua",
+  "c:SetScript('OnSizeChanged',function() R.Perf.Call('auction.chartDraw',c.Render,c) end)",
+  "c:SetScript('OnSizeChanged',function() c.format=UI.Money;R.Perf.Call('auction.chartDraw',c.Render,c) end)",
+  "resizing replaces the caller's external supply formatter with currency formatting", ["test_workshop_auction_market_server.lua"])
 
 # Dormant M1a calculator: mutations exercise exact boundaries without enabling it.
 m("market.canonical.half-anchor", "TwichUI_Workshop/PricingV1.lua",
@@ -873,8 +873,8 @@ m("crafting.queue.batch-raise-limit", QUEUE, "            if have.crafts + n > W
 
 # Settings 2.0: a preference that saves but is dropped at the queue/planner boundary.
 m("crafting.settings.objective-not-forwarded", "TwichUI_Workshop/Session.lua",
-  'Sg.Request("queue", key, function() return PlanInput(entries, byOut, view, src), { objective = S.Objective() } end)',
-  'Sg.Request("queue", key, function() return PlanInput(entries, byOut, view, src), { objective = "economic" } end)',
+  'Sg.Request("queue", key, function() return PlanJob(entries, byOut, view, src) end)',
+  'Sg.Request("queue", key, function() local inp,opt,pending=PlanJob(entries, byOut, view, src);opt.objective="economic";return inp,opt,pending end)',
   "the cash preference appears saved but Shopping still optimizes economic cost", ["test_workshop_strategy.lua"])
 
 # A8: a listing suggestion may never substitute a historical valuation or stack total.
@@ -974,10 +974,10 @@ m("market.ah6.aggregate-daily", "TwichUI_Workshop/auction/MarketData.lua",
   '(p.kind=="day" or p.kind=="legacy-day") and p.v',
   '(p.kind=="day" or p.kind=="legacy-day" or p.kind=="fortnight") and p.v',
   "an old fortnight becomes a fabricated daily sample", ["test_workshop_auction_market.lua"])
-m("market.ah6.variant-row-advisor", "TwichUI_Workshop/auction/ViewMarket.lua",
-  'r.data and not Context(p,r.data.item).variant and r.data.item',
-  'r.data and r.data.item',
-  "right-click bypasses the disabled variant Advisor action and opens base-item advice",
+m("market.ah6.variant-row-advisor", "TwichUI_Workshop/auction/ViewBrowse.lua",
+  'local rec = variant and {text="Variant-specific advice unavailable",reasons={"Base-item prices are excluded."}} or AD.Decide(item, false)',
+  'local rec = AD.Decide(item, false)',
+  "selecting an exact variant in inline history bypasses the variant guard and displays base-item advice",
   ["test_workshop_auction_market_ui.lua"])
 m("market.ah6.unrelated-metadata", "TwichUI_Workshop/auction/BrowseData.lua",
   'if ok==false or not id or not (p.job and p.job.seen and p.job.seen[id] or p.known and p.known[id]) then return end',
@@ -1027,9 +1027,10 @@ m("market.scoped.render-window", "TwichUI_Workshop/auction/AdvancedChart.lua",
   "the chart preparation silently caps the complete selected window at 30 observations", ["test_workshop_auction_market_scoped.lua"])
 # C1 intentionally removed the old local 30-marker cap. Guard the local source
 # instead of treating the complete inspectable window as a regression.
-m("market.scoped.local-chart-source", "TwichUI_Workshop/auction/ViewMarket.lua",
-  "p.chart:Set(x and x.series,UI.Money,", "p.chart:Set(nil,UI.Money,",
-  "switching back from external data clears local chart evidence instead of displaying it", ["test_workshop_auction_market_scoped.lua"])
+m("market.scoped.local-chart-source", "TwichUI_Workshop/auction/ViewBrowse.lua",
+  'chart={state="chart",series=series,key=tostring(item)..":local:"',
+  'chart={state="chart",series=nil,key=tostring(item)..":local:"',
+  "returning to local history clears local chart evidence instead of displaying it", ["test_workshop_auction_market_scoped.lua"])
 
 # Item Advisor catalog finalization: numeric ID order and complete merge tails.
 m("market.advisor.catalog-run-order", "TwichUI_Workshop/AdvisorData.lua",
@@ -1136,19 +1137,19 @@ m("market.consumption.cache-decoder-coupling", "TwichUI_Workshop/Pricing.lua", "
 
 m("market.consumption.capacity-loop", "TwichUI_Workshop/Pricing.lua", "if not reserved and count+pendingCount>=P.MAX_CACHE then", "if false then", "cache overflow repeatedly restarts decoding instead of falling back", ["test_workshop_market_consumption_async.lua"])
 
-m("market.search.loading-identity", "TwichUI_Workshop/auction/ViewMarket.lua",
-  'tostring(b.failures)..":"..tostring(focus)', 'tostring(b.loading)..":"..tostring(focus)',
-  "transient partition work changes the catalog identity and restarts finished searches", ["test_workshop_auction_market_search.lua"])
-m("market.search.focused-catalog", "TwichUI_Workshop/auction/ViewMarket.lua",
-  'local focus=b.summary and W.Int(p.focusItem or tonumber(p.query),1,W.MAX_ID)', 'local focus=nil',
-  "name search reuses a one-item focused catalog", ["test_workshop_auction_market_search.lua"])
-m("market.search.selected-history", "TwichUI_Workshop/auction/ViewMarket.lua",
-  'local x=saved and saved.key==key and saved.projection or W.ServerMarket.Project(item,p.serverVariant,p.serverMetric,p.days)',
-  'local x=W.ServerMarket.Project(item,p.serverVariant,p.serverMetric,p.days)',
-  "selected history repeatedly reloads an evicted partition and disappears during search", ["test_workshop_auction_market_search.lua"])
-m("market.search.item-selection", "TwichUI_Workshop/auction/ViewMarket.lua",
-  'if p.summaryItem~=item then p.summaryItem=item;p.serverVariant="" end',
-  'if false then p.summaryItem=item;p.serverVariant="" end',
+m("market.search.loading-identity", "TwichUI_Workshop/ServerMarket.lua",
+  "key='server:'..(status.generation or status.state),label=label",
+  "key='server:'..(status.generation or status.state)..':'..tostring(status.loading),label=label",
+  "transient partition work changes the external market identity after a catalog has finished", ["test_workshop_auction_market_search.lua"])
+m("market.search.focused-catalog", "TwichUI_Workshop/ServerMarket.lua",
+  'local focus=W.Int(opt.item or tonumber(opt.query),1,W.MAX_ID)', 'local focus=nil',
+  "a focused lookup loses its requested item boundary and discovers the whole catalog", ["test_workshop_auction_market_search.lua"])
+m("market.search.selected-history", "TwichUI_Workshop/auction/ViewBrowse.lua",
+  'if d.cached == stamp then return end', 'if false then return end',
+  "unchanged selected history repeatedly reloads its projection during unrelated redraws", ["test_workshop_auction_market_search.lua"])
+m("market.search.item-selection", "TwichUI_Workshop/auction/ViewBrowse.lua",
+  'page.historyVariant=history and history.serverVariant or nil',
+  'page.historyVariant=history and history.serverVariant or page.historyVariant',
   "a newly selected item inherits another item's exact variant", ["test_workshop_auction_market_search.lua"])
 
 m("market.advisor.reference-vendor", "TwichUI_Workshop/Advisor.lua",
@@ -1480,7 +1481,7 @@ COINT = "test_ledger_coins.lua"
 
 m("ledger.coins.sign", "TwichUI_Workshop/Coins.lua", '    if neg then return "-" .. text end\n', '    if neg then return text end\n',
   'a loss is shown as a gain', [COINT])
-m("ledger.coins.zero-part", "TwichUI_Workshop/Coins.lua", 'if level < 3 and s > 0 then parts[#parts + 1] = Unit("silver", s, height) end', 'if level < 3 then parts[#parts + 1] = Unit("silver", s, height) end',
+m("ledger.coins.zero-part", "TwichUI_Workshop/Coins.lua", 'if level < 3 and s > 0 then parts[#parts + 1] = Unit("silver", s, height, letters) end', 'if level < 3 then parts[#parts + 1] = Unit("silver", s, height, letters) end',
   'a zero silver part is shown between gold and copper', [COINT])
 m("ledger.coins.fraction", "TwichUI_Workshop/Coins.lua", 'or math.floor(copper) ~= copper then return nil end', 'then return nil end',
   'a fractional or damaged amount is formatted as if it were exact copper', [COINT])
@@ -1615,3 +1616,13 @@ m('market.opportunity.timer-token', 'TwichUI_Workshop/OpportunityEngine.lua',
 m('market.opportunity.demand-lease', 'TwichUI_Workshop/Pricing.lua',
   'while waits and waits.preparing and not failure do', 'while false do',
   'a decoder handoff advances before complete bucket demand is reserved', ['test_workshop_opportunity_ui.lua'])
+
+# The live fee quote: per-sale rounding and authoritative native deposit facts.
+m("market.economics.aggregate-commission", "TwichUI_Workshop/Fees.lua",
+  "local expected=numerator and FractionFloor(per,numerator,100)*count",
+  "local expected=numerator and FractionFloor(total,numerator,100)",
+  "separate sales are incorrectly combined before commission is rounded", ["test_auction_economics.lua"])
+m("market.economics.native-deposit-overwritten", "TwichUI_Workshop/Fees.lua",
+  'out.depositDue=paid;out.depositSource="native-quote"',
+  'out.depositDue=model or paid;out.depositSource="native-quote"',
+  "a measured policy estimate replaces the actual native deposit quote", ["test_auction_economics.lua"])

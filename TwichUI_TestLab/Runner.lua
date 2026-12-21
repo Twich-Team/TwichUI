@@ -360,6 +360,10 @@ end
 -- The clock the run is measured by, in seconds (cases use it to time themselves)
 function RN.Now() return state and state.clock() or Clock() end
 
+-- Number of client OnUpdate cycles observed during the current run. A case may
+-- resume more than once per cycle, so coroutine yields alone are not frame counts.
+function RN.FrameNumber() return state and state.frames or 0 end
+
 -- For the tests and the diagnostics: is anything of the runner still live?
 function RN.Snapshot()
     return { active = state ~= nil, updating = frame ~= nil and frame:GetScript("OnUpdate") ~= nil,
