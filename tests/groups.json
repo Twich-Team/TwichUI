@@ -48,7 +48,7 @@
     "simulators": [{"script": "smoke"}, {"script": "workshop", "only": ["ledgerauction", "ledgerauctionsmall", "ledgerhover", "ledgerexpand"]}]
   },
   "core": {
-    "tests": ["test_auction_host.lua", "test_auction_window.lua", "test_auction_price.lua", "test_simlab_diagnostics.lua", "test_commands.lua", "test_defaults.lua", "test_lifecycle.lua", "test_persist.lua", "test_profiles.lua", "test_lod_apply.lua", "test_routing.lua", "test_storage.lua", "test_stored_data.lua", "test_status.lua", "test_cleanup.lua"],
+    "tests": ["test_auction_host.lua", "test_auction_window.lua", "test_auction_price.lua", "test_simlab_diagnostics.lua", "test_commands.lua", "test_defaults.lua", "test_lifecycle.lua", "test_persist.lua", "test_profiles.lua", "test_profile_recovery*.lua", "test_lod_apply.lua", "test_routing.lua", "test_storage.lua", "test_stored_data.lua", "test_status.lua", "test_cleanup.lua"],
     "syntax": ["!!!TwichUI/*.lua", "!!!TwichUI/setup/*.lua", "!!!TwichUI/auction/*.lua"],
     "dependencies": ["shared-ui"],
     "simulators": [{"script": "smoke"}, {"script": "diagnose"}, {"script": "auctionproof"}]

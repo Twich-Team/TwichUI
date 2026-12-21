@@ -127,7 +127,7 @@ db.pins = {nextId = 5, list = {
 db.oddities = {fn = function() end, trap = trap, [1] = "number one", ["1"] = "text one"}
 
 local VARS = {"TwichUIDB", "TwichUIBackupDB", "TwichUIShareDB", "TwichUIRestoreDB", "TwichUIChronicleDB"}
-local function Fingerprint()
+local function Fingerprint(ignoreRecovery)
   local out, seen, ids = {}, {}, 0
   local function W(v)
     local t = type(v)
@@ -136,7 +136,9 @@ local function Fingerprint()
     ids = ids + 1; seen[v] = ids
     out[#out + 1] = "{" .. ids
     local keys = {}
-    for k in next, v do keys[#keys + 1] = k end
+    for k in next, v do
+      if not (ignoreRecovery and v==db and k=="profileRecovery") then keys[#keys + 1] = k end
+    end
     table.sort(keys, function(x, y)
       local tx, ty = type(x), type(y)
       if tx ~= ty then return tx < ty end
@@ -312,7 +314,7 @@ local spare = db.profiles.Spare
 local tSpare = Review({Target("TwichUIDB", "profiles", "Spare")})
 assert(tSpare[1].print.values >= 6 and tSpare[1].print.tables >= 5 and not tSpare[1].print.cut, "the subtree is counted, nested tables too")
 assert(tSpare[1].recoverable == true)
-local before = Fingerprint()
+local before = Fingerprint(true)
 local report = CL.Commit(tSpare)
 assert(report.status == "done" and report.removed == 1 and report.undoable == 1, "removed")
 assert(db.profiles.Spare == nil and db.profiles.Raid ~= nil)
@@ -324,7 +326,11 @@ local undo = CL.Undo()
 assert(undo.restored == 1 and #undo.failed == 0 and PF.Exists("Spare"), "undone")
 assert(db.profiles.Spare.ui.nested.deep.x == 1 and db.profiles.Spare.ui.scale == 1.2, "with its contents")
 assert(CL.RecoveryInfo() == nil, "the copy is used up")
-assert(Fingerprint() == before, "the data is exactly as it was")
+assert(Fingerprint(true) == before, "all settings and gameplay data are exactly as they were")
+local recovery=a.TwichUI.ProfileRecovery
+local snapshot=recovery.Snapshot(recovery.List()[1].id)
+assert(snapshot.kind=="delete" and snapshot.name=="Spare" and snapshot.data.ui.nested.deep.x==1,
+  "the durable-on-client-save profile recovery record survives Explorer Undo")
 
 -- Undo puts nothing over something new.
 local t2 = Review({Target("TwichUIDB", "profiles", "Spare")})
@@ -662,9 +668,11 @@ assert(CL.Commit(last).status == "done" and CL.RecoveryInfo())
 for _, name in ipairs(VARS) do
   assert(not Contains(rawget(a, name), "RECOVERY_MARKER_PAL"), "the removed data is not kept in " .. name)
   for k in next, rawget(a, name) do
-    assert(type(k) ~= "string" or not (k:lower():find("cleanup") or k:lower():find("recovery") or k:lower():find("advanced")),
+    assert((name=="TwichUIDB" and k=="profileRecovery") or type(k) ~= "string"
+      or not (k:lower():find("cleanup") or k:lower():find("recovery") or k:lower():find("advanced")),
       "no cleanup state saved: " .. name .. "." .. tostring(k))
   end
 end
+assert(not CL.Policy("TwichUIDB",{"profileRecovery"},db.profileRecovery).ok,"profile recovery metadata cannot be removed by generic cleanup")
 CL.Reset()
 print("CLEANUP OK")

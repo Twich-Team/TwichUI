@@ -228,7 +228,7 @@ local function Tidy(event, list)
     list.dirty = false
     if #list == 0 then
         listeners[event] = nil
-        R.frame:UnregisterEvent(event)
+        if event~="PLAYER_LOGOUT" then R.frame:UnregisterEvent(event) end
     end
 end
 
@@ -273,9 +273,21 @@ function R.ListenerCounts(into)
 end
 
 R.frame = CreateFrame("Frame")
+local function FinalizeSavedData(event)
+    if event~="PLAYER_LOGOUT" then return end
+    local failures={}
+    if R.Profiles and R.Profiles.BeforeSave then
+        local ok,err=pcall(R.Profiles.BeforeSave);if not ok then failures[#failures+1]=err end
+    end
+    if R.Persist and R.Persist.Release then
+        local ok,err=pcall(R.Persist.Release);if not ok then failures[#failures+1]=err end
+    end
+    for _,err in ipairs(failures) do Fault("saved data finalization",err) end
+end
+R.frame:RegisterEvent("PLAYER_LOGOUT")
 R.frame:SetScript("OnEvent", function(_, event, ...)
     local list = listeners[event]
-    if not list then return end
+    if not list then FinalizeSavedData(event);return end
     local perf = Perf.on   -- while a capture runs: one received event, then each callback it reaches
     if perf then Perf.Received(event, list) end
     list.busy = list.busy + 1
@@ -290,6 +302,7 @@ R.frame:SetScript("OnEvent", function(_, event, ...)
     end
     list.busy = list.busy - 1
     if list.busy == 0 and list.dirty then Tidy(event, list) end
+    FinalizeSavedData(event)
 end)
 
 ---------------------------------------------------------------------------
@@ -578,6 +591,9 @@ COMMANDS = {
     { name = "troubleshoot", alias = "diagnostics", hidden = true },
     { name = "performance", alias = "perf", hidden = true },
     { name = "profiler", alias = "perf", hidden = true },
+    { name = "profile", usage = "profile diagnose", desc = "read-only profile diagnosis and previewed recovery", fn = function(arg)
+        if R.Profiles and R.Profiles.Command then R.Profiles.Command(arg) else Unavailable("Profiles") end
+    end },
     { name = "settings", alias = "options", hidden = true },
     { name = "config", alias = "options", hidden = true },
     { name = "journal", alias = "chronicle", hidden = true },

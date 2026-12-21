@@ -1,5 +1,7 @@
 # Saved data: schema, upgrades and recovery
 
+The production profile hotfix and current preservation/recovery contract are documented in [profile recovery](profile-recovery.md). `TwichUIDB.profileRecovery` is local account recovery metadata, versioned independently of schema 2; it is excluded from profiles, configuration sharing and ordinary configuration restores.
+
 For anyone changing what TwichUI stores. The code is `Persist.lua`; each owner module checks its own part (see
 "Who checks what"). Nothing here is verified in the game yet; see "Manual acceptance test" for what still has to be
 done there.
