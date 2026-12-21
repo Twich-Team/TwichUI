@@ -168,7 +168,7 @@ local function List(parent, o)
         L.thumb:SetColorTexture(0.84, 0.62, 0.28, 0.9)
     end
     local function Look(btn)
-        if btn.sharedRow then
+        if Q and btn.sharedRow then
             btn.sharedRow:SetSelected(btn.selected)
             btn.sharedRow:SetHot(btn.hovered == true)
             return
@@ -225,7 +225,7 @@ local function List(parent, o)
                 o.fill(b, item, self.offset + i)
             else
                 b.hovered = false
-                if b.sharedRow then b.sharedRow:Reset() end
+                if Q and b.sharedRow then b.sharedRow:Reset() end
                 b:Hide()
             end
         end
@@ -1290,7 +1290,7 @@ function U.Clock() return clock ~= nil end
 function U.Look()
     for key, b in pairs(nav) do
         local on = key == current
-        if b.navigation then
+        if Q and b.navigation then
             b.navigation:SetSelected(on)
         else
             b.bg:SetArt(on and "j-nav-on" or "j-nav")

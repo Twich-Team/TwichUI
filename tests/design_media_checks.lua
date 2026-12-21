@@ -1,4 +1,4 @@
--- Focused mock checks invoked by test_design_studio.lua in its shared factory harness.
+-- Shared harness checks invoked by test_design_studio.lua, not a standalone test module.
 return function(c, C, ctx)
     local R = c.TwichUI
     local createFrame = c.CreateFrame

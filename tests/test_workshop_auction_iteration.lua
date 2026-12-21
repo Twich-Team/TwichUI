@@ -212,15 +212,29 @@ do
         local b=p[name];b:GetScript("OnClick")(b,"LeftButton")
         local pop=b:PopupFrame()
         Check(pop and pop:IsShown(),name.." popup opens");local count=b:ReviewDetails().visibleRows;Check(count>=1,name.." lists entries")
-        for i=1,count do
-            local row=b:ReviewRow(i)
-            if row:IsShown() and row.entry then
-                Check(row.text.textColor and row.text.textColor[3]~=nil,name.." row "..i.." has a full text colour")
+        -- ReviewDetails counts matching options, whereas ReviewRow addresses
+        -- the bounded virtual pool. Walk the viewport to cover every option.
+        local pool=0
+        while b:ReviewRow(pool+1) do pool=pool+1 end
+        Check(pool>=1,name.." has a visible row pool")
+        local checked,rare={},false
+        local height=c.TwichUI.DesignTokens.geometry.controlHeight
+        for offset=0,count-1,math.max(1,pool-1) do
+            b:ReviewScroll(offset*height)
+            for i=1,pool do
+                local row=b:ReviewRow(i)
+                if row:IsShown() and row.entry then
+                    Check(row.text.textColor and row.text.textColor[3]~=nil,name.." option "..row.entryIndex.." has a full text colour")
+                    checked[row.entryIndex]=true
+                    if name=="qualityDrop" and row.text:GetText()=="Rare" then
+                        Check(math.abs(row.text.textColor[1]-0.4)<1e-6,"quality colour applied");rare=true
+                    end
+                end
             end
         end
-        if name=="qualityDrop" then
-            local rare=b:ReviewRow(5);Same(rare.text:GetText(),"Rare");Check(math.abs(rare.text.textColor[1]-0.4)<1e-6,"quality colour applied")
-        end
+        for i=1,count do Check(checked[i],name.." option "..i.." was reached by scrolling") end
+        if name=="qualityDrop" then Check(rare,"Rare quality reached") end
+        b:ReviewScroll(0)
         local first=b:ReviewRow(1);first:GetScript("OnClick")(first,"LeftButton");Check(not pop:IsShown(),name.." closes on pick")
     end
 end

@@ -161,7 +161,7 @@ local function BarBorder(f, cfg)
         if bar.twichBorders then R.Borders.Hide(bar.twichBorders) end
     end
     local w, h = bar:GetWidth() or 0, bar:GetHeight() or 0
-    if bar.face then bar.face:SetHeight(h); bar.face:SetShown(cfg.barBorder) end
+    if R.GameplayLook and bar.face then bar.face:SetHeight(h); bar.face:SetShown(cfg.barBorder) end
     local cap = math.max(0, math.min(w, h) * 0.35)   -- a thick border can't make the fill vanish
     if edge > cap then edge = cap end
     local sb = bar.sb
@@ -413,7 +413,7 @@ function D.Layout(f, v, cfg)
     -- the optional panel behind it
     f.bg:SetShown(cfg.panelBg > 0)
     if cfg.panelBg > 0 then f.bg:SetColorTexture(PANEL[1], PANEL[2], PANEL[3], cfg.panelBg / 100) end
-    if f.grain then
+    if R.GameplayLook and f.grain then
         f.grain:SetShown(cfg.panelBg > 0)
         f.grain:SetAlpha(cfg.panelBg / 100 * 0.22)
     end

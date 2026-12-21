@@ -4,7 +4,7 @@
 
 ## V2.4 qualification and Road to V3 — December 20, 2026
 
-The Quiet Forged style-system migration is complete and its broad production presentation is owner-accepted. V2.4 is in release qualification, not a new refinement cycle. See [V2.4.0 release preparation](releases/v2.4.0.md) for migration, evidence boundaries, remaining minor corrections and release gates. Preserve explicit appearances and specialized artwork. **The V2.5 Settings Center is the next primary initiative.**
+The Quiet Forged style-system migration and focused native qualification are owner-accepted. V2.4 is completing CI qualification and a clean development checkpoint, not another refinement cycle. See [V2.4.0 release preparation](releases/v2.4.0.md) for migration, evidence boundaries and release gates. Preserve explicit appearances and specialized artwork. **The V2.5 Settings Center remains the next feature milestone.** The immediate priority after this checkpoint is the owner-reported profile regression, settings recovery and persistence/migration hardening; the owner explicitly deferred that investigation. No merge, tag or publication is authorized.
 
 The permanent developer Lab now supports owner-started native walkthroughs, full-resolution screenshots, structured diagnostics, genuine pointer evidence and isolated feature/default-appearance fixtures. Keep it out of end-user releases. Deferred performance work covers cold window construction, callback tails, native frame attribution and minimal hidden-component activity; retain Workshop's corrected bounded calculations, dependency invalidation and scheduling. The latest native review settled all 211 recipes without capture timeouts and reduced callback overruns from 23 to 8, but did not establish live transaction behavior.
 

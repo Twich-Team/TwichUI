@@ -323,7 +323,7 @@ local corners, rails = C.Border(ctx, panel); Same(#corners,4); Same(#rails,4)
 for _, corner in ipairs(corners) do Same(corner:GetWidth(),32); Same(corner:GetHeight(),32) end
 panel:SetSize(640,384); for _, corner in ipairs(corners) do Same(corner:GetWidth(),32) end
 Load(c,ROOT.."modules/Media.lua"); Load(c,ROOT.."reminders/ArtData.lua"); Load(c,ROOT.."artwork/Catalog.lua")
-dofile(TESTS.."test_design_media.lua")(c,C,D.New())
+dofile(TESTS.."design_media_checks.lua")(c,C,D.New())
 local registered, captured = {}, {}
 local factBytes, captureClock, captureFacts = 0, 0, {}
 local labFrame = Frame("Frame",nil,c.UIParent)

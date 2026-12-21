@@ -65,8 +65,15 @@ for _,mode in ipairs({"browse","market"}) do
     same(p.list.scroll:GetVerticalScroll()%p.list.rowH,17)
     same(D.Stats().paints,presentations,"offscreen metadata does not reconstruct visible rows")
     same(D.Stats().rowUpdates,rowUpdates,"offscreen metadata does not repaint unrelated rows")
-    late[top]="Renamed visible item";Events(p,top);A.Render();FlushTimers()
-    same(p.list.rows[1].name:GetText(),"Renamed visible item","only the affected visible frame is refreshed")
+    -- The production list hides partial rows at the scroll edges. The first
+    -- pooled frame is not necessarily visible when the offset is fractional.
+    local visible
+    for _,row in ipairs(p.list.rows) do if row:IsVisible() then visible=row;break end end
+    assert(visible and visible.data,"viewport has a complete visible row")
+    local item=visible.data.item
+    late[item]="Renamed visible item";Events(p,item);A.Render();FlushTimers()
+    same(visible.name:GetText(),"Renamed visible item","only the affected visible frame is refreshed")
+    same(D.Stats().rowUpdates,rowUpdates+1,"visible metadata touches exactly one frame")
     same(D.Stats().paints,presentations,"visible row patches also avoid list reconstruction")
     local search=A.Browse.Search
     search("Not Yet Known");Settle(p)

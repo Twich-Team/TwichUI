@@ -5,12 +5,13 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MEDIA = ROOT / "!!!TwichUI/media/auction"
+DESIGN_MEDIA = ROOT / "!!!TwichUI/media/design-v1/Controls"
 
 
-def load(name, side):
-    data = (MEDIA / name).read_bytes()
+def load(name, side, directory=MEDIA, descriptor=8):
+    data = (directory / name).read_bytes()
     header = struct.unpack("<BBBHHBHHHHBB", data[:18])
-    assert header[2] == 2 and header[8:] == (side, side, 32, 8), name
+    assert header[2] == 2 and header[8:] == (side, side, 32, descriptor), name
     assert len(data) == 18 + side * side * 4
     return data
 
@@ -33,15 +34,26 @@ class BookmarkArtTests(unittest.TestCase):
             self.assertGreater(min(bounds(saved, side)[0], bounds(saved, side)[2]), 0, "transparent margin")
 
     def test_lua_names_match_shipped_files(self):
-        text = (ROOT / "TwichUI_Workshop/auction/ListsMenu.lua").read_text()
-        for state in ("saved", "unsaved"):
-            self.assertIn("list-bookmark-%s-small" % state, text)
-            self.assertTrue((MEDIA / ("list-bookmark-%s-small.tga" % state)).exists())
+        adapter = (ROOT / "TwichUI_Workshop/auction/ListsMenu.lua").read_text()
+        marker = (ROOT / "!!!TwichUI/design/ListMarker.lua").read_text()
+        tokens = (ROOT / "!!!TwichUI/design/Tokens.lua").read_text()
+        self.assertIn("C.ListMarker(", adapter)
+        self.assertIn('"Controls/list_marker_" .. (listed and "filled" or "outline")', marker)
+        for side in (16, 32, 64):
+            arts = []
+            for state in ("filled", "outline"):
+                key = "Controls/list_marker_%s_%s" % (state, side)
+                self.assertIn('["%s"] = "%s.tga"' % (key, key), tokens)
+                arts.append(load("list_marker_%s_%s.tga" % (state, side), side, DESIGN_MEDIA, 40))
+            self.assertNotEqual(*arts)
+            self.assertEqual(bounds(arts[0], side), bounds(arts[1], side))
+            self.assertGreater(min(bounds(arts[0], side)[0], bounds(arts[0], side)[2]), 0)
 
     def test_inside_the_package_folder(self):
         # .pkgmeta packages the whole core folder; nothing ignores media/auction.
         meta = (ROOT / ".pkgmeta").read_text()
         self.assertNotIn("media/auction", meta)
+        self.assertNotIn("media/design-v1", meta)
 
 
 if __name__ == "__main__":
