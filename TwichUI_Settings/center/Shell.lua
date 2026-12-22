@@ -12,7 +12,7 @@ local pageTitle, pageIcon, pageDescription, pageHeader
 local settingQuery=false
 local refreshTimer,textReflowTimer,lastTextReflow
 local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedFrame, clearFocus, backDestination
-local WIDTH, HEIGHT, SIDEBAR = 1488, 880, 268   -- the workspace keeps WIDTH - SIDEBAR - 57
+local WIDTH, HEIGHT, SIDEBAR = 1494, 880, 274   -- the workspace keeps WIDTH - SIDEBAR - 57
 local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 754
 local navScroll,navBody,navGroup
 local navGuides,childTop={},{}
@@ -86,7 +86,7 @@ local function NavPaint()
     U.Place(side,win,8,68,sw-8,HEIGHT-116)
     U.Place(sideRule,win,sw,68,1,HEIGHT-118)
     if navGroup~=group then navGroup=group; wipe(navOpen) end
-    local inner=sw-8-18
+    local inner=sw-32   -- the rows end before the scrollbar, whether or not it shows
     U.Place(navScroll,side,8,8,inner,HEIGHT-210)
     navBody:SetWidth(inner)
     local D=R.SettingsDiscovery
@@ -302,9 +302,11 @@ local function Build()
     local close=C.CloseButton(ctx,win,S.Close,32); close:SetPoint("TOPRIGHT",-15,-16)
     side=U.Panel(win,8,68,SIDEBAR-8,HEIGHT-116,"worked_iron")
     sideRule=C.Divider(ctx,win); sideRule:SetWidth(1); sideRule:SetHeight(HEIGHT-118); sideRule:SetPoint("TOPLEFT",SIDEBAR,-68)
-    navScroll,navBody=C.Scroll(ctx,side)
-    -- The navigation scrolls rarely: its bar stays out of the way, with no track.
-    navScroll.ScrollBar:SetColors({1,1,1,0},{1,1,1,.35})
+    navScroll,navBody=C.Scroll(ctx,side,"compact")
+    -- inside the panel and clear of its divider
+    navScroll.ScrollBar:ClearAllPoints()
+    navScroll.ScrollBar:SetPoint("TOPLEFT",navScroll,"TOPRIGHT",2,0)
+    navScroll.ScrollBar:SetPoint("BOTTOMLEFT",navScroll,"BOTTOMRIGHT",2,0)
     for _,group in ipairs(S.categories) do
         local key=group.key
         local route=key=="home" and "overview" or key=="profiles" and "profiles" or key=="alerts" and "reminders" or "category:"..key

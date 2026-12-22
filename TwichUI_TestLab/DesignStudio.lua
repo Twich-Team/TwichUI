@@ -270,9 +270,13 @@ function builders.Controls(p)
     local value = At(Text(right, "72%", "controlLabel"), right, 0, 395)
     At(C.Slider(ctx, right, 300, 0, 100, 1, 72, function(v) value:SetText(math.floor(v) .. "%"); Set("Slider: " .. math.floor(v)) end), right, 0, 424)
     Info(right, "Drag the slider or use the mouse wheel over it.", 455)
-    Heading(left, "Scrollbar", 294)
+    Heading(left, "Scrollbar · standard and compact", 294)
+    local narrow, narrowEntries = C.Scroll(ctx, left, "compact")
+    narrow:SetSize(120, 150); narrow:SetPoint("TOPRIGHT", left, "TOPRIGHT", -(D.Tokens.geometry.scrollbarWidth + D.Tokens.geometry.scrollbarGap), -338)
+    narrowEntries:SetHeight(12 * 30)
+    for i = 1, 12 do At(Text(narrowEntries, "Compact row " .. i, "supporting"), narrowEntries, 4, (i - 1) * 30 + 6) end
     local specimen, entries = C.Scroll(ctx, left)
-    specimen:SetPoint("TOPLEFT", left, "TOPLEFT", 0, -338); specimen:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -(D.Tokens.geometry.scrollbarWidth + D.Tokens.geometry.scrollbarGap + 4), 8)
+    specimen:SetPoint("TOPLEFT", left, "TOPLEFT", 0, -338); specimen:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -(D.Tokens.geometry.scrollbarWidth + D.Tokens.geometry.scrollbarGap + 164), 8)
     entries:SetHeight(12 * 30); review.specimen = specimen
     for i, name in ipairs({ "Weapons", "Armor", "Containers", "Consumables", "Trade Goods", "Recipes", "Gems", "Quest Items", "Miscellaneous", "Mounts", "Companions", "Reagents" }) do
         At(Text(entries, name, "body"), entries, 8, (i - 1) * 30 + 4)

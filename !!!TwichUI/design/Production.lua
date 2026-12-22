@@ -152,22 +152,8 @@ function Q.Row(row, options) return C.RowState(Q.Context(row),row,options) end
 
 function Q.ScrollRail(slider)
     if not slider or slider.quietForgedRail then return slider and slider.quietForgedRail end
-    local ctx=Q.Context(slider)
-    local track=C.VerticalSlices(ctx,slider,slider,"scrollbar_track",math.max(8,slider:GetWidth()),"BACKGROUND")
-    local thumb=slider.GetThumbTexture and slider:GetThumbTexture()
-    if thumb then
-        thumb:SetColorTexture(0,0,0,0)
-        thumb:SetSize(math.max(8,slider:GetWidth()),math.max(28,thumb:GetHeight()))
-        local top,middle,bottom=C.VerticalSlices(ctx,slider,thumb,"scrollbar_thumb",math.max(8,slider:GetWidth()),"OVERLAY")
-        local function Tint(n) for _,part in ipairs({top,middle,bottom}) do part:SetVertexColor(n,n,n) end end
-        Tint(.9)
-        slider:HookScript("OnEnter",function() Tint(1) end)
-        slider:HookScript("OnLeave",function() Tint(.9) end)
-        slider:HookScript("OnMouseDown",function() Tint(.82) end)
-        slider:HookScript("OnMouseUp",function() Tint(.9) end)
-    end
-    slider.quietForgedRail=track
-    return track
+    slider.quietForgedRail = C.ScrollRail(Q.Context(slider), slider)
+    return slider.quietForgedRail
 end
 function Q.Scroll(scroll, options)
     if options and options.shared then

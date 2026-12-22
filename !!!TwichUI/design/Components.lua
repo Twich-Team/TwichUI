@@ -1613,28 +1613,63 @@ function C.VerticalSlices(ctx, bar, anchor, prefix, width, layer)
         return top,middle,bottom
     end
 
-function C.Scrollbar(ctx, parent, changed, step, wheelStep)
+-- The one scrollbar look. The slider stays G.scrollbarWidth wide, so it is easy to grab and layouts keep their
+-- gutter; only what is drawn is narrow. "standard" for content and tables, "compact" for navigation and narrow panels.
+C.SCROLLBAR = { standard = 7, compact = 4 }
+
+-- Skins any vertical slider. Returns the object that owns SetVariant and SetColors.
+function C.ScrollRail(ctx, slider, variant)
+    local visible = C.SCROLLBAR[variant] or C.SCROLLBAR.standard
+    local rail = {}
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    local thumb = slider:GetThumbTexture()
+    if not thumb then thumb = slider:CreateTexture(nil, "ARTWORK"); thumb:SetSize(visible, G.scrollbarMinThumb); slider:SetThumbTexture(thumb) end
+    thumb:SetColorTexture(0, 0, 0, 0)
+    local top, middle, bottom = C.VerticalSlices(ctx, slider, thumb, "scrollbar_thumb", visible, "OVERLAY")
+    local over, dragging = false, false
+    local trackColor, thumbColor
+    local white = { 1, 1, 1, 1 }
+    local function Paint()
+        -- subdued at rest, a little warmer under the pointer and while dragged
+        local brightness = dragging and 1.05 or (over and 1 or .8)
+        local alpha = (dragging or over) and 1 or .78
+        local color = thumbColor or white
+        for _, part in ipairs({ top, middle, bottom }) do
+            part:SetVertexColor(math.min(1, brightness * color[1]), math.min(1, brightness * color[2]), math.min(1, brightness * color[3]), alpha * (color[4] or 1))
+            if part.SetDesaturation then part:SetDesaturation((dragging or over) and .15 or .4) end
+        end
+        local r, g, b = ctx:Color("agedBrass")
+        local t = trackColor or white
+        track:SetColorTexture(r * t[1], g * t[2], b * t[3], (over and .2 or .12) * (t[4] or 1))
+    end
+    local function Size()
+        visible = C.SCROLLBAR[variant] or C.SCROLLBAR.standard
+        thumb:SetWidth(visible)
+        top:SetHeight(visible / 2); bottom:SetHeight(visible / 2)
+        track:ClearAllPoints(); track:SetPoint("TOP"); track:SetPoint("BOTTOM"); track:SetWidth(visible)
+    end
+    function rail:SetVariant(value) variant = value; Size() end
+    function rail:SetColors(trackValue, thumbValue) trackColor, thumbColor = trackValue, thumbValue; Paint() end
+    slider:HookScript("OnEnter", function() over = true; Paint() end)
+    slider:HookScript("OnLeave", function() over = false; Paint() end)
+    slider:HookScript("OnMouseDown", function() dragging = true; Paint() end)
+    slider:HookScript("OnMouseUp", function() dragging = false; Paint() end)
+    slider:HookScript("OnHide", function() over, dragging = false, false; Paint() end)
+    ctx:Bind(slider, Paint)
+    Size(); Paint()
+    return rail
+end
+
+function C.Scrollbar(ctx, parent, changed, step, wheelStep, variant)
     local bar = C.Frame(ctx, "Slider", parent)
     bar:SetOrientation("VERTICAL"); bar:SetWidth(G.scrollbarWidth)
     bar:SetValueStep(step or 1)
     if bar.SetObeyStepOnDrag then bar:SetObeyStepOnDrag(true) end
-    local trackTop,trackMiddle,trackBottom=C.VerticalSlices(ctx,bar,bar,"scrollbar_track",G.scrollbarWidth,"BACKGROUND")
-    local thumb=bar:CreateTexture(nil,"ARTWORK"); thumb:SetSize(G.scrollbarWidth,G.scrollbarMinThumb); thumb:SetColorTexture(0,0,0,0); bar:SetThumbTexture(thumb)
-    local top,middle,bottom=C.VerticalSlices(ctx,bar,thumb,"scrollbar_thumb",G.scrollbarWidth,"OVERLAY")
+    local rail = C.ScrollRail(ctx, bar, variant)
+    local thumb = bar:GetThumbTexture()   -- its height shows how much is in view
+    function bar:SetVariant(value) rail:SetVariant(value) end
+    function bar:SetColors(track, color) rail:SetColors(track, color) end
     local total, viewport, limit, syncing = 0, 0, 0, false
-    local over, dragging = false, false
-    local trackColor,thumbColor
-    local white={1,1,1,1}
-    local function Paint()
-        local brightness = dragging and .82 or (over and 1 or .9)
-        local color=thumbColor or white
-        for _,part in ipairs({top,middle,bottom}) do part:SetVertexColor(brightness*color[1],brightness*color[2],brightness*color[3],color[4] or 1) end
-        local track=trackColor or white
-        for _,part in ipairs({trackTop,trackMiddle,trackBottom}) do part:SetVertexColor(track[1],track[2],track[3],track[4] or 1) end
-    end
-    function bar:SetColors(track,thumb)
-        trackColor,thumbColor=track,thumb;Paint()
-    end
     local function SizeThumb()
         local height = math.max(1, bar:GetHeight())
         local ratio = total > 0 and math.min(1, viewport / total) or 1
@@ -1658,24 +1693,18 @@ function C.Scrollbar(ctx, parent, changed, step, wheelStep)
     end
     bar:SetScript("OnSizeChanged", SizeThumb)
     bar:SetScript("OnValueChanged", function(_, value) if not syncing and limit > 0 then changed(value) end end)
-    bar:SetScript("OnEnter", function() over = true; Paint() end)
-    bar:SetScript("OnLeave", function() over = false; Paint() end)
-    bar:SetScript("OnMouseDown", function() dragging = true; Paint() end)
-    bar:SetScript("OnMouseUp", function() dragging = false; Paint() end)
-    bar:HookScript("OnHide", function() over, dragging = false, false; Paint() end)
     bar:EnableMouseWheel(true)
     bar:SetScript("OnMouseWheel", function(self, delta) self:MoveBy(-delta * (wheelStep or step or 1)) end)
-    ctx:Bind(bar, Paint)
     bar:SetMetrics(0, 0, 0)
     return bar
 end
 
-function C.Scroll(ctx, parent)
+function C.Scroll(ctx, parent, variant)
     local scroll = C.Frame(ctx, "ScrollFrame", parent)
     scroll.designScroll = true
     local content = C.Frame(ctx, "Frame", scroll); content:SetSize(1, 1)
     scroll:SetScrollChild(content)
-    local bar = C.Scrollbar(ctx, scroll, function(value) scroll:SetVerticalScroll(value) end, 1, G.tableRowHeight)
+    local bar = C.Scrollbar(ctx, scroll, function(value) scroll:SetVerticalScroll(value) end, 1, G.tableRowHeight, variant)
     bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", G.scrollbarGap, 0)
     bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", G.scrollbarGap, 0)
     scroll.ScrollBar = bar

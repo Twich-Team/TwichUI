@@ -104,7 +104,7 @@ end
 -- Inspector: controls stacked top to bottom, hidden ones leaving no gap
 ---------------------------------------------------------------------------
 function V.Stack(w, parent, x, y, width, height)
-    local scroll, body = C.Scroll(w.ctx, parent)
+    local scroll, body = C.Scroll(w.ctx, parent, "compact")
     U.Place(scroll, parent, x, y, width, height)
     body:SetWidth(width)
     local items = {}

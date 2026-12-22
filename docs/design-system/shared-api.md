@@ -165,3 +165,7 @@ Utility glyphs come from the owner's Quiet Forged pack ([reference](reference-pa
 - Use the gameplay renderer with isolated sample data. Refuse writes under `S.reviewPrivacy`.
 - Editing aids are siblings above the content, never anchors for it. Popups use `C.OpenFloating`, so the canvas does not clip them.
 - No timers. `OnUpdate` is set only during a pan, drag or resize and is cleared on release or hide.
+
+## Scrollbar variants
+
+`C.Scrollbar` and `C.Scroll(ctx, parent, variant)` are the only scrollbar. `standard` (7 wide) is for content and tables, `compact` (4 wide) for navigation, element palettes and inspectors. `bar:SetVariant` switches one built by a shared control. Both keep a 14-wide slider as the drag area, so gutters and layouts do not move, and hide when nothing scrolls. `C.ScrollRail(ctx, slider, variant)` gives an existing slider the same look. Do not tint or resize a scrollbar locally. Companion-window skins that go through `Look.ScrollBar` are not migrated.
