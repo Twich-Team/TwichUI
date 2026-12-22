@@ -21,6 +21,8 @@ Owner approval is required for every row that is not `Approved`.
 | Sidebar and navigation (all pages) | Shell | all | Built | Approved | None recorded | None |
 | Quiet Forged visual language | Shell | all | Built | Approved | None recorded | None |
 | TwichUI Canvas concept (shared) | Canvas | 38-65 | Built | Approved | Per-page Canvas editors are tracked separately | None |
+| Shared Canvas visual foundation: panels, grid, toolbars, overflow | Canvas | native review of `ead3a4dc` | Built | Approved (foundation, 2026-12-22) | None recorded | None |
+| Feature Workspace selectors (shared) | Shell | native review of `ead3a4dc` | Built | Approved (foundation, 2026-12-22) | None recorded | None |
 | Home (`overview`) | Standard | none | Built | Not reviewed | None recorded | Attention cards with real conditions |
 | Explore (`explore`) | Standard | none | Cards rebuilt | Awaiting owner acceptance | None recorded | None recorded |
 | Feature cards: every category directory and Explore | Standard | none yet | Rebuilt with the card collection | Awaiting owner acceptance | Only Adventure has featured cards; Home and What's New keep their existing art | Hover, new and updated marks, narrow width |
@@ -147,3 +149,26 @@ Owner approval is required for every row that is not `Approved`.
 2. Auction House, Quality of life, Notifications and Hazard alerts (`Redesign required` or `Refinement required`).
 3. NPC Knowledge, Tank Assist map sizing, chat live view, RestedXP empty state.
 4. Review the `Not reviewed` pages from the acceptance capture and move each to a state above.
+
+## 2.5 premium experience audit (2026-12-22)
+
+The owner approved the shared Canvas and Feature Workspace foundations and asked for every destination to be audited and refined. Do not restyle those foundations. Audit evidence is the 83 native screenshots of revision `07897b969d77`; pages outside that set are audited from source and marked so.
+
+Shared causes, fixed first:
+
+| Finding | Where | State |
+|---|---|---|
+| Inspector is a blank column when nothing or the whole design is selected | every Canvas editor | Batch 1: shows the whole design's settings, its parts, or tracker-wide choices |
+| Inspector says "Format it with the tools above" and holds nothing | notification card, food, navigation look, marker bar | Batch 1: a small set of settings is shown in the inspector itself |
+| A second "Behavior" view beside a Behavior workspace | navigation appearance, notification appearance | Batch 1: removed |
+| Action buttons stretched across the form | most standard pages | Batch 1: sized to their words |
+| The same destination offered twice | world map places | Batch 1: the banner is removed, the tab stays |
+| Recovery snapshot table overlaps the backup line | profiles | Batch 1: fixed |
+
+Open per-page findings, in batch order:
+
+1. Adventure and economy: Guild Locations and World Map are plain forms; loot roll card settings are a long slider list with the placement actions buried in it; Cozy Bag quest guide and notice are mostly empty.
+2. Combat: Class Resources opens on a screen of disabled switches with a very small preview; Execute Range carries a long explanation that belongs in a tooltip; Healer and Echoes preview controls are unlabeled icons.
+3. Interface and system: Skins and Troubleshooting are text-heavy; the customize theme view showed no sample beside its controls; sharing contents has an unlabeled search field.
+4. Not in the capture, to audit from source: Adventure Center tabs, camping, rest reminder, chronicle, pins and pings, NPC knowledge, RestedXP, gear comparison, junk marking, restock purchases and list, Magic Inventory, Auction House, quality of life, notifications list, hazard alerts, Mage tools, action bar glow spells.
+

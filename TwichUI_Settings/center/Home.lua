@@ -220,7 +220,7 @@ local function DrawDirectory(w, initialGroup)
     local cellH=math.floor(cellW/2.2)
     local featuredW=cols>1 and math.floor((width-GAP)/2) or width
     local featuredH=math.floor(featuredW/2.7)
-    local empty=U.Text(w,"No matching features.","muted",0,yStart,width); empty:Hide()
+    local empty=U.Text(w,"Nothing here yet. New and updated features appear after an update.","muted",0,yStart,width); empty:Hide()
     local lastNews
     local function NewsSignature()
         local keys={}

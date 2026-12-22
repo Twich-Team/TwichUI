@@ -265,7 +265,7 @@ S.Register("notificationsLook", function(w)
         notifyLookOutline = "whole", notifyLookTextOpacity = "whole", notifyLookBgColor = "background",
         notifyLookBgOpacity = "background", notifyLookPadding = "background" }
     S.VisualEditor(w, {
-        page = "notificationsLook", name = "Notification card", whole = "Whole card",
+        page = "notificationsLook", name = "Notification card", whole = "Whole card", single = true,
         objectName = function(key) return key == "background" and "Backdrop" or nil end,
         classify = function(row) return OBJECTS[row.id] or "behaviour" end,
         render = function(box)
@@ -490,7 +490,7 @@ S.Register("navigationLook", function(w)
     local TRAIL_W, TRAIL_H = 480, 300
     local NAME = { frame = "Frame", words = "Text", arrow = "Arrow", trail = "Map trail" }
     S.VisualEditor(w, {
-        page = "navigationLook", name = "Navigation",
+        page = "navigationLook", name = "Navigation", single = true,
         objectName = function(key) return NAME[key] end,
         classify = function(row)
             if Has(row.id, "trail", "ants", "antspeed") then return "trail" end

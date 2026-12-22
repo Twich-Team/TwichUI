@@ -193,10 +193,6 @@ Register("worldMap", {
         { title = "Control zoom and movement", rows = { "mapExploreWheelStep", "mapExploreSmooth", "mapExploreControls", "worldMap:current-view" } },
         { title = "Reveal terrain", rows = { "mapExploreUnexplored", "mapExploreDetail", "mapExploreDetailStrength" } },
     },
-    collection = function(parent,width)
-        U.Tile(parent,0,0,width,76,"Choose places on the map","Dungeon entrances, caves and transport docks", "mapPins", function() U.Go("worldMapPlaces") end)
-        return 76
-    end,
 })
 Register("worldMapPlaces", {
     intro = "Choose the built-in places to explore. Clicking a marker on the real map inspects its destination.",

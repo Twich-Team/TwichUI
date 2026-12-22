@@ -91,8 +91,12 @@ function S.VisualEditor(w, spec)
     end
     local behaviourCount = 0
     for _, row in ipairs(rows) do if objects[row.id] == "behaviour" then behaviourCount = behaviourCount + 1 end end
-    -- a feature with a switch or two needs no second view
-    local tabbed = behaviourCount >= 3
+    -- A feature with a switch or two needs no second view, and one whose behaviour has its own workspace
+    -- (spec.single) must not offer a second one. Those rows then belong to the whole design.
+    local tabbed = behaviourCount >= 3 and not spec.single
+    if not tabbed then
+        for _, row in ipairs(rows) do if objects[row.id] == "behaviour" then objects[row.id] = "whole" end end
+    end
 
     local function Setting(row) return row.kind ~= "button" and row.kind ~= "link" and row.kind ~= "status" and row:GetSetting() or nil end
     local history = V.History({
@@ -444,6 +448,18 @@ function S.VisualEditor(w, spec)
             if key then held[row.id] = key end
         end
     end
+    -- Where a tool panel would leave the inspector all but empty, its settings are shown in the inspector
+    -- instead: a part with a handful of settings reads as one property panel.
+    local beside, tooled = {}, {}
+    for _, row in ipairs(rows) do
+        local object = objects[row.id]
+        if held[row.id] then tooled[object] = (tooled[object] or 0) + 1
+        elseif not quickIds[row.id] then beside[object] = (beside[object] or 0) + 1 end
+    end
+    for _, row in ipairs(rows) do
+        local object = objects[row.id]
+        if held[row.id] and (beside[object] or 0) < 3 and tooled[object] + (beside[object] or 0) <= 14 then held[row.id] = nil end
+    end
     local function Has(key)
         local object = ObjectOf(selected)
         for _, row in ipairs(rows) do
@@ -501,16 +517,43 @@ function S.VisualEditor(w, spec)
         end
     end
     local function Stacked(row) return row.kind == "slider" or row.kind == "dropdown" or row.kind == "swatch" or row.kind == "button" end
+    -- with nothing selected the inspector describes the whole design, so it is never a blank column
+    local function Inspected() return selected and ObjectOf(selected) or "whole" end
+    -- Without an element library, the whole design also lists its parts, so each is one click away.
+    local partList, partSlots = {}, {}
+    if not E then
+        local function Listed() return (selected == nil or selected == "whole") and #partList > 0 end
+        stack:Heading("Parts", Listed)
+        for i = 1, 8 do
+            local holder = stack:Frame(32, function() return Listed() and partList[i] ~= nil end)
+            partSlots[i] = U.Button(holder, "", 0, 0, inner, function()
+                if partList[i] then Select(partList[i].key) end
+            end, "secondary", 28)
+        end
+    end
+    local function ListParts()
+        if E then return end
+        wipe(partList)
+        for _, key in ipairs({ "background", "border" }) do
+            if surfaces[key] then partList[#partList + 1] = { key = key, title = key == "border" and "Border" or ObjectName(key) } end
+        end
+        for _, part in ipairs(parts) do
+            if part.key ~= "whole" and part.key ~= "background" and part.key ~= "border" then partList[#partList + 1] = part end
+        end
+        for i, slot in ipairs(partSlots) do
+            local entry = partList[i]
+            if entry then slot:SetLabel(entry.title or ObjectName(entry.key)) end
+        end
+    end
     for _, row in ipairs(rows) do
         local function Current() return ObjectOf(selected) == objects[row.id] and row:Shown() == true end
+        local function Beside() return Inspected() == objects[row.id] and row:Shown() == true end
         if held[row.id] then
             Field(popovers[held[row.id]].stack, row, 286, Stacked(row), Current)
         elseif quickIds[row.id] then
             fields[row.id] = false   -- in the context bar
         elseif objects[row.id] ~= "behaviour" then
-            Field(stack, row, inner, Stacked(row), Current)
-        elseif not tabbed then
-            Field(stack, row, inner, Stacked(row), function() return selected == nil and row:Shown() == true end)
+            Field(stack, row, inner, Stacked(row), Beside)
         end
     end
     if tabbed then
@@ -577,16 +620,17 @@ function S.VisualEditor(w, spec)
             steps[#steps + 1] = { ObjectName(selected) }
         end
         local top = 8 + crumbs:Set(steps) + 4
-        local object, any, here = ObjectOf(selected), false, false
+        local object, any, here = Inspected(), false, false
+        ListParts()
         for _, row in ipairs(rows) do
             if objects[row.id] == object and row:Shown() then
                 any = true
                 if not held[row.id] and fields[row.id] ~= false then here = true end
             end
         end
-        title:SetText(selected and ObjectName(selected) or "Nothing selected")
+        title:SetText(selected and ObjectName(selected) or wholeName)
         local words = ""
-        if not selected then words = "Click a part of the preview, or choose one above it."
+        if not selected then words = "Click a part of the preview to edit it."
         elseif element ~= nil and not any then words = spec.shared or ("It has no settings of its own. Choose " .. wholeName .. " for size and spacing.")
         elseif element ~= nil then
             local _, note = E.state(element)
@@ -651,6 +695,7 @@ function S.VisualEditor(w, spec)
             key = tool
         end
         if not popovers[key] then return false end
+        if not Has(key) then return selected ~= nil end   -- shown in the inspector instead
         popovers[key].popover:Open()
         return popovers[key].popover:IsShown()
     end

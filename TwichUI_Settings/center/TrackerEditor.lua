@@ -1326,6 +1326,10 @@ local function Build(w)
     Action("remove", nil, Present, function() Remove(sel.id) end, { side = "end", enabled = OnElement }, "destroy")
     Action("reset", nil, OnSurface, function() ResetFrame(false) end, { label = "Reset background", side = "end" }, "destroy")
 
+    -- with nothing selected the inspector offers what is not an element, so it is never a blank column
+    Buttons(Is("none"), { "Whole tracker", function() Select({ kind = "tracker" }) end })
+    Buttons(Is("none"), { "Background", function() Select({ kind = "background" }) end })
+    Buttons(All(Is("none"), function() return Floating() and Look ~= nil end), { "Border", function() Select({ kind = "border" }) end })
     Buttons(All(OnBackground, function() return Floating() and Look ~= nil end), { "Edit its border", function() Select({ kind = "border" }) end })
     Buttons(Is("border"), { "Edit the fill behind it", function() Select({ kind = "background" }) end })
     stack:Heading("Space", All(OnBackground, Floating))

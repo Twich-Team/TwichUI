@@ -1,6 +1,6 @@
 # V2.5 Settings Experience Overhaul — coverage matrix
 
-Visual and experience acceptance is recorded separately in the [visual acceptance register](visual-acceptance-register.md). A row here marked built or migrated is not accepted.
+Visual and experience acceptance is recorded separately in the [visual acceptance register](visual-acceptance-register.md), which also holds the 2.5 premium experience audit and its batches. A row here marked built or migrated is not accepted.
 
 ## Scope and source of truth
 

@@ -416,6 +416,11 @@ function U.Field(parent, rowId, x, y, width, options)
     else
         f:Hide(); return nil, 0
     end
+    -- an action in a form is as wide as its words, against the right edge, not a bar across the page
+    if (kind == "button" or kind == "link") and not options.stacked and not options.controlWidth then
+        local want = math.min(cw, control:PreferredWidth(148))
+        control:SetWidth(want); cx = width - want
+    end
     if kind ~= "status" then U.Place(control, f, cx, cy) end
     f.control = control; w.focus[rowId] = f; w.focus[row.id]=f
     w.focusCandidates=w.focusCandidates or {}

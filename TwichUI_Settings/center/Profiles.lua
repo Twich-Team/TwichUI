@@ -292,7 +292,7 @@ S.Register("profiles", function(w)
     U.Section(w, "Recovery snapshots", 0, 472, 220)
     local fixtureTitle = U.Text(w, "Synthetic review snapshots · sample data", "muted", width-300, 473, 300)
     fixtureTitle:SetJustifyH("RIGHT"); fixtureTitle:Hide()
-    local snaps = U.Panel(w, 0, 496, width, 128)
+    local snaps = U.Panel(w, 0, 496, width, 156)
     local snapshotWidth = math.floor(width*.66)
     local snapshotID, reviewFixture
     local restore = U.Button(snaps, "Review restore…", snapshotWidth+12, 84, width-snapshotWidth-24, function()
@@ -321,9 +321,9 @@ S.Register("profiles", function(w)
     local emptyTitle = U.Text(empty, "", "heading", 104, 34, width-124)
     local emptyText = U.Text(empty, "", "muted", 104, 62, width-124)
 
-    local backupCount = Line(w, "", "muted", 0, 641, width-200)
+    local backupCount = Line(w, "", "muted", 0, 669, width-200)
     local OpenBackups
-    local backups = U.Button(w, "Local backups…", width-190, 634, 190, function() OpenBackups() end, "secondary", 32)
+    local backups = U.Button(w, "Local backups…", width-190, 662, 190, function() OpenBackups() end, "secondary", 32)
 
     local unavailable = U.Panel(w, 0, panelY, width, 130)
     local why = U.Text(unavailable, "", "body", 12, 14, width-24)
@@ -450,5 +450,5 @@ S.Register("profiles", function(w)
         reviewFixture = true; snapshotID = nil; RecoveryRows()
     end
     Refresh()
-    w:SetHeight(672)
+    w:SetHeight(700)
 end)
