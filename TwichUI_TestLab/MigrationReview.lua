@@ -535,6 +535,12 @@ local function RecordBlankPage(t,key,root)
             points[#points+1]=("%s>%s.%s(%.0f;%.0f)"):format(point,to==nil and "screen" or to==node:GetParent() and "parent" or "other",
                 tostring(relative),x or 0,y or 0)
         end
+        -- The report cuts long values, so anchors are their own short facts: the top frames, and any anchor
+        -- that reaches past the parent.
+        if i<=4 or table.concat(points):find(">other",1,true) then
+            t:Fact(key..".anchor."..path,#points.." "..table.concat(points,"+"))
+            t:Fact(key..".valid."..path,Short(node.IsRectValid,node))
+        end
         t:Fact(key..".blank."..path,table.concat({
             node:GetObjectType(),"shown="..tostring(node:IsShown()),"visible="..tostring(node:IsVisible()),
             "rect="..Short(node.GetRect,node),"size="..Short(node.GetSize,node),
@@ -620,6 +626,7 @@ local function RunPose(t,pose)
                     end
                 end
                 t:Fact(key..".page.placed.text",placed)
+                if page.layoutRepair then t:Fact(key..".page.repair",page.layoutRepair) end
                 if placed<5 and not (absent and pose.page=="restedxp") then RecordBlankPage(t,key,page) end
                 if absent and pose.page=="restedxp" then
                     t:Fact(key..".page.state","provider not installed; its notice is on screen")

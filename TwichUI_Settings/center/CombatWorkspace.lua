@@ -183,6 +183,20 @@ function U.CombatWorkspace(w,spec)
     local top=strip:GetHeight()+12
     U.Place(scroll,w,0,top,left-20,height-top)
     content:SetWidth(left-20)
+    -- In the client a page opened straight from a capture has had its scroll area, and everything in it, left
+    -- without a screen position although the page had one: it drew as an empty panel. Anchoring it again on the
+    -- next frame asks the client to lay it out; what was found is kept for the review report.
+    local function Unplaced() return w:IsVisible() and w:GetRect() and not scroll:GetRect() end
+    local function Repair(attempt)
+        if not Unplaced() then return end
+        local points=scroll:GetNumPoints()
+        U.Place(scroll,w,0,top,left-20,height-top)
+        scroll:SetScrollChild(content)
+        scroll:RequestLayout()
+        w.layoutRepair=("try %d, %d points, now %s"):format(attempt,points,scroll:GetRect() and "placed" or "none")
+        if attempt<3 and Unplaced() then C_Timer.After(0.1,function() Repair(attempt+1) end) end
+    end
+    w:HookScript("OnShow",function() C_Timer.After(0,function() Repair(1) end) end)
     if spec.preview then
         U.Place(C.Divider(ctx,w),w,left+1,0,1,height)
         local pane=C.Frame(ctx,"Frame",w);U.Place(pane,w,left+18,0,previewWidth,height)
