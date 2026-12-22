@@ -24,6 +24,7 @@ local function Presentation(key)
     if key=="ammoCustom" then return "reminders" end
     if key=="refreshmentShares" then return "mage" end
     if key=="restockItems" then return "restock" end
+    if key=="adventureTrackerLook" then return "adventureTracker" end
     if key=="classBarsLayout" or key=="classBarsLook" or key=="classBarsEffects" then return "classBars" end
     return key
 end
@@ -69,7 +70,7 @@ local function BackRoute(key, prior)
     if key=="overview" then return nil end
     if key=="sharing" then return "profiles" end
     local page=K.pages[key]
-    if page and page.parent and S.pages[page.parent] then return page.parent end
+    if page and page.parent and S.pages[page.parent] and key~="adventureTrackerLook" then return page.parent end
     if key=="explore" or key=="whatsNew" or key:match("^category:") or key=="profiles" then return "overview" end
     if prior=="explore" or prior=="category:"..tostring(Group(key)) then return prior end
     if Group(key)=="home" then return "overview" end

@@ -136,8 +136,7 @@ local function CenterPreview(parent,width,height,w)
         magnified:Paint(Magnified(layout),"During run","floating")
     end
     U.OnRefresh(parent,PaintTracker);PaintTracker()
-    local edit=U.Button(parent,"Edit tracker layout",0,396,width,function() U.Go("adventureTracker") end,"primary",36)
-    local appearance=U.Button(parent,"Tracker appearance",0,440,width,function() U.Go("adventureTrackerLook") end,"secondary",34)
+    local edit=U.Button(parent,"Dungeon Tracker",0,396,width,function() U.Go("adventureTracker") end,"primary",36)
     local tank=U.Panel(parent,0,0,width,390,"worked_iron")
     local choices=RouteSamples()
     local chosen=1
@@ -188,7 +187,7 @@ local function CenterPreview(parent,width,height,w)
         local isTank=key=="tank"
         local isTracker=key=="overview"
         local isGroup=key=="group" or key=="recruitment"
-        tracker:SetShown(isTracker);edit:SetShown(isTracker);appearance:SetShown(isTracker)
+        tracker:SetShown(isTracker);edit:SetShown(isTracker)
         caption:SetShown(isTracker);close:SetShown(isTracker)
         tank:SetShown(isTank)
         listings:SetShown(isGroup);preview:SetShown(key=="group")
