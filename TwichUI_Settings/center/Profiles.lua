@@ -27,14 +27,10 @@ local function Aliases()
     end
 end
 
-local function OpenCapability(id)
-    local capability = K.Capability("sharing", "sharing", id)
-    if capability then
-        local ok = capability.open()
-        if ok then S.Close() end
-        return ok
-    end
-    R.Print("This sharing action is unavailable. Check Configuration sharing.")
+function S.OpenBackups()
+    S.Open("profiles")
+    local w = S.Workspace()
+    if w and w.OpenBackups then w.OpenBackups() end
 end
 
 local function ExistingAction(rowId)
@@ -326,7 +322,8 @@ S.Register("profiles", function(w)
     local emptyText = U.Text(empty, "", "muted", 104, 62, width-124)
 
     local backupCount = Line(w, "", "muted", 0, 641, width-200)
-    local backups = U.Button(w, "Local backups…", width-190, 634, 190, function() OpenCapability("backup") end, "secondary", 32)
+    local OpenBackups
+    local backups = U.Button(w, "Local backups…", width-190, 634, 190, function() OpenBackups() end, "secondary", 32)
 
     local unavailable = U.Panel(w, 0, panelY, width, 130)
     local why = U.Text(unavailable, "", "body", 12, 14, width-24)
@@ -401,10 +398,35 @@ S.Register("profiles", function(w)
         local saved = not S.reviewPrivacy and R.Restore and R.Restore.List and #R.Restore.List()
         backupCount:SetText("Local backups save, export or import your settings"..
             (saved and (" · %d saved"):format(saved) or "")..". Restoring is reviewed separately.")
-        backups:SetEnabled(not S.reviewPrivacy and K.Capability("sharing", "sharing", "backup") ~= nil)
+        backups:SetEnabled(not S.reviewPrivacy and R.Restore ~= nil)
     end
-    U.OnRefresh(w, Refresh)
-    local function Live() if w:IsVisible() and not S.reviewPrivacy then Refresh() end end
+    -- backups take the page over, then give it back
+    local backupsView, hidden
+    local function CloseBackups()
+        if not hidden then return end
+        backupsView:Hide()
+        for _, part in ipairs(hidden) do part:Show() end
+        hidden = nil
+        Refresh()
+    end
+    w:HookScript("OnHide", function() CloseBackups() end)
+    OpenBackups = function()
+        if not backupsView then
+            backupsView = S.BackupsView(w.ctx, w, width, CloseBackups)
+        end
+        if not hidden then
+            hidden = {}
+            for _, set in ipairs({ { w:GetChildren() }, { w:GetRegions() } }) do
+                for _, part in ipairs(set) do
+                    if part ~= backupsView and part:IsShown() then hidden[#hidden+1] = part; part:Hide() end
+                end
+            end
+        end
+        backupsView:Open()
+    end
+    w.OpenBackups = function() OpenBackups() end
+    U.OnRefresh(w, function() if not hidden then Refresh() end end)
+    local function Live() if w:IsVisible() and not S.reviewPrivacy and not hidden then Refresh() end end
     P.OnChange(Live)
     R:On("PLAYER_REGEN_DISABLED", Live)
     R:On("PLAYER_REGEN_ENABLED", Live)
@@ -412,6 +434,7 @@ S.Register("profiles", function(w)
         if reviewFixture then reviewFixture = nil; RecoveryRows() end
     end)
     w.review = w.review or {}
+    w.review.backups = function() OpenBackups() end
     w.review.selected = function()
         for _, candidate in ipairs(P.List()) do
             if candidate ~= P.Current() then selected = candidate; Refresh(); return end

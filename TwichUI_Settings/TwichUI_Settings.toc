@@ -125,6 +125,7 @@ center\TooltipDesigner.lua
 center\TrackerEditor.lua
 center\Adventure.lua
 center\Appearance.lua
+center\Backups.lua
 center\Profiles.lua
 center\SharingSend.lua
 center\SharingReceive.lua

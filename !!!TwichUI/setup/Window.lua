@@ -2343,7 +2343,31 @@ function W:Refresh()
     if tw and tw:IsShown() then RefreshTwichImport() end
 end
 
+-- Sharing and backups live in the Settings Center now (center\Sharing.lua, center\Backups.lua); every older way in
+-- lands there. The window below is kept only for review captures and as a fallback without the settings addon.
+local function InSettings(which)
+    which = PAGE_ALIAS[which] or which or "share"
+    if not R.OpenSettings then return false end
+    if which == "backups" then
+        if not R:OpenSettings("profiles") then return false end
+        local S = R.SettingsCenter
+        if not (S and S.OpenBackups) then return false end
+        S.OpenBackups()
+        return true
+    end
+    if not R:OpenSettings("sharing") then return false end
+    local S = R.SettingsCenter
+    if not (S and S.OpenSharing) then return false end
+    if which == "share" then S.OpenSharing("send") end
+    return true
+end
+
 function W:Show(which)
+    if InSettings(which) then
+        if f then f:Hide() end
+        if toast then toast:Hide() end
+        return
+    end
     if not f then Build() end
     f:Show()
     if toast then toast:Hide() end
@@ -2360,6 +2384,7 @@ end
 
 function W:Toggle()
     if f and f:IsShown() then f:Hide() return end
+    if InSettings(#ST.Sources() > 0 and not ST.Mine() and "received" or "share") then return end
     local startPage = page
     if not f then
         -- First open: friends land on Received setups, setup makers on Share setup.

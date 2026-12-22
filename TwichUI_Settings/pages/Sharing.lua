@@ -16,8 +16,7 @@ local function Destination(id, tab, version, localOnly)
         available = function() return (localOnly or SharingOn()) and R.Window and R.Window.Show ~= nil end,
         open = function()
             if not (R.Window and R.Window.Show) or (not localOnly and not SharingOn()) then return false end
-            R.Window:Show(tab)
-            K.CloseOptions()
+            R.Window:Show(tab)   -- opens the Settings Center's own page for it
             return true
         end,
     })
