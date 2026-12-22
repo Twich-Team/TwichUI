@@ -271,6 +271,17 @@ function S.SharingSend(ctx, view, width, api)
         check.note = Words(kinds, "", "muted", 46, y + 32, 360, 2)
         checks[key] = check
     end
+    local function Profiles()
+        local out = { { value = "", label = "No EllesmereUI profile" } }
+        for _, name in ipairs(not S.reviewPrivacy and ES.ProfileNames() or {}) do out[#out + 1] = { value = name, label = Clean(name, 40) } end
+        return out
+    end
+    local euiPick = C.Dropdown(ctx, kinds, 180, Profiles, "", function(value)
+        ES.Choose(value ~= "" and value or nil)
+        include.eui = value ~= ""
+        Repaint()
+    end, { maxRows = 8 })
+    U.Place(euiPick, kinds, 226, 92)
     local savedNote = Words(kinds, "", "body", 14, 16, 392, 8)
 
     -- and which addons, on the right
@@ -348,6 +359,8 @@ function S.SharingSend(ctx, view, width, api)
         checks.editMode.note:SetText("The game layout you are using.")
         local on = 0
         for _, e in ipairs(entries) do if e.on then on = on + 1 end end
+        euiPick:SetShown(whole and not S.reviewPrivacy and ES.Api() ~= nil)
+        if euiPick:IsShown() then euiPick:SetValue(euiName or "") end
         checks.addons.note:SetText(Plural(on, "addon") .. " ticked on the right.")
         checks.eui:SetEnabled(euiName and true or false)
         if not euiName then include.eui = false end

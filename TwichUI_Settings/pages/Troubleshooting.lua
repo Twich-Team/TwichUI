@@ -135,6 +135,22 @@ K.Page({
             K.CloseOptions()
             Window.Show()
         end, "Opens the report in a window you can read and copy from (click in the text, Ctrl+A, Ctrl+C). It lists settings, module states, counts and reason codes. It leaves out character, realm, guild, friend and BattleTag names, chat, Chronicle entries and your configuration. Same as typing /tui diagnostics.")
+        if R.Share then
+            Header("Sharing and saved data", "Test a transfer without a second player, and inspect what TwichUI has stored.")
+            Button("Send my setup to myself", "Test", function()
+                if not R:Enabled("setupSharing") then R.Print("turn on Sharing first.") return end
+                local ok, why = R.Share:SendToSelf()
+                if not ok then R.Print(why or "the test could not start.") return end
+                local S = R.SettingsCenter
+                if S and S.OpenSharing then S.OpenSharing("transfer") end
+            end, "Runs a transfer to your own character. Nothing is applied.")
+            if R.ExplorerWindow then
+                Button("Saved data explorer", "Open", function() K.CloseOptions(); R.ExplorerWindow.Show() end, "A read-only look at what TwichUI and a shared setup hold.")
+            end
+            if R.StoredDataWindow then
+                Button("Stored addon data", "Open", function() K.CloseOptions(); R.StoredDataWindow:Show() end, "What TwichUI keeps between sessions, with sizes, so it can be cleaned up.")
+            end
+        end
         Header("Temporary tracing", "Start tracing, reproduce the issue, then open the report. Tracing ends after 15 minutes.")
         local function TracingName() return "Tracing   " .. (Diag.Tracing() and (R.GREEN .. "On|r") or (R.GREY .. "Off|r")) end
         local tracing = Button(TracingName(), "Start", function()

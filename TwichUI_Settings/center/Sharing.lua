@@ -82,6 +82,9 @@ local SAMPLE_INBOX = {
 }
 local SAMPLE_SESSION = { role = "out", who = "Sample friend", label = "Sample setup", stage = "transferring", fraction = .68, sample = true }
 
+local COMPAT = { ok = "Up to date", ahead = "Newer than yours", behind = "Older than yours", old = "Too old to share with",
+    none = "No TwichUI detected", waiting = "Asking…" }
+
 local STAGE = {
     offered = { out = "Waiting for their answer", ["in"] = "Waiting for your answer" },
     accepted = { out = "Accepted · preparing", ["in"] = "Accepted · waiting for data" },
@@ -148,15 +151,19 @@ S.Register("sharing", function(w)
     Hero(cardW + 16, "ShareFeature-1024", "Share a feature", "One part of your setup, such as a bar or an alert.", "Choose a feature", "secondary", function() Start(); sending.ReviewStep("features") end)
 
     local top = 66 + cardH + 16
-    local tabs = C.Segmented(ctx, home, 420, { { value = "inbox", label = "Inbox" }, { value = "activity", label = "Activity" }, { value = "saved", label = "Saved setups" } }, "inbox",
-        function(value) tab, scroll = value, 0; Refresh() end)
+    local TABS = { { value = "inbox", label = "Inbox" }, { value = "saved", label = "Saved setups" }, { value = "activity", label = "Activity" },
+        { value = "trusted", label = "Trusted players" }, { value = "compat", label = "Compatibility" }, { value = "preferences", label = "Preferences" } }
+    local tabs = C.Segmented(ctx, home, width, TABS, "inbox", function(value) tab, scroll, notice = value, 0, nil; Refresh() end)
     U.Place(tabs, home, 0, top)
-    U.Button(home, "Options…", width - 120, top, 120, function() Show("options") end, "secondary", 30)
 
-    local ROWS = math.max(3, math.floor((660 - top - 50) / 52))
+    -- the one thing to do on a tab, above its list
+    local barRun
+    local barButton = U.Button(home, "", 0, top + 40, 260, function() if barRun and not S.reviewPrivacy then barRun() end end, "secondary", 30)
+    local barNote = Line(home, "", "muted", 274, top + 48, width - 274)
+    local ROWS = math.max(3, math.floor((660 - top - 90) / 52))
     local rows = {}
     local list = C.Frame(ctx, "Frame", home)
-    U.Place(list, home, 0, top + 44, width, ROWS * 52)
+    U.Place(list, home, 0, top + 80, width, ROWS * 52)
     for i = 1, ROWS do
         local row = U.Panel(list, 0, (i - 1) * 52, width, 48)
         row.icon = Image(row, "", 12, 12, 24, 24)
@@ -170,6 +177,12 @@ S.Register("sharing", function(w)
     local empty = U.Text(list, "", "muted", 14, 18, width - 28)
     list:EnableMouseWheel(true)
     list:SetScript("OnMouseWheel", function(_, delta) scroll = math.max(0, scroll - delta); Refresh() end)
+
+    local way = U.Panel(home, 0, top + 40, width, 180)
+    local transport = U.Field(way, "shareTransport", 14, 14, width - 28)
+    local transportHelp = U.Text(way, "", "muted", 14, 62, width - 28)
+    transportHelp:SetMaxLines(3)
+    local groupCheck = U.Field(way, "groupCheck", 14, 126, width - 28)
 
     local function Offers()
         local out = {}
@@ -209,6 +222,33 @@ S.Register("sharing", function(w)
             end
             for _, s in ipairs(R.Sharing.Active()) do Add(s) end
             for _, s in ipairs(R.Sharing.History()) do Add(s) end
+        elseif tab == "trusted" then
+            local names = {}
+            for name in pairs(ST.db and ST.db.trusted or {}) do names[#names + 1] = name end
+            table.sort(names)
+            for _, name in ipairs(names) do
+                out[#out + 1] = { who = Short(name), what = "Their downloads start without asking", status = "Nothing is applied for you", action = "Remove",
+                    run = function() ST.db.trusted[name] = nil; Refresh() end }
+            end
+        elseif tab == "compat" then
+            local G = R.Group
+            if G and R:Enabled("groupCheck") then
+                for _, row in ipairs(G:CheckRows()) do
+                    local missing = row.missing and #row.missing > 0 and Clean(table.concat(row.missing, ", "), 80)
+                    out[#out + 1] = { who = Clean(row.short, 30), what = missing and ("Missing: " .. missing) or (row.version and ("TwichUI " .. Clean(row.version, 12)) or ""),
+                        status = COMPAT[row.state] or "" }
+                end
+            end
+            for _, addon in ipairs(ST.InstalledAddons()) do
+                local listed = ST:IsRecommended(addon)
+                out[#out + 1] = { who = "Recommend", what = Clean(addon.title, 60), status = listed and "In your setup" or "Not listed",
+                    icon = listed and "SharingVerified-64" or "SharingPackage-64", action = listed and "Remove" or "Add",
+                    run = function()
+                        ST:SetRecommended(addon.key, not listed)
+                        if ST.Mine() then ST:UpdateSavedAddonList() end
+                        Refresh()
+                    end }
+            end
         else
             local mine = ST.Mine()
             if mine then
@@ -222,12 +262,43 @@ S.Register("sharing", function(w)
         end
         return out
     end
+    local function SaveSetup()
+        local mine = ST.Mine()
+        ST:SaveMine(mine == nil or mine.editMode ~= nil)
+        notice = ST.euiError and ("Saved, without the EllesmereUI profile: " .. Clean(ST.euiError, 120)) or "Saved your current setup."
+        Refresh()
+    end
+    local function CheckParty()
+        local G = R.Group
+        if not R:Enabled("groupCheck") then R:SetEnabled("groupCheck", true, true); G:SayHello()
+        elseif IsInGroup() then G:RunCheck(true)
+        else notice = "Join a group to check who can receive." end
+        Refresh()
+    end
+    local function PaintBar()
+        local text
+        barRun = nil
+        if tab == "saved" then text, barRun = "Save my current setup", SaveSetup
+        elseif tab == "compat" and R.Group then
+            text, barRun = R:Enabled("groupCheck") and "Check my group" or "Turn on group check", CheckParty
+        end
+        barButton:SetShown(barRun ~= nil)
+        if barRun then barButton:SetLabel(text); barButton:SetEnabled(not S.reviewPrivacy) end
+        barNote:SetShown(tab ~= "preferences")
+        barNote:SetText(notice or tab == "trusted" and "Applying what they send is always your choice."
+            or tab == "saved" and (ST:CanSave() and "Addon settings were read this session." or "Scan from Share my setup to refresh addon settings.")
+            or tab == "compat" and "Who in your group runs TwichUI, and the addons your setup recommends." or "")
+    end
     local function PaintHome()
         tabs:SetValue(tab)
         local offers = S.reviewPrivacy and 1 or #Offers()
         tabs.buttons[1].label:SetText(offers > 0 and ("Inbox (%d)"):format(offers) or "Inbox")
         shareSetup:SetEnabled(On())
-        local entries = Entries()
+        PaintBar()
+        local prefs = tab == "preferences"
+        way:SetShown(prefs); list:SetShown(not prefs)
+        if prefs then transportHelp:SetText(Clean(SH.TRANSPORT_HELP[SH.Transport()], 300)) end
+        local entries = not prefs and Entries() or {}
         scroll = math.min(scroll, math.max(0, #entries - ROWS))
         for i, row in ipairs(rows) do
             local e = entries[scroll + i]
@@ -235,7 +306,7 @@ S.Register("sharing", function(w)
             if e then
                 row.icon:SetTexture(Art(e.icon or "SharingSend-64"))
                 row.who:SetText(e.who); row.what:SetText(e.what); row.status:SetText(e.status); row.time:SetText(e.time or "")
-                row.button:SetLabel(e.action); row.run = e.run
+                row.button:SetShown(e.action ~= nil); row.button:SetLabel(e.action or ""); row.run = e.run
                 row.button:SetEnabled(not S.reviewPrivacy)
             end
         end
@@ -243,6 +314,7 @@ S.Register("sharing", function(w)
         empty:SetText(not On() and "Sharing is turned off. Turn it on above to send or receive."
             or tab == "inbox" and "Nothing waiting. When a friend shares with you, it appears here."
             or tab == "activity" and "No transfers since you logged in."
+            or tab == "trusted" and "Nobody yet. Accept a download with \"Always download from this person\" to add someone."
             or "Nothing saved or received yet.")
     end
 
@@ -356,44 +428,8 @@ S.Register("sharing", function(w)
         again:SetShown(not live and out and s.kind == "setup" and (s.stage == "failed" or s.stage == "cancelled" or s.stage == "declined"))
     end
 
-    -----------------------------------------------------------------------
-    -- Options and tools
-    -----------------------------------------------------------------------
-    local options = View("options")
-    Heading(options, "Sharing options", "How a send travels, checks and saved data.")
-    Back(options)
-    local way = U.Panel(options, 0, 66, width, 170)
-    local transport = U.Field(way, "shareTransport", 14, 14, width - 28)
-    local transportHelp = U.Text(way, "", "muted", 14, 62, width - 28)
-    transportHelp:SetMaxLines(3)
-    local groupCheck = U.Field(way, "groupCheck", 14, 126, width - 28)
-    local toolW = math.floor((width - 12) / 2)
-    local TOOLS = {
-        { "Party compatibility check…", function() if R.Window then R.Window:ShowParty(); S.Close() end end },
-        { "Test on myself", function()
-            if not On() then return end
-            local ok, reason = SH:SendToSelf()
-            notice = not ok and reason or nil
-            focusSession = nil
-            if ok then Show("transfer") end
-        end },
-        { "Forget people you always download from", function()
-            Confirm("Forget everyone on your always-download list?", function() if ST.db and ST.db.trusted then wipe(ST.db.trusted) end end, "Forget")
-        end },
-        { "Local backups and restore…", function() if R.Window then R.Window:Show("backups"); S.Close() end end },
-        { "Saved data explorer…", function() if R.ExplorerWindow then R.ExplorerWindow.Show(); S.Close() end end },
-        { "Addon saved data…", function() if R.StoredDataWindow then R.StoredDataWindow:Show(); S.Close() end end },
-    }
-    local toolButtons = {}
-    for i, t in ipairs(TOOLS) do
-        toolButtons[i] = U.Button(options, t[1], ((i - 1) % 2) * (toolW + 12), 252 + math.floor((i - 1) / 2) * 44, toolW, function()
-            if not S.reviewPrivacy then t[2]() end
-        end, "secondary", 34)
-    end
-
     local paint = {
         home = PaintHome, send = function() sending.Paint() end, receive = function() receiving.Paint() end, transfer = PaintTransfer,
-        options = function() transportHelp:SetText(Clean(SH.TRANSPORT_HELP[SH.Transport()], 300)) end,
     }
     Refresh = function()
         for key, frame in pairs(views) do frame:SetShown(key == view) end
@@ -437,14 +473,17 @@ S.Register("sharing", function(w)
     w:HookScript("OnShow", Sync); w:HookScript("OnHide", Sync)
 
     -- search results for the older option rows land on the view that now does the job
-    local rowView = { shareTransport = "options", groupCheck = "options", setupSharing = "home", acceptSetups = "home" }
+    local rowView = { shareTransport = "preferences", groupCheck = "preferences", setupSharing = "home", acceptSetups = "home" }
     for _, row in ipairs(K.pages.sharing and K.pages.sharing.rows or {}) do
         if row.kind ~= "toggle" and row.kind ~= "checkbox" then rowView[row.id] = rowView[row.id] or "home" end
         w.focus[row.id] = w.focus[row.id] or shareSetup
     end
     w.focus["sharing:configuration-sharing"] = shareSetup
     w.focus.shareTransport, w.focus.groupCheck = transport and transport.control, groupCheck and groupCheck.control
-    w.selectRow = function(id) Show(rowView[id] or "home") end
+    w.selectRow = function(id)
+        if rowView[id] == "preferences" then tab, scroll = "preferences", 0 end
+        Show("home")
+    end
     w.hasWorkspace = true
 
     w.review = w.review or {}
@@ -455,7 +494,9 @@ S.Register("sharing", function(w)
         w.review["receive-" .. step] = function() Show("receive"); receiving.ReviewStep(step) end
     end
     w.review.transfer = function() Show("transfer") end
-    w.review.options = function() Show("options") end
+    for _, name in ipairs({ "trusted", "compat", "preferences" }) do
+        w.review[name] = function() tab, scroll = name, 0; Show("home") end
+    end
     local done = ST.db and ST.db.receiveDone
     if done then
         ST.db.receiveDone = nil
