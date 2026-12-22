@@ -935,6 +935,8 @@ function S.TooltipDesigner(parent, width, w)
         if key == "gear" then return env.select("section:gear") end
         return false
     end
+    -- the designer has no formatting popover (the art is the game's), so its captures only select
+    w.review.selectText = function() return w.review.openTool("text") end
     w.review.tooltipMode = function(shift)
         Show()
         if not (d and env.layout() and d.Draft()) then return false end

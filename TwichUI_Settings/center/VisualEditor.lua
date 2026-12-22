@@ -470,6 +470,7 @@ function S.VisualEditor(w, spec)
     -- Design inspector and Behavior view. Every row is built once, in the one place it belongs.
     -----------------------------------------------------------------------
     inspector = U.Panel(w, width - right, TOP, right, height)
+    w.inspectorFrame = inspector
     C.Fill(ctx, inspector, "hoverBackground", .16, "BORDER")
     crumbs = V.Breadcrumb(w, inspector, 12, 8, right - 24)
     title = U.Text(inspector, "", "sectionTitle", 12, 30, right - 24)

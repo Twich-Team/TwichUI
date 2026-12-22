@@ -963,6 +963,7 @@ local function Build(w)
     -- Inspector
     -----------------------------------------------------------------------
     inspector = U.Panel(w, width - right, TOP, right, bodyHeight)
+    w.inspectorFrame = inspector
     local inner = right - 34
     local title = U.Text(inspector, "", "sectionTitle", 12, 9, right - 90); title:SetMaxLines(2); title:SetWordWrap(true)
     local crumbs = V.Breadcrumb(w, inspector, 12, 8, right - 24)

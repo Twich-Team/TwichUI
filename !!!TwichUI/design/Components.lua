@@ -278,7 +278,7 @@ end
 -- Places a popup that hangs from `anchor` so that it leaves `avoid` (screen pixels: left, right, top, bottom, the
 -- thing being edited) visible: under the control when that is clear, otherwise to either side of it or below it.
 -- Returns false when it has nothing to work with, leaving the popup where it was.
-function C.PlaceClear(popup, anchor, host, avoidLeft, avoidRight, avoidTop, avoidBottom)
+function C.PlaceClear(popup, anchor, host, avoidLeft, avoidRight, avoidTop, avoidBottom, rightLimit)
     if not avoidLeft or not host or host == UIParent or not host:GetLeft() or not anchor:GetLeft() then return false end
     local scale = popup:GetEffectiveScale()
     local a, h = anchor:GetEffectiveScale() / scale, host:GetEffectiveScale() / scale
@@ -287,6 +287,8 @@ function C.PlaceClear(popup, anchor, host, avoidLeft, avoidRight, avoidTop, avoi
     local al, ar, at, ab = avoidLeft / scale, avoidRight / scale, avoidTop / scale, avoidBottom / scale
     local width, height = popup:GetWidth(), popup:GetHeight()
     if width > hr - hl or height > ht - hb then return false end
+    -- an inspector beside the preview stays readable while there is room left of it
+    if rightLimit and rightLimit / scale - 8 - hl >= width then hr = math.min(hr, rightLimit / scale - 8) end
     local under = bottom - 6
     local best, bestCover
     for _, try in ipairs({ { left, under }, { ar + 12, under }, { al - 12 - width, under }, { left, ab - 12 } }) do

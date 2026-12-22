@@ -385,7 +385,14 @@ function V.Popover(w, anchor, width, height)
         local side = C.PlaceFloating(self, anchor, nil, 6)
         C.KeepInside(self, anchor, host, side, 6)
         -- the workspace says what is being edited, so a formatting panel doesn't sit on top of it
-        if w.keepClear then C.PlaceClear(self, anchor, host, w.keepClear()) end
+        if w.keepClear then
+            local l, r, t, b = w.keepClear()
+            local panel, limit = w.inspectorFrame, nil
+            local own = anchor
+            while own and own ~= panel do own = own:GetParent() end
+            if panel and panel:IsShown() and not own and panel:GetLeft() then limit = panel:GetLeft() * panel:GetEffectiveScale() end
+            C.PlaceClear(self, anchor, host, l, r, t, b, limit)
+        end
         C.OpenFloating(w.ctx, self, anchor, "popup")
         w.ctx:Refresh(self)
     end

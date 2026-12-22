@@ -667,6 +667,7 @@ function S.CozyButtonCanvas(parent, width, height, owner, include)
     local pane = C.Frame(owner.ctx, "Frame", parent)
     pane.ctx, pane.width, pane.page, pane.focus, pane.review = owner.ctx, width, "cozyBag", {}, {}
     pane.refreshers = owner.refreshers
+    pane:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)   -- without a point the whole tab draws nothing
     pane:SetSize(width, height + 88)
     local function Words()
         local row = K.rowsById.cozyBagButtonLabel
