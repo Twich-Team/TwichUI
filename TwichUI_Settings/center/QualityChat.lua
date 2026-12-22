@@ -173,224 +173,222 @@ S.Register("chatCleanChannels", function(w)
 end)
 
 ---------------------------------------------------------------------------
--- Your filters: an ordered library beside one editor
+-- Your filters: the shared rule library and header beside one filter's settings. A filter is a piece of text, not
+-- a set of conditions, so it takes the editor without the condition tree.
 ---------------------------------------------------------------------------
--- The reorder list proposes a whole new order; find the one move it stands for.
-local function FindMove(before, after)
-    if #before ~= #after then return end
-    local first
-    for i, item in ipairs(before) do
-        if item.id ~= after[i].id then first = i; break end
-    end
-    if not first then return end
-    local function Matches(from, to)
-        local copy = {}
-        for i, item in ipairs(before) do copy[i] = item.id end
-        table.insert(copy, to, table.remove(copy, from))
-        for i, id in ipairs(copy) do if id ~= after[i].id then return false end end
-        return true
-    end
-    for i = first + 1, #before do
-        if after[i].id == before[first].id and Matches(first, i) then return first, i end
-        if before[i].id == after[first].id and Matches(i, first) then return i, first end
-    end
-end
-
 S.Register("chatCleanRules", function(w)
     w.hasWorkspace = true
-    local CC = R.ChatClean
-    local width = w.width
-    local listWidth = math.floor(width * .48)
-    local editWidth = width - listWidth - 14
-    local generation = R.Profiles.Generation()
-    local selected, mode, channels, reviewSample = nil, "contains", {}, nil
-    local height = 560
-
-    local library = U.Panel(w, 0, 0, listWidth, height)
-    U.Section(library, "Your filters, checked in order", 14, 10, listWidth - 150)
-    local summary = U.Text(library, "", "caption", listWidth - 120, 14, 106)
-    summary:SetJustifyH("RIGHT")
-    local empty = U.Text(library, "No filters yet. Write one on the right.", "supporting", 14, 52, listWidth - 28)
-    local scroll, content = C.Scroll(w.ctx, library)
-    U.Place(scroll, library, 14, 46, listWidth - 28, height - 60)
-    content:SetWidth(listWidth - 28)
-
-    local editor = U.Panel(w, listWidth + 14, 0, editWidth, height)
-    local heading = U.Section(editor, "New filter", 14, 10, editWidth - 28)
-    local inner = editWidth - 28
-    U.Text(editor, "Text to hide", "controlLabel", 14, 44, inner)
-    local pattern = U.Place(C.Input(w.ctx, editor, inner, ""), editor, 14, 66)
-    local modeChoice, modeHint, matchCase, all, channelBoxes, problem, nameBox, test, testResult
-    local function PaintEditor()
-        modeHint:SetText(MODE_HINT[mode])
-        matchCase:SetShown(mode ~= "pattern")
-        local known = CC.KnownChannels()
-        local columns = 3
-        local shown = 0
-        for index, channel in ipairs(known) do
-            if index > 12 then break end
-            local box = channelBoxes[index]
-            if not box then
-                box = C.Check(w.ctx, editor, " ", false, function(on)
-                    local key = channelBoxes[index].key
-                    if key then channels[key] = on or nil; PaintEditor() end
-                end, false, { compact = true, externalState = true })
-                box.label = U.Text(editor, "", "body", 0, 0, inner / columns - 34)
-                box.label:SetMaxLines(1)
-                local col, line = (index - 1) % columns, math.floor((index - 1) / columns)
-                U.Place(box, editor, 14 + col * (inner / columns), 270 + line * 28, 22, 22)
-                U.Place(box.label, editor, 42 + col * (inner / columns), 273 + line * 28, inner / columns - 34)
-                channelBoxes[index] = box
-            end
-            box.key = channel.key
-            box.label:SetText(Plain(channel.label))
-            box:SetValue(channels[channel.key] == true)
-            box:SetShown(not all:GetValue()); box.label:SetShown(not all:GetValue())
-            shown = index
-        end
-        for i = shown + 1, #channelBoxes do channelBoxes[i].key = nil; channelBoxes[i]:Hide(); channelBoxes[i].label:Hide() end
-    end
-    modeChoice = U.Place(C.Dropdown(w.ctx, editor, 220, MODES, "contains", function(value) mode = value; PaintEditor() end), editor, 14, 108)
-    matchCase = U.Place(C.Check(w.ctx, editor, "Match case", false, nil, false), editor, 246, 110, inner - 232, 27)
-    modeHint = U.Text(editor, "", "caption", 14, 144, inner)
-    U.Text(editor, "Name (optional)", "controlLabel", 14, 168, inner)
-    nameBox = U.Place(C.Input(w.ctx, editor, inner, ""), editor, 14, 190)
-    all = U.Place(C.Check(w.ctx, editor, "All cleaned channels", true, function() PaintEditor() end, false), editor, 14, 232, inner, 27)
-    channelBoxes = {}
-    problem = U.Text(editor, "", "caption", 14, 416, inner)
-    problem:SetMaxLines(2)
-
+    local CC, E = R.ChatClean, U.RuleEditor
+    local HEIGHT = 620
+    local MODE_SHORT = { contains = "Contains the text", wildcard = "Wildcard", pattern = "Lua pattern" }
+    local samples = {
+        { id = "review-1", name = "Boost advertisements", text = "boost", mode = "contains", enabled = true, all = true, channels = {} },
+        { id = "review-2", name = "Guild recruitment", text = "Guild * recruiting", mode = "wildcard", enabled = true, all = true, channels = {} },
+        { id = "review-3", name = "Sale offers", text = "WTS", mode = "contains", enabled = false, all = true, channels = {} },
+    }
+    local sampled, force = false, false
+    local session, ws, tryText, tryWords = nil, nil, "", nil
+    local function Sample() return S.reviewPrivacy == true or sampled end
+    local function List() return Sample() and samples or CC.Rules() end
     local function Load(id)
-        local rule = id and CC.Rule(id)
-        selected = rule and rule.id
-        mode = rule and rule.mode or "contains"
-        channels = {}
-        for key in pairs(rule and rule.channels or {}) do channels[key] = true end
-        heading:SetText(rule and "Edit filter" or "New filter")
-        pattern:SetText(rule and rule.text or ""); nameBox:SetText(rule and rule.name or "")
-        modeChoice:SetValue(mode)
-        matchCase:SetValue(rule and rule.case or false)
-        all:SetValue(not rule or rule.all)
-        problem:SetText("")
-        PaintEditor()
-    end
-    local function Save(force)
-        if reviewSample or S.reviewPrivacy then return end
-        local old = selected and CC.Rule(selected)
-        local fields = { name = nameBox:GetText(), text = pattern:GetText(), mode = mode, case = matchCase:GetValue(),
-            enabled = not old or old.enabled, all = all:GetValue(), channels = channels }
-        local ok, result, code
-        if old then ok, result, code = CC.UpdateRule(old.id, fields, force) else ok, result, code = CC.AddRule(fields, force) end
-        if ok then
-            Load(result); problem:SetText("Saved."); S.Refresh()
-        else
-            problem:SetText(tostring(result or "Could not save that filter."))
-            if code and not force then H.Confirm("CHAT_RULE_WARNING", tostring(result), function() Save(true) end, "Save anyway") end
+        for _, rule in ipairs(List()) do
+            if rule.id == id then
+                return { id = rule.id, name = rule.name or "", text = rule.text or "", mode = rule.mode, case = rule.case == true,
+                    enabled = rule.enabled == true, all = rule.all ~= false, channels = E.Copy(rule.channels or {}) }
+            end
         end
     end
-    U.Button(editor, "Save filter", 14, 452, 120, function() Save(false) end, "primary")
-    U.Button(editor, "New", 142, 452, 70, function() Load(nil); S.Refresh() end)
-    local remove = U.Button(editor, "Remove", 220, 452, 90, function()
-        local id = selected
-        if id and not S.reviewPrivacy then
-            H.Confirm("CHAT_RULE_REMOVE", "Remove this filter?", function() CC.RemoveRule(id); Load(nil); S.Refresh() end)
-        end
-    end)
-    test = U.Place(C.Input(w.ctx, editor, inner - 92, ""), editor, 14, 496)
-    testResult = U.Text(editor, "Try a message against your saved filters", "caption", 14, 532, inner)
-    testResult:SetMaxLines(1)
-    local function Test()
-        local key
-        for _, channel in ipairs(CC.KnownChannels()) do
-            if channel.choice and channel.choice.on and (all:GetValue() or channels[channel.key]) then key = channel; break end
-        end
-        if not key then testResult:SetText("Choose a channel to clean first."); return end
-        local answer = CC.Test(test:GetText(), key.key)
-        testResult:SetText(answer.hidden and ("Would hide in %s · %s"):format(Plain(key.label), Plain(answer.reason or ""))
-            or ("Would show in %s"):format(Plain(key.label)))
+    session = E.Session(w, { noun = "filter", load = Load,
+        writable = function() return not Sample() and R.Profiles.Available() end,
+        first = function() local rule = List()[1]; return rule and rule.id end,
+        store = function(id, value, base, isNew)
+            if not isNew and not E.Same(Load(id), base) then return false, "This filter changed elsewhere. Discard, then edit it again." end
+            local ok, result, code
+            if isNew then ok, result, code = CC.AddRule(value, force) else ok, result, code = CC.UpdateRule(id, value, force) end
+            if ok then return true, result end
+            -- A filter that would hide a lot is saved only after the warning is accepted.
+            if code and not force then
+                local revision = session.draft:Revision()
+                H.Confirm("CHAT_RULE_WARNING", tostring(result), function()
+                    if revision ~= session.draft:Revision() then return end
+                    force = true; session:Save(); force = false
+                end, "Save anyway")
+            end
+            return false, result or "Could not save that filter."
+        end })
+    local function Draft() return session:Value() end
+    local function Get(field) return function() local rule = Draft(); return rule and rule[field] end end
+    local function Set(field, tag) return function(value) return session:Edit(function(rule) rule[field] = value end, tag) end end
+    local function Can() return session:Editable() end
+    local function Name(rule)
+        if rule.name and rule.name:find("%S") then return Plain(rule.name) end
+        if not rule.text:find("%S") then return "New filter" end
+        return Plain(CC.RuleName({ text = rule.text, mode = rule.mode, case = rule.case, all = rule.all, channels = rule.channels }))
     end
-    U.Button(editor, "Try it", editWidth - 98, 496, 84, Test)
+    local function Duplicate()
+        local copy = E.Copy(Draft())
+        copy.id, copy.enabled = nil, false
+        session:Navigate(function() session:OpenNew(copy) end)
+    end
+    local function Remove()
+        local id = session:Id()
+        U.Confirm(w, "Remove this filter?", function()
+            if session:Id() ~= id then return end
+            session:Close(); session:Say(CC.RemoveRule(id), "That filter is gone.")
+        end, { title = "Remove filter", accept = "Remove" })
+    end
+    local function Menu()
+        local can = Can() and session:Id() ~= nil
+        return { { label = "Duplicate as new draft", disabled = not can, action = Duplicate },
+            { label = "Remove filter", destructive = true, disabled = not can, action = Remove } }
+    end
+    local function Items()
+        local out = {}
+        for _, saved in ipairs(List()) do
+            local mine = saved.id == session:Id()
+            local rule = mine and Draft() or saved
+            out[#out + 1] = { id = saved.id, name = mine and Name(rule) or Plain(CC.RuleName(saved)), enabled = rule.enabled == true, selected = mine,
+                locked = Sample(), detail = MODE_SHORT[rule.mode] }
+        end
+        if Draft() and session.draft:IsNew() then
+            out[#out + 1] = { id = "draft", name = Name(Draft()), enabled = Draft().enabled, selected = true, fixed = true, locked = true,
+                detail = "Unsaved draft", tone = "accentText" }
+        end
+        return out
+    end
 
-    local list, entries, signature
-    list = C.ReorderList(w.ctx, content, listWidth - 28, {}, function(proposed)
-        local from, to = FindMove(entries or {}, proposed)
-        if from and not S.reviewPrivacy and not reviewSample then
-            local id = entries[from].id
-            for _ = 1, math.abs(to - from) do if not CC.MoveRule(id, to > from and 1 or -1) then break end end
-        end
-        signature = nil; S.Refresh()
-    end, {
-        editorWidth = 154,
-        createEditor = function(cell)
-            cell.edit = U.Button(cell, "Edit", 0, 4, 66, function()
-                if cell.item and not cell.item.sample then Load(cell.item.id); S.Refresh() end
-            end, nil, 26)
-            cell.toggle = U.Button(cell, "", 72, 4, 82, function()
-                if cell.item and not cell.item.sample and not S.reviewPrivacy then
-                    H.Report(CC.SetRuleEnabled(cell.item.id, not cell.item.enabled))
+    -- Channels are chosen in place; each chip is one channel you have joined or cleaned.
+    local function ChannelGrid(parent, width)
+        local grid = C.Frame(w.ctx, "Frame", parent); grid:SetSize(width, 30)
+        local columns = math.max(2, math.floor(width / 190))
+        local cell = math.floor((width - (columns - 1) * 6) / columns)
+        local chips, tall = {}, 30
+        function grid.Update()
+            local known = CC.KnownChannels()
+            for index, channel in ipairs(known) do
+                local chip = chips[index]
+                if not chip then
+                    chip = U.Button(grid, "", 0, 0, cell, function(self)
+                        local key = chips[index].key
+                        session:Edit(function(rule) rule.channels[key] = not rule.channels[key] or nil end)
+                    end, "secondary", 28)
+                    U.Place(chip, grid, ((index - 1) % columns) * (cell + 6), math.floor((index - 1) / columns) * 34, cell, 28)
+                    H.Tip(w, chip, function() return chip.words end, "Click to choose or remove this channel.")
+                    chips[index] = chip
                 end
-            end, nil, 26)
-        end,
-        bindEditor = function(cell, item)
-            cell.item = item
-            cell.edit:SetLabel(item.id == selected and "Editing" or "Edit")
-            cell.toggle:SetLabel(item.enabled and "Turn off" or "Turn on")
-            cell.edit:SetEnabled(not item.sample); cell.toggle:SetEnabled(not item.sample)
+                chip.key, chip.words = channel.key, Plain(channel.label)
+                chip:SetLabel(chip.words); chip:SetSelected(Draft().channels[channel.key] == true); chip:SetEnabled(Can()); chip:Show()
+            end
+            for i = #known + 1, #chips do chips[i]:Hide() end
+            tall = math.max(1, math.ceil(#known / columns)) * 34
+            grid:SetHeight(tall)
+        end
+        function grid.Height() return tall end
+        return grid
+    end
+    -- Reads the filters as they are saved, in the first cleaned channel this filter applies to.
+    local function Try()
+        local rule, target = Draft(), nil
+        for _, channel in ipairs(CC.KnownChannels()) do
+            if channel.choice and channel.choice.on and (rule.all or rule.channels[channel.key]) then target = channel; break end
+        end
+        if not target then tryWords = "Choose a channel to clean first."
+        elseif not tryText:find("%S") then tryWords = "Type a message to try."
+        else
+            local answer = CC.Test(tryText, target.key)
+            tryWords = answer.hidden and ("Would hide in %s · %s"):format(Plain(target.label), Plain(answer.reason or ""))
+                or ("Would show in %s"):format(Plain(target.label))
+        end
+        w:Refresh()
+    end
+
+    ws = E.Workspace(w, w.width, HEIGHT, w, { noun = "filter", empty = "Choose a filter, or create one to begin.",
+        present = function() return Draft() ~= nil end,
+        shelf = { title = "Your filters", noun = "filter", icons = false, items = Items, empty = "No filters yet. Create one to begin.",
+            create = { label = "+ New filter", click = function()
+                if Sample() then return end
+                session:Navigate(function()
+                    session:OpenNew({ name = "", text = "", mode = "contains", case = false, enabled = true, all = true, channels = {} })
+                end)
+            end },
+            select = function(id) session:Choose(id) end,
+            toggle = function(id, on)
+                if id == session:Id() then Set("enabled")(on) elseif not Sample() then session:Say(CC.SetRuleEnabled(id, on)) end
+            end,
+            menu = Menu,
+            prepareMenu = function(id, open)
+                if id == session:Id() then open() else session:Navigate(function() session:Open(id); w:Refresh(); open() end) end
+            end,
+            canMove = function() return not Sample() and not (Draft() and session.draft:IsNew()) end,
+            move = function(id, position)
+                local _, at = CC.Rule(id)
+                if Sample() or not at then return end
+                for _ = 1, math.abs(position - at) do if not CC.MoveRule(id, position > at and 1 or -1) then break end end
+                session:Say(true)
+            end },
+        header = { noun = "filter", name = function() local rule = Draft(); return rule and Name(rule) end, rawName = Get("name"),
+            detail = function()
+                local rule, count = Draft(), 0
+                for _ in pairs(rule.channels) do count = count + 1 end
+                return MODE_SHORT[rule.mode] .. " · " .. (rule.all and "every cleaned channel" or count == 1 and "1 channel" or count .. " channels")
+            end,
+            -- The name is optional: without one, a filter is listed by its text.
+            rename = function(text) return Set("name")(text) end,
+            enabled = Get("enabled"), toggle = Set("enabled"), canEdit = Can, menu = Menu },
+        panels = { { key = "filter", label = "Filter", build = function(host, pw, ph)
+            local form = E.Form(host, pw, ph)
+            form:Heading("What to hide")
+            form:Input("Text to hide", Get("text"), Set("text", "text"), { enabled = Can })
+            form:Choice("How it is read", MODES, Get("mode"), Set("mode"), { enabled = Can })
+            form:Note(function() return MODE_HINT[Draft().mode] end)
+            form:Switch("Match upper and lower case", Get("case"), Set("case"), { enabled = Can, shown = function() return Draft().mode ~= "pattern" end })
+            form:Heading("Where it applies")
+            form:Switch("Every cleaned channel", Get("all"), Set("all"), { enabled = Can })
+            local function Some() return Draft().all ~= true end
+            local grid = ChannelGrid(form.content, form.body)
+            form:Block(grid, grid.Height, { shown = Some, update = grid.Update })
+            form:Heading("Try a message")
+            form:Input("Message", function() return tryText end, function(text) tryText = text end)
+            local row = C.Frame(w.ctx, "Frame", form.content); row:SetSize(form.body, 32)
+            local try = U.Button(row, "Try it", 0, 0, 100, Try, "secondary", 32)
+            E.Fit(try, 100)
+            form:Block(row, 32)
+            form:Note(function() return tryWords or "Checks your saved filters here only. Nothing is sent." end)
+            return form
+        end } },
+        history = function() return session.draft:History() end,
+        save = function() session:Save() end, discard = function() session:Discard() end, canSave = Can,
+        status = function()
+            local rule = Draft()
+            return session:Status(rule and not rule.text:find("%S") and "Enter the text to hide" or nil)
         end,
     })
-    U.Place(list, content, 0, 0)
-    local function Render()
-        local rules = reviewSample or CC.Rules()
-        local next, parts, on = {}, {}, 0
-        for i, rule in ipairs(rules) do
-            local label = Plain(CC.RuleName(rule))
-            next[i] = { id = rule.id, label = label, enabled = rule.enabled, sample = reviewSample ~= nil }
-            if rule.enabled then on = on + 1 end
-            parts[i] = tostring(rule.id) .. label .. tostring(rule.enabled)
-        end
-        local key = table.concat(parts, "|") .. "/" .. tostring(selected)
-        if key ~= signature then signature = key; entries = next; list:SetEntries(next) end
-        content:SetHeight(math.max(1, list:GetHeight()))
-        scroll:RequestLayout()
-        empty:SetShown(#rules == 0)
-        summary:SetText(reviewSample and "Sample" or ("%d · %d on"):format(#rules, on))
-        remove:SetEnabled(selected ~= nil and CC.Rule(selected) ~= nil)
-    end
-    U.OnRefresh(w, function()
-        if generation ~= R.Profiles.Generation() then generation = R.Profiles.Generation(); Load(nil) end
-        if selected and not CC.Rule(selected) then Load(nil) end
-        Render()
-    end)
+    U.Place(ws, w, 0, 0)
+    session.commit = function() ws:Commit() end
+    local function Refresh() session:Sync(); ws:Refresh() end
+    U.OnRefresh(w, Refresh)
     Watched(w)
     local function ClearReview()
-        list:EndDrag(false)
-        if reviewSample then reviewSample, signature = nil, nil; Render() end
+        ws.shelf:ClearDrag()
+        if sampled then sampled = false; session:Close(); Refresh() end
         return true
     end
     w.review.drag = function()
-        if #CC.Rules() < 2 or S.reviewPrivacy then
-            reviewSample = {
-                { id = "review-1", name = "Boost advertisements", text = "boost", mode = "contains", enabled = true },
-                { id = "review-2", name = "Guild recruitment", text = "Guild * recruiting", mode = "wildcard", enabled = true },
-                { id = "review-3", name = "Sale offers", text = "WTS", mode = "contains", enabled = false },
-            }
-            signature = nil; Render()
-        end
-        S.Reveal(list.rows[1])
-        return list:BeginDrag(1) and list:MoveDrag(2, true)
+        if not Sample() and #CC.Rules() < 2 then sampled = true; session:Close() end
+        Refresh()
+        return ws.shelf:ReviewDrag()
     end
     w.review.dragClear = ClearReview
-    w:HookScript("OnHide", ClearReview)
+    w:HookScript("OnHide", function() ws.shelf:ClearDrag(); sampled = false; tryWords = nil end)
     function w:ReorderReviewDetails()
-        local details = list:ReviewDetails()
-        details.sample = reviewSample ~= nil
+        local details = ws.shelf:ReviewDetails()
+        details.sample = Sample()
         local ids = {}
         for i, rule in ipairs(CC.Rules()) do ids[i] = tostring(rule.id) end
         details.savedOrder = table.concat(ids, ",")
         return details
     end
-    Load(nil)
-    w:SetHeight(height + 4)
+    w:SetHeight(HEIGHT); Refresh()
 end)
 
 ---------------------------------------------------------------------------

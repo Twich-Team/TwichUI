@@ -42,12 +42,6 @@ local function Item(id,bagInfo)
     return name, icon or R.Icons.Path("gearComparison",36)
 end
 
-local function Spell(id)
-    local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id)
-    if info then return Plain(info.name) or ("Spell "..id), Plain(info.iconID) or QUESTION end
-    return "Spell "..id, QUESTION
-end
-
 local function Choice(parent,w,x,y,width,options,value,change)
     local entries={}
     for _,option in ipairs(options) do entries[#entries+1]={value=option[1],label=option[2]} end
@@ -466,48 +460,6 @@ function E.restock(parent,width,w)
     return parent:GetHeight()
 end
 
-local function Cards(parent,width,w,top,config)
-    local selected, first, generation, refresh = nil,1,nil,nil
-    local rows={}
-    local summary=U.Text(parent,"","supporting",0,top,width-170)
-    local prev=U.Button(parent,"Previous",width-168,top-4,80,function() first=math.max(1,first-4);refresh() end)
-    local nextPage=U.Button(parent,"Next",width-80,top-4,80,function() first=first+4;refresh() end)
-    for i=1,4 do
-        local item
-        local card=U.Card(parent,0,top+32+(i-1)*58,width,54,function()
-            if item then selected=item.id;config.select(item);refresh() end
-        end)
-        local icon=card:CreateTexture(nil,"ARTWORK");U.Place(icon,card,9,10,32,32)
-        local title=U.Text(card,"","body",50,7,width-182);title:SetMaxLines(1)
-        local detail=U.Text(card,"","supporting",50,28,width-182);detail:SetMaxLines(1)
-        local action=U.Button(card,"",width-118,12,104,function()
-            if item and not S.reviewPrivacy then config.action(item);refresh() end
-        end,nil,30)
-        rows[i]=function(value)
-            item=value;card:SetShown(value~=nil)
-            if value then
-                local label,texture,description=config.describe(value)
-                icon:SetTexture(texture);title:SetText(label);detail:SetText(description)
-                action:SetLabel(config.actionLabel(value));card:SetSelected(value.id==selected)
-            end
-        end
-    end
-    refresh=function()
-        if generation~=Generation() then generation=Generation();first=1;selected=nil;config.select(nil) end
-        local items=config.list()
-        first=math.max(1,math.min(first,math.max(1,math.floor((#items-1)/4)*4+1)))
-        summary:SetText(#items>0 and ("%d–%d of %d"):format(first,math.min(first+3,#items),#items) or config.empty)
-        prev:SetEnabled(first>1);nextPage:SetEnabled(first+3<#items)
-        for i,paint in ipairs(rows) do paint(items[first+i-1]) end
-    end
-    U.OnRefresh(parent,refresh);refresh()
-    return top+32+4*58, function(id)
-        selected=id
-        for i,item in ipairs(config.list()) do if item.id==id then first=math.floor((i-1)/4)*4+1;break end end
-        refresh()
-    end
-end
-
 -- Known ammunition is a subordinate Foresight workspace. Registrations remain
 -- the bounded controller list, and the browsing/registration UI never fabricates items.
 function E.ammoWorkspace(parent,width,height,w,env)
@@ -884,91 +836,4 @@ function E.stats(parent,width,w)
         return details
     end
     return 710
-end
-
--- Spells that already have alerts; the selector searches the spellbook itself.
-local function SpellSuggestions()
-    local entries,seen={},{}
-    local function Add(id,note)
-        if id and not seen[id] then seen[id]=true;entries[#entries+1]={kind="spell",id=id,note=note} end
-    end
-    for _,rule in ipairs(R.Hazard.List()) do Add(rule.spell,"On your alerts") end
-    for _,rule in ipairs(R.HazardRules and R.HazardRules.Builtin() or {}) do Add(rule.spell,"Built-in hazard") end
-    return {{title="Hazard spells",entries=entries}}
-end
-
-function E.hazard(parent,width,w)
-    local H=R.Hazard
-    local selected,picker,name,trigger,category,throttle,triggerChoice,categoryChoice,throttleChoice,message,enabled
-    local function Load(rule)
-        selected=rule and rule.id
-        if not picker then return end
-        picker.set(rule and rule.spell)
-        name:SetText(rule and rule.name or "")
-        trigger=rule and rule.trigger or "applied"
-        category=rule and rule.category or "low"
-        throttle=rule and rule.throttle or H.THROTTLE_DEFAULT
-        triggerChoice:SetValue(trigger);categoryChoice:SetValue(category);throttleChoice:SetValue(throttle)
-        enabled:SetValue(not rule or rule.enabled)
-    end
-    local bottom,select=Cards(parent,width,w,0,{
-        list=H.List,empty="No custom aura alerts",select=Load,
-        describe=function(rule)
-            local spell,icon=Spell(rule.spell)
-            return rule.name,icon,spell.." · "..(H.TRIGGER[rule.trigger] and H.TRIGGER[rule.trigger][2] or rule.trigger)
-        end,
-        actionLabel=function(rule) return rule.enabled and "Disable" or "Enable" end,
-        action=function(rule)
-            Report(message,H.SetRuleEnabled(rule.id,not rule.enabled))
-            if selected==rule.id then Load(H.Find(selected)) end
-        end,
-    })
-    local editor=U.Place(CreateFrame("Frame",nil,parent),parent,0,bottom+8,width,282)
-    U.Section(editor,"Aura alert",0,0,width)
-    picker=Picker(U.Place(CreateFrame("Frame",nil,editor),editor,0,30,width,54),width,w,{
-        kind="spell",prompt="Choose a spell",suggestions=SpellSuggestions,
-    })
-    U.Text(editor,"Alert name","supporting",0,99,100)
-    name=U.Place(C.Input(w.ctx,editor,width-108,""),editor,108,92)
-    trigger,category,throttle="applied","low",H.THROTTLE_DEFAULT
-    triggerChoice=Choice(editor,w,0,132,math.floor((width-8)/2),H.TRIGGERS,trigger,function(value) trigger=value end)
-    categoryChoice=Choice(editor,w,math.floor((width-8)/2)+8,132,math.floor((width-8)/2),H.CATEGORIES,category,function(value) category=value end)
-    local choices={}
-    for value=H.THROTTLE[1],H.THROTTLE[2] do choices[#choices+1]={value,value.." sec cooldown"} end
-    throttleChoice=Choice(editor,w,0,172,width-164,choices,throttle,function(value) throttle=value end)
-    enabled=U.Place(C.Check(w.ctx,editor,"Enabled",true,nil,true),editor,width-154,174,150,28)
-    message=U.Text(editor,"Choose an aura and when its sound should play.","supporting",0,214,width);message:SetMaxLines(2)
-    local function Failure(reason,twin)
-        local errors={duplicate="An alert for this aura and trigger already exists.",spell="Choose a valid spell.",name="Enter an alert name.",full="The custom alert list is full."}
-        message:SetText(errors[reason] or tostring(reason or "Could not save the alert."))
-        if twin then message:SetText("Overlaps with "..twin.name..". Choose a different trigger.") end
-    end
-    U.Button(editor,"Save alert",0,258,100,function()
-        if S.reviewPrivacy then return end
-        local spell=picker.get()
-        local label=name:GetText()
-        if label=="" and spell then label=Spell(spell) end
-        local fields={spell=spell,name=label,trigger=trigger,category=category,throttle=throttle,enabled=enabled:GetValue()}
-        local ok,id,twin
-        if selected then ok,id=H.Update(selected,fields);if ok then id=selected end else ok,id,twin=H.Add(fields) end
-        if ok then select(id);Load(H.Find(id));message:SetText("Alert saved.");S.Refresh() else Failure(id,twin) end
-    end,"primary")
-    U.Button(editor,"New",108,258,72,function() Load(nil);select(nil) end)
-    U.Button(editor,"Remove",188,258,80,function()
-        if selected and not S.reviewPrivacy then
-            local id,gen=selected,Generation()
-            R.Interact.Confirm("TWICHUI_CENTER_HAZARD_REMOVE","Remove this custom alert?",function()
-                if gen==Generation() then H.Remove(id);Load(nil);select(nil);S.Refresh() end
-            end,{accept="Remove"})
-        end
-    end)
-    U.Button(editor,"Duplicate",276,258,86,function()
-        if selected and not S.reviewPrivacy then
-            local ok,id=H.DuplicateRule(selected)
-            if ok then select(id);Load(H.Find(id));S.Refresh() else Failure(id) end
-        end
-    end)
-    U.Button(editor,"Test sound",370,258,100,function() if R.HazardAlerts then R.HazardAlerts.TestSound(category) end end)
-    Load(nil)
-    return bottom+312
 end

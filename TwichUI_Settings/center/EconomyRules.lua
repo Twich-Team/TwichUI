@@ -295,6 +295,13 @@ local function JunkPanel(parent,width,w)
         Say(ok,why)
         return ok
     end
+    local function Count(node)
+        if type(node)~="table" then return 0 end
+        if node.type~="group" then return 1 end
+        local n=0
+        for _,child in ipairs(node.children or {}) do n=n+Count(child) end
+        return n
+    end
     local function Rows()
         local out={}
         local saved=not S.reviewPrivacy and L.JunkRules()
@@ -306,7 +313,7 @@ local function JunkPanel(parent,width,w)
                 local first=rule.tree.children and rule.tree.children[1]
                 if first then kind=first.type=="kind" and (kindIcons[first.value] or "kind") or first.type end
             end
-            out[#out+1]={id=r.index,name=r.name,enabled=r.on==true,artwork=r.artwork,icon=ConditionIcon(kind),brief=r.brief}
+            out[#out+1]={id=r.index,name=r.name,enabled=r.on==true,artwork=r.artwork,icon=ConditionIcon(kind),count=Count(rule and T.Effective(rule) or sample)}
         end
         return out
     end
@@ -456,11 +463,12 @@ local function JunkPanel(parent,width,w)
                 for _,item in ipairs(out) do
                     item.selected=item.id==selected;item.locked=S.reviewPrivacy==true
                     local artwork,icon=item.artwork,item.icon
-                    item.detail=item.brief or "Example rule"
                     if item.selected and not S.reviewPrivacy then
                         item.name,item.enabled,artwork=JS.Name(),JS.On()==true,JS.Artwork()
+                        item.count=Count(JS.Tree())
                         if #JS.Problems()>0 then item.detail,item.tone="Needs attention","warning" end
                     end
+                    item.detail=item.detail or item.count==1 and "1 condition" or item.count.." conditions"
                     item.paint=function(texture,size) E.Artwork(texture,artwork,size,icon) end
                 end
                 if not S.reviewPrivacy and owned and JS.IsNew() then

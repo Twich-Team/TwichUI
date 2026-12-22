@@ -1,5 +1,5 @@
--- Shared helpers for the everyday-automation workspaces (Quality*.lua), and the two that reuse the
--- collection editors (stat weights and hazard rules).
+-- Shared helpers for the everyday-automation workspaces (Quality*.lua), stat weights (a collection editor) and
+-- hazard alert rules (the shared rule editor).
 local R = TwichUI
 local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
 local U = S.Components
@@ -134,6 +134,197 @@ S.Register("statWeights", function(w)
     U.Workspace(w, { collection = U.CollectionEditors.stats, fallback = false })
 end)
 
+-- Spells that already have alerts; the selector searches the spellbook itself.
+local function SpellSuggestions()
+    local entries, seen = {}, {}
+    local function Add(id, note)
+        if id and not seen[id] then seen[id] = true; entries[#entries + 1] = { kind = "spell", id = id, note = note } end
+    end
+    for _, rule in ipairs(R.Hazard.List()) do Add(rule.spell, "On your alerts") end
+    for _, rule in ipairs(R.HazardRules and R.HazardRules.Builtin() or {}) do Add(rule.spell, "Built-in hazard") end
+    return { { title = "Hazard spells", entries = entries } }
+end
+local function Spell(id)
+    if not id then return nil end
+    local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id)
+    local function Plain(value) if not (issecretvalue and issecretvalue(value)) then return value end end
+    return info and Plain(info.name) or "Spell " .. id, info and Plain(info.iconID) or nil
+end
+local HAZARD_WHY = { duplicate = "An alert for this aura and trigger already exists.", spell = "Choose a spell for this alert.",
+    name = "Enter an alert name.", full = "The custom alert list is full.", missing = "That alert is gone.",
+    unavailable = "Your settings aren't available right now." }
+
+-- Hazard alert rules: an adapter for the shared rule editor. A rule is one aura and one event, so its single
+-- condition is edited in place and there is nothing to add, group or reorder.
 S.Register("hazardRules", function(w)
-    U.Workspace(w, { collection = U.CollectionEditors.hazard, fallback = false })
+    w.hasWorkspace = true
+    local HZ, E = R.Hazard, U.RuleEditor
+    local HEIGHT = 620
+    local samples = {
+        { id = "review-1", name = "Rain of Fire", enabled = true, spell = 19717, trigger = "applied", category = "high", throttle = 2 },
+        { id = "review-2", name = "Living Bomb", enabled = false, spell = 20475, trigger = "stacks", category = "low", throttle = 3 },
+    }
+    local session, ws
+    local function List() return S.reviewPrivacy and samples or HZ.List() end
+    local function Load(id)
+        for _, rule in ipairs(List()) do
+            if rule.id == id then
+                return { id = rule.id, name = rule.name, enabled = rule.enabled ~= false, spell = rule.spell, trigger = rule.trigger,
+                    category = rule.category, throttle = rule.throttle }
+            end
+        end
+    end
+    local function Why(code, twin)
+        if code == "duplicate" and twin then return ("This overlaps with \"%s\". Choose a different trigger."):format(twin.name) end
+        return HAZARD_WHY[code] or "This alert could not be saved (" .. tostring(code) .. ")."
+    end
+    session = E.Session(w, { noun = "alert", load = Load, writable = function() return R.Profiles.Available() end,
+        first = function() local rule = List()[1]; return rule and rule.id end,
+        store = function(id, value, base, isNew)
+            if not isNew and not E.Same(Load(id), base) then return false, "This alert changed elsewhere. Discard, then edit it again." end
+            local ok, code, twin
+            if isNew then ok, code, twin = HZ.Add(value) else ok, code, twin = HZ.Update(id, value) end
+            if not ok then return false, Why(code, twin) end
+            return true, isNew and code or id
+        end })
+    local function Draft() return session:Value() end
+    local function Get(field) return function() local rule = Draft(); return rule and rule[field] end end
+    local function Set(field) return function(value) return session:Edit(function(rule) rule[field] = value end) end end
+    local function Can() return session:Editable() end
+    local function Saved(ok, code) return session:Say(ok, not ok and Why(code) or nil) end
+    local function PaintSpell(id) return function(texture, size)
+        local _, icon = Spell(id)
+        E.Texture(texture, icon, size)
+    end end
+    local function Event(rule) return HZ.TRIGGER[rule.trigger] and HZ.TRIGGER[rule.trigger][2] or tostring(rule.trigger) end
+    local function Choices(list)
+        local out = {}
+        for _, entry in ipairs(list) do out[#out + 1] = { value = entry[1], label = entry[2] } end
+        return out
+    end
+    local function Duplicate()
+        local id = session:Id()
+        session:Navigate(function()
+            local ok, copy = HZ.DuplicateRule(id)
+            if ok then session:Open(copy) end
+            Saved(ok, copy)
+        end)
+    end
+    local function Remove()
+        local id = session:Id()
+        U.Confirm(w, "Remove this custom alert?", function()
+            if session:Id() ~= id then return end
+            session:Close(); Saved(HZ.Remove(id), "missing")
+        end, { title = "Remove alert", accept = "Remove" })
+    end
+    local function Menu()
+        local can = Can() and session:Id() ~= nil
+        return { { label = "Duplicate", disabled = not can, action = Duplicate },
+            { label = "Remove alert", destructive = true, disabled = not can, action = Remove } }
+    end
+    local function Items()
+        local out = {}
+        local function Put(rule, id, mine, fixed)
+            out[#out + 1] = { id = id, name = rule.name, enabled = rule.enabled ~= false, selected = mine, fixed = fixed,
+                locked = fixed or S.reviewPrivacy == true, detail = fixed and "Unsaved draft" or Event(rule),
+                tone = fixed and "accentText" or nil, paint = PaintSpell(rule.spell) }
+        end
+        for _, saved in ipairs(List()) do
+            local mine = saved.id == session:Id()
+            Put(mine and Draft() or saved, saved.id, mine)
+        end
+        if Draft() and session.draft:IsNew() then Put(Draft(), "draft", true, true) end
+        return out
+    end
+
+    ws = E.Workspace(w, w.width, HEIGHT, w, { noun = "alert", empty = "Choose an alert, or create one to begin.",
+        present = function() return Draft() ~= nil end,
+        shelf = { title = "Your aura alerts", noun = "alert", items = Items, empty = "No custom aura alerts yet.",
+            create = { label = "+ New alert", click = function()
+                if S.reviewPrivacy then return end
+                session:Navigate(function()
+                    session:OpenNew({ name = "New alert", enabled = true, trigger = "applied", category = "low", throttle = HZ.THROTTLE_DEFAULT })
+                    ws:ReviewTab("conditions"); ws.conditions:Review("edit")
+                end)
+            end },
+            select = function(id) session:Choose(id) end,
+            toggle = function(id, on)
+                if id == session:Id() then Set("enabled")(on) elseif not S.reviewPrivacy then Saved(HZ.SetRuleEnabled(id, on)) end
+            end,
+            menu = Menu,
+            prepareMenu = function(id, open)
+                if id == session:Id() then open() else session:Navigate(function() session:Open(id); w:Refresh(); open() end) end
+            end },
+        header = { noun = "alert", maxLetters = HZ.MAX_NAME, name = Get("name"), detail = function() return Event(Draft()) end,
+            paint = function(texture, size) PaintSpell(Draft().spell)(texture, size) end,
+            rename = function(text)
+                return session:Edit(function(rule)
+                    text = text:gsub("^%s+", ""):gsub("%s+$", "")
+                    if text == "" or #text > HZ.MAX_NAME or text:find("[%c|]") then return false, HAZARD_WHY.name end
+                    rule.name = text
+                end)
+            end,
+            enabled = Get("enabled"), toggle = Set("enabled"), canEdit = Can, menu = Menu },
+        conditions = {
+            words = { root = "When this happens to me", empty = "Choose an alert to edit it." },
+            view = function()
+                local rule = Draft()
+                if not rule then return nil end
+                return E.View({ conditions = { { type = "aura" } } }, tostring(rule.id or "new"),
+                    { children = function(node) return node.conditions end, match = function() return "all" end })
+            end,
+            history = function() return session.draft:History() end,
+            step = function(redo) return session:Step(redo) end, status = function(words) session:Note(words) end,
+            title = function() return (Spell(Draft().spell)) or "Choose a spell" end,
+            sentence = function() return Event(Draft()) end,
+            art = function(texture, _, size) PaintSpell(Draft().spell)(texture, size) end,
+            help = function() local trigger = HZ.TRIGGER[Draft().trigger]; return trigger and trigger[4] end,
+            fields = function()
+                return {
+                    { kind = "entity", entity = "spell", label = "Aura", value = Draft().spell, suggestions = SpellSuggestions, set = function(id)
+                        return session:Edit(function(rule)
+                            -- A name nobody typed follows the spell.
+                            if rule.name == "New alert" or rule.spell and rule.name == Spell(rule.spell) then
+                                rule.name = Spell(id):gsub("[%c|]", ""):sub(1, HZ.MAX_NAME)
+                            end
+                            rule.spell = id
+                        end)
+                    end },
+                    { kind = "choice", label = "Event", choices = Choices(HZ.TRIGGERS), value = Draft().trigger, set = Set("trigger") },
+                }
+            end,
+        },
+        panels = { { key = "alert", label = "Alert sound", build = function(host, pw, ph)
+            local form = E.Form(host, pw, ph)
+            form:Heading("How it sounds")
+            form:Choice("Category", Choices(HZ.CATEGORIES), Get("category"), Set("category"), { enabled = Can })
+            form:Note(function() local category = HZ.CATEGORY[Draft().category]; return category and category[3] or "" end)
+            form:Stepper("Seconds between sounds", HZ.THROTTLE[1], HZ.THROTTLE[2], 1, Get("throttle"), Set("throttle"), { enabled = Can })
+            local row = C.Frame(w.ctx, "Frame", form.content); row:SetSize(form.body, 32)
+            local test = U.Button(row, "Test sound", 0, 0, 120, function()
+                if R.HazardAlerts and Draft() then
+                    local ok = R.HazardAlerts.TestSound(Draft().category)
+                    if not ok then session:Note("That sound could not be played. Check the category's sound under Hazard alerts.") end
+                end
+            end, "secondary", 32)
+            E.Fit(test, 120)
+            form:Block(row, 32)
+            return form
+        end } },
+        history = function() return session.draft:History() end,
+        save = function() session:Save() end, discard = function() session:Discard() end, canSave = Can,
+        status = function()
+            local rule = Draft()
+            return session:Status(rule and not rule.spell and HAZARD_WHY.spell or nil)
+        end,
+    })
+    U.Place(ws, w, 0, 0)
+    session.commit = function() ws:Commit() end
+    w.review.openPicker = function()
+        ws:ReviewTab("conditions")
+        return ws.conditions:Review("edit") and ws.conditions:OpenPicker()
+    end
+    local function Refresh() session:Sync(); ws:Refresh() end
+    U.OnRefresh(w, Refresh)
+    w:SetHeight(HEIGHT); Refresh()
 end)

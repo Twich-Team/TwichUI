@@ -690,6 +690,14 @@ function E.Conditions(parent, width, height, a)
         else mode="tree";frame:Refresh() end
         return true
     end
+    -- Opens the item or spell selector of the condition being edited.
+    function frame:OpenPicker()
+        for i=1,cursor do
+            local kind=drawn[i]
+            if kind and kind:find("^entity:") then return widgets[i][kind]:Open() end
+        end
+        return false
+    end
     function frame:ClearDrag() drag:Cancel();return true end
     function frame:DragDetails()
         local d,ids=drag:Details(),{}

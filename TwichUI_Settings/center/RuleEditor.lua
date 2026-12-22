@@ -507,7 +507,8 @@ end
 ---------------------------------------------------------------------------
 -- a.title, a.noun, a.items() -> {{id,name,enabled,detail,tone,paint(texture,size),selected,locked,fixed}}, a.select(id,item),
 -- a.toggle(id,on), a.menu(id) (choices), a.prepareMenu(id,open), a.move(id,position), a.canMove(),
--- a.create = {label,click} or {label,choices} (choices: {label,action}), a.empty(filtered), a.totals(items), a.footer = {label,click}.
+-- a.create = {label,click} or {label,choices} (choices: {label,action}), a.empty (words), a.filter=false,
+-- a.icons=false (rules without a picture), a.footer = {label,click}.
 function E.Shelf(parent,width,height,a)
     local w=E.Owner(parent)
     local ctx=E.Context(parent)
@@ -569,7 +570,8 @@ function E.Shelf(parent,width,height,a)
         end,
     })
     local left=ordered and 20 or 0
-    local textW=listW-left-47-E.SWITCH_W-16
+    local textX=left+(a.icons==false and 9 or 47)
+    local textW=listW-textX-E.SWITCH_W-16
     local function Row(index)
         local row=C.Navigation(ctx,content,"",listW,nil,{height=ROW})
         row.text:Hide()
@@ -584,8 +586,8 @@ function E.Shelf(parent,width,height,a)
             end})
         end
         row.art=row:CreateTexture(nil,"ARTWORK");row.art:SetPoint("CENTER",row,"LEFT",left+23,0)
-        row.title=U.Text(row,"","body",left+47,6,textW);row.title:SetMaxLines(2)
-        row.state=U.Text(row,"","supporting",left+47,37,textW);row.state:SetMaxLines(1);row.state:SetWordWrap(false)
+        row.title=U.Text(row,"","body",textX,6,textW);row.title:SetMaxLines(2)
+        row.state=U.Text(row,"","supporting",textX,37,textW);row.state:SetMaxLines(1);row.state:SetWordWrap(false)
         row.toggle=U.Place(E.Switch(row,ctx,function(value)
             if row.item and not row.item.locked then a.toggle(row.item.id,value) end
         end,{on="Enabled",off="Disabled",text="Switches this "..noun.." on or off."}),row,listW-E.SWITCH_W-8,17,E.SWITCH_W,E.SWITCH_H)
@@ -613,7 +615,8 @@ function E.Shelf(parent,width,height,a)
         for i,item in ipairs(shown) do
             local row=rows[i] or Row(i)
             row.item=item;row.title:SetText(E.Safe(item.name))
-            item.paint(row.art,32);row.art:SetAlpha(item.enabled and 1 or .7)
+            row.art:SetShown(item.paint~=nil)
+            if item.paint then item.paint(row.art,32);row.art:SetAlpha(item.enabled and 1 or .7) end
             row.state:SetText(E.Safe(item.detail));row.state:SetTextColor(ctx:Color(item.tone or "supportText"))
             row.toggle:SetValue(item.enabled==true);row.toggle:SetEnabled(not item.locked)
             if row.grip then row.grip:SetEnabled(movable);row.grip:SetAlpha(movable and 1 or .35) end
@@ -808,7 +811,7 @@ end
 -- The composed workspace: library, header, tabs, conditions, actions, draft footer
 ---------------------------------------------------------------------------
 -- a.noun, a.shelfWidth, a.shelf (E.Shelf adapter), a.header (E.Header adapter), a.present() (a rule is open),
--- a.conditions (E.Conditions adapter), a.panels = {{key,label,build(parent,width,height) -> frame with Refresh}},
+-- a.conditions (E.Conditions adapter, or nil when the feature has no conditions), a.panels = {{key,label,build(parent,width,height) -> frame with Refresh}},
 -- a.example = {label, tip, verdict() -> state, words}, a.history() -> dirty, undo, redo; a.save(), a.discard(),
 -- a.canSave(), a.status() -> words, role; a.empty.
 function E.Workspace(parent,width,height,w,a)
@@ -823,8 +826,11 @@ function E.Workspace(parent,width,height,w,a)
     local empty=U.Text(f,a.empty or "Choose a rule, or create one to begin.","body",x+4,12,edW-8)
     f.header=U.Place(E.Header(editor,edW,a.header),editor,0,0)
     local tabs,order,panels={},{},{}
-    local mode="conditions"
-    local bodyTop,bodyH=103,height-103-44
+    -- One page needs no tabs. A feature without conditions brings only its own panel.
+    local paged=(a.conditions and 1 or 0)+#(a.panels or {})>1
+    local mode=a.conditions and "conditions" or a.panels[1].key
+    local bodyTop=paged and 103 or E.HEADER_HEIGHT+8
+    local bodyH=height-bodyTop-44
     local function Tab(key) f.header:Commit();mode=key;f:Refresh();if S.ReflowText then S.ReflowText() end end
     local at=0
     local function AddTab(key,label)
@@ -832,9 +838,9 @@ function E.Workspace(parent,width,height,w,a)
         at=at+E.Fit(button,104)+6
         tabs[key]=button;order[#order+1]=key
     end
-    AddTab("conditions","Conditions")
+    if a.conditions then AddTab("conditions","Conditions") end
     for _,panel in ipairs(a.panels or {}) do AddTab(panel.key,panel.label) end
-    U.Place(C.Divider(ctx,editor),editor,0,98,edW,1)
+    U.Place(C.Divider(ctx,editor),editor,0,paged and 98 or E.HEADER_HEIGHT,edW,1)
     local host=U.Place(C.Frame(ctx,"Frame",editor),editor,0,bodyTop,edW,bodyH)
     local example=a.example and U.Place(C.Frame(ctx,"Frame",host),host,0,0,edW,30)
     local offset=example and 38 or 0
@@ -846,7 +852,7 @@ function E.Workspace(parent,width,height,w,a)
         C.Tooltip(ctx,example,{title=a.example.label,text=a.example.tip,
             secondary="An example evaluation. It ignores whether the rule is enabled."})
     end
-    f.conditions=U.Place(E.Conditions(host,edW,bodyH-offset,a.conditions),host,0,offset)
+    if a.conditions then f.conditions=U.Place(E.Conditions(host,edW,bodyH-offset,a.conditions),host,0,offset) end
     for _,panel in ipairs(a.panels or {}) do
         panels[panel.key]=U.Place(panel.build(host,edW,bodyH),host,0,0,edW,bodyH)
     end
@@ -873,11 +879,11 @@ function E.Workspace(parent,width,height,w,a)
         local at=0
         for _,key in ipairs(order) do
             tabs[key]:SetSelected(mode==key)
-            local shown=not a.tabShown or a.tabShown(key)==true
+            local shown=paged and (not a.tabShown or a.tabShown(key)==true)
             tabs[key]:SetShown(shown)
             if shown then U.Place(tabs[key],editor,at,E.HEADER_HEIGHT);at=at+tabs[key]:GetWidth()+6 end
         end
-        self.conditions:SetShown(mode=="conditions")
+        if self.conditions then self.conditions:SetShown(mode=="conditions") end
         if example then
             example:SetShown(mode=="conditions")
             local state,words=a.example.verdict()

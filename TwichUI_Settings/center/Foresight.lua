@@ -468,6 +468,7 @@ S.Register("reminders",function(w)
     end
     w.review.conditions=function() Tab("conditions");return conditions:Review("tree") end
     w.review.library=function() Tab("conditions");return conditions:Review("library") end
+    w.review.ruleLibrary=w.review.library
     w.review.drag=function() Tab("conditions");return conditions:Review("drag") end
     w.review.edit=function() Tab("conditions");return conditions:Review("edit") end
     w.review.templates=function() Tab("new");return true end

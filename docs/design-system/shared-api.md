@@ -80,3 +80,37 @@ Offline package hashes/format, original normal art, state precedence/reuse, floa
 `SettingsCenter.Components.CombatWorkspace(w,spec)` builds a persistent preview and independently scrolling configuration sections. `spec.tabs` contains `key`, `label`, explicit `groups` and optional custom `build(parent,width,w)` (returns a height or updates its own height). A group supplies a short title, optional contextual description and stable descriptor IDs. `spec.pages` may include existing child route IDs. `w:FocusSetting(id)` opens the correct section, reveals and highlights its actual field; `w:SelectCombatTab(key)` selects a local destination. `spec.preview(parent,width,height,w)` owns a private renderer and sample inputs, independent of live observations. Prefer existing renderer APIs and semantic status icons. Preview callbacks and subscriptions are scoped to the visible workspace and real on-screen previews are separate explicit actions. This contract is a starting point for future presentational workspaces; it does not introduce new gameplay controllers or ownership mechanisms.
 
 `U.PreviewToolbar(parent,x,y,width,spec)` uses the canonical play/pause/replay editor glyphs, compact state controls and overflow menu. Each consumer supplies local preview callbacks, a playback state getter, and optional background/sizing/placement controls with enabled predicates. The toolbar does not allocate its own playback timer. The generic `U.ConfigurationWorkspace` alias provides the same persistent tabbed configuration surface for future noncombat modules. Shared settings fields present contextual reset actions using the original confirmation callback and safely editable inactive configuration only when the workspace supplies a permitted predicate.
+
+### Shared rule editor
+
+There is one rule editing interface. It is the Foresight implementation, promoted into two production files that Foresight itself uses. A feature that edits rules supplies an adapter; it does not draw its own rule list, header, condition tree or drag feedback. The files never read or write a feature's saved data.
+
+- `TwichUI_Settings/center/RuleEditor.lua` publishes `S.Components.RuleEditor` (`E` below).
+- `TwichUI_Settings/center/RuleConditions.lua` adds `E.Conditions`. Both load after `CombatWorkspace.lua` and before every consumer.
+
+| Part | Use |
+| --- | --- |
+| `E.Shelf(parent, width, height, adapter)` | Rule library: create control or template menu, search, enabled filter, icon, name, switch, right-click menu, and priority drag when `move` is supplied. |
+| `E.Header(parent, width, adapter)` | Selected rule: icon (opens the artwork selector when `openArtwork` is supplied), click-to-rename name, detail line, switch and actions menu. Call `Commit()` before saving or leaving and `Cancel()` before discarding. |
+| `E.Conditions(parent, width, height, adapter)` | Condition tree: groups, ALL/ANY, library, field editor, drag and menu ordering, duplicate, remove, undo, redo, summary and example marks. |
+| `E.Form(parent, width, height)` | Action settings: `Heading`, `Note`, `Choice`, `Switch`, `Stepper`, `Input`, `Block`. |
+| `E.Workspace(parent, width, height, w, adapter)` | Shelf, header, tabs, conditions, action panels, example line and Save/Discard footer composed together. `conditions` is optional. |
+| `E.Session(w, adapter)` | The open rule: draft, choosing another rule, save, discard, stale checks, profile changes and `w:RequestLeave`. |
+| `E.Draft()`, `E.View()`, `E.TreeOps()` | Draft with undo and redo; a normalized view of an all/any tree; limited, whole-or-refused edits of a plain nested tree. |
+| `E.Switch`, `E.Verdict`, `E.Artwork`, `E.OpenArtwork`, `E.ItemPicker`, `E.Drag` | The canonical 48 by 24 switch, the check, cross or unknown mark, rule artwork and its selector, the item selector, and the drag ghost and insertion line. |
+
+The adapter fields are listed above each constructor. These rules apply to every consumer:
+
+- An operation the feature's model has no meaning for is left out of the adapter, and its control is not drawn. Do not add order, groups or an icon that the saved data cannot hold.
+- The switch says whether a rule is enabled. It carries no On or Off text; its tooltip explains it. Example marks (`verdict`) only describe sample data and never the enabled state.
+- Validation, limits, identities and storage stay in the feature's model. `store` or `save` returns false and a sentence, which the footer shows.
+- Under `S.reviewPrivacy` an adapter returns isolated samples, and nothing is saved.
+
+| Consumer | Adapter | Model specifics |
+| --- | --- | --- |
+| Foresight | `ForesightConditions.lua`, `Foresight.lua` | Own tabs, inspector and sharing around the shared shelf, header and conditions. Reminder draft controller; example marks come from the inspector's simulation. |
+| Loot roll rules | `EconomyRules.lua` | Priority order, nested groups, artwork. Edits are a draft saved by `LR.SaveRule`, which refuses a stale or invalid rule. |
+| Junk marking | `EconomyRules.lua` | `R.JunkSession` draft, nested groups, artwork. Rules are independent alternatives, so there is no priority. |
+| Magic Inventory rules | `EconomyMagic.lua` | Priority order and artwork. One filter of each kind, all required, plus two item lists that override them: no groups or condition order. Guild arrangement rules can only be switched here. |
+| Hazard alert rules | `QualityRules.lua` | One aura and one event for each rule; no priority, groups or artwork. The spell's icon is shown. |
+| Chat filters | `QualityChat.lua` | Shelf, header and footer only, with a form. A filter is text and has no conditions or icon. |
