@@ -1,7 +1,9 @@
--- Integrated workspace using the native Reminders draft controller.
+-- Integrated workspace using the native Reminders draft controller. Its library, header and condition editor are the
+-- shared rule editor (RuleEditor.lua, RuleConditions.lua) that every rule feature uses.
 local R=TwichUI
 local S,K,C=R.SettingsCenter,R.SettingsKit,R.DesignComponents
 local U,RM=S.Components,R.Reminders
+local E=U.RuleEditor
 local function Safe(value) return tostring(value or ""):gsub("[%c]"," "):gsub("|","||") end
 local function Thumb(parent,x,y,size)
     local art=parent:CreateTexture(nil,"ARTWORK")
@@ -16,7 +18,7 @@ local function Available() return RM.Writable() and R.Profiles.Available() end
 S.Register("reminders",function(w)
     w.hasWorkspace=true
     local width,height=w.width,w.height or 754
-    local shelfW,inspectW=232,296
+    local shelfW,inspectW=256,296
     local edW=width-shelfW-inspectW-30
     local bodyH=height-83
     local selected,handle,fixtures,lastId,generation,notice,pending,priorMode
@@ -25,6 +27,7 @@ S.Register("reminders",function(w)
     local templateHandle,templateKey,ammoRoundTrip
     local refreshing,saving=false,false
     local env,views={},{}
+    local shelf,header
     local function Current()
         if handle then return RM.RuleEditView(handle) end
         if not S.reviewPrivacy and selected then return RM.Get(selected) end
@@ -67,47 +70,22 @@ S.Register("reminders",function(w)
     U.Icon(w,"reminders",5,11,47)
     U.Text(w,"Foresight","title",63,7,330)
     U.Text(w,"Custom reminders & alerts","body",64,42,470)
-    local countLabel=U.Text(w,"","supporting",width-310,29,150);countLabel:SetJustifyH("RIGHT")
+    local countLabel=U.Text(w,"","supporting",width-320,29,150);countLabel:SetJustifyH("RIGHT")
     local shareButton,master
     local function Line(parent,x,y,ww,hh) return U.Place(C.Divider(w.ctx,parent),parent,x,y,ww,hh) end
     Line(w,0,70,width,1)
-    local shelf=U.Place(C.Frame(w.ctx,"Frame",w),w,0,78,shelfW,bodyH)
     local editor=U.Place(C.Frame(w.ctx,"Frame",w),w,shelfW+15,78,edW,bodyH)
     local inspector=U.Place(C.Frame(w.ctx,"Frame",w),w,width-inspectW,78,inspectW,bodyH)
     Line(w,shelfW+5,70,1,bodyH+8)
     local inspectorRule=Line(w,width-inspectW-8,70,1,bodyH+8)
-    U.Text(shelf,"My reminders","heading",4,7,shelfW-44)
-    local shelfCount=U.Text(shelf,"","supporting",shelfW-40,13,32);shelfCount:SetJustifyH("RIGHT")
-    local query=""
-    local shelfQuery=U.Place(C.Input(w.ctx,shelf,shelfW-12,"",function(text,_,user)
-        if user then query=text:lower();w:Refresh() end
-    end),shelf,4,81)
-    local placeholder=C.Text(w.ctx,shelfQuery,"supporting","Search reminders","supportText")
-    placeholder:SetPoint("LEFT",12,0)
-    shelfQuery:HookScript("OnTextChanged",function(self) placeholder:SetShown(self:GetText()=="") end)
-    local filter="all"
-    U.Place(C.Dropdown(w.ctx,shelf,shelfW-12,{{value="all",label="All reminders"},{value="on",label="Enabled"},{value="off",label="Disabled"}},filter,function(value)
-        filter=value;w:Refresh()
-    end),shelf,4,120)
-    local shelfScroll,shelfContent=C.Scroll(w.ctx,shelf)
-    U.Place(shelfScroll,shelf,0,165,shelfW-20,bodyH-238)
-    local rows={}
-    local empty=U.Text(shelfContent,"No reminders yet. Choose New reminder to begin.","body",9,15,shelfW-38)
-    local totals=U.Text(shelf,"","supporting",4,bodyH-63,shelfW-12)
-    Line(shelf,2,bodyH-76,shelfW-14,1)
-    local ammo=U.Button(shelf,"Manage ammunition",4,bodyH-40,shelfW-12,function() S.Open("ammoCustom") end,"secondary",34)
-    local selectedIcon=Thumb(editor,0,5,38)
-    local selectedTitle=U.Text(editor,"Choose a reminder","heading",48,0,edW-98);selectedTitle:SetMaxLines(2)
-    local selectedScope=U.Text(editor,"","supporting",48,42,edW-96)
-    local actionMenu
-    local actions=U.Button(editor,"…",edW-40,4,36,function() actionMenu:OpenMenu() end,"secondary",32)
     local tabs={}
     local pageBody=U.Place(C.Frame(w.ctx,"Frame",editor),editor,0,103,edW,bodyH-103)
     local function Tab(name) mode=name;pending=nil;w:Refresh() end
-    tabs.conditions=U.Button(editor,"Conditions",0,59,116,function() Tab("conditions") end,"nav",35)
-    tabs.appearance=U.Button(editor,"Appearance",122,59,118,function() Tab("appearance") end,"nav",35)
+    tabs.conditions=U.Button(editor,"Conditions",0,E.HEADER_HEIGHT,116,function() Tab("conditions") end,"nav",35)
+    tabs.appearance=U.Button(editor,"Appearance",122,E.HEADER_HEIGHT,118,function() Tab("appearance") end,"nav",35)
     Line(editor,0,98,edW,1)
     local conditions=U.ForesightConditions.Build(pageBody,edW,bodyH-103,env)
+    env.paintVerdicts=function() conditions:PaintVerdicts() end
     local appearance=U.ForesightAppearance.Build(pageBody,edW,bodyH-103,env)
     local preview=U.ForesightAppearance.Inspector(inspector,inspectW,bodyH,env)
     local previewEmpty=U.Text(inspector,"Select a reminder to preview its appearance and conditions.","body",8,12,inspectW-16)
@@ -123,7 +101,7 @@ S.Register("reminders",function(w)
     function w:SetRoute(key)
         local nextAmmo=key=="ammoCustom"
         if nextAmmo~=ammoOpen then
-            if nextAmmo then appearance:CommitFocused() end
+            if nextAmmo then header:Commit();appearance:CommitFocused() end
             ammoOpen=nextAmmo
         end
     end
@@ -139,7 +117,7 @@ S.Register("reminders",function(w)
     local status=U.Text(footer,"","supporting",math.floor(fw*.37),fy+9,fw-math.floor(fw*.37)-242)
     status:SetJustifyH("RIGHT");status:SetMaxLines(1)
     local function Save()
-        appearance:CommitFocused()
+        header:Commit();appearance:CommitFocused()
         if not handle or Fixture() or not Writable() then return false end
         local view=Current()
         if not view or not view.valid then Say("Complete the reminder before saving.");return false end
@@ -153,6 +131,7 @@ S.Register("reminders",function(w)
         notice="Reminder saved";w:Refresh();return true
     end
     local function Discard()
+        header:Cancel()
         local id=selected or lastId
         local keep=mode=="appearance" and "appearance" or "conditions"
         Release()
@@ -175,7 +154,7 @@ S.Register("reminders",function(w)
     U.Button(resolution,"Keep editing",334,133,126,function() pending=nil;mode=priorMode or "conditions";ammoOpen=priorAmmo;w:Refresh() end,"secondary",34)
     views.confirm=resolution
     local function Request(action)
-        appearance:CommitFocused()
+        header:Commit();appearance:CommitFocused()
         local dirty=History()
         if dirty and not Fixture() then
             pending=action;if mode~="confirm" then priorMode=mode;priorAmmo=ammoOpen end;ammoOpen=false;mode="confirm";w:Refresh();return false
@@ -223,7 +202,6 @@ S.Register("reminders",function(w)
         if ammoOpen then S.Open("reminders") end
         Navigate(function() mode="new";w:Refresh() end)
     end
-    local create=U.Button(shelf,"+ New reminder",4,42,shelfW-12,NewChooser,"primary",34)
     local chooser=U.Place(C.Frame(w.ctx,"Frame",editor),editor,0,0,edW,bodyH)
     views.new=chooser
     U.Text(chooser,"New reminder","title",0,0,edW-100)
@@ -313,10 +291,10 @@ S.Register("reminders",function(w)
         else Offer() end
     end,"primary",34)
     U.Button(share,"Cancel",162,427,100,function() Tab("conditions") end,"secondary",34)
-    shareButton=U.Button(w,"Share",width-150,16,92,OpenShare,"secondary",34)
-    master=U.Place(C.Check(w.ctx,w,"",R:Enabled("reminders"),function(value)
+    shareButton=U.Button(w,"Share",width-160,16,92,OpenShare,"secondary",34)
+    master=U.Place(E.Switch(w,w.ctx,function(value)
         if CanMutate() then R:SetEnabled("reminders",value) end
-    end,true,{compact=true,width=38,height=23,externalState=true}),w,width-44,23)
+    end,{on="Foresight is on",off="Foresight is off",text="Shows your enabled reminders while you play."}),w,width-54,20,E.SWITCH_W,E.SWITCH_H)
     w.focus.reminders=master
     local function RuleMenu()
         return {
@@ -326,62 +304,50 @@ S.Register("reminders",function(w)
             {label="Delete reminder",disabled=not selected or not CanMutate(),action=Remove},
         }
     end
-    actionMenu=C.ContextMenu(w.ctx,actions,228,RuleMenu)
-    local function MakeRow(index)
-        local row=C.Navigation(w.ctx,shelfContent,"",shelfW-20,nil,{height=58})
-        row.text:Hide()
-        row.art=Thumb(row,7,12,32)
-        row.title=U.Text(row,"","body",47,6,shelfW-107);row.title:SetMaxLines(2)
-        row.state=U.Text(row,"","supporting",47,37,shelfW-105);row.state:SetMaxLines(1)
-        row.toggle=U.Place(C.Check(w.ctx,row,"",false,function(value)
-            if row.item then SetEnabled(row.item.id,value) end
-        end,true,{compact=true,width=34,height=20,externalState=true}),row,shelfW-61,19)
-        row.menu=C.ContextMenu(w.ctx,row,228,RuleMenu)
-        row:RegisterForClicks("LeftButtonUp","RightButtonUp")
-        row:SetScript("OnClick",function(_,button)
-            local v=row.item;if not v then return end
-            if Fixture() then
-                if v.fixtureTemplate then Start(nil,v.fixtureTemplate);selected=v.id;w:Refresh() end
-                return
-            end
-            if button=="RightButton" then
-                if ammoOpen then S.Open("reminders") end
-                if selected==v.id then row.menu:OpenMenu()
-                else Navigate(function() Start(v.id);w:Refresh();row.menu:OpenMenu() end) end
-            else Select(v.id) end
-        end)
-        rows[index]=row;return row
-    end
-    local function UpdateShelf()
-        local list=Rules()
-        local enabled,n=0,0
-        local current=Current()
-        for _,saved in ipairs(list) do
-            local v=saved.id==selected and current or saved
-            if v.enabled then enabled=enabled+1 end
-            if (query=="" or tostring(v.name):lower():find(query,1,true)) and (filter=="all" or (filter=="on")==v.enabled) then
-                n=n+1;local row=rows[n] or MakeRow(n)
-                row.item=saved;row.title:SetText(Safe(v.name));Paint(row.art,v,32)
-                row.state:SetText(v.enabled and "Enabled" or "Disabled")
-                row.state:SetTextColor(w.ctx:Color(v.enabled and "success" or "supportText"))
-                row.toggle:SetValue(v.enabled==true);row.toggle:SetEnabled(CanMutate())
-                row:SetSelected(saved.id==selected);U.Place(row,shelfContent,0,(n-1)*62,shelfW-20,58);row:Show()
-            end
+    local function PaintRule(view) return function(texture,size) Paint(texture,view,size) end end
+    local function Items()
+        local out,current={},Current()
+        for _,saved in ipairs(Rules()) do
+            local mine=saved.id==selected
+            local v=mine and current or saved
+            local n=v.counts and v.counts.conditions or #(v.leaves or {})
+            out[#out+1]={id=saved.id,name=v.name,enabled=v.enabled==true,selected=mine,locked=not CanMutate(),
+                detail=v.valid==false and "Needs attention" or n==1 and "1 condition" or n.." conditions",
+                tone=v.valid==false and "warning" or nil,paint=PaintRule(v),template=saved.fixtureTemplate}
         end
-        if current and selected==nil and (query=="" or current.name:lower():find(query,1,true)) then
-            n=n+1;local row=rows[n] or MakeRow(n)
-            row.item=nil;row.title:SetText(Safe(current.name));Paint(row.art,current,32)
-            row.state:SetText("Unsaved draft");row.state:SetTextColor(w.ctx:Color("accentText"))
-            row.toggle:SetValue(false);row.toggle:SetEnabled(false);row:SetSelected(true)
-            U.Place(row,shelfContent,0,(n-1)*62,shelfW-20,58);row:Show()
+        if current and selected==nil then
+            out[#out+1]={id="draft",name=current.name,enabled=current.enabled==true,selected=true,locked=true,fixed=true,
+                detail="Unsaved draft",tone="accentText",paint=PaintRule(current)}
         end
-        for i=n+1,#rows do rows[i]:Hide() end
-        empty:SetText(#list==0 and "No reminders yet. Choose New reminder to begin." or "No reminders match your search.")
-        empty:SetShown(n==0);shelfContent:SetHeight(math.max(60,n*62));shelfScroll:RequestLayout()
-        shelfCount:SetText(tostring(#list));totals:SetText(("%d enabled · %d disabled"):format(enabled,#list-enabled))
-        countLabel:SetText(("%d of %d enabled"):format(enabled,#list))
-        return #list
+        return out
     end
+    shelf=U.Place(E.Shelf(w,shelfW,bodyH,{title="My reminders",noun="reminder",items=Items,toggle=SetEnabled,
+        select=function(id,item)
+            if not Fixture() then Select(id)
+            elseif item.template then Start(nil,item.template);selected=id;w:Refresh() end
+        end,
+        menu=function() return RuleMenu() end,
+        prepareMenu=function(id,open)
+            if Fixture() then return end
+            if ammoOpen then S.Open("reminders") end
+            if selected==id then open() else Navigate(function() Start(id);w:Refresh();open() end) end
+        end,
+        create={label="+ New reminder",click=NewChooser},
+        empty="No reminders yet. Choose New reminder to begin.",
+        footer={label="Manage ammunition",click=function() S.Open("ammoCustom") end}}),w,0,78)
+    header=U.Place(E.Header(editor,edW,{noun="reminder",maxLetters=RM.NAME_MAX,
+        name=function() local v=Current();return v and v.name end,
+        detail=function()
+            local v=Current()
+            if Fixture() and v.scope.who=="characters" then return "Only sample character" end
+            return R.ReminderEval.ScopeSentence(v,RM.CharacterKey()) or ""
+        end,
+        paint=function(texture,size) Paint(texture,Current(),size) end,
+        openArtwork=function() appearance:OpenArtwork(w) end,
+        rename=function(text) return Change(RM.SetName,text) end,
+        enabled=function() return Current().enabled==true end,
+        toggle=function(value) Change(RM.SetEnabled,value) end,
+        canEdit=Writable,menu=RuleMenu}),editor,0,0)
     local function TransferStatus()
         local stages={}
         for _,o in ipairs(recentTransfers) do
@@ -436,13 +402,9 @@ S.Register("reminders",function(w)
         local v=Current()
         local dirty=History()
         local conflict=handle and not Fixture() and RM.RuleEditConflict(handle)
-        UpdateShelf()
-        Paint(selectedIcon,v,38);selectedTitle:SetText(v and Safe(v.name) or "Choose a reminder")
-        local scope=v and R.ReminderEval.ScopeSentence(v,RM.CharacterKey()) or ""
-        if Fixture() and v and v.scope.who=="characters" then scope="Only sample character" end
-        selectedScope:SetText(Safe(scope)..(v and (v.enabled and " · Enabled" or " · Disabled") or ""))
-        selectedIcon:SetShown(mode~="new");selectedTitle:SetShown(mode~="new");selectedScope:SetShown(mode~="new")
-        actions:SetShown(mode~="new");actions:SetEnabled(v~=nil)
+        local saved,enabledCount=shelf:Refresh()
+        countLabel:SetText(("%d of %d enabled"):format(enabledCount,saved))
+        header:SetShown(mode~="new");header:Refresh()
         tabs.conditions:SetShown(mode~="new");tabs.appearance:SetShown(mode~="new")
         tabs.appearance:SetEnabled(v~=nil)
         tabs.conditions:SetSelected(mode~="appearance");tabs.appearance:SetSelected(mode=="appearance")
@@ -467,9 +429,9 @@ S.Register("reminders",function(w)
         previewEmpty:SetText(mode=="new" and "Choose a template to see its preview." or "Select a reminder to preview its appearance and conditions.")
         if not ammoOpen and previewView then preview:Refresh() end
         master:SetValue(Fixture() or R:Enabled("reminders"));master:SetEnabled(CanMutate())
-        create:SetEnabled(Fixture() or Available())
-        ammo:SetEnabled(K.pages.ammoCustom~=nil)
-        ammo:SetSelected(ammoOpen)
+        shelf.create:SetEnabled(Fixture() or Available())
+        shelf.footerButton:SetEnabled(K.pages.ammoCustom~=nil)
+        shelf.footerButton:SetSelected(ammoOpen)
         shareButton:SetShown(not ammoOpen)
         shareButton:SetEnabled(v~=nil and (Fixture() or (selected~=nil and R:Enabled("setupSharing"))))
         profileLabel:SetText("Profile: "..(S.reviewPrivacy and "Active profile" or Safe(R.Profiles.Current() or "Unavailable")))

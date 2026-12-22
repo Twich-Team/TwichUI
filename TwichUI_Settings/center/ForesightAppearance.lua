@@ -176,7 +176,7 @@ function A.Build(parent, width, height, env)
         return Row(key,label,getter,control)
     end
     local function Check(key,label,getter,change)
-        local control = C.Check(ctx,frame,"",false,change,true,{compact=true,externalState=true,width=42})
+        local control = U.RuleEditor.Switch(frame,ctx,change)
         local row = Row(key,label,getter,control)
         control:ClearAllPoints();control:SetPoint("RIGHT",row,"RIGHT",0,0)
         return row
@@ -218,13 +218,14 @@ function A.Build(parent, width, height, env)
         local source=RM.Gallery.Source(v.display)
         return R.Artwork.Check({kind=source,id=source=="item" and v.display.item or source=="icon" and v.display.icon or v.display.art})
     end
-    local function OpenArtwork(review)
+    local function OpenArtwork(review,owner)
+        owner=owner or frame
         local v=env.view()
         if not v or not Editable(env) and not review then return false end
         local id=Identity(env,frame)
-        return R.SettingsArtworkPicker.Open(frame, {
+        return R.SettingsArtworkPicker.Open(owner, {
             key=id, selection=ArtworkRef(v), subtitle="Choose the reminder artwork.",
-            IsCurrent=function() local now=env.view(); return now and frame:IsVisible() and Identity(env,frame)==id and (review or Editable(env)) end,
+            IsCurrent=function() local now=env.view(); return now and owner:IsVisible() and Identity(env,frame)==id and (review or Editable(env)) end,
             fallback={name="Default artwork",Draw=function(tex,size) R.Artwork.Draw(tex,{kind="art",id=RM.DISPLAY_DEFAULTS.art},size) end},
             OnApply=function(ref)
                 local now=env.view()
@@ -460,6 +461,8 @@ function A.Build(parent, width, height, env)
             if control.HasFocus and control:HasFocus() then control:ClearFocus() end
         end
     end
+    -- From the rule header, whichever tab is open.
+    function wrapper:OpenArtwork(owner) return OpenArtwork(false,owner) end
     function wrapper:Focus(key) return frame:Focus(key) end
     function wrapper:Review(state,arg) return frame:Review(state,arg) end
     return wrapper
@@ -467,6 +470,7 @@ end
 
 local BACKGROUNDS={{"landscape","Scene"},{"dark","Dark"},{"transparent","Transparent"},{"parchment","Parchment"}}
 local RESULT={match="Met",nomatch="Not met",unknown="Unknown",invalid="Invalid"}
+local VERDICT={match="success",nomatch="failure",unknown="unknown"}
 local RESULT_ICON={match="success",nomatch="failure",unknown="unknown",invalid="warning"}
 local STATUS_ICON={showing="success",holding="success",hidden="failure",waiting="unknown",
     invalid="warning",pending="pending",world="unknown",disabled="unknown",off="unknown",notApplicable="unknown"}
@@ -695,6 +699,19 @@ function A.Inspector(parent,width,height,env)
         elseif live then out,status=nil,nil
         else out=E.Simulate(v,picks);status=out.status end
         self.reviewStatus=status
+        -- The condition rows show the same example results. Saved-rule observations and templates have none.
+        local marks
+        if out and out.nodes and not live and not template then
+            marks={}
+            for _,node in ipairs(out.nodes) do
+                local state=VERDICT[node.result]
+                if state and node.entry and node.entry.path then
+                    marks[table.concat(node.entry.path,".")]={state=state,words=node.observed~="" and node.observed or node.reason}
+                end
+            end
+        end
+        env.verdicts=marks
+        if env.paintVerdicts then env.paintVerdicts() end
         local words=E.STATUS_WORDS[status] or "Unavailable"
         if not live then
             words=status=="invalid" and "Invalid configuration" or
