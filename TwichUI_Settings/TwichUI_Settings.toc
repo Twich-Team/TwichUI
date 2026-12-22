@@ -108,6 +108,7 @@ Window.lua
 
 # New Settings Center representative presentation
 center\Components.lua
+center\FeatureCard.lua
 center\Workspace.lua
 center\CombatWorkspace.lua
 center\RuleEditor.lua

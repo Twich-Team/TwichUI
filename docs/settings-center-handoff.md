@@ -1,6 +1,12 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: Sharing Experience
+## Current checkpoint: feature cards
+
+Design authority: [feature card collection](design-system/reference-packages/feature-cards-v1.0/START-HERE.md). Not natively verified.
+
+`TwichUI_Settings/center/FeatureCard.lua` is the one card renderer and art registry (`S.FeatureCard`, `S.CardFrame`, `S.CardArt`), used by every category directory, Explore and the two Sharing actions. Art is `!!!TwichUI/media/design-v1/Cards/<page key>.tga`; a new page needs its file and its key in that list. Adventure Center and Dungeon Tracker are featured. Source sheets stay in the owner's package.
+
+## Previous checkpoint: Sharing Experience
 
 Design authority: [sharing experience package](design-system/reference-packages/sharing-experience-v1.0/START-HERE.md). Not natively verified.
 

@@ -19,6 +19,7 @@ local function Context(parent)
     local w = Owner(parent)
     return w and w.ctx or Q.Context(parent)
 end
+U.Context = Context
 function U.Place(frame, parent, x, y, width, height)
     frame:ClearAllPoints(); frame:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
     if width then frame:SetWidth(width) end

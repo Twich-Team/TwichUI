@@ -1,0 +1,45 @@
+stable_route,category,display_name,asset,width,height,source_width,source_height,source_sheet,crop_xyxy,variant
+adventure,adventure,Adventure Center,Art/adventure-512.tga,512,256,885,441,A,"0,0,885,441",standard
+adventure,adventure,Adventure Center,Art/adventure-1024.tga,1024,512,885,441,A,"0,0,885,441",featured
+adventureTracker,adventure,Dungeon Tracker,Art/adventureTracker-512.tga,512,256,885,441,A,"889,0,1774,441",standard
+adventureTracker,adventure,Dungeon Tracker,Art/adventureTracker-1024.tga,1024,512,885,441,A,"889,0,1774,441",featured
+camping,adventure,Camping bar,Art/camping-512.tga,512,256,885,442,A,"0,445,885,887",standard
+fishing,adventure,Fishing,Art/fishing-512.tga,512,256,885,442,A,"889,445,1774,887",standard
+chronicle,adventure,Journey Chronicle,Art/chronicle-512.tga,512,256,885,441,B,"0,0,885,441",standard
+pins,adventure,Pins and Pings,Art/pins-512.tga,512,256,885,441,B,"889,0,1774,441",standard
+navigation,adventure,Navigation,Art/navigation-512.tga,512,256,885,442,B,"0,445,885,887",standard
+npcs,adventure,Vendors and trainers,Art/npcs-512.tga,512,256,885,442,B,"889,445,1774,887",standard
+guildLocations,adventure,Guild Locations,Art/guildLocations-512.tga,512,256,885,443,C,"0,0,885,443",standard
+cozyBag,adventure,Cozy Sleeping Bag,Art/cozyBag-512.tga,512,256,885,443,C,"889,0,1774,443",standard
+restedxp,adventure,RestedXP,Art/restedxp-512.tga,512,256,885,440,C,"0,447,885,887",standard
+food,qol,Food and drink,Art/food-512.tga,512,256,885,440,C,"889,447,1774,887",standard
+mapToolbar,interface,Map Toolbar,Art/mapToolbar-512.tga,512,256,884,440,D,"0,0,884,440",standard
+worldMap,interface,World Map,Art/worldMap-512.tga,512,256,884,440,D,"890,0,1774,440",standard
+targetArt,interface,Target Portrait Decorations,Art/targetArt-512.tga,512,256,884,441,D,"0,446,884,887",standard
+classPortrait,interface,Class Portrait Decorations,Art/classPortrait-512.tga,512,256,884,441,D,"890,446,1774,887",standard
+tooltips,interface,Tooltips,Art/tooltips-512.tga,512,256,884,441,E,"0,0,884,441",standard
+chatClean,interface,Chat cleaning,Art/chatClean-512.tga,512,256,884,441,E,"890,0,1774,441",standard
+healerWatch,combat,Healer Watch,Art/healerWatch-512.tga,512,256,884,440,E,"0,447,884,887",standard
+buffBack,combat,Return the Favor,Art/buffBack-512.tga,512,256,884,440,E,"890,447,1774,887",standard
+mage,combat,Mage,Art/mage-512.tga,512,256,885,441,F,"0,0,885,441",standard
+classBars,combat,Class Resource Bars,Art/classBars-512.tga,512,256,883,441,F,"891,0,1774,441",standard
+barGlows,combat,Action Bar Glows,Art/barGlows-512.tga,512,256,885,440,F,"0,447,885,887",standard
+executeRange,combat,Execute Range,Art/executeRange-512.tga,512,256,883,440,F,"891,447,1774,887",standard
+echoesOfFaith,combat,Echoes of Faith,Art/echoesOfFaith-512.tga,512,256,884,441,G,"0,0,884,441",standard
+markers,combat,Markers,Art/markers-512.tga,512,256,884,441,G,"890,0,1774,441",standard
+notifications,alerts,Notifications,Art/notifications-512.tga,512,256,884,440,G,"0,447,884,887",standard
+reminders,alerts,Foresight,Art/reminders-512.tga,512,256,884,440,G,"890,447,1774,887",standard
+hazard,alerts,Hazard Alerts,Art/hazard-512.tga,512,256,884,442,H,"0,0,884,442",standard
+gear,economy,Gear Comparison,Art/gear-512.tga,512,256,884,442,H,"890,0,1774,442",standard
+lootRolls,economy,Loot Rolls,Art/lootRolls-512.tga,512,256,884,439,H,"0,448,884,887",standard
+restock,economy,Vendor Restocking,Art/restock-512.tga,512,256,884,439,H,"890,448,1774,887",standard
+junkMarking,economy,Junk Marking,Art/junkMarking-512.tga,512,256,883,441,I,"0,0,883,441",standard
+workshop,economy,Workshop,Art/workshop-512.tga,512,256,885,441,I,"889,0,1774,441",standard
+magicInventory,economy,Magic Inventory,Art/magicInventory-512.tga,512,256,883,440,I,"0,447,883,887",standard
+auction,economy,Auction House,Art/auction-512.tga,512,256,885,440,I,"889,447,1774,887",standard
+qol,qol,Quality of Life,Art/qol-512.tga,512,256,884,440,J,"0,0,884,440",standard
+globalAppearance,appearance,Global Appearance,Art/globalAppearance-512.tga,512,256,884,440,J,"890,0,1774,440",standard
+skins,appearance,Addon Skins,Art/skins-512.tga,512,256,884,441,J,"0,446,884,887",standard
+profiles,profiles,Profiles,Art/profiles-512.tga,512,256,884,441,J,"890,446,1774,887",standard
+sharing,profiles,Sharing,Art/sharing-512.tga,512,256,1254,624,K,"0,0,1254,624",standard
+troubleshooting,system,Troubleshooting,Art/troubleshooting-512.tga,512,256,1254,624,K,"0,630,1254,1254",standard

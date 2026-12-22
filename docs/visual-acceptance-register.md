@@ -22,7 +22,8 @@ Owner approval is required for every row that is not `Approved`.
 | Quiet Forged visual language | Shell | all | Built | Approved | None recorded | None |
 | TwichUI Canvas concept (shared) | Canvas | 38-65 | Built | Approved | Per-page Canvas editors are tracked separately | None |
 | Home (`overview`) | Standard | none | Built | Not reviewed | None recorded | Attention cards with real conditions |
-| Explore (`explore`) | Standard | none | Built | Not reviewed | None recorded | None recorded |
+| Explore (`explore`) | Standard | none | Cards rebuilt | Awaiting owner acceptance | None recorded | None recorded |
+| Feature cards: every category directory and Explore | Standard | none yet | Rebuilt with the card collection | Awaiting owner acceptance | Only Adventure has featured cards; Home and What's New keep their existing art | Hover, new and updated marks, narrow width |
 | What's New (`whatsNew`) | Standard | none | Built | Not reviewed | None recorded | New and Updated marks after an upgrade |
 | Search and search results | Standard | none | Built | Not reviewed | None recorded | Focus of a result inside a lazily built tab |
 | Unlock & Layout (shell button, `skins` layouts) | Workflow | none | Built | Not reviewed | Legacy layout window still owns layout packages | Move and lock elements in game |

@@ -1,0 +1,23 @@
+# TwichUI Quiet Forged — complete Feature Card Artwork Collection v1.0
+
+Current V2.5 Settings Center direction, 22 December 2026. A complete coordinated collection of 42 original illustrated feature directory cards covering the catalog inventory identified at feat/settings-center (tree/commit e19d3e2db96e10f453b443ce435bfa8d6ba9717a). Conditional Mage, Workshop and integration pages included as art assets; their actual eligibility remains unchanged. Home editorial actions (overview, Explore, What's New) retain their established artwork, and nested settings destinations use parent art as appropriate. Do not create future/unimplemented feature routes for the sake of art coverage. Branch may have advanced: reconcile current registry first.
+
+This package supersedes the first batch, with its original 12 illustrations preserved and 30 more added. Includes standard 512×256 opaque RGBA uncompressed TGA for all 42 route IDs and optional 1024×512 variants for the two featured Adventure cards (minor resamples, not new higher-detail art). The source art is intentionally text-free, with naturally dark lower title/status zone. Source sheets preserve original generated image bytes; use the reproducible technical export script for individual crops. All 42 art assets are distinct and intended as original conceptual imagery, not replacement gameplay assets. The actual application of these assets has not yet been done or verified in game.
+
+## How to use
+1. Review Designs/Approved-Adventure-Card-Reference.png (approved UI direction, conceptual UI).
+2. Review artwork by category in Designs/Preview-*.jpg (rendered art contact previews, NOT game screenshots).
+3. See Docs/asset-manifest.csv for stable route keys, resolution and paths. Docs/collection-plan.csv describes baseline categories, scene associations and exclusions.
+4. Supply Claude with CLAUDE-PROMPT.txt along with this ZIP, after the current Sharing task has completed. Reuse the canonical card renderer from that work. Keep this ZIP's source sheets and docs in development reference area, ship just the needed textures in existing addon media folder structure.
+5. Validate with SHA256SUMS.txt. All game textures were read and checked for exact dimensions, 32-bit uncompressed TGA, opaque alpha and power-of-two dimensions. Native scale/fidelity and actual route mapping after latest branch changes are pending.
+
+## Design guardrails
+- One premium card family, not one implementation per category; distinct approved standard/featured hierarchy. Layout reference demonstrates two featured Adventure cards with nine standard. Keep category and Explore direct routing, status semantics, unread markers, conditional eligibility and keyboard/mouse interaction.
+- One complete artwork layer, one consistent uniform shared rim, no inset double border, no hard overlay edge, no stretched/cropped-away subjects. Keep live labels on naturally dark bottom band; add shared subtle gradient only if needed. Normal text, live tooltip and approved state colors are from existing Quiet Forged style.
+- No large low-resolution icon composited over scenic background. Do not bake labels or statuses into textures. Use native feature name/actual status and appropriate approved new/updated mark. Retain other gameplay functional artwork, item/spell icons, map-marker textures, unit-frame decorations and native preview systems.
+- For 2:1 standard card textures use aspect-preserving crop and bottom-aligned UV for wider featured shape so the text zone remains dark; ensure focal detail remains readable. Avoid separate per-resolution layout. If client width is limited, let columns adapt (3→2→1). Feature names must remain readable, even with status and indicators.
+- The previous Sharing Experience pack contains unique left-subject/right-text-safe hero graphics for the two Sharing Center actions; this collection contains a separate bottom-text-safe directory card for Sharing itself. Keep both.
+- UI polish and actual native visual acceptance are distinct from image delivery; do not mark visuals approved because textures validate. No full CI or regression sweep until owner visual review, then standard PR/release gates.
+
+## Asset processing
+Source/Sheet-{A..K}.png were created as grouped independent illustrations. Docs/export.py selects atlas cells with verified seams, removes a small seam-safe strip (only at interior division), normalizes to 2:1 using non-stretch crop, and exports full-opacity, uncompressed TGA. Technical contact previews label each card to aid asset identification, not in-game UI templates. Original sheets are retained. The featured variants at 1024×512 are a modest upscale from the 887px-wide source cells, preserve originals for any future larger render.

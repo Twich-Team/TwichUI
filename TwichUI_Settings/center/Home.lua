@@ -133,31 +133,6 @@ local function GroupLabel(key)
     return key
 end
 
--- Existing feature scenery only where thematically appropriate. Other cards
--- use their feature icon on a quiet material rather than unrelated map art.
-local featureScenes={adventure="camp",chronicle="progression",gear="raid-gear",navigation="welcome",
-    fishing="camp",npcs="players",guildLocations="alliance",workshop="potential-upgrades",restock="raid-gear"}
-local function FeatureBackdrop(parent,page,x,y,width,height)
-    local ctx=R.QuietForged.Context(parent)
-    local scene=featureScenes[page.key]
-    local texture
-    if scene then
-        texture=parent:CreateTexture(nil,"ARTWORK")
-        texture:SetTexture(R.PATH..[[media\adventure\scene-]]..scene..".tga")
-        texture:SetTexCoord(0,1,.23,.77); texture:SetVertexColor(.55,.55,.55)
-    elseif page.key=="healerWatch" or page.key=="reminders" or page.key=="food" then
-        texture=parent:CreateTexture(nil,"ARTWORK")
-        texture:SetTexture(R.PATH..[[media\reminders\preview-landscape.tga]])
-        texture:SetTexCoord(0,1,.18,.78); texture:SetVertexColor(.43,.43,.43)
-    else
-        texture=R.DesignComponents.Art(ctx,parent,page.group=="combat" and "Materials/worked_iron" or "Materials/charcoal_panel","ARTWORK")
-        texture:SetVertexColor(.72,.72,.72)
-    end
-    U.Place(texture,parent,x,y,width,height)
-    return texture
-end
-
-local combatPurpose={healerWatch="Follow healer mana",buffBack="Return helpful buffs",classBars="Track your resources",barGlows="Highlight action reminders",executeRange="Mark enemy health thresholds",echoesOfFaith="Track Prayer of Mending",mage="Travel and group supplies"}
 -- The unseen-change mark in a card's top corner, with what changed in its tooltip.
 local function CardMark(ctx, cell, page)
     local mark = S.ReleaseMark(ctx, cell, 18)
@@ -169,35 +144,13 @@ local function CardMark(ctx, cell, page)
     U.OnRefresh(cell, Refresh); Refresh()
 end
 
-local function FeatureTile(parent, x, y, width, page, selected, click)
-    if page.group=="combat" then
-        local cell=U.QuietCard(parent,x,y,width,130,click)
-        cell:SetSelected(selected)
-        U.Icon(cell,page.def.icon,12,13,54)
-        local title=U.Text(cell,page.name,"heading",76,11,width-88);title:SetMaxLines(2)
-        local purpose=U.Text(cell,combatPurpose[page.key] or page.def.description or "","caption",76,57,width-88);purpose:SetMaxLines(2)
-        U.Place(R.DesignComponents.Divider(parent.ctx,cell),cell,12,95,width-24,1)
-        local status=U.Text(cell,"","muted",13,105,width-38);status:SetMaxLines(1)
-        U.Text(cell,"›","heading",width-23,101,16)
-        local function Refresh() status:SetText(PageStatus(page)) end
-        U.OnRefresh(cell,Refresh);Refresh()
-        CardMark(parent.ctx,cell,page)
-        return cell
-    end
-    local cell = U.Card(parent, x, y, width, 130, click)
+-- The pages a category leads with, drawn larger.
+local FEATURED={adventure=1,adventureTracker=2}
+
+local function FeatureTile(parent, x, y, width, height, page, selected, click)
+    local cell=S.FeatureCard(parent,x,y,width,height,page,PageStatus,click)
     cell:SetSelected(selected)
-    FeatureBackdrop(cell,page,4,4,width-8,75)
-    local icon = U.Icon(cell, page.def.icon, math.floor((width-72)/2), 5, 72)
-    icon:SetDrawLayer("ARTWORK", 2)
-    local title = U.Text(cell, page.name, "heading", 12, 85, width-32)
-    title:SetMaxLines(1)
-    local status = U.Text(cell, "", "muted", 12, 108, width-31)
-    status:SetMaxLines(1)
-    local function RefreshStatus() status:SetText(PageStatus(page)) end
-    U.OnRefresh(cell, RefreshStatus)
-    RefreshStatus()
-    CardMark(parent.ctx, cell, page)
-    U.Text(cell, "›", "heading", width-21, 103, 13)
+    CardMark(parent.ctx,cell,page)
     return cell
 end
 
@@ -217,7 +170,6 @@ local function FeatureDetail(parent, width, y, page)
     RefreshStatus()
     local left = math.floor(width*.47)
     local stage = U.Panel(panel,14,75,left-14,153)
-    FeatureBackdrop(stage,page,3,3,left-20,147)
     local holder=CreateFrame("Frame",nil,stage)
     U.Place(holder,stage,5,5,left-24,143)
     local available=U.FeaturePreview(holder,page.key,left-24,143)
@@ -263,8 +215,11 @@ local function DrawDirectory(w, initialGroup)
         end
         yStart=yStart+math.ceil(#choices/cols)*39+12
     end
-    local cols=math.max(2,math.min(4,math.floor(width/170)))
+    local cols=width>=900 and 3 or width>=560 and 2 or 1
     local cellW=math.floor((width-(cols-1)*GAP)/cols)
+    local cellH=math.floor(cellW/2.2)
+    local featuredW=cols>1 and math.floor((width-GAP)/2) or width
+    local featuredH=math.floor(featuredW/2.7)
     local empty=U.Text(w,"No matching features.","muted",0,yStart,width); empty:Hide()
     local lastNews
     local function NewsSignature()
@@ -294,17 +249,30 @@ local function DrawDirectory(w, initialGroup)
                         local header=headers[category.key]
                         U.Place(header,w,0,y,width); header:Show(); y=y+31
                     end
-                    for i,page in ipairs(pages) do
-                        local x,cy=((i-1)%cols)*(cellW+GAP),y+math.floor((i-1)/cols)*144
+                    local lead,rest={},{}
+                    for _,page in ipairs(pages) do
+                        if FEATURED[page.key] then lead[#lead+1]=page else rest[#rest+1]=page end
+                    end
+                    table.sort(lead,function(a,b) return FEATURED[a.key]<FEATURED[b.key] end)
+                    local function Cell(page,x,cy,cw,ch)
                         if not tiles[page.key] then
                             local chosen=page
-                            tiles[page.key]=FeatureTile(w,x,cy,cellW,page,selected==page,function()
+                            tiles[page.key]=FeatureTile(w,x,cy,cw,ch,page,selected==page,function()
                                 U.Go(chosen.key)
                             end)
                         end
-                        local cell=tiles[page.key]; U.Place(cell,w,x,cy,cellW,130); cell:SetSelected(selected==page); cell:Show()
+                        local cell=tiles[page.key]; U.Place(cell,w,x,cy,cw,ch); cell:SetSelected(selected==page); cell:Show()
                     end
-                    y=y+math.ceil(#pages/cols)*144+GAP; found=found+#pages
+                    local per=math.min(cols,2)
+                    for i,page in ipairs(lead) do
+                        local cw=#lead==1 and width or featuredW
+                        Cell(page,((i-1)%per)*(featuredW+GAP),y+math.floor((i-1)/per)*(featuredH+GAP),cw,featuredH)
+                    end
+                    if #lead>0 then y=y+math.ceil(#lead/per)*(featuredH+GAP) end
+                    for i,page in ipairs(rest) do
+                        Cell(page,((i-1)%cols)*(cellW+GAP),y+math.floor((i-1)/cols)*(cellH+GAP),cellW,cellH)
+                    end
+                    y=y+math.ceil(#rest/cols)*(cellH+GAP)+GAP; found=found+#pages
                     if selected and selected.group==category.key then
                         if not details[selected.key] then
                             local frame,height=FeatureDetail(w,width,y,selected)
