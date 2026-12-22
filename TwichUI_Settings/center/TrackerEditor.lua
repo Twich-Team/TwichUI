@@ -846,6 +846,7 @@ local function Build(w)
         used = "On the tracker. Click to select it.",
     })
 
+    w.keepClear = function() if stage then return stage:SelectionRect() end end
     stage = V.Stage(w, w, left + gap, TOP, middle, bodyHeight, {
         measure = function()
             local actual = Store.Get(Floating() and "trackerScale" or "trackerBrokerScale")

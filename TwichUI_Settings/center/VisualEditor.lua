@@ -291,6 +291,7 @@ function S.VisualEditor(w, spec)
         end,
     })
     view = spec.render(stage.box)
+    w.keepClear = function() return stage:SelectionRect() end
 
     -----------------------------------------------------------------------
     -- The library and dragging
@@ -616,8 +617,8 @@ function S.VisualEditor(w, spec)
     end
     w.review = w.review or {}
     local function Design(key) mode = "design"; return Select(key) end
-    w.review.selectBackground = function() return Design("background") end
-    w.review.selectBorder = function() return Design("border") end
+    w.review.selectBackground = function() return surfaces.background and Design("background") or false end
+    w.review.selectBorder = function() return surfaces.border and Design("border") or false end
     w.review.selectWhole = function() return Design("whole") end
     w.review.selectPart = function(key) return Design(type(key) == "string" and partByKey[key] and key or parts[1] and parts[1].key or nil) end
     w.review.canvas = function() return Design(nil) end
@@ -625,6 +626,7 @@ function S.VisualEditor(w, spec)
     w.review.openTool = function(key)
         local object, tool = tostring(key):match("^(%a+):(%a+)$")
         if object then
+            if (object == "background" or object == "border") and not surfaces[object] then return false end
             Design(object == "part" and parts[1] and parts[1].key or object)
             key = tool
         end

@@ -261,7 +261,8 @@ function C.KeepInside(popup, anchor, host, side, gap)
     local scale = popup:GetEffectiveScale()
     local a, h = anchor:GetEffectiveScale() / scale, host:GetEffectiveScale() / scale
     local left, right, top, bottom = anchor:GetLeft() * a, anchor:GetRight() * a, anchor:GetTop() * a, anchor:GetBottom() * a
-    local hl, hr, ht, hb = host:GetLeft() * h + 6, host:GetRight() * h - 6, host:GetTop() * h - 6, host:GetBottom() * h + 6
+    -- a comfortable margin: more at the bottom, where the window has its own footer
+    local hl, hr, ht, hb = host:GetLeft() * h + 10, host:GetRight() * h - 10, host:GetTop() * h - 10, host:GetBottom() * h + 40
     local width, height = popup:GetWidth(), popup:GetHeight()
     if width > hr - hl or height > ht - hb then return end
     local x, y = left, bottom - gap
@@ -272,6 +273,31 @@ function C.KeepInside(popup, anchor, host, side, gap)
     if cx == x and cy == y then return end
     popup:ClearAllPoints()
     popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", cx - left, cy - bottom)
+end
+
+-- Places a popup that hangs from `anchor` so that it leaves `avoid` (screen pixels: left, right, top, bottom, the
+-- thing being edited) visible: under the control when that is clear, otherwise to either side of it or below it.
+-- Returns false when it has nothing to work with, leaving the popup where it was.
+function C.PlaceClear(popup, anchor, host, avoidLeft, avoidRight, avoidTop, avoidBottom)
+    if not avoidLeft or not host or host == UIParent or not host:GetLeft() or not anchor:GetLeft() then return false end
+    local scale = popup:GetEffectiveScale()
+    local a, h = anchor:GetEffectiveScale() / scale, host:GetEffectiveScale() / scale
+    local left, bottom = anchor:GetLeft() * a, anchor:GetBottom() * a
+    local hl, hr, ht, hb = host:GetLeft() * h + 10, host:GetRight() * h - 10, host:GetTop() * h - 10, host:GetBottom() * h + 40
+    local al, ar, at, ab = avoidLeft / scale, avoidRight / scale, avoidTop / scale, avoidBottom / scale
+    local width, height = popup:GetWidth(), popup:GetHeight()
+    if width > hr - hl or height > ht - hb then return false end
+    local under = bottom - 6
+    local best, bestCover
+    for _, try in ipairs({ { left, under }, { ar + 12, under }, { al - 12 - width, under }, { left, ab - 12 } }) do
+        local x, y = math.max(hl, math.min(hr - width, try[1])), math.max(hb + height, math.min(ht, try[2]))
+        local cover = math.max(0, math.min(x + width, ar) - math.max(x, al)) * math.max(0, math.min(y, at) - math.max(y - height, ab))
+        if not bestCover or cover < bestCover then best, bestCover = { x, y }, cover end
+        if cover == 0 then break end
+    end
+    popup:ClearAllPoints()
+    popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", best[1] - left, best[2] - bottom)
+    return true
 end
 
 local function OwnedBy(frame, popup)

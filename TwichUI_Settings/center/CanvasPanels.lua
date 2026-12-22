@@ -348,6 +348,8 @@ function V.Popover(w, anchor, width, height)
     function p:Open()
         local side = C.PlaceFloating(self, anchor, nil, 6)
         C.KeepInside(self, anchor, host, side, 6)
+        -- the workspace says what is being edited, so a formatting panel doesn't sit on top of it
+        if w.keepClear then C.PlaceClear(self, anchor, host, w.keepClear()) end
         C.OpenFloating(w.ctx, self, anchor, "popup")
         w.ctx:Refresh(self)
     end

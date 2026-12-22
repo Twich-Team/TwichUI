@@ -634,6 +634,15 @@ function V.Stage(w, parent, x, y, width, height, spec)
     function stage:Select(key) selected = key end
     function stage:Selected() return selected end
     function stage:Hit(key) return hits[key] end
+    -- where the selected thing is, in screen pixels (left, right, top, bottom), or nil
+    function stage:SelectionRect()
+        local node = selected and self.byKey[selected]
+        if not (node and self.editing and over:IsVisible() and over:GetLeft()) then return nil end
+        local nx, ny, nw, nh = Rect(node.outline or node)
+        local s = over:GetEffectiveScale()
+        local l, t = over:GetLeft() + nx, over:GetTop() - ny
+        return l * s, (l + nw) * s, t * s, (t - nh) * s
+    end
     function stage:SetEditing(on)
         if drag then drag.Cancel() end
         EndResize(false)
