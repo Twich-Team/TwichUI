@@ -12,12 +12,12 @@ local pageTitle, pageIcon, pageDescription, pageHeader, pageShare
 local settingQuery=false
 local refreshTimer,textReflowTimer,lastTextReflow
 local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedFrame, clearFocus, backDestination
-local WIDTH, HEIGHT, SIDEBAR = 1502, 880, 282   -- the workspace keeps WIDTH - SIDEBAR - 57
-local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 754
+local WIDTH, HEIGHT, SIDEBAR = 1502, 940, 282   -- the workspace keeps WIDTH - SIDEBAR - 57
+local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 814
 local navScroll,navBody,navGroup
 local navGuides,childTop={},{}
 local navOpen={}   -- categories the player opened or closed since moving to the current one
-local side,sideRule,layoutButton,layoutRule,layoutHint,doneButton,foresightFooter
+local side,sideRule,layoutButton,layoutRule,layoutHint,doneButton,foresightFooter,workspaceBar
 local childLists={interface={},combat={},alerts={},adventure={},economy={}}
 -- settings shown somewhere other than the page that declares them
 local MOVED={gearHints="tooltips",gearReveal="tooltips",adventureRatingTooltips="tooltips"}
@@ -71,6 +71,12 @@ local function RouteLabel(key)
 end
 local function BackRoute(key, prior)
     if key=="overview" then return nil end
+    -- a workspace goes back to where its feature came from, never to its sibling workspace
+    local feature=S.WorkspaceOf(key)
+    if feature then
+        if prior=="explore" or prior=="category:"..tostring(Group(feature)) then return prior end
+        return "category:"..tostring(Group(feature))
+    end
     if key=="sharing" then return "overview" end
     local page=K.pages[key]
     if page and page.parent and S.pages[page.parent] and key~="adventureTrackerLook" then return page.parent end
@@ -398,9 +404,28 @@ local function View(key)
     views[key]=w
     return w
 end
+-- The selector under a feature's title, showing which of its workspaces is on screen.
+function S.PaintWorkspaces()
+    if not (workspaceBar and workspaceBar:IsShown()) then return end
+    workspaceBar:Paint(function(item)
+        if item.route~=currentKey and not (currentKey=="adventureTrackerLook" and item.route=="adventureTracker") then return false end
+        return not item.state or (current and current.workspaceState and current.workspaceState()==item.state) or false
+    end)
+end
+local function ChooseWorkspace(item)
+    if item.route~=currentKey then S.Open(item.route) end
+    if item.state and current and current.SetWorkspace and currentKey==item.route then current.SetWorkspace(item.state) end
+    S.PaintWorkspaces()
+end
 function S.Open(key,rowId)
     K.Describe()
     key=key or currentKey or "overview"
+    -- Markers has no landing page of its own: it opens straight on a workspace.
+    if key=="markers" then
+        local name=rowId and K.rowsById[rowId] and K.rowsById[rowId]:GetName()
+        key=name=="World markers" and "markersWorld" or name=="Marker bar" and "markersBar" or "markersTarget"
+        rowId=nil
+    end
     if key=="foresight" or key=="category:alerts" then key="reminders" end
     if rowId and S.pages.tooltips and K.pages.tooltips then
         local row=K.rowsById[rowId]
@@ -428,11 +453,12 @@ function S.Open(key,rowId)
     current=View(key)
     if current.SetRoute then current:SetRoute(key) end
     if current.combatTabByRoute and prior~=key then current:SelectCombatTab(current.combatTabByRoute[key]) end
-    headerOffset=HasHeader(key) and 67 or 0
+    local feature=S.WorkspaceOf(key)
+    headerOffset=HasHeader(key) and (feature and 112 or 67) or 0
     pageHeader:SetShown(headerOffset>0)
     if headerOffset>0 then
-        R.Icons.Apply(pageIcon,page.def.icon or (K.Root(key) and K.Root(key).def.icon) or "workspaceSystem",47)
-        local displayed=K.pages[Presentation(key)] or page
+        local displayed=feature and K.pages[feature] or K.pages[Presentation(key)] or page
+        R.Icons.Apply(pageIcon,displayed.def.icon or page.def.icon or (K.Root(key) and K.Root(key).def.icon) or "workspaceSystem",47)
         pageTitle:SetText(displayed.name); pageDescription:SetText(displayed.def.description or "")
     end
     -- A feature the sharing format carries has one Share button, in the same place on every page.
@@ -448,7 +474,16 @@ function S.Open(key,rowId)
     local narrow=IsForesight(key)
     local x=narrow and FORESIGHT_SIDE+12 or SIDEBAR+24
     U.Place(viewport,win,x,full and 68 or 84+headerOffset,current.width,full and FORESIGHT_HEIGHT or HEIGHT-136-headerOffset)
-    if narrow and not full then U.Place(pageHeader,win,x,84,current.width,65) else U.Place(pageHeader,win,SIDEBAR+24,84,WIDTH-SIDEBAR-57,65) end
+    local headerHeight=feature and 108 or 65
+    if narrow and not full then U.Place(pageHeader,win,x,84,current.width,headerHeight) else U.Place(pageHeader,win,SIDEBAR+24,84,WIDTH-SIDEBAR-57,headerHeight) end
+    if feature and not workspaceBar then
+        workspaceBar=S.WorkspaceBar(ctx,pageHeader,WIDTH-SIDEBAR-57,ChooseWorkspace)
+        U.Place(workspaceBar,pageHeader,0,64)
+    end
+    if workspaceBar then
+        workspaceBar:SetShown(feature~=nil)
+        if feature then workspaceBar:Set(feature) end
+    end
     content:SetWidth(current.width)
     foresightFooter:SetShown(full);footer:SetShown(not full);doneButton:SetShown(not full)
     U.Place(current,content,0,0); content:SetHeight(current:GetHeight()); viewport:SetVerticalScroll(0)
@@ -459,6 +494,7 @@ function S.Open(key,rowId)
         if root and R.SettingsQuick and R.SettingsQuick.Eligible(root) then R.SettingsQuick.Visit(root.key) end
     end
     ctx:Refresh(current); current:Refresh(); viewport:RefreshLayout()
+    S.PaintWorkspaces()
     if rowId then
         if current.selectRow then current.selectRow(rowId) end
         local f=current.focus[rowId]

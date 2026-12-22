@@ -466,9 +466,6 @@ local function NavigationSample(parent,width,height,w)
     end
     function w:OnPreviewTabChanged(key) mode=key;Paint() end
     U.OnRefresh(parent,Paint);Paint()
-    if w.page=="navigation" and K.pages.navigationLook then
-        U.Button(parent,"Navigation appearance",0,height+10,width,function() U.Go("navigationLook") end,"secondary",34)
-    end
 end
 
 -- Adventure features keep their original route identity and dedicate the left

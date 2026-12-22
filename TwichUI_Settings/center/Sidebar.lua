@@ -89,3 +89,115 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     Paint()
     return b
 end
+
+---------------------------------------------------------------------------
+-- Feature workspaces: Category, Feature, Workspace. A workspace is a distinct task or editable surface of one
+-- feature. Each item opens a real route (so search and deep links already land there); `state` picks a surface
+-- inside one route. A feature with one task has no entry here and shows no selector.
+---------------------------------------------------------------------------
+S.Workspaces = {
+    lootRolls = {
+        { route = "lootRolls", label = "Rolls & Notifications", icon = "notifications" },
+        { route = "lootRules", label = "Automatic Rolling", icon = "reviewChanges", count = function()
+            local n = R.LootRolls and R.LootRolls.Count and R.LootRolls.Count()
+            return n and (n == 1 and "1 rule" or n .. " rules")
+        end },
+    },
+    adventureTracker = {
+        { route = "adventureTracker", state = "floating", label = "On-screen Tracker", icon = "reminderPlacement" },
+        { route = "adventureTracker", state = "broker", label = "Data Bar Tracker", icon = "classResources" },
+    },
+    markers = {
+        { route = "markersTarget", label = "Target Markers", icon = "targetArt" },
+        { route = "markersWorld", label = "World Markers", icon = "mapPins" },
+        { route = "markersBar", label = "Marker Bar", icon = "markers", shown = function() return R.MarkerBar ~= nil end },
+    },
+    navigation = {
+        { route = "navigation", label = "Behavior", icon = "navigation" },
+        { route = "navigationLook", label = "Appearance", icon = "appearance" },
+    },
+}
+
+-- The feature whose workspaces include this route, or nil.
+function S.WorkspaceOf(route)
+    if route == "adventureTrackerLook" then return "adventureTracker" end
+    for feature, items in pairs(S.Workspaces) do
+        for _, item in ipairs(items) do if item.route == route then return feature end end
+    end
+end
+
+-- The one selector every feature uses. bar:Set(feature) builds it; bar:Paint(chosen(item)) marks the current one.
+function S.WorkspaceBar(ctx, parent, width, click)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetSize(width, 40)
+    local buttons, items, chosen = {}, {}, nil
+
+    local function Build(i)
+        local b = C.Frame(ctx, "Button", bar)
+        b:SetHeight(40)
+        C.Fill(ctx, b, "panelBackground", 1)
+        local wash = C.Fill(ctx, b, "selectionBackground", 1, "BORDER"); wash:Hide()
+        local hover = C.Fill(ctx, b, "hoverBackground", .45, "BORDER"); hover:Hide()
+        local rim = {}
+        for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+            local line = C.Fill(ctx, b, "separator", 1, "ARTWORK")
+            line:ClearAllPoints(); line:SetPoint(side[1]); line:SetPoint(side[2])
+            if side[3] then line:SetHeight(1) else line:SetWidth(1) end
+            rim[#rim + 1] = line
+        end
+        local accent = C.Fill(ctx, b, "accentText", 1, "OVERLAY")
+        accent:ClearAllPoints(); accent:SetPoint("BOTTOMLEFT", 1, 0); accent:SetPoint("BOTTOMRIGHT", -1, 0); accent:SetHeight(2); accent:Hide()
+        local art = b:CreateTexture(nil, "ARTWORK"); art:SetSize(26, 26); art:SetPoint("LEFT", 14, 0)
+        local text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        text:SetPoint("LEFT", 50, 0); text:SetPoint("RIGHT", -84, 0); text:SetHeight(22)
+        text:SetJustifyH("LEFT"); text:SetWordWrap(false)
+        local count = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        count:SetPoint("RIGHT", -14, 0); count:SetJustifyH("RIGHT"); count:SetWordWrap(false)
+        function b:Paint(on)
+            wash:SetShown(on); accent:SetShown(on)
+            ctx:Font(text, "sectionTitle", on and "titleText" or "bodyText")
+            ctx:Font(count, "supporting", "supportText")
+        end
+        b.art, b.text, b.count = art, text, count
+        ctx:Bind(b, function() b:Paint(b.item ~= nil and chosen ~= nil and chosen(b.item) or false) end)
+        b:SetScript("OnEnter", function() hover:Show() end)
+        b:SetScript("OnLeave", function() hover:Hide() end)
+        b:SetScript("OnHide", function() hover:Hide() end)
+        b:SetScript("OnClick", function(self)
+            if R.UIFeedback then R.UIFeedback.Play("select") end
+            click(self.item)
+        end)
+        buttons[i] = b
+        return b
+    end
+
+    function bar:Set(feature)
+        items = {}
+        for _, item in ipairs(S.Workspaces[feature] or {}) do
+            if not item.shown or item.shown() then items[#items + 1] = item end
+        end
+        local n = #items
+        local each = n > 0 and math.min(n > 2 and 290 or 360, math.floor((width - (n - 1) * 10) / n)) or 0
+        for i = 1, math.max(n, #buttons) do
+            local b = buttons[i] or Build(i)
+            local item = items[i]
+            b.item = item; b:SetShown(item ~= nil)
+            if item then
+                b:SetWidth(each); b:ClearAllPoints(); b:SetPoint("TOPLEFT", (i - 1) * (each + 10), 0)
+                R.Icons.Apply(b.art, item.icon, 26)
+                b.text:SetText(item.label)
+            end
+        end
+    end
+    function bar:Paint(isChosen)
+        chosen = isChosen or chosen
+        for _, b in ipairs(buttons) do
+            if b.item then
+                b:Paint(chosen ~= nil and chosen(b.item))
+                local text = b.item.count and not S.reviewPrivacy and b.item.count()
+                b.count:SetText(text or "")
+            end
+        end
+    end
+    return bar
+end

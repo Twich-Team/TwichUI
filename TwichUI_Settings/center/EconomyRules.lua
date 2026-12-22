@@ -697,9 +697,6 @@ local function LootSample(parent,width,height,w)
         card.body:EnableMouse(false);card.iconHit:EnableMouse(false);card.close:EnableMouse(false);card.toggle:EnableMouse(false)
         for _,button in pairs(card.buttons) do button:EnableMouse(false) end
     end
-    local linkText=w.page=="lootRules" and "Loot card appearance" or "Edit loot rules"
-    local target=w.page=="lootRules" and "lootRolls" or "lootRules"
-    U.Button(parent,linkText,0,height-34,width,function() U.Go(target) end)
     picker=Drop(parent,w,0,0,width,choices,kind,function(v) kind=v;Paint() end)
     function w:OnPreviewTabChanged(key) Paint() end
     parent:HookScript("OnHide",function() lastVictory=nil;if V then V.ClearCard(card) end end)
@@ -711,9 +708,9 @@ end
 S.Register("lootRolls",function(w)
     U.CombatWorkspace(w,{previewTitle="Card appearance sample",preview=LootSample,pages={"lootRolls"},
         tabs={
-            {key="cards",label="Cards",groups={{title="Roll cards",rows={"lootRolls",RulesFor("Size and place"),RulesFor("What a card shows"),RulesFor("Loot cards")}}}},
+            {key="cards",label="Roll Cards",groups={{title="Roll cards",rows={"lootRolls",RulesFor("Size and place"),RulesFor("What a card shows"),RulesFor("Loot cards")}}}},
             {key="countdown",label="Countdown",groups={{title="Countdown bar",rows={RulesFor("Countdown bar")}}}},
-            {key="victory",label="Victory",groups={{title="Winning a roll",rows={RulesFor("Victory Celebration")}}}},
+            {key="victory",label="Win Notifications",groups={{title="Winning a roll",rows={RulesFor("Victory Celebration")}}}},
         }})
 end)
 S.Register("lootRules",function(w)

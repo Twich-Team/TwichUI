@@ -329,7 +329,7 @@ local function Build(w)
     w.hasWorkspace = true
     C.UseAccountColorLibrary(w.ctx)
 
-    local width, HEIGHT, TOP = w.width, 676, 82   -- under the toolbar and the context bar
+    local width, HEIGHT, TOP = w.width, 604, 82   -- under the toolbar and the context bar
     local left, right, gap = 200, 254, 8
     local middle, bodyHeight = width - left - right - gap * 2, HEIGHT - TOP
 
@@ -900,17 +900,17 @@ local function Build(w)
     -----------------------------------------------------------------------
     -- Toolbar
     -----------------------------------------------------------------------
-    local surfaces = C.Segmented(w.ctx, w, 296, { { value = "floating", label = SURFACES.floating }, { value = "broker", label = SURFACES.broker } },
-        target, SetTarget)
-    U.Place(surfaces, w, 0, 0, 296)
+    -- which surface is edited is chosen in the workspace selector above the page
+    w.workspaceState = function() return target end
+    w.SetWorkspace = function(value) if value ~= target then SetTarget(value) end end
     local presetButton
-    presetButton = U.Button(w, "Presets", 304, 0, 126, function() drag.Cancel(); presets.popover:Toggle(); refresh() end, "dropdown", 32)
+    presetButton = U.Button(w, "Presets", 0, 0, 126, function() drag.Cancel(); presets.popover:Toggle(); refresh() end, "dropdown", 32)
     local chevron = C.Art(w.ctx, presetButton, "Controls/dropdown_chevron", "OVERLAY"); chevron:SetSize(14, 10); chevron:SetPoint("RIGHT", -8, 0)
     local scenarios = C.Dropdown(w.ctx, w, 152, SCENARIOS, scenario, function(value) drag.Cancel(); scenario = value; refresh() end, { menuWidth = 230 })
-    U.Place(scenarios, w, 438, 0, 152, 32)
+    U.Place(scenarios, w, 134, 0, 152, 32)
     C.Tooltip(w.ctx, scenarios, { title = "Sample run", text = "Example data for this preview. It never changes your run history.", width = 220 })
     local hosts = C.Dropdown(w.ctx, w, 120, HOSTS, host, function(value) drag.Cancel(); host = value; stage.factor = nil; refresh() end)
-    U.Place(hosts, w, 598, 0, 120, 32)
+    U.Place(hosts, w, 294, 0, 120, 32)
     C.Tooltip(w.ctx, hosts, { title = "How the data bar shows it", text = "Bars that support it draw the painted layout. Others show text.", width = 220 })
     bar = V.Toolbar(w, w, width, 0, stage, {
         undo = Undo, redo = Redo,
@@ -1437,7 +1437,8 @@ local function Build(w)
         end
         local _, saved = L.Get(target)
         classic:SetShown(Floating() and not saved and not fixture)
-        surfaces:SetValue(target); scenarios:SetValue(scenario)
+        if S.PaintWorkspaces then S.PaintWorkspaces() end
+        scenarios:SetValue(scenario)
         hosts:SetShown(not Floating()); hosts:SetValue(host)
         bar:Paint()
         PaintPresets()
