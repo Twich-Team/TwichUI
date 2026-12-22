@@ -95,19 +95,19 @@ function V.Library(w, parent, x, y, width, height, items, spec)
         local plus = tile:CreateTexture(nil, "OVERLAY", nil, 2)
         plus:SetPoint("RIGHT", -6, 0); plus:SetSize(16, 16); plus:Hide()
         -- included but not drawn right now (a struck eye), or nothing this character can use (a lock)
-        local state = tile:CreateTexture(nil, "OVERLAY", nil, 2)
-        state:SetPoint("RIGHT", -6, 0); state:SetSize(16, 16); state:Hide()
+        local badge = tile:CreateTexture(nil, "OVERLAY", nil, 2)
+        badge:SetPoint("RIGHT", -6, 0); badge:SetSize(16, 16); badge:Hide()
         C.Tooltip(w.ctx, tile, { title = item[4], text = function()
             local present, note = false, nil
             if state then present, note = state(id) end
             return note or (present and (spec.used or "In use. Click to select it.") or "Click to add, or drag it into place.")
         end })
         tile:HookScript("OnEnter", function()
-            if not mark:IsShown() and not state:IsShown() then plus:SetTexture(D.Utility("add", "brass", 16)); plus:Show() end
+            if not mark:IsShown() and not badge:IsShown() then plus:SetTexture(D.Utility("add", "brass", 16)); plus:Show() end
         end)
         tile:HookScript("OnLeave", function() plus:Hide() end)
         spec.bind(tile, id)
-        tiles[id] = { tile = tile, icon = icon, label = label, mark = mark, plus = plus, state = state }
+        tiles[id] = { tile = tile, icon = icon, label = label, mark = mark, plus = plus, badge = badge }
     end
     local drop = V.Ring(w.ctx, panel, 2)
     drop:SetFrameLevel(panel:GetFrameLevel() + 40)
@@ -133,8 +133,8 @@ function V.Library(w, parent, x, y, width, height, items, spec)
             t.tile:SetSelected(id == selected)
             -- shown: green check. Included, not drawn: struck eye. No use to this character: lock. Otherwise empty.
             local art = unavailable and "lock" or present and not visible and "hide" or nil
-            t.state:SetShown(art ~= nil)
-            if art then t.state:SetTexture(D.Utility(art, "brass", 16)) end
+            t.badge:SetShown(art ~= nil)
+            if art then t.badge:SetTexture(D.Utility(art, "brass", 16)) end
             t.mark:SetShown(present == true and art == nil)
             if present or art then t.plus:Hide() end
             t.icon:SetDesaturated(unavailable == true)

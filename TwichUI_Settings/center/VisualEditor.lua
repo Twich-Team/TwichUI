@@ -17,7 +17,27 @@ local function Surface(id)
     if key:find("bgtexture", 1, true) or key:find("bgcolor", 1, true) or key:find("bgopacity", 1, true) or key:find("background", 1, true) then return "background" end
 end
 
+-- Formatting tools, in the order every editor shows them. A row's id says which tool holds it; an adapter's
+-- tool(row) decides first. What fits none stays in the inspector.
+local TOOLS = {
+    { key = "text", art = "text", title = "Text", words = { "font", "outline", "textcolor", "titlecolor", "bodycolor", "detailcolor", "textsize", "textscale", "textopacity", "resttimer", "restlabel" } },
+    { key = "fill", art = "fill", title = "Fill and background", words = { "bgtexture", "bgcolor", "bgopacity", "background", "restfill", "restdone", "restback", "resttexture", "padding" } },
+    { key = "border", art = "border", title = "Border", words = { "border" } },
+    { key = "layout", art = "spacing", title = "Size and arrangement", words = { "size", "spacing", "width", "height", "scale", "perline", "layout", "zoom", "opacity", "offset" } },
+}
+local function ToolFor(row)
+    if row.kind ~= "checkbox" and row.kind ~= "dropdown" and row.kind ~= "slider" and row.kind ~= "swatch" then return nil end
+    local id = row.id:lower()
+    -- text words first, so a text size is not read as a size
+    for _, i in ipairs({ 3, 1, 2, 4 }) do
+        for _, word in ipairs(TOOLS[i].words) do
+            if id:find(word, 1, true) then return TOOLS[i].key end
+        end
+    end
+end
+
 -- spec:
+--   tool(row)          -> "text", "fill", "border", "layout", or false to keep a row in the inspector
 --   page               the registered settings page whose rows the editor presents
 --   name               what the composition is called ("Marker bar")
 --   render(box)     -> { update() -> width, height, parts; scale() -> in-game scale }
@@ -53,7 +73,7 @@ function S.VisualEditor(w, spec)
     local gap, right, height = 8, 300, 560
     local wholeName = spec.whole or "Whole design"
     local stage, view, bar, context, library, inspector, stack, behaviour, tabs, crumbs, title, detail, refresh, drag
-    local parts, partByKey = {}, {}
+    local parts, partByKey, popovers = {}, {}, {}
     local selected, editing, mode = nil, true, "design"
 
     local rows, objects, surfaces = {}, {}, {}
@@ -139,6 +159,7 @@ function S.VisualEditor(w, spec)
     local function Select(key)
         local changed = selected ~= key
         selected = key
+        if changed then for _, p in pairs(popovers) do p.popover:Hide() end end
         refresh()
         if changed then stack:Top(); if S.ReflowText then S.ReflowText() end end
         return true
@@ -358,6 +379,7 @@ function S.VisualEditor(w, spec)
         depth = function() local h = history.Sync("page"); return #h.undo, #h.redo end,
         preview = function(on)
             editing = not on
+            for _, p in pairs(popovers) do p.popover:Hide() end
             stage:SetEditing(editing)
             stage:SetArea(on and 0 or x0, on and width or middle)
             refresh()
@@ -383,10 +405,12 @@ function S.VisualEditor(w, spec)
                 { enabled = function() return CanShift(Selected(), 1) end })
         end
     end
+    local quickIds = {}
     for object, list in pairs(spec.quick or {}) do
         for _, entry in ipairs(list) do
             local row = K.rowsById[entry[1]]
             if row and row.options then
+                quickIds[row.id] = true
                 local f = CreateFrame("Frame", nil, w); f:SetSize(176, 30)
                 local caption = C.Text(ctx, f, "supporting", entry[2], "supportText"); caption:SetPoint("LEFT")
                 local control = C.Stepper(ctx, f, 108, row.options.min, row.options.max, row.options.step or 1, row:GetSetting():GetValue(),
@@ -397,18 +421,48 @@ function S.VisualEditor(w, spec)
             end
         end
     end
-    Button("whole", wholeName, "select", function() return selected ~= "whole" end, function() Select("whole") end)
-    if surfaces.background then
-        Button("background", ObjectName("background"), "select", function() return selected ~= "background" end, function() Select("background") end)
+    -- which tool holds each row, and whether the selection has anything for it
+    local held = {}
+    for _, row in ipairs(rows) do
+        if objects[row.id] ~= "behaviour" and not quickIds[row.id] then
+            local key = spec.tool and spec.tool(row)
+            if key == nil then key = ToolFor(row) end
+            if key then held[row.id] = key end
+        end
     end
-    if surfaces.border then
-        Button("border", "Border", "select", function() return selected ~= "border" end, function() Select("border") end)
+    local function Has(key)
+        local object = ObjectOf(selected)
+        for _, row in ipairs(rows) do
+            if held[row.id] == key and objects[row.id] == object and row:Shown() then return true end
+        end
+        return false
     end
+    for _, tool in ipairs(TOOLS) do
+        local popover
+        local button = V.ToolButton(ctx, w, tool.key, function() popover:Toggle() end, { art = tool.art, chevron = true, label = tool.title })
+        context:Add(button, { group = "format", shown = function() return Has(tool.key) end })
+        popover = V.Popover(w, button, 334, 200)
+        popovers[tool.key] = { popover = popover, stack = V.Stack(w, popover, 12, 12, 300, 176) }
+    end
+    local choose
+    local chooser = CreateFrame("Frame", nil, w); chooser:SetSize(1, 1)
+    local selectButton = V.ToolButton(ctx, w, "choose", function()
+        choose = choose or C.ContextMenu(ctx, chooser, 210, function()
+            local out = { { label = wholeName, action = function() Select("whole") end } }
+            if surfaces.background then out[#out + 1] = { label = ObjectName("background"), action = function() Select("background") end } end
+            if surfaces.border then out[#out + 1] = { label = "Border", action = function() Select("border") end } end
+            return out
+        end, {})
+        choose:CloseMenu(); choose:OpenMenu()
+    end, { art = "select", chevron = true, label = "Select part of the design" })
+    chooser:SetParent(selectButton); chooser:ClearAllPoints(); chooser:SetPoint("BOTTOMLEFT", selectButton, "BOTTOMLEFT", 0, 0)
+    context:Add(selectButton, { group = "select" })
     if E and E.remove then
-        Button("remove", E.removeLabel or "Remove", "destroy", function() local id = Selected(); return id ~= nil and Removable(id) end,
-            function() Remove(Selected()) end, { side = "end" })
+        local remove = V.ToolButton(ctx, w, "remove", function() Remove(Selected()) end, { label = E.removeLabel or "Remove" })
+        context:Add(remove, { group = "destroy", side = "end", shown = function() local id = Selected(); return id ~= nil and Removable(id) end })
     end
-    Button("deselect", "Deselect", "clear", function() return selected ~= nil end, function() Select(nil) end, { side = "end" })
+    local clear = V.ToolButton(ctx, w, "deselect", function() Select(nil) end, { art = "cancel", label = "Clear selection" })
+    context:Add(clear, { group = "clear", side = "end", shown = function() return selected ~= nil end })
 
     -----------------------------------------------------------------------
     -- Design inspector and Behavior view. Every row is built once, in the one place it belongs.
@@ -433,8 +487,13 @@ function S.VisualEditor(w, spec)
     end
     local function Stacked(row) return row.kind == "slider" or row.kind == "dropdown" or row.kind == "swatch" end
     for _, row in ipairs(rows) do
-        if objects[row.id] ~= "behaviour" then
-            Field(stack, row, inner, Stacked(row), function() return ObjectOf(selected) == objects[row.id] and row:Shown() == true end)
+        local function Current() return ObjectOf(selected) == objects[row.id] and row:Shown() == true end
+        if held[row.id] then
+            Field(popovers[held[row.id]].stack, row, 286, Stacked(row), Current)
+        elseif quickIds[row.id] then
+            fields[row.id] = false   -- in the context bar
+        elseif objects[row.id] ~= "behaviour" then
+            Field(stack, row, inner, Stacked(row), Current)
         elseif not tabbed then
             Field(stack, row, inner, Stacked(row), function() return selected == nil and row:Shown() == true end)
         end
@@ -503,9 +562,12 @@ function S.VisualEditor(w, spec)
             steps[#steps + 1] = { ObjectName(selected) }
         end
         local top = 8 + crumbs:Set(steps) + 4
-        local object, any = ObjectOf(selected), false
+        local object, any, here = ObjectOf(selected), false, false
         for _, row in ipairs(rows) do
-            if objects[row.id] == object and row:Shown() then any = true; break end
+            if objects[row.id] == object and row:Shown() then
+                any = true
+                if not held[row.id] and fields[row.id] ~= false then here = true end
+            end
         end
         title:SetText(selected and ObjectName(selected) or "Nothing selected")
         local words = ""
@@ -515,6 +577,7 @@ function S.VisualEditor(w, spec)
             local _, note = E.state(element)
             words = note or ""
         end
+        if words == "" and any and not here then words = "Format it with the tools above." end
         detail:SetText(words)
         U.Place(title, inspector, 12, top, right - 24)
         local y = top + math.max(20, math.ceil(title:GetStringHeight() or 16)) + 8
@@ -522,24 +585,32 @@ function S.VisualEditor(w, spec)
         if words ~= "" then y = y + math.max(14, math.ceil(detail:GetStringHeight() or 14)) + 10 end
         U.Place(stack.scroll, inspector, 10, y, inner, height - y - 8)
         stack:Layout()
+        for _, p in pairs(popovers) do
+            local tall = math.min(430, p.stack:Layout() + 24)
+            p.popover:SetHeight(tall); p.stack.scroll:SetHeight(tall - 24)
+        end
     end
 
     -- Search and links land on the object, or the view, that holds the row.
     w.selectRow = function(id)
         local object = objects[id]
-        if not object or not fields[id] then return false end
+        if not object or fields[id] == nil then return false end
         if object == "behaviour" and tabbed then mode = "behaviour"; refresh(); return true end
         mode = "design"
         if object == "behaviour" then Select(nil); return true end
+        local function Reveal()
+            if held[id] then popovers[held[id]].popover:Open() end
+        end
         for _, part in ipairs(parts) do
-            if part.object == object then Select(part.key); return true end
+            if part.object == object then Select(part.key); Reveal(); return true end
         end
         if E then
             for _, item in ipairs(E.items) do
-                if E.object and E.object(item[1]) == object then SelectElement(item[1]); return true end
+                if E.object and E.object(item[1]) == object then SelectElement(item[1]); Reveal(); return true end
             end
         end
         Select(object)
+        Reveal()
         return true
     end
     w.review = w.review or {}
@@ -549,6 +620,11 @@ function S.VisualEditor(w, spec)
     w.review.selectWhole = function() return Design("whole") end
     w.review.selectPart = function(key) return Design(type(key) == "string" and partByKey[key] and key or parts[1] and parts[1].key or nil) end
     w.review.canvas = function() return Design(nil) end
+    w.review.openTool = function(key)
+        if not popovers[key] then return false end
+        popovers[key].popover:Open()
+        return popovers[key].popover:IsShown()
+    end
     w.review.behaviour = function() if behaviour then mode = "behaviour"; refresh() end return true end
     w.review.actions = function(key) return Actions(key) end
     w.review.destination = function(id) return drag and drag.Find(id) end
@@ -560,6 +636,7 @@ function S.VisualEditor(w, spec)
     refresh()
     w:HookScript("OnHide", function()
         stage:CloseMenu()
+        for _, p in pairs(popovers) do p.popover:Hide() end
         if not editing then bar:SetPreview(false) end
         selected, mode = nil, "design"   -- the next visit starts clean
         if spec.onHide then spec.onHide() end
