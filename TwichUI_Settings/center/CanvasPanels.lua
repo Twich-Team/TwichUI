@@ -61,6 +61,7 @@ end
 -- library:Paint(stateOf, selected) with stateOf(id) -> present, note, visible
 function V.Library(w, parent, x, y, width, height, items, spec)
     local panel = U.Panel(parent, x, y, width, height)
+    C.Fill(w.ctx, panel, "hoverBackground", .16, "BORDER")
     U.Section(panel, spec.title or "Elements", 12, 9, width - 24)
     local intro = U.Text(panel, spec.intro or "Drag or click to add.", "supporting", 12, 35, width - 20)
     local top = 35 + math.max(14, math.ceil(intro:GetStringHeight() or 14)) + 8
@@ -117,6 +118,54 @@ function V.Library(w, parent, x, y, width, height, items, spec)
         end
     end
     return library
+end
+
+---------------------------------------------------------------------------
+-- Breadcrumb: where the selection sits, from the whole design down. Every step but the last selects.
+---------------------------------------------------------------------------
+-- bar:Set({ { label, click }, ... }) -> height used
+function V.Breadcrumb(w, parent, x, y, width)
+    local ctx = w.ctx
+    local frame = CreateFrame("Frame", nil, parent)
+    U.Place(frame, parent, x, y, width, 20)
+    local pool, marks = {}, {}
+    local bar = { frame = frame }
+    local function Crumb(i)
+        local b = pool[i]
+        if b then return b end
+        b = CreateFrame("Button", nil, frame); b:SetHeight(20)
+        b.text = C.Text(ctx, b, "supporting", "", "supportText"); b.text:SetPoint("LEFT")
+        b:SetScript("OnClick", function(self) if self.click then self.click() end end)
+        b:SetScript("OnEnter", function(self) if self.click then self.text:SetTextColor(ctx:Color("titleText")) end end)
+        b:SetScript("OnLeave", function(self) self.text:SetTextColor(ctx:Color(self.click and "accentText" or "supportText")) end)
+        pool[i] = b
+        return b
+    end
+    function bar:Set(steps)
+        local at, line = 0, 0
+        for i, step in ipairs(steps) do
+            local b, last = Crumb(i), i == #steps
+            b.click = not last and step[2] or nil
+            b.text:SetText(step[1])
+            b.text:SetTextColor(ctx:Color(b.click and "accentText" or "supportText"))
+            local wide = math.min(width, math.ceil(C.TextWidth(b.text)) + 2)
+            local mark = marks[i]
+            if i > 1 then
+                if not mark then mark = C.Text(ctx, frame, "supporting", "›", "supportText"); marks[i] = mark end
+                if at + 14 + wide > width then line, at = line + 1, 0 end
+                mark:ClearAllPoints(); mark:SetPoint("TOPLEFT", frame, "TOPLEFT", at + 3, -line * 20 - 2); mark:Show()
+                at = at + 14
+            end
+            b:SetWidth(wide); b:ClearAllPoints(); b:SetPoint("TOPLEFT", frame, "TOPLEFT", at, -line * 20); b:Show()
+            at = at + wide
+        end
+        for i = #steps + 1, #pool do pool[i]:Hide(); if marks[i] then marks[i]:Hide() end end
+        frame:SetShown(#steps > 0)
+        local height = #steps > 0 and (line + 1) * 20 or 0
+        frame:SetHeight(math.max(1, height))
+        return height
+    end
+    return bar
 end
 
 ---------------------------------------------------------------------------

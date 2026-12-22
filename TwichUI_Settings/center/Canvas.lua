@@ -227,6 +227,7 @@ end
 --       drag = id                        what a drag of it carries (else a drag on it pans)
 --       resize = { value, min, max, step, label }
 --       level                            stacks it above other nodes (elements stay below 10; use 12)
+--       outline = { x, y, w, h }         what to outline instead of the node's own rectangle
 --   select(node or nil), menu(node or nil) -> entries
 --   resize(node, value, done)            each step while dragging the handle, then once with done = true
 --   add = { label, click(), enabled() -> bool, why }   the control under the content (optional)
@@ -236,6 +237,8 @@ function V.Stage(w, parent, x, y, width, height, spec)
     local ctx = w.ctx
     local frame = U.Panel(parent, x, y, width, height, "worked_iron")
     frame:SetClipsChildren(true)
+    -- the design canvas is a step darker than the tools around it
+    local shade = frame:CreateTexture(nil, "BORDER"); shade:SetAllPoints(); shade:SetColorTexture(0, 0, 0, .3)
     local grid = CreateFrame("Frame", nil, frame); grid:SetAllPoints()
     for i = 1, 24 do
         local line = C.Fill(ctx, grid, "separator", .13, "ARTWORK")
@@ -380,7 +383,8 @@ function V.Stage(w, parent, x, y, width, height, spec)
     -----------------------------------------------------------------------
     local function Outline(target, node)
         if not node or not stage.editing then target:Hide(); return end
-        local nx, ny, nw, nh = Rect(node)
+        -- a thin part, such as one side of a border, outlines the whole object it belongs to
+        local nx, ny, nw, nh = Rect(node.outline or node)
         target:Cover(nx, ny, nw, nh)
     end
     local function PaintHint(text)

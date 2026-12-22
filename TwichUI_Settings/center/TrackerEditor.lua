@@ -638,7 +638,7 @@ local function Build(w)
         elseif kind == "slot" then
             Item("Remove empty row", function() pending = nil; Select({ kind = "background" }) end, { disabled = pending == nil })
         else
-            if kind == "background" then
+            if kind == "background" or kind == "border" then
                 Item("Edit background", function() Select({ kind = "background" }) end)
                 if Floating() and Look then
                     Item("Custom frame", function(on) Option("trackerCustomLook", on) end, { checked = Store.Get("trackerCustomLook") })
@@ -652,7 +652,7 @@ local function Build(w)
             Item("Add row", function() AddRow() end, { disabled = not CanAddRow() })
             Item(Floating() and "Copy layout from the data bar" or "Copy layout from the on-screen tracker", CopySurface)
             Rule()
-            if kind == "background" then Item("Reset background", function() ResetFrame(false) end)
+            if kind == "background" or kind == "border" then Item("Reset background", function() ResetFrame(false) end)
             else Item("Reset appearance", function() ResetFrame(true) end) end
         end
         return out
@@ -668,6 +668,15 @@ local function Build(w)
             { key = "background", kind = "background", title = "Background", x = 0, y = 0, w = fw, h = fh },
             { key = "tracker", kind = "tracker", title = "Whole tracker", tab = SURFACES[target], x = 0, y = 0, w = fw, h = fh },
         }
+        -- The frame's edge is its own object where the frame can be styled: four thin targets, one outline.
+        if Floating() and Look then
+            local t, whole = 9 / scale, { x = 0, y = 0, w = fw, h = fh }
+            for side, edge in ipairs({ { -t * .6, -t * .6, fw + t * 1.2, t }, { -t * .6, fh - t * .4, fw + t * 1.2, t },
+                { -t * .6, 0, t, fh }, { fw - t * .4, 0, t, fh } }) do
+                out[#out + 1] = { key = side == 1 and "border" or "border:" .. side, kind = "border", title = "Border", outline = whole,
+                    x = edge[1], y = edge[2], w = edge[3], h = edge[4], level = 9 }
+            end
+        end
         for i, info in ipairs(rowsShown) do
             out[#out + 1] = { key = "row:" .. info.row, kind = "row", row = info.row, title = "Row " .. i, handle = tostring(i), tools = true,
                 x = 0, y = info.top - 1, w = fw, h = info.bottom - info.top + 2,
@@ -955,15 +964,9 @@ local function Build(w)
     inspector = U.Panel(w, width - right, TOP, right, bodyHeight)
     local inner = right - 34
     local title = U.Text(inspector, "", "sectionTitle", 12, 9, right - 90); title:SetMaxLines(2); title:SetWordWrap(true)
-    local parentButton = U.Button(inspector, "Up", right - 70, 8, 58, function()
-        if sel.kind == "part" then Select({ kind = "element", id = sel.id })
-        elseif sel.kind == "element" then
-            local part = Find(sel.id)
-            Select(part and { kind = "row", row = layout.single and 1 or part.row } or { kind = "background" })
-        elseif sel.kind == "row" or sel.kind == "slot" then Select({ kind = "background" })
-        else Select({ kind = "tracker" }) end
-    end, "secondary", 26)
-    C.Tooltip(w.ctx, parentButton, { title = "Select what contains this", width = 200 })
+    local crumbs = V.Breadcrumb(w, inspector, 12, 8, right - 24)
+    local art = inspector:CreateTexture(nil, "ARTWORK"); art:SetSize(30, 30); art:Hide()
+    C.Fill(w.ctx, inspector, "hoverBackground", .16, "BORDER")
     local detail = U.Text(inspector, "", "supporting", 12, 58, right - 24); detail:SetMaxLines(5)
     stack = V.Stack(w, inspector, 10, 100, inner, bodyHeight - 110)
 
@@ -1059,7 +1062,6 @@ local function Build(w)
     end
 
     -- What the context bar does not hold
-    stack:Text("Size, alignment, visibility and removal are in the bar above. Right-click the element for more.", "supporting", OnElement)
     stack:Text("This element is not on the tracker.", "body", All(Is("element"), function() return not Present() end))
     stack:Field("Most portraits shown", All(OnElement, function() return sel.id == "portraits" end), function(f)
         local control = C.Stepper(w.ctx, f, inner, 1, 7, 1, PartValue("count", 5), function(v) Configure(sel.id, "count", v) end)
@@ -1091,7 +1093,8 @@ local function Build(w)
 
     -- Background
     local OnBackground = Is("background")
-    local OnFrame = All(OnBackground, function() return Floating() and Look ~= nil end)
+    local OnSurface = Is("background", "border")
+    local OnFrame = All(OnSurface, function() return Floating() and Look ~= nil end)
     local function Custom() return Store.Get("trackerCustomLook") == true end
     local function Forged(id) return R.FrameLook ~= nil and id == R.FrameLook.QUIET_BORDER end
     -- The forged frame has its own artwork, so color, thickness and opacity do not apply to it.
@@ -1119,6 +1122,7 @@ local function Build(w)
         local kind = sel.kind
         if kind == "tracker" then return "Whole tracker"
         elseif kind == "background" then return "Background"
+        elseif kind == "border" then return "Border"
         elseif kind == "slot" then return "Empty row"
         elseif kind == "row" then return "Row " .. (RowIndex(sel.row) or sel.row)
         elseif sel.id then return Name(sel.id) .. (kind == "part" and " · " .. sel.part or "") end   -- the inspector's own name
@@ -1307,8 +1311,10 @@ local function Build(w)
 
     Action("reset", nil, Present, function() ResetElement(sel.id) end, { side = "end", enabled = OnElement }, "destroy")
     Action("remove", nil, Present, function() Remove(sel.id) end, { side = "end", enabled = OnElement }, "destroy")
-    Action("reset", nil, OnBackground, function() ResetFrame(false) end, { label = "Reset background", side = "end" }, "destroy")
+    Action("reset", nil, OnSurface, function() ResetFrame(false) end, { label = "Reset background", side = "end" }, "destroy")
 
+    Buttons(All(OnBackground, function() return Floating() and Look ~= nil end), { "Edit its border", function() Select({ kind = "border" }) end })
+    Buttons(Is("border"), { "Edit the fill behind it", function() Select({ kind = "background" }) end })
     stack:Heading("Space", All(OnBackground, Floating))
     Own(Slider("Padding", 0, 32, function() return Store.Get("trackerPadding") end,
         function(v, merge) Option("trackerPadding", v, merge) end, All(OnBackground, Floating), "px"), "background", "adventureTrackerPadding")
@@ -1348,10 +1354,32 @@ local function Build(w)
         end
     end
 
+    -- Tracker > Row 1 > Gold looted: each step selects what contains the next.
+    local function Trail()
+        local kind = sel.kind
+        if kind == "none" or kind == "tracker" then return {} end
+        local steps = { { "Tracker", function() Select({ kind = "tracker" }) end } }
+        local function RowStep(row)
+            steps[#steps + 1] = { "Row " .. (RowIndex(row) or row), function() Select({ kind = "row", row = row }) end }
+        end
+        if kind == "background" or kind == "border" then steps[#steps + 1] = { kind == "border" and "Border" or "Background" }
+        elseif kind == "row" then RowStep(sel.row)
+        elseif kind == "slot" then steps[#steps + 1] = { "Empty row" }
+        elseif sel.id then
+            local part = Find(sel.id)
+            if part then RowStep(layout.single and 1 or part.row) end
+            local id = sel.id
+            steps[#steps + 1] = { Name(id), function() Select({ kind = "element", id = id }) end }
+            if kind == "part" then steps[#steps + 1] = { sel.part == "icon" and "Icon" or "Text" } end
+        end
+        return steps
+    end
     local function PaintHeader()
-        local kind, name, words = sel.kind, "Nothing selected", "Click any part of the tracker. Its common controls appear in the bar above, and details appear here."
+        local kind, name, words = sel.kind, "Nothing selected", "Click any part of the tracker to edit it."
+        local picture
         if kind == "tracker" then name, words = SURFACES[target], "Scale, visibility and shared text"
-        elseif kind == "background" then name, words = "Background", Floating() and "The frame behind the tracker" or "The frame behind the data bar tracker"
+        elseif kind == "background" then name, words = "Background", Floating() and "The fill behind the tracker" or "The frame behind the data bar tracker"
+        elseif kind == "border" then name, words = "Border", "The frame around the tracker"
         elseif kind == "slot" then name, words = pending and "Empty row" or "Empty tracker", "Drag elements into it, or click one in the library."
         elseif kind == "row" then
             local count, hidden = 0, 0
@@ -1360,17 +1388,23 @@ local function Build(w)
             words = count .. (count == 1 and " element" or " elements") .. (hidden > 0 and ", " .. hidden .. " hidden" or "")
         elseif sel.id then
             local part = Find(sel.id)
-            name = Name(sel.id) .. (kind == "part" and " · " .. sel.part or "")
+            name = Name(sel.id)
+            picture = PaletteIcon(sel.id, L.BY_ID[sel.id][4])
             words = L.BY_ID[sel.id][3]
             if part then
-                if not part.visible then words = "Hidden. Turn on Visible to see it."
+                if not part.visible then words = "Hidden. Turn it on with the eye above."
                 elseif not TextMode() and not stage.byKey["element:" .. sel.id] then words = "This sample run has nothing to show for it."
                 elseif kind == "part" then words = sel.part == "icon" and "The icon follows the element's size." or "The text follows the element's size." end
             end
         end
-        title:SetText(name); detail:SetText(words)
-        parentButton:SetShown(kind ~= "none" and kind ~= "tracker")
-        local below = 14 + math.max(26, math.ceil(title:GetStringHeight() or 20))
+        local top = 8 + crumbs:Set(Trail())
+        local left = picture and 50 or 12
+        art:SetShown(picture ~= nil)
+        if picture then art:SetTexture(picture); art:ClearAllPoints(); art:SetPoint("TOPLEFT", inspector, "TOPLEFT", 12, -(top + 2)) end
+        title:SetWidth(right - left - 10); title:SetText(name)
+        U.Place(title, inspector, left, top + 4, right - left - 10)
+        local below = top + 8 + math.max(30, math.ceil(title:GetStringHeight() or 20))
+        detail:SetText(words)
         U.Place(detail, inspector, 12, below, right - 24)
         below = below + math.ceil(detail:GetStringHeight() or 14) + 10
         U.Place(stack.scroll, inspector, 10, below, inner, bodyHeight - below - 10)
@@ -1386,6 +1420,7 @@ local function Build(w)
         -- A selection that no longer exists falls back to what contained it.
         if sel.kind == "slot" and not pending and #StoredRows(layout) > 0 then sel = { kind = "background" } end
         if sel.kind == "part" and not Find(sel.id) then sel = { kind = "background" } end
+        if sel.kind == "border" and not (Floating() and Look) then sel = { kind = "background" } end
         local textMode = TextMode()
         stage:Select(KeyOf(sel))
         stage.box:SetShown(not textMode)
