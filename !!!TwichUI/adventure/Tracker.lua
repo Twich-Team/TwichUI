@@ -350,8 +350,11 @@ end
 function T.StyleSampleText(fs) StyleText(fs, true) end
 function A.TrackerLookColor(hex)
     local MS = R.MenuStyle
-    local r, g, b = MS and MS.ParseColor(hex)
-    if r then return r, g, b end
+    -- not "MS and MS.ParseColor(hex)": an "and" keeps only the first of the three values
+    if MS then
+        local r, g, b = MS.ParseColor(hex)
+        if r then return r, g, b end
+    end
     return 1, 1, 1
 end
 if R.CraftLook then
