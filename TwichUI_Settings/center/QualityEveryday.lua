@@ -168,33 +168,34 @@ end)
 ---------------------------------------------------------------------------
 S.Register("cozyBag", function(w)
     w.hasWorkspace = true
-    local width = H.ColumnWidth(w, 2)
+    local width = H.ColumnWidth(w, 1)
     local used = {}
     local guide = H.Card(w, w, "Quest guide", width, used)
     for _, id in ipairs({ "cozyBag:guide-window", "cozyBag:lock-the-guide", "cozyBag:reset-position", "cozyBag:this-character",
-        "cozyBagNotice" }) do guide.Add(id) end
+        "cozyBagNotice", "cozyBag:unlock-card" }) do guide.Add(id) end
     guide.column = 1
-    local button = H.Card(w, w, "Screen button", width, used)
-    button.column = 2
-    button.Add("cozyBagButton")
-    if R.CozyBagButton then
-        local sample = CreateFrame("Frame", nil, button.frame)
-        sample:SetSize(button.inner, 76)
-        local bag = sample:CreateTexture(nil, "ARTWORK")
-        local text = U.Text(sample, "Sleeping Bag", "body", 0, 28, button.inner)
-        button.Block(sample, 76)
-        U.OnRefresh(button.frame, function()
-            local B, D = R.CozyBagButton, R.CozyBagData
-            local size = B.Get("size")
-            U.Place(bag, sample, 8, 4, size, size)
-            local icon = D and D.item and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(D.item)
-            bag:SetTexture(icon or R.Icons.Path("sleepingBag", 64))
-            sample:SetAlpha(B.Get("opacity") / 100)
-            text:SetShown(B.Get("label") == "name")
-            U.Place(text, sample, size + 18, math.max(4, size / 2 - 2), button.inner - size - 20)
+    local guideRows = {}
+    for id in pairs(used) do guideRows[id] = true end
+    local pane
+    if R.CozyBagButton and R.CozyBagButton.Sample then
+        pane = S.CozyButtonCanvas(w, w.width, 420, w, function(row)
+            return row.kind ~= "status" and not guideRows[row.id]
         end)
+        w.selectRow = function(id)
+            if pane.selectRow(id) then return true end
+            return w.focus[id] ~= nil
+        end
+        for _, row in ipairs(R.SettingsKit.pages.cozyBag.rows) do
+            if not guideRows[row.id] then w.focus[row.id] = w.focus[row.id] or pane end
+        end
+        for key, fn in pairs(pane.review) do w.review = w.review or {}; w.review[key] = fn end
     end
-    for _, id in ipairs(H.Rest("cozyBag", used)) do button.Add(id) end
-    local cards = { guide, button }
-    U.OnRefresh(w, function() w:SetHeight(H.Columns(w, cards, 0, 2) + 4) end)
+    U.OnRefresh(w, function()
+        local y = H.Columns(w, { guide }, 0, 1) + 4
+        if pane then
+            pane:ClearAllPoints(); pane:SetPoint("TOPLEFT", w, "TOPLEFT", 0, -(y + 8))
+            y = y + 8 + pane:GetHeight()
+        end
+        w:SetHeight(y)
+    end)
 end)

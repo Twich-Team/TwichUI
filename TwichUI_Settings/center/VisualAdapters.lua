@@ -1,7 +1,7 @@
 -- Adapters that put a feature's own rendering on the lightweight Canvas (VisualEditor.lua). Loaded after the
 -- pages they replace, so each registration here is the one the Settings Center opens.
 local R = TwichUI
-local S, C = R.SettingsCenter, R.DesignComponents
+local S, C, K = R.SettingsCenter, R.DesignComponents, R.SettingsKit
 
 ---------------------------------------------------------------------------
 -- Marker bar: the bar as the game draws it, without the secure buttons. Nothing here can mark anything.
@@ -593,6 +593,57 @@ function S.RestockAppearance(parent, width, height, owner)
         onHide = function()
             local prompt = R.RestockPrompt
             if prompt and prompt.IsPreview() then prompt.Hide() end
+        end,
+    })
+    return pane
+end
+
+---------------------------------------------------------------------------
+-- The Sleeping Bag guide button (R.CozyBagButton.Sample). The guide itself stays on its page as ordinary settings.
+---------------------------------------------------------------------------
+function S.CozyButtonCanvas(parent, width, height, owner, include)
+    local pane = C.Frame(owner.ctx, "Frame", parent)
+    pane.ctx, pane.width, pane.page, pane.focus, pane.review = owner.ctx, width, "cozyBag", {}, {}
+    pane.refreshers = owner.refreshers
+    pane:SetSize(width, height + 88)
+    local function Words()
+        local row = K.rowsById.cozyBagButtonLabel
+        return row, row and row:GetSetting()
+    end
+    local function Set(value)
+        local row, setting = Words()
+        if setting and row:Enabled() then setting:SetValue(value) end
+    end
+    S.VisualEditor(pane, {
+        page = "cozyBag", name = "Guide button", whole = "Whole button", height = height, include = include,
+        classify = function() return "whole" end,
+        quick = { whole = { { "cozyBagButtonSize", "Size" }, { "cozyBagButtonOpacity", "Opacity" } } },
+        shared = "Choose Whole button for its size and visibility.",
+        elements = {
+            title = "Parts", intro = "Click to add or edit.", used = "Shown. Click to edit.",
+            items = { { "words", "Sleeping Bag words", R.Icons.Path("sleepingBag", 64), "Words beside the icon" } },
+            addLabel = "Show words", removeLabel = "Hide words",
+            name = function() return "Words" end,
+            object = function() return "words" end,
+            state = function() local on = R.CozyBagButton.Get("label") == "name"; return on, nil, on end,
+            add = function() Set("name") end,
+            remove = function() Set("icon") end,
+        },
+        render = function(box)
+            local sample
+            return {
+                scale = function() return 1 end,
+                update = function()
+                    sample = sample or R.CozyBagButton.Sample(box)
+                    sample.frame:ClearAllPoints(); sample.frame:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+                    local w, h, size, words = sample.Update()
+                    local parts = { { key = "cozy:icon", title = "Icon", object = "whole", x = 0, y = 0, w = size, h = h } }
+                    if words > 0 then
+                        parts[2] = { key = "cozy:words", element = "words", object = "words", title = "Words", x = size + 6, y = 0, w = words, h = h }
+                    end
+                    return w, h, parts
+                end,
+            }
         end,
     })
     return pane
