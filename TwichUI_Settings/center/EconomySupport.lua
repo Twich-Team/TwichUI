@@ -238,6 +238,11 @@ local function ConfirmationAppearance(parent,width,w)
         if not pane then return false end
         return pane.review[what=="cancel" and "selectBorder" or "selectBackground"]()
     end
+    w.review.restockFormat=function(what)
+        w:SelectCombatTab("appearance")
+        Build()
+        return pane~=nil and pane.review.openTool(what)
+    end
     return parent:GetHeight()
 end
 

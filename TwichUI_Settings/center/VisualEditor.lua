@@ -621,7 +621,13 @@ function S.VisualEditor(w, spec)
     w.review.selectWhole = function() return Design("whole") end
     w.review.selectPart = function(key) return Design(type(key) == "string" and partByKey[key] and key or parts[1] and parts[1].key or nil) end
     w.review.canvas = function() return Design(nil) end
+    -- "fill", or "background:fill" to select first
     w.review.openTool = function(key)
+        local object, tool = tostring(key):match("^(%a+):(%a+)$")
+        if object then
+            Design(object == "part" and parts[1] and parts[1].key or object)
+            key = tool
+        end
         if not popovers[key] then return false end
         popovers[key].popover:Open()
         return popovers[key].popover:IsShown()

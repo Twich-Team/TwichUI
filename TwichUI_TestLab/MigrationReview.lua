@@ -1373,6 +1373,21 @@ function M.SettingsCleanPlan(focused)
         Quality("gear","gear")
         Quality("stat-priority-drag","statWeights","drag")
         Quality("compact-qol","qol","compact")
+        -- Canvas editors: formatting tools, the newer editors and their interaction states
+        Economy("restock-canvas-fill","restock","restockFormat","background:fill")
+        Economy("restock-canvas-border","restock","restockFormat","border:border")
+        Quality("marker-bar-layout","markersBar","openTool","whole:layout")
+        Quality("camping-part","camping","selectPart")
+        Quality("camping-background","camping","openTool","background:fill")
+        Quality("food-border","food","openTool","border:border")
+        Quality("notifications-text","notificationsLook","openTool","part:text")
+        Adventure("fishing-hud-canvas","fishingHud","selectPart")
+        Adventure("navigation-look","navigationLook","selectPart")
+        Quality("cozy-bag-canvas","cozyBag","selectPart")
+        Quality("stat-weights","statWeights")
+        Quality("profiles","profiles")
+        Quality("sharing","sharing")
+        Quality("appearance","globalAppearance")
         return plan
     end
     if focused=="combatsettings" then
