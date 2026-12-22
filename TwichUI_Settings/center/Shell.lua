@@ -480,8 +480,8 @@ function S.Open(key,rowId)
             focusedRow,focusedFrame=rowId,f
             local row=K.rowsById[rowId]; footer:SetText(row and ("Selected setting · "..row:GetName()) or "Selected setting")
         else
-            fallbackRow=rowId; fallbackButton:SetShown(not narrow)
-            local row=K.rowsById[rowId]; footer:SetText((row and row:GetName() or "This setting").." is available in the previous settings window.")
+            fallbackRow=rowId   -- no hand-off to the previous settings window
+            local row=K.rowsById[rowId]; footer:SetText((row and row:GetName() or "This setting").." isn't shown on this page.")
         end
     end
     NavPaint(); win:Raise(); QueueTextReflow()

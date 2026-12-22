@@ -125,7 +125,7 @@ S.Register("overview", function(w)
     U.Text(nextStep, "Fine-tune your interface.", "body", 20, 108, rightW-40)
     U.Button(nextStep, "Open Interface ›", 20, 157, math.floor(rightW*.60), function() U.Go("category:interface") end, "primary", 34)
     w:SetHeight(676)
-    U.AppendDetails(w,{detailLabel="General settings & help",fallback="Open classic settings",fallbackInDetails=true})
+    U.AppendDetails(w,{detailLabel="General settings & help",fallback=false})
 end)
 
 local function GroupLabel(key)
