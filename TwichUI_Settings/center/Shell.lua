@@ -18,6 +18,7 @@ local side,sideRule,layoutButton,layoutRule,layoutHint,doneButton,foresightFoote
 local childLists={interface={},combat={},alerts={},adventure={},economy={}}
 -- settings shown somewhere other than the page that declares them
 local MOVED={gearHints="tooltips",gearReveal="tooltips",adventureRatingTooltips="tooltips"}
+S.movedSettings=MOVED
 local function IsForesight(key) return key=="reminders" or key=="ammoCustom" end
 local function Presentation(key)
     if key=="ammoCustom" then return "reminders" end
@@ -370,6 +371,9 @@ function S.Open(key,rowId)
     currentKey=key
     local page=K.pages[key]
     if page and page.def.onShow and (key=="fishing" or key=="troubleshooting") then page.def.onShow() end
+    -- The window is shown before a page is built: a page built on the first open, while the window was still
+    -- hidden, drew nothing in the client for the rest of the session (Vendor restocking opened by capture or link).
+    win:Show()
     current=View(key)
     if current.SetRoute then current:SetRoute(key) end
     if current.combatTabByRoute and prior~=key then current:SelectCombatTab(current.combatTabByRoute[key]) end

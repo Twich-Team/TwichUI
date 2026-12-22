@@ -568,7 +568,7 @@ local function RunPose(t,pose)
             -- An opened route is not a drawn page: the page's own text must have a place inside the window.
             local center=R.SettingsCenter
             if center and center.Frame and frame==center.Frame() then
-                local page,placed,queue,i=center.Workspace(),0,{},1
+                local page,placed,queue,i,absent=center.Workspace(),0,{},1,false
                 queue[1]=page
                 local left,bottom,width,height=frame:GetRect()
                 while queue[i] and i<=1000 do
@@ -577,14 +577,25 @@ local function RunPose(t,pose)
                         for _,region in ipairs({node:GetRegions()}) do
                             if region:IsVisible() and region:IsObjectType("FontString") and (region:GetText() or "")~="" then
                                 local x,y,w,h=region:GetRect()
-                                if x and y and w and h and w>0 and h>0 and left and x+w>left and x<left+width and y+h>bottom and y<bottom+height then placed=placed+1 end
+                                if x and y and w and h and w>0 and h>0 and left and x+w>left and x<left+width and y+h>bottom and y<bottom+height then
+                                    placed=placed+1
+                                    if region:GetText():find("not installed",1,true) then absent=true end
+                                end
                             end
                         end
                         for _,child in ipairs({node:GetChildren()}) do queue[#queue+1]=child end
                     end
                 end
                 t:Fact(key..".page.placed.text",placed)
-                t:Check(placed>=5,"settings page content is on screen, not only its title and tabs")
+                if absent and pose.page=="restedxp" then
+                    t:Fact(key..".page.state","provider not installed; its notice is on screen")
+                else t:Check(placed>=5,"settings page content is on screen, not only its title and tabs") end
+                -- A setting shown away from the page that declares it must be on its destination.
+                if pose.page=="tooltips" then
+                    for id,destination in pairs(center.movedSettings or {}) do
+                        if destination=="tooltips" and R.SettingsKit.rowsById[id] then t:Check(page.focus[id]~=nil,"Tooltips shows "..id) end
+                    end
+                end
             end
         end,key,{seconds=.75,frames=4,timeout=5,signature=review and review.signature or function() return Signature(frame) end,ready=review and review.ready,report=true,
             requireUnobstructed=(selection=="settingsexperience" or IsCleanReview(selection))})==false then
@@ -1218,6 +1229,7 @@ function M.SettingsCleanPlan(focused)
         Economy("restock-items","restockItems","restockSample")
         Economy("restock-picker","restockItems","openPicker")
         Economy("workshop-overview","workshop")
+        Economy("tooltips-settings","tooltips")
         Economy("workshop-tooltip","tooltips","combatTab","tooltip")
         Economy("workshop-tooltip-shift","tooltips","tooltipMode","shift")
         Economy("workshop-market","workshop","combatTab","market")
