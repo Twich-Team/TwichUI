@@ -67,7 +67,7 @@ S.Register("reminders",function(w)
         if env.templatePreview() then return templateHandle and RM.RuleEditView(templateHandle) end
         return Current()
     end
-    U.Icon(w,"reminders",5,11,47)
+    U.Icon(w,"foresight",5,11,47)
     U.Text(w,"Foresight","title",63,7,330)
     U.Text(w,"Custom reminders & alerts","body",64,42,470)
     local countLabel=U.Text(w,"","supporting",width-320,29,150);countLabel:SetJustifyH("RIGHT")

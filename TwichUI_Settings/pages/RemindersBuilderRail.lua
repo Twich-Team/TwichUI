@@ -68,7 +68,7 @@ function Rail.Build(rightWidth, height, onSelect, onEdit)
     local crest = left:CreateTexture(nil, "ARTWORK")
     crest:SetSize(36, 36)
     crest:SetPoint("TOPLEFT", 22, -17)
-    R.Icons.Apply(crest, "reminders", 36)
+    R.Icons.Apply(crest, "foresight", 36)
     Divider(65)
 
     local w = WIDTH - INSET * 2

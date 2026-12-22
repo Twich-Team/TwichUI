@@ -1387,7 +1387,7 @@ do
   -- besides the sheets, only a feature's own artwork cut by its own tool (Healer Watch: tools/make_healer_watch_art.py; the
   -- Reminders designer's emblem: tools/make_reminder_designer_art.py; Guild Locations: tools/make_guild_locations_art.py; Action bar glows: tools/make_bar_glows_art.py;
   -- Fishing: tools/make_fishing_art.py)
-  local OWN = { executeRange = true, classPortrait = true, healerWatch = true, healerWatchDrink = true, reminderDesigner = true, guildLocations = true, barGlows = true, camping = true, magicInventory = true, fishing = true }
+  local OWN = { executeRange = true, classPortrait = true, healerWatch = true, healerWatchDrink = true, reminderDesigner = true, guildLocations = true, barGlows = true, camping = true, magicInventory = true, fishing = true, foresight = true }
   local count, own, loot, center = 0, 0, 0, 0
   for id, e in pairs(Icons.list) do
     if e.source == "lootRolls" then loot = loot + 1 end
@@ -1405,7 +1405,7 @@ do
   end
   assert(center == 15, "registered artwork used by V2.5 Settings Center")
   assert(count == #SHEET and count == 48, "the six original sheets: " .. count)
-  assert(own - loot == 10, "the feature paintings including Fishing and Execute Range: " .. (own - loot))
+  assert(own - loot == 11, "the feature paintings including Foresight, Fishing and Execute Range: " .. (own - loot))
   assert(loot == 14, "Loot Rolls' own icons: " .. loot)
   assert(Icons.Path("home", 20):find("%-small$") and not Icons.Path("home", 40):find("%-small$"), "the 32 px file when drawn small")
   local stub = { SetTexCoord = function() end, SetVertexColor = function() end }

@@ -493,6 +493,9 @@ S.Register("sharing", function(w)
     for _, step in ipairs({ "invite", "contents", "download", "choose", "apply", "done" }) do
         w.review["receive-" .. step] = function() Show("receive"); receiving.ReviewStep(step) end
     end
+    for _, step in ipairs({ "what", "contents", "features", "who", "review" }) do
+        w.review["send-" .. step] = function() Show("send"); sending.ReviewStep(step) end
+    end
     w.review.transfer = function() Show("transfer") end
     for _, name in ipairs({ "trusted", "compat", "preferences" }) do
         w.review[name] = function() tab, scroll = name, 0; Show("home") end

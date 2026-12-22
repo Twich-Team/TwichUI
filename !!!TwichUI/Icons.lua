@@ -104,6 +104,8 @@ local list = {
     quickKeybind = Sheet("quickKeybind"),         -- a gold key on a dark keyboard key (Quality of life)
     -- the fourth sheet (assets/settings-icons-4-source.png, 3 x 2): Reminders and the parts of its editor
     reminders = Sheet("reminders"),               -- a rolled parchment scroll with a bronze ribbon (the sixth sheet)
+    -- Foresight's own mark: the owner's eye talisman (assets/foresight/). `reminders` above stays the generic reminder.
+    foresight = { file = ICONS .. "foresight", small = ICONS .. "foresight-small", size = 128, pad = 3, source = "foresight" },
     reminderShow = Sheet("reminderShow"),         -- a parchment shield in a bronze frame (Show)
     reminderWhen = Sheet("reminderWhen"),         -- three connected nodes (When)
     reminderPlacement = Sheet("reminderPlacement"), -- a panel within four corner marks (Placement)

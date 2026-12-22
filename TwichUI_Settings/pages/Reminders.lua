@@ -735,7 +735,7 @@ local function Count()
 end
 
 K.Page({
-    key = "reminders", icon = "reminders", name = "Foresight", order = 22, group = "everyday",
+    key = "reminders", icon = "foresight", name = "Foresight", order = 22, group = "everyday",
     description = "Create and manage reminders that appear when your conditions are met.", compact = true, materialHeader = true,
     keywords = "foresight reminder reminders shield equip equipment gear off hand offhand main hand weapon two-handed fishing pole item missing artwork icon picture words text alert notice condition conditions rule rules when combat dead ghost alive mounted mount resting rested inn city dungeon raid instance preview test simulate simulation position move character class ammo ammunition arrows bullets quiver ranged bow gun crossbow hunter out of ammo no ammo wrong ammo talent talents specialization spec tree weapon oil wizard oil mana oil sharpening stone weightstone poison enchant enchantment imbue temporary well fed food buff eat sound sounds alert audio play",
     overview = {
@@ -751,7 +751,7 @@ K.Page({
     when = function() return R.Reminders ~= nil and R.ReminderController ~= nil and R.RemindersEditor ~= nil and R.RemindersDesigner ~= nil and R.RemindersPlain ~= nil end,
     build = function()
         K.Card({
-            title = "Reminders", icon = "reminders", compact = true, inPageHeader = true,
+            title = "Reminders", icon = "foresight", compact = true, inPageHeader = true,
             switchLabels = { "Enabled", "Disabled" },
             what = "Shows artwork, an icon or a few words while conditions you choose are true, such as an empty off hand, and hides it the rest of the time.",
             help = "Choose a template or start from scratch. Set its appearance, edit its conditions, then turn it on.",

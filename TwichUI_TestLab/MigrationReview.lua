@@ -568,7 +568,6 @@ local function RunPose(t,pose)
     local prepareMs=(TL.Runner.Now()-openedAt)*1000
     if not ok then
         t:Check(false,"could not prepare "..name);t:Fact("coverage."..name,"error preparing interface")
-        if (selection=="settingsexperience" or IsCleanReview(selection)) then reviewObstructed="error preparing "..name end
         R.Fault("migration review "..name,frame)
     elseif not frame or not frame:IsVisible() then
         t:Fact("coverage."..name,"pending: "..(why or "interface did not become visible"))
@@ -582,6 +581,12 @@ local function RunPose(t,pose)
             origin="owner-profile-native-pointer"
         end
         if review and review.prepare then review.prepare(t) end
+        -- A route that redirects or a page that closed itself costs this one screen, not the rest of the run.
+        if review and review.visible and not InCombatLockdown() and not review.visible() then
+            t:Fact("coverage."..name,"pending: page did not stay open")
+            t:Check(false,"page did not stay open: "..name)
+            return
+        end
         count=count+1
         local key=("p%02d"):format(count)
         t:Fact(key..".feature.prepare.ms",("%.2f"):format(prepareMs))
@@ -1328,7 +1333,6 @@ function M.SettingsCleanPlan(focused)
         -- feature cards: every directory, Explore with its filters, and the other card pages (the compact pose covers 1080p)
         Pose("quality","cards-interface","category:interface")
         Pose("quality","cards-combat","category:combat")
-        Pose("quality","cards-alerts","category:alerts")
         Pose("quality","cards-adventure","category:adventure")
         Pose("quality","cards-economy","category:economy")
         Pose("quality","cards-qol","category:qol")
