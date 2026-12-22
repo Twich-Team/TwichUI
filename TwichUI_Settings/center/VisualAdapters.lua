@@ -398,3 +398,92 @@ S.Register("fishingHud", function(w)
         end,
     })
 end)
+
+---------------------------------------------------------------------------
+-- Navigation appearance: the real preview frame and arrow, and a sample route drawn by the map painter
+---------------------------------------------------------------------------
+S.Register("navigationLook", function(w)
+    local NF, NP = R.NavFrame, R.NavPrefs
+    local TRAIL_W, TRAIL_H = 360, 130
+    local NAME = { frame = "Frame", words = "Text", arrow = "Arrow", trail = "Map trail" }
+    S.VisualEditor(w, {
+        page = "navigationLook", name = "Navigation",
+        objectName = function(key) return NAME[key] end,
+        classify = function(row)
+            if Has(row.id, "trail", "ants", "antspeed") then return "trail" end
+            if Has(row.id, "arrow") then return "arrow" end
+            if Has(row.id, "font", "textsize", "titlecolor", "textcolor", "accent") then return "words" end
+            if Has(row.id, "framescale", "theme", "border", "bgtexture", "bgcolor", "bgopacity", "background") then return "frame" end
+            return "behaviour"
+        end,
+        render = function(box)
+            local frame = NF.New(true, "TwichUINavigationCanvas")
+            local f = frame.f
+            f:SetParent(box); f:SetClampedToScreen(false)
+            local arrow, drawArrow
+            if R.NavArrow then arrow, drawArrow = R.NavArrow.Sample(box) end
+            local map = CreateFrame("Frame", nil, box)
+            map:SetSize(TRAIL_W, TRAIL_H)
+            local shade = map:CreateTexture(nil, "BACKGROUND")
+            shade:SetAllPoints(); shade:SetColorTexture(0.10, 0.11, 0.09, 1)
+            local painter = R.NavPaint.New(map)
+            local function Trail()
+                local xs, ys = {}, {}
+                for i, p in ipairs({ { .09, .76 }, { .22, .46 }, { .41, .58 }, { .6, .3 }, { .76, .62 }, { .92, .34 } }) do
+                    xs[i], ys[i] = TRAIL_W * p[1], -TRAIL_H * p[2]
+                end
+                local r, g, b = NP.Rgb(NP.Get("trailColor"))
+                local a, thickness = NP.Get("trailOpacity") / 100, NP.Get("trailWidth")
+                painter:Begin()
+                if NP.Get("trailStyle") == "dots" then
+                    local dx, dy = {}, {}
+                    local n = R.NavPaint.Ants(xs, ys, #xs, 12, 0, 200, dx, dy)
+                    for i = 1, n do painter:Dot(dx[i], dy[i], thickness + 3, r, g, b, a) end
+                else
+                    for i = 1, #xs - 1 do painter:Line(xs[i], ys[i], xs[i + 1], ys[i + 1], r, g, b, a, thickness) end
+                end
+                painter:End()
+            end
+            return {
+                scale = function() return 1 end,
+                update = function()
+                    local attached = NP.Get("arrowAttached")
+                    if arrow then
+                        drawArrow()
+                        arrow:SetParent(attached and f or box)
+                        arrow:SetScale(attached and 0.8 or NP.Get("arrowScale") / 100)
+                        frame.arrowSlot = attached and arrow or nil
+                    end
+                    frame:Style(); frame:Update(NF.SAMPLE); frame:Layout(); frame:Show()
+                    local scale = NP.Get("frameScale") / 100
+                    local fw, fh = f:GetWidth() * scale, f:GetHeight() * scale
+                    local total = math.max(fw, TRAIL_W)
+                    local left = (total - fw) / 2
+                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", box, "TOPLEFT", left / scale, 0)
+                    local parts = {
+                        { key = "frame", object = "frame", title = "Frame", x = left, y = 0, w = fw, h = fh },
+                        { key = "words", object = "words", title = "Text", x = left + fw * .22, y = fh * .2, w = fw * .66, h = fh * .6, level = 13 },
+                    }
+                    local y = fh + 16
+                    if arrow then
+                        local s = attached and scale * 0.8 or NP.Get("arrowScale") / 100
+                        local aw, ah = arrow:GetWidth() * s, arrow:GetHeight() * s
+                        if attached then
+                            parts[#parts + 1] = { key = "arrow", object = "arrow", title = "Arrow", x = left + 4, y = fh * .25, w = aw, h = fh * .7, level = 14 }
+                        else
+                            arrow:ClearAllPoints(); arrow:SetPoint("TOPLEFT", box, "TOPLEFT", (total - aw) / 2 / s, -y / s)
+                            parts[#parts + 1] = { key = "arrow", object = "arrow", title = "Arrow", x = (total - aw) / 2, y = y, w = aw, h = ah }
+                            y = y + ah + 16
+                        end
+                    end
+                    map:ClearAllPoints(); map:SetPoint("TOPLEFT", box, "TOPLEFT", (total - TRAIL_W) / 2, -y)
+                    Trail()
+                    parts[#parts + 1] = { key = "trail", object = "trail", title = "Map trail", x = (total - TRAIL_W) / 2, y = y, w = TRAIL_W, h = TRAIL_H }
+                    return total, y + TRAIL_H, parts
+                end,
+            }
+        end,
+    })
+    w.review = w.review or {}
+    w.review.combatTab = function(key) return w.review.selectPart(key == "trail" and "trail" or "frame") end
+end)

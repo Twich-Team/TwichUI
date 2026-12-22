@@ -120,7 +120,7 @@ function S.VisualEditor(w, spec)
                     x = edge[1], y = edge[2], w = edge[3], h = edge[4], level = 9 }
             end
             for _, part in ipairs(parts) do
-                out[#out + 1] = { key = part.key, title = part.title, x = part.x, y = part.y, w = part.w, h = part.h, level = 12 }
+                out[#out + 1] = { key = part.key, title = part.title, x = part.x, y = part.y, w = part.w, h = part.h, level = part.level or 12 }
             end
             return out
         end,

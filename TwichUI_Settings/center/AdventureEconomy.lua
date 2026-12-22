@@ -579,15 +579,6 @@ AdventurePage("navigation",{
         Tab("arrival","Arrival",Group("Arrival and rerouting","Arriving and leaving the route")),
     },
 })
-AdventurePage("navigationLook",{
-    previewTitle="Navigation appearance preview",preview=NavigationSample,previewHeight=330,
-    tabs={
-        Tab("placement","Placement",Group("Frame placement","Preview","Frame and arrow")),
-        Tab("type","Text",Group("Instruction and destination","Text")),
-        Tab("trail","Trail",Group("Map trail","The trail")),
-        Tab("surface","Surface",Group("Guide surface","Frame theme","Frame background and border")),
-    },
-})
 Register("npcs",{
     previewTitle="Sample vendor and trainer markers",preview=NpcSample,
     quick={"npcMap","npcs:your-list","npcMapIconSize","npcMapReports"},
