@@ -50,7 +50,7 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     local text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     text:SetJustifyH("LEFT"); text:SetJustifyV("MIDDLE"); text:SetWordWrap(false)
     -- A category always reserves a slot for its mark and one for its chevron, so names never move or crowd them.
-    local left, edge = category and 36 or 10, category and -36 or -22
+    local left, edge = category and 36 or 10, category and -33 or -22
     text:SetPoint("LEFT", left, 0); text:SetPoint("RIGHT", edge, 0)
     text:SetHeight(22)
     text:SetText(label)
@@ -74,7 +74,7 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     function b:SetExpanded(on) if chevron then chevron:SetRotation(on and 0 or math.pi / 2) end end
 
     local mark = S.ReleaseMark(ctx, b, 14)
-    mark:SetPoint("RIGHT", category and -20 or -4, 0)
+    mark:SetPoint("RIGHT", category and -18 or -4, 0)
     function b:SetBadge(badge, summary) mark:Set(badge, summary) end
     function b:SetSelected(on)
         selected = on == true

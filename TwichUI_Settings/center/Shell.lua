@@ -12,7 +12,7 @@ local pageTitle, pageIcon, pageDescription, pageHeader
 local settingQuery=false
 local refreshTimer,textReflowTimer,lastTextReflow
 local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedFrame, clearFocus, backDestination
-local WIDTH, HEIGHT, SIDEBAR = 1494, 880, 274   -- the workspace keeps WIDTH - SIDEBAR - 57
+local WIDTH, HEIGHT, SIDEBAR = 1502, 880, 282   -- the workspace keeps WIDTH - SIDEBAR - 57
 local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 754
 local navScroll,navBody,navGroup
 local navGuides,childTop={},{}

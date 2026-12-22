@@ -65,11 +65,11 @@ function V.Library(w, parent, x, y, width, height, items, spec)
     U.Section(panel, spec.title or "Elements", 12, 9, width - 24)
     local intro = U.Text(panel, spec.intro or "Drag or click to add.", "supporting", 12, 35, width - 20)
     local top = 35 + math.max(14, math.ceil(intro:GetStringHeight() or 14)) + 8
-    local gap = 2
-    local rowH = math.max(32, math.min(40, math.floor((height - top - 6) / math.max(1, #items)) - gap))
+    local gap = 1
+    local rowH = math.max(31, math.min(40, math.floor((height - top - 4) / math.max(1, #items)) - gap))
     local scroll, body = C.Scroll(w.ctx, panel, "compact")
     local rowW = width - 22
-    U.Place(scroll, panel, 6, top, rowW, height - top - 6)
+    U.Place(scroll, panel, 6, top, rowW, height - top - 4)
     scroll.ScrollBar:ClearAllPoints()
     scroll.ScrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 2, 0)
     scroll.ScrollBar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 2, 0)
@@ -288,7 +288,7 @@ function V.Thumbnails(w, parent, width, count, spec)
                 tile.edge:SetShown(entry.path ~= nil and entry.border == true)
                 if entry.border and R.FrameLook then
                     -- draws the forged frame for that choice and hides it when the tile holds another
-                    R.FrameLook.Frame(tile.edge, { Get = function() return entry.value end }, 40)
+                    R.FrameLook.Frame(tile.edge, { Get = function() return entry.value end }, 22)
                 end
                 if entry.forged then
                     tile.edge:SetBackdrop(nil)
