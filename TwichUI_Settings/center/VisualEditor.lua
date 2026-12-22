@@ -490,7 +490,7 @@ function S.VisualEditor(w, spec)
             local id = ElementOf(selected)
             library:Paint(function(item)
                 local included, note, drawn = E.state(item)
-                return included, note, drawn ~= false
+                return included, note, drawn ~= false, E.listed ~= nil and not E.listed(item)
             end, id, E.listed and function(item) return showAll or E.listed(item) end or nil)
         end
         if not editing then return end

@@ -253,6 +253,27 @@ function C.PlaceFloating(popup, anchor, side, gap)
     return side
 end
 
+-- Keeps an already placed popup inside the window that owns it, moving it (never resizing it) off any edge it
+-- crosses. A popup larger than the window, or one owned by the screen itself, is left to the screen clamp.
+function C.KeepInside(popup, anchor, host, side, gap)
+    if not host or host == UIParent or not host:GetLeft() or not anchor:GetLeft() then return end
+    gap = gap or 4
+    local scale = popup:GetEffectiveScale()
+    local a, h = anchor:GetEffectiveScale() / scale, host:GetEffectiveScale() / scale
+    local left, right, top, bottom = anchor:GetLeft() * a, anchor:GetRight() * a, anchor:GetTop() * a, anchor:GetBottom() * a
+    local hl, hr, ht, hb = host:GetLeft() * h + 6, host:GetRight() * h - 6, host:GetTop() * h - 6, host:GetBottom() * h + 6
+    local width, height = popup:GetWidth(), popup:GetHeight()
+    if width > hr - hl or height > ht - hb then return end
+    local x, y = left, bottom - gap
+    if side == "above" then y = top + gap + height
+    elseif side == "right" then x, y = right + gap, top
+    elseif side == "left" then x, y = left - gap - width, top end
+    local cx, cy = math.max(hl, math.min(hr - width, x)), math.max(hb + height, math.min(ht, y))
+    if cx == x and cy == y then return end
+    popup:ClearAllPoints()
+    popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", cx - left, cy - bottom)
+end
+
 local function OwnedBy(frame, popup)
     while frame do if frame == popup then return true end; frame = frame.designFloatingOwner end
     return false
@@ -1179,6 +1200,7 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
             if placement == "above" then popup:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, gap)
             else popup:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -gap) end
         end
+        if context then C.KeepInside(popup, anchor, host, side or placement, side and 10 or gap) end
     end
     local function RevealIndex()
         if not visible[index] then return end
