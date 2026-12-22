@@ -18,19 +18,24 @@ function V.Toolbar(w, parent, right, y, stage, spec)
         { body = "Hide every editing aid and see the frame as it is drawn in game. Press it again to edit." })
     local undo = Button("undo", 4, function() spec.undo() end)
     local redo = Button("redo", 12, function() spec.redo() end)
-    Button("zoomOut", 2, function() stage:Step(-1) end, { body = "The mouse wheel zooms at the pointer." })
-    local label = Add(U.Text(parent, "", "supporting", 0, y + 8, 46), 2); label:SetJustifyH("CENTER")
-    Button("zoomIn", 8, function() stage:Step(1) end, { body = "The mouse wheel zooms at the pointer. Drag empty space to pan." })
     local fit = Button("fit", 4, function() stage:Fit() end)
+    Button("zoomOut", 2, function() stage:Step(-1) end, { body = "The mouse wheel zooms at the pointer." })
+    local holder = CreateFrame("Frame", nil, parent); holder:SetSize(46, 30)
+    local label = U.Text(holder, "", "supporting", 0, 8, 46); label:SetJustifyH("CENTER")
+    Add(holder, 2)
+    Button("zoomIn", 8, function() stage:Step(1) end, { body = "The mouse wheel zooms at the pointer. Drag empty space to pan." })
     local actual = Button("actual", 0, function() stage:SetZoom(1) end,
         { body = "The size on your screen, whatever the settings window is scaled to." })
+    -- the commands run from the left of the canvas panel's first row; actual size sits at its far end
     local function Place()
-        local x = right
-        for i = #order, 1, -1 do
-            local item = order[i]
-            local width = item.frame.Fit and item.frame:Fit() or item.frame:GetWidth()
-            x = x - item.gap - width
-            U.Place(item.frame, parent, x, item.frame == label and y + 8 or y + 1)
+        local x, rowY, width = stage:Chrome(1)
+        local level = stage.frame:GetFrameLevel() + 80
+        for i, item in ipairs(order) do
+            local frame = item.frame
+            local wide = frame.Fit and frame:Fit() or frame:GetWidth()
+            frame:SetFrameLevel(level)
+            local at = i == #order and x + width - math.max(wide, frame == label and 46 or wide) or nil
+            if at then U.Place(frame, parent, at, rowY) else U.Place(frame, parent, x, rowY); x = x + wide + item.gap end
         end
     end
     function bar:SetShown(shown)
@@ -65,8 +70,7 @@ end
 --   search             optional: a search field over the items' names and categories
 -- library:Paint(stateOf, selected) with stateOf(id) -> present, note, visible
 function V.Library(w, parent, x, y, width, height, items, spec)
-    local panel = U.Panel(parent, x, y, width, height)
-    C.Fill(w.ctx, panel, "hoverBackground", .16, "BORDER")
+    local panel = V.Panel(w.ctx, parent, x, y, width, height)
     U.Section(panel, spec.title or "Elements", 12, 9, width - 24)
     local intro = U.Text(panel, spec.intro or "Drag or click to add.", "supporting", 12, 35, width - 20)
     local top = 35 + math.max(14, math.ceil(intro:GetStringHeight() or 14)) + 8

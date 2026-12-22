@@ -212,6 +212,56 @@ function V.Ring(ctx, host, thickness)
 end
 
 ---------------------------------------------------------------------------
+-- Surfaces: flat charcoal with an even, thin neutral outline
+---------------------------------------------------------------------------
+-- The canvas and the panels beside it. No heavy frame art, so the design being edited is the brightest thing.
+function V.Panel(ctx, parent, x, y, width, height, fill)
+    local p = C.Frame(ctx, "Frame", parent)
+    U.Place(p, parent, x, y, width, height)
+    C.Fill(ctx, p, fill or "panelBackground", 1)
+    for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local line = C.Fill(ctx, p, "separator", .9, "BORDER")
+        line:ClearAllPoints(); line:SetPoint(side[1]); line:SetPoint(side[2])
+        if side[3] then line:SetHeight(1) else line:SetWidth(1) end
+    end
+    return p
+end
+
+-- Inside the canvas panel, above the grid: one row for the editor's commands and one for the selection's.
+V.CHROME = 80
+
+-- A fine grid: a line every 18 units, a little stronger every fifth, each one screen pixel thick.
+local GRID_STEP, GRID_MAJOR = 18, 5
+local function Grid(ctx, host, width, height)
+    local grid = CreateFrame("Frame", nil, host); grid:SetAllPoints()
+    local lines = {}
+    local function Add(upright, i)
+        local line = C.Fill(ctx, grid, "separator", i % GRID_MAJOR == 0 and .2 or .09, "ARTWORK")
+        if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false); line:SetTexelSnappingBias(0) end
+        line:ClearAllPoints()
+        if upright then
+            line:SetPoint("TOPLEFT", GRID_STEP * i, 0); line:SetPoint("BOTTOMLEFT", GRID_STEP * i, 0)
+        else
+            line:SetPoint("TOPLEFT", 0, -GRID_STEP * i); line:SetPoint("TOPRIGHT", 0, -GRID_STEP * i)
+        end
+        lines[#lines + 1] = { line, upright }
+    end
+    for i = 1, math.floor((width - 1) / GRID_STEP) do Add(true, i) end
+    for i = 1, math.floor((height - 1) / GRID_STEP) do Add(false, i) end
+    local function Sharpen()
+        local D = R.DesignTheme
+        local ppu = D.PixelsPerUnit and D.PixelsPerUnit(grid) or 1
+        local one = 1 / (ppu and ppu > 0 and ppu or 1)
+        for _, entry in ipairs(lines) do
+            if entry[2] then entry[1]:SetWidth(one) else entry[1]:SetHeight(one) end
+        end
+    end
+    grid:SetScript("OnShow", Sharpen)
+    Sharpen()
+    return grid
+end
+
+---------------------------------------------------------------------------
 -- The stage
 ---------------------------------------------------------------------------
 -- spec:
@@ -233,21 +283,22 @@ end
 --   add = { label, click(), enabled() -> bool, why }   the control under the content (optional)
 --   zoomed()                             after the zoom changes (optional)
 -- A V.Drag is attached with stage:SetDrag.
+-- x, y, width, height bound the whole canvas panel. Its top V.CHROME units hold the toolbar and the selection's
+-- tools (see stage:Chrome); the grid and the design are below them.
 function V.Stage(w, parent, x, y, width, height, spec)
     local ctx = w.ctx
-    local frame = U.Panel(parent, x, y, width, height, "worked_iron")
+    local top, outer = y, height
+    local panel = V.Panel(ctx, parent, x, y, width, height)
+    panel:SetFrameLevel(parent:GetFrameLevel())
+    local rule = C.Fill(ctx, panel, "separator", .7, "BORDER")
+    rule:ClearAllPoints(); rule:SetPoint("TOPLEFT", 1, -V.CHROME); rule:SetPoint("TOPRIGHT", -1, -V.CHROME); rule:SetHeight(1)
+    y, height = top + V.CHROME, outer - V.CHROME
+    local frame = C.Frame(ctx, "Frame", parent)
+    U.Place(frame, parent, x + 1, y + 1, width - 2, height - 2)
     frame:SetClipsChildren(true)
     -- the design canvas is a step darker than the tools around it
-    local shade = frame:CreateTexture(nil, "BORDER"); shade:SetAllPoints(); shade:SetColorTexture(0, 0, 0, .3)
-    local grid = CreateFrame("Frame", nil, frame); grid:SetAllPoints()
-    for i = 1, 24 do
-        local line = C.Fill(ctx, grid, "separator", .13, "ARTWORK")
-        line:ClearAllPoints(); line:SetPoint("TOPLEFT", 50 * i, -3); line:SetPoint("BOTTOMLEFT", 50 * i, 3); line:SetWidth(1)
-    end
-    for i = 1, math.floor((height - 1) / 50) do
-        local line = C.Fill(ctx, grid, "separator", .13, "ARTWORK")
-        line:ClearAllPoints(); line:SetPoint("TOPLEFT", 3, -50 * i); line:SetPoint("TOPRIGHT", -3, -50 * i); line:SetHeight(1)
-    end
+    local shade = frame:CreateTexture(nil, "BACKGROUND"); shade:SetAllPoints(); shade:SetColorTexture(0, 0, 0, .28)
+    local grid = Grid(ctx, frame, w.width, height)
     local base = frame:GetFrameLevel()
     local box = CreateFrame("Frame", nil, frame); box:SetFrameLevel(base + 3); box:SetSize(1, 1); box:SetPoint("CENTER")
     local over = CreateFrame("Frame", nil, frame); over:SetAllPoints(); over:SetFrameLevel(base + 60)
@@ -650,10 +701,16 @@ function V.Stage(w, parent, x, y, width, height, spec)
         self.editing = on == true
     end
     function stage:SetArea(px, pw)
-        self.width = pw
-        U.Place(frame, parent, px, y, pw, height)
+        self.width, self.left0 = pw, px
+        U.Place(panel, parent, px, top, pw, outer)
+        U.Place(frame, parent, px + 1, y + 1, pw - 2, height - 2)
     end
+    -- Where the toolbar (row 1) and the selection's tools (row 2) sit: x, y, width.
+    function stage:Chrome(row) return (self.left0 or x) + 6, top + (row == 2 and 42 or 6), self.width - 12 end
+    -- The panel follows the canvas when a feature hides it (a Behavior view beside the design).
+    frame:HookScript("OnShow", function() panel:Show() end)
+    frame:HookScript("OnHide", function() panel:Hide() end)
     function stage:Resizing() return resizing ~= nil end
-    frame:SetScript("OnHide", function() StopPan(); EndResize(false); hovered = nil end)
+    frame:HookScript("OnHide", function() StopPan(); EndResize(false); hovered = nil end)
     return stage
 end

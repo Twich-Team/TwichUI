@@ -329,7 +329,7 @@ local function Build(w)
     w.hasWorkspace = true
     C.UseAccountColorLibrary(w.ctx)
 
-    local width, HEIGHT, TOP = w.width, 604, 82   -- under the toolbar and the context bar
+    local width, HEIGHT, TOP = w.width, 644, 40   -- under the presets and sample run
     local left, right, gap = 200, 254, 8
     local middle, bodyHeight = width - left - right - gap * 2, HEIGHT - TOP
 
@@ -962,13 +962,12 @@ local function Build(w)
     -----------------------------------------------------------------------
     -- Inspector
     -----------------------------------------------------------------------
-    inspector = U.Panel(w, width - right, TOP, right, bodyHeight)
+    inspector = V.Panel(w.ctx, w, width - right, TOP, right, bodyHeight)
     w.inspectorFrame = inspector
     local inner = right - 34
     local title = U.Text(inspector, "", "sectionTitle", 12, 9, right - 90); title:SetMaxLines(2); title:SetWordWrap(true)
     local crumbs = V.Breadcrumb(w, inspector, 12, 8, right - 24)
     local art = inspector:CreateTexture(nil, "ARTWORK"); art:SetSize(30, 30); art:Hide()
-    C.Fill(w.ctx, inspector, "hoverBackground", .16, "BORDER")
     local detail = U.Text(inspector, "", "supporting", 12, 58, right - 24); detail:SetMaxLines(5)
     stack = V.Stack(w, inspector, 10, 100, inner, bodyHeight - 110)
 
@@ -1119,7 +1118,8 @@ local function Build(w)
     -- The context bar: what is edited often, in one place. Its panels reuse the inspector's controls.
     -----------------------------------------------------------------------
     local sideStack, sideInner = stack, inner
-    context = V.ContextBar(w, w, 0, 40, width, 150)
+    local chromeX, chromeY, chromeWidth = stage:Chrome(2)
+    context = V.ContextBar(w, w, chromeX, chromeY, chromeWidth, 0)
     context:Scope(function()
         local kind = sel.kind
         if kind == "tracker" then return "Whole tracker"

@@ -173,17 +173,23 @@ end
 -- scope and destructive actions against the right edge.
 function V.ContextBar(w, parent, x, y, width, scopeWidth)
     local ctx = w.ctx
-    local frame = U.Panel(parent, x, y, width, 38, "worked_iron")
-    local scope = C.Text(ctx, frame, "controlLabel", "", "accentText")
-    scope:SetPoint("LEFT", 10, 0); scope:SetWidth(scopeWidth); scope:SetWordWrap(false)
+    local frame = C.Frame(ctx, "Frame", parent)
+    U.Place(frame, parent, x, y, width, 34)
+    frame:SetFrameLevel(parent:GetFrameLevel() + 80)
+    C.Fill(ctx, frame, "panelBackground", 1)
+    local scope
+    if scopeWidth > 0 then
+        scope = C.Text(ctx, frame, "controlLabel", "", "accentText")
+        scope:SetPoint("TOPLEFT", 6, -8); scope:SetWidth(scopeWidth); scope:SetWordWrap(false)
+    end
     local items, naming = {}, nil
     local rules = {}
-    local function Rule(i, at)
+    local function Rule(i, at, row)
         local line = rules[i]
         if not line then
             line = C.Divider(ctx, frame); line:SetSize(1, 22); rules[i] = line
         end
-        line:ClearAllPoints(); line:SetPoint("LEFT", frame, "LEFT", at, 0); line:Show()
+        line:ClearAllPoints(); line:SetPoint("LEFT", frame, "TOPLEFT", at, -17 - row * 34); line:Show()
     end
     local bar = { frame = frame }
     function bar:Scope(fn) naming = fn end
@@ -192,8 +198,10 @@ function V.ContextBar(w, parent, x, y, width, scopeWidth)
         items[#items + 1] = { control = control, options = options or {} }
         return control
     end
+    -- One row where it fits. A narrow canvas wraps onto a second row over the top of the grid rather than
+    -- clipping or shrinking a control.
     function bar:Paint()
-        scope:SetText(naming and naming() or "")
+        if scope then scope:SetText(naming and naming() or "") end
         local start, last, used = {}, {}, 0
         for _, item in ipairs(items) do
             local options, control = item.options, item.control
@@ -207,27 +215,41 @@ function V.ContextBar(w, parent, x, y, width, scopeWidth)
                 list[#list + 1] = item
             end
         end
-        local function Place(list, at)
-            local group
+        local origin = scope and scopeWidth + 18 or 0
+        local function Total(list)
+            local total, group = 0, nil
             for _, item in ipairs(list) do
-                if group and item.options.group ~= group then
-                    used = used + 1; Rule(used, at + 4); at = at + 13
-                end
+                if group and item.options.group ~= group then total = total + 13 end
                 group = item.options.group
-                item.control:ClearAllPoints(); item.control:SetPoint("LEFT", frame, "LEFT", at, 0)
-                at = at + item.wide + 4
+                total = total + item.wide + 4
             end
+            return total
         end
-        if #start > 0 then used = used + 1; Rule(used, scopeWidth + 16) end
-        Place(start, scopeWidth + 26)
-        local total, group = 0, nil
-        for _, item in ipairs(last) do
-            if group and item.options.group ~= group then total = total + 13 end
+        local tail = Total(last)
+        local row, at, group = 0, origin, nil
+        local function Put(item, px)
+            item.control:ClearAllPoints(); item.control:SetPoint("LEFT", frame, "TOPLEFT", px, -17 - row * 34)
+        end
+        for _, item in ipairs(start) do
+            local break_ = group and item.options.group ~= group
+            local need = item.wide + (break_ and 13 or 0)
+            local limit = row == 0 and width - (tail > 0 and tail + 13 or 0) or width
+            if at + need > limit and at > origin then
+                row, at, group, break_ = row + 1, origin, nil, false
+            end
+            if break_ then used = used + 1; Rule(used, at + 4, row); at = at + 13 end
             group = item.options.group
-            total = total + item.wide + 4
+            Put(item, at); at = at + item.wide + 4
         end
-        if total > 0 then used = used + 1; Rule(used, width - total - 14) end
-        Place(last, width - total - 4)
+        -- wider-scope and destructive actions stay against the right edge of the first row
+        local first = row
+        row, at, group = 0, width - tail, nil
+        for _, item in ipairs(last) do
+            if group and item.options.group ~= group then used = used + 1; Rule(used, at + 4, 0); at = at + 13 end
+            group = item.options.group
+            Put(item, at); at = at + item.wide + 4
+        end
+        frame:SetHeight(34 * (first + 1))
         for i = used + 1, #rules do rules[i]:Hide() end
     end
     return bar

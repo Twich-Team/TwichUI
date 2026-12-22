@@ -8,7 +8,7 @@ local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
 local U, V = S.Components, S.Canvas
 
 local KINDS = { checkbox = true, dropdown = true, slider = true, swatch = true, button = true, status = true, link = true }
-local TOP = 84
+local TOP = 40   -- under the row for the Design and Behavior tabs
 
 -- Which surface a row styles, from its id. An adapter's classify() decides first.
 local function Surface(id)
@@ -70,7 +70,7 @@ function S.VisualEditor(w, spec)
     w.hasWorkspace, w.contextualSettings = true, true
     local ctx, width, E = w.ctx, w.width, spec.elements
     local left = E and 200 or 0
-    local gap, right, height = 8, 300, spec.height or 560
+    local gap, right, height = 8, 300, (spec.height or 560) + 44
     local wholeName = spec.whole or "Whole design"
     local stage, view, bar, context, library, inspector, stack, behaviour, tabs, crumbs, title, detail, refresh, drag
     local parts, partByKey, popovers = {}, {}, {}
@@ -386,7 +386,8 @@ function S.VisualEditor(w, spec)
             refresh()
         end,
     })
-    context = V.ContextBar(w, w, 0, 40, width, 170)
+    local chromeX, chromeY, chromeWidth = stage:Chrome(2)
+    context = V.ContextBar(w, w, chromeX, chromeY, chromeWidth, 0)
     context:Scope(function() return selected and ObjectName(selected) or "Nothing selected" end)
     local function Button(id, text, group, shown, click, options)
         options = options or {}
@@ -469,9 +470,8 @@ function S.VisualEditor(w, spec)
     -----------------------------------------------------------------------
     -- Design inspector and Behavior view. Every row is built once, in the one place it belongs.
     -----------------------------------------------------------------------
-    inspector = U.Panel(w, width - right, TOP, right, height)
+    inspector = V.Panel(ctx, w, width - right, TOP, right, height)
     w.inspectorFrame = inspector
-    C.Fill(ctx, inspector, "hoverBackground", .16, "BORDER")
     crumbs = V.Breadcrumb(w, inspector, 12, 8, right - 24)
     title = U.Text(inspector, "", "sectionTitle", 12, 30, right - 24)
     detail = U.Text(inspector, "", "supporting", 12, 62, right - 24)
