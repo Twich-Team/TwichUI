@@ -8,6 +8,7 @@ This register records the visual and experience state of every Settings Center p
 - States: `Not reviewed`, `Redesign required`, `Refinement required`, `Awaiting owner acceptance`, `Approved`. A qualifier in brackets limits what was approved.
 - A material change to an approved experience is noted in its defects column so the owner can look again.
 - Evidence numbers are screenshot numbers in the native qolsettings package of revision `217b835473e0` (68 shots, 69 of 69 diagnostics, no new Lua errors). Rows marked "old design" or "before fix" were changed afterwards, so those shots do not show the current page.
+- The Sleeping Bag screen button tab was blank in the revision `3f9621128b15` package and has been repaired since.
 - New evidence: `/tuilab migration capture acceptance` captures changed, unreviewed and defect views. The `qolsettings` and other area selections remain for full packages.
 
 Owner approval is required for every row that is not `Approved`.
@@ -119,10 +120,12 @@ Owner approval is required for every row that is not `Approved`.
 | Profiles (`profiles`) | Standard | 66 (old design) | Rebuilt this batch | Awaiting owner acceptance | Class icons only for the current character | Switching across characters |
 | Profiles: default profile for new characters | Standard | none | Built | Redesign required | Shown only; there is no control to choose it | None until built |
 | Profiles: recovery snapshots and backups | Standard | none | Rebuilt this batch | Awaiting owner acceptance | None recorded | Restore on a real profile |
-| Sharing: send, receive, progress (`sharing`) | Standard | 67 (old design) | Rebuilt this batch | Awaiting owner acceptance | Simulated progress, success and failure states have no capture | Real two client transfer (owner task) |
-| Sharing: choosing what to send | Standard | none | Built | Redesign required | Opens the older separate sharing window | Two client transfer |
-| Sharing: reviewing and applying received settings | Standard | none | Built | Redesign required | Older window; reminder offers, Always accept, trusted senders and Undo are not on the page | Two client transfer |
-| Sharing of one item (tracker layout, junk rules, tooltip layout, restock list, theme) | Workflow | none | Not built | Not reviewed | No per item serializer, so no Share control is offered | None until built |
+| Sharing Center home: hero cards, inbox, activity, saved setups (`sharing`) | Standard | none yet | Rebuilt to the approved boards | Awaiting owner acceptance | No recipient portraits or presence beyond group and target | Inbox with a real offer |
+| Sharing: send a setup or one feature, recipient, share dialog | Standard | none yet | Rebuilt | Awaiting owner acceptance | Choosing which addon tables go still opens the older selection window | Two client transfer (owner task) |
+| Sharing: offer, review and apply | Standard | none yet | Rebuilt | Awaiting owner acceptance | Parts apply one at a time; Edit Mode text and the missing addon list open small windows; no profile name choice | Apply, reload and Undo on a real profile |
+| Sharing: transfer progress and history | Standard | none yet | Rebuilt | Awaiting owner acceptance | No automatic retry or resume; history lasts until reload | Interruption and cancel with two clients |
+| Sharing: invitation card | Standard | none | Built | Not reviewed | Reminder offers still use the older popup | Offer during combat |
+| Sharing: layout packages and tracker, junk or loot items | Workflow | none | Partly built | Not reviewed | Layout packages are sent from the layout window; single list items have no serializer | None until built |
 | Troubleshooting and diagnostics (`troubleshooting`) | Standard | none | Built | Not reviewed | None recorded | Report contents |
 
 ## Shared editors, dialogs and states
@@ -139,7 +142,7 @@ Owner approval is required for every row that is not `Approved`.
 
 ## Recommended order of redesign work
 
-1. Sharing send selection and apply-received on the page, plus the default profile control.
+1. The default profile control.
 2. Auction House, Quality of life, Notifications and Hazard alerts (`Redesign required` or `Refinement required`).
 3. NPC Knowledge, Tank Assist map sizing, chat live view, RestedXP empty state.
 4. Review the `Not reviewed` pages from the acceptance capture and move each to a state above.

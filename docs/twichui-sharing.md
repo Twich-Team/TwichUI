@@ -205,3 +205,8 @@ Two characters (or one, with **Test on myself**) and, ideally, two accounts. Non
    and Mage selling are as they were before the import; `/tui saved` shows the Undo copy under Backups.
 7. **Combat.** In combat the import and Undo are refused with a message; nothing changes.
 8. **Reload / relog.** The imported values persist; the Undo copy is still there (it is listed in Saved data).
+
+## Settings Center presentation (V2.5)
+
+The Sharing Center is the surface for sending, receiving and applying. Offers and data carry optional `scope` and `label` fields for a single TwichUI feature group. A receiver stores those under `sender#scope`. The protocol number is unchanged and the fields are ignored by older clients.
+

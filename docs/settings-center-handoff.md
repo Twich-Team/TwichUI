@@ -1,6 +1,29 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: premium experience refinement and visual acceptance
+## Current checkpoint: Sharing Experience
+
+Design authority: [sharing experience package](design-system/reference-packages/sharing-experience-v1.0/START-HERE.md). Not natively verified.
+
+- `TwichUI_Settings/center/Sharing.lua`: the Sharing Center (its own sidebar entry) with send, feature, offer, review and apply, transfer and options views, plus `S.ShareDialog` for Foresight and feature header Share buttons.
+- `!!!TwichUI/setup/SharingHub.lua`: one read model over `setup/Share.lua` and `reminders/Share.lua`, a session-only history and the invitation card. It sends nothing itself.
+- `ST:Compose` builds what a send carries without saving. A single feature is one `TwichConfig` group. It is stored by the receiver under `sender#group`, so it never replaces the full setup from the same friend. Protocol 2 is unchanged; older clients ignore the added fields, and would store a feature over that sender's full setup.
+
+Scope coverage:
+
+| Scope | Sent by | Applied by |
+| --- | --- | --- |
+| Eligible TwichUI settings, all ticked features | `SH:SendTo` | `TwichConfig` review, apply, Undo |
+| One feature group | same, one group | same |
+| One reminder | `ReminderShare` | added disabled |
+| Addon saved tables | saved snapshot | staged apply with backup and reload |
+| EllesmereUI profile | its export API | new profile |
+| Edit Mode layout | text | manual import |
+| Layout packages | layout window | layout window |
+| Tracker, junk and loot list items, themes | not supported | no serializer |
+
+Gaps: automatic retry and resume (the protocol has neither), portraits and presence beyond group and target, addon table selection and the addon checklist in older windows, reminder offers still a popup, the unused inline share view in Foresight, and no real two client test.
+
+## Previous checkpoint: premium experience refinement and visual acceptance
 
 The owner approves the design direction, Quiet Forged, navigation and the Canvas concept. Individual feature experiences are not universally approved, and this remains the premium experience development phase. The [visual acceptance register](visual-acceptance-register.md) is the authority for what still needs work; only the owner marks a row Approved.
 
