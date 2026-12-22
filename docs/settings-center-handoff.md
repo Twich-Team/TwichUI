@@ -1,6 +1,12 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: TwichUI Canvas (candidate `a8bc5451a7cf`)
+## Current checkpoint: Canvas interaction pass (candidate `2a68e3cfff48`)
+
+**Not approved, not yet seen in the client.** On top of the Canvas checkpoint below: a shared dashed selection overlay without the floating delete button, a context bar with Fill, Border and All text panels, a utility icon registry (temporary artwork in [shared-api.md](design-system/shared-api.md)), untruncated toolbar buttons, distinct palette pictures, and the Quiet Forged fill, frame and corner size. A cloud simulator load probe opened the workspace and its review poses without Lua errors; it says nothing about how it looks.
+
+Native evidence still needed: unselected, hovered and selected element; background and text selection with their panels; a row; the context menu; a drag and a resize; clean preview. The capture includes poses for all of these except a live resize. **Vendor Restocking** is still unconfirmed (below).
+
+## Previous checkpoint: TwichUI Canvas (candidate `a8bc5451a7cf`)
 
 **Not approved, not yet seen in the client.** Canvas (`center/Canvas*.lua`, `TrackerEditor.lua`) replaces the form-style tracker editor. Restock pages are now built after the Settings window is shown (inferred cause of the blank captures; opening by hand worked). Capture: sync, deploy, `/reload`, outside combat `/tuilab migration capture qolsettings`, wait for the end, `/reload`, `python3 tools/package_design_review.py --originals`.
 

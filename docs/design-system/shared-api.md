@@ -120,7 +120,8 @@ The adapter fields are listed above each constructor. These rules apply to every
 The shared direct-manipulation editor. The gameplay frame is the canvas; a feature adapter supplies its renderer, its nodes and its writes. Dungeon Tracker (`TwichUI_Settings/center/TrackerEditor.lua`) is the first adapter. Native approval is pending.
 
 - `center/Canvas.lua` publishes `S.Canvas` (`V`): history, live values, drag and the stage. It knows nothing about any feature.
-- `center/CanvasPanels.lua` adds the panels around the stage. Both load before their adapters.
+- `center/CanvasChrome.lua` adds the selection overlay, the utility icon registry, toolbar buttons and the context bar.
+- `center/CanvasPanels.lua` adds the panels around the stage. All three load before their adapters.
 
 | Part | Use |
 | --- | --- |
@@ -128,8 +129,22 @@ The shared direct-manipulation editor. The gameplay frame is the canvas; a featu
 | `V.History(spec)` | Undo and redo from whole snapshots. `Do(target, change, merge)` runs one write; writes sharing a `merge` token are one step. A change made elsewhere starts a new history. |
 | `V.Live(name, get, write)` | `Preview`, `Commit` and `Done` for a slider or color session, as one undo step. |
 | `V.Drag(w, spec)` | Virtual drag with a named ghost, Escape to cancel, and stale-state checks before a drop. |
+| `V.SelectionOverlay(ctx, host, kind)` | `selection` (dashed, muted blue, 2 screen pixels) and `hover` (solid, 1 pixel) outlines drawn outside a rectangle, snapped to screen pixels at any zoom. |
+| `V.ICONS`, `V.ToolButton` | The one place utility artwork is mapped, and a button that is measured so its label is never cut off. |
+| `V.ContextBar(w, parent, x, y, width, scopeWidth)` | The selected object's common controls. The adapter adds each control once, with `shown`, `paint` and `group`, and names the scope. |
 | `V.Toolbar`, `V.Library`, `V.Stack`, `V.Popover`, `V.PresetCards` | Compact toolbar, draggable tiles, contextual inspector, anchored popover, illustrated presets. |
 | `V.AlignButtons`, `V.Thumbnails`, `V.Ring` | Alignment as pictures, real texture and border thumbnails, outline. |
+
+Canvas contracts for a new adapter:
+
+- **Selection and hit testing:** the adapter returns nodes (key, title, rectangle, and optionally tab, handle, slot, drag, resize, level). The stage owns hit areas, hover and selection.
+- **Overlays:** selection is dashed blue, hover is a solid blue line, a drop position is solid gold, and a resize handle appears only for a node with `resize`. Nothing floats over an element to delete it. Preview hides every editing aid.
+- **Drag, drop and resize:** `V.Drag` asks the adapter for a destination and writes only on release. Resizing snaps to the node's `step`.
+- **Context bar and inspector:** frequent controls go in the context bar, with drop-down panels (`V.Popover` and `V.Stack`) for fill, border and text. The inspector keeps what is detailed or rare. A setting that affects everything must say so in its button ("All text").
+- **Context menu:** `spec.menu(node)` returns the entries, including every destructive action.
+- **Undo, preview and writes:** all writes go through `V.History.Do`. The adapter never writes a setting from a paint.
+
+Temporary artwork until the utility set arrives: Reset uses the editor `restore` glyph; the other toolbar actions are words. In the element library, Dungeon name uses `media/loot/door-small`, Boss portraits the `company` emblem, Next boss `media/loot/crown-small` and Route guide the `wayfinder` emblem. The tracker and the data feed still draw each component's own icon.
 
 **Adapter contract** (full field list above `V.Stage`):
 
