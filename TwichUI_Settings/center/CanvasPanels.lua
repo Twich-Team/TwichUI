@@ -61,6 +61,8 @@ end
 --   click(id)          add it, or select it when it is already there
 --   bind(button, id)   make the row a drag source
 --   title, intro, used -> words for the heading, the line under it and an element already in the design
+--   groups             optional: an item's fifth value names its category, headed where the category begins
+--   search             optional: a search field over the items' names and categories
 -- library:Paint(stateOf, selected) with stateOf(id) -> present, note, visible
 function V.Library(w, parent, x, y, width, height, items, spec)
     local panel = U.Panel(parent, x, y, width, height)
@@ -68,6 +70,16 @@ function V.Library(w, parent, x, y, width, height, items, spec)
     U.Section(panel, spec.title or "Elements", 12, 9, width - 24)
     local intro = U.Text(panel, spec.intro or "Drag or click to add.", "supporting", 12, 35, width - 20)
     local top = 35 + math.max(14, math.ceil(intro:GetStringHeight() or 14)) + 8
+    local search, query, last = nil, "", nil
+    if spec.search then
+        search = C.Input(w.ctx, panel, width - 24, "", function(text)
+            query = tostring(text or ""):lower():sub(1, 100)
+            if last then last() end
+        end)
+        U.Place(search, panel, 12, top, width - 24)
+        C.Tooltip(w.ctx, search, { title = "Search", text = "Filters this list by name. Your design stays unchanged.", width = 200 })
+        top = top + 36
+    end
     local gap = 1
     local rowH = math.max(31, math.min(40, math.floor((height - top - 4) / math.max(1, #items)) - gap))
     local scroll, body = C.Scroll(w.ctx, panel, "compact")
@@ -79,6 +91,12 @@ function V.Library(w, parent, x, y, width, height, items, spec)
     body:SetWidth(rowW)
     body:SetHeight(#items * (rowH + gap))
     local tiles, state = {}, nil
+    local headings, none = {}, nil
+    if spec.groups then
+        for _, item in ipairs(items) do
+            if item[5] and not headings[item[5]] then headings[item[5]] = U.Text(body, item[5], "controlLabel", 2, 0, rowW - 4) end
+        end
+    end
     for i, item in ipairs(items) do
         local id = item[1]
         local tile = U.QuietCard(body, 0, (i - 1) * (rowH + gap), rowW, rowH, function() spec.click(id) end)
@@ -114,20 +132,38 @@ function V.Library(w, parent, x, y, width, height, items, spec)
     local library = { frame = panel, highlight = function(on) drop:SetShown(on == true) end }
     -- leaves room at the bottom for a control of the caller's
     function library:Reserve(px) U.Place(scroll, panel, 6, top, rowW, height - top - 4 - px) end
+    function library:Query() return query end
+    function library:Search(text) if search then search:SetText(text or "") end end
     function library:Paint(stateOf, selected, listed)
         state = stateOf
+        last = function() library:Paint(stateOf, selected, listed) end
         -- a catalogue filter closes the gaps it leaves
-        local at = 0
+        local at, headed = 0, {}
+        for _, heading in pairs(headings) do heading:Hide() end
         for _, item in ipairs(items) do
             local t = tiles[item[1]]
             local shown = not listed or listed(item[1]) == true
+            if shown and query ~= "" then
+                shown = (tostring(item[2]) .. " " .. tostring(item[5] or "")):lower():find(query, 1, true) ~= nil
+            end
             t.tile:SetShown(shown)
             if shown then
+                local heading = item[5] and headings[item[5]]
+                if heading and not headed[item[5]] then
+                    headed[item[5]] = true
+                    U.Place(heading, body, 2, at + 5, rowW - 4); heading:Show()
+                    at = at + 25
+                end
                 U.Place(t.tile, body, 0, at, rowW, rowH)
                 at = at + rowH + gap
             end
         end
+        if search then
+            none = none or U.Text(body, "Nothing matches.", "supporting", 2, 4, rowW - 4)
+            none:SetShown(at == 0)
+        end
         body:SetHeight(math.max(1, at))
+        if (spec.search or spec.groups) and scroll.RequestLayout then scroll:RequestLayout() end
         for id, t in pairs(tiles) do
             local present, _, visible, unavailable = stateOf(id)
             t.tile:SetSelected(id == selected)

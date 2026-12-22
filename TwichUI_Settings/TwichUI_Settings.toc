@@ -119,6 +119,7 @@ center\Canvas.lua
 center\CanvasChrome.lua
 center\CanvasPanels.lua
 center\VisualEditor.lua
+center\TooltipDesigner.lua
 center\TrackerEditor.lua
 center\Adventure.lua
 center\Appearance.lua

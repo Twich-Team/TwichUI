@@ -63,50 +63,13 @@ local function StatusCards(page,section)
     end
 end
 
+-- The Tooltip Designer itself is center/TooltipDesigner.lua; search lands on this tab through the old row ids.
 local function TooltipDesigner(parent,width,w)
-    local title=CreateFrame("Frame",nil,parent)
-    U.Place(title,parent,0,0,width,28)
-    U.Section(title,"Design your item tooltip",0,0,width)
-    U.Text(parent,"Arrange tooltip lines using example items. Save to apply your layout.","supporting",0,29,width)
-    local frame
-    local editor=R.WorkshopWorthDesigner.New("workshop-worth-center",function(height)
-        frame:SetHeight(height)
-        parent:SetHeight(height+70)
-    end)
-    frame=editor.Frame()
-    frame:SetParent(parent)
-    U.Place(frame,parent,0,70,width,editor.Height())
-    frame:Show()
-    local function Paint()
-        if not parent:IsVisible() then return end
-        editor.Refresh()
-        local height=editor.Height()
-        frame:SetHeight(height)
-        parent:SetHeight(height+70)
-    end
-    parent:HookScript("OnShow",Paint)
-    U.OnRefresh(parent,Paint)
+    local height=S.TooltipDesigner(parent,width,w)
     for _,row in ipairs(K.pages.workshop and K.pages.workshop.rows or {}) do
-        if row:GetName()=="Tooltip Designer" then w.focus[row.id]=title end
+        if row:GetName()=="Tooltip Designer" then w.focus[row.id]=parent end
     end
-    w.review.tooltipMode=function(shift)
-        w:SelectCombatTab("tooltip")
-        if not editor.Draft() then return false end
-        editor.SetMode(shift==true or shift=="shift")
-        return true
-    end
-    w.review.tooltipExample=function(key)
-        w:SelectCombatTab("tooltip")
-        if not editor.Draft() then return false end
-        editor.SetExample(key)
-        return true
-    end
-    function w:TooltipReviewDetails()
-        local loaded=editor.Draft()~=nil
-        local model=loaded and editor.Model()
-        return {loaded=loaded,shift=editor.Mode(),dirty=editor.Dirty(),rows=model and #model.sec.rows or 0}
-    end
-    return editor.Height()+70
+    return height
 end
 
 -- Interface > Tooltips: the one place for what TwichUI puts on tooltips.
@@ -122,8 +85,8 @@ S.Register("tooltips",function(w)
     local tabs={{key="general",label="Tooltips",groups={
         {title="Item and player tooltips",description="Upgrade hints on items, and your private rating on players you have grouped with.",rows=ids},
     }}}
-    if K.pages.workshop and R.WorkshopWorthDesigner then
-        tabs[#tabs+1]={key="tooltip",label="Item value designer",ids=designer,build=TooltipDesigner}
+    if S.TooltipDesigner then
+        tabs[#tabs+1]={key="tooltip",label="Tooltip Designer",ids=designer,build=TooltipDesigner}
     end
     Workspace(w,{pages={"tooltips"},tabs=tabs})
 end)

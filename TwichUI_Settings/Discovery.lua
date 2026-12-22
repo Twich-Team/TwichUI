@@ -15,7 +15,7 @@ D.entries = {
     { id = "2.5-tracker-canvas", kind = "Updated", page = "adventureTracker", icon = "navigation",
         title = "Dungeon Tracker editor", description = "Edit the tracker directly on a canvas, with controls for whatever you select and a Quiet Forged frame." },
     { id = "2.5-tooltips", kind = "New", page = "tooltips", icon = "workspaceInterface",
-        title = "Tooltips", description = "Tooltip settings, including the item value designer, have their own page under Interface." },
+        title = "Tooltips", description = "Tooltip settings, including the Tooltip Designer, have their own page under Interface." },
     { id = "2.5-rules-loot", kind = "Updated", page = "lootRules", icon = "lootRolls",
         title = "Loot roll rules", description = "Rules use one shared editor. Changes are kept when you save the rule." },
     { id = "2.5-rules-junk", kind = "Updated", page = "junkMarking", icon = "lootRolls",
