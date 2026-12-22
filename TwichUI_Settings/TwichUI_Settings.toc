@@ -119,6 +119,7 @@ center\Food.lua
 center\Canvas.lua
 center\CanvasChrome.lua
 center\CanvasPanels.lua
+center\VisualEditor.lua
 center\TrackerEditor.lua
 center\Adventure.lua
 center\Appearance.lua
@@ -135,6 +136,7 @@ center\EconomyRules.lua
 center\EconomySupport.lua
 center\QualityRules.lua
 center\QualityMarkers.lua
+center\VisualAdapters.lua
 center\QualityEveryday.lua
 center\QualityCamping.lua
 center\QualityChat.lua

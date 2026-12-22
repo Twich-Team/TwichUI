@@ -442,6 +442,27 @@ local function OnHidden(bar)
     Watch()
 end
 
+-- A picture of the bar for the settings editor: the same buttons, size and look, never secure and never clickable.
+function B.Sample(parent)
+    local bar = NewBar(nil, false)
+    bar.root:SetParent(parent)
+    bar.root:SetFrameStrata(parent:GetFrameStrata())
+    bar.root:SetFrameLevel(parent:GetFrameLevel() + 1)
+    bar.root:EnableMouse(false)
+    bar.root:ClearAllPoints()
+    bar.root:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    -- update() -> width, height in the bar's own units; the caller owns the scale
+    function bar.Update()
+        Layout(bar)
+        bar.root:SetScale(1)
+        bar.root:ClearAllPoints()
+        bar.root:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+        bar.root:Show()
+        return bar.width, bar.height
+    end
+    return bar
+end
+
 function B.Build()
     if built then return true end
     if InCombat() or not (CreateFrame and RegisterStateDriver) then return false end

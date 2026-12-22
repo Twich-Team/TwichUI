@@ -364,7 +364,7 @@ function U.Field(parent, rowId, x, y, width, options)
     end
     local function Change(nextValue)
         if painting or S.reviewPrivacy or not Enabled() then return end
-        setting:SetValue(nextValue)
+        if options.write then options.write(nextValue) else setting:SetValue(nextValue) end
         if options.onChange then options.onChange(nextValue) end
     end
     if kind == "checkbox" then
