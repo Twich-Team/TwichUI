@@ -663,7 +663,10 @@ function C.Update(view)
         local custom = Store.Get("trackerCustomLook")
         s.custom:SetShown(custom)
         L.Backdrop(s.face, custom and 0 or Store.Get("trackerOpacity") / 100)
-        if custom and T.Look then T.Look.Apply(s.custom) end
+        if custom and T.Look then
+            T.Look.Apply(s.custom)
+            if R.FrameLook then R.FrameLook.Frame(s.custom, T.Look) end
+        end
         s.skin:SetScale(FitScale(w, h, 2))
         f.sub:SetText("Dungeon Tracker · simulated run")
         f.caption:SetText("Your current floating layout, filled with an example run. Click the frame to edit its appearance; the Tracker designer changes its components.")

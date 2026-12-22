@@ -54,7 +54,10 @@ local function Surface(host)
         local floating = surface == "floating"
         local look = floating and Store.Get("trackerCustomLook") and A.Tracker.Look
         custom:SetShown(look and true or false)
-        if look then look.Apply(custom) end
+        if look then
+            look.Apply(custom)
+            if R.FrameLook then R.FrameLook.Frame(custom, look) end
+        end
         L.Backdrop(face, look and 0 or Store.Get(floating and "trackerOpacity" or "trackerBrokerOpacity") / 100)
     end
     function out:SetMouse(on)
@@ -1111,7 +1114,22 @@ local function Build(w)
     local OnBackground = Is("background")
     local OnFrame = All(OnBackground, function() return Floating() and Look ~= nil end)
     local function Custom() return Store.Get("trackerCustomLook") == true end
-    local function BorderDrawn() return Custom() and Look.Get("borderTexture") ~= "none" end
+    local function Forged(id) return R.FrameLook ~= nil and id == R.FrameLook.QUIET_BORDER end
+    -- The forged frame has its own artwork, so color, thickness and opacity do not apply to it.
+    local function BorderDrawn()
+        local border = Look and Look.Get("borderTexture")
+        return Custom() and border ~= "none" and not Forged(border)
+    end
+    -- The settings material is dark already, so it takes a neutral fill instead of the walnut tint.
+    local function Fill(id)
+        if id ~= "Quiet Forged" then return Style("bgTexture", id) end
+        return Do(function()
+            if not Store.Get("trackerCustomLook") then Store.Set("trackerCustomLook", true) end
+            Look.Set("bgColor", "ffd4d4d4")
+            Look.Set("bgOpacity", 98)
+            return Look.Set("bgTexture", id)
+        end)
+    end
     local frames = stack:Field("Frame", OnFrame, function(f)
         local control = C.Segmented(w.ctx, f, inner, { { value = "walnut", label = "Walnut" }, { value = "custom", label = "Custom" } },
             Custom() and "custom" or "walnut", function(v) Option("trackerCustomLook", v == "custom") end)
@@ -1135,9 +1153,10 @@ local function Build(w)
                 for _, choice in ipairs(list()) do
                     local path, state = Look.Resolve(kind, choice[1])
                     -- Borders another addon draws have no file to picture; the browser below still lists them.
-                    if state == "ok" or state == "none" then
+                    local forged = kind == "border" and Forged(choice[1])
+                    if state == "ok" or state == "none" or forged then
                         out[#out + 1] = { value = choice[1], label = choice[2], path = path, border = kind == "border",
-                            thin = choice[1] == "solid", flat = path == WHITE }
+                            thin = choice[1] == "solid", flat = path == WHITE, forged = forged }
                     end
                 end
                 return out
@@ -1153,9 +1172,9 @@ local function Build(w)
         local function Texture() return Custom() and Look.Get("bgTexture") or nil end
         local function Border() return Custom() and Look.Get("borderTexture") or nil end
         stack:Heading("Fill", OnFrame)
-        Thumbs(6, Choices("background", Look.BackgroundChoices), Texture, function(v) Style("bgTexture", v) end, OnFrame)
+        Thumbs(6, Choices("background", Look.BackgroundChoices), Texture, Fill, OnFrame)
         Own(Media("All textures", LOOK_PAGE .. "BgTexture", function() return Look.Get("bgTexture") end,
-            function(v) Style("bgTexture", v) end, OnFrame), "background", LOOK_PAGE .. "BgTexture")
+            Fill, OnFrame), "background", LOOK_PAGE .. "BgTexture")
         Own(Color("Fill color", function() return Look.Get("bgColor") end, function(v, merge) Style("bgColor", v, merge) end, OnFrame),
             "background", LOOK_PAGE .. "BgColor")
         stack:Heading("Border", OnFrame)

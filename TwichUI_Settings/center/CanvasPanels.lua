@@ -187,6 +187,7 @@ function V.Thumbnails(w, parent, width, count, spec)
         tile.art = tile:CreateTexture(nil, "ARTWORK"); tile.art:SetPoint("TOPLEFT", 2, -2); tile.art:SetPoint("BOTTOMRIGHT", -2, 2)
         tile.edge = CreateFrame("Frame", nil, tile, "BackdropTemplate"); tile.edge:SetPoint("TOPLEFT", 2, -2); tile.edge:SetPoint("BOTTOMRIGHT", -2, 2)
         tile.edge:EnableMouse(false)
+        if tile.edge.SetClipsChildren then tile.edge:SetClipsChildren(true) end
         tile.none = C.Text(w.ctx, tile, "supporting", "None", "supportText"); tile.none:SetPoint("CENTER")
         tile.ring = V.Ring(w.ctx, tile, 2)
         tile:SetScript("OnEnter", function(self) if not self.chosen then self.ring:SetAlpha(.4); self.ring:Show() end end)
@@ -209,7 +210,13 @@ function V.Thumbnails(w, parent, width, count, spec)
                 tile.none:SetShown(entry.path == nil)
                 tile.art:SetShown(entry.path ~= nil and not entry.border)
                 tile.edge:SetShown(entry.path ~= nil and entry.border == true)
-                if entry.path and entry.border then
+                if entry.border and R.FrameLook then
+                    -- draws the forged frame for that choice and hides it when the tile holds another
+                    R.FrameLook.Frame(tile.edge, { Get = function() return entry.value end })
+                end
+                if entry.forged then
+                    tile.edge:SetBackdrop(nil)
+                elseif entry.path and entry.border then
                     tile.edge:SetBackdrop({ edgeFile = entry.path, edgeSize = entry.thin and 2 or 10 })
                     tile.edge:SetBackdropBorderColor(.86, .74, .48, 1)
                 elseif entry.path then

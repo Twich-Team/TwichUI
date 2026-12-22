@@ -377,6 +377,7 @@ function T.Restyle()
         if custom then
             skin:SetScale(f:GetEffectiveScale() / UIParent:GetEffectiveScale())
             T.Look.Apply(skin)
+            if R.FrameLook then R.FrameLook.Frame(skin, T.Look) end
         end
     end
     StyleTree(f)
@@ -385,7 +386,9 @@ end
 R:OnInit(function()
     local MS = R.MenuStyle
     if not (MS and MS.New) then return end
-    T.Look = MS.New("adventureTrackerLook", Store.LOOK_DEFAULTS)
+    local FL = R.FrameLook
+    T.Look = MS.New("adventureTrackerLook", Store.LOOK_DEFAULTS,
+        FL and { extraBorders = { { FL.QUIET_BORDER, FL.QUIET_BORDER_LABEL } } } or nil)
     local function Refresh() if f then T.Update({ settings = true }) end end
     T.Look.Subscribe(Refresh)
     MS.Fonts.Subscribe(Refresh)
