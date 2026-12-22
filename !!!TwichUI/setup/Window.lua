@@ -263,6 +263,7 @@ local function MakePopup(name, w, h, title, dx, dy)
     p:SetScript("OnDragStop", p.StopMovingOrSizing)
     p:SetClampedToScreen(true)
     p:HookScript("OnShow", R.FitToScreen)
+    p:HookScript("OnShow", p.Raise)   -- opened from the Settings Center, which shares this strata
     tinsert(UISpecialFrames, name)
     Framed(p, POPUP_HEADER)
     p.title = Text(p, "GameFontNormalLarge")
