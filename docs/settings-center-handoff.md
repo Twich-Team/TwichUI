@@ -1,6 +1,21 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: Canvas consolidation and Settings Center completion
+## Current checkpoint: premium experience refinement and visual acceptance
+
+The owner approves the design direction, Quiet Forged, navigation and the Canvas concept. Individual feature experiences are not universally approved, and this remains the premium experience development phase. The [visual acceptance register](visual-acceptance-register.md) is the authority for what still needs work; only the owner marks a row Approved.
+
+Built in this batch (not natively verified): popover and menu placement and empty selections; the Tooltip Designer under Interface > Tooltips; Appearance with theme, customize, feature looks and motion and sound tabs; Profiles and Configuration Sharing pages; the contextual share icon; the Cozy Sleeping Bag page; the Fishing HUD gameplay scene and the navigation trail on real map art; stat ranking with preset and custom status.
+
+Known limitations:
+
+- Sharing: choosing what to send and reviewing and applying what was received still open the older sharing window. Reminder offers, Always accept, trusted senders and Undo are there too. Only scopes the existing protocol carries can be shared. Items such as one tracker layout or one rule list have no serializer and therefore no Share control. `K.RegisterCapability(feature,"sharing",id,{version,available,open})` is the registration point; per item serializer, validator and import preview are future work.
+- A real two client transfer is an owner acceptance task. No capture sends a message or applies configuration.
+- No control chooses the profile for new characters.
+- The Restock blank page during capture has no known root cause; the current repair is a workaround.
+
+Capture: `/tuilab migration capture acceptance` (changed, unreviewed and defect views); `qolsettings` and the other area selections remain.
+
+## Previous checkpoint: Canvas consolidation and Settings Center completion
 
 Owner approved the Settings Center design, navigation and Canvas experience, and verified Marker and Camping editing.
 This pass added: menus kept inside the window, a calmer first zoom, palette states, shared formatting tools in the

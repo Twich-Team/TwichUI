@@ -1,5 +1,7 @@
 # V2.5 Settings Experience Overhaul — coverage matrix
 
+Visual and experience acceptance is recorded separately in the [visual acceptance register](visual-acceptance-register.md). A row here marked built or migrated is not accepted.
+
 ## Scope and source of truth
 
 The current `TwichUI_Settings/TwichUI_Settings.toc` loads **70 registered routes: 43 root pages and 27 child pages**. This includes Home, Explore and What's New, as well as conditional feature providers. A static comparison of the TOC-loaded `K.Page` declarations and the [generated settings inventory](settings-modernization-inventory.md) found the same 70 unique stable keys. Runtime visibility continues to depend on each descriptor's `when` predicate and its parent. The older modernization tracker describes an earlier, smaller catalog.

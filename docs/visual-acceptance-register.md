@@ -1,0 +1,145 @@
+# Visual acceptance register
+
+This register records the visual and experience state of every Settings Center page, secondary view, editor and dialog. It is separate from the [coverage matrix](settings-experience-coverage.md), which records what was migrated. Migration is not acceptance.
+
+## Rules
+
+- **Approved** may be set only when the owner has said so explicitly. Claude may recommend approval in a report but never records it from its own inspection.
+- States: `Not reviewed`, `Redesign required`, `Refinement required`, `Awaiting owner acceptance`, `Approved`. A qualifier in brackets limits what was approved.
+- A material change to an approved experience is noted in its defects column so the owner can look again.
+- Evidence numbers are screenshot numbers in the native qolsettings package of revision `217b835473e0` (68 shots, 69 of 69 diagnostics, no new Lua errors). Rows marked "old design" or "before fix" were changed afterwards, so those shots do not show the current page.
+- New evidence: `/tuilab migration capture acceptance` captures changed, unreviewed and defect views. The `qolsettings` and other area selections remain for full packages.
+
+Owner approval is required for every row that is not `Approved`.
+
+
+## Shell, Home and search
+
+| Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
+|---|---|---|---|---|---|---|
+| Sidebar and navigation (all pages) | Shell | all | Built | Approved | None recorded | None |
+| Quiet Forged visual language | Shell | all | Built | Approved | None recorded | None |
+| TwichUI Canvas concept (shared) | Canvas | 38-65 | Built | Approved | Per-page Canvas editors are tracked separately | None |
+| Home (`overview`) | Standard | none | Built | Not reviewed | None recorded | Attention cards with real conditions |
+| Explore (`explore`) | Standard | none | Built | Not reviewed | None recorded | None recorded |
+| What's New (`whatsNew`) | Standard | none | Built | Not reviewed | None recorded | New and Updated marks after an upgrade |
+| Search and search results | Standard | none | Built | Not reviewed | None recorded | Focus of a result inside a lazily built tab |
+| Unlock & Layout (shell button, `skins` layouts) | Workflow | none | Built | Not reviewed | Legacy layout window still owns layout packages | Move and lock elements in game |
+
+## Interface
+
+| Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
+|---|---|---|---|---|---|---|
+| Chat cleaning (`chatClean`) | Standard | none | Built | Not reviewed | None recorded | None recorded |
+| Chat cleaning rules (`chatCleanRules`) | Rule Studio | 40 | Built | Awaiting owner acceptance | None recorded | Filters against live chat |
+| Chat cleaning channels (`chatCleanChannels`) | Standard | 41 | Built | Awaiting owner acceptance | Grid of checkboxes has no column help | Channel joins |
+| Chat cleaning live view (`chatCleanLive`) | Standard | 42 | Built | Refinement required | Large empty panel until a message is hidden; no explanation of what will appear | Live hidden messages |
+| Tooltips, general tab (`tooltips`) | Standard | none | Built | Not reviewed | None recorded | None recorded |
+| Tooltip Designer tab (`tooltips`) | Canvas | none | Rebuilt this batch | Awaiting owner acceptance | No background or border styling; the older Workshop window still hosts the old designer | Designed lines on real item tooltips |
+| Map Toolbar (`mapToolbar`) | Standard | none | Built | Not reviewed | No visual settings | Toolbar on the map |
+| World Map and map places (`worldMap`, `worldMapPlaces`) | Standard | none | Built | Not reviewed | None recorded | Pins on the real map |
+| Target and player portraits (`targetArt`, `classPortrait`) | Standard | none | Built | Not reviewed | No preview reviewed | Portraits on real units |
+| Skins (`skins`) | Standard | none | Built | Not reviewed | None recorded | Skinned Blizzard frames |
+
+## Combat
+
+| Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
+|---|---|---|---|---|---|---|
+| Healer Watch (`healerWatch`) | Canvas | none in 217b835473e0 | Built | Not reviewed | None recorded | Secure casting and combat behavior |
+| Return the Favor (`buffBack`) | Standard | none | Built | Not reviewed | None recorded | Buff return in a group |
+| Markers: target cycle (`markersTarget`) | Standard | 38 | Built | Approved (ordering) | None recorded | Keybind marking |
+| Markers: marker bar (`markersBar`) | Canvas | 39, 57 | Adjusted this batch | Approved (editing) | Popover placement changed since approval | Secure markers in a group |
+| Markers: world markers and overview (`markersWorld`, `markers`) | Standard | none | Built | Not reviewed | None recorded | World markers in a raid |
+| Class Resources (`classBars`, `classBarsLayout`, `classBarsLook`, `classBarsEffects`) | Canvas | none | Built | Not reviewed | None recorded | Live resources per class |
+| Action Bar Glows (`barGlows`, `barGlowsSpells`) | Standard | none | Built | Not reviewed | Spell list editor unreviewed | Glows in combat |
+| Execute Range (`executeRange`) | Standard | none | Built | Not reviewed | None recorded | Threshold in combat |
+| Echoes of Faith (`echoesOfFaith`) | Standard | none | Built | Not reviewed | None recorded | Spell IDs not confirmed in game |
+
+## Alerts
+
+| Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
+|---|---|---|---|---|---|---|
+| Notifications (`notifications`) | Standard | 46 | Built | Refinement required | Long two column toggle list; bottom control is cut off at first view | Cards during play |
+| Notification appearance (`notificationsLook`) | Canvas | 47, 61 | Adjusted this batch | Awaiting owner acceptance | None recorded | Cards on screen |
+| Foresight rules (`reminders`) | Rule Studio | none in 217b835473e0 | Adjusted this batch | Not reviewed | None recorded | Rule evaluation in game |
+| Foresight appearance, artwork and templates (secondary views) | Canvas | none in 217b835473e0 | Built | Not reviewed | None recorded | Reminder display in game |
+| Known ammunition (`ammoCustom`) | Standard | none | Built | Not reviewed | None recorded | Hunter ammunition |
+| Hazard alerts (`hazard`) | Standard | 48 | Built | Refinement required | Dense; three identical columns, empty state shows only a count | Sounds in combat |
+| Hazard rules (`hazardRules`) | Rule Studio | 49 | Built | Awaiting owner acceptance | Mostly empty workspace for a one condition rule | Aura matching |
+
+## Adventure
+
+| Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
+|---|---|---|---|---|---|---|
+| Adventure Center overview (`adventure`) | Standard | 30 | Built | Awaiting owner acceptance | None recorded | Group finder and run summary |
+| Adventure Center: Group Finder and Recruitment tabs | Standard | none | Built | Not reviewed | None recorded | Listing workflow |
+| Adventure Center: Tank Assist tab | Standard | 31 | Built | Refinement required | Numeric map size sliders where direct resize is expected | Route following in a dungeon |
+| Dungeon Tracker (`adventureTracker`, `adventureTrackerLook`) | Canvas | 16-29 | Adjusted this batch | Approved (reference editor) | Menu and popover placement changed since approval | Tracker during a run |
+| Camping bar (`camping`) | Canvas | 43, 58 | Adjusted this batch | Approved (editing) | Popover placement changed since approval | Secure camping actions |
+| Camping rest reminder (`campingRest`) | Canvas | 44 | Built | Awaiting owner acceptance | None recorded | Rest behavior |
+| Fishing overview, assistance, presentation (`fishing`) | Standard | 32 (HUD tab) | Built | Not reviewed | None recorded | Fishing flow |
+| Fishing HUD (`fishingHud`) | Canvas | 32, 62 | Rebuilt this batch | Awaiting owner acceptance | Elements have fixed artwork, so no font or color tools | HUD while fishing |
+| Journey Chronicle (`chronicle`, `chronicleLook`) | Standard | 36 | Built | Awaiting owner acceptance | Appearance tab unreviewed | Entries over time |
+| Pins and Pings (`pins`, `pings`, `pinsLook`) | Standard | 37 | Built | Awaiting owner acceptance | Appearance tab and empty state unreviewed | Party pins with a second client |
+| Navigation (`navigation`) | Standard | none | Built | Not reviewed | None recorded | Routing in the world |
+| Navigation appearance (`navigationLook`) | Canvas | 35, 63 | Rebuilt this batch | Awaiting owner acceptance | None recorded | Trail on the real map |
+| NPC Knowledge list and records (`npcs`, `npcsKnowledge`, `npcsList`) | Standard | 33 | Built | Refinement required | Delete and send actions compete with browsing; filters are a long stacked form | Sending records |
+| Guild Locations (`guildLocations`) | Standard | none | Built | Not reviewed | None recorded | Guild members |
+| Cozy Sleeping Bag: quest guide, screen button, notice (`cozyBag`) | Canvas | 51, 64 (old design) | Rebuilt this batch | Awaiting owner acceptance | None recorded | Quest progress on a real character |
+| RestedXP (`restedxp`) | Standard | 34 | Built | Refinement required | Only the not installed state was seen; it is a bare notice and one button | With RestedXP installed |
+
+## Inventory & Economy
+
+| Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
+|---|---|---|---|---|---|---|
+| Gear comparison (`gear`) | Standard | 52 | Built | Awaiting owner acceptance | None recorded | Upgrade hints on real items |
+| Stat weights (`statWeights`) | Standard | 53, 65 (old design) | Rebuilt this batch | Awaiting owner acceptance | Class icons appear only for the current character | Weights against real gear |
+| Loot rolls: cards, countdown, victory (`lootRolls`) | Standard | none | Built | Not reviewed | None recorded | Real rolls |
+| Loot roll rules (`lootRules`) | Rule Studio | 10-12 | Built | Awaiting owner acceptance | Sample card is small | Automatic rolls |
+| Restock purchases (`restock`) | Canvas | 04, 05, 55, 56 | Adjusted this batch | Refinement required | Capture opened page was blank once; root cause unknown, repair is a workaround | Vendor purchase confirmation |
+| Restock supply list (`restockItems`) | Standard | 01-03 | Built | Awaiting owner acceptance | Same blank page limitation | Purchases at a vendor |
+| Junk marking (`junkMarking`) | Rule Studio | 07-09 | Built | Awaiting owner acceptance | None recorded | Selling marked items |
+| Workshop (`workshop`) | Standard | none | Built | Not reviewed | Planning and market tabs are status card lists | Saved market data |
+| Magic Inventory (`magicInventory`) | Rule Studio | 13-15 | Built | Awaiting owner acceptance | Destinations, safeguards, guild bank and sharing tabs unreviewed | Mail and bank transfers |
+| Auction House (`auction`) | Standard | 06 | Built | Redesign required | Two toggles plus static rows that read like a table; no preview of the selling tab | Listing at an auctioneer |
+
+## Quality of Life
+
+| Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
+|---|---|---|---|---|---|---|
+| Quality of life (`qol`) | Standard | 45, 54 | Built | Refinement required | Flat grid of toggles with no preview or grouping priority | Automation behavior |
+| Food and drink (`food`) | Canvas | 50, 60 | Adjusted this batch | Awaiting owner acceptance | Large empty stage around two small buttons | Secure item use |
+
+## Appearance, Profiles, Sharing, System
+
+| Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
+|---|---|---|---|---|---|---|
+| Appearance: theme (`globalAppearance`) | Standard | 68 (old design) | Rebuilt this batch | Awaiting owner acceptance | Only one theme exists (Quiet Forged, four finishes); frame color is not editable | Finish applied across the game UI |
+| Appearance: customize, feature looks, motion and sound tabs | Standard | none | Rebuilt this batch | Awaiting owner acceptance | No marker for features that override the theme | Sounds and reduced motion |
+| Profiles (`profiles`) | Standard | 66 (old design) | Rebuilt this batch | Awaiting owner acceptance | Class icons only for the current character | Switching across characters |
+| Profiles: default profile for new characters | Standard | none | Built | Redesign required | Shown only; there is no control to choose it | None until built |
+| Profiles: recovery snapshots and backups | Standard | none | Rebuilt this batch | Awaiting owner acceptance | None recorded | Restore on a real profile |
+| Sharing: send, receive, progress (`sharing`) | Standard | 67 (old design) | Rebuilt this batch | Awaiting owner acceptance | Simulated progress, success and failure states have no capture | Real two client transfer (owner task) |
+| Sharing: choosing what to send | Standard | none | Built | Redesign required | Opens the older separate sharing window | Two client transfer |
+| Sharing: reviewing and applying received settings | Standard | none | Built | Redesign required | Older window; reminder offers, Always accept, trusted senders and Undo are not on the page | Two client transfer |
+| Sharing of one item (tracker layout, junk rules, tooltip layout, restock list, theme) | Workflow | none | Not built | Not reviewed | No per item serializer, so no Share control is offered | None until built |
+| Troubleshooting and diagnostics (`troubleshooting`) | Standard | none | Built | Not reviewed | None recorded | Report contents |
+
+## Shared editors, dialogs and states
+
+| Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
+|---|---|---|---|---|---|---|
+| Canvas formatting popovers and menus | Canvas | 55-61 (before fix) | Adjusted this batch | Awaiting owner acceptance | None recorded | Placement at 1080p and ultrawide |
+| Canvas empty selection and element library | Canvas | 59 (before fix) | Adjusted this batch | Awaiting owner acceptance | None recorded | None recorded |
+| Rule Studio (shared rule editor, condition library, drag) | Rule Studio | 07-15, 40 | Built | Awaiting owner acceptance | Version 2 is deferred | Rules against live data |
+| Item and Spell Selector | Standard | none | Built | Not reviewed | None recorded | Lookup of uncached items |
+| Confirmation, color picker, font and sound pickers | Dialog | none | Built | Not reviewed | None recorded | Sound playback |
+| Guided workflows: profile recovery guide, first run setup, layout wizard | Workflow | none | Built | Not reviewed | Separate windows | Full run on a new character |
+| Compact layout (1920x1080) | Shell | 54 | Built | Not reviewed | Only one compact pose per batch | Native 1080p check |
+
+## Recommended order of redesign work
+
+1. Sharing send selection and apply-received on the page, plus the default profile control.
+2. Auction House, Quality of life, Notifications and Hazard alerts (`Redesign required` or `Refinement required`).
+3. NPC Knowledge, Tank Assist map sizing, chat live view, RestedXP empty state.
+4. Review the `Not reviewed` pages from the acceptance capture and move each to a state above.

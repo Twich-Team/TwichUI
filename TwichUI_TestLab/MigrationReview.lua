@@ -7,7 +7,7 @@ local selection, cleanup, count, workshopReview, workshopLists
 local catalogOriginal, catalogOriginalDestination, reviewObstructed
 local cleanOriginal
 local function IsCleanReview(group)
-    return group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings"
+    return group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="acceptance"
 end
 local function IsSettingsCatalog(group)
     return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience" or IsCleanReview(group)
@@ -1113,7 +1113,7 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
         end
         t:Fact("combat.available",table.concat(available,","));t:Fact("combat.unavailable",table.concat(unavailable,","))
     end
-    if selection=="economysettings" or selection=="adventuresettings" or selection=="qolsettings" then
+    if selection=="economysettings" or selection=="adventuresettings" or selection=="qolsettings" or selection=="acceptance" then
         for _,key in ipairs({"healerWatch","buffBack","classBars","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares","magicInventory","junkMarking","lootRolls","lootRules","workshop","auction","restock","restockItems","adventure","adventureTracker","adventureTrackerLook","chronicle","chronicleLook","navigation","navigationLook","pins","pings","pinsLook","fishing","npcs","npcsList","guildLocations","restedxp","npcsKnowledge","markersTarget","markersBar","chatCleanRules","chatCleanChannels","chatCleanLive","camping","campingRest","qol","notifications","notificationsLook","hazard","hazardRules","food","cozyBag","gear","statWeights"}) do
             t:Fact("workspace.available."..key,R.SettingsKit.pages[key]~=nil)
         end
@@ -1309,6 +1309,68 @@ function M.SettingsCleanPlan(focused)
             Pose("combat","search-mana-bar","healerWatch",nil,"Mana bar texture",nil,"healerWatchBarTexture")
             Pose("economy","search-selling","auction",nil,"Show Sell from Bags",nil,"auctionPosting")
         end
+        return plan
+    end
+    if focused=="acceptance" then
+        local function Editor(category,id,page,state,arg)
+            if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose(category,id,page,state,nil,nil,nil,arg) end
+        end
+        -- The visual acceptance batch (docs/visual-acceptance-register.md): changed pages, pages not yet reviewed and
+        -- open defects. Approved experiences are not repeated; the area selections still capture them all.
+        local function Page(id,page,state,arg) Editor("quality",id,page,state,arg) end
+        -- formatting panels and menus against the thing being edited
+        Page("restock-canvas-fill","restock","restockFormat","background:fill")
+        Page("restock-canvas-border","restock","restockFormat","border:border")
+        Page("notifications-text","notificationsLook","openTool","part:text")
+        Page("marker-bar-layout","markersBar","openTool","whole:layout")
+        Page("food-border","food","openTool","border:border")
+        Page("tracker-menu","adventureTracker","openMenu","time")
+        -- redesigned experiences
+        Page("tooltip-designer","tooltips","canvas")
+        Page("tooltip-designer-line","tooltips","selectPart")
+        Page("tooltip-designer-text","tooltips","openTool","text")
+        Page("fishing-hud-canvas","fishingHud","canvas")
+        Page("fishing-hud-cast","fishingHud","selectPart","cast")
+        Page("navigation-trail","navigationLook","selectPart","trail")
+        Page("navigation-frame","navigationLook","selectPart","frame")
+        Page("cozy-bag-guide","cozyBag")
+        Page("cozy-bag-button","cozyBag","selectPart")
+        Page("cozy-bag-notice","cozyBag","cozyTab","notice")
+        Page("appearance-theme","globalAppearance")
+        Page("appearance-color","globalAppearance","openColor")
+        Page("profiles","profiles")
+        Page("profiles-snapshots","profiles","sampleSnapshots")
+        Page("sharing-send","sharing","send")
+        Page("sharing-receive","sharing","receive")
+        Page("sharing-diagnostics","sharing","diagnostics")
+        Page("stat-weights","statWeights")
+        Page("stat-priority-drag","statWeights","drag")
+        -- not reviewed yet
+        Page("home","overview")
+        Page("explore","explore")
+        Page("whats-new","whatsNew")
+        Page("search","overview")
+        Page("skins","skins")
+        Page("tooltips","tooltips")
+        Page("map-toolbar","mapToolbar")
+        Page("world-map","worldMap")
+        Page("target-portrait","targetArt")
+        Page("class-portrait","classPortrait")
+        Page("chat-cleaning","chatClean")
+        Page("healer-watch","healerWatch")
+        Page("return-the-favor","buffBack")
+        Page("world-markers","markersWorld")
+        Page("class-bars","classBars")
+        Page("bar-glows","barGlows")
+        Page("execute-range","executeRange")
+        Page("echoes","echoesOfFaith")
+        Page("foresight","reminders")
+        Page("navigation","navigation")
+        Page("guild-locations","guildLocations")
+        Page("loot-rolls","lootRolls")
+        Page("workshop","workshop")
+        Page("troubleshooting","troubleshooting")
+        Page("compact-cozy-bag","cozyBag","compact")
         return plan
     end
     -- Only the newest batch and corrected findings, not a repeat of the earlier selections.
@@ -1546,7 +1608,7 @@ function M.Start(group)
         R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
     end
     if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and not IsSettingsReview(group) then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings|qolsettings].");return false
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings|qolsettings|acceptance].");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false

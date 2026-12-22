@@ -209,3 +209,11 @@ Choose by what the player is doing, not by how many settings the feature has.
 
 The Canvas is the intended base for V3 visual editing (action bars, unit frames, nameplates, Auraweave, Timeflow,
 data bars, class resources). It must not assume anything about the Dungeon Tracker. None of those are started.
+
+## Popover placement, selection and the share control
+
+- A popover must not cover the object it edits. `w.keepClear` (screen rectangle of the selection, from `stage:SelectionRect()`, four return values) is passed to `C.PlaceClear`, which tries beside, above and below before falling back; `C.KeepInside` keeps menus within the window margins.
+- A Canvas never opens on an empty selection when the design has a sensible first object, and a click on empty stage keeps the inspector useful.
+- Share controls use `D.Utility("share",...)`. Show one only where a registered sharing capability supports that scope; never a disabled or placeholder button.
+- A redesigned page is not accepted until the owner says so. Record it in the [visual acceptance register](../visual-acceptance-register.md) as Awaiting owner acceptance.
+
