@@ -22,6 +22,10 @@ Remaining independent windows (do not call the consolidation complete):
 | Never sell window, journal, gear and welcome windows | slash commands | Settings equivalents exist for never sell |
 | Reminder offers | popup | Invitation, not yet in the workflow |
 
+## Production assets (owner requirement)
+
+[Asset rules](asset-rules.md), [manifest](asset-manifest.md) and `tools/asset_audit.py`. 100 unreferenced files (3.0 MB) moved to `assets/archive/addon-media/`. Shipped folders went from 351.2 MB to 348.3 MB. The adventure cartography maps (148 MB, uncompressed TGA) dominate; changing their format needs the owner's agreement and native verification.
+
 ## Previous checkpoint: feature cards
 
 Design authority: [feature card collection](design-system/reference-packages/feature-cards-v1.0/START-HERE.md). Not natively verified.

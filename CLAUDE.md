@@ -21,3 +21,7 @@ TwichUI is a native WoW: Forever addon (Lua 5.1). Start with [AGENTS.md](AGENTS.
 ## Cloud checkpoint workflow
 
 Follow the handoff's remote/local steps. Develop and commit within `feat/settings-center`, push intentional owner-authorized implementation checkpoints normally to `origin`, and report the exact verified remote SHA. Do not merge, force push, tag, publish or expand into another batch without owner direction. Use the tracked assets and docs; the cloud checkout lacks the owner's WSL game installation and private evidence. Ask the owner to synchronize and deploy through `tools/deploy.sh` when ready for native review. The established [test and live-client workflow](docs/testing.md#live-client-review) applies at the appropriate milestone.
+
+## Production assets
+
+Only artwork actively used by supported production features is distributed. Follow [asset rules](docs/asset-rules.md): production art lives in the addon folders' `media/`, source art in `assets/`, superseded art in `assets/archive/`, references in `docs/`. Run `python3 tools/asset_audit.py --check` after changing art.
