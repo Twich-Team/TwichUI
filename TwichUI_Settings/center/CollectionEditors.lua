@@ -654,7 +654,7 @@ function E.stats(parent,width,w)
         if not S.reviewPrivacy then P.SetUsesPriority(class,selected,value);S.Refresh() end
     end),parent,0,43,math.min(width,420))
     local talents={}
-    for _,option in ipairs(choices) do talents[#talents+1]={value=option[1],label=option[2]} end
+    for _,option in ipairs(choices) do talents[#talents+1]={value=option[1],label=option[2]..(auto and option[1]==auto.skillLine and " (yours)" or "")} end
     U.Place(C.Segmented(w.ctx,parent,math.min(width,420),talents,selected,function(value)
         selected=value
         for _,v in ipairs(trees) do if v.skillLine==value then tree=v;break end end
@@ -699,6 +699,7 @@ function E.stats(parent,width,w)
     C.Tooltip(w.ctx,handle,{title="Drag chosen stat into ranking",width=220})
     local addButton=U.Button(parent,"Add to rank",width-110,182,110,function() Add(available.stat);available.stat=nil;available:SetValue("") end,"primary")
     local ranking=U.Section(parent,"Your ranking, most wanted first",0,230,width)
+    local standing=U.Text(parent,"","supporting",width-300,234,300);standing:SetJustifyH("RIGHT")
     local empty=U.Text(parent,"Add a ranked stat to get started.","supporting",0,260,width)
     local generation, renderedTree, reviewSample
     local panel=U.Place(CreateFrame("Frame",nil,parent),parent,0,257,width,1)
@@ -828,6 +829,11 @@ function E.stats(parent,width,w)
         mode:SetValue(rankMode)
         explanation:SetText(rankMode and "Put the stats you want in order. Each one counts for 80% of the one above it, and stats left out count for nothing."
             or "Give each stat a value per point. For example, 2 points at weight 1.5 add 3 to an item's score.")
+        local who=D.Character()
+        local suggested=W.PriorityFromWeights(D.BaseWeights(class,tree.def),who and who.ratingScale)
+        standing:SetText(#priority==0 and "Nothing ranked: the class weights are used"
+            or table.concat(priority,",")==table.concat(suggested,",") and "Class preset" or "Changed by you")
+        standing:SetShown(rankMode or reviewSample~=nil)
         for _,piece in ipairs({preset,clear,available,handle,addButton,ranking,list}) do piece:SetShown(rankMode or reviewSample~=nil) end
         local key=selected..":"..tostring(reviewSample)..":"..table.concat(priority,",")
         local base=D.BaseWeights(class,tree.def)
@@ -858,7 +864,13 @@ function E.stats(parent,width,w)
         parent:SetHeight(open and top+389 or top+8)
     end)
     w.review.drag=function()
-        if S.reviewPrivacy or #list:GetEntries()<2 then reviewSample={"STR","AGI","STA"};signature=nil;S.Refresh() end
+        if S.reviewPrivacy or #list:GetEntries()<2 then
+            -- the sample is the chosen tree's own preset, so it never shows a healer ranking strength
+            local who=D.Character()
+            reviewSample=W.PriorityFromWeights(D.BaseWeights(class,tree.def),who and who.ratingScale)
+            if #reviewSample<2 then reviewSample={"INT","SPI","STA"} end
+            signature=nil;S.Refresh()
+        end
         S.Reveal(list.rows[1]);return list:BeginDrag(1) and list:MoveDrag(2,true)
     end
     w.review.dragClear=function() list:EndDrag(false);reviewSample=nil;signature=nil;S.Refresh();return true end
