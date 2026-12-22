@@ -1122,25 +1122,28 @@ local function Build(w)
         elseif kind == "background" then return "Background"
         elseif kind == "slot" then return "Empty row"
         elseif kind == "row" then return "Row " .. (RowIndex(sel.row) or sel.row)
-        elseif sel.id then return (SHORT[sel.id] or Name(sel.id)) .. (kind == "part" and " " .. sel.part or "") end
+        elseif sel.id then return Name(sel.id) .. (kind == "part" and " · " .. sel.part or "") end   -- the inspector's own name
         return "Select"   -- the inspector already says that nothing is selected
     end)
     local function Action(id, text, shown, click, options, group)
         options = options or {}
         options.text = text
         local b = V.ToolButton(w.ctx, w, id, click, options)
-        return context:Add(b, { shown = shown, group = group, paint = options.paint })
+        return context:Add(b, { shown = shown, group = group, paint = options.paint, enabled = options.enabled, side = options.side })
     end
-    local function Toggle(text, shown, get, write, title)
+    local function Toggle(text, shown, available, get, write, title)
         local b
-        b = Action("toggle", text, shown, function() write(not get()) end, { label = title, paint = function() b:SetSelected(get()) end }, "show")
+        b = Action("toggle", text, shown, function() write(not get()) end,
+            { label = title, enabled = available, paint = function() b:SetSelected(available() and get() == true) end }, "show")
         return b
     end
     -- A drop-down panel under a bar button; build() adds its controls with the inspector's helpers.
-    local function Panel(text, art, shown, group, title, build)
+    local function Panel(text, art, shown, group, title, build, options)
         local anchor
         local popover
-        anchor = Action("panel", text, shown, function() popover:Toggle(); refresh() end, { art = art, chevron = true, label = title }, group)
+        options = options or {}
+        options.art, options.chevron, options.label = art, true, title
+        anchor = Action("panel", text, shown, function() popover:Toggle(); refresh() end, options, group)
         popover = V.Popover(w, anchor, sideInner + 34, 200)
         local body = V.Stack(w, popover, 12, 12, sideInner, 176)
         local panel = { popover = popover, stack = body }
@@ -1163,37 +1166,41 @@ local function Build(w)
     do
         -- an open eye while the element shows, a struck one while it is hidden
         local eye
-        eye = Action("toggle", nil, OnElement, function() Configure(sel.id, "visible", not PartValue("visible", true)) end,
-            { art = "preview", label = "Show or hide this element", paint = function()
+        eye = Action("toggle", nil, Present, function() Configure(sel.id, "visible", not PartValue("visible", true)) end,
+            { art = "preview", label = "Show or hide this element", enabled = OnElement, paint = function()
                 eye:SetArtName(PartValue("visible", true) and "preview" or "hide")
             end }, "show")
     end
-    Toggle("Icon", ShowsIcon, function() return PartValue("icon", true) end, function(v)
+    -- Offered for every element and disabled where it has none, so the rest of the bar stays put.
+    Toggle("Icon", Present, ShowsIcon, function() return PartValue("icon", true) end, function(v)
         local id = sel.id
         if not v and sel.kind == "part" then sel = { kind = "element", id = id } end
         Configure(id, "icon", v)
     end, "Show its icon")
-    Toggle("Label", ShowsLabel, function() return PartValue("label", false) end,
+    Toggle("Label", Present, ShowsLabel, function() return PartValue("label", false) end,
         function(v) Configure(sel.id, "label", v) end, "Show its label")
     do
         local f = CreateFrame("Frame", nil, w); f:SetSize(150, 30)
-        local caption = C.Text(w.ctx, f, "supporting", "Size %", "supportText"); caption:SetPoint("LEFT")
+        local caption = C.Text(w.ctx, f, "supporting", "Size", "supportText"); caption:SetPoint("LEFT")
         local control = C.Stepper(w.ctx, f, 104, 75, 140, 5, 100, function(v) if sel.id then Configure(sel.id, "size", v) end end)
         control:SetPoint("RIGHT")
         context:Add(f, { group = "size", shown = Present, width = 150, paint = function() control:SetValue(PartValue("size", 100)) end })
     end
-    local function AlignControl(shown, get, write, title)
+    local function AlignControl(shown, get, write, title, available)
         local control = V.AlignButtons(w, w, 98, write)
         control:SetSize(98, 30)
-        context:Add(control, { group = "align", shown = shown, width = 98, paint = function() control:SetValue(get()) end })
+        context:Add(control, { group = "align", shown = shown, width = 98, paint = function()
+            control:SetValue(get())
+            if control.SetEnabled then control:SetEnabled(not available or available() == true) end
+        end })
         return title
     end
-    AlignControl(OnElement, function() local part = sel.id and Find(sel.id); return part and (part.align or layout.align) end,
-        function(v) Configure(sel.id, "align", v) end)
-    Action("earlier", nil, OnElement, function() Shift(sel.id, -1) end,
-        { paint = function(b) b:SetEnabled(sel.id ~= nil and Neighbour(sel.id, -1) ~= nil) end }, "move")
-    Action("later", nil, OnElement, function() Shift(sel.id, 1) end,
-        { paint = function(b) b:SetEnabled(sel.id ~= nil and Neighbour(sel.id, 1) ~= nil) end }, "move")
+    AlignControl(Present, function() local part = sel.id and Find(sel.id); return part and (part.align or layout.align) end,
+        function(v) Configure(sel.id, "align", v) end, nil, OnElement)
+    Action("earlier", nil, Present, function() Shift(sel.id, -1) end,
+        { enabled = function() return OnElement() and Neighbour(sel.id, -1) ~= nil end }, "align")
+    Action("later", nil, Present, function() Shift(sel.id, 1) end,
+        { enabled = function() return OnElement() and Neighbour(sel.id, 1) ~= nil end }, "align")
 
     -- Rows
     local OnRow = Is("row")
@@ -1205,7 +1212,7 @@ local function Build(w)
         { paint = function(b) b:SetEnabled(sel.kind == "row" and (RowIndex(sel.row) or 1) > 1) end }, "move")
     Action("rowDown", nil, OnRow, function() ShiftRow(sel.row, 1) end,
         { paint = function(b) b:SetEnabled(sel.kind == "row" and (RowIndex(sel.row) or #rowsShown) < #rowsShown) end }, "move")
-    Action("removeRow", nil, OnRow, function() DeleteRow(sel.row) end, nil, "end")
+    Action("removeRow", nil, OnRow, function() DeleteRow(sel.row) end, { side = "end" }, "destroy")
 
     -- Background
     local frames
@@ -1283,7 +1290,7 @@ local function Build(w)
         return sel.kind == "tracker" or sel.kind == "part" and sel.part == "text" or OnElement() and HasText(sel.id)
     end)
     local textHeading
-    local textPanel = Panel("All text", "text", OnText, "text", "Text of the whole tracker", function()
+    local textPanel = Panel("Tracker text", "text", OnText, "text", "Font, size and color for the whole tracker", function()
         textHeading = stack:Heading("Text of the whole tracker", OnText)
         Own(Media("Font", "adventureTrackerFont", function() return Store.Get("trackerFont") end,
             function(v) Option("trackerFont", v) end, OnText), "tracker", "adventureTrackerFont")
@@ -1297,11 +1304,11 @@ local function Build(w)
                 return Store.Set("trackerTextColor", v)
             end, merge)
         end, OnText), "tracker", "adventureTrackerTextColor")
-    end)
+    end, { side = "end" })
 
-    Action("reset", nil, OnElement, function() ResetElement(sel.id) end, nil, "end")
-    Action("remove", nil, OnElement, function() Remove(sel.id) end, nil, "end")
-    Action("reset", nil, OnBackground, function() ResetFrame(false) end, { label = "Reset background" }, "end")
+    Action("reset", nil, Present, function() ResetElement(sel.id) end, { side = "end", enabled = OnElement }, "destroy")
+    Action("remove", nil, Present, function() Remove(sel.id) end, { side = "end", enabled = OnElement }, "destroy")
+    Action("reset", nil, OnBackground, function() ResetFrame(false) end, { label = "Reset background", side = "end" }, "destroy")
 
     stack:Heading("Space", All(OnBackground, Floating))
     Own(Slider("Padding", 0, 32, function() return Store.Get("trackerPadding") end,

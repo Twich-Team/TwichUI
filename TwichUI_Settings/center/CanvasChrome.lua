@@ -166,14 +166,24 @@ end
 ---------------------------------------------------------------------------
 -- The adapter declares every control once, in the order they appear; each says when it applies.
 --   bar:Scope(fn)                      -> words naming what the controls change
---   bar:Add(frame, options)            options: shown(), width() or a fixed width, paint(), group
--- A change of group is drawn as extra space. Controls never move between lines.
+--   bar:Add(frame, options)            options: shown(), enabled(), paint(), group, width, side = "end"
+-- Controls of one group sit together and a hairline separates groups. A control that applies to this kind of
+-- object but not to this one is disabled, not hidden, so its neighbours never move. side = "end" keeps wider
+-- scope and destructive actions against the right edge.
 function V.ContextBar(w, parent, x, y, width, scopeWidth)
     local ctx = w.ctx
     local frame = U.Panel(parent, x, y, width, 38, "worked_iron")
     local scope = C.Text(ctx, frame, "controlLabel", "", "accentText")
     scope:SetPoint("LEFT", 10, 0); scope:SetWidth(scopeWidth); scope:SetWordWrap(false)
     local items, naming = {}, nil
+    local rules = {}
+    local function Rule(i, at)
+        local line = rules[i]
+        if not line then
+            line = C.Divider(ctx, frame); line:SetSize(1, 22); rules[i] = line
+        end
+        line:ClearAllPoints(); line:SetPoint("LEFT", frame, "LEFT", at, 0); line:Show()
+    end
     local bar = { frame = frame }
     function bar:Scope(fn) naming = fn end
     function bar:Add(control, options)
@@ -183,20 +193,41 @@ function V.ContextBar(w, parent, x, y, width, scopeWidth)
     end
     function bar:Paint()
         scope:SetText(naming and naming() or "")
-        local at, group = scopeWidth + 18, nil
+        local start, last, used = {}, {}, 0
         for _, item in ipairs(items) do
             local options, control = item.options, item.control
             local visible = not options.shown or options.shown() == true
             control:SetShown(visible)
             if visible then
+                if options.enabled and control.SetEnabled then control:SetEnabled(options.enabled() == true) end
                 if options.paint then options.paint(control) end
-                if group and options.group ~= group then at = at + 10 end
-                group = options.group
-                local wide = control.Fit and control:Fit() or options.width or control:GetWidth()
-                control:ClearAllPoints(); control:SetPoint("LEFT", frame, "LEFT", at, 0)
-                at = at + wide + 4
+                item.wide = control.Fit and control:Fit() or options.width or control:GetWidth()
+                local list = options.side == "end" and last or start
+                list[#list + 1] = item
             end
         end
+        local function Place(list, at)
+            local group
+            for _, item in ipairs(list) do
+                if group and item.options.group ~= group then
+                    used = used + 1; Rule(used, at + 4); at = at + 13
+                end
+                group = item.options.group
+                item.control:ClearAllPoints(); item.control:SetPoint("LEFT", frame, "LEFT", at, 0)
+                at = at + item.wide + 4
+            end
+        end
+        if #start > 0 then used = used + 1; Rule(used, scopeWidth + 16) end
+        Place(start, scopeWidth + 26)
+        local total, group = 0, nil
+        for _, item in ipairs(last) do
+            if group and item.options.group ~= group then total = total + 13 end
+            group = item.options.group
+            total = total + item.wide + 4
+        end
+        if total > 0 then used = used + 1; Rule(used, width - total - 14) end
+        Place(last, width - total - 4)
+        for i = used + 1, #rules do rules[i]:Hide() end
     end
     return bar
 end
