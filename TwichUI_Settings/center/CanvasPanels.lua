@@ -56,7 +56,7 @@ end
 function V.Library(w, parent, x, y, width, height, items, spec)
     local panel = U.Panel(parent, x, y, width, height)
     U.Section(panel, "Elements", 12, 9, width - 24)
-    U.Text(panel, "Drag onto the tracker, or click to add.", "supporting", 12, 33, width - 20)
+    U.Text(panel, "Drag or click to add. A check marks what is already used.", "supporting", 12, 33, width - 20)
     local top = 66
     local columns, gap = 2, 4
     local tileW = math.floor((width - 16 - gap) / columns)
@@ -69,9 +69,15 @@ function V.Library(w, parent, x, y, width, height, items, spec)
             tileW, tileH, function() spec.click(id) end)
         local icon = tile:CreateTexture(nil, "ARTWORK")
         icon:SetSize(24, 24); icon:SetPoint("TOP", 0, -7); icon:SetTexture(item[3])
-        local label = U.Text(tile, item[2], "supporting", 3, 34, tileW - 6); label:SetJustifyH("CENTER"); label:SetMaxLines(2)
-        local mark = C.Art(w.ctx, tile, "Controls/checkmark", "OVERLAY", 2)
-        mark:SetPoint("TOPRIGHT", -3, -3); mark:SetSize(14, 14); mark:SetVertexColor(w.ctx:Color("accentText"))
+        local label = U.Text(tile, item[2], "controlLabel", 3, 34, tileW - 6); label:SetJustifyH("CENTER"); label:SetMaxLines(2)
+        -- installed: a check on its own dark corner and a muted blue foot
+        local mark = CreateFrame("Frame", nil, tile); mark:SetAllPoints(); mark:EnableMouse(false)
+        local back = mark:CreateTexture(nil, "OVERLAY", nil, 1)
+        back:SetColorTexture(0, 0, 0, .7); back:SetPoint("TOPRIGHT", -2, -2); back:SetSize(18, 18)
+        local tick = C.Art(w.ctx, mark, "Controls/checkmark", "OVERLAY", 2)
+        tick:SetPoint("CENTER", back); tick:SetSize(16, 16); tick:SetVertexColor(w.ctx:Color("accentText"))
+        local foot = C.Fill(w.ctx, mark, "focus", 1, "OVERLAY")
+        foot:ClearAllPoints(); foot:SetPoint("BOTTOMLEFT", 4, 3); foot:SetPoint("BOTTOMRIGHT", -4, 3); foot:SetHeight(2)
         C.Tooltip(w.ctx, tile, { title = item[4], text = function()
             local present, note = false, nil
             if state then present, note = state(id) end
@@ -91,8 +97,7 @@ function V.Library(w, parent, x, y, width, height, items, spec)
             t.tile:SetSelected(id == selected)
             t.mark:SetShown(present == true)
             t.mark:SetAlpha(visible and 1 or .4)
-            t.icon:SetAlpha(present and .6 or 1)
-            t.label:SetAlpha(present and .75 or 1)
+            t.icon:SetAlpha(present and not visible and .45 or 1)
         end
     end
     return library

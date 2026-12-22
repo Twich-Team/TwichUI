@@ -608,6 +608,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
         else PaintHint() end
     end
     function stage:SetDrag(value) drag = value end
+    function stage:Hover(key) Hover(key) end
     function stage:Select(key) selected = key end
     function stage:Selected() return selected end
     function stage:Hit(key) return hits[key] end

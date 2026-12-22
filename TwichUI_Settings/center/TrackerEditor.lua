@@ -304,6 +304,17 @@ local SURFACES = { floating = "On-screen tracker", broker = "Data bar tracker" }
 local SHORT = { emblem = "Emblem", bar = "Progress bar", time = "Time", wipes = "Wipes", route = "Route guide",
     map = "Map button", quests = "Quests", gold = "Gold", wish = "Wishlist" }
 local LOOK_PAGE = "adventureTrackerLook"
+-- Temporary palette pictures from existing art, so no two elements look alike. The tracker and data feed keep
+-- the components' own icons. Replace these when the utility artwork arrives (docs/design-system/shared-api.md).
+local PALETTE_ICON = {
+    name = R.PATH .. [[media\loot\door-small]],
+    nextBoss = R.PATH .. [[media\loot\crown-small]],
+}
+local function PaletteIcon(id, own)
+    if id == "portraits" then return A.UI.Art("company", 16) end
+    if id == "route" then return A.UI.Art("wayfinder", 16) end
+    return PALETTE_ICON[id] or own
+end
 local WHITE = [[Interface\Buttons\WHITE8X8]]
 
 local function RGB(hex)
@@ -786,7 +797,7 @@ local function Build(w)
         describe = function(id)
             local row = RowDrag(id)
             if row then return "Row " .. (RowIndex(row) or row), nil end
-            return Name(id), L.BY_ID[id][4]
+            return Name(id), PaletteIcon(id, L.BY_ID[id][4])
         end,
         start = function(id)
             local row = RowDrag(id)
@@ -817,7 +828,7 @@ local function Build(w)
     -----------------------------------------------------------------------
     local items = {}
     for _, component in ipairs(L.COMPONENTS) do
-        items[#items + 1] = { component[1], SHORT[component[1]] or component[2], component[4], component[2], component[3] }
+        items[#items + 1] = { component[1], SHORT[component[1]] or component[2], PaletteIcon(component[1], component[4]), component[2], component[3] }
     end
     library = V.Library(w, w, 0, TOP, left, bodyHeight, items, {
         click = function(id)
@@ -1473,6 +1484,15 @@ local function Build(w)
     function review.selectBossProgress() return review.selectElement("bosses") end
     function review.selectText() Pose(TwoRows()); return Select({ kind = "part", id = "time", part = "text" }) end
     function review.selectFrame() return review.selectBackground() end
+    -- Outlines and the context bar's panels, posed for review captures.
+    function review.hoverElement() review.selectElement("portraits"); stage:Hover("element:time"); return true end
+    local function OpenPanel(index)
+        local panel = panels[index]
+        if panel then panel.popover:Open(); refresh() end
+        return panel ~= nil
+    end
+    function review.backgroundFormatting() review.selectBackground(); return OpenPanel(1) end
+    function review.textFormatting() review.selectText(); return OpenPanel(#panels) end
     function review.twoRows() Pose(TwoRows()); return Select({ kind = "none" }) end
     function review.addRow() Pose(OneRow()); return AddRow() end
     function review.emptyTracker() Pose(Sample({})); return Select({ kind = "slot" }) end
