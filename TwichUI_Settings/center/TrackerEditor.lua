@@ -1190,8 +1190,8 @@ local function Build(w)
         local control = V.AlignButtons(w, w, 98, write)
         control:SetSize(98, 30)
         context:Add(control, { group = "align", shown = shown, width = 98, paint = function()
+            control:SetEnabled(not available or available() == true)
             control:SetValue(get())
-            if control.SetEnabled then control:SetEnabled(not available or available() == true) end
         end })
         return title
     end

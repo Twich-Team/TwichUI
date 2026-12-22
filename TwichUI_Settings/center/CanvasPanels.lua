@@ -173,7 +173,12 @@ function V.AlignButtons(w, parent, width, pick)
         U.Place(b, f, (i - 1) * (each + 4), 0)
         buttons[entry[1]] = b
     end
-    function f:SetValue(value) for name, b in pairs(buttons) do b:SetSelected(name == value) end end
+    local on = true
+    function f:SetValue(value) for name, b in pairs(buttons) do b:SetSelected(on and name == value) end end
+    function f:SetEnabled(enabled)
+        on = enabled == true
+        for _, b in pairs(buttons) do b:SetEnabled(on); if not on then b:SetSelected(false) end end
+    end
     return f
 end
 
