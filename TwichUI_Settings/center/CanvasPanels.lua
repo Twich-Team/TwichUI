@@ -212,7 +212,7 @@ function V.Thumbnails(w, parent, width, count, spec)
                 tile.edge:SetShown(entry.path ~= nil and entry.border == true)
                 if entry.border and R.FrameLook then
                     -- draws the forged frame for that choice and hides it when the tile holds another
-                    R.FrameLook.Frame(tile.edge, { Get = function() return entry.value end })
+                    R.FrameLook.Frame(tile.edge, { Get = function() return entry.value end }, 40)
                 end
                 if entry.forged then
                     tile.edge:SetBackdrop(nil)

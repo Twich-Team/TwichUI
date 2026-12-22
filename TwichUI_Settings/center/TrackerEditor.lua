@@ -56,7 +56,7 @@ local function Surface(host)
         custom:SetShown(look and true or false)
         if look then
             look.Apply(custom)
-            if R.FrameLook then R.FrameLook.Frame(custom, look) end
+            if R.FrameLook then R.FrameLook.Frame(custom, look, Store.Get("trackerFrameScale")) end
         end
         L.Backdrop(face, look and 0 or Store.Get(floating and "trackerOpacity" or "trackerBrokerOpacity") / 100)
     end
@@ -145,7 +145,7 @@ local function LayoutKey(target)
 end
 -- What one undo step can put back besides the layout. The screen position is not part of it.
 local OPTIONS = {
-    floating = { "trackerCustomLook", "trackerOpacity", "trackerPadding", "trackerScale", "trackerFont", "trackerTextScale",
+    floating = { "trackerCustomLook", "trackerOpacity", "trackerPadding", "trackerFrameScale", "trackerScale", "trackerFont", "trackerTextScale",
         "trackerTextColorOn", "trackerTextColor", "trackerStrata", "trackerShown", "trackerHoverOnly", "trackerLocked" },
     broker = { "trackerBrokerOpacity", "trackerBrokerScale", "trackerBrokerShown", "trackerBrokerOutside", "trackerBrokerRich" },
 }
@@ -533,7 +533,7 @@ local function Build(w)
     end
     local function ResetFrame(everything)
         return Do(function()
-            local keys = Floating() and { "trackerCustomLook", "trackerOpacity", "trackerPadding" } or { "trackerBrokerOpacity" }
+            local keys = Floating() and { "trackerCustomLook", "trackerOpacity", "trackerPadding", "trackerFrameScale" } or { "trackerBrokerOpacity" }
             if everything and Floating() then
                 for _, key in ipairs({ "trackerFont", "trackerTextScale", "trackerTextColorOn", "trackerTextColor", "trackerStrata" }) do
                     keys[#keys + 1] = key
@@ -1181,6 +1181,9 @@ local function Build(w)
         Thumbs(6, Choices("border", Look.BorderChoices), Border, function(v) Style("borderTexture", v) end, OnFrame)
         Own(Media("All borders", LOOK_PAGE .. "BorderTexture", function() return Look.Get("borderTexture") end,
             function(v) Style("borderTexture", v) end, OnFrame), "background", LOOK_PAGE .. "BorderTexture")
+        Slider("Frame corner size", 25, 150, function() return Store.Get("trackerFrameScale") end,
+            function(v, merge) Option("trackerFrameScale", v, merge) end,
+            All(OnFrame, function() return Custom() and Forged(Look.Get("borderTexture")) end), "%")
         local OnBorder = All(OnFrame, BorderDrawn)
         Own(Color("Border color", function() return Look.Get("borderColor") end, function(v, merge) Style("borderColor", v, merge) end, OnBorder),
             "background", LOOK_PAGE .. "BorderColor")

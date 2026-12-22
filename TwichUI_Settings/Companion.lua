@@ -665,7 +665,7 @@ function C.Update(view)
         L.Backdrop(s.face, custom and 0 or Store.Get("trackerOpacity") / 100)
         if custom and T.Look then
             T.Look.Apply(s.custom)
-            if R.FrameLook then R.FrameLook.Frame(s.custom, T.Look) end
+            if R.FrameLook then R.FrameLook.Frame(s.custom, T.Look, Store.Get("trackerFrameScale")) end
         end
         s.skin:SetScale(FitScale(w, h, 2))
         f.sub:SetText("Dungeon Tracker · simulated run")
