@@ -1,0 +1,168 @@
+{
+  "name": "TwichUI Component Refinement Textures",
+  "version": "1.1",
+  "supplements": "TwichUI-Design-System-v1.0",
+  "status": "Offline format, alpha, pixel equivalence and slice validation passed; native client rendering pending.",
+  "defaults": {
+    "spinner": "forged_ring_track + forged_ring_arc",
+    "socket": "icon_socket_dark_iron",
+    "scrollbar": "fixed top/bottom and scalable center"
+  },
+  "runtimeBytes": 387324,
+  "textures": {
+    "Loading/forged_ring_track": {
+      "file": "Textures/Loading/forged_ring_track.tga",
+      "png": "PNG/Loading/forged_ring_track.png",
+      "width": 128,
+      "height": 128,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4167,
+      "sha256": "2797825b99444323915aff0371aec126911d4dfedfdc82f55f9feb48048e2892"
+    },
+    "Loading/forged_ring_arc": {
+      "file": "Textures/Loading/forged_ring_arc.tga",
+      "png": "PNG/Loading/forged_ring_arc.png",
+      "width": 128,
+      "height": 128,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 994,
+      "sha256": "3606bb839c062fccafef33c327269875825026cefcb393671f24c11c2d458f0d"
+    },
+    "Loading/arcane_ring_track": {
+      "file": "Textures/Loading/arcane_ring_track.tga",
+      "png": "PNG/Loading/arcane_ring_track.png",
+      "width": 128,
+      "height": 128,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 4529,
+      "sha256": "7eff9d30ffd993637d965e55c79ad2e4e650d0d8781777493db4dec938981b2d"
+    },
+    "Loading/arcane_ring_arc": {
+      "file": "Textures/Loading/arcane_ring_arc.tga",
+      "png": "PNG/Loading/arcane_ring_arc.png",
+      "width": 128,
+      "height": 128,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1298,
+      "sha256": "265604e6c8fc9cc2ff0dac4977cb1eabb620ad78c344bf632fdd2f91bcdc65ce"
+    },
+    "Loading/turning_hourglass": {
+      "file": "Textures/Loading/turning_hourglass.tga",
+      "png": "PNG/Loading/turning_hourglass.png",
+      "width": 128,
+      "height": 128,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 6545,
+      "sha256": "398f441b89642f285294144d36bd09bdce664445612e41fddc81bb4ad41b4622"
+    },
+    "Gameplay/icon_socket_dark_iron": {
+      "file": "Textures/Gameplay/icon_socket_dark_iron.tga",
+      "png": "PNG/Gameplay/icon_socket_dark_iron.png",
+      "width": 64,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1335,
+      "sha256": "d133e4ac85592c9b78a317010e44e0224c2d453b4aa1c0fe6830008c9dedb849"
+    },
+    "Gameplay/icon_socket_antique_brass": {
+      "file": "Textures/Gameplay/icon_socket_antique_brass.tga",
+      "png": "PNG/Gameplay/icon_socket_antique_brass.png",
+      "width": 64,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1334,
+      "sha256": "7c11a44a43d22e034eea54418d16418aeb5ad8498eadfc5822cd49ed5ddeaa47"
+    },
+    "Gameplay/icon_socket_minimal_charcoal": {
+      "file": "Textures/Gameplay/icon_socket_minimal_charcoal.tga",
+      "png": "PNG/Gameplay/icon_socket_minimal_charcoal.png",
+      "width": 64,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1130,
+      "sha256": "9fde8f30028685d64a1909c5bda58980471df930faed7d8cd6dd988dffa311b5"
+    },
+    "Controls/scrollbar_track_top": {
+      "file": "Textures/Controls/scrollbar_track_top.tga",
+      "png": "PNG/Controls/scrollbar_track_top.png",
+      "width": 16,
+      "height": 8,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 120,
+      "sha256": "7c0b3dbb96c40c3c4dac1fe7dab25c99c836b19e6fe16d6a46b9956175e04be1"
+    },
+    "Controls/scrollbar_track_center": {
+      "file": "Textures/Controls/scrollbar_track_center.tga",
+      "png": "PNG/Controls/scrollbar_track_center.png",
+      "width": 16,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 38,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 1024,
+      "sha256": "33190d23b58226aa8af8515d524993a207ad64a8f262a2d66b9f28e89055bef9"
+    },
+    "Controls/scrollbar_track_bottom": {
+      "file": "Textures/Controls/scrollbar_track_bottom.tga",
+      "png": "PNG/Controls/scrollbar_track_bottom.png",
+      "width": 16,
+      "height": 8,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 120,
+      "sha256": "a6f3ce95fcbc49759c9ad256cc463455a9689bd54ff4aec28e2110709784a05f"
+    },
+    "Controls/scrollbar_thumb_top": {
+      "file": "Textures/Controls/scrollbar_thumb_top.tga",
+      "png": "PNG/Controls/scrollbar_thumb_top.png",
+      "width": 16,
+      "height": 8,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 119,
+      "sha256": "bf6523703fa328881cff8b1b2dfd284e30b7a8fcff706c52024dc7a75389138d"
+    },
+    "Controls/scrollbar_thumb_center": {
+      "file": "Textures/Controls/scrollbar_thumb_center.tga",
+      "png": "PNG/Controls/scrollbar_thumb_center.png",
+      "width": 16,
+      "height": 64,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 30,
+      "alphaMax": 254,
+      "opaqueOrPartialPixels": 1024,
+      "sha256": "782a6f16dea0da009c5aba627d36dc9793bef04d443b3e11fb3e905b711d6ea2"
+    },
+    "Controls/scrollbar_thumb_bottom": {
+      "file": "Textures/Controls/scrollbar_thumb_bottom.tga",
+      "png": "PNG/Controls/scrollbar_thumb_bottom.png",
+      "width": 16,
+      "height": 8,
+      "format": "uncompressed 32-bit TGA (8-bit alpha)",
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "opaqueOrPartialPixels": 119,
+      "sha256": "ece6d773d3ba25586eb8146b7d5d509a5ea940250a4049f440c4f8a24faacc30"
+    }
+  }
+}

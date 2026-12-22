@@ -1,0 +1,3719 @@
+{
+  "schemaVersion": 1,
+  "package": "TwichUI Visual Editor & Layout Toolkit",
+  "version": "1.0",
+  "theme": "twichui-quiet-forged",
+  "format": "Uncompressed BGRA 32-bit TGA; straight alpha; bottom-left origin; 8 alpha bits; POT dimensions",
+  "suggestedInstallRoot": "!!!TwichUI/media/design-v1/Editor/",
+  "stateTint": {
+    "normal": "#EAE3D5",
+    "hover": "#EAE3D5",
+    "selected": "#C3A16A",
+    "disabled": "#817F79"
+  },
+  "usage": "Use runtime semantic palette and canonical button state/background. Select nominalPx nearest requested logical size * effectiveScale; set exact texCoords to crop POT padding; sample at or near nominal physical size; no nearest-neighbor pixelation. Do not bake color into state-specific glyphs. Existing assets or geometry win where appropriate.",
+  "glyphCount": 37,
+  "textureCount": 148,
+  "assets": [
+    {
+      "id": "align_left",
+      "category": "alignment",
+      "description": "Align left",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_left_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "6b43d7a75d5c6c13087e1c1630b47c052635ad09a7f66af063b44de023fb47ea",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_left",
+      "category": "alignment",
+      "description": "Align left",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_left_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "0d53d9e8e49f90488e88a7b446dfbe881519aa8c779385a8e7acef9f3b3a301e",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_left",
+      "category": "alignment",
+      "description": "Align left",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_left_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "45061b06f80afeebe6e26bb7aa20802b013a9607217d99f91c48b9e81bd66c77",
+      "alphaBounds": [
+        8,
+        10,
+        24,
+        22
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_left",
+      "category": "alignment",
+      "description": "Align left",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_left_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "86ee3c7533141b30b31f2cbd8cd3f71d2186799bbd0c63efd7e90813d787820d",
+      "alphaBounds": [
+        6,
+        8,
+        26,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_center",
+      "category": "alignment",
+      "description": "Align center",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_center_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "755de954e5a61fb1106c42833673ec6af8b5a02308a9810622c19789d1e6b9bc",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_center",
+      "category": "alignment",
+      "description": "Align center",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_center_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "7b920494bb0c0fde98c7bcd4ad5991602837b8d7640fa963868a8dc44f367c04",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_center",
+      "category": "alignment",
+      "description": "Align center",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_center_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "8e39511ea18a8fc57e275d5e0a50c5021c6e00c5d7a0d15642c51c11650b695c",
+      "alphaBounds": [
+        8,
+        10,
+        24,
+        22
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_center",
+      "category": "alignment",
+      "description": "Align center",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_center_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "b459e59122da6cd1476b1292a491462e11d422a38eff88e6da4fe44334452eeb",
+      "alphaBounds": [
+        6,
+        8,
+        26,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_right",
+      "category": "alignment",
+      "description": "Align right",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_right_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "1daa2085fa0cbe557ec0a7a1fcfd9f8d8127fc3b3e6aa2d88e1870e8bfee3725",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_right",
+      "category": "alignment",
+      "description": "Align right",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_right_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "3c59eeacf5741471144299151d905eb5fcdfb0acba573de1444b64e2f34fc1e7",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_right",
+      "category": "alignment",
+      "description": "Align right",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_right_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "d9b668594a67dfb9f9f6a51a48010563bbd7fca2567b9dde18460826a0e5249e",
+      "alphaBounds": [
+        8,
+        10,
+        24,
+        22
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_right",
+      "category": "alignment",
+      "description": "Align right",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_right_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "14164900b0974b933727bf25361407c76c24b7f176d8e73a6971732307e19edb",
+      "alphaBounds": [
+        6,
+        8,
+        26,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_top",
+      "category": "alignment",
+      "description": "Align top",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_top_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "aa0102daf44e8b83a5d3ece76654ce6ca6e88c64209996356745b14a774a2582",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_top",
+      "category": "alignment",
+      "description": "Align top",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_top_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "07dfa2f48fc0854972fef497c04078ac0e79502c349fbe9e34d9e2f891a07407",
+      "alphaBounds": [
+        3,
+        2,
+        13,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_top",
+      "category": "alignment",
+      "description": "Align top",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_top_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "46da63ed61aa772675c2feaa621ea38af4024431b8cb6fc93fdab044ca221fd2",
+      "alphaBounds": [
+        8,
+        7,
+        24,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_top",
+      "category": "alignment",
+      "description": "Align top",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_top_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "1f05c97bb75d49030fee35b7d5a118a520d27d2b43b42541bed2878bca7fa100",
+      "alphaBounds": [
+        6,
+        5,
+        26,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_middle",
+      "category": "alignment",
+      "description": "Align middle",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_middle_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "755de5aeae2624f090429f5ae82c4b14d1b950f4d6dfb785eed75f5155667692",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_middle",
+      "category": "alignment",
+      "description": "Align middle",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_middle_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "41b8f3ac151b96da7dd2178c1f2249edfd0e3315dac5a1bc9e797c04778b85b4",
+      "alphaBounds": [
+        3,
+        2,
+        13,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_middle",
+      "category": "alignment",
+      "description": "Align middle",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_middle_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "e366ba3f473db211874102ceb09c20a5ffdc15387e60f9d43c85b10d8ec603b5",
+      "alphaBounds": [
+        8,
+        7,
+        24,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_middle",
+      "category": "alignment",
+      "description": "Align middle",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_middle_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "8f3cb9df6be9d05098cf5b54fa19f9d48caa584018d7e5ef3aff08a3fb7ccf73",
+      "alphaBounds": [
+        6,
+        5,
+        26,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_bottom",
+      "category": "alignment",
+      "description": "Align bottom",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_bottom_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "4adb5251150c1567dfd8875420566ec7e13fe1a4d5519c395108ff0ee8aee21b",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_bottom",
+      "category": "alignment",
+      "description": "Align bottom",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/align_bottom_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "55a066f703a373afeb73715b584295aabf122309a4a7fce7580e9922f3fb1bc0",
+      "alphaBounds": [
+        3,
+        2,
+        13,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_bottom",
+      "category": "alignment",
+      "description": "Align bottom",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_bottom_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "2ac5f72190e317987af1f8813f731e1cb48f30b922ec047850dbea5341f044f3",
+      "alphaBounds": [
+        8,
+        7,
+        24,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "align_bottom",
+      "category": "alignment",
+      "description": "Align bottom",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/align_bottom_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "6a649260a1aa6687d31ddddd7ef07648b91ead6ec306d0d0f8efbf5e37187a0f",
+      "alphaBounds": [
+        6,
+        5,
+        26,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "distribute_horizontal",
+      "category": "alignment",
+      "description": "Distribute horizontally",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/distribute_horizontal_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "fd1e3cfd594ab96f489d98c34440cfe94be72cd8e4d499d6a9eb3976d0eb847c",
+      "alphaBounds": [
+        4,
+        6,
+        12,
+        10
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "distribute_horizontal",
+      "category": "alignment",
+      "description": "Distribute horizontally",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/distribute_horizontal_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "c4fcd2010b1d45fba1942fca9123c608da7c509d7a33c254ebfd36645cf29f12",
+      "alphaBounds": [
+        3,
+        5,
+        13,
+        11
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "distribute_horizontal",
+      "category": "alignment",
+      "description": "Distribute horizontally",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/distribute_horizontal_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "6b6a1aeb30dc10f80e3afd4024a47f8bbbbc77092dba1acefcc34277a85cb2f7",
+      "alphaBounds": [
+        8,
+        12,
+        24,
+        20
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "distribute_horizontal",
+      "category": "alignment",
+      "description": "Distribute horizontally",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/distribute_horizontal_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "cf5601007ce524dc143084565bab3b439e4b830014d03327f7946c032d107a1f",
+      "alphaBounds": [
+        6,
+        11,
+        26,
+        21
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "distribute_vertical",
+      "category": "alignment",
+      "description": "Distribute vertically",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/distribute_vertical_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "5757a2000c0a404af0a3fc1996efbb4d6793e2aef03ae3546ee421b88d2a1aa0",
+      "alphaBounds": [
+        6,
+        4,
+        10,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "distribute_vertical",
+      "category": "alignment",
+      "description": "Distribute vertically",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/distribute_vertical_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "74644067f661fa5d455a720e859ab7560f7f830eb0d49cdf224958633eb9c75c",
+      "alphaBounds": [
+        5,
+        3,
+        11,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "distribute_vertical",
+      "category": "alignment",
+      "description": "Distribute vertically",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/distribute_vertical_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "1e25df29b6adad151d5a85914746e77501694aad14bb013d8d5d94e171266a78",
+      "alphaBounds": [
+        12,
+        8,
+        20,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "distribute_vertical",
+      "category": "alignment",
+      "description": "Distribute vertically",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/distribute_vertical_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "b80acec86bf86c8fcc198b83affa2bfc0f96c0c3885f7ccff09897b8dfba8584",
+      "alphaBounds": [
+        11,
+        6,
+        21,
+        26
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "anchor",
+      "category": "alignment",
+      "description": "Choose relative anchor",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/anchor_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "17901eeccfbf572e1119aea46db607e31333d55c64c5367811382de5ee8e5a6b",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "anchor",
+      "category": "alignment",
+      "description": "Choose relative anchor",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/anchor_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "b7a2d73c3dbd4775f9e1b24c37d393a33a1c06149868da5da77b19ade12c48ab",
+      "alphaBounds": [
+        2,
+        2,
+        14,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "anchor",
+      "category": "alignment",
+      "description": "Choose relative anchor",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/anchor_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "40aa5fdd5fcf3dee2db72141f030c1c511f19d2e5a20a670c25a0fcc494e6ddd",
+      "alphaBounds": [
+        7,
+        7,
+        25,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "anchor",
+      "category": "alignment",
+      "description": "Choose relative anchor",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/anchor_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "4936bed4ecb6e1910497113c90b0b12e23eff316c2ca563297f94160ea18a8c1",
+      "alphaBounds": [
+        4,
+        4,
+        28,
+        28
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_up",
+      "category": "alignment",
+      "description": "Growth up",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/grow_up_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "473e908532134aee12ac14dd74dd702402029a534262c2356ab4180fb4c9fc39",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_up",
+      "category": "alignment",
+      "description": "Growth up",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/grow_up_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "1157d7e63f4eb6b485486d0e4b19e087943278021a0205163a1203a3b16126a6",
+      "alphaBounds": [
+        3,
+        2,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_up",
+      "category": "alignment",
+      "description": "Growth up",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/grow_up_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "f62ebc6674855b273e6e763a6f2a26ab2824b11eae9df9566fe8e990f3fb4221",
+      "alphaBounds": [
+        9,
+        8,
+        23,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_up",
+      "category": "alignment",
+      "description": "Growth up",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/grow_up_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "e3a048d2bfc8f0db744a1e29a17c96e8680b4afbc8a5779da473af5c350a7518",
+      "alphaBounds": [
+        7,
+        5,
+        25,
+        26
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_right",
+      "category": "alignment",
+      "description": "Growth right",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/grow_right_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "59b1e688a70860b9e241238596544645564cbb7f5e50403af8873e5cccd91806",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_right",
+      "category": "alignment",
+      "description": "Growth right",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/grow_right_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "a0e26e137254d044c64862772ee4606cce37601c68734de868ab31bcb86dc8df",
+      "alphaBounds": [
+        3,
+        3,
+        14,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_right",
+      "category": "alignment",
+      "description": "Growth right",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/grow_right_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "67f8a200a56bc01a9450541318cadc53bb5dc4dbfef9881359590ee890bd285a",
+      "alphaBounds": [
+        8,
+        9,
+        24,
+        23
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_right",
+      "category": "alignment",
+      "description": "Growth right",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/grow_right_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "15dce0e9542cc87bd797fa92ad724d3e0fd0b3a62f3fc14cd4afa79425364e34",
+      "alphaBounds": [
+        6,
+        7,
+        27,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_down",
+      "category": "alignment",
+      "description": "Growth down",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/grow_down_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "11df227e7a187d8a0da91aa21a54f5a2c193721a0eb093c364421124168a01a7",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_down",
+      "category": "alignment",
+      "description": "Growth down",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/grow_down_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "087a8714b3b7f15b53c77e211ec85dcb36796ac7e2a1cd56273b6bd36474bcb4",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_down",
+      "category": "alignment",
+      "description": "Growth down",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/grow_down_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "44c58e5516f035f86946a3ddbe4bb9c22a97bf6d118655bd68da7ef07d35b2c4",
+      "alphaBounds": [
+        9,
+        8,
+        23,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_down",
+      "category": "alignment",
+      "description": "Growth down",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/grow_down_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "30a6fb61a868422937c64e7fce13c2c2e0b28b1070e80d9ec162a818699063b4",
+      "alphaBounds": [
+        7,
+        6,
+        25,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_left",
+      "category": "alignment",
+      "description": "Growth left",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/grow_left_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "5aa873e6373fcdb69bd6414465d8828a1319ace192ffd40025e73f75b954e353",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_left",
+      "category": "alignment",
+      "description": "Growth left",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/grow_left_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "73d6c7006427dcb9ce11829f30be981303059110121db261e8a6a3263405aee9",
+      "alphaBounds": [
+        2,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_left",
+      "category": "alignment",
+      "description": "Growth left",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/grow_left_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "576894ec56f24841f8969a7c5bc5eb1d72af6e9b61f4888d577093e0790a713e",
+      "alphaBounds": [
+        8,
+        9,
+        24,
+        23
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grow_left",
+      "category": "alignment",
+      "description": "Growth left",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/grow_left_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "3fe2c3ac9218a4c38e24e58f80507f41f290d639c93f47fe408d122f26861f18",
+      "alphaBounds": [
+        5,
+        7,
+        26,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "snap",
+      "category": "editor",
+      "description": "Snap to alignment",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/snap_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "b3fcd19cc41452d0306dde45fbce455613ec989e0b8895764d2c1d4f06d2a44b",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "snap",
+      "category": "editor",
+      "description": "Snap to alignment",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/snap_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "9d08d415ba75fbce9d3b2c7dceee82695b3fd59f6d1db9f93363a4039fa67bd2",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "snap",
+      "category": "editor",
+      "description": "Snap to alignment",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/snap_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "88118fcf380a82c46589e58b596472a38b2ed59ed5b6fb23d11fddf0d30fb4a0",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "snap",
+      "category": "editor",
+      "description": "Snap to alignment",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/snap_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "47ca639c087b4a2b28f3741a950770d0283e47f213f84865f0916918ea153b3d",
+      "alphaBounds": [
+        6,
+        6,
+        26,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grid",
+      "category": "editor",
+      "description": "Show grid",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/grid_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "d114386ef5780bf1cffa5791c312c093d24cb6560e54001706093028daf556f4",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grid",
+      "category": "editor",
+      "description": "Show grid",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/grid_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "2253f85afa603aee9e158142f44a189e4e1947e26bf84e8c38df55d0d54eface",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grid",
+      "category": "editor",
+      "description": "Show grid",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/grid_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "bc65a4537bcf140dab7a96918a9926964541420b5f8ad97f68f546e13a480d1d",
+      "alphaBounds": [
+        9,
+        9,
+        23,
+        23
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "grid",
+      "category": "editor",
+      "description": "Show grid",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/grid_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "251a9ed8b34eb4951acffb2394cf895c93b3e00eaa618a3a0c22807a2529a464",
+      "alphaBounds": [
+        6,
+        6,
+        26,
+        26
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "link",
+      "category": "editor",
+      "description": "Link compatible settings",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/link_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "2973ca1fce75d397c6f59f8ce380d7baaac479d5f8e4d3c28efe8861042854e1",
+      "alphaBounds": [
+        3,
+        4,
+        13,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "link",
+      "category": "editor",
+      "description": "Link compatible settings",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/link_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "5ea2978b3adeb191e93bc9a9b1930ff94185e34bf63de6974fc63b81c96841ca",
+      "alphaBounds": [
+        1,
+        3,
+        15,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "link",
+      "category": "editor",
+      "description": "Link compatible settings",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/link_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "9aaa95f99c28d9537b9b3d8a75665070d8f22c38612ad844702cdcef65c37633",
+      "alphaBounds": [
+        6,
+        9,
+        26,
+        23
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "link",
+      "category": "editor",
+      "description": "Link compatible settings",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/link_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "e792ad22a527f1dde33a28a145b0658dcd0f97b1d1d38aa302d54c18bdd810a3",
+      "alphaBounds": [
+        2,
+        7,
+        30,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "unlink",
+      "category": "editor",
+      "description": "Unlink settings",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/unlink_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "421d8f4c81bbbb1b42d215c06fc48d155868c9d197819b0342c9bd12bc8b2217",
+      "alphaBounds": [
+        3,
+        4,
+        13,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "unlink",
+      "category": "editor",
+      "description": "Unlink settings",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/unlink_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "da4a9b7e0bb0335ee7fb51332550f330751e2acb374d64bd2142aa7640db3ffc",
+      "alphaBounds": [
+        1,
+        3,
+        15,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "unlink",
+      "category": "editor",
+      "description": "Unlink settings",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/unlink_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "efb913791c02342c6d2a7926857468d21090b2397d11d7f99e96bec810b27387",
+      "alphaBounds": [
+        5,
+        7,
+        27,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "unlink",
+      "category": "editor",
+      "description": "Unlink settings",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/unlink_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "47a969c47509536099cda9660d37071525224b312a528a3df89a271930979226",
+      "alphaBounds": [
+        1,
+        5,
+        31,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "lock",
+      "category": "editor",
+      "description": "Lock element",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/lock_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "c51c8290248fbe19d919d97db2bdc9d32a6df7b3cb1e4b629e6f76c029fc39f0",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "lock",
+      "category": "editor",
+      "description": "Lock element",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/lock_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "b7d24dcf6021b1ea6003df3ee5f0bb019086fc969137b6dea7c7c9968791ff18",
+      "alphaBounds": [
+        3,
+        1,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "lock",
+      "category": "editor",
+      "description": "Lock element",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/lock_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "94b27278a01ce6087be8861a7d35dc80a17ef085b1155fa42d3a7a025bb03438",
+      "alphaBounds": [
+        9,
+        7,
+        23,
+        23
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "lock",
+      "category": "editor",
+      "description": "Lock element",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/lock_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "125e2003844fbbe6f7070bca7c2c57f25901bd8a5031c138d506df08772faca6",
+      "alphaBounds": [
+        6,
+        4,
+        26,
+        26
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "unlock",
+      "category": "editor",
+      "description": "Unlock element",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/unlock_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "2380568776b5675225fbf29215540b5d30434034e9adee80a8b8d636e13e1c15",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "unlock",
+      "category": "editor",
+      "description": "Unlock element",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/unlock_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "cb9a1b7ea09b2f6685e644434cebb5400ccb111d1ef0c39161b3f974bf104428",
+      "alphaBounds": [
+        3,
+        1,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "unlock",
+      "category": "editor",
+      "description": "Unlock element",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/unlock_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "d8e603e9ff5a26d897d981f026cf4c1580243d5da6f84bc0b3bc88320a650fd9",
+      "alphaBounds": [
+        9,
+        7,
+        23,
+        23
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "unlock",
+      "category": "editor",
+      "description": "Unlock element",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/unlock_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "dd7351981c8221280cf72f9be6f9036a9d92c3bf142de0b5cfffae9891f521cd",
+      "alphaBounds": [
+        6,
+        4,
+        26,
+        26
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "eye",
+      "category": "editor",
+      "description": "Show element",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/eye_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "bc944bb99b02a00aa4a0f608b009975858e5692a07ea80160f73e73605c038a2",
+      "alphaBounds": [
+        3,
+        5,
+        13,
+        11
+      ],
+      "reuseNote": "Check existing guildloc eye-open family before registering."
+    },
+    {
+      "id": "eye",
+      "category": "editor",
+      "description": "Show element",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/eye_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "4e779d97d1295a2cfb8bef8ef615f5957656207b89575a7ae76f5291ac3644b1",
+      "alphaBounds": [
+        1,
+        4,
+        15,
+        12
+      ],
+      "reuseNote": "Check existing guildloc eye-open family before registering."
+    },
+    {
+      "id": "eye",
+      "category": "editor",
+      "description": "Show element",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/eye_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "ef4fece4a62ba8b2da44fca13956bbe6aae49da039d0a3d01ff2cb34592c92ac",
+      "alphaBounds": [
+        7,
+        10,
+        25,
+        22
+      ],
+      "reuseNote": "Check existing guildloc eye-open family before registering."
+    },
+    {
+      "id": "eye",
+      "category": "editor",
+      "description": "Show element",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/eye_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "dce520497a3c4f6417c2779598539a50ec94757397d1c159e8e172ce65590d8a",
+      "alphaBounds": [
+        4,
+        8,
+        28,
+        24
+      ],
+      "reuseNote": "Check existing guildloc eye-open family before registering."
+    },
+    {
+      "id": "eye_hidden",
+      "category": "editor",
+      "description": "Hide element",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/eye_hidden_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "f87405d656d966f4d37610257fa3d5e9667ac96bca55c8982046385aaf7fc853",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": "Check existing guildloc eye-hidden family before registering."
+    },
+    {
+      "id": "eye_hidden",
+      "category": "editor",
+      "description": "Hide element",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/eye_hidden_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "5aaa498bb5d96ab13317b82a65af2a704f5a59f0f6a8edbee434a5bdecfdf901",
+      "alphaBounds": [
+        1,
+        2,
+        15,
+        14
+      ],
+      "reuseNote": "Check existing guildloc eye-hidden family before registering."
+    },
+    {
+      "id": "eye_hidden",
+      "category": "editor",
+      "description": "Hide element",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/eye_hidden_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "ec3cff6af5c5ba3103cf941ab387bc8c42ef0d8a4debbe26ba74350210f31d58",
+      "alphaBounds": [
+        7,
+        7,
+        25,
+        25
+      ],
+      "reuseNote": "Check existing guildloc eye-hidden family before registering."
+    },
+    {
+      "id": "eye_hidden",
+      "category": "editor",
+      "description": "Hide element",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/eye_hidden_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "9515a063b6ac80ee34611f9b36a74444518b4e06a03631f35ccde5f0354519b2",
+      "alphaBounds": [
+        4,
+        5,
+        28,
+        27
+      ],
+      "reuseNote": "Check existing guildloc eye-hidden family before registering."
+    },
+    {
+      "id": "select_multiple",
+      "category": "editor",
+      "description": "Select multiple elements",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/select_multiple_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "42df19d7bd749e954b68edb126917dd1bf53893be7c0040126c7ec59f5ad8a09",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "select_multiple",
+      "category": "editor",
+      "description": "Select multiple elements",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/select_multiple_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "06c603a667aaa267082db5f93edce2f709b97f2b063876d38615a148dfb7a822",
+      "alphaBounds": [
+        2,
+        2,
+        14,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "select_multiple",
+      "category": "editor",
+      "description": "Select multiple elements",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/select_multiple_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "e3869d58ef2547e6b19f788781ff55cf118fa4e270007465385cc26cdbb95547",
+      "alphaBounds": [
+        7,
+        7,
+        25,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "select_multiple",
+      "category": "editor",
+      "description": "Select multiple elements",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/select_multiple_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "9d767788b6905364247cf1dcb8fca5b740754b3d60ca72ffd4542030ade277d8",
+      "alphaBounds": [
+        5,
+        5,
+        27,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "undo",
+      "category": "editor",
+      "description": "Undo edit",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/undo_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "37b619839e254326b3efb83ea5f76b4e4c339fb6e1f504f3d9cf3889a3e08d1c",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": "Reuse existing canonical undo action binding if present."
+    },
+    {
+      "id": "undo",
+      "category": "editor",
+      "description": "Undo edit",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/undo_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "6f48d2104286a547e4b0197b5076e341a8c0e10fedb343337772922855e3fda8",
+      "alphaBounds": [
+        3,
+        3,
+        14,
+        13
+      ],
+      "reuseNote": "Reuse existing canonical undo action binding if present."
+    },
+    {
+      "id": "undo",
+      "category": "editor",
+      "description": "Undo edit",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/undo_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "4340a67a51f87916fe442f9edc5ac25e72146a9282952cf2a4d7720164b6becb",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": "Reuse existing canonical undo action binding if present."
+    },
+    {
+      "id": "undo",
+      "category": "editor",
+      "description": "Undo edit",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/undo_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "cb7d415139bd59ec8417f8ec5b52bf0b86e188f66fb8a287cc99b35204274a94",
+      "alphaBounds": [
+        6,
+        6,
+        27,
+        26
+      ],
+      "reuseNote": "Reuse existing canonical undo action binding if present."
+    },
+    {
+      "id": "redo",
+      "category": "editor",
+      "description": "Redo edit",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/redo_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "62ad3682a0fd7617838a611b638ada11566026d729467d14adf88cfc5fd08b32",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": "Reuse existing canonical redo action binding if present."
+    },
+    {
+      "id": "redo",
+      "category": "editor",
+      "description": "Redo edit",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/redo_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "233ea9c249399a02ec3b0477f30f305d249840dc48067a5151f773f810d59491",
+      "alphaBounds": [
+        2,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": "Reuse existing canonical redo action binding if present."
+    },
+    {
+      "id": "redo",
+      "category": "editor",
+      "description": "Redo edit",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/redo_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "fd4f64b53da523589c164b5c23b218a32e28af220c43b28075f46c3f142c3cab",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": "Reuse existing canonical redo action binding if present."
+    },
+    {
+      "id": "redo",
+      "category": "editor",
+      "description": "Redo edit",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/redo_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "edf28d1ccdc0cfcf828d5928eb2fc7e5a417a45135fe6b1d48fc0e3adf5c2abf",
+      "alphaBounds": [
+        5,
+        6,
+        26,
+        26
+      ],
+      "reuseNote": "Reuse existing canonical redo action binding if present."
+    },
+    {
+      "id": "drag",
+      "category": "editor",
+      "description": "Drag or reorder",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/drag_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "72437c2c4137628078afb505f577c7d1f63d946f029cd4146a2a1007cf397976",
+      "alphaBounds": [
+        5,
+        4,
+        11,
+        12
+      ],
+      "reuseNote": "Use canonical drag handle, new glyph only as needed."
+    },
+    {
+      "id": "drag",
+      "category": "editor",
+      "description": "Drag or reorder",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/drag_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "00445e06a0386148a13bcd9152b2e1b67b994935a234bf78cffc7daacbd80b9f",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        13
+      ],
+      "reuseNote": "Use canonical drag handle, new glyph only as needed."
+    },
+    {
+      "id": "drag",
+      "category": "editor",
+      "description": "Drag or reorder",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/drag_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "77ab12a490e687b8b02140b1884bc524fff035218b8867390ce53bc263b70d36",
+      "alphaBounds": [
+        11,
+        8,
+        21,
+        24
+      ],
+      "reuseNote": "Use canonical drag handle, new glyph only as needed."
+    },
+    {
+      "id": "drag",
+      "category": "editor",
+      "description": "Drag or reorder",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/drag_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "867dba3fe97ffbdc8a44f99b4a9664e70fe1afb4ceba4139f75fc6bcb6fbab09",
+      "alphaBounds": [
+        9,
+        6,
+        23,
+        26
+      ],
+      "reuseNote": "Use canonical drag handle, new glyph only as needed."
+    },
+    {
+      "id": "resize",
+      "category": "editor",
+      "description": "Resize handle",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/resize_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "e3ffa974bc6732dae9f440acf1694fcf5fdba2e2c24ecd359127b3351c0e49f3",
+      "alphaBounds": [
+        5,
+        5,
+        11,
+        11
+      ],
+      "reuseNote": "Prefer pixel-aligned geometry for actual resize handles."
+    },
+    {
+      "id": "resize",
+      "category": "editor",
+      "description": "Resize handle",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/resize_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "3cdb7116090a4ec1fd79359969182782cd645c2b0d429a35f8c98542c0b616a9",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": "Prefer pixel-aligned geometry for actual resize handles."
+    },
+    {
+      "id": "resize",
+      "category": "editor",
+      "description": "Resize handle",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/resize_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "75607ba4cb651ede9829dd6e4e3b347885684eb9e12aa5d752d33bb926cedcb9",
+      "alphaBounds": [
+        11,
+        11,
+        21,
+        21
+      ],
+      "reuseNote": "Prefer pixel-aligned geometry for actual resize handles."
+    },
+    {
+      "id": "resize",
+      "category": "editor",
+      "description": "Resize handle",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/resize_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "df47194430f42ef1b53b84a2d5166c715929d141c6bf2d33c1c657408222e609",
+      "alphaBounds": [
+        9,
+        9,
+        23,
+        23
+      ],
+      "reuseNote": "Prefer pixel-aligned geometry for actual resize handles."
+    },
+    {
+      "id": "inherited",
+      "category": "inheritance",
+      "description": "Inherit parent appearance",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/inherited_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "185c172083025146828077ee4e3b4a4cc36387dee46d59ad61d336a42e4114fd",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "inherited",
+      "category": "inheritance",
+      "description": "Inherit parent appearance",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/inherited_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "d1a0e2f56e04fe1b6ca05c15ef5186685133070110dccf0d3c24e61c7631ff6c",
+      "alphaBounds": [
+        3,
+        2,
+        13,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "inherited",
+      "category": "inheritance",
+      "description": "Inherit parent appearance",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/inherited_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "415298b64c738140dabeb65a65ce71bbd0a93d9b83825821da3f16289fc1e626",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "inherited",
+      "category": "inheritance",
+      "description": "Inherit parent appearance",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/inherited_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "cf9e763fda20dec6dca0a8c0307456eb9d63e691b47d57c04ef72e2b1dcd4767",
+      "alphaBounds": [
+        6,
+        6,
+        26,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "override",
+      "category": "inheritance",
+      "description": "Custom override",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/override_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "b9f609d1bfc927fa6df863df4e232bbf78954bf2292744babcc4344cf6eae89a",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "override",
+      "category": "inheritance",
+      "description": "Custom override",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/override_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "9944184a1b1d77ea827f0c92e7ba2efad7f459ee63a148d74752d75a121d1316",
+      "alphaBounds": [
+        3,
+        2,
+        13,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "override",
+      "category": "inheritance",
+      "description": "Custom override",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/override_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "bb86fd4a8660beac52d8e1456e3a5ac6678d2c53132b32cd5af6083aa69df10f",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        26
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "override",
+      "category": "inheritance",
+      "description": "Custom override",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/override_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "d51b87af760dba20c21cd5dc813ff2f1ca21ca7107df19049a52149c4e7b56d7",
+      "alphaBounds": [
+        6,
+        6,
+        26,
+        29
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "restore",
+      "category": "inheritance",
+      "description": "Restore inherited style",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/restore_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "5d45d0bf9064e5d4fc97e525f7d276ba9c308f901ffad734a64a810469a3e8cf",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "restore",
+      "category": "inheritance",
+      "description": "Restore inherited style",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/restore_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "0f2476a34a51edd711204214c5b2a069782c49a75b4ef6c87df7206d6db77767",
+      "alphaBounds": [
+        2,
+        2,
+        14,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "restore",
+      "category": "inheritance",
+      "description": "Restore inherited style",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/restore_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "2ac51d60f19cebf348916197b87e791654f0d5da8def7330137583b75c813f7f",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "restore",
+      "category": "inheritance",
+      "description": "Restore inherited style",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/restore_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "d0ee19e784810e4466b56223b3b5e3d5829d0660854014940735b41d015c2e2f",
+      "alphaBounds": [
+        5,
+        5,
+        27,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "snapshot",
+      "category": "recovery",
+      "description": "Configuration snapshot",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/snapshot_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "3e30e5ceca130b12ddefa1a83a5da137326482a7d7a5099608fb0503ccd43eb9",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "snapshot",
+      "category": "recovery",
+      "description": "Configuration snapshot",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/snapshot_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "7b39a637976abb7dc5f2d744e2b8d41f8b5570cccffaaefe648c926c94078bff",
+      "alphaBounds": [
+        2,
+        2,
+        14,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "snapshot",
+      "category": "recovery",
+      "description": "Configuration snapshot",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/snapshot_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "6dfb00511e478e385885a701439278322326eed67e92a89698844505332aea96",
+      "alphaBounds": [
+        8,
+        7,
+        25,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "snapshot",
+      "category": "recovery",
+      "description": "Configuration snapshot",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/snapshot_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "7f79359ea66f152f6809df2d80e2b5f0bee5afa4f90df67c31ecec36069ce437",
+      "alphaBounds": [
+        5,
+        4,
+        28,
+        28
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "duplicate",
+      "category": "recovery",
+      "description": "Duplicate profile",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/duplicate_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "f9b3d1f00ffdc6548c97196ca3beb86fe65340e9af54a150c54750dd341f5996",
+      "alphaBounds": [
+        3,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "duplicate",
+      "category": "recovery",
+      "description": "Duplicate profile",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/duplicate_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "d3c3b99763bdbcfd9712c7f0c33adf154e7b6cf82dddcf881faf9c3df97d9c3f",
+      "alphaBounds": [
+        2,
+        2,
+        14,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "duplicate",
+      "category": "recovery",
+      "description": "Duplicate profile",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/duplicate_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "a0a3f9027c8f9f347b83d3348b645905f41e36be97189aeb96a6bc23e15351fa",
+      "alphaBounds": [
+        7,
+        7,
+        25,
+        25
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "duplicate",
+      "category": "recovery",
+      "description": "Duplicate profile",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/duplicate_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "741cdc8102805cb74a09dd2af75a35ccd9a7c2b0b53916f361fbc63eb30ff623",
+      "alphaBounds": [
+        5,
+        5,
+        27,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "assign",
+      "category": "recovery",
+      "description": "Assign character",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/assign_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "1b498caecd6a4b482824baaa84a8c2f539e02e698f514b6dab9b0a235c50bf10",
+      "alphaBounds": [
+        3,
+        4,
+        13,
+        11
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "assign",
+      "category": "recovery",
+      "description": "Assign character",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/assign_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "0f6160ddbebaba8a20c08af771b80933f988adb9e104f9365721bd8c842fac72",
+      "alphaBounds": [
+        2,
+        2,
+        14,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "assign",
+      "category": "recovery",
+      "description": "Assign character",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/assign_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "c0b8a9208e4b5a9ea89604b89c3150e1f4b541dc395399a49603bcc374c59c2b",
+      "alphaBounds": [
+        7,
+        8,
+        25,
+        22
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "assign",
+      "category": "recovery",
+      "description": "Assign character",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/assign_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "12136d0fb460ecd14702d8ac51bd1fed1e8851b44de1e25395143a825c59f7b0",
+      "alphaBounds": [
+        5,
+        5,
+        28,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "play",
+      "category": "playback",
+      "description": "Play simulated preview",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/play_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "7a967c5d2c2632882ed109c8b0e3d7011113c661d8b127a01686092e422607a4",
+      "alphaBounds": [
+        5,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "play",
+      "category": "playback",
+      "description": "Play simulated preview",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/play_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "945b9ddf8e19bdcacca7e852f91742848d98ad3d4269f18120b6a3ce2db94e12",
+      "alphaBounds": [
+        4,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "play",
+      "category": "playback",
+      "description": "Play simulated preview",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/play_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "f6adeee2a6889b9b4df03fc408e1d1eb2b3cf4136fff8b16eaabfd7c48be18f4",
+      "alphaBounds": [
+        11,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "play",
+      "category": "playback",
+      "description": "Play simulated preview",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/play_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "5ce9ee78ea6dba416df1ecc6661639f57c2c337cd63f105cdd6d5a7382aef8e1",
+      "alphaBounds": [
+        9,
+        6,
+        26,
+        26
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "pause",
+      "category": "playback",
+      "description": "Pause simulated preview",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/pause_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "f1ccb6579c39dc10a1fca1141c11f284f79b2e67e080ace1f519ee5b1770fe6d",
+      "alphaBounds": [
+        5,
+        4,
+        11,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "pause",
+      "category": "playback",
+      "description": "Pause simulated preview",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/pause_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "c8964b3e004da91f467ef37a6b9d33e52fe62a00692402e7dc32ef1a0367b1f9",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "pause",
+      "category": "playback",
+      "description": "Pause simulated preview",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/pause_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "9ad93f80e6447d4effe8a1c3197e8b8a4f833e69cafb07ba900aef7e3b6f963f",
+      "alphaBounds": [
+        10,
+        9,
+        22,
+        23
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "pause",
+      "category": "playback",
+      "description": "Pause simulated preview",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/pause_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "472a74706d4cfbfd39ffde330f6e3ae456316e94eb2b94301719930df93c15cd",
+      "alphaBounds": [
+        8,
+        6,
+        24,
+        26
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "replay",
+      "category": "playback",
+      "description": "Restart simulated preview",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/replay_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "fd3bae4e30adde66d313458b15a641403b0517ea5f0dd96ae662844245b34392",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "replay",
+      "category": "playback",
+      "description": "Restart simulated preview",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/replay_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "9c9c8602991b8d0e17ca48d3062d1d742d3f333e60680da88b89d7f666133c0d",
+      "alphaBounds": [
+        2,
+        2,
+        14,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "replay",
+      "category": "playback",
+      "description": "Restart simulated preview",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/replay_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "be2a3cfe3a48ee097a84d56d582b991e8f7b096551d64ceabea826cf3151f847",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "replay",
+      "category": "playback",
+      "description": "Restart simulated preview",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/replay_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "5c6459636e5120dab1e7376a508206755c6464052982c6c14aa6b7b6820c197d",
+      "alphaBounds": [
+        5,
+        5,
+        27,
+        27
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "favorite",
+      "category": "editor",
+      "description": "Saved favorite",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/favorite_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "539dadb693f17f158ab90b313b63c23fb79b4dce580b0a77efd43a315a1f2e54",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "favorite",
+      "category": "editor",
+      "description": "Saved favorite",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/favorite_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "79392a59c957f2bb35411dda5b07900cafa35f9d1381026f1252e1ad4f728bd0",
+      "alphaBounds": [
+        2,
+        2,
+        14,
+        13
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "favorite",
+      "category": "editor",
+      "description": "Saved favorite",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/favorite_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "e7da624aa3bc8ffefba885eff8fb16f562c224678dcd66e1c63e4ba74a66ef63",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "favorite",
+      "category": "editor",
+      "description": "Saved favorite",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/favorite_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "5763b07302a8c6c217ae0d5d33446d357c7422d58fcb470e79ebeaa2b5f6dfc4",
+      "alphaBounds": [
+        5,
+        5,
+        27,
+        26
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "add_favorite",
+      "category": "editor",
+      "description": "Add color to favorites",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/add_favorite_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "cd56481641a7bc4a53bcd6db8e797058fd2b651799666ed57b08e9f6aba1c8fd",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "add_favorite",
+      "category": "editor",
+      "description": "Add color to favorites",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/add_favorite_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "5aebfe91cab5f890cdb66438eaf7c6fa34689dc54e77e2a455595af1ec4f5648",
+      "alphaBounds": [
+        3,
+        2,
+        14,
+        14
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "add_favorite",
+      "category": "editor",
+      "description": "Add color to favorites",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/add_favorite_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "c8352e6116e746b84629435dc9084d7b7f53bdbb3518c0108b1c3c3749ccb357",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null
+    },
+    {
+      "id": "add_favorite",
+      "category": "editor",
+      "description": "Add color to favorites",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/add_favorite_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "62521e3609924cf18c3183274e63e574fd10ab20e86688fb1e44b440cf89552d",
+      "alphaBounds": [
+        5,
+        5,
+        27,
+        27
+      ],
+      "reuseNote": null
+    }
+  ]
+}

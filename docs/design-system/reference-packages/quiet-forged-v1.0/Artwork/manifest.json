@@ -1,0 +1,617 @@
+{
+  "name": "TwichUI Texture Kit",
+  "version": "1.0",
+  "status": "format-validated; in-game validation pending",
+  "encoding": "Uncompressed truecolor TGA, 32-bit BGRA with 8-bit straight alpha, top-left origin, power-of-two dimensions",
+  "integration": {
+    "runtimeDirectory": "Textures/",
+    "sourceDirectory": "PNG/",
+    "logicalScaleSuggestion": 0.5,
+    "loadOnDemand": true,
+    "frame": {
+      "method": "eight actual separate textures; center is a tiled material",
+      "slicePixels": 64,
+      "suggestedLogicalSlice": 32,
+      "cornerFiles": [
+        "corner_ul",
+        "corner_ur",
+        "corner_ll",
+        "corner_lr"
+      ],
+      "edgeFiles": [
+        "edge_top",
+        "edge_bottom",
+        "edge_left",
+        "edge_right"
+      ],
+      "join": "stretch matching rails only on the long axis; keep each rail canvas thickness equal to corner logical size; no padding/overlap, do not stretch corners",
+      "background": "Materials/charcoal_panel.tga"
+    },
+    "threeSlice": {
+      "controls": [
+        "button_neutral",
+        "button_primary",
+        "nav_selected",
+        "text_field"
+      ],
+      "controlCapPixels": 32,
+      "statusTrackCapPixels": 16,
+      "center": "stretch horizontally only; render caps at same scale as height",
+      "note": "full-size single sprites also included for fixed/aspect-safe uses"
+    },
+    "nineSliceBorder": {
+      "assets": [
+        "Frames/inner_keyline",
+        "Accents/focus_border"
+      ],
+      "suggestedCornerPixels": 12,
+      "center": "transparent; split into corners and rails via texture coordinates if resizing"
+    },
+    "tile": {
+      "source": "mirrored generated texture artwork; exact opposite edges",
+      "sizes": [
+        256,
+        256
+      ],
+      "mode": "repeat in both axes; avoid stretching across full window"
+    },
+    "interaction": {
+      "hover": "derive from neutral artwork with modest runtime color or alpha adjustment",
+      "pressed": "darken fill or use dedicated icon socket_pressed",
+      "disabled": "desaturate/opacity and readable label",
+      "focus": "focus_border or color tint, not glow alone"
+    },
+    "gameplay": {
+      "status_fill_neutral": "opaque grayscale fill; tint at runtime",
+      "cooldown_mask": "opaque neutral square mask; verify selected Forever cooldown API behavior before binding",
+      "cooldown_rim": "neutral transparent-center decorative overlay",
+      "highlight_mask": "subtle derived neutral alpha overlay; tint/adjust at runtime"
+    },
+    "notes": [
+      "No precolored class resource textures required.",
+      "Individual textures may be loaded from Interface\\AddOns\\TwichUI\\... after repository integration.",
+      "Verify mouseover, pressed, focus, keyboard input, and combat safety in client; no addon runtime code included."
+    ]
+  },
+  "assets": {
+    "Materials/charcoal_leather": {
+      "file": "Textures/Materials/charcoal_leather.tga",
+      "png": "PNG/Materials/charcoal_leather.png",
+      "width": 256,
+      "height": 256,
+      "bits": 32,
+      "alphaMin": 255,
+      "alphaMax": 255,
+      "sha256": "dda90589e2f4defd06848738ad438592dc75e2b3d628fc5c7b5e41917db66278",
+      "grayscale": false
+    },
+    "Materials/charcoal_panel": {
+      "file": "Textures/Materials/charcoal_panel.tga",
+      "png": "PNG/Materials/charcoal_panel.png",
+      "width": 256,
+      "height": 256,
+      "bits": 32,
+      "alphaMin": 255,
+      "alphaMax": 255,
+      "sha256": "caa78fd88a8cbcc42deb40dd1e3cd43bdfb1b48eadc17f70743c5b6140c01a90",
+      "grayscale": false
+    },
+    "Materials/warm_charcoal_bronze": {
+      "file": "Textures/Materials/warm_charcoal_bronze.tga",
+      "png": "PNG/Materials/warm_charcoal_bronze.png",
+      "width": 256,
+      "height": 256,
+      "bits": 32,
+      "alphaMin": 255,
+      "alphaMax": 255,
+      "sha256": "aa8e85965e2abaebdf06f378f20ac61c4cca89238a2fa7ef37192a967816650e",
+      "grayscale": false
+    },
+    "Materials/worked_iron": {
+      "file": "Textures/Materials/worked_iron.tga",
+      "png": "PNG/Materials/worked_iron.png",
+      "width": 256,
+      "height": 256,
+      "bits": 32,
+      "alphaMin": 255,
+      "alphaMax": 255,
+      "sha256": "d7ad88ed0b8c090d7a810f5b62353ce92a3e15ae24fe364a82435fa512ae170f",
+      "grayscale": false
+    },
+    "Frames/corner_ll": {
+      "file": "Textures/Frames/corner_ll.tga",
+      "png": "PNG/Frames/corner_ll.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "fcf40cf63dfc62051d689c110fbd0213c7e98059e56b22e1d7418cef51112cc3",
+      "grayscale": false
+    },
+    "Frames/corner_lr": {
+      "file": "Textures/Frames/corner_lr.tga",
+      "png": "PNG/Frames/corner_lr.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "6a941f427ce90dc6afc54728a48cee3eaeb4904dfca2fb4a73adc65ba0616364",
+      "grayscale": false
+    },
+    "Frames/corner_ul": {
+      "file": "Textures/Frames/corner_ul.tga",
+      "png": "PNG/Frames/corner_ul.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "2c3b1410053ecd7b96ab24fa177eb7295be5ef84dc1860b2ee84a1ce886958e8",
+      "grayscale": false
+    },
+    "Frames/corner_ur": {
+      "file": "Textures/Frames/corner_ur.tga",
+      "png": "PNG/Frames/corner_ur.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "6f663504ac8f5ffa9aa6398ae41bf855d81302a9d0eb14f21c6a41dc9db4904b",
+      "grayscale": false
+    },
+    "Frames/edge_bottom": {
+      "file": "Textures/Frames/edge_bottom.tga",
+      "png": "PNG/Frames/edge_bottom.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 245,
+      "sha256": "6c0359f535ec32d3c1a9943c8f9be1d19dac5d522dedfa0c93a6b3bbd5260da2",
+      "grayscale": false
+    },
+    "Frames/edge_left": {
+      "file": "Textures/Frames/edge_left.tga",
+      "png": "PNG/Frames/edge_left.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 249,
+      "sha256": "d70c109f2c365011b0ca999dfda47dd07d01b2a60f8b3792023aa97dc9d77f19",
+      "grayscale": false
+    },
+    "Frames/edge_right": {
+      "file": "Textures/Frames/edge_right.tga",
+      "png": "PNG/Frames/edge_right.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 249,
+      "sha256": "b61c001224167f8c612da62f094b4e3003741bff9d788cb968dda89174af73a3",
+      "grayscale": false
+    },
+    "Frames/edge_top": {
+      "file": "Textures/Frames/edge_top.tga",
+      "png": "PNG/Frames/edge_top.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 245,
+      "sha256": "526c1eb863c2992bbfa6f56d2ca2683cba7f325720724dc0366d1aa44cfdade8",
+      "grayscale": false
+    },
+    "Frames/inner_keyline": {
+      "file": "Textures/Frames/inner_keyline.tga",
+      "png": "PNG/Frames/inner_keyline.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "7eec5c35f7244660f1cf42ecb31b5c7559c925e8758e5569fc8b2064cee874f7",
+      "grayscale": true
+    },
+    "Controls/button_neutral": {
+      "file": "Textures/Controls/button_neutral.tga",
+      "png": "PNG/Controls/button_neutral.png",
+      "width": 256,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "03b0862c7c6515fe7234440b81209e57aab7b9e1ffde7bcfd54fcf7588ae7d92",
+      "grayscale": false
+    },
+    "Controls/button_neutral_center": {
+      "file": "Textures/Controls/button_neutral_center.tga",
+      "png": "PNG/Controls/button_neutral_center.png",
+      "width": 256,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "a5f077e60b94735d40e1606372b09e9201617cda94a38ad37bc95a61e07c947f",
+      "grayscale": false
+    },
+    "Controls/button_neutral_left": {
+      "file": "Textures/Controls/button_neutral_left.tga",
+      "png": "PNG/Controls/button_neutral_left.png",
+      "width": 32,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "3e8f5bc20d4f3e9e21437d7cf30c45eb90b2f98d1958e8f5670e16850a3c2d79",
+      "grayscale": false
+    },
+    "Controls/button_neutral_right": {
+      "file": "Textures/Controls/button_neutral_right.tga",
+      "png": "PNG/Controls/button_neutral_right.png",
+      "width": 32,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "0f46ca343e8da9769c3dd57426e3eb130f230deb48dcb72ad17f497270a18d65",
+      "grayscale": false
+    },
+    "Controls/button_primary": {
+      "file": "Textures/Controls/button_primary.tga",
+      "png": "PNG/Controls/button_primary.png",
+      "width": 256,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "1876a704d7fa31d42aca1df924858a89f9f4a00e5793f966ab03ba8492002a86",
+      "grayscale": false
+    },
+    "Controls/button_primary_center": {
+      "file": "Textures/Controls/button_primary_center.tga",
+      "png": "PNG/Controls/button_primary_center.png",
+      "width": 256,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "6d68640f3fb44f0b790c1d18cf8b00aa7046809c03a427dfdcb43d85679e8c3c",
+      "grayscale": false
+    },
+    "Controls/button_primary_left": {
+      "file": "Textures/Controls/button_primary_left.tga",
+      "png": "PNG/Controls/button_primary_left.png",
+      "width": 32,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "412d8bdec7d06d18ffc4451d458493136cef48c894d8aa39ca032efc74d43fa4",
+      "grayscale": false
+    },
+    "Controls/button_primary_right": {
+      "file": "Textures/Controls/button_primary_right.tga",
+      "png": "PNG/Controls/button_primary_right.png",
+      "width": 32,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "f217d560916c3934a36ee59be9da8864a3ae102645f8bef57aef0dc21e080bb6",
+      "grayscale": false
+    },
+    "Controls/checkbox": {
+      "file": "Textures/Controls/checkbox.tga",
+      "png": "PNG/Controls/checkbox.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "6dd3560ce2ee59dc9ead6d210f293233db19789cf9a8f75725d38688ba639359",
+      "grayscale": false
+    },
+    "Controls/checkmark": {
+      "file": "Textures/Controls/checkmark.tga",
+      "png": "PNG/Controls/checkmark.png",
+      "width": 32,
+      "height": 32,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "9c0b6670161f09523aa6e0e0f3e8f11ea58b9dc9a0cefb16ae8c2683d849fd5a",
+      "grayscale": false
+    },
+    "Controls/dropdown_chevron": {
+      "file": "Textures/Controls/dropdown_chevron.tga",
+      "png": "PNG/Controls/dropdown_chevron.png",
+      "width": 32,
+      "height": 16,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "e643ffbb256e03e9a37f03d4941d78edd5f8a48a458ba115ce6ae7543d9b3f7e",
+      "grayscale": false
+    },
+    "Controls/nav_selected": {
+      "file": "Textures/Controls/nav_selected.tga",
+      "png": "PNG/Controls/nav_selected.png",
+      "width": 256,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "9bfbb699fc2633e995b0e8b65fab0ae3b8c1344162ae686392e598f1eaa3af2a",
+      "grayscale": false
+    },
+    "Controls/nav_selected_center": {
+      "file": "Textures/Controls/nav_selected_center.tga",
+      "png": "PNG/Controls/nav_selected_center.png",
+      "width": 256,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "21ebbfe286054fa9f0fbe92ff5ddafbd0e6e9f47e381ae583625db20395726f4",
+      "grayscale": false
+    },
+    "Controls/nav_selected_left": {
+      "file": "Textures/Controls/nav_selected_left.tga",
+      "png": "PNG/Controls/nav_selected_left.png",
+      "width": 32,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "793b30dc4408061e213d7cd8ebabd3babce5332fe708289e3cc60319af389673",
+      "grayscale": false
+    },
+    "Controls/nav_selected_right": {
+      "file": "Textures/Controls/nav_selected_right.tga",
+      "png": "PNG/Controls/nav_selected_right.png",
+      "width": 32,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "c0a11236f19f242eaebbd57a4f07ddfe1fae9b85c0c8367cd8fe5d9724ac9813",
+      "grayscale": false
+    },
+    "Controls/slider_thumb": {
+      "file": "Textures/Controls/slider_thumb.tga",
+      "png": "PNG/Controls/slider_thumb.png",
+      "width": 32,
+      "height": 32,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "d547dae2f43b59d37e54c0df05d6f0e88d494328ff063d9dde3edda8e5e3ef54",
+      "grayscale": false
+    },
+    "Controls/slider_track": {
+      "file": "Textures/Controls/slider_track.tga",
+      "png": "PNG/Controls/slider_track.png",
+      "width": 256,
+      "height": 16,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "4675167f7cc300309dc74ab20b615a350d9e67ef625bfd3e65a01e67f7ea1f92",
+      "grayscale": false
+    },
+    "Controls/text_field": {
+      "file": "Textures/Controls/text_field.tga",
+      "png": "PNG/Controls/text_field.png",
+      "width": 256,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "603c9e4d72c75e21841778e6c079cfd5cc1a2e19c5525ef2b017d992ee833a41",
+      "grayscale": false
+    },
+    "Controls/text_field_center": {
+      "file": "Textures/Controls/text_field_center.tga",
+      "png": "PNG/Controls/text_field_center.png",
+      "width": 256,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "cd2283f163fcf1833cfda1c7976106bad8254276d6b9b30c483344f691e97806",
+      "grayscale": false
+    },
+    "Controls/text_field_left": {
+      "file": "Textures/Controls/text_field_left.tga",
+      "png": "PNG/Controls/text_field_left.png",
+      "width": 32,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "4d96275894c093787d90f2707363056f6c3a69b74d9c86ffafc0c510e8557117",
+      "grayscale": false
+    },
+    "Controls/text_field_right": {
+      "file": "Textures/Controls/text_field_right.tga",
+      "png": "PNG/Controls/text_field_right.png",
+      "width": 32,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "cb19579478595796d934da574f77cb9fa0a372f78e9a2bbf38191630ecc218b3",
+      "grayscale": false
+    },
+    "Controls/toggle_off": {
+      "file": "Textures/Controls/toggle_off.tga",
+      "png": "PNG/Controls/toggle_off.png",
+      "width": 128,
+      "height": 32,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "52586cb3152d9fb8af537f582f79f7de7443eac5109e2e8fa6f38950644f3993",
+      "grayscale": false
+    },
+    "Controls/toggle_on": {
+      "file": "Textures/Controls/toggle_on.tga",
+      "png": "PNG/Controls/toggle_on.png",
+      "width": 128,
+      "height": 32,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "84dc52ebea13a063c7b3792bac4ba94273abb2066ae58fa055b18d242f5e6a17",
+      "grayscale": false
+    },
+    "Controls/toggle_thumb": {
+      "file": "Textures/Controls/toggle_thumb.tga",
+      "png": "PNG/Controls/toggle_thumb.png",
+      "width": 32,
+      "height": 32,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "13bf90b57d855c807269044349d7aba5ea269d732e12e9c56fc55f152d0a24e0",
+      "grayscale": false
+    },
+    "Gameplay/cooldown_mask": {
+      "file": "Textures/Gameplay/cooldown_mask.tga",
+      "png": "PNG/Gameplay/cooldown_mask.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 255,
+      "alphaMax": 255,
+      "sha256": "3bf79e70ca08b06b2a3ae171f0b53c94f0638252ba74b562f055a8bd96902ec8",
+      "grayscale": true
+    },
+    "Gameplay/cooldown_rim": {
+      "file": "Textures/Gameplay/cooldown_rim.tga",
+      "png": "PNG/Gameplay/cooldown_rim.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "fc9f18f96655c6e6d10bf64040bbcf4af18b95235ecd3c633db243cb96dbc845",
+      "grayscale": true
+    },
+    "Gameplay/highlight_mask": {
+      "file": "Textures/Gameplay/highlight_mask.tga",
+      "png": "PNG/Gameplay/highlight_mask.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 55,
+      "alphaMax": 56,
+      "sha256": "f3394b24bbb2f6bf7250f97970aa30b33204306804e3ef7962d8e4e462225939",
+      "grayscale": true
+    },
+    "Gameplay/icon_socket": {
+      "file": "Textures/Gameplay/icon_socket.tga",
+      "png": "PNG/Gameplay/icon_socket.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "2f481c1210dc6a7517f07e19b6ad5713a23a1c7912393f5ad670bf4822cf247a",
+      "grayscale": false
+    },
+    "Gameplay/icon_socket_pressed": {
+      "file": "Textures/Gameplay/icon_socket_pressed.tga",
+      "png": "PNG/Gameplay/icon_socket_pressed.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "e9eccf2fad5f7008003aa3a7e5473291ce8259884f2628a96bd41d20d6b5025c",
+      "grayscale": false
+    },
+    "Gameplay/status_fill_neutral": {
+      "file": "Textures/Gameplay/status_fill_neutral.tga",
+      "png": "PNG/Gameplay/status_fill_neutral.png",
+      "width": 256,
+      "height": 32,
+      "bits": 32,
+      "alphaMin": 255,
+      "alphaMax": 255,
+      "sha256": "d14dc0e479aef47e5f92afc83604745f46b1e9096e4a53f32f43cd904817f7a0",
+      "grayscale": true
+    },
+    "Gameplay/status_track": {
+      "file": "Textures/Gameplay/status_track.tga",
+      "png": "PNG/Gameplay/status_track.png",
+      "width": 256,
+      "height": 32,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "5ab919cbc85a08ada55f49e77f47fdf83b6be9f7925067dd8718ccc102ee2411",
+      "grayscale": false
+    },
+    "Gameplay/status_track_center": {
+      "file": "Textures/Gameplay/status_track_center.tga",
+      "png": "PNG/Gameplay/status_track_center.png",
+      "width": 256,
+      "height": 32,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "c27d17358616b7a3d3d0d72eddb3d446cfed23ad51784a43d4268a13f0c55c5a",
+      "grayscale": false
+    },
+    "Gameplay/status_track_left": {
+      "file": "Textures/Gameplay/status_track_left.tga",
+      "png": "PNG/Gameplay/status_track_left.png",
+      "width": 16,
+      "height": 32,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "9952f75276d2a7efec4eb539e7938f75f5ac40904936d3d8fa28623f7ff23be8",
+      "grayscale": false
+    },
+    "Gameplay/status_track_right": {
+      "file": "Textures/Gameplay/status_track_right.tga",
+      "png": "PNG/Gameplay/status_track_right.png",
+      "width": 16,
+      "height": 32,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "d17f8e9e15ca936d8b5285b980036975ba073601775d46cdc185a4a29f99dd2f",
+      "grayscale": false
+    },
+    "Accents/divider_cap": {
+      "file": "Textures/Accents/divider_cap.tga",
+      "png": "PNG/Accents/divider_cap.png",
+      "width": 256,
+      "height": 16,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "c4d817c8f9ea9c89651195fdd95fecae395fe92388d281318d9f1c84679d61d2",
+      "grayscale": false
+    },
+    "Accents/focus_border": {
+      "file": "Textures/Accents/focus_border.tga",
+      "png": "PNG/Accents/focus_border.png",
+      "width": 64,
+      "height": 64,
+      "bits": 32,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "sha256": "315184664b3753d10111668467b564a990ff43a84bc42f223e62f3fb0c28258f",
+      "grayscale": false
+    }
+  }
+}

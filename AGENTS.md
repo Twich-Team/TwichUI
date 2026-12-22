@@ -42,3 +42,9 @@ not standing permission to implement or merge.
 Development follows [protected main and short-lived PR branches](docs/git-workflow.md). Workshop and release/v1.3 are preserved historical branches, not new work targets.
 
 For V2.5 Settings Center work, read the [current development handoff](docs/settings-center-handoff.md) for the latest feature scope, shared component patterns, reference boards and remaining acceptance checks.
+
+## V2.5 Settings Center visual development and cloud checkpoints
+
+The [current handoff](docs/settings-center-handoff.md) is the continuation authority for the active feature branch. Premium, intuitive product design is mandatory: purpose-built workspaces, meaningful defaults and visual choices, direct manipulation, discovery, responsive previews and ease of customization. Preserve complex existing interactions and all configuration capabilities, including rule and layout editors. Use shared Quiet Forged styling/interaction factories and profile-safe controllers; avoid legacy-form transplantation and parallel renderers. Keep hidden runtime work bounded.
+
+The owner's rapid visual-development direction permits narrowly scoped loading, syntax and changed-behavior checks, plus essential data/protected-action safeguards. Defer full regression, simulator and CI qualification until visual approval and the integration/release gate; maintain appropriate regression coverage. Continue in coordinated feature batches, never infer visual approval from successful diagnostics, and keep owner checkpoints brief (progress, issues, required owner involvement, next goal). For owner-authorized cloud implementation checkpoints on `feat/settings-center`, use ordinary commits and pushes, verify the remote SHA and update the handoff. Local deployment and native captures remain owner-directed. No merge, force push, tag or publication without distinct authorization.

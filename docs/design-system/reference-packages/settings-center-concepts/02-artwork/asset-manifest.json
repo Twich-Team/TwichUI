@@ -1,0 +1,981 @@
+{
+  "schema": 1,
+  "design": "TwichUI Quiet Forged / V2.5 Settings Center candidate",
+  "artwork_origin": "Original image-generated supplementary concept/runtime artwork; not copied game assets",
+  "runtime_format": "uncompressed TGA RGBA 32-bit, power-of-two dimensions; 8 alpha bits",
+  "count": 30,
+  "entries": [
+    {
+      "key": "workspace.home",
+      "label": "Home",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        1,
+        1
+      ],
+      "master_png": "png/workspace-home.png",
+      "runtime": {
+        "32": {
+          "path": "tga/workspace-home-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/workspace-home-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/workspace-home-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "workspace.interface",
+      "label": "Interface",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        1,
+        2
+      ],
+      "master_png": "png/workspace-interface.png",
+      "runtime": {
+        "32": {
+          "path": "tga/workspace-interface-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/workspace-interface-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/workspace-interface-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "workspace.combat",
+      "label": "Combat",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        1,
+        3
+      ],
+      "master_png": "png/workspace-combat.png",
+      "runtime": {
+        "32": {
+          "path": "tga/workspace-combat-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/workspace-combat-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/workspace-combat-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "workspace.adventure",
+      "label": "Adventure",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        1,
+        4
+      ],
+      "master_png": "png/workspace-adventure.png",
+      "runtime": {
+        "32": {
+          "path": "tga/workspace-adventure-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/workspace-adventure-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/workspace-adventure-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "workspace.economy",
+      "label": "Inventory & Economy",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        2,
+        1
+      ],
+      "master_png": "png/workspace-economy.png",
+      "runtime": {
+        "32": {
+          "path": "tga/workspace-economy-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/workspace-economy-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/workspace-economy-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "workspace.quality_of_life",
+      "label": "Quality of Life",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        2,
+        2
+      ],
+      "master_png": "png/workspace-quality-of-life.png",
+      "runtime": {
+        "32": {
+          "path": "tga/workspace-quality-of-life-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/workspace-quality-of-life-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/workspace-quality-of-life-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "workspace.appearance",
+      "label": "Appearance",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        2,
+        3
+      ],
+      "master_png": "png/workspace-appearance.png",
+      "runtime": {
+        "32": {
+          "path": "tga/workspace-appearance-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/workspace-appearance-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/workspace-appearance-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "workspace.profiles",
+      "label": "Profiles",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        2,
+        4
+      ],
+      "master_png": "png/workspace-profiles.png",
+      "runtime": {
+        "32": {
+          "path": "tga/workspace-profiles-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/workspace-profiles-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/workspace-profiles-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "workspace.system",
+      "label": "System",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        3,
+        1
+      ],
+      "master_png": "png/workspace-system.png",
+      "runtime": {
+        "32": {
+          "path": "tga/workspace-system-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/workspace-system-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/workspace-system-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "action.layout",
+      "label": "Layout / Unlock",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        3,
+        2
+      ],
+      "master_png": "png/action-layout.png",
+      "runtime": {
+        "32": {
+          "path": "tga/action-layout-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/action-layout-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/action-layout-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "action.explore",
+      "label": "Explore TwichUI",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        3,
+        3
+      ],
+      "master_png": "png/action-explore.png",
+      "runtime": {
+        "32": {
+          "path": "tga/action-explore-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/action-explore-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/action-explore-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "action.whats_new",
+      "label": "What's New",
+      "kind": "icon",
+      "source_sheet": "source-sheets/workspace-icons.png",
+      "source_cell": [
+        3,
+        4
+      ],
+      "master_png": "png/action-whats-new.png",
+      "runtime": {
+        "32": {
+          "path": "tga/action-whats-new-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/action-whats-new-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/action-whats-new-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "action.sharing",
+      "label": "Sharing",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        1,
+        1
+      ],
+      "master_png": "png/action-sharing.png",
+      "runtime": {
+        "32": {
+          "path": "tga/action-sharing-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/action-sharing-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/action-sharing-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "action.recovery",
+      "label": "Recovery",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        1,
+        2
+      ],
+      "master_png": "png/action-recovery.png",
+      "runtime": {
+        "32": {
+          "path": "tga/action-recovery-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/action-recovery-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/action-recovery-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "current foundation / reuse existing approved art first"
+    },
+    {
+      "key": "role.healer",
+      "label": "Healer",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        1,
+        3
+      ],
+      "master_png": "png/role-healer.png",
+      "runtime": {
+        "32": {
+          "path": "tga/role-healer-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/role-healer-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/role-healer-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "guided presets when actually supported"
+    },
+    {
+      "key": "role.tank",
+      "label": "Tank",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        1,
+        4
+      ],
+      "master_png": "png/role-tank.png",
+      "runtime": {
+        "32": {
+          "path": "tga/role-tank-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/role-tank-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/role-tank-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "guided presets when actually supported"
+    },
+    {
+      "key": "role.dps",
+      "label": "DPS",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        2,
+        1
+      ],
+      "master_png": "png/role-dps.png",
+      "runtime": {
+        "32": {
+          "path": "tga/role-dps-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/role-dps-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/role-dps-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "guided presets when actually supported"
+    },
+    {
+      "key": "module.action_bars",
+      "label": "Action Bars",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        2,
+        2
+      ],
+      "master_png": "png/module-action-bars.png",
+      "runtime": {
+        "32": {
+          "path": "tga/module-action-bars-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/module-action-bars-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/module-action-bars-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "only expose if implemented; reserved future artwork where unavailable"
+    },
+    {
+      "key": "module.unit_frames",
+      "label": "Unit Frames",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        2,
+        3
+      ],
+      "master_png": "png/module-unit-frames.png",
+      "runtime": {
+        "32": {
+          "path": "tga/module-unit-frames-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/module-unit-frames-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/module-unit-frames-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "only expose if implemented; reserved future artwork where unavailable"
+    },
+    {
+      "key": "module.nameplates",
+      "label": "Nameplates",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        2,
+        4
+      ],
+      "master_png": "png/module-nameplates.png",
+      "runtime": {
+        "32": {
+          "path": "tga/module-nameplates-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/module-nameplates-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/module-nameplates-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "only expose if implemented; reserved future artwork where unavailable"
+    },
+    {
+      "key": "module.cast_bars",
+      "label": "Cast Bars",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        3,
+        1
+      ],
+      "master_png": "png/module-cast-bars.png",
+      "runtime": {
+        "32": {
+          "path": "tga/module-cast-bars-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/module-cast-bars-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/module-cast-bars-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "only expose if implemented; reserved future artwork where unavailable"
+    },
+    {
+      "key": "module.auraweave",
+      "label": "Auraweave",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        3,
+        2
+      ],
+      "master_png": "png/module-auraweave.png",
+      "runtime": {
+        "32": {
+          "path": "tga/module-auraweave-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/module-auraweave-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/module-auraweave-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "only expose if implemented; reserved future artwork where unavailable"
+    },
+    {
+      "key": "module.timeflow",
+      "label": "Timeflow",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        3,
+        3
+      ],
+      "master_png": "png/module-timeflow.png",
+      "runtime": {
+        "32": {
+          "path": "tga/module-timeflow-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/module-timeflow-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/module-timeflow-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "only expose if implemented; reserved future artwork where unavailable"
+    },
+    {
+      "key": "module.bags",
+      "label": "Bags",
+      "kind": "icon",
+      "source_sheet": "source-sheets/feature-icons.png",
+      "source_cell": [
+        3,
+        4
+      ],
+      "master_png": "png/module-bags.png",
+      "runtime": {
+        "32": {
+          "path": "tga/module-bags-32.tga",
+          "dimensions": [
+            32,
+            32
+          ]
+        },
+        "64": {
+          "path": "tga/module-bags-64.tga",
+          "dimensions": [
+            64,
+            64
+          ]
+        },
+        "128": {
+          "path": "tga/module-bags-128.tga",
+          "dimensions": [
+            128,
+            128
+          ]
+        }
+      },
+      "intent": "only expose if implemented; reserved future artwork where unavailable"
+    },
+    {
+      "key": "card.customize",
+      "label": "Customize interface",
+      "kind": "card",
+      "source_sheet": "source-sheets/editorial-cards.png",
+      "source_cell": [
+        1,
+        1
+      ],
+      "master_png": "png/card-customize.png",
+      "runtime": {
+        "512x256": {
+          "path": "tga/card-customize-512x256.tga",
+          "dimensions": [
+            512,
+            256
+          ]
+        }
+      },
+      "intent": "Home/Explore/What’s New; role art for future supported guided presets when applicable",
+      "alpha": "opaque"
+    },
+    {
+      "key": "card.explore",
+      "label": "Explore TwichUI",
+      "kind": "card",
+      "source_sheet": "source-sheets/editorial-cards.png",
+      "source_cell": [
+        1,
+        2
+      ],
+      "master_png": "png/card-explore.png",
+      "runtime": {
+        "512x256": {
+          "path": "tga/card-explore-512x256.tga",
+          "dimensions": [
+            512,
+            256
+          ]
+        }
+      },
+      "intent": "Home/Explore/What’s New; role art for future supported guided presets when applicable",
+      "alpha": "opaque"
+    },
+    {
+      "key": "card.whats_new",
+      "label": "What's New",
+      "kind": "card",
+      "source_sheet": "source-sheets/editorial-cards.png",
+      "source_cell": [
+        2,
+        1
+      ],
+      "master_png": "png/card-whats-new.png",
+      "runtime": {
+        "512x256": {
+          "path": "tga/card-whats-new-512x256.tga",
+          "dimensions": [
+            512,
+            256
+          ]
+        }
+      },
+      "intent": "Home/Explore/What’s New; role art for future supported guided presets when applicable",
+      "alpha": "opaque"
+    },
+    {
+      "key": "card.healer",
+      "label": "Healer",
+      "kind": "card",
+      "source_sheet": "source-sheets/editorial-cards.png",
+      "source_cell": [
+        2,
+        2
+      ],
+      "master_png": "png/card-healer.png",
+      "runtime": {
+        "512x256": {
+          "path": "tga/card-healer-512x256.tga",
+          "dimensions": [
+            512,
+            256
+          ]
+        }
+      },
+      "intent": "Home/Explore/What’s New; role art for future supported guided presets when applicable",
+      "alpha": "opaque"
+    },
+    {
+      "key": "card.tank",
+      "label": "Tank",
+      "kind": "card",
+      "source_sheet": "source-sheets/editorial-cards.png",
+      "source_cell": [
+        3,
+        1
+      ],
+      "master_png": "png/card-tank.png",
+      "runtime": {
+        "512x256": {
+          "path": "tga/card-tank-512x256.tga",
+          "dimensions": [
+            512,
+            256
+          ]
+        }
+      },
+      "intent": "Home/Explore/What’s New; role art for future supported guided presets when applicable",
+      "alpha": "opaque"
+    },
+    {
+      "key": "card.dps",
+      "label": "DPS",
+      "kind": "card",
+      "source_sheet": "source-sheets/editorial-cards.png",
+      "source_cell": [
+        3,
+        2
+      ],
+      "master_png": "png/card-dps.png",
+      "runtime": {
+        "512x256": {
+          "path": "tga/card-dps-512x256.tga",
+          "dimensions": [
+            512,
+            256
+          ]
+        }
+      },
+      "intent": "Home/Explore/What’s New; role art for future supported guided presets when applicable",
+      "alpha": "opaque"
+    }
+  ]
+}
