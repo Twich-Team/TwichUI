@@ -26,6 +26,7 @@ end
 --   classify(row)   -> object key ("background", "border", "layout" for a part, or nil)
 --   library            optional palette: { title, intro, used, items, state(id) -> present, note, visible, click(id) }
 --   partMenu(key)   -> extra context menu entries for a part
+--   extra              row ids from other pages shown with the behaviour rows
 --   onHide()
 function S.VisualEditor(w, spec)
     w.hasWorkspace, w.contextualSettings = true, true
@@ -44,6 +45,11 @@ function S.VisualEditor(w, spec)
             objects[row.id] = object
             surfaces[object] = true
         end
+    end
+
+    for _, id in ipairs(spec.extra or {}) do
+        local row = K.rowsById[id]
+        if row then rows[#rows + 1] = row; objects[id] = "behaviour" end
     end
 
     local function Setting(row) return row.kind ~= "button" and row.kind ~= "link" and row.kind ~= "status" and row:GetSetting() or nil end
@@ -217,7 +223,7 @@ function S.VisualEditor(w, spec)
     end
     w.review.selectBackground = function() return Select("background") end
     w.review.selectBorder = function() return Select("border") end
-    w.review.selectPart = function() return Select(parts[1] and parts[1].key or nil) end
+    w.review.selectPart = function(key) return Select(type(key) == "string" and partByKey[key] and key or parts[1] and parts[1].key or nil) end
     w.review.canvas = function() return Select(nil) end
     function w:VisualReviewDetails() return { selected = selected, parts = #parts, rows = #rows } end
 

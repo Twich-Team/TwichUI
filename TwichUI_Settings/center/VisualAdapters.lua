@@ -201,3 +201,133 @@ S.Register("campingRest", function(w)
         onHide = function() if R.CampingRest.StopMove then R.CampingRest.StopMove() end end,
     })
 end)
+
+---------------------------------------------------------------------------
+-- Notification appearance: a card styled by the cards' own look functions, for whichever look is being edited
+---------------------------------------------------------------------------
+S.Register("notificationsLook", function(w)
+    local L, A = R.NotifyLook, R.Arrival
+    local SAMPLES = { arrival = { "Stormwind City", "Elwynn Forest · Alliance Territory" },
+        training = { "New training available", "Visit your class trainer" },
+        friend = { "Friend online", "Your friend has entered the world" },
+        welcome = { "Welcome back", "Continue your adventure" } }
+    local OBJECTS = { notifyLookTitleFont = "title", notifyLookTitleColor = "title", notifyLookTextFont = "detail",
+        notifyLookBodyColor = "detail", notifyLookDetailColor = "detail", notifyDivider = "divider",
+        notifyLookAccentColor = "divider", notifyLookAccentOpacity = "divider", notifyLookTextScale = "background",
+        notifyLookOutline = "background", notifyLookTextOpacity = "background", notifyLookBgColor = "background",
+        notifyLookBgOpacity = "background", notifyLookPadding = "background" }
+    S.VisualEditor(w, {
+        page = "notificationsLook", name = "Notification card",
+        objectName = function(key) return key == "background" and "Card" or nil end,
+        classify = function(row) return OBJECTS[row.id] or "behaviour" end,
+        render = function(box)
+            local card = CreateFrame("Frame", nil, box)
+            card:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+            local function Line(role)
+                local fs = card:CreateFontString(nil, "OVERLAY", role == "title" and "GameFontNormalLarge" or "GameFontHighlight")
+                fs:SetJustifyH("CENTER"); fs:SetWordWrap(false)
+                return fs
+            end
+            local title, detail = Line("title"), Line("detail")
+            local rule = CreateFrame("Frame", nil, card)
+            rule.parts = { { texture = rule:CreateTexture(nil, "ARTWORK"), tone = "line", alpha = 1 } }
+            rule.parts[1].texture:SetAllPoints()
+            return {
+                scale = function() return 1 end,
+                update = function()
+                    local scope = L.Scope()
+                    local kind = scope == "shared" and "arrival" or scope
+                    if scope == "shared" then
+                        for _, candidate in ipairs(L.KINDS) do
+                            if not L.Own(candidate) then kind = candidate; break end
+                        end
+                    end
+                    local sample = SAMPLES[kind] or SAMPLES.arrival
+                    L.Style(kind, title, { role = "title", path = A.FONT_TITLE, size = 28, fallback = "ZoneTextFont" })
+                    L.Style(kind, detail, { role = "detail", path = A.FONT_LINE, size = 17, fallback = "SubZoneTextFont" })
+                    title:SetText(sample[1]); detail:SetText(sample[2])
+                    local width, pad = 480, 20
+                    local th = math.max(20, math.ceil(title:GetStringHeight() or 0))
+                    local dh = math.max(14, math.ceil(detail:GetStringHeight() or 0))
+                    local ry = pad + th + 8
+                    local height = ry + 2 + 10 + dh + pad
+                    card:SetSize(width, height)
+                    title:ClearAllPoints(); title:SetPoint("TOP", card, "TOP", 0, -pad); title:SetWidth(width - 40)
+                    rule:ClearAllPoints(); rule:SetPoint("TOP", card, "TOP", 0, -ry); rule:SetSize(width - 120, 2)
+                    detail:ClearAllPoints(); detail:SetPoint("TOP", card, "TOP", 0, -(ry + 12)); detail:SetWidth(width - 40)
+                    L.PaintRule(kind, rule, 1)
+                    L.Fit(kind, card, { top = title, bottom = detail, width = width - 40 })
+                    return width, height, {
+                        { key = "title", object = "title", title = "Heading", x = 40, y = pad - 2, w = width - 80, h = th + 4 },
+                        { key = "divider", object = "divider", title = "Divider", x = 60, y = ry - 5, w = width - 120, h = 12 },
+                        { key = "detail", object = "detail", title = "Text", x = 40, y = ry + 10, w = width - 80, h = dh + 4 },
+                    }
+                end,
+            }
+        end,
+        onHide = function() L.ClearPreviews() end,
+    })
+end)
+
+---------------------------------------------------------------------------
+-- Food and drink: the two buttons, drawn by the feature's own sample renderer
+---------------------------------------------------------------------------
+S.Register("food", function(w)
+    local FD = R.FoodDrink
+    local ICON = { food = [[Interface\Icons\INV_Misc_Food_11]], drink = [[Interface\Icons\INV_Drink_18]] }
+    local ROW = { food = "foodDrinkFood", drink = "foodDrinkDrink" }
+    local NAME = { food = "Food button", drink = "Drink button" }
+    S.VisualEditor(w, {
+        page = "food", name = "Food and drink", extra = { "qolMageConjureFoodDrink" },
+        objectName = function(key) return key == "background" and "Buttons" or NAME[key] end,
+        classify = function(row)
+            if row.id == ROW.food then return "food" elseif row.id == ROW.drink then return "drink" end
+            if Has(row.id, "border") then return "border" end
+            if Has(row.id, "size", "spacing", "layout", "zoom", "opacity", "mouseover", "showcount") then return "background" end
+        end,
+        library = {
+            title = "Buttons", intro = "Click to add or edit.", used = "Shown. Click to edit.",
+            items = { { "food", "Food", ICON.food, "Food button" }, { "drink", "Drink", ICON.drink, "Drink button" } },
+            state = function(id) return R:Enabled(ROW[id]) == true, nil, true end,
+            click = function(id, Select, Write)
+                local row = R.SettingsKit.rowsById[ROW[id]]
+                if not row then return end
+                if not R:Enabled(ROW[id]) then Write(row:GetSetting(), true) end
+                Select(id)
+            end,
+        },
+        render = function(box)
+            local group = CreateFrame("Frame", nil, box)
+            group:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+            local made = {}
+            return {
+                scale = function() return 1 end,
+                update = function()
+                    local size, gap = FD.Get("size"), FD.Get("spacing")
+                    local vertical = FD.Get("layout") == "vertical"
+                    local parts, count = {}, 0
+                    for _, key in ipairs({ "food", "drink" }) do
+                        local shown = R:Enabled(ROW[key]) == true
+                        made[key] = FD.DrawSample(group, made[key], ICON[key], key == "food" and 12 or 8)
+                        made[key]:SetShown(shown)
+                        if shown then
+                            local offset = count * (size + gap)
+                            local x, y = vertical and 0 or offset, vertical and offset or 0
+                            made[key]:ClearAllPoints()
+                            made[key]:SetPoint("TOPLEFT", group, "TOPLEFT", x, -y)
+                            parts[#parts + 1] = { key = key, object = key, title = NAME[key], x = x, y = y, w = size, h = size }
+                            count = count + 1
+                        end
+                    end
+                    local fw, fh = FD.FootprintFor(math.max(1, count), size, gap, vertical)
+                    group:SetSize(fw, fh)
+                    group:SetAlpha(FD.Get("buttonOpacity") / 100)
+                    return fw, fh, parts
+                end,
+            }
+        end,
+    })
+    w.review = w.review or {}
+    w.review.selectFood = function() w.review.selectPart("food") end
+    w.review.selectDrink = function() w.review.selectPart("drink") end
+end)
