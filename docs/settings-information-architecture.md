@@ -15,7 +15,7 @@ Settings are grouped by what the player wants to do. Route keys, setting ids, pe
 | Combat | Existing combat features, Markers (`markers`) | Markers: target, world, marker bar |
 | Alerts | Foresight (`reminders`), Notifications (`notifications`), Hazard Alerts (`hazard`) | Each with its existing child routes |
 | Adventure | Adventure Center, Chronicle, Navigation, Fishing, Pins, NPCs, Guild Locations, RestedXP | As today |
-| Adventure | Dungeon Tracker (`adventureTracker`) | Layout and Appearance (`adventureTrackerLook`), with its own feature card |
+| Adventure | Dungeon Tracker (`adventureTracker`) | One canvas workspace for layout and appearance (`adventureTrackerLook` opens it on the background), with its own feature card |
 | Adventure | Camping (`camping`), Sleeping Bag (`cozyBag`) | Camping bar, rest bar, quest guide |
 | Inventory & Economy | Existing destinations, Gear Comparison (`gear`) | Estimate strictness, talent tree, bag and loot-roll marks, stat weights |
 | Quality of Life | `qol`, `food` | Conveniences, food and drink buttons |

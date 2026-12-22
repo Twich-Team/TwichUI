@@ -114,3 +114,33 @@ The adapter fields are listed above each constructor. These rules apply to every
 | Magic Inventory rules | `EconomyMagic.lua` | Priority order and artwork. One filter of each kind, all required, plus two item lists that override them: no groups or condition order. Guild arrangement rules can only be switched here. |
 | Hazard alert rules | `QualityRules.lua` | One aura and one event for each rule; no priority, groups or artwork. The spell's icon is shown. |
 | Chat filters | `QualityChat.lua` | Shelf, header and footer only, with a form. A filter is text and has no conditions or icon. |
+
+### TwichUI Canvas
+
+The shared direct-manipulation editor. The gameplay frame is the canvas; a feature adapter supplies its renderer, its nodes and its writes. Dungeon Tracker (`TwichUI_Settings/center/TrackerEditor.lua`) is the first adapter. Native approval is pending.
+
+- `center/Canvas.lua` publishes `S.Canvas` (`V`): history, live values, drag and the stage. It knows nothing about any feature.
+- `center/CanvasPanels.lua` adds the panels around the stage. Both load before their adapters.
+
+| Part | Use |
+| --- | --- |
+| `V.Stage(w, parent, x, y, width, height, spec)` | Zoom, fit, actual size, pan, hover, selection, resize handle, row handles, insertion marks, hint line, Add control and context menu. |
+| `V.History(spec)` | Undo and redo from whole snapshots. `Do(target, change, merge)` runs one write; writes sharing a `merge` token are one step. A change made elsewhere starts a new history. |
+| `V.Live(name, get, write)` | `Preview`, `Commit` and `Done` for a slider or color session, as one undo step. |
+| `V.Drag(w, spec)` | Virtual drag with a named ghost, Escape to cancel, and stale-state checks before a drop. |
+| `V.Toolbar`, `V.Library`, `V.Stack`, `V.Popover`, `V.PresetCards` | Compact toolbar, draggable tiles, contextual inspector, anchored popover, illustrated presets. |
+| `V.AlignButtons`, `V.Thumbnails`, `V.Ring` | Alignment as pictures, real texture and border thumbnails, outline. |
+
+**Adapter contract** (full field list above `V.Stage`):
+
+- `measure()` draws into `stage.box` at natural size and returns width, height and the scale that matches the game. The stage scales and places the box.
+- `nodes(scale)` returns everything selectable, bottom to top, in content units. A node may have a `tab`, `handle`, `slot`, `drag`, `resize`, `remove` or `tools`. Leave out what the feature cannot do; no control is then drawn.
+- `select(node)`, `menu(node)`, `remove(node)` and `resize(node, value, done)` perform the feature's commands. Resizing previews with `done = false` and writes once.
+- A drag destination carries `line` or `zone` for the cue and `text` for the hint line.
+
+**Rules:**
+
+- Offer only what the saved model holds and the gameplay renderer draws. Validation, limits and storage stay in the feature.
+- Use the gameplay renderer with isolated sample data. Refuse writes under `S.reviewPrivacy`.
+- Editing aids are siblings above the content, never anchors for it. Popups use `C.OpenFloating`, so the canvas does not clip them.
+- No timers. `OnUpdate` is set only during a pan, drag or resize and is cleared on release or hide.

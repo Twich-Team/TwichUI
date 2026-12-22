@@ -6,7 +6,9 @@ Owner-directed, **not approved and not yet checked in the client**; changed Lua 
 
 - Information architecture by player intent: [settings-information-architecture.md](settings-information-architecture.md) (new Interface > Tooltips; Notifications and Hazard alerts under Alerts; Dungeon Tracker is its own destination).
 - One shared rule editor (`center/RuleEditor.lua`, `RuleConditions.lua`) for Foresight, Loot rules, Junk marking, Magic Inventory and Hazard alerts; chat filters use its list and header. Loot, hazard and chat edits are now drafts until **Save rule**.
-- Dungeon Tracker is one WYSIWYG page (`center/VisualEditor.lua`, `TrackerEditor.lua`).
+- Dungeon Tracker is the first TwichUI Canvas workspace (`center/Canvas.lua`, `CanvasPanels.lua`, `TrackerEditor.lua`), replacing the editor the owner did not approve. Not yet checked in the client. The Adventure Center has one link to it, and `adventureTrackerLook` opens it with the background selected.
+  - The layout model holds each element once and at most four rows. Spacing, font, text size and text color belong to the whole tracker. It has no duplicates, saved empty rows, row padding, text outline, portrait spacing, per-element artwork or defeat styles, so none is offered.
+  - The data bar tracker stores opacity and scale only. Screen position is saved at once and is not undoable.
 - Map Toolbar, Echoes, NPC/Guild and portrait previews use the real art.
 - Vendor Restocking: the confirmation preview is built only when its tab opens (inferred cause of the blank pages; confirm natively). Capture now fails a settings pose whose page text has no on-screen geometry; it cannot detect a page that has geometry but is not drawn.
 

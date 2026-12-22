@@ -162,3 +162,7 @@ Acceptance:
 This is a proposed product/release plan, not a repository audit, build estimate or verified list of currently implemented TwichUI APIs. Existing feature work must be reconciled with its actual source and previously approved designs. WoW Forever support and exact achievable behavior must be verified in the installed client, particularly protected frames, aura/cooldown restrictions, profiling APIs and damage data. All features are conditional on supported client behavior.
 
 Functional comparison reference (not a design or code source): [EllesmereUI public product overview](https://www.curseforge.com/wow/addons/ellesmereui), reviewed December 20, 2026. Its advertised broad module coverage and interactive layout editing motivate this roadmap's replacement baseline; TwichUI should use its own visual language and implementation. Retail-only feature parity is out of scope.
+
+## Implementation note: TwichUI Canvas (December 2026)
+
+V2.5 adds TwichUI Canvas, a shared direct-manipulation editor, with Dungeon Tracker as its only adapter. Its contract is in [shared APIs](design-system/shared-api.md#twichui-canvas). Auraweave, Timeflow, action bars and unit frames are intended later adapters. None is started, and each needs its own verified layout model and owner selection. Native review of the tracker workspace is pending.
