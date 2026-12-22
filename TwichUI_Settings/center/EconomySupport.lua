@@ -186,25 +186,41 @@ end
 
 local PREVIEW_WIDTH=476   -- the question window, with room for a thick border
 
--- The real question window drawn in the page with made-up items. It follows the appearance settings as they change;
--- its buttons only say what they would have done.
-local function ConfirmationPreview(parent,width,w,fieldsWidth)
-    local beside=fieldsWidth<width
+-- The appearance tab: its settings in one column and the real question window, with made-up items, beside them.
+-- Everything is anchored inside this one frame, and the window is only built once the tab is on screen: building it
+-- with the rest of the page, anchored back to the tab's body, left every tab of this page blank in the client.
+local function ConfirmationAppearance(parent,width,w)
+    local beside=width>=900
+    local column=beside and math.max(380,width-PREVIEW_WIDTH-20) or width
+    U.Section(parent,"Confirmation window",0,0,column)
+    local intro=U.Text(parent,"The window that asks before restocking. Changes show in the preview as you make them.","supporting",0,30,column)
+    local cells={}
+    for _,row in ipairs(K.pages.restock.rows) do
+        if row.section and row.section:GetName()=="Question window appearance" and row.kind~="status" then
+            local field,height=U.Field(parent,row.id,0,0,column)
+            if field then
+                cells[#cells+1]={row=row,field=field,height=height}
+                w.focus[row.id]=w.focus[row.id] or field
+                w.focus[row.section.id]=w.focus[row.section.id] or field
+            end
+        end
+    end
     local holder=CreateFrame("Frame",nil,parent)
-    local space=beside and width-fieldsWidth-20 or width
-    local scale=math.min(1,space/PREVIEW_WIDTH)
+    local space=beside and width-column-20 or width
+    local scale=math.max(0.5,math.min(1,space/PREVIEW_WIDTH))
     U.Section(holder,"Live preview",0,0,space)
     local note=U.Text(holder,"Sample items. These buttons never buy anything.","supporting",0,28,space)
-    local prompt=R.RestockPrompt
-    local preview=prompt and prompt.Embed and prompt.Embed(holder,function(what)
-        note:SetText(what=="purchase" and "Preview only: Purchase would buy the listed items. Nothing was bought."
-            or "Preview only: a real question would close without buying.")
-    end)
-    if not preview then note:SetText("The confirmation window can't be drawn right now.") end
     local window=U.Button(holder,"Show beside settings",0,0,190,function()
         if R.RestockPrompt then R.RestockPrompt.TogglePreview() end
     end)
+    local preview,tried,queued
     local function Arrange()
+        local y=30+math.max(18,intro:GetStringHeight() or 18)+10
+        for _,cell in ipairs(cells) do
+            local visible=cell.row:Shown()
+            cell.field:SetShown(visible)
+            if visible then U.Place(cell.field,parent,0,y,column);y=y+cell.height+7 end
+        end
         local height=62
         if preview then
             preview:SetScale(scale);preview:ClearAllPoints()
@@ -213,29 +229,39 @@ local function ConfirmationPreview(parent,width,w,fieldsWidth)
         end
         U.Place(window,holder,0,height,190,32)
         height=height+40
-        holder:SetSize(space,height)
-        if beside then
-            local body=parent:GetParent()
-            U.Place(holder,body,fieldsWidth+20,0,space,height)
-            local top,at=body:GetTop(),parent:GetTop()
-            local used=top and at and top-at or 0
-            parent:SetHeight(math.max(1,height-used))
-        else
-            U.Place(holder,parent,0,0,space,height)
-            parent:SetHeight(height)
-        end
+        U.Place(holder,parent,beside and column+20 or 0,beside and 0 or y+10,space,height)
+        parent:SetHeight(beside and math.max(y,height) or y+10+height)
     end
-    -- the page's own position is known only after the settings above it have been laid out
-    local function Queue() if parent:IsVisible() then C_Timer.After(0,function() if parent:IsVisible() then Arrange() end end) end end
+    local function Build()
+        if tried then return end
+        tried=true
+        local prompt=R.RestockPrompt
+        preview=prompt and prompt.Embed and prompt.Embed(holder,function(what)
+            note:SetText(what=="purchase" and "Preview only: Purchase would buy the listed items. Nothing was bought."
+                or "Preview only: a real question would close without buying.")
+        end)
+        if not preview then note:SetText("The confirmation window can't be drawn right now.") end
+    end
+    local function Show()
+        if queued or not parent:IsVisible() then return end
+        queued=true
+        C_Timer.After(0,function()
+            queued=nil
+            if not parent:IsVisible() then return end
+            Build()
+            if preview then preview:Redraw() end
+            Arrange()
+        end)
+    end
     parent:HookScript("OnShow",function()
-        if preview then preview:Redraw() end
         note:SetText("Sample items. These buttons never buy anything.")
-        Queue()
+        Show()
     end)
     parent:HookScript("OnHide",CloseRestockPreview)
-    U.OnRefresh(parent,Queue)
+    U.OnRefresh(parent,Arrange)
     w.review.restockPreviewButton=function(what)
         w:SelectCombatTab("appearance")
+        Build();Arrange()
         if not preview then return false end
         note:SetText(what=="cancel" and "Preview only: a real question would close without buying."
             or "Preview only: Purchase would buy the listed items. Nothing was bought.")
@@ -246,19 +272,20 @@ local function ConfirmationPreview(parent,width,w,fieldsWidth)
 end
 
 local function Restock(w)
-    local fieldWidth=w.width-24
-    local fieldsWidth=fieldWidth>=900 and math.max(520,math.min(840,fieldWidth-PREVIEW_WIDTH-20)) or fieldWidth
+    local appearance={}
+    for _,row in ipairs(K.pages.restock.rows) do
+        if row.section and row.section:GetName()=="Question window appearance" then appearance[#appearance+1]=row.id end
+    end
     Workspace(w,{
         pages={"restock","restockItems"},defaultTab=w.page=="restockItems" and "items" or "behavior",
-        maxFieldWidth=math.min(840,fieldsWidth),
         tabs={
             {key="behavior",label="Purchases",build=AutoBuyingNotice,buildFirst=true,groups={
                 Group("Merchant restocking","Vendor restocking","Keep supplies at their target quantities in carried bags. Purchase priority determines spending when gold is limited."),
                 Group("Supply list","Restock items"),
             }},
             {key="items",label="Supply list",build=RestockList},
-            {key="appearance",label="Confirmation Appearance",groups={Group("Confirmation window","Question window appearance","The window that asks before restocking. Changes show in the preview as you make them.")},
-                build=function(parent,width) return ConfirmationPreview(parent,width,w,math.min(width,fieldsWidth)) end},
+            {key="appearance",label="Confirmation Appearance",ids=appearance,
+                build=function(parent,width) return ConfirmationAppearance(parent,width,w) end},
         },
     })
     w.combatTabByRoute={restock="behavior",restockItems="items"}
