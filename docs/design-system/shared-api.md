@@ -144,7 +144,7 @@ Canvas contracts for a new adapter:
 - **Context menu:** `spec.menu(node)` returns the entries, including every destructive action.
 - **Undo, preview and writes:** all writes go through `V.History.Do`. The adapter never writes a setting from a paint.
 
-Temporary artwork until the utility set arrives: Reset uses the editor `restore` glyph; the other toolbar actions are words. In the element library, Dungeon name uses `media/loot/door-small`, Boss portraits the `company` emblem, Next boss `media/loot/crown-small` and Route guide the `wayfinder` emblem. The tracker and the data feed still draw each component's own icon.
+Utility glyphs come from the owner's Quiet Forged pack ([reference](reference-packages/utility-icons-v1.0/README.md)): runtime TGAs in `media/design-v1/Utility`, resolved by `D.Utility(name, variant, size)` and named for Canvas only in `V.ICONS`. Brass by default; neutral tinted with the `error` colour for remove actions. Earlier and Later stay as words, as the pack has no left or right arrows. In the element library, Dungeon name uses `media/loot/door-small`, Boss portraits the `company` emblem, Next boss `media/loot/crown-small`, Route guide the `wayfinder` emblem, and a used element is marked with `media/guides/status-done-small`. The tracker and the data feed still draw each component's own icon. A Design Studio specimen of the button states is not built yet.
 
 **Adapter contract** (full field list above `V.Stage`):
 

@@ -41,6 +41,13 @@ function D.Asset(key)
     return path and (D.Root .. path:gsub("/", "\\"))
 end
 
+-- A utility glyph (media/design-v1/Utility, described by the reference package's manifest): brass is the
+-- approved colouring, neutral is white for tinting. The 32 pixel art unless it is drawn larger than it holds.
+function D.Utility(name, variant, physicalSize)
+    local size = (physicalSize or 32) > 40 and 64 or 32
+    return D.Root .. "Utility\\" .. name .. "_" .. (variant or "brass") .. "_" .. size .. ".tga"
+end
+
 -- Same physical-pixel selection as the Echoes of Faith artwork renderer. Ordinary UI
 -- textures are bilinearly sampled; a pre-filtered copy avoids excessive minification.
 function D.PixelsPerUnit(frame)

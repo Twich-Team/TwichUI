@@ -14,7 +14,7 @@ function V.Toolbar(w, parent, right, y, stage, spec)
     local function Add(frame, gap) order[#order + 1] = { frame = frame, gap = gap }; return frame end
     local function Button(id, gap, click, options) return Add(V.ToolButton(ctx, parent, id, click, options), gap) end
     local preview = Button("preview", 8, function() bar:SetPreview(not on) end,
-        { minWidth = 80, body = "Hide every editing aid and see the frame as it is drawn in game." })
+        { body = "Hide every editing aid and see the frame as it is drawn in game. Press it again to edit." })
     local undo = Button("undo", 4, function() spec.undo() end)
     local redo = Button("redo", 12, function() spec.redo() end)
     Button("zoomOut", 2, function() stage:Step(-1) end, { body = "The mouse wheel zooms at the pointer." })
@@ -39,7 +39,7 @@ function V.Toolbar(w, parent, right, y, stage, spec)
     function bar:Paint()
         local back, forward = spec.depth()
         undo:SetEnabled(not on and back > 0); redo:SetEnabled(not on and forward > 0)
-        preview:SetSelected(on); preview:SetLabel(V.ICONS[on and "edit" or "preview"].text)
+        preview:SetSelected(on)
         label:SetText(stage:Percent() .. "%")
         fit:SetSelected(stage.factor == nil)
         actual:SetSelected(stage.factor ~= nil and stage:Percent() == 100)
@@ -56,8 +56,8 @@ end
 function V.Library(w, parent, x, y, width, height, items, spec)
     local panel = U.Panel(parent, x, y, width, height)
     U.Section(panel, "Elements", 12, 9, width - 24)
-    U.Text(panel, "Drag or click to add. A check marks what is already used.", "supporting", 12, 33, width - 20)
-    local top = 66
+    local intro = U.Text(panel, "Drag or click to add.", "supporting", 12, 33, width - 20)
+    local top = 33 + math.max(14, math.ceil(intro:GetStringHeight() or 14)) + 10
     local columns, gap = 2, 4
     local tileW = math.floor((width - 16 - gap) / columns)
     local lines = math.ceil(#items / columns)
@@ -68,16 +68,13 @@ function V.Library(w, parent, x, y, width, height, items, spec)
         local tile = U.QuietCard(panel, 8 + ((i - 1) % columns) * (tileW + gap), top + math.floor((i - 1) / columns) * (tileH + gap),
             tileW, tileH, function() spec.click(id) end)
         local icon = tile:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(24, 24); icon:SetPoint("TOP", 0, -7); icon:SetTexture(item[3])
-        local label = U.Text(tile, item[2], "controlLabel", 3, 34, tileW - 6); label:SetJustifyH("CENTER"); label:SetMaxLines(2)
-        -- installed: a check on its own dark corner and a muted blue foot
-        local mark = CreateFrame("Frame", nil, tile); mark:SetAllPoints(); mark:EnableMouse(false)
-        local back = mark:CreateTexture(nil, "OVERLAY", nil, 1)
-        back:SetColorTexture(0, 0, 0, .7); back:SetPoint("TOPRIGHT", -2, -2); back:SetSize(18, 18)
-        local tick = C.Art(w.ctx, mark, "Controls/checkmark", "OVERLAY", 2)
-        tick:SetPoint("CENTER", back); tick:SetSize(16, 16); tick:SetVertexColor(w.ctx:Color("accentText"))
-        local foot = C.Fill(w.ctx, mark, "focus", 1, "OVERLAY")
-        foot:ClearAllPoints(); foot:SetPoint("BOTTOMLEFT", 4, 3); foot:SetPoint("BOTTOMRIGHT", -4, 3); foot:SetHeight(2)
+        icon:SetSize(22, 22); icon:SetPoint("TOP", 0, -5); icon:SetTexture(item[3])
+        local label = U.Text(tile, item[2], "supporting", 2, 28, tileW - 4); label:SetJustifyH("CENTER"); label:SetMaxLines(2)
+        label:SetHeight(tileH - 31); label:SetJustifyV("MIDDLE"); label:SetTextColor(w.ctx:Color("bodyText"))
+        -- in use: the forged green check in the corner
+        local mark = tile:CreateTexture(nil, "OVERLAY", nil, 2)
+        mark:SetTexture(R.PATH .. [[media\guides\status-done-small.tga]])
+        mark:SetPoint("TOPRIGHT", -2, -2); mark:SetSize(18, 18)
         C.Tooltip(w.ctx, tile, { title = item[4], text = function()
             local present, note = false, nil
             if state then present, note = state(id) end
@@ -169,17 +166,11 @@ end
 -- Left, center and right as pictures. pick(value)
 local ALIGN = { { "Left", "LEFT" }, { "Center", "CENTER" }, { "Right", "RIGHT" } }
 function V.AlignButtons(w, parent, width, pick)
-    local f = CreateFrame("Frame", nil, parent); f:SetSize(width, 32)
+    local f = CreateFrame("Frame", nil, parent); f:SetSize(width, 30)
     local each, buttons = math.floor((width - 8) / 3), {}
     for i, entry in ipairs(ALIGN) do
-        local b = U.Button(f, "", (i - 1) * (each + 4), 0, each, function() pick(entry[1]) end, "secondary", 32)
-        for line, length in ipairs({ 22, 14, 18 }) do
-            local bar = C.Fill(w.ctx, b, "bodyText", .9, "OVERLAY")
-            bar:ClearAllPoints(); bar:SetSize(length, 2)
-            local dx = entry[1] == "Left" and -11 or entry[1] == "Right" and 11 or 0
-            bar:SetPoint(entry[2], b, "CENTER", dx, 12 - line * 6)
-        end
-        C.Tooltip(w.ctx, b, { title = "Align " .. entry[1]:lower(), width = 160 })
+        local b = V.ToolButton(w.ctx, f, "align" .. entry[1], function() pick(entry[1]) end, { minWidth = each })
+        U.Place(b, f, (i - 1) * (each + 4), 0)
         buttons[entry[1]] = b
     end
     function f:SetValue(value) for name, b in pairs(buttons) do b:SetSelected(name == value) end end

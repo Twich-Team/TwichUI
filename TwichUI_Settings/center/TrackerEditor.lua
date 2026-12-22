@@ -311,8 +311,8 @@ local PALETTE_ICON = {
     nextBoss = R.PATH .. [[media\loot\crown-small]],
 }
 local function PaletteIcon(id, own)
-    if id == "portraits" then return A.UI.Art("company", 16) end
-    if id == "route" then return A.UI.Art("wayfinder", 16) end
+    if id == "portraits" then return A.UI.Art("groupFinder", 16) end
+    if id == "route" then return A.UI.Art("overview", 16) end
     return PALETTE_ICON[id] or own
 end
 local WHITE = [[Interface\Buttons\WHITE8X8]]
@@ -332,7 +332,7 @@ local function Build(w)
     C.UseAccountColorLibrary(w.ctx)
 
     local width, HEIGHT, TOP = w.width, 676, 82   -- under the toolbar and the context bar
-    local left, right, gap = 184, 254, 8
+    local left, right, gap = 200, 254, 8
     local middle, bodyHeight = width - left - right - gap * 2, HEIGHT - TOP
 
     local target, scenario, host = "floating", "During run", HOSTS[1]
@@ -1060,7 +1060,6 @@ local function Build(w)
     end
 
     -- What the context bar does not hold
-    stack:Text("Pick something on the canvas. Its common controls appear in the bar above; details appear here.", "supporting", Is("none"))
     stack:Text("Size, alignment, visibility and removal are in the bar above. Right-click the element for more.", "supporting", OnElement)
     stack:Text("This element is not on the tracker.", "body", All(Is("element"), function() return not Present() end))
     stack:Field("Most portraits shown", All(OnElement, function() return sel.id == "portraits" end), function(f)
@@ -1124,7 +1123,7 @@ local function Build(w)
         elseif kind == "slot" then return "Empty row"
         elseif kind == "row" then return "Row " .. (RowIndex(sel.row) or sel.row)
         elseif sel.id then return (SHORT[sel.id] or Name(sel.id)) .. (kind == "part" and " " .. sel.part or "") end
-        return "Nothing selected"
+        return "Select"   -- the inspector already says that nothing is selected
     end)
     local function Action(id, text, shown, click, options, group)
         options = options or {}
@@ -1138,10 +1137,10 @@ local function Build(w)
         return b
     end
     -- A drop-down panel under a bar button; build() adds its controls with the inspector's helpers.
-    local function Panel(text, shown, group, title, build)
+    local function Panel(text, art, shown, group, title, build)
         local anchor
         local popover
-        anchor = Action("panel", text, shown, function() popover:Toggle(); refresh() end, { chevron = true, label = title }, group)
+        anchor = Action("panel", text, shown, function() popover:Toggle(); refresh() end, { art = art, chevron = true, label = title }, group)
         popover = V.Popover(w, anchor, sideInner + 34, 200)
         local body = V.Stack(w, popover, 12, 12, sideInner, 176)
         local panel = { popover = popover, stack = body }
@@ -1154,15 +1153,21 @@ local function Build(w)
 
     Action("background", "Background", Is("none"), function() Select({ kind = "background" }) end)
     Action("tracker", "Whole tracker", Is("none"), function() Select({ kind = "tracker" }) end)
-    Action("add", "Add to tracker", All(Is("element"), function() return not Present() end), function() Add(sel.id) end, { variant = "primary" })
+    Action("add", "Add to tracker", All(Is("element"), function() return not Present() end), function() Add(sel.id) end, { art = "add", variant = "primary" })
     Action("removeSlot", "Remove empty row", All(Is("slot"), function() return pending ~= nil end),
         function() pending = nil; Select({ kind = "background" }) end)
 
     -- Elements and their parts
     local ShowsIcon = All(Present, function() return HasIcon(sel.id) and (sel.kind == "element" or sel.kind == "part" and sel.part == "icon") end)
     local ShowsLabel = All(Present, function() return HasLabel(sel.id) and (sel.kind == "element" or sel.kind == "part" and sel.part == "text") end)
-    Toggle("Visible", OnElement, function() return PartValue("visible", true) end,
-        function(v) Configure(sel.id, "visible", v) end, "Show this element")
+    do
+        -- an open eye while the element shows, a struck one while it is hidden
+        local eye
+        eye = Action("toggle", nil, OnElement, function() Configure(sel.id, "visible", not PartValue("visible", true)) end,
+            { art = "preview", label = "Show or hide this element", paint = function()
+                eye:SetArtName(PartValue("visible", true) and "preview" or "hide")
+            end }, "show")
+    end
     Toggle("Icon", ShowsIcon, function() return PartValue("icon", true) end, function(v)
         local id = sel.id
         if not v and sel.kind == "part" then sel = { kind = "element", id = id } end
@@ -1194,13 +1199,13 @@ local function Build(w)
     local OnRow = Is("row")
     AlignControl(OnRow, function() return sel.kind == "row" and RowAlign(sel.row) or nil end, function(v) AlignRow(sel.row, v) end)
     local function CanAdd(b) b:SetEnabled(CanAddRow()) end
-    Action("insertAbove", "Insert above", OnRow, function() InsertRow(sel.row, false) end, { paint = CanAdd }, "rows")
-    Action("insertBelow", "Insert below", OnRow, function() InsertRow(sel.row, true) end, { paint = CanAdd }, "rows")
-    Action("rowUp", "Move up", OnRow, function() ShiftRow(sel.row, -1) end,
+    Action("insertAbove", "Insert above", OnRow, function() InsertRow(sel.row, false) end, { art = "add_row", paint = CanAdd }, "rows")
+    Action("insertBelow", "Insert below", OnRow, function() InsertRow(sel.row, true) end, { art = "add_row", paint = CanAdd }, "rows")
+    Action("rowUp", nil, OnRow, function() ShiftRow(sel.row, -1) end,
         { paint = function(b) b:SetEnabled(sel.kind == "row" and (RowIndex(sel.row) or 1) > 1) end }, "move")
-    Action("rowDown", "Move down", OnRow, function() ShiftRow(sel.row, 1) end,
+    Action("rowDown", nil, OnRow, function() ShiftRow(sel.row, 1) end,
         { paint = function(b) b:SetEnabled(sel.kind == "row" and (RowIndex(sel.row) or #rowsShown) < #rowsShown) end }, "move")
-    Action("remove", "Remove row", OnRow, function() DeleteRow(sel.row) end, nil, "end")
+    Action("removeRow", nil, OnRow, function() DeleteRow(sel.row) end, nil, "end")
 
     -- Background
     local frames
@@ -1235,7 +1240,7 @@ local function Build(w)
         U.Place(f.control, f, 0, 0)
         sync[#sync + 1] = function() if not shown or shown() then f.control:SetValue(get()) end end
     end
-    Panel("Fill", OnBackground, "frame", "Background fill", function()
+    Panel("Fill", "fill", OnBackground, "frame", "Background fill", function()
         local opacity = Slider("Background opacity", 0, 100, function()
             if Floating() and Custom() and Look then return Look.Get("bgOpacity") end
             return Store.Get(Key("Opacity"))
@@ -1254,7 +1259,7 @@ local function Build(w)
             "background", LOOK_PAGE .. "BgColor")
     end)
     if Look then
-        Panel("Border", OnFrame, "frame", "Background border", function()
+        Panel("Border", "border", OnFrame, "frame", "Background border", function()
             local function Border() return Custom() and Look.Get("borderTexture") or nil end
             Thumbs(6, Choices("border", Look.BorderChoices), Border, function(v) Style("borderTexture", v) end, OnFrame)
             Own(Media("All borders", LOOK_PAGE .. "BorderTexture", function() return Look.Get("borderTexture") end,
@@ -1278,7 +1283,7 @@ local function Build(w)
         return sel.kind == "tracker" or sel.kind == "part" and sel.part == "text" or OnElement() and HasText(sel.id)
     end)
     local textHeading
-    local textPanel = Panel("All text", OnText, "text", "Text of the whole tracker", function()
+    local textPanel = Panel("All text", "text", OnText, "text", "Text of the whole tracker", function()
         textHeading = stack:Heading("Text of the whole tracker", OnText)
         Own(Media("Font", "adventureTrackerFont", function() return Store.Get("trackerFont") end,
             function(v) Option("trackerFont", v) end, OnText), "tracker", "adventureTrackerFont")
@@ -1338,7 +1343,7 @@ local function Build(w)
     end
 
     local function PaintHeader()
-        local kind, name, words = sel.kind, "Nothing selected", "Click any part of the tracker, or start here."
+        local kind, name, words = sel.kind, "Nothing selected", "Click any part of the tracker. Its common controls appear in the bar above, and details appear here."
         if kind == "tracker" then name, words = SURFACES[target], "Scale, visibility and shared text"
         elseif kind == "background" then name, words = "Background", Floating() and "The frame behind the tracker" or "The frame behind the data bar tracker"
         elseif kind == "slot" then name, words = pending and "Empty row" or "Empty tracker", "Drag elements into it, or click one in the library."

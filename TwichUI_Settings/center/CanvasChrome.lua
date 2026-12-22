@@ -78,49 +78,83 @@ end
 ---------------------------------------------------------------------------
 -- Utility icon registry and the toolbar button
 ---------------------------------------------------------------------------
--- id -> label (tooltip and accessible name), text (shown while there is no artwork), glyph (an approved
--- editor glyph). Custom utility artwork is added here and nowhere else.
+-- id -> label (tooltip and accessible name), art (a utility glyph, D.Utility), text (when there is no art),
+-- danger (drawn in the theme's error colour). Canvas has no artwork list of its own beyond these names.
 V.ICONS = {
-    preview = { label = "Preview", text = "Preview" },
-    edit = { label = "Back to editing", text = "Edit" },
-    undo = { label = "Undo", text = "Undo" },
-    redo = { label = "Redo", text = "Redo" },
-    zoomOut = { label = "Zoom out", text = "-" },
-    zoomIn = { label = "Zoom in", text = "+" },
-    fit = { label = "Fit to canvas", text = "Fit" },
-    actual = { label = "Actual size", text = "100%" },
-    reset = { label = "Reset", text = "Reset", glyph = "restore" },   -- temporary: the editor restore glyph
-    remove = { label = "Remove", text = "Remove" },
+    preview = { label = "Preview", art = "preview" },
+    edit = { label = "Back to editing", art = "preview" },
+    undo = { label = "Undo", art = "undo" },
+    redo = { label = "Redo", art = "redo" },
+    zoomOut = { label = "Zoom out", art = "zoom_out" },
+    zoomIn = { label = "Zoom in", art = "zoom_in" },
+    fit = { label = "Fit to canvas", art = "fit" },
+    actual = { label = "Actual size", art = "actual_size" },
+    reset = { label = "Reset", art = "reset" },
+    remove = { label = "Remove", art = "remove", danger = true },
+    removeRow = { label = "Remove row", art = "remove_row", danger = true },
+    rowUp = { label = "Move row up", art = "move_up" },
+    rowDown = { label = "Move row down", art = "move_down" },
+    alignLeft = { label = "Align left", art = "align_left" },
+    alignCenter = { label = "Align center", art = "align_center" },
+    alignRight = { label = "Align right", art = "align_right" },
+    more = { label = "Row actions", art = "more" },
     earlier = { label = "Move earlier", text = "‹ Earlier" },
     later = { label = "Move later", text = "Later ›" },
 }
 V.BUTTON_HEIGHT = 30
+local GLYPH = 20
 
--- A button wide enough for what it says. options: text, label, body, variant, minWidth, chevron (opens a panel)
+-- The glyph on a shared button: brass, or tinted when the action destroys something. Availability is
+-- shown by fading it; hover, pressed and selected are the button's own.
+local function Glyph(ctx, b)
+    local art = b:CreateTexture(nil, "OVERLAY")
+    art:SetSize(GLYPH, GLYPH)
+    local name, danger
+    local function Paint()
+        if not name then art:Hide(); return end
+        local ppu = D.PixelsPerUnit and D.PixelsPerUnit(b) or 1
+        art:SetTexture(D.Utility(name, danger and "neutral" or "brass", GLYPH * ppu))
+        if danger then art:SetVertexColor(ctx:Color("error")) else art:SetVertexColor(1, 1, 1) end
+        art:SetAlpha(b:IsEnabled() and 1 or .35)
+        art:Show()
+    end
+    ctx:Bind(b, Paint)
+    b:HookScript("OnEnable", Paint); b:HookScript("OnDisable", Paint); b:HookScript("OnShow", Paint)
+    return art, function(nextName, nextDanger) name, danger = nextName, nextDanger == true; Paint() end
+end
+
+-- A button with a glyph, words, or both, always wide enough. options: text, art, label, body, variant,
+-- minWidth, chevron (opens a panel)
 function V.ToolButton(ctx, parent, id, click, options)
     options = options or {}
     local entry = V.ICONS[id] or {}
     local height = V.BUTTON_HEIGHT
-    local glyph = not options.text and entry.glyph and C.EditorGlyphSpec and C.EditorGlyphSpec(entry.glyph, 16)
-    local b = C.Button(ctx, parent, glyph and "" or options.text or entry.text or id, height, options.variant or "secondary", click, height)
-    if glyph then
-        local art = C.EditorGlyph(ctx, b, entry.glyph, 16, "bodyText")
-        art:SetPoint("CENTER")
-        b.minimum = height
-    else b.minimum = options.minWidth or height end
-    -- Text is measured when the button is shown and when its words change, so it is never cut off.
-    local extra = 0
+    local name = options.art or entry.art
+    local words = options.text or not name and (entry.text or id) or nil
+    local b = C.Button(ctx, parent, words or "", height, options.variant or "secondary", click, height)
+    local left, right = 10, 10
+    local art, setArt
+    if name then
+        art, setArt = Glyph(ctx, b)
+        setArt(name, entry.danger)
+        if words then art:SetPoint("LEFT", 8, 0); left = 32 else art:SetPoint("CENTER") end
+    end
     if options.chevron then
         local chevron = C.Art(ctx, b, "Controls/dropdown_chevron", "OVERLAY")
         chevron:SetSize(12, 9); chevron:SetPoint("RIGHT", -8, 0)
-        b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 10, 0); b.text:SetPoint("RIGHT", -22, 0)
-        extra = 14
+        right = 22
     end
+    if words then
+        b.text:ClearAllPoints(); b.text:SetPoint("LEFT", left, 0); b.text:SetPoint("RIGHT", -right, 0)
+    end
+    b.minimum = options.minWidth or height
+    -- Words are measured when the button is shown and when they change, so they are never cut off.
     function b:Fit()
-        local width = glyph and height or math.max(self.minimum, C.TextWidth(self.text) + 26 + extra)
+        local width = words and math.max(self.minimum, C.TextWidth(self.text) + left + right + 6) or self.minimum
         self:SetWidth(width)
         return width
     end
+    function b:SetArtName(nextName) if setArt then setArt(nextName, entry.danger) end end
     b:Fit()
     local label, body = options.label or entry.label, options.body
     if label then C.Tooltip(ctx, b, { title = label, text = body, width = 220 }) end

@@ -460,7 +460,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
         if node.handle then
             hit = C.DragHandle(ctx, over, 26)
             hit.label = C.Text(ctx, hit, "supporting", "", "accentText"); hit.label:SetPoint("RIGHT", hit, "LEFT", -3, 0)
-            hit.tools = C.IconButton(ctx, over, 22, "overflow", "Row actions", function()
+            hit.tools = V.ToolButton(ctx, over, "more", function()
                 local current = stage.byKey[node.key]
                 if current then spec.select(current); stage:OpenMenu(stage.byKey[node.key]) end
             end)
@@ -503,10 +503,11 @@ function V.Stage(w, parent, x, y, width, height, spec)
             Raise(hit, 14)
             local ph = math.max(20, math.min(nh, 60))
             local px, py = math.max(22, nx - 34), ny + (nh - ph) / 2
-            local shown = py + ph > 0 and py < stage.height
+            -- zoomed past the left edge, the handle would sit on the content: the row's menu still works there
+            local shown = py + ph > 0 and py < stage.height and nx - 30 >= 2
             hit.label:SetText(node.handle)
             Put(hit, px, py, 26, ph); hit:SetShown(shown)
-            Put(hit.tools, math.min(stage.width - 28, nx + nw + 12), ny + nh / 2 - 11)
+            Put(hit.tools, math.min(stage.width - 34, nx + nw + 10), ny + nh / 2 - 15)
             -- only the row being worked on shows its action button
             hit.tools:SetShown(shown and selected == node.key)
             return
