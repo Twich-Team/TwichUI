@@ -625,6 +625,18 @@ function E.ammo(parent,width,w)
     return height
 end
 
+-- A familiar game icon for each stat, so a ranking reads at a glance.
+local STAT_ICONS={STR="Spell_Nature_Strength",AGI="Spell_Nature_Invisibilty",STA="Spell_Holy_WordFortitude",
+    INT="Spell_Holy_MagicalSentry",SPI="Spell_Holy_DivineSpirit",AP="Ability_Warrior_BattleShout",RAP="Ability_Marksmanship",
+    FERALAP="Ability_Druid_CatForm",HIT="Ability_Hunter_SniperShot",CRIT="Ability_CriticalStrike",HASTE="Spell_Nature_Bloodlust",
+    EXPERTISE="Ability_MeleeDamage",ARMORPEN="Ability_Warrior_Riposte",SP="Spell_Fire_FlameBolt",HEAL="Spell_Holy_Heal",
+    SPELLHIT="Spell_Arcane_StarFire",SPELLCRIT="Spell_Fire_SealOfFire",SPELLPEN="Spell_Shadow_SiphonMana",
+    MP5="Spell_Frost_ManaRecharge",MANA="INV_Potion_76",ARMOR="INV_Shield_04",DEFENSE="Ability_Warrior_DefensiveStance",
+    DODGE="Ability_Rogue_Feint",PARRY="Ability_Parry",BLOCK="Ability_Defend",BLOCKVALUE="INV_Shield_06",
+    HEALTH="INV_Potion_54",HP5="Spell_Nature_Rejuvenation",MAINHAND_DPS="INV_Sword_04",
+    OFFHAND_DPS="INV_Weapon_ShortBlade_05",RANGED_DPS="INV_Weapon_Bow_02"}
+local function StatIcon(id) return [[Interface\Icons\]]..(STAT_ICONS[id] or "INV_Misc_QuestionMark") end
+
 function E.stats(parent,width,w)
     local D,P,W,GE=R.GearData,R.GearPrefs,R.GearWeights,R.GearEval
     local trees,class,auto=D.Trees()
@@ -634,24 +646,29 @@ function E.stats(parent,width,w)
     local choices,stats={},{}
     for _,v in ipairs(trees) do choices[#choices+1]={v.skillLine,v.name} end
     for _,group in ipairs(W.EDITOR) do for _,id in ipairs(group[2]) do stats[#stats+1]=id end end
-    local list, signature
-    local mode=Choice(parent,w,0,43,width,{{false,"Numeric weights"},{true,"Stat ranking"}},P.UsesPriority(class,selected),function(value)
+    local list, signature, showOther
+    local function Label(id) return (GE.Label(id):gsub("^%l",string.upper)) end
+    local function Named(id) return "|T"..StatIcon(id)..":18:18:0:0:64:64:5:59:5:59|t  "..Label(id) end
+    local mode=U.Place(C.Segmented(w.ctx,parent,math.min(width,420),{{value=true,label="Rank my stats"},
+        {value=false,label="Exact weights (advanced)"}},P.UsesPriority(class,selected),function(value)
         if not S.reviewPrivacy then P.SetUsesPriority(class,selected,value);S.Refresh() end
-    end)
-    Choice(parent,w,0,0,width,choices,selected,function(value)
+    end),parent,0,43,math.min(width,420))
+    local talents={}
+    for _,option in ipairs(choices) do talents[#talents+1]={value=option[1],label=option[2]} end
+    U.Place(C.Segmented(w.ctx,parent,math.min(width,420),talents,selected,function(value)
         selected=value
         for _,v in ipairs(trees) do if v.skillLine==value then tree=v;break end end
         if list then list:EndDrag(false) end
         signature=nil;S.Refresh()
-    end)
+    end),parent,0,0,math.min(width,420))
     local explanation=U.Text(parent,"","body",0,84,width);explanation:SetMaxLines(3)
-    U.Button(parent,"Rank from class weights",0,142,180,function()
+    local preset=U.Button(parent,"Use class preset",0,142,180,function()
         if not S.reviewPrivacy then
             local who=D.Character()
             P.SetPriority(class,selected,W.PriorityFromWeights(D.BaseWeights(class,tree.def),who and who.ratingScale));S.Refresh()
         end
     end)
-    U.Button(parent,"Clear ranking",188,142,132,function()
+    local clear=U.Button(parent,"Clear ranking",188,142,132,function()
         local key,gen=selected,Generation()
         R.Interact.Confirm("TWICHUI_CENTER_CLEAR_STAT_RANKING","Clear this talent tree's ranking?",function()
             if not S.reviewPrivacy and gen==Generation() then P.SetPriority(class,key,nil);S.Refresh() end
@@ -670,18 +687,18 @@ function E.stats(parent,width,w)
         table.insert(order,math.min(position or #order+1,#order+1),id);P.SetPriority(class,selected,order);S.Refresh()
     end
     available=U.Place(C.Dropdown(w.ctx,parent,width-158,function()
-        local out={{value="",label="Search available rankable stats"}}
+        local out={{value="",label="Choose a stat to add"}}
         local ranked={}
         for _,id in ipairs(Priority()) do ranked[id]=true end
         for _,id in ipairs(stats) do
-            if W.ITEM_POINT[id] and not ranked[id] then out[#out+1]={value=id,label=GE.Label(id)} end
+            if W.ITEM_POINT[id] and not ranked[id] then out[#out+1]={value=id,label=Label(id),icon=StatIcon(id)} end
         end
         return out
     end,"",function(value) available.stat=value end,{searchable=true}),parent,0,182)
     local handle=U.Place(C.DragHandle(w.ctx,parent,34),parent,width-154,182,34,32)
     C.Tooltip(w.ctx,handle,{title="Drag chosen stat into ranking",width=220})
-    U.Button(parent,"Add to rank",width-110,182,110,function() Add(available.stat);available.stat=nil;available:SetValue("") end,"primary")
-    U.Section(parent,"Ranked stats",0,230,width)
+    local addButton=U.Button(parent,"Add to rank",width-110,182,110,function() Add(available.stat);available.stat=nil;available:SetValue("") end,"primary")
+    local ranking=U.Section(parent,"Your ranking, most wanted first",0,230,width)
     local empty=U.Text(parent,"Add a ranked stat to get started.","supporting",0,260,width)
     local generation, renderedTree, reviewSample
     local panel=U.Place(CreateFrame("Frame",nil,parent),parent,0,257,width,1)
@@ -695,7 +712,10 @@ function E.stats(parent,width,w)
     end,{
         editorWidth=150,
         createEditor=function(cell)
-            cell.value=U.Text(cell,"","supporting",0,8,70)
+            cell.value=U.Text(cell,"","supporting",0,4,70)
+            -- how much this stat counts beside the first one
+            cell.bar=cell:CreateTexture(nil,"ARTWORK");cell.bar:SetHeight(4);cell.bar:SetPoint("BOTTOMLEFT",cell,"BOTTOMLEFT",0,7)
+            cell.bar:SetColorTexture(w.ctx:Color("accentText"))
             cell.remove=U.Button(cell,"Unrank",74,3,74,function()
                 if reviewSample or S.reviewPrivacy or not cell.item then return end
                 local order=Priority()
@@ -706,6 +726,7 @@ function E.stats(parent,width,w)
         bindEditor=function(cell,item)
             cell.item=item
             cell.value:SetText(item.weight)
+            cell.bar:SetWidth(math.max(3,60*item.share))
             cell.remove:SetEnabled(not reviewSample)
         end,
     })
@@ -762,12 +783,12 @@ function E.stats(parent,width,w)
     end)
     handle:HookScript("OnHide",Clear)
     local weights=U.Place(CreateFrame("Frame",nil,parent),parent,0,310,width,1)
-    U.Section(weights,"Numeric weights",0,0,width)
+    local heading=U.Section(weights,"Exact weights",0,0,width)
     local page=1
     local rows={}
-    local count=U.Text(weights,"","supporting",0,29,width-172)
-    local prev=U.Button(weights,"Previous",width-168,24,80,function() page=page-1;S.Refresh() end)
-    local more=U.Button(weights,"Next",width-80,24,80,function() page=page+1;S.Refresh() end)
+    local count=U.Text(weights,"","supporting",0,29,width-214)
+    local prev=U.Button(weights,"Previous",width-204,24,98,function() page=page-1;S.Refresh() end)
+    local more=U.Button(weights,"Next",width-98,24,98,function() page=page+1;S.Refresh() end)
     local message=U.Text(weights,"Enter saves a value from 0 to 1000.","supporting",0,323,width)
     for i=1,7 do
         local id
@@ -788,41 +809,53 @@ function E.stats(parent,width,w)
         rows[i]=function(stat,base)
             id=stat;row:SetShown(stat~=nil)
             if stat then
-                label:SetText(GE.Label(stat)..(W.RATINGS[stat] and (W.PER_SKILL_POINT[stat] and " / skill" or " / %") or ""))
+                label:SetText(Named(stat)..(W.RATINGS[stat] and (W.PER_SKILL_POINT[stat] and " / skill" or " / %") or ""))
                 if not input:HasFocus() then input:SetText(tostring(base[stat] or 0)) end
             end
         end
     end
-    U.Button(weights,"Reset all numeric weights",0,349,width,function()
+    U.Button(weights,"Reset all exact weights",0,349,width,function()
         local key,gen=selected,Generation()
         R.Interact.Confirm("TWICHUI_CENTER_RESET_STAT_WEIGHTS","Restore all numeric weights for this talent tree?",function()
             if not S.reviewPrivacy and gen==Generation() then P.ResetWeights(class,key);S.Refresh() end
         end,{accept="Reset"})
     end)
+    local other=U.Button(parent,"Other weights",0,0,280,function() showOther=not showOther;S.Refresh() end)
     U.OnRefresh(parent,function()
         if generation~=Generation() or renderedTree~=selected then page=1;reviewSample=nil;signature=nil;generation=Generation();renderedTree=selected end
         local priority=reviewSample or Priority()
         local rankMode=P.UsesPriority(class,selected)
         mode:SetValue(rankMode)
-        explanation:SetText(rankMode and "Rank stats in guide order. Each rank is worth 80% of the previous rank; unranked eligible stats count zero." or "Assign a value per stat point. For example, 2 points at weight 1.5 contribute 3 upgrade points.")
+        explanation:SetText(rankMode and "Put the stats you want in order. Each one counts for 80% of the one above it, and stats left out count for nothing."
+            or "Give each stat a value per point. For example, 2 points at weight 1.5 add 3 to an item's score.")
+        for _,piece in ipairs({preset,clear,available,handle,addButton,ranking,list}) do piece:SetShown(rankMode or reviewSample~=nil) end
         local key=selected..":"..tostring(reviewSample)..":"..table.concat(priority,",")
         local base=D.BaseWeights(class,tree.def)
-        local derived=W.FromPriority(priority,base)
         if signature~=key then
             signature=key;local entries={}
-            for i,id in ipairs(priority) do entries[i]={id=id,label=i..". "..GE.Label(id),weight=("%.2f"):format(derived[id] or 0)} end
+            for i,id in ipairs(priority) do local share=W.PRIORITY_STEP^(i-1)
+                entries[i]={id=id,label=i..".  "..Named(id),share=share,weight=("%d%%"):format(math.floor(share*100+.5))} end
             list:SetEntries(entries)
         end
-        empty:SetShown(#priority==0)
-        local top=257+math.max(39,list:GetHeight())+24
+        empty:SetShown(rankMode and #priority==0)
+        local top=rankMode and 257+math.max(39,list:GetHeight())+24 or 150
+        -- health, armor, weapon damage and the like can't be ranked: their values stay out of the way until asked for
+        other:SetShown(rankMode)
+        if rankMode then
+            other:SetText(showOther and "Hide other weights" or "Armor, health and weapon damage...")
+            U.Place(other,parent,0,top,280,32);top=top+42
+        end
+        local open=not rankMode or showOther==true
+        weights:SetShown(open)
+        heading:SetText(rankMode and "Stats that can't be ranked" or "Exact weights")
         U.Place(weights,parent,0,top,width,389)
         local shown={}
         for _,id in ipairs(stats) do if not rankMode or not W.ITEM_POINT[id] then shown[#shown+1]=id end end
         page=math.max(1,math.min(page,math.max(1,math.ceil(#shown/7))))
-        count:SetText(rankMode and "Weights for unrankable stats" or ("Page %d of %d"):format(page,math.max(1,math.ceil(#shown/7))))
+        count:SetText(("Page %d of %d"):format(page,math.max(1,math.ceil(#shown/7))))
         prev:SetEnabled(page>1);more:SetEnabled(page*7<#shown)
         for i,paint in ipairs(rows) do paint(shown[(page-1)*7+i],base) end
-        parent:SetHeight(top+389)
+        parent:SetHeight(open and top+389 or top+8)
     end)
     w.review.drag=function()
         if S.reviewPrivacy or #list:GetEntries()<2 then reviewSample={"STR","AGI","STA"};signature=nil;S.Refresh() end
