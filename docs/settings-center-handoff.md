@@ -1,6 +1,10 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: architecture and UX correction pass (candidate `c3ee82f0f4da`)
+## Current checkpoint: TwichUI Canvas (candidate `a8bc5451a7cf`)
+
+**Not approved, not yet seen in the client.** Canvas (`center/Canvas*.lua`, `TrackerEditor.lua`) replaces the form-style tracker editor. Restock pages are now built after the Settings window is shown (inferred cause of the blank captures; opening by hand worked). Capture: sync, deploy, `/reload`, outside combat `/tuilab migration capture qolsettings`, wait for the end, `/reload`, `python3 tools/package_design_review.py --originals`.
+
+## Previous checkpoint: architecture and UX correction pass (candidate `c3ee82f0f4da`)
 
 Owner-directed, **not approved and not yet checked in the client**; changed Lua was syntax-checked only. The `qolsettings` capture of `2f4c76aa87a6` showed five blank Vendor Restocking pages with passing cases.
 
