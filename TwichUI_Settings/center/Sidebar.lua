@@ -72,12 +72,13 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     end
     function b:SetExpanded(on) if chevron then chevron:SetRotation(on and 0 or math.pi / 2) end end
 
-    local mark = S.ReleaseMark(ctx, b, 14)
-    mark:SetPoint("RIGHT", category and -18 or -3, 0)
+    -- A category's mark sits on the corner of its art, so long names keep the whole row; a page's sits at the end.
+    local mark = S.ReleaseMark(ctx, b, category and 12 or 14)
+    if category then mark:SetPoint("TOPLEFT", 21, -2) else mark:SetPoint("RIGHT", -3, 0) end
     function b:SetBadge(badge, summary)
         mark:Set(badge, summary)
         -- the label gives up room only while there is something to mark
-        text:SetPoint("RIGHT", badge and edge - 16 or edge, 0)
+        text:SetPoint("RIGHT", badge and not category and edge - 16 or edge, 0)
     end
     function b:SetSelected(on)
         selected = on == true

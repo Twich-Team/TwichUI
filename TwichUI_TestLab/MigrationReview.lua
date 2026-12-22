@@ -515,6 +515,39 @@ local function AwaitReadiness(t,review,visible,key)
     t:Fact(key..".feature.wait.ms",("%.0f"):format((TL.Runner.Now()-start)*1000))
 end
 
+local function Short(fn,...)
+    local ok,a,b,c,d=pcall(fn,...)
+    if not ok or a==nil then return "none" end
+    if type(a)=="number" then
+        return b and ("%.0f/%.0f/%.0f/%.0f"):format(a,b,c or 0,d or 0) or ("%.2f"):format(a)
+    end
+    return tostring(a)
+end
+
+-- A page that drew nothing: what each frame under it reports, parents first, so the next capture says where it broke.
+local function RecordBlankPage(t,key,root)
+    local queue,i={{root,"page"}},1
+    while queue[i] and i<=60 do
+        local node,path=queue[i][1],queue[i][2];i=i+1
+        local points={}
+        for n=1,math.min(node:GetNumPoints(),4) do
+            local point,to,relative,x,y=node:GetPoint(n)
+            points[#points+1]=("%s>%s.%s(%.0f;%.0f)"):format(point,to==nil and "screen" or to==node:GetParent() and "parent" or "other",
+                tostring(relative),x or 0,y or 0)
+        end
+        t:Fact(key..".blank."..path,table.concat({
+            node:GetObjectType(),"shown="..tostring(node:IsShown()),"visible="..tostring(node:IsVisible()),
+            "rect="..Short(node.GetRect,node),"size="..Short(node.GetSize,node),
+            "alpha="..Short(node.GetEffectiveAlpha,node),"scale="..Short(node.GetEffectiveScale,node),
+            "level="..Short(node.GetFrameLevel,node),
+            "scroll="..(node:GetObjectType()=="ScrollFrame" and Short(node.GetVerticalScroll,node) or "-"),
+            "points="..table.concat(points,"+")},"|"))
+        for n,child in ipairs({node:GetChildren()}) do
+            if child:IsShown() and #queue<60 then queue[#queue+1]={child,path.."."..n} end
+        end
+    end
+end
+
 local function RunPose(t,pose)
     local name=pose.category.."-"..pose.id
     if (selection=="settingsexperience" or IsCleanReview(selection)) then
@@ -587,6 +620,7 @@ local function RunPose(t,pose)
                     end
                 end
                 t:Fact(key..".page.placed.text",placed)
+                if placed<5 and not (absent and pose.page=="restedxp") then RecordBlankPage(t,key,page) end
                 if absent and pose.page=="restedxp" then
                     t:Fact(key..".page.state","provider not installed; its notice is on screen")
                 else t:Check(placed>=5,"settings page content is on screen, not only its title and tabs") end

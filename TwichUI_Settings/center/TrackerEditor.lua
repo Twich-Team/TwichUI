@@ -965,7 +965,7 @@ local function Build(w)
         else Select({ kind = "tracker" }) end
     end, "secondary", 26)
     C.Tooltip(w.ctx, parentButton, { title = "Select what contains this", width = 200 })
-    local detail = U.Text(inspector, "", "supporting", 12, 58, right - 24); detail:SetMaxLines(2)
+    local detail = U.Text(inspector, "", "supporting", 12, 58, right - 24); detail:SetMaxLines(5)
     stack = V.Stack(w, inspector, 10, 100, inner, bodyHeight - 110)
 
     local fields, rowTarget = {}, {}  -- registered setting id -> its control; registered setting or section id -> selection that shows its control

@@ -549,6 +549,8 @@ function C.Stepper(ctx, parent, width, lo, hi, step, value, changed)
     plus = C.Button(ctx, f, "+", 32, "secondary", function() Set(now + step, true) end); plus:SetPoint("RIGHT")
     field = NumberField(ctx, f, math.max(36, width - 64), lo, hi, now, function(n) return Set(n, true) end, nil, function() return now end)
     field:SetPoint("LEFT", 32, 0); field:SetPoint("RIGHT", -32, 0)
+    -- A narrow stepper has no room for the usual text margins: the number would scroll out of sight.
+    if width - 64 < 56 then field:SetTextInsets(3, 3, 0, 0) end
     function f:SetValue(n, notify) return Set(n, notify) end
     function f:GetValue() return now end
     function f:ReviewDetails() return { value=now, minimum=lo, maximum=hi, canDecrease=minus:IsEnabled(), canIncrease=plus:IsEnabled() } end
