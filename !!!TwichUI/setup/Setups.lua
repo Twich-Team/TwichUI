@@ -181,6 +181,7 @@ end
 function ST:FindSettings()
     db.scanNext = true
     ReloadUI()
+    R.Print("if your interface did not reload, type /reload to finish.")
 end
 
 -- Grouped for the window: { owner, title, tables = { {name, bytes, selected, huge} }, bytes, selectedCount }
@@ -727,6 +728,7 @@ function ST:Queue(mode, names, sourceKey)
         TwichUIBackupDB[me].owners = owners
     end
     ReloadUI()
+    R.Print("if your interface did not reload, type /reload to finish.")
 end
 
 function ST:HasBackup()

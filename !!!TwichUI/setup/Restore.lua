@@ -303,6 +303,7 @@ function RS:Create(name)
     ST.db.restoreNext = (name and name ~= "") and name or DefaultName()
     ST.db.scanNext = true
     ReloadUI()
+    R.Print("if your interface did not reload, type /reload to finish.")
     return "reloading"
 end
 

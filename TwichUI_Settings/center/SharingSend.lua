@@ -292,10 +292,10 @@ function S.SharingSend(ctx, view, width, api)
     end)
     U.Place(input, list, width - 432 - 244, 10)
     local age = Words(list, "", "muted", 14, 44, width - 660)
-    local scan = U.Button(list, "Scan my addons", width - 432 - 214, 40, 200, function()
+    -- one direct click: the label says it reloads, and nothing is sent or changed by scanning
+    local scan = U.Button(list, "Scan and reload", width - 432 - 214, 40, 200, function()
         if S.reviewPrivacy or InCombatLockdown() then return end
-        U.Confirm(S.Workspace(), "Scan your installed addons for their settings? Your interface reloads once and you return here. Nothing is sent by scanning.",
-            function() ST:FindSettings() end, { title = "Scan addons", accept = "Scan and reload" })
+        ST:FindSettings()
     end, "secondary", 28)
     local ROWS, rows = 9, {}
     for i = 1, ROWS do
@@ -384,10 +384,10 @@ function S.SharingSend(ctx, view, width, api)
         none:SetText(#entries == 0 and (saved and "This saved setup has no other addon settings."
             or "Scan once to find which addons have settings you can share.") or "No addon matches your search.")
         scan:SetShown(whole)
-        scan:SetLabel(ST.capture and "Scan again" or "Scan my addons")
+        scan:SetLabel(ST.capture and "Scan again and reload" or "Scan and reload")
         age:SetText(saved and "" or ST.capture and "Current: read this session"
             or mine and next(mine.tables or {}) and ("From your save of " .. When(mine.created) .. " · scan for current settings")
-            or "Not scanned yet")
+            or "Not scanned yet. Scanning reloads once and brings you back.")
     end
 
     -----------------------------------------------------------------------

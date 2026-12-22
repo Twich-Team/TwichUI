@@ -37,6 +37,7 @@ function S.BackupsView(ctx, parent, width, leave)
     U.Place(list, view, 0, 70, width, 590)
     local name = C.Input(ctx, list, 320, "", function() end)
     U.Place(name, list, 0, 2)
+    local create
     local function Create()
         local function Run()
             local status, why = RS:Create(name:GetText())
@@ -46,23 +47,28 @@ function S.BackupsView(ctx, parent, width, leave)
         end
         if S.reviewPrivacy or Combat() then return end
         if not RS.NeedsReload() then Run() return end
-        U.Confirm(S.Workspace(), "Save a backup of TwichUI's settings and your chosen addons? Your interface reloads once to read the addons' settings. Nothing is changed or sent.",
-            Run, { title = "Create backup", accept = "Back up and reload" })
+        U.Arm(create, "create", "Create backup", "Back up and reload", function()
+            notice = "Click again. Your interface reloads once to read your addons' settings. Nothing is changed or sent."
+            Paint()
+        end, Run)
     end
-    local create = U.Button(list, "Create backup", 332, 0, 160, Create, "primary", 32)
+    create = U.Button(list, "Create backup", 332, 0, 160, Create, "primary", 32)
     local import = U.Button(list, "Import…", 504, 0, 120, function() mode = "import"; notice = nil; Paint() end, "secondary", 32)
-    local undo = U.Button(list, "Undo last change", width - 200, 0, 200, function()
+    local undo
+    undo = U.Button(list, "Undo last change", width - 200, 0, 200, function()
         if S.reviewPrivacy or Combat() then return end
-        U.Confirm(S.Workspace(), "Put back what you had before the last restore or apply? What you have now for those parts is replaced. Your interface reloads.",
-            function()
-                local ok, why = RS:UndoLast()
-                if not ok then notice = Clean(why, 200); Paint() end
-            end, { title = "Undo", accept = "Undo and reload" })
+        U.Arm(undo, "undo", "Undo last change", "Undo and reload", function()
+            notice = "Click again to put back what you had before the last restore or apply. Your interface reloads."
+            Paint()
+        end, function()
+            local ok, why = RS:UndoLast()
+            if not ok then notice = Clean(why, 200); Paint() end
+        end)
     end, "secondary", 32)
     local ROWS, rows = 9, {}
-    local function Restore(point)
+    local function Restore(point, button)
         if S.reviewPrivacy or Combat() then return end
-        local text = ("Go back to \"%s\"? What you have now is saved first, so you can undo. Your interface reloads."):format(Clean(point.name, 60))
+        local text = ("Click again to go back to \"%s\". What you have now is saved first. Your interface reloads."):format(Clean(point.name, 60))
         for table in pairs(point.tables or {}) do
             if R.Ellesmere.IsTable(table) then text = text .. " It replaces all of your EllesmereUI profiles and settings."; break end
         end
@@ -71,11 +77,11 @@ function S.BackupsView(ctx, parent, width, leave)
             text = text .. (blocked and (" TwichUI's settings in it won't be restored: " .. blocked)
                 or " TwichUI's own settings are replaced too, including your profiles, what acts for you and whom you accept setups from.")
         end
-        U.Confirm(S.Workspace(), Clean(text, 600), function()
+        U.Arm(button, point.id, "Restore…", "Restore now", function() notice = Clean(text, 600); Paint() end, function()
             if not RS.Get(point.id) then notice = "That backup is no longer there, so nothing was restored." Paint() return end
             local ok, why = RS:Restore(point.id)
             if not ok then notice = Clean(why or "That couldn't be restored. Nothing was restored.", 200); Paint() end
-        end, { title = "Restore backup", accept = "Restore and reload" })
+        end)
     end
     for i = 1, ROWS do
         local row = U.Panel(list, 0, 44 + (i - 1) * 56, width, 52)
@@ -87,7 +93,8 @@ function S.BackupsView(ctx, parent, width, leave)
             U.Confirm(S.Workspace(), ("Delete backup \"%s\"? You won't be able to go back to it."):format(Clean(point.name, 60)),
                 function() RS:Delete(point.id); Paint() end, { title = "Delete backup", accept = "Delete" })
         end, "secondary", 32)
-        U.Button(row, "Restore…", width - 224, 10, 108, function() if row.point then Restore(row.point) end end, "secondary", 32)
+        local back
+        back = U.Button(row, "Restore…", width - 224, 10, 108, function() if row.point then Restore(row.point, back) end end, "secondary", 32)
         U.Button(row, "Export", width - 340, 10, 108, function()
             local point = row.point
             if S.reviewPrivacy or not point then return end

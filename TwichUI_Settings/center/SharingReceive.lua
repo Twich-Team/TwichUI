@@ -465,10 +465,11 @@ function S.SharingReceive(ctx, view, width, api)
             Repaint()
         end, { title = "Undo", accept = "Undo" })
     end, "secondary", 32)
-    local restore = U.Button(finish, "Restore my previous addon settings", 272, 360, 300, function()
+    local restore
+    restore = U.Button(finish, "Restore my previous addon settings", 272, 360, 300, function()
         if S.reviewPrivacy or Combat() or not ST:HasBackup() then return end
-        U.Confirm(S.Workspace(), "Put back the addon settings you had before? Your interface reloads.",
-            function() ST:Queue("undo", ST:BackupNames()) end, { title = "Restore", accept = "Restore and reload" })
+        U.Arm(restore, "restore", "Restore my previous addon settings", "Click again to restore and reload", nil,
+            function() ST:Queue("undo", ST:BackupNames()) end)
     end, "secondary", 32)
     local remove = U.Button(finish, "Remove from inbox", 584, 360, 200, function()
         local from = key and key:match("^recv:(.+)$")

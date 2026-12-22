@@ -103,6 +103,26 @@ function U.Confirm(workspace, text, action, options)
     end
     confirmation(workspace,text,action,options)
 end
+-- Anything that reloads the interface must run from a click on the page itself: the client refused ReloadUI after
+-- the confirmation dialog. So the first click arms the button and the second one acts. `key` says what is armed, so a
+-- reused row button can't carry one item's confirmation to another. `explain` shows what the second click does.
+function U.Arm(button, key, rest, armed, explain, run)
+    if button.armedKey == key then
+        button.armedKey = nil; button:SetLabel(rest)
+        run()
+        return
+    end
+    button.armedKey = key; button:SetLabel(armed)
+    if not button.armHooked then
+        button.armHooked = true
+        button:HookScript("OnHide", function(self) if self.armedKey then self.armedKey = nil; self:SetLabel(self.armRest) end end)
+    end
+    button.armRest = rest
+    if explain then explain() end
+    C_Timer.After(8, function()
+        if button.armedKey == key then button.armedKey = nil; button:SetLabel(rest) end
+    end)
+end
 function U.Go(page, row) return S.Open(page, row) end
 function U.Legacy(page, row) return R:OpenLegacySettings(page, row) end
 
