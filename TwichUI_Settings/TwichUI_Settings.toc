@@ -117,6 +117,7 @@ center\Home.lua
 center\Healer.lua
 center\Food.lua
 center\Canvas.lua
+center\CanvasChrome.lua
 center\CanvasPanels.lua
 center\TrackerEditor.lua
 center\Adventure.lua

@@ -226,9 +226,8 @@ end
 --       slot = text                      an empty place, drawn as an outlined zone
 --       drag = id                        what a drag of it carries (else a drag on it pans)
 --       resize = { value, min, max, step, label }
---       remove = true                    a remove button while selected
 --       level                            stacks it above other nodes (elements stay below 10; use 12)
---   select(node or nil), menu(node or nil) -> entries, remove(node)
+--   select(node or nil), menu(node or nil) -> entries
 --   resize(node, value, done)            each step while dragging the handle, then once with done = true
 --   add = { label, click(), enabled() -> bool, why }   the control under the content (optional)
 --   zoomed()                             after the zoom changes (optional)
@@ -266,10 +265,11 @@ function V.Stage(w, parent, x, y, width, height, spec)
     end
     local function Raise(f, level) f:SetFrameLevel(base + 60 + level) end
 
-    local ring, glow = V.Ring(ctx, over, 2), V.Ring(ctx, over, 1)
-    Raise(ring, 24); Raise(glow, 23); glow:SetAlpha(.6)
+    local ring, glow = V.SelectionOverlay(ctx, over, "selection"), V.SelectionOverlay(ctx, over, "hover")
+    Raise(ring, 24); Raise(glow, 23)
+    -- Where a drag will land is solid gold, so it is never mistaken for what is selected.
     local mark = CreateFrame("Frame", nil, over); Raise(mark, 40); mark:Hide()
-    C.Fill(ctx, mark, "focus", 1, "OVERLAY")
+    C.Fill(ctx, mark, "accentText", 1, "OVERLAY")
     local zone = CreateFrame("Frame", nil, over); Raise(zone, 22); zone:Hide()
     C.Fill(ctx, zone, "focus", .16, "ARTWORK")
     local badge = CreateFrame("Frame", nil, over); Raise(badge, 42); badge:SetSize(104, 24); badge:Hide()
@@ -381,9 +381,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
     local function Outline(target, node)
         if not node or not stage.editing then target:Hide(); return end
         local nx, ny, nw, nh = Rect(node)
-        local out = node.tab and 7 or 3
-        Put(target, nx - out, ny - out, nw + out * 2, nh + out * 2)
-        target:Show()
+        target:Cover(nx, ny, nw, nh)
     end
     local function PaintHint(text)
         if text then hint:SetText(text); return end
@@ -445,13 +443,6 @@ function V.Stage(w, parent, x, y, width, height, spec)
         end)
     end)
     grip:SetScript("OnMouseUp", function() EndResize(true) end)
-
-    local removeButton = C.CloseButton(ctx, over, function()
-        local node = selected and stage.byKey[selected]
-        if node and node.remove then spec.remove(node) end
-    end, 20)
-    Raise(removeButton, 33)
-    C.Tooltip(ctx, removeButton, { title = "Remove", width = 150 })
 
     local addButton
     if spec.add then
@@ -515,7 +506,9 @@ function V.Stage(w, parent, x, y, width, height, spec)
             local shown = py + ph > 0 and py < stage.height
             hit.label:SetText(node.handle)
             Put(hit, px, py, 26, ph); hit:SetShown(shown)
-            Put(hit.tools, math.min(stage.width - 28, nx + nw + 12), ny + nh / 2 - 11); hit.tools:SetShown(shown)
+            Put(hit.tools, math.min(stage.width - 28, nx + nw + 12), ny + nh / 2 - 11)
+            -- only the row being worked on shows its action button
+            hit.tools:SetShown(shown and selected == node.key)
             return
         end
         if node.tab then
@@ -583,13 +576,9 @@ function V.Stage(w, parent, x, y, width, height, spec)
         local nx, ny, nw, nh
         if node then nx, ny, nw, nh = Rect(node) end
         grip:SetShown(node ~= nil and node.resize ~= nil and not dragging)
-        if grip:IsShown() then Put(grip, nx + nw - 6, ny + nh - 6) end
+        -- centred on the outline's corner, so it covers as little of the element as it can
+        if grip:IsShown() then Put(grip, nx + nw + 3 - 9, ny + nh + 3 - 9) end
         if resizing then Put(badge, math.min(self.width - 110, nx and nx + nw + 14 or self.width / 2), ny and ny + nh + 6 or self.height / 2) end
-        removeButton:SetShown(node ~= nil and node.remove == true and not dragging and resizing == nil)
-        if removeButton:IsShown() then
-            if node.handle then Put(removeButton, math.min(self.width - 54, nx + nw + 38), ny + nh / 2 - 10)
-            else Put(removeButton, nx + nw - 8, ny - 14) end
-        end
         if addButton then
             local aw = math.max(120, addButton:PreferredWidth())
             addButton:SetWidth(aw)

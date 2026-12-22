@@ -660,14 +660,14 @@ local function Build(w)
         }
         for i, info in ipairs(rowsShown) do
             out[#out + 1] = { key = "row:" .. info.row, kind = "row", row = info.row, title = "Row " .. i, handle = tostring(i), tools = true,
-                x = 0, y = info.top - 1, w = fw, h = info.bottom - info.top + 2, remove = true,
+                x = 0, y = info.top - 1, w = fw, h = info.bottom - info.top + 2,
                 drag = #rowsShown > 1 and "row:" .. info.row or nil }
         end
         for _, info in ipairs(rowsShown) do
             for _, entry in ipairs(info.parts) do
                 local id, item = entry.id, entry.item
                 out[#out + 1] = { key = "element:" .. id, kind = "element", id = id, title = Name(id), x = entry.x, y = entry.top,
-                    w = entry.w, h = entry.h, drag = id, remove = true,
+                    w = entry.w, h = entry.h, drag = id,
                     resize = { value = item.size, min = 75, max = 140, step = 5, label = "Size %d%%" } }
                 -- Click a selected element again to reach the icon or the text inside it.
                 if sel.id == id and HasText(id) and entry.part.icon:IsShown() then
@@ -841,7 +841,6 @@ local function Build(w)
         nodes = Nodes,
         select = SelectNode,
         menu = Menu,
-        remove = function(node) if node.kind == "row" then DeleteRow(node.row) elseif node.id then Remove(node.id) end end,
         resize = function(node, value, done)
             if done then
                 draft = nil
