@@ -166,36 +166,108 @@ end)
 ---------------------------------------------------------------------------
 -- Cozy Sleeping Bag
 ---------------------------------------------------------------------------
-S.Register("cozyBag", function(w)
-    w.hasWorkspace = true
-    local width = H.ColumnWidth(w, 1)
-    local used = {}
-    local guide = H.Card(w, w, "Quest guide", width, used)
-    for _, id in ipairs({ "cozyBag:guide-window", "cozyBag:lock-the-guide", "cozyBag:reset-position", "cozyBag:this-character",
-        "cozyBagNotice", "cozyBag:unlock-card" }) do guide.Add(id) end
-    guide.column = 1
-    local guideRows = {}
-    for id in pairs(used) do guideRows[id] = true end
-    local pane
-    if R.CozyBagButton and R.CozyBagButton.Sample then
-        pane = S.CozyButtonCanvas(w, w.width, 420, w, function(row)
-            return row.kind ~= "status" and not guideRows[row.id]
-        end)
-        w.selectRow = function(id)
-            if pane.selectRow(id) then return true end
-            return w.focus[id] ~= nil
+-- The quest guide, the screen button and the once-only notice are three separate jobs, so three tabs. The guide
+-- shows where this character stands; the button gets a full Canvas of its own.
+local function CozyProgress(parent, width, w)
+    local MEDIA = R.PATH .. [[media\guides\]]
+    local C = R.DesignComponents
+    local card = U.Panel(parent, 0, 0, width, 92)
+    local art = card:CreateTexture(nil, "ARTWORK"); art:SetTexture(MEDIA .. "cozy-bag.tga")
+    U.Place(art, card, 14, 14, 64, 64)
+    local heading = U.Text(card, "", "title", 94, 14, width - 112)
+    local detail = U.Text(card, "", "supporting", 94, 46, width - 112)
+    local track = card:CreateTexture(nil, "ARTWORK"); U.Place(track, card, 94, 70, width - 112, 6)
+    local fill = card:CreateTexture(nil, "ARTWORK", nil, 1); U.Place(fill, card, 94, 70, 1, 6)
+    local rows = {}
+    local note = U.Text(parent, "", "supporting", 0, 102, width)
+    U.OnRefresh(parent, function()
+        local r, g, b = w.ctx:Color("accentText")
+        track:SetColorTexture(r, g, b, .18); fill:SetColorTexture(r, g, b, .9)
+        local progress = R.CozyBag and R.CozyBag.Progress and R.CozyBag.Progress()
+        local offer = R.CozyBagOffer
+        local owned = offer and offer.Acquired() == true or progress and progress.complete
+        local status = K.rowsById["cozyBag:this-character"]
+        heading:SetText(owned and "You have the Cozy Sleeping Bag" or "Cozy Sleeping Bag")
+        detail:SetText(status and tostring(status.value and status.value() or "") or "")
+        local ready = progress and progress.status == "ready"
+        local done, total = ready and progress.done or 0, ready and progress.total or 0
+        if owned then done = total end
+        track:SetShown(total > 0); fill:SetShown(total > 0 and done > 0)
+        if done > 0 then fill:SetWidth(math.max(1, (width - 112) * done / total)) end
+        note:SetText(ready and ("%d of %d steps done, from this character's quest history."):format(done, total)
+            or "Waiting for the game to report this character's quests.")
+        local steps = ready and progress.steps or {}
+        for i, entry in ipairs(steps) do
+            local row = rows[i]
+            if not row then
+                row = CreateFrame("Frame", nil, parent)
+                row.mark = row:CreateTexture(nil, "ARTWORK"); U.Place(row.mark, row, 4, 2, 18, 18)
+                row.title = U.Text(row, "", "body", 32, 3, width - 40)
+                rows[i] = row
+            end
+            U.Place(row, parent, 0, 126 + (i - 1) * 26, width, 24)
+            local state = (owned or entry.state == "done") and "done" or entry.state == "current" and "current" or nil
+            row.mark:SetShown(state ~= nil)
+            if state then row.mark:SetTexture(MEDIA .. "status-" .. state .. "-small.tga") end
+            row.title:SetText(entry.step.title .. (not owned and entry.state == "optional" and "  (optional)" or ""))
+            row.title:SetTextColor(w.ctx:Color(state == "current" and "accentText" or state == "done" and "supportText" or "bodyText"))
+            row:Show()
         end
-        for _, row in ipairs(R.SettingsKit.pages.cozyBag.rows) do
-            if not guideRows[row.id] then w.focus[row.id] = w.focus[row.id] or pane end
-        end
-        for key, fn in pairs(pane.review) do w.review = w.review or {}; w.review[key] = fn end
-    end
-    U.OnRefresh(w, function()
-        local y = H.Columns(w, { guide }, 0, 1) + 4
-        if pane then
-            pane:ClearAllPoints(); pane:SetPoint("TOPLEFT", w, "TOPLEFT", 0, -(y + 8))
-            y = y + 8 + pane:GetHeight()
-        end
-        w:SetHeight(y)
+        for i = #steps + 1, #rows do rows[i]:Hide() end
+        parent:SetHeight(126 + #steps * 26)
     end)
+    local height = 126 + 9 * 26
+    parent:SetHeight(height)
+    return height
+end
+
+local GUIDE_IDS = { "cozyBag:guide-window", "cozyBag:lock-the-guide", "cozyBag:reset-position" }
+local NOTICE_IDS = { "cozyBagNotice", "cozyBag:unlock-card" }
+
+S.Register("cozyBag", function(w)
+    local other = { ["cozyBag:this-character"] = true }
+    for _, id in ipairs(GUIDE_IDS) do other[id] = true end
+    for _, id in ipairs(NOTICE_IDS) do other[id] = true end
+    local buttonRows = {}
+    for _, row in ipairs(K.pages.cozyBag.rows) do
+        if row.kind ~= "status" and row.kind ~= "header" and not other[row.id] then buttonRows[#buttonRows + 1] = row.id end
+    end
+    local pane, queued, wanted
+    local function Apply() if pane and wanted and pane.selectRow(wanted) then wanted = nil end end
+    local function ButtonTab(parent, width)
+        parent:SetHeight(508)
+        local function Build()
+            if pane or not (R.CozyBagButton and R.CozyBagButton.Sample) then return end
+            pane = S.CozyButtonCanvas(parent, width, 420, w, function(row) return row.kind ~= "status" and not other[row.id] end)
+        end
+        parent:HookScript("OnShow", function()
+            if queued then return end
+            queued = true
+            C_Timer.After(0, function()
+                queued = nil
+                if not parent:IsVisible() then return end
+                Build(); Apply(); S.Refresh()
+            end)
+        end)
+        for _, id in ipairs(buttonRows) do w.focus[id] = w.focus[id] or parent end
+        w.review.selectPart = function()
+            w:SelectCombatTab("button"); Build()
+            return pane ~= nil and pane.review.selectPart()
+        end
+        return 508
+    end
+    U.CombatWorkspace(w, {
+        pages = { "cozyBag" }, defaultTab = "guide",
+        tabs = {
+            { key = "guide", label = "Quest guide", build = function(parent, width)
+                w.focus["cozyBag:this-character"] = parent
+                return CozyProgress(parent, width, w)
+            end, buildFirst = true, groups = { { title = "Guide window", rows = GUIDE_IDS } } },
+            { key = "button", label = "Screen button", ids = buttonRows, build = ButtonTab },
+            { key = "notice", label = "Notice", groups = { { title = "When the bag becomes available",
+                description = "A quiet card, once per character. Nothing opens or plays by itself.", rows = NOTICE_IDS } } },
+        },
+    })
+    w.OnPreviewSettingFocus = function(_, id) wanted = id; Apply() end
+    w.review.cozyTab = function(key) return w:SelectCombatTab(key) end
 end)
