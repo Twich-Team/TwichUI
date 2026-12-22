@@ -171,6 +171,18 @@ Utility glyphs come from the owner's Quiet Forged pack ([reference](reference-pa
 - Editing aids are siblings above the content, never anchors for it. Popups use `C.OpenFloating`, so the canvas does not clip them.
 - No timers. `OnUpdate` is set only during a pan, drag or resize and is cleared on release or hide.
 
+### Lightweight visual editor
+
+`S.VisualEditor(w, spec)` (`center/VisualEditor.lua`) puts a feature on the Canvas without an editor of its own. The
+page's registered rows are the controls, so saved values, limits and guards are unchanged. The adapter gives
+`render(box)` (the feature's own renderer, returning a size and clickable parts), `classify(row)` (which object a row
+styles; unclassified rows styling neither background nor border belong to the whole feature), and optionally
+`include`, `extra`, `library`, `objectName`, `shared`, `values`, `partMenu` and `onHide`. Undo and redo cover the
+rows. Adapters live in `center/VisualAdapters.lua`: Marker Bar, Camping Bar, Sleeping Bag Bar, Notification
+appearance, Food and Drink, Fishing HUD and Navigation appearance. Map Toolbar has only switches and stays a settings
+page. A feature renderer offers a `Sample(parent)` that builds a separate, unnamed, non-secure copy and never touches
+the live frame.
+
 ## Scrollbar variants
 
 `C.Scrollbar` and `C.Scroll(ctx, parent, variant)` are the only scrollbar. `standard` (7 wide) is for content and tables, `compact` (4 wide) for navigation, element palettes and inspectors. `bar:SetVariant` switches one built by a shared control. Both keep a 14-wide slider as the drag area, so gutters and layouts do not move, and hide when nothing scrolls. `C.ScrollRail(ctx, slider, variant)` gives an existing slider the same look. Do not tint or resize a scrollbar locally. Companion-window skins that go through `Look.ScrollBar` are not migrated.

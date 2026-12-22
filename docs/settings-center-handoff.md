@@ -208,3 +208,12 @@ Adventure Center now groups Overview, Group Finder, Recruitment and Tank Assist.
 For native review, close Settings and run `/tuilab migration capture adventuresettings` outside combat after `/reload`. Wait until Migration capture ended, `/reload` again, then run `python3 tools/package_design_review.py --originals` from the checkout. The selection includes corrected economy rules, isolated priority/condition drag and selector states, Workshop tooltip modes and diagnostics, Adventure pages and tracker drag/appearance, exact search and simulated compact views. The collector pairs only the newest run. Native screenshots and manual pointer/gameplay verification are pending until the owner runs the capture; physical 1080p and conditional providers are recorded separately.
 
 Candidate `27165cc29353` passed changed Lua 5.1 and Python syntax and diff checks. Bounded JunkSession and Loot Rules engine checks passed. Adventure declaration mapping covered 30 Adventure actions (including 11 Tank Assist), 19 Tracker appearance, 14 Chronicle, 38 Chronicle appearance, 63 Fishing, 20 Pins, 17 Pings, 36 Pins appearance, 19 Navigation and 30 Navigation appearance actions, with zero unmapped in those declarations. Native client rendering and functional interaction remain pending.
+
+## Canvas adoption checkpoint
+
+Marker Bar, Camping Bar, Sleeping Bag Bar, Notification appearance, Food and Drink, Fishing HUD (new route
+`fishingHud`) and Navigation appearance use `S.VisualEditor` (see shared-api.md). Only syntax and cloud load probes
+ran; none is verified in the client. The vendor restocking blank page (seen only when the capture opens it) has a
+repair in `center/CombatWorkspace.lua` that is not confirmed: the next capture's `.anchor.*`, `.valid.*` and
+`.page.repair` facts decide it.
+
