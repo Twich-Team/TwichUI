@@ -1,7 +1,7 @@
 -- Adapters that put a feature's own rendering on the lightweight Canvas (VisualEditor.lua). Loaded after the
 -- pages they replace, so each registration here is the one the Settings Center opens.
 local R = TwichUI
-local S = R.SettingsCenter
+local S, C = R.SettingsCenter, R.DesignComponents
 
 ---------------------------------------------------------------------------
 -- Marker bar: the bar as the game draws it, without the secure buttons. Nothing here can mark anything.
@@ -552,3 +552,48 @@ S.Register("navigationLook", function(w)
     w.review = w.review or {}
     w.review.combatTab = function(key) return w.review.selectPart(key == "trail" and "trail" or "frame") end
 end)
+
+---------------------------------------------------------------------------
+-- The vendor restocking question: the real window with made-up items (R.RestockPrompt.Embed). Its buttons only
+-- report here; nothing is bought, no merchant is involved and the bags are not read.
+---------------------------------------------------------------------------
+function S.RestockAppearance(parent, width, height, owner)
+    local pane = C.Frame(owner.ctx, "Frame", parent)
+    pane.ctx, pane.width, pane.page, pane.focus, pane.review = owner.ctx, width, "restock", {}, {}
+    pane.refreshers = owner.refreshers
+    pane:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    pane:SetSize(width, height + 88)
+    S.VisualEditor(pane, {
+        page = "restock", name = "Restock question", whole = "Whole window", height = height,
+        include = function(row) return row.section and row.section:GetName() == "Question window appearance" and row.kind ~= "status" end,
+        classify = function(row)
+            local id = row.id:lower()
+            if id:find("border", 1, true) then return "border" end
+            if id:find("bg", 1, true) then return "background" end
+            return "whole"
+        end,
+        render = function(box)
+            local window
+            return {
+                scale = function() return 1 end,
+                update = function()
+                    if not window then
+                        local prompt = R.RestockPrompt
+                        window = prompt and prompt.Embed and prompt.Embed(box)
+                        if not window then return 1, 1, {} end
+                        window:ClearAllPoints()
+                        window:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+                    end
+                    window:Redraw()
+                    window:Show()
+                    return window:GetWidth(), window:GetHeight(), {}
+                end,
+            }
+        end,
+        onHide = function()
+            local prompt = R.RestockPrompt
+            if prompt and prompt.IsPreview() then prompt.Hide() end
+        end,
+    })
+    return pane
+end

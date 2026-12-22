@@ -70,7 +70,7 @@ function S.VisualEditor(w, spec)
     w.hasWorkspace, w.contextualSettings = true, true
     local ctx, width, E = w.ctx, w.width, spec.elements
     local left = E and 200 or 0
-    local gap, right, height = 8, 300, 560
+    local gap, right, height = 8, 300, spec.height or 560
     local wholeName = spec.whole or "Whole design"
     local stage, view, bar, context, library, inspector, stack, behaviour, tabs, crumbs, title, detail, refresh, drag
     local parts, partByKey, popovers = {}, {}, {}

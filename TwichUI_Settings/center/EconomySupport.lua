@@ -202,90 +202,42 @@ local function CloseRestockPreview()
     if prompt and prompt.IsPreview() then prompt.Hide() end
 end
 
-local PREVIEW_WIDTH=476   -- the question window, with room for a thick border
-
--- The appearance tab: its settings in one column and the real question window, with made-up items, beside them.
--- Everything is anchored inside this one frame, and the window is only built once the tab is on screen: building it
--- with the rest of the page, anchored back to the tab's body, left every tab of this page blank in the client.
+-- The appearance tab: the real question window, with made-up items, edited on the Canvas. It is built only once the
+-- tab is on screen: building it with the rest of the page left every tab of this page blank in the client.
 local function ConfirmationAppearance(parent,width,w)
-    local beside=width>=900
-    local column=beside and math.max(380,width-PREVIEW_WIDTH-20) or width
-    U.Section(parent,"Confirmation window",0,0,column)
-    local intro=U.Text(parent,"The window that asks before restocking. Changes show in the preview as you make them.","supporting",0,30,column)
-    local cells={}
-    for _,row in ipairs(K.pages.restock.rows) do
-        if row.section and row.section:GetName()=="Question window appearance" and row.kind~="status" then
-            local field,height=U.Field(parent,row.id,0,0,column)
-            if field then
-                cells[#cells+1]={row=row,field=field,height=height}
-                w.focus[row.id]=w.focus[row.id] or field
-                w.focus[row.section.id]=w.focus[row.section.id] or field
-            end
-        end
-    end
-    local holder=CreateFrame("Frame",nil,parent)
-    local space=beside and width-column-20 or width
-    local scale=math.max(0.5,math.min(1,space/PREVIEW_WIDTH))
-    U.Section(holder,"Live preview",0,0,space)
-    local note=U.Text(holder,"Sample items. These buttons never buy anything.","supporting",0,28,space)
-    local window=U.Button(holder,"Show beside settings",0,0,190,function()
-        if R.RestockPrompt then R.RestockPrompt.TogglePreview() end
-    end)
-    local preview,tried,queued
-    local function Arrange()
-        local y=30+math.max(18,intro:GetStringHeight() or 18)+10
-        for _,cell in ipairs(cells) do
-            local visible=cell.row:Shown()
-            cell.field:SetShown(visible)
-            if visible then U.Place(cell.field,parent,0,y,column);y=y+cell.height+7 end
-        end
-        local height=62
-        if preview then
-            preview:SetScale(scale);preview:ClearAllPoints()
-            preview:SetPoint("TOPLEFT",holder,"TOPLEFT",0,-62/scale)
-            height=62+preview:GetHeight()*scale+10
-        end
-        U.Place(window,holder,0,height,190,32)
-        height=height+40
-        U.Place(holder,parent,beside and column+20 or 0,beside and 0 or y+10,space,height)
-        parent:SetHeight(beside and math.max(y,height) or y+10+height)
-    end
+    local height=500
+    parent:SetHeight(height+88)
+    local pane,queued,wanted
     local function Build()
-        if tried then return end
-        tried=true
-        local prompt=R.RestockPrompt
-        preview=prompt and prompt.Embed and prompt.Embed(holder,function(what)
-            note:SetText(what=="purchase" and "Preview only: Purchase would buy the listed items. Nothing was bought."
-                or "Preview only: a real question would close without buying.")
-        end)
-        if not preview then note:SetText("The confirmation window can't be drawn right now.") end
+        if pane or not S.RestockAppearance then return end
+        pane=S.RestockAppearance(parent,width,height,w)
     end
-    local function Show()
-        if queued or not parent:IsVisible() then return end
+    local function Apply()
+        if pane and wanted and pane.selectRow(wanted) then wanted=nil end
+    end
+    parent:HookScript("OnShow",function()
+        if queued then return end
         queued=true
         C_Timer.After(0,function()
             queued=nil
             if not parent:IsVisible() then return end
-            Build()
-            if preview then preview:Redraw() end
-            Arrange()
+            Build();Apply();S.Refresh()
         end)
-    end
-    parent:HookScript("OnShow",function()
-        note:SetText("Sample items. These buttons never buy anything.")
-        Show()
     end)
     parent:HookScript("OnHide",CloseRestockPreview)
-    U.OnRefresh(parent,Arrange)
+    for _,row in ipairs(K.pages.restock.rows) do
+        if row.section and row.section:GetName()=="Question window appearance" then
+            w.focus[row.id]=w.focus[row.id] or parent
+            w.focus[row.section.id]=w.focus[row.section.id] or parent
+        end
+    end
+    w.OnPreviewSettingFocus=function(_,id) wanted=id;Apply() end
     w.review.restockPreviewButton=function(what)
         w:SelectCombatTab("appearance")
-        Build();Arrange()
-        if not preview then return false end
-        note:SetText(what=="cancel" and "Preview only: a real question would close without buying."
-            or "Preview only: Purchase would buy the listed items. Nothing was bought.")
-        return true
+        Build()
+        if not pane then return false end
+        return pane.review[what=="cancel" and "selectBorder" or "selectBackground"]()
     end
-    Arrange()
     return parent:GetHeight()
 end
 
