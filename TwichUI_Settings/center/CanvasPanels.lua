@@ -7,27 +7,31 @@ local U, V = S.Components, S.Canvas
 ---------------------------------------------------------------------------
 -- Toolbar: preview, undo, redo, zoom, fit and actual size, right-aligned
 ---------------------------------------------------------------------------
-V.TOOLBAR_WIDTH = 446
 -- spec: undo(), redo(), depth() -> undo steps, redo steps; preview(on)
 function V.Toolbar(w, parent, right, y, stage, spec)
-    local x = right - V.TOOLBAR_WIDTH
-    local on = false
-    local bar = {}
-    local function Add(text, width, gap, click, title, body)
-        local b = U.Button(parent, text, x, y, width, click, "secondary", 32)
-        x = x + width + gap
-        if title then C.Tooltip(w.ctx, b, { title = title, text = body, width = 220 }) end
-        return b
+    local ctx = w.ctx
+    local on, bar, order = false, {}, {}
+    local function Add(frame, gap) order[#order + 1] = { frame = frame, gap = gap }; return frame end
+    local function Button(id, gap, click, options) return Add(V.ToolButton(ctx, parent, id, click, options), gap) end
+    local preview = Button("preview", 8, function() bar:SetPreview(not on) end,
+        { minWidth = 80, body = "Hide every editing aid and see the frame as it is drawn in game." })
+    local undo = Button("undo", 4, function() spec.undo() end)
+    local redo = Button("redo", 12, function() spec.redo() end)
+    Button("zoomOut", 2, function() stage:Step(-1) end, { body = "The mouse wheel zooms at the pointer." })
+    local label = Add(U.Text(parent, "", "supporting", 0, y + 8, 46), 2); label:SetJustifyH("CENTER")
+    Button("zoomIn", 8, function() stage:Step(1) end, { body = "The mouse wheel zooms at the pointer. Drag empty space to pan." })
+    local fit = Button("fit", 4, function() stage:Fit() end)
+    local actual = Button("actual", 0, function() stage:SetZoom(1) end,
+        { body = "The size on your screen, whatever the settings window is scaled to." })
+    local function Place()
+        local x = right
+        for i = #order, 1, -1 do
+            local item = order[i]
+            local width = item.frame.Fit and item.frame:Fit() or item.frame:GetWidth()
+            x = x - item.gap - width
+            U.Place(item.frame, parent, x, item.frame == label and y + 8 or y + 1)
+        end
     end
-    local preview = Add("Preview", 84, 8, function() bar:SetPreview(not on) end, "Preview",
-        "Hide every editing aid and see the frame as it is drawn in game.")
-    local undo = Add("Undo", 58, 4, function() spec.undo() end)
-    local redo = Add("Redo", 58, 10, function() spec.redo() end)
-    Add("-", 28, 2, function() stage:Step(-1) end, "Zoom out", "The mouse wheel zooms at the pointer.")
-    local label = U.Text(parent, "", "supporting", x, y + 9, 54); label:SetJustifyH("CENTER"); x = x + 56
-    Add("+", 28, 6, function() stage:Step(1) end, "Zoom in", "The mouse wheel zooms at the pointer. Drag empty space to pan.")
-    local fit = Add("Fit", 44, 4, function() stage:Fit() end, "Fit to canvas")
-    local actual = Add("100%", 58, 0, function() stage:SetZoom(1) end, "Actual size", "The size on your screen, whatever the settings window is scaled to.")
     function bar:SetPreview(value)
         on = value == true
         spec.preview(on)
@@ -35,11 +39,13 @@ function V.Toolbar(w, parent, right, y, stage, spec)
     function bar:Paint()
         local back, forward = spec.depth()
         undo:SetEnabled(not on and back > 0); redo:SetEnabled(not on and forward > 0)
-        preview:SetSelected(on); preview:SetLabel(on and "Edit" or "Preview")
+        preview:SetSelected(on); preview:SetLabel(V.ICONS[on and "edit" or "preview"].text)
         label:SetText(stage:Percent() .. "%")
         fit:SetSelected(stage.factor == nil)
         actual:SetSelected(stage.factor ~= nil and stage:Percent() == 100)
+        Place()
     end
+    Place()
     return bar
 end
 
@@ -142,6 +148,7 @@ function V.Stack(w, parent, x, y, width, height)
             end
         end
         body:SetHeight(math.max(1, at))
+        return at
     end
     function stack:Top() scroll:SetVerticalScroll(0) end
     function stack:Reveal(frame)

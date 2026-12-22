@@ -96,7 +96,7 @@ V.ICONS = {
 }
 V.BUTTON_HEIGHT = 30
 
--- A button wide enough for what it says. options: text, label, body, variant, minWidth
+-- A button wide enough for what it says. options: text, label, body, variant, minWidth, chevron (opens a panel)
 function V.ToolButton(ctx, parent, id, click, options)
     options = options or {}
     local entry = V.ICONS[id] or {}
@@ -109,8 +109,15 @@ function V.ToolButton(ctx, parent, id, click, options)
         b.minimum = height
     else b.minimum = options.minWidth or height end
     -- Text is measured when the button is shown and when its words change, so it is never cut off.
+    local extra = 0
+    if options.chevron then
+        local chevron = C.Art(ctx, b, "Controls/dropdown_chevron", "OVERLAY")
+        chevron:SetSize(12, 9); chevron:SetPoint("RIGHT", -8, 0)
+        b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 10, 0); b.text:SetPoint("RIGHT", -22, 0)
+        extra = 14
+    end
     function b:Fit()
-        local width = glyph and height or math.max(self.minimum, C.TextWidth(self.text) + 26)
+        local width = glyph and height or math.max(self.minimum, C.TextWidth(self.text) + 26 + extra)
         self:SetWidth(width)
         return width
     end

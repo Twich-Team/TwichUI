@@ -777,7 +777,10 @@ function C.Check(ctx, parent, label, checked, onChange, toggle, options)
         else mark:SetShown(value and not mixed) end
         if mixed and not dash then dash=C.Fill(ctx,b,"bodyText",1,"OVERLAY");dash:ClearAllPoints();dash:SetPoint("CENTER",art,"CENTER",0,0) end
         if dash then dash:SetSize(math.max(6,art:GetWidth()*.45),2);dash:SetShown(mixed) end
-        if text then text:SetText(label .. (mixed and "  · Mixed" or value and "  · On" or "  · Off")) end
+        if text then
+            local plain = options and options.plain   -- the box says it; no On or Off words
+            text:SetText(label .. (mixed and "  · Mixed" or plain and "" or value and "  · On" or "  · Off"))
+        end
         local enabled = b:IsEnabled()
         art:SetAlpha(enabled and 1 or ctx:Get("opacity.interactionDisabled")); mark:SetAlpha(enabled and 1 or .7)
         if dash then dash:SetAlpha(enabled and 1 or .7) end

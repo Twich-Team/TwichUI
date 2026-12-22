@@ -320,7 +320,7 @@ local function Build(w)
     w.hasWorkspace = true
     C.UseAccountColorLibrary(w.ctx)
 
-    local width, HEIGHT, TOP = w.width, 676, 40
+    local width, HEIGHT, TOP = w.width, 676, 82   -- under the toolbar and the context bar
     local left, right, gap = 184, 254, 8
     local middle, bodyHeight = width - left - right - gap * 2, HEIGHT - TOP
 
@@ -334,7 +334,8 @@ local function Build(w)
     local layout = L.Get(target)
     local stage, surface, drag, library, bar, stack, presets
     local rowsShown, shownDestination, sync = {}, nil, {}
-    local brokerText, classic, inspector
+    local brokerText, classic, inspector, context
+    local panels = {}   -- the context bar's drop-down panels
     local refreshing, again = false, false
     local refresh
 
@@ -888,8 +889,8 @@ local function Build(w)
     local scenarios = C.Dropdown(w.ctx, w, 152, SCENARIOS, scenario, function(value) drag.Cancel(); scenario = value; refresh() end, { menuWidth = 230 })
     U.Place(scenarios, w, 438, 0, 152, 32)
     C.Tooltip(w.ctx, scenarios, { title = "Sample run", text = "Example data for this preview. It never changes your run history.", width = 220 })
-    local hosts = C.Dropdown(w.ctx, w, 136, HOSTS, host, function(value) drag.Cancel(); host = value; stage.factor = nil; refresh() end)
-    U.Place(hosts, w, 598, 0, 136, 32)
+    local hosts = C.Dropdown(w.ctx, w, 120, HOSTS, host, function(value) drag.Cancel(); host = value; stage.factor = nil; refresh() end)
+    U.Place(hosts, w, 598, 0, 120, 32)
     C.Tooltip(w.ctx, hosts, { title = "How the data bar shows it", text = "Bars that support it draw the painted layout. Others show text.", width = 220 })
     bar = V.Toolbar(w, w, width, 0, stage, {
         undo = Undo, redo = Redo,
@@ -897,7 +898,7 @@ local function Build(w)
         preview = function(on)
             editing = not on
             stage:SetEditing(editing)
-            library.frame:SetShown(editing); inspector:SetShown(editing)
+            library.frame:SetShown(editing); inspector:SetShown(editing); context.frame:SetShown(editing)
             stage:SetArea(on and 0 or left + gap, on and width or middle)
             refresh()
         end,
@@ -957,10 +958,12 @@ local function Build(w)
     stack = V.Stack(w, inspector, 10, 100, inner, bodyHeight - 110)
 
     local fields, rowTarget = {}, {}  -- registered setting id -> its control; registered setting or section id -> selection that shows its control
+    local panelOf, building = {}, nil  -- registered setting id -> the drop-down panel holding it
     local function Own(field, kind, rowId)
         if field and rowId then
             w.focus[rowId], fields[rowId] = field, field
             rowTarget[rowId] = kind
+            panelOf[rowId] = building
         end
         return field
     end
@@ -1005,7 +1008,7 @@ local function Build(w)
     end
     local function Check(caption, get, write, shown)
         local f = stack:Frame(28, shown)
-        f.control = C.Check(w.ctx, f, caption, get(), write)
+        f.control = C.Check(w.ctx, f, caption, get(), write, false, { plain = true })
         U.Place(f.control, f, 0, 0, inner, 28)
         sync[#sync + 1] = function() f.control:SetValue(get()) end
         return f
@@ -1045,48 +1048,16 @@ local function Build(w)
         end)
     end
 
-    -- Nothing selected
-    Buttons(Is("none"), { "Whole tracker", function() Select({ kind = "tracker" }) end },
-        { "Background", function() Select({ kind = "background" }) end })
-
-    -- Element
+    -- What the context bar does not hold
+    stack:Text("Pick something on the canvas. Its common controls appear in the bar above; details appear here.", "supporting", Is("none"))
+    stack:Text("Size, alignment, visibility and removal are in the bar above. Right-click the element for more.", "supporting", OnElement)
     stack:Text("This element is not on the tracker.", "body", All(Is("element"), function() return not Present() end))
-    Buttons(All(Is("element"), function() return not Present() end), { "Add to tracker", function() Add(sel.id) end, variant = "primary" })
-    Check("Visible", function() return PartValue("visible", true) end, function(v) Configure(sel.id, "visible", v) end, OnElement)
-    local ShowsIcon = All(Present, function() return HasIcon(sel.id) and (sel.kind == "element" or sel.kind == "part" and sel.part == "icon") end)
-    Check("Show icon", function() return PartValue("icon", true) end, function(v)
-        local id = sel.id
-        if not v and sel.kind == "part" then sel = { kind = "element", id = id } end
-        Configure(id, "icon", v)
-    end, ShowsIcon)
-    local ShowsLabel = All(Present, function() return HasLabel(sel.id) and (sel.kind == "element" or sel.kind == "part" and sel.part == "text") end)
-    Check("Show label", function() return PartValue("label", false) end, function(v) Configure(sel.id, "label", v) end, ShowsLabel)
-    Slider("Element size", 75, 140, function() return PartValue("size", 100) end,
-        function(v, merge) if sel.id then Configure(sel.id, "size", v, merge and merge .. sel.id) end end, Present, "%")
     stack:Field("Most portraits shown", All(OnElement, function() return sel.id == "portraits" end), function(f)
         local control = C.Stepper(w.ctx, f, inner, 1, 7, 1, PartValue("count", 5), function(v) Configure(sel.id, "count", v) end)
         sync[#sync + 1] = function() control:SetValue(PartValue("count", 5)) end
         return control
     end)
     stack:Text("Defeated bosses are always dimmed and crossed out.", "supporting", All(OnElement, function() return sel.id == "portraits" end))
-    Align("Place in row", function() local part = sel.id and Find(sel.id); return part and (part.align or layout.align) end,
-        function(v) Configure(sel.id, "align", v) end, OnElement)
-    Buttons(OnElement,
-        { "‹ Earlier", function() Shift(sel.id, -1) end, enabled = function() return sel.id ~= nil and Neighbour(sel.id, -1) ~= nil end },
-        { "Later ›", function() Shift(sel.id, 1) end, enabled = function() return sel.id ~= nil and Neighbour(sel.id, 1) ~= nil end })
-    Buttons(OnElement, { "Reset", function() ResetElement(sel.id) end }, { "Remove", function() Remove(sel.id) end })
-
-    -- Row
-    Align("Align this row", function() return sel.kind == "row" and RowAlign(sel.row) or nil end,
-        function(v) AlignRow(sel.row, v) end, Is("row"))
-    Buttons(Is("row"), { "Insert above", function() InsertRow(sel.row, false) end, enabled = CanAddRow },
-        { "Insert below", function() InsertRow(sel.row, true) end, enabled = CanAddRow })
-    Buttons(Is("row"), { "Move up", function() ShiftRow(sel.row, -1) end, enabled = function() return sel.kind == "row" and (RowIndex(sel.row) or 1) > 1 end },
-        { "Move down", function() ShiftRow(sel.row, 1) end,
-            enabled = function() return sel.kind == "row" and (RowIndex(sel.row) or #rowsShown) < #rowsShown end })
-    Buttons(Is("row"), { "Remove row", function() DeleteRow(sel.row) end })
-    Buttons(All(Is("slot"), function() return pending ~= nil end),
-        { "Remove empty row", function() pending = nil; Select({ kind = "background" }) end })
 
     -- Whole tracker
     local function Key(suffix) return (Floating() and "tracker" or "trackerBroker") .. suffix end
@@ -1129,91 +1100,196 @@ local function Build(w)
             return Look.Set("bgTexture", id)
         end)
     end
-    local frames = stack:Field("Frame", OnFrame, function(f)
-        local control = C.Segmented(w.ctx, f, inner, { { value = "walnut", label = "Walnut" }, { value = "custom", label = "Custom" } },
-            Custom() and "custom" or "walnut", function(v) Option("trackerCustomLook", v == "custom") end)
-        sync[#sync + 1] = function() control:SetValue(Custom() and "custom" or "walnut") end
-        return control
+
+    -----------------------------------------------------------------------
+    -- The context bar: what is edited often, in one place. Its panels reuse the inspector's controls.
+    -----------------------------------------------------------------------
+    local sideStack, sideInner = stack, inner
+    context = V.ContextBar(w, w, 0, 40, width, 150)
+    context:Scope(function()
+        local kind = sel.kind
+        if kind == "tracker" then return "Whole tracker"
+        elseif kind == "background" then return "Background"
+        elseif kind == "slot" then return "Empty row"
+        elseif kind == "row" then return "Row " .. (RowIndex(sel.row) or sel.row)
+        elseif sel.id then return (SHORT[sel.id] or Name(sel.id)) .. (kind == "part" and " " .. sel.part or "") end
+        return "Nothing selected"
     end)
+    local function Action(id, text, shown, click, options, group)
+        options = options or {}
+        options.text = text
+        local b = V.ToolButton(w.ctx, w, id, click, options)
+        return context:Add(b, { shown = shown, group = group, paint = options.paint })
+    end
+    local function Toggle(text, shown, get, write, title)
+        local b
+        b = Action("toggle", text, shown, function() write(not get()) end, { label = title, paint = function() b:SetSelected(get()) end }, "show")
+        return b
+    end
+    -- A drop-down panel under a bar button; build() adds its controls with the inspector's helpers.
+    local function Panel(text, shown, group, title, build)
+        local anchor
+        local popover
+        anchor = Action("panel", text, shown, function() popover:Toggle(); refresh() end, { chevron = true, label = title }, group)
+        popover = V.Popover(w, anchor, sideInner + 34, 200)
+        local body = V.Stack(w, popover, 12, 12, sideInner, 176)
+        local panel = { popover = popover, stack = body }
+        panels[#panels + 1] = panel
+        stack, building = body, popover
+        build()
+        stack, building = sideStack, nil
+        return popover
+    end
+
+    Action("background", "Background", Is("none"), function() Select({ kind = "background" }) end)
+    Action("tracker", "Whole tracker", Is("none"), function() Select({ kind = "tracker" }) end)
+    Action("add", "Add to tracker", All(Is("element"), function() return not Present() end), function() Add(sel.id) end, { variant = "primary" })
+    Action("removeSlot", "Remove empty row", All(Is("slot"), function() return pending ~= nil end),
+        function() pending = nil; Select({ kind = "background" }) end)
+
+    -- Elements and their parts
+    local ShowsIcon = All(Present, function() return HasIcon(sel.id) and (sel.kind == "element" or sel.kind == "part" and sel.part == "icon") end)
+    local ShowsLabel = All(Present, function() return HasLabel(sel.id) and (sel.kind == "element" or sel.kind == "part" and sel.part == "text") end)
+    Toggle("Visible", OnElement, function() return PartValue("visible", true) end,
+        function(v) Configure(sel.id, "visible", v) end, "Show this element")
+    Toggle("Icon", ShowsIcon, function() return PartValue("icon", true) end, function(v)
+        local id = sel.id
+        if not v and sel.kind == "part" then sel = { kind = "element", id = id } end
+        Configure(id, "icon", v)
+    end, "Show its icon")
+    Toggle("Label", ShowsLabel, function() return PartValue("label", false) end,
+        function(v) Configure(sel.id, "label", v) end, "Show its label")
+    do
+        local f = CreateFrame("Frame", nil, w); f:SetSize(150, 30)
+        local caption = C.Text(w.ctx, f, "supporting", "Size %", "supportText"); caption:SetPoint("LEFT")
+        local control = C.Stepper(w.ctx, f, 104, 75, 140, 5, 100, function(v) if sel.id then Configure(sel.id, "size", v) end end)
+        control:SetPoint("RIGHT")
+        context:Add(f, { group = "size", shown = Present, width = 150, paint = function() control:SetValue(PartValue("size", 100)) end })
+    end
+    local function AlignControl(shown, get, write, title)
+        local control = V.AlignButtons(w, w, 98, write)
+        control:SetSize(98, 30)
+        context:Add(control, { group = "align", shown = shown, width = 98, paint = function() control:SetValue(get()) end })
+        return title
+    end
+    AlignControl(OnElement, function() local part = sel.id and Find(sel.id); return part and (part.align or layout.align) end,
+        function(v) Configure(sel.id, "align", v) end)
+    Action("earlier", nil, OnElement, function() Shift(sel.id, -1) end,
+        { paint = function(b) b:SetEnabled(sel.id ~= nil and Neighbour(sel.id, -1) ~= nil) end }, "move")
+    Action("later", nil, OnElement, function() Shift(sel.id, 1) end,
+        { paint = function(b) b:SetEnabled(sel.id ~= nil and Neighbour(sel.id, 1) ~= nil) end }, "move")
+
+    -- Rows
+    local OnRow = Is("row")
+    AlignControl(OnRow, function() return sel.kind == "row" and RowAlign(sel.row) or nil end, function(v) AlignRow(sel.row, v) end)
+    local function CanAdd(b) b:SetEnabled(CanAddRow()) end
+    Action("insertAbove", "Insert above", OnRow, function() InsertRow(sel.row, false) end, { paint = CanAdd }, "rows")
+    Action("insertBelow", "Insert below", OnRow, function() InsertRow(sel.row, true) end, { paint = CanAdd }, "rows")
+    Action("rowUp", "Move up", OnRow, function() ShiftRow(sel.row, -1) end,
+        { paint = function(b) b:SetEnabled(sel.kind == "row" and (RowIndex(sel.row) or 1) > 1) end }, "move")
+    Action("rowDown", "Move down", OnRow, function() ShiftRow(sel.row, 1) end,
+        { paint = function(b) b:SetEnabled(sel.kind == "row" and (RowIndex(sel.row) or #rowsShown) < #rowsShown) end }, "move")
+    Action("remove", "Remove row", OnRow, function() DeleteRow(sel.row) end, nil, "end")
+
+    -- Background
+    local frames
+    do
+        local f = CreateFrame("Frame", nil, w); f:SetSize(160, 30)
+        local control = C.Segmented(w.ctx, f, 160, { { value = "walnut", label = "Walnut" }, { value = "custom", label = "Custom" } },
+            Custom() and "custom" or "walnut", function(v) Option("trackerCustomLook", v == "custom") end)
+        control:SetAllPoints()
+        frames = context:Add(f, { group = "frame", shown = OnFrame, width = 160,
+            paint = function() control:SetValue(Custom() and "custom" or "walnut") end })
+    end
     Own(frames, "background", "adventureTrackerCustomLook")
-    local opacity = Slider("Background opacity", 0, 100, function()
-        if Floating() and Custom() and Look then return Look.Get("bgOpacity") end
-        return Store.Get(Key("Opacity"))
-    end, function(v, merge)
-        if Floating() and Custom() and Look then Style("bgOpacity", v, merge) else Option(Key("Opacity"), v, merge) end
-    end, OnBackground, "%")
-    stack:Text("The data bar always uses the walnut frame. Only its opacity can be changed.", "supporting",
-        All(OnBackground, function() return not Floating() end))
-    if Look then
-        Own(opacity, "background", LOOK_PAGE .. "BgOpacity")
-        local function Choices(kind, list)
-            return function()
-                local out = {}
-                for _, choice in ipairs(list()) do
-                    local path, state = Look.Resolve(kind, choice[1])
-                    -- Borders another addon draws have no file to picture; the browser below still lists them.
-                    local forged = kind == "border" and Forged(choice[1])
-                    if state == "ok" or state == "none" or forged then
-                        out[#out + 1] = { value = choice[1], label = choice[2], path = path, border = kind == "border",
-                            thin = choice[1] == "solid", flat = path == WHITE, forged = forged }
-                    end
+    local function Choices(kind, list)
+        return function()
+            local out = {}
+            for _, choice in ipairs(list()) do
+                local path, state = Look.Resolve(kind, choice[1])
+                -- Borders another addon draws have no file to picture; the browser below still lists them.
+                local forged = kind == "border" and Forged(choice[1])
+                if state == "ok" or state == "none" or forged then
+                    out[#out + 1] = { value = choice[1], label = choice[2], path = path, border = kind == "border",
+                        thin = choice[1] == "solid", flat = path == WHITE, forged = forged }
                 end
-                return out
             end
+            return out
         end
-        local function Thumbs(count, entries, get, pick, shown)
-            local size = math.floor((inner - (count - 1) * 4) / count)
-            local f = stack:Frame(size, shown)
-            f.control = V.Thumbnails(w, f, inner, count, { entries = entries, pick = pick })
-            U.Place(f.control, f, 0, 0)
-            sync[#sync + 1] = function() if shown() then f.control:SetValue(get()) end end
-        end
+    end
+    local function Thumbs(count, entries, get, pick, shown)
+        local size = math.floor((sideInner - (count - 1) * 4) / count)
+        local f = stack:Frame(size, shown)
+        f.control = V.Thumbnails(w, f, sideInner, count, { entries = entries, pick = pick })
+        U.Place(f.control, f, 0, 0)
+        sync[#sync + 1] = function() if not shown or shown() then f.control:SetValue(get()) end end
+    end
+    Panel("Fill", OnBackground, "frame", "Background fill", function()
+        local opacity = Slider("Background opacity", 0, 100, function()
+            if Floating() and Custom() and Look then return Look.Get("bgOpacity") end
+            return Store.Get(Key("Opacity"))
+        end, function(v, merge)
+            if Floating() and Custom() and Look then Style("bgOpacity", v, merge) else Option(Key("Opacity"), v, merge) end
+        end, OnBackground, "%")
+        stack:Text("The data bar always uses the walnut frame. Only its opacity can be changed.", "supporting",
+            All(OnBackground, function() return not Floating() end))
+        if not Look then return end
+        Own(opacity, "background", LOOK_PAGE .. "BgOpacity")
         local function Texture() return Custom() and Look.Get("bgTexture") or nil end
-        local function Border() return Custom() and Look.Get("borderTexture") or nil end
-        stack:Heading("Fill", OnFrame)
         Thumbs(6, Choices("background", Look.BackgroundChoices), Texture, Fill, OnFrame)
         Own(Media("All textures", LOOK_PAGE .. "BgTexture", function() return Look.Get("bgTexture") end,
             Fill, OnFrame), "background", LOOK_PAGE .. "BgTexture")
         Own(Color("Fill color", function() return Look.Get("bgColor") end, function(v, merge) Style("bgColor", v, merge) end, OnFrame),
             "background", LOOK_PAGE .. "BgColor")
-        stack:Heading("Border", OnFrame)
-        Thumbs(6, Choices("border", Look.BorderChoices), Border, function(v) Style("borderTexture", v) end, OnFrame)
-        Own(Media("All borders", LOOK_PAGE .. "BorderTexture", function() return Look.Get("borderTexture") end,
-            function(v) Style("borderTexture", v) end, OnFrame), "background", LOOK_PAGE .. "BorderTexture")
-        Slider("Frame corner size", 25, 150, function() return Store.Get("trackerFrameScale") end,
-            function(v, merge) Option("trackerFrameScale", v, merge) end,
-            All(OnFrame, function() return Custom() and Forged(Look.Get("borderTexture")) end), "%")
-        local OnBorder = All(OnFrame, BorderDrawn)
-        Own(Color("Border color", function() return Look.Get("borderColor") end, function(v, merge) Style("borderColor", v, merge) end, OnBorder),
-            "background", LOOK_PAGE .. "BorderColor")
-        local limits = Look.LIMITS
-        Own(Slider("Border thickness", limits.borderSize[1], limits.borderSize[2], function() return Look.Get("borderSize") end,
-            function(v, merge) Style("borderSize", v, merge) end, OnBorder, "px"), "background", LOOK_PAGE .. "BorderSize")
-        Own(Slider("Border opacity", limits.borderOpacity[1], limits.borderOpacity[2], function() return Look.Get("borderOpacity") end,
-            function(v, merge) Style("borderOpacity", v, merge) end, OnBorder, "%"), "background", LOOK_PAGE .. "BorderOpacity")
+    end)
+    if Look then
+        Panel("Border", OnFrame, "frame", "Background border", function()
+            local function Border() return Custom() and Look.Get("borderTexture") or nil end
+            Thumbs(6, Choices("border", Look.BorderChoices), Border, function(v) Style("borderTexture", v) end, OnFrame)
+            Own(Media("All borders", LOOK_PAGE .. "BorderTexture", function() return Look.Get("borderTexture") end,
+                function(v) Style("borderTexture", v) end, OnFrame), "background", LOOK_PAGE .. "BorderTexture")
+            Slider("Frame corner size", 25, 150, function() return Store.Get("trackerFrameScale") end,
+                function(v, merge) Option("trackerFrameScale", v, merge) end,
+                All(OnFrame, function() return Custom() and Forged(Look.Get("borderTexture")) end), "%")
+            local OnBorder = All(OnFrame, BorderDrawn)
+            Own(Color("Border color", function() return Look.Get("borderColor") end, function(v, merge) Style("borderColor", v, merge) end, OnBorder),
+                "background", LOOK_PAGE .. "BorderColor")
+            local limits = Look.LIMITS
+            Own(Slider("Border thickness", limits.borderSize[1], limits.borderSize[2], function() return Look.Get("borderSize") end,
+                function(v, merge) Style("borderSize", v, merge) end, OnBorder, "px"), "background", LOOK_PAGE .. "BorderSize")
+            Own(Slider("Border opacity", limits.borderOpacity[1], limits.borderOpacity[2], function() return Look.Get("borderOpacity") end,
+                function(v, merge) Style("borderOpacity", v, merge) end, OnBorder, "%"), "background", LOOK_PAGE .. "BorderOpacity")
+        end)
     end
-    stack:Heading("Space", All(OnBackground, Floating))
-    Own(Slider("Padding", 0, 32, function() return Store.Get("trackerPadding") end,
-        function(v, merge) Option("trackerPadding", v, merge) end, All(OnBackground, Floating), "px"), "background", "adventureTrackerPadding")
-    Buttons(OnBackground, { "Reset background", function() ResetFrame(false) end })
 
-    -- Text: shared by the whole tracker, reached from any text on it
+    -- Text belongs to the whole tracker, so the button says so wherever it appears.
     local OnText = All(Floating, function()
         return sel.kind == "tracker" or sel.kind == "part" and sel.part == "text" or OnElement() and HasText(sel.id)
     end)
-    local textHeading = stack:Heading("Text of the whole tracker", OnText)
-    Own(Media("Font", "adventureTrackerFont", function() return Store.Get("trackerFont") end,
-        function(v) Option("trackerFont", v) end, OnText), "tracker", "adventureTrackerFont")
-    Own(Slider("Text size", 60, 160, function() return Store.Get("trackerTextScale") end,
-        function(v, merge) Option("trackerTextScale", v, merge) end, OnText, "%"), "tracker", "adventureTrackerTextScale")
-    Own(Check("Use one text color", function() return Store.Get("trackerTextColorOn") end,
-        function(v) Option("trackerTextColorOn", v) end, OnText), "tracker", "adventureTrackerTextColorOn")
-    Own(Color("Text color", function() return Store.Get("trackerTextColor") end, function(v, merge)
-        Do(function()
-            if not Store.Get("trackerTextColorOn") then Store.Set("trackerTextColorOn", true) end
-            return Store.Set("trackerTextColor", v)
-        end, merge)
-    end, OnText), "tracker", "adventureTrackerTextColor")
+    local textHeading
+    local textPanel = Panel("All text", OnText, "text", "Text of the whole tracker", function()
+        textHeading = stack:Heading("Text of the whole tracker", OnText)
+        Own(Media("Font", "adventureTrackerFont", function() return Store.Get("trackerFont") end,
+            function(v) Option("trackerFont", v) end, OnText), "tracker", "adventureTrackerFont")
+        Own(Slider("Text size", 60, 160, function() return Store.Get("trackerTextScale") end,
+            function(v, merge) Option("trackerTextScale", v, merge) end, OnText, "%"), "tracker", "adventureTrackerTextScale")
+        Own(Check("Use one text color", function() return Store.Get("trackerTextColorOn") end,
+            function(v) Option("trackerTextColorOn", v) end, OnText), "tracker", "adventureTrackerTextColorOn")
+        Own(Color("Text color", function() return Store.Get("trackerTextColor") end, function(v, merge)
+            Do(function()
+                if not Store.Get("trackerTextColorOn") then Store.Set("trackerTextColorOn", true) end
+                return Store.Set("trackerTextColor", v)
+            end, merge)
+        end, OnText), "tracker", "adventureTrackerTextColor")
+    end)
+
+    Action("reset", nil, OnElement, function() ResetElement(sel.id) end, nil, "end")
+    Action("remove", nil, OnElement, function() Remove(sel.id) end, nil, "end")
+    Action("reset", nil, OnBackground, function() ResetFrame(false) end, { label = "Reset background" }, "end")
+
+    stack:Heading("Space", All(OnBackground, Floating))
+    Own(Slider("Padding", 0, 32, function() return Store.Get("trackerPadding") end,
+        function(v, merge) Option("trackerPadding", v, merge) end, All(OnBackground, Floating), "px"), "background", "adventureTrackerPadding")
 
     -- Position and layer: the registered controls. The position is saved at once and is not part of undo.
     local OnPlace = All(OnTracker, Floating)
@@ -1246,6 +1322,7 @@ local function Build(w)
             local name = row:GetName()
             local kind = name == "Frame" and "background" or "tracker"
             Own(kind == "background" and frames or name == "Text" and textHeading or placeHeading, kind, row.id)
+            if kind == "tracker" and name == "Text" then panelOf[row.id] = textPanel end
         end
     end
 
@@ -1271,7 +1348,10 @@ local function Build(w)
         end
         title:SetText(name); detail:SetText(words)
         parentButton:SetShown(kind ~= "none" and kind ~= "tracker")
-        U.Place(detail, inspector, 12, 14 + math.max(26, math.ceil(title:GetStringHeight() or 20)), right - 24)
+        local below = 14 + math.max(26, math.ceil(title:GetStringHeight() or 20))
+        U.Place(detail, inspector, 12, below, right - 24)
+        below = below + math.ceil(detail:GetStringHeight() or 14) + 10
+        U.Place(stack.scroll, inspector, 10, below, inner, bodyHeight - below - 10)
     end
 
     -----------------------------------------------------------------------
@@ -1309,8 +1389,13 @@ local function Build(w)
         end, sel.id)
         if editing then
             PaintHeader()
+            context:Paint()
             for _, fn in ipairs(sync) do fn() end
             stack:Layout()
+            for _, panel in ipairs(panels) do
+                local tall = math.min(430, panel.stack:Layout() + 24)
+                panel.popover:SetHeight(tall); panel.stack.scroll:SetHeight(tall - 24)
+            end
         end
     end
     refresh = function()
@@ -1331,6 +1416,7 @@ local function Build(w)
     w:HookScript("OnHide", function()
         fixture, draft, pending = nil, nil, nil
         stage:CloseMenu(); popover:Hide()
+        for _, panel in ipairs(panels) do panel.popover:Hide() end
         if not editing then bar:SetPreview(false) end
     end)
 
@@ -1349,6 +1435,7 @@ local function Build(w)
         local kind = rowTarget[id]
         if not kind then return end
         Show(kind)
+        if panelOf[id] then panelOf[id]:Open(); refresh() end
         -- A border control is only drawn for a frame that has one.
         if fields[id] then w.focus[id] = fields[id]:IsVisible() and fields[id] or kind == "background" and frames or fields[id] end
     end
@@ -1359,6 +1446,7 @@ local function Build(w)
     -----------------------------------------------------------------------
     local function Pose(value)
         drag.Cancel(); stage:CloseMenu(); popover:Hide()
+        for _, panel in ipairs(panels) do panel.popover:Hide() end
         if not editing then bar:SetPreview(false) end
         if target ~= "floating" then SetTarget("floating") end
         host, stage.factor, fixture = HOSTS[1], nil, value
