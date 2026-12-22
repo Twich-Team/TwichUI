@@ -371,7 +371,7 @@ function S.Open(key,rowId)
     Build(); DismissSearch(); search:SetText(""); ctx:ClosePopovers()
     if R.SettingsArtworkPicker and R.SettingsArtworkPicker.Shown() then R.SettingsArtworkPicker.Cancel() end
     if clearFocus then clearFocus(); clearFocus=nil end
-    fallbackRow,focusedRow,focusedFrame=nil,nil,nil; fallbackButton:Hide(); footer:SetText("Changes are saved as you configure.")
+    fallbackRow,focusedRow,focusedFrame=nil,nil,nil; fallbackButton:Hide(); footer:SetText(({junkMarking=1,lootRules=1,magicInventory=1,hazardRules=1,chatCleanRules=1,reminders=1})[key] and "Rule edits are saved with Save. Other changes save as you configure." or "Changes are saved as you configure.")
     local prior=currentKey
     if current and prior~=key and not sameWorkspace then current:Hide() end
     if key~=prior or not backDestination then backDestination=BackRoute(key,prior) end
