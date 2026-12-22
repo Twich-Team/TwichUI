@@ -217,3 +217,7 @@ data bars, class resources). It must not assume anything about the Dungeon Track
 - Share controls use `D.Utility("share",...)`. Show one only where a registered sharing capability supports that scope; never a disabled or placeholder button.
 - A redesigned page is not accepted until the owner says so. Record it in the [visual acceptance register](../visual-acceptance-register.md) as Awaiting owner acceptance.
 
+
+## Guided workflow (Settings Center)
+
+`S.Workflow(ctx,parent,spec)` in `TwichUI_Settings/center/Workflow.lua` is the one step-by-step framework: a step indicator with check marks, one body frame per step (kept, so choices survive Back), and a footer with Cancel, Back and one primary action with inline validation. `spec.message(key)` returns what blocks a step; `spec.final` and `spec.finish` name the acting step. It lives inside a page and is never its own window. `S.StepIndicator` is the indicator alone.

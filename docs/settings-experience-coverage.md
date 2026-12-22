@@ -228,3 +228,13 @@ from search. This is a load check, not native or visual verification.
 
 Previous-settings entry points that remain on purpose: "Open classic settings" in Home's details, "Transport and
 compatibility" on Sharing, and the guild task in Magic Inventory.
+
+## Sharing and backups after consolidation
+
+| Capability | Where it lives now | Status |
+| --- | --- | --- |
+| Send a setup, features, a saved setup or a reminder; choose addons; scan | Sharing, guided send | Built, awaiting owner acceptance |
+| Receive, download, choose, apply, undo, restore | Sharing, guided receive | Built, awaiting owner acceptance |
+| Saved setups, activity, trusted players, compatibility and recommended addons, preferences | Sharing tabs | Built, not reviewed |
+| Create, restore, undo, delete, export, import backups | Profiles, Local backups | Built, not reviewed |
+| Self test, saved data explorer, stored data | Troubleshooting | Launchers; the inspectors are still their own windows |

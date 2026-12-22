@@ -1,6 +1,28 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: feature cards
+## Current checkpoint: guided workflow and Settings Center consolidation
+
+Owner feedback: the first Sharing Experience felt like legacy functionality inside the Settings Center and is not approved. Permanent rule: no production settings workflow opens an old independent configuration window (small popovers, pickers, menus, tooltips and confirmations are fine; gameplay windows are exempt). Rebuild inside the Settings Center reusing controllers; do not reparent old frames. Not natively verified.
+
+- `center/Workflow.lua`: `S.Workflow` and `S.StepIndicator`, the one guided step framework (steps, check marks, Cancel, Back, primary action, inline validation). Use it for profile creation, preset selection, setup and layout flows.
+- `center/SharingSend.lua` and `center/SharingReceive.lua`: the send and receive flows. Addon selection is inside the send contents step.
+- `center/Sharing.lua`: home with Inbox, Saved setups, Activity, Trusted players, Compatibility and Preferences; the transfer view.
+- `center/Backups.lua`: local backups inside Profiles. `W:Show` in `setup/Window.lua` now redirects share, received and backups to the Settings Center.
+- Self test, saved data explorer and stored data are launched from Troubleshooting.
+
+Remaining independent windows (do not call the consolidation complete):
+
+| Window | Reached from | Note |
+| --- | --- | --- |
+| Layout setup wizard | Unlock & Layout, Layout setup buttons | Candidate for `S.Workflow` |
+| Profile recovery guide | Profiles, when recovery is needed | Candidate for `S.Workflow` |
+| Map pin manager | Pins page, `/tui pins` | Needs a native manager |
+| Guild bank tools | Magic Inventory, "Open full guild bank tools" | Tab assignment and placement preview exist only in the classic page |
+| Saved data explorer, stored data, support and performance reports | Troubleshooting | Diagnostics, not settings |
+| Never sell window, journal, gear and welcome windows | slash commands | Settings equivalents exist for never sell |
+| Reminder offers | popup | Invitation, not yet in the workflow |
+
+## Previous checkpoint: feature cards
 
 Design authority: [feature card collection](design-system/reference-packages/feature-cards-v1.0/START-HERE.md). Not natively verified.
 
