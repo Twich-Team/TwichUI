@@ -115,6 +115,12 @@ The adapter fields are listed above each constructor. These rules apply to every
 | Hazard alert rules | `QualityRules.lua` | One aura and one event for each rule; no priority, groups or artwork. The spell's icon is shown. |
 | Chat filters | `QualityChat.lua` | Shelf, header and footer only, with a form. A filter is text and has no conditions or icon. |
 
+### Settings navigation and release marks
+
+`center/Sidebar.lua` draws the sidebar's rows (`S.NavRow(ctx, parent, "category" | "feature", label, icon, click)`, with `SetSelected`, `SetExpanded`, `SetExpander`, `SetBadge`) and the release mark (`S.ReleaseMark(ctx, parent, size)`, `Set("New" | "Updated" | nil, summary)`). Category art is registered in `R.Icons`; marks are `media/design-v1/Indicators`. Both come from the [navigation artwork pack](reference-packages/navigation-artwork-v1.0/README.md) and its [specification](reference-packages/navigation-artwork-v1.0/Navigation-Specification.md).
+
+Release metadata is the one manifest in `TwichUI_Settings/Discovery.lua`: an immutable `id` for each change, `kind`, `page`, an optional `row`, `title` and `description`. Acknowledgements are account wide (`TwichUISettingsDiscoveryDB`). Opening a page marks its own entries (and a `row` entry only when that row is the destination); opening a category marks nothing. A new significant change takes a new `id`. No mark is drawn beside tabs or individual settings yet, because no current entry needs one.
+
 ### TwichUI Canvas
 
 The shared direct-manipulation editor. The gameplay frame is the canvas; a feature adapter supplies its renderer, its nodes and its writes. Dungeon Tracker (`TwichUI_Settings/center/TrackerEditor.lua`) is the first adapter. Native approval is pending.

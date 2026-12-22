@@ -1,6 +1,12 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: Canvas interaction pass (candidate `2a68e3cfff48`)
+## Current checkpoint: navigation artwork and release marks
+
+**Not approved, not yet seen in the client.** Refined sidebar (240 wide, scrolling, chevrons, pinned Unlock & Layout), the owner's navigation artwork and Quiet Forged utility icons, New and Updated marks on categories, features, cards and What's New. New texture files need a full game restart. Category ownership already matched the specification, so nothing moved. A cloud simulator load probe raised no Lua errors.
+
+Native evidence still needed: a category open and closed, hover and selection, both marks, a mark clearing after a visit and staying cleared after `/reload`, What's New, the sidebar at 1920x1080 and ultrawide, and the Canvas states listed below. Remaining: no marks beside tabs or single settings; no Design Studio specimen of the icons or rows; keyboard focus on sidebar rows is not drawn.
+
+## Previous checkpoint: Canvas interaction pass (candidate `2a68e3cfff48`)
 
 **Not approved, not yet seen in the client.** On top of the Canvas checkpoint below: a shared dashed selection overlay without the floating delete button, a context bar with Fill, Border and All text panels, a utility icon registry (temporary artwork in [shared-api.md](design-system/shared-api.md)), untruncated toolbar buttons, distinct palette pictures, and the Quiet Forged fill, frame and corner size. A cloud simulator load probe opened the workspace and its review poses without Lua errors; it says nothing about how it looks.
 
