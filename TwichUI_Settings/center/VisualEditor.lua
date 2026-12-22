@@ -1,12 +1,14 @@
--- The lightweight Canvas editor: a frame drawn by the feature's own renderer, clicked to edit. It adds no settings
--- of its own. Every control is the page's registered row, so saved values, limits and guards are the ones the
--- feature already has. An adapter says how to draw, what the objects are and which rows belong to each.
+-- The shared Canvas editing experience for features that are a small composition: a frame drawn by the feature's own
+-- renderer, clicked and dragged to edit. The framework owns selection and its hierarchy, the context bar and menu,
+-- adding, removing and dragging elements, insertion cues, undo and redo, and the Design and Behavior views. It adds
+-- no settings of its own: every control is a registered row, so saved values, limits and guards are the feature's.
+-- An adapter supplies the drawing, the data, what can be done with each element and how it is saved.
 local R = TwichUI
 local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
 local U, V = S.Components, S.Canvas
 
 local KINDS = { checkbox = true, dropdown = true, slider = true, swatch = true, button = true, status = true, link = true }
-local TOP = 44
+local TOP = 84
 
 -- Which surface a row styles, from its id. An adapter's classify() decides first.
 local function Surface(id)
@@ -17,26 +19,42 @@ end
 
 -- spec:
 --   page               the registered settings page whose rows the editor presents
---   name               what the whole object is called ("Marker bar")
---   render(box)     -> { update() -> width, height, parts { { key, title, object, x, y, w, h } }; scale() -> in-game scale }
---                      a part shows the rows classified as its object ("layout" when it names none)
---   objectName(key)    names an object that is not a part ("background" may be renamed here)
---   shared             words under a selected part whose rows apply to every part
+--   name               what the composition is called ("Marker bar")
+--   render(box)     -> { update() -> width, height, parts; scale() -> in-game scale }
+--       part: { key, title, x, y, w, h,
+--               object   the rows a selection of this part shows (none when nil),
+--               element  the id in spec.elements it draws,
+--               parent   the name of the group it belongs to }
+--   classify(row)   -> object: "whole" (the composition), "background", "border", a part's object, or "behaviour"
+--   elements           optional, for compositions made of parts the player chooses:
+--       items          { { id, label, icon, tooltip }, ... }  the catalogue
+--       state(id)   -> included, note, drawn (false: included but nothing to draw)
+--       name(id), object(id)
+--       add(id, before)     include it, before the given id when order can be set (nil: at the end)
+--       remove(id)          optional
+--       move(id, before)    optional: only when the runtime keeps an order
+--       movable(id)         optional
+--       listed(id)          optional catalogue filter; with filterLabel
+--       title, intro, used, addLabel, removeLabel, filterLabel
+--   vertical()         true when the composition runs top to bottom
+--   quick              { [object] = { { rowId, caption }, ... } }  sliders that also sit in the context bar
+--   objectName(key)    names an object ("background" may be renamed here)
+--   whole              the composition's name on its tab and button ("Whole bar")
+--   shared             words under a selected part that has nothing of its own
 --   values             saved values the canvas edits that have no registered row: { [id] = { GetValue, SetValue } }
---   classify(row)   -> object key ("background", "border", "layout" for a part, or nil)
---   library            optional palette: { title, intro, used, items, state(id) -> present, note, visible, click(id) }
---   partMenu(key)   -> extra context menu entries for a part
+--   partMenu(part, Write) -> extra context menu entries
 --   include(row)       limits the page's rows to the ones this editor presents
 --   extra              row ids from other pages shown with the behaviour rows
 --   onHide()
 function S.VisualEditor(w, spec)
     w.hasWorkspace, w.contextualSettings = true, true
-    local width = w.width
-    local left = spec.library and 200 or 0
-    local gap, right, height = 8, 300, 600
-    local stage, view, bar, library, inspector, stack, crumbs, title, detail, refresh
+    local ctx, width, E = w.ctx, w.width, spec.elements
+    local left = E and 200 or 0
+    local gap, right, height = 8, 300, 560
+    local wholeName = spec.whole or "Whole design"
+    local stage, view, bar, context, library, inspector, stack, behaviour, tabs, crumbs, title, detail, refresh, drag
     local parts, partByKey = {}, {}
-    local selected, editing = nil, true
+    local selected, editing, mode = nil, true, "design"
 
     local rows, objects, surfaces = {}, {}, {}
     for _, row in ipairs(K.pages[spec.page] and K.pages[spec.page].rows or {}) do
@@ -47,11 +65,14 @@ function S.VisualEditor(w, spec)
             surfaces[object] = true
         end
     end
-
     for _, id in ipairs(spec.extra or {}) do
         local row = K.rowsById[id]
         if row then rows[#rows + 1] = row; objects[id] = "behaviour" end
     end
+    local behaviourCount = 0
+    for _, row in ipairs(rows) do if objects[row.id] == "behaviour" then behaviourCount = behaviourCount + 1 end end
+    -- a feature with a switch or two needs no second view
+    local tabbed = behaviourCount >= 3
 
     local function Setting(row) return row.kind ~= "button" and row.kind ~= "link" and row.kind ~= "status" and row:GetSetting() or nil end
     local history = V.History({
@@ -80,17 +101,40 @@ function S.VisualEditor(w, spec)
         end,
         canWrite = function() return not S.reviewPrivacy and R.Profiles.Available() end,
     })
-    local function Write(setting, value)
-        history.Do("page", function() setting:SetValue(value) end)
+    -- One undo step, however many values it writes.
+    local function Act(change)
+        history.Do("page", change)
         S.Refresh()
     end
+    local function Write(setting, value) Act(function() setting:SetValue(value) end) end
 
-    local function ObjectName(key)
-        local named = key and spec.objectName and spec.objectName(key)
-        if named then return named end
-        if key == "background" then return "Background" elseif key == "border" then return "Border" end
+    -----------------------------------------------------------------------
+    -- Selection: nil, "whole", "background", "border", a part's key, or "element:<id>" for one that is not drawn
+    -----------------------------------------------------------------------
+    local function ElementOf(key)
         local part = key and partByKey[key]
-        return part and part.title or spec.name
+        if part then return part.element, part end
+        local id = key and key:match("^element:(.+)$")
+        if id and E then return tonumber(id) or id end
+    end
+    local function ObjectOf(key)
+        if not key then return nil end
+        local part = partByKey[key]
+        if part then return part.object or "part" end
+        local id = ElementOf(key)
+        if id ~= nil then return E.object and E.object(id) or "part" end
+        return key
+    end
+    local function ObjectName(key)
+        if not key then return spec.name end
+        local part = partByKey[key]
+        if part then return part.title end
+        local id = ElementOf(key)
+        if id ~= nil then return E.name(id) end
+        local named = spec.objectName and spec.objectName(key)
+        if named then return named end
+        if key == "whole" then return wholeName elseif key == "background" then return "Background" elseif key == "border" then return "Border" end
+        return spec.name
     end
     local function Select(key)
         local changed = selected ~= key
@@ -99,8 +143,87 @@ function S.VisualEditor(w, spec)
         if changed then stack:Top(); if S.ReflowText then S.ReflowText() end end
         return true
     end
+    local function PartOf(id)
+        for _, part in ipairs(parts) do if part.element == id then return part end end
+    end
+    local function SelectElement(id)
+        local part = PartOf(id)
+        return Select(part and part.key or "element:" .. tostring(id))
+    end
 
-    stage = V.Stage(w, w, left > 0 and left + gap or 0, TOP, width - right - gap - (left > 0 and left + gap or 0), height, {
+    -----------------------------------------------------------------------
+    -- Elements: what is included, where each sits, and moving them
+    -----------------------------------------------------------------------
+    local function Included(id) return (E.state(id)) == true end
+    local function Movable(id) return E.move ~= nil and (not E.movable or E.movable(id)) end
+    local function Removable(id) return E.remove ~= nil and Included(id) end
+    -- The movable elements on the canvas, in the order drawn, each with the rectangle its parts cover.
+    local function Units()
+        local units, byId = {}, {}
+        for _, part in ipairs(parts) do
+            local id = part.element
+            if id ~= nil and Movable(id) then
+                local u = byId[id]
+                if not u then
+                    u = { id = id, x = part.x, y = part.y, x2 = part.x + part.w, y2 = part.y + part.h }
+                    byId[id] = u; units[#units + 1] = u
+                else
+                    u.x, u.y = math.min(u.x, part.x), math.min(u.y, part.y)
+                    u.x2, u.y2 = math.max(u.x2, part.x + part.w), math.max(u.y2, part.y + part.h)
+                end
+            end
+        end
+        return units, byId
+    end
+    local function Position(id)
+        local units = Units()
+        for i, u in ipairs(units) do if u.id == id then return i, units end end
+        return nil, units
+    end
+    local function CanShift(id, direction)
+        if id == nil or not Movable(id) then return false end
+        local i, units = Position(id)
+        return i ~= nil and units[i + direction] ~= nil
+    end
+    local function Shift(id, direction)
+        if not CanShift(id, direction) then return end
+        local i, units = Position(id)
+        -- earlier: before the previous one; later: before the one after the next
+        local before = units[direction < 0 and i - 1 or i + 2]
+        Act(function() E.move(id, before and before.id or nil) end)
+        SelectElement(id)
+    end
+    local function Add(id, before)
+        Act(function() E.add(id, before) end)
+        SelectElement(id)
+    end
+    local function Remove(id)
+        if not Removable(id) then return end
+        Act(function() E.remove(id) end)
+        Select(nil)
+    end
+
+    local function Actions(key)
+        local out, id = {}, ElementOf(key)
+        if id == nil then return out end
+        if not Included(id) then
+            out[#out + 1] = { label = E.addLabel or "Add", action = function() Add(id) end }
+            return out
+        end
+        if Movable(id) then
+            if CanShift(id, -1) then out[#out + 1] = { label = "Move earlier", action = function() Shift(id, -1) end } end
+            if CanShift(id, 1) then out[#out + 1] = { label = "Move later", action = function() Shift(id, 1) end } end
+        end
+        if Removable(id) then out[#out + 1] = { label = E.removeLabel or "Remove", destructive = true, action = function() Remove(id) end } end
+        return out
+    end
+
+    -----------------------------------------------------------------------
+    -- Stage
+    -----------------------------------------------------------------------
+    local x0 = left > 0 and left + gap or 0
+    local middle = width - right - gap - x0
+    stage = V.Stage(w, w, x0, TOP, middle, height, {
         measure = function()
             local fw, fh, list = view.update()
             parts, partByKey = list or {}, {}
@@ -110,36 +233,125 @@ function S.VisualEditor(w, spec)
         nodes = function(scale)
             local fw, fh = stage.contentWidth, stage.contentHeight
             local out = {}
-            if surfaces.background then
-                out[1] = { key = "background", title = ObjectName("background"), tab = spec.name, x = 0, y = 0, w = fw, h = fh }
-            end
-            local t, whole = 9 / scale, { x = 0, y = 0, w = fw, h = fh }
+            -- the surface under everything, then a labelled tab for the composition as a whole
+            out[1] = { key = "background", object = surfaces.background and "background" or "whole",
+                title = surfaces.background and ObjectName("background") or wholeName, x = 0, y = 0, w = fw, h = fh }
+            out[2] = { key = "whole", title = wholeName, tab = wholeName, x = 0, y = 0, w = fw, h = fh }
+            local t, all = 9 / scale, { x = 0, y = 0, w = fw, h = fh }
             for side, edge in ipairs(surfaces.border and { { -t * .6, -t * .6, fw + t * 1.2, t }, { -t * .6, fh - t * .4, fw + t * 1.2, t },
                 { -t * .6, 0, t, fh }, { fw - t * .4, 0, t, fh } } or {}) do
-                out[#out + 1] = { key = side == 1 and "border" or "border:" .. side, object = "border", title = "Border", outline = whole,
+                out[#out + 1] = { key = side == 1 and "border" or "border:" .. side, object = "border", title = "Border", outline = all,
                     x = edge[1], y = edge[2], w = edge[3], h = edge[4], level = 9 }
             end
             for _, part in ipairs(parts) do
-                out[#out + 1] = { key = part.key, title = part.title, x = part.x, y = part.y, w = part.w, h = part.h, level = part.level or 12 }
+                local id = part.element
+                out[#out + 1] = { key = part.key, title = part.title, x = part.x, y = part.y, w = part.w, h = part.h,
+                    level = part.level or 12, drag = E and id ~= nil and (Movable(id) or E.remove ~= nil) and id or nil }
             end
             return out
         end,
-        select = function(node) Select(node and (node.object or node.key) or nil) end,
+        select = function(node) Select(node and (node.object == "border" and "border" or node.key == "background" and node.object or node.key) or nil) end,
         menu = function(node)
-            local key = node and (node.object or node.key)
-            local out = {}
-            if key then out[#out + 1] = { label = "Edit " .. ObjectName(key):lower(), action = function() Select(key) end } end
-            if key and partByKey[key] and spec.partMenu then
-                for _, entry in ipairs(spec.partMenu(key, Write)) do out[#out + 1] = entry end
+            local key = node and (node.object == "border" and "border" or node.key == "background" and node.object or node.key)
+            local out = Actions(key)
+            local part = key and partByKey[key]
+            if part and spec.partMenu then
+                for _, entry in ipairs(spec.partMenu(part, Write)) do out[#out + 1] = entry end
             end
-            if surfaces.background then out[#out + 1] = { label = "Edit " .. ObjectName("background"):lower(), action = function() Select("background") end } end
-            if surfaces.border then out[#out + 1] = { label = "Edit border", action = function() Select("border") end } end
+            if surfaces.background and key ~= "background" then out[#out + 1] = { label = "Select " .. ObjectName("background"):lower(), action = function() Select("background") end } end
+            if surfaces.border and key ~= "border" then out[#out + 1] = { label = "Select border", action = function() Select("border") end } end
+            if key ~= "whole" then out[#out + 1] = { label = "Select " .. wholeName:lower(), action = function() Select("whole") end } end
+            if selected then out[#out + 1] = { label = "Clear selection", action = function() Select(nil) end } end
             return out
         end,
-        idle = function() return "Click any part of the preview to edit it." end,
+        idle = function()
+            if E and E.move then return "Click a part to select it. Drag parts to arrange them; drag one onto the list to remove it." end
+            return "Click any part of the preview to edit it."
+        end,
     })
     view = spec.render(stage.box)
 
+    -----------------------------------------------------------------------
+    -- The library and dragging
+    -----------------------------------------------------------------------
+    local showAll = false
+    if E then
+        local function Destination(id)
+            if library.frame:IsMouseOver() then
+                return Removable(id) and { kind = "remove", text = "Release to " .. (E.removeLabel or "remove"):lower() .. "." } or nil
+            end
+            local x, y, inside = stage:Cursor()
+            if not x or not inside then return nil end
+            if not Movable(id) then
+                return not Included(id) and { kind = "add", text = "Release to add." } or nil
+            end
+            local units = Units()
+            if #units == 0 then return { kind = "add", text = "Release to add." } end
+            local nearest, index, best
+            for i, u in ipairs(units) do
+                local d = (x - (u.x + u.x2) / 2) ^ 2 + (y - (u.y + u.y2) / 2) ^ 2
+                if not best or d < best then nearest, index, best = u, i, d end
+            end
+            local vertical = spec.vertical and spec.vertical()
+            local after = vertical and y > (nearest.y + nearest.y2) / 2 or not vertical and x > (nearest.x + nearest.x2) / 2
+            local before = units[after and index + 1 or index]
+            local at = { kind = "place", before = before and before.id or nil,
+                text = before and before.id == id and "It is already here." or "Release to place it here." }
+            if vertical then at.line, at.x, at.y = "h", 0, after and nearest.y2 or nearest.y
+            else at.line, at.x, at.y, at.h = "v", after and nearest.x2 or nearest.x, nearest.y, nearest.y2 - nearest.y end
+            return at
+        end
+        local function Stamp()
+            local out = {}
+            for _, item in ipairs(E.items) do out[#out + 1] = tostring(Included(item[1])) end
+            for _, part in ipairs(parts) do out[#out + 1] = part.key end
+            return table.concat(out, ",")
+        end
+        drag = V.Drag(w, {
+            describe = function(id)
+                for _, item in ipairs(E.items) do if item[1] == id then return item[2], item[3] end end
+                return tostring(id)
+            end,
+            stamp = Stamp,
+            same = function(a, b) return a == b end,
+            find = Destination,
+            show = function(destination, id)
+                library.highlight(destination ~= nil and destination.kind == "remove")
+                stage:ShowDestination(destination, id)
+            end,
+            drop = function(id, destination)
+                if destination.kind == "remove" then Remove(id)
+                elseif not Included(id) then Add(id, destination.before)
+                elseif destination.kind == "place" and destination.before ~= id then
+                    Act(function() E.move(id, destination.before) end)
+                    SelectElement(id)
+                end
+            end,
+        })
+        drag.Find = Destination
+        stage:SetDrag(drag)
+        library = V.Library(w, w, 0, TOP, left, height, E.items, {
+            title = E.title, intro = E.intro, used = E.used,
+            click = function(id)
+                drag.Cancel()
+                if Included(id) then SelectElement(id) else Add(id) end
+            end,
+            bind = function(button, id) drag.Bind(button, id) end,
+        })
+        if E.listed then
+            local toggle
+            toggle = U.Button(library.frame, E.filterLabel, 8, height - 34, left - 16, function()
+                showAll = not showAll
+                toggle:SetSelected(showAll)
+                refresh()
+            end, "secondary", 26)
+            library:Reserve(38)
+        end
+    end
+
+    -----------------------------------------------------------------------
+    -- Toolbar and context bar
+    -----------------------------------------------------------------------
     bar = V.Toolbar(w, w, width, 0, stage, {
         undo = function() history.Undo("page"); S.Refresh() end,
         redo = function() history.Redo("page"); S.Refresh() end,
@@ -147,85 +359,200 @@ function S.VisualEditor(w, spec)
         preview = function(on)
             editing = not on
             stage:SetEditing(editing)
-            inspector:SetShown(editing)
-            if library then library.frame:SetShown(editing) end
-            stage:SetArea(on and 0 or left > 0 and left + gap or 0, on and width or width - right - gap - (left > 0 and left + gap or 0))
+            stage:SetArea(on and 0 or x0, on and width or middle)
             refresh()
         end,
     })
-
-    if spec.library then
-        library = V.Library(w, w, 0, TOP, left, height, spec.library.items, {
-            title = spec.library.title, intro = spec.library.intro, used = spec.library.used,
-            click = function(id) spec.library.click(id, Select, Write) end,
-            bind = function() end,
-        })
+    context = V.ContextBar(w, w, 0, 40, width, 170)
+    context:Scope(function() return selected and ObjectName(selected) or "Nothing selected" end)
+    local function Button(id, text, group, shown, click, options)
+        options = options or {}
+        options.text = text
+        local b = V.ToolButton(ctx, w, id, click, options)
+        context:Add(b, { group = group, shown = shown, enabled = options.enabled, side = options.side })
     end
+    local function Selected() return ElementOf(selected) end
+    if E then
+        Button("add", E.addLabel or "Add", "element", function() local id = Selected(); return id ~= nil and not Included(id) end,
+            function() Add(Selected()) end, { art = "add", variant = "primary" })
+        if E.move then
+            local function Has() local id = Selected(); return id ~= nil and Included(id) and Movable(id) end
+            Button("earlier", nil, "move", Has, function() Shift(Selected(), -1) end,
+                { enabled = function() return CanShift(Selected(), -1) end })
+            Button("later", nil, "move", Has, function() Shift(Selected(), 1) end,
+                { enabled = function() return CanShift(Selected(), 1) end })
+        end
+    end
+    for object, list in pairs(spec.quick or {}) do
+        for _, entry in ipairs(list) do
+            local row = K.rowsById[entry[1]]
+            if row and row.options then
+                local f = CreateFrame("Frame", nil, w); f:SetSize(176, 30)
+                local caption = C.Text(ctx, f, "supporting", entry[2], "supportText"); caption:SetPoint("LEFT")
+                local control = C.Stepper(ctx, f, 108, row.options.min, row.options.max, row.options.step or 1, row:GetSetting():GetValue(),
+                    function(value) if row:Enabled() then Write(row:GetSetting(), value) end end)
+                control:SetPoint("RIGHT")
+                context:Add(f, { group = "size", width = 176, shown = function() return ObjectOf(selected) == object and row:Shown() == true end,
+                    paint = function() control:SetValue(row:GetSetting():GetValue()) end })
+            end
+        end
+    end
+    Button("whole", wholeName, "select", function() return selected ~= "whole" end, function() Select("whole") end)
+    if surfaces.background then
+        Button("background", ObjectName("background"), "select", function() return selected ~= "background" end, function() Select("background") end)
+    end
+    if surfaces.border then
+        Button("border", "Border", "select", function() return selected ~= "border" end, function() Select("border") end)
+    end
+    if E and E.remove then
+        Button("remove", E.removeLabel or "Remove", "destroy", function() local id = Selected(); return id ~= nil and Removable(id) end,
+            function() Remove(Selected()) end, { side = "end" })
+    end
+    Button("deselect", "Deselect", "clear", function() return selected ~= nil end, function() Select(nil) end, { side = "end" })
 
+    -----------------------------------------------------------------------
+    -- Design inspector and Behavior view. Every row is built once, in the one place it belongs.
+    -----------------------------------------------------------------------
     inspector = U.Panel(w, width - right, TOP, right, height)
-    C.Fill(w.ctx, inspector, "hoverBackground", .16, "BORDER")
+    C.Fill(ctx, inspector, "hoverBackground", .16, "BORDER")
     crumbs = V.Breadcrumb(w, inspector, 12, 8, right - 24)
     title = U.Text(inspector, "", "sectionTitle", 12, 30, right - 24)
     detail = U.Text(inspector, "", "supporting", 12, 62, right - 24)
     local inner = right - 34
     stack = V.Stack(w, inspector, 10, 100, inner, height - 108)
 
-    -- Every row is built once; the stack shows the ones that belong to what is selected.
     local fields = {}
-    local function ObjectOf(key)
-        if not key then return "behaviour" end
-        local part = partByKey[key]
-        if part then return part.object or "layout" end
-        return key
-    end
-    local function Wanted(row) return objects[row.id] == ObjectOf(selected) end
-    for _, row in ipairs(rows) do
-        local stacked = row.kind == "slider" or row.kind == "dropdown" or row.kind == "swatch"
-        local field, tall = U.Field(stack.body, row.id, 0, 0, inner, { stacked = stacked, write = Setting(row) and function(value)
+    local function Field(into, row, fieldWidth, stacked, shown)
+        local field, tall = U.Field(into.body, row.id, 0, 0, fieldWidth, { stacked = stacked, write = Setting(row) and function(value)
             Write(Setting(row), value)
         end or nil })
         if field then
             fields[row.id] = field
-            stack:Add(field, tall, function() return Wanted(row) and row:Shown() == true end)
+            into:Add(field, tall, shown)
         end
+    end
+    local function Stacked(row) return row.kind == "slider" or row.kind == "dropdown" or row.kind == "swatch" end
+    for _, row in ipairs(rows) do
+        if objects[row.id] ~= "behaviour" then
+            Field(stack, row, inner, Stacked(row), function() return ObjectOf(selected) == objects[row.id] and row:Shown() == true end)
+        elseif not tabbed then
+            Field(stack, row, inner, Stacked(row), function() return selected == nil and row:Shown() == true end)
+        end
+    end
+    if tabbed then
+        local wide = math.min(width, 660)
+        behaviour = V.Stack(w, w, 0, 44, wide, height + 40)
+        behaviour.scroll:Hide()
+        local order, sections = {}, {}
+        for _, row in ipairs(rows) do
+            if objects[row.id] == "behaviour" then
+                local name = row.section and row.section:GetName() or spec.name
+                if not sections[name] then sections[name] = {}; order[#order + 1] = name end
+                table.insert(sections[name], row)
+            end
+        end
+        for _, name in ipairs(order) do
+            behaviour:Heading(name, function()
+                for _, row in ipairs(sections[name]) do if row:Shown() then return true end end
+                return false
+            end)
+            for _, row in ipairs(sections[name]) do
+                Field(behaviour, row, wide - 14, false, function() return row:Shown() == true end)
+            end
+        end
+        tabs = C.Segmented(ctx, w, 220, { { value = "design", label = "Design" }, { value = "behaviour", label = "Behavior" } }, "design",
+            function(value) mode = value; if drag then drag.Cancel() end; refresh() end)
+        U.Place(tabs, w, 0, 2, 220)
     end
 
     refresh = function()
         history.Sync("page")
+        local design = mode == "design"
+        stage.frame:SetShown(design)
+        context.frame:SetShown(design and editing)
+        inspector:SetShown(design and editing)
+        if library then library.frame:SetShown(design and editing) end
+        bar:SetShown(design)
+        if behaviour then
+            behaviour.scroll:SetShown(not design)
+            tabs:SetValue(mode)
+            if not design then behaviour:Layout(); return end
+        end
         stage:Select(selected)
         stage:Refresh()
-        if selected and not surfaces[selected] and selected ~= "background" and selected ~= "border" and not partByKey[selected] then
+        -- a part that is no longer drawn gives way to its element, or to nothing
+        if selected and not partByKey[selected] and not selected:match("^element:")
+            and selected ~= "whole" and selected ~= "background" and selected ~= "border" then
             selected = nil; stage:Select(nil); stage:Refresh()
         end
         bar:Paint()
-        if library then library:Paint(spec.library.state, selected) end
+        if library then
+            local id = ElementOf(selected)
+            library:Paint(function(item)
+                local included, note, drawn = E.state(item)
+                return included, note, drawn ~= false
+            end, id, E.listed and function(item) return showAll or E.listed(item) end or nil)
+        end
         if not editing then return end
-        local top = 8 + crumbs:Set(selected and { { spec.name, function() Select(nil) end }, { ObjectName(selected) } } or {})
-        title:SetText(selected and ObjectName(selected) or spec.name)
-        U.Place(title, inspector, 12, top + 4, right - 24)
-        local below = top + 10 + math.max(24, math.ceil(title:GetStringHeight() or 20))
-        detail:SetText(not selected and "How it behaves. Click the preview to change how it looks."
-            or partByKey[selected] and spec.shared or "")
-        U.Place(detail, inspector, 12, below, right - 24)
-        below = below + math.ceil(detail:GetStringHeight() or 0) + 10
-        U.Place(stack.scroll, inspector, 10, below, inner, height - below - 8)
+        context:Paint()
+        local element, part = ElementOf(selected)
+        local steps = {}
+        if selected then
+            steps[1] = { spec.name, function() Select("whole") end }
+            if part and part.parent then steps[#steps + 1] = { part.parent, function() Select(selected) end } end
+            steps[#steps + 1] = { ObjectName(selected) }
+        end
+        local top = 8 + crumbs:Set(steps) + 4
+        local object, any = ObjectOf(selected), false
+        for _, row in ipairs(rows) do
+            if objects[row.id] == object and row:Shown() then any = true; break end
+        end
+        title:SetText(selected and ObjectName(selected) or "Nothing selected")
+        local words = ""
+        if not selected then words = "Click a part of the preview, or choose one above it."
+        elseif element ~= nil and not any then words = spec.shared or ("It has no settings of its own. Choose " .. wholeName .. " for size and spacing.")
+        elseif element ~= nil then
+            local _, note = E.state(element)
+            words = note or ""
+        end
+        detail:SetText(words)
+        U.Place(title, inspector, 12, top, right - 24)
+        local y = top + math.max(20, math.ceil(title:GetStringHeight() or 16)) + 8
+        U.Place(detail, inspector, 12, y, right - 24)
+        if words ~= "" then y = y + math.max(14, math.ceil(detail:GetStringHeight() or 14)) + 10 end
+        U.Place(stack.scroll, inspector, 10, y, inner, height - y - 8)
         stack:Layout()
     end
 
+    -- Search and links land on the object, or the view, that holds the row.
     w.selectRow = function(id)
         local object = objects[id]
         if not object or not fields[id] then return false end
-        local target = object ~= "behaviour" and object or nil
+        if object == "behaviour" and tabbed then mode = "behaviour"; refresh(); return true end
+        mode = "design"
+        if object == "behaviour" then Select(nil); return true end
         for _, part in ipairs(parts) do
-            if (part.object or "layout") == object then target = part.key; break end
+            if part.object == object then Select(part.key); return true end
         end
-        Select(target)
+        if E then
+            for _, item in ipairs(E.items) do
+                if E.object and E.object(item[1]) == object then SelectElement(item[1]); return true end
+            end
+        end
+        Select(object)
         return true
     end
-    w.review.selectBackground = function() return Select("background") end
-    w.review.selectBorder = function() return Select("border") end
-    w.review.selectPart = function(key) return Select(type(key) == "string" and partByKey[key] and key or parts[1] and parts[1].key or nil) end
-    w.review.canvas = function() return Select(nil) end
+    w.review = w.review or {}
+    local function Design(key) mode = "design"; return Select(key) end
+    w.review.selectBackground = function() return Design("background") end
+    w.review.selectBorder = function() return Design("border") end
+    w.review.selectWhole = function() return Design("whole") end
+    w.review.selectPart = function(key) return Design(type(key) == "string" and partByKey[key] and key or parts[1] and parts[1].key or nil) end
+    w.review.canvas = function() return Design(nil) end
+    w.review.behaviour = function() if behaviour then mode = "behaviour"; refresh() end return true end
+    w.review.actions = function(key) return Actions(key) end
+    w.review.destination = function(id) return drag and drag.Find(id) end
+    w.review.undo = function() history.Undo("page"); S.Refresh() end
     function w:VisualReviewDetails() return { selected = selected, parts = #parts, rows = #rows } end
 
     U.OnRefresh(w, refresh)
@@ -234,6 +561,7 @@ function S.VisualEditor(w, spec)
     w:HookScript("OnHide", function()
         stage:CloseMenu()
         if not editing then bar:SetPreview(false) end
+        selected, mode = nil, "design"   -- the next visit starts clean
         if spec.onHide then spec.onHide() end
     end)
 end

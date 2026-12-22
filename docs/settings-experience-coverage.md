@@ -189,3 +189,25 @@ The `adventuresettings` native capture selection covers the changed workspaces, 
 | `npcs`, `npcsList`, `guildLocations` | Unchanged; not refined. |
 
 Capture selection: `qolsettings`.
+
+## Canvas adoption
+
+A page that only renders or captures on the Canvas is not migrated. Columns: the Canvas workspace shows the feature;
+its supported editing interactions work; what it edits reaches the running feature; checked in the game; approved by
+the owner. "No" under native and approval means nobody has reported it yet.
+
+| Consumer | Workspace | Interactive editing | Runtime | Native | Owner |
+| --- | --- | --- | --- | --- | --- |
+| Dungeon Tracker | Yes | Add, remove, drag rows and elements, parts, resize, undo, menus | Yes | In owner testing | Reference experience |
+| Marker Bar | Yes | Add, remove, drag to reorder, whole/background/border, steppers, undo, menus, Design and Behavior | Yes (new saved bar order) | No | No |
+| Camping Bar | Yes | Character-aware preview, catalogue filter, add, remove, drag professions/fire/bag, leave one object off, Design and Behavior | Yes (new saved order) | No | No |
+| Sleeping Bag Bar | Yes | Select parts, show or hide the icon | Yes | No | No |
+| Food and Drink | Yes | Select, show or hide each button; order is fixed | Yes | No | No |
+| Fishing HUD | Yes | Select, show or hide each piece; screen placement is not on the Canvas | Yes | No | No |
+| Notification appearance | Yes | Select and format only; the card has fixed parts | Yes | No | No |
+| Navigation appearance | Yes | Select and format only | Yes | No | No |
+| Map Toolbar | No (switches only) | None | n/a | n/a | n/a |
+
+Not supported by the runtime and not offered: reordering camping objects inside one profession, per-marker size,
+reordering the food and drink buttons, and moving the Clear marker button from the end of the bar.
+

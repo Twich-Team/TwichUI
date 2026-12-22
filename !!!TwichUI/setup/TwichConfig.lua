@@ -1700,7 +1700,7 @@ local function Define()
     Switches(g, { "markersBar" })
     do
         local MB = R.MarkerBar
-        local keys = { "modifier", "where", "combat", "side", "offsetX", "offsetY", "iconSize", "spacing", "scale", "remove" }
+        local keys = { "modifier", "where", "combat", "side", "offsetX", "offsetY", "iconSize", "spacing", "scale", "remove", "order" }
         for id = 1, 8 do keys[#keys + 1] = "show" .. id end
         Table(g, { "ui", "markerBar" }, MB, keys, MB and MB.ENUMS or {})
         local idx = g.index.markerBar
@@ -1708,7 +1708,8 @@ local function Define()
             for id = 1, 8 do if idx["show" .. id] then idx["show" .. id].label = R.Markers.Name("target", id) .. " on the marker bar" end end
             if idx.where then idx.where.label = "Marker bar placement" end
             if idx.combat then idx.combat.label = "Marker bar in combat" end
-            if idx.remove then idx.remove.label = "Marker bar Remove button" end
+            if idx.remove then idx.remove.label = "Marker bar Clear marker button" end
+            if idx.order then idx.order.label = "Marker bar order" end
         end
         Table(g, { "ui", "markerBarStyle" }, MB and MB.Style, LOOK, LOOK_ENUMS)
     end
@@ -1730,7 +1731,7 @@ local function Define()
         local keys = {}
         if CB then
             for _, key in ipairs(CB.LOOK_KEYS) do keys[#keys + 1] = key end
-            for _, key in ipairs({ "showFire", "showBag", "best", "onlyBags", "eat", "eatMode", "eatSit" }) do keys[#keys + 1] = key end
+            for _, key in ipairs({ "showFire", "showBag", "best", "onlyBags", "eat", "eatMode", "eatSit", "order" }) do keys[#keys + 1] = key end
             for _, grp in ipairs(R.CampingData.GROUPS) do
                 keys[#keys + 1] = "grp_" .. grp.key
                 for _, o in ipairs(grp.objects) do keys[#keys + 1] = "obj_" .. o.item end

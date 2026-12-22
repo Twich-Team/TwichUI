@@ -173,15 +173,14 @@ Utility glyphs come from the owner's Quiet Forged pack ([reference](reference-pa
 
 ### Lightweight visual editor
 
-`S.VisualEditor(w, spec)` (`center/VisualEditor.lua`) puts a feature on the Canvas without an editor of its own. The
-page's registered rows are the controls, so saved values, limits and guards are unchanged. The adapter gives
-`render(box)` (the feature's own renderer, returning a size and clickable parts), `classify(row)` (which object a row
-styles; unclassified rows styling neither background nor border belong to the whole feature), and optionally
-`include`, `extra`, `library`, `objectName`, `shared`, `values`, `partMenu` and `onHide`. Undo and redo cover the
-rows. Adapters live in `center/VisualAdapters.lua`: Marker Bar, Camping Bar, Sleeping Bag Bar, Notification
-appearance, Food and Drink, Fishing HUD and Navigation appearance. Map Toolbar has only switches and stays a settings
-page. A feature renderer offers a `Sample(parent)` that builds a separate, unnamed, non-secure copy and never touches
-the live frame.
+`S.VisualEditor(w, spec)` (`center/VisualEditor.lua`) is the shared editing experience for small compositions. The
+framework owns selection (part, whole, background, border) and breadcrumb, the context bar and menu, the element
+palette with add, remove, drag, insertion cues and drop targets, undo and redo, and the Design and Behavior views
+(tabs only with three or more behavior rows). The adapter supplies `render(box)` from the feature's own renderer,
+`classify(row)`, and `elements` with only the operations the runtime supports (`add`, `remove`, `move`); a preview
+should use the production eligibility logic. Controls are the page's registered rows, so saved values, limits and
+guards are unchanged. A renderer offers a separate, unnamed, non-secure `Sample(parent)` and never touches the live
+frame. Adoption status is in `../settings-experience-coverage.md`.
 
 ## Scrollbar variants
 

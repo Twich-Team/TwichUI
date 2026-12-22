@@ -33,6 +33,9 @@ function V.Toolbar(w, parent, right, y, stage, spec)
             U.Place(item.frame, parent, x, item.frame == label and y + 8 or y + 1)
         end
     end
+    function bar:SetShown(shown)
+        for _, item in ipairs(order) do item.frame:SetShown(shown) end
+    end
     function bar:SetPreview(value)
         on = value == true
         spec.preview(on)
@@ -106,8 +109,22 @@ function V.Library(w, parent, x, y, width, height, items, spec)
     local drop = V.Ring(w.ctx, panel, 2)
     drop:SetFrameLevel(panel:GetFrameLevel() + 40)
     local library = { frame = panel, highlight = function(on) drop:SetShown(on == true) end }
-    function library:Paint(stateOf, selected)
+    -- leaves room at the bottom for a control of the caller's
+    function library:Reserve(px) U.Place(scroll, panel, 6, top, rowW, height - top - 4 - px) end
+    function library:Paint(stateOf, selected, listed)
         state = stateOf
+        -- a catalogue filter closes the gaps it leaves
+        local at = 0
+        for _, item in ipairs(items) do
+            local t = tiles[item[1]]
+            local shown = not listed or listed(item[1]) == true
+            t.tile:SetShown(shown)
+            if shown then
+                U.Place(t.tile, body, 0, at, rowW, rowH)
+                at = at + rowH + gap
+            end
+        end
+        body:SetHeight(math.max(1, at))
         for id, t in pairs(tiles) do
             local present, _, visible = stateOf(id)
             t.tile:SetSelected(id == selected)

@@ -71,6 +71,7 @@ C.LIMITS = { size = { 20, 64 }, spacing = { 0, 24 }, perLine = { 1, 20 }, border
     restWidth = { 80, 600 }, restHeight = { 6, 48 }, restTextSize = { 8, 28 }, restTimerSize = { 8, 28 },
     restBorderSize = { 0, 32 }, restBorderOpacity = { 0, 100 },
     restNotchWidth = { 1, 6 }, restOpacity = { 10, 100 }, restLinger = { 0, 60 } }
+C.DEFAULTS.order = ""   -- the arrangement ("bag,fire,alchemy,..."); empty is the professions' own order
 C.LAYOUTS = { horizontal = true, vertical = true }
 C.EAT_MODES = { auto = true, choose = true }
 local COLOR_KEYS = { borderColor = true, restFill = true, restDoneColor = true, restBack = true, restBorderColor = true,
@@ -105,6 +106,7 @@ local function Valid(key, value)
     if limit then
         return type(value) == "number" and value == value and value >= limit[1] and value <= limit[2]
             and math.floor(value) == value
+    elseif key == "order" then return value == "" or S.ParseOrder(value) ~= nil
     elseif key == "layout" then return C.LAYOUTS[value] == true
     elseif key == "eatMode" then return C.EAT_MODES[value] == true
     elseif NAME_KEYS[key] then return Borders.ValidName(value)
@@ -175,6 +177,7 @@ end
 local function Options()
     local o = { showFire = C.Get("showFire"), showBag = C.Get("showBag"), best = C.Get("best"), onlyBags = C.Get("onlyBags") }
     o.eat = C.Get("eat")
+    o.order = S.ParseOrder(C.Get("order"))
     for _, g in ipairs(D.GROUPS) do
         o["grp_" .. g.key] = C.Get("grp_" .. g.key)
         for _, obj in ipairs(g.objects) do o["obj_" .. obj.item] = C.Get("obj_" .. obj.item) end
@@ -397,6 +400,36 @@ local function Resolve(list)
         if e.group then e.groupName = D.GROUP_BY_KEY[e.group].name end
     end
     return waiting
+end
+
+-- The arrangement as a list, the professions' own order when the player has not changed it.
+function C.Order() return S.ParseOrder(C.Get("order")) or S.DefaultOrder() end
+
+function C.SetOrder(list)
+    local text = table.concat(list, ",")
+    if text == table.concat(S.DefaultOrder(), ",") then text = "" end
+    return C.Set("order", text)
+end
+
+-- For the settings picture: what this character's bar holds now, by the same rules and settings as the real one,
+-- and which parts this character has any use for. Reads only.
+function C.Preview()
+    local facts = Facts()
+    local list = S.Plan(facts, Options())
+    Resolve(list)
+    local function Held(item) return (facts.count[item] or 0) > 0 end
+    local usable = { fire = facts.fireSpell == true, bag = Held(D.SLEEPING_BAG) }
+    for _, fire in ipairs(D.FIRES) do
+        if Held(fire.item) or facts.known[fire.spell] == true then usable.fire = true end
+    end
+    for _, group in ipairs(D.GROUPS) do
+        local has = facts.rank[group.line] ~= nil
+        for _, object in ipairs(group.objects) do
+            if Held(object.item) or facts.known[object.spell] == true then has = true end
+        end
+        usable[group.key] = has
+    end
+    return list, usable
 end
 
 ---------------------------------------------------------------------------

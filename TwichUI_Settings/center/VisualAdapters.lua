@@ -8,30 +8,61 @@ local S = R.SettingsCenter
 ---------------------------------------------------------------------------
 S.Register("markersBar", function(w)
     local M, B = R.Markers, R.MarkerBar
-    local REMOVE = [[Interface\Buttons\UI-GroupLoot-Pass-Up]]
-    local function Part(id)
-        return id == 0 and "Remove button" or M.Name("target", id)
+    local CLEAR = [[Interface\Buttons\UI-GroupLoot-Pass-Up]]
+    local function Name(id) return id == 0 and "Clear marker button" or M.Name("target", id) end
+    local function Included(id)
+        if id == 0 then return B.Get("remove") end
+        return B.Get("show" .. id)
     end
-    -- the Remove button has its own registered row; the eight ticks are the bar's saved switches
-    local shows = {}
-    for id = 1, M.COUNT do
-        shows["show" .. id] = { GetValue = function() return B.Get("show" .. id) end, SetValue = function(_, on) B.Set("show" .. id, on) end }
+    local function Saved(key)
+        return { GetValue = function() return B.Get(key) end, SetValue = function(_, value) B.Set(key, value) end }
     end
-    local function Saved(id)
-        if id ~= 0 then return shows["show" .. id] end
-        local row = R.SettingsKit.rowsById.markerBarRemove
-        return row and row:GetSetting()
-    end
+    -- the eight ticks and the order are the bar's saved values; the clear button has its own registered row
+    local values = { order = Saved("order") }
+    for id = 1, M.COUNT do values["show" .. id] = Saved("show" .. id) end
     local items = {}
-    for id = 1, M.COUNT do items[#items + 1] = { id, M.Name("target", id), M.Texture("target", id), M.Name("target", id) } end
-    items[#items + 1] = { 0, "Remove button", REMOVE, "Remove button" }
+    for id = 1, M.COUNT do items[#items + 1] = { id, Name(id), M.Texture("target", id), Name(id) } end
+    items[#items + 1] = { 0, Name(0), CLEAR, Name(0) }
+    -- puts id before the given marker (nil: at the end); the clear button always stays last
+    local function Move(id, before)
+        if id == 0 or id == before then return end
+        local list = B.Order()
+        for i, other in ipairs(list) do if other == id then table.remove(list, i); break end end
+        local at = #list + 1
+        for i, other in ipairs(list) do if other == before then at = i; break end end
+        table.insert(list, at, id)
+        B.SetOrder(list)
+    end
+    local function Include(id, on)
+        if id == 0 then B.Set("remove", on) else B.Set("show" .. id, on) end
+    end
 
     S.VisualEditor(w, {
-        page = "markersBar", name = "Marker bar", values = shows, shared = "Size and spacing apply to every marker.",
+        page = "markersBar", name = "Marker bar", whole = "Whole bar", values = values,
+        shared = "Size and spacing are set for the whole bar.",
+        objectName = function(key) return key == "background" and "Background" or nil end,
         classify = function(row)
             local id = row.id:lower()
-            if id:find("iconsize", 1, true) or id:find("spacing", 1, true) or id:find("scale", 1, true) then return "layout" end
+            if id == "markerbarremove" then return "clear" end
+            if id:find("iconsize", 1, true) or id:find("spacing", 1, true) or id:find("scale", 1, true) or id:find("reset-the-bar-s-look", 1, true) then return "whole" end
         end,
+        -- the canvas is the preview, so the look's own preview button is not repeated here
+        include = function(row) return row.id ~= "markersBar:preview" end,
+        quick = { whole = { { "markerBarIconSize", "Size" }, { "markerBarSpacing", "Space" } } },
+        elements = {
+            title = "Markers", intro = "Click or drag onto the bar.", used = "On the bar. Drag to move it.", items = items,
+            addLabel = "Add to bar", removeLabel = "Remove from bar",
+            name = Name,
+            object = function(id) return id == 0 and "clear" or nil end,
+            state = function(id)
+                local on = Included(id)
+                return on, id == 0 and "Clicking it in game clears your target's marker. It always sits last." or nil, on
+            end,
+            add = function(id, before) Include(id, true); if before then Move(id, before) end end,
+            remove = function(id) Include(id, false) end,
+            move = Move,
+            movable = function(id) return id ~= 0 end,
+        },
         render = function(box)
             local sample = B.Sample(box)
             return {
@@ -41,31 +72,12 @@ S.Register("markersBar", function(w)
                     local size, gap, parts = B.Get("iconSize"), B.Get("spacing"), {}
                     local pad = (fh - size) / 2
                     for i, id in ipairs(B.Items()) do
-                        parts[#parts + 1] = { key = "marker:" .. id, title = Part(id),
+                        parts[#parts + 1] = { key = "marker:" .. id, element = id, object = id == 0 and "clear" or nil, title = Name(id),
                             x = pad + (i - 1) * (size + gap), y = pad, w = size, h = size }
                     end
                     return math.max(fw, size + pad * 2), fh, parts
                 end,
             }
-        end,
-        library = {
-            title = "Markers", intro = "Click to put one on the bar.", used = "On the bar. Click to select it.", items = items,
-            state = function(id)
-                local on = id == 0 and B.Get("remove") or id ~= 0 and B.Get("show" .. id)
-                return on == true, nil, true
-            end,
-            click = function(id, select, write)
-                local on = id == 0 and B.Get("remove") or id ~= 0 and B.Get("show" .. id)
-                if on then return select("marker:" .. id) end
-                local setting = Saved(id)
-                if setting then write(setting, true) end
-            end,
-        },
-        partMenu = function(key, write)
-            local id = tonumber(key:match("^marker:(%d+)$"))
-            local setting = id and Saved(id)
-            if not setting then return {} end
-            return { { label = "Take off the bar", destructive = true, action = function() write(setting, false) end } }
         end,
         onHide = function() if B.ShowPreview then B.ShowPreview(false) end end,
     })
@@ -92,76 +104,101 @@ end
 ---------------------------------------------------------------------------
 S.Register("camping", function(w)
     local CB, D = R.Camping, R.CampingData
-    local groupOf, items, names = {}, {}, {}
+    local KEY = { fire = "showFire", bag = "showBag" }
+    local NAME = { fire = "Campfire", bag = "Sleeping bag" }
+    local items, groupOf = {}, {}
+    local icons = { fire = ItemIcon(D.FIRES[#D.FIRES].item), bag = ItemIcon(D.SLEEPING_BAG) }
     for _, group in ipairs(D.GROUPS) do
         local look = R.CampingProfessions and R.CampingProfessions[group.key]
+        KEY[group.key], NAME[group.key] = "grp_" .. group.key, group.name
+        icons[group.key] = look and look.icon or UNKNOWN
         for _, object in ipairs(group.objects) do groupOf[object.item] = group.key end
-        items[#items + 1] = { group.key, group.name, look and look.icon or UNKNOWN, group.name }
-        names["group:" .. group.key] = group.name
     end
-    items[#items + 1] = { "showFire", "Campfire", ItemIcon(D.FIRES[#D.FIRES].item), "Campfire button" }
-    items[#items + 1] = { "showBag", "Sleeping bag", ItemIcon(D.SLEEPING_BAG), "Cozy Sleeping Bag" }
-    local rowOf = { showFire = "campingFire", showBag = "campingBag" }
+    for _, unit in ipairs(R.CampingState.DefaultOrder()) do items[#items + 1] = { unit, NAME[unit], icons[unit], NAME[unit] } end
+    local function Object(unit) return (unit == "fire" or unit == "bag") and unit or "group:" .. unit end
 
-    local function Entries()
-        local out = {}
-        if CB.Get("showFire") then out[#out + 1] = { item = D.FIRES[#D.FIRES].item, title = "Campfire" } end
-        for _, group in ipairs(D.GROUPS) do
-            if CB.Get("grp_" .. group.key) then
-                local chosen = {}
-                for _, object in ipairs(group.objects) do
-                    if CB.Get("obj_" .. object.item) then chosen[#chosen + 1] = object end
-                end
-                if CB.Get("best") then chosen = { chosen[#chosen] } end
-                for _, object in ipairs(chosen) do
-                    out[#out + 1] = { item = object.item, title = group.name .. ": " .. object.name, object = "group:" .. group.key }
-                end
-            end
-        end
-        if CB.Get("showBag") then out[#out + 1] = { item = D.SLEEPING_BAG, title = "Sleeping bag" } end
-        return out
+    -- what this character's bar holds, read once per paint by the renderer below
+    local list, usable, drawn = {}, {}, {}
+    local function Unit(entry)
+        if entry.kind == "fire" then return "fire" elseif entry.kind == "bag" then return "bag" end
+        return entry.group
     end
+    local function Move(unit, before)
+        if unit == before then return end
+        local order = CB.Order()
+        for i, other in ipairs(order) do if other == unit then table.remove(order, i); break end end
+        local at = #order + 1
+        for i, other in ipairs(order) do if other == before then at = i; break end end
+        table.insert(order, at, unit)
+        CB.SetOrder(order)
+    end
+
     S.VisualEditor(w, {
-        page = "camping", name = "Camping bar",
-        objectName = function(key) return key == "background" and "Bar" or names[key] end,
+        page = "camping", name = "Camping bar", whole = "Whole bar",
+        values = { order = { GetValue = function() return CB.Get("order") end, SetValue = function(_, value) CB.Set("order", value) end } },
+        objectName = function(key)
+            local group = key:match("^group:(.+)$")
+            return group and NAME[group] or NAME[key]
+        end,
+        vertical = function() return CB.Get("layout") == "vertical" end,
         classify = function(row)
             local group = row.id:match("^campingGroup_(.+)$")
             if group then return "group:" .. group end
             local item = tonumber(row.id:match("^campingObject_(%d+)$"))
             if item and groupOf[item] then return "group:" .. groupOf[item] end
+            if row.id == "campingFire" then return "fire" end
+            if row.id == "campingBag" then return "bag" end
             if Has(row.id, "border") then return "border" end
-            if Has(row.id, "size", "spacing", "zoom", "perline", "layout", "opacity") then return "background" end
+            if Has(row.id, "campingeat") then return "behaviour" end
+            if Has(row.id, "size", "spacing", "zoom", "perline", "layout", "opacity", "mouseover", "showcount", "reset-look") then return "whole" end
         end,
-        library = {
-            title = "On the bar", intro = "Click to add or edit.", used = "On the bar. Click to see its choices.", items = items,
-            state = function(id)
-                local on
-                if rowOf[id] then on = CB.Get(id) else on = CB.Get("grp_" .. id) end
-                return on == true, nil, true
+        quick = { whole = { { "campingSize", "Size" }, { "campingSpacing", "Space" } } },
+        partMenu = function(part, write)
+            local item = tonumber(part.key:match(":(%d+)$"))
+            local row = item and R.SettingsKit.rowsById["campingObject_" .. item]
+            if not row then return {} end
+            return { { label = "Leave this object off", destructive = true, action = function() write(row:GetSetting(), false) end } }
+        end,
+        elements = {
+            title = "On the bar", intro = "Click or drag onto the bar.", used = "On the bar. Drag to move it.", items = items,
+            addLabel = "Add to bar", removeLabel = "Remove from bar", filterLabel = "Show unavailable",
+            name = function(unit) return NAME[unit] end,
+            object = Object,
+            listed = function(unit) return usable[unit] == true end,
+            state = function(unit)
+                local on = CB.Get(KEY[unit]) == true
+                local note
+                if not usable[unit] then note = "This character has nothing here yet. Your choice is kept."
+                elseif on and not drawn[unit] then note = "Turned on, with nothing to show for this character right now." end
+                return on, note, drawn[unit] == true
             end,
-            click = function(id, select, write)
-                local row = R.SettingsKit.rowsById[rowOf[id] or "campingGroup_" .. id]
-                if not row then return end
-                local setting = row:GetSetting()
-                if rowOf[id] then write(setting, not CB.Get(id)); return select(nil) end
-                if not CB.Get("grp_" .. id) then write(setting, true) end
-                select("group:" .. id)
-            end,
+            add = function(unit, before) CB.Set(KEY[unit], true); if before then Move(unit, before) end end,
+            remove = function(unit) CB.Set(KEY[unit], false) end,
+            move = Move,
         },
         render = function(box)
             local sample = CB.Sample(box)
+            local empty = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            empty:SetPoint("CENTER", box, "TOPLEFT", 130, -20)
             return {
                 scale = function() return 1 end,
                 update = function()
-                    local list = Entries()
-                    for _, entry in ipairs(list) do entry.icon = ItemIcon(entry.item) end
+                    list, usable = CB.Preview()
+                    drawn = {}
                     local fw, fh, places = sample.Update(list)
                     local parts = {}
                     for i, at in ipairs(places) do
-                        parts[i] = { key = "button:" .. i, title = list[i].title, object = list[i].object or "background",
+                        local entry = list[i]
+                        local unit = Unit(entry)
+                        if unit then drawn[unit] = true end
+                        parts[i] = { key = (unit or entry.kind) .. ":" .. tostring(entry.item or entry.spell), element = unit,
+                            object = unit and Object(unit) or nil, parent = entry.group and NAME[entry.group] or nil,
+                            title = entry.kind == "eat" and "Eat button" or entry.group and entry.name or NAME[unit],
                             x = at.x, y = at.y, w = at.size, h = at.size }
                     end
-                    return math.max(fw, CB.Get("size")), math.max(fh, CB.Get("size")), parts
+                    empty:SetText(#list == 0 and "Nothing on the bar for this character yet." or "")
+                    if #list == 0 then return 260, 40, parts end
+                    return fw, fh, parts
                 end,
             }
         end,
@@ -173,14 +210,14 @@ end)
 ---------------------------------------------------------------------------
 S.Register("campingRest", function(w)
     S.VisualEditor(w, {
-        page = "campingRest", name = "Sleeping bag bar",
+        page = "campingRest", name = "Sleeping bag bar", whole = "Whole bar",
         classify = function(row)
             if Has(row.id, "border") then return "border" end
             if Has(row.id, "restback") then return "background" end
             if Has(row.id, "resticon") then return "icon" end
             if Has(row.id, "font", "outline", "text", "label", "timer") then return "words" end
             if Has(row.id, "fill", "done", "texture", "smooth", "notch") then return "fill" end
-            if Has(row.id, "width", "height", "opacity") then return "background" end   -- the whole bar
+            if Has(row.id, "width", "height", "opacity") then return "whole" end
         end,
         render = function(box)
             local sample = R.CampingRest.Sample(box)
@@ -189,7 +226,7 @@ S.Register("campingRest", function(w)
                 update = function()
                     local fw, fh, left = sample.Update()
                     local parts = {}
-                    if left > 0 then parts[1] = { key = "rest:icon", object = "icon", title = "Icon", x = 0, y = 0, w = fh, h = fh } end
+                    if left > 0 then parts[1] = { key = "rest:icon", element = "icon", object = "icon", title = "Icon", x = 0, y = 0, w = fh, h = fh } end
                     local track = math.max(1, fw - left)
                     parts[#parts + 1] = { key = "rest:fill", object = "fill", title = "Progress", x = left, y = 0, w = track, h = fh }
                     parts[#parts + 1] = { key = "rest:words", object = "words", title = "Words and timer", x = left + 2, y = fh * .2,
@@ -198,6 +235,16 @@ S.Register("campingRest", function(w)
                 end,
             }
         end,
+        elements = {
+            title = "Parts", intro = "Click to add or edit.", used = "Shown. Click to edit.",
+            items = { { "icon", "Sleeping bag icon", ItemIcon(R.CampingData.SLEEPING_BAG), "Sleeping bag icon" } },
+            addLabel = "Show icon", removeLabel = "Hide icon",
+            name = function() return "Icon" end,
+            object = function() return "icon" end,
+            state = function() local on = R.Camping.Get("restIcon") == true; return on, nil, on end,
+            add = function() R.Camping.Set("restIcon", true) end,
+            remove = function() R.Camping.Set("restIcon", false) end,
+        },
         onHide = function() if R.CampingRest.StopMove then R.CampingRest.StopMove() end end,
     })
 end)
@@ -213,12 +260,12 @@ S.Register("notificationsLook", function(w)
         welcome = { "Welcome back", "Continue your adventure" } }
     local OBJECTS = { notifyLookTitleFont = "title", notifyLookTitleColor = "title", notifyLookTextFont = "detail",
         notifyLookBodyColor = "detail", notifyLookDetailColor = "detail", notifyDivider = "divider",
-        notifyLookAccentColor = "divider", notifyLookAccentOpacity = "divider", notifyLookTextScale = "background",
-        notifyLookOutline = "background", notifyLookTextOpacity = "background", notifyLookBgColor = "background",
+        notifyLookAccentColor = "divider", notifyLookAccentOpacity = "divider", notifyLookTextScale = "whole",
+        notifyLookOutline = "whole", notifyLookTextOpacity = "whole", notifyLookBgColor = "background",
         notifyLookBgOpacity = "background", notifyLookPadding = "background" }
     S.VisualEditor(w, {
-        page = "notificationsLook", name = "Notification card",
-        objectName = function(key) return key == "background" and "Card" or nil end,
+        page = "notificationsLook", name = "Notification card", whole = "Whole card",
+        objectName = function(key) return key == "background" and "Backdrop" or nil end,
         classify = function(row) return OBJECTS[row.id] or "behaviour" end,
         render = function(box)
             local card = CreateFrame("Frame", nil, box)
@@ -278,23 +325,24 @@ S.Register("food", function(w)
     local ROW = { food = "foodDrinkFood", drink = "foodDrinkDrink" }
     local NAME = { food = "Food button", drink = "Drink button" }
     S.VisualEditor(w, {
-        page = "food", name = "Food and drink", extra = { "qolMageConjureFoodDrink" },
-        objectName = function(key) return key == "background" and "Buttons" or NAME[key] end,
+        page = "food", name = "Food and drink", whole = "Both buttons", extra = { "qolMageConjureFoodDrink" },
+        objectName = function(key) return NAME[key] end,
         classify = function(row)
             if row.id == ROW.food then return "food" elseif row.id == ROW.drink then return "drink" end
             if Has(row.id, "border") then return "border" end
-            if Has(row.id, "size", "spacing", "layout", "zoom", "opacity", "mouseover", "showcount") then return "background" end
+            if Has(row.id, "size", "spacing", "layout", "zoom", "opacity", "mouseover", "showcount") then return "whole" end
         end,
-        library = {
+        quick = { whole = { { "foodDrinkSize", "Size" }, { "foodDrinkSpacing", "Space" } } },
+        vertical = function() return FD.Get("layout") == "vertical" end,
+        elements = {
             title = "Buttons", intro = "Click to add or edit.", used = "Shown. Click to edit.",
             items = { { "food", "Food", ICON.food, "Food button" }, { "drink", "Drink", ICON.drink, "Drink button" } },
-            state = function(id) return R:Enabled(ROW[id]) == true, nil, true end,
-            click = function(id, Select, Write)
-                local row = R.SettingsKit.rowsById[ROW[id]]
-                if not row then return end
-                if not R:Enabled(ROW[id]) then Write(row:GetSetting(), true) end
-                Select(id)
-            end,
+            addLabel = "Show button", removeLabel = "Hide button",
+            name = function(key) return NAME[key] end,
+            object = function(key) return key end,
+            state = function(key) local on = R:Enabled(ROW[key]) == true; return on, nil, on end,
+            add = function(key) local row = R.SettingsKit.rowsById[ROW[key]]; if row then row:GetSetting():SetValue(true) end end,
+            remove = function(key) local row = R.SettingsKit.rowsById[ROW[key]]; if row then row:GetSetting():SetValue(false) end end,
         },
         render = function(box)
             local group = CreateFrame("Frame", nil, box)
@@ -315,7 +363,7 @@ S.Register("food", function(w)
                             local x, y = vertical and 0 or offset, vertical and offset or 0
                             made[key]:ClearAllPoints()
                             made[key]:SetPoint("TOPLEFT", group, "TOPLEFT", x, -y)
-                            parts[#parts + 1] = { key = key, object = key, title = NAME[key], x = x, y = y, w = size, h = size }
+                            parts[#parts + 1] = { key = key, element = key, object = key, title = NAME[key], x = x, y = y, w = size, h = size }
                             count = count + 1
                         end
                     end
@@ -346,11 +394,28 @@ S.Register("fishingHud", function(w)
         { key = "cast", module = "CastBar", title = "Cast bar", show = "castbar.enabled", scale = "castbar.scale" },
     }
     local NAME = { cast = "Cast bar", list = "Catch list", toast = "Catch notification" }
+    local SHOW = { cast = "fishingCastBar", list = "fishingList", toast = "fishingToasts" }
     S.VisualEditor(w, {
         page = "fishing", name = "Fishing HUD",
         include = function(row) return row.section and SECTIONS[row.section:GetName()] == true end,
         objectName = function(key) return NAME[key] end,
         classify = function(row) return OBJECTS[row.id] or "behaviour" end,
+        elements = {
+            title = "HUD pieces", intro = "Click to add or edit.", used = "Shown. Click to edit.",
+            items = { { "cast", "Cast bar", [[Interface\Icons\Trade_Fishing]], "Cast bar" },
+                { "list", "Catch list", [[Interface\Icons\INV_Misc_Fish_02]], "Catch list" },
+                { "toast", "Catch notification", [[Interface\Icons\INV_Misc_Fish_19]], "Catch notification" } },
+            addLabel = "Show", removeLabel = "Hide",
+            name = function(key) return NAME[key] end,
+            object = function(key) return key end,
+            state = function(key)
+                local row = R.SettingsKit.rowsById[SHOW[key]]
+                local on = row ~= nil and row:GetSetting():GetValue() == true
+                return on, nil, on
+            end,
+            add = function(key) local row = R.SettingsKit.rowsById[SHOW[key]]; if row and row:Enabled() then row:GetSetting():SetValue(true) end end,
+            remove = function(key) local row = R.SettingsKit.rowsById[SHOW[key]]; if row and row:Enabled() then row:GetSetting():SetValue(false) end end,
+        },
         render = function(box)
             local made = {}
             local note = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -390,7 +455,7 @@ S.Register("fishingHud", function(w)
                         sample.frame:SetScale(size[key].scale)
                         sample.frame:ClearAllPoints()
                         sample.frame:SetPoint("TOPLEFT", sample.holder, "TOPLEFT", 0, 0)
-                        parts[#parts + 1] = { key = key, object = key, title = piece.title, x = x, y = y, w = size[key].w, h = size[key].h }
+                        parts[#parts + 1] = { key = key, element = key, object = key, title = piece.title, x = x, y = y, w = size[key].w, h = size[key].h }
                     end
                     return total, upper + 30 + cast.h, parts
                 end,

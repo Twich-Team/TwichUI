@@ -63,6 +63,7 @@ B.DEFAULTS = {
     spacing = 4,
     scale = 100,            -- percent
     remove = true,          -- a Remove button at the end
+    order = "",             -- the bar's own left-to-right order ("8,4,1,..."); empty follows the target cycle
 }
 for id = 1, M.COUNT do B.DEFAULTS["show" .. id] = true end
 B.LIMITS = {
@@ -73,7 +74,21 @@ B.POSITION_DEFAULT = { x = 0, y = 160 }
 
 local function Whole(v) return type(v) == "number" and v == v and v % 1 == 0 and v > -math.huge and v < math.huge end
 
+-- "8,4,1,..." as a list, or nil unless it names every marker exactly once.
+local function Parse(text)
+    if type(text) ~= "string" then return nil end
+    local list, seen = {}, {}
+    for word in text:gmatch("[^,]+") do
+        local id = tonumber(word)
+        if not id or id % 1 ~= 0 or id < 1 or id > M.COUNT or seen[id] then return nil end
+        seen[id] = true
+        list[#list + 1] = id
+    end
+    return #list == M.COUNT and list or nil
+end
+
 function B.Valid(key, value)
+    if key == "order" then return value == "" or Parse(value) ~= nil end
     local enum = B.ENUMS[key]
     if enum then return type(value) == "string" and enum[value] == true end
     local lim = B.LIMITS[key]
@@ -162,11 +177,23 @@ function B.ResetPosition()
     return true
 end
 
--- What is on the bar, in order: target marker numbers, then 0 for the Remove button. The order is the target
--- cycle's; a marker you turned off for the cycle can still be on the bar, and the other way round.
+-- Every marker in the bar's order: its own when the player arranged it, else the target cycle's. A copy.
+function B.Order()
+    return Parse(B.Get("order")) or M.Order("target")
+end
+
+-- Arranges the bar only; the cycle and its keys keep their order. The cycle's own order is stored as "follow".
+function B.SetOrder(list)
+    local text = table.concat(list, ",")
+    if text == table.concat(M.Order("target"), ",") then text = "" end
+    return B.Set("order", text)
+end
+
+-- What is on the bar, in order: target marker numbers, then 0 for the Remove button. A marker you turned off for the
+-- cycle can still be on the bar, and the other way round.
 function B.Items()
     local list = {}
-    for _, id in ipairs(M.Order("target")) do
+    for _, id in ipairs(B.Order()) do
         if B.Get("show" .. id) then list[#list + 1] = id end
     end
     if B.Get("remove") then list[#list + 1] = 0 end

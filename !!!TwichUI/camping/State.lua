@@ -88,23 +88,50 @@ local function Best(entries)
     return out
 end
 
+-- The parts of the bar that can be arranged: the campfire, each profession and the sleeping bag. The eat button
+-- always comes last. A new list every time.
+function S.DefaultOrder()
+    local out = { "fire" }
+    for _, group in ipairs(D.GROUPS) do out[#out + 1] = group.key end
+    out[#out + 1] = "bag"
+    return out
+end
+
+-- "bag,fire,alchemy,..." as a list, or nil unless it names every part exactly once.
+function S.ParseOrder(text)
+    if type(text) ~= "string" or text == "" then return nil end
+    local known = {}
+    for _, key in ipairs(S.DefaultOrder()) do known[key] = true end
+    local list = {}
+    for word in text:gmatch("[^,]+") do
+        if not known[word] then return nil end
+        known[word] = nil
+        list[#list + 1] = word
+    end
+    if next(known) then return nil end
+    return list
+end
+
 function S.Plan(facts, opts)
     facts, opts = facts or {}, opts or {}
     local list = {}
-    if opts.showFire ~= false then
-        local fire = FireEntry(facts, opts)
-        if fire then list[#list + 1] = fire end
-    end
-    for _, group in ipairs(D.GROUPS) do
-        if opts["grp_" .. group.key] ~= false then
+    local byKey = {}
+    for _, group in ipairs(D.GROUPS) do byKey[group.key] = group end
+    for _, unit in ipairs(opts.order or S.DefaultOrder()) do
+        local group = byKey[unit]
+        if unit == "fire" then
+            local fire = opts.showFire ~= false and FireEntry(facts, opts)
+            if fire then list[#list + 1] = fire end
+        elseif unit == "bag" then
+            if opts.showBag ~= false and Number(facts.count and facts.count[D.SLEEPING_BAG]) > 0 then
+                list[#list + 1] = { kind = "bag", state = "have", item = D.SLEEPING_BAG, name = "Cozy Sleeping Bag",
+                    count = facts.count[D.SLEEPING_BAG] }
+            end
+        elseif group and opts["grp_" .. group.key] ~= false then
             local entries = GroupEntries(group, facts, opts)
             if opts.best then entries = Best(entries) end
             for _, e in ipairs(entries) do list[#list + 1] = e end
         end
-    end
-    if opts.showBag ~= false and Number(facts.count and facts.count[D.SLEEPING_BAG]) > 0 then
-        list[#list + 1] = { kind = "bag", state = "have", item = D.SLEEPING_BAG, name = "Cozy Sleeping Bag",
-            count = facts.count[D.SLEEPING_BAG] }
     end
     if opts.eat and facts.eat and Number(facts.eat.count) > 0 then
         list[#list + 1] = { kind = "eat", state = "have", item = facts.eat.item, name = facts.eat.name or "Buff food",
