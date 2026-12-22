@@ -36,6 +36,7 @@ K.GROUPS = {
     { key = "qol", icon = "workspaceQualityOfLife", label = "Quality of Life" },
     { key = "appearance", icon = "workspaceAppearance", label = "Appearance" },
     { key = "profiles", icon = "workspaceProfiles", label = "Profiles" },
+    { key = "sharing", utility = "share", label = "Sharing" },
     { key = "system", icon = "workspaceSystem", label = "System" },
 }
 
@@ -53,7 +54,7 @@ local categories = {
     notifications = "alerts", reminders = "alerts", hazard = "alerts", qol = "qol", food = "qol",
     markers = "combat", chatClean = "interface", camping = "adventure", cozyBag = "adventure",
     adventureTracker = "adventure", gear = "economy",
-    skins = "appearance", profiles = "profiles", sharing = "profiles", troubleshooting = "system",
+    skins = "appearance", profiles = "profiles", sharing = "sharing", troubleshooting = "system",
 }
 local legacyGroups = { everyday = "qol", journey = "adventure", map = "adventure", class = "combat",
     addons = "appearance", config = "system" }

@@ -272,7 +272,7 @@ S.Register("reminders",function(w)
     local recentTransfers={}
     local function OpenShare()
         if Fixture() then Tab("share");return end
-        WithSaved(function() recipientMode="player";player:SetText("");Tab("share") end)
+        WithSaved(function() S.ShareDialog({reminder=selected,name=(RM.Get(selected) or {}).name}) end)
     end
     local send=U.Button(share,"Send reminder",0,427,150,function()
         if not CanMutate() or not selected or History() then return end

@@ -124,6 +124,7 @@ center\TrackerEditor.lua
 center\Adventure.lua
 center\Appearance.lua
 center\Profiles.lua
+center\Sharing.lua
 center\InterfaceCombat.lua
 center\CombatFavor.lua
 center\CombatResources.lua

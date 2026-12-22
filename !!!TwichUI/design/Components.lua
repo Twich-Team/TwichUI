@@ -835,6 +835,7 @@ function C.Check(ctx, parent, label, checked, onChange, toggle, options)
     end
     function b:SetValue(on, animate) mixed=false;value = on == true; Paint(animate) end
     function b:SetMixed(on) mixed=on==true;Paint(false) end
+    function b:SetLabel(value) label=value;Paint(false) end
     function b:GetMixed() return mixed end
     function b:GetValue() return value end
     b:SetScript("OnClick", function()

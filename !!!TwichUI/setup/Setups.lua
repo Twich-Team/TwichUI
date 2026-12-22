@@ -300,6 +300,41 @@ function ST:SaveMine(includeEditMode)
 end
 
 ---------------------------------------------------------------------------
+-- What one send carries, built without saving anything. opts = { addons, twichui, eui, editMode } (booleans) takes
+-- the addon settings as last saved and reads the live parts now; opts.feature = a TwichUI settings group id takes
+-- that one group only. nil when nothing would be carried.
+---------------------------------------------------------------------------
+function ST:Compose(opts)
+    local TC = R.TwichConfig
+    local old = ST.Mine()
+    local mine = {
+        format = 2, created = time(), version = (old and old.version) or 1, source = CharKey(),
+        sourceName = (GetUnitName and GetUnitName("player", true)) or UnitName("player"), tables = {},
+    }
+    if opts.feature then
+        local g = TC and TC.Group(opts.feature)
+        if not g then return nil end
+        local selection = {}
+        for _, other in ipairs(TC.Groups()) do selection[other.id] = other.id == opts.feature end
+        mine.twichui = TC.Build({ selection = selection })
+        mine.scope, mine.label = opts.feature, g.label
+        return mine.twichui and mine or nil
+    end
+    if opts.addons and old then
+        for name, e in pairs(old.tables or {}) do mine.tables[name] = e end
+        mine.addons = old.addons
+    end
+    if opts.twichui and TC then mine.twichui = TC.Build() end
+    if opts.eui then mine.eui = R.Ellesmere.Build() end
+    if opts.editMode then
+        mine.editMode, mine.editModeName = ActiveEditModeString()
+        mine.editModeHash = mine.editMode and LibDeflate:Adler32(mine.editMode) or nil
+    end
+    mine.addons = mine.addons or {}
+    return (next(mine.tables) or mine.twichui or mine.eui or mine.editMode) and mine or nil
+end
+
+---------------------------------------------------------------------------
 -- Addon list: which addons you have, grouped into "one download" each, with
 -- where to get them. Sent along with your configuration so friends get a
 -- checklist of what to install.
@@ -834,7 +869,7 @@ local function CleanPackFields(pack)
         if pack[key] ~= nil and clean(pack[key]) == nil then pack[key] = nil; reset = reset + 1 end
     end
     for _, key in ipairs({ "created", "version", "received" }) do Field(key, Num) end
-    for _, key in ipairs({ "source", "sourceName", "sender", "editMode", "editModeName" }) do Field(key, Text) end
+    for _, key in ipairs({ "source", "sourceName", "sender", "editMode", "editModeName", "scope", "label" }) do Field(key, Text) end
     if pack.eui ~= nil and type(pack.eui) ~= "table" then pack.eui = nil; reset = reset + 1 end
     -- TwichUI's own settings (setup/TwichConfig.lua): its contents were checked when they arrived and are
     -- checked again when reviewed and applied; here only the shape the windows read.

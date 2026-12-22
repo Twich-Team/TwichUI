@@ -8,7 +8,7 @@ local current, currentKey
 local ownTitle={overview=true,explore=true,whatsNew=true,profiles=true,sharing=true,reminders=true,ammoCustom=true}
 local function HasHeader(key) return K.pages[key] and not ownTitle[key] end
 local headerOffset = 0
-local pageTitle, pageIcon, pageDescription, pageHeader
+local pageTitle, pageIcon, pageDescription, pageHeader, pageShare
 local settingQuery=false
 local refreshTimer,textReflowTimer,lastTextReflow
 local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedFrame, clearFocus, backDestination
@@ -71,7 +71,7 @@ local function RouteLabel(key)
 end
 local function BackRoute(key, prior)
     if key=="overview" then return nil end
-    if key=="sharing" then return "profiles" end
+    if key=="sharing" then return "overview" end
     local page=K.pages[key]
     if page and page.parent and S.pages[page.parent] and key~="adventureTrackerLook" then return page.parent end
     if key=="explore" or key=="whatsNew" or key:match("^category:") or key=="profiles" then return "overview" end
@@ -309,10 +309,10 @@ local function Build()
     navScroll.ScrollBar:SetPoint("BOTTOMLEFT",navScroll,"BOTTOMRIGHT",2,0)
     for _,group in ipairs(S.categories) do
         local key=group.key
-        local route=key=="home" and "overview" or key=="profiles" and "profiles" or key=="alerts" and "reminders" or "category:"..key
+        local route=key=="home" and "overview" or (key=="profiles" or key=="sharing") and key or key=="alerts" and "reminders" or "category:"..key
         local guide=C.Fill(ctx,navBody,"accentText",.28,"ARTWORK")
         guide:ClearAllPoints();guide:Hide();navGuides[key]=guide
-        nav[key]=S.NavRow(ctx,navBody,"category",group.label,IconPath(group.icon,64),function() navOpen[key]=nil; S.Open(route) end)
+        nav[key]=S.NavRow(ctx,navBody,"category",group.label,group.utility and R.DesignTheme.Utility(group.utility,"brass",64) or IconPath(group.icon,64),function() navOpen[key]=nil; S.Open(route) end)
     end
     local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",mage="Mage",
         magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Restock",workshop="Workshop",auction="Auction House",gear="Gear Comparison",
@@ -435,6 +435,15 @@ function S.Open(key,rowId)
         local displayed=K.pages[Presentation(key)] or page
         pageTitle:SetText(displayed.name); pageDescription:SetText(displayed.def.description or "")
     end
+    -- A feature the sharing format carries has one Share button, in the same place on every page.
+    local group=headerOffset>0 and R:Enabled("setupSharing") and S.ShareGroup and S.ShareGroup(key)
+    if group and not pageShare then
+        pageShare=S.Canvas.ToolButton(ctx,pageHeader,"share",function()
+            if not S.reviewPrivacy and pageShare.group then S.ShareDialog({feature=pageShare.group}) end
+        end,{label="Share this feature"})
+        U.Place(pageShare,pageHeader,WIDTH-SIDEBAR-95,6)
+    end
+    if pageShare then pageShare.group=group;pageShare:SetShown(group and true or false) end
     local full=IsForesight(key)
     local narrow=IsForesight(key)
     local x=narrow and FORESIGHT_SIDE+12 or SIDEBAR+24

@@ -2372,6 +2372,8 @@ end
 -- Prompts
 ---------------------------------------------------------------------------
 function W:AskAccept(sender, offer)
+    -- The quiet invitation card (setup/SharingHub.lua). Closing it leaves the offer in the Sharing inbox.
+    if R.Sharing then R.Sharing.Invite(sender, offer) return end
     local who = SH.Short(sender)
     -- There's one prompt. If someone else's offer is still waiting on it,
     -- answer that one "not now" so they aren't left hanging when it's replaced.
@@ -2403,7 +2405,7 @@ function W:Received(sender)
     StaticPopupDialogs.TWICHUI_RECEIVED = {
         text = "%s's setup arrived. Open it now?",
         button1 = "Open", button2 = "Later",
-        OnAccept = function() W:Show("received") end,
+        OnAccept = function() if not R:OpenSettings("sharing") then W:Show("received") end end,
         timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
     }
     StaticPopup_Show("TWICHUI_RECEIVED", who)
@@ -2433,7 +2435,7 @@ local function BuildToast()
     toast.bar:SetWidth(280)
     toast.bar:SetPoint("BOTTOMLEFT", toast.icon, "BOTTOMRIGHT", 10, 2)
     toast.bar:SetPoint("RIGHT", -10, 0)
-    toast:SetScript("OnClick", function(self) self:Hide(); W:Show(self.page) end)
+    toast:SetScript("OnClick", function(self) self:Hide(); if not R:OpenSettings("sharing") then W:Show(self.page) end end)
     toast:Hide()
 end
 
@@ -2667,9 +2669,9 @@ end
 -- Edit Mode layout text
 ---------------------------------------------------------------------------
 local em
-function W:ShowEditMode()
+function W:ShowEditMode(sourceKey)
     local src = CurrentSource()
-    local pack = src and src.pack
+    local pack = sourceKey and ST.SourcePack(sourceKey) or (src and src.pack)
     if not (pack and pack.editMode) then return end
     if not em then
         em = CreateFrame("Frame", "TwichUIEditModeText", UIParent)
