@@ -795,8 +795,7 @@ function S.TooltipDesigner(parent, width, w)
 
     end
     local function BuildInspector()
-        ui.inspector = U.Panel(parent, width - RIGHT, TOP, RIGHT, BODY)
-        C.Fill(ctx, ui.inspector, "hoverBackground", .16, "BORDER")
+        ui.inspector = V.Panel(ctx, parent, width - RIGHT, TOP, RIGHT, BODY)
         ui.title = U.Text(ui.inspector, "", "sectionTitle", 12, 10, RIGHT - 24)
         ui.detail = U.Text(ui.inspector, "", "supporting", 12, 36, RIGHT - 24)
         ui.stack = V.Stack(w, ui.inspector, 10, 100, inner, BODY - 108)

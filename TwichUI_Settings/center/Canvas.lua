@@ -216,11 +216,17 @@ end
 ---------------------------------------------------------------------------
 -- The canvas and the panels beside it. No heavy frame art, so the design being edited is the brightest thing.
 V.GUTTER = 10
+-- Edge weight, strongest first: the window shell, controls, the canvas viewport, then these panel edges.
+local PANEL_RIM, VIEWPORT_RIM = .45, .7
 function V.Panel(ctx, parent, x, y, width, height)
     local p = C.Frame(ctx, "Frame", parent)
     U.Place(p, parent, x, y, width, height)
     p.skin = C.Nine(ctx, p, "Controls/text_field", 8)
-    local lift = C.Fill(ctx, p, "bodyText", .07, "BORDER")
+    p.skin:Rim(PANEL_RIM)
+    -- panels separate from the window by a slightly lighter tone more than by their outline
+    local tone = C.Fill(ctx, p, "bodyText", .016, "BORDER")
+    tone:ClearAllPoints(); tone:SetPoint("TOPLEFT", 4, -4); tone:SetPoint("BOTTOMRIGHT", -4, 4)
+    local lift = C.Fill(ctx, p, "bodyText", .045, "BORDER")
     lift:ClearAllPoints(); lift:SetPoint("TOPLEFT", 9, -2); lift:SetPoint("TOPRIGHT", -9, -2); lift:SetHeight(1)
     return p
 end
@@ -243,7 +249,7 @@ local function Grid(ctx, host, width, height)
     local grid = CreateFrame("Frame", nil, host); grid:SetAllPoints()
     local lines = {}
     local function Add(upright, i)
-        local line = C.Fill(ctx, grid, "bodyText", .065, "ARTWORK")
+        local line = C.Fill(ctx, grid, "bodyText", .05, "ARTWORK")
         if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false); line:SetTexelSnappingBias(0) end
         line:ClearAllPoints()
         if upright then
@@ -297,8 +303,9 @@ function V.Stage(w, parent, x, y, width, height, spec)
     local top, outer = y, height
     local panel = V.Panel(ctx, parent, x, y, width, height)
     panel:SetFrameLevel(parent:GetFrameLevel())
+    panel.skin:Rim(VIEWPORT_RIM)
     for _, at in ipairs({ V.CHROME / 2 + 1, V.CHROME }) do
-        local rule = C.Fill(ctx, panel, "separator", .55, "BORDER")
+        local rule = C.Fill(ctx, panel, "separator", at == V.CHROME and .45 or .22, "BORDER")
         rule:ClearAllPoints(); rule:SetPoint("TOPLEFT", 4, -at); rule:SetPoint("TOPRIGHT", -4, -at); rule:SetHeight(1)
     end
     y, height = top + V.CHROME, outer - V.CHROME

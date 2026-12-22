@@ -159,7 +159,7 @@ function V.Library(w, parent, x, y, width, height, items, spec)
         local id = item[1]
         local tile = U.QuietCard(body, 0, (i - 1) * (rowH + gap), rowW, rowH, function() spec.click(id) end)
         local size = math.min(28, rowH - 4)
-        local rule = C.Fill(w.ctx, tile, "separator", .5, "BORDER")
+        local rule = C.Fill(w.ctx, tile, "separator", .25, "BORDER")
         rule:ClearAllPoints(); rule:SetPoint("BOTTOMLEFT", 6, 0); rule:SetPoint("BOTTOMRIGHT", -6, 0); rule:SetHeight(1)
         local icon = tile:CreateTexture(nil, "ARTWORK")
         icon:SetSize(size, size); icon:SetPoint("LEFT", 6, 0); icon:SetTexture(item[3])

@@ -1316,26 +1316,18 @@ function M.SettingsCleanPlan(focused)
         end
         return plan
     end
-    -- Workspace selectors and the shared Canvas: unselected and selected states, full toolbars, the overflow
-    -- panel, maximized and 1080p. Compare with Mockups 04 and 05.
+    -- A small set for visual approval of the workspace selectors and the shared Canvas: two and three selectors,
+    -- unselected, selected, drag feedback, the overflow panel and 1080p. Compare with Mockups 04 and 05.
     if focused=="canvasrefine" then
         local function Page(id,page,state,arg)
             if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose("quality",id,page,state,nil,nil,nil,arg) end
         end
         Page("workspace-tracker-screen","adventureTracker","floating")
-        Page("workspace-tracker-databar","adventureTracker","databar")
         Page("workspace-markers-bar","markersBar","canvas")
-        Page("workspace-loot-automatic","lootRules")
-        Page("workspace-navigation","navigation")
         Page("canvas-tracker-element","adventureTracker","selectElement","portraits")
-        Page("canvas-tracker-row","adventureTracker","selectRow",2)
-        Page("canvas-tracker-background","adventureTracker","selectBackground")
-        Page("canvas-tracker-maximized","adventureTracker","maximized")
+        Page("canvas-tracker-drag","adventureTracker","dragToRow")
         Page("canvas-tracker-overflow","adventureTracker","narrowTools")
-        Page("canvas-tracker-preview","adventureTracker","previewMode")
-        Page("canvas-marker-selected","markersBar","selectWhole")
         Page("canvas-navigation-look","navigationLook","selectWhole")
-        Page("canvas-restock-embedded","restock","restockFormat","background:fill")
         Page("compact-tracker","adventureTracker","compact")
         return plan
     end

@@ -127,15 +127,13 @@ function S.WorkspaceOf(route)
 end
 
 --- The one selector every feature uses. bar:Set(feature) builds it; bar:Paint(chosen(item)) marks the current one.
---- A workspace is a different editor, not a view of this one, so its selectors are raised plates in their own
---- tray, taller than the underlined tabs that switch views inside an editor.
-local BAR_HEIGHT, PLATE, PAD, GAP = 56, 44, 6, 8
+--- A workspace is a different editor, not a view of this one, so its selectors are raised plates
+--- with no frame around the row, taller than the underlined tabs that switch views inside an editor.
+local BAR_HEIGHT, PLATE, PAD, GAP = 56, 44, 6, 10
 S.WORKSPACE_HEIGHT = BAR_HEIGHT
 function S.WorkspaceBar(ctx, parent, width, click)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetSize(width, BAR_HEIGHT)
-    local tray = C.Nine(ctx, bar, "Controls/text_field", 7)
-    tray:Color(1, 1, 1, .72)
     local buttons, items, chosen = {}, {}, nil
 
     local function Build(i)
@@ -195,14 +193,14 @@ function S.WorkspaceBar(ctx, parent, width, click)
             if not item.shown or item.shown() then items[#items + 1] = item end
         end
         local n = #items
-        local room = width - PAD * 2 - (n - 1) * GAP
+        local room = width - (n - 1) * GAP
         local each = n > 0 and math.min(n > 2 and 290 or 360, math.floor(room / n)) or 0
         for i = 1, math.max(n, #buttons) do
             local b = buttons[i] or Build(i)
             local item = items[i]
             b.item = item; b:SetShown(item ~= nil)
             if item then
-                b:SetWidth(each); b:ClearAllPoints(); b:SetPoint("TOPLEFT", PAD + (i - 1) * (each + GAP), -PAD)
+                b:SetWidth(each); b:ClearAllPoints(); b:SetPoint("TOPLEFT", (i - 1) * (each + GAP), -PAD)
                 R.Icons.Apply(b.art, item.icon, 28)
                 b.text:SetText(item.label)
             end

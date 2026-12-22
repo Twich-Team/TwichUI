@@ -418,6 +418,8 @@ function C.Nine(ctx, parent, key, corner, layer, sub)
     function s:SetArt(nextKey) for _, p in ipairs(self.pieces) do SetArt(ctx, p.art, nextKey) end end
     function s:SetShown(on) for _, p in ipairs(self.pieces) do p.art:SetShown(on) end end
     function s:Color(r, g, b, a) for _, p in ipairs(self.pieces) do p.art:SetVertexColor(r, g, b, a or 1) end end
+    -- Softens the outline alone: the edge pieces carry the rim, the middle keeps the surface.
+    function s:Rim(alpha) for _, p in ipairs(self.pieces) do if p.x ~= 2 or p.y ~= 2 then p.art:SetAlpha(alpha) end end end
     parent:HookScript("OnSizeChanged", Layout); parent:HookScript("OnShow", Layout); Layout()
     return s
 end
