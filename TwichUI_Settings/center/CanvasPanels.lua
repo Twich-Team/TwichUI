@@ -2,6 +2,7 @@
 -- They present what a feature adapter supplies and call back; none of them reads or writes a setting.
 local R = TwichUI
 local S, C = R.SettingsCenter, R.DesignComponents
+local D = R.DesignTheme
 local U, V = S.Components, S.Canvas
 
 ---------------------------------------------------------------------------
@@ -52,47 +53,65 @@ end
 ---------------------------------------------------------------------------
 -- Library: draggable illustrated tiles
 ---------------------------------------------------------------------------
--- items: { { id, label, icon, name, group } }; spec: click(id), bind(button, id)
+-- The element palette of any visual editor: one row per element, with its art, full name and whether it is in use.
+-- items: { { id, label, icon, name, group } }; the adapter's spec:
+--   click(id)          add it, or select it when it is already there
+--   bind(button, id)   make the row a drag source
+--   title, intro, used -> words for the heading, the line under it and an element already in the design
+-- library:Paint(stateOf, selected) with stateOf(id) -> present, note, visible
 function V.Library(w, parent, x, y, width, height, items, spec)
     local panel = U.Panel(parent, x, y, width, height)
-    U.Section(panel, "Elements", 12, 9, width - 24)
-    local intro = U.Text(panel, "Drag or click to add.", "supporting", 12, 33, width - 20)
-    local top = 33 + math.max(14, math.ceil(intro:GetStringHeight() or 14)) + 10
-    local columns, gap = 2, 4
-    local tileW = math.floor((width - 16 - gap) / columns)
-    local lines = math.ceil(#items / columns)
-    local tileH = math.min(70, math.floor((height - top - 8) / lines) - gap)
+    U.Section(panel, spec.title or "Elements", 12, 9, width - 24)
+    local intro = U.Text(panel, spec.intro or "Drag or click to add.", "supporting", 12, 35, width - 20)
+    local top = 35 + math.max(14, math.ceil(intro:GetStringHeight() or 14)) + 8
+    local gap = 2
+    local rowH = math.max(32, math.min(40, math.floor((height - top - 6) / math.max(1, #items)) - gap))
+    local scroll, body = C.Scroll(w.ctx, panel, "compact")
+    local rowW = width - 22
+    U.Place(scroll, panel, 6, top, rowW, height - top - 6)
+    scroll.ScrollBar:ClearAllPoints()
+    scroll.ScrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 2, 0)
+    scroll.ScrollBar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 2, 0)
+    body:SetWidth(rowW)
+    body:SetHeight(#items * (rowH + gap))
     local tiles, state = {}, nil
     for i, item in ipairs(items) do
         local id = item[1]
-        local tile = U.QuietCard(panel, 8 + ((i - 1) % columns) * (tileW + gap), top + math.floor((i - 1) / columns) * (tileH + gap),
-            tileW, tileH, function() spec.click(id) end)
+        local tile = U.QuietCard(body, 0, (i - 1) * (rowH + gap), rowW, rowH, function() spec.click(id) end)
+        local size = math.min(28, rowH - 6)
         local icon = tile:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(22, 22); icon:SetPoint("TOP", 0, -5); icon:SetTexture(item[3])
-        local label = U.Text(tile, item[2], "supporting", 2, 28, tileW - 4); label:SetJustifyH("CENTER"); label:SetMaxLines(2)
-        label:SetHeight(tileH - 31); label:SetJustifyV("MIDDLE"); label:SetTextColor(w.ctx:Color("bodyText"))
-        -- in use: the forged green check in the corner
+        icon:SetSize(size, size); icon:SetPoint("LEFT", 6, 0); icon:SetTexture(item[3])
+        local label = U.Text(tile, item[2], "supporting", 0, 0, rowW - 66)
+        label:ClearAllPoints(); label:SetPoint("LEFT", 40, 0); label:SetPoint("RIGHT", -24, 0)
+        label:SetJustifyH("LEFT"); label:SetMaxLines(2); label:SetTextColor(w.ctx:Color("bodyText"))
+        -- one slot at the end of the row: the green check while in use, a plus under the pointer otherwise
         local mark = tile:CreateTexture(nil, "OVERLAY", nil, 2)
         mark:SetTexture(R.PATH .. [[media\guides\status-done-small.tga]])
-        mark:SetPoint("TOPRIGHT", -2, -2); mark:SetSize(18, 18)
+        mark:SetPoint("RIGHT", -6, 0); mark:SetSize(16, 16)
+        local plus = tile:CreateTexture(nil, "OVERLAY", nil, 2)
+        plus:SetPoint("RIGHT", -6, 0); plus:SetSize(16, 16); plus:Hide()
         C.Tooltip(w.ctx, tile, { title = item[4], text = function()
             local present, note = false, nil
             if state then present, note = state(id) end
-            return note or (present and "On the tracker. Click to select it." or "Click to add, or drag it into place.")
+            return note or (present and (spec.used or "In use. Click to select it.") or "Click to add, or drag it into place.")
         end })
+        tile:HookScript("OnEnter", function()
+            if not mark:IsShown() then plus:SetTexture(D.Utility("add", "brass", 16)); plus:Show() end
+        end)
+        tile:HookScript("OnLeave", function() plus:Hide() end)
         spec.bind(tile, id)
-        tiles[id] = { tile = tile, icon = icon, label = label, mark = mark }
+        tiles[id] = { tile = tile, icon = icon, label = label, mark = mark, plus = plus }
     end
     local drop = V.Ring(w.ctx, panel, 2)
     drop:SetFrameLevel(panel:GetFrameLevel() + 40)
     local library = { frame = panel, highlight = function(on) drop:SetShown(on == true) end }
-    -- stateOf(id) -> present, note, visible
     function library:Paint(stateOf, selected)
         state = stateOf
         for id, t in pairs(tiles) do
             local present, _, visible = stateOf(id)
             t.tile:SetSelected(id == selected)
             t.mark:SetShown(present == true)
+            if present then t.plus:Hide() end
             t.mark:SetAlpha(visible and 1 or .4)
             t.icon:SetAlpha(present and not visible and .45 or 1)
         end

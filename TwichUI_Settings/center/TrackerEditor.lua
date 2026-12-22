@@ -301,8 +301,6 @@ end
 ---------------------------------------------------------------------------
 local HOSTS = { "Painted layout", "Standard text", "Inline icons" }
 local SURFACES = { floating = "On-screen tracker", broker = "Data bar tracker" }
-local SHORT = { emblem = "Emblem", bar = "Progress bar", time = "Time", wipes = "Wipes", route = "Route guide",
-    map = "Map button", quests = "Quests", gold = "Gold", wish = "Wishlist" }
 local LOOK_PAGE = "adventureTrackerLook"
 -- Temporary palette pictures from existing art, so no two elements look alike. The tracker and data feed keep
 -- the components' own icons. Replace these when the utility artwork arrives (docs/design-system/shared-api.md).
@@ -828,7 +826,7 @@ local function Build(w)
     -----------------------------------------------------------------------
     local items = {}
     for _, component in ipairs(L.COMPONENTS) do
-        items[#items + 1] = { component[1], SHORT[component[1]] or component[2], PaletteIcon(component[1], component[4]), component[2], component[3] }
+        items[#items + 1] = { component[1], component[2], PaletteIcon(component[1], component[4]), component[2], component[3] }
     end
     library = V.Library(w, w, 0, TOP, left, bodyHeight, items, {
         click = function(id)
@@ -836,6 +834,7 @@ local function Build(w)
             if Find(id) then Select({ kind = "element", id = id }) else Add(id) end
         end,
         bind = function(button, id) drag.Bind(button, id) end,
+        used = "On the tracker. Click to select it.",
     })
 
     stage = V.Stage(w, w, left + gap, TOP, middle, bodyHeight, {
