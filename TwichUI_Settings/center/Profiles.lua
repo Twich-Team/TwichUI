@@ -163,7 +163,7 @@ S.Register("profiles", function(w)
 
     U.Text(w, "Profiles", "title", 0, 0, width-240)
     U.Text(w, "A profile is a saved set of TwichUI options. Characters on the same profile share changes.", "muted", 0, 36, width-240)
-    U.Button(w, "Share configuration ›", width-220, 4, 220, function() U.Go("sharing") end, "secondary", 34)
+    U.Place(S.Canvas.ToolButton(w.ctx, w, "share", function() U.Go("sharing") end, { text = "Share configuration", minWidth = 220 }), w, width-220, 4)
 
     -- The active profile and everyone on it.
     local heroLeft = math.floor(width*.40)

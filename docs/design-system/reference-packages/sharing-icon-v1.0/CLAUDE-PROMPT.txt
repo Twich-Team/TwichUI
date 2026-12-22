@@ -1,0 +1,40 @@
+TWICHUI V2.5 — CONTEXTUAL SHARING FOUNDATION AND QUIET FORGED ARTWORK
+
+Continue on feat/settings-center after the current implementation finishes, avoiding overlapping changes. Read CLAUDE.md, AGENTS.md, Settings Center handoff, approved design references, Road to V3 and current visual acceptance register. Preserve current premium experience development scope.
+
+OWNER DIRECTION
+Configuration sharing is a core identity of TwichUI, not merely an isolated Profiles page. Players should learn one recognizable sharing icon and one familiar send/receive workflow. Use the provided Quiet Forged share artwork.
+
+ARTWORK
+Import Art/Utility/ShareConfiguration-64.tga into the canonical production media registry following existing project conventions. Keep the original source in the appropriate design-reference area. The 32 and 128 px alternatives are optional; do not ship redundant variants without need. Use the existing icon-button, hover, focus, pressed, disabled and tooltip primitives. See START-HERE.md. Do not bake separate visual-state overlays or create another button renderer.
+
+CONTEXTUAL ENTRY POINTS
+Establish a consistent location in the feature/editor header, preferably at its upper right, for sharing supported feature configurations. Respect responsive toolbar layout. Add Share… to applicable individual rule/layout/item-list context menus. Examples are Dungeon Tracker layouts, Foresight rules, Junk Marking rules, Tooltip layouts, vendor restocking supply lists, themes and profiles. Share only scopes the actual existing implementation supports; never add inert buttons implying unsupported functionality. A scope can expose both whole-feature and individual-object sharing if supported. Keep unsupported pages free of misleading controls. Route all entry points through the common sharing service/workspace.
+
+SHARED EXPERIENCE
+Audit the existing transport, serialization, schema compatibility, permissions, confirmation and incoming-review systems. Extend/consolidate those systems rather than starting another protocol or parallel implementation.
+
+Create a reusable registration contract so a feature can declare its supported share scopes, human-readable metadata, versioned serializer/validator, import preview and safe apply behavior. Separate configuration values from runtime history, player-specific identity, private data and credentials. Do not include gameplay statistics, private notes, or unrelated profiles in shared payloads. Validate untrusted incoming data, size and version boundaries; never execute received text. Preserve existing communication limits, rate limits, consent and compatibility safeguards. Do not automatically apply incoming settings or transfer unsupported content.
+
+Use one premium common workflow:
+- Selected scope and representative content preview.
+- Recipient selection appropriate to supported addon comms.
+- Explicit send confirmation.
+- Compact, honest progress and completion/failure states.
+- Incoming offer with sender, content, version/compatibility indications and review.
+- Explicit scope-aware import action, only offering merge/replace/new configuration when legitimately supported.
+- Existing profile recovery protections and backup/restore safeguards for applicable writes.
+- Clear cancellation/rejection and recovery behavior. Do not show delivery confirmation before actual protocol acknowledgment.
+
+Use restrained visual cues, existing artwork and short actionable labels. Avoid dumping transport detail or long explanations into the primary workflow. Move diagnostics to appropriate secondary views. Backups and recovery belong with Profiles. Preserve existing working sharing pathways until their replacements are verified.
+
+ROADMAP
+Implement the reusable contextual icon/button, shared sharing registration and common sending/receiving experience in V2.5 for currently supported scopes. Future features should register adapters rather than reinvent sharing. If existing transport or schema limitations prevent safe support for a scope, document the exact limitation and planned follow-up instead of faking support. No public community library or new gameplay modules in this task.
+
+EVIDENCE
+Add focused native capture cases for header placement, feature-level share, rule-context share, scope/recipient selection, simulated progress/success/failure, incoming review and import confirmation. Use isolated fixtures; never send actual addon comms or apply a real configuration from automatic captures. Check 16–24 logical UI unit icon legibility, normal/hover/disabled states and compact scaling. A simulated transfer is not proof of real delivery. Record the real two-client test as a later focused owner acceptance task. Update the visual acceptance register and handoff.
+
+EFFICIENCY
+Use Haiku for suitable mechanical discovery/docs, Sonnet for implementation, Opus only for hard architectural or correctness problems. Delegate independent work when beneficial; no redundant audits. Perform focused validations of touched code. Full Lua/simulator suites and full CI belong to later release qualification, not every visual iteration. Do not weaken existing tests.
+
+Commit and push to feat/settings-center. Provide exact local synchronization/deployment/capture commands and concise progress, issues, owner involvement and next steps. No merge, tag or release.

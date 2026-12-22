@@ -100,6 +100,7 @@ V.ICONS = {
     more = { label = "Row actions", art = "more" },
     earlier = { label = "Move earlier", text = "‹ Earlier" },
     later = { label = "Move later", text = "Later ›" },
+    share = { label = "Share configuration", art = "share" },
 }
 V.BUTTON_HEIGHT = 30
 local GLYPH = 20

@@ -291,7 +291,7 @@ S.Register("reminders",function(w)
         else Offer() end
     end,"primary",34)
     U.Button(share,"Cancel",162,427,100,function() Tab("conditions") end,"secondary",34)
-    shareButton=U.Button(w,"Share",width-160,16,92,OpenShare,"secondary",34)
+    shareButton=U.Place(S.Canvas.ToolButton(w.ctx,w,"share",OpenShare,{text="Share",label="Share reminder",minWidth=92}),w,width-160,16)
     master=U.Place(E.Switch(w,w.ctx,function(value)
         if CanMutate() then R:SetEnabled("reminders",value) end
     end,{on="Foresight is on",off="Foresight is off",text="Shows your enabled reminders while you play."}),w,width-54,20,E.SWITCH_W,E.SWITCH_H)
@@ -300,7 +300,7 @@ S.Register("reminders",function(w)
         return {
             {label="Edit name & appearance",action=function() env.showAppearance("name") end},
             {label="Duplicate reminder",disabled=not selected or not CanMutate(),action=Duplicate},
-            {label="Share reminder",disabled=not selected or not R:Enabled("setupSharing"),action=OpenShare},
+            {label="Share reminder",icon=R.DesignTheme.Utility("share","brass",32),disabled=not selected or not R:Enabled("setupSharing"),action=OpenShare},
             {label="Delete reminder",disabled=not selected or not CanMutate(),action=Remove},
         }
     end
