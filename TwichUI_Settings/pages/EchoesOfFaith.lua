@@ -19,7 +19,7 @@ end
 
 -- (the cup is Healer Watch's spare icon, borrowed until the feature has artwork of its own)
 K.Page({
-    key = "echoesOfFaith", name = "Echoes of Faith", icon = "healerWatchDrink", order = 97, group = "addons",
+    key = "echoesOfFaith", name = "Echoes of Faith", icon = "echoesOfFaith", order = 97, group = "addons",
     description = "Follow your own Prayer of Mending: who has it, how many charges are left, how long it lasts and when you can cast it again.",
     keywords = "priest prayer of mending echoes faith charges jump tracker healer cooldown debug",
     overview = { label = "Echoes of Faith", tip = "Your own Prayer of Mending, tracked.", status = function() return K.OnOff(On()) end },

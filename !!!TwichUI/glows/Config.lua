@@ -149,13 +149,21 @@ local subscribers = {}
 local resolved = {}        -- [kind:key] = the resolved look (rebuilt after any change)
 local generation = 0
 
-function BG.Subscribe(fn) subscribers[#subscribers + 1] = fn end
+function BG.Subscribe(fn)
+    subscribers[#subscribers + 1] = fn
+    return function()
+        for i,callback in ipairs(subscribers) do
+            if callback==fn then table.remove(subscribers,i);return end
+        end
+    end
+end
 
 -- what: "settings", "style", "spells", "bars", "added", "memory" or "profile".
 function BG.Invalidate(what)
     generation = generation + 1
     for k in pairs(resolved) do resolved[k] = nil end
-    for _, fn in ipairs(subscribers) do
+    local callbacks={unpack(subscribers)}
+    for _, fn in ipairs(callbacks) do
         local ok, err = pcall(fn, what)
         if not ok then R.Fault("bar glows", err) end
     end

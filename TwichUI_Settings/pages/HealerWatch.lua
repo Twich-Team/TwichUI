@@ -399,6 +399,8 @@ local function DiagLines()
     return table.concat(L, "\n")
 end
 
+P.DiagnosticText = DiagLines
+
 local function LayoutDiag(y)
     local p = f.diag
     local h = 36

@@ -157,7 +157,21 @@ local function FeatureBackdrop(parent,page,x,y,width,height)
     return texture
 end
 
+local combatPurpose={healerWatch="Follow healer mana",buffBack="Return helpful buffs",classBars="Track your resources",barGlows="Highlight action reminders",executeRange="Mark enemy health thresholds",echoesOfFaith="Track Prayer of Mending",mage="Travel and group supplies"}
 local function FeatureTile(parent, x, y, width, page, selected, click)
+    if page.group=="combat" then
+        local cell=U.QuietCard(parent,x,y,width,130,click)
+        cell:SetSelected(selected)
+        U.Icon(cell,page.def.icon,12,13,54)
+        local title=U.Text(cell,page.name,"heading",76,11,width-88);title:SetMaxLines(2)
+        local purpose=U.Text(cell,combatPurpose[page.key] or page.def.description or "","caption",76,57,width-88);purpose:SetMaxLines(2)
+        U.Place(R.DesignComponents.Divider(parent.ctx,cell),cell,12,95,width-24,1)
+        local status=U.Text(cell,"","muted",13,105,width-38);status:SetMaxLines(1)
+        U.Text(cell,"›","heading",width-23,101,16)
+        local function Refresh() status:SetText(PageStatus(page)) end
+        U.OnRefresh(cell,Refresh);Refresh()
+        return cell
+    end
     local cell = U.Card(parent, x, y, width, 130, click)
     cell:SetSelected(selected)
     FeatureBackdrop(cell,page,4,4,width-8,75)
@@ -265,9 +279,11 @@ local function DrawDirectory(w, initialGroup)
                     if not page.failed and (not news or (D and D.Badge(page.key))) then pages[#pages+1]=page end
                 end
                 if #pages>0 then
-                    if not headers[category.key] then headers[category.key]=U.Section(w,category.label,0,y,width) end
-                    local header=headers[category.key]
-                    U.Place(header,w,0,y,width); header:Show(); y=y+31
+                    if not initialGroup then
+                        if not headers[category.key] then headers[category.key]=U.Section(w,category.label,0,y,width) end
+                        local header=headers[category.key]
+                        U.Place(header,w,0,y,width); header:Show(); y=y+31
+                    end
                     for i,page in ipairs(pages) do
                         local x,cy=((i-1)%cols)*(cellW+GAP),y+math.floor((i-1)/cols)*144
                         if not tiles[page.key] then

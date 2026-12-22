@@ -1,250 +1,376 @@
--- Healer Watch workspace, using independent surfaces of the gameplay renderer.
+-- Healer Watch settings use isolated surfaces of the gameplay renderer.
 local R = TwichUI
-local S = R.SettingsCenter
+local S, C = R.SettingsCenter, R.DesignComponents
 local U = S.Components
-local parts = {
-    { "bar", "Mana bar", { "BarTexture", "BarHeight", "BarBorder", "ShowBar" } },
-    { "value", "Mana number", { "ManaFormat", "TextSize", "ColorText" } },
-    { "name", "Healer name", { "ShowName", "Font", "Outline" } },
-    { "art", "Flask artwork", { "ShowArt", "ArtSize" } },
-    { "status", "Status line", { "ShowManaState", "StatusPlace", "ColorDim" } },
-    { "drink", "Drinking mark", { "ShowDrinking", "EffectDrinking" } },
-    { "chat", "Mana message", { "ChatDisplay", "ChatExpiry", "ShowElapsed" } },
-    { "panel", "Panel", { "Scale", "Opacity", "Width", "PanelBg" } },
-}
-local labels = {
-    BarTexture = "Texture", BarHeight = "Height", BarBorder = "Border", ShowBar = "Show bar",
-    ManaFormat = "Format", TextSize = "Text size", ColorText = "Text color", ShowName = "Show name",
-    Font = "Font", Outline = "Outline", ShowArt = "Show artwork", ArtSize = "Artwork size",
-    ShowManaState = "Show mana state", StatusPlace = "Position", ColorDim = "Secondary color",
-    ShowDrinking = "Show drinking", EffectDrinking = "Effect", ChatDisplay = "Display", ChatExpiry = "Duration",
-    ShowElapsed = "Show elapsed time", Scale = "Scale", Opacity = "Opacity", Width = "Width", PanelBg = "Background",
-}
-local function Row(name) return "healerWatch" .. name end
-local function Field(parent, key, x, y, width, label)
-    local _, height = U.Field(parent, Row(key), x, y, width, { compact = true, stacked = key == "BarTexture" or key == "Font", label = label or labels[key] })
-    return y + (height or 34) + 4
+local function Rows(...)
+    local ids = {}
+    for i = 1, select("#", ...) do ids[i] = "healerWatch" .. select(i, ...) end
+    return ids
 end
 
-S.Register("healerWatch", function(w)
-    local width = w.width
-    local C = R.DesignComponents
-    local railWidth = 286
-    local sceneWidth = width - railWidth - 12
-    local preview = U.Panel(w, 0, 0, sceneWidth, 260)
-    local controls = U.Panel(w, sceneWidth + 12, 0, railWidth, 260)
-    local scenes = R.HealerLogic.SCENARIOS
-    local selected, scenario, landscape, playing = "bar", 1, true, false
-    local actualSize, zoomButton = false, nil
-    U.Section(preview, "Healer preview", 14, 12, sceneWidth - 28)
-    U.Text(preview, "Click an element", "caption", sceneWidth - 260, 16, 134)
-    local landscapeArt = preview:CreateTexture(nil, "ARTWORK", nil, 0)
-    landscapeArt:SetPoint("TOPLEFT", 4, -42)
-    landscapeArt:SetPoint("BOTTOMRIGHT", -4, 4)
-    landscapeArt:SetTexture([[Interface\AddOns\!!!TwichUI\media\reminders\preview-landscape.tga]])
-    landscapeArt:SetVertexColor(.39, .39, .39)
-    local sceneTitle = U.Text(preview, "Normal mana", "controlLabel", 20, 59, 146)
-    local criticalTitle = U.Text(preview, "Critical mana", "controlLabel", 20, 157, 146)
-    criticalTitle:SetTextColor(w.ctx:Color("error"))
-    U.Text(preview, "Comparison", "caption", 20, 182, 146)
-    local primaryAnchor = CreateFrame("Frame", nil, preview)
-    local comparisonAnchor = CreateFrame("Frame", nil, preview)
-    U.Place(primaryAnchor, preview, 154, 46, sceneWidth - 170, 99)
-    U.Place(comparisonAnchor, preview, 154, 153, sceneWidth - 170, 99)
-    local divider = C.Fill(w.ctx, preview, "separator", .9, "OVERLAY")
-    U.Place(divider, preview, 14, 150, sceneWidth - 28, 1)
-    local primary = R.HealerDisplay.NewSurface(primaryAnchor)
-    local comparison = R.HealerDisplay.NewSurface(comparisonAnchor)
-    primary:SetPoint("CENTER")
-    comparison:SetPoint("CENTER")
-    local inspectorTitle, scenarioText, groups, hits, selectors = nil, nil, {}, {}, {}
-    local function MarkSelection()
-        for _, hit in ipairs(hits) do
-            local visible = hit.region:IsShown()
-            hit:SetShown(visible)
-            hit.paintSelected(selected == hit.key and visible)
-        end
-        for key, button in pairs(selectors) do button:SetSelected(key == selected) end
-    end
-    local function Select(key)
-        selected = key
-        for _, part in ipairs(parts) do
-            if groups[part[1]] then groups[part[1]]:SetShown(part[1] == key) end
-            if part[1] == key and inspectorTitle then inspectorTitle:SetText(part[2]) end
-        end
-        MarkSelection()
-    end
-    for _, surface in ipairs({ primary, comparison }) do
-        for _, part in ipairs(parts) do
-            local key = part[1]
-            local region = key == "panel" and surface or surface[key]
-            local hit = CreateFrame("Button", nil, surface, "BackdropTemplate")
-            hit.key, hit.region = key, region
-            hit:SetPoint("TOPLEFT", region, "TOPLEFT", -3, 3)
-            hit:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", 3, -3)
-            hit:SetFrameLevel(surface:GetFrameLevel() + (key == "panel" and 2 or 6))
-            hit.paintSelected=U.PreviewCue(hit,w.ctx)
-            hit:SetScript("OnClick", function() Select(key) end)
-            hits[#hits + 1] = hit
-        end
-    end
-    local function Draw()
-        local cfg = {}
-        for key, value in pairs(R.HealerWatcher.Config()) do cfg[key] = value end
-        cfg.scale = cfg.scale * (actualSize and 1 or 2.1)
-        sceneTitle:SetText(scenes[scenario][2])
-        if scenarioText then scenarioText:SetText(scenes[scenario][2]) end
-        landscapeArt:SetShown(landscape)
-        R.HealerDisplay.DrawSurface(primary, R.HealerWatcher.ScenarioView(scenes[scenario][1]), cfg, sceneWidth - 184, 95)
-        local isCritical = scenes[scenario][1] == "critical"
-        criticalTitle:SetText(isCritical and "Normal mana" or "Critical mana")
-        criticalTitle:SetTextColor(w.ctx:Color(isCritical and "bodyText" or "error"))
-        sceneTitle:SetTextColor(w.ctx:Color(isCritical and "error" or "bodyText"))
-        R.HealerDisplay.DrawSurface(comparison, R.HealerWatcher.ScenarioView(isCritical and "normal" or "critical"), cfg, sceneWidth - 184, 95)
-        MarkSelection()
-    end
-    zoomButton=U.Button(preview,"Actual size",sceneWidth-124,8,110,function()
-        actualSize=not actualSize; zoomButton:SetLabel(actualSize and "Enlarge" or "Actual size"); Draw()
-    end,"secondary",27)
-    local function Scenario(index)
-        scenario = (index - 1) % #scenes + 1
-        if R.HealerWatcher.PreviewActive() then R.HealerWatcher.SetScenario(scenes[scenario][1]) end
-        Draw()
-    end
-    U.Section(controls, "Preview controls", 12, 12, railWidth - 24)
-    local transportWidth = math.floor((railWidth - 40) / 3)
-    U.Button(controls, "Play", 12, 43, transportWidth, function() preview.startPlayback() end, "primary", 32)
-    U.Button(controls, "Pause", 20 + transportWidth, 43, transportWidth, function() playing = false end, nil, 32)
-    U.Button(controls, "Reset", 28 + 2 * transportWidth, 43, transportWidth, function() playing = false; Scenario(1) end, nil, 32)
-    U.Button(controls, "<", 12, 83, 36, function() playing = false; Scenario(scenario - 1) end, nil, 34)
-    scenarioText = U.Text(controls, "", "bodySmall", 56, 87, railWidth - 112)
-    scenarioText:SetJustifyH("CENTER")
-    U.Button(controls, ">", railWidth - 48, 83, 36, function() playing = false; Scenario(scenario + 1) end, nil, 34)
-    U.Section(controls, "Background", 12, 132, railWidth - 24)
-    local landscapeButton, darkButton
-    landscapeButton = U.Button(controls, "Landscape", 12, 162, 142, function() landscape = true; Draw() end, nil, 34)
-    darkButton = U.Button(controls, "Dark", 162, 162, railWidth - 174, function() landscape = false; Draw() end, nil, 34)
-    U.Field(controls, "healerWatch", 12, 211, railWidth - 24, { compact = true, label = "Enable Healer Watch" })
-    local drawSurface = Draw
-    Draw = function()
-        drawSurface()
-        landscapeButton:SetSelected(landscape)
-        darkButton:SetSelected(not landscape)
-    end
-    local elapsed = 0
-    local function Tick(_,dt)
-        if not playing then preview:SetScript("OnUpdate",nil); return end
-        elapsed=elapsed+dt
-        if elapsed>=1.8 then elapsed=0; Scenario(scenario+1) end
-    end
-    preview:HookScript("OnHide", function() playing=false; preview:SetScript("OnUpdate",nil) end)
-    preview.startPlayback=function() elapsed=0; playing=true; preview:SetScript("OnUpdate",Tick) end
-
-    U.Section(w, "Presets", 0, 273, width)
-    local tileWidth = math.floor((width - 24) / 3)
-    local presetSurfaces = {}
+local function Presets(parent, width, w)
     local presets = {
-        { "compact", "Recommended" },
-        { "minimal", "Minimal" },
-        { "artwork", "Artwork" },
+        { "compact", "Recommended" }, { "minimal", "Minimal" }, { "artwork", "Artwork" },
     }
+    U.Section(parent, "Presets", 0, 0, width)
+    local tileWidth = math.floor((width - 16) / 3)
+    local surfaces = {}
     for i, p in ipairs(presets) do
-        local tile = U.Tile(w, (i - 1) * (tileWidth + 12), 302, tileWidth, 90, p[2], "", nil, function()
+        local tile = U.Tile(parent, (i - 1) * (tileWidth + 8), 30, tileWidth, 103, p[2], "", nil, function()
             local row = R.SettingsKit.rowsById.healerWatchPreset
-            if row and row:Enabled() then row:GetSetting():SetValue(p[1]); w:Refresh() end
+            if not S.reviewPrivacy and row:Enabled() then row:GetSetting():SetValue(p[1]); w:Refresh() end
         end, function() return R.HealerWatch.Get("preset") == p[1] end)
         local sample = R.HealerDisplay.NewSurface(tile)
-        sample:SetPoint("CENTER", 0, -18)
-        presetSurfaces[i] = sample
+        sample:SetPoint("CENTER", 0, -11)
+        surfaces[i] = sample
         if i == 1 then w.focus.healerWatchPreset = tile end
+        U.OnRefresh(parent, function()
+            tile:SetEnabled(R.SettingsKit.rowsById.healerWatchPreset:Enabled())
+        end)
     end
-    U.OnRefresh(w, function()
-        for i, sample in ipairs(presetSurfaces) do
+    U.OnRefresh(parent, function()
+        for i, sample in ipairs(surfaces) do
             local cfg = {}
             for key, value in pairs(R.HealerWatcher.Config()) do cfg[key] = value end
-            local preset = presets[i][1]
-            for key, value in pairs(R.HealerWatch.PRESETS[preset]) do cfg[key] = value end
-            cfg.preset, cfg.scale = preset, 115
+            for key, value in pairs(R.HealerWatch.PRESETS[presets[i][1]]) do cfg[key] = value end
+            cfg.preset, cfg.scale = presets[i][1], 115
             local now = GetTime()
             local selection, observations = R.HealerLogic.Scenario("normal", now)
             local view = R.HealerLogic.Present(selection, observations, cfg, now)
-            R.HealerDisplay.DrawSurface(sample, view, cfg, tileWidth - 30, 52)
+            R.HealerDisplay.DrawSurface(sample, view, cfg, tileWidth - 26, 65)
         end
     end)
-    w.selectRow = function(rowId)
-        for _, part in ipairs(parts) do
-            for _, row in ipairs(part[3]) do if Row(row) == rowId then Select(part[1]); return end end
-        end
+    return 145
+end
+
+local function Phrases(parent, width, w)
+    local hw, watch = R.HealerWatch, R.HealerWatcher
+    local outer = U.Panel(parent, 0, 0, width, 1)
+    local inner = width - 28
+    U.Section(outer, "Chat phrases", 14, 12, inner)
+    local note = U.Text(outer, 'Literal matching. "Not oom" still matches "oom". Only the watched healer’s messages count.', "caption", 14, 42, inner)
+    local status = U.Text(outer, "", "caption", 14, 0, inner)
+    local result = U.Text(outer, "", "body", 14, 0, inner)
+    local rows = {}
+    local modeChoices = {}
+    for _, mode in ipairs(hw.PHRASE_MODES) do
+        modeChoices[#modeChoices + 1] = {value = mode[1], label = mode[2], tooltip = mode[3]}
     end
-    local top = 449
-    local col = math.floor((width - 24) / 3)
-    local x2, x3 = col + 12, 2 * (col + 12)
-    local thresholds = U.Panel(w, 0, top, col, 258)
-    U.Section(thresholds, "Thresholds", 12, 12, col - 24)
-    local y = Field(thresholds, "LowAt", 12, 40, col - 24, "Low mana (%)")
-    y = Field(thresholds, "CriticalAt", 12, y, col - 24, "Critical mana (%)")
-    U.Text(thresholds,"Set the mana levels that change the panel’s color and status. Recovery thresholds are in Detailed settings.","caption",12,y+10,col-24)
+    local function Tell(ok, why)
+        status:SetText(ok and (why or "Saved.") or (why or "Unable to save."))
+        status:SetTextColor(w.ctx:Color(ok and "bodyText" or "error"))
+        w:Refresh()
+    end
+    local modeWidth = 150
+    local removeWidth = 82
+    for i = 1, hw.MAX_PHRASES do
+        local row = CreateFrame("Frame", nil, outer)
+        row:SetSize(inner, 37)
+        local name = U.Text(row, "", "body", 0, 8, inner - modeWidth - removeWidth - 18)
+        local picker = C.Dropdown(w.ctx, row, modeWidth, modeChoices, "word", function(value)
+            if S.reviewPrivacy then return end
+            local ok, why = hw.SetPhraseMode(i, value)
+            Tell(ok, why)
+        end)
+        U.Place(picker, row, inner - modeWidth - removeWidth - 10, 1)
+        local remove = U.Button(row, "Remove", inner - removeWidth, 1, removeWidth, function()
+            if S.reviewPrivacy then return end
+            local ok, why = hw.RemovePhrase(i)
+            Tell(ok, why)
+        end)
+        rows[i] = {frame = row, name = name, picker = picker, remove = remove}
+    end
+    local box = C.Input(w.ctx, outer, inner - modeWidth - removeWidth - 18, "")
+    box:SetMaxLetters(hw.PHRASE_MAX * 4)
+    local addMode = "word"
+    local modePicker = C.Dropdown(w.ctx, outer, modeWidth, modeChoices, addMode, function(value) addMode = value end)
+    local function Add()
+        if S.reviewPrivacy then return end
+        local ok, why = hw.AddPhrase(box:GetText(), addMode)
+        if ok then box:SetText("") end
+        Tell(ok, why or (ok and "Phrase added."))
+    end
+    box:SetScript("OnEnterPressed", function() Add(); box:ClearFocus() end)
+    local add = U.Button(outer, "Add", 0, 0, removeWidth, Add, "primary")
+    local addLabel = U.Text(outer, "Add a phrase", "controlLabel", 14, 0, inner)
+    local broad = U.Button(outer, 'Add "mana" (broad)', 0, 0, 171, function()
+        if S.reviewPrivacy then return end
+        local p = hw.BROAD_PHRASE
+        local ok, why = hw.AddPhrase(p.text, p.mode)
+        Tell(ok, why or (ok and 'Added "mana". It also matches mentions such as "mana potion".'))
+    end)
+    local reset = U.Button(outer, "Reset phrases", 0, 0, 135, function()
+        if S.reviewPrivacy then return end
+        R.Interact.Confirm("TWICHUI_HEALER_PHRASES_RESET", 'Restore the default chat phrases ("oom", "out of mana", "need mana")?', function()
+            hw.ResetPhrases()
+            Tell(true, "Phrases reset.")
+        end, {accept = "Reset"})
+    end, "destructive")
+    local testLabel = U.Text(outer, "Try a message", "controlLabel", 14, 0, inner)
+    local function Test(text)
+        if text == "" then result:SetText("Type a message to see which phrase it matches."); return end
+        local index, phrase = watch.TestPhrase(text)
+        result:SetText(index and ('Matches "%s" · Said “%s”'):format(phrase.text, R.HealerLogic.Excerpt(text, 40))
+            or "No matching phrase.")
+    end
+    local testBox = C.Input(w.ctx, outer, inner, "", Test)
+    testBox:SetMaxLetters(255)
+    local function Layout()
+        local list = hw.Phrases()
+        local y = 42 + math.max(20, note:GetStringHeight()) + 12
+        for i, row in ipairs(rows) do
+            local p = list[i]
+            row.frame:SetShown(p ~= nil)
+            if p then
+                U.Place(row.frame, outer, 14, y)
+                row.name:SetText(p.text)
+                row.picker:SetValue(p.mode)
+                y = y + 39
+            end
+        end
+        U.Place(addLabel, outer, 14, y + 5)
+        U.Place(box, outer, 14, y + 30)
+        U.Place(modePicker, outer, width - 14 - modeWidth - removeWidth - 10, y + 30)
+        U.Place(add, outer, width - 14 - removeWidth, y + 30)
+        add:SetEnabled(#list < hw.MAX_PHRASES)
+        U.Place(broad, outer, 14, y + 71)
+        U.Place(reset, outer, 193, y + 71)
+        y = y + 116
+        U.Place(status, outer, 14, y)
+        y = y + math.max(16, status:GetStringHeight()) + 12
+        U.Place(testLabel, outer, 14, y)
+        U.Place(testBox, outer, 14, y + 24)
+        U.Place(result, outer, 14, y + 65)
+        Test(testBox:GetText() or "")
+        y = y + 65 + math.max(64, result:GetStringHeight()) + 16
+        outer:SetHeight(y)
+        parent:SetHeight(y + 8)
+    end
+    U.OnRefresh(parent, Layout)
+    Layout()
+    return parent:GetHeight()
+end
+
+local function Diagnostics(parent, width, w)
+    local panel = U.Panel(parent, 0, 0, width, 1)
+    U.Section(panel, "Live diagnostics", 14, 12, width - 28)
+    local details = U.Text(panel, "", "body", 14, 44, width - 28)
+    local refresh = U.Button(panel, "Refresh", width - 100, 8, 86, function() w:Refresh() end)
+    local function Paint()
+        details:SetText(S.reviewPrivacy and "Live group diagnostics are hidden during design review." or R.HealerWatchPage.DiagnosticText())
+        local height = 58 + math.max(60, details:GetStringHeight())
+        panel:SetHeight(height)
+        parent:SetHeight(height + 8)
+    end
+    local pending
+    R.HealerWatcher.OnChange(function()
+        if not panel:IsVisible() or pending or S.reviewPrivacy then return end
+        pending = C_Timer.NewTimer(.1, function()
+            pending = nil
+            if panel:IsVisible() then Paint() end
+        end)
+    end)
+    panel:HookScript("OnHide", function()
+        if pending then pending:Cancel(); pending = nil end
+    end)
+    U.OnRefresh(parent, Paint)
+    Paint()
+    return parent:GetHeight()
+end
+
+S.Register("healerWatch", function(w)
     local watch = R.HealerWatcher
-    local actionWidth = math.floor((col-30)/2)
-    local screen, move, flash
-    screen = U.Button(thresholds,"On-screen preview",12,183,actionWidth,function()
-        if watch.PreviewActive() then watch.PreviewStop()
-        else watch.SetScenario(scenes[scenario][1]); watch.PreviewStart(false) end
-        w:Refresh()
-    end,nil,30)
-    move = U.Button(thresholds,"Move on screen",18+actionWidth,183,actionWidth,function()
-        if watch.PositioningActive() then watch.PositionEnd()
-        else watch.SetScenario(scenes[scenario][1]); watch.PreviewStart(true) end
-        w:Refresh()
-    end,nil,30)
-    flash = U.Button(thresholds,"Try attention flash",12,220,col-24,function()
-        local ok,why = watch.TestFlash("chat")
-        if not ok then R.Print(why=="preview" and "Show the on-screen preview first." or "Attention flash cannot play with reduced motion enabled.") end
-    end,nil,30)
-    U.OnRefresh(w,function()
-        local enabled=R:Enabled("healerWatch") and not InCombatLockdown()
-        screen:SetEnabled(enabled); move:SetEnabled(enabled); flash:SetEnabled(enabled and watch.PreviewActive())
-        screen:SetLabel(watch.PreviewActive() and "Hide preview" or "On-screen preview")
-        move:SetLabel(watch.PositioningActive() and "Lock position" or "Move on screen")
-    end)
-    local shortNames = { "Mana bar", "Number", "Name", "Flask", "Status", "Drinking", "Message", "Panel" }
-    local elementWidth = math.floor((width - 7 * 6) / 8)
-    for i, part in ipairs(parts) do
-        local key = part[1]
-        selectors[key] = U.Button(w, shortNames[i], (i-1)*(elementWidth+6), 407, elementWidth, function() Select(key) end, nil, 32)
-    end
-    local color = U.Panel(w, x2, top, col, 258)
-    U.Section(color, "Mana colors", 12, 12, col - 24)
-    y = Field(color, "ColorMana", 12, 40, col - 24, "Normal mana")
-    y = Field(color, "ColorLow", 12, y, col - 24, "Low mana")
-    y = Field(color, "ColorCritical", 12, y, col - 24, "Critical mana")
-    U.Text(color, "The mana bar, number and status reflect these colors as the healer's mana changes.", "caption", 12, y + 12, col - 24)
-    local inspector=C.Floating(w.ctx,w)
-    U.Place(inspector,w,x3,top,width-x3,258)
-    U.Text(inspector, "Selected element", "caption", 14, 10, width - x3 - 28)
-    inspectorTitle = U.Text(inspector, "Mana bar", "sectionTitle", 14, 30, width - x3 - 28)
-    inspectorTitle:SetTextColor(w.ctx:Color("accentText"))
-    for _, part in ipairs(parts) do
-        local group = CreateFrame("Frame", nil, inspector)
-        group:SetAllPoints(inspector)
-        groups[part[1]] = group
-        local rowY = 62
-        for _, row in ipairs(part[3]) do rowY = Field(group, row, 14, rowY, width - x3 - 28) end
-    end
-    w.review = w.review or {}
-    w.review.selectBar = function() Select("bar") end
-    w.review.selectFlask = function() Select("art") end
-    w.review.critical = function() playing = false; Scenario(3); Select("bar") end
-    w.review.openTexture = function()
-        Select("bar")
-        local field = w.focus.healerWatchBarTexture
-        if field and field.control:IsEnabled() and field.control.OpenMenu then
-            local opened=field.control:OpenMenu(); return opened==true or (field.control.IsMenuOpen and field.control:IsMenuOpen())==true
+    local scenes = R.HealerLogic.SCENARIOS
+    local selected, scenario, landscape, playing = "bar", 1, true, false
+    local primary, comparison
+    local function Select(id)
+        selected = id
+        local rows = {
+            bar = "healerWatchBarTexture", value = "healerWatchManaFormat",
+            name = "healerWatchShowName", art = "healerWatchArtSize",
+            status = "healerWatchStatusPlace", drink = "healerWatchShowDrinking",
+            chat = "healerWatchChatDisplay", panel = "healerWatchScale",
+        }
+        if w.FocusSetting then w:FocusSetting(rows[id]) else
+            w.selectRow(rows[id]); S.Reveal(w.focus[rows[id]])
         end
-        return false
     end
-    U.OnRefresh(w, Draw)
-    Select("bar")
-    w:SetHeight(720)
-    U.AppendDetails(w,{fallback="Open phrase editing and live diagnostics (previous settings)",exclude={"healerWatchPreset"}})
+    U.CombatWorkspace(w, {
+        previewTitle = "Healer preview",
+        previewWidth = 430,
+        previewHeight = 456,
+        tabs = {
+            {key = "overview", label = "Overview", ids = {"healerWatchPreset"}, build = Presets, buildFirst = true, groups = {
+                {title = "Who to watch", rows = {"healerWatch", "healerWatch:watching", "healerWatchHealer", "healerWatch:right-now"},
+                    description = "Automatic watches the one member with the Healer role. Your manual choice lasts for this group session."},
+                {title = "Mana thresholds", rows = Rows("LowAt", "CriticalAt", "LowClear", "CriticalClear"),
+                    description = "Set the points where mana changes state. Separate recovery thresholds prevent flicker."},
+                {title = "Mana colors", rows = Rows("ColorMana", "ColorLow", "ColorCritical")},
+            }},
+            {key = "appearance", label = "Appearance", groups = {
+                {title = "Panel and artwork", rows = Rows("Scale", "Opacity", "Width", "ShowArt", "ArtSize", "PanelBg", "PanelBorder")},
+                {title = "Readings", rows = Rows("ShowName", "ManaFormat", "ShowBar", "ShowManaState", "StatusPlace")},
+                {title = "Typography", rows = Rows("Font", "TextSize", "Outline", "ColorText", "ColorDim")},
+                {title = "Mana bar", rows = Rows("BarTexture", "BarHeight", "BarBorder", "BarBorderTexture", "BarBorderSize", "BarBorderColor", "BarBorderOpacity")},
+                {title = "Position", rows = {"healerWatchPoint", "healerWatchX", "healerWatchY", "healerWatch:reset-position"}},
+            }},
+            {key = "behavior", label = "Behavior", ids={"healerWatch:preview-particles"}, groups = {
+                {title = "Drinking and mana messages", rows = Rows("ShowDrinking", "ChatDisplay", "ChatExpiry", "ShowElapsed")},
+                {title = "Chat channels", rows = Rows("ChatParty", "ChatInstance", "ChatSay", "ChatWhisper")},
+                {title = "Sounds", rows = Rows("ChatSound", "ChatSoundName")},
+                {title = "Attention effects", rows = Rows("Fade", "EffectChat", "EffectCritical", "EffectDrinking", "ParticleColor", "ParticleIntensity", "Pulse")},
+            }},
+            {key = "visibility", label = "Visibility", groups = {
+                {title = "When the panel appears", rows = Rows("Visibility", "Scope", "ShowInCombat", "ShowOutOfCombat", "HideWhenHealer", "ShowSetup")},
+                {title = "Attention conditions", rows = Rows("AttnLow", "AttnCritical", "AttnDrinking", "AttnChat")},
+            }},
+            {key = "phrases", label = "Chat phrases", build = Phrases},
+            {key = "diagnostics", label = "Diagnostics", build = Diagnostics, groups = {
+                {title = "Reset", rows = {"healerWatch:healer-watch-settings"}},
+            }},
+        },
+        preview = function(parent, width, height)
+            local inner = width - 28
+            U.Text(parent, "Sample readings · click an element to inspect", "caption", 14, 8, inner)
+            local stage = U.Panel(parent, 14, 61, inner, 250, "worked_iron")
+            local sceneArt = stage:CreateTexture(nil, "ARTWORK", nil, 0)
+            sceneArt:SetPoint("TOPLEFT", 3, -3); sceneArt:SetPoint("BOTTOMRIGHT", -3, 3)
+            sceneArt:SetTexture([[Interface\AddOns\!!!TwichUI\media\reminders\preview-landscape.tga]])
+            sceneArt:SetVertexColor(.38, .38, .38)
+            local first = U.Text(stage, "", "controlLabel", 12, 10, inner - 24)
+            local second = U.Text(stage, "", "controlLabel", 12, 135, inner - 24)
+            local primaryAnchor = CreateFrame("Frame", nil, stage)
+            local comparisonAnchor = CreateFrame("Frame", nil, stage)
+            U.Place(primaryAnchor, stage, 8, 34, inner - 16, 86)
+            U.Place(comparisonAnchor, stage, 8, 157, inner - 16, 86)
+            primary = R.HealerDisplay.NewSurface(primaryAnchor)
+            comparison = R.HealerDisplay.NewSurface(comparisonAnchor)
+            primary:SetPoint("CENTER"); comparison:SetPoint("CENTER")
+            local hits, Draw = {}, nil
+            local parts = R.HealerWatchPage.PreviewParts
+            for _, surface in ipairs({ primary, comparison }) do
+                for _, part in ipairs(parts) do
+                    local region = part.region and surface[part.region] or surface
+                    local hit = CreateFrame("Button", nil, surface)
+                    hit.key, hit.region = part.id, region
+                    hit:SetPoint("TOPLEFT", region, "TOPLEFT", -3, 3)
+                    hit:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", 3, -3)
+                    hit:SetFrameLevel(surface:GetFrameLevel() + (part.id == "panel" and 2 or 6))
+                    hit.paint = U.PreviewCue(hit, w.ctx)
+                    hit:SetScript("OnClick", function() Select(part.id); Draw() end)
+                    hits[#hits + 1] = hit
+                end
+            end
+            local actualSize, scenePicker, elementPicker, toolbar
+            Draw = function()
+                local cfg = {}
+                for key, value in pairs(watch.Config()) do cfg[key] = value end
+                cfg.scale = cfg.scale * (actualSize and 1 or 1.75)
+                first:SetText(scenes[scenario][2])
+                local critical = scenes[scenario][1] == "critical"
+                second:SetText(critical and "Normal mana" or "Critical mana")
+                first:SetTextColor(w.ctx:Color(critical and "error" or "bodyText"))
+                second:SetTextColor(w.ctx:Color(critical and "bodyText" or "error"))
+                sceneArt:SetShown(landscape)
+                R.HealerDisplay.DrawSurface(primary, watch.ScenarioView(scenes[scenario][1]), cfg, inner - 24, 86)
+                R.HealerDisplay.DrawSurface(comparison, watch.ScenarioView(critical and "normal" or "critical"), cfg, inner - 24, 86)
+                for _, hit in ipairs(hits) do
+                    hit:SetShown(hit.region:IsShown())
+                    hit.paint(hit.key == selected and hit.region:IsShown())
+                end
+                if elementPicker then elementPicker:SetValue(selected) end
+                if scenePicker then scenePicker:SetValue(scenario) end
+                if toolbar then toolbar:Refresh() end
+            end
+            local function Scenario(index)
+                scenario = (index - 1) % #scenes + 1
+                if watch.PreviewActive() then watch.SetScenario(scenes[scenario][1]) end
+                Draw()
+            end
+            local selectors = {{value="bar",label="Mana bar"},{value="value",label="Mana value"},{value="name",label="Name"},
+                {value="art",label="Flask"},{value="status",label="Status"},{value="drink",label="Drinking"},{value="chat",label="Message"},{value="panel",label="Panel"}}
+            local half=math.floor((inner-6)/2)
+            U.Text(parent,"Sample situation","caption",14,320,half)
+            U.Text(parent,"Edit preview element","caption",20+half,320,half)
+            local choices={}
+            for i,scene in ipairs(scenes) do choices[i]={value=i,label=scene[2]} end
+            scenePicker=C.Dropdown(w.ctx,parent,half,choices,scenario,function(value) playing=false;Scenario(value) end)
+            U.Place(scenePicker,parent,14,343)
+            elementPicker=C.Dropdown(w.ctx,parent,half,selectors,selected,function(value) Select(value);Draw() end)
+            U.Place(elementPicker,parent,20+half,343)
+            local elapsed=0
+            local function Play()
+                playing=not playing
+                if playing then
+                    elapsed=0
+                    stage:SetScript("OnUpdate",function(_,dt)
+                        if not playing then stage:SetScript("OnUpdate",nil);return end
+                        elapsed=elapsed+dt
+                        if elapsed>=1.8 then elapsed=0;Scenario(scenario+1) end
+                    end)
+                else stage:SetScript("OnUpdate",nil) end
+                toolbar:Refresh()
+            end
+            local function Place()
+                if S.reviewPrivacy or not R:Enabled("healerWatch") or InCombatLockdown() then return end
+                if watch.PositioningActive() then watch.PositionEnd() else watch.SetScenario(scenes[scenario][1]);watch.PreviewStart(true) end
+                w:Refresh()
+            end
+            local function Screen()
+                if S.reviewPrivacy or not R:Enabled("healerWatch") or InCombatLockdown() then return end
+                if watch.PreviewActive() then watch.PreviewStop() else watch.SetScenario(scenes[scenario][1]);watch.PreviewStart(false) end
+                w:Refresh()
+            end
+            local function Flash()
+                if S.reviewPrivacy then return end
+                local ok,why=watch.TestFlash("chat")
+                if not ok then R.Print(why=="preview" and "Show the on-screen preview first." or "Attention flash cannot play with reduced motion enabled.") end
+            end
+            local function Particles()
+                local cfg=watch.Config();local ok=R.HealerDisplay.PreviewParticles(primary,cfg)
+                if not ok then R.Print("Nothing played: Reduced motion is on in Notifications.") end
+                if ok and not S.reviewPrivacy and watch.PreviewActive() and R.HealerDisplay.Frame() then R.HealerDisplay.PreviewParticles(R.HealerDisplay.Frame(),cfg) end
+            end
+            toolbar=U.PreviewToolbar(parent,14,388,inner,{play=Play,playing=function()return playing end,
+                replay=function()playing=false;stage:SetScript("OnUpdate",nil);Scenario(1) end,
+                controls={
+                    {label=function()return landscape and "Scene" or "Dark" end,title="Background",width=70,click=function()landscape=not landscape;Draw()end},
+                    {label=function()return actualSize and "Actual" or "Fit" end,title="Preview sizing",width=67,click=function()actualSize=not actualSize;Draw()end},
+                    {label=function()return watch.PositioningActive() and "Lock" or "Place" end,title="Move on screen",width=65,click=Place,enabled=function()return R:Enabled("healerWatch") and not InCombatLockdown()end},
+                },menu=function()
+                    local enabled=R:Enabled("healerWatch") and not InCombatLockdown()
+                    return {{label=watch.PreviewActive() and "Hide on-screen preview" or "Show on-screen preview",action=Screen,disabled=not enabled},
+                        {label="Try attention flash",action=Flash,disabled=not enabled or not watch.PreviewActive()},
+                        {label="Preview particles",action=Particles}}
+                end})
+            w.focus["healerWatch:preview-particles"]=toolbar.menu
+            parent:HookScript("OnHide", function()
+                playing = false; stage:SetScript("OnUpdate", nil)
+                R.HealerDisplay.StopSurfaceEffects(primary)
+                R.HealerDisplay.StopSurfaceEffects(comparison)
+            end)
+            U.OnRefresh(parent,Draw)
+            w.review.selectBar = function() selected = "bar"; w:SelectCombatTab("overview"); Draw() end
+            w.review.selectFlask = function() Select("art"); Draw() end
+            w.OnPreviewSettingFocus=function(_,id)
+                local part=({healerWatchBarTexture="bar",healerWatchBarHeight="bar",healerWatchManaFormat="value",
+                    healerWatchShowName="name",healerWatchArtSize="art",healerWatchStatusPlace="status",
+                    healerWatchShowDrinking="drink",healerWatchChatDisplay="chat",healerWatchScale="panel"})[id]
+                if part then selected=part;Draw() end
+            end
+            w.review.critical = function() playing = false; selected = "bar"; w:SelectCombatTab("overview"); Scenario(3) end
+            w.review.openScenario = function() scenePicker:OpenMenu(); return true end
+            w.review.openTexture = function()
+                Select("bar")
+                local field = w.focus.healerWatchBarTexture
+                if field and field.control:IsEnabled() and field.control.OpenMenu then
+                    local opened = field.control:OpenMenu()
+                    return opened == true or (field.control.IsMenuOpen and field.control:IsMenuOpen()) == true
+                end
+                return false
+            end
+        end,
+    })
+    w.review.phrases = function() return w:SelectCombatTab("phrases") end
+    w.review.diagnostics = function() return w:SelectCombatTab("diagnostics") end
 end)

@@ -7,7 +7,7 @@ local selection, cleanup, count, workshopReview, workshopLists
 local catalogOriginal, catalogOriginalDestination, reviewObstructed
 local cleanOriginal
 local function IsCleanReview(group)
-    return group=="settingsclean" or group=="settingseditors" or group=="foresight"
+    return group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings"
 end
 local function IsSettingsCatalog(group)
     return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience" or IsCleanReview(group)
@@ -1032,6 +1032,19 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
     t:Fact("source.revision",meta and meta("TwichUI_TestLab","X-TwichUI-Revision") or "unavailable")
     t:Fact("source.base",meta and meta("TwichUI_TestLab","X-TwichUI-Source-Base") or "unavailable")
     t:Fact("capture.expected",count)
+    if selection=="combatsettings" then
+        local available,unavailable={},{}
+        for _,key in ipairs({"healerWatch","buffBack","classBars","classBarsLayout","classBarsLook","classBarsEffects","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares"}) do
+            local list=R.SettingsKit.pages[key] and available or unavailable
+            list[#list+1]=key
+        end
+        t:Fact("combat.available",table.concat(available,","));t:Fact("combat.unavailable",table.concat(unavailable,","))
+    end
+    if selection=="economysettings" then
+        for _,key in ipairs({"healerWatch","buffBack","classBars","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares","magicInventory","junkMarking","lootRolls","lootRules","workshop","auction","restock","restockItems"}) do
+            t:Fact("workspace.available."..key,R.SettingsKit.pages[key]~=nil)
+        end
+    end
     local requested=selection=="stabilization" and #M.StabilizationPlan() or selection=="qualification" and #M.QualificationPlan()
         or selection=="settingscenter" and #M.SettingsCenterPlan() or IsSettingsCatalog(selection) and catalogRequested or (selection=="tooltip" or selection=="profile") and 1
     if requested then
@@ -1047,6 +1060,7 @@ function M.SettingsCleanPlan(focused)
         plan[#plan+1]={category="settings-"..category,id=id,page=page,open=function()
             local ui=R.SettingsCenter
             local reminderRevision,reminderCount,profileGeneration
+            if category=="combat" or category=="economy" then profileGeneration=R.Profiles.Generation() end
             if category=="foresight" then reminderRevision=R.Reminders.Rev();reminderCount=R.Reminders.Count();profileGeneration=R.Profiles.Generation() end
             cleanup=function() ui.Close() end
             if not ui.Open(exact and "overview" or page) then return nil,nil,"new Settings Center route unavailable" end
@@ -1076,12 +1090,24 @@ function M.SettingsCleanPlan(focused)
                     t:Fact(key..".center.content-height",d.contentHeight or 0)
                     t:Check(d.page==page,"replacement presentation route displayed")
                     t:Fact(key..".center.open-popups",d.openPopups or 0)
+                    if d.textReflow then
+                        t:Fact(key..".center.text-reflow-count",d.textReflow.count)
+                        t:Fact(key..".center.text-reflow-invalid",d.textReflow.invalid)
+                    end
                     if d.titleDrag then
                         t:Fact(key..".center.owner-title-drag-dx",d.titleDrag.dx)
                         t:Fact(key..".center.owner-title-drag-dy",d.titleDrag.dy)
                     end
                     if category=="foresight" then
                         t:Check(reminderRevision==R.Reminders.Rev() and reminderCount==R.Reminders.Count() and profileGeneration==R.Profiles.Generation(),"review did not change saved reminders or profile generation")
+                    end
+                    if category=="combat" or category=="economy" then
+                        t:Check(profileGeneration==R.Profiles.Generation(),"workspace review preserved profile generation")
+                        if d.combat then
+                            for _,field in ipairs({"tab","focused","focusedVisible","mapped","tabs","unmapped"}) do t:Fact(key..".combat."..field,tostring(d.combat[field])) end
+                            t:Check(d.combat.unmapped=="","all applicable descriptor controls mapped")
+                        end
+                        if state=="compact" then t:Fact(key..".viewport.simulated","1920x1080 canvas; native physical resolution unchanged") end
                     end
                     if d.foresight then
                         local f=d.foresight
@@ -1127,6 +1153,85 @@ function M.SettingsCleanPlan(focused)
                     end
                 end}
         end}
+    end
+    if focused=="economysettings" then
+        local function Editor(category,id,page,state,arg)
+            if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose(category,id,page,state,nil,nil,nil,arg) end
+        end
+        local function Combat(id,page,state,arg) Editor("combat",id,page,state,arg) end
+        local function Economy(id,page,state,arg) Editor("economy",id,page,state,arg) end
+        Pose("home","combat-directory","category:combat")
+        Combat("healer-toolbar","healerWatch","critical")
+        Combat("healer-scenario-menu","healerWatch","openScenario")
+        Pose("combat","search-mana-bar","healerWatch",nil,"Mana bar texture",nil,"healerWatchBarTexture")
+        Combat("favor-preview","buffBack","returnSpell")
+        Combat("resources-appearance","classBarsLook","selectPrimary")
+        Combat("glow-category","barGlowsSpells","showCategoryStyle")
+        Combat("glow-overrides","barGlowsSpells","showEntryStyle")
+        Combat("execute-locations","executeRange")
+        Combat("echoes-sample","echoesOfFaith","lastCharge")
+        Combat("echoes-effects","echoesOfFaith","combatTab","effects")
+        Combat("mage-configuration","mage")
+        Combat("mage-shares","refreshmentShares","showRaid")
+        Pose("home","inventory-directory","category:economy")
+        Economy("transfer-rules","magicInventory","rules")
+        Economy("transfer-test","magicInventory","test")
+        Economy("transfer-drag","magicInventory","drag")
+        Economy("transfer-routing","magicInventory","destination")
+        Economy("transfer-protections","magicInventory","protect")
+        Economy("guild-arrangement","magicInventory","guild")
+        Economy("junk-rules","junkMarking")
+        Economy("junk-conditions","junkMarking","ruleLibrary")
+        Economy("junk-drag","junkMarking","drag")
+        Economy("junk-protections","junkMarking","combatTab","protections")
+        Economy("loot-card","lootRolls","sample","manual")
+        Economy("loot-victory","lootRolls","combatTab","victory")
+        Economy("loot-rules","lootRules")
+        Economy("loot-conditions","lootRules","ruleLibrary")
+        Economy("loot-priority-drag","lootRules","drag")
+        Economy("restock-overview","restock")
+        Economy("restock-items","restockItems")
+        Economy("restock-picker","restockItems","openPicker")
+        Economy("workshop-overview","workshop")
+        Economy("workshop-tooltip","workshop","combatTab","tooltip")
+        Economy("workshop-market","workshop","combatTab","market")
+        Economy("auction-settings","auction")
+        Economy("auction-pricing","auction","combatTab","pricing")
+        Economy("compact-restock","restockItems","compact")
+        return plan
+    end
+    if focused=="combatsettings" then
+        local function Editor(id,page,state,arg)
+            if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose("combat",id,page,state,nil,nil,nil,arg) end
+        end
+        Pose("home","combat-directory","category:combat")
+        Editor("healer-critical","healerWatch","critical")
+        Editor("healer-appearance-selection","healerWatch","selectFlask")
+        Editor("healer-scenario-menu","healerWatch","openScenario")
+        Editor("healer-phrases","healerWatch","phrases")
+        Editor("healer-diagnostics","healerWatch","diagnostics")
+        Editor("favor-overview","buffBack")
+        Editor("favor-return-spell","buffBack","returnSpell")
+        Editor("class-resources-overview","classBars","full")
+        Editor("class-resources-layout","classBarsLayout","selectPrimary")
+        Editor("class-resources-appearance","classBarsLook","selectPrimary")
+        Editor("class-resources-effects","classBarsEffects","combatTab","behavior")
+        Editor("action-bar-glows","barGlows","barSample")
+        Editor("glow-category-style","barGlowsSpells","showCategoryStyle")
+        Editor("glow-entry-style","barGlowsSpells","showEntryStyle")
+        Editor("glow-conditions","barGlowsSpells","showConditions")
+        Editor("glow-custom-entry","barGlowsSpells","showAdd")
+        Editor("execute-range","executeRange")
+        Editor("execute-appearance","executeRange","combatTab","appearance")
+        Editor("echoes-overview","echoesOfFaith","lastCharge")
+        Editor("echoes-unavailable","echoesOfFaith","unknownCharge")
+        Editor("echoes-appearance","echoesOfFaith","combatTab","effects")
+        Editor("mage-overview","mage")
+        Editor("mage-shares","refreshmentShares","showRaid")
+        Editor("mage-bag-review","mage","eligible")
+        Pose("combat","search-exact-setting","healerWatch",nil,"Mana bar texture",nil,"healerWatchBarTexture")
+        Editor("compact-healer","healerWatch","compact")
+        return plan
     end
     if focused=="foresight" then
         local function Editor(id,state,arg) Pose("foresight",id,"reminders",state,nil,nil,nil,arg) end
@@ -1251,7 +1356,7 @@ function M.Start(group)
         R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
     end
     if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and not IsSettingsReview(group) then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight].");return false
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings].");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false
@@ -1267,11 +1372,11 @@ function M.Start(group)
             R.Print("Installed Settings Center does not match the development Test Lab. Redeploy TwichUI and /reload before capturing. Check whether an addon updater replaced the development files.");return false
         end
         if ui.IsShown() or (R.SettingsCenter and R.SettingsCenter.IsShown()) then R.Print("Close Settings before the automated review.");return false end
-        if IsCleanReview(group) and (not R.SettingsCenter or R.SettingsCenter.ReviewProtocol~=6) then R.Print("Replacement Settings Center unavailable. Redeploy and reload.");return false end
+        if IsCleanReview(group) and (not R.SettingsCenter or R.SettingsCenter.ReviewProtocol~=8) then R.Print("Replacement Settings Center unavailable. Redeploy and reload.");return false end
     end
     if IsSettingsCatalog(group) then
         if not R.SettingsKit.described then R.SettingsKit.Describe() end
-        catalog=IsCleanReview(group) and M.SettingsCleanPlan(group=="foresight" and "foresight" or group=="settingseditors") or group=="settingsexperience" and M.SettingsExperiencePlan() or group=="settingspolish" and M.SettingsPolishPlan() or group=="settingsreview" and M.SettingsReviewPlan() or M.SettingsCatalogPlan()
+        catalog=IsCleanReview(group) and M.SettingsCleanPlan(group) or group=="settingsexperience" and M.SettingsExperiencePlan() or group=="settingspolish" and M.SettingsPolishPlan() or group=="settingsreview" and M.SettingsReviewPlan() or M.SettingsCatalogPlan()
         if not IsCleanReview(group) then
             catalogOriginal=R.SettingsUI and (R.SettingsUI.Selected() or "overview")
             local originalView=R.SettingsUI.View(catalogOriginal)

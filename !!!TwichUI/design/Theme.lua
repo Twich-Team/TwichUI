@@ -248,6 +248,34 @@ function Context:FontStatus(text)
     return status, actual, size, record.requested
 end
 
+-- A native FontString can retain the requested font and text while its
+-- drawing batch is stale after a hidden window is constructed or reanchored.
+-- Re-submit visible labels once after layout, preserving the actual font,
+-- color, geometry and text. EditBoxes are deliberately excluded.
+function Context:ReflowVisibleText(scope)
+    local count, invalid=0,0
+    for region in pairs(self.fontRegions) do
+        if region.GetObjectType and region:GetObjectType()=="FontString" and region:IsVisible() then
+            local owner=region:GetParent()
+            while scope and owner and owner~=scope do owner=owner:GetParent() end
+            if not scope or owner==scope then
+                local value=region:GetText()
+                if type(value)=="string" and value~="" then
+                    local file,size,flags=region:GetFont()
+                    if type(file)=="string" and type(size)=="number" and size>0 then
+                        region:SetFont(file,size,flags or "")
+                        region:SetText("")
+                        region:SetText(value)
+                        count=count+1
+                        if region:GetStringWidth()<=0 then invalid=invalid+1 end
+                    else invalid=invalid+1 end
+                end
+            end
+        end
+    end
+    return count,invalid
+end
+
 -- Explicit inspection only. Inspect actual visible regions and cached specimens, never on an idle tick.
 function Context:FontAudit()
     local roles = {}

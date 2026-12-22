@@ -116,6 +116,7 @@ local list = {
     -- Healer Watch's own artwork (assets/healer-watch-source.png, cut by tools/make_healer_watch_art.py)
     healerWatch = { file = R.PATH .. [[media\healerwatch\vessel]], small = R.PATH .. [[media\healerwatch\vessel-small]], size = 64, pad = 2, source = "healerWatch" },   -- a mana flask
     healerWatchDrink = { file = R.PATH .. [[media\healerwatch\cup]], small = R.PATH .. [[media\healerwatch\cup-small]], size = 64, pad = 2, source = "healerWatch" },   -- a ceramic cup
+    echoesOfFaith = { file = R.PATH .. [[media\echoes\DawnweaverGemLit_64]], small = R.PATH .. [[media\echoes\DawnweaverGemLit_32]], size = 64, pad = 2, source = "echoesOfFaith" },
     -- Guild Locations' settings illustration (assets/guild-locations-settings-source.png, cut by tools/make_guild_locations_art.py)
     -- Loot Rolls (tools/make_loot_roll_art.py, cut from assets/LOOT_ROLLS_*_MOCKUP.png)
     lootNeed = { file = R.PATH .. [[media\loot\need]], small = R.PATH .. [[media\loot\need-small]], size = 64, pad = 3, source = "lootRolls" },

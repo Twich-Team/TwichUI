@@ -1,0 +1,210 @@
+-- Persistent gameplay preview and task-specific configuration sections. Each
+-- feature supplies its actual controller-backed fields and private sample.
+local R = TwichUI
+local S,K,C = R.SettingsCenter,R.SettingsKit,R.DesignComponents
+local U = S.Components
+local kinds={checkbox=true,dropdown=true,slider=true,swatch=true,button=true,status=true,link=true}
+
+function U.CombatWorkspace(w,spec)
+    w.hasWorkspace=true
+    w.contextualSettings=true
+    local master=({healerWatch="healerWatch",buffBack="buffBack",classBars="classBars",barGlows="barGlows",executeRange="executeRange",echoesOfFaith="echoesOfFaith"})[w.page]
+    -- Only saved configuration proxies may be edited while their feature is
+    -- off. Preserve special gating, active group selection, placement and
+    -- all button/secure actions. No switch is changed by this allowance.
+    w.allowInactiveConfig=function(row)
+        local setting=row:GetSetting()
+        if not master or R:Enabled(master) or not setting or setting.kind~="proxy" or row.why or InCombatLockdown() or not R.Profiles.Available() then return false end
+        local id=row.id
+        return id~="healerWatchHealer" and id~="echoesUnlocked" and id~="buffBackUnlockMode"
+            and id~="echoesSlotDisplay" and id~="echoesNativeDisplay"
+    end
+    local ctx,width=w.ctx,w.width
+    local height=654
+    local previewWidth=spec.preview and math.min(width-430,spec.previewWidth or 402) or 0
+    local left=width-(previewWidth>0 and previewWidth+18 or 0)
+    local fieldWidth=left-24
+    local tabs,byRow,assigned,choices={},{},{},{}
+    local active,strip,focused,focusClear
+    local scroll,content=C.Scroll(ctx,w)
+    local function ScrollField(frame)
+        if not frame or not frame:IsVisible() then return end
+        local owner=frame
+        while owner and owner~=content and owner~=w do owner=owner:GetParent() end
+        if owner~=content then return end
+        scroll:RefreshLayout()
+        local top,target=content:GetTop(),frame:GetTop()
+        if top and target then
+            local y=top-target
+            local pos=scroll:GetVerticalScroll()
+            if y<pos or y+frame:GetHeight()>pos+scroll:GetHeight() then
+                scroll:SetVerticalScroll(math.max(0,math.min(content:GetHeight()-scroll:GetHeight(),y-12)))
+            end
+        end
+    end
+    w.RevealSetting=function(_,frame) ScrollField(frame) end
+    local pages=spec.pages or {w.page}
+    local function Resolve(selectors)
+        local out={}
+        local function Add(row,options)
+            if not row or not kinds[row.kind] or assigned[row.id] then return end
+            assigned[row.id]=true
+            out[#out+1]={row=row,options=options}
+        end
+        for _,selector in ipairs(selectors or {}) do
+            if type(selector)=="function" or type(selector)=="string" and selector:sub(1,1)=="~" then
+                local query=type(selector)=="string" and selector:sub(2):lower()
+                for _,key in ipairs(pages) do
+                    for _,row in ipairs(K.pages[key] and K.pages[key].rows or {}) do
+                        local match=type(selector)=="function" and selector(row) or query and (query:sub(1,1)=="^" and row.id:lower():sub(1,#query-1)==query:sub(2) or query:sub(1,1)~="^" and (row.id.." "..row:GetName()):lower():find(query,1,true))
+                        if match then Add(row) end
+                    end
+                end
+            elseif type(selector)=="table" then Add(K.rowsById[selector.id or selector[1]],selector)
+            else Add(K.rowsById[selector]) end
+        end
+        return out
+    end
+    local function Layout()
+        if not active then return end
+        local tab=tabs[active]
+        local y=0
+        if tab.custom and tab.buildFirst then U.Place(tab.custom,tab.body,0,y,fieldWidth);y=y+tab.custom:GetHeight()+12 end
+        for _,group in ipairs(tab.groups) do
+            local start=y
+            group.title:SetShown(true); U.Place(group.title,tab.body,0,y,fieldWidth)
+            y=y+30
+            if group.description then
+                group.description:Show();U.Place(group.description,tab.body,0,y,fieldWidth)
+                y=y+math.max(18,group.description:GetStringHeight())+6
+            end
+            U.Place(group.rule,tab.body,0,y,fieldWidth,1);y=y+10
+            local show=false
+            for _,cell in ipairs(group.fields) do
+                local visible=cell.row:Shown()
+                cell.frame:SetShown(visible)
+                if visible then U.Place(cell.frame,tab.body,0,y,fieldWidth);y=y+cell.height+7;show=true end
+            end
+            if show then y=y+14 else group.title:Hide();group.rule:Hide();if group.description then group.description:Hide() end;y=start end
+        end
+        if tab.custom and not tab.buildFirst then U.Place(tab.custom,tab.body,0,y,fieldWidth); y=y+tab.custom:GetHeight()+12 end
+        tab.body:SetHeight(math.max(1,y))
+        content:SetHeight(math.max(1,y));scroll:RequestLayout()
+    end
+    local function Select(key)
+        local tab=tabs[key]
+        if not tab then return false end
+        local changed=active~=key
+        if active~=key then
+            if focusClear then focusClear();focusClear=nil end
+            if active then tabs[active].body:Hide() end
+            active=key;w.currentCombatTab=key;w.combatActiveTab=key
+            tab.body:Show();scroll:SetVerticalScroll(0)
+        end
+        if strip then strip:SetValue(key) end
+        Layout()
+        if changed and w:IsVisible() and S.ReflowText then S.ReflowText() end
+        return true
+    end
+    local sections={unpack(spec.tabs)}
+    if master then
+        local order={overview=1,general=1,display=1,range=1,appearance=2,border=2.1,overrides=2.2,behavior=3,replies=3,conditions=3,effects=3,visibility=4,layout=5,tracker=5,bars=5}
+        local original={};for i,section in ipairs(sections) do original[section]=i end
+        table.sort(sections,function(a,b)
+            local left,right=order[a.key] or 10,order[b.key] or 10
+            if left==right then return original[a]<original[b] end
+            return left<right
+        end)
+    end
+    for _,section in ipairs(sections) do
+        local tab={groups={},body=C.Frame(ctx,"Frame",content),buildFirst=section.buildFirst}
+        U.Place(tab.body,content,0,0,fieldWidth,1);tab.body:Hide()
+        local label=(section.key=="general" or section.key=="display") and master and "Overview" or section.label
+        tabs[section.key]=tab;choices[#choices+1]={value=section.key,label=label}
+        for _,group in ipairs(section.groups or {}) do
+            local view={fields={},title=U.Section(tab.body,group.title,0,0,fieldWidth),rule=C.Divider(ctx,tab.body)}
+            if group.description then view.description=U.Text(tab.body,group.description,"caption",0,0,fieldWidth) end
+            for _,entry in ipairs(Resolve(group.rows)) do
+                local field,h=U.Field(tab.body,entry.row.id,0,0,fieldWidth,entry.options)
+                if field then
+                    view.fields[#view.fields+1]={frame=field,height=h,row=entry.row}
+                    byRow[entry.row.id]=section.key
+                    if entry.row.section and not byRow[entry.row.section.id] then
+                        byRow[entry.row.section.id]=section.key;w.focus[entry.row.section.id]=field
+                    end
+                end
+            end
+            tab.groups[#tab.groups+1]=view
+        end
+        if section.build then
+            tab.custom=C.Frame(ctx,"Frame",tab.body);tab.custom:SetSize(fieldWidth,1)
+            local h=section.build(tab.custom,fieldWidth,w)
+            if type(h)=="number" then tab.custom:SetHeight(h) end
+            tab.custom:HookScript("OnSizeChanged",function() if active==section.key then Layout() end end)
+        end
+        for _,id in ipairs(section.ids or {}) do byRow[id]=section.key;assigned[id]=true end
+    end
+    function w:SelectCombatTab(key) return Select(key) end
+    w.selectRow=function(id)
+        local key=byRow[id]
+        if not key and w.focus[id] then
+            local frame=w.focus[id]
+            while frame and frame~=w do
+                for name,tab in pairs(tabs) do if frame==tab.body then key=name;break end end
+                if key then break end
+                frame=frame:GetParent()
+            end
+        end
+        if key then
+            Select(key)
+            if w.OnPreviewSettingFocus then w:OnPreviewSettingFocus(id) end
+        end
+        return key~=nil
+    end
+    function w:FocusSetting(id)
+        if not self.selectRow(id) then return false end
+        local frame=self.focus[id]
+        if not frame or not frame:IsVisible() then return false end
+        ScrollField(frame)
+        if focusClear then focusClear() end
+        local control=frame.control or frame
+        if control.SetFocused then control:SetFocused(true);focusClear=function() control:SetFocused(false) end
+        else
+            local paint=frame.combatFocus or C.FocusOutline(ctx,frame,"Controls/button_neutral")
+            frame.combatFocus=paint;paint(true);focusClear=function() paint(false) end
+        end
+        focused=id;return true
+    end
+    local default=spec.defaultTab or choices[1].value
+    strip=C.Tabs(ctx,w,left,choices,default,Select)
+    U.Place(strip,w,0,0)
+    local top=strip:GetHeight()+12
+    U.Place(scroll,w,0,top,left-20,height-top)
+    content:SetWidth(left-20)
+    if spec.preview then
+        U.Place(C.Divider(ctx,w),w,left+1,0,1,height)
+        local pane=C.Frame(ctx,"Frame",w);U.Place(pane,w,left+18,0,previewWidth,height)
+        U.Section(pane,spec.previewTitle or "Gameplay preview",0,6,previewWidth)
+        local sample=C.Frame(ctx,"Frame",pane)
+        U.Place(sample,pane,0,40,previewWidth,math.min(height-40,spec.previewHeight or height-40))
+        spec.preview(sample,previewWidth,sample:GetHeight(),w)
+    end
+    w.review.combatTab=function(key) return Select(key) end
+    w.review.compact=function() return S.ReviewForesight1080() end
+    w.review.selectInspector=function(key) return Select(type(key)=="number" and choices[key] and choices[key].value or key) end
+    function w:CombatReviewDetails()
+        local missing={}
+        for _,pageKey in ipairs(pages) do
+            for _,row in ipairs(K.pages[pageKey] and K.pages[pageKey].rows or {}) do
+                if kinds[row.kind] and not assigned[row.id] and not self.focus[row.id] then missing[#missing+1]=row.id end
+            end
+        end
+        local count=0;for _ in pairs(assigned) do count=count+1 end
+        return {tab=active,focused=focused,focusedVisible=focused and self.focus[focused] and C.InScrollViewport(self.focus[focused],true),unmapped=table.concat(missing,";"),mapped=count,tabs=#choices}
+    end
+    w:HookScript("OnHide",function() if focusClear then focusClear();focusClear=nil end end)
+    U.OnRefresh(w,Layout);Select(default);w:SetHeight(height)
+    return w
+end
+
+U.ConfigurationWorkspace=U.CombatWorkspace

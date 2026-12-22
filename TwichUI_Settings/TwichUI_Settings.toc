@@ -108,6 +108,7 @@ Window.lua
 # New Settings Center representative presentation
 center\Components.lua
 center\Workspace.lua
+center\CombatWorkspace.lua
 center\RuleEditors.lua
 center\CollectionEditors.lua
 center\Home.lua
@@ -117,7 +118,15 @@ center\Adventure.lua
 center\Appearance.lua
 center\Profiles.lua
 center\InterfaceCombat.lua
+center\CombatFavor.lua
+center\CombatResources.lua
+center\CombatGlows.lua
+center\CombatEchoes.lua
+center\CombatMage.lua
 center\AdventureEconomy.lua
+center\EconomyMagic.lua
+center\EconomyRules.lua
+center\EconomySupport.lua
 center\QualityRules.lua
 center\ForesightConditions.lua
 center\ForesightAppearance.lua

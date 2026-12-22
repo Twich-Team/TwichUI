@@ -10,12 +10,32 @@ local function HasHeader(key) return K.pages[key] and not ownTitle[key] end
 local headerOffset = 0
 local pageTitle, pageIcon, pageDescription, pageHeader
 local settingQuery=false
-local refreshTimer
+local refreshTimer,textReflowTimer,lastTextReflow
 local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedFrame, clearFocus, backDestination
 local WIDTH, HEIGHT, SIDEBAR = 1460, 880, 214
 local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 754
 local side,sideRule,layoutButton,layoutRule,layoutHint,alertChild,doneButton,foresightFooter
+local combatChildren,economyChildren={},{}
 local function IsForesight(key) return key=="reminders" or key=="ammoCustom" end
+local function Presentation(key)
+    if key=="ammoCustom" then return "reminders" end
+    if key=="refreshmentShares" then return "mage" end
+    if key=="restockItems" then return "restock" end
+    if key=="classBarsLayout" or key=="classBarsLook" or key=="classBarsEffects" then return "classBars" end
+    return key
+end
+local function QueueTextReflow()
+    if textReflowTimer then textReflowTimer:Cancel() end
+    textReflowTimer=C_Timer.NewTimer(0,function()
+        textReflowTimer=nil
+        if not (win and win:IsShown()) then return end
+        local count,invalid=ctx:ReflowVisibleText(win)
+        lastTextReflow={count=count,invalid=invalid}
+    end)
+end
+function S.ReflowText()
+    if win and win:IsShown() then QueueTextReflow() end
+end
 local SEARCH_WIDTH, SEARCH_HEIGHT, RESULT_WIDTH = 900, 594, 532
 local SEARCH_ROW = 52
 local function GroupLabel(key)
@@ -68,6 +88,14 @@ local function NavPaint()
             if category.key=="alerts" then
                 alertChild:SetShown(group=="alerts")
                 if group=="alerts" then U.Place(alertChild,side,22,y,sw-40);y=y+38 end
+            elseif category.key=="combat" or category.key=="economy" then
+                local root=K.Root(currentKey)
+                local children=category.key=="combat" and combatChildren or economyChildren
+                for _,child in ipairs(children) do
+                    child:SetShown(group==category.key)
+                    child:SetSelected(root and root.key==child.route)
+                    if group==category.key then U.Place(child,side,22,y,sw-40);y=y+33 end
+                end
             end
         end
     end
@@ -77,7 +105,7 @@ local function NavPaint()
     U.Place(layoutHint,side,16,HEIGHT-139,sw-40)
     layoutHint:Hide()
     for key, button in pairs(nav) do
-        button:SetSelected(group == key and key~="alerts")
+        button:SetSelected(group == key and key~="alerts" and ((key~="combat" and key~="economy") or currentKey=="category:"..key))
         if button.release then
             button.release:SetShown(not not (R.SettingsDiscovery and R.SettingsDiscovery.GroupBadge(key)))
         end
@@ -251,6 +279,18 @@ local function Build()
         y=y+53
     end
     alertChild=C.Navigation(ctx,side,"Foresight",SIDEBAR-40,function() S.Open("reminders") end,{height=34});alertChild:Hide()
+    local combatLabels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",mage="Mage"}
+    for _,page in ipairs(K.GroupPages("combat")) do
+        local route=page.key
+        local button=C.Navigation(ctx,side,combatLabels[route] or page.nav,SIDEBAR-40,function() S.Open(route) end,{height=32})
+        button.route=route;button:Hide();combatChildren[#combatChildren+1]=button
+    end
+    local economyLabels={magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Restock",workshop="Workshop",auction="Auction House"}
+    for _,page in ipairs(K.GroupPages("economy")) do
+        local route=page.key
+        local button=C.Navigation(ctx,side,economyLabels[route] or page.nav,SIDEBAR-40,function()S.Open(route)end,{height=32})
+        button.route=route;button:Hide();economyChildren[#economyChildren+1]=button
+    end
     layoutRule=C.Divider(ctx,side)
     layoutButton=U.Button(side,"Unlock & Layout",12,y+28,SIDEBAR-32,function() K.OpenLayoutSetup() end,"primary",38)
     layoutButton:SetIcon(IconPath("settingsLayout",32))
@@ -274,6 +314,7 @@ local function Build()
     win:HookScript("OnHide",function()
         StopMovement()
         if refreshTimer then refreshTimer:Cancel(); refreshTimer=nil end
+        if textReflowTimer then textReflowTimer:Cancel();textReflowTimer=nil end
         DismissSearch(); if clearFocus then clearFocus(); clearFocus=nil end; if current then current:Hide() end; R.SettingsLauncher.Closed()
     end)
     -- The shell uses the supported Escape registration path; anchored overlays close first.
@@ -293,7 +334,7 @@ local function Build()
 end
 
 local function View(key)
-    if key=="ammoCustom" then key="reminders" end
+    key=Presentation(key)
     local w=views[key]
     if w then return w end
     w=C.Frame(ctx,"Frame",content); w:SetPoint("TOPLEFT"); w:SetWidth(IsForesight(key) and FORESIGHT_WIDTH or WIDTH-SIDEBAR-57); w:SetHeight(1); w:Hide()
@@ -314,7 +355,7 @@ function S.Open(key,rowId)
     K.Describe()
     key=key or currentKey or "overview"
     if key=="foresight" or key=="category:alerts" then key="reminders" end
-    local sameWorkspace=IsForesight(currentKey) and IsForesight(key)
+    local sameWorkspace=currentKey~=nil and Presentation(currentKey)==Presentation(key)
     if S.IsShown() and currentKey~=key and not sameWorkspace and current and current.RequestLeave and not S.reviewPrivacy then
         if not current:RequestLeave(function() S.Open(key,rowId) end) then return true end
     end
@@ -332,11 +373,13 @@ function S.Open(key,rowId)
     if page and page.def.onShow and (key=="fishing" or key=="troubleshooting") then page.def.onShow() end
     current=View(key)
     if current.SetRoute then current:SetRoute(key) end
+    if current.combatTabByRoute and prior~=key then current:SelectCombatTab(current.combatTabByRoute[key]) end
     headerOffset=HasHeader(key) and 67 or 0
     pageHeader:SetShown(headerOffset>0)
     if headerOffset>0 then
         R.Icons.Apply(pageIcon,page.def.icon or (K.Root(key) and K.Root(key).def.icon) or "workspaceSystem",47)
-        pageTitle:SetText(page.name); pageDescription:SetText(page.def.description or "")
+        local displayed=K.pages[Presentation(key)] or page
+        pageTitle:SetText(displayed.name); pageDescription:SetText(displayed.def.description or "")
     end
     local full=IsForesight(key)
     local narrow=IsForesight(key)
@@ -362,6 +405,7 @@ function S.Open(key,rowId)
             end
         end
         if f and f:IsVisible() then
+            if current.RevealSetting then current:RevealSetting(f) end
             viewport:RefreshLayout(); local top,target=content:GetTop(),f:GetTop()
             if top and target then viewport:SetVerticalScroll(math.max(0,math.min(content:GetHeight()-viewport:GetHeight(),top-target-34))) end
             local control=f.control or f
@@ -377,7 +421,7 @@ function S.Open(key,rowId)
             local row=K.rowsById[rowId]; footer:SetText((row and row:GetName() or "This setting").." is available in the previous settings window.")
         end
     end
-    NavPaint(); win:Raise()
+    NavPaint(); win:Raise(); QueueTextReflow()
     return true
 end
 function S.Close()
@@ -389,7 +433,7 @@ function S.RestoreReviewRoute(key)
     currentKey=key; backDestination=nil
 end
 function S.ReviewForesight1080()
-    if not (S.reviewPrivacy and win and currentKey=="reminders") then return false end
+    if not (S.reviewPrivacy and win and (currentKey=="reminders" or Group(currentKey)=="combat" or Group(currentKey)=="economy")) then return false end
     local pw,ph=GetPhysicalScreenSize()
     local logicalWidth,logicalHeight=UIParent:GetWidth(),UIParent:GetHeight()
     if not pw or not ph or pw<=0 or ph<=0 then return false end
@@ -401,6 +445,7 @@ end
 function S.ScrollToTop() if current then viewport:SetVerticalScroll(0) end end
 function S.Reveal(frame)
     if not (current and frame and frame:IsVisible()) then return end
+    if current.RevealSetting then current:RevealSetting(frame) end
     viewport:RefreshLayout()
     local top,target=content:GetTop(),frame:GetTop()
     if not top or not target then return end
@@ -448,7 +493,7 @@ end
 function S.ReviewDiagnostics()
     local popups=0
     for _,popup in ipairs(ctx and ctx.popups or {}) do if popup:IsVisible() then popups=popups+1 end end
-    return { titleDrag=S.lastTitleDrag, openPopups=popups, focusedVisible=focusedFrame and C.InScrollViewport(focusedFrame,true)==true or false, foresight=current and current.ForesightReviewDetails and current:ForesightReviewDetails(), tracker=current and current.TrackerReviewDetails and current:TrackerReviewDetails(), transfer=current and current.TransferReviewDetails and current:TransferReviewDetails(), reorder=current and current.ReorderReviewDetails and current:ReorderReviewDetails(), focusedRow=focusedRow, fallbackRow=fallbackRow, page=currentKey, width=win and win:GetWidth(), height=win and win:GetHeight(), scale=win and win:GetEffectiveScale(), fonts=ctx and ctx:FontAudit(), frames=ctx and ctx.frames, active=ctx and ctx:Active(), contentHeight=current and current:GetHeight(), search=overlay and overlay:IsShown() }
+    return { titleDrag=S.lastTitleDrag, textReflow=lastTextReflow, combat=current and current.CombatReviewDetails and current:CombatReviewDetails(), openPopups=popups, focusedVisible=focusedFrame and C.InScrollViewport(focusedFrame,true)==true or false, foresight=current and current.ForesightReviewDetails and current:ForesightReviewDetails(), tracker=current and current.TrackerReviewDetails and current:TrackerReviewDetails(), transfer=current and current.TransferReviewDetails and current:TransferReviewDetails(), reorder=current and current.ReorderReviewDetails and current:ReorderReviewDetails(), focusedRow=focusedRow, fallbackRow=fallbackRow, page=currentKey, width=win and win:GetWidth(), height=win and win:GetHeight(), scale=win and win:GetEffectiveScale(), fonts=ctx and ctx:FontAudit(), frames=ctx and ctx.frames, active=ctx and ctx:Active(), contentHeight=current and current:GetHeight(), search=overlay and overlay:IsShown() }
 end
 -- Profile application can notify hundreds of settings in one transaction. Paint once
 -- after the transaction and cancel the pending callback on window dismissal.
@@ -463,7 +508,7 @@ R.Switches.OnChange(RequestRefresh)
 R.Profiles.OnChange(RequestRefresh)
 R:On("PLAYER_REGEN_DISABLED",S.Refresh); R:On("PLAYER_REGEN_ENABLED",S.Refresh)
 local function Refit()
-    if S.IsShown() then R.FitToScreen(win);R.SettingsUI.ClampWindowPlace(win) end
+    if S.IsShown() then R.FitToScreen(win);R.SettingsUI.ClampWindowPlace(win);QueueTextReflow() end
 end
 R:On("UI_SCALE_CHANGED",Refit)
 R:On("DISPLAY_SIZE_CHANGED",Refit)

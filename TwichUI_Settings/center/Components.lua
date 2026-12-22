@@ -1,7 +1,7 @@
 -- Settings Center presentation primitives. SettingsKit remains the data authority.
 local R = TwichUI
 local K, C, Q = R.SettingsKit, R.DesignComponents, R.QuietForged
-local S = { pages = {}, categories = K.GROUPS, ReviewProtocol = 6 }
+local S = { pages = {}, categories = K.GROUPS, ReviewProtocol = 8 }
 R.SettingsCenter = S
 local U = {}
 S.Components = U
@@ -156,6 +156,47 @@ function U.PreviewCue(frame,ctx)
     end
 end
 
+-- Compact preview controls share the approved playback glyphs and overflow
+-- menu. Feature samples own their state and callbacks, including placement.
+function U.PreviewToolbar(parent,x,y,width,spec)
+    local ctx=Context(parent)
+    local bar=C.Frame(ctx,"Frame",parent);U.Place(bar,parent,x,y,width,32)
+    local at,refresh=0,{}
+    local function Add(control,span)
+        U.Place(control,bar,at,0,span,30);at=at+span+5
+        return control
+    end
+    local function Playback(glyph,tip,click,active)
+        local button=Add(C.Button(ctx,bar,"",30,"secondary",click,30),30)
+        local art,setGlyph=C.EditorGlyph(ctx,button,glyph,16,"accentText");art:SetPoint("CENTER")
+        C.Tooltip(ctx,button,{title=tip})
+        if active then
+            local previous
+            refresh[#refresh+1]=function()
+                local nextGlyph=active() and "pause" or "play"
+                if nextGlyph~=previous then previous=nextGlyph;setGlyph(nextGlyph,"accentText") end
+            end
+        end
+    end
+    if spec.play then Playback("play","Play or pause sample",spec.play,spec.playing) end
+    if spec.replay then Playback("replay","Restart sample",spec.replay) end
+    for _,entry in ipairs(spec.controls or {}) do
+        local button=Add(C.Button(ctx,bar,entry.label(),entry.width or 74,"secondary",entry.click,30),entry.width or 74)
+        C.Tooltip(ctx,button,{title=entry.title or entry.label(),text=entry.tip})
+        refresh[#refresh+1]=function()
+            button:SetLabel(entry.label())
+            if entry.enabled then button:SetEnabled(entry.enabled()) end
+        end
+        if entry.key then bar[entry.key]=button end
+    end
+    if spec.menu then
+        bar.menu=Add(C.Dropdown(ctx,bar,30,spec.menu,nil,nil,{context=true,overflow=true,height=30,alignRight=true,label="Preview actions"}),30)
+    end
+    function bar:Refresh() for _,paint in ipairs(refresh) do paint() end end
+    U.OnRefresh(parent,function() bar:Refresh() end);bar:Refresh()
+    return bar
+end
+
 -- Small isolated render surfaces reused by discovery cards and contextual search.
 -- Their samples never read or update gameplay counters, secure buttons or profiles.
 function U.FeaturePreview(parent,pageKey,width,height)
@@ -276,6 +317,7 @@ function U.Field(parent, rowId, x, y, width, options)
     local value = setting and setting:GetValue()
     local wideControl=kind=="dropdown" or kind=="swatch" or kind=="button" or kind=="link" or kind=="slider"
     local cw=options.controlWidth or (options.stacked and width or math.floor(width*(wideControl and .56 or .43)))
+    if w and w.contextualSettings and row.reset and not options.stacked then cw=math.min(cw,148) end
     if kind=="swatch" and not options.stacked then cw=options.controlWidth or math.min(width*.66,math.max(cw,180)) end
     local labelWidth=options.labelWidth or (options.stacked and width or (kind=="checkbox" and width-56 or width-cw-12))
     local label = U.Text(f, options.label or row:GetName(), "body", 0, options.stacked and 0 or 5, labelWidth)
@@ -283,8 +325,11 @@ function U.Field(parent, rowId, x, y, width, options)
     local cx = options.stacked and 0 or width-cw
     local cy = options.stacked and 24 or 2
     local painting, control
+    local function Enabled()
+        return row:Shown() and (row:Enabled() or w and w.allowInactiveConfig and w.allowInactiveConfig(row)==true or false)
+    end
     local function Change(nextValue)
-        if painting or S.reviewPrivacy or not row:Enabled() or not row:Shown() then return end
+        if painting or S.reviewPrivacy or not Enabled() then return end
         setting:SetValue(nextValue)
         if options.onChange then options.onChange(nextValue) end
     end
@@ -308,7 +353,7 @@ function U.Field(parent, rowId, x, y, width, options)
     elseif kind == "swatch" then
         control = C.ColorPicker(ctx, f, cw, {value={RGBA(value)}, alpha=options.alpha, preview=options.previewColor, commit=function(r,g,b,a) Change(Hex(r,g,b,a)) end})
     elseif kind == "button" or kind == "link" then
-        control = C.Button(ctx, f, ButtonLabel(row), cw, row.reset and "destructive" or "secondary", function()
+        control = C.Button(ctx, f, ButtonLabel(row), cw, row.reset and not (w and w.contextualSettings) and "destructive" or "secondary", function()
             if not S.reviewPrivacy and row:Enabled() and row:Shown() and row.click then row.click() end
         end)
     elseif kind == "status" then
@@ -324,7 +369,7 @@ function U.Field(parent, rowId, x, y, width, options)
     if row.id~=rowId then w.focusCandidates[row.id]=w.focusCandidates[row.id] or {}; table.insert(w.focusCandidates[row.id],f) end
     local function Paint()
         painting = true
-        local enabled = row:Enabled() and row:Shown()
+        local enabled = Enabled()
         if setting then
             local v = setting:GetValue()
             if kind == "swatch" then
@@ -340,7 +385,10 @@ function U.Field(parent, rowId, x, y, width, options)
         painting = false
     end
     if kind ~= "status" and C.Tooltip then
-        C.Tooltip(ctx, control, {title=options.label or row:GetName(), text=function() return row:DisabledReason() or row:GetTooltip() end})
+        C.Tooltip(ctx, control, {title=options.label or row:GetName(), text=function()
+            if not row:Enabled() and Enabled() then return "Configure this preference while the feature is off. Your live feature stays disabled." end
+            return row:DisabledReason() or row:GetTooltip()
+        end})
     end
     U.OnRefresh(parent, Paint); Paint()
     return f,height

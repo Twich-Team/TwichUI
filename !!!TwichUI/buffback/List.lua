@@ -462,10 +462,11 @@ end
 function L.CreateSettingsPreview(parent)
     local frame = CreateFrame("Frame", nil, parent)
     local set = {}
-    local function Refresh(width, height)
+    local function Refresh(width, height, fit)
         local w, h = BB.Footprint()
         frame:SetSize(w, h)
-        frame:SetScale(math.min(BB.Get("scale") / 100, width / w, height / h))
+        local actual=BB.Get("scale")/100
+        frame:SetScale(fit and math.min(2, width/w, height/h) or math.min(actual,width/w,height/h))
         frame:ClearAllPoints()
         frame:SetPoint("CENTER", parent, "CENTER")
         DrawSampleRows(frame, set)

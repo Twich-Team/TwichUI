@@ -377,6 +377,18 @@ function LR.Move(id, delta)
     return true
 end
 
+-- Absolute priority for an integrated ordered shelf. The move is announced
+-- once, so observers see only the requested final order.
+function LR.MoveTo(id, position)
+    local rule, index, list = Find(id)
+    if not rule or not Whole(position) or position < 1 or position > #list then return false end
+    if position == index then return true end
+    table.remove(list, index)
+    table.insert(list, position, rule)
+    LR.Invalidate("rules")
+    return true
+end
+
 local function Edit(id, fn, reason)
     local rule = Find(id)
     if not rule then return false, "That rule is gone." end
@@ -556,6 +568,36 @@ function LR.SetCondition(id, where, fields)
         for k in pairs(c) do if copy[k] == nil then same = false end end
         if same then return nil end
         list[index] = copy
+        return true
+    end)
+end
+
+-- Move a node to its final position in a destination group. Resolve both
+-- parents before lifting the node, and reject cycles and limits atomically.
+function LR.MoveCondition(id, where, destination, position)
+    local path, dest = ReadPath(where), ReadPath(destination)
+    if not path or #path == 0 or not dest or not Whole(position) then return false end
+    if #dest >= #path then
+        local descendant = true
+        for i, k in ipairs(path) do if dest[i] ~= k then descendant = false; break end end
+        if descendant then return false, "A group cannot contain itself." end
+    end
+    return Edit(id, function(rule)
+        local source = ListAt(rule, { unpack(path, 1, #path - 1) })
+        local target = ListAt(rule, dest)
+        local index = path[#path]
+        if not source or not source[index] or not target then return false end
+        local limit = #target + (source == target and 0 or 1)
+        if position < 1 or position > limit then return false end
+        if source == target and position == index then return nil end
+        local node = table.remove(source, index)
+        table.insert(target, position, node)
+        local size = Totals(rule)
+        if size.depth > Ru.MAX_DEPTH or size.conditions > Ru.MAX_CONDITIONS or size.groups > Ru.MAX_GROUPS then
+            table.remove(target, position)
+            table.insert(source, index, node)
+            return false
+        end
         return true
     end)
 end

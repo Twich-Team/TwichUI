@@ -169,13 +169,14 @@ local function Ordered(parent,width,w,top,config)
         local gen=Generation()
         if generation~=gen then generation=gen;first=1;sample=nil end
         local all=sample or config.list()
+        if config.prepare then config.prepare(all,sample~=nil) end
         first=math.max(1,math.min(first,math.max(1,#all-perPage+1)))
         local shown,parts={},{}
         for index=first,math.min(#all,first+perPage-1) do
             local entry=config.entry(all[index],index)
             entry.sample=sample~=nil
             shown[#shown+1]=entry
-            parts[#parts+1]=tostring(entry.id)..":"..entry.label..":"..tostring(entry.target)..":"..tostring(entry.enabled)
+            parts[#parts+1]=tostring(entry.id)..":"..entry.label..":"..tostring(entry.target)..":"..tostring(entry.enabled)..":"..tostring(entry.detail)
         end
         local key=gen.."/"..first.."/"..tostring(sample).."/"..table.concat(parts,"|")
         if key~=signature then signature=key;entries=shown;list:SetEntries(shown) end
@@ -257,7 +258,8 @@ local function Ordered(parent,width,w,top,config)
     w.review.dragClear=function()
         list:EndDrag(false);sample=nil;signature=nil;Refresh();return true
     end
-    w:HookScript("OnHide",w.review.dragClear)
+    if config.onFocus then parent:HookScript("OnHide",w.review.dragClear)
+    else w:HookScript("OnHide",w.review.dragClear) end
     function w:ReorderReviewDetails()
         local details=list:ReviewDetails()
         local saved={}
@@ -265,6 +267,24 @@ local function Ordered(parent,width,w,top,config)
         details.savedOrder=table.concat(saved,",")
         details.sample=sample~=nil
         return details
+    end
+    if config.onFocus then
+        config.onFocus(function(id)
+            local all=config.list()
+            for i,rule in ipairs(all) do
+                if rule.id==id then
+                    first=math.max(1,math.min(i,#all-perPage+1));signature=nil;Refresh()
+                    local row=list.rows[i-first+1]
+                    if row then
+                        S.Reveal(row)
+                        if row.editor and row.editor.target then
+                            row.editor.target:SetFocus();row.editor.target:HighlightText()
+                        end
+                    end
+                    return
+                end
+            end
+        end)
     end
     return top+34+perPage*38
 end
@@ -296,56 +316,116 @@ end
 
 function E.restock(parent,width,w)
     local RS=R.Restock
-    U.Section(parent,"Add supplies",0,0,width)
-    local picker=ItemPicker(U.Place(CreateFrame("Frame",nil,parent),parent,0,30,width,130),width,w,function()
+    local class=RS.PlayerClass()
+    local mine=class
+    local classes,seen={},{}
+    local function ClassOption(value)
+        if not value or seen[value] then return end
+        seen[value]=true
+        local name=(LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[value]) or (value:sub(1,1)..value:sub(2):lower())
+        classes[#classes+1]={value,name..(value==mine and " (your class)" or "")}
+    end
+    ClassOption(mine)
+    for _,value in ipairs(RS.SUGGESTION_CLASSES) do ClassOption(value) end
+    U.Section(parent,"Add supplies",0,0,width-310)
+    U.Text(parent,"Suggested reagents for", "supporting",width-310,7,142)
+    local picker
+    Choice(parent,w,width-168,0,168,classes,class,function(value)
+        class=value
+        if picker then picker.set(nil);S.Refresh() end
+    end)
+    local scan,focusItem
+    picker=ItemPicker(U.Place(CreateFrame("Frame",nil,parent),parent,0,38,width,132),width,w,function()
         local choices={}
-        for _,s in ipairs(RS.Suggestions()) do
-            if not s.listed then choices[#choices+1]={id=s.id,label="Suggested · keep "..s.target,target=s.target} end
+        for _,s in ipairs(RS.Suggestions(class)) do
+            local label=s.listed and "On your list" or ("Suggested · keep "..s.target)
+            choices[#choices+1]={id=s.id,label=label.." · "..s.use,target=s.target}
         end
         return choices
-    end,RS.ParseItem)
-    local status=U.Text(parent,"","supporting",0,174,width-132)
-    U.Button(parent,"Add to restock",width-128,166,128,function()
+    end,RS.ParseItem,{prompt="Search carried items and class reagents",referencePrompt="Enter item ID or item link"})
+    local status=U.Text(parent,"", "supporting",0,181,width-140)
+    U.Button(parent,"Add to restock",width-128,174,128,function()
         if S.reviewPrivacy then return end
         local id,option=picker.get()
-        local ok,why=RS.Add(id,option and option.target)
+        local ok,why,result=RS.Add(id,option and option.target)
         Report(status,ok,why)
-        if ok then picker.set(nil);S.Refresh() end
+        if ok then
+            status:SetText(result=="exists" and "Already on the list. Adjust its target below." or "Supply added. Adjust its target below.")
+            picker.set(nil);S.Refresh()
+            if focusItem then focusItem(id) end
+        end
     end,"primary")
-    U.Section(parent,"Restock priority",0,210,width)
-    U.Text(parent,"Drag to set purchase order · enter saves target", "supporting",0,239,width-230)
-    U.Text(parent,"Target     On", "supporting",width-244,239,110)
-    local bottom=Ordered(parent,width,w,270,{
-        list=RS.Rules,move=RS.Move,empty="No supplies yet",
+    U.Section(parent,"Purchase priority",0,219,width)
+    local total=U.Text(parent,"","supporting",width-260,224,260);total:SetJustifyH("RIGHT")
+    U.OnRefresh(parent,function() total:SetText(("%d / %d supplies"):format(#RS.Rules(),RS.MAX_ITEMS)) end)
+    U.Text(parent,"When money or the visit limit is short, supplies higher on this list are purchased first.","supporting",0,249,width)
+    U.Text(parent,"Carried / short", "supporting",width-486,280,142)
+    U.Text(parent,"Target      On", "supporting",width-302,280,110)
+    local bottom=Ordered(parent,width,w,306,{
+        list=RS.Rules, move=RS.Move,empty="No supplies yet",
+        prepare=function(rules,sample)
+            scan=nil
+            if sample or S.reviewPrivacy or not parent:IsVisible() then return end
+            local wanted={}
+            for _,rule in ipairs(rules) do wanted[rule.id]=true end
+            scan=RS.ScanBags(wanted)
+        end,
         entry=function(rule)
             local name,icon=Item(rule.id)
-            return {id=rule.id,label=name,icon=icon,target=rule.target,enabled=rule.enabled}
+            local detail="—"
+            if scan then
+                local count=not scan.unknown[rule.id] and scan.counts[rule.id]
+                detail=count and (tostring(count).." / "..math.max(0,rule.target-count)) or "Unknown"
+            end
+            return {id=rule.id,label=name,icon=icon,target=rule.target,enabled=rule.enabled,detail=detail}
         end,
-        editorWidth=178,
+        editorWidth=420,
         createEditor=function(cell,refresh)
-            cell.target=U.Place(C.Input(w.ctx,cell,58,""),cell,0,2,58,29)
-            cell.target:SetNumeric(true)
-            cell.target:SetScript("OnEnterPressed",function(self)
-                self:ClearFocus()
-                if cell.item and not cell.item.sample and not S.reviewPrivacy then
-                    Report(status,RS.SetTarget(cell.item.id,tonumber(self:GetText())));refresh()
+            cell.detail=U.Text(cell,"","supporting",0,7,148)
+            cell.target=U.Place(C.Input(w.ctx,cell,58,""),cell,184,2,58,29)
+            cell.target:SetNumeric(true);cell.target:SetMaxLetters(4)
+            cell.target:HookScript("OnEditFocusGained",function(self)
+                self.editingId=cell.item and cell.item.id
+                self.editingGeneration=Generation()
+            end)
+            cell.target:HookScript("OnEditFocusLost",function(self)
+                local id,generation=self.editingId,self.editingGeneration
+                self.editingId=nil
+                if cell.item and cell.item.id==id and generation==Generation() and parent:IsVisible()
+                    and not cell.item.sample and not S.reviewPrivacy then
+                    local rule=RS.Rule(id)
+                    local value=tonumber(self:GetText())
+                    if rule and value~=rule.target then Report(status,RS.SetTarget(id,value));refresh() end
                 end
+            end)
+            cell.target:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
+            cell.target:SetScript("OnEscapePressed",function(self)
+                self.editingId=nil
+                if cell.item then self:SetText(tostring(cell.item.target)) end
+                self:ClearFocus()
             end)
             cell.enabled=U.Place(C.Check(w.ctx,cell,"",false,function(value)
                 if cell.item and not cell.item.sample and not S.reviewPrivacy then Report(status,RS.SetRuleEnabled(cell.item.id,value));refresh() end
-            end,true,{compact=true,width=35,externalState=true}),cell,64,6)
-            cell.remove=U.Button(cell,"Remove",104,3,72,function()
+            end,true,{compact=true,width=35,externalState=true}),cell,250,6)
+            cell.remove=U.Button(cell,"Remove",288,3,80,function()
                 if cell.item and not cell.item.sample and not S.reviewPrivacy then Report(status,RS.Remove(cell.item.id));refresh() end
             end,nil,28)
         end,
         bindEditor=function(cell,item)
-            cell.item=item
+            if cell.target:HasFocus() and cell.item and cell.item.id~=item.id then
+                cell.target.editingId=nil;cell.target:ClearFocus()
+            end
+            cell.item=item;cell.detail:SetText(item.detail)
             if not cell.target:HasFocus() then cell.target:SetText(tostring(item.target)) end
             cell.target:EnableMouse(not item.sample);cell.enabled:SetValue(item.enabled)
             cell.enabled:SetEnabled(not item.sample);cell.remove:SetEnabled(not item.sample)
         end,
+        onFocus=function(fn) focusItem=fn end,
         sample=function() return {{id=17031,target=20,enabled=true},{id=17032,target=10,enabled=true},{id=6948,target=1,enabled=false}} end,
     })
+    parent:HookScript("OnShow",function(self) self:RegisterEvent("BAG_UPDATE_DELAYED");S.Refresh() end)
+    parent:HookScript("OnHide",function(self) self:UnregisterEvent("BAG_UPDATE_DELAYED") end)
+    parent:SetScript("OnEvent",function(self) if self:IsVisible() then S.Refresh() end end)
     w.review.restockAdd=function(id) picker.set(RS.ParseItem(id));return true end
     return bottom+8
 end
