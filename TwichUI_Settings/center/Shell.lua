@@ -14,8 +14,10 @@ local refreshTimer,textReflowTimer,lastTextReflow
 local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedFrame, clearFocus, backDestination
 local WIDTH, HEIGHT, SIDEBAR = 1460, 880, 214
 local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 754
-local side,sideRule,layoutButton,layoutRule,layoutHint,alertChild,doneButton,foresightFooter
-local combatChildren,economyChildren,adventureChildren={},{},{}
+local side,sideRule,layoutButton,layoutRule,layoutHint,doneButton,foresightFooter
+local childLists={interface={},combat={},alerts={},adventure={},economy={}}
+-- settings shown somewhere other than the page that declares them
+local MOVED={gearHints="tooltips",gearReveal="tooltips",adventureRatingTooltips="tooltips"}
 local function IsForesight(key) return key=="reminders" or key=="ammoCustom" end
 local function Presentation(key)
     if key=="ammoCustom" then return "reminders" end
@@ -84,28 +86,21 @@ local function NavPaint()
         if button then
             U.Place(button,side,10,y,sw-28)
             button:SetLabel(category.key=="alerts" and "Alerts" or (category.key=="economy" and "Inventory" or category.label))
-            y=y+44
-            if category.key=="alerts" then
-                alertChild:SetShown(group=="alerts")
-                if group=="alerts" then U.Place(alertChild,side,22,y,sw-40);y=y+38 end
-            elseif category.key=="combat" or category.key=="economy" or category.key=="adventure" then
-                local root=K.Root(currentKey)
-                local children=category.key=="combat" and combatChildren or category.key=="economy" and economyChildren or adventureChildren
-                for _,child in ipairs(children) do
-                    child:SetShown(group==category.key)
-                    child:SetSelected(root and root.key==child.route)
-                    if group==category.key then U.Place(child,side,22,y,sw-40);y=y+(category.key=="adventure" and 28 or 33) end
-                end
+            y=y+40
+            local root=K.Root(currentKey)
+            for _,child in ipairs(childLists[category.key] or {}) do
+                child:SetShown(group==category.key)
+                child:SetSelected(root and root.key==child.route or compact and child.route=="reminders")
+                if group==category.key then U.Place(child,side,22,y,sw-40);y=y+25 end
             end
         end
     end
-    alertChild:SetSelected(compact)
     U.Place(layoutRule,side,12,HEIGHT-195,sw-32,1)
     U.Place(layoutButton,side,12,HEIGHT-181,sw-32,38)
     U.Place(layoutHint,side,16,HEIGHT-139,sw-40)
     layoutHint:Hide()
     for key, button in pairs(nav) do
-        button:SetSelected(group == key and key~="alerts" and ((key~="combat" and key~="economy" and key~="adventure") or currentKey=="category:"..key))
+        button:SetSelected(group == key and (not childLists[key] or currentKey=="category:"..key))
         if button.release then
             button.release:SetShown(not not (R.SettingsDiscovery and R.SettingsDiscovery.GroupBadge(key)))
         end
@@ -273,29 +268,22 @@ local function Build()
     for _,group in ipairs(S.categories) do
         local key=group.key
         local route=key=="home" and "overview" or key=="profiles" and "profiles" or key=="alerts" and "reminders" or "category:"..key
-        local button=C.Navigation(ctx,side,group.label,SIDEBAR-28,function() S.Open(route) end,{icon=IconPath(group.icon,32),height=40})
+        local button=C.Navigation(ctx,side,group.label,SIDEBAR-28,function() S.Open(route) end,{icon=IconPath(group.icon,32),height=38})
         U.Place(button,side,10,y); nav[key]=button
         button.release=C.Fill(ctx,button,"accentText",.9,"OVERLAY"); button.release:ClearAllPoints(); button.release:SetSize(5,5); button.release:SetPoint("TOPRIGHT",-6,-6); button.release:Hide()
         y=y+53
     end
-    alertChild=C.Navigation(ctx,side,"Foresight",SIDEBAR-40,function() S.Open("reminders") end,{height=34});alertChild:Hide()
-    local combatLabels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",mage="Mage"}
-    for _,page in ipairs(K.GroupPages("combat")) do
-        local route=page.key
-        local button=C.Navigation(ctx,side,combatLabels[route] or page.nav,SIDEBAR-40,function() S.Open(route) end,{height=32})
-        button.route=route;button:Hide();combatChildren[#combatChildren+1]=button
-    end
-    local economyLabels={magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Restock",workshop="Workshop",auction="Auction House"}
-    for _,page in ipairs(K.GroupPages("economy")) do
-        local route=page.key
-        local button=C.Navigation(ctx,side,economyLabels[route] or page.nav,SIDEBAR-40,function()S.Open(route)end,{height=32})
-        button.route=route;button:Hide();economyChildren[#economyChildren+1]=button
-    end
-    local adventureLabels={adventure="Adventure Center",chronicle="Journey Chronicle",navigation="Navigation",fishing="Fishing",pins="Pins & Pings",npcs="NPC Knowledge",guildLocations="Guild Locations",restedxp="RestedXP"}
-    for _,page in ipairs(K.GroupPages("adventure")) do
-        local route=page.key
-        local button=C.Navigation(ctx,side,adventureLabels[route] or page.nav,SIDEBAR-40,function() S.Open(route) end,{height=27})
-        button.route=route;button:Hide();adventureChildren[#adventureChildren+1]=button
+    local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",mage="Mage",
+        magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Restock",workshop="Workshop",auction="Auction House",gear="Gear Comparison",
+        adventure="Adventure Center",chronicle="Journey Chronicle",navigation="Navigation",fishing="Fishing",pins="Pins & Pings",npcs="NPC Knowledge",guildLocations="Guild Locations",restedxp="RestedXP",
+        adventureTracker="Dungeon Tracker",camping="Camping",cozyBag="Sleeping Bag",reminders="Foresight",notifications="Notifications",hazard="Hazard Alerts",
+        tooltips="Tooltips",worldMap="World Map",mapToolbar="Map Toolbar",chatClean="Chat",targetArt="Target Portrait",classPortrait="Player Portrait",markers="Markers"}
+    for groupKey,list in pairs(childLists) do
+        for _,page in ipairs(K.GroupPages(groupKey)) do
+            local route=page.key
+            local button=C.Navigation(ctx,side,labels[route] or page.nav,SIDEBAR-40,function() S.Open(route) end,{height=24})
+            button.route=route;button:Hide();list[#list+1]=button
+        end
     end
     layoutRule=C.Divider(ctx,side)
     layoutButton=U.Button(side,"Unlock & Layout",12,y+28,SIDEBAR-32,function() K.OpenLayoutSetup() end,"primary",38)
@@ -362,6 +350,10 @@ function S.Open(key,rowId)
     K.Describe()
     key=key or currentKey or "overview"
     if key=="foresight" or key=="category:alerts" then key="reminders" end
+    if rowId and S.pages.tooltips and K.pages.tooltips then
+        local row=K.rowsById[rowId]
+        if MOVED[rowId] or row and row:GetName()=="Tooltip Designer" then key="tooltips" end
+    end
     local sameWorkspace=currentKey~=nil and Presentation(currentKey)==Presentation(key)
     if S.IsShown() and currentKey~=key and not sameWorkspace and current and current.RequestLeave and not S.reviewPrivacy then
         if not current:RequestLeave(function() S.Open(key,rowId) end) then return true end

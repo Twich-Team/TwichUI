@@ -565,6 +565,27 @@ local function RunPose(t,pose)
             t:Fact(key..".layout",table.concat({clipped,fonts,textures},","))
             t:Fact(key..".lab.layout.ms",("%.2f,%.2f,%.2f"):format(timing.wall*1000,timing.work*1000,timing.peak*1000))
             if review and review.verify then review.verify(t,key) end
+            -- An opened route is not a drawn page: the page's own text must have a place inside the window.
+            local center=R.SettingsCenter
+            if center and center.Frame and frame==center.Frame() then
+                local page,placed,queue,i=center.Workspace(),0,{},1
+                queue[1]=page
+                local left,bottom,width,height=frame:GetRect()
+                while queue[i] and i<=1000 do
+                    local node=queue[i];i=i+1
+                    if node:IsVisible() then
+                        for _,region in ipairs({node:GetRegions()}) do
+                            if region:IsVisible() and region:IsObjectType("FontString") and (region:GetText() or "")~="" then
+                                local x,y,w,h=region:GetRect()
+                                if x and y and w and h and w>0 and h>0 and left and x+w>left and x<left+width and y+h>bottom and y<bottom+height then placed=placed+1 end
+                            end
+                        end
+                        for _,child in ipairs({node:GetChildren()}) do queue[#queue+1]=child end
+                    end
+                end
+                t:Fact(key..".page.placed.text",placed)
+                t:Check(placed>=5,"settings page content is on screen, not only its title and tabs")
+            end
         end,key,{seconds=.75,frames=4,timeout=5,signature=review and review.signature or function() return Signature(frame) end,ready=review and review.ready,report=true,
             requireUnobstructed=(selection=="settingsexperience" or IsCleanReview(selection))})==false then
             if (selection=="settingsexperience" or IsCleanReview(selection)) then
@@ -1197,8 +1218,8 @@ function M.SettingsCleanPlan(focused)
         Economy("restock-items","restockItems","restockSample")
         Economy("restock-picker","restockItems","openPicker")
         Economy("workshop-overview","workshop")
-        Economy("workshop-tooltip","workshop","combatTab","tooltip")
-        Economy("workshop-tooltip-shift","workshop","tooltipMode","shift")
+        Economy("workshop-tooltip","tooltips","combatTab","tooltip")
+        Economy("workshop-tooltip-shift","tooltips","tooltipMode","shift")
         Economy("workshop-market","workshop","combatTab","market")
         Economy("auction-settings","auction")
         Economy("restock-priority-drag","restockItems","drag")

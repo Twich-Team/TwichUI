@@ -200,7 +200,7 @@ S.Register("adventure", function(w)
     U.ConfigurationWorkspace(w,{
         previewTitle="Gameplay preview",preview=CenterPreview,previewHeight=520,
         tabs={
-            Tab("overview","Overview",Group("Adventure Center","Adventure Center"),Group("After a run","After a run"),Group("Private player journal","Player Journal")),
+            Tab("overview","Overview",Group("Adventure Center","Adventure Center"),Group("After a run","After a run")),
             Tab("group","Group Finder",Group("Listing suggestions","Group Finder")),
             Tab("recruitment","Recruitment",Group("Matching recruits","Recruitment alerts"),Group("Notifications and samples","Sounds","Preview listings")),
             Tab("tank","Tank Assist",Group("Guidance","Tank Assist"),Group("Map appearance","Dungeon map appearance")),

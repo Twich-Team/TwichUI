@@ -43,15 +43,16 @@ K.GROUPS = {
 -- descriptor definitions remain the link and storage identities.
 local categories = {
     overview = "home", mapToolbar = "interface", worldMap = "interface",
-    targetArt = "interface", classPortrait = "interface",
+    targetArt = "interface", classPortrait = "interface", tooltips = "interface",
     healerWatch = "combat", mage = "combat", classBars = "combat", barGlows = "combat",
     executeRange = "combat", echoesOfFaith = "combat", buffBack = "combat",
     adventure = "adventure", chronicle = "adventure", navigation = "adventure", fishing = "adventure",
     pins = "adventure", npcs = "adventure", guildLocations = "adventure", restedxp = "adventure",
     magicInventory = "economy", workshop = "economy", auction = "economy", lootRolls = "economy",
     junkMarking = "economy", restock = "economy",
-    notifications = "qol", reminders = "alerts", qol = "qol", markers = "qol", chatClean = "qol",
-    food = "qol", camping = "qol", cozyBag = "qol", hazard = "qol", gear = "qol",
+    notifications = "alerts", reminders = "alerts", hazard = "alerts", qol = "qol", food = "qol",
+    markers = "combat", chatClean = "interface", camping = "adventure", cozyBag = "adventure",
+    adventureTracker = "adventure", gear = "economy",
     skins = "appearance", profiles = "profiles", sharing = "profiles", troubleshooting = "system",
 }
 local legacyGroups = { everyday = "qol", journey = "adventure", map = "adventure", class = "combat",

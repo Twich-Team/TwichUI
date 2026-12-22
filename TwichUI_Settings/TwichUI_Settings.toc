@@ -73,6 +73,7 @@ pages\JunkSession.lua
 pages\JunkBuilder.lua
 pages\JunkMarking.lua
 pages\Workshop.lua
+pages\Tooltips.lua
 pages\Fishing.lua
 pages\GlobalAppearance.lua
 pages\Skins.lua

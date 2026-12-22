@@ -4,7 +4,7 @@ local R = TwichUI
 local K = R.SettingsKit
 
 K.Page({
-    key = "adventureTrackerLook", name = "Dungeon Tracker appearance", nav = "Tracker appearance", parent = "adventure", order = 64,
+    key = "adventureTrackerLook", name = "Dungeon Tracker appearance", nav = "Tracker appearance", parent = "adventureTracker", order = 64,
     description = "Style the in-game tracker and place it precisely on your screen.",
     keywords = "dungeon tracker appearance look background color opacity texture border font size color strata layer frame",
     build = function()

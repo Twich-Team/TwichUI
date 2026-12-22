@@ -86,7 +86,7 @@ local function TooltipDesigner(parent,width,w)
     end
     parent:HookScript("OnShow",Paint)
     U.OnRefresh(parent,Paint)
-    for _,row in ipairs(K.pages.workshop.rows) do
+    for _,row in ipairs(K.pages.workshop and K.pages.workshop.rows or {}) do
         if row:GetName()=="Tooltip Designer" then w.focus[row.id]=title end
     end
     w.review.tooltipMode=function(shift)
@@ -109,6 +109,25 @@ local function TooltipDesigner(parent,width,w)
     return editor.Height()+70
 end
 
+-- Interface > Tooltips: the one place for what TwichUI puts on tooltips.
+S.Register("tooltips",function(w)
+    local ids={}
+    for _,id in ipairs({"gearHints","gearReveal","adventureRatingTooltips"}) do
+        if K.rowsById[id] then ids[#ids+1]=id end
+    end
+    local designer={}
+    for _,row in ipairs(K.pages.workshop and K.pages.workshop.rows or {}) do
+        if row:GetName()=="Tooltip Designer" then designer[#designer+1]=row.id end
+    end
+    local tabs={{key="general",label="Tooltips",groups={
+        {title="Item and player tooltips",description="Upgrade hints on items, and your private rating on players you have grouped with.",rows=ids},
+    }}}
+    if K.pages.workshop and R.WorkshopWorthDesigner then
+        tabs[#tabs+1]={key="tooltip",label="Item value designer",ids=designer,build=TooltipDesigner}
+    end
+    Workspace(w,{pages={"tooltips"},tabs=tabs})
+end)
+
 S.Register("workshop",function(w)
     Workspace(w,{
         tabs={
@@ -117,7 +136,6 @@ S.Register("workshop",function(w)
                 Group("Item value preferences","Price preferences"),
             }},
             {key="selling",label="Selling",groups={Group("Auction House and draft defaults","Auction House","Listing, purchasing and cancellation actions keep their in-game confirmations.")}},
-            {key="tooltip",label="Tooltip designer",build=TooltipDesigner},
             {key="market",label="Diagnostics",ids=StatusIds("workshop","Market Data"),groups={Group("Saved observations","Market Data","Load saved observations without starting an Auction House scan.",true)},build=StatusCards("workshop","Market Data")},
             {key="planning",label="Crafting & shopping",ids=StatusIds("workshop","Crafting & Shopping"),groups={Group("Planning, progress and estimates","Crafting & Shopping",nil,true)},build=StatusCards("workshop","Crafting & Shopping")},
         },

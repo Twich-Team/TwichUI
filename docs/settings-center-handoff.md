@@ -1,6 +1,20 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: QoL/alerts and corrections batch (candidate revision `2f4c76aa87a6`)
+## Current checkpoint: architecture and UX correction pass (candidate `c3ee82f0f4da`)
+
+Owner-directed, **not approved and not yet checked in the client**; changed Lua was syntax-checked only. The `qolsettings` capture of `2f4c76aa87a6` showed five blank Vendor Restocking pages with passing cases.
+
+- Information architecture by player intent: [settings-information-architecture.md](settings-information-architecture.md) (new Interface > Tooltips; Notifications and Hazard alerts under Alerts; Dungeon Tracker is its own destination).
+- One shared rule editor (`center/RuleEditor.lua`, `RuleConditions.lua`) for Foresight, Loot rules, Junk marking, Magic Inventory and Hazard alerts; chat filters use its list and header. Loot, hazard and chat edits are now drafts until **Save rule**.
+- Dungeon Tracker is one WYSIWYG page (`center/VisualEditor.lua`, `TrackerEditor.lua`).
+- Map Toolbar, Echoes, NPC/Guild and portrait previews use the real art.
+- Vendor Restocking: the confirmation preview is built only when its tab opens (inferred cause of the blank pages; confirm natively). Capture now fails a settings pose whose page text has no on-screen geometry; it cannot detect a page that has geometry but is not drawn.
+
+**Owner steps:** sync and deploy with the commands under "Cloud development and local deployment", `/reload`, check the pages, then outside combat `/tuilab migration capture qolsettings`, wait for "Migration capture ended", `/reload`, `python3 tools/package_design_review.py --originals`.
+
+**Remaining:** regression tests and Test Lab poses for the new editors; `npcs`/`npcsList` styling; Execute Range target portrait; name search in the selector is limited to known items and spells.
+
+## Previous checkpoint: QoL/alerts and corrections batch (candidate revision `2f4c76aa87a6`)
 
 The `adventuresettings` native review of revision `27165cc29353` returned 57/57 captures and 58/58 passing cases. Passing cases are not visual approval. This batch on top of it, **all unverified natively**:
 

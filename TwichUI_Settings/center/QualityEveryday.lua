@@ -70,7 +70,10 @@ S.Register("gear", function(w)
     end)
     local hints = H.Card(w, w, "Tooltip hints", width, used)
     hints.column = 2
-    for _, id in ipairs({ "gearHints", "gearPossible", "gearFuture", "gearStrictness", "gearReveal" }) do hints.Add(id) end
+    for _, id in ipairs({ "gearPossible", "gearFuture", "gearStrictness" }) do hints.Add(id) end
+    -- shown under Interface > Tooltips; marked used so "More" doesn't repeat them
+    used.gearHints, used.gearReveal = true, true
+    U.Button(sample, "Tooltip settings", 190, 158, 150, function() U.Go("tooltips") end)
     local bags = H.Card(w, w, "Bags and loot rolls", width, used)
     bags.column = 1
     for _, id in ipairs({ "gearBagIcons", "gearBagStyle", "gearRollIcons" }) do bags.Add(id) end
