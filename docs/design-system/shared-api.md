@@ -185,3 +185,27 @@ frame. Adoption status is in `../settings-experience-coverage.md`.
 ## Scrollbar variants
 
 `C.Scrollbar` and `C.Scroll(ctx, parent, variant)` are the only scrollbar. `standard` (7 wide) is for content and tables, `compact` (4 wide) for navigation, element palettes and inspectors. `bar:SetVariant` switches one built by a shared control. Both keep a 14-wide slider as the drag area, so gutters and layouts do not move, and hide when nothing scrolls. `C.ScrollRail(ctx, slider, variant)` gives an existing slider the same look. Do not tint or resize a scrollbar locally. Companion-window skins that go through `Look.ScrollBar` are not migrated.
+
+## Three settings experiences
+
+Choose by what the player is doing, not by how many settings the feature has.
+
+- **Canvas**: visual gameplay elements. Edit what you see, with direct manipulation and the production renderer.
+- **Rule Studio**: rules, conditions, priorities, actions and testing, on the shared Foresight-derived editor. A Rule
+  Studio V2 is a separate, later piece of work.
+- **Standard Settings**: simple preferences and integrations. Do not force these onto the Canvas.
+
+### Canvas editor layout (`S.VisualEditor`)
+
+- The framework owns the viewport, zoom (first view is at most 150% of game size; fit, manual zoom and 100% remain),
+  selection, drag and drop, insertion cues, palette, context bar, menus, undo and redo, Design and Behavior.
+- Formatting sits in four context-bar tools, always in this order: Text, Fill and background, Border, Size and
+  arrangement. A row lands in a tool by its id, or by the adapter's `tool(row)`. The inspector holds only what no tool
+  took, and never repeats a toolbar control.
+- Context menus and popovers stay inside the settings window (`C.KeepInside`).
+- Palette states: check (drawn), struck eye (enabled, not drawn now), lock (nothing for this character), plus (add).
+- Adapters describe objects, capabilities and persistence. They must draw with sample data and never invoke gameplay:
+  no purchase, cast, message, marker or other action.
+
+The Canvas is the intended base for V3 visual editing (action bars, unit frames, nameplates, Auraweave, Timeflow,
+data bars, class resources). It must not assume anything about the Dungeon Tracker. None of those are started.

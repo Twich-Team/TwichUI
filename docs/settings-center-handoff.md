@@ -1,6 +1,26 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: visual editor refinement
+## Current checkpoint: Canvas consolidation and Settings Center completion
+
+Owner approved the Settings Center design, navigation and Canvas experience, and verified Marker and Camping editing.
+This pass added: menus kept inside the window, a calmer first zoom, palette states, shared formatting tools in the
+context bar, Canvas editors for the restock question and the Cozy Sleeping Bag button, visual Stat weights, and search
+fixes so every visible setting resolves to a control. Canvas, Rule Studio and Standard Settings assignments are in the
+[coverage matrix](settings-experience-coverage.md#canvas-adoption). Pushed to `feat/settings-center`; syntax and cloud
+load checks only. No full suite, simulator sweep or CI was run.
+
+Known limitations and open items:
+
+- Vendor restocking blank page under automated capture: **root cause not found**. The capture shows the scroll area had
+  an anchor but no screen position until laid out again (`page.repair=try 1, 1 points, now placed`). The repair works
+  around it; opening the page by hand was never affected.
+- Visual acceptance of the new editors and Stat weights is pending a native capture.
+- Previous-settings entry points that remain are listed in the coverage matrix.
+
+Next: owner visual acceptance, then full test runs and release qualification. No merge, tag or release without
+the owner's direction.
+
+## Previous checkpoint: visual editor refinement
 
 **Not approved, not yet seen in the client.** Sidebar widened to 274 (window 1494, workspace unchanged) with reserved mark and chevron slots. One scrollbar with `standard` and `compact` variants. Canvas: grouped, stable context bar; row-style element palette; inspector breadcrumb; selectable border; darker canvas against raised tool panels. A cloud load probe raised no Lua errors. New textures: none, so `/reload` is enough after the navigation artwork checkpoint has been loaded once.
 

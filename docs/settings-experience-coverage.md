@@ -192,22 +192,37 @@ Capture selection: `qolsettings`.
 
 ## Canvas adoption
 
-A page that only renders or captures on the Canvas is not migrated. Columns: the Canvas workspace shows the feature;
-its supported editing interactions work; what it edits reaches the running feature; checked in the game; approved by
-the owner. "No" under native and approval means nobody has reported it yet.
+Every settings page uses one of three experiences (see [shared APIs](design-system/shared-api.md#three-settings-experiences)).
 
-| Consumer | Workspace | Interactive editing | Runtime | Native | Owner |
-| --- | --- | --- | --- | --- | --- |
-| Dungeon Tracker | Yes | Add, remove, drag rows and elements, parts, resize, undo, menus | Yes | In owner testing | Reference experience |
-| Marker Bar | Yes | Add, remove, drag to reorder, whole/background/border, steppers, undo, menus, Design and Behavior | Yes (new saved bar order) | No | No |
-| Camping Bar | Yes | Character-aware preview, catalogue filter, add, remove, drag professions/fire/bag, leave one object off, Design and Behavior | Yes (new saved order) | No | No |
-| Sleeping Bag Bar | Yes | Select parts, show or hide the icon | Yes | No | No |
-| Food and Drink | Yes | Select, show or hide each button; order is fixed | Yes | No | No |
-| Fishing HUD | Yes | Select, show or hide each piece; screen placement is not on the Canvas | Yes | No | No |
-| Notification appearance | Yes | Select and format only; the card has fixed parts | Yes | No | No |
-| Navigation appearance | Yes | Select and format only | Yes | No | No |
-| Map Toolbar | No (switches only) | None | n/a | n/a | n/a |
+| Experience | Pages |
+| --- | --- |
+| Canvas | Dungeon Tracker, Marker Bar, Camping Bar, Sleeping Bag Bar, Food and Drink, Fishing HUD, Notification appearance, Navigation appearance, Restock question, Cozy Sleeping Bag guide button |
+| Rule Studio | Foresight and the pages on the shared rule editor (junk marking, loot rules, Magic Inventory rules, chat clean-up rules, hazard alert rules) |
+| Standard Settings | Everything else, including integrations, Profiles, Sharing, System and Stat weights |
+
+A page that only renders on the Canvas is not migrated. "Native" means checked in the game; "Owner" means approved.
+
+| Canvas consumer | Interactive editing | Writes to the running feature | Native | Owner |
+| --- | --- | --- | --- | --- |
+| Dungeon Tracker | Add, remove, drag rows and elements, parts, resize, undo, menus | Yes | Tested | Approved (reference) |
+| Marker Bar | Add, remove, drag to reorder, whole/background/border, undo, menus, Design and Behavior | Yes (saved bar order) | Tested | Approved direction and editing |
+| Camping Bar | Character-aware preview, filter, add, remove, drag, leave one object off, Design and Behavior | Yes (saved order) | Tested | Approved direction and editing |
+| Sleeping Bag Bar | Select parts, show or hide the icon | Yes | Captured only | Not yet |
+| Food and Drink | Select, show or hide each button; order is fixed | Yes | Captured only | Not yet |
+| Fishing HUD | Select, show or hide each piece; size, plus list rows, order and value area | Yes | Captured only | Not yet |
+| Notification appearance | Title, detail, divider, backdrop and whole card | Yes | Captured only | Not yet |
+| Navigation appearance | Select and format | Yes | Captured only | Not yet |
+| Restock question | Background, border and whole window on the real window with sample items; cannot buy | Yes | No | Not yet |
+| Guide button | Size, opacity, add or remove the words | Yes | No | Not yet |
 
 Not supported by the runtime and not offered: reordering camping objects inside one profession, per-marker size,
-reordering the food and drink buttons, and moving the Clear marker button from the end of the bar.
+reordering the food and drink buttons, moving the Clear marker button from the end of the bar, and fonts, colors or
+textures on the Fishing HUD pieces (their artwork is fixed). Map Toolbar has switches only and stays on Standard Settings.
 
+### Registered route check
+
+A cloud simulator pass opened all 70 registered pages with no errors, and every visible setting resolved to a control
+from search. This is a load check, not native or visual verification.
+
+Previous-settings entry points that remain on purpose: "Open classic settings" in Home's details, "Transport and
+compatibility" on Sharing, and the guild task in Magic Inventory.

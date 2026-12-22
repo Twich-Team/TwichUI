@@ -165,4 +165,4 @@ Functional comparison reference (not a design or code source): [EllesmereUI publ
 
 ## Implementation note: TwichUI Canvas (December 2026)
 
-V2.5 adds TwichUI Canvas, a shared direct-manipulation editor, with Dungeon Tracker as its only adapter. Its contract is in [shared APIs](design-system/shared-api.md#twichui-canvas). Auraweave, Timeflow, action bars and unit frames are intended later adapters. None is started, and each needs its own verified layout model and owner selection. Native review of the tracker workspace is pending.
+V2.5 adds TwichUI Canvas, a shared direct-manipulation editor and the intended base for V3 visual editing, with Dungeon Tracker as the reference adapter and lighter adapters for other V2.5 visual features. Its contract is in [shared APIs](design-system/shared-api.md#twichui-canvas). Auraweave, Timeflow, action bars and unit frames are intended later adapters. None is started, and each needs its own verified layout model and owner selection. Native review of the tracker workspace is pending.
