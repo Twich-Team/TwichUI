@@ -161,6 +161,7 @@ local function RulesFor(section) return function(row) return row.section and row
 -- moving in a partial sequence cannot specify the saved priority.
 local function Shelf(parent,width,w,read,choose,toggle,move)
     local search=Input(parent,w,0,0,width,"")
+    local hint=U.Text(search,"Search rules","muted",10,8,width-20)
     local list,entries,key,modelKey
     local scroll,content=C.Scroll(w.ctx,parent)
     U.Place(scroll,parent,0,42,width-16,450);content:SetWidth(width-16)
@@ -184,11 +185,15 @@ local function Shelf(parent,width,w,read,choose,toggle,move)
             end
         end
         key=nil;S.Refresh()
-    end,{editorWidth=30,hideReorder=not move,onSelect=function(item) choose(item.id) end,createEditor=function(cell)
-        cell.on=U.Place(C.Check(w.ctx,cell,"",false,function(v) toggle(cell.item.id,v) end,true,{externalState=true,compact=true,width=26,height=22}),cell,0,5,26,22)
+    end,{editorWidth=52,hideReorder=not move,onSelect=function(item) choose(item.id) end,createEditor=function(cell)
+        cell.on=U.Place(E.Switch(cell,w.ctx,function(v) toggle(cell.item.id,v) end),cell,2,5,48,24)
+        C.Tooltip(w.ctx,cell.on,{title=function() return cell.item and cell.item.on and "Rule enabled" or "Rule off" end,
+            text="Switches this saved rule on or off."})
     end,bindEditor=function(cell,item)
         cell.item=item;cell.on:SetValue(item.on);cell.on:SetEnabled(not S.reviewPrivacy)
-        local icon=cell:GetParent().icon
+        local row=cell:GetParent()
+        row.text:SetAlpha(item.on and 1 or .68)
+        local icon=row.icon
         if not (item.artwork and R.Artwork and R.Artwork.Draw(icon,item.artwork,24)) then
             icon:SetTexture(item.icon);icon:SetTexCoord(0,1,0,1);icon:SetSize(24,24)
         end
@@ -202,7 +207,7 @@ local function Shelf(parent,width,w,read,choose,toggle,move)
         key=nextKey;modelKey=read(true);entries={}
         for _,r in ipairs(rows) do
             if r.name:lower():find(needle,1,true) then
-                entries[#entries+1]={id=r.id,label=r.name,on=r.on,icon=r.icon,artwork=r.artwork,selected=selected==r.id,enabled=r.on,
+                entries[#entries+1]={id=r.id,label=r.name,on=r.on,icon=r.icon,artwork=r.artwork,selected=selected==r.id,
                     disabled=not move or needle~=""}
             end
         end
@@ -211,7 +216,7 @@ local function Shelf(parent,width,w,read,choose,toggle,move)
         content:SetHeight(math.max(64,list:GetHeight()));scroll:RequestLayout()
     end
     local last
-    search:SetScript("OnTextChanged",function() key=nil;Refresh(last) end)
+    search:SetScript("OnTextChanged",function() hint:SetShown(search:GetText()=="");key=nil;Refresh(last) end)
     function parent:RefreshShelf(id) last=id;Refresh(id) end
     function parent:ReviewDrag()
         if #list:GetEntries()<2 or not move then return false end
@@ -228,8 +233,9 @@ local function Fingerprint(rows)
     return tostring(Generation())..table.concat(out,";")
 end
 
-local function Art(parent,width,w,get,apply)
-    return U.Button(parent,"Choose icon",0,0,width,function()
+-- The rule's own icon beside its name opens the shared artwork selector.
+local function RuleIcon(parent,w,get,apply)
+    local button=U.QuietCard(parent,0,0,44,44,function()
         local r=get()
         if not r or S.reviewPrivacy or not R.SettingsArtworkPicker then return end
         local gen,id=Generation(),r.id
@@ -240,8 +246,19 @@ local function Art(parent,width,w,get,apply)
                 local ok,why=apply(ref);S.Refresh();return ok,why
             end;return false,"The rule has changed." end})
     end)
+    local texture=button:CreateTexture(nil,"ARTWORK")
+    texture:SetPoint("CENTER")
+    function button:Paint(artwork,fallback)
+        if artwork and R.Artwork and R.Artwork.Draw(texture,artwork,34) then return end
+        texture:SetTexture(fallback);texture:SetTexCoord(0,1,0,1);texture:SetSize(34,34)
+    end
+    C.Tooltip(w.ctx,button,{title="Change icon",text="Choose the artwork shown for this rule."})
+    return button
 end
 
+local function Overflow(parent,w,choices)
+    return C.Dropdown(w.ctx,parent,30,choices,nil,nil,{context=true,overflow=true,height=30,alignRight=true,label="Rule actions"})
+end
 
 -- The rule shelf stays visible while the selected rule independently scrolls.
 local WORKSPACE_HEIGHT=574
@@ -310,33 +327,56 @@ local function LootPanel(parent,width,w)
         return rule and LR.MoveTo(id,rule.index+delta)
     end)
     local panel;panel,body=RulePane(parent,w,shelfWidth+16,body)
-    local title=U.Section(panel,"Selected rule",0,0,body)
-    local name=Input(panel,w,0,32,body-80,"")
-    U.Button(panel,"Rename",body-76,32,76,function() Do(LR.SetName,name:GetText()) end)
-    name:SetScript("OnEnterPressed",function(self) self:ClearFocus();Do(LR.SetName,self:GetText()) end)
-    Label(panel,"Automatic choice",0,72,body/2-4);Label(panel,"Card presentation",body/2+4,72,body/2-4)
-    local action=Drop(panel,w,0,92,body/2-4,MapChoices({"none","need","greed","pass"},Ru.ACTION_LABEL),"none",function(v) Do(LR.SetAction,v) end)
-    local display=Drop(panel,w,body/2+4,92,body/2-4,MapChoices({"none","expanded","collapsed"},Ru.DISPLAY_LABEL),"none",function(v) Do(LR.SetDisplay,v) end)
-    local delay=Input(panel,w,0,132,48,"")
-    U.Button(panel,"Set delay",54,132,80,function() Do(LR.SetDelay,tonumber(delay:GetText())) end)
-    local resultFlag=U.Place(C.Check(w.ctx,panel,"Show result",true,function(v) Do(LR.SetShowResult,v) end,true,{externalState=true}),panel,142,132,body-142,30)
-    local third=math.floor((body-12)/3)
-    local art=Art(panel,third,w,Get,function(ref) return Apply(LR.SetArtwork,ref) end);U.Place(art,panel,0,172,third)
-    U.Button(panel,"Duplicate",third+6,172,third,function()
-        local ok,id=Apply(LR.Duplicate);Show(ok,id);if ok then selected=id;S.Refresh() end
-    end)
-    U.Button(panel,"Remove",2*(third+6),172,third,function()
-        local gen,id=profile,selected
-        U.Confirm(w,"Remove this loot rule?",function()
-            if Writable(gen) and selected==id then Do(LR.Delete) end
-        end,{accept="Remove"})
-    end)
-    local status=U.Text(panel,"","muted",0,212,body);status:SetMaxLines(1)
-    local result=U.Place(C.Status(w.ctx,panel,"unknown"),panel,0,241,body,24)
-    result:EnableMouse(true)
-    R.Interact.Tip(result,"Example evaluation","Synthetic uncommon cloth chest. Rule enablement is ignored; unknown conditions cannot make a roll.")
+    local icon=RuleIcon(panel,w,Get,function(ref) return Apply(LR.SetArtwork,ref) end)
+    local name=Input(panel,w,54,7,body-94,"")
+    local rename
+    local function Rename()
+        local r=Get()
+        if r and name:GetText()~=r.name then Do(LR.SetName,name:GetText()) end
+    end
+    rename=U.Button(panel,"Rename",0,6,90,function() name:ClearFocus();Rename() end,nil,30)
+    local renameWidth=E.Fit(rename,80)
+    local function PaintName()
+        local r=Get()
+        local edited=r~=nil and not S.reviewPrivacy and name:GetText()~=r.name
+        rename:SetShown(edited)
+        name:SetWidth(body-94-(edited and renameWidth+8 or 0))
+        U.Place(rename,panel,body-38-renameWidth,6)
+    end
+    name:HookScript("OnTextChanged",PaintName)
+    name:SetScript("OnEnterPressed",function(self) self:ClearFocus();Rename() end)
+    local menu=Overflow(panel,w,{
+        {label="Duplicate",value="duplicate",action=function()
+            local ok,id=Apply(LR.Duplicate);Show(ok,id);if ok then selected=id;S.Refresh() end
+        end},
+        {label="Remove rule",value="remove",destructive=true,action=function()
+            local gen,id=profile,selected
+            U.Confirm(w,"Remove this loot rule?",function()
+                if Writable(gen) and selected==id then Do(LR.Delete) end
+            end,{accept="Remove"})
+        end},
+    })
+    U.Place(menu,panel,body-30,7,30,30)
+    Label(panel,"Enabled",0,59,70)
+    local enabled=U.Place(E.Switch(panel,w.ctx,function(v)
+        if Writable(profile) and selected then Show(LR.SetEnabled(selected,v));S.Refresh() end
+    end),panel,72,55,48,24)
+    local state=U.Place(C.Status(w.ctx,panel,"success"),panel,136,55,body-136,24)
+    local half=math.floor(body/2)-4
+    Label(panel,"Automatic choice",0,94,half);Label(panel,"Card presentation",body-half,94,half)
+    local action=Drop(panel,w,0,114,half,MapChoices({"none","need","greed","pass"},Ru.ACTION_LABEL),"none",function(v) Do(LR.SetAction,v) end)
+    local display=Drop(panel,w,body-half,114,half,MapChoices({"none","expanded","collapsed"},Ru.DISPLAY_LABEL),"none",function(v) Do(LR.SetDisplay,v) end)
+    Label(panel,"Roll delay in seconds",0,154,half);Label(panel,"Show result on card",body-half,154,half)
+    local delay=C.Stepper(w.ctx,panel,math.min(half,160),1,15,.1,3,function(v) Do(LR.SetDelay,v) end)
+    U.Place(delay,panel,0,174)
+    local resultFlag=U.Place(E.Switch(panel,w.ctx,function(v) Do(LR.SetShowResult,v) end),panel,body-half,178,48,24)
+    local sampleCard=U.Panel(panel,0,216,body,54,"worked_iron")
+    local result=U.Place(C.Status(w.ctx,sampleCard,"unknown"),sampleCard,12,6,body-24,22)
+    U.Text(sampleCard,"Uncommon cloth chest sample · independent of Enabled","muted",12,31,body-24):SetMaxLines(1)
+    sampleCard:EnableMouse(true)
+    R.Interact.Tip(sampleCard,"Example evaluation","Synthetic uncommon cloth chest. The rule's switch is ignored here; an unknown result can never make a roll.")
+    local incomplete=U.Text(panel,"","muted",0,278,body)
     local tree=LootTree(panel,body,w,Get,Apply)
-    U.Place(tree,panel,0,277,body)
     local last
     refresh=function()
         if profile~=Generation() then profile=Generation();selected=nil;last=nil end
@@ -346,14 +386,26 @@ local function LootPanel(parent,width,w)
         w.currentLootRule=r
         shelf:RefreshShelf(selected)
         panel:SetShown(r~=nil)
+        local top=278
         if r then
-            if last~=selected then name:SetText(r.name or "");delay:SetText(tostring(r.delay or 0));last=selected;panel:Reset() end
-            title:SetText("Rule details · saved")
-            action:SetValue(r.action);display:SetValue(r.display);resultFlag:SetValue(r.result)
-            status:SetText(r.incomplete or "Example · uncommon cloth chest")
-            result:SetStatus(LootVerdict(Ru.EvalRule(r,lootSampleFacts,{allowUpgrade=LR.Get("autoUpgrade")})))
+            if last~=selected then name:ClearFocus();name:SetText(r.name or "");last=selected;panel:Reset()
+            elseif not name:HasFocus() then name:SetText(r.name or "") end
+            PaintName()
+            local art
+            for _,row in ipairs(Read()) do if row.id==selected then art=row end end
+            if art then icon:Paint(art.artwork,art.icon) end
+            enabled:SetValue(r.enabled==true);enabled:SetEnabled(Writable(profile))
+            state:SetStatus(r.incomplete and "pending" or "success",
+                S.reviewPrivacy and "Review sample" or r.incomplete and "Needs attention" or "Changes save as you edit")
+            action:SetValue(r.action);display:SetValue(r.display);resultFlag:SetValue(r.result~=false)
+            delay:SetValue(r.delay or 3,false)
+            local verdict=LootVerdict(Ru.EvalRule(r,lootSampleFacts,{allowUpgrade=LR.Get("autoUpgrade")}))
+            result:SetStatus(verdict,({success="Sample matches this rule",error="Sample does not match",unknown="Sample result unknown"})[verdict])
+            incomplete:SetShown(r.incomplete~=nil);incomplete:SetText(r.incomplete or "")
+            if r.incomplete then top=top+incomplete:GetStringHeight()+10 end
         end
-        local h=277+tree:RefreshTree()
+        U.Place(tree,panel,0,top,body)
+        local h=top+tree:RefreshTree()
         panel:Fit(h);parent:SetHeight(WORKSPACE_HEIGHT)
     end
     U.OnRefresh(parent,refresh);refresh()
@@ -365,20 +417,10 @@ local function LootPanel(parent,width,w)
     return parent:GetHeight()
 end
 
-local function BagChoices()
-    local rows={}
-    if not S.reviewPrivacy then
-        for _,e in ipairs(R.WorkshopJunkSettings.Entries("bags","")) do
-            rows[#rows+1]={value=tostring(e.id),label=e.name,icon=e.icon}
-        end
-    end
-    return rows
-end
-
 local function JunkPanel(parent,width,w)
     local JS,L=R.JunkSession,R.WorkshopLauncher
     local T=L.JunkTree
-    local profile,owned,selected,last,name,lastTest,surveying
+    local profile,owned,selected,last,name,lastTest,surveying,testItem
     local function CancelSurvey()
         if surveying and R.Workshop and R.Workshop.Junk then R.Workshop.Junk.CancelSurvey();surveying=nil end
     end
@@ -436,68 +478,92 @@ local function JunkPanel(parent,width,w)
         if Writable(profile) and (not JS.Active() or owned) then Show(JS.ToggleSaved(id,on));S.Refresh() end
     end)
     local panel;panel,body=RulePane(parent,w,shelfWidth+16,body)
-    local title=U.Section(panel,"Edit rule",0,0,body)
-    name=Input(panel,w,0,32,body-84,"")
-    local function Rename() if name:GetText()~=JS.Name() then Do(JS.SetName,name:GetText()) end end
-    U.Button(panel,"Set name",body-80,32,80,Rename)
+    local icon=RuleIcon(panel,w,function() if CanEdit() then return {id=JS.Index(),artwork=JS.Artwork()} end end,function(ref) return JS.SetArtwork(ref) end)
+    name=Input(panel,w,54,7,body-94,"")
+    local function Rename()
+        local text=name:GetText()
+        if text~="" and text~=JS.Name() then Do(JS.SetName,text) end
+    end
     name:SetScript("OnEnterPressed",function(self) self:ClearFocus();Rename() end)
-    local enabled=U.Place(C.Check(w.ctx,panel,"Enabled",false,function(v) Do(JS.SetOn,v) end,true,{externalState=true}),panel,0,70,110,30)
+    local menu=Overflow(panel,w,{
+        {label="Duplicate as new draft",value="copy",action=function()
+            if CanEdit() then local ok,why=JS.BeginCopy();Show(ok,why);if ok then selected=nil;last=nil end;S.Refresh() end
+        end},
+        {label="Remove rule",value="remove",destructive=true,action=function()
+            local gen,index,revision=profile,JS.Index(),JS.Revision()
+            U.Confirm(w,"Remove this rule?",function()
+                if CanEdit() and gen==profile and index==JS.Index() and revision==JS.Revision() then
+                    local ok,why=JS.Delete();Show(ok,why);if ok then owned=nil;selected=nil;last=nil end;S.Refresh()
+                end
+            end,{accept="Remove"})
+        end},
+    })
+    U.Place(menu,panel,body-30,7,30,30)
+    Label(panel,"Enabled",0,59,70)
+    local enabled=U.Place(E.Switch(panel,w.ctx,function(v) Do(JS.SetOn,v) end),panel,72,55,48,24)
+    local state=C.Status(w.ctx,panel,"unknown")
     local function History(fn) if CanEdit() then local before=JS.Name();local entered=name:GetText();Do(fn);if entered==before then name:SetText(JS.Name() or "") end end end
-    local undo=U.Button(panel,"Undo",114,70,60,function() History(JS.Undo) end)
-    local redo=U.Button(panel,"Redo",180,70,60,function() History(JS.Redo) end)
-    local third=math.floor((body-12)/3)
-    local art=Art(panel,third,w,function() if CanEdit() then return {id=JS.Index(),artwork=JS.Artwork()} end end,function(ref) return JS.SetArtwork(ref) end)
-    U.Place(art,panel,0,108,third)
-    U.Button(panel,"Copy draft",third+6,108,third,function() if CanEdit() then
-        local ok,why=JS.BeginCopy();Show(ok,why);if ok then selected=nil;last=nil end;S.Refresh()
-    end end)
-    U.Button(panel,"Remove",2*(third+6),108,third,function()
-        local gen,index,revision=profile,JS.Index(),JS.Revision()
-        U.Confirm(w,"Remove this rule?",function()
-            if CanEdit() and gen==profile and index==JS.Index() and revision==JS.Revision() then
-                local ok,why=JS.Delete();Show(ok,why);if ok then owned=nil;selected=nil;last=nil end;S.Refresh()
-            end
-        end,{accept="Remove"})
-    end)
-    local save=U.Button(panel,"Save rule",0,146,112,function()
+    local undo=U.Button(panel,"Undo",0,52,60,function() History(JS.Undo) end,nil,30)
+    local redo=U.Button(panel,"Redo",0,52,60,function() History(JS.Redo) end,nil,30)
+    local discard=U.Button(panel,"Discard",0,52,80,function() if CanEdit() then
+        local id=not JS.IsNew() and JS.Index()
+        JS.Cancel();owned=nil;last=nil
+        if id then owned=JS.Begin(id);selected=id end;S.Refresh()
+    end end,nil,30)
+    local save=U.Button(panel,"Save rule",0,52,100,function()
         if CanEdit() then
             if name:GetText()~=JS.Name() then local ok,why=JS.SetName(name:GetText());Show(ok,why);if not ok then return end end
             local ok,why=JS.Save();Show(ok,why);if ok then selected=JS.Index() end;S.Refresh()
         end
-    end,"primary")
-    name:HookScript("OnTextChanged",function() save:SetEnabled(CanEdit() and (JS.Dirty() or JS.IsNew() or name:GetText()~=JS.Name())) end)
-    U.Button(panel,"Discard",118,146,86,function() if CanEdit() then
-        local id=not JS.IsNew() and JS.Index()
-        JS.Cancel();owned=nil;last=nil
-        if id then owned=JS.Begin(id);selected=id end;S.Refresh()
-    end end)
-    local status=U.Text(panel,"","body",0,185,body);status:SetMaxLines(1)
-    local verdict=U.Place(C.Status(w.ctx,panel,"unknown"),panel,0,215,body,24)
-    verdict:EnableMouse(true)
-    R.Interact.Tip(verdict,"Synthetic poor-quality gear","Tests the draft only. Actual bag marking additionally checks the Never mark list and all item protections.")
+    end,"primary",30)
+    local draftActions={undo,redo,discard,save}
+    local total=-6
+    for _,button in ipairs(draftActions) do total=total+E.Fit(button,60)+6 end
+    -- Draft actions share the status line when they fit, else take their own.
+    local actionY=body-136-total>=170 and 52 or 88
+    local at=body-total
+    for _,button in ipairs(draftActions) do U.Place(button,panel,at,actionY);at=at+button:GetWidth()+6 end
+    U.Place(state,panel,136,55,(actionY==52 and body-total-8 or body)-136,24)
+    local problem=U.Text(panel,"","muted",0,actionY+38,body)
+    local sampleCard=U.Panel(panel,0,actionY+38,body,54,"worked_iron")
+    local verdict=U.Place(C.Status(w.ctx,sampleCard,"unknown"),sampleCard,12,6,body-24,22)
+    U.Text(sampleCard,"Poor-quality gear sample · independent of Enabled","muted",12,31,body-24):SetMaxLines(1)
+    sampleCard:EnableMouse(true)
+    R.Interact.Tip(sampleCard,"Example evaluation","Tests the draft only. Actual bag marking also checks the Never mark list and all item protections.")
+    local function PaintDraft()
+        local dirty=CanEdit() and (JS.Dirty() or JS.IsNew() or name:GetText()~=JS.Name())
+        save:SetEnabled(dirty==true);discard:SetEnabled(dirty==true)
+        if S.reviewPrivacy then state:SetStatus("unknown","Review sample")
+        elseif JS.Active() and owned then
+            if #JS.Problems()>0 then state:SetStatus("pending",dirty and "Unsaved draft · needs attention" or "Needs attention")
+            elseif dirty then state:SetStatus("pending",JS.IsNew() and "New draft · not saved" or "Unsaved changes")
+            else state:SetStatus("success","Rule saved") end
+        end
+    end
+    name:HookScript("OnTextChanged",PaintDraft)
+
     local testing=C.Frame(w.ctx,"Frame",panel);testing:SetWidth(body)
-    Label(testing,"Test an item carried in your bags",0,0,body)
-    local item=Input(testing,w,0,22,body-94,"")
-    item:SetScript("OnReceiveDrag",function(self)
-        local kind,id=GetCursorInfo()
-        if kind=="item" and id then self:SetText(tostring(id));ClearCursor() end
-    end)
-    local test=U.Text(testing,"","muted",0,88,body)
-    local bags=Drop(testing,w,0,54,body,BagChoices,nil,function(v) item:SetText(v) end,"Choose a carried item")
-    U.Button(testing,"Inspect",body-88,22,88,function()
-        if not CanEdit() then return end
+    U.Section(testing,"Test a carried item",0,0,body)
+    local test=U.Text(testing,"","muted",0,104,body)
+    local function Inspect()
+        if not CanEdit() or not testItem then return end
         local junk=R.Workshop and R.Workshop.Junk
-        local id=R.Reminders.ParseItem(item:GetText())
-        local at=junk and id and junk.Find(id)
+        local at=junk and junk.Find(testItem)
         if not at then test:SetText(junk and "Choose an item in your bags." or "Load Item Advisor to test bag items.");return end
         local res=junk.Inspect(at.bag,at.slot,JS.TestRule())
-        local verdict=res and (res.verdict or res.state) or "unknown"
+        local outcome=res and (res.verdict or res.state) or "unknown"
         local detail=res and (res.why or res.block)
         if not detail and res and (res.reserved or 0)>0 then detail="reserved for crafting" end
         if not detail and res and res.touched then detail="manually unmarked in this session" end
-        test:SetText("Draft test · "..tostring(verdict)..(detail and (" · "..detail) or ""))
-    end)
-    U.Button(testing,"Survey bags",0,134,112,function()
+        test:SetText("Draft test · "..tostring(outcome)..(detail and (" · "..detail) or ""))
+    end
+    local picker,pickerHeight=E.ItemPicker(testing,w,0,28,body,{prompt="Choose a carried item",
+        onSelect=function(entity) testItem=entity and entity.id;test:SetText("");Inspect() end,
+        onClear=function() testItem=nil;test:SetText("") end})
+    local actions=28+pickerHeight+8
+    local inspect=U.Button(testing,"Inspect again",0,actions,110,Inspect,nil,30)
+    E.Fit(inspect,110)
+    local survey=U.Button(testing,"Survey bags",0,actions,110,function()
         if not CanEdit() or not (R.Workshop and R.Workshop.Junk) then test:SetText("Load Item Advisor to survey bags.");return end
         local gen,rev,index=profile,JS.Revision(),JS.Index()
         test:SetText("Surveying carried items…");surveying=true
@@ -507,9 +573,11 @@ local function JunkPanel(parent,width,w)
                 test:SetText(res.unavailable and "Bag survey unavailable" or ("Bag survey · %d match · %d unknown · %d protected · %d blocked"):format(res.match,res.unknown,res.protected,res.blocked))
             end
         end)
-    end)
+    end,nil,30)
+    E.Fit(survey,110);U.Place(survey,testing,inspect:GetWidth()+8,actions)
+    U.Place(test,testing,0,actions+40,body)
+    local testingHeight=actions+90
     local tree=JunkTree(panel,body,w,JS,T,Get)
-    U.Place(tree,panel,0,246,body)
     local notice=U.Text(parent,"","muted",shelfWidth+16,0,body)
     local function Refresh()
         if profile~=Generation() then
@@ -527,20 +595,31 @@ local function JunkPanel(parent,width,w)
         local shown=Get()~=nil
         panel:SetShown(shown);notice:SetShown(not shown)
         notice:SetText(JS.Active() and "Finish the open rule designer first." or "Create a new rule to begin.")
+        local top=actionY+38
         if shown then
             local id=S.reviewPrivacy and "sample" or tostring(JS.Index())..":"..tostring(JS.IsNew())
-            if id~=last then name:SetText(S.reviewPrivacy and "Poor-quality gear" or JS.Name());last=id;panel:Reset() end
-            enabled:SetValue(not S.reviewPrivacy and JS.On() or false)
-            undo:SetEnabled(CanEdit() and JS.CanUndo());redo:SetEnabled(CanEdit() and JS.CanRedo())
-            save:SetEnabled(CanEdit() and (JS.Dirty() or JS.IsNew() or name:GetText()~=JS.Name()))
-            title:SetText(S.reviewPrivacy and "Example rule" or (JS.IsNew() and "New draft" or "Rule draft"))
-            local probs=JS.Problems()
-            status:SetText(S.reviewPrivacy and "Review sample" or (probs[1] and probs[1].text or JS.Dirty() and "Unsaved changes" or "Ready"))
+            if id~=last then
+                name:ClearFocus();name:SetText(S.reviewPrivacy and "Poor-quality gear" or JS.Name());last=id;panel:Reset()
+                testItem=nil;picker:SetValue(nil)
+            end
+            enabled:SetValue(not S.reviewPrivacy and JS.On() or false);enabled:SetEnabled(CanEdit()==true)
+            undo:SetEnabled(CanEdit() and JS.CanUndo() or false);redo:SetEnabled(CanEdit() and JS.CanRedo() or false)
+            PaintDraft()
+            local row
+            for _,candidate in ipairs(Read()) do if candidate.id==(S.reviewPrivacy and 1 or selected) then row=candidate end end
+            icon:Paint(S.reviewPrivacy and nil or JS.Artwork(),row and row.icon or ConditionIcon("vendor"))
+            local probs=not S.reviewPrivacy and JS.Problems()
+            local why=probs and probs[1] and probs[1].text
+            problem:SetShown(why~=nil);problem:SetText(why or "")
+            if why then top=top+problem:GetStringHeight()+8 end
+            local outcome=JunkVerdict(T.Eval(Get(),junkSampleFacts))
+            verdict:SetStatus(outcome,({success="Sample matches this rule",error="Sample does not match",unknown="Sample result unknown"})[outcome])
         end
-        local h=246+tree:RefreshTree()
-        U.Place(testing,panel,0,h+14,body,170)
-        if shown then local state=JunkVerdict(T.Eval(Get(),junkSampleFacts));verdict:SetStatus(state,({success="Poor-quality gear · matches",error="Poor-quality gear · no match",unknown="Poor-quality gear · unknown"})[state]) end
-        panel:Fit(h+184);parent:SetHeight(WORKSPACE_HEIGHT)
+        U.Place(sampleCard,panel,0,top,body,54);top=top+64
+        U.Place(tree,panel,0,top,body)
+        local h=top+tree:RefreshTree()
+        U.Place(testing,panel,0,h+14,body,testingHeight)
+        panel:Fit(h+14+testingHeight);parent:SetHeight(WORKSPACE_HEIGHT)
     end
     U.OnRefresh(parent,Refresh);Refresh()
     function w:RequestLeave(action)
@@ -570,29 +649,32 @@ end
 local function Protections(parent,width,w)
     local L=R.WorkshopLauncher
     U.Text(parent,"Quest items, keys and the Cozy Sleeping Bag are always protected. The account-wide Never mark list applies to every copy of an item. Remove existing junk marks from the bags themselves.","body",0,0,width)
-    local input=Input(parent,w,0,78,width-130,"")
-    input:SetScript("OnReceiveDrag",function(self)
-        if S.reviewPrivacy then return end
-        local kind,id=GetCursorInfo()
-        if kind=="item" and id then self:SetText(tostring(id));ClearCursor() end
-    end)
-    U.Button(parent,"Never mark",width-122,78,122,function()
-        if S.reviewPrivacy then return end
-        local id=R.Reminders.ParseItem(input:GetText())
-        if id then Show(L.SetJunkIgnored(id,true));input:SetText("");S.Refresh() else R.Print("Enter an item ID or link.") end
-    end,"primary")
-    Drop(parent,w,0,112,width,BagChoices,nil,function(v) input:SetText(v) end,"Choose a carried item")
+    Label(parent,"Add an item to Never mark",0,54,width)
+    local input,pickerHeight
+    input,pickerHeight=E.ItemPicker(parent,w,0,76,width,{prompt="Search, paste or drop an item",
+        validate=function(entity)
+            if S.reviewPrivacy then return false,"Sample view." end
+            if entity.id==211527 then return false,"The Cozy Sleeping Bag is always protected." end
+            if L.JunkIgnored(entity.id) then return false,"Already on the Never mark list." end
+            return true
+        end,
+        onSelect=function(entity)
+            if S.reviewPrivacy or not entity then return end
+            Show(L.SetJunkIgnored(entity.id,true));input:SetValue(nil);S.Refresh()
+        end})
+    local tableY=76+pickerHeight+14
     local selected
     local remove
     local list=C.Table(w.ctx,parent,{{key="name",label="Protected item",fraction=3,min=130},{key="item",label="Item ID",fraction=1,min=60}},8,function(row) selected=row and row.id;if remove then remove:SetEnabled(not S.reviewPrivacy and selected~=nil) end end)
-    U.Place(list,parent,0,154,width)
-    remove=U.Button(parent,"Remove protection",0,154+list:GetHeight()+12,156,function()
+    U.Place(list,parent,0,tableY,width)
+    remove=U.Button(parent,"Remove protection",0,tableY+list:GetHeight()+12,156,function()
         local id=selected
         if S.reviewPrivacy or not id then return end
         U.Confirm(w,"Remove this item from the Never mark list?",function()
             if not S.reviewPrivacy and selected==id then Show(L.SetJunkIgnored(id,false));S.Refresh() end
         end,{accept="Remove"})
     end)
+    E.Fit(remove,156)
     U.OnRefresh(parent,function()
         local rows={}
         local entries=S.reviewPrivacy and {{id=6948,name="Example hearthstone"},{id=117,name="Example food"}} or R.WorkshopJunkSettings.Entries("ignored","")
@@ -600,7 +682,7 @@ local function Protections(parent,width,w)
         list:SetItems(rows);remove:SetEnabled(not S.reviewPrivacy and selected~=nil)
     end)
     w.focus["junkMarking:never-mark-items"]=input
-    return 154+list:GetHeight()+52
+    return tableY+list:GetHeight()+52
 end
 
 local function LootSample(parent,width,height,w)

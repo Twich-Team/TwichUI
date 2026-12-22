@@ -2,6 +2,9 @@
 local R=TwichUI
 local S,C=R.SettingsCenter,R.DesignComponents
 local U,MI=S.Components,R.MagicInventory
+local E=U.RuleEditors
+-- Recipient and destination problems belong to the Destination panel only.
+local ROUTING={["bad-recipient"]=true,["no-destination"]=true,["no-recipient"]=true,["no-guild-tab"]=true,["guild-changed"]=true}
 
 local function Options(order,labels)
     local out={}
@@ -123,7 +126,12 @@ S.Register("magicInventory",function(w)
     list=C.ReorderList(w.ctx,shelfContent,shelfW-30,{},function(proposed)
         local id,to=Move(current or {},proposed)
         if id then Commit(id,to) else signature=nil;refresh() end
-    end,{onSelect=function(item) if item.id~=selected then select(item.id) end end})
+    end,{editorWidth=34,onSelect=function(item) if item.id~=selected then select(item.id) end end,
+        createEditor=function(cell) cell.off=U.Text(cell,"Off","supporting",2,9,30) end,
+        bindEditor=function(cell,item)
+            cell.off:SetShown(item.off)
+            cell:GetParent().text:SetAlpha(item.off and .68 or 1)
+        end})
     U.Place(list,shelfContent,0,0,shelfW-30)
     local pageLabel=U.Text(shelf,"","supporting",12,editorH-50,shelfW-24)
     local scroll,content=C.Scroll(w.ctx,w)
@@ -153,7 +161,7 @@ S.Register("magicInventory",function(w)
     for i,entry in ipairs({{"criteria","Criteria"},{"destination","Destination"},{"test","Test & manage"}}) do
         local bw=math.floor(editorW/3)-4
         ruleTabs[entry[1]]=U.Button(editHeader,entry[2],(i-1)*(bw+4),31,bw,function()
-            if keepValid and stackValid then rulePane=entry[1];scroll:SetVerticalScroll(0);build();refresh() else Tell("Correct the quantity before leaving this panel.") end
+            if keepValid and stackValid then rulePane=entry[1];notice=nil;scroll:SetVerticalScroll(0);build();refresh() else Tell("Correct the quantity before leaving this panel.") end
         end,"nav",29)
     end
     local root=C.Frame(w.ctx,"Frame",content)
@@ -234,21 +242,64 @@ S.Register("magicInventory",function(w)
         if not draft then return end
         draft[key]=value;dirty=true;notice=nil;refresh()
     end
+    -- Toggle chips show the whole selection at a glance and change it in place.
+    local function Chips(chips)
+        local columns=math.max(2,math.floor(editorW/188))
+        local cw=math.floor((editorW-(columns-1)*6)/columns)
+        for i,chip in ipairs(chips) do
+            local record=Acquire("chip",function(r)
+                local b=U.Button(root,"",0,0,cw,function() if r.callback then r.callback() end end,"secondary",28)
+                C.Tooltip(w.ctx,b,{title=function() return r.title end,text=function() return r.hint end})
+                return b
+            end)
+            record.callback,record.title,record.hint=chip.click,chip.title or chip.label,chip.hint
+            local b=U.Place(record.frame,root,formX+((i-1)%columns)*(cw+6),y+math.floor((i-1)/columns)*32,cw,28)
+            b:SetLabel(chip.label);b:SetIcon(chip.icon);b:SetSelected(chip.on==true)
+        end
+        if #chips>0 then y=y+math.ceil(#chips/columns)*32+6 end
+    end
+    local function CategoryChips(selectedKeys,add,remove)
+        local chosen={}
+        for _,key in ipairs(selectedKeys) do chosen[key]=true end
+        local groups,order={},{}
+        local function Put(group,key,label)
+            if not groups[group] then groups[group]={};order[#order+1]=group end
+            local on=chosen[key]==true
+            table.insert(groups[group],{label=label,on=on,hint=on and "Selected · click to remove" or "Click to select",
+                click=function() if on then remove(key) else add(key) end end})
+        end
+        local known={}
+        for _,cat in ipairs(MI.Categories()) do known[cat.key]=true;Put(cat.group,cat.key,cat.label) end
+        for _,key in ipairs(selectedKeys) do if not known[key] then Put("Other selected",key,MI.CategoryName(key) or key) end end
+        for _,group in ipairs(order) do
+            Text(group,"controlLabel",0,y,editorW);y=y+24
+            Chips(groups[group])
+        end
+    end
+    local function ItemPicker(key,value,onSelect,onClear)
+        local record=Acquire("picker:"..key,function(r)
+            return (E.ItemPicker(root,w,0,0,editorW,{prompt="Search, paste or drop an item",
+                onSelect=function(entity) if entity and r.callback then r.callback(entity.id) end end,
+                onClear=function() if r.clear then r.clear() end end}))
+        end)
+        record.callback,record.clear=onSelect,onClear
+        U.Place(record.frame,root,formX,y,editorW)
+        record.frame:SetValue(E.Entity(value))
+        y=y+math.max(30,record.frame:GetHeight())+8
+    end
     local function EditSet(label,set,change,inventory)
         Title(label)
         local ids=Keys(set)
-        local choices={}
+        local chips={}
         for _,id in ipairs(ids) do
             local facts=MI.ItemFacts(id)
-            choices[#choices+1]={value=id,label=(facts and facts.name or "Item").." ("..id..")"}
+            local name=facts and facts.name or ("Item "..id)
+            chips[#chips+1]={label="× "..name,title=name,icon=facts and facts.icon,hint="Item "..id.." · click to remove",
+                click=function() change(id,false) end}
         end
-        Note(#ids.." items selected")
-        if #choices>0 then Drop("Remove an item",choices,nil,function(id) change(id,false) end) end
-        local box=Input("Item ID or link","")
-        Button("Add item",function()
-            local id=MI.ParseItem(box:GetText())
-            if id then change(id,true) else Tell("Enter a valid item ID or link.") end
-        end)
+        Note(#ids==0 and "No items yet. Add one below." or (#ids.." selected · click an item to remove it"))
+        Chips(chips)
+        ItemPicker(label,nil,function(id) change(id,true) end)
         if inventory then Button("Choose from bags",function()
             if not Writable() then return end
             local gen,rule,viewEpoch=Profile(),draft,epoch
@@ -282,21 +333,15 @@ S.Register("magicInventory",function(w)
         Check("Rule enabled",draft.enabled,function(v) Change("enabled",v) end)
         Title("Item criteria")
         Note("Match ALL configured filter types. Select ANY category or quality within its filter. Explicitly included items override filters; excluded items take precedence.")
-        local categories={}
-        for _,cat in ipairs(MI.Categories()) do categories[#categories+1]={value=cat.key,label=cat.group.." / "..cat.label} end
-        Drop("Add category",categories,nil,function(v)
+        Note(#draft.cats==0 and "Categories · none selected, so any category matches." or ("Categories · "..#draft.cats.." selected, any one matches."))
+        CategoryChips(draft.cats,function(v)
             for _,cat in ipairs(draft.cats) do if cat==v then return end end
             if #draft.cats>=MI.MAX_CATS then Tell("Category limit reached.");return end
             draft.cats[#draft.cats+1]=v;dirty=true;build();refresh()
+        end,function(v)
+            for i,cat in ipairs(draft.cats) do if cat==v then table.remove(draft.cats,i);break end end
+            dirty=true;build();refresh()
         end)
-        if #draft.cats>0 then
-            local opts={}
-            for _,cat in ipairs(draft.cats) do opts[#opts+1]={value=cat,label=MI.CategoryName(cat) or cat} end
-            Drop("Selected categories · remove",opts,nil,function(v)
-                for i,cat in ipairs(draft.cats) do if cat==v then table.remove(draft.cats,i);break end end
-                dirty=true;build();refresh()
-            end)
-        end
         Text("Item quality · any selected", "controlLabel",0,y,editorW);y=y+25
         local qualities={}
         for i=0,7 do qualities[#qualities+1]={value=i,label=MI.QualityName(i)} end
@@ -544,7 +589,8 @@ S.Register("magicInventory",function(w)
             formX=gridWidth+22;editorW=fullW-formX; y=gridY-62
             Title("Reserved stacks")
             Note("Select an occupied slot to move it. Click an empty slot after choosing an item to reserve a stack.")
-            Input("Item ID or link",chosenId or "",function(v) chosenId=MI.ParseItem(v);sourceSlot=nil end)
+            Text("Item to reserve","controlLabel",0,y,editorW);y=y+24
+            ItemPicker("guild",chosenId,function(id) chosenId=id;sourceSlot=nil end,function() chosenId,sourceSlot=nil,nil end)
             Input("Stack quantity (empty uses full stack)",chosenCount or "",function(v) chosenCount=tonumber(v) end)
             Button("Place item automatically",function() if chosenId then Edit(D.AssignTab,chosenId,designTab) end end)
             Text(chosenSlot and ("Slot "..chosenSlot.." · "..SlotName(selectedName)) or "Select a slot","controlLabel",0,y,editorW)
@@ -560,13 +606,10 @@ S.Register("magicInventory",function(w)
                 local ok,why=D.SetLayout(design,designTab,v)
                 if ok then build() end;Tell(why)
             end)
-            local cats={}
-            for _,cat in ipairs(MI.Categories()) do cats[#cats+1]={value=cat.key,label=cat.label} end
-            Drop("Assign category",cats,nil,function(v) Edit(D.AddCategory,designTab,v) end)
+            Note("Categories kept on this tab")
+            CategoryChips(t and t.cats or {},function(v) Edit(D.AddCategory,designTab,v) end,
+                function(v) Edit(D.RemoveCategory,designTab,v) end)
             if t then
-                local remove={}
-                for _,cat in ipairs(t.cats) do remove[#remove+1]={value=cat,label=MI.CategoryName(cat) or cat} end
-                if #remove>0 then Drop("Remove category",remove,nil,function(v) Edit(D.RemoveCategory,designTab,v) end) end
                 local items={}
                 for _,id in ipairs(Keys(t.items)) do
                     local facts=MI.ItemFacts(id)
@@ -629,7 +672,7 @@ S.Register("magicInventory",function(w)
         for i=1,#rules do
             local rule=rules[i]
             local label=rule.name
-            entries[#entries+1]={id=rule.id,enabled=rule.enabled,selected=selected==rule.id,label=label,icon=({mail=133467,guild=133131,bank=133633,keep=133637,never=132294})[rule.kind]}
+            entries[#entries+1]={id=rule.id,off=not rule.enabled,selected=selected==rule.id,label=label,icon=({mail=133467,guild=133131,bank=133633,keep=133637,never=132294})[rule.kind]}
             parts[#parts+1]=rule.id..label..tostring(rule.enabled)
         end
         local key=table.concat(parts,"|")..tostring(selected)..tostring(IsDirty())
@@ -651,7 +694,8 @@ S.Register("magicInventory",function(w)
         pageLabel:SetText(#rules==0 and "No saved rules" or ("%d rules · drag or use arrows"):format(#rules))
         local message=notice
         if not message and draft and mode=="rules" then
-            local _,why=MI.DraftProblem(draft,recipient)
+            local code,why=MI.DraftProblem(draft,recipient)
+            if rulePane~="destination" and ROUTING[code] then why=nil end
             message=why or (dirty and "Unsaved draft" or "Ready to configure")
         end
         status:SetText(message or "")

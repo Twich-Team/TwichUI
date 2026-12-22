@@ -128,6 +128,10 @@ center\EconomyMagic.lua
 center\EconomyRules.lua
 center\EconomySupport.lua
 center\QualityRules.lua
+center\QualityMarkers.lua
+center\QualityEveryday.lua
+center\QualityCamping.lua
+center\QualityChat.lua
 center\ForesightConditions.lua
 center\ForesightAppearance.lua
 center\Foresight.lua

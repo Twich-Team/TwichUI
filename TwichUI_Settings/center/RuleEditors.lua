@@ -54,6 +54,51 @@ local function GroupLabel(path)
     return #path==0 and "Entire rule" or "Group "..Key(path)
 end
 
+-- Shared controls for rule workspaces (also used by Magic Inventory).
+-- Buttons size to their label so no action is ever clipped.
+function E.Fit(button,minimum)
+    local width=math.max(minimum or 0,button.PreferredWidth and button:PreferredWidth() or 0)
+    button:SetWidth(width)
+    return width
+end
+function E.Switch(parent,ctx,changed)
+    return C.Check(ctx,parent,"",false,changed,true,{compact=true,externalState=true,width=48,height=24})
+end
+function E.Entity(id)
+    if not id then return nil end
+    local facts=R.MagicInventory and R.MagicInventory.ItemFacts and R.MagicInventory.ItemFacts(id)
+    return {kind="item",id=id,name=facts and facts.name,link=facts and facts.link,
+        icon=facts and facts.icon,quality=facts and facts.quality}
+end
+-- The shared item selector. spec = {prompt, onSelect, onClear, validate}.
+function E.ItemPicker(parent,w,x,y,width,spec)
+    local picker
+    if C.EntitySelector then
+        picker=C.EntitySelector(parent,{kinds={"item"},width=width,prompt=spec.prompt,
+            validate=spec.validate,onSelect=spec.onSelect,onClear=spec.onClear})
+    else
+        -- Load-order fallback: an ID or link, confirmed with Enter.
+        picker=C.Input(w.ctx,parent,width,"")
+        local function Commit(self)
+            local id=R.Reminders.ParseItem(self:GetText())
+            if not id then R.Print("Enter an item ID or link.");return end
+            local entity=E.Entity(id)
+            local ok,why=true
+            if spec.validate then ok,why=spec.validate(entity) end
+            if ok then self:ClearFocus();spec.onSelect(entity) else R.Print("%s",tostring(why)) end
+        end
+        picker:SetScript("OnEnterPressed",Commit)
+        picker:SetScript("OnReceiveDrag",function(self)
+            local kind,id=GetCursorInfo()
+            if not S.reviewPrivacy and kind=="item" and id then self:SetText(tostring(id));ClearCursor();Commit(self) end
+        end)
+        function picker:SetValue(entity) self:SetText(entity and tostring(entity.id) or "") end
+        function picker:Refresh() end
+    end
+    U.Place(picker,parent,x,y,width)
+    return picker,math.max(30,picker:GetHeight() or 30)
+end
+
 -- Adapter exposes a native tree view, native operations, descriptions and
 -- editable fields. Each edit is validated by the feature's own controller.
 function E.Tree(parent,width,w,adapter)
@@ -83,20 +128,79 @@ function E.Tree(parent,width,w,adapter)
         S.Refresh()
         return ok
     end
-    local header=U.Section(panel,"Conditions",12,10,body)
-    local groupName=U.Text(panel,"","body",12,39,body-104)
-    local up=U.Button(panel,"Parent group",width-116,33,104,function()
-        table.remove(groupPath); selected=nil; signature=nil; inspectorKey=nil; S.Refresh()
-    end)
-    local match=Drop(panel,w,12,69,body,MATCH,"all",function(value) Apply(adapter.match,groupPath,value) end)
-    local function AddGroup(mode)
-        local at=Group()
-        local path=at and Path(groupPath,#adapter.children(at)+1)
-        if path and Apply(adapter.addGroup,groupPath,mode) then
-            groupPath=path;selected=nil;signature=nil;inspectorKey=nil;S.Refresh()
-        end
+    local function Redraw() signature=nil;inspectorKey=nil;S.Refresh() end
+    local function Select(path)
+        if not Node(Current(),path) then return end
+        selected=Copy(path);Redraw()
+        if parent.Reveal then parent:Reveal(detail) end
     end
-    local empty=U.Text(panel,"Choose a condition or group from the library.","muted",12,104,body)
+    local function Open(path) groupPath=Copy(path);selected=nil;Redraw() end
+    local function ConfirmRemove(path)
+        local node=Node(Current(),path)
+        if S.reviewPrivacy or not node then return end
+        local generation=R.Profiles.Generation()
+        R.Interact.Confirm("TWICHUI_CENTER_CONDITION_REMOVE","Remove this condition?",function()
+            if S.reviewPrivacy or generation~=R.Profiles.Generation() then return end
+            local same=Current() and Node(Current(),path)
+            if same and (adapter.identity and adapter.identity(same)==adapter.identity(node) or not adapter.identity and adapter.label(same)==adapter.label(node)) then
+                selected=nil; Apply(adapter.remove,path)
+            end
+        end,{accept="Remove"})
+    end
+    -- One contextual menu per condition holds every secondary action.
+    local function Menu(path)
+        local view=Current()
+        local node=view and path and Node(view,path)
+        if not node then return {} end
+        local out={}
+        local off=not alive or S.reviewPrivacy
+        local function Put(label,action,disabled,destructive)
+            out[#out+1]={label=label,value=#out+1,action=action,disabled=disabled,destructive=destructive}
+        end
+        Put("Edit condition",function() Select(path) end)
+        if adapter.isGroup(node) then Put("Open group",function() Open(path) end) end
+        if adapter.move then
+            local from=Key({unpack(path,1,#path-1)})
+            local own=Key(path)
+            local function Scan(group,at)
+                local key=Key(at)
+                if key~=own and key:sub(1,#own+1)~=own.."." then
+                    if key~=from then
+                        local dest,count=Copy(at),#adapter.children(group)
+                        Put("Move into "..GroupLabel(dest):gsub("^E","e"),function()
+                            if Apply(adapter.move,path,dest,count+1) then selected=nil;Redraw() end
+                        end,off)
+                    end
+                    for i,child in ipairs(adapter.children(group)) do
+                        if adapter.isGroup(child) then Scan(child,Path(at,i)) end
+                    end
+                end
+            end
+            Scan(view,{})
+        end
+        if adapter.duplicate then Put("Duplicate",function() Apply(adapter.duplicate,path) end,off) end
+        Put("Remove",function() ConfirmRemove(path) end,off,true)
+        return out
+    end
+    local function Overflow(p)
+        local menu
+        menu=C.Dropdown(w.ctx,p,28,function() return Menu(menu and menu.path) end,nil,nil,
+            {context=true,overflow=true,maxRows=8,height=28,alignRight=true,label="Condition actions"})
+        return menu
+    end
+
+    U.Section(panel,"Conditions",12,11,body-150)
+    local match=C.Segmented(w.ctx,panel,136,{
+        {label="ALL",value="all",tooltip="Every condition in this group must match."},
+        {label="ANY",value="any",tooltip="At least one condition in this group must match."},
+    },"all",function(value) Apply(adapter.match,groupPath,value) end,{height=28})
+    U.Place(match,panel,width-148,8,136)
+    local groupName=U.Text(panel,"","supporting",12,46,body-170)
+    local up=U.Button(panel,"Parent group",width-162,39,150,function()
+        table.remove(groupPath); selected=nil; Redraw()
+    end,nil,28)
+    U.Place(up,panel,width-12-E.Fit(up,110),39)
+    local empty=U.Text(panel,"No conditions yet. Choose one below.","muted",12,76,body)
     list=C.ReorderList(w.ctx,panel,body,{},function(proposed)
         if not adapter.move then return end
         local from,to=Move(entries,proposed)
@@ -106,144 +210,157 @@ function E.Tree(parent,width,w,adapter)
         end
         signature=nil; S.Refresh()
     end,{
-        onSelect=function(item)
-            if not Node(Current(),item.path) then return end
-            selected=Copy(item.path);inspectorKey=nil;signature=nil;S.Refresh()
-            if parent.Reveal then parent:Reveal(detail) end
+        editorWidth=32,
+        createEditor=function(cell)
+            cell.menu=Overflow(cell)
+            U.Place(cell.menu,cell,2,3,28,28)
         end,
+        bindEditor=function(cell,item) cell.menu.path=item.path end,
+        onSelect=function(item) Select(item.path) end,
     })
-    U.Place(list,panel,12,104,body)
+    U.Place(list,panel,12,74,body)
+    local groups=CreateFrame("Frame",nil,panel); groups:SetSize(body,28)
+    local function AddGroup(mode)
+        local at=Group()
+        local path=at and Path(groupPath,#adapter.children(at)+1)
+        if path and Apply(adapter.addGroup,groupPath,mode) then
+            groupPath=path;selected=nil;Redraw()
+        end
+    end
+    local all=C.InsertionButton(w.ctx,groups,150,"ALL group",function() AddGroup("all") end)
+    all:SetWidth(math.max(120,all:PreferredWidth()));U.Place(all,groups,0,0)
+    local any=C.InsertionButton(w.ctx,groups,150,"ANY group",function() AddGroup("any") end)
+    any:SetWidth(math.max(120,any:PreferredWidth()));U.Place(any,groups,all:GetWidth()+10,0)
+
+    -- The selected condition's editor. Field widgets are pooled.
+    detail=U.Panel(panel,12,0,body,1,"worked_iron")
+    local heading=U.Text(detail,"","controlLabel",12,11,body-64)
+    heading:SetMaxLines(2)
+    local detailMenu=Overflow(detail)
+    U.Place(detailMenu,detail,body-38,6,28,28)
+    local problem=U.Text(detail,"","muted",12,44,body-24)
+    local open=U.Button(detail,"Open group",12,0,130,function() if selected then Open(selected) end end,nil,28)
+    E.Fit(open,130)
+    local slots={}
+    local labelWidth=math.floor((body-24)*.36)
+    local valueWidth=body-24-labelWidth
+    local function Slot(i)
+        local slot=slots[i]
+        if slot then return slot end
+        slot={label=Label(detail,"",12,0,labelWidth-8)}
+        slot.drop=Drop(detail,w,12+labelWidth,0,valueWidth,function() return slot.choices or {} end,nil,function(v)
+            if slot.change then slot.change(v) end
+        end)
+        slot.input=Input(detail,w,12+labelWidth,0,valueWidth,"")
+        slot.apply=U.Button(detail,"Apply",0,0,72,function() if slot.save then slot.save() end end,nil,30)
+        slot.input:SetScript("OnEnterPressed",function() if slot.save then slot.save() end end)
+        slot.input:SetScript("OnReceiveDrag",function(self)
+            if S.reviewPrivacy or not slot.receive then return end
+            local v=slot.receive(GetCursorInfo())
+            if v then self:SetText(v);ClearCursor();slot.save() end
+        end)
+        slots[i]=slot
+        return slot
+    end
+    local function Inspect(node)
+        detail:SetShown(node~=nil)
+        if not node then return 0 end
+        local path=Copy(selected)
+        heading:SetText(adapter.label(node));detailMenu.path=path
+        local h=46
+        local why=adapter.problem and adapter.problem(node)
+        problem:SetShown(why~=nil)
+        if why then problem:SetText(why);U.Place(problem,detail,12,h,body-24);h=h+problem:GetStringHeight()+8 end
+        local isGroup=adapter.isGroup(node)
+        local fields
+        if isGroup then
+            fields={{label="Group operator",choices=MATCH,value=adapter.mode(node),group=true}}
+        else fields=adapter.fields and adapter.fields(node) or {} end
+        for i,field in ipairs(fields) do
+            local slot=Slot(i)
+            slot.label:Show();slot.label:SetText(field.label or field.key);U.Place(slot.label,detail,12,h+8,labelWidth-8)
+            local choices=field.choices~=nil
+            slot.drop:SetShown(choices);slot.input:SetShown(not choices);slot.apply:SetShown(not choices)
+            slot.receive=field.receive
+            if choices then
+                slot.choices=field.choices;slot.save=nil
+                slot.change=function(v)
+                    if field.group then Apply(adapter.match,path,v) else Apply(adapter.edit,path,field,v) end
+                end
+                U.Place(slot.drop,detail,12+labelWidth,h,valueWidth,30)
+                slot.drop:Refresh();slot.drop:SetValue(field.value)
+            else
+                slot.change=nil
+                slot.save=function() slot.input:ClearFocus();Apply(adapter.edit,path,field,slot.input:GetText()) end
+                local applyWidth=E.Fit(slot.apply,72)
+                U.Place(slot.input,detail,12+labelWidth,h,valueWidth-applyWidth-8,30)
+                slot.input:ClearFocus();slot.input:SetText(tostring(field.value or ""))
+                U.Place(slot.apply,detail,body-12-applyWidth,h)
+            end
+            h=h+36
+        end
+        for i=#fields+1,#slots do
+            local slot=slots[i]
+            slot.label:Hide();slot.drop:Hide();slot.input:Hide();slot.apply:Hide()
+            slot.change,slot.save,slot.receive=nil,nil,nil
+        end
+        open:SetShown(isGroup)
+        if isGroup then U.Place(open,detail,12,h);h=h+34 end
+        return h+8
+    end
+
+    -- Every condition is visible at once; search narrows, nothing pages away.
     local library=CreateFrame("Frame",nil,panel); library:SetWidth(body)
-    U.Section(library,"Add to this group",0,0,body)
-    local half=(body-6)/2
-    local all=U.Button(library,"+ AND group",0,26,half,function() AddGroup("all") end)
-    local any=U.Button(library,"+ OR group",half+6,26,half,function() AddGroup("any") end)
+    U.Section(library,"Add a condition",0,0,body)
     local catalogue=adapter.library()
     local searchText=""
-    local filtered={}
-    local start=1
-    local libraryRows={}
-    local libStatus=U.Text(library,"","muted",0,219,body)
+    local columns=body>=600 and 3 or 2
+    local tileWidth=math.floor((body-(columns-1)*6)/columns)
+    local tiles={}
+    local none=U.Text(library,"No matching conditions.","muted",0,68,body)
     local filter
-    Input(library,w,0,64,body-124,""):SetScript("OnTextChanged",function(self)
-        searchText=self:GetText():lower(); start=1
-        if filter then filter() end
+    local search=Input(library,w,0,28,body,"")
+    local hint=U.Text(search,"Search conditions","muted",10,8,body-20)
+    search:SetScript("OnTextChanged",function(self)
+        searchText=self:GetText():lower();hint:SetShown(searchText=="")
+        if filter then filter();S.Refresh() end
     end)
-    U.Button(library,"Previous",body-118,64,60,function() start=math.max(1,start-4); filter() end)
-    U.Button(library,"Next",body-54,64,54,function() start=start+4; filter() end)
-    for i=1,4 do
-        local row=U.Card(library,((i-1)%2)*(half+6),102+math.floor((i-1)/2)*56,half,50,function()
-            local item=filtered[start+i-1]
-            if item then
-                local group=Group()
-                local n=group and #adapter.children(group)
-                if n then
-                    selected=Path(groupPath,n+1)
-                    if not Apply(adapter.add,groupPath,item) then selected=nil end
-                end
+    for i,item in ipairs(catalogue) do
+        local tile=U.QuietCard(library,0,0,tileWidth,40,function()
+            local group=Group()
+            local n=group and #adapter.children(group)
+            if n then
+                selected=Path(groupPath,n+1)
+                if not Apply(adapter.add,groupPath,item) then selected=nil end
             end
         end)
-        local icon=row:CreateTexture(nil,"ARTWORK"); U.Place(icon,row,8,11,28,28)
-        local title=U.Text(row,"","body",42,8,half-48); title:SetMaxLines(2)
-        libraryRows[i]={row=row,icon=icon,title=title}
+        local icon=tile:CreateTexture(nil,"ARTWORK"); U.Place(icon,tile,7,7,26,26)
+        if item.art then item.art(icon) else icon:SetTexture(item.icon or 134400) end
+        local title=U.Text(tile,item.name,"body",40,11,tileWidth-48); title:SetMaxLines(1)
+        C.Tooltip(w.ctx,tile,{title=item.name,text=item.blurb or "Add to the group shown above."})
+        tiles[i]={tile=tile,text=(item.name.." "..(item.category or "").." "..(item.blurb or "")):lower()}
     end
     filter=function()
-        filtered={}
-        for _,item in ipairs(catalogue) do
-            if (item.name.." "..(item.category or "").." "..(item.blurb or "")):lower():find(searchText,1,true) then filtered[#filtered+1]=item end
-        end
-        start=math.min(start,math.max(1,math.floor((#filtered-1)/4)*4+1))
-        for i,cell in ipairs(libraryRows) do
-            local item=filtered[start+i-1]
-            cell.row:SetShown(item~=nil)
-            if item then
-                cell.title:SetText(item.name)
-                if item.art then item.art(cell.icon) else cell.icon:SetTexture(item.icon or 134400) end
+        local shown=0
+        for _,entry in ipairs(tiles) do
+            local visible=entry.text:find(searchText,1,true)~=nil
+            entry.tile:SetShown(visible)
+            if visible then
+                U.Place(entry.tile,library,(shown%columns)*(tileWidth+6),66+math.floor(shown/columns)*46)
+                shown=shown+1
             end
         end
-        libStatus:SetText(#filtered==0 and "No matching conditions" or ("%d–%d of %d · Click to add"):format(start,math.min(start+3,#filtered),#filtered))
+        none:SetShown(shown==0)
+        library:SetHeight(66+math.max(1,math.ceil(shown/columns))*46)
     end
     filter()
-    library:SetHeight(240)
-    detail=CreateFrame("Frame",nil,panel); detail:SetWidth(body)
-    local detailRoot
-    local notice=U.Text(panel,"","muted",12,0,body)
-    local function Inspect(node,view)
-        if detailRoot then detailRoot:Hide() end
-        detailRoot=CreateFrame("Frame",nil,detail); detailRoot:SetAllPoints()
-        local h=0
-        if not node then detailRoot:Hide(); return 0 end
-        local path=Copy(selected)
-        U.Section(detailRoot,"Selected condition",0,h,body); h=h+30
-        local title=U.Text(detailRoot,adapter.label(node),"body",0,h,body)
-        title:SetMaxLines(2); h=h+38
-        local problem=adapter.problem and adapter.problem(node)
-        if problem then U.Text(detailRoot,problem,"muted",0,h,body); h=h+42 end
-        local fields=not adapter.isGroup(node) and adapter.fields and adapter.fields(node) or {}
-        if adapter.isGroup(node) then
-            Label(detailRoot,"Group operator",0,h,body*.39)
-            Drop(detailRoot,w,body*.4,h-4,body*.6,MATCH,adapter.mode(node),function(value) Apply(adapter.match,path,value) end)
-            h=h+36
-            U.Button(detailRoot,"Open group",0,h,body,function()
-                groupPath=path;selected=nil;signature=nil;inspectorKey=nil;S.Refresh()
-            end)
-            h=h+38
-        end
-        for _,field in ipairs(fields) do
-            Label(detailRoot,field.label or field.key,0,h,body*.39)
-            if field.choices then
-                Drop(detailRoot,w,body*.4,h-4,body*.6,field.choices,field.value,function(v)
-                    Apply(adapter.edit,path,field,v)
-                end)
-            else
-                local box=Input(detailRoot,w,body*.4,h-4,body*.6-72,tostring(field.value or ""))
-                local function Save() box:ClearFocus(); Apply(adapter.edit,path,field,box:GetText()) end
-                U.Button(detailRoot,"Apply",body-66,h-4,66,Save)
-                box:SetScript("OnEnterPressed",Save)
-                if field.receive then box:SetScript("OnReceiveDrag",function()
-                    if not S.reviewPrivacy then
-                        local v=field.receive(GetCursorInfo())
-                        if v then box:SetText(v); ClearCursor(); Save() end
-                    end
-                end) end
-            end
-            h=h+36
-        end
-        if adapter.move then
-            local locations={}
-            local function Scan(g,p)
-                if Key(p)~=Key(path) and Key(p):sub(1,#Key(path)+1)~=Key(path).."." then
-                    locations[#locations+1]={value=Key(p),label=GroupLabel(p),path=p,count=#adapter.children(g)}
-                    for i,n in ipairs(adapter.children(g)) do if adapter.isGroup(n) then Scan(n,Path(p,i)) end end
-                end
-            end
-            Scan(view,{})
-            Label(detailRoot,"Move to group",0,h,body*.39)
-            Drop(detailRoot,w,body*.4,h-4,body*.6,locations,Key(groupPath),function(v)
-                for _,option in ipairs(locations) do
-                    if option.value==v and v~=Key(groupPath) then
-                        if Apply(adapter.move,path,option.path,option.count+1) then groupPath=Copy(option.path);selected=nil;S.Refresh() end
-                        break
-                    end
-                end
-            end)
-            h=h+36
-        end
-        if adapter.duplicate then
-            U.Button(detailRoot,"Duplicate",0,h,96,function() Apply(adapter.duplicate,path) end)
-        end
-        U.Button(detailRoot,"Remove condition",adapter.duplicate and 104 or 0,h,134,function()
-            local generation=R.Profiles.Generation()
-            R.Interact.Confirm("TWICHUI_CENTER_CONDITION_REMOVE","Remove this condition?",function()
-                if S.reviewPrivacy or generation~=R.Profiles.Generation() then return end
-                local same=Current() and Node(Current(),path)
-                if same and (adapter.identity and adapter.identity(same)==adapter.identity(node) or not adapter.identity and adapter.label(same)==adapter.label(node)) then
-                    selected=nil; Apply(adapter.remove,path)
-                end
-            end,{accept="Remove"})
-        end)
-        return h+37
-    end
+
+    local summary=CreateFrame("Frame",nil,panel); summary:SetWidth(body)
+    local rail=C.Fill(w.ctx,summary,"frameAccent",.8,"OVERLAY")
+    rail:ClearAllPoints();rail:SetPoint("TOPLEFT",0,0);rail:SetPoint("BOTTOMLEFT",0,0);rail:SetWidth(2)
+    U.Text(summary,"Rule summary","controlLabel",12,4,body-20)
+    local notice=U.Text(summary,"","muted",12,24,body-20)
+
     local height=1
     refresh=function()
         local view=Current()
@@ -254,9 +371,12 @@ function E.Tree(parent,width,w,adapter)
         if id~=identity then identity=id; groupPath={};selected=nil;inspectorKey=nil;signature=nil end
         local group=Node(view,groupPath)
         if not group or not adapter.isGroup(group) then groupPath={};group=view;selected=nil end
-        groupName:SetText(GroupLabel(groupPath).."  ·  "..#adapter.children(group).." conditions")
-        up:SetEnabled(#groupPath>0)
-        match:SetValue(adapter.mode(group)); match:SetEnabled(alive); all:SetEnabled(alive);any:SetEnabled(alive)
+        local count=#adapter.children(group)
+        groupName:SetText(("%s · %d condition%s · %s"):format(GroupLabel(groupPath),count,count==1 and "" or "s",
+            adapter.mode(group)=="any" and "any one may match" or "all must match"))
+        up:SetShown(#groupPath>0)
+        match:SetValue(adapter.mode(group)); match:SetAlpha(alive and 1 or .6)
+        all:SetEnabled(alive);any:SetEnabled(alive)
         local nextEntries,parts={},{}
         for i,node in ipairs(adapter.children(group)) do
             local path=Path(groupPath,i)
@@ -270,16 +390,22 @@ function E.Tree(parent,width,w,adapter)
         end
         local key=table.concat(parts,"|")..tostring(alive)..tostring(selected and Key(selected))
         if key~=signature then signature=key;entries=nextEntries;list:SetEntries(entries) end
-        empty:SetShown(#nextEntries==0)
-        y=104+math.max(38,list:GetHeight())+10
+        empty:SetShown(#nextEntries==0);list:SetShown(#nextEntries>0)
+        y=74+math.max(36,#nextEntries>0 and list:GetHeight() or 0)+6
+        U.Place(groups,panel,12,y,body,28);y=y+38
         local node=selected and Node(view,selected)
         local rev=adapter.revision and adapter.revision() or key
         local k=tostring(rev)..":"..tostring(selected and Key(selected))..":"..tostring(alive)
-        if k~=inspectorKey then inspectorKey=k;detail._height=Inspect(node,view) end
-        U.Place(detail,panel,12,y,body,math.max(1,detail._height or 0));y=y+(detail._height or 0)
-        U.Place(library,panel,12,y,body,240);y=y+246
-        notice:SetText(adapter.summary(view) or "")
-        U.Place(notice,panel,12,y+4,body);y=y+math.max(36,notice:GetStringHeight()+12)
+        if k~=inspectorKey then inspectorKey=k;detail._height=Inspect(node) end
+        if node then U.Place(detail,panel,12,y,body,detail._height);y=y+detail._height+12 end
+        U.Place(library,panel,12,y,body,library:GetHeight());y=y+library:GetHeight()+10
+        local words=adapter.summary(view)
+        summary:SetShown(words~=nil and words~="")
+        if summary:IsShown() then
+            notice:SetText(words)
+            local h=math.max(48,notice:GetStringHeight()+32)
+            U.Place(summary,panel,12,y,body,h);y=y+h+4
+        end
         height=y+8;panel:SetHeight(height)
         return height
     end

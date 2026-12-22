@@ -31,6 +31,7 @@ local PROFESSION = {
     skinning = { icon = ICON_DIR .. "INV_Misc_Pelt_Wolf_01", color = { 0.66, 0.54, 0.40 } },
     tailoring = { icon = ICON_DIR .. "Trade_Tailoring", color = { 0.88, 0.62, 0.80 } },
 }
+R.CampingProfessions = PROFESSION
 
 K.Page({
     key = "camping", icon = "camping", name = "Camping bar", tab = "Camping bar", order = 41, group = "everyday",

@@ -353,6 +353,7 @@ local function View(key)
         if current==self then content:SetHeight(self:GetHeight()); viewport:RequestLayout() end
     end)
     S.pages[key](w)
+    w.review.compact=w.review.compact or function() return S.ReviewForesight1080() end
     if K.pages[key] and not w.hasWorkspace and not w.appendedDetails and key~="explore" and key~="whatsNew" and key~="profiles" then U.AppendDetails(w) end
     views[key]=w
     return w
@@ -439,7 +440,7 @@ function S.RestoreReviewRoute(key)
     currentKey=key; backDestination=nil
 end
 function S.ReviewForesight1080()
-    if not (S.reviewPrivacy and win and (currentKey=="reminders" or Group(currentKey)=="combat" or Group(currentKey)=="economy" or Group(currentKey)=="adventure")) then return false end
+    if not (S.reviewPrivacy and win and (currentKey=="reminders" or Group(currentKey)=="combat" or Group(currentKey)=="economy" or Group(currentKey)=="adventure" or Group(currentKey)=="qol")) then return false end
     local pw,ph=GetPhysicalScreenSize()
     local logicalWidth,logicalHeight=UIParent:GetWidth(),UIParent:GetHeight()
     if not pw or not ph or pw<=0 or ph<=0 then return false end

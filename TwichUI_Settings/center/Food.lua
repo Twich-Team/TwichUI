@@ -57,6 +57,7 @@ local function Sample(parent, x, y, width, height, onSelect)
 end
 
 S.Register("food", function(w)
+    w.hasWorkspace = true -- every row has a place below
     local FD = R.FoodDrink
     local width = w.width
     local right = math.floor(width * .35)
@@ -126,16 +127,28 @@ S.Register("food", function(w)
     y = Field(behavior, "PreferConjured", 12, y, left - 24, "Prefer conjured food and water")
     local _, mageHeight = U.Field(behavior, "qolMageConjureFoodDrink", 12, y, left - 24, { compact = true, label = "Conjure when bags are empty" })
     local example = U.Text(behavior, "", "caption", 12, y + (mageHeight or 34) + 12, left - 24)
+    -- where the buttons sit, under the choice of what they hold
+    local py = y + (mageHeight or 34) + 58
+    for _, entry in ipairs({ { "foodDrinkUnlock" }, { "food:position", "Button position" } }) do
+        local _, h = U.Field(behavior, entry[1], 12, py, left - 24, { compact = true, label = entry[2] })
+        if h and h > 0 then py = py + h + 4 end
+    end
+    behavior:SetHeight(py + 8)
 
     local appearance = U.Panel(w, left + 12, 281, right, 416)
     U.Section(appearance, "Appearance", 12, 12, right - 24)
     y = Field(appearance, "Spacing", 12, 40, right - 24, "Spacing")
     y = Field(appearance, "BorderTexture", 12, y, right - 24, "Border texture")
     y = Field(appearance, "BorderSize", 12, y, right - 24, "Border thickness")
+    y = Field(appearance, "BorderClass", 12, y, right - 24, "Class-colored border")
     y = Field(appearance, "BorderColor", 12, y, right - 24, "Border color")
+    y = Field(appearance, "BorderOpacity", 12, y, right - 24, "Border opacity")
     y = Field(appearance, "Zoom", 12, y, right - 24, "Icon zoom")
     y = Field(appearance, "ButtonOpacity", 12, y, right - 24, "Opacity")
-    U.Button(appearance, "Reset appearance", 12, math.max(370, y + 8), right - 24, function()
+    y = Field(appearance, "Mouseover", 12, y, right - 24, "Fade when away")
+    y = Field(appearance, "IdleOpacity", 12, y, right - 24, "Faded opacity")
+    appearance:SetHeight(y + 50)
+    w.focus["food:appearance-2"] = U.Button(appearance, "Reset appearance", 12, y + 8, right - 24, function()
         FD.ResetLook()
         for _, row in ipairs(R.SettingsKit.pages.food.rows) do
             local setting = row:GetSetting()
@@ -143,7 +156,7 @@ S.Register("food", function(w)
         end
         w:Refresh()
     end, nil, 32)
-    U.Button(w, "Advanced settings  >", 0, 709, width, function() U.Legacy("food") end, nil, 34)
+    w.focus["food:selection-priority"] = behavior
     w.selectRow = function(rowId)
         if rowId == "foodDrinkFood" then Select("food") elseif rowId == "foodDrinkDrink" then Select("drink") end
     end
@@ -174,5 +187,5 @@ S.Register("food", function(w)
         example:SetText((buffs and "Example: plain 1500, conjured 1000, buff 900 health. " or "Example: plain 1500, conjured 1000 health. ") .. chosen.label .. " wins.")
     end)
     Select("food")
-    w:SetHeight(744)
+    w:SetHeight(math.max(281 + y + 50, 453 + behavior:GetHeight()) + 8)
 end)

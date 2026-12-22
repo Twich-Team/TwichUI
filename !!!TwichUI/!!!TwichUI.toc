@@ -233,6 +233,7 @@ design\Components.lua
 design\Interaction.lua
 design\ListMarker.lua
 design\MediaSelectors.lua
+design\EntitySelector.lua
 design\ColorPicker.lua
 design\Sound.lua
 design\Production.lua

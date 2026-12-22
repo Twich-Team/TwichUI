@@ -10,6 +10,29 @@ local function Fields(parent, ids, x, y, width)
     end
 end
 
+-- Selection is drawn as four edges outside the element, so portraits and the
+-- defeated marks under it stay fully visible.
+local function Outline(ctx, hit)
+    local ring = CreateFrame("Frame", nil, hit)
+    ring:SetPoint("TOPLEFT", -3, 3); ring:SetPoint("BOTTOMRIGHT", 3, -3)
+    for _, edge in ipairs({ {"TOPLEFT","TOPRIGHT",false}, {"BOTTOMLEFT","BOTTOMRIGHT",false},
+        {"TOPLEFT","BOTTOMLEFT",true}, {"TOPRIGHT","BOTTOMRIGHT",true} }) do
+        local line = C.Fill(ctx, ring, "focus", 1, "OVERLAY")
+        line:ClearAllPoints(); line:SetPoint(edge[1]); line:SetPoint(edge[2])
+        if edge[3] then line:SetWidth(2) else line:SetHeight(2) end
+    end
+    ring:Hide()
+    local chosen, over = false, false
+    local function Paint()
+        ring:SetShown(chosen or over)
+        ring:SetAlpha(chosen and 1 or .45)
+    end
+    hit:SetScript("OnEnter", function() over = true; Paint() end)
+    hit:SetScript("OnLeave", function() over = false; Paint() end)
+    hit:HookScript("OnHide", function() over = false; Paint() end)
+    return function(on) chosen = on == true; Paint() end
+end
+
 local function Sample(w, parent, width, height, select, thumbnail, bindDrag)
     local L, Store = A.TrackerLayout, A.Store
     local box = CreateFrame("Frame", nil, parent)
@@ -28,7 +51,7 @@ local function Sample(w, parent, width, height, select, thumbnail, bindDrag)
     end)
     view:SetPoint("CENTER")
     local hits = {}
-    local panX, panY = 0, 0
+    local panX, panY, roomX, roomY = 0, 0, 0, 0
     local function Paint(layout, stage, surface, selected, zoom, pan)
         target = surface
         local sw, sh = view:Paint(layout, L.Preview(stage), math.max(320,width - 40))
@@ -36,7 +59,7 @@ local function Sample(w, parent, width, height, select, thumbnail, bindDrag)
         local fw, fh = sw + 2 * padding, sh + 2 * padding
         local prefix = target == "floating" and "tracker" or "trackerBroker"
         local inset = thumbnail and 8 or 16
-        local fit = math.min((width - inset) / math.max(1, fw), (height - inset) / math.max(1, fh), thumbnail and 2 or 3)
+        local fit = math.min((width - inset) / math.max(1, fw), (height - inset) / math.max(1, fh), thumbnail and 1.25 or 3)
         local scale = zoom == 0 and Store.Get(prefix .. "Scale") or fit * (zoom or 1)
         box:SetSize(math.max(1, fw * scale), math.max(1, fh * scale))
         view:SetScale(scale)
@@ -54,10 +77,11 @@ local function Sample(w, parent, width, height, select, thumbnail, bindDrag)
             end
             if pan then pan[1]=spillX>0 and dx/spillX or 0; pan[2]=spillY>0 and dy/spillY or 0 end
         end
-        panX,panY = 0,0
+        panX,panY,roomX,roomY = 0,0,0,0
         if zoom and zoom~=1 then
             local maxX,maxY=math.max(0,(fw*scale-width)/2),math.max(0,(fh*scale-height)/2)
             panX=maxX>0 and dx/maxX or 0; panY=maxY>0 and dy/maxY or 0
+            roomX,roomY=maxX,maxY
         end
         box:SetPoint("CENTER",parent,"CENTER",dx,dy)
         local look = target == "floating" and Store.Get("trackerCustomLook") and A.Tracker.Look
@@ -71,14 +95,12 @@ local function Sample(w, parent, width, height, select, thumbnail, bindDrag)
                     hit = CreateFrame("Button", nil, part)
                     hit:SetAllPoints(part)
                     hit:SetFrameLevel(part:GetFrameLevel() + 5)
-                    hit.skin = C.RowState(w.ctx, hit)
-                    hit.paintSelected=U.PreviewCue(hit,w.ctx)
+                    hit.paintSelected=Outline(w.ctx,hit)
                     local component = id
                     hit:SetScript("OnClick", function() select(component) end)
                     if bindDrag then bindDrag(hit,component) end
                     hits[id] = hit
                 end
-                hit.skin:SetSelected(selected == id)
                 hit.paintSelected(selected == id and part:IsShown())
                 hit:SetShown(part:IsShown())
             elseif thumbnail then
@@ -91,7 +113,7 @@ local function Sample(w, parent, width, height, select, thumbnail, bindDrag)
             end
         end
     end
-    return Paint, hits, function() return panX,panY end, function(shown) box:SetShown(shown) end
+    return Paint, hits, function() return panX,panY,roomX,roomY end, function(shown) box:SetShown(shown) end
 end
 
 local function SectionRows(...)
@@ -106,33 +128,140 @@ local function Tab(key,label,...)
     return {key=key,label=label,groups={...}}
 end
 
-local function CenterPreview(parent,width,height,w)
-    local tracker=U.Panel(parent,0,0,width,300,"worked_iron")
-    local sample=Sample(w,tracker,width,300)
-    local function PaintTracker() sample(A.TrackerLayout.Get("floating"),"During run","floating") end
-    U.OnRefresh(parent,PaintTracker);PaintTracker()
-    local edit=U.Button(parent,"Edit tracker layout",0,312,width,function() U.Go("adventureTracker") end,"primary",36)
-    local appearance=U.Button(parent,"Tracker appearance",0,356,width,function() U.Go("adventureTrackerLook") end,"secondary",34)
-    local tank=U.Panel(parent,0,0,width,390,"worked_iron")
-    local map=tank:CreateTexture(nil,"ARTWORK")
-    local title=U.Text(tank,"Dungeon map","sectionTitle",12,10,width-24)
-    if A.Cartography and A.Content then
-        for _,instance in ipairs(A.Content.Available()) do
-            local atlas=A.Cartography.MapData(instance)
-            local floor=atlas and atlas.floors[1]
-            local art=floor and A.Cartography.Paint(map,instance.instance,floor)
-            if art then
-                local scale=math.min((width-24)/floor[4],(318)/floor[5])
-                map:SetSize(floor[4]*scale,floor[5]*scale)
-                map:SetPoint("CENTER",tank,"CENTER",0,3)
-                title:SetText(instance.name or floor[2]);break
+-- The same elements re-wrapped into short rows, so a wide one-row tracker can be read.
+local function Magnified(layout)
+    local copy = A.TrackerLayout.Normalize(layout)
+    local row, used = 1, 0
+    for _, part in ipairs(copy.items) do
+        if part.visible then
+            local weight = part.id == "portraits" and 4 or part.id == "route" and 6 or part.id == "name" and 2 or 1
+            if used > 0 and used + weight > 6 and row < 4 then row, used = row + 1, 0 end
+            part.row, part.align, used = row, "Left", used + weight
+        end
+    end
+    copy.align, copy.single = "Left", false
+    return copy
+end
+
+-- Route dungeons with drawn paths, shown on their native floor. Read only.
+local ROUTE_SAMPLES = { 389, 36, 34, 209 }
+local function RouteSamples()
+    local out = {}
+    local maps = R.MapExploreData and R.MapExploreData.dungeons
+    if not (A.Content and A.RouteData and maps) then return out end
+    for _, id in ipairs(ROUTE_SAMPLES) do
+        local inst = A.Content.Instance(id)
+        local plan = inst and A.RouteData.Get(inst)
+        for _, floor in ipairs(plan and not plan.textOnly and maps[id] and maps[id].floors or {}) do
+            if floor[1] == plan.floors[1] and type(floor[3]) == "table" then
+                out[#out + 1] = { label = inst.name or plan.title, value = #out + 1, plan = plan, floor = floor }
+                break
             end
         end
     end
-    U.Text(tank,"Atlas artwork · example floor","supporting",12,356,width-24)
+    return out
+end
+
+local function RouteMap(parent, width, height)
+    local canvas = CreateFrame("Frame", nil, parent)
+    local over = CreateFrame("Frame", nil, canvas)
+    over:SetAllPoints()
+    local painter = R.NavPaint and R.NavPaint.New(over)
+    local tiles, shown = {}, nil
+    local function Show(sample, opacity)
+        local floor = sample.floor
+        if shown ~= sample then
+            shown = sample
+            local w, h, tw, th = floor[4] or 1002, floor[5] or 668, floor[6] or 256, floor[7] or 256
+            local left, top, right, bottom = 0, 0, w, h
+            if floor[8] then left, top, right, bottom = unpack(floor[8]) end
+            local cw, ch = right - left, bottom - top
+            local fit = math.min(width / cw, height / ch)
+            canvas:SetSize(cw, ch); canvas:SetScale(fit)
+            canvas:ClearAllPoints(); canvas:SetPoint("CENTER", parent, "CENTER")
+            over:SetFrameLevel(canvas:GetFrameLevel() + 3)
+            local columns = math.ceil(w / tw)
+            for i, file in ipairs(floor[3]) do
+                local tex = tiles[i] or canvas:CreateTexture(nil, "ARTWORK")
+                tiles[i] = tex
+                local piece = floor.pieces and floor.pieces[i]
+                tex:ClearAllPoints()
+                if piece and A.Journal then
+                    local x, y, pw, ph = unpack(piece)
+                    tex:SetPoint("TOPLEFT", x, -y); tex:SetSize(pw, ph)
+                    A.Journal.PaintMapPiece(tex, file, piece)
+                    tex:Show()
+                else
+                    local x, y = (i - 1) % columns * tw, math.floor((i - 1) / columns) * th
+                    local x0, y0 = math.max(x, left), math.max(y, top)
+                    local x1, y1 = math.min(x + tw, right), math.min(y + th, bottom)
+                    local visible = file ~= 0 and x1 > x0 and y1 > y0
+                    if visible then
+                        tex:SetPoint("TOPLEFT", canvas, "TOPLEFT", x0 - left, top - y0); tex:SetSize(x1 - x0, y1 - y0)
+                        tex:SetTexture(file)
+                        tex:SetTexCoord((x0 - x) / tw, (x1 - x) / tw, (y0 - y) / th, (y1 - y) / th)
+                    end
+                    tex:SetShown(visible)
+                end
+            end
+            for i = #floor[3] + 1, #tiles do tiles[i]:Hide() end
+            if painter then
+                painter:Begin()
+                local px, py
+                for _, step in ipairs(sample.plan.steps) do
+                    if step.floor == floor[1] and step.pin then
+                        local points = {}
+                        for _, bend in ipairs(step.via or {}) do points[#points + 1] = bend end
+                        points[#points + 1] = step.pin
+                        for _, point in ipairs(points) do
+                            local x, y = point[1] * cw, -point[2] * ch
+                            if px then painter:Line(px, py, x, y, .96, .72, .28, .95, 2.5 / fit) end
+                            px, py = x, y
+                        end
+                        painter:Dot(px, py, (step.kind == "boss" and 11 or 6) / fit,
+                            step.kind == "boss" and .86 or .98, step.kind == "boss" and .34 or .86, .24, 1)
+                    end
+                end
+                painter:End()
+            end
+        end
+        for _, tex in ipairs(tiles) do tex:SetAlpha(opacity) end
+    end
+    return Show
+end
+
+local function CenterPreview(parent,width,height,w)
+    local tracker=U.Panel(parent,0,0,width,120,"worked_iron")
+    local sample=Sample(w,tracker,width,120)
+    local caption=U.Text(parent,"Magnified · same elements, wrapped here for reading","supporting",0,128,width)
+    local close=U.Panel(parent,0,150,width,234,"worked_iron")
+    local magnified=Sample(w,close,width,234)
+    local function PaintTracker()
+        local layout=A.TrackerLayout.Get("floating")
+        sample(layout,"During run","floating")
+        magnified(Magnified(layout),"During run","floating")
+    end
+    U.OnRefresh(parent,PaintTracker);PaintTracker()
+    local edit=U.Button(parent,"Edit tracker layout",0,396,width,function() U.Go("adventureTracker") end,"primary",36)
+    local appearance=U.Button(parent,"Tracker appearance",0,440,width,function() U.Go("adventureTrackerLook") end,"secondary",34)
+    local tank=U.Panel(parent,0,0,width,390,"worked_iron")
+    local choices=RouteSamples()
+    local chosen=1
+    local mapArea=CreateFrame("Frame",nil,tank)
+    U.Place(mapArea,tank,8,44,width-16,300)
+    local note=U.Text(tank,"","supporting",12,350,width-24)
+    local showRoute=RouteMap(mapArea,width-16,300)
     local function PaintTank()
-        map:SetAlpha(A.Store.Get("routeMapOpacity")/100)
+        local example=choices[chosen]
+        if example then
+            showRoute(example,A.Store.Get("routeMapOpacity")/100)
+            note:SetText("Example TwichUI route · "..example.plan.title)
+        else note:SetText("No drawn route map is available on this client.") end
         tank:SetAlpha(A.Store.Get("routeMapFade") and .88 or 1)
+    end
+    if #choices>0 then
+        local picker=C.Dropdown(w.ctx,tank,width-24,choices,chosen,function(value) chosen=value;PaintTank() end)
+        U.Place(picker,tank,12,8,width-24,30)
     end
     U.OnRefresh(parent,PaintTank);PaintTank()
     local listings=U.Panel(parent,0,0,width,300,"worked_iron")
@@ -166,6 +295,7 @@ local function CenterPreview(parent,width,height,w)
         local isTracker=key=="overview"
         local isGroup=key=="group" or key=="recruitment"
         tracker:SetShown(isTracker);edit:SetShown(isTracker);appearance:SetShown(isTracker)
+        caption:SetShown(isTracker);close:SetShown(isTracker)
         tank:SetShown(isTank)
         listings:SetShown(isGroup);preview:SetShown(key=="group")
     end
@@ -276,7 +406,7 @@ S.Register("adventureTracker", function(w)
     local layout = L.Get(target)
     local selected = L.Index(layout, "portraits") and "portraits" or (layout.items[1] and layout.items[1].id or "name")
     local width = w.width
-    local left, right = math.floor(width * .18), math.floor(width * .22)
+    local left, right = math.max(196, math.floor(width * .23)), math.max(178, math.floor(width * .21))
     local middle = width - left - right - 24
     local mx, rx = left + 12, left + middle + 24
     local sync, refresh = {}, nil
@@ -433,33 +563,73 @@ S.Register("adventureTracker", function(w)
     U.Section(collection, "Elements", 12, 11, left - 24)
     local scroll, body = C.Scroll(w.ctx, collection)
     U.Place(scroll, collection, 6, 44, left - 26, 443)
-    local rows, y, previous = {}, 0, nil
+    local rows = {}
+    local rowW = left - 26
+    local activeHeader = U.Text(body, "In your layout · display order", "supporting", 6, 0, rowW - 8)
+    local groupHeaders = {}
     for _, spec in ipairs(L.COMPONENTS) do
-        if spec[3] ~= previous then
-            U.Text(body, spec[3], "supporting", 9, y + 4, left - 44)
-            y, previous = y + 25, spec[3]
-        end
         local id = spec[1]
+        groupHeaders[spec[3]] = groupHeaders[spec[3]] or U.Text(body, "Add · " .. spec[3], "supporting", 6, 0, rowW - 8)
         local row = CreateFrame("Button", nil, body)
-        U.Place(row, body, 0, y, left - 26, 34)
         local skin = C.RowState(w.ctx, row)
         local grip=C.DragHandle(w.ctx,row,24);grip:SetPoint("LEFT",2,0)
         bindDrag(grip,id)
         local icon = row:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(19, 19); icon:SetPoint("LEFT", 29, 0); icon:SetTexture(spec[4])
-        local label = U.Text(row, spec[2], "body", 54, 5, left - 94)
-        label:SetMaxLines(2)
-        local marker = U.Text(row, "", "supporting", left - 46, 6, 24)
+        icon:SetSize(19, 19); icon:SetPoint("LEFT", 28, 0); icon:SetTexture(spec[4])
+        local label = U.Text(row, spec[2], "body", 52, 5, rowW - 56)
+        local note = U.Text(row, "", "supporting", 52, 22, rowW - 56)
+        local add = U.Button(row, "+", rowW - 28, 4, 26, function()
+            Select(id)
+            Save(function(value) return L.Move(value, id, nil, value.items[#value.items] and value.items[#value.items].row or 1) end)
+        end, "secondary", 24)
         row:SetScript("OnClick", function() Select(id) end)
         bindDrag(row,id)
-        rows[id] = {skin=skin, marker=marker, label=label}
-        y = y + 35
+        rows[id] = {frame=row, skin=skin, label=label, note=note, add=add}
     end
-    body:SetHeight(y)
+    local function PaintLibrary(current)
+        local y = 0
+        local function Place(id, part)
+            local row = rows[id]
+            row.frame:Show()
+            row.skin:SetSelected(id == selected)
+            row.label:SetWidth(part and rowW - 56 or rowW - 84)
+            row.label:SetAlpha(part and part.visible or not part and .75 or .55)
+            row.note:SetShown(part ~= nil)
+            row.add:SetShown(part == nil)
+            local labelH = math.max(16, row.label:GetStringHeight() or 16)
+            local height = labelH + 14
+            if part then
+                row.note:SetText("Row " .. part.row .. (part.visible and "" or " · Hidden"))
+                U.Place(row.note, row.frame, 52, labelH + 7, rowW - 56)
+                height = height + 16
+            end
+            height = math.max(32, height)
+            U.Place(row.frame, body, 0, y, rowW, height)
+            y = y + height + 2
+        end
+        U.Place(activeHeader, body, 6, 0, rowW - 8)
+        y = math.max(16, activeHeader:GetStringHeight() or 16) + 8
+        for _, part in ipairs(current.items) do Place(part.id, part) end
+        local shownGroup = {}
+        for _, spec in ipairs(L.COMPONENTS) do
+            if not L.Index(current, spec[1]) then
+                local header = groupHeaders[spec[3]]
+                if not shownGroup[header] then
+                    shownGroup[header] = true
+                    header:Show()
+                    U.Place(header, body, 6, y + 8, rowW - 8)
+                    y = y + math.max(16, header:GetStringHeight() or 16) + 14
+                end
+                Place(spec[1])
+            end
+        end
+        for _, header in pairs(groupHeaders) do if not shownGroup[header] then header:Hide() end end
+        body:SetHeight(y)
+    end
     local count = U.Text(collection, "", "supporting", 12, 495, left - 24)
     local center = U.Panel(w, mx, 105, middle, 525)
     U.Section(center, "Live tracker preview", 12, 11, middle - 24)
-    local zoomLabel = U.Text(center, "", "supporting", 12, 44, middle-210)
+    local zoomLabel = U.Text(center, "", "supporting", 12, 44, math.max(56, middle-310))
     local function SetZoom(value) zoom = value; pan=nil; refresh() end
     local fitButton = U.Button(center, "Fit", middle-292, 37, 51, function() SetZoom(1) end, "secondary", 27)
     local actualButton = U.Button(center, "Actual", middle-236, 37, 80, function() SetZoom(0) end, "secondary", 27)
@@ -525,12 +695,20 @@ S.Register("adventureTracker", function(w)
             if destination.button:IsMouseOver() then return destination end
         end
         if not viewport:IsMouseOver() then return end
-        local x=GetCursorPosition()
+        local x,y=GetCursorPosition()
+        local best,bestAfter,distance
         for other,hit in pairs(hits) do
-            if other~=id and hit:IsVisible() and hit:IsMouseOver() then
-                return PreviewDestination(id,other,x/hit:GetEffectiveScale()>hit:GetLeft()+hit:GetWidth()/2)
+            if other~=id and hit:IsVisible() and hit:GetLeft() and hit:GetBottom() then
+                local scale=hit:GetEffectiveScale()
+                local dx=x/scale-(hit:GetLeft()+hit:GetWidth()/2)
+                if hit:IsMouseOver() then return PreviewDestination(id,other,dx>0) end
+                -- Between or beside elements: snap to the nearest one, preferring the same row.
+                local dy=y and y/scale-(hit:GetBottom()+hit:GetHeight()/2) or 0
+                local d=dx*dx+dy*dy*16
+                if not distance or d<distance then best,bestAfter,distance=other,dx>0,d end
             end
         end
+        if best then return PreviewDestination(id,best,bestAfter) end
     end
     showDestination=function(destination)
         if shownDestination==destination and destination~=nil then return end
@@ -561,6 +739,31 @@ S.Register("adventureTracker", function(w)
             previewHint:SetText(action)
         else previewHint:SetText("Drag an element onto the preview, a row or an alignment.") end
     end
+    -- Wheel zooms; dragging the empty canvas pans. The update handler exists only while held.
+    local function StopCanvasDrag() viewport:SetScript("OnUpdate", nil) end
+    viewport:EnableMouse(true); viewport:EnableMouseWheel(true); viewport:RegisterForDrag("LeftButton")
+    viewport:SetScript("OnMouseWheel", function(_, delta)
+        if source then return end
+        zoom = math.max(1, math.min(2.5, (zoom == 0 and 1 or zoom) + delta * .25))
+        if zoom == 1 then pan = nil end
+        refresh()
+    end)
+    viewport:SetScript("OnDragStart", function()
+        if zoom == 1 or source then return end
+        local x0, y0 = GetCursorPosition()
+        local px, py, roomX, roomY = getPan()
+        local scale = viewport:GetEffectiveScale()
+        pan = pan or { px, py }
+        viewport:SetScript("OnUpdate", function()
+            if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then StopCanvasDrag(); return end
+            local x, y = GetCursorPosition()
+            if roomX > 0 then pan[1] = math.max(-1, math.min(1, px + (x - x0) / scale / roomX)) end
+            if roomY > 0 then pan[2] = math.max(-1, math.min(1, py + (y - y0) / scale / roomY)) end
+            paint(L.Get(target), stage, target, selected, zoom, pan)
+        end)
+    end)
+    viewport:SetScript("OnDragStop", StopCanvasDrag)
+    viewport:SetScript("OnHide", StopCanvasDrag)
     local panButtons={}
     local function Pan(dx,dy)
         if zoom==1 then return end
@@ -572,8 +775,8 @@ S.Register("adventureTracker", function(w)
     for i,command in ipairs({{"<",.5,0},{">",-.5,0},{"^",0,-.5},{"v",0,.5}}) do
         panButtons[i]=U.Button(center,command[1],middle-150+(i-1)*34,490,30,function() Pan(command[2],command[3]) end,"secondary",25)
     end
-    U.Text(center,"Pan when zoomed", "supporting",12,495,middle-175)
-    local presets=U.Panel(w,0,105,width,274)
+    U.Text(center,"Wheel zooms · drag to pan", "supporting",12,495,middle-175)
+    local presets=U.Panel(w,0,105,width,457)
     U.Section(presets,"Layout presets",12,12,width-200)
     local undo=U.Button(w,"Undo",width-158,0,70,function() cancelDrag();history.Undo(target);refresh() end,"secondary",30)
     local redo=U.Button(w,"Redo",width-82,0,70,function() cancelDrag();history.Redo(target);refresh() end,"secondary",30)
@@ -581,18 +784,18 @@ S.Register("adventureTracker", function(w)
         local copy = L.Normalize(L.Get(target == "floating" and "broker" or "floating"))
         copy.preset = "Custom"; history.Commit(target,copy); refresh()
     end)
-    local presetButtons, presetSamples, presetLabels, tileW = {}, {}, {}, (width - 44) / 3
+    local presetButtons, presetSamples, presetLabels, tileW = {}, {}, {}, math.floor((width - 34) / 2)
     for i,preset in ipairs(L.PRESETS) do
         local name=preset
-        local card=U.Card(presets,12+((i-1)%3)*(tileW+10),47+math.floor((i-1)/3)*110,tileW,102,function()
+        local card=U.Card(presets,12+((i-1)%2)*(tileW+10),47+math.floor((i-1)/2)*134,tileW,126,function()
             local result=name=="Custom" and (layout.preset=="Custom" and layout or L.Custom(target)) or L.Preset(name)
             if result then history.Commit(target,result); pan=nil; refresh() end
         end)
         presetButtons[name]=card
         local art=CreateFrame("Frame",nil,card)
-        U.Place(art,card,8,8,tileW-16,67)
-        presetSamples[name]=Sample(w,art,tileW-16,67,nil,true)
-        local label=U.Text(card,name,"controlLabel",8,79,tileW-16)
+        U.Place(art,card,8,8,tileW-16,90)
+        presetSamples[name]=Sample(w,art,tileW-16,90,nil,true)
+        local label=U.Text(card,name,"controlLabel",8,103,tileW-16)
         label:SetJustifyH("CENTER"); presetLabels[name]=label
     end
     local inspector = U.Panel(w, rx, 105, right, 525)
@@ -631,8 +834,22 @@ S.Register("adventureTracker", function(w)
             return false
         end)
     end
-    U.Button(interior, "Move earlier", 0, 275, half, function() Shift(-1) end)
-    U.Button(interior, "Move later", half+8, 275, half, function() Shift(1) end)
+    local earlier = U.Button(interior, "Move earlier", 0, 275, half, function() Shift(-1) end)
+    local later = U.Button(interior, "Move later", half+8, 275, half, function() Shift(1) end)
+    local function PaintOrder(current)
+        local index, item = L.Index(current, selected)
+        local position, total, mine = 0, 0, 0
+        for i, other in ipairs(current.items) do
+            if item and (current.single or other.row == item.row) then
+                total = total + 1
+                if i <= index then position = position + 1; mine = total end
+            end
+        end
+        earlier:SetEnabled(item ~= nil and mine > 1)
+        later:SetEnabled(item ~= nil and mine < total)
+        return item and ((current.single and "" or "Row " .. item.row .. " · ") .. position .. " of " .. total
+            .. (item.visible and " · Visible" or " · Hidden"))
+    end
     local membership = U.Button(inspector, "", 12, 479, inner, function()
         Save(function(value)
             local index = L.Index(value, selected)
@@ -681,22 +898,17 @@ S.Register("adventureTracker", function(w)
         undo:SetEnabled(#stack.undo>0);redo:SetEnabled(#stack.redo>0)
         if source and (heldSurface~=target or not SameSnapshot(dragStart,stack.current)) then cancelDrag() end
         local _, item = L.Index(layout, selected)
-        for id, row in pairs(rows) do
-            local index, element = L.Index(layout,id)
-            row.skin:SetSelected(id == selected)
-            row.marker:SetText(index and (element.visible and tostring(index) or "—") or "+")
-            row.label:SetAlpha(element and (element.visible and 1 or .65) or .65)
-        end
+        PaintLibrary(layout)
         count:SetText(#layout.items .. " elements in layout")
         for name, button in pairs(presetButtons) do
             button:SetSelected(name == layout.preset)
             local candidate = name == "Custom" and (layout.preset=="Custom" and layout or L.Custom(target)) or L.Preset(name)
-            presetSamples[name](candidate or {items={},spacing=8,align="Left"}, "During run", target)
+            presetSamples[name](candidate or {items={},spacing=8,align="Left"}, stage, target)
             presetLabels[name]:SetText(name == "Custom" and not candidate and "No saved custom" or name)
             button:SetEnabled(candidate ~= nil)
         end
         title:SetText(L.BY_ID[selected][2])
-        state:SetText(item and ("Row " .. item.row .. (item.visible and " · Visible" or " · Hidden")) or "Available element")
+        state:SetText(PaintOrder(layout) or "Not in this layout yet")
         interior:SetShown(item ~= nil); absent:SetShown(item == nil)
         local textual = selected ~= "name" and selected ~= "emblem" and selected ~= "map" and selected ~= "bar" and selected ~= "portraits"
         displayControls.label:SetShown(textual)
@@ -718,7 +930,7 @@ S.Register("adventureTracker", function(w)
             brokerText:SetText(A.Broker.TrackerText(layout,L.Preview(stage),hostKind=="Inline icons" and Store.Get("trackerBrokerRich")))
         else paint(layout,stage,target,selected,zoom,pan) end
         for _,button in ipairs(panButtons) do button:SetEnabled(zoom~=1 and not textMode) end
-        zoomLabel:SetWidth(middle-310)
+        zoomLabel:SetWidth(math.max(56, middle-310))
         zoomLabel:SetText(zoom==0 and "Actual scale" or (zoom==1 and "Fit to canvas" or ("%d%% of fit"):format(zoom*100)))
         actualButton:SetSelected(zoom==0)
         fitButton:SetSelected(zoom==1)

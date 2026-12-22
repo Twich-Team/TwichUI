@@ -124,15 +124,43 @@ S.Register("workshop",function(w)
     })
 end)
 
+-- One destination, so no tab strip: the two switches side by side, then how prices and totals work.
 S.Register("auction",function(w)
-    Workspace(w,{
-        tabs={
-            {key="assist",label="Overview",ids=StatusIds("auction","Pricing and totals explained"),groups={
-                {title="Sell from your bags",description="Select an item at an auctioneer, check its price and post it yourself. A listing below known vendor value requires confirmation.",rows={"auctionPosting"}},
-                {title="Collected mail gold",description="See a private chat total for money received when you close the mailbox. Fees and deposits aren't deducted, and the total is reset for each visit.",rows={"mailGoldSummary"}},
-            },build=StatusCards("auction","Pricing and totals explained")},
-        },
-    })
+    local C=R.DesignComponents
+    w.hasWorkspace=true
+    local width,gap=w.width,14
+    local columns=width>=760 and 2 or 1
+    local column=columns==2 and math.floor((width-gap)/2) or width
+    local panels={}
+    local function Panel(i,title,description,rowId)
+        local panel=U.Panel(w,(i-1)%columns*(column+gap),columns==2 and 0 or (i-1)*150,column,136)
+        U.Section(panel,title,15,10,column-30)
+        U.Place(C.Divider(w.ctx,panel),panel,15,36,column-30,1)
+        local text=U.Text(panel,description,"supporting",15,45,column-30)
+        local field=U.Field(panel,rowId,15,92,column-30)
+        panels[#panels+1]={panel=panel,text=text,field=field}
+        local row=K.rowsById[rowId]
+        if row and row.section then w.focus[row.section.id]=panel end
+    end
+    Panel(1,"Sell from your bags","Select an item at an auctioneer, check its price and post it yourself. A listing below known vendor value requires confirmation.","auctionPosting")
+    Panel(2,"Collected mail gold","See a private chat total for money received when you close the mailbox. Fees and deposits aren't deducted, and the total is reset for each visit.","mailGoldSummary")
+    local info=CreateFrame("Frame",nil,w)
+    info:SetSize(width,1)
+    info:SetHeight(StatusCards("auction","Pricing and totals explained")(info,width,w))
+    U.OnRefresh(w,function()
+        local height=0
+        for _,entry in ipairs(panels) do
+            local y=45+math.max(18,entry.text:GetStringHeight() or 18)+10
+            if entry.field then U.Place(entry.field,entry.panel,15,y,column-30) end
+            height=math.max(height,y+46)
+        end
+        for i,entry in ipairs(panels) do
+            U.Place(entry.panel,w,(i-1)%columns*(column+gap),columns==2 and 0 or (i-1)*(height+gap),column,height)
+        end
+        local top=(columns==2 and 1 or #panels)*(height+gap)
+        U.Place(info,w,0,top)
+        w:SetHeight(top+info:GetHeight()+6)
+    end)
 end)
 
 local function RestockList(parent,width,w)
@@ -156,34 +184,91 @@ local function CloseRestockPreview()
     if prompt and prompt.IsPreview() then prompt.Hide() end
 end
 
+local PREVIEW_WIDTH=476   -- the question window, with room for a thick border
+
+-- The real question window drawn in the page with made-up items. It follows the appearance settings as they change;
+-- its buttons only say what they would have done.
+local function ConfirmationPreview(parent,width,w,fieldsWidth)
+    local beside=fieldsWidth<width
+    local holder=CreateFrame("Frame",nil,parent)
+    local space=beside and width-fieldsWidth-20 or width
+    local scale=math.min(1,space/PREVIEW_WIDTH)
+    U.Section(holder,"Live preview",0,0,space)
+    local note=U.Text(holder,"Sample items. These buttons never buy anything.","supporting",0,28,space)
+    local prompt=R.RestockPrompt
+    local preview=prompt and prompt.Embed and prompt.Embed(holder,function(what)
+        note:SetText(what=="purchase" and "Preview only: Purchase would buy the listed items. Nothing was bought."
+            or "Preview only: a real question would close without buying.")
+    end)
+    if not preview then note:SetText("The confirmation window can't be drawn right now.") end
+    local window=U.Button(holder,"Show beside settings",0,0,190,function()
+        if R.RestockPrompt then R.RestockPrompt.TogglePreview() end
+    end)
+    local function Arrange()
+        local height=62
+        if preview then
+            preview:SetScale(scale);preview:ClearAllPoints()
+            preview:SetPoint("TOPLEFT",holder,"TOPLEFT",0,-62/scale)
+            height=62+preview:GetHeight()*scale+10
+        end
+        U.Place(window,holder,0,height,190,32)
+        height=height+40
+        holder:SetSize(space,height)
+        if beside then
+            local body=parent:GetParent()
+            U.Place(holder,body,fieldsWidth+20,0,space,height)
+            local top,at=body:GetTop(),parent:GetTop()
+            local used=top and at and top-at or 0
+            parent:SetHeight(math.max(1,height-used))
+        else
+            U.Place(holder,parent,0,0,space,height)
+            parent:SetHeight(height)
+        end
+    end
+    -- the page's own position is known only after the settings above it have been laid out
+    local function Queue() if parent:IsVisible() then C_Timer.After(0,function() if parent:IsVisible() then Arrange() end end) end end
+    parent:HookScript("OnShow",function()
+        if preview then preview:Redraw() end
+        note:SetText("Sample items. These buttons never buy anything.")
+        Queue()
+    end)
+    parent:HookScript("OnHide",CloseRestockPreview)
+    U.OnRefresh(parent,Queue)
+    w.review.restockPreviewButton=function(what)
+        w:SelectCombatTab("appearance")
+        if not preview then return false end
+        note:SetText(what=="cancel" and "Preview only: a real question would close without buying."
+            or "Preview only: Purchase would buy the listed items. Nothing was bought.")
+        return true
+    end
+    Arrange()
+    return parent:GetHeight()
+end
+
 local function Restock(w)
+    local fieldWidth=w.width-24
+    local fieldsWidth=fieldWidth>=900 and math.max(520,math.min(840,fieldWidth-PREVIEW_WIDTH-20)) or fieldWidth
     Workspace(w,{
         pages={"restock","restockItems"},defaultTab=w.page=="restockItems" and "items" or "behavior",
+        maxFieldWidth=math.min(840,fieldsWidth),
         tabs={
             {key="behavior",label="Purchases",build=AutoBuyingNotice,buildFirst=true,groups={
                 Group("Merchant restocking","Vendor restocking","Keep supplies at their target quantities in carried bags. Purchase priority determines spending when gold is limited."),
                 Group("Supply list","Restock items"),
             }},
             {key="items",label="Supply list",build=RestockList},
-            {key="appearance",label="Purchase review",groups={Group("Purchase question appearance","Question window appearance","Use the live sample button to inspect the confirmation window with made-up items.")},build=function(parent)
-                parent:HookScript("OnHide",CloseRestockPreview)
-                return 1
-            end},
+            {key="appearance",label="Confirmation Appearance",groups={Group("Confirmation window","Question window appearance","The window that asks before restocking. Changes show in the preview as you make them.")},
+                build=function(parent,width) return ConfirmationPreview(parent,width,w,math.min(width,fieldsWidth)) end},
         },
     })
     w.combatTabByRoute={restock="behavior",restockItems="items"}
-    local browse,drag,add,sample=w.review.openPicker,w.review.drag,w.review.restockAdd,w.review.collectionSample
+    local browse,drag,add,sample,query=w.review.openPicker,w.review.drag,w.review.restockAdd,w.review.collectionSample,w.review.restockQuery
     w.review.openPicker=function(...) w:SelectCombatTab("items");return browse(...) end
     w.review.drag=function(...) w:SelectCombatTab("items");return drag(...) end
     w.review.restockAdd=function(...) w:SelectCombatTab("items");return add(...) end
     w.review.restockSample=function() w:SelectCombatTab("items");return sample() end
-    w.review.restockPreview=function()
-        w:SelectCombatTab("appearance")
-        local prompt=R.RestockPrompt
-        if not prompt then return false end
-        if not prompt.IsPreview() then prompt.TogglePreview() end
-        return prompt.IsPreview()
-    end
+    w.review.restockQuery=function(text) w:SelectCombatTab("items");return query(text) end
+    w.review.restockPreview=function() return w:SelectCombatTab("appearance") end
     w:HookScript("OnHide",CloseRestockPreview)
 end
 S.Register("restock",Restock)

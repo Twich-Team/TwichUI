@@ -38,6 +38,7 @@ Constructors receive `(context,parent,...)`. Sizes use logical units. Consumers 
 | Loading, Progress, Socket | Approved artwork and motion. Hidden loading groups stop. |
 | ReorderList, DropSlot | Reusable bounded row and drag state, explicit commits. |
 | MediaSelector | Existing font/sound/texture/artwork registries, pooled previews, filter and lifecycle. |
+| EntitySelector | `C.EntitySelector(parent,{kinds,width,prompt,value,onSelect,onClear,suggestions,validate,ctx})` (`design/EntitySelector.lua`). Item/spell card with overlay search over suggestions, bags, spellbook and session-resolved entities, plus ID, link or drag; no catalog scan, never uses or saves anything. Open, Close, SetValue, GetValue, Refresh, SetQuery. |
 | ColorPicker | Width and options value/default/alpha/preview/commit/previewAnchor. Open/GetValue/SetValue. Apply commits; Cancel and owner hide restore preview. Modeless, session-local position and exact RGBA. |
 
 ## Existing-frame adapter

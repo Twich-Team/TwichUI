@@ -174,3 +174,16 @@ Direct checks for this checkpoint: 65 available route declarations loaded with a
 | `npcs`, `npcsList`, `npcsKnowledge`, `guildLocations`, `restedxp` | Existing current Adventure customization, related collection and operational tools retained. | Specialized record workflows and optional integrations remain to be reviewed. |
 
 The `adventuresettings` native capture selection covers the changed workspaces, open controls, fixture drag, exact-setting search and compact simulation. Its screenshots, actual pointer interaction and physical-resolution verification remain pending. Existing V2.4 baseline and profile protections are retained.
+
+## Latest batch: legacy dependency changes (candidate `2f4c76aa87a6`, not natively verified)
+
+| Routes | Legacy dependency now |
+| --- | --- |
+| `food` | "Advanced settings" link to the previous window removed. |
+| `npcsKnowledge` | "Manage records and sharing" link to the previous window removed. |
+| `qol`, `gear`, `notifications`/`notificationsLook`, `cozyBag`, `camping`/`campingRest`, `chatClean` family, `hazard`/`hazardRules`, `markers` family, `statWeights` | Generic collection workspaces replaced by dedicated ones (`center/Quality*.lua`). |
+| `markersTarget`, `markersWorld` | Key capture stays the existing popup (legacy-styled), now anchored to the Settings Center. |
+| `magicInventory` | Live guild arrangement still opens the previous page. |
+| `npcs`, `npcsList`, `guildLocations` | Unchanged; not refined. |
+
+Capture selection: `qolsettings`.

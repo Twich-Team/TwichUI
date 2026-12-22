@@ -166,24 +166,32 @@ local function Settle(accepted)
     end
 end
 
-local function Build()
-    built = true
+-- With `host` it builds the settings page's embedded preview instead of the window: unnamed, not movable, not an
+-- Esc window, and its buttons only report to `answered` (they never reach the question's callbacks).
+local function Build(host, answered)
     local L = R.Look
     local pal = L.pal
-    f = CreateFrame("Frame", NAME, UIParent, "BackdropTemplate")
+    f = CreateFrame("Frame", not host and NAME or nil, host or UIParent, "BackdropTemplate")
+    local this = f
     f:SetSize(W, MIN_H)   -- the look's grain is laid out for this height: the window is never shorter
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 150)
-    f:SetFrameStrata("DIALOG")
-    f:SetToplevel(true)
-    f:SetClampedToScreen(true)
-    f:SetMovable(true)
     f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    f:HookScript("OnShow", R.FitToScreen)
-    f:Hide()
-    tinsert(UISpecialFrames, NAME)   -- Esc closes it (as a Cancel)
+    if not host then
+        built = true
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 150)
+        f:SetFrameStrata("DIALOG")
+        f:SetToplevel(true)
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        f:HookScript("OnShow", R.FitToScreen)
+        f:Hide()
+        tinsert(UISpecialFrames, NAME)   -- Esc closes it (as a Cancel)
+    end
+    local function Answer(what)
+        if host then answered(what) elseif what == "close" then this:Hide() else Settle(what == "purchase") end
+    end
     L.Shell(f, HEADER)
     local header = C.QuietTile(f, "header", "BACKGROUND", 2)
     header:ClearAllPoints()
@@ -194,7 +202,7 @@ local function Build()
     f.edgeInk = L.Shade(f, ink, ink, ink, ink, 0)
     f.title = Text(f, "title")
     f.title:SetText("Restock from this merchant?")
-    f.close = F.Close(f, function() f:Hide() end)
+    f.close = F.Close(f, function() Answer("close") end)
 
     f.lead = Text(f, "small")
     f.lead:SetWidth(W - PAD * 2)
@@ -223,16 +231,18 @@ local function Build()
     f.promise = Text(f, "meta")
     f.promise:SetWidth(W - PAD * 2 - 260)
     f.promise:SetText("Nothing is bought unless you press Purchase.")
-    f.purchase = F.Button(f, "Purchase", 124, "primary", function() Settle(true) end)
-    f.cancel = F.Button(f, "Cancel", 100, "secondary", function() Settle(false) end)
+    f.purchase = F.Button(f, "Purchase", 124, "primary", function() Answer("purchase") end)
+    f.cancel = F.Button(f, "Cancel", 100, "secondary", function() Answer("cancel") end)
     C.DressFrameLook(f.close)
     C.DressFrameLook(f.purchase)
     C.DressFrameLook(f.cancel)
 
     -- Esc, the close box and anything else that hides it without Purchase is a Cancel
-    f:SetScript("OnHide", function()
-        if cur then Settle(false) end
-    end)
+    if not host then
+        f:SetScript("OnHide", function()
+            if cur then Settle(false) end
+        end)
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -434,6 +444,51 @@ local function SamplePlan()
         notes = { { id = 4000, link = "[Moonwell Water]", why = "sold-out" } },
         total = 57000, money = 523400, limit = 100000,
     }
+end
+
+---------------------------------------------------------------------------
+-- The same window drawn inside the settings page. It has its own frame and rows, shows the sample plan, follows the
+-- look as it changes, and is isolated from the live question: no `cur`, no callbacks, nothing to buy.
+---------------------------------------------------------------------------
+local embeds = {}
+
+local function InEmbed(view, fn)
+    local liveF, liveRows, liveReach, liveOx = f, rows, reach, ox
+    f, rows, reach, ox = view.frame, view.rows, view.reach, view.ox
+    local ok, err = pcall(fn)
+    view.frame, view.reach, view.ox = f, reach, ox
+    f, rows, reach, ox = liveF, liveRows, liveReach, liveOx
+    if not ok then R.Fault("restock question preview", err) end
+    return ok
+end
+
+local function DrawEmbed(view)
+    return InEmbed(view, function()
+        Restyle()
+        Layout(SamplePlan(), "This is a sample. Nothing here is real, and Purchase buys nothing.")
+    end)
+end
+
+-- Returns the preview frame (not yet anchored), or nil when it can't be drawn. `answered(what)` hears its buttons.
+function P.Embed(host, answered)
+    if not (R.Restock and C and R.Look and R.ChronicleStyle and R.Look.Shell) then return nil end
+    local view = { rows = {}, reach = RIM, ox = 0 }
+    if not InEmbed(view, function() Build(host, answered or function() end) end) or not DrawEmbed(view) then
+        if view.frame then view.frame:Hide() end
+        return nil
+    end
+    view.frame.Redraw = function() DrawEmbed(view) end
+    view.frame:HookScript("OnShow", view.frame.Redraw)
+    embeds[#embeds + 1] = view
+    return view.frame
+end
+
+if P.Style then
+    P.Style.Subscribe(function()
+        for _, view in ipairs(embeds) do
+            if view.frame:IsVisible() then DrawEmbed(view) end
+        end
+    end)
 end
 
 function P.IsPreview() return cur ~= nil and cur.preview == true and f ~= nil and f:IsShown() end

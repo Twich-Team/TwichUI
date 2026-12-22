@@ -7,7 +7,7 @@ local selection, cleanup, count, workshopReview, workshopLists
 local catalogOriginal, catalogOriginalDestination, reviewObstructed
 local cleanOriginal
 local function IsCleanReview(group)
-    return group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings"
+    return group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings"
 end
 local function IsSettingsCatalog(group)
     return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience" or IsCleanReview(group)
@@ -1040,8 +1040,8 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
         end
         t:Fact("combat.available",table.concat(available,","));t:Fact("combat.unavailable",table.concat(unavailable,","))
     end
-    if selection=="economysettings" or selection=="adventuresettings" then
-        for _,key in ipairs({"healerWatch","buffBack","classBars","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares","magicInventory","junkMarking","lootRolls","lootRules","workshop","auction","restock","restockItems","adventure","adventureTracker","adventureTrackerLook","chronicle","chronicleLook","navigation","navigationLook","pins","pings","pinsLook","fishing","npcs","npcsList","guildLocations","restedxp"}) do
+    if selection=="economysettings" or selection=="adventuresettings" or selection=="qolsettings" then
+        for _,key in ipairs({"healerWatch","buffBack","classBars","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares","magicInventory","junkMarking","lootRolls","lootRules","workshop","auction","restock","restockItems","adventure","adventureTracker","adventureTrackerLook","chronicle","chronicleLook","navigation","navigationLook","pins","pings","pinsLook","fishing","npcs","npcsList","guildLocations","restedxp","npcsKnowledge","markersTarget","markersBar","chatCleanRules","chatCleanChannels","chatCleanLive","camping","campingRest","qol","notifications","notificationsLook","hazard","hazardRules","food","cozyBag","gear","statWeights"}) do
             t:Fact("workspace.available."..key,R.SettingsKit.pages[key]~=nil)
         end
     end
@@ -1060,7 +1060,7 @@ function M.SettingsCleanPlan(focused)
         plan[#plan+1]={category="settings-"..category,id=id,page=page,open=function()
             local ui=R.SettingsCenter
             local reminderRevision,reminderCount,profileGeneration
-            if category=="combat" or category=="economy" or category=="adventure" then profileGeneration=R.Profiles.Generation() end
+            if category=="combat" or category=="economy" or category=="adventure" or category=="quality" then profileGeneration=R.Profiles.Generation() end
             if category=="foresight" then reminderRevision=R.Reminders.Rev();reminderCount=R.Reminders.Count();profileGeneration=R.Profiles.Generation() end
             cleanup=function() ui.Close() end
             if not ui.Open(exact and "overview" or page) then return nil,nil,"new Settings Center route unavailable" end
@@ -1101,7 +1101,7 @@ function M.SettingsCleanPlan(focused)
                     if category=="foresight" then
                         t:Check(reminderRevision==R.Reminders.Rev() and reminderCount==R.Reminders.Count() and profileGeneration==R.Profiles.Generation(),"review did not change saved reminders or profile generation")
                     end
-                    if category=="combat" or category=="economy" or category=="adventure" then
+                    if category=="combat" or category=="economy" or category=="adventure" or category=="quality" then
                         t:Check(profileGeneration==R.Profiles.Generation(),"workspace review preserved profile generation")
                         if d.combat then
                             for _,field in ipairs({"tab","focused","focusedVisible","mapped","tabs","unmapped"}) do t:Fact(key..".combat."..field,tostring(d.combat[field])) end
@@ -1235,6 +1235,60 @@ function M.SettingsCleanPlan(focused)
             Pose("combat","search-mana-bar","healerWatch",nil,"Mana bar texture",nil,"healerWatchBarTexture")
             Pose("economy","search-selling","auction",nil,"Show Sell from Bags",nil,"auctionPosting")
         end
+        return plan
+    end
+    -- Only the newest batch and corrected findings, not a repeat of the earlier selections.
+    if focused=="qolsettings" then
+        local function Editor(category,id,page,state,arg)
+            if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose(category,id,page,state,nil,nil,nil,arg) end
+        end
+        local function Economy(id,page,state,arg) Editor("economy",id,page,state,arg) end
+        local function Adventure(id,page,state,arg) Editor("adventure",id,page,state,arg) end
+        local function Quality(id,page,state,arg) Editor("quality",id,page,state,arg) end
+        Economy("restock-suggestions","restockItems","restockSample")
+        Economy("restock-search","restockItems","restockQuery","rune")
+        Economy("restock-search-empty","restockItems","restockQuery","999999999")
+        Economy("restock-confirmation","restock","restockPreview")
+        Economy("restock-confirmation-purchase","restock","restockPreviewButton","purchase")
+        Economy("auction-settings","auction")
+        Economy("junk-rules","junkMarking")
+        Economy("junk-conditions","junkMarking","ruleLibrary")
+        Economy("junk-drag","junkMarking","drag")
+        Economy("loot-rules","lootRules")
+        Economy("loot-conditions","lootRules","ruleLibrary")
+        Economy("loot-condition-edit","lootRules","selectedCondition")
+        Economy("transfer-rules","magicInventory","rules")
+        Economy("transfer-routing","magicInventory","destination")
+        Economy("transfer-test","magicInventory","test")
+        Adventure("tracker-editor","adventureTracker","selectPortraits")
+        Adventure("tracker-detail","adventureTracker","zoomDetail")
+        Adventure("tracker-drag","adventureTracker","dragComponent")
+        Adventure("tracker-presets","adventureTracker","trackerView","presets")
+        Adventure("adventure-overview","adventure","combatTab","overview")
+        Adventure("tank-assist","adventure","combatTab","tank")
+        Adventure("fishing-hud","fishing","combatTab","hud")
+        Adventure("npc-knowledge","npcsKnowledge","selectRecord")
+        Adventure("restedxp","restedxp")
+        Adventure("navigation-trail","navigationLook","combatTab","trail")
+        Adventure("chronicle-overview","chronicle")
+        Adventure("pins-overview","pins")
+        Quality("marker-cycle-drag","markersTarget","drag")
+        Quality("marker-bar","markersBar")
+        Quality("chat-rule-drag","chatCleanRules","drag")
+        Quality("chat-channels","chatCleanChannels")
+        Quality("chat-live","chatCleanLive")
+        Quality("camping","camping")
+        Quality("camping-rest","campingRest")
+        Quality("qol","qol")
+        Quality("notifications","notifications")
+        Quality("notifications-look","notificationsLook")
+        Quality("hazard","hazard")
+        Quality("hazard-rules","hazardRules")
+        Quality("food","food")
+        Quality("cozy-bag","cozyBag")
+        Quality("gear","gear")
+        Quality("stat-priority-drag","statWeights","drag")
+        Quality("compact-qol","qol","compact")
         return plan
     end
     if focused=="combatsettings" then
@@ -1393,7 +1447,7 @@ function M.Start(group)
         R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
     end
     if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and not IsSettingsReview(group) then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings].");return false
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings|qolsettings].");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false

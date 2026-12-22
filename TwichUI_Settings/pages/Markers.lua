@@ -534,8 +534,8 @@ function P.Capture(id)
     local now = MK.KeyText(id)
     f.now:SetText(now and ("Now: " .. now) or "No key yet.")
     f.remove:SetEnabled(now ~= nil)
-    local UI = R.SettingsUI
-    local win = UI and UI.Frame and UI.Frame()
+    local center, UI = R.SettingsCenter, R.SettingsUI
+    local win = center and center.IsShown() and center.Frame() or UI and UI.Frame and UI.Frame()
     f:ClearAllPoints()
     f:SetPoint("CENTER", win or UIParent, "CENTER", 0, 0)
     f:SetScale(win and (win:GetEffectiveScale() / UIParent:GetEffectiveScale()) or 1)

@@ -35,7 +35,11 @@ local function Item(id,bagInfo)
     if (not name or not icon) and not requestedItems[id] and C_Item and C_Item.RequestLoadItemDataByID then
         requestedItems[id]=true;C_Item.RequestLoadItemDataByID(id)
     end
-    return name or ("Item ID "..id), icon or R.Icons.Path("gearComparison",36)
+    if not name then
+        name=C_Item and C_Item.GetItemInfoInstant and Plain(C_Item.GetItemInfoInstant(id))==nil
+            and ("Unavailable item "..id) or "Loading item..."
+    end
+    return name, icon or R.Icons.Path("gearComparison",36)
 end
 
 local function Spell(id)
@@ -50,108 +54,35 @@ local function Choice(parent,w,x,y,width,options,value,change)
     return U.Place(C.Dropdown(w.ctx,parent,width,entries,value,change),parent,x,y)
 end
 
-local function CollectionOptions(extra)
-    local entries, seen = {}, {}
-    local function Add(id,desc,target,info)
-        if not id or seen[id] then return end
-        seen[id]=true
-        local name,icon=Item(id,info)
-        entries[#entries+1]={value=id,label=name..(desc and " · "..desc or ""),icon=icon,target=target,description=desc}
-    end
-    for _,item in ipairs(extra and extra() or {}) do Add(item.id,item.label,item.target) end
-    if C_Container and C_Container.GetContainerItemInfo then
-        for bag=0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
-            for slot=1,C_Container.GetContainerNumSlots(bag) or 0 do
-                local info=C_Container.GetContainerItemInfo(bag,slot)
-                if info then Add(Plain(info.itemID),"In bags",nil,info) end
-            end
-        end
-    end
-    table.sort(entries,function(a,b) return a.label<b.label end)
-    return entries
-end
-
--- The search menu browses known candidates. The secondary input also accepts
--- hyperlinks and uncached numeric references through the controller parser.
+-- The shared item and spell selector behind the {get,set,open} shape these editors use.
 local function Picker(parent,width,w,config)
-    local id, picked, menu, input
     local generation=Generation()
-    local preview=U.Panel(parent,0,39,width,52)
-    local icon=preview:CreateTexture(nil,"ARTWORK")
-    U.Place(icon,preview,9,8,36,36)
-    local title=U.Text(preview,"Choose "..config.noun,"body",55,7,width-66)
-    local detail=U.Text(preview,config.hint,"supporting",55,28,width-66)
-    title:SetMaxLines(1); detail:SetMaxLines(1)
-    local function Paint()
-        local name,texture
-        if id then name,texture=config.describe(id) end
-        title:SetText(name or ("Choose "..config.noun))
-        icon:SetTexture(texture or config.emptyIcon or QUESTION)
-        detail:SetText(id and ((picked and picked.description) or ("ID "..id)) or config.hint)
+    local kind=config.kind or "item"
+    local id
+    local function Changed(entity)
+        id=entity and entity.id or nil
+        if config.select then config.select(id) end
     end
-    local function Select(value,entry)
-        id,picked=value,entry
-        if not entry then menu:SetValue(nil) end
-        if value then input:SetText(tostring(value)) else input:SetText("") end
-        Paint()
-        if config.select then config.select(value,entry) end
+    local selector=U.Place(C.EntitySelector(parent,{
+        ctx=w.ctx,kinds={kind},width=width,prompt=config.prompt,suggestions=config.suggestions,
+        onSelect=Changed,onClear=function() Changed(nil) end,
+    }),parent,0,0,width)
+    local function Set(value)
+        id=value
+        selector:SetValue(value and {kind=kind,id=value} or nil)
+        if config.select then config.select(id) end
     end
-    local function Options()
-        return config.options()
-    end
-    menu=U.Place(C.Dropdown(w.ctx,parent,width,Options,nil,function(value,entry)
-        Select(value,entry)
-    end,{searchable=true,showIcon=true,maxRows=8,emptyLabel=config.prompt,placeholder=config.prompt}),parent,0,0)
-    input=U.Place(C.Input(w.ctx,parent,width-116,"",function(text,_,user)
-        if user then id=config.parse(text);picked=nil;menu:SetValue(nil);Paint();if config.select then config.select(id) end end
-    end),parent,0,99,width-116,30)
-    if config.referencePrompt then
-        local hint=U.Text(input,config.referencePrompt,"caption",10,6,width-138)
-        local function PaintHint() hint:SetShown(input:GetText()=="" and not input:HasFocus()) end
-        input:HookScript("OnTextChanged",PaintHint)
-        input:HookScript("OnEditFocusGained",PaintHint)
-        input:HookScript("OnEditFocusLost",PaintHint)
-        PaintHint()
-    end
-    U.Button(parent,config.referenceLabel or "Use reference",width-110,99,110,function()
-        Select(config.parse(input:GetText()))
-    end,"secondary",30)
-    input:SetScript("OnEnterPressed",function(self)
-        local value=config.parse(self:GetText())
-        if value then Select(value) end
-        self:ClearFocus()
-    end)
-    local function Drop()
-        if not config.cursor then return end
-        local value=config.cursor()
-        if value then Select(value);ClearCursor() end
-    end
-    preview:EnableMouse(true)
-    preview:SetScript("OnReceiveDrag",Drop)
-    preview:SetScript("OnMouseUp",Drop)
-    input:SetScript("OnReceiveDrag",Drop)
     U.OnRefresh(parent,function()
-        if generation~=Generation() then generation=Generation();Select(nil);menu:SetValue(nil) end
-        if menu:IsVisible() then menu:Refresh() end
-        Paint()
+        if generation~=Generation() then generation=Generation();Set(nil) end
+        if selector:IsVisible() then selector:Refresh() end
     end)
     local function OpenPicker()
-        if not menu:IsVisible() then return false end
-        S.Reveal(menu)
-        menu:OpenMenu()
-        return true
+        if not selector:IsVisible() then return false end
+        S.Reveal(selector)
+        return selector:Open()
     end
     if config.reviewRegistration~=false then w.review.openPicker=OpenPicker end
-    return {
-        get=function() return id or config.parse(input:GetText()),picked end,
-        set=function(value) Select(value);menu:SetValue(nil) end,
-        open=OpenPicker,
-    }
-end
-
-local function ItemCursor()
-    local kind,id=GetCursorInfo()
-    return kind=="item" and Plain(id) or nil
+    return {get=function() return id end,set=Set,open=OpenPicker,selector=selector}
 end
 
 local function Report(message,ok,why)
@@ -186,7 +117,8 @@ local function Ordered(parent,width,w,top,config)
         end
         local key=gen.."/"..first.."/"..tostring(sample).."/"..table.concat(parts,"|")
         if key~=signature then signature=key;entries=shown;list:SetEntries(shown) end
-        summary:SetText(sample and "Illustrative review" or (#all>0 and ("%d–%d of %d"):format(first,math.min(first+perPage-1,#all),#all) or config.empty))
+        if config.shown then config.shown(all,sample~=nil) end
+        summary:SetText(sample and "Sample data for review" or (#all>0 and ("%d–%d of %d"):format(first,math.min(first+perPage-1,#all),#all) or config.empty))
         if viewport then
             listParent:SetHeight(list:GetHeight());viewport:RequestLayout()
         else
@@ -310,7 +242,7 @@ local function Ordered(parent,width,w,top,config)
     return top+(viewport and config.scroll+26 or 34+perPage*38)
 end
 
-local function ItemPicker(parent,width,w,extra,parse,config)
+local function ItemPicker(parent,width,w,config)
     -- Item names can arrive after their icons and IDs. Refresh the visible
     -- editor when the client resolves those records.
     local function Start(self)
@@ -325,13 +257,6 @@ local function ItemPicker(parent,width,w,extra,parse,config)
         id=Plain(id)
         if id and requestedItems[id] and parent:IsVisible() then S.Refresh() end
     end)
-    config=config or {}
-    config.noun=config.noun or "an item"
-    config.prompt=config.prompt or "Search bag items and suggestions"
-    config.hint=config.hint or "Drop an item here, or paste a link below"
-    config.describe=Item
-    config.options=function() return CollectionOptions(extra) end
-    config.parse,config.cursor=parse,ItemCursor
     return Picker(parent,width,w,config)
 end
 
@@ -340,55 +265,123 @@ function E.restock(parent,width,w)
     local class=RS.PlayerClass()
     local mine=class
     local classes,seen={},{}
+    local function ClassName(value)
+        return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[value]) or (value:sub(1,1)..value:sub(2):lower())
+    end
     local function ClassOption(value)
         if not value or seen[value] then return end
         seen[value]=true
-        local name=(LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[value]) or (value:sub(1,1)..value:sub(2):lower())
-        classes[#classes+1]={value,name..(value==mine and " (your class)" or "")}
+        classes[#classes+1]={value,ClassName(value)..(value==mine and " (your class)" or "")}
     end
     ClassOption(mine)
     for _,value in ipairs(RS.SUGGESTION_CLASSES) do ClassOption(value) end
-    U.Section(parent,"Add supplies",0,0,width-310)
-    U.Text(parent,"Suggested reagents for", "supporting",width-310,7,142)
-    local picker
-    Choice(parent,w,width-168,0,168,classes,class,function(value)
-        class=value
-        if picker then picker.set(nil);S.Refresh() end
-    end)
-    local scan,focusItem
-    picker=ItemPicker(U.Place(CreateFrame("Frame",nil,parent),parent,0,38,width,132),width,w,function()
-        local choices={}
-        for _,s in ipairs(RS.Suggestions(class)) do
-            local label=s.listed and "On your list" or ("Suggested · keep "..s.target)
-            choices[#choices+1]={id=s.id,label=label.." · "..s.use,target=s.target}
-        end
-        return choices
-    end,RS.ParseItem,{prompt="Search carried items and class reagents",referencePrompt="Item ID or item link",emptyIcon=R.Icons.Path("vendorRestocking",36)})
-    local status=U.Text(parent,"", "supporting",0,181,width-175)
-    U.Button(parent,"Add to supply list",width-165,174,165,function()
-        if S.reviewPrivacy then return end
-        local id,option=picker.get()
-        local ok,why,result=RS.Add(id,option and option.target)
+    local picker,focusItem
+    local function SuggestedTarget(id)
+        for _,entry in ipairs(RS.Suggestions(class)) do if entry.id==id then return entry.target end end
+    end
+
+    U.Section(parent,"Add a supply",0,0,width)
+    local status
+    picker=ItemPicker(U.Place(CreateFrame("Frame",nil,parent),parent,0,30,width-176,54),width-176,w,{
+        prompt="Choose an item to keep stocked",
+        suggestions=function()
+            local entries={}
+            for _,entry in ipairs(RS.Suggestions(class)) do
+                entries[#entries+1]={kind="item",id=entry.id,note=(entry.listed and "On your list" or "Suggested, not added").." · "..entry.use}
+            end
+            return {{title="Class reagent suggestions",entries=entries}}
+        end,
+    })
+    local function Added(id,ok,why,result)
         Report(status,ok,why)
-        if ok then
-            status:SetText(result=="exists" and "Already on the list. Adjust its target below." or "Supply added. Adjust its target below.")
-            picker.set(nil);S.Refresh()
-            if focusItem then focusItem(id) end
-        end
+        if not ok then return end
+        status:SetText(result=="exists" and "Already on your list. Adjust its target below." or "Added. Adjust its target below.")
+        S.Refresh()
+        if focusItem then focusItem(id) end
+    end
+    U.Button(parent,"Add to supply list",width-164,41,164,function()
+        if S.reviewPrivacy then return end
+        local id=picker.get()
+        if not id then status:SetText("Choose an item first.");return end
+        local ok,why,result=RS.Add(id,SuggestedTarget(id))
+        if ok then picker.set(nil) end
+        Added(id,ok,why,result)
     end,"primary")
-    U.Section(parent,"Purchase priority",0,219,width)
-    local total=U.Text(parent,"","supporting",width-260,224,260);total:SetJustifyH("RIGHT")
-    U.OnRefresh(parent,function() total:SetText(("%d / %d supplies"):format(#RS.Rules(),RS.MAX_ITEMS)) end)
-    U.Text(parent,"When money or the visit limit is short, supplies higher on this list are purchased first.","supporting",0,249,width)
+    status=U.Text(parent,"","supporting",0,90,width)
+
+    -- Class reagents, always in view. Listing them adds and buys nothing.
+    local shelf=C.Frame(w.ctx,"Frame",parent)
+    local shelfTitle=U.Section(parent,"Class reagent suggestions",0,116,width-190)
+    Choice(parent,w,width-180,112,180,classes,class,function(value) class=value;S.Refresh() end)
+    local shelfNote=U.Text(parent,"","supporting",0,146,width)
+    local columns=math.max(1,math.min(3,math.floor((width+8)/330)))
+    local cardWidth=math.floor((width-(columns-1)*8)/columns)
+    local cards={}
+    local function Card(i)
+        if cards[i] then return cards[i] end
+        local card=U.Panel(shelf,((i-1)%columns)*(cardWidth+8),math.floor((i-1)/columns)*56,cardWidth,50)
+        card.icon=card:CreateTexture(nil,"ARTWORK");U.Place(card.icon,card,8,9,32,32)
+        card.name=U.Text(card,"","body",48,6,cardWidth-146);card.name:SetMaxLines(1)
+        card.use=U.Text(card,"","supporting",48,27,cardWidth-146);card.use:SetMaxLines(1)
+        card.action=U.Button(card,"Add",cardWidth-92,10,84,function()
+            local entry=card.entry
+            if not entry or S.reviewPrivacy then return end
+            if entry.listed then if focusItem then focusItem(entry.id) end;return end
+            Added(entry.id,RS.AddSuggestion(class,entry.id))
+        end,"secondary",30)
+        card:EnableMouse(true)
+        card:SetScript("OnEnter",function(self)
+            if not (GameTooltip and self.entry) then return end
+            GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+            if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.entry.id) end
+            GameTooltip:AddLine(("For %s. Suggested target: %d."):format(self.entry.use,self.entry.target),0.8,0.8,0.8,true)
+            GameTooltip:Show()
+        end)
+        card:SetScript("OnLeave",function(self) if GameTooltip and GameTooltip:GetOwner()==self then GameTooltip:Hide() end end)
+        cards[i]=card
+        return card
+    end
+
+    local listTop=C.Frame(w.ctx,"Frame",parent)
+    U.Section(listTop,"Your supply list",0,0,width-280)
+    local total=U.Text(listTop,"","supporting",width-280,5,280);total:SetJustifyH("RIGHT")
+    U.Text(listTop,"Higher supplies are purchased first when money or the visit limit is short. Carried counts come from your bags now.","supporting",0,30,width)
     local function ColumnTitle(text,x,span)
-        local label=U.Text(parent,text,"supporting",x,280,span);label:SetJustifyH("CENTER")
+        local label=U.Text(listTop,text,"supporting",x,66,span);label:SetJustifyH("CENTER")
     end
     ColumnTitle("Carried",width-506,80)
     ColumnTitle("Short",width-426,80)
     ColumnTitle("Target",width-322,58)
     ColumnTitle("Enabled",width-270,64)
-    local bottom=Ordered(parent,width,w,306,{
-        list=RS.Rules, move=RS.Move,empty="No supplies yet",scroll=252,
+    local body=C.Frame(w.ctx,"Frame",parent)
+    local scan,listHeight
+    local function Arrange()
+        local suggestions=class and RS.Suggestions(class) or {}
+        for i,entry in ipairs(suggestions) do
+            local card=Card(i)
+            local name,icon=Item(entry.id)
+            card.entry=entry;card.icon:SetTexture(icon);card.name:SetText(name)
+            card.use:SetText(entry.use.." · keep "..entry.target)
+            card.action:SetLabel(entry.listed and "On list" or "Add")
+            card:Show()
+        end
+        for i=#suggestions+1,#cards do cards[i].entry=nil;cards[i]:Hide() end
+        shelfTitle:SetText(class and (ClassName(class)..(class==mine and " reagents (your class)" or " reagents")) or "Class reagent suggestions")
+        shelfNote:SetText(#suggestions>0 and "Suggestions, not your bags or your list. Nothing is added or bought until you choose Add."
+            or "No vendor reagents to suggest for this class. Choose another class, or add any item above.")
+        local top=146+math.max(18,shelfNote:GetStringHeight() or 18)+8
+        local shelfHeight=math.max(1,math.ceil(#suggestions/columns)*56)
+        U.Place(shelf,parent,0,top,width,shelfHeight)
+        U.Place(listTop,parent,0,top+shelfHeight+12,width,86)
+        U.Place(body,parent,0,top+shelfHeight+98,width,listHeight or 300)
+        parent:SetHeight(top+shelfHeight+98+(listHeight or 300)+8)
+    end
+    listHeight=Ordered(body,width,w,0,{
+        list=RS.Rules, move=RS.Move,empty="No supplies yet. Choose an item or add a suggestion above.",scroll=252,
+        shown=function(all,sample)
+            total:SetText(sample and ("Sample data · %d supplies, not your list"):format(#all)
+                or ("%d of %d supplies"):format(#all,RS.MAX_ITEMS))
+        end,
         prepare=function(rules,sample)
             scan=nil
             if sample then
@@ -453,11 +446,24 @@ function E.restock(parent,width,w)
         onFocus=function(fn) focusItem=fn end,
         sample=function() return {{id=17031,target=20,enabled=true},{id=17032,target=10,enabled=true},{id=6948,target=1,enabled=false}} end,
     })
-    parent:HookScript("OnShow",function(self) self:RegisterEvent("BAG_UPDATE_DELAYED");S.Refresh() end)
-    parent:HookScript("OnHide",function(self) self:UnregisterEvent("BAG_UPDATE_DELAYED") end)
-    parent:SetScript("OnEvent",function(self) if self:IsVisible() then S.Refresh() end end)
+    local events={"BAG_UPDATE_DELAYED","GET_ITEM_INFO_RECEIVED","ITEM_DATA_LOAD_RESULT"}
+    local queued
+    local function Listen(self) for _,event in ipairs(events) do self:RegisterEvent(event) end end
+    parent:HookScript("OnShow",function(self) Listen(self);S.Refresh() end)
+    parent:HookScript("OnHide",function(self)
+        for _,event in ipairs(events) do self:UnregisterEvent(event) end
+        if queued then queued:Cancel();queued=nil end
+    end)
+    -- A burst of bag updates and late item records is one redraw.
+    parent:SetScript("OnEvent",function(self,event,id)
+        if queued or not self:IsVisible() or event~="BAG_UPDATE_DELAYED" and not requestedItems[Plain(id) or 0] then return end
+        queued=C_Timer.NewTimer(0.1,function() queued=nil;if self:IsVisible() then S.Refresh() end end)
+    end)
+    if parent:IsVisible() then Listen(parent) end
+    U.OnRefresh(parent,Arrange);Arrange()
     w.review.restockAdd=function(id) picker.set(RS.ParseItem(id));return true end
-    return bottom+8
+    w.review.restockQuery=function(text) return picker.selector:SetQuery(text) end
+    return parent:GetHeight()
 end
 
 local function Cards(parent,width,w,top,config)
@@ -521,7 +527,7 @@ function E.ammoWorkspace(parent,width,height,w,env)
     local gap=14
     local formWidth=math.min(410,math.floor(width*.41))
     local listWidth=width-formWidth-gap
-    local form=U.Panel(frame,0,60,formWidth,302)
+    local form=U.Panel(frame,0,60,formWidth,232)
     local inner=formWidth-24
     U.Text(form,"Register ammunition","heading",12,10,inner)
     U.Text(form,"Choose an item from your bags or enter its reference.","caption",12,38,inner)
@@ -537,18 +543,16 @@ function E.ammoWorkspace(parent,width,height,w,env)
         else classification:SetText("") end
         register:SetEnabled(id~=nil and CanWrite())
     end
-    picker=ItemPicker(U.Place(CreateFrame("Frame",nil,form),form,12,63,inner,132),inner,w,nil,A.ParseItem,{
-        prompt="Search bag items",hint="Drop an item here",
-        emptyIcon=R.Icons.Path("ammunition",36),referenceLabel="Use ID / link",referencePrompt="Item ID or link",
-        reviewRegistration=false,
+    picker=ItemPicker(U.Place(CreateFrame("Frame",nil,form),form,12,63,inner,54),inner,w,{
+        prompt="Choose ammunition",reviewRegistration=false,
         select=PaintRegistration,
     })
-    U.Text(form,"Ammunition type","caption",12,205,inner)
+    U.Text(form,"Ammunition type","caption",12,129,inner)
     local kinds={{"auto","Automatic"}}
     for _,item in ipairs(A.KINDS) do kinds[#kinds+1]=item end
-    local choice=Choice(form,w,12,225,inner-116,kinds,kind,function(value) kind=value;PaintRegistration() end)
+    local choice=Choice(form,w,12,149,inner-116,kinds,kind,function(value) kind=value;PaintRegistration() end)
     C.Tooltip(w.ctx,choice,{title="Ammunition type",text="Automatic uses the client's ammunition classification when available and defaults to arrows. A registered type takes precedence over the client's classification."})
-    register=U.Button(form,"Register",formWidth-120,225,108,function()
+    register=U.Button(form,"Register",formWidth-120,149,108,function()
         if not CanWrite() or generation~=Generation() then return end
         local id=picker.get()
         local ok,why,savedKind=A.Add(id,kind~="auto" and kind or nil)
@@ -559,13 +563,13 @@ function E.ammoWorkspace(parent,width,height,w,env)
         else frame.message:SetText(tostring(why or "Could not register this item.")) end
         frame:Refresh(); S.Refresh()
     end,"primary",32)
-    classification=U.Text(form,"","caption",12,266,inner)
+    classification=U.Text(form,"","caption",12,190,inner)
     classification:SetMaxLines(2)
 
     local infoTip
-    local info=U.Button(frame,"About registrations",0,376,160,function() infoTip:Open() end,"secondary",28)
+    local info=U.Button(frame,"About registrations",0,306,160,function() infoTip:Open() end,"secondary",28)
     infoTip=C.Tooltip(w.ctx,info,{title="How reminders use this list",text="Registrations tell Foresight how to recognize ammunition by item ID. They take precedence over the client's classification. Your bags and equipment are unaffected."})
-    frame.message=U.Text(frame,"","body",0,418,formWidth)
+    frame.message=U.Text(frame,"","body",0,348,formWidth)
     frame.message:SetMaxLines(3)
 
     local bottom=height-48
@@ -882,41 +886,15 @@ function E.stats(parent,width,w)
     return 710
 end
 
-local function SpellOptions()
-    local list,seen={},{}
-    local function Add(id)
-        if not id or seen[id] then return end
-        seen[id]=true
-        local name,icon=Spell(id)
-        list[#list+1]={value=id,label=name,icon=icon}
+-- Spells that already have alerts; the selector searches the spellbook itself.
+local function SpellSuggestions()
+    local entries,seen={},{}
+    local function Add(id,note)
+        if id and not seen[id] then seen[id]=true;entries[#entries+1]={kind="spell",id=id,note=note} end
     end
-    for _,rule in ipairs(R.Hazard.List()) do Add(rule.spell) end
-    for _,rule in ipairs(R.HazardRules and R.HazardRules.Builtin() or {}) do Add(rule.spell) end
-    local SB=C_SpellBook
-    if SB and SB.GetNumSpellBookSkillLines and SB.GetSpellBookSkillLineInfo and SB.GetSpellBookItemInfo then
-        local bank=Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
-        for line=1,Plain(SB.GetNumSpellBookSkillLines()) or 0 do
-            local info=SB.GetSpellBookSkillLineInfo(line)
-            local offset,count=info and Plain(info.itemIndexOffset),info and Plain(info.numSpellBookItems)
-            if offset and count then
-                for index=offset+1,offset+count do
-                    local entry=SB.GetSpellBookItemInfo(index,bank)
-                    if entry then Add(Plain(entry.spellID)) end
-                end
-            end
-        end
-    end
-    table.sort(list,function(a,b) return a.label<b.label end)
-    return list
-end
-
-local function SpellReference(text)
-    local id=tonumber(text:match("spell:(%d+)") or text:match("^%s*(%d+)%s*$"))
-    if id and id>=1 and id<=2147483647 then return id end
-    if text~="" and C_Spell and C_Spell.GetSpellInfo then
-        local info=C_Spell.GetSpellInfo(text)
-        return info and Plain(info.spellID)
-    end
+    for _,rule in ipairs(R.Hazard.List()) do Add(rule.spell,"On your alerts") end
+    for _,rule in ipairs(R.HazardRules and R.HazardRules.Builtin() or {}) do Add(rule.spell,"Built-in hazard") end
+    return {{title="Hazard spells",entries=entries}}
 end
 
 function E.hazard(parent,width,w)
@@ -945,28 +923,27 @@ function E.hazard(parent,width,w)
             if selected==rule.id then Load(H.Find(selected)) end
         end,
     })
-    local editor=U.Place(CreateFrame("Frame",nil,parent),parent,0,bottom+8,width,350)
+    local editor=U.Place(CreateFrame("Frame",nil,parent),parent,0,bottom+8,width,282)
     U.Section(editor,"Aura alert",0,0,width)
-    picker=Picker(U.Place(CreateFrame("Frame",nil,editor),editor,0,30,width,130),width,w,{
-        noun="a spell",prompt="Search known spells",hint="Choose a spell or enter a name, link or ID below",
-        describe=Spell,options=SpellOptions,parse=SpellReference,
+    picker=Picker(U.Place(CreateFrame("Frame",nil,editor),editor,0,30,width,54),width,w,{
+        kind="spell",prompt="Choose a spell",suggestions=SpellSuggestions,
     })
-    U.Text(editor,"Alert name","supporting",0,167,100)
-    name=U.Place(C.Input(w.ctx,editor,width-108,""),editor,108,160)
+    U.Text(editor,"Alert name","supporting",0,99,100)
+    name=U.Place(C.Input(w.ctx,editor,width-108,""),editor,108,92)
     trigger,category,throttle="applied","low",H.THROTTLE_DEFAULT
-    triggerChoice=Choice(editor,w,0,200,math.floor((width-8)/2),H.TRIGGERS,trigger,function(value) trigger=value end)
-    categoryChoice=Choice(editor,w,math.floor((width-8)/2)+8,200,math.floor((width-8)/2),H.CATEGORIES,category,function(value) category=value end)
+    triggerChoice=Choice(editor,w,0,132,math.floor((width-8)/2),H.TRIGGERS,trigger,function(value) trigger=value end)
+    categoryChoice=Choice(editor,w,math.floor((width-8)/2)+8,132,math.floor((width-8)/2),H.CATEGORIES,category,function(value) category=value end)
     local choices={}
     for value=H.THROTTLE[1],H.THROTTLE[2] do choices[#choices+1]={value,value.." sec cooldown"} end
-    throttleChoice=Choice(editor,w,0,240,width-164,choices,throttle,function(value) throttle=value end)
-    enabled=U.Place(C.Check(w.ctx,editor,"Enabled",true,nil,true),editor,width-154,242,150,28)
-    message=U.Text(editor,"Choose an aura and when its sound should play.","supporting",0,282,width);message:SetMaxLines(2)
+    throttleChoice=Choice(editor,w,0,172,width-164,choices,throttle,function(value) throttle=value end)
+    enabled=U.Place(C.Check(w.ctx,editor,"Enabled",true,nil,true),editor,width-154,174,150,28)
+    message=U.Text(editor,"Choose an aura and when its sound should play.","supporting",0,214,width);message:SetMaxLines(2)
     local function Failure(reason,twin)
         local errors={duplicate="An alert for this aura and trigger already exists.",spell="Choose a valid spell.",name="Enter an alert name.",full="The custom alert list is full."}
         message:SetText(errors[reason] or tostring(reason or "Could not save the alert."))
         if twin then message:SetText("Overlaps with "..twin.name..". Choose a different trigger.") end
     end
-    U.Button(editor,"Save alert",0,326,100,function()
+    U.Button(editor,"Save alert",0,258,100,function()
         if S.reviewPrivacy then return end
         local spell=picker.get()
         local label=name:GetText()
@@ -976,8 +953,8 @@ function E.hazard(parent,width,w)
         if selected then ok,id=H.Update(selected,fields);if ok then id=selected end else ok,id,twin=H.Add(fields) end
         if ok then select(id);Load(H.Find(id));message:SetText("Alert saved.");S.Refresh() else Failure(id,twin) end
     end,"primary")
-    U.Button(editor,"New",108,326,72,function() Load(nil);select(nil) end)
-    U.Button(editor,"Remove",188,326,80,function()
+    U.Button(editor,"New",108,258,72,function() Load(nil);select(nil) end)
+    U.Button(editor,"Remove",188,258,80,function()
         if selected and not S.reviewPrivacy then
             local id,gen=selected,Generation()
             R.Interact.Confirm("TWICHUI_CENTER_HAZARD_REMOVE","Remove this custom alert?",function()
@@ -985,13 +962,13 @@ function E.hazard(parent,width,w)
             end,{accept="Remove"})
         end
     end)
-    U.Button(editor,"Duplicate",276,326,86,function()
+    U.Button(editor,"Duplicate",276,258,86,function()
         if selected and not S.reviewPrivacy then
             local ok,id=H.DuplicateRule(selected)
             if ok then select(id);Load(H.Find(id));S.Refresh() else Failure(id) end
         end
     end)
-    U.Button(editor,"Test sound",370,326,100,function() if R.HazardAlerts then R.HazardAlerts.TestSound(category) end end)
+    U.Button(editor,"Test sound",370,258,100,function() if R.HazardAlerts then R.HazardAlerts.TestSound(category) end end)
     Load(nil)
-    return bottom+380
+    return bottom+312
 end

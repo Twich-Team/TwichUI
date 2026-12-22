@@ -1,8 +1,26 @@
 # V2.5 Settings Center development handoff
 
-**Current checkpoint:** `feat/settings-center`, implementation commit `ae81fb12` (candidate revision `27165cc29353`), followed by the documentation/reference handoff. The implementation is deployed to the owner's Forever client and changed Lua files matched the installed copies. Cloud development takes over from this checkpoint. V2.4 Quiet Forged and profile recovery are owner-approved; Foresight is the accepted workspace benchmark for subsequent work. The V2.5 migration remains in development. Combat is reviewed with targeted corrections, Inventory & Economy's previous evidence has been reviewed but not visually approved, and the latest Economy + Adventure build awaits its first native capture. No V2.5 release, merge, tag or promotion is authorized.
+## Current checkpoint: QoL/alerts and corrections batch (candidate revision `2f4c76aa87a6`)
 
-## Immediate continuation and next batch
+The `adventuresettings` native review of revision `27165cc29353` returned 57/57 captures and 58/58 passing cases. Passing cases are not visual approval. This batch on top of it, **all unverified natively**:
+
+- Shared item/spell selector `!!!TwichUI/design/EntitySelector.lua`.
+- Restock class suggestions, selector search and an embedded Confirmation Appearance preview.
+- Junk and loot rule editor redesign; Magic Inventory quality/category chips.
+- Adventure refinements.
+- Purpose-built Quality of Life and alerts workspaces (`center/Quality*.lua`).
+
+**Capture:** `/reload`, close Settings, outside combat run `/tuilab migration capture qolsettings` (44 poses when all providers are available), wait for "Migration capture ended", `/reload`, then `python3 tools/package_design_review.py --originals`.
+
+A headless mock load opened the `qolsettings`, `adventuresettings` and `economysettings` poses. It could not check Fishing routes (load-on-demand addon absent), the Workshop tooltip Shift pose (Workshop not loaded) or NPC record selection (no records), nor any rendering or pointer behavior.
+
+**Known gaps:** the autosave footer text in `Shell.lua` is unchanged; glow, Reminders, Foresight and mage pickers do not use the selector yet; NPC marker and Guild Locations pages are not refined; the navigation preview line is a sample; the key-capture popup is still legacy-styled.
+
+## Preceding checkpoint: Economy and Adventure
+
+**Preceding checkpoint:** `feat/settings-center`, implementation commit `ae81fb12` (candidate revision `27165cc29353`), followed by the documentation/reference handoff. The implementation is deployed to the owner's Forever client and changed Lua files matched the installed copies. Cloud development takes over from this checkpoint. V2.4 Quiet Forged and profile recovery are owner-approved; Foresight is the accepted workspace benchmark for subsequent work. The V2.5 migration remains in development. Combat is reviewed with targeted corrections, Inventory & Economy's previous evidence has been reviewed but not visually approved, and the latest Economy + Adventure build awaits its first native capture. No V2.5 release, merge, tag or promotion is authorized.
+
+## Preceding continuation plan and batch list
 
 1. **Review the latest deployed build first.** The last saved native report is revision `977954757c4f`, `economysettings`, with 36/36 captures, 37/37 passing cases, zero new TwichUI faults, blocked actions or settling timeouts. It is evidence of the preceding candidate. Ask the owner to run the combined `adventuresettings` capture on the deployed `27165cc29353` build (instructions below). Review the actual screenshots with the primary reference boards, record layout/interaction issues, and make focused corrections only as directed. Do not repeat the earlier broad capture or claim approval because cases pass.
 2. **Recommended next implementation batch, after owner direction:** the remaining Quality of Life and utility settings. Start with `qol`, `food`, `camping`, `campingRest`, `cozyBag`, `notifications`, `notificationsLook`, `hazard`, `hazardRules`, `markers`, `markersTarget`, `markersWorld`, `markersBar`, `chatClean`, `chatCleanChannels`, `chatCleanRules`, `chatCleanLive`, `gear` and `statWeights`. Audit the actual providers and current routes, choose purpose-built simple/visual/collection workspaces by player intent, preserve secure key bindings and actions, and bring existing rule collections, marker cycles and rank editor up to Foresight interaction quality. Reuse the existing preview/rendering and transaction APIs. Keep individual rules and settings, scopes, default values and import/export compatibility intact. Do one coordinated native review covering populated samples, open selectors, preview selections, direct manipulation and compact layout. This batch is a recommendation, pending owner selection, not an authorization to start work now.
@@ -55,7 +73,7 @@ bash tools/deploy.sh
 
 Run the switch/fast-forward only with a clean tree and the correct branch. If there are local changes or divergence, preserve them and inspect; a separate detached worktree of the verified remote checkpoint is a safe alternative (`git worktree add --detach ../TwichUI-native-review origin/feat/settings-center`, then run that worktree's `tools/deploy.sh`). Never reset or overwrite unrelated local changes. The script synchronizes only addon directories (including Test Lab); the owner should keep independent complete `WTF` backups including `.bak`. Verify deployed source and Test Lab revision metadata; the last deployed candidate is `27165cc29353`, distinct from its Git checkpoint and any later docs-only commit. Maintain a traceable candidate ID in `TwichUI_TestLab/TwichUI_TestLab.toc` when shipping changed runtime code. Avoid updating release version/interface metadata in these visual checkpoints.
 
-Native review of the present candidate: `/reload`, close Settings, outside combat run `/tuilab migration capture adventuresettings`, wait for “Migration capture ended”, then `/reload` again to flush Test Lab SavedVariables. On WSL, from the checkout run:
+Native review of the preceding candidate: `/reload`, close Settings, outside combat run `/tuilab migration capture adventuresettings`, wait for “Migration capture ended”, then `/reload` again to flush Test Lab SavedVariables. On WSL, from the checkout run:
 
 ```bash
 python3 tools/package_design_review.py --originals
@@ -65,7 +83,7 @@ Optional `--wow` selects an alternate local installation; `--out` sets output lo
 
 ## Historical implementation and evidence record
 
-The rest of this document is the chronological development record (earlier commands, gates and recommendations are historical). The current checkpoint, outstanding work and next recommended batch above take precedence.
+The rest of this document is the chronological development record (earlier commands, gates and recommendations are historical). The current checkpoint at the top of this document takes precedence.
 
 ## Start here
 

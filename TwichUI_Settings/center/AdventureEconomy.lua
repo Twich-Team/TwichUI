@@ -16,26 +16,173 @@ local function Register(key, spec)
     S.Register(key, function(w) U.Workspace(w, spec) end)
 end
 
+local function RowValue(id, fallback)
+    local row = K.rowsById[id]
+    local setting = row and row:GetSetting()
+    local value = setting and setting:GetValue()
+    if value == nil then return fallback end
+    return value
+end
+
+-- A private mock of the three movable HUD pieces at their configured sizes and
+-- row count. It never creates or moves the live HUD.
+local function FishingHud(parent, width, height, w)
+    local media = [[Interface\AddOns\TwichUI_Fishing\media\]]
+    U.Text(parent, "Your HUD at its chosen sizes. Click a piece to jump to its size.", "supporting", 0, 0, width)
+    local function Piece(boxW, boxH, target)
+        local piece = CreateFrame("Button", nil, parent)
+        piece:SetSize(boxW, boxH)
+        piece.cue = U.PreviewCue(piece, w.ctx)
+        piece:SetScript("OnClick", function() if w.FocusSetting then w:FocusSetting(target) end end)
+        return piece
+    end
+    local function Art(owner, x, y, aw, ah, file, u, v)
+        local t = owner:CreateTexture(nil, "ARTWORK")
+        t:SetPoint("TOPLEFT", x, -y); t:SetSize(aw, ah)
+        t:SetTexture(media .. file); t:SetTexCoord(0, u, 0, v)
+        return t
+    end
+    local cast = Piece(232, 44, "fishingCastScale")
+    Art(cast, 0, 0, 232, 40, "castbar", 1, 85/128)
+    Art(cast, 46, 17, 110, 8, "castfill", (357/512) * .65, 18/32)
+    U.Text(cast, "Fishing…", "supporting", 56, 2, 120)
+    local toast = Piece(142, 52, "fishingToastScale")
+    Art(toast, 0, 0, 142, 52, "toast", 352/512, 98/128)
+    local fish = toast:CreateTexture(nil, "OVERLAY")
+    fish:SetPoint("LEFT", 9, 0); fish:SetSize(30, 30); fish:SetTexture([[Interface\Icons\INV_Misc_Fish_19]])
+    fish:SetTexCoord(.08, .92, .08, .92)
+    U.Text(toast, "+1 fish", "controlLabel", 48, 18, 90)
+    local list = Piece(210, 100, "fishingListScale")
+    U.Text(list, "This Session", "controlLabel", 8, 4, 190)
+    local lines = {}
+    for i = 1, 12 do
+        local icon = list:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(13, 13); icon:SetPoint("TOPLEFT", 8, -(26 + (i - 1) * 15))
+        icon:SetTexture([[Interface\Icons\INV_Misc_Fish_]] .. (i % 2 == 0 and "02" or "19"))
+        icon:SetTexCoord(.08, .92, .08, .92)
+        local name = U.Text(list, "Sample catch " .. i .. "   x" .. (13 - i), "supporting", 28, 25 + (i - 1) * 15, 176)
+        lines[i] = {icon, name}
+    end
+    local worth = U.Text(list, "Estimated value  4g 12s", "supporting", 8, 0, 194)
+    local labels = {}
+    for _, key in ipairs({"cast", "toast", "list"}) do labels[key] = U.Text(parent, "", "supporting", 0, 0, width) end
+    local pieces = {
+        {key="cast", frame=cast, y=42, name="Cast bar", toggle="fishingCastBar", scale="fishingCastScale"},
+        {key="toast", frame=toast, y=132, name="Catch notification", toggle="fishingToasts", scale="fishingToastScale"},
+        {key="list", frame=list, y=238, name="Catch list", toggle="fishingList", scale="fishingListScale"},
+    }
+    local last, active = {}, nil
+    local function Paint()
+        local rows = math.max(3, math.min(12, tonumber(RowValue("fishingRows", 6)) or 6))
+        for i, line in ipairs(lines) do line[1]:SetShown(i <= rows); line[2]:SetShown(i <= rows) end
+        local value = RowValue("fishingValueArea", true)
+        worth:SetShown(value and true or false)
+        U.Place(worth, list, 8, 28 + rows * 15, 194)
+        list:SetHeight(34 + rows * 15 + (value and 18 or 0))
+        for _, piece in ipairs(pieces) do
+            local percent = tonumber(RowValue(piece.scale, 100)) or 100
+            local on = RowValue(piece.toggle, true) and true or false
+            local signature = percent .. "/" .. tostring(on) .. (piece.key == "list" and "/" .. rows .. "/" .. tostring(value) .. tostring(RowValue("fishingSort", "")) or "")
+            if last[piece.key] and last[piece.key] ~= signature then active = piece.key end
+            last[piece.key] = signature
+            local scale = percent / 100
+            if piece.key == "list" then scale = math.min(scale, (height - piece.y - 4) / list:GetHeight()) end
+            piece.frame:SetScale(scale)
+            piece.frame:ClearAllPoints()
+            piece.frame:SetPoint("TOP", parent, "TOP", 0, -piece.y / scale)
+            piece.frame:SetAlpha(on and 1 or .3)
+            piece.frame.cue(active == piece.key)
+            U.Place(labels[piece.key], parent, 0, piece.y - 19, width)
+            labels[piece.key]:SetText(piece.name .. " · " .. percent .. "%" .. (on and "" or " · Off"))
+        end
+    end
+    function w:OnPreviewSettingFocus(id)
+        for _, piece in ipairs(pieces) do
+            if id == piece.scale or id == piece.toggle then active = piece.key; Paint() end
+        end
+    end
+    U.OnRefresh(parent, Paint); Paint()
+end
+
 local function FishingSample(parent, width, height, w)
     local row = K.rowsById.fishingMode
     if not row or not row.choicePreview then return end
+    local views = CreateFrame("Frame", nil, parent)
+    U.Place(views, parent, 0, 0, width, height)
+    local hud = CreateFrame("Frame", nil, parent)
+    U.Place(hud, parent, 0, 0, width, height)
     local tileHeight=math.floor((height-16)/3)
     for i, mode in ipairs({{"immersive","Immersive"},{"compact","Compact"},{"classic","Classic"}}) do
         local value = mode[1]
-        local card = U.Card(parent, 0, (i-1)*(tileHeight+8), width, tileHeight, function()
+        local card = U.Card(views, 0, (i-1)*(tileHeight+8), width, tileHeight, function()
             if not S.reviewPrivacy and row:Enabled() and row:Shown() then row:GetSetting():SetValue(value); w:Refresh() end
         end, function() return row:GetSetting():GetValue() == value end)
         U.Text(card,mode[2],"controlLabel",12,8,width-30)
         local resize = row.choicePreview(card,value)
         if resize then resize(width,tileHeight) end
     end
+    FishingHud(hud, width, height, w)
+    function w:OnPreviewTabChanged(key)
+        views:SetShown(key ~= "hud"); hud:SetShown(key == "hud")
+    end
+    hud:Hide()
+end
+
+-- The game's own zone sheets plus that zone's pieces, cropped to fill a sample.
+local function ZoneArt(parent, width, height)
+    local clip = CreateFrame("Frame", nil, parent)
+    U.Place(clip, parent, 0, 0, width, height)
+    clip:SetClipsChildren(true)
+    local canvas = CreateFrame("Frame", nil, clip)
+    canvas:SetSize(1002, 668)
+    canvas:SetScale(math.max(width / 1002, height / 668))
+    canvas:SetPoint("CENTER")
+    local ok, files = pcall(function() return C_Map.GetMapArtLayerTextures(1429, 1) end)
+    if not (ok and type(files) == "table" and #files == 12) then
+        local single = canvas:CreateTexture(nil, "ARTWORK")
+        single:SetAllPoints(); single:SetTexture([[Interface\WorldMap\Elwynn\Elwynn1]])
+        return clip
+    end
+    local function Piece(file, x, y, pw, ph, fw, fh, layer)
+        local tex = canvas:CreateTexture(nil, "ARTWORK", nil, layer)
+        tex:SetPoint("TOPLEFT", x, -y); tex:SetSize(pw, ph)
+        tex:SetTexture(file); tex:SetTexCoord(0, pw / fw, 0, ph / fh)
+    end
+    for i, file in ipairs(files) do
+        local col, line = (i - 1) % 4, math.floor((i - 1) / 4)
+        local x, y = col * 256, line * 256
+        Piece(file, x, y, math.min(256, 1002 - x), math.min(256, 668 - y), 256, 256, 0)
+    end
+    local okArt, art = pcall(function() return C_Map.GetMapArtID(1429) end)
+    local reveal = okArt and art and R.MapArt and R.MapArt.Reveal and R.MapArt.Reveal(art) or {}
+    local function Edge(total, index, count)
+        if index < count then return 256, 256 end
+        local size = total % 256
+        if size == 0 then size = 256 end
+        local file = 16
+        while file < size do file = file * 2 end
+        return size, file
+    end
+    for _, piece in ipairs(reveal) do
+        local columns, lines = math.ceil(piece.w / 256), math.ceil(piece.h / 256)
+        for j = 1, lines do
+            local ph, fh = Edge(piece.h, j, lines)
+            for k = 1, columns do
+                local pw, fw = Edge(piece.w, k, columns)
+                local file = piece.files[(j - 1) * columns + k]
+                if file then Piece(file, piece.x + 256 * (k - 1), piece.y + 256 * (j - 1), pw, ph, fw, fh, 1) end
+            end
+        end
+    end
+    return clip
 end
 
 local function MapSample(parent,width,height,kind)
-    local panel = U.Panel(parent,0,0,width,height,"worked_iron")
-    local material = panel:CreateTexture(nil,"ARTWORK")
-    material:SetAllPoints(); material:SetTexture([[Interface\WorldMap\Elwynn\Elwynn1]])
-    material:SetVertexColor(.65,.58,.46); material:SetAlpha(.5)
+    local holder = U.Panel(parent,0,0,width,height,"worked_iron")
+    local art = ZoneArt(holder,width,height)
+    art:SetAlpha(.85)
+    local panel = CreateFrame("Frame",nil,holder)
+    panel:SetAllPoints(); panel:SetFrameLevel(art:GetFrameLevel()+10)
     local locations = {
         {"Crossroads",.25,.35,0.9,.72,.24},
         {"Training",.68,.59,.35,.76,.76},
@@ -74,7 +221,7 @@ local function MapSample(parent,width,height,kind)
         end
     end
     U.OnRefresh(parent,Paint); Paint()
-    return panel
+    return holder
 end
 
 local function PinSample(parent,width,height,w)
@@ -120,26 +267,75 @@ local function ChronicleSample(parent,width,height)
     if not (A and style) then return end
     A.Prepare()
     local palette=A.palette
+    local pageW=width-24
     local page=CreateFrame("Frame",nil,parent,"BackdropTemplate")
-    U.Place(page,parent,12,0,width-24,height)
-    style.Frame(page,width-24,height,palette)
-    local function Label(template,role,color,text)
-        local fs=A.Text(page,template,role,color)
+    U.Place(page,parent,12,0,pageW,height)
+    style.Frame(page,pageW,height,palette)
+    style.Header(page,40,palette)
+    local function Label(owner,template,role,color,text)
+        local fs=A.Text(owner,template,role,color)
         fs:SetText(text);fs:SetWordWrap(true)
         return fs
     end
-    local heading=Label("GameFontNormalLarge","title",palette.titleText,"Journey Chronicle")
-    local day=Label("GameFontHighlightSmall","meta",palette.stone,"Today · 3:45 PM")
-    local entry=Label("GameFontNormal","heading",palette.text,"Arrived in a new zone")
-    local note=Label("GameFontHighlightSmall","body",palette.textDim,"A quiet entry for your character.")
+    local title=Label(page,"GameFontNormalLarge","title",palette.titleText,"Journey Chronicle")
+    local button=style.Button(page,"Write a note",96,"primary",function() end,palette)
+    button:EnableMouse(false)
+    A.Track(button.text,"GameFontNormalSmall","control")
+    local well=CreateFrame("Frame",nil,page,"BackdropTemplate")
+    well:SetClipsChildren(true)
+    style.Well(well,pageW,height,palette)
+    local track=well:CreateTexture(nil,"ARTWORK")
+    local thumb=well:CreateTexture(nil,"OVERLAY")
+    local days={Label(well,"GameFontHighlightSmall","meta",palette.stone,"Today"),Label(well,"GameFontHighlightSmall","meta",palette.stone,"Yesterday")}
+    local function Entry(kind,day,head,note,meta)
+        local row=CreateFrame("Frame",nil,well)
+        style.RowArt(row,palette)
+        return {kind=kind,day=day,row=row,marker=style.Marker(row,palette),
+            head=Label(row,"GameFontNormal","heading",palette.text,head),
+            note=Label(row,"GameFontHighlightSmall","body",palette.textDim,note),
+            meta=Label(row,"GameFontHighlightSmall","meta",palette.stone,meta),clock=meta}
+    end
+    local entries={
+        Entry("level",1,"Reached level 24","A new rank, earned on the road.","Duskwood"),
+        Entry("note",1,"A note of your own","The bridge at dusk is worth the walk.","Note · Duskwood"),
+        Entry("zone",2,"Arrived in a new zone","Westfall","Sentinel Hill"),
+    }
     local function Paint()
         A.Sync(); A.Prepare()
-        local inset = A.Surface(page)
-        local inner = math.max(40,width-24-2*inset)
-        local y=inset
-        for _,text in ipairs({heading,day,entry,note}) do
-            U.Place(text,page,inset,y,inner)
-            y=y+text:GetStringHeight()+8
+        local inset=A.Surface(page)
+        local titleH=math.max(16,title:GetStringHeight() or 16)
+        local headH=math.max(36,titleH+18)
+        style.PaintHeader(page,palette,inset,headH)
+        U.Place(title,page,inset+10,inset+math.floor((headH-titleH)/2),pageW-2*inset-126)
+        button:ClearAllPoints(); button:SetPoint("TOPRIGHT",page,"TOPRIGHT",-inset-8,-inset-math.floor((headH-24)/2)); button:Repaint()
+        local wellW,wellH=pageW-2*inset-12,math.max(60,height-2*inset-headH-14)
+        U.Place(well,page,inset+6,inset+headH+8,wellW,wellH)
+        style.PaintWell(well,palette)
+        track:ClearAllPoints(); track:SetPoint("TOPRIGHT",-3,-4); track:SetPoint("BOTTOMRIGHT",-3,4); track:SetWidth(5)
+        track:SetColorTexture(palette.track[1],palette.track[2],palette.track[3],.35)
+        thumb:ClearAllPoints(); thumb:SetPoint("TOPRIGHT",-3,-6); thumb:SetSize(5,math.floor(wellH*.4))
+        thumb:SetColorTexture(palette.thumb[1],palette.thumb[2],palette.thumb[3],1)
+        local hours24=R.Chronicle and R.Chronicle.Clock and tostring(R.Chronicle.Clock())=="24"
+        local times=hours24 and {"15:45","14:02","21:18"} or {"3:45 PM","2:02 PM","9:18 PM"}
+        local y,shownDay=6,0
+        for i,entry in ipairs(entries) do
+            if entry.day~=shownDay then
+                shownDay=entry.day
+                U.Place(days[shownDay],well,8,y,wellW-24)
+                y=y+math.max(12,days[shownDay]:GetStringHeight() or 12)+4
+            end
+            style.PaintRow(entry.row,palette)
+            entry.row.hover:SetShown(i==2)
+            style.SetMarker(entry.marker,entry.kind,nil,palette)
+            entry.meta:SetText(times[i].." · "..entry.clock)
+            local textW,h=wellW-52,7
+            for _,text in ipairs({entry.head,entry.note,entry.meta}) do
+                U.Place(text,entry.row,34,h,textW)
+                h=h+math.max(11,text:GetStringHeight() or 11)+3
+            end
+            h=math.max(36,h+5)
+            U.Place(entry.row,well,2,y,wellW-12,h)
+            y=y+h+2
         end
     end
     U.OnRefresh(parent,Paint); Paint()
@@ -151,21 +347,20 @@ local function NavigationSample(parent,width,height,w)
     local preview=NF.New(true,"TwichUISettingsCenterNavigationSample"..w.page)
     local f=preview.f
     f:SetParent(parent);f:SetClampedToScreen(false)
-    f:ClearAllPoints();f:SetPoint("CENTER",parent,"CENTER",0,52)
+    f:ClearAllPoints();f:SetPoint("TOP",parent,"TOP",0,-10)
     local arrow=parent:CreateTexture(nil,"ARTWORK")
     arrow:SetTexture(R.PATH..[[media\textures\nav-arrow-bronze]])
-    local distance=U.Text(parent,"40 yd","body",(width-80)/2,250,80)
+    local distance=U.Text(parent,"40 yd","body",(width-80)/2,140,80)
     distance:SetJustifyH("CENTER")
-    local trail=U.Panel(parent,0,0,width,220,"worked_iron")
-    local painter=R.NavPaint.New(trail)
-    U.Text(trail,"Sample route shape","sectionTitle",12,12,width-24)
-    local mode="overview"
-    local function Paint()
-        local showTrail=mode=="trail"
-        trail:SetShown(showTrail);f:SetShown(not showTrail);arrow:SetShown(not showTrail);distance:SetShown(not showTrail)
-        if showTrail then
+    local function RouteOnMap(y,mapH)
+        local holder=U.Panel(parent,0,y,width,mapH,"worked_iron")
+        local art=ZoneArt(holder,width,mapH)
+        local over=CreateFrame("Frame",nil,holder)
+        over:SetAllPoints(); over:SetFrameLevel(art:GetFrameLevel()+10)
+        local painter=R.NavPaint.New(over)
+        return holder,function()
             local xs,ys={},{}
-            for i,p in ipairs({{.09,.72},{.24,.38},{.45,.6},{.67,.29},{.83,.68},{.92,.47}}) do xs[i],ys[i]=width*p[1],-220*p[2] end
+            for i,p in ipairs({{.09,.76},{.22,.46},{.41,.58},{.6,.3},{.76,.62},{.92,.34}}) do xs[i],ys[i]=width*p[1],-mapH*p[2] end
             local r,g,b=NP.Rgb(NP.Get("trailColor"));local a=NP.Get("trailOpacity")/100;local thickness=NP.Get("trailWidth")
             painter:Begin()
             if NP.Get("trailStyle")=="dots" then
@@ -176,13 +371,25 @@ local function NavigationSample(parent,width,height,w)
                 for i=1,#xs-1 do painter:Line(xs[i],ys[i],xs[i+1],ys[i+1],r,g,b,a,thickness) end
             end
             painter:End()
+        end
+    end
+    local trail,paintTrail=RouteOnMap(0,height)
+    local strip,paintStrip=RouteOnMap(164,height-164)
+    local mode="overview"
+    local function Paint()
+        local showTrail=mode=="trail"
+        trail:SetShown(showTrail);strip:SetShown(not showTrail)
+        f:SetShown(not showTrail);arrow:SetShown(not showTrail);distance:SetShown(not showTrail)
+        if showTrail then
+            paintTrail()
         else
             preview:Style();preview:Update(NF.SAMPLE)
-            f:SetScale(math.min(f:GetScale(),(width-12)/f:GetWidth(),(height-90)/f:GetHeight()))
-            local size=math.min(76,40*NP.Get("arrowScale")/100)
-            arrow:SetSize(size,size);arrow:SetPoint("CENTER",parent,"CENTER",0,-67)
+            f:SetScale(math.min(f:GetScale(),(width-12)/f:GetWidth(),90/f:GetHeight()))
+            local size=math.min(52,30*NP.Get("arrowScale")/100)
+            arrow:SetSize(size,size);arrow:ClearAllPoints();arrow:SetPoint("CENTER",parent,"TOP",0,-120)
             arrow:SetRotation(math.rad(35));arrow:SetVertexColor(NP.Rgb(NP.Get("arrowColor")))
             preview:Show()
+            paintStrip()
         end
     end
     function w:OnPreviewTabChanged(key) mode=key;Paint() end
@@ -231,10 +438,46 @@ AdventurePage("chronicleLook",{
         Tab("details","Accents",Group("Entry details","Controls and accents")),
     },
 })
+local function PinStatus(frame,width,w)
+    local panel=U.Panel(frame,0,0,width,156)
+    local head=U.Text(panel,"","sectionTitle",14,10,width-28)
+    local body=U.Text(panel,"","body",14,40,width-28)
+    local open=U.Button(panel,"Open pin window",14,114,math.min(220,width-28),function()
+        if S.reviewPrivacy or not R.PinsWindow then return end
+        K.CloseOptions(); R.PinsWindow.Show()
+    end,"primary",30)
+    local function Paint()
+        local PN,PL=R.Pins,R.PinsLook
+        if not PN then return end
+        local on=R:Enabled("partyPins")
+        local saved=PN.LocalPins()
+        local shared=PN.SharedCount and PN.SharedCount() or 0
+        head:SetText(("%d saved %s · %d party %s now"):format(#saved,#saved==1 and "pin" or "pins",shared,shared==1 and "pin" or "pins"))
+        local lines={}
+        if not on then lines[1]="Party pins is off. Saved pins are kept and return when you turn it on."
+        elseif #saved==0 then
+            local click
+            for _,choice in ipairs(PL and PL.CLICKS or {}) do if choice[1]==PL.Pref("localClick") then click=choice[2] end end
+            lines[1]="No saved pins yet."..(click and (" "..click.." the world map to place one.") or "")
+        elseif S.reviewPrivacy then lines[1]="Saved pin names are hidden during review."
+        else
+            for i=#saved,math.max(1,#saved-2),-1 do
+                lines[#lines+1]=tostring(saved[i].name or "Pin").."  ·  "..(PN.Describe(saved[i]) or "")
+            end
+        end
+        body:SetText(table.concat(lines,"\n"))
+        open:SetEnabled(on and R.PinsWindow~=nil)
+    end
+    if R.Pins then R.Pins.OnChange(function() if panel:IsVisible() then Paint() end end) end
+    U.OnRefresh(frame,Paint);Paint()
+    return 156
+end
+
 AdventurePage("pins",{
     previewTitle="Sample personal and group pins",preview=PinSample,previewHeight=380,
     tabs={
-        Tab("overview","Overview",Group("Your pins","Party pins","Waypoint commands"),Group("Place and find pins","Placing and showing")),
+        {key="overview",label="Overview",build=PinStatus,buildFirst=true,
+            groups={Group("Pin features","Party pins","Waypoint commands"),Group("Place and find pins","Placing and showing")}},
         Tab("alerts","Alerts",Group("Data bar and alerts","Data bar","Sound")),
         Tab("appearance","Appearance",Group("Pin window","Appearance")),
     },
@@ -288,55 +531,226 @@ Register("guildLocations",{
     quick={"guildLocationsState","guildLocationsInterval"},
     groups={Group("Connection and current status","Right now")},
 })
-Register("restedxp",{
-    intro="Customize the installed RestedXP guide and its waypoint arrow.",
-    quick={"restedxpSkin","restedxp:restedxp-availability","restedxp:guide-window-look","restedxp:twichui-look-in-restedxp"},
-    groups={Group("Guide and quest tracker visibility","Map waypoint","Show and hide automatically","EllesmereUI quest tracker"),
-        Group("Reading the guide","Text","Current step","Header and footer","Text size","Spacing","Scroll bar"),
-        Group("Guide window","Window background and border"),Group("Waypoint","Waypoint arrow"),
-        Group("Timers","Timer bars","Timer bar background and border")},
-})
+-- Without the provider only the preferences that can be set ahead are offered,
+-- collapsed behind one plain explanation.
+local function RestedXPNotice(parent,width,w,state)
+    local panel=U.Panel(parent,0,0,width,128)
+    local disabled=state.addon=="disabled"
+    U.Text(panel,disabled and "RestedXP Guides is turned off" or "RestedXP Guides is not installed","sectionTitle",16,14,width-32)
+    U.Text(panel,disabled and "Enable it in your AddOns list and reload to use the guide look, waypoint and auto-hide features."
+        or "Install RestedXP Guides and reload to use the guide look, waypoint and auto-hide features.","body",16,48,width-32)
+    U.Text(panel,"Nothing here is running. Your preferences are kept and can be set in advance below.","supporting",16,92,width-32)
+    return 128
+end
 
+S.Register("restedxp",function(w)
+    local RS=R.RestedXPSkin
+    local state=RS and RS.Status()
+    if state and not state.loaded and (state.addon=="missing" or state.addon=="disabled") then
+        U.Workspace(w,{
+            collection=function(parent,width,owner) return RestedXPNotice(parent,width,owner,state) end,
+            detailLabel="Set preferences in advance",
+        })
+        return
+    end
+    U.Workspace(w,{
+        intro="Customize the installed RestedXP guide and its waypoint arrow.",
+        quick={"restedxpSkin","restedxp:restedxp-availability","restedxp:guide-window-look","restedxp:twichui-look-in-restedxp"},
+        groups={Group("Guide and quest tracker visibility","Map waypoint","Show and hide automatically","EllesmereUI quest tracker"),
+            Group("Reading the guide","Text","Current step","Header and footer","Text size","Spacing","Scroll bar"),
+            Group("Guide window","Window background and border"),Group("Waypoint","Waypoint arrow"),
+            Group("Timers","Timer bars","Timer bar background and border")},
+    })
+end)
+
+-- Records, filters, one record's details, and the send and delete actions, all
+-- through npcs/Knowledge.lua. Every question holds to the set named when asked.
 local function KnowledgeCollection(parent,width,w)
     local KN=R.NpcKnowledge
-    local panel=U.Panel(parent,0,0,width,352)
-    local query=""
-    local start,refresh=1,nil
-    local search=C.Input(w.ctx,panel,width-28,"",function(value) query=value;start=1;if refresh then refresh() end end)
-    U.Place(search,panel,14,12,width-28,32)
-    U.Text(panel,"Name and location","controlLabel",14,53,width*.53)
-    U.Text(panel,"Service","controlLabel",width*.57,53,width*.24)
-    U.Text(panel,"Source","controlLabel",width-92,53,80)
-    local rows={}
-    for i=1,5 do
-        local row=CreateFrame("Frame",nil,panel)
-        U.Place(row,panel,14,78+(i-1)*42,width-28,39)
-        local name=U.Text(row,"","body",0,2,width*.51)
-        local zone=U.Text(row,"","supporting",0,21,width*.51)
-        local service=U.Text(row,"","body",width*.57-14,8,width*.24)
-        local source=U.Text(row,"","supporting",width-106,9,80)
-        rows[i]=function(value)
-            row:SetShown(value~=nil)
-            if value then name:SetText(value.name);zone:SetText(value.zone);service:SetText(value.role);source:SetText(KN.SourceWord(value)) end
+    local listW=math.floor((width-12)*.58)
+    local detailW=width-listW-12
+    local PAGE=8
+    local flt={text="",map=nil,kind=nil,source="any"}
+    local start,selected,clearMap=1,nil,nil
+    local list={}
+    local refresh
+
+    local top=U.Panel(parent,0,0,width,88)
+    local search=C.Input(w.ctx,top,width-160,"",function(value,_,user)
+        if not user then return end
+        flt.text=value;start=1;refresh()
+    end)
+    U.Place(search,top,12,10,width-160,32)
+    local function Choices(kind)
+        return function()
+            local out={}
+            if kind=="map" or kind=="clear" then
+                out[1]={label=kind=="map" and "Every area" or "Choose an area",value="all"}
+                for _,z in ipairs(KN.Zones()) do out[#out+1]={label=("%s (%d)"):format(z.name,z.count),value=z.map} end
+            elseif kind=="kind" then
+                out[1]={label="Every service",value="all"}
+                for _,k in ipairs(KN.Kinds()) do out[#out+1]={label=("%s (%d)"):format(k.label,k.count),value=k.id} end
+            else
+                for _,source in ipairs(KN.SOURCES) do out[#out+1]={label=source[2],value=source[1]} end
+            end
+            return out
         end
     end
-    local summary=U.Text(panel,"","supporting",14,292,width-220)
-    local prev=U.Button(panel,"Previous",width-212,284,96,function() start=math.max(1,start-5);refresh() end,"secondary",28)
-    local more=U.Button(panel,"Next",width-108,284,94,function() start=start+5;refresh() end,"secondary",28)
-    U.Button(panel,"Manage records and sharing",14,317,width-28,function() U.Legacy(w.page) end,"secondary",27)
-    refresh=function()
-        local list=KN.Filter({text=query})
-        start=math.min(start,math.max(1,math.floor((#list-1)/5)*5+1))
-        for i,paint in ipairs(rows) do paint(list[start+i-1]) end
-        summary:SetText(#list>0 and ("%d–%d of %d"):format(start,math.min(start+4,#list),#list) or "No matching NPCs.")
-        prev:SetEnabled(start>1);more:SetEnabled(start+4<#list)
+    local third=math.floor((width-24-16)/3)
+    local function Filter(kind,x,apply)
+        local d=C.Dropdown(w.ctx,top,third,Choices(kind),kind=="source" and "any" or "all",function(value) apply(value);start=1;refresh() end,{maxRows=10,searchable=kind=="map"})
+        U.Place(d,top,x,48,third,30)
+        return d
     end
+    local area=Filter("map",12,function(value) flt.map=value~="all" and value or nil end)
+    local service=Filter("kind",20+third,function(value) flt.kind=value~="all" and value or nil end)
+    local source=Filter("source",28+2*third,function(value) flt.source=value end)
+    U.Button(top,"Reset filters",width-140,10,128,function()
+        flt.text,flt.map,flt.kind,flt.source="",nil,nil,"any"
+        search:SetText("");area:SetValue("all");service:SetValue("all");source:SetValue("any")
+        start=1;refresh()
+    end,"secondary",32)
+
+    local records=U.Panel(parent,0,0,listW,PAGE*44+52)
+    local rows={}
+    for i=1,PAGE do
+        local row=CreateFrame("Button",nil,records)
+        U.Place(row,records,8,8+(i-1)*44,listW-16,42)
+        row.skin=C.RowState(w.ctx,row)
+        row.name=U.Text(row,"","body",8,3,listW*.58)
+        row.zone=U.Text(row,"","supporting",8,23,listW*.58)
+        row.role=U.Text(row,"","supporting",listW*.62,12,listW*.36-16)
+        row.name:SetMaxLines(1);row.zone:SetMaxLines(1);row.role:SetMaxLines(2)
+        row:SetScript("OnClick",function(self) if self.entry then selected=self.entry;refresh() end end)
+        rows[i]=row
+    end
+    local summary=U.Text(records,"","supporting",16,PAGE*44+22,listW-220)
+    local previous=U.Button(records,"Previous",listW-200,PAGE*44+16,92,function() start=math.max(1,start-PAGE);refresh() end,"secondary",28)
+    local following=U.Button(records,"Next",listW-102,PAGE*44+16,90,function() start=start+PAGE;refresh() end,"secondary",28)
+
+    local detail=U.Panel(parent,0,0,detailW,PAGE*44+52)
+    local name=U.Text(detail,"","sectionTitle",14,12,detailW-28)
+    local facts=U.Text(detail,"","body",14,66,detailW-28)
+    name:SetMaxLines(2);facts:SetMaxLines(11)
+    local AUDIENCES={{"party","Group"},{"guild","Guild"},{"whisper","Player…"}}
+    local function ShareRow(panel,x,y,span,entries,scope)
+        local buttons={}
+        local each=math.floor((span-12)/3)
+        for i,entry in ipairs(AUDIENCES) do
+            local audience=entry[1]
+            local b=U.Button(panel,entry[2],x+(i-1)*(each+6),y,each,function()
+                if S.reviewPrivacy or KN.Unavailable(audience) then return end
+                local set=entries()
+                if #set>0 then KN.Share(set,audience,scope(#set)) end
+            end,"secondary",28)
+            C.Tooltip(w.ctx,b,{title="Send to "..(audience=="party" and "your group" or audience=="guild" and "your guild" or "a player"),
+                text=function() return KN.Unavailable(audience) or "They choose whether to add what you send." end})
+            buttons[#buttons+1]={button=b,audience=audience}
+        end
+        return function(has)
+            for _,item in ipairs(buttons) do item.button:SetEnabled(has and not KN.Unavailable(item.audience)) end
+        end
+    end
+    local sendLabel=U.Text(detail,"Send this record","supporting",14,PAGE*44-70,detailW-28)
+    local sendOne=ShareRow(detail,14,PAGE*44-50,detailW-28,function()
+        return selected and KN.Row(selected) and {selected} or {}
+    end,function() local row=KN.Row(selected);return row and row.name or "this NPC" end)
+    local function Present(entry)
+        for _,other in ipairs(R.NpcStore.Entries()) do if rawequal(other,entry) then return true end end
+        return false,"It's no longer in your list."
+    end
+    local function Confirm(key,text,accept,action,valid)
+        if S.reviewPrivacy then return end
+        R.Interact.Confirm(key,text,function() action();refresh() end,{accept=accept,valid=valid})
+    end
+    local forgetOne=U.Button(detail,"Delete this record…",14,PAGE*44+14,detailW-28,function()
+        local entry=selected
+        local row=entry and KN.Row(entry)
+        if not row then return end
+        Confirm("TWICHUI_NPC_FORGET_ONE",("Delete %s in %s?\n\nOnly this record is removed. It can be noted again when you deal with it or another user sends it."):format(row.name,row.zone),
+            "Delete",function() KN.Forget({entry}) end,function() return Present(entry) end)
+    end,"destructive",30)
+
+    local bulk=U.Panel(parent,0,0,width,118)
+    U.Section(bulk,"The records shown",14,10,listW-28)
+    local shownCount=U.Text(bulk,"","supporting",14,40,listW-28)
+    local sendAll=ShareRow(bulk,14,72,math.min(300,listW-180),function() return KN.Entries(list) end,
+        function(n) return ("the %d records shown"):format(n) end)
+    local forgetAll=U.Button(bulk,"Delete filtered…",14+math.min(300,listW-180)+10,72,150,function()
+        if not KN.Active(flt) or #list==0 then return end
+        local set=KN.Entries(list)
+        Confirm("TWICHUI_NPC_FORGET_SET",("Delete the %d records these filters show (%s)?\n\nOnly these go. Your settings and pins are unchanged."):format(#set,KN.Describe(flt)),
+            "Delete "..#set,function() KN.Forget(set) end)
+    end,"destructive",28)
+    U.Section(bulk,"Clear an area",listW+12,10,detailW-24)
+    local clearArea=C.Dropdown(w.ctx,bulk,detailW-24,Choices("clear"),"all",function(value)
+        clearMap=value~="all" and value or nil;refresh()
+    end,{maxRows=10,searchable=true})
+    U.Place(clearArea,bulk,listW+12,38,detailW-24,30)
+    local clear=U.Button(bulk,"Clear area…",listW+12,76,detailW-24,function()
+        if not clearMap then return end
+        local set=KN.AreaEntries(clearMap)
+        if #set==0 then return end
+        local zone=KN.ZoneName(clearMap)
+        Confirm("TWICHUI_NPC_CLEAR_AREA",("Clear everything noted in %s?\n\nAll %d records on that map go, whatever the filters show. Other areas stay."):format(zone,#set),
+            "Clear "..#set,function() KN.Forget(set);clearMap=nil;clearArea:SetValue("all") end)
+    end,"destructive",30)
+
+    refresh=function()
+        list=KN.Filter(flt)
+        start=math.max(1,math.min(start,math.max(1,math.floor((#list-1)/PAGE)*PAGE+1)))
+        local row=selected and KN.Row(selected)
+        local visible=false
+        for _,item in ipairs(list) do if item==row then visible=true;break end end
+        if not visible then selected,row=nil,nil end
+        for i,line in ipairs(rows) do
+            local value=list[start+i-1]
+            line:SetShown(value~=nil);line.entry=value and value.e
+            if value then
+                line.skin:SetSelected(value.e==selected)
+                line.name:SetText(value.name);line.zone:SetText(value.zone.." · "..KN.SourceWord(value));line.role:SetText(value.role)
+            end
+        end
+        local total=KN.Total()
+        summary:SetText(#list>0 and ("%d–%d of %d"):format(start,math.min(start+PAGE-1,#list),#list)
+            or total==0 and "Nothing noted yet." or "No records match these filters.")
+        previous:SetEnabled(start>1);following:SetEnabled(start+PAGE-1<#list)
+        if row then
+            local d=KN.Details(row)
+            name:SetText(row.name)
+            local text={}
+            if d.title then text[#text+1]='"'..d.title..'"' end
+            text[#text+1]=table.concat(d.roles,", ")
+            text[#text+1]=d.place
+            text[#text+1]=d.stock and (d.faction.." · "..d.stock) or d.faction
+            text[#text+1]=table.concat(d.sources," ")
+            facts:SetText(table.concat(text,"\n"))
+        else
+            name:SetText("No record selected")
+            facts:SetText("Choose a record to see where it stands, what it offers and how it became known.")
+        end
+        sendLabel:SetAlpha(row and 1 or .55);sendOne(row~=nil);forgetOne:SetEnabled(row~=nil)
+        shownCount:SetText(("%d of %d records%s"):format(#list,total,KN.Active(flt) and "" or " · filter to delete a set"))
+        sendAll(#list>0);forgetAll:SetEnabled(#list>0 and KN.Active(flt)==true)
+        clear:SetEnabled(clearMap~=nil)
+    end
+    U.Place(records,parent,0,96);U.Place(detail,parent,listW+12,96)
+    local bulkY=96+PAGE*44+60
+    U.Place(bulk,parent,0,bulkY)
+    if R.NpcStore.OnChange then R.NpcStore.OnChange(function() if top:IsVisible() then refresh() end end) end
+    local function Events() refresh() end
+    top:SetScript("OnEvent",Events)
+    top:SetScript("OnShow",function(self) self:RegisterEvent("GROUP_ROSTER_UPDATE");self:RegisterEvent("PLAYER_GUILD_UPDATE") end)
+    top:SetScript("OnHide",function(self) self:UnregisterAllEvents() end)
+    if top:IsVisible() then top:GetScript("OnShow")(top) end
     U.OnRefresh(parent,refresh);refresh()
-    return 352
+    w.review=w.review or {}
+    w.review.selectRecord=function() selected=list[start] and list[start].e;refresh();return selected~=nil end
+    return bulkY+118
 end
 
 Register("npcsKnowledge",{
     intro="Search the vendors, trainers and services you have recorded or received from other users.",
     collection=KnowledgeCollection,
-    fallback="Area and service filters, record sharing and removal",
+    fallback=false,
 })
