@@ -439,6 +439,49 @@ function LR.SetDisplay(id, display)
     return Edit(id, function(r) if (r.display or "none") == display then return nil end r.display = display return true end)
 end
 
+local RULE_FIELDS = { "name", "enabled", "action", "display", "match", "delay", "result", "artwork", "conditions" }
+local function SameValue(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not SameValue(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+
+-- Stores an edited copy of a rule in one step. expected is the rule as the editor read it (LR.Rule): when the saved
+-- rule is no longer that, nothing is written. An unfinished rule may be saved; it cannot act until it is complete.
+function LR.SaveRule(id, draft, expected)
+    if type(draft) ~= "table" or type(expected) ~= "table" then return false, "That rule can't be saved." end
+    local rule = Find(id)
+    if not rule then return false, "That rule is gone." end
+    local now = View(rule)
+    for _, key in ipairs(RULE_FIELDS) do
+        if not SameValue(now[key], expected[key]) then return false, "This rule changed elsewhere. Discard, then edit it again." end
+    end
+    local name = type(draft.name) == "string" and draft.name:gsub("^%s+", ""):gsub("%s+$", "") or nil
+    if not ValidName(name) then return false, ("A name is 1 to %d characters."):format(Ru.MAX_NAME) end
+    if type(draft.enabled) ~= "boolean" or type(draft.result) ~= "boolean" then return false, "That rule can't be saved." end
+    if not Ru.ACTION_LABEL[draft.action] then return false, "Choose an automatic choice." end
+    if not Ru.DISPLAY_LABEL[draft.display] then return false, "Choose a card presentation." end
+    if draft.match ~= "all" and draft.match ~= "any" then return false, "Choose all or any." end
+    if not ValidDelay(draft.delay) then return false, "The delay is 1 to 15 seconds." end
+    local art
+    if draft.artwork ~= nil then
+        art = R.Artwork and R.Artwork.Check(draft.artwork)
+        if not art then return false, "That icon isn't valid." end
+        if art.kind == "automatic" then art = nil end
+    end
+    if type(draft.conditions) ~= "table" then return false, "That rule can't be saved." end
+    local size = Ru.Measure(draft.conditions)
+    if size.conditions > Ru.MAX_CONDITIONS or size.groups > Ru.MAX_GROUPS or size.depth > Ru.MAX_DEPTH then
+        return false, ("A rule can have up to %d conditions and %d groups, %d levels deep."):format(Ru.MAX_CONDITIONS, Ru.MAX_GROUPS, Ru.MAX_DEPTH)
+    end
+    rule.name, rule.enabled, rule.action, rule.display, rule.match = name, draft.enabled, draft.action, draft.display, draft.match
+    rule.delay, rule.result, rule.artwork = math.floor(draft.delay * 10 + 0.5) / 10, draft.result, art
+    rule.conditions = CopyList(draft.conditions, 1)
+    LR.Invalidate("rules")
+    return true, id
+end
+
 -- Conditions and groups are addressed by path: the indexes from the top down ({ 2, 1 } is the first item of the second item, a group).
 -- A plain number is a path of one; nil or {} is the top level itself where a group is wanted.
 local function ReadPath(p)

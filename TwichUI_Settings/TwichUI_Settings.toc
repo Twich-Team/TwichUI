@@ -111,7 +111,6 @@ center\Workspace.lua
 center\CombatWorkspace.lua
 center\RuleEditor.lua
 center\RuleConditions.lua
-center\RuleEditors.lua
 center\CollectionEditors.lua
 center\Home.lua
 center\Healer.lua

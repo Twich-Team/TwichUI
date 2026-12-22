@@ -199,6 +199,213 @@ function E.Node(view,path)
     return entry
 end
 
+-- Where a node of a plain tree is now, by identity.
+function E.PathOf(root,node,children)
+    local function Walk(list,path)
+        for i,child in ipairs(list or {}) do
+            local at=E.At(path,i)
+            if child==node then return at end
+            local found=Walk(children(child),at)
+            if found then return found end
+        end
+    end
+    return Walk(children(root),{})
+end
+-- The condition operations for a feature that stores a plain nested tree and edits it in an E.Draft. spec: root(),
+-- key (the child list's field), edit(fn) -> ok, extra; limits = {conditions,groups,depth} (the top level is depth 1).
+-- Groups are {type="group",match,[key]={...}}. Each operation is refused whole when it would pass a limit.
+function E.TreeOps(spec)
+    local key,limits=spec.key,spec.limits
+    local ops={}
+    local function Children(node) return node[key] end
+    local function ListAt(root,path)
+        local node=root
+        for _,i in ipairs(path) do
+            node=type(node)=="table" and type(node[key])=="table" and node[key][i]
+            if type(node)~="table" or node.type~="group" then return nil end
+        end
+        return type(node[key])=="table" and node[key] or nil,node
+    end
+    local function Fits(root)
+        local conditions,groups,depth=0,0,1
+        local function Walk(list,level)
+            depth=math.max(depth,level)
+            for _,node in ipairs(list) do
+                if node.type=="group" then groups=groups+1;Walk(node[key] or {},level+1) else conditions=conditions+1 end
+            end
+        end
+        Walk(root[key] or {},1)
+        if conditions>limits.conditions then return false,("A rule can have up to %d conditions."):format(limits.conditions) end
+        if groups>limits.groups then return false,("A rule can have up to %d groups."):format(limits.groups) end
+        if depth>limits.depth then return false,("Groups can go %d levels deep."):format(limits.depth) end
+        return true
+    end
+    local GONE="That condition or group is gone."
+    -- Changes root in place; the caller restores it when this returns false.
+    local function MoveIn(root,path,group,index)
+        local source,target=ListAt(root,E.Parent(path)),ListAt(root,group)
+        local from=path[#path]
+        if not source or not source[from] or not target then return false,GONE end
+        if #group>=#path then
+            local inside=true
+            for i,step in ipairs(path) do if group[i]~=step then inside=false;break end end
+            if inside then return false,"A group cannot contain itself." end
+        end
+        index=index or #target+(source==target and 0 or 1)
+        if index<1 or index>#target+(source==target and 0 or 1) then return false,"Invalid destination" end
+        local node=table.remove(source,from)
+        table.insert(target,index,node)
+        local ok,why=Fits(root)
+        if not ok then return false,why end
+        return true,E.PathOf(root,node,Children)
+    end
+    local function Insert(path,node,index)
+        return spec.edit(function(root)
+            local list=ListAt(root,path)
+            if not list then return false,GONE end
+            index=math.max(1,math.min(#list+1,index or #list+1))
+            table.insert(list,index,node)
+            local ok,why=Fits(root)
+            if not ok then return false,why end
+            return true,index
+        end)
+    end
+    function ops.add(path,node,index) return Insert(path,node,index) end
+    function ops.addGroup(path)
+        local _,parent=ListAt(spec.root(),path)
+        if not parent then return false end
+        local ok,index=Insert(path,{type="group",match=parent.match=="any" and "all" or "any",[key]={}})
+        if ok then return true,E.At(path,index) end
+        return false
+    end
+    function ops.setMatch(path,value)
+        return spec.edit(function(root)
+            local list,node=ListAt(root,path)
+            if not list then return false,GONE end
+            node.match=value
+            return true
+        end)
+    end
+    function ops.move(path,group,index) return spec.edit(function(root) return MoveIn(root,path,group,index) end) end
+    function ops.canMove(path,group,index) return MoveIn(Copy(spec.root()),path,group,index) end
+    function ops.canAdd(path)
+        local root=Copy(spec.root())
+        local list=ListAt(root,path)
+        if not list then return false,GONE end
+        list[#list+1]={type="condition"}
+        return Fits(root)
+    end
+    function ops.duplicate(path)
+        local list=ListAt(spec.root(),E.Parent(path))
+        local node=list and list[path[#path]]
+        if not node then return false end
+        return Insert(E.Parent(path),Copy(node),path[#path]+1)
+    end
+    function ops.remove(path)
+        return spec.edit(function(root)
+            local list=ListAt(root,E.Parent(path))
+            if not list or not list[path[#path]] then return false,GONE end
+            table.remove(list,path[#path])
+            return true
+        end)
+    end
+    -- change(node) edits one condition in place; false refuses.
+    function ops.set(path,change)
+        return spec.edit(function(root)
+            local list=ListAt(root,E.Parent(path))
+            local node=list and list[path[#path]]
+            if not node or node.type=="group" then return false,GONE end
+            return change(node)
+        end)
+    end
+    return ops
+end
+
+-- The open rule of a workspace: which rule is being edited, its draft, and what happens on choosing another, saving,
+-- discarding or leaving. a.noun; a.first() -> id; a.load(id) -> value or nil (a review sample under review privacy);
+-- a.store(id,value,baseline,isNew) -> ok, id or why; a.writable(); a.changed().
+function E.Session(w,a)
+    local s={draft=E.Draft()}
+    local d=s.draft
+    local notice,last,review
+    local function Paint() if a.changed then a.changed() end;w:Refresh() end
+    function s:Value() if d:Active() then return d:Get() end end
+    function s:Id() return d:Id() end
+    function s:Editable() return not S.reviewPrivacy and d:Current() and (not a.writable or a.writable()==true) end
+    function s:Dirty() return d:History()==true end
+    -- The result of a change made outside the draft (priority, duplicate, delete), or a refusal.
+    function s:Say(ok,why)
+        notice=not ok and (why or "This change was refused.") or nil
+        Paint()
+        return ok
+    end
+    function s:Note(words) notice=words;Paint() end
+    function s:Edit(fn,tag)
+        if not self:Editable() then return false,"This "..a.noun.." cannot be edited now." end
+        local ok,extra=d:Edit(fn,tag)
+        notice=not ok and (type(extra)=="string" and extra or "This change was refused.") or nil
+        Paint()
+        return ok,extra
+    end
+    function s:Step(redo)
+        local ok=self:Editable() and d:Step(redo) or false
+        if ok then notice=nil;Paint() end
+        return ok
+    end
+    function s:Open(id)
+        local value=id~=nil and a.load(id)
+        if value then d:Open(id,value);last=id else d:Close() end
+        notice=nil
+        return value~=nil
+    end
+    function s:OpenNew(value) d:Open(nil,value,true);notice=nil;Paint() end
+    function s:Close() d:Close() end
+    function s:Save()
+        if not self:Editable() then return false end
+        if not self:Dirty() then return true end
+        local ok,id=a.store(d:Id(),Copy(d:Get()),d:Baseline(),d:IsNew())
+        if not ok then notice=id or "This "..a.noun.." could not be saved.";Paint();return false end
+        self:Open(id or d:Id());notice=nil;Paint()
+        return true
+    end
+    function s:Discard()
+        local id=d:Id() or last
+        d:Close();self:Open(id);Paint()
+    end
+    function s:Request(action)
+        if self.commit then self.commit() end
+        if S.reviewPrivacy or not d:Current() or not self:Dirty() then return true end
+        E.ConfirmLeave(w,a.noun,function() return s:Save() end,function() s:Discard() end,action)
+        return false
+    end
+    function s:Navigate(action) if self:Request(action) then action() end end
+    function s:Choose(id)
+        if d:Active() and not d:IsNew() and id==d:Id() then return end
+        self:Navigate(function() s:Open(id);Paint() end)
+    end
+    -- Called first in every refresh: follow a profile or review change, and an outside change to a rule with no edits.
+    function s:Sync()
+        if review~=S.reviewPrivacy or d:Active() and not d:Current() then review=S.reviewPrivacy;d:Close();last=nil end
+        if d:Active() and not d:IsNew() and not self:Dirty() then
+            local value=a.load(d:Id())
+            if not value then d:Close() elseif not Same(value,d:Baseline()) then d:Open(d:Id(),value) end
+        end
+        if not d:Active() then
+            if last==nil or not self:Open(last) then self:Open(a.first()) end
+        end
+        if a.changed then a.changed() end
+    end
+    function s:Status(problem)
+        if S.reviewPrivacy then return "Isolated review sample" end
+        if notice then return notice,"warning" end
+        if problem then return problem,"warning" end
+        if d:IsNew() and d:Active() then return "New "..a.noun.." · not saved","accentText" end
+    end
+    function w:RequestLeave(action) return s:Request(action) end
+    w:HookScript("OnHide",function() d:Close();last=nil;notice=nil end)
+    return s
+end
+
 ---------------------------------------------------------------------------
 -- Dragging: one ghost, one insertion line, one set of rules for where a drop lands
 ---------------------------------------------------------------------------
@@ -504,7 +711,8 @@ function E.Header(parent,width,a)
         if f.icon then f.icon:SetShown(present);f.icon:SetEnabled(editable) end
         if hit then hit:SetEnabled(editable) end
         f.switch:SetShown(present);f.switch:SetValue(present and a.enabled()==true)
-        f.switch:SetEnabled(editable and (not a.canToggle or a.canToggle()==true))
+        -- canToggle: a rule whose content is edited elsewhere can still be switched here.
+        if a.canToggle then f.switch:SetEnabled(present and a.canToggle()==true) else f.switch:SetEnabled(editable) end
         if f.actions then f.actions:SetEnabled(present) end
     end
     return f
@@ -659,10 +867,15 @@ function E.Workspace(parent,width,height,w,a)
         editor:SetShown(present);empty:SetShown(not present)
         if not present then return end
         self.header:Refresh()
-        if a.tabShown and mode~="conditions" and not a.tabShown(mode) then mode="conditions" end
+        if a.tabShown and not a.tabShown(mode) then
+            for _,key in ipairs(order) do if a.tabShown(key) then mode=key;break end end
+        end
+        local at=0
         for _,key in ipairs(order) do
             tabs[key]:SetSelected(mode==key)
-            tabs[key]:SetShown(key=="conditions" or not a.tabShown or a.tabShown(key)==true)
+            local shown=not a.tabShown or a.tabShown(key)==true
+            tabs[key]:SetShown(shown)
+            if shown then U.Place(tabs[key],editor,at,E.HEADER_HEIGHT);at=at+tabs[key]:GetWidth()+6 end
         end
         self.conditions:SetShown(mode=="conditions")
         if example then
