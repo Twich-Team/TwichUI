@@ -114,6 +114,8 @@ center\CollectionEditors.lua
 center\Home.lua
 center\Healer.lua
 center\Food.lua
+center\VisualEditor.lua
+center\TrackerEditor.lua
 center\Adventure.lua
 center\Appearance.lua
 center\Profiles.lua
