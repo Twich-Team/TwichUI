@@ -273,6 +273,19 @@ function V.Stage(w, parent, x, y, width, height, spec)
     -- Where a drag will land is solid gold, so it is never mistaken for what is selected.
     local mark = CreateFrame("Frame", nil, over); Raise(mark, 40); mark:Hide()
     C.Fill(ctx, mark, "accentText", 1, "OVERLAY")
+    -- a cap at each end shows where the gold line starts and stops against busy artwork
+    local caps = {}
+    for i = 1, 2 do
+        local cap = mark:CreateTexture(nil, "OVERLAY"); cap:SetSize(9, 9)
+        ctx:Bind(cap, function() cap:SetColorTexture(ctx:Color("accentText")) end)
+        caps[i] = cap
+    end
+    local function Caps(upright)
+        for i, cap in ipairs(caps) do
+            cap:ClearAllPoints()
+            cap:SetPoint("CENTER", mark, upright and (i == 1 and "TOP" or "BOTTOM") or (i == 1 and "LEFT" or "RIGHT"))
+        end
+    end
     local zone = CreateFrame("Frame", nil, over); Raise(zone, 22); zone:Hide()
     C.Fill(ctx, zone, "focus", .16, "ARTWORK")
     local badge = CreateFrame("Frame", nil, over); Raise(badge, 42); badge:SetSize(104, 24); badge:Hide()
@@ -370,6 +383,9 @@ function V.Stage(w, parent, x, y, width, height, spec)
             if node then nx, ny, nw, nh = Rect(node) end
             px, py = nx + nw / 2, ny + nh / 2
         end
+        -- opened low on the canvas the menu moves up, so it stays inside the window instead of hanging below it
+        local tall = #entries * 24 + 16
+        py = math.max(-60, math.min(py, stage.height - tall))
         Put(menuAnchor, px, py)
         menu = menu or C.ContextMenu(ctx, menuAnchor, 216, function() return entries end, { maxRows = 16 })
         menu:CloseMenu()
@@ -599,10 +615,10 @@ function V.Stage(w, parent, x, y, width, height, spec)
     function stage:ShowDestination(destination, id)
         mark:Hide(); zone:Hide()
         if destination and destination.line == "h" then
-            Put(mark, self.left, self.top + destination.y * self.scale - 1.5, self.contentWidth * self.scale, 3); mark:Show()
+            Put(mark, self.left, self.top + destination.y * self.scale - 1.5, self.contentWidth * self.scale, 3); Caps(false); mark:Show()
         elseif destination and destination.line == "v" then
             Put(mark, self.left + destination.x * self.scale - 1.5, self.top + destination.y * self.scale - 2,
-                3, destination.h * self.scale + 4); mark:Show()
+                3, destination.h * self.scale + 4); Caps(true); mark:Show()
         end
         local z = destination and destination.zone
         if z then

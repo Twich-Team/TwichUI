@@ -79,12 +79,12 @@ function V.Library(w, parent, x, y, width, height, items, spec)
     for i, item in ipairs(items) do
         local id = item[1]
         local tile = U.QuietCard(body, 0, (i - 1) * (rowH + gap), rowW, rowH, function() spec.click(id) end)
-        local size = math.min(28, rowH - 6)
+        local size = math.min(28, rowH - 4)
         local icon = tile:CreateTexture(nil, "ARTWORK")
         icon:SetSize(size, size); icon:SetPoint("LEFT", 6, 0); icon:SetTexture(item[3])
         local label = U.Text(tile, item[2], "supporting", 0, 0, rowW - 66)
         label:ClearAllPoints(); label:SetPoint("LEFT", 40, 0); label:SetPoint("RIGHT", -24, 0)
-        label:SetJustifyH("LEFT"); label:SetMaxLines(2); label:SetTextColor(w.ctx:Color("bodyText"))
+        label:SetJustifyH("LEFT"); label:SetMaxLines(2); label:SetTextColor(w.ctx:Color("titleText"))
         -- one slot at the end of the row: the green check while in use, a plus under the pointer otherwise
         local mark = tile:CreateTexture(nil, "OVERLAY", nil, 2)
         mark:SetTexture(R.PATH .. [[media\guides\status-done-small.tga]])

@@ -926,7 +926,7 @@ local function Build(w)
     -----------------------------------------------------------------------
     -- Preset popover
     -----------------------------------------------------------------------
-    local popover = V.Popover(w, presetButton, 640, 292)
+    local popover = V.Popover(w, presetButton, 640, 392)
     U.Section(popover, "Presets", 14, 11, 300)
     U.Text(popover, "Replaces this tracker's layout. Colors, text and frame stay as they are.", "supporting", 14, 37, 420)
     local copyButton = U.Button(popover, "", 640 - 14 - 190, 12, 190, CopySurface, "secondary", 30)
@@ -934,7 +934,7 @@ local function Build(w)
         if name ~= "Custom" then return L.Preset(name) end
         return layout.preset == "Custom" and layout or L.Custom(target)
     end
-    presets = { popover = popover, cards = V.PresetCards(popover, 14, 64, 612, L.PRESETS, 3, 104, function(art, aw, ah)
+    presets = { popover = popover, cards = V.PresetCards(popover, 14, 64, 612, L.PRESETS, 2, 100, function(art, aw, ah)
         return S.TrackerSample(w, art, aw, ah, { thumbnail = true })
     end, function(name)
         local value = Candidate(name)
@@ -1262,7 +1262,7 @@ local function Build(w)
         if not Look then return end
         Own(opacity, "background", LOOK_PAGE .. "BgOpacity")
         local function Texture() return Custom() and Look.Get("bgTexture") or nil end
-        Thumbs(6, Choices("background", Look.BackgroundChoices), Texture, Fill, OnFrame)
+        Thumbs(4, Choices("background", Look.BackgroundChoices), Texture, Fill, OnFrame)
         Own(Media("All textures", LOOK_PAGE .. "BgTexture", function() return Look.Get("bgTexture") end,
             Fill, OnFrame), "background", LOOK_PAGE .. "BgTexture")
         Own(Color("Fill color", function() return Look.Get("bgColor") end, function(v, merge) Style("bgColor", v, merge) end, OnFrame),
@@ -1271,7 +1271,7 @@ local function Build(w)
     if Look then
         Panel("Border", "border", OnFrame, "frame", "Background border", function()
             local function Border() return Custom() and Look.Get("borderTexture") or nil end
-            Thumbs(6, Choices("border", Look.BorderChoices), Border, function(v) Style("borderTexture", v) end, OnFrame)
+            Thumbs(4, Choices("border", Look.BorderChoices), Border, function(v) Style("borderTexture", v) end, OnFrame)
             Own(Media("All borders", LOOK_PAGE .. "BorderTexture", function() return Look.Get("borderTexture") end,
                 function(v) Style("borderTexture", v) end, OnFrame), "background", LOOK_PAGE .. "BorderTexture")
             Slider("Frame corner size", 25, 150, function() return Store.Get("trackerFrameScale") end,
