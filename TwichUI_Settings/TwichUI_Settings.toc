@@ -142,4 +142,5 @@ center\ForesightConditions.lua
 center\ForesightAppearance.lua
 center\Foresight.lua
 center\System.lua
+center\Sidebar.lua
 center\Shell.lua

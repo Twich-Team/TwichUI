@@ -12,8 +12,10 @@ local pageTitle, pageIcon, pageDescription, pageHeader
 local settingQuery=false
 local refreshTimer,textReflowTimer,lastTextReflow
 local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedFrame, clearFocus, backDestination
-local WIDTH, HEIGHT, SIDEBAR = 1460, 880, 214
+local WIDTH, HEIGHT, SIDEBAR = 1460, 880, 240
 local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 754
+local navScroll,navBody,navGroup
+local navOpen={}   -- categories the player opened or closed since moving to the current one
 local side,sideRule,layoutButton,layoutRule,layoutHint,doneButton,foresightFooter
 local childLists={interface={},combat={},alerts={},adventure={},economy={}}
 -- settings shown somewhere other than the page that declares them
@@ -82,30 +84,55 @@ local function NavPaint()
     local sw=compact and FORESIGHT_SIDE or SIDEBAR
     U.Place(side,win,8,68,sw-8,HEIGHT-116)
     U.Place(sideRule,win,sw,68,1,HEIGHT-118)
-    local y=9
+    if navGroup~=group then navGroup=group; wipe(navOpen) end
+    local inner=sw-8-18
+    U.Place(navScroll,side,8,8,inner,HEIGHT-210)
+    navBody:SetWidth(inner)
+    local D=R.SettingsDiscovery
+    local y, chosenY=0
+    local root=K.Root(currentKey)
     for _,category in ipairs(S.categories) do
         local button=nav[category.key]
         if button then
-            U.Place(button,side,10,y,sw-28)
-            button:SetLabel(category.key=="alerts" and "Alerts" or (category.key=="economy" and "Inventory" or category.label))
-            y=y+40
-            local root=K.Root(currentKey)
-            for _,child in ipairs(childLists[category.key] or {}) do
-                child:SetShown(group==category.key)
-                child:SetSelected(root and root.key==child.route or compact and child.route=="reminders")
-                if group==category.key then U.Place(child,side,22,y,sw-40);y=y+25 end
+            U.Place(button,navBody,0,y,inner)
+            button:SetLabel(category.key=="alerts" and "Alerts" or compact and category.key=="economy" and "Inventory" or category.label)
+            local list=childLists[category.key] or {}
+            local open=navOpen[category.key]
+            if open==nil then open=group==category.key end
+            button:SetExpanded(open)
+            button:SetSelected(group==category.key and (#list==0 or currentKey=="category:"..category.key))
+            if button:IsShown() and group==category.key then chosenY=y end
+            y=y+S.NAV_HEIGHT.category+4
+            for _,child in ipairs(list) do
+                local chosen=root and root.key==child.route or compact and child.route=="reminders" or false
+                child:SetShown(open)
+                child:SetSelected(chosen)
+                if open then
+                    U.Place(child,navBody,23,y,inner-23)
+                    if chosen then chosenY=y end
+                    y=y+S.NAV_HEIGHT.feature+1
+                end
+                local badge=D and D.Badge(child.route)
+                child:SetBadge(badge, badge and D.Summary(child.route))
             end
+            if open and #list>0 then y=y+6 end
         end
+    end
+    navBody:SetHeight(math.max(1,y))
+    navScroll:RefreshLayout()
+    -- the page being read stays in view
+    if chosenY then
+        local tall,at=HEIGHT-210,navScroll:GetVerticalScroll()
+        if chosenY<at then at=chosenY elseif chosenY+S.NAV_HEIGHT.category>at+tall then at=chosenY+S.NAV_HEIGHT.category-tall end
+        navScroll:SetVerticalScroll(math.max(0,math.min(math.max(0,y-tall),at)))
     end
     U.Place(layoutRule,side,12,HEIGHT-195,sw-32,1)
     U.Place(layoutButton,side,12,HEIGHT-181,sw-32,38)
     U.Place(layoutHint,side,16,HEIGHT-139,sw-40)
     layoutHint:Hide()
     for key, button in pairs(nav) do
-        button:SetSelected(group == key and (not childLists[key] or currentKey=="category:"..key))
-        if button.release then
-            button.release:SetShown(not not (R.SettingsDiscovery and R.SettingsDiscovery.GroupBadge(key)))
-        end
+        local badge=R.SettingsDiscovery and R.SettingsDiscovery.GroupBadge(key)
+        button:SetBadge(badge, badge and R.SettingsDiscovery.GroupSummary(key))
     end
     if backButton then
         backButton:SetShown(backDestination~=nil and not compact)
@@ -266,14 +293,11 @@ local function Build()
     local close=C.CloseButton(ctx,win,S.Close,32); close:SetPoint("TOPRIGHT",-15,-16)
     side=U.Panel(win,8,68,SIDEBAR-8,HEIGHT-116,"worked_iron")
     sideRule=C.Divider(ctx,win); sideRule:SetWidth(1); sideRule:SetHeight(HEIGHT-118); sideRule:SetPoint("TOPLEFT",SIDEBAR,-68)
-    local y=15
+    navScroll,navBody=C.Scroll(ctx,side)
     for _,group in ipairs(S.categories) do
         local key=group.key
         local route=key=="home" and "overview" or key=="profiles" and "profiles" or key=="alerts" and "reminders" or "category:"..key
-        local button=C.Navigation(ctx,side,group.label,SIDEBAR-28,function() S.Open(route) end,{icon=IconPath(group.icon,32),height=38})
-        U.Place(button,side,10,y); nav[key]=button
-        button.release=C.Fill(ctx,button,"accentText",.9,"OVERLAY"); button.release:ClearAllPoints(); button.release:SetSize(5,5); button.release:SetPoint("TOPRIGHT",-6,-6); button.release:Hide()
-        y=y+53
+        nav[key]=S.NavRow(ctx,navBody,"category",group.label,IconPath(group.icon,64),function() navOpen[key]=nil; S.Open(route) end)
     end
     local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",mage="Mage",
         magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Restock",workshop="Workshop",auction="Auction House",gear="Gear Comparison",
@@ -283,14 +307,25 @@ local function Build()
     for groupKey,list in pairs(childLists) do
         for _,page in ipairs(K.GroupPages(groupKey)) do
             local route=page.key
-            local button=C.Navigation(ctx,side,labels[route] or page.nav,SIDEBAR-40,function() S.Open(route) end,{height=24})
+            local button=S.NavRow(ctx,navBody,"feature",labels[route] or page.nav,nil,function() S.Open(route) end)
             button.route=route;button:Hide();list[#list+1]=button
         end
     end
+    for key,list in pairs(childLists) do
+        local button=nav[key]
+        if button and #list>0 then
+            button:SetExpander(function()
+                local open=navOpen[key]
+                if open==nil then open=navGroup==key end
+                navOpen[key]=not open
+                NavPaint()
+            end)
+        end
+    end
     layoutRule=C.Divider(ctx,side)
-    layoutButton=U.Button(side,"Unlock & Layout",12,y+28,SIDEBAR-32,function() K.OpenLayoutSetup() end,"primary",38)
+    layoutButton=U.Button(side,"Unlock & Layout",12,HEIGHT-181,SIDEBAR-32,function() K.OpenLayoutSetup() end,"primary",38)
     layoutButton:SetIcon(IconPath("settingsLayout",32))
-    layoutHint=U.Text(side,"Arrange interface elements", "supporting",16,y+77,SIDEBAR-40)
+    layoutHint=U.Text(side,"Arrange interface elements", "supporting",16,HEIGHT-139,SIDEBAR-40)
     viewport,content=C.Scroll(ctx,win); viewport:SetPoint("TOPLEFT",SIDEBAR+24,-84); viewport:SetSize(WIDTH-SIDEBAR-57,HEIGHT-136)
     content:SetWidth(WIDTH-SIDEBAR-57)
     pageHeader=C.Frame(ctx,"Frame",win); U.Place(pageHeader,win,SIDEBAR+24,84,WIDTH-SIDEBAR-57,65)

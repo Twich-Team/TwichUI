@@ -30,7 +30,7 @@ K.GROUPS = {
     { key = "home", icon = "workspaceHome", label = "Home" },
     { key = "interface", icon = "workspaceInterface", label = "Interface" },
     { key = "combat", icon = "workspaceCombat", label = "Combat" },
-    { key = "alerts", icon = "reminders", label = "Alerts & Reminders" },
+    { key = "alerts", icon = "workspaceAlerts", label = "Alerts & Reminders" },
     { key = "adventure", icon = "workspaceAdventure", label = "Adventure" },
     { key = "economy", icon = "workspaceEconomy", label = "Inventory & Economy" },
     { key = "qol", icon = "workspaceQualityOfLife", label = "Quality of Life" },

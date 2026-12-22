@@ -38,18 +38,26 @@ local function CenterIcon(id)
     return {file = ICONS .. id, small = ICONS .. id .. "-small", size = 64, pad = 0, source = "settingsCenterV25"}
 end
 
+-- Owner-approved navigation artwork (media/design-v1/Navigation; docs/design-system/reference-packages).
+local NAV = R.PATH .. [[media\design-v1\Navigation\]]
+local function NavIcon(name)
+    return { file = NAV .. name .. "_64.tga", small = NAV .. name .. "_32.tga", size = 64, pad = 0, source = "navigationArtwork" }
+end
+
 local list = {
-    workspaceHome = CenterIcon("workspaceHome"),
-    workspaceInterface = CenterIcon("workspaceInterface"),
-    workspaceCombat = CenterIcon("workspaceCombat"),
-    workspaceAdventure = CenterIcon("workspaceAdventure"),
-    workspaceEconomy = CenterIcon("workspaceEconomy"),
-    workspaceQualityOfLife = CenterIcon("workspaceQualityOfLife"),
-    workspaceAppearance = CenterIcon("workspaceAppearance"),
-    workspaceProfiles = CenterIcon("workspaceProfiles"),
-    workspaceSystem = CenterIcon("workspaceSystem"),
+    workspaceHome = NavIcon("home"),
+    workspaceInterface = NavIcon("interface"),
+    workspaceCombat = NavIcon("combat"),
+    workspaceAdventure = NavIcon("adventure"),
+    workspaceEconomy = NavIcon("inventory_economy"),
+    workspaceQualityOfLife = NavIcon("quality_of_life"),
+    workspaceAppearance = NavIcon("appearance"),
+    workspaceProfiles = NavIcon("profiles"),
+    workspaceSystem = NavIcon("system"),
     settingsDiscover = CenterIcon("settingsDiscover"),
-    settingsLayout = CenterIcon("settingsLayout"),
+    settingsLayout = NavIcon("unlock_layout"),
+    workspaceAlerts = NavIcon("alerts"),
+    workspaceWhatsNew = NavIcon("whats_new"),
     settingsRelease = CenterIcon("settingsRelease"),
     settingsCustomize = {file = ICONS .. "settingsCustomize", size = 512, aspect = 2, source = "settingsCenterV25"},
     settingsExplore = {file = ICONS .. "settingsExplore", size = 512, aspect = 2, source = "settingsCenterV25"},

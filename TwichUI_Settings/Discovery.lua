@@ -96,3 +96,23 @@ end
 function D.GroupBadge(groupKey)
     return Badge(function(entry) return R.SettingsKit.pages[entry.page].group == groupKey end)
 end
+
+-- What is unseen behind a badge, in words, for its tooltip.
+local function Summary(matches)
+    local lines = {}
+    for _, entry in ipairs(D.entries) do
+        if Available(entry) and not D.IsSeen(entry.id) and matches(entry) then lines[#lines + 1] = entry.title .. ": " .. entry.description end
+    end
+    return table.concat(lines, "\n")
+end
+
+function D.Summary(pageKey)
+    return Summary(function(entry)
+        local page = R.SettingsKit.pages[entry.page]
+        return entry.page == pageKey or page.parent == pageKey
+    end)
+end
+
+function D.GroupSummary(groupKey)
+    return Summary(function(entry) return R.SettingsKit.pages[entry.page].group == groupKey end)
+end
