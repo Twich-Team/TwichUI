@@ -1316,19 +1316,13 @@ function M.SettingsCleanPlan(focused)
         end
         return plan
     end
-    -- A small set for visual approval of the workspace selectors and the shared Canvas: two and three selectors,
-    -- unselected, selected, drag feedback, the overflow panel and 1080p. Compare with Mockups 04 and 05.
+    -- Two views for visual approval of the Canvas panel surfaces: a tall library and inspector, and a full inspector.
     if focused=="canvasrefine" then
         local function Page(id,page,state,arg)
             if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose("quality",id,page,state,nil,nil,nil,arg) end
         end
-        Page("workspace-tracker-screen","adventureTracker","floating")
-        Page("workspace-markers-bar","markersBar","canvas")
         Page("canvas-tracker-element","adventureTracker","selectElement","portraits")
-        Page("canvas-tracker-drag","adventureTracker","dragToRow")
-        Page("canvas-tracker-overflow","adventureTracker","narrowTools")
         Page("canvas-navigation-look","navigationLook","selectWhole")
-        Page("compact-tracker","adventureTracker","compact")
         return plan
     end
     if focused=="acceptance" then

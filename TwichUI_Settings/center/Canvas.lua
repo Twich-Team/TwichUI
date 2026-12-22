@@ -223,6 +223,11 @@ function V.Panel(ctx, parent, x, y, width, height)
     U.Place(p, parent, x, y, width, height)
     p.skin = C.Nine(ctx, p, "Controls/text_field", 8)
     p.skin:Rim(PANEL_RIM)
+    -- The art gives the rounded rim only. Stretched over a tall panel its grain turns into streaks, so the inside
+    -- is a matte of the art's own charcoal, which looks the same at any size and scale.
+    local matte = p:CreateTexture(nil, "BACKGROUND", nil, 2)
+    matte:SetColorTexture(29 / 255, 30 / 255, 29 / 255, 1)
+    matte:SetPoint("TOPLEFT", 3, -3); matte:SetPoint("BOTTOMRIGHT", -3, 3)
     -- panels separate from the window by a slightly lighter tone more than by their outline
     local tone = C.Fill(ctx, p, "bodyText", .016, "BORDER")
     tone:ClearAllPoints(); tone:SetPoint("TOPLEFT", 4, -4); tone:SetPoint("BOTTOMRIGHT", -4, 4)
