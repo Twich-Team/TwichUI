@@ -112,36 +112,38 @@ S.Register("auction",function(w)
     local width,gap=w.width,14
     local columns=width>=760 and 2 or 1
     local column=columns==2 and math.floor((width-gap)/2) or width
-    local panels={}
-    local function Panel(i,title,description,rowId)
-        local panel=U.Panel(w,(i-1)%columns*(column+gap),columns==2 and 0 or (i-1)*150,column,136)
-        U.Section(panel,title,15,10,column-30)
-        U.Place(C.Divider(w.ctx,panel),panel,15,36,column-30,1)
-        local text=U.Text(panel,description,"supporting",15,45,column-30)
-        local field=U.Field(panel,rowId,15,92,column-30)
-        panels[#panels+1]={panel=panel,text=text,field=field}
-        local row=K.rowsById[rowId]
-        if row and row.section then w.focus[row.section.id]=panel end
+    local H,used,cards=U.Quality,{},{}
+    local function Card(title,icon,master,description)
+        local card=H.Card(w,w,title,column,used,{icon=[[Interface\Icons\]]..icon,master=master})
+        local holder=CreateFrame("Frame",nil,card.frame)
+        holder:SetSize(card.inner,1)
+        local text=U.Text(holder,description,"supporting",0,0,card.inner)
+        card.Block(holder,function() return math.max(18,text:GetStringHeight() or 18) end)
+        card.column=#cards%columns+1
+        cards[#cards+1]=card
+        -- how prices and totals work is one hover away instead of a table of fixed sentences
+        card.frame:EnableMouse(true)
+        C.Tooltip(w.ctx,card.frame,{title="How totals are worked out",text=function()
+            local lines={}
+            for _,row in ipairs(K.pages.auction.rows) do
+                if row.kind=="status" and row.section and row.section:GetName()=="Pricing and totals explained" then
+                    lines[#lines+1]=row:GetName()..": "..tostring(row.value() or "Unavailable")
+                end
+            end
+            return table.concat(lines,"\n")
+        end,width=280})
+        for _,row in ipairs(K.pages.auction.rows) do
+            if row.kind=="status" then w.focus[row.id]=card.frame end
+        end
+        return card
     end
-    Panel(1,"Sell from your bags","Select an item at an auctioneer, check its price and post it yourself. A listing below known vendor value requires confirmation.","auctionPosting")
-    Panel(2,"Collected mail gold","See a private chat total for money received when you close the mailbox. Fees and deposits aren't deducted, and the total is reset for each visit.","mailGoldSummary")
-    local info=CreateFrame("Frame",nil,w)
-    info:SetSize(width,1)
-    info:SetHeight(StatusCards("auction","Pricing and totals explained")(info,width,w))
-    U.OnRefresh(w,function()
-        local height=0
-        for _,entry in ipairs(panels) do
-            local y=45+math.max(18,entry.text:GetStringHeight() or 18)+10
-            if entry.field then U.Place(entry.field,entry.panel,15,y,column-30) end
-            height=math.max(height,y+46)
-        end
-        for i,entry in ipairs(panels) do
-            U.Place(entry.panel,w,(i-1)%columns*(column+gap),columns==2 and 0 or (i-1)*(height+gap),column,height)
-        end
-        local top=(columns==2 and 1 or #panels)*(height+gap)
-        U.Place(info,w,0,top)
-        w:SetHeight(top+info:GetHeight()+6)
-    end)
+    Card("Sell from your bags","INV_Misc_Coin_01","auctionPosting","Select an item at an auctioneer, check its price and post it yourself. A listing below known vendor value requires confirmation.")
+    local mail=Card("Collected mail gold","INV_Letter_15","mailGoldSummary","A private chat total of the money received, shown when you close the mailbox. Fees and deposits aren't deducted.")
+    local sample=CreateFrame("Frame",nil,mail.frame)
+    sample:SetSize(mail.inner,22)
+    U.Text(sample,"Example: |cffffd100TwichUI|r  Collected 12|cffffd100g|r 40|cffc7c7cfs|r from your mail.","body",0,2,mail.inner)
+    mail.Block(sample,22)
+    U.OnRefresh(w,function() w:SetHeight(H.Columns(w,cards,0,columns)+6) end)
 end)
 
 local function RestockList(parent,width,w)

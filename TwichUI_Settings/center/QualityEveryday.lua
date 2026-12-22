@@ -7,17 +7,18 @@ local H = U.Quality
 ---------------------------------------------------------------------------
 -- Quality of life: one compact card per convenience, its rules under its switch.
 ---------------------------------------------------------------------------
+local ICONS = [[Interface\Icons\]]
 local QOL = {
-    { "Summons", { { "qolSummons", "Accept summons" }, { "qolSummonsFrom", "From" }, { "qolSummonsWait", "Wait" } } },
-    { "Resurrection", { { "qolResurrect", "Accept resurrection" }, { "qolResurrectCombat", "Also from fighters" } } },
-    { "Battlegrounds", { { "qolReleasePvP", "Release spirit" }, { "qolReleaseWait", "Wait" } } },
-    { "Duels", { { "qolDuels", "Decline duels" }, { "qolDuelsFrom", "Still allow" }, { "qolDuelsToDeath", "Also to the death" } } },
-    { "Invitations", { { "qolInvites", "Accept invitations" }, { "qolInvitesFrom", "From" } } },
-    { "Unwanted invitations", { { "qolDeclineInvites", "Decline invitations" }, { "qolDeclineInvitesFrom", "Still allow" } } },
-    { "Menus and Group Finder", { { "qolQuickKeybind", "Quick Keybind button" }, { "qolGroupFinderZones", "Leader zones on listings" } } },
-    { "Error messages", { { "qolHideErrors", "Hide error messages" }, { "qolHideErrorsKeep", "Keep important ones" },
+    { "Summons", icon = "Spell_Shadow_Twilight", master = "qolSummons", { { "qolSummons", "Accept summons" }, { "qolSummonsFrom", "From" }, { "qolSummonsWait", "Wait" } } },
+    { "Resurrection", icon = "Spell_Holy_Resurrection", master = "qolResurrect", { { "qolResurrect", "Accept resurrection" }, { "qolResurrectCombat", "Also from fighters" } } },
+    { "Battlegrounds", icon = "INV_BannerPVP_02", master = "qolReleasePvP", { { "qolReleasePvP", "Release spirit" }, { "qolReleaseWait", "Wait" } } },
+    { "Duels", icon = "Ability_DualWield", master = "qolDuels", { { "qolDuels", "Decline duels" }, { "qolDuelsFrom", "Still allow" }, { "qolDuelsToDeath", "Also to the death" } } },
+    { "Invitations", icon = "INV_Letter_15", master = "qolInvites", { { "qolInvites", "Accept invitations" }, { "qolInvitesFrom", "From" } } },
+    { "Unwanted invitations", icon = "INV_Misc_Note_01", master = "qolDeclineInvites", { { "qolDeclineInvites", "Decline invitations" }, { "qolDeclineInvitesFrom", "Still allow" } } },
+    { "Menus and Group Finder", icon = "INV_Misc_Key_03", { { "qolQuickKeybind", "Quick Keybind button" }, { "qolGroupFinderZones", "Leader zones on listings" } } },
+    { "Error messages", icon = "INV_Misc_Bell_01", master = "qolHideErrors", { { "qolHideErrors", "Hide error messages" }, { "qolHideErrorsKeep", "Keep important ones" },
         { "qolHideErrorSpeech", "Silence error speech" } } },
-    { "Sparkles", { { "qolLootSparkles", "Quest items" }, { "qolHerbSparkles", "Herbs" }, { "qolOreSparkles", "Ore" } } },
+    { "Sparkles", icon = "INV_Misc_Gem_Sapphire_02", { { "qolLootSparkles", "Quest items" }, { "qolHerbSparkles", "Herbs" }, { "qolOreSparkles", "Ore" } } },
 }
 
 S.Register("qol", function(w)
@@ -25,7 +26,7 @@ S.Register("qol", function(w)
     local width = H.ColumnWidth(w, 3)
     local used, cards = {}, {}
     for _, spec in ipairs(QOL) do
-        local card = H.Card(w, w, spec[1], width, used)
+        local card = H.Card(w, w, spec[1], width, used, { icon = ICONS .. spec.icon, master = spec.master })
         for index, entry in ipairs(spec[2]) do
             local row = K.rowsById[entry[1]]
             card.Add(entry[1], { label = entry[2], stacked = row and row.kind == "dropdown" or false })
@@ -125,30 +126,26 @@ S.Register("notifications", function(w)
             end
         end
     end
-    local function Card(title, ids, kind)
-        local card = H.Card(w, w, title, width, used)
+    local function Card(title, ids, kind, icon, master)
+        local card = H.Card(w, w, title, width, used, { icon = [[Interface\Icons\]] .. icon, master = master })
         for _, entry in ipairs(ids) do card.Add(entry[1], { label = entry[2] }) end
         if kind then Sample(card, kind) end
         cards[#cards + 1] = card
         return card
     end
     Card("Zone arrival", { { "arrival", "Show arrival cards" }, { "arrivalSubzones", "Also smaller places" },
-        { "arrivalDungeons", "Dungeons and raids" }, { "arrivalHold", "How long it stays" } }, "arrival").column = 1
+        { "arrivalDungeons", "Dungeons and raids" }, { "arrivalHold", "How long it stays" } }, "arrival", "INV_Misc_Map_01", "arrival").column = 1
     Card("Friend login", { { "friendLogin", "Battle.net friend cards" }, { "friendLoginSound", "Soft chime" },
-        { "friendLoginChime", "Chime" }, { "friendLoginChannel", "Volume follows" }, { "notifications:hear-the-chime" } }, "friend").column = 2
-    Card("New training", { { "trainingNotice", "Show at level-up" }, { "trainingStyle", "Card style" } }, "training").column = 1
-    Card("Party deaths", { { "partyDeath", "Show a card" }, { "partyDeathSound", "Play a lament" } }, "partydeath").column = 2
-    local all = Card("All cards", { { "arrivalReducedMotion", "Reduced motion" }, { "previewSounds", "Sounds in samples" } })
+        { "friendLoginChime", "Chime" }, { "friendLoginChannel", "Volume follows" }, { "notifications:hear-the-chime" } }, "friend", "Spell_ChargePositive", "friendLogin").column = 2
+    Card("New training", { { "trainingNotice", "Show at level-up" }, { "trainingStyle", "Card style" } }, "training", "INV_Misc_Book_09", "trainingNotice").column = 1
+    Card("Party deaths", { { "partyDeath", "Show a card" }, { "partyDeathSound", "Play a lament" } }, "partydeath", "INV_Misc_Bone_HumanSkull_01", "partyDeath").column = 2
+    local all = Card("All cards", { { "arrivalReducedMotion", "Reduced motion" }, { "previewSounds", "Sounds in samples" } }, nil, "INV_Misc_Gear_01")
     all.column = 1
     Sample(all, "welcome")
     all.Add("notifications:test-coordinated-sequence")
     all.Add("notifications:clear-previews")
+    -- the look is the feature's other workspace, in the selector above
     if K.pages.notificationsLook then
-        local row = CreateFrame("Frame", nil, all.frame)
-        row:SetSize(all.inner, 32)
-        U.Button(row, "Fonts, colors and backdrop", 0, 0, all.inner, function() U.Go("notificationsLook") end, "primary")
-        all.Block(row, 32)
-        w.focus["notifications:notification-appearance"] = row
         used["notifications:notification-appearance"] = true
         used["notifications:notification-appearance-2"] = true
     end

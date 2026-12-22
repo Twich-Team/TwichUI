@@ -35,21 +35,45 @@ end
 
 -- A titled card that stacks real setting rows (by id) and custom blocks, hiding what a row's own
 -- predicates hide. Returns the card; card.layout() places everything and returns its height.
-function H.Card(w, parent, title, width, used)
+-- options.icon pictures the card's subject. options.master names the card's on/off row: its switch moves into
+-- the heading, and the picture greys while it is off, so a page of cards reads at a glance.
+function H.Card(w, parent, title, width, used, options)
+    options = options or {}
     local panel = U.Panel(parent, 0, 0, width, 40)
     local top = 8
     if title then
-        U.Section(panel, title, 14, 10, width - 28)
-        U.Place(C.Divider(w.ctx, panel), panel, 14, 35, width - 28, 1)
-        top = 44
+        local master = options.master and K.rowsById[options.master]
+        master = master and master.kind == "checkbox" and master or nil
+        local left = 14
+        if options.icon then
+            local art = panel:CreateTexture(nil, "ARTWORK")
+            art:SetSize(22, 22); U.Place(art, panel, 12, 8, 22, 22)
+            art:SetTexture(options.icon); art:SetTexCoord(.08, .92, .08, .92)
+            left = 42
+            if master then
+                local setting = master:GetSetting()
+                U.OnRefresh(panel, function()
+                    local on = setting:GetValue() == true
+                    art:SetDesaturated(not on); art:SetAlpha(on and 1 or .55)
+                end)
+            end
+        end
+        U.Section(panel, title, left, 10, width - left - (master and 66 or 14))
+        U.Place(C.Divider(w.ctx, panel), panel, 14, 37, width - 28, 1)
+        top = 46
+        if master then
+            -- the switch keeps its own tooltip and search focus; the heading is its label
+            local field = U.Field(panel, master.id, width - 78, 4, 64, { label = "" })
+            if field and used then used[master.id] = true end
+        end
     end
     local card = { frame = panel, width = width, inner = width - 28 }
     local items = {}
-    function card.Add(id, options)
+    function card.Add(id, rowOptions)
         local row = K.rowsById[id]
-        if not row or not KINDS[row.kind] then return end
+        if not row or not KINDS[row.kind] or id == options.master and row.kind == "checkbox" and title then return end
         local opts = {}
-        for k, v in pairs(options or {}) do opts[k] = v end
+        for k, v in pairs(rowOptions or {}) do opts[k] = v end
         if opts.stacked == nil then opts.stacked = row.kind == "dropdown" and width < 620 end
         local field, height = U.Field(panel, id, 14, top, card.inner - (opts.indent or 0), opts)
         if not field then return end

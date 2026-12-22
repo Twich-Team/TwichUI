@@ -165,6 +165,12 @@ Shared causes, fixed first:
 | The same destination offered twice | world map places | Batch 1: the banner is removed, the tab stays |
 | Recovery snapshot table overlaps the backup line | profiles | Batch 1: fixed |
 
+Batch 2 (audit of the remaining pages used the 68 native screenshots of `217b835473e0`):
+
+- Quality of life, notification cards, hazard alerts: each card has a picture and its master switch in the heading.
+- Notifications: Cards and Appearance are now workspaces of one feature.
+- Auction House: two cards with master switches and a sample mail line; the fixed pricing table is a tooltip. A preview of the Sell from Bags tab is still missing.
+
 Open per-page findings, in batch order:
 
 1. Adventure and economy: Guild Locations and World Map are plain forms; loot roll card settings are a long slider list with the placement actions buried in it; Cozy Bag quest guide and notice are mostly empty.

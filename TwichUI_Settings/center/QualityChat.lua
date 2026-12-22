@@ -512,8 +512,9 @@ S.Register("hazard", function(w)
     for index, category in ipairs(HZ.CATEGORIES) do
         local key, label, meaning = category[1], category[2], category[3]
         local cap = key:sub(1, 1):upper() .. key:sub(2)
-        local card = H.Card(w, w, label .. " alerts", width, used)
-        card.Add("hazard" .. cap .. "On", { label = "Enabled" })
+        local card = H.Card(w, w, label .. " alerts", width, used,
+            { icon = [[Interface\Icons\]] .. (({ "Spell_Fire_Fire", "Spell_Nature_Lightning", "Spell_Shadow_ShadowBolt" })[index] or "INV_Misc_Bell_01"),
+                master = "hazard" .. cap .. "On" })
         card.Add("hazard" .. cap .. "Sound", { label = "Sound", stacked = true })
         local row = CreateFrame("Frame", nil, card.frame)
         row:SetSize(card.inner, 32)

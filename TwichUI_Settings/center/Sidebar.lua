@@ -112,6 +112,10 @@ S.Workspaces = {
         { route = "markersWorld", label = "World Markers", icon = "mapPins" },
         { route = "markersBar", label = "Marker Bar", icon = "markers", shown = function() return R.MarkerBar ~= nil end },
     },
+    notifications = {
+        { route = "notifications", label = "Cards", icon = "notifications" },
+        { route = "notificationsLook", label = "Appearance", icon = "appearance" },
+    },
     navigation = {
         { route = "navigation", label = "Behavior", icon = "navigation" },
         { route = "navigationLook", label = "Appearance", icon = "appearance" },
