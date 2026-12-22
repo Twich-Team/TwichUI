@@ -25,7 +25,7 @@ local function Image(parent, path, x, y, w, h)
 end
 
 ---------------------------------------------------------------------------
--- Who receives it
+-- A character's own portrait when the game has one; the sharing glyph otherwise. Never a made-up face.
 ---------------------------------------------------------------------------
 local function UnitFor(name)
     local SH = R.Share
@@ -37,8 +37,6 @@ local function UnitFor(name)
         if UnitExists(unit) and UnitIsPlayer(unit) and SH.SameName(GetUnitName(unit, true), name) then return unit end
     end
 end
-
--- The character's own portrait when the game has one; the sharing glyph otherwise. Never a made-up face.
 local function Portrait(texture, unit)
     if unit and SetPortraitTexture then
         texture:SetTexCoord(0, 1, 0, 1); SetPortraitTexture(texture, unit)
@@ -47,139 +45,12 @@ local function Portrait(texture, unit)
     end
 end
 
-local function People()
-    local out, seen = {}, {}
-    local function Add(name, where)
-        name = name and R.Share.FullName(name)
-        if not name or seen[name:lower()] or R.Share.SameName(name, R.Share.SelfName()) then return end
-        seen[name:lower()] = true
-        out[#out + 1] = { value = name, label = Short(name) .. "  ·  " .. where }
-    end
-    if UnitExists("target") and UnitIsPlayer("target") then Add(GetUnitName("target", true), "your target") end
-    if IsInGroup() then
-        local prefix, n = IsInRaid() and "raid" or "party", IsInRaid() and 40 or 4
-        for i = 1, n do
-            if UnitExists(prefix .. i) then Add(GetUnitName(prefix .. i, true), "in your group") end
-        end
-    end
-    if C_FriendList and C_FriendList.GetNumFriends then
-        for i = 1, math.min(C_FriendList.GetNumFriends() or 0, 50) do
-            local info = C_FriendList.GetFriendInfoByIndex(i)
-            if info and info.connected then Add(info.name, "friend, online") end
-        end
-    end
-    if #out == 0 then out[1] = { value = "", label = "No one nearby; type a name" } end
-    return out
-end
-
--- A recipient card: name field, a list of people the game knows about, and what is known about the one named.
-local function Recipient(ctx, parent, x, y, width, changed)
-    local box = U.Panel(parent, x, y, width, 176)
-    U.Section(box, "Recipient", 12, 10, width - 24)
-    local face = Image(box, "", 12, 40, 48, 48)
-    local name = Line(box, "", "heading", 70, 42, width - 82)
-    local known = Line(box, "", "muted", 70, 68, width - 82)
-    local api = {}
-    local input = C.Input(ctx, box, width - 24, "", function() api.Refresh(); changed() end)
-    U.Place(input, box, 12, 98)
-    local pick = C.Dropdown(ctx, box, width - 24, People, nil, function(value)
-        if value ~= "" then input:SetText(value); api.Refresh(); changed() end
-    end, { maxRows = 8 })
-    U.Place(pick, box, 12, 136)
-    if pick.SetPlaceholder then pick:SetPlaceholder("Choose someone…") end
-    function api.Refresh()
-        local text = input:GetText()
-        local unit = not S.reviewPrivacy and UnitFor(text) or nil
-        Portrait(face, unit)
-        name:SetText(text ~= "" and Clean(text, 40) or "No one chosen")
-        known:SetText(text == "" and Clean(R.Share.NameHint())
-            or unit == "target" and "Your target"
-            or unit and "In your group"
-            or "Online status unknown")
-    end
-    function api.Name() return input:GetText() end
-    function api.Set(value) input:SetText(value or ""); api.Refresh() end
-    api.input, api.frame = input, box
-    api.Refresh()
-    return api
-end
-
----------------------------------------------------------------------------
--- Share from a feature: the same recipient and the same send, over the page you are on
----------------------------------------------------------------------------
-local dialogs = setmetatable({}, { __mode = "k" })
-
+-- Share from a feature or a rule: the same steps, with what is shared already chosen.
 -- spec = { feature = a TwichUI settings group id } or { reminder = a saved reminder's id, name = its name }
+local preset
 function S.ShareDialog(spec)
-    local window = S.Frame()
-    if not window then return end
-    local d = dialogs[window]
-    if not d then
-        local ctx = R.DesignTheme.New(R.DesignAppearance and R.DesignAppearance.Overrides())
-        local modal = C.Modal(ctx, window, 420, 452, {})
-        d = { modal = modal, ctx = ctx }
-        dialogs[window] = d
-        Image(modal, R.DesignTheme.Utility("share", "brass", 64), 18, 16, 26, 26)
-        d.title = Line(modal, "", "heading", 52, 18, 320)
-        C.CloseButton(ctx, modal, function() modal:Close() end, 24):SetPoint("TOPRIGHT", -12, -14)
-        local item = U.Panel(modal, 18, 56, 384, 64)
-        d.item = Line(item, "", "heading", 14, 10, 356)
-        d.detail = Line(item, "", "muted", 14, 38, 356)
-        d.audience = C.Dropdown(ctx, modal, 384, function()
-            return { { value = "player", label = "One player" }, { value = "group", label = "Everyone in my group", disabled = not IsInGroup() },
-                { value = "guild", label = "Online guild members", disabled = not IsInGuild() } }
-        end, "player", function(value) d.mode = value; d.Paint() end)
-        U.Place(d.audience, modal, 18, 130)
-        d.to = Recipient(ctx, modal, 18, 170, 384, function() d.error = nil; d.Paint() end)
-        d.message = U.Text(modal, "", "muted", 18, 356, 384)
-        d.message:SetMaxLines(3)
-        U.Button(modal, "Cancel", 18, 406, 120, function() modal:Close() end, "secondary", 32)
-        d.send = U.Button(modal, "Send invitation", 222, 406, 180, function()
-            if S.reviewPrivacy or not On() then return end
-            local spec_, ok, message = d.spec
-            if spec_.reminder then
-                local RS = R.ReminderShare
-                local target = d.mode == "group" and RS.GROUP or d.mode == "guild" and RS.GUILD or d.to.Name()
-                local function Offer()
-                    local sent, result = RS.Send(spec_.reminder, target)
-                    if sent then modal:Close(); S.OpenSharing("activity") else d.error = result; d.Paint() end
-                end
-                if d.mode ~= "player" then
-                    R.Interact.Confirm("TWICHUI_SHARE_AUDIENCE", "Offer this reminder to every online member of your " .. d.mode .. "?", Offer, { accept = "Send" })
-                else Offer() end
-            else
-                local pack = R.Setups:Compose({ feature = spec_.feature })
-                if not pack then d.error = "There is nothing to share for this feature here."; d.Paint() return end
-                ok, message = R.Share:SendTo(d.to.Name(), false, pack)
-                if ok then modal:Close(); S.OpenSharing("transfer") else d.error = message; d.Paint() end
-            end
-        end, "primary", 32)
-        d.Paint = function()
-            local reminder = d.spec.reminder ~= nil
-            d.audience:SetShown(reminder)
-            d.to.frame:SetShown(not reminder or d.mode == "player")
-            local needsName = not reminder or d.mode == "player"
-            local reason = not On() and "Turn on Configuration sharing to send."
-                or R.Share.Blocked() and "Sharing is blocked here (instance restrictions)."
-            d.message:SetText(Clean(d.error or reason or "They are asked first and choose what to apply."))
-            d.send:SetEnabled(not S.reviewPrivacy and not reason and (not needsName or d.to.Name() ~= ""))
-        end
-    end
-    d.spec, d.mode, d.error = spec, "player", nil
-    if spec.reminder then
-        d.title:SetText("Share reminder")
-        d.item:SetText(Clean(spec.name or "Reminder", 60))
-        d.detail:SetText("Added for them turned off. Nothing is replaced.")
-    else
-        local group = R.TwichConfig.Group(spec.feature)
-        d.title:SetText("Share " .. Clean(group and group.label or "feature", 40))
-        d.item:SetText(Clean(group and group.label or "", 60))
-        d.detail:SetText("Your current settings for this feature only.")
-    end
-    d.audience:SetValue("player")
-    d.to.Set("")
-    d.Paint()
-    d.modal:Open()
+    preset = spec
+    S.OpenSharing("send")
 end
 
 -- The settings group a page can share, or nil: only what the sharing format carries and this client can read.
@@ -226,7 +97,8 @@ S.Register("sharing", function(w)
     local ctx, width = w.ctx, w.width
     local SH, ST, TC, ES = R.Share, R.Setups, R.TwichConfig, R.Ellesmere
     local view, tab, scroll = "home", "inbox", 0
-    local reviewKey, focusSession, lastSend, notice
+    local reviewKey, focusSession, notice
+    local sending, Start   -- the guided send steps, built with their view below
     local Show, Refresh
     local views = {}
     local function View(key)
@@ -271,8 +143,8 @@ S.Register("sharing", function(w)
         body:SetMaxLines(3)
         return U.Button(card, label, tx, cardH - 56, cardW - tx - 16, click, variant, 34)
     end
-    local shareSetup = Hero(0, "ShareSetup-1024", "Share a setup", "Your TwichUI settings, with the profiles and layout you choose.", "Share my setup", "primary", function() Show("send") end)
-    Hero(cardW + 16, "ShareFeature-1024", "Share a feature", "One part of your setup, such as a bar or an alert.", "Choose a feature", "secondary", function() Show("feature") end)
+    local shareSetup = Hero(0, "ShareSetup-1024", "Share a setup", "Your TwichUI settings, with the profiles and layout you choose.", "Share my setup", "primary", function() Start() end)
+    Hero(cardW + 16, "ShareFeature-1024", "Share a feature", "One part of your setup, such as a bar or an alert.", "Choose a feature", "secondary", function() Start(); sending.ReviewStep("features") end)
 
     local top = 66 + cardH + 16
     local tabs = C.Segmented(ctx, home, 420, { { value = "inbox", label = "Inbox" }, { value = "activity", label = "Activity" }, { value = "saved", label = "Saved setups" } }, "inbox",
@@ -340,7 +212,7 @@ S.Register("sharing", function(w)
             local mine = ST.Mine()
             if mine then
                 out[#out + 1] = { who = "Yours", what = "Saved addon settings · version " .. (mine.version or 1), status = "Saved on this account",
-                    time = When(mine.created), action = "Send", run = function() Show("send") end }
+                    time = When(mine.created), action = "Send", run = function() Start() end }
             end
             for _, src in ipairs(ST.Sources()) do
                 out[#out + 1] = { who = Clean(src.from, 40), what = Clean(src.pack.label or "TwichUI setup", 60), status = "Received",
@@ -374,98 +246,19 @@ S.Register("sharing", function(w)
     end
 
     -----------------------------------------------------------------------
-    -- Send a setup
+    -- Send: guided steps (center/SharingSend.lua)
     -----------------------------------------------------------------------
     local send = View("send")
-    Heading(send, "Share a setup", "Choose what goes, then who gets it. Nothing of yours changes.")
-    Back(send)
-    local leftW = math.floor(width * .56)
-    local what = U.Panel(send, 0, 66, leftW, 420)
-    U.Section(what, "Included in this send", 14, 12, leftW - 28)
-    local include = { twichui = true, eui = false, editMode = false, addons = false }
-    local checks = {}
-    local PART = { { "twichui", "TwichUI settings" }, { "eui", "EllesmereUI profile" }, { "addons", "Other addon settings" }, { "editMode", "Blizzard Edit Mode layout" } }
-    for i, def in ipairs(PART) do
-        local y = 46 + (i - 1) * 68
-        local key = def[1]
-        local check = C.Check(ctx, what, def[2], include[key], function(value) include[key] = value == true; Refresh() end, false, { plain = true })
-        U.Place(check, what, 14, y, leftW - 28)
-        check.note = Line(what, "", "muted", 46, y + 34, leftW - 60)
-        checks[key] = check
-    end
-    U.Button(what, "Choose addon settings…", 14, 330, 220, function()
-        if not S.reviewPrivacy and R.Window then R.Window:ShowChoose() end
-    end, "secondary", 32)
-    U.Button(what, "Inspect saved contents…", 246, 330, 210, function()
-        if not S.reviewPrivacy and R.ExplorerWindow then R.ExplorerWindow.Show("share:preview"); S.Close() end
-    end, "secondary", 32)
-    local promise = U.Text(what, "Private, per-character and account data is never included.", "muted", 14, 380, leftW - 28)
-    promise:SetMaxLines(2)
-    local sendTo = Recipient(ctx, send, leftW + 12, 66, width - leftW - 12, function() notice = nil; Refresh() end)
-    local sendNote = U.Text(send, "", "muted", leftW + 12, 254, width - leftW - 12)
-    sendNote:SetMaxLines(5)
-    local sendButton = U.Button(send, "Send invitation", leftW + 12, 450, width - leftW - 12, function()
-        if S.reviewPrivacy or not On() then return end
-        local pack = ST:Compose(include)
-        if not pack then notice = "Tick at least one thing to send."; Refresh() return end
-        local ok, reason = SH:SendTo(sendTo.Name(), false, pack)
-        if ok then lastSend = { name = sendTo.Name(), include = include }; notice, focusSession = nil, nil; Show("transfer")
-        else notice = reason; Refresh() end
-    end, "primary", 36)
-
-    local function PaintSend()
-        local mine = not S.reviewPrivacy and ST.Mine()
-        local tables = 0
-        for _ in pairs(mine and mine.tables or {}) do tables = tables + 1 end
-        local euiName = not S.reviewPrivacy and ES.ChosenProfile and ES.ChosenProfile()
-        checks.twichui.note:SetText("The features ticked for sharing, as they are now.")
-        checks.eui.note:SetText(euiName and ("Profile \"" .. Clean(euiName, 40) .. "\", read now.") or "No EllesmereUI profile is chosen.")
-        checks.addons.note:SetText(tables > 0 and ("%s, as saved %s."):format(Plural(tables, "settings table"), When(mine.created)) or "None saved yet.")
-        checks.editMode.note:SetText("Your active layout. They import it themselves.")
-        checks.eui:SetEnabled(euiName ~= nil and euiName ~= false)
-        checks.addons:SetEnabled(tables > 0)
-        if tables == 0 then include.addons = false; checks.addons:SetValue(false) end
-        if not euiName then include.eui = false; checks.eui:SetValue(false) end
-        sendTo.Refresh()
-        local busy = SH.outgoing and SH.outgoing.stage ~= "done" and SH.outgoing.stage ~= "failed"
-        local reason = not On() and "Turn on Configuration sharing to send."
-            or SH.Blocked() and "Sharing is blocked here (instance restrictions)."
-            or busy and "One send at a time."
-            or sendTo.Name() == "" and "Choose who receives it."
-            or not (include.twichui or include.eui or include.addons or include.editMode) and "Tick at least one thing."
-        sendNote:SetText(Clean(notice or reason or "They are asked before anything downloads, then choose what to apply."))
-        sendButton:SetEnabled(not S.reviewPrivacy and not reason)
-    end
-
-    -----------------------------------------------------------------------
-    -- Share a feature
-    -----------------------------------------------------------------------
-    local feature = View("feature")
-    Heading(feature, "Share a feature", "One feature's current settings. The recipient reviews before applying.")
-    Back(feature)
-    local tiles, tileAt = {}, 0
-    local tileW = math.floor((width - 24) / 3)
-    for i = 1, 27 do
-        tiles[i] = U.Button(feature, "", ((i - 1) % 3) * (tileW + 12), 66 + math.floor((i - 1) / 3) * 44, tileW, function()
-            local id = tiles[i].id
-            if id and not S.reviewPrivacy then S.ShareDialog({ feature = id }) end
-        end, "secondary", 36)
-    end
-    local reminderTile = U.Button(feature, "One reminder (choose it in Foresight)…", 0, 66 + 9 * 44 + 8, tileW * 2 + 12, function() S.Open("reminders") end, "secondary", 36)
-    local featureMore = Line(feature, "", "muted", 0, 530, width)
-    feature:EnableMouseWheel(true)
-    feature:SetScript("OnMouseWheel", function(_, delta) tileAt = math.max(0, tileAt - delta * 3); Refresh() end)
-    local function PaintFeature()
-        local usable = {}
-        for _, g in ipairs(TC.GroupList()) do if g.usable then usable[#usable + 1] = g end end
-        tileAt = math.min(tileAt, math.max(0, math.ceil((#usable - 27) / 3) * 3))
-        for i, tile in ipairs(tiles) do
-            local g = usable[tileAt + i]
-            tile:SetShown(g ~= nil)
-            if g then tile.id = g.id; tile:SetLabel(Clean(g.label, 40)); tile:SetEnabled(On()) end
-        end
-        reminderTile:SetEnabled(On())
-        featureMore:SetText(#usable > 27 and "Scroll for more features." or "")
+    sending = S.SharingSend(ctx, send, width, {
+        done = function(where)
+            focusSession = nil
+            if where == "activity" then tab, scroll = "activity", 0; Show("home") else Show("transfer") end
+        end,
+        leave = function() Show("home") end,
+    })
+    Start = function(spec)
+        sending.Start(spec)
+        Show("send")
     end
 
     -----------------------------------------------------------------------
@@ -689,7 +482,10 @@ S.Register("sharing", function(w)
     -- One transfer
     -----------------------------------------------------------------------
     local transfer = View("transfer")
-    Heading(transfer, "Transfer", "You can close this; the transfer carries on.")
+    local transferTitle, transferSub = Heading(transfer, "Transfer", "You can close this; the transfer carries on.")
+    local stepBar = C.Frame(ctx, "Frame", transfer)
+    U.Place(stepBar, transfer, 0, 0, width - 130, 50)
+    local paintSteps = S.StepIndicator(ctx, stepBar, 0, width - 130, S.SharingSteps)
     Back(transfer)
     local board = U.Panel(transfer, 0, 66, width, 420)
     local half = math.floor(width / 2)
@@ -714,8 +510,7 @@ S.Register("sharing", function(w)
         if not S.reviewPrivacy and current then R.Sharing.Cancel(current); Refresh() end
     end, "secondary", 34)
     local again = U.Button(board, "Try again…", half - 95, 374, 190, function()
-        if lastSend then sendTo.Set(lastSend.name) end
-        Show("send")
+        sending.Again(); Show("send")
     end, "primary", 34)
 
     local function PickSession()
@@ -732,6 +527,9 @@ S.Register("sharing", function(w)
         current = PickSession()
         if not current then Show("home") return end
         local s, out = current, current.role == "out"
+        local stepped = out and s.kind ~= "layout"
+        stepBar:SetShown(stepped); transferTitle:SetShown(not stepped); transferSub:SetShown(not stepped)
+        if stepped then paintSteps(s.stage == "done" and 6 or 5) end
         focusSession = not s.sample and s or nil
         local them = s.sample and s.who or Short(s.who)
         Portrait(meFace, "player"); meName:SetText(S.reviewPrivacy and "You" or Clean(UnitName("player"), 30))
@@ -802,7 +600,7 @@ S.Register("sharing", function(w)
     end
 
     local paint = {
-        home = PaintHome, send = PaintSend, feature = PaintFeature, offer = PaintOffer, review = PaintReview, transfer = PaintTransfer,
+        home = PaintHome, send = function() sending.Paint() end, offer = PaintOffer, review = PaintReview, transfer = PaintTransfer,
         options = function() transportHelp:SetText(Clean(SH.TRANSPORT_HELP[SH.Transport()], 300)) end,
     }
     Refresh = function()
@@ -820,7 +618,8 @@ S.Register("sharing", function(w)
         Refresh()
     end
     function w:ShowView(key)
-        if key == "activity" then tab, scroll = "activity", 0; Show("home")
+        if key == "send" then local spec = preset; preset = nil; Start(spec)
+        elseif key == "activity" then tab, scroll = "activity", 0; Show("home")
         elseif key == "transfer" then focusSession = nil; Show("transfer")
         elseif views[key] then Show(key) end
     end
@@ -858,18 +657,13 @@ S.Register("sharing", function(w)
     w.review.home = function() tab = "inbox"; Show("home") end
     w.review.activity = function() w:ShowView("activity") end
     w.review.saved = function() tab, scroll = "saved", 0; Show("home") end
-    w.review.send = function() Show("send") end
-    w.review.feature = function() Show("feature") end
     w.review.review = function(key) reviewKey = key or reviewKey; Show("review") end
     w.review.transfer = function() Show("transfer") end
     w.review.options = function() Show("options") end
-    w.review.dialog = function()
-        Show("feature")
-        for _, g in ipairs(TC.GroupList()) do
-            if g.usable then S.ShareDialog({ feature = g.id }) return end
-        end
-    end
-
-    Show(pending or "home")
+    if R.SharingResume then
+        R.SharingResume = nil
+        sending.Resume(); Show("send")
+    elseif pending then w:ShowView(pending)
+    else Show("home") end
     w:SetHeight(660)
 end)

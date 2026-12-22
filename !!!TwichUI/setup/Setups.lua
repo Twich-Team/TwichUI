@@ -311,18 +311,36 @@ function ST:Compose(opts)
         format = 2, created = time(), version = (old and old.version) or 1, source = CharKey(),
         sourceName = (GetUnitName and GetUnitName("player", true)) or UnitName("player"), tables = {},
     }
-    if opts.feature then
-        local g = TC and TC.Group(opts.feature)
-        if not g then return nil end
-        local selection = {}
-        for _, other in ipairs(TC.Groups()) do selection[other.id] = other.id == opts.feature end
+    -- one or several TwichUI features on their own (opts.features = { [group id] = true })
+    local features = opts.features or (opts.feature and { [opts.feature] = true })
+    if features then
+        local selection, labels, ids = {}, {}, {}
+        for _, g in ipairs(TC and TC.Groups() or {}) do
+            selection[g.id] = features[g.id] == true
+            if features[g.id] then labels[#labels + 1], ids[#ids + 1] = g.label, g.id end
+        end
+        if #ids == 0 then return nil end
         mine.twichui = TC.Build({ selection = selection })
-        mine.scope, mine.label = opts.feature, g.label
+        mine.scope = #ids == 1 and ids[1] or "features"
+        mine.label = #ids == 1 and labels[1] or (#ids .. " features")
         return mine.twichui and mine or nil
     end
-    if opts.addons and old then
-        for name, e in pairs(old.tables or {}) do mine.tables[name] = e end
-        mine.addons = old.addons
+    if opts.addons then
+        -- this session's scan is the current data; without one, what was last saved
+        if ST.capture then
+            for name, sel in pairs(db.selection) do
+                local cap = ST.capture[name]
+                if sel and cap and not R.Ellesmere.IsTable(name) then
+                    mine.tables[name] = { owner = cap.owner, data = cap.data, hash = ST.Hash(cap.data) }
+                end
+            end
+            mine.addons = ST:BuildAddonList()
+        elseif old then
+            for name, e in pairs(old.tables or {}) do
+                if not (opts.owners and opts.owners[e.owner] == false) then mine.tables[name] = e end
+            end
+            mine.addons = old.addons
+        end
     end
     if opts.twichui and TC then mine.twichui = TC.Build() end
     if opts.eui then mine.eui = R.Ellesmere.Build() end
@@ -1051,7 +1069,11 @@ R:On("PLAYER_LOGIN", function()
         local groups = ST:DetectedByAddon()
         R.Print("found settings for %d addons. Pick what to share in the window.", #groups)
         if not db.restoreNext then
-            C_Timer.After(1, function() if R.Window then R.Window:Show("share") end end)
+            C_Timer.After(1, function()
+                -- back to the send steps in the Settings Center, where the scan was asked for
+                R.SharingResume = "send"
+                if not (R.OpenSettings and R:OpenSettings("sharing")) and R.Window then R.Window:Show("share") end
+            end)
         end
     end
     if pending then

@@ -109,6 +109,7 @@ Window.lua
 # New Settings Center representative presentation
 center\Components.lua
 center\FeatureCard.lua
+center\Workflow.lua
 center\Workspace.lua
 center\CombatWorkspace.lua
 center\RuleEditor.lua
@@ -125,6 +126,7 @@ center\TrackerEditor.lua
 center\Adventure.lua
 center\Appearance.lua
 center\Profiles.lua
+center\SharingSend.lua
 center\Sharing.lua
 center\InterfaceCombat.lua
 center\CombatFavor.lua
