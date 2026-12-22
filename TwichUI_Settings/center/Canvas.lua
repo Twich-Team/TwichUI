@@ -212,31 +212,38 @@ function V.Ring(ctx, host, thickness)
 end
 
 ---------------------------------------------------------------------------
--- Surfaces: flat charcoal with an even, thin neutral outline
+-- Surfaces: rounded charcoal panels with a fine rim, and the trays that group tools on them
 ---------------------------------------------------------------------------
 -- The canvas and the panels beside it. No heavy frame art, so the design being edited is the brightest thing.
-function V.Panel(ctx, parent, x, y, width, height, fill)
+V.GUTTER = 10
+function V.Panel(ctx, parent, x, y, width, height)
     local p = C.Frame(ctx, "Frame", parent)
     U.Place(p, parent, x, y, width, height)
-    C.Fill(ctx, p, fill or "panelBackground", 1)
-    for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-        local line = C.Fill(ctx, p, "separator", .9, "BORDER")
-        line:ClearAllPoints(); line:SetPoint(side[1]); line:SetPoint(side[2])
-        if side[3] then line:SetHeight(1) else line:SetWidth(1) end
-    end
+    p.skin = C.Nine(ctx, p, "Controls/text_field", 8)
+    local lift = C.Fill(ctx, p, "bodyText", .07, "BORDER")
+    lift:ClearAllPoints(); lift:SetPoint("TOPLEFT", 9, -2); lift:SetPoint("TOPRIGHT", -9, -2); lift:SetHeight(1)
     return p
 end
 
--- Inside the canvas panel, above the grid: one row for the editor's commands and one for the selection's.
-V.CHROME = 80
+-- One visual unit for tools that belong together.
+function V.Tray(ctx, parent)
+    local t = CreateFrame("Frame", nil, parent)
+    t:SetHeight(34)
+    t.skin = C.Nine(ctx, t, "Controls/button_neutral", 7)
+    t.skin:Color(.86, .86, .86, 1)
+    return t
+end
 
--- A fine grid: a line every 18 units, a little stronger every fifth, each one screen pixel thick.
-local GRID_STEP, GRID_MAJOR = 18, 5
+-- Inside the canvas panel, above the grid: one row for the editor's commands and one for the selection's.
+V.CHROME = 86
+
+-- A fine, even grid, one screen pixel thick.
+local GRID_STEP = 16
 local function Grid(ctx, host, width, height)
     local grid = CreateFrame("Frame", nil, host); grid:SetAllPoints()
     local lines = {}
     local function Add(upright, i)
-        local line = C.Fill(ctx, grid, "separator", i % GRID_MAJOR == 0 and .2 or .09, "ARTWORK")
+        local line = C.Fill(ctx, grid, "bodyText", .065, "ARTWORK")
         if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false); line:SetTexelSnappingBias(0) end
         line:ClearAllPoints()
         if upright then
@@ -290,11 +297,13 @@ function V.Stage(w, parent, x, y, width, height, spec)
     local top, outer = y, height
     local panel = V.Panel(ctx, parent, x, y, width, height)
     panel:SetFrameLevel(parent:GetFrameLevel())
-    local rule = C.Fill(ctx, panel, "separator", .7, "BORDER")
-    rule:ClearAllPoints(); rule:SetPoint("TOPLEFT", 1, -V.CHROME); rule:SetPoint("TOPRIGHT", -1, -V.CHROME); rule:SetHeight(1)
+    for _, at in ipairs({ V.CHROME / 2 + 1, V.CHROME }) do
+        local rule = C.Fill(ctx, panel, "separator", .55, "BORDER")
+        rule:ClearAllPoints(); rule:SetPoint("TOPLEFT", 4, -at); rule:SetPoint("TOPRIGHT", -4, -at); rule:SetHeight(1)
+    end
     y, height = top + V.CHROME, outer - V.CHROME
     local frame = C.Frame(ctx, "Frame", parent)
-    U.Place(frame, parent, x + 1, y + 1, width - 2, height - 2)
+    U.Place(frame, parent, x + 4, y, width - 8, height - 4)   -- inside the panel's rounded corners
     frame:SetClipsChildren(true)
     -- the design canvas is a step darker than the tools around it
     local shade = frame:CreateTexture(nil, "BACKGROUND"); shade:SetAllPoints(); shade:SetColorTexture(0, 0, 0, .28)
@@ -304,7 +313,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
     local over = CreateFrame("Frame", nil, frame); over:SetAllPoints(); over:SetFrameLevel(base + 60)
 
     -- factor: nil fits the canvas; otherwise a multiple of the size seen in game
-    local stage = { frame = frame, box = box, overlay = over, width = width, height = height, editing = true,
+    local stage = { frame = frame, box = box, overlay = over, width = width - 8, height = height - 4, wide = width, editing = true,
         left = 0, top = 0, scale = 1, actual = 1, contentWidth = 1, contentHeight = 1, nodes = {}, byKey = {} }
     local drag, selected, hovered, resizing, posed
     local panX, panY, roomX, roomY = 0, 0, 0, 0
@@ -701,12 +710,12 @@ function V.Stage(w, parent, x, y, width, height, spec)
         self.editing = on == true
     end
     function stage:SetArea(px, pw)
-        self.width, self.left0 = pw, px
+        self.wide, self.width, self.left0 = pw, pw - 8, px
         U.Place(panel, parent, px, top, pw, outer)
-        U.Place(frame, parent, px + 1, y + 1, pw - 2, height - 2)
+        U.Place(frame, parent, px + 4, y, pw - 8, height - 4)
     end
     -- Where the toolbar (row 1) and the selection's tools (row 2) sit: x, y, width.
-    function stage:Chrome(row) return (self.left0 or x) + 6, top + (row == 2 and 42 or 6), self.width - 12 end
+    function stage:Chrome(row) return (self.left0 or x) + 8, top + (row == 2 and 48 or 7), self.wide - 16 end
     -- The panel follows the canvas when a feature hides it (a Behavior view beside the design).
     frame:HookScript("OnShow", function() panel:Show() end)
     frame:HookScript("OnHide", function() panel:Hide() end)

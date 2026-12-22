@@ -28,7 +28,7 @@ function Content.Register(provider)
     table.sort(Content.providers, function(a, b) return a.order < b.order end)
 end
 
-local TOP, BODY, LEFT, RIGHT, GAP = 84, 500, 200, 300, 8
+local TOP, BODY, LEFT, RIGHT, GAP = 84, 500, 200, 300, 10
 local BOX, ICON, PAD = 360, 44, 10
 local INNER = BOX - ICON - PAD * 2
 local NEWER = "These settings were saved by a newer TwichUI, so they are left alone."
@@ -733,6 +733,12 @@ function S.TooltipDesigner(parent, width, w)
         })
         ui.stage:SetDrag(ui.drag)
 
+        local function Arrange()
+            local full = ui.maximized or not editing
+            ui.stage:SetArea(full and 0 or x0, full and width or middle)
+            if ui.context then ui.context:SetArea(ui.stage:Chrome(2)) end
+            refresh()
+        end
         ui.bar = V.Toolbar(w, parent, width, 0, ui.stage, {
             undo = Undo, redo = Redo,
             depth = function() return #journal, #redone end,
@@ -741,14 +747,19 @@ function S.TooltipDesigner(parent, width, w)
                 ui.drag.Cancel()
                 ui.stage:SetEditing(editing)
                 ui.stage.factor = nil
-                ui.stage:SetArea(on and 0 or x0, on and width or middle)
-                refresh()
+                Arrange()
+            end,
+            maximize = function(on)
+                ui.maximized = on
+                ui.stage.factor = nil
+                Arrange()
             end,
         })
 
     end
     local function BuildContext()
-        ui.context = V.ContextBar(w, parent, 0, 40, width, 190)
+        local cx, cy, cw = ui.stage:Chrome(2)
+        ui.context = V.ContextBar(w, parent, cx, cy, cw, 130)
         ui.context:Scope(function()
             if not selected then return "Nothing selected" end
             if selected == "tooltip" then return "Whole tooltip" end
@@ -815,7 +826,8 @@ function S.TooltipDesigner(parent, width, w)
             d.SetExample(example)
         end
         BuildLibrary()
-        ui.library.frame:SetShown(editing); ui.inspector:SetShown(editing); ui.context.frame:SetShown(editing)
+        ui.library.frame:SetShown(editing and not ui.maximized); ui.inspector:SetShown(editing and not ui.maximized)
+        ui.context.frame:SetShown(editing)
         ui.status:SetShown(editing)
         local reveal = GearValue("gearReveal")
         local own = reveal == "alt" or reveal == "ctrl"

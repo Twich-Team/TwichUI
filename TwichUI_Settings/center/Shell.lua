@@ -469,7 +469,7 @@ function S.Open(key,rowId)
     if current.SetRoute then current:SetRoute(key) end
     if current.combatTabByRoute and prior~=key then current:SelectCombatTab(current.combatTabByRoute[key]) end
     local feature=S.WorkspaceOf(key)
-    headerOffset=HasHeader(key) and (feature and 112 or 67) or 0
+    headerOffset=HasHeader(key) and (feature and 128 or 67) or 0
     pageHeader:SetShown(headerOffset>0)
     if headerOffset>0 then
         local displayed=feature and K.pages[feature] or K.pages[Presentation(key)] or page
@@ -489,7 +489,7 @@ function S.Open(key,rowId)
     local narrow=IsForesight(key)
     local x=narrow and FORESIGHT_SIDE+12 or SIDEBAR+24
     U.Place(viewport,win,x,full and 68 or 84+headerOffset,current.width,full and FORESIGHT_HEIGHT or HEIGHT-136-headerOffset)
-    local headerHeight=feature and 108 or 65
+    local headerHeight=feature and 124 or 65
     if narrow and not full then U.Place(pageHeader,win,x,84,current.width,headerHeight) else U.Place(pageHeader,win,SIDEBAR+24,84,WIDTH-SIDEBAR-57,headerHeight) end
     if feature and not workspaceBar then
         workspaceBar=S.WorkspaceBar(ctx,pageHeader,WIDTH-SIDEBAR-57,ChooseWorkspace)

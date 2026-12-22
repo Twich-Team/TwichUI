@@ -330,11 +330,11 @@ local function Build(w)
     C.UseAccountColorLibrary(w.ctx)
 
     local width, HEIGHT, TOP = w.width, 644, 40   -- under the presets and sample run
-    local left, right, gap = 200, 254, 8
+    local left, right, gap = 200, 254, V.GUTTER
     local middle, bodyHeight = width - left - right - gap * 2, HEIGHT - TOP
 
     local target, scenario, host = "floating", "During run", HOSTS[1]
-    local editing = true
+    local editing, maximized = true, false
     -- selection: { kind = "none" | "tracker" | "background" | "row" | "slot" | "element" | "part", row, id, part }
     local sel = { kind = "none" }
     local pending                     -- an empty row waiting for its first element: "end", or the stored row above it
@@ -912,15 +912,25 @@ local function Build(w)
     local hosts = C.Dropdown(w.ctx, w, 120, HOSTS, host, function(value) drag.Cancel(); host = value; stage.factor = nil; refresh() end)
     U.Place(hosts, w, 294, 0, 120, 32)
     C.Tooltip(w.ctx, hosts, { title = "How the data bar shows it", text = "Bars that support it draw the painted layout. Others show text.", width = 220 })
+    -- the canvas takes the side panels' room while previewing or maximized
+    local function Arrange()
+        local full = maximized or not editing
+        library.frame:SetShown(not full); inspector:SetShown(not full); context.frame:SetShown(editing)
+        stage:SetArea(full and 0 or left + gap, full and width or middle)
+        context:SetArea(stage:Chrome(2))
+        refresh()
+    end
     bar = V.Toolbar(w, w, width, 0, stage, {
         undo = Undo, redo = Redo,
         depth = function() local h = history.Sync(target); return #h.undo + (pending and 1 or 0), #h.redo end,
         preview = function(on)
             editing = not on
             stage:SetEditing(editing)
-            library.frame:SetShown(editing); inspector:SetShown(editing); context.frame:SetShown(editing)
-            stage:SetArea(on and 0 or left + gap, on and width or middle)
-            refresh()
+            Arrange()
+        end,
+        maximize = function(on)
+            maximized = on
+            Arrange()
         end,
     })
 
@@ -967,6 +977,7 @@ local function Build(w)
     local inner = right - 34
     local title = U.Text(inspector, "", "sectionTitle", 12, 9, right - 90); title:SetMaxLines(2); title:SetWordWrap(true)
     local crumbs = V.Breadcrumb(w, inspector, 12, 8, right - 24)
+    local divide = C.Divider(w.ctx, inspector)
     local art = inspector:CreateTexture(nil, "ARTWORK"); art:SetSize(30, 30); art:Hide()
     local detail = U.Text(inspector, "", "supporting", 12, 58, right - 24); detail:SetMaxLines(5)
     stack = V.Stack(w, inspector, 10, 100, inner, bodyHeight - 110)
@@ -1409,6 +1420,7 @@ local function Build(w)
         detail:SetText(words)
         U.Place(detail, inspector, 12, below, right - 24)
         below = below + math.ceil(detail:GetStringHeight() or 14) + 10
+        U.Place(divide, inspector, 10, below - 5, right - 20, 1)
         U.Place(stack.scroll, inspector, 10, below, inner, bodyHeight - below - 10)
     end
 
@@ -1478,6 +1490,7 @@ local function Build(w)
         stage:CloseMenu(); popover:Hide()
         for _, panel in ipairs(panels) do panel.popover:Hide() end
         if not editing then bar:SetPreview(false) end
+        if bar:Maximized() then bar:SetMaximized(false) end
     end)
 
     -----------------------------------------------------------------------
@@ -1508,6 +1521,7 @@ local function Build(w)
         drag.Cancel(); stage:CloseMenu(); popover:Hide()
         for _, panel in ipairs(panels) do panel.popover:Hide() end
         if not editing then bar:SetPreview(false) end
+        if bar:Maximized() then bar:SetMaximized(false) end
         if target ~= "floating" then SetTarget("floating") end
         host, stage.factor, fixture = HOSTS[1], nil, value
         layout = Current()
@@ -1545,6 +1559,12 @@ local function Build(w)
     function review.borderFormatting() Pose(TwoRows()); Select({ kind = "border" }); return OpenPanel(2) end
     function review.twoRows() Pose(TwoRows()); return Select({ kind = "none" }) end
     function review.addRow() Pose(OneRow()); return AddRow() end
+    function review.maximized() Pose(TwoRows()); Select({ kind = "none" }); return bar:SetMaximized(true) end
+    function review.narrowTools()
+        review.selectElement("portraits")
+        context:Constrain(330)
+        return context:OpenOverflow()
+    end
     function review.emptyTracker() Pose(Sample({})); return Select({ kind = "slot" }) end
     function review.openMenu(id)
         if not review.selectElement(id) then return false end

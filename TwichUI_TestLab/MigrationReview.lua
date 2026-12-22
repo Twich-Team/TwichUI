@@ -7,7 +7,7 @@ local selection, cleanup, count, workshopReview, workshopLists
 local catalogOriginal, catalogOriginalDestination, reviewObstructed
 local cleanOriginal
 local function IsCleanReview(group)
-    return group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="acceptance"
+    return group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="acceptance" or group=="canvasrefine"
 end
 local function IsSettingsCatalog(group)
     return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience" or IsCleanReview(group)
@@ -1118,7 +1118,7 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
         end
         t:Fact("combat.available",table.concat(available,","));t:Fact("combat.unavailable",table.concat(unavailable,","))
     end
-    if selection=="economysettings" or selection=="adventuresettings" or selection=="qolsettings" or selection=="acceptance" then
+    if selection=="economysettings" or selection=="adventuresettings" or selection=="qolsettings" or selection=="acceptance" or selection=="canvasrefine" then
         for _,key in ipairs({"healerWatch","buffBack","classBars","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares","magicInventory","junkMarking","lootRolls","lootRules","workshop","auction","restock","restockItems","adventure","adventureTracker","adventureTrackerLook","chronicle","chronicleLook","navigation","navigationLook","pins","pings","pinsLook","fishing","npcs","npcsList","guildLocations","restedxp","npcsKnowledge","markersTarget","markersBar","chatCleanRules","chatCleanChannels","chatCleanLive","camping","campingRest","qol","notifications","notificationsLook","hazard","hazardRules","food","cozyBag","gear","statWeights"}) do
             t:Fact("workspace.available."..key,R.SettingsKit.pages[key]~=nil)
         end
@@ -1314,6 +1314,29 @@ function M.SettingsCleanPlan(focused)
             Pose("combat","search-mana-bar","healerWatch",nil,"Mana bar texture",nil,"healerWatchBarTexture")
             Pose("economy","search-selling","auction",nil,"Show Sell from Bags",nil,"auctionPosting")
         end
+        return plan
+    end
+    -- Workspace selectors and the shared Canvas: unselected and selected states, full toolbars, the overflow
+    -- panel, maximized and 1080p. Compare with Mockups 04 and 05.
+    if focused=="canvasrefine" then
+        local function Page(id,page,state,arg)
+            if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose("quality",id,page,state,nil,nil,nil,arg) end
+        end
+        Page("workspace-tracker-screen","adventureTracker","floating")
+        Page("workspace-tracker-databar","adventureTracker","databar")
+        Page("workspace-markers-bar","markersBar","canvas")
+        Page("workspace-loot-automatic","lootRules")
+        Page("workspace-navigation","navigation")
+        Page("canvas-tracker-element","adventureTracker","selectElement","portraits")
+        Page("canvas-tracker-row","adventureTracker","selectRow",2)
+        Page("canvas-tracker-background","adventureTracker","selectBackground")
+        Page("canvas-tracker-maximized","adventureTracker","maximized")
+        Page("canvas-tracker-overflow","adventureTracker","narrowTools")
+        Page("canvas-tracker-preview","adventureTracker","previewMode")
+        Page("canvas-marker-selected","markersBar","selectWhole")
+        Page("canvas-navigation-look","navigationLook","selectWhole")
+        Page("canvas-restock-embedded","restock","restockFormat","background:fill")
+        Page("compact-tracker","adventureTracker","compact")
         return plan
     end
     if focused=="acceptance" then
@@ -1648,7 +1671,7 @@ function M.Start(group)
         R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
     end
     if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and not IsSettingsReview(group) then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings|qolsettings|acceptance].");return false
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings|qolsettings|acceptance|canvasrefine].");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false

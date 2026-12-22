@@ -98,8 +98,10 @@ V.ICONS = {
     alignCenter = { label = "Align center", art = "align_center" },
     alignRight = { label = "Align right", art = "align_right" },
     more = { label = "Row actions", art = "more" },
-    earlier = { label = "Move earlier", text = "‹ Earlier" },
-    later = { label = "Move later", text = "Later ›" },
+    earlier = { label = "Move earlier", art = "move_up", turn = "left" },
+    later = { label = "Move later", art = "move_up", turn = "right" },
+    maximize = { label = "Maximize canvas", art = "resize" },
+    overflow = { label = "More tools", art = "more" },
     share = { label = "Share configuration", art = "share" },
 }
 V.BUTTON_HEIGHT = 30
@@ -107,7 +109,9 @@ local GLYPH = 20
 
 -- The glyph on a shared button: brass, or tinted when the action destroys something. Availability is
 -- shown by fading it; hover, pressed and selected are the button's own.
-local function Glyph(ctx, b)
+-- the up arrow turned a quarter: corner order is top-left, bottom-left, top-right, bottom-right
+local TURN = { left = { 1, 0, 0, 0, 1, 1, 0, 1 }, right = { 0, 1, 1, 1, 0, 0, 1, 0 } }
+local function Glyph(ctx, b, turn)
     local art = b:CreateTexture(nil, "OVERLAY")
     art:SetSize(GLYPH, GLYPH)
     local name, danger
@@ -116,6 +120,7 @@ local function Glyph(ctx, b)
         local ppu = D.PixelsPerUnit and D.PixelsPerUnit(b) or 1
         art:SetTexture(D.Utility(name, danger and "neutral" or "brass", GLYPH * ppu))
         if danger then art:SetVertexColor(ctx:Color("error")) else art:SetVertexColor(1, 1, 1) end
+        if turn then art:SetTexCoord(unpack(TURN[turn])) end
         art:SetAlpha(b:IsEnabled() and 1 or .35)
         art:Show()
     end
@@ -136,7 +141,7 @@ function V.ToolButton(ctx, parent, id, click, options)
     local left, right = 10, 10
     local art, setArt
     if name then
-        art, setArt = Glyph(ctx, b)
+        art, setArt = Glyph(ctx, b, entry.turn)
         setArt(name, entry.danger)
         if words then art:SetPoint("LEFT", 8, 0); left = 32 else art:SetPoint("CENTER") end
     end
@@ -149,6 +154,20 @@ function V.ToolButton(ctx, parent, id, click, options)
         b.text:ClearAllPoints(); b.text:SetPoint("LEFT", left, 0); b.text:SetPoint("RIGHT", -right, 0)
     end
     b.minimum = options.minWidth or height
+    b.toolLabel, b.glyphOnly = options.label or entry.label, not words
+    -- Inside a tray the tray is the surface: the button's own plate shows only under the pointer or while chosen.
+    function b:SetQuiet()
+        if self.quiet then return end
+        self.quiet = true
+        local over, chosen = false, false
+        local function Show() self.skin:SetShown(over or chosen) end
+        local select = self.SetSelected
+        self.SetSelected = function(me, on) chosen = on == true; select(me, on); Show() end
+        self:HookScript("OnEnter", function() over = true; Show() end)
+        self:HookScript("OnLeave", function() over = false; Show() end)
+        self:HookScript("OnHide", function() over = false; Show() end)
+        Show()
+    end
     -- Words are measured when the button is shown and when they change, so they are never cut off.
     function b:Fit()
         local width = words and math.max(self.minimum, C.TextWidth(self.text) + left + right + 6) or self.minimum
@@ -167,46 +186,126 @@ end
 ---------------------------------------------------------------------------
 -- The adapter declares every control once, in the order they appear; each says when it applies.
 --   bar:Scope(fn)                      -> words naming what the controls change
---   bar:Add(frame, options)            options: shown(), enabled(), paint(), group, width, side = "end"
--- Controls of one group sit together and a hairline separates groups. A control that applies to this kind of
--- object but not to this one is disabled, not hidden, so its neighbours never move. side = "end" keeps wider
--- scope and destructive actions against the right edge.
+--   bar:Add(frame, options)            options: shown(), enabled(), paint(), group, width, side = "end", first
+--   bar:SetArea(x, y, width)           follows the canvas when it widens
+-- Controls of one group share a tray. A control that applies to this kind of object but not to this one is
+-- disabled, not hidden, so its neighbours never move. side = "end" keeps wider-scope and destructive actions
+-- against the right edge. The bar is always one row high, so the canvas never moves under a selection: what does
+-- not fit goes, last first, into a "More tools" panel.
+local PAD, INNER, BETWEEN = 3, 2, 8
 function V.ContextBar(w, parent, x, y, width, scopeWidth)
     local ctx = w.ctx
     local frame = C.Frame(ctx, "Frame", parent)
     U.Place(frame, parent, x, y, width, 34)
     frame:SetFrameLevel(parent:GetFrameLevel() + 80)
-    C.Fill(ctx, frame, "panelBackground", 1)
     local scope
     if scopeWidth > 0 then
         scope = C.Text(ctx, frame, "controlLabel", "", "accentText")
-        scope:SetPoint("TOPLEFT", 6, -8); scope:SetWidth(scopeWidth); scope:SetWordWrap(false)
+        scope:SetPoint("LEFT", 4, 0); scope:SetWidth(scopeWidth); scope:SetWordWrap(false)
     end
     local items, naming = {}, nil
-    local rules = {}
-    local function Rule(i, at, row)
-        local line = rules[i]
-        if not line then
-            line = C.Divider(ctx, frame); line:SetSize(1, 22); rules[i] = line
-        end
-        line:ClearAllPoints(); line:SetPoint("LEFT", frame, "TOPLEFT", at, -17 - row * 34); line:Show()
-    end
+    local trays, used = {}, 0
+    local more, popover, spill = nil, nil, {}
     local bar = { frame = frame }
     function bar:Scope(fn) naming = fn end
     function bar:Add(control, options)
+        options = options or {}
         control:SetParent(frame)
-        items[#items + 1] = { control = control, options = options or {} }
+        if control.SetQuiet then control:SetQuiet() end
+        table.insert(items, options.first and 1 or #items + 1, { control = control, options = options })
         return control
     end
-    -- One row where it fits. A narrow canvas wraps onto a second row over the top of the grid rather than
-    -- clipping or shrinking a control.
+    -- the capture tool narrows the bar to show the overflow panel; closing the window lifts it
+    local limit
+    frame:HookScript("OnHide", function() limit = nil end)
+    function bar:Constrain(px) limit = px; self:Paint() end
+    function bar:OpenOverflow()
+        if not (popover and more and more:IsShown()) then return false end
+        popover:Open()
+        return popover:IsShown()
+    end
+    function bar:SetArea(px, py, pw)
+        width = pw
+        U.Place(frame, parent, px, py, pw, 34)
+    end
+
+    local function Tray(from, to)
+        used = used + 1
+        local tray = trays[used]
+        if not tray then tray = V.Tray(ctx, frame); trays[used] = tray end
+        tray:SetFrameLevel(frame:GetFrameLevel() + 1)
+        tray:ClearAllPoints(); tray:SetPoint("TOPLEFT", frame, "TOPLEFT", from, 0)
+        tray:SetWidth(to - from); tray:Show()
+    end
+    -- consecutive controls of one group are one tray
+    local function Runs(list)
+        local runs, total = {}, 0
+        for _, item in ipairs(list) do
+            local run = runs[#runs]
+            if not run or run.group ~= item.options.group then
+                run = { group = item.options.group, wide = PAD * 2 }
+                runs[#runs + 1] = run
+                total = total + PAD * 2 + (#runs > 1 and BETWEEN or 0)
+            else
+                run.wide, total = run.wide + INNER, total + INNER
+            end
+            run[#run + 1] = item
+            run.wide, total = run.wide + item.wide, total + item.wide
+        end
+        return runs, total
+    end
+    local function Put(runs, at)
+        for _, run in ipairs(runs) do
+            Tray(at, at + run.wide)
+            local px = at + PAD
+            for _, item in ipairs(run) do
+                local control = item.control
+                if control:GetParent() ~= frame then control:SetParent(frame) end
+                control:SetFrameLevel(frame:GetFrameLevel() + 3)
+                control:ClearAllPoints(); control:SetPoint("LEFT", frame, "TOPLEFT", px, -17)
+                px = px + item.wide + INNER
+            end
+            at = at + run.wide + BETWEEN
+        end
+    end
+    local function Spill(list)
+        if #list == 0 then
+            if popover then popover:Hide() end
+            return
+        end
+        if not popover then
+            popover = V.Popover(w, more, 260, 80)
+        end
+        local top, widest = 10, 180
+        for i, item in ipairs(list) do
+            local control = item.control
+            if control:GetParent() ~= popover then control:SetParent(popover) end
+            control:SetFrameLevel(popover:GetFrameLevel() + 3)
+            control:ClearAllPoints(); control:SetPoint("TOPLEFT", popover, "TOPLEFT", 10, -top)
+            local label = spill[control]
+            if control.glyphOnly and control.toolLabel then
+                if not label then
+                    label = C.Text(ctx, control, "supporting", control.toolLabel, "bodyText")
+                    label:SetPoint("LEFT", control, "RIGHT", 8, 0); spill[control] = label
+                end
+                label:Show()
+                widest = math.max(widest, item.wide + 8 + math.ceil(C.TextWidth(label)))
+            else
+                widest = math.max(widest, item.wide)
+            end
+            top = top + 34
+        end
+        popover:SetSize(widest + 20, top + 6)
+    end
+
     function bar:Paint()
         if scope then scope:SetText(naming and naming() or "") end
-        local start, last, used = {}, {}, 0
+        local start, last = {}, {}
         for _, item in ipairs(items) do
             local options, control = item.options, item.control
             local visible = not options.shown or options.shown() == true
             control:SetShown(visible)
+            if spill[control] then spill[control]:Hide() end
             if visible then
                 if options.enabled and control.SetEnabled then control:SetEnabled(options.enabled() == true) end
                 if options.paint then options.paint(control) end
@@ -215,42 +314,34 @@ function V.ContextBar(w, parent, x, y, width, scopeWidth)
                 list[#list + 1] = item
             end
         end
-        local origin = scope and scopeWidth + 18 or 0
-        local function Total(list)
-            local total, group = 0, nil
-            for _, item in ipairs(list) do
-                if group and item.options.group ~= group then total = total + 13 end
-                group = item.options.group
-                total = total + item.wide + 4
+        local width = limit and math.min(width, limit) or width
+        local origin = scope and scopeWidth + 12 or 0
+        local endRuns, tail = Runs(last)
+        local room = width - origin - (tail > 0 and tail + BETWEEN or 0)
+        local over = {}
+        local runs, total = Runs(start)
+        if total > room then
+            local reserve = V.BUTTON_HEIGHT + PAD * 2 + BETWEEN
+            while #start > 0 and total + reserve > room do
+                table.insert(over, 1, table.remove(start))
+                runs, total = Runs(start)
             end
-            return total
         end
-        local tail = Total(last)
-        local row, at, group = 0, origin, nil
-        local function Put(item, px)
-            item.control:ClearAllPoints(); item.control:SetPoint("LEFT", frame, "TOPLEFT", px, -17 - row * 34)
-        end
-        for _, item in ipairs(start) do
-            local break_ = group and item.options.group ~= group
-            local need = item.wide + (break_ and 13 or 0)
-            local limit = row == 0 and width - (tail > 0 and tail + 13 or 0) or width
-            if at + need > limit and at > origin then
-                row, at, group, break_ = row + 1, origin, nil, false
+        used = 0
+        Put(runs, origin)
+        Put(endRuns, width - tail)
+        if #over > 0 then
+            if not more then
+                more = V.ToolButton(ctx, frame, "overflow", function() popover:Toggle() end)
+                more:SetQuiet()
             end
-            if break_ then used = used + 1; Rule(used, at + 4, row); at = at + 13 end
-            group = item.options.group
-            Put(item, at); at = at + item.wide + 4
-        end
-        -- wider-scope and destructive actions stay against the right edge of the first row
-        local first = row
-        row, at, group = 0, width - tail, nil
-        for _, item in ipairs(last) do
-            if group and item.options.group ~= group then used = used + 1; Rule(used, at + 4, 0); at = at + 13 end
-            group = item.options.group
-            Put(item, at); at = at + item.wide + 4
-        end
-        frame:SetHeight(34 * (first + 1))
-        for i = used + 1, #rules do rules[i]:Hide() end
+            local at = origin + (total > 0 and total + BETWEEN or 0)
+            Tray(at, at + V.BUTTON_HEIGHT + PAD * 2)
+            more:SetFrameLevel(frame:GetFrameLevel() + 3)
+            more:ClearAllPoints(); more:SetPoint("LEFT", frame, "TOPLEFT", at + PAD, -17); more:Show()
+        elseif more then more:Hide() end
+        Spill(over)
+        for i = used + 1, #trays do trays[i]:Hide() end
     end
     return bar
 end

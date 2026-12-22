@@ -391,6 +391,37 @@ function C.Slice(ctx, parent, key, height, layer)
     return s
 end
 
+-- A rounded surface of any size cut from a control picture: fixed corners, stretched edges and middle.
+-- The control art is 256x64 with its rounded rim inside the outer 12px, which these cuts keep whole.
+local NINE_X, NINE_Y = { 0, 12 / 256, 244 / 256, 1 }, { 0, 12 / 64, 52 / 64, 1 }
+function C.Nine(ctx, parent, key, corner, layer, sub)
+    corner = corner or 6
+    local s = { pieces = {} }
+    for y = 1, 3 do for x = 1, 3 do
+        local art = C.Art(ctx, parent, key, layer or "BACKGROUND", sub)
+        art:SetTexCoord(NINE_X[x], NINE_X[x + 1], NINE_Y[y], NINE_Y[y + 1])
+        if art.SetTexelSnappingBias then art:SetTexelSnappingBias(0); art:SetSnapToPixelGrid(true) end
+        s.pieces[#s.pieces + 1] = { art = art, x = x, y = y }
+    end end
+    local function Layout()
+        local size = D.SnapLength(corner, D.PixelsPerUnit(parent))
+        local at = { 0, size, -size, 0 }
+        for _, piece in ipairs(s.pieces) do
+            local art, x, y = piece.art, piece.x, piece.y
+            art:ClearAllPoints()
+            local function Point(point, ix, iy)
+                art:SetPoint(point, parent, (iy <= 2 and "TOP" or "BOTTOM") .. (ix <= 2 and "LEFT" or "RIGHT"), at[ix], -at[iy])
+            end
+            Point("TOPLEFT", x, y); Point("BOTTOMRIGHT", x + 1, y + 1)
+        end
+    end
+    function s:SetArt(nextKey) for _, p in ipairs(self.pieces) do SetArt(ctx, p.art, nextKey) end end
+    function s:SetShown(on) for _, p in ipairs(self.pieces) do p.art:SetShown(on) end end
+    function s:Color(r, g, b, a) for _, p in ipairs(self.pieces) do p.art:SetVertexColor(r, g, b, a or 1) end end
+    parent:HookScript("OnSizeChanged", Layout); parent:HookScript("OnShow", Layout); Layout()
+    return s
+end
+
 -- The focus rim samples the same authored caps as the underlying control.
 -- It is allocated on first focus; unfocused pooled rows need no outline textures.
 local function Focus(ctx,parent,key)
@@ -621,7 +652,7 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     text:SetJustifyV("MIDDLE"); text:SetWordWrap(false)
     text:SetHeight(math.min(height, D.Tokens.typography[variant == "nav" and "navigation" or "controlLabel"].lineHeight + 4))
     local selected
-    b.text = text
+    b.text, b.skin = text, skin
     b.designOwnedClickSound=true
     b.SetLabel = function(_, value) text:SetText(value) end
     local focus,focused

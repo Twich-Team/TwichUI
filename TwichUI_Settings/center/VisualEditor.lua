@@ -70,11 +70,11 @@ function S.VisualEditor(w, spec)
     w.hasWorkspace, w.contextualSettings = true, true
     local ctx, width, E = w.ctx, w.width, spec.elements
     local left = E and 200 or 0
-    local gap, right, height = 8, 300, (spec.height or 560) + 44
+    local gap, right, height = V.GUTTER, 300, (spec.height or 560) + 44
     local wholeName = spec.whole or "Whole design"
     local stage, view, bar, context, library, inspector, stack, behaviour, tabs, crumbs, title, detail, refresh, drag
     local parts, partByKey, popovers = {}, {}, {}
-    local selected, editing, mode = nil, true, "design"
+    local selected, editing, mode, maximized = nil, true, "design", false
 
     local rows, objects, surfaces = {}, {}, {}
     for _, row in ipairs(K.pages[spec.page] and K.pages[spec.page].rows or {}) do
@@ -374,6 +374,14 @@ function S.VisualEditor(w, spec)
     -----------------------------------------------------------------------
     -- Toolbar and context bar
     -----------------------------------------------------------------------
+    -- the canvas takes the side panels' room while previewing or maximized
+    local function Arrange()
+        local full = maximized or not editing
+        stage:SetArea(full and 0 or x0, full and width or middle)
+        context:SetArea(stage:Chrome(2))
+        for _, p in pairs(popovers) do p.popover:Hide() end
+        refresh()
+    end
     bar = V.Toolbar(w, w, width, 0, stage, {
         undo = function() history.Undo("page"); S.Refresh() end,
         redo = function() history.Redo("page"); S.Refresh() end,
@@ -382,8 +390,11 @@ function S.VisualEditor(w, spec)
             editing = not on
             for _, p in pairs(popovers) do p.popover:Hide() end
             stage:SetEditing(editing)
-            stage:SetArea(on and 0 or x0, on and width or middle)
-            refresh()
+            Arrange()
+        end,
+        maximize = function(on)
+            maximized = on
+            Arrange()
         end,
     })
     local chromeX, chromeY, chromeWidth = stage:Chrome(2)
@@ -459,7 +470,7 @@ function S.VisualEditor(w, spec)
         choose:CloseMenu(); choose:OpenMenu()
     end, { art = "select", chevron = true, label = "Select part of the design" })
     chooser:SetParent(selectButton); chooser:ClearAllPoints(); chooser:SetPoint("BOTTOMLEFT", selectButton, "BOTTOMLEFT", 0, 0)
-    context:Add(selectButton, { group = "select" })
+    context:Add(selectButton, { group = "select", first = true })
     if E and E.remove then
         local remove = V.ToolButton(ctx, w, "remove", function() Remove(Selected()) end, { label = E.removeLabel or "Remove" })
         context:Add(remove, { group = "destroy", side = "end", shown = function() local id = Selected(); return id ~= nil and Removable(id) end })
@@ -473,6 +484,7 @@ function S.VisualEditor(w, spec)
     inspector = V.Panel(ctx, w, width - right, TOP, right, height)
     w.inspectorFrame = inspector
     crumbs = V.Breadcrumb(w, inspector, 12, 8, right - 24)
+    local divide = C.Divider(ctx, inspector)
     title = U.Text(inspector, "", "sectionTitle", 12, 30, right - 24)
     detail = U.Text(inspector, "", "supporting", 12, 62, right - 24)
     local inner = right - 34
@@ -532,8 +544,8 @@ function S.VisualEditor(w, spec)
         local design = mode == "design"
         stage.frame:SetShown(design)
         context.frame:SetShown(design and editing)
-        inspector:SetShown(design and editing)
-        if library then library.frame:SetShown(design and editing) end
+        inspector:SetShown(design and editing and not maximized)
+        if library then library.frame:SetShown(design and editing and not maximized) end
         bar:SetShown(design)
         if behaviour then
             behaviour.scroll:SetShown(not design)
@@ -586,6 +598,7 @@ function S.VisualEditor(w, spec)
         local y = top + math.max(20, math.ceil(title:GetStringHeight() or 16)) + 8
         U.Place(detail, inspector, 12, y, right - 24)
         if words ~= "" then y = y + math.max(14, math.ceil(detail:GetStringHeight() or 14)) + 10 end
+        U.Place(divide, inspector, 10, y - 5, right - 20, 1)
         U.Place(stack.scroll, inspector, 10, y, inner, height - y - 8)
         stack:Layout()
         for _, p in pairs(popovers) do
@@ -623,6 +636,12 @@ function S.VisualEditor(w, spec)
     w.review.selectWhole = function() return Design("whole") end
     w.review.selectPart = function(key) return Design(type(key) == "string" and partByKey[key] and key or parts[1] and parts[1].key or nil) end
     w.review.canvas = function() return Design(nil) end
+    w.review.maximized = function() Design(nil); return bar:SetMaximized(true) end
+    w.review.narrowTools = function()
+        Design(parts[1] and parts[1].key or "whole")
+        context:Constrain(150)
+        return context:OpenOverflow()
+    end
     -- "fill", or "background:fill" to select first
     w.review.openTool = function(key)
         local object, tool = tostring(key):match("^(%a+):(%a+)$")
@@ -648,6 +667,7 @@ function S.VisualEditor(w, spec)
         stage:CloseMenu()
         for _, p in pairs(popovers) do p.popover:Hide() end
         if not editing then bar:SetPreview(false) end
+        if bar:Maximized() then bar:SetMaximized(false) end
         selected, mode = nil, "design"   -- the next visit starts clean
         if spec.onHide then spec.onHide() end
     end)

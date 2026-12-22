@@ -6,52 +6,105 @@ local D = R.DesignTheme
 local U, V = S.Components, S.Canvas
 
 ---------------------------------------------------------------------------
--- Toolbar: preview, undo, redo, zoom, fit and actual size, right-aligned
+-- Toolbar: preview and history on the left; fit, zoom and maximize on the right
 ---------------------------------------------------------------------------
--- spec: undo(), redo(), depth() -> undo steps, redo steps; preview(on)
+-- spec: undo(), redo(), depth() -> undo steps, redo steps; preview(on); maximize(on) (optional)
+local ZOOMS = { 50, 75, 100, 125, 150, 200, 300 }
 function V.Toolbar(w, parent, right, y, stage, spec)
     local ctx = w.ctx
-    local on, bar, order = false, {}, {}
-    local function Add(frame, gap) order[#order + 1] = { frame = frame, gap = gap }; return frame end
-    local function Button(id, gap, click, options) return Add(V.ToolButton(ctx, parent, id, click, options), gap) end
-    local preview = Button("preview", 8, function() bar:SetPreview(not on) end,
+    local on, wide, bar = false, false, {}
+    local left, rest = {}, {}
+    local function Group(list, buttons)
+        local group = { tray = V.Tray(ctx, parent), buttons = buttons }
+        for _, b in ipairs(buttons) do if b.SetQuiet then b:SetQuiet() end end
+        list[#list + 1] = group
+        return group
+    end
+    local function Button(id, click, options) return V.ToolButton(ctx, parent, id, click, options) end
+    local preview = Button("preview", function() bar:SetPreview(not on) end,
         { body = "Hide every editing aid and see the frame as it is drawn in game. Press it again to edit." })
-    local undo = Button("undo", 4, function() spec.undo() end)
-    local redo = Button("redo", 12, function() spec.redo() end)
-    local fit = Button("fit", 4, function() stage:Fit() end)
-    Button("zoomOut", 2, function() stage:Step(-1) end, { body = "The mouse wheel zooms at the pointer." })
-    local holder = CreateFrame("Frame", nil, parent); holder:SetSize(46, 30)
-    local label = U.Text(holder, "", "supporting", 0, 8, 46); label:SetJustifyH("CENTER")
-    Add(holder, 2)
-    Button("zoomIn", 8, function() stage:Step(1) end, { body = "The mouse wheel zooms at the pointer. Drag empty space to pan." })
-    local actual = Button("actual", 0, function() stage:SetZoom(1) end,
-        { body = "The size on your screen, whatever the settings window is scaled to." })
-    -- the commands run from the left of the canvas panel's first row; actual size sits at its far end
+    local undo = Button("undo", function() spec.undo() end)
+    local redo = Button("redo", function() spec.redo() end)
+    Group(left, { preview })
+    Group(left, { undo, redo })
+    local fit = Button("fit", function() stage:Fit() end, { text = "Fit", minWidth = 62 })
+    local out = Button("zoomOut", function() stage:Step(-1) end, { body = "The mouse wheel zooms at the pointer." })
+    local menu, chooser = nil, CreateFrame("Frame", nil, parent); chooser:SetSize(1, 1)
+    local percent = Button("zoom", function()
+        menu = menu or C.ContextMenu(ctx, chooser, 170, function()
+            local list = { { label = "Fit to canvas", action = function() stage:Fit() end } }
+            for _, value in ipairs(ZOOMS) do
+                list[#list + 1] = { label = value == 100 and "Actual size (100%)" or value .. "%",
+                    action = function() stage:SetZoom(value / 100) end }
+            end
+            return list
+        end, {})
+        menu:CloseMenu(); menu:OpenMenu()
+    end, { text = "100%", chevron = true, label = "Zoom level", body = "100% is the size on your screen.", minWidth = 68 })
+    chooser:SetParent(percent); chooser:SetPoint("BOTTOMLEFT", percent, "BOTTOMLEFT", 0, 0)
+    local into = Button("zoomIn", function() stage:Step(1) end, { body = "The mouse wheel zooms at the pointer. Drag empty space to pan." })
+    Group(rest, { fit })
+    Group(rest, { out, percent, into })
+    local maximize
+    if spec.maximize then
+        maximize = Button("maximize", function() bar:SetMaximized(not wide) end,
+            { body = "Give the canvas the whole width. Press it again to bring the side panels back." })
+        Group(rest, { maximize })
+    end
+
+    local function Wide(group)
+        local total = 6 + (#group.buttons - 1) * 2
+        for _, b in ipairs(group.buttons) do total = total + b:Fit() end
+        return total
+    end
+    local function Put(group, px, rowY)
+        local level = stage.frame:GetFrameLevel() + 80
+        local total = Wide(group)
+        group.tray:SetFrameLevel(level); U.Place(group.tray, parent, px, rowY - 2, total, 34)
+        local at = px + 3
+        for _, b in ipairs(group.buttons) do
+            b:SetFrameLevel(level + 2); U.Place(b, parent, at, rowY)
+            at = at + b:GetWidth() + 2
+        end
+        return total
+    end
     local function Place()
         local x, rowY, width = stage:Chrome(1)
-        local level = stage.frame:GetFrameLevel() + 80
-        for i, item in ipairs(order) do
-            local frame = item.frame
-            local wide = frame.Fit and frame:Fit() or frame:GetWidth()
-            frame:SetFrameLevel(level)
-            local at = i == #order and x + width - math.max(wide, frame == label and 46 or wide) or nil
-            if at then U.Place(frame, parent, at, rowY) else U.Place(frame, parent, x, rowY); x = x + wide + item.gap end
+        local at = x
+        for _, group in ipairs(left) do at = at + Put(group, at, rowY + 2) + 8 end
+        at = x + width
+        for i = #rest, 1, -1 do
+            at = at - Wide(rest[i])
+            Put(rest[i], at, rowY + 2)
+            at = at - 8
         end
     end
     function bar:SetShown(shown)
-        for _, item in ipairs(order) do item.frame:SetShown(shown) end
+        for _, list in ipairs({ left, rest }) do
+            for _, group in ipairs(list) do
+                group.tray:SetShown(shown)
+                for _, b in ipairs(group.buttons) do b:SetShown(shown) end
+            end
+        end
     end
     function bar:SetPreview(value)
         on = value == true
         spec.preview(on)
     end
+    function bar:Maximized() return wide end
+    function bar:SetMaximized(value)
+        if not spec.maximize then return false end
+        wide = value == true
+        spec.maximize(wide)
+        return true
+    end
     function bar:Paint()
         local back, forward = spec.depth()
         undo:SetEnabled(not on and back > 0); redo:SetEnabled(not on and forward > 0)
         preview:SetSelected(on)
-        label:SetText(stage:Percent() .. "%")
+        percent:SetLabel(stage:Percent() .. "%")
         fit:SetSelected(stage.factor == nil)
-        actual:SetSelected(stage.factor ~= nil and stage:Percent() == 100)
+        if maximize then maximize:SetSelected(wide); maximize:SetEnabled(not on) end
         Place()
     end
     Place()
@@ -71,9 +124,10 @@ end
 -- library:Paint(stateOf, selected) with stateOf(id) -> present, note, visible
 function V.Library(w, parent, x, y, width, height, items, spec)
     local panel = V.Panel(w.ctx, parent, x, y, width, height)
-    U.Section(panel, spec.title or "Elements", 12, 9, width - 24)
-    local intro = U.Text(panel, spec.intro or "Drag or click to add.", "supporting", 12, 35, width - 20)
-    local top = 35 + math.max(14, math.ceil(intro:GetStringHeight() or 14)) + 8
+    U.Section(panel, spec.title or "Element Library", 12, 11, width - 24)
+    local head = C.Divider(w.ctx, panel); U.Place(head, panel, 10, 37, width - 20, 1)
+    local intro = U.Text(panel, spec.intro or "Drag or click to add.", "supporting", 12, 44, width - 20)
+    local top = 44 + math.max(14, math.ceil(intro:GetStringHeight() or 14)) + 8
     local search, query, last = nil, "", nil
     if spec.search then
         search = C.Input(w.ctx, panel, width - 24, "", function(text)
@@ -105,6 +159,8 @@ function V.Library(w, parent, x, y, width, height, items, spec)
         local id = item[1]
         local tile = U.QuietCard(body, 0, (i - 1) * (rowH + gap), rowW, rowH, function() spec.click(id) end)
         local size = math.min(28, rowH - 4)
+        local rule = C.Fill(w.ctx, tile, "separator", .5, "BORDER")
+        rule:ClearAllPoints(); rule:SetPoint("BOTTOMLEFT", 6, 0); rule:SetPoint("BOTTOMRIGHT", -6, 0); rule:SetHeight(1)
         local icon = tile:CreateTexture(nil, "ARTWORK")
         icon:SetSize(size, size); icon:SetPoint("LEFT", 6, 0); icon:SetTexture(item[3])
         local label = U.Text(tile, item[2], "supporting", 0, 0, rowW - 66)
@@ -306,6 +362,7 @@ function V.AlignButtons(w, parent, width, pick)
         U.Place(b, f, (i - 1) * (each + 4), 0)
         buttons[entry[1]] = b
     end
+    function f:SetQuiet() for _, b in pairs(buttons) do b:SetQuiet() end end
     local on = true
     function f:SetValue(value) for name, b in pairs(buttons) do b:SetSelected(on and name == value) end end
     function f:SetEnabled(enabled)

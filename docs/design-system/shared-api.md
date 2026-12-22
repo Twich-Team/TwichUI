@@ -137,8 +137,9 @@ The shared direct-manipulation editor. The gameplay frame is the canvas; a featu
 | `V.Drag(w, spec)` | Virtual drag with a named ghost, Escape to cancel, and stale-state checks before a drop. |
 | `V.SelectionOverlay(ctx, host, kind)` | `selection` (dashed, muted blue, 2 screen pixels) and `hover` (solid, 1 pixel) outlines drawn outside a rectangle, snapped to screen pixels at any zoom. |
 | `V.ICONS`, `V.ToolButton` | The one place utility artwork is mapped, and a button that is measured so its label is never cut off. |
-| `V.ContextBar(w, parent, x, y, width, scopeWidth)` | The selected object's common controls. The adapter adds each control once, with `shown`, `paint` and `group`, and names the scope. |
-| `V.Toolbar`, `V.Stack`, `V.Popover`, `V.PresetCards` | Compact toolbar, contextual inspector, anchored popover, illustrated presets. |
+| `V.ContextBar(w, parent, x, y, width, scopeWidth)` | The selected object's common controls. The adapter adds each control once, with `shown`, `paint` and `group`, and names the scope. Each group shares a tray; the bar is always one row, and what does not fit moves into a More tools panel. |
+| `V.Toolbar`, `V.Stack`, `V.Popover`, `V.PresetCards` | Toolbar (preview and history left; fit, zoom menu and maximize right), contextual inspector, anchored popover, illustrated presets. |
+| `V.Panel`, `V.Tray`, `C.Nine`, `S.WorkspaceBar` | Rounded surfaces cut nine-slice from the shared control art: canvas panels, tool trays, and the raised workspace selector plates. Do not draw flat rectangles or hairline boxes for these. |
 | `V.Library(w, parent, x, y, width, height, items, spec)` | The element palette: one row per element with art, full name and in-use check; draggable and clickable. The adapter supplies `items`, `click`, `bind` and, if wanted, `title`, `intro`, `used`. |
 | `V.Breadcrumb(w, parent, x, y, width)` | The selection's place in the design. `Set({{label, click}, ...})`; every step but the last selects. |
 | `V.AlignButtons`, `V.Thumbnails`, `V.Ring` | Alignment as pictures, real texture and border thumbnails, outline. |

@@ -126,43 +126,61 @@ function S.WorkspaceOf(route)
     end
 end
 
--- The one selector every feature uses. bar:Set(feature) builds it; bar:Paint(chosen(item)) marks the current one.
+--- The one selector every feature uses. bar:Set(feature) builds it; bar:Paint(chosen(item)) marks the current one.
+--- A workspace is a different editor, not a view of this one, so its selectors are raised plates in their own
+--- tray, taller than the underlined tabs that switch views inside an editor.
+local BAR_HEIGHT, PLATE, PAD, GAP = 56, 44, 6, 8
+S.WORKSPACE_HEIGHT = BAR_HEIGHT
 function S.WorkspaceBar(ctx, parent, width, click)
     local bar = CreateFrame("Frame", nil, parent)
-    bar:SetSize(width, 40)
+    bar:SetSize(width, BAR_HEIGHT)
+    local tray = C.Nine(ctx, bar, "Controls/text_field", 7)
+    tray:Color(1, 1, 1, .72)
     local buttons, items, chosen = {}, {}, nil
 
     local function Build(i)
         local b = C.Frame(ctx, "Button", bar)
-        b:SetHeight(40)
-        C.Fill(ctx, b, "panelBackground", 1)
-        local wash = C.Fill(ctx, b, "selectionBackground", 1, "BORDER"); wash:Hide()
-        local hover = C.Fill(ctx, b, "hoverBackground", .45, "BORDER"); hover:Hide()
-        local rim = {}
-        for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-            local line = C.Fill(ctx, b, "separator", 1, "ARTWORK")
-            line:ClearAllPoints(); line:SetPoint(side[1]); line:SetPoint(side[2])
-            if side[3] then line:SetHeight(1) else line:SetWidth(1) end
-            rim[#rim + 1] = line
-        end
-        local accent = C.Fill(ctx, b, "accentText", 1, "OVERLAY")
-        accent:ClearAllPoints(); accent:SetPoint("BOTTOMLEFT", 1, 0); accent:SetPoint("BOTTOMRIGHT", -1, 0); accent:SetHeight(2); accent:Hide()
-        local art = b:CreateTexture(nil, "ARTWORK"); art:SetSize(26, 26); art:SetPoint("LEFT", 14, 0)
+        b:SetHeight(PLATE)
+        local plate = C.Nine(ctx, b, "Controls/button_neutral", 8)
+        -- a fine shadow under each plate lifts it off the tray
+        local shadow = b:CreateTexture(nil, "BACKGROUND", nil, -2)
+        shadow:SetColorTexture(0, 0, 0, .45); shadow:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 5, 1)
+        shadow:SetPoint("BOTTOMRIGHT", -5, -2)
+        local brass = b:CreateTexture(nil, "OVERLAY")
+        brass:SetColorTexture(.76, .60, .32, .95); brass:SetHeight(3)
+        brass:SetPoint("BOTTOMLEFT", 9, 1); brass:SetPoint("BOTTOMRIGHT", -9, 1); brass:Hide()
+        local shine = b:CreateTexture(nil, "OVERLAY")
+        shine:SetColorTexture(1, .92, .74, .12); shine:SetHeight(1)
+        shine:SetPoint("TOPLEFT", 9, -2); shine:SetPoint("TOPRIGHT", -9, -2)
+        -- every icon sits in the same square, whatever its own proportions
+        local art = b:CreateTexture(nil, "ARTWORK"); art:SetSize(28, 28); art:SetPoint("CENTER", b, "LEFT", 32, 0)
         local text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        text:SetPoint("LEFT", 50, 0); text:SetPoint("RIGHT", -84, 0); text:SetHeight(22)
+        text:SetPoint("LEFT", 56, 0); text:SetPoint("RIGHT", -84, 0); text:SetHeight(22)
         text:SetJustifyH("LEFT"); text:SetWordWrap(false)
         local count = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        count:SetPoint("RIGHT", -14, 0); count:SetJustifyH("RIGHT"); count:SetWordWrap(false)
-        function b:Paint(on)
-            wash:SetShown(on); accent:SetShown(on)
+        count:SetPoint("RIGHT", -16, 0); count:SetJustifyH("RIGHT"); count:SetWordWrap(false)
+        local on, over, down = false, false, false
+        local function Look()
+            plate:SetArt(on and "Controls/nav_selected" or "Controls/button_neutral")
+            local v = down and .8 or over and 1.18 or 1
+            plate:Color(v, v, v, 1)
+            brass:SetShown(on)
+            shine:SetShown(on or over)
+            art:SetAlpha((on or over) and 1 or .82)
+        end
+        function b:Paint(value)
+            on = value == true
+            Look()
             ctx:Font(text, "sectionTitle", on and "titleText" or "bodyText")
             ctx:Font(count, "supporting", "supportText")
         end
         b.art, b.text, b.count = art, text, count
         ctx:Bind(b, function() b:Paint(b.item ~= nil and chosen ~= nil and chosen(b.item) or false) end)
-        b:SetScript("OnEnter", function() hover:Show() end)
-        b:SetScript("OnLeave", function() hover:Hide() end)
-        b:SetScript("OnHide", function() hover:Hide() end)
+        b:SetScript("OnEnter", function() over = true; Look() end)
+        b:SetScript("OnLeave", function() over, down = false, false; Look() end)
+        b:SetScript("OnHide", function() over, down = false, false; Look() end)
+        b:SetScript("OnMouseDown", function() down = true; Look() end)
+        b:SetScript("OnMouseUp", function() down = false; Look() end)
         b:SetScript("OnClick", function(self)
             if R.UIFeedback then R.UIFeedback.Play("select") end
             click(self.item)
@@ -177,14 +195,15 @@ function S.WorkspaceBar(ctx, parent, width, click)
             if not item.shown or item.shown() then items[#items + 1] = item end
         end
         local n = #items
-        local each = n > 0 and math.min(n > 2 and 290 or 360, math.floor((width - (n - 1) * 10) / n)) or 0
+        local room = width - PAD * 2 - (n - 1) * GAP
+        local each = n > 0 and math.min(n > 2 and 290 or 360, math.floor(room / n)) or 0
         for i = 1, math.max(n, #buttons) do
             local b = buttons[i] or Build(i)
             local item = items[i]
             b.item = item; b:SetShown(item ~= nil)
             if item then
-                b:SetWidth(each); b:ClearAllPoints(); b:SetPoint("TOPLEFT", (i - 1) * (each + 10), 0)
-                R.Icons.Apply(b.art, item.icon, 26)
+                b:SetWidth(each); b:ClearAllPoints(); b:SetPoint("TOPLEFT", PAD + (i - 1) * (each + GAP), -PAD)
+                R.Icons.Apply(b.art, item.icon, 28)
                 b.text:SetText(item.label)
             end
         end
