@@ -1338,7 +1338,6 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
         local value=selected;if config.current then value=config.current() end;ShowValue(value)
         if popup:IsShown() then Filter(search and search:GetText() or "") end
     end
-    function b:SetValue(v) selected=v; ShowValue(v) end
     function b:PopupFrame() return popup end
     function b:CloseMenu() popup:Hide() end
     function b:IsMenuOpen() return popup:IsShown() end
