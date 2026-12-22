@@ -246,7 +246,7 @@ function S.VisualEditor(w, spec)
     local middle = width - right - gap - x0
     stage = V.Stage(w, w, x0, TOP, middle, height, {
         measure = function()
-            local fw, fh, list = view.update()
+            local fw, fh, list = view.update(ObjectOf(selected))
             parts, partByKey = list or {}, {}
             for _, part in ipairs(parts) do partByKey[part.key] = part end
             return fw, fh, (view.scale and view.scale() or 1) * UIParent:GetEffectiveScale() / stage.frame:GetEffectiveScale()
@@ -487,7 +487,7 @@ function S.VisualEditor(w, spec)
             into:Add(field, tall, shown)
         end
     end
-    local function Stacked(row) return row.kind == "slider" or row.kind == "dropdown" or row.kind == "swatch" end
+    local function Stacked(row) return row.kind == "slider" or row.kind == "dropdown" or row.kind == "swatch" or row.kind == "button" end
     for _, row in ipairs(rows) do
         local function Current() return ObjectOf(selected) == objects[row.id] and row:Shown() == true end
         if held[row.id] then

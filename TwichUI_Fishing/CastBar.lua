@@ -259,12 +259,13 @@ function CB.State() return state end
 function CB.Sample(parent)
     local f, u = Build(parent)
     f:Show()
-    return f, function()
+    return f, function(progress)
         local heldFrame, heldUI, heldPreview = frame, ui, CB.preview
         frame, ui, CB.preview = f, u, true
         local ok, err = pcall(function()
-            u.label:SetText(LABEL.line); H.Color(u.label, H.IVORY); u.time:SetText("0:18")
-            SetProgress(0.6); CB.RefreshLines()
+            u.label:SetText(LABEL.line); H.Color(u.label, H.IVORY)
+            u.time:SetText(("0:%02d"):format(math.floor(18 * (1 - (progress or 0)) + .5)))
+            SetProgress(progress or 0.6); CB.RefreshLines()
         end)
         frame, ui, CB.preview = heldFrame, heldUI, heldPreview
         if not ok then error(err, 0) end

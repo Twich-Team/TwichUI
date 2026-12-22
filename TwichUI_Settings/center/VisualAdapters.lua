@@ -421,11 +421,23 @@ S.Register("fishingHud", function(w)
             local made = {}
             local note = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             note:SetPoint("CENTER", box, "TOPLEFT", 200, -60)
+            -- a fishing scene behind the pieces, so they are seen as they sit during play
+            local scene = box:CreateTexture(nil, "BACKGROUND")
+            scene:SetTexture(R.PATH .. [[media\adventure\scene-camp.tga]])
+            scene:SetTexCoord(0, 1, .12, .88); scene:SetVertexColor(.5, .55, .6)
+            -- the cast bar fills and starts over while the preview is on screen
+            local runner, elapsed = CreateFrame("Frame", nil, box), 0
+            runner:SetScript("OnUpdate", function(_, step)
+                elapsed = (elapsed + step) % 18
+                local cast = made.cast
+                if cast and not R:Enabled("arrivalReducedMotion") then cast.draw(elapsed / 18) end
+            end)
             return {
                 scale = function() return 1 end,
-                update = function()
+                update = function(focus)
                     local F = R.Fishing
                     note:SetText(F and "" or "TwichUI Fishing isn't loaded yet. It loads out of combat.")
+                    scene:SetShown(F ~= nil)
                     if not F then return 400, 120, {} end
                     local size = {}
                     for _, piece in ipairs(PIECES) do
@@ -440,12 +452,17 @@ S.Register("fishingHud", function(w)
                         local width, height = sample.draw()
                         local scale = F.Store.Get(piece.scale) or 1
                         size[key] = { w = width * scale, h = height * scale, scale = scale }
-                        sample.holder:SetAlpha(F.Store.Get(piece.show) == false and .3 or 1)
+                        -- choosing one piece sets the others back, so it can be worked on alone
+                        local alpha = F.Store.Get(piece.show) == false and .3 or 1
+                        if focus and SHOW[focus] and focus ~= key then alpha = math.min(alpha, .25) end
+                        sample.holder:SetAlpha(alpha)
                     end
                     local toast, list, cast = size.toast, size.list, size.cast
-                    local total = math.max(toast.w + 60 + list.w, cast.w)
-                    local upper = math.max(toast.h, list.h)
-                    local at = { toast = { 0, (upper - toast.h) / 2 }, list = { total - list.w, 0 }, cast = { (total - cast.w) / 2, upper + 30 } }
+                    local total = math.max(toast.w + list.w * 2 + 80, cast.w + list.w * 2 + 40, 720)
+                    local tall = math.max(toast.h + cast.h + 190, list.h + 60, 380)
+                    local at = { toast = { (total - toast.w) / 2, 46 }, list = { total - list.w - 20, (tall - list.h) / 2 },
+                        cast = { (total - cast.w) / 2, tall - cast.h - 34 } }
+                    scene:ClearAllPoints(); scene:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0); scene:SetSize(total, tall)
                     local parts = {}
                     for _, piece in ipairs(PIECES) do
                         local key = piece.key
@@ -458,7 +475,7 @@ S.Register("fishingHud", function(w)
                         sample.frame:SetPoint("TOPLEFT", sample.holder, "TOPLEFT", 0, 0)
                         parts[#parts + 1] = { key = key, element = key, object = key, title = piece.title, x = x, y = y, w = size[key].w, h = size[key].h }
                     end
-                    return total, upper + 30 + cast.h, parts
+                    return total, tall, parts
                 end,
             }
         end,
@@ -470,7 +487,7 @@ end)
 ---------------------------------------------------------------------------
 S.Register("navigationLook", function(w)
     local NF, NP = R.NavFrame, R.NavPrefs
-    local TRAIL_W, TRAIL_H = 360, 130
+    local TRAIL_W, TRAIL_H = 480, 300
     local NAME = { frame = "Frame", words = "Text", arrow = "Arrow", trail = "Map trail" }
     S.VisualEditor(w, {
         page = "navigationLook", name = "Navigation",
@@ -492,7 +509,37 @@ S.Register("navigationLook", function(w)
             map:SetSize(TRAIL_W, TRAIL_H)
             local shade = map:CreateTexture(nil, "BACKGROUND")
             shade:SetAllPoints(); shade:SetColorTexture(0.10, 0.11, 0.09, 1)
+            map:SetClipsChildren(true)
+            -- the game's own map art for Elwynn Forest (or wherever you are), so the route is judged on a real map
+            local tiles = {}
+            local function Art()
+                local id = 1429
+                local layers = C_Map and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(id)
+                if not (layers and layers[1]) then
+                    id = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+                    layers = id and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(id)
+                end
+                local layer = layers and layers[1]
+                local files = layer and C_Map.GetMapArtLayerTextures and C_Map.GetMapArtLayerTextures(id, 1)
+                if not files or #files == 0 then return end
+                local columns, rows = math.ceil(layer.layerWidth / layer.tileWidth), math.ceil(layer.layerHeight / layer.tileHeight)
+                -- the whole map fitted to the preview's width, centered
+                local k = TRAIL_W / layer.layerWidth
+                local top = (layer.layerHeight * k - TRAIL_H) / 2
+                for row = 0, rows - 1 do
+                    for column = 0, columns - 1 do
+                        local i = row * columns + column + 1
+                        local tile = tiles[i] or map:CreateTexture(nil, "BORDER")
+                        tiles[i] = tile
+                        tile:SetTexture(files[i])
+                        tile:SetSize(layer.tileWidth * k, layer.tileHeight * k)
+                        tile:ClearAllPoints()
+                        tile:SetPoint("TOPLEFT", map, "TOPLEFT", column * layer.tileWidth * k, top - row * layer.tileHeight * k)
+                    end
+                end
+            end
             local painter = R.NavPaint.New(map)
+            local phase = 0
             local function Trail()
                 local xs, ys = {}, {}
                 for i, p in ipairs({ { .09, .76 }, { .22, .46 }, { .41, .58 }, { .6, .3 }, { .76, .62 }, { .92, .34 } }) do
@@ -501,13 +548,19 @@ S.Register("navigationLook", function(w)
                 local r, g, b = NP.Rgb(NP.Get("trailColor"))
                 local a, thickness = NP.Get("trailOpacity") / 100, NP.Get("trailWidth")
                 painter:Begin()
+                local moving = NP.Get("ants") and not NP.ReducedMotion()
+                local dx, dy = {}, {}
                 if NP.Get("trailStyle") == "dots" then
-                    local dx, dy = {}, {}
-                    local n = R.NavPaint.Ants(xs, ys, #xs, 12, 0, 200, dx, dy)
+                    local n = R.NavPaint.Ants(xs, ys, #xs, 12, moving and phase or 0, 200, dx, dy)
                     for i = 1, n do painter:Dot(dx[i], dy[i], thickness + 3, r, g, b, a) end
                 else
                     for i = 1, #xs - 1 do painter:Line(xs[i], ys[i], xs[i + 1], ys[i + 1], r, g, b, a, thickness) end
+                    if moving then
+                        local n = R.NavPaint.Ants(xs, ys, #xs, 24, phase, 120, dx, dy)
+                        for i = 1, n do painter:Dot(dx[i], dy[i], thickness + 2, math.min(1, r + .35), math.min(1, g + .35), math.min(1, b + .35), math.min(1, a + .1)) end
+                    end
                 end
+                painter:Dot(xs[#xs], ys[#ys], 2 * thickness + 5, r, g, b, math.min(1, a + .15))
                 painter:End()
             end
             return {
@@ -543,7 +596,15 @@ S.Register("navigationLook", function(w)
                         end
                     end
                     map:ClearAllPoints(); map:SetPoint("TOPLEFT", box, "TOPLEFT", (total - TRAIL_W) / 2, -y)
-                    Trail()
+                    Art(); Trail()
+                    if not map:GetScript("OnUpdate") then
+                        local wait = 0
+                        map:SetScript("OnUpdate", function(_, step)
+                            phase = (phase + step * NP.Get("antSpeed") * 12) % 10000
+                            wait = wait + step
+                            if wait >= .05 and NP.Get("ants") and not NP.ReducedMotion() then wait = 0; Trail() end
+                        end)
+                    end
                     parts[#parts + 1] = { key = "trail", object = "trail", title = "Map trail", x = (total - TRAIL_W) / 2, y = y, w = TRAIL_W, h = TRAIL_H }
                     return total, y + TRAIL_H, parts
                 end,
