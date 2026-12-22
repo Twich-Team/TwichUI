@@ -1552,6 +1552,8 @@ local function Build(w)
         return node ~= nil and stage:OpenMenu(node, true)
     end
     function review.openPresets() Pose(nil); Select({ kind = "background" }); popover:Open(); refresh(); return true end
+    function review.floating() SetTarget("floating"); return true end
+    function review.databar() SetTarget("broker"); return true end
     function review.previewMode() Pose(TwoRows()); Select({ kind = "none" }); bar:SetPreview(true); return true end
     function review.sampleComplete() Pose(TwoRows()); scenario = "Final boss defeated"; return Select({ kind = "none" }) end
     function review.zoomDetail() review.selectElement("portraits"); stage:SetZoom(stage.scale / stage.actual * 1.75); refresh(); return true end

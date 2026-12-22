@@ -290,7 +290,8 @@ local function DrawDirectory(w, initialGroup)
     w.review=w.review or {}
     w.review.selected=function() selected=K.pages.healerWatch or K.pages.globalAppearance; group=selected and selected.group or nil; news=false; Draw() end
     w.review.combat=function() group="combat"; news=false; selected=nil; Draw() end
-    w.review.new=function() group=nil; news=true; selected=nil; Draw() end
+    w.review.new=function() if D then D.reviewSample=S.reviewPrivacy==true end; group=nil; news=true; selected=nil; Draw() end
+    w:HookScript("OnHide",function() if D then D.reviewSample=nil end end)
     U.OnRefresh(w,function() if news and lastNews~=NewsSignature() then Draw() end end)
     Draw()
 end

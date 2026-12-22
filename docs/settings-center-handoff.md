@@ -1,5 +1,15 @@
 # V2.5 Settings Center development handoff
 
+## Current checkpoint: feature workspaces and Canvas refinement
+
+Owner package: `docs/design-system/reference-packages/feature-workspaces-canvas-v1.0`. Awaiting owner acceptance; nothing here is approved.
+
+- Workspaces are declared once in `TwichUI_Settings/center/Sidebar.lua` (`S.Workspaces`) and drawn under the feature title by the shell. Each opens a real route, or a surface inside one (`w.workspaceState` / `w.SetWorkspace`). Adopted: Loot Rolls, Dungeon Tracker, Markers, Navigation.
+- Kept as single pages, using their own tabs or canvas: Notifications, Tooltips, Camping, Fishing, Vendor Restocking, Food & Drink, Cozy Sleeping Bag.
+- Canvas: `V.Stage` now owns one bounded editor (toolbar row, selection tools row that wraps when narrow, fine grid). `V.Panel` is the outlined surface for the stage, library and inspector. The window is 940 units tall.
+- A category holding one page opens that page. Feature cards show a channel count state, not channel names. Review captures use distinct sharing samples and an unread sample for What's New.
+- Deferred: sharing retry and failure recovery, two-client acceptance, sharing wizard stepper and density polish, broader per-feature settings UX.
+
 ## Current checkpoint: guided workflow and Settings Center consolidation
 
 Owner feedback: the first Sharing Experience felt like legacy functionality inside the Settings Center and is not approved. Permanent rule: no production settings workflow opens an old independent configuration window (small popovers, pickers, menus, tooltips and confirmations are fine; gameplay windows are exempt). Rebuild inside the Settings Center reusing controllers; do not reparent old frames. Not natively verified.

@@ -80,6 +80,26 @@ local SAMPLE_INBOX = {
     { who = "Sample sender", what = "Raid setup (sample)", status = "Needs review", time = "Today", action = "Review" },
     { who = "Sample friend", what = "Reminder · Well fed (sample)", status = "Waiting for answer", time = "Today", action = "Accept" },
 }
+-- each tab shows what that tab would hold
+local SAMPLES = {
+    inbox = SAMPLE_INBOX,
+    activity = {
+        { who = "Sample friend", what = "Sample setup", status = "Receipt confirmed", time = "Today", icon = "SharingVerified-64", action = "View" },
+        { who = "Sample sender", what = "Bar layout (sample)", status = "Failed", time = "Yesterday", icon = "SharingFailed-64", action = "View" },
+    },
+    saved = {
+        { who = "Yours", what = "Saved addon settings · version 3 (sample)", status = "Saved on this account", time = "Today", action = "Send" },
+        { who = "Sample friend", what = "Healer setup (sample)", status = "Received", time = "Yesterday", action = "Review" },
+    },
+    trusted = {
+        { who = "Sample friend", what = "Their downloads start without asking", status = "Nothing is applied for you", action = "Remove" },
+    },
+    compat = {
+        { who = "Sample friend", what = "TwichUI (sample version)", status = "Up to date" },
+        { who = "Sample sender", what = "Missing: a sample addon", status = "No TwichUI detected" },
+        { who = "Recommend", what = "A sample addon", status = "Not listed", icon = "SharingPackage-64", action = "Add" },
+    },
+}
 local SAMPLE_SESSION = { role = "out", who = "Sample friend", label = "Sample setup", stage = "transferring", fraction = .68, sample = true }
 
 local COMPAT = { ok = "Up to date", ahead = "Newer than yours", behind = "Older than yours", old = "Too old to share with",
@@ -204,7 +224,7 @@ S.Register("sharing", function(w)
         return out
     end
     local function Entries()
-        if S.reviewPrivacy then return SAMPLE_INBOX end
+        if S.reviewPrivacy then return SAMPLES[tab] or {} end
         local out = {}
         if tab == "inbox" then
             out = Offers()
@@ -424,7 +444,7 @@ S.Register("sharing", function(w)
         why:SetText(Clean(s.reason or s.stage == "done" and (out and "They choose what to apply, if anything." or "Nothing is applied yet. Review it from your inbox.") or "", 300))
         local live = not R.Sharing.FINAL[s.stage]
         background:SetShown(live)
-        cancel:SetShown(live and out and not s.sample)
+        cancel:SetShown(live and out); cancel:SetEnabled(not s.sample)
         again:SetShown(not live and out and s.kind == "setup" and (s.stage == "failed" or s.stage == "cancelled" or s.stage == "declined"))
     end
 

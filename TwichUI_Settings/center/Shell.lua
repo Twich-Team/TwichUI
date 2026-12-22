@@ -69,6 +69,20 @@ local function RouteLabel(key)
     local page=key and K.pages[key]
     return page and page.name or GroupLabel(Group(key))
 end
+-- A category holding one page is that page: no screen with a single card in front of it.
+local function Only(key)
+    local group=key and key:match("^category:(.+)$")
+    if not group then return nil end
+    if group=="profiles" or group=="sharing" then return group end
+    local found
+    for _,page in ipairs(K.GroupPages(group)) do
+        if not page.failed then
+            if found then return nil end
+            found=page.key
+        end
+    end
+    return found
+end
 local function BackRoute(key, prior)
     if key=="overview" then return nil end
     -- a workspace goes back to where its feature came from, never to its sibling workspace
@@ -82,7 +96,7 @@ local function BackRoute(key, prior)
     if page and page.parent and S.pages[page.parent] and key~="adventureTrackerLook" then return page.parent end
     if key=="explore" or key=="whatsNew" or key:match("^category:") or key=="profiles" then return "overview" end
     if prior=="explore" or prior=="category:"..tostring(Group(key)) then return prior end
-    if Group(key)=="home" then return "overview" end
+    if Group(key)=="home" or Only("category:"..tostring(Group(key)))==key then return "overview" end
     return "category:"..tostring(Group(key))
 end
 local function NavPaint()
@@ -420,6 +434,7 @@ end
 function S.Open(key,rowId)
     K.Describe()
     key=key or currentKey or "overview"
+    key=Only(key) or key
     -- Markers has no landing page of its own: it opens straight on a workspace.
     if key=="markers" then
         local name=rowId and K.rowsById[rowId] and K.rowsById[rowId]:GetName()

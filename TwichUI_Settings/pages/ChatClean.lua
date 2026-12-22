@@ -58,8 +58,8 @@ K.Page({
         label = "Chat cleaning", tip = "Hide unwanted messages, such as gold-selling spam, in the public channels you choose.",
         status = function()
             if not CC().Enabled() then return K.OnOff(false) end
-            local names = CleanedNames()
-            return K.OnOff(CC().Active(), names or "On", "Nothing chosen")
+            -- the card says whether it runs; the channels are listed on the page
+            return K.OnOff(CC().Active(), "On", "Nothing chosen")
         end,
     },
     build = function()

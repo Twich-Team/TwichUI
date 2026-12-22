@@ -44,6 +44,7 @@ local function Root()
 end
 
 function D.IsSeen(id)
+    if D.reviewSample then return false end   -- a review capture shows what unread looks like; nothing is written
     local seen = Root()
     return seen ~= nil and seen[id] == true
 end

@@ -218,6 +218,10 @@ data bars, class resources). It must not assume anything about the Dungeon Track
 - A redesigned page is not accepted until the owner says so. Record it in the [visual acceptance register](../visual-acceptance-register.md) as Awaiting owner acceptance.
 
 
+## Feature workspaces and the canvas panel
+
+A feature with distinct tasks declares them in `S.Workspaces[feature]` as `{ route, state?, label, icon, count?, shown? }`; the shell draws the selector. A feature with one task declares nothing. `V.Stage` draws the bounded editor and reports where its toolbar (`stage:Chrome(1)`) and selection tools (`stage:Chrome(2)`) sit; use `V.Panel` for panels beside it.
+
 ## Guided workflow (Settings Center)
 
 `S.Workflow(ctx,parent,spec)` in `TwichUI_Settings/center/Workflow.lua` is the one step-by-step framework: a step indicator with check marks, one body frame per step (kept, so choices survive Back), and a footer with Cancel, Back and one primary action with inline validation. `spec.message(key)` returns what blocks a step; `spec.final` and `spec.finish` name the acting step. It lives inside a page and is never its own window. `S.StepIndicator` is the indicator alone.
