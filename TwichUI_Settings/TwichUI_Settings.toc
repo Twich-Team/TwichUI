@@ -138,7 +138,6 @@ center\QualityRules.lua
 center\QualityMarkers.lua
 center\VisualAdapters.lua
 center\QualityEveryday.lua
-center\QualityCamping.lua
 center\QualityChat.lua
 center\ForesightConditions.lua
 center\ForesightAppearance.lua

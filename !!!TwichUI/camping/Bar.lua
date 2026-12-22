@@ -649,6 +649,43 @@ local function Empty(button)
     button:Hide()
 end
 
+-- A picture of the bar for the settings editor: plain icons sized and bordered by the same code as the real
+-- buttons, with no secure actions. entries: { { icon, state } }
+function C.Sample(parent)
+    local sample = CreateFrame("Frame", nil, parent)
+    sample:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    local made = {}
+    -- update(entries) -> width, height, { { x, y, size } }
+    function sample.Update(list)
+        local size, spacing, perLine = C.Get("size"), C.Get("spacing"), C.Get("perLine")
+        local vertical = C.Get("layout") == "vertical"
+        local places = {}
+        for i, entry in ipairs(list) do
+            local button = made[i]
+            if not button then
+                button = CreateFrame("Frame", nil, sample)
+                button.icon = button:CreateTexture(nil, "ARTWORK")
+                button.rim = { top = button:CreateTexture(nil, "OVERLAY"), bottom = button:CreateTexture(nil, "OVERLAY"),
+                    left = button:CreateTexture(nil, "OVERLAY"), right = button:CreateTexture(nil, "OVERLAY") }
+                made[i] = button
+            end
+            local column, row = S.Cell(i, perLine, vertical)
+            local x, y = column * (size + spacing), row * (size + spacing)
+            button:ClearAllPoints(); button:SetPoint("TOPLEFT", sample, "TOPLEFT", x, -y)
+            Style(button, entry)
+            button.icon:SetTexture(entry.icon)
+            button:SetAlpha(C.Get("buttonOpacity") / 100)
+            button:Show()
+            places[i] = { x = x, y = y, size = size }
+        end
+        for i = #list + 1, #made do made[i]:Hide() end
+        local w, h = S.Footprint(#list, size, spacing, perLine, vertical)
+        sample:SetSize(math.max(1, w), math.max(1, h))
+        return w, h, places
+    end
+    return sample
+end
+
 local function Build()
     if container then return end
     container = CreateFrame("Frame", nil, UIParent)

@@ -18,7 +18,10 @@ end
 -- spec:
 --   page               the registered settings page whose rows the editor presents
 --   name               what the whole object is called ("Marker bar")
---   render(box)     -> { update() -> width, height, parts { { key, title, icon, x, y, w, h } }; scale() -> in-game scale }
+--   render(box)     -> { update() -> width, height, parts { { key, title, object, x, y, w, h } }; scale() -> in-game scale }
+--                      a part shows the rows classified as its object ("layout" when it names none)
+--   objectName(key)    names an object that is not a part ("background" may be renamed here)
+--   shared             words under a selected part whose rows apply to every part
 --   values             saved values the canvas edits that have no registered row: { [id] = { GetValue, SetValue } }
 --   classify(row)   -> object key ("background", "border", "layout" for a part, or nil)
 --   library            optional palette: { title, intro, used, items, state(id) -> present, note, visible, click(id) }
@@ -33,12 +36,13 @@ function S.VisualEditor(w, spec)
     local parts, partByKey = {}, {}
     local selected, editing = nil, true
 
-    local rows, objects = {}, {}
+    local rows, objects, surfaces = {}, {}, {}
     for _, row in ipairs(K.pages[spec.page] and K.pages[spec.page].rows or {}) do
         if KINDS[row.kind] then
             local object = spec.classify and spec.classify(row) or Surface(row.id) or "behaviour"
             rows[#rows + 1] = row
             objects[row.id] = object
+            surfaces[object] = true
         end
     end
 
@@ -75,6 +79,8 @@ function S.VisualEditor(w, spec)
     end
 
     local function ObjectName(key)
+        local named = key and spec.objectName and spec.objectName(key)
+        if named then return named end
         if key == "background" then return "Background" elseif key == "border" then return "Border" end
         local part = key and partByKey[key]
         return part and part.title or spec.name
@@ -96,10 +102,13 @@ function S.VisualEditor(w, spec)
         end,
         nodes = function(scale)
             local fw, fh = stage.contentWidth, stage.contentHeight
-            local out = { { key = "background", title = "Background", tab = spec.name, x = 0, y = 0, w = fw, h = fh } }
+            local out = {}
+            if surfaces.background then
+                out[1] = { key = "background", title = ObjectName("background"), tab = spec.name, x = 0, y = 0, w = fw, h = fh }
+            end
             local t, whole = 9 / scale, { x = 0, y = 0, w = fw, h = fh }
-            for side, edge in ipairs({ { -t * .6, -t * .6, fw + t * 1.2, t }, { -t * .6, fh - t * .4, fw + t * 1.2, t },
-                { -t * .6, 0, t, fh }, { fw - t * .4, 0, t, fh } }) do
+            for side, edge in ipairs(surfaces.border and { { -t * .6, -t * .6, fw + t * 1.2, t }, { -t * .6, fh - t * .4, fw + t * 1.2, t },
+                { -t * .6, 0, t, fh }, { fw - t * .4, 0, t, fh } } or {}) do
                 out[#out + 1] = { key = side == 1 and "border" or "border:" .. side, object = "border", title = "Border", outline = whole,
                     x = edge[1], y = edge[2], w = edge[3], h = edge[4], level = 9 }
             end
@@ -116,8 +125,8 @@ function S.VisualEditor(w, spec)
             if key and partByKey[key] and spec.partMenu then
                 for _, entry in ipairs(spec.partMenu(key, Write)) do out[#out + 1] = entry end
             end
-            out[#out + 1] = { label = "Edit background", action = function() Select("background") end }
-            out[#out + 1] = { label = "Edit border", action = function() Select("border") end }
+            if surfaces.background then out[#out + 1] = { label = "Edit " .. ObjectName("background"):lower(), action = function() Select("background") end } end
+            if surfaces.border then out[#out + 1] = { label = "Edit border", action = function() Select("border") end } end
             return out
         end,
         idle = function() return "Click any part of the preview to edit it." end,
@@ -156,7 +165,13 @@ function S.VisualEditor(w, spec)
 
     -- Every row is built once; the stack shows the ones that belong to what is selected.
     local fields = {}
-    local function Wanted(row) return objects[row.id] == (selected and (partByKey[selected] and "layout" or selected) or "behaviour") end
+    local function ObjectOf(key)
+        if not key then return "behaviour" end
+        local part = partByKey[key]
+        if part then return part.object or "layout" end
+        return key
+    end
+    local function Wanted(row) return objects[row.id] == ObjectOf(selected) end
     for _, row in ipairs(rows) do
         local stacked = row.kind == "slider" or row.kind == "dropdown" or row.kind == "swatch"
         local field, tall = U.Field(stack.body, row.id, 0, 0, inner, { stacked = stacked, write = Setting(row) and function(value)
@@ -172,7 +187,7 @@ function S.VisualEditor(w, spec)
         history.Sync("page")
         stage:Select(selected)
         stage:Refresh()
-        if selected and selected ~= "background" and selected ~= "border" and not partByKey[selected] then
+        if selected and not surfaces[selected] and selected ~= "background" and selected ~= "border" and not partByKey[selected] then
             selected = nil; stage:Select(nil); stage:Refresh()
         end
         bar:Paint()
@@ -183,7 +198,7 @@ function S.VisualEditor(w, spec)
         U.Place(title, inspector, 12, top + 4, right - 24)
         local below = top + 10 + math.max(24, math.ceil(title:GetStringHeight() or 20))
         detail:SetText(not selected and "How it behaves. Click the preview to change how it looks."
-            or partByKey[selected] and "Size and spacing apply to every one." or "")
+            or partByKey[selected] and spec.shared or "")
         U.Place(detail, inspector, 12, below, right - 24)
         below = below + math.ceil(detail:GetStringHeight() or 0) + 10
         U.Place(stack.scroll, inspector, 10, below, inner, height - below - 8)
@@ -193,9 +208,11 @@ function S.VisualEditor(w, spec)
     w.selectRow = function(id)
         local object = objects[id]
         if not object or not fields[id] then return false end
-        if object == "behaviour" then Select(nil)
-        elseif object == "layout" then Select(parts[1] and parts[1].key or nil)
-        else Select(object) end
+        local target = object ~= "behaviour" and object or nil
+        for _, part in ipairs(parts) do
+            if (part.object or "layout") == object then target = part.key; break end
+        end
+        Select(target)
         return true
     end
     w.review.selectBackground = function() return Select("background") end
