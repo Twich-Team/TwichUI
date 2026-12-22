@@ -138,15 +138,20 @@ The shared direct-manipulation editor. The gameplay frame is the canvas; a featu
 | `V.SelectionOverlay(ctx, host, kind)` | `selection` (dashed, muted blue, 2 screen pixels) and `hover` (solid, 1 pixel) outlines drawn outside a rectangle, snapped to screen pixels at any zoom. |
 | `V.ICONS`, `V.ToolButton` | The one place utility artwork is mapped, and a button that is measured so its label is never cut off. |
 | `V.ContextBar(w, parent, x, y, width, scopeWidth)` | The selected object's common controls. The adapter adds each control once, with `shown`, `paint` and `group`, and names the scope. |
-| `V.Toolbar`, `V.Library`, `V.Stack`, `V.Popover`, `V.PresetCards` | Compact toolbar, draggable tiles, contextual inspector, anchored popover, illustrated presets. |
+| `V.Toolbar`, `V.Stack`, `V.Popover`, `V.PresetCards` | Compact toolbar, contextual inspector, anchored popover, illustrated presets. |
+| `V.Library(w, parent, x, y, width, height, items, spec)` | The element palette: one row per element with art, full name and in-use check; draggable and clickable. The adapter supplies `items`, `click`, `bind` and, if wanted, `title`, `intro`, `used`. |
+| `V.Breadcrumb(w, parent, x, y, width)` | The selection's place in the design. `Set({{label, click}, ...})`; every step but the last selects. |
 | `V.AlignButtons`, `V.Thumbnails`, `V.Ring` | Alignment as pictures, real texture and border thumbnails, outline. |
 
 Canvas contracts for a new adapter:
 
-- **Selection and hit testing:** the adapter returns nodes (key, title, rectangle, and optionally tab, handle, slot, drag, resize, level). The stage owns hit areas, hover and selection.
+- **Selection and hit testing:** the adapter returns nodes (key, title, rectangle, and optionally tab, handle, slot, drag, resize, level, outline). The stage owns hit areas, hover and selection.
 - **Overlays:** selection is dashed blue, hover is a solid blue line, a drop position is solid gold, and a resize handle appears only for a node with `resize`. Nothing floats over an element to delete it. Preview hides every editing aid.
 - **Drag, drop and resize:** `V.Drag` asks the adapter for a destination and writes only on release. Resizing snaps to the node's `step`.
-- **Context bar and inspector:** frequent controls go in the context bar, with drop-down panels (`V.Popover` and `V.Stack`) for fill, border and text. The inspector keeps what is detailed or rare. A setting that affects everything must say so in its button ("All text").
+- **Context bar and inspector:** frequent controls go in the context bar, with drop-down panels (`V.Popover` and `V.Stack`) for fill, border and text. The inspector keeps what is detailed or rare. A setting that affects everything sits at the right end and says so ("Tracker text"), next to reset and remove.
+- **Stable layout:** controls of one `group` sit together with a hairline between groups. A control that applies to this kind of object but not this one is disabled through `enabled`, not hidden. The bar, the inspector and the palette use the same element name.
+- **Hierarchy:** the inspector shows the breadcrumb, art and name, then only what the toolbar does not offer.
+- **Surfaces:** a border is its own node (four thin targets with one `outline`), separate from the background.
 - **Context menu:** `spec.menu(node)` returns the entries, including every destructive action.
 - **Undo, preview and writes:** all writes go through `V.History.Do`. The adapter never writes a setting from a paint.
 

@@ -1539,6 +1539,7 @@ local function Build(w)
     end
     function review.backgroundFormatting() review.selectBackground(); return OpenPanel(1) end
     function review.textFormatting() review.selectText(); return OpenPanel(#panels) end
+    function review.borderFormatting() Pose(TwoRows()); Select({ kind = "border" }); return OpenPanel(2) end
     function review.twoRows() Pose(TwoRows()); return Select({ kind = "none" }) end
     function review.addRow() Pose(OneRow()); return AddRow() end
     function review.emptyTracker() Pose(Sample({})); return Select({ kind = "slot" }) end

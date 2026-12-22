@@ -1,6 +1,14 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: navigation artwork and release marks
+## Current checkpoint: visual editor refinement
+
+**Not approved, not yet seen in the client.** Sidebar widened to 274 (window 1494, workspace unchanged) with reserved mark and chevron slots. One scrollbar with `standard` and `compact` variants. Canvas: grouped, stable context bar; row-style element palette; inspector breadcrumb; selectable border; darker canvas against raised tool panels. A cloud load probe raised no Lua errors. New textures: none, so `/reload` is enough after the navigation artwork checkpoint has been loaded once.
+
+Native evidence: `/tuilab migration capture qolsettings` out of combat, wait, `/reload`, `python3 tools/package_design_review.py --originals`. It covers nothing selected, element, row, background, border, text panel, menu, two rows, drag, preview and navigation in each shot. Check by hand: hover and drag over the palette and canvas, clicking the frame's edge, the breadcrumb, undo after a border change, and the scrollbars while dragging (also `/tuilab design` for both variants).
+
+Open: Restock still draws blank when the capture opens it (the report now records `.blank.*` frame facts); no marks beside tabs or single settings; keyboard focus on sidebar rows is not drawn; companion-window skins keep their own scrollbar; resize handles exist for elements only.
+
+## Previous checkpoint: navigation artwork and release marks
 
 **Not approved, not yet seen in the client.** Refined sidebar (240 wide, scrolling, chevrons, pinned Unlock & Layout), the owner's navigation artwork and Quiet Forged utility icons, New and Updated marks on categories, features, cards and What's New. New texture files need a full game restart. Category ownership already matched the specification, so nothing moved. A cloud simulator load probe raised no Lua errors.
 
