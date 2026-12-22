@@ -121,7 +121,10 @@ local function Build()
     f.what = C.Text(ctx, f, "supporting", ""); f.what:SetPoint("TOPLEFT", 66, -40); f.what:SetPoint("RIGHT", -16, 0); f.what:SetWordWrap(false); f.what:SetJustifyH("LEFT")
     local review = C.Button(ctx, f, "Review invitation", 170, "primary", function()
         f:Hide()
-        if R.OpenSettings then R:OpenSettings("sharing") end
+        if R.OpenSettings and R:OpenSettings("sharing") then
+            local S = R.SettingsCenter
+            if S and S.OpenSharing and f.sender then S.OpenSharing("invite", f.sender) end
+        end
     end, 30)
     review:SetPoint("BOTTOMLEFT", 16, 14)
     local decline = C.Button(ctx, f, "Decline", 110, "secondary", function()

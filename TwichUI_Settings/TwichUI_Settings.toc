@@ -127,6 +127,7 @@ center\Adventure.lua
 center\Appearance.lua
 center\Profiles.lua
 center\SharingSend.lua
+center\SharingReceive.lua
 center\Sharing.lua
 center\InterfaceCombat.lua
 center\CombatFavor.lua

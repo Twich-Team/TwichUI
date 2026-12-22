@@ -62,13 +62,14 @@ function S.ShareGroup(page)
     end
 end
 
-local pending
-function S.OpenSharing(view)
-    pending = view
+local pending, pendingFrom
+-- view "invite" with the sender's name opens that invitation
+function S.OpenSharing(view, from)
+    pending, pendingFrom = view, from
     S.Open("sharing")
     local w = S.Workspace()
-    if w and w.ShowView then w:ShowView(view) end
-    pending = nil
+    if pending and w and w.ShowView then w:ShowView(pending) end
+    pending, pendingFrom = nil, nil
 end
 
 ---------------------------------------------------------------------------
@@ -97,8 +98,8 @@ S.Register("sharing", function(w)
     local ctx, width = w.ctx, w.width
     local SH, ST, TC, ES = R.Share, R.Setups, R.TwichConfig, R.Ellesmere
     local view, tab, scroll = "home", "inbox", 0
-    local reviewKey, focusSession, notice
-    local sending, Start   -- the guided send steps, built with their view below
+    local focusSession, notice
+    local sending, Start, receiving, Invitation, Received   -- the guided steps, built with their views below
     local Show, Refresh
     local views = {}
     local function View(key)
@@ -176,7 +177,7 @@ S.Register("sharing", function(w)
             if inc.stage == "asking" then
                 out[#out + 1] = { who = Short(sender), what = Clean(inc.offer and inc.offer.label or inc.kind == "layout" and "Layout package" or "TwichUI setup", 60),
                     status = "Waiting for you", icon = "SharingReceive-64", action = "Answer",
-                    run = function() focusSession = sender; Show("offer") end }
+                    run = function() Invitation(sender) end }
             end
         end
         local RS = R.ReminderShare
@@ -197,7 +198,7 @@ S.Register("sharing", function(w)
             for _, src in ipairs(ST.Sources()) do
                 out[#out + 1] = { who = Clean(src.from, 40), what = Clean(src.pack.label or "TwichUI setup", 60), status = "Needs review",
                     time = When(src.pack.received or src.pack.created), icon = "SharingReceive-64", action = "Review",
-                    run = function() reviewKey = src.key; Show("review") end }
+                    run = function() Received(src.key) end }
             end
         elseif tab == "activity" then
             local function Add(s)
@@ -216,7 +217,7 @@ S.Register("sharing", function(w)
             end
             for _, src in ipairs(ST.Sources()) do
                 out[#out + 1] = { who = Clean(src.from, 40), what = Clean(src.pack.label or "TwichUI setup", 60), status = "Received",
-                    time = When(src.pack.received or src.pack.created), action = "Review", run = function() reviewKey = src.key; Show("review") end }
+                    time = When(src.pack.received or src.pack.created), action = "Review", run = function() Received(src.key) end }
             end
         end
         return out
@@ -262,221 +263,12 @@ S.Register("sharing", function(w)
     end
 
     -----------------------------------------------------------------------
-    -- An offer waiting for an answer
+    -- Receive: guided steps (center/SharingReceive.lua)
     -----------------------------------------------------------------------
-    local offerView = View("offer")
-    local offerTitle, offerSub = Heading(offerView, "", "")
-    Back(offerView)
-    local offerBox = U.Panel(offerView, 0, 66, width, 150)
-    local offerFace = Image(offerBox, "", 16, 20, 56, 56)
-    local offerWhat = Line(offerBox, "", "heading", 88, 22, width - 110)
-    local offerParts = U.Text(offerBox, "", "muted", 88, 50, width - 110)
-    offerParts:SetMaxLines(4)
-    local always
-    local function Answer(accept)
-        if S.reviewPrivacy or not focusSession then return end
-        SH:Respond(focusSession, accept, accept and always:GetValue() or nil)
-        if accept then focusSession = nil; Show("transfer") else Show("home") end
-    end
-    always = C.Check(ctx, offerView, "Always download from this person", false, function() end, false, { plain = true })
-    U.Place(always, offerView, 0, 228, 360)
-    U.Button(offerView, "Accept download", 0, 268, 200, function() Answer(true) end, "primary", 36)
-    U.Button(offerView, "Decline", 212, 268, 130, function() Answer(false) end, "secondary", 36)
-    local offerNote = U.Text(offerView, "Downloading changes nothing. You review and apply afterwards.", "muted", 0, 316, width)
-    offerNote:SetMaxLines(2)
-    local function PaintOffer()
-        local inc = SH.incoming[focusSession or ""]
-        if not inc or inc.stage ~= "asking" then Show("home") return end
-        local o = inc.offer or {}
-        offerTitle:SetText(Short(focusSession) .. " wants to share with you")
-        offerSub:SetText("Nothing has been downloaded yet.")
-        Portrait(offerFace, UnitFor(focusSession))
-        offerWhat:SetText(Clean(o.label or inc.kind == "layout" and "Layout package" or "TwichUI setup", 60))
-        offerParts:SetText(inc.kind == "layout" and "A layout package. It is stored, never installed for you."
-            or ("%s%s%s"):format(Plural(tonumber(o.addons) or 0, "addon"),
-                type(o.twichui) == "table" and " · TwichUI settings" or "", o.em and " · Edit Mode layout" or ""))
-    end
-
-    -----------------------------------------------------------------------
-    -- Review a received setup and apply it
-    -----------------------------------------------------------------------
-    local review = View("review")
-    local reviewTitle, reviewSub = Heading(review, "", "")
-    Back(review)
-    local selection = {}   -- [source key] = { [group id] = false }
-    local PartRows = {}
-    local partDefs = { { "TwichUI settings", "SharingPackage-64" }, { "Addon settings", "SharingPackage-64" }, { "EllesmereUI profile", "SharingPackage-64" }, { "Blizzard Edit Mode layout", "SharingPackage-64" } }
-    for i, def in ipairs(partDefs) do
-        local row = U.Panel(review, 0, 66 + (i - 1) * 62, width, 56)
-        Image(row, Art(def[2]), 14, 14, 28, 28)
-        Line(row, def[1], "body", 54, 10, 260)
-        row.detail = Line(row, "", "muted", 54, 32, width - 260)
-        row.state = Line(row, "", "muted", width - 380, 10, 200, "RIGHT")
-        row.button = U.Button(row, "", width - 164, 12, 150, function() if row.run then row.run() end end, "secondary", 32)
-        PartRows[i] = row
-    end
-    local choices = U.Panel(review, 0, 322, width, 232)
-    local choiceTitle = Line(choices, "", "heading", 14, 10, width - 320)
-    local newProfile = true
-    local asNew = C.Check(ctx, choices, "Save as a new profile (recommended)", true, function(v) newProfile = v == true; Refresh() end, false, { plain = true })
-    U.Place(asNew, choices, width - 330, 8, 316)
-    local groupChecks, groupAt = {}, 0
-    for i = 1, 10 do
-        local check
-        check = C.Check(ctx, choices, "", true, function(v)
-            if check.id and reviewKey then
-                selection[reviewKey] = selection[reviewKey] or {}
-                selection[reviewKey][check.id] = (v ~= true) and false or nil
-                Refresh()
-            end
-        end, false, { plain = true })
-        U.Place(check, choices, 14 + ((i - 1) % 2) * math.floor((width - 28) / 2), 46 + math.floor((i - 1) / 2) * 34, math.floor((width - 40) / 2))
-        groupChecks[i] = check
-    end
-    choices:EnableMouseWheel(true)
-    choices:SetScript("OnMouseWheel", function(_, delta) groupAt = math.max(0, groupAt - delta * 2); Refresh() end)
-    local choiceNote = Line(choices, "", "muted", 14, 218 - 14, width - 28)
-    local reviewNote = U.Text(review, "", "muted", 0, 562, width - 450)
-    reviewNote:SetMaxLines(3)
-    local undoSettings = U.Button(review, "Undo settings import", width - 440, 566, 200, function()
-        if S.reviewPrivacy or Combat() then return end
-        Confirm("Put back the values the last TwichUI settings import replaced?", function()
-            local ok, info = TC.Undo()
-            notice = ok and "Undone." or "That import can't be undone from this profile."
-            Refresh()
-        end, "Undo")
-    end, "secondary", 32)
-    local remove = U.Button(review, "Remove from inbox", width - 228, 566, 228, function()
-        if S.reviewPrivacy or not reviewKey or reviewKey == "file" then return end
-        local sender = reviewKey:match("^recv:(.+)$")
-        Confirm("Remove this received setup? Anything you already applied stays.", function()
-            ST:RemoveReceived(sender); reviewKey = nil; Show("home")
-        end, "Remove")
-    end, "secondary", 32)
-
-    local function Part(i, state, detail, label, run)
-        local row = PartRows[i]
-        row.state:SetText(state); row.detail:SetText(detail or "")
-        row.button:SetShown(label ~= nil)
-        if label then row.button:SetLabel(label); row.button:SetEnabled(run ~= nil and not S.reviewPrivacy) end
-        row.run = run
-    end
-
-    local function PaintReview()
-        local sample = S.reviewPrivacy
-        local pack = not sample and reviewKey and ST.SourcePack(reviewKey)
-        if not pack and not sample then Show("home") return end
-        local from = "Sample sender"
-        if pack then
-            for _, src in ipairs(ST.Sources()) do if src.key == reviewKey then from = src.from end end
-        end
-        reviewTitle:SetText("Review " .. Clean(pack and pack.label or "setup", 40) .. " from " .. Clean(from, 30))
-        reviewSub:SetText(sample and "Sample data for screenshots. Nothing can be applied." or ("Received %s. Nothing changes until you apply a part."):format(When(pack.received or pack.created)))
-        for _, check in ipairs(groupChecks) do check:Hide() end
-        asNew:Hide(); choices:Hide()
-        if sample then
-            Part(1, "4 changes ready", "Sample", "Apply…"); Part(2, "1 not installed", "Sample", "Apply…")
-            Part(3, "Ready", "Sample", "Import…"); Part(4, "Manual import", "Sample", "Show text")
-            reviewNote:SetText("A recovery copy is kept before anything is replaced."); undoSettings:Hide(); remove:SetEnabled(false)
-            return
-        end
-
-        -- TwichUI settings
-        local entry = pack.twichui
-        if entry then
-            local sel = selection[reviewKey] or {}
-            local plan = TC.Plan(entry, { selection = sel })
-            if not plan.ok then
-                Part(1, "Can't be used", Clean(plan.why))
-            else
-                local rowsList = {}
-                for _, g in ipairs(plan.groups) do if g.state == "changed" then rowsList[#rowsList + 1] = g end end
-                Part(1, plan.changed > 0 and Plural(plan.changed, "change") .. " ready" or "Already matches",
-                    #plan.reload > 0 and ("A reload finishes: " .. Clean(table.concat(plan.reload, ", "), 90)) or "Applies at once; one Undo is kept.",
-                    plan.changed > 0 and "Apply…" or nil, plan.changed > 0 and function()
-                        if Combat() then return end
-                        local expect = TC.PlanKey(plan)
-                        local where = newProfile and ("a new profile copied from \"%s\", which this character switches to"):format(plan.profile or "?")
-                            or ("your profile \"%s\"%s"):format(plan.profile or "?", plan.sharedWith > 0 and (", also used by %d other characters"):format(plan.sharedWith) or "")
-                        Confirm(Clean(("Apply %s to %s?"):format(Plural(plan.changed, "setting"), where), 300), function()
-                            local ok, report, extra = TC.Apply(entry, { selection = sel, from = from, newProfile = newProfile, expect = expect })
-                            notice = ok and ("Applied %s to \"%s\".%s"):format(Plural(report.changed, "setting"), report.profile or "?",
-                                #report.reload > 0 and " Reload your UI to finish." or "") or TC.Explain(report, extra)
-                            Refresh()
-                        end)
-                    end or nil)
-                if #rowsList > 0 or next(sel) then
-                    choices:Show(); asNew:Show(); asNew:SetValue(newProfile)
-                    choiceTitle:SetText("Features to take")
-                    local all = {}
-                    for _, g in ipairs(plan.groups) do if g.state == "changed" or sel[g.id] == false then all[#all + 1] = g end end
-                    groupAt = math.min(groupAt, math.max(0, math.ceil((#all - 10) / 2) * 2))
-                    for i, check in ipairs(groupChecks) do
-                        local g = all[groupAt + i]
-                        check:SetShown(g ~= nil)
-                        if g then
-                            check.id = g.id
-                            check:SetLabel(Clean(g.label, 30) .. (g.changes and #g.changes > 0 and ("  (" .. #g.changes .. ")") or ""))
-                            check:SetValue(sel[g.id] ~= false)
-                        end
-                    end
-                    choiceNote:SetText(#all > 10 and "Scroll for more features." or "")
-                end
-            end
-        else Part(1, "Not included", "") end
-
-        -- other addons' settings
-        local names, titles, missing = {}, {}, {}
-        for _, g in ipairs(ST.PackByAddon(pack)) do
-            local effect = ST.ApplyEffect(g)
-            if effect == "replace" or effect == "new" then
-                titles[#titles + 1] = Clean(g.title, 40)
-                for _, n in ipairs(g.tables) do names[#names + 1] = n end
-            else missing[#missing + 1] = Clean(g.title, 40) end
-        end
-        if #titles + #missing == 0 then Part(2, "Not included", "")
-        else
-            Part(2, #missing > 0 and (#missing .. " not installed or off") or "Ready",
-                (#titles > 0 and table.concat(titles, ", ", 1, math.min(#titles, 6)) or "")
-                    .. (#missing > 0 and ("  ·  Skipped: " .. table.concat(missing, ", ", 1, math.min(#missing, 4))) or ""),
-                #titles > 0 and "Apply & reload…" or "Addon list…",
-                #titles > 0 and function()
-                    if Combat() then return end
-                    local key, stamp = reviewKey, pack.created
-                    Confirm(Clean(("Replace your settings for %s with theirs? What you have is backed up first. Your UI reloads."):format(table.concat(titles, ", ")), 500), function()
-                        local now = ST.SourcePack(key)
-                        if not now or now.created ~= stamp then notice = "That setup changed; review it again."; Refresh() return end
-                        ST:Queue("apply", names, key)
-                    end)
-                end or function() if R.Window then R.Window:ShowAddonList(reviewKey) end end)
-        end
-
-        -- EllesmereUI, through its own import
-        if pack.eui then
-            local plan = ES.Plan(pack, from)
-            Part(3, plan.ok and "Ready" or "Unavailable",
-                plan.ok and Clean(("Adds the profile \"%s\" and switches to it. \"%s\" is kept."):format(plan.dest, plan.active or "?"), 160) or Clean(plan.why),
-                plan.ok and "Import & reload…" or nil, plan.ok and function()
-                    if Combat() then return end
-                    local key = reviewKey
-                    Confirm(Clean(("Import as a new EllesmereUI profile named \"%s\" and reload?"):format(plan.dest), 200), function()
-                        if ST.SourcePack(key) ~= pack then notice = "That setup changed; review it again."; Refresh() return end
-                        local ok, why = ES.Apply(pack, plan.from, plan.dest)
-                        if ok then ReloadUI() else notice = why; Refresh() end
-                    end, "Import")
-                end or nil)
-        else Part(3, "Not included", "") end
-
-        if pack.editMode then
-            Part(4, "Manual import", "Copy the text, then paste it in Edit Mode > Layouts > Import.", "Show text", function()
-                if R.Window then R.Window:ShowEditMode(reviewKey) end
-            end)
-        else Part(4, "Not included", "") end
-
-        undoSettings:SetShown(TC.UndoInfo() ~= nil)
-        remove:SetEnabled(reviewKey ~= "file")
-        reviewNote:SetText(Clean(notice or "Each part is applied on its own. A recovery copy is kept before anything is replaced.", 300))
-    end
+    local receiveView = View("receive")
+    receiving = S.SharingReceive(ctx, receiveView, width, { leave = function() Show("home") end })
+    Invitation = function(from) receiving.Invite(from); Show("receive") end
+    Received = function(key) receiving.Open(key); Show("receive") end
 
     -----------------------------------------------------------------------
     -- One transfer
@@ -600,7 +392,7 @@ S.Register("sharing", function(w)
     end
 
     local paint = {
-        home = PaintHome, send = function() sending.Paint() end, offer = PaintOffer, review = PaintReview, transfer = PaintTransfer,
+        home = PaintHome, send = function() sending.Paint() end, receive = function() receiving.Paint() end, transfer = PaintTransfer,
         options = function() transportHelp:SetText(Clean(SH.TRANSPORT_HELP[SH.Transport()], 300)) end,
     }
     Refresh = function()
@@ -618,7 +410,9 @@ S.Register("sharing", function(w)
         Refresh()
     end
     function w:ShowView(key)
-        if key == "send" then local spec = preset; preset = nil; Start(spec)
+        pending = nil
+        if key == "invite" then Invitation(pendingFrom)
+        elseif key == "send" then local spec = preset; preset = nil; Start(spec)
         elseif key == "activity" then tab, scroll = "activity", 0; Show("home")
         elseif key == "transfer" then focusSession = nil; Show("transfer")
         elseif views[key] then Show(key) end
@@ -657,10 +451,16 @@ S.Register("sharing", function(w)
     w.review.home = function() tab = "inbox"; Show("home") end
     w.review.activity = function() w:ShowView("activity") end
     w.review.saved = function() tab, scroll = "saved", 0; Show("home") end
-    w.review.review = function(key) reviewKey = key or reviewKey; Show("review") end
+    for _, step in ipairs({ "invite", "contents", "download", "choose", "apply", "done" }) do
+        w.review["receive-" .. step] = function() Show("receive"); receiving.ReviewStep(step) end
+    end
     w.review.transfer = function() Show("transfer") end
     w.review.options = function() Show("options") end
-    if R.SharingResume then
+    local done = ST.db and ST.db.receiveDone
+    if done then
+        ST.db.receiveDone = nil
+        receiving.Done(done); Show("receive")
+    elseif R.SharingResume then
         R.SharingResume = nil
         sending.Resume(); Show("send")
     elseif pending then w:ShowView(pending)

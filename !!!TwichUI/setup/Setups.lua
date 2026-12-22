@@ -1064,6 +1064,10 @@ end)
 
 R:On("PLAYER_LOGIN", function()
     if not db then return end
+    if db.receiveDone then
+        -- the guided receive finished with a reload: show its last step
+        C_Timer.After(1, function() if R.OpenSettings then R:OpenSettings("sharing") end end)
+    end
     if known then
         known = nil
         local groups = ST:DetectedByAddon()
@@ -1098,7 +1102,7 @@ R:On("PLAYER_LOGIN", function()
             elseif results.mode == "alt" then
                 R.Print("this character now uses the shared addon configuration (%d).", n)
             else
-                R.Print("addon configuration applied (%d settings). Undo is in /tui share if you change your mind.", n)
+                R.Print("addon configuration applied (%d settings). Sharing in Settings can put your previous settings back.", n)
             end
             if #results.skipped > 0 then
                 R.Print("skipped %d: the addon isn't installed or enabled, or it isn't a settings table.", #results.skipped)
