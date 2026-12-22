@@ -12,9 +12,10 @@ local pageTitle, pageIcon, pageDescription, pageHeader
 local settingQuery=false
 local refreshTimer,textReflowTimer,lastTextReflow
 local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedFrame, clearFocus, backDestination
-local WIDTH, HEIGHT, SIDEBAR = 1460, 880, 240
+local WIDTH, HEIGHT, SIDEBAR = 1488, 880, 268   -- the workspace keeps WIDTH - SIDEBAR - 57
 local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 754
 local navScroll,navBody,navGroup
+local navGuides,childTop={},{}
 local navOpen={}   -- categories the player opened or closed since moving to the current one
 local side,sideRule,layoutButton,layoutRule,layoutHint,doneButton,foresightFooter
 local childLists={interface={},combat={},alerts={},adventure={},economy={}}
@@ -97,23 +98,31 @@ local function NavPaint()
             U.Place(button,navBody,0,y,inner)
             button:SetLabel(category.key=="alerts" and "Alerts" or compact and category.key=="economy" and "Inventory" or category.label)
             local list=childLists[category.key] or {}
+            local guide=navGuides[category.key]
+            if guide then guide:Hide() end
             local open=navOpen[category.key]
             if open==nil then open=group==category.key end
             button:SetExpanded(open)
             button:SetSelected(group==category.key and (#list==0 or currentKey=="category:"..category.key))
             if button:IsShown() and group==category.key then chosenY=y end
             y=y+S.NAV_HEIGHT.category+4
+            childTop[category.key]=y
             for _,child in ipairs(list) do
                 local chosen=root and root.key==child.route or compact and child.route=="reminders" or false
                 child:SetShown(open)
                 child:SetSelected(chosen)
                 if open then
-                    U.Place(child,navBody,23,y,inner-23)
+                    U.Place(child,navBody,26,y,inner-26)
                     if chosen then chosenY=y end
                     y=y+S.NAV_HEIGHT.feature+1
                 end
                 local badge=D and D.Badge(child.route)
                 child:SetBadge(badge, badge and D.Summary(child.route))
+            end
+            -- one hairline under the category's art ties its pages to it
+            if open and guide and #list>0 then
+                local first=childTop[category.key]
+                guide:Show();U.Place(guide,navBody,16,first,2,y-first-3)
             end
             if open and #list>0 then y=y+6 end
         end
@@ -294,9 +303,13 @@ local function Build()
     side=U.Panel(win,8,68,SIDEBAR-8,HEIGHT-116,"worked_iron")
     sideRule=C.Divider(ctx,win); sideRule:SetWidth(1); sideRule:SetHeight(HEIGHT-118); sideRule:SetPoint("TOPLEFT",SIDEBAR,-68)
     navScroll,navBody=C.Scroll(ctx,side)
+    -- The navigation scrolls rarely: its bar stays out of the way, with no track.
+    navScroll.ScrollBar:SetColors({1,1,1,0},{1,1,1,.35})
     for _,group in ipairs(S.categories) do
         local key=group.key
         local route=key=="home" and "overview" or key=="profiles" and "profiles" or key=="alerts" and "reminders" or "category:"..key
+        local guide=C.Fill(ctx,navBody,"accentText",.28,"ARTWORK")
+        guide:ClearAllPoints();guide:Hide();navGuides[key]=guide
         nav[key]=S.NavRow(ctx,navBody,"category",group.label,IconPath(group.icon,64),function() navOpen[key]=nil; S.Open(route) end)
     end
     local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",mage="Mage",

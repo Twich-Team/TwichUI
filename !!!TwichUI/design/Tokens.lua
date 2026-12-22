@@ -76,18 +76,18 @@ TwichUI.DesignTokens = {
         },
         ["sidebarCategory"] = {
             ["font"] = "bodySemibold",
-            ["size"] = 17,
-            ["lineHeight"] = 22,
+            ["size"] = 18,
+            ["lineHeight"] = 23,
         },
         ["sidebarFeature"] = {
             ["font"] = "bodyRegular",
-            ["size"] = 16,
-            ["lineHeight"] = 21,
+            ["size"] = 17,
+            ["lineHeight"] = 22,
         },
         ["sidebarFeatureSelected"] = {
             ["font"] = "bodySemibold",
-            ["size"] = 16,
-            ["lineHeight"] = 21,
+            ["size"] = 17,
+            ["lineHeight"] = 22,
         },
         ["navigation"] = {
             ["font"] = "headingMedium",

@@ -32,7 +32,7 @@ end
 ---------------------------------------------------------------------------
 -- A navigation row. kind: "category" (illustration, chevron when it has pages) or "feature".
 ---------------------------------------------------------------------------
-local ROW = { category = 34, feature = 28 }
+local ROW = { category = 36, feature = 30 }
 S.NAV_HEIGHT = ROW
 
 function S.NavRow(ctx, parent, kind, label, icon, click)
@@ -45,18 +45,19 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     accent:ClearAllPoints(); accent:SetPoint("TOPLEFT", 0, -3); accent:SetPoint("BOTTOMLEFT", 0, 3); accent:SetWidth(3); accent:Hide()
     local art
     if icon then
-        art = b:CreateTexture(nil, "ARTWORK"); art:SetSize(24, 24); art:SetPoint("LEFT", 5, 0); art:SetTexture(icon)
+        art = b:CreateTexture(nil, "ARTWORK"); art:SetSize(26, 26); art:SetPoint("LEFT", 4, 0); art:SetTexture(icon)
     end
     local text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     text:SetJustifyH("LEFT"); text:SetJustifyV("MIDDLE"); text:SetWordWrap(false)
-    local left, edge = category and 33 or 10, category and -19 or -4
+    -- A category always reserves a slot for its mark and one for its chevron, so names never move or crowd them.
+    local left, edge = category and 36 or 10, category and -36 or -22
     text:SetPoint("LEFT", left, 0); text:SetPoint("RIGHT", edge, 0)
     text:SetHeight(22)
     text:SetText(label)
     local selected = false
     local function Paint()
         local role = category and "sidebarCategory" or selected and "sidebarFeatureSelected" or "sidebarFeature"
-        ctx:Font(text, role, selected and "titleText" or category and "bodyText" or "supportText")
+        ctx:Font(text, role, (selected or category) and "titleText" or "bodyText")
     end
     ctx:Bind(b, Paint)
 
@@ -72,14 +73,9 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     end
     function b:SetExpanded(on) if chevron then chevron:SetRotation(on and 0 or math.pi / 2) end end
 
-    -- A category's mark sits on the corner of its art, so long names keep the whole row; a page's sits at the end.
-    local mark = S.ReleaseMark(ctx, b, category and 12 or 14)
-    if category then mark:SetPoint("TOPLEFT", 21, -2) else mark:SetPoint("RIGHT", -3, 0) end
-    function b:SetBadge(badge, summary)
-        mark:Set(badge, summary)
-        -- the label gives up room only while there is something to mark
-        text:SetPoint("RIGHT", badge and not category and edge - 16 or edge, 0)
-    end
+    local mark = S.ReleaseMark(ctx, b, 14)
+    mark:SetPoint("RIGHT", category and -20 or -4, 0)
+    function b:SetBadge(badge, summary) mark:Set(badge, summary) end
     function b:SetSelected(on)
         selected = on == true
         wash:SetShown(selected); accent:SetShown(selected)
