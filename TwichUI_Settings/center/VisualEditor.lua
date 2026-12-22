@@ -26,6 +26,7 @@ end
 --   classify(row)   -> object key ("background", "border", "layout" for a part, or nil)
 --   library            optional palette: { title, intro, used, items, state(id) -> present, note, visible, click(id) }
 --   partMenu(key)   -> extra context menu entries for a part
+--   include(row)       limits the page's rows to the ones this editor presents
 --   extra              row ids from other pages shown with the behaviour rows
 --   onHide()
 function S.VisualEditor(w, spec)
@@ -39,7 +40,7 @@ function S.VisualEditor(w, spec)
 
     local rows, objects, surfaces = {}, {}, {}
     for _, row in ipairs(K.pages[spec.page] and K.pages[spec.page].rows or {}) do
-        if KINDS[row.kind] then
+        if KINDS[row.kind] and (not spec.include or spec.include(row)) then
             local object = spec.classify and spec.classify(row) or Surface(row.id) or "behaviour"
             rows[#rows + 1] = row
             objects[row.id] = object

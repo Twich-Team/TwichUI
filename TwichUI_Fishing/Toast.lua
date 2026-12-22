@@ -52,8 +52,8 @@ local function Anchor()
     return anchor
 end
 
-local function Make()
-    local f = CreateFrame("Frame", nil, Anchor())
+local function Make(parent)
+    local f = CreateFrame("Frame", nil, parent or Anchor())
     f:SetSize(H.ART.toast.cw * K, H.ART.toast.ch * K)
     f:EnableMouse(false)
     f:Hide()
@@ -88,7 +88,7 @@ local function Make()
     f.name:SetJustifyH("LEFT")
     f.name:SetWordWrap(false)
     f.value = Text(f, 13, "body", H.SOFT)
-    pool[#pool + 1] = f
+    if not parent then pool[#pool + 1] = f end
     return f
 end
 
@@ -336,6 +336,19 @@ function T.Clear()
         f:Hide()
         f.entry = nil
         active[i] = nil
+    end
+end
+
+-- A picture of one notice for the settings editor, outside the pool and the queue.
+function T.Sample(parent)
+    local f = Make(parent)
+    f.entry = { id = 1, q = 1, name = "Sample fish" }
+    return f, function()
+        Dress(f, "catch")
+        f.icon:SetTexture(H.MEDIA .. H.ART.mark.file)
+        Words(f)
+        f:SetAlpha(1); f:Show()
+        return f:GetWidth(), f:GetHeight()
     end
 end
 

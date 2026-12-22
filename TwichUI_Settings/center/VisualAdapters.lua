@@ -331,3 +331,70 @@ S.Register("food", function(w)
     w.review.selectFood = function() w.review.selectPart("food") end
     w.review.selectDrink = function() w.review.selectPart("drink") end
 end)
+
+---------------------------------------------------------------------------
+-- Fishing HUD: the cast bar, catch list and notice, drawn by Fishing's own renderers with sample figures
+---------------------------------------------------------------------------
+S.Register("fishingHud", function(w)
+    if not R.Fishing and R.FishingLauncher then R.FishingLauncher.Load() end
+    local OBJECTS = { fishingCastBar = "cast", fishingCastScale = "cast", fishingList = "list", fishingListScale = "list",
+        fishingRows = "list", fishingSort = "list", fishingValueArea = "list", fishingToasts = "toast", fishingToastScale = "toast" }
+    local SECTIONS = { ["Fishing HUD"] = true, ["HUD sizing and placement"] = true }
+    local PIECES = {
+        { key = "toast", module = "Toast", title = "Catch notification", show = "toast.enabled", scale = "toast.scale" },
+        { key = "list", module = "CatchList", title = "Catch list", show = "list.enabled", scale = "list.scale" },
+        { key = "cast", module = "CastBar", title = "Cast bar", show = "castbar.enabled", scale = "castbar.scale" },
+    }
+    local NAME = { cast = "Cast bar", list = "Catch list", toast = "Catch notification" }
+    S.VisualEditor(w, {
+        page = "fishing", name = "Fishing HUD",
+        include = function(row) return row.section and SECTIONS[row.section:GetName()] == true end,
+        objectName = function(key) return NAME[key] end,
+        classify = function(row) return OBJECTS[row.id] or "behaviour" end,
+        render = function(box)
+            local made = {}
+            local note = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            note:SetPoint("CENTER", box, "TOPLEFT", 200, -60)
+            return {
+                scale = function() return 1 end,
+                update = function()
+                    local F = R.Fishing
+                    note:SetText(F and "" or "TwichUI Fishing isn't loaded yet. It loads out of combat.")
+                    if not F then return 400, 120, {} end
+                    local size = {}
+                    for _, piece in ipairs(PIECES) do
+                        local key = piece.key
+                        if not made[key] then
+                            local module = F[piece.module]
+                            local holder = CreateFrame("Frame", nil, box)
+                            local frame, draw = module.Sample(holder)
+                            made[key] = { holder = holder, frame = frame, draw = draw }
+                        end
+                        local sample = made[key]
+                        local width, height = sample.draw()
+                        local scale = F.Store.Get(piece.scale) or 1
+                        size[key] = { w = width * scale, h = height * scale, scale = scale }
+                        sample.holder:SetAlpha(F.Store.Get(piece.show) == false and .3 or 1)
+                    end
+                    local toast, list, cast = size.toast, size.list, size.cast
+                    local total = math.max(toast.w + 60 + list.w, cast.w)
+                    local upper = math.max(toast.h, list.h)
+                    local at = { toast = { 0, (upper - toast.h) / 2 }, list = { total - list.w, 0 }, cast = { (total - cast.w) / 2, upper + 30 } }
+                    local parts = {}
+                    for _, piece in ipairs(PIECES) do
+                        local key = piece.key
+                        local sample, x, y = made[key], at[key][1], at[key][2]
+                        sample.holder:ClearAllPoints()
+                        sample.holder:SetPoint("TOPLEFT", box, "TOPLEFT", x, -y)
+                        sample.holder:SetSize(size[key].w, size[key].h)
+                        sample.frame:SetScale(size[key].scale)
+                        sample.frame:ClearAllPoints()
+                        sample.frame:SetPoint("TOPLEFT", sample.holder, "TOPLEFT", 0, 0)
+                        parts[#parts + 1] = { key = key, object = key, title = piece.title, x = x, y = y, w = size[key].w, h = size[key].h }
+                    end
+                    return total, upper + 30 + cast.h, parts
+                end,
+            }
+        end,
+    })
+end)

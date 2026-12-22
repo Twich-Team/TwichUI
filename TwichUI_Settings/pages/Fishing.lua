@@ -352,6 +352,14 @@ local function OnShow()
     end
 end
 
+-- The HUD drawn and arranged on the Canvas; its rows are the Fishing page's own.
+K.Page({
+    key = "fishingHud", name = "Fishing HUD", nav = "HUD", parent = "fishing", order = 48,
+    description = "Click the cast bar, catch list or notice to change it.",
+    keywords = "fishing hud cast bar catch list notification size design",
+    build = function() K.Header("Fishing HUD", "Click the cast bar, catch list or notice to change it.") end,
+})
+
 K.Page({
     key = "fishing", icon = "fishing", name = "Fishing", order = 47, group = "everyday",
     description = "Fish one step per key press, choose a calmer interface, and review your catches.",

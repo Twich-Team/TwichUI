@@ -54,10 +54,11 @@ local function Text(parent, size, role, color, layer)
     return fs
 end
 
-local function Build()
-    if frame then return frame end
+-- With a parent, builds a separate bar for the settings picture: not named, not movable, never the live one.
+local function Build(parent)
+    if not parent and frame then return frame end
     local f, u
-    f = CreateFrame("Frame", "TwichUIFishingCastBar", UIParent)
+    f = CreateFrame("Frame", not parent and "TwichUIFishingCastBar" or nil, parent or UIParent)
     f:SetSize(CB.WIDTH, H.ART.castbar.ch * K)
     f:SetFrameStrata("MEDIUM")
     f:EnableMouse(false)
@@ -91,6 +92,7 @@ local function Build()
     u.shade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 30, -52)
     H.Texture(u.shade, "scrim", { 0.06, 0.04, 0.03, 0.3 })
     u.shade:SetAlpha(H.SHADE)
+    if parent then return f, u end
     H.Movable(f, "castbar", "BOTTOM")
     H.Place(f, "castbar", "BOTTOM")
     -- kept only once every part exists: a build that fails part-way leaves nothing half-made in use
@@ -252,6 +254,23 @@ local function Result(which)
 end
 
 function CB.State() return state end
+
+-- A picture of the bar for the settings editor, part way through a cast, with sample figures.
+function CB.Sample(parent)
+    local f, u = Build(parent)
+    f:Show()
+    return f, function()
+        local heldFrame, heldUI, heldPreview = frame, ui, CB.preview
+        frame, ui, CB.preview = f, u, true
+        local ok, err = pcall(function()
+            u.label:SetText(LABEL.line); H.Color(u.label, H.IVORY); u.time:SetText("0:18")
+            SetProgress(0.6); CB.RefreshLines()
+        end)
+        frame, ui, CB.preview = heldFrame, heldUI, heldPreview
+        if not ok then error(err, 0) end
+        return CB.WIDTH, H.ART.castbar.ch * K + 44
+    end
+end
 
 function CB.LineStarted()
     if resultTimer then resultTimer:Cancel(); resultTimer = nil end

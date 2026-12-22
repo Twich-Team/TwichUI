@@ -28,12 +28,12 @@ end
 -- row count. It never creates or moves the live HUD.
 local function FishingHud(parent, width, height, w)
     local media = [[Interface\AddOns\TwichUI_Fishing\media\]]
-    U.Text(parent, "Your HUD at its chosen sizes. Click a piece to jump to its size.", "supporting", 0, 0, width)
+    U.Text(parent, "Your HUD at its chosen sizes. Click a piece to design it.", "supporting", 0, 0, width)
     local function Piece(boxW, boxH, target)
         local piece = CreateFrame("Button", nil, parent)
         piece:SetSize(boxW, boxH)
         piece.cue = U.PreviewCue(piece, w.ctx)
-        piece:SetScript("OnClick", function() if w.FocusSetting then w:FocusSetting(target) end end)
+        piece:SetScript("OnClick", function() U.Go("fishingHud", target) end)
         return piece
     end
     local function Art(owner, x, y, aw, ah, file, u, v)
