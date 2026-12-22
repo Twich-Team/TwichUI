@@ -751,7 +751,9 @@ S.Register("sharing", function(w)
             or Clean(s.label, 60))
         local order = { offered = 1, accepted = 2, transferring = 2, delivered = 3, done = 4 }
         local at = order[s.stage]
-        local labels = out and { "Invitation accepted", "Sending", "Confirmed received" } or { "You accepted", "Receiving", "Checked and stored" }
+        local waiting = s.stage == "offered"
+        local labels = out and { waiting and "Invitation sent" or "Invitation accepted", "Sending", "Confirmed received" }
+            or { waiting and "Invitation received" or "You accepted", "Receiving", "Checked and stored" }
         for i, step in ipairs(steps) do
             step.icon:SetShown(at ~= nil); step.text:SetShown(at ~= nil)
             if at then
@@ -841,6 +843,9 @@ S.Register("sharing", function(w)
         if (key == "setupSharing" or key == "acceptSetups") and w:IsVisible() then Refresh() end
     end) end
     U.OnRefresh(w, Refresh)
+    -- the floating progress notice steps aside while this page is up, and returns when it closes
+    local function Sync() C_Timer.After(0, function() if R.Window then R.Window:UpdateToast() end end) end
+    w:HookScript("OnShow", Sync); w:HookScript("OnHide", Sync)
 
     -- search results for the older option rows land on the view that now does the job
     local rowView = { shareTransport = "options", groupCheck = "options", setupSharing = "home", acceptSetups = "home" }

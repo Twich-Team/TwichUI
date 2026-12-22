@@ -132,6 +132,8 @@ local function Build()
     decline:SetPoint("BOTTOMRIGHT", -16, 14)
     C.CloseButton(ctx, f, function() f:Hide() end, 24):SetPoint("TOPRIGHT", -8, -8)
     f:Hide()
+    local function Sync() if R.Window then R.Window:UpdateToast() end end
+    f:HookScript("OnShow", Sync); f:HookScript("OnHide", Sync)
     return f
 end
 

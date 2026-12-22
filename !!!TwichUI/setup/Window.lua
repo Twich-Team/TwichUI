@@ -2440,8 +2440,16 @@ local function BuildToast()
     toast:Hide()
 end
 
+-- One sharing notice at a time: none while the invitation card is up, or while the Sharing page already shows it.
+local function NoticeElsewhere()
+    local card = R.Sharing and R.Sharing.toast
+    if card and card:IsShown() then return true end
+    local center = R.SettingsCenter
+    return center and center.IsShown and center.IsShown() and center.Selected() == "sharing"
+end
+
 function W:UpdateToast()
-    if f and f:IsShown() then if toast then toast:Hide() end return end
+    if (f and f:IsShown()) or NoticeElsewhere() then if toast then toast:Hide() end return end
     local text, frac, pagename, finished
     local o = SH.outgoing
     if o and not o.toasted then
