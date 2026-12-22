@@ -158,6 +158,17 @@ local function FeatureBackdrop(parent,page,x,y,width,height)
 end
 
 local combatPurpose={healerWatch="Follow healer mana",buffBack="Return helpful buffs",classBars="Track your resources",barGlows="Highlight action reminders",executeRange="Mark enemy health thresholds",echoesOfFaith="Track Prayer of Mending",mage="Travel and group supplies"}
+-- The unseen-change mark in a card's top corner, with what changed in its tooltip.
+local function CardMark(ctx, cell, page)
+    local mark = S.ReleaseMark(ctx, cell, 18)
+    mark:SetPoint("TOPRIGHT", -8, -8)
+    local function Refresh()
+        local badge = D and D.Badge(page.key)
+        mark:Set(badge, badge and D.Summary(page.key))
+    end
+    U.OnRefresh(cell, Refresh); Refresh()
+end
+
 local function FeatureTile(parent, x, y, width, page, selected, click)
     if page.group=="combat" then
         local cell=U.QuietCard(parent,x,y,width,130,click)
@@ -170,6 +181,7 @@ local function FeatureTile(parent, x, y, width, page, selected, click)
         U.Text(cell,"›","heading",width-23,101,16)
         local function Refresh() status:SetText(PageStatus(page)) end
         U.OnRefresh(cell,Refresh);Refresh()
+        CardMark(parent.ctx,cell,page)
         return cell
     end
     local cell = U.Card(parent, x, y, width, 130, click)
@@ -181,12 +193,10 @@ local function FeatureTile(parent, x, y, width, page, selected, click)
     title:SetMaxLines(1)
     local status = U.Text(cell, "", "muted", 12, 108, width-31)
     status:SetMaxLines(1)
-    local function RefreshStatus()
-        local badge = D and D.Badge(page.key)
-        status:SetText(badge and (badge.." · "..PageStatus(page)) or PageStatus(page))
-    end
+    local function RefreshStatus() status:SetText(PageStatus(page)) end
     U.OnRefresh(cell, RefreshStatus)
     RefreshStatus()
+    CardMark(parent.ctx, cell, page)
     U.Text(cell, "›", "heading", width-21, 103, 13)
     return cell
 end
@@ -329,7 +339,7 @@ S.Register("whatsNew", function(w)
     local mark = U.Button(w, "Mark all as seen", width-170, 0, 170, function()
         if not S.reviewPrivacy and D then D.MarkAll(); w:Refresh() end
     end, "secondary", 32)
-    local statuses = {}
+    local statuses, marks = {}, {}
     local entries = D and D.Entries() or {}
     local unread = U.Text(w, "", "muted", 0, 40, width)
     local y, rowW = 75, math.floor((width-GAP)/2)
@@ -355,9 +365,12 @@ S.Register("whatsNew", function(w)
             U.Icon(card,entry.icon,36,40,82):SetDrawLayer("ARTWORK",2)
         end
         local textX=artW+24
-        U.Text(card,entry.title,featured and "title" or "heading",textX,15,cardW-textX-18)
+        U.Text(card,entry.title,featured and "title" or "heading",textX,15,cardW-textX-40)
         U.Text(card,entry.description,"body",textX,featured and 62 or 45,cardW-textX-18)
         statuses[entry] = U.Text(card, "", "muted", textX, cardH-69, cardW-textX-18)
+        local mark = S.ReleaseMark(w.ctx, card, 18)
+        mark:SetPoint("TOPRIGHT", -10, -10)
+        marks[entry] = mark
         U.Button(card,"View settings ›",textX,cardH-43,math.min(210,cardW-textX-15),function() U.Go(entry.page,entry.row) end,featured and "primary" or "secondary",32)
         if featured then y=y+cardH+GAP
         else
@@ -370,7 +383,9 @@ S.Register("whatsNew", function(w)
         mark:SetEnabled(not S.reviewPrivacy and count > 0)
         unread:SetText(count.." unread release changes")
         for entry, label in pairs(statuses) do
-            label:SetText(entry.kind.." · "..(D.IsSeen(entry.id) and "Seen" or "Unread"))
+            local seen = D.IsSeen(entry.id)
+            label:SetText(entry.kind.." · "..(seen and "Seen" or "Unread"))
+            marks[entry]:Set(not seen and entry.kind or nil, entry.description)
         end
     end
     U.OnRefresh(w, Refresh)
