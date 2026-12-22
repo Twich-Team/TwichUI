@@ -88,11 +88,10 @@ end
 -- The widgets
 ---------------------------------------------------------------------------
 local SIZE = 30
-local function Build()
-    if frame then return frame end
-    frame = CreateFrame("Frame", "TwichUIEchoesNative", UIParent)
+-- The icon, timer, count and name pieces; the settings preview shows the same widget.
+function N.Create(parent, name)
+    local frame = CreateFrame("Frame", name, parent)
     frame:SetSize(SIZE, SIZE)
-    frame:SetFrameStrata("HIGH")
     frame:EnableMouse(false)
     frame.icon = frame:CreateTexture(nil, "ARTWORK")
     frame.icon:SetAllPoints()
@@ -105,6 +104,13 @@ local function Build()
     frame.count:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 2, -1)
     frame.note = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     frame.note:SetPoint("TOP", frame, "BOTTOM", 0, -1)
+    return frame
+end
+
+local function Build()
+    if frame then return frame end
+    frame = N.Create(UIParent, "TwichUIEchoesNative")
+    frame:SetFrameStrata("HIGH")
     frame:Hide()
     return frame
 end

@@ -90,14 +90,6 @@ local function EntryIcon(data)
     return (spell and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spell))
         or (item and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(item)) or 134400
 end
-local function TakeCursor(box)
-    if not GetCursorInfo then return end
-    local what,a,_,c=GetCursorInfo()
-    if what=="spell" and c then box:SetText("spell:"..c)
-    elseif what=="item" and a then box:SetText("item:"..a)
-    else return end
-    if ClearCursor then ClearCursor() end
-end
 S.Register("barGlowsSpells",function(w)
     local BG,Cat,D=R.BarGlows,R.BarGlowCatalog,R.BarGlowDraw
     local dataSource=R.BarGlowsSpellsPage
@@ -339,42 +331,41 @@ S.Register("barGlowsSpells",function(w)
         resetHint:SetText(key and "Restores inherited appearance, alerts and quantity limit." or "Restores the shipped style for this category.")
     end
     U.Section(adding,"Add a reminder",0,0,bodyW)
-    local addKind,addAs,addSlot="readyCooldown","spell","both"
+    local addKind,addSlot="readyCooldown","both"
     local addChoices={}
     for _,v in ipairs(BG.ADDABLE_ORDER) do addChoices[#addChoices+1]={value=v,label=Cat.TYPE_INFO[v].label,tooltip=Cat.TYPE_INFO[v].tip} end
     U.Text(adding,"Reminder category","body",0,40,bodyW)
     local addKindControl=C.Dropdown(ctx,adding,bodyW,addChoices,addKind,function(v) addKind=v; PaintAdd() end)
     U.Place(addKindControl,adding,0,63)
-    U.Text(adding,"Spell or item","body",0,108,bodyW)
-    local asControl=C.Dropdown(ctx,adding,bodyW,{{value="spell",label="Spell"},{value="item",label="Item"}},addAs,function(v) addAs=v; PaintAdd() end)
-    U.Place(asControl,adding,0,131)
-    U.Text(adding,"ID, link or drag from your spellbook or bags","body",0,175,bodyW)
-    local input=C.Input(ctx,adding,bodyW,"",nil,function(v) return v=="" or dataSource.ParseId(v)~=nil end)
-    U.Place(input,adding,0,201); input:SetMaxLetters(200)
-    input:SetScript("OnReceiveDrag",TakeCursor); input:HookScript("OnMouseDown",function(self) if GetCursorInfo and GetCursorInfo() then TakeCursor(self) end end)
-    local handLabel=U.Text(adding,"Weapon hand","body",0,247,bodyW)
+    U.Text(adding,"Spell or item","body",0,110,bodyW)
+    local picked,buff,notice
+    local input=C.EntitySelector(adding,{kinds={"spell","item"},width=bodyW,ctx=ctx,prompt="Choose a spell or item",
+        validate=function(entity)
+            if not BG.ADDABLE[addKind][entity.kind] then return false,"This category does not accept "..(entity.kind=="item" and "items." or "spells.") end
+            return true
+        end,
+        onSelect=function(entity) picked=entity; notice:SetText(""); PaintAdd() end})
+    U.Place(input,adding,0,133)
+    local handLabel=U.Text(adding,"Weapon hand","body",0,200,bodyW)
     local hand=C.Dropdown(ctx,adding,bodyW,{{value="both",label="Either hand"},{value="mainHand",label="Main hand"},{value="offHand",label="Off hand"}},addSlot,function(v) addSlot=v end)
-    U.Place(hand,adding,0,270)
-    local auraLabel=U.Text(adding,"Buff spell ID (optional)","body",0,247,bodyW)
-    local aura=C.Input(ctx,adding,bodyW,""); U.Place(aura,adding,0,270)
-    R.Interact.Tip(aura,"Buff spell","If the item applies a different spell, enter that buff's ID. Leave blank for the item's own spell.")
-    local notice=U.Text(adding,"","caption",0,365,bodyW)
+    U.Place(hand,adding,0,223)
+    local auraLabel=U.Text(adding,"Buff it applies (optional)","body",0,200,bodyW)
+    local aura=C.EntitySelector(adding,{kinds={"spell"},width=bodyW,ctx=ctx,prompt="Same as the item's spell",
+        onSelect=function(entity) buff=entity end,onClear=function() buff=nil end})
+    U.Place(aura,adding,0,223)
+    notice=U.Text(adding,"","caption",0,332,bodyW)
     local function Add()
         if not Writable() then return end
-        local id,as=dataSource.ParseId(input:GetText()); as=as or addAs
-        if not id then notice:SetText("Enter a spell or item ID, paste a link, or drag it here."); return end
+        if not picked then notice:SetText("Choose a spell or item first."); return end
+        local id,as=picked.id,picked.kind
         if not BG.ADDABLE[addKind][as] then notice:SetText("That reminder category does not accept this kind of entry."); return end
         local entry={kind=addKind}
         if as=="spell" then
             if not R.BarGlowState.Display(id) then notice:SetText("The game does not recognize that spell ID."); return end
             entry.spell=id
         else
-            if not (C_Item and C_Item.GetItemInfoInstant and C_Item.GetItemInfoInstant(id)) then notice:SetText("The game does not recognize that item ID."); return end
             entry.item=id
-            if addKind=="missingBuff" and aura:GetText()~="" then
-                entry.aura=dataSource.ParseId(aura:GetText())
-                if not entry.aura then notice:SetText("Enter a valid buff spell ID or leave it blank."); return end
-            end
+            if addKind=="missingBuff" and buff then entry.aura=buff.id end
         end
         if addKind=="weaponBuff" then entry.slot=addSlot end
         local ok,result=BG.Add(entry)
@@ -382,22 +373,19 @@ S.Register("barGlowsSpells",function(w)
             local reasons={builtin="Already in this category. Use its existing row.",duplicate="Already added to this category.",full="The list is full. Remove an added reminder first.",invalid="The reminder could not be added with those parameters."}
             notice:SetText(reasons[result] or "The reminder could not be added."); return
         end
-        input:SetText(""); aura:SetText(""); input:ClearFocus(); notice:SetText("")
+        picked,buff=nil,nil; input:SetValue(nil); aura:SetValue(nil); notice:SetText("")
         kind,key,mode=addKind,result,"look"; Paint()
         for i,row in ipairs(cards) do
             if row.data and row.data.key==key then scroll:SetVerticalScroll(math.max(0,(i-1)*62-scroll:GetHeight()+62)); break end
         end
     end
-    local addConfirm=U.Button(adding,"Add reminder",0,321,bodyW,Add,"primary")
-    input:SetScript("OnEnterPressed",Add)
+    local addConfirm=U.Button(adding,"Add reminder",0,290,bodyW,Add,"primary")
     PaintAdd=function()
-        local can=BG.ADDABLE[addKind]
-        if not can[addAs] then addAs=can.spell and "spell" or "item" end
-        addKindControl:SetValue(addKind); asControl:SetValue(addAs); asControl:SetEnabled(can.spell and can.item and Writable())
+        addKindControl:SetValue(addKind); input:Refresh()
         hand:SetShown(addKind=="weaponBuff"); handLabel:SetShown(addKind=="weaponBuff")
-        local showAura=addKind=="missingBuff" and addAs=="item"
+        local showAura=addKind=="missingBuff" and picked~=nil and picked.kind=="item"
         aura:SetShown(showAura); auraLabel:SetShown(showAura)
-        addConfirm:SetEnabled(Writable())
+        addConfirm:SetEnabled(Writable() and picked~=nil)
     end
     Paint=function() PaintShelf(); PaintCanvas(); PaintInspector(); PaintAdd() end
     U.OnRefresh(w,Paint); Paint()

@@ -141,8 +141,9 @@ local function OnClick(b, button)
     end
 end
 
-local function NewPin()
-    local b = CreateFrame("Button", nil, canvas)
+-- A pin's textures and name, without its scripts; also used by the settings previews.
+function PM.NewPinArt(parent)
+    local b = CreateFrame("Button", nil, parent)
     b:SetSize(PIN_SIZE, PIN_SIZE)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     -- the selected pin's glow: the same shape, larger, behind
@@ -173,6 +174,11 @@ local function NewPin()
     b.label:SetWordWrap(false)
     b.label:SetJustifyH("CENTER")
     PL.MapText.Apply(b.label, 140)   -- font, size, color, outline and shadow are the player's choice
+    return b
+end
+
+local function NewPin()
+    local b = PM.NewPinArt(canvas)
     b:SetScript("OnEnter", OnEnter)
     b:SetScript("OnLeave", OnLeave)
     b:SetScript("OnClick", OnClick)

@@ -249,9 +249,10 @@ local function NewRow(i)
     return row
 end
 
-local function Build(bar)
+-- The field's ground, edge and placeholder; also drawn by the settings preview of the bar.
+function SB.CreateField(parent)
     local pal = Pal()
-    box = CreateFrame("Frame", nil, bar)
+    local box = CreateFrame("Frame", nil, parent)
     box:SetHeight(FIELD_H)
     box.bg = Solid(box, "BACKGROUND", { 0.06, 0.05, 0.04 }, 0.85)
     box.bg:SetAllPoints()
@@ -269,6 +270,19 @@ local function Build(bar)
         end
         box.line[i] = e
     end
+    box.hint = PL.Text(box, "GameFontNormalSmall", "meta")
+    box.hint:SetPoint("LEFT", box, "LEFT", 6, 0)
+    box.hint:SetPoint("RIGHT", box, "RIGHT", -18, 0)
+    box.hint:SetWordWrap(false)
+    box.hint:SetText(Guild() and PLACEHOLDER_G or PLACEHOLDER)
+    Paint(box.hint, pal.stone)
+    return box
+end
+SB.DEFAULT_WIDTH = DEFAULT_W
+
+local function Build(bar)
+    local pal = Pal()
+    box = SB.CreateField(bar)
 
     edit = CreateFrame("EditBox", nil, box)
     edit:SetPoint("TOPLEFT", box, "TOPLEFT", 6, 0)
@@ -279,13 +293,6 @@ local function Build(bar)
     edit:SetTextInsets(0, 0, 0, 0)
     PL.Edit(edit)
     Paint(edit, pal.text)
-
-    box.hint = PL.Text(box, "GameFontNormalSmall", "meta")
-    box.hint:SetPoint("LEFT", box, "LEFT", 6, 0)
-    box.hint:SetPoint("RIGHT", box, "RIGHT", -18, 0)
-    box.hint:SetWordWrap(false)
-    box.hint:SetText(PLACEHOLDER)
-    Paint(box.hint, pal.stone)
 
     box.clear = CreateFrame("Button", nil, box)
     box.clear:SetSize(16, FIELD_H)

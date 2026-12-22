@@ -94,7 +94,7 @@ local function Eligible(parent, width, w)
     local summary = U.Text(parent, "", "caption", 0, 33, width)
     local operation = U.Text(parent, "", "body", 0, 0, width)
     local notice = U.Text(parent, "", "caption", 0, 0, width)
-    local box, add, refresh, sell
+    local refresh, sell
     local rows, pending, scanned = {}, nil, nil
 
     local function SellBlock()
@@ -158,26 +158,12 @@ local function Eligible(parent, width, w)
         if S.reviewPrivacy then return end
         local ok, why = MS.Exclude(raw)
         notice:SetText(ok and "" or why)
-        if ok then box:SetText(""); box:ClearFocus() end
         Paint()
     end
-    local function Drop()
-        if S.reviewPrivacy then return end
-        local kind, id = GetCursorInfo()
-        if kind ~= "item" then return end
-        Exclude(id)
-        ClearCursor()
-    end
-    local drop = U.Panel(parent, 0, 0, width, 42, "worked_iron")
-    drop:EnableMouse(true)
-    drop:SetScript("OnReceiveDrag", Drop)
-    drop:SetScript("OnMouseUp", Drop)
-    box = C.Input(w.ctx, drop, width - 100, "")
-    U.Place(box, drop, 5, 4); box:SetMaxLetters(256)
-    box:SetScript("OnReceiveDrag", Drop)
-    box:SetScript("OnEnterPressed", function() Exclude(box:GetText() or "") end)
-    add = U.Button(drop, "Add", width - 85, 4, 80, function() Exclude(box:GetText() or "") end, "primary")
-    local label = U.Text(parent, "Never sell an item · drop from bags or paste a link or item ID", "controlLabel", 0, 0, width)
+    local picker
+    picker = C.EntitySelector(parent, {kinds = {"item"}, width = width, ctx = w.ctx, prompt = "Never sell an item",
+        onSelect = function(entity) picker:SetValue(nil); Exclude(entity.id) end})
+    local label = U.Text(parent, "Never sell an item · search, drop from bags, or paste a link or item ID", "controlLabel", 0, 0, width)
     refresh = U.Button(parent, "Refresh bags", 0, 0, 133, function() Paint() end)
     w.focus["mage:eligible-items-and-never-sell-list"] = refresh
     sell = U.Button(parent, "Sell now", 139, 0, 133, function()
@@ -220,7 +206,7 @@ local function Eligible(parent, width, w)
         sell:SetEnabled(not S.reviewPrivacy and SellBlock() == nil)
         y = y + 43
         U.Place(label, parent, 0, y); y = y + 24
-        U.Place(drop, parent, 0, y); y = y + 46
+        U.Place(picker, parent, 0, y); y = y + picker:GetHeight() + 4
         U.Place(notice, parent, 0, y); y = y + math.max(18, notice:GetStringHeight()) + 8
         for i, entry in ipairs(entries) do
             local row = rows[i] or NewRow()

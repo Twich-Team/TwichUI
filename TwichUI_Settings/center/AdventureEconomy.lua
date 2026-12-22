@@ -177,55 +177,127 @@ local function ZoneArt(parent, width, height)
     return clip
 end
 
-local function MapSample(parent,width,height,kind)
+-- Markers for the zone sample, each built from the art and the sizes the real map draws them with. A click goes to the
+-- control that styles that marker.
+local function MapTip(marker, title, line)
+    marker:SetScript("OnEnter", function(self)
+        self.over = true
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(title, 1, 1, 1)
+        GameTooltip:AddLine(line, .78, .74, .66, true)
+        GameTooltip:Show()
+    end)
+    marker:SetScript("OnLeave", function(self) self.over = false; GameTooltip:Hide() end)
+end
+
+local function NpcMarkers(panel, width, height, w)
+    local NK, NP, NMAP = R.NpcKinds, R.NpcPrefs, R.NpcMap
+    if not (NK and NP and NMAP) then return function() end end
+    local markers = {}
+    for _, spot in ipairs({ { "vendor", "Mira", .20, .24 }, { "food", "Hollis", .50, .20 }, { "repair", "Brom", .80, .28 },
+        { "reagents", "Ysolde", .28, .56 }, { "innkeeper", "Farley", .62, .52 }, { "classTrainer", "Tamsin", .45, .78 },
+        { "profTrainer", "Oren", .80, .72 } }) do
+        local kind = NK.BY_ID[spot[1]]
+        local marker = CreateFrame("Button", nil, panel)
+        marker.icon = marker:CreateTexture(nil, "ARTWORK"); marker.icon:SetAllPoints()
+        marker.icon:SetTexture(kind.icon)
+        marker:SetPoint("CENTER", panel, "TOPLEFT", width * spot[3], -height * spot[4])
+        marker.label = marker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
+        marker.label:SetPoint("TOP", marker, "BOTTOM", 0, 1); marker.label:SetText(spot[2])
+        if R.PinsLook and R.PinsLook.MapText then R.PinsLook.MapText.Apply(marker.label, 140) end
+        MapTip(marker, spot[2], kind.noun .. ". Click for this kind's setting.")
+        local rowId = "npcMapShow" .. kind.id:sub(1, 1):upper() .. kind.id:sub(2)
+        marker:SetScript("OnClick", function() if not S.reviewPrivacy then S.Open(w.page, rowId) end end)
+        markers[#markers + 1] = { marker = marker, kind = kind }
+    end
+    return function()
+        local size = 20.7 * NP.Get("iconSize") / 100   -- npcs/Map.lua's SIZE
+        for _, item in ipairs(markers) do
+            item.marker:SetShown(NP.Shown(item.kind.id) and true or false)
+            item.marker:SetSize(size, size)
+            item.marker.label:SetShown(NP.Get("labels") and true or false)
+            NMAP.Backdrop(item.marker, item.kind.icon)
+        end
+    end
+end
+
+local function GuildMarkers(panel, width, height)
+    local GM = R.GuildLoc and R.GuildLoc.Map
+    if not (GM and GM.ArtFor) then return function() end end
+    local markers = {}
+    for _, spot in ipairs({ { "Arcanebloom", "MAGE", .25, .32 }, { "Stoneshield", "WARRIOR", .68, .55 }, { "Briarfang", "PRIEST", .42, .72 } }) do
+        local marker = CreateFrame("Button", nil, panel)
+        marker.icon = marker:CreateTexture(nil, "ARTWORK"); marker.icon:SetAllPoints()
+        marker.icon:SetTexture(GM.ArtFor({ class = spot[2] }))
+        marker:SetSize(20, 20)   -- guildloc/Map.lua's SIZE
+        marker:SetPoint("CENTER", panel, "TOPLEFT", width * spot[3], -height * spot[4])
+        marker.label = marker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
+        marker.label:SetPoint("TOP", marker, "BOTTOM", 0, 1); marker.label:SetText(spot[1])
+        if R.PinsLook and R.PinsLook.MapText then R.PinsLook.MapText.Apply(marker.label, 140) end
+        MapTip(marker, spot[1], "A guildmate, shown by class. Click to style map names.")
+        marker:HookScript("OnEnter", function(self) self.label:Show() end)
+        marker:HookScript("OnLeave", function(self) self.label:SetShown(R.PinsLook and R.PinsLook.Pref("labels") == "always") end)
+        marker:SetScript("OnClick", function() if not S.reviewPrivacy then U.Go("pinsLook") end end)
+        markers[#markers + 1] = marker
+    end
+    return function()
+        local always = R.PinsLook and R.PinsLook.Pref("labels") == "always"
+        for _, marker in ipairs(markers) do marker.label:SetShown(marker.over or always) end
+    end
+end
+
+local function PinMarkers(panel, width, height, w)
+    local PM, PN = R.PinsMap, R.Pins
+    if not (PM and PM.NewPinArt and PN) then return function() end end
+    local markers = {}
+    for i, spot in ipairs({ { "Crossroads", "gold", .25, .30 }, { "Training", "moss", .68, .52 }, { "Meeting point", "gold", .44, .70, true } }) do
+        local marker = PM.NewPinArt(panel)
+        marker:SetPoint("CENTER", panel, "TOPLEFT", width * spot[3], -height * spot[4])
+        local c = PN.ColorRGB(spot[2])
+        marker.icon:SetVertexColor(c[1], c[2], c[3], 1)
+        marker.glow:Hide()
+        marker.badge:SetShown(spot[5] == true); marker.badgeEdge:SetShown(spot[5] == true)
+        marker.label:SetText(spot[1])
+        MapTip(marker, spot[1], (spot[5] and "A group pin." or "A personal pin.") .. " Click to style map names.")
+        marker:HookScript("OnEnter", function(self) self.label:Show() end)
+        marker:HookScript("OnLeave", function(self) self.label:SetShown(R.PinsLook.Pref("labels") == "always") end)
+        marker:SetScript("OnClick", function()
+            if S.reviewPrivacy then return end
+            if w.page == "pinsLook" then w:SelectCombatTab("map") else U.Go("pinsLook") end
+        end)
+        markers[i] = marker
+    end
+    return function()
+        local always = R.PinsLook.Pref("labels") == "always"
+        for _, marker in ipairs(markers) do
+            R.PinsLook.MapText.Apply(marker.label, 140)
+            marker.label:SetShown(marker.over or always)
+        end
+    end
+end
+
+local function PingMarker(panel, width, height)
+    local V = R.MapPingView
+    if not (V and V.CreateSample) then return function() end end
+    local ping = V.CreateSample(panel, "Arcanebloom")
+    ping:SetPoint("CENTER", panel, "TOPLEFT", width * .52, -height * .45)
+    return function() R.PinsLook.MapText.Apply(ping.label) end
+end
+
+local function MapSample(parent,width,height,kind,w)
     local holder = U.Panel(parent,0,0,width,height,"worked_iron")
     local art = ZoneArt(holder,width,height)
     art:SetAlpha(.85)
     local panel = CreateFrame("Frame",nil,holder)
     panel:SetAllPoints(); panel:SetFrameLevel(art:GetFrameLevel()+10)
-    local locations = {
-        {"Crossroads",.25,.35,0.9,.72,.24},
-        {"Training",.68,.59,.35,.76,.76},
-        {"Meeting point",.44,.72,.93,.72,.39},
-    }
-    if kind == "guild" then
-        locations={{"Arcanebloom",.25,.35,.36,.72,.92},{"Stoneshield",.68,.59,.36,.72,.92},{"Briarfang",.44,.72,.36,.72,.92}}
-    elseif kind == "ping" then
-        locations={{"Group ping",.52,.49,.93,.72,.39}}
-    end
-    local markers = {}
-    for i, spot in ipairs(locations) do
-        local marker = panel:CreateTexture(nil,"OVERLAY")
-        if kind=="pin" and R.PinsLook and R.PinsLook.PIN_TEXTURE then
-            marker:SetTexture(R.PinsLook.PIN_TEXTURE)
-            marker:SetVertexColor(spot[4],spot[5],spot[6]);marker:SetSize(24,24)
-        elseif kind=="ping" then
-            marker:SetTexture(R.PATH..[[media\textures\map-pin.tga]])
-            marker:SetVertexColor(spot[4],spot[5],spot[6]);marker:SetSize(30,30)
-        else
-            marker:SetColorTexture(spot[4],spot[5],spot[6],1);marker:SetSize(12,12)
-        end
-        marker:SetPoint("CENTER",panel,"TOPLEFT",width*spot[2],-height*spot[3])
-        local label = U.Text(panel,spot[1],"controlLabel",math.max(4,math.min(width-138,width*spot[2]-65)),height*spot[3]+15,134)
-        label:SetJustifyH("CENTER")
-        markers[i] = {marker=marker,label=label}
-    end
-    local function Paint()
-        if kind == "npc" and R.NpcPrefs then
-            for _, item in ipairs(markers) do
-                local size = (tonumber(R.NpcPrefs.Get("iconSize")) or 100)*.1
-                item.marker:SetSize(size,size)
-            end
-        elseif kind == "pin" and R.PinsLook and R.PinsLook.MapText then
-            for _, item in ipairs(markers) do R.PinsLook.MapText.Apply(item.label) end
-        end
-    end
+    local build = kind == "npc" and NpcMarkers or kind == "guild" and GuildMarkers or kind == "ping" and PingMarker or PinMarkers
+    local Paint = build(panel, width, height, w)
     U.OnRefresh(parent,Paint); Paint()
     return holder
 end
 
 local function PinSample(parent,width,height,w)
-    local map=MapSample(parent,width,math.min(280,height),"pin")
+    local map=MapSample(parent,width,math.min(280,height),"pin",w)
     if w.page=="pins" then
         U.Button(parent,"Map pings",0,294,width,function() U.Go("pings") end,"secondary",34)
         U.Button(parent,"Pin appearance",0,336,width,function() U.Go("pinsLook") end,"secondary",34)
@@ -258,9 +330,9 @@ local function PinSample(parent,width,height,w)
         U.OnRefresh(parent,Paint);w:OnPreviewTabChanged("map")
     end
 end
-local function NpcSample(parent,width,height) MapSample(parent,width,height,"npc") end
-local function PingSample(parent,width,height) MapSample(parent,width,height,"ping") end
-local function GuildSample(parent,width,height) MapSample(parent,width,height,"guild") end
+local function NpcSample(parent,width,height,w) MapSample(parent,width,height,"npc",w) end
+local function PingSample(parent,width,height,w) MapSample(parent,width,height,"ping",w) end
+local function GuildSample(parent,width,height,w) MapSample(parent,width,height,"guild",w) end
 
 local function ChronicleSample(parent,width,height)
     local A, style = R.ChronicleAppearance, R.ChronicleStyle
@@ -614,9 +686,7 @@ local function KnowledgeCollection(parent,width,w)
     local records=U.Panel(parent,0,0,listW,PAGE*44+52)
     local rows={}
     for i=1,PAGE do
-        local row=CreateFrame("Button",nil,records)
-        U.Place(row,records,8,8+(i-1)*44,listW-16,42)
-        row.skin=C.RowState(w.ctx,row)
+        local row=U.QuietCard(records,8,8+(i-1)*44,listW-16,42)
         row.name=U.Text(row,"","body",8,3,listW*.58)
         row.zone=U.Text(row,"","supporting",8,23,listW*.58)
         row.role=U.Text(row,"","supporting",listW*.62,12,listW*.36-16)
@@ -659,15 +729,17 @@ local function KnowledgeCollection(parent,width,w)
         for _,other in ipairs(R.NpcStore.Entries()) do if rawequal(other,entry) then return true end end
         return false,"It's no longer in your list."
     end
-    local function Confirm(key,text,accept,action,valid)
-        if S.reviewPrivacy then return end
-        R.Interact.Confirm(key,text,function() action();refresh() end,{accept=accept,valid=valid})
+    local function Confirm(text,accept,action,valid)
+        U.Confirm(w,text,function()
+            if not valid or valid() then action() end
+            refresh()
+        end,{title="Delete records",accept=accept})
     end
     local forgetOne=U.Button(detail,"Delete this record…",14,PAGE*44+14,detailW-28,function()
         local entry=selected
         local row=entry and KN.Row(entry)
         if not row then return end
-        Confirm("TWICHUI_NPC_FORGET_ONE",("Delete %s in %s?\n\nOnly this record is removed. It can be noted again when you deal with it or another user sends it."):format(row.name,row.zone),
+        Confirm(("Delete %s in %s?\n\nOnly this record is removed. It can be noted again when you deal with it or another user sends it."):format(row.name,row.zone),
             "Delete",function() KN.Forget({entry}) end,function() return Present(entry) end)
     end,"destructive",30)
 
@@ -679,7 +751,7 @@ local function KnowledgeCollection(parent,width,w)
     local forgetAll=U.Button(bulk,"Delete filtered…",14+math.min(300,listW-180)+10,72,150,function()
         if not KN.Active(flt) or #list==0 then return end
         local set=KN.Entries(list)
-        Confirm("TWICHUI_NPC_FORGET_SET",("Delete the %d records these filters show (%s)?\n\nOnly these go. Your settings and pins are unchanged."):format(#set,KN.Describe(flt)),
+        Confirm(("Delete the %d records these filters show (%s)?\n\nOnly these go. Your settings and pins are unchanged."):format(#set,KN.Describe(flt)),
             "Delete "..#set,function() KN.Forget(set) end)
     end,"destructive",28)
     U.Section(bulk,"Clear an area",listW+12,10,detailW-24)
@@ -692,7 +764,7 @@ local function KnowledgeCollection(parent,width,w)
         local set=KN.AreaEntries(clearMap)
         if #set==0 then return end
         local zone=KN.ZoneName(clearMap)
-        Confirm("TWICHUI_NPC_CLEAR_AREA",("Clear everything noted in %s?\n\nAll %d records on that map go, whatever the filters show. Other areas stay."):format(zone,#set),
+        Confirm(("Clear everything noted in %s?\n\nAll %d records on that map go, whatever the filters show. Other areas stay."):format(zone,#set),
             "Clear "..#set,function() KN.Forget(set);clearMap=nil;clearArea:SetValue("all") end)
     end,"destructive",30)
 
@@ -707,7 +779,7 @@ local function KnowledgeCollection(parent,width,w)
             local value=list[start+i-1]
             line:SetShown(value~=nil);line.entry=value and value.e
             if value then
-                line.skin:SetSelected(value.e==selected)
+                line:SetSelected(value.e==selected)
                 line.name:SetText(value.name);line.zone:SetText(value.zone.." · "..KN.SourceWord(value));line.role:SetText(value.role)
             end
         end
