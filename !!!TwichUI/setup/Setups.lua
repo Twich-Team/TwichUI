@@ -178,8 +178,10 @@ local function ScanNewGlobals(owner)
     end
 end
 
-function ST:FindSettings()
+-- forBackup: come back to the backup's addon choice rather than to the send steps.
+function ST:FindSettings(forBackup)
     db.scanNext = true
+    db.scanBackup = forBackup == true or nil
     ReloadUI()
     R.Print("if your interface did not reload, type /reload to finish.")
 end
@@ -967,6 +969,7 @@ function ST.NormalizeDb(d)
     -- One-shot flags and jobs handed from one load to the next.
     if d.scanNext ~= nil and d.scanNext ~= true then d.scanNext = nil end
     if d.restoreNext ~= nil and type(d.restoreNext) ~= "string" then d.restoreNext = nil end
+    if d.scanBackup ~= nil and d.scanBackup ~= true then d.scanBackup = nil end
     if d.lastScan ~= nil and not Num(d.lastScan) then d.lastScan = nil end
     local p = d.pending
     if p ~= nil then
@@ -1074,7 +1077,13 @@ R:On("PLAYER_LOGIN", function()
         known = nil
         local groups = ST:DetectedByAddon()
         R.Print("found settings for %d addons. Pick what to share in the window.", #groups)
-        if not db.restoreNext then
+        if db.scanBackup then
+            db.scanBackup = nil
+            C_Timer.After(1, function()
+                R.BackupResume = true
+                if R.OpenSettings and R:OpenSettings("profiles") and R.SettingsCenter then R.SettingsCenter.OpenBackups() end
+            end)
+        elseif not db.restoreNext then
             C_Timer.After(1, function()
                 -- back to the send steps in the Settings Center, where the scan was asked for
                 R.SharingResume = "send"

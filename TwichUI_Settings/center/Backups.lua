@@ -18,6 +18,7 @@ function S.BackupsView(ctx, parent, width, leave)
     view:Hide()
     local Paint
     local notice, scroll, mode, exported, checked = nil, 0, "list", nil, nil
+    local search, pickAt = "", 0
 
     local function Line(frame, text, role, x, y, w, lines)
         local fs = U.Text(frame, text, role, x, y, w)
@@ -37,22 +38,11 @@ function S.BackupsView(ctx, parent, width, leave)
     U.Place(list, view, 0, 70, width, 590)
     local name = C.Input(ctx, list, 320, "", function() end)
     U.Place(name, list, 0, 2)
-    local create
-    local function Create()
-        local function Run()
-            local status, why = RS:Create(name:GetText())
-            if status == "created" then notice = ("Saved \"%s\"."):format(Clean(why.name, 60)); name:SetText("")
-            elseif not status then notice = Clean(why, 200) end
-            Paint()
-        end
-        if S.reviewPrivacy or Combat() then return end
-        if not RS.NeedsReload() then Run() return end
-        U.Arm(create, "create", "Create backup", "Back up and reload", function()
-            notice = "Click again. Your interface reloads once to read your addons' settings. Nothing is changed or sent."
-            Paint()
-        end, Run)
-    end
-    create = U.Button(list, "Create backup", 332, 0, 160, Create, "primary", 32)
+    U.Button(list, "Create backup…", 332, 0, 160, function()
+        if S.reviewPrivacy then return end
+        mode, notice, pickAt = "choose", nil, 0
+        Paint()
+    end, "primary", 32)
     local import = U.Button(list, "Import…", 504, 0, 120, function() mode = "import"; notice = nil; Paint() end, "secondary", 32)
     local undo
     undo = U.Button(list, "Undo last change", width - 200, 0, 200, function()
@@ -85,6 +75,19 @@ function S.BackupsView(ctx, parent, width, leave)
     end
     for i = 1, ROWS do
         local row = U.Panel(list, 0, 44 + (i - 1) * 56, width, 52)
+        row:EnableMouse(true)
+        row:SetScript("OnEnter", function(self)
+            local point = self.point
+            if not point then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+            GameTooltip:SetText(Clean(point.name, 60))
+            if RS.HasOwn(point) then GameTooltip:AddLine("TwichUI's settings", 1, 1, 1) end
+            local names = RS.AddonNames(point)
+            for _, title in ipairs(names) do GameTooltip:AddLine(Clean(title, 60), 1, 1, 1) end
+            if #names == 0 then GameTooltip:AddLine("No other addons' settings", .7, .7, .7) end
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row.title = Line(row, "", "body", 14, 8, width - 420)
         row.detail = Line(row, "", "muted", 14, 30, width - 420)
         U.Button(row, "Delete", width - 108, 10, 96, function()
@@ -112,6 +115,105 @@ function S.BackupsView(ctx, parent, width, leave)
     local status = Line(list, "", "muted", 0, 556, width, 2)
     list:EnableMouseWheel(true)
     list:SetScript("OnMouseWheel", function(_, delta) scroll = math.max(0, scroll - delta); Paint() end)
+
+    -----------------------------------------------------------------------
+    -- Choosing what a new backup holds
+    -----------------------------------------------------------------------
+    local choose = C.Frame(ctx, "Frame", view)
+    U.Place(choose, view, 0, 70, width, 590)
+    Line(choose, "What goes in this backup", "heading", 0, 0, width)
+    Line(choose, "TwichUI's own settings are always included. Tick the other addons to keep with them (sharing uses the same choice).", "muted", 0, 28, width, 2)
+    local finder = C.Input(ctx, choose, 260, "", function(box, _, user)
+        if user then search, pickAt = box:GetText():lower(), 0; Paint() end
+    end)
+    U.Place(finder, choose, 0, 62)
+    local function Tick(on)
+        if S.reviewPrivacy then return end
+        for _, g in ipairs(ST:DetectedByAddon()) do ST:SetAddonSelected(g.owner, on) end
+        Paint()
+    end
+    local all = U.Button(choose, "Tick all", 272, 60, 110, function() Tick(true) end, "secondary", 32)
+    local none = U.Button(choose, "Untick all", 394, 60, 110, function() Tick(false) end, "secondary", 32)
+    local scan = U.Button(choose, "Scan and reload", width - 220, 60, 220, function()
+        if S.reviewPrivacy or Combat() then return end
+        ST:FindSettings(true)
+    end, "secondary", 32)
+    local PICKS, picks = 11, {}
+    local well2 = U.Panel(choose, 0, 100, width, 396)
+    for i = 1, PICKS do
+        local row
+        row = C.Check(ctx, well2, "", false, function(value)
+            if S.reviewPrivacy or not row.owner then return end
+            ST:SetAddonSelected(row.owner, value == true)
+            Paint()
+        end, false, { plain = true })
+        U.Place(row, well2, 14, 10 + (i - 1) * 34, width - 260)
+        row.note = Line(well2, "", "muted", width - 234, 18 + (i - 1) * 34, 220)
+        row.note:SetJustifyH("RIGHT")
+        picks[i] = row
+    end
+    local unscanned = Line(well2, "", "muted", 14, 18, width - 28, 3)
+    well2:EnableMouseWheel(true)
+    well2:SetScript("OnMouseWheel", function(_, delta) pickAt = math.max(0, pickAt - delta * 3); Paint() end)
+    local summary = Line(choose, "", "body", 0, 506, width - 240, 3)
+    local create
+    local function Create()
+        local function Run()
+            local status, why = RS:Create(name:GetText())
+            if status == "created" then
+                local names = RS.AddonNames(why)
+                notice = ("Saved \"%s\" with TwichUI's settings%s."):format(Clean(why.name, 60),
+                    #names > 0 and (" and " .. Clean(table.concat(names, ", "), 200)) or " only")
+                name:SetText(""); mode = "list"
+            elseif not status then notice = Clean(why, 200) end
+            Paint()
+        end
+        if S.reviewPrivacy or Combat() then return end
+        if not RS.NeedsReload() then Run() return end
+        U.Arm(create, "create", "Create backup", "Back up and reload", function()
+            notice = "Click again. Your interface reloads once to read your addons' settings. Nothing is changed or sent."
+            Paint()
+        end, Run)
+    end
+    create = U.Button(choose, "Create backup", width - 220, 506, 220, Create, "primary", 34)
+
+    local function PaintChoose()
+        local safe = S.reviewPrivacy
+        local groups = safe and { { title = "Sample addon", selected = 1, tables = { {} }, bytes = 2048 } } or ST:DetectedByAddon()
+        local shown, ticked = {}, {}
+        for _, g in ipairs(groups) do
+            if g.selected > 0 then ticked[#ticked + 1] = g.title end
+            if search == "" or tostring(g.title):lower():find(search, 1, true) then shown[#shown + 1] = g end
+        end
+        pickAt = math.min(pickAt, math.max(0, #shown - PICKS))
+        for i, row in ipairs(picks) do
+            local g = shown[pickAt + i]
+            row:SetShown(g ~= nil); row.note:SetShown(g ~= nil)
+            if g then
+                local huge = 0
+                for _, t in ipairs(g.tables) do if t.huge then huge = huge + 1 end end
+                row.owner = not safe and g.owner or nil
+                row:SetLabel(Clean(g.title, 60))
+                row:SetValue(g.selected > 0)
+                row:SetEnabled(not safe and huge < #g.tables)
+                row.note:SetText(huge == #g.tables and "Too large to copy"
+                    or g.selected == 0 and ""
+                    or g.selected < #g.tables and ("%d of %d parts · %s"):format(g.selected, #g.tables, ST.FormatSize(g.bytes))
+                    or ST.FormatSize(g.bytes))
+            end
+        end
+        local canScan = not safe and R:Enabled("setupSharing")
+        unscanned:SetShown(#shown == 0)
+        unscanned:SetText(#groups > 0 and "No addon matches your search."
+            or canScan and "Your addons haven't been scanned yet. Scan to list them: your interface reloads once and brings you back here."
+            or "Turn on setup sharing to scan your addons. Without it a backup holds TwichUI's settings only.")
+        all:SetEnabled(not safe and #groups > 0); none:SetEnabled(not safe and #groups > 0)
+        scan:SetEnabled(canScan and true or false)
+        scan:SetLabel(#groups > 0 and "Scan again and reload" or "Scan and reload")
+        summary:SetText(notice or (#ticked == 0 and "This backup will hold TwichUI's settings only."
+            or ("This backup will hold TwichUI's settings and %s: %s."):format(Plural(#ticked, "addon"), Clean(table.concat(ticked, ", "), 220))))
+        create:SetEnabled(not safe)
+    end
 
     -----------------------------------------------------------------------
     -- Export and import
@@ -178,8 +280,9 @@ function S.BackupsView(ctx, parent, width, leave)
     end, "primary", 34)
 
     Paint = function()
-        list:SetShown(mode == "list"); transfer:SetShown(mode ~= "list")
+        list:SetShown(mode == "list"); choose:SetShown(mode == "choose"); transfer:SetShown(mode == "export" or mode == "import")
         local safe = S.reviewPrivacy
+        if mode == "choose" then PaintChoose() return end
         if mode == "list" then
             local points = safe and { { name = "Sample backup", created = time(), sourceName = "Sample", tables = {} } } or RS.List()
             scroll = math.min(scroll, math.max(0, #points - ROWS))
@@ -189,13 +292,16 @@ function S.BackupsView(ctx, parent, width, leave)
                 row:SetShown(point ~= nil)
                 if point then
                     row.title:SetText(Clean(point.name, 80))
+                    local names = not safe and RS.AddonNames(point) or {}
+                    local holds = safe and "" or RS.Contents(point)
+                    if #names > 0 then holds = (RS.HasOwn(point) and "TwichUI, " or "") .. table.concat(names, ", ") end
                     row.detail:SetText(safe and "Sample data" or ("%s · %s · %s · %s"):format(date("%b %d, %H:%M", point.created),
-                        Clean(SH.Short(point.sourceName or "?"), 30), RS.Contents(point), ST.FormatSize(RS.Size(point))))
+                        Clean(SH.Short(point.sourceName or "?"), 30), ST.FormatSize(RS.Size(point)), Clean(holds, 160)))
                 end
             end
             empty:SetShown(#points == 0)
             undo:SetShown(not safe and RS.CanUndo() and true or false)
-            create:SetEnabled(not safe); import:SetEnabled(not safe)
+            import:SetEnabled(not safe)
             status:SetText(notice or (#points > ROWS and "Scroll for older backups." or ""))
             return
         end
@@ -225,6 +331,8 @@ function S.BackupsView(ctx, parent, width, leave)
 
     function view:Open()
         mode, notice, scroll, exported = "list", nil, 0, nil
+        search, pickAt = "", 0; finder:SetText("")
+        if R.BackupResume then R.BackupResume, mode = nil, "choose" end
         ResetPaste()
         view:Show()
         Paint()

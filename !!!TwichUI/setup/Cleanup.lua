@@ -198,6 +198,7 @@ local SETUP_PROTECTED = {
     pending = "A setup or backup queued to be applied at the next load. Cancel it from the sharing window, not here.",
     scanNext = "A one-shot flag for the next load.",
     restoreNext = "A one-shot flag for the next load.",
+    scanBackup = "A one-shot flag for the next load.",
     lastScan = "When the last settings search ran.",
     eui = "EllesmereUI profile bookkeeping, owned by the sharing code.",
 }

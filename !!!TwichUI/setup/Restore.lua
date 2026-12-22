@@ -68,6 +68,7 @@ RS.OWN_LEFT_OUT = {
     ["setup.received"] = "setups friends sent you",
     ["setup.pending"] = "an apply or undo waiting for the next reload",
     ["setup.scanNext"] = "a one-shot hand-off between loads", ["setup.restoreNext"] = "a one-shot hand-off between loads",
+    ["setup.scanBackup"] = "a one-shot hand-off between loads",
     ["setup.lastScan"] = "when you last searched",
     ["setup.twichUndo"] = "the Undo copy of a friend's TwichUI settings",
     ["setup.eui"] = "EllesmereUI profile bookkeeping",
@@ -241,6 +242,13 @@ function RS.Contents(p)
     if not RS.HasOwn(p) then return addons end
     if n == 0 then return "TwichUI's settings" end
     return addons .. " and TwichUI's settings"
+end
+
+-- The addons whose settings a backup holds, by name.
+function RS.AddonNames(p)
+    local names = {}
+    for _, g in ipairs(ST.PackByAddon(p)) do names[#names + 1] = g.title end
+    return names
 end
 
 -- Identical backups give identical hashes (Portable.lua uses it to spot an import you already have).
@@ -504,7 +512,8 @@ R:On("PLAYER_LOGIN", function()
     ST.db.restoreNext = nil
     local p = ST.capture and CreateFromCapture(name)
     if p then
-        R.Print("backup \"%s\" saved (%s).", p.name, RS.Contents(p))
+        local names = RS.AddonNames(p)
+        R.Print("backup \"%s\" saved (%s)%s", p.name, RS.Contents(p), #names > 0 and (": " .. table.concat(names, ", ") .. ".") or ".")
     else
         R.Print("couldn't save the backup: nothing is chosen in Share setup.")
     end
