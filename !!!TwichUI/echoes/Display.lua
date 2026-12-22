@@ -110,17 +110,11 @@ local function Place(f, cfg)
     f:SetPoint(cfg.point, UIParent, cfg.point, cfg.x / scale, cfg.y / scale)
 end
 
-local function Build()
-    if frame then return frame end
+-- The panel's frame and pieces; the settings preview draws through the same two functions (Create, Render).
+function D.Create(parent, name)
     local K = SM.Palette()
-    local f = CreateFrame("Frame", "TwichUIEchoesTracker", UIParent, "BackdropTemplate")
-    f:SetFrameStrata("MEDIUM")
+    local f = CreateFrame("Frame", name, parent, "BackdropTemplate")
     f:SetSize(WIDTH, 96)
-    f:SetClampedToScreen(true)
-    f:SetMovable(true)
-    f:EnableMouse(false)
-    if f.SetDontSavePosition then f:SetDontSavePosition(true) end
-    f:Hide()
     if MS and MS.ApplyInset then MS.ApplyInset(f) end
     f.bg = SM.Solid(f, "BACKGROUND", K.well, 0.85)
     f.bg:SetAllPoints()
@@ -152,6 +146,18 @@ local function Build()
     f.debug = SM.Text(f, SM.FONTS.note, 11, "GameFontNormalSmall")
     f.debug:SetPoint("TOPLEFT", f.state, "BOTTOMLEFT", 0, -3)
     f.debug:SetTextColor(K.textDim[1], K.textDim[2], K.textDim[3])
+    return f
+end
+
+local function Build()
+    if frame then return frame end
+    local f = D.Create(UIParent, "TwichUIEchoesTracker")
+    f:SetFrameStrata("MEDIUM")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(false)
+    if f.SetDontSavePosition then f:SetDontSavePosition(true) end
+    f:Hide()
     -- the move handle: the whole panel, taking the mouse only while unlocked
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(self) if f.unlockedNow and not (InCombatLockdown and InCombatLockdown()) then self:StartMoving() end end)
@@ -182,6 +188,11 @@ local function Draw(view)
     Place(f, cfg)
     f.unlockedNow = cfg.unlocked
     f:EnableMouse(cfg.unlocked)
+    D.Render(f, view, cfg)
+    f:Show()
+end
+
+function D.Render(f, view, cfg)
     f.icon:SetTexture(S.Icon())
     local L = D.Lines(view, cfg)
     local K = SM.Palette()
@@ -210,7 +221,6 @@ local function Draw(view)
     f.debug:SetText(L.debug or "")
     f.debug:SetShown(L.debug ~= nil)
     f:SetHeight(L.debug and 112 or 96)
-    f:Show()
 end
 
 local function NeedsTicker(view)

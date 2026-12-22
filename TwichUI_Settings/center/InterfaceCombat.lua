@@ -126,32 +126,65 @@ local function Studio(key,spec)
     end)
 end
 
+-- The real bar (pins/MapTools.lua) drawn on the page. The search field and the filter button have their own
+-- switches, so a click on either turns it off; the row beneath turns it back on.
+local function ToolbarPreview(parent, width, height, w)
+    local T, PL = R.MapTools, R.PinsLook
+    if not (T and T.CreatePreview and PL) then return end
+    local optional = { search = "pinsNpcSearch", filter = "pinsNpcFilter" }
+    local function Toggle(id)
+        local row = K.rowsById[optional[id]]
+        local setting = row and row:GetSetting()
+        if S.reviewPrivacy or not setting or not row:Enabled() then return false end
+        setting:SetValue(not setting:GetValue()); w:Refresh()
+        return true
+    end
+    local note
+    local bar = T.CreatePreview(parent, function(id)
+        if optional[id] then
+            if not Toggle(id) then note:SetText("Turn on the map tools bar and Vendors and trainers to change this.") end
+            return
+        end
+        local d = T.Describe(id)
+        note:SetText(d.title .. ": " .. (d.lines[1] and d.lines[1][1] or ""))
+    end)
+    local hidden = U.Text(parent, "", "supporting", 0, 82, width)
+    hidden:SetJustifyH("CENTER")
+    local restore = {}
+    local bw = math.min(190, math.floor((width - 8) / 2))
+    for i, entry in ipairs({ { "search", "NPC search" }, { "filter", "NPC filter" } }) do
+        local id = entry[1]
+        local x = math.floor((width - 2 * bw - 8) / 2) + (i - 1) * (bw + 8)
+        restore[id] = { label = entry[2], button = U.Button(parent, entry[2], x, 106, bw, function() Toggle(id) end, "secondary", 30) }
+    end
+    note = U.Text(parent, "Click the search field or filter button to hide it. Other buttons follow their own features.",
+        "supporting", 8, 148, width - 16)
+    note:SetJustifyH("CENTER")
+    U.OnRefresh(parent, function()
+        bar:Update()
+        local on = R:Enabled("partyPins") and PL.Pref("toolbar")
+        local scale = math.min(1.5, (width - 16) / math.max(1, bar:GetWidth()))
+        bar:SetScale(scale)
+        bar:ClearAllPoints(); bar:SetPoint("TOP", parent, "TOP", 0, -28 / scale)
+        bar:SetAlpha(on and 1 or .35)
+        hidden:SetText(on and "The bar as it appears in the world map's title row." or "The bar is off; this is how it will look.")
+        for id, item in pairs(restore) do
+            local row = K.rowsById[optional[id]]
+            local setting = row and row:GetSetting()
+            local shown = setting and setting:GetValue()
+            item.button:SetLabel((shown and "Hide " or "Show ") .. item.label)
+            item.button:SetEnabled(setting ~= nil and row:Enabled())
+        end
+    end)
+end
+
 Register("mapToolbar", {
     intro = "Choose the tools that appear along the top of the world map.",
-    quick = { "pinsToolbar" },
     groups = {
+        { title = "Map tools bar", rows = { "pinsToolbar" } },
         { title = "Find a vendor or trainer", rows = { "pinsNpcSearch", "pinsNpcFilter" }, description = "The search and filters share your collected NPC knowledge." },
     },
-    previewTitle = "Map tools", preview = function(parent, width, height, w)
-        local tools = { {"mapPins", "Personal pin"}, {"profilesSharing", "Group pin"}, {"mapToolbar", "Group ping"}, {"mapsNavigation", "Navigate"}, {"vendors", "NPC search"} }
-        local tileWidth = (width - 24) / #tools
-        local labels = {}
-        for i, tool in ipairs(tools) do
-            local x = 12 + (i - 1) * tileWidth
-            local icon = U.Icon(parent, tool[1], x + tileWidth / 2 - 16, 14, 32)
-            local label = U.Text(parent, tool[2], "caption", x, 55, tileWidth)
-            label:SetJustifyH("CENTER")
-            labels[i] = { icon, label }
-        end
-        U.OnRefresh(parent, function()
-            local PL = R.PinsLook
-            local bar = R:Enabled("partyPins") and PL.Pref("toolbar")
-            for i, parts in ipairs(labels) do
-                local shown = bar and (i ~= 5 or (R:Enabled("npcMap") and PL.Pref("npcSearch")))
-                for _, part in ipairs(parts) do part:SetAlpha(shown and 1 or .25) end
-            end
-        end)
-    end,
+    previewTitle = "Map tools", previewHeight = 250, preview = ToolbarPreview,
 })
 Register("worldMap", {
     intro = "Experimental seamless map exploration. Switch it off to restore the game's world map.",
@@ -187,7 +220,6 @@ local function TargetPreview(parent, width, height, w)
     health:SetPoint("TOPLEFT", 2, -2); health:SetSize(112, 24); health:SetColorTexture(.35,.12,.13,1)
     U.Text(sample,"Enemy target", "bodySmall", 7, 6, 120)
     local portrait = sample:CreateTexture(nil,"ARTWORK")
-    portrait:SetTexture([[Interface\Icons\INV_Misc_Head_Dragon_01]])
     portrait:SetPoint("RIGHT", -2, 0); portrait:SetSize(40, 40)
     local art = sample:CreateTexture(nil,"OVERLAY")
     local selectorWidth = math.min(136, math.floor(width * .35))
@@ -211,6 +243,7 @@ local function TargetPreview(parent, width, height, w)
     hit:SetScript("OnClick",function() w.selectRow("targetArtTuneX") end)
     R.Interact.Tip(hit,"Decorated target","Click to adjust the selected artwork.")
     U.OnRefresh(parent,function()
+        SetPortraitTexture(portrait, "player")   -- your own portrait stands in for the target's
         local modern = TA.Get("style") == "modern"
         local id = D.PreviewArt()
         if modern and not TA.MODERN[id] then id = "boss"; D.SetPreviewArt(id) end
@@ -278,7 +311,7 @@ Studio("classPortrait", {
     previewTitle = "Player portrait sample", preview = function(parent,width,height,w)
         local frame = CreateFrame("Frame",nil,parent); frame:SetSize(44,44); frame:SetPoint("CENTER",0,28); frame:SetScale(math.min(1.65,(width-30)/150))
         local portrait = frame:CreateTexture(nil,"ARTWORK")
-        portrait:SetAllPoints(); portrait:SetTexture([[Interface\Icons\Spell_Holy_MagicalSentry]])
+        portrait:SetAllPoints()
         local art = frame:CreateTexture(nil,"OVERLAY")
         local hit=CreateFrame("Button",nil,frame); hit:SetAllPoints(); hit:SetFrameLevel(frame:GetFrameLevel()+8)
         local cue=U.PreviewCue(hit,w.ctx); cue(true)
@@ -301,6 +334,7 @@ Studio("classPortrait", {
             styles[id]=card
         end
         U.OnRefresh(parent,function()
+            SetPortraitTexture(portrait, "player")
             local D = R.ClassPortrait
             local class = select(2,UnitClass("player"))
             for id,card in pairs(styles) do card:SetSelected(D.Get("artwork")==id) end

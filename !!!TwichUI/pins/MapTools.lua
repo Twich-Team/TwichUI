@@ -447,6 +447,60 @@ local function LayoutBar()
     PaintAll()
 end
 
+-- The bar drawn on another frame for the settings preview: the same buttons, field, sizes, order, art and tooltips.
+-- Nothing is armed or changed here; a click is handed to onClick(id) ("search" for the field). Returns the frame; its
+-- Update() lays it out from the saved choices.
+function T.CreatePreview(parent, onClick)
+    local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    local own = {}
+    for _, id in ipairs({ "pin", "group", "ping", "nav", "filter", "guild" }) do
+        local b = NewButton(f, id)
+        b:SetWidth(BUTTON_W)
+        b.icon:SetPoint("CENTER")
+        if BY_ID[id] then b.icon:SetTexture(ICON_PATH .. BY_ID[id].icon)
+        elseif id == "filter" then b.icon:SetTexture(ICON_PATH .. "filter")
+        else b.icon:SetSize(EYE_SIZE, EYE_SIZE) end
+        b:SetScript("OnClick", function() onClick(id) end)
+        own[id] = b
+    end
+    local SB = R.NpcSearchBar
+    local field = SB and SB.CreateField and SB.CreateField(f)
+    if field then
+        field:SetWidth(SB.DEFAULT_WIDTH)
+        field:EnableMouse(true)
+        field:SetScript("OnMouseUp", function() onClick("search") end)
+    end
+    f.buttons, f.field = own, field
+    function f:Update()
+        local pad = self.pad or Skin(self)
+        local x = pad + 2
+        local npc = R:Enabled("npcMap")
+        if field then
+            local show = npc and PL.Pref("npcSearch")
+            field:SetShown(show)
+            if show then
+                field:ClearAllPoints(); field:SetPoint("LEFT", self, "LEFT", x, 0)
+                x = x + field:GetWidth() + GAP + 4
+            end
+        end
+        local shown = { pin = true, group = true, ping = true, nav = NavOn(), filter = npc and PL.Pref("npcFilter"), guild = GuildOn() }
+        for _, id in ipairs({ "pin", "group", "ping", "nav", "filter", "guild" }) do
+            local b = own[id]
+            b:SetShown(shown[id] and true or false)
+            if shown[id] then
+                b:ClearAllPoints(); b:SetPoint("LEFT", self, "LEFT", x, 0)
+                if id == "guild" then b.icon:SetTexture(T.GuildArt()) end
+                local usable = not BY_ID[id] or T.Available(id)   -- dimmed exactly when the real bar dims it
+                b.icon:SetDesaturated(not usable)
+                b.icon:SetAlpha(usable and 1 or 0.4)
+                x = x + BUTTON_W + GAP
+            end
+        end
+        self:SetSize(x - GAP + pad + 2, BUTTON_H + pad * 2)
+    end
+    return f
+end
+
 local function BuildStrip()
     if strip then return end
     strip = CreateFrame("Frame", nil, WorldMapFrame, "BackdropTemplate")

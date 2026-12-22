@@ -75,9 +75,8 @@ end
 ---------------------------------------------------------------------------
 -- The rings and the marker
 ---------------------------------------------------------------------------
-local function NewEffect()
-    local canvas = PM.Canvas()
-    local f = CreateFrame("Frame", nil, canvas)
+local function NewEffect(parent)
+    local f = CreateFrame("Frame", nil, parent or PM.Canvas())
     f:SetSize(PU.TO, PU.TO)
     f:EnableMouse(false)
     f:Hide()
@@ -106,6 +105,17 @@ local function SizeLabel(f, name)
     f.label:SetText(name)
     local w = f.label:GetStringWidth()
     f.label:SetWidth(Clamp((w or 60) + 2, 24, 200))
+end
+
+-- A ping's marker held still partway through its life, for the settings preview.
+function V.CreateSample(parent, name)
+    local f = NewEffect(parent)
+    f.mark:SetSize(MARK, MARK)
+    f.markDark:SetSize(MARK + 5, MARK + 5)
+    PU.Step(f.rings, 0.6, 2, false)
+    SizeLabel(f, name)
+    f:Show()
+    return f
 end
 
 -- One step of a ping's life. Returns true once it is over.
