@@ -972,7 +972,7 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
         b = C.IconButton(ctx, parent, config.height or G.compactControlHeight, "overflow", config.label or "Actions", Open)
         b:SetWidth(width)
     else
-        b = C.Button(ctx, parent, tostring(value), width, "dropdown", Open, config.height)
+        b = C.Button(ctx, parent, value == nil and (config.emptyLabel or "Choose an option") or tostring(value), width, "dropdown", Open, config.height)
         b.text:SetJustifyH("LEFT"); b.text:ClearAllPoints()
         b.text:SetPoint("LEFT", hasIcon and G.iconLarge + 10 or 10, 0); b.text:SetPoint("RIGHT", -28, 0)
         local chevron = C.Art(ctx, b, "Controls/dropdown_chevron", "OVERLAY")
@@ -994,10 +994,10 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
             if buttonIcon then buttonIcon:Hide() end
             return
         end
-        if v == nil and config.emptyLabel then
+        if v == nil then
             if buttonIcon then buttonIcon:Hide() end
             b.labelColor = { ctx:Color("supportText") }
-            b:SetLabel(config.emptyLabel)
+            b:SetLabel(config.emptyLabel or "Choose an option")
             b.text:SetTextColor(ctx:Color(b:IsEnabled() and "supportText" or "disabledForeground"))
             return
         end

@@ -15,7 +15,7 @@ local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedF
 local WIDTH, HEIGHT, SIDEBAR = 1460, 880, 214
 local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 754
 local side,sideRule,layoutButton,layoutRule,layoutHint,alertChild,doneButton,foresightFooter
-local combatChildren,economyChildren={},{}
+local combatChildren,economyChildren,adventureChildren={},{},{}
 local function IsForesight(key) return key=="reminders" or key=="ammoCustom" end
 local function Presentation(key)
     if key=="ammoCustom" then return "reminders" end
@@ -88,13 +88,13 @@ local function NavPaint()
             if category.key=="alerts" then
                 alertChild:SetShown(group=="alerts")
                 if group=="alerts" then U.Place(alertChild,side,22,y,sw-40);y=y+38 end
-            elseif category.key=="combat" or category.key=="economy" then
+            elseif category.key=="combat" or category.key=="economy" or category.key=="adventure" then
                 local root=K.Root(currentKey)
-                local children=category.key=="combat" and combatChildren or economyChildren
+                local children=category.key=="combat" and combatChildren or category.key=="economy" and economyChildren or adventureChildren
                 for _,child in ipairs(children) do
                     child:SetShown(group==category.key)
                     child:SetSelected(root and root.key==child.route)
-                    if group==category.key then U.Place(child,side,22,y,sw-40);y=y+33 end
+                    if group==category.key then U.Place(child,side,22,y,sw-40);y=y+(category.key=="adventure" and 28 or 33) end
                 end
             end
         end
@@ -105,7 +105,7 @@ local function NavPaint()
     U.Place(layoutHint,side,16,HEIGHT-139,sw-40)
     layoutHint:Hide()
     for key, button in pairs(nav) do
-        button:SetSelected(group == key and key~="alerts" and ((key~="combat" and key~="economy") or currentKey=="category:"..key))
+        button:SetSelected(group == key and key~="alerts" and ((key~="combat" and key~="economy" and key~="adventure") or currentKey=="category:"..key))
         if button.release then
             button.release:SetShown(not not (R.SettingsDiscovery and R.SettingsDiscovery.GroupBadge(key)))
         end
@@ -291,6 +291,12 @@ local function Build()
         local button=C.Navigation(ctx,side,economyLabels[route] or page.nav,SIDEBAR-40,function()S.Open(route)end,{height=32})
         button.route=route;button:Hide();economyChildren[#economyChildren+1]=button
     end
+    local adventureLabels={adventure="Adventure Center",chronicle="Journey Chronicle",navigation="Navigation",fishing="Fishing",pins="Pins & Pings",npcs="NPC Knowledge",guildLocations="Guild Locations",restedxp="RestedXP"}
+    for _,page in ipairs(K.GroupPages("adventure")) do
+        local route=page.key
+        local button=C.Navigation(ctx,side,adventureLabels[route] or page.nav,SIDEBAR-40,function() S.Open(route) end,{height=27})
+        button.route=route;button:Hide();adventureChildren[#adventureChildren+1]=button
+    end
     layoutRule=C.Divider(ctx,side)
     layoutButton=U.Button(side,"Unlock & Layout",12,y+28,SIDEBAR-32,function() K.OpenLayoutSetup() end,"primary",38)
     layoutButton:SetIcon(IconPath("settingsLayout",32))
@@ -433,7 +439,7 @@ function S.RestoreReviewRoute(key)
     currentKey=key; backDestination=nil
 end
 function S.ReviewForesight1080()
-    if not (S.reviewPrivacy and win and (currentKey=="reminders" or Group(currentKey)=="combat" or Group(currentKey)=="economy")) then return false end
+    if not (S.reviewPrivacy and win and (currentKey=="reminders" or Group(currentKey)=="combat" or Group(currentKey)=="economy" or Group(currentKey)=="adventure")) then return false end
     local pw,ph=GetPhysicalScreenSize()
     local logicalWidth,logicalHeight=UIParent:GetWidth(),UIParent:GetHeight()
     if not pw or not ph or pw<=0 or ph<=0 then return false end

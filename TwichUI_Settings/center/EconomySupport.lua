@@ -25,32 +25,35 @@ end
 -- Status rows convey their diagnostic detail as well as the current value.
 local function StatusCards(page,section)
     return function(parent,width,w)
+        local C=R.DesignComponents
         local rows={}
-        local y=0
+        local title=section=="Pricing and totals explained" and "Pricing and mail totals" or section=="Market Data" and "Market diagnostics" or "Estimate information"
+        U.Section(parent,title,0,0,width)
+        local y=34
         for _,row in ipairs(K.pages[page].rows) do
             if row.kind=="status" and row.section and row.section:GetName()==section then
-                local panel=U.Panel(parent,0,y,width,78)
-                U.Section(panel,row:GetName(),12,9,width*.37)
-                local value=U.Text(panel,"","body",width*.40,10,width*.60-12)
+                local panel=U.Panel(parent,0,y,width,40)
+                local label=U.Text(panel,row:GetName(),"body",10,10,width*.39)
+                local value=U.Text(panel,"","body",width*.42,10,width*.58-14)
                 value:SetJustifyH("RIGHT")
-                local detail=U.Text(panel,"","supporting",12,37,width-24)
-                rows[#rows+1]={row=row,panel=panel,value=value,detail=detail}
+                C.Tooltip(w.ctx,panel,{title=row:GetName(),text=function()
+                    return row.detail and row.detail() or row:GetTooltip()
+                end})
+                panel:EnableMouse(true)
+                rows[#rows+1]={row=row,panel=panel,value=value,label=label}
                 w.focus[row.id]=panel
                 if #rows==1 then w.focus[row.section.id]=panel end
-                y=y+86
+                y=y+44
             end
         end
         local function Paint()
             if not parent:IsVisible() then return end
-            local top=0
+            local top=34
             for _,entry in ipairs(rows) do
-                entry.value:SetText(tostring(entry.row.value() or ""))
-                entry.detail:SetText(entry.row.detail and entry.row.detail() or "")
-                local detailTop=math.max(37,16+entry.value:GetStringHeight())
-                U.Place(entry.detail,entry.panel,12,detailTop,width-24)
-                local h=math.max(60,detailTop+entry.detail:GetStringHeight()+12)
+                entry.value:SetText(tostring(entry.row.value() or "Unavailable"))
+                local h=math.max(36,entry.value:GetStringHeight()+18,entry.label:GetStringHeight()+18)
                 U.Place(entry.panel,parent,0,top,width,h)
-                top=top+h+8
+                top=top+h+4
             end
             parent:SetHeight(top)
         end
@@ -64,7 +67,7 @@ local function TooltipDesigner(parent,width,w)
     local title=CreateFrame("Frame",nil,parent)
     U.Place(title,parent,0,0,width,28)
     U.Section(title,"Design your item tooltip",0,0,width)
-    U.Text(parent,"Choose what appears normally and while holding Shift. Arrange the real tooltip lines using example item data, then save your layout.","supporting",0,29,width)
+    U.Text(parent,"Arrange tooltip lines using example items. Save to apply your layout.","supporting",0,29,width)
     local frame
     local editor=R.WorkshopWorthDesigner.New("workshop-worth-center",function(height)
         frame:SetHeight(height)
@@ -115,7 +118,7 @@ S.Register("workshop",function(w)
             }},
             {key="selling",label="Selling",groups={Group("Auction House and draft defaults","Auction House","Listing, purchasing and cancellation actions keep their in-game confirmations.")}},
             {key="tooltip",label="Tooltip designer",build=TooltipDesigner},
-            {key="market",label="Market data",ids=StatusIds("workshop","Market Data"),groups={Group("Saved observations and data sources","Market Data","Loading the saved data here starts no Auction House scan.",true)},build=StatusCards("workshop","Market Data")},
+            {key="market",label="Diagnostics",ids=StatusIds("workshop","Market Data"),groups={Group("Saved observations","Market Data","Load saved observations without starting an Auction House scan.",true)},build=StatusCards("workshop","Market Data")},
             {key="planning",label="Crafting & shopping",ids=StatusIds("workshop","Crafting & Shopping"),groups={Group("Planning, progress and estimates","Crafting & Shopping",nil,true)},build=StatusCards("workshop","Crafting & Shopping")},
         },
     })
@@ -124,11 +127,10 @@ end)
 S.Register("auction",function(w)
     Workspace(w,{
         tabs={
-            {key="assist",label="Auction & mail",groups={
+            {key="assist",label="Overview",ids=StatusIds("auction","Pricing and totals explained"),groups={
                 {title="Sell from your bags",description="Select an item at an auctioneer, check its price and post it yourself. A listing below known vendor value requires confirmation.",rows={"auctionPosting"}},
                 {title="Collected mail gold",description="See a private chat total for money received when you close the mailbox. Fees and deposits aren't deducted, and the total is reset for each visit.",rows={"mailGoldSummary"}},
-            }},
-            {key="pricing",label="Pricing & totals",ids=StatusIds("auction","Pricing and totals explained"),build=StatusCards("auction","Pricing and totals explained")},
+            },build=StatusCards("auction","Pricing and totals explained")},
         },
     })
 end)
@@ -170,10 +172,11 @@ local function Restock(w)
         },
     })
     w.combatTabByRoute={restock="behavior",restockItems="items"}
-    local browse,drag,add=w.review.openPicker,w.review.drag,w.review.restockAdd
+    local browse,drag,add,sample=w.review.openPicker,w.review.drag,w.review.restockAdd,w.review.collectionSample
     w.review.openPicker=function(...) w:SelectCombatTab("items");return browse(...) end
     w.review.drag=function(...) w:SelectCombatTab("items");return drag(...) end
     w.review.restockAdd=function(...) w:SelectCombatTab("items");return add(...) end
+    w.review.restockSample=function() w:SelectCombatTab("items");return sample() end
     w.review.restockPreview=function()
         w:SelectCombatTab("appearance")
         local prompt=R.RestockPrompt

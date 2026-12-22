@@ -79,6 +79,41 @@ K.Page({
                 "Try sample party tooltips, filled and open roles, and recruitment alerts using isolated demonstration data.")
         end
 
+        -- The route window already owns these preferences. Expose their existing
+        -- values alongside the Tracker while retaining its actual map editor.
+        if S and A.Routing then
+            Header("Tank Assist", "Configure the dungeon map and verified-stop guidance. Choose the route or atlas in the Adventure Center.")
+            Under(Button("Dungeon routes", "Open map journal", function()
+                K.CloseOptions()
+                A.Open("journal", {tab="map", tankAssist=true})
+            end, "Browse dungeon maps and routes, choose verified guidance, or edit your private route."), main, On)
+            local function Set(key, value)
+                if S.Set(key, value) then
+                    if A.Routing.RefreshPopoutPreferences then A.Routing.RefreshPopoutPreferences(key) end
+                end
+            end
+            local function RouteToggle(key, label, tip)
+                return Under(ProxyToggle(key,label,tip,S.DEFAULTS[key],function() return S.Get(key) end,
+                    function(v) Set(key,v == true) end),main,On)
+            end
+            local function RouteNumber(key,label,min,max,tip,scale)
+                scale=scale or 1
+                return Under(K.Slider(Proxy(key,K.NUMBER,label,S.DEFAULTS[key]*scale,
+                    function() return S.Get(key)*scale end,function(v) Set(key,v/scale) end),min,max,tip),main,On)
+            end
+            RouteToggle("routeAutoProgress", "Advance at verified route stops", "Advance guidance when verified route stops are reached.")
+            RouteToggle("routeMapFollowFloor", "Follow player floor", "Change the map floor when the player's floor is verified.")
+            RouteToggle("routeMapFollow", "Center on player", "Follow the player's position when it is available on the map.")
+            Header("Dungeon map appearance", "Adjust the separate route window. The route, selected stops and recorded points are retained.")
+            RouteNumber("routeMapScale", "Map scale (%)",65,125,"Scale of the floating dungeon map.",100)
+            RouteNumber("routeMapOpacity", "Map opacity (%)",0,100,"Opacity of the floating dungeon map.")
+            RouteNumber("routeMapWidth", "Map width",480,960,"Width of the separate map window.")
+            RouteNumber("routeMapHeight", "Map height",340,800,"Height of the separate map window.")
+            RouteToggle("routeMapLocked", "Lock position and size", "Prevent dragging or resizing the map window.")
+            RouteToggle("routeMapFade", "Fade when idle", "Fade the map window when the pointer is away.")
+            RouteNumber("routeMapFadeDelay", "Fade delay (seconds)",1,120,"Time before the map fades when idle.")
+        end
+
         Header("Player Journal", "Your own ratings, tags and notes about people you have grouped with. Kept on this computer. Never sent to anyone or any addon, never combined into a score, and never used to remove or decline anyone.")
         Pref("adventureRatingTooltips", "ratingTooltips", "Show your rating on player tooltips",
             "Adds one line to the tooltip of a player in your journal: your rating and runs together. Only you see it. Off by default.", main)

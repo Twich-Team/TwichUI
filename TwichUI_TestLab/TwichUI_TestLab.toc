@@ -1,5 +1,5 @@
-## X-TwichUI-Revision: 977954757c4f
-## X-TwichUI-Source-Base: 44c812838a4bb03f990384e2f166c58fdb342485
+## X-TwichUI-Revision: 27165cc29353
+## X-TwichUI-Source-Base: 1a4d7d1c4ad524f057ad609532fc721709c41d04
 ## Interface: 16001
 ## Title: |cffC9A24ATwich|rUI Test Lab (development)
 ## Notes: Development tool, never part of a release: runs selected TwichUI checks inside the game and makes a report to copy. Loaded only on request.

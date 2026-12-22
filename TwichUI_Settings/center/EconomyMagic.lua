@@ -33,16 +33,20 @@ end
 S.Register("magicInventory",function(w)
     w.hasWorkspace=true
     local width,height=w.width,w.height or 654
-    local shelfW=math.min(410,math.floor(width*.37))
+    local shelfW=math.min(388,math.floor(width*.36))
     local editorW=width-shelfW-36
-    local editorH=height-126
+    local editorH=height-52
     local mode,selected,draft,recipient,dirty="rules",nil,nil,nil,false
     local generation,revision,fixture,notice,privacy
     local design,designRevision,designTab,designContext
+    local guildSave,guildDiscard
     local keepValid,stackValid=true,true
     local rulePane="criteria"
     local refresh,build,select,tab
     local current,signature,list
+    local formX=0
+    local chosenId,chosenSlot,chosenCount,sourceSlot
+    local sampleText,sampleBound="",false
     local function Profile() return R.Profiles.Generation() end
     local function Writable() return not S.reviewPrivacy and R.Profiles.Available() and generation==Profile() end
     local function LiveDraft() return Writable() and revision==MI.Generation() and keepValid and stackValid end
@@ -72,12 +76,12 @@ S.Register("magicInventory",function(w)
             recipient={label=label}
         end
         if id then recipient={} end
-        revision=MI.Generation();dirty=false;keepValid,stackValid=true,true;notice=nil;rulePane="criteria"
+        revision=MI.Generation();dirty=false;keepValid,stackValid=true,true;notice=nil;rulePane="criteria";sampleText,sampleBound="",false
     end
     local function Request(action)
         if IsDirty() and not S.reviewPrivacy then
             local gen=Profile()
-            R.Interact.Confirm("TWICHUI_CENTER_MI_DISCARD","Discard your unsaved transfer rule changes?",function()
+            U.Confirm(w,"Discard your unsaved Magic Inventory changes?",function()
                 if gen==Profile() and w:IsVisible() then dirty=false;keepValid,stackValid=true,true;design=nil;draft=nil;action() end
             end)
             return false
@@ -88,25 +92,24 @@ S.Register("magicInventory",function(w)
         if not IsDirty() then return true end
         Request(action);return false
     end
-    U.Text(w,"Magic Inventory","title",0,0,width-300)
-    U.Text(w,"Prepare transfers, set priorities and protect your items.","body",0,39,width-300)
-    U.Field(w,"magicInventory",width-275,0,270)
+    U.Field(w,"magicInventory",width-210,0,210,{label="Enable transfers"})
     local tabs={}
     local choices={{"rules","Rules"},{"destinations","Destinations"},{"protect","Safeguards"},{"guild","Guild bank"},{"share","Sharing"}}
     for i,entry in ipairs(choices) do
-        tabs[entry[1]]=U.Button(w,entry[2],(i-1)*120,73,114,function() tab(entry[1]) end,"nav",32)
+        local tw=math.floor((width-228)/#choices)
+        tabs[entry[1]]=U.Button(w,entry[2],(i-1)*tw,0,tw-5,function() tab(entry[1]) end,"nav",34)
     end
-    local shelf=U.Panel(w,0,114,shelfW,editorH-10)
+    local shelf=U.Panel(w,0,44,shelfW,editorH-25)
     U.Section(shelf,"Rule priority",12,10,shelfW-24)
-    U.Text(shelf,"Drag to set which rule is considered first.","supporting",12,38,shelfW-24)
+    U.Text(shelf,"Drag to change priority.","supporting",12,38,shelfW-24)
     local function New()
         Request(function() Start(nil,"custom");mode="rules";build();refresh() end)
     end
-    U.Button(shelf,"+ New rule",12,70,110,New,"primary",30)
+    U.Button(shelf,"+ New rule",12,66,102,New,"primary",30)
     local templates=Options({"custom","cloth","herbs","ore","boe"},{custom="Custom items",cloth="Cloth to bank alt",herbs="Herbs to bank",ore="Ore to bank",boe="Uncommon BoE gear"})
-    U.Place(C.Dropdown(w.ctx,shelf,shelfW-150,templates,"custom",function(v)
+    U.Place(C.Dropdown(w.ctx,shelf,shelfW-140,templates,"custom",function(v)
         Request(function() Start(nil,v);mode="rules";build();refresh() end)
-    end),shelf,134,70,shelfW-146,30)
+    end),shelf,122,66,shelfW-134,30)
     local function Commit(id,to)
         if not Writable() then signature=nil;refresh();return end
         if Writable() and not IsDirty() and signature and revision==MI.Generation() then
@@ -115,34 +118,44 @@ S.Register("magicInventory",function(w)
         signature=nil;refresh()
     end
     local shelfScroll,shelfContent=C.Scroll(w.ctx,shelf)
-    U.Place(shelfScroll,shelf,12,110,shelfW-44,editorH-152)
-    shelfContent:SetWidth(shelfW-44)
-    list=C.ReorderList(w.ctx,shelfContent,shelfW-44,{},function(proposed)
+    U.Place(shelfScroll,shelf,12,106,shelfW-30,editorH-162)
+    shelfContent:SetWidth(shelfW-30)
+    list=C.ReorderList(w.ctx,shelfContent,shelfW-30,{},function(proposed)
         local id,to=Move(current or {},proposed)
         if id then Commit(id,to) else signature=nil;refresh() end
-    end,{editorWidth=118,createEditor=function(cell)
-        cell.edit=U.Button(cell,"Edit",0,4,58,function() select(cell.item.id) end,nil,25)
-        cell.toggle=U.Button(cell,"Off",62,4,53,function()
-            local item=cell.item
-            if not Writable() or IsDirty() then return end
-            local ok,why=MI.SetRuleEnabled(item.id,not item.enabled)
-            if ok then
-                Start(selected);if not selected then draft=nil end
-                revision=MI.Generation();signature=nil;build()
-            end
-            Result(ok,why)
-        end,nil,25)
-    end,bindEditor=function(cell,item)
-        cell.item=item;cell.edit:SetLabel(selected==item.id and "Editing" or "Edit")
-        cell.toggle:SetLabel(item.enabled and "On" or "Off")
-        cell.toggle:SetEnabled(not S.reviewPrivacy and not IsDirty())
-    end})
-    U.Place(list,shelfContent,0,0,shelfW-44)
-    local pageLabel=U.Text(shelf,"","supporting",12,editorH-35,shelfW-24)
+    end,{onSelect=function(item) if item.id~=selected then select(item.id) end end})
+    U.Place(list,shelfContent,0,0,shelfW-30)
+    local pageLabel=U.Text(shelf,"","supporting",12,editorH-50,shelfW-24)
     local scroll,content=C.Scroll(w.ctx,w)
-    U.Place(scroll,w,shelfW+16,114,editorW,editorH-42)
+    U.Place(scroll,w,shelfW+16,110,editorW,editorH-112)
     content:SetWidth(editorW)
-    local status=U.Text(w,"","supporting",shelfW+16,height-45,editorW)
+    local status=U.Text(w,"","supporting",shelfW+16,height-31,editorW)
+    guildSave=U.Button(w,"Save arrangement",width-148,height-35,148,function()
+        local D=MI.Design
+        if not design or not Writable() or designRevision~=MI.Generation() or design.guild~=D.GuildNow() then Tell("Guild or rules changed. Reopen the arrangement.");return end
+        local ok,why=D.Save(design)
+        if ok then design=nil;revision=MI.Generation();chosenSlot,sourceSlot=nil,nil;build() end
+        Tell(ok and "Arrangement saved." or why)
+    end,"primary",30)
+    guildDiscard=U.Button(w,"Discard",width-238,height-35,82,function()
+        design=nil;chosenSlot,sourceSlot=nil,nil;notice=nil;build();refresh()
+    end,"secondary",30)
+    local editHeader=U.Place(C.Frame(w.ctx,"Frame",w),w,shelfW+16,44,editorW,64)
+    local ruleTitle=U.Text(editHeader,"Choose a rule","heading",0,0,editorW-208)
+    ruleTitle:SetMaxLines(1)
+    local save=U.Button(editHeader,"Save rule",editorW-190,0,104,function()
+        if not LiveDraft() then Tell("Check the quantity fields or discard and reopen a changed rule.");return end
+        local id,why=MI.SaveRuleDraft(draft,recipient,selected)
+        if id then Start(id);signature=nil;build();Tell("Rule saved.") else Tell(why) end
+    end,"primary",29)
+    local discard=U.Button(editHeader,"Discard",editorW-80,0,80,function() Start(selected);build();refresh() end,"secondary",29)
+    local ruleTabs={}
+    for i,entry in ipairs({{"criteria","Criteria"},{"destination","Destination"},{"test","Test & manage"}}) do
+        local bw=math.floor(editorW/3)-4
+        ruleTabs[entry[1]]=U.Button(editHeader,entry[2],(i-1)*(bw+4),31,bw,function()
+            if keepValid and stackValid then rulePane=entry[1];scroll:SetVerticalScroll(0);build();refresh() else Tell("Correct the quantity before leaving this panel.") end
+        end,"nav",29)
+    end
     local root=C.Frame(w.ctx,"Frame",content)
     root:SetWidth(editorW);root:SetPoint("TOPLEFT")
     local y,epoch=0,0
@@ -161,7 +174,7 @@ S.Register("magicInventory",function(w)
         local record=Acquire("text:"..role,function()
             return role=="section" and U.Section(root,"",x,py,ww) or U.Text(root,"",role,x,py,ww)
         end)
-        U.Place(record.frame,root,x,py,ww)
+        U.Place(record.frame,root,formX+x,py,ww)
         record.frame:SetText(text)
         return record.frame
     end
@@ -175,12 +188,12 @@ S.Register("magicInventory",function(w)
             return U.Button(root,"",x,py,ww,function() if r.callback then r.callback() end end,variant,h)
         end)
         record.callback=callback
-        local b=U.Place(record.frame,root,x,py,ww,h)
+        local b=U.Place(record.frame,root,formX+x,py,ww,h)
         b:SetLabel(text);if b.SetSelected then b:SetSelected(false) end
         return b
     end
     local function Button(text,callback,variant)
-        local b=Action(text,0,y,math.min(editorW,260),callback,variant,31)
+        local b=Action(text,0,y,math.min(editorW,350),callback,variant,31)
         y=y+38;return b
     end
     local function Input(label,value,onChange)
@@ -191,7 +204,7 @@ S.Register("magicInventory",function(w)
             end)
         end)
         record.callback=onChange
-        local b=U.Place(record.frame,root,0,y+24,editorW,30)
+        local b=U.Place(record.frame,root,formX,y+24,editorW,30)
         b:ClearFocus();b:SetText(tostring(value or ""))
         y=y+62;return b
     end
@@ -201,10 +214,10 @@ S.Register("magicInventory",function(w)
             r.options={}
             return C.Dropdown(w.ctx,root,editorW,function() return r.options or {} end,nil,function(v)
                 if r.callback then r.callback(v) end
-            end,{searchable=true})
+            end,{searchable=true,emptyLabel="Choose an option"})
         end)
         record.callback=onChange;record.options=options
-        local d=U.Place(record.frame,root,0,y+24,editorW,30)
+        local d=U.Place(record.frame,root,formX,y+24,editorW,30)
         d:CloseMenu();d:Refresh();d:SetValue(value)
         y=y+62;return d
     end
@@ -213,7 +226,7 @@ S.Register("magicInventory",function(w)
             return C.Check(w.ctx,root,label,false,function(v) if r.callback then r.callback(v) end end,true)
         end)
         record.callback=onChange
-        local b=U.Place(record.frame,root,0,y,editorW,30)
+        local b=U.Place(record.frame,root,formX,y,editorW,30)
         b:SetValue(value==true)
         y=y+38;return b
     end
@@ -255,9 +268,8 @@ S.Register("magicInventory",function(w)
         return out
     end
     local function EditRule()
-        if not draft then Title("Choose a rule");Note("Create a rule or choose one from the priority list.");return end
+        if not draft then Note("Create a rule or choose one from the priority list.");return end
         if draft.design then
-            Title(draft.name)
             Note("This rule belongs to a saved guild bank arrangement.")
             Button("Edit arrangement",function() tab("guild") end,"primary")
             if selected then Check("Rule enabled",draft.enabled,function(v)
@@ -265,25 +277,11 @@ S.Register("magicInventory",function(w)
             end) end
             return
         end
-        Title(draft.id and "Edit transfer rule" or "New transfer rule")
-        Action("Save rule",editorW-230,0,108,function()
-            if not LiveDraft() then Tell("Check the quantity fields or discard and reopen a changed rule.");return end
-            local id,why=MI.SaveRuleDraft(draft,recipient,selected)
-            if id then Start(id);signature=nil;build();Tell("Rule saved.") else Tell(why) end
-        end,"primary",27)
-        Action("Discard",editorW-116,0,116,function() Start(selected);build();refresh() end,"secondary",27)
+        if rulePane=="criteria" then
         Input("Rule name",draft.name,function(v) Change("name",v) end)
         Check("Rule enabled",draft.enabled,function(v) Change("enabled",v) end)
-        local panes={{"criteria","Criteria"},{"destination","Destination"},{"test","Test & manage"}}
-        for i,entry in ipairs(panes) do
-            local bw=math.floor(editorW/3)-4
-            local b=Action(entry[2],(i-1)*(bw+4),y,bw,function() if keepValid and stackValid then rulePane=entry[1];build() else Tell("Correct the quantity before leaving this panel.") end end,"nav",30)
-            b:SetSelected(rulePane==entry[1])
-        end
-        y=y+40
-        if rulePane=="criteria" then
         Title("Item criteria")
-        Note("All configured filter types must match. Categories and qualities match any selected option. Included items override filters; exclusions take precedence.")
+        Note("Match ALL configured filter types. Select ANY category or quality within its filter. Explicitly included items override filters; excluded items take precedence.")
         local categories={}
         for _,cat in ipairs(MI.Categories()) do categories[#categories+1]={value=cat.key,label=cat.group.." / "..cat.label} end
         Drop("Add category",categories,nil,function(v)
@@ -299,13 +297,20 @@ S.Register("magicInventory",function(w)
                 dirty=true;build();refresh()
             end)
         end
+        Text("Item quality · any selected", "controlLabel",0,y,editorW);y=y+25
         local qualities={}
         for i=0,7 do qualities[#qualities+1]={value=i,label=MI.QualityName(i)} end
-        for _,quality in ipairs(qualities) do
-            Check(quality.label,draft.qualities[quality.value],function(v)
-                draft.qualities[quality.value]=v and true or nil;dirty=true;refresh()
-            end)
+        local quality=Acquire("quality",function(r)
+            return C.Segmented(w.ctx,root,editorW,qualities,{},function(values)
+                if r.callback then r.callback(values) end
+            end,{multi=true,minSegmentWidth=94,height=32})
+        end)
+        quality.callback=function(values)
+            local set={};for _,value in ipairs(values) do set[value]=true end
+            Change("qualities",set)
         end
+        U.Place(quality.frame,root,0,y,editorW);quality.frame:SetValue(Keys(draft.qualities))
+        y=y+quality.frame:GetHeight()+12
         Drop("Equipment",Options({"any","equipment","other"},{any="Any item",equipment="Equipment",other="Other items"}),draft.equip,function(v) Change("equip",v) end)
         Drop("Binding",Options({"any","boe","nobind"},{any="Any binding",boe="Unbound bind-on-equip",nobind="Unbound items"}),draft.bind,function(v) Change("bind",v) end)
         local function Set(key,other,id,on,quiet)
@@ -339,16 +344,33 @@ S.Register("magicInventory",function(w)
             local n=tonumber(v);stackValid=n and n==math.floor(n) and n>=0 and n<=MI.MAX_STACK;if stackValid then Change("stack",n) else Tell("Enter a valid stack size.") end
         end) end
         else
-        Title("Test item criteria")
-        local test=Input("Sample item ID or link","")
-        local bound=false
-        Check("Sample is soulbound",bound,function(v) bound=v end)
-        Button("Evaluate sample item",function()
-            local id=MI.ParseItem(test:GetText());local facts=id and MI.ItemFacts(id)
-            if not facts then Tell("Sample item data is unavailable.");return end
-            local match=MI.Match(draft,facts,{bound=bound})
-            Tell("Criteria result: "..(match or "no match")..". Transfer safety and priority are evaluated at review.")
+        Title("Evaluate item criteria")
+        if S.reviewPrivacy and sampleText=="" then sampleText="2589" end
+        Input("Sample item ID or link",sampleText,function(v) sampleText=v end)
+        Check("Sample is soulbound",sampleBound,function(v) sampleBound=v end)
+        local result=Acquire("evaluation",function(r)
+            local f=U.Panel(root,0,y,editorW,72);f:EnableMouse(true)
+            r.icon=C.StatusIcon(w.ctx,f,"unknown",24);r.icon:SetPoint("TOPLEFT",12,-10)
+            r.label=U.Text(f,"","controlLabel",48,8,editorW-60)
+            r.detail=U.Text(f,"","supporting",48,30,editorW-60)
+            C.Tooltip(w.ctx,f,{title="Criteria evaluation",text="The transfer planner applies safety and priority separately during your review."})
+            return f
         end)
+        local function Evaluate()
+            local id=MI.ParseItem(sampleText);local facts=id and MI.ItemFacts(id)
+            if not facts then
+                result.icon:SetStatus("unknown");result.label:SetText("Sample data unavailable");result.detail:SetText("Enter an item ID or link and evaluate.");return
+            end
+            local match=MI.Match(draft,facts,{bound=sampleBound})
+            local met=match=="included" or match=="matched"
+            result.icon:SetStatus(met and "success" or "failure")
+            result.label:SetText(met and "Matches this rule" or "Does not match this rule")
+            result.detail:SetText((facts.name or ("Item "..id)).." · "..(match=="included" and "Explicitly included" or match=="excluded" and "Explicitly excluded" or match=="matched" and "Filters matched" or "Filters unmet"))
+        end
+        Button("Evaluate sample",Evaluate,"primary")
+        U.Place(result.frame,root,0,y,editorW,72);result.label:SetWidth(editorW-60);result.detail:SetWidth(editorW-60)
+        y=y+84;Evaluate()
+        Note("Transfer safety and priority are evaluated during your transfer review.")
         if selected then
             Button("Duplicate saved rule",function() Request(function()
                 if Writable() then local id,why=MI.DuplicateRule(selected);if id then Start(id);build();signature=nil;refresh() else Tell(why) end end
@@ -356,7 +378,7 @@ S.Register("magicInventory",function(w)
             Button("Delete saved rule",function()
                 if not Writable() then return end
                 local id,gen=selected,Profile()
-                R.Interact.Confirm("TWICHUI_CENTER_MI_DELETE","Delete this saved transfer rule?",function()
+                U.Confirm(w,"Delete this saved transfer rule?",function()
                     if Writable() and gen==Profile() and id==selected then
                         if MI.DeleteRule(id) then Start(nil);draft=nil;signature=nil;build();refresh() end
                     end
@@ -387,7 +409,7 @@ S.Register("magicInventory",function(w)
                 Button("Clear character recipient",function() WithWrite(function() return MI.ClearRecipient(d.id,"char") end) end)
                 local _,hasShared=MI.RecipientSource(d.id)
                 if hasShared then Button("Stop account-wide recipient",function()
-                    if Writable() then local gen=Profile();R.Interact.Confirm("TWICHUI_CENTER_MI_UNSHARE","Clear this account-wide recipient?",function()
+                    if Writable() then local gen=Profile();U.Confirm(w,"Clear this account-wide recipient?",function()
                         if gen~=Profile() then return end
                         WithWrite(function() return MI.ClearRecipient(d.id,"shared") end)
                     end) end
@@ -417,7 +439,7 @@ S.Register("magicInventory",function(w)
             Button("Delete destination",function()
                 if not Writable() then return end
                 local gen=Profile()
-                R.Interact.Confirm("TWICHUI_CENTER_MI_DEST_DELETE","Delete this destination? Rules using it will need a destination.",function()
+                U.Confirm(w,"Delete this destination? Rules using it will need a destination.",function()
                     if gen==Profile() then WithWrite(function() return MI.DeleteDest(d.id) end) end
                 end)
             end,"danger")
@@ -436,8 +458,7 @@ S.Register("magicInventory",function(w)
         end,true)
     end
     local function Guild()
-        Title("Guild bank arrangement")
-        Note("Design the arrangement of saved rules. Actual contents, tab permissions and item movements are reviewed at the guild bank.")
+        Note("Arrange reserved stacks. Actual contents, permissions and transfers are reviewed at the guild bank.")
         local D=MI.Design
         local guild=not S.reviewPrivacy and D.GuildNow()
         local names=guild and MI.GuildTabsSeen(guild) or {}
@@ -468,51 +489,72 @@ S.Register("magicInventory",function(w)
                 if ok then build() end
                 Tell(why)
             end
-            Drop("Guild tab",opts,designTab,function(v) designTab=v;build() end)
+            local fullW=editorW
+            local cellSize=math.floor(math.min((fullW*.45)/7,(editorH-140)/14,41))
+            local gridWidth=cellSize*7
+            editorW=gridWidth
+            Drop("Guild tab",opts,designTab,function(v) designTab=v;chosenSlot,sourceSlot=nil,nil;notice=nil;build();refresh() end)
             local t=design.tabs[designTab]
-            local chosenId,chosenSlot,chosenCount,sourceSlot
-            local cellSize=math.floor(math.min((editorW-12)/7,30))
-            Title("Reserved stacks")
-            Note("Select an item and click an empty slot to reserve it. Select an occupied slot, then a new slot to move it.")
-            Input("Item ID or link","",function(v) chosenId=MI.ParseItem(v) end)
-            Input("Stack quantity (empty uses full stack)","",function(v) chosenCount=tonumber(v) end)
-            Button("Automatically place item in this tab",function() if chosenId then Edit(D.AssignTab,chosenId,designTab) end end)
-            local slotStatus=Text("No reserved slot selected","supporting",0,y,editorW)
-            y=y+26
             local gridY=y
+            local selectedName=t and chosenSlot and t.slots[chosenSlot]
+            local function SlotName(pos)
+                local facts=pos and MI.ItemFacts(pos.id)
+                return pos and (facts and facts.name or ("Item "..pos.id)) or "Empty slot"
+            end
             for col=1,7 do
                 for row=1,14 do
                     local slot=(col-1)*14+row
                     local pos=t and t.slots[slot]
                     local record=Acquire("slot",function(r)
                         local face=U.QuietCard(root,0,0,cellSize-2,cellSize-2,function() if r.callback then r.callback() end end)
-                        r.art=face:CreateTexture(nil,"ARTWORK");r.art:SetAllPoints(face)
+                        r.art=face:CreateTexture(nil,"ARTWORK");r.art:SetPoint("TOPLEFT",2,-2);r.art:SetPoint("BOTTOMRIGHT",-2,2)
                         r.count=U.Text(face,"","supporting",2,cellSize-17,cellSize-4)
+                        r.count:SetJustifyH("RIGHT")
+                        C.Tooltip(w.ctx,face,{title=function() return r.slotLabel end,text=function() return r.slotHint end})
                         return face
                     end)
                     local button=U.Place(record.frame,root,(col-1)*cellSize,gridY+(row-1)*cellSize,cellSize-2,cellSize-2)
                     record.callback=function()
                         if not Writable() and not S.reviewPrivacy then return end
                         if sourceSlot and sourceSlot~=slot then
-                            Edit(D.MoveStack,designTab,sourceSlot,designTab,slot)
+                            local from=sourceSlot
+                            local ok,why=D.MoveStack(design,designContext,designTab,from,designTab,slot)
+                            if ok then sourceSlot,chosenSlot=nil,slot;build() end
+                            Tell(why)
                         elseif pos then
-                            sourceSlot=slot;chosenSlot=slot
-                            slotStatus:SetText("Slot "..slot.." · item "..pos.id.." × "..pos.count)
+                            if sourceSlot==slot then sourceSlot=nil else sourceSlot=slot end;chosenSlot=slot;build()
                         elseif chosenId then
-                            Edit(D.PlaceSlot,chosenId,designTab,slot,chosenCount)
+                            chosenSlot=slot;Edit(D.PlaceSlot,chosenId,designTab,slot,chosenCount)
+                        else
+                            chosenSlot=slot;build()
                         end
                     end
                     if pos then
                         local facts=MI.ItemFacts(pos.id)
-                        record.art:SetTexture(facts and facts.icon or 134400)
+                        record.art:SetTexture(facts and facts.icon or 133633)
                         record.count:SetText(tostring(pos.count))
                     end
+                    record.slotLabel="Slot "..slot.." · "..SlotName(pos)
+                    record.slotHint=pos and ("Reserved quantity: "..pos.count) or "Select an item to reserve a stack here."
+                    button:SetSelected(chosenSlot==slot)
                     record.art:SetShown(pos~=nil);record.count:SetShown(pos~=nil)
                 end
             end
-            y=y+cellSize*14+10
-            Button("Unreserve selected stack",function() if chosenSlot then Edit(D.Unreserve,designTab,chosenSlot) end end)
-            Button("Remove selected stack",function() if chosenSlot then Edit(D.RemoveStack,designTab,chosenSlot) end end)
+            local gridBottom=y+cellSize*14+10
+            formX=gridWidth+22;editorW=fullW-formX; y=gridY-62
+            Title("Reserved stacks")
+            Note("Select an occupied slot to move it. Click an empty slot after choosing an item to reserve a stack.")
+            Input("Item ID or link",chosenId or "",function(v) chosenId=MI.ParseItem(v);sourceSlot=nil end)
+            Input("Stack quantity (empty uses full stack)",chosenCount or "",function(v) chosenCount=tonumber(v) end)
+            Button("Place item automatically",function() if chosenId then Edit(D.AssignTab,chosenId,designTab) end end)
+            Text(chosenSlot and ("Slot "..chosenSlot.." · "..SlotName(selectedName)) or "Select a slot","controlLabel",0,y,editorW)
+            y=y+30
+            if selectedName then
+                local bw=math.floor(editorW/2)-4
+                Action("Unreserve",0,y,bw,function() local slot=chosenSlot;sourceSlot,chosenSlot=nil,nil;Edit(D.Unreserve,designTab,slot) end,"secondary",30)
+                Action("Remove stack",bw+8,y,bw,function() local slot=chosenSlot;sourceSlot,chosenSlot=nil,nil;Edit(D.RemoveStack,designTab,slot) end,"secondary",30)
+                y=y+38
+            end
             Drop("Automatic placement layout",Options(MI.LAYOUT_ORDER,MI.LAYOUTS),t and t.layout or "packed",function(v)
                 if not Writable() and not S.reviewPrivacy then return end
                 local ok,why=D.SetLayout(design,designTab,v)
@@ -543,13 +585,7 @@ S.Register("magicInventory",function(w)
                 Title("Independent guild rules")
                 for _,entry in ipairs(design.advanced) do Note(entry.rule.name.." · "..entry.why) end
             end
-            Button("Save arrangement",function()
-                if not Writable() or designRevision~=MI.Generation() or guild~=D.GuildNow() then Tell("Guild or rules changed. Reopen the arrangement.");return end
-                local ok,why=D.Save(design)
-                if ok then design=nil;revision=MI.Generation();build() end
-                Tell(ok and "Arrangement saved." or why)
-            end,"primary")
-            Button("Discard arrangement draft",function() design=nil;build();refresh() end)
+            y=math.max(y,gridBottom);formX=0;editorW=fullW
         end
         Button("Open full guild bank tools",function()
             if Writable() then Request(function() U.Legacy("magicInventory");R.MagicInventoryPage.SetTask("guild") end) end
@@ -562,6 +598,12 @@ S.Register("magicInventory",function(w)
     end
     build=function()
         epoch=epoch+1;used={};y=0
+        formX=0
+        shelf:SetShown(mode=="rules");editHeader:SetShown(mode=="rules")
+        editorW=mode=="rules" and width-shelfW-36 or width-20
+        local x=mode=="rules" and shelfW+16 or 0
+        U.Place(scroll,w,x,mode=="rules" and 110 or 44,editorW,mode=="rules" and editorH-112 or editorH-33)
+        U.Place(status,w,x,height-31,mode=="guild" and editorW-240 or editorW);content:SetWidth(editorW);root:SetWidth(editorW)
         if mode=="rules" then EditRule() elseif mode=="destinations" then Destinations() elseif mode=="protect" then Protect() elseif mode=="guild" then Guild() else Share() end
         for kind,pool in pairs(pools) do
             for i=(used[kind] or 0)+1,#pool do
@@ -575,20 +617,20 @@ S.Register("magicInventory",function(w)
     select=function(id) Request(function() Start(id);mode="rules";scroll:SetVerticalScroll(0);build();refresh() end) end
     tab=function(key)
         if key==mode then return end
-        Request(function() if mode=="rules" then Start(selected);if not selected then draft=nil end end;dirty=false;mode=key;scroll:SetVerticalScroll(0);build();refresh() end)
+        Request(function() if mode=="rules" then Start(selected);if not selected then draft=nil end end;dirty=false;notice=nil;chosenId,chosenSlot,chosenCount,sourceSlot=nil,nil,nil,nil;mode=key;scroll:SetVerticalScroll(0);build();refresh() end)
     end
     refresh=function()
         if generation~=Profile() or privacy~=S.reviewPrivacy then
-            generation=Profile();privacy=S.reviewPrivacy;revision=MI.Generation();shelfScroll:SetVerticalScroll(0);selected=nil;draft=nil;design=nil;dirty=false;keepValid,stackValid=true,true;signature=nil;build()
+            generation=Profile();privacy=S.reviewPrivacy;revision=MI.Generation();shelfScroll:SetVerticalScroll(0);selected=nil;draft=nil;design=nil;designTab=nil;notice=nil;chosenId,chosenSlot,chosenCount,sourceSlot=nil,nil,nil,nil;dirty=false;keepValid,stackValid=true,true;signature=nil;build()
         end
         local rules=Rules()
         if not draft and not design then revision=MI.Generation() end
         local entries,parts={},{}
         for i=1,#rules do
             local rule=rules[i]
-            local label=i..". "..rule.name..(rule.enabled and "" or " (Off)")
-            entries[#entries+1]={id=rule.id,enabled=rule.enabled,label=label,icon=rule.kind=="mail" and 133467 or rule.kind=="guild" and 133131 or 133633}
-            parts[#parts+1]=rule.id..label
+            local label=rule.name
+            entries[#entries+1]={id=rule.id,enabled=rule.enabled,selected=selected==rule.id,label=label,icon=({mail=133467,guild=133131,bank=133633,keep=133637,never=132294})[rule.kind]}
+            parts[#parts+1]=rule.id..label..tostring(rule.enabled)
         end
         local key=table.concat(parts,"|")..tostring(selected)..tostring(IsDirty())
         if key~=signature then
@@ -600,6 +642,12 @@ S.Register("magicInventory",function(w)
         if mode=="rules" and not IsDirty() and selected and (not draft or revision~=MI.Generation()) then
             Start(selected);if not draft then selected=nil end;build()
         end
+        guildSave:SetShown(mode=="guild" and design~=nil);guildDiscard:SetShown(mode=="guild" and design~=nil)
+        guildSave:SetEnabled(Writable() and design~=nil and designRevision==MI.Generation());guildDiscard:SetEnabled(design~=nil and MI.Design.Dirty(design))
+        ruleTitle:SetText(draft and (draft.name or "New rule") or "Choose a rule")
+        save:SetShown(draft~=nil and not draft.design);discard:SetShown(draft~=nil and not draft.design)
+        save:SetEnabled(draft~=nil and LiveDraft());discard:SetEnabled(IsDirty())
+        for pane,b in pairs(ruleTabs) do b:SetShown(draft~=nil and not draft.design);b:SetSelected(pane==rulePane) end
         pageLabel:SetText(#rules==0 and "No saved rules" or ("%d rules · drag or use arrows"):format(#rules))
         local message=notice
         if not message and draft and mode=="rules" then
@@ -615,6 +663,7 @@ S.Register("magicInventory",function(w)
         fixture={}
         for i,name in ipairs({"Cloth to bank alt","Herbs to bank","Ore to guild bank"}) do
             local rule=MI.FromTemplate("custom");rule.id="review"..i;rule.name=name;rule.kind=i==1 and "mail" or i==2 and "bank" or "guild";rule.include={[2589]=true};rule.enabled=i~=3
+            if i==1 then rule.qualities={[1]=true,[2]=true};rule.cats={"7"};rule.keep=20 end
             fixture[i]=rule
         end
         return true
@@ -635,10 +684,10 @@ S.Register("magicInventory",function(w)
     w.review.rules=function() if not Fixture() then return false end;shelfScroll:SetVerticalScroll(0);Start("review1");mode="rules";build();refresh();return true end
     w.review.edit=w.review.rules
     w.review.transferEditor=w.review.rules
-    w.review.test=function() if not w.review.rules() then return false end;rulePane="test";build();return true end
-    w.review.destination=function() if not w.review.rules() then return false end;rulePane="destination";build();return true end
+    w.review.test=function() if not w.review.rules() then return false end;rulePane="test";build();refresh();return true end
+    w.review.destination=function() if not w.review.rules() then return false end;rulePane="destination";build();refresh();return true end
     w.review.templates=function() if not Fixture() then return false end;Start(nil,"custom");mode="rules";build();refresh();return true end
     for _,key in ipairs({"destinations","protect","guild","share"}) do
-        w.review[key]=function() if not Fixture() then return false end;mode=key;design=nil;build();refresh();return true end
+        w.review[key]=function() if not Fixture() then return false end;mode=key;design=nil;designTab=nil;chosenSlot,sourceSlot=nil,nil;notice=nil;scroll:SetVerticalScroll(0);build();refresh();return true end
     end
 end)

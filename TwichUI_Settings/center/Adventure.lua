@@ -94,34 +94,94 @@ local function Sample(w, parent, width, height, select, thumbnail, bindDrag)
     return Paint, hits, function() return panX,panY end, function(shown) box:SetShown(shown) end
 end
 
+local function SectionRows(...)
+    local names={}
+    for _,name in ipairs({...}) do names[name]=true end
+    return function(row) return row.section and names[row.section:GetName()] end
+end
+local function Group(title,...)
+    return {title=title,rows={SectionRows(...)}}
+end
+local function Tab(key,label,...)
+    return {key=key,label=label,groups={...}}
+end
+
+local function CenterPreview(parent,width,height,w)
+    local tracker=U.Panel(parent,0,0,width,300,"worked_iron")
+    local sample=Sample(w,tracker,width,300)
+    local function PaintTracker() sample(A.TrackerLayout.Get("floating"),"During run","floating") end
+    U.OnRefresh(parent,PaintTracker);PaintTracker()
+    local edit=U.Button(parent,"Edit tracker layout",0,312,width,function() U.Go("adventureTracker") end,"primary",36)
+    local appearance=U.Button(parent,"Tracker appearance",0,356,width,function() U.Go("adventureTrackerLook") end,"secondary",34)
+    local tank=U.Panel(parent,0,0,width,390,"worked_iron")
+    local map=tank:CreateTexture(nil,"ARTWORK")
+    local title=U.Text(tank,"Dungeon map","sectionTitle",12,10,width-24)
+    if A.Cartography and A.Content then
+        for _,instance in ipairs(A.Content.Available()) do
+            local atlas=A.Cartography.MapData(instance)
+            local floor=atlas and atlas.floors[1]
+            local art=floor and A.Cartography.Paint(map,instance.instance,floor)
+            if art then
+                local scale=math.min((width-24)/floor[4],(318)/floor[5])
+                map:SetSize(floor[4]*scale,floor[5]*scale)
+                map:SetPoint("CENTER",tank,"CENTER",0,3)
+                title:SetText(instance.name or floor[2]);break
+            end
+        end
+    end
+    U.Text(tank,"Atlas artwork · example floor","supporting",12,356,width-24)
+    local function PaintTank()
+        map:SetAlpha(A.Store.Get("routeMapOpacity")/100)
+        tank:SetAlpha(A.Store.Get("routeMapFade") and .88 or 1)
+    end
+    U.OnRefresh(parent,PaintTank);PaintTank()
+    local listings=U.Panel(parent,0,0,width,300,"worked_iron")
+    U.Text(listings,"Example group listing","sectionTitle",14,12,width-28)
+    local banner=listings:CreateTexture(nil,"ARTWORK")
+    U.Place(banner,listings,14,48,width-28,94)
+    banner:SetTexture(R.PATH..[[media\groupfinder\deadmines.tga]])
+    banner:SetTexCoord(0,1,.22,.78)
+    U.Text(listings,"The Deadmines","heading",22,104,width-44)
+    U.Text(listings,"Looking for a healer","body",14,154,width-28)
+    for i,role in ipairs({"tank","healer","damage","damage","damage"}) do
+        local icon=listings:CreateTexture(nil,"ARTWORK")
+        U.Place(icon,listings,14+(i-1)*39,185,30,30)
+        icon:SetTexture(R.PATH..[[media\groupfinder\role-]]..role..".tga")
+        icon:SetAlpha(i==2 and .5 or 1)
+    end
+    local badges=U.Text(listings,"","supporting",14,237,width-28)
+    local function PaintListing()
+        local active={}
+        if A.Store.Get("badgeRecommend") then active[#active+1]="Suggested dungeon" end
+        if A.Store.Get("badgeWishlist") then active[#active+1]="Wishlist drops" end
+        if A.Store.Get("badgeRating") then active[#active+1]="Met before" end
+        badges:SetText(table.concat(active,"  ·  "))
+    end
+    U.OnRefresh(parent,PaintListing);PaintListing()
+    local preview=U.Button(parent,"Open Group Finder preview",0,312,width,function()
+        if not S.reviewPrivacy and R.GroupFinder and R.GroupFinder.Window then R.GroupFinder.Window.ShowPreview() end
+    end,"primary",36)
+    function w:OnPreviewTabChanged(key)
+        local isTank=key=="tank"
+        local isTracker=key=="overview"
+        local isGroup=key=="group" or key=="recruitment"
+        tracker:SetShown(isTracker);edit:SetShown(isTracker);appearance:SetShown(isTracker)
+        tank:SetShown(isTank)
+        listings:SetShown(isGroup);preview:SetShown(key=="group")
+    end
+    w:OnPreviewTabChanged("overview")
+end
+
 S.Register("adventure", function(w)
-    local width, half = w.width, (w.width - 12) / 2
-    U.Field(w, "adventureCenter", 0, 4, width - 225)
-    U.Button(w, "Open Adventure Center", width - 218, 4, 218, function()
-        R.SettingsKit.CloseOptions()
-        if A and A.Open then A.Open("overview") end
-    end, "primary")
-    local hero = U.Panel(w, 0, 56, width, 235, "worked_iron")
-    U.Section(hero, "Dungeon Tracker", 20, 16, half-40)
-    U.Text(hero, "Track encounters, elapsed time, run rewards and dungeon objectives.", "body", 20, 52, half-40)
-    U.Button(hero, "Edit layout", 20, 124, half-40, function() U.Go("adventureTracker") end, "primary", 36)
-    U.Button(hero, "Tracker appearance", 20, 172, half-40, function() U.Go("adventureTrackerLook") end, "secondary", 36)
-    local viewport = U.Panel(hero, half, 16, half-12, 204)
-    local sample = Sample(w, viewport, half-12, 204)
-    local function Paint() sample(A.TrackerLayout.Get("floating"), "During run", "floating") end
-    U.OnRefresh(w, Paint); Paint()
-    local summary = U.Panel(w, 0, 305, half, 190)
-    U.Section(summary, "After a run", 14, 12, half - 28)
-    Fields(summary, {"adventureSummaryShown", "adventureReviewReminder"}, 14, 52, half - 28)
-    local badges = U.Panel(w, half + 12, 305, half, 235)
-    U.Section(badges, "Group Finder", 14, 12, half - 28)
-    Fields(badges, {"adventureBadgeRecommend", "adventureBadgeWishlist", "adventureBadgeRating"}, 14, 52, half - 28)
-    local journal = U.Panel(w, 0, 508, half, 126)
-    U.Section(journal, "Private player journal", 14, 12, half - 28)
-    U.Field(journal, "adventureRatingTooltips", 14, 56, half - 28)
-    U.Button(w, "Recruitment, sounds & additional settings", half + 12, 554, half,
-        function() U.Legacy("adventure") end)
-    w:SetHeight(650)
+    U.ConfigurationWorkspace(w,{
+        previewTitle="Gameplay preview",preview=CenterPreview,previewHeight=520,
+        tabs={
+            Tab("overview","Overview",Group("Adventure Center","Adventure Center"),Group("After a run","After a run"),Group("Private player journal","Player Journal")),
+            Tab("group","Group Finder",Group("Listing suggestions","Group Finder")),
+            Tab("recruitment","Recruitment",Group("Matching recruits","Recruitment alerts"),Group("Notifications and samples","Sounds","Preview listings")),
+            Tab("tank","Tank Assist",Group("Guidance","Tank Assist"),Group("Map appearance","Dungeon map appearance")),
+        },
+    })
 end)
 
 local function LayoutKey(target)
@@ -365,11 +425,11 @@ S.Register("adventureTracker", function(w)
         U.Place(b, parent, x, y + 20, available, 30)
         sync[#sync + 1] = function() b:SetValue(getter()) end
     end
-    Drop(w, "Tracker surface", 0, 0, left, {{label="In-game tracker",value="floating"}, {label="Data Broker",value="broker"}}, function() return target end,
+    Drop(w, "Tracker surface", 0, 40, left, {{label="In-game tracker",value="floating"}, {label="Data Broker",value="broker"}}, function() return target end,
         function(v) cancelDrag(); target = v; pan=nil; refresh() end)
-    Drop(w, "Sample run", mx, 0, middle, L.SAMPLE_STAGES, function() return stage end, function(v) stage = v; refresh() end)
-    U.Button(w, "Tracker appearance", rx, 20, right, function() U.Go("adventureTrackerLook") end)
-    local collection = U.Panel(w, 0, 65, left, 525)
+    Drop(w, "Sample run", mx, 40, middle, L.SAMPLE_STAGES, function() return stage end, function(v) stage = v; refresh() end)
+    U.Button(w, "Tracker appearance", rx, 60, right, function() U.Go("adventureTrackerLook") end)
+    local collection = U.Panel(w, 0, 105, left, 525)
     U.Section(collection, "Elements", 12, 11, left - 24)
     local scroll, body = C.Scroll(w.ctx, collection)
     U.Place(scroll, collection, 6, 44, left - 26, 443)
@@ -397,7 +457,7 @@ S.Register("adventureTracker", function(w)
     end
     body:SetHeight(y)
     local count = U.Text(collection, "", "supporting", 12, 495, left - 24)
-    local center = U.Panel(w, mx, 65, middle, 525)
+    local center = U.Panel(w, mx, 105, middle, 525)
     U.Section(center, "Live tracker preview", 12, 11, middle - 24)
     local zoomLabel = U.Text(center, "", "supporting", 12, 44, middle-210)
     local function SetZoom(value) zoom = value; pan=nil; refresh() end
@@ -513,11 +573,11 @@ S.Register("adventureTracker", function(w)
         panButtons[i]=U.Button(center,command[1],middle-150+(i-1)*34,490,30,function() Pan(command[2],command[3]) end,"secondary",25)
     end
     U.Text(center,"Pan when zoomed", "supporting",12,495,middle-175)
-    local presets=U.Panel(w,0,602,width,274)
-    U.Section(presets,"Layout presets",12,12,width-366)
-    local undo=U.Button(presets,"Undo",width-158,8,70,function() cancelDrag();history.Undo(target);refresh() end,"secondary",30)
-    local redo=U.Button(presets,"Redo",width-82,8,70,function() cancelDrag();history.Redo(target);refresh() end,"secondary",30)
-    U.Button(presets, "Copy other surface", width-334, 8, 166, function()
+    local presets=U.Panel(w,0,105,width,274)
+    U.Section(presets,"Layout presets",12,12,width-200)
+    local undo=U.Button(w,"Undo",width-158,0,70,function() cancelDrag();history.Undo(target);refresh() end,"secondary",30)
+    local redo=U.Button(w,"Redo",width-82,0,70,function() cancelDrag();history.Redo(target);refresh() end,"secondary",30)
+    U.Button(presets, "Copy other surface", width-178, 8, 166, function()
         local copy = L.Normalize(L.Get(target == "floating" and "broker" or "floating"))
         copy.preset = "Custom"; history.Commit(target,copy); refresh()
     end)
@@ -535,7 +595,7 @@ S.Register("adventureTracker", function(w)
         local label=U.Text(card,name,"controlLabel",8,79,tileW-16)
         label:SetJustifyH("CENTER"); presetLabels[name]=label
     end
-    local inspector = U.Panel(w, rx, 65, right, 525)
+    local inspector = U.Panel(w, rx, 105, right, 525)
     U.Section(inspector, "Selected element", 12, 11, right - 24)
     local title = U.Text(inspector, "", "sectionTitle", 12, 42, right - 24)
     local state = U.Text(inspector, "", "supporting", 12, 70, right - 24)
@@ -581,7 +641,7 @@ S.Register("adventureTracker", function(w)
         end)
     end)
     local absent = U.Text(inspector, "Add this element to configure it in the tracker.", "body", 12, 115, inner)
-    local options = U.Panel(w, 0, 888, width, 258)
+    local options = U.Panel(w, 0, 105, width, 258)
     U.Section(options, "Layout & visibility", 12, 12, width - 24)
     local col = (width - 56)/3
     local function Key(suffix) return (target == "floating" and "tracker" or "trackerBroker") .. suffix end
@@ -600,7 +660,21 @@ S.Register("adventureTracker", function(w)
         local group = i <= 3 and floating or broker
         group[#group+1] = b
     end
-    w:SetHeight(1156)
+    local editorView,strip="canvas",nil
+    local function SetView(key)
+        if key~="canvas" and key~="presets" and key~="visibility" then return false end
+        if editorView~=key then cancelDrag() end
+        editorView=key
+        collection:SetShown(key=="canvas");center:SetShown(key=="canvas");inspector:SetShown(key=="canvas")
+        presets:SetShown(key=="presets");options:SetShown(key=="visibility")
+        if strip then strip:SetValue(key) end
+        if S.ReflowText then S.ReflowText() end
+        return true
+    end
+    strip=C.Tabs(w.ctx,w,math.min(500,width-180),{{value="canvas",label="Layout"},{value="presets",label="Presets"},{value="visibility",label="Visibility & spacing"}},"canvas",SetView)
+    U.Place(strip,w,0,0)
+    SetView("canvas")
+    w:SetHeight(640)
     refresh = function()
         layout = L.Get(target)
         local stack=history.Sync(target)
@@ -656,14 +730,16 @@ S.Register("adventureTracker", function(w)
     end
     U.OnRefresh(w,refresh)
     refresh()
-    w.review.selectPortraits = function() return Select("portraits") end
-    w.review.selectBossProgress = function() return Select("bosses") end
-    w.review.sampleComplete = function() stage="Final boss defeated"; refresh(); return true end
-    w.review.selectElement = Select
-    w.review.zoomDetail = function() SetZoom(1.75); return true end
-    w.review.zoomFit = function() SetZoom(1); return true end
-    w.review.zoomActual = function() SetZoom(0); return true end
+    w.review.trackerView=SetView
+    w.review.selectPortraits = function() SetView("canvas");return Select("portraits") end
+    w.review.selectBossProgress = function() SetView("canvas");return Select("bosses") end
+    w.review.sampleComplete = function() SetView("canvas");stage="Final boss defeated"; refresh(); return true end
+    w.review.selectElement = function(id) SetView("canvas");return Select(id) end
+    w.review.zoomDetail = function() SetView("canvas");SetZoom(1.75); return true end
+    w.review.zoomFit = function() SetView("canvas");SetZoom(1); return true end
+    w.review.zoomActual = function() SetView("canvas");SetZoom(0); return true end
     w.review.dragComponent = function(id,other,after)
+        SetView("canvas")
         id=id or "bosses";other=other or "portraits"
         if not L.BY_ID[id] or not hits[other] then return false end
         cancelDrag();Select(id)
@@ -675,6 +751,7 @@ S.Register("adventureTracker", function(w)
         return true
     end
     w.review.dragToRow = function(id,row)
+        SetView("canvas")
         id=id or "bosses";row=tonumber(row) or 2
         if not L.BY_ID[id] or not destinations[row] or row<1 or row>4 then return false end
         cancelDrag();Select(id)
@@ -695,76 +772,26 @@ S.Register("adventureTracker", function(w)
 end)
 
 S.Register("adventureTrackerLook", function(w)
-    local width, left = w.width, math.floor(w.width*.58)
-    local right = width - left - 12
-    local top=0
-    local preview = U.Panel(w,0,top,left,401)
-    U.Section(preview,"Floating tracker",14,12,left-28)
-    local viewport=U.Panel(preview,12,46,left-24,287,"worked_iron")
-    viewport:SetClipsChildren(true)
-    local stage="During run"
-    local selected="name"
-    local showTab
-    local function Pick(id)
-        selected=id
-        showTab(2)
-        w:Refresh()
+    local function Preview(parent,width,height)
+        local stage,selected="During run","name"
+        local viewport=U.Panel(parent,0,0,width,300,"worked_iron")
+        local sample=Sample(w,viewport,width,300,function(id)
+            selected=id; w:SelectCombatTab("text");w:Refresh()
+        end)
+        local changes=C.Dropdown(w.ctx,parent,width,A.TrackerLayout.SAMPLE_STAGES,stage,function(value) stage=value;w:Refresh() end)
+        U.Place(changes,parent,0,312,width,32)
+        U.Button(parent,"Edit tracker layout",0,356,width,function() U.Go("adventureTracker") end,"primary",35)
+        local function Paint() sample(A.TrackerLayout.Get("floating"),stage,"floating",selected) end
+        U.OnRefresh(parent,Paint);Paint()
     end
-    local sample=Sample(w,viewport,left-24,287,Pick)
-    local changes=C.Dropdown(w.ctx,preview,left-230,A.TrackerLayout.SAMPLE_STAGES,stage,function(value) stage=value; w:Refresh() end)
-    U.Place(changes,preview,12,348)
-    U.Button(preview,"Edit layout",left-204,348,192,function() U.Go("adventureTracker") end,"secondary")
-    local panel=U.Panel(w,left+12,0,right,401)
-    U.Section(panel,"Appearance inspector",14,12,right-28)
-    local groups={
-        {"Frame",{"adventureTrackerCustomLook","adventureTrackerLookBgTexture","adventureTrackerLookBgColor","adventureTrackerLookBgOpacity",
-            "adventureTrackerLookBorderTexture","adventureTrackerLookBorderSize","adventureTrackerLookBorderColor","adventureTrackerLookBorderOpacity","adventureTrackerPadding"}},
-        {"Text",{"adventureTrackerFont","adventureTrackerTextScale","adventureTrackerTextColorOn","adventureTrackerTextColor"}},
-        {"Position",{"adventureTrackerPositionX","adventureTrackerPositionY","adventureTrackerStrata","adventureTrackerLook:center-horizontally","adventureTrackerLook:default-position"}},
-    }
-    local used={}
-    for _,g in ipairs(groups) do for _,id in ipairs(g[2]) do used[id]=true end end
-    local extra={}
-    for _,row in ipairs(R.SettingsKit.pages[w.page].rows) do
-        if not used[row.id] and row.kind=="button" then extra[#extra+1]=row.id end
-    end
-    if #extra>0 then groups[#groups+1]={"Reset",extra} end
-    local tabs,byRow={},{}
-    local active=1
-    local function Layout()
-        local y=0
-        for i,tab in ipairs(tabs) do
-            tab.button:SetSelected(i==active)
-            tab.frame:SetShown(i==active)
-            if i==active then
-                for _,item in ipairs(tab.items) do
-                    local visible=item.row:Shown()
-                    item.field:SetShown(visible)
-                    if visible then U.Place(item.field,tab.frame,0,y); y=y+item.height+6 end
-                end
-            end
-        end
-        panel:SetHeight(math.max(401,108+y+12))
-        w:SetHeight(panel:GetHeight()+8)
-    end
-    showTab=function(index) active=index; Layout() end
-    for i,group in ipairs(groups) do
-        local tab=CreateFrame("Frame",nil,panel)
-        U.Place(tab,panel,14,108,right-28,10)
-        local button=U.Button(panel,group[1],14+(i-1)%2*(right-18)/2,45+math.floor((i-1)/2)*32,(right-38)/2,function() showTab(i) end,"secondary",28)
-        local items={}
-        for _,id in ipairs(group[2]) do
-            local row=R.SettingsKit.rowsById[id]
-            if row then
-                local field,height=U.Field(tab,id,0,0,right-28)
-                if field then items[#items+1]={row=row,field=field,height=height}; byRow[id]=i end
-            end
-        end
-        tabs[i]={frame=tab,button=button,items=items}
-    end
-    w.selectRow=function(id) if byRow[id] then showTab(byRow[id]) end end
-    w.review.selectText=function() showTab(2);return true end
-    w.review.selectFrame=function() showTab(1);return true end
-    local function Paint() sample(A.TrackerLayout.Get("floating"),stage,"floating",selected); Layout() end
-    U.OnRefresh(w,Paint); Paint()
+    U.ConfigurationWorkspace(w,{
+        previewTitle="Floating tracker · sample run",preview=Preview,previewHeight=460,
+        tabs={
+            Tab("frame","Frame",Group("Tracker surface","Frame")),
+            Tab("text","Text",Group("Typography","Text")),
+            Tab("position","Position",Group("Screen placement","Position","Layer")),
+        },
+    })
+    w.review.selectText=function() return w:SelectCombatTab("text") end
+    w.review.selectFrame=function() return w:SelectCombatTab("frame") end
 end)

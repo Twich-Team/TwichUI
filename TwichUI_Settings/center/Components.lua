@@ -68,6 +68,40 @@ function U.OnRefresh(parent, fn)
     local w = assert(Owner(parent), "Settings Center workspace required")
     w.refreshers[#w.refreshers+1] = fn
 end
+-- One reusable styled confirmation per Settings window. The caller still owns
+-- the feature-specific validation and transaction, including alternate actions.
+local confirmation
+function U.Confirm(workspace, text, action, options)
+    if S.reviewPrivacy or not workspace:IsVisible() then return end
+    options=options or {}
+    local owner=S.Frame()
+    if not confirmation then
+        local request
+        local modal=C.Modal(workspace.ctx,owner,490,186,{})
+        local title=U.Text(modal,"Confirm change","heading",18,16,454)
+        local body=U.Text(modal,"","body",18,49,454)
+        local function Finish(kind)
+            local pending=request;request=nil;modal:Close()
+            if not pending or not pending.workspace:IsVisible() or S.reviewPrivacy or pending.generation~=R.Profiles.Generation() then return end
+            if kind=="accept" then pending.action()
+            elseif kind=="alt" and pending.options.onAlt then pending.options.onAlt()
+            elseif kind=="cancel" and pending.options.onCancel then pending.options.onCancel() end
+        end
+        local cancel=U.Button(modal,"Cancel",18,132,138,function() Finish("cancel") end)
+        local alt=U.Button(modal,"Save and leave",176,132,138,function() Finish("alt") end)
+        local accept=U.Button(modal,"Confirm",334,132,138,function() Finish("accept") end,"destructive")
+        modal:HookScript("OnHide",function() request=nil end)
+        confirmation=function(w,message,callback,opts)
+            request={workspace=w,action=callback,options=opts,generation=R.Profiles.Generation()}
+            title:SetText(opts.title or "Confirm change")
+            body:SetText(message)
+            cancel:SetLabel(opts.cancel or "Cancel");accept:SetLabel(opts.accept or "Confirm")
+            alt:SetShown(opts.alt~=nil);alt:SetLabel(opts.alt or "")
+            modal:Open()
+        end
+    end
+    confirmation(workspace,text,action,options)
+end
 function U.Go(page, row) return S.Open(page, row) end
 function U.Legacy(page, row) return R:OpenLegacySettings(page, row) end
 

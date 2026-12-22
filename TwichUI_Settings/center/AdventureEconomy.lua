@@ -9,25 +9,25 @@ local function Section(...)
 end
 
 local function Group(title, ...)
-    return {title=title, rows=Section(...)}
+    return {title=title, rows={Section(...)}}
 end
 
 local function Register(key, spec)
     S.Register(key, function(w) U.Workspace(w, spec) end)
 end
 
-local function FishingSample(parent, width, height)
+local function FishingSample(parent, width, height, w)
     local row = K.rowsById.fishingMode
     if not row or not row.choicePreview then return end
-    local tileWidth = math.floor((width - 16) / 3)
+    local tileHeight=math.floor((height-16)/3)
     for i, mode in ipairs({{"immersive","Immersive"},{"compact","Compact"},{"classic","Classic"}}) do
         local value = mode[1]
-        local card = U.Card(parent, (i-1)*(tileWidth+8), 0, tileWidth, height, function()
-            if row:Enabled() and row:Shown() then row:GetSetting():SetValue(value) end
+        local card = U.Card(parent, 0, (i-1)*(tileHeight+8), width, tileHeight, function()
+            if not S.reviewPrivacy and row:Enabled() and row:Shown() then row:GetSetting():SetValue(value); w:Refresh() end
         end, function() return row:GetSetting():GetValue() == value end)
-        U.Text(card,mode[2],"controlLabel",10,8,tileWidth-32)
+        U.Text(card,mode[2],"controlLabel",12,8,width-30)
         local resize = row.choicePreview(card,value)
-        if resize then resize(tileWidth,height) end
+        if resize then resize(width,tileHeight) end
     end
 end
 
@@ -49,11 +49,18 @@ local function MapSample(parent,width,height,kind)
     local markers = {}
     for i, spot in ipairs(locations) do
         local marker = panel:CreateTexture(nil,"OVERLAY")
-        marker:SetColorTexture(spot[4],spot[5],spot[6],1)
+        if kind=="pin" and R.PinsLook and R.PinsLook.PIN_TEXTURE then
+            marker:SetTexture(R.PinsLook.PIN_TEXTURE)
+            marker:SetVertexColor(spot[4],spot[5],spot[6]);marker:SetSize(24,24)
+        elseif kind=="ping" then
+            marker:SetTexture(R.PATH..[[media\textures\map-pin.tga]])
+            marker:SetVertexColor(spot[4],spot[5],spot[6]);marker:SetSize(30,30)
+        else
+            marker:SetColorTexture(spot[4],spot[5],spot[6],1);marker:SetSize(12,12)
+        end
         marker:SetPoint("CENTER",panel,"TOPLEFT",width*spot[2],-height*spot[3])
-        marker:SetSize(10,10)
-        if kind ~= "npc" then marker:SetRotation(math.pi/4) end
-        local label = U.Text(panel,spot[1],"controlLabel",width*spot[2]+9,height*spot[3]-10,math.max(80,width*(1-spot[2])-18))
+        local label = U.Text(panel,spot[1],"controlLabel",math.max(4,math.min(width-138,width*spot[2]-65)),height*spot[3]+15,134)
+        label:SetJustifyH("CENTER")
         markers[i] = {marker=marker,label=label}
     end
     local function Paint()
@@ -67,9 +74,43 @@ local function MapSample(parent,width,height,kind)
         end
     end
     U.OnRefresh(parent,Paint); Paint()
+    return panel
 end
 
-local function PinSample(parent,width,height) MapSample(parent,width,height,"pin") end
+local function PinSample(parent,width,height,w)
+    local map=MapSample(parent,width,math.min(280,height),"pin")
+    if w.page=="pins" then
+        U.Button(parent,"Map pings",0,294,width,function() U.Go("pings") end,"secondary",34)
+        U.Button(parent,"Pin appearance",0,336,width,function() U.Go("pinsLook") end,"secondary",34)
+    elseif w.page=="pinsLook" then
+        local PL=R.PinsLook
+        local panel=CreateFrame("Frame",nil,parent,"BackdropTemplate")
+        U.Place(panel,parent,8,10,width-16,250)
+        local texts={}
+        for i,role in ipairs({"title","name","meta","name","meta","name","meta"}) do
+            texts[i]=PL.Text(panel,"GameFontNormal",role)
+        end
+        local selected="map"
+        local function Paint()
+            if selected=="map" then return end
+            local look=selected=="manager" and PL.Look or selected=="new" and PL.EditorLook or PL.MenuLook
+            local inset=math.max(12,PL.Surface(look,panel)+5)
+            local data=selected=="new" and {"New pin","Meeting point","Name","Elwynn Forest","Location","Personal pin","Color"}
+                or selected=="broker" and {"Map Pins","Crossroads","Elwynn Forest","Training","Stormwind City","Meeting point","Group pin"}
+                or {"Your pins","Crossroads","Elwynn Forest","Training","Stormwind City","Meeting point","Group pin"}
+            local rowHeight=math.max(30,PL.RowHeight())
+            local y=inset
+            for i,text in ipairs(texts) do
+                text:SetText(data[i]);U.Place(text,panel,inset,y,width-16-2*inset)
+                y=y+(i==1 and rowHeight+8 or i%2==0 and rowHeight*.54 or rowHeight*.8)
+            end
+        end
+        function w:OnPreviewTabChanged(key)
+            selected=key;map:SetShown(key=="map");panel:SetShown(key~="map");Paint()
+        end
+        U.OnRefresh(parent,Paint);w:OnPreviewTabChanged("map")
+    end
+end
 local function NpcSample(parent,width,height) MapSample(parent,width,height,"npc") end
 local function PingSample(parent,width,height) MapSample(parent,width,height,"ping") end
 local function GuildSample(parent,width,height) MapSample(parent,width,height,"guild") end
@@ -105,70 +146,132 @@ local function ChronicleSample(parent,width,height)
 end
 
 local function NavigationSample(parent,width,height,w)
-    local NF=R.NavFrame
-    if not NF then return end
+    local NF,NP=R.NavFrame,R.NavPrefs
+    if not (NF and NP) then return end
     local preview=NF.New(true,"TwichUISettingsCenterNavigationSample"..w.page)
     local f=preview.f
-    f:SetParent(parent)
-    f:SetClampedToScreen(false)
-    f:SetPoint("CENTER",parent,"CENTER")
+    f:SetParent(parent);f:SetClampedToScreen(false)
+    f:ClearAllPoints();f:SetPoint("CENTER",parent,"CENTER",0,52)
+    local arrow=parent:CreateTexture(nil,"ARTWORK")
+    arrow:SetTexture(R.PATH..[[media\textures\nav-arrow-bronze]])
+    local distance=U.Text(parent,"40 yd","body",(width-80)/2,250,80)
+    distance:SetJustifyH("CENTER")
+    local trail=U.Panel(parent,0,0,width,220,"worked_iron")
+    local painter=R.NavPaint.New(trail)
+    U.Text(trail,"Sample route shape","sectionTitle",12,12,width-24)
+    local mode="overview"
     local function Paint()
-        preview:Style()
-        preview:Update(NF.SAMPLE)
-        f:SetScale(math.min(f:GetScale(),(width-12)/f:GetWidth(),(height-12)/f:GetHeight()))
-        preview:Show()
+        local showTrail=mode=="trail"
+        trail:SetShown(showTrail);f:SetShown(not showTrail);arrow:SetShown(not showTrail);distance:SetShown(not showTrail)
+        if showTrail then
+            local xs,ys={},{}
+            for i,p in ipairs({{.09,.72},{.24,.38},{.45,.6},{.67,.29},{.83,.68},{.92,.47}}) do xs[i],ys[i]=width*p[1],-220*p[2] end
+            local r,g,b=NP.Rgb(NP.Get("trailColor"));local a=NP.Get("trailOpacity")/100;local thickness=NP.Get("trailWidth")
+            painter:Begin()
+            if NP.Get("trailStyle")=="dots" then
+                local dx,dy={},{}
+                local n=R.NavPaint.Ants(xs,ys,#xs,12,0,200,dx,dy)
+                for i=1,n do painter:Dot(dx[i],dy[i],thickness+3,r,g,b,a) end
+            else
+                for i=1,#xs-1 do painter:Line(xs[i],ys[i],xs[i+1],ys[i+1],r,g,b,a,thickness) end
+            end
+            painter:End()
+        else
+            preview:Style();preview:Update(NF.SAMPLE)
+            f:SetScale(math.min(f:GetScale(),(width-12)/f:GetWidth(),(height-90)/f:GetHeight()))
+            local size=math.min(76,40*NP.Get("arrowScale")/100)
+            arrow:SetSize(size,size);arrow:SetPoint("CENTER",parent,"CENTER",0,-67)
+            arrow:SetRotation(math.rad(35));arrow:SetVertexColor(NP.Rgb(NP.Get("arrowColor")))
+            preview:Show()
+        end
     end
+    function w:OnPreviewTabChanged(key) mode=key;Paint() end
     U.OnRefresh(parent,Paint);Paint()
+    if w.page=="navigation" and K.pages.navigationLook then
+        U.Button(parent,"Navigation appearance",0,height+10,width,function() U.Go("navigationLook") end,"secondary",34)
+    end
 end
 
-Register("fishing",{
-    intro="Choose how a fishing session looks and what your Fishing key prepares.",
-    previewTitle="Compare fishing modes",preview=FishingSample,
-    groups={
-        {title="Start fishing",rows={"fishingEnabled","fishing:try-fishing-mode","fishing:key-bindings","fishing:fishing-journal"}},
-        Group("Session and shortcuts","Fishing keys","Fishing session","Fishing Mode"),
-        Group("Equipment and catches","Fishing assistance","Lures and containers"),
-        Group("On-screen information","Fishing HUD","HUD sizing and placement"),
-        Group("Camera and interface","Camera","Presentation effects","Interface fading","Interface integrations"),
-        Group("Catch valuation","Estimated values"),
+-- Adventure features keep their original route identity and dedicate the left
+-- inspector to a single task while the adjacent gameplay sample stays visible.
+local function Tab(key,label,...)
+    return {key=key,label=label,groups={...}}
+end
+local function Rows(title,...)
+    return {title=title,rows={...}}
+end
+local function AdventurePage(key,spec)
+    S.Register(key,function(w)
+        U.ConfigurationWorkspace(w,spec)
+    end)
+end
+
+AdventurePage("fishing",{
+    previewTitle="Fishing Mode · choose your view",preview=FishingSample,previewHeight=570,
+    tabs={
+        Tab("overview","Overview",Group("Start fishing","Fishing","Fishing Mode"),Group("Your session","Fishing session","Fishing keys")),
+        Tab("assistance","Assistance",Group("Equipment and catches","Fishing assistance","Lures and containers"),Group("Catch estimates","Estimated values")),
+        Tab("presentation","Presentation",Group("Camera and transitions","Camera","Presentation effects"),Group("Interface fading","Interface fading","Interface integrations")),
+        Tab("hud","HUD",Group("On-screen information","Fishing HUD","HUD sizing and placement")),
     },
 })
-Register("chronicle",{
-    previewTitle="Sample Chronicle entry",preview=ChronicleSample,
-    quick={"chronicle","chronicle:journey-chronicle","welcomeBack","chronicle:chronicle-appearance"},
-    groups={Group("Moments to remember","Automatic entries")},
+AdventurePage("chronicle",{
+    previewTitle="Your private journal · sample entry",preview=ChronicleSample,previewHeight=420,
+    tabs={
+        Tab("overview","Overview",Rows("Your Chronicle","chronicle","chronicle:journey-chronicle","welcomeBack","chronicleClock")),
+        Tab("recording","Recording",Group("Moments to remember","Automatic entries")),
+        Tab("appearance","Appearance",Group("Customize the journal","Appearance")),
+    },
 })
-Register("chronicleLook",{
-    previewTitle="Sample Chronicle entry",preview=ChronicleSample,
-    quick={"chronicleLook:chronicle-window","chronicleFont","chronicleTitleColor","chronicleWindowOpacity"},
-    groups={Group("Journal surface","Background","Border"),Group("Text and spacing","Typography"),Group("Entry details","Controls and accents")},
+AdventurePage("chronicleLook",{
+    previewTitle="Sample Chronicle entry",preview=ChronicleSample,previewHeight=420,
+    tabs={
+        Tab("surface","Surface",Group("Journal surface","The Chronicle window","Background","Border")),
+        Tab("type","Typography",Group("Text and spacing","Typography")),
+        Tab("details","Accents",Group("Entry details","Controls and accents")),
+    },
 })
-Register("pins",{
-    previewTitle="Sample map pins",preview=PinSample,
-    quick={"partyPins","pins:your-pins","pinsWayAlso"},
-    groups={Group("Place and find pins","Placing and showing","Waypoint commands"),Group("Data bar and alerts","Data bar","Sound"),Group("Pin window","Appearance")},
+AdventurePage("pins",{
+    previewTitle="Sample personal and group pins",preview=PinSample,previewHeight=380,
+    tabs={
+        Tab("overview","Overview",Group("Your pins","Party pins","Waypoint commands"),Group("Place and find pins","Placing and showing")),
+        Tab("alerts","Alerts",Group("Data bar and alerts","Data bar","Sound")),
+        Tab("appearance","Appearance",Group("Pin window","Appearance")),
+    },
 })
-Register("pings",{
-    previewTitle="Sample group map marker",preview=PingSample,
-    quick={"mapPings","pinsPingGesture","pings:ping-the-map"},
-    groups={Group("Sending and receiving","Map pings"),Group("Incoming alert","Marker and sound"),Group("Recent activity","Recent pings","Try and reset")},
+AdventurePage("pings",{
+    previewTitle="Sample group map marker",preview=PingSample,previewHeight=300,
+    tabs={
+        Tab("sending","Sending",Group("Sending and receiving","Map pings")),
+        Tab("alerts","Alerts",Group("Incoming alert","Marker and sound")),
+        Tab("activity","Activity",Group("Recent activity","Recent pings","Try and reset")),
+    },
 })
-Register("pinsLook",{
-    previewTitle="Sample map labels",preview=PinSample,
-    quick={"pinsMapFont","pinsMapSize","pinsMapColor"},
-    groups={Group("Map names","Map text"),Group("Pin manager","Window appearance"),Group("Create and rename pins","New pin window appearance"),Group("Data bar menu","Data bar menu appearance")},
+AdventurePage("pinsLook",{
+    previewTitle="Pin appearance preview",preview=PinSample,previewHeight=300,
+    tabs={
+        Tab("map","Map names",Group("Map names","Map text")),
+        Tab("manager","Pin window",Group("Pin manager","Window appearance")),
+        Tab("new","New pin",Group("Create and rename pins","New pin window appearance")),
+        Tab("broker","Data bar",Group("Data bar menu","Data bar menu appearance")),
+    },
 })
-Register("navigation",{
-    intro="Guide your travel using map pins, a waypoint or a coordinate.",
-    previewTitle="Sample route instruction",preview=NavigationSample,
-    quick={"navigation","navigationAutoStart","navigation:walking-maps"},
-    groups={Group("On-screen guidance","What it shows"),Group("Travel options","Getting there"),Group("Flight behavior","Flights"),Group("Arrival and rerouting","Arriving and leaving the route")},
+AdventurePage("navigation",{
+    previewTitle="Sample route instruction",preview=NavigationSample,previewHeight=330,
+    tabs={
+        Tab("overview","Overview",Group("Start navigating","Navigation","How to start"),Group("On-screen guidance","What it shows")),
+        Tab("travel","Travel",Group("Travel options","Getting there"),Group("Flight behavior","Flights")),
+        Tab("arrival","Arrival",Group("Arrival and rerouting","Arriving and leaving the route")),
+    },
 })
-Register("navigationLook",{
-    intro="Use the in-game sample to see the arrow, frame and trail together.",
-    previewTitle="Sample navigation frame",preview=NavigationSample,
-    quick={"navigationLook:preview","navigationFrameScale","navigationArrowScale","navigationArrowColor"},
-    groups={Group("Frame placement","Frame and arrow"),Group("Instruction and destination","Text"),Group("Map trail","The trail"),Group("Guide surface","Frame theme","Frame background and border")},
+AdventurePage("navigationLook",{
+    previewTitle="Navigation appearance preview",preview=NavigationSample,previewHeight=330,
+    tabs={
+        Tab("placement","Placement",Group("Frame placement","Preview","Frame and arrow")),
+        Tab("type","Text",Group("Instruction and destination","Text")),
+        Tab("trail","Trail",Group("Map trail","The trail")),
+        Tab("surface","Surface",Group("Guide surface","Frame theme","Frame background and border")),
+    },
 })
 Register("npcs",{
     previewTitle="Sample vendor and trainer markers",preview=NpcSample,

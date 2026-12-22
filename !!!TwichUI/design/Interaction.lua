@@ -749,7 +749,7 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
     local f = C.Frame(ctx, "Frame", parent); f:SetWidth(width)
     local items, rows, source, target, valid = {}, {}, nil, nil, false
     local stride = 38
-    local ghost = C.Floating(ctx, Host(parent)); ghost:SetSize(math.min(width, 232), 36); ghost:EnableMouse(false); ghost:Hide()
+    local ghost = C.Floating(ctx, Host(parent)); ghost:SetSize(math.min(width, 232), 36); ghost:SetClampedToScreen(true); ghost:EnableMouse(false); ghost:Hide()
     local ghostIcon=ghost:CreateTexture(nil,"ARTWORK"); ghostIcon:SetSize(24,24); ghostIcon:SetPoint("LEFT",7,0)
     local ghostLabel = C.Text(ctx, ghost, "body", ""); ghostLabel:SetPoint("LEFT", 38, 0); ghostLabel:SetPoint("RIGHT", -26, 0); ghostLabel:SetWordWrap(false)
     local ghostInvalid=C.Text(ctx,ghost,"controlLabel","!","error"); ghostInvalid:SetPoint("RIGHT",-8,0); ghostInvalid:Hide()
@@ -761,11 +761,18 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
             local item = items[i]; row:SetShown(item ~= nil)
             if item then
                 local moving=source==i
-                row.text:SetText(moving and "Moving…" or (item.label or tostring(item.id))); row.text:SetAlpha(moving and .46 or 1)
-                row.icon:SetTexture(item.icon); row.icon:SetShown(item.icon ~= nil); row.icon:SetAlpha(moving and .22 or 1)
-                row.handle:SetEnabled(not item.disabled); row.up:SetEnabled(i > 1 and not item.disabled and not items[i - 1].disabled)
-                row.down:SetEnabled(i < #items and not item.disabled and not items[i + 1].disabled)
-                row.selection:SetShown(moving); row.invalid(target == i and not valid)
+                row.text:SetText(moving and "Moving…" or (item.label or tostring(item.id))); row.text:SetAlpha(moving and .46 or (item.enabled==false and .74 or 1))
+                row.icon:SetTexture(item.icon); row.icon:SetShown(item.icon ~= nil); row.icon:SetAlpha(moving and .22 or (item.enabled==false and .65 or 1))
+                if row.handle then
+                    row.handle:SetEnabled(not item.disabled); row.up:SetEnabled(i > 1 and not item.disabled and not items[i - 1].disabled)
+                    row.down:SetEnabled(i < #items and not item.disabled and not items[i + 1].disabled)
+                end
+                row.selection:SetShown(moving or item.selected==true); row.invalid(target == i and not valid)
+                if row.status then
+                    row.status:SetShown(item.enabled~=nil or item.verdict~=nil)
+                    local status=item.verdict=="met" and "success" or item.verdict=="unmet" and "failure" or item.verdict
+                    row.status:SetStatus(status or (item.enabled and "success" or "unknown"))
+                end
                 if row.editor then
                     row.editor:SetShown(not moving)
                     if not source and config.bindEditor then config.bindEditor(row.editor,item,i) end
@@ -783,21 +790,21 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
     end
     local function Order() local copy={}; for i,item in ipairs(items) do copy[i]=item end; return copy end
     local function Move(from, to)
-        if not items[from] or not items[to] or from == to or items[from].disabled or items[to].disabled then return false end
+        if config.hideReorder or not items[from] or not items[to] or from == to or items[from].disabled or items[to].disabled then return false end
         local item=table.remove(items, from); table.insert(items, to, item); Paint(); if changed then changed(Order()) end; return true
     end
     function f:BeginDrag(index)
-        if not items[index] or items[index].disabled then return false end
+        if config.hideReorder or not items[index] or items[index].disabled then return false end
         self:EndDrag(false); source, target, valid = index, index, true
         local item=items[index]
         ghostLabel:SetText(item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
-        ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", rows[index], "TOPRIGHT", 8, 6)
+        ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", rows[index], "BOTTOMLEFT", 34, -4)
         C.OpenFloating(ctx,ghost,rows[index],"drag"); Paint(); return true
     end
     function f:MoveDrag(index, allowed)
         if not source then return false end
         target = items[index] and index or nil; valid = target ~= nil and allowed ~= false and not items[target].disabled
-        if target and not pointerDrag then ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", rows[target], "TOPRIGHT", 8, 6) end
+        if target and not pointerDrag then ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", rows[target], "BOTTOMLEFT", 34, -4) end
         Paint(); return valid
     end
     function f:EndDrag(ok)
@@ -815,15 +822,16 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         local found
         for i,row in ipairs(rows) do
             local l,r,b,t=row:GetLeft(),row:GetRight(),row:GetBottom(),row:GetTop()
-            if items[i] and l and r and b and t and x>=l and x<=r and y>=b and y<=t then found=i; break end
+            if items[i] and l and r and b and t and x>=l and x<=r and y>=b and y<=t and C.InScrollViewport(row,false) then found=i; break end
         end
         if target ~= found then f:MoveDrag(found,found~=nil) end
     end
     local function Row(i)
-        local row=C.Frame(ctx,"Frame",f); row:SetPoint("TOPLEFT",0,-(i-1)*stride); row:SetPoint("TOPRIGHT",0,-(i-1)*stride); row:SetHeight(stride-4)
+        local row=C.Frame(ctx,config.onSelect and "Button" or "Frame",f); row:SetPoint("TOPLEFT",0,-(i-1)*stride); row:SetPoint("TOPRIGHT",0,-(i-1)*stride); row:SetHeight(stride-4)
         C.Slice(ctx,row,"Controls/button_neutral",stride-4):Tint(.86)
         row.selection=C.Slice(ctx,row,"Controls/nav_selected",stride-6); row.selection:Tint(.88); row.selection:SetShown(false)
         row.invalid=Edge(ctx,row,"error",.85); row.invalid(false)
+        if not config.hideReorder then
         row.handle=C.DragHandle(ctx,row,28); row.handle:SetPoint("LEFT",3,0); row.handle:RegisterForDrag("LeftButton")
         row.handle:SetScript("OnDragStart",function()
             if f:BeginDrag(i) then
@@ -833,10 +841,27 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
             end
         end)
         row.handle:SetScript("OnDragStop",function() if pointerDrag then Follow(); f:EndDrag(true) end end)
-        row.icon=row:CreateTexture(nil,"ARTWORK"); row.icon:SetSize(24,24); row.icon:SetPoint("LEFT",36,0)
-        row.text=C.Text(ctx,row,"body",""); row.text:SetPoint("LEFT",68,0); row.text:SetPoint("RIGHT",-(66+(config.editorWidth or 0)),0); row.text:SetWordWrap(false)
+        end
+        local left=config.hideReorder and 8 or 36
+        local right=config.hideReorder and 8 or 66
+        row.icon=row:CreateTexture(nil,"ARTWORK"); row.icon:SetSize(24,24); row.icon:SetPoint("LEFT",left,0)
+        row.text=C.Text(ctx,row,"body",""); row.text:SetPoint("LEFT",left+32,0); row.text:SetPoint("RIGHT",-(right+(config.editorWidth or 0)),0); row.text:SetWordWrap(false)
+        if config.onSelect then
+            row.text:SetWordWrap(true); row.text:SetMaxLines(2)
+            row.text:SetPoint("RIGHT",-(config.editorWidth or 0)-right-20,0)
+            row.status=C.StatusIcon(ctx,row,"unknown",16); row.status:SetPoint("RIGHT",-(config.editorWidth or 0)-right,0)
+            row:SetScript("OnClick",function() if items[i] then config.onSelect(items[i],i) end end)
+            C.Tooltip(ctx,row,{title=function() return items[i] and items[i].label end, text=function()
+                local item=items[i]
+                if item and item.verdict then
+                    local result=({success="Met",met="Met",failure="Unmet",unmet="Unmet",unknown="Unknown",pending="Pending"})[item.verdict] or "Unknown"
+                    return "Example evaluation · "..result
+                end
+                return item and item.enabled~=nil and (item.enabled and "Enabled · select to edit" or "Disabled · select to edit") or "Select to edit"
+            end})
+        end
         if config.createEditor then
-            row.editor=C.Frame(ctx,"Frame",row); row.editor:SetSize(config.editorWidth or 120,stride-4); row.editor:SetPoint("RIGHT",-66,0)
+            row.editor=C.Frame(ctx,"Frame",row); row.editor:SetSize(config.editorWidth or 120,stride-4); row.editor:SetPoint("RIGHT",-right,0)
             config.createEditor(row.editor,i)
         end
         local function MoveButton(delta, x, angle)
@@ -844,7 +869,9 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
             local chevron=C.Art(ctx,button,"Controls/dropdown_chevron","OVERLAY"); chevron:SetSize(11,8); chevron:SetPoint("CENTER"); chevron:SetRotation(angle)
             C.Tooltip(ctx,button,{title=delta<0 and "Move up" or "Move down",width=160}); return button
         end
-        row.up=MoveButton(-1,-31,math.pi); row.down=MoveButton(1,-4,0)
+        if not config.hideReorder then
+            row.up=MoveButton(-1,-31,math.pi); row.down=MoveButton(1,-4,0)
+        end
         return row
     end
     function f:SetEntries(list)

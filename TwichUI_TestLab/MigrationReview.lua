@@ -7,7 +7,7 @@ local selection, cleanup, count, workshopReview, workshopLists
 local catalogOriginal, catalogOriginalDestination, reviewObstructed
 local cleanOriginal
 local function IsCleanReview(group)
-    return group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings"
+    return group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings"
 end
 local function IsSettingsCatalog(group)
     return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience" or IsCleanReview(group)
@@ -1040,8 +1040,8 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
         end
         t:Fact("combat.available",table.concat(available,","));t:Fact("combat.unavailable",table.concat(unavailable,","))
     end
-    if selection=="economysettings" then
-        for _,key in ipairs({"healerWatch","buffBack","classBars","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares","magicInventory","junkMarking","lootRolls","lootRules","workshop","auction","restock","restockItems"}) do
+    if selection=="economysettings" or selection=="adventuresettings" then
+        for _,key in ipairs({"healerWatch","buffBack","classBars","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares","magicInventory","junkMarking","lootRolls","lootRules","workshop","auction","restock","restockItems","adventure","adventureTracker","adventureTrackerLook","chronicle","chronicleLook","navigation","navigationLook","pins","pings","pinsLook","fishing","npcs","npcsList","guildLocations","restedxp"}) do
             t:Fact("workspace.available."..key,R.SettingsKit.pages[key]~=nil)
         end
     end
@@ -1060,7 +1060,7 @@ function M.SettingsCleanPlan(focused)
         plan[#plan+1]={category="settings-"..category,id=id,page=page,open=function()
             local ui=R.SettingsCenter
             local reminderRevision,reminderCount,profileGeneration
-            if category=="combat" or category=="economy" then profileGeneration=R.Profiles.Generation() end
+            if category=="combat" or category=="economy" or category=="adventure" then profileGeneration=R.Profiles.Generation() end
             if category=="foresight" then reminderRevision=R.Reminders.Rev();reminderCount=R.Reminders.Count();profileGeneration=R.Profiles.Generation() end
             cleanup=function() ui.Close() end
             if not ui.Open(exact and "overview" or page) then return nil,nil,"new Settings Center route unavailable" end
@@ -1101,7 +1101,7 @@ function M.SettingsCleanPlan(focused)
                     if category=="foresight" then
                         t:Check(reminderRevision==R.Reminders.Rev() and reminderCount==R.Reminders.Count() and profileGeneration==R.Profiles.Generation(),"review did not change saved reminders or profile generation")
                     end
-                    if category=="combat" or category=="economy" then
+                    if category=="combat" or category=="economy" or category=="adventure" then
                         t:Check(profileGeneration==R.Profiles.Generation(),"workspace review preserved profile generation")
                         if d.combat then
                             for _,field in ipairs({"tab","focused","focusedVisible","mapped","tabs","unmapped"}) do t:Fact(key..".combat."..field,tostring(d.combat[field])) end
@@ -1154,12 +1154,13 @@ function M.SettingsCleanPlan(focused)
                 end}
         end}
     end
-    if focused=="economysettings" then
+    if focused=="economysettings" or focused=="adventuresettings" then
         local function Editor(category,id,page,state,arg)
             if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose(category,id,page,state,nil,nil,nil,arg) end
         end
         local function Combat(id,page,state,arg) Editor("combat",id,page,state,arg) end
         local function Economy(id,page,state,arg) Editor("economy",id,page,state,arg) end
+        if focused=="economysettings" then
         Pose("home","combat-directory","category:combat")
         Combat("healer-toolbar","healerWatch","critical")
         Combat("healer-scenario-menu","healerWatch","openScenario")
@@ -1173,6 +1174,7 @@ function M.SettingsCleanPlan(focused)
         Combat("echoes-effects","echoesOfFaith","combatTab","effects")
         Combat("mage-configuration","mage")
         Combat("mage-shares","refreshmentShares","showRaid")
+        end
         Pose("home","inventory-directory","category:economy")
         Economy("transfer-rules","magicInventory","rules")
         Economy("transfer-test","magicInventory","test")
@@ -1182,22 +1184,57 @@ function M.SettingsCleanPlan(focused)
         Economy("guild-arrangement","magicInventory","guild")
         Economy("junk-rules","junkMarking")
         Economy("junk-conditions","junkMarking","ruleLibrary")
+        Economy("junk-condition-edit","junkMarking","selectedCondition")
         Economy("junk-drag","junkMarking","drag")
         Economy("junk-protections","junkMarking","combatTab","protections")
         Economy("loot-card","lootRolls","sample","manual")
         Economy("loot-victory","lootRolls","combatTab","victory")
         Economy("loot-rules","lootRules")
         Economy("loot-conditions","lootRules","ruleLibrary")
+        Economy("loot-condition-edit","lootRules","selectedCondition")
         Economy("loot-priority-drag","lootRules","drag")
         Economy("restock-overview","restock")
-        Economy("restock-items","restockItems")
+        Economy("restock-items","restockItems","restockSample")
         Economy("restock-picker","restockItems","openPicker")
         Economy("workshop-overview","workshop")
         Economy("workshop-tooltip","workshop","combatTab","tooltip")
+        Economy("workshop-tooltip-shift","workshop","tooltipMode","shift")
         Economy("workshop-market","workshop","combatTab","market")
         Economy("auction-settings","auction")
-        Economy("auction-pricing","auction","combatTab","pricing")
+        Economy("restock-priority-drag","restockItems","drag")
         Economy("compact-restock","restockItems","compact")
+        if focused=="adventuresettings" then
+            local function Adventure(id,page,state,arg) Editor("adventure",id,page,state,arg) end
+            Pose("home","adventure-directory","category:adventure")
+            Adventure("adventure-overview","adventure","combatTab","overview")
+            Adventure("adventure-group","adventure","combatTab","group")
+            Adventure("tank-assist","adventure","combatTab","tank")
+            Adventure("tracker-editor","adventureTracker","selectPortraits")
+            Adventure("tracker-complete","adventureTracker","sampleComplete")
+            Adventure("tracker-drag","adventureTracker","dragComponent")
+            Adventure("tracker-detail","adventureTracker","zoomDetail")
+            Adventure("tracker-presets","adventureTracker","trackerView","presets")
+            Adventure("tracker-row-assign","adventureTracker","dragToRow")
+            Adventure("tracker-visibility","adventureTracker","trackerView","visibility")
+            Adventure("tracker-appearance","adventureTrackerLook","selectText")
+            Adventure("chronicle-overview","chronicle")
+            Adventure("chronicle-appearance","chronicleLook","combatTab","surface")
+            Adventure("navigation-overview","navigation")
+            Adventure("navigation-trail","navigationLook","combatTab","trail")
+            Adventure("pins-overview","pins")
+            Adventure("pings","pings","combatTab","sending")
+            Adventure("pins-appearance","pinsLook","combatTab","map")
+            Adventure("fishing-overview","fishing")
+            Adventure("fishing-hud","fishing","combatTab","hud")
+            Adventure("compact-adventure","fishing","compact")
+            Adventure("npc-settings","npcs")
+            Adventure("npc-list","npcsList")
+            Adventure("npc-knowledge","npcsKnowledge")
+            Adventure("guild-locations","guildLocations")
+            Adventure("restedxp","restedxp")
+            Pose("combat","search-mana-bar","healerWatch",nil,"Mana bar texture",nil,"healerWatchBarTexture")
+            Pose("economy","search-selling","auction",nil,"Show Sell from Bags",nil,"auctionPosting")
+        end
         return plan
     end
     if focused=="combatsettings" then
@@ -1356,7 +1393,7 @@ function M.Start(group)
         R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
     end
     if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and not IsSettingsReview(group) then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings].");return false
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings].");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false

@@ -24,6 +24,7 @@ function U.CombatWorkspace(w,spec)
     local previewWidth=spec.preview and math.min(width-430,spec.previewWidth or 402) or 0
     local left=width-(previewWidth>0 and previewWidth+18 or 0)
     local fieldWidth=left-24
+    local groupWidth=math.min(fieldWidth,spec.maxFieldWidth or (previewWidth>0 and fieldWidth or 840))
     local tabs,byRow,assigned,choices={},{},{},{}
     local active,strip,focused,focusClear
     local scroll,content=C.Scroll(ctx,w)
@@ -72,18 +73,18 @@ function U.CombatWorkspace(w,spec)
         if tab.custom and tab.buildFirst then U.Place(tab.custom,tab.body,0,y,fieldWidth);y=y+tab.custom:GetHeight()+12 end
         for _,group in ipairs(tab.groups) do
             local start=y
-            group.title:SetShown(true); U.Place(group.title,tab.body,0,y,fieldWidth)
+            group.title:SetShown(true); U.Place(group.title,tab.body,0,y,groupWidth)
             y=y+30
             if group.description then
-                group.description:Show();U.Place(group.description,tab.body,0,y,fieldWidth)
+                group.description:Show();U.Place(group.description,tab.body,0,y,groupWidth)
                 y=y+math.max(18,group.description:GetStringHeight())+6
             end
-            U.Place(group.rule,tab.body,0,y,fieldWidth,1);y=y+10
+            U.Place(group.rule,tab.body,0,y,groupWidth,1);y=y+10
             local show=false
             for _,cell in ipairs(group.fields) do
                 local visible=cell.row:Shown()
                 cell.frame:SetShown(visible)
-                if visible then U.Place(cell.frame,tab.body,0,y,fieldWidth);y=y+cell.height+7;show=true end
+                if visible then U.Place(cell.frame,tab.body,0,y,groupWidth);y=y+cell.height+7;show=true end
             end
             if show then y=y+14 else group.title:Hide();group.rule:Hide();if group.description then group.description:Hide() end;y=start end
         end
@@ -103,6 +104,7 @@ function U.CombatWorkspace(w,spec)
         end
         if strip then strip:SetValue(key) end
         Layout()
+        if changed and w.OnPreviewTabChanged then w:OnPreviewTabChanged(key) end
         if changed and w:IsVisible() and S.ReflowText then S.ReflowText() end
         return true
     end
@@ -122,10 +124,10 @@ function U.CombatWorkspace(w,spec)
         local label=(section.key=="general" or section.key=="display") and master and "Overview" or section.label
         tabs[section.key]=tab;choices[#choices+1]={value=section.key,label=label}
         for _,group in ipairs(section.groups or {}) do
-            local view={fields={},title=U.Section(tab.body,group.title,0,0,fieldWidth),rule=C.Divider(ctx,tab.body)}
-            if group.description then view.description=U.Text(tab.body,group.description,"caption",0,0,fieldWidth) end
+            local view={fields={},title=U.Section(tab.body,group.title,0,0,groupWidth),rule=C.Divider(ctx,tab.body)}
+            if group.description then view.description=U.Text(tab.body,group.description,"caption",0,0,groupWidth) end
             for _,entry in ipairs(Resolve(group.rows)) do
-                local field,h=U.Field(tab.body,entry.row.id,0,0,fieldWidth,entry.options)
+                local field,h=U.Field(tab.body,entry.row.id,0,0,groupWidth,entry.options)
                 if field then
                     view.fields[#view.fields+1]={frame=field,height=h,row=entry.row}
                     byRow[entry.row.id]=section.key

@@ -21,7 +21,7 @@ local function Options(rows)
     return out
 end
 local function Drop(p,w,x,y,width,choices,value,change)
-    return U.Place(C.Dropdown(w.ctx,p,width,choices,value,change,{searchable=true}),p,x,y,width,30)
+    return U.Place(C.Dropdown(w.ctx,p,width,choices,value,change,{searchable=true,emptyLabel="Choose…"}),p,x,y,width,30)
 end
 local function Input(p,w,x,y,width,value)
     return U.Place(C.Input(w.ctx,p,width,value or ""),p,x,y,width,30)
@@ -62,7 +62,7 @@ function E.Tree(parent,width,w,adapter)
     local y=0
     local groupPath,selected={},nil
     local current,revision,signature,entries,inspectorKey,identity
-    local list,refresh
+    local list,refresh,detail
     local alive=false
     local function Current() return adapter.view() end
     local function Node(view,path)
@@ -83,15 +83,20 @@ function E.Tree(parent,width,w,adapter)
         S.Refresh()
         return ok
     end
-    local header=U.Section(panel,"When these conditions match",12,10,body)
-    local groupName=U.Text(panel,"","body",12,39,body-98)
+    local header=U.Section(panel,"Conditions",12,10,body)
+    local groupName=U.Text(panel,"","body",12,39,body-104)
     local up=U.Button(panel,"Parent group",width-116,33,104,function()
         table.remove(groupPath); selected=nil; signature=nil; inspectorKey=nil; S.Refresh()
     end)
-    local match=Drop(panel,w,12,69,body-132,MATCH,"all",function(value) Apply(adapter.match,groupPath,value) end)
-    local all=U.Button(panel,"+ ALL",width-120,69,50,function() Apply(adapter.addGroup,groupPath,"all") end)
-    local any=U.Button(panel,"+ ANY",width-66,69,54,function() Apply(adapter.addGroup,groupPath,"any") end)
-    local empty=U.Text(panel,"No conditions here yet. Choose one from the library.","muted",12,104,body)
+    local match=Drop(panel,w,12,69,body,MATCH,"all",function(value) Apply(adapter.match,groupPath,value) end)
+    local function AddGroup(mode)
+        local at=Group()
+        local path=at and Path(groupPath,#adapter.children(at)+1)
+        if path and Apply(adapter.addGroup,groupPath,mode) then
+            groupPath=path;selected=nil;signature=nil;inspectorKey=nil;S.Refresh()
+        end
+    end
+    local empty=U.Text(panel,"Choose a condition or group from the library.","muted",12,104,body)
     list=C.ReorderList(w.ctx,panel,body,{},function(proposed)
         if not adapter.move then return end
         local from,to=Move(entries,proposed)
@@ -101,41 +106,33 @@ function E.Tree(parent,width,w,adapter)
         end
         signature=nil; S.Refresh()
     end,{
-        editorWidth=116,
-        createEditor=function(cell)
-            cell.pick=U.Button(cell,"Edit",0,4,57,function()
-                if not Node(Current(),cell.item.path) then return end
-                selected=Copy(cell.item.path)
-                inspectorKey=nil; signature=nil; S.Refresh()
-            end,nil,25)
-            cell.open=U.Button(cell,"Open",62,4,53,function()
-                groupPath=Copy(cell.item.path);selected=nil;signature=nil;inspectorKey=nil;S.Refresh()
-            end,nil,25)
-        end,
-        bindEditor=function(cell,item)
-            cell.item=item
-            cell.pick:SetLabel(selected and Key(item.path)==Key(selected) and "Editing" or "Edit")
-            cell.open:SetShown(item.group)
+        onSelect=function(item)
+            if not Node(Current(),item.path) then return end
+            selected=Copy(item.path);inspectorKey=nil;signature=nil;S.Refresh()
+            if parent.Reveal then parent:Reveal(detail) end
         end,
     })
     U.Place(list,panel,12,104,body)
     local library=CreateFrame("Frame",nil,panel); library:SetWidth(body)
-    U.Section(library,"Condition library",0,0,body)
+    U.Section(library,"Add to this group",0,0,body)
+    local half=(body-6)/2
+    local all=U.Button(library,"+ AND group",0,26,half,function() AddGroup("all") end)
+    local any=U.Button(library,"+ OR group",half+6,26,half,function() AddGroup("any") end)
     local catalogue=adapter.library()
     local searchText=""
     local filtered={}
     local start=1
     local libraryRows={}
-    local libStatus=U.Text(library,"","muted",0,132,body-132)
+    local libStatus=U.Text(library,"","muted",0,219,body)
     local filter
-    Input(library,w,0,27,body-142,""):SetScript("OnTextChanged",function(self)
+    Input(library,w,0,64,body-124,""):SetScript("OnTextChanged",function(self)
         searchText=self:GetText():lower(); start=1
         if filter then filter() end
     end)
-    U.Button(library,"Previous",body-130,27,66,function() start=math.max(1,start-3); filter() end)
-    U.Button(library,"Next",body-60,27,60,function() start=start+3; filter() end)
-    for i=1,3 do
-        local row=U.Card(library,(i-1)*(body/3),65,body/3-5,62,function()
+    U.Button(library,"Previous",body-118,64,60,function() start=math.max(1,start-4); filter() end)
+    U.Button(library,"Next",body-54,64,54,function() start=start+4; filter() end)
+    for i=1,4 do
+        local row=U.Card(library,((i-1)%2)*(half+6),102+math.floor((i-1)/2)*56,half,50,function()
             local item=filtered[start+i-1]
             if item then
                 local group=Group()
@@ -146,30 +143,29 @@ function E.Tree(parent,width,w,adapter)
                 end
             end
         end)
-        local icon=row:CreateTexture(nil,"ARTWORK"); U.Place(icon,row,8,17,28,28)
-        local title=U.Text(row,"","body",42,8,body/3-53); title:SetMaxLines(2)
-        local category=U.Text(row,"","muted",42,42,body/3-53); category:SetMaxLines(1)
-        libraryRows[i]={row=row,icon=icon,title=title,category=category}
+        local icon=row:CreateTexture(nil,"ARTWORK"); U.Place(icon,row,8,11,28,28)
+        local title=U.Text(row,"","body",42,8,half-48); title:SetMaxLines(2)
+        libraryRows[i]={row=row,icon=icon,title=title}
     end
     filter=function()
         filtered={}
         for _,item in ipairs(catalogue) do
             if (item.name.." "..(item.category or "").." "..(item.blurb or "")):lower():find(searchText,1,true) then filtered[#filtered+1]=item end
         end
-        start=math.min(start,math.max(1,math.floor((#filtered-1)/3)*3+1))
+        start=math.min(start,math.max(1,math.floor((#filtered-1)/4)*4+1))
         for i,cell in ipairs(libraryRows) do
             local item=filtered[start+i-1]
             cell.row:SetShown(item~=nil)
             if item then
-                cell.title:SetText(item.name); cell.category:SetText(item.category or "Condition")
+                cell.title:SetText(item.name)
                 if item.art then item.art(cell.icon) else cell.icon:SetTexture(item.icon or 134400) end
             end
         end
-        libStatus:SetText(#filtered==0 and "No matching conditions" or ("%d–%d of %d · Click to add"):format(start,math.min(start+2,#filtered),#filtered))
+        libStatus:SetText(#filtered==0 and "No matching conditions" or ("%d–%d of %d · Click to add"):format(start,math.min(start+3,#filtered),#filtered))
     end
     filter()
-    library:SetHeight(151)
-    local detail=CreateFrame("Frame",nil,panel); detail:SetWidth(body)
+    library:SetHeight(240)
+    detail=CreateFrame("Frame",nil,panel); detail:SetWidth(body)
     local detailRoot
     local notice=U.Text(panel,"","muted",12,0,body)
     local function Inspect(node,view)
@@ -188,6 +184,10 @@ function E.Tree(parent,width,w,adapter)
             Label(detailRoot,"Group operator",0,h,body*.39)
             Drop(detailRoot,w,body*.4,h-4,body*.6,MATCH,adapter.mode(node),function(value) Apply(adapter.match,path,value) end)
             h=h+36
+            U.Button(detailRoot,"Open group",0,h,body,function()
+                groupPath=path;selected=nil;signature=nil;inspectorKey=nil;S.Refresh()
+            end)
+            h=h+38
         end
         for _,field in ipairs(fields) do
             Label(detailRoot,field.label or field.key,0,h,body*.39)
@@ -262,30 +262,41 @@ function E.Tree(parent,width,w,adapter)
             local path=Path(groupPath,i)
             local label=adapter.label(node)
             local icon=adapter.icon and adapter.icon(node)
-            nextEntries[i]={id=Key(path),path=path,label=label,icon=icon,group=adapter.isGroup(node),disabled=not alive or not adapter.move}
-            parts[i]=Key(path)..label
+            local verdict=adapter.verdict and adapter.verdict(node)
+            if verdict=="error" then verdict="failure" end
+            nextEntries[i]={id=Key(path),path=path,label=label,icon=icon,group=adapter.isGroup(node),selected=selected and Key(selected)==Key(path),
+                verdict=verdict,disabled=not adapter.move or not alive and not S.reviewPrivacy}
+            parts[i]=Key(path)..label..tostring(verdict)
         end
         local key=table.concat(parts,"|")..tostring(alive)..tostring(selected and Key(selected))
         if key~=signature then signature=key;entries=nextEntries;list:SetEntries(entries) end
         empty:SetShown(#nextEntries==0)
         y=104+math.max(38,list:GetHeight())+10
-        U.Place(library,panel,12,y,body,151); y=y+157
         local node=selected and Node(view,selected)
         local rev=adapter.revision and adapter.revision() or key
         local k=tostring(rev)..":"..tostring(selected and Key(selected))..":"..tostring(alive)
         if k~=inspectorKey then inspectorKey=k;detail._height=Inspect(node,view) end
         U.Place(detail,panel,12,y,body,math.max(1,detail._height or 0));y=y+(detail._height or 0)
+        U.Place(library,panel,12,y,body,240);y=y+246
         notice:SetText(adapter.summary(view) or "")
         U.Place(notice,panel,12,y+4,body);y=y+math.max(36,notice:GetStringHeight()+12)
         height=y+8;panel:SetHeight(height)
         return height
     end
     function panel:RefreshTree() return refresh() end
-    function panel:RevealLibrary() S.Reveal(library);return true end
+    function panel:RevealLibrary() if parent.Reveal then parent:Reveal(library) else S.Reveal(library) end;return true end
+    function panel:RevealCondition(index)
+        local group=Group()
+        local path=Path(groupPath,index or 1)
+        if not group or not Node(Current(),path) then return false end
+        selected=path;signature=nil;inspectorKey=nil;S.Refresh()
+        if parent.Reveal then parent:Reveal(detail) else S.Reveal(detail) end
+        return true
+    end
     function panel:CurrentHeight() return height end
     function panel:ReviewDrag()
         if #list:GetEntries()<2 or not adapter.move then return false end
-        S.Reveal(list.rows[1]); if not list:BeginDrag(1) then return false end
+        if parent.Reveal then parent:Reveal(list.rows[1]) else S.Reveal(list.rows[1]) end; if not list:BeginDrag(1) then return false end
         return list:MoveDrag(2,true)
     end
     function panel:ClearDrag() list:EndDrag(false);return true end

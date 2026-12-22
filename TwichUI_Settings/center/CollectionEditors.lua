@@ -161,8 +161,14 @@ end
 -- A bounded viewport over ReorderList supports every stored entry. For a list
 -- whose controller has no ordering semantics, use illustrated cards instead.
 local function Ordered(parent,width,w,top,config)
-    local perPage=5
+    local perPage=config.scroll and 60 or 5
     local first=1
+    local viewport, listParent
+    if config.scroll then
+        viewport,listParent=C.Scroll(w.ctx,parent)
+        U.Place(viewport,parent,0,top+26,width-20,config.scroll)
+        listParent:SetWidth(width-20)
+    else listParent=parent end
     local list, entries, signature, generation, sample
     local summary=U.Text(parent,"","supporting",0,top,width-176)
     local function Refresh()
@@ -181,8 +187,13 @@ local function Ordered(parent,width,w,top,config)
         local key=gen.."/"..first.."/"..tostring(sample).."/"..table.concat(parts,"|")
         if key~=signature then signature=key;entries=shown;list:SetEntries(shown) end
         summary:SetText(sample and "Illustrative review" or (#all>0 and ("%d–%d of %d"):format(first,math.min(first+perPage-1,#all),#all) or config.empty))
-        list.back:SetEnabled(not sample and first>1)
-        list.more:SetEnabled(not sample and first+perPage-1<#all)
+        if viewport then
+            listParent:SetHeight(list:GetHeight());viewport:RequestLayout()
+        else
+            list.back:SetShown(#all>perPage);list.more:SetShown(#all>perPage)
+            list.back:SetEnabled(not sample and first>1)
+            list.more:SetEnabled(not sample and first+perPage-1<#all)
+        end
         for i,item in ipairs(entries) do
             local row=list.rows[i]
             local function Move(delta)
@@ -196,7 +207,7 @@ local function Ordered(parent,width,w,top,config)
             row.down:SetScript("OnClick",function() Move(1) end)
         end
     end
-    list=C.ReorderList(w.ctx,parent,width,{},function(proposed)
+    list=C.ReorderList(w.ctx,listParent,viewport and width-20 or width,{},function(proposed)
         if not sample and not S.reviewPrivacy and generation==Generation() then
             local current=config.list()
             local valid=true
@@ -238,14 +249,23 @@ local function Ordered(parent,width,w,top,config)
         createEditor=function(cell) config.createEditor(cell,function() signature=nil;Refresh() end) end,
         bindEditor=function(cell,item) config.bindEditor(cell,item) end,
     })
-    U.Place(list,parent,0,top+34,width)
-    list.back=U.Button(parent,"Previous",width-168,top-5,80,function()
+    if viewport then U.Place(list,listParent,0,0,width-20)
+    else
+        U.Place(list,parent,0,top+34,width)
+        list.back=U.Button(parent,"Previous",width-168,top-5,80,function()
         list:EndDrag(false);first=math.max(1,first-perPage+1);Refresh()
     end)
     list.more=U.Button(parent,"Next",width-80,top-5,80,function()
         list:EndDrag(false);first=first+perPage-1;Refresh()
     end)
+    end
     U.OnRefresh(parent,Refresh);Refresh()
+    if config.sample then
+        w.review.collectionSample=function()
+            if not S.reviewPrivacy then return false end
+            sample=config.sample();first=1;signature=nil;Refresh();return true
+        end
+    end
     w.review.drag=function()
         if S.reviewPrivacy or #list:GetEntries()<2 then
             sample=config.sample and config.sample()
@@ -276,6 +296,7 @@ local function Ordered(parent,width,w,top,config)
                     first=math.max(1,math.min(i,#all-perPage+1));signature=nil;Refresh()
                     local row=list.rows[i-first+1]
                     if row then
+                        if viewport then viewport:RefreshLayout();viewport:SetVerticalScroll(math.max(0,(i-1)*38)) end
                         S.Reveal(row)
                         if row.editor and row.editor.target then
                             row.editor.target:SetFocus();row.editor.target:HighlightText()
@@ -286,7 +307,7 @@ local function Ordered(parent,width,w,top,config)
             end
         end)
     end
-    return top+34+perPage*38
+    return top+(viewport and config.scroll+26 or 34+perPage*38)
 end
 
 local function ItemPicker(parent,width,w,extra,parse,config)
@@ -342,9 +363,9 @@ function E.restock(parent,width,w)
             choices[#choices+1]={id=s.id,label=label.." · "..s.use,target=s.target}
         end
         return choices
-    end,RS.ParseItem,{prompt="Search carried items and class reagents",referencePrompt="Enter item ID or item link"})
-    local status=U.Text(parent,"", "supporting",0,181,width-140)
-    U.Button(parent,"Add to restock",width-128,174,128,function()
+    end,RS.ParseItem,{prompt="Search carried items and class reagents",referencePrompt="Item ID or item link",emptyIcon=R.Icons.Path("vendorRestocking",36)})
+    local status=U.Text(parent,"", "supporting",0,181,width-175)
+    U.Button(parent,"Add to supply list",width-165,174,165,function()
         if S.reviewPrivacy then return end
         local id,option=picker.get()
         local ok,why,result=RS.Add(id,option and option.target)
@@ -359,29 +380,37 @@ function E.restock(parent,width,w)
     local total=U.Text(parent,"","supporting",width-260,224,260);total:SetJustifyH("RIGHT")
     U.OnRefresh(parent,function() total:SetText(("%d / %d supplies"):format(#RS.Rules(),RS.MAX_ITEMS)) end)
     U.Text(parent,"When money or the visit limit is short, supplies higher on this list are purchased first.","supporting",0,249,width)
-    U.Text(parent,"Carried / short", "supporting",width-486,280,142)
-    U.Text(parent,"Target      On", "supporting",width-302,280,110)
+    local function ColumnTitle(text,x,span)
+        local label=U.Text(parent,text,"supporting",x,280,span);label:SetJustifyH("CENTER")
+    end
+    ColumnTitle("Carried",width-506,80)
+    ColumnTitle("Short",width-426,80)
+    ColumnTitle("Target",width-322,58)
+    ColumnTitle("Enabled",width-270,64)
     local bottom=Ordered(parent,width,w,306,{
-        list=RS.Rules, move=RS.Move,empty="No supplies yet",
+        list=RS.Rules, move=RS.Move,empty="No supplies yet",scroll=252,
         prepare=function(rules,sample)
             scan=nil
-            if sample or S.reviewPrivacy or not parent:IsVisible() then return end
+            if sample then
+                scan={counts={[17031]=8,[17032]=10,[6948]=1},unknown={}};return
+            end
+            if S.reviewPrivacy or not parent:IsVisible() then return end
             local wanted={}
             for _,rule in ipairs(rules) do wanted[rule.id]=true end
             scan=RS.ScanBags(wanted)
         end,
         entry=function(rule)
             local name,icon=Item(rule.id)
-            local detail="—"
-            if scan then
-                local count=not scan.unknown[rule.id] and scan.counts[rule.id]
-                detail=count and (tostring(count).." / "..math.max(0,rule.target-count)) or "Unknown"
-            end
-            return {id=rule.id,label=name,icon=icon,target=rule.target,enabled=rule.enabled,detail=detail}
+            local count=scan and not scan.unknown[rule.id] and scan.counts[rule.id]
+            local carried=count and tostring(count) or "—"
+            local short=count and tostring(math.max(0,rule.target-count)) or "—"
+            return {id=rule.id,label=name,icon=icon,target=rule.target,enabled=rule.enabled,
+                detail=carried..":"..short,carried=carried,short=short}
         end,
         editorWidth=420,
         createEditor=function(cell,refresh)
-            cell.detail=U.Text(cell,"","supporting",0,7,148)
+            cell.carried=U.Text(cell,"","body",0,7,80);cell.carried:SetJustifyH("CENTER")
+            cell.short=U.Text(cell,"","body",80,7,80);cell.short:SetJustifyH("CENTER")
             cell.target=U.Place(C.Input(w.ctx,cell,58,""),cell,184,2,58,29)
             cell.target:SetNumeric(true);cell.target:SetMaxLetters(4)
             cell.target:HookScript("OnEditFocusGained",function(self)
@@ -415,7 +444,8 @@ function E.restock(parent,width,w)
             if cell.target:HasFocus() and cell.item and cell.item.id~=item.id then
                 cell.target.editingId=nil;cell.target:ClearFocus()
             end
-            cell.item=item;cell.detail:SetText(item.detail)
+            cell.item=item;cell.carried:SetText(item.carried);cell.short:SetText(item.short)
+            cell.short:SetTextColor(w.ctx:Color(tonumber(item.short) and tonumber(item.short)>0 and "warning" or "bodyText"))
             if not cell.target:HasFocus() then cell.target:SetText(tostring(item.target)) end
             cell.target:EnableMouse(not item.sample);cell.enabled:SetValue(item.enabled)
             cell.enabled:SetEnabled(not item.sample);cell.remove:SetEnabled(not item.sample)
