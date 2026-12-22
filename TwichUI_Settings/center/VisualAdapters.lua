@@ -81,6 +81,7 @@ S.Register("markersBar", function(w)
         end,
         onHide = function() if B.ShowPreview then B.ShowPreview(false) end end,
     })
+    w.focus["markersBar:preview"] = w.focus["markersBar:preview"] or w   -- the Canvas is the preview
 end)
 
 local function Has(id, ...)

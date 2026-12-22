@@ -416,6 +416,7 @@ function S.VisualEditor(w, spec)
                 local control = C.Stepper(ctx, f, 108, row.options.min, row.options.max, row.options.step or 1, row:GetSetting():GetValue(),
                     function(value) if row:Enabled() then Write(row:GetSetting(), value) end end)
                 control:SetPoint("RIGHT")
+                w.focus[row.id] = f   -- search lands on the stepper in the context bar
                 context:Add(f, { group = "size", width = 176, shown = function() return ObjectOf(selected) == object and row:Shown() == true end,
                     paint = function() control:SetValue(row:GetSetting():GetValue()) end })
             end

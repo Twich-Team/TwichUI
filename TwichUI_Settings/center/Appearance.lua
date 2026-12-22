@@ -153,6 +153,7 @@ S.Register("globalAppearance", function(w)
     local restore = U.Button(w,"Restore Quiet Forged",0,678,left,function()
         if restoreRow and restoreRow:Enabled() then restoreRow.click() end
     end)
+    w.focus["globalAppearance:restore-quiet-forged"] = restore
     local function State(id)
         local path = fields[id].path
         return A.Override(path) and "Profile override" or (A.Stored(path)~=nil and "Unavailable" or "Inherited")

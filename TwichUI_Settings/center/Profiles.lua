@@ -116,6 +116,11 @@ S.Register("profiles", function(w)
         ExistingAction("profiles:reset-current-profile")
     end, "secondary", 30)
 
+    -- search and links land on the control that does the job
+    for id, control in pairs({ profileCurrent = use, ["profiles:new-profile"] = new, ["profiles:duplicate-current"] = duplicate,
+        profileCopyFrom = copy, ["profiles:rename"] = rename, profileDelete = delete, ["profiles:reset-current-profile"] = reset }) do
+        w.focus[id] = control
+    end
     local function Inspect(item)
         selected = item and item.id
         local writable=not S.reviewPrivacy and selected ~= nil and P.Available()
@@ -289,6 +294,7 @@ S.Register("sharing", function(w)
     end
     local send = Card(0, 179, "Share configuration", "Choose the addon configuration and recipient in the sharing window.", "profilesSharing", "Choose scope…", function() OpenCapability("configuration") end)
     local received, inboxText = Card(cardW+14, 179, "Review received setups", "Inspect incoming configurations before applying them.", "profiles", "Review received…", function() OpenCapability("received") end)
+    w.focus["sharing:configuration-sharing"] = send
     local reminder = Card(0, 352, "Share a reminder", "Select a reminder to offer to another player.", "reminders", "Choose reminder…", function()
         local capability = K.Capability("reminders", "sharing", "reminder")
         if capability then capability.open() end
