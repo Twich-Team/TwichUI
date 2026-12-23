@@ -27,7 +27,7 @@ K.Page({
         Header("Adventure Center", "One window for the Group Finder, the dungeon and raid journal, the loot index, readiness and your player journal. Off: the Group Finder opens on its own, as before.")
         local main = Toggle("adventureCenter", "Use the Adventure Center",
             "On by default. Opens the Group Finder inside the Adventure Center and starts the run tracker in party dungeons and raids. Off: nothing listens, the tracker is hidden, and the TwichUI Group Finder opens in its own window exactly as before. Your records are kept either way.")
-        Button("Adventure Center", "Open", function()
+        Button("Adventure Center", "Show window", function()
             K.CloseOptions()
             if A and A.Open then A.Open("overview") end
         end, "Opens the Adventure Center (same as typing /tui adventure).")

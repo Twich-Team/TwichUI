@@ -216,11 +216,11 @@ K.Page({
                 K.CloseOptions()
             end, "Inspect the saved setup and its outgoing data before you share. Nothing is sent.")
         end
-        Button("Addon data", "Open", function()
+        Button("Addon data", "View data", function()
             K.CloseOptions()
             if R.StoredDataWindow then R.StoredDataWindow:Show() end
         end, "See which addons keep data between sessions, about how big it is, and look through it. Read-only: nothing can be changed there (same as typing /tui data).")
-        Button("Saved Data Explorer", "Open", function()
+        Button("Saved Data Explorer", "Browse data", function()
             K.CloseOptions()
             if R.ExplorerWindow then R.ExplorerWindow.Show() end
         end, "Look through what TwichUI keeps: its settings, your backups and Undo copies, your saved setup, setups friends sent, the Journey Chronicle, and exactly what Send would send. Read-only: nothing is changed, restored or sent there (same as typing /tui saved).")

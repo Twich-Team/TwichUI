@@ -162,8 +162,6 @@ local function ClassBars(w)
             {key="appearance",label="Appearance",groups={
                 Group("Fill",{"classBarsTexture","classBarsFillStyle","classBarsColorSource","classBarsColor","classBarsColor2","classBarsGradientDir","classBarsShade","classBarsSmoothing"}),
                 Group("Text",texts),Group("Reset fill and text",{"classBarsLook:fill-and-text"}),
-            }},
-            {key="border",label="Border",groups={
                 Group("Background",{"classBarsLookBgTexture","classBarsLookBgColor","classBarsLookBgOpacity"}),
                 Group("Border",{"classBarsLookBorderTexture","classBarsLookBorderSize","classBarsLookBorderColor","classBarsLookBorderOpacity"}),
                 Group("Reset background and border",{"classBarsLook:background-and-border-2"}),

@@ -39,7 +39,7 @@ K.Page({
             STRING, "12",
             R.Chronicle.Clock, R.Chronicle.SetClock,
             { { "12", "12-hour (3:45 PM)" }, { "24", "24-hour (15:45)" } })
-        Button("Journey Chronicle", "Open", function()
+        Button("Journey Chronicle", "Read journal", function()
             K.CloseOptions()
             if R.ChronicleWindow then R.ChronicleWindow:Show() end
         end, "Opens your Chronicle (same as typing /tui chronicle).")

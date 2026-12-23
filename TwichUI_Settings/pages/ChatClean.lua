@@ -116,7 +116,7 @@ K.Page({
             "Add, edit, turn on or off and remove rules: text to find (punctuation is literal), wildcards, or Lua patterns for experts.")
 
         Header("Live view and test", "See what TwichUI hides while you watch, and try a sample message against your rules without sending anything.")
-        Button("Live view", "Open", function() R:OpenSettings("chatCleanLive") end,
+        Button("Live view", "Watch chat", function() R:OpenSettings("chatCleanLive") end,
             "Messages hidden while the live view is open, with the channel, sender and the filter or rule that hid them. Nothing is kept once it closes.")
     end,
 })

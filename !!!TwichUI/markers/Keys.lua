@@ -399,8 +399,8 @@ function MK.ActionName(action)
     if type(named) == "string" and named ~= "" then return named end
     local button = action:match("^CLICK ([^:]+):")
     if button then
-        if button:find("^WorldMarkerCycler") or button:find("^WMC_") then return "World Marker Cycler (" .. button .. ")" end
-        return "another addon's button (" .. button .. ")"
+        if button:find("^WorldMarkerCycler") or button:find("^WMC_") then return "World Marker Cycler" end
+        return "a button from another addon"
     end
     return GetBindingName and GetBindingName(action) or action
 end

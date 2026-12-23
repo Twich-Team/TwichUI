@@ -51,7 +51,7 @@ K.Page({
                 "A small panel (/tui refreshments, or its key in Key Bindings > TwichUI) for getting your group fed and watered. It works out how much water and food your party or raid needs from each class's share and what you keep, at the best rank each person can use, against what is in your bags. Its Water and Food buttons conjure once per click or key press; drag one to an action bar to hold a key with the game's Press and Hold Casting instead. A checklist shows who you've supplied; you mark it yourself, and it starts again when you leave the group or reload.\n\nIt can't be opened in combat and closes when combat starts. Off by default.")
             refreshToggle = refresh
             local function RefreshOn() return R:Enabled("mageRefreshments") end
-            Under(Button("Refreshments panel", "Open", function()
+            Under(Button("Refreshments panel", "Show panel", function()
                 K.CloseOptions()
                 if R.RefreshmentsPanel then R.RefreshmentsPanel.Open() end
             end, "Opens the panel (same as typing /tui refreshments)."), refresh, RefreshOn)
@@ -162,7 +162,7 @@ K.Page({
             Under(Toggle("mageSellDryRun", "Dry run: report only, sell nothing",
                 "While this is on, opening a merchant only tells you what would be sold, once, in your own chat. Nothing is sold. In EllesmereUI mode it only says what would be marked, and nothing is marked. It is on until you turn it off: check /tui sell first, then turn it off to act for real."), sell, SellOn)
             if MSW then
-                Under(Button("Eligible items and never-sell list", "Open", function()
+                Under(Button("Eligible items and never-sell list", "Edit lists", function()
                     K.CloseOptions()
                     MSW.Show()
                 end, "Shows what would be handled now and what is left alone and why, and lets you add items to a never-sell list. Nothing is sold or marked by opening it (same as /tui sell). The never-sell list keeps TwichUI from selling or marking an item; it does not unmark anything already marked in EllesmereUI."), sell, SellOn)

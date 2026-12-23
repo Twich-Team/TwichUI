@@ -28,7 +28,7 @@ K.Page({
         local function PinsOn() return R:Enabled("partyPins") end
         pinsToggle = Toggle("partyPins", "Party pins",
             "Turns on map pins: place them with the map clicks below or Place a pin in the pin window, see your party's, and manage them all in one window (/tui pins).\n\nOff: TwichUI's pins leave the map, party pins you received are dropped and nothing is sent or taken in. Your local pins are kept for when you turn it on again.")
-        Under(Button("Your pins", "Open", function()
+        Under(Button("Your pins", "Show pins", function()
             K.CloseOptions()
             if R.PinsWindow then R.PinsWindow.Show() end
         end, "Opens the pin window (same as /tui pins): every pin with its place and who made it, search, filters, and what you can do with each."), pinsToggle, PinsOn)

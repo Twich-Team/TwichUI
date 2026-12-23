@@ -121,17 +121,17 @@ K.Page({
                 if snap.loaded then return "Loaded, stopped" end
                 return snap.armed and "Not loaded; next reload armed" or "Not loaded"
             end, nil, "Whether TwichUI Diagnostics is loaded this session and recording. Loaded means its code is in memory until a reload; stopped means nothing is collected.")
-            Button("Diagnostics", "Open", function()
+            Button("Diagnostics", "View diagnostics", function()
                 K.CloseOptions()
                 DL.Open()
             end, "Opens the TwichUI Diagnostics window (loading it the first time this session). Same as typing /tui perf. Starting a capture, its presets and what each costs are there; nothing is sent anywhere.")
         end
         if R.LayoutsLauncher then
             Header("Layout setup", "Review the last installation and restore your previous layout when available.")
-            Button("Layout setup", "Open", K.OpenLayoutSetup, "Opens the layout setup (same as typing /tui layout). With an install recorded it opens on its result: whether it read back as planned after the reload, and Restore. Opening it changes nothing.")
+            Button("Layout setup", "Set up layout", K.OpenLayoutSetup, "Opens the layout setup (same as typing /tui layout). With an install recorded it opens on its result: whether it read back as planned after the reload, and Restore. Opening it changes nothing.")
         end
         Header("Full report", "Review and copy a locally generated report.")
-        Button("Troubleshooting report", "Open", function()
+        Button("Troubleshooting report", "Create report", function()
             K.CloseOptions()
             Window.Show()
         end, "Opens the report in a window you can read and copy from (click in the text, Ctrl+A, Ctrl+C). It lists settings, module states, counts and reason codes. It leaves out character, realm, guild, friend and BattleTag names, chat, Chronicle entries and your configuration. Same as typing /tui diagnostics.")
@@ -145,10 +145,10 @@ K.Page({
                 if S and S.OpenSharing then S.OpenSharing("transfer") end
             end, "Runs a transfer to your own character. Nothing is applied.")
             if R.ExplorerWindow then
-                Button("Saved data explorer", "Open", function() K.CloseOptions(); R.ExplorerWindow.Show() end, "A read-only look at what TwichUI and a shared setup hold.")
+                Button("Saved data explorer", "Browse data", function() K.CloseOptions(); R.ExplorerWindow.Show() end, "A read-only look at what TwichUI and a shared setup hold.")
             end
             if R.StoredDataWindow then
-                Button("Stored addon data", "Open", function() K.CloseOptions(); R.StoredDataWindow:Show() end, "What TwichUI keeps between sessions, with sizes, so it can be cleaned up.")
+                Button("Stored addon data", "Clean up", function() K.CloseOptions(); R.StoredDataWindow:Show() end, "What TwichUI keeps between sessions, with sizes, so it can be cleaned up.")
             end
         end
         Header("Temporary tracing", "Start tracing, reproduce the issue, then open the report. Tracing ends after 15 minutes.")

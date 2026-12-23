@@ -78,6 +78,10 @@ S.Register("gear", function(w)
     bags.column = 1
     for _, id in ipairs({ "gearBagIcons", "gearBagStyle", "gearRollIcons" }) do bags.Add(id) end
     local rest = H.Card(w, w, "More", width, used)
+    -- "Edit stat weights" on the sample is the one way there
+    for _, row in ipairs(K.pages.gear.rows) do
+        if row.kind == "button" and row:GetName() == "Stat weights" then used[row.id] = true; w.focus[row.id] = sample end
+    end
     local ids = H.Rest("gear", used)
     for _, id in ipairs(ids) do rest.Add(id) end
     rest.column = 2
@@ -110,11 +114,11 @@ S.Register("notifications", function(w)
         played = true
         if ok == false then R.Print("couldn't show that preview: %s", WHY[why] or "it's already showing.") end
     end
-    local function Sample(card, kind)
+    local function Sample(card, kind, label)
         if not R.Notify then return end
         local row = CreateFrame("Frame", nil, card.frame)
         row:SetSize(card.inner, 32)
-        local button = U.Button(row, "Show a sample on screen", 0, 0, 220, function() Play(kind) end)
+        local button = U.Button(row, label or "Show a sample on screen", 0, 0, 220, function() Play(kind) end)
         H.Tip(w, button, "Show a sample", "The real card, with made-up details, where it really appears. Silent unless preview sounds are on.")
         card.Block(row, 32)
         for _, info in ipairs(R.Notify.Kinds()) do
@@ -140,7 +144,7 @@ S.Register("notifications", function(w)
     Card("Party deaths", { { "partyDeath", "Show a card" }, { "partyDeathSound", "Play a lament" } }, "partydeath", "notificationPartyDeath", "partyDeath").column = 2
     local all = Card("All cards", { { "arrivalReducedMotion", "Reduced motion" }, { "previewSounds", "Sounds in samples" } }, nil, "notificationAll")
     all.column = 1
-    Sample(all, "welcome")
+    Sample(all, "welcome", "Show the welcome card")
     all.Add("notifications:test-coordinated-sequence")
     all.Add("notifications:clear-previews")
     -- the look is the feature's other workspace, in the selector above

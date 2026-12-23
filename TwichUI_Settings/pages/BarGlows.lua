@@ -121,7 +121,7 @@ K.Page({
             function() return On() and "ok" or "quiet" end)
         Check("quietInTowns", "Stay quiet in towns and inns",
             "No glows, messages or sounds while you are resting in a town or an inn, out of combat. Low reagents and low stock set to \"Alert in town\" are the exception: that is where you can buy more.")
-        Under(K.Button("Spells and looks", "Open", function() R:OpenSettings("barGlowsSpells") end,
+        Under(K.Button("Spells and looks", "Edit spells", function() R:OpenSettings("barGlowsSpells") end,
             "Every kind and every spell, each with its own on/off and look: the glow's art, color, strength, size, speed and motion; when it may show; how long it glows and how often it comes again; its message and sound."), main, On)
 
         -- 2. Messages

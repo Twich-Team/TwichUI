@@ -36,7 +36,7 @@ K.Page({
     when = function() return R.CozyBagWindow ~= nil end,
     build = function()
         K.Header("Cozy Sleeping Bag", "A step-by-step guide to the hidden quest chain that ends in the Cozy Sleeping Bag. It reads which of its quests this character has finished, so it is right even for steps done before TwichUI was installed. It never opens by itself and does nothing while it is closed.")
-        K.Button("Guide window", function() return R.CozyBagWindow.IsShown() and "Close" or "Open" end,
+        K.Button("Guide window", function() return R.CozyBagWindow.IsShown() and "Hide guide" or "Show guide" end,
             function()
                 R.CozyBagWindow.Toggle()
                 K.RefreshOverview()
