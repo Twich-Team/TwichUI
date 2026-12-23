@@ -126,19 +126,19 @@ S.Register("notifications", function(w)
         end
     end
     local function Card(title, ids, kind, icon, master)
-        local card = H.Card(w, w, title, width, used, { icon = [[Interface\Icons\]] .. icon, master = master })
+        local card = H.Card(w, w, title, width, used, { art = icon, master = master })
         for _, entry in ipairs(ids) do card.Add(entry[1], { label = entry[2] }) end
         if kind then Sample(card, kind) end
         cards[#cards + 1] = card
         return card
     end
     Card("Zone arrival", { { "arrival", "Show arrival cards" }, { "arrivalSubzones", "Also smaller places" },
-        { "arrivalDungeons", "Dungeons and raids" }, { "arrivalHold", "How long it stays" } }, "arrival", "INV_Misc_Map_01", "arrival").column = 1
+        { "arrivalDungeons", "Dungeons and raids" }, { "arrivalHold", "How long it stays" } }, "arrival", "notificationArrival", "arrival").column = 1
     Card("Friend login", { { "friendLogin", "Battle.net friend cards" }, { "friendLoginSound", "Soft chime" },
-        { "friendLoginChime", "Chime" }, { "friendLoginChannel", "Volume follows" }, { "notifications:hear-the-chime" } }, "friend", "Spell_ChargePositive", "friendLogin").column = 2
-    Card("New training", { { "trainingNotice", "Show at level-up" }, { "trainingStyle", "Card style" } }, "training", "INV_Misc_Book_09", "trainingNotice").column = 1
-    Card("Party deaths", { { "partyDeath", "Show a card" }, { "partyDeathSound", "Play a lament" } }, "partydeath", "INV_Misc_Bone_HumanSkull_01", "partyDeath").column = 2
-    local all = Card("All cards", { { "arrivalReducedMotion", "Reduced motion" }, { "previewSounds", "Sounds in samples" } }, nil, "INV_Misc_Gear_01")
+        { "friendLoginChime", "Chime" }, { "friendLoginChannel", "Volume follows" }, { "notifications:hear-the-chime" } }, "friend", "notificationFriend", "friendLogin").column = 2
+    Card("New training", { { "trainingNotice", "Show at level-up" }, { "trainingStyle", "Card style" } }, "training", "notificationTraining", "trainingNotice").column = 1
+    Card("Party deaths", { { "partyDeath", "Show a card" }, { "partyDeathSound", "Play a lament" } }, "partydeath", "notificationPartyDeath", "partyDeath").column = 2
+    local all = Card("All cards", { { "arrivalReducedMotion", "Reduced motion" }, { "previewSounds", "Sounds in samples" } }, nil, "notificationAll")
     all.column = 1
     Sample(all, "welcome")
     all.Add("notifications:test-coordinated-sequence")

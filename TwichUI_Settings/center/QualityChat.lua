@@ -500,7 +500,7 @@ S.Register("hazard", function(w)
     local HZ = R.Hazard
     local used = {}
     HZ.Subscribe(function() if S.IsShown() and S.Selected() == "hazard" then S.Refresh() end end)
-    local head = H.Card(w, w, "Hazard alerts", w.width, used)
+    local head = H.Card(w, w, "Hazard alerts", w.width, used, { art = "hazardGeneral" })
     head.Add("hazardAlerts", { label = "Play sounds for the auras I list", controlWidth = 64 })
     for _, row in ipairs(K.pages.hazard.rows) do
         if row.id == "hazard:state" then head.Add(row.id) end
@@ -513,7 +513,7 @@ S.Register("hazard", function(w)
         local key, label, meaning = category[1], category[2], category[3]
         local cap = key:sub(1, 1):upper() .. key:sub(2)
         local card = H.Card(w, w, label .. " alerts", width, used,
-            { icon = [[Interface\Icons\]] .. (({ "Spell_Fire_Fire", "Spell_Nature_Lightning", "Spell_Shadow_ShadowBolt" })[index] or "INV_Misc_Bell_01"),
+            { art = ({ high = "hazardFire", low = "hazardElectricity", fail = "hazardShadow" })[key] or "hazardGeneral",
                 master = "hazard" .. cap .. "On" })
         card.Add("hazard" .. cap .. "Sound", { label = "Sound", stacked = true })
         local row = CreateFrame("Frame", nil, card.frame)

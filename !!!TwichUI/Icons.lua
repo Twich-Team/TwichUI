@@ -149,12 +149,17 @@ local list = {
     camping = { file = R.PATH .. [[media\camping\settings]], small = R.PATH .. [[media\camping\settings-small]], size = 64, pad = 3, source = "camping" },   -- a campfire ringed with stones in a bronze octagonal frame (assets/camping-source.png)
     fishing = { file = R.PATH .. [[media\fishing\settings]], small = R.PATH .. [[media\fishing\settings-small]], size = 64, pad = 3, source = "fishing" },   -- the leaping fish in a bronze frame (TwichUI Fishing's texture pack, branding/feature_icon; tools/make_fishing_art.py)
 }
--- Quality of life card headings (owner's Quiet Forged pack; source and references in assets/qol-icons). One 64 px file
--- each, with its own padding and transparent background.
-for id, file in pairs({ qolSummons = "summons", qolResurrection = "resurrection", qolBattlegrounds = "battlegrounds",
-    qolDuels = "duels", qolInvitations = "invitations", qolUnwantedInvitations = "unwanted-invitations",
-    qolMenus = "menus-group-finder", qolErrors = "error-messages", qolSparkles = "sparkles" }) do
-    list[id] = { file = ICONS .. "qol-" .. file .. ".tga", size = 64, pad = 0, source = "qualityOfLife" }
+-- Settings card headings from the owner's Quiet Forged packs (sources and references in assets/qol-icons and
+-- assets/notification-hazard-icons). One 64 px file each, with its own padding and transparent background.
+for id, file in pairs({ qolSummons = "qol-summons", qolResurrection = "qol-resurrection",
+    qolBattlegrounds = "qol-battlegrounds", qolDuels = "qol-duels", qolInvitations = "qol-invitations",
+    qolUnwantedInvitations = "qol-unwanted-invitations", qolMenus = "qol-menus-group-finder",
+    qolErrors = "qol-error-messages", qolSparkles = "qol-sparkles",
+    notificationArrival = "notification-zone-arrival", notificationFriend = "notification-friend-login",
+    notificationTraining = "notification-new-training", notificationPartyDeath = "notification-party-deaths",
+    notificationAll = "notification-all-cards", hazardFire = "hazard-fire", hazardElectricity = "hazard-electricity",
+    hazardShadow = "hazard-shadow", hazardGeneral = "hazard-general" }) do
+    list[id] = { file = ICONS .. file .. ".tga", size = 64, pad = 0, source = "settingsCards" }
 end
 Icons.list = list
 

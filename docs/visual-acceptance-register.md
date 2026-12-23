@@ -188,5 +188,5 @@ Not reviewed from any native screenshot yet: Mage tools and Refreshment Shares (
 
 Quality of Life card headings use the owner's nine custom icons (`assets/qol-icons/`); not yet seen in the client. The addon skins, Auction House and RestedXP cards use existing TwichUI icons.
 
-Card headings still on generic game art, needing artwork in the same format if they are to match (64×64 uncompressed 32-bit RGBA TGA, transparent, same padding): Notifications (zone arrival, friend login, new training, party deaths, all cards) and Hazard Alerts (fire, electricity, shadow, and a general hazard bell).
+Notifications and Hazard Alerts card headings use the owner's second icon pack (`assets/notification-hazard-icons/`); not yet seen in the client. The hazard cards are graded by severity, so the pack's fire, electricity and shadow art sit on Urgent danger, Warning and Failed mechanic (the art each replaces), and the general hazard icon heads the page.
 
