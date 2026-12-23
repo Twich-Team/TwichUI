@@ -295,7 +295,7 @@ function E.Conditions(parent, width, height, a)
         end
         local heading=Label(title or (root and (words.root or "When") or E.GroupTitle(entry,match)),
             "heading",left,y+4,math.max(40,titleEnd-left))
-        heading:SetMaxLines(1)
+        heading:SetMaxLines(1);heading:SetWordWrap(false)
         if not root then TextColor(heading,ctx,"accentText") end
         if entry then
             local menu=Take("groupmenu",function()
@@ -394,15 +394,9 @@ function E.Conditions(parent, width, height, a)
         end)
         panel.words:SetText(a.summary(activeView))
         local ph=math.max(64,37+(panel.words:GetStringHeight() or 20))
-        -- A summary that would fall below the fold is held under the list instead, so it is never cut off.
-        local pinned = y+ph > height-41 and ph < height/2
-        panel:SetParent(pinned and frame or content)
-        panel:SetFrameLevel((pinned and frame or content):GetFrameLevel()+2)
-        if pinned then
-            U.Place(panel,frame,0,height-41-ph,w,ph)
-            U.Place(scroll,frame,0,0,width-14,height-41-ph-6)
-            return y
-        end
+        -- The summary follows the conditions and scrolls with them, so it never covers a condition row.
+        panel:SetParent(content)
+        panel:SetFrameLevel(content:GetFrameLevel()+2)
         U.Place(panel,content,0,y,w,ph)
         return y+ph+6
     end

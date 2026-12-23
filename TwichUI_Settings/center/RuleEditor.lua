@@ -549,13 +549,15 @@ function E.Shelf(parent,width,height,a)
     local STEP,ROW=62,58
     local ordered=a.move~=nil
     local rows,shown,all={},{},{}
+    local tops={}   -- where each row starts: a name that needs two lines makes its row taller
+    local function Top(i) return tops[i] or (i-1)*STEP end
     local function Movable()
         return ordered and query=="" and filter=="all" and #all>1 and not S.reviewPrivacy and (not a.canMove or a.canMove()==true)
     end
     local drag=E.Drag(ctx,f,scroll,content,listW,height,{
         targets=function()
             local out={}
-            for i=1,#shown+1 do out[i]={index=i,x=2,y=math.max(0,(i-1)*STEP-3)} end
+            for i=1,#shown+1 do out[i]={index=i,x=2,y=math.max(0,Top(i)-3)} end
             return out
         end,
         resolve=function(payload,target)
@@ -587,7 +589,7 @@ function E.Shelf(parent,width,height,a)
         end
         row.art=row:CreateTexture(nil,"ARTWORK");row.art:SetPoint("CENTER",row,"LEFT",left+23,0)
         -- the name has the row's width to itself; the switch sits beside the status line
-        row.title=U.Text(row,"","body",textX,8,listW-textX-8);row.title:SetMaxLines(1);row.title:SetWordWrap(false)
+        row.title=U.Text(row,"","body",textX,8,listW-textX-8);row.title:SetMaxLines(2)
         row.state=U.Text(row,"","supporting",textX,33,textW);row.state:SetMaxLines(1);row.state:SetWordWrap(false)
         row.toggle=U.Place(E.Switch(row,ctx,function(value)
             if row.item and not row.item.locked then a.toggle(row.item.id,value) end
@@ -613,6 +615,7 @@ function E.Shelf(parent,width,height,a)
             end
         end
         local movable=Movable()
+        local y=0
         for i,item in ipairs(shown) do
             local row=rows[i] or Row(i)
             row.item=item;row.title:SetText(E.Safe(item.name))
@@ -621,19 +624,23 @@ function E.Shelf(parent,width,height,a)
             row.state:SetText(E.Safe(item.detail));row.state:SetTextColor(ctx:Color(item.tone or "supportText"))
             row.toggle:SetValue(item.enabled==true);row.toggle:SetEnabled(not item.locked)
             if row.grip then row.grip:SetEnabled(movable);row.grip:SetAlpha(movable and 1 or .35) end
-            row:SetSelected(item.selected==true);U.Place(row,content,0,(i-1)*STEP,listW,ROW);row:Show()
+            local extra=math.max(0,math.min(20,(row.title:GetStringHeight() or 0)-22))
+            U.Place(row.state,row,textX,33+extra,textW);U.Place(row.toggle,row,listW-E.SWITCH_W-8,30+extra,E.SWITCH_W,E.SWITCH_H)
+            row:SetSelected(item.selected==true);U.Place(row,content,0,y,listW,ROW+extra);row:Show()
+            tops[i]=y;y=y+STEP+extra
+            tops[i+1]=y
         end
         for i=#shown+1,#rows do rows[i].item=nil;rows[i]:Hide() end
         local enabled,saved=0,0
         for _,item in ipairs(all) do if not item.fixed then saved=saved+1;if item.enabled then enabled=enabled+1 end end end
         empty:SetText(saved==0 and (a.empty or ("No %ss yet."):format(noun)) or ("No %ss match your search."):format(noun))
-        empty:SetShown(#shown==0);content:SetHeight(math.max(60,#shown*STEP));scroll:RequestLayout()
+        empty:SetShown(#shown==0);content:SetHeight(math.max(60,y));scroll:RequestLayout()
         count:SetText(tostring(saved));totals:SetText(("%d enabled · %d disabled"):format(enabled,saved-enabled))
         return saved,enabled
     end
     function f:ReviewDrag()
         if not ordered or #shown<2 then return false end
-        local ok=drag:Review({id=shown[1].id,source=1,label=shown[1].name},{index=3,x=2,y=2*STEP-3})
+        local ok=drag:Review({id=shown[1].id,source=1,label=shown[1].name},{index=3,x=2,y=Top(3)-3})
         return ok and drag:Details().dragging
     end
     function f:ClearDrag() drag:Cancel();return true end

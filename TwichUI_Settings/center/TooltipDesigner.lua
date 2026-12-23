@@ -549,10 +549,6 @@ function S.TooltipDesigner(parent, width, w)
             if kind == "item" and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
             tip:Hide()
         end
-        -- never let the last line or the outlines fall outside what the tooltip draws
-        local last = own > 0 and Line(tip:NumLines() or 0)
-        local floor, edge = last and last:GetBottom(), tip:GetBottom()
-        if floor and edge and floor < edge + 8 then tip:SetHeight(tip:GetTop() - floor + 10) end
         local reach, origin = 0, tip:GetLeft()
         for i = 1, own > 0 and tip:NumLines() or 0 do
             for _, side in ipairs({ "TextLeft", "TextRight" }) do

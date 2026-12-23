@@ -56,6 +56,7 @@ local function Writable(profile) return not S.reviewPrivacy and profile==Generat
 local function RulesFor(section) return function(row) return row.section and row.section:GetName()==section end end
 
 local HEIGHT,SHELF=574,290
+local LOOT_SHELF=240   -- the loot rules keep a large sample beside them, so their list is narrower
 local function Capital(text) return (tostring(text or ""):gsub("^%l",string.upper)) end
 
 local function LootPanel(parent,width,w)
@@ -162,7 +163,7 @@ local function LootPanel(parent,width,w)
     for _,kind in ipairs(Ru.ORDER) do library[#library+1]={key=kind,name=Ru.TYPES[kind].label,brief=Phrase(Ru.NewCondition(kind))} end
     local function SampleOptions() return {allowUpgrade=LR.Get("autoUpgrade")} end
 
-    ws=E.Workspace(parent,width,HEIGHT,w,{noun="rule",shelfWidth=SHELF,
+    ws=E.Workspace(parent,width,HEIGHT,w,{noun="rule",shelfWidth=LOOT_SHELF,
         empty="Choose a loot rule, or create one to begin.",
         present=function() return Draft()~=nil end,
         shelf={title="Rule priority",noun="rule",create={label="+ New loot rule",choices=create},
@@ -748,7 +749,7 @@ S.Register("lootRolls",function(w)
         }})
 end)
 S.Register("lootRules",function(w)
-    U.CombatWorkspace(w,{previewTitle="Selected rule sample",preview=LootSample,previewWidth=356,tabs={
+    U.CombatWorkspace(w,{previewTitle="Selected rule sample",preview=LootSample,previewWidth=392,tabs={
         {key="rules",label="Rules",build=LootPanel},
         {key="automation",label="Automatic rolling",groups={{title="Automatic rolling",description="Rules are tried in order, and only while the roll card is counting down.",
             rows={function() return true end}}}},

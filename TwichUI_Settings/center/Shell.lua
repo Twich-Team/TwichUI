@@ -128,7 +128,7 @@ local function NavPaint()
             local inside=D and not open and D.GroupBadge(category.key)
             button:SetBadge(inside or nil, inside and D.GroupSummary(category.key))
             if button:IsShown() and group==category.key then chosenY=y end
-            y=y+S.NAV_HEIGHT.category+4
+            y=y+S.NAV_HEIGHT.category+2
             childTop[category.key]=y
             for _,child in ipairs(list) do
                 local chosen=root and root.key==child.route or compact and child.route=="reminders" or false

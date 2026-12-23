@@ -32,7 +32,7 @@ end
 ---------------------------------------------------------------------------
 -- A navigation row. kind: "category" (illustration, chevron when it has pages) or "feature".
 ---------------------------------------------------------------------------
-local ROW = { category = 40, feature = 31 }
+local ROW = { category = 36, feature = 26 }   -- the longest open category fits without scrolling
 S.NAV_HEIGHT = ROW
 
 function S.NavRow(ctx, parent, kind, label, icon, click)
