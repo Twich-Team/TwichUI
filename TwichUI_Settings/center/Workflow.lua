@@ -57,6 +57,7 @@ end
 --   note(key)     -> a quiet line when nothing stops it
 --   primary(key)  -> the primary button's words ("Continue" by default)
 --   final = key   -> the step whose primary action calls finish() instead of moving on
+--   complete = key -> the step after the work is done: only the primary action is offered
 --   finish()      -> that action
 --   cancel()      -> leaving from any step
 --   entered(key)  -> a step became current (paint it)
@@ -69,7 +70,9 @@ function S.Workflow(ctx, parent, spec)
     flow.frame = root
     local labels = {}
     for i, step in ipairs(spec.steps) do labels[i] = step.label end
-    local paintSteps = S.StepIndicator(ctx, root, 0, width, labels, function(i) flow:Go(i) end)
+    local paintSteps = S.StepIndicator(ctx, root, 0, width, labels, function(i)
+        if spec.complete ~= spec.steps[flow.at].key then flow:Go(i) end
+    end)
     local bodies = {}
     for i, step in ipairs(spec.steps) do
         local body = C.Frame(ctx, "Frame", root)
@@ -99,8 +102,10 @@ function S.Workflow(ctx, parent, spec)
         primary:SetEnabled(not stop and not S.reviewPrivacy)
         local first = self.at - 1
         while first >= 1 and self.skipped[first] do first = first - 1 end
-        back:SetShown(first >= 1)
-        cancel:SetShown(true)
+        -- a finished step has nothing to cancel or go back to
+        local over = spec.complete == key
+        back:SetShown(first >= 1 and not over)
+        cancel:SetShown(not over)
     end
     function flow:Go(i, instant)
         i = math.max(1, math.min(#spec.steps, i))

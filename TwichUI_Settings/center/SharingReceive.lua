@@ -185,6 +185,7 @@ function S.SharingReceive(ctx, view, width, api)
             return "Continue"
         end,
         finish = function() Apply() end,
+        complete = "done",
         cancel = function() api.leave() end,
         entered = function(step) if painters[step] then painters[step]() end end,
     })

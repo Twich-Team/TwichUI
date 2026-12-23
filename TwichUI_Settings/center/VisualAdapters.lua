@@ -197,7 +197,7 @@ S.Register("camping", function(w)
                             title = entry.kind == "eat" and "Eat button" or entry.group and entry.name or NAME[unit],
                             x = at.x, y = at.y, w = at.size, h = at.size }
                     end
-                    empty:SetText(#list == 0 and "Nothing on the bar for this character yet." or "")
+                    empty:SetText(#list == 0 and "Nothing on the bar yet.\nTry Show unavailable." or "")
                     if #list == 0 then return 260, 40, parts end
                     return fw, fh, parts
                 end,

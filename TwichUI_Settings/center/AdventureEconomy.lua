@@ -454,6 +454,7 @@ local function NavigationSample(parent,width,height,w)
     local preview=NF.New(true,"TwichUISettingsCenterNavigationSample"..w.page)
     local f=preview.f
     f:SetParent(parent);f:SetClampedToScreen(false)
+    f:SetFrameStrata(parent:GetFrameStrata());f:SetFrameLevel(parent:GetFrameLevel()+5)   -- it was drawing behind the window
     f:ClearAllPoints();f:SetPoint("TOP",parent,"TOP",0,-10)
     local arrow=parent:CreateTexture(nil,"ARTWORK")
     arrow:SetTexture(R.PATH..[[media\textures\nav-arrow-bronze]])
@@ -729,6 +730,9 @@ local function KnowledgeCollection(parent,width,w)
         rows[i]=row
     end
     local summary=U.Text(records,"","supporting",16,PAGE*44+22,listW-220)
+    -- the empty list says what would fill it
+    local nothing=U.Text(records,"","body",40,150,listW-80)
+    nothing:SetJustifyH("CENTER")
     local previous=U.Button(records,"Previous",listW-200,PAGE*44+16,92,function() start=math.max(1,start-PAGE);refresh() end,"secondary",28)
     local following=U.Button(records,"Next",listW-102,PAGE*44+16,90,function() start=start+PAGE;refresh() end,"secondary",28)
 
@@ -737,7 +741,7 @@ local function KnowledgeCollection(parent,width,w)
     local facts=U.Text(detail,"","body",14,66,detailW-28)
     name:SetMaxLines(2);facts:SetMaxLines(11)
     local AUDIENCES={{"party","Group"},{"guild","Guild"},{"whisper","Player…"}}
-    local function ShareRow(panel,x,y,span,entries,scope)
+    local function ShareRow(panel,x,y,span,entries,scope,out)
         local buttons={}
         local each=math.floor((span-12)/3)
         for i,entry in ipairs(AUDIENCES) do
@@ -750,15 +754,17 @@ local function KnowledgeCollection(parent,width,w)
             C.Tooltip(w.ctx,b,{title="Send to "..(audience=="party" and "your group" or audience=="guild" and "your guild" or "a player"),
                 text=function() return KN.Unavailable(audience) or "They choose whether to add what you send." end})
             buttons[#buttons+1]={button=b,audience=audience}
+            if out then out[#out+1]=b end
         end
         return function(has)
             for _,item in ipairs(buttons) do item.button:SetEnabled(has and not KN.Unavailable(item.audience)) end
         end
     end
     local sendLabel=U.Text(detail,"Send this record","supporting",14,PAGE*44-70,detailW-28)
+    local sendButtons={}
     local sendOne=ShareRow(detail,14,PAGE*44-50,detailW-28,function()
         return selected and KN.Row(selected) and {selected} or {}
-    end,function() local row=KN.Row(selected);return row and row.name or "this NPC" end)
+    end,function() local row=KN.Row(selected);return row and row.name or "this NPC" end,sendButtons)
     local function Present(entry)
         for _,other in ipairs(R.NpcStore.Entries()) do if rawequal(other,entry) then return true end end
         return false,"It's no longer in your list."
@@ -820,6 +826,8 @@ local function KnowledgeCollection(parent,width,w)
         local total=KN.Total()
         summary:SetText(#list>0 and ("%d–%d of %d"):format(start,math.min(start+PAGE-1,#list),#list)
             or total==0 and "Nothing noted yet." or "No records match these filters.")
+        nothing:SetText(#list>0 and "" or total==0 and "Vendors, trainers and services you deal with are written down here, along with any that other TwichUI users send you."
+            or "Nothing matches. Reset filters to see every record.")
         previous:SetEnabled(start>1);following:SetEnabled(start+PAGE-1<#list)
         if row then
             local d=KN.Details(row)
@@ -835,7 +843,9 @@ local function KnowledgeCollection(parent,width,w)
             name:SetText("No record selected")
             facts:SetText("Choose a record to see where it stands, what it offers and how it became known.")
         end
-        sendLabel:SetAlpha(row and 1 or .55);sendOne(row~=nil);forgetOne:SetEnabled(row~=nil)
+        -- actions for a record only when there is one
+        sendLabel:SetShown(row~=nil);for _,b in ipairs(sendButtons) do b:SetShown(row~=nil) end
+        sendOne(row~=nil);forgetOne:SetShown(row~=nil);forgetOne:SetEnabled(row~=nil)
         shownCount:SetText(("%d of %d records%s"):format(#list,total,KN.Active(flt) and "" or " · filter to delete a set"))
         sendAll(#list>0);forgetAll:SetEnabled(#list>0 and KN.Active(flt)==true)
         clear:SetEnabled(clearMap~=nil)
