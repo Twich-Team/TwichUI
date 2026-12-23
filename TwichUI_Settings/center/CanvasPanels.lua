@@ -172,7 +172,7 @@ function V.Library(w, parent, x, y, width, height, items, spec)
         icon:SetSize(size, size); icon:SetPoint("LEFT", 6, 0); icon:SetTexture(item[3])
         local label = U.Text(tile, item[2], "supporting", 0, 0, rowW - 66)
         label:ClearAllPoints(); label:SetPoint("LEFT", 40, 0); label:SetPoint("RIGHT", -24, 0)
-        label:SetJustifyH("LEFT"); label:SetMaxLines(2); label:SetTextColor(w.ctx:Color("titleText"))
+        label:SetJustifyH("LEFT"); label:SetMaxLines(2); label:SetSpacing(2); label:SetTextColor(w.ctx:Color("titleText"))
         -- one slot at the end of the row: the green check while in use, a plus under the pointer otherwise
         local mark = tile:CreateTexture(nil, "OVERLAY", nil, 2)
         mark:SetTexture(R.PATH .. [[media\guides\status-done-small.tga]])
@@ -222,13 +222,16 @@ function V.Library(w, parent, x, y, width, height, items, spec)
                     at = at + 25
                 end
                 -- a label that wraps gets a taller row, so its two lines never touch the rows beside it
-                local h = C.TextWidth(t.label) > rowW - 64 and math.max(rowH, 42) or rowH
+                local h = C.TextWidth(t.label) > rowW - 64 and math.max(rowH, 46) or rowH
                 U.Place(t.tile, body, 0, at, rowW, h)
                 at = at + h + gap
             end
         end
         if search then
             none = none or U.Text(body, "Nothing matches.", "supporting", 2, 4, rowW - 4)
+            -- a caller whose whole list can be filtered away says why, when no search is the reason
+            none:SetText(query == "" and spec.empty and spec.empty() or "Nothing matches.")
+            none:SetWordWrap(true)
             none:SetShown(at == 0)
         end
         body:SetHeight(math.max(1, at))

@@ -264,7 +264,9 @@ function S.VisualEditor(w, spec)
             -- the surface under everything, then a labelled tab for the composition as a whole
             out[1] = { key = "background", object = surfaces.background and "background" or "whole",
                 title = surfaces.background and ObjectName("background") or wholeName, x = 0, y = 0, w = fw, h = fh }
-            out[2] = { key = "whole", title = wholeName, tab = wholeName, x = 0, y = 0, w = fw, h = fh }
+            local tab, on = wholeName, selected and ObjectOf(selected)
+            if on and on ~= "whole" then tab = wholeName .. " › " .. ObjectName(selected) end
+            out[2] = { key = "whole", title = wholeName, tab = tab, x = 0, y = 0, w = fw, h = fh }
             local t, all = 9 / scale, { x = 0, y = 0, w = fw, h = fh }
             for side, edge in ipairs(surfaces.border and { { -t * .6, -t * .6, fw + t * 1.2, t }, { -t * .6, fh - t * .4, fw + t * 1.2, t },
                 { -t * .6, 0, t, fh }, { fw - t * .4, 0, t, fh } } or {}) do
@@ -585,7 +587,7 @@ function S.VisualEditor(w, spec)
                 Field(behaviour, row, wide - 14, false, function() return row:Shown() == true end)
             end
         end
-        tabs = C.Segmented(ctx, w, 220, { { value = "design", label = "Design" }, { value = "behaviour", label = "Behavior" } }, "design",
+        tabs = C.Tabs(ctx, w, 220, { { value = "design", label = "Design" }, { value = "behaviour", label = "Behavior" } }, "design",
             function(value) mode = value; if drag then drag.Cancel() end; refresh() end)
         U.Place(tabs, w, 0, 2, 220)
     end

@@ -4,10 +4,10 @@ local held=false
 TwichUI.Persist={IsHeld=function() return held end}
 dofile((REPO or "") .. "TwichUI_Settings/Discovery.lua")
 local D=TwichUI.SettingsDiscovery
-assert(D.UnreadCount()==4 and D.GroupBadge("home")=="New" and D.GroupBadge("combat")=="Updated")
+assert(D.UnreadCount()==5 and D.GroupBadge("home")=="New" and D.GroupBadge("combat")=="Updated")
 assert(TwichUISettingsDiscoveryDB==nil, "reads do not initialize account data")
 assert(D.Badge("overview")=="Updated" and D.Badge("explore")=="New")
-assert(D.Visit("explore") and D.Badge("explore")==nil and D.UnreadCount()==3)
+assert(D.Visit("explore") and D.Badge("explore")==nil and D.UnreadCount()==4)
 assert(not D.Visit("explore"))
 TwichUISettingsDiscoveryDB.seen.obsolete=true
 assert(D.Visit("overview") and not TwichUISettingsDiscoveryDB.seen.obsolete, "writes retain only current manifest IDs")
@@ -20,5 +20,5 @@ held=true
 assert(not D.Visit("overview") and not TwichUISettingsDiscoveryDB, "held account data prevents writes")
 held=false
 TwichUI.SettingsKit.pages.explore=nil
-assert(D.UnreadCount()==3 and D.Badge("explore")==nil, "unavailable destinations are omitted")
+assert(D.UnreadCount()==4 and D.Badge("explore")==nil, "unavailable destinations are omitted")
 print("settings discovery OK")

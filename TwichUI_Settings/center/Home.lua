@@ -40,7 +40,7 @@ local function ProfileName()
     local P = R.Profiles
     local name = P and P.Current()
     if not name then return "Profile unavailable" end
-    if S.reviewPrivacy then return "Active profile" end
+    if S.reviewPrivacy then return "Profile name hidden in captures" end
     return (name:gsub("[%c]", "?"):gsub("|", "||"))
 end
 
@@ -69,7 +69,7 @@ S.Register("overview", function(w)
     local function RefreshBanner()
         profileLabel:SetText(ProfileName())
         local appearance = R.DesignTheme and R.DesignTheme.Appearance
-        themeLabel:SetText(appearance and next(appearance.Overrides()) and "Quiet Forged · Customized" or "Quiet Forged")
+        themeLabel:SetText("Active profile · " .. (appearance and next(appearance.Overrides()) and "Quiet Forged, customized" or "Quiet Forged"))
     end
     U.OnRefresh(w, RefreshBanner)
     RefreshBanner()
@@ -97,9 +97,11 @@ S.Register("overview", function(w)
     local rows = {}
     for i = 1, 3 do
         local row
-        row = U.QuietCard(w, 0, 436+(i-1)*66, listW, 56, function()
+        row = U.Card(w, 0, 436+(i-1)*66, listW, 56, function()
             U.Go(row.pageKey or "explore")
         end)
+        -- a quieter rim than a feature card: these are a list of places, not a gallery
+        for _, piece in ipairs(row.surfaceBorder or {}) do piece.art:SetAlpha(.6) end
         row.icon = U.Icon(row, "settingsDiscover", 16, 9, 36)
         row.nameText = U.Text(row, "", "controlLabel", 68, 7, listW-110)
         row.statusText = U.Text(row, "", "muted", 68, 29, listW-110)
@@ -119,8 +121,11 @@ S.Register("overview", function(w)
     end
     -- the art fills the card and falls off in one sweep behind the words, with no seam
     U.IllustratedShade(nextCard, 1, 1, sideW-2, nextH-2, "HORIZONTAL", .93):SetDrawLayer("BACKGROUND", 3)
+    -- and a second, local one under the words only, so bright art never competes with them
+    U.IllustratedShade(nextCard, 1, 1, math.floor(sideW*.7), nextH-2, "HORIZONTAL", .72):SetDrawLayer("BACKGROUND", 4)
     local nextTitle = U.Text(nextCard, "", "sectionTitle", 20, 24, sideW-40)
     local nextText = U.Text(nextCard, "", "body", 20, 56, math.floor(sideW*.62))
+    for _, words in ipairs({ nextTitle, nextText }) do words:SetShadowColor(0,0,0,1); words:SetShadowOffset(1,-1) end
     local target
     local nextButton = U.Button(nextCard, "Open", 20, nextH-52, 200, function() if target then U.Go(target) end end, "primary", 34)
     local function RefreshRecent()
@@ -143,7 +148,7 @@ S.Register("overview", function(w)
     end
     U.OnRefresh(w, RefreshRecent)
     RefreshRecent()
-    w:SetHeight(616)
+    w:SetHeight(654)   -- three rows end at 624; the utility below them keeps its own breathing room
     -- general settings stay reachable as a quiet utility under the recent work
     U.AppendDetails(w,{detailLabel="General settings & help",detailWidth=260,fallback=false})
 end)

@@ -33,6 +33,8 @@ end
 
 local TOP, BODY, LEFT, RIGHT, GAP = 42, 520, 200, 300, 10
 local BOX, MARGIN = 300, 20   -- the waiting size, and the room for locks beside the tooltip
+-- TwichUI adds lines to item tooltips only; other subjects are shown as the game draws them.
+local OTHER = { spell = "spell", player = "player" }
 local NEWER = "These settings were saved by a newer TwichUI, so they are left alone."
 
 -- Representative examples, by id: the game supplies every word of them. "equipped" is the player's own weapon;
@@ -272,7 +274,8 @@ Content.Register({
         local function Section()
             local k = env.selected()
             -- with nothing chosen it appears only when the feature is off, so there is always a way to turn it on
-            return env.layout() ~= nil and (k == "section:worth" or ((k == nil or k == "tooltip") and not env.draft().enabled))
+            return env.layout() ~= nil and env.subject() == "item"
+                and (k == "section:worth" or ((k == nil or k == "tooltip") and not env.draft().enabled))
         end
         local enable = U.Button(stack.body, "", 0, 0, width, function()
             env.edit(function() env.d.SetEnabled(not env.draft().enabled) end)
@@ -364,7 +367,8 @@ function S.TooltipDesigner(parent, width, w)
     end
     local silent = {}
     function env.subject() return Parse(example) end
-    function env.isGear() local kind, id = Parse(example); return kind == "item" and IsGear(id) end
+    -- the equipped main hand is gear even before the game has described the item
+    function env.isGear() local kind, id = Parse(example); return example == "equipped" or kind == "item" and IsGear(id) end
     function env.mute(id) silent[id] = true end
     function env.silent(id) return silent[id] == true end
     function env.shift() return held == "shift" end
@@ -550,6 +554,7 @@ function S.TooltipDesigner(parent, width, w)
         art.loading:SetShown(own == 0)
         if own == 0 then
             if kind == "item" and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+            if kind == "spell" and C_Spell and C_Spell.RequestLoadSpellData then C_Spell.RequestLoadSpellData(id) end
             tip:Hide()
         end
         local reach, origin = 0, tip:GetLeft()
@@ -659,6 +664,10 @@ function S.TooltipDesigner(parent, width, w)
         for i, item in ipairs(items) do list[i] = { item[1], item[2], item[3], item[2], item[5] } end
         ui.library = V.Library(w, parent, 0, TOP, LEFT, BODY, list, {
             title = "Content", intro = "Click or drag into the tooltip.", search = true, groups = true,
+            empty = function()
+                local kind = env.subject()
+                return OTHER[kind] and ("Nothing to add to " .. OTHER[kind] .. " tooltips. Preview an item to edit your lines.") or nil
+            end,
             click = function(id)
                 ui.drag.Cancel()
                 local p = Owner(id)
@@ -730,7 +739,11 @@ function S.TooltipDesigner(parent, width, w)
             select = function(node) env.select(node and Resolve(node.key) or nil) end,
             menu = function(node) return Actions(node and Resolve(node.key) or selected) end,
             zoomed = function() ui.bar:Paint() end,
-            idle = function() return "Click a line to edit it, or drag it to reorder." end,
+            idle = function()
+                local kind = env.subject()
+                if OTHER[kind] then return "This " .. kind .. " tooltip is the game's own. Nothing in it is edited here." end
+                return "Click a line to edit it, or drag it to reorder."
+            end,
             -- the tooltip is a small object: keep the chrome allowance tight so it is drawn as large as it can be
             margins = { 60, 110 },
         })
@@ -741,9 +754,11 @@ function S.TooltipDesigner(parent, width, w)
         art.loading = U.Text(art, "Waiting for the game to load this one…", "supporting", MARGIN, 30, BOX)
         -- item and spell words can arrive after the first ask
         art:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-        art:SetScript("OnEvent", function(_, _, id)
+        pcall(art.RegisterEvent, art, "SPELL_DATA_LOAD_RESULT")
+        art:SetScript("OnEvent", function(_, event, id)
             local kind, wanted = Parse(example)
-            if art:IsVisible() and kind == "item" and id == wanted then refresh() end
+            local mine = event == "SPELL_DATA_LOAD_RESULT" and "spell" or "item"
+            if art:IsVisible() and kind == mine and id == wanted then refresh() end
         end)
         ui.drag = V.Drag(w, {
             describe = Describe,
@@ -791,7 +806,7 @@ function S.TooltipDesigner(parent, width, w)
         local cx, cy, cw = ui.stage:Chrome(2)
         ui.context = V.ContextBar(w, parent, cx, cy, cw, 130)
         ui.context:Scope(function()
-            if not selected then return "Nothing selected" end
+            if not selected then return OTHER[env.subject()] and "Game tooltip" or "Nothing selected" end
             if selected == "tooltip" then return "Whole tooltip" end
             local p = env.provider(selected)
             if p then return (p.describe(env, selected)) end
@@ -813,7 +828,7 @@ function S.TooltipDesigner(parent, width, w)
         Button("rowDown", nil, "move", HasVisibility, function() ShiftLine(1) end,
             { label = "Move down", enabled = function() return CanShift(1) end })
         Button("remove", nil, "destroy", Removable, function() Remove() end, { label = "Remove", side = "end" })
-        Button("reset", "Reset layout", "reset", function() return env.layout() ~= nil end, function()
+        Button("reset", "Reset layout", "reset", function() return env.layout() ~= nil and env.subject() == "item" end, function()
             U.Confirm(w, "Restore the default layout? Save applies it to your tooltip.", function()
                 env.edit(function() d.ResetLayout(true) end)
                 env.select(nil)
@@ -836,7 +851,9 @@ function S.TooltipDesigner(parent, width, w)
             if not ok and ui.status then ui.status:SetText(launcher.Explain(why)); return end
             S.Refresh(); refresh()
         end, "primary")
-        ui.stack:Add(open, 32, function() return d ~= nil and env.layout() == nil and (not selected or selected == "tooltip" or selected == "section:worth") end)
+        ui.stack:Add(open, 32, function()
+            return d ~= nil and env.layout() == nil and env.subject() == "item" and (not selected or selected == "tooltip" or selected == "section:worth")
+        end)
         env.painter(function()
             local launcher = Launcher()
             open:SetEnabled(launcher ~= nil and (not launcher.Enabled or launcher.Enabled()) == true)
@@ -885,7 +902,11 @@ function S.TooltipDesigner(parent, width, w)
             -- TwichUI's lines are for items: on another kind of preview they are dimmed, and stay configured
             if Parse(example) ~= "item" then return present, "Shown on item tooltips only.", false end
             return present, note, drawn ~= false
-        end, selected and select(2, Target(selected)))
+        end, selected and select(2, Target(selected)), function(id)
+            -- only what can apply to the previewed subject is offered; hidden entries stay configured
+            if OTHER[env.subject()] then return false end
+            return id ~= "gear" or env.isGear()
+        end)
         local L = env.layout()
         if d and L then
             local said, tone = d.Said()
@@ -908,6 +929,8 @@ function S.TooltipDesigner(parent, width, w)
             heading, words = "Background and border", "These are the game's tooltip art. TwichUI doesn't restyle them, so there is nothing to format here. Headings, dividers and blank space are under Separators."
         elseif selected and selected:match("^game:") then
             heading, words = "Locked line", "This comes from the game or another addon. TwichUI can't move, change or hide it."
+        elseif OTHER[env.subject()] then
+            heading, words = "Nothing to edit here", "TwichUI adds lines to item tooltips only. Preview an item to edit them."
         else
             heading, words = "Nothing selected", "Click a line in the tooltip, or drag one in from the list."
         end

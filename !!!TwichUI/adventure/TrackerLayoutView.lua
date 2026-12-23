@@ -164,8 +164,10 @@ local function PaintPart(entry, part, data, maxWidth, styleText)
     end
     local offset = iconSize > 0 and iconSize + 4 or 0
     entry.text:SetPoint("LEFT", offset, 0)
-    local w = math.min((id == "name" or id == "nextBoss") and 234 or 184,
-        math.ceil(entry.text:GetUnboundedStringWidth()) + 2)
+    -- The cap grows with the text, and a little slack covers the client measuring a scaled
+    -- string slightly narrower than it draws it (which cut the dungeon name short).
+    local w = math.min(((id == "name" or id == "nextBoss") and 234 or 184) * math.max(1, scale),
+        math.ceil(entry.text:GetUnboundedStringWidth() * 1.04) + 4)
     if id == "time" then w = math.max(w, math.ceil(54 * scale)) end
     entry.text:SetWidth(w)
     return w + offset, math.max(23, 24 * scale, styleText and entry.text:GetStringHeight() + 4 or 0)
