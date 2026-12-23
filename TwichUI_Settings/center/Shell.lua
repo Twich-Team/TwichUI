@@ -477,7 +477,7 @@ function S.Open(key,rowId)
     if headerOffset>0 then
         local displayed=feature and K.pages[feature] or K.pages[Presentation(key)] or page
         R.Icons.Apply(pageIcon,displayed.def.icon or page.def.icon or (K.Root(key) and K.Root(key).def.icon) or "workspaceSystem",47)
-        pageTitle:SetText(displayed.name); pageDescription:SetText(displayed.def.description or "")
+        pageTitle:SetText(displayed.def.cardName or displayed.name); pageDescription:SetText(displayed.def.description or "")
     end
     -- A feature the sharing format carries has one Share button, in the same place on every page.
     local group=headerOffset>0 and R:Enabled("setupSharing") and S.ShareGroup and S.ShareGroup(key)

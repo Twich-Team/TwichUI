@@ -265,7 +265,7 @@ local STATUS = {
 }
 
 K.Page({
-    key = "targetArt", icon = "targetArt", name = "Target Portrait Decorations", order = 97, group = "addons",
+    key = "targetArt", icon = "targetArt", name = "Target Portrait Decorations", cardName = "Target Portrait", order = 97, group = "addons",
     description = "Decorate your target's portrait with unique artwork for bosses, elites, and rare enemies.",
     keywords = "target portrait decorations modern portrait frames legacy dragons automatic fit ellesmereui ellesmere unit frame target frame dragon elite rare boss world boss rare elite classification artwork decoration portrait silver gold wings",
     overview = {

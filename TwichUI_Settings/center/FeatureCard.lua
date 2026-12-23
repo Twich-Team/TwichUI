@@ -85,7 +85,7 @@ function S.FeatureCard(parent, x, y, width, height, page, status, click)
     local card = S.CardFrame(parent, x, y, width, height, click)
     local ctx = card.ctx
     card:SetArtPath(S.CardArt(page.key))
-    local title = U.Text(card, page.name, "heading", 16, 0, width - 32)
+    local title = U.Text(card, page.def.cardName or page.name, "heading", 16, 0, width - 32)
     title:ClearAllPoints(); title:SetPoint("BOTTOMLEFT", 16, 32); title:SetPoint("BOTTOMRIGHT", -16, 32)
     title:SetJustifyH("LEFT"); title:SetMaxLines(2)
     title:SetShadowColor(0, 0, 0, 1); title:SetShadowOffset(1, -1)

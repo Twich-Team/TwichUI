@@ -8,7 +8,7 @@ local STATUS = {
     class = "Artwork is not available for this class.", texture = "Class artwork could not be loaded.",
 }
 K.Page({
-    key = "classPortrait", name = "Class Portrait Decorations", icon = "classPortrait", order = 98, group = "addons",
+    key = "classPortrait", name = "Class Portrait Decorations", cardName = "Player Portrait", icon = "classPortrait", order = 98, group = "addons",
     description = "Add a class-themed decorative frame around your EllesmereUI player portrait.",
     keywords = "class portrait decorations ellesmereui player artwork automatic fit size offset preview strata layer above front z level slim compact original artwork",
     overview = { label = "Class Portrait Decorations", tip = "Class artwork around your player portrait.",
