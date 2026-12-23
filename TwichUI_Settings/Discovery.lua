@@ -26,6 +26,8 @@ D.entries = {
         title = "Hazard alert rules", description = "Rules use the shared editor. Changes are kept when you save the rule." },
     { id = "2.5-navigation", kind = "Updated", page = "overview", icon = "workspaceHome",
         title = "Navigation", description = "New category artwork, a clearer sidebar and marks for what is new." },
+    { id = "2.5-workspaces", kind = "Updated", page = "chatClean", icon = "chatCleaning",
+        title = "Feature tabs", description = "Chat filters, world places, aura rules, pins and more are tabs at the top of their feature." },
     { id = "2.5-discovery", kind = "New", page = "whatsNew", icon = "settingsRelease",
         title = "Release discovery", description = "Keep track of new and updated features." },
 }

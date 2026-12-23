@@ -338,10 +338,10 @@ local function Build()
         nav[key]=S.NavRow(ctx,navBody,"category",group.label,group.utility and R.DesignTheme.Utility(group.utility,"brass",64) or IconPath(group.icon,64),function() navOpen[key]=nil; S.Open(route) end)
     end
     local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",mage="Mage",
-        magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Restock",workshop="Workshop",auction="Auction House",gear="Gear Comparison",
-        adventure="Adventure Center",chronicle="Journey Chronicle",navigation="Navigation",fishing="Fishing",pins="Pins & Pings",npcs="NPC Knowledge",guildLocations="Guild Locations",restedxp="RestedXP",
-        adventureTracker="Dungeon Tracker",camping="Camping",cozyBag="Sleeping Bag",reminders="Foresight",notifications="Notifications",hazard="Hazard Alerts",
-        tooltips="Tooltips",worldMap="World Map",mapToolbar="Map Toolbar",chatClean="Chat",targetArt="Target Portrait",classPortrait="Player Portrait",markers="Markers"}
+        magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Vendor Restocking",workshop="Workshop",auction="Auction House",gear="Gear Comparison",
+        adventure="Adventure Center",chronicle="Journey Chronicle",navigation="Navigation",fishing="Fishing",pins="Pins & Pings",npcs="Vendors & Trainers",guildLocations="Guild Locations",restedxp="RestedXP",
+        adventureTracker="Dungeon Tracker",camping="Camping",cozyBag="Cozy Sleeping Bag",reminders="Foresight",notifications="Notifications",hazard="Hazard Alerts",
+        tooltips="Tooltips",worldMap="World Map",mapToolbar="Map Toolbar",chatClean="Chat Cleaning",targetArt="Target Portrait",classPortrait="Player Portrait",markers="Markers"}
     for groupKey,list in pairs(childLists) do
         for _,page in ipairs(K.GroupPages(groupKey)) do
             local route=page.key

@@ -84,22 +84,21 @@ S.Register("overview", function(w)
     U.OnRefresh(w, RefreshNews)
     RefreshNews()
 
-    local leftW = math.floor((width-GAP)*.56)
-    local rightX, rightW = leftW+GAP, width-leftW-GAP
+    -- "Customize interface" above is the one way in to customizing: below it is only what was last worked on.
     local divider = R.DesignComponents.Divider(w.ctx, w)
     U.Place(divider, w, 0, 382, width, 1)
-    U.Section(w, "Recently edited", 0, 402, leftW)
-    U.Section(w, "Next step", rightX, 402, rightW)
+    U.Section(w, "Recently edited", 0, 402, width)
+    local cellW = math.floor((width-GAP*2)/3)
     local rows = {}
     for i = 1, 3 do
         local row
-        row = U.QuietCard(w, 0, 440+(i-1)*64, leftW, 56, function()
+        row = U.QuietCard(w, (i-1)*(cellW+GAP), 440, cellW, 56, function()
             U.Go(row.pageKey or "explore")
         end)
         row.icon = U.Icon(row, "settingsDiscover", 12, 10, 36)
-        row.nameText = U.Text(row, "", "controlLabel", 58, 8, leftW-88)
-        row.statusText = U.Text(row, "", "muted", 58, 30, leftW-88)
-        U.Text(row, "›", "heading", leftW-26, 16, 18)
+        row.nameText = U.Text(row, "", "controlLabel", 58, 8, cellW-88)
+        row.statusText = U.Text(row, "", "muted", 58, 30, cellW-88)
+        U.Text(row, "›", "heading", cellW-26, 16, 18)
         rows[i] = row
     end
     local function RefreshRecent()
@@ -115,16 +114,7 @@ S.Register("overview", function(w)
     end
     U.OnRefresh(w, RefreshRecent)
     RefreshRecent()
-    local nextStep = U.Card(w, rightX, 440, rightW, 211, function() U.Go("category:interface") end)
-    local stepArt = Art(nextStep, "settingsCustomize", 4, 4, rightW-8, 203)
-    stepArt:SetVertexColor(.88,.88,.88)
-    U.IllustratedShade(nextStep,4,4,rightW-8,203,"HORIZONTAL",.93)
-    U.Icon(nextStep, "settingsDiscover", 17, 13, 43)
-    local heading = U.Text(nextStep, "Continue your setup", "heading", 20, 72, rightW-40)
-    heading:SetShadowColor(0,0,0,1); heading:SetShadowOffset(1,-1)
-    U.Text(nextStep, "Fine-tune your interface.", "body", 20, 108, rightW-40)
-    U.Button(nextStep, "Open Interface ›", 20, 157, math.floor(rightW*.60), function() U.Go("category:interface") end, "primary", 34)
-    w:SetHeight(676)
+    w:SetHeight(520)
     U.AppendDetails(w,{detailLabel="General settings & help",fallback=false})
 end)
 
