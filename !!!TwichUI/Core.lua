@@ -179,7 +179,12 @@ end
 
 -- An error caught in one of our own handlers: noted for the troubleshooting report (if loaded), then
 -- handed to the game's error handler exactly as before. Nothing is hidden or replaced.
+-- The last few caught errors, this session only, for /tui ahdiagnose.
+R.RecentFaults = {}
 local function Fault(source, err)
+    local recent = R.RecentFaults
+    if #recent >= 10 then table.remove(recent, 1) end
+    recent[#recent + 1] = tostring(source) .. ": " .. tostring(err):sub(1, 300)
     if R.MapTrace and type(source) == "string" and source:match("^map ") then R.MapTrace("map-error") end
     if R.Diag then R.Diag.Error(source, err) end
     if Perf.on then Perf.Fault(source, err) end
@@ -543,6 +548,9 @@ COMMANDS = {
     end },
     { name = "ahdebug", usage = "ahdebug on|off|status", desc = "experimental Auction House replacement", fn = function(arg)
         if R.AuctionHost then R.AuctionHost.DebugCommand(arg) else Unavailable("Auction House") end
+    end },
+    { name = "ahdiagnose", usage = "ahdiagnose", desc = "copy a report about the Auction House window (run it with the window open)", fn = function()
+        if R.AHDiagnose then R.AHDiagnose.Show() else Unavailable("Auction House diagnosis") end
     end },
     { name = "ahproof", usage = "ahproof [on|off|status]", desc = "AH-1a lifecycle diagnostic (default off, 30 seconds, no replacement pages)", hidden = true, fn = function(arg)
         if R.AuctionHost then R.AuctionHost.Command(arg) else Unavailable("AH-1a diagnostic") end
