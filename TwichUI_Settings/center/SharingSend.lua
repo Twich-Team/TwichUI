@@ -14,7 +14,8 @@ local STEPS = { { key = "what", label = "What" }, { key = "contents", label = "C
     { key = "who", label = "Recipient" }, { key = "review", label = "Review" }, { key = "transfer", label = "Transfer" } }
 
 local function Words(parent, text, role, x, y, width, lines)
-    local fs = U.Text(parent, text, role, x, y, width)
+    -- the flow's quiet lines are read, not glanced at: body size in the supporting color
+    local fs = U.Text(parent, text, role == "muted" and "note" or role, x, y, width)
     fs:SetMaxLines(lines or 1)
     return fs
 end
@@ -197,10 +198,10 @@ function S.SharingSend(ctx, view, width, api)
         if ok then api.done("transfer") else failure = why; Repaint() end
     end
 
-    local bodyH = 660 - 112
+    local bodyH = 800 - 114
     local painters = {}
     flow = S.Workflow(ctx, view, {
-        width = width, height = 660, steps = STEPS, final = "review",
+        width = width, height = 800, steps = STEPS, final = "review",
         message = Stop,
         note = function(key)
             if key == "review" then return "They are asked before anything downloads." end
@@ -221,7 +222,7 @@ function S.SharingSend(ctx, view, width, api)
     for i, def in ipairs({ { "all", "My entire setup", "TwichUI, addon profiles and layout", Art("ShareSetup-1024") },
         { "features", "Selected features", "One or more parts of TwichUI", Art("ShareFeature-1024") },
         { "saved", "A saved setup", "The one you saved earlier", S.CardArt("profiles") } }) do
-        local card = Choice(ctx, what, (i - 1) * (bigW + 16), 58, bigW, 280, function() scope = def[1]; failure = nil; Repaint() end)
+        local card = Choice(ctx, what, (i - 1) * (bigW + 16), 58, bigW, 420, function() scope = def[1]; failure = nil; Repaint() end)
         card:SetArtPath(def[4])
         card.title:SetText(def[2]); card.text:SetText(def[3])
         card.scope = def[1]
@@ -281,7 +282,7 @@ function S.SharingSend(ctx, view, width, api)
     local more = Words(pick, "", "muted", 0, bodyH - 50 - 24, width)
 
     -- the whole setup: what kinds of thing go, on the left
-    local kinds = U.Panel(contents, 0, 50, 420, 440)
+    local kinds = U.Panel(contents, 0, 50, 420, bodyH - 50)
     local KIND = { { "twichui", "TwichUI settings" }, { "eui", "EllesmereUI profile" }, { "editMode", "Edit Mode layout" }, { "addons", "Other addons" } }
     local checks = {}
     for i, def in ipairs(KIND) do
@@ -305,7 +306,7 @@ function S.SharingSend(ctx, view, width, api)
     local savedNote = Words(kinds, "", "body", 14, 16, 392, 8)
 
     -- and which addons, on the right
-    local list = U.Panel(contents, 432, 50, width - 432, 440)
+    local list = U.Panel(contents, 432, 50, width - 432, bodyH - 50)
     local listTitle = Words(list, "Addon settings", "heading", 14, 12, width - 720)
     local input = C.Input(ctx, list, 230, "", function(box, _, user)
         if user then search, listAt = box:GetText():lower(), 0; Repaint() end
@@ -318,7 +319,7 @@ function S.SharingSend(ctx, view, width, api)
         if S.reviewPrivacy or InCombatLockdown() then return end
         ST:FindSettings()
     end, "secondary", 28)
-    local ROWS, rows = 9, {}
+    local ROWS, rows = 14, {}
     for i = 1, ROWS do
         local row
         row = C.Check(ctx, list, "", false, function(value)
@@ -435,10 +436,10 @@ function S.SharingSend(ctx, view, width, api)
     local audienceRow = C.Segmented(ctx, who, 420, { { value = "player", label = "One player" }, { value = "group", label = "My group" }, { value = "guild", label = "My guild" } }, "player",
         function(value) audience = value; failure = nil; Repaint() end)
     U.Place(audienceRow, who, width - 420, 10)
-    local peopleBox = C.Frame(ctx, "Frame", who); U.Place(peopleBox, who, 0, 58, width - 372, 430)
+    local peopleBox = C.Frame(ctx, "Frame", who); U.Place(peopleBox, who, 0, 58, width - 372, bodyH - 58)
     local cardW = math.floor((width - 372 - 12) / 2)
     local people = {}
-    for i = 1, 10 do
+    for i = 1, 16 do
         local card
         card = S.CardFrame(peopleBox, ((i - 1) % 2) * (cardW + 12), math.floor((i - 1) / 2) * 78, cardW, 68, function()
             recipient, failure = card.name, nil; Repaint()
@@ -487,13 +488,13 @@ function S.SharingSend(ctx, view, width, api)
     -----------------------------------------------------------------------
     local review = flow:Body("review")
     Words(review, "Review and send", "title", 0, 8, width)
-    local to = U.Panel(review, 0, 58, 340, 240)
+    local to = U.Panel(review, 0, 58, 340, bodyH - 58)
     U.Section(to, "To", 14, 12, 312)
     local face = to:CreateTexture(nil, "ARTWORK"); face:SetSize(72, 72); face:SetPoint("TOPLEFT", 18, -52)
     local toName = Words(to, "", "title", 104, 60, 222)
     local toNote = Words(to, "", "muted", 104, 96, 222, 2)
     local size = Words(to, "", "muted", 18, 150, 308, 4)
-    local included = U.Panel(review, 352, 58, width - 352, 430)
+    local included = U.Panel(review, 352, 58, width - 352, bodyH - 58)
     U.Section(included, "Included", 14, 12, width - 380)
     local lines = {}
     for i = 1, 7 do

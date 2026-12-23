@@ -58,8 +58,10 @@ function U.Settle(root)
 end
 local roles = { title = "windowTitle", heading = "sectionTitle", muted = "supporting", caption = "supporting", bodySmall = "supporting" }
 function U.Text(parent, text, role, x, y, width)
-    role = roles[role] or role or "body"
-    local fs = C.Text(Context(parent), parent, role, text, role == "supporting" and "supportText" or nil)
+    -- "note" reads at body size in the supporting color
+    local quiet = role == "note"
+    role = quiet and "body" or roles[role] or role or "body"
+    local fs = C.Text(Context(parent), parent, role, text, (quiet or role == "supporting") and "supportText" or nil)
     U.Place(fs, parent, x, y, width); fs:SetWordWrap(true); fs:SetJustifyV("TOP")
     return fs
 end

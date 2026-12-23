@@ -127,7 +127,7 @@ S.Register("sharing", function(w)
     local views = {}
     local function View(key)
         local f = C.Frame(ctx, "Frame", w)
-        U.Place(f, w, 0, 0, width, 660)
+        U.Place(f, w, 0, 0, width, 800)
         views[key] = f
         return f
     end
@@ -136,7 +136,7 @@ S.Register("sharing", function(w)
     end
     local function Heading(parent, title, sub)
         local t = Line(parent, title, "title", 0, 0, width - 140)
-        local s = Line(parent, sub, "muted", 0, 34, width - 140)
+        local s = Line(parent, sub, "note", 0, 34, width - 140)
         return t, s
     end
     local function Confirm(text, action, accept)
@@ -151,7 +151,7 @@ S.Register("sharing", function(w)
     -----------------------------------------------------------------------
     local home = View("home")
     Line(home, "Sharing", "title", 0, 0, 260)
-    Line(home, "Send and receive TwichUI setups.", "muted", 0, 34, 320)
+    Line(home, "Send and receive TwichUI setups.", "note", 0, 34, 320)
     local on = U.Field(home, "setupSharing", width - 560, 6, 270)
     local accepts = U.Field(home, "acceptSetups", width - 270, 6, 270)
 
@@ -165,7 +165,7 @@ S.Register("sharing", function(w)
         card:SetArtPath(Art(art))
         local tx = math.floor(cardW * .54)
         Line(card, title, "heading", tx, 34, cardW - tx - 12)
-        local body = U.Text(card, text, "muted", tx, 62, cardW - tx - 14)
+        local body = U.Text(card, text, "note", tx, 62, cardW - tx - 14)
         body:SetMaxLines(3)
         return U.Button(card, label, tx, cardH - 56, cardW - tx - 16, click, variant, 34)
     end
@@ -186,8 +186,8 @@ S.Register("sharing", function(w)
     -- the one thing to do on a tab, above its list
     local barRun
     local barButton = U.Button(home, "", 0, top + 40, 260, function() if barRun and not S.reviewPrivacy then barRun() end end, "secondary", 30)
-    local barNote = Line(home, "", "muted", 274, top + 48, width - 274)
-    local ROWS = math.max(3, math.floor((660 - small - 90) / 52))
+    local barNote = Line(home, "", "note", 274, top + 48, width - 274)
+    local ROWS = math.max(3, math.floor((800 - small - 90) / 52))
     local fits
     local rows = {}
     local list = C.Frame(ctx, "Frame", home)
@@ -197,18 +197,18 @@ S.Register("sharing", function(w)
         row.icon = Image(row, "", 12, 12, 24, 24)
         row.who = Line(row, "", "body", 48, 16, 170)
         row.what = Line(row, "", "body", 228, 16, width - 228 - 390)
-        row.status = Line(row, "", "muted", width - 384, 16, 160)
-        row.time = Line(row, "", "muted", width - 220, 16, 100, "RIGHT")
+        row.status = Line(row, "", "note", width - 384, 16, 160)
+        row.time = Line(row, "", "note", width - 220, 16, 100, "RIGHT")
         row.button = U.Button(row, "", width - 112, 8, 102, function() if row.run then row.run() end end, "secondary", 32)
         rows[i] = row
     end
-    local empty = U.Text(list, "", "muted", 14, 18, width - 28)
+    local empty = U.Text(list, "", "note", 14, 18, width - 28)
     list:EnableMouseWheel(true)
     list:SetScript("OnMouseWheel", function(_, delta) scroll = math.max(0, scroll - delta); Refresh() end)
 
     local way = U.Panel(home, 0, top + 40, width, 180)
     local transport = U.Field(way, "shareTransport", 14, 14, width - 28)
-    local transportHelp = U.Text(way, "", "muted", 14, 62, width - 28)
+    local transportHelp = U.Text(way, "", "note", 14, 62, width - 28)
     transportHelp:SetMaxLines(3)
     local groupCheck = U.Field(way, "groupCheck", 14, 126, width - 28)
 
@@ -326,7 +326,7 @@ S.Register("sharing", function(w)
         local y = tab == "inbox" and top or small
         for _, card in ipairs(heroes) do card:SetShown(tab == "inbox") end
         for _, button in ipairs(compact) do button:SetShown(tab ~= "inbox"); button:SetEnabled(On()) end
-        fits = math.max(3, math.floor((660 - y - 90) / 52))
+        fits = math.max(3, math.floor((800 - y - 90) / 52))
         U.Place(tabs, home, 0, y); U.Place(barButton, home, 0, y + 40, 260, 30); U.Place(barNote, home, 274, y + 48, width - 274)
         U.Place(list, home, 0, y + 80, width, fits * 52); U.Place(way, home, 0, y + 40, width, 180)
         local prefs = tab == "preferences"
@@ -395,12 +395,12 @@ S.Register("sharing", function(w)
     local headline = Line(board, "", "title", 14, 136, width - 28, "CENTER")
     local bar, fill = C.Progress(ctx, board, width - 160, 22, { ctx:Color("accentText") }, 0, false)
     U.Place(bar, board, 80, 184)
-    local percent = Line(board, "", "muted", 14, 212, width - 28, "CENTER")
+    local percent = Line(board, "", "note", 14, 212, width - 28, "CENTER")
     local steps = {}
     for i = 1, 3 do
         steps[i] = { icon = Image(board, "", half - 140, 238 + (i - 1) * 30, 22, 22), text = Line(board, "", "body", half - 108, 241 + (i - 1) * 30, 300) }
     end
-    local why = U.Text(board, "", "muted", 40, 336, width - 80)
+    local why = U.Text(board, "", "note", 40, 336, width - 80)
     why:SetJustifyH("CENTER"); why:SetMaxLines(2)
     local current
     local background = U.Button(board, "Run in background", half - 200, 374, 190, function() S.Close() end, "primary", 34)
@@ -543,5 +543,5 @@ S.Register("sharing", function(w)
         sending.Resume(); Show("send")
     elseif pending then w:ShowView(pending)
     else Show("home") end
-    w:SetHeight(660)
+    w:SetHeight(800)
 end)

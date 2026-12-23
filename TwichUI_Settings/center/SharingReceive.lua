@@ -18,7 +18,8 @@ local STEPS = { { key = "invite", label = "Invitation" }, { key = "contents", la
 local ROWS = 7
 
 local function Words(parent, text, role, x, y, width, lines)
-    local fs = U.Text(parent, text, role, x, y, width)
+    -- the flow's quiet lines are read, not glanced at: body size in the supporting color
+    local fs = U.Text(parent, text, role == "muted" and "note" or role, x, y, width)
     fs:SetMaxLines(lines or 1)
     return fs
 end
@@ -167,7 +168,7 @@ function S.SharingReceive(ctx, view, width, api)
         flow:Go(6)
     end
 
-    local height = 660
+    local height = 800
     local painters = {}
     flow = S.Workflow(ctx, view, {
         width = width, height = height, steps = STEPS, final = "apply",
@@ -306,7 +307,7 @@ function S.SharingReceive(ctx, view, width, api)
     -----------------------------------------------------------------------
     local choose = flow:Body("choose")
     local chooseTitle = Words(choose, "", "title", 0, 4, width)
-    local parts = U.Panel(choose, 0, 46, 420, 490)
+    local parts = U.Panel(choose, 0, 46, 420, height - 160)
     local KIND = { { "twichui", "TwichUI settings" }, { "addons", "Other addons' settings" }, { "eui", "EllesmereUI profile" } }
     local kinds = {}
     for i, def in ipairs(KIND) do
@@ -324,7 +325,7 @@ function S.SharingReceive(ctx, view, width, api)
     local editSelect = U.Button(parts, "Select to copy", 292, 352, 114, function() editBox:SetFocus(); editBox:HighlightText() end, "secondary", 30)
     local editHint = Words(parts, "Press Ctrl+C, then paste it in Edit Mode under Layouts, Import.", "muted", 14, 392, 392, 2)
 
-    local detail = U.Panel(choose, 432, 46, width - 432, 490)
+    local detail = U.Panel(choose, 432, 46, width - 432, height - 160)
     local detailTitle = Words(detail, "", "heading", 14, 12, width - 760)
     local asNew = C.Check(ctx, detail, "Save as a new profile (recommended)", true, function(v) newProfile = v == true; Repaint() end, false, { plain = true })
     U.Place(asNew, detail, width - 432 - 320, 8, 306)
