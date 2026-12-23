@@ -163,6 +163,7 @@ S.Register("camping", function(w)
         elements = {
             title = "On the bar", intro = "Click or drag onto the bar.", used = "On the bar. Drag to move it.", items = items,
             addLabel = "Add to bar", removeLabel = "Remove from bar", filterLabel = "Show unavailable",
+            markHidden = true,
             name = function(unit) return NAME[unit] end,
             object = Object,
             listed = function(unit) return usable[unit] == true end,
@@ -343,6 +344,7 @@ S.Register("food", function(w)
     S.VisualEditor(w, {
         page = "food", name = "Food and drink", whole = "Both buttons", surfaceNote = "Applies to both buttons.", extra = { "qolMageConjureFoodDrink" },
         objectName = function(key) return NAME[key] end,
+        headings = function(row) return Has(row.id, "opacity", "mouseover") and "Fading" or "Layout and counts" end,
         classify = function(row)
             if row.id == ROW.food then return "food" elseif row.id == ROW.drink then return "drink" end
             if Has(row.id, "border") then return "border" end

@@ -142,7 +142,7 @@ function V.Library(w, parent, x, y, width, height, items, spec)
         top = top + 36
     end
     local gap = 1
-    local rowH = math.max(31, math.min(40, math.floor((height - top - 4) / math.max(1, #items)) - gap))
+    local rowH = math.max(35, math.min(40, math.floor((height - top - 4) / math.max(1, #items)) - gap))
     local scroll, body = C.Scroll(w.ctx, panel, "compact")
     local rowW = width - 22
     U.Place(scroll, panel, 6, top, rowW, height - top - 4)
@@ -234,16 +234,16 @@ function V.Library(w, parent, x, y, width, height, items, spec)
         body:SetHeight(math.max(1, at))
         if (spec.search or spec.groups) and scroll.RequestLayout then scroll:RequestLayout() end
         for id, t in pairs(tiles) do
-            local present, _, visible, unavailable = stateOf(id)
+            local present, _, visible, unavailable, hidden = stateOf(id)
             t.tile:SetSelected(id == selected)
             -- shown: green check. Included, not drawn: struck eye. No use to this character: lock. Otherwise empty.
-            local art = unavailable and "lock" or present and not visible and "hide" or nil
+            local art = unavailable and "lock" or (hidden or present and not visible) and "hide" or nil
             t.badge:SetShown(art ~= nil)
             if art then t.badge:SetTexture(D.Utility(art, "brass", 16)) end
             t.mark:SetShown(present == true and art == nil)
             if present or art then t.plus:Hide() end
             t.icon:SetDesaturated(unavailable == true)
-            t.icon:SetAlpha(unavailable and .4 or present and not visible and .6 or 1)
+            t.icon:SetAlpha(unavailable and .4 or (hidden or present and not visible) and .6 or 1)
             t.label:SetAlpha(unavailable and .55 or 1)
         end
     end

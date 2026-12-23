@@ -546,7 +546,14 @@ function S.VisualEditor(w, spec)
             if entry then slot:SetLabel(entry.title or ObjectName(entry.key)) end
         end
     end
+    local lastHeading
     for _, row in ipairs(rows) do
+        -- a long list for the whole design is split under the design's own headings
+        local heading = spec.headings and objects[row.id] == "whole" and not quickIds[row.id] and spec.headings(row)
+        if heading and heading ~= lastHeading then
+            lastHeading = heading
+            stack:Heading(heading, function() return Inspected() == "whole" end)
+        end
         local function Current() return ObjectOf(selected) == objects[row.id] and row:Shown() == true end
         local function Beside() return Inspected() == objects[row.id] and row:Shown() == true end
         if held[row.id] then
@@ -638,7 +645,9 @@ function S.VisualEditor(w, spec)
             local id = ElementOf(selected)
             library:Paint(function(item)
                 local included, note, drawn = E.state(item)
-                return included, note, drawn ~= false, E.listed ~= nil and not E.listed(item)
+                local unavailable = E.listed ~= nil and not E.listed(item)
+                -- "hidden by you" is marked only where every unused item is one the player switched off
+                return included, note, drawn ~= false, unavailable, E.markHidden and not included and not unavailable
             end, id, E.listed and function(item) return showAll or E.listed(item) end or nil)
         end
         if not editing then return end

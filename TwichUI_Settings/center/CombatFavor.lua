@@ -52,15 +52,16 @@ S.Register("buffBack", function(w)
                 {value="buffBackIconSize",label="Buff icon"},{value="buffBackShowReturn",label="Return spell"}}
             element=C.Dropdown(w.ctx,parent,inner,choices,selected,function(id) Select(id) end)
             U.Place(element,parent,14,354)
-            local toolbar=U.PreviewToolbar(parent,14,394,inner,{controls={
-                {label=function()return fit and "Fit" or "Actual" end,title="Preview sizing",width=82,click=function()fit=not fit;w:Refresh()end},
+            element:Hide()   -- the parts are clicked directly; the list stays for the capture tool
+            local toolbar=U.PreviewToolbar(parent,14,354,inner,{controls={
+                {label=function() return "Edit in Design" end,title="Open the canvas",width=130,click=function() w:SelectCombatTab("appearance") end},
                 {label=function()return R.BuffBackList.Previewing() and "Hide sample" or "Place" end,title="Move sample on screen",width=120,
                     enabled=function()return not InCombatLockdown() end,click=function()
                         if S.reviewPrivacy or InCombatLockdown() then return end
                         R.BuffBackList.Preview(not R.BuffBackList.Previewing());w:Refresh()
                     end},
             }})
-            U.Text(parent,"Sample only. Return spells require a gameplay click.","caption",14,436,inner)
+            U.Text(parent,"Sample only. Return spells require a gameplay click.","caption",14,396,inner)
             parent:HookScript("OnHide",function() if R.BuffBackList.Previewing() then R.BuffBackList.Preview(false) end end)
             U.OnRefresh(parent, function()
                 sample.Refresh(inner - 18, 230,fit)
