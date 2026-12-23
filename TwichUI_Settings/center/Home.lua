@@ -44,15 +44,17 @@ local function ProfileName()
     return (name:gsub("[%c]", "?"):gsub("|", "||"))
 end
 
+local HERO_H = 224
 local function Editorial(parent, x, y, width, title, description, artKey, click)
-    local card = U.Card(parent, x, y, width, 224, click)
-    local art = Art(card, artKey, 4, 4, width-8, 169)
-    art:SetVertexColor(.83, .83, .83)
-    U.IllustratedShade(card,4,4,width-8,100,"VERTICAL",.72,true)
+    local card = S.CardFrame(parent, x, y, width, HERO_H, click)
+    R.Icons.Apply(card.art, artKey)
+    S.CoverArt(card.art, width - 2, HERO_H - 2); card.art:Show()
+    U.IllustratedShade(card, 1, 1, width - 2, 100, "VERTICAL", .72, true):SetDrawLayer("BACKGROUND", 3)
     local heading = U.Text(card, title, "title", 18, 17, width-56)
     heading:SetShadowColor(0,0,0,1); heading:SetShadowOffset(1,-1)
-    local caption = U.Text(card, description, "body", 18, 187, width-48)
-    U.Text(card, "›", "heading", width-28, 184, 18)
+    local caption = U.Text(card, description, "body", 18, 191, width-48)
+    caption:SetShadowColor(0,0,0,1); caption:SetShadowOffset(1,-1)
+    U.Text(card, "›", "heading", width-28, 188, 18)
     return card, caption
 end
 
@@ -87,20 +89,32 @@ S.Register("overview", function(w)
     -- "Customize interface" above is the one way in to customizing: below it is only what was last worked on.
     local divider = R.DesignComponents.Divider(w.ctx, w)
     U.Place(divider, w, 0, 382, width, 1)
-    U.Section(w, "Recently edited", 0, 402, width)
-    local cellW = math.floor((width-GAP*2)/3)
+    -- recent work on the left, the next useful step on the right
+    local listW = math.floor((width-GAP)*.6)
+    local sideW = width-listW-GAP
+    U.Section(w, "Recently edited", 0, 400, listW)
+    U.Section(w, "Next step", listW+GAP, 400, sideW)
     local rows = {}
     for i = 1, 3 do
         local row
-        row = U.QuietCard(w, (i-1)*(cellW+GAP), 440, cellW, 56, function()
+        row = U.QuietCard(w, 0, 436+(i-1)*62, listW, 54, function()
             U.Go(row.pageKey or "explore")
         end)
-        row.icon = U.Icon(row, "settingsDiscover", 12, 10, 36)
-        row.nameText = U.Text(row, "", "controlLabel", 58, 8, cellW-88)
-        row.statusText = U.Text(row, "", "muted", 58, 30, cellW-88)
-        U.Text(row, "›", "heading", cellW-26, 16, 18)
+        row.icon = U.Icon(row, "settingsDiscover", 16, 9, 36)
+        row.nameText = U.Text(row, "", "controlLabel", 68, 7, listW-110)
+        row.statusText = U.Text(row, "", "muted", 68, 29, listW-110)
+        U.Text(row, "›", "heading", listW-28, 15, 18)
         rows[i] = row
     end
+    local nextH = 178
+    local nextCard = S.CardFrame(w, listW+GAP, 436, sideW, nextH)
+    R.Icons.Apply(nextCard.art, "settingsCustomize")
+    S.CoverArt(nextCard.art, sideW-2, nextH-2); nextCard.art:Show()
+    U.IllustratedShade(nextCard, 1, 1, sideW-2, nextH-2, "HORIZONTAL", .94):SetDrawLayer("BACKGROUND", 3)
+    local nextTitle = U.Text(nextCard, "", "sectionTitle", 20, 24, sideW-40)
+    local nextText = U.Text(nextCard, "", "body", 20, 56, sideW-60)
+    local target
+    local nextButton = U.Button(nextCard, "Open", 20, nextH-52, 200, function() if target then U.Go(target) end end, "primary", 34)
     local function RefreshRecent()
         local recent = Recent()
         for i, row in ipairs(rows) do
@@ -111,11 +125,18 @@ S.Register("overview", function(w)
             row.statusText:SetText(page and PageStatus(page) or "Explore the directory")
             R.Icons.Apply(row.icon, page and page.def.icon or "settingsDiscover", 36)
         end
+        -- only real activity suggests a step: the feature last worked on, otherwise the look of the interface
+        local last = recent[1] and recent[1].page
+        target = last and last.key or "globalAppearance"
+        nextTitle:SetText(last and "Continue your setup" or "Make it yours")
+        nextText:SetText(last and ("Pick up where you left off in " .. last.name .. ".") or "Choose a finish, colors and fonts for TwichUI.")
+        nextButton:SetLabel(last and "Continue" or "Global appearance")
     end
     U.OnRefresh(w, RefreshRecent)
     RefreshRecent()
-    w:SetHeight(520)
-    U.AppendDetails(w,{detailLabel="General settings & help",fallback=false})
+    w:SetHeight(616)
+    -- general settings stay reachable as a quiet utility under the recent work
+    U.AppendDetails(w,{detailLabel="General settings & help",detailWidth=260,fallback=false})
 end)
 
 local function GroupLabel(key)

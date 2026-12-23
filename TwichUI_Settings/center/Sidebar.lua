@@ -39,10 +39,9 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     local b = C.Frame(ctx, "Button", parent)
     b:SetHeight(ROW[kind])
     local category = kind == "category"
-    local hover = C.Fill(ctx, b, "hoverBackground", .5); hover:Hide()
-    local wash = C.Fill(ctx, b, "selectionBackground", .9, "BORDER"); wash:Hide()
-    local accent = C.Fill(ctx, b, "accentText", 1, "ARTWORK")
-    accent:ClearAllPoints(); accent:SetPoint("TOPLEFT", 0, -3); accent:SetPoint("BOTTOMLEFT", 0, 3); accent:SetWidth(3); accent:Hide()
+    local lift = S.Surface(b, "button", "BACKGROUND", 0, { 0, 1 }); lift:SetShown(false); lift:SetAlpha(.6)
+    local hover = { Show = function() lift:SetShown(true) end, Hide = function() lift:SetShown(false) end }
+    local wash = S.Surface(b, "selected", "BORDER", 0, { 0, 1 }); wash:SetShown(false)
     local art
     if icon then
         art = b:CreateTexture(nil, "ARTWORK"); art:SetSize(26, 26); art:SetPoint("LEFT", 4, 0); art:SetTexture(icon)
@@ -78,7 +77,7 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     function b:SetBadge(badge, summary) mark:Set(badge, summary) end
     function b:SetSelected(on)
         selected = on == true
-        wash:SetShown(selected); accent:SetShown(selected)
+        wash:SetShown(selected); lift:SetAlpha(selected and 0 or .6)
         Paint()
     end
     function b:SetLabel(value) text:SetText(value) end
@@ -179,16 +178,9 @@ function S.WorkspaceBar(ctx, parent, width, click)
         local b = C.Frame(ctx, "Button", bar)
         b:SetHeight(PLATE)
         local plate = C.Nine(ctx, b, "Controls/button_neutral", 8)
-        -- a fine shadow under each plate lifts it off the tray
-        local shadow = b:CreateTexture(nil, "BACKGROUND", nil, -2)
-        shadow:SetColorTexture(0, 0, 0, .45); shadow:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 5, 1)
-        shadow:SetPoint("BOTTOMRIGHT", -5, -2)
         local brass = b:CreateTexture(nil, "OVERLAY")
         brass:SetColorTexture(.76, .60, .32, .95); brass:SetHeight(3)
         brass:SetPoint("BOTTOMLEFT", 9, 1); brass:SetPoint("BOTTOMRIGHT", -9, 1); brass:Hide()
-        local shine = b:CreateTexture(nil, "OVERLAY")
-        shine:SetColorTexture(1, .92, .74, .12); shine:SetHeight(1)
-        shine:SetPoint("TOPLEFT", 9, -2); shine:SetPoint("TOPRIGHT", -9, -2)
         -- every icon sits in the same square, whatever its own proportions
         local art = b:CreateTexture(nil, "ARTWORK"); art:SetSize(28, 28); art:SetPoint("CENTER", b, "LEFT", 32, 0)
         local text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -202,7 +194,6 @@ function S.WorkspaceBar(ctx, parent, width, click)
             local v = down and .8 or over and 1.18 or 1
             plate:Color(v, v, v, 1)
             brass:SetShown(on)
-            shine:SetShown(on or over)
             art:SetAlpha((on or over) and 1 or .82)
         end
         function b:Paint(value)

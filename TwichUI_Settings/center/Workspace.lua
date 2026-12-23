@@ -153,7 +153,7 @@ function U.Workspace(w,spec)
         LayPairs(groups)
         if detailButton then
             local label=spec.detailLabel or "Detailed settings"
-            U.Place(detailButton,w,0,y,width,35); detailButton:SetLabel(detailOpen and "‹ "..label or label.." ›")
+            U.Place(detailButton,w,0,y,spec.detailWidth or width,35); detailButton:SetLabel(detailOpen and "‹ "..label or label.." ›")
             y=y+47
             for _,group in ipairs(detailGroups) do group.view.frame:SetShown(detailOpen) end
             if detailOpen then LayPairs(detailGroups) end

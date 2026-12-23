@@ -162,21 +162,12 @@ function U.QuietCard(parent,x,y,width,height,click)
     local ctx=Context(parent)
     local card=C.Frame(ctx,"Button",parent)
     U.Place(card,parent,x or 0,y or 0,width,height)
-    local border=C.Fill(ctx,card,"separator")
-    border:SetDrawLayer("BACKGROUND",-4)
-    local interior=C.Fill(ctx,card,"panelBackground",.35)
-    interior:SetDrawLayer("BACKGROUND",-3)
-    interior:ClearAllPoints();interior:SetPoint("TOPLEFT",1,-1);interior:SetPoint("BOTTOMRIGHT",-1,1)
+    S.Surface(card,"raised","BACKGROUND",-4)
     card.visualState=C.RowState(ctx,card,{})
     local chosen=false
-    local function PaintEdge()
-        border:SetColorTexture(ctx:Color(chosen and "frameAccent" or "separator"))
-        border:SetAlpha(chosen and .9 or .55)
-    end
     function card:SetSelected(on)
-        chosen=on==true;self.visualState:SetSelected(chosen);PaintEdge()
+        chosen=on==true;self.visualState:SetSelected(chosen)
     end
-    ctx:Bind(card,PaintEdge)
     function card:SetFocused(on) self.visualState:SetFocused(on) end
     if click then card:SetScript("OnClick",function(self) if self:IsEnabled() then if R.UIFeedback then R.UIFeedback.Play("select") end;click(self) end end) end
     return card

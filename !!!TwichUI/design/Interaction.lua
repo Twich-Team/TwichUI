@@ -307,11 +307,13 @@ function C.BindChoiceButton(ctx,b,label,options)
     local hover=C.Fill(ctx,b,"hoverBackground",.75);hover:SetAlpha(0)
     local pressed=C.Fill(ctx,b,"inputBackground",.42,"ARTWORK");pressed:Hide()
     local selected,focused=false,false
-    local fade=ctx:Fader(b,function(v) hover:SetAlpha(v) end,0)
+    -- in a window with its own materials, tabs are words over a brass underline; only segmented controls keep a fill
+    local plain=ctx.reskin and options.tabs~=false
+    local fade=ctx:Fader(b,function(v) hover:SetAlpha(plain and v*.3 or v) end,0)
     local skin=options.surface or {}
     local function Paint()
-        b.selection:SetShown(selected);b.marker:SetShown(selected);b.focus:SetShown(focused and b:IsEnabled())
-        label:SetTextColor(ctx:Color(b:IsEnabled() and "bodyText" or "disabledForeground"))
+        b.selection:SetShown(selected and not plain);b.marker:SetShown(selected);b.focus:SetShown(focused and b:IsEnabled())
+        label:SetTextColor(ctx:Color(not b:IsEnabled() and "disabledForeground" or plain and selected and "accentText" or "bodyText"))
     end
     function skin:SetTabMode(tabs) b.marker:SetHeight(tabs and 2 or 1) end
     function skin:SetSelected(on) selected=on==true;b.choiceSelected=selected;b.twichSelected=selected;Paint() end
@@ -335,6 +337,7 @@ function C.Tab(ctx,parent,label,width,click,height)
     local b=C.Frame(ctx,"Button",parent);b:SetSize(width,height or G.controlHeight)
     local text=C.Text(ctx,b,"controlLabel",label);text:SetPoint("LEFT",6,0);text:SetPoint("RIGHT",-6,0);text:SetJustifyH("CENTER");text:SetWordWrap(false)
     local skin=C.Slice(ctx,b,"Controls/button_neutral",b:GetHeight());skin:Tint(.92)
+    if ctx.reskin then skin:SetShown(false) end
     C.BindChoiceButton(ctx,b,text,{surface=skin,tabs=true})
     b.quietForgedButton=skin
     function b:SetText(value) text:SetText(value) end
@@ -363,7 +366,7 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
             b.designChoice:SetSelected(yes)
             b.designChoice:SetFocused(focusIndex==i)
             if b.icon then b.icon:SetAlpha(b:IsEnabled() and 1 or .45) end
-            b.label:SetTextColor(ctx:Color(b:IsEnabled() and "bodyText" or "disabledForeground"))
+            b.label:SetTextColor(ctx:Color(not b:IsEnabled() and "disabledForeground" or tabs and ctx.reskin and yes and "accentText" or "bodyText"))
         end
     end
     local function Focus(index)
@@ -393,6 +396,11 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
         buttons[i] = b
     end
     local surface = C.Slice(ctx, f, "Controls/button_neutral", height); surface:Tint(.92)
+    local quiet = tabs and ctx.reskin
+    if quiet then
+        local rule = C.Fill(ctx, f, "separator", .8, "BORDER"); rule:ClearAllPoints()
+        rule:SetPoint("BOTTOMLEFT"); rule:SetPoint("BOTTOMRIGHT"); rule:SetHeight(1)
+    end
     local function Layout()
         local w = f:GetWidth() / math.max(1, #buttons)
         local minimum = config.minSegmentWidth or 0
@@ -403,7 +411,7 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
         local columns = math.max(1, math.ceil(#buttons / rows)); w = f:GetWidth() / columns
         for i, b in ipairs(buttons) do b:ClearAllPoints(); b:SetPoint("TOPLEFT", ((i - 1) % columns) * w, -math.floor((i - 1) / columns) * height); b:SetWidth(w) end
         if f:GetHeight() ~= rows * height then f:SetHeight(rows * height) end
-        surface:SetShown(rows == 1)
+        surface:SetShown(rows == 1 and not quiet)
     end
     function f:SetValue(v) selected = {}; for _, x in ipairs(config.multi and type(v) == "table" and v or {v}) do selected[x] = true end; Paint() end
     function f:GetValue() return Value() end

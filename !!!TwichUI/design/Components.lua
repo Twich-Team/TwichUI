@@ -369,6 +369,9 @@ end
 
 -- Three native textures, height-derived caps. Never stretch caps to fit the available horizontal space.
 function C.Slice(ctx, parent, key, height, layer)
+    -- a window with materials of its own (the Settings Center) supplies them here
+    local own = ctx.reskin and ctx:reskin(parent, key, layer)
+    if own then return own end
     local left = C.Art(ctx, parent, key .. "_left", layer or "BACKGROUND")
     local center = C.Art(ctx, parent, key .. "_center", layer or "BACKGROUND")
     local right = C.Art(ctx, parent, key .. "_right", layer or "BACKGROUND")
@@ -395,6 +398,8 @@ end
 -- The control art is 256x64 with its rounded rim inside the outer 12px, which these cuts keep whole.
 local NINE_X, NINE_Y = { 0, 12 / 256, 244 / 256, 1 }, { 0, 12 / 64, 52 / 64, 1 }
 function C.Nine(ctx, parent, key, corner, layer, sub)
+    local own = ctx.reskin and ctx:reskin(parent, key, layer, sub)
+    if own then return own end
     corner = corner or 6
     local s = { pieces = {} }
     for y = 1, 3 do for x = 1, 3 do
@@ -541,12 +546,13 @@ function C.RowState(ctx, row, options)
     local stripe=C.Fill(ctx,row,"panelBackground",1);stripe:SetAlpha(0)
     local navigation=options.variant=="navigation"
     local dropdown=options.variant=="dropdown"
-    local selected=dropdown and C.OptionSelection(ctx,row,math.max(20,row:GetHeight()-2)) or navigation and C.Slice(ctx,row,"Controls/nav_selected",math.max(22,row:GetHeight()),"BACKGROUND")
+    local own=not navigation and not dropdown and options.variant~="category" and ctx.reskin and ctx:reskin(row,"Controls/nav_selected","BACKGROUND")
+    local selected=own or dropdown and C.OptionSelection(ctx,row,math.max(20,row:GetHeight()-2)) or navigation and C.Slice(ctx,row,"Controls/nav_selected",math.max(22,row:GetHeight()),"BACKGROUND")
         or (options.variant=="category" and C.Fill(ctx,row,"categorySelection",1,"BACKGROUND") or C.Art(ctx,row,"Controls/nav_selected_center","BACKGROUND"))
-    if not navigation and not dropdown and options.variant~="category" then selected:SetAllPoints(); selected:SetTexCoord(0,1,.15,.85);selected:SetAlpha(.65) end
+    if not own and not navigation and not dropdown and options.variant~="category" then selected:SetAllPoints(); selected:SetTexCoord(0,1,.15,.85);selected:SetAlpha(.65) end
     selected:SetShown(false)
     local indicator
-    if navigation or options.variant==nil then
+    if not ctx.reskin and (navigation or options.variant==nil) then
         indicator=C.Fill(ctx,row,"frameAccent",.9,"OVERLAY")
         indicator:ClearAllPoints(); indicator:SetSize(2,math.max(8,row:GetHeight()-12)); indicator:SetPoint("LEFT",5,0); indicator:Hide()
     end
@@ -561,7 +567,7 @@ function C.RowState(ctx, row, options)
     local function Paint()
         local alpha=Enabled() and 1 or ctx:Get("opacity.interactionDisabled")
         if dropdown then selected:SetOptionState(chosen,Enabled());hover:SetAlpha(Enabled() and not chosen and fade.value*hoverOpacity or 0)
-        elseif navigation then selected:Tint(.94,alpha) else selected:SetAlpha(alpha*(options.variant=="category" and .8 or .65)) end
+        elseif navigation or own then selected:Tint(.94,alpha) else selected:SetAlpha(alpha*(options.variant=="category" and .8 or .65)) end
         selected:SetShown(chosen)
         if indicator then indicator:SetShown(chosen); indicator:SetAlpha(alpha) end
         pressed:SetShown(down and Enabled())
@@ -614,7 +620,7 @@ function C.BindNavigation(ctx,b,skin,text)
     end
     function skin:SetSelected(on)
         ResolveText()
-        selected=on==true;skin:SetArt("Controls/nav_selected");skin:SetShown(selected);marker:SetShown(selected)
+        selected=on==true;skin:SetArt("Controls/nav_selected");skin:SetShown(selected);marker:SetShown(selected and not ctx.reskin)
         b.navigationSelected=selected;b.twichSelected=selected
         b.labelColor=nil
         if text then text:SetTextColor(ctx:Color(b:IsEnabled() and "bodyText" or "disabledForeground")) end
@@ -670,7 +676,7 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     b.SetSelected = function(_, on)
         skin:SetArt("Controls/" .. (on and "nav_selected" or base))
         if variant == "nav" then skin:SetShown(on == true) end
-        if on and not selected then
+        if on and not selected and not ctx.reskin then
             selected = C.Fill(ctx, b, "frameAccent", .9, "OVERLAY")
             selected:ClearAllPoints(); selected:SetSize(2, height - 12); selected:SetPoint("LEFT", 5, 0)
         end

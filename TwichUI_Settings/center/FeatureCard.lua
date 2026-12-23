@@ -33,18 +33,18 @@ function S.CardFrame(parent, x, y, width, height, click)
     back:SetDrawLayer("BACKGROUND", -4)
     local art = card:CreateTexture(nil, "BACKGROUND", nil, 1)
     art:SetPoint("TOPLEFT", 1, -1); art:SetPoint("BOTTOMRIGHT", -1, 1); art:Hide()
-    local rim = {}
-    for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-        local line = card:CreateTexture(nil, "BORDER")
-        line:SetPoint(side[1]); line:SetPoint(side[2])
-        if side[3] then line:SetHeight(1) else line:SetWidth(1) end
-        rim[i] = line
-    end
+    card.art = art
+    -- one continuous fall into the dark, so words sit on the art without a caption box
+    local shade = card:CreateTexture(nil, "BACKGROUND", nil, 2)
+    shade:SetColorTexture(1, 1, 1, 1)
+    shade:SetPoint("BOTTOMLEFT", 1, 1); shade:SetPoint("BOTTOMRIGHT", -1, 1)
+    local rim = S.Surface(card, "rim", "BORDER", 0, nil, true)
     local hover, chosen = false, false
     local function Paint()
-        local lit = hover or chosen
-        local r, g, b = ctx:Color(lit and "frameAccent" or "separator")
-        for _, line in ipairs(rim) do line:SetColorTexture(r, g, b, lit and 1 or .75) end
+        rim:SetKind(chosen and "rim_selected" or hover and "rim_hover" or "rim")
+        local r, g, b = ctx:Color("windowBackground")
+        shade:SetGradient("VERTICAL", CreateColor(r, g, b, .96), CreateColor(r, g, b, 0))
+        shade:SetHeight(math.max(1, card:GetHeight() * .62))
         local n = hover and 1 or .9
         art:SetVertexColor(n, n, n)
     end
@@ -54,7 +54,7 @@ function S.CardFrame(parent, x, y, width, height, click)
         if path then art:SetTexture(path); Cover() end
     end
     function card:SetSelected(on) chosen = on == true; Paint() end
-    card:HookScript("OnSizeChanged", function() if art:IsShown() then Cover() end end)
+    card:HookScript("OnSizeChanged", function() if art:IsShown() then Cover() end; Paint() end)
     card:SetScript("OnEnter", function() if card:IsEnabled() and click then hover = true; Paint() end end)
     card:SetScript("OnLeave", function() hover = false; Paint() end)
     card:HookScript("OnHide", function() hover = false; Paint() end)

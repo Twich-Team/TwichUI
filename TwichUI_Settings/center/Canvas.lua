@@ -217,22 +217,11 @@ end
 -- The canvas and the panels beside it. No heavy frame art, so the design being edited is the brightest thing.
 V.GUTTER = 10
 -- Edge weight, strongest first: the window shell, controls, the canvas viewport, then these panel edges.
-local PANEL_RIM, VIEWPORT_RIM = .45, .7
 function V.Panel(ctx, parent, x, y, width, height)
     local p = C.Frame(ctx, "Frame", parent)
     U.Place(p, parent, x, y, width, height)
-    p.skin = C.Nine(ctx, p, "Controls/text_field", 8)
-    p.skin:Rim(PANEL_RIM)
-    -- The art gives the rounded rim only. Stretched over a tall panel its grain turns into streaks, so the inside
-    -- is a matte of the art's own charcoal, which looks the same at any size and scale.
-    local matte = p:CreateTexture(nil, "BACKGROUND", nil, 2)
-    matte:SetColorTexture(29 / 255, 30 / 255, 29 / 255, 1)
-    matte:SetPoint("TOPLEFT", 3, -3); matte:SetPoint("BOTTOMRIGHT", -3, 3)
-    -- panels separate from the window by a slightly lighter tone more than by their outline
-    local tone = C.Fill(ctx, p, "bodyText", .016, "BORDER")
-    tone:ClearAllPoints(); tone:SetPoint("TOPLEFT", 4, -4); tone:SetPoint("BOTTOMRIGHT", -4, 4)
-    local lift = C.Fill(ctx, p, "bodyText", .045, "BORDER")
-    lift:ClearAllPoints(); lift:SetPoint("TOPLEFT", 9, -2); lift:SetPoint("TOPRIGHT", -9, -2); lift:SetHeight(1)
+    -- tools sit on raised panels; the stage (V.Stage) recesses its own
+    p.skin = S.Surface(p, "raised")
     return p
 end
 
@@ -308,7 +297,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
     local top, outer = y, height
     local panel = V.Panel(ctx, parent, x, y, width, height)
     panel:SetFrameLevel(parent:GetFrameLevel())
-    panel.skin:Rim(VIEWPORT_RIM)
+    panel.skin:SetKind("recessed")
     for _, at in ipairs({ V.CHROME / 2 + 1, V.CHROME }) do
         local rule = C.Fill(ctx, panel, "separator", at == V.CHROME and .45 or .22, "BORDER")
         rule:ClearAllPoints(); rule:SetPoint("TOPLEFT", 4, -at); rule:SetPoint("TOPRIGHT", -4, -at); rule:SetHeight(1)

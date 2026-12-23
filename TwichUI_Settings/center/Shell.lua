@@ -291,7 +291,7 @@ end
 local function Build()
     if win then return end
     win=CreateFrame("Frame","TwichUISettingsCenterWindow",UIParent); win:SetSize(WIDTH,HEIGHT); win:SetPoint("CENTER"); win:SetFrameStrata("DIALOG"); win:SetClampedToScreen(true); win:EnableMouse(true); win:SetMovable(true); win:Hide()
-    ctx=Q.Context(win); Q.Window(win)
+    ctx=Q.Context(win); ctx.reskin=S.Reskin; Q.Window(win)
     C.HeaderSurface(ctx,win,6,61,7)
     local brand=win:CreateTexture(nil,"ARTWORK"); brand:SetTexture(R.ICON); U.Place(brand,win,19,10,46,46)
     U.Text(win,"TwichUI","windowTitle",77,15,146)

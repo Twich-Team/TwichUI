@@ -180,7 +180,7 @@ S.Register("sharing", function(w)
     local top, small = 66 + cardH + 16, 66 + 44
     local TABS = { { value = "inbox", label = "Inbox" }, { value = "saved", label = "Saved setups" }, { value = "activity", label = "Activity" },
         { value = "trusted", label = "Trusted players" }, { value = "compat", label = "Compatibility" }, { value = "preferences", label = "Preferences" } }
-    local tabs = C.Segmented(ctx, home, width, TABS, "inbox", function(value) tab, scroll, notice = value, 0, nil; Refresh() end)
+    local tabs = C.Tabs(ctx, home, width, TABS, "inbox", function(value) tab, scroll, notice = value, 0, nil; Refresh() end)
     U.Place(tabs, home, 0, top)
 
     -- the one thing to do on a tab, above its list
