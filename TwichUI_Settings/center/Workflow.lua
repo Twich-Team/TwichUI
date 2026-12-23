@@ -13,34 +13,33 @@ function S.StepIndicator(ctx, parent, y, width, labels, choose)
     for i, label in ipairs(labels) do
         local x = (i - 1) * span
         local b = C.Frame(ctx, "Button", parent)
-        U.Place(b, parent, x, y, span, 46)
-        local ring = C.Fill(ctx, b, "separator", 1, "BORDER")
-        ring:ClearAllPoints(); ring:SetSize(24, 24); ring:SetPoint("TOP", 0, 0)
-        local face = C.Fill(ctx, b, "panelBackground", 1, "ARTWORK")
-        face:ClearAllPoints(); face:SetSize(22, 22); face:SetPoint("CENTER", ring)
-        local number = U.Text(b, tostring(i), "controlLabel", 0, 0, 24)
-        number:ClearAllPoints(); number:SetPoint("CENTER", ring); number:SetJustifyH("CENTER")
-        local tick = C.Art(ctx, b, "Controls/checkmark", "OVERLAY")
-        tick:SetSize(14, 14); tick:SetPoint("CENTER", ring)
-        local name = U.Text(b, label, "muted", 0, 0, span - 8)
-        name:ClearAllPoints(); name:SetPoint("TOP", 0, -28); name:SetJustifyH("CENTER"); name:SetMaxLines(1)
+        U.Place(b, parent, x, y, span, 52)
+        local ring = CreateFrame("Frame", nil, b)
+        ring:SetSize(30, 30); ring:SetPoint("TOP", 0, 0)
+        local face = S.Surface(ring, "field", "BACKGROUND", 0, nil, true)
+        local number = U.Text(ring, tostring(i), "controlLabel", 0, 0, 30)
+        number:ClearAllPoints(); number:SetPoint("CENTER"); number:SetJustifyH("CENTER")
+        local tick = C.Art(ctx, ring, "Controls/checkmark", "OVERLAY")
+        tick:SetSize(16, 16); tick:SetPoint("CENTER")
+        local name = U.Text(b, label, "controlLabel", 0, 0, span - 8)
+        name:ClearAllPoints(); name:SetPoint("TOP", 0, -34); name:SetJustifyH("CENTER"); name:SetMaxLines(1)
         local before, after
         if i > 1 then
             before = C.Fill(ctx, b, "separator", 1, "ARTWORK")
-            before:ClearAllPoints(); before:SetPoint("LEFT", b, "TOPLEFT", 0, -12); before:SetPoint("RIGHT", ring, "LEFT", -6, 0); before:SetHeight(1)
+            before:ClearAllPoints(); before:SetPoint("LEFT", b, "TOPLEFT", 0, -15); before:SetPoint("RIGHT", ring, "LEFT", -8, 0); before:SetHeight(2)
         end
         if i < n then
             after = C.Fill(ctx, b, "separator", 1, "ARTWORK")
-            after:ClearAllPoints(); after:SetPoint("LEFT", ring, "RIGHT", 6, 0); after:SetPoint("RIGHT", b, "TOPRIGHT", 0, -12); after:SetHeight(1)
+            after:ClearAllPoints(); after:SetPoint("LEFT", ring, "RIGHT", 8, 0); after:SetPoint("RIGHT", b, "TOPRIGHT", 0, -15); after:SetHeight(2)
         end
         b:SetScript("OnClick", function() if b.done and choose then choose(i) end end)
-        items[i] = { button = b, ring = ring, number = number, tick = tick, name = name, before = before, after = after }
+        items[i] = { button = b, face = face, number = number, tick = tick, name = name, before = before, after = after }
     end
     return function(current, skipped)
         for i, item in ipairs(items) do
             local done, here = i < current, i == current
             item.button.done = done and not (skipped and skipped[i])
-            item.ring:SetColorTexture(ctx:Color((done or here) and "frameAccent" or "separator"))
+            item.face:SetKind(here and "selected" or done and "primary" or "field")
             item.number:SetShown(not done); item.tick:SetShown(done)
             item.tick:SetVertexColor(ctx:Color("accentText"))
             item.number:SetTextColor(ctx:Color(here and "accentText" or "supportText"))
@@ -76,7 +75,7 @@ function S.Workflow(ctx, parent, spec)
     local bodies = {}
     for i, step in ipairs(spec.steps) do
         local body = C.Frame(ctx, "Frame", root)
-        U.Place(body, root, 0, 58, width, height - 112)
+        U.Place(body, root, 0, 60, width, height - 114)
         body:Hide()
         bodies[step.key] = body
     end

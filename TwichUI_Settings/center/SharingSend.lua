@@ -256,13 +256,21 @@ function S.SharingSend(ctx, view, width, api)
     local rows, headers = {}, {}
     local function Row(i)
         if rows[i] then return rows[i] end
-        local row = CreateFrame("Frame", nil, body)
-        row:SetSize(rowW, 30)
-        row.icon = U.Icon(row, "workspaceSystem", 0, 4, 22)
-        row.check = C.Check(ctx, row, "", false, function(v)
-            if row.id then features[row.id] = v == true or nil; Repaint() end
-        end, false, { plain = true })
-        U.Place(row.check, row, 30, 0, rowW - 30)
+        -- one tile per feature: the whole of it is the choice, and a chosen one reads at a glance
+        local row
+        row = U.QuietCard(body, 0, 0, rowW, 32, function()
+            if row.id then features[row.id] = (not features[row.id]) or nil; Repaint() end
+        end)
+        row.icon = U.Icon(row, "workspaceSystem", 8, 4, 24)
+        local label = U.Text(row, "", "supporting", 0, 0, rowW - 68)
+        label:ClearAllPoints(); label:SetPoint("LEFT", 40, 0); label:SetPoint("RIGHT", -28, 0)
+        label:SetJustifyH("LEFT"); label:SetMaxLines(2)
+        local tick = row:CreateTexture(nil, "OVERLAY", nil, 2)
+        tick:SetTexture(R.PATH .. [[media\guides\status-done-small.tga]]); tick:SetPoint("RIGHT", -8, 0); tick:SetSize(16, 16)
+        row.check = {
+            SetLabel = function(_, text) label:SetText(text); label:SetTextColor(ctx:Color("titleText")) end,
+            SetValue = function(_, on) tick:SetShown(on); row:SetSelected(on) end,
+        }
         rows[i] = row
         return row
     end
@@ -357,12 +365,12 @@ function S.SharingSend(ctx, view, width, api)
                         local root = page and K.Root(page.key)
                         R.Icons.Apply(row.icon, page and page.def.icon or root and root.def.icon or "workspaceSystem", 22)
                         row.check:SetLabel(Clean(g.label, 48)); row.check:SetValue(features[g.id] == true)
-                        U.Place(row, body, (column % COLS) * (rowW + 12), y + math.floor(column / COLS) * 32)
+                        U.Place(row, body, (column % COLS) * (rowW + 12), y + math.floor(column / COLS) * 36)
                         row:Show()
                         column = column + 1
                     end
                 end
-                if column > 0 then y = y + math.ceil(column / COLS) * 32 + 8 end
+                if column > 0 then y = y + math.ceil(column / COLS) * 36 + 8 end
             end
             for i = used + 1, #rows do rows[i].id = nil; rows[i]:Hide() end
             for i = heads + 1, #headers do headers[i]:Hide() end
