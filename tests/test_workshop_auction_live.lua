@@ -38,8 +38,8 @@ do
  local c,W,s=Setup();local Q=W.AuctionReads
  s.browse={};for i=1,20000 do s.browse[i]={itemKey={itemID=i},totalQuantity=1,minPrice=i} end
  local start=os.clock();Check(Q.Begin("browse",{searchString="large",sorts={}}));Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
- Check(#Q.snapshot.rows==500 and Q.snapshot.rawCount==20000 and not Q.snapshot.complete,"large snapshots remain bounded and honestly partial")
- print(string.format("AH LIVE BENCH 20,000 native rows / 500 validated: %.3f ms",(os.clock()-start)*1000))
+ Check(#Q.snapshot.rows==20000 and Q.snapshot.rawCount==20000 and Q.snapshot.complete,"every native browse row is kept")
+ print(string.format("AH LIVE BENCH 20,000 native rows: %.3f ms",(os.clock()-start)*1000))
 end
 do
  local c,W,s=Setup();local Q=W.AuctionReads
@@ -208,5 +208,45 @@ do
  Check(p.sort=="Price" and p.sortDrop.text:GetText()=="Lowest price","leaving the slots category resets the invisible unsupported sort to price")
  A.Variants.Extra=extra
  A.Hide()
+end
+do -- A result past the first 500 is reached by continuing, and earlier rows stay.
+ local c,W,s=Setup();local Q=W.AuctionReads;s.full=false
+ local function Rows(n) s.browse={};for i=1,n do s.browse[i]={itemKey={itemID=i},totalQuantity=1,minPrice=i} end end
+ Rows(500);Check(Q.Begin("browse",{searchString="",sorts={}}));Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+ Check(#Q.snapshot.rows==500 and Q.MoreState(Q.snapshot),"a full first batch can still continue")
+ local first=Q.snapshot
+ s.now=(s.now or 1)+90 -- age alone does not end browsing
+ Check(Q.MoreState(first),"an old browse search can continue")
+ Check(Q.More());Check(Q.continuing==first,"loaded rows survive while more load")
+ Rows(700);s.full=true;Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
+ Check(#Q.snapshot.rows==700 and Q.snapshot.complete and not Q.MoreState(Q.snapshot))
+end
+do -- Changing the search mid-flight discards the old reply instead of locking the visit.
+ local c,W,s=Setup();local Q=W.AuctionReads;s.full=true
+ Check(Q.Begin("browse",{searchString="old",sorts={}}));Q.Abandon("Filters changed.")
+ Check(Q.Begin("browse",{searchString="new",sorts={}}));Check(s.Count("SendBrowseQuery")==1 and Q.Pending()==1)
+ s.browse={{itemKey={itemID=1},totalQuantity=1,minPrice=1}}
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+ Check(Q.snapshot==nil and s.Count("SendBrowseQuery")==2 and not Q.ambiguous,"old reply discarded, new search sent")
+ s.browse={{itemKey={itemID=2},totalQuantity=1,minPrice=2}}
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+ Check(#Q.snapshot.rows==1 and Q.snapshot.rows[1].item==2 and Q.snapshot.arg.searchString=="new")
+end
+
+do -- Back from an inspected item keeps the search continuable, and the list is not cleared while loading.
+ local c,W,s,Press=Setup();local A,Q=W.AuctionUI,W.AuctionReads;s.full=false
+ A.Show("auctioneer");A.Go("browse");local p=A.Page("browse")
+ s.browse={{itemKey={itemID=10},totalQuantity=1,minPrice=5}}
+ Press.Must(p.submit);Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");A.Render()
+ Press.Must(p.list.rows[1]);s.items={};Q.Event("ITEM_SEARCH_RESULTS_UPDATED",{itemID=10});A.Render()
+ Press.Must(p.back);A.Render()
+ Check(p.more:IsEnabled(),"restored results can continue")
+ local report=table.concat(W.AuctionSearchReport("10"),"\n")
+ Check(report:find("More results: available",1,true),report)
+ Press.Must(p.more);A.Render()
+ Check(s.Count("RequestMoreBrowseResults")==1 and #p.rows==1,"loaded rows stay visible while loading")
+ s.browse[2]={itemKey={itemID=11},totalQuantity=1,minPrice=9};s.full=true
+ Q.Event("AUCTION_HOUSE_BROWSE_RESULTS_ADDED");A.Render()
+ Check(#p.rows==2 and not p.more:IsEnabled())
 end
 print("PASSED: integrated live search "..count.." checks")

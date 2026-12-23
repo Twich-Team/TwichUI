@@ -31,7 +31,7 @@ local c = MIClient("Rich", {
       fr.SetDontSavePosition = function() end
       fr.UnregisterAllEvents = function(s) s.events = {} end
       fr.SetFrameStrata = function(s, v) s.strata = v end
-      fr.GetFrameStrata = function(s) return s.strata or "MEDIUM" end
+      fr.GetFrameStrata = function(s) return s.strata or (s.parent and s.parent.GetFrameStrata and s.parent:GetFrameStrata()) or "MEDIUM" end
       fr.GetParent = function(s) return s.parent end
       fr.SetScale = function(s, v) s.scale = v end
       fr.GetScale = function(s) return s.scale or 1 end
@@ -40,6 +40,16 @@ local c = MIClient("Rich", {
       fr.GetBottom = function(s) return (cl.UIParent:GetHeight()/s:GetScale()-s:GetHeight())/2 end
       fr.GetRight = function(s) return s:GetLeft()+s:GetWidth() end
       fr.GetTop = function(s) return s:GetBottom()+s:GetHeight() end
+      -- Like the client, a frame anchored on both sides resolves its width.
+      fr.GetWidth = function(s)
+        if s.w and s.w > 0 then return s.w end
+        local left, right
+        for _, p in ipairs(s.points or {}) do
+          if p[1] == "TOPLEFT" then left = tonumber(p[#p - 1]) elseif p[1] == "TOPRIGHT" then right = tonumber(p[#p - 1]) end
+        end
+        if left and right and s.parent then return s.parent:GetWidth() + right - left end
+        return s.w
+      end
       fr.SetMotionScriptsWhileDisabled = function() end
       fr.CreateTexture = function(s) local t = MIFake("Texture", s); t.SetColorTexture = function(s,...) s.rgba={...} end t.SetVertexColor = function() end t.SetTexCoord = function() end t.SetTexture = function(x, v) x.texture = v end t.GetTexture = function(x) return x.texture end t.SetAtlas = function(x,v) x.atlas=v end return t end
       fr.CreateFontString = function(s) local t = MIFake("FontString", s); t.GetParent = function(self) return self.parent end; t.SetFont = function(self,file,size,flags) self.font={file,size,flags};return true end; t.GetFont = function(self) return unpack(self.font or {"Fonts\\FRIZQT__.TTF",12,""}) end; t.SetJustifyV = function() end t.SetWordWrap = function() end t.SetTextColor = function(self,...) self.textColor={...} end t.SetDirection = function() error("FontString has no SetDirection API") end return t end

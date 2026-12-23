@@ -359,7 +359,7 @@ local function Filter(p, name, value)
         p.historyRow,p.historyVariant,p.researchMarketKey=nil,nil,nil
         p.liveMode=true;p.liveSnapshot=nil;p.inspecting=false;p.returnBrowse=nil;p.showBrowseCache=false
         if p.job and p.job.Cancel then p.job:Cancel();p.job=nil end
-        W.AuctionReads.Cancel("Filters changed.")
+        W.AuctionReads.Abandon("Filters changed.")
         p.rows={};p.list:SetData({},"Filters changed. Click Search for fresh live results.")
         if p.categoryDrop then p.categoryDrop:Refresh();p.qualityDrop:Refresh();p.sortDrop:Refresh() end
         if p.RefreshCategories then p.RefreshCategories() end
@@ -1088,8 +1088,14 @@ local function Build(p)
         return p.inspecting and p.returnBrowse and "Return to your previous search results and scroll position." or "Search current auctions using these filters."
     end)
     p.more=UI.Button(tableCard,"More results",112,"secondary",function()
-        local ok,why=W.AuctionReads.More();if not ok then A.Note(why) end
+        -- Continue the search on screen, including one restored after inspecting an item.
+        local cached=p.showBrowseCache and p.returnBrowse
+        local ok,why=W.AuctionReads.More(cached and cached.snapshot or nil)
+        if not ok then A.Note(why)
+        elseif cached then p.showBrowseCache=false;p.returnBrowse=nil;p.inspecting=false end
+        A.Schedule()
     end,24);p.more:SetPoint("BOTTOMRIGHT",-12,8);p.more:Hide()
+    UI.TipFn(p.more,"More results",function() return p.moreWhy or "Ask the game for the next results of this search." end)
     p.refreshLive=UI.Button(tableCard,"Refresh",90,"secondary",function()
         if p.showBrowseCache then SubmitLive(p);return end
         local ok,why=W.AuctionReads.Refresh();if not ok then A.Note(why) end
@@ -1331,7 +1337,13 @@ SyncEmpty=function(p)
     end
     local live=A.Live() and p.liveMode
     local title=live and (p.inspecting and "No current offers" or "Search current listings") or p.error and "Observations unavailable" or "No saved observations"
-    local detail=live and "Choose an item or adjust your search. Buying always requires explicit review and confirmation."
+    local answered=live and p.liveSnapshot and not p.inspecting and (W.AuctionReads.snapshot==p.liveSnapshot)
+    if answered then
+        title=p.liveSnapshot.complete and "No auctions found" or "No matches loaded yet"
+    end
+    local detail=answered and (p.liveSnapshot.complete and "The search finished with nothing to show for these filters."
+            or "The search is not finished. Use More results to keep looking.")
+        or live and "Choose an item or adjust your search. Buying always requires explicit review and confirmation."
         or p.error and "Saved observations could not be read. Search again to retry."
         or "Saved observations are historical. Visit an auctioneer for current listings. External reference freshness does not describe live offers."
     p.emptyState:SetContent(title,detail);p.emptyState.action:SetLabel(live and "Search" or "Search saved data")
@@ -1469,6 +1481,35 @@ local function RenderVisualReview(p)
     end
     SyncHeads(p);SyncEmpty(p)
 end
+-- One line that says how complete the list is. Grouped rows are counted as shown.
+function V.StatusText(p,snap,reads)
+    local n=#p.rows
+    local parts={}
+    local listing=p.inspecting
+    local function Count(word) return n.." "..word..(n==1 and "" or "s") end
+    if p.variantGroup and not listing then
+        parts[1]=(next(p.statFilter) and n.." of "..(p.variantTotal or n) or n).." variants"
+    elseif n==0 then parts[1]=snap.complete and "No matches" or "No matches loaded yet"
+    else
+        parts[1]=Count(listing and "listing" or "result")
+        if not listing and #(p.liveRows or {})>n then parts[1]=parts[1].." ("..#p.liveRows.." variants and items loaded)" end
+    end
+    local state
+    if reads.Pending()>0 and reads.continuing==snap then state="loading more…"
+    elseif snap.limited then state="safety limit of "..reads.BROWSE_MAX.." reached, refine the search"
+    elseif (snap.rejected or 0)>0 and snap.nativeFull then state=snap.rejected.." could not be read"
+    elseif not snap.complete then
+        local ready=reads.Snapshot().throttle
+        state=not ready and "partial, waiting for the Auction House"
+            or reads.MoreState(snap) and "partial, more available" or "partial"
+    elseif n>0 then state="complete" end
+    parts[#parts+1]=state
+    if p.minrequiredLevel or p.maxrequiredLevel or p.minitemLevel or p.maxitemLevel or p.sort:find("Level",1,true) then
+        parts[#parts+1]="level filter/sort covers loaded results"
+    end
+    if not reads.Fresh(snap) then parts[#parts+1]=snap.kind=="browse" and "prices may be out of date" or "refresh before buying" end
+    return table.concat(parts," · ")
+end
 local function Render(p)
     if R.TestLab and A.Context()=="preview" and p.visualReview then RenderVisualReview(p);return end
     -- Metadata events are needed in live mode too. Registration used to sit
@@ -1498,6 +1539,7 @@ local function Render(p)
         p.liveMode=true;p.rows={};p.liveSnapshot=nil;p.list:SetData({},"Search the live Auction House. No request starts when this page opens.")
     end
     p.submit:SetEnabled(true);p.live:SetEnabled(true)
+    p.moreWhy=nil
     p.submit.text:SetText(A.Live() and "Search" or "Search Saved Data")
     p.live.text:SetText(A.Live() and (p.inspecting and p.returnBrowse and "Back to search results" or "Search live auctions") or "Prepare live search")
     p.tradeButton:SetEnabled(not A.Live());p.tradeButton:SetShown(not A.Live())
@@ -1505,7 +1547,7 @@ local function Render(p)
     p.more:SetShown(A.Live() and p.liveMode==true);p.refreshLive:SetShown(A.Live() and p.liveMode==true)
     local reads=W.AuctionReads
     if p.liveMode then
-        local display=p.showBrowseCache and p.returnBrowse and p.returnBrowse.snapshot or reads.snapshot
+        local display=p.showBrowseCache and p.returnBrowse and p.returnBrowse.snapshot or reads.snapshot or reads.continuing
         local kind=display and display.kind
         if kind=="item" or kind=="commodity" then p.inspecting=true elseif kind=="browse" then p.inspecting=false end
         SyncStrip(p)
@@ -1518,7 +1560,8 @@ local function Render(p)
         p.unitHead:SetText((kind==nil or kind=="browse") and "Lowest price" or "Price each")
         p.itemHead:SetText("Item")
         p.scope:SetText("")
-        p.more:SetEnabled(not p.showBrowseCache and reads.Pending()==0 and reads.Fresh() and reads.snapshot~=nil and not reads.snapshot.complete and #reads.snapshot.rows<reads.MAX)
+        local canMore,why=reads.MoreState(display)
+        p.moreWhy=why;p.more:SetEnabled(canMore)
         p.refreshLive:SetEnabled(reads.Pending()==0 and (p.showBrowseCache or reads.snapshot~=nil))
         local snap=display
         if snap and (snap.epoch~=reads.epoch or not reads.Available()) then snap=nil end
@@ -1541,30 +1584,23 @@ local function Render(p)
             end
             p.selected=selected
             local noMatch=p.variantGroup and next(p.statFilter) and #p.rows==0 and "No variants have all of these stats: "..(function() local t={} for k in pairs(p.statFilter) do t[#t+1]=k end table.sort(t) return table.concat(t," + ") end)()..". Remove a stat, or use Clear filters."
-            p.list:SetData(p.rows,noMatch or #snap.rows>0 and "No loaded auctions match these level filters." or snap.complete and "Live search completed: no auctions returned." or "No validated rows; this response is partial or unverified.")
-            p.status:SetText(snap.complete and "Results ready" or "Partial results · no purchase actions")
+            p.list:SetData(p.rows,noMatch or snap.complete and (#snap.rows>0 and "No auctions match these level filters." or "Live search completed: no auctions returned.")
+                or "Nothing loaded matches yet. More results may contain matches.")
             Detail(p)
             if p.scrollTopOnce then p.scrollTopOnce=nil;p.list:ScrollTop() else A.Restore(p.list,view,Key) end
         elseif snap and p.liveDirty then
             for _,row in ipairs(p.liveRows or {}) do if p.liveDirty[row.item] then row.info=LiveInfo(row) end end
             ProjectLive(p);p.list:SetData(p.rows);
             A.PatchRows(p.list,p.liveDirty);p.liveDirty=nil;p.detail.cached=nil;Detail(p)
+        elseif not snap and reads.interrupted and p.liveSnapshot then
+            p.status:SetText("Search interrupted · "..#(p.rows or {}).." shown, list may be incomplete")
         elseif not snap and reads.state~="loading" then
             p.rows={};p.liveKnown=nil;p.list:SetData({},"Live search: "..reads.state..". Click Search to request results.")
             p.status:SetText(not reads.lastResponse and (reads.Available() and "Ready to search" or "Visit an auctioneer to search live") or "Search unavailable · click Search to retry");Detail(p)
         elseif not snap and reads.state=="loading" then p.list:SetData({},"Searching current auctions…","loading");p.status:SetText("Searching…")
         end
         if snap then
-            p.status:SetText(not reads.Fresh(snap) and "Results may be out of date · refresh to retry"
-                or snap.complete and "Results ready" or "Partial results · no purchase actions")
-            if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
-            local n=#p.rows
-            if p.variantGroup and not p.inspecting then
-                p.status:SetText((next(p.statFilter) and n.." of "..(p.variantTotal or n) or n).." variants")
-            elseif n==0 then p.status:SetText("No matches")
-            elseif p.inspecting then p.status:SetText(n.." listing"..(n==1 and "" or "s")..(snap.complete and "." or "+"))
-            else p.status:SetText(n.." result"..(n==1 and "" or "s")..(snap.complete and "." or "+")) end
-            if p.sort:find("Level",1,true) or p.minitemLevel or p.maxitemLevel then p.status:SetText(p.status:GetText().." · level filters/sort: loaded results") end
+            p.status:SetText(V.StatusText(p,snap,reads))
             Detail(p) -- freshness changes also update review controls without clearing rows
         end
         OfferMode(p);PriceColumns(p,kind==nil or kind=="browse");p.list:Layout();SyncHeads(p);SyncEmpty(p)
@@ -1594,7 +1630,7 @@ local function Release(p)
     p.visualReview=nil
     if not A.IsShown() then p.researchMarketKey=nil end
     p.viewport=p.pendingView or A.Capture(p.list,Key)
-    if p.liveMode then W.AuctionReads.Cancel("canceled");p.liveMode=false;p.liveSnapshot=nil end
+    if p.liveMode then W.AuctionReads.Abandon("canceled");p.liveMode=false;p.liveSnapshot=nil end
     p.state="canceled"
     if p.job and p.job.Cancel then p.job:Cancel() end
     p.catalog,p.known,p.dirty,p.refilter=nil,nil,nil,nil
@@ -1609,3 +1645,61 @@ local function Release(p)
     p.inspecting,p.detailsShown=nil,nil
 end
 A.Register("browse",{Build=Build,Render=Render,Release=Release})
+
+-- Plain text lines describing the current search, for diagnostics. Optionally
+-- follows one item (name fragment or item ID) through each stage.
+function W.AuctionSearchReport(trace)
+    local reads,p=W.AuctionReads,page
+    local out={}
+    local function Line(...) local t={...};for i=1,select("#",...) do t[i]=tostring(t[i]) end out[#out+1]=table.concat(t," ") end
+    local snap=reads.snapshot or reads.continuing or p and p.returnBrowse and p.returnBrowse.snapshot
+    local q=reads.query
+    Line("Search diagnostics · state:",reads.state,"· pending:",reads.Pending(),"· ready:",reads.Snapshot().throttle)
+    if q then
+        Line("Query text:",("%q"):format(q.searchString or ""),"· levels:",q.minLevel,q.maxLevel,"· filters:",table.concat(q.filters or {},","))
+        local classes={}
+        for _,f in ipairs(q.itemClassFilters or {}) do classes[#classes+1]=tostring(f.classID).."/"..tostring(f.subClassID).."/"..tostring(f.inventoryType) end
+        local sorts={}
+        for _,v in ipairs(q.sorts or {}) do sorts[#sorts+1]=tostring(v.sortOrder)..(v.reverseSort and " reversed" or "") end
+        Line("Category filters (class/sub/slot):",table.concat(classes,", "),"· sort:",table.concat(sorts,", "))
+    else Line("No search has been sent this session.") end
+    local api=C_AuctionHouse
+    local native=api and api.GetBrowseResults and api.GetBrowseResults() or {}
+    Line("Native results:",#native,"· native says complete:",api and api.HasFullBrowseResults and api.HasFullBrowseResults())
+    if snap then
+        Line("Captured:",#snap.rows,"of",snap.rawCount,snap.kind,"· rejected (unreadable item key):",snap.rejected or 0,
+            "· duplicates:",snap.duplicates or 0,"· complete:",snap.complete,"· age:",("%.0fs"):format(GetTime()-snap.at),"· search #",snap.browseSerial or snap.intent)
+        local ok,why=reads.MoreState(snap)
+        Line("More results:",ok and "available" or "unavailable: "..why)
+    end
+    if p then Line("Displayed rows (grouped):",#(p.rows or {}),"· before grouping and level filters:",#(p.liveRows or {}),"· last error:",reads.lastError) end
+    if trace and trace~="" then
+        local want=tostring(trace):lower()
+        local function Named(item,key)
+            local name
+            if key and api and api.GetItemKeyInfo then local ok,info=pcall(api.GetItemKeyInfo,key);name=ok and info and W.Plain(info.itemName) end
+            name=name or AD.Info(item).name
+            return tostring(item)==want or (type(name)=="string" and name:lower():find(want,1,true)~=nil),name
+        end
+        local function Stage(label,list,keyOf)
+            local found=0
+            for i,row in ipairs(list or {}) do
+                local key=keyOf(row)
+                local item=key and key.itemID or row.item
+                local match,name=Named(item,key)
+                if match then
+                    found=found+1
+                    if found<=5 then Line(" ",label,"#"..i,name,"item",item,"level",key and key.itemLevel,"suffix",key and key.itemSuffix) end
+                end
+            end
+            Line(label..":",found,"match(es) for",trace)
+        end
+        Stage("native",native,function(r) return r.itemKey end)
+        Stage("captured",snap and snap.rows,function(r) return r.itemKey end)
+        Stage("level-filtered input",p and p.liveRows,function(r) return r.itemKey end)
+        Stage("displayed",p and p.rows,function(r) return r.itemKey end)
+    end
+    Line("Recent events:")
+    for i=math.max(1,#reads.log-11),#reads.log do Line(" ",reads.log[i]) end
+    return out
+end

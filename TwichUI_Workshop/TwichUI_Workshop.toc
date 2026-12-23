@@ -120,6 +120,7 @@ Compact.lua
 Notice.lua
 # Standalone AH presentation preview; no native takeover or transaction actions
 auction/Window.lua
+auction/NavHealth.lua
 auction/Components.lua
 auction/ReadRequests.lua
 auction/Categories.lua
