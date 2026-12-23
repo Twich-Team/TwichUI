@@ -304,10 +304,9 @@ end
 local function TargetPreview(parent, width, height, w)
     local TA, D = R.TargetArt, R.TargetArtDisplay
     parent:SetClipsChildren(true)
-    local scale = math.min(2, (width - 24) / 260, (height - 84) / 120)
     local sample = U.UnitFrameSample(parent, "RIGHT")
-    sample:SetScale(scale)
-    sample:SetPoint("CENTER", parent, "CENTER", 10 / scale, 8 / scale)
+    sample:SetFrameLevel(parent:GetFrameLevel() + 3)   -- room for artwork that draws behind it
+    sample:SetPoint("CENTER")
     local holder = CreateFrame("Frame", nil, sample)
     holder:SetAllPoints()
     local art = holder:CreateTexture(nil, "OVERLAY")
@@ -335,8 +334,22 @@ local function TargetPreview(parent, width, height, w)
         if modern then art:SetPoint("CENTER", sample.portrait, "CENTER", p.x, p.y)
         else art:SetPoint(p.point, sample, p.relPoint, p.x, p.y) end
         art:SetAlpha(modern and 1 or TA.Get("opacity") / 100)
-        local behind = not modern and TA.Get("layer") == "behind"
+        -- as live: the modern frames sit behind the unit frame, and no art ever covers the name or level
+        local behind = modern or TA.Get("layer") == "behind"
         holder:SetFrameLevel(math.max(0, sample:GetFrameLevel() + (behind and -1 or 3)))
+        local ax, ay
+        if modern then ax, ay = (181 - U.UNIT_PORTRAIT) / 2 + p.x, p.y
+        else   -- the dragon's point on the frame's point, from the frame's centre
+            local function At(point, w, h)
+                return point:find("LEFT") and -w / 2 or point:find("RIGHT") and w / 2 or 0,
+                    point:find("TOP") and h / 2 or point:find("BOTTOM") and -h / 2 or 0
+            end
+            local rx, ry = At(p.relPoint, 181, U.UNIT_PORTRAIT)
+            local ox, oy = At(p.point, p.w, p.h)
+            ax, ay = rx - ox + p.x, ry - oy + p.y
+        end
+        U.FitPortraitSample(sample, parent, width, height, 2, 36, 48, ax, ay,
+            U.PortraitArtBox(modern and ("modern/" .. id) or "", p.w, p.h))
         caption:SetText(TA.ART[id].label .. " on " .. enemy.name)
         live:SetEnabled(R:Enabled("targetArt") and not InCombatLockdown())
         live:SetLabel(D.PreviewActive() and "Stop preview" or "On my target")
@@ -376,7 +389,9 @@ local function TargetGallery(parent, width, w)
                     local P = math.floor(46 * math.min(1, (tileWidth - 8) / 170))   -- the artwork stays inside its tile
                     local p = TA.ModernPlacement(id, P, P, {})
                     U.EnemyPortraitTexture(entry.face, EnemyOf(id))
-                    entry.face:SetSize(P, P); entry.face:SetPoint("CENTER", entry.tile, "TOPLEFT", tileWidth / 2 + P * .26, -76)
+                    local l, r, b, t = U.PortraitArtBox("modern/" .. id, p.w, p.h)
+                    entry.face:SetSize(P, P)
+                    entry.face:SetPoint("CENTER", entry.tile, "TOP", -(p.x + (l + r) / 2), -(tileHeight - 30) / 2 - (p.y + (b + t) / 2))
                     entry.art:SetTexture(TA.MODERN[id].path); entry.art:SetTexCoord(0, 1, 0, 1)
                     entry.art:SetSize(p.w, p.h); entry.art:SetPoint("CENTER", entry.face, "CENTER", p.x, p.y)
                 else
@@ -406,10 +421,9 @@ Studio("targetArt", {
     },
 })
 local function PlayerSample(parent, width, height, w)
-    local scale = math.min(2.2, (width - 24) / 260, (height - 40) / 130)
     local sample = U.UnitFrameSample(parent, "LEFT")
-    sample:SetScale(scale)
-    sample:SetPoint("CENTER", parent, "CENTER", -8 / scale, -6 / scale)
+    sample:SetFrameLevel(parent:GetFrameLevel() + 3)
+    sample:SetPoint("CENTER")
     local holder = CreateFrame("Frame", nil, sample)
     holder:SetAllPoints()
     local art = holder:CreateTexture(nil, "ARTWORK")
@@ -432,6 +446,9 @@ local function PlayerSample(parent, width, height, w)
             art:SetPoint("CENTER", sample.portrait, "CENTER", x, y)
         end
         holder:SetFrameLevel(math.max(0, sample:GetFrameLevel() + (D.Get("above") and 3 or -1)))
+        local key = (D.Get("artwork") == "slim" and "slim/" or "class/") .. tostring(class)
+        U.FitPortraitSample(sample, parent, width, height, 2.2, 12, 12, size and (U.UNIT_PORTRAIT - 181) / 2 + x or 0, size and y or 0,
+            U.PortraitArtBox(key, size or 0, size or 0))
     end)
 end
 -- The two designs for this class, each as it sits on your portrait.
@@ -448,11 +465,11 @@ local function PlayerGallery(parent, width, w)
             if not S.reviewPrivacy and row and row:Enabled() and row:Shown() then row:GetSetting():SetValue(id); w:Refresh() end
         end, function() return D.Get("artwork") == id end)
         local face = tile:CreateTexture(nil, "ARTWORK")
-        face:SetSize(56, 56); face:SetPoint("CENTER", tile, "TOPLEFT", tileWidth / 2 - 16, -86)
+        face:SetSize(56, 56); face:SetPoint("CENTER", tile, "TOP", 0, -(tileHeight - 30) / 2)
         local art = tile:CreateTexture(nil, "ARTWORK", nil, 2)
         local name = U.Text(tile, choice[2], "controlLabel", 8, tileHeight - 28, tileWidth - 16)
         name:SetJustifyH("CENTER")
-        tiles[i] = { id = id, face = face, art = art }
+        tiles[i] = { id = id, tile = tile, face = face, art = art }
     end
     parent:SetHeight(30 + tileHeight)
     U.OnRefresh(parent, function()
@@ -467,6 +484,9 @@ local function PlayerGallery(parent, width, w)
                 entry.art:SetTexture(R.PATH .. "media\\classportrait\\" .. (entry.id == "slim" and "slim\\" or "") .. class)
                 entry.art:SetSize(size, size); entry.art:ClearAllPoints()
                 entry.art:SetPoint("CENTER", entry.face, "CENTER", x, y)
+                local l, r, b, t = U.PortraitArtBox((entry.id == "slim" and "slim/" or "class/") .. class, size, size)
+                entry.face:ClearAllPoints()
+                entry.face:SetPoint("CENTER", entry.tile, "TOP", -(x + (l + r) / 2), -(tileHeight - 30) / 2 - (y + (b + t) / 2))
             end
         end
     end)

@@ -41,7 +41,7 @@ K.Page({
             K.Slider(Setting(row[1], row[2]), C.LIMITS[row[1]][1], C.LIMITS[row[1]][2], row[3])
         end
         K.Checkbox(Setting("above", "Draw above unit frame"),
-            "Draw the decoration over the player frame and portrait instead of behind them. Artwork may cover text or bars, but never takes mouse clicks. Changes in combat wait until combat ends.")
+            "Draw the decoration over the player frame and portrait instead of behind them. Names, levels and auras stay on top. Artwork may cover bars, but never takes mouse clicks. Changes in combat wait until combat ends.")
         K.Dropdown(Setting("strata", "Frame strata"), function() return C.CHOICES.strata end,
             "Choose the decoration's overall screen layer. Follow unit frame keeps EllesmereUI's layer. A higher strata can place the artwork above other windows; strata takes priority over the above/behind preference. Changes in combat wait until combat ends.")
         K.Button("Reset to Automatic", "Reset", function() C.Reset(); K.RefreshOverview() end,

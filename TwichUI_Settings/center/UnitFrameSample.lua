@@ -30,6 +30,34 @@ function U.EnemyPortraitTexture(texture, kind)
     if ok then Square(texture) else texture:SetTexture(enemy.icon); texture:SetTexCoord(.08, .92, .08, .92) end
 end
 
+-- The painted part of each portrait decoration, as fractions of its texture: left, top, right, bottom. Thumbnails
+-- and samples are centred on what can be seen, not on the canvas the art was painted on.
+local INK = {
+    ["class/DRUID"] = { 18, 77, 502, 447 }, ["class/HUNTER"] = { 4, 56, 508, 454 }, ["class/MAGE"] = { 43, 57, 504, 459 },
+    ["class/PALADIN"] = { 17, 66, 499, 451 }, ["class/PRIEST"] = { 12, 53, 503, 458 }, ["class/ROGUE"] = { 32, 38, 495, 454 },
+    ["class/SHAMAN"] = { 24, 29, 500, 485 }, ["class/WARLOCK"] = { 27, 65, 502, 459 }, ["class/WARRIOR"] = { 9, 64, 508, 450 },
+    ["slim/DRUID"] = { 62, 110, 457, 412 }, ["slim/HUNTER"] = { 82, 63, 424, 410 }, ["slim/MAGE"] = { 82, 93, 458, 421 },
+    ["slim/PALADIN"] = { 60, 102, 446, 384 }, ["slim/PRIEST"] = { 68, 97, 434, 378 }, ["slim/ROGUE"] = { 70, 79, 435, 414 },
+    ["slim/SHAMAN"] = { 58, 88, 445, 423 }, ["slim/WARLOCK"] = { 69, 100, 457, 422 }, ["slim/WARRIOR"] = { 90, 100, 421, 391 },
+    ["modern/boss"] = { 6, 55, 507, 429 }, ["modern/elite"] = { 6, 40, 509, 430 }, ["modern/rare"] = { 6, 54, 507, 429 },
+}
+--- The visible box of a decoration drawn w by h, as left, right, bottom, top from the texture's centre.
+function U.PortraitArtBox(key, w, h)
+    local b = INK[key]
+    if not b then return -w / 2, w / 2, -h / 2, h / 2 end
+    return (b[1] / 512 - .5) * w, (b[3] / 512 - .5) * w, (.5 - b[4] / 512) * h, (.5 - b[2] / 512) * h
+end
+--- Places a sample and its decoration so that what is seen (the frame and the art together) is centred in `parent`,
+--- as large as fits up to `most`. ax, ay are the art's centre from the frame's centre; `top` and `foot` are kept free.
+function U.FitPortraitSample(sample, parent, width, height, most, top, foot, ax, ay, l, r, b, t)
+    local left, right = math.min(-WIDTH / 2, ax + l), math.max(WIDTH / 2, ax + r)
+    local bottom, up = math.min(-HEIGHT / 2, ay + b), math.max(HEIGHT / 2, ay + t)
+    local scale = math.max(.5, math.min(most, (width - 24) / (right - left), (height - top - foot) / (up - bottom)))
+    sample:SetScale(scale)
+    sample:ClearAllPoints()
+    sample:SetPoint("CENTER", parent, "CENTER", -(left + right) / 2, (foot - top) / 2 / scale - (bottom + up) / 2)
+end
+
 --- side: which end the portrait sits on ("LEFT" for the player, "RIGHT" for the target). Returns the frame;
 --- .portrait is the square, .name and .level the words, .health and .power the bars.
 function U.UnitFrameSample(parent, side)
@@ -58,7 +86,7 @@ function U.UnitFrameSample(parent, side)
     frame.power = Bar(44, 7)
     local words = CreateFrame("Frame", nil, frame)
     words:SetPoint("TOPLEFT", frame.health); words:SetPoint("BOTTOMRIGHT", frame.health)
-    words:SetFrameLevel(frame:GetFrameLevel() + 1)
+    words:SetFrameLevel(frame:GetFrameLevel() + 5)   -- names and levels stay over a portrait decoration, as live
     frame.name = words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
     frame.level = words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
     for _, text in ipairs({ frame.name, frame.level }) do

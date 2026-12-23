@@ -1057,7 +1057,7 @@ return {
     "Class Portrait Decorations #8 slider \"Size Adjustment\" in:\"Placement and layering\" TWICHUI_classPortraitsize tip:c481d264",
     "Class Portrait Decorations #9 slider \"Horizontal Offset\" in:\"Placement and layering\" TWICHUI_classPortraitx tip:1488e935",
     "Class Portrait Decorations #10 slider \"Vertical Offset\" in:\"Placement and layering\" TWICHUI_classPortraity tip:fbd2ffa9",
-    "Class Portrait Decorations #11 checkbox \"Draw above unit frame\" in:\"Placement and layering\" TWICHUI_classPortraitabove tip:b713772e",
+    "Class Portrait Decorations #11 checkbox \"Draw above unit frame\" in:\"Placement and layering\" TWICHUI_classPortraitabove tip:90af0b41",
     "Class Portrait Decorations #12 dropdown \"Frame strata\" in:\"Placement and layering\" TWICHUI_classPortraitstrata tip:361ff42c",
     "Class Portrait Decorations #13 button \"Reset to Automatic\" in:\"Placement and layering\" tip:81d1b361",
     "Class Portrait Decorations #14 button \"Show Decoration Preview\" in:\"Placement and layering\" tip:8922002b",

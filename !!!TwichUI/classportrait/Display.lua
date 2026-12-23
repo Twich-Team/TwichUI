@@ -110,8 +110,9 @@ function D.Refresh()
             local strata = C.Get("strata")
             holder:SetFrameStrata(strata == "inherit" and f:GetFrameStrata() or strata)
             -- Only our visual holder changes. Above clears the portrait and the
-            -- verified text host (+15); a strata override takes priority over levels.
-            local level = C.Get("above") and (math.max(f:GetFrameLevel(), p:GetFrameLevel()) + 20)
+            -- border (+10) but stays under the text and aura hosts (+15 and up), so
+            -- names and levels stay readable; a strata override takes priority.
+            local level = C.Get("above") and math.max(f:GetFrameLevel() + 12, p:GetFrameLevel() + 1)
                 or math.max(0, f:GetFrameLevel() - 1)
             holder:SetFrameLevel(level)
             local w, h = p:GetWidth(), p:GetHeight()
