@@ -226,6 +226,18 @@ local function ZoomPreview(parent, width, height, w)
     local veil = top:CreateTexture(nil, "BACKGROUND")
     veil:SetPoint("TOPRIGHT"); veil:SetSize(half, height)
     parent = top
+    -- Elwynn's places by name, where they sit on its map: the example still reads as a zone if the client gives
+    -- no explored pieces, and the names stop where "Hidden" stops the ground.
+    local scale = math.max(width / 1002, height / 668)
+    local names = {}
+    for _, place in ipairs({ { "Stormwind", .27, .34 }, { "Northshire", .49, .41 }, { "Goldshire", .42, .65 },
+        { "Tower of Azora", .65, .69 }, { "Eastvale", .82, .65 } }) do
+        local name = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
+        local x = width / 2 + (place[2] - .5) * 1002 * scale
+        name:SetPoint("CENTER", parent, "TOPLEFT", x, -(height / 2 + (place[3] - .5) * 668 * scale))
+        name:SetText(place[1])
+        names[#names + 1] = { text = name, x = x }
+    end
     local side = U.Text(parent, "", "caption", width - math.floor(width * .45), 12, math.floor(width * .45) - 8)
     side:SetJustifyH("CENTER")
     local bar = CreateFrame("Frame", nil, parent)
@@ -255,6 +267,7 @@ local function ZoomPreview(parent, width, height, w)
         veil:SetColorTexture(0, 0, 0, choice == "dim" and .55 or 0)
         -- hidden ground is the parchment sheet itself; shown and dimmed ground keeps the explored pieces
         window:SetShown(choice == "hide" or choice == "hidden")
+        for _, name in ipairs(names) do name.text:SetShown(not window:IsShown() or name.x < width - half) end
         side:SetText("Unexplored: " .. label)
         bar:SetShown(MXP.Get("controls"))
         zoom:SetText(("Up to %dx zoom"):format(MXP.Get("maxZoom")))
