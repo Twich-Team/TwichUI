@@ -382,9 +382,13 @@ local function ChronicleSample(parent,width,height)
     if not (A and style) then return end
     A.Prepare()
     local palette=A.palette
+    -- the journal at its own type sizes is small text in a side panel: the sample is shown a third larger
+    local zoom=1.35
+    width,height=math.floor((width-24)/zoom)+24,math.floor(height/zoom)
     local pageW=width-24
     local page=CreateFrame("Frame",nil,parent,"BackdropTemplate")
-    U.Place(page,parent,12,0,pageW,height)
+    page:SetScale(zoom)
+    U.Place(page,parent,12/zoom,0,pageW,height)
     style.Frame(page,pageW,height,palette)
     style.Header(page,40,palette)
     local function Label(owner,template,role,color,text)
@@ -538,10 +542,10 @@ AdventurePage("fishing",{
 })
 AdventurePage("chronicle",{
     selector={"chronicle:chronicle-appearance"},
-    previewTitle="Your private journal · sample entry",preview=ChronicleSample,previewHeight=420,
+    previewTitle="Your private journal · sample entry",preview=ChronicleSample,previewHeight=520,previewWidth=500,
     tabs={
-        Tab("overview","Overview",Rows("Your Chronicle","chronicle","chronicle:journey-chronicle","welcomeBack","chronicleClock")),
-        Tab("recording","Recording",Group("Moments to remember","Automatic entries")),
+        Tab("overview","Overview",Rows("Your Chronicle","chronicle","chronicle:journey-chronicle","welcomeBack","chronicleClock"),
+            Group("Moments to remember","Automatic entries")),
     },
 })
 AdventurePage("chronicleLook",{

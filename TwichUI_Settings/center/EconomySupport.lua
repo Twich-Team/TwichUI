@@ -236,7 +236,95 @@ local function ConfirmationAppearance(parent,width,w)
     return parent:GetHeight()
 end
 
+-- The Purchases tab: how buying behaves on the left, what is on the list on the right, with a way to start it.
+local function Purchases(parent,width,w,ids)
+    local RS=R.Restock
+    local left=math.floor(width*.55)
+    local notice=CreateFrame("Frame",nil,parent);U.Place(notice,parent,0,0,left,1)
+    AutoBuyingNotice(notice,left)
+    local heading=U.Section(parent,"Merchant restocking",0,0,left)
+    local fields={}
+    for _,id in ipairs(ids) do
+        local field,h=U.Field(parent,id,0,0,left)
+        if field then fields[#fields+1]={field=field,height=h,row=K.rowsById[id]} end
+    end
+    local x=left+18
+    local panelW=width-x
+    local panel=U.Panel(parent,x,0,panelW,10)
+    U.Section(panel,"Your supply list",14,12,panelW-28)
+    local note=U.Text(panel,"","body",14,44,panelW-28)
+    local lines={}
+    local function Line(i)
+        if lines[i] then return lines[i] end
+        local line=U.Panel(panel,10,0,panelW-20,48)
+        line.icon=line:CreateTexture(nil,"ARTWORK");U.Place(line.icon,line,8,8,32,32)
+        line.name=U.Text(line,"","body",48,6,panelW-170);line.name:SetMaxLines(1)
+        line.use=U.Text(line,"","supporting",48,26,panelW-170);line.use:SetMaxLines(1)
+        line.action=U.Button(line,"Add",panelW-112,9,82,function()
+            if S.reviewPrivacy or not line.add then return end
+            RS.AddSuggestion(line.class,line.add);S.Refresh()
+        end,"secondary",30)
+        lines[i]=line
+        return line
+    end
+    local edit=U.Button(panel,"Edit supply list",14,0,panelW-28,function() w:SelectCombatTab("items") end,"primary",34)
+    local function Paint()
+        local y=notice:GetHeight()>1 and notice:GetHeight()+8 or 0
+        U.Place(heading,parent,0,y,left)
+        y=y+34
+        for _,cell in ipairs(fields) do
+            local shown=cell.row:Shown()
+            cell.field:SetShown(shown)
+            if shown then U.Place(cell.field,parent,0,y,left);y=y+cell.height+7 end
+        end
+        local rules=RS.Rules()
+        local entries={}
+        local class=RS.PlayerClass()
+        if #rules>0 then
+            for i=1,math.min(6,#rules) do
+                local rule=rules[i]
+                entries[i]={id=rule.id,use="Keep "..rule.target..(rule.enabled and "" or " · turned off")}
+            end
+            note:SetText(#rules>6 and ("Showing 6 of %d."):format(#rules) or "Bought in this order.")
+        else
+            for i,entry in ipairs(class and RS.Suggestions(class) or {}) do
+                if i>6 then break end
+                entries[#entries+1]={id=entry.id,use=entry.use.." · keep "..entry.target,add=entry.id}
+            end
+            note:SetText(#entries>0 and "Nothing yet. Add one of your class's reagents to start:"
+                or "Nothing yet. Add any item on the supply list.")
+        end
+        local top=44+math.max(18,note:GetStringHeight() or 18)+10
+        for i,entry in ipairs(entries) do
+            local line=Line(i)
+            local name=C_Item.GetItemNameByID and C_Item.GetItemNameByID(entry.id)
+            if not name and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(entry.id) end
+            line.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(entry.id) or [[Interface\Icons\INV_Misc_QuestionMark]])
+            line.name:SetText(name or ("Item "..entry.id));line.use:SetText(entry.use)
+            line.add,line.class=entry.add,class
+            line.action:SetShown(entry.add~=nil)
+            U.Place(line,panel,10,top,panelW-20,48);line:Show();top=top+52
+        end
+        for i=#entries+1,#lines do lines[i]:Hide() end
+        U.Place(edit,panel,14,top+6,panelW-28,34)
+        local panelH=top+52
+        panel:SetHeight(panelH)
+        parent:SetHeight(math.max(y,panelH)+8)
+    end
+    parent:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+    parent:SetScript("OnEvent",function() if parent:IsVisible() then Paint() end end)
+    U.OnRefresh(parent,Paint);Paint()
+    return parent:GetHeight()
+end
+
 local function Restock(w)
+    local behaviour={}
+    for _,row in ipairs(K.pages.restock.rows) do
+        local section=row.section and row.section:GetName()
+        if (section=="Vendor restocking" or section=="Restock items") and row.kind~="status" and row:GetName()~="Restock items" then
+            behaviour[#behaviour+1]=row.id
+        end
+    end
     local appearance={}
     for _,row in ipairs(K.pages.restock.rows) do
         if row.section and row.section:GetName()=="Question window appearance" then appearance[#appearance+1]=row.id end
@@ -244,15 +332,17 @@ local function Restock(w)
     Workspace(w,{
         pages={"restock","restockItems"},defaultTab=w.page=="restockItems" and "items" or "behavior",
         tabs={
-            {key="behavior",label="Purchases",build=AutoBuyingNotice,buildFirst=true,groups={
-                Group("Merchant restocking","Vendor restocking","Keep supplies at their target quantities in carried bags. Purchase priority determines spending when gold is limited."),
-                Group("Supply list","Restock items"),
-            }},
+            {key="behavior",label="Purchases",ids=behaviour,
+                build=function(parent,width) return Purchases(parent,width,w,behaviour) end},
             {key="items",label="Supply list",build=RestockList},
             {key="appearance",label="Confirmation Appearance",ids=appearance,
                 build=function(parent,width) return ConfirmationAppearance(parent,width,w) end},
         },
     })
+    w.reached=w.reached or {}
+    for _,row in ipairs(K.pages.restock.rows) do
+        if row.kind=="status" or row:GetName()=="Restock items" then w.reached[row.id]=true end
+    end
     w.combatTabByRoute={restock="behavior",restockItems="items"}
     local browse,drag,add,sample,query=w.review.openPicker,w.review.drag,w.review.restockAdd,w.review.collectionSample,w.review.restockQuery
     w.review.openPicker=function(...) w:SelectCombatTab("items");return browse(...) end

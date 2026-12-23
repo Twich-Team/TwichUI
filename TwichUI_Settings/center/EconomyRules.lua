@@ -707,16 +707,12 @@ end
 
 S.Register("lootRolls",function(w)
     U.CombatWorkspace(w,{previewTitle="Card appearance sample",preview=LootSample,previewHeight=270,pages={"lootRolls"},
-        -- Placing and trying the card belong with the card, not in the middle of its settings.
-        actions={
-            {id="lootRolls:place-the-cards",label="Place"},
-            {id="lootRolls:preview-a-sample-roll",label="Try a roll"},
-            {id="lootRolls:position",label="Reset place"},
-        },
         tabs={
             {key="cards",label="Roll Cards",groups={
                 {title="Roll cards",rows={"lootRolls",RulesFor("Loot cards")}},
                 {title="Size and place",rows={RulesFor("Size and place")}},
+                {title="On your screen",description="Try a sample roll, or move the stack of cards to where you want it.",
+                    rows={"lootRolls:preview-a-sample-roll","lootRolls:place-the-cards","lootRolls:position"}},
             }},
             {key="details",label="Card Details",groups={{title="What a card shows",rows={RulesFor("What a card shows")}}}},
             {key="countdown",label="Countdown",groups={{title="Countdown bar",rows={RulesFor("Countdown bar")}}}},

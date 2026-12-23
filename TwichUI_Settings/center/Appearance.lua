@@ -9,17 +9,19 @@ local PAGE = "globalAppearance"
 local RESTORE = PAGE .. ":restore-quiet-forged"
 local STATUS = PAGE .. ":appearance-overrides"
 
+local FLAT = [[Interface\Buttons\WHITE8X8]]   -- tinted: a colour texture comes out lighter in the client
+
 -- Looks offered in the gallery. Quiet Forged is the one theme; these are its window finishes. A future
 -- theme is another entry: `values` maps A.Fields paths to stored values (material names, "#RRGGBB"
 -- colors, font keys). Applying an entry writes only the paths it lists.
 local PRESETS = {
-    { id = "charcoal", theme = "Quiet Forged", name = "Charcoal", note = "The original cool charcoal.",
+    { id = "charcoal", theme = "Quiet Forged", name = "Charcoal", note = "The original cool charcoal.", tone = { .27, .33, .39 },
         values = { ["material.window"] = "charcoal_panel" } },
-    { id = "leather", theme = "Quiet Forged", name = "Leather", note = "The deepest, near-black finish.",
+    { id = "leather", theme = "Quiet Forged", name = "Leather", note = "The deepest, near-black finish.", tone = { .10, .10, .09 },
         values = { ["material.window"] = "charcoal_leather" } },
-    { id = "iron", theme = "Quiet Forged", name = "Worked Iron", note = "A neutral iron grey.",
+    { id = "iron", theme = "Quiet Forged", name = "Worked Iron", note = "A neutral iron grey.", tone = { .42, .42, .42 },
         values = { ["material.window"] = "worked_iron" } },
-    { id = "bronze", theme = "Quiet Forged", name = "Warm Bronze", note = "Charcoal warmed with bronze.",
+    { id = "bronze", theme = "Quiet Forged", name = "Warm Bronze", note = "Charcoal warmed with bronze.", tone = { .46, .34, .20 },
         values = { ["material.window"] = "warm_charcoal_bronze" } },
 }
 
@@ -197,7 +199,11 @@ S.Register(PAGE, function(w)
         local cx = navW + 24
         local cw = mw - 8 - cx - 14
         local content = Part(frame, "themeSurface", cx, 52, cw, bodyH - 2)
-        C.Fill(ctx, content, "panelBackground", 1)
+        -- the window's own dark, not a colour texture (which the client draws as a flat grey block)
+        local ground = content:CreateTexture(nil, "BACKGROUND", nil, -2); ground:SetAllPoints()
+        ctx:Bind(content, function()
+            if not S.Fill(ctx, ground, "panelBackground", 1) then ground:SetColorTexture(ctx:Color("panelBackground")) end
+        end)
         local function Line(id, py, ph, role, text, color)
             local part = Part(content, id, 8, py, cw - 16, ph)
             Text(part, role, text, color, 6, 4, cw - 28)
@@ -257,10 +263,12 @@ S.Register(PAGE, function(w)
         U.Place(art, card, 8, 8, cardW - 16, 82)
         local line = C.Text(ctx, art, "sectionTitle", "Aa", "accentText")
         U.Place(line, art, 16, 17, 40)
-        local chosen = C.Fill(ctx, art, "selectionBackground", 1, "ARTWORK")
-        chosen:ClearAllPoints(); chosen:SetPoint("TOPLEFT", 60, -22); chosen:SetSize(cardW - 92, 16)
-        local text = C.Fill(ctx, art, "bodyText", .7, "ARTWORK")
-        text:ClearAllPoints(); text:SetPoint("TOPLEFT", 16, -54); text:SetSize(cardW - 56, 3)
+        -- the finish's tone, lifted so the four read apart; the card behind it is the real texture
+        local edge = art:CreateTexture(nil, "ARTWORK", nil, 1); edge:SetTexture(FLAT); edge:SetVertexColor(.62, .52, .32, .9)
+        edge:SetPoint("TOPLEFT", 61, -13); edge:SetSize(cardW - 89, 56)
+        local tone = art:CreateTexture(nil, "ARTWORK", nil, 2); tone:SetTexture(FLAT)
+        tone:SetVertexColor(preset.tone[1], preset.tone[2], preset.tone[3])
+        tone:SetPoint("TOPLEFT", edge, 1, -1); tone:SetPoint("BOTTOMRIGHT", edge, -1, 1)
         local name = U.Text(card, preset.name, "controlLabel", 10, 96, cardW - 20)
         name:SetWordWrap(false)
         local note = U.Text(card, "", "supporting", 10, 116, cardW - 20)
@@ -284,19 +292,19 @@ S.Register(PAGE, function(w)
     local swatches, each = {}, math.floor((sideW - 28) / 4)
     for i, path in ipairs({ "palette.surface", "palette.antiqueGold", "palette.moonlitSlate", "palette.warmIvory" }) do
         local field = A.Fields[i]
-        local edge = inUse:CreateTexture(nil, "BACKGROUND"); edge:SetColorTexture(.82, .68, .38, .6)
-        U.Place(edge, inUse, (i - 1) * each, 0, 28, 22)
-        local fill = inUse:CreateTexture(nil, "ARTWORK")
-        U.Place(fill, inUse, (i - 1) * each + 1, 1, 26, 20)
-        U.Text(inUse, field.label, "caption", (i - 1) * each, 26, each - 4)
+        local edge = inUse:CreateTexture(nil, "BACKGROUND"); edge:SetTexture(FLAT); edge:SetVertexColor(.82, .68, .38, .6)
+        U.Place(edge, inUse, (i - 1) * each, 0, each - 8, 40)
+        local fill = inUse:CreateTexture(nil, "ARTWORK"); fill:SetTexture(FLAT)
+        U.Place(fill, inUse, (i - 1) * each + 1, 1, each - 10, 38)
+        U.Text(inUse, field.label, "supporting", (i - 1) * each, 45, each - 4)
         swatches[i] = { fill = fill, path = path }
     end
-    local fontNote = U.Text(inUse, "", "caption", 0, 52, sideW - 28)
+    local fontNote = U.Text(inUse, "", "supporting", 0, 72, sideW - 28)
     local function PaintCurrent()
         for _, swatch in ipairs(swatches) do
             local hex = tostring(A.Get(swatch.path) or ""):match("#?(%x%x%x%x%x%x)")
             if hex then
-                swatch.fill:SetColorTexture(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255,
+                swatch.fill:SetVertexColor(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255,
                     tonumber(hex:sub(5, 6), 16) / 255, 1)
             end
         end

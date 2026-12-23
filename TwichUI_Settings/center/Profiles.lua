@@ -226,6 +226,30 @@ S.Register("profiles", function(w)
         ExistingAction("profiles:duplicate-current")
     end, "secondary", 34)
 
+    -- With room to spare under a short list, the two ways to make a profile are cards in it rather than a blank box.
+    local makers = {}
+    for i, spec in ipairs({ { "New profile", "profiles:new-profile" }, { "Duplicate active", "profiles:duplicate-current" } }) do
+        local card = U.QuietCard(listPanel, 10, 0, left-20, 58, function()
+            if not S.reviewPrivacy then ExistingAction(spec[2]) end
+        end)
+        U.Icon(card, i == 1 and "profiles" or "reviewChanges", 10, 9, 40)
+        card.name = Line(card, spec[1] .. "…", "body", 60, 10, left-92)
+        card.meta = Line(card, "", "muted", 60, 32, left-92)
+        makers[i] = card
+    end
+    local function PaintMakers()
+        local roomy = #items <= 2
+        new:SetShown(not roomy); duplicate:SetShown(not roomy)
+        local current = P.Current()
+        makers[1].meta:SetText("Another saved set of options")
+        makers[2].meta:SetText(current and ("Starts as a copy of " .. Display(current)) or "Starts as a copy")
+        for i, card in ipairs(makers) do
+            card:SetShown(roomy)
+            card:SetEnabled(new:IsEnabled())
+            U.Place(card, listPanel, 10, 34 + #items*49 + 10 + (i-1)*64, left-20, 58)
+        end
+    end
+
     -- Selected profile: assignment, copying and housekeeping are kept apart.
     local name = Line(details, "", "heading", 14, 10, right-214)
     local makeDefault = U.Button(details, "Use for new characters", right-194, 8, 180, function()
@@ -234,19 +258,19 @@ S.Register("profiles", function(w)
         if not ok and code ~= "unchanged" then R.Print("%s", P.Explain(code)) end
         w:Refresh()
     end, "secondary", 26)
-    local status = Line(details, "", "muted", 14, 35, right-28)
+    local status = Line(details, "", "body", 14, 35, right-28)
     local chips = CharacterChips(w, details, 14, 58, right-28, 2)
     Rule(w, details, 14, 122, right-28)
     local actionW = 200
     local use = U.Button(details, "Use on this character", 14, 134, actionW, function()
         if selected then SwitchProfile(selected) end
     end, "primary", 34)
-    local useNote = U.Text(details, "", "muted", actionW+24, 136, right-actionW-36)
+    local useNote = U.Text(details, "", "body", actionW+24, 136, right-actionW-36)
     useNote:SetMaxLines(2)
     local copy = U.Button(details, "Copy into active…", 14, 178, actionW, function()
         if selected and selected ~= P.Current() and not InCombatLockdown() then ProfileChoice("profileCopyFrom", selected) end
     end, "secondary", 34)
-    local copyNote = U.Text(details, "", "muted", actionW+24, 180, right-actionW-36)
+    local copyNote = U.Text(details, "", "body", actionW+24, 180, right-actionW-36)
     copyNote:SetMaxLines(2)
     Rule(w, details, 14, 224, right-28)
     local third = math.floor((right-40)/3)
@@ -259,7 +283,7 @@ S.Register("profiles", function(w)
     local reset = U.Button(details, "Reset active…", 26+third*2, 234, right-40-third*2, function()
         ExistingAction("profiles:reset-current-profile")
     end, "secondary", 28)
-    local housekeeping = Line(details, "", "muted", 14, 266, right-28)
+    local housekeeping = Line(details, "", "body", 14, 266, right-28)
 
     -- search and links land on the control that does the job
     for id, control in pairs({ profileCurrent = use, ["profiles:new-profile"] = new, ["profiles:duplicate-current"] = duplicate,
@@ -278,7 +302,7 @@ S.Register("profiles", function(w)
         status:SetText(not selected and "" or (isActive and "Active on this character" or "Saved profile")..
             (isDefault and " · New characters start with it" or ""))
         -- the banner already lists who shares the active profile
-        chips:Paint(selected and not isActive and Characters(selected) or {}, isActive and "Its characters are listed above" or "No character uses this profile")
+        chips:Paint(selected and Characters(selected) or {}, "No character uses this profile")
         use:SetLabel(isActive and "In use" or "Use on this character")
         use:SetEnabled(writable and not isActive and not combat)
         useNote:SetText(combat and "Profile changes wait until combat ends." or isActive and "This character is using it now."
@@ -401,6 +425,7 @@ S.Register("profiles", function(w)
             sharedTitle:SetText(#users > 1 and ("Shared by %d characters · changes affect all of them"):format(#users) or "Used by this character only")
             activeChips:Paint(users)
             PaintList()
+            PaintMakers()
             PaintDetails()
         end
         RecoveryRows()
