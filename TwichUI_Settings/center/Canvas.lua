@@ -330,6 +330,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
     local function Raise(f, level) f:SetFrameLevel(base + 60 + level) end
 
     local ring, glow = V.SelectionOverlay(ctx, over, "selection"), V.SelectionOverlay(ctx, over, "hover")
+    local inner = V.SelectionOverlay(ctx, over, "selection")
     Raise(ring, 24); Raise(glow, 23)
     -- Where a drag will land is solid gold, so it is never mistaken for what is selected.
     local mark = CreateFrame("Frame", nil, over); Raise(mark, 40); mark:Hide()
@@ -457,7 +458,8 @@ function V.Stage(w, parent, x, y, width, height, spec)
             px, py = nx + nw / 2, ny + nh / 2
         end
         -- opened low on the canvas the menu moves up, so it stays inside the window instead of hanging below it
-        local tall = #entries * 24 + 16
+        local tall = 12
+        for _, entry in ipairs(entries) do tall = tall + (entry.separator and 9 or 32) end
         py = math.max(-60, math.min(py, stage.height - tall))
         Put(menuAnchor, px, py)
         menu = menu or C.ContextMenu(ctx, menuAnchor, 216, function() return entries end, { maxRows = 16 })
@@ -633,7 +635,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
         local marginX, marginY = self.editing and 150 or 60, self.editing and 170 or 80
         if spec.margins then marginX, marginY = spec.margins[1], spec.margins[2] end
         -- the first view is comfortable to work on: small objects are enlarged, up to two and a half times their size in game
-        local fit = math.min((self.width - marginX) / fw, (self.height - marginY) / fh, actual * 2.5)
+        local fit = math.min((self.width - marginX) / fw, (self.height - marginY) / fh, actual * 2)
         local scale = resizing and resizing.scale or self.factor and self.factor * actual or fit
         roomX = math.max(0, (fw * scale - self.width + marginX) / 2)
         roomY = math.max(0, (fh * scale - self.height + marginY) / 2)
@@ -667,6 +669,13 @@ function V.Stage(w, parent, x, y, width, height, spec)
 
         local node = selected and self.byKey[selected]
         Outline(ring, node)
+        -- a border is a band: a second line inside frames it, so it reads differently from the whole surface
+        if node and node.object == "border" then
+            local nx, ny, nw, nh = Rect(node.outline or node)
+            if nw > 24 and nh > 24 then inner:Cover(nx + 7, ny + 7, nw - 14, nh - 14) else inner:Hide() end
+        else
+            inner:Hide()
+        end
         Outline(glow, hovered and hovered ~= selected and self.byKey[hovered] or nil)
         local dragging = drag and drag.Source() ~= nil
         local nx, ny, nw, nh

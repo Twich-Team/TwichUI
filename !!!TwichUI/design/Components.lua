@@ -1039,6 +1039,8 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
     local rootEntries, stack, capacity = entries, {}, #entries
     if sourceOptions then capacity=math.max(#entries,config.maxRows or 6) end
     local childMenu, childEntry, childCache = nil, nil, {}
+    -- A separator in a context menu is a hairline, not an empty row, so entries are placed by summed heights.
+    local function RowHeightOf(entry) return context and entry and entry.separator and 9 or rowHeight end
     if context then
         local function Inspect(list, depth)
             capacity = math.max(capacity, #list + (depth > 0 and 1 or 0))
@@ -1206,12 +1208,16 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
         else row.text:SetTextColor(ctx:Color(entry.disabled and "disabledForeground" or "bodyText")) end
     end
     local function Paint()
-        local first=math.max(0,math.floor((sf:GetVerticalScroll() or 0)/rowHeight))
+        local scrolled, first, above = sf:GetVerticalScroll() or 0, 0, 0
+        while visible[first+1] and above+RowHeightOf(visible[first+1])<=scrolled do above=above+RowHeightOf(visible[first+1]); first=first+1 end
+        local y=above
         for j, row in ipairs(rows) do
             local absolute=first+j
             local entry = visible[absolute]
             row.entryIndex=absolute
-            row:ClearAllPoints();row:SetPoint("TOPLEFT",0,-(absolute-1)*rowHeight);row:SetPoint("TOPRIGHT",0,-(absolute-1)*rowHeight)
+            local tall=RowHeightOf(entry)
+            row:ClearAllPoints();row:SetPoint("TOPLEFT",0,-y);row:SetPoint("TOPRIGHT",0,-y);row:SetHeight(tall)
+            y=y+tall
             if row.entry~=entry then row.over=entry~=nil and popup:IsVisible() and C.PointerInside(row) or false;row.fade:Set(row.over and 1 or 0) end
             row.entry = entry; row:SetShown(entry ~= nil)
             if entry then
@@ -1265,9 +1271,15 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
             local _,_,_,_,sideLeft,sideRight = C.FloatingSpace(popup,anchor,10)
             menuWidth = math.min(menuWidth,math.max(1,side=="right" and sideRight or sideLeft))
         end
-        popup:SetSize(menuWidth, top + viewportRows * rowHeight + padding)
-        sf:SetSize(math.max(1, menuWidth - padding * 2 - gutter), viewportRows * rowHeight)
-        list:SetHeight(math.max(1, #visible) * rowHeight)
+        local shownHeight, fullHeight = 0, 0
+        for j = 1, #visible do
+            if j <= viewportRows then shownHeight = shownHeight + RowHeightOf(visible[j]) end
+            fullHeight = fullHeight + RowHeightOf(visible[j])
+        end
+        if #visible == 0 then shownHeight, fullHeight = rowHeight, rowHeight end
+        popup:SetSize(menuWidth, top + shownHeight + padding)
+        sf:SetSize(math.max(1, menuWidth - padding * 2 - gutter), shownHeight)
+        list:SetHeight(fullHeight)
         if search then search:SetWidth(menuWidth - padding * 2) end
         C.PlaceFloating(popup,anchor,placement,side and 10 or gap)
         if config.alignRight and not side then
@@ -1280,7 +1292,9 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
     local function RevealIndex()
         if not visible[index] then return end
         local offset = sf:GetVerticalScroll()
-        local topOfRow, bottomOfRow = (index - 1) * rowHeight, index * rowHeight
+        local topOfRow = 0
+        for i = 1, index - 1 do topOfRow = topOfRow + RowHeightOf(visible[i]) end
+        local bottomOfRow = topOfRow + RowHeightOf(visible[index])
         if topOfRow < offset then offset = topOfRow
         elseif bottomOfRow > offset + sf:GetHeight() then offset = bottomOfRow - sf:GetHeight() end
         sf:SetVerticalScroll(math.max(0, math.min(sf:GetVerticalScrollRange() or 0, offset)))

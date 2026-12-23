@@ -133,9 +133,11 @@ function V.Library(w, parent, x, y, width, height, items, spec)
     if spec.search then
         search = C.Input(w.ctx, panel, width - 24, "", function(text)
             query = tostring(text or ""):lower():sub(1, 100)
+            if search.cue then search.cue:SetShown(query == "") end
             if last then last() end
         end)
         U.Place(search, panel, 12, top, width - 24)
+        search.cue = U.Text(search, "Search", "supporting", 10, 8, width - 44)
         C.Tooltip(w.ctx, search, { title = "Search", text = "Filters this list by name. Your design stays unchanged.", width = 200 })
         top = top + 36
     end

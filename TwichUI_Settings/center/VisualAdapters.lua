@@ -305,10 +305,13 @@ S.Register("notificationsLook", function(w)
                     detail:ClearAllPoints(); detail:SetPoint("TOP", card, "TOP", 0, -(ry + 12)); detail:SetWidth(width - 40)
                     L.PaintRule(kind, rule, 1)
                     L.Fit(kind, card, { top = title, bottom = detail, width = width - 40 })
+                    -- the outline hugs the words rather than the whole line
+                    local function Hug(text) return math.min(width - 40, math.ceil(text:GetStringWidth() or 0) + 24) end
+                    local tw, dw = Hug(title), Hug(detail)
                     return width, height, {
-                        { key = "title", object = "title", title = "Heading", x = 40, y = pad - 2, w = width - 80, h = th + 4 },
+                        { key = "title", object = "title", title = "Heading", x = (width - tw) / 2, y = pad - 2, w = tw, h = th + 4 },
                         { key = "divider", object = "divider", title = "Divider", x = 60, y = ry - 5, w = width - 120, h = 12 },
-                        { key = "detail", object = "detail", title = "Text", x = 40, y = ry + 10, w = width - 80, h = dh + 4 },
+                        { key = "detail", object = "detail", title = "Text", x = (width - dw) / 2, y = ry + 10, w = dw, h = dh + 4 },
                     }
                 end,
             }
@@ -326,7 +329,7 @@ S.Register("food", function(w)
     local ROW = { food = "foodDrinkFood", drink = "foodDrinkDrink" }
     local NAME = { food = "Food button", drink = "Drink button" }
     S.VisualEditor(w, {
-        page = "food", name = "Food and drink", whole = "Both buttons", extra = { "qolMageConjureFoodDrink" },
+        page = "food", name = "Food and drink", whole = "Both buttons", surfaceNote = "Applies to both buttons.", extra = { "qolMageConjureFoodDrink" },
         objectName = function(key) return NAME[key] end,
         classify = function(row)
             if row.id == ROW.food then return "food" elseif row.id == ROW.drink then return "drink" end
@@ -635,7 +638,7 @@ function S.RestockAppearance(parent, width, height, owner)
     pane:SetSize(width, height + 88)
     S.VisualEditor(pane, {
         page = "restock", name = "Restock question", whole = "Whole window", height = height,
-        margins = { 60, 90 },   -- the question is tall: give it the canvas
+        margins = { 30, 60 },   -- the question is tall: give it the canvas
         include = function(row) return row.section and row.section:GetName() == "Question window appearance" and row.kind ~= "status" end,
         classify = function(row)
             local id = row.id:lower()

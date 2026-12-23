@@ -31,7 +31,7 @@ function Content.Register(provider)
     table.sort(Content.providers, function(a, b) return a.order < b.order end)
 end
 
-local TOP, BODY, LEFT, RIGHT, GAP = 42, 500, 200, 300, 10
+local TOP, BODY, LEFT, RIGHT, GAP = 42, 540, 200, 300, 10
 local BOX, MARGIN = 300, 20   -- the waiting size, and the room for locks beside the tooltip
 local NEWER = "These settings were saved by a newer TwichUI, so they are left alone."
 
@@ -271,7 +271,8 @@ Content.Register({
     controls = function(env, stack, width)
         local function Section()
             local k = env.selected()
-            return env.layout() ~= nil and (k == nil or k == "tooltip" or k == "section:worth")
+            -- with nothing chosen it appears only when the feature is off, so there is always a way to turn it on
+            return env.layout() ~= nil and (k == "section:worth" or ((k == nil or k == "tooltip") and not env.draft().enabled))
         end
         local enable = U.Button(stack.body, "", 0, 0, width, function()
             env.edit(function() env.d.SetEnabled(not env.draft().enabled) end)
@@ -288,7 +289,7 @@ Content.Register({
             local id = env.selected() and env.selected():match("^worth:(.+)$")
             return env.layout() ~= nil and id ~= nil and env.layout().SeparatorOf(id) == "text"
         end
-        local field = stack:Field("Heading text (Enter to apply)", Heading, function(f)
+        local field = stack:Field("Heading text", Heading, function(f)
             local box = C.Input(env.w.ctx, f, width, "")
             box:SetMaxLetters(60)
             box:HookScript("OnEditFocusLost", function(self)
@@ -544,6 +545,8 @@ function S.TooltipDesigner(parent, width, w)
             end
         end
         tip:Show()
+        -- other addons add their lines a moment later; showing again sizes the tooltip round them
+        C_Timer.After(0, function() if tip:IsShown() then tip:Show() end end)
         art.loading:SetShown(own == 0)
         if own == 0 then
             if kind == "item" and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
@@ -729,7 +732,7 @@ function S.TooltipDesigner(parent, width, w)
             zoomed = function() ui.bar:Paint() end,
             idle = function() return "Click a line to edit it, or drag it to reorder." end,
             -- the tooltip is a small object: keep the chrome allowance tight so it is drawn as large as it can be
-            margins = { 60, 110 },
+            margins = { 60, 80 },
         })
         art = CreateFrame("Frame", nil, ui.stage.box); art:SetAllPoints()
         art.locks = {}
@@ -810,8 +813,6 @@ function S.TooltipDesigner(parent, width, w)
         Button("rowDown", nil, "move", HasVisibility, function() ShiftLine(1) end,
             { label = "Move down", enabled = function() return CanShift(1) end })
         Button("remove", nil, "destroy", Removable, function() Remove() end, { label = "Remove", side = "end" })
-        Button("deselect", nil, "clear", function() return selected ~= nil end, function() env.select(nil) end,
-            { art = "cancel", label = "Clear selection", side = "end" })
         Button("reset", "Reset layout", "reset", function() return env.layout() ~= nil end, function()
             U.Confirm(w, "Restore the default layout? Save applies it to your tooltip.", function()
                 env.edit(function() d.ResetLayout(true) end)
@@ -881,6 +882,8 @@ function S.TooltipDesigner(parent, width, w)
         ui.bar:Paint()
         ui.library:Paint(function(id)
             local present, note, drawn = Owner(id).state(env, id)
+            -- TwichUI's lines are for items: on another kind of preview they are dimmed, and stay configured
+            if Parse(example) ~= "item" then return present, "Shown on item tooltips only.", false end
             return present, note, drawn ~= false
         end, selected and select(2, Target(selected)))
         local L = env.layout()

@@ -487,15 +487,13 @@ function S.VisualEditor(w, spec)
             return out
         end, {})
         choose:CloseMenu(); choose:OpenMenu()
-    end, { art = "select", chevron = true, label = "Select part of the design" })
+    end, { art = "select", text = "Select part", chevron = true, label = "Select part of the design" })
     chooser:SetParent(selectButton); chooser:ClearAllPoints(); chooser:SetPoint("BOTTOMLEFT", selectButton, "BOTTOMLEFT", 0, 0)
     context:Add(selectButton, { group = "select", first = true })
     if E and E.remove then
         local remove = V.ToolButton(ctx, w, "remove", function() Remove(Selected()) end, { label = E.removeLabel or "Remove" })
         context:Add(remove, { group = "destroy", side = "end", shown = function() local id = Selected(); return id ~= nil and Removable(id) end })
     end
-    local clear = V.ToolButton(ctx, w, "deselect", function() Select(nil) end, { art = "cancel", label = "Clear selection" })
-    context:Add(clear, { group = "clear", side = "end", shown = function() return selected ~= nil end })
 
     -----------------------------------------------------------------------
     -- Design inspector and Behavior view. Every row is built once, in the one place it belongs.
@@ -663,7 +661,8 @@ function S.VisualEditor(w, spec)
         end
         title:SetText(selected and ObjectName(selected) or wholeName)
         local words = ""
-        if not selected then words = "Click a part of the preview to edit it."
+        if selected and surfaces[object] and spec.surfaceNote then words = spec.surfaceNote
+        elseif not selected then words = "Click a part of the preview to edit it."
         elseif element ~= nil and not any then words = spec.shared or ("It has no settings of its own. Choose " .. wholeName .. " for size and spacing.")
         elseif element ~= nil then
             local _, note = E.state(element)

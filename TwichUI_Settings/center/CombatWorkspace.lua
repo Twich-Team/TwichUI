@@ -265,7 +265,7 @@ function U.CombatWorkspace(w,spec)
         for _,pageKey in ipairs(pages) do
             for _,row in ipairs(K.pages[pageKey] and K.pages[pageKey].rows or {}) do
                 local elsewhere=S.movedSettings and S.movedSettings[row.id] and S.movedSettings[row.id]~=w.page
-                if kinds[row.kind] and not assigned[row.id] and not self.focus[row.id] and not elsewhere then missing[#missing+1]=row.id end
+                if kinds[row.kind] and not assigned[row.id] and not self.focus[row.id] and not (self.reached and self.reached[row.id]) and not elsewhere then missing[#missing+1]=row.id end
             end
         end
         local count=0;for _ in pairs(assigned) do count=count+1 end
