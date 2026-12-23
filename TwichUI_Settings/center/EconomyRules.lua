@@ -659,6 +659,7 @@ local function LootSample(parent,width,height,w)
     card:SetPoint("TOP",parent,"TOP",0,-52)
     local choices=Options(cards.SAMPLES)
     local picker
+    local stack={}
     local lastVictory
     local function PreviewSetting(id,default)
         local row=K.rowsById[id]
@@ -694,7 +695,33 @@ local function LootSample(parent,width,height,w)
             card.victory.timer:Cancel();card.victory.timer=nil
         end
         -- the rule page is about the rule, so its sample is drawn large enough to read whatever the card size is set to
-        card:SetScale(math.min((width-12)/card:GetWidth(),(height-84)/h,kind=="auto" and w.page=="lootRules" and 1.3 or LR.Get("scale")/100))
+        -- on the roll cards page the sample is drawn large, with the stack as the settings would build it
+        local large=w.page=="lootRolls"
+        local scale=large and math.min((width-12)/card:GetWidth(),1.3*LR.Get("scale")/100)
+            or math.min((width-12)/card:GetWidth(),(height-84)/h,kind=="auto" and w.page=="lootRules" and 1.3 or LR.Get("scale")/100)
+        card:SetScale(scale)
+        local shown=large and w.currentCombatTab=="cards" and math.min(3,LR.Get("maxCards")) or 1
+        local up,gap=LR.Get("growth")=="up",LR.Get("spacing")
+        local list,heights={card},{h}
+        for i=2,3 do
+            local other=stack[i]
+            if i<=shown then
+                if not other then
+                    other=cards.NewCard(parent,{preview=true});stack[i]=other
+                    other.body:EnableMouse(false);other.iconHit:EnableMouse(false);other.close:EnableMouse(false);other.toggle:EnableMouse(false)
+                    for _,button in pairs(other.buttons) do button:EnableMouse(false) end
+                end
+                other:SetScale(scale);other:Show()
+                list[i],heights[i]=other,cards.Draw(other,cards.SampleView(i==2 and "auto" or "sent",w.currentLootRule))
+            elseif other then other:Hide() end
+        end
+        -- the first roll sits at the top, or at the bottom when the stack grows upwards
+        local y=52/scale
+        for i=1,#list do
+            local at=up and #list-i+1 or i
+            list[at]:ClearAllPoints();list[at]:SetPoint("TOP",parent,"TOP",0,-y)
+            y=y+heights[at]+gap
+        end
         card.body:EnableMouse(false);card.iconHit:EnableMouse(false);card.close:EnableMouse(false);card.toggle:EnableMouse(false)
         for _,button in pairs(card.buttons) do button:EnableMouse(false) end
     end
@@ -707,7 +734,7 @@ local function LootSample(parent,width,height,w)
 end
 
 S.Register("lootRolls",function(w)
-    U.CombatWorkspace(w,{previewTitle="Card appearance sample",preview=LootSample,previewHeight=270,pages={"lootRolls"},
+    U.CombatWorkspace(w,{previewTitle="Card appearance sample",preview=LootSample,previewHeight=580,previewWidth=470,pages={"lootRolls"},
         tabs={
             {key="cards",label="Roll Cards",groups={
                 {title="Roll cards",rows={"lootRolls",RulesFor("Loot cards")}},

@@ -302,7 +302,8 @@ S.Register("profiles", function(w)
         status:SetText(not selected and "" or (isActive and "Active on this character" or "Saved profile")..
             (isDefault and " · New characters start with it" or ""))
         -- the banner already lists who shares the active profile
-        chips:Paint(selected and Characters(selected) or {}, "No character uses this profile")
+        -- the banner above already lists who shares the active profile
+        chips:Paint(selected and not isActive and Characters(selected) or {}, isActive and "" or "No character uses this profile")
         use:SetLabel(isActive and "In use" or "Use on this character")
         use:SetEnabled(writable and not isActive and not combat)
         useNote:SetText(combat and "Profile changes wait until combat ends." or isActive and "This character is using it now."

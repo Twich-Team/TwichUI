@@ -15,13 +15,13 @@ local FLAT = [[Interface\Buttons\WHITE8X8]]   -- tinted: a colour texture comes 
 -- theme is another entry: `values` maps A.Fields paths to stored values (material names, "#RRGGBB"
 -- colors, font keys). Applying an entry writes only the paths it lists.
 local PRESETS = {
-    { id = "charcoal", theme = "Quiet Forged", name = "Charcoal", note = "The original cool charcoal.", tone = { .27, .33, .39 },
+    { id = "charcoal", theme = "Quiet Forged", name = "Charcoal", note = "The original cool charcoal.",
         values = { ["material.window"] = "charcoal_panel" } },
-    { id = "leather", theme = "Quiet Forged", name = "Leather", note = "The deepest, near-black finish.", tone = { .10, .10, .09 },
+    { id = "leather", theme = "Quiet Forged", name = "Leather", note = "The deepest, near-black finish.",
         values = { ["material.window"] = "charcoal_leather" } },
-    { id = "iron", theme = "Quiet Forged", name = "Worked Iron", note = "A neutral iron grey.", tone = { .42, .42, .42 },
+    { id = "iron", theme = "Quiet Forged", name = "Worked Iron", note = "A neutral iron grey.",
         values = { ["material.window"] = "worked_iron" } },
-    { id = "bronze", theme = "Quiet Forged", name = "Warm Bronze", note = "Charcoal warmed with bronze.", tone = { .46, .34, .20 },
+    { id = "bronze", theme = "Quiet Forged", name = "Warm Bronze", note = "Charcoal warmed with bronze.",
         values = { ["material.window"] = "warm_charcoal_bronze" } },
 }
 
@@ -248,7 +248,7 @@ S.Register(PAGE, function(w)
     w.focus[STATUS] = banner
 
     U.Section(themeView, "Choose a finish", 2, 80, 240)
-    U.Text(themeView, "Quiet Forged is TwichUI's theme. Its finishes are subtle by design.", "supporting",
+    U.Text(themeView, "Its finishes are subtle by design; each swatch is brightened to compare them.", "supporting",
         250, 85, width - 252)
     local cards = {}
     local cardW = math.floor((width - 30) / 4)
@@ -263,12 +263,15 @@ S.Register(PAGE, function(w)
         U.Place(art, card, 8, 8, cardW - 16, 82)
         local line = C.Text(ctx, art, "sectionTitle", "Aa", "accentText")
         U.Place(line, art, 16, 17, 40)
-        -- the finish's tone, lifted so the four read apart; the card behind it is the real texture
-        local edge = art:CreateTexture(nil, "ARTWORK", nil, 1); edge:SetTexture(FLAT); edge:SetVertexColor(.62, .52, .32, .9)
+        -- The finish's own texture, laid three times over itself (added light), so the four tones read apart
+        -- while keeping the hue and order of the files the theme really draws.
+        local edge = art:CreateTexture(nil, "ARTWORK", nil, 0); edge:SetColorTexture(.55, .46, .28, .9)
         edge:SetPoint("TOPLEFT", 61, -13); edge:SetSize(cardW - 89, 56)
-        local tone = art:CreateTexture(nil, "ARTWORK", nil, 2); tone:SetTexture(FLAT)
-        tone:SetVertexColor(preset.tone[1], preset.tone[2], preset.tone[3])
-        tone:SetPoint("TOPLEFT", edge, 1, -1); tone:SetPoint("BOTTOMRIGHT", edge, -1, 1)
+        for copy = 1, 3 do
+            local tone = C.Art(ctx, art, "Materials/" .. preset.values["material.window"], "ARTWORK", copy)
+            tone:SetPoint("TOPLEFT", edge, 1, -1); tone:SetPoint("BOTTOMRIGHT", edge, -1, 1)
+            if copy > 1 then tone:SetBlendMode("ADD") end
+        end
         local name = U.Text(card, preset.name, "controlLabel", 10, 96, cardW - 20)
         name:SetWordWrap(false)
         local note = U.Text(card, "", "supporting", 10, 116, cardW - 20)
@@ -304,8 +307,12 @@ S.Register(PAGE, function(w)
         for _, swatch in ipairs(swatches) do
             local hex = tostring(A.Get(swatch.path) or ""):match("#?(%x%x%x%x%x%x)")
             if hex then
-                swatch.fill:SetVertexColor(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255,
-                    tonumber(hex:sub(5, 6), 16) / 255, 1)
+                -- the stock surface is drawn from a file, so its swatch is too
+                if not (swatch.path == "palette.surface" and S.Fill(w.ctx, swatch.fill, "panelBackground", 1)) then
+                    swatch.fill:SetTexture(FLAT)
+                    swatch.fill:SetVertexColor(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255,
+                        tonumber(hex:sub(5, 6), 16) / 255, 1)
+                end
             end
         end
         local own = (A.Override("font.heading") or A.Override("font.body")) and "your own choice" or "the theme's own"

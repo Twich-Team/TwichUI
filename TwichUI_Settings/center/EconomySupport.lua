@@ -245,7 +245,9 @@ local function Purchases(parent,width,w,ids)
     local heading=U.Section(parent,"Merchant restocking",0,0,left)
     local fields={}
     for _,id in ipairs(ids) do
-        local field,h=U.Field(parent,id,0,0,left)
+        local row=K.rowsById[id]
+        -- a long choice goes under its label rather than squeezing it onto two lines
+        local field,h=U.Field(parent,id,0,0,left,row and row.kind=="dropdown" and {stacked=true} or nil)
         if field then fields[#fields+1]={field=field,height=h,row=K.rowsById[id]} end
     end
     local x=left+18
@@ -268,6 +270,24 @@ local function Purchases(parent,width,w,ids)
         return line
     end
     local edit=U.Button(panel,"Edit supply list",14,0,panelW-28,function() w:SelectCombatTab("items") end,"primary",34)
+    -- the quickest way to list anything: drop it here from your bags
+    local drop=CreateFrame("Button",nil,parent)
+    local zone=U.Panel(drop,0,0,width,150,"worked_iron");zone:SetFrameLevel(drop:GetFrameLevel())
+    local bag=zone:CreateTexture(nil,"ARTWORK");bag:SetTexture([[Interface\Icons\INV_Misc_Bag_08]]);U.Place(bag,zone,width/2-24,26,48,48)
+    local title=U.Text(zone,"Drag an item here from your bags to keep it stocked","controlLabel",12,88,width-24);title:SetJustifyH("CENTER")
+    local said=U.Text(zone,"","supporting",12,112,width-24);said:SetJustifyH("CENTER")
+    local function Take()
+        if S.reviewPrivacy or not GetCursorInfo then return end
+        local kind,id=GetCursorInfo()
+        if kind~="item" then return end
+        ClearCursor()
+        local ok,why,result=RS.Add(id)
+        if not ok then said:SetText(why) return end
+        said:SetText(result=="exists" and "Already on your list." or "Added. Set how many to keep on the supply list.")
+        S.Refresh()
+    end
+    drop:SetScript("OnReceiveDrag",Take);drop:SetScript("OnClick",Take)
+    zone:EnableMouse(false)
     local function Paint()
         local y=notice:GetHeight()>1 and notice:GetHeight()+8 or 0
         U.Place(heading,parent,0,y,left)
@@ -309,7 +329,9 @@ local function Purchases(parent,width,w,ids)
         U.Place(edit,panel,14,top+6,panelW-28,34)
         local panelH=top+52
         panel:SetHeight(panelH)
-        parent:SetHeight(math.max(y,panelH)+8)
+        local under=math.max(y,panelH)+14
+        U.Place(drop,parent,0,under,width,150)
+        parent:SetHeight(under+158)
     end
     parent:RegisterEvent("ITEM_DATA_LOAD_RESULT")
     parent:SetScript("OnEvent",function() if parent:IsVisible() then Paint() end end)
