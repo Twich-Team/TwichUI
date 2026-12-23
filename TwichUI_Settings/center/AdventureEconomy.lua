@@ -111,16 +111,41 @@ local function FishingSample(parent, width, height, w)
     U.Place(views, parent, 0, 0, width, height)
     local hud = CreateFrame("Frame", nil, parent)
     U.Place(hud, parent, 0, 0, width, height)
-    local tileHeight=math.floor((height-16)/3)
+    -- the chosen view is shown large, the other two beneath and above it for comparison
+    local chosenHeight=math.min(236,math.floor((height-16)*.44))
+    local otherHeight=math.floor((height-16-chosenHeight)/2)
+    local tiles={}
+    local function Differences(value)
+        local parts=R.Fishing and R.Fishing.Present and R.Fishing.Present.Parts(value)
+        if not parts then return "" end
+        local out={}
+        if parts.camera then out[#out+1]="closer camera" end
+        if parts.fade then out[#out+1]="faded interface" end
+        if parts.list then out[#out+1]="catch list" end
+        if #out==0 then out[1]=parts.castbar and "cast bar and catches" or "your interface as it is" end
+        local words=table.concat(out," · ")
+        return words:sub(1,1):upper()..words:sub(2)
+    end
     for i, mode in ipairs({{"immersive","Immersive"},{"compact","Compact"},{"classic","Classic"}}) do
         local value = mode[1]
-        local card = U.Card(views, 0, (i-1)*(tileHeight+8), width, tileHeight, function()
+        local card = U.Card(views, 0, (i-1)*(otherHeight+8), width, otherHeight, function()
             if not S.reviewPrivacy and row:Enabled() and row:Shown() then row:GetSetting():SetValue(value); w:Refresh() end
         end, function() return row:GetSetting():GetValue() == value end)
         U.Text(card,mode[2],"controlLabel",12,8,width-30)
-        local resize = row.choicePreview(card,value)
-        if resize then resize(width,tileHeight) end
+        local about=U.Text(card,"","muted",104,9,width-142)
+        about:SetJustifyH("RIGHT"); about:SetWordWrap(false)
+        tiles[i]={card=card,value=value,about=about,resize=row.choicePreview(card,value)}
     end
+    U.OnRefresh(views,function()
+        local chosen,y=row:GetSetting():GetValue(),0
+        for _,tile in ipairs(tiles) do
+            local h=tile.value==chosen and chosenHeight or otherHeight
+            U.Place(tile.card,views,0,y,width,h)
+            tile.about:SetText(Differences(tile.value))
+            if tile.resize then tile.resize(width,h) end
+            y=y+h+8
+        end
+    end)
     FishingHud(hud, width, height, w)
     w.reached = w.reached or {}; w.reached.fishingMode = views
     function w:OnPreviewTabChanged(key)

@@ -313,7 +313,10 @@ local function ModePreview(button, mode)
     local width, height
     local function Draw()
         if not width or not button:IsVisible() then return end
-        scene:SetScale(math.min(1, (width - 16) / W, (height - 56) / H))
+        -- below the tile's name line, and as large as the tile allows
+        scene:SetScale(math.min(1.75, (width - 16) / W, (height - 36) / H))
+        scene:ClearAllPoints()
+        scene:SetPoint("BOTTOM", button, "BOTTOM", 0, 5)
         local f = Fish()
         local parts = f and f.Present.Parts(mode) or {
             fade = mode == "immersive", camera = mode == "immersive",
