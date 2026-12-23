@@ -244,21 +244,33 @@ function S.SharingSend(ctx, view, width, api)
     -- features: the feature art itself, chosen or not
     local pick = C.Frame(ctx, "Frame", contents); U.Place(pick, contents, 0, 50, width, bodyH - 50)
     local featureInput = C.Input(ctx, contents, 260, "", function(box, _, user)
-        if user then featureSearch, featureAt = box:GetText():lower(), 0; Repaint() end
+        if user then featureSearch = box:GetText():lower(); Repaint() end
     end)
     U.Place(featureInput, contents, width - 260, 10)
-    local COLS = 4
-    local tileW, tiles = math.floor((width - 36) / COLS), {}
-    for i = 1, COLS * 3 do
-        local tile
-        tile = Choice(ctx, pick, ((i - 1) % COLS) * (tileW + 12), math.floor((i - 1) / COLS) * 150, tileW, 138, function()
-            features[tile.id] = not features[tile.id] or nil; Repaint()
-        end)
-        tiles[i] = tile
+    -- features in rows under their workspace, so sixty of them can be scanned and none repeats a picture
+    local COLS = 3
+    local rowW = math.floor((width - 20 - (COLS - 1) * 12) / COLS)
+    local scroll, body = C.Scroll(ctx, pick)
+    U.Place(scroll, pick, 0, 0, width - 14, bodyH - 50 - 30)
+    body:SetWidth(width - 20)
+    local rows, headers = {}, {}
+    local function Row(i)
+        if rows[i] then return rows[i] end
+        local row = CreateFrame("Frame", nil, body)
+        row:SetSize(rowW, 30)
+        row.icon = U.Icon(row, "workspaceSystem", 0, 4, 22)
+        row.check = C.Check(ctx, row, "", false, function(v)
+            if row.id then features[row.id] = v == true or nil; Repaint() end
+        end, false, { plain = true })
+        U.Place(row.check, row, 30, 0, rowW - 30)
+        rows[i] = row
+        return row
     end
-    local more = Words(pick, "", "muted", 0, 454, width)
-    pick:EnableMouseWheel(true)
-    pick:SetScript("OnMouseWheel", function(_, delta) featureAt = math.max(0, featureAt - delta * COLS); Repaint() end)
+    local function Header(i)
+        if not headers[i] then headers[i] = U.Section(body, "", 0, 0, width - 20) end
+        return headers[i]
+    end
+    local more = Words(pick, "", "muted", 0, bodyH - 50 - 24, width)
 
     -- the whole setup: what kinds of thing go, on the left
     local kinds = U.Panel(contents, 0, 50, 420, 440)
@@ -327,22 +339,37 @@ function S.SharingSend(ctx, view, width, api)
             for _, g in ipairs(TC.GroupList()) do
                 if g.usable and (featureSearch == "" or g.label:lower():find(featureSearch, 1, true)) then found[#found + 1] = g end
             end
-            featureAt = math.min(featureAt, math.max(0, math.ceil((#found - #tiles) / COLS) * COLS))
-            for i, tile in ipairs(tiles) do
-                local g = found[featureAt + i]
-                tile:SetShown(g ~= nil)
-                if g then
-                    tile.id = g.id
+            local y, used, heads = 0, 0, 0
+            for _, category in ipairs(K.GROUPS) do
+                local column = 0
+                for _, g in ipairs(found) do
                     local page = K.pages[g.page]
-                    -- a group without its own art (General) still gets a picture, never a blank tile
-                    tile:SetArtPath(S.CardArt(g.page) or page and page.parent and S.CardArt(page.parent) or S.CardArt("globalAppearance"))
-                    tile.title:SetText(Clean(g.label, 34)); tile.text:SetText("")
-                    tile:Choose(features[g.id] == true)
+                    if (page and page.group or "system") == category.key then
+                        if column == 0 then
+                            heads = heads + 1
+                            local head = Header(heads)
+                            head:SetText(category.label); U.Place(head, body, 0, y + 4, width - 20); head:Show()
+                            y = y + 30
+                        end
+                        used = used + 1
+                        local row = Row(used)
+                        row.id = g.id
+                        local root = page and K.Root(page.key)
+                        R.Icons.Apply(row.icon, page and page.def.icon or root and root.def.icon or "workspaceSystem", 22)
+                        row.check:SetLabel(Clean(g.label, 48)); row.check:SetValue(features[g.id] == true)
+                        U.Place(row, body, (column % COLS) * (rowW + 12), y + math.floor(column / COLS) * 32)
+                        row:Show()
+                        column = column + 1
+                    end
                 end
+                if column > 0 then y = y + math.ceil(column / COLS) * 32 + 8 end
             end
+            for i = used + 1, #rows do rows[i].id = nil; rows[i]:Hide() end
+            for i = heads + 1, #headers do headers[i]:Hide() end
+            body:SetHeight(math.max(1, y)); scroll:RequestLayout()
             local n = 0
             for _ in pairs(features) do n = n + 1 end
-            more:SetText(Plural(n, "feature") .. " chosen" .. (#found > #tiles and " · scroll for more" or ""))
+            more:SetText(Plural(n, "feature") .. " chosen" .. (#found == 0 and " · nothing matches your search" or ""))
             return
         end
         local mine = not S.reviewPrivacy and ST.Mine()

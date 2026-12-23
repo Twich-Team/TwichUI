@@ -158,8 +158,10 @@ S.Register("sharing", function(w)
     local cardW = math.floor((width - 16) / 2)
     local cardH = math.floor(cardW / 2)
     cardH = math.min(cardH, 214)
+    local heroes = {}
     local function Hero(x, art, title, text, label, variant, click)
         local card = S.CardFrame(home, x, 66, cardW, cardH)
+        heroes[#heroes + 1] = card
         card:SetArtPath(Art(art))
         local tx = math.floor(cardW * .54)
         Line(card, title, "heading", tx, 34, cardW - tx - 12)
@@ -170,7 +172,12 @@ S.Register("sharing", function(w)
     local shareSetup = Hero(0, "ShareSetup-1024", "Share a setup", "Your TwichUI settings, with the profiles and layout you choose.", "Share my setup", "primary", function() Start() end)
     Hero(cardW + 16, "ShareFeature-1024", "Share a feature", "One part of your setup, such as a bar or an alert.", "Choose a feature", "secondary", function() Start(); sending.ReviewStep("features") end)
 
-    local top = 66 + cardH + 16
+    -- the large invitations greet on the Inbox; the other tabs keep the same two actions small
+    local compact = {
+        U.Button(home, "Share my setup", 0, 66, 220, function() Start() end, "primary", 32),
+        U.Button(home, "Share a feature", 232, 66, 220, function() Start(); sending.ReviewStep("features") end, "secondary", 32),
+    }
+    local top, small = 66 + cardH + 16, 66 + 44
     local TABS = { { value = "inbox", label = "Inbox" }, { value = "saved", label = "Saved setups" }, { value = "activity", label = "Activity" },
         { value = "trusted", label = "Trusted players" }, { value = "compat", label = "Compatibility" }, { value = "preferences", label = "Preferences" } }
     local tabs = C.Segmented(ctx, home, width, TABS, "inbox", function(value) tab, scroll, notice = value, 0, nil; Refresh() end)
@@ -180,7 +187,8 @@ S.Register("sharing", function(w)
     local barRun
     local barButton = U.Button(home, "", 0, top + 40, 260, function() if barRun and not S.reviewPrivacy then barRun() end end, "secondary", 30)
     local barNote = Line(home, "", "muted", 274, top + 48, width - 274)
-    local ROWS = math.max(3, math.floor((660 - top - 90) / 52))
+    local ROWS = math.max(3, math.floor((660 - small - 90) / 52))
+    local fits
     local rows = {}
     local list = C.Frame(ctx, "Frame", home)
     U.Place(list, home, 0, top + 80, width, ROWS * 52)
@@ -315,13 +323,19 @@ S.Register("sharing", function(w)
         tabs.buttons[1].label:SetText(offers > 0 and ("Inbox (%d)"):format(offers) or "Inbox")
         shareSetup:SetEnabled(On())
         PaintBar()
+        local y = tab == "inbox" and top or small
+        for _, card in ipairs(heroes) do card:SetShown(tab == "inbox") end
+        for _, button in ipairs(compact) do button:SetShown(tab ~= "inbox"); button:SetEnabled(On()) end
+        fits = math.max(3, math.floor((660 - y - 90) / 52))
+        U.Place(tabs, home, 0, y); U.Place(barButton, home, 0, y + 40, 260, 30); U.Place(barNote, home, 274, y + 48, width - 274)
+        U.Place(list, home, 0, y + 80, width, fits * 52); U.Place(way, home, 0, y + 40, width, 180)
         local prefs = tab == "preferences"
         way:SetShown(prefs); list:SetShown(not prefs)
         if prefs then transportHelp:SetText(Clean(SH.TRANSPORT_HELP[SH.Transport()], 300)) end
         local entries = not prefs and Entries() or {}
-        scroll = math.min(scroll, math.max(0, #entries - ROWS))
+        scroll = math.min(scroll, math.max(0, #entries - fits))
         for i, row in ipairs(rows) do
-            local e = entries[scroll + i]
+            local e = i <= fits and entries[scroll + i] or nil
             row:SetShown(e ~= nil)
             if e then
                 row.icon:SetTexture(Art(e.icon or "SharingSend-64"))

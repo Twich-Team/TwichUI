@@ -277,14 +277,15 @@ S.Register("profiles", function(w)
         name:SetText(selected and Display(selected) or "Choose a profile")
         status:SetText(not selected and "" or (isActive and "Active on this character" or "Saved profile")..
             (isDefault and " · New characters start with it" or ""))
-        chips:Paint(selected and Characters(selected) or {}, "No character uses this profile")
+        -- the banner already lists who shares the active profile
+        chips:Paint(selected and not isActive and Characters(selected) or {}, isActive and "Its characters are listed above" or "No character uses this profile")
         use:SetLabel(isActive and "In use" or "Use on this character")
         use:SetEnabled(writable and not isActive and not combat)
         useNote:SetText(combat and "Profile changes wait until combat ends." or isActive and "This character is using it now."
             or "Switches this character. Neither profile is edited.")
         copy:SetEnabled(writable and not isActive and not combat)
         copyNote:SetText((not selected or isActive) and "Select another profile to copy its settings into this one."
-            or ("Replaces the settings in “%s” with these."):format(current and Display(current) or "the active profile"))
+            or ("Copies “%s” into “%s”, replacing its settings."):format(Display(selected), current and Display(current) or "the active profile"))
         makeDefault:SetShown(selected ~= nil and not isDefault)
         makeDefault:SetEnabled(writable)
         rename:SetEnabled(writable)
