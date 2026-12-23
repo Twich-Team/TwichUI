@@ -266,7 +266,7 @@ Register("worldMap", {
     quick = { "mapExplore", "worldMap:status", "mapExploreMaxZoom" },
     groups = {
         { title = "Control zoom and movement", rows = { "mapExploreWheelStep", "mapExploreSmooth", "mapExploreControls", "worldMap:current-view" } },
-        { title = "Reveal terrain", rows = { "mapExploreUnexplored", "mapExploreDetail", "mapExploreDetailStrength" } },
+        { title = "Reveal terrain", rows = { "mapExploreUnexplored", "mapExploreDetail", "mapExploreDetailStrength", "~reset map exploration" } },
     },
     previewTitle = "Example", previewHeight = 340, preview = ZoomPreview,
 })
@@ -405,8 +405,9 @@ local function PlayerSample(parent, width, height, w)
         local className, class = UnitClass("player")
         local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         U.PlayerPortraitTexture(sample.portrait)
+        -- the class colour, deepened so the white name reads on the pale ones too
         sample:Set(UnitName("player") or className, tostring(UnitLevel("player") or ""),
-            color and color.r or .2, color and color.g or .6, color and color.b or .25, .12, .32, .72)
+            (color and color.r or .2) * .6, (color and color.g or .6) * .6, (color and color.b or .25) * .6, .12, .32, .72)
         local size, x, y = D.Placement(class, U.UNIT_PORTRAIT, U.UNIT_PORTRAIT)
         art:SetShown(size ~= nil)
         if size then

@@ -4,6 +4,7 @@ local R = TwichUI
 local S = R.SettingsCenter
 local U = S.Components
 
+local FLAT = [[Interface\Buttons\WHITE8X8]]   -- tinted: a colour texture comes out lighter in the client
 local WIDTH, HEIGHT = 181, 52   -- TargetArt.FALLBACK_FRAME_HEIGHT and its frame's width
 U.UNIT_PORTRAIT = HEIGHT
 
@@ -43,12 +44,12 @@ function U.UnitFrameSample(parent, side)
     local barW = WIDTH - HEIGHT - 2
     local function Bar(y, h)
         local bar = frame:CreateTexture(nil, "ARTWORK")
-        bar:SetColorTexture(1, 1, 1); bar:SetSize(barW, h)
+        bar:SetTexture(FLAT); bar:SetSize(barW, h)
         bar:SetPoint("TOPLEFT", frame, "TOPLEFT", right and 1 or HEIGHT + 1, -y)
         -- a flat fill with a lit top edge and a shaded foot: a stretched bar texture shows its pixels at this size
         for _, edge in ipairs({ { "TOP", 1, 1, .16 }, { "BOTTOM", 0, h * .3, .22 } }) do
             local line = frame:CreateTexture(nil, "ARTWORK", nil, 1)
-            line:SetColorTexture(edge[2], edge[2], edge[2], edge[4]); line:SetHeight(math.max(1, edge[3]))
+            line:SetTexture(FLAT); line:SetVertexColor(edge[2], edge[2], edge[2], edge[4]); line:SetHeight(math.max(1, edge[3]))
             line:SetPoint(edge[1] .. "LEFT", bar); line:SetPoint(edge[1] .. "RIGHT", bar)
         end
         return bar
@@ -60,6 +61,9 @@ function U.UnitFrameSample(parent, side)
     words:SetFrameLevel(frame:GetFrameLevel() + 1)
     frame.name = words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
     frame.level = words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
+    for _, text in ipairs({ frame.name, frame.level }) do
+        text:SetShadowColor(0, 0, 0, 1); text:SetShadowOffset(1, -1)
+    end
     frame.name:SetPoint("LEFT", 5, 0); frame.name:SetWidth(barW - 36); frame.name:SetWordWrap(false); frame.name:SetJustifyH("LEFT")
     frame.level:SetPoint("RIGHT", -5, 0)
     function frame:Set(name, level, r, g, b, pr, pg, pb)

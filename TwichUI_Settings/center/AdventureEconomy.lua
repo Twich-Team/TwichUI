@@ -173,7 +173,10 @@ local function ZoneArt(parent, width, height, mapID, unexplored)
         local x, y = ((i - 1) % columns) * tw, math.floor((i - 1) / columns) * th
         Piece(files[i], x, y, math.min(tw, mw - x), math.min(th, mh - y), tw, th, 0)
     end
-    local reveal = not unexplored and art and R.MapArt and R.MapArt.Reveal and R.MapArt.Reveal(art) or {}
+    -- the explored pieces (towns, roads, forest) over the bare sheet, from the map's own data
+    local Reveal = not unexplored and R.MapArt and R.MapArt.Reveal
+    local reveal = Reveal and art and Reveal(art) or {}
+    if Reveal and #reveal == 0 and mapID == 1429 then reveal = Reveal(2153) end
     local function Edge(total, index, count)
         if index < count then return 256, 256 end
         local size = total % 256
@@ -311,7 +314,7 @@ end
 
 local function MapSample(parent,width,height,kind,w)
     -- a map-shaped window in the middle of the space: a wide strip shows too little of a zone to read
-    local boxWidth = math.floor(math.min(width, height * 1.9))
+    local boxWidth = math.floor(math.min(width, height * 2))
     local holder = U.Panel(parent,math.floor((width - boxWidth) / 2),0,boxWidth,height,"worked_iron")
     width = boxWidth
     local art = ZoneArt(holder,width,height)
@@ -635,14 +638,15 @@ local function NpcPicker(parent, width, w)
     return U.MarkerPicker(parent, width, w, sections)
 end
 Register("npcs",{
-    previewTitle="Your map, with the markers you chose",preview=NpcSample,previewHeight=440,
+    previewTitle="Your map, with the markers you chose",preview=NpcSample,previewHeight=340,
+    quickTitle="How they show",quick={Section("How they show")},
     claimed=function()
         local ids = { "npcMapTrainerClass" }
         for _, kind in ipairs(R.NpcKinds.LIST) do ids[#ids + 1] = RowId(kind) end
         return ids
     end,
     collection=NpcPicker,
-    groups={{title="Markers",rows={"npcMap","npcs:your-list"}},{title="Marker presentation",rows={Section("How they show")}}},
+    groups={{title="Markers",rows={"npcMap","npcs:your-list"}}},
 })
 Register("npcsList",{
     quick={"npcsList:in-your-list","npcMapReceive"},
