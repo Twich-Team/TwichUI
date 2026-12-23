@@ -183,6 +183,8 @@ function U.CombatWorkspace(w,spec)
     end
     function w:FocusSetting(id)
         if not self.selectRow(id) then return false end
+        -- on a design canvas the selection is the highlight; an outline would be drawn across the canvas
+        if active and tabs[active].canvas then return true end
         local frame=self.focus[id]
         if not frame or not frame:IsVisible() then return false end
         ScrollField(frame)

@@ -743,6 +743,8 @@ function S.VisualEditor(w, spec)
         popovers[key].popover:Open()
         return popovers[key].popover:IsShown()
     end
+    -- the composition alone, as Preview shows it
+    w.review.clean = function() Design(nil); bar:SetPreview(true); return true end
     w.review.behaviour = function() if behaviour then mode = "behaviour"; refresh() end return true end
     w.review.actions = function(key) return Actions(key) end
     w.review.destination = function(id) return drag and drag.Find(id) end

@@ -52,6 +52,11 @@ function T.Read(data)
     local id = Int(C_Item.GetItemID(loc), 1, W.MAX_ID)
     if not id then return nil end
 
+    return T.Facts(id, link, loc)
+end
+
+-- The same facts for an item that may not be in a bag (the Tooltip Designer previews any item).
+function T.Facts(id, link, loc)
     local name, _, quality, itemLevel, _, _, _, _, equipLoc, _, sell, classID, _, bindType = C_Item.GetItemInfo(link or id)
     name = Plain(name)
     if not name then
@@ -61,9 +66,9 @@ function T.Read(data)
 
     local f = { item = id, sell = Plain(sell), quality = Plain(quality), classID = Plain(classID), bindType = Plain(bindType),
         equipLoc = Plain(equipLoc), itemLevel=Int(itemLevel,1,1000), now = time() }
-    if C_Item.IsBound then f.bound = Plain(C_Item.IsBound(loc)) end
+    if loc and C_Item.IsBound then f.bound = Plain(C_Item.IsBound(loc)) end
     if f.bound ~= true and f.bound ~= false then f.bound = nil end
-    if C_Item.GetStackCount then f.count = Int(C_Item.GetStackCount(loc), 1, 100000) end
+    if loc and C_Item.GetStackCount then f.count = Int(C_Item.GetStackCount(loc), 1, 100000) end
 
     f.variant = WO.LinkVariant(link)
     f.actualLevel=f.itemLevel~=nil and not f.variant
@@ -91,24 +96,46 @@ local function Rebuild(tooltip)
     if tooltip and tooltip.RefreshData then tooltip:RefreshData() end
 end
 
--- Draws lines in the tooltip: the heading first (after a blank line), then each line in the colour WorthLayout.Style names. The same
--- colours and the same style rules as the designer's preview.
-local function Draw(tooltip, lines)
+-- One line, in the colour and style WorthLayout.Style names. The live section and the designer's preview both draw with it.
+function T.DrawLine(tooltip, line)
     local C = WL.COLORS
-    tooltip:AddLine(" ")   -- the blank line that sets the section apart from the item's own lines
-    for _, line in ipairs(lines) do
-        local kind, a, b = WL.Style(line)
-        if kind == "double" then
-            tooltip:AddDoubleLine(a, b, C.left[1], C.left[2], C.left[3], C.right[1], C.right[2], C.right[3])
-        elseif kind == "custom" then
-            tooltip:AddLine(a, b[1], b[2], b[3], true)
-        elseif kind == "space" or kind == "rule" then
-            tooltip:AddLine(a)
-        else
-            local c = C[kind]
-            tooltip:AddLine(a, c[1], c[2], c[3], true)
-        end
+    local kind, a, b = WL.Style(line)
+    if kind == "double" then
+        tooltip:AddDoubleLine(a, b, C.left[1], C.left[2], C.left[3], C.right[1], C.right[2], C.right[3])
+    elseif kind == "custom" then
+        tooltip:AddLine(a, b[1], b[2], b[3], true)
+    elseif kind == "space" or kind == "rule" then
+        tooltip:AddLine(a)
+    else
+        local c = C[kind]
+        tooltip:AddLine(a, c[1], c[2], c[3], true)
     end
+end
+
+-- Draws the section: a blank line that sets it apart from the item's own lines, then each line.
+local function Draw(tooltip, lines)
+    tooltip:AddLine(" ")
+    for _, line in ipairs(lines) do T.DrawLine(tooltip, line) end
+end
+
+-- The figures and context the layout's lines are built from.
+function T.Figures(f, layout, shift)
+    local r = WO.Evaluate(f)
+    if W.Disenchant and WL.UsesDisenchant(layout,shift) and WO.DisenchantRelevant(f) then
+        f.disenchantValue=W.Disenchant.ForItem(f,{market=f.marketTable,now=f.now})
+        r.disenchant=f.disenchantValue
+    end
+    local ctx = { money = WL.Money, ageText = PR.AgeText, market = f.market, now = f.now, count = f.count,itemIcon=T.ItemIcon }
+    -- the market figures (A7), only when the layout has a line that uses them and there is a saved market; one cached read per item (MarketFacts),
+    -- so a Shift rebuild of the same tooltip decodes nothing again. A variant is never priced from the base item's listings (facts say so).
+    if W.Facts and f.market and WL.UsesMarket(layout) then
+        ctx.facts = W.Facts.Of(f.item, { market = f.marketTable, variant = f.variant ~= nil, now = f.now })
+    end
+    if W.AdvisorData and WL.UsesAdvisor(layout, shift) then
+        ctx.facts = ctx.facts or W.Facts.Of(f.item, { market=f.marketTable, variant=f.variant~=nil, now=f.now })
+        r.advisor = W.AdvisorData.Tooltip(f, ctx.facts)
+    end
+    return r, ctx
 end
 
 local function Listen(on)
@@ -125,21 +152,7 @@ local function Add(tooltip, data)
     -- the player's layout: switched off, or arranged (WorthLayout.lua). Nothing about it changes the figures.
     local layout = WL.Get()
     if not layout.enabled then return end
-    local r = WO.Evaluate(f)
-    if W.Disenchant and WL.UsesDisenchant(layout,Shift()) and WO.DisenchantRelevant(f) then
-        f.disenchantValue=W.Disenchant.ForItem(f,{market=f.marketTable,now=f.now})
-        r.disenchant=f.disenchantValue
-    end
-    local ctx = { money = WL.Money, ageText = PR.AgeText, market = f.market, now = f.now, count = f.count,itemIcon=T.ItemIcon }
-    -- the market figures (A7), only when the layout has a line that uses them and there is a saved market; one cached read per item (MarketFacts),
-    -- so a Shift rebuild of the same tooltip decodes nothing again. A variant is never priced from the base item's listings (facts say so).
-    if W.Facts and f.market and WL.UsesMarket(layout) then
-        ctx.facts = W.Facts.Of(f.item, { market = f.marketTable, variant = f.variant ~= nil, now = f.now })
-    end
-    if W.AdvisorData and WL.UsesAdvisor(layout, Shift()) then
-        ctx.facts = ctx.facts or W.Facts.Of(f.item, { market=f.marketTable, variant=f.variant~=nil, now=f.now })
-        r.advisor = W.AdvisorData.Tooltip(f, ctx.facts)
-    end
+    local r, ctx = T.Figures(f, layout, Shift())
     local lines = WL.Lines(r, ctx, layout, Shift())
     carrying = tooltip   -- even with no lines now: a Shift change may bring some
     if not lines then return end

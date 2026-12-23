@@ -160,7 +160,7 @@ local function AddLines(tooltip, lines)
 end
 
 local function OnItemTooltip(tooltip, data)
-    if not R:Enabled("gearHints") or comparisonTooltips[tooltip] or type(data) ~= "table" then return end
+    if not R:Enabled("gearHints") or comparisonTooltips[tooltip] or R.previewTooltips and R.previewTooltips[tooltip] or type(data) ~= "table" then return end
     if tooltip.IsForbidden and tooltip:IsForbidden() then return end
     local link = LinkFor(data)
     local judged = link and H.Judge(link, data.lines, tooltip)

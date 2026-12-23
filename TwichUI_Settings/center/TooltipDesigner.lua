@@ -1,8 +1,10 @@
 -- Tooltip Designer: what TwichUI adds to item tooltips, edited on the shared Canvas.
 -- It saves nothing of its own. The "What's it worth?" lines go through the existing layout controller
 -- (R.WorkshopWorthDesigner, the same draft, Save, Cancel and undo as before) and the upgrade hint through
--- its registered settings. The game's lines and other addons' lines are drawn locked and are never written.
--- Previews use made-up items; nothing is read from the game and no action is performed.
+-- its registered settings. The game's lines and other addons' lines are locked and are never written.
+-- The preview is a real game tooltip for a real item, spell or your character, built by the game on a private
+-- frame, with TwichUI's own lines added from the draft. Nothing is written inside it for the editor's sake: locks,
+-- outlines and handles sit on the canvas around it and disappear in Preview.
 --
 -- CONTENT REGISTRY (S.TooltipContent.Register). A provider is one TwichUI part of the tooltip:
 --   id, order                 sections are drawn in `order`, the order the game receives them
@@ -10,7 +12,8 @@
 --   owns(id)                  is this palette id the provider's?
 --   state(env, id)         -> present, note, drawn
 --   add(env, id, before), remove(env, id), removable(env, id)
---   rows(env, editing)     -> preview rows (see Paint); keys begin with "<id>:" or are "section:<id>"
+--   draw(env, tip, mark)   add its lines to the tooltip the way the game would get them; after each, call
+--                          mark(row) with row = { key, title, index, drag, shiftOnly }; keys begin with "<id>:"
 --   idOf(key)              -> the palette id a selected row stands for, or nil
 --   describe(env, key)     -> title, words for the inspector
 --   optional: move(env, id, before), canShift(env, id, dir), shift(env, id, dir),
@@ -29,26 +32,38 @@ function Content.Register(provider)
 end
 
 local TOP, BODY, LEFT, RIGHT, GAP = 42, 500, 200, 300, 10
-local BOX, ICON, PAD = 360, 44, 10
-local INNER = BOX - ICON - PAD * 2
+local BOX, MARGIN = 300, 20   -- the waiting size, and the room for locks beside the tooltip
 local NEWER = "These settings were saved by a newer TwichUI, so they are left alone."
 
--- Made-up items. The keys are the Workshop's preview examples, so both sections describe the same item.
-local CHEST = { "Binds when equipped", "Chest", "210 Armor", "+8 Strength", "+6 Stamina", "Requires Level 45" }
+-- Representative examples, by id: the game supplies every word of them. "equipped" is the player's own weapon;
+-- anything else is picked with the shared item and spell selector.
 local SAMPLES = {
-    { key = "ordinary", label = "Ordinary item", name = "Sample Woven Cloth", quality = { 1, 1, 1 },
-        icon = "INV_Misc_Note_01", lines = { "Trade goods", "Stacks to 20" } },
-    { key = "higher", label = "Crafting material", name = "Sample Dream Dust", quality = { 1, 1, 1 },
-        icon = "INV_Misc_Note_01", lines = { "Crafting reagent", "Stacks to 20" } },
-    { key = "missing", label = "No market data", name = "Sample Breastplate", quality = { .12, 1, 0 },
-        icon = "INV_Chest_Cloth_17", lines = CHEST, gear = true },
-    { key = "unavailable", label = "Equipment (bound)", name = "Sample Bound Breastplate", quality = { .12, 1, 0 },
-        icon = "INV_Chest_Cloth_17", lines = { "Soulbound", "Chest", "210 Armor", "+8 Strength", "+6 Stamina" }, gear = true },
-    { key = "disenchant", label = "Disenchantable equipment", name = "Sample Rare Hauberk", quality = { 0, .44, .87 },
-        icon = "INV_Chest_Cloth_17", lines = CHEST, gear = true },
+    { key = "equipped", label = "Your main hand" },
+    { key = "item:2589", label = "Trade goods: Linen Cloth" },
+    { key = "item:118", label = "Consumable: healing potion" },
+    { key = "item:2092", label = "Equipment: Worn Dagger" },
+    { key = "spell:585", label = "Spell: Smite" },
+    { key = "player", label = "You (player tooltip)" },
 }
-local SAMPLE = {}
-for _, s in ipairs(SAMPLES) do SAMPLE[s.key] = s end
+local function Parse(key)
+    if key == "player" then return "player" end
+    if key == "equipped" then
+        local link = GetInventoryItemLink and GetInventoryItemLink("player", 16)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        if id then return "item", id, link end
+        return "item", 2092
+    end
+    local kind, id = key:match("^(%a+):(%d+)$")
+    return kind, tonumber(id)
+end
+local function LinkOf(id, link)
+    return link or C_Item and C_Item.GetItemInfo and select(2, C_Item.GetItemInfo(id)) or nil
+end
+local function IsGear(id)
+    if not (id and C_Item and C_Item.GetItemInfoInstant) then return false end
+    local _, _, _, slot = C_Item.GetItemInfoInstant(id)
+    return type(slot) == "string" and slot ~= "" and slot ~= "INVTYPE_NON_EQUIP_IGNORE" and slot ~= "INVTYPE_BAG"
+end
 
 local function Icon(key) return R.Icons and R.Icons.Path and R.Icons.Path(key, 32) or "Interface\\Icons\\INV_Misc_Note_01" end
 
@@ -63,12 +78,6 @@ local function GearValue(id)
     local setting = GearSetting(id)
     if setting then return setting:GetValue() end
 end
-local judged = {
-    result = { verdict = "likely", against = { { name = "Sample Worn Vest", quality = 1 } },
-        changes = { { family = "ITEM_MOD_STRENGTH_SHORT", delta = 8, weight = 1 }, { family = "ITEM_MOD_STAMINA_SHORT", delta = 6, weight = 1 } },
-        unweighted = {}, notCounted = {} },
-    who = { basis = { label = "Fury", reason = "auto", tree = true } },
-}
 local KEY_WORDS = { compare = "your compare-items key (Shift)", alt = "Alt", ctrl = "Ctrl" }
 
 Content.Register({
@@ -81,30 +90,31 @@ Content.Register({
     idOf = function(key) if key == "section:gear" or key:match("^gear:") then return "gear" end end,
     state = function(env)
         local on = GearValue("gearHints") == true
-        local drawn = env.sample().gear == true
+        local drawn = env.isGear()
         return on, on and not drawn and "On. Only equipment gets a hint." or nil, drawn
     end,
     add = function(env) env.gear(function() GearSetting("gearHints"):SetValue(true) end) end,
     remove = function(env) env.gear(function() GearSetting("gearHints"):SetValue(false) end) end,
     removable = function() return GearValue("gearHints") == true end,
-    rows = function(env, editing)
-        if not GearSetting("gearHints") then return {} end
-        local on, out = GearValue("gearHints") == true, {}
-        if editing then out[1] = { key = "section:gear", kind = "caption", a = "TwichUI · Upgrade hint" .. (on and "" or " (off)"), title = "Upgrade hint" } end
-        local function Note(text) if editing then out[#out + 1] = { key = "gear:note", kind = "line", a = text, color = { .55, .55, .55 }, title = "Upgrade hint" } end end
-        if not on then Note("Turned off. Add it from the list to show it."); return out end
-        if not env.sample().gear then Note("No hint: this is not equipment."); return out end
-        local lines = R.GearHints and R.GearHints.DetailLines and R.GearHints.DetailLines(judged)
-        if not lines then Note("The hint can't be previewed here."); return out end
+    -- the live decision: the same judgement, reveal key and lines as the game's tooltip
+    draw = function(env, tip, mark)
+        local kind, id, link = env.subject()
+        link = kind == "item" and LinkOf(id, link)
+        if GearValue("gearHints") ~= true or not link or not (R.GearHints and R.GearHints.Judge) then return end
+        local data = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
+        local judged = R.GearHints.Judge(link, data and data.lines, tip)
+        if not judged then return end
+        local detail = R.GearHints.DetailLines(judged)
+        if not detail then return end
         local reveal = GearValue("gearReveal")
         local full = reveal == "always" or reveal == "compare" and env.held() == "shift" or reveal == env.held()
-        -- The first detail line is the blank spacer; without the reveal key only the verdict shows.
-        local first, last = full and (editing and 2 or 1) or 2, full and #lines or 2
-        for i = first, last do
-            local l = lines[i]
-            out[#out + 1] = { key = "gear:" .. i, kind = "line", a = l[1], color = { l[2], l[3], l[4] }, indent = l[6], title = "Upgrade hint line" }
+        if not full and not R.GearHints.Noteworthy(judged) then return end
+        -- glance is the verdict alone: the second detail line, after the blank spacer
+        for i = full and 1 or 2, full and #detail or 2 do
+            local l = detail[i]
+            tip:AddLine(l[1], l[2], l[3], l[4], l[5], l[6])
+            mark({ key = "gear:" .. i, title = "Upgrade hint line" })
         end
-        return out
     end,
     describe = function(_, key)
         local words = "Wording is worked out from your gear, so lines can't be rewritten or reordered. The hint always sits above the other TwichUI section."
@@ -165,6 +175,9 @@ Content.Register({
     idOf = function(key) return key:match("^worth:(.+)$") end,
     state = function(env, id)
         local L = env.layout()
+        if L and not id:match("^new:") and env.silent(id) then
+            return true, "In your layout. It has nothing to show for this " .. (env.subject() == "item" and "item." or "tooltip."), false
+        end
         if not L or id:match("^new:") then return false, "Click to add one, or drag it into place.", true end
         local e = Entry(env.draft().lines, id)
         if not e then return false, L.BY_ID[id] and L.BY_ID[id].what, true end
@@ -206,54 +219,41 @@ Content.Register({
         env.edit(function() env.d.SetWhen(id, when) end)
         env.syncMode()
     end,
-    rows = function(env, editing)
-        local L, out = env.layout(), {}
-        if not L then
-            if editing then
-                out[1] = { key = "section:worth", kind = "caption", a = "TwichUI · What's it worth? (not loaded)", title = "What's it worth?" }
-                out[2] = { key = "worth-invite", node = "section:worth", kind = "line", a = "Needs the Workshop. Select this to open it.",
-                    color = { .55, .55, .55 }, title = "What's it worth?" }
-            end
-            return out
-        end
+    -- Only what the live tooltip would get: a line with nothing to say leaves no trace (the list says so).
+    draw = function(env, tip, mark)
+        local L, T = env.layout(), R.Workshop and R.Workshop.WorthTip
+        local kind, id, link = env.subject()
+        if not (L and T and T.Facts and kind == "item" and id) then return end
         local layout = env.draft()
-        local r, ctx = L.Example(env.example())
-        local function Put(line, row)
-            local kind, a, b = L.Style(line)
-            local colors = L.COLORS
-            if kind == "double" then row.kind, row.a, row.b, row.color, row.rcolor = "double", a, b, colors.left, colors.right
-            elseif kind == "custom" then row.kind, row.a, row.color = "line", a, b
-            elseif kind == "space" then row.kind = "space"
-            elseif kind == "rule" then row.kind = "rule"
-            else row.kind, row.a, row.color = "line", a, colors[kind] or colors.plain end
-            return row
+        if not layout.enabled then return end
+        local f = T.Facts(id, LinkOf(id, link))
+        if not f then return end
+        local r, context = T.Figures(f, layout, env.shift())
+        local section = L.Rows(r, context, layout, env.shift())
+        if not section then return end
+        local function Gap(line) return line.sep == "space" or line.sep == "line" end
+        local drawn, gap = 0, nil
+        local function Put(row, line)
+            if drawn == 0 then tip:AddLine(" ") end
+            T.DrawLine(tip, line)
+            drawn = drawn + 1
+            local type = L.BY_ID[row.id]
+            mark({ key = "worth:" .. row.id, index = row.index, shiftOnly = row.when == "shift",
+                drag = env.writable() and row.id or nil,
+                title = type and type.label or L.SEPARATOR_BY_KIND[row.separator].label })
         end
-        if not editing then
-            -- exactly what the live tooltip would be given
-            local lines = layout.enabled and L.Lines(r, ctx, layout, env.shift())
-            if lines then
-                out[1] = { kind = "space" }
-                for _, line in ipairs(lines) do out[#out + 1] = Put(line, {}) end
+        for _, row in ipairs(section.rows) do
+            local line = row.line
+            if not line then
+                env.mute(row.id)
+            elseif not (Gap(line) and (drawn == 0 or gap)) then
+                gap = Gap(line)
+                if line.rightRows then
+                    for i, text in ipairs(line.rightRows) do Put(row, { i == 1 and line[1] or " ", text }) end
+                else Put(row, line) end
             end
-            return out
         end
-        local section = L.Rows(r, ctx, layout, env.shift(), true)
-        out[1] = { key = "section:worth", kind = "caption", title = "What's it worth?",
-            a = "TwichUI · What's it worth?" .. (not layout.enabled and " (off)" or section.empty and " (nothing for this item)" or "") }
-        for _, line in ipairs(section.rows) do
-            local row = { key = "worth:" .. line.id, index = line.index, shiftOnly = line.when == "shift",
-                alpha = not layout.enabled and .45 or nil, drag = env.writable() and line.id or nil }
-            local t = L.BY_ID[line.id]
-            row.title = t and t.label or L.SEPARATOR_BY_KIND[line.separator].label
-            if line.separator == "space" then row.kind, row.a, row.color = "line", "blank space", { .4, .4, .4 }
-            elseif line.separator == "line" then row.kind = "rule"
-            elseif not line.line then row.kind, row.a, row.color = "line", "(" .. row.title .. ": nothing to show for this item)", L.COLORS.quiet
-            else Put(line.line, row) end
-            out[#out + 1] = row
-        end
-        if #section.rows == 0 then out[#out + 1] = { kind = "line", a = "Drag lines here.", color = L.COLORS.quiet } end
-        if section.hint then out[#out + 1] = { kind = "line", a = section.hint, color = L.COLORS.quiet } end
-        return out
+        if section.hint then T.DrawLine(tip, { "~" .. section.hint }) end
     end,
     describe = function(env, key)
         local L = env.layout()
@@ -342,7 +342,7 @@ function S.TooltipDesigner(parent, width, w)
     local height = TOP + BODY + 24
     parent:SetHeight(height)
     local built, refresh, editing, held, selected = nil, function() end, true, nil, nil
-    local example = "ordinary"
+    local example = "equipped"
     local ui = {}   -- widgets (one table: a Lua function takes at most 60 upvalues)
     local inner = RIGHT - 34
     local rows, painted, painters = {}, {}, {}
@@ -361,8 +361,11 @@ function S.TooltipDesigner(parent, width, w)
         local L = env.layout()
         return L ~= nil and L.CanWrite() == true and not S.reviewPrivacy
     end
-    function env.sample() return SAMPLE[example] end
-    function env.example() return example end
+    local silent = {}
+    function env.subject() return Parse(example) end
+    function env.isGear() local kind, id = Parse(example); return kind == "item" and IsGear(id) end
+    function env.mute(id) silent[id] = true end
+    function env.silent(id) return silent[id] == true end
     function env.shift() return held == "shift" end
     function env.held() return held end
     function env.selected() return selected end
@@ -495,89 +498,94 @@ function S.TooltipDesigner(parent, width, w)
     -- The preview tooltip
     -----------------------------------------------------------------------
     local art
-    local function Collect()
-        local sample, out = SAMPLE[example], {}
-        if editing then out[1] = { key = "section:game", kind = "caption", a = "From the game · can't be edited", title = "Game tooltip" } end
-        out[#out + 1] = { key = "game:name", kind = "name", a = sample.name, color = sample.quality, locked = true, title = "Item name (game)" }
-        for i, text in ipairs(sample.lines) do
-            out[#out + 1] = { key = "game:" .. i, kind = "line", a = text, color = { 1, 1, 1 }, locked = true, title = "Game line" }
-        end
-        out[#out + 1] = { key = "game:sell", kind = "double", a = "Sell Price:", b = "3s", color = { 1, 1, 1 }, rcolor = { 1, 1, 1 },
-            locked = true, title = "Game line" }
-        for _, p in ipairs(Content.providers) do
-            for _, row in ipairs(p.rows(env, editing)) do out[#out + 1] = row end
-        end
-        if editing then
-            out[#out + 1] = { key = "section:addon", node = "section:game", kind = "caption", a = "Another addon · position varies", title = "Another addon" }
-            out[#out + 1] = { key = "game:addon", kind = "line", a = "Sample line from another addon", color = { .55, .75, .9 }, locked = true,
-                title = "Another addon's line" }
-        end
-        return out
+    -- The private tooltip. The game fills it; TwichUI's own tooltip hooks skip it, so the lines come from the draft.
+    local function Tip()
+        if art.tip then return art.tip end
+        local tip = CreateFrame("GameTooltip", "TwichUIDesignerTooltip", art, "GameTooltipTemplate")
+        R.previewTooltips = R.previewTooltips or {}
+        R.previewTooltips[tip] = true
+        tip:SetClampedToScreen(false)
+        art.tip = tip
+        return tip
     end
-    local function Row(i)
-        local f = rows[i]
-        if f then return f end
-        f = CreateFrame("Frame", nil, art)
-        f.wash = f:CreateTexture(nil, "BACKGROUND"); f.wash:SetAllPoints(); f.wash:SetColorTexture(1, 1, 1, .07)
-        f.bar = f:CreateTexture(nil, "ARTWORK"); f.bar:SetColorTexture(.8, .65, .36, .9)
-        f.bar:SetPoint("TOPLEFT", -6, -2); f.bar:SetPoint("BOTTOMLEFT", -6, 2); f.bar:SetWidth(2)
-        f.left = f:CreateFontString(nil, "OVERLAY", "GameTooltipText"); f.left:SetJustifyH("LEFT")
-        f.right = f:CreateFontString(nil, "OVERLAY", "GameTooltipText"); f.right:SetJustifyH("RIGHT")
-        f.title = f:CreateFontString(nil, "OVERLAY", "GameTooltipHeaderText"); f.title:SetJustifyH("LEFT")
-        f.caption = C.Text(ctx, f, "supporting", "", "accentText"); f.caption:SetPoint("BOTTOMLEFT", 0, 2); f.caption:SetWordWrap(false)
-        f.rule = f:CreateTexture(nil, "ARTWORK")
-        f.rule:SetTexture("Interface\\COMMON\\UI-TooltipDivider-Transparent"); f.rule:SetHeight(8)
-        f.rule:SetPoint("LEFT"); f.rule:SetPoint("RIGHT")
-        f.lock = f:CreateTexture(nil, "OVERLAY"); f.lock:SetSize(11, 11); f.lock:SetPoint("RIGHT", 4, 0)
-        f.lock:SetTexture(D.Utility("lock", "brass", 16)); f.lock:SetAlpha(.6)
-        rows[i] = f
-        return f
+    local function Line(i)
+        local left = _G["TwichUIDesignerTooltipTextLeft" .. i]
+        return left and left:IsShown() and left or nil
+    end
+    -- a lock beside a line the game owns: outside the tooltip, and only while editing
+    local function Lock(i)
+        local t = art.locks[i]
+        if not t then
+            t = art:CreateTexture(nil, "OVERLAY"); t:SetSize(10, 10)
+            t:SetTexture(D.Utility("lock", "brass", 16)); t:SetAlpha(.45)
+            art.locks[i] = t
+        end
+        return t
     end
     local function Paint()
-        local list, y = Collect(), PAD
+        local tip = Tip()
         painted = {}
-        for i, row in ipairs(list) do
-            local f, indent = Row(i), row.indent or 0
-            local wide, tall = INNER - indent, 16
-            f:ClearAllPoints(); f:SetPoint("TOPLEFT", art, "TOPLEFT", ICON + PAD + indent, -y)
-            f:SetWidth(wide)
-            f.left:Hide(); f.right:Hide(); f.title:Hide(); f.caption:Hide(); f.rule:Hide()
-            local locked = editing and row.locked == true
-            f.wash:SetShown(locked); f.lock:SetShown(locked and row.kind ~= "double")
-            f.bar:SetShown(editing and held == "shift" and row.shiftOnly == true)
-            local function Text(fs, text, color, w2, x, justify)
-                fs:ClearAllPoints(); fs:SetPoint(justify, f, justify, x, 0)
-                fs:SetWidth(w2); fs:SetText(text); fs:SetTextColor(color[1], color[2], color[3], 1); fs:Show()
-                return math.ceil(fs:GetStringHeight() or 12)
+        wipe(silent)
+        local kind, id, link = Parse(example)
+        tip:SetOwner(art, "ANCHOR_NONE")
+        tip:ClearAllPoints(); tip:SetPoint("TOPLEFT", art, "TOPLEFT", MARGIN, 0)
+        tip:ClearLines()
+        if kind == "player" then tip:SetUnit("player")
+        elseif kind == "spell" then tip:SetSpellByID(id)
+        elseif link then tip:SetHyperlink(link)
+        else tip:SetItemByID(id) end
+        local own = tip:NumLines() or 0
+        local marks = {}
+        if own > 0 then
+            for _, p in ipairs(Content.providers) do
+                p.draw(env, tip, function(row) row.line = tip:NumLines(); marks[#marks + 1] = row end)
             end
-            if row.kind == "caption" then
-                f.caption:SetText(row.a); f.caption:Show(); tall = 22
-            elseif row.kind == "name" then
-                tall = math.max(18, Text(f.title, row.a, row.color, wide - 14, 0, "TOPLEFT") + 3)
-            elseif row.kind == "double" then
-                local rh = Text(f.right, row.b, row.rcolor, wide * .5, 0, "TOPRIGHT")
-                local lw = math.max(wide * .5 - 8, wide - (f.right:GetStringWidth() or 0) - 8)
-                tall = math.max(16, rh + 3, Text(f.left, row.a, row.color, lw, 0, "TOPLEFT") + 3)
-            elseif row.kind == "rule" then
-                f.rule:Show(); tall = 14
-            elseif row.kind == "space" then
-                tall = 12
-            else
-                tall = math.max(16, Text(f.left, row.a, row.color, wide - (locked and 14 or 0), 0, "TOPLEFT") + 3)
-            end
-            f:SetHeight(tall); f:SetAlpha(row.alpha or 1); f:Show()
-            row.x, row.y, row.w, row.h = ICON + PAD + indent - 3, y, wide + 6, tall
-            painted[#painted + 1] = row
-            y = y + tall
         end
-        for i = #list + 1, #rows do rows[i]:Hide() end
-        y = y + PAD
-        art.body:SetHeight(y)
-        art.icon:SetTexture("Interface\\Icons\\" .. SAMPLE[example].icon)
-        return BOX, math.max(y, 120)
+        tip:Show()
+        art.loading:SetShown(own == 0)
+        if own == 0 then
+            if kind == "item" and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+            tip:Hide()
+        end
+        local top = tip:GetTop()
+        local width, height = math.max(1, tip:GetWidth() or 1), math.max(1, tip:GetHeight() or 1)
+        if own == 0 then width, height = BOX, 80 end
+        -- where each line sits; a line with no rectangle yet follows the one before it
+        local spans, under = {}, 8
+        for i = 1, own > 0 and tip:NumLines() or 0 do
+            local line = Line(i)
+            local above, below = line and line:GetTop(), line and line:GetBottom()
+            local placed = top and above and below and above - below > 1
+            local y = placed and top - above or under + 2
+            local tall = placed and above - below or math.max(line and line:GetStringHeight() or 0, 14)
+            spans[i], under = { y = y, h = tall }, y + tall
+        end
+        local function Place(row, i)
+            row.x, row.y, row.w, row.h = MARGIN + 4, spans[i].y - 1, width - 8, spans[i].h + 2
+            painted[#painted + 1] = row
+        end
+        -- the game's lines, then ours; a line we did not add belongs to the game (or another addon)
+        local ours = {}
+        for _, row in ipairs(marks) do ours[row.line] = row end
+        local used = 0
+        for i = 1, own > 0 and tip:NumLines() or 0 do
+            local row = ours[i]
+            if row then Place(row, i)
+            elseif i <= own then
+                Place({ key = "game:" .. i, title = "Game line", locked = true }, i)
+                if editing and painted[#painted] and painted[#painted].key == "game:" .. i then
+                    used = used + 1
+                    local lock = Lock(used)
+                    lock:ClearAllPoints(); lock:SetPoint("TOPRIGHT", art, "TOPLEFT", MARGIN - 4, -painted[#painted].y - 2); lock:Show()
+                end
+            end
+        end
+        for i = used + 1, #art.locks do art.locks[i]:Hide() end
+        art.body:SetSize(width, height)
+        return width + MARGIN * 2, math.max(height, 80), tip
     end
     local function Nodes()
-        local out = { { key = "tooltip", title = "Tooltip background and border", x = ICON, y = 0, w = BOX - ICON,
+        local out = { { key = "tooltip", title = "Tooltip background and border", x = MARGIN, y = 0, w = art.body:GetWidth(),
             h = art.body:GetHeight(), level = 1 } }
         for _, row in ipairs(painted) do
             if row.key then
@@ -607,20 +615,15 @@ function S.TooltipDesigner(parent, width, w)
             return not p.state(env, id) and { kind = "add", text = "Release to turn it on. It keeps its own place." } or nil
         end
         if not env.writable() then return nil end
-        local lines, caption = {}, nil
-        for _, row in ipairs(painted) do
-            if row.key == "section:" .. p.id then caption = row end
-            if row.index then lines[#lines + 1] = row end
-        end
-        if not lines[1] then
-            return caption and { kind = "place", text = "Release to add.", line = "h", x = 0, y = caption.y + caption.h } or nil
-        end
+        local lines = {}
+        for _, row in ipairs(painted) do if row.index then lines[#lines + 1] = row end end
+        if not lines[1] then return { kind = "add", text = "Release to add." } end
         local at, edge
         for _, row in ipairs(lines) do
             if y < row.y + row.h / 2 then at, edge = row.index, row.y; break end
         end
         if not at then local last = lines[#lines]; at, edge = last.index + 1, last.y + last.h end
-        return { kind = "place", before = at, line = "h", x = 0, y = edge, text = "Release to place it here." }
+        return { kind = "place", before = at, line = "h", x = MARGIN, y = edge, text = "Release to place it here." }
     end
     local function Describe(id)
         for _, item in ipairs(ui.library.items) do if item[1] == id then return item[2], item[3] end end
@@ -668,14 +671,24 @@ function S.TooltipDesigner(parent, width, w)
         U.Place(cancel, parent, save:Fit() + 4, 1)
         local x = save:Fit() + cancel:Fit() + 14
         local options = {}
-        for _, s in ipairs(SAMPLES) do options[#options + 1] = { value = s.key, label = s.label } end
-        local samples = C.Dropdown(ctx, parent, 190, options, example, function(value)
-            ui.drag.Cancel(); example = value
-            if d and env.layout() then d.SetExample(value) end
+        for _, entry in ipairs(SAMPLES) do options[#options + 1] = { value = entry.key, label = entry.label } end
+        options[#options + 1] = { value = "choose", label = "Choose an item or spell…" }
+        local samples, chooser
+        local function Show(key)
+            ui.drag.Cancel(); example = key; selected = nil
             ui.stage.factor = nil; refresh()
+        end
+        samples = C.Dropdown(ctx, parent, 190, options, example, function(value)
+            if value ~= "choose" then Show(value); return end
+            chooser:Open(); refresh()
         end, { menuWidth = 230 })
         U.Place(samples, parent, x, 1, 190, 32)
-        C.Tooltip(ctx, samples, { title = "Example item", text = "A made-up item. Nothing is read from your game.", width = 220 })
+        C.Tooltip(ctx, samples, { title = "Preview", text = "A real tooltip from the game. Choosing one changes nothing.", width = 220 })
+        chooser = V.Popover(w, samples, 334, 96)
+        local selector = C.EntitySelector(chooser, { ctx = ctx, kinds = { "item", "spell" }, width = 310,
+            prompt = "Drop, search or enter an ID",
+            onSelect = function(entity) if entity and entity.id then chooser:Hide(); Show(entity.kind .. ":" .. entity.id) end end })
+        U.Place(selector, chooser, 12, 20, 310)
         local function Hold(value)
             ui.drag.Cancel(); held = value
             if d then d.SetMode(value == "shift") end
@@ -708,14 +721,16 @@ function S.TooltipDesigner(parent, width, w)
             margins = { 60, 110 },
         })
         art = CreateFrame("Frame", nil, ui.stage.box); art:SetAllPoints()
-        art.body = CreateFrame("Frame", nil, art, "BackdropTemplate")
-        art.body:SetPoint("TOPLEFT", ICON, 0); art.body:SetWidth(BOX - ICON)
-        art.body:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-        art.body:SetBackdropColor(.07, .07, .12, .96); art.body:SetBackdropBorderColor(.62, .62, .62, 1)
-        art.body:SetFrameLevel(art:GetFrameLevel())
-        art.icon = art:CreateTexture(nil, "ARTWORK"); art.icon:SetSize(36, 36); art.icon:SetPoint("TOPLEFT", 2, -4)
-
+        art.locks = {}
+        art.body = CreateFrame("Frame", nil, art)
+        art.body:SetPoint("TOPLEFT", MARGIN, 0); art.body:SetSize(BOX, 80)
+        art.loading = U.Text(art, "Waiting for the game to load this one…", "supporting", MARGIN, 30, BOX)
+        -- item and spell words can arrive after the first ask
+        art:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+        art:SetScript("OnEvent", function(_, _, id)
+            local kind, wanted = Parse(example)
+            if art:IsVisible() and kind == "item" and id == wanted then refresh() end
+        end)
         ui.drag = V.Drag(w, {
             describe = Describe,
             stamp = function() return (env.layout() and Signature() or "") .. tostring(GearValue("gearHints")) .. example .. tostring(held) end,
@@ -824,10 +839,7 @@ function S.TooltipDesigner(parent, width, w)
     local function Refresh()
         if not parent:IsVisible() then return end
         local save, cancel, samples, modes, other = ui.save, ui.cancel, ui.samples, ui.modes, ui.other
-        if d and env.layout() then
-            d.Draft()
-            d.SetExample(example)
-        end
+        if d and env.layout() then d.Draft() end
         BuildLibrary()
         ui.library.frame:SetShown(editing and not ui.maximized); ui.inspector:SetShown(editing and not ui.maximized)
         ui.context.frame:SetShown(editing)
@@ -843,7 +855,16 @@ function S.TooltipDesigner(parent, width, w)
         save:SetEnabled(dirty and env.writable()); cancel:SetEnabled(dirty)
         ui.stage:Select(selected)
         ui.stage:Refresh()
-        if selected and selected ~= "tooltip" and not ui.stage.byKey[selected] and editing then
+        -- the game sizes a tooltip after it is shown: measure its lines once more on the next frame
+        if not ui.measuring then
+            ui.measuring = true
+            C_Timer.After(0, function()
+                if parent:IsVisible() then ui.stage.factor = nil; ui.stage:Refresh() end
+                ui.measuring = nil
+            end)
+        end
+        if selected and selected ~= "tooltip" and not ui.stage.byKey[selected] and editing
+            and not selected:match("^section:") and not silent[selected:match("^worth:(.+)$") or ""] then
             selected = nil; ui.stage:Select(nil); ui.stage:Refresh()
         end
         ui.bar:Paint()
@@ -871,10 +892,10 @@ function S.TooltipDesigner(parent, width, w)
             if reasonKey then words = words .. " The reasoning shows while you hold " .. reasonKey .. "." end
         elseif selected == "tooltip" then
             heading, words = "Background and border", "These are the game's tooltip art. TwichUI doesn't restyle them, so there is nothing to format here. Headings, dividers and blank space are under Separators."
-        elseif selected == "section:game" or selected and selected:match("^game:") then
+        elseif selected and selected:match("^game:") then
             heading, words = "Locked line", "This comes from the game or another addon. TwichUI can't move, change or hide it."
         else
-            heading, words = "Nothing selected", "Click a line or a section of the example tooltip.\n\nDrag a line to move it, or drag one in from the list on the left. Right-click a line for its choices.\n\nHold Shift, above, shows the lines kept for when Shift is down."
+            heading, words = "Nothing selected", "Click a line in the tooltip, or drag one in from the list."
         end
         ui.title:SetText(heading)
         ui.detail:SetText(words)
@@ -959,11 +980,18 @@ function S.TooltipDesigner(parent, width, w)
         d.SetMode(held == "shift"); refresh()
         return true
     end
+    -- Preview: the tooltip alone, without locks, outlines or panels
+    w.review.tooltipClean = function()
+        Show()
+        example = "equipped"
+        ui.bar:SetPreview(true)
+        return true
+    end
     w.review.tooltipExample = function(key)
         Show()
         if not (d and env.layout() and d.Draft()) then return false end
-        example = SAMPLE[key] and key or "ordinary"
-        d.SetExample(example); refresh()
+        example = Parse(key) and key or "equipped"
+        refresh()
         return true
     end
     function w:TooltipReviewDetails()
