@@ -984,7 +984,7 @@ do
   surface.GetRect=function() return 20,20,936,660 end
   surface.GetEffectiveScale=function() return 1 end
   local privacy,route=false,"overview"
-  local ui={VisualReviewProtocol=3,IsShown=function() return surface:IsShown() end,
+  local ui={VisualReviewProtocol=5,IsShown=function() return surface:IsShown() end,
     Selected=function() return route end,Open=function(page) route=page;surface:Show() end,
     Close=function() surface:Hide() end,Frame=function() return surface end,
     IsPageActive=function(page) return surface:IsShown() and route==page end,
