@@ -1,6 +1,29 @@
 # V2.5 Settings Center development handoff
 
-## Current checkpoint: feature workspaces and Canvas refinement
+## Current checkpoint: premium experience refinement pass
+
+The owner's brief of 2026-12-23 and every finding in it, with status and evidence or reason, are in
+[the refinement matrix](v2.5-premium-refinement-matrix.md). Summary of changes since the `be5eeaec` native capture:
+
+- Subfeatures are workspaces (Chat Cleaning, World Map, Hazard Alerts, Action Bar Glows, Pins and Pings, NPC
+  Knowledge, Journey Chronicle). Categories open straight into features; Home has one customizing entry.
+- Canvas enlarges small objects, offers 400% and 600% and Zoom to selection.
+- Sharing: large invitations on the Inbox only, a grouped feature picker, clearer stage marks, select-to-copy, a
+  verified addon backup before anything is replaced, and skipped items in the summary.
+- Packaging accepts runs of 100 or more screens.
+
+**Native capture:** deploy the branch head, run `/tuilab migration capture acceptance` once (121 screens, Home added),
+`/reload`, then package with `python3 tools/package_design_review.py --originals`.
+
+**Needs the client or a second player:** workspace selectors and search jumps; canvas zoom and drag; the addon-settings
+backup and restore on a real profile; a two-player send, decline, cancel, retry and apply; key-conflict messages;
+anything with spell or item data, which the cloud simulator lacks.
+
+**Preexisting offline failures** (same at `45a4188d`): 13 files in the `settings` group, `test_profiles.lua`,
+`test_backup_own.lua` and two `shared-ui` tests. They expect the old settings layout or counts and are for release
+qualification.
+
+## Previous checkpoint: feature workspaces and Canvas refinement
 
 Owner package: `docs/design-system/reference-packages/feature-workspaces-canvas-v1.0`. Awaiting owner acceptance; nothing here is approved.
 
@@ -10,7 +33,7 @@ Owner package: `docs/design-system/reference-packages/feature-workspaces-canvas-
 - A category holding one page opens that page. Feature cards show a channel count state, not channel names. Review captures use distinct sharing samples and an unread sample for What's New.
 - Deferred: sharing retry and failure recovery, two-client acceptance, sharing wizard stepper and density polish, broader per-feature settings UX.
 
-## Current checkpoint: guided workflow and Settings Center consolidation
+## Previous checkpoint: guided workflow and Settings Center consolidation
 
 Owner feedback: the first Sharing Experience felt like legacy functionality inside the Settings Center and is not approved. Permanent rule: no production settings workflow opens an old independent configuration window (small popovers, pickers, menus, tooltips and confirmations are fine; gameplay windows are exempt). Rebuild inside the Settings Center reusing controllers; do not reparent old frames. Not natively verified.
 

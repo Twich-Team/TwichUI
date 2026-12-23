@@ -290,3 +290,21 @@ afterwards, not yet seen in the client: the World Map sample's "+" button drew a
 padding, shared), the data bar tracker's "Painted layout" dropdown was cut off, and the chat cleaning channel tile now
 summarizes long filter lists so every channel fits. `tools/package_design_review.py` refused runs of 100 or more
 screens because it ordered them by name; it now orders them by number.
+
+## Premium refinement pass (after `be5eeaec`)
+
+Per-finding coverage is in [the refinement matrix](v2.5-premium-refinement-matrix.md). Every Settings Center page in the
+121-screen acceptance set was reviewed against that brief. Feature areas and outcome:
+
+| Area | Outcome |
+| --- | --- |
+| Home, Explore, category cards, search, What's New | Changed |
+| Sharing and Profiles | Changed |
+| Chat Cleaning, World Map, Hazard Alerts, Action Bar Glows, Pins and Pings, NPC Knowledge, Journey Chronicle | Changed: workspaces |
+| Dungeon Tracker and other Canvas editors | Changed: zoom, duplicate buttons |
+| Class Resources, Notifications, Gear, Fishing, Auction House, Markers, Troubleshooting | Changed: smaller fixes |
+| Healer Watch, Return the Favor, Execute Range, Echoes of Faith, Loot Rolls, Restock, Junk marking, Magic Inventory, Workshop, Quality of Life, Appearance, portraits, Map Toolbar, Tooltips, Navigation, Camping, Sleeping Bag, RestedXP, Guild Locations, Adventure Center | Reviewed; no change or deferred items only |
+| Foresight | Left unchanged (approved benchmark) |
+
+None of these changes has been seen in the game client.
+
