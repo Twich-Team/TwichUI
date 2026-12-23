@@ -245,7 +245,7 @@ Define("npcMap", {
 })
 
 -- Auction House
-Define("auctionPosting", { apply = Refresh("AuctionWindow") })
+Define("auctionPosting")   -- kept so saved profiles carry it; the tab it showed was removed (docs/auction-house-legacy-audit.md)
 Define("mailGoldSummary", { apply = Refresh("MailGold") })
 -- Workshop price updates on opening the Auction House: read at each opening (WorkshopAuto.lua), so nothing needs refreshing when it changes
 Define("workshopAutoScan")

@@ -527,10 +527,8 @@ execute\Config.lua
 execute\Ellesmere.lua
 execute\Display.lua
 
-# Sell from Bags: Auction House posting tab (uses the Chronicle palette)
+# Posting arithmetic used by the Auction House sell page, and the Auction House host
 auction\Price.lua
-auction\Scan.lua
-auction\Window.lua
 auction\Host.lua
 # The gold ledger's recorder: gold gained and spent, kept while the Workshop is on, even with the Workshop not loaded (auction\Ledger.lua; docs/workshop/gold-ledger.md)
 auction\Ledger.lua

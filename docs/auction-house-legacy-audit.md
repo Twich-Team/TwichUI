@@ -23,7 +23,7 @@ player who has not turned the current one on sells through Blizzard's own Sell t
 | `R.AuctionScan` / `R.AuctionWindow` guards in `Host.lua`, `Workshop/Scan.lua`, `Workshop/Auto.lua`, `auction/Actions.lua` | Nil-safe checks for the removed code |
 | `Define("auctionPosting")` refresh hook, diagnostics status row | Nothing to refresh or report |
 | "Auction House" settings category (`pages/Auction.lua`, its Settings Center view and posting sample) | Its two switches were the legacy tab and mailbox gold, which moves to Gold Ledger |
-| Tests of the removed code (`test_auction_window.lua`, the search half of `test_auction_price.lua`) and one mutation anchor | Test removed behaviour |
+| Tests of the removed code (`test_auction_window.lua`, the search half of `test_auction_price.lua`), busy-guard cases and one mutation anchor | Test removed behaviour |
 
 The current Auction House's settings stay where they are (Workshop page, Selling tab), so no Auction House card is needed.
 

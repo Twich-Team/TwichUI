@@ -64,7 +64,7 @@ local DEFAULT_MODULES = {
     mageSellFood = true,     -- ... ordinary food (needs the one above)
     mageSellDrink = true,    -- ... ordinary drink (needs the first one)
     mageSellDryRun = true,   -- ... only say what would be sold, sell nothing (on until turned off)
-    auctionPosting = true,   -- "Sell from Bags" tab in the Auction House (searches only when you pick an item)
+    auctionPosting = true,   -- inert: the legacy "Sell from Bags" tab is gone; the key stays for saved profiles and shares
     workshopAutoScan = false, -- Workshop: kept for a later decision; prices are updated only by the player's own Scan prices click (WorkshopAuto.POLICY = "manual"), whatever this says
     mailGoldSummary = true,  -- one chat line when you close the mailbox: the money you took from mail during that visit (nothing is saved)
     restock = false,         -- Vendor restocking: keep chosen items at a target in your bags, bought from merchants (opt-in, explicit true only; asks first unless you confirm otherwise)

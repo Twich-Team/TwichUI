@@ -1332,7 +1332,6 @@ function M.SettingsCleanPlan(focused)
             Adventure("guild-locations","guildLocations")
             Adventure("restedxp","restedxp")
             Pose("combat","search-mana-bar","healerWatch",nil,"Mana bar texture",nil,"healerWatchBarTexture")
-            Pose("economy","search-selling","auction",nil,"Show Sell from Bags",nil,"auctionPosting")
         end
         return plan
     end

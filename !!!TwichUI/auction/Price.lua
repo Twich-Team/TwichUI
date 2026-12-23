@@ -2,7 +2,7 @@
 -- Which current listings are comparable to the item being sold, the price that
 -- matches the lowest of them, and whether a posting's numbers are legal.
 -- Plain functions over plain tables, so they can be tested without the game;
--- auction/Scan.lua reads the auction house into these tables.
+-- The Auction House sell page (TwichUI_Workshop/auction/) reads the auction house into these tables.
 
 local R = TwichUI
 local P = {}

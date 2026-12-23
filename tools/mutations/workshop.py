@@ -1088,11 +1088,6 @@ m("crafting.auction-bag-member-race", "TwichUI_Workshop/auction/Actions.lua",
   " and row.identity==p.identity", "",
   "physical bag members change while aggregate quantity stays equal", ["test_workshop_auction_iteration.lua"])
 
-m("market.auction-legacy-post-race", "TwichUI_Workshop/auction/Actions.lua",
-  'if R.AuctionWindow and R.AuctionWindow.LifecycleBusy() then return false,"Sell from Bags became busy; dismiss this review and check Blizzard." end',
-  'if false then return false,"Sell from Bags became busy; dismiss this review and check Blizzard." end',
-  "a legacy posting operation started after review no longer prevents a competing transaction", ["test_workshop_auction_actions.lua"])
-
 # Negotiated Market history must retain dated values rather than current prices.
 m("market.summary-history-current-price", "TwichUI_Workshop/Summary.lua",
   "local raw=p[column];local value=raw~=N and tonumber(raw) or nil",

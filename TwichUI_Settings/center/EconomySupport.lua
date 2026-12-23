@@ -133,34 +133,7 @@ S.Register("workshop",function(w)
     })
 end)
 
--- A made-up posting, to show what Sell from Bags works out before you post. Nothing is searched or listed.
-local function Coins(copper)
-    local g,sv,c=math.floor(copper/10000),math.floor(copper/100)%100,copper%100
-    local out={}
-    if g>0 then out[#out+1]=g.."|cffffd100g|r" end
-    if sv>0 then out[#out+1]=sv.."|cffc7c7cfs|r" end
-    if c>0 or #out==0 then out[#out+1]=c.."|cffeda55fc|r" end
-    return table.concat(out," ")
-end
-local AUCTION_SAMPLES={
-    {name="Linen Cloth",icon="INV_Fabric_Linen_01",count=20,price=140,vendor=13},
-    {name="Healing Potion",icon="INV_Potion_51",count=5,price=1850,vendor=100},
-    {name="Small Brilliant Shard",icon="INV_Enchant_ShardBrilliantSmall",count=1,price=2000,vendor=3000},
-}
-local function AuctionSample(w,panel,width)
-    U.Section(panel,"The selling tab (example)",14,10,width-28)
-    U.Place(R.DesignComponents.Divider(w.ctx,panel),panel,14,37,width-28,1)
-    local view=R.AuctionWindow and R.AuctionWindow.Sample(panel,width-28,AUCTION_SAMPLES)
-    -- the view is scaled, so it is anchored by one corner and keeps its own size
-    if view then
-        local k=view:GetScale()
-        view:SetPoint("TOPLEFT",panel,"TOPLEFT",math.floor((width-view:GetWidth()*k)/2)/k,-46/k)
-    end
-    U.Text(panel,"Posting happens at the auctioneer, one item at a time.","supporting",14,430,width-28)
-    U.OnRefresh(panel,function() panel:SetAlpha(R:Enabled("auctionPosting") and 1 or .6) end)
-end
-
--- One destination, so no tab strip: the two switches side by side, then how prices and totals work.
+-- One destination, so no tab strip: the mail total switch and how it works.
 S.Register("auction",function(w)
     local C=R.DesignComponents
     w.hasWorkspace=true
@@ -176,12 +149,12 @@ S.Register("auction",function(w)
         card.Block(holder,function() return math.max(18,text:GetStringHeight() or 18) end)
         card.column=#cards%columns+1
         cards[#cards+1]=card
-        -- how prices and totals work is one hover away instead of a table of fixed sentences
+        -- how totals work is one hover away instead of a table of fixed sentences
         card.frame:EnableMouse(true)
         C.Tooltip(w.ctx,card.frame,{title="How totals are worked out",text=function()
             local lines={}
             for _,row in ipairs(K.pages.auction.rows) do
-                if row.kind=="status" and row.section and row.section:GetName()=="Pricing and totals explained" then
+                if row.kind=="status" and row.section and row.section:GetName()=="Totals explained" then
                     lines[#lines+1]=row:GetName()..": "..tostring(row.value() or "Unavailable")
                 end
             end
@@ -192,18 +165,13 @@ S.Register("auction",function(w)
         end
         return card
     end
-    Card("Sell from your bags","auctionHouse","auctionPosting","Select an item at an auctioneer, check its price and post it yourself. A listing below known vendor value requires confirmation.")
     local mail=Card("Collected mail gold","reviewChanges","mailGoldSummary","A private chat total of the money received, shown when you close the mailbox. Fees and deposits aren't deducted.")
     local sample=CreateFrame("Frame",nil,mail.frame)
     sample:SetSize(mail.inner,22)
     U.Text(sample,"Example: |cffffd100TwichUI|r  Collected 12|cffffd100g|r 40|cffc7c7cfs|r from your mail.","body",0,2,mail.inner)
     mail.Block(sample,22)
-    local sell=U.Panel(w,0,0,width,452)
-    AuctionSample(w,sell,width)
     U.OnRefresh(w,function()
-        local bottom=H.Columns(w,cards,0,columns)
-        U.Place(sell,w,0,bottom)
-        w:SetHeight(bottom+452+6)
+        w:SetHeight(H.Columns(w,cards,0,columns)+6)
     end)
 end)
 

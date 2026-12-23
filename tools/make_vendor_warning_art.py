@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the Sell from Bags "below vendor value" warning icon (media/auction/vendor-warning*.tga) from
+"""Builds the Auction House "below vendor value" warning icon (media/auction/vendor-warning*.tga) from
 assets/vendor-warning-source.png.
 
 Standard library only, like the other make_*.py tools: the PNG reader and resampler are tools/make_map_tool_icons.py's;
@@ -17,7 +17,7 @@ triangle, on real transparency. Nothing is keyed out by colour:
 
 Two sizes, because the game is not relied on to make smaller copies of an addon texture: vendor-warning.tga (64 px,
 for 27 UI units and over) and vendor-warning-small.tga (32 px, for 26 and under; the page draws it at 22).
-auction/Window.lua names them and falls back to the game's own alert icon if the game refuses either.
+TwichUI_Workshop/auction/ViewSell.lua names them and falls back to the game's own alert icon if the game refuses either.
 
     python3 tools/make_vendor_warning_art.py [--src assets/vendor-warning-source.png] [--out '!!!TwichUI/media/auction']
                                              [--check]

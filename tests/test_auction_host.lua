@@ -33,7 +33,7 @@ do
 end
 
 -- Capability and idle-state refusals leave the native anchors untouched.
-for _, gate in ipairs({ "combat", "available", "valid", "hidden", "parent", "clamp", "protected", "focus", "owner", "posting", "searching", "workshopscan", "sell", "dialog", "missing", "api" }) do
+for _, gate in ipairs({ "combat", "available", "valid", "hidden", "parent", "clamp", "protected", "focus", "owner", "workshopscan", "sell", "dialog", "missing", "api" }) do
     local t = Setup(); local c, f = t.c, t.f
     if gate == "combat" then t.combat = true
     elseif gate == "available" then t.available = false
@@ -44,8 +44,6 @@ for _, gate in ipairs({ "combat", "available", "valid", "hidden", "parent", "cla
     elseif gate == "protected" then f.protected = true
     elseif gate == "focus" then t.Frame(f).focus = true
     elseif gate == "owner" then c.LOADED.TradeSkillMaster = true
-    elseif gate == "posting" then t.posting = true
-    elseif gate == "searching" then t.searching = true
     elseif gate == "workshopscan" then t.R.Workshop = { Scan = { Busy = function() return true end } }
     elseif gate == "sell" then f.mode = {}
     elseif gate == "dialog" then f.BuyDialog = t.Frame(f)

@@ -14,7 +14,7 @@ for _,bad in ipairs({"price","money","session","combat","owner","snapshot","thro
  local id=W.AuctionActions.PrepareBuy(row,2);Check(id~=nil)
  if bad=="price" then s.items[1].buyoutAmount=300 elseif bad=="money" then s.money=298
  elseif bad=="session" then s.visit=2 elseif bad=="combat" then s.combat=true
- elseif bad=="owner" then row.account=true elseif bad=="snapshot" then W.AuctionReads.End("changed") elseif bad=="throttle" then s.throttle=false elseif bad=="legacy" then s.legacyBusy=true end
+ elseif bad=="owner" then row.account=true elseif bad=="snapshot" then W.AuctionReads.End("changed") elseif bad=="throttle" then s.throttle=false end
  W.AuctionActions.Confirm(id);Check(s.Count("PlaceBid")==0,bad..": no spend")
 end
 do

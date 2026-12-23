@@ -287,7 +287,7 @@ for variable, page in pairs({
   TWICHUI_arrival = "Notifications", TWICHUI_arrivalHold = "Notifications", TWICHUI_arrivalReducedMotion = "Notifications",
   TWICHUI_previewSounds = "Notifications", TWICHUI_trainingNotice = "Notifications", TWICHUI_friendLogin = "Notifications", TWICHUI_friendLoginSound = "Notifications", TWICHUI_friendLoginChannel = "Notifications", TWICHUI_partyDeath = "Notifications", TWICHUI_partyDeathSound = "Notifications",
   TWICHUI_chronicle = "Journey Chronicle", TWICHUI_chronicleClock = "Journey Chronicle", TWICHUI_chronicleSound = "Journey Chronicle", TWICHUI_welcomeBack = "Journey Chronicle",
-  TWICHUI_auctionPosting = "Auction House", TWICHUI_mailGoldSummary = "Auction House",
+  TWICHUI_mailGoldSummary = "Auction House",
   TWICHUI_qolSummons = "Quality of life", TWICHUI_qolSummonsFrom = "Quality of life", TWICHUI_qolSummonsWait = "Quality of life",
   TWICHUI_qolLootSparkles = "Quality of life", TWICHUI_qolGroupFinderZones = "Quality of life",
   TWICHUI_qolHerbSparkles = "Quality of life", TWICHUI_qolOreSparkles = "Quality of life",

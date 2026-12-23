@@ -446,7 +446,7 @@ S.FEATURES = {
     { "foodDrink", "Food and Drink buttons" }, { "foodDrinkUnlock", "Food and Drink in EllesmereUI Unlock Mode" },
     { "mageTravel", "Mage Travel" }, { "mageConjure", "Mage Conjuring" }, { "mageRefreshments", "Mage refreshments" },
     { "mageSell", "Mage selling" }, { "mageSellDryRun", "Mage selling dry run" },
-    { "partyPins", "Party pins" }, { "auctionPosting", "Sell from Bags (Auction House)" }, { "mailGoldSummary", "Mailbox gold summary" }, { "restock", "Vendor restocking" },
+    { "partyPins", "Party pins" }, { "mailGoldSummary", "Mailbox gold summary" }, { "restock", "Vendor restocking" },
     { "qolSummons", "Accept summons" }, { "qolResurrect", "Accept resurrection" }, { "qolReleasePvP", "Release in battlegrounds" },
     { "qolDuels", "Decline duels" }, { "qolInvites", "Accept group invitations" }, { "qolDeclineInvites", "Decline group invitations" }, { "qolQuickKeybind", "Quick Keybind button" },
     { "qolHideErrors", "Hide error messages" }, { "qolHideErrorSpeech", "Silence error speech" },
