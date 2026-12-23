@@ -26,6 +26,34 @@ function U.Place(frame, parent, x, y, width, height)
     if height then frame:SetHeight(height) end
     return frame
 end
+-- The client can leave frames built or shown under a hidden page without a screen position although their
+-- anchors are sound, so they draw nothing. Setting the same anchors again asks it to lay them out.
+local function Reanchor(node)
+    local count = node:GetNumPoints()
+    if count == 0 or node:GetRect() then return end
+    local points = {}
+    for i = 1, count do
+        local point, to, relative, x, y = node:GetPoint(i)
+        points[i] = { point, to or node:GetParent(), relative, x, y }
+    end
+    node:ClearAllPoints()
+    for _, p in ipairs(points) do node:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+end
+local function Walk(node)
+    Reanchor(node)
+    for _, region in ipairs({ node:GetRegions() }) do
+        if region:IsShown() then Reanchor(region) end
+    end
+    for _, child in ipairs({ node:GetChildren() }) do
+        if child:IsShown() then Walk(child) end
+    end
+end
+-- Run on the next frame, once the client has placed everything it is going to.
+function U.Settle(root)
+    C_Timer.After(0, function()
+        if root:IsVisible() and root:GetRect() then Walk(root) end
+    end)
+end
 local roles = { title = "windowTitle", heading = "sectionTitle", muted = "supporting", caption = "supporting", bodySmall = "supporting" }
 function U.Text(parent, text, role, x, y, width)
     role = roles[role] or role or "body"

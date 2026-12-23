@@ -291,6 +291,7 @@ function S.SharingSend(ctx, view, width, api)
         if user then search, listAt = box:GetText():lower(), 0; Repaint() end
     end)
     U.Place(input, list, width - 432 - 244, 10)
+    U.Text(list, "Search", "supporting", width - 432 - 300, 18, 52)
     local age = Words(list, "", "muted", 14, 44, width - 660)
     -- one direct click: the label says it reloads, and nothing is sent or changed by scanning
     local scan = U.Button(list, "Scan and reload", width - 432 - 214, 40, 200, function()

@@ -173,8 +173,10 @@ Batch 2 (audit of the remaining pages used the 68 native screenshots of `217b835
 
 Open per-page findings, in batch order:
 
-1. Adventure and economy: Guild Locations and World Map are plain forms; loot roll card settings are a long slider list with the placement actions buried in it; Cozy Bag quest guide and notice are mostly empty.
-2. Combat: Class Resources opens on a screen of disabled switches with a very small preview; Execute Range carries a long explanation that belongs in a tooltip; Healer and Echoes preview controls are unlabeled icons.
-3. Interface and system: Skins and Troubleshooting are text-heavy; the customize theme view showed no sample beside its controls; sharing contents has an unlabeled search field.
+Batch 3, first part: Appearance Customize drew no sample in the native capture because the client had not placed frames shown after the page was built; a shared repair (`Components.Settle`) now runs after a page or appearance view opens. Unverified in the client, and it may also be the cause of the earlier blank Restock capture. Loot roll Place, Try a roll and Reset place moved under the card sample. Execute Range's restriction text is one short line. Sharing's addon search is labeled.
+
+1. Adventure and economy: Guild Locations and World Map are plain forms; loot roll card settings are still a long slider list; Cozy Bag quest guide and notice are mostly empty.
+2. Combat: Class Resources opens on a screen of disabled switches with a very small preview; Healer and Echoes preview controls are unlabeled icons.
+3. Interface and system: Skins and Troubleshooting are text-heavy.
 4. Not in the capture, to audit from source: Adventure Center tabs, camping, rest reminder, chronicle, pins and pings, NPC knowledge, RestedXP, gear comparison, junk marking, restock purchases and list, Magic Inventory, Auction House, quality of life, notifications list, hazard alerts, Mage tools, action bar glow spells.
 

@@ -176,10 +176,9 @@ for _,key in ipairs({"classBars","classBarsLayout","classBarsLook","classBarsEff
 local function ExecuteDetails(parent,width)
     local row=K.rowsById["executeRange:ellesmereui-health-bars"]
     local status=U.Text(parent,"", "supporting",0,0,width)
-    U.Section(parent,"When enemy health is restricted",0,70,width)
-    U.Text(parent,"Marker and execute zone remain available. The active edge and active health fill hide when health is unreadable. Changes requiring protected layout wait until combat ends.", "body",0,104,width)
+    U.Text(parent,"If the game hides an enemy's health, the marker and execute zone stay and the active highlight hides.", "supporting",0,60,width)
     U.OnRefresh(parent,function() status:SetText(row.detail()) end)
-    return 180
+    return 110
 end
 
 local function ExecutePreview(parent,width,height,w)

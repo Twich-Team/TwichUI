@@ -462,6 +462,7 @@ S.Register(PAGE, function(w)
         end
         w:SetHeight(bottom + 8)
         Paint()
+        U.Settle(w)
     end
     function Select(id)
         if not partById[id] then return end

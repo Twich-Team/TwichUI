@@ -536,6 +536,7 @@ function S.Open(key,rowId)
         end
     end
     NavPaint(); win:Raise(); QueueTextReflow()
+    U.Settle(current)
     return true
 end
 function S.Close()
