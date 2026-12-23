@@ -115,6 +115,8 @@ function C.Fill(ctx, parent, role, alpha, layer)
     local t = parent:CreateTexture(nil, layer or "BACKGROUND")
     t:SetAllPoints()
     ctx:Bind(parent, function()
+        -- a window with its own materials may paint the fill itself (the client lightens flat dark colors)
+        if ctx.fill and ctx:fill(t, role, alpha or 1) then return end
         local r, g, b = ctx:Color(role)
         t:SetColorTexture(r, g, b, alpha or 1)
     end)
@@ -2184,7 +2186,7 @@ function C.Table(ctx, parent, columns, capacity, choose, options)
         for i, row in ipairs(rows) do
             local y = -G.tableHeaderHeight - (i - 1) * rowHeight
             row:ClearAllPoints(); row:SetPoint("TOPLEFT", 0, y); row:SetPoint("TOPRIGHT", -gutter, y); row:SetHeight(rowHeight)
-            row.marker:SetHeight(rowHeight - 6)
+            if row.marker then row.marker:SetHeight(rowHeight - 6) end
             if row.icon then row.icon:SetSize(iconSize, iconSize) end
         end
         self:SetHeight(G.tableHeaderHeight + capacity * rowHeight + 24)

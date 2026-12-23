@@ -36,14 +36,12 @@ function S.CardFrame(parent, x, y, width, height, click)
     card.art = art
     -- one continuous fall into the dark, so words sit on the art without a caption box
     local shade = card:CreateTexture(nil, "BACKGROUND", nil, 2)
-    shade:SetColorTexture(1, 1, 1, 1)
     shade:SetPoint("BOTTOMLEFT", 1, 1); shade:SetPoint("BOTTOMRIGHT", -1, 1)
     local rim = S.Surface(card, "rim", "BORDER", 0, nil, true)
     local hover, chosen = false, false
     local function Paint()
         rim:SetKind(chosen and "rim_selected" or hover and "rim_hover" or "rim")
-        local r, g, b = ctx:Color("windowBackground")
-        shade:SetGradient("VERTICAL", CreateColor(r, g, b, .96), CreateColor(r, g, b, 0))
+        S.Shade(shade, "bottom", .96)
         shade:SetHeight(math.max(1, card:GetHeight() * .62))
         local n = hover and 1 or .9
         art:SetVertexColor(n, n, n)

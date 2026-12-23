@@ -70,15 +70,10 @@ end
 -- A single native gradient over an illustration; retain the art and let the
 -- theme supply the dark tone behind text. Reuse for cards and preview banners.
 function U.IllustratedShade(parent,x,y,width,height,direction,alpha,reverse)
-    local ctx=Context(parent)
     local shade=parent:CreateTexture(nil,"ARTWORK",nil,1)
-    shade:SetColorTexture(1,1,1,1)
     U.Place(shade,parent,x,y,width,height)
-    ctx:Bind(parent,function()
-        local r,g,b=ctx:Color("windowBackground")
-        local dark,clear=CreateColor(r,g,b,alpha or .88),CreateColor(r,g,b,0)
-        shade:SetGradient(direction or "HORIZONTAL",reverse and clear or dark,reverse and dark or clear)
-    end)
+    -- the dark edge is the left one, or for a vertical fall the bottom ("reverse": the top)
+    S.Shade(shade,direction=="VERTICAL" and (reverse and "top" or "bottom") or "left",alpha or .88)
     return shade
 end
 function U.Button(parent, text, x, y, width, callback, variant, height)
@@ -162,7 +157,7 @@ function U.QuietCard(parent,x,y,width,height,click)
     local ctx=Context(parent)
     local card=C.Frame(ctx,"Button",parent)
     U.Place(card,parent,x or 0,y or 0,width,height)
-    S.Surface(card,"raised","BACKGROUND",-4)
+    card.skin=S.Surface(card,"raised","BACKGROUND",-4)
     card.visualState=C.RowState(ctx,card,{})
     local chosen=false
     function card:SetSelected(on)

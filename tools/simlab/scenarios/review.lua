@@ -11,6 +11,7 @@ if not C_AddOns.LoadAddOn("TwichUI_Settings") then say("REVIEW fail no settings"
 if not C_AddOns.LoadAddOn("TwichUI_TestLab") then say("REVIEW fail no test lab") return end
 if not R.SettingsKit.described then R.SettingsKit.Describe() end
 R.SettingsCenter.reviewPrivacy = true
+R.SettingsCenter.noGrain = true   -- the simulator samples past a repeated texture
 if REVIEW.scale ~= 1 then UIParent:SetScale(REVIEW.scale) end
 local plan = R.TestLab.MigrationReview.SettingsCleanPlan(REVIEW.group)
 if REVIEW.list then

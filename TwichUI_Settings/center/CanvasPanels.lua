@@ -159,6 +159,10 @@ function V.Library(w, parent, x, y, width, height, items, spec)
     for i, item in ipairs(items) do
         local id = item[1]
         local tile = U.QuietCard(body, 0, (i - 1) * (rowH + gap), rowW, rowH, function() spec.click(id) end)
+        -- a list, not a stack of buttons: the surface answers the pointer only
+        tile.skin:SetShown(false)
+        tile:HookScript("OnEnter", function() tile.skin:SetShown(true) end)
+        tile:HookScript("OnLeave", function() tile.skin:SetShown(false) end)
         local size = math.min(28, rowH - 4)
         local rule = C.Fill(w.ctx, tile, "separator", .25, "BORDER")
         rule:ClearAllPoints(); rule:SetPoint("BOTTOMLEFT", 6, 0); rule:SetPoint("BOTTOMRIGHT", -6, 0); rule:SetHeight(1)

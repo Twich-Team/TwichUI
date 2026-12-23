@@ -68,17 +68,31 @@ def rim(name, edge, light_a=.10):
     out.save(OUT / f"{name}.tga", orientation=1)
 
 
+INK = {"windowBackground": (20, 22, 24), "panelBackground": (28, 30, 32), "overlayBackground": (37, 39, 41),
+       "inputBackground": (16, 18, 20), "selectionBackground": (41, 59, 70), "hoverBackground": (40, 43, 46)}
+
+
+def inks():
+    """Solid fills and the art shade, baked: files keep their colors, SetColorTexture does not."""
+    for name, color in INK.items():
+        Image.new("RGBA", (8, 8), color + (255,)).save(OUT / f"ink_{name}.tga", orientation=1)
+    shade = Image.new("RGBA", (8, 128))
+    for y in range(128):
+        for x in range(8):
+            shade.putpixel((x, y), (18, 19, 22, round(255 * min(1, y / 120))))
+    shade.save(OUT / "shade.tga", orientation=1)
+
+
 def grain():
     """Soft two-tone speckle, tiled at 1:1; alpha carries the strength."""
     rng = random.Random(25)
     size = 256
-    noise = Image.new("L", (size, size))
-    noise.putdata([rng.randrange(256) for _ in range(size * size)])
-    soft = noise.resize((size // 2, size // 2), Image.BILINEAR).resize((size, size), Image.BICUBIC)
-    mix = Image.blend(noise, soft, .6)
+    pixels = []
+    for _ in range(size * size):   # uniform per pixel: no clumps to read as blotches
+        v = rng.randrange(-128, 128)
+        pixels.append(((255, 250, 240) if v > 0 else (0, 0, 0)) + (round(abs(v) * (.025 if v > 0 else .06)),))
     im = Image.new("RGBA", (size, size))
-    im.putdata([((255, 250, 240) if v > 128 else (0, 0, 0)) + (min(255, int(abs(v - 128) * (.035 if v > 128 else .10))),)
-                for v in mix.getdata()])  # noqa: deprecation is Pillow 14
+    im.putdata(pixels)
     im.save(OUT / "grain.tga", orientation=1)
 
 
@@ -96,4 +110,5 @@ if __name__ == "__main__":
     rim("rim_hover", (156, 128, 84), .18)
     rim("rim_selected", (108, 150, 164), .22)
     grain()
+    inks()
     print("wrote", OUT)

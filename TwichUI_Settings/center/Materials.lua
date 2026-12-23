@@ -39,8 +39,20 @@ function S.Surface(parent, kind, layer, sub, inset, bare)
     end end
     -- the grain is tiled at its own size, so wide controls never smear it
     local grain = parent:CreateTexture(nil, layer or "BACKGROUND", nil, math.min(7, (sub or 0) + 1))
-    grain:SetTexture(ROOT .. "grain", "REPEAT", "REPEAT"); grain:SetHorizTile(true); grain:SetVertTile(true)
+    grain:SetTexture(ROOT .. "grain", "REPEAT", "REPEAT")
     grain:SetPoint("TOPLEFT", ix + 2, -(iy + 2)); grain:SetPoint("BOTTOMRIGHT", -(ix + 2), iy + 2)
+    -- one texel to one screen pixel at any interface scale: stretched grain reads as blotches
+    local function Fit()
+        local _, screen = GetPhysicalScreenSize()
+        local k = (parent:GetEffectiveScale() or 1) * (screen or 768) / 768 / 256
+        local w, h = (parent:GetWidth() or 0) - 2 * (ix + 2), (parent:GetHeight() or 0) - 2 * (iy + 2)
+        if w > 0 and h > 0 then grain:SetTexCoord(0, w * k, 0, h * k) end
+    end
+    if not bare then
+        parent:HookScript("OnSizeChanged", Fit); parent:HookScript("OnShow", Fit); Fit()
+    end
+    -- the simulator cannot repeat a texture, so its renders go without grain
+    if S.noGrain then bare = true end
     if bare then grain:Hide() end
     local shown, current = true, kind
     function s:SetKind(nextKind)
@@ -71,6 +83,29 @@ function S.Surface(parent, kind, layer, sub, inset, bare)
     end
     function s:Rim() end
     return s
+end
+
+-- The client draws SetColorTexture's dark colors far lighter than their values (#101214 arrives near #47), so the
+-- window's dark fills come from files. A color the player has changed is left to the core.
+local INK = {
+    windowBackground = "#141618", panelBackground = "#1c1e20", overlayBackground = "#252729",
+    inputBackground = "#101214", selectionBackground = "#293b46", hoverBackground = "#282b2e",
+}
+function S.Fill(ctx, texture, role, alpha)
+    local hex = INK[role]
+    if not hex or tostring(ctx:Hex(role)):lower() ~= hex then return false end
+    texture:SetTexture(ROOT .. "ink_" .. role)
+    texture:SetVertexColor(1, 1, 1, alpha)
+    return true
+end
+
+--- A fall into the dark laid over artwork. from = "bottom", "top" or "left" names the dark edge.
+function S.Shade(texture, from, alpha)
+    texture:SetTexture(ROOT .. "shade")
+    if from == "left" then texture:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+    elseif from == "top" then texture:SetTexCoord(0, 1, 1, 0)
+    else texture:SetTexCoord(0, 1, 0, 1) end
+    texture:SetVertexColor(1, 1, 1, alpha)
 end
 
 --- Handed to the window's theme context: the core slice factories call it first.
