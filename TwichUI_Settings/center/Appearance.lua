@@ -15,13 +15,13 @@ local FLAT = [[Interface\Buttons\WHITE8X8]]   -- tinted: a colour texture comes 
 -- theme is another entry: `values` maps A.Fields paths to stored values (material names, "#RRGGBB"
 -- colors, font keys). Applying an entry writes only the paths it lists.
 local PRESETS = {
-    { id = "charcoal", theme = "Quiet Forged", name = "Charcoal", note = "The original cool charcoal.",
+    { id = "charcoal", theme = "Quiet Forged", name = "Charcoal", note = "The original, a cool dark grey.",
         values = { ["material.window"] = "charcoal_panel" } },
-    { id = "leather", theme = "Quiet Forged", name = "Leather", note = "The deepest, near-black finish.",
+    { id = "leather", theme = "Quiet Forged", name = "Leather", note = "The darkest, close to black.",
         values = { ["material.window"] = "charcoal_leather" } },
-    { id = "iron", theme = "Quiet Forged", name = "Worked Iron", note = "A neutral iron grey.",
+    { id = "iron", theme = "Quiet Forged", name = "Worked Iron", note = "Neutral, between the two above.",
         values = { ["material.window"] = "worked_iron" } },
-    { id = "bronze", theme = "Quiet Forged", name = "Warm Bronze", note = "Charcoal warmed with bronze.",
+    { id = "bronze", theme = "Quiet Forged", name = "Warm Bronze", note = "Brown-tinted, the lightest.",
         values = { ["material.window"] = "warm_charcoal_bronze" } },
 }
 
@@ -248,7 +248,7 @@ S.Register(PAGE, function(w)
     w.focus[STATUS] = banner
 
     U.Section(themeView, "Choose a finish", 2, 80, 240)
-    U.Text(themeView, "Its finishes are subtle by design; each swatch is brightened to compare them.", "supporting",
+    U.Text(themeView, "A finish changes the window background only. The differences are subtle.", "supporting",
         250, 85, width - 252)
     local cards = {}
     local cardW = math.floor((width - 30) / 4)
@@ -263,15 +263,14 @@ S.Register(PAGE, function(w)
         U.Place(art, card, 8, 8, cardW - 16, 82)
         local line = C.Text(ctx, art, "sectionTitle", "Aa", "accentText")
         U.Place(line, art, 16, 17, 40)
-        -- The finish's own texture, laid three times over itself (added light), so the four tones read apart
-        -- while keeping the hue and order of the files the theme really draws.
-        local edge = art:CreateTexture(nil, "ARTWORK", nil, 0); edge:SetColorTexture(.55, .46, .28, .9)
-        edge:SetPoint("TOPLEFT", 61, -13); edge:SetSize(cardW - 89, 56)
-        for copy = 1, 3 do
-            local tone = C.Art(ctx, art, "Materials/" .. preset.values["material.window"], "ARTWORK", copy)
-            tone:SetPoint("TOPLEFT", edge, 1, -1); tone:SetPoint("BOTTOMRIGHT", edge, -1, 1)
-            if copy > 1 then tone:SetBlendMode("ADD") end
-        end
+        -- a small window in the finish as it is applied: heading, selected row and text over its own background
+        local chosen = art:CreateTexture(nil, "ARTWORK", nil, 1)
+        chosen:SetPoint("TOPLEFT", 60, -16); chosen:SetSize(cardW - 92, 22)
+        ctx:Bind(art, function()
+            if not S.Fill(ctx, chosen, "selectionBackground", 1) then chosen:SetColorTexture(ctx:Color("selectionBackground")) end
+        end)
+        U.Place(C.Text(ctx, art, "controlLabel", "Selected", "bodyText"), art, 68, 20, cardW - 104)
+        U.Place(C.Text(ctx, art, "supporting", "Window background", "supportText"), art, 16, 52, cardW - 48)
         local name = U.Text(card, preset.name, "controlLabel", 10, 96, cardW - 20)
         name:SetWordWrap(false)
         local note = U.Text(card, "", "supporting", 10, 116, cardW - 20)
@@ -279,13 +278,27 @@ S.Register(PAGE, function(w)
         cards[i] = { card = card, preset = preset, ctx = ctx, note = note }
     end
 
+    -- The four backgrounds edge to edge, as the windows draw them: small steps in tone only show side by side.
+    U.Text(themeView, "Side by side", "controlLabel", 2, 274, 200)
+    local each = math.floor(width / #PRESETS)
+    local frame = themeView:CreateTexture(nil, "BACKGROUND", nil, 2)
+    frame:SetColorTexture(.55, .46, .28, .9)   -- an edge: the darkest tones are close to the page's own
+    U.Place(frame, themeView, 0, 295, each * #PRESETS, 58)
+    for i, preset in ipairs(PRESETS) do
+        local tone = C.Art(R.DesignTheme.New(Candidate(preset)), themeView,
+            "Materials/" .. preset.values["material.window"], "ARTWORK", 1)
+        U.Place(tone, themeView, (i - 1) * each + (i == 1 and 1 or 0), 296, each - ((i == 1 or i == #PRESETS) and 1 or 0), 56)
+        tone:SetVertexColor(.83, .83, .83)   -- the window material's own shade
+        U.Text(themeView, preset.name, "supporting", (i - 1) * each, 358, each):SetJustifyH("CENTER")
+    end
+
     local tryW = math.floor(width * .62)
-    local tryBox = U.Panel(themeView, 0, 276, tryW, 232, "worked_iron")
+    local tryBox = U.Panel(themeView, 0, 386, tryW, 232, "worked_iron")
     local tryCtx = R.DesignTheme.New(A.Overrides())
     Mock(tryCtx, tryBox, 10, 10, tryW - 20, 212)
 
     local sideW = width - tryW - 12
-    local side = U.Panel(themeView, tryW + 12, 276, sideW, 232)
+    local side = U.Panel(themeView, tryW + 12, 386, sideW, 232)
     local stepTitle = U.Text(side, "", "sectionTitle", 14, 12, sideW - 28)
     local stepNote = U.Text(side, "", "body", 14, 44, sideW - 28)
     stepNote:SetMaxLines(4)
@@ -484,7 +497,7 @@ S.Register(PAGE, function(w)
     local restoreNote = U.Text(w, "Returns this profile's finish, colors and fonts to the original.", "supporting",
         274, 0, width - 276)
 
-    local heights = { theme = 508, custom = 402, features = featureHeight, prefs = y }
+    local heights = { theme = 618, custom = 402, features = featureHeight, prefs = y }
     function Show(key)
         tab = key
         tabs:SetValue(key)
