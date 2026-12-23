@@ -29,6 +29,8 @@ end
 -- The client can leave frames built or shown under a hidden page without a screen position although their
 -- anchors are sound, so they draw nothing. Setting the same anchors again asks it to lay them out.
 local function Reanchor(node)
+    -- a Line has start and end points, not anchors: the client refuses the anchor calls on it
+    if node:IsObjectType("Line") then return end
     local count = node:GetNumPoints()
     if count == 0 or node:GetRect() then return end
     local points = {}
