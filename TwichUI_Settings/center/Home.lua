@@ -299,7 +299,7 @@ local function DrawDirectory(w, initialGroup)
                             local frame,height=FeatureDetail(w,width,y,selected)
                             details[selected.key]={frame=frame,height=height}
                         end
-                        local item=details[selected.key]; U.Place(item.frame,w,0,y,width,245); item.frame:Show(); y=y+item.height
+                        local item=details[selected.key]; U.Place(item.frame,w,0,y,width,item.height-14); item.frame:Show(); y=y+item.height
                     end
                 end
             end
