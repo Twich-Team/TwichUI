@@ -1659,7 +1659,8 @@ function M.SettingsCleanPlan(focused)
     return plan
 end
 function M.Start(group)
-    if selection or TL.Runner.Active() or InCombatLockdown() then return false end
+    if InCombatLockdown() then R.Print("Review not started: you are in combat.");return false end
+    if selection or TL.Runner.Active() then R.Print("Review not started: another Test Lab run is still going. /reload if it is stuck.");return false end
     group=group and group~="" and group or "all"
     if (group=="settingsexperience" or IsCleanReview(group)) and TL.Live.Obstruction() then
         R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
@@ -1697,7 +1698,10 @@ function M.Start(group)
             catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false
         end
     end
-    if not TL.Live.Begin("MIGRATION") then catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false end
+    if not TL.Live.Begin("MIGRATION") then
+        R.Print("Review not started: screenshots can't be taken right now. /reload and try again.")
+        catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false
+    end
     selection,count,reviewObstructed=group,0,nil
     if IsCleanReview(group) then cleanOriginal=R.SettingsCenter.Selected(); R.SettingsCenter.reviewPrivacy=true end
     local lab=TL.Window.Frame();local shown=lab and lab:IsShown()
@@ -1743,7 +1747,8 @@ function M.Start(group)
         end
         cases[#cases+1]=diagnostics
     end
-    local ok=TL.Runner.Start(cases,{cats={"migration-review"},onDone=Done,cap=catalog and 600 or nil})
-    if not ok then Done() end
+    local ok,why=TL.Runner.Start(cases,{cats={"migration-review"},onDone=Done,cap=catalog and 600 or nil})
+    if ok then R.Print("Review started: %d screenshots. Leave the screen alone until it says it ended.",catalog and #catalog or #cases)
+    else R.Print("Review not started: the runner refused (%s).",tostring(why));Done() end
     return ok
 end

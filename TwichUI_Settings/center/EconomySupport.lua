@@ -167,7 +167,7 @@ S.Register("auction",function(w)
     local column=columns==2 and math.floor((width-gap)/2) or width
     local H,used,cards=U.Quality,{},{}
     local function Card(title,icon,master,description)
-        local card=H.Card(w,w,title,column,used,{icon=[[Interface\Icons\]]..icon,master=master})
+        local card=H.Card(w,w,title,column,used,{art=icon,master=master})
         local holder=CreateFrame("Frame",nil,card.frame)
         holder:SetSize(card.inner,1)
         local text=U.Text(holder,description,"supporting",0,0,card.inner)
@@ -190,8 +190,8 @@ S.Register("auction",function(w)
         end
         return card
     end
-    Card("Sell from your bags","INV_Misc_Coin_01","auctionPosting","Select an item at an auctioneer, check its price and post it yourself. A listing below known vendor value requires confirmation.")
-    local mail=Card("Collected mail gold","INV_Letter_15","mailGoldSummary","A private chat total of the money received, shown when you close the mailbox. Fees and deposits aren't deducted.")
+    Card("Sell from your bags","auctionHouse","auctionPosting","Select an item at an auctioneer, check its price and post it yourself. A listing below known vendor value requires confirmation.")
+    local mail=Card("Collected mail gold","reviewChanges","mailGoldSummary","A private chat total of the money received, shown when you close the mailbox. Fees and deposits aren't deducted.")
     local sample=CreateFrame("Frame",nil,mail.frame)
     sample:SetSize(mail.inner,22)
     U.Text(sample,"Example: |cffffd100TwichUI|r  Collected 12|cffffd100g|r 40|cffc7c7cfs|r from your mail.","body",0,2,mail.inner)

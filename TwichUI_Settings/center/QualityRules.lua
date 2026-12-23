@@ -45,10 +45,12 @@ function H.Card(w, parent, title, width, used, options)
         local master = options.master and K.rowsById[options.master]
         master = master and master.kind == "checkbox" and master or nil
         local left = 14
-        if options.icon then
+        if options.art or options.icon then
             local art = panel:CreateTexture(nil, "ARTWORK")
             art:SetSize(22, 22); U.Place(art, panel, 12, 8, 22, 22)
-            art:SetTexture(options.icon); art:SetTexCoord(.08, .92, .08, .92)
+            -- `art` is TwichUI's own icon by id; `icon` a game texture path, cropped of its border
+            if options.art then R.Icons.Apply(art, options.art, 22)
+            else art:SetTexture(options.icon); art:SetTexCoord(.08, .92, .08, .92) end
             left = 42
             if master then
                 local setting = master:GetSetting()

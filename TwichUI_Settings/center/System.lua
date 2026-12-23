@@ -7,8 +7,8 @@ local function Section(name)
     return function(row) return row.section and row.section:GetName()==name end
 end
 -- One card per supported addon: its switch in the heading, what it does and how it stands right now.
-local SKINS={{"attuneSkin","Attune","INV_Misc_Book_09"},{"foreverDungeonJournalSkin","Dungeon Journal","INV_Misc_Map_01"},
-    {"whatsTrainingSkin","WhatsTraining","INV_Scroll_03"}}
+local SKINS={{"attuneSkin","Attune","guide"},{"foreverDungeonJournalSkin","Dungeon Journal","mapsNavigation"},
+    {"whatsTrainingSkin","WhatsTraining","vendors"}}
 S.Register("skins",function(w)
     w.hasWorkspace=true
     local H,width,gap=U.Quality,w.width,14
@@ -18,7 +18,7 @@ S.Register("skins",function(w)
     for i,skin in ipairs(SKINS) do
         local row=K.rowsById[skin[1]]
         if row then
-            local card=H.Card(w,w,skin[2],column,used,{icon=[[Interface\Icons\]]..skin[3],master=skin[1]})
+            local card=H.Card(w,w,skin[2],column,used,{art=skin[3],master=skin[1]})
             local holder=CreateFrame("Frame",nil,card.frame);holder:SetSize(card.inner,1)
             local status=U.Text(holder,"","body",0,0,card.inner)
             -- the switch's tooltip already says what the skin does and, last, how it stands now

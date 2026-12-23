@@ -1,0 +1,97 @@
+{
+  "pack": "TwichUI Quality of Life Icons",
+  "version": "1.0",
+  "style": "Quiet Forged",
+  "assets": [
+    {
+      "id": "summons",
+      "label": "Summons",
+      "file": "runtime/qol-summons.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "resurrection",
+      "label": "Resurrection",
+      "file": "runtime/qol-resurrection.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "battlegrounds",
+      "label": "Battlegrounds",
+      "file": "runtime/qol-battlegrounds.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "duels",
+      "label": "Duels",
+      "file": "runtime/qol-duels.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "invitations",
+      "label": "Invitations",
+      "file": "runtime/qol-invitations.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "unwanted-invitations",
+      "label": "Unwanted invitations",
+      "file": "runtime/qol-unwanted-invitations.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "menus-group-finder",
+      "label": "Menus and Group Finder",
+      "file": "runtime/qol-menus-group-finder.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "error-messages",
+      "label": "Error messages",
+      "file": "runtime/qol-error-messages.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "sparkles",
+      "label": "Sparkles",
+      "file": "runtime/qol-sparkles.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    }
+  ]
+}

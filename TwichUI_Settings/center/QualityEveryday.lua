@@ -7,18 +7,17 @@ local H = U.Quality
 ---------------------------------------------------------------------------
 -- Quality of life: one compact card per convenience, its rules under its switch.
 ---------------------------------------------------------------------------
-local ICONS = [[Interface\Icons\]]
 local QOL = {
-    { "Summons", icon = "Spell_Shadow_Twilight", master = "qolSummons", { { "qolSummons", "Accept summons" }, { "qolSummonsFrom", "From" }, { "qolSummonsWait", "Wait" } } },
-    { "Resurrection", icon = "Spell_Holy_Resurrection", master = "qolResurrect", { { "qolResurrect", "Accept resurrection" }, { "qolResurrectCombat", "Also from fighters" } } },
-    { "Battlegrounds", icon = "INV_BannerPVP_02", master = "qolReleasePvP", { { "qolReleasePvP", "Release spirit" }, { "qolReleaseWait", "Wait" } } },
-    { "Duels", icon = "Ability_DualWield", master = "qolDuels", { { "qolDuels", "Decline duels" }, { "qolDuelsFrom", "Still allow" }, { "qolDuelsToDeath", "Also to the death" } } },
-    { "Invitations", icon = "INV_Letter_15", master = "qolInvites", { { "qolInvites", "Accept invitations" }, { "qolInvitesFrom", "From" } } },
-    { "Unwanted invitations", icon = "INV_Misc_Note_01", master = "qolDeclineInvites", { { "qolDeclineInvites", "Decline invitations" }, { "qolDeclineInvitesFrom", "Still allow" } } },
-    { "Menus and Group Finder", icon = "INV_Misc_Key_03", { { "qolQuickKeybind", "Quick Keybind button" }, { "qolGroupFinderZones", "Leader zones on listings" } } },
-    { "Error messages", icon = "INV_Misc_Bell_01", master = "qolHideErrors", { { "qolHideErrors", "Hide error messages" }, { "qolHideErrorsKeep", "Keep important ones" },
+    { "Summons", icon = "qolSummons", master = "qolSummons", { { "qolSummons", "Accept summons" }, { "qolSummonsFrom", "From" }, { "qolSummonsWait", "Wait" } } },
+    { "Resurrection", icon = "qolResurrection", master = "qolResurrect", { { "qolResurrect", "Accept resurrection" }, { "qolResurrectCombat", "Also from fighters" } } },
+    { "Battlegrounds", icon = "qolBattlegrounds", master = "qolReleasePvP", { { "qolReleasePvP", "Release spirit" }, { "qolReleaseWait", "Wait" } } },
+    { "Duels", icon = "qolDuels", master = "qolDuels", { { "qolDuels", "Decline duels" }, { "qolDuelsFrom", "Still allow" }, { "qolDuelsToDeath", "Also to the death" } } },
+    { "Invitations", icon = "qolInvitations", master = "qolInvites", { { "qolInvites", "Accept invitations" }, { "qolInvitesFrom", "From" } } },
+    { "Unwanted invitations", icon = "qolUnwantedInvitations", master = "qolDeclineInvites", { { "qolDeclineInvites", "Decline invitations" }, { "qolDeclineInvitesFrom", "Still allow" } } },
+    { "Menus and Group Finder", icon = "qolMenus", { { "qolQuickKeybind", "Quick Keybind button" }, { "qolGroupFinderZones", "Leader zones on listings" } } },
+    { "Error messages", icon = "qolErrors", master = "qolHideErrors", { { "qolHideErrors", "Hide error messages" }, { "qolHideErrorsKeep", "Keep important ones" },
         { "qolHideErrorSpeech", "Silence error speech" } } },
-    { "Sparkles", icon = "INV_Misc_Gem_Sapphire_02", { { "qolLootSparkles", "Quest items" }, { "qolHerbSparkles", "Herbs" }, { "qolOreSparkles", "Ore" } } },
+    { "Sparkles", icon = "qolSparkles", { { "qolLootSparkles", "Quest items" }, { "qolHerbSparkles", "Herbs" }, { "qolOreSparkles", "Ore" } } },
 }
 
 S.Register("qol", function(w)
@@ -26,7 +25,7 @@ S.Register("qol", function(w)
     local width = H.ColumnWidth(w, 3)
     local used, cards = {}, {}
     for _, spec in ipairs(QOL) do
-        local card = H.Card(w, w, spec[1], width, used, { icon = ICONS .. spec.icon, master = spec.master })
+        local card = H.Card(w, w, spec[1], width, used, { art = spec.icon, master = spec.master })
         for index, entry in ipairs(spec[2]) do
             local row = K.rowsById[entry[1]]
             card.Add(entry[1], { label = entry[2], stacked = row and row.kind == "dropdown" or false })

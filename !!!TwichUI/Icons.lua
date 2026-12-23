@@ -149,6 +149,13 @@ local list = {
     camping = { file = R.PATH .. [[media\camping\settings]], small = R.PATH .. [[media\camping\settings-small]], size = 64, pad = 3, source = "camping" },   -- a campfire ringed with stones in a bronze octagonal frame (assets/camping-source.png)
     fishing = { file = R.PATH .. [[media\fishing\settings]], small = R.PATH .. [[media\fishing\settings-small]], size = 64, pad = 3, source = "fishing" },   -- the leaping fish in a bronze frame (TwichUI Fishing's texture pack, branding/feature_icon; tools/make_fishing_art.py)
 }
+-- Quality of life card headings (owner's Quiet Forged pack; source and references in assets/qol-icons). One 64 px file
+-- each, with its own padding and transparent background.
+for id, file in pairs({ qolSummons = "summons", qolResurrection = "resurrection", qolBattlegrounds = "battlegrounds",
+    qolDuels = "duels", qolInvitations = "invitations", qolUnwantedInvitations = "unwanted-invitations",
+    qolMenus = "menus-group-finder", qolErrors = "error-messages", qolSparkles = "sparkles" }) do
+    list[id] = { file = ICONS .. "qol-" .. file .. ".tga", size = 64, pad = 0, source = "qualityOfLife" }
+end
 Icons.list = list
 
 function Icons.Get(id)

@@ -601,15 +601,14 @@ local function RestedXPNotice(parent,width,w,state)
         or "Install RestedXP Guides and reload to use the guide look, waypoint and auto-hide features.","body",16,48,width-32)
     U.Text(panel,"Nothing here is running. Your preferences are kept and can be set in advance below.","supporting",16,92,width-32)
     -- what installing it would add, at a glance
-    local features={{"INV_Misc_Book_09","Guide look","The guide window, text and timers in TwichUI's look."},
-        {"INV_Misc_Map_01","Waypoint arrow","The arrow and map waypoint styled to match."},
-        {"INV_Misc_PocketWatch_01","Auto-hide","The guide steps aside in combat and other busy moments."}}
+    local features={{"guide","Guide look","The guide window, text and timers in TwichUI's look."},
+        {"navigation","Waypoint arrow","The arrow and map waypoint styled to match."},
+        {"diagTimeline","Auto-hide","The guide steps aside in combat and other busy moments."}}
     local each=math.floor((width-24)/3)
     for i,feature in ipairs(features) do
         local tile=U.Panel(parent,(i-1)*(each+12),140,each,128,"charcoal_panel")
         local art=tile:CreateTexture(nil,"ARTWORK")
-        art:SetTexture([[Interface\Icons\]]..feature[1]);art:SetTexCoord(.08,.92,.08,.92)
-        U.Place(art,tile,14,14,32,32)
+        R.Icons.Apply(art,feature[1],32);U.Place(art,tile,14,14,32,32)
         U.Text(tile,feature[2],"controlLabel",56,22,each-68)
         U.Text(tile,feature[3],"supporting",14,58,each-28)
     end

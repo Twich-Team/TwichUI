@@ -121,6 +121,10 @@ The adapter fields are listed above each constructor. These rules apply to every
 
 Release metadata is the one manifest in `TwichUI_Settings/Discovery.lua`: an immutable `id` for each change, `kind`, `page`, an optional `row`, `title` and `description`. Acknowledgements are account wide (`TwichUISettingsDiscoveryDB`). Opening a page marks its own entries (and a `row` entry only when that row is the destination); opening a category marks nothing. A new significant change takes a new `id`. No mark is drawn beside tabs or individual settings yet, because no current entry needs one.
 
+### Artwork standard for navigation and feature cards
+
+Settings navigation and feature card headings use TwichUI's own Quiet Forged artwork, registered in `R.Icons` and drawn with `R.Icons.Apply` (`H.Card` takes `art = "<icon id>"`). Game artwork belongs to gameplay previews and to real items and spells, not to settings categories. New card art is a 64×64 uncompressed 32-bit RGBA TGA with a transparent background and consistent padding, shown at 22 units, greyed by the shared treatment when its feature is off (no per-state files). Ship only the runtime TGAs; sources and references stay in `assets/`.
+
 ### TwichUI Canvas
 
 The shared direct-manipulation editor. The gameplay frame is the canvas; a feature adapter supplies its renderer, its nodes and its writes. Dungeon Tracker (`TwichUI_Settings/center/TrackerEditor.lua`) is the first adapter. Native approval is pending.

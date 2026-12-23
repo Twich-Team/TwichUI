@@ -25,7 +25,7 @@ SCRATCH_FIELD = re.compile(r'\s*\["(schema|finishedAt|suite|reportHex)"\]\s*=\s*
 SCRATCH_LIST = re.compile(r'\s*,?\s*\["reports"\]\s*=\s*\{(.*)\}\s*,?\s*', re.DOTALL)
 SCRATCH_ROW = re.compile(r'\s*(?:\[[1-4]\]\s*=\s*)?\{([^{}]*)\}\s*(?:,|$)')
 CAPTURE_POSE = re.compile(r'\bcapture\.pose\.(\d{2,3})=([A-Za-z0-9-]+)(?=\s|$)')
-CAPTURE_EPOCH = re.compile(r'\bcapture\.epoch\.\d{2}=(\d{1,12})\b')
+CAPTURE_EPOCH = re.compile(r'\bcapture\.epoch\.\d{2,3}=(\d{1,12})\b')
 DESIGN_EPOCH = re.compile(r'\bcapture\.epoch\.(\d{2,3})=(\d{1,12})\b')
 WOW_SCREENSHOT = re.compile(r'WoWScrnShot_(\d{6}_\d{6})(?:_\d+)?$', re.IGNORECASE)
 
