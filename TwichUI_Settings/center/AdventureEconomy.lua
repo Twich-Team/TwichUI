@@ -482,7 +482,8 @@ end
 AdventurePage("fishing",{
     previewTitle="Fishing Mode · choose your view",preview=FishingSample,previewHeight=570,
     tabs={
-        Tab("overview","Overview",Group("Start fishing","Fishing","Fishing Mode"),Group("Your session","Fishing session","Fishing keys")),
+        -- the view is chosen on the pictures beside the settings, so its dropdown is not repeated here
+        Tab("overview","Overview",{title="Start fishing",rows={function(row) return Section("Fishing","Fishing Mode")(row) and row:GetName()~="Presentation" end}},Group("Your session","Fishing session","Fishing keys")),
         Tab("assistance","Assistance",Group("Equipment and catches","Fishing assistance","Lures and containers"),Group("Catch estimates","Estimated values")),
         Tab("presentation","Presentation",Group("Camera and transitions","Camera","Presentation effects"),Group("Interface fading","Interface fading","Interface integrations")),
         Tab("hud","HUD",Group("On-screen information","Fishing HUD","HUD sizing and placement")),

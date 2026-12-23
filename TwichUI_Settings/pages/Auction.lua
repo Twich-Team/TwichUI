@@ -5,10 +5,10 @@ local K = R.SettingsKit
 
 K.Page({
     key = "auction", icon = "auctionHouse", name = "Auction House", order = 80, group = "everyday",
-    description = "A Sell from Bags tab for listing items from your bags, one at a time, and a mailbox gold summary.",
+    description = "Sell from your bags with current prices at the auctioneer, and see what your mail brought in.",
     keywords = "ah auction sell post price listing bags mail mailbox gold collected summary",
     overview = {
-        label = "Auction House", tip = "A Sell from Bags tab for listing items one at a time.",
+        label = "Auction House", tip = "Selling from your bags with current prices, and the mail gold summary.",
         status = function() return K.OnOff(R:Enabled("auctionPosting")) end,
     },
     build = function()
