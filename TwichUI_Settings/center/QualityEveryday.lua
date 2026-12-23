@@ -197,7 +197,8 @@ local function CozyProgress(parent, width, w)
     local note = U.Text(parent, "", "supporting", 0, 102, width)
     U.OnRefresh(parent, function()
         local r, g, b = w.ctx:Color("accentText")
-        track:SetColorTexture(r, g, b, .18); fill:SetColorTexture(r, g, b, .9)
+        local sr, sg, sb = w.ctx:Color("separator")
+        track:SetColorTexture(sr, sg, sb, .55); fill:SetColorTexture(r, g, b, .9)
         local progress = R.CozyBag and R.CozyBag.Progress and R.CozyBag.Progress()
         local offer = R.CozyBagOffer
         local owned = offer and offer.Acquired() == true or progress and progress.complete
@@ -217,12 +218,16 @@ local function CozyProgress(parent, width, w)
             if not row then
                 row = CreateFrame("Frame", nil, parent)
                 row.mark = row:CreateTexture(nil, "ARTWORK"); U.Place(row.mark, row, 4, 2, 18, 18)
+                -- a quiet dot for the steps still to come, so each line shows where it stands
+                row.dot = row:CreateTexture(nil, "ARTWORK"); U.Place(row.dot, row, 10, 8, 6, 6)
                 row.title = U.Text(row, "", "body", 32, 3, width - 40)
                 rows[i] = row
             end
             U.Place(row, parent, 0, 126 + (i - 1) * 26, width, 24)
             local state = (owned or entry.state == "done") and "done" or entry.state == "current" and "current" or nil
             row.mark:SetShown(state ~= nil)
+            row.dot:SetShown(state == nil)
+            local dr, dg, db = w.ctx:Color("supportText"); row.dot:SetColorTexture(dr, dg, db, .55)
             if state then row.mark:SetTexture(MEDIA .. "status-" .. state .. "-small.tga") end
             row.title:SetText(entry.step.title .. (not owned and entry.state == "optional" and "  (optional)" or ""))
             row.title:SetTextColor(w.ctx:Color(state == "current" and "accentText" or state == "done" and "supportText" or "bodyText"))
