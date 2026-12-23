@@ -633,6 +633,7 @@ function S.RestockAppearance(parent, width, height, owner)
     pane:SetSize(width, height + 88)
     S.VisualEditor(pane, {
         page = "restock", name = "Restock question", whole = "Whole window", height = height,
+        margins = { 60, 90 },   -- the question is tall: give it the canvas
         include = function(row) return row.section and row.section:GetName() == "Question window appearance" and row.kind ~= "status" end,
         classify = function(row)
             local id = row.id:lower()

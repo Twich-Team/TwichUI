@@ -201,3 +201,5 @@ Refinement after the interrupted capture of `fed11dd8599e` (unverified in the cl
 - Capture: a problem on one screen is reported there and the run carries on.
 
 Open findings from the 19 screenshots of that interrupted capture, not yet addressed: the Tooltip Designer page scrolls slightly at the default window size (check again after this round's change), and the Restock question preview sits small in a mostly empty canvas (screenshots 01, 02).
+
+Addressed after that build (not part of the four capture batches, unverified in the client): the Tooltip Designer page loses an empty 42-unit band under its toolbar, the Restock question preview fits closer, and the Sleeping Bag Notice tab shows the unlock card itself. The Healer and Echoes preview buttons do carry hover names, so the older "unlabeled icons" finding is closed.

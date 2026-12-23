@@ -220,6 +220,23 @@ end
 local GUIDE_IDS = { "cozyBag:guide-window", "cozyBag:lock-the-guide", "cozyBag:reset-position" }
 local NOTICE_IDS = { "cozyBagNotice", "cozyBag:unlock-card" }
 
+-- The unlock card as it appears, drawn by the card's own code.
+local function CozyNoticeSample(parent, width)
+    local Z = R.CozyBagNotice
+    local face, draw
+    if Z and Z.Sample then face, draw = Z.Sample(parent) end
+    if not face then return 0 end
+    face:SetPoint("TOP", parent, "TOP", 0, -16)
+    local function Paint()
+        draw()
+        face:SetScale(math.min(1, (width - 24) / math.max(1, face:GetWidth())))
+    end
+    U.OnRefresh(parent, Paint); Paint()
+    local height = math.ceil(face:GetHeight()) + 32
+    parent:SetHeight(height)
+    return height
+end
+
 S.Register("cozyBag", function(w)
     local other = { ["cozyBag:this-character"] = true }
     for _, id in ipairs(GUIDE_IDS) do other[id] = true end
@@ -260,7 +277,7 @@ S.Register("cozyBag", function(w)
                 return CozyProgress(parent, width, w)
             end, buildFirst = true, groups = { { title = "Guide window", rows = GUIDE_IDS } } },
             { key = "button", label = "Screen button", ids = buttonRows, build = ButtonTab },
-            { key = "notice", label = "Notice", groups = { { title = "When the bag becomes available",
+            { key = "notice", label = "Notice", build = CozyNoticeSample, buildFirst = true, groups = { { title = "When the bag becomes available",
                 description = "A quiet card, once per character. Nothing opens or plays by itself.", rows = NOTICE_IDS } } },
         },
     })

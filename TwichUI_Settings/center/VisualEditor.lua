@@ -249,6 +249,7 @@ function S.VisualEditor(w, spec)
     local x0 = left > 0 and left + gap or 0
     local middle = width - right - gap - x0
     stage = V.Stage(w, w, x0, TOP, middle, height, {
+        margins = spec.margins,
         measure = function()
             local fw, fh, list = view.update(ObjectOf(selected))
             parts, partByKey = list or {}, {}

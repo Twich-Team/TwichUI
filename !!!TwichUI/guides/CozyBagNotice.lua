@@ -64,17 +64,14 @@ function Z.OnCombat() Hide() end   -- a real card makes way for a fight
 
 function Z.IsShowing() return card ~= nil and card:IsShown() end
 
-local function Build()
+-- The card's art and lines on any parent: the live card and the settings sample are the same frame.
+local function Face(parent)
     local S, A = R.ChronicleStyle, R.Arrival
-    if not (S and A and A.Rule and A.SetFont) then return false end
+    if not (S and A and A.Rule and A.SetFont) then return nil end
     local K = S.color
-    card = CreateFrame("Frame", nil, UIParent)
+    local card = CreateFrame("Frame", nil, parent)
     card:SetSize(WIDTH, CardHeight())
-    Place(card)
-    card:SetClampedToScreen(true)
-    card:SetFrameStrata("LOW")
     card:EnableMouse(false)
-    card:Hide()
     card.K = K
 
     card.icon = card:CreateTexture(nil, "ARTWORK")
@@ -90,6 +87,16 @@ local function Build()
     card.body:SetPoint("TOP", card.rule, "BOTTOM", 0, -10)
     card.foot = Text(card, A.FONT_LINE, 13, "GameFontHighlightSmall", K.stone)
     card.foot:SetPoint("TOP", card.body, "BOTTOM", 0, -6)
+    return card
+end
+
+local function Build()
+    card = Face(UIParent)
+    if not card then return false end
+    Place(card)
+    card:SetClampedToScreen(true)
+    card:SetFrameStrata("LOW")
+    card:Hide()
 
     -- The training card's motion: lowered at once, rising into place as it fades in, then fading away.
     local anim = card:CreateAnimationGroup()
@@ -126,7 +133,7 @@ local function Pointer(preview)
 end
 
 -- Puts the text and the look on the card, for the look as it is now (the entrance is not touched).
-local function Fill(preview)
+local function Fill(card, preview)
     local A = R.Arrival
     local K = card.K
     card:SetWidth(CardWidth())
@@ -143,7 +150,7 @@ local function Fill(preview)
 end
 
 function Z.Restyle()
-    if card and card:IsShown() then Fill(card.preview) end
+    if card and card:IsShown() then Fill(card, card.preview) end
 end
 
 local function Show(preview)
@@ -151,7 +158,7 @@ local function Show(preview)
     Stop()
     Place(card)
     card.preview = preview
-    Fill(preview)
+    Fill(card, preview)
     local rise = R:Enabled("arrivalReducedMotion") and 0 or RISE
     card.drop:SetOffset(0, -rise)
     card.rise:SetOffset(0, rise)
@@ -162,6 +169,13 @@ local function Show(preview)
     card.anim:Play()
     if not preview then R:On("PLAYER_REGEN_DISABLED", Z.OnCombat) end
     return true
+end
+
+-- A still copy of the card for the settings page: never queued, never recorded, no motion.
+function Z.Sample(parent)
+    local face = Face(parent)
+    if not face then return nil end
+    return face, function() Fill(face, true) end
 end
 
 -- Where the card is, for the coordinator: left, bottom, right, top in screen units.

@@ -28,7 +28,7 @@ function Content.Register(provider)
     table.sort(Content.providers, function(a, b) return a.order < b.order end)
 end
 
-local TOP, BODY, LEFT, RIGHT, GAP = 84, 500, 200, 300, 10
+local TOP, BODY, LEFT, RIGHT, GAP = 42, 500, 200, 300, 10
 local BOX, ICON, PAD = 360, 44, 10
 local INNER = BOX - ICON - PAD * 2
 local NEWER = "These settings were saved by a newer TwichUI, so they are left alone."
