@@ -199,3 +199,5 @@ Refinement after the interrupted capture of `fed11dd8599e` (unverified in the cl
 - Explore: one row of filters; New & updated is one grid.
 - New and Updated marks: cached cards refresh after dismissal, and workspaces carry their own page's mark.
 - Capture: a problem on one screen is reported there and the run carries on.
+
+Open findings from the 19 screenshots of that interrupted capture, not yet addressed: the Tooltip Designer page scrolls slightly at the default window size (check again after this round's change), and the Restock question preview sits small in a mostly empty canvas (screenshots 01, 02).
