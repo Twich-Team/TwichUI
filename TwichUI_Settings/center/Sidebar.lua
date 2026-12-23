@@ -140,6 +140,10 @@ S.Workspaces = {
         { route = "adventureTracker", state = "floating", label = "On-screen Tracker", icon = "reminderPlacement" },
         { route = "adventureTracker", state = "broker", label = "Data Bar Tracker", icon = "classResources" },
     },
+    gear = {
+        { route = "gear", label = "Upgrade Hints", icon = "gearComparison" },
+        { route = "statWeights", label = "Stat Weights", icon = "reviewChanges" },
+    },
     markers = {
         { route = "markersTarget", label = "Target Markers", icon = "targetArt" },
         { route = "markersWorld", label = "World Markers", icon = "mapPins" },

@@ -332,7 +332,7 @@ local function Build()
     navScroll.ScrollBar:SetPoint("BOTTOMLEFT",navScroll,"BOTTOMRIGHT",2,0)
     for _,group in ipairs(S.categories) do
         local key=group.key
-        local route=key=="home" and "overview" or (key=="profiles" or key=="sharing") and key or key=="alerts" and "reminders" or "category:"..key
+        local route=key=="home" and "overview" or (key=="profiles" or key=="sharing") and key or "category:"..key
         local guide=C.Fill(ctx,navBody,"accentText",.28,"ARTWORK")
         guide:ClearAllPoints();guide:Hide();navGuides[key]=guide
         nav[key]=S.NavRow(ctx,navBody,"category",group.label,group.utility and R.DesignTheme.Utility(group.utility,"brass",64) or IconPath(group.icon,64),function() navOpen[key]=nil; S.Open(route) end)
@@ -445,7 +445,7 @@ function S.Open(key,rowId)
         key=name=="World markers" and "markersWorld" or name=="Marker bar" and "markersBar" or "markersTarget"
         rowId=nil
     end
-    if key=="foresight" or key=="category:alerts" then key="reminders" end
+    if key=="foresight" then key="reminders" end
     if rowId and S.pages.tooltips and K.pages.tooltips then
         local row=K.rowsById[rowId]
         if MOVED[rowId] or row and row:GetName()=="Tooltip Designer" then key="tooltips" end

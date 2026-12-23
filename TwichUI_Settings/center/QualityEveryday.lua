@@ -8,16 +8,16 @@ local H = U.Quality
 -- Quality of life: one compact card per convenience, its rules under its switch.
 ---------------------------------------------------------------------------
 local QOL = {
-    { "Summons", icon = "qolSummons", master = "qolSummons", { { "qolSummons", "Accept summons" }, { "qolSummonsFrom", "From" }, { "qolSummonsWait", "Wait" } } },
-    { "Resurrection", icon = "qolResurrection", master = "qolResurrect", { { "qolResurrect", "Accept resurrection" }, { "qolResurrectCombat", "Also from fighters" } } },
-    { "Battlegrounds", icon = "qolBattlegrounds", master = "qolReleasePvP", { { "qolReleasePvP", "Release spirit" }, { "qolReleaseWait", "Wait" } } },
-    { "Duels", icon = "qolDuels", master = "qolDuels", { { "qolDuels", "Decline duels" }, { "qolDuelsFrom", "Still allow" }, { "qolDuelsToDeath", "Also to the death" } } },
-    { "Invitations", icon = "qolInvitations", master = "qolInvites", { { "qolInvites", "Accept invitations" }, { "qolInvitesFrom", "From" } } },
-    { "Unwanted invitations", icon = "qolUnwantedInvitations", master = "qolDeclineInvites", { { "qolDeclineInvites", "Decline invitations" }, { "qolDeclineInvitesFrom", "Still allow" } } },
-    { "Menus and Group Finder", icon = "qolMenus", { { "qolQuickKeybind", "Quick Keybind button" }, { "qolGroupFinderZones", "Leader zones on listings" } } },
-    { "Error messages", icon = "qolErrors", master = "qolHideErrors", { { "qolHideErrors", "Hide error messages" }, { "qolHideErrorsKeep", "Keep important ones" },
+    { "Auto-accept summons", icon = "qolSummons", master = "qolSummons", { { "qolSummons", "Accept summons" }, { "qolSummonsFrom", "From" }, { "qolSummonsWait", "Wait" } } },
+    { "Auto-accept resurrection", icon = "qolResurrection", master = "qolResurrect", { { "qolResurrect", "Accept resurrection" }, { "qolResurrectCombat", "Also from players in combat" } } },
+    { "Auto-release in battlegrounds", icon = "qolBattlegrounds", master = "qolReleasePvP", { { "qolReleasePvP", "Release spirit" }, { "qolReleaseWait", "Wait" } } },
+    { "Auto-decline duels", icon = "qolDuels", master = "qolDuels", { { "qolDuels", "Decline duels" }, { "qolDuelsFrom", "Still allow" }, { "qolDuelsToDeath", "Also to the death" } } },
+    { "Auto-accept invitations", icon = "qolInvitations", master = "qolInvites", { { "qolInvites", "Accept invitations" }, { "qolInvitesFrom", "From" } } },
+    { "Auto-decline invitations", icon = "qolUnwantedInvitations", master = "qolDeclineInvites", { { "qolDeclineInvites", "Decline invitations" }, { "qolDeclineInvitesFrom", "Still allow" } } },
+    { "Add menu and finder extras", icon = "qolMenus", { { "qolQuickKeybind", "Add a Quick Keybind button" }, { "qolGroupFinderZones", "Show leader zones on listings" } } },
+    { "Hide error messages", icon = "qolErrors", master = "qolHideErrors", { { "qolHideErrors", "Hide error messages" }, { "qolHideErrorsKeep", "Keep important ones" },
         { "qolHideErrorSpeech", "Silence error speech" } } },
-    { "Sparkles", icon = "qolSparkles", { { "qolLootSparkles", "Quest items" }, { "qolHerbSparkles", "Herbs" }, { "qolOreSparkles", "Ore" } } },
+    { "Sparkle nearby pickups", icon = "qolSparkles", { { "qolLootSparkles", "Quest items" }, { "qolHerbSparkles", "Herbs" }, { "qolOreSparkles", "Ore" } } },
 }
 
 S.Register("qol", function(w)
@@ -81,19 +81,18 @@ S.Register("gear", function(w)
         choices[i] = U.Button(sample, example.button, 14 + (i - 1) * (each + 6), 160, each,
             function() chosen = i; PaintExample() end, nil, 28)
     end
-    U.Button(sample, "Edit stat weights", 14, 196, 170, function() U.Go("statWeights") end)
     U.OnRefresh(sample, PaintExample); PaintExample()
     local hints = H.Card(w, w, "Tooltip hints", width, used)
     hints.column = 2
     for _, id in ipairs({ "gearPossible", "gearFuture", "gearStrictness" }) do hints.Add(id) end
     -- shown under Interface > Tooltips; marked used so "More" doesn't repeat them
     used.gearHints, used.gearReveal = true, true
-    U.Button(sample, "Tooltip settings", 190, 196, 150, function() U.Go("tooltips") end)
+    U.Button(sample, "Tooltip settings", 14, 196, 150, function() U.Go("tooltips") end)
     local bags = H.Card(w, w, "Bags and loot rolls", width, used)
     bags.column = 1
     for _, id in ipairs({ "gearBagIcons", "gearBagStyle", "gearRollIcons" }) do bags.Add(id) end
     local rest = H.Card(w, w, "More", width, used)
-    -- "Edit stat weights" on the sample is the one way there
+    -- Stat weights is this feature's other workspace, in the selector above
     for _, row in ipairs(K.pages.gear.rows) do
         if row.kind == "button" and row:GetName() == "Stat weights" then used[row.id] = true; w.focus[row.id] = sample end
     end
