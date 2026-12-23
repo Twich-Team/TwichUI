@@ -235,6 +235,11 @@ compatibility" on Sharing, and the guild task in Magic Inventory.
 | --- | --- | --- |
 | Send a setup, features, a saved setup or a reminder; choose addons; scan | Sharing, guided send | Built, awaiting owner acceptance |
 | Receive, download, choose, apply, undo, restore | Sharing, guided receive | Built, awaiting owner acceptance |
-| Saved setups, activity, trusted players, compatibility and recommended addons, preferences | Sharing tabs | Built, not reviewed |
-| Create, restore, undo, delete, export, import backups | Profiles, Local backups | Built, not reviewed |
+| Saved setups, activity, trusted players, compatibility and recommended addons, preferences | Sharing tabs | Built, reviewed in `de20f0ca`, awaiting owner acceptance |
+| Create, restore, undo, delete, export, import backups | Profiles, Local backups | Built, reviewed in `de20f0ca`, awaiting owner acceptance |
 | Self test, saved data explorer, stored data | Troubleshooting | Launchers; the inspectors are still their own windows |
+
+## Full acceptance evidence (`de20f0ca`, revision `224c1bf19afa`)
+
+`/tuilab migration capture acceptance` now runs the whole set in one run. 117 of 119 screens were captured with no new Lua errors and all were reviewed; per-page results are in the [visual acceptance register](visual-acceptance-register.md). Gameplay behavior, secure actions, Mage tools, Refreshment Shares and two-client sharing remain unverified.
+
