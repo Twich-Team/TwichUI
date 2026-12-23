@@ -172,10 +172,10 @@ end
 local function PlacesPreview(parent, width, height, w)
     local MXP = R.MapExplorePrefs
     if not MXP then return end
-    local art = U.ZoneArt(parent, width, height, 1415)   -- the Eastern Kingdoms sheet
+    local art = U.ZoneArt(parent, width, height - 26, 1415)   -- the Eastern Kingdoms sheet; the caption sits under it
     local layer = CreateFrame("Frame", nil, parent)
     layer:SetAllPoints(); layer:SetFrameLevel(art:GetFrameLevel() + 10)
-    local note = U.Text(layer, "", "caption", 12, height - 24, width - 24)
+    local note = U.Text(parent, "", "supporting", 4, height - 18, width - 8)
     note:SetJustifyH("CENTER")
     local places = {
         { "mapExploreDungeons", "dungeons", "dungeon", "Dungeon", .20, .30 },
@@ -190,7 +190,8 @@ local function PlacesPreview(parent, width, height, w)
         hit:SetPoint("CENTER", parent, "TOPLEFT", u * width, -v * height); hit:SetSize(44, 44)
         hit.icon = hit:CreateTexture(nil, "ARTWORK")
         hit.icon:SetPoint("CENTER"); hit.icon:SetTexture(R.PATH .. [[media\textures\place-]] .. kind)
-        hit.label = U.Text(hit, name, "caption", -18, 42, 80); hit.label:SetJustifyH("CENTER")
+        hit.label = U.Text(hit, name, "controlLabel", -28, 42, 100); hit.label:SetJustifyH("CENTER")
+        hit.label:SetShadowColor(0, 0, 0, 1); hit.label:SetShadowOffset(1, -1)
         hit:SetScript("OnClick", function()
             local row = K.rowsById[id]
             local setting = row and row:GetSetting()
@@ -213,6 +214,9 @@ end
 local function ZoomPreview(parent, width, height, w)
     local MXP = R.MapExplorePrefs
     if not MXP then return end
+    -- the captions sit under the map, so the map stage carries only what the game would show
+    local stage = parent
+    height = height - 24
     local art = U.ZoneArt(parent, width, height)
     local half = math.floor(width * .45)
     -- the unexplored sheet at the same size and place as the explored one, clipped to the right
@@ -238,15 +242,15 @@ local function ZoomPreview(parent, width, height, w)
         name:SetText(place[1])
         names[#names + 1] = { text = name, x = x }
     end
-    local side = U.Text(parent, "", "caption", width - math.floor(width * .45), 12, math.floor(width * .45) - 8)
-    side:SetJustifyH("CENTER")
+    local side = U.Text(stage, "", "caption", math.floor(width / 2), height + 8, math.floor(width / 2) - 4)
+    side:SetJustifyH("RIGHT")
     local bar = CreateFrame("Frame", nil, parent)
-    bar:SetPoint("BOTTOMRIGHT", -10, 10); bar:SetSize(214, 26)
+    bar:SetPoint("TOPRIGHT", -10, -(height - 36)); bar:SetSize(214, 26)
     for i, text in ipairs({ "+", "-", "World", "Back" }) do
         local b = U.Button(bar, text, ({ 0, 30, 60, 124 })[i], 0, ({ 28, 28, 62, 56 })[i], function() end, "secondary", 26)
         b:EnableMouse(false)
     end
-    local zoom = U.Text(parent, "", "caption", 12, height - 26, 120)
+    local zoom = U.Text(stage, "", "caption", 4, height + 8, 160)
     local cycle = CreateFrame("Button", nil, parent)
     cycle:SetAllPoints(veil)
     cycle:SetScript("OnClick", function()

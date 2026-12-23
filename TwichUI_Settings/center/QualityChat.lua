@@ -72,6 +72,10 @@ S.Register("chatClean", function(w)
         if rows[index] then return rows[index] end
         local row = CreateFrame("Frame", nil, panel)
         row:SetSize(width - 28, 44)
+        -- the row under the pointer is lit, so a tick is easy to follow back to its channel
+        local lit = S.Surface(row, "button", "BACKGROUND", 0, { 0, 1 }); lit:SetAlpha(.5); lit:SetShown(false)
+        row:EnableMouse(true)
+        row:SetScript("OnUpdate", function(self) lit:SetShown(self:IsMouseOver()) end)
         U.Place(C.Divider(w.ctx, row), row, 0, 0, width - 28, 1)
         row.name = U.Text(row, "", "body", 0, 6, nameWidth - 10)
         row.status = U.Text(row, "", "caption", 0, 25, nameWidth - 10)
@@ -379,6 +383,7 @@ S.Register("chatCleanLive", function(w)
     end, selected, function(value) selected = value end), tester, 14, 46)
     local input = U.Place(C.Input(w.ctx, tester, left - 28, ""), tester, 14, 88)
     input:SetMaxLetters(255)
+    U.Hint(input, "e.g. WTS boost, whisper me")
     local result = U.Text(tester, "Checked here only; nothing is sent.", "body", 14, 172, left - 28)
     local function Test()
         if not selected then result:SetText("No channel to try it in yet."); return end

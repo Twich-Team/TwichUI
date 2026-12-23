@@ -38,6 +38,7 @@ function S.BackupsView(ctx, parent, width, leave)
     U.Place(list, view, 0, 70, width, 590)
     local name = C.Input(ctx, list, 320, "", function() end)
     U.Place(name, list, 0, 2)
+    U.Hint(name, "Name your new backup")
     U.Button(list, "Create backup…", 332, 0, 160, function()
         if S.reviewPrivacy then return end
         mode, notice, pickAt = "choose", nil, 0
@@ -88,8 +89,8 @@ function S.BackupsView(ctx, parent, width, leave)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        row.title = Line(row, "", "body", 14, 8, width - 420)
-        row.detail = Line(row, "", "muted", 14, 30, width - 420)
+        row.title = Line(row, "", "body", 14, 8, width - 444)
+        row.detail = Line(row, "", "muted", 14, 30, width - 444)
         U.Button(row, "Delete", width - 108, 10, 96, function()
             local point = row.point
             if S.reviewPrivacy or not point then return end
@@ -97,8 +98,8 @@ function S.BackupsView(ctx, parent, width, leave)
                 function() RS:Delete(point.id); Paint() end, { title = "Delete backup", accept = "Delete" })
         end, "secondary", 32)
         local back
-        back = U.Button(row, "Restore…", width - 224, 10, 108, function() if row.point then Restore(row.point, back) end end, "secondary", 32)
-        U.Button(row, "Export", width - 340, 10, 108, function()
+        back = U.Button(row, "Restore…", width - 248, 10, 108, function() if row.point then Restore(row.point, back) end end, "secondary", 32)
+        U.Button(row, "Export", width - 364, 10, 108, function()
             local point = row.point
             if S.reviewPrivacy or not point then return end
             mode, exported, notice = "export", nil, "Preparing…"

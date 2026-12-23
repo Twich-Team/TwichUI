@@ -44,6 +44,7 @@ function S.CardFrame(parent, x, y, width, height, click)
         S.Shade(shade, "bottom", .96)
         shade:SetHeight(math.max(1, card:GetHeight() * .62))
         local n = hover and 1 or .9
+        if card.dim then n = n * card.dim end
         art:SetVertexColor(n, n, n)
     end
     local function Cover() S.CoverArt(art, math.max(1, card:GetWidth() - 2), math.max(1, card:GetHeight() - 2)) end
@@ -78,12 +79,18 @@ local function Status(text)
     return plain, state
 end
 
+-- Cards use the same words as the sidebar where the page's own title differs.
+local CARD_NAMES = { camping = "Camping", npcs = "Vendors & Trainers", pins = "Pins & Pings", chatClean = "Chat Cleaning",
+    worldMap = "World Map", mapToolbar = "Map Toolbar" }
+
 -- A directory card for one page. status() returns the page's own status string.
 function S.FeatureCard(parent, x, y, width, height, page, status, click)
     local card = S.CardFrame(parent, x, y, width, height, click)
     local ctx = card.ctx
+    card.dim = page.key == "classBars" and .8 or nil
     card:SetArtPath(S.CardArt(page.key))
-    local title = U.Text(card, page.def.cardName or page.name, "heading", 16, 0, width - 32)
+    card:SetSelected(false)
+    local title = U.Text(card, CARD_NAMES[page.key] or page.def.cardName or page.name, "heading", 16, 0, width - 32)
     title:ClearAllPoints(); title:SetPoint("BOTTOMLEFT", 16, 32); title:SetPoint("BOTTOMRIGHT", -16, 32)
     title:SetJustifyH("LEFT"); title:SetMaxLines(2)
     title:SetShadowColor(0, 0, 0, 1); title:SetShadowOffset(1, -1)

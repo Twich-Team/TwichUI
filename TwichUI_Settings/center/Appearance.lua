@@ -193,7 +193,7 @@ S.Register(PAGE, function(w)
         for i, name in ipairs(names) do
             local row = i == 2 and Part(frame, "themeSelection", 14, 52 + (i - 1) * 34, navW, 30)
                 or Part(frame, "themeBodyFont", 14, 52 + (i - 1) * 34, navW, 30)
-            if i == 2 then C.Fill(ctx, row, "selectionBackground", 1) end
+            if i == 2 then S.Surface(row, "selected", "BACKGROUND", 0, { 0, 1 }) end   -- the sidebar's own selection
             Text(row, "controlLabel", name, nil, 10, 8, navW - 14)
         end
         local cx = navW + 24
@@ -264,11 +264,9 @@ S.Register(PAGE, function(w)
         local line = C.Text(ctx, art, "sectionTitle", "Aa", "accentText")
         U.Place(line, art, 16, 17, 40)
         -- a small window in the finish as it is applied: heading, selected row and text over its own background
-        local chosen = art:CreateTexture(nil, "ARTWORK", nil, 1)
+        local chosen = CreateFrame("Frame", nil, art)
         chosen:SetPoint("TOPLEFT", 60, -16); chosen:SetSize(cardW - 92, 22)
-        ctx:Bind(art, function()
-            if not S.Fill(ctx, chosen, "selectionBackground", 1) then chosen:SetColorTexture(ctx:Color("selectionBackground")) end
-        end)
+        S.Surface(chosen, "selected", "BACKGROUND", 0, { 0, 1 })
         U.Place(C.Text(ctx, art, "controlLabel", "Selected", "bodyText"), art, 68, 20, cardW - 104)
         U.Place(C.Text(ctx, art, "supporting", "Window background", "supportText"), art, 16, 52, cardW - 48)
         local name = U.Text(card, preset.name, "controlLabel", 10, 96, cardW - 20)

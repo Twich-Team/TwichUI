@@ -19,6 +19,9 @@ function U.MarkerPicker(parent, width, w, sections)
     end
     for _, section in ipairs(sections) do
         local items = section.items
+        -- a short set shares one row instead of leaving a hole in a grid
+        local columns = (#items <= 3 and width >= 560) and #items or columns
+        local each = math.floor((width - (columns - 1) * GAP) / columns)
         U.Section(parent, section.label, 0, y + 4, width - 200)
         for i, bulk in ipairs({ { section.states and "All on" or "Show all", true }, { section.states and "All off" or "Hide all", false } }) do
             local button = U.Button(parent, bulk[1], width - 188 + (i - 1) * 96, y, 92, function()
@@ -53,8 +56,9 @@ function U.MarkerPicker(parent, width, w, sections)
                 local on, can = On(), row ~= nil and row:Enabled()
                 tile:SetEnabled(can)
                 tile:SetSelected(on)
-                art:SetDesaturated(not on or not can)
-                art:SetAlpha(on and can and 1 or .45)
+                -- chosen keeps its colour even while the whole feature is off; only an unchosen one greys
+                art:SetDesaturated(not on)
+                art:SetAlpha(on and (can and 1 or .75) or .62)
                 name:SetAlpha(can and 1 or .5)
                 state:SetText(on and (section.states or {})[1] or on and "Shown" or (section.states or {})[2] or "Hidden")
             end)

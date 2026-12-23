@@ -89,6 +89,15 @@ function U.Icon(parent, key, x, y, size)
     R.Icons.Apply(art, key, size); U.Place(art, parent, x, y, size, size)
     return art
 end
+-- Grey words inside an empty field saying what goes there; they step aside while typing.
+function U.Hint(input, text)
+    local hint = C.Text(Context(input), input, "body", text, "supportText")
+    hint:SetPoint("LEFT", 10, 0); hint:SetPoint("RIGHT", -10, 0); hint:SetWordWrap(false)
+    local function Paint() hint:SetShown(input:GetText() == "" and not input:HasFocus()) end
+    for _, event in ipairs({ "OnTextChanged", "OnEditFocusGained", "OnEditFocusLost", "OnShow" }) do input:HookScript(event, Paint) end
+    Paint()
+    return hint
+end
 function U.Section(parent, label, x, y, width)
     local fs = C.Text(Context(parent), parent, "sectionTitle", label, "accentText")
     U.Place(fs, parent, x, y, width)

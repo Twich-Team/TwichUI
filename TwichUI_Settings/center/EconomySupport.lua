@@ -157,7 +157,7 @@ S.Register("goldLedger",function(w)
     local mail=Card("Collected mail gold","reviewChanges","mailGoldSummary")
     Line(mail,function() return "A private chat total of the money received, shown when you close the mailbox. Fees and deposits aren't deducted." end)
     Line(mail,function() return "Example: |cffffd100TwichUI|r  Collected 12|cffffd100g|r 40|cffc7c7cfs|r from your mail." end,"body")
-    local ledger=Card("What the ledger records","auctionHouse")
+    local ledger=Card("What gets recorded","auctionHouse")
     for _,row in ipairs(K.pages.goldLedger.rows) do
         if row.kind=="status" then
             w.focus[row.id]=(row:GetName()=="Mail total" and mail or ledger).frame
@@ -272,10 +272,10 @@ local function Purchases(parent,width,w,ids)
     local edit=U.Button(panel,"Edit supply list",14,0,panelW-28,function() w:SelectCombatTab("items") end,"primary",34)
     -- the quickest way to list anything: drop it here from your bags
     local drop=CreateFrame("Button",nil,parent)
-    local zone=U.Panel(drop,0,0,width,150,"worked_iron");zone:SetFrameLevel(drop:GetFrameLevel())
-    local bag=zone:CreateTexture(nil,"ARTWORK");bag:SetTexture([[Interface\Icons\INV_Misc_Bag_08]]);U.Place(bag,zone,width/2-24,26,48,48)
-    local title=U.Text(zone,"Drag an item here from your bags to keep it stocked","controlLabel",12,88,width-24);title:SetJustifyH("CENTER")
-    local said=U.Text(zone,"","supporting",12,112,width-24);said:SetJustifyH("CENTER")
+    local zone=U.Panel(drop,0,0,width,72,"worked_iron");zone:SetFrameLevel(drop:GetFrameLevel())
+    local bag=zone:CreateTexture(nil,"ARTWORK");bag:SetTexture([[Interface\Icons\INV_Misc_Bag_08]]);U.Place(bag,zone,16,16,40,40)
+    local title=U.Text(zone,"Drag an item here from your bags to keep it stocked","controlLabel",68,18,width-80)
+    local said=U.Text(zone,"","supporting",68,42,width-80)
     local function Take()
         if S.reviewPrivacy or not GetCursorInfo then return end
         local kind,id=GetCursorInfo()
@@ -330,8 +330,8 @@ local function Purchases(parent,width,w,ids)
         local panelH=top+52
         panel:SetHeight(panelH)
         local under=math.max(y,panelH)+14
-        U.Place(drop,parent,0,under,width,150)
-        parent:SetHeight(under+158)
+        U.Place(drop,parent,0,under,width,72)
+        parent:SetHeight(under+80)
     end
     parent:RegisterEvent("ITEM_DATA_LOAD_RESULT")
     parent:SetScript("OnEvent",function() if parent:IsVisible() then Paint() end end)

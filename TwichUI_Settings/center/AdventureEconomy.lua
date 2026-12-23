@@ -280,7 +280,9 @@ local function PinMarkers(panel, width, height, w)
     local markers = {}
     for i, spot in ipairs({ { "Crossroads", "gold", .25, .30 }, { "Training", "moss", .68, .52 }, { "Meeting point", "gold", .44, .70, true } }) do
         local marker = PM.NewPinArt(panel)
-        marker:SetPoint("CENTER", panel, "TOPLEFT", width * spot[3], -height * spot[4])
+        -- larger than on the map, so a sample pin and its name are found at a glance
+        marker:SetScale(1.6)
+        marker:SetPoint("CENTER", panel, "TOPLEFT", width * spot[3] / 1.6, -height * spot[4] / 1.6)
         local c = PN.ColorRGB(spot[2])
         marker.icon:SetVertexColor(c[1], c[2], c[3], 1)
         marker.glow:Hide()
@@ -288,7 +290,7 @@ local function PinMarkers(panel, width, height, w)
         marker.label:SetText(spot[1])
         MapTip(marker, spot[1], (spot[5] and "A group pin." or "A personal pin.") .. " Click to style map names.")
         marker:HookScript("OnEnter", function(self) self.label:Show() end)
-        marker:HookScript("OnLeave", function(self) self.label:SetShown(R.PinsLook.Pref("labels") == "always") end)
+        marker:HookScript("OnLeave", function(self) self.label:SetShown(w.page == "pinsLook" or R.PinsLook.Pref("labels") == "always") end)
         marker:SetScript("OnClick", function()
             if S.reviewPrivacy then return end
             if w.page == "pinsLook" then w:SelectCombatTab("map") else U.Go("pinsLook") end
@@ -296,7 +298,8 @@ local function PinMarkers(panel, width, height, w)
         markers[i] = marker
     end
     return function()
-        local always = R.PinsLook.Pref("labels") == "always"
+        -- the look page styles the names, so it shows them whatever the map is set to
+        local always = w.page == "pinsLook" or R.PinsLook.Pref("labels") == "always"
         for _, marker in ipairs(markers) do
             R.PinsLook.MapText.Apply(marker.label, 140)
             marker.label:SetShown(marker.over or always)
@@ -308,7 +311,8 @@ local function PingMarker(panel, width, height)
     local V = R.MapPingView
     if not (V and V.CreateSample) then return function() end end
     local ping = V.CreateSample(panel, "Arcanebloom")
-    ping:SetPoint("CENTER", panel, "TOPLEFT", width * .52, -height * .45)
+    ping:SetScale(1.6)
+    ping:SetPoint("CENTER", panel, "TOPLEFT", width * .52 / 1.6, -height * .45 / 1.6)
     return function() R.PinsLook.MapText.Apply(ping.label) end
 end
 
@@ -560,7 +564,7 @@ local function PinStatus(frame,width,w)
     local panel=U.Panel(frame,0,0,width,156)
     local head=U.Text(panel,"","sectionTitle",14,10,width-28)
     local body=U.Text(panel,"","body",14,40,width-28)
-    local open=U.Button(panel,"Open pin window",14,114,math.min(220,width-28),function()
+    local open=U.Button(panel,"Manage saved pins",14,114,math.min(220,width-28),function()
         if S.reviewPrivacy or not R.PinsWindow then return end
         K.CloseOptions(); R.PinsWindow.Show()
     end,"primary",30)
@@ -654,7 +658,8 @@ Register("npcs",{
 })
 Register("npcsList",{
     quick={"npcsList:in-your-list","npcMapReceive"},
-    groups={Group("Manage who receives records","Sharing"),Group("Remove records","Remove","Checking what the game reports")},
+    groups={Group("Manage who receives records","Sharing"),Group("Remove records","Remove"),
+        Group("Troubleshooting","Checking what the game reports")},
 })
 Register("guildLocations",{
     intro="Choose what guildmates can see and how often your position updates.",
@@ -676,14 +681,15 @@ local function RestedXPNotice(parent,width,w,state)
         {"navigation","Waypoint arrow","The arrow and map waypoint styled to match."},
         {"diagTimeline","Auto-hide","The guide steps aside in combat and other busy moments."}}
     local each=math.floor((width-24)/3)
+    -- plain summaries: nothing here is a button, so nothing is boxed like one
     for i,feature in ipairs(features) do
-        local tile=U.Panel(parent,(i-1)*(each+12),140,each,128,"charcoal_panel")
-        local art=tile:CreateTexture(nil,"ARTWORK")
-        R.Icons.Apply(art,feature[1],32);U.Place(art,tile,14,14,32,32)
-        U.Text(tile,feature[2],"controlLabel",56,22,each-68)
-        U.Text(tile,feature[3],"supporting",14,58,each-28)
+        local x=(i-1)*(each+12)
+        local art=parent:CreateTexture(nil,"ARTWORK")
+        R.Icons.Apply(art,feature[1],32);U.Place(art,parent,x+4,144,32,32)
+        U.Text(parent,feature[2],"controlLabel",x+46,152,each-50)
+        U.Text(parent,feature[3],"supporting",x+4,186,each-12)
     end
-    return 268
+    return 232
 end
 
 S.Register("restedxp",function(w)
@@ -724,6 +730,7 @@ local function KnowledgeCollection(parent,width,w)
         flt.text=value;start=1;refresh()
     end)
     U.Place(search,top,12,10,width-160,32)
+    U.Hint(search,"Search by name, place or what they sell")
     local function Choices(kind)
         return function()
             local out={}

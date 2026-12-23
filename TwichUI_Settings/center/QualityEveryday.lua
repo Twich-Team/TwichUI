@@ -10,11 +10,11 @@ local H = U.Quality
 local QOL = {
     { "Auto-accept summons", icon = "qolSummons", master = "qolSummons", { { "qolSummons", "Accept summons" }, { "qolSummonsFrom", "From" }, { "qolSummonsWait", "Wait" } } },
     { "Auto-accept resurrection", icon = "qolResurrection", master = "qolResurrect", { { "qolResurrect", "Accept resurrection" }, { "qolResurrectCombat", "Also from players in combat" } } },
-    { "Auto-release spirit", icon = "qolBattlegrounds", master = "qolReleasePvP", { { "qolReleasePvP", "In battlegrounds" }, { "qolReleaseWait", "Wait" } } },
+    { "Release spirit in battlegrounds", icon = "qolBattlegrounds", master = "qolReleasePvP", { { "qolReleasePvP", "In battlegrounds" }, { "qolReleaseWait", "Wait" } } },
     { "Auto-decline duels", icon = "qolDuels", master = "qolDuels", { { "qolDuels", "Decline duels" }, { "qolDuelsFrom", "Still allow" }, { "qolDuelsToDeath", "Also to the death" } } },
     { "Auto-accept invitations", icon = "qolInvitations", master = "qolInvites", { { "qolInvites", "Accept invitations" }, { "qolInvitesFrom", "From" } } },
     { "Auto-decline invitations", icon = "qolUnwantedInvitations", master = "qolDeclineInvites", { { "qolDeclineInvites", "Decline invitations" }, { "qolDeclineInvitesFrom", "Still allow" } } },
-    { "Add menu and finder extras", icon = "qolMenus", { { "qolQuickKeybind", "Add a Quick Keybind button" }, { "qolGroupFinderZones", "Show leader zones on listings" } } },
+    { "Menu and group finder extras", icon = "qolMenus", { { "qolQuickKeybind", "Add a Quick Keybind button" }, { "qolGroupFinderZones", "Show leader zones on listings" } } },
     { "Hide error messages", icon = "qolErrors", master = "qolHideErrors", { { "qolHideErrors", "Hide error messages" }, { "qolHideErrorsKeep", "Keep important ones" },
         { "qolHideErrorSpeech", "Silence error speech" } } },
     { "Sparkle nearby pickups", icon = "qolSparkles", { { "qolLootSparkles", "Quest items" }, { "qolHerbSparkles", "Herbs" }, { "qolOreSparkles", "Ore" } } },
@@ -49,15 +49,17 @@ S.Register("gear", function(w)
     w.hasWorkspace = true
     local width = H.ColumnWidth(w, 2)
     local used = {}
-    local sample = U.Panel(w, 0, 0, width, 232)
+    local sample = U.Panel(w, 0, 0, width, 262)
     U.Section(sample, "Upgrade hint", 14, 10, width - 28)
     local icon = sample:CreateTexture(nil, "ARTWORK")
     U.Place(icon, sample, 14, 52, 44, 44)
     icon:SetTexture([[Interface\Icons\INV_Sword_04]])
-    U.Text(sample, "Sample item", "caption", 70, 52, width - 84)
-    U.Text(sample, "Knight's Longsword", "heading", 70, 70, width - 84)
-    local verdict = U.Text(sample, "", "body", 14, 112, width - 28)
-    local detail = U.Text(sample, "", "muted", 14, 138, width - 28)
+    local tip = U.Panel(sample, 70, 40, width - 84, 126, "charcoal_panel")
+    U.Text(tip, "Knight's Longsword", "heading", 10, 8, width - 104)
+    U.Text(tip, "Main Hand · Sword", "supporting", 10, 34, width - 104)
+    U.Text(tip, "+8 Strength\n+5 Stamina", "body", 10, 52, width - 104)
+    local verdict = U.Text(tip, "", "body", 10, 98, width - 104)
+    local detail = U.Text(sample, "", "muted", 14, 172, width - 28)
     -- The three answers the estimate gives, to compare. The thresholds are gear/Weights.lua's LIKELY and POSSIBLE.
     local examples = {
         { button = "Clear gain", verdict = "Likely upgrade", color = "accentText",
@@ -78,7 +80,7 @@ S.Register("gear", function(w)
     end
     local each = math.floor((width - 40) / 3)
     for i, example in ipairs(examples) do
-        choices[i] = U.Button(sample, example.button, 14 + (i - 1) * (each + 6), 160, each,
+        choices[i] = U.Button(sample, example.button, 14 + (i - 1) * (each + 6), 194, each,
             function() chosen = i; PaintExample() end, nil, 28)
     end
     U.OnRefresh(sample, PaintExample); PaintExample()
@@ -87,11 +89,11 @@ S.Register("gear", function(w)
     for _, id in ipairs({ "gearPossible", "gearFuture", "gearStrictness" }) do hints.Add(id) end
     -- shown under Interface > Tooltips; marked used so "More" doesn't repeat them
     used.gearHints, used.gearReveal = true, true
-    U.Button(sample, "Tooltip settings", 14, 196, 150, function() U.Go("tooltips") end)
+    U.Button(sample, "Tooltip settings", 14, 228, 150, function() U.Go("tooltips") end)
     local bags = H.Card(w, w, "Bags and loot rolls", width, used)
     bags.column = 1
     for _, id in ipairs({ "gearBagIcons", "gearBagStyle", "gearRollIcons" }) do bags.Add(id) end
-    local rest = H.Card(w, w, "More", width, used)
+    local rest = H.Card(w, w, "Scoring", width, used)
     -- Stat weights is this feature's other workspace, in the selector above
     for _, row in ipairs(K.pages.gear.rows) do
         if row.kind == "button" and row:GetName() == "Stat weights" then used[row.id] = true; w.focus[row.id] = sample end
@@ -101,7 +103,7 @@ S.Register("gear", function(w)
     rest.column = 2
     rest.frame:SetShown(#ids > 0)
     U.OnRefresh(w, function()
-        local left = H.Columns(w, { bags }, 246, 1)
+        local left = H.Columns(w, { bags }, 276, 1)
         U.Place(hints.frame, w, width + 14, 0)
         local right = hints.layout() + 14
         if #ids > 0 then
@@ -132,7 +134,7 @@ S.Register("notifications", function(w)
         if not R.Notify then return end
         local row = CreateFrame("Frame", nil, card.frame)
         row:SetSize(card.inner, 32)
-        local button = U.Button(row, label or "Show a sample on screen", 0, 0, 220, function() Play(kind) end)
+        local button = U.Button(row, label or "Preview", 0, 0, 120, function() Play(kind) end)
         H.Tip(w, button, "Show a sample", "The real card, with made-up details, where it really appears. Silent unless preview sounds are on.")
         card.Block(row, 32)
         for _, info in ipairs(R.Notify.Kinds()) do
@@ -249,13 +251,18 @@ local function CozyNoticeSample(parent, width)
     local face, draw
     if Z and Z.Sample then face, draw = Z.Sample(parent) end
     if not face then return 0 end
-    face:SetPoint("TOP", parent, "TOP", 0, -16)
+    -- the card sits on its own lit stage, named from outside, so it reads as a notice and not as a page heading
+    local stage = U.Panel(parent, 0, 26, width, 160, "worked_iron")
+    U.Text(parent, "As it appears on your screen", "controlLabel", 4, 2, width - 8)
+    face:SetParent(stage); face:SetPoint("CENTER", stage, "CENTER")
     local function Paint()
         draw()
-        face:SetScale(math.min(1, (width - 24) / math.max(1, face:GetWidth())))
+        local scale = math.min(1.25, (width - 64) / math.max(1, face:GetWidth()))
+        face:SetScale(scale)
+        stage:SetHeight(math.ceil(face:GetHeight() * scale) + 72)
     end
     U.OnRefresh(parent, Paint); Paint()
-    local height = math.ceil(face:GetHeight()) + 32
+    local height = math.ceil(stage:GetHeight()) + 34
     parent:SetHeight(height)
     return height
 end

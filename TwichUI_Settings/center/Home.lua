@@ -97,7 +97,7 @@ S.Register("overview", function(w)
     local rows = {}
     for i = 1, 3 do
         local row
-        row = U.QuietCard(w, 0, 436+(i-1)*62, listW, 54, function()
+        row = U.QuietCard(w, 0, 436+(i-1)*66, listW, 56, function()
             U.Go(row.pageKey or "explore")
         end)
         row.icon = U.Icon(row, "settingsDiscover", 16, 9, 36)
@@ -108,12 +108,17 @@ S.Register("overview", function(w)
     end
     local nextH = 178
     local nextCard = S.CardFrame(w, listW+GAP, 436, sideW, nextH)
-    R.Icons.Apply(nextCard.art, "settingsCustomize")
-    -- the art keeps to the right so the words sit on the plain card
-    local artW = math.floor(sideW*.5)
-    nextCard.art:ClearAllPoints(); nextCard.art:SetPoint("TOPRIGHT", -1, -1); nextCard.art:SetSize(artW, nextH-2)
-    S.CoverArt(nextCard.art, artW, nextH-2); nextCard.art:Show()
-    U.IllustratedShade(nextCard, sideW-1-artW, 1, artW, nextH-2, "HORIZONTAL", .84):SetDrawLayer("BACKGROUND", 3)
+    local function NextArt(key)
+        local path = S.CardArt(key)
+        if path then nextCard.art:SetTexture(path) else R.Icons.Apply(nextCard.art, "settingsCustomize") end
+        -- this card is read from its picture's middle: the usual crop would keep only the dark foot
+        local ratio = (sideW-2)/(nextH-2)
+        if ratio >= 2 then nextCard.art:SetTexCoord(0, 1, .5-1/ratio, .5+1/ratio)
+        else S.CoverArt(nextCard.art, sideW-2, nextH-2) end
+        nextCard.art:Show()
+    end
+    -- the art fills the card and falls off in one sweep behind the words, with no seam
+    U.IllustratedShade(nextCard, 1, 1, sideW-2, nextH-2, "HORIZONTAL", .93):SetDrawLayer("BACKGROUND", 3)
     local nextTitle = U.Text(nextCard, "", "sectionTitle", 20, 24, sideW-40)
     local nextText = U.Text(nextCard, "", "body", 20, 56, math.floor(sideW*.62))
     local target
@@ -131,6 +136,7 @@ S.Register("overview", function(w)
         -- only real activity suggests a step: the feature last worked on, otherwise the look of the interface
         local last = recent[1] and recent[1].page
         target = last and last.key or "globalAppearance"
+        NextArt(target)
         nextTitle:SetText(last and "Continue your setup" or "Make it yours")
         nextText:SetText(last and ("Pick up where you left off in " .. last.name .. ".") or "Choose a finish, colors and fonts for TwichUI.")
         nextButton:SetLabel(last and "Continue" or "Global appearance")
@@ -143,6 +149,7 @@ S.Register("overview", function(w)
 end)
 
 local function GroupLabel(key)
+    if key == "alerts" then return "Alerts" end   -- the sidebar's word
     for _, group in ipairs(K.GROUPS) do if group.key == key then return group.label end end
     return key
 end
@@ -151,6 +158,9 @@ end
 local function CardMark(ctx, cell, page)
     local mark = S.ReleaseMark(ctx, cell, 18)
     mark:SetPoint("TOPRIGHT", -8, -8)
+    local disc = mark:CreateTexture(nil, "BACKGROUND")
+    disc:SetPoint("TOPLEFT", -4, 4); disc:SetPoint("BOTTOMRIGHT", 4, -4)
+    S.Fill(ctx, disc, "panelBackground", .9)
     local function Refresh()
         local badge = D and D.Badge(page.key)
         mark:Set(badge, badge and D.Summary(page.key))
@@ -198,6 +208,10 @@ local function DrawDirectory(w, initialGroup)
     local featuredH=math.floor(featuredW/2.7)
     local empty=U.Text(w,"You're caught up. New and updated features appear here after an update.","muted",0,yStart,width); empty:Hide()
     local lastNews
+    local emptyIcon=U.Icon(w,"settingsDiscover",math.floor(width/2)-24,yStart+40,48); emptyIcon:Hide()
+    local emptyBrowse=U.Button(w,"Browse all features",math.floor(width/2)-100,yStart+134,200,function()
+        news,group=false,nil; if show then show:SetValue("all") end; if pick then pick:SetValue("all") end; Draw()
+    end,"primary",32); emptyBrowse:Hide()
     local function NewsSignature()
         local keys={}
         for _,page in ipairs(K.SidebarOrder()) do if D and D.Badge(page.key) then keys[#keys+1]=page.key end end
@@ -247,10 +261,8 @@ local function DrawDirectory(w, initialGroup)
                         U.Place(header,w,0,y,width); header:Show(); y=y+31
                     end
                     local lead,rest={},{}
-                    -- a category of one or two features leads with all of them, so its page is not mostly bare
-                    local small=initialGroup and #pages<=2
                     for _,page in ipairs(pages) do
-                        if FEATURED[page.key] or small then lead[#lead+1]=page else rest[#rest+1]=page end
+                        if FEATURED[page.key] then lead[#lead+1]=page else rest[#rest+1]=page end
                     end
                     table.sort(lead,function(a,b) return (FEATURED[a.key] or 9)<(FEATURED[b.key] or 9) end)
                     local per=math.min(cols,2)
@@ -268,7 +280,9 @@ local function DrawDirectory(w, initialGroup)
         end
         end
         empty:SetShown(found==0)
-        if found==0 then y=y+38 end
+        empty:ClearAllPoints(); U.Place(empty,w,0,yStart+104,width); empty:SetJustifyH("CENTER")
+        emptyIcon:SetShown(found==0); emptyBrowse:SetShown(found==0 and news)
+        if found==0 then y=y+190 end
         w:SetHeight(y+30)
     end
     w.review=w.review or {}
@@ -306,9 +320,13 @@ S.Register("whatsNew", function(w)
         local x = featured and 0 or col*(rowW+GAP)
         local card = U.Panel(w,x,y,cardW,cardH)
         local artW = featured and math.floor(cardW*.40) or 150
+        local own=S.CardArt(entry.page)
         local art=Art(card,entry.art or "settingsCustomize", 4,4,artW,cardH-8)
-        art:SetVertexColor(.65,.65,.65)
-        if featured then
+        if own then art:SetTexture(own); S.CoverArt(art,artW,cardH-8) end
+        art:SetVertexColor(featured and 1 or .85,featured and 1 or .85,featured and 1 or .85)
+        if own then
+            -- the feature's own art says what it is; nothing is drawn over it
+        elseif featured then
             local holder=CreateFrame("Frame",nil,card)
             U.Place(holder,card,12,15,artW-16,cardH-30)
             if not U.FeaturePreview(holder,entry.page,artW-16,cardH-30) then

@@ -7,7 +7,7 @@ local R = TwichUI
 local K = R.SettingsKit
 
 K.Page({
-    key = "qol", icon = "qualityOfLife", name = "Quality of life", order = 30, group = "everyday",
+    key = "qol", icon = "qualityOfLife", name = "Quality of life", cardName = "Everyday conveniences", order = 30, group = "everyday",
     description = "Small opt-in conveniences. Each is off until you turn it on, and each does only the one thing it says.",
     keywords = "group finder lfg looking for group listing zone location nearby leader summon resurrect res rez battleground release spirit duel decline group party invite invitation block keybind quick keybind error errors message voice speech leatrix loot sparkle sparkles quest pickup ground gathering herbalism mining herb ore node",
     when = function() return R.QoL ~= nil end,

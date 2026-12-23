@@ -25,6 +25,8 @@ S.Register("skins",function(w)
             U.OnRefresh(holder,function()
                 local tip=row:GetTooltip() or ""
                 local what,now=tip:match("^(.-)\n"),tip:match("Status: (.*)$")
+                -- a skin whose addon is absent reads as unavailable, not merely switched off
+                card.frame:SetAlpha(now and now:find("Not installed",1,true) and .6 or 1)
                 status:SetText(what and now and (what.."\n\n"..now) or tip)
             end)
             card.Block(holder,function() return math.max(48,status:GetStringHeight() or 48) end)
@@ -53,6 +55,7 @@ S.Register("troubleshooting",function(w)
         intro="Open a support tool, or copy your support information when something does not work.",
         quick={"troubleshooting:status-snapshot","troubleshooting:support-information"},
         detailLabel="All status and integrations",
+        quickTitle="Status and support",detailWidth=300,
         groups={
             {title="Needs attention",rows={Attention}},
             {title="Performance and support",rows={Section("Performance and support")}},

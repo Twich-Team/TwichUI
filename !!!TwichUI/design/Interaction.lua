@@ -812,7 +812,7 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         if config.hideReorder or not items[index] or items[index].disabled then return false end
         self:EndDrag(false); source, target, valid = index, index, true
         local item=items[index]
-        ghostLabel:SetText(item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
+        ghostLabel:SetText(item.ghostLabel or item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
         ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", rows[index], "BOTTOMLEFT", 34, -4)
         C.OpenFloating(ctx,ghost,rows[index],"drag"); Paint(); return true
     end

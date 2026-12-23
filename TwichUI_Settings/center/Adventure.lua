@@ -202,6 +202,7 @@ local function CenterPreview(parent,width,height,w)
     banner:SetTexCoord(0,1,.22,.78)
     U.Text(listings,"The Deadmines","heading",22,104,width-44)
     U.Text(listings,"Looking for a healer","body",14,154,width-28)
+    local recruiting=false
     for i,role in ipairs({"tank","healer","damage","damage","damage"}) do
         local icon=listings:CreateTexture(nil,"ARTWORK")
         U.Place(icon,listings,14+(i-1)*39,185,30,30)
@@ -214,7 +215,14 @@ local function CenterPreview(parent,width,height,w)
         if A.Store.Get("badgeRecommend") then active[#active+1]="Suggested dungeon" end
         if A.Store.Get("badgeWishlist") then active[#active+1]="Wishlist drops" end
         if A.Store.Get("badgeRating") then active[#active+1]="Met before" end
-        badges:SetText(table.concat(active,"  ·  "))
+        if recruiting then
+            local row=K.rowsById.groupFinder_recruitHealer
+            local setting=row and row:GetSetting()
+            badges:SetText(setting and setting:GetValue()==true and "Matches your recruit choice: Healers"
+                or "Not a match: you are not asking about healers")
+        else
+            badges:SetText(#active>0 and table.concat(active,"  ·  ") or "Nothing extra is shown on this listing")
+        end
     end
     U.OnRefresh(parent,PaintListing);PaintListing()
     local preview=U.Button(parent,"Open Group Finder preview",0,312,width,function()
@@ -225,6 +233,7 @@ local function CenterPreview(parent,width,height,w)
         summary:SetShown(key=="overview")
         tank:SetShown(key=="tank")
         listings:SetShown(isGroup);preview:SetShown(isGroup)
+        recruiting=key=="recruitment";PaintListing()
     end
     w:OnPreviewTabChanged("overview")
 end
@@ -257,7 +266,7 @@ local ROLES={{label="Tell me about",items={Role("recruitTank","Tanks","tank"),Ro
 local function Rows(...) return {...} end
 S.Register("adventure", function(w)
     U.ConfigurationWorkspace(w,{
-        previewTitle="What you see",preview=CenterPreview,previewHeight=520,
+        previewTitle="What you see",preview=CenterPreview,previewHeight=520,previewWidth=460,
         tabs={
             {key="overview",label="After a run",groups={
                 {title="Adventure Center",rows=Rows("adventureCenter",function(row) return row.kind=="button" and row:GetName()=="Adventure Center" end)},

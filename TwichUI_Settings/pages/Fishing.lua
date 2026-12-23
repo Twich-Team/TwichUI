@@ -466,7 +466,7 @@ K.Page({
                 return key and ("Press " .. key .. ", or use Put things back, to wear your own gear again.") or "Use Put things back to wear your own gear again."
             end
         end, nil, function() local f = Fish(); return f and f.Gear.State() == "pending" and "warn" or nil end)
-        Gate(K.Button("Put things back", "Put things back", function()
+        Gate(K.Button("Put things back", "Restore my gear", function()
             local f = Fish()
             if not f then return end
             f.Present.Recover()
