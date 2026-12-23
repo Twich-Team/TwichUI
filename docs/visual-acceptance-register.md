@@ -41,8 +41,8 @@ Owner approval is required for every row that is not `Approved`.
 | Tooltips, general tab (`tooltips`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | None recorded |
 | Tooltip Designer tab (`tooltips`) | Canvas | none | Rebuilt this batch | Awaiting owner acceptance | No background or border styling; the older Workshop window still hosts the old designer | Designed lines on real item tooltips |
 | Map Toolbar (`mapToolbar`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Toolbar on the map |
-| World Map and map places (`worldMap`, `worldMapPlaces`) | Standard | none | Built | Refinement required | Long plain slider forms with no sample of the map; correct but plain | Pins on the real map |
-| Target and player portraits (`targetArt`, `classPortrait`) | Standard | none | Built | Refinement required | Sample label and a long status text fixed after de20f0ca; not yet recaptured | Portraits on real units |
+| World Map and map places (`worldMap`, `worldMapPlaces`) | Standard | none | Built | Awaiting owner acceptance | Example samples added after de20f0ca; reviewed in simulator renders with game art, not yet seen in the client | Pins on the real map |
+| Target and player portraits (`targetArt`, `classPortrait`) | Standard | none | Built | Awaiting owner acceptance | Sample label fixed; reviewed in simulator renders with game art, not yet seen in the client | Portraits on real units |
 | Skins (`skins`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Skinned Blizzard frames |
 
 ## Combat
@@ -54,7 +54,7 @@ Owner approval is required for every row that is not `Approved`.
 | Markers: target cycle (`markersTarget`) | Standard | 38 | Built | Approved (ordering) | None recorded | Keybind marking |
 | Markers: marker bar (`markersBar`) | Canvas | 39, 57 | Adjusted this batch | Approved (editing) | Popover placement changed since approval | Secure markers in a group |
 | Markers: world markers and overview (`markersWorld`, `markers`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | World markers in a raid |
-| Class Resources (`classBars`, `classBarsLayout`, `classBarsLook`, `classBarsEffects`) | Canvas | none | Built | Refinement required | With the feature off the sample sliders show greyed and the preview says little | Live resources per class |
+| Class Resources (`classBars`, `classBarsLayout`, `classBarsLook`, `classBarsEffects`) | Canvas | none | Built | Awaiting owner acceptance | Sample magnified and says when off; reviewed in simulator renders, not yet seen in the client | Live resources per class |
 | Action Bar Glows (`barGlows`, `barGlowsSpells`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Glows in combat |
 | Execute Range (`executeRange`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Threshold in combat |
 | Echoes of Faith (`echoesOfFaith`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Spell IDs not confirmed in game |
@@ -77,7 +77,7 @@ Owner approval is required for every row that is not `Approved`.
 |---|---|---|---|---|---|---|
 | Adventure Center overview (`adventure`) | Standard | 30 | Built | Awaiting owner acceptance | None recorded | Group finder and run summary |
 | Adventure Center: Group Finder and Recruitment tabs | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Listing workflow |
-| Adventure Center: Tank Assist tab | Standard | 31 | Built | Refinement required | Numeric map size sliders where direct resize is expected | Route following in a dungeon |
+| Adventure Center: Tank Assist tab | Standard | 31 | Built | Awaiting owner acceptance | Map window can be sized by dragging; dragging not yet tried in the client | Route following in a dungeon |
 | Dungeon Tracker (`adventureTracker`, `adventureTrackerLook`) | Canvas | 16-29 | Adjusted this batch | Approved (reference editor) | Menu and popover placement changed since approval | Tracker during a run |
 | Camping bar (`camping`) | Canvas | 43, 58 | Adjusted this batch | Approved (editing) | Popover placement changed since approval | Secure camping actions |
 | Camping rest reminder (`campingRest`) | Canvas | 44 | Built | Awaiting owner acceptance | None recorded | Rest behavior |
@@ -111,7 +111,7 @@ Owner approval is required for every row that is not `Approved`.
 
 | Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
 |---|---|---|---|---|---|---|
-| Quality of life (`qol`) | Standard | 45, 54 | Built | Refinement required | Category directory has two cards and much empty space; the QoL page itself is sound | Automation behavior |
+| Quality of life (`qol`) | Standard | 45, 54 | Built | Awaiting owner acceptance | Category page now shows each feature's sample and switches; not yet seen in the client | Automation behavior |
 | Food and drink (`food`) | Canvas | 50, 60 | Adjusted this batch | Awaiting owner acceptance | Large empty stage around two small buttons | Secure item use |
 
 ## Appearance, Profiles, Sharing, System

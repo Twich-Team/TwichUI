@@ -54,12 +54,13 @@ Run the scripts with bash (`tools/simlab/x.sh` or `bash tools/simlab/x.sh`). Und
 (about ten minutes for the whole set on four cores). Names or numbers narrow it (`review.sh world-map cards-qol`).
 `-s 1920x1080 -u 0.9` and `-s 3440x1440 -u 1.2` match a client at 0.64 effective scale. Seed the lab once with
 `bash tools/simlab/run.sh settings overview`. `SIMLAB_ASSETS=1` with `SIMLAB_WOW` adds the game's art on a machine that
-has the game.
+has the game. With the game's art, TwichUI's own fonts, icons, map paintings and raid markers draw as well, and
+the limits below about text and missing art no longer apply. Character data (item and spell names) is still absent.
 
 Trustworthy, compared with the native screenshots of `de20f0ca`: layout, spacing, frames, borders, TwichUI's own art and
 the Canvas grid and toolbar. Not trustworthy:
 
-- Text: every font is Friz Quadrata, so width, wrapping and truncation differ, and a check mark can draw as `?`.
+- Text, without game art: every font is Friz Quadrata, so width, wrapping and truncation differ, and a check mark can draw as `?`.
 - Without game art: item and spell icons, map and zone paintings, raid markers, the navigation frame sample and unit
   portraits are blank or missing. A preview that looks thin here may be rich in the client; check the native shot
   before changing it.
