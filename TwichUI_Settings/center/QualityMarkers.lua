@@ -115,6 +115,15 @@ local function OrderStrip(w, parent, kind, x, y, width)
             if M.IsOn(kind, tile.id) then return "Click to skip it. Drag or use the arrows to change when it comes." end
             return "Skipped by the cycle. Click to use it again; it keeps its place."
         end })
+        -- the arrows show on the tile under the pointer and on the next marker, so the row reads as markers
+        local function Arrows()
+            local shown = tile.card:IsMouseOver() or tile.next
+            tile.left:SetAlpha(shown and 1 or 0); tile.right:SetAlpha(shown and 1 or 0)
+        end
+        tile.arrows = Arrows
+        for _, part in ipairs({ tile.card, tile.left, tile.right }) do
+            part:HookScript("OnEnter", Arrows); part:HookScript("OnLeave", Arrows)
+        end
         tile.card:RegisterForDrag("LeftButton")
         tile.card:SetScript("OnDragStart", function() if not S.reviewPrivacy then StartDrag(i) end end)
         tile.card:SetScript("OnDragStop", function() EndDrag(true) end)
@@ -139,6 +148,8 @@ local function OrderStrip(w, parent, kind, x, y, width)
             tile.state:SetText(not on and "Skipped" or (nextId == id and "Next" or ""))
             tile.card:SetSelected(nextId == id)
             tile.left:SetEnabled(i > 1); tile.right:SetEnabled(i < count)
+            tile.next = nextId == id
+            tile.arrows()
         end
     end)
     w.review.drag = function()

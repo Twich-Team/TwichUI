@@ -14,7 +14,7 @@ local function ClassBarsPreview(parent, width, height, w)
     local class = Resources.Plain(select(2,UnitClass("player")))
     local primaryKey = Resources.Plain(select(2,UnitPowerType("player"))) or "MANA"
     local bars, choices = {}, {}
-    local selected = "primary"
+    local selected -- nothing is marked until a bar is clicked
     local level, points = CB.PreviewLevels()
     local group = CreateFrame("Frame",nil,parent)
     group:SetPoint("CENTER",parent,"CENTER",0,0)
@@ -125,6 +125,7 @@ local function ClassBarsPreview(parent, width, height, w)
 end
 
 local function ClassBars(w)
+    local class = R.ClassBarResources.Plain(select(2,UnitClass("player")))
     local overrides = {}
     for _,resource in ipairs(class and R.ClassBarResources.Offered(class) or {}) do
         local prefix = "classBarsOv"..resource.key:gsub("_","")
@@ -166,51 +167,43 @@ local function ExecuteDetails(parent,width)
     return 110
 end
 
+-- The Design canvas's sample target frame and nameplate, so both tabs show the same thing.
 local function ExecutePreview(parent,width,height,w)
     local D,E=R.ExecuteRangeDisplay,R.ExecuteRange
-    local ctx=w.ctx
-    local target=U.Panel(parent,0,0,width,150,"worked_iron")
-    local plates=U.Panel(parent,0,162,width,202,"worked_iron")
-    local targetTitle=U.Section(target,"Target frame",14,12,width-28)
-    local location=U.Text(target,"", "caption",14,39,width-28)
-    local portrait=target:CreateTexture(nil,"ARTWORK");portrait:SetTexture([[Interface\Icons\INV_Misc_MonsterHead_03]]);U.Place(portrait,target,14,67,46,46)
-    local samples={}
-    local function Bar(p,x,y,bw,bh,label,setting)
-        local bar=CreateFrame("Button",nil,p);U.Place(bar,p,x,y,bw,bh)
-        local back=bar:CreateTexture(nil,"BACKGROUND");back:SetAllPoints();back:SetColorTexture(.10,.07,.06,1)
-        local health=bar:CreateTexture(nil,"BORDER");health:SetPoint("LEFT");health:SetHeight(bh);health:SetColorTexture(.34,.15,.12,1)
-        local sample={health=health,decoration=D.CreateDecoration(bar),label=label,width=bw,height=bh}
-        bar:SetScript("OnClick",function() w:FocusSetting(setting) end)
-        C.Tooltip(ctx,bar,{title="Execute Range sample",text="Click to edit the indicator for this sample."})
-        samples[#samples+1]=sample
+    local note=U.Text(parent,"", "caption",0,0,width)
+    local stage=CreateFrame("Frame",nil,parent)
+    local scale=math.min(2,width/186)
+    stage:SetScale(scale); stage:SetSize(186,100); stage:SetPoint("TOP",parent,"TOP",0,-44/scale)
+    local sample=S.ExecuteSample(stage)
+    local inside=true
+    local choices={}
+    local function Draw()
+        local t=E.Get("threshold")/100
+        local fraction=inside and t/2 or math.min(1,math.max(t+.3,.85))
+        sample.Set(fraction)
+        for _,target in ipairs(sample.samples) do D.Preview(target.record,target.width,target.height,fraction) end
+        for _,c in ipairs(choices) do c.button:SetSelected(c.inside==inside) end
+        note:SetText(("Sample · execute range at %d%% · target frame %s · nameplates %s"):format(E.Get("threshold"),
+            E.Get("target") and "on" or "off",E.Get("nameplates") and "on" or "off"))
     end
-    local targetHealth=U.Text(target,"", "body",70,65,width-85)
-    Bar(target,70,91,width-85,22,targetHealth,"executeRangeTarget")
-    U.Section(plates,"Enemy nameplates",14,12,width-28)
-    local plateStatus=U.Text(plates,"", "caption",14,39,width-28)
-    for i=1,2 do
-        local y=67+(i-1)*62
-        local label=U.Text(plates,"", "body",40,y,width-80);label:SetJustifyH("CENTER")
-        Bar(plates,44,y+23,width-88,18,label,"executeRangeNameplates")
+    local half=math.floor((width-8)/2)
+    for i,entry in ipairs({{true,"Within range"},{false,"Above threshold"}}) do
+        local choice={inside=entry[1]}
+        choice.button=U.Button(parent,entry[2],(i-1)*(half+8),height-40,half,function() inside=choice.inside;Draw() end,"secondary",30)
+        choices[i]=choice
     end
-    local note=U.Text(parent,"", "caption",14,376,width-28)
-    U.OnRefresh(parent,function()
-        local t=E.Get("threshold")/100;local values={t,math.min(1,t+.15),t/2}
-        local labels={"Sample enemy · at threshold",t==1 and "Sample enemy · full health" or "Sample enemy · above threshold","Sample enemy · below threshold"}
-        location:SetText(E.Get("target") and "Configured location · sample" or "Location disabled · sample")
-        plateStatus:SetText(E.Get("nameplates") and "Configured location · sample" or "Location disabled · sample")
-        for i,sample in ipairs(samples) do
-            sample.health:SetWidth(math.max(.01,sample.width*values[i]))
-            sample.label:SetText(("%s  ·  %g%%"):format(labels[i],values[i]*100))
-            D.Preview(sample.decoration,sample.width,sample.height,values[i])
-        end
-        note:SetText("Sample health bars. Click one to set it up.")
-    end)
+    for i,target in ipairs(sample.samples) do
+        local hit=CreateFrame("Button",nil,target.bar)
+        hit:SetAllPoints(); hit:SetFrameLevel(target.bar:GetFrameLevel()+10)
+        hit:SetScript("OnClick",function() w:FocusSetting(i==1 and "executeRangeTarget" or "executeRangeNameplates") end)
+        C.Tooltip(w.ctx,hit,{title="Execute Range sample",text="Click to edit the indicator for this sample."})
+    end
+    U.OnRefresh(parent,Draw)
 end
 
 S.Register("executeRange",function(w)
     U.CombatWorkspace(w,{
-        previewTitle="Gameplay locations",previewHeight=430,preview=ExecutePreview,
+        previewTitle="Execute Range sample",previewHeight=330,preview=ExecutePreview,
         tabs={
             {key="range",label="Overview",groups={
                 Group("Execute range",{"executeRange"}),

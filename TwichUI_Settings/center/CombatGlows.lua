@@ -63,13 +63,19 @@ local function BarPreview(parent,width,height,w)
     parent:HookScript("OnHide",function() D.Release(owner,buttons[3].frame) end)
     w.review.barSample=function() selected=BG.BARS[1]; picker:SetValue(selected); Draw(); return true end
 end
+-- The look is edited on the Design tab, and Spells has its own workspace.
+local function Behaviour(row)
+    return row.section and row.section:GetName()=="Action bar glows" and row.id:sub(1,16)~="barGlowsStyle_"
+        and row.id~="barGlows:spells-and-looks"
+end
 S.Register("barGlows",function(w)
     U.CombatWorkspace(w,{
+        selector={"barGlows:spells-and-looks"},
         preview=BarPreview,previewTitle="Action bar sample",previewHeight=260,
         tabs={
             {key="appearance",label="Design",canvas=S.CombatDesign("barGlows",w)},
             {key="general",label="General",groups={
-                {title="Action bar reminders",rows={"barGlows","barGlowsQuietInTowns","barGlows:spells-and-looks",Section("Action bar glows")}},
+                {title="Action bar reminders",rows={"barGlows","barGlowsQuietInTowns",Behaviour}},
                 {title="Message cards",rows={"barGlowsNoticeIcon","barGlowsNoticeFade","barGlowsNoticeSeconds","barGlows:sample-message"}},
             }},
             {key="conditions",label="Conditions",groups={
@@ -98,8 +104,8 @@ S.Register("barGlowsSpells",function(w)
     w.hasWorkspace=true
     local kind=Cat.LIST_ORDER[1]
     local key,selectedData,mode=nil,nil,"look"
-    local shelfW=math.floor(width*.25)
-    local inspectorW=math.floor(width*.37)
+    local shelfW=math.floor(width*.30)
+    local inspectorW=math.floor(width*.36)
     local canvasW=width-shelfW-inspectorW-24
     local canvasX=shelfW+12
     local inspectorX=canvasX+canvasW+12

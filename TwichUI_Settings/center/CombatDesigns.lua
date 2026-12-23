@@ -110,7 +110,7 @@ end
 ---------------------------------------------------------------------------
 -- Class resources: the production bars with sample values
 ---------------------------------------------------------------------------
-function builders.classBars(pane, height)
+function builders.classBars(pane, height, w)
     local CB, Resources, FX = R.ClassBars, R.ClassBarResources, R.ClassBarEffects
     local own = Resources.Plain(select(2, UnitClass("player")))
     local ownPower = Resources.Plain(select(2, UnitPowerType("player"))) or "MANA"
@@ -119,11 +119,18 @@ function builders.classBars(pane, height)
     -- another class is only shown when asked for
     local others = { ROGUE = { "ENERGY", "Sample class: Rogue" }, DRUID = { "ENERGY", "Sample class: Druid" },
         WARRIOR = { "RAGE", "Sample class: Warrior" }, MAGE = { "MANA", "Sample class: Mage" } }
+    -- the class is its own choice, so changing it keeps the fill state
+    local classes = { { value = "own", label = "Your class" } }
     for _, class in ipairs({ "ROGUE", "DRUID", "WARRIOR", "MAGE" }) do
-        if class ~= own then list[#list + 1] = { class, others[class][2] } end
+        if class ~= own then classes[#classes + 1] = { value = class, label = others[class][2] } end
     end
     local scenes, Scene = Scenes(list)
-    pane.setScene = scenes.set
+    local sampled = "own"
+    local classPicker = C.Dropdown(pane.ctx, pane, 210, classes, sampled, function(value) sampled = value; w:Refresh() end)
+    S.Components.Place(classPicker, pane, 286, 4)
+    pane.setScene = function(key)
+        if others[key] then sampled = key; classPicker:SetValue(key) else scenes.set(key) end
+    end
     local names = { primary = "Main resource", secondary = "Combo points", tertiary = "Druid mana", text = "Bar text" }
     local FILL = { classBarsTexture = true, classBarsFillStyle = true, classBarsColorSource = true, classBarsColor = true,
         classBarsColor2 = true, classBarsGradientDir = true, classBarsShade = true, classBarsSmoothing = true }
@@ -146,7 +153,7 @@ function builders.classBars(pane, height)
     K.pages.classBarsDesign = { rows = rows }   -- only while the editor collects them
     S.VisualEditor(pane, {
         page = "classBarsDesign", name = "Resource bars", whole = "All bars", height = height, single = true,
-        margins = { 80, 80 }, scenarios = scenes,
+        margins = { math.max(80, pane.width - 312 - 380), 80 }, scenarios = scenes,   -- enlarged about 160%, not 250%
         include = function(row)
             local id = row.id
             local slot = Slot(id)
@@ -178,8 +185,8 @@ function builders.classBars(pane, height)
                 scale = function() return CB.Get("scale") / 100 end,
                 update = function()
                     local scene = Scene()
-                    local other = others[scene]
-                    local class = other and scene or own
+                    local other = others[sampled]
+                    local class = other and sampled or own
                     local shown, order = {}, CB.SlotsFor(class)
                     local placement, gap = CB.Get("placement"), CB.Get("gap")
                     local level, points = 70, 3
@@ -294,8 +301,8 @@ function builders.barGlows(pane, height, w)
                     if box:IsVisible() and scene ~= "off" then D.Request(owner, button, BG.Style(scene)) else Release() end
                     local parts = {}
                     Add(parts, group, button, "glow", "whole", "Glowing button")
-                    -- the outline goes around the glow's reach, where it can be seen
-                    local part, pad = parts[1], 9
+                    -- the outline sits just outside the button
+                    local part, pad = parts[1], 2   -- the button, not the glow's reach: neighbours stay clear
                     if part then part.x, part.y, part.w, part.h = part.x - pad, part.y - pad, part.w + pad * 2, part.h + pad * 2 end
                     return group:GetWidth(), size, parts
                 end,
@@ -304,6 +311,69 @@ function builders.barGlows(pane, height, w)
         onHide = Release,
     })
     pane:HookScript("OnHide", Release)
+end
+
+--- A sample target frame and nameplate with the live decoration's parts, on a 186 x 100 group.
+--- Returns samples (bar, record, width, height) and Set(fraction).
+function S.ExecuteSample(group)
+    local U, D = S.Components, R.ExecuteRangeDisplay
+    -- tinted like the unit frame sample: a colour texture comes out lighter in the client
+    local function Flat(texture, r, g, b, a)
+        texture:SetTexture([[Interface\Buttons\WHITE8X8]]); texture:SetVertexColor(r, g, b, a)
+    end
+    -- the decoration goes on a frame over the whole health bar, whatever the fill shows
+    local function Health(fill, x, y, width, tall)
+        local bar = CreateFrame("Frame", nil, fill:GetParent())
+        bar:SetSize(width, tall)
+        bar:SetPoint("TOPLEFT", group, "TOPLEFT", x, -y)
+        bar:SetFrameLevel(fill:GetParent():GetFrameLevel())   -- under the frame's words
+        return { bar = bar, fill = fill, width = width, height = tall, record = D.CreateDecoration(bar) }
+    end
+    -- the portrait previews' target frame: portrait on the right, health beside it
+    local frame = U.UnitFrameSample(group, "RIGHT")
+    frame:SetPoint("TOPLEFT")
+    frame.portrait:ClearAllPoints(); frame.portrait:SetPoint("RIGHT", frame, "RIGHT", 4, 0)
+    local rim = frame:CreateTexture(nil, "BACKGROUND", nil, -5)
+    rim:SetPoint("TOPLEFT", frame.portrait, -2, 2); rim:SetPoint("BOTTOMRIGHT", frame.portrait, 2, -2)
+    Flat(rim, 0.55, 0.43, 0.2, 1)
+    local well = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
+    well:SetAllPoints(frame.portrait); Flat(well, 0.04, 0.04, 0.05, 1)
+    frame:Set("Archmage Arugal", "", 1, 1, 1, 0.16, 0.32, 0.75)
+    U.EnemyPortraitTexture(frame.portrait, "boss")
+    -- the frame's words follow its health texture, so that one stays full width and unseen
+    frame.health:SetAlpha(0)
+    local under = frame:CreateTexture(nil, "ARTWORK", nil, -1)
+    under:SetPoint("TOPLEFT", 1, -1); under:SetSize(181 - 52 - 2, 41)
+    Flat(under, 0.16, 0.05, 0.04, 1)
+    local health = frame:CreateTexture(nil, "ARTWORK")
+    health:SetPoint("TOPLEFT", 1, -1); health:SetHeight(41)
+    Flat(health, 0.72, 0.14, 0.11, 1)
+    local target = Health(health, 1, 1, 181 - 52 - 2, 41)
+    -- a nameplate carries the enemy's name, as the game draws it
+    local plateName = group:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
+    plateName:SetPoint("BOTTOM", group, "TOPLEFT", 90, -82); plateName:SetText("Shadowfang Worg")
+    local holder = CreateFrame("Frame", nil, group)
+    holder:SetSize(140, 12); holder:SetPoint("TOPLEFT", 20, -86)
+    local edge = holder:CreateTexture(nil, "BACKGROUND", nil, -1)
+    edge:SetPoint("TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    Flat(edge, 0, 0, 0, 1)
+    local back = holder:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints(); Flat(back, 0.16, 0.05, 0.04, 1)
+    local fill = holder:CreateTexture(nil, "BORDER")
+    fill:SetPoint("TOPLEFT"); fill:SetHeight(12)
+    Flat(fill, 0.72, 0.14, 0.11, 1)
+    -- the same lit top edge and shaded foot as the unit frame sample
+    for _, line in ipairs({ { "TOP", 1, 1, 0.16 }, { "BOTTOM", 0, 3.6, 0.22 } }) do
+        local shade = holder:CreateTexture(nil, "ARTWORK")
+        Flat(shade, line[2], line[2], line[2], line[4]); shade:SetHeight(math.max(1, line[3]))
+        shade:SetPoint(line[1] .. "LEFT"); shade:SetPoint(line[1] .. "RIGHT")
+    end
+    local plate = Health(fill, 20, 86, 140, 12)
+    local samples = { target, plate }
+    return { samples = samples, Set = function(fraction)
+        frame.level:SetText(("%d%%"):format(math.floor(fraction * 100 + 0.5)))
+        for _, sample in ipairs(samples) do sample.fill:SetWidth(math.max(0.01, sample.width * fraction)) end
+    end }
 end
 
 ---------------------------------------------------------------------------
@@ -325,63 +395,10 @@ function builders.executeRange(pane, height)
         objectName = function(key) return key == "fill" and "Fill" or nil end,
         quick = { whole = { { "executeRangeThreshold", "Threshold" } } },
         render = function(box)
-            local U = S.Components
-            -- tinted like the unit frame sample: a colour texture comes out lighter in the client
-            local function Flat(texture, r, g, b, a)
-                texture:SetTexture([[Interface\Buttons\WHITE8X8]]); texture:SetVertexColor(r, g, b, a)
-            end
             local group = CreateFrame("Frame", nil, box)
             group:SetPoint("TOPLEFT")
-            group:SetSize(186, 116)
-            -- the decoration goes on a frame over the whole health bar, whatever the fill shows
-            local function Health(fill, x, y, width, tall)
-                local bar = CreateFrame("Frame", nil, fill:GetParent())
-                bar:SetSize(width, tall)
-                bar:SetPoint("TOPLEFT", group, "TOPLEFT", x, -y - 16)
-                bar:SetFrameLevel(fill:GetParent():GetFrameLevel())   -- under the frame's words
-                return { bar = bar, fill = fill, width = width, height = tall, record = D.CreateDecoration(bar) }
-            end
-            -- the portrait previews' target frame: portrait on the right, health beside it
-            local frame = U.UnitFrameSample(group, "RIGHT")
-            frame:SetPoint("TOPLEFT", 0, -16)
-            local targetName = C.Text(ctx, group, "supporting", "Enemy target", "supportText")
-            targetName:SetPoint("TOP", group, "TOPLEFT", 90, 0)
-            frame.portrait:ClearAllPoints(); frame.portrait:SetPoint("RIGHT", frame, "RIGHT", 4, 0)
-            local rim = frame:CreateTexture(nil, "BACKGROUND", nil, -5)
-            rim:SetPoint("TOPLEFT", frame.portrait, -2, 2); rim:SetPoint("BOTTOMRIGHT", frame.portrait, 2, -2)
-            Flat(rim, 0.55, 0.43, 0.2, 1)
-            local well = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
-            well:SetAllPoints(frame.portrait); Flat(well, 0.04, 0.04, 0.05, 1)
-            frame:Set("Archmage Arugal", "", 1, 1, 1, 0.16, 0.32, 0.75)
-            U.EnemyPortraitTexture(frame.portrait, "boss")
-            -- the frame's words follow its health texture, so that one stays full width and unseen
-            frame.health:SetAlpha(0)
-            local under = frame:CreateTexture(nil, "ARTWORK", nil, -1)
-            under:SetPoint("TOPLEFT", 1, -1); under:SetSize(181 - 52 - 2, 41)
-            Flat(under, 0.16, 0.05, 0.04, 1)
-            local health = frame:CreateTexture(nil, "ARTWORK")
-            health:SetPoint("TOPLEFT", 1, -1); health:SetHeight(41)
-            Flat(health, 0.72, 0.14, 0.11, 1)
-            local target = Health(health, 1, 1, 181 - 52 - 2, 41)
-            local plateName = C.Text(ctx, group, "supporting", "Enemy nameplate", "supportText")
-            plateName:SetPoint("TOP", group, "TOPLEFT", 90, -82)
-            local holder = CreateFrame("Frame", nil, group)
-            holder:SetSize(140, 12); holder:SetPoint("TOPLEFT", 20, -102)
-            local edge = holder:CreateTexture(nil, "BACKGROUND", nil, -1)
-            edge:SetPoint("TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", 1, -1)
-            Flat(edge, 0, 0, 0, 1)
-            local back = holder:CreateTexture(nil, "BACKGROUND")
-            back:SetAllPoints(); Flat(back, 0.16, 0.05, 0.04, 1)
-            local fill = holder:CreateTexture(nil, "BORDER")
-            fill:SetPoint("TOPLEFT"); fill:SetHeight(12)
-            Flat(fill, 0.72, 0.14, 0.11, 1)
-            -- the same lit top edge and shaded foot as the unit frame sample
-            for _, line in ipairs({ { "TOP", 1, 1, 0.16 }, { "BOTTOM", 0, 3.6, 0.22 } }) do
-                local shade = holder:CreateTexture(nil, "ARTWORK")
-                Flat(shade, line[2], line[2], line[2], line[4]); shade:SetHeight(math.max(1, line[3]))
-                shade:SetPoint(line[1] .. "LEFT"); shade:SetPoint(line[1] .. "RIGHT")
-            end
-            local plate = Health(fill, 20, 86, 140, 12)
+            group:SetSize(186, 100)
+            local sample = S.ExecuteSample(group)
             return {
                 scale = function() return 1 end,
                 update = function()
@@ -389,17 +406,16 @@ function builders.executeRange(pane, height)
                     local scene = Scene()
                     local fraction = scene == "within" and t / 2 or scene == "approaching" and math.min(1, t + 0.08)
                         or math.min(1, math.max(t + 0.3, 0.85))
-                    frame.level:SetText(("%d%%"):format(math.floor(fraction * 100 + 0.5)))
+                    sample.Set(fraction)
                     local parts = {}
-                    for i, sample in ipairs({ target, plate }) do
-                        sample.fill:SetWidth(math.max(0.01, sample.width * fraction))
+                    for i, sample in ipairs(sample.samples) do
                         D.Preview(sample.record, sample.width, sample.height, fraction)
                         Add(parts, group, sample.bar, "bar:" .. i, "whole", i == 1 and "Target health" or "Nameplate health")
                         if sample.record.fill:GetAlpha() > 0 then
-                            Add(parts, group, sample.record.fill, "fill:" .. i, "fill", "Fill", 13)
+                            Add(parts, group, sample.record.fill, "fill:" .. i, "fill", i == 1 and "Target fill" or "Nameplate fill", 13)
                         end
                     end
-                    return 186, 116, parts
+                    return 186, 100, parts
                 end,
             }
         end,
@@ -448,10 +464,10 @@ function builders.echoesOfFaith(pane, height)
     local CHARGES = { echoesVfxAmbient = true, echoesVfxDust = true, echoesVfxBurst = true, echoesVfxFinal = true }
     local WHOLE = { echoesScale = true, echoesOpacity = true, echoesVfx = true, echoesVfxIntensity = true,
         echoesReducedMotion = true, echoesVfxCast = true, echoesVfxReady = true }
-    local names = { ornament = "Portrait ornament", charges = "Charges" }
+    local names = { ornament = "Portrait ornament", charges = "All charges" }
     S.VisualEditor(pane, {
         page = "echoesOfFaith", name = "Echoes of Faith", whole = "Whole display", height = height, single = true,
-        margins = { 60, 80 }, scenarios = scenes,
+        margins = { 60, math.max(80, height - 300) }, scenarios = scenes,   -- the face stays near its own size
         include = function(row) return ORNAMENT[row.id] or CHARGES[row.id] or WHOLE[row.id] end,
         classify = function(row) return ORNAMENT[row.id] and "ornament" or CHARGES[row.id] and "charges" or "whole" end,
         objectName = function(key) return names[key] end,
@@ -471,8 +487,8 @@ function builders.echoesOfFaith(pane, height)
                     local native = c.slotDisplay or c.nativeDisplay
                     local charges
                     if dawn or native then charges = scene.charges or (scene.key == "idle" and 0 or nil) end
-                    local size = 256
-                    sample.Draw(c, dawn, native, charges, size, true, scene.left)
+                    local size = math.floor(R.EchoesDawn.G.canvas * 64 / R.EchoesDawn.G.reg.size + 0.5)   -- a real portrait
+                    sample.Draw(c, dawn, native, charges, size, false, scene.left)
                     sample.frame:ClearAllPoints(); sample.frame:SetPoint("TOPLEFT", group, "TOPLEFT", 0, 0)
                     local width, tall = size, size
                     tracker:SetShown(not native)
@@ -486,7 +502,12 @@ function builders.echoesOfFaith(pane, height)
                     group:SetSize(width, tall)
                     local parts = {}
                     Add(parts, group, sample.portrait, "portrait", "ornament", "Portrait")
-                    for i, entry in ipairs(sample.gems) do Add(parts, group, entry.gem, "gem:" .. i, "charges", "Charge " .. i, 13) end
+                    for i, entry in ipairs(sample.gems) do Add(parts, group, entry.gem, "gem:" .. i, "charges", "Charges", 13)
+                        local part = parts[#parts]
+                        if part and part.key == "gem:" .. i then   -- a ring of space, so the outline shows around the gem
+                            part.x, part.y, part.w, part.h = part.x - 3, part.y - 3, part.w + 6, part.h + 6
+                        end
+                    end
                     if sample.holder:IsShown() then
                         Add(parts, group, sample.holder.icon, "icon", "ornament", "Aura icon", 13, sample.holder:GetScale())
                     end
