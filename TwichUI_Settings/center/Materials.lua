@@ -1,4 +1,4 @@
--- The Settings Center's own materials: rounded surfaces with a soft lift and a fine grain. The window's theme
+-- The Settings Center's own materials: smooth rounded surfaces with a soft lift. Only the window itself has a grain. The window's theme
 -- context sends the shared button, field and selection slices here, so every control in this window shares them;
 -- gameplay frames keep the core art. Surfaces come from tools/make_center_materials.py.
 local R = TwichUI
@@ -20,8 +20,8 @@ local function Kind(key)
     end
 end
 
---- The fine grain over a surface or the window, tiled at its own size so wide areas never smear it.
-function S.Grain(parent, ix, iy, layer, sub, bare)
+--- The fine grain over the window, tiled at its own size so wide areas never smear it.
+function S.Grain(parent, ix, iy, layer, sub)
     local grain = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 1)
     grain:SetTexture(ROOT .. "grain", "REPEAT", "REPEAT")
     grain:SetPoint("TOPLEFT", ix, -iy); grain:SetPoint("BOTTOMRIGHT", -ix, iy)
@@ -32,16 +32,15 @@ function S.Grain(parent, ix, iy, layer, sub, bare)
         local w, h = (parent:GetWidth() or 0) - 2 * ix, (parent:GetHeight() or 0) - 2 * iy
         if w > 0 and h > 0 then grain:SetTexCoord(0, w * k, 0, h * k) end
     end
-    if not bare then
-        parent:HookScript("OnSizeChanged", Fit); parent:HookScript("OnShow", Fit); Fit()
-    end
+    parent:HookScript("OnSizeChanged", Fit); parent:HookScript("OnShow", Fit); Fit()
+    -- the simulator cannot repeat a texture, so its renders go without grain
     if S.noGrain then grain:Hide() end
     return grain
 end
 
 --- A nine-slice surface over `parent`; corners keep their size at any width or height. Numbered entries are the
 --- textures, so code that walks a three-slice keeps working. inset = { x, y } pulls the shape inside the frame.
-function S.Surface(parent, kind, layer, sub, inset, bare)
+function S.Surface(parent, kind, layer, sub, inset)
     local s = {}
     local ix, iy = inset and inset[1] or 0, inset and inset[2] or 0
     local atX = { ix - OUTSET, ix - OUTSET + CORNER, -(ix - OUTSET + CORNER), -(ix - OUTSET) }
@@ -56,10 +55,6 @@ function S.Surface(parent, kind, layer, sub, inset, bare)
         Point("TOPLEFT", x, y); Point("BOTTOMRIGHT", x + 1, y + 1)
         s[#s + 1] = t
     end end
-    local grain = S.Grain(parent, ix + 2, iy + 2, layer, math.min(7, (sub or 0) + 1), bare)
-    -- the simulator cannot repeat a texture, so its renders go without grain
-    if S.noGrain then bare = true end
-    if bare then grain:Hide() end
     local shown, current = true, kind
     function s:SetKind(nextKind)
         if nextKind == current then return end
@@ -70,13 +65,11 @@ function S.Surface(parent, kind, layer, sub, inset, bare)
     function s:SetShown(on)
         shown = on == true
         for _, t in ipairs(self) do t:SetShown(shown) end
-        grain:SetShown(shown and not bare)
     end
     function s:IsShown() return shown end
     function s:SetHeight() end
     function s:Color(r, g, b, a)
         for _, t in ipairs(self) do t:SetVertexColor(r, g, b, a or 1) end
-        grain:SetAlpha(a or 1)
     end
     function s:Tint(brightness, alpha, tint)
         local r, g, b = brightness, brightness, brightness
@@ -85,7 +78,6 @@ function S.Surface(parent, kind, layer, sub, inset, bare)
     end
     function s:SetAlpha(a)
         for _, t in ipairs(self) do t:SetAlpha(a) end
-        grain:SetAlpha(a)
     end
     function s:Rim() end
     return s

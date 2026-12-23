@@ -133,7 +133,8 @@ function C.Material(ctx, parent, material, opacity)
         SetArt(ctx, texture, "Materials/" .. (material or ctx:Get("material.window")), true)
         texture:SetHorizTile(true)
         texture:SetVertTile(true)
-        texture:SetAlpha(ctx:Get("opacity." .. surface))
+        local strength = ctx.materialStrength and ctx.materialStrength[surface] or 1
+        texture:SetAlpha(ctx:Get("opacity." .. surface) * strength)
         local shade = surface == "window" and .83 or .94
         texture:SetVertexColor(shade, shade, shade)
     end)
@@ -180,7 +181,7 @@ function C.Floating(ctx, parent, existing)
     local material=f:CreateTexture(nil,"BACKGROUND",nil,1)
     SetArt(ctx,material,"Materials/charcoal_panel",true)
     material:SetHorizTile(true);material:SetVertTile(true)
-    material:SetVertexColor(.72,.72,.72);material:SetAlpha(.5)
+    material:SetVertexColor(.72,.72,.72);material:SetAlpha(ctx.materialStrength and .06 or .5)
     local interior={backing,material}
     local cutsX,cutsY={0,12/256,244/256,1},{0,12/64,52/64,1}
     local pieces={}
@@ -720,6 +721,8 @@ function C.HeaderSurface(ctx,parent,top,height,inset)
     inset=inset or 0
     local band=C.Art(ctx,parent,"Controls/text_field_center","BACKGROUND",2)
     band:SetTexCoord(0,1,.15,.85)
+    -- stretched across a whole window this art shows streaks; a quiet shell goes without it
+    if ctx.materialStrength then band:SetAlpha(0) end
     local rule=C.Divider(ctx,parent);rule:SetAlpha(.35)
     local surface={band=band,rule=rule}
     function surface:SetOffset(offset)

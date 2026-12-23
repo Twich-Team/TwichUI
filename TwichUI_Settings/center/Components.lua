@@ -68,7 +68,7 @@ end
 function U.Panel(parent, x, y, width, height, material)
     local p = C.Panel(Context(parent), parent, false, material or "charcoal_panel", "panel")
     -- a thin, soft, rounded edge so each area reads as its own surface
-    S.Surface(p, "rim", "BORDER", 0, nil, true)
+    p.rim = S.Surface(p, "rim", "BORDER", 0); p.rim:SetAlpha(.55)
     return U.Place(p, parent, x, y, width, height)
 end
 -- A single native gradient over an illustration; retain the art and let the

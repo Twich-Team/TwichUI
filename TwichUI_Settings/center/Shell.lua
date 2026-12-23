@@ -294,7 +294,17 @@ end
 local function Build()
     if win then return end
     win=CreateFrame("Frame","TwichUISettingsCenterWindow",UIParent); win:SetSize(WIDTH,HEIGHT); win:SetPoint("CENTER"); win:SetFrameStrata("DIALOG"); win:SetClampedToScreen(true); win:EnableMouse(true); win:SetMovable(true); win:Hide()
-    ctx=Q.Context(win); ctx.reskin = S.Reskin; ctx.fill = S.Fill; Q.Window(win); S.Grain(win, 6, 6, "BACKGROUND", 7)
+    ctx=Q.Context(win); ctx.reskin = S.Reskin; ctx.fill = S.Fill
+    -- tone, not noise: the shell keeps a trace of its material and the panels inside it are smooth
+    ctx.materialStrength = { window = .3, panel = .08 }
+    -- secondary words a step brighter than the shared default, while the theme's own color is unchanged
+    local hex = ctx.Hex
+    function ctx:Hex(role)
+        local value = hex(self, role)
+        if role == "supportText" and tostring(value):lower() == "#a4a39f" then return "#BAB7B0" end
+        return value
+    end
+    Q.Window(win); S.Grain(win, 6, 6, "BACKGROUND", 7)
     C.HeaderSurface(ctx,win,6,61,7)
     local brand=win:CreateTexture(nil,"ARTWORK"); brand:SetTexture(R.ICON); U.Place(brand,win,19,10,46,46)
     U.Text(win,"TwichUI","windowTitle",77,15,146)
@@ -326,7 +336,8 @@ local function Build()
     backButton=U.Button(win,"‹ Home",426,17,214,function() if backDestination then S.Open(backDestination) end end,"secondary",32)
     contextText=U.Text(win,"","supporting",657,24,WIDTH-1085); contextText:SetMaxLines(1)
     local close=C.CloseButton(ctx,win,S.Close,32); close:SetPoint("TOPRIGHT",-15,-16)
-    side=U.Panel(win,8,68,SIDEBAR-8,HEIGHT-116,"worked_iron")
+    -- no box around the navigation: one quiet rule separates it from the page
+    side=C.Frame(ctx,"Frame",win); U.Place(side,win,8,68,SIDEBAR-8,HEIGHT-116)
     sideRule=C.Divider(ctx,win); sideRule:SetWidth(1); sideRule:SetHeight(HEIGHT-118); sideRule:SetPoint("TOPLEFT",SIDEBAR,-68)
     navScroll,navBody=C.Scroll(ctx,side,"compact")
     -- inside the panel and clear of its divider
