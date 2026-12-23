@@ -120,6 +120,7 @@ center\RuleConditions.lua
 center\CollectionEditors.lua
 center\Home.lua
 center\Healer.lua
+center\CombatDesigns.lua
 center\Canvas.lua
 center\CanvasChrome.lua
 center\CanvasPanels.lua

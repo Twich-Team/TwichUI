@@ -29,8 +29,7 @@ local function ClassBarsPreview(parent, width, height, w)
         if not reveal then return end
         local part = slot:sub(1,1):upper()..slot:sub(2)
         local id = "classBars"..part.."Width"
-        if w.combatActiveTab == "appearance" then id = "classBars"..part.."Text" end
-        if w.combatActiveTab == "overrides" then
+                if w.combatActiveTab == "overrides" then
             local key = slot == "secondary" and "COMBO_POINTS" or (slot == "tertiary" and "MANA" or primaryKey)
             local override = "classBarsOv"..key:gsub("_","").."Source"
             if K.rowsById[override] then id = override end
@@ -126,24 +125,13 @@ local function ClassBarsPreview(parent, width, height, w)
 end
 
 local function ClassBars(w)
-    local layout = {Group("Whole display",{"classBarsScale","classBarsOpacity","classBarsSegmentGap","classBarsGap","classBarsPlacement"})}
-    local class = R.ClassBarResources.Plain(select(2,UnitClass("player")))
-    local names = {primary="Main resource",secondary="Combo points",tertiary="Druid mana"}
-    local texts = {}
-    for _,slot in ipairs(R.ClassBars.SlotsFor(class)) do
-        local prefix = "classBars"..slot:sub(1,1):upper()..slot:sub(2)
-        layout[#layout+1] = Group(names[slot],{prefix.."On",prefix.."Width",prefix.."Height"})
-        texts[#texts+1] = prefix.."Text"
-    end
-    layout[#layout+1] = Group("Reset layout",{"classBarsLayout:layout"})
-    for _,id in ipairs({"classBarsFont","classBarsFontSize","classBarsFontOutline","classBarsTextColor","classBarsTextPlace"}) do texts[#texts+1] = id end
     local overrides = {}
     for _,resource in ipairs(class and R.ClassBarResources.Offered(class) or {}) do
         local prefix = "classBarsOv"..resource.key:gsub("_","")
         local resetName = ("reset-"..resource.label):lower():gsub("[^%w]+","-"):gsub("-+$","")
         overrides[#overrides+1] = Group(resource.label,{prefix.."Source",prefix.."Color",prefix.."Text",prefix.."Show","classBarsLook:"..resetName})
     end
-    w.combatTabByRoute = {classBars="overview",classBarsLayout="layout",classBarsLook="appearance",classBarsEffects="behavior"}
+    w.combatTabByRoute = {classBars="overview",classBarsLayout="appearance",classBarsLook="appearance",classBarsEffects="behavior"}
     U.CombatWorkspace(w,{
         pages={"classBars","classBarsLayout","classBarsLook","classBarsEffects"},
         defaultTab=w.combatTabByRoute[w.page], previewTitle="Resource bar sample",previewHeight=300,preview=ClassBarsPreview,
@@ -158,14 +146,7 @@ local function ClassBars(w)
                 Group("On-screen preview values",{"classBarsSampleLevel","classBarsSamplePoints"}),
                 Group("Reset visibility",{"classBars:when-to-show-2"}),
             }},
-            {key="layout",label="Layout",groups=layout},
-            {key="appearance",label="Appearance",groups={
-                Group("Fill",{"classBarsTexture","classBarsFillStyle","classBarsColorSource","classBarsColor","classBarsColor2","classBarsGradientDir","classBarsShade","classBarsSmoothing"}),
-                Group("Text",texts),Group("Reset fill and text",{"classBarsLook:fill-and-text"}),
-                Group("Background",{"classBarsLookBgTexture","classBarsLookBgColor","classBarsLookBgOpacity"}),
-                Group("Border",{"classBarsLookBorderTexture","classBarsLookBorderSize","classBarsLookBorderColor","classBarsLookBorderOpacity"}),
-                Group("Reset background and border",{"classBarsLook:background-and-border-2"}),
-            }},
+            {key="appearance",label="Design",canvas=S.CombatDesign("classBars",w)},
             {key="overrides",label="Resources",groups=overrides},
             {key="behavior",label="Effects",groups={
                 Group("Effects",{"classBarsEffects","classBarsEffectsThreshold","classBarsEffectsAccent","classBarsEffectsClass","classBarsEffectsPoison","classBarsEffectsReducedMotion"}),
@@ -232,13 +213,10 @@ S.Register("executeRange",function(w)
         previewTitle="Gameplay locations",previewHeight=430,preview=ExecutePreview,
         tabs={
             {key="range",label="Overview",groups={
-                Group("Execute range",{"executeRange","executeRangeThreshold"}),
+                Group("Execute range",{"executeRange"}),
                 Group("Locations",{"executeRangeTarget","executeRangeNameplates",{id="executeRange:ellesmereui-health-bars",height=68,controlWidth=220}}),
             },build=ExecuteDetails},
-            {key="appearance",label="Appearance",groups={
-                Group("Indicator",{"executeRangeAppearance","executeRangeColor","executeRangeOpacity","executeRangeTexture"}),
-                Group("Reset",{"executeRange:execute-range-settings"}),
-            }},
+            {key="appearance",label="Design",canvas=S.CombatDesign("executeRange",w)},
         },
     })
 end)

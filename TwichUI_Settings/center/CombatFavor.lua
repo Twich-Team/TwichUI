@@ -23,21 +23,7 @@ S.Register("buffBack", function(w)
                     "buffBackThank", "buffBackThankEmote", "buffBackThankDelay", "buffBackThankAfterReturn",
                 }, description = "Optional nearby emotes are rate-limited and obey the game's chat restrictions. Your choice stays on this computer." },
             }},
-            { key = "appearance", label = "Appearance", groups = {
-                { title = "Layout", rows = {
-                    "buffBackGrowth", "buffBackWidth", "buffBackRowHeight", "buffBackSpacing", "buffBackIconSize", "buffBackScale", "buffBackOpacity",
-                }},
-                { title = "Names and spell labels", rows = {
-                    "buffBackFont", "buffBackTextSize", "buffBackOutline", "buffBackClassColor", "buffBackNameColor",
-                    "buffBackShowSpellName", "buffBackTextColor", "buffBackShowReturn",
-                }},
-                { title = "Row background", rows = {"buffBackRowBgTexture", "buffBackRowBgColor", "buffBackRowBgOpacity"} },
-                { title = "Row border", rows = {"buffBackRowBorderTexture", "buffBackRowBorderSize", "buffBackRowBorderColor", "buffBackRowBorderOpacity"} },
-                { title = "Position", rows = {
-                    "buffBack:sample", "buffBackUnlockMode", "buffBack:position",
-                }, description = "Show the movable sample to drag the list on screen, or use EllesmereUI's Unlock Mode." },
-                { title = "Reset", rows = {"buffBack:return-the-favor-settings"} },
-            }},
+            { key = "appearance", label = "Design", canvas = S.CombatDesign("buffBack", w) },
         },
         previewTitle = "List preview", previewHeight=492,
         preview = function(parent, width, height)

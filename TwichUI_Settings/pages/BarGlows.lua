@@ -124,6 +124,24 @@ K.Page({
         Under(K.Button("Spells and looks", "Edit spells", function() R:OpenSettings("barGlowsSpells") end,
             "Every kind and every spell, each with its own on/off and look: the glow's art, color, strength, size, speed and motion; when it may show; how long it glows and how often it comes again; its message and sound."), main, On)
 
+        -- The look a reminder kind starts from, edited on the Settings Center's design canvas. Which kind is the
+        -- canvas's sample situation; a spell with its own look (Spells and looks) keeps it.
+        local function Kind() return bg.sampleKind or R.BarGlowCatalog.LIST_ORDER[1] end
+        local function Style(field, varType, label)
+            return K.Proxy("barGlowsStyle_" .. field, varType, label, bg.TypeField(Kind(), field),
+                function() return bg.TypeField(Kind(), field) end, function(v)
+                    if varType == NUMBER then v = math.floor(v + 0.5) end
+                    bg.SetTypeField(Kind(), field, v)
+                end)
+        end
+        Under(K.Dropdown(Style("look", STRING, "Artwork"), function() return bg.LOOKS end, "The glow's art."), main, On)
+        Under(K.Dropdown(Style("motion", STRING, "Motion"), function() return bg.MOTIONS end, "How the glow moves."), main, On)
+        Under(K.Swatch(Style("color", STRING, "Color"), "The glow's color."), main, On)
+        Under(K.Slider(Style("opacity", NUMBER, "Strength (%)"), 10, 100, "How strong the glow is."), main, On)
+        Under(K.Slider(Style("size", NUMBER, "Size (%)"), 70, 170, "How far the glow reaches around the button."), main, On)
+        Under(K.Slider(Style("speed", NUMBER, "Speed (%)"), 25, 300, "How fast moving and breathing glows go."), main, On)
+        Under(K.Slider(Style("thickness", NUMBER, "Pixel thickness"), 1, 6, "Thickness of the pixel border."), main, On)
+
         -- 2. Messages
         K.Card({
             title = "Messages", icon = "notifications", switch = false,

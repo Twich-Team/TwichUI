@@ -67,6 +67,7 @@ S.Register("barGlows",function(w)
     U.CombatWorkspace(w,{
         preview=BarPreview,previewTitle="Action bar sample",previewHeight=260,
         tabs={
+            {key="appearance",label="Design",canvas=S.CombatDesign("barGlows",w)},
             {key="general",label="General",groups={
                 {title="Action bar reminders",rows={"barGlows","barGlowsQuietInTowns","barGlows:spells-and-looks",Section("Action bar glows")}},
                 {title="Message cards",rows={"barGlowsNoticeIcon","barGlowsNoticeFade","barGlowsNoticeSeconds","barGlows:sample-message"}},

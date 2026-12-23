@@ -4,33 +4,8 @@ local R = TwichUI
 local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
 local U = S.Components
 
-local scenes = {
-    {key="full",label="Five charges",charges=5},
-    {key="partial",label="Three charges",charges=3},
-    {key="last",label="Last charge",charges=1},
-    {key="hidden",label="Hidden auras",charges=3,hidden=true},
-    {key="unknown",label="Unknown"},
-    {key="idle",label="Idle"},
-}
-
-local function Sample(scene)
-    local M, Sim = R.EchoesModel, R.EchoesSim
-    local model, now = M.New(), 100
-    if scene.charges then
-        local person = Sim.PEOPLE[1]
-        M.Cast(model,now-5,person)
-        local aura={guid=person.guid,name=person.name,unit=person.unit,charges=scene.charges,duration=30,expiresAt=now+25}
-        M.Observe(model,now,{readable=true,own=aura,ownCount=1,others=0})
-        M.Cooldown(model,now,{readable=true,start=now-5,duration=12,known=true})
-        if scene.hidden then M.Observe(model,now,{readable=false}) end
-    elseif scene.key=="idle" then
-        M.Observe(model,now,{readable=true,ownCount=0,others=0})
-        M.Cooldown(model,now,{readable=true,start=0,duration=0,known=true})
-    else
-        M.Observe(model,now,{readable=false})
-    end
-    return M.View(model,now)
-end
+local scenes = S.EchoesScenes
+local Sample = S.EchoesView
 
 local function Preview(parent,width,height,w)
     local D, cfg, E = R.EchoesDawn, R.EchoesConfig, R.Echoes
@@ -40,28 +15,9 @@ local function Preview(parent,width,height,w)
     local sub=U.Text(parent,"", "caption",12,27,width-24); sub:SetJustifyH("CENTER")
     local canvas=U.Panel(parent,0,56,width,342,"worked_iron")
     local sceneArt=canvas:CreateTexture(nil,"BACKGROUND",nil,2);sceneArt:SetAllPoints();sceneArt:SetTexture(R.PATH..[[media\reminders\preview-landscape.tga]]);sceneArt:SetVertexColor(.34,.34,.34);sceneArt:Hide()
-    local group=CreateFrame("Frame",nil,canvas); group:SetSize(200,200); group:SetPoint("TOP",0,-6)
-    -- your own portrait, placed where the real portrait sits under the ornament
-    local portrait=group:CreateTexture(nil,"BACKGROUND",nil,3)
-    local border=group:CreateTexture(nil,"ARTWORK"); border:SetAllPoints()
-    local artUnknown=group:CreateFontString(nil,"OVERLAY","GameFontNormalLarge"); artUnknown:SetText("?")
-    local gems={}
-    for i=1,5 do
-        local gem=group:CreateTexture(nil,"OVERLAY")
-        local radiance=group:CreateTexture(nil,"OVERLAY",nil,1)
-        local halo=group:CreateTexture(nil,"OVERLAY",nil,2)
-        radiance:SetBlendMode("ADD"); halo:SetBlendMode("ADD")
-        gems[i]={gem=gem,radiance=radiance,halo=halo}
-    end
-    -- the plain native displays, built by the same code as the live ones and set beside the portrait
-    local holder=R.EchoesNative.Create(group)
-    local marks={}
-    for i=1,5 do
-        local mark=CreateFrame("Frame",nil,holder)
-        mark:SetPoint("TOPLEFT",holder,"BOTTOMLEFT",(i-1)*14,-16)
-        local bar=R.EchoesSlots.NewPip(mark); bar:SetMinMaxValues(i-1,i)
-        marks[i]={frame=mark,bar=bar}
-    end
+    local sample=S.EchoesSample(canvas)
+    local group,portrait,holder=sample.frame,sample.portrait,sample.holder
+    group:SetPoint("TOP",0,-6)
     -- the tracker panel, shown in game only while neither native display is on
     local tracker=R.EchoesDisplay.Create(canvas)
     local debugText=""
@@ -84,67 +40,20 @@ local function Preview(parent,width,height,w)
             if inline then charges=chosen.charges or (chosen.key=="idle" and 0 or nil)
             else charges=view.status=="active" and view.charges or (view.status=="idle" and 0 or nil) end
         end
-        local lit=charges or 0
-        SetPortraitTexture(portrait,"player")
         sceneArt:SetShown(landscape)
         title:SetText(dawn and "Dawnweaver ornament" or c.slotDisplay and "Game aura slots" or c.nativeDisplay and "Portrait icon" or "Prayer of Mending tracker")
         sub:SetText(inline and "Sample · your portrait" or "On-screen simulation state")
         if dawn and not c.slotDisplay and inline then sub:SetText("Sample · needs the game's aura slots") end
 
         -- geometry: under Dawnweaver the portrait sits in the art's register; otherwise a plain portrait, icon beside it
-        local g=D.G
         local artSize=200
         if not fit then
             local CP=R.ClassPortraitDisplay
             local real=CP and CP.Find and select(2,CP.Find())
             local rw=real and real:GetWidth() or 64
-            artSize=math.min(200,g.canvas*rw/g.reg.size)
+            artSize=math.min(200,D.G.canvas*rw/D.G.reg.size)
         end
-        group:SetSize(artSize,artSize)
-        local s=artSize/g.canvas
-        local psize=g.reg.size*s
-        portrait:ClearAllPoints()
-        border:SetShown(dawn); artUnknown:SetShown(dawn and charges==nil)
-        if dawn then
-            portrait:SetSize(psize,psize)
-            portrait:SetPoint("TOPLEFT",group,"TOPLEFT",g.reg.x*s,-g.reg.y*s)
-            border:SetTexture(D.Path("border",artSize*D.Ppu(group)))
-            artUnknown:ClearAllPoints(); artUnknown:SetPoint("CENTER",portrait,"CENTER")
-        else
-            psize=fit and 88 or psize
-            portrait:SetSize(psize,psize); portrait:SetPoint("CENTER",group,"CENTER",-24,8)
-        end
-        for i,entry in ipairs(gems) do
-            local pt,size=g.pips[i],g.gem*s
-            local on=dawn and i<=lit
-            entry.gem:SetSize(size,size); entry.gem:ClearAllPoints(); entry.gem:SetPoint("CENTER",group,"TOPLEFT",pt[1]*s,-pt[2]*s)
-            entry.gem:SetTexture(D.Path("gem",size*D.Ppu(group)))
-            entry.gem:SetShown(on)
-            for key,part in pairs({radiance=entry.radiance,halo=entry.halo}) do
-                local ps=g[key]*s
-                part:SetSize(ps,ps); part:ClearAllPoints(); part:SetPoint("CENTER",entry.gem,"CENTER")
-                part:SetTexture(D.Path(key,ps*D.Ppu(group)))
-                part:SetAlpha(c.vfxIntensity/100*(key=="radiance" and .22 or .125))
-                part:SetShown(c.vfx and c.vfxIntensity>0 and c.vfxAmbient and on)
-            end
-        end
-
-        local beside=not dawn and native and ((charges or 0)>0 or (c.nativeDisplay and not c.slotDisplay and charges==nil))
-        holder:SetShown(beside and true or false)
-        if beside then
-            local scale=c.scale/100*(fit and psize/64 or 1)
-            holder:SetScale(scale); holder:SetAlpha(c.opacity/100)
-            holder:ClearAllPoints(); holder:SetPoint("LEFT",portrait,"RIGHT",6,0)
-            holder.icon:SetTexture(R.EchoesSpell.Icon())
-            holder.icon:SetDesaturated(charges==nil); holder.icon:SetAlpha(charges==nil and .5 or 1)
-            if charges then holder.cd:SetCooldown(GetTime()-5,30) else holder.cd:Clear() end
-            holder.count:SetText(charges and tostring(charges) or "")
-            holder.note:SetText(charges==nil and "?" or (R.EchoesSim.PEOPLE[1].name or ""))
-        end
-        for i,mark in ipairs(marks) do
-            mark.frame:SetShown(beside and c.slotDisplay==true)
-            mark.bar:SetValue(lit)
-        end
+        sample.Draw(c,dawn,native,charges,artSize,fit,chosen.left)
 
         local L=R.EchoesDisplay.Lines(view,c)
         tracker:SetShown(not native)
@@ -210,7 +119,7 @@ local function Preview(parent,width,height,w)
     end)
     U.OnRefresh(parent,Refresh)
     w.review.lastCharge=function() Select(scenes[3]); return true end
-    w.review.unknownCharge=function() Select(scenes[5]); return true end
+    w.review.unknownCharge=function() Select(scenes[#scenes]); return true end
 end
 
 local function StatusDetail(parent,width)
@@ -231,16 +140,14 @@ S.Register("echoesOfFaith",function(w)
         tabs={
             {key="display",label="Display",groups={
                 {title="Tracking",rows={"echoesOfFaith",{id="echoesOfFaith:tracking-now",height=66,controlWidth=225}}},
-                {title="Portrait and aura slots",rows={"echoesNativeDisplay","echoesSlotDisplay","echoesTheme"}},
             },build=StatusDetail},
+            {key="appearance",label="Design",canvas=S.CombatDesign("echoesOfFaith",w)},
             {key="effects",label="Effects",groups={
-                {title="Animation",rows={"echoesVfx","echoesVfxIntensity","echoesReducedMotion"}},
-                {title="Crystal and crest effects",rows={"echoesVfxAmbient","echoesVfxDust","echoesVfxCast","echoesVfxBurst","echoesVfxFinal","echoesVfxReady"}},
                 {title="Dawnweaver preview",rows={"echoesOfFaith:dawnweaver-preview","echoesOfFaith:holy-light-effects"}},
             }},
             {key="tracker",label="Visibility & layout",groups={
                 {title="Visibility",rows={"echoesVisibility","echoesHideIdle","echoesDebug"}},
-                {title="Placement",rows={"echoesScale","echoesOpacity","echoesUnlocked","echoesOfFaith:tracker-position"}},
+                {title="Placement",rows={"echoesUnlocked","echoesOfFaith:tracker-position"}},
                 {title="Reset settings",rows={"echoesOfFaith:echoes-of-faith-settings"}},
             }},
             {key="simulation",label="Simulation",groups={
