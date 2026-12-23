@@ -338,7 +338,7 @@ local function Build()
         nav[key]=S.NavRow(ctx,navBody,"category",group.label,group.utility and R.DesignTheme.Utility(group.utility,"brass",64) or IconPath(group.icon,64),function() navOpen[key]=nil; S.Open(route) end)
     end
     local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",mage="Mage",
-        magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Vendor Restocking",workshop="Workshop",auction="Auction House",gear="Gear Comparison",
+        magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Vendor Restocking",workshop="Workshop",goldLedger="Gold Ledger",gear="Gear Comparison",
         adventure="Adventure Center",chronicle="Journey Chronicle",navigation="Navigation",fishing="Fishing",pins="Pins & Pings",npcs="Vendors & Trainers",guildLocations="Guild Locations",restedxp="RestedXP",
         adventureTracker="Dungeon Tracker",camping="Camping",cozyBag="Cozy Sleeping Bag",reminders="Foresight",notifications="Notifications",hazard="Hazard Alerts",
         tooltips="Tooltips",worldMap="World Map",mapToolbar="Map Toolbar",chatClean="Chat Cleaning",targetArt="Target Portrait",classPortrait="Player Portrait",markers="Markers"}
@@ -438,6 +438,7 @@ function S.Open(key,rowId)
     K.Describe()
     key=key or currentKey or "overview"
     key=Only(key) or key
+    if key=="auction" then key="goldLedger" end   -- the old Auction House route
     -- Markers has no landing page of its own: it opens straight on a workspace.
     if key=="markers" then
         local name=rowId and K.rowsById[rowId] and K.rowsById[rowId]:GetName()

@@ -1135,7 +1135,7 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
         t:Fact("combat.available",table.concat(available,","));t:Fact("combat.unavailable",table.concat(unavailable,","))
     end
     if selection=="economysettings" or selection=="adventuresettings" or selection=="qolsettings" or IsAcceptance(selection) or selection=="canvasrefine" then
-        for _,key in ipairs({"healerWatch","buffBack","classBars","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares","magicInventory","junkMarking","lootRolls","lootRules","workshop","auction","restock","restockItems","adventure","adventureTracker","adventureTrackerLook","chronicle","chronicleLook","navigation","navigationLook","pins","pings","pinsLook","fishing","npcs","npcsList","guildLocations","restedxp","npcsKnowledge","markersTarget","markersBar","chatCleanRules","chatCleanChannels","chatCleanLive","camping","campingRest","qol","notifications","notificationsLook","hazard","hazardRules","food","cozyBag","gear","statWeights"}) do
+        for _,key in ipairs({"healerWatch","buffBack","classBars","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares","magicInventory","junkMarking","lootRolls","lootRules","workshop","goldLedger","restock","restockItems","adventure","adventureTracker","adventureTrackerLook","chronicle","chronicleLook","navigation","navigationLook","pins","pings","pinsLook","fishing","npcs","npcsList","guildLocations","restedxp","npcsKnowledge","markersTarget","markersBar","chatCleanRules","chatCleanChannels","chatCleanLive","camping","campingRest","qol","notifications","notificationsLook","hazard","hazardRules","food","cozyBag","gear","statWeights"}) do
             t:Fact("workspace.available."..key,R.SettingsKit.pages[key]~=nil)
         end
     end
@@ -1299,7 +1299,7 @@ function M.SettingsCleanPlan(focused)
         Economy("workshop-tooltip","tooltips","combatTab","tooltip")
         Economy("workshop-tooltip-shift","tooltips","tooltipMode","shift")
         Economy("workshop-market","workshop","combatTab","market")
-        Economy("auction-settings","auction")
+        Economy("gold-ledger-settings","goldLedger")
         Economy("restock-priority-drag","restockItems","drag")
         Economy("compact-restock","restockItems","compact")
         if focused=="adventuresettings" then
@@ -1442,7 +1442,7 @@ function M.SettingsCleanPlan(focused)
         Page("troubleshooting","troubleshooting")
         Page("compact-cozy-bag","cozyBag","compact")
         -- the 2.5 experience audit: every destination not already photographed above, as a player first sees it
-        for _,key in ipairs({"restock","restockItems","auction","magicInventory","junkMarking","gear","qol","notifications",
+        for _,key in ipairs({"restock","restockItems","goldLedger","magicInventory","junkMarking","gear","qol","notifications",
             "hazard","hazardRules","food","markersBar","camping","campingRest","restedxp","npcs","npcsKnowledge",
             "adventure","fishing","chronicle","pins","pings","chatCleanLive","chatCleanChannels","barGlowsSpells","mage",
             "lootRolls","classBars","executeRange","globalAppearance","cozyBag",
@@ -1472,7 +1472,7 @@ function M.SettingsCleanPlan(focused)
         Economy("restock-search-empty","restockItems","restockQuery","999999999")
         Economy("restock-confirmation","restock","restockPreview")
         Economy("restock-confirmation-purchase","restock","restockPreviewButton","purchase")
-        Economy("auction-settings","auction")
+        Economy("gold-ledger-settings","goldLedger")
         Economy("junk-rules","junkMarking")
         Economy("junk-conditions","junkMarking","ruleLibrary")
         Economy("junk-drag","junkMarking","drag")

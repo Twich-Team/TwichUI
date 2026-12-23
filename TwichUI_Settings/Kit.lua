@@ -49,7 +49,7 @@ local categories = {
     executeRange = "combat", echoesOfFaith = "combat", buffBack = "combat",
     adventure = "adventure", chronicle = "adventure", navigation = "adventure", fishing = "adventure",
     pins = "adventure", npcs = "adventure", guildLocations = "adventure", restedxp = "adventure",
-    magicInventory = "economy", workshop = "economy", auction = "economy", lootRolls = "economy",
+    magicInventory = "economy", workshop = "economy", goldLedger = "economy", lootRolls = "economy",
     junkMarking = "economy", restock = "economy",
     notifications = "alerts", reminders = "alerts", hazard = "alerts", qol = "qol", food = "qol",
     markers = "combat", chatClean = "interface", camping = "adventure", cozyBag = "adventure",

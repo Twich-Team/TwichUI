@@ -66,7 +66,7 @@ pages\GuildLocations.lua
 pages\Npcs.lua
 pages\NpcKnowledge.lua
 pages\CozyBag.lua
-pages\Auction.lua
+pages\GoldLedger.lua
 pages\WorkshopWorth.lua
 pages\WorkshopJunk.lua
 pages\JunkSession.lua

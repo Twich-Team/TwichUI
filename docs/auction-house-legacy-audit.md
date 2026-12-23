@@ -47,3 +47,12 @@ The current Auction House's settings stay where they are (Workshop page, Selling
 ## Commands and slash entries
 
 None were specific to the legacy tab. `/tui ahpreview` and `/tui ahdebug` belong to the current Auction House.
+
+## Gold Ledger
+
+The collected-mail-gold switch now has its own page under Inventory & Economy (`pages/GoldLedger.lua`, route `goldLedger`;
+the old `auction` route opens it). The setting key `modules.mailGoldSummary` and `TwichUILedgerDB` are unchanged. The page
+states only what the recorder does: it records while Workshop is on, and the mail total is a chat line that is not saved.
+
+Native evidence still needed: the Gold Ledger page (in the acceptance capture as `gold-ledger`), and one visit to the
+current Auction House (browse, sell, My Auctions) after the removal.

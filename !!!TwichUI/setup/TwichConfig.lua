@@ -1745,7 +1745,7 @@ local function Define()
             restTimer = Set({ "off", "remaining", "elapsed", "next" }) })
     end
 
-    g = Group("auction", "Auction House", { page = "auction" })
+    g = Group("auction", "Gold Ledger", { page = "goldLedger" })
     Switches(g, { "auctionPosting", "mailGoldSummary", "workshopAutoScan" })
 
     g = Group("restock", "Vendor restocking", { page = "restock",

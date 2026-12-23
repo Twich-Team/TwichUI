@@ -133,43 +133,39 @@ S.Register("workshop",function(w)
     })
 end)
 
--- One destination, so no tab strip: the mail total switch and how it works.
-S.Register("auction",function(w)
-    local C=R.DesignComponents
+-- One destination, so no tab strip: the mail total switch beside what the ledger records.
+S.Register("goldLedger",function(w)
     w.hasWorkspace=true
     local width,gap=w.width,14
     local columns=width>=760 and 2 or 1
     local column=columns==2 and math.floor((width-gap)/2) or width
     local H,used,cards=U.Quality,{},{}
-    local function Card(title,icon,master,description)
+    local function Card(title,icon,master)
         local card=H.Card(w,w,title,column,used,{art=icon,master=master})
-        local holder=CreateFrame("Frame",nil,card.frame)
-        holder:SetSize(card.inner,1)
-        local text=U.Text(holder,description,"supporting",0,0,card.inner)
-        card.Block(holder,function() return math.max(18,text:GetStringHeight() or 18) end)
         card.column=#cards%columns+1
         cards[#cards+1]=card
-        -- how totals work is one hover away instead of a table of fixed sentences
-        card.frame:EnableMouse(true)
-        C.Tooltip(w.ctx,card.frame,{title="How totals are worked out",text=function()
-            local lines={}
-            for _,row in ipairs(K.pages.auction.rows) do
-                if row.kind=="status" and row.section and row.section:GetName()=="Totals explained" then
-                    lines[#lines+1]=row:GetName()..": "..tostring(row.value() or "Unavailable")
-                end
-            end
-            return table.concat(lines,"\n")
-        end,width=280})
-        for _,row in ipairs(K.pages.auction.rows) do
-            if row.kind=="status" then w.focus[row.id]=card.frame end
-        end
         return card
     end
-    local mail=Card("Collected mail gold","reviewChanges","mailGoldSummary","A private chat total of the money received, shown when you close the mailbox. Fees and deposits aren't deducted.")
-    local sample=CreateFrame("Frame",nil,mail.frame)
-    sample:SetSize(mail.inner,22)
-    U.Text(sample,"Example: |cffffd100TwichUI|r  Collected 12|cffffd100g|r 40|cffc7c7cfs|r from your mail.","body",0,2,mail.inner)
-    mail.Block(sample,22)
+    local function Line(card,read,role)
+        local holder=CreateFrame("Frame",nil,card.frame)
+        holder:SetSize(card.inner,1)
+        local text=U.Text(holder,"",role or "supporting",0,0,card.inner)
+        U.OnRefresh(holder,function() text:SetText(read()) end)
+        text:SetText(read())
+        card.Block(holder,function() return math.max(18,text:GetStringHeight() or 18) end)
+    end
+    local mail=Card("Collected mail gold","reviewChanges","mailGoldSummary")
+    Line(mail,function() return "A private chat total of the money received, shown when you close the mailbox. Fees and deposits aren't deducted." end)
+    Line(mail,function() return "Example: |cffffd100TwichUI|r  Collected 12|cffffd100g|r 40|cffc7c7cfs|r from your mail." end,"body")
+    local ledger=Card("What the ledger records","auctionHouse")
+    for _,row in ipairs(K.pages.goldLedger.rows) do
+        if row.kind=="status" then
+            w.focus[row.id]=(row:GetName()=="Mail total" and mail or ledger).frame
+            if row:GetName()~="Mail total" then
+                Line(ledger,function() return row:GetName()..": |cffffd100"..tostring(row.value()).."|r\n"..tostring(row.detail() or "") end)
+            end
+        end
+    end
     U.OnRefresh(w,function()
         w:SetHeight(H.Columns(w,cards,0,columns)+6)
     end)

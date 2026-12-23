@@ -21,7 +21,7 @@ local function Reset() c.TwichUIDB.quickAccess = nil; QA.shown = {} end
 
 -- what the window lets through: a feature page that is not already in the list
 local pinned = { overview = true, notifications = true, reminders = true, healerWatch = true, qol = true,
-  chronicle = true, navigation = true, workshop = true, magicInventory = true, auction = true }
+  chronicle = true, navigation = true, workshop = true, magicInventory = true, goldLedger = true }
 local function Eligible(key) return QA.Eligible(K.pages[key], pinned) end
 local function Visits(key, n, gap)
   for _ = 1, n do QA.Visit(key); now = now + (gap or 11 * MIN) end

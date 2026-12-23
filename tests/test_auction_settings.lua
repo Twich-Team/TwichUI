@@ -7,13 +7,13 @@ local c, S = SettingsClient({ beforeDescribe = function(client)
     end
 end })
 local R, K = c.TwichUI, S.K
-local page, cards, switches, details = K.pages.auction, {}, {}, nil
+local page, cards, switches, details = K.pages.goldLedger, {}, {}, nil
 for _, row in ipairs(page.rows) do
     if row.card then cards[#cards + 1] = row.card end
     if row.switch then switches[row.switch] = row end
     if row.settingsSecondary then details = row end
 end
-assert(#cards == 1 and details and details:GetName() == "Totals explained")
+assert(#cards == 1 and details and details:GetName() == "What is tracked")
 assert(not switches.auctionPosting, "the removed Sell from Bags tab has no setting")
 local setting = switches.mailGoldSummary.setting
 local before = setting:GetValue()

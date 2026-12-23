@@ -255,7 +255,7 @@ do
   assert(children == 26, "twenty-six secondary pages: " .. children)
   assert(#K.Tabs("adventure") == 3 and K.Tabs("adventure")[2].key == "adventureTracker",
     "the Tracker designer is a tab under the existing Adventure Center sidebar entry")
-  assert(#K.Tabs("overview") == 0 and #K.Tabs("auction") == 0, "a feature without pages under it has no tabs")
+  assert(#K.Tabs("overview") == 0 and #K.Tabs("goldLedger") == 0, "a feature without pages under it has no tabs")
   do   -- Markers: its own list in Everyday, then the two kinds of marker cycling and the bar, each a tab of its own
     local labels = {}
     for _, t in ipairs(K.Tabs("markers")) do labels[#labels + 1] = K.TabLabel(t) end
@@ -2194,7 +2194,7 @@ do
   local f = QA.Records()
   assert(f.overview == nil and f.profiles == nil and f.sharing == nil and f.troubleshooting == nil, "utility pages are never counted")
   -- primary category membership does not prevent a feature from becoming a shortcut.
-  UI.Navigate("chronicle"); UI.Navigate("auction")
+  UI.Navigate("chronicle"); UI.Navigate("goldLedger")
   assert(f.chronicle and f.auction, "categorized features are tracked")
 
   -- the window coming back is not a visit; a command naming a page is
