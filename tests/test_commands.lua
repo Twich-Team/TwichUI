@@ -20,9 +20,10 @@ assert(SL.TWICHUI == a.TwichUI.RunCommand)
 
 -- help
 out = {}; SL.TWICHUI("")
-local n = #out; assert(n == 22, n); assert(out[1]:find("commands"))
+local n = #out; assert(n == 23, n); assert(out[1]:find("commands"))
 local noarg = table.concat(out, "\n")
 assert(noarg:find("/tui mapdiag", 1, true), "map support command is discoverable")
+assert(noarg:find("/tui ahdiagnose", 1, true), "Auction House report command is discoverable")
 assert(noarg:find("/tui profile diagnose",1,true),"profile support command is discoverable")
 local diagnosed
 a.TwichUI.Profiles.Command=function(arg) diagnosed=arg end
