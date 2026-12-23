@@ -282,7 +282,7 @@ function S.SharingSend(ctx, view, width, api)
     local more = Words(pick, "", "muted", 0, bodyH - 50 - 24, width)
 
     -- the whole setup: what kinds of thing go, on the left
-    local kinds = U.Panel(contents, 0, 50, 420, bodyH - 50)
+    local kinds = U.Panel(contents, 0, 50, 420, 340)
     local KIND = { { "twichui", "TwichUI settings" }, { "eui", "EllesmereUI profile" }, { "editMode", "Edit Mode layout" }, { "addons", "Other addons" } }
     local checks = {}
     for i, def in ipairs(KIND) do
@@ -418,6 +418,8 @@ function S.SharingSend(ctx, view, width, api)
                 row:SetEnabled(not e.locked and (saved or include.addons or ST.capture ~= nil))
             end
         end
+        -- the panel ends with its rows, not at the foot of the page
+        list:SetHeight(math.max(340, math.min(bodyH - 50, 92 + math.min(ROWS, #shown) * 38)))
         none:SetShown(#shown == 0)
         none:SetText(#entries == 0 and (saved and "This saved setup has no other addon settings."
             or "Scan once to find which addons have settings you can share.") or "No addon matches your search.")
@@ -519,6 +521,8 @@ function S.SharingSend(ctx, view, width, api)
             line.icon:SetShown(item ~= nil); line.title:SetText(item and item[1] or ""); line.detail:SetText(item and item[2] or "")
         end
         rest:SetText(#items > #lines and ("and " .. (#items - #lines) .. " more") or "")
+        local tall = math.max(240, math.min(bodyH - 58, 86 + math.min(#items, #lines) * 52))
+        to:SetHeight(tall); included:SetHeight(tall)
         local pack = not S.reviewPrivacy and scope ~= "reminder" and Pack()
         local bytes = pack and next(pack.tables) and ST.PackBytes(pack)
         local route = not S.reviewPrivacy and audience == "player" and recipient ~= "" and select(2, SH.Route(SH.FullName(recipient)))

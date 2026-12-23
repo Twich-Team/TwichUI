@@ -229,7 +229,7 @@ function S.SharingReceive(ctx, view, width, api)
     local face = card:CreateTexture(nil, "ARTWORK"); face:SetSize(96, 96); face:SetPoint("TOPLEFT", 28, -28)
     local inviteTitle = Words(card, "", "title", 148, 46, width - 176)
     local inviteWhat = Words(card, "", "heading", 148, 86, width - 176)
-    local inviteNote = Words(card, "Nothing has been downloaded or changed. Declining tells them you said no.", "muted", 148, 118, width - 176, 2)
+    local inviteNote = Words(card, "Nothing has been downloaded or changed. Review what it holds first: you accept the download on the next step.", "muted", 148, 118, width - 176, 2)
     U.Button(card, "Decline", 28, 200, 160, function()
         if S.reviewPrivacy then return end
         if Incoming() then SH:Respond(sender, false) end
