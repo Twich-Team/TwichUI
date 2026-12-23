@@ -56,11 +56,6 @@ local function Writable(profile) return not S.reviewPrivacy and profile==Generat
 local function RulesFor(section) return function(row) return row.section and row.section:GetName()==section end end
 
 local HEIGHT,SHELF=574,290
-local LOOT_ACTIONS={
-    {id="lootRolls:place-the-cards",label="Place"},
-    {id="lootRolls:preview-a-sample-roll",label="Try a roll"},
-    {id="lootRolls:position",label="Reset place"},
-}
 local function Capital(text) return (tostring(text or ""):gsub("^%l",string.upper)) end
 
 local function LootPanel(parent,width,w)
@@ -698,30 +693,11 @@ local function LootSample(parent,width,height,w)
         if victory and card.victory and card.victory.timer then
             card.victory.timer:Cancel();card.victory.timer=nil
         end
-        card:SetScale(math.min((width-12)/card:GetWidth(),(height-134)/h,LR.Get("scale")/100))
+        card:SetScale(math.min((width-12)/card:GetWidth(),(height-84)/h,LR.Get("scale")/100))
         card.body:EnableMouse(false);card.iconHit:EnableMouse(false);card.close:EnableMouse(false);card.toggle:EnableMouse(false)
         for _,button in pairs(card.buttons) do button:EnableMouse(false) end
     end
     picker=Drop(parent,w,0,0,width,choices,kind,function(v) kind=v;Paint() end)
-    local actions
-    if w.page=="lootRolls" then
-        -- Placing and trying the card belong with the card, not in the middle of its settings.
-        actions=C.Frame(w.ctx,"Frame",parent)
-        actions:SetSize(width,32);actions:SetPoint("TOP",card,"BOTTOM",0,-18)
-        local buttons={}
-        local each=math.floor((width-16)/3)
-        for i,spec in ipairs(LOOT_ACTIONS) do
-            local row=K.rowsById[spec.id]
-            if row then
-                local b=U.Button(actions,spec.label,(i-1)*(each+8),0,each,function() if row:Enabled() then row.click() end end,"secondary",30)
-                C.Tooltip(w.ctx,b,{title=row:GetName(),text=row:GetTooltip()})
-                buttons[#buttons+1]={button=b,row=row};w.focus[spec.id]=b
-            end
-        end
-        U.OnRefresh(parent,function()
-            for _,entry in ipairs(buttons) do entry.button:SetEnabled(entry.row:Enabled()) end
-        end)
-    end
     function w:OnPreviewTabChanged(key) Paint() end
     parent:HookScript("OnHide",function() lastVictory=nil;if V then V.ClearCard(card) end end)
     parent:HookScript("OnShow",Paint)
@@ -730,12 +706,15 @@ local function LootSample(parent,width,height,w)
 end
 
 S.Register("lootRolls",function(w)
-    U.CombatWorkspace(w,{previewTitle="Card appearance sample",preview=LootSample,pages={"lootRolls"},
+    U.CombatWorkspace(w,{previewTitle="Card appearance sample",preview=LootSample,previewHeight=270,pages={"lootRolls"},
+        -- Placing and trying the card belong with the card, not in the middle of its settings.
+        actions={
+            {id="lootRolls:place-the-cards",label="Place"},
+            {id="lootRolls:preview-a-sample-roll",label="Try a roll"},
+            {id="lootRolls:position",label="Reset place"},
+        },
         tabs={
-            {key="cards",label="Roll Cards",groups={{title="Roll cards",rows={"lootRolls",function(row)
-                    for _,action in ipairs(LOOT_ACTIONS) do if row.id==action.id then return false end end
-                    return row.section and row.section:GetName()=="Size and place"
-                end,RulesFor("What a card shows"),RulesFor("Loot cards")}}}},
+            {key="cards",label="Roll Cards",groups={{title="Roll cards",rows={"lootRolls",RulesFor("Size and place"),RulesFor("What a card shows"),RulesFor("Loot cards")}}}},
             {key="countdown",label="Countdown",groups={{title="Countdown bar",rows={RulesFor("Countdown bar")}}}},
             {key="victory",label="Win Notifications",groups={{title="Winning a roll",rows={RulesFor("Victory Celebration")}}}},
         }})

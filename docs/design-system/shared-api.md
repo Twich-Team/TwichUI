@@ -226,3 +226,5 @@ A feature with distinct tasks declares them in `S.Workspaces[feature]` as `{ rou
 ## Guided workflow (Settings Center)
 
 `S.Workflow(ctx,parent,spec)` in `TwichUI_Settings/center/Workflow.lua` is the one step-by-step framework: a step indicator with check marks, one body frame per step (kept, so choices survive Back), and a footer with Cancel, Back and one primary action with inline validation. `spec.message(key)` returns what blocks a step; `spec.final` and `spec.finish` name the acting step. It lives inside a page and is never its own window. `S.StepIndicator` is the indicator alone.
+
+`U.CombatWorkspace` `actions = {{id, label}}`: button rows drawn as a row under the preview instead of in a tab (`label` may be a function). `U.Settle(frame)` sets the anchors again, one frame later, on anything the client left without a screen position.

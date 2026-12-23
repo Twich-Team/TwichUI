@@ -146,10 +146,15 @@ local function ClassBars(w)
     U.CombatWorkspace(w,{
         pages={"classBars","classBarsLayout","classBarsLook","classBarsEffects"},
         defaultTab=w.combatTabByRoute[w.page], previewTitle="Resource bar sample",previewHeight=300,preview=ClassBarsPreview,
+        actions={
+            {id="classBars:preview",label=function() return R.ClassBars.PreviewActive() and "Hide on screen" or "Show on screen" end},
+            {id="classBars:move-the-bars",label=function() return R.ClassBars.PositioningActive() and "Finish moving" or "Move bars" end},
+            {id="classBars:reset-position",label="Reset place"},
+        },
         tabs={
             {key="overview",label="General",groups={
                 Group("Display",{"classBars","classBars:showing-now","classBarsShow","classBarsFadeIdle","classBarsHideDead","classBarsHideMounted","classBarsHideVehicle"}),
-                Group("In-game placement and preview",{"classBars:preview","classBarsSampleLevel","classBarsSamplePoints","classBars:move-the-bars","classBars:reset-position"}),
+                Group("On-screen preview values",{"classBarsSampleLevel","classBarsSamplePoints"}),
                 Group("Reset visibility",{"classBars:when-to-show-2"}),
             }},
             {key="layout",label="Layout",groups=layout},

@@ -108,6 +108,8 @@ function U.CombatWorkspace(w,spec)
         if changed and w:IsVisible() and S.ReflowText then S.ReflowText() end
         return true
     end
+    -- Rows drawn as buttons under the sample instead of in a tab.
+    for _,action in ipairs(spec.actions or {}) do assigned[action.id]=true end
     local sections={unpack(spec.tabs)}
     if master then
         local order={overview=1,general=1,display=1,range=1,appearance=2,border=2.1,overrides=2.2,behavior=3,replies=3,conditions=3,effects=3,visibility=4,layout=5,tracker=5,bars=5}
@@ -204,6 +206,21 @@ function U.CombatWorkspace(w,spec)
         local sample=C.Frame(ctx,"Frame",pane)
         U.Place(sample,pane,0,40,previewWidth,math.min(height-40,spec.previewHeight or height-40))
         spec.preview(sample,previewWidth,sample:GetHeight(),w)
+        local shown={}
+        for _,action in ipairs(spec.actions or {}) do
+            local row=K.rowsById[action.id]
+            if row and row.kind=="button" then shown[#shown+1]={row=row,label=action.label,id=action.id} end
+        end
+        local each=#shown>0 and math.floor((previewWidth-8*(#shown-1))/#shown)
+        for i,entry in ipairs(shown) do
+            local function Label() return type(entry.label)=="function" and entry.label() or entry.label end
+            local b=U.Button(pane,Label(),(i-1)*(each+8),sample:GetHeight()+50,each,function()
+                if entry.row:Enabled() then entry.row.click();w:Refresh() end
+            end,"secondary",30)
+            C.Tooltip(ctx,b,{title=entry.row:GetName(),text=entry.row:GetTooltip()})
+            w.focus[entry.id]=b
+            U.OnRefresh(pane,function() b:SetLabel(Label());b:SetEnabled(entry.row:Enabled()) end)
+        end
     end
     w.review.combatTab=function(key) return Select(key) end
     w.review.compact=function() return S.ReviewForesight1080() end
