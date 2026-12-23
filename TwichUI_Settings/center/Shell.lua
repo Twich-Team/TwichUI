@@ -298,7 +298,7 @@ end
 local function Build()
     if win then return end
     win=CreateFrame("Frame","TwichUISettingsCenterWindow",UIParent); win:SetSize(WIDTH,HEIGHT); win:SetPoint("CENTER"); win:SetFrameStrata("DIALOG"); win:SetClampedToScreen(true); win:EnableMouse(true); win:SetMovable(true); win:Hide()
-    ctx=Q.Context(win); ctx.reskin = S.Reskin; ctx.fill = S.Fill
+    ctx=Q.Context(win); ctx.reskin = S.Reskin; ctx.fill = S.Fill; ctx.surface = S.Surface
     -- tone, not noise: the shell keeps a trace of its material and the panels inside it are smooth
     ctx.materialStrength = { window = .3, panel = .08 }
     -- secondary words a step brighter than the shared default, while the theme's own color is unchanged

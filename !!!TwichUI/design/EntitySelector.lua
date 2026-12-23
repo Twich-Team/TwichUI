@@ -197,7 +197,8 @@ function C.EntitySelector(parent, opts)
     local value, valueState
     local frame = C.Frame(ctx, "Button", parent)
     frame:SetSize(width, HEIGHT)
-    C.Floating(ctx, parent, frame)
+    -- a field sits among cards, so it wears their surface; the floating rim is kept for its popup
+    if ctx.surface then ctx.surface(frame, "raised", "BACKGROUND", -4) else C.Floating(ctx, parent, frame) end
     frame:RegisterForClicks("LeftButtonUp")
 
     local icon = frame:CreateTexture(nil, "ARTWORK")

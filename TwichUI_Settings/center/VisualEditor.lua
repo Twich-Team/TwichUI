@@ -280,7 +280,15 @@ function S.VisualEditor(w, spec)
             end
             return out
         end,
-        select = function(node) Select(node and (node.object == "border" and "border" or node.key == "background" and node.object or node.key) or nil) end,
+        select = function(node, button)
+            local key = node and (node.object == "border" and "border" or node.key == "background" and node.object or node.key) or nil
+            -- parts can cover the whole background: clicking the selected part again reaches what is under it
+            if button == "LeftButton" and key and key == selected and surfaces.background
+                and key ~= "background" and key ~= "border" and key ~= "whole" then
+                key = "background"
+            end
+            Select(key)
+        end,
         menu = function(node)
             local key = node and (node.object == "border" and "border" or node.key == "background" and node.object or node.key)
             local out = Actions(key)
@@ -296,6 +304,7 @@ function S.VisualEditor(w, spec)
         end,
         idle = function()
             if E and E.move then return "Click a part to select it. Drag parts to arrange them; drag one onto the list to remove it." end
+            if surfaces.background then return "Click any part to edit it. Click it again for the background." end
             return "Click any part of the preview to edit it."
         end,
     })
@@ -492,6 +501,26 @@ function S.VisualEditor(w, spec)
     end, { art = "select", text = "Select part", chevron = true, label = "Select part of the design" })
     chooser:SetParent(selectButton); chooser:ClearAllPoints(); chooser:SetPoint("BOTTOMLEFT", selectButton, "BOTTOMLEFT", 0, 0)
     context:Add(selectButton, { group = "select", first = true })
+    -- Reset sits at the end of the bar, before Remove, as in the tracker editor: the selection's own settings
+    -- go back to their defaults in one step, which Undo takes back.
+    local function Changed()
+        local object, out = ObjectOf(selected), {}
+        if not object then return out end
+        for _, row in ipairs(rows) do
+            local setting = objects[row.id] == object and Setting(row)
+            local default = setting and setting.GetDefaultValue and setting:GetDefaultValue()
+            if setting and default ~= nil and type(default) ~= "table" and setting:GetValue() ~= default and row:Shown() == true and row:Enabled() then
+                out[#out + 1] = setting
+            end
+        end
+        return out
+    end
+    local reset = V.ToolButton(ctx, w, "reset", function()
+        local list = Changed()
+        if #list > 0 then Act(function() for _, setting in ipairs(list) do setting:SetValue(setting:GetDefaultValue()) end end) end
+    end, { label = "Reset to default", body = "Puts the selected item's settings back to how they shipped. Undo takes it back." })
+    context:Add(reset, { group = "destroy", side = "end", shown = function() return ObjectOf(selected) ~= nil end,
+        enabled = function() return #Changed() > 0 end })
     if E and E.remove then
         local remove = V.ToolButton(ctx, w, "remove", function() Remove(Selected()) end, { label = E.removeLabel or "Remove" })
         context:Add(remove, { group = "destroy", side = "end", shown = function() local id = Selected(); return id ~= nil and Removable(id) end })

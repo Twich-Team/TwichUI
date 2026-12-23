@@ -768,7 +768,13 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
     local ghostIcon=ghost:CreateTexture(nil,"ARTWORK"); ghostIcon:SetSize(24,24); ghostIcon:SetPoint("LEFT",7,0)
     local ghostLabel = C.Text(ctx, ghost, "body", ""); ghostLabel:SetPoint("LEFT", 38, 0); ghostLabel:SetPoint("RIGHT", -26, 0); ghostLabel:SetWordWrap(false)
     local ghostInvalid=C.Text(ctx,ghost,"controlLabel","!","error"); ghostInvalid:SetPoint("RIGHT",-8,0); ghostInvalid:Hide()
-    local marker = C.Frame(ctx, "Frame", f); marker:SetHeight(3); marker:SetFrameLevel(f:GetFrameLevel() + 4); C.Fill(ctx, marker, "accentText"); marker:Hide()
+    local ghostPlace=C.Text(ctx,ghost,"controlLabel","","accentText"); ghostPlace:SetPoint("RIGHT",-8,0)
+    ghostLabel:SetPoint("RIGHT",-52,0)
+    Edge(ctx,ghost,"accentText",.9)(true)
+    local marker = C.Frame(ctx, "Frame", f); marker:SetHeight(4); marker:SetFrameLevel(f:GetFrameLevel() + 4); C.Fill(ctx, marker, "accentText"); marker:Hide()
+    for _, side in ipairs({ "LEFT", "RIGHT" }) do
+        local cap=C.Fill(ctx,marker,"accentText"); cap:ClearAllPoints(); cap:SetSize(4,14); cap:SetPoint(side,marker,side,0,0)
+    end
     local insertion = C.Art(ctx,marker,"Controls/dropdown_chevron","OVERLAY"); insertion:SetSize(12,9); insertion:SetPoint("BOTTOM",marker,"TOP",0,-1)
     local pointerDrag = false
     local function Paint()
@@ -801,6 +807,7 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
             marker:SetPoint("RIGHT", rows[target], p .. "RIGHT", -2, source < target and -2 or 2)
         end
         ghostInvalid:SetShown(source~=nil and not valid)
+        ghostPlace:SetText(source and valid and target and ("to " .. target) or "")
         ghostLabel:SetTextColor(ctx:Color(valid and "bodyText" or "error"))
     end
     local function Order() local copy={}; for i,item in ipairs(items) do copy[i]=item end; return copy end
@@ -813,13 +820,13 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         self:EndDrag(false); source, target, valid = index, index, true
         local item=items[index]
         ghostLabel:SetText(item.ghostLabel or item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
-        ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", rows[index], "BOTTOMLEFT", 34, -4)
+        ghost:ClearAllPoints(); ghost:SetPoint("LEFT", rows[index], "RIGHT", 10, 0)
         C.OpenFloating(ctx,ghost,rows[index],"drag"); Paint(); return true
     end
     function f:MoveDrag(index, allowed)
         if not source then return false end
         target = items[index] and index or nil; valid = target ~= nil and allowed ~= false and not items[target].disabled
-        if target and not pointerDrag then ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", rows[target], "BOTTOMLEFT", 34, -4) end
+        if target and not pointerDrag then ghost:ClearAllPoints(); ghost:SetPoint("LEFT", rows[target], "RIGHT", 10, 0) end
         Paint(); return valid
     end
     function f:EndDrag(ok)
@@ -833,7 +840,8 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
     local function Follow()
         if not f:IsVisible() then f:EndDrag(false); return end
         local px,py=GetCursorPosition(); local scale=f:GetEffectiveScale(); local x,y=px/scale,py/scale
-        local gscale=ghost:GetEffectiveScale(); ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",px/gscale+12,py/gscale+12)
+        local gscale=ghost:GetEffectiveScale(); local right=f:GetRight() and f:GetRight()*scale or px
+        ghost:ClearAllPoints(); ghost:SetPoint("LEFT",UIParent,"BOTTOMLEFT",math.max(px+28,right+8)/gscale,py/gscale)
         local found
         for i,row in ipairs(rows) do
             local l,r,b,t=row:GetLeft(),row:GetRight(),row:GetBottom(),row:GetTop()

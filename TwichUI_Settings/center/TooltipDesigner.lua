@@ -827,7 +827,6 @@ function S.TooltipDesigner(parent, width, w)
             { label = "Move up", enabled = function() return CanShift(-1) end })
         Button("rowDown", nil, "move", HasVisibility, function() ShiftLine(1) end,
             { label = "Move down", enabled = function() return CanShift(1) end })
-        Button("remove", nil, "destroy", Removable, function() Remove() end, { label = "Remove", side = "end" })
         Button("reset", "Reset layout", "reset", function() return env.layout() ~= nil and env.subject() == "item" end, function()
             U.Confirm(w, "Restore the default layout? Save applies it to your tooltip.", function()
                 env.edit(function() d.ResetLayout(true) end)
@@ -835,6 +834,8 @@ function S.TooltipDesigner(parent, width, w)
             end, { title = "Reset layout", accept = "Restore" })
         end, { side = "end", label = "Reset layout", body = "Puts back the short default: the suggestion and the values, with the details under Hold Shift.",
             enabled = function() return env.writable() and Signature() ~= Words(true, env.layout().DEFAULT_LINES) end })
+        -- reset first, then remove, the order every editor uses
+        Button("remove", nil, "reset", Removable, function() Remove() end, { label = "Remove", side = "end" })
 
     end
     local function BuildInspector()

@@ -577,7 +577,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
         hit:SetScript("OnClick", function(_, button)
             local current = stage.byKey[key]
             if not current or Busy() then return end
-            spec.select(current)
+            spec.select(current, button)
             if button == "RightButton" then stage:OpenMenu(stage.byKey[key] or current) end
         end)
         hit:SetScript("OnDragStart", function(self)
