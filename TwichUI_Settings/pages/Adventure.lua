@@ -6,10 +6,10 @@ local K = R.SettingsKit
 
 K.Page({
     key = "adventure", icon = "explore", name = "Adventure Center", order = 62, group = "journey",
-    description = "Where to go next, a run tracker, the loot index and wishlist, readiness, and a private player journal.",
+    description = "Where to go next, groups and recruits, the loot index and wishlist, readiness, and a private player journal.",
     keywords = "adventure center dungeon raid journal loot index wishlist tracker run summary readiness bank shopping player rating notes group finder recommend",
     overview = {
-        label = "Adventure Center", tip = "Recommendations, run tracker, loot index, readiness and a private player journal.",
+        label = "Adventure Center", tip = "Recommendations, group finding, loot index, readiness and a private player journal.",
         status = function() return K.OnOff(R:Enabled("adventureCenter")) end,
     },
     build = function()

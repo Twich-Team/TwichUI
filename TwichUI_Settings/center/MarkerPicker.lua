@@ -9,7 +9,7 @@ local U = S.Components
 local TILE, GAP = 58, 8
 
 function U.MarkerPicker(parent, width, w, sections)
-    local columns = width >= 900 and 4 or width >= 620 and 3 or 2
+    local columns = width >= 900 and 4 or width >= 620 and 2 or 1
     local each = math.floor((width - (columns - 1) * GAP) / columns)
     local y = 0
     local function Set(item, on)
@@ -20,7 +20,7 @@ function U.MarkerPicker(parent, width, w, sections)
     for _, section in ipairs(sections) do
         local items = section.items
         U.Section(parent, section.label, 0, y + 4, width - 200)
-        for i, bulk in ipairs({ { "Show all", true }, { "Hide all", false } }) do
+        for i, bulk in ipairs({ { section.states and "All on" or "Show all", true }, { section.states and "All off" or "Hide all", false } }) do
             local button = U.Button(parent, bulk[1], width - 188 + (i - 1) * 96, y, 92, function()
                 for _, item in ipairs(items) do Set(item, bulk[2]) end
                 w:Refresh()
@@ -46,6 +46,7 @@ function U.MarkerPicker(parent, width, w, sections)
             local art = tile:CreateTexture(nil, "ARTWORK")
             art:SetTexture(item.art); U.Place(art, tile, 10, 8, 42, 42)
             local name = U.Text(tile, item.label, "controlLabel", 60, 10, each - 94)
+            name:SetWordWrap(false)
             local state = U.Text(tile, "", "muted", 60, 32, each - 94)
             R.Interact.Tip(tile, item.label, item.tip or "Click to show or hide these on the map.")
             U.OnRefresh(parent, function()
@@ -55,7 +56,7 @@ function U.MarkerPicker(parent, width, w, sections)
                 art:SetDesaturated(not on or not can)
                 art:SetAlpha(on and can and 1 or .45)
                 name:SetAlpha(can and 1 or .5)
-                state:SetText(on and "Shown" or "Hidden")
+                state:SetText(on and (section.states or {})[1] or on and "Shown" or (section.states or {})[2] or "Hidden")
             end)
             w.focus[item.row] = tile
         end

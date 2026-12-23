@@ -1410,6 +1410,8 @@ function M.SettingsCleanPlan(focused)
         Page("stat-priority-drag","statWeights","drag")
         -- not reviewed yet
         Page("adventure-tank","adventure","combatTab","tank")
+        Page("adventure-find","adventure","combatTab","group")
+        Page("adventure-recruit","adventure","combatTab","recruitment")
         Page("home","overview")
         Page("explore","explore")
         Page("whats-new","whatsNew")

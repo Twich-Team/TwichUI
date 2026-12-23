@@ -4,40 +4,6 @@ local U, C = S.Components, R.DesignComponents
 local A = R.Adventure
 local K = R.SettingsKit
 
-local function Fields(parent, ids, x, y, width)
-    for _, id in ipairs(ids) do
-        local _, h = U.Field(parent, id, x, y, width)
-        y = y + (h or 36) + 6
-    end
-end
-
-local function SectionRows(...)
-    local names={}
-    for _,name in ipairs({...}) do names[name]=true end
-    return function(row) return row.section and names[row.section:GetName()] end
-end
-local function Group(title,...)
-    return {title=title,rows={SectionRows(...)}}
-end
-local function Tab(key,label,...)
-    return {key=key,label=label,groups={...}}
-end
-
--- The same elements re-wrapped into short rows, so a wide one-row tracker can be read.
-local function Magnified(layout)
-    local copy = A.TrackerLayout.Normalize(layout)
-    local row, used = 1, 0
-    for _, part in ipairs(copy.items) do
-        if part.visible then
-            local weight = part.id == "portraits" and 4 or part.id == "route" and 6 or part.id == "name" and 2 or 1
-            if used > 0 and used + weight > 6 and row < 4 then row, used = row + 1, 0 end
-            part.row, part.align, used = row, "Left", used + weight
-        end
-    end
-    copy.align, copy.single = "Left", false
-    return copy
-end
-
 -- Route dungeons with drawn paths, shown on their native floor. Read only.
 local ROUTE_SAMPLES = { 389, 36, 34, 209 }
 local function RouteSamples()
@@ -130,19 +96,36 @@ local function RouteMap(parent, width, height)
     return Show
 end
 
-local function CenterPreview(parent,width,height,w)
-    local tracker=U.Panel(parent,0,0,width,120,"worked_iron")
-    local sample=S.TrackerSample(w,tracker,width,120)
-    local caption=U.Text(parent,"Magnified · same elements, wrapped here for reading","supporting",0,128,width)
-    local close=U.Panel(parent,0,150,width,234,"worked_iron")
-    local magnified=S.TrackerSample(w,close,width,234)
-    local function PaintTracker()
-        local layout=A.TrackerLayout.Get("floating")
-        sample:Paint(layout,"During run","floating")
-        magnified:Paint(Magnified(layout),"During run","floating")
+-- The run summary card as your two choices shape it, with made-up results.
+local function SummarySample(parent,width,w)
+    local card=U.Panel(parent,0,0,width,392,"worked_iron")
+    local banner=card:CreateTexture(nil,"ARTWORK")
+    U.Place(banner,card,8,8,width-16,104)
+    banner:SetTexture(R.PATH..[[media\adventure\banner-deadmines.tga]])
+    U.Text(card,"Run Summary","sectionTitle",18,18,width-36)
+    U.Text(card,"The Deadmines","heading",18,84,width-36)
+    local lines={{"Bosses defeated","6 of 6"},{"Quests progressed","3"},{"Gold looted","1g 42s"},{"Items","4"},{"Deaths","1"},{"Time","34:10"}}
+    for i,line in ipairs(lines) do
+        local y=124+(i-1)*30
+        U.Text(card,line[1],"body",20,y,width-150)
+        local value=U.Text(card,line[2],"controlLabel",width-130,y,110); value:SetJustifyH("RIGHT")
     end
-    U.OnRefresh(parent,PaintTracker);PaintTracker()
-    local edit=U.Button(parent,"Dungeon Tracker",0,396,width,function() U.Go("adventureTracker") end,"primary",36)
+    local nudge=U.Text(card,"Rate the people you ran with. Only you see it.","supporting",20,310,width-40)
+    local rate=U.Button(card,"Rate group",20,344,width-40,function() end,"secondary",30)
+    rate:EnableMouse(false)
+    local off=U.Text(card,"The summary card is off.","supporting",20,372,width-40); off:SetJustifyH("CENTER")
+    U.OnRefresh(parent,function()
+        local shown=A.Store.Get("summaryShown")
+        off:SetShown(not shown)
+        for _,region in ipairs({card:GetRegions()}) do if region~=off then region:SetAlpha(shown and 1 or .35) end end
+        rate:SetAlpha(shown and 1 or .35)
+        nudge:SetShown(A.Store.Get("reviewReminder")==true)
+    end)
+    return card
+end
+
+local function CenterPreview(parent,width,height,w)
+    local summary=SummarySample(parent,width,w)
     local tank=U.Panel(parent,0,0,width,390,"worked_iron")
     local choices=RouteSamples()
     local chosen=1
@@ -231,25 +214,62 @@ local function CenterPreview(parent,width,height,w)
         if not S.reviewPrivacy and R.GroupFinder and R.GroupFinder.Window then R.GroupFinder.Window.ShowPreview() end
     end,"primary",36)
     function w:OnPreviewTabChanged(key)
-        local isTank=key=="tank"
-        local isTracker=key=="overview"
         local isGroup=key=="group" or key=="recruitment"
-        tracker:SetShown(isTracker);edit:SetShown(isTracker)
-        caption:SetShown(isTracker);close:SetShown(isTracker)
-        tank:SetShown(isTank)
-        listings:SetShown(isGroup);preview:SetShown(key=="group")
+        summary:SetShown(key=="overview")
+        tank:SetShown(key=="tank")
+        listings:SetShown(isGroup);preview:SetShown(isGroup)
     end
     w:OnPreviewTabChanged("overview")
 end
 
+local function Ids(...)
+    local out={}
+    for _,id in ipairs({...}) do if K.rowsById[id] then out[#out+1]=id end end
+    return out
+end
+-- Choices a player scans by picture: the same tiles as the map's marker picker.
+local function Picker(sections,ids)
+    return function(parent,width,w)
+        local kept={}
+        for _,section in ipairs(sections) do
+            local items={}
+            for _,item in ipairs(section.items) do if K.rowsById[item.row] then items[#items+1]=item end end
+            if #items>0 then kept[#kept+1]={label=section.label,items=items,states={"On","Off"}} end
+        end
+        if #kept==0 then parent:SetHeight(1); return 1 end
+        return U.MarkerPicker(parent,width,w,kept)
+    end
+end
+local function Role(row,name,art) return {row="groupFinder_"..row,label=name,art=R.PATH..[[media\groupfinder\role-]]..art..".tga",tip="Tell me when a matching listing offers this role."} end
+local BADGES={{label="Show on listings",items={
+    {row="adventureBadgeRecommend",label="Suggested dungeons",art=R.Icons.Path("explore",64),tip="Level-appropriate and upcoming dungeons above the list."},
+    {row="adventureBadgeWishlist",label="Wishlist drops",art=R.Icons.Path("lootRolls",64),tip="A star on listings whose dungeon drops something on your wishlist."},
+    {row="adventureBadgeRating",label="People you met",art=R.Icons.Path("profilesSharing",64),tip="Your private rating or shared runs beside a leader you know."},
+}}}
+local ROLES={{label="Tell me about",items={Role("recruitTank","Tanks","tank"),Role("recruitHealer","Healers","healer"),Role("recruitDamage","Damage","damage")}}}
+local function Rows(...) return {...} end
 S.Register("adventure", function(w)
     U.ConfigurationWorkspace(w,{
-        previewTitle="Gameplay preview",preview=CenterPreview,previewHeight=520,
+        previewTitle="What you see",preview=CenterPreview,previewHeight=520,
         tabs={
-            Tab("overview","Overview",Group("Adventure Center","Adventure Center"),Group("After a run","After a run")),
-            Tab("group","Group Finder",Group("Listing suggestions","Group Finder")),
-            Tab("recruitment","Recruitment",Group("Matching recruits","Recruitment alerts"),Group("Notifications and samples","Sounds","Preview listings")),
-            Tab("tank","Tank Assist",Group("Guidance","Tank Assist"),Group("Map appearance","Dungeon map appearance")),
+            {key="overview",label="After a run",groups={
+                {title="Adventure Center",rows=Rows("adventureCenter",function(row) return row.kind=="button" and row:GetName()=="Adventure Center" end)},
+                {title="When a run ends",rows=Rows("adventureSummaryShown","adventureReviewReminder")},
+            }},
+            {key="group",label="Finding groups",buildFirst=true,
+                build=Picker(BADGES),ids=Ids("adventureBadgeRecommend","adventureBadgeWishlist","adventureBadgeRating"),
+                groups={{title="Keep results current",rows=Rows("groupFinder_liveUpdates","groupFinder_liveInterval")}}},
+            {key="recruitment",label="Recruiting",buildFirst=true,
+                build=Picker(ROLES),ids=Ids("groupFinder_recruitTank","groupFinder_recruitHealer","groupFinder_recruitDamage","adventure:group-finder-preview"),
+                groups={
+                    {title="Find recruits",rows=Rows("groupFinder_recruitAlerts","groupFinder_recruitSound")},
+                    {title="How a match stands out",rows=Rows("groupFinder_recruitHighlight","groupFinder_recruitPrioritize","groupFinder_recruitMotion")},
+                }},
+            {key="tank",label="Dungeon map",groups={
+                {title="Guidance",rows=Rows("adventure:dungeon-routes","routeAutoProgress","routeMapFollowFloor","routeMapFollow")},
+                {title="Look",rows=Rows("routeMapScale","routeMapOpacity","routeMapWidth","routeMapHeight")},
+                {title="When you are not using it",rows=Rows("routeMapLocked","routeMapFade","routeMapFadeDelay")},
+            }},
         },
     })
 end)
