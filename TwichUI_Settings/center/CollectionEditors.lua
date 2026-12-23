@@ -825,7 +825,7 @@ function E.stats(parent,width,w)
     U.OnRefresh(parent,function()
         if generation~=Generation() or renderedTree~=selected then page=1;reviewSample=nil;signature=nil;generation=Generation();renderedTree=selected end
         local priority=reviewSample or Priority()
-        local rankMode=P.UsesPriority(class,selected)
+        local rankMode=P.UsesPriority(class,selected) or reviewSample~=nil   -- the drag sample is the ranking view, never laid over exact weights
         mode:SetValue(rankMode)
         explanation:SetText(rankMode and "Put the stats you want in order. Each one counts for 80% of the one above it, and stats left out count for nothing."
             or "Give each stat a value per point. For example, 2 points at weight 1.5 add 3 to an item's score.")
@@ -833,8 +833,8 @@ function E.stats(parent,width,w)
         local suggested=W.PriorityFromWeights(D.BaseWeights(class,tree.def),who and who.ratingScale)
         standing:SetText(#priority==0 and "Nothing ranked: the class weights are used"
             or table.concat(priority,",")==table.concat(suggested,",") and "Class preset" or "Changed by you")
-        standing:SetShown(rankMode or reviewSample~=nil)
-        for _,piece in ipairs({preset,clear,available,handle,addButton,ranking,list}) do piece:SetShown(rankMode or reviewSample~=nil) end
+        standing:SetShown(rankMode)
+        for _,piece in ipairs({preset,clear,available,handle,addButton,ranking,list}) do piece:SetShown(rankMode) end
         local key=selected..":"..tostring(reviewSample)..":"..table.concat(priority,",")
         local base=D.BaseWeights(class,tree.def)
         if signature~=key then
