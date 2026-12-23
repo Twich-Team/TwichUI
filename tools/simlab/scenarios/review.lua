@@ -19,6 +19,13 @@ if REVIEW.list then
 end
 local pose = plan[REVIEW.index]
 if not pose then say("REVIEW fail no pose") return end
+-- The native captures were taken with the Workshop on. Without it the Tooltip Designer has no lines of its own to
+-- select, so for those poses it is loaded here, in the lab only.
+if pose.id:find("tooltip", 1, true) then
+    R.WorkshopLauncher.Enabled = function() return true end
+    local loaded, why = R.WorkshopLauncher.Load()
+    if not loaded then say("REVIEW error workshop " .. tostring(why)) end
+end
 local ok, frame, origin, why, review = pcall(pose.open)
 if not ok then say("REVIEW fail " .. tostring(frame):sub(1, 600))
 elseif not frame then say("REVIEW pending " .. tostring(why))

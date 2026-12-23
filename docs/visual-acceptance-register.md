@@ -36,10 +36,10 @@ Owner approval is required for every row that is not `Approved`.
 |---|---|---|---|---|---|---|
 | Chat cleaning (`chatClean`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | None recorded |
 | Chat cleaning rules (`chatCleanRules`) | Rule Studio | 40 | Built | Awaiting owner acceptance | None recorded | Filters against live chat |
-| Chat cleaning channels (`chatCleanChannels`) | Standard | 41 | Built | Awaiting owner acceptance | Grid of checkboxes has no column help | Channel joins |
+| Chat cleaning channels (`chatCleanChannels`) | Standard | 41 | Built | Awaiting owner acceptance | Column help added; not yet seen in the client | Channel joins |
 | Chat cleaning live view (`chatCleanLive`) | Standard | 42 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Live hidden messages |
 | Tooltips, general tab (`tooltips`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | None recorded |
-| Tooltip Designer tab (`tooltips`) | Canvas | none | Rebuilt this batch | Awaiting owner acceptance | No background or border styling; the older Workshop window still hosts the old designer | Designed lines on real item tooltips |
+| Tooltip Designer tab (`tooltips`) | Canvas | none | Rebuilt this batch | Awaiting owner acceptance | Line and text states reviewed in the simulator; background and border stay the game's | Designed lines on real item tooltips |
 | Map Toolbar (`mapToolbar`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Toolbar on the map |
 | World Map and map places (`worldMap`, `worldMapPlaces`) | Standard | none | Built | Awaiting owner acceptance | Example samples added after de20f0ca; reviewed in simulator renders with game art, not yet seen in the client | Pins on the real map |
 | Target and player portraits (`targetArt`, `classPortrait`) | Standard | none | Built | Awaiting owner acceptance | Sample label fixed; reviewed in simulator renders with game art, not yet seen in the client | Portraits on real units |
@@ -66,10 +66,10 @@ Owner approval is required for every row that is not `Approved`.
 | Notifications (`notifications`) | Standard | 46 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Cards during play |
 | Notification appearance (`notificationsLook`) | Canvas | 47, 61 | Adjusted this batch | Awaiting owner acceptance | None recorded | Cards on screen |
 | Foresight rules (`reminders`) | Rule Studio | none in 217b835473e0 | Adjusted this batch | Awaiting owner acceptance | None found in the full review of de20f0ca | Rule evaluation in game |
-| Foresight appearance, artwork and templates (secondary views) | Canvas | none in 217b835473e0 | Built | Not reviewed | None recorded | Reminder display in game |
+| Foresight appearance, artwork and templates (secondary views) | Canvas | none in 217b835473e0 | Built | Awaiting owner acceptance | Reviewed in the simulator without game art | Reminder display in game |
 | Known ammunition (`ammoCustom`) | Standard | none | Built | Awaiting owner acceptance | Picker hint was cut off; fixed after de20f0ca | Hunter ammunition |
 | Hazard alerts (`hazard`) | Standard | 48 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Sounds in combat |
-| Hazard rules (`hazardRules`) | Rule Studio | 49 | Built | Awaiting owner acceptance | Mostly empty workspace for a one condition rule | Aura matching |
+| Hazard rules (`hazardRules`) | Rule Studio | 49 | Built | Awaiting owner acceptance | Says what you will hear under the condition; the one condition editor stays sparse until Rule Studio 2 | Aura matching |
 
 ## Adventure
 
@@ -105,7 +105,7 @@ Owner approval is required for every row that is not `Approved`.
 | Junk marking (`junkMarking`) | Rule Studio | 07-09 | Built | Awaiting owner acceptance | None recorded | Selling marked items |
 | Workshop (`workshop`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Saved market data |
 | Magic Inventory (`magicInventory`) | Rule Studio | 13-15 | Built | Awaiting owner acceptance | Destinations, safeguards, guild bank and sharing tabs unreviewed | Mail and bank transfers |
-| Auction House (`auction`) | Standard | 06 | Built | Awaiting owner acceptance | Preview is a made-up example, not the game's selling tab; owner to say whether that is enough | Listing at an auctioneer |
+| Auction House (`auction`) | Standard | 06 | Built | Awaiting owner acceptance | Sample now uses the selling tab's own lists, columns and button with example items; not yet seen in the client | Listing at an auctioneer |
 
 ## Quality of Life
 
@@ -139,7 +139,7 @@ Owner approval is required for every row that is not `Approved`.
 | Canvas empty selection and element library | Canvas | 59 (before fix) | Adjusted this batch | Awaiting owner acceptance | None recorded | None recorded |
 | Rule Studio (shared rule editor, condition library, drag) | Rule Studio | 07-15, 40 | Built | Awaiting owner acceptance | Version 2 is deferred | Rules against live data |
 | Item and Spell Selector | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Lookup of uncached items |
-| Confirmation, color picker, font and sound pickers | Dialog | none | Built | Not reviewed | None recorded | Sound playback |
+| Confirmation, color picker, font and sound pickers | Dialog | none | Built | Awaiting owner acceptance | Confirmation and color picker reviewed in the simulator; font and sound lists not rendered | Sound playback |
 | Guided workflows: profile recovery guide, first run setup, layout wizard | Workflow | none | Built | Not reviewed | Separate windows | Full run on a new character |
 | Compact layout (1920x1080) | Shell | 54 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Native 1080p check |
 

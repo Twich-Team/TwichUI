@@ -624,6 +624,134 @@ local function RefreshListings()
 end
 
 ---------------------------------------------------------------------------
+-- The settings page's sample: this page's own surfaces, lists, columns and button, filled with made-up items.
+-- It has its own frame and rows, reads no bags, searches nothing and can't post.
+---------------------------------------------------------------------------
+function A.Sample(parent, width, items)
+    ChooseLook()
+    local LW, BAND, H = math.floor(width * .36), 28, 300
+    local RX, RW = LW + 16, width - LW - 24
+    local view = CreateFrame("Frame", nil, parent)
+    view:SetSize(width, H)
+    Surface(view, "page", width, H)
+    local top = CreateFrame("Frame", nil, view)
+    top:SetPoint("TOPLEFT")
+    top:SetSize(width, BAND)
+    Surface(top, "band", width, BAND)
+    local title = Text(top, "GameFontNormal", C.title)
+    title:SetPoint("LEFT", 12, 0)
+    title:SetText("Sell from your bags")
+    local hint = Text(top, "GameFontHighlightSmall", C.faint)
+    hint:SetPoint("LEFT", title, "RIGHT", 14, 0)
+    hint:SetPoint("RIGHT", top, "RIGHT", -8, 0)
+    hint:SetWordWrap(false)
+    hint:SetText("Example items. Pick one to try the page.")
+
+    local function Label(text, x, y)
+        local fs = Text(view, "GameFontNormal", C.title)
+        fs:SetPoint("TOPLEFT", x, y)
+        fs:SetText(text)
+    end
+    Label("Your items", 10, -BAND - 8)
+    local bags = ListWell(view, LW, H - BAND - 34)
+    bags:SetPoint("TOPLEFT", 8, -BAND - 26)
+    Label("Current listings", RX + 2, -BAND - 8)
+    local market = ListWell(view, RW, 92, HEADER_H)
+    market:SetPoint("TOPLEFT", RX, -BAND - 26)
+    local function Row(y)
+        local r = CreateFrame("Frame", nil, market)
+        r:SetSize(market.rowW, LIST_ROW_H)
+        r:SetPoint("TOPLEFT", 4, y)
+        for _, k in ipairs({ "price", "qty", "item", "level", "note" }) do
+            r[k] = Text(r, "GameFontHighlightSmall", k == "price" and C.text or C.dim)
+        end
+        PlaceColumns(r, "commodity")
+        return r
+    end
+    local head = Row(-3)
+    for k, text in pairs(HEADINGS.commodity) do head[k]:SetText(text) end
+    local listings = { Row(-4 - HEADER_H), Row(-4 - HEADER_H - LIST_ROW_H), Row(-4 - HEADER_H - 2 * LIST_ROW_H) }
+
+    Label("Post", RX + 2, -BAND - 128)
+    local boxH = H - BAND - 154
+    local box = CreateFrame("Frame", nil, view, "BackdropTemplate")
+    box:SetPoint("TOPLEFT", RX, -BAND - 146)
+    box:SetSize(RW, boxH)
+    Surface(box, "well", RW, boxH)
+    local icon = box:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(30, 30)
+    icon:SetPoint("TOPLEFT", 10, -10)
+    local name = Text(box, "GameFontNormal")
+    name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, -1)
+    local have = Text(box, "GameFontHighlightSmall", C.faint)
+    have:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
+    local price = Text(box, "GameFontHighlightSmall", C.text)
+    price:SetPoint("TOPLEFT", 12, -50)
+    price:SetPoint("RIGHT", box, "RIGHT", -10, 0)
+    local warn = Text(box, "GameFontHighlightSmall", C.warn)
+    warn:SetPoint("TOPLEFT", 12, -68)
+    warn:SetPoint("RIGHT", box, "RIGHT", -100, 0)
+    warn:SetWordWrap(true)
+    local button = Btn(box, "Post", 80, function() end)
+    button:SetPoint("BOTTOMRIGHT", -8, 8)
+    button:Disable()
+
+    local rows = {}
+    local function Choose(chosen)
+        local item = items[chosen]
+        for i, r in ipairs(rows) do
+            r.sel:SetShown(i == chosen)
+            r.bar:SetShown(i == chosen)
+        end
+        for i, r in ipairs(listings) do
+            local each = item.price + (i - 1) * math.max(1, math.floor(item.price / 10))
+            r.price:SetText(Money(each))
+            r.qty:SetText(item.count * (4 - i) + i)
+            r:SetAlpha(i == 1 and 1 or .7)
+        end
+        icon:SetTexture([[Interface\Icons\]] .. item.icon)
+        name:SetText(item.name)
+        have:SetText("You have " .. item.count)
+        price:SetText(("Price each %s    Total %s"):format(Money(item.price), Money(item.price * item.count)))
+        local check = P and P.VendorCheck(P.VendorPlan("commodity", item.count, item.price, item.vendor))
+        if check and check.status == "below" then
+            local words = P.VendorWords(check, Money)
+            warn:SetText(words.title .. ". " .. words.detail)
+        else
+            warn:SetText("")
+        end
+    end
+    for i, item in ipairs(items) do
+        local r = CreateFrame("Button", nil, bags.content)
+        r:SetSize(bags.rowW, ROW_H)
+        r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+        Fill(r, C.text, 0.05, "HIGHLIGHT"):SetAllPoints()
+        r.sel = Fill(r, C.accent, 0.12)
+        r.sel:SetAllPoints()
+        r.bar = Fill(r, C.accent, 0.9, "ARTWORK")
+        r.bar:SetSize(2, ROW_H - 6)
+        r.bar:SetPoint("LEFT", 0, 0)
+        local art = r:CreateTexture(nil, "ARTWORK")
+        art:SetSize(18, 18)
+        art:SetPoint("LEFT", 6, 0)
+        art:SetTexture([[Interface\Icons\]] .. item.icon)
+        local label = Text(r, "GameFontHighlightSmall")
+        label:SetPoint("LEFT", art, "RIGHT", 6, 0)
+        label:SetWidth(bags.rowW - 70)
+        label:SetWordWrap(false)
+        label:SetText(item.name)
+        local count = Text(r, "GameFontHighlightSmall", C.faint)
+        count:SetPoint("RIGHT", -6, 0)
+        count:SetText("x" .. item.count)
+        r:SetScript("OnClick", function() Choose(i) end)
+        rows[i] = r
+    end
+    bags.content:SetHeight(#items * ROW_H)
+    Choose(1)
+    return view
+end
+
+---------------------------------------------------------------------------
 -- Market text
 ---------------------------------------------------------------------------
 local STATE_TEXT = {

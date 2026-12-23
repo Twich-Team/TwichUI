@@ -92,19 +92,21 @@ S.Register("chatCleanChannels", function(w)
     local cell = math.floor((width - 28 - nameWidth - onWidth - rulesWidth) / #categories)
     local panel = U.Panel(w, 0, 0, width, 200)
     U.Section(panel, "Channels and filters", 14, 10, width - 28)
-    U.Text(panel, "Channel", "caption", 14, 46, nameWidth)
-    U.Text(panel, "Clean", "caption", 14 + nameWidth, 46, onWidth)
+    U.Text(panel, "Clean turns a channel's filtering on. Each tick hides that kind of message there. Hover a heading for what it catches.",
+        "supporting", 14, 38, width - 28):SetMaxLines(1)
+    U.Text(panel, "Channel", "caption", 14, 66, nameWidth)
+    U.Text(panel, "Clean", "caption", 14 + nameWidth, 66, onWidth)
     for index, category in ipairs(categories) do
         local x = 14 + nameWidth + onWidth + (index - 1) * cell
         local header = CreateFrame("Frame", nil, panel)
-        U.Place(header, panel, x, 40, cell - 4, 24)
+        U.Place(header, panel, x, 60, cell - 4, 24)
         local text = U.Text(header, category.short or category.label, "caption", 0, 6, cell - 4)
         text:SetMaxLines(1)
         header:EnableMouse(true)
         H.Tip(w, header, category.label, category.text)
     end
-    U.Text(panel, "Own filters", "caption", width - 14 - rulesWidth, 46, rulesWidth)
-    local empty = U.Text(panel, "Channels appear here as you join them.", "supporting", 14, 76, width - 28)
+    U.Text(panel, "Own filters", "caption", width - 14 - rulesWidth, 66, rulesWidth)
+    local empty = U.Text(panel, "Channels appear here as you join them.", "supporting", 14, 96, width - 28)
     local rows = {}
     local function Set(row, field, value)
         if S.reviewPrivacy or not row.channel then return end
@@ -155,11 +157,11 @@ S.Register("chatCleanChannels", function(w)
             local count = 0
             for _, rule in ipairs(rules) do if rule.enabled and (rule.all or rule.channels[channel.key]) then count = count + 1 end end
             row.rules:SetText(tostring(count))
-            U.Place(row, panel, 14, 68 + (index - 1) * 46)
+            U.Place(row, panel, 14, 88 + (index - 1) * 46)
             row:Show()
         end
         for i = #list + 1, #rows do rows[i].channel = nil; rows[i]:Hide() end
-        local y = 68 + math.max(1, #list) * 46 + 10
+        local y = 88 + math.max(1, #list) * 46 + 10
         U.Place(reset, panel, 14, y)
         reset:SetEnabled(CC.Customized())
         panel:SetHeight(y + 46); w:SetHeight(y + 50)

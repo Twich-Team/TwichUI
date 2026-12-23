@@ -750,3 +750,7 @@ processes are fresh, stages are immutable within a script, and replay/incorrect
 expectation verdicts remain mandatory for selected controls. These checks do not
 establish real-client input, persistence or visual appearance. Measurements and
 serial/parallel parity are recorded in [the audit](testing-verification-audit.md).
+
+Two more limits of the screenshot review: page text draws over dialogs and popovers, which the client layers correctly,
+and the Tooltip Designer poses load the Workshop in the lab so that there are lines to select. An item the client has
+not loaded is named "Unknown" by the simulator; the client returns nothing and TwichUI falls back to its own name.

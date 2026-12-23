@@ -265,6 +265,11 @@ and text states do not open in the simulator.
 
 Profiles also gained a "Use for new characters" button, which closes the one `Redesign required` row.
 
+A third pass changed these: category cards no longer put a question mark beside "Disabled" (the game showed it too);
+chat channel columns are explained; a hazard alert says what you will hear; the Auction House sample is drawn with the
+selling tab's own parts; and an unselected Tooltip Designer says what can be done. Foresight's secondary views, the
+confirmation and the color picker were rendered and needed no change.
+
 Native checks needed for these: the two world map examples and their clicks; the category panels' switches and samples;
 dragging the map size at the client's UI scale and confirming the real window takes the new size; the tooltip example's
 wording; text fit everywhere (fonts differ in the simulator). Still unverified from before: gameplay and secure

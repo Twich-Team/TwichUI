@@ -871,7 +871,7 @@ function S.TooltipDesigner(parent, width, w)
         elseif selected == "section:game" or selected and selected:match("^game:") then
             heading, words = "Locked line", "This comes from the game or another addon. TwichUI can't move, change or hide it."
         else
-            heading, words = "Nothing selected", "Click a line or a section of the example tooltip."
+            heading, words = "Nothing selected", "Click a line or a section of the example tooltip.\n\nDrag a line to move it, or drag one in from the list on the left. Right-click a line for its choices.\n\nHold Shift, above, shows the lines kept for when Shift is down."
         end
         ui.title:SetText(heading)
         ui.detail:SetText(words)

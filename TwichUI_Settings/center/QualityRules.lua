@@ -301,6 +301,14 @@ S.Register("hazardRules", function(w)
             end,
             history = function() return session.draft:History() end,
             step = function(redo) return session:Step(redo) end, status = function(words) session:Note(words) end,
+            summaryTitle = "What you will hear",
+            summary = function()
+                local rule = Draft()
+                if not rule or not rule.spell then return "Choose an aura first." end
+                local category = HZ.CATEGORY[rule.category]
+                return ("The %s sound for %s (%s), at most once every %d seconds. Change it under Alert sound."):format(
+                    category and category[2] or "chosen", (Spell(rule.spell)) or "the aura", Event(rule):lower(), rule.throttle or HZ.THROTTLE_DEFAULT)
+            end,
             title = function() return (Spell(Draft().spell)) or "Choose a spell" end,
             sentence = function() return Event(Draft()) end,
             art = function(texture, _, size) PaintSpell(Draft().spell)(texture, size) end,

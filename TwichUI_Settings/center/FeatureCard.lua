@@ -99,6 +99,8 @@ function S.FeatureCard(parent, x, y, width, height, page, status, click)
     arrow:ClearAllPoints(); arrow:SetPoint("BOTTOMRIGHT", -14, 9)
     local function Refresh()
         local text, kind = Status(status(page))
+        -- "unknown" draws a question mark, which reads as doubt beside a feature that is simply off
+        if kind == "unknown" then kind = nil end
         icon:SetShown(kind ~= nil)
         if kind then icon:SetStatus(kind) end
         state:ClearAllPoints(); state:SetPoint("BOTTOMLEFT", kind and 36 or 16, 11); state:SetPoint("BOTTOMRIGHT", -34, 11)
