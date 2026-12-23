@@ -302,17 +302,6 @@ end
 ---------------------------------------------------------------------------
 -- Execute range: the live decoration on a sample target frame and nameplate
 ---------------------------------------------------------------------------
--- A health fill that stays smooth when the canvas enlarges it: flat color with a soft top to bottom shade.
-function S.Components.SmoothFill(texture, r, g, b)
-    texture:SetColorTexture(1, 1, 1, 1)
-    texture:SetVertexColor(1, 1, 1, 1)
-    if texture.SetGradient and CreateColor then
-        texture:SetGradient("VERTICAL", CreateColor(r * 0.7, g * 0.7, b * 0.7, 1), CreateColor(r, g, b, 1))
-    else
-        texture:SetVertexColor(r, g, b, 1)
-    end
-end
-
 function builders.executeRange(pane, height)
     local D, E = R.ExecuteRangeDisplay, R.ExecuteRange
     local ctx = pane.ctx
@@ -351,9 +340,9 @@ function builders.executeRange(pane, height)
             local under = frame:CreateTexture(nil, "ARTWORK", nil, -1)
             under:SetPoint("TOPLEFT", 1, -1); under:SetSize(181 - 52 - 2, 41)
             under:SetColorTexture(0.16, 0.05, 0.04, 1)
-            local health = frame:CreateTexture(nil, "ARTWORK", nil, 1)
+            local health = frame:CreateTexture(nil, "ARTWORK")
             health:SetPoint("TOPLEFT", 1, -1); health:SetHeight(41)
-            U.SmoothFill(health, 0.72, 0.14, 0.11)
+            health:SetColorTexture(0.72, 0.14, 0.11, 1)
             local target = Health(health, 1, 1, 181 - 52 - 2, 41)
             local plateName = C.Text(ctx, group, "supporting", "Enemy nameplate", "supportText")
             plateName:SetPoint("TOP", group, "TOPLEFT", 90, -66)
@@ -366,7 +355,13 @@ function builders.executeRange(pane, height)
             back:SetAllPoints(); back:SetColorTexture(0.16, 0.05, 0.04, 1)
             local fill = holder:CreateTexture(nil, "BORDER")
             fill:SetPoint("TOPLEFT"); fill:SetHeight(12)
-            U.SmoothFill(fill, 0.72, 0.14, 0.11)
+            fill:SetColorTexture(0.72, 0.14, 0.11, 1)
+            -- the same lit top edge and shaded foot as the unit frame sample
+            for _, line in ipairs({ { "TOP", 1, 1, 0.16 }, { "BOTTOM", 0, 3.6, 0.22 } }) do
+                local shade = holder:CreateTexture(nil, "ARTWORK")
+                shade:SetColorTexture(line[2], line[2], line[2], line[4]); shade:SetHeight(math.max(1, line[3]))
+                shade:SetPoint(line[1] .. "LEFT"); shade:SetPoint(line[1] .. "RIGHT")
+            end
             local plate = Health(fill, 20, 86, 140, 12)
             return {
                 scale = function() return 1 end,
