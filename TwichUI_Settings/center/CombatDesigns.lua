@@ -63,6 +63,7 @@ function builders.buffBack(pane, height)
     local names = { icon = "Buff icon", name = "Player names", spell = "Buff name", back = "Return spell" }
     S.VisualEditor(pane, {
         page = "buffBack", name = "Return the Favor", whole = "Whole list", height = height, single = true,
+        partNote = "These settings apply to every name in the list.",
         margins = { 60, 60 }, scenarios = scenes,
         include = function(row)
             local id = row.id

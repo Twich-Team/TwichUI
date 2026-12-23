@@ -338,13 +338,14 @@ S.Register("healerWatch", function(w)
                 {value="art",label="Flask"},{value="status",label="Status"},{value="drink",label="Drinking"},{value="chat",label="Message"},{value="panel",label="Panel"}}
             local half=math.floor((inner-6)/2)
             U.Text(parent,"Sample situation","caption",14,320,half)
-            U.Text(parent,"Edit preview element","caption",20+half,320,half)
             local choices={}
             for i,scene in ipairs(scenes) do choices[i]={value=i,label=scene[2]} end
             scenePicker=C.Dropdown(w.ctx,parent,half,choices,scenario,function(value) playing=false;Scenario(value) end)
             U.Place(scenePicker,parent,14,343)
             elementPicker=C.Dropdown(w.ctx,parent,half,selectors,selected,function(value) Select(value);Draw() end)
             U.Place(elementPicker,parent,20+half,343)
+            -- the sample is clicked directly; the list of parts stays only for the capture tool
+            elementPicker:Hide()
             local elapsed=0
             local function Play()
                 playing=not playing

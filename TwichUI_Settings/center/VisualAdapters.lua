@@ -428,7 +428,7 @@ S.Register("fishingHud", function(w)
             local scene = box:CreateTexture(nil, "BACKGROUND")
             scene:SetTexture(R.PATH .. [[media\adventure\scene-camp.tga]])
             scene:SetTexCoord(0, 1, .12, .88); scene:SetVertexColor(.5, .55, .6)
-            scene:SetAlpha(.3)   -- enough to place the pieces in the world, never competing with them
+            scene:SetAlpha(.18)   -- enough to place the pieces in the world, never competing with them
             -- the cast bar fills and starts over while the preview is on screen
             local runner, elapsed = CreateFrame("Frame", nil, box), 0
             runner:SetScript("OnUpdate", function(_, step)
@@ -461,7 +461,7 @@ S.Register("fishingHud", function(w)
                         size[key] = { w = width * scale, h = height * scale, scale = scale }
                         -- choosing one piece sets the others back, so it can be worked on alone
                         local alpha = F.Store.Get(piece.show) == false and .3 or 1
-                        if focus and SHOW[focus] and focus ~= key then alpha = math.min(alpha, .25) end
+                        if focus and SHOW[focus] and focus ~= key then alpha = math.min(alpha, .6) end
                         sample.holder:SetAlpha(alpha)
                     end
                     local toast, list, cast = size.toast, size.list, size.cast
@@ -787,6 +787,7 @@ S.Register("mapToolbar", function(w)
 
     S.VisualEditor(w, {
         page = "mapToolbar", name = "Map toolbar", whole = "Whole bar", single = true,
+        maxFit = 3,   -- a thin strip: it may be drawn larger than other designs
         values = { toolbarOrder = Saved("toolbarOrder"), toolbarOff = Saved("toolbarOff") },
         shared = "This button has no settings of its own. Drag it to move it.",
         classify = function(row)

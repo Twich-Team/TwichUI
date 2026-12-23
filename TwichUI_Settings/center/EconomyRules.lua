@@ -659,6 +659,8 @@ local function LootSample(parent,width,height,w)
     local card=cards.NewCard(parent,{preview=true})
     card:SetPoint("TOP",parent,"TOP",0,-52)
     local choices=Options(cards.SAMPLES)
+    -- one card by default; the stack is its own choice, to judge spacing and growth
+    if w.page=="lootRolls" then choices[#choices+1]={value="stack",label="Stack of cards"} end
     local picker
     local stack={}
     local lastVictory
@@ -688,7 +690,7 @@ local function LootSample(parent,width,height,w)
             view=lastVictory
         else
             lastVictory=nil
-            local sample=w.currentCombatTab=="countdown" and "auto" or kind
+            local sample=w.currentCombatTab=="countdown" and "auto" or kind=="stack" and "manual" or kind
             view=cards.SampleView(sample,w.currentLootRule)
         end
         local h=cards.Draw(card,view)
@@ -701,7 +703,7 @@ local function LootSample(parent,width,height,w)
         local scale=large and math.min((width-12)/card:GetWidth(),1.3*LR.Get("scale")/100)
             or math.min((width-12)/card:GetWidth(),(height-84)/h,kind=="auto" and w.page=="lootRules" and 1.3 or LR.Get("scale")/100)
         card:SetScale(scale)
-        local shown=large and w.currentCombatTab=="cards" and math.min(3,LR.Get("maxCards")) or 1
+        local shown=large and kind=="stack" and w.currentCombatTab=="cards" and math.min(3,LR.Get("maxCards")) or 1
         local up,gap=LR.Get("growth")=="up",LR.Get("spacing")
         local list,heights={card},{h}
         for i=2,3 do

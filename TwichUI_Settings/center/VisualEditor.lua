@@ -251,7 +251,7 @@ function S.VisualEditor(w, spec)
     local x0 = left > 0 and left + gap or 0
     local middle = width - right - gap - x0
     stage = V.Stage(w, w, x0, TOP, middle, height, {
-        margins = spec.margins,
+        margins = spec.margins, maxFit = spec.maxFit,
         measure = function()
             local fw, fh, list = view.update(ObjectOf(selected))
             parts, partByKey = list or {}, {}
@@ -661,7 +661,8 @@ function S.VisualEditor(w, spec)
         end
         title:SetText(selected and ObjectName(selected) or wholeName)
         local words = ""
-        if selected and surfaces[object] and spec.surfaceNote then words = spec.surfaceNote
+        if (object == "background" or object == "border") and selected and spec.surfaceNote then words = spec.surfaceNote
+        elseif selected and any and spec.partNote and object ~= "whole" and object ~= "background" and object ~= "border" then words = spec.partNote
         elseif not selected then words = "Click a part of the preview to edit it."
         elseif element ~= nil and not any then words = spec.shared or ("It has no settings of its own. Choose " .. wholeName .. " for size and spacing.")
         elseif element ~= nil then

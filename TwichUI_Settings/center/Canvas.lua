@@ -635,7 +635,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
         local marginX, marginY = self.editing and 150 or 60, self.editing and 170 or 80
         if spec.margins then marginX, marginY = spec.margins[1], spec.margins[2] end
         -- the first view is comfortable to work on: small objects are enlarged, up to two and a half times their size in game
-        local fit = math.min((self.width - marginX) / fw, (self.height - marginY) / fh, actual * 2)
+        local fit = math.min((self.width - marginX) / fw, (self.height - marginY) / fh, actual * (spec.maxFit or 2))
         local scale = resizing and resizing.scale or self.factor and self.factor * actual or fit
         roomX = math.max(0, (fw * scale - self.width + marginX) / 2)
         roomY = math.max(0, (fh * scale - self.height + marginY) / 2)
