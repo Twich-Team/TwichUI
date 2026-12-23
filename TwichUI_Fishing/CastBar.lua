@@ -60,7 +60,8 @@ local function Build(parent)
     local f, u
     f = CreateFrame("Frame", not parent and "TwichUIFishingCastBar" or nil, parent or UIParent)
     f:SetSize(CB.WIDTH, H.ART.castbar.ch * K)
-    f:SetFrameStrata("MEDIUM")
+    -- a picture inside another window stays in that window's layer, or it is drawn behind it
+    if not parent then f:SetFrameStrata("MEDIUM") end
     f:EnableMouse(false)
     f:Hide()
     u = {}
@@ -259,11 +260,11 @@ function CB.State() return state end
 function CB.Sample(parent)
     local f, u = Build(parent)
     f:Show()
-    return f, function(progress)
+    return f, function(progress, phase)
         local heldFrame, heldUI, heldPreview = frame, ui, CB.preview
         frame, ui, CB.preview = f, u, true
         local ok, err = pcall(function()
-            u.label:SetText(LABEL.line); H.Color(u.label, H.IVORY)
+            u.label:SetText(LABEL[phase] or LABEL.line); H.Color(u.label, H.IVORY)
             u.time:SetText(("0:%02d"):format(math.floor(18 * (1 - (progress or 0)) + .5)))
             SetProgress(progress or 0.6); CB.RefreshLines()
         end)

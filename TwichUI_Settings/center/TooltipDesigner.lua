@@ -301,28 +301,25 @@ Content.Register({
             box:SetScript("OnEscapePressed", function(self) self.escaped = true; self:ClearFocus(); env.refresh() end)
             return box
         end)
-        local swatches = {}
+        -- the shared colour picker: any colour, with the saved and recent swatches every other colour has
+        local picker
         local colors = stack:Field("Heading colour", Heading, function(f)
-            local holder = CreateFrame("Frame", nil, f); holder:SetSize(width, 28)
+            local holder = CreateFrame("Frame", nil, f); holder:SetSize(width, 32)
             return holder
-        end, 28)
+        end, 32)
         env.painter(function()
             local L = env.layout()
             if not L then return end
-            if #swatches == 0 then
-                for i, c in ipairs(L.TEXT_COLORS) do
-                    local hex = c[2]
-                    local sw = CreateFrame("Button", nil, colors.control)
-                    sw:SetSize(26, 26); sw:SetPoint("LEFT", (i - 1) * 31, 0)
-                    local fill = sw:CreateTexture(nil, "ARTWORK"); fill:SetPoint("TOPLEFT", 4, -4); fill:SetPoint("BOTTOMRIGHT", -4, 4)
-                    local rgb = L.Hex(hex); fill:SetColorTexture(rgb[1], rgb[2], rgb[3], 1)
-                    sw.ring = V.Ring(env.w.ctx, sw, 2)
-                    sw:SetScript("OnClick", function()
-                        if current then local id = current; env.edit(function() env.d.SetText(id, nil, hex) end) end
-                    end)
-                    C.Tooltip(env.w.ctx, sw, { title = (c[1]:gsub("^%l", string.upper)), width = 120 })
-                    swatches[i] = sw
-                end
+            if not picker then
+                picker = C.ColorPicker(env.w.ctx, colors.control, width, { value = { 1, .82, 0, 1 }, alpha = false,
+                    commit = function(r, g, b)
+                        local id = current
+                        if id then env.edit(function()
+                            env.d.SetText(id, nil, ("%02x%02x%02x"):format(math.floor(r * 255 + .5), math.floor(g * 255 + .5),
+                                math.floor(b * 255 + .5)))
+                        end) end
+                    end })
+                picker:SetPoint("TOPLEFT")
             end
             if not Heading() then current = nil; return end
             local id = env.selected():match("^worth:(.+)$")
@@ -330,7 +327,9 @@ Content.Register({
             if not e then return end
             if current ~= id or not field.control:HasFocus() then field.control:SetText(e.text or "") end
             current = id
-            for i, sw in ipairs(swatches) do sw.ring:SetShown(L.TEXT_COLORS[i][2] == e.color); sw:SetEnabled(env.writable()) end
+            local rgb = L.Hex(e.color)
+            if not (env.w.ctx.colorPicker and env.w.ctx.colorPicker:Owns(picker)) then picker:SetValue(rgb[1], rgb[2], rgb[3], 1) end
+            picker:SetEnabled(env.writable())
         end)
     end,
 })
@@ -704,7 +703,9 @@ function S.TooltipDesigner(parent, width, w)
             select = function(node) env.select(node and Resolve(node.key) or nil) end,
             menu = function(node) return Actions(node and Resolve(node.key) or selected) end,
             zoomed = function() ui.bar:Paint() end,
-            idle = function() return "Click a line or section. Drag \"What's it worth?\" lines to reorder; locked lines belong to the game or another addon." end,
+            idle = function() return "Click a line to edit it, or drag it to reorder." end,
+            -- the tooltip is a small object: keep the chrome allowance tight so it is drawn as large as it can be
+            margins = { 60, 110 },
         })
         art = CreateFrame("Frame", nil, ui.stage.box); art:SetAllPoints()
         art.body = CreateFrame("Frame", nil, art, "BackdropTemplate")

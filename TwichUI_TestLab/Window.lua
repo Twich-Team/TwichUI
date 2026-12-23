@@ -981,7 +981,8 @@ function W.Frame() return win end
 SLASH_TWICHUILAB1 = "/tuilab"
 SlashCmdList["TWICHUILAB"] = function(arg)
     local surface,phase=(arg or ""):match("^modern capture (%a+)%s*(%a*)$")
-    local migration=(arg or ""):match("^migration capture%s*(%a*)$")
+    local migration,batch=(arg or ""):match("^migration capture%s*(%a*)%s*(%d?)$")
+    if migration and batch~="" then migration=migration..batch end
     if migration and TL.MigrationReview then TL.MigrationReview.Start(migration)
     elseif surface and TL.Modernization then TL.Modernization.Start(surface,phase)
     elseif arg=="modern inputs" and TL.NativeHover then TL.NativeHover.Start("auction-inputs")

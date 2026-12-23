@@ -440,12 +440,12 @@ function S.VisualEditor(w, spec)
         end
     end
     -- which tool holds each row, and whether the selection has anything for it
-    local held = {}
+    local held, natural = {}, {}
     for _, row in ipairs(rows) do
         if objects[row.id] ~= "behaviour" and not quickIds[row.id] then
             local key = spec.tool and spec.tool(row)
             if key == nil then key = ToolFor(row) end
-            if key then held[row.id] = key end
+            if key then held[row.id], natural[row.id] = key, key end
         end
     end
     -- Where a tool panel would leave the inspector all but empty, its settings are shown in the inspector
@@ -695,7 +695,18 @@ function S.VisualEditor(w, spec)
             key = tool
         end
         if not popovers[key] then return false end
-        if not Has(key) then return selected ~= nil end   -- shown in the inspector instead
+        -- With no tool panel for it, the settings are in the inspector: count the ones actually on screen.
+        w.toolInline = nil
+        if not Has(key) then
+            local shown, object = 0, ObjectOf(selected)
+            for _, row in ipairs(rows) do
+                if natural[row.id] == key and objects[row.id] == object and w.focus[row.id] and w.focus[row.id]:IsVisible() then
+                    shown = shown + 1
+                end
+            end
+            w.toolInline = shown
+            return shown > 0
+        end
         popovers[key].popover:Open()
         return popovers[key].popover:IsShown()
     end

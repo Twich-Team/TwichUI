@@ -177,6 +177,7 @@ function S.WorkspaceBar(ctx, parent, width, click)
             ctx:Font(count, "supporting", "supportText")
         end
         b.art, b.text, b.count = art, text, count
+        b.mark = S.ReleaseMark(ctx, b, 14); b.mark:SetPoint("TOPRIGHT", -6, -5)
         ctx:Bind(b, function() b:Paint(b.item ~= nil and chosen ~= nil and chosen(b.item) or false) end)
         b:SetScript("OnEnter", function() over = true; Look() end)
         b:SetScript("OnLeave", function() over, down = false, false; Look() end)
@@ -217,6 +218,9 @@ function S.WorkspaceBar(ctx, parent, width, click)
                 b:Paint(chosen ~= nil and chosen(b.item))
                 local text = b.item.count and not S.reviewPrivacy and b.item.count()
                 b.count:SetText(text or "")
+                local D = R.SettingsDiscovery
+                local badge = D and D.PageBadge(b.item.route)
+                b.mark:Set(badge, badge and D.Summary(b.item.route))
             end
         end
     end

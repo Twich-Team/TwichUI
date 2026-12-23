@@ -1,7 +1,7 @@
 -- Discovery and directory pages for the Settings Center. Page identities,
 -- current status and release information come from the existing registry.
 local R = TwichUI
-local S, K = R.SettingsCenter, R.SettingsKit
+local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
 local U, D = S.Components, R.SettingsDiscovery
 local GAP = 14
 
@@ -141,6 +141,7 @@ local function CardMark(ctx, cell, page)
         local badge = D and D.Badge(page.key)
         mark:Set(badge, badge and D.Summary(page.key))
     end
+    cell.RefreshMark = Refresh
     U.OnRefresh(cell, Refresh); Refresh()
 end
 
@@ -194,26 +195,24 @@ end
 local function DrawDirectory(w, initialGroup)
     local width=w.width
     local selected,group,news=nil,initialGroup,false
-    local tiles,headers,details,filters={},{},{},{}
+    local tiles,headers,details={},{},{}
     local title=initialGroup and GroupLabel(initialGroup) or "Explore TwichUI"
     U.Text(w,title,"title",0,0,width)
     local yStart=42
     local Draw
-    local function Filter(key)
-        group=key~="new" and (key or nil) or nil; news=key=="new"; selected=nil
-        Draw(); if S.ScrollToTop then S.ScrollToTop() end
-    end
+    -- One row of filters: what to show on the left, which workspace on the right.
+    local show,pick
     if not initialGroup then
-        local choices={{key=false,label="All features"},{key="new",label="New & updated"}}
-        for _,category in ipairs(K.GROUPS) do if category.key~="home" then choices[#choices+1]=category end end
-        local cols=math.max(2,math.min(5,math.floor(width/150)))
-        local fw=math.floor((width-(cols-1)*6)/cols)
-        for i,filter in ipairs(choices) do
-            local key=filter.key
-            local button=U.Button(w,filter.label,((i-1)%cols)*(fw+6),yStart+math.floor((i-1)/cols)*39,fw,function() Filter(key) end,"secondary",34)
-            filters[#filters+1]={button=button,key=key}
-        end
-        yStart=yStart+math.ceil(#choices/cols)*39+12
+        local options={{value="all",label="All categories"}}
+        for _,category in ipairs(K.GROUPS) do if category.key~="home" then options[#options+1]={value=category.key,label=category.label} end end
+        show=C.Segmented(w.ctx,w,300,{{value="all",label="All features"},{value="new",label="New & updated"}},"all",
+            function(value) news=value=="new"; selected=nil; Draw(); if S.ScrollToTop then S.ScrollToTop() end end)
+        U.Place(show,w,0,yStart)
+        pick=C.Dropdown(w.ctx,w,220,options,"all",function(value)
+            group=value~="all" and value or nil; selected=nil; Draw(); if S.ScrollToTop then S.ScrollToTop() end
+        end,{maxRows=12})
+        U.Place(pick,w,width-220,yStart,220,32)
+        yStart=yStart+46
     end
     local cols=width>=900 and 3 or width>=560 and 2 or 1
     local cellW=math.floor((width-(cols-1)*GAP)/cols)
@@ -231,12 +230,34 @@ local function DrawDirectory(w, initialGroup)
         for _,cell in pairs(tiles) do cell:Hide() end
         for _,header in pairs(headers) do header:Hide() end
         for _,item in pairs(details) do item.frame:Hide() end
-        for _,filter in ipairs(filters) do
-            filter.button:SetSelected((news and filter.key=="new") or (not news and group==(filter.key or nil)))
-        end
+        if show then show:SetValue(news and "new" or "all"); pick:SetValue(group or "all") end
         lastNews=news and NewsSignature() or nil
         if news and selected and not (D and D.Badge(selected.key)) then selected=nil end
         local y,found=yStart,0
+        local function Cell(page,x,cy,cw,ch)
+            if not tiles[page.key] then
+                local chosen=page
+                tiles[page.key]=FeatureTile(w,x,cy,cw,ch,page,selected==page,function()
+                    U.Go(chosen.key)
+                end)
+            end
+            local cell=tiles[page.key]; U.Place(cell,w,x,cy,cw,ch); cell:SetSelected(selected==page); cell:Show()
+            cell.RefreshMark()
+        end
+        if news then
+            local pages={}
+            for _,category in ipairs(K.GROUPS) do
+                if category.key~="home" and (not group or group==category.key) then
+                    for _,page in ipairs(K.GroupPages(category.key)) do
+                        if not page.failed and D and D.Badge(page.key) then pages[#pages+1]=page end
+                    end
+                end
+            end
+            for i,page in ipairs(pages) do
+                Cell(page,((i-1)%cols)*(cellW+GAP),y+math.floor((i-1)/cols)*(cellH+GAP),cellW,cellH)
+            end
+            y=y+math.ceil(#pages/cols)*(cellH+GAP); found=#pages
+        else
         for _,category in ipairs(K.GROUPS) do
             if category.key~="home" and (not group or group==category.key) then
                 local pages={}
@@ -254,15 +275,6 @@ local function DrawDirectory(w, initialGroup)
                         if FEATURED[page.key] then lead[#lead+1]=page else rest[#rest+1]=page end
                     end
                     table.sort(lead,function(a,b) return FEATURED[a.key]<FEATURED[b.key] end)
-                    local function Cell(page,x,cy,cw,ch)
-                        if not tiles[page.key] then
-                            local chosen=page
-                            tiles[page.key]=FeatureTile(w,x,cy,cw,ch,page,selected==page,function()
-                                U.Go(chosen.key)
-                            end)
-                        end
-                        local cell=tiles[page.key]; U.Place(cell,w,x,cy,cw,ch); cell:SetSelected(selected==page); cell:Show()
-                    end
                     local per=math.min(cols,2)
                     for i,page in ipairs(lead) do
                         local cw=#lead==1 and width or featuredW
@@ -282,6 +294,7 @@ local function DrawDirectory(w, initialGroup)
                     end
                 end
             end
+        end
         end
         empty:SetShown(found==0)
         if found==0 then y=y+38 end

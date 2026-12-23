@@ -25,9 +25,17 @@ function Live.Obstruction()
     local window = rawget(_G, "BugSackFrame")
     if window and window:IsShown() then return "BugSack error window visible" end
     if not active then return nil end
-    if active.blocked > 0 then return "new blocked or forbidden TwichUI action" end
+    if active.blocked > (active.seenBlocked or 0) then return "new blocked or forbidden TwichUI action" end
     local errors = ErrorCount()
-    if errors and active.errors and errors > active.errors then return "new TwichUI Lua error recorded" end
+    if errors and active.errors and errors > (active.seenErrors or active.errors) then return "new TwichUI Lua error recorded" end
+end
+
+-- One screen's problem must not cost the screens after it: put the error window away (its records stay) and
+-- count from here. The run's own totals still report every error.
+function Live.Clear()
+    local window = rawget(_G, "BugSackFrame")
+    if window and window:IsShown() then window:Hide() end
+    if active then active.seenErrors, active.seenBlocked = ErrorCount(), active.blocked end
 end
 
 function Live.Layout(t, frame, host, key, checkText, compact, artOnly)
@@ -154,17 +162,17 @@ function Live.Capture(t, number, label, truncated, visible, measure, beforeCaptu
     end
     t:Check(settled, "native capture state settled for the configured time and frame count")
     if metrics.status == "closed" or not visible() then
-        badge:Hide(); TL.Runner.Stop("review window closed"); return false
+        badge:Hide(); if not options.keepGoing then TL.Runner.Stop("review window closed") end; return false
     end
     -- On timeout retain evidence of the failed state, with its explicit verdict.
     -- The caller may start intentional animation and sample its elapsed phase.
     local finalSignature
     if beforeCapture then
         local ok, sampled = beforeCapture()
-        if ok == false then badge:Hide(); TL.Runner.Stop("review state unavailable"); return false end
+        if ok == false then badge:Hide(); if not options.keepGoing then TL.Runner.Stop("review state unavailable") end; return false end
         finalSignature = sampled
     end
-    if not visible() then badge:Hide(); TL.Runner.Stop("review window closed"); return false end
+    if not visible() then badge:Hide(); if not options.keepGoing then TL.Runner.Stop("review window closed") end; return false end
     if settled and (options.signature or options.ready) then
         local unchanged = (not options.ready or options.ready())
             and (not options.signature or options.signature() == (finalSignature or metrics.signature))

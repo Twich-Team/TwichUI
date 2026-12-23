@@ -425,12 +425,16 @@ S.Register("fishingHud", function(w)
             local scene = box:CreateTexture(nil, "BACKGROUND")
             scene:SetTexture(R.PATH .. [[media\adventure\scene-camp.tga]])
             scene:SetTexCoord(0, 1, .12, .88); scene:SetVertexColor(.5, .55, .6)
+            scene:SetAlpha(.3)   -- enough to place the pieces in the world, never competing with them
             -- the cast bar fills and starts over while the preview is on screen
             local runner, elapsed = CreateFrame("Frame", nil, box), 0
             runner:SetScript("OnUpdate", function(_, step)
                 elapsed = (elapsed + step) % 18
                 local cast = made.cast
-                if cast and not R:Enabled("arrivalReducedMotion") then cast.draw(elapsed / 18) end
+                if cast and not R:Enabled("arrivalReducedMotion") then
+                    local p = elapsed / 18
+                    cast.draw(p, p < .08 and "casting" or p > .92 and "caught" or "line")
+                end
             end)
             return {
                 scale = function() return 1 end,
@@ -458,10 +462,12 @@ S.Register("fishingHud", function(w)
                         sample.holder:SetAlpha(alpha)
                     end
                     local toast, list, cast = size.toast, size.list, size.cast
-                    local total = math.max(toast.w + list.w * 2 + 80, cast.w + list.w * 2 + 40, 720)
-                    local tall = math.max(toast.h + cast.h + 190, list.h + 60, 380)
-                    local at = { toast = { (total - toast.w) / 2, 46 }, list = { total - list.w - 20, (tall - list.h) / 2 },
-                        cast = { (total - cast.w) / 2, tall - cast.h - 34 } }
+                    local middle = math.max(toast.w, cast.w)
+                    local total = math.max(middle + list.w + 72, 560)
+                    local tall = math.max(toast.h + cast.h + 190, list.h + 60, 340)
+                    local left = total - list.w - 48
+                    local at = { toast = { 24 + (left - toast.w) / 2, 46 }, list = { total - list.w - 24, (tall - list.h) / 2 },
+                        cast = { 24 + (left - cast.w) / 2, tall - cast.h - 70 } }
                     scene:ClearAllPoints(); scene:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0); scene:SetSize(total, tall)
                     local parts = {}
                     for _, piece in ipairs(PIECES) do

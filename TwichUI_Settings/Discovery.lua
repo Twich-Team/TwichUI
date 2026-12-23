@@ -108,6 +108,11 @@ function D.Badge(pageKey)
     end)
 end
 
+-- One destination's own mark, without its children's: the workspace selector shows each workspace separately.
+function D.PageBadge(pageKey)
+    return Badge(function(entry) return entry.page == pageKey end)
+end
+
 function D.GroupBadge(groupKey)
     return Badge(function(entry) return R.SettingsKit.pages[entry.page].group == groupKey end)
 end

@@ -4,10 +4,13 @@ local R, TL = TwichUI, TwichUI.TestLab
 local M = {}
 TL.MigrationReview = M
 local selection, cleanup, count, workshopReview, workshopLists
-local catalogOriginal, catalogOriginalDestination, reviewObstructed
+local catalogOriginal, catalogOriginalDestination
 local cleanOriginal
+-- "acceptance" or one of its batches, "acceptance1" and on.
+local BATCH=30
+local function IsAcceptance(group) return type(group)=="string" and group:match("^acceptance%d?$")~=nil end
 local function IsCleanReview(group)
-    return group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="acceptance" or group=="canvasrefine"
+    return IsAcceptance(group) or group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="canvasrefine"
 end
 local function IsSettingsCatalog(group)
     return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience" or IsCleanReview(group)
@@ -557,10 +560,10 @@ end
 local function RunPose(t,pose)
     local name=pose.category.."-"..pose.id
     if (selection=="settingsexperience" or IsCleanReview(selection)) then
-        reviewObstructed=reviewObstructed or TL.Live.Obstruction()
-        if reviewObstructed then
-            t:Fact("coverage."..name,"pending: "..reviewObstructed)
-            t:Skip("native review interrupted: "..reviewObstructed)
+        local earlier=TL.Live.Obstruction()
+        if earlier then
+            t:Check(false,"a problem appeared during the screen before this one: "..earlier)
+            TL.Live.Clear()
         end
     end
     local openedAt=TL.Runner.Now()
@@ -644,11 +647,11 @@ local function RunPose(t,pose)
                 end
             end
         end,key,{seconds=.75,frames=4,timeout=5,signature=review and review.signature or function() return Signature(frame) end,ready=review and review.ready,report=true,
-            requireUnobstructed=(selection=="settingsexperience" or IsCleanReview(selection))})==false then
+            requireUnobstructed=(selection=="settingsexperience" or IsCleanReview(selection)),
+            keepGoing=(selection=="settingsexperience" or IsCleanReview(selection))})==false then
             if (selection=="settingsexperience" or IsCleanReview(selection)) then
-                reviewObstructed=TL.Live.Obstruction() or "native capture interrupted"
                 count=count-1
-                t:Fact("coverage."..name,"pending: "..reviewObstructed)
+                t:Fact("coverage."..name,"pending: "..(TL.Live.Obstruction() or "this screen could not be photographed"))
             end
             return false
         end
@@ -1118,7 +1121,7 @@ TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",r
         end
         t:Fact("combat.available",table.concat(available,","));t:Fact("combat.unavailable",table.concat(unavailable,","))
     end
-    if selection=="economysettings" or selection=="adventuresettings" or selection=="qolsettings" or selection=="acceptance" or selection=="canvasrefine" then
+    if selection=="economysettings" or selection=="adventuresettings" or selection=="qolsettings" or IsAcceptance(selection) or selection=="canvasrefine" then
         for _,key in ipairs({"healerWatch","buffBack","classBars","barGlows","barGlowsSpells","executeRange","echoesOfFaith","mage","refreshmentShares","magicInventory","junkMarking","lootRolls","lootRules","workshop","auction","restock","restockItems","adventure","adventureTracker","adventureTrackerLook","chronicle","chronicleLook","navigation","navigationLook","pins","pings","pinsLook","fishing","npcs","npcsList","guildLocations","restedxp","npcsKnowledge","markersTarget","markersBar","chatCleanRules","chatCleanChannels","chatCleanLive","camping","campingRest","qol","notifications","notificationsLook","hazard","hazardRules","food","cozyBag","gear","statWeights"}) do
             t:Fact("workspace.available."..key,R.SettingsKit.pages[key]~=nil)
         end
@@ -1207,7 +1210,11 @@ function M.SettingsCleanPlan(focused)
                         t:Fact(key..".center.focused-setting",d.focusedRow or "unavailable")
                         t:Check(d.focusedRow==exact and d.focusedVisible and not d.fallbackRow and not d.search,"exact result focused the visible new workspace control")
                     elseif query then t:Check(d.search==true,"native search overlay open") end
-                    if state and state:find("^open") then t:Check(d.openPopups>0,"requested native selector open") end
+                    if state=="openTool" and d.inline then
+                        -- a small group of settings has no panel of its own: it is read in the inspector
+                        t:Fact(key..".center.inspector-settings",d.inline)
+                        t:Check(d.inline>0,"requested settings shown in the inspector")
+                    elseif state and state:find("^open") then t:Check(d.openPopups>0,"requested native selector open") end
                     if d.tracker then
                         for _,field in ipairs({"surface","selected","undo","redo","dragging","source","ghost","insertion","destination"}) do
                             t:Fact(key..".tracker."..field,tostring(d.tracker[field]))
@@ -1325,7 +1332,7 @@ function M.SettingsCleanPlan(focused)
         Page("canvas-navigation-look","navigationLook","selectWhole")
         return plan
     end
-    if focused=="acceptance" then
+    if IsAcceptance(focused) then
         local function Editor(category,id,page,state,arg)
             if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose(category,id,page,state,nil,nil,nil,arg) end
         end
@@ -1427,6 +1434,14 @@ function M.SettingsCleanPlan(focused)
             "lootRolls","classBars","executeRange","globalAppearance","cozyBag",
             "chatCleanRules","npcsList","worldMapPlaces","ammoCustom","pinsLook","chronicleLook"}) do
             Page("audit-"..key:gsub("(%l)(%u)","%1-%2"):lower(),key)
+        end
+        -- a batch is a slice of the same list, so the batches together are exactly the full capture
+        local batch=tonumber(focused:match("%d$"))
+        if batch then
+            local slice={}
+            for n=(batch-1)*BATCH+1,math.min(#plan,batch*BATCH) do slice[#slice+1]=plan[n] end
+            if #slice>0 then R.Print("Acceptance batch %d of %d.",batch,math.ceil(#plan/BATCH)) end
+            return slice
         end
         return plan
     end
@@ -1666,7 +1681,7 @@ function M.Start(group)
         R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
     end
     if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and not IsSettingsReview(group) then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings|qolsettings|acceptance|canvasrefine].");return false
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings|qolsettings|acceptance|canvasrefine], or acceptance 1 to 4 for one batch.");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false
@@ -1694,7 +1709,7 @@ function M.Start(group)
         end
         catalogRequested=#catalog
         if catalogRequested==0 or catalogRequested>199 then
-            R.Print("Review not started: it has %d poses and the limit is 199.",catalogRequested)
+            R.Print(catalogRequested==0 and "Review not started: there is nothing in that batch." or "Review not started: it has %d poses and the limit is 199.",catalogRequested)
             catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false
         end
     end
@@ -1702,7 +1717,7 @@ function M.Start(group)
         R.Print("Review not started: screenshots can't be taken right now. /reload and try again.")
         catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false
     end
-    selection,count,reviewObstructed=group,0,nil
+    selection,count=group,0
     if IsCleanReview(group) then cleanOriginal=R.SettingsCenter.Selected(); R.SettingsCenter.reviewPrivacy=true end
     local lab=TL.Window.Frame();local shown=lab and lab:IsShown()
     if shown then lab:Hide() end
@@ -1722,7 +1737,7 @@ function M.Start(group)
             R.SettingsCenter.RestoreReviewRoute(cleanOriginal)
             cleanOriginal=nil
         end
-        selection=nil;workshopLists=nil;catalogRequested=nil;catalogOriginal=nil;catalogOriginalDestination=nil;reviewObstructed=nil
+        selection=nil;workshopLists=nil;catalogRequested=nil;catalogOriginal=nil;catalogOriginalDestination=nil
         if summary then TL.Window.OnDone(summary) end
         if shown then lab:Show() end
         R.Print("Migration capture ended. Use /reload, then package the native review.")

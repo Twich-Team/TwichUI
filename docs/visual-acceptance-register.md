@@ -9,7 +9,7 @@ This register records the visual and experience state of every Settings Center p
 - A material change to an approved experience is noted in its defects column so the owner can look again.
 - Evidence numbers are screenshot numbers in the native qolsettings package of revision `217b835473e0` (68 shots, 69 of 69 diagnostics, no new Lua errors). Rows marked "old design" or "before fix" were changed afterwards, so those shots do not show the current page.
 - The Sleeping Bag screen button tab was blank in the revision `3f9621128b15` package and has been repaired since.
-- New evidence: `/tuilab migration capture acceptance` captures changed, unreviewed and defect views. The `qolsettings` and other area selections remain for full packages.
+- New evidence: `/tuilab migration capture acceptance` captures changed, unreviewed and defect views. It also runs in four batches (`/tuilab migration capture acceptance 1` to `4`); package each batch before running the next, because a new report replaces the last one. The `qolsettings` and other area selections remain for full packages.
 
 Owner approval is required for every row that is not `Approved`.
 
@@ -25,7 +25,7 @@ Owner approval is required for every row that is not `Approved`.
 | Feature Workspace selectors (shared) | Shell | native review of `ead3a4dc` | Built | Approved (foundation, 2026-12-22) | None recorded | None |
 | Home (`overview`) | Standard | none | Built | Not reviewed | None recorded | Attention cards with real conditions |
 | Explore (`explore`) | Standard | none | Cards rebuilt | Awaiting owner acceptance | None recorded | None recorded |
-| Feature cards: every category directory and Explore | Standard | none yet | Rebuilt with the card collection | Awaiting owner acceptance | Only Adventure has featured cards; Home and What's New keep their existing art | Hover, new and updated marks, narrow width |
+| Feature cards: every category directory and Explore | Standard | none yet | Rebuilt with the card collection | Approved (illustrated cards: art, hierarchy, styling; 2026-12-23) | Explore filtering and the New & Updated grid changed afterwards | Hover, new and updated marks, narrow width |
 | What's New (`whatsNew`) | Standard | none | Built | Not reviewed | None recorded | New and Updated marks after an upgrade |
 | Search and search results | Standard | none | Built | Not reviewed | None recorded | Focus of a result inside a lazily built tab |
 | Unlock & Layout (shell button, `skins` layouts) | Workflow | none | Built | Not reviewed | Legacy layout window still owns layout packages | Move and lock elements in game |
@@ -190,3 +190,12 @@ Quality of Life card headings use the owner's nine custom icons (`assets/qol-ico
 
 Notifications and Hazard Alerts card headings use the owner's second icon pack (`assets/notification-hazard-icons/`); not yet seen in the client. The hazard cards are graded by severity, so the pack's fire, electricity and shadow art sit on Urgent danger, Warning and Failed mechanic (the art each replaces), and the general hazard icon heads the page.
 
+Refinement after the interrupted capture of `fed11dd8599e` (unverified in the client):
+
+- The Navigation trail error came from re-anchoring line regions; fixed.
+- The three selector failures were the capture looking for a popup where the settings are now shown in the inspector; the capture checks the inspector instead. The Food and Drink border popup opens in the simulator once the feature is on.
+- Fishing HUD: the sample cast bar and catch list were drawn behind the window; they now show, with casting and caught states and a quieter backdrop.
+- Tooltip Designer: larger preview, shorter instructions, the shared color picker.
+- Explore: one row of filters; New & updated is one grid.
+- New and Updated marks: cached cards refresh after dismissal, and workspaces carry their own page's mark.
+- Capture: a problem on one screen is reported there and the run carries on.

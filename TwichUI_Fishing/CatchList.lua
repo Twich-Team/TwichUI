@@ -122,7 +122,8 @@ local function Build(parent)
     local f, u
     f = CreateFrame("Frame", not parent and "TwichUIFishingCatchList" or nil, parent or UIParent)
     f:SetSize(L.WIDTH, 200)
-    f:SetFrameStrata("LOW")
+    -- a picture inside another window stays in that window's layer, or it is drawn behind it
+    if not parent then f:SetFrameStrata("LOW") end
     f:EnableMouse(false)
     f:Hide()
     u = {}

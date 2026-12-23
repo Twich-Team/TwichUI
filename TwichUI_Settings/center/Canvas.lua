@@ -630,6 +630,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
         fw, fh = math.max(1, fw), math.max(1, fh)
         self.contentWidth, self.contentHeight, self.actual = fw, fh, actual
         local marginX, marginY = self.editing and 150 or 60, self.editing and 170 or 80
+        if spec.margins then marginX, marginY = spec.margins[1], spec.margins[2] end
         -- the first view is comfortable to work on: never more than half again the size in game, so art stays crisp
         local fit = math.min((self.width - marginX) / fw, (self.height - marginY) / fh, actual * 1.5)
         local scale = resizing and resizing.scale or self.factor and self.factor * actual or fit
