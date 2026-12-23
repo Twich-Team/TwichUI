@@ -695,6 +695,14 @@ local function ApplyOne(name)
         if R.Ellesmere.Blocked(pending.source, name) then Skip(name) return end
         if mode == "apply" then
             Backup(name, pending.stamp)
+            -- nothing is replaced unless a separate copy of what was there is now stored
+            local mine = TwichUIBackupDB[CharKey()]
+            local kept = mine and mine.tables and mine.tables[name]
+            local cur = rawget(_G, name)
+            if not kept or (type(cur) == "table" and (kept.data == nil or rawequal(kept.data, cur))) then
+                Skip(name)
+                return
+            end
             Replace(name, entry.data)
         end
         PointProfiles(rawget(_G, name), entry.data, pack.source, CharKey())

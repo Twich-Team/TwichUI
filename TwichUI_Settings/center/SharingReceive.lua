@@ -295,7 +295,7 @@ function S.SharingReceive(ctx, view, width, api)
         local at = stage == "done" and 4 or (stage == "unpacking" or stage == "checking") and 2 or 1
         local items = {}
         for i, label in ipairs({ "Receive", "Check it arrived whole", "Store it, unapplied" }) do
-            items[i] = { label, "", at > i and "SharingVerified-64" or stage == "failed" and i == at and "SharingFailed-64" or "SharingRetry-64" }
+            items[i] = { label, "", at > i and "SharingVerified-64" or stage == "failed" and i == at and "SharingFailed-64" or i == at and "SharingReceive-64" or "SharingPackage-64" }
         end
         checks(items)
     end
@@ -316,10 +316,12 @@ function S.SharingReceive(ctx, view, width, api)
         kinds[k] = check
     end
     local editNote = Words(parts, "", "body", 14, 326, 392)
-    local editBox = C.Input(ctx, parts, 392, "", function() end)
+    local editBox = C.Input(ctx, parts, 272, "", function() end)
     U.Place(editBox, parts, 14, 352)
     editBox:HookScript("OnEditFocusGained", editBox.HighlightText)
-    local editHint = Words(parts, "Click the text, press Ctrl+C, then paste it in Edit Mode under Layouts, Import.", "muted", 14, 392, 392, 2)
+    -- the game cannot write the clipboard: this selects the whole string, ready for Ctrl+C
+    local editSelect = U.Button(parts, "Select to copy", 292, 352, 114, function() editBox:SetFocus(); editBox:HighlightText() end, "secondary", 30)
+    local editHint = Words(parts, "Press Ctrl+C, then paste it in Edit Mode under Layouts, Import.", "muted", 14, 392, 392, 2)
 
     local detail = U.Panel(choose, 432, 46, width - 432, 490)
     local detailTitle = Words(detail, "", "heading", 14, 12, width - 760)
@@ -376,7 +378,7 @@ function S.SharingReceive(ctx, view, width, api)
             for _, check in pairs(kinds) do check.note:SetText(S.reviewPrivacy and "Sample data" or "Not included.") end
         end
         local edit = p and p.editMode or nil -- p is false for the review sample
-        editNote:SetShown(edit ~= nil); editBox:SetShown(edit ~= nil); editHint:SetShown(edit ~= nil)
+        editNote:SetShown(edit ~= nil); editBox:SetShown(edit ~= nil); editHint:SetShown(edit ~= nil); editSelect:SetShown(edit ~= nil)
         if edit then editNote:SetText("Edit Mode layout, imported by you"); if editBox:GetText() ~= edit then editBox:SetText(edit) end end
 
         -- the features to take
@@ -503,6 +505,11 @@ function S.SharingReceive(ctx, view, width, api)
     -- the last step, after the reload that finished it
     function receive.Done(done)
         Reset(); outcome = done
+        -- the list was written before the reload: add what the reload then had to leave out
+        local skipped = ST.report and ST.report.skipped
+        if skipped and #skipped > 0 then
+            outcome[#outcome + 1] = { "Skipped " .. Plural(#skipped, "addon setting"), Clean("Not installed, not enabled or not safe to replace: " .. table.concat(skipped, ", "), 120), "SharingWarning-64" }
+        end
         flow.skipped = { true, true, true, true, true }
         doneTitle:SetText("Applied")
         flow:Go(6, true)

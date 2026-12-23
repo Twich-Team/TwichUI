@@ -450,7 +450,7 @@ S.Register("sharing", function(w)
             step.icon:SetShown(at ~= nil); step.text:SetShown(at ~= nil)
             if at then
                 local passed = at > i
-                step.icon:SetTexture(Art(passed and "SharingVerified-64" or "SharingRetry-64"))
+                step.icon:SetTexture(Art(passed and "SharingVerified-64" or s.stage == "failed" and at == i and "SharingFailed-64" or at == i and "SharingRetry-64" or "SharingPackage-64"))
                 step.icon:SetAlpha((passed or at == i) and 1 or .3)
                 step.text:SetText(labels[i]); step.text:SetAlpha((passed or at == i) and 1 or .5)
             end
