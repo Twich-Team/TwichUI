@@ -693,7 +693,8 @@ local function LootSample(parent,width,height,w)
         if victory and card.victory and card.victory.timer then
             card.victory.timer:Cancel();card.victory.timer=nil
         end
-        card:SetScale(math.min((width-12)/card:GetWidth(),(height-84)/h,LR.Get("scale")/100))
+        -- the rule page is about the rule, so its sample is drawn large enough to read whatever the card size is set to
+        card:SetScale(math.min((width-12)/card:GetWidth(),(height-84)/h,kind=="auto" and w.page=="lootRules" and 1.3 or LR.Get("scale")/100))
         card.body:EnableMouse(false);card.iconHit:EnableMouse(false);card.close:EnableMouse(false);card.toggle:EnableMouse(false)
         for _,button in pairs(card.buttons) do button:EnableMouse(false) end
     end
@@ -720,7 +721,7 @@ S.Register("lootRolls",function(w)
         }})
 end)
 S.Register("lootRules",function(w)
-    U.CombatWorkspace(w,{previewTitle="Selected rule sample",preview=LootSample,previewWidth=320,tabs={
+    U.CombatWorkspace(w,{previewTitle="Selected rule sample",preview=LootSample,previewWidth=356,tabs={
         {key="rules",label="Rules",build=LootPanel},
         {key="automation",label="Automatic rolling",groups={{title="Automatic rolling",description="Rules are tried in order, and only while the roll card is counting down.",
             rows={function() return true end}}}},

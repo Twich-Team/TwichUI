@@ -32,7 +32,7 @@ end
 ---------------------------------------------------------------------------
 -- A navigation row. kind: "category" (illustration, chevron when it has pages) or "feature".
 ---------------------------------------------------------------------------
-local ROW = { category = 36, feature = 30 }
+local ROW = { category = 40, feature = 31 }
 S.NAV_HEIGHT = ROW
 
 function S.NavRow(ctx, parent, kind, label, icon, click)
@@ -44,12 +44,12 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     local wash = S.Surface(b, "selected", "BORDER", 0, { 0, 1 }); wash:SetShown(false)
     local art
     if icon then
-        art = b:CreateTexture(nil, "ARTWORK"); art:SetSize(26, 26); art:SetPoint("LEFT", 4, 0); art:SetTexture(icon)
+        art = b:CreateTexture(nil, "ARTWORK"); art:SetSize(28, 28); art:SetPoint("LEFT", 4, 0); art:SetTexture(icon)
     end
     local text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     text:SetJustifyH("LEFT"); text:SetJustifyV("MIDDLE"); text:SetWordWrap(false)
     -- A category always reserves a slot for its mark and one for its chevron, so names never move or crowd them.
-    local left, edge = category and 36 or 10, category and -33 or -22
+    local left, edge = category and 38 or 10, category and -33 or -22
     text:SetPoint("LEFT", left, 0); text:SetPoint("RIGHT", edge, 0)
     text:SetHeight(22)
     text:SetText(label)

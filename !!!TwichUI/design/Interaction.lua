@@ -720,10 +720,15 @@ function C.IconButton(ctx, parent, size, icon, tooltip, click)
 end
 
 -- Compact, borderless action for adding a node to a collection or rule tree.
-function C.InsertionButton(ctx, parent, width, label, click)
+-- bordered: a full-width button that reads as one, for adding to a list the player is looking at
+function C.InsertionButton(ctx, parent, width, label, click, bordered)
     local b = C.Frame(ctx, "Button", parent)
     b:SetSize(width, G.compactControlHeight)
-    local hover = C.Fill(ctx, b, "hoverBackground", .55)
+    if bordered then
+        local face = ctx.reskin and ctx.reskin(ctx, b, "Controls/button_neutral", "BACKGROUND")
+        if not face then C.Nine(ctx, b, "Controls/button_neutral", 8) end
+    end
+    local hover = C.Fill(ctx, b, "hoverBackground", .55, bordered and "ARTWORK" or nil)
     hover:Hide()
     local plus = C.Text(ctx, b, "controlLabel", "+", "accentText")
     plus:SetPoint("LEFT", 8, 0)

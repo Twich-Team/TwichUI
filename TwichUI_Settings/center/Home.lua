@@ -109,10 +109,13 @@ S.Register("overview", function(w)
     local nextH = 178
     local nextCard = S.CardFrame(w, listW+GAP, 436, sideW, nextH)
     R.Icons.Apply(nextCard.art, "settingsCustomize")
-    S.CoverArt(nextCard.art, sideW-2, nextH-2); nextCard.art:Show()
-    U.IllustratedShade(nextCard, 1, 1, sideW-2, nextH-2, "HORIZONTAL", .84):SetDrawLayer("BACKGROUND", 3)
+    -- the art keeps to the right so the words sit on the plain card
+    local artW = math.floor(sideW*.5)
+    nextCard.art:ClearAllPoints(); nextCard.art:SetPoint("TOPRIGHT", -1, -1); nextCard.art:SetSize(artW, nextH-2)
+    S.CoverArt(nextCard.art, artW, nextH-2); nextCard.art:Show()
+    U.IllustratedShade(nextCard, sideW-1-artW, 1, artW, nextH-2, "HORIZONTAL", .84):SetDrawLayer("BACKGROUND", 3)
     local nextTitle = U.Text(nextCard, "", "sectionTitle", 20, 24, sideW-40)
-    local nextText = U.Text(nextCard, "", "body", 20, 56, sideW-60)
+    local nextText = U.Text(nextCard, "", "body", 20, 56, math.floor(sideW*.62))
     local target
     local nextButton = U.Button(nextCard, "Open", 20, nextH-52, 200, function() if target then U.Go(target) end end, "primary", 34)
     local function RefreshRecent()

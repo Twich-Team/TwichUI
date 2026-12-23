@@ -120,11 +120,11 @@ function E.Conditions(parent, width, height, a)
     local function InsertAction(label, path, x, y, nextScope)
         if not a.entries then return y end
         local b = Take("insert", function()
-            return C.InsertionButton(ctx,content,160,"",function(self) self.go() end)
+            return C.InsertionButton(ctx,content,160,"",function(self) self.go() end,true)
         end)
         b:SetLabel(label)
         b.go=function() OpenLibrary(path,nextScope) end
-        U.Place(b,content,x,y,math.min(w-x,b:PreferredWidth()))
+        U.Place(b,content,x,y,w-x); b:SetWidth(w-x)
         return y+b:GetHeight()+8
     end
     local function Edit(path)

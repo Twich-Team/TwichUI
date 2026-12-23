@@ -565,8 +565,8 @@ function A.Inspector(parent,width,height,env)
     resultTitle:SetHeight(25);resultTitle:SetJustifyV("MIDDLE")
     local resultIcon=C.StatusIcon(ctx,f,"unknown",20)
     resultIcon:SetPoint("RIGHT",resultTitle,"LEFT",-6,0)
-    local evaluationScope=U.Text(f,"","caption",0,y+25,width)
-    y=y+43
+    local evaluationScope=U.Text(f,"","note",0,y+25,width)
+    y=y+47
     local bottom=height-42
     local scroll,content=C.Scroll(ctx,f)
     U.Place(scroll,f,0,y,width-18,math.max(64,bottom-y))
@@ -591,23 +591,23 @@ function A.Inspector(parent,width,height,env)
     end
     for i=1,RM.MAX_CONDITIONS do
         local row=CreateFrame("Frame",nil,content)
-        row:SetSize(body,47)
-        row.name=U.Text(row,"","bodySmall",0,0,body)
+        row:SetSize(body,50)
+        row.name=U.Text(row,"","note",0,0,body)
         row.name:SetMaxLines(1)
         row.pick=C.Dropdown(ctx,row,body,function() return ChoiceFor(i)end,nil,function(value)
             picks[i]=value;f:Refresh()
         end,{searchable=true,current=function()return picks[i] end})
-        U.Place(row.pick,row,0,17)
+        U.Place(row.pick,row,0,20)
         controls[i]=row
     end
     local results=U.Panel(content,0,0,body,100)
-    local explanation=U.Text(results,"","muted",8,8,body-16)
+    local explanation=U.Text(results,"","note",8,8,body-16)
     local resultRows={}
     for i=1,RM.MAX_CONDITIONS+RM.MAX_GROUPS do
         local row=CreateFrame("Frame",nil,results)
         row.icon=C.StatusIcon(ctx,row,"unknown",15)
         row.icon:SetPoint("LEFT",0,0)
-        row.summary=U.Text(row,"","bodySmall",21,0,body-37)
+        row.summary=U.Text(row,"","body",21,0,body-37)
         row.summary:SetJustifyV("MIDDLE")
         row:EnableMouse(true)
         row:SetScript("OnEnter",function(self)

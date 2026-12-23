@@ -546,7 +546,7 @@ function E.Shelf(parent,width,height,a)
     U.Place(C.Divider(ctx,f),f,2,height-bottom,width-14,1)
     local totals=U.Text(f,"","supporting",4,height-bottom+13,width-12)
     if a.footer then f.footerButton=U.Button(f,a.footer.label,4,height-40,width-12,a.footer.click,"secondary",34) end
-    local STEP,ROW=72,68
+    local STEP,ROW=62,58
     local ordered=a.move~=nil
     local rows,shown,all={},{},{}
     local function Movable()
@@ -586,11 +586,12 @@ function E.Shelf(parent,width,height,a)
             end})
         end
         row.art=row:CreateTexture(nil,"ARTWORK");row.art:SetPoint("CENTER",row,"LEFT",left+23,0)
-        row.title=U.Text(row,"","body",textX,6,textW);row.title:SetMaxLines(2);row.title:SetHeight(38)
-        row.state=U.Text(row,"","supporting",textX,48,textW);row.state:SetMaxLines(1);row.state:SetWordWrap(false)
+        -- the name has the row's width to itself; the switch sits beside the status line
+        row.title=U.Text(row,"","body",textX,8,listW-textX-8);row.title:SetMaxLines(1);row.title:SetWordWrap(false)
+        row.state=U.Text(row,"","supporting",textX,33,textW);row.state:SetMaxLines(1);row.state:SetWordWrap(false)
         row.toggle=U.Place(E.Switch(row,ctx,function(value)
             if row.item and not row.item.locked then a.toggle(row.item.id,value) end
-        end,{on="Enabled",off="Disabled",text="Switches this "..noun.." on or off."}),row,listW-E.SWITCH_W-8,22,E.SWITCH_W,E.SWITCH_H)
+        end,{on="Enabled",off="Disabled",text="Switches this "..noun.." on or off."}),row,listW-E.SWITCH_W-8,30,E.SWITCH_W,E.SWITCH_H)
         C.Tooltip(ctx,row,{title=function() return row.item and row.item.name end,text=function() return row.item and row.item.detail end})
         if a.menu then row.menu=C.ContextMenu(ctx,row,228,function() return row.item and a.menu(row.item.id) or {} end) end
         row:RegisterForClicks("LeftButtonUp","RightButtonUp")

@@ -116,7 +116,7 @@ local function NavPaint()
         local button=nav[category.key]
         if button then
             U.Place(button,navBody,0,y,inner)
-            button:SetLabel(category.key=="alerts" and "Alerts" or category.label)
+            button:SetLabel(category.key=="alerts" and "Alerts" or compact and category.key=="economy" and "Inventory" or category.label)
             local list=childLists[category.key] or {}
             local guide=navGuides[category.key]
             if guide then guide:Hide() end
