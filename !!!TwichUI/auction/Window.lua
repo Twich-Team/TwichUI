@@ -166,7 +166,7 @@ local function ListWell(parent, w, h, headerH)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(w - 24, 1)
     scroll:SetScrollChild(content)
-    box.scroll, box.content, box.rows, box.rowW = scroll, content, {}, w - 24
+    box.scroll, box.content, box.rows, box.rowW, box.bar = scroll, content, {}, w - 24, bar
     return box
 end
 
@@ -629,10 +629,14 @@ end
 ---------------------------------------------------------------------------
 function A.Sample(parent, width, items)
     ChooseLook()
-    local LW, BAND, H = math.floor(width * .36), 28, 300
+    -- drawn a little larger than life, so its text reads at the size of the page around it
+    local SCALE = 1.15
+    width = math.floor(width / SCALE)
+    local LW, BAND, H = math.floor(width * .34), 28, 278
     local RX, RW = LW + 16, width - LW - 24
     local view = CreateFrame("Frame", nil, parent)
     view:SetSize(width, H)
+    view:SetScale(SCALE)
     Surface(view, "page", width, H)
     local top = CreateFrame("Frame", nil, view)
     top:SetPoint("TOPLEFT")
@@ -658,6 +662,8 @@ function A.Sample(parent, width, items)
     Label("Current listings", RX + 2, -BAND - 8)
     local market = ListWell(view, RW, 92, HEADER_H)
     market:SetPoint("TOPLEFT", RX, -BAND - 26)
+    bags.bar:Hide()   -- three items and three listings: nothing here scrolls
+    market.bar:Hide()
     local function Row(y)
         local r = CreateFrame("Frame", nil, market)
         r:SetSize(market.rowW, LIST_ROW_H)
@@ -707,6 +713,7 @@ function A.Sample(parent, width, items)
             local each = item.price + (i - 1) * math.max(1, math.floor(item.price / 10))
             r.price:SetText(Money(each))
             r.qty:SetText(item.count * (4 - i) + i)
+            r.note:SetText(i == 3 and STATUS_NOTE.own or "")
             r:SetAlpha(i == 1 and 1 or .7)
         end
         icon:SetTexture([[Interface\Icons\]] .. item.icon)

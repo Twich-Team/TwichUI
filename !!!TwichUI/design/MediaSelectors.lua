@@ -241,7 +241,7 @@ function C.MediaSelector(ctx, parent, width, kind, initial, changed, options)
     local rowHeight = kind == "artwork" and 108 or (kind == "texture" and 44 or 36)
     local maxLines = kind == "artwork" and 3 or 6
     local poolSize = (maxLines + 1) * columns
-    local minimumWidth = kind == "artwork" and 414 or (kind == "font" and 380 or 356)
+    local minimumWidth = kind == "artwork" and 414 or (kind == "font" and 430 or 356)
     local browserWidth = math.max(width, minimumWidth)
     local pad, visibleHeight, resetting = 10, rowHeight, false
     local tint = options.tint or { .65, .77, .48, 1 }

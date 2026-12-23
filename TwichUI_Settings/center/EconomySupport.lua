@@ -151,8 +151,9 @@ local function AuctionSample(w,panel,width)
     U.Section(panel,"The selling tab (example)",14,10,width-28)
     U.Place(R.DesignComponents.Divider(w.ctx,panel),panel,14,37,width-28,1)
     local view=R.AuctionWindow and R.AuctionWindow.Sample(panel,width-28,AUCTION_SAMPLES)
-    if view then U.Place(view,panel,14,46,width-28,300) end
-    U.Text(panel,"Posting happens at the auctioneer, one item at a time.","supporting",14,354,width-28)
+    -- the view is scaled, so it is anchored by one corner and keeps its own size
+    if view then view:SetPoint("TOPLEFT",panel,"TOPLEFT",14/view:GetScale(),-46/view:GetScale()) end
+    U.Text(panel,"Posting happens at the auctioneer, one item at a time.","supporting",14,374,width-28)
     U.OnRefresh(panel,function() panel:SetAlpha(R:Enabled("auctionPosting") and 1 or .6) end)
 end
 
@@ -194,12 +195,12 @@ S.Register("auction",function(w)
     sample:SetSize(mail.inner,22)
     U.Text(sample,"Example: |cffffd100TwichUI|r  Collected 12|cffffd100g|r 40|cffc7c7cfs|r from your mail.","body",0,2,mail.inner)
     mail.Block(sample,22)
-    local sell=U.Panel(w,0,0,width,378)
+    local sell=U.Panel(w,0,0,width,398)
     AuctionSample(w,sell,width)
     U.OnRefresh(w,function()
         local bottom=H.Columns(w,cards,0,columns)
         U.Place(sell,w,0,bottom)
-        w:SetHeight(bottom+378+6)
+        w:SetHeight(bottom+398+6)
     end)
 end)
 

@@ -270,6 +270,10 @@ chat channel columns are explained; a hazard alert says what you will hear; the 
 selling tab's own parts; and an unselected Tooltip Designer says what can be done. Foresight's secondary views, the
 confirmation and the color picker were rendered and needed no change.
 
+A fourth pass, from renders with game art, enlarged the Auction House sample and removed its scrollbars, gave wrapped
+Tooltip Designer list entries a taller row, and widened the font list so long names fit. On the native list: coin icons
+in the Auction House sample, and spell names and icons on Hazard alert rules (the simulator has no spell data).
+
 Native checks needed for these: the two world map examples and their clicks; the category panels' switches and samples;
 dragging the map size at the client's UI scale and confirming the real window takes the new size; the tooltip example's
 wording; text fit everywhere (fonts differ in the simulator). Still unverified from before: gameplay and secure

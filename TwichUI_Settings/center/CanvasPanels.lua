@@ -214,8 +214,10 @@ function V.Library(w, parent, x, y, width, height, items, spec)
                     U.Place(heading, body, 2, at + 5, rowW - 4); heading:Show()
                     at = at + 25
                 end
-                U.Place(t.tile, body, 0, at, rowW, rowH)
-                at = at + rowH + gap
+                -- a label that wraps gets a taller row, so its two lines never touch the rows beside it
+                local h = C.TextWidth(t.label) > rowW - 64 and math.max(rowH, 42) or rowH
+                U.Place(t.tile, body, 0, at, rowW, h)
+                at = at + h + gap
             end
         end
         if search then
