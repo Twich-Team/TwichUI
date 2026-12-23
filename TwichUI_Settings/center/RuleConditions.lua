@@ -359,6 +359,25 @@ function E.Conditions(parent, width, height, a)
     local function DrawTree()
         local y=0
         if not activeView then Label(words.empty or "Choose a rule to edit its conditions.","caption",0,8,w);return 42 end
+        if a.summary then
+        local panel=Take("summary",function()
+            local p=U.Panel(content,0,0,w,68)
+            C.Fill(ctx,p,"selectionBackground",.35,"ARTWORK")
+            local rail=C.Fill(ctx,p,"frameAccent",.9,"ARTWORK")
+            rail:ClearAllPoints();rail:SetPoint("TOPLEFT",0,0);rail:SetPoint("BOTTOMLEFT",0,0);rail:SetWidth(2)
+            p.label=U.Text(p,a.summaryTitle or "Rule summary","caption",10,8,w-20)
+            TextColor(p.label,ctx,"accentText")
+            p.words=U.Text(p,"","body",10,27,w-20)
+            return p
+        end)
+        panel.words:SetText(a.summary(activeView))
+        local ph=math.max(64,37+(panel.words:GetStringHeight() or 20))
+        -- The summary leads and scrolls with the conditions: it is read first and never covers a row.
+        panel:SetParent(content)
+        panel:SetFrameLevel(content:GetFrameLevel()+2)
+        U.Place(panel,content,0,y,w,ph)
+        y=ph+10
+        end
         local list=activeView.conditions
         local sections=a.sections and a.sections(activeView)
         if sections then
@@ -381,24 +400,7 @@ function E.Conditions(parent, width, height, a)
         else
             y=TreeList(list,{},activeView.match,0,y,true,words.root)
         end
-        if not a.summary then return y end
-        local panel=Take("summary",function()
-            local p=U.Panel(content,0,0,w,68)
-            C.Fill(ctx,p,"selectionBackground",.35,"ARTWORK")
-            local rail=C.Fill(ctx,p,"frameAccent",.9,"ARTWORK")
-            rail:ClearAllPoints();rail:SetPoint("TOPLEFT",0,0);rail:SetPoint("BOTTOMLEFT",0,0);rail:SetWidth(2)
-            p.label=U.Text(p,a.summaryTitle or "Rule summary","caption",10,8,w-20)
-            TextColor(p.label,ctx,"accentText")
-            p.words=U.Text(p,"","body",10,27,w-20)
-            return p
-        end)
-        panel.words:SetText(a.summary(activeView))
-        local ph=math.max(64,37+(panel.words:GetStringHeight() or 20))
-        -- The summary follows the conditions and scrolls with them, so it never covers a condition row.
-        panel:SetParent(content)
-        panel:SetFrameLevel(content:GetFrameLevel()+2)
-        U.Place(panel,content,0,y,w,ph)
-        return y+ph+6
+        return y
     end
 
     local function AddEntry(entry)
@@ -642,9 +644,9 @@ function E.Conditions(parent, width, height, a)
         local ok,newPath=a.addGroup(path)
         if ok then destination=type(newPath)=="table" and newPath or path; frame:Refresh() end
     end,"secondary",30)
-    local undo=U.Button(toolbar,"Undo",a.addGroup and 108 or 0,0,70,function() a.step(false) end,"secondary",30)
-    local redo=U.Button(toolbar,"Redo",a.addGroup and 186 or 78,0,70,function() a.step(true) end,"secondary",30)
-    local target=U.Text(toolbar,"","caption",264,6,math.max(40,w-264))
+    local undo=U.Button(toolbar,"Undo",w-148,0,70,function() a.step(false) end,"secondary",30)
+    local redo=U.Button(toolbar,"Redo",w-70,0,70,function() a.step(true) end,"secondary",30)
+    local target=U.Text(toolbar,"","caption",a.addGroup and 108 or 0,6,math.max(40,w-264))
     group:SetShown(a.addGroup~=nil);target:SetShown(a.addGroup~=nil)
     target:SetWordWrap(false);target:SetMaxLines(1)
     local identity

@@ -671,6 +671,8 @@ function E.Header(parent,width,a)
             f.icon=U.QuietCard(f,0,2,44,44,function() a.openArtwork() end)
             C.Tooltip(ctx,f.icon,{title="Change icon",text="Choose the artwork shown for this "..noun.."."})
             art=f.icon:CreateTexture(nil,"ARTWORK");art:SetPoint("CENTER")
+            -- a small mark in the corner says the icon can be changed
+            local mark=C.Art(ctx,f.icon,"Controls/dropdown_chevron","OVERLAY");mark:SetSize(11,8);mark:SetPoint("BOTTOMRIGHT",-3,3)
         else art=f:CreateTexture(nil,"ARTWORK");art:SetPoint("CENTER",f,"TOPLEFT",22,-24) end
     end
     local menuW=a.menu and 36 or 0

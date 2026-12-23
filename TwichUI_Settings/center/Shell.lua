@@ -186,12 +186,16 @@ local function GoResult(index)
     search:SetText("")
     S.Open(e.page, e.destination or (e.row and e.row.id))
 end
+-- "Overview" is where a page's settings are by default, so results leave it out of their path
+local function ShortPath(path)
+    return path and (path:gsub(Search.SEP .. "Overview", ""))
+end
 local function SelectResult(index, reveal)
     selected=math.max(1,math.min(#results,index))
     for i,row in ipairs(resultRows) do row:SetSelected(i==selected and results[i]~=nil) end
     local hit=results[selected]; local e=hit and hit.entry
     detail.title:SetText(e and e.label or "No matching settings")
-    detail.path:SetText(e and (e.breadcrumb or "") or "")
+    detail.path:SetText(e and ShortPath(e.breadcrumb) or "")
     detail.desc:SetText(e and (e.desc or e.tip or "") or "Try a feature name or setting.")
     detail.action:SetEnabled(e~=nil)
     local root=e and K.Root(e.page)
@@ -242,7 +246,7 @@ local function DrawSearch(query)
             else row.group:Hide() end
             last=group.name
             row.index=n; row.offset=y; U.Place(row,resultContent,0,y,resultContent:GetWidth(),SEARCH_ROW)
-            row.title:SetText(Search.Highlight(hit.entry.label,query)); row.path:SetText(hit.entry.breadcrumb or hit.entry.context or "")
+            row.title:SetText(Search.Highlight(hit.entry.label,query)); row.path:SetText(ShortPath(hit.entry.breadcrumb) or hit.entry.context or "")
             R.Icons.Apply(row.icon,hit.entry.icon or "workspaceSystem",34); row:Show(); y=y+SEARCH_ROW+4
         end
     end

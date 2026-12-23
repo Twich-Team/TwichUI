@@ -372,7 +372,8 @@ local GUILD_STATES={
     off="Off: nothing is sent or received.",
 }
 local function GuildSample(parent,width,height,w)
-    MapSample(parent,width,height-52,"guild",w)
+    local holder=MapSample(parent,width,height-52,"guild",w)
+    if holder.rim then holder.rim:SetAlpha(0) end   -- the pane already frames the map
     local line=U.Text(parent,"","body",4,height-42,width-8)
     local function Paint()
         local GL=R.GuildLoc

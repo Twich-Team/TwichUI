@@ -553,7 +553,7 @@ S.Register("navigationLook", function(w)
             local phase = 0
             local function Trail()
                 local xs, ys = {}, {}
-                for i, p in ipairs({ { .09, .76 }, { .22, .46 }, { .41, .58 }, { .6, .3 }, { .76, .62 }, { .92, .34 } }) do
+                for i, p in ipairs({ { .08, .9 }, { .2, .8 }, { .34, .76 }, { .5, .7 }, { .66, .72 }, { .8, .64 }, { .92, .56 } }) do
                     xs[i], ys[i] = TRAIL_W * p[1], -TRAIL_H * p[2]
                 end
                 local r, g, b = NP.Rgb(NP.Get("trailColor"))
@@ -589,24 +589,26 @@ S.Register("navigationLook", function(w)
                     local fw, fh = f:GetWidth() * scale, f:GetHeight() * scale
                     local total = math.max(fw, TRAIL_W)
                     local left = (total - fw) / 2
-                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", box, "TOPLEFT", left / scale, 0)
+                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", box, "TOPLEFT", left / scale, -10 / scale)
+                    f:SetFrameLevel(map:GetFrameLevel() + 5)
                     local parts = {
-                        { key = "frame", object = "frame", title = "Frame", x = left, y = 0, w = fw, h = fh },
-                        { key = "words", object = "words", title = "Text", x = left + fw * .22, y = fh * .2, w = fw * .66, h = fh * .6, level = 13 },
+                        { key = "frame", object = "frame", title = "Frame", x = left, y = 10, w = fw, h = fh },
+                        { key = "words", object = "words", title = "Text", x = left + fw * .22, y = 10 + fh * .2, w = fw * .66, h = fh * .6, level = 13 },
                     }
-                    local y = fh + 16
+                    local y = fh + 18
                     if arrow then
                         local s = attached and scale * 0.8 or NP.Get("arrowScale") / 100
                         local aw, ah = arrow:GetWidth() * s, arrow:GetHeight() * s
                         if attached then
-                            parts[#parts + 1] = { key = "arrow", object = "arrow", title = "Arrow", x = left + 4, y = fh * .25, w = aw, h = fh * .7, level = 14 }
+                            parts[#parts + 1] = { key = "arrow", object = "arrow", title = "Arrow", x = left + 4, y = 10 + fh * .25, w = aw, h = fh * .7, level = 14 }
                         else
                             arrow:ClearAllPoints(); arrow:SetPoint("TOPLEFT", box, "TOPLEFT", (total - aw) / 2 / s, -y / s)
+                            arrow:SetFrameLevel(map:GetFrameLevel() + 5)
                             parts[#parts + 1] = { key = "arrow", object = "arrow", title = "Arrow", x = (total - aw) / 2, y = y, w = aw, h = ah }
                             y = y + ah + 16
                         end
                     end
-                    map:ClearAllPoints(); map:SetPoint("TOPLEFT", box, "TOPLEFT", (total - TRAIL_W) / 2, -y)
+                    map:ClearAllPoints(); map:SetPoint("TOPLEFT", box, "TOPLEFT", (total - TRAIL_W) / 2, 0)
                     Art(); Trail()
                     if not map:GetScript("OnUpdate") then
                         local wait = 0
@@ -616,8 +618,8 @@ S.Register("navigationLook", function(w)
                             if wait >= .05 and NP.Get("ants") and not NP.ReducedMotion() then wait = 0; Trail() end
                         end)
                     end
-                    parts[#parts + 1] = { key = "trail", object = "trail", title = "Map trail", x = (total - TRAIL_W) / 2, y = y, w = TRAIL_W, h = TRAIL_H }
-                    return total, y + TRAIL_H, parts
+                    parts[#parts + 1] = { key = "trail", object = "trail", title = "Map trail", x = (total - TRAIL_W) / 2, y = 0, w = TRAIL_W, h = TRAIL_H, level = 8 }
+                    return total, math.max(TRAIL_H, y + 8), parts
                 end,
             }
         end,
