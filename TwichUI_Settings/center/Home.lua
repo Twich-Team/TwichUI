@@ -171,6 +171,7 @@ local function FeatureDetail(parent, width, y, page)
     U.OnRefresh(panel, RefreshStatus)
     RefreshStatus()
     local left = math.floor(width*.47)
+    local rows=quickRows[page.key]
     local stage = U.Panel(panel,14,75,left-14,153)
     local holder=CreateFrame("Frame",nil,stage)
     U.Place(holder,stage,5,5,left-24,143)
@@ -179,16 +180,23 @@ local function FeatureDetail(parent, width, y, page)
         U.OnRefresh(panel,function()
             if panel:IsVisible() then U.FeaturePreview(holder,page.key,left-24,143) end
         end)
-    else U.Icon(holder,page.def.icon,math.floor((left-124)/2),23,100) end
-    local rows=quickRows[page.key]
+    else
+        -- nothing to draw: the words take the sample's place instead of a large icon standing in for one
+        stage:Hide()
+        if rows then U.Text(panel, page.def.description or "", "body", 14, 87, left-28) end
+    end
     local rightX,rightW=left+16,width-left-34
     if rows then
         U.Section(panel, "Quick settings", rightX, 77, rightW)
         for i, row in ipairs(rows) do
             U.Field(panel,row[1],rightX,105+(i-1)*39,rightW,{label=row[2]})
         end
-    else
+    elseif available then
         U.Text(panel, page.def.description or (page.def.overview and page.def.overview.tip) or "", "body", rightX, 87, rightW)
+    else
+        U.Text(panel, page.def.description or (page.def.overview and page.def.overview.tip) or "", "body", 14, 78, width-28)
+        panel:SetHeight(128)
+        return panel,142
     end
     return panel,259
 end
@@ -306,7 +314,7 @@ local function DrawDirectory(w, initialGroup)
                         local frame,height=FeatureDetail(w,width,y,page)
                         details[page.key]={frame=frame,height=height}
                     end
-                    local item=details[page.key]; U.Place(item.frame,w,0,y,width,245); item.frame:Show(); y=y+item.height
+                    local item=details[page.key]; U.Place(item.frame,w,0,y,width,item.height-14); item.frame:Show(); y=y+item.height
                 end
             end
         end

@@ -143,6 +143,7 @@ local function CenterPreview(parent,width,height,w)
     local chosen=1
     local mapArea=CreateFrame("Frame",nil,tank)
     U.Place(mapArea,tank,8,44,width-16,300)
+    mapArea:SetClipsChildren(true)   -- a route's lines stay on its map
     local note=U.Text(tank,"","supporting",12,350,width-24)
     local showRoute=RouteMap(mapArea,width-16,300)
     local function PaintTank()
