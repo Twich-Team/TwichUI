@@ -122,6 +122,7 @@ local function FishingSample(parent, width, height, w)
         if resize then resize(width,tileHeight) end
     end
     FishingHud(hud, width, height, w)
+    w.reached = w.reached or {}; w.reached.fishingMode = views
     function w:OnPreviewTabChanged(key)
         views:SetShown(key ~= "hud"); hud:SetShown(key == "hud")
     end
@@ -529,6 +530,7 @@ AdventurePage("fishing",{
     },
 })
 AdventurePage("chronicle",{
+    selector={"chronicle:chronicle-appearance"},
     previewTitle="Your private journal · sample entry",preview=ChronicleSample,previewHeight=420,
     tabs={
         Tab("overview","Overview",Rows("Your Chronicle","chronicle","chronicle:journey-chronicle","welcomeBack","chronicleClock")),
@@ -579,6 +581,7 @@ local function PinStatus(frame,width,w)
 end
 
 AdventurePage("pins",{
+    selector={"pins:pin-appearance"},
     previewTitle="Sample personal and group pins",preview=PinSample,previewHeight=300,
     tabs={
         {key="overview",label="Overview",build=PinStatus,buildFirst=true,

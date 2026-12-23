@@ -148,6 +148,12 @@ function U.CombatWorkspace(w,spec)
         end
         for _,id in ipairs(section.ids or {}) do byRow[id]=section.key;assigned[id]=true end
     end
+    -- Settings chosen outside the tabs: a row that only opens another of the feature's workspaces is the selector
+    -- above, and a page's preview may offer a choice itself (w.reached). Both can still be found by search.
+    if spec.selector then
+        w.reached=w.reached or {}
+        for _,id in ipairs(spec.selector) do w.reached[id]=true end
+    end
     function w:SelectCombatTab(key) return Select(key) end
     w.selectRow=function(id)
         local key=byRow[id]
@@ -163,7 +169,7 @@ function U.CombatWorkspace(w,spec)
             Select(key)
             if w.OnPreviewSettingFocus then w:OnPreviewSettingFocus(id) end
         end
-        return key~=nil
+        return key~=nil or (w.reached~=nil and w.reached[id]~=nil)
     end
     function w:FocusSetting(id)
         if not self.selectRow(id) then return false end
@@ -222,6 +228,10 @@ function U.CombatWorkspace(w,spec)
             U.OnRefresh(pane,function() b:SetLabel(Label());b:SetEnabled(entry.row:Enabled()) end)
         end
     end
+    -- the selector is built after the page, so the rows find their frame when the page refreshes
+    U.OnRefresh(w,function()
+        for id,frame in pairs(w.reached or {}) do w.focus[id]=type(frame)=="table" and frame or S.workspaceBar end
+    end)
     w.review.combatTab=function(key) return Select(key) end
     w.review.compact=function() return S.ReviewForesight1080() end
     w.review.selectInspector=function(key) return Select(type(key)=="number" and choices[key] and choices[key].value or key) end

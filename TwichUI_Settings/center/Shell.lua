@@ -495,7 +495,7 @@ function S.Open(key,rowId)
     local headerHeight=feature and 124 or 65
     if narrow and not full then U.Place(pageHeader,win,x,84,current.width,headerHeight) else U.Place(pageHeader,win,SIDEBAR+24,84,WIDTH-SIDEBAR-57,headerHeight) end
     if feature and not workspaceBar then
-        workspaceBar=S.WorkspaceBar(ctx,pageHeader,WIDTH-SIDEBAR-57,ChooseWorkspace)
+        workspaceBar=S.WorkspaceBar(ctx,pageHeader,WIDTH-SIDEBAR-57,ChooseWorkspace); S.workspaceBar=workspaceBar
         U.Place(workspaceBar,pageHeader,0,64)
     end
     if workspaceBar then
