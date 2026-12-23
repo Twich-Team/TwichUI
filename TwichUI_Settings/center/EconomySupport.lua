@@ -72,6 +72,34 @@ local function TooltipDesigner(parent,width,w)
     return height
 end
 
+-- What the switches above add, on a made-up item and player.
+local function TooltipSample(parent, width)
+    local box = U.Panel(parent, 0, 26, math.min(width, 440), 150, "charcoal_panel")
+    U.Text(parent, "Example", "sectionTitle", 0, 0, width)
+    local w = math.min(width, 440) - 24
+    U.Text(box, "Knight's Longsword", "controlLabel", 12, 10, w)
+    U.Text(box, "Item from the game, shown as usual", "supporting", 12, 32, w)
+    local hint = U.Text(box, "", "body", 12, 60, w)
+    local why = U.Text(box, "", "supporting", 12, 82, w)
+    local rating = U.Text(box, "", "body", 12, 116, w)
+    local function On(id)
+        local row = K.rowsById[id]
+        local setting = row and row:GetSetting()
+        return setting and setting:GetValue()
+    end
+    local function Paint()
+        local hints = On("gearHints")
+        hint:SetText(hints and "|cff6fcf6fLikely upgrade|r" or "|cff8a8a8aNo upgrade hint|r")
+        local reveal = On("gearReveal")
+        local reveals = K.rowsById.gearReveal
+        why:SetText(hints and reveals and K.ValueText(reveals:GetSetting()) ~= "" and ("Reasoning: " .. K.ValueText(reveals:GetSetting())) or "")
+        rating:SetText(On("adventureRatingTooltips") and "Your rating: Good · 3 runs together (player tooltips)" or "|cff8a8a8aNo rating line on player tooltips|r")
+    end
+    U.OnRefresh(box, Paint); Paint()
+    parent:SetHeight(184)
+    return 184
+end
+
 -- Interface > Tooltips: the one place for what TwichUI puts on tooltips.
 S.Register("tooltips",function(w)
     local ids={}
@@ -84,7 +112,7 @@ S.Register("tooltips",function(w)
     end
     local tabs={{key="general",label="Tooltips",groups={
         {title="Item and player tooltips",description="Upgrade hints on items, and your private rating on players you have grouped with.",rows=ids},
-    }}}
+    },build=TooltipSample}}
     if S.TooltipDesigner then
         tabs[#tabs+1]={key="tooltip",label="Tooltip Designer",ids=designer,build=TooltipDesigner}
     end
