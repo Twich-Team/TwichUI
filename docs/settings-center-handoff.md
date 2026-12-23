@@ -75,7 +75,6 @@ Known limitations:
 
 - Sharing: choosing what to send and reviewing and applying what was received still open the older sharing window. Reminder offers, Always accept, trusted senders and Undo are there too. Only scopes the existing protocol carries can be shared. Items such as one tracker layout or one rule list have no serializer and therefore no Share control. `K.RegisterCapability(feature,"sharing",id,{version,available,open})` is the registration point; per item serializer, validator and import preview are future work.
 - A real two client transfer is an owner acceptance task. No capture sends a message or applies configuration.
-- No control chooses the profile for new characters.
 - The Restock blank page during capture has no known root cause; the current repair is a workaround.
 
 Capture: `/tuilab migration capture acceptance` (changed, unreviewed and defect views); `qolsettings` and the other area selections remain.

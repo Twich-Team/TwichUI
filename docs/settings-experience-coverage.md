@@ -263,6 +263,8 @@ All 120 screens were then rendered with game art at 1920x1080 and 3440x1440 (com
 further fault showed: route lines spilled below the Tank Assist map, since clipped. The Tooltip Designer's selected line
 and text states do not open in the simulator.
 
+Profiles also gained a "Use for new characters" button, which closes the one `Redesign required` row.
+
 Native checks needed for these: the two world map examples and their clicks; the category panels' switches and samples;
 dragging the map size at the client's UI scale and confirming the real window takes the new size; the tooltip example's
 wording; text fit everywhere (fonts differ in the simulator). Still unverified from before: gameplay and secure

@@ -100,7 +100,7 @@ Owner approval is required for every row that is not `Approved`.
 | Stat weights (`statWeights`) | Standard | 53, 65 (old design) | Rebuilt this batch | Awaiting owner acceptance | Class icons appear only for the current character | Weights against real gear |
 | Loot rolls: cards, countdown, victory (`lootRolls`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Real rolls |
 | Loot roll rules (`lootRules`) | Rule Studio | 10-12 | Built | Awaiting owner acceptance | Sample card is small | Automatic rolls |
-| Restock purchases (`restock`) | Canvas | 04, 05, 55, 56 | Adjusted this batch | Refinement required | Fill and border samples missed by de20f0ca (capture fault, fixed in 1a8971f2); recapture those two | Vendor purchase confirmation |
+| Restock purchases (`restock`) | Canvas | 04, 05, 55, 56 | Adjusted this batch | Awaiting owner acceptance | Fill and border samples render in simulator renders with game art; not yet seen in the client | Vendor purchase confirmation |
 | Restock supply list (`restockItems`) | Standard | 01-03 | Built | Awaiting owner acceptance | Same blank page limitation | Purchases at a vendor |
 | Junk marking (`junkMarking`) | Rule Studio | 07-09 | Built | Awaiting owner acceptance | None recorded | Selling marked items |
 | Workshop (`workshop`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Saved market data |
@@ -121,7 +121,7 @@ Owner approval is required for every row that is not `Approved`.
 | Appearance: theme (`globalAppearance`) | Standard | 68 (old design) | Rebuilt this batch | Awaiting owner acceptance | Only one theme exists (Quiet Forged, four finishes); frame color is not editable | Finish applied across the game UI |
 | Appearance: customize, feature looks, motion and sound tabs | Standard | none | Rebuilt this batch | Awaiting owner acceptance | No marker for features that override the theme | Sounds and reduced motion |
 | Profiles (`profiles`) | Standard | 66 (old design) | Rebuilt this batch | Awaiting owner acceptance | Class icons only for the current character | Switching across characters |
-| Profiles: default profile for new characters | Standard | none | Built | Redesign required | Shown only; there is no control to choose it | None until built |
+| Profiles: default profile for new characters | Standard | none | Built | Awaiting owner acceptance | "Use for new characters" button on a selected profile that isn't the default | Choose it, then log in on a character with no profile |
 | Profiles: recovery snapshots and backups | Standard | none | Rebuilt this batch | Awaiting owner acceptance | None recorded | Restore on a real profile |
 | Sharing Center home and tabs: inbox, saved setups, activity, trusted players, compatibility, preferences (`sharing`) | Standard | `sharing-home`, `-saved`, `-activity`, `-trusted`, `-compat`, `-preferences` | Reorganized after owner feedback | Awaiting owner acceptance | None found in the full review of de20f0ca | Inbox with a real offer |
 | Sharing: guided send (what, contents and addons, recipient, review, transfer) | Workflow | `sharing-send-what`, `-contents`, `-features`, `-who`, `-review`, `sharing-transfer` | Rebuilt on the guided workflow | Awaiting owner acceptance | No recipient portraits beyond target and group; no automatic retry or resume | Two client transfer (owner task) |
@@ -145,10 +145,9 @@ Owner approval is required for every row that is not `Approved`.
 
 ## Recommended order of redesign work
 
-1. The default profile control.
-2. Auction House, Quality of life, Notifications and Hazard alerts (`Redesign required` or `Refinement required`).
-3. NPC Knowledge, Tank Assist map sizing, chat live view, RestedXP empty state.
-4. Review the `Not reviewed` pages from the acceptance capture and move each to a state above.
+1. Auction House, Quality of life, Notifications and Hazard alerts (`Redesign required` or `Refinement required`).
+2. NPC Knowledge, Tank Assist map sizing, chat live view, RestedXP empty state.
+3. Review the `Not reviewed` pages from the acceptance capture and move each to a state above.
 
 ## 2.5 premium experience audit (2026-12-22)
 

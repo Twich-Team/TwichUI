@@ -227,7 +227,13 @@ S.Register("profiles", function(w)
     end, "secondary", 34)
 
     -- Selected profile: assignment, copying and housekeeping are kept apart.
-    local name = Line(details, "", "heading", 14, 10, right-28)
+    local name = Line(details, "", "heading", 14, 10, right-214)
+    local makeDefault = U.Button(details, "Use for new characters", right-194, 8, 180, function()
+        if not selected then return end
+        local ok, code = P.SetNewCharacterProfile(selected)
+        if not ok and code ~= "unchanged" then R.Print("%s", P.Explain(code)) end
+        w:Refresh()
+    end, "secondary", 26)
     local status = Line(details, "", "muted", 14, 35, right-28)
     local chips = CharacterChips(w, details, 14, 58, right-28, 2)
     Rule(w, details, 14, 122, right-28)
@@ -279,6 +285,8 @@ S.Register("profiles", function(w)
         copy:SetEnabled(writable and not isActive and not combat)
         copyNote:SetText((not selected or isActive) and "Select another profile to copy its settings into this one."
             or ("Replaces the settings in “%s” with these."):format(current and Display(current) or "the active profile"))
+        makeDefault:SetShown(selected ~= nil and not isDefault)
+        makeDefault:SetEnabled(writable)
         rename:SetEnabled(writable)
         delete:SetEnabled(writable and not isActive and not isDefault and #users == 0)
         reset:SetEnabled(writable and isActive and not combat)

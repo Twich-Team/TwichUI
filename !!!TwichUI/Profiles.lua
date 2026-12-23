@@ -650,6 +650,19 @@ function PF.Delete(name)
     return true, "delete"
 end
 
+-- Chooses the profile that a character with no choice of its own starts with. Changes no option and no
+-- character's choice, so it is allowed in combat.
+function PF.SetNewCharacterProfile(name)
+    local ok, code = Guard(false)
+    if not ok then return false, code end
+    if not Exists(name) then return false, "not-found" end
+    local _, state = Store()
+    if state.newCharacters == name then return false, "unchanged" end
+    state.newCharacters = name
+    Changed("default")
+    return true, "default", { name = name }
+end
+
 -- Forgets which profile another character chose, so that a profile only it used can be deleted. The
 -- character then starts with the profile new characters use, as one with no choice does. Refused for this
 -- character (its choice is the profile in use), and for a name that isn't a recorded choice. Changes no
