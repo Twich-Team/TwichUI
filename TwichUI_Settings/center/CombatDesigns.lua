@@ -274,7 +274,14 @@ function builders.barGlows(pane, height, w)
                 f:SetSize(size, size)
                 f:SetPoint("TOPLEFT", (i - 1) * (size + gap), 0)
                 local art = f:CreateTexture(nil, "BACKGROUND")
-                art:SetAllPoints(); art:SetTexture(icon); art:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+                art:SetPoint("TOPLEFT", 2, -2); art:SetPoint("BOTTOMRIGHT", -2, 2)
+                art:SetTexture(icon); art:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+                if f.CreateMaskTexture and art.AddMaskTexture then   -- the rounded corners the game's buttons have
+                    local mask = f:CreateMaskTexture()
+                    mask:SetAtlas("UI-HUD-ActionBar-IconFrame-Mask", true)
+                    mask:SetPoint("CENTER", art)
+                    art:AddMaskTexture(mask)
+                end
                 local edge = f:CreateTexture(nil, "OVERLAY")
                 edge:SetPoint("TOPLEFT"); edge:SetSize(size + 1, size)
                 edge:SetAtlas("UI-HUD-ActionBar-IconFrame")   -- the game's own button frame
@@ -319,47 +326,59 @@ function builders.executeRange(pane, height)
         quick = { whole = { { "executeRangeThreshold", "Threshold" } } },
         render = function(box)
             local U = S.Components
+            -- tinted like the unit frame sample: a colour texture comes out lighter in the client
+            local function Flat(texture, r, g, b, a)
+                texture:SetTexture([[Interface\Buttons\WHITE8X8]]); texture:SetVertexColor(r, g, b, a)
+            end
             local group = CreateFrame("Frame", nil, box)
             group:SetPoint("TOPLEFT")
-            group:SetSize(181, 100)
+            group:SetSize(186, 116)
             -- the decoration goes on a frame over the whole health bar, whatever the fill shows
             local function Health(fill, x, y, width, tall)
                 local bar = CreateFrame("Frame", nil, fill:GetParent())
                 bar:SetSize(width, tall)
-                bar:SetPoint("TOPLEFT", group, "TOPLEFT", x, -y)
+                bar:SetPoint("TOPLEFT", group, "TOPLEFT", x, -y - 16)
                 bar:SetFrameLevel(fill:GetParent():GetFrameLevel())   -- under the frame's words
                 return { bar = bar, fill = fill, width = width, height = tall, record = D.CreateDecoration(bar) }
             end
             -- the portrait previews' target frame: portrait on the right, health beside it
             local frame = U.UnitFrameSample(group, "RIGHT")
-            frame:SetPoint("TOPLEFT")
+            frame:SetPoint("TOPLEFT", 0, -16)
+            local targetName = C.Text(ctx, group, "supporting", "Enemy target", "supportText")
+            targetName:SetPoint("TOP", group, "TOPLEFT", 90, 0)
+            frame.portrait:ClearAllPoints(); frame.portrait:SetPoint("RIGHT", frame, "RIGHT", 4, 0)
+            local rim = frame:CreateTexture(nil, "BACKGROUND", nil, -5)
+            rim:SetPoint("TOPLEFT", frame.portrait, -2, 2); rim:SetPoint("BOTTOMRIGHT", frame.portrait, 2, -2)
+            Flat(rim, 0.55, 0.43, 0.2, 1)
+            local well = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
+            well:SetAllPoints(frame.portrait); Flat(well, 0.04, 0.04, 0.05, 1)
             frame:Set("Archmage Arugal", "", 1, 1, 1, 0.16, 0.32, 0.75)
             U.EnemyPortraitTexture(frame.portrait, "boss")
             -- the frame's words follow its health texture, so that one stays full width and unseen
             frame.health:SetAlpha(0)
             local under = frame:CreateTexture(nil, "ARTWORK", nil, -1)
             under:SetPoint("TOPLEFT", 1, -1); under:SetSize(181 - 52 - 2, 41)
-            under:SetColorTexture(0.16, 0.05, 0.04, 1)
+            Flat(under, 0.16, 0.05, 0.04, 1)
             local health = frame:CreateTexture(nil, "ARTWORK")
             health:SetPoint("TOPLEFT", 1, -1); health:SetHeight(41)
-            health:SetColorTexture(0.72, 0.14, 0.11, 1)
+            Flat(health, 0.72, 0.14, 0.11, 1)
             local target = Health(health, 1, 1, 181 - 52 - 2, 41)
             local plateName = C.Text(ctx, group, "supporting", "Enemy nameplate", "supportText")
-            plateName:SetPoint("TOP", group, "TOPLEFT", 90, -66)
+            plateName:SetPoint("TOP", group, "TOPLEFT", 90, -82)
             local holder = CreateFrame("Frame", nil, group)
-            holder:SetSize(140, 12); holder:SetPoint("TOPLEFT", 20, -86)
+            holder:SetSize(140, 12); holder:SetPoint("TOPLEFT", 20, -102)
             local edge = holder:CreateTexture(nil, "BACKGROUND", nil, -1)
             edge:SetPoint("TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", 1, -1)
-            edge:SetColorTexture(0, 0, 0, 1)
+            Flat(edge, 0, 0, 0, 1)
             local back = holder:CreateTexture(nil, "BACKGROUND")
-            back:SetAllPoints(); back:SetColorTexture(0.16, 0.05, 0.04, 1)
+            back:SetAllPoints(); Flat(back, 0.16, 0.05, 0.04, 1)
             local fill = holder:CreateTexture(nil, "BORDER")
             fill:SetPoint("TOPLEFT"); fill:SetHeight(12)
-            fill:SetColorTexture(0.72, 0.14, 0.11, 1)
+            Flat(fill, 0.72, 0.14, 0.11, 1)
             -- the same lit top edge and shaded foot as the unit frame sample
             for _, line in ipairs({ { "TOP", 1, 1, 0.16 }, { "BOTTOM", 0, 3.6, 0.22 } }) do
                 local shade = holder:CreateTexture(nil, "ARTWORK")
-                shade:SetColorTexture(line[2], line[2], line[2], line[4]); shade:SetHeight(math.max(1, line[3]))
+                Flat(shade, line[2], line[2], line[2], line[4]); shade:SetHeight(math.max(1, line[3]))
                 shade:SetPoint(line[1] .. "LEFT"); shade:SetPoint(line[1] .. "RIGHT")
             end
             local plate = Health(fill, 20, 86, 140, 12)
@@ -380,7 +399,7 @@ function builders.executeRange(pane, height)
                             Add(parts, group, sample.record.fill, "fill:" .. i, "fill", "Fill", 13)
                         end
                     end
-                    return 181, 100, parts
+                    return 186, 116, parts
                 end,
             }
         end,
