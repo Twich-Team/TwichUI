@@ -191,10 +191,10 @@ Register("mapToolbar", {
 local function PlacesPreview(parent, width, height, w)
     local MXP = R.MapExplorePrefs
     if not MXP then return end
-    local art = parent:CreateTexture(nil, "BORDER")
-    art:SetPoint("TOPLEFT", 4, -4); art:SetPoint("BOTTOMRIGHT", -4, 4)
-    art:SetTexture(S.CardArt("worldMap")); S.CoverArt(art, width - 8, height - 8); art:SetVertexColor(.6, .6, .6)
-    local note = U.Text(parent, "", "caption", 12, height - 24, width - 24)
+    local art = U.ZoneArt(parent, width, height, 1415)   -- the Eastern Kingdoms sheet
+    local layer = CreateFrame("Frame", nil, parent)
+    layer:SetAllPoints(); layer:SetFrameLevel(art:GetFrameLevel() + 10)
+    local note = U.Text(layer, "", "caption", 12, height - 24, width - 24)
     note:SetJustifyH("CENTER")
     local places = {
         { "mapExploreDungeons", "dungeons", "dungeon", "Dungeon", .20, .30 },
@@ -205,7 +205,7 @@ local function PlacesPreview(parent, width, height, w)
     }
     for _, place in ipairs(places) do
         local id, pref, kind, name, u, v = unpack(place)
-        local hit = CreateFrame("Button", nil, parent)
+        local hit = CreateFrame("Button", nil, layer)
         hit:SetPoint("CENTER", parent, "TOPLEFT", u * width, -v * height); hit:SetSize(44, 44)
         hit.icon = hit:CreateTexture(nil, "ARTWORK")
         hit.icon:SetPoint("CENTER"); hit.icon:SetTexture(R.PATH .. [[media\textures\place-]] .. kind)
@@ -232,11 +232,19 @@ end
 local function ZoomPreview(parent, width, height, w)
     local MXP = R.MapExplorePrefs
     if not MXP then return end
-    local art = parent:CreateTexture(nil, "BORDER")
-    art:SetPoint("TOPLEFT", 4, -4); art:SetPoint("BOTTOMRIGHT", -4, 4)
-    art:SetTexture(S.CardArt("worldMap")); S.CoverArt(art, width - 8, height - 8)
-    local veil = parent:CreateTexture(nil, "ARTWORK")
-    veil:SetPoint("TOPRIGHT", -4, -4); veil:SetSize(math.floor((width - 8) * .45), height - 8)
+    local art = U.ZoneArt(parent, width, height)
+    local half = math.floor(width * .45)
+    -- the unexplored sheet at the same size and place as the explored one, clipped to the right
+    local window = CreateFrame("Frame", nil, parent)
+    window:SetPoint("TOPRIGHT"); window:SetSize(half, height)
+    window:SetClipsChildren(true); window:SetFrameLevel(art:GetFrameLevel() + 3)
+    local bare = U.ZoneArt(window, width, height, 1429, true)
+    bare:ClearAllPoints(); bare:SetPoint("TOPRIGHT", window, "TOPRIGHT")
+    local top = CreateFrame("Frame", nil, parent)
+    top:SetAllPoints(); top:SetFrameLevel(window:GetFrameLevel() + 10)
+    local veil = top:CreateTexture(nil, "BACKGROUND")
+    veil:SetPoint("TOPRIGHT"); veil:SetSize(half, height)
+    parent = top
     local side = U.Text(parent, "", "caption", width - math.floor(width * .45), 12, math.floor(width * .45) - 8)
     side:SetJustifyH("CENTER")
     local bar = CreateFrame("Frame", nil, parent)
@@ -263,9 +271,9 @@ local function ZoomPreview(parent, width, height, w)
         local choice = MXP.Get("unexplored")
         local label = ""
         for _, entry in ipairs(MXP.UNEXPLORED) do if entry[1] == choice then label = entry[2] end end
-        if choice == "dim" then veil:SetColorTexture(0, 0, 0, .55)
-        elseif choice == "hide" or choice == "hidden" then veil:SetColorTexture(.23, .18, .11, .97)
-        else veil:SetColorTexture(0, 0, 0, 0) end
+        veil:SetColorTexture(0, 0, 0, choice == "dim" and .55 or 0)
+        -- hidden ground is the parchment sheet itself; shown and dimmed ground keeps the explored pieces
+        window:SetShown(choice == "hide" or choice == "hidden")
         side:SetText("Unexplored: " .. label)
         bar:SetShown(MXP.Get("controls"))
         zoom:SetText(("Up to %dx zoom"):format(MXP.Get("maxZoom")))

@@ -130,7 +130,8 @@ local function FishingSample(parent, width, height, w)
 end
 
 -- The game's own zone sheets plus that zone's pieces, cropped to fill a sample.
-local function ZoneArt(parent, width, height)
+local function ZoneArt(parent, width, height, mapID, unexplored)
+    mapID = mapID or 1429
     local clip = CreateFrame("Frame", nil, parent)
     U.Place(clip, parent, 0, 0, width, height)
     clip:SetClipsChildren(true)
@@ -138,7 +139,11 @@ local function ZoneArt(parent, width, height)
     canvas:SetSize(1002, 668)
     canvas:SetScale(math.max(width / 1002, height / 668))
     canvas:SetPoint("CENTER")
-    local ok, files = pcall(function() return C_Map.GetMapArtLayerTextures(1429, 1) end)
+    local ok, files = pcall(function() return C_Map.GetMapArtLayerTextures(mapID, 1) end)
+    if mapID ~= 1429 and not (ok and type(files) == "table" and #files == 12) then
+        mapID = 1429   -- a zone the client does have, never a painting
+        ok, files = pcall(function() return C_Map.GetMapArtLayerTextures(mapID, 1) end)
+    end
     if not (ok and type(files) == "table" and #files == 12) then
         local single = canvas:CreateTexture(nil, "ARTWORK")
         single:SetAllPoints(); single:SetTexture([[Interface\WorldMap\Elwynn\Elwynn1]])
@@ -154,8 +159,8 @@ local function ZoneArt(parent, width, height)
         local x, y = col * 256, line * 256
         Piece(file, x, y, math.min(256, 1002 - x), math.min(256, 668 - y), 256, 256, 0)
     end
-    local okArt, art = pcall(function() return C_Map.GetMapArtID(1429) end)
-    local reveal = okArt and art and R.MapArt and R.MapArt.Reveal and R.MapArt.Reveal(art) or {}
+    local okArt, art = pcall(function() return C_Map.GetMapArtID(mapID) end)
+    local reveal = not unexplored and okArt and art and R.MapArt and R.MapArt.Reveal and R.MapArt.Reveal(art) or {}
     local function Edge(total, index, count)
         if index < count then return 256, 256 end
         local size = total % 256
@@ -177,6 +182,7 @@ local function ZoneArt(parent, width, height)
     end
     return clip
 end
+U.ZoneArt = ZoneArt
 
 -- Markers for the zone sample, each built from the art and the sizes the real map draws them with. A click goes to the
 -- control that styles that marker.
@@ -195,9 +201,13 @@ local function NpcMarkers(panel, width, height, w)
     local NK, NP, NMAP = R.NpcKinds, R.NpcPrefs, R.NpcMap
     if not (NK and NP and NMAP) then return function() end end
     local markers = {}
-    for _, spot in ipairs({ { "vendor", "Mira", .20, .24 }, { "food", "Hollis", .50, .20 }, { "repair", "Brom", .80, .28 },
-        { "reagents", "Ysolde", .28, .56 }, { "innkeeper", "Farley", .62, .52 }, { "classTrainer", "Tamsin", .45, .78 },
-        { "profTrainer", "Oren", .80, .72 } }) do
+    for _, spot in ipairs({
+        { "reagents", "Ysolde", .09, .16 }, { "ammo", "Dunmar", .25, .28 }, { "repair", "Brom", .41, .14 }, { "trade", "Wenna", .57, .27 },
+        { "food", "Hollis", .73, .15 }, { "recipes", "Corwin", .89, .29 },
+        { "bags", "Sella", .12, .50 }, { "vendor", "Mira", .28, .62 }, { "classTrainer", "Tamsin", .44, .48 }, { "profTrainer", "Oren", .60, .61 },
+        { "petTrainer", "Ragna", .76, .49 }, { "innkeeper", "Farley", .91, .62 },
+        { "banker", "Aldous", .09, .82 }, { "auctioneer", "Piret", .25, .84 }, { "flight", "Gryth", .42, .80 }, { "stable", "Jory", .58, .86 },
+        { "guild", "Bettine", .74, .80 }, { "spirit", "Spirit healer", .89, .86 } }) do
         local kind = NK.BY_ID[spot[1]]
         local marker = CreateFrame("Button", nil, panel)
         marker.icon = marker:CreateTexture(nil, "ARTWORK"); marker.icon:SetAllPoints()
@@ -328,31 +338,8 @@ local function PinSample(parent,width,height,w)
         U.OnRefresh(parent,Paint);w:OnPreviewTabChanged("map")
     end
 end
--- The map with a legend of the sample's kinds under it. Each entry is the map's own on/off choice for that kind.
-local function NpcSample(parent,width,height,w)
-    local mapHeight=height-64
-    MapSample(parent,width,mapHeight,"npc",w)
-    local NK,NP=R.NpcKinds,R.NpcPrefs
-    if not (NK and NP) then return end
-    local each=math.floor(width/4)
-    for i,id in ipairs({"vendor","food","repair","reagents","innkeeper","classTrainer","profTrainer"}) do
-        local kind=NK.BY_ID[id]
-        local rowId="npcMapShow"..id:sub(1,1):upper()..id:sub(2)
-        local entry=CreateFrame("Button",nil,parent)
-        U.Place(entry,parent,((i-1)%4)*each,mapHeight+8+math.floor((i-1)/4)*26,each-4,24)
-        local icon=entry:CreateTexture(nil,"ARTWORK"); icon:SetTexture(kind.icon)
-        icon:SetSize(18,18); icon:SetPoint("LEFT",2,0)
-        local name=U.Text(entry,kind.label,"caption",24,5,each-30); name:SetMaxLines(1)
-        entry:SetScript("OnClick",function()
-            local row=K.rowsById[rowId]
-            if S.reviewPrivacy or not row or not row:Enabled() then return end
-            row:GetSetting():SetValue(not NP.Shown(id)); K.RefreshOverview()
-        end)
-        R.Interact.Tip(entry,kind.label,"Click to show or hide these on your map.")
-        U.OnRefresh(parent,function() entry:SetAlpha(NP.Shown(id) and 1 or .4) end)
-        entry:SetAlpha(NP.Shown(id) and 1 or .4)
-    end
-end
+-- The map at full size; the picker below chooses what is on it.
+local function NpcSample(parent,width,height,w) MapSample(parent,width,height,"npc",w) end
 local function PingSample(parent,width,height,w) MapSample(parent,width,height,"ping",w) end
 -- The map, and under it what the current sharing choice means for who sees whom.
 local GUILD_STATES={
@@ -614,10 +601,31 @@ AdventurePage("navigation",{
         Tab("arrival","Arrival",Group("Arrival and rerouting","Arriving and leaving the route")),
     },
 })
+local function RowId(kind) return "npcMapShow" .. kind.id:sub(1, 1):upper() .. kind.id:sub(2) end
+local function NpcPicker(parent, width, w)
+    local NK = R.NpcKinds
+    local sections = {}
+    for _, section in ipairs(NK.SECTIONS) do
+        local items = {}
+        for _, kind in ipairs(NK.LIST) do
+            if kind.section == section.id then
+                -- the same painting the marker wears, at full size
+                items[#items + 1] = { row = RowId(kind), art = (kind.icon:gsub("%-small$", "")), label = kind.label, tip = kind.tip }
+            end
+        end
+        sections[#sections + 1] = { label = section.label, items = items, extra = section.id == "trainers" and "npcMapTrainerClass" or nil }
+    end
+    return U.MarkerPicker(parent, width, w, sections)
+end
 Register("npcs",{
-    previewTitle="Sample vendor and trainer markers",preview=NpcSample,previewHeight=300,
-    quick={"npcMap","npcs:your-list","npcMapIconSize","npcMapReports"},
-    groups={Group("Marker presentation","How they show"),{title="Services on the map",rows=function(row) return row.id:match("^npcMapShow") ~= nil or row.id == "npcMapTrainerClass" end}},
+    previewTitle="Your map, with the markers you chose",preview=NpcSample,previewHeight=340,
+    claimed=function()
+        local ids = { "npcMapTrainerClass" }
+        for _, kind in ipairs(R.NpcKinds.LIST) do ids[#ids + 1] = RowId(kind) end
+        return ids
+    end,
+    collection=NpcPicker,
+    groups={{title="Markers",rows={"npcMap","npcs:your-list"}},{title="Marker presentation",rows={Section("How they show")}}},
 })
 Register("npcsList",{
     quick={"npcsList:in-your-list","npcMapReceive"},

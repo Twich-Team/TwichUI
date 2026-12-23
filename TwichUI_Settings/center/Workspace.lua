@@ -75,6 +75,8 @@ function U.Workspace(w,spec)
         for id in pairs(w.focus) do used[id]=true end
         for _,id in ipairs(spec.exclude or {}) do used[id]=true end
     end
+    -- rows a custom collection draws itself
+    for _,id in ipairs(spec.claimed and spec.claimed() or {}) do used[id]=true end
     local quick=Resolve(page,spec.quick,used)
     for _,group in ipairs(spec.groups or {}) do
         local rows=Resolve(page,group.rows,used)
