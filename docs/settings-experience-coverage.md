@@ -243,3 +243,27 @@ compatibility" on Sharing, and the guild task in Magic Inventory.
 
 `/tuilab migration capture acceptance` now runs the whole set in one run. 117 of 119 screens were captured with no new Lua errors and all were reviewed; per-page results are in the [visual acceptance register](visual-acceptance-register.md). Gameplay behavior, secure actions, Mage tools, Refreshment Shares and two-client sharing remain unverified.
 
+## Simulator-driven refinement (after `de20f0ca`)
+
+All 119 screens were rendered with `tools/simlab/review.sh` (see [simulator lab](simulator-lab.md), which lists what the
+renders cannot show) and reviewed against the native set. Changed since `de20f0ca`, none seen in the client:
+
+| Screen | Change |
+| --- | --- |
+| World map | An example of the unexplored-ground, zoom-button and zoom-depth choices |
+| World map places | The marker art at the chosen size, opacity and names; click a kind to toggle it |
+| Quality of Life and Appearance categories | Each feature's sample and main switches under its card |
+| Class resources | Sample magnified, and says when the bars are off |
+| Adventure Center, Tank Assist | Drag a corner to size the map window; the width and height rows stay |
+| Interface, Tooltips | An example of what the three switches add |
+| Stat weights | The drag sample no longer draws over the exact weights |
+| Sharing picker, target portrait, navigation appearance, ammunition picker, fishing keys | Defects from the full native review |
+
+Native checks needed for these: the two world map examples and their clicks; the category panels' switches and samples;
+dragging the map size at the client's UI scale and confirming the real window takes the new size; the tooltip example's
+wording; text fit everywhere (fonts differ in the simulator). Still unverified from before: gameplay and secure
+behavior, two-client sharing, Mage tools and Refreshment Shares, Restock's fill and border screens.
+
+Consolidated native capture: after deploying, run `/tuilab migration capture acceptance`, leave the screen alone until it
+says it ended, `/reload`, and package as usual. It includes the new Tank Assist screen.
+
