@@ -9,7 +9,7 @@ This register records the visual and experience state of every Settings Center p
 - A material change to an approved experience is noted in its defects column so the owner can look again.
 - Evidence numbers are screenshot numbers in the native qolsettings package of revision `217b835473e0` (68 shots, 69 of 69 diagnostics, no new Lua errors). Rows marked "old design" or "before fix" were changed afterwards, so those shots do not show the current page.
 - The Sleeping Bag screen button tab was blank in the revision `3f9621128b15` package and has been repaired since.
-- New evidence: `/tuilab migration capture acceptance` captures changed, unreviewed and defect views. It also runs in four batches (`/tuilab migration capture acceptance 1` to `4`); package each batch before running the next, because a new report replaces the last one. The `qolsettings` and other area selections remain for full packages.
+- New evidence: `/tuilab migration capture acceptance` captures changed, unreviewed and defect views. It runs as one set; `/reload` once at the end. An error on one screen is recorded with its stack against that screen and the run carries on. The `qolsettings` and other area selections remain for full packages.
 
 Owner approval is required for every row that is not `Approved`.
 

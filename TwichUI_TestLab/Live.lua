@@ -30,6 +30,38 @@ function Live.Obstruction()
     if errors and active.errors and errors > (active.seenErrors or active.errors) then return "new TwichUI Lua error recorded" end
 end
 
+-- The errors BugGrabber has gathered since the last call, written with their stacks on the case that is running.
+-- An error seen before only says that it happened again, so a repeating one cannot crowd the report.
+function Live.Record(t)
+    local grab = BugGrabber
+    if not (active and grab and grab.GetDB and grab.GetSessionId) then return 0 end
+    local found = 0
+    pcall(function()
+        local session = grab:GetSessionId()
+        for _, err in ipairs(grab:GetDB() or {}) do
+            local message = tostring(err.message)
+            local ours = message:find("!!!TwichUI", 1, true) or message:find("TwichUI_", 1, true)
+            local count = tonumber(err.counter) or 1
+            local before = active.noted[err]
+            if err.session == session and ours and count > (before or 0) then
+                active.noted[err] = count
+                found = found + 1
+                if before then
+                    t:Note("error again: " .. message)
+                elseif found <= 4 then
+                    t:Note("error: " .. message)
+                    local stack = tostring(err.stack or "no stack recorded")
+                    t:Note("stack: " .. stack:sub(1, 390))
+                    if #stack > 390 then t:Note("stack (more): " .. stack:sub(391, 780)) end
+                end
+            end
+        end
+    end)
+    local window = rawget(_G, "BugSackFrame")
+    if window and window:IsShown() then window:Hide() end
+    return found
+end
+
 -- One screen's problem must not cost the screens after it: put the error window away (its records stay) and
 -- count from here. The run's own totals still report every error.
 function Live.Clear()
@@ -188,10 +220,11 @@ function Live.Capture(t, number, label, truncated, visible, measure, beforeCaptu
     if options.requireUnobstructed then
         local obstruction = Live.Obstruction()
         if obstruction then
-            badge:Hide()
             t:Fact(factKey .. ".obstruction", obstruction)
             t:Check(false, "native capture obstructed: " .. obstruction)
-            return false
+            if not options.keepGoing then badge:Hide(); return false end
+            -- keep the screen: note what happened, clear it out of the way and photograph what is there
+            Live.Record(t); Live.Clear()
         end
     end
     active.capture = "waiting"
@@ -264,7 +297,9 @@ function Live.Begin(prefix)
         badge.text:SetPoint("CENTER")
         badge:Hide()
     end
-    active = { prefix = prefix, blocked = 0, errors = ErrorCount() }
+    active = { prefix = prefix, blocked = 0, errors = ErrorCount(), noted = setmetatable({}, { __mode = "k" }) }
+    -- errors from before this run are not this run's
+    pcall(function() for _, err in ipairs(BugGrabber:GetDB() or {}) do active.noted[err] = tonumber(err.counter) or 1 end end)
     return true
 end
 

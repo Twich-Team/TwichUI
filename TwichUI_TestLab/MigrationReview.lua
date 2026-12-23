@@ -557,20 +557,24 @@ local function RecordBlankPage(t,key,root)
     end
 end
 
-local function RunPose(t,pose)
+local function Photograph(t,pose)
     local name=pose.category.."-"..pose.id
     if (selection=="settingsexperience" or IsCleanReview(selection)) then
         local earlier=TL.Live.Obstruction()
         if earlier then
-            t:Check(false,"a problem appeared during the screen before this one: "..earlier)
-            TL.Live.Clear()
+            t:Check(false,"a problem appeared between this screen and the one before: "..earlier)
+            TL.Live.Record(t); TL.Live.Clear()
         end
     end
     local openedAt=TL.Runner.Now()
-    local ok,frame,origin,why,review=pcall(pose.open)
+    local ok,frame,origin,why,review=xpcall(pose.open,function(err)
+        return tostring(err).." | "..tostring(debugstack and debugstack(2) or debug.traceback())
+    end)
     local prepareMs=(TL.Runner.Now()-openedAt)*1000
     if not ok then
         t:Check(false,"could not prepare "..name);t:Fact("coverage."..name,"error preparing interface")
+        t:Note("error: "..tostring(frame):sub(1,390))
+        if #tostring(frame)>390 then t:Note("error (more): "..tostring(frame):sub(391,780)) end
         R.Fault("migration review "..name,frame)
     elseif not frame or not frame:IsVisible() then
         t:Fact("coverage."..name,"pending: "..(why or "interface did not become visible"))
@@ -657,6 +661,15 @@ local function RunPose(t,pose)
         end
         t:Fact("coverage."..name,((t.failed or 0)>failedBefore and "captured with exceptions: " or "captured: ")..origin)
     end
+end
+-- One screen, with any error it raised written against it.
+local function RunPose(t,pose)
+    local result=Photograph(t,pose)
+    if (selection=="settingsexperience" or IsCleanReview(selection)) and TL.Live.Record(t)>0 then
+        t:Check(false,"a Lua error was raised on this screen")
+        TL.Live.Clear()
+    end
+    return result
 end
 local function RunCategory(t,group)
     if not selection then t:Skip("Start /tuilab migration capture [category]") end
