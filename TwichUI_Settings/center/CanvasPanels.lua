@@ -9,7 +9,7 @@ local U, V = S.Components, S.Canvas
 -- Toolbar: preview and history on the left; fit, zoom and maximize on the right
 ---------------------------------------------------------------------------
 -- spec: undo(), redo(), depth() -> undo steps, redo steps; preview(on); maximize(on) (optional)
-local ZOOMS = { 50, 75, 100, 125, 150, 200, 300 }
+local ZOOMS = { 50, 75, 100, 125, 150, 200, 300, 400, 600 }
 function V.Toolbar(w, parent, right, y, stage, spec)
     local ctx = w.ctx
     local on, wide, bar = false, false, {}
@@ -32,7 +32,8 @@ function V.Toolbar(w, parent, right, y, stage, spec)
     local menu, chooser = nil, CreateFrame("Frame", nil, parent); chooser:SetSize(1, 1)
     local percent = Button("zoom", function()
         menu = menu or C.ContextMenu(ctx, chooser, 170, function()
-            local list = { { label = "Fit to canvas", action = function() stage:Fit() end } }
+            local list = { { label = "Fit to canvas", action = function() stage:Fit() end },
+                { label = "Zoom to selection", action = function() stage:FocusSelection() end } }
             for _, value in ipairs(ZOOMS) do
                 list[#list + 1] = { label = value == 100 and "Actual size (100%)" or value .. "%",
                     action = function() stage:SetZoom(value / 100) end }

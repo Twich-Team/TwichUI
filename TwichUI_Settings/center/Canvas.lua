@@ -407,6 +407,18 @@ function V.Stage(w, parent, x, y, width, height, spec)
         self.factor = factor
         Zoomed()
     end
+    -- Fill the canvas with the selected part, for parts too small to work on at the size of the whole.
+    function stage:FocusSelection()
+        local node = selected and self.byKey[selected]
+        if not node or node.w <= 0 or node.h <= 0 then return false end
+        local factor = math.min((self.width - 150) / node.w, (self.height - 170) / node.h) / math.max(.01, self.actual)
+        factor = math.max(.25, math.min(6, factor))
+        local scale = factor * self.actual
+        panX, panY = (self.contentWidth / 2 - node.x - node.w / 2) * scale, (self.contentHeight / 2 - node.y - node.h / 2) * scale
+        self.factor = factor
+        Zoomed()
+        return true
+    end
     function stage:Step(direction)
         local now = self.scale / math.max(.01, self.actual)
         self:SetZoom(direction > 0 and now * 1.25 or now / 1.25)
@@ -631,8 +643,8 @@ function V.Stage(w, parent, x, y, width, height, spec)
         self.contentWidth, self.contentHeight, self.actual = fw, fh, actual
         local marginX, marginY = self.editing and 150 or 60, self.editing and 170 or 80
         if spec.margins then marginX, marginY = spec.margins[1], spec.margins[2] end
-        -- the first view is comfortable to work on: never more than half again the size in game, so art stays crisp
-        local fit = math.min((self.width - marginX) / fw, (self.height - marginY) / fh, actual * 1.5)
+        -- the first view is comfortable to work on: small objects are enlarged, up to two and a half times their size in game
+        local fit = math.min((self.width - marginX) / fw, (self.height - marginY) / fh, actual * 2.5)
         local scale = resizing and resizing.scale or self.factor and self.factor * actual or fit
         roomX = math.max(0, (fw * scale - self.width + marginX) / 2)
         roomY = math.max(0, (fh * scale - self.height + marginY) / 2)

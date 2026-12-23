@@ -1170,8 +1170,6 @@ local function Build(w)
         return popover
     end
 
-    Action("background", "Background", Is("none"), function() Select({ kind = "background" }) end)
-    Action("tracker", "Whole tracker", Is("none"), function() Select({ kind = "tracker" }) end)
     Action("add", "Add to tracker", All(Is("element"), function() return not Present() end), function() Add(sel.id) end, { art = "add", variant = "primary" })
     Action("removeSlot", "Remove empty row", All(Is("slot"), function() return pending ~= nil end),
         function() pending = nil; Select({ kind = "background" }) end)
