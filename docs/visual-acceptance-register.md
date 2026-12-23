@@ -180,3 +180,4 @@ Batch 3, first part: Appearance Customize drew no sample in the native capture b
 3. Interface and system: Skins and Troubleshooting are text-heavy.
 4. Not in the capture, to audit from source: Adventure Center tabs, camping, rest reminder, chronicle, pins and pings, NPC knowledge, RestedXP, gear comparison, junk marking, restock purchases and list, Magic Inventory, Auction House, quality of life, notifications list, hazard alerts, Mage tools, action bar glow spells.
 
+Native evidence for this audit: `/tuilab migration capture acceptance`, then `/reload`. The group now ends with one `audit-*` pose for every destination not otherwise photographed.

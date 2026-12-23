@@ -1420,6 +1420,13 @@ function M.SettingsCleanPlan(focused)
         Page("workshop","workshop")
         Page("troubleshooting","troubleshooting")
         Page("compact-cozy-bag","cozyBag","compact")
+        -- the 2.5 experience audit: every destination not already photographed above, as a player first sees it
+        for _,key in ipairs({"restock","restockItems","auction","magicInventory","junkMarking","gear","qol","notifications",
+            "hazard","hazardRules","food","markersBar","camping","campingRest","restedxp","npcs","npcsKnowledge",
+            "adventure","fishing","chronicle","pins","pings","chatCleanLive","chatCleanChannels","barGlowsSpells","mage",
+            "lootRolls","classBars","executeRange","globalAppearance","cozyBag"}) do
+            Page("audit-"..key:gsub("(%l)(%u)","%1-%2"):lower(),key)
+        end
         return plan
     end
     -- Only the newest batch and corrected findings, not a repeat of the earlier selections.
