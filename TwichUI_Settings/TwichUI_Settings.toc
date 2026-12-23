@@ -113,6 +113,7 @@ center\FeatureCard.lua
 center\Workflow.lua
 center\Workspace.lua
 center\MarkerPicker.lua
+center\UnitFrameSample.lua
 center\CombatWorkspace.lua
 center\RuleEditor.lua
 center\RuleConditions.lua
