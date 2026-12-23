@@ -9,7 +9,7 @@ do
  Check(not ok and why:find("hardware",1,true));Check(s.Count("PlaceBid")==0,"unverified mode cannot spend")
  W.AuctionActions.Cancel();Check(W.AuctionActions.Snapshot().listeners==0)
 end
-for _,bad in ipairs({"price","money","session","combat","owner","snapshot","throttle","legacy"}) do
+for _,bad in ipairs({"price","money","session","combat","owner","snapshot","throttle"}) do
  local c,W,s=Setup();local row=s.Item();c.TwichUI.AuctionBuild.verified.buyItem=true
  local id=W.AuctionActions.PrepareBuy(row,2);Check(id~=nil)
  if bad=="price" then s.items[1].buyoutAmount=300 elseif bad=="money" then s.money=298

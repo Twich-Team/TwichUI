@@ -52,6 +52,8 @@ local c = MIClient("Rich", {
       end
       fr.SetMotionScriptsWhileDisabled = function() end
       fr.CreateTexture = function(s) local t = MIFake("Texture", s); t.SetColorTexture = function(s,...) s.rgba={...} end t.SetVertexColor = function() end t.SetTexCoord = function() end t.SetTexture = function(x, v) x.texture = v end t.GetTexture = function(x) return x.texture end t.SetAtlas = function(x,v) x.atlas=v end return t end
+      fr.SetThumbTexture = function(s, t) s.thumbTexture = t end
+      fr.GetThumbTexture = function(s) return s.thumbTexture end
       fr.CreateFontString = function(s) local t = MIFake("FontString", s); t.GetParent = function(self) return self.parent end; t.SetFont = function(self,file,size,flags) self.font={file,size,flags};return true end; t.GetFont = function(self) return unpack(self.font or {"Fonts\\FRIZQT__.TTF",12,""}) end; t.SetJustifyV = function() end t.SetWordWrap = function() end t.SetTextColor = function(self,...) self.textColor={...} end t.SetDirection = function() error("FontString has no SetDirection API") end return t end
       Press.Instrument(fr, name)   -- last, so it replaces the no-op EnableMouse above with one that records
       if cl.testFrames then cl.testFrames[#cl.testFrames+1] = fr end
