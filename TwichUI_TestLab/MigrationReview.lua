@@ -1183,6 +1183,12 @@ function M.SettingsCleanPlan(focused)
                     t:Fact(key..".center.active",d.active or 0)
                     t:Fact(key..".center.content-height",d.contentHeight or 0)
                     t:Check(d.page==page,"replacement presentation route displayed")
+                    -- The packaged run status sums every "font.*.mismatch" fact; without one it reads "unavailable".
+                    if d.fonts then
+                        local failed=0
+                        for _,row in pairs(d.fonts) do failed=failed+row.failed end
+                        t:Fact("font."..key..".mismatch",failed)
+                    end
                     t:Fact(key..".center.open-popups",d.openPopups or 0)
                     if d.textReflow then
                         t:Fact(key..".center.text-reflow-count",d.textReflow.count)
