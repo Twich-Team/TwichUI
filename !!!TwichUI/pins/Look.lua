@@ -47,11 +47,12 @@ local MINIMAP_LABEL = { off = true, hover = true, always = true }
 
 -- wayAlso: when another addon has /way, also make a pin from what it was given (pins/Way.lua); off until chosen.
 -- toolbar: the world map's tool bar for pins and pings (pins/MapTools.lua): shown or not. An armed tool and the help panel
--- are never saved.
+-- are never saved. toolbarOrder and toolbarOff: the buttons' order and the ones taken off, as comma-separated ids
+-- (empty: the bar's own order, everything on).
 -- npcSearch: the NPC search field on that bar (npcs/SearchBar.lua): off until chosen, so an existing bar keeps its layout.
 -- npcFilter: the NPC filter button on that bar (npcs/FilterMenu.lua): one small button, and only while Vendors and trainers
 -- is on, so it is on by default; the kinds it toggles are npcs/Prefs.lua's, not saved here.
-local PREF_DEFAULTS = { localClick = "alt", partyClick = "altshift", labels = "hover", minimap = true, minimapLabels = "off", wayAlso = false, toolbar = true, npcSearch = false, npcFilter = true }
+local PREF_DEFAULTS = { localClick = "alt", partyClick = "altshift", labels = "hover", minimap = true, minimapLabels = "off", wayAlso = false, toolbar = true, npcSearch = false, npcFilter = true, toolbarOrder = "", toolbarOff = "" }
 PL.PREF_DEFAULTS = PREF_DEFAULTS
 
 local function Prefs()
@@ -65,6 +66,7 @@ local function ValidPref(key, value)
     if key == "labels" then return type(value) == "string" and LABEL[value] == true end
     if key == "minimapLabels" then return type(value) == "string" and MINIMAP_LABEL[value] == true end
     if key == "minimap" or key == "wayAlso" or key == "toolbar" or key == "npcSearch" or key == "npcFilter" then return type(value) == "boolean" end
+    if key == "toolbarOrder" or key == "toolbarOff" then return type(value) == "string" and #value <= 120 and not value:find("[^%a,]") end
     if key == "position" then
         return type(value) == "table" and type(value.x) == "number" and type(value.y) == "number"
             and value.x == value.x and value.y == value.y and math.abs(value.x) < 10000 and math.abs(value.y) < 10000

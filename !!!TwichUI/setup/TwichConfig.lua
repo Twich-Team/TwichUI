@@ -1967,7 +1967,7 @@ local function Define()
     do
         local PL = R.PinsLook
         Table(g, { "ui", "partyPins" }, PL and { DEFAULTS = PL.PREF_DEFAULTS } or nil,
-            { "localClick", "partyClick", "labels", "minimap", "minimapLabels", "wayAlso", "toolbar", "npcSearch", "npcFilter" },
+            { "localClick", "partyClick", "labels", "minimap", "minimapLabels", "wayAlso", "toolbar", "npcSearch", "npcFilter", "toolbarOrder", "toolbarOff" },
             { localClick = ENUM.clicks, partyClick = ENUM.clicks, labels = ENUM.labels, minimapLabels = ENUM.minimapLabels })
         Table(g, { "ui", "pinsBroker" }, PL and PL.Bar, { "text", "icon", "customColor", "color", "flash", "flashSeconds", "flashColor" },
             { text = ENUM.barText })

@@ -720,3 +720,115 @@ function S.CozyButtonCanvas(parent, width, height, owner, include)
     })
     return pane
 end
+
+---------------------------------------------------------------------------
+-- Map toolbar: the real bar (pins/MapTools.lua). Buttons are added, removed and dragged into order; the search field
+-- keeps its place at the front. The bar's look is fixed, so there is nothing to format.
+---------------------------------------------------------------------------
+S.Register("mapToolbar", function(w)
+    local T, PL = R.MapTools, R.PinsLook
+    if not (T and T.CreatePreview and PL) then return end
+    local SWITCH = { search = "pinsNpcSearch", filter = "pinsNpcFilter" }
+    local PREF = { search = "npcSearch", filter = "npcFilter" }
+    local function Name(id)
+        if id == "search" then return "NPC search" end
+        if id == "filter" then return "NPC filter" end
+        if id == "guild" then return "Guild sharing" end
+        for _, tool in ipairs(T.TOOLS) do if tool.id == id then return tool.name end end
+        return id
+    end
+    local function Art(id)
+        if id == "search" then return R.Icons.Path("vendors", 64) end
+        if id == "guild" then return T.GuildArt() end
+        for _, tool in ipairs(T.TOOLS) do if tool.id == id then return T.ICON_PATH .. tool.icon end end
+        return T.ICON_PATH .. "filter"
+    end
+    -- why a chosen button is not on the bar right now
+    local function Missing(id)
+        if (id == "search" or id == "filter") and not R:Enabled("npcMap") then return "Needs Vendors and trainers." end
+        if id == "nav" and not T.NavOn() then return "Shows while Navigation is on." end
+        if id == "guild" and not (R.GuildLoc and R.GuildLoc.State() ~= "off") then return "Shows while Guild Locations is on." end
+    end
+    local function Included(id)
+        if PREF[id] and not PL.Pref(PREF[id]) then return false end
+        return id == "search" or not T.Off(id)
+    end
+    local function SetOff(id, off)
+        local list = {}
+        for _, other in ipairs(T.Order()) do
+            local gone = T.Off(other)
+            if other == id then gone = off end
+            if gone then list[#list + 1] = other end
+        end
+        PL.SetPref("toolbarOff", table.concat(list, ","))
+    end
+    local function Switch(id, on)
+        local row = K.rowsById[SWITCH[id] or ""]
+        local setting = row and row:GetSetting()
+        if setting and row:Enabled() then setting:SetValue(on) end
+    end
+    local function Move(id, before)
+        if id == "search" or id == before then return end
+        local order = T.Order()
+        for i, other in ipairs(order) do if other == id then table.remove(order, i); break end end
+        local at = before == "search" and 1 or #order + 1
+        for i, other in ipairs(order) do if other == before then at = i; break end end
+        table.insert(order, at, id)
+        PL.SetPref("toolbarOrder", table.concat(order, ","))
+    end
+    local function Saved(key)
+        return { GetValue = function() return PL.Pref(key) end, SetValue = function(_, value) PL.SetPref(key, value) end }
+    end
+    local items = {}
+    for _, id in ipairs({ "search", "pin", "group", "ping", "nav", "filter", "guild" }) do items[#items + 1] = { id, Name(id), Art(id), Name(id) } end
+
+    S.VisualEditor(w, {
+        page = "mapToolbar", name = "Map toolbar", whole = "Whole bar", single = true,
+        values = { toolbarOrder = Saved("toolbarOrder"), toolbarOff = Saved("toolbarOff") },
+        shared = "This button has no settings of its own. Drag it to move it.",
+        classify = function(row)
+            for id, rowId in pairs(SWITCH) do if row.id == rowId then return id end end
+            return "whole"
+        end,
+        elements = {
+            title = "Tools", intro = "Click or drag onto the bar.", used = "On the bar. Drag to move it.", items = items,
+            addLabel = "Add to bar", removeLabel = "Remove from bar",
+            name = Name,
+            object = function(id) return SWITCH[id] and id or nil end,
+            state = function(id)
+                local on = Included(id)
+                return on, Missing(id), on and not Missing(id)
+            end,
+            add = function(id, before)
+                if SWITCH[id] then Switch(id, true) end
+                if id ~= "search" then
+                    SetOff(id, false)
+                    if before then Move(id, before) end
+                end
+            end,
+            remove = function(id) if SWITCH[id] then Switch(id, false) else SetOff(id, true) end end,
+            move = Move,
+            movable = function(id) return id ~= "search" end,
+        },
+        render = function(box)
+            local bar = T.CreatePreview(box, function() end)
+            return {
+                scale = function() return 1 end,
+                update = function()
+                    bar:Update()
+                    bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+                    local height, parts = bar:GetHeight(), {}
+                    for _, item in ipairs(items) do
+                        local spot = bar.spots[item[1]]
+                        if spot then
+                            parts[#parts + 1] = { key = "tool:" .. item[1], element = item[1], object = SWITCH[item[1]] and item[1] or nil,
+                                title = Name(item[1]), x = spot.x, y = 2, w = spot.w, h = height - 4 }
+                        end
+                    end
+                    table.sort(parts, function(a, b) return a.x < b.x end)
+                    return bar:GetWidth(), height, parts
+                end,
+            }
+        end,
+    })
+end)

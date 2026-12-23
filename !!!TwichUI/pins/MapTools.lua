@@ -346,6 +346,20 @@ local function Evaluate()
     end
 end
 
+-- The buttons in the order chosen; ids it doesn't name keep their usual place at the end.
+local BUTTONS = { "pin", "group", "ping", "nav", "filter", "guild" }
+function T.Order()
+    local out, seen, known = {}, {}, {}
+    for _, id in ipairs(BUTTONS) do known[id] = true end
+    for id in (PL.Pref("toolbarOrder") or ""):gmatch("%a+") do
+        if known[id] and not seen[id] then seen[id] = true; out[#out + 1] = id end
+    end
+    for _, id in ipairs(BUTTONS) do if not seen[id] then out[#out + 1] = id end end
+    return out
+end
+-- Whether the player took this button off the bar.
+function T.Off(id) return ("," .. (PL.Pref("toolbarOff") or "") .. ","):find("," .. id .. ",", 1, true) ~= nil end
+
 local function BuildBar()
     if bar then return end
     bar = CreateFrame("Frame", "TwichUIMapTools", WorldMapFrame, "BackdropTemplate")
@@ -423,9 +437,10 @@ local function LayoutBar()
         if ok and type(nx) == "number" then x = nx
         elseif not ok then R.Fault("map tools search", nx) end
     end
-    for _, id in ipairs({ "pin", "group", "ping", "nav", "filter", "guild" }) do
+    for _, id in ipairs(T.Order()) do
         local b = buttons[id]
-        if b and (id ~= "nav" or NavOn()) and (id ~= "filter" or filter) and (id ~= "guild" or guild) then
+        if b and T.Off(id) then b:Hide()
+        elseif b and (id ~= "nav" or NavOn()) and (id ~= "filter" or filter) and (id ~= "guild" or guild) then
             b:ClearAllPoints()
             b:SetPoint("LEFT", bar, "LEFT", x, 0)
             b:SetWidth(BUTTON_W)
@@ -475,19 +490,23 @@ function T.CreatePreview(parent, onClick)
         local pad = self.pad or Skin(self)
         local x = pad + 2
         local npc = R:Enabled("npcMap")
+        self.spots = {}
         if field then
             local show = npc and PL.Pref("npcSearch")
             field:SetShown(show)
             if show then
                 field:ClearAllPoints(); field:SetPoint("LEFT", self, "LEFT", x, 0)
+                self.spots.search = { x = x, w = field:GetWidth() }
                 x = x + field:GetWidth() + GAP + 4
             end
         end
         local shown = { pin = true, group = true, ping = true, nav = NavOn(), filter = npc and PL.Pref("npcFilter"), guild = GuildOn() }
-        for _, id in ipairs({ "pin", "group", "ping", "nav", "filter", "guild" }) do
+        for _, id in ipairs(T.Order()) do
             local b = own[id]
-            b:SetShown(shown[id] and true or false)
-            if shown[id] then
+            local on = shown[id] and not T.Off(id)
+            b:SetShown(on and true or false)
+            if on then
+                self.spots[id] = { x = x, w = BUTTON_W }
                 b:ClearAllPoints(); b:SetPoint("LEFT", self, "LEFT", x, 0)
                 if id == "guild" then b.icon:SetTexture(T.GuildArt()) end
                 local usable = not BY_ID[id] or T.Available(id)   -- dimmed exactly when the real bar dims it
