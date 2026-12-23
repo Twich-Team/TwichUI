@@ -281,7 +281,7 @@ S.Register("adventure", function(w)
                     {title="Find recruits",rows=Rows("groupFinder_recruitAlerts","groupFinder_recruitSound")},
                     {title="How a match stands out",rows=Rows("groupFinder_recruitHighlight","groupFinder_recruitPrioritize","groupFinder_recruitMotion")},
                 }},
-            {key="tank",label="Dungeon map",groups={
+            {key="tank",label="Tank Assist",groups={
                 {title="Guidance",rows=Rows("adventure:dungeon-routes","routeAutoProgress","routeMapFollowFloor","routeMapFollow")},
                 {title="Look",rows=Rows("routeMapScale","routeMapOpacity","routeMapWidth","routeMapHeight")},
                 {title="When you are not using it",rows=Rows("routeMapLocked","routeMapFade","routeMapFadeDelay")},

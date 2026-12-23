@@ -3,7 +3,7 @@
 --   { label, items = { { row = settings row id, art = texture path, label, tip }, ... }, extra = row id }
 -- and lists the same ids in its workspace's `claimed`, so they are not drawn a second time as switches.
 local R = TwichUI
-local S, K = R.SettingsCenter, R.SettingsKit
+local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
 local U = S.Components
 
 local TILE, GAP = 58, 8
@@ -42,10 +42,12 @@ function U.MarkerPicker(parent, width, w, sections)
                 local setting = row and row:GetSetting()
                 return setting ~= nil and setting:GetValue() == true
             end
-            local tile = U.Card(parent, x, top, each, TILE, function()
+            local tile = U.QuietCard(parent, x, top, each, TILE, function()
                 Set(item, not On())
                 w:Refresh()
-            end, On)
+            end)
+            local mark = C.Art(w.ctx, tile, "Controls/checkmark", "OVERLAY")
+            mark:SetSize(16, 16); mark:SetPoint("TOPRIGHT", -9, -9)
             local art = tile:CreateTexture(nil, "ARTWORK")
             art:SetTexture(item.art); U.Place(art, tile, 10, 8, 42, 42)
             local name = U.Text(tile, item.label, "controlLabel", 60, 10, each - 94)
@@ -56,6 +58,7 @@ function U.MarkerPicker(parent, width, w, sections)
                 local on, can = On(), row ~= nil and row:Enabled()
                 tile:SetEnabled(can)
                 tile:SetSelected(on)
+                mark:SetShown(on); mark:SetVertexColor(w.ctx:Color("accentText"))
                 -- chosen keeps its colour even while the whole feature is off; only an unchosen one greys
                 art:SetDesaturated(not on)
                 art:SetAlpha(on and (can and 1 or .75) or .62)

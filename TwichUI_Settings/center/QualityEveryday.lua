@@ -9,14 +9,14 @@ local H = U.Quality
 ---------------------------------------------------------------------------
 local QOL = {
     { "Auto-accept summons", icon = "qolSummons", master = "qolSummons", { { "qolSummons", "Accept summons" }, { "qolSummonsFrom", "From" }, { "qolSummonsWait", "Wait" } } },
-    { "Auto-accept resurrection", icon = "qolResurrection", master = "qolResurrect", { { "qolResurrect", "Accept resurrection" }, { "qolResurrectCombat", "Also from players in combat" } } },
-    { "Release spirit in battlegrounds", icon = "qolBattlegrounds", master = "qolReleasePvP", { { "qolReleasePvP", "In battlegrounds" }, { "qolReleaseWait", "Wait" } } },
-    { "Auto-decline duels", icon = "qolDuels", master = "qolDuels", { { "qolDuels", "Decline duels" }, { "qolDuelsFrom", "Still allow" }, { "qolDuelsToDeath", "Also to the death" } } },
-    { "Auto-accept invitations", icon = "qolInvitations", master = "qolInvites", { { "qolInvites", "Accept invitations" }, { "qolInvitesFrom", "From" } } },
-    { "Auto-decline invitations", icon = "qolUnwantedInvitations", master = "qolDeclineInvites", { { "qolDeclineInvites", "Decline invitations" }, { "qolDeclineInvitesFrom", "Still allow" } } },
-    { "Menu and group finder extras", icon = "qolMenus", { { "qolQuickKeybind", "Add a Quick Keybind button" }, { "qolGroupFinderZones", "Show leader zones on listings" } } },
-    { "Hide error messages", icon = "qolErrors", master = "qolHideErrors", { { "qolHideErrors", "Hide error messages" }, { "qolHideErrorsKeep", "Keep important ones" },
-        { "qolHideErrorSpeech", "Silence error speech" } } },
+    { "Auto-accept resurrection", icon = "qolResurrection", master = "qolResurrect", { { "qolResurrect", "Accept resurrection" }, { "qolResurrectCombat", "Also combat resurrections" } } },
+    { "Auto-release in battlegrounds", icon = "qolBattlegrounds", master = "qolReleasePvP", { { "qolReleasePvP", "In battlegrounds" }, { "qolReleaseWait", "Wait" } } },
+    { "Auto-decline duel requests", icon = "qolDuels", master = "qolDuels", { { "qolDuels", "Decline duels" }, { "qolDuelsFrom", "Still allow" }, { "qolDuelsToDeath", "Also duels to the death" } } },
+    { "Auto-accept group invites", icon = "qolInvitations", master = "qolInvites", { { "qolInvites", "Accept invitations" }, { "qolInvitesFrom", "From" } } },
+    { "Auto-decline group invites", icon = "qolUnwantedInvitations", master = "qolDeclineInvites", { { "qolDeclineInvites", "Decline invitations" }, { "qolDeclineInvitesFrom", "Still allow" } } },
+    { "Menu and group finder extras", icon = "qolMenus", { { "qolQuickKeybind", "Add a Quick Keybind button" }, { "qolGroupFinderZones", "Show zones in Group Finder" } } },
+    { "Hide error messages", icon = "qolErrors", master = "qolHideErrors", { { "qolHideErrors", "Hide error messages" }, { "qolHideErrorsKeep", "Still show important errors" },
+        { "qolHideErrorSpeech", "Silence spoken errors" } } },
     { "Sparkle nearby pickups", icon = "qolSparkles", { { "qolLootSparkles", "Quest items" }, { "qolHerbSparkles", "Herbs" }, { "qolOreSparkles", "Ore" } } },
 }
 
