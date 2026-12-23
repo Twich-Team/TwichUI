@@ -82,6 +82,6 @@ K.Page({
             "Whether anything can be sent at this moment.", function() local _, tone = Now(); return tone end)
         K.Button("Diagnostics", "Check connection", function()
             if GL.Window then GL.Window.Show() end
-        end, "Inspect a guildmate's receive and map status, run an isolated local self-test, or ask their addon to reply automatically. Opening the window sends nothing and changes no sharing choice.")
+        end, "Inspect a guildmate's receive and map status, run a local self-test, or ask their addon to reply automatically. Opening the window sends nothing and changes no sharing choice.")
     end,
 })

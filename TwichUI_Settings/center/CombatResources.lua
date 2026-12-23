@@ -223,7 +223,7 @@ local function ExecutePreview(parent,width,height,w)
             sample.label:SetText(("%s  ·  %g%%"):format(labels[i],values[i]*100))
             D.Preview(sample.decoration,sample.width,sample.height,values[i])
         end
-        note:SetText("Isolated health samples · click a location to configure it. Appearance remains editable while disabled.")
+        note:SetText("Sample health bars. Click one to set it up.")
     end)
 end
 

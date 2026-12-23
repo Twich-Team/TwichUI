@@ -299,7 +299,7 @@ S.Register("profiles", function(w)
 
     -- Recovery and backups.
     U.Section(w, "Recovery snapshots", 0, 472, 220)
-    local fixtureTitle = U.Text(w, "Synthetic review snapshots · sample data", "muted", width-300, 473, 300)
+    local fixtureTitle = U.Text(w, "Sample data", "muted", width-300, 473, 300)
     fixtureTitle:SetJustifyH("RIGHT"); fixtureTitle:Hide()
     local snaps = U.Panel(w, 0, 496, width, 156)
     local snapshotWidth = math.floor(width*.66)

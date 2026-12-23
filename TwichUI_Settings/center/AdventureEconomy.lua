@@ -327,7 +327,31 @@ local function PinSample(parent,width,height,w)
         U.OnRefresh(parent,Paint);w:OnPreviewTabChanged("map")
     end
 end
-local function NpcSample(parent,width,height,w) MapSample(parent,width,height,"npc",w) end
+-- The map with a legend of the sample's kinds under it. Each entry is the map's own on/off choice for that kind.
+local function NpcSample(parent,width,height,w)
+    local mapHeight=height-64
+    MapSample(parent,width,mapHeight,"npc",w)
+    local NK,NP=R.NpcKinds,R.NpcPrefs
+    if not (NK and NP) then return end
+    local each=math.floor(width/4)
+    for i,id in ipairs({"vendor","food","repair","reagents","innkeeper","classTrainer","profTrainer"}) do
+        local kind=NK.BY_ID[id]
+        local rowId="npcMapShow"..id:sub(1,1):upper()..id:sub(2)
+        local entry=CreateFrame("Button",nil,parent)
+        U.Place(entry,parent,((i-1)%4)*each,mapHeight+8+math.floor((i-1)/4)*26,each-4,24)
+        local icon=entry:CreateTexture(nil,"ARTWORK"); icon:SetTexture(kind.icon)
+        icon:SetSize(18,18); icon:SetPoint("LEFT",2,0)
+        local name=U.Text(entry,kind.label,"caption",24,5,each-30); name:SetMaxLines(1)
+        entry:SetScript("OnClick",function()
+            local row=K.rowsById[rowId]
+            if S.reviewPrivacy or not row or not row:Enabled() then return end
+            row:GetSetting():SetValue(not NP.Shown(id)); K.RefreshOverview()
+        end)
+        R.Interact.Tip(entry,kind.label,"Click to show or hide these on your map.")
+        U.OnRefresh(parent,function() entry:SetAlpha(NP.Shown(id) and 1 or .4) end)
+        entry:SetAlpha(NP.Shown(id) and 1 or .4)
+    end
+end
 local function PingSample(parent,width,height,w) MapSample(parent,width,height,"ping",w) end
 local function GuildSample(parent,width,height,w) MapSample(parent,width,height,"guild",w) end
 
@@ -573,13 +597,13 @@ AdventurePage("navigation",{
     },
 })
 Register("npcs",{
-    previewTitle="Sample vendor and trainer markers",preview=NpcSample,
+    previewTitle="Sample vendor and trainer markers",preview=NpcSample,previewHeight=300,
     quick={"npcMap","npcs:your-list","npcMapIconSize","npcMapReports"},
     groups={Group("Marker presentation","How they show"),{title="Services on the map",rows=function(row) return row.id:match("^npcMapShow") ~= nil or row.id == "npcMapTrainerClass" end}},
 })
 Register("npcsList",{
     quick={"npcsList:in-your-list","npcMapReceive"},
-    groups={Group("Manage who receives records","Sharing"),Group("Debug and remove","Checking what the game reports","Remove")},
+    groups={Group("Manage who receives records","Sharing"),Group("Remove records","Remove","Checking what the game reports")},
 })
 Register("guildLocations",{
     intro="Choose what guildmates can see and how often your position updates.",

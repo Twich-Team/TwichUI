@@ -572,7 +572,7 @@ local function JunkPanel(parent,width,w)
         end,
         canSave=function() return CanEdit()==true end,
         status=function()
-            if S.reviewPrivacy then return "Isolated review sample" end
+            if S.reviewPrivacy then return "Sample data" end
             local problem=JS.Problems()[1]
             if notice or problem then return notice or problem.text,"warning" end
             if JS.IsNew() then return "New rule · not saved","accentText" end
@@ -615,7 +615,7 @@ end
 
 local function Protections(parent,width,w)
     local L=R.WorkshopLauncher
-    U.Text(parent,"Quest items, keys and the Cozy Sleeping Bag are always protected. The account-wide Never mark list applies to every copy of an item. Remove existing junk marks from the bags themselves.","body",0,0,width)
+    U.Text(parent,"Quest items, keys and the Cozy Sleeping Bag are always protected, as is anything on your Never mark list. Unmark items in your bags.","body",0,0,width)
     Label(parent,"Add an item to Never mark",0,54,width)
     local input,pickerHeight
     input,pickerHeight=E.ItemPicker(parent,w,0,76,width,{prompt="Search, paste or drop an item",
@@ -726,7 +726,7 @@ end)
 S.Register("lootRules",function(w)
     U.CombatWorkspace(w,{previewTitle="Selected rule sample",preview=LootSample,previewWidth=280,tabs={
         {key="rules",label="Rules",build=LootPanel},
-        {key="automation",label="Automatic rolling",groups={{title="Automatic rolling",description="A rule can act only through an available card with a visible countdown. Rule order matters; incomplete or unknown conditions cannot choose a roll.",
+        {key="automation",label="Automatic rolling",groups={{title="Automatic rolling",description="Rules are tried in order, and only while the roll card is counting down.",
             rows={function() return true end}}}},
     }})
 end)

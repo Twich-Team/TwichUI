@@ -389,6 +389,46 @@ function U.MediaForRow(row)
     return {kind=mediaKind,options={onlyEntries=true,entries=Entries,default=row:GetSetting():GetDefaultValue()}}
 end
 
+-- An amount of money typed in place: gold, silver and copper boxes. spec.get() is the amount in copper;
+-- spec.set(copper) is called when a box is left with a different amount.
+local function MoneyInput(ctx, parent, spec, width, allowed)
+    local holder = C.Frame(ctx, "Frame", parent)
+    holder:SetSize(width, 32)
+    local boxes = {}
+    local function Fill()
+        for _, box in ipairs(boxes) do if box:HasFocus() then return end end
+        local total = tonumber(spec.get()) or 0
+        boxes[1]:SetText(tostring(math.floor(total / 10000)))
+        boxes[2]:SetText(tostring(math.floor(total / 100) % 100))
+        boxes[3]:SetText(tostring(total % 100))
+    end
+    local function Commit()
+        local g, s, c = tonumber(boxes[1]:GetText()), tonumber(boxes[2]:GetText()), tonumber(boxes[3]:GetText())
+        local total = (g or 0) * 10000 + (s or 0) * 100 + (c or 0)
+        if allowed() and total ~= spec.get() then spec.set(total) end
+        Fill()
+    end
+    local small = 40
+    local gold = math.min(84, math.max(48, width - 2 * small - 3 * 14 - 8))
+    local x = math.max(0, width - gold - 2 * small - 3 * 14 - 8) -- against the right edge, like other controls
+    for i, unit in ipairs({ "g", "s", "c" }) do
+        local w = i == 1 and gold or small
+        local box = C.Input(ctx, holder, w, "")
+        box:SetPoint("LEFT", x, 0); box:SetNumeric(true); box:SetMaxLetters(i == 1 and 6 or 2)
+        box:HookScript("OnEditFocusLost", Commit)
+        local mark = C.Text(ctx, holder, "supporting", unit, "supportText")
+        mark:SetPoint("LEFT", box, "RIGHT", 3, 0)
+        boxes[i] = box
+        x = x + w + 14 + 4
+    end
+    function holder:SetLabel() Fill() end
+    function holder:SetEnabled(on)
+        for _, box in ipairs(boxes) do box:SetEnabled(on); box:SetAlpha(on and 1 or .55) end
+    end
+    Fill()
+    return holder
+end
+
 -- A field binds an explicitly chosen setting/action, independent of legacy page layout.
 function U.Field(parent, rowId, x, y, width, options)
     options = options or {}
@@ -437,6 +477,8 @@ function U.Field(parent, rowId, x, y, width, options)
         else control=C.Stepper(ctx,f,cw,spec.min,spec.max,spec.step,value or spec.min,Change) end
     elseif kind == "swatch" then
         control = C.ColorPicker(ctx, f, cw, {value={RGBA(value)}, alpha=options.alpha, preview=options.previewColor, commit=function(r,g,b,a) Change(Hex(r,g,b,a)) end})
+    elseif kind == "button" and row.money and cw >= 180 then
+        control = MoneyInput(ctx, f, row.money, cw, function() return not S.reviewPrivacy and Enabled() end)
     elseif kind == "button" or kind == "link" then
         control = C.Button(ctx, f, ButtonLabel(row), cw, row.reset and not (w and w.contextualSettings) and "destructive" or "secondary", function()
             if not S.reviewPrivacy and row:Enabled() and row:Shown() and row.click then row.click() end
@@ -447,7 +489,7 @@ function U.Field(parent, rowId, x, y, width, options)
         f:Hide(); return nil, 0
     end
     -- an action in a form is as wide as its words, against the right edge, not a bar across the page
-    if (kind == "button" or kind == "link") and not options.stacked and not options.controlWidth then
+    if (kind == "button" or kind == "link") and control.PreferredWidth and not options.stacked and not options.controlWidth then
         local want = math.min(cw, control:PreferredWidth(148))
         control:SetWidth(want); cx = width - want
     end

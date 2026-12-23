@@ -396,7 +396,7 @@ function E.Session(w,a)
         if a.changed then a.changed() end
     end
     function s:Status(problem)
-        if S.reviewPrivacy then return "Isolated review sample" end
+        if S.reviewPrivacy then return "Sample data" end
         if notice then return notice,"warning" end
         if problem then return problem,"warning" end
         if d:IsNew() and d:Active() then return "New "..a.noun.." · not saved","accentText" end

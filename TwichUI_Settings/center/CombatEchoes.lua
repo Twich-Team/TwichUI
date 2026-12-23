@@ -87,9 +87,9 @@ local function Preview(parent,width,height,w)
         local lit=charges or 0
         SetPortraitTexture(portrait,"player")
         sceneArt:SetShown(landscape)
-        title:SetText(dawn and "Dawnweaver ornament" or c.slotDisplay and "Native aura slots" or c.nativeDisplay and "Portrait icon" or "Prayer of Mending tracker")
+        title:SetText(dawn and "Dawnweaver ornament" or c.slotDisplay and "Game aura slots" or c.nativeDisplay and "Portrait icon" or "Prayer of Mending tracker")
         sub:SetText(inline and "Sample · your portrait" or "On-screen simulation state")
-        if dawn and not c.slotDisplay and inline then sub:SetText("Sample · native aura slots required in game") end
+        if dawn and not c.slotDisplay and inline then sub:SetText("Sample · needs the game's aura slots") end
 
         -- geometry: under Dawnweaver the portrait sits in the art's register; otherwise a plain portrait, icon beside it
         local g=D.G
@@ -231,7 +231,7 @@ S.Register("echoesOfFaith",function(w)
         tabs={
             {key="display",label="Display",groups={
                 {title="Tracking",rows={"echoesOfFaith",{id="echoesOfFaith:tracking-now",height=66,controlWidth=225}}},
-                {title="Portrait and native aura slots",rows={"echoesNativeDisplay","echoesSlotDisplay","echoesTheme"}},
+                {title="Portrait and aura slots",rows={"echoesNativeDisplay","echoesSlotDisplay","echoesTheme"}},
             },build=StatusDetail},
             {key="effects",label="Effects",groups={
                 {title="Animation",rows={"echoesVfx","echoesVfxIntensity","echoesReducedMotion"}},

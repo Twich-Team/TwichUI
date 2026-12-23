@@ -49,7 +49,7 @@ S.Register("gear", function(w)
     w.hasWorkspace = true
     local width = H.ColumnWidth(w, 2)
     local used = {}
-    local sample = U.Panel(w, 0, 0, width, 196)
+    local sample = U.Panel(w, 0, 0, width, 232)
     U.Section(sample, "Upgrade hint", 14, 10, width - 28)
     local icon = sample:CreateTexture(nil, "ARTWORK")
     U.Place(icon, sample, 14, 52, 44, 44)
@@ -58,22 +58,37 @@ S.Register("gear", function(w)
     U.Text(sample, "Knight's Longsword", "heading", 70, 70, width - 84)
     local verdict = U.Text(sample, "", "body", 14, 112, width - 28)
     local detail = U.Text(sample, "", "muted", 14, 138, width - 28)
-    U.Button(sample, "Edit stat weights", 14, 158, 170, function() U.Go("statWeights") end)
-    U.OnRefresh(sample, function()
-        if R:Enabled("gearHints") then
-            verdict:SetText("Likely upgrade"); verdict:SetTextColor(w.ctx:Color("accentText"))
-            detail:SetText("Hold Shift on the real tooltip to see why.")
-        else
-            verdict:SetText("Tooltip hints are off"); verdict:SetTextColor(w.ctx:Color("supportText"))
-            detail:SetText("")
-        end
-    end)
+    -- The three answers the estimate gives, to compare. The thresholds are gear/Weights.lua's LIKELY and POSSIBLE.
+    local examples = {
+        { button = "Clear gain", verdict = "Likely upgrade", color = "accentText",
+            detail = "Scores at least 10% above what you wear." },
+        { button = "Small gain", verdict = "Possible upgrade", color = "accentText",
+            detail = "Scores 3% to 10% above what you wear." },
+        { button = "No gain", verdict = "Probably not an upgrade", color = "supportText",
+            detail = "Scores below what you wear." },
+    }
+    local chosen, choices = 1, {}
+    local function PaintExample()
+        local on = R:Enabled("gearHints")
+        local example = examples[chosen]
+        verdict:SetText(on and example.verdict or "Tooltip hints are off")
+        verdict:SetTextColor(w.ctx:Color(on and example.color or "supportText"))
+        detail:SetText(on and example.detail or "")
+        for i, b in ipairs(choices) do b:SetSelected(i == chosen) end
+    end
+    local each = math.floor((width - 40) / 3)
+    for i, example in ipairs(examples) do
+        choices[i] = U.Button(sample, example.button, 14 + (i - 1) * (each + 6), 160, each,
+            function() chosen = i; PaintExample() end, nil, 28)
+    end
+    U.Button(sample, "Edit stat weights", 14, 196, 170, function() U.Go("statWeights") end)
+    U.OnRefresh(sample, PaintExample); PaintExample()
     local hints = H.Card(w, w, "Tooltip hints", width, used)
     hints.column = 2
     for _, id in ipairs({ "gearPossible", "gearFuture", "gearStrictness" }) do hints.Add(id) end
     -- shown under Interface > Tooltips; marked used so "More" doesn't repeat them
     used.gearHints, used.gearReveal = true, true
-    U.Button(sample, "Tooltip settings", 190, 158, 150, function() U.Go("tooltips") end)
+    U.Button(sample, "Tooltip settings", 190, 196, 150, function() U.Go("tooltips") end)
     local bags = H.Card(w, w, "Bags and loot rolls", width, used)
     bags.column = 1
     for _, id in ipairs({ "gearBagIcons", "gearBagStyle", "gearRollIcons" }) do bags.Add(id) end
@@ -87,7 +102,7 @@ S.Register("gear", function(w)
     rest.column = 2
     rest.frame:SetShown(#ids > 0)
     U.OnRefresh(w, function()
-        local left = H.Columns(w, { bags }, 210, 1)
+        local left = H.Columns(w, { bags }, 246, 1)
         U.Place(hints.frame, w, width + 14, 0)
         local right = hints.layout() + 14
         if #ids > 0 then

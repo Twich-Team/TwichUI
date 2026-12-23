@@ -74,9 +74,9 @@ K.Page({
             Header("Sounds", "Recruitment notification.")
             Under(K.Dropdown(GroupSetting("recruitSound", K.STRING, "Recruitment notification sound"), function() return model.SOUND_CHOICES end,
                 "Plays once when a successful update brings in matching candidates."), notice, Notice)
-            Header("Preview listings", "Inspect the Group Finder using isolated sample listings.")
+            Header("Preview listings", "Inspect the Group Finder using sample listings.")
             Button("Group Finder preview", "Open preview", function() GF.Window.ShowPreview() end,
-                "Try sample party tooltips, filled and open roles, and recruitment alerts using isolated demonstration data.")
+                "Try sample party tooltips, filled and open roles, and recruitment alerts using made-up listings.")
         end
 
         -- The route window already owns these preferences. Expose their existing

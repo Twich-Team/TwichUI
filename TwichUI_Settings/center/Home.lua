@@ -75,7 +75,7 @@ S.Register("overview", function(w)
 
     local cardW = math.floor((width-GAP*2)/3)
     Editorial(w, 0, 137, cardW, "Customize\ninterface", "Layout, elements, and style", "settingsCustomize", function() U.Go("category:interface") end)
-    Editorial(w, cardW+GAP, 137, cardW, "Explore\nfeatures", "Browse and configure modules", "settingsExplore", function() U.Go("explore") end)
+    Editorial(w, cardW+GAP, 137, cardW, "Explore\nfeatures", "Browse and set up features", "settingsExplore", function() U.Go("explore") end)
     local _, newsCaption = Editorial(w, (cardW+GAP)*2, 137, cardW, "What's New", "", "settingsWhatsNew", function() U.Go("whatsNew") end)
     local function RefreshNews()
         local unread = D and D.UnreadCount() or 0

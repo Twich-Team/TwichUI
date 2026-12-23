@@ -475,7 +475,7 @@ local function Build()
     p.sampleData = L.Preview(p.sampleStage)
     p.stage = Choose(p.preview, "Sample run stage", 145, function() return p.sampleStage end, L.SAMPLE_STAGES, D.Sample)
     Dock(p.stage, p.preview, 10, 35)
-    UI.Tip(p.stage, "Sample run stage", "Preview the start, the middle, or the completed run with isolated demonstration data.")
+    UI.Tip(p.stage, "Sample run stage", "Preview the start, the middle, or the completed run with made-up details.")
     p.sample = L.View(p.sampleBox, nil, function(fs)
         if target == "floating" and A.Tracker.StyleSampleText then
             A.Tracker.StyleSampleText(fs)

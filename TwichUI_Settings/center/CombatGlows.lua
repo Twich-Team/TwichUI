@@ -202,7 +202,7 @@ S.Register("barGlowsSpells",function(w)
         canvasTitle:SetText(selectedData.label)
         caption:SetText(key and (BG.SpellHasOwnLook(kind,key) and "Custom settings for this reminder" or "Follows the category defaults") or Cat.TYPE_INFO[kind].label)
         icon:SetTexture(EntryIcon(selectedData))
-        local size=actual and 40 or 76
+        local size=actual and 40 or 112
         if sample:GetWidth()~=size then sample:SetSize(size,size) end
         fitButton:SetSelected(not actual); actualButton:SetSelected(actual)
         state:SetText(IsEnabled(selectedData) and "Enabled" or "Disabled")

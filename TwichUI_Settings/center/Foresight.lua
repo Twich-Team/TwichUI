@@ -383,7 +383,7 @@ S.Register("reminders",function(w)
                 fixtures[#fixtures+1]=v;RM.CancelRuleEdit(h)
             end
         end
-        handle=SetSample(unpack(specs[1]));selected="fixture-1";mode="conditions";notice="Isolated review sample"
+        handle=SetSample(unpack(specs[1]));selected="fixture-1";mode="conditions";notice="Sample data"
     end
     local function Refresh()
         if refreshing then return end

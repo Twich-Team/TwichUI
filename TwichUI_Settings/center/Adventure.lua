@@ -65,6 +65,9 @@ local function RouteMap(parent, width, height)
     local tiles, shown = {}, nil
     local function Show(sample, opacity)
         local floor = sample.floor
+        -- the area is the shape of the map window, so it is fitted again when the window's size changes
+        local areaW, areaH = parent:GetSize()
+        if areaW > 0 and areaH > 0 then width, height = areaW, areaH end
         if shown ~= sample then
             shown = sample
             local w, h, tw, th = floor[4] or 1002, floor[5] or 668, floor[6] or 256, floor[7] or 256
@@ -72,7 +75,7 @@ local function RouteMap(parent, width, height)
             if floor[8] then left, top, right, bottom = unpack(floor[8]) end
             local cw, ch = right - left, bottom - top
             local fit = math.min(width / cw, height / ch)
-            canvas:SetSize(cw, ch); canvas:SetScale(fit)
+            canvas:SetSize(cw, ch)
             canvas:ClearAllPoints(); canvas:SetPoint("CENTER", parent, "CENTER")
             over:SetFrameLevel(canvas:GetFrameLevel() + 3)
             local columns = math.ceil(w / tw)
@@ -120,6 +123,8 @@ local function RouteMap(parent, width, height)
                 painter:End()
             end
         end
+        local cw, ch = canvas:GetSize()
+        if cw > 0 then canvas:SetScale(math.min(width / cw, height / ch)) end
         for _, tex in ipairs(tiles) do tex:SetAlpha(opacity) end
     end
     return Show
@@ -159,30 +164,28 @@ local function CenterPreview(parent,width,height,w)
         U.Place(picker,tank,12,8,width-24,30)
     end
     U.OnRefresh(parent,PaintTank);PaintTank()
-    -- The map window's size, dragged by its corner as the window itself is. It writes the same two settings as the
-    -- Map width and Map height rows, which stay for exact numbers and keyboard use.
-    local sizer=CreateFrame("Frame",nil,tank)
-    U.Place(sizer,tank,0,398,width,118)
-    local SCALE=110/800
-    local box=U.Panel(sizer,12,4,86,58,"charcoal_panel")
-    for _,edge in ipairs({{"TOPLEFT","TOPRIGHT"},{"BOTTOMLEFT","BOTTOMRIGHT"},{"TOPLEFT","BOTTOMLEFT"},{"TOPRIGHT","BOTTOMRIGHT"}}) do
-        local line=box:CreateTexture(nil,"OVERLAY"); line:SetColorTexture(.82,.68,.38,.7)
-        line:SetPoint(edge[1]); line:SetPoint(edge[2]); line:SetSize(1,1)
-    end
-    local grip=CreateFrame("Button",nil,sizer)
-    grip:SetSize(18,18); grip:SetPoint("CENTER",box,"BOTTOMRIGHT",-3,3); grip:SetFrameLevel(box:GetFrameLevel()+5)
+    -- The preview takes the map window's shape, and its corner is dragged as the window's own is. It writes the
+    -- same two settings as the Map width and Map height rows, which stay for exact numbers and keyboard use.
+    local SCALE=math.min((width-16)/960,300/800)
+    local grip=CreateFrame("Button",nil,tank)
+    grip:SetSize(18,18); grip:SetPoint("CENTER",mapArea,"BOTTOMRIGHT",-5,5); grip:SetFrameLevel(mapArea:GetFrameLevel()+20)
     local mark=grip:CreateTexture(nil,"OVERLAY")
     mark:SetPoint("CENTER"); mark:SetSize(10,10); mark:SetColorTexture(.82,.68,.38,1)
-    local readout=U.Text(sizer,"","body",150,6,width-162)
-    local hint=U.Text(sizer,"Drag the corner to size the map window","supporting",150,30,width-162)
+    for _,edge in ipairs({{"TOPLEFT","TOPRIGHT"},{"BOTTOMLEFT","BOTTOMRIGHT"},{"TOPLEFT","BOTTOMLEFT"},{"TOPRIGHT","BOTTOMRIGHT"}}) do
+        local line=mapArea:CreateTexture(nil,"OVERLAY"); line:SetColorTexture(.82,.68,.38,.7)
+        line:SetPoint(edge[1]); line:SetPoint(edge[2]); line:SetSize(1,1)
+    end
+    local readout=U.Text(tank,"","supporting",12,372,width-24)
     local function Pair()
         local rw,rh=K.rowsById.routeMapWidth,K.rowsById.routeMapHeight
         return rw and rw:GetSetting(),rh and rh:GetSetting(),rw and rw:Enabled()
     end
     local function PaintSize()
-        local sw,sh=Pair(); if not sw or not sh then sizer:Hide(); return end
-        box:SetSize(sw:GetValue()*SCALE,sh:GetValue()*SCALE)
-        readout:SetText(("%d × %d"):format(sw:GetValue(),sh:GetValue()))
+        local sw,sh=Pair(); if not sw or not sh then grip:Hide(); return end
+        local mw,mh=sw:GetValue()*SCALE,sh:GetValue()*SCALE
+        U.Place(mapArea,tank,8+math.floor((width-16-mw)/2),44,mw,mh)
+        readout:SetText(("Map window %d × %d · drag the corner to resize"):format(sw:GetValue(),sh:GetValue()))
+        PaintTank()
     end
     local function Clamp(v,lo,hi) return math.max(lo,math.min(hi,math.floor(v/10+.5)*10)) end
     local function Stop() grip:SetScript("OnUpdate",nil) end
@@ -190,8 +193,9 @@ local function CenterPreview(parent,width,height,w)
         local sw,sh,on=Pair(); if not sw or not sh or not on then return end
         local x,y=GetCursorPosition(); local w0,h0=sw:GetValue(),sh:GetValue()
         grip:SetScript("OnUpdate",function()
-            local cx,cy=GetCursorPosition(); local zoom=sizer:GetEffectiveScale()*SCALE
-            local nw,nh=Clamp(w0+(cx-x)/zoom,480,960),Clamp(h0-(cy-y)/zoom,340,800)
+            -- the map is centred, so its corner moves half as far as the width changes
+            local cx,cy=GetCursorPosition(); local zoom=tank:GetEffectiveScale()*SCALE
+            local nw,nh=Clamp(w0+2*(cx-x)/zoom,480,960),Clamp(h0-(cy-y)/zoom,340,800)
             if nw~=sw:GetValue() then sw:SetValue(nw) end
             if nh~=sh:GetValue() then sh:SetValue(nh) end
             PaintSize()
