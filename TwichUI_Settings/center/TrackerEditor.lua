@@ -893,7 +893,7 @@ local function Build(w)
     -- Until a layout is saved, the game draws the classic tracker instead of this one.
     classic = CreateFrame("Frame", nil, stage.overlay); classic:SetFrameLevel(stage.overlay:GetFrameLevel() + 37)
     U.Place(classic, stage.overlay, 4, 4, middle - 8, 34)
-    C.Fill(w.ctx, classic, "inputBackground", .88)
+    S.Surface(classic, "raised", "BACKGROUND", -2)
     U.Text(classic, "In game you still see the classic tracker. Any layout change here switches to this one.", "supporting", 10, 10, middle - 130)
     U.Button(classic, "Use it now", middle - 116, 3, 100, function() Commit(L.Get(target)) end, "primary", 28)
 

@@ -178,6 +178,59 @@ local function Diagnostics(parent, width, w)
     return parent:GetHeight()
 end
 
+-- The panel itself on the design canvas: the gameplay renderer draws it with sample readings, and its own
+-- regions are what you click.
+local ELEMENT_ROWS = {
+    art = {"ShowArt", "ArtSize"}, name = {"ShowName", "Font", "TextSize", "Outline", "ColorText"}, value = {"ManaFormat"},
+    bar = {"ShowBar", "BarTexture", "BarHeight", "BarBorder", "BarBorderTexture", "BarBorderSize", "BarBorderColor", "BarBorderOpacity", "ColorMana", "ColorLow", "ColorCritical"},
+    status = {"ShowManaState", "StatusPlace", "ColorDim"}, drink = {"ShowDrinking"}, chat = {"ChatDisplay"},
+    background = {"PanelBg"}, border = {"PanelBorder"}, whole = {"Scale", "Opacity", "Width"},
+}
+local function Design(pane, height)
+    local watch, objects = R.HealerWatcher, {}
+    for object, keys in pairs(ELEMENT_ROWS) do
+        for _, key in ipairs(keys) do objects["healerWatch" .. key] = object end
+    end
+    local scenes, scene = R.HealerLogic.SCENARIOS, "normal"
+    local list = {}
+    for i, entry in ipairs(scenes) do list[i] = { entry[1], entry[2] } end
+    local names = {}
+    for _, part in ipairs(R.HealerWatchPage.PreviewParts) do names[part.id] = part.label end
+    S.VisualEditor(pane, {
+        page = "healerWatch", name = "Healer Watch", whole = "Whole panel", height = height - 48, single = true,
+        margins = { 60, 60 },
+        include = function(row) return objects[row.id] ~= nil end,
+        classify = function(row) return objects[row.id] end,
+        objectName = function(key) return names[key] end,
+        quick = { whole = { { "healerWatchScale", "Size" }, { "healerWatchWidth", "Width" } } },
+        scenarios = { list = list, get = function() return scene end, set = function(key) scene = key end },
+        render = function(box)
+            local surface = R.HealerDisplay.NewSurface(box)
+            return {
+                scale = function() return 1 end,
+                update = function()
+                    local cfg = {}
+                    for key, value in pairs(watch.Config()) do cfg[key] = value end
+                    surface:ClearAllPoints(); surface:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+                    local w, h, fit = R.HealerDisplay.DrawSurface(surface, watch.ScenarioView(scene), cfg, 900, 600)
+                    surface:Show()
+                    local k = math.max(0.25, fit or 1)
+                    local parts, left, top = {}, surface:GetLeft(), surface:GetTop()
+                    for _, part in ipairs(R.HealerWatchPage.PreviewParts) do
+                        local region = part.region and surface[part.region]
+                        if region and region:IsShown() and left and region:GetLeft() then
+                            parts[#parts + 1] = { key = part.id, object = part.id, title = part.label,
+                                x = (region:GetLeft() - left) * k, y = (top - region:GetTop()) * k,
+                                w = region:GetWidth() * k, h = region:GetHeight() * k }
+                        end
+                    end
+                    return w * k, h * k, parts
+                end,
+            }
+        end,
+    })
+end
+
 S.Register("healerWatch", function(w)
     local watch = R.HealerWatcher
     local scenes = R.HealerLogic.SCENARIOS
@@ -205,22 +258,16 @@ S.Register("healerWatch", function(w)
                     description = "Automatic watches the one member with the Healer role. Your manual choice lasts for this group session."},
                 {title = "Mana thresholds", rows = Rows("LowAt", "CriticalAt", "LowClear", "CriticalClear"),
                     description = "Set the points where mana changes state. Separate recovery thresholds prevent flicker."},
-                {title = "Mana colors", rows = Rows("ColorMana", "ColorLow", "ColorCritical")},
             }},
-            {key = "appearance", label = "Appearance", groups = {
-                {title = "Panel and artwork", rows = Rows("Scale", "Opacity", "Width", "ShowArt", "ArtSize", "PanelBg", "PanelBorder")},
-                {title = "Readings", rows = Rows("ShowName", "ManaFormat", "ShowBar", "ShowManaState", "StatusPlace")},
-                {title = "Typography", rows = Rows("Font", "TextSize", "Outline", "ColorText", "ColorDim")},
-                {title = "Mana bar", rows = Rows("BarTexture", "BarHeight", "BarBorder", "BarBorderTexture", "BarBorderSize", "BarBorderColor", "BarBorderOpacity")},
-                {title = "Position", rows = {"healerWatchPoint", "healerWatchX", "healerWatchY", "healerWatch:reset-position"}},
-            }},
+            {key = "appearance", label = "Design", canvas = Design},
             {key = "behavior", label = "Behavior", ids={"healerWatch:preview-particles"}, groups = {
-                {title = "Drinking and mana messages", rows = Rows("ShowDrinking", "ChatDisplay", "ChatExpiry", "ShowElapsed")},
+                {title = "Drinking and mana messages", rows = Rows("ChatExpiry", "ShowElapsed")},
                 {title = "Chat channels", rows = Rows("ChatParty", "ChatInstance", "ChatSay", "ChatWhisper")},
                 {title = "Sounds", rows = Rows("ChatSound", "ChatSoundName")},
                 {title = "Attention effects", rows = Rows("Fade", "EffectChat", "EffectCritical", "EffectDrinking", "ParticleColor", "ParticleIntensity", "Pulse")},
             }},
             {key = "visibility", label = "Visibility", groups = {
+                {title = "Position", rows = {"healerWatchPoint", "healerWatchX", "healerWatchY", "healerWatch:reset-position"}},
                 {title = "When the panel appears", rows = Rows("Visibility", "Scope", "ShowInCombat", "ShowOutOfCombat", "HideWhenHealer", "ShowSetup")},
                 {title = "Attention conditions", rows = Rows("AttnLow", "AttnCritical", "AttnDrinking", "AttnChat")},
             }},

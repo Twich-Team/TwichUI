@@ -26,6 +26,7 @@ function U.CombatWorkspace(w,spec)
     local fieldWidth=left-24
     local groupWidth=math.min(fieldWidth,spec.maxFieldWidth or (previewWidth>0 and fieldWidth or 840))
     local tabs,byRow,assigned,choices={},{},{},{}
+    local side -- the sample beside the tabs; a design canvas takes its room
     local active,strip,focused,focusClear
     local scroll,content=C.Scroll(ctx,w)
     local function ScrollField(frame)
@@ -95,6 +96,9 @@ function U.CombatWorkspace(w,spec)
     local function Select(key)
         local tab=tabs[key]
         if not tab then return false end
+        if side then side.pane:SetShown(not tab.canvas);side.rule:SetShown(not tab.canvas) end
+        scroll:SetShown(not tab.canvas)
+        for _,other in pairs(tabs) do if other.canvas then other.canvas:SetShown(other==tab) end end
         local changed=active~=key
         if active~=key then
             if focusClear then focusClear();focusClear=nil end
@@ -147,6 +151,8 @@ function U.CombatWorkspace(w,spec)
             tab.custom:HookScript("OnSizeChanged",function() if active==section.key then Layout() end end)
         end
         for _,id in ipairs(section.ids or {}) do byRow[id]=section.key;assigned[id]=true end
+        -- section.canvas(pane, height) builds a full-width design canvas (S.VisualEditor) on its own pane
+        if section.canvas then tab.design=section.canvas end
     end
     -- Settings chosen outside the tabs: a row that only opens another of the feature's workspaces is the selector
     -- above, and a page's preview may offer a choice itself (w.reached). Both can still be found by search.
@@ -157,6 +163,10 @@ function U.CombatWorkspace(w,spec)
     function w:SelectCombatTab(key) return Select(key) end
     w.selectRow=function(id)
         local key=byRow[id]
+        if key and tabs[key].canvas then
+            Select(key)
+            return tabs[key].canvas.selectRow(id) and true or false
+        end
         if not key and w.focus[id] then
             local frame=w.focus[id]
             while frame and frame~=w do
@@ -189,6 +199,18 @@ function U.CombatWorkspace(w,spec)
     strip=C.Tabs(ctx,w,left,choices,default,Select)
     U.Place(strip,w,0,0)
     local top=strip:GetHeight()+12
+    for key,tab in pairs(tabs) do
+        if tab.design then
+            local pane=C.Frame(ctx,"Frame",w)
+            pane.ctx,pane.width,pane.page,pane.focus,pane.review=ctx,width,w.page,{},{}
+            pane.refreshers=w.refreshers
+            U.Place(pane,w,0,top,width,height-top)
+            tab.design(pane,height-top)
+            tab.canvas=pane
+            pane:Hide()
+            for id in pairs(pane.canvasRows or {}) do byRow[id]=key;assigned[id]=true;w.focus[id]=pane.focus[id] or pane end
+        end
+    end
     U.Place(scroll,w,0,top,left-20,height-top)
     content:SetWidth(left-20)
     -- In the client a page opened straight from a capture has had its scroll area, and everything in it, left
@@ -206,8 +228,9 @@ function U.CombatWorkspace(w,spec)
     end
     w:HookScript("OnShow",function() C_Timer.After(0,function() Repair(1) end) end)
     if spec.preview then
-        U.Place(C.Divider(ctx,w),w,left+1,0,1,height)
+        local rule=C.Divider(ctx,w);U.Place(rule,w,left+1,0,1,height)
         local pane=C.Frame(ctx,"Frame",w);U.Place(pane,w,left+18,0,previewWidth,height)
+        side={pane=pane,rule=rule}
         U.Section(pane,spec.previewTitle or "Gameplay preview",0,6,previewWidth)
         local sample=C.Frame(ctx,"Frame",pane)
         U.Place(sample,pane,0,40,previewWidth,math.min(height-40,spec.previewHeight or height-40))

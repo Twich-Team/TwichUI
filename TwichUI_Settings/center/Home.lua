@@ -110,7 +110,7 @@ S.Register("overview", function(w)
     local nextCard = S.CardFrame(w, listW+GAP, 436, sideW, nextH)
     R.Icons.Apply(nextCard.art, "settingsCustomize")
     S.CoverArt(nextCard.art, sideW-2, nextH-2); nextCard.art:Show()
-    U.IllustratedShade(nextCard, 1, 1, sideW-2, nextH-2, "HORIZONTAL", .94):SetDrawLayer("BACKGROUND", 3)
+    U.IllustratedShade(nextCard, 1, 1, sideW-2, nextH-2, "HORIZONTAL", .84):SetDrawLayer("BACKGROUND", 3)
     local nextTitle = U.Text(nextCard, "", "sectionTitle", 20, 24, sideW-40)
     local nextText = U.Text(nextCard, "", "body", 20, 56, sideW-60)
     local target

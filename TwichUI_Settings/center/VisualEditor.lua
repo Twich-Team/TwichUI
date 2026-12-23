@@ -65,6 +65,7 @@ end
 --   partMenu(part, Write) -> extra context menu entries
 --   include(row)       limits the page's rows to the ones this editor presents
 --   extra              row ids from other pages shown with the behaviour rows
+--   scenarios          optional sample situations to look at: { list = { { key, label }, ... }, get(), set(key) }
 --   onHide()
 function S.VisualEditor(w, spec)
     w.hasWorkspace, w.contextualSettings = true, true
@@ -89,6 +90,7 @@ function S.VisualEditor(w, spec)
         local row = K.rowsById[id]
         if row then rows[#rows + 1] = row; objects[id] = "behaviour" end
     end
+    w.canvasRows = objects   -- what this canvas edits, for a workspace that hosts it in a tab
     local behaviourCount = 0
     for _, row in ipairs(rows) do if objects[row.id] == "behaviour" then behaviourCount = behaviourCount + 1 end end
     -- A feature with a switch or two needs no second view, and one whose behaviour has its own workspace
@@ -583,8 +585,38 @@ function S.VisualEditor(w, spec)
         U.Place(tabs, w, 0, 2, 220)
     end
 
+    -- Sample situations: chosen from a list or played in turn. Nothing here is saved.
+    local scenes, play = spec.scenarios, nil
+    local player, scenePicker, playButton
+    if scenes then
+        local choices = {}
+        for i, entry in ipairs(scenes.list) do choices[i] = { value = entry[1], label = entry[2] } end
+        local at = tabbed and 232 or 0
+        scenePicker = C.Dropdown(ctx, w, 190, choices, scenes.get(), function(value) play(false); scenes.set(value); refresh() end)
+        U.Place(scenePicker, w, at, 4)
+        player = CreateFrame("Frame", nil, w)
+        player:Hide()
+        playButton = U.Button(w, "Play", at + 198, 4, 76, function() play(not player:IsShown()) end, "secondary", 28)
+        local elapsed = 0
+        player:SetScript("OnUpdate", function(_, step)
+            elapsed = elapsed + step
+            if elapsed < 1.8 then return end
+            elapsed = 0
+            local current, nextAt = scenes.get(), 1
+            for i, entry in ipairs(scenes.list) do if entry[1] == current then nextAt = i % #scenes.list + 1 end end
+            scenes.set(scenes.list[nextAt][1]); refresh()
+        end)
+        play = function(on)
+            elapsed = 0
+            player:SetShown(on)
+            playButton:SetLabel(on and "Stop" or "Play")
+        end
+        w:HookScript("OnHide", function() play(false) end)
+    end
+
     refresh = function()
         history.Sync("page")
+        if scenePicker then scenePicker:SetValue(scenes.get()) end
         local design = mode == "design"
         stage.frame:SetShown(design)
         context.frame:SetShown(design and editing)

@@ -90,7 +90,7 @@ def grain():
     pixels = []
     for _ in range(size * size):   # uniform per pixel: no clumps to read as blotches
         v = rng.randrange(-128, 128)
-        pixels.append(((255, 250, 240) if v > 0 else (0, 0, 0)) + (round(abs(v) * (.025 if v > 0 else .06)),))
+        pixels.append(((255, 250, 240) if v > 0 else (0, 0, 0)) + (round(abs(v) * (.04 if v > 0 else .09)),))
     im = Image.new("RGBA", (size, size))
     im.putdata(pixels)
     im.save(OUT / "grain.tga", orientation=1)
