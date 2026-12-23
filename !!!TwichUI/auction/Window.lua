@@ -629,10 +629,11 @@ end
 ---------------------------------------------------------------------------
 function A.Sample(parent, width, items)
     ChooseLook()
-    -- drawn a little larger than life, so its text reads at the size of the page around it
-    local SCALE = 1.15
-    width = math.floor(width / SCALE)
-    local LW, BAND, H = math.floor(width * .34), 28, 278
+    -- A crop of the tab: your items and a narrower listings side, which holds every column the sample fills.
+    -- Drawn larger than life, so its text reads at the size of the page around it.
+    local LW, BAND, H = 220, 28, 278
+    local SCALE = math.min(1.35, width / (LW + 324))
+    width = LW + 324
     local RX, RW = LW + 16, width - LW - 24
     local view = CreateFrame("Frame", nil, parent)
     view:SetSize(width, H)

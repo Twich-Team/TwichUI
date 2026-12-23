@@ -105,7 +105,7 @@ Owner approval is required for every row that is not `Approved`.
 | Junk marking (`junkMarking`) | Rule Studio | 07-09 | Built | Awaiting owner acceptance | None recorded | Selling marked items |
 | Workshop (`workshop`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Saved market data |
 | Magic Inventory (`magicInventory`) | Rule Studio | 13-15 | Built | Awaiting owner acceptance | Destinations, safeguards, guild bank and sharing tabs unreviewed | Mail and bank transfers |
-| Auction House (`auction`) | Standard | 06 | Built | Awaiting owner acceptance | Sample now uses the selling tab's own lists, columns and button with example items; not yet seen in the client | Listing at an auctioneer |
+| Auction House (`auction`) | Standard | 06 | Built | Awaiting owner acceptance | Sample is a crop of the selling tab built from its own lists, columns and button; not yet seen in the client | Listing at an auctioneer |
 
 ## Quality of Life
 
