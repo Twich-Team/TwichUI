@@ -238,7 +238,7 @@ function D.SetText(id, text, color)
         return false
     end
     if Equal({ enabled = true, lines = out }, { enabled = true, lines = D.Draft().lines }) then return true end
-    return Commit(out, color and "Heading colour changed." or "Heading text changed.")
+    return Commit(out, color and "Heading color changed." or "Heading text changed.")
 end
 
 function D.RemoveLine(id)

@@ -66,7 +66,7 @@ for i, t in ipairs(WL.TYPES) do WL.BY_ID[t.id] = t; t.order = i end
 WL.SEPARATORS = {
     { kind = "space", label = "Blank space", what = "An empty row, to set one part of the tooltip apart from the next.", when = "always" },
     { kind = "line", label = "Divider line", what = "A thin line that fades at the edges, to divide the tooltip into parts.", when = "always" },
-    { kind = "text", label = "Text heading", what = "A line of your own words, in a colour you pick. The default \"What's it worth?\" heading is one.", when = "always" },
+    { kind = "text", label = "Text heading", what = "A line of your own words, in a color you pick. The default \"What's it worth?\" heading is one.", when = "always" },
 }
 WL.SEPARATOR_BY_KIND = {}
 for _, sp in ipairs(WL.SEPARATORS) do WL.SEPARATOR_BY_KIND[sp.kind] = sp end

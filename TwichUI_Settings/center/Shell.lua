@@ -124,6 +124,9 @@ local function NavPaint()
             if open==nil then open=group==category.key end
             button:SetExpanded(open)
             button:SetSelected(group==category.key and (#list==0 or currentKey=="category:"..category.key))
+            -- a closed category says something inside it is new; open, its pages say which
+            local inside=D and not open and D.GroupBadge(category.key)
+            button:SetBadge(inside or nil, inside and D.GroupSummary(category.key))
             if button:IsShown() and group==category.key then chosenY=y end
             y=y+S.NAV_HEIGHT.category+4
             childTop[category.key]=y

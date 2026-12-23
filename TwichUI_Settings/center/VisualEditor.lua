@@ -701,7 +701,7 @@ function S.VisualEditor(w, spec)
         if not Has(key) then
             local shown, object = 0, ObjectOf(selected)
             for _, row in ipairs(rows) do
-                if natural[row.id] == key and objects[row.id] == object and w.focus[row.id] and w.focus[row.id]:IsVisible() then
+                if natural[row.id] == key and objects[row.id] == object and fields[row.id] and fields[row.id]:IsVisible() then
                     shown = shown + 1
                 end
             end

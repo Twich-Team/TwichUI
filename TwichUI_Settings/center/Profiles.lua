@@ -321,9 +321,9 @@ S.Register("profiles", function(w)
     local emptyTitle = U.Text(empty, "", "heading", 104, 34, width-124)
     local emptyText = U.Text(empty, "", "muted", 104, 62, width-124)
 
-    local backupCount = Line(w, "", "muted", 0, 669, width-200)
+    local backupCount = Line(w, "", "muted", 0, 693, width-200)
     local OpenBackups
-    local backups = U.Button(w, "Local backups…", width-190, 662, 190, function() OpenBackups() end, "secondary", 32)
+    local backups = U.Button(w, "Local backups…", width-190, 686, 190, function() OpenBackups() end, "secondary", 32)
 
     local unavailable = U.Panel(w, 0, panelY, width, 130)
     local why = U.Text(unavailable, "", "body", 12, 14, width-24)
@@ -450,5 +450,5 @@ S.Register("profiles", function(w)
         reviewFixture = true; snapshotID = nil; RecoveryRows()
     end
     Refresh()
-    w:SetHeight(700)
+    w:SetHeight(724)
 end)

@@ -303,7 +303,7 @@ Content.Register({
         end)
         -- the shared colour picker: any colour, with the saved and recent swatches every other colour has
         local picker
-        local colors = stack:Field("Heading colour", Heading, function(f)
+        local colors = stack:Field("Heading color", Heading, function(f)
             local holder = CreateFrame("Frame", nil, f); holder:SetSize(width, 32)
             return holder
         end, 32)

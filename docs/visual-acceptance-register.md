@@ -203,3 +203,10 @@ Refinement after the interrupted capture of `fed11dd8599e` (unverified in the cl
 Open findings from the 19 screenshots of that interrupted capture, not yet addressed: the Tooltip Designer page scrolls slightly at the default window size (check again after this round's change), and the Restock question preview sits small in a mostly empty canvas (screenshots 01, 02).
 
 Addressed after that build (not part of the four capture batches, unverified in the client): the Tooltip Designer page loses an empty 42-unit band under its toolbar, the Restock question preview fits closer, and the Sleeping Bag Notice tab shows the unlock card itself. The Healer and Echoes preview buttons do carry hover names, so the older "unlabeled icons" finding is closed.
+
+Batch 1 of the capture from `4a5e56b8` (28 of 30 screens, no new Lua errors), acted on afterwards and unverified in the client:
+
+- The two missing Restock Canvas screens were a capture fault: the check looked for the inspector's fields on the wrong frame. The page showed them.
+- Profiles: the snapshot table's result count overlapped the backup line; the line now sits lower.
+- A closed sidebar category now carries the New or Updated mark for what is inside it.
+- Tooltip Designer wording uses "color".
