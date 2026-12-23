@@ -200,7 +200,7 @@ K.Page({
                 function()
                     local list = {}
                     for _, key in ipairs(Share.TRANSPORTS) do
-                        list[#list + 1] = { key, Share.TRANSPORT_LABEL[key], Share.TRANSPORT_HELP[key] }
+                        list[#list + 1] = { key, key == "DIRECT" and "Direct to a named character" or Share.TRANSPORT_LABEL[key], Share.TRANSPORT_HELP[key] }
                     end
                     return list
                 end)

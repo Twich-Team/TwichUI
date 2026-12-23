@@ -81,10 +81,10 @@ function S.Workflow(ctx, parent, spec)
     end
     local fade = ctx:Fader(root, function(v) for _, body in pairs(bodies) do body:SetAlpha(v) end end, 1)
     local rule = C.Divider(ctx, root); U.Place(rule, root, 0, height - 46, width, 1)
-    local cancel = U.Button(root, "Cancel", 0, height - 36, 120, function() spec.cancel() end, "secondary", 34)
+    local cancel = U.Button(root, "Cancel sharing", 0, height - 36, 150, function() spec.cancel() end, "secondary", 34)
     local back = U.Button(root, "‹ Back", width - 388, height - 36, 120, function() flow:Back() end, "secondary", 34)
     local primary = U.Button(root, "Continue", width - 260, height - 36, 260, function() flow:Next() end, "primary", 34)
-    local message = U.Text(root, "", "muted", 132, height - 29, width - 532)
+    local message = U.Text(root, "", "muted", 162, height - 29, width - 562)
     message:SetMaxLines(2); message:SetJustifyH("RIGHT")
 
     function flow:Body(key) return bodies[key] end

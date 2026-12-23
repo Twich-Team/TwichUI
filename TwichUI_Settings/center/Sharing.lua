@@ -92,12 +92,12 @@ local SAMPLES = {
         { who = "Sample friend", what = "Healer setup (sample)", status = "Received", time = "Yesterday", action = "Review" },
     },
     trusted = {
-        { who = "Sample friend", what = "Their downloads start without asking", status = "Nothing is applied for you", action = "Remove" },
+        { who = "Sample friend", what = "Their downloads start without asking", status = "Never applied alone", action = "Remove" },
     },
     compat = {
         { who = "Sample friend", what = "TwichUI (sample version)", status = "Up to date" },
         { who = "Sample sender", what = "Missing: a sample addon", status = "No TwichUI detected" },
-        { who = "Recommend", what = "A sample addon", status = "Not listed", icon = "SharingPackage-64", action = "Add" },
+        { who = "Recommended", what = "A sample addon", status = "Not listed", icon = "SharingPackage-64", action = "Add" },
     },
 }
 local SAMPLE_SESSION = { role = "out", who = "Sample friend", label = "Sample setup", stage = "transferring", fraction = .68, sample = true }
@@ -187,6 +187,11 @@ S.Register("sharing", function(w)
     local barRun
     local barButton = U.Button(home, "", 0, top + 40, 260, function() if barRun and not S.reviewPrivacy then barRun() end end, "secondary", 30)
     local barNote = Line(home, "", "note", 274, top + 48, width - 274)
+    -- the activity list needs to say what its columns are
+    local heads = {
+        Line(home, "Player", "note", 48, small + 52, 170), Line(home, "Sent", "note", 228, small + 52, 200),
+        Line(home, "Outcome", "note", width - 384, small + 52, 160), Line(home, "When", "note", width - 220, small + 52, 100, "RIGHT"),
+    }
     local ROWS = math.max(3, math.floor((800 - small - 90) / 52))
     local fits
     local rows = {}
@@ -255,7 +260,7 @@ S.Register("sharing", function(w)
             for name in pairs(ST.db and ST.db.trusted or {}) do names[#names + 1] = name end
             table.sort(names)
             for _, name in ipairs(names) do
-                out[#out + 1] = { who = Short(name), what = "Their downloads start without asking", status = "Nothing is applied for you", action = "Remove",
+                out[#out + 1] = { who = Short(name), what = "Their downloads start without asking", status = "Never applied alone", action = "Remove",
                     run = function() ST.db.trusted[name] = nil; Refresh() end }
             end
         elseif tab == "compat" then
@@ -269,7 +274,7 @@ S.Register("sharing", function(w)
             end
             for _, addon in ipairs(ST.InstalledAddons()) do
                 local listed = ST:IsRecommended(addon)
-                out[#out + 1] = { who = "Recommend", what = Clean(addon.title, 60), status = listed and "In your setup" or "Not listed",
+                out[#out + 1] = { who = "Recommended", what = Clean(addon.title, 60), status = listed and "In your setup" or "Not listed",
                     icon = listed and "SharingVerified-64" or "SharingPackage-64", action = listed and "Remove" or "Add",
                     run = function()
                         ST:SetRecommended(addon.key, not listed)
@@ -312,6 +317,7 @@ S.Register("sharing", function(w)
         end
         barButton:SetShown(barRun ~= nil)
         if barRun then barButton:SetLabel(text); barButton:SetEnabled(not S.reviewPrivacy) end
+        for _, head in ipairs(heads) do head:SetShown(tab == "activity") end
         barNote:SetShown(tab ~= "preferences")
         barNote:SetText(notice or tab == "trusted" and "Applying what they send is always your choice."
             or tab == "saved" and (ST:CanSave() and "Addon settings were read this session." or "Scan from Share my setup to refresh addon settings.")

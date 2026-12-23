@@ -225,12 +225,12 @@ function S.SharingReceive(ctx, view, width, api)
     -- 1 · Invitation
     -----------------------------------------------------------------------
     local invite = flow:Body("invite")
-    local card = U.Panel(invite, 0, 0, width, 260)
+    local card = U.Panel(invite, 0, 0, width, 210)
     local face = card:CreateTexture(nil, "ARTWORK"); face:SetSize(96, 96); face:SetPoint("TOPLEFT", 28, -28)
     local inviteTitle = Words(card, "", "title", 148, 46, width - 176)
     local inviteWhat = Words(card, "", "heading", 148, 86, width - 176)
     local inviteNote = Words(card, "Nothing has been downloaded or changed. Review what it holds first: you accept the download on the next step.", "muted", 148, 118, width - 176, 2)
-    U.Button(card, "Decline", 28, 200, 160, function()
+    U.Button(invite, "Decline", width - 388, height - 96, 120, function()
         if S.reviewPrivacy then return end
         if Incoming() then SH:Respond(sender, false) end
         api.leave()
@@ -496,6 +496,12 @@ function S.SharingReceive(ctx, view, width, api)
             { "Edit Mode layout: yours to import", "Paste it into the game's Edit Mode", "SharingWarning-64" },
         }
         results(items)
+        -- "Applied" alone would hide anything left out
+        local exceptions = false
+        for _, item in ipairs(items) do
+            if item[3] == "SharingFailed-64" or item[3] == "SharingWarning-64" then exceptions = true end
+        end
+        doneTitle:SetText(exceptions and "Applied, with exceptions" or "Applied")
         undo:SetShown(not S.reviewPrivacy and TC.UndoInfo() ~= nil)
         restore:SetShown(not S.reviewPrivacy and ST:HasBackup() and true or false)
         remove:SetShown(not S.reviewPrivacy and key ~= nil and key ~= "file")

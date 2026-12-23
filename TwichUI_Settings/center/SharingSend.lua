@@ -266,6 +266,8 @@ function S.SharingSend(ctx, view, width, api)
         local label = U.Text(row, "", "supporting", 0, 0, rowW - 68)
         label:ClearAllPoints(); label:SetPoint("LEFT", 40, 0); label:SetPoint("RIGHT", -28, 0)
         label:SetJustifyH("LEFT"); label:SetMaxLines(2)
+        -- an empty box shows that a tile can be ticked; the tick fills it
+        local box = C.Art(ctx, row, "Controls/checkbox", "ARTWORK"); box:SetSize(18, 18); box:SetPoint("RIGHT", -7, 0)
         local tick = row:CreateTexture(nil, "OVERLAY", nil, 2)
         tick:SetTexture(R.PATH .. [[media\guides\status-done-small.tga]]); tick:SetPoint("RIGHT", -8, 0); tick:SetSize(16, 16)
         row.check = {
