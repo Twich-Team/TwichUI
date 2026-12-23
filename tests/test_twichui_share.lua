@@ -877,6 +877,22 @@ do
     local chunk = assert(loadfile(ROOT .. "setup/Window.lua")); setfenv(chunk, c); chunk("!!!TwichUI", {})
     W = c.TwichUI.Window
     c.TwichUI.TwichConfig.SetIncluded(true)
+
+    -- with the settings addon, every old way in lands on the Sharing page and the old window stays unbuilt
+    local R, openSettings, center = c.TwichUI, c.TwichUI.OpenSettings, c.TwichUI.SettingsCenter
+    local routed, onScreen = {}, true
+    R.OpenSettings = function(_, page) routed[#routed + 1] = page; return true end
+    R.SettingsCenter = { IsShown = function() return onScreen end,
+      OpenSharing = function(view) routed[#routed + 1] = view end }
+    W:Show("share")
+    Check(table.concat(routed, ",") == "sharing,send", "sharing opens in the Settings Center: " .. table.concat(routed, ","))
+    -- a center that failed to open is not asked for a view; the old window below takes over
+    routed, onScreen = {}, false
+    -- without the settings addon the old window is the fallback: it is what the rest of this draws
+    R.OpenSettings = function() return true end
+    W:Show("share")
+    Check(#routed == 0, "a Settings Center that is not on screen is left alone")
+    R.OpenSettings, R.SettingsCenter = nil, center
     W:Show("share"); W:ShowChoose()
     W:Refresh()
     W:Show("received")
@@ -887,6 +903,7 @@ do
     W:ShowTwichImport({ key = "recv:Odd-Forever", from = "Odd" })
     W:ShowTwichImport({ key = "recv:Nobody-Forever", from = "Nobody" })
     W:AskAccept("Rich-Forever", { addons = 2, bytes = 1000, twichui = { schema = 1, groups = 5 } })
+    R.OpenSettings = openSettings
   end)
   Check(ok, "the sharing window draws TwichUI's settings: " .. tostring(err))
 end
@@ -910,11 +927,13 @@ do
   assert(send.version == service.PROTOCOL and Action("backup").version == root.Portable.FORMAT)
   assert(#shown == 0 and not preview and closed == 0)
   assert(send.open() and Action("received").open() and shown[1] == "share" and shown[2] == "received")
+  assert(closed == 0, "opening a sharing page does not close the settings window")
   assert(kit.Capability("reminders", "sharing", "reminder").open() and client.opened == "reminders")
   for _, row in ipairs(kit.pages.sharing.rows) do
     if row:GetName() == "What would I send?" then row.click() end
   end
-  assert(preview == "share:preview" and closed == 3)
+  -- only the inspection window leaves settings; the two sharing actions above open a page inside them
+  assert(preview == "share:preview" and closed == 1)
   client.TwichUIDB.modules.setupSharing = false
   assert(not send.open() and not Action("received") and not kit.Capability("reminders", "sharing", "reminder"))
   assert(Action("backup").open() and shown[3] == "backups" and #shown == 3)

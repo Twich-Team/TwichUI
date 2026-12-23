@@ -2345,19 +2345,26 @@ end
 
 -- Sharing and backups live in the Settings Center now (center\Sharing.lua, center\Backups.lua); every older way in
 -- lands there. The window below is kept only for review captures and as a fallback without the settings addon.
+-- True only when the Settings Center really is on screen. If it failed to open (OpenSettings then shows the previous
+-- settings window and still answers true), the window below is used instead of asking a half-built page for a view.
+local function Center(method)
+    local S = R.SettingsCenter
+    return S and S[method] and S.IsShown() and S or nil
+end
+
 local function InSettings(which)
     which = PAGE_ALIAS[which] or which or "share"
     if not R.OpenSettings then return false end
     if which == "backups" then
         if not R:OpenSettings("profiles") then return false end
-        local S = R.SettingsCenter
-        if not (S and S.OpenBackups) then return false end
+        local S = Center("OpenBackups")
+        if not S then return false end
         S.OpenBackups()
         return true
     end
     if not R:OpenSettings("sharing") then return false end
-    local S = R.SettingsCenter
-    if not (S and S.OpenSharing) then return false end
+    local S = Center("OpenSharing")
+    if not S then return false end
     if which == "share" then S.OpenSharing("send") end
     return true
 end

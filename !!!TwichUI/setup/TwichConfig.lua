@@ -31,7 +31,7 @@ R.TwichConfig = TC
 TC.SCHEMA = 1          -- the shape of pack.twichui. Not the addon's version, TwichUIDB.schema or a pack's format.
 
 -- Bounds on what is accepted from outside. A genuine entry is a few hundred values.
-TC.LIMITS = { values = 1000, units = 96, stats = 48, ranked = 16, name = 100, sound = 64, weight = 1000, line = 9999999,
+TC.LIMITS = { values = 1000, units = 96, stats = 48, ranked = 16, name = 100, list = 200, sound = 64, weight = 1000, line = 9999999,
     classes = 24, addon = 40 }
 local L = TC.LIMITS
 
@@ -108,6 +108,8 @@ local KIND = {
     color = function(_, v) return type(v) == "string" and v:match("^%x%x%x%x%x%x%x%x$") ~= nil end,
     name = function(_, v) return PlainText(v, L.name) end,     -- a font or texture, by its name
     sound = function(_, v) return PlainText(v, L.sound) end,
+    -- an order or a set of ids, comma separated; empty is the feature's own order
+    list = function(_, v) return type(v) == "string" and #v <= L.list and v:match("^[%w_,]*$") ~= nil end,
 }
 
 local function Set(list)
@@ -194,6 +196,7 @@ local function Table(g, at, source, keys, enums, kinds, slot)
             local e = enums and enums[key]
             if e then f.kind, f.values = "enum", e
             elseif d:match("^%x%x%x%x%x%x%x%x$") then f.kind = "color"
+            elseif d == "" then f.kind = "list"
             else f.kind = "name" end
         else
             g.complete = false
