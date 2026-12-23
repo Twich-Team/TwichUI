@@ -306,7 +306,7 @@ K.Page({
         end), function() return {
             { "modern", "Modern Portrait Frames" }, { "legacy", "Legacy Dragons" },
         } end, "Choose automatically fitted portrait frames or classic dragons. Your legacy customization is kept when switching styles.")
-        local automatic = K.Status("Automatic fit", function() return "Artwork follows your target portrait's size and position." end)
+        local automatic = K.Status("Automatic fit", function() return "Follows your portrait" end)
         automatic:AddShownPredicate(function() return not Legacy() end)
 
         local legacyStart = #K.current.rows + 1

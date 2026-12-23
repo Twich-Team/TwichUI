@@ -263,7 +263,8 @@ function C.EntitySelector(parent, opts)
         else
             icon:SetTexture(R.Icons.Path("gearComparison", 36))
             title:SetText(prompt); title:SetTextColor(ctx:Color("bodyText"))
-            text = "Search by name, paste a link or ID, or drop one here"
+            local room = (frame:GetWidth() or 0) - 54 - right   -- a narrow panel gets the short form, not a cut sentence
+            text = room > 0 and room < 260 and "Name, link, ID or drop" or "Search by name, paste a link or ID, or drop one here"
         end
         detail:SetText(text); detail:SetTextColor(ctx:Color(tone))
     end

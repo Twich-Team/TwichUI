@@ -334,7 +334,8 @@ function S.SharingSend(ctx, view, width, api)
                 if g then
                     tile.id = g.id
                     local page = K.pages[g.page]
-                    tile:SetArtPath(S.CardArt(g.page) or page and page.parent and S.CardArt(page.parent) or nil)
+                    -- a group without its own art (General) still gets a picture, never a blank tile
+                    tile:SetArtPath(S.CardArt(g.page) or page and page.parent and S.CardArt(page.parent) or S.CardArt("globalAppearance"))
                     tile.title:SetText(Clean(g.label, 34)); tile.text:SetText("")
                     tile:Choose(features[g.id] == true)
                 end

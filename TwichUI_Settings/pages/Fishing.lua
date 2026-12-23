@@ -431,7 +431,10 @@ K.Page({
             local mode = l and l.KeyText("TWICHUI_FISHING_MODE")
             local reveal = l and l.KeyText("TWICHUI_FISHING_REVEAL")
             if not mode and not reveal then return "Not bound" end
-            return ("%s to start or leave · %s to show the interface"):format(mode or "—", reveal or "—")
+            local bound = {}
+            if mode then bound[#bound + 1] = mode .. " to start or leave" end
+            if reveal then bound[#bound + 1] = reveal .. " to show the interface" end
+            return table.concat(bound, " · ")
         end, function() return "Optional: \"Fishing Mode: on or off\" and \"Fishing Mode: reveal the interface (hold)\"." end)
         K.Button("Key bindings", "Open Key Bindings", function()
             local l = L()
