@@ -529,6 +529,7 @@ auction\Price.lua
 auction\Scan.lua
 auction\Window.lua
 auction\Host.lua
+auction\Diagnose.lua
 # The gold ledger's recorder: gold gained and spent, kept while the Workshop is on, even with the Workshop not loaded (auction\Ledger.lua; docs/workshop/gold-ledger.md)
 auction\Ledger.lua
 auction\LedgerAuction.lua
