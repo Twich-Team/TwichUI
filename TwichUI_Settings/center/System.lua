@@ -6,35 +6,60 @@ local U=S.Components
 local function Section(name)
     return function(row) return row.section and row.section:GetName()==name end
 end
+-- One card per supported addon: its switch in the heading, what it does and how it stands right now.
+local SKINS={{"attuneSkin","Attune","INV_Misc_Book_09"},{"foreverDungeonJournalSkin","Dungeon Journal","INV_Misc_Map_01"},
+    {"whatsTrainingSkin","WhatsTraining","INV_Scroll_03"}}
 S.Register("skins",function(w)
-    U.Workspace(w,{
-        intro="Configure the appearance of supported addons and check whether their integrations are available.",
-        previewTitle="Supported interfaces",
-        quick={"attuneSkin","foreverDungeonJournalSkin","whatsTrainingSkin"},
-        preview=function(parent,width,height)
-            local integrations={{"guide","Attune"},{"mapsNavigation","Dungeon Journal"},{"vendors","WhatsTraining"}}
-            local cw=math.floor((width-36)/3)
-            for i,entry in ipairs(integrations) do
-                local x=12+(i-1)*cw
-                local sample=U.Panel(parent,x,14,cw-8,height-28,"charcoal_panel")
-                U.Icon(sample,entry[1],(cw-8-48)/2,14,48)
-                local label=U.Text(sample,entry[2],"controlLabel",5,78,cw-18); label:SetJustifyH("CENTER")
-            end
-        end,
-        groups={{title="Integration availability",rows={"~status","~restedxp"}}},
-    })
+    w.hasWorkspace=true
+    local H,width,gap=U.Quality,w.width,14
+    local columns=width>=760 and 3 or 1
+    local column=math.floor((width-gap*(columns-1))/columns)
+    local used,cards={},{}
+    for i,skin in ipairs(SKINS) do
+        local row=K.rowsById[skin[1]]
+        if row then
+            local card=H.Card(w,w,skin[2],column,used,{icon=[[Interface\Icons\]]..skin[3],master=skin[1]})
+            local holder=CreateFrame("Frame",nil,card.frame);holder:SetSize(card.inner,1)
+            local status=U.Text(holder,"","body",0,0,card.inner)
+            -- the switch's tooltip already says what the skin does and, last, how it stands now
+            U.OnRefresh(holder,function()
+                local tip=row:GetTooltip() or ""
+                local what,now=tip:match("^(.-)\n"),tip:match("Status: (.*)$")
+                status:SetText(what and now and (what.."\n\n"..now) or tip)
+            end)
+            card.Block(holder,function() return math.max(48,status:GetStringHeight() or 48) end)
+            card.column=(i-1)%columns+1
+            cards[#cards+1]=card
+        end
+    end
+    local setup=H.Card(w,w,"Setup",width,used)
+    for _,row in ipairs(K.pages.skins.rows) do
+        if not used[row.id] and (row.kind=="status" or row.kind=="button" or row.kind=="link") then setup.Add(row.id) end
+    end
+    U.OnRefresh(w,function()
+        local bottom=H.Columns(w,cards,0,columns)
+        local height=setup.layout()
+        U.Place(setup.frame,w,0,bottom)
+        w:SetHeight(bottom+height+6)
+    end)
 end)
 S.Register("troubleshooting",function(w)
+    local function Attention(row)
+        local name=row.section and row.section:GetName()
+        return (name=="Status" or name=="Optional integrations") and row.tone~=nil and row.tone()=="warn"
+    end
+    -- Tools first. The full status lists are support information, so they open on request.
     U.Workspace(w,{
-        intro="Review the client, integration and reload status, or open the relevant support workflow.",
+        intro="Open a support tool, or copy your support information when something does not work.",
         quick={"troubleshooting:status-snapshot","troubleshooting:support-information"},
+        detailLabel="All status and integrations",
         groups={
-            {title="Client and addon status",rows={Section("Status")}},
-            {title="Optional integrations",rows={Section("Optional integrations")}},
+            {title="Needs attention",rows={Attention}},
             {title="Performance and support",rows={Section("Performance and support")}},
             {title="Layout recovery",rows={Section("Layout setup")}},
             {title="Support report",rows={Section("Full report")}},
-            {title="Temporary tracing",description="Start tracing only when investigating an issue. The existing tracing service expires automatically.",rows={Section("Temporary tracing")}},
+            {title="Sharing and saved data",rows={Section("Sharing and saved data")}},
+            {title="Temporary tracing",description="Start tracing only when investigating an issue. It stops by itself.",rows={Section("Temporary tracing")}},
         },
     })
 end)

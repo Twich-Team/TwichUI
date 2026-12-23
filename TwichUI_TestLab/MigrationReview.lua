@@ -1424,7 +1424,8 @@ function M.SettingsCleanPlan(focused)
         for _,key in ipairs({"restock","restockItems","auction","magicInventory","junkMarking","gear","qol","notifications",
             "hazard","hazardRules","food","markersBar","camping","campingRest","restedxp","npcs","npcsKnowledge",
             "adventure","fishing","chronicle","pins","pings","chatCleanLive","chatCleanChannels","barGlowsSpells","mage",
-            "lootRolls","classBars","executeRange","globalAppearance","cozyBag"}) do
+            "lootRolls","classBars","executeRange","globalAppearance","cozyBag",
+            "chatCleanRules","npcsList","worldMapPlaces","ammoCustom","pinsLook","chronicleLook"}) do
             Page("audit-"..key:gsub("(%l)(%u)","%1-%2"):lower(),key)
         end
         return plan

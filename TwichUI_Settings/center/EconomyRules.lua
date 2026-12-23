@@ -714,7 +714,11 @@ S.Register("lootRolls",function(w)
             {id="lootRolls:position",label="Reset place"},
         },
         tabs={
-            {key="cards",label="Roll Cards",groups={{title="Roll cards",rows={"lootRolls",RulesFor("Size and place"),RulesFor("What a card shows"),RulesFor("Loot cards")}}}},
+            {key="cards",label="Roll Cards",groups={
+                {title="Roll cards",rows={"lootRolls",RulesFor("Loot cards")}},
+                {title="Size and place",rows={RulesFor("Size and place")}},
+            }},
+            {key="details",label="Card Details",groups={{title="What a card shows",rows={RulesFor("What a card shows")}}}},
             {key="countdown",label="Countdown",groups={{title="Countdown bar",rows={RulesFor("Countdown bar")}}}},
             {key="victory",label="Win Notifications",groups={{title="Winning a roll",rows={RulesFor("Victory Celebration")}}}},
         }})

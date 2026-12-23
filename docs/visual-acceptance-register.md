@@ -181,3 +181,8 @@ Batch 3, first part: Appearance Customize drew no sample in the native capture b
 4. Not in the capture, to audit from source: Adventure Center tabs, camping, rest reminder, chronicle, pins and pings, NPC knowledge, RestedXP, gear comparison, junk marking, restock purchases and list, Magic Inventory, Auction House, quality of life, notifications list, hazard alerts, Mage tools, action bar glow spells.
 
 Native evidence for this audit: `/tuilab migration capture acceptance`, then `/reload`. The group now ends with one `audit-*` pose for every destination not otherwise photographed.
+
+Batch 4 (unverified in the client): loot roll card settings split into Roll Cards and Card Details tabs; Troubleshooting leads with its tools and keeps full status on request (warnings still shown first); Addon skins is one card per addon; RestedXP without its addon shows what it would add; World Knowledge keeps bulk send and delete behind a button; Auction House shows an example of what you see before posting (made-up items, the real vendor comparison; it is not a picture of the game's selling tab). These supersede the matching findings above.
+
+Not reviewed from any native screenshot yet: Mage tools and Refreshment Shares (not available on the capture character), the custom ammunition list, World Map places, the NPC list and chat cleaning rules (the last four are now in the capture).
+

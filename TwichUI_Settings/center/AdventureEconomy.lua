@@ -600,7 +600,20 @@ local function RestedXPNotice(parent,width,w,state)
     U.Text(panel,disabled and "Enable it in your AddOns list and reload to use the guide look, waypoint and auto-hide features."
         or "Install RestedXP Guides and reload to use the guide look, waypoint and auto-hide features.","body",16,48,width-32)
     U.Text(panel,"Nothing here is running. Your preferences are kept and can be set in advance below.","supporting",16,92,width-32)
-    return 128
+    -- what installing it would add, at a glance
+    local features={{"INV_Misc_Book_09","Guide look","The guide window, text and timers in TwichUI's look."},
+        {"INV_Misc_Map_01","Waypoint arrow","The arrow and map waypoint styled to match."},
+        {"INV_Misc_PocketWatch_01","Auto-hide","The guide steps aside in combat and other busy moments."}}
+    local each=math.floor((width-24)/3)
+    for i,feature in ipairs(features) do
+        local tile=U.Panel(parent,(i-1)*(each+12),140,each,128,"charcoal_panel")
+        local art=tile:CreateTexture(nil,"ARTWORK")
+        art:SetTexture([[Interface\Icons\]]..feature[1]);art:SetTexCoord(.08,.92,.08,.92)
+        U.Place(art,tile,14,14,32,32)
+        U.Text(tile,feature[2],"controlLabel",56,22,each-68)
+        U.Text(tile,feature[3],"supporting",14,58,each-28)
+    end
+    return 268
 end
 
 S.Register("restedxp",function(w)
@@ -795,8 +808,15 @@ local function KnowledgeCollection(parent,width,w)
         clear:SetEnabled(clearMap~=nil)
     end
     U.Place(records,parent,0,96);U.Place(detail,parent,listW+12,96)
-    local bulkY=96+PAGE*44+60
-    U.Place(bulk,parent,0,bulkY)
+    -- Sending or deleting many records at once is occasional work: it opens on request.
+    local bulkY,open=96+PAGE*44+60,false
+    U.Place(bulk,parent,0,bulkY+40);bulk:Hide()
+    local many
+    many=U.Button(parent,"Send or delete many records ›",0,bulkY,math.min(width,300),function()
+        open=not open
+        bulk:SetShown(open);many:SetLabel(open and "‹ Send or delete many records" or "Send or delete many records ›")
+        parent:SetHeight(bulkY+(open and 158 or 36));S.Refresh()
+    end,"secondary",32)
     if R.NpcStore.OnChange then R.NpcStore.OnChange(function() if top:IsVisible() then refresh() end end) end
     local function Events() refresh() end
     top:SetScript("OnEvent",Events)
@@ -806,7 +826,7 @@ local function KnowledgeCollection(parent,width,w)
     U.OnRefresh(parent,refresh);refresh()
     w.review=w.review or {}
     w.review.selectRecord=function() selected=list[start] and list[start].e;refresh();return selected~=nil end
-    return bulkY+118
+    return bulkY+36
 end
 
 Register("npcsKnowledge",{

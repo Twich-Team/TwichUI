@@ -105,6 +105,59 @@ S.Register("workshop",function(w)
     })
 end)
 
+-- A made-up posting, to show what Sell from Bags works out before you post. Nothing is searched or listed.
+local function Coins(copper)
+    local g,sv,c=math.floor(copper/10000),math.floor(copper/100)%100,copper%100
+    local out={}
+    if g>0 then out[#out+1]=g.."|cffffd100g|r" end
+    if sv>0 then out[#out+1]=sv.."|cffc7c7cfs|r" end
+    if c>0 or #out==0 then out[#out+1]=c.."|cffeda55fc|r" end
+    return table.concat(out," ")
+end
+local AUCTION_SAMPLES={
+    {name="Linen Cloth",icon="INV_Fabric_Linen_01",count=20,price=140,vendor=13},
+    {name="Healing Potion",icon="INV_Potion_51",count=5,price=1850,vendor=100},
+    {name="Small Brilliant Shard",icon="INV_Enchant_ShardBrilliantSmall",count=1,price=2000,vendor=3000},
+}
+local function AuctionSample(w,panel,width)
+    U.Section(panel,"What you see before posting (example)",14,10,width-28)
+    U.Place(R.DesignComponents.Divider(w.ctx,panel),panel,14,37,width-28,1)
+    local listW=math.min(320,math.floor(width*.4))
+    local x=listW+30
+    local rowsShown,chosen={},1
+    local title=U.Text(panel,"","sectionTitle",x,50,width-x-14)
+    local detail=U.Text(panel,"","body",x,82,width-x-14)
+    local warning=U.Text(panel,"","body",x,142,width-x-14)
+    local note=U.Text(panel,"Posting happens at the auctioneer, one item at a time.","supporting",x,196,width-x-14)
+    local function Paint()
+        local item=AUCTION_SAMPLES[chosen]
+        for i,button in ipairs(rowsShown) do button:SetSelected(i==chosen) end
+        title:SetText(item.name)
+        detail:SetText(("Lowest listing %s each\nQuantity %d · total %s"):format(Coins(item.price),item.count,Coins(item.price*item.count)))
+        local P=R.AuctionPrice
+        local check=P and P.VendorCheck(P.VendorPlan("commodity",item.count,item.price,item.vendor))
+        if check and check.status=="below" then
+            local words=P.VendorWords(check,Coins)
+            warning:SetText(words.title.."\n"..words.detail)
+            warning:SetTextColor(w.ctx:Color("warning"))
+        else
+            warning:SetText("Above what a vendor pays: "..Coins(item.vendor).." each.")
+            warning:SetTextColor(w.ctx:Color("supportText"))
+        end
+        panel:SetAlpha(R:Enabled("auctionPosting") and 1 or .6)
+    end
+    for i,item in ipairs(AUCTION_SAMPLES) do
+        local button=U.Card(panel,14,50+(i-1)*54,listW,48,function() chosen=i;Paint() end,function() return chosen==i end)
+        local art=button:CreateTexture(nil,"ARTWORK")
+        art:SetTexture([[Interface\Icons\]]..item.icon);art:SetTexCoord(.08,.92,.08,.92)
+        U.Place(art,button,10,8,32,32)
+        U.Text(button,item.name,"controlLabel",52,9,listW-62)
+        U.Text(button,"x"..item.count,"supporting",52,27,listW-62)
+        rowsShown[i]=button
+    end
+    U.OnRefresh(panel,Paint);Paint()
+end
+
 -- One destination, so no tab strip: the two switches side by side, then how prices and totals work.
 S.Register("auction",function(w)
     local C=R.DesignComponents
@@ -143,7 +196,13 @@ S.Register("auction",function(w)
     sample:SetSize(mail.inner,22)
     U.Text(sample,"Example: |cffffd100TwichUI|r  Collected 12|cffffd100g|r 40|cffc7c7cfs|r from your mail.","body",0,2,mail.inner)
     mail.Block(sample,22)
-    U.OnRefresh(w,function() w:SetHeight(H.Columns(w,cards,0,columns)+6) end)
+    local sell=U.Panel(w,0,0,width,226)
+    AuctionSample(w,sell,width)
+    U.OnRefresh(w,function()
+        local bottom=H.Columns(w,cards,0,columns)
+        U.Place(sell,w,0,bottom)
+        w:SetHeight(bottom+226+6)
+    end)
 end)
 
 local function RestockList(parent,width,w)
