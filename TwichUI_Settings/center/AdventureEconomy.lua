@@ -353,7 +353,21 @@ local function NpcSample(parent,width,height,w)
     end
 end
 local function PingSample(parent,width,height,w) MapSample(parent,width,height,"ping",w) end
-local function GuildSample(parent,width,height,w) MapSample(parent,width,height,"guild",w) end
+-- The map, and under it what the current sharing choice means for who sees whom.
+local GUILD_STATES={
+    sharing="Sharing: guildmates see where you are, and you see them.",
+    invisible="Invisible: you see guildmates who share. Your position is not sent.",
+    off="Off: nothing is sent or received.",
+}
+local function GuildSample(parent,width,height,w)
+    MapSample(parent,width,height-52,"guild",w)
+    local line=U.Text(parent,"","body",4,height-42,width-8)
+    local function Paint()
+        local GL=R.GuildLoc
+        line:SetText(GL and GUILD_STATES[GL.State()] or GUILD_STATES.off)
+    end
+    U.OnRefresh(parent,Paint); Paint()
+end
 
 local function ChronicleSample(parent,width,height)
     local A, style = R.ChronicleAppearance, R.ChronicleStyle
@@ -607,7 +621,7 @@ Register("npcsList",{
 })
 Register("guildLocations",{
     intro="Choose what guildmates can see and how often your position updates.",
-    previewTitle="Example guild map markers",preview=GuildSample,
+    previewTitle="Example guild map markers",preview=GuildSample,previewHeight=300,
     quick={"guildLocationsState","guildLocationsInterval"},
     groups={Group("Connection and current status","Right now")},
 })

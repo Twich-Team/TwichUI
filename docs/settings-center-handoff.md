@@ -15,7 +15,8 @@ The owner's brief of 2026-12-23 and every finding in it, with status and evidenc
 **Native capture:** deploy the branch head, run `/tuilab migration capture acceptance` once (121 screens, Home added),
 `/reload`, then package with `python3 tools/package_design_review.py --originals`.
 
-**Needs the client or a second player:** workspace selectors and search jumps; canvas zoom and drag; the addon-settings
+**Needs the client or a second player:** gear stat-priority drag numbering (the one deferred row); Tank Assist corner
+drag over real map art; spending-limit entry; workspace selectors and search jumps; canvas zoom and drag; the addon-settings
 backup and restore on a real profile; a two-player send, decline, cancel, retry and apply; key-conflict messages;
 anything with spell or item data, which the cloud simulator lacks.
 
