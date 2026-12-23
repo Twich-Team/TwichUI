@@ -536,6 +536,7 @@ local function Build()
             R.FitToScreen(root)
             for _, event in ipairs(events) do root:RegisterEvent(event) end
             if A.Go(active) then initialized = epoch end
+            if context == "preview" and A.EnsureNavigation then A.EnsureNavigation(epoch) end
         end)
         if not ok then Fault("auction window show", err) end
     end)
@@ -583,6 +584,11 @@ function A.Presentation()
         or not page or page.failed or not page:IsVisible() or page:GetAlpha() <= 0
         or not root.content:IsVisible() or root.content:GetAlpha() <= 0 or root.failure:IsShown() then
         s.usable, s.why = false, "render-incomplete"
+    end
+    -- The left navigation must be usable too, not just the page.
+    if s.usable and A.EnsureNavigation then
+        local ok, why = A.EnsureNavigation(epoch)
+        if not ok then s.usable, s.why, s.navigation = false, "navigation-unusable", why end
     end
     return s
 end
