@@ -695,29 +695,10 @@ function S.CozyButtonCanvas(parent, width, height, owner, include)
     pane.refreshers = owner.refreshers
     pane:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)   -- without a point the whole tab draws nothing
     pane:SetSize(width, height + 88)
-    local function Words()
-        local row = K.rowsById.cozyBagButtonLabel
-        return row, row and row:GetSetting()
-    end
-    local function Set(value)
-        local row, setting = Words()
-        if setting and row:Enabled() then setting:SetValue(value) end
-    end
     S.VisualEditor(pane, {
         page = "cozyBag", name = "Guide button", whole = "Whole button", height = height, include = include,
         classify = function() return "whole" end,
         quick = { whole = { { "cozyBagButtonSize", "Size" }, { "cozyBagButtonOpacity", "Opacity" } } },
-        shared = "Choose Whole button for its size and visibility.",
-        elements = {
-            title = "Parts", intro = "Click to add or edit.", used = "Shown. Click to edit.",
-            items = { { "words", "Sleeping Bag words", R.Icons.Path("sleepingBag", 64), "Words beside the icon" } },
-            addLabel = "Show words", removeLabel = "Hide words",
-            name = function() return "Words" end,
-            object = function() return "words" end,
-            state = function() local on = R.CozyBagButton.Get("label") == "name"; return on, nil, on end,
-            add = function() Set("name") end,
-            remove = function() Set("icon") end,
-        },
         render = function(box)
             local sample
             return {
@@ -728,7 +709,7 @@ function S.CozyButtonCanvas(parent, width, height, owner, include)
                     local w, h, size, words = sample.Update()
                     local parts = { { key = "cozy:icon", title = "Icon", object = "whole", x = 0, y = 0, w = size, h = h } }
                     if words > 0 then
-                        parts[2] = { key = "cozy:words", element = "words", object = "words", title = "Words", x = size + 6, y = 0, w = words, h = h }
+                        parts[2] = { key = "cozy:words", object = "whole", title = "Words", x = size + 6, y = 0, w = words, h = h }
                     end
                     return w, h, parts
                 end,

@@ -252,7 +252,7 @@ function S.SharingReceive(ctx, view, width, api)
     local offerRows = Rows(contents, 14, 60, width - 28, 4)
     local always = C.Check(ctx, contents, "Always download from this person without asking", false, function(v) fixed.always = v == true or nil end, false, { plain = true })
     U.Place(always, contents, 0, 300, 460)
-    Words(contents, "Downloading changes nothing. You choose what to apply afterwards.", "muted", 0, 344, width)
+    local after = Words(contents, "Downloading changes nothing. You choose what to apply afterwards.", "muted", 0, 344, width)
     painters.contents = function()
         local inc = Incoming()
         local o = inc and inc.offer or {}
@@ -268,6 +268,9 @@ function S.SharingReceive(ctx, view, width, api)
             if #items == 0 then items[1] = { Clean(o.label or "TwichUI setup", 60), "Details are shown after the download." } end
         end
         offerRows(items)
+        -- the trust choice follows the list it is about
+        U.Place(always, contents, 0, 60 + math.min(4, #items) * 52 + 16, 460)
+        U.Place(after, contents, 0, 60 + math.min(4, #items) * 52 + 60, width)
         always:SetValue(fixed.always == true)
     end
 
@@ -297,7 +300,7 @@ function S.SharingReceive(ctx, view, width, api)
         local at = stage == "done" and 4 or (stage == "unpacking" or stage == "checking") and 2 or 1
         local items = {}
         for i, label in ipairs({ "Receive", "Check it arrived whole", "Store it, unapplied" }) do
-            items[i] = { label, "", at > i and "SharingVerified-64" or stage == "failed" and i == at and "SharingFailed-64" or i == at and "SharingReceive-64" or "SharingPackage-64" }
+            items[i] = { label, at == i and stage ~= "failed" and "Happening now" or at > i and "Done" or "", at > i and "SharingVerified-64" or stage == "failed" and i == at and "SharingFailed-64" or i == at and "SharingReceive-64" or "SharingPackage-64" }
         end
         checks(items)
     end
@@ -395,6 +398,12 @@ function S.SharingReceive(ctx, view, width, api)
         end
         groupAt = math.min(groupAt, math.max(0, math.ceil((#all - #groupChecks) / 2) * 2))
         detailTitle:SetText(#all > 0 and "Features to take" or "Nothing to choose here")
+        -- the two panels end with what they hold rather than at the foot of the page
+        local tall = math.max(edit and 440 or 330, 90 + math.ceil(math.min(#all, #groupChecks) / 2) * 34)
+        local wantedAddons = p and #ST.SortedRecommended(p.pack) or 0
+        if wantedAddons > 0 then tall = math.max(tall, 480) end
+        tall = math.min(tall, height - 160)
+        parts:SetHeight(tall); detail:SetHeight(tall)
         asNew:SetShown(#all > 0); asNew:SetValue(newProfile)
         for i, check in ipairs(groupChecks) do
             local g = all[groupAt + i]

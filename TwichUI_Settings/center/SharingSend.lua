@@ -222,7 +222,7 @@ function S.SharingSend(ctx, view, width, api)
     for i, def in ipairs({ { "all", "My entire setup", "TwichUI, addon profiles and layout", Art("ShareSetup-1024") },
         { "features", "Selected features", "One or more parts of TwichUI", Art("ShareFeature-1024") },
         { "saved", "A saved setup", "The one you saved earlier", S.CardArt("profiles") } }) do
-        local card = Choice(ctx, what, (i - 1) * (bigW + 16), 58, bigW, 420, function() scope = def[1]; failure = nil; Repaint() end)
+        local card = Choice(ctx, what, (i - 1) * (bigW + 16), 58, bigW, 340, function() scope = def[1]; failure = nil; Repaint() end)
         card:SetArtPath(def[4])
         card.title:SetText(def[2]); card.text:SetText(def[3])
         card.scope = def[1]
@@ -314,7 +314,7 @@ function S.SharingSend(ctx, view, width, api)
         if user then search, listAt = box:GetText():lower(), 0; Repaint() end
     end)
     U.Place(input, list, width - 432 - 244, 10)
-    U.Text(list, "Search", "supporting", width - 432 - 300, 18, 52)
+    local searchLabel = U.Text(list, "Search", "supporting", width - 432 - 300, 18, 52)
     local age = Words(list, "", "muted", 14, 44, width - 660)
     -- one direct click: the label says it reloads, and nothing is sent or changed by scanning
     local scan = U.Button(list, "Scan and reload", width - 432 - 214, 40, 200, function()
@@ -423,6 +423,8 @@ function S.SharingSend(ctx, view, width, api)
         -- the panel ends with its rows, not at the foot of the page
         list:SetHeight(math.max(340, math.min(bodyH - 50, 92 + math.min(ROWS, #shown) * 38)))
         none:SetShown(#shown == 0)
+        -- nothing to search until something has been found
+        input:SetShown(#entries > 0); searchLabel:SetShown(#entries > 0)
         none:SetText(#entries == 0 and (saved and "This saved setup has no other addon settings."
             or "Scan once to find which addons have settings you can share.") or "No addon matches your search.")
         scan:SetShown(whole)
@@ -440,10 +442,10 @@ function S.SharingSend(ctx, view, width, api)
     local audienceRow = C.Segmented(ctx, who, 420, { { value = "player", label = "One player" }, { value = "group", label = "My group" }, { value = "guild", label = "My guild" } }, "player",
         function(value) audience = value; failure = nil; Repaint() end)
     U.Place(audienceRow, who, width - 420, 10)
-    local peopleBox = C.Frame(ctx, "Frame", who); U.Place(peopleBox, who, 0, 58, width - 372, bodyH - 58)
-    local cardW = math.floor((width - 372 - 12) / 2)
+    local peopleBox = C.Frame(ctx, "Frame", who); U.Place(peopleBox, who, 0, 58, width, 4 * 78)
+    local cardW = math.floor((width - 12) / 2)
     local people = {}
-    for i = 1, 16 do
+    for i = 1, 8 do
         local card
         card = S.CardFrame(peopleBox, ((i - 1) % 2) * (cardW + 12), math.floor((i - 1) / 2) * 78, cardW, 68, function()
             recipient, failure = card.name, nil; Repaint()
@@ -454,11 +456,12 @@ function S.SharingSend(ctx, view, width, api)
         card.tick = C.StatusIcon(ctx, card, "success", 18); card.tick:SetPoint("RIGHT", -12, 0)
         people[i] = card
     end
-    local nobody = Words(peopleBox, "No one is targeted, grouped with you or on your friends list and online. Type a name on the right.", "muted", 0, 4, width - 390, 3)
+    local nobody = Words(peopleBox, "No one is targeted, grouped with you or on your friends list and online. Type a name below.", "muted", 0, 4, width, 3)
     peopleBox:EnableMouseWheel(true)
     peopleBox:SetScript("OnMouseWheel", function(_, delta) peopleAt = math.max(0, peopleAt - delta * 2); Repaint() end)
-    local manual = U.Panel(who, width - 360, 58, 360, 170)
+    local manual = U.Panel(who, 0, 58, width, 130)
     Words(manual, "Someone else", "heading", 14, 12, 332)
+    -- the name field follows the people, so the two ways of choosing sit together
     local nameInput = C.Input(ctx, manual, 332, "", function(box, _, user)
         if user then recipient, failure = box:GetText(), nil; Repaint() end
     end)
@@ -483,6 +486,8 @@ function S.SharingSend(ctx, view, width, api)
             end
         end
         nobody:SetShown(#found == 0)
+        local shownRows = #found == 0 and 1 or math.min(4, math.ceil(#found / 2))
+        U.Place(manual, who, 0, 58 + shownRows * 78 + 8, width, 130)
         if nameInput:GetText() ~= recipient then nameInput:SetText(recipient) end
         hint:SetText(Clean(SH.NameHint()) .. ". It is sent directly to them.")
     end

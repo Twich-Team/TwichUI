@@ -164,6 +164,9 @@ S.Register("sharing", function(w)
         heroes[#heroes + 1] = card
         card:SetArtPath(Art(art))
         local tx = math.floor(cardW * .54)
+        -- a plain ground under the words, so the card keeps its edge where the art fades into the page
+        local ground = C.Fill(ctx, card, "panelBackground", .55, "BORDER")
+        ground:ClearAllPoints(); ground:SetPoint("TOPLEFT", tx - 14, -2); ground:SetPoint("BOTTOMRIGHT", -2, 2)
         Line(card, title, "heading", tx, 34, cardW - tx - 12)
         local body = U.Text(card, text, "note", tx, 62, cardW - tx - 14)
         body:SetMaxLines(3)
@@ -325,7 +328,8 @@ S.Register("sharing", function(w)
     end
     local function PaintHome()
         tabs:SetValue(tab)
-        local offers = S.reviewPrivacy and 1 or #Offers()
+        -- every row of the inbox is counted: waiting invitations and downloads not yet reviewed
+        local offers = S.reviewPrivacy and #(SAMPLES.inbox or {}) or #Offers() + #ST.Sources()
         tabs.buttons[1].label:SetText(offers > 0 and ("Inbox (%d)"):format(offers) or "Inbox")
         shareSetup:SetEnabled(On())
         PaintBar()
