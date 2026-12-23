@@ -86,6 +86,8 @@ local SAMPLES = {
     activity = {
         { who = "Sample friend", what = "Sample setup", status = "Receipt confirmed", time = "Today", icon = "SharingVerified-64", action = "View" },
         { who = "Sample sender", what = "Bar layout (sample)", status = "Failed", time = "Yesterday", icon = "SharingFailed-64", action = "View" },
+        { who = "Sample friend", what = "Alert settings (sample)", status = "Sent, not confirmed", time = "Yesterday", icon = "SharingWarning-64", action = "View" },
+        { who = "Sample sender", what = "Camping bar (sample)", status = "Cancelled", time = "Yesterday", icon = "SharingPackage-64", action = "View" },
     },
     saved = {
         { who = "Yours", what = "Saved addon settings · version 3 (sample)", status = "Saved on this account", time = "Today", action = "Send" },
@@ -114,7 +116,11 @@ local STAGE = {
     declined = { out = "Declined", ["in"] = "You declined" },
     failed = { out = "Did not finish", ["in"] = "Did not finish" },
     cancelled = { out = "Cancelled", ["in"] = "Cancelled" },
+    unconfirmed = { out = "Sent, not confirmed", ["in"] = "Not confirmed" },
 }
+-- completed, failed, unconfirmed and stopped each carry their own mark
+local OUTCOME = { done = "SharingVerified-64", failed = "SharingFailed-64", unconfirmed = "SharingWarning-64",
+    declined = "SharingPackage-64", cancelled = "SharingPackage-64" }
 STAGE.done.out = "Received by them"
 
 S.Register("sharing", function(w)
@@ -253,7 +259,7 @@ S.Register("sharing", function(w)
             local function Add(s)
                 local stage = STAGE[s.stage] and STAGE[s.stage][s.role] or s.stage
                 out[#out + 1] = { who = Short(s.who), what = Clean(s.label, 60), status = stage, time = When(s.time),
-                    icon = s.stage == "failed" and "SharingFailed-64" or s.stage == "done" and "SharingVerified-64" or "SharingSend-64",
+                    icon = OUTCOME[s.stage] or (s.role == "in" and "SharingReceive-64" or "SharingSend-64"),
                     action = "View", run = function() focusSession = s; Show("transfer") end }
             end
             for _, s in ipairs(R.Sharing.Active()) do Add(s) end
@@ -395,7 +401,7 @@ S.Register("sharing", function(w)
     U.Place(stepBar, transfer, 0, 0, width - 130, 50)
     local paintSteps = S.StepIndicator(ctx, stepBar, 0, width - 130, S.SharingSteps)
     Back(transfer)
-    local board = U.Panel(transfer, 0, 66, width, 420)
+    local board = U.Panel(transfer, 0, 66, width, 460)
     local half = math.floor(width / 2)
     local meFace = Image(board, "", half - 230, 24, 64, 64)
     local meName = Line(board, "", "heading", half - 340, 96, 280, "CENTER")
@@ -411,15 +417,30 @@ S.Register("sharing", function(w)
         steps[i] = { icon = Image(board, "", half - 140, 238 + (i - 1) * 30, 22, 22), text = Line(board, "", "body", half - 108, 241 + (i - 1) * 30, 300) }
     end
     local why = U.Text(board, "", "note", 40, 336, width - 80)
-    why:SetJustifyH("CENTER"); why:SetMaxLines(2)
-    local current
-    local background = U.Button(board, "Run in background", half - 200, 374, 190, function() S.Close() end, "primary", 34)
-    local cancel = U.Button(board, "Cancel transfer", half + 10, 374, 190, function()
+    why:SetJustifyH("CENTER"); why:SetMaxLines(4)
+    local current, reviewKey
+    local background = U.Button(board, "Run in background", half - 200, 410, 190, function() S.Close() end, "primary", 34)
+    local cancel = U.Button(board, "Cancel transfer", half + 10, 410, 190, function()
         if not S.reviewPrivacy and current then R.Sharing.Cancel(current); Refresh() end
     end, "secondary", 34)
-    local again = U.Button(board, "Try again…", half - 95, 374, 190, function()
+    -- what can be done once a transfer has ended
+    local again = U.Button(board, "Send again…", half - 200, 410, 190, function()
         sending.Again(); Show("send")
     end, "primary", 34)
+    local options = U.Button(board, "Sending options", half + 10, 410, 190, function()
+        tab, scroll = "preferences", 0; Show("home")
+    end, "secondary", 34)
+    local review = U.Button(board, "Review what arrived", half - 110, 410, 220, function()
+        if reviewKey and not S.reviewPrivacy then Received(reviewKey) end
+    end, "primary", 34)
+    -- the stored copy of a finished download, if there is still one
+    local function StoredKey(s)
+        if s.role ~= "in" or s.stage ~= "done" or s.kind ~= "setup" or not s.sender then return end
+        local scope = s.source.offer and type(s.source.offer.scope) == "string" and s.source.offer.scope
+        local key = "recv:" .. s.sender .. (scope and ("#" .. scope) or "")
+        if not ST.SourcePack(key) then key = "recv:" .. s.sender end
+        return ST.SourcePack(key) and key or nil
+    end
 
     local function PickSession()
         if S.reviewPrivacy then return SAMPLE_SESSION end
@@ -445,31 +466,41 @@ S.Register("sharing", function(w)
         arrow:SetTexture(Art(out and "SharingSend-64" or "SharingReceive-64"))
         local stage = STAGE[s.stage] and STAGE[s.stage][s.role] or s.stage
         headline:SetText(s.stage == "done" and (out and ("Received by " .. them) or "Transfer complete")
+            or s.stage == "unconfirmed" and ("Sent, but " .. them .. " hasn't confirmed it")
             or s.stage == "transferring" and (out and "Sending to " or "Receiving from ") .. them or stage)
         local fraction = s.fraction
         bar:SetShown(s.stage == "transferring" or s.stage == "delivered")
         if fraction then fill:SetValue(fraction * 100) end
         percent:SetText(s.stage == "transferring" and (fraction and ("%d%% %s"):format(fraction * 100, out and "handed to the game" or "received") or "Working…")
             or Clean(s.label, 60))
-        local order = { offered = 1, accepted = 2, transferring = 2, delivered = 3, done = 4 }
+        local order = { offered = 1, accepted = 2, transferring = 2, delivered = 3, unconfirmed = 3, done = 4 }
         local at = order[s.stage]
         local waiting = s.stage == "offered"
         local labels = out and { waiting and "Invitation sent" or "Invitation accepted", "Sending", "Confirmed received" }
             or { waiting and "Invitation received" or "You accepted", "Receiving", "Checked and stored" }
+        if s.stage == "unconfirmed" then labels[2], labels[3] = "Handed to the game", "Not confirmed" end
         for i, step in ipairs(steps) do
             step.icon:SetShown(at ~= nil); step.text:SetShown(at ~= nil)
             if at then
                 local passed = at > i
-                step.icon:SetTexture(Art(passed and "SharingVerified-64" or s.stage == "failed" and at == i and "SharingFailed-64" or at == i and "SharingRetry-64" or "SharingPackage-64"))
+                step.icon:SetTexture(Art(passed and "SharingVerified-64" or s.stage == "unconfirmed" and at == i and "SharingWarning-64"
+                    or at == i and "SharingRetry-64" or "SharingPackage-64"))
                 step.icon:SetAlpha((passed or at == i) and 1 or .3)
                 step.text:SetText(labels[i]); step.text:SetAlpha((passed or at == i) and 1 or .5)
             end
         end
-        why:SetText(Clean(s.reason or s.stage == "done" and (out and "They choose what to apply, if anything." or "Nothing is applied yet. Review it from your inbox.") or "", 300))
+        why:SetText(Clean(s.reason or s.stage == "done" and (out and "They choose what to apply, if anything." or "Nothing is applied yet. Review it from your inbox.")
+            or out and (s.stage == "transferring" or s.stage == "delivered") and "Cancelling stops the rest from being sent. What has already gone can't be called back." or "", 600))
         local live = not R.Sharing.FINAL[s.stage]
         background:SetShown(live)
         cancel:SetShown(live and out); cancel:SetEnabled(not s.sample)
-        again:SetShown(not live and out and s.kind == "setup" and (s.stage == "failed" or s.stage == "cancelled" or s.stage == "declined"))
+        local retry = not live and out and s.kind == "setup" and s.stage ~= "done"
+        local routed = not live and out and (s.stage == "failed" or s.stage == "unconfirmed")
+        again:SetShown(retry); options:SetShown(routed); again:SetEnabled(not s.sample); options:SetEnabled(not s.sample)
+        U.Place(again, board, retry and routed and half - 200 or half - 95, 410, 190, 34)
+        U.Place(options, board, retry and routed and half + 10 or half - 95, 410, 190, 34)
+        reviewKey = not s.sample and StoredKey(s) or nil
+        review:SetShown(reviewKey ~= nil)
     end
 
     local paint = {

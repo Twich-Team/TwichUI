@@ -167,7 +167,9 @@ function S.SharingSend(ctx, view, width, api)
         end
         if key == "who" then
             if scope == "reminder" and audience ~= "player" then return nil end
-            return recipient == "" and "Choose who receives it."
+            if recipient == "" then return "Choose who receives it." end
+            if SH.SameName(SH.FullName(recipient), SH.SelfName()) then return "That's you. Choose someone else." end
+            return nil
         end
         if key == "review" then
             if SH.Blocked() then return "Sharing is blocked here (instance restrictions)." end
@@ -244,8 +246,8 @@ function S.SharingSend(ctx, view, width, api)
 
     -- features: the feature art itself, chosen or not
     local pick = C.Frame(ctx, "Frame", contents); U.Place(pick, contents, 0, 50, width, bodyH - 50)
-    local featureInput = C.Input(ctx, contents, 260, "", function(box, _, user)
-        if user then featureSearch = box:GetText():lower(); Repaint() end
+    local featureInput = C.Input(ctx, contents, 260, "", function(text, _, user)
+        if user then featureSearch = text:lower(); Repaint() end
     end)
     U.Place(featureInput, contents, width - 260, 10)
     -- features in rows under their workspace, so sixty of them can be scanned and none repeats a picture
@@ -310,8 +312,8 @@ function S.SharingSend(ctx, view, width, api)
     -- and which addons, on the right
     local list = U.Panel(contents, 432, 50, width - 432, bodyH - 50)
     local listTitle = Words(list, "Addon settings", "heading", 14, 12, width - 720)
-    local input = C.Input(ctx, list, 230, "", function(box, _, user)
-        if user then search, listAt = box:GetText():lower(), 0; Repaint() end
+    local input = C.Input(ctx, list, 230, "", function(text, _, user)
+        if user then search, listAt = text:lower(), 0; Repaint() end
     end)
     U.Place(input, list, width - 432 - 244, 10)
     local searchLabel = U.Text(list, "Search", "supporting", width - 432 - 300, 18, 52)
@@ -426,10 +428,14 @@ function S.SharingSend(ctx, view, width, api)
         -- nothing to search until something has been found
         input:SetShown(#entries > 0); searchLabel:SetShown(#entries > 0)
         none:SetText(#entries == 0 and (saved and "This saved setup has no other addon settings."
+            or ST.capture and "The scan found no other addon with settings to share."
             or "Scan once to find which addons have settings you can share.") or "No addon matches your search.")
+        local fighting = InCombatLockdown()
+        scan:SetEnabled(not fighting and not S.reviewPrivacy)
         scan:SetShown(whole)
         scan:SetLabel(ST.capture and "Scan again and reload" or "Scan and reload")
-        age:SetText(saved and "" or ST.capture and "Current: read this session"
+        age:SetText(saved and "" or fighting and "Scanning reloads, so it waits until you're out of combat."
+            or ST.capture and ("Current: read this session · " .. Plural(#entries, "addon") .. " found")
             or mine and next(mine.tables or {}) and ("From your save of " .. When(mine.created) .. " · scan for current settings")
             or "Not scanned yet. Scanning reloads once and brings you back.")
     end
@@ -459,14 +465,15 @@ function S.SharingSend(ctx, view, width, api)
     local nobody = Words(peopleBox, "No one is targeted, grouped with you or on your friends list and online. Type a name below.", "muted", 0, 4, width, 3)
     peopleBox:EnableMouseWheel(true)
     peopleBox:SetScript("OnMouseWheel", function(_, delta) peopleAt = math.max(0, peopleAt - delta * 2); Repaint() end)
-    local manual = U.Panel(who, 0, 58, width, 130)
+    local manual = U.Panel(who, 0, 58, width, 116)
     Words(manual, "Someone else", "heading", 14, 12, 332)
     -- the name field follows the people, so the two ways of choosing sit together
-    local nameInput = C.Input(ctx, manual, 332, "", function(box, _, user)
-        if user then recipient, failure = box:GetText(), nil; Repaint() end
+    local nameInput = C.Input(ctx, manual, 332, "", function(text, _, user)
+        if user then recipient, failure = text, nil; Repaint() end
     end)
     U.Place(nameInput, manual, 14, 48)
-    local hint = Words(manual, "", "muted", 14, 92, 332, 3)
+    local hint = Words(manual, "", "muted", 362, 46, width - 378, 2)
+    local chosenLine = Words(manual, "", "body", 14, 90, width - 28)
 
     painters.who = function()
         local single = scope ~= "reminder" or audience == "player"
@@ -487,9 +494,10 @@ function S.SharingSend(ctx, view, width, api)
         end
         nobody:SetShown(#found == 0)
         local shownRows = #found == 0 and 1 or math.min(4, math.ceil(#found / 2))
-        U.Place(manual, who, 0, 58 + shownRows * 78 + 8, width, 130)
+        U.Place(manual, who, 0, 58 + shownRows * 78 + 8, width, 116)
         if nameInput:GetText() ~= recipient then nameInput:SetText(recipient) end
         hint:SetText(Clean(SH.NameHint()) .. ". It is sent directly to them.")
+        chosenLine:SetText(recipient ~= "" and ("Sending to " .. Clean(recipient, 60)) or "")
     end
 
     -----------------------------------------------------------------------
@@ -502,9 +510,9 @@ function S.SharingSend(ctx, view, width, api)
     local face = to:CreateTexture(nil, "ARTWORK"); face:SetSize(72, 72); face:SetPoint("TOPLEFT", 18, -52)
     local toName = Words(to, "", "title", 104, 60, 222)
     local toNote = Words(to, "", "muted", 104, 96, 222, 2)
-    local size = Words(to, "", "muted", 18, 150, 308, 4)
+    local size = Words(to, "", "muted", 18, 150, 308, 6)
     local included = U.Panel(review, 352, 58, width - 352, bodyH - 58)
-    U.Section(included, "Included", 14, 12, width - 380)
+    local includedHead = U.Section(included, "Included", 14, 12, width - 380)
     local lines = {}
     for i = 1, 7 do
         local y = 46 + (i - 1) * 52
@@ -528,12 +536,22 @@ function S.SharingSend(ctx, view, width, api)
             line.icon:SetShown(item ~= nil); line.title:SetText(item and item[1] or ""); line.detail:SetText(item and item[2] or "")
         end
         rest:SetText(#items > #lines and ("and " .. (#items - #lines) .. " more") or "")
-        local tall = math.max(240, math.min(bodyH - 58, 86 + math.min(#items, #lines) * 52))
+        includedHead:SetText("Included · " .. Plural(#items, "part"))
+        local tall = math.max(300, math.min(bodyH - 58, 86 + math.min(#items, #lines) * 52))
         to:SetHeight(tall); included:SetHeight(tall)
         local pack = not S.reviewPrivacy and scope ~= "reminder" and Pack()
         local bytes = pack and next(pack.tables) and ST.PackBytes(pack)
         local route = not S.reviewPrivacy and audience == "player" and recipient ~= "" and select(2, SH.Route(SH.FullName(recipient)))
-        size:SetText(route and Clean(route, 200) or bytes and ("Addon settings: about " .. ST.FormatSize(bytes) .. " before compression.") or "Small transfer.")
+        local amount = bytes and ("Addon settings: about " .. ST.FormatSize(bytes) .. " before compression.")
+            or "No addon settings, so it is a small transfer."
+        local out = {}
+        if pack and scope ~= "features" then
+            if not pack.twichui then out[#out + 1] = "TwichUI settings" end
+            if not pack.eui then out[#out + 1] = "EllesmereUI profile" end
+            if not pack.editMode then out[#out + 1] = "Edit Mode layout" end
+        end
+        local left = #out > 0 and ("\nNot included: " .. table.concat(out, ", ") .. ".") or ""
+        size:SetText(S.reviewPrivacy and "Sample data" or (route and Clean(route, 200) or amount) .. left)
     end
 
     local send = {}

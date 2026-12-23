@@ -16,16 +16,21 @@ function Hub:OnChange(fn) listeners[#listeners + 1] = fn end
 
 local function Plain(s, max) return (tostring(s or ""):gsub("[%c|]", " "):sub(1, max or 60)) end
 
--- queued -> offered -> accepted -> transferring -> delivered -> done, or declined / failed / cancelled
+-- queued -> offered -> accepted -> transferring -> delivered -> done, or declined / failed / cancelled / unconfirmed
+-- (unconfirmed: everything was handed to the game and no "done" came back, so it may or may not have arrived)
 local OUT = { offered = "offered", packing = "accepted", sending = "transferring", delivered = "delivered", done = "done", declined = "declined", failed = "failed" }
 local IN = { asking = "offered", waiting = "accepted", receiving = "transferring", unpacking = "transferring", checking = "transferring", done = "done", declined = "declined", failed = "failed" }
-local FINAL = { done = true, declined = true, failed = true, cancelled = true }
+local FINAL = { done = true, declined = true, failed = true, cancelled = true, unconfirmed = true }
 Hub.FINAL = FINAL
 
 local function Out(o, label, kind)
     local stage = OUT[o.stage] or "failed"
-    if o.code == "cancelled" then stage = "cancelled"
-    elseif o.code and o.code:find("^declined") then stage = "declined" end
+    -- a late "done" wins over whatever was decided while waiting for it
+    if stage ~= "done" then
+        if o.code == "cancelled" then stage = "cancelled"
+        elseif o.code == "no-confirmation" then stage = "unconfirmed"
+        elseif o.code and o.code:find("^declined") then stage = "declined" end
+    end
     local fraction
     if stage == "transferring" and (o.total or 0) > 0 then fraction = math.min(1, (o.sent or 0) / o.total)
     elseif stage == "delivered" or stage == "done" then fraction = 1 end
@@ -63,10 +68,14 @@ end
 local function Record()
     for _, s in ipairs(Live()) do
         if FINAL[s.stage] and not seen[s.source] then
-            seen[s.source] = true
+            seen[s.source] = s
             s.time = time()
             table.insert(history, 1, s)
             history[HISTORY + 1] = nil
+        elseif FINAL[s.stage] and seen[s.source].stage ~= s.stage then
+            -- the same transfer, settled differently later: correct its one entry
+            local entry = seen[s.source]
+            entry.stage, entry.fraction, entry.reason = s.stage, s.fraction, s.reason
         end
     end
 end

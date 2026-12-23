@@ -187,6 +187,15 @@ function S.SharingReceive(ctx, view, width, api)
         end,
         finish = function() Apply() end,
         complete = "done",
+        note = function(step)
+            if step == "invite" or step == "contents" then return "Left unanswered, it waits in your inbox until it expires." end
+        end,
+        -- leaving a receiving step never refuses or undoes anything, and the button says so
+        cancelLabel = function(step)
+            if step == "invite" or step == "contents" then return "Answer later" end
+            if step == "download" then return "Close" end
+            return "Not now"
+        end,
         cancel = function() api.leave() end,
         entered = function(step) if painters[step] then painters[step]() end end,
     })
@@ -230,11 +239,12 @@ function S.SharingReceive(ctx, view, width, api)
     local inviteTitle = Words(card, "", "title", 148, 46, width - 176)
     local inviteWhat = Words(card, "", "heading", 148, 86, width - 176)
     local inviteNote = Words(card, "Nothing has been downloaded or changed. Review what it holds first: you accept the download on the next step.", "muted", 148, 118, width - 176, 2)
-    U.Button(invite, "Decline", width - 388, height - 96, 120, function()
+    local function Decline()
         if S.reviewPrivacy then return end
         if Incoming() then SH:Respond(sender, false) end
         api.leave()
-    end, "secondary", 34)
+    end
+    U.Button(invite, "Decline", width - 388, height - 96, 120, Decline, "secondary", 34)
     painters.invite = function()
         local inc = Incoming()
         local o = inc and inc.offer or {}
@@ -248,7 +258,8 @@ function S.SharingReceive(ctx, view, width, api)
     -- 2 · Contents
     -----------------------------------------------------------------------
     local contents = flow:Body("contents")
-    Words(contents, "What it holds", "title", 0, 8, width)
+    Words(contents, "What it holds", "title", 0, 8, width - 140)
+    U.Button(contents, "Decline", width - 120, 6, 120, Decline, "secondary", 30)
     local offerRows = Rows(contents, 14, 60, width - 28, 4)
     local always = C.Check(ctx, contents, "Always download from this person without asking", false, function(v) fixed.always = v == true or nil end, false, { plain = true })
     U.Place(always, contents, 0, 300, 460)
@@ -285,7 +296,6 @@ function S.SharingReceive(ctx, view, width, api)
     local amount = Words(download, "", "muted", 0, 152, width)
     amount:SetJustifyH("CENTER")
     local checks = Rows(download, math.floor(width / 2) - 150, 200, 320, 3)
-    U.Button(download, "Stop waiting", math.floor(width / 2) - 90, 380, 180, function() api.leave() end, "secondary", 32)
     painters.download = function()
         local inc = Incoming()
         local stage = S.reviewPrivacy and "receiving" or inc and inc.stage or "failed"
@@ -296,7 +306,9 @@ function S.SharingReceive(ctx, view, width, api)
         local fraction = stage == "done" and 1 or S.reviewPrivacy and .6 or expected > 0 and math.min(1, (inc.got or 0) / expected)
         bar:SetShown(fraction and true or false)
         if fraction then fill:SetValue(fraction * 100) end
-        amount:SetText(fraction and stage == "receiving" and ("%d%%"):format(fraction * 100) or "You can close this window; the download carries on.")
+        amount:SetText(fraction and stage == "receiving" and ("%d%%"):format(fraction * 100)
+            or stage == "failed" and "Nothing was changed. Ask them to send it again; you will be asked first."
+            or stage == "done" and "Nothing is applied yet." or "You can close this window; the download carries on.")
         local at = stage == "done" and 4 or (stage == "unpacking" or stage == "checking") and 2 or 1
         local items = {}
         for i, label in ipairs({ "Receive", "Check it arrived whole", "Store it, unapplied" }) do
@@ -359,7 +371,9 @@ function S.SharingReceive(ctx, view, width, api)
     painters.choose = function()
         local inc = Incoming()
         local p = not S.reviewPrivacy and Parts()
-        chooseTitle:SetText(inc and inc.kind == "layout" and "Layout package stored" or ("Choose what to apply from " .. Clean(From(), 30)))
+        chooseTitle:SetText(inc and inc.kind == "layout" and "Layout package stored"
+            or p and not Applicable(p) and ("Nothing from " .. Clean(From(), 30) .. " can be applied here")
+            or ("Choose what to apply from " .. Clean(From(), 30)))
         parts:SetShown(not (inc and inc.kind == "layout")); detail:SetShown(parts:IsShown())
         link:Hide()
         local has = p and { twichui = p.plan ~= nil, addons = #p.titles + #p.missing > 0, eui = p.eui ~= nil }

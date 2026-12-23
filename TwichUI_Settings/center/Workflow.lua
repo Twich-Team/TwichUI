@@ -59,6 +59,7 @@ end
 --   complete = key -> the step after the work is done: only the primary action is offered
 --   finish()      -> that action
 --   cancel()      -> leaving from any step
+--   cancelLabel(key) -> the words on that button, when leaving a step does not cancel anything
 --   entered(key)  -> a step became current (paint it)
 -- }
 function S.Workflow(ctx, parent, spec)
@@ -105,6 +106,7 @@ function S.Workflow(ctx, parent, spec)
         local over = spec.complete == key
         back:SetShown(first >= 1 and not over)
         cancel:SetShown(not over)
+        cancel:SetLabel(spec.cancelLabel and spec.cancelLabel(key) or "Cancel sharing")
     end
     function flow:Go(i, instant)
         i = math.max(1, math.min(#spec.steps, i))

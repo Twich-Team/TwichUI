@@ -124,8 +124,8 @@ function S.BackupsView(ctx, parent, width, leave)
     U.Place(choose, view, 0, 70, width, 590)
     Line(choose, "What goes in this backup", "heading", 0, 0, width)
     Line(choose, "TwichUI's own settings are always included. Tick the other addons to keep with them (sharing uses the same choice).", "muted", 0, 28, width, 2)
-    local finder = C.Input(ctx, choose, 260, "", function(box, _, user)
-        if user then search, pickAt = box:GetText():lower(), 0; Paint() end
+    local finder = C.Input(ctx, choose, 260, "", function(text, _, user)
+        if user then search, pickAt = text:lower(), 0; Paint() end
     end)
     U.Place(finder, choose, 0, 62)
     local function Tick(on)
