@@ -509,6 +509,8 @@ S.Register("navigationLook", function(w)
             local frame = NF.New(true, "TwichUINavigationCanvas")
             local f = frame.f
             f:SetParent(box); f:SetClampedToScreen(false)
+            -- the live frame sits at its own strata; the sample has to draw on the canvas, above the window behind it
+            f:SetFrameStrata(box:GetFrameStrata()); f:SetFrameLevel(box:GetFrameLevel() + 5)
             local arrow, drawArrow
             if R.NavArrow then arrow, drawArrow = R.NavArrow.Sample(box) end
             local map = CreateFrame("Frame", nil, box)

@@ -13,7 +13,7 @@ local settingQuery=false
 local refreshTimer,textReflowTimer,lastTextReflow
 local backButton, contextText, fallbackButton, fallbackRow, focusedRow, focusedFrame, clearFocus, backDestination
 local WIDTH, HEIGHT, SIDEBAR = 1502, 940, 282   -- the workspace keeps WIDTH - SIDEBAR - 57
-local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 214, 1220, 814
+local FORESIGHT_SIDE, FORESIGHT_WIDTH, FORESIGHT_HEIGHT = 262, 1208, 814
 local navScroll,navBody,navGroup
 local navGuides,childTop={},{}
 local navOpen={}   -- categories the player opened or closed since moving to the current one
@@ -116,7 +116,7 @@ local function NavPaint()
         local button=nav[category.key]
         if button then
             U.Place(button,navBody,0,y,inner)
-            button:SetLabel(category.key=="alerts" and "Alerts" or compact and category.key=="economy" and "Inventory" or category.label)
+            button:SetLabel(category.key=="alerts" and "Alerts" or category.label)
             local list=childLists[category.key] or {}
             local guide=navGuides[category.key]
             if guide then guide:Hide() end

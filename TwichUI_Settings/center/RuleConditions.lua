@@ -48,6 +48,7 @@ function E.Conditions(parent, width, height, a)
     local scope, drag
     local cursor = 0
     local function Begin()
+        U.Place(scroll, frame, 0, 0, width-14, height-41) -- the whole area again; a long summary takes its share below
         cursor = 0
         targets = {}
     end
@@ -393,6 +394,15 @@ function E.Conditions(parent, width, height, a)
         end)
         panel.words:SetText(a.summary(activeView))
         local ph=math.max(64,37+(panel.words:GetStringHeight() or 20))
+        -- A summary that would fall below the fold is held under the list instead, so it is never cut off.
+        local pinned = y+ph > height-41 and ph < height/2
+        panel:SetParent(pinned and frame or content)
+        panel:SetFrameLevel((pinned and frame or content):GetFrameLevel()+2)
+        if pinned then
+            U.Place(panel,frame,0,height-41-ph,w,ph)
+            U.Place(scroll,frame,0,0,width-14,height-41-ph-6)
+            return y
+        end
         U.Place(panel,content,0,y,w,ph)
         return y+ph+6
     end

@@ -523,5 +523,10 @@ function U.Field(parent, rowId, x, y, width, options)
         end})
     end
     U.OnRefresh(parent, Paint); Paint()
+    -- a label that runs to two lines gets the room for both, so the next control isn't under it
+    if not options.stacked and not options.height then
+        local text = label:GetStringHeight() or 0
+        if text + 12 > height then height = math.ceil(text) + 12; f:SetHeight(height) end
+    end
     return f,height
 end

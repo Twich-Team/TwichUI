@@ -253,6 +253,8 @@ function S.WorkspaceBar(ctx, parent, width, click)
                 b:Paint(chosen ~= nil and chosen(b.item))
                 local text = b.item.count and not S.reviewPrivacy and b.item.count()
                 b.count:SetText(text or "")
+                -- the label keeps the count's room only while there is a count
+                b.text:SetPoint("RIGHT", (text and text ~= "") and -84 or -12, 0)
                 local D = R.SettingsDiscovery
                 local badge = D and D.PageBadge(b.item.route)
                 b.mark:Set(badge, badge and D.Summary(b.item.route))

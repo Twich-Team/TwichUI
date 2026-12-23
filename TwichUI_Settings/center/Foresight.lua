@@ -81,8 +81,8 @@ S.Register("reminders",function(w)
     local tabs={}
     local pageBody=U.Place(C.Frame(w.ctx,"Frame",editor),editor,0,103,edW,bodyH-103)
     local function Tab(name) mode=name;pending=nil;w:Refresh() end
-    tabs.conditions=U.Button(editor,"Conditions",0,E.HEADER_HEIGHT,116,function() Tab("conditions") end,"nav",35)
-    tabs.appearance=U.Button(editor,"Appearance",122,E.HEADER_HEIGHT,118,function() Tab("appearance") end,"nav",35)
+    tabs.conditions=U.Button(editor,"Conditions",0,E.HEADER_HEIGHT,132,function() Tab("conditions") end,"nav",35)
+    tabs.appearance=U.Button(editor,"Appearance",138,E.HEADER_HEIGHT,136,function() Tab("appearance") end,"nav",35)
     Line(editor,0,98,edW,1)
     local conditions=U.ForesightConditions.Build(pageBody,edW,bodyH-103,env)
     env.paintVerdicts=function() conditions:PaintVerdicts() end

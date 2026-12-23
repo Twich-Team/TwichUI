@@ -60,7 +60,7 @@ function S.SharingReceive(ctx, view, width, api)
     local function Pack() return not S.reviewPrivacy and key and ST.SourcePack(key) or nil end
     local function From()
         for _, src in ipairs(ST.Sources()) do if src.key == key then return src.from end end
-        return sender and SH.Short(sender) or "Sample sender"
+        return sender and SH.Short(sender) or "Sample friend"
     end
 
     -- what each part would do here, worked out again every time it is shown
@@ -360,7 +360,7 @@ function S.SharingReceive(ctx, view, width, api)
         local has = p and { twichui = p.plan ~= nil, addons = #p.titles + #p.missing > 0, eui = p.eui ~= nil }
             or S.reviewPrivacy and { twichui = true, addons = true, eui = true } or {}
         for k, check in pairs(kinds) do
-            check:SetValue(has[k] and take[k] == true or false)
+            check:SetValue(has[k] and (S.reviewPrivacy or take[k] == true) or false)
             check:SetEnabled(has[k] == true and not S.reviewPrivacy)
         end
         if p then
@@ -386,6 +386,11 @@ function S.SharingReceive(ctx, view, width, api)
         for _, g in ipairs(p and p.plan and p.plan.ok and p.plan.groups or {}) do
             if g.state == "changed" or selection[g.id] == false then all[#all + 1] = g end
         end
+        if S.reviewPrivacy then
+            for i, label in ipairs({ "Chat cleaning", "Class resource bars", "Notifications", "Camping bar" }) do
+                all[i] = { id = "sample" .. i, label = label }
+            end
+        end
         groupAt = math.min(groupAt, math.max(0, math.ceil((#all - #groupChecks) / 2) * 2))
         detailTitle:SetText(#all > 0 and "Features to take" or "Nothing to choose here")
         asNew:SetShown(#all > 0); asNew:SetValue(newProfile)
@@ -396,7 +401,7 @@ function S.SharingReceive(ctx, view, width, api)
                 check.id = g.id
                 check:SetLabel(Clean(g.label, 26) .. (g.changes and #g.changes > 0 and ("  (" .. #g.changes .. ")") or ""))
                 check:SetValue(selection[g.id] ~= false)
-                check:SetEnabled(take.twichui == true)
+                check:SetEnabled(take.twichui == true or S.reviewPrivacy == true)
             end
         end
         -- addons they use that you do not have
@@ -481,7 +486,13 @@ function S.SharingReceive(ctx, view, width, api)
         end, { title = "Remove", accept = "Remove" })
     end, "secondary", 32)
     painters.done = function()
-        local items = outcome or { { "Sample", "Sample data" } }
+        -- the sample shows each kind of result: applied, not applied, skipped and left for the player
+        local items = outcome or {
+            { "TwichUI settings applied", "12 settings · Sample data", "SharingVerified-64" },
+            { "EllesmereUI profile not imported", "Sample reason", "SharingFailed-64" },
+            { "Skipped 1 addon setting", "Sample addon is not installed", "SharingWarning-64" },
+            { "Edit Mode layout: yours to import", "Paste it into the game's Edit Mode", "SharingWarning-64" },
+        }
         results(items)
         undo:SetShown(not S.reviewPrivacy and TC.UndoInfo() ~= nil)
         restore:SetShown(not S.reviewPrivacy and ST:HasBackup() and true or false)

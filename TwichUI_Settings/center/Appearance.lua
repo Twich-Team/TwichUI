@@ -278,6 +278,31 @@ S.Register(PAGE, function(w)
     local stepTitle = U.Text(side, "", "sectionTitle", 14, 12, sideW - 28)
     local stepNote = U.Text(side, "", "body", 14, 44, sideW - 28)
     stepNote:SetMaxLines(4)
+    -- with nothing being previewed, the card says what is in use: the four main colors and the two fonts
+    local inUse = CreateFrame("Frame", nil, side)
+    U.Place(inUse, side, 14, 90, sideW - 28, 104)
+    local swatches, each = {}, math.floor((sideW - 28) / 4)
+    for i, path in ipairs({ "palette.surface", "palette.antiqueGold", "palette.moonlitSlate", "palette.warmIvory" }) do
+        local field = A.Fields[i]
+        local edge = inUse:CreateTexture(nil, "BACKGROUND"); edge:SetColorTexture(.82, .68, .38, .6)
+        U.Place(edge, inUse, (i - 1) * each, 0, 28, 22)
+        local fill = inUse:CreateTexture(nil, "ARTWORK")
+        U.Place(fill, inUse, (i - 1) * each + 1, 1, 26, 20)
+        U.Text(inUse, field.label, "caption", (i - 1) * each, 26, each - 4)
+        swatches[i] = { fill = fill, path = path }
+    end
+    local fontNote = U.Text(inUse, "", "caption", 0, 52, sideW - 28)
+    local function PaintCurrent()
+        for _, swatch in ipairs(swatches) do
+            local hex = tostring(A.Get(swatch.path) or ""):match("#?(%x%x%x%x%x%x)")
+            if hex then
+                swatch.fill:SetColorTexture(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255,
+                    tonumber(hex:sub(5, 6), 16) / 255, 1)
+            end
+        end
+        local own = (A.Override("font.heading") or A.Override("font.body")) and "your own choice" or "the theme's own"
+        fontNote:SetText("Fonts: " .. own .. ".")
+    end
     local originalsCheck = C.Check(w.ctx, side, "Original colors and fonts", false, function(value)
         originals = value == true
         Paint()
@@ -496,6 +521,8 @@ S.Register(PAGE, function(w)
                 and "Applying changes the finish and returns your colors and fonts to the original."
                 or "Applying changes the window finish. Your colors and fonts stay as they are.")
             or "Pick a finish above to preview it here. Nothing changes until you apply it.")
+        inUse:SetShown(pending == nil)
+        if pending == nil then PaintCurrent() end
         originalsCheck:SetShown(pending ~= nil and custom > 0)
         originalsCheck:SetValue(originals)
         originalsCheck:SetEnabled(editable)

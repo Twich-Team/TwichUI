@@ -287,13 +287,18 @@ K.Page({
                 },
             })
         end
+        -- only worth a line while something is on: "Off" repeats the switch above it
+        local function GatheringNote()
+            local G = R.QoLGathering
+            if G and (G.conflict or G.status ~= "off") then return G.Status() end
+        end
         GatheringCard("Herb sparkles", "Adds a small sparkle to the nearby herb selected by the game's interaction targeting.")
         K.Note(QolToggle("qolHerbSparkles", "Show herb sparkles",
             "Adds a small sparkle to the nearby herb selected by the game's Interact Key targeting. Only one gathering node is highlighted at a time. Pauses during combat and near living characters; move a few yards to resume. Turning both gathering options off restores interaction settings when combat allows."),
-            function() return R.QoLGathering and R.QoLGathering.Status() end)
+            GatheringNote)
         GatheringCard("Ore sparkles", "Adds a small sparkle to the nearby ore vein selected by the game's interaction targeting.")
         K.Note(QolToggle("qolOreSparkles", "Show ore sparkles",
             "Adds a small sparkle to the nearby ore vein selected by the game's Interact Key targeting. Mining and herbalism sparkles are independent. Pauses during combat and near living characters; move a few yards to resume. Turning both gathering options off restores interaction settings when combat allows."),
-            function() return R.QoLGathering and R.QoLGathering.Status() end)
+            GatheringNote)
     end,
 })

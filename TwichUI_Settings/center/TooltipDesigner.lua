@@ -815,7 +815,10 @@ function S.TooltipDesigner(parent, width, w)
             open:SetEnabled(launcher ~= nil and (not launcher.Enabled or launcher.Enabled()) == true)
         end)
 
-        ui.status = U.Text(parent, "", "supporting", 0, TOP + BODY + 6, width)
+        -- the draft's state sits with Save and Cancel, at the end of the toolbar, not loose under the panels
+        local after = ui.save:Fit() + ui.cancel:Fit() + 14 + 386 + ui.other:Fit() + 12
+        ui.status = U.Text(parent, "", "supporting", math.min(after, width - 150), 9, width - math.min(after, width - 150))
+        ui.status:SetMaxLines(2)
 
     end
     local function Refresh()

@@ -724,7 +724,7 @@ S.Register("lootRolls",function(w)
         }})
 end)
 S.Register("lootRules",function(w)
-    U.CombatWorkspace(w,{previewTitle="Selected rule sample",preview=LootSample,previewWidth=280,tabs={
+    U.CombatWorkspace(w,{previewTitle="Selected rule sample",preview=LootSample,previewWidth=320,tabs={
         {key="rules",label="Rules",build=LootPanel},
         {key="automation",label="Automatic rolling",groups={{title="Automatic rolling",description="Rules are tried in order, and only while the roll card is counting down.",
             rows={function() return true end}}}},
