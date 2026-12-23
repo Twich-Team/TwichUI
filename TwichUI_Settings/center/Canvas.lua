@@ -243,7 +243,7 @@ local function Grid(ctx, host, width, height)
     local grid = CreateFrame("Frame", nil, host); grid:SetAllPoints()
     local lines = {}
     local function Add(upright, i)
-        local line = C.Fill(ctx, grid, "bodyText", .05, "ARTWORK")
+        local line = C.Fill(ctx, grid, "bodyText", .03, "ARTWORK")
         if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false); line:SetTexelSnappingBias(0) end
         line:ClearAllPoints()
         if upright then
