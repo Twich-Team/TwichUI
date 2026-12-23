@@ -253,6 +253,9 @@ T.item = {
     end,
     phrase = function(c)
         local name = c.name
+        if (type(name) ~= "string" or name == "") and C_Item and C_Item.GetItemNameByID and c.id > 0 then
+            name = C_Item.GetItemNameByID(c.id)   -- it had not loaded when the rule was written
+        end
         if type(name) == "string" and name ~= "" then return "is " .. name end
         return "is item #" .. tostring(c.id)
     end,

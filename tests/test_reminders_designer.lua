@@ -279,7 +279,7 @@ Check(Deep(Raw(id7)) == before7, "reading a rule in words changes nothing stored
 local me = RM.CharacterKey()
 Check(Pl.Targeting(RM.Get(id9), me) == "Every character", "every character")
 RM.SetScope(id9, "who", "characters"); RM.AddCharacter(id9, me)
-Check(Pl.Targeting(RM.Get(id9), me) == "This character only", "this character")
+Check(Pl.Targeting(RM.Get(id9), me) == "Only " .. R.Profiles.CharacterDisplayName(me), "this character, by name")
 RM.AddCharacter(id9, "Other - Realm")
 Check(Pl.Targeting(RM.Get(id9), me) == "2 chosen characters, this one included", "two characters")
 RM.SetScope(id9, "class", "HUNTER")

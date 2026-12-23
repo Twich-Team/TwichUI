@@ -629,7 +629,7 @@ end
 do
   local page
   for _, p in ipairs(S.pages) do if p.key == "chatClean" then page = p end end
-  Check(page and page.group == "qol" and page.kind == "page", "Chat cleaning is a page of its own under Quality of Life")
+  Check(page and page.group == "interface" and page.kind == "page", "Chat cleaning is a page of its own under Interface")
   local kids = {}
   for _, p in ipairs(S.pages) do if p.parent == "Chat cleaning" then kids[#kids + 1] = p.key end end
   Check(table.concat(kids, ",") == "chatCleanChannels,chatCleanRules,chatCleanLive", "its tabs: " .. table.concat(kids, ","))

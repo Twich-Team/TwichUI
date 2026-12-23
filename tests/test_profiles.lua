@@ -251,7 +251,7 @@ untouched("rename")
 assert(select(2, PF.Delete("Main")) == "current")
 local okDel, codeDel, users = PF.Delete("Dungeons")
 assert(not okDel and codeDel == "in-use" and users[1] == "Wren - Forever", "a profile another character uses is kept")
-assert(PF.Explain("in-use", users):find("Wren - Forever", 1, true), "and the message names who uses it")
+assert(PF.Explain("in-use", users):find("while Wren uses it", 1, true), "and the message names who uses it, without the realm")
 db.profileState.newCharacters = "Raid copy"
 assert(select(2, PF.Delete("Raid copy")) == "new-characters")
 db.profileState.newCharacters = "Main"

@@ -214,5 +214,5 @@ end
 -- that drew. Optional pinned keys may be excluded by a caller.
 function QA.Eligible(page, pinned)
     return page ~= nil and not page.parent and not page.failed and not (pinned and pinned[page.key])
-        and page.group ~= "home" and page.group ~= "profiles" and page.group ~= "system"
+        and page.group ~= "home" and page.group ~= "profiles" and page.group ~= "sharing" and page.group ~= "system"
 end

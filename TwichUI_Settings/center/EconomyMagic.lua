@@ -253,12 +253,12 @@ local function RulesPanel(w,parent,width,height,env)
         only[key]=rule[key]
         return MI.Match(only,facts,{bound=testBound}) and "success" or "failure",facts.name
     end
-    local RESULT={included="Matches · listed under Also include",excluded="Does not match · listed under Never include",matched="Matches every filter"}
+    local RESULT={included="Conditions match · listed under Also include",excluded="Conditions do not match · listed under Never include",matched="Conditions match every filter"}
     local function Example()
         local facts=Facts()
         if not facts then return "unknown",testId and "Item data is loading" or "Choose an item on the Test tab" end
         local match=MI.Match(Rule(),facts,{bound=testBound})
-        return (match=="included" or match=="matched") and "success" or "failure",facts.name.." · "..(RESULT[match] or "Does not match the filters")
+        return (match=="included" or match=="matched") and "success" or "failure",facts.name.." · "..(RESULT[match] or "Conditions do not match")
     end
 
     ws=E.Workspace(parent,width,height,w,{noun="rule",empty="Choose a transfer rule, or create one to begin.",
@@ -330,12 +330,23 @@ local function RulesPanel(w,parent,width,height,env)
             step=function(redo) return session:Step(redo) end,status=function(words) session:Note(words) end,
             title=function(entry) return BY_KEY[entry.cond.type].name end,
             sentence=function(entry) return Words(Rule(),entry.cond.type) end,
-            art=function(texture,entry,size) E.Texture(texture,"Interface\\Icons\\"..BY_KEY[entry.cond.type].icon,size) end,
+            art=function(texture,entry,size)
+                local key=entry.cond.type
+                local listed=(key=="include" or key=="exclude") and Keys(Rule()[key]) or {}
+                local own=#listed==1 and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(listed[1])
+                E.Texture(texture,own or "Interface\\Icons\\"..BY_KEY[key].icon,size)
+            end,
             help=function(entry) return BY_KEY[entry.cond.type].scope=="exception" and "Never include wins over Also include, and both win over every filter." or
                 "An item must meet every filter. Within one filter, any chosen value is enough." end,
             fields=Fields,incomplete=function() return true end, -- a new filter opens so its values can be chosen
             verdict=function(entry) return Verdict(entry.cond.type) end,
-            summary=function() return Summary(Rule()) end,
+            -- led by what the rule does, as the other rule summaries are
+            summary=function()
+                local rule=Rule()
+                local words,does=Summary(rule),MI.KIND_LABEL[rule.kind]
+                if not does or words:find("^Add a filter") then return words end
+                return does..": "..words:sub(1,1):lower()..words:sub(2)
+            end,
             sections=function()
                 local nodes,filters=Present()
                 return {{title="Match all of these",from=1,to=filters,add=#Missing("filter")>0 and "Add filter" or nil,scope="filter",

@@ -95,6 +95,29 @@ function E.ItemPicker(parent,w,x,y,width,spec)
     U.Place(picker,parent,x,y,width)
     return picker,math.max(30,picker:GetHeight() or 30)
 end
+-- Item and spell names arrive from the server after they are first asked for. An open editor is drawn again when
+-- they do, once per frame, so a summary or a row never stays on a bare number.
+function E.WatchData(frame,refresh)
+    local pending=false
+    for _,event in ipairs({"ITEM_DATA_LOAD_RESULT","SPELL_DATA_LOAD_RESULT"}) do pcall(frame.RegisterEvent,frame,event) end
+    frame:HookScript("OnEvent",function()
+        if pending or not frame:IsVisible() or not (C_Timer and C_Timer.After) then return end
+        pending=true
+        C_Timer.After(.2,function() pending=false;if frame:IsVisible() then refresh() end end)
+    end)
+end
+-- Undo and redo sit in one place in every rule editor: at the right of the tab row, on every tab.
+E.HISTORY_WIDTH=134
+function E.HistoryButtons(parent,width,step,before)
+    local function Go(redo) if before then before() end;step(redo) end
+    local undo=U.Button(parent,"Undo",width-E.HISTORY_WIDTH,E.HEADER_HEIGHT+2,64,function() Go(false) end,"secondary",30)
+    local redo=U.Button(parent,"Redo",width-64,E.HEADER_HEIGHT+2,64,function() Go(true) end,"secondary",30)
+    return function(history,shown)
+        undo:SetShown(shown~=false);redo:SetShown(shown~=false)
+        local _,canUndo,canRedo=history()
+        undo:SetEnabled(not S.reviewPrivacy and canUndo==true);redo:SetEnabled(not S.reviewPrivacy and canRedo==true)
+    end
+end
 -- Leaving, or choosing another rule, with an unsaved draft: save, discard or stay.
 function E.ConfirmLeave(w,noun,save,discard,action)
     U.Confirm(w,"Save or discard your changes to this "..noun.."?",function() discard();action() end,
@@ -862,6 +885,12 @@ function E.Workspace(parent,width,height,w,a)
         C.Tooltip(ctx,example,{title=a.example.label,text=a.example.tip,
             secondary="An example evaluation. It ignores whether the rule is enabled."})
     end
+    local step=a.step or a.conditions and a.conditions.step
+    local paintHistory
+    if paged and step then
+        if a.conditions then a.conditions.hostHistory=true end
+        paintHistory=E.HistoryButtons(editor,edW,step,function() f.header:Commit() end)
+    end
     if a.conditions then f.conditions=U.Place(E.Conditions(host,edW,bodyH-offset,a.conditions),host,0,offset) end
     for _,panel in ipairs(a.panels or {}) do
         panels[panel.key]=U.Place(panel.build(host,edW,bodyH),host,0,0,edW,bodyH)
@@ -905,6 +934,7 @@ function E.Workspace(parent,width,height,w,a)
             panel:SetShown(mode==key)
             if mode==key then panel:Refresh() end
         end
+        if paintHistory then paintHistory(a.history) end
         local dirty=a.history()
         save:SetEnabled(dirty and (not a.canSave or a.canSave()==true) or false);discard:SetEnabled(dirty and not S.reviewPrivacy or false)
         local words,role=a.status()
@@ -913,5 +943,6 @@ function E.Workspace(parent,width,height,w,a)
     end
     function f:Commit() self.header:Commit() end
     function f:ReviewTab(key) Tab(key);return true end
+    E.WatchData(f,function() w:Refresh() end)
     return f
 end

@@ -131,8 +131,8 @@ end
 ---------------------------------------------------------------------------
 local page
 for _, p in ipairs(S.pages) do if p.key == "reminders" then page = p end end
-Check(page and page.group == "qol" and page.kind == "hosted" and page.name == "Reminders", "a page of its own under Quality of Life, with a frame of its own")
-Check(K.pages.reminders.def.icon == "reminders" and R.Icons.Get("reminders"), "with the bell icon")
+Check(page and page.group == "alerts" and page.kind == "hosted" and page.name == "Foresight", "a page of its own under Alerts, with a frame of its own")
+Check(K.pages.reminders.def.icon == "foresight" and R.Icons.Get("foresight"), "with the Foresight icon")
 local sw = S.variables.TWICHUI_reminders
 Check(sw and sw:GetValue() == true and sw:GetDefaultValue() == true, "the switch is on by default (no reminder exists, and each starts off)")
 Check(K.rowsById["reminders"] and K.rowsById["reminders"].primaryOf, "the switch is the card's")

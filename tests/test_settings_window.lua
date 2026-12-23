@@ -252,9 +252,9 @@ do
       assert(inSide[page.key], page.key .. " is in the sidebar")
     end
   end
-  assert(children == 26, "twenty-six secondary pages: " .. children)
-  assert(#K.Tabs("adventure") == 3 and K.Tabs("adventure")[2].key == "adventureTracker",
-    "the Tracker designer is a tab under the existing Adventure Center sidebar entry")
+  assert(children == 25, "twenty-five secondary pages: " .. children)
+  assert(#K.Tabs("adventureTracker") >= 2 and K.Tabs("adventureTracker")[2].key == "adventureTrackerLook",
+    "the Tracker designer has its own sidebar entry, with its appearance as a tab of it")
   assert(#K.Tabs("overview") == 0 and #K.Tabs("goldLedger") == 0, "a feature without pages under it has no tabs")
   do   -- Markers: its own list in Everyday, then the two kinds of marker cycling and the bar, each a tab of its own
     local labels = {}
@@ -588,7 +588,7 @@ local function FindButton(frame, label)
     if found then return found end
   end
 end
-resetButton = FindButton(win, "Reset this page")
+resetButton = FindButton(win, "Reset all page settings") or FindButton(win, "Reset this page")
 assert(resetButton, "the page has a reset")
 -- The window is drawn with the framed look (FrameLook.lua): its shell under its own text, and one bevel on every button.
 local function Textures(frame)

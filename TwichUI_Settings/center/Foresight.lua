@@ -84,6 +84,8 @@ S.Register("reminders",function(w)
     tabs.conditions=U.Button(editor,"Conditions",0,E.HEADER_HEIGHT,132,function() Tab("conditions") end,"nav",35)
     tabs.appearance=U.Button(editor,"Appearance",138,E.HEADER_HEIGHT,136,function() Tab("appearance") end,"nav",35)
     Line(editor,0,98,edW,1)
+    env.hostHistory=true
+    local paintHistory=E.HistoryButtons(editor,edW,function(redo) env.step(redo) end)
     local conditions=U.ForesightConditions.Build(pageBody,edW,bodyH-103,env)
     env.paintVerdicts=function() conditions:PaintVerdicts() end
     local appearance=U.ForesightAppearance.Build(pageBody,edW,bodyH-103,env)
@@ -385,6 +387,7 @@ S.Register("reminders",function(w)
         end
         handle=SetSample(unpack(specs[1]));selected="fixture-1";mode="conditions";notice="Sample data"
     end
+    E.WatchData(w,function() w:Refresh() end)
     local function Refresh()
         if refreshing then return end
         refreshing=true
@@ -408,6 +411,7 @@ S.Register("reminders",function(w)
         tabs.conditions:SetShown(mode~="new");tabs.appearance:SetShown(mode~="new")
         tabs.appearance:SetEnabled(v~=nil)
         tabs.conditions:SetSelected(mode~="appearance");tabs.appearance:SetSelected(mode=="appearance")
+        paintHistory(History,mode~="new")
         editor:SetShown(not ammoOpen);inspector:SetShown(not ammoOpen);inspectorRule:SetShown(not ammoOpen)
         if ammunition then ammunition:SetShown(ammoOpen) end
         for name,frame in pairs(views) do frame:SetShown(not ammoOpen and mode==name) end

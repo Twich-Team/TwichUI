@@ -6,6 +6,7 @@
 --   view()                      normalized tree (RuleEditor.lua E.View, or the Reminders view): id, match, conditions, groups, counts
 --   identity(), history()       the open draft; dirty, canUndo, canRedo
 --   step(redo), status(words)   undo or redo one edit; report why something was refused
+--   hostHistory                 true when the workspace shows Undo and Redo itself (E.HistoryButtons)
 --   title(entry), sentence(entry), art(texture,entry,size), fields(entry), help(entry)
 --   incomplete(entry)           a new condition that opens in the editor at once
 --   verdict(entry)              nil, or "success"|"failure"|"unknown" and words: an example evaluation, never "enabled"
@@ -36,11 +37,14 @@ function E.Conditions(parent, width, height, a)
     local frame = C.Frame(ctx, "Frame", parent)
     frame:SetSize(width, height)
     local scroll, content = C.Scroll(ctx, frame)
-    U.Place(scroll, frame, 0, 0, width-14, height-41)
+    -- the toolbar's room, unless this editor has nothing to put in it
+    local footer = a.hostHistory and not a.addGroup and 0 or 41
+    U.Place(scroll, frame, 0, 0, width-14, height-footer)
     local w = width-14
     content:SetWidth(w)
     local toolbar = C.Frame(ctx, "Frame", frame)
     U.Place(toolbar, frame, 0, height-34, w, 32)
+    local ownHistory = not a.hostHistory
     local destination, selected, mode = {}, nil, "tree"
     local query, category, treeScroll = "", nil, 0
     local activeView, targets, widgets = nil, {}, {}
@@ -48,7 +52,7 @@ function E.Conditions(parent, width, height, a)
     local scope, drag
     local cursor = 0
     local function Begin()
-        U.Place(scroll, frame, 0, 0, width-14, height-41) -- the whole area again; a long summary takes its share below
+        U.Place(scroll, frame, 0, 0, width-14, height-footer) -- the whole area again; a long summary takes its share below
         cursor = 0
         targets = {}
     end
@@ -646,8 +650,9 @@ function E.Conditions(parent, width, height, a)
     end,"secondary",30)
     local undo=U.Button(toolbar,"Undo",w-148,0,70,function() a.step(false) end,"secondary",30)
     local redo=U.Button(toolbar,"Redo",w-70,0,70,function() a.step(true) end,"secondary",30)
-    local target=U.Text(toolbar,"","caption",a.addGroup and 108 or 0,6,math.max(40,w-264))
+    local target=U.Text(toolbar,"","caption",a.addGroup and 108 or 0,6,math.max(40,ownHistory and w-264 or w-116))
     group:SetShown(a.addGroup~=nil);target:SetShown(a.addGroup~=nil)
+    undo:SetShown(ownHistory);redo:SetShown(ownHistory)
     target:SetWordWrap(false);target:SetMaxLines(1)
     local identity
     function frame:Refresh()
@@ -669,7 +674,7 @@ function E.Conditions(parent, width, height, a)
         group:SetEnabled(activeView~=nil and mode=="tree")
         undo:SetEnabled(canUndo==true);redo:SetEnabled(canRedo==true)
         target:SetText(activeView and mode=="tree" and GroupLabel(destination) or "")
-        toolbar:SetShown(mode=="tree")
+        toolbar:SetShown(mode=="tree" and footer>0)
     end
     function frame:Review(state,arg)
         local view=a.view()

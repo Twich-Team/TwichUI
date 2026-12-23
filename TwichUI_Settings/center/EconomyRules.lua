@@ -12,7 +12,12 @@ local icons={
     classReagent="INV_Misc_Dust_02",profession="Trade_BlackSmithing",professionMaterial="INV_Ingot_03",
     tool="INV_Hammer_20",camping="INV_Misc_Campfire",mageScroll="INV_Scroll_05",
 }
-local function ConditionIcon(kind) return "Interface\\Icons\\"..(icons[kind] or "INV_Misc_Note_01") end
+-- cond: a specific item shows its own picture rather than the kind's.
+local function ConditionIcon(kind,cond)
+    local id=kind=="item" and cond and tonumber(cond.id)
+    local own=id and id>0 and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)
+    return own or "Interface\\Icons\\"..(icons[kind] or "INV_Misc_Note_01")
+end
 local lootSampleFacts={quality=2,classID=4,subClassID=1,equipLoc="INVTYPE_CHEST",equippable=true,bindType=2,context={instanceType="party"}}
 local junkSampleFacts={kind="gear",quality=0,vendor=true,wearable=true,upgrade=false}
 local function LootVerdict(v)
@@ -227,7 +232,7 @@ local function LootPanel(parent,width,w)
             step=function(redo) return session:Step(redo) end,status=function(words) session:Note(words) end,
             title=function(entry) local kind=Ru.TYPES[entry.cond.type];return kind and kind.label or "Unsupported condition" end,
             sentence=function(entry) return Phrase(entry.cond) end,
-            art=function(texture,entry,size) E.Texture(texture,ConditionIcon(entry.cond.type),size) end,
+            art=function(texture,entry,size) E.Texture(texture,ConditionIcon(entry.cond.type,entry.cond),size) end,
             fields=Fields,incomplete=function(entry) return entry.cond and Problem(entry.cond)~=nil end,
             verdict=function(entry) return LootVerdict(Ru.EvalCondition(entry.raw,lootSampleFacts,SampleOptions())) end,
             summary=function() return Ru.Summary(Draft()) end,
@@ -517,7 +522,7 @@ local function JunkPanel(parent,width,w)
             status=function(words) Say(false,words) end,
             title=function(entry) return names[entry.cond.type] or "Unsupported condition" end,
             sentence=function(entry) return Capital(T.Phrase(entry.cond)) end,
-            art=function(texture,entry,size) E.Texture(texture,ConditionIcon(entry.cond.type),size) end,
+            art=function(texture,entry,size) E.Texture(texture,ConditionIcon(entry.cond.type,entry.cond),size) end,
             fields=Fields,
             verdict=function(entry) return JunkVerdict(T.Eval(entry.raw,junkSampleFacts)) end,
             summary=function() return T.Summary(Tree()) end,

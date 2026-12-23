@@ -86,7 +86,7 @@ function F.Build(parent, width, height, env)
     end
     return E.Conditions(parent,width,height,{
         words={root="Show when",empty="Select a reminder to edit its conditions."},
-        view=env.view,identity=env.identity,history=env.history,step=env.step,status=env.status,
+        view=env.view,identity=env.identity,history=env.history,step=env.step,status=env.status,hostHistory=env.hostHistory,
         title=Title,sentence=Pl.Sentence,fields=Fields,
         art=function(texture,entry,size) Art(texture,entry.cond,size) end,
         help=function(entry) return Pl.Help(entry.cond) end,
