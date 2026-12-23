@@ -135,32 +135,45 @@ local function ZoneArt(parent, width, height, mapID, unexplored)
     local clip = CreateFrame("Frame", nil, parent)
     U.Place(clip, parent, 0, 0, width, height)
     clip:SetClipsChildren(true)
-    local canvas = CreateFrame("Frame", nil, clip)
-    canvas:SetSize(1002, 668)
-    canvas:SetScale(math.max(width / 1002, height / 668))
-    canvas:SetPoint("CENTER")
-    local ok, files = pcall(function() return C_Map.GetMapArtLayerTextures(mapID, 1) end)
-    if mapID ~= 1429 and not (ok and type(files) == "table" and #files == 12) then
+    -- the art's own size and tile grid, as the map itself reads it
+    local function Grid(id)
+        local ok, layers = pcall(function() return C_Map.GetMapArtLayers(id) end)
+        local layer = ok and type(layers) == "table" and layers[1] or nil
+        local w, h = layer and layer.layerWidth or 1002, layer and layer.layerHeight or 668
+        local tw, th = layer and layer.tileWidth or 256, layer and layer.tileHeight or 256
+        local got, files = pcall(function() return C_Map.GetMapArtLayerTextures(id, 1) end)
+        local count = math.ceil(w / tw) * math.ceil(h / th)
+        if got and type(files) == "table" and #files >= count then return files, w, h, tw, th end
+    end
+    local files, mw, mh, tw, th = Grid(mapID)
+    if not files and mapID ~= 1429 then
         mapID = 1429   -- a zone the client does have, never a painting
-        ok, files = pcall(function() return C_Map.GetMapArtLayerTextures(mapID, 1) end)
+        files, mw, mh, tw, th = Grid(mapID)
     end
-    if not (ok and type(files) == "table" and #files == 12) then
-        local single = canvas:CreateTexture(nil, "ARTWORK")
-        single:SetAllPoints(); single:SetTexture([[Interface\WorldMap\Elwynn\Elwynn1]])
-        return clip
+    local art
+    if files then
+        local ok, id = pcall(function() return C_Map.GetMapArtID(mapID) end)
+        art = ok and id or nil
+    else
+        -- Elwynn's own twelve tiles, by path; 2153 is its art in this client
+        files, mw, mh, tw, th, art = {}, 1002, 668, 256, 256, 2153
+        for i = 1, 12 do files[i] = [[Interface\WorldMap\Elwynn\Elwynn]] .. i end
     end
+    local canvas = CreateFrame("Frame", nil, clip)
+    canvas:SetSize(mw, mh)
+    canvas:SetScale(math.max(width / mw, height / mh))
+    canvas:SetPoint("CENTER")
     local function Piece(file, x, y, pw, ph, fw, fh, layer)
         local tex = canvas:CreateTexture(nil, "ARTWORK", nil, layer)
         tex:SetPoint("TOPLEFT", x, -y); tex:SetSize(pw, ph)
         tex:SetTexture(file); tex:SetTexCoord(0, pw / fw, 0, ph / fh)
     end
-    for i, file in ipairs(files) do
-        local col, line = (i - 1) % 4, math.floor((i - 1) / 4)
-        local x, y = col * 256, line * 256
-        Piece(file, x, y, math.min(256, 1002 - x), math.min(256, 668 - y), 256, 256, 0)
+    local columns = math.ceil(mw / tw)
+    for i = 1, columns * math.ceil(mh / th) do
+        local x, y = ((i - 1) % columns) * tw, math.floor((i - 1) / columns) * th
+        Piece(files[i], x, y, math.min(tw, mw - x), math.min(th, mh - y), tw, th, 0)
     end
-    local okArt, art = pcall(function() return C_Map.GetMapArtID(mapID) end)
-    local reveal = not unexplored and okArt and art and R.MapArt and R.MapArt.Reveal and R.MapArt.Reveal(art) or {}
+    local reveal = not unexplored and art and R.MapArt and R.MapArt.Reveal and R.MapArt.Reveal(art) or {}
     local function Edge(total, index, count)
         if index < count then return 256, 256 end
         local size = total % 256
@@ -222,7 +235,8 @@ local function NpcMarkers(panel, width, height, w)
         markers[#markers + 1] = { marker = marker, kind = kind }
     end
     return function()
-        local size = 20.7 * NP.Get("iconSize") / 100   -- npcs/Map.lua's SIZE
+        -- npcs/Map.lua's SIZE, half as large again so the small sample reads
+        local size = 20.7 * 1.5 * NP.Get("iconSize") / 100
         for _, item in ipairs(markers) do
             item.marker:SetShown(NP.Shown(item.kind.id) and true or false)
             item.marker:SetSize(size, size)
@@ -296,7 +310,10 @@ local function PingMarker(panel, width, height)
 end
 
 local function MapSample(parent,width,height,kind,w)
-    local holder = U.Panel(parent,0,0,width,height,"worked_iron")
+    -- a map-shaped window in the middle of the space: a wide strip shows too little of a zone to read
+    local boxWidth = math.floor(math.min(width, height * 1.9))
+    local holder = U.Panel(parent,math.floor((width - boxWidth) / 2),0,boxWidth,height,"worked_iron")
+    width = boxWidth
     local art = ZoneArt(holder,width,height)
     art:SetAlpha(.85)
     local panel = CreateFrame("Frame",nil,holder)
@@ -618,7 +635,7 @@ local function NpcPicker(parent, width, w)
     return U.MarkerPicker(parent, width, w, sections)
 end
 Register("npcs",{
-    previewTitle="Your map, with the markers you chose",preview=NpcSample,previewHeight=340,
+    previewTitle="Your map, with the markers you chose",preview=NpcSample,previewHeight=440,
     claimed=function()
         local ids = { "npcMapTrainerClass" }
         for _, kind in ipairs(R.NpcKinds.LIST) do ids[#ids + 1] = RowId(kind) end

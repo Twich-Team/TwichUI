@@ -10,7 +10,7 @@ local H = U.Quality
 local QOL = {
     { "Auto-accept summons", icon = "qolSummons", master = "qolSummons", { { "qolSummons", "Accept summons" }, { "qolSummonsFrom", "From" }, { "qolSummonsWait", "Wait" } } },
     { "Auto-accept resurrection", icon = "qolResurrection", master = "qolResurrect", { { "qolResurrect", "Accept resurrection" }, { "qolResurrectCombat", "Also from players in combat" } } },
-    { "Auto-release in battlegrounds", icon = "qolBattlegrounds", master = "qolReleasePvP", { { "qolReleasePvP", "Release spirit" }, { "qolReleaseWait", "Wait" } } },
+    { "Auto-release spirit", icon = "qolBattlegrounds", master = "qolReleasePvP", { { "qolReleasePvP", "In battlegrounds" }, { "qolReleaseWait", "Wait" } } },
     { "Auto-decline duels", icon = "qolDuels", master = "qolDuels", { { "qolDuels", "Decline duels" }, { "qolDuelsFrom", "Still allow" }, { "qolDuelsToDeath", "Also to the death" } } },
     { "Auto-accept invitations", icon = "qolInvitations", master = "qolInvites", { { "qolInvites", "Accept invitations" }, { "qolInvitesFrom", "From" } } },
     { "Auto-decline invitations", icon = "qolUnwantedInvitations", master = "qolDeclineInvites", { { "qolDeclineInvites", "Decline invitations" }, { "qolDeclineInvitesFrom", "Still allow" } } },

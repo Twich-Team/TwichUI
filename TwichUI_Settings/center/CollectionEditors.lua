@@ -638,6 +638,7 @@ local STAT_ICONS={STR="Spell_Nature_Strength",AGI="Spell_Nature_Invisibilty",STA
 local function StatIcon(id) return [[Interface\Icons\]]..(STAT_ICONS[id] or "INV_Misc_QuestionMark") end
 
 function E.stats(parent,width,w)
+    width=math.min(width,720)   -- a name and its value stay close enough to read across
     local D,P,W,GE=R.GearData,R.GearPrefs,R.GearWeights,R.GearEval
     local trees,class,auto=D.Trees()
     if not trees or #trees==0 then U.Text(parent,"Talent data is currently unavailable.","supporting",0,0,width);return 46 end

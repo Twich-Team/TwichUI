@@ -126,7 +126,7 @@ end
 
 local function CenterPreview(parent,width,height,w)
     local summary=SummarySample(parent,width,w)
-    local tank=U.Panel(parent,0,0,width,390,"worked_iron")
+    local tank=U.Panel(parent,0,0,width,420,"worked_iron")
     local choices=RouteSamples()
     local chosen=1
     local mapArea=CreateFrame("Frame",nil,tank)
@@ -149,11 +149,16 @@ local function CenterPreview(parent,width,height,w)
     U.OnRefresh(parent,PaintTank);PaintTank()
     -- The preview takes the map window's shape, and its corner is dragged as the window's own is. It writes the
     -- same two settings as the Map width and Map height rows, which stay for exact numbers and keyboard use.
-    local SCALE=math.min((width-16)/960,300/800)
+    -- The window fills the preview's width (under 660 wide it shows a little smaller, so dragging has room)
+    local SCALE=1
+    local function Fit(vw,vh) return math.min((width-16)/math.max(vw,660),320/vh) end
     local grip=CreateFrame("Button",nil,tank)
     grip:SetSize(18,18); grip:SetPoint("CENTER",mapArea,"BOTTOMRIGHT",-5,5); grip:SetFrameLevel(mapArea:GetFrameLevel()+20)
-    local mark=grip:CreateTexture(nil,"OVERLAY")
-    mark:SetPoint("CENTER"); mark:SetSize(10,10); mark:SetColorTexture(.82,.68,.38,1)
+    -- two strokes into the corner, the window's resize mark
+    for _,size in ipairs({{12,2},{2,12}}) do
+        local mark=grip:CreateTexture(nil,"OVERLAY")
+        mark:SetPoint("BOTTOMRIGHT",-3,3); mark:SetSize(size[1],size[2]); mark:SetColorTexture(.82,.68,.38,1)
+    end
     for _,edge in ipairs({{"TOPLEFT","TOPRIGHT"},{"BOTTOMLEFT","BOTTOMRIGHT"},{"TOPLEFT","BOTTOMLEFT"},{"TOPRIGHT","BOTTOMRIGHT"}}) do
         local line=mapArea:CreateTexture(nil,"OVERLAY"); line:SetColorTexture(.82,.68,.38,.7)
         line:SetPoint(edge[1]); line:SetPoint(edge[2]); line:SetSize(1,1)
@@ -165,13 +170,15 @@ local function CenterPreview(parent,width,height,w)
     end
     local function PaintSize()
         local sw,sh=Pair(); if not sw or not sh then grip:Hide(); return end
-        local mw,mh=sw:GetValue()*SCALE,sh:GetValue()*SCALE
+        if not grip:GetScript("OnUpdate") then SCALE=Fit(sw:GetValue(),sh:GetValue()) end
+        local mw,mh=math.floor(sw:GetValue()*SCALE),math.floor(sh:GetValue()*SCALE)
         U.Place(mapArea,tank,8+math.floor((width-16-mw)/2),44,mw,mh)
+        U.Place(note,tank,12,52+mh,width-24); U.Place(readout,tank,12,74+mh,width-24)
         readout:SetText(("Map window %d × %d · drag the corner to resize"):format(sw:GetValue(),sh:GetValue()))
         PaintTank()
     end
     local function Clamp(v,lo,hi) return math.max(lo,math.min(hi,math.floor(v/10+.5)*10)) end
-    local function Stop() grip:SetScript("OnUpdate",nil) end
+    local function Stop() grip:SetScript("OnUpdate",nil); PaintSize() end
     grip:SetScript("OnMouseDown",function()
         local sw,sh,on=Pair(); if not sw or not sh or not on then return end
         local x,y=GetCursorPosition(); local w0,h0=sw:GetValue(),sh:GetValue()

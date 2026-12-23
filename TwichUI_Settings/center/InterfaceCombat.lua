@@ -42,7 +42,7 @@ local function Studio(key,spec)
         U.Section(canvas,spec.previewTitle or "Preview",14,12,left-28)
         local viewport=U.Panel(canvas,12,45,left-24,314,"worked_iron")
         local inspector=U.Panel(w,left+14,top,right,372)
-        U.Section(inspector,"Appearance inspector",14,12,right-28)
+        local heading=U.Section(inspector,"Appearance inspector",14,12,right-28)
         local tabs,byId={},{}
         local note=U.Text(inspector,"These frames fit the portrait by themselves. There is nothing to adjust.","supporting",14,46,right-28)
         local all={}
@@ -100,6 +100,32 @@ local function Studio(key,spec)
                 end
                 tab.body:SetHeight(math.max(1,y))
             end
+            -- With nothing to adjust, the artwork choices take the inspector's place instead of leaving it empty.
+            local inside=false
+            if spec.inlineCollection and collection then
+                inside=true
+                for _,t in ipairs(tabs) do
+                    for _,entry in ipairs(t.fields) do if entry.row:Shown() and entry.row.kind~="status" then inside=false end end
+                end
+                collection:SetParent(inside and inspector or w)
+                collection:SetWidth(inside and right-28 or width)
+                collection:SetFrameLevel((inside and inspector or w):GetFrameLevel()+3)
+                heading:SetShown(not inside)
+                if not inside then collection:Redraw() end
+            end
+            if inside then
+                for _,t in ipairs(tabs) do t.button:Hide() end
+                note:Hide()
+                U.Place(collection,inspector,14,12)
+                collection:Redraw()
+                local under=12+collection:GetHeight()+12
+                if tab then U.Place(tab.body,inspector,14,under,right-28) end
+                inspector:SetHeight(math.max(372,under+y+14))
+                canvas:SetHeight(372)
+                w:SetHeight(top+inspector:GetHeight()+12)
+                return
+            end
+            if tab then U.Place(tab.body,inspector,14,bodyY,right-28) end
             local panelH=math.max(372,(bodyY or 118)+y+14)
             inspector:SetHeight(panelH)
             local bottom=top+panelH+12
@@ -173,7 +199,7 @@ local function PlacesPreview(parent, width, height, w)
         R.Interact.Tip(hit, name, "Click to show or hide this kind of place.")
         U.OnRefresh(parent, function()
             local shown = MXP.Get(pref)
-            local size = 20 * MXP.Get("iconSize") / 100
+            local size = 30 * MXP.Get("iconSize") / 100
             hit.icon:SetSize(size, size)
             hit.icon:SetDesaturated(not shown)
             hit.icon:SetAlpha(shown and MXP.Get("iconOpacity") / 100 or .3)
@@ -242,7 +268,7 @@ Register("worldMap", {
         { title = "Control zoom and movement", rows = { "mapExploreWheelStep", "mapExploreSmooth", "mapExploreControls", "worldMap:current-view" } },
         { title = "Reveal terrain", rows = { "mapExploreUnexplored", "mapExploreDetail", "mapExploreDetailStrength" } },
     },
-    previewTitle = "Example", previewHeight = 250, preview = ZoomPreview,
+    previewTitle = "Example", previewHeight = 340, preview = ZoomPreview,
 })
 Register("worldMapPlaces", {
     intro = "Choose the built-in places to explore. Clicking a marker on the real map inspects its destination.",
@@ -251,7 +277,7 @@ Register("worldMapPlaces", {
         { title = "Recognize a place at a glance", rows = { "mapExploreLabels", "mapExploreIconSize", "mapExploreIconOpacity" } },
         { title = "Use the map", rows = { "worldMapPlaces:map-exploration", "~worldMapPlaces:built-in-coverage", "worldMapPlaces:inspect-a-place", "worldMapPlaces:pin-or-navigate", "worldMapPlaces:cave-markers" } },
     },
-    previewTitle = "Places on the map", previewHeight = 250, preview = PlacesPreview,
+    previewTitle = "Places on the map", previewHeight = 340, preview = PlacesPreview,
 })
 
 -- Which sample enemy a design is judged on.
@@ -303,7 +329,7 @@ end
 -- The designs, each as it sits on a portrait, so they can be told apart at a glance.
 local function TargetGallery(parent, width, w)
     local TA, D = R.TargetArt, R.TargetArtDisplay
-    U.Section(parent, "Artwork", 0, 0, width)
+    U.Section(parent, "Artwork", 0, 0, 260)
     local columns, tileWidth, tileHeight = 3, math.floor((width - 24) / 3), 176
     local tiles = {}
     for i, id in ipairs(TA.ART_ORDER) do
@@ -314,11 +340,12 @@ local function TargetGallery(parent, width, w)
         local art = tile:CreateTexture(nil, "ARTWORK", nil, 2)
         local name = U.Text(tile, TA.ART[id].label, "controlLabel", 8, tileHeight - 28, tileWidth - 16)
         name:SetJustifyH("CENTER")
-        tiles[i] = { id = id, tile = tile, face = face, art = art }
+        tiles[i] = { id = id, tile = tile, face = face, art = art, name = name }
     end
     local function Draw()
         local modern = TA.Get("style") == "modern"
         local count = 0
+        tileWidth = math.floor((parent:GetWidth() - 24) / 3)
         for _, entry in ipairs(tiles) do
             local id = entry.id
             local visible = not modern or TA.MODERN[id] ~= nil
@@ -326,12 +353,13 @@ local function TargetGallery(parent, width, w)
             if visible then
                 U.Place(entry.tile, parent, (count % columns) * (tileWidth + 12), 30 + math.floor(count / columns) * (tileHeight + 8), tileWidth, tileHeight)
                 entry.art:ClearAllPoints(); entry.face:ClearAllPoints()
+                U.Place(entry.name, entry.tile, 8, tileHeight - 28, tileWidth - 16)
                 entry.face:SetShown(modern)
                 if modern then
-                    local P = 46
+                    local P = math.floor(46 * math.min(1, (tileWidth - 8) / 170))   -- the artwork stays inside its tile
                     local p = TA.ModernPlacement(id, P, P, {})
                     U.EnemyPortraitTexture(entry.face, EnemyOf(id))
-                    entry.face:SetSize(P, P); entry.face:SetPoint("CENTER", entry.tile, "TOPLEFT", tileWidth / 2 + 12, -76)
+                    entry.face:SetSize(P, P); entry.face:SetPoint("CENTER", entry.tile, "TOPLEFT", tileWidth / 2 + P * .26, -76)
                     entry.art:SetTexture(TA.MODERN[id].path); entry.art:SetTexCoord(0, 1, 0, 1)
                     entry.art:SetSize(p.w, p.h); entry.art:SetPoint("CENTER", entry.face, "CENTER", p.x, p.y)
                 else
@@ -347,9 +375,11 @@ local function TargetGallery(parent, width, w)
         end
         parent:SetHeight(30 + math.ceil(count / columns) * (tileHeight + 8))
     end
+    parent.Redraw = Draw
     U.OnRefresh(parent, Draw); Draw()
 end
 Studio("targetArt", {
+    inlineCollection = true,
     quick = { "targetArt", "targetArtStyle", "targetArt:automatic-fit" },
     previewTitle = "Target artwork sample", preview = TargetPreview, collection=TargetGallery, fallback=false,
     groups = {

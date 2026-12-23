@@ -4,7 +4,6 @@ local R = TwichUI
 local S = R.SettingsCenter
 local U = S.Components
 
-local BAR = [[Interface\TargetingFrame\UI-StatusBar]]
 local WIDTH, HEIGHT = 181, 52   -- TargetArt.FALLBACK_FRAME_HEIGHT and its frame's width
 U.UNIT_PORTRAIT = HEIGHT
 
@@ -44,8 +43,14 @@ function U.UnitFrameSample(parent, side)
     local barW = WIDTH - HEIGHT - 2
     local function Bar(y, h)
         local bar = frame:CreateTexture(nil, "ARTWORK")
-        bar:SetTexture(BAR); bar:SetSize(barW, h)
+        bar:SetColorTexture(1, 1, 1); bar:SetSize(barW, h)
         bar:SetPoint("TOPLEFT", frame, "TOPLEFT", right and 1 or HEIGHT + 1, -y)
+        -- a flat fill with a lit top edge and a shaded foot: a stretched bar texture shows its pixels at this size
+        for _, edge in ipairs({ { "TOP", 1, 1, .16 }, { "BOTTOM", 0, h * .3, .22 } }) do
+            local line = frame:CreateTexture(nil, "ARTWORK", nil, 1)
+            line:SetColorTexture(edge[2], edge[2], edge[2], edge[4]); line:SetHeight(math.max(1, edge[3]))
+            line:SetPoint(edge[1] .. "LEFT", bar); line:SetPoint(edge[1] .. "RIGHT", bar)
+        end
         return bar
     end
     frame.health = Bar(1, 41)
