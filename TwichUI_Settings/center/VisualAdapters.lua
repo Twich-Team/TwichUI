@@ -169,8 +169,12 @@ S.Register("camping", function(w)
             state = function(unit)
                 local on = CB.Get(KEY[unit]) == true
                 local note
-                if not usable[unit] then note = "This character has nothing here yet. Your choice is kept."
-                elseif on and not drawn[unit] then note = "Turned on, with nothing to show for this character right now." end
+                -- hidden is your choice; unavailable is what this character can use. They are said apart.
+                if not usable[unit] then
+                    note = on and "Unavailable: nothing for this in your bags or professions yet. It shows once there is."
+                        or "Unavailable to this character, and you have also hidden it."
+                elseif not on then note = "Hidden by you. This character could use it."
+                elseif not drawn[unit] then note = "Turned on, with nothing to show for this character right now." end
                 return on, note, drawn[unit] == true
             end,
             add = function(unit, before) CB.Set(KEY[unit], true); if before then Move(unit, before) end end,
@@ -212,10 +216,13 @@ end)
 S.Register("campingRest", function(w)
     S.VisualEditor(w, {
         page = "campingRest", name = "Sleeping bag bar", whole = "Whole bar",
+        objectName = function(key) return ({ words = "Words", timer = "Timer", notches = "Minute notches" })[key] end,
         classify = function(row)
             if Has(row.id, "border") then return "border" end
             if Has(row.id, "restback") then return "background" end
             if Has(row.id, "resticon") then return "icon" end
+            if Has(row.id, "resttimer") then return "timer" end
+            if Has(row.id, "restnotch") then return "notches" end
             if Has(row.id, "font", "outline", "text", "label", "timer") then return "words" end
             if Has(row.id, "fill", "done", "texture", "smooth", "notch") then return "fill" end
             if Has(row.id, "width", "height", "opacity") then return "whole" end
@@ -230,8 +237,13 @@ S.Register("campingRest", function(w)
                     if left > 0 then parts[1] = { key = "rest:icon", element = "icon", object = "icon", title = "Icon", x = 0, y = 0, w = fh, h = fh } end
                     local track = math.max(1, fw - left)
                     parts[#parts + 1] = { key = "rest:fill", object = "fill", title = "Progress", x = left, y = 0, w = track, h = fh }
-                    parts[#parts + 1] = { key = "rest:words", object = "words", title = "Words and timer", x = left + 2, y = fh * .2,
+                    parts[#parts + 1] = { key = "rest:words", object = "words", title = "Words", x = left + 2, y = fh * .2,
                         w = math.max(1, track * .4), h = fh * .6 }
+                    parts[#parts + 1] = { key = "rest:timer", object = "timer", title = "Timer", x = left + track * .7, y = fh * .2,
+                        w = math.max(1, track * .3 - 2), h = fh * .6 }
+                    -- the first of the two minute marks, where they can be picked without covering the words
+                    parts[#parts + 1] = { key = "rest:notches", object = "notches", title = "Minute notches",
+                        x = left + track / 3 - 5, y = 0, w = 10, h = fh }
                     return fw, fh, parts
                 end,
             }

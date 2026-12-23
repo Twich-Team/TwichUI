@@ -214,7 +214,7 @@ S.Register("chatCleanRules", function(w)
             local mine = saved.id == session:Id()
             local rule = mine and Draft() or saved
             out[#out + 1] = { id = saved.id, name = mine and Name(rule) or Plain(CC.RuleName(saved)), enabled = rule.enabled == true, selected = mine,
-                locked = Sample(), detail = MODE_SHORT[rule.mode] }
+                locked = Sample(), detail = (rule.enabled == true and "" or "Off · ") .. MODE_SHORT[rule.mode] }
         end
         if Draft() and session.draft:IsNew() then
             out[#out + 1] = { id = "draft", name = Name(Draft()), enabled = Draft().enabled, selected = true, fixed = true, locked = true,

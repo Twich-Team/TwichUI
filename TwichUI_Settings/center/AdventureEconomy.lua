@@ -545,18 +545,43 @@ AdventurePage("fishing",{
         Tab("hud","HUD",Group("On-screen information","Fishing HUD","HUD sizing and placement")),
     },
 })
+-- the automatic moments, each under the icon its entries wear in the journal
+local MOMENTS={
+    {"chronicleLevels","level","New level"},{"chronicleZones","zone","New places"},
+    {"chronicleBosses","boss","Encounter victories"},{"chronicleDeaths","death","Falling in battle"},
+    {"chronicleGold","gold","Gold milestones"},{"chronicleRiding","riding","Riding ranks"},
+    {"chronicleProfessions","profession","Professions"},
+}
+local function MomentPicker(parent,width,w)
+    local art,items=R.ChronicleStyle and R.ChronicleStyle.icons or {},{}
+    for _,moment in ipairs(MOMENTS) do
+        local row=K.rowsById[moment[1]]
+        if row then items[#items+1]={row=moment[1],art=art[moment[2]],label=moment[3],tip=row:GetTooltip()} end
+    end
+    return U.MarkerPicker(parent,width,w,{{label="Moments to remember",items=items,states={"Recorded","Not recorded"}}})
+end
+local overview=Tab("overview","Overview",Rows("Your Chronicle","chronicle","chronicle:journey-chronicle","welcomeBack",
+    "chronicleClock","chronicleChat","chronicleSound"))
+overview.build,overview.ids=MomentPicker,{}
+for _,moment in ipairs(MOMENTS) do overview.ids[#overview.ids+1]=moment[1] end
 AdventurePage("chronicle",{
     selector={"chronicle:chronicle-appearance"},
     previewTitle="Your private journal · sample entry",preview=ChronicleSample,previewHeight=520,previewWidth=500,
     tabs={
-        Tab("overview","Overview",Rows("Your Chronicle","chronicle","chronicle:journey-chronicle","welcomeBack","chronicleClock"),
-            Group("Moments to remember","Automatic entries")),
+        overview,
     },
 })
+-- image fitting and spacing are for fine tuning, so they sit apart from the choice of surface
+local function Fitting(row)
+    return row.id:match("BgTiling$") or row.id:match("BgTileSize$") or row.id:match("BgInset$") or row.id=="chroniclePadding"
+end
+local surface=Group("Journal surface","The Chronicle window","Background","Border")
+local inSurface=surface.rows[1]
+surface.rows={function(row) return inSurface(row) and not Fitting(row) end}
 AdventurePage("chronicleLook",{
     previewTitle="Sample Chronicle entry",preview=ChronicleSample,previewHeight=420,
     tabs={
-        Tab("surface","Surface",Group("Journal surface","The Chronicle window","Background","Border")),
+        Tab("surface","Surface",surface,{title="Texture fitting and spacing",rows={function(row) return Fitting(row)~=nil and Fitting(row)~=false end}}),
         Tab("type","Typography",Group("Text and spacing","Typography")),
         Tab("details","Accents",Group("Entry details","Controls and accents")),
     },

@@ -119,13 +119,33 @@ S.Register("tooltips",function(w)
     Workspace(w,{pages={"tooltips"},tabs=tabs})
 end)
 
+-- Opening Workshop is the page's one main action, so it is drawn as such under the access switches.
+local function WorkshopButton()
+    for _,row in ipairs(K.pages.workshop.rows) do
+        if row.kind=="button" and row:GetName()=="Workshop window" then return row end
+    end
+end
+local function OpenWorkshop(parent,width,w)
+    local row=WorkshopButton()
+    if not row then return 1 end
+    local button=U.Button(parent,"Open Workshop",0,0,math.min(220,width),function()
+        if not S.reviewPrivacy and row:Enabled() and row.click then row.click() end
+    end,"primary",32)
+    w.focus[row.id]=button
+    U.OnRefresh(parent,function() button:SetEnabled(row:Enabled()) end)
+    parent:SetHeight(36)
+    return 36
+end
+
 S.Register("workshop",function(w)
+    local open=WorkshopButton()
+    local access=Group("Workshop access","General","Experimental · Load preferences on demand, or explicitly open Workshop.")
+    local general=access.rows[1]
+    access.rows={function(row) return general(row) and row~=open end}
     Workspace(w,{
         tabs={
-            {key="general",label="General",groups={
-                Group("Workshop access","General","Experimental · Load preferences on demand, or explicitly open Workshop."),
-                Group("Item value preferences","Price preferences"),
-            }},
+            {key="general",label="General",ids={open and open.id},groups={access},build=OpenWorkshop},
+            {key="prices",label="Prices",groups={Group("Item value preferences","Price preferences")}},
             {key="selling",label="Selling",groups={Group("Auction House and draft defaults","Auction House","Listing, purchasing and cancellation actions keep their in-game confirmations.")}},
             {key="market",label="Diagnostics",ids=StatusIds("workshop","Market Data"),groups={Group("Saved observations","Market Data","Load saved observations without starting an Auction House scan.",true)},build=StatusCards("workshop","Market Data")},
             {key="planning",label="Crafting & shopping",ids=StatusIds("workshop","Crafting & Shopping"),groups={Group("Planning, progress and estimates","Crafting & Shopping",nil,true)},build=StatusCards("workshop","Crafting & Shopping")},
