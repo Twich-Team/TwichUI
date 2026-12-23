@@ -20,7 +20,7 @@ local function ClassBarsPreview(parent, width, height, w)
     group:SetPoint("CENTER",parent,"CENTER",0,0)
     local empty = U.Text(parent,"All sample bars are hidden", "caption",12,math.floor(height/2)-12,width-24)
     empty:SetJustifyH("CENTER")
-    local selection = U.Text(parent,"", "controlLabel",12,height-77,width-24)
+    local selection = U.Text(parent,"", "controlLabel",12,height-90,width-24)
     selection:SetJustifyH("CENTER")
     local Draw
     local function Select(slot, reveal)
@@ -77,11 +77,12 @@ local function ClassBarsPreview(parent, width, height, w)
         end
         empty:SetShown(visible == 0)
         group:SetSize(maxW,math.max(1,totalH))
-        group:SetScale(math.min(CB.Get("scale")/100,(width-30)/maxW,math.max(25,height-170)/math.max(1,totalH)))
+        group:SetScale(math.min(CB.Get("scale")/100*1.6,(width-30)/maxW,math.max(25,height-170)/math.max(1,totalH)))   -- magnified for reading
         group:SetAlpha(CB.Get("opacity")/100)
         for _,choice in ipairs(choices) do choice.button:SetSelected(choice.level == level and choice.points == points) end
         local resource = selected == "secondary" and "COMBO_POINTS" or (selected == "tertiary" and "MANA" or primaryKey)
-        selection:SetText(Resources.Label(resource).."  ·  "..(selected == "secondary" and (points.." / "..Resources.COMBO_CAP) or (level.."%")))
+        selection:SetText(Resources.Label(resource).."  ·  "..(selected == "secondary" and (points.." / "..Resources.COMBO_CAP) or (level.."%"))
+            ..(R:Enabled("classBars") and "" or "\nOff: this is how the bars will look"))
     end
     local function SetSample(l,p)
         level, points = l,p

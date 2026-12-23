@@ -158,6 +158,7 @@ end
 local quickRows = {
     healerWatch = {{"healerWatch", "Enabled"}, {"healerWatchPreset","Preset"}, {"healerWatchShowBar","Mana bar"}},
     food = {{"foodDrink", "Enabled"}, {"foodDrinkLayout", "Layout"}, {"foodDrinkShowCount", "Item count"}},
+    qol = {{"qolSummons", "Accept summons"}, {"qolResurrect", "Accept resurrection"}, {"qolDuels", "Decline duels"}},
 }
 
 local function FeatureDetail(parent, width, y, page)
@@ -295,6 +296,19 @@ local function DrawDirectory(w, initialGroup)
                 end
             end
         end
+        end
+        -- A category of one or two features would leave most of the page bare: show each one's sample and main
+        -- switches under its card.
+        if initialGroup and found>0 and found<=2 then
+            for _,page in ipairs(K.GroupPages(initialGroup)) do
+                if not page.failed then
+                    if not details[page.key] then
+                        local frame,height=FeatureDetail(w,width,y,page)
+                        details[page.key]={frame=frame,height=height}
+                    end
+                    local item=details[page.key]; U.Place(item.frame,w,0,y,width,245); item.frame:Show(); y=y+item.height
+                end
+            end
         end
         empty:SetShown(found==0)
         if found==0 then y=y+38 end

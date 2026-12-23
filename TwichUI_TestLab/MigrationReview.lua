@@ -1405,6 +1405,7 @@ function M.SettingsCleanPlan(focused)
         Page("stat-weights","statWeights")
         Page("stat-priority-drag","statWeights","drag")
         -- not reviewed yet
+        Page("adventure-tank","adventure","combatTab","tank")
         Page("home","overview")
         Page("explore","explore")
         Page("whats-new","whatsNew")

@@ -2,6 +2,7 @@ local R = TwichUI
 local S = R.SettingsCenter
 local U, C = S.Components, R.DesignComponents
 local A = R.Adventure
+local K = R.SettingsKit
 
 local function Fields(parent, ids, x, y, width)
     for _, id in ipairs(ids) do
@@ -157,6 +158,47 @@ local function CenterPreview(parent,width,height,w)
         U.Place(picker,tank,12,8,width-24,30)
     end
     U.OnRefresh(parent,PaintTank);PaintTank()
+    -- The map window's size, dragged by its corner as the window itself is. It writes the same two settings as the
+    -- Map width and Map height rows, which stay for exact numbers and keyboard use.
+    local sizer=CreateFrame("Frame",nil,tank)
+    U.Place(sizer,tank,0,398,width,118)
+    local SCALE=110/800
+    local box=U.Panel(sizer,12,4,86,58,"charcoal_panel")
+    for _,edge in ipairs({{"TOPLEFT","TOPRIGHT"},{"BOTTOMLEFT","BOTTOMRIGHT"},{"TOPLEFT","BOTTOMLEFT"},{"TOPRIGHT","BOTTOMRIGHT"}}) do
+        local line=box:CreateTexture(nil,"OVERLAY"); line:SetColorTexture(.82,.68,.38,.7)
+        line:SetPoint(edge[1]); line:SetPoint(edge[2]); line:SetSize(1,1)
+    end
+    local grip=CreateFrame("Button",nil,sizer)
+    grip:SetSize(18,18); grip:SetPoint("CENTER",box,"BOTTOMRIGHT",-3,3); grip:SetFrameLevel(box:GetFrameLevel()+5)
+    local mark=grip:CreateTexture(nil,"OVERLAY")
+    mark:SetPoint("CENTER"); mark:SetSize(10,10); mark:SetColorTexture(.82,.68,.38,1)
+    local readout=U.Text(sizer,"","body",150,6,width-162)
+    local hint=U.Text(sizer,"Drag the corner to size the map window","supporting",150,30,width-162)
+    local function Pair()
+        local rw,rh=K.rowsById.routeMapWidth,K.rowsById.routeMapHeight
+        return rw and rw:GetSetting(),rh and rh:GetSetting(),rw and rw:Enabled()
+    end
+    local function PaintSize()
+        local sw,sh=Pair(); if not sw or not sh then sizer:Hide(); return end
+        box:SetSize(sw:GetValue()*SCALE,sh:GetValue()*SCALE)
+        readout:SetText(("%d × %d"):format(sw:GetValue(),sh:GetValue()))
+    end
+    local function Clamp(v,lo,hi) return math.max(lo,math.min(hi,math.floor(v/10+.5)*10)) end
+    local function Stop() grip:SetScript("OnUpdate",nil) end
+    grip:SetScript("OnMouseDown",function()
+        local sw,sh,on=Pair(); if not sw or not sh or not on then return end
+        local x,y=GetCursorPosition(); local w0,h0=sw:GetValue(),sh:GetValue()
+        grip:SetScript("OnUpdate",function()
+            local cx,cy=GetCursorPosition(); local zoom=sizer:GetEffectiveScale()*SCALE
+            local nw,nh=Clamp(w0+(cx-x)/zoom,480,960),Clamp(h0-(cy-y)/zoom,340,800)
+            if nw~=sw:GetValue() then sw:SetValue(nw) end
+            if nh~=sh:GetValue() then sh:SetValue(nh) end
+            PaintSize()
+        end)
+    end)
+    grip:SetScript("OnMouseUp",Stop); grip:SetScript("OnHide",Stop)
+    R.Interact.Tip(grip,"Map window size","Drag to resize. Exact numbers are in the Map width and Map height rows.")
+    U.OnRefresh(parent,PaintSize); PaintSize()
     local listings=U.Panel(parent,0,0,width,300,"worked_iron")
     U.Text(listings,"Example group listing","sectionTitle",14,12,width-28)
     local banner=listings:CreateTexture(nil,"ARTWORK")

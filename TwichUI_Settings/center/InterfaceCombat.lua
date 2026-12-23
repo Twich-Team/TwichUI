@@ -186,6 +186,92 @@ Register("mapToolbar", {
     },
     previewTitle = "Map tools", previewHeight = 250, preview = ToolbarPreview,
 })
+-- The places as they read on the map: the real marker art at the chosen size and opacity, over the world map's own
+-- card painting. Clicking a kind turns it off or on; nothing here opens or moves the map.
+local function PlacesPreview(parent, width, height, w)
+    local MXP = R.MapExplorePrefs
+    if not MXP then return end
+    local art = parent:CreateTexture(nil, "BORDER")
+    art:SetPoint("TOPLEFT", 4, -4); art:SetPoint("BOTTOMRIGHT", -4, 4)
+    art:SetTexture(S.CardArt("worldMap")); S.CoverArt(art, width - 8, height - 8); art:SetVertexColor(.6, .6, .6)
+    local note = U.Text(parent, "", "caption", 12, height - 24, width - 24)
+    note:SetJustifyH("CENTER")
+    local places = {
+        { "mapExploreDungeons", "dungeons", "dungeon", "Dungeon", .20, .30 },
+        { "mapExploreDungeons", "dungeons", "raid", "Raid", .50, .22 },
+        { "mapExploreCaves", "caves", "cave", "Cave", .78, .36 },
+        { "mapExploreTravel", "travel", "boat", "Boat", .34, .62 },
+        { "mapExploreTravel", "travel", "zeppelin", "Zeppelin", .66, .64 },
+    }
+    for _, place in ipairs(places) do
+        local id, pref, kind, name, u, v = unpack(place)
+        local hit = CreateFrame("Button", nil, parent)
+        hit:SetPoint("CENTER", parent, "TOPLEFT", u * width, -v * height); hit:SetSize(44, 44)
+        hit.icon = hit:CreateTexture(nil, "ARTWORK")
+        hit.icon:SetPoint("CENTER"); hit.icon:SetTexture(R.PATH .. [[media\textures\place-]] .. kind)
+        hit.label = U.Text(hit, name, "caption", -18, 42, 80); hit.label:SetJustifyH("CENTER")
+        hit:SetScript("OnClick", function()
+            local row = K.rowsById[id]
+            local setting = row and row:GetSetting()
+            if setting and row:Enabled() then setting:SetValue(not setting:GetValue()); w:Refresh() end
+        end)
+        R.Interact.Tip(hit, name, "Click to show or hide this kind of place.")
+        U.OnRefresh(parent, function()
+            local shown = MXP.Get(pref)
+            local size = 20 * MXP.Get("iconSize") / 100
+            hit.icon:SetSize(size, size)
+            hit.icon:SetDesaturated(not shown)
+            hit.icon:SetAlpha(shown and MXP.Get("iconOpacity") / 100 or .3)
+            hit.label:SetShown(shown and MXP.Get("labels"))
+            note:SetText(R:Enabled("mapExplore") and "An example, not your map." or "An example. Map exploration is off, so none of these show yet.")
+        end)
+    end
+end
+
+-- How the two halves of the map choices look: explored ground beside unexplored ground, and the zoom buttons.
+local function ZoomPreview(parent, width, height, w)
+    local MXP = R.MapExplorePrefs
+    if not MXP then return end
+    local art = parent:CreateTexture(nil, "BORDER")
+    art:SetPoint("TOPLEFT", 4, -4); art:SetPoint("BOTTOMRIGHT", -4, 4)
+    art:SetTexture(S.CardArt("worldMap")); S.CoverArt(art, width - 8, height - 8)
+    local veil = parent:CreateTexture(nil, "ARTWORK")
+    veil:SetPoint("TOPRIGHT", -4, -4); veil:SetSize(math.floor((width - 8) * .45), height - 8)
+    local side = U.Text(parent, "", "caption", width - math.floor(width * .45), 12, math.floor(width * .45) - 8)
+    side:SetJustifyH("CENTER")
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetPoint("BOTTOMRIGHT", -10, 10); bar:SetSize(214, 26)
+    for i, text in ipairs({ "+", "-", "World", "Back" }) do
+        local b = U.Button(bar, text, ({ 0, 30, 60, 124 })[i], 0, ({ 28, 28, 62, 56 })[i], function() end, "secondary", 26)
+        b:EnableMouse(false)
+    end
+    local zoom = U.Text(parent, "", "caption", 12, height - 26, 120)
+    local cycle = CreateFrame("Button", nil, parent)
+    cycle:SetAllPoints(veil)
+    cycle:SetScript("OnClick", function()
+        local row = K.rowsById.mapExploreUnexplored
+        local setting = row and row:GetSetting()
+        if not setting or not row:Enabled() then return end
+        local choices = MXP.UNEXPLORED
+        for i, choice in ipairs(choices) do
+            if choice[1] == setting:GetValue() then setting:SetValue(choices[i % #choices + 1][1]); break end
+        end
+        w:Refresh()
+    end)
+    R.Interact.Tip(cycle, "Unexplored ground", "Click to try the next choice.")
+    U.OnRefresh(parent, function()
+        local choice = MXP.Get("unexplored")
+        local label = ""
+        for _, entry in ipairs(MXP.UNEXPLORED) do if entry[1] == choice then label = entry[2] end end
+        if choice == "dim" then veil:SetColorTexture(0, 0, 0, .55)
+        elseif choice == "hide" or choice == "hidden" then veil:SetColorTexture(.23, .18, .11, .97)
+        else veil:SetColorTexture(0, 0, 0, 0) end
+        side:SetText("Unexplored: " .. label)
+        bar:SetShown(MXP.Get("controls"))
+        zoom:SetText(("Up to %dx zoom"):format(MXP.Get("maxZoom")))
+    end)
+end
+
 Register("worldMap", {
     intro = "Experimental seamless map exploration. Switch it off to restore the game's world map.",
     quick = { "mapExplore", "worldMap:status", "mapExploreMaxZoom" },
@@ -193,6 +279,7 @@ Register("worldMap", {
         { title = "Control zoom and movement", rows = { "mapExploreWheelStep", "mapExploreSmooth", "mapExploreControls", "worldMap:current-view" } },
         { title = "Reveal terrain", rows = { "mapExploreUnexplored", "mapExploreDetail", "mapExploreDetailStrength" } },
     },
+    previewTitle = "Example", previewHeight = 250, preview = ZoomPreview,
 })
 Register("worldMapPlaces", {
     intro = "Choose the built-in places to explore. Clicking a marker on the real map inspects its destination.",
@@ -201,6 +288,7 @@ Register("worldMapPlaces", {
         { title = "Recognize a place at a glance", rows = { "mapExploreLabels", "mapExploreIconSize", "mapExploreIconOpacity" } },
         { title = "Use the map", rows = { "worldMapPlaces:map-exploration", "~worldMapPlaces:built-in-coverage", "worldMapPlaces:inspect-a-place", "worldMapPlaces:pin-or-navigate", "worldMapPlaces:cave-markers" } },
     },
+    previewTitle = "Places on the map", previewHeight = 250, preview = PlacesPreview,
 })
 
 local function TargetPreview(parent, width, height, w)
