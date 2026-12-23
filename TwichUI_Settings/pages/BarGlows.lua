@@ -127,12 +127,17 @@ K.Page({
         -- The look a reminder kind starts from, edited on the Settings Center's design canvas. Which kind is the
         -- canvas's sample situation; a spell with its own look (Spells and looks) keeps it.
         local function Kind() return bg.sampleKind or R.BarGlowCatalog.LIST_ORDER[1] end
+        -- bg.sampleKey picks one spell of that kind instead: the canvas then edits its own look.
         local function Style(field, varType, label)
-            return K.Proxy("barGlowsStyle_" .. field, varType, label, bg.TypeField(Kind(), field),
-                function() return bg.TypeField(Kind(), field) end, function(v)
-                    if varType == NUMBER then v = math.floor(v + 0.5) end
-                    bg.SetTypeField(Kind(), field, v)
-                end)
+            local function Get()
+                if bg.sampleKey then return bg.Style(Kind(), bg.sampleKey)[field] end
+                return bg.TypeField(Kind(), field)
+            end
+            return K.Proxy("barGlowsStyle_" .. field, varType, label, bg.TypeField(Kind(), field), Get, function(v)
+                if varType == NUMBER then v = math.floor(v + 0.5) end
+                if bg.sampleKey then bg.SetSpellField(Kind(), bg.sampleKey, field, v)
+                else bg.SetTypeField(Kind(), field, v) end
+            end)
         end
         Under(K.Dropdown(Style("look", STRING, "Artwork"), function() return bg.LOOKS end, "The glow's art."), main, On)
         Under(K.Dropdown(Style("motion", STRING, "Motion"), function() return bg.MOTIONS end, "How the glow moves."), main, On)

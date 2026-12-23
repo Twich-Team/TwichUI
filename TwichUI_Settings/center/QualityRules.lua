@@ -245,7 +245,11 @@ S.Register("hazardRules", function(w)
     end
     local function Menu()
         local can = Can() and session:Id() ~= nil
-        return { { label = "Duplicate", disabled = not can, action = Duplicate },
+        local rule = Draft()
+        return { { label = "Test sound", disabled = not rule, action = function()
+                if rule then R.HazardAlerts.TestSound(rule.category) end
+            end },
+            { label = "Duplicate", disabled = not can, action = Duplicate },
             { label = "Remove alert", destructive = true, disabled = not can, action = Remove } }
     end
     local function Items()

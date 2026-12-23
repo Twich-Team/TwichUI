@@ -253,6 +253,14 @@ end
 ---------------------------------------------------------------------------
 function builders.barGlows(pane, height, w)
     local BG, D, Cat = R.BarGlows, R.BarGlowDraw, R.BarGlowCatalog
+    -- the category's look, or one spell's own
+    local function Entries(kind)
+        local out = { { value = "", label = "Category defaults" } }
+        for _, data in ipairs(kind ~= "off" and R.BarGlowsSpellsPage.EntriesOf(kind) or {}) do
+            if data.key then out[#out + 1] = { value = data.key, label = data.label, data = data } end
+        end
+        return out
+    end
     local list = {}
     for _, kind in ipairs(Cat.LIST_ORDER) do list[#list + 1] = { kind, Cat.TYPE_INFO[kind].label } end
     list[#list + 1] = { "off", "Not glowing" }
@@ -266,6 +274,7 @@ function builders.barGlows(pane, height, w)
         margins = { 100, 100 },
         scenarios = { list = list, get = function() return scene end, set = function(key)
             scene = key
+            BG.sampleKey = nil
             if key ~= "off" then BG.sampleKind = key end
         end },
         include = function(row) return Starts(row.id, "barGlowsStyle") end,
@@ -296,10 +305,27 @@ function builders.barGlows(pane, height, w)
                 buttons[i] = f
             end
             button = buttons[3]
+            local icon3 = select(1, buttons[3]:GetRegions())
+            local spellPicker = C.Dropdown(pane.ctx, pane, 210, function() return Entries(scene) end, BG.sampleKey or "", function(value)
+                BG.sampleKey = value ~= "" and value or nil
+                w:Refresh()
+            end, { maxRows = 10 })
+            S.Components.Place(spellPicker, pane, 286, 4)
             return {
                 scale = function() return 1 end,
                 update = function()
-                    if box:IsVisible() and scene ~= "off" then D.Request(owner, button, BG.Style(scene)) else Release() end
+                    if scene ~= "off" then scene = BG.sampleKind end
+                    spellPicker:SetValue(BG.sampleKey or ""); spellPicker:Refresh()
+                    local texture = icons[3]
+                    for _, entry in ipairs(Entries(scene)) do
+                        if entry.value == BG.sampleKey and entry.data then
+                            local data = entry.data
+                            local spell = data.spell or (data.entry and data.entry.spells and data.entry.spells[1])
+                            texture = spell and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spell) or texture
+                        end
+                    end
+                    icon3:SetTexture(texture)
+                    if box:IsVisible() and scene ~= "off" then D.Request(owner, button, BG.Style(scene, BG.sampleKey)) else Release() end
                     local parts = {}
                     Add(parts, group, button, "glow", "whole", "Glowing button")
                     -- the outline sits just outside the button
@@ -491,7 +517,9 @@ function builders.echoesOfFaith(pane, height)
                     local size = math.floor(R.EchoesDawn.G.canvas * 64 / R.EchoesDawn.G.reg.size + 0.5)   -- a real portrait
                     sample.Draw(c, dawn, native, charges, size, false, scene.left)
                     sample.frame:ClearAllPoints(); sample.frame:SetPoint("TOPLEFT", group, "TOPLEFT", 0, 0)
-                    local width, tall = size, size
+                    local _, _, _, px = sample.portrait:GetPoint(1)
+                    local left = dawn and (px or 0) or size / 2 - 24 - 32
+                    local width, tall = math.max(size, left + sample.right), size
                     tracker:SetShown(not native)
                     if not native then
                         R.EchoesDisplay.Render(tracker, view, c)
@@ -536,6 +564,12 @@ function S.EchoesSample(parent)
         radiance:SetBlendMode("ADD"); halo:SetBlendMode("ADD")
         gems[i] = { gem = gem, radiance = radiance, halo = halo }
     end
+    -- the player frame the portrait sits in, so the display reads at gameplay scale; the ornament draws over it
+    local unit = S.Components.UnitFrameSample(parent, "LEFT")
+    unit.portrait:SetAlpha(0)
+    unit:SetFrameLevel(parent:GetFrameLevel() + 1)
+    unit:Set(UnitName("player") or "You", "", 0.18, 0.55, 0.2, 0.16, 0.32, 0.75)
+    group:SetFrameLevel(unit:GetFrameLevel() + 3)
     local holder = R.EchoesNative.Create(group)
     local marks = {}
     for i = 1, 5 do
@@ -544,7 +578,7 @@ function S.EchoesSample(parent)
         local bar = R.EchoesSlots.NewPip(mark); bar:SetMinMaxValues(i - 1, i)
         marks[i] = { frame = mark, bar = bar }
     end
-    local sample = { frame = group, portrait = portrait, gems = gems, holder = holder }
+    local sample = { frame = group, portrait = portrait, gems = gems, holder = holder, unit = unit }
     -- charges nil: the game has not said. size: the ornament's box. fit: fill it, rather than the real portrait size.
     function sample.Draw(c, dawn, native, charges, size, fit, left)
         local lit, g = charges or 0, D.G
@@ -577,6 +611,12 @@ function S.EchoesSample(parent)
                 part:SetShown(c.vfx and c.vfxIntensity > 0 and c.vfxAmbient and on)
             end
         end
+        -- the frame follows the portrait at any size; a filled ornament preview has no room for it
+        local scale = psize / S.Components.UNIT_PORTRAIT
+        unit:SetShown(not (fit and dawn))
+        unit:SetScale(scale); unit:ClearAllPoints()
+        unit:SetPoint("TOPLEFT", portrait, "TOPLEFT", 0, 0)
+        sample.right = 181 * scale   -- from the portrait's left edge
         local beside = not dawn and native and ((charges or 0) > 0 or (c.nativeDisplay and not c.slotDisplay and charges == nil))
         holder:SetShown(beside and true or false)
         if beside then

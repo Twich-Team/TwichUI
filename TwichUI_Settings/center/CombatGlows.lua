@@ -221,8 +221,8 @@ S.Register("barGlowsSpells",function(w)
     viewport:HookScript("OnHide",function() D.Release(owner,sample) end)
     viewport:HookScript("OnShow",function() if selectedData then PaintCanvas() end end)
     local hit=CreateFrame("Button",nil,sample); hit:SetAllPoints(); hit:SetFrameLevel(sample:GetFrameLevel()+10)
-    hit:SetScript("OnClick",function() mode="look"; Paint() end)
-    R.Interact.Tip(hit,"Glow sample","Click to edit its appearance.")
+    hit:SetScript("OnClick",function() BG.sampleKind,BG.sampleKey=kind,key; R:OpenSettings("barGlows","barGlowsStyle_look") end)
+    R.Interact.Tip(hit,"Glow sample","Click to edit its look on the canvas.")
     U.Section(inspector,"Reminder inspector",14,12,inspectorW-28)
     local tabW=(inspectorW-38)/2
     local lookBtn=U.Button(inspector,"Appearance",14,48,tabW,function() mode="look"; Paint() end)
@@ -263,16 +263,23 @@ S.Register("barGlowsSpells",function(w)
         Field(pane,field,label,y,slider)
     end
     U.Section(look,"Glow style",0,0,bodyW)
-    Drop(look,"look","Artwork",38,Choices(BG.LOOKS))
-    Drop(look,"motion","Motion",84,Choices(BG.MOTIONS))
-    Field(look,"color","Color",130,C.ColorPicker(ctx,look,cw,{value={1,1,1,1},commit=function(r,g,b,a)
-        SetField("color",("%02x%02x%02x%02x"):format(math.floor((a or 1)*255+.5),math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)))
-    end}))
-    Range(look,"opacity","Strength (%)",176,10,100,5)
-    Range(look,"size","Size (%)",222,70,170,5)
-    Range(look,"speed","Speed (%)",268,25,300,5)
-    Range(look,"thickness","Pixel thickness",314,1,6,1)
-    U.Text(look,"Speed applies to moving and breathing glows. Thickness applies to pixel borders.","caption",0,370,bodyW)
+    local summary=U.Text(look,"","body",0,38,bodyW)
+    local function Design()
+        BG.sampleKind,BG.sampleKey=kind,key
+        R:OpenSettings("barGlows","barGlowsStyle_look")
+    end
+    local edit=U.Button(look,"Edit this look on the canvas",0,74,bodyW,Design,"primary")
+    local LOOK_NAMES={look="Artwork",motion="Motion",color="Color",opacity="Strength",size="Size",speed="Speed",thickness="Pixel thickness"}
+    local own={}
+    for i,field in ipairs({"look","motion","color","opacity","size","speed","thickness"}) do
+        local row=CreateFrame("Frame",nil,look); row:SetSize(bodyW,28)
+        local label=U.Text(row,LOOK_NAMES[field].." · customized","body",0,5,bodyW-100)
+        local restore=U.Button(row,"Restore",bodyW-92,1,92,function()
+            if Writable() and key then BG.SetSpellField(kind,key,field,nil); Paint() end
+        end,"secondary",24)
+        C.Tooltip(ctx,restore,{title=LOOK_NAMES[field],text="Follow the category default again."})
+        own[i]={field=field,row=row,restore=restore}
+    end
     U.Section(alerts,"When to alert",0,0,bodyW)
     Drop(alerts,"when","When to glow",38,function() return Choices(BG.WHENS,function(v) return BG.WhenFits(kind,v) end) end)
     Drop(alerts,"glowTime","Glow duration",84,Seconds(BG.GLOW_TIMES,"Until done"))
@@ -332,6 +339,18 @@ S.Register("barGlowsSpells",function(w)
                 if state.own~=own then state.own=own;state.setGlyph(own and "override" or "inherited",own and "accentText" or "supportText") end
             end
         end
+        local customized=0
+        for _,entry in ipairs(own) do
+            local mine=key~=nil and BG.SpellField(kind,key,entry.field)~=nil
+            entry.row:SetShown(mine)
+            if mine then
+                U.Place(entry.row,look,0,120+customized*30); customized=customized+1
+                entry.restore:SetEnabled(enabled)
+            end
+        end
+        summary:SetText(not key and "The starting look for every reminder in this category."
+            or customized==0 and "Follows the category's look." or "This reminder has its own look:")
+        edit:SetEnabled(enabled)
         play:SetEnabled(style.sound~=BG.NO_SOUND and R:ResolveSound(style.sound)~=nil)
         reset:SetEnabled(enabled and (not key or BG.SpellHasOwnLook(kind,key))); reset:SetLabel(key and "Use category defaults" or "Restore defaults")
         resetHint:SetText(key and "Restores inherited appearance, alerts and quantity limit." or "Restores the shipped style for this category.")
