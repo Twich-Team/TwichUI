@@ -1692,7 +1692,10 @@ function M.Start(group)
             catalogOriginalDestination=originalView and originalView.experience and originalView.task
         end
         catalogRequested=#catalog
-        if catalogRequested==0 or catalogRequested>99 then catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false end
+        if catalogRequested==0 or catalogRequested>199 then
+            R.Print("Review not started: it has %d poses and the limit is 199.",catalogRequested)
+            catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false
+        end
     end
     if not TL.Live.Begin("MIGRATION") then catalogOriginal=nil;catalogOriginalDestination=nil;catalogRequested=nil;return false end
     selection,count,reviewObstructed=group,0,nil

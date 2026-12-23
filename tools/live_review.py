@@ -17,16 +17,16 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tga"}
 NATIVE_REPORT = "Native report.txt"
 OFFLINE_LOG = "Regression results.txt"
 RUNNER_REPORT = "Runner report.json"
-MAX_REPORT_BYTES = 512_000
+MAX_REPORT_BYTES = 1_024_000
 MAX_REPORTS = 4
 SCRATCH_ROOT = re.compile(r"\s*(TwichUITestLabEvidenceDB|TwichUITestLabPassiveDB)\s*=\s*\{(.*)\}\s*", re.DOTALL)
 SCRATCH_SCHEMA = re.compile(r'\["schema"\]\s*=\s*([12])(?:\s*,|(?=\s*$))')
 SCRATCH_FIELD = re.compile(r'\s*\["(schema|finishedAt|suite|reportHex)"\]\s*=\s*(\d{1,12}|"[\w,.-]*")\s*(?:,|$)', re.ASCII)
 SCRATCH_LIST = re.compile(r'\s*,?\s*\["reports"\]\s*=\s*\{(.*)\}\s*,?\s*', re.DOTALL)
 SCRATCH_ROW = re.compile(r'\s*(?:\[[1-4]\]\s*=\s*)?\{([^{}]*)\}\s*(?:,|$)')
-CAPTURE_POSE = re.compile(r'\bcapture\.pose\.(\d{2})=([A-Za-z0-9-]+)(?=\s|$)')
+CAPTURE_POSE = re.compile(r'\bcapture\.pose\.(\d{2,3})=([A-Za-z0-9-]+)(?=\s|$)')
 CAPTURE_EPOCH = re.compile(r'\bcapture\.epoch\.\d{2}=(\d{1,12})\b')
-DESIGN_EPOCH = re.compile(r'\bcapture\.epoch\.(\d{2})=(\d{1,12})\b')
+DESIGN_EPOCH = re.compile(r'\bcapture\.epoch\.(\d{2,3})=(\d{1,12})\b')
 WOW_SCREENSHOT = re.compile(r'WoWScrnShot_(\d{6}_\d{6})(?:_\d+)?$', re.IGNORECASE)
 
 

@@ -165,7 +165,7 @@ def package(wow, output, scale=100):
         raise ValueError(f"The last capture run stopped early ({stopped.group(2).strip()}) after {len(epochs)} screenshots; "
                          f"{stopped.group(1)} cases never ran. Run the capture again and /reload before packaging. No ZIP was created.")
     expected = int(expected_value[0]) if expected_value else 26
-    if not epochs or not 1 <= expected <= 99:
+    if not epochs or not 1 <= expected <= 199:
         raise ValueError("The last saved walkthrough has no complete capture list. Finish the capture and /reload before packaging.")
     first = min(epochs)
 

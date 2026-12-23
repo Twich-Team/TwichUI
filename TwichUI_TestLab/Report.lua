@@ -16,9 +16,9 @@ TL.Report = RP
 
 RP.SCHEMA = 1
 RP.MAX_DETAIL = 240
--- A catalog can contain up to 99 independently diagnosed native poses.
+-- A catalog can contain up to 199 independently diagnosed native poses.
 -- Keep the limit synchronized with the external evidence reader.
-RP.MAX_BYTES = 512000
+RP.MAX_BYTES = 1024000
 
 local WORD = { pass = "PASS", fail = "FAIL", error = "ERROR", skipped = "SKIP", timeout = "TIMEOUT", stopped = "STOP", pending = "PENDING", running = "RUNNING" }
 
