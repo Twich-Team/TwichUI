@@ -77,7 +77,7 @@ Owner approval is required for every row that is not `Approved`.
 |---|---|---|---|---|---|---|
 | Adventure Center overview (`adventure`) | Standard | 30 | Built | Awaiting owner acceptance | None recorded | Group finder and run summary |
 | Adventure Center: Group Finder and Recruitment tabs | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Listing workflow |
-| Adventure Center: Tank Assist tab | Standard | 31 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Route following in a dungeon |
+| Adventure Center: Tank Assist tab | Standard | 31 | Built | Refinement required | Numeric map size sliders where direct resize is expected | Route following in a dungeon |
 | Dungeon Tracker (`adventureTracker`, `adventureTrackerLook`) | Canvas | 16-29 | Adjusted this batch | Approved (reference editor) | Menu and popover placement changed since approval | Tracker during a run |
 | Camping bar (`camping`) | Canvas | 43, 58 | Adjusted this batch | Approved (editing) | Popover placement changed since approval | Secure camping actions |
 | Camping rest reminder (`campingRest`) | Canvas | 44 | Built | Awaiting owner acceptance | None recorded | Rest behavior |
@@ -90,7 +90,7 @@ Owner approval is required for every row that is not `Approved`.
 | NPC Knowledge list and records (`npcs`, `npcsKnowledge`, `npcsList`) | Standard | 33 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Sending records |
 | Guild Locations (`guildLocations`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Guild members |
 | Cozy Sleeping Bag: quest guide, screen button, notice (`cozyBag`) | Canvas | 51, 64 (old design) | Rebuilt this batch | Awaiting owner acceptance | None recorded | Quest progress on a real character |
-| RestedXP (`restedxp`) | Standard | 34 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | With RestedXP installed |
+| RestedXP (`restedxp`) | Standard | 34 | Built | Awaiting owner acceptance | Only the not installed state was seen | With RestedXP installed |
 
 ## Inventory & Economy
 
@@ -105,7 +105,7 @@ Owner approval is required for every row that is not `Approved`.
 | Junk marking (`junkMarking`) | Rule Studio | 07-09 | Built | Awaiting owner acceptance | None recorded | Selling marked items |
 | Workshop (`workshop`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Saved market data |
 | Magic Inventory (`magicInventory`) | Rule Studio | 13-15 | Built | Awaiting owner acceptance | Destinations, safeguards, guild bank and sharing tabs unreviewed | Mail and bank transfers |
-| Auction House (`auction`) | Standard | 06 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Listing at an auctioneer |
+| Auction House (`auction`) | Standard | 06 | Built | Awaiting owner acceptance | Preview is a made-up example, not the game's selling tab; owner to say whether that is enough | Listing at an auctioneer |
 
 ## Quality of Life
 
