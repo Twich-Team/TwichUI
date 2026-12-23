@@ -31,7 +31,7 @@ function Content.Register(provider)
     table.sort(Content.providers, function(a, b) return a.order < b.order end)
 end
 
-local TOP, BODY, LEFT, RIGHT, GAP = 42, 540, 200, 300, 10
+local TOP, BODY, LEFT, RIGHT, GAP = 42, 520, 200, 300, 10
 local BOX, MARGIN = 300, 20   -- the waiting size, and the room for locks beside the tooltip
 local NEWER = "These settings were saved by a newer TwichUI, so they are left alone."
 
