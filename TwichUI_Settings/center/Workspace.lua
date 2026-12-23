@@ -87,7 +87,8 @@ function U.Workspace(w,spec)
         U.Text(w,spec.intro,"body",0,0,width-20); yTop=42
     end
     local children=page.children or {}
-    if #children>0 and not spec.append then
+    -- a feature with workspaces already shows its pages in the selector above
+    if #children>0 and not spec.append and not S.WorkspaceOf(page.key) then
         local x,y=0,yTop
         for _,child in ipairs(children) do
             local route=child.key; local button=U.Button(w,child.nav or child.name,x,y,180,function() U.Go(route) end,"secondary",34)

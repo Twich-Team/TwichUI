@@ -96,6 +96,40 @@ end
 -- inside one route. A feature with one task has no entry here and shows no selector.
 ---------------------------------------------------------------------------
 S.Workspaces = {
+    chatClean = {
+        { route = "chatClean", label = "Channels", icon = "chatCleaning" },
+        { route = "chatCleanRules", label = "Your Filters", icon = "reviewChanges" },
+        { route = "chatCleanLive", label = "Live Test", icon = "troubleshooting" },
+    },
+    worldMap = {
+        { route = "worldMap", label = "Map", icon = "mapsNavigation" },
+        { route = "worldMapPlaces", label = "World Places", icon = "mapPins" },
+    },
+    hazard = {
+        { route = "hazard", label = "Sounds", icon = "hazardAlerts" },
+        { route = "hazardRules", label = "Aura Rules", icon = "reviewChanges", count = function()
+            local list = R.Hazard and R.Hazard.List()
+            return list and (#list == 1 and "1 rule" or #list .. " rules")
+        end },
+    },
+    barGlows = {
+        { route = "barGlows", label = "General", icon = "barGlows" },
+        { route = "barGlowsSpells", label = "Spells", icon = "reviewChanges" },
+    },
+    pins = {
+        { route = "pins", label = "Pins", icon = "mapPins" },
+        { route = "pings", label = "Pings", icon = "notifications" },
+        { route = "pinsLook", label = "Appearance", icon = "appearance" },
+    },
+    npcs = {
+        { route = "npcs", label = "Map Markers", icon = "mapPins" },
+        { route = "npcsKnowledge", label = "Your Knowledge", icon = "reviewChanges" },
+        { route = "npcsList", label = "Sharing", icon = "profilesSharing" },
+    },
+    chronicle = {
+        { route = "chronicle", label = "Journal", icon = "journeyChronicle" },
+        { route = "chronicleLook", label = "Appearance", icon = "appearance" },
+    },
     lootRolls = {
         { route = "lootRolls", label = "Rolls & Notifications", icon = "notifications" },
         { route = "lootRules", label = "Automatic Rolling", icon = "reviewChanges", count = function()
@@ -123,8 +157,9 @@ S.Workspaces = {
 }
 
 -- The feature whose workspaces include this route, or nil.
+S.ROUTE_ALIAS = { adventureTrackerLook = "adventureTracker", chatCleanChannels = "chatClean" }
 function S.WorkspaceOf(route)
-    if route == "adventureTrackerLook" then return "adventureTracker" end
+    route = S.ROUTE_ALIAS[route] or route
     for feature, items in pairs(S.Workspaces) do
         for _, item in ipairs(items) do if item.route == route then return feature end end
     end

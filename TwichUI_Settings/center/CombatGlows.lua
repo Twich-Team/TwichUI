@@ -113,7 +113,6 @@ S.Register("barGlowsSpells",function(w)
         categoryChoices[#categoryChoices+1]={value=v,label=Cat.TYPE_INFO[v].label,tooltip=Cat.TYPE_INFO[v].tip}
     end
     U.Section(shelf,"Reminders",12,12,shelfW-24)
-    U.Button(shelf,"General settings",12,height-46,shelfW-24,function() U.Go("barGlows") end)
     local scroll,list
     local pick=C.Dropdown(ctx,shelf,shelfW-24,categoryChoices,kind,function(v)
         kind=v; key=nil; selectedData=nil; Paint(); scroll:SetVerticalScroll(0)

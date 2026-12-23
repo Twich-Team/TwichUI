@@ -298,10 +298,7 @@ end
 
 local function PinSample(parent,width,height,w)
     local map=MapSample(parent,width,math.min(280,height),"pin",w)
-    if w.page=="pins" then
-        U.Button(parent,"Map pings",0,294,width,function() U.Go("pings") end,"secondary",34)
-        U.Button(parent,"Pin appearance",0,336,width,function() U.Go("pinsLook") end,"secondary",34)
-    elseif w.page=="pinsLook" then
+    if w.page=="pinsLook" then
         local PL=R.PinsLook
         local panel=CreateFrame("Frame",nil,parent,"BackdropTemplate")
         U.Place(panel,parent,8,10,width-16,250)
@@ -496,7 +493,6 @@ AdventurePage("chronicle",{
     tabs={
         Tab("overview","Overview",Rows("Your Chronicle","chronicle","chronicle:journey-chronicle","welcomeBack","chronicleClock")),
         Tab("recording","Recording",Group("Moments to remember","Automatic entries")),
-        Tab("appearance","Appearance",Group("Customize the journal","Appearance")),
     },
 })
 AdventurePage("chronicleLook",{
@@ -543,12 +539,11 @@ local function PinStatus(frame,width,w)
 end
 
 AdventurePage("pins",{
-    previewTitle="Sample personal and group pins",preview=PinSample,previewHeight=380,
+    previewTitle="Sample personal and group pins",preview=PinSample,previewHeight=300,
     tabs={
         {key="overview",label="Overview",build=PinStatus,buildFirst=true,
             groups={Group("Pin features","Party pins","Waypoint commands"),Group("Place and find pins","Placing and showing")}},
         Tab("alerts","Alerts",Group("Data bar and alerts","Data bar","Sound")),
-        Tab("appearance","Appearance",Group("Pin window","Appearance")),
     },
 })
 AdventurePage("pings",{

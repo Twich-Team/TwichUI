@@ -24,69 +24,12 @@ end
 ---------------------------------------------------------------------------
 -- Overview
 ---------------------------------------------------------------------------
-S.Register("chatClean", function(w)
-    w.hasWorkspace = true
-    local CC = R.ChatClean
-    Watched(w)
-    local used = {}
-    local head = H.Card(w, w, "Chat cleaning", w.width, used)
-    head.Add("chatClean", { label = "Clean public channels", controlWidth = 64 })
-    local state = U.Text(head.frame, "", "supporting", 0, 0, head.inner)
-    head.Block(state, 20)
-    local width = H.ColumnWidth(w, 3)
-    local tiles = {}
-    local function Tile(index, route, title, button)
-        local panel = U.Panel(w, (index - 1) * (width + 14), 0, width, 236)
-        U.Section(panel, title, 14, 10, width - 28)
-        local body = U.Text(panel, "", "body", 14, 46, width - 28)
-        body:SetMaxLines(7)
-        U.Button(panel, button, 14, 190, width - 28, function() U.Go(route) end, "primary")
-        tiles[#tiles + 1] = panel
-        for _, row in ipairs(K.pages.chatClean.rows) do
-            if row.kind == "status" or row.kind == "button" then
-                local id = row.id
-                local target = (id:find("your-rules", 1, true) or id:find("custom-rules", 1, true)) and "chatCleanRules"
-                    or id:find("live-view", 1, true) and "chatCleanLive" or "chatCleanChannels"
-                if target == route then w.focus[id] = panel end
-            end
-        end
-        return body
-    end
-    local channels = Tile(1, "chatCleanChannels", "Channels and filters", "Choose channels")
-    local rules = Tile(2, "chatCleanRules", "Your filters", "Edit filters")
-    local live = Tile(3, "chatCleanLive", "Test and watch", "Open live view")
-    U.OnRefresh(w, function()
-        state:SetText(not CC.Enabled() and "Off · nothing is hidden" or CC.Active() and "On · hiding matches in your chosen channels"
-            or "On, but no channel has a filter or rule")
-        local names = {}
-        for _, channel in ipairs(CC.KnownChannels()) do
-            local choice = channel.choice
-            if choice and choice.on then
-                local filters = {}
-                for _, category in ipairs(CC.CATEGORIES) do if choice[category.key] then filters[#filters + 1] = category.short or category.label end end
-                -- a tile holds a line per channel: a long list of filter names would push the last channels out of sight
-                local used = #filters == #CC.CATEGORIES and "every built-in filter"
-                    or #filters > 2 and ("%d of %d built-in filters"):format(#filters, #CC.CATEGORIES)
-                    or #filters > 0 and table.concat(filters, ", ") or "your filters only"
-                names[#names + 1] = Plain(channel.label) .. "  ·  " .. used
-            end
-        end
-        channels:SetText(#names > 0 and table.concat(names, "\n") or "No channel chosen")
-        local list, on = CC.Rules(), {}
-        for _, rule in ipairs(list) do if rule.enabled then on[#on + 1] = Plain(CC.RuleName(rule)) end end
-        rules:SetText(#list == 0 and "No filters of your own yet" or ("%d of %d on\n%s"):format(#on, #list, table.concat(on, "\n")))
-        local stats = CC.Stats()
-        live:SetText(("%d checked this session\n%d hidden"):format(stats.checked or 0, stats.hidden or 0))
-        local y = head.layout() + 14
-        for index, tile in ipairs(tiles) do U.Place(tile, w, (index - 1) * (width + 14), y) end
-        w:SetHeight(y + 240)
-    end)
-end)
-
 ---------------------------------------------------------------------------
 -- Channels: every channel against every built-in filter
 ---------------------------------------------------------------------------
-S.Register("chatCleanChannels", function(w)
+-- The feature opens here: its master switch over the channel matrix. Filters and the live test are its other
+-- workspaces.
+S.Register("chatClean", function(w)
     w.hasWorkspace = true
     local CC = R.ChatClean
     Watched(w)
@@ -94,7 +37,14 @@ S.Register("chatCleanChannels", function(w)
     local nameWidth, onWidth, rulesWidth = 250, 90, 80
     local categories = CC.CATEGORIES
     local cell = math.floor((width - 28 - nameWidth - onWidth - rulesWidth) / #categories)
+    local head = H.Card(w, w, "Chat cleaning", width, {})
+    head.Add("chatClean", { label = "Clean public channels", controlWidth = 64 })
+    local state = U.Text(head.frame, "", "supporting", 0, 0, head.inner)
+    head.Block(state, 20)
     local panel = U.Panel(w, 0, 0, width, 200)
+    for _, key in ipairs({ "chatClean", "chatCleanChannels" }) do
+        for _, row in ipairs(K.pages[key] and K.pages[key].rows or {}) do w.focus[row.id] = panel end
+    end
     U.Section(panel, "Channels and filters", 14, 10, width - 28)
     U.Text(panel, "Clean turns a channel's filtering on. Each tick hides that kind of message there. Hover a heading for what it catches.",
         "supporting", 14, 38, width - 28):SetMaxLines(1)
@@ -168,7 +118,11 @@ S.Register("chatCleanChannels", function(w)
         local y = 88 + math.max(1, #list) * 46 + 10
         U.Place(reset, panel, 14, y)
         reset:SetEnabled(CC.Customized())
-        panel:SetHeight(y + 46); w:SetHeight(y + 50)
+        state:SetText(not CC.Enabled() and "Off · nothing is hidden" or CC.Active() and "On · hiding matches in your chosen channels"
+            or "On, but no channel has a filter or rule")
+        local top = head.layout() + 14
+        U.Place(panel, w, 0, top)
+        panel:SetHeight(y + 46); w:SetHeight(top + y + 50)
     end)
     -- joining and leaving channels redraws the matrix, only while it is on screen
     local events = CreateFrame("Frame", nil, panel)
@@ -177,6 +131,8 @@ S.Register("chatCleanChannels", function(w)
     w:HookScript("OnShow", function() for _, e in ipairs(names) do events:RegisterEvent(e) end end)
     w:HookScript("OnHide", function() events:UnregisterAllEvents() end)
 end)
+
+S.Register("chatCleanChannels", S.pages.chatClean)
 
 ---------------------------------------------------------------------------
 -- Your filters: the shared rule library and header beside one filter's settings. A filter is a piece of text, not
@@ -537,20 +493,12 @@ S.Register("hazard", function(w)
         card.column = index
         cards[#cards + 1] = card
     end
-    local rules = U.Panel(w, 0, 0, w.width, 62)
-    local ruleText = U.Text(rules, "", "body", 14, 22, w.width - 260)
-    U.Button(rules, "Edit aura rules", w.width - 214, 15, 200, function() U.Go("hazardRules") end, "primary")
     local rest = H.Card(w, w, "Built-in rules and reset", w.width, used)
     for _, id in ipairs(H.Rest("hazard", used)) do rest.Add(id) end
     U.OnRefresh(w, function()
         local y = head.layout()
         U.Place(head.frame, w, 0, 0)
         y = H.Columns(w, cards, y + 14, count)
-        U.Place(rules, w, 0, y)
-        local on = 0
-        for _, rule in ipairs(HZ.List()) do if rule.enabled then on = on + 1 end end
-        ruleText:SetText(("Your aura rules: %d, %d on"):format(#HZ.List(), on))
-        y = y + 76
         U.Place(rest.frame, w, 0, y)
         w:SetHeight(y + rest.layout() + 4)
     end)

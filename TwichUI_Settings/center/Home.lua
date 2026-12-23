@@ -155,56 +155,10 @@ local function FeatureTile(parent, x, y, width, height, page, selected, click)
     return cell
 end
 
-local quickRows = {
-    healerWatch = {{"healerWatch", "Enabled"}, {"healerWatchPreset","Preset"}, {"healerWatchShowBar","Mana bar"}},
-    food = {{"foodDrink", "Enabled"}, {"foodDrinkLayout", "Layout"}, {"foodDrinkShowCount", "Item count"}},
-    qol = {{"qolSummons", "Accept summons"}, {"qolResurrect", "Accept resurrection"}, {"qolDuels", "Decline duels"}},
-}
-
-local function FeatureDetail(parent, width, y, page)
-    local panel = U.Panel(parent, 0, y, width, 245)
-    U.Icon(panel, page.def.icon, 14, 12, 54)
-    U.Text(panel, page.name, "heading", 82, 13, width-276)
-    local detailStatus = U.Text(panel, "", "muted", 82, 41, width-276)
-    U.Button(panel, S.CanOpen(page.key) and "Open full settings ›" or "Open previous settings ›", width-230, 15, 212, function() U.Go(page.key) end, "primary", 36)
-    local function RefreshStatus() detailStatus:SetText(PageStatus(page)) end
-    U.OnRefresh(panel, RefreshStatus)
-    RefreshStatus()
-    local left = math.floor(width*.47)
-    local rows=quickRows[page.key]
-    local stage = U.Panel(panel,14,75,left-14,153)
-    local holder=CreateFrame("Frame",nil,stage)
-    U.Place(holder,stage,5,5,left-24,143)
-    local available=U.FeaturePreview(holder,page.key,left-24,143)
-    if available then
-        U.OnRefresh(panel,function()
-            if panel:IsVisible() then U.FeaturePreview(holder,page.key,left-24,143) end
-        end)
-    else
-        -- nothing to draw: the words take the sample's place instead of a large icon standing in for one
-        stage:Hide()
-        if rows then U.Text(panel, page.def.description or "", "body", 14, 87, left-28) end
-    end
-    local rightX,rightW=left+16,width-left-34
-    if rows then
-        U.Section(panel, "Quick settings", rightX, 77, rightW)
-        for i, row in ipairs(rows) do
-            U.Field(panel,row[1],rightX,105+(i-1)*39,rightW,{label=row[2]})
-        end
-    elseif available then
-        U.Text(panel, page.def.description or (page.def.overview and page.def.overview.tip) or "", "body", rightX, 87, rightW)
-    else
-        U.Text(panel, page.def.description or (page.def.overview and page.def.overview.tip) or "", "body", 14, 78, width-28)
-        panel:SetHeight(128)
-        return panel,142
-    end
-    return panel,259
-end
-
 local function DrawDirectory(w, initialGroup)
     local width=w.width
     local selected,group,news=nil,initialGroup,false
-    local tiles,headers,details={},{},{}
+    local tiles,headers={},{}
     local title=initialGroup and GroupLabel(initialGroup) or "Explore TwichUI"
     U.Text(w,title,"title",0,0,width)
     local yStart=42
@@ -228,7 +182,7 @@ local function DrawDirectory(w, initialGroup)
     local cellH=math.floor(cellW/2.2)
     local featuredW=cols>1 and math.floor((width-GAP)/2) or width
     local featuredH=math.floor(featuredW/2.7)
-    local empty=U.Text(w,"Nothing here yet. New and updated features appear after an update.","muted",0,yStart,width); empty:Hide()
+    local empty=U.Text(w,"You're caught up. New and updated features appear here after an update.","muted",0,yStart,width); empty:Hide()
     local lastNews
     local function NewsSignature()
         local keys={}
@@ -238,7 +192,6 @@ local function DrawDirectory(w, initialGroup)
     Draw=function()
         for _,cell in pairs(tiles) do cell:Hide() end
         for _,header in pairs(headers) do header:Hide() end
-        for _,item in pairs(details) do item.frame:Hide() end
         if show then show:SetValue(news and "new" or "all"); pick:SetValue(group or "all") end
         lastNews=news and NewsSignature() or nil
         if news and selected and not (D and D.Badge(selected.key)) then selected=nil end
@@ -280,10 +233,12 @@ local function DrawDirectory(w, initialGroup)
                         U.Place(header,w,0,y,width); header:Show(); y=y+31
                     end
                     local lead,rest={},{}
+                    -- a category of one or two features leads with all of them, so its page is not mostly bare
+                    local small=initialGroup and #pages<=2
                     for _,page in ipairs(pages) do
-                        if FEATURED[page.key] then lead[#lead+1]=page else rest[#rest+1]=page end
+                        if FEATURED[page.key] or small then lead[#lead+1]=page else rest[#rest+1]=page end
                     end
-                    table.sort(lead,function(a,b) return FEATURED[a.key]<FEATURED[b.key] end)
+                    table.sort(lead,function(a,b) return (FEATURED[a.key] or 9)<(FEATURED[b.key] or 9) end)
                     local per=math.min(cols,2)
                     for i,page in ipairs(lead) do
                         local cw=#lead==1 and width or featuredW
@@ -294,29 +249,9 @@ local function DrawDirectory(w, initialGroup)
                         Cell(page,((i-1)%cols)*(cellW+GAP),y+math.floor((i-1)/cols)*(cellH+GAP),cellW,cellH)
                     end
                     y=y+math.ceil(#rest/cols)*(cellH+GAP)+GAP; found=found+#pages
-                    if selected and selected.group==category.key then
-                        if not details[selected.key] then
-                            local frame,height=FeatureDetail(w,width,y,selected)
-                            details[selected.key]={frame=frame,height=height}
-                        end
-                        local item=details[selected.key]; U.Place(item.frame,w,0,y,width,item.height-14); item.frame:Show(); y=y+item.height
-                    end
                 end
             end
         end
-        end
-        -- A category of one or two features would leave most of the page bare: show each one's sample and main
-        -- switches under its card.
-        if initialGroup and found>0 and found<=2 then
-            for _,page in ipairs(K.GroupPages(initialGroup)) do
-                if not page.failed then
-                    if not details[page.key] then
-                        local frame,height=FeatureDetail(w,width,y,page)
-                        details[page.key]={frame=frame,height=height}
-                    end
-                    local item=details[page.key]; U.Place(item.frame,w,0,y,width,item.height-14); item.frame:Show(); y=y+item.height
-                end
-            end
         end
         empty:SetShown(found==0)
         if found==0 then y=y+38 end
