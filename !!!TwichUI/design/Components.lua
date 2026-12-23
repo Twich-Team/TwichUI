@@ -648,8 +648,10 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     local skin = C.Slice(ctx, b, "Controls/" .. base, height)
     if variant == "nav" then skin:SetShown(false) end
     local text = C.Text(ctx, b, variant == "nav" and "navigation" or "controlLabel", label)
-    local inset = variant == "nav" and 16 or 10
-    text:SetPoint("LEFT", inset, 0); text:SetPoint("RIGHT", -10, 0)
+    -- a one-sign button keeps its sign: the usual padding leaves it too little room and the client cuts it to a dot
+    local edge = (width or 0) > 0 and width <= 36 and 4 or 10
+    local inset = variant == "nav" and 16 or edge
+    text:SetPoint("LEFT", inset, 0); text:SetPoint("RIGHT", -edge, 0)
     text:SetJustifyH(variant == "nav" and "LEFT" or "CENTER")
     text:SetJustifyV("MIDDLE"); text:SetWordWrap(false)
     text:SetHeight(math.min(height, D.Tokens.typography[variant == "nav" and "navigation" or "controlLabel"].lineHeight + 4))

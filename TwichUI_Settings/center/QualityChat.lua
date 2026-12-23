@@ -64,7 +64,11 @@ S.Register("chatClean", function(w)
             if choice and choice.on then
                 local filters = {}
                 for _, category in ipairs(CC.CATEGORIES) do if choice[category.key] then filters[#filters + 1] = category.short or category.label end end
-                names[#names + 1] = Plain(channel.label) .. "  ·  " .. (#filters > 0 and table.concat(filters, ", ") or "your filters only")
+                -- a tile holds a line per channel: a long list of filter names would push the last channels out of sight
+                local used = #filters == #CC.CATEGORIES and "every built-in filter"
+                    or #filters > 2 and ("%d of %d built-in filters"):format(#filters, #CC.CATEGORIES)
+                    or #filters > 0 and table.concat(filters, ", ") or "your filters only"
+                names[#names + 1] = Plain(channel.label) .. "  ·  " .. used
             end
         end
         channels:SetText(#names > 0 and table.concat(names, "\n") or "No channel chosen")

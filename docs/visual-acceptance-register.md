@@ -2,6 +2,9 @@
 
 This register records the visual and experience state of every Settings Center page, secondary view, editor and dialog. It is separate from the [coverage matrix](settings-experience-coverage.md), which records what was migrated. Migration is not acceptance.
 
+Latest native evidence: the full `acceptance` capture of `be5eeaec` (revision `22d252578457`, 120 of 120 screens,
+121 of 121 cases, no new Lua errors or blocked actions). Fixes made after it have not been seen in the client.
+
 ## Rules
 
 - **Approved** may be set only when the owner has said so explicitly. Claude may recommend approval in a report but never records it from its own inspection.
@@ -23,52 +26,52 @@ Owner approval is required for every row that is not `Approved`.
 | TwichUI Canvas concept (shared) | Canvas | 38-65 | Built | Approved | Per-page Canvas editors are tracked separately | None |
 | Shared Canvas visual foundation: panels, grid, toolbars, overflow | Canvas | native review of `ead3a4dc` | Built | Approved (foundation, 2026-12-22) | None recorded | None |
 | Feature Workspace selectors (shared) | Shell | native review of `ead3a4dc` | Built | Approved (foundation, 2026-12-22) | None recorded | None |
-| Home (`overview`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Attention cards with real conditions |
+| Home (`overview`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Attention cards with real conditions |
 | Explore (`explore`) | Standard | none | Cards rebuilt | Awaiting owner acceptance | None recorded | None recorded |
 | Feature cards: every category directory and Explore | Standard | none yet | Rebuilt with the card collection | Approved (illustrated cards: art, hierarchy, styling; 2026-12-23) | Explore filtering and the New & Updated grid changed afterwards | Hover, new and updated marks, narrow width |
-| What's New (`whatsNew`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | New and Updated marks after an upgrade |
-| Search and search results | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Focus of a result inside a lazily built tab |
+| What's New (`whatsNew`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | New and Updated marks after an upgrade |
+| Search and search results | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Focus of a result inside a lazily built tab |
 | Unlock & Layout (shell button, `skins` layouts) | Workflow | none | Built | Not reviewed | Legacy layout window still owns layout packages | Move and lock elements in game |
 
 ## Interface
 
 | Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
 |---|---|---|---|---|---|---|
-| Chat cleaning (`chatClean`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | None recorded |
+| Chat cleaning (`chatClean`) | Standard | none | Built | Awaiting owner acceptance | Channel tile cut off a long filter list in be5eeaec; fixed afterwards, not yet seen in the client | None recorded |
 | Chat cleaning rules (`chatCleanRules`) | Rule Studio | 40 | Built | Awaiting owner acceptance | None recorded | Filters against live chat |
 | Chat cleaning channels (`chatCleanChannels`) | Standard | 41 | Built | Awaiting owner acceptance | Column help added; not yet seen in the client | Channel joins |
-| Chat cleaning live view (`chatCleanLive`) | Standard | 42 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Live hidden messages |
-| Tooltips, general tab (`tooltips`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | None recorded |
+| Chat cleaning live view (`chatCleanLive`) | Standard | 42 | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Live hidden messages |
+| Tooltips, general tab (`tooltips`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | None recorded |
 | Tooltip Designer tab (`tooltips`) | Canvas | none | Rebuilt this batch | Awaiting owner acceptance | Line and text states reviewed in the simulator; background and border stay the game's | Designed lines on real item tooltips |
-| Map Toolbar (`mapToolbar`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Toolbar on the map |
-| World Map and map places (`worldMap`, `worldMapPlaces`) | Standard | none | Built | Awaiting owner acceptance | Example samples added after de20f0ca; reviewed in simulator renders with game art, not yet seen in the client | Pins on the real map |
+| Map Toolbar (`mapToolbar`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Toolbar on the map |
+| World Map and map places (`worldMap`, `worldMapPlaces`) | Standard | none | Built | Awaiting owner acceptance | Zoom "+" button drawn as a dot in be5eeaec; fixed afterwards, not yet seen in the client | Pins on the real map |
 | Target and player portraits (`targetArt`, `classPortrait`) | Standard | none | Built | Awaiting owner acceptance | Sample label fixed; reviewed in simulator renders with game art, not yet seen in the client | Portraits on real units |
-| Skins (`skins`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Skinned Blizzard frames |
+| Skins (`skins`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Skinned Blizzard frames |
 
 ## Combat
 
 | Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
 |---|---|---|---|---|---|---|
-| Healer Watch (`healerWatch`) | Canvas | none in 217b835473e0 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Secure casting and combat behavior |
-| Return the Favor (`buffBack`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Buff return in a group |
+| Healer Watch (`healerWatch`) | Canvas | none in 217b835473e0 | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Secure casting and combat behavior |
+| Return the Favor (`buffBack`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Buff return in a group |
 | Markers: target cycle (`markersTarget`) | Standard | 38 | Built | Approved (ordering) | None recorded | Keybind marking |
 | Markers: marker bar (`markersBar`) | Canvas | 39, 57 | Adjusted this batch | Approved (editing) | Popover placement changed since approval | Secure markers in a group |
-| Markers: world markers and overview (`markersWorld`, `markers`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | World markers in a raid |
+| Markers: world markers and overview (`markersWorld`, `markers`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | World markers in a raid |
 | Class Resources (`classBars`, `classBarsLayout`, `classBarsLook`, `classBarsEffects`) | Canvas | none | Built | Awaiting owner acceptance | Sample magnified and says when off; reviewed in simulator renders, not yet seen in the client | Live resources per class |
-| Action Bar Glows (`barGlows`, `barGlowsSpells`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Glows in combat |
-| Execute Range (`executeRange`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Threshold in combat |
-| Echoes of Faith (`echoesOfFaith`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Spell IDs not confirmed in game |
+| Action Bar Glows (`barGlows`, `barGlowsSpells`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Glows in combat |
+| Execute Range (`executeRange`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Threshold in combat |
+| Echoes of Faith (`echoesOfFaith`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Spell IDs not confirmed in game |
 
 ## Alerts
 
 | Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
 |---|---|---|---|---|---|---|
-| Notifications (`notifications`) | Standard | 46 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Cards during play |
+| Notifications (`notifications`) | Standard | 46 | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Cards during play |
 | Notification appearance (`notificationsLook`) | Canvas | 47, 61 | Adjusted this batch | Awaiting owner acceptance | None recorded | Cards on screen |
-| Foresight rules (`reminders`) | Rule Studio | none in 217b835473e0 | Adjusted this batch | Awaiting owner acceptance | None found in the full review of de20f0ca | Rule evaluation in game |
+| Foresight rules (`reminders`) | Rule Studio | none in 217b835473e0 | Adjusted this batch | Awaiting owner acceptance | None found in the native review of be5eeaec | Rule evaluation in game |
 | Foresight appearance, artwork and templates (secondary views) | Canvas | none in 217b835473e0 | Built | Awaiting owner acceptance | Reviewed in the simulator without game art | Reminder display in game |
-| Known ammunition (`ammoCustom`) | Standard | none | Built | Awaiting owner acceptance | Picker hint was cut off; fixed after de20f0ca | Hunter ammunition |
-| Hazard alerts (`hazard`) | Standard | 48 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Sounds in combat |
+| Known ammunition (`ammoCustom`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Hunter ammunition |
+| Hazard alerts (`hazard`) | Standard | 48 | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Sounds in combat |
 | Hazard rules (`hazardRules`) | Rule Studio | 49 | Built | Awaiting owner acceptance | Says what you will hear under the condition; the one condition editor stays sparse until Rule Studio 2 | Aura matching |
 
 ## Adventure
@@ -76,19 +79,19 @@ Owner approval is required for every row that is not `Approved`.
 | Feature or page | Experience | Evidence | Implementation | Visual acceptance | Known UX defects | Functional verification outstanding |
 |---|---|---|---|---|---|---|
 | Adventure Center overview (`adventure`) | Standard | 30 | Built | Awaiting owner acceptance | None recorded | Group finder and run summary |
-| Adventure Center: Group Finder and Recruitment tabs | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Listing workflow |
+| Adventure Center: Group Finder and Recruitment tabs | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Listing workflow |
 | Adventure Center: Tank Assist tab | Standard | 31 | Built | Awaiting owner acceptance | Map window can be sized by dragging; dragging not yet tried in the client | Route following in a dungeon |
 | Dungeon Tracker (`adventureTracker`, `adventureTrackerLook`) | Canvas | 16-29 | Adjusted this batch | Approved (reference editor) | Menu and popover placement changed since approval | Tracker during a run |
 | Camping bar (`camping`) | Canvas | 43, 58 | Adjusted this batch | Approved (editing) | Popover placement changed since approval | Secure camping actions |
 | Camping rest reminder (`campingRest`) | Canvas | 44 | Built | Awaiting owner acceptance | None recorded | Rest behavior |
-| Fishing overview, assistance, presentation (`fishing`) | Standard | 32 (HUD tab) | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Fishing flow |
+| Fishing overview, assistance, presentation (`fishing`) | Standard | 32 (HUD tab) | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Fishing flow |
 | Fishing HUD (`fishingHud`) | Canvas | 32, 62 | Rebuilt this batch | Awaiting owner acceptance | Elements have fixed artwork, so no font or color tools | HUD while fishing |
 | Journey Chronicle (`chronicle`, `chronicleLook`) | Standard | 36 | Built | Awaiting owner acceptance | Appearance tab unreviewed | Entries over time |
 | Pins and Pings (`pins`, `pings`, `pinsLook`) | Standard | 37 | Built | Awaiting owner acceptance | Appearance tab and empty state unreviewed | Party pins with a second client |
-| Navigation (`navigation`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Routing in the world |
+| Navigation (`navigation`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Routing in the world |
 | Navigation appearance (`navigationLook`) | Canvas | 35, 63 | Rebuilt this batch | Awaiting owner acceptance | None recorded | Trail on the real map |
-| NPC Knowledge list and records (`npcs`, `npcsKnowledge`, `npcsList`) | Standard | 33 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Sending records |
-| Guild Locations (`guildLocations`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Guild members |
+| NPC Knowledge list and records (`npcs`, `npcsKnowledge`, `npcsList`) | Standard | 33 | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Sending records |
+| Guild Locations (`guildLocations`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Guild members |
 | Cozy Sleeping Bag: quest guide, screen button, notice (`cozyBag`) | Canvas | 51, 64 (old design) | Rebuilt this batch | Awaiting owner acceptance | None recorded | Quest progress on a real character |
 | RestedXP (`restedxp`) | Standard | 34 | Built | Awaiting owner acceptance | Only the not installed state was seen | With RestedXP installed |
 
@@ -98,12 +101,12 @@ Owner approval is required for every row that is not `Approved`.
 |---|---|---|---|---|---|---|
 | Gear comparison (`gear`) | Standard | 52 | Built | Awaiting owner acceptance | None recorded | Upgrade hints on real items |
 | Stat weights (`statWeights`) | Standard | 53, 65 (old design) | Rebuilt this batch | Awaiting owner acceptance | Class icons appear only for the current character | Weights against real gear |
-| Loot rolls: cards, countdown, victory (`lootRolls`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Real rolls |
+| Loot rolls: cards, countdown, victory (`lootRolls`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Real rolls |
 | Loot roll rules (`lootRules`) | Rule Studio | 10-12 | Built | Awaiting owner acceptance | Sample card is small | Automatic rolls |
 | Restock purchases (`restock`) | Canvas | 04, 05, 55, 56 | Adjusted this batch | Awaiting owner acceptance | Fill and border samples render in simulator renders with game art; not yet seen in the client | Vendor purchase confirmation |
 | Restock supply list (`restockItems`) | Standard | 01-03 | Built | Awaiting owner acceptance | Same blank page limitation | Purchases at a vendor |
 | Junk marking (`junkMarking`) | Rule Studio | 07-09 | Built | Awaiting owner acceptance | None recorded | Selling marked items |
-| Workshop (`workshop`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Saved market data |
+| Workshop (`workshop`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Saved market data |
 | Magic Inventory (`magicInventory`) | Rule Studio | 13-15 | Built | Awaiting owner acceptance | Destinations, safeguards, guild bank and sharing tabs unreviewed | Mail and bank transfers |
 | Auction House (`auction`) | Standard | 06 | Built | Awaiting owner acceptance | Sample is a crop of the selling tab built from its own lists, columns and button; not yet seen in the client | Listing at an auctioneer |
 
@@ -123,13 +126,13 @@ Owner approval is required for every row that is not `Approved`.
 | Profiles (`profiles`) | Standard | 66 (old design) | Rebuilt this batch | Awaiting owner acceptance | Class icons only for the current character | Switching across characters |
 | Profiles: default profile for new characters | Standard | none | Built | Awaiting owner acceptance | "Use for new characters" button on a selected profile that isn't the default | Choose it, then log in on a character with no profile |
 | Profiles: recovery snapshots and backups | Standard | none | Rebuilt this batch | Awaiting owner acceptance | None recorded | Restore on a real profile |
-| Sharing Center home and tabs: inbox, saved setups, activity, trusted players, compatibility, preferences (`sharing`) | Standard | `sharing-home`, `-saved`, `-activity`, `-trusted`, `-compat`, `-preferences` | Reorganized after owner feedback | Awaiting owner acceptance | None found in the full review of de20f0ca | Inbox with a real offer |
+| Sharing Center home and tabs: inbox, saved setups, activity, trusted players, compatibility, preferences (`sharing`) | Standard | `sharing-home`, `-saved`, `-activity`, `-trusted`, `-compat`, `-preferences` | Reorganized after owner feedback | Awaiting owner acceptance | None found in the native review of be5eeaec | Inbox with a real offer |
 | Sharing: guided send (what, contents and addons, recipient, review, transfer) | Workflow | `sharing-send-what`, `-contents`, `-features`, `-who`, `-review`, `sharing-transfer` | Rebuilt on the guided workflow | Awaiting owner acceptance | No recipient portraits beyond target and group; no automatic retry or resume | Two client transfer (owner task) |
 | Sharing: guided receive (invitation, contents, download, choose, apply, done) | Workflow | `sharing-receive-invite` to `-done` | Rebuilt on the guided workflow | Awaiting owner acceptance | No profile name choice; layout packages are stored and opened from the layout window | Apply with reload and Undo on a real profile |
 | Sharing: invitation card | Standard | none | Built | Not reviewed | Reminder offers still use the older popup | Offer during combat |
-| Local backups (`profiles`) | Standard | `profiles-backups` | Rebuilt inside Profiles | Awaiting owner acceptance | None found in the full review of de20f0ca | Export, import and restore with a reload |
+| Local backups (`profiles`) | Standard | `profiles-backups` | Rebuilt inside Profiles | Awaiting owner acceptance | None found in the native review of be5eeaec | Export, import and restore with a reload |
 | Sharing: layout packages and tracker, junk or loot items | Workflow | none | Partly built | Not reviewed | Layout packages are sent from the layout window; single list items have no serializer | None until built |
-| Troubleshooting and diagnostics (`troubleshooting`) | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Report contents |
+| Troubleshooting and diagnostics (`troubleshooting`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Report contents |
 
 ## Shared editors, dialogs and states
 
@@ -138,10 +141,10 @@ Owner approval is required for every row that is not `Approved`.
 | Canvas formatting popovers and menus | Canvas | 55-61 (before fix) | Adjusted this batch | Awaiting owner acceptance | None recorded | Placement at 1080p and ultrawide |
 | Canvas empty selection and element library | Canvas | 59 (before fix) | Adjusted this batch | Awaiting owner acceptance | None recorded | None recorded |
 | Rule Studio (shared rule editor, condition library, drag) | Rule Studio | 07-15, 40 | Built | Awaiting owner acceptance | Version 2 is deferred | Rules against live data |
-| Item and Spell Selector | Standard | none | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Lookup of uncached items |
+| Item and Spell Selector | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Lookup of uncached items |
 | Confirmation, color picker, font and sound pickers | Dialog | none | Built | Awaiting owner acceptance | Confirmation and color picker reviewed in the simulator; font and sound lists not rendered | Sound playback |
 | Guided workflows: profile recovery guide, first run setup, layout wizard | Workflow | none | Built | Not reviewed | Separate windows | Full run on a new character |
-| Compact layout (1920x1080) | Shell | 54 | Built | Awaiting owner acceptance | None found in the full review of de20f0ca | Native 1080p check |
+| Compact layout (1920x1080) | Shell | 54 | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Native 1080p check |
 
 ## Recommended order of redesign work
 

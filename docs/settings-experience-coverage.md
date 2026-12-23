@@ -282,3 +282,11 @@ behavior, two-client sharing, Mage tools and Refreshment Shares, Restock's fill 
 Consolidated native capture: after deploying, run `/tuilab migration capture acceptance`, leave the screen alone until it
 says it ended, `/reload`, and package as usual. It includes the new Tank Assist screen.
 
+### Native review of `be5eeaec`
+
+The full capture passed (120 of 120 screens, 121 of 121 cases, no new Lua errors or blocked actions). Coin icons in the
+Auction House sample and hazard spell names and icons, which the simulator cannot show, render correctly. Fixed
+afterwards, not yet seen in the client: the World Map sample's "+" button drew as a dot (one-sign buttons now keep less
+padding, shared), the data bar tracker's "Painted layout" dropdown was cut off, and the chat cleaning channel tile now
+summarizes long filter lists so every channel fits. `tools/package_design_review.py` refused runs of 100 or more
+screens because it ordered them by name; it now orders them by number.

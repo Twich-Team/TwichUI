@@ -36,6 +36,14 @@ def image_files(folder):
     return [p for p in folder.iterdir() if p.is_file() and not p.is_symlink() and p.suffix.lower() in IMAGE_SUFFIXES]
 
 
+def numbered(paths):
+    """Sort "NN-name" captures by number: by name, 100 would fall between 10 and 11."""
+    def key(path):
+        prefix = path.name.split("-", 1)[0]
+        return (int(prefix) if prefix.isdecimal() else -1, path.name)
+    return sorted(paths, key=key)
+
+
 def identity(path):
     s = path.stat()
     return [s.st_mtime_ns, s.st_size]
@@ -178,7 +186,7 @@ def design_report_matches(report, captures, expected):
 
 def archived_design_captures(out):
     captures = []
-    for i, path in enumerate(sorted(image_files(out / "Native screenshots")), 1):
+    for i, path in enumerate(numbered(image_files(out / "Native screenshots")), 1):
         prefix = f"{i:02d}-"
         if not path.name.startswith(prefix) or not path.stat().st_size:
             return []
@@ -468,7 +476,7 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
         report = ""  # A stale or unrelated report must never accompany a different native run.
     captures = {int(i): name for i, name in CAPTURE_POSE.findall(report)}
     facts = report_facts(report)
-    images = sorted(image_files(run / "Native screenshots"))
+    images = numbered(image_files(run / "Native screenshots"))
     collector_index = (run / "Capture index.md").read_text(encoding="utf-8") if (run / "Capture index.md").is_file() else ""
     epochs = list(map(int, CAPTURE_EPOCH.findall(report)))
     paired = (isinstance(expected, int) and expected > 0 and (expected == 26 or facts.get("capture.expected") == [str(expected)]) and len(images) == expected and len(captures) == expected
@@ -479,7 +487,7 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
               and all(f"{image.name}) · {captures[number]}" in collector_index for number, image in enumerate(images, 1)))
     if not paired and not pending:
         raise ValueError("Design review needs the marked native captures and completed matching Test Lab report; use --pending-native for incomplete evidence")
-    settings_review = facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"], ["combatsettings"], ["economysettings"], ["adventuresettings"])
+    settings_review = facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"], ["combatsettings"], ["economysettings"], ["adventuresettings"], ["acceptance"])
     # Never silently relabel incomplete or unpaired screenshots as named poses.
     index = []
     payloads = []
