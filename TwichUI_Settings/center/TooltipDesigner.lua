@@ -732,7 +732,7 @@ function S.TooltipDesigner(parent, width, w)
             zoomed = function() ui.bar:Paint() end,
             idle = function() return "Click a line to edit it, or drag it to reorder." end,
             -- the tooltip is a small object: keep the chrome allowance tight so it is drawn as large as it can be
-            margins = { 60, 80 },
+            margins = { 60, 110 },
         })
         art = CreateFrame("Frame", nil, ui.stage.box); art:SetAllPoints()
         art.locks = {}
