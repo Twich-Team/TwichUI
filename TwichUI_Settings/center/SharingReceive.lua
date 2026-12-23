@@ -375,7 +375,7 @@ function S.SharingReceive(ctx, view, width, api)
         else
             for _, check in pairs(kinds) do check.note:SetText(S.reviewPrivacy and "Sample data" or "Not included.") end
         end
-        local edit = p and p.editMode
+        local edit = p and p.editMode or nil -- p is false for the review sample
         editNote:SetShown(edit ~= nil); editBox:SetShown(edit ~= nil); editHint:SetShown(edit ~= nil)
         if edit then editNote:SetText("Edit Mode layout, imported by you"); if editBox:GetText() ~= edit then editBox:SetText(edit) end end
 
