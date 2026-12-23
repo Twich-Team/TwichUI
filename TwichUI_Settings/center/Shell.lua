@@ -286,6 +286,9 @@ local function BuildSearch()
     detail.desc=U.Text(detail,"","body",15,270,detailWidth-30); detail.desc:SetMaxLines(7)
     detail.status=U.Text(detail,"","supporting",15,SEARCH_HEIGHT-186,detailWidth-30); detail.status:SetMaxLines(2)
     detail.action=U.Button(detail,"Open setting",15,SEARCH_HEIGHT-128,detailWidth-30,function() GoResult(selected) end,"primary",36)
+    -- the words and the button follow the description, whatever its length
+    detail.status:ClearAllPoints(); detail.status:SetPoint("TOPLEFT",detail.desc,"BOTTOMLEFT",0,-14); detail.status:SetWidth(detailWidth-30)
+    detail.action:ClearAllPoints(); detail.action:SetPoint("TOPLEFT",detail.status,"BOTTOMLEFT",0,-12)
 end
 
 local function Build()

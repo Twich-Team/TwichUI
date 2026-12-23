@@ -549,6 +549,18 @@ function S.TooltipDesigner(parent, width, w)
             if kind == "item" and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
             tip:Hide()
         end
+        -- never let the last line or the outlines fall outside what the tooltip draws
+        local last = own > 0 and Line(tip:NumLines() or 0)
+        local floor, edge = last and last:GetBottom(), tip:GetBottom()
+        if floor and edge and floor < edge + 8 then tip:SetHeight(tip:GetTop() - floor + 10) end
+        local reach, origin = 0, tip:GetLeft()
+        for i = 1, own > 0 and tip:NumLines() or 0 do
+            for _, side in ipairs({ "TextLeft", "TextRight" }) do
+                local text = _G["TwichUIDesignerTooltip" .. side .. i]
+                local right = text and text:IsShown() and text:GetRight()
+                if right and origin then reach = math.max(reach, right - origin) end
+            end
+        end
         local top = tip:GetTop()
         local width, height = math.max(1, tip:GetWidth() or 1), math.max(1, tip:GetHeight() or 1)
         if own == 0 then width, height = BOX, 80 end
@@ -563,7 +575,8 @@ function S.TooltipDesigner(parent, width, w)
             spans[i], under = { y = y, h = tall }, y + tall
         end
         local function Place(row, i)
-            row.x, row.y, row.w, row.h = MARGIN + 4, spans[i].y - 1, width - 8, spans[i].h + 2
+            local wide = reach > 40 and math.min(width, reach + 10) or width
+            row.x, row.y, row.w, row.h = MARGIN + 4, spans[i].y - 1, wide - 8, spans[i].h + 2
             painted[#painted + 1] = row
         end
         -- the game's lines, then ours; a line we did not add belongs to the game (or another addon)
