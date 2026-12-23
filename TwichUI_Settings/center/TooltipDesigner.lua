@@ -529,6 +529,8 @@ function S.TooltipDesigner(parent, width, w)
         local kind, id, link = Parse(example)
         tip:SetOwner(art, "ANCHOR_NONE")
         tip:ClearAllPoints(); tip:SetPoint("TOPLEFT", art, "TOPLEFT", MARGIN, 0)
+        -- the game puts tooltips above everything; this one belongs under the canvas outlines
+        tip:SetFrameStrata(art:GetFrameStrata()); tip:SetFrameLevel(art:GetFrameLevel() + 1)
         tip:ClearLines()
         if kind == "player" then tip:SetUnit("player")
         elseif kind == "spell" then tip:SetSpellByID(id)
@@ -978,11 +980,17 @@ function S.TooltipDesigner(parent, width, w)
         if not (d and env.layout() and d.Draft()) then return false end
         held = (shift == true or shift == "shift") and "shift" or nil
         d.SetMode(held == "shift"); refresh()
+        -- the shipped Shift lines all need market prices; give the capture one that always shows (draft only)
+        if held == "shift" and d.AddSeparator then
+            local at = d.AddSeparator("text") and d.Selected()
+            if at then d.SetText(at, "Shown while you hold Shift", "#8fd0ff"); d.SetWhen(at, "shift"); refresh() end
+        end
         return true
     end
     -- Preview: the tooltip alone, without locks, outlines or panels
     w.review.tooltipClean = function()
         Show()
+        if d and d.Draft() then d.Cancel() end
         example = "equipped"
         ui.bar:SetPreview(true)
         return true

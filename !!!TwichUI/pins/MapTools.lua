@@ -509,9 +509,9 @@ function T.CreatePreview(parent, onClick)
                 self.spots[id] = { x = x, w = BUTTON_W }
                 b:ClearAllPoints(); b:SetPoint("LEFT", self, "LEFT", x, 0)
                 if id == "guild" then b.icon:SetTexture(T.GuildArt()) end
-                local usable = not BY_ID[id] or T.Available(id)   -- dimmed exactly when the real bar dims it
-                b.icon:SetDesaturated(not usable)
-                b.icon:SetAlpha(usable and 1 or 0.4)
+                -- the editor shows every button lit: the live bar dims group tools only while you are not in a group
+                b.icon:SetDesaturated(false)
+                b.icon:SetAlpha(1)
                 x = x + BUTTON_W + GAP
             end
         end

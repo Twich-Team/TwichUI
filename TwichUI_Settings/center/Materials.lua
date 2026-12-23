@@ -20,6 +20,25 @@ local function Kind(key)
     end
 end
 
+--- The fine grain over a surface or the window, tiled at its own size so wide areas never smear it.
+function S.Grain(parent, ix, iy, layer, sub, bare)
+    local grain = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 1)
+    grain:SetTexture(ROOT .. "grain", "REPEAT", "REPEAT")
+    grain:SetPoint("TOPLEFT", ix, -iy); grain:SetPoint("BOTTOMRIGHT", -ix, iy)
+    -- one texel to one screen pixel at any interface scale: stretched grain reads as blotches
+    local function Fit()
+        local _, screen = GetPhysicalScreenSize()
+        local k = (parent:GetEffectiveScale() or 1) * (screen or 768) / 768 / 256
+        local w, h = (parent:GetWidth() or 0) - 2 * ix, (parent:GetHeight() or 0) - 2 * iy
+        if w > 0 and h > 0 then grain:SetTexCoord(0, w * k, 0, h * k) end
+    end
+    if not bare then
+        parent:HookScript("OnSizeChanged", Fit); parent:HookScript("OnShow", Fit); Fit()
+    end
+    if S.noGrain then grain:Hide() end
+    return grain
+end
+
 --- A nine-slice surface over `parent`; corners keep their size at any width or height. Numbered entries are the
 --- textures, so code that walks a three-slice keeps working. inset = { x, y } pulls the shape inside the frame.
 function S.Surface(parent, kind, layer, sub, inset, bare)
@@ -37,20 +56,7 @@ function S.Surface(parent, kind, layer, sub, inset, bare)
         Point("TOPLEFT", x, y); Point("BOTTOMRIGHT", x + 1, y + 1)
         s[#s + 1] = t
     end end
-    -- the grain is tiled at its own size, so wide controls never smear it
-    local grain = parent:CreateTexture(nil, layer or "BACKGROUND", nil, math.min(7, (sub or 0) + 1))
-    grain:SetTexture(ROOT .. "grain", "REPEAT", "REPEAT")
-    grain:SetPoint("TOPLEFT", ix + 2, -(iy + 2)); grain:SetPoint("BOTTOMRIGHT", -(ix + 2), iy + 2)
-    -- one texel to one screen pixel at any interface scale: stretched grain reads as blotches
-    local function Fit()
-        local _, screen = GetPhysicalScreenSize()
-        local k = (parent:GetEffectiveScale() or 1) * (screen or 768) / 768 / 256
-        local w, h = (parent:GetWidth() or 0) - 2 * (ix + 2), (parent:GetHeight() or 0) - 2 * (iy + 2)
-        if w > 0 and h > 0 then grain:SetTexCoord(0, w * k, 0, h * k) end
-    end
-    if not bare then
-        parent:HookScript("OnSizeChanged", Fit); parent:HookScript("OnShow", Fit); Fit()
-    end
+    local grain = S.Grain(parent, ix + 2, iy + 2, layer, math.min(7, (sub or 0) + 1), bare)
     -- the simulator cannot repeat a texture, so its renders go without grain
     if S.noGrain then bare = true end
     if bare then grain:Hide() end
