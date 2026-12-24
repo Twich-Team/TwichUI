@@ -240,6 +240,7 @@ local function CheckProfessions(silent)
     end
     state.baselined = true
 end
+if R.Perf then CheckProfessions = R.Perf.Wrap("chronicle.professions", CheckProfessions) end
 
 local function RunProfessionCheck()
     professionPending = false
@@ -396,6 +397,7 @@ local function CheckZone()
     Trace("arrival-recorded", "an automatic entry was written")
     Commit("zone", { title = "Arrived in " .. zone, zone = zone })
 end
+if R.Perf then CheckZone = R.Perf.Wrap("chronicle.zone", CheckZone) end
 
 local function OnControlLost()
     controlLost = true

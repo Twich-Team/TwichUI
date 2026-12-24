@@ -97,6 +97,7 @@ local function Look()
     C.stats.changes = C.stats.changes + 1
     return true
 end
+if R.Perf then Look = R.Perf.Wrap("guides.look", Look) end
 
 function C.Result()
     if not result then Look() end

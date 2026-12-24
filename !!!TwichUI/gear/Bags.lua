@@ -84,6 +84,7 @@ local function MarkFrame(frame)
         end
     end
 end
+if R.Perf then MarkFrame = R.Perf.Wrap("gear.bags", MarkFrame) end
 
 -- EllesmereUI Bags draws its own slots and calls the painters registered with
 -- EUI_Bags.RegisterItemOverlayIcon(name, fn) for every slot it paints, in the

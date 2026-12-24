@@ -325,6 +325,7 @@ local function Layout(bar)
     bar.count = n
     bar.placed = nil
 end
+if R.Perf then Layout = R.Perf.Wrap("markers.layout", Layout) end
 
 -- The ring on the marker the target wears. Only readable values are used (the game may keep the answer secret).
 local function Highlight(bar)
@@ -412,6 +413,7 @@ local function PlaceNear(bar)
     end
     Remember("nameplate")
 end
+if R.Perf then PlaceNear = R.Perf.Wrap("markers.place", PlaceNear) end
 
 -- Events run only while a bar is shown.
 local function OnMarkersChanged()
