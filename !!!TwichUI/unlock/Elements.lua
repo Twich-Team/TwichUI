@@ -191,10 +191,12 @@ if R.BuffBack then
         default = function() return BB().DEFAULTS.x, BB().DEFAULTS.y end,
         owner = Owned(function() return R.BuffBackUnlock end),
         size = function(v)
-            local w, h = BB().Footprint()
+            local h = v.maxRows * v.rowHeight + (v.maxRows - 1) * v.spacing
             return v.width * v.scale / 100, h * v.scale / 100
         end,
-        fields = { Number(BB, "width", "Width", 5), Number(BB, "scale", "Scale %", 5) },
+        fields = { Choice(BB, "growth", "List grows", { { "down", "Downwards" }, { "up", "Upwards" } }),
+            Number(BB, "width", "Width", 5), Number(BB, "rowHeight", "Row height"), Number(BB, "spacing", "Spacing"),
+            Number(BB, "maxRows", "Names shown"), Number(BB, "scale", "Scale %", 5), Number(BB, "opacity", "Opacity %", 5) },
     })
 end
 
@@ -214,7 +216,8 @@ if R.LootRolls then
         setPosition = function(x, y, v) LR().SetPlace(x, y + Height(v) / 2) end,
         default = function() return LR().DEFAULTS.x, LR().DEFAULTS.y - Height({ scale = LR().DEFAULTS.scale }) / 2 end,
         size = function(v) return 320 * v.scale / 100, Height(v) end,
-        fields = { Number(LR, "scale", "Scale %", 5) },
+        fields = { Choice(LR, "growth", "Stack grows", { { "down", "Downwards" }, { "up", "Upwards" } }),
+            Number(LR, "scale", "Scale %", 5), Number(LR, "spacing", "Spacing"), Number(LR, "maxCards", "Cards shown") },
     })
 end
 
@@ -231,11 +234,13 @@ if R.TimeflowConfig then
         default = function() return TF().DEFAULTS.x, TF().DEFAULTS.y end,
         size = function(v)
             local view = R.Timeflow and R.Timeflow.view
-            local w, h = TF().Get("width"), 80
-            if view and view.g then w, h = view.g.width, view.g.height end
+            local w, h = v.width, 80
+            if view and view.g then h = view.g.height end
             return w * v.frameScale / 100, h * v.frameScale / 100
         end,
-        fields = { Number(TF, "frameScale", "Scale %", 5) },
+        fields = { Choice(TF, "direction", "Direction", { { "left", "Right to left" }, { "right", "Left to right" } }),
+            Number(TF, "width", "Width", 10), Number(TF, "laneHeight", "Lane height", 2), Number(TF, "iconSize", "Icon size", 2),
+            Number(TF, "frameScale", "Scale %", 5) },
         owner = Owned(function()
             return { Drives = function()
                 return TF().Get("unlockMode") == true and EllesmereUI ~= nil and EllesmereUI.RegisterUnlockElements ~= nil
@@ -247,7 +252,7 @@ end
 ---------------------------------------------------------------------------
 -- Healer Watch and Echoes of Faith: saved as a point of the screen plus an offset to the same point of the panel.
 ---------------------------------------------------------------------------
-local function PointPlace(spec, src, setPlace, w, h)
+local function PointPlace(spec, src, setPlace, w, h, extra)
     local function Size(v) return w * v.scale / 100, h * v.scale / 100 end
     local function ToCenter(point, x, y, scale)
         local sw, sh = ScreenSize()
@@ -266,13 +271,15 @@ local function PointPlace(spec, src, setPlace, w, h)
         local sx, sy = U.PointOf(0, 0, sw, sh, point)
         setPlace()(point, U.Round(px - sx), U.Round(py - sy))
     end
-    spec.fields = { Number(src, "scale", "Scale %", 5) }
+    spec.fields = { Number(src, "scale", "Scale %", 5), Number(src, "opacity", "Opacity %", 5) }
+    for _, field in ipairs(extra or {}) do spec.fields[#spec.fields + 1] = field end
     return U.Register(spec)
 end
 if R.HealerWatch then
     local HW = function() return R.HealerWatch end
     PointPlace({ id = "twichui.healerWatch", name = "Healer Watch", category = "Combat", icon = "healerWatch",
-        page = "healerWatch", enabled = On("healerWatch") }, HW, function() return R.HealerWatch.SetPlace end, 220, 72)
+        page = "healerWatch", enabled = On("healerWatch") }, HW, function() return R.HealerWatch.SetPlace end, 220, 72,
+        { Number(HW, "width", "Width", 5), Number(HW, "barHeight", "Bar height"), Number(HW, "textSize", "Text size") })
 end
 if R.EchoesConfig then
     local EC = function() return R.EchoesConfig end
@@ -293,7 +300,16 @@ if R.ClassBars then
             position = function() return RC().Position(key) end,
             setPosition = function(x, y) RC().SetPosition(key, U.Round(x), U.Round(y)) end,
             default = function() local d = RC().DEFAULT_POSITION[key] return d[1], d[2] end,
-            size = function() local s = RC().Get("scale") / 100 return 220 * s, 26 * s end,
+            size = function(v)
+                local s = v.scale / 100
+                if key == "aux" then return v.secondaryWidth * s, v.secondaryHeight * s end
+                return v.primaryWidth * s, v.primaryHeight * s
+            end,
+            fields = key == "aux" and { Number(RC, "secondaryWidth", "Width", 5), Number(RC, "secondaryHeight", "Height"),
+                    Number(RC, "scale", "Scale % (both bars)", 5), Number(RC, "opacity", "Opacity % (both bars)", 5) }
+                or { Choice(RC, "placement", "Second bar", { { "below", "Below" }, { "above", "Above" }, { "separate", "Separate" } }),
+                    Number(RC, "primaryWidth", "Width", 5), Number(RC, "primaryHeight", "Height"), Number(RC, "gap", "Gap"),
+                    Number(RC, "scale", "Scale %", 5), Number(RC, "opacity", "Opacity %", 5) },
         })
     end
 end
@@ -306,7 +322,8 @@ if R.CozyBagButton then
         setPosition = function(x, y) CZ().SetPosition(U.Round(x), U.Round(y)) end,
         default = function() local w = ScreenSize() return -(w / 2) + 60, 140 end,
         size = function(v) return v.size, v.size end,
-        fields = { Number(CZ, "size", "Button size") },
+        fields = { Choice(CZ, "label", "Show", { { "icon", "Icon only" }, { "name", "Icon and name" } }),
+            Number(CZ, "size", "Button size"), Number(CZ, "opacity", "Opacity %", 5) },
     })
 end
 

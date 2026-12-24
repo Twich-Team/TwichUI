@@ -10,7 +10,8 @@
 local R = TwichUI
 local U, D, C = R.Unlock, R.DesignTheme, R.DesignComponents
 
-local root, ctx, draft, toolbar, browser, inspector, gridLayer, guideLayer, status
+local root, ctx, draft, toolbar, browser, inspector, gridLayer, guideLayer, linkLayer, status
+local links = {}
 local proxies, gridLines, guideLines, rows = {}, {}, {}, {}
 local selection, hidden = {}, {}
 local drag, suspended, confirmCancel, settling
@@ -94,14 +95,19 @@ local function Select(id, add)
     Refresh()
 end
 
+local DASH, GAP = 8, 5
+
+-- A border of four edges. Paint(role, alpha, thickness[, width, height]): with a size it is drawn dashed.
 local function Edge(parent, role, alpha, thickness)
-    local lines = {}
+    local lines, dashes = {}, {}
     for i = 1, 4 do lines[i] = parent:CreateTexture(nil, "OVERLAY", nil, 5) end
-    local function Paint(r, a, t)
+    local function Paint(r, a, t, w, h)
         local red, green, blue = ctx:Color(r)
+        local used = 0
         for i, line in ipairs(lines) do
             line:SetColorTexture(red, green, blue, a)
             line:ClearAllPoints()
+            line:SetShown(not w)
             if i <= 2 then
                 local side = i == 1 and "TOP" or "BOTTOM"
                 line:SetPoint(side .. "LEFT") line:SetPoint(side .. "RIGHT") line:SetHeight(t)
@@ -110,6 +116,25 @@ local function Edge(parent, role, alpha, thickness)
                 line:SetPoint("TOP" .. side) line:SetPoint("BOTTOM" .. side) line:SetWidth(t)
             end
         end
+        if w then
+            for i = 1, 4 do
+                local across = i <= 2
+                local length = across and w or h
+                local corner = i == 2 and "BOTTOMLEFT" or i == 4 and "TOPRIGHT" or "TOPLEFT"
+                for at = 0, length - 1, DASH + GAP do
+                    used = used + 1
+                    local d = dashes[used] or parent:CreateTexture(nil, "OVERLAY", nil, 5)
+                    dashes[used] = d
+                    local size = math.min(DASH, length - at)
+                    d:SetColorTexture(red, green, blue, a)
+                    d:ClearAllPoints()
+                    d:SetSize(across and size or t, across and t or size)
+                    d:SetPoint(corner, across and at or 0, across and 0 or -at)
+                    d:Show()
+                end
+            end
+        end
+        for i = used + 1, #dashes do dashes[i]:Hide() end
     end
     Paint(role, alpha, thickness)
     return Paint
@@ -329,7 +354,7 @@ local function NewProxy(spec)
             t:SetAllPoints()
             t:SetColorTexture(ctx:Color("focus"))
             h:SetScript("OnMouseDown", function(_, button)
-                if button == "LeftButton" and not draft:Locked(spec.id) then DragStart(spec.id, field) end
+                if button == "LeftButton" then DragStart(spec.id, field) end
             end)
             h:SetScript("OnMouseUp", DragStop)
             p.handles[#p.handles + 1] = h
@@ -349,12 +374,71 @@ local function NewProxy(spec)
     return p
 end
 
+---------------------------------------------------------------------------
+-- What follows what: an arrow from the chosen or hovered element to the point it is anchored to
+---------------------------------------------------------------------------
+local function Link(i)
+    local link = links[i]
+    if link then return link end
+    link = { dot = linkLayer:CreateTexture(nil, "OVERLAY") }
+    link.dot:SetSize(8, 8)
+    for n = 1, 3 do
+        link[n] = linkLayer:CreateLine(nil, "OVERLAY")
+        link[n]:SetThickness(2)
+    end
+    links[i] = link
+    return link
+end
+
+local function Segment(line, x1, y1, x2, y2)
+    line:SetStartPoint("CENTER", root, x1, y1)
+    line:SetEndPoint("CENTER", root, x2, y2)
+    line:Show()
+end
+
+-- Returns the targets an arrow points at, so their outlines can answer.
+local function DrawLinks()
+    local used, targets = 0, {}
+    for _, spec in ipairs(Elements()) do
+        local id, a, p = spec.id, draft.anchors[spec.id], proxies[spec.id]
+        local t = a and draft.values[a.to]
+        if t and linkLayer.CreateLine and not hidden[id] and (Selected(id) or p and p.hover) then
+            used = used + 1
+            targets[a.to] = true
+            local v, link = draft.values[id], Link(used)
+            local x1, y1 = v.x, v.y
+            local x2, y2 = U.PointOf(t.x, t.y, t.w, t.h, a.rel)
+            local r, g, b = ctx:Color("success")
+            link.dot:SetColorTexture(r, g, b, 1)
+            link.dot:ClearAllPoints()
+            link.dot:SetPoint("CENTER", root, "CENTER", x2, y2)
+            link.dot:Show()
+            local angle = math.atan2(y2 - y1, x2 - x1)
+            for n, turn in ipairs({ 0, 2.6, -2.6 }) do
+                link[n]:SetColorTexture(r, g, b, 1)
+                if n == 1 then Segment(link[n], x1, y1, x2, y2)
+                else Segment(link[n], x2, y2, x2 + math.cos(angle + turn) * 14, y2 + math.sin(angle + turn) * 14) end
+            end
+        end
+    end
+    for i = used + 1, #links do
+        links[i].dot:Hide()
+        for n = 1, 3 do links[i][n]:Hide() end
+    end
+    return targets
+end
+
 local function PaintProxies()
+    for _, spec in ipairs(Elements()) do
+        if not proxies[spec.id] then NewProxy(spec) end
+    end
+    local targets = DrawLinks()
     for _, spec in ipairs(Elements()) do
         local p = proxies[spec.id] or NewProxy(spec)
         local v = draft.values[spec.id]
         p:SetShown(not hidden[spec.id])
-        p:SetSize(math.max(12, v.w), math.max(12, v.h))
+        local wide, tall = math.max(12, v.w), math.max(12, v.h)
+        p:SetSize(wide, tall)
         p:ClearAllPoints()
         p:SetPoint("CENTER", root, "CENTER", v.x, v.y)
         if p.preview then
@@ -367,16 +451,26 @@ local function PaintProxies()
         local r, g, b = ctx:Color("windowBackground")
         p.fill:SetColorTexture(r, g, b, p.preview and 0.15 or 0.7)
         local candidate = picking and picking ~= spec.id and CanAnchor(picking, spec.id)
-        if candidate then p.edge(p.hover and "titleText" or "success", 1, p.hover and 3 or 2)
+        -- the hovered and the selected element are dashed
+        if candidate then p.edge(p.hover and "titleText" or "success", 1, p.hover and 3 or 2, p.hover and wide, p.hover and tall)
+        elseif targets[spec.id] then p.edge("success", 1, 2)
+        elseif owner.locked and chosen then p.edge("supportText", 1, 2, wide, tall)
+        elseif owner.locked and p.hover then p.edge("supportText", 1, 2, wide, tall)
         elseif owner.locked then p.edge("supportText", 0.8, 1)
-        elseif chosen then p.edge("focus", 1, 2)
-        elseif p.hover then p.edge("titleText", 1, 1)
+        elseif chosen then p.edge("focus", 1, 2, wide, tall)
+        elseif p.hover then p.edge("titleText", 1, 2, wide, tall)
         else p.edge("agedBrass", 0.75, 1) end
         p.art:SetAlpha((off or owner.locked or picking and picking ~= spec.id and not candidate) and 0.45 or 1)
-        p.label:SetShown(chosen ~= nil or candidate or p.hover == true or owner.locked)
-        p.label:SetText(spec.name .. (owner.locked and "  ·  " .. owner.position or draft.anchors[spec.id] and "  ·  linked" or ""))
+        local link = draft.anchors[spec.id]
+        local to = link and U.Get(link.to)
+        local anchored = to and "Anchored to " .. to.name
+        local named = chosen ~= nil or candidate or p.hover == true or owner.locked
+        p.label:SetShown(named or anchored ~= nil)
+        -- at rest an anchored element only says what it follows
+        p.label:SetText(not named and anchored
+            or spec.name .. (owner.locked and "  ·  " .. owner.position or anchored and "  ·  " .. anchored or ""))
         p.tag:SetText(off and "Turned off" or (not p.preview and spec.name) or "")
-        for _, h in ipairs(p.handles) do h:SetShown(not picking and chosen ~= nil and #selection == 1 and not owner.locked) end
+        for _, h in ipairs(p.handles) do h:SetShown(not picking and chosen ~= nil and #selection == 1) end
     end
     for id, p in pairs(proxies) do
         if not draft.values[id] then p:Hide() end
@@ -580,18 +674,20 @@ local function BuildInspector()
     local one = C.Frame(ctx, "Frame", inspector)
     one:SetSize(286, 10)
     pool.one = one
-    Label(one, "X"):SetPoint("TOPLEFT", 14, -8)
-    pool.x = NumberBox(one, 92, function(n) Change(function(id)
+    pool.xLabel = Label(one, "X")
+    pool.xLabel:SetPoint("TOPLEFT", 14, -8)
+    pool.x = NumberBox(one, 76, function(n) Change(function(id)
         local a = draft.anchors[id]
         if a then draft:SetAnchorOffset(id, n, nil) else draft:MoveTo(id, n, draft.values[id].y) end
     end) end)
-    pool.x:SetPoint("TOPLEFT", 34, 0)
-    Label(one, "Y"):SetPoint("TOPLEFT", 150, -8)
-    pool.y = NumberBox(one, 92, function(n) Change(function(id)
+    pool.x:SetPoint("TOPLEFT", 56, 0)
+    pool.yLabel = Label(one, "Y")
+    pool.yLabel:SetPoint("TOPLEFT", 156, -8)
+    pool.y = NumberBox(one, 76, function(n) Change(function(id)
         local a = draft.anchors[id]
         if a then draft:SetAnchorOffset(id, nil, n) else draft:MoveTo(id, draft.values[id].x, n) end
     end) end)
-    pool.y:SetPoint("TOPLEFT", 170, 0)
+    pool.y:SetPoint("TOPLEFT", 196, 0)
 
     pool.anchorLabel = Label(one, "")
     pool.anchorLabel:SetPoint("TOPLEFT", 14, -44)
@@ -726,6 +822,8 @@ function RefreshInspector()
         pool.x:Show_(a and a.x or v.x)
         pool.y:Show_(a and a.y or v.y)
         local target = a and U.Get(a.to)
+        pool.xLabel:SetText(a and "X off" or "X")
+        pool.yLabel:SetText(a and "Y off" or "Y")
         pool.anchorLabel:SetText(a and ("Anchored to " .. (target and target.name or "a missing element")) or "Not anchored")
         pool.anchor:SetLabel(picking and "Cancel picking" or a and "Change anchor" or "Anchor")
         pool.anchor:SetSelected(picking ~= nil)
@@ -734,6 +832,8 @@ function RefreshInspector()
         for _, piece in ipairs({ pool.point, pool.rel, pool.pointLabel, pool.relLabel }) do piece:SetShown(a ~= nil) end
         if a then pool.point:SetValue(a.point) pool.rel:SetValue(a.rel) end
         y = y + (a and 156 or 98)
+    end
+    do
         for _, f in ipairs(spec.fields) do
             local w = Field(spec, f)
             w:ClearAllPoints()
@@ -747,6 +847,8 @@ function RefreshInspector()
             w.setting = false
             y = y + 50
         end
+    end
+    if not owner.locked or #spec.fields > 0 then
         pool.reset:ClearAllPoints()
         pool.reset:SetPoint("TOPLEFT", 14, -(y + 6))
         pool.reset:Show()
@@ -833,6 +935,9 @@ local function Build()
     gridLayer = CreateFrame("Frame", nil, root)
     gridLayer:SetAllPoints()
     gridLayer:SetFrameLevel(root:GetFrameLevel() + 1)
+    linkLayer = CreateFrame("Frame", nil, root)
+    linkLayer:SetAllPoints()
+    linkLayer:SetFrameLevel(root:GetFrameLevel() + 28)
     guideLayer = CreateFrame("Frame", nil, root)
     guideLayer:SetAllPoints()
     guideLayer:SetFrameLevel(root:GetFrameLevel() + 30)
