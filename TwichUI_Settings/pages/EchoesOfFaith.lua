@@ -138,6 +138,37 @@ K.Page({
         K.Under(K.Slider(Setting("opacity", "Opacity (%)"), 20, 100, "How solid the tracker is."), main, On)
         K.Under(K.Button("Tracker position", "Reset", function() C.ResetPlace() end, "Puts the tracker back where it starts."), main, On)
 
+        -- the panel's text: only shown while the panel is what draws (neither native display is on)
+        local function Panel(row)
+            if row then row:AddShownPredicate(function() return not (C.Get("nativeDisplay") or C.Get("slotDisplay")) end) end
+            return row
+        end
+        local function Fonts()
+            local out, lib = { { "default", "TwichUI (default)" } }, LibStub and LibStub("LibSharedMedia-3.0", true)
+            for _, name in ipairs(lib and lib:List("font") or {}) do out[#out + 1] = { name, name } end
+            return out
+        end
+        local font = Panel(K.Dropdown(Setting("textFont", "Font"), Fonts, "The typeface on the tracker panel."))
+        if font then
+            font.media = { kind = "font", options = { onlyEntries = true, default = "default", entries = function()
+                local out, lib = {}, LibStub and LibStub("LibSharedMedia-3.0", true)
+                for _, entry in ipairs(Fonts()) do
+                    local path = entry[1] == "default" and R.SpellMenu.FONTS.row or lib and lib:Fetch("font", entry[1], true)
+                    out[#out + 1] = { id = entry[1], name = entry[2], path = path, category = "Available" }
+                end
+                return out, #out
+            end } }
+        end
+        Panel(K.Slider(Setting("textSize", "Text size"), C.LIMITS.textSize[1], C.LIMITS.textSize[2], "Size of the text on the tracker panel. The name is a little larger."))
+        Panel(K.Dropdown(Setting("textAlign", "Alignment"), function() return C.CHOICES.textAlign end, "Where the name and status lines sit."))
+        Panel(K.Checkbox(Setting("textCustomColor", "Use my own text color"), "Off uses TwichUI's colors. The status line keeps its color, which says how sure the reading is."))
+        Panel(K.Swatch(Setting("textColor", "Text color"), "The color of the name, charges and timers."))
+        if K.rowsById.echoesTextColor then K.rowsById.echoesTextColor:AddShownPredicate(function() return C.Get("textCustomColor") end) end
+        Panel(K.Dropdown(Setting("textOutline", "Text outline"), function() return C.CHOICES.textOutline end, "A border around each letter."))
+        Panel(K.Checkbox(Setting("textShadow", "Text shadow"), "A drop shadow behind the text."))
+        Panel(K.Swatch(Setting("textShadowColor", "Shadow color"), "The color of the drop shadow."))
+        if K.rowsById.echoesTextShadowColor then K.rowsById.echoesTextShadowColor:AddShownPredicate(function() return C.Get("textShadow") end) end
+
         K.Header("What is verified", "The tracker says how sure it is. Verified: read from the game's aura data just now. Estimated: worked out from your own cast and a timer, or the last reading while the game hides auras. Unknown: nothing to go on. The maximum number of charges is not given by the game's aura data, so it is shown as assumed (marked *) until a higher count is seen.")
         K.ResetButton("Echoes of Faith settings", resettable, C.ResetSettings,
             "Restores scale, opacity, visibility and the other choices. Keeps the switch and the place.")

@@ -102,6 +102,7 @@ local IMAGE_ONLY = { ["Background tiling"] = true, ["Background tile size"] = tr
 local RECOVERY_ONLY = { ["Recover saved profile"] = true }
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls
+R.EchoesConfig.Set("textCustomColor", true); R.EchoesConfig.Set("textShadow", true) -- their colors fold away otherwise
 -- Auraweave folds away what the chosen look and switches do not use.
 R.AuraweaveConfig.Set("palette", "custom"); R.AuraweaveConfig.Set("playerEnabled", true); R.AuraweaveConfig.Set("playerHarmful", true)
 for _, i in ipairs(initializers) do

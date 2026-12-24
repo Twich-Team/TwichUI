@@ -493,11 +493,16 @@ function builders.echoesOfFaith(pane, height)
     local WHOLE = { echoesScale = true, echoesOpacity = true, echoesVfx = true, echoesVfxIntensity = true,
         echoesReducedMotion = true, echoesVfxCast = true, echoesVfxReady = true,
         ["echoesOfFaith:dawnweaver-preview"] = true, ["echoesOfFaith:holy-light-effects"] = true }
+    local TEXT = { echoesTextFont = true, echoesTextSize = true, echoesTextAlign = true, echoesTextCustomColor = true,
+        echoesTextColor = true, echoesTextOutline = true, echoesTextShadow = true, echoesTextShadowColor = true }
     local names = { ornament = "Portrait ornament", charges = "All charges" }
     S.VisualEditor(pane, {
         page = "echoesOfFaith", name = "Echoes of Faith", whole = "Whole display", height = height, single = true,
         margins = { 60, math.max(80, height - 300) }, scenarios = scenes,   -- the face stays near its own size
-        include = function(row) return ORNAMENT[row.id] or CHARGES[row.id] or WHOLE[row.id] end,
+        include = function(row) return ORNAMENT[row.id] or CHARGES[row.id] or WHOLE[row.id] or TEXT[row.id] end,
+        -- the panel's text opens from the toolbar, as on the other canvases
+        tool = function(row) return TEXT[row.id] and "text" or false end,
+        keepTools = true, align = { whole = "echoesTextAlign" },
         classify = function(row) return ORNAMENT[row.id] and "ornament" or CHARGES[row.id] and "charges" or "whole" end,
         objectName = function(key) return names[key] end,
         quick = { whole = { { "echoesScale", "Scale" }, { "echoesOpacity", "Opacity" } } },
