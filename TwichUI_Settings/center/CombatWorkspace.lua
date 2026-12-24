@@ -20,7 +20,7 @@ function U.CombatWorkspace(w,spec)
             and id~="echoesSlotDisplay" and id~="echoesNativeDisplay"
     end
     local ctx,width=w.ctx,w.width
-    local height=654
+    local height=spec.height or 654
     local previewWidth=spec.preview and math.min(width-430,spec.previewWidth or 402) or 0
     local left=width-(previewWidth>0 and previewWidth+18 or 0)
     local fieldWidth=left-24

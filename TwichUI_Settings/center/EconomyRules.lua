@@ -61,6 +61,7 @@ local function Writable(profile) return not S.reviewPrivacy and profile==Generat
 local function RulesFor(section) return function(row) return row.section and row.section:GetName()==section end end
 
 local HEIGHT,SHELF=574,290
+local STUDIO_HEIGHT=668   -- a Rule Studio page inside a tab
 local LOOT_SHELF=240   -- the loot rules keep a large sample beside them, so their list is narrower
 local function Capital(text) return (tostring(text or ""):gsub("^%l",string.upper)) end
 
@@ -459,7 +460,121 @@ local function JunkPanel(parent,width,w)
         return testing
     end
 
-    ws=E.Workspace(parent,width,HEIGHT,w,{noun="rule",shelfWidth=SHELF,
+    -- Rule Studio's test column: the draft against made-up item facts, or against one item in the bags. The answers
+    -- come from the same JunkTree.Eval and Junk.Inspect that marking uses; nothing is marked.
+    local scenarioItem,scenarioRead
+    local function Answer(v) return v==nil and "unknown" or v and "success" or "failure" end
+    local function FactChoices(kind)
+        local out={}
+        local function Add(value,label) out[#out+1]={value=value,label=label} end
+        -- the typical item's value comes first: it is what an untouched choice shows
+        local typical=junkSampleFacts[kind]
+        if kind=="quality" then for i,name in ipairs(T.QUALITY) do Add(tostring(i-1),name) end
+        elseif kind=="kind" then for _,k in ipairs(T.KINDS) do Add(k[1],k[2]) end
+        elseif kind=="armor" then Add("none","Not armor");for _,k in ipairs(T.ARMOR) do Add(k[1],k[2]) end
+        elseif typical==false then Add("no","No");Add("yes","Yes")
+        else Add("yes","Yes");Add("no","No") end
+        Add("unknown","Game has not said")
+        return out
+    end
+    local function Facts(picks)
+        local facts={food="none",armor="none"}
+        for key,value in pairs(junkSampleFacts) do facts[key]=value end
+        for kind,value in pairs(picks or {}) do
+            if kind=="quality" then facts.quality=tonumber(value)
+            elseif kind=="kind" then
+                if value=="fish" or value=="meat" then facts.kind,facts.food="materials",value
+                elseif value=="unknown" then facts.kind,facts.food=nil,nil
+                else facts.kind=value end
+            elseif kind=="armor" then facts.armor=value~="unknown" and value or nil
+            elseif value=="unknown" then facts[kind]=nil
+            else facts[kind]=value=="yes" end
+        end
+        return facts
+    end
+    local function Said(kind,facts)
+        if kind=="quality" then return facts.quality and T.QUALITY[facts.quality+1] end
+        if kind=="kind" or kind=="armor" then
+            local value=kind=="kind" and (facts.food=="fish" or facts.food=="meat") and facts.food or facts[kind]
+            if value=="none" then return "Not armor" end
+            for _,k in ipairs(kind=="kind" and T.KINDS or T.ARMOR) do if k[1]==value then return k[2] end end
+            return nil
+        end
+        if type(facts[kind])=="boolean" then return facts[kind] and "Yes" or "No" end
+    end
+    -- One pass over the draft as drawn: the answer of every condition and group, named by its place in the rule.
+    local function Run(view,facts,observed)
+        local trace={}
+        local result=Answer(T.Eval(view.raw,facts,trace))
+        local path={}
+        local function Walk(list,depth)
+            for _,entry in ipairs(list) do
+                local node={at=table.concat(entry.path,"."),depth=depth,group=entry.group==true,
+                    state=Answer(({yes=true,no=false})[trace[entry.raw]])}
+                if not entry.group then
+                    local cond=entry.cond
+                    node.input,node.text=cond.type,names[cond.type]
+                    node.detail=Capital(T.Phrase(cond))
+                    node.observed=observed and Said(cond.type,facts) or nil
+                    node.paint=function(icon) icon:Paint(function(texture,size) E.Texture(texture,ConditionIcon(cond.type,cond),size) end) end
+                end
+                path[#path+1]=node
+                if entry.children then Walk(entry.children,depth+1) end
+            end
+        end
+        Walk(view.conditions,1)
+        return {result=result,path=path,
+            words=result=="success" and "Marked as junk" or result=="failure" and "Kept" or "Kept: not known yet",
+            why=result=="unknown" and "A part of the situation is not known, and an unknown item is never marked." or nil}
+    end
+    local WHY={protected="Protected: never marked",blocked="Not safe to mark right now",class="This kind of item is never marked"}
+    local scenario={
+        inputs=function(view)
+            local out,seen={},{}
+            for _,entry in ipairs(view.leaves) do
+                local kind=entry.cond.type
+                if names[kind] and not seen[kind] then
+                    seen[kind]=true
+                    out[#out+1]={key=kind,label=names[kind],choices=FactChoices(kind)}
+                end
+            end
+            return out
+        end,
+        run=function(view,picks) return Run(view,Facts(picks)) end,
+        nowLabel="An item in your bags",live=false,
+        extra=function(host,pw,changed)
+            local box=C.Frame(w.ctx,"Frame",host)
+            local _,h=E.ItemPicker(box,w,0,0,pw,{prompt="Choose a carried item",
+                onSelect=function(entity) scenarioItem=entity and entity.id;scenarioRead=nil;changed() end,
+                onClear=function() scenarioItem,scenarioRead=nil,nil;changed() end})
+            box:SetSize(pw,h)
+            return box
+        end,
+        now=function(view)
+            local junk=not S.reviewPrivacy and R.Workshop and R.Workshop.Junk
+            local at=junk and scenarioItem and junk.Find(scenarioItem)
+            if not at then
+                local out=Run(view,{},true)
+                out.result,out.words="unknown",junk and "Choose an item in your bags" or "Load Item Advisor to test bag items"
+                out.why=nil
+                return out
+            end
+            local key=tostring(scenarioItem)..":"..tostring(JS.Revision())..":"..at.bag..":"..at.slot
+            if not scenarioRead or scenarioRead.key~=key then
+                scenarioRead={key=key,res=junk.Inspect(at.bag,at.slot,JS.TestRule())}
+            end
+            local res=scenarioRead.res or {}
+            local out=Run(view,res.facts or {},true)
+            local verdict=res.verdict
+            out.result=verdict=="match" and "success" or verdict=="unknown" and "unknown" or verdict and "failure" or "unknown"
+            out.words=verdict=="match" and "Would be marked as junk" or WHY[verdict] or verdict=="nomatch" and "Kept" or "Cannot tell yet"
+            out.why=res.why or res.block
+            out.visible=WHY[verdict] and {state="success",words=WHY[verdict].." · the rule cannot override this."} or nil
+            return out
+        end,
+    }
+
+    ws=U.RuleStudio.Workspace(parent,width,STUDIO_HEIGHT,w,{noun="rule",
         empty="Create a marking rule to begin. If a junk rule designer is open elsewhere, finish it first.",
         present=function() return Tree()~=nil end,
         shelf={title="Marking rules",noun="rule",create={label="+ New marking rule",choices=create},
@@ -470,7 +585,7 @@ local function JunkPanel(parent,width,w)
                     item.selected=item.id==selected;item.locked=S.reviewPrivacy==true
                     local artwork,icon=item.artwork,item.icon
                     if item.selected and not S.reviewPrivacy then
-                        item.name,item.enabled,artwork=JS.Name(),JS.On()==true,JS.Artwork()
+                        item.name,item.enabled,artwork=JS.Name() or item.name,JS.On()==true,JS.Artwork()
                         item.count=Count(JS.Tree())
                         if #JS.Problems()>0 then item.detail,item.tone="Needs attention","warning" end
                     end
@@ -496,7 +611,13 @@ local function JunkPanel(parent,width,w)
                 end
             end},
         header={noun="rule",maxLetters=60,
-            name=function() if S.reviewPrivacy then return "Poor-quality gear" end;return JS.Name() or "New rule" end,
+            name=function()
+                if S.reviewPrivacy then return "Poor-quality gear" end
+                if JS.Name() then return JS.Name() end
+                -- a rule saved without a name goes by what the list calls it
+                for _,row in ipairs(Rows()) do if row.id==Selected() then return row.name end end
+                return "New rule"
+            end,
             detail=function() return "Marks matching items in your bags as junk" end,
             paint=Paint,
             openArtwork=function()
@@ -511,7 +632,12 @@ local function JunkPanel(parent,width,w)
             enabled=function() return not S.reviewPrivacy and JS.On()==true end,toggle=function(on) Do(JS.SetOn,on) end,
             canEdit=function() return CanEdit()==true end,menu=Menu},
         conditions={
-            words={root="Mark an item when",empty="Choose a marking rule to edit its conditions."},
+            words={root="Mark as junk when",empty="Choose a marking rule to edit its conditions.",
+                emptyConditions="No conditions yet. Add one to say which items to mark.",reaches="Marked as junk",stops="Item is kept"},
+            outcome={title=function() return "Mark as junk" end,detail=function() return "What happens to a matching item" end,
+                tip="A matching item in your bags is marked as junk. Protected items are never marked.",
+                paint=function(texture,size) E.Artwork(texture,nil,size,R.Icons.Path("junkMarking",size)) end},
+            scenario=scenario,
             view=function()
                 local root=Tree()
                 return root and E.View(root,S.reviewPrivacy and "sample" or tostring(JS.Index())..":"..tostring(JS.IsNew()),
@@ -565,9 +691,6 @@ local function JunkPanel(parent,width,w)
             remove=function(path) return Do(JS.Remove,Node(path)) end,
         },
         panels={{key="test",label="Test items",build=BuildTesting}},
-        example={label="Example: Poor-quality gear",
-            tip="Made-up Poor-quality gear that the vendor advice recommends selling. Marking also checks the Never mark list and every item protection.",
-            verdict=function() local root=Tree();return JunkVerdict(root and T.Eval(root,junkSampleFacts)) end},
         history=function() return Dirty()==true end,
         save=SaveDraft,
         discard=function()
@@ -604,7 +727,7 @@ local function JunkPanel(parent,width,w)
             if not lastTest or lastTest:sub(1,#key+1)~=key..":" then testItem=nil;picker:SetValue(nil) end
             lastTest=testKey;test:SetText("");CancelSurvey()
         end
-        ws:Refresh();parent:SetHeight(HEIGHT)
+        ws:Refresh();parent:SetHeight(STUDIO_HEIGHT)
     end
     U.OnRefresh(parent,Refresh);Refresh()
     function w:RequestLeave(action)
@@ -612,6 +735,7 @@ local function JunkPanel(parent,width,w)
     end
     w:HookScript("OnHide",function() if owned then JS.Cancel();owned=nil end;lastId=nil;notice=nil;CancelSurvey() end)
     w.review.ruleLibrary=function() ws:ReviewTab("conditions");return ws.conditions:Review("library") end
+    w.review.ruleStudio=function() return ws.conditions.studio end
     w.review.selectedCondition=function(index) ws:ReviewTab("conditions");return ws.conditions:Review("edit",index) end
     w.review.drag=function() ws:ReviewTab("conditions");return ws.conditions:Review("drag") end
     w.review.dragClear=function() return ws.conditions:ClearDrag() end
@@ -621,6 +745,7 @@ end
 
 local function Protections(parent,width,w)
     local L=R.WorkshopLauncher
+    width=math.min(width,840)
     U.Text(parent,"Quest items, keys and the Cozy Sleeping Bag are always protected, as is anything on your Never mark list. Unmark items in your bags.","body",0,0,width)
     Label(parent,"Add an item to Never mark",0,54,width)
     local input,pickerHeight
@@ -763,7 +888,7 @@ S.Register("lootRules",function(w)
     }})
 end)
 S.Register("junkMarking",function(w)
-    U.CombatWorkspace(w,{tabs={
+    U.CombatWorkspace(w,{height=730,tabs={
         {key="rules",label="Rules",build=JunkPanel,ids={"junkMarking:marking-rules","junkMarking:marking-rules-2"}},
         {key="service",label="Marking & service",groups={{title="Marking items",rows={"workshopVendorJunk",RulesFor("Junk marking"),function(row)return row.kind=="status" and row:GetName()=="Your rules" end}}}},
         {key="protections",label="Protections",build=Protections,ids={"junkMarking:never-mark-items"},groups={{title="Protection status",rows={function(row)return row.kind=="status" and row:GetName()=="Never mark list" end}}}},

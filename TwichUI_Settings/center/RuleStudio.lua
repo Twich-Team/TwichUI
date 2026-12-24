@@ -9,6 +9,8 @@
 --   group(path) -> ok, newPath      wraps one condition or group in a new group, as one undo step
 --   ungroup(path) -> ok             the group's conditions take its place, as one undo step
 --   scenario, preview               see RuleStudioSide.lua
+--   words = {root,add,addGroup,empty,emptyConditions,reaches,stops}  (all optional)
+--   addGroup(path) -> ok, newPath   for features without group(): an empty group, offered beside "Add condition
 -- Paths are {index,...} from the top level; {} is the top level. An operation the adapter leaves out is not offered.
 -- Nothing here reads or writes saved data. docs/design-system/shared-api.md, "Rule Studio".
 local R = TwichUI
@@ -281,7 +283,8 @@ end
 -- The rules list: tall cards, one mark for enabled, everything else on right-click
 ---------------------------------------------------------------------------
 -- a.title, a.items() -> {{id,name,enabled,tone,detail,paint(texture,size),selected,locked,fixed}}, a.select(id,item),
--- a.menu(id) -> choices, a.prepareMenu(id,open), a.create = {label,click}, a.footer = {label,click}, a.empty
+-- a.menu(id) -> choices, a.prepareMenu(id,open), a.create = {label,click}, a.footer = {label,click}, a.empty,
+-- a.search = true adds a box that narrows the list by name
 function RS.Library(parent, width, height, a)
     local ctx = E.Context(parent)
     local f = C.Frame(ctx, "Frame", parent)
@@ -289,8 +292,16 @@ function RS.Library(parent, width, height, a)
     local heading = U.Text(f, a.title, "heading", 0, 8, width - 4)
     heading:SetTextColor(ctx:Color("accentText"))
     local footerH = a.footer and 38 or 0
+    local query, top = "", 44
+    if a.search then
+        local search = U.Place(C.Input(ctx, f, width - 4, "", function(text, _, user)
+            if user then query = text:lower(); f:Refresh() end
+        end), f, 0, 42, width - 4, 30)
+        U.Hint(search, "Search rules")
+        top = 80
+    end
     local scroll, content = C.Scroll(ctx, f)
-    U.Place(scroll, f, 0, 44, width, height - 44 - footerH - 4)
+    U.Place(scroll, f, 0, top, width, height - top - footerH - 4)
     content:SetWidth(width - 4)
     local listW = width - 8
     local empty = U.Text(content, a.empty or "", "body", 2, 8, listW - 4)
@@ -321,10 +332,13 @@ function RS.Library(parent, width, height, a)
         return row
     end
     function f:Refresh()
-        local items = a.items()
+        local items, shown = a.items(), {}
         local saved, enabled = 0, 0
-        for i, item in ipairs(items) do
+        for _, item in ipairs(items) do
             if not item.fixed then saved = saved + 1; if item.enabled then enabled = enabled + 1 end end
+            if query == "" or tostring(item.name):lower():find(query, 1, true) then shown[#shown + 1] = item end
+        end
+        for i, item in ipairs(shown) do
             local row = rows[i] or Row(i)
             row.item = item
             row.name:SetWidth(listW - 92); row.name:SetText(E.Safe(item.name))
@@ -337,10 +351,11 @@ function RS.Library(parent, width, height, a)
             row:SetSelected(item.selected == true)
             U.Place(row, content, 0, (i - 1) * STEP, listW, CARD); row:Show()
         end
-        for i = #items + 1, #rows do rows[i].item = nil; rows[i]:Hide() end
-        local y = #items * STEP
-        empty:SetShown(#items == 0)
-        if #items == 0 then y = empty:GetStringHeight() + 20 end
+        for i = #shown + 1, #rows do rows[i].item = nil; rows[i]:Hide() end
+        local y = #shown * STEP
+        empty:SetShown(#shown == 0)
+        empty:SetText(#items == 0 and (a.empty or "") or "No rules match your search.")
+        if #shown == 0 then y = empty:GetStringHeight() + 20 end
         U.Place(self.create, content, 0, y + 4, listW, 40)
         content:SetHeight(y + 48)
         scroll:RequestLayout()
@@ -361,15 +376,19 @@ local TOOLS = {
 function RS.Toolbar(studio, parent)
     local ctx = E.Context(parent)
     local f = C.Frame(ctx, "Frame", parent)
-    local buttons = {}
-    for i, tool in ipairs(TOOLS) do
+    local buttons, i = {}, 0
+    local needs = { group = "group", exclude = "exclude", duplicate = "duplicate", up = "move", down = "move", remove = "remove" }
+    for _, tool in ipairs(TOOLS) do
         local id = tool[1]
+        if studio.a[needs[id]] then
+        i = i + 1
         local b = V.ToolButton(ctx, f, id, function() studio:Run(id) end, { art = tool[2], label = tool[3] })
         U.Place(b, f, (i - 1) * 38, 0, 34, 34)
         C.Tooltip(ctx, b, { title = tool[3], text = tool[4] })
         buttons[id] = b
+        end
     end
-    f:SetSize(#TOOLS * 38 - 4, 34)
+    f:SetSize(math.max(1, i * 38 - 4), 34)
     function f:Refresh()
         local enabled = {}
         for _, action in ipairs(studio.selected and studio:Actions(studio.selected) or {}) do
@@ -377,7 +396,7 @@ function RS.Toolbar(studio, parent)
         end
         for id, b in pairs(buttons) do b:SetEnabled(enabled[id] == true) end
         local node = studio:Node(studio.selected)
-        buttons.exclude:SetSelected(node ~= nil and not node.group and studio.a.exclude ~= nil and studio.a.exclude.get(node) == true)
+        if buttons.exclude then buttons.exclude:SetSelected(node ~= nil and not node.group and studio.a.exclude.get(node) == true) end
         self:SetShown(node ~= nil)
     end
     return f
@@ -597,6 +616,13 @@ function RS.Composition(studio, parent, width, height)
     end
 
     local Group
+    local canGroup = a.addGroup and not a.group
+    local function AddGroup(path)
+        if not studio:Editable() then return end
+        local ok, at = a.addGroup(path)
+        -- the next condition from the list goes into the new group
+        if studio:After(ok, at) then studio.destination = at; studio:Changed() end
+    end
     -- The members of one group: each connected to the group's choice on its top edge.
     -- A rounded corner of the bracket: down into the row (top), or out of it (bottom). y is the row's middle.
     local ELBOW, STEPS = 9, 5
@@ -692,6 +718,17 @@ function RS.Composition(studio, parent, width, height)
             Level("groupadd", add, 9)
             inner = inner + (#list > 0 and 10 or 0)
             U.Place(add, content, x + 54, inner, 110, 28)
+            if canGroup then
+                local more = pool.Take("groupgroup", function()
+                    local b
+                    b = U.Button(content, "+ Add group", 0, 0, 110, function() if b.path then AddGroup(b.path) end end, "secondary", 28)
+                    return b
+                end)
+                more.path = path
+                more:SetEnabled(studio:Editable())
+                Level("groupgroup", more, 9)
+                U.Place(more, content, x + 172, inner, 110, 28)
+            end
             inner = inner + 28
         end
         local state = entry and states[table.concat(path, ".")] or nil
@@ -742,7 +779,8 @@ function RS.Composition(studio, parent, width, height)
         if result then
             Mark(math.floor(w / 2) + 12, y + 7, 18, result)
             local said = pool.Take("said", function() return U.Text(content, "", "controlLabel", 0, 0, 200) end)
-            said:SetText(result == "success" and "Reaches the reminder" or result == "failure" and "Stops here" or "Not known yet")
+            said:SetText(result == "success" and (words.reaches or "Reaches the reminder")
+                or result == "failure" and (words.stops or "Stops here") or "Not known yet")
             said:SetTextColor(ctx:Color(role))
             U.Place(said, content, math.floor(w / 2) + 36, y + 9, 200)
         end
@@ -755,6 +793,7 @@ function RS.Composition(studio, parent, width, height)
             p.title = U.Text(p, "", "heading", 74, 0, 200); p.title:SetMaxLines(1); p.title:SetWordWrap(false)
             p.title:ClearAllPoints(); p.title:SetPoint("LEFT", p, "LEFT", 74, 0)
             p.chevron = Chevron(ctx, p); p.chevron:SetPoint("RIGHT", p, "RIGHT", -20, 0)
+            p.chevron:SetShown(a.outcome.open ~= nil)   -- no arrow where there is nothing to open
             C.Tooltip(ctx, p, { title = function() return a.outcome.detail(a.view()) end, text = a.outcome.tip })
             return p
         end)
@@ -788,7 +827,7 @@ function RS.Composition(studio, parent, width, height)
             local list = view.conditions
             if #list == 0 then
                 local t = pool.Take("empty", function() return U.Text(content, "", "body", 0, 8, w) end)
-                t:SetText("No conditions yet. Choose Add condition to say when this should show.")
+                t:SetText(words.emptyConditions or "No conditions yet. Choose Add condition to say when this should show.")
                 U.Place(t, content, x, y, pw); Target({}, 1, x, y)
                 y = y + t:GetStringHeight() + 16
             else
@@ -822,7 +861,17 @@ function RS.Composition(studio, parent, width, height)
                 add:SetEnabled(studio:Editable())
                 Level("add", add, 8)
                 y = y + 16
-                U.Place(add, content, math.floor(w / 2) - 90, y, 180, 36)
+                local left = math.floor(w / 2) - 90
+                if canGroup then
+                    left = math.floor(w / 2) - 163
+                    local more = pool.Take("addgroup", function()
+                        return U.Button(content, "+  " .. (words.addGroup or "Add group"), 0, 0, 138, function() AddGroup({}) end, "secondary", 36)
+                    end)
+                    more:SetEnabled(studio:Editable())
+                    Level("addgroup", more, 8)
+                    U.Place(more, content, left + 188, y, 138, 36)
+                end
+                U.Place(add, content, left, y, 180, 36)
                 y = y + 36
             end
             if a.outcome then
