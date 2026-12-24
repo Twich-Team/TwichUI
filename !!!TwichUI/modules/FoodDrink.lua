@@ -648,6 +648,8 @@ local function Fill(button, choice)
     Style(button, choice)
 end
 
+function F.Frame() return container end
+
 local function Build()
     if container then return end
     container = CreateFrame("Frame", nil, UIParent)
