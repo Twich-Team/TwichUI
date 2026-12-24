@@ -41,6 +41,7 @@ Paths are relative to the repository root. `T/` means `!!!TwichUI/`.
 | [x] | A20 | Performance | Junk marking rescans all bags on every item-info event | Confirmed (cost suspected) | M |
 | [x] | A21 | Performance | Echoes of Faith trackers allocate a closure on every aura event | Confirmed | S |
 | [x] | A22 | Performance | Timeflow rereads the spellbook once per changed action slot | Confirmed (cost suspected) | S |
+| [x] | A23 | Memory | A refused Echoes slot build leaves a new container behind on every group change | Confirmed (simulator) | S |
 
 Suggested order: A01 to A04 together (they are small), then A19, A05, A06 and A07.
 
@@ -163,6 +164,11 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 - **Where:** `T/timeflow/Main.lua`, `OnEvent`.
 - **Why it matters:** `SPELLS_CHANGED` and, with item tracking on, `ACTIONBAR_SLOT_CHANGED` arrive in bursts (a stance change moves many slots), and each one reread the spellbook and action bars.
 - **Done:** a burst is now one reread on the next frame.
+
+### A23. Refused slot build is retried forever
+- **Where:** `T/echoes/Slots.lua`, `BuildAll`.
+- **Why it matters:** when the client refuses the build, the container already made cannot be destroyed, and every group change, loading screen and end of combat made another.
+- **Done:** a refused build is not tried again until a reload.
 
 ## Checked and looked sound
 - Saved-data loading, repair and newer-version protection (`T/Persist.lua`).

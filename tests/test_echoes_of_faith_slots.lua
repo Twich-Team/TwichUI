@@ -23,7 +23,7 @@ c.C_Timer = { NewTicker = function() return { Cancel = function() end } end, Aft
 c.UIParent = Stub(); c.PlayerFrame = Stub()
 c.CreateFrame = function(kind, name, parent, tpl)
   if kind == "AuraContainer" then
-    if not w.supported then error("unknown frame type") end
+    if not w.supported then w.tries = (w.tries or 0) + 1; error("unknown frame type") end
     local f = Stub({ tpl = tpl })
     f.SetUnit = function(s, u) s.unit = u end
     f.AddAuraSlot = function(s, key, filter, opts) s.filter, s.opts = filter, opts; s.keys = (s.keys or {}); s.keys[#s.keys + 1] = key; s.slotFrame = Stub({ IsShown = function() return { secret = true } end }); return s.slotFrame end
@@ -48,5 +48,8 @@ local d = X.Diagnostics(); Check(d.units.party1 == "secret", "a hidden slot stat
 R.EchoesConfig.Set("slotDisplay", false); Check(X.status == "off", "opt-out")
 -- unsupported client: reported, no error
 w.supported = false; w.containers = {}; R.EchoesSlots.Refresh()
+Load("echoes/Slots.lua"); X = R.EchoesSlots
+R.EchoesConfig.Set("slotDisplay", true); X.Refresh(); X.Refresh()
+Check(X.status == "unsupported" and w.tries == 1, "a refused build is tried once, not on every group change")
 if failures > 0 then print(failures .. " FAILED of " .. checks) os.exit(1) end
 print("ECHOES SLOTS TESTS PASSED (" .. checks .. " checks)")
