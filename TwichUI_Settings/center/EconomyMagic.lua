@@ -27,7 +27,7 @@ local KINDS={
     {key="qualities",name="Quality",brief="Any of the chosen qualities",icon="INV_Misc_Gem_Emerald_02",scope="filter"},
     {key="equip",name="Equipment",brief="Equipment, or everything else",icon="INV_Chest_Plate01",scope="filter"},
     {key="bind",name="Binding",brief="Bind-on-equip or unbound items",icon="INV_Misc_Key_03",scope="filter"},
-    {key="include",name="Also include",brief="These items always match",icon="INV_Misc_Bag_08",scope="exception"},
+    {key="include",name="Specific items",brief="The exact items you pick",icon="INV_Misc_Bag_08",scope="items"},
     {key="exclude",name="Never include",brief="These items never match",icon="INV_Misc_Note_01",scope="exception"},
 }
 local BY_KEY={}
@@ -145,11 +145,15 @@ local function RulesPanel(w,parent,width,height,env)
     local function New(template)
         session:Navigate(function()
             local rule,label=MI.FromTemplate(template)
-            if rule then session:OpenNew({rule=rule,recipient={label=label},shown={}}) end
+            if not rule then return end
+            -- a rule for specific items opens on the item picker
+            local items=template=="custom"
+            session:OpenNew({rule=rule,recipient={label=label},shown={include=items or nil}})
+            if items and ws then local studio=ws.conditions.studio;studio:Sync();studio:Select({1}) end
         end)
     end
     local create={}
-    for _,option in ipairs(Options({"custom","cloth","herbs","ore","boe"},{custom="Custom items",cloth="Cloth to bank alt",herbs="Herbs to bank",ore="Ore to bank",boe="Uncommon BoE gear"})) do
+    for _,option in ipairs(Options({"custom","cloth","herbs","ore","boe"},{custom="Specific items",cloth="Cloth to bank alt",herbs="Herbs to bank",ore="Ore to bank",boe="Uncommon BoE gear"})) do
         create[#create+1]={label=option.label,action=function() if not S.reviewPrivacy then New(option.value) end end}
     end
 
@@ -231,8 +235,8 @@ local function RulesPanel(w,parent,width,height,env)
             chips[#chips+1]={label=ItemName(id),icon=facts and facts.icon,on=true,hint="Item "..id..". Click to remove it.",
                 click=function() return SetItem(key,id,false) end}
         end
-        chips[#chips+1]={label="Choose from bags…",hint="Pick several kinds of item from what you carry. Nothing moves.",click=function() return FromBags(key) end}
-        return {{kind="entity",entity="item",label="Add an item",set=function(id) return SetItem(key,id,true) end},
+        chips[#chips+1]={label="From bags…",hint="Pick several kinds of item from what you carry. Nothing moves.",click=function() return FromBags(key) end}
+        return {{kind="entity",entity="item",label=key=="include" and "Add an item (search, link, ID or drop)" or "Add an item",set=function(id) return SetItem(key,id,true) end},
             {kind="toggles",label=#chips>1 and "Listed items" or nil,chips=chips}}
     end
     -- The item chosen on the Test tab, read by the same match the transfer planner uses.
@@ -254,7 +258,7 @@ local function RulesPanel(w,parent,width,height,env)
         return MI.Match(only,facts,{bound=bound}) and "success" or "failure",facts.name
     end
     local function Verdict(key) return Judge(key,Facts(),testBound) end
-    local RESULT={included="Listed under Also include",excluded="On the Never include list",matched="Meets every filter"}
+    local RESULT={included="One of the specific items",excluded="On the Never include list",matched="Meets every filter"}
 
     -- Rule Studio's test column: a made-up item built from the rule's own choices, or a real one. Every answer is
     -- MI.Match, the read the transfer planner uses; nothing moves.
@@ -431,7 +435,7 @@ local function RulesPanel(w,parent,width,height,env)
                 local own=#listed==1 and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(listed[1])
                 E.Texture(texture,own or "Interface\\Icons\\"..BY_KEY[key].icon,size)
             end,
-            help=function(entry) return BY_KEY[entry.cond.type].scope=="exception" and "Never include wins over Also include, and both win over every filter." or
+            help=function(entry) return BY_KEY[entry.cond.type].scope~="filter" and "Specific items move even when no filter fits them. Never include wins over everything." or
                 "An item must meet every filter. Within one filter, any chosen value is enough." end,
             fields=Fields,incomplete=function() return true end, -- a new filter opens so its values can be chosen
             verdict=function(entry) return Verdict(entry.cond.type) end,
@@ -444,9 +448,14 @@ local function RulesPanel(w,parent,width,height,env)
             end,
             sections=function()
                 local nodes,filters=Present()
+                local listed=nodes[filters+1] and nodes[filters+1].type=="include" and filters+1 or filters
                 return {{title="Match all of these",from=1,to=filters,add=#Missing("filter")>0 and "Add filter" or nil,scope="filter",
-                        empty="No filters. Only items listed below can match."},
-                    {title="Exceptions",from=filters+1,to=#nodes,add=#Missing("exception")>0 and "Add exception" or nil,scope="exception",
+                        empty="No filters. Only the specific items below move."},
+                    {title=filters>0 and "Or any of these specific items" or "Specific items",from=filters+1,to=listed,
+                        add=listed==filters and "Add specific items" or nil,scope="items",empty="None picked.",
+                        -- no list to choose from here: straight to the item picker beside the rule
+                        click=function() ws.conditions.studio:Add(BY_KEY.include) end},
+                    {title="Exceptions",from=listed+1,to=#nodes,add=#Missing("exception")>0 and "Add exception" or nil,scope="exception",
                         empty="No exceptions."}}
             end,
             entries=function(scope) return Missing(scope) end,entryTitle=function(entry) return entry.name end,

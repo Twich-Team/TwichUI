@@ -1021,7 +1021,7 @@ MI.TEMPLATES = {
     { key = "boe", kind = "mail", destLabel = "Friend", name = "Uncommon BoE equipment to a friend",
       equip = "equipment", bind = "boe", qualities = { [2] = true },
       about = "Mails uncommon (green) equipment that binds when equipped and isn't bound yet. Whether an item can be disenchanted isn't checked." },
-    { key = "custom", kind = "bank", name = "Custom items",
+    { key = "custom", kind = "bank", name = "Specific items",
       about = "Start empty and choose the items yourself." },
 }
 

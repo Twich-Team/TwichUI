@@ -13,7 +13,8 @@
 --   addGroup(path) -> ok, newPath   for features without group(): an empty group, offered beside "Add condition"
 --   sections() -> {{title,from,to,add,scope,empty},...}  a fixed rule shape instead of groups: each run of top-level
 --     conditions under its own heading, its own add button (entries(scope) then lists what it takes), no dragging.
---     The "exception" scope is drawn without AND between its conditions.
+--     The "exception" scope is drawn without AND between its conditions. A section with click() does that instead
+--     of opening the condition list.
 -- Paths are {index,...} from the top level; {} is the top level. An operation the adapter leaves out is not offered.
 -- Nothing here reads or writes saved data. docs/design-system/shared-api.md, "Rule Studio".
 local R = TwichUI
@@ -911,17 +912,18 @@ function RS.Composition(studio, parent, width, height)
                     if section.add then
                         local add = pool.Take("sectionadd", function()
                             local b
-                            b = U.Button(content, "", 0, 0, 150, function()
+                            b = U.Button(content, "", 0, 0, 190, function()
+                                if b.run then b.run(); return end
                                 studio.scope = b.scope
                                 if studio.openPalette then studio.openPalette() end
                                 studio:Changed()
                             end, "secondary", 30)
                             return b
                         end)
-                        add.scope = section.scope; add:SetLabel("+  " .. section.add)
+                        add.scope, add.run = section.scope, section.click; add:SetLabel("+  " .. section.add)
                         add:SetEnabled(studio:Editable())
                         Level("sectionadd", add, 8)
-                        U.Place(add, content, math.floor(w / 2) - 75, y + 8, 150, 30)
+                        U.Place(add, content, math.floor(w / 2) - 95, y + 8, 190, 30)
                         y = y + 38
                     end
                     y = y + 16
