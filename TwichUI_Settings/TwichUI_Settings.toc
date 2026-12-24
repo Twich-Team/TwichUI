@@ -153,8 +153,11 @@ center\QualityMarkers.lua
 center\VisualAdapters.lua
 center\QualityEveryday.lua
 center\QualityChat.lua
+center\RuleStudio.lua
+center\RuleStudioSide.lua
 center\ForesightConditions.lua
 center\ForesightAppearance.lua
+center\ForesightStudio.lua
 center\Foresight.lua
 center\System.lua
 center\Sidebar.lua
