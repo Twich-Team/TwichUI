@@ -10,6 +10,7 @@
 #
 #   WOWSIM_LAB        the lab folder (default: wow-ui-sim-lab beside the repository)
 #   SIMLAB_ASSETS=1   let the simulator read Blizzard's textures and fonts from the game install, read-only
+#   SIMLAB_ASSETS=cdn no game install: use the art tools/simlab/art.py fetched into the lab
 #   SIMLAB_WOW        the game install SIMLAB_ASSETS shows
 #   SIMLAB_FORWARD    extra NAME=VALUE pairs for the simulator, separated by spaces
 #   SIMLAB_BIN        run this inside the sandbox instead of the simulator (to check what the sandbox allows)
@@ -58,6 +59,13 @@ args=(
 if [ "${SIMLAB_ASSETS:-0}" = "1" ]; then
   [ -d "$WOW" ] || { echo "simlab: no game install at $WOW (set SIMLAB_WOW)" >&2; exit 2; }
   args+=(--ro-bind "$WOW" "$WOW" --setenv WOW_INSTALL_PATH "$WOW")
+elif [ "${SIMLAB_ASSETS:-0}" = "cdn" ]; then
+  # No game install: the simulator reads what tools/simlab/art.py fetched into the lab. The empty folder stands in
+  # for an install so the simulator looks in its cache; anything not there stays blank and is named in the log.
+  # the simulator only checks that .build.info and these folders are there; its own attempt to read an install then fails harmlessly.
+  mkdir -p "$LAB/art/install/Data"/{data,indices,config}
+  printf 'Branch!STRING:0|Active!DEC:1|Product!STRING:0\nus|1|wowf\n' > "$LAB/art/install/.build.info"
+  args+=(--ro-bind "$LAB/art" "$LAB/art" --setenv WOW_INSTALL_PATH "$LAB/art/install" --setenv ASSET_RESOLVER_DATA_DIR "$LAB/art")
 else
   args+=(--setenv WOW_SIM_CASC 0)
 fi

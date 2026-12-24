@@ -3,7 +3,7 @@
 # Usage: bash tools/simlab/review.sh [-s 1600x1200] [-u uiscale] [-j 4] [-o dir] [number|id-substring ...]
 # -u is UIParent's scale in pixels per unit: the owner's 3440x1440 at 0.64 is 1.2, and 1920x1080 at 0.64 is 0.9.
 # No game install is needed: TwichUI's own art is drawn, the game's art and fonts are not. SIMLAB_ASSETS=1 (with
-# SIMLAB_WOW) draws the game's art too; fonts stay the game's own either way (docs/simulator-lab.md).
+# SIMLAB_WOW) draws the game's art too. SIMLAB_ASSETS=cdn does it with no install (tools/simlab/art.py); fonts stay the game's own either way (docs/simulator-lab.md).
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 size=1600x1200; jobs=4; uiscale=1; out="$repo/test-output/review"; group=acceptance
@@ -44,5 +44,15 @@ render() {
   grep -ho 'REVIEW \(fail\|pending\|error\) .*' "$run/$name.log" | sed "s/^/$name /" | sort -u || true
 }
 export -f render fixture; export repo state run ROOT
-xargs -a "$run/chosen.txt" -n 2 -P "$jobs" bash -c 'render "$@"' _
+render_chosen() { xargs -a "$run/chosen.txt" -n 2 -P "$jobs" bash -c 'render "$@"' _; }
+fetch_art() { local status=0; python3 -B "$repo/tools/simlab/art.py" "$state" "$run" || status=$?; [ "$status" = 10 ] || [ "$status" = 0 ] || exit "$status"; return "$status"; }
+if [ "$SIMLAB_ASSETS" = cdn ]; then
+  fetch_art || true                    # the listfile, on a first run
+  for pass in 1 2 3; do                # a pass can name files the one before could not reach
+    render_chosen
+    fetch_art && break
+  done
+else
+  render_chosen
+fi
 echo "review: $(wc -l < "$run/chosen.txt") screens in $out"
