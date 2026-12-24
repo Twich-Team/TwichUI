@@ -79,6 +79,7 @@ end
 function S.SharingSend(ctx, view, width, api)
     local SH, ST, TC, ES = R.Share, R.Setups, R.TwichConfig, R.Ellesmere
     local scope, features, reminder, recipient, audience, failure
+    local layout   -- one saved layout to send, when Layout Studio asked for it by name
     local include, owners = {}, {}
     local search, featureSearch, listAt, featureAt, peopleAt = "", "", 0, 0, 0
     local flow
@@ -86,6 +87,7 @@ function S.SharingSend(ctx, view, width, api)
 
     local function Reset(preset)
         scope, features, reminder, recipient, audience, failure = nil, {}, nil, "", "player", nil
+        layout = preset and preset.layout
         include = { twichui = true, eui = false, editMode = false, addons = false }
         owners, search, featureSearch, listAt, featureAt, peopleAt = {}, "", "", 0, 0, 0
         flow.skipped = {}
@@ -122,7 +124,12 @@ function S.SharingSend(ctx, view, width, api)
 
     -- what this send would carry, exactly
     local function Pack()
-        if scope == "features" then return ST:Compose({ features = features }) end
+        if scope == "features" then
+            TC.onlyLayout = layout
+            local ok, pack = pcall(ST.Compose, ST, { features = features })
+            TC.onlyLayout = nil
+            return ok and pack or nil
+        end
         if scope == "saved" then
             local mine = ST.Mine()
             if not mine then return nil end
@@ -145,7 +152,9 @@ function S.SharingSend(ctx, view, width, api)
             out[1] = { "Reminder: " .. Clean(reminder.name or "", 60), "Added for them turned off." }
         elseif scope == "features" then
             for _, g in ipairs(TC.GroupList()) do
-                if features[g.id] then out[#out + 1] = { Clean(g.label, 60), "Your current settings for this feature" } end
+                if features[g.id] and g.id == "unlockLayouts" and layout then
+                    out[#out + 1] = { "Layout: " .. Clean(layout, 60), "Added to their saved layouts. Nothing moves until they apply it." }
+                elseif features[g.id] then out[#out + 1] = { Clean(g.label, 60), "Your current settings for this feature" } end
             end
         else
             local pack = not S.reviewPrivacy and Pack()

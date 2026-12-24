@@ -16,7 +16,7 @@ One `TwichUI.Unlock.Register` call; the contract is at the top of `!!!TwichUI/un
 | `unlock/Registry.lua` | element contract, geometry, snapping, anchor resolution (pure) |
 | `unlock/Draft.lua` | the unsaved session: undo/redo, align, groups, commit through feature APIs |
 | `unlock/Editor.lua` | the full-screen editor |
-| `unlock/Studio.lua` | saved layouts, feature presets, one-step undo, share codes |
+| `unlock/Studio.lua` | saved layouts, feature presets, one-step undo |
 | `unlock/Ownership.lua` | who draws and who places each piece; "use the game's own windows" |
 | `TwichUI_Settings/center/LayoutStudio.lua` | the two Settings Center pages |
 
@@ -36,7 +36,7 @@ Saved per profile in `TwichUIDB.ui`: `unlockAnchors`, `unlockGroups`, `unlockLay
   dungeon tracker, the food, marker and camping bars and the guide button have samples.
 - Navigation arrow and frame, training and welcome-back cards, Auraweave and the Echoes messenger are not registered yet.
 - Saved layouts travel with whole-setup sharing as "Saved screen layouts" (its own group, which TwichUI 2.5 skips):
-  they are added to the receiver's list and move nothing until applied. A layout or preset can also be a text code.
+  they are added to the receiver's list and move nothing until applied. There is no text code: layouts are shared only through Sharing, and Layout Studio can send one layout on its own.
 - Nothing here has been verified on a real client beyond the owner's own checks.
 
 ## Places that EllesmereUI used to hold
