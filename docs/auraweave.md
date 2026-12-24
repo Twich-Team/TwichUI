@@ -46,7 +46,7 @@ filtering and sorting remain owned by the native aura container.
 | Light at the moving edge and sparks shed from it | Anchored to the fill texture's edge, not masked, so they spill past the bar. |
 | Flash when applied | Native assigned animation. It also plays when the button is given another aura, such as on a target change. |
 | Warm glow near the end | A native pandemic region: the game shows it in the refresh window (about the last 30%). |
-| Text background | A soft plate behind each piece of text, filling its slot. It does not follow the word length, and the stack plate shows even when there is no count. |
+| Text background | A soft plate behind each piece of text. The name and time plates follow the words (a long name is cut at the time while its plate is on; centred or right-aligned names keep a slot-wide plate). A count in its own slot keeps a slot plate, even when empty. |
 | Expired | The native button is removed; nothing remains. |
 
 Effects are purple (harmful) or green (helpful), except the spells listed in `SPELL_COLORS` in
@@ -70,8 +70,8 @@ its simulated countdown; pause freezes it and hiding removes its updater.
 
 Style changes reach live bars on their own, without a reload. A live button takes its look once, while the game
 creates it, so Auraweave switches the old container off and builds a new one about half a second after the last
-edit. In combat the change waits until combat ends. Frames cannot be destroyed in this client, so each rebuild keeps
-a little memory until the next `/reload`.
+edit. In combat the change waits until combat ends. Frames cannot be destroyed in this client, so each new look keeps
+a little memory until the next `/reload`. Going back to a look already used that session reuses its bars.
 
 Filter, sort, limit, spacing and placement changes use the public runtime setters on the current container.
 `/tui auraweave status` reports capability, anchor, pending work and fallback information without inspecting native aura state.

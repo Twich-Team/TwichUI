@@ -242,8 +242,33 @@ local function CustomSignature()
     return table.concat(parts, ";")
 end
 
+-- Frames can never be destroyed, so a retired container is kept under the look it was built with. Undoing an
+-- edit, or going back and forth between two looks, brings it back instead of building another.
+local retired, built = {}, nil
+local function Signature()
+    local parts = { tostring(R[spec.position].Resolve().width), CustomSignature() }
+    local keys = {}
+    for key in pairs(C.SCOPED) do if Baked(key) then keys[#keys+1] = key end end
+    table.sort(keys)
+    for _, scope in ipairs(scopes) do
+        local now = spec.style(scope)
+        for _, key in ipairs(keys) do parts[#parts+1] = tostring(now[key]) end
+    end
+    return table.concat(parts, "\31")
+end
+
 local function Build()
-    -- One attempt / one container per session. No abandoned pool per edit or toggle.
+    built = Signature()
+    local kept = retired[built]
+    if kept then
+        retired[built] = nil
+        holder, container, styles, width, groups, builtCustom = unpack(kept, 1, 6)
+        motionCapabilities, durationCapabilities, effectFallback = unpack(kept, 7, 9)
+        initialized = true
+        pcall(container.UpdateAllAuras, container)
+        return
+    end
+    -- One container per look. No abandoned pool per edit or toggle.
     holder = CreateFrame("Frame", nil, UIParent)
     holder:EnableMouse(false)
     holder:Hide()
@@ -304,6 +329,8 @@ local rebuilds = 0
 local function Retire()
     pcall(container.SetEnabled, container, false)
     holder:Hide()
+    retired[built] = { holder, container, styles, width, groups, builtCustom,
+        motionCapabilities, durationCapabilities, effectFallback }
     holder, container, initialized = nil, nil, false
     motionCapabilities, durationCapabilities, effectFallback = {}, {}, nil
     rebuilds = rebuilds + 1
