@@ -124,6 +124,7 @@ local function ScreenPreview(owner, env)
     return api
 end
 
+A.ScreenPreview=ScreenPreview
 function A.Build(parent, width, height, env)
     local ctx, fields, rows, y, painting = Context(parent), {}, {}, 0, false
     local focusedRow

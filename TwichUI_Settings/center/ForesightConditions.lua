@@ -45,7 +45,7 @@ end
 
 -- env: the workspace's draft (view, identity, change, history, step, status, canMove) and verdicts, the inspector's
 -- last example results by condition path.
-function F.Build(parent, width, height, env)
+function F.Adapter(env)
     local entries
     local function Set(entry,nextCond)
         if not nextCond then return false end
@@ -84,7 +84,7 @@ function F.Build(parent, width, height, env)
         end
         return out
     end
-    return E.Conditions(parent,width,height,{
+    return {
         words={root="Show when",empty="Select a reminder to edit its conditions."},
         view=env.view,identity=env.identity,history=env.history,step=env.step,status=env.status,hostHistory=env.hostHistory,
         title=Title,sentence=Pl.Sentence,fields=Fields,
@@ -130,5 +130,9 @@ function F.Build(parent, width, height, env)
         end,
         duplicate=function(path) return env.change(RM.DuplicateNode,path) end,
         remove=function(path) return env.change(RM.RemoveNode,path) end,
-    })
+    }
+end
+
+function F.Build(parent, width, height, env)
+    return E.Conditions(parent,width,height,F.Adapter(env))
 end

@@ -125,6 +125,12 @@ Release metadata is the one manifest in `TwichUI_Settings/Discovery.lua`: an imm
 
 Settings navigation and feature card headings use TwichUI's own Quiet Forged artwork, registered in `R.Icons` and drawn with `R.Icons.Apply` (`H.Card` takes `art = "<icon id>"`). Game artwork belongs to gameplay previews and to real items and spells, not to settings categories. New card art is a 64×64 uncompressed 32-bit RGBA TGA with a transparent background and consistent padding, shown at 22 units, greyed by the shared treatment when its feature is off (no per-state files). Ship only the runtime TGAs; sources and references stay in `assets/`.
 
+### Rule Studio
+
+The visual rule editor, the counterpart of Canvas for behaviour: `center/RuleStudio.lua` (state, toolbar, composition, palette) and `center/RuleStudioSide.lua` (test panel and inspector). Foresight is the first adapter (`center/ForesightStudio.lua`); no other feature uses it yet, and native approval is pending.
+
+A feature adapter is the shared condition editor's adapter plus `outcome`, `exclude`, `group`/`ungroup`, `scenario` and `preview` (the contracts are in the two files' headers). The adapter's engine stays authoritative: Rule Studio stores nothing, every edit goes through the feature's draft, and `scenario.run(view, picks)` evaluates made-up facts without touching gameplay or saved data. The Developer Lab can call the same `scenario` functions rather than add another simulation.
+
 ### TwichUI Canvas
 
 The shared direct-manipulation editor. The gameplay frame is the canvas; a feature adapter supplies its renderer, its nodes and its writes. Dungeon Tracker (`TwichUI_Settings/center/TrackerEditor.lua`) is the first adapter. Native approval is pending.
