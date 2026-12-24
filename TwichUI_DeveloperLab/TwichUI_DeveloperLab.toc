@@ -33,6 +33,7 @@ record\History.lua
 
 ui\Kit.lua
 ui\Party.lua
+ui\EchoesPanel.lua
 ui\EchoesStage.lua
 ui\TimeflowStage.lua
 ui\GroupStages.lua

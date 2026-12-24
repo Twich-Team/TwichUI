@@ -1,5 +1,4 @@
--- TwichUI settings: Echoes of Faith (echoes/). The switch, where and when the temporary debug tracker shows and how it
--- looks, a preview that plays made-up events on screen without a Priest or a fight, and a status line for the live tracker.
+-- TwichUI settings: Echoes of Faith (echoes/). The switch, the portrait display, sounds and party sprite, a preview that plays made-up events on screen without a Priest or a fight, and a status line for the live tracker.
 -- Nothing here reads a unit; the page only calls echoes/Config.lua and the engine's own functions.
 
 local R = TwichUI
@@ -52,13 +51,16 @@ K.Page({
 
         K.Header("Portrait display", "A plain, opt-in icon by your player portrait that keeps working in combat: the game's own timer and charge count, shown only when the game confirms your Prayer of Mending. A question mark means it cannot be verified right now. It never guesses from casts. /tui eof native prints brief diagnostics.")
         K.Under(K.Checkbox(Setting("nativeDisplay", "Show beside the player portrait"),
-            "Shows the spell icon with the game's countdown and charge count while your Prayer of Mending is confirmed. Scale and opacity below apply to it too."), main, On)
+            "Shows the spell icon with the game's countdown and charge count while your Prayer of Mending is confirmed."), main, On)
 
         K.Under(K.Checkbox(Setting("slotDisplay", "Use the game's aura slots (experimental)"),
             "Replaces the portrait display above with the game's own aura containers for you and your party. The game draws the icon, countdown and charges itself, so it can keep working in combat. /tui eof slots reports what it can."), main, On)
 
         K.Under(K.Dropdown(Setting("theme", "Slot theme"), function() return C.CHOICES.theme end,
             "Plain boxes, or the Dawnweaver ornament: a border around a Priest's portrait with five crystals the game lights to match your charges. Needs the game's aura slots. Dawnweaver replaces the Class Portrait Priest art while on; switch back to Plain to get it back."), main, On)
+
+        K.Under(K.Slider(Setting("scale", "Scale (%)"), 50, 200, "Size of the portrait display."), main, On)
+        K.Under(K.Slider(Setting("opacity", "Opacity (%)"), 20, 100, "How solid the portrait display is."), main, On)
 
         K.Header("Holy Light effects (Dawnweaver)", "Soft light on the Dawnweaver art. Crystal glow and the cast illumination are drawn by the game, so they work in combat. The burst when a charge is spent, the last-charge pulse, the cooldown shimmer and the embers only play when the game has confirmed the change, never from a guess, so they stay off in fights where auras are hidden. Intensity 0 turns every effect off; the lit crystals stay.")
         K.Under(K.Checkbox(Setting("vfx", "Animations"), "Master switch for every Holy Light effect."), main, On)
@@ -125,51 +127,7 @@ K.Page({
         K.Checkbox(Setting("messengerReducedMotion", "Reduce sprite motion"), "A steady core and faint halo only.")
         K.Button("Sprite defaults", "Restore defaults", C.ResetMessenger, "Restores only the sprite's settings, including its switch and position.")
 
-        K.Header("Tracker", "A plain panel for checking the tracking. Use Unlock to move it, then drag.")
-        K.Under(K.Dropdown(Setting("visibility", "Show"), function() return C.CHOICES.visibility end,
-            "Always, only in combat, or only out of combat. The on-screen preview always shows."), main, On)
-        K.Under(K.Checkbox(Setting("hideIdle", "Hide when no prayer is active"),
-            "Hides the panel until you have a Prayer of Mending out. Off by default so you can see the idle and unknown states."), main, On)
-        K.Under(K.Checkbox(Setting("debug", "Debug mode"),
-            "Adds a line saying where each reading came from (aura, cast, last reading), whether the game lets addons read auras and how many other Priests' prayers were seen."), main, On)
-        K.Under(K.Checkbox(Setting("unlocked", "Unlock to move"),
-            "Lets you drag the tracker. Lock it again when you are done. Moving is not possible in combat."), main, On)
-        K.Under(K.Slider(Setting("scale", "Scale (%)"), 50, 200, "Size of the tracker."), main, On)
-        K.Under(K.Slider(Setting("opacity", "Opacity (%)"), 20, 100, "How solid the tracker is."), main, On)
-        K.Under(K.Button("Tracker position", "Reset", function() C.ResetPlace() end, "Puts the tracker back where it starts."), main, On)
-
-        -- the panel's text: only shown while the panel is what draws (neither native display is on)
-        local function Panel(row)
-            if row then row:AddShownPredicate(function() return not (C.Get("nativeDisplay") or C.Get("slotDisplay")) end) end
-            return row
-        end
-        local function Fonts()
-            local out, lib = { { "default", "TwichUI (default)" } }, LibStub and LibStub("LibSharedMedia-3.0", true)
-            for _, name in ipairs(lib and lib:List("font") or {}) do out[#out + 1] = { name, name } end
-            return out
-        end
-        local font = Panel(K.Dropdown(Setting("textFont", "Font"), Fonts, "The typeface on the tracker panel."))
-        if font then
-            font.media = { kind = "font", options = { onlyEntries = true, default = "default", entries = function()
-                local out, lib = {}, LibStub and LibStub("LibSharedMedia-3.0", true)
-                for _, entry in ipairs(Fonts()) do
-                    local path = entry[1] == "default" and R.SpellMenu.FONTS.row or lib and lib:Fetch("font", entry[1], true)
-                    out[#out + 1] = { id = entry[1], name = entry[2], path = path, category = "Available" }
-                end
-                return out, #out
-            end } }
-        end
-        Panel(K.Slider(Setting("textSize", "Text size"), C.LIMITS.textSize[1], C.LIMITS.textSize[2], "Size of the text on the tracker panel. The name is a little larger."))
-        Panel(K.Dropdown(Setting("textAlign", "Alignment"), function() return C.CHOICES.textAlign end, "Where the name and status lines sit."))
-        Panel(K.Checkbox(Setting("textCustomColor", "Use my own text color"), "Off uses TwichUI's colors. The status line keeps its color, which says how sure the reading is."))
-        Panel(K.Swatch(Setting("textColor", "Text color"), "The color of the name, charges and timers."))
-        if K.rowsById.echoesTextColor then K.rowsById.echoesTextColor:AddShownPredicate(function() return C.Get("textCustomColor") end) end
-        Panel(K.Dropdown(Setting("textOutline", "Text outline"), function() return C.CHOICES.textOutline end, "A border around each letter."))
-        Panel(K.Checkbox(Setting("textShadow", "Text shadow"), "A drop shadow behind the text."))
-        Panel(K.Swatch(Setting("textShadowColor", "Shadow color"), "The color of the drop shadow."))
-        if K.rowsById.echoesTextShadowColor then K.rowsById.echoesTextShadowColor:AddShownPredicate(function() return C.Get("textShadow") end) end
-
-        K.Header("What is verified", "The tracker says how sure it is. Verified: read from the game's aura data just now. Estimated: worked out from your own cast and a timer, or the last reading while the game hides auras. Unknown: nothing to go on. The maximum number of charges is not given by the game's aura data, so it is shown as assumed (marked *) until a higher count is seen.")
+        K.Header("What is verified", "Tracking now says how sure it is. Verified: read from the game's aura data just now. Estimated: worked out from your own cast and a timer, or the last reading while the game hides auras. Unknown: nothing to go on. The maximum number of charges is not given by the game's aura data, so it is shown as assumed (marked *) until a higher count is seen.")
         K.ResetButton("Echoes of Faith settings", resettable, C.ResetSettings,
             "Restores scale, opacity, visibility and the other choices. Keeps the switch and the place.")
     end,

@@ -16,7 +16,7 @@ function U.CombatWorkspace(w,spec)
         local setting=row:GetSetting()
         if not master or R:Enabled(master) or not setting or setting.kind~="proxy" or row.why or InCombatLockdown() or not R.Profiles.Available() then return false end
         local id=row.id
-        return id~="healerWatchHealer" and id~="echoesUnlocked" and id~="buffBackUnlockMode"
+        return id~="healerWatchHealer" and id~="buffBackUnlockMode"
             and id~="echoesSlotDisplay" and id~="echoesNativeDisplay"
     end
     local ctx,width=w.ctx,w.width

@@ -23,7 +23,6 @@ local LY, TA = R.Layouts, R.Layouts.TwichUIAdapter
 local TF, AC = R.TimeflowConfig, R.AuraweaveConfig
 
 Check(TF.Set("x", 120) and TF.Set("y", -60) and TF.Set("frameScale", 130), "Timeflow placed")
-Check(R.EchoesConfig.SetPlace("TOPLEFT", 40, -90), "Echoes placed")
 Check(AC.Set("anchor", "manual") and AC.Set("x", -200) and AC.Set("width", 320) and AC.Set("playerScale", 80), "Auraweave placed")
 
 local capture = LY.Capture.Read(nil, c.TwichUIDB)
@@ -31,7 +30,7 @@ capture = capture and capture.twichui
 Check(capture ~= nil, "captured")
 local places, groups = capture.places, capture.groups
 Check(places.timeflow and places.timeflow.x == 120 and places.timeflow.y == -60, "Timeflow's place")
-Check(places["echoes-of-faith"] and places["echoes-of-faith"].point == "TOPLEFT", "Echoes' place")
+Check(places["echoes-of-faith"] == nil, "the retired Echoes card has no place")
 Check(groups.timeflow.timeflow.frameScale == 130, "Timeflow's scale")
 local aw = groups.auraweave and groups.auraweave.auraweave or {}
 Check(aw.anchor == "manual" and aw.x == -200 and aw.width == 320 and aw.playerScale == 80, "Auraweave's place and size")
@@ -49,6 +48,11 @@ Check(units["twichui:place.timeflow"] and units["twichui:ui.timeflow.frameScale"
 local _, old = Read({ groups = { general = { modules = { quietLogin = true } } },
   places = { ["marker-bar"] = { x = 1, y = 2 } } })
 Check(#old == 0, "a layout without them still reads")
+-- a layout saved with the retired Echoes tracker card still reads, and none of it is applied
+local gone, retired = Read({ groups = { echoesOfFaith = { echoes = { visibility = "combat", hideIdle = true, debug = true } },
+  echoesTrackerText = { echoes = { textSize = 14 } } },
+  places = { ["echoes-of-faith"] = { point = "TOPLEFT", x = 40, y = -90 } } })
+Check(#retired == 0 and next(gone) == nil, "a saved Echoes card is passed over: " .. table.concat(retired, ", "))
 local _, bad = Read({ groups = { auraweave = { auraweave = { width = 5 } } } })
 Check(#bad > 0, "a size out of range is refused")
 local _, wrong = Read({ groups = { timeflow = { auraweave = { width = 320 } } } })

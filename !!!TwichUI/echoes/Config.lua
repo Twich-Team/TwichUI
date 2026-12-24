@@ -1,7 +1,7 @@
 -- TwichUI: Echoes of Faith, what is stored
 -- Echoes of Faith follows the Priest's own Prayer of Mending. This file holds the saved settings and how each one is read;
 -- it touches no frame, event or unit. Model.lua decides (pure), Tracker.lua reads the game, Simulate.lua feeds the model
--- made-up events, Display.lua draws the temporary debug tracker. docs/echoes-of-faith.md has the whole design.
+-- made-up events, Native.lua, Slots.lua and Dawnweaver.lua draw it by the portrait. docs/echoes-of-faith.md has the whole design.
 --
 -- Stored: TwichUIDB.ui.echoes (the settings in DEFAULTS, each checked on the way in and out; a bad stored value reads
 -- as its default and is left as it is) and the switch TwichUIDB.modules.echoesOfFaith (off by default).
@@ -11,44 +11,26 @@ local R = TwichUI
 local C = {}
 R.EchoesConfig = C
 
-C.POSITION_LIMIT = 4096
 C.DEFAULTS = {
     scale = 100, opacity = 100,
-    visibility = "always",      -- when the tracker shows: always, only in combat, or only out of combat
-    hideIdle = false,           -- hide it while no Prayer of Mending is active (it stays up for the preview)
-    debug = false,              -- extra lines: where each reading came from
     vfx = true, vfxIntensity = 65,                    -- Holy Light effects on the Dawnweaver art: master switch and strength
     vfxAmbient = true, vfxDust = true, vfxCast = true, vfxBurst = true, vfxFinal = true, vfxReady = true,
     reducedMotion = false,                            -- no looping or travelling motion: soft static glow and fades only
     theme = "plain",           -- art for the native slots: plain pips or the Dawnweaver ornament around the portrait
     slotDisplay = false,        -- the game's native aura slots instead (echoes/Slots.lua); experimental, opt-in
-    nativeDisplay = false,      -- the plain combat-safe display by the player portrait (echoes/Native.lua); opt-in
+    nativeDisplay = true,       -- the plain combat-safe display by the player portrait (echoes/Native.lua)
     soundJump = "none", soundLast = "none", soundExpired = "none", soundLost = "none",   -- a sound per moment, off by default
     -- Divine Messenger is a separate recipient display. These choices never replace the portrait theme.
     messengerEnabled = false, messengerSize = 28, messengerX = 0, messengerY = 0, messengerSide = "LEFT",
     messengerPlacement = "outside", messengerPoint = "CENTER",
     messengerIntensity = 65, messengerAmbient = true, messengerArrival = true, messengerCount = false,
     messengerParty = true, messengerRaid = false, messengerPets = false, messengerReducedMotion = false,
-    -- the tracker panel's text; these defaults are the panel's original look ("default" is TwichUI's own typefaces)
-    textFont = "default", textSize = 12, textAlign = "LEFT", textCustomColor = false, textColor = "FFF2E6C8",
-    textOutline = "none", textShadow = false, textShadowColor = "FF000000",
-    unlocked = false,           -- drag the tracker to move it
-    point = "CENTER", x = 0, y = -140,
 }
 C.LIMITS = {
-    textSize = { 9, 16 },
     vfxIntensity = { 0, 100 }, scale = { 50, 200 }, opacity = { 20, 100 },
-    x = { -C.POSITION_LIMIT, C.POSITION_LIMIT }, y = { -C.POSITION_LIMIT, C.POSITION_LIMIT },
     messengerSize = { 16, 64 }, messengerX = { -128, 128 }, messengerY = { -128, 128 }, messengerIntensity = { 0, 100 },
 }
 C.CHOICES = {
-    textAlign = { { "LEFT", "Left" }, { "CENTER", "Center" }, { "RIGHT", "Right" } },
-    textOutline = { { "none", "None" }, { "outline", "Outline" }, { "thick", "Thick outline" } },
-    visibility = {
-        { "always", "Always", "Shown whenever the feature is on." },
-        { "combat", "Only in combat", "Hidden while you are out of combat." },
-        { "outOfCombat", "Only out of combat", "Hidden while you are in combat." },
-    },
     theme = {
         { "plain", "Plain", "Plain boxes beside the portrait." },
         { "dawnweaver", "Dawnweaver", "Ornamental border and lit crystals around a Priest's portrait. Replaces the Class Portrait Priest art while on." },
@@ -68,10 +50,6 @@ C.CHOICES = {
         { "TOP", "Top edge" }, { "BOTTOM", "Bottom edge" },
         { "TOPLEFT", "Top left corner" }, { "TOPRIGHT", "Top right corner" },
         { "BOTTOMLEFT", "Bottom left corner" }, { "BOTTOMRIGHT", "Bottom right corner" },
-    },
-    point = {
-        { "CENTER", "Center" }, { "TOP", "Top" }, { "BOTTOM", "Bottom" }, { "LEFT", "Left" }, { "RIGHT", "Right" },
-        { "TOPLEFT", "Top left" }, { "TOPRIGHT", "Top right" }, { "BOTTOMLEFT", "Bottom left" }, { "BOTTOMRIGHT", "Bottom right" },
     },
 }
 C.ENUM = {}
@@ -115,10 +93,8 @@ function C.Valid(key, value)
     if type(default) == "boolean" then return type(value) == "boolean" end
     if type(default) == "number" then
         local lim = C.LIMITS[key]
-        return Finite(value) and (not lim or (value >= lim[1] and value <= lim[2])) and (key == "x" or key == "y" or value % 1 == 0)
+        return Finite(value) and (not lim or (value >= lim[1] and value <= lim[2])) and value % 1 == 0
     end
-    if key == "textColor" or key == "textShadowColor" then return type(value) == "string" and #value == 8 and value:match("^%x+$") ~= nil end
-    if key == "textFont" then return type(value) == "string" and value ~= "" and #value <= 80 end
     local set = C.ENUM[key]
     return type(value) == "string" and (not set or set[value] == true)
 end
@@ -135,17 +111,8 @@ function C.Set(key, value)
     if not saved then return false end
     if saved[key] ~= value then
         saved[key] = value
-        C.Notify((key == "point" or key == "x" or key == "y") and "place" or key)
+        C.Notify(key)
     end
-    return true
-end
-
-function C.SetPlace(point, x, y)
-    if not (C.Valid("point", point) and C.Valid("x", x) and C.Valid("y", y)) then return false end
-    local saved = Saved(true)
-    if not saved then return false end
-    saved.point, saved.x, saved.y = point, x, y
-    C.Notify("place")
     return true
 end
 
@@ -177,12 +144,12 @@ function C.MessengerAnchor(snapshot)
     return "RIGHT", "LEFT", x - 3, y
 end
 
--- Everything but the place goes back to its default; the switch stays.
+-- Every setting goes back to its default; the switch stays.
 function C.ResetSettings()
     local saved = Saved(false)
     if saved then
         for key in pairs(C.DEFAULTS) do
-            if key ~= "point" and key ~= "x" and key ~= "y" then saved[key] = nil end
+            saved[key] = nil
         end
     end
     C.Notify("reset")
@@ -199,7 +166,7 @@ function C.ResetVfx()
     C.Notify("reset")
 end
 
--- Only Divine Messenger preferences; Dawnweaver, the tracker and their placement are kept.
+-- Only Divine Messenger preferences; the portrait display's are kept.
 function C.ResetMessenger()
     local saved = Saved(false)
     if saved then
@@ -218,10 +185,4 @@ function C.ResetMessengerPlacement()
         saved.messengerX, saved.messengerY = nil, nil
     end
     C.Notify("messengerPlacementReset")
-end
-
-function C.ResetPlace()
-    local saved = Saved(false)
-    if saved then saved.point, saved.x, saved.y = nil, nil, nil end
-    C.Notify("place")
 end

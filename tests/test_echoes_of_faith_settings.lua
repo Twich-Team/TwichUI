@@ -27,14 +27,6 @@ end
 local function Var(name) return S.variables["TWICHUI_" .. name] end
 Var("echoesScale"):SetValue(140)
 Check(C.Get("scale") == 140, "scale")
-Var("echoesDebug"):SetValue(true)
-Check(C.Get("debug") == true, "debug")
-Var("echoesVisibility"):SetValue("combat")
-Check(C.Get("visibility") == "combat", "visibility")
-Var("echoesUnlocked"):SetValue(true)
-Check(C.Get("unlocked") == true, "unlocked")
-Var("echoesHideIdle"):SetValue(true)
-Check(C.Get("hideIdle") == true, "hide idle")
 Var("echoesOpacity"):SetValue(60)
 Check(C.Get("opacity") == 60, "opacity")
 
@@ -49,13 +41,12 @@ Check(E.IsPreview(), "the looped preview starts")
 Sim.Stop()
 Check(not Sim.Active() and not E.IsPreview(), "and stops")
 
--- the reset restores everything but the switch and the place
-C.SetPlace("TOP", 12, 34)
-local reset = K.rowsById and (K.rowsById.echoesOfFaithReset)
+-- the reset restores everything but the switch
+local reset
 for _, row in ipairs(K.pages.echoesOfFaith.rows) do if row.reset and row.click then reset = row end end
 R.Interact = nil   -- no confirmation dialog in the stand-in client: the reset runs at once
 if reset and reset.click then reset.click() end
-Check(C.Get("scale") == 100 and C.Get("debug") == false and C.Get("point") == "TOP" and C.Get("x") == 12, "reset keeps the place")
+Check(C.Get("scale") == 100 and C.Get("opacity") == 100, "reset")
 
 if failures > 0 then print(failures .. " FAILED") os.exit(1) end
 print("ECHOES OF FAITH SETTINGS PASSED")
