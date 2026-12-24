@@ -108,18 +108,20 @@ S.Register("support", function(w)
         painters.overview = function()
             local list = SP.Incidents()
             local unread, inbox = SP.Unread(), SP.InboxUnread()
-            local on = SP.Get("capture") and SP.source ~= "none"
+            local capturing = SP.Get("capture") or SP.Get("others")
+            local on = capturing and SP.source ~= "none"
             art:SetAlpha(on and 1 or .5)
-            if not SP.Get("capture") then
+            if not capturing then
                 title:SetText("Error capture is off")
                 body:SetText("Nothing is being recorded. Turn it on under Settings.")
             elseif SP.source == "none" then
                 title:SetText("Error capture is limited")
-                body:SetText("TwichUI couldn't attach to the client's error window, so only blocked actions are recorded.")
+                body:SetText(SP.grabber and "BugGrabber takes the game's errors and TwichUI couldn't listen to it, so only blocked actions are recorded."
+                    or "TwichUI couldn't attach to the client's error window, so only blocked actions are recorded.")
             elseif #list == 0 then
                 title:SetText("No errors captured")
                 body:SetText("Capture is active" .. (SP.source == "buggrabber" and " (listening through BugGrabber)" or "")
-                    .. ". This only means no TwichUI error has been recorded, not that every feature was checked.")
+                    .. ". This only means no " .. (SP.Get("others") and "" or "TwichUI ") .. "error has been recorded, not that every feature was checked.")
             else
                 title:SetText(unread > 0 and Plural(unread, "new incident") or "Nothing new")
                 body:SetText(Plural(#list, "incident") .. " kept. Capture is active"
@@ -179,7 +181,8 @@ S.Register("support", function(w)
         local note, other, problem = "", "", nil
         local search = C.Input(ctx, v, listW, "", function(value, _, user) if user then query = value:lower(); Refresh() end end)
         U.Place(search, v, 0, 10, listW); U.Hint(search, "Search feature or message")
-        local filters = C.Segmented(ctx, v, listW, { { value = "all", label = "All" }, { value = "new", label = "New" }, { value = "unclear", label = "Source unclear" } },
+        local filters = C.Segmented(ctx, v, listW, { { value = "all", label = "All" }, { value = "new", label = "New" }, { value = "other", label = "Other addons" },
+            { value = "unclear", label = "Unclear" } },
             "all", function(value) filter = value; Refresh() end)
         U.Place(filters, v, 0, 48)
 
@@ -212,7 +215,7 @@ S.Register("support", function(w)
         local sendOther = U.Button(body, "Send report to…", 28 + half, 332, half, function()
             if other:match("%S") then Send(other) else problem = "Type a name first, or target them and type it."; Refresh() end
         end)
-        local includes = Text(body, "Sends: the error message and stack, TwichUI and game versions, times, counts, what TwichUI was doing just before, and your note. No chat, friends, settings or account details.",
+        local includes = Text(body, "Sends: the error message and stack, addon, TwichUI and game versions, times, counts, what TwichUI was doing just before, and your note. No chat, friends, settings or account details.",
             "note", 18, 370, paneW - 36, 3)
         local third = math.floor((paneW - 52) / 3)
         local read = U.Button(body, "Mark as read", 18, 430, third, function()
@@ -233,7 +236,7 @@ S.Register("support", function(w)
         trace:SetPoint("TOPLEFT"); trace:SetWidth(paneW - 60); trace:SetJustifyH("LEFT"); trace:SetWordWrap(true)
 
         local Fill = List(v, 86, function(row, inc)
-            row.title:SetText(Line1(inc.feature, 60))
+            row.title:SetText(Line1(inc.feature, 60) .. (inc.ownership == "other" and " (other addon)" or ""))
             row.sub:SetText(Line1((inc.message:gsub("Interface[/\\]AddOns[/\\]", "")), 90))
             row.side:SetText((inc.read and "" or "New · ") .. "×" .. inc.count)
             row:SetSelected(inc.fp == selected)
@@ -253,13 +256,14 @@ S.Register("support", function(w)
             end
             local list = {}
             for _, inc in ipairs(SP.Incidents()) do
-                if (filter == "all" or (filter == "new" and not inc.read) or (filter == "unclear" and inc.ownership == "unknown"))
+                if (filter == "all" or (filter == "new" and not inc.read) or (filter == "unclear" and inc.ownership == "unknown")
+                    or (filter == "other" and inc.ownership == "other"))
                     and (query == "" or (inc.feature .. " " .. inc.message):lower():find(query, 1, true)) then
                     list[#list + 1] = inc
                 end
             end
             table.sort(list, function(a, b) return a.last > b.last end)
-            Fill(list, #SP.Incidents() == 0 and "Nothing has been recorded. Errors from TwichUI appear here." or "Nothing matches.")
+            Fill(list, #SP.Incidents() == 0 and SP.Get("others") and "Nothing has been recorded." or "Nothing has been recorded. Errors from TwichUI appear here." or "Nothing matches.")
             local inc = Selected()
             hint:SetShown(not inc); body:SetShown(inc ~= nil)
             if not inc then return end
@@ -268,7 +272,8 @@ S.Register("support", function(w)
             facts:SetText(table.concat({
                 "First seen " .. When(inc.first) .. "   Last seen " .. When(inc.last),
                 Plural(inc.count, "occurrence") .. (inc.combat and "   First happened in combat" or ""),
-                "TwichUI " .. Plain(inc.version) .. "   Build " .. Plain(inc.build),
+                "TwichUI " .. Plain(inc.version) .. "   Build " .. Plain(inc.build)
+                    .. (inc.addonVersion and ("   Addon version " .. Plain(inc.addonVersion)) or ""),
                 "Source: " .. Plain(inc.module) .. " " .. Plain(inc.file or "") .. (inc.line and (":" .. inc.line) or ""),
             }, "\n"))
             local d = SP.outgoing and SP.outgoing.fp == inc.fp and SP.outgoing or inc.delivery
@@ -557,11 +562,11 @@ S.Register("support", function(w)
             if n then Save(n) else result:SetText("Target a player first.") end
         end)
         U.Button(left, "Remove", 32 + third * 2, 82, third, function() Save(nil) end)
-        Fields(left, { "capture", "keep", "receive" }, 190)
-        U.Button(left, "Clear history", 16, 340, half - 32, function()
+        local under = Fields(left, { "capture", "others", "keep", "receive" }, 180)
+        U.Button(left, "Clear history", 16, under + 4, half - 32, function()
             U.Confirm(w, "Remove every recorded incident from your journal? Received reports are kept.", SP.Clear, { title = "Clear history", accept = "Clear" })
         end, "destructive")
-        Text(left, "History and the recipient are kept for the whole account. Changing profiles doesn't touch them.", "note", 16, 382, half - 32, 3)
+        Text(left, "History and the recipient are kept for the whole account. Changing profiles doesn't touch them.", "note", 16, under + 46, half - 32, 3)
         local right = U.Panel(v, half + 14, 10, half, 520)
         Text(right, "Notifications", "sectionTitle", 16, 14, half - 32, 1)
         Fields(right, { "notify", "combat", "place", "sound", "soundName", "test", "mute" }, 46)

@@ -19,6 +19,11 @@ local KINDS = { lua = "Lua error", blocked = "Blocked action", forbidden = "Forb
 
 function P.Summary(inc)
     if inc.test then return "A test error you raised on purpose. Nothing is wrong." end
+    if inc.ownership == "other" then
+        local who = inc.feature or inc.module or "another addon"
+        if inc.kind == "blocked" or inc.kind == "forbidden" then return "The game stopped an action " .. who .. " tried to take." end
+        return "An error in " .. who .. ", which isn't part of TwichUI."
+    end
     if inc.kind == "blocked" or inc.kind == "forbidden" then return "The game stopped an action TwichUI tried to take." end
     if inc.during then return "Something went wrong during: " .. inc.during .. "." end
     return "An unexpected error occurred."
@@ -38,7 +43,7 @@ function P.Build(inc, note)
         schema = P.SCHEMA, test = inc.test or nil, id = inc.fp .. "-" .. tostring(inc.first or 0), fp = inc.fp, kind = inc.kind, ownership = inc.ownership,
         module = inc.module, file = inc.file, line = inc.line, feature = inc.feature, during = inc.during,
         message = inc.message, stack = inc.stack, count = inc.count, first = inc.first, last = inc.last,
-        version = inc.version, build = inc.build, client = inc.client, combat = inc.combat == true,
+        version = inc.version, build = inc.build, addonVersion = inc.addonVersion, client = inc.client, combat = inc.combat == true,
         instance = inc.instance, builds = builds, crumbs = crumbs,
         note = note and note ~= "" and S.Scrub(note:sub(1, LIMIT.note)) or nil,
     }
@@ -64,14 +69,14 @@ function P.Clean(r)
     local out = {
         schema = P.SCHEMA, test = r.test == true or nil, id = id, fp = fp, message = message,
         stack = Str(r.stack, LIMIT.stack, true), note = Str(r.note, LIMIT.note, true),
-        kind = KINDS[r.kind] and r.kind or "lua", ownership = r.ownership == "unknown" and "unknown" or "ours",
+        kind = KINDS[r.kind] and r.kind or "lua", ownership = (r.ownership == "unknown" or r.ownership == "other") and r.ownership or "ours",
         line = Num(r.line), count = math.max(1, math.min(1000000, Num(r.count) or 1)),
         first = Num(r.first), last = Num(r.last), combat = r.combat == true, builds = {}, crumbs = {},
     }
-    for _, key in ipairs({ "module", "file", "feature", "during", "version", "build", "client", "instance" }) do
+    for _, key in ipairs({ "module", "file", "feature", "during", "version", "build", "addonVersion", "client", "instance" }) do
         out[key] = Str(r[key], LIMIT.short)
     end
-    out.feature = out.feature or "TwichUI"
+    out.feature = out.feature or (out.ownership == "other" and "Another addon" or "TwichUI")
     if type(r.builds) == "table" then
         for i = 1, 10 do
             local b = r.builds[i]
@@ -95,14 +100,16 @@ local function Missing(v) if v == nil or v == "" then return "not available" end
 function P.Format(r, from)
     local L = {}
     local function Add(...) L[#L + 1] = (...):format(select(2, ...)) end
-    Add("## TwichUI error report %s", Missing(r.fp))
+    Add(r.ownership == "other" and "## Addon error report (not TwichUI) %s" or "## TwichUI error report %s", Missing(r.fp))
     Add("Report schema: %s", P.SCHEMA)
     if r.test then Add("TEST: this error was raised on purpose from the Support Center. There is nothing to fix.") end
     if from then Add("Reported by: %s", from) end
     Add("Kind: %s", KINDS[r.kind] or "Lua error")
     Add("Feature: %s", Missing(r.feature))
     Add("Source: %s %s%s", Missing(r.module), Missing(r.file), r.line and (":" .. r.line) or "")
-    Add("Attribution: %s", r.ownership == "unknown" and "unclear (TwichUI is in the call stack; fault not established)" or "TwichUI")
+    Add("Attribution: %s", r.ownership == "unknown" and "unclear (TwichUI is in the call stack; fault not established)"
+        or r.ownership == "other" and "another addon, not TwichUI" or "TwichUI")
+    if r.addonVersion then Add("Addon version: %s", r.addonVersion) end
     if r.during then Add("Caught during: %s", r.during) end
     Add("TwichUI version: %s (build: %s)", Missing(r.version), Missing(r.build))
     Add("Game client: %s", Missing(r.client))

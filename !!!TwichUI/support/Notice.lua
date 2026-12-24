@@ -4,7 +4,7 @@
 local R = TwichUI
 local S, SH, N = R.Support, R.Share, R.Notify
 local KIND = "support"
-local WIDTH, HEIGHT = 360, 178
+local WIDTH, HEIGHT = 408, 196
 local PLACES = {
     topright = { "TOPRIGHT", -24, -260 },
     top = { "TOP", 0, -150 },
@@ -22,11 +22,40 @@ function S.PlaySound(name)
     if path and PlaySoundFile then PlaySoundFile(path, "SFX") end
 end
 
-local function Place(frame)
-    local p = PLACES[S.Get("place")] or PLACES.topright
-    frame:ClearAllPoints()
-    frame:SetPoint(p[1], UIParent, p[1], p[2], p[3])
+-- Where its centre is (from the screen's centre): the spot it was moved to, else the chosen preset.
+local function Center(preset)
+    local at = S.Get("at")
+    if not preset and type(at) == "table" and tonumber(at.x) and tonumber(at.y) then return at.x, at.y end
+    local p = PLACES[S.Get("place")] or PLACES.top
+    local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+    local x, y = p[2], p[3]
+    x = p[1]:find("RIGHT") and (w / 2 + x - WIDTH / 2) or x
+    y = p[1]:find("TOP") and (h / 2 + y - HEIGHT / 2) or (-h / 2 + y + HEIGHT / 2)
+    return x, y
 end
+
+local function Place(frame)
+    local x, y = Center()
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", x, y)
+end
+
+-- Movable in Unlock Mode, which loads after this file.
+R:On("PLAYER_LOGIN", function()
+    local U = R.Unlock
+    if not (U and U.Register) or U.Get("twichui.supportNotice") then return end
+    U.Register({
+        id = "twichui.supportNotice", name = "Error notice", category = "General", icon = "troubleshooting", page = "support",
+        enabled = function() return S.Get("notify") end,
+        position = function() return Center() end,
+        setPosition = function(x, y)
+            S.Set("at", { x = x, y = y })
+            if card and card:IsShown() then Place(card) end
+        end,
+        default = function() return Center(true) end,
+        size = function() return WIDTH, HEIGHT end,
+    })
+end)
 
 local function Close()
     if card then card:Hide() end
@@ -44,41 +73,42 @@ local function Build()
     f:Hide()
     local ctx = Q.Context(f)
     f.ctx = ctx
-    C.Floating(ctx, UIParent, f)
+    R.QuietForged.Window(f)   -- the window material with the aged brass frame and corners
     local art = f:CreateTexture(nil, "ARTWORK")
     R.Icons.Apply(art, "troubleshooting", 40)
-    art:SetSize(40, 40); art:SetPoint("TOPLEFT", 16, -16)
+    art:SetSize(40, 40); art:SetPoint("TOPLEFT", 24, -24)
     local mark = C.StatusIcon(ctx, f, "warning", 16)
     mark:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", 5, -4)
     local function Line(role, y, color)
         local t = C.Text(ctx, f, role, "", color)
-        t:SetPoint("TOPLEFT", 68, -y); t:SetPoint("TOPRIGHT", -44, -y)
+        t:SetPoint("TOPLEFT", 76, -y); t:SetPoint("TOPRIGHT", -52, -y)
         t:SetJustifyH("LEFT"); t:SetWordWrap(false)
         return t
     end
-    f.title = Line("sectionTitle", 14)
-    f.feature = Line("controlLabel", 38, "accentText")
-    f.body = Line("supporting", 58, "supportText")
+    f.title = Line("sectionTitle", 22)
+    f.feature = Line("controlLabel", 46, "accentText")
+    f.body = Line("supporting", 68, "supportText")
     f.body:SetWordWrap(true); f.body:SetMaxLines(2)
     local close = C.CloseButton(ctx, f, Close, 28)
-    close:SetPoint("TOPRIGHT", -8, -8)
-    f.primary = C.Button(ctx, f, "Send", 176, "primary", function() if f.primaryRun then f.primaryRun() end end, 30)
-    f.primary:SetPoint("BOTTOMLEFT", 16, 48)
+    close:SetPoint("TOPRIGHT", -18, -18)
+    f.primary = C.Button(ctx, f, "Send", 184, "primary", function() if f.primaryRun then f.primaryRun() end end, 30)
+    f.primary:SetPoint("BOTTOMLEFT", 22, 52)
     f.details = C.Button(ctx, f, "View details", 144, "secondary", function()
         local p = shown
         Close()
         if p then S.Open(p.fp, p.entry and "received" or "journal") end
     end, 30)
-    f.details:SetPoint("BOTTOMRIGHT", -16, 48)
-    f.dismiss = C.Button(ctx, f, "Dismiss", 80, "secondary", Close, 26)
-    f.dismiss:SetPoint("BOTTOMLEFT", 16, 12)
-    f.ignore = C.Button(ctx, f, "Ignore this session", 148, "secondary", function()
+    f.details:SetPoint("BOTTOMRIGHT", -22, 52)
+    -- the quiet actions: the borderless button, so they don't compete with the two above
+    f.dismiss = C.Button(ctx, f, "Dismiss", 88, "nav", Close, 26)
+    f.dismiss:SetPoint("BOTTOMLEFT", 18, 20)
+    f.ignore = C.Button(ctx, f, "Ignore this session", 184, "nav", function()
         if shown and shown.fp then S.Ignore(shown.fp) end
         Close()
     end, 26)
-    f.ignore:SetPoint("BOTTOMLEFT", 102, 12)
-    f.mute = C.Button(ctx, f, "Mute all", 88, "secondary", function() S.Mute(true); Close() end, 26)
-    f.mute:SetPoint("BOTTOMRIGHT", -16, 12)
+    f.ignore:SetPoint("LEFT", f.dismiss, "RIGHT", 4, 0)
+    f.mute = C.Button(ctx, f, "Mute all", 92, "nav", function() S.Mute(true); Close() end, 26)
+    f.mute:SetPoint("BOTTOMRIGHT", -18, 20)
     f:SetScript("OnHide", function()
         shown, more = nil, 0
         N.Finished(KIND)
@@ -107,10 +137,10 @@ function Paint()
     end
     local inc = S.Find(shown.fp)
     if not inc then return Close() end
-    f.title:SetText("Something went wrong")
+    f.title:SetText(inc.ownership == "other" and (Plain(inc.feature) .. " had an error") or "Something went wrong")
     local times = (inc.session or 1) > 1 and (" · " .. inc.session .. " times") or ""
     if more > 0 then times = times .. " · " .. more .. " more" end
-    f.feature:SetText(Plain(inc.feature) .. times)
+    f.feature:SetText((inc.ownership == "other" and "Another addon, not TwichUI" or Plain(inc.feature)) .. times)
     local to = S.Recipient()
     local d = S.outgoing and S.outgoing.fp == shown.fp and S.outgoing or nil
     local body = shown.problem or (d and (d.reason or S.DeliveryText(d))) or R.Support.Report.Summary(inc)
@@ -148,12 +178,9 @@ N.Register(KIND, {
     hold = function() return 90 end,
     ready = function() return S.NoticeReady(InCombatLockdown and InCombatLockdown()) end,
     bounds = function()
-        local p = PLACES[S.Get("place")] or PLACES.topright
-        local w, h = UIParent:GetWidth(), UIParent:GetHeight()
-        local x, y = p[2], p[3]
-        local l = p[1]:find("RIGHT") and (w + x - WIDTH) or (w - WIDTH) / 2 + x
-        local t = p[1]:find("TOP") and (h + y) or (y + HEIGHT)
-        return l, t - HEIGHT, l + WIDTH, t
+        local x, y = Center()
+        local l, b = UIParent:GetWidth() / 2 + x - WIDTH / 2, UIParent:GetHeight() / 2 + y - HEIGHT / 2
+        return l, b, l + WIDTH, b + HEIGHT
     end,
 })
 

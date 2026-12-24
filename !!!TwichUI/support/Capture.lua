@@ -1,6 +1,6 @@
 -- TwichUI Support Center: error capture, grouping and history (docs/support-center.md).
 -- One service for every TwichUI module. It only listens: the client's own error window is post-hooked
--- (hooksecurefunc), another error addon is listened to through its own callback, and no error handler is replaced.
+-- (hooksecurefunc), BugGrabber is listened to through its own event, and no error handler is replaced.
 -- AddLuaErrorHandler would be the additive way, but on Forever it asserts issecure(), so addons can't call it.
 -- Local variable dumps are never read or kept.
 
@@ -14,10 +14,12 @@ local BURST, BURST_WINDOW = 25, 10          -- full captures allowed per window;
 S.SCHEMA = VERSION
 
 local DEFAULTS = {
-    capture = true,          -- record errors
+    capture = true,          -- record TwichUI's errors
+    others = false,          -- also record other addons' errors, each under its own name
     notify = true,           -- show the notice for a new one
     combat = "defer",        -- "defer" the notice until combat ends, or "show"
-    place = "topright",      -- "topright", "top" or "bottomright"
+    place = "top",           -- "top", "topright" or "bottomright"
+    at = nil,                -- { x, y } of its centre once moved in Unlock Mode
     sound = true,
     soundName = "TwichUI Error",
     keep = 50,               -- incidents kept
@@ -28,6 +30,7 @@ S.DEFAULTS = DEFAULTS
 
 -- Session only
 S.ignored, S.muted, S.dropped, S.source = {}, false, 0, "none"
+S.heard = { game = 0, grabber = 0 }
 local crumbs, pending, recent, listeners = {}, {}, {}, {}
 local db                                      -- TwichUISupportDB once loaded
 
@@ -110,10 +113,15 @@ end
 
 function S.Prune()
     local list, keep = S.Incidents(), math.max(5, math.min(200, tonumber(S.Get("keep")) or 50))
+    -- other addons' errors make room first, so they never push ours out
+    local function Older(a, b)
+        if (a.ownership == "other") ~= (b.ownership == "other") then return a.ownership == "other" end
+        return (a.last or 0) < (b.last or 0)
+    end
     while #list > keep do
         local oldest = 1
         for i = 2, #list do
-            if (list[i].last or 0) < (list[oldest].last or 0) then oldest = i end
+            if Older(list[i], list[oldest]) then oldest = i end
         end
         table.remove(list, oldest)
     end
@@ -142,7 +150,7 @@ function S.Ignore(fp) S.ignored[fp] = true; Changed("session") end
 
 -- Whether a new incident earns a notice, and whether it may show now.
 function S.ShouldNotify(inc)
-    return S.Get("notify") and not S.muted and not S.ignored[inc.fp] and inc.ownership == "ours" and inc.kind == "lua"
+    return S.Get("notify") and not S.muted and not S.ignored[inc.fp] and (inc.ownership == "ours" or inc.ownership == "other") and inc.kind == "lua"
 end
 function S.NoticeReady(inCombat) return S.Get("combat") == "show" or not inCombat end
 function S.Mute(on) S.muted = on ~= false; Changed("session") end
@@ -193,10 +201,19 @@ local ADDONS = {
 }
 local function OurAddon(folder) return folder == "!!!TwichUI" or ADDONS[folder] ~= nil end
 
+local function AddOnInfo(folder, key)
+    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    if not get then return nil end
+    local ok, v = pcall(get, folder, key)
+    if not ok or type(v) ~= "string" then return nil end
+    v = v:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    return v ~= "" and v or nil
+end
+
 function S.FeatureName(folder, path)
     local dir = path and path:match("^([%w_]+)[/\\]")
     if folder == "!!!TwichUI" then return FEATURES[dir or ""] or "TwichUI" end
-    return ADDONS[folder] or "TwichUI"
+    return ADDONS[folder] or AddOnInfo(folder, "Title") or folder
 end
 
 -- Every "AddOns/<folder>/<file>:<line>" in a text, in order. A path the game shortened with "..." is read too.
@@ -205,6 +222,7 @@ local function Frames(text, out)
     if not text then return out end
     -- a long path is cut from the left ("...ns/!!!TwichUI/..."), which can take "AddOns/" with it
     text = text:gsub("%.%.%.[^\n\"]-(!!!TwichUI[/\\])", "AddOns/%1"):gsub("%.%.%.[^\n\"]-(TwichUI_%w+[/\\])", "AddOns/%1")
+    text = text:gsub("%.%.%.[dOns]*[/\\]", "AddOns/"):gsub("AddOns[/\\]AddOns[/\\]", "AddOns/")
     for folder, file, line in text:gmatch("AddOns[/\\]([^/\\\n]+)[/\\]([^:\n\"%]]+%.%a%a%a)[\"%]]*:(%d+)") do
         out[#out + 1] = { folder = folder, file = (file:gsub("\\", "/")), line = tonumber(line) }
     end
@@ -242,6 +260,19 @@ function S.Attribute(message, stack)
         if OurAddon(f.folder) and not Passing(f) then return "unknown", f end
     end
     if at and OurAddon(at.folder) then return "unknown", at end
+end
+
+-- The frame of the addon that isn't ours where the error was thrown, or that called the game's code. nil when
+-- that place is ours, or no addon is involved at all.
+function S.OtherAddon(message, stack)
+    local at = Frames(message)[1]
+    if not at or Passing(at) then
+        at = nil
+        for _, f in ipairs(Frames(stack)) do
+            if not Passing(f) then at = f; break end
+        end
+    end
+    if at and not OurAddon(at.folder) then return at end
 end
 
 -- FNV-like hash without bit operations.
@@ -287,11 +318,22 @@ local function Bump(inc)
 end
 
 local burstAt, burstCount = 0, 0
-local function Allowed()
+local otherAt, otherCount = 0, 0        -- counted apart, so a noisy addon never crowds ours out
+local function Allowed(other)
     local now = GetTime and GetTime() or 0
+    if other then
+        if now - otherAt > BURST_WINDOW then otherAt, otherCount = now, 0 end
+        otherCount = otherCount + 1
+        return otherCount <= BURST
+    end
     if now - burstAt > BURST_WINDOW then burstAt, burstCount = now, 0 end
     burstCount = burstCount + 1
     return burstCount <= BURST
+end
+
+local function Wanted(ownership)
+    if ownership == "other" then return S.Get("others") end
+    return S.Get("capture")
 end
 
 local busy = false
@@ -305,14 +347,20 @@ local function Record(message, stack, info)
     local key = message .. "\1" .. (stack or "")
     local known = recent[key]
     if known then
+        if not Wanted(known.ownership) then return end
         Bump(known)
         return Changed("repeat", known)
     end
 
     local ownership, frame = info.ownership, info.frame
     if not ownership then ownership, frame = S.Attribute(message, stack) end
-    if not ownership then return end
-    if not Allowed() then S.dropped = S.dropped + 1; return end
+    if ownership ~= "ours" then
+        -- another addon's error is named for that addon, never for one of our features
+        local theirs = S.OtherAddon(message, stack)
+        if theirs then ownership, frame = ownership or "other", theirs end
+    end
+    if not ownership or not Wanted(ownership) then return end
+    if not Allowed(ownership == "other") then S.dropped = S.dropped + 1; return end
 
     local fp = S.Fingerprint(message, stack)
     local inc = S.Find(fp)
@@ -329,6 +377,7 @@ local function Record(message, stack, info)
             instance = IsInInstance and select(2, IsInInstance()) or nil,
             crumbs = {},
         }
+        if not OurAddon(folder) then inc.addonVersion = AddOnInfo(folder, "Version") end
         if frame and frame.file == "support/Test.lua" then inc.test, inc.feature = true, "Test error" end
         for i, c in ipairs(crumbs) do inc.crumbs[i] = { t = c.t, text = c.text } end
         local list = S.Incidents()
@@ -346,7 +395,7 @@ end
 
 -- The one way in. Errors inside the capture itself are swallowed: play carries on, and nothing recurses.
 function S.Capture(message, stack, info)
-    if busy or not S.Get("capture") then return end
+    if busy or not (S.Get("capture") or S.Get("others")) then return end
     busy = true
     local ok = pcall(Record, message, stack, info or {})
     busy = false
@@ -384,38 +433,91 @@ do
     local frame = _G.ScriptErrorsFrame
     if hooksecurefunc and frame and frame.DisplayMessageInternal then
         local ok = pcall(hooksecurefunc, frame, "DisplayMessageInternal", function(_, message, messageType, stack)
-            if messageType == 0 then FromClient(message, stack) end
+            if messageType == 0 then
+                S.heard.game = S.heard.game + 1
+                FromClient(message, stack)
+            end
         end)
-        if ok then S.source = "game" end
+        if ok then S.hooked, S.source = true, "game" end
     end
 end
 
--- Another error addon takes the client's handler over; then it is the one that hears errors.
-local function ListenToGrabber()
+-- BugGrabber takes the client's error handler over, so the error window above hears nothing; BugGrabber itself
+-- says what it caught. Current versions announce "BugGrabber.BugGrabbed" on EventRegistry with the error's id
+-- (tostring of its table); older ones had their own callbacks and passed the table.
+local function GrabbedError(grab, id)
+    if type(grab) ~= "table" then return nil end
+    if grab.GetErrorByID then
+        local e = grab:GetErrorByID(id)
+        if e then return e end
+    end
+    if grab.GetDB then
+        local list = grab:GetDB()
+        for i = #list, 1, -1 do
+            if tostring(list[i]) == id then return list[i] end
+        end
+    end
+end
+
+local function Heard(...)
+    for i = 1, select("#", ...) do
+        local a = select(i, ...)
+        local e
+        if type(a) == "table" and a.message ~= nil then
+            e = a
+        elseif type(a) == "string" and not Secret(a) then
+            local ok, found = pcall(GrabbedError, _G.BugGrabber, a)
+            e = ok and type(found) == "table" and found or nil
+        end
+        if e then
+            S.heard.grabber = S.heard.grabber + 1
+            return FromClient(e.message, e.stack)
+        end
+    end
+end
+
+-- Listened for from the start: the event costs nothing when no BugGrabber is there to send it.
+if EventRegistry and EventRegistry.RegisterCallback then
+    S.listening = pcall(EventRegistry.RegisterCallback, EventRegistry, "BugGrabber.BugGrabbed", Heard, S)
+end
+
+local function CheckGrabber()
     local grab = _G.BugGrabber
-    if type(grab) ~= "table" or S.grabber then return end
-    local function Heard(_, a, b)
-        local e = type(b) == "table" and b or a
-        if type(e) == "table" then FromClient(e.message, e.stack) end
+    if type(grab) ~= "table" then return end
+    local listening = S.listening and (grab.GetErrorByID or grab.GetDB)
+    if not listening and grab.RegisterCallback then   -- an old BugGrabber
+        if grab.setupCallbacks then pcall(grab.setupCallbacks) end
+        listening = pcall(grab.RegisterCallback, S, "BugGrabber_BugGrabbed", Heard)
     end
-    if grab.setupCallbacks then pcall(grab.setupCallbacks) end
-    if grab.RegisterCallback and pcall(grab.RegisterCallback, S, "BugGrabber_BugGrabbed", Heard) then
-        S.grabber, S.source = true, "buggrabber"
-    end
+    S.grabber, S.source = true, listening and "buggrabber" or "none"
+end
+
+-- What is attached and whether it has ever been called, for /tui support status.
+function S.Status()
+    local function OnOff(v) return v and "on" or "off" end
+    return {
+        ("Capture: TwichUI errors %s, other addons %s. %d in the journal."):format(
+            OnOff(S.Get("capture")), OnOff(S.Get("others")), #S.Incidents()),
+        ("Game's error window: %s; errors heard from it this session: %d."):format(
+            S.hooked and "attached" or "not attached", S.heard.game),
+        S.grabber and ("BugGrabber: installed and takes the game's errors; %s; errors heard from it: %d."):format(
+            S.source == "buggrabber" and "listening to it" or "could not listen to it", S.heard.grabber)
+            or "BugGrabber: not installed.",
+    }
 end
 
 local function ActionEvent(kind)
     return function(addon, what)
         addon, what = Safe(addon), Safe(what, 200)
-        if not addon or not OurAddon(addon) then return end
+        if not addon or addon:match("^Blizzard_") then return end
         S.Capture(("%s action: %s tried to call %s"):format(kind, addon, what or "[restricted]"), nil,
-            { kind = kind, ownership = "ours", frame = { folder = addon } })
+            { kind = kind, ownership = OurAddon(addon) and "ours" or "other", frame = { folder = addon } })
     end
 end
 
 R:On("ADDON_ACTION_BLOCKED", ActionEvent("blocked"))
 R:On("ADDON_ACTION_FORBIDDEN", ActionEvent("forbidden"))
-R:On("PLAYER_LOGIN", ListenToGrabber)
+R:On("PLAYER_LOGIN", CheckGrabber)
 R:On("PLAYER_ENTERING_WORLD", function() S.Crumb("Entered the world") end)
 R:On("PLAYER_REGEN_DISABLED", function() S.Crumb("Combat started") end)
 R:On("PLAYER_REGEN_ENABLED", function() S.Crumb("Combat ended") end)
@@ -466,7 +568,7 @@ end)
 ---------------------------------------------------------------------------
 function S.Sandbox(transport)
     return { db = { version = VERSION, incidents = {}, inbox = {}, settings = {}, blocked = {} }, recent = {}, ignored = {},
-        muted = false, dropped = 0, listeners = {}, reportListeners = {}, rate = {}, transport = assert(transport), burstAt = 0, burstCount = 0 }
+        muted = false, dropped = 0, listeners = {}, reportListeners = {}, rate = {}, transport = assert(transport), burstAt = 0, burstCount = 0, otherAt = 0, otherCount = 0 }
 end
 
 function S.In(box, fn)
@@ -476,6 +578,8 @@ function S.In(box, fn)
         listeners, box.listeners = box.listeners, listeners
         burstAt, box.burstAt = box.burstAt, burstAt
         burstCount, box.burstCount = box.burstCount, burstCount
+        otherAt, box.otherAt = box.otherAt, otherAt
+        otherCount, box.otherCount = box.otherCount, otherCount
         for _, key in ipairs({ "ignored", "muted", "dropped", "outgoing", "transport", "rate", "reportListeners" }) do
             S[key], box[key] = box[key], S[key]
         end

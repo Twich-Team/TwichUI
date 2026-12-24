@@ -29,6 +29,11 @@ Scenario("external", "Another addon's error", "An error that is not ours is not 
     { Error(1, { file = "OtherAddon/core.lua:1" }), Error(3, { file = "OtherAddon/core.lua:2", stack = "!!!TwichUI/Core.lua" }) },
     { Is(2, "Ignored", "incidents", 0), Is(4, "Kept as unclear", "unclear", true), Is(4, "No notice", "notices", 0) })
 
+Scenario("others-on", "Catching other addons, once asked", "With the option on, another addon's error is recorded under its own name.",
+    { { at = 1, kind = "others" }, Error(2, { file = "OtherAddon/core.lua:1" }) },
+    { Is(3, "Recorded", "incidents", 1), Is(3, "Marked as another addon's", "other", true),
+        Is(3, "Named for that addon", "feature", "OtherAddon"), Is(3, "One notice", "notices", 1) })
+
 Scenario("restricted", "Hidden error data", "A message the game hides is recorded as unavailable, without touching it.",
     { Error(1, { secret = true }) },
     { Is(2, "One incident", "incidents", 1), Is(2, "Marked restricted", "restricted", true) })
