@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: |cffC9A24ATwich|rUI Developer Lab (development)
+## Notes: Development tool, never part of a release: scenarios, simulation, replay and evidence. Opened with /tui dev.
+## Author: twichie
+## Version: 0.1.0-dev
+## RequiredDeps: !!!TwichUI
+## LoadOnDemand: 1
+## SavedVariables: TwichUIDeveloperLabDB
+## X-License: MIT (code); see !!!TwichUI\LICENSE
+## Category: Development
+
+core\Lab.lua
+core\World.lua
+core\Runner.lua
+core\Export.lua
+
+adapters\Echoes.lua
+
+scenarios\Echoes.lua

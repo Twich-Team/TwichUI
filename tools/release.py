@@ -315,7 +315,7 @@ def stamp(version, root=None):
 # ---------------------------------------------------------------------------
 
 FORBIDDEN = {".git", ".github", ".release", ".continue", ".clinerules", ".pkgmeta", ".gitignore", ".env",
-             ".DS_Store", "tests", "tools", "assets", "TwichUI_TestLab", "TwichUI_TestLabPassive", "TwichUI_LoadTest", "TwichUI_LoadTestClock", "CLAUDE.md", "RELEASING.md", "TASK_NOTES.md", "luac.out"}
+             ".DS_Store", "tests", "tools", "assets", "TwichUI_TestLab", "TwichUI_TestLabPassive", "TwichUI_DeveloperLab", "TwichUI_LoadTest", "TwichUI_LoadTestClock", "CLAUDE.md", "RELEASING.md", "TASK_NOTES.md", "luac.out"}
 ADVENTURE_LICENSE_NOTICES = {
     "adventure/data/ForeverCatalog.lua": (
         "licenses/AllTheThings-Forever.txt", "licenses/EfficientGames-Forever.txt", "licenses/Polestar-Recorder-Forever.txt",

@@ -250,11 +250,13 @@ local function CheckRecipient()
     local m = E.live
     local rec = m.recipient
     if m.status ~= "active" or not (rec and rec.guid) then return end
-    local unit
+    local unit, unreadable
     for _, u in ipairs(Roster()) do
         local who = Who(u)
         if who and who.guid == rec.guid then unit = u break end
+        if who and not who.guid then unreadable = true end
     end
+    if not unit and unreadable then return end   -- a hidden identity is not a departure
     if not unit then
         if (IsInGroup and Val(IsInGroup()) == true) or rec.guid ~= (UnitGUID and Val(UnitGUID("player"))) then
             Apply(M.Gone(m, Now(), rec.guid, "departed"))
