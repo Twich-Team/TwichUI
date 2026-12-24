@@ -24,6 +24,7 @@ Saved per profile in `TwichUIDB.ui`: `unlockAnchors`, `unlockGroups`, `unlockLay
 `replacementsSuspended`. Feature positions stay where each feature already keeps them.
 
 ## Known limits
+- To anchor, pick an element, press Anchor, then click the element it should follow (on screen or in the list).
 - Anchored elements follow their target inside Unlock Mode and when anchors are re-applied at login or a profile
   change, not live if something else moves the target.
 - Previews drawn from the real renderer: marker bar, camping bar, sleeping bag bar (food and drink uses sample icons).
