@@ -113,6 +113,26 @@ local function Add(kind, results, faultsBefore)
     return record
 end
 
+-- the in-game tests: the counts, and only the cases that did not pass
+function H.Tests(sum)
+    TwichUIDeveloperLabDB = type(TwichUIDeveloperLabDB) == "table" and TwichUIDeveloperLabDB or {}
+    local list = type(TwichUIDeveloperLabDB.runs) == "table" and TwichUIDeveloperLabDB.runs or {}
+    TwichUIDeveloperLabDB.runs = list
+    local client, build = "?", "?"
+    if GetBuildInfo then client, build = GetBuildInfo() end
+    local version, revision = H.Addon()
+    local others, c = {}, sum.counts
+    for _, r in ipairs(sum.results) do
+        if r.status ~= "pass" then others[#others + 1] = { id = r.id, status = r.status, detail = r.detail and Scrub(r.detail) or nil } end
+    end
+    local record = { schema = H.SCHEMA, kind = "tests", at = date and date("%Y-%m-%d %H:%M:%S") or "?", client = client, build = build,
+        addon = version, revision = revision, lab = DL.VERSION, ended = sum.ended, tests = #sum.results, pass = c.pass,
+        failed = c.fail + c.error + c.timeout, skipped = c.skipped, others = others }
+    list[#list + 1] = record
+    while #list > H.KEEP do table.remove(list, 1) end
+    return record
+end
+
 -- call when a run is about to be watched: remembers where errors stood. Memory is not measured for a
 -- watched run: the client only counts the whole UI, and other addons and collection run while it plays
 function H.Watch(run)

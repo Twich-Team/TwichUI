@@ -13,7 +13,7 @@ local STAGE_H = 470
 local ZOOMS = { 0.75, 1.25 }   -- least and most, times the fitted size
 
 local frame, panels, tabs, current = nil, {}, nil, "scenarios"
-local TAB_HELP = { scenarios = "Replay simulated fights and your own recordings.", record = "Record what the game shows you during a real fight.",
+local TAB_HELP = { scenarios = "Replay simulated fights and your own recordings.", tests = "Run TwichUI's checks inside the game.", record = "Record what the game shows you during a real fight.",
     inspector = "What the game will and will not tell an addon right now.", health = "Errors and performance.",
     evidence = "Saved runs and reports to export." }
 local S = { buttons = {}, checks = {}, state = {} }   -- the scenarios workspace
@@ -748,10 +748,10 @@ local function Build()
     local badge = C.Chip(ctx, frame, 140, "Simulated data", { kind = "info", color = "warning" })
     badge:SetPoint("LEFT", title, "RIGHT", 6, -2)
     local entries = {}
-    for _, id in ipairs({ "scenarios", "record", "inspector", "health", "evidence" }) do
+    for _, id in ipairs({ "scenarios", "tests", "record", "inspector", "health", "evidence" }) do
         if UI.tabs[id] then entries[#entries + 1] = { value = id, label = UI.tabs[id].label, tooltip = TAB_HELP[id] } end
     end
-    tabs = C.Tabs(ctx, frame, 570, entries, current, W.Show)
+    tabs = C.Tabs(ctx, frame, 660, entries, current, W.Show)
     tabs:SetPoint("TOPLEFT", 430, -14)
     local close = C.CloseButton(ctx, frame, function() frame:Hide() end, 30)
     close:SetPoint("TOPRIGHT", -12, -12)
@@ -769,6 +769,7 @@ local function Build()
         self:SetScript("OnUpdate", nil)
         if S.rename then S.rename:Close() end
         if W.collapsed then return end
+        if DL.Tests then DL.Tests.Closed() end
         if UI.tabs[current] and UI.tabs[current].hide and panels[current] then UI.tabs[current].hide(panels[current]) end
     end)
     -- never simulate over a real fight

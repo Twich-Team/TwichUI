@@ -155,6 +155,7 @@ function UI.Card(parent, title, width, cols)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 8, -self.y)
         row.state:SetStripe(self.n % 2 == 0)
+        row.state:SetSelected(opts.selected == true)
         row.icon:Set(opts.status)
         row.click = opts.click
         row:EnableMouse(opts.click ~= nil)

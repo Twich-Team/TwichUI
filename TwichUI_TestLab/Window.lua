@@ -1011,5 +1011,5 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     else W.Toggle() end
 end
 
--- Loading the addon opens the window once
-W.Show()
+-- Loading the addon opens the window once, unless the Developer Lab loaded it for its Tests tab
+if not R.TestLabQuiet then W.Show() end

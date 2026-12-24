@@ -1,0 +1,294 @@
+-- TwichUI Developer Lab: the in-game tests. It drives the Test Lab's own registry and runner (R.TestLab, loaded on first use); there is
+-- no second test framework here, only the page.
+local R = TwichUI
+local DL = R.DevLab
+local UI, W = DL.UI, DL.Window
+
+local T = {}
+DL.Tests = T
+
+local LAB = "TwichUI_TestLab"
+local RAIL, DETAIL, TOP = 300, 420, 74
+local STATUS = { pass = "ok", fail = "bad", error = "bad", timeout = "bad", skipped = "unknown", stopped = "wait", pending = "wait", running = "warn" }
+local COLOR = { pass = "success", fail = "error", error = "error", timeout = "error", skipped = "supportText", stopped = "supportText" }
+-- screenshot captures and checks that wait for a person keep their own window for now
+local HERE = { perf = true }
+
+local page, view = {}, { group = nil, query = "", filter = "all", results = {}, byId = {}, pick = nil }
+
+local function Lab() return R.TestLab end
+
+-- the Test Lab is loaded without opening its own window
+local function Load()
+    if Lab() then return true end
+    if InCombatLockdown and InCombatLockdown() then return false, "Leave combat first: the tests are loaded outside it." end
+    if not (C_AddOns and C_AddOns.LoadAddOn) then return false, "This client cannot load addons on demand." end
+    R.TestLabQuiet = true
+    local ok, loaded, why = pcall(C_AddOns.LoadAddOn, LAB)
+    R.TestLabQuiet = nil
+    if ok and loaded and Lab() then return true end
+    return false, "The Test Lab is not installed or not turned on (" .. tostring(ok and why or loaded) .. ")."
+end
+
+-- the groups offered here, in the registry's order
+local function Groups()
+    local TL, out = Lab(), {}
+    for _, id in ipairs(TL.categoryOrder) do
+        local cat = TL.categories[id]
+        if (not cat.optin or HERE[id]) and TL.Count(id) > 0 then out[#out + 1] = cat end
+    end
+    return out
+end
+T.Groups = Groups
+
+-- every case of the chosen group, or of every group that runs without being asked for
+local function Cases(group)
+    local TL = Lab()
+    return TL.Select(group and { [group] = true } or nil)
+end
+
+local function Tally(list)
+    local t = { total = 0, pass = 0, failed = 0, skipped = 0, waiting = 0 }
+    for _, c in ipairs(list) do
+        local r = view.byId[c.id]
+        t.total = t.total + 1
+        local s = r and r.status
+        if s == "pass" then t.pass = t.pass + 1
+        elseif s == "fail" or s == "error" or s == "timeout" then t.failed = t.failed + 1
+        elseif s == "skipped" then t.skipped = t.skipped + 1
+        else t.waiting = t.waiting + 1 end
+    end
+    return t
+end
+
+local function Failed(r) return r and (r.status == "fail" or r.status == "error" or r.status == "timeout") end
+
+local function Matches(case)
+    local r = view.byId[case.id]
+    if view.filter == "failed" and not Failed(r) then return false end
+    if view.filter == "pass" and not (r and r.status == "pass") then return false end
+    if view.filter == "skipped" and not (r and r.status == "skipped") then return false end
+    local text = (case.id .. " " .. (r and tostring(r.detail or "") or "")):lower()
+    for word in view.query:lower():gmatch("%S+") do
+        if not text:find(word, 1, true) then return false end
+    end
+    return true
+end
+
+local function Word(r) return r and Lab().View.Word(r) or "Not run" end
+
+local function DrawDetails()
+    local d, lines = page.details, {}
+    local case = view.pick and Lab().cases[view.pick]
+    page.runOne:SetShown(case ~= nil)
+    if not case then
+        d.title:SetText("Details")
+        d.body:SetText("Pick a test to see what it checked.")
+    else
+        d.title:SetText(case.id)
+        local r = view.byId[case.id]
+        if not r or r.status == "pending" then
+            lines[1] = "Not run yet."
+        else
+            local x = Lab().View.Details(r)
+            lines[#lines + 1] = x.word .. (x.duration ~= "" and (" in " .. x.duration) or "") .. ". " .. x.kindNote
+            lines[#lines + 1] = x.headline
+            if x.body then lines[#lines + 1] = x.body end
+            for i = 2, #x.fails do lines[#lines + 1] = "Also: " .. x.fails[i] end
+            if x.hidden then lines[#lines + 1] = x.hidden .. " more failures were not recorded." end
+            for _, note in ipairs(x.notes) do lines[#lines + 1] = note end
+            for _, f in ipairs(x.facts) do lines[#lines + 1] = f[1] .. ": " .. f[2] end
+        end
+        if case.about then lines[#lines + 1] = case.about end
+        d.body:SetText(table.concat(lines, "\n\n"))
+    end
+    d.content:SetHeight(math.max(1, (d.body:GetStringHeight() or 0) + 16))
+end
+
+local function Draw()
+    if not (page.panel and Lab()) then return end
+    local running = Lab().Runner.Active()
+    -- groups
+    local rows = { { id = false, label = "All tests", list = Cases() } }
+    for _, cat in ipairs(Groups()) do rows[#rows + 1] = { id = cat.id, label = cat.label, list = Cases(cat.id) } end
+    for i, g in ipairs(rows) do
+        local row = page.groups[i] or page.NewGroup(i)
+        local t = Tally(g.list)
+        row.group = g.id or nil
+        row.label:SetText(g.label)
+        row.count:SetText(t.waiting == t.total and tostring(t.total) or (t.pass .. " / " .. t.total))
+        UI.Paint(row.count, t.failed > 0 and "error" or t.pass == t.total and "success" or "supportText")
+        row.state:SetSelected(view.group == row.group)
+        row:Show()
+    end
+    for i = #rows + 1, #page.groups do page.groups[i]:Hide() end
+    page.groupContent:SetHeight(math.max(1, #rows * 28))
+    -- tests
+    local list = Cases(view.group)
+    local card = page.card
+    card:Begin()
+    local shown = 0
+    for _, case in ipairs(list) do
+        if Matches(case) then
+            shown = shown + 1
+            local r = view.byId[case.id]
+            local status = r and r.status or "pending"
+            local id = case.id
+            card:Row({ id, Word(r), r and Lab().View.Duration(r.ms) or "" }, { status = STATUS[status], selected = view.pick == id,
+                color = { "bodyText", COLOR[status] or "supportText", "supportText" },
+                click = function() view.pick = id; Draw() end })
+        end
+    end
+    if shown == 0 then card:Row({ "No test matches." }, { color = { "supportText" } }) end
+    card:End()
+    page.content:SetHeight(math.max(1, card:GetHeight()))
+    -- summary
+    local t = Tally(list)
+    local done = t.total - t.waiting
+    page.bar:SetValue(t.total > 0 and done / t.total * 100 or 0)
+    if running then
+        page.summary:SetText(("Running: %d of %d"):format(done, t.total))
+    elseif done == 0 then
+        page.summary:SetText(("%d tests, not run yet."):format(t.total))
+    else
+        page.summary:SetText(("%d passed, %d failed, %d skipped%s"):format(t.pass, t.failed, t.skipped,
+            t.waiting > 0 and (", " .. t.waiting .. " not run") or ""))
+    end
+    UI.Paint(page.summary, t.failed > 0 and "error" or "bodyText")
+    page.run:SetLabel(view.group and "Run group" or "Run all")
+    page.run:SetEnabled(not running)
+    page.stop:SetEnabled(running)
+    local any = false
+    for _, r in pairs(view.byId) do if Failed(r) then any = true break end end
+    page.again:SetEnabled(any and not running)
+    page.runOne:SetEnabled(not running)
+    DrawDetails()
+end
+
+local function Keep(results)
+    for _, r in ipairs(results or {}) do view.byId[r.id] = r end
+end
+
+local WHY = { running = "A test run is already going.", combat = "The tests do not run in combat.", empty = "Nothing to run." }
+
+function T.Run(list, cats)
+    local ok, why = Load()
+    if not ok then page.note:SetText(why) return false end
+    list = list or Cases(view.group)
+    for _, c in ipairs(list) do view.byId[c.id] = nil end
+    local started, reason = Lab().Runner.Start(list, { cats = cats or {},
+        onProgress = function(p) Keep(p.results); if page.panel:IsVisible() then Draw() end end,
+        onDone = function(sum)
+            Keep(sum.results)
+            DL.History.Tests(sum)
+            page.note:SetText(sum.ended == "complete" and "Saved with the Lab's runs. /reload writes them to disk."
+                or "Stopped early: " .. tostring(sum.ended) .. ".")
+            if page.panel:IsVisible() then Draw() end
+        end })
+    page.note:SetText(started and "" or WHY[reason] or tostring(reason))
+    Draw()
+    return started
+end
+
+function T.RunFailed()
+    local list = {}
+    for _, id in ipairs(Lab().caseOrder) do if Failed(view.byId[id]) then list[#list + 1] = Lab().cases[id] end end
+    return T.Run(list)
+end
+
+function T.Stop() if Lab() then Lab().Runner.Stop("user") end end
+function T.Closed() if Lab() and page.panel then Lab().Runner.Stop("closed") end end
+function T.Results() return view.byId end
+
+local function Build(panel)
+    local ctx, C = UI.Context(), R.DesignComponents
+    page.panel = panel
+    local width, height = panel:GetWidth(), panel:GetHeight()
+    local x = 0
+    local function Add(label, w, fn, variant)
+        local b = UI.Button(panel, label, w, fn, variant)
+        b:SetPoint("TOPLEFT", x, 0)
+        x = x + w + 6
+        return b
+    end
+    page.run = Add("Run all", 110, function() T.Run() end, "primary")
+    page.again = Add("Re-run failed", 130, function() T.RunFailed() end)
+    page.stop = Add("Stop", 80, T.Stop)
+    local chips = C.Segmented(ctx, panel, 340, { { value = "all", label = "All" }, { value = "failed", label = "Failed" },
+        { value = "pass", label = "Passed" }, { value = "skipped", label = "Skipped" } }, view.filter,
+        function(v) view.filter = v; Draw() end, { height = 28 })
+    chips:SetPoint("TOPLEFT", x + 14, 0)
+    local search = C.Input(ctx, panel, 260, "", function(text) view.query = text or ""; Draw() end)
+    search:SetPoint("TOPRIGHT", 0, 0)
+    local find = UI.Text(panel, "Search", "supporting", "supportText"); find:SetWidth(56); find:SetJustifyH("RIGHT")
+    find:SetPoint("RIGHT", search, "LEFT", -8, 0)
+    local bar, fill = C.Progress(ctx, panel, width, 18, { .53, .40, .25 }, 0, false)
+    bar:SetPoint("TOPLEFT", 0, -38)
+    page.bar = fill
+    page.summary = UI.Text(panel, "", "controlLabel", "bodyText")
+    page.summary:SetPoint("TOPLEFT", 2, -60); page.summary:SetWidth(width / 2)
+    page.note = UI.Text(panel, "", "supporting", "supportText")
+    page.note:SetPoint("TOPRIGHT", -2, -60); page.note:SetWidth(width / 2 - 8); page.note:SetJustifyH("RIGHT")
+
+    local top = TOP + 10
+    local rail = UI.Panel(panel, RAIL, height - top)
+    rail:SetPoint("TOPLEFT", 0, -top)
+    local scroll, content = UI.Scroll(rail)
+    scroll:SetPoint("TOPLEFT", 6, -8); scroll:SetPoint("BOTTOMRIGHT", -14, 8)
+    content:SetWidth(RAIL - 20)
+    page.groupContent, page.groups = content, {}
+    page.NewGroup = function(i)
+        local row = UI.Frame(content, "Button")
+        row:SetSize(RAIL - 24, 26)
+        row:SetPoint("TOPLEFT", 0, -(i - 1) * 28)
+        row.state = C.RowState(ctx, row, { variant = "navigation" })
+        row.label = UI.Text(row, "", "body", "bodyText")
+        row.label:SetPoint("LEFT", 16, 0); row.label:SetWidth(RAIL - 110); row.label:SetWordWrap(false)
+        row.count = UI.Text(row, "", "supporting", "supportText")
+        row.count:SetPoint("RIGHT", -6, 0); row.count:SetWidth(70); row.count:SetJustifyH("RIGHT")
+        row:SetScript("OnClick", function(self)
+            if R.UIFeedback then R.UIFeedback.Play("select") end
+            view.group = self.group; Draw()
+        end)
+        page.groups[i] = row
+        return row
+    end
+
+    local listWidth = width - RAIL - DETAIL - 24
+    local results, inner = UI.Scroll(panel)
+    results:SetPoint("TOPLEFT", RAIL + 12, -top); results:SetSize(listWidth - 14, height - top)
+    inner:SetWidth(listWidth - 14)
+    page.content = inner
+    page.card = UI.Card(inner, "Tests", listWidth - 14, { { 36, listWidth - 250 }, { listWidth - 200, 90 }, { listWidth - 104, 80 } })
+    page.card:SetPoint("TOPLEFT")
+
+    local side = UI.Panel(panel, DETAIL, height - top)
+    side:SetPoint("TOPRIGHT", 0, -top)
+    local d = {}
+    d.title = UI.Text(side, "", "sidebarCategory", "accentText")
+    d.title:SetPoint("TOPLEFT", 14, -10); d.title:SetWidth(DETAIL - 28)
+    local rule = C.Divider(ctx, side)
+    rule:SetPoint("TOPLEFT", 10, -40); rule:SetPoint("TOPRIGHT", -10, -40); rule:SetAlpha(0.5)
+    local ds, dc = UI.Scroll(side)
+    ds:SetPoint("TOPLEFT", 14, -50); ds:SetPoint("BOTTOMRIGHT", -16, 48)
+    dc:SetWidth(DETAIL - 36)
+    d.content = dc
+    d.body = UI.Text(dc, "", "body", "bodyText")
+    d.body:SetPoint("TOPLEFT"); d.body:SetWidth(DETAIL - 40); d.body:SetWordWrap(true); d.body:SetJustifyV("TOP")
+    page.details = d
+    page.runOne = UI.Button(side, "Run this test", 150, function()
+        if view.pick then T.Run({ Lab().cases[view.pick] }) end
+    end)
+    page.runOne:SetPoint("BOTTOMLEFT", 12, 10)
+
+    page.empty = C.EmptyState(ctx, panel, { title = "Tests are not available", text = "" })
+    page.empty:Hide()
+end
+
+UI.Tab{ id = "tests", label = "Tests", build = Build,
+    show = function()
+        local ok, why = Load()
+        page.empty:SetShown(not ok)
+        page.run:SetEnabled(ok); page.again:SetEnabled(false); page.stop:SetEnabled(false); page.runOne:SetShown(false)
+        if ok then Draw() else page.empty:SetContent("Tests are not available", why) end
+    end }

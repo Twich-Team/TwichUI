@@ -42,6 +42,10 @@ first. The "Real fight: Priest" example ships with the Lab and cannot be deleted
 feature buttons. For a recording it turns **On my screen** on. **Expand** returns to the same place in the replay; the bar's
 position is remembered, and entering combat still stops it.
 
+**Tests** runs the Test Lab's checks inside the game, in its own runner (not in combat): all of them, one group, one test or only
+the failed ones. It loads `TwichUI_TestLab` without opening its window. Results are saved with the Lab's runs. Screenshot
+captures and the checks that wait for you still run from `/tuilab`.
+
 ## First run in the game (about five minutes)
 
 1. Copy the addon folders including `TwichUI_DeveloperLab/`, restart the client, and log in out of combat.

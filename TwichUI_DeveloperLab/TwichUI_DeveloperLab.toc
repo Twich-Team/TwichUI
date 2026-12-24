@@ -39,4 +39,5 @@ ui\GroupStages.lua
 ui\Window.lua
 ui\Evidence.lua
 ui\Tools.lua
+ui\Tests.lua
 Main.lua

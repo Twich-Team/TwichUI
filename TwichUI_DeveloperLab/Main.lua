@@ -12,7 +12,7 @@ DL.commands.run = function(rest)
     DL.Window.Open("scenarios"); DL.Window.Select(rest); DL.Window.Play()
 end
 DL.commands.help = function()
-    R.Print("/tui dev: open the Developer Lab. /tui dev run <scenario> | record | mark <what happened> | stop | inspect | inspector | health | evidence")
+    R.Print("/tui dev: open the Developer Lab. /tui dev run <scenario> | record | mark <what happened> | stop | inspect | inspector | health | evidence | tests")
 end
 DL.commands.record = function()
     local ok, why = DL.Session.Start()
@@ -30,6 +30,7 @@ DL.commands.inspect = function() DL.InspectNow() end
 DL.commands.inspector = function() DL.Window.Open("inspector") end
 DL.commands.health = function() DL.Window.Open("health") end
 DL.commands.evidence = function() DL.Window.Open("evidence") end
+DL.commands.tests = function() DL.Window.Open("tests") end
 
 function DL.Command(arg)
     local word, rest = (arg or ""):match("^%s*(%S*)%s*(.-)%s*$")
