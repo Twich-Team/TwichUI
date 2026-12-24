@@ -3,6 +3,7 @@
 -- launchers' and the RestedXP guide's (modules/SpellMenu.lua, modules/RestedXPBrokerMenu.lua): the same palette,
 -- fonts and placement, and the player's own menu background and border (modules/MenuStyle.lua).
 --   Open settings...        opens the settings window (R:OpenSettings) and closes the menu.
+--   Unlock Mode...          opens or closes Unlock Mode, exactly as /tui unlock does (in combat it says to wait).
 --   Workshop...             opens or closes the Workshop (R.WorkshopLauncher.Toggle; it loads the addon the first time).
 --   Developer Lab...        opens or closes the Developer Lab (loads it the first time). The row is absent unless the
 --                           TwichUI_DeveloperLab folder is installed, so it never shows in a standard release.
@@ -91,6 +92,11 @@ local SPEC = {
     {
         key = "settings", label = "Open settings...", plain = true,
         act = function() M.Close(); R:OpenSettings() end,
+    },
+    {
+        key = "unlock", label = "Unlock Mode...", plain = true,
+        shown = function() return R.Unlock ~= nil and R.Unlock.Toggle ~= nil end,
+        act = function() M.Close(); R.Unlock.Toggle() end,
     },
     {
         key = "workshop", label = "Workshop...", plain = true,
