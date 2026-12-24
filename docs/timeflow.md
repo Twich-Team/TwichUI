@@ -103,3 +103,11 @@ Then on a training dummy or a safe mob:
 | A trinket (with "Show items" on) | Note whether it appears and times correctly |
 
 Finish with `/tui timeflow report` and `/tuidiag` (operation `timeflow.update`), and screenshot both. `errors` should be 0.
+
+## Round of December 24 (after the concept comparison)
+
+- Added: a diamond on the rail under each travelling icon, "READY" under each docked icon with a short arrival, a per-ability "Ready sound" switch, and the 2.6 "what's new" entry.
+- A side dock that would leave the screen moves above the rail (below it at the top edge). Check this in game by dragging the rail to each side edge.
+- A recharge counts as a real completion at once, because the global cooldown never applies to it.
+- Equipped trinkets are only shown when they are on an action bar; the client offers addons no other duration object for items.
+- Still missing: final art (rail, NOW, glow, particles and class touches are placeholders made by tools/make_timeflow_art.py). The "what's new" page is headed 2.6 and still lists the 2.5 entries; trim them at release time if wanted.
