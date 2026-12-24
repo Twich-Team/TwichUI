@@ -182,3 +182,11 @@ run in game:
 | `LibDeflate:DecompressDeflate` has no output limit; TwichUI's encoder compresses one 32 KB slice per piece | S | `Libs/LibDeflate`; `setup/Share.lua` `EncodeBig` (`SLICE`) |
 | The author's `MyFonts` font file and TwichUI's `AlegreyaSansSC-Bold.ttf` share a file name, and TwichUI registers it as "Alegreya Sans SC Bold", the name the profile uses; the files were not byte-compared (the MyFonts copy isn't on this machine) | S (names), **G** (the same font) | `ClassicData.lua` `unitNameFont`; `modules/Media.lua` |
 
+
+## 2.6 positions and sizes
+
+A capture also carries Timeflow's place (`timeflow`, centre offsets; only its `x`/`y` are written) and Echoes of
+Faith's (`echoes-of-faith`, from its own point) as TwichUI places, and as layout-only settings Timeflow's scale and
+Auraweave's anchor, offsets, width, growth and scale for the target and player bars (`EXTRA` in
+`TwichUI_Layouts/AdapterTwichUI.lua`). Setup sharing still leaves all of these with the player. A layout made without
+them leaves them alone. TwichUI 2.5 does not know these units.
