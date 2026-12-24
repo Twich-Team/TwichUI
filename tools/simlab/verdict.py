@@ -183,7 +183,7 @@ def main():
     missing = [m for m in re.findall(r"Not found: (.*)", err) if "twichui" in m.lower()]
     check("no TwichUI texture missing", not missing, ", ".join(missing[:4]))
 
-    frame = re.search(r"^TwichUISettingsWindow \[Frame\] \((\d+)x(\d+)\).* x=(\d+), y=(\d+)", out, re.M)
+    frame = re.search(r"^TwichUISettings(?:Center)?Window \[Frame\] \((\d+)x(\d+)\).* x=(\d+), y=(\d+)", out, re.M)
     if frame:
         win_w, win_h, win_x, win_y = map(int, frame.groups())
         width, height, pixels = read_rgba(run / "settings.png")
