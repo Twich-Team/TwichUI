@@ -432,8 +432,16 @@ local function LootPanel(parent,width,w)
             entries=function() return library end,entryTitle=function(entry) return entry.name end,
             entryBrief=function(entry) return entry.brief end,entryBlurb=function(entry) return entry.brief end,
             entryArt=function(texture,entry,size) E.Texture(texture,ConditionIcon(entry.key),size) end,
+            entryIcon=function(entry) return ConditionIcon(entry.key) end,
             entryMatches=function(entry,query) return (entry.name.." "..entry.brief):lower():find(query,1,true)~=nil end,
             add=function(path,entry,index) return ops.add(path,Ru.NewCondition(entry.key),index) end,
+            replace=function(path,entry)
+                return ops.set(path,function(node)
+                    local made=Ru.NewCondition(entry.key);made.negate=node.negate
+                    wipe(node);for key,value in pairs(made) do node[key]=value end
+                    return true
+                end)
+            end,
             setMatch=ops.setMatch,addGroup=ops.addGroup,move=ops.move,canMove=ops.canMove,canAdd=ops.canAdd,
             duplicate=ops.duplicate,remove=ops.remove,
         },
@@ -845,6 +853,7 @@ local function JunkPanel(parent,width,w)
             entries=function() return library end,entryTitle=function(entry) return entry.name end,
             entryBrief=function(entry) return entry.brief end,entryBlurb=function(entry) return entry.brief end,
             entryArt=function(texture,entry,size) E.Texture(texture,ConditionIcon(entry.key),size) end,
+            entryIcon=function(entry) return ConditionIcon(entry.key) end,
             entryMatches=function(entry,query) return (entry.name.." "..entry.brief):lower():find(query,1,true)~=nil end,
             add=function(path,entry,index)
                 local node=Do(JS.Add,entry.key,Node(path),index)
@@ -852,6 +861,7 @@ local function JunkPanel(parent,width,w)
                 local at=PathOf(node)
                 return true,at and at[#at]
             end,
+            replace=function(path,entry) return Do(JS.Replace,Node(path),entry.key) and true or false end,
             setMatch=function(path,value) return Do(JS.SetMatch,Node(path),value) end,
             addGroup=function(path)
                 local parentNode=Node(path)

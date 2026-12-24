@@ -428,7 +428,7 @@ function RS.Library(parent, width, height, a)
                 row.mark:ClearAllPoints(); row.mark:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -7)
                 row.toggle:SetValue(item.enabled == true); row.toggle:SetEnabled(not item.locked)
                 row.name:SetWidth(listW - (warn and 92 or 68))
-                if row.detail then row.detail:SetWidth(listW - 56 - E.SWITCH_W) end
+                if row.detail then row.detail:SetWidth(listW - 70 - E.SWITCH_W) end
             elseif row.detail then
                 local room = listW - ((warn or item.enabled == true) and 92 or 68)
                 row.name:SetWidth(room); row.detail:SetWidth(room)
