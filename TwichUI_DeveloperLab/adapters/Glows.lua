@@ -73,7 +73,8 @@ local function New(run)
     self.state = Look
     function self.describe(_, v)
         local out = { { "Glowing", v.count, v.count > 0 and "accentText" or nil } }
-        for i = 1, math.min(8, #v.due) do out[#out + 1] = { BG.TYPE_DEFAULTS[v.due[i].kind] and v.due[i].kind or "glow", v.due[i].label } end
+        for i = 1, math.min(8, #v.due) do local info = C.TYPE_INFO[v.due[i].kind]
+            out[#out + 1] = { info and info.label or "Glow", v.due[i].label } end
         return out
     end
     return self

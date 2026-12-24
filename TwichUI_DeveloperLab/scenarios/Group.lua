@@ -114,3 +114,28 @@ DL.Scenario{ id = "auraweave.rotation", adapter = "auraweave", title = "Target a
         { at = 6, label = "Fortitude is ignored by default", test = function(s) return #s.helpful == 1 end },
         { at = 20, label = "Refreshed Pain is last again", test = function(s) return s.harmful[#s.harmful].name == "Shadow Word: Pain" end },
     } }
+
+local WAR = { [7384] = "Overpower", [5308] = "Execute", [2687] = "Bloodrage" }
+DL.Scenario{ id = "glows.warrior", adapter = "glows", title = "Procs and ready cooldowns", names = WAR, known = { 7384, 5308, 2687 },
+    units = { { unit = "player", name = "Brannock", class = "WARRIOR" } },
+    summary = "A warrior's Overpower and Execute windows and Bloodrage coming off cooldown, including one the game hides.",
+    events = {
+        { at = 0.5, kind = "cooldown", spell = 2687, duration = 60 },
+        { at = 2, kind = "combat", on = true },
+        { at = 4, kind = "glow", spell = 7384, on = true },
+        { at = 7, kind = "glow", spell = 7384, on = false },
+        { at = 9, kind = "cooldown", spell = 2687, duration = 0 },
+        { at = 12, kind = "glow", spell = 5308, on = true },
+        { at = 15, kind = "restrict", cooldowns = true },
+        { at = 18, kind = "restrict", cooldowns = false },
+        { at = 20, kind = "combat", on = false },
+    },
+    checks = {
+        { at = 3, label = "Nothing is ready yet", field = "count", equals = 0 },
+        { at = 5, label = "Overpower window glows", field = "count", equals = 1 },
+        { at = 8, label = "The window closed", field = "count", equals = 0 },
+        { at = 10, label = "Bloodrage is ready", field = "ids", equals = "readyCooldown:bloodrage" },
+        { at = 13, label = "Execute joins it", field = "count", equals = 2 },
+        { at = 16, label = "A hidden cooldown is not called ready", field = "ids", equals = "proc:execute" },
+        { at = 19, label = "Readable again", field = "count", equals = 2 },
+    } }
