@@ -1013,12 +1013,23 @@ end
 -- 5. Esc: the list first, then the window; never while the color picker is open
 ---------------------------------------------------------------------------
 local Wg = R.SettingsWidgets
+-- The layout is chosen on picture tiles: greyed with the buttons off, and a click writes once they are on.
 UI.Navigate("food", "foodDrinkLayout")
-local dropdown = FindButton(win, "Side by side")
-assert(dropdown, "the layout dropdown shows its choice by name")
-dropdown.scripts.OnClick(dropdown)
-assert(not Wg.MenuShown(), "greyed out while the buttons are off: no list")
+local tile = FindButton(win, "Stacked")
+assert(tile, "the layout choices show by name")
+assert(not tile.enabled and R.FoodDrink.Get("layout") == "horizontal", "greyed out while the buttons are off")
 S.variables.TWICHUI_foodDrink:SetValue(true)
+assert(tile.enabled, "usable once the buttons are on")
+tile.scripts.OnClick(tile)
+assert(R.FoodDrink.Get("layout") == "vertical" and not Wg.MenuShown(), "a tile writes its choice without a list")
+S.variables.TWICHUI_foodDrinkLayout:SetValue("horizontal")
+-- A list, for Esc: the alert volume channel.
+UI.Navigate("hazard")
+local dropdown = FindButton(win, "Sound effects")
+assert(dropdown, "the channel dropdown shows its choice by name")
+dropdown.scripts.OnClick(dropdown)
+assert(not Wg.MenuShown(), "greyed out while the alerts are off: no list")
+S.variables.TWICHUI_hazardAlerts:SetValue(true)
 dropdown.scripts.OnClick(dropdown)
 assert(Wg.MenuShown(), "the list opens")
 assert(PressEsc() and not Wg.MenuShown() and win.shown, "Esc puts the list away and leaves the window")
@@ -1372,7 +1383,7 @@ do
     "reminders", "reminderShow", "reminderWhen", "reminderPlacement", "reminderPreview", "reminderTest",
     "diagOverview", "diagTimeline", "diagMemory", "diagOperations", "diagEvents", "diagCompare", "diagErrors", "diagExport" }
   local function TgaSide(path)
-    local f = io.open(ROOT .. path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ""):gsub("\\", "/") .. ".tga", "rb")
+    local f = io.open(ROOT .. path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ""):gsub("\\", "/"):gsub("%.tga$", "") .. ".tga", "rb")
     if not f then return nil end
     local head = f:read(18)
     f:close()
@@ -1388,24 +1399,29 @@ do
   -- Reminders designer's emblem: tools/make_reminder_designer_art.py; Guild Locations: tools/make_guild_locations_art.py; Action bar glows: tools/make_bar_glows_art.py;
   -- Fishing: tools/make_fishing_art.py)
   local OWN = { executeRange = true, classPortrait = true, healerWatch = true, healerWatchDrink = true, reminderDesigner = true, guildLocations = true, barGlows = true, camping = true, magicInventory = true, fishing = true, foresight = true }
-  local count, own, loot, center = 0, 0, 0, 0
+  local count, own, loot, center, navigation, cards = 0, 0, 0, 0, 0, 0
   for id, e in pairs(Icons.list) do
     if e.source == "lootRolls" then loot = loot + 1 end
     if e.source == "sheet" then count = count + 1
+    elseif e.source == "navigationArtwork" then   -- the approved sidebar art: a 64 and a 32 px file each
+      navigation = navigation + 1
+      assert(TgaSide(e.small) == 32, id .. " has its small icon")
+    elseif e.source == "settingsCards" then       -- Quality of Life and notification card headings: one 64 px file
+      cards = cards + 1
     elseif e.source == "settingsCenterV25" then
       center = center + 1
       if not e.aspect then assert(TgaSide(e.small) == 32, id .. " has its small icon") end
     else
-      assert(OWN[id] or e.source == "lootRolls", id .. " is an icon of a known source")   -- Loot Rolls: tools/make_loot_roll_art.py
+      assert(OWN[id] or e.source == "lootRolls" or e.source == "settingsHome" or e.source == "echoesOfFaith", id .. " is an icon of a known source")   -- Loot Rolls: tools/make_loot_roll_art.py
       own = own + 1
       assert(TgaSide(e.small) == 32, id .. " has its 32 px file")
     end
     local w, h = TgaSide(e.file)
     assert(w == e.size and h == e.size / (e.aspect or 1), id .. "'s file is " .. tostring(w) .. " px, the registry says " .. e.size)
   end
-  assert(center == 15, "registered artwork used by V2.5 Settings Center")
+  assert(center == 5 and navigation == 12 and cards == 18, "registered artwork used by V2.5 Settings Center")
   assert(count == #SHEET and count == 48, "the six original sheets: " .. count)
-  assert(own - loot == 11, "the feature paintings including Foresight, Fishing and Execute Range: " .. (own - loot))
+  assert(own - loot == 12, "the feature paintings including Foresight, Fishing, Execute Range and Echoes of Faith: " .. (own - loot))
   assert(loot == 14, "Loot Rolls' own icons: " .. loot)
   assert(Icons.Path("home", 20):find("%-small$") and not Icons.Path("home", 40):find("%-small$"), "the 32 px file when drawn small")
   local stub = { SetTexCoord = function() end, SetVertexColor = function() end }
@@ -1687,7 +1703,8 @@ do
   Click(explore.filters[2].button)
   assert(R.SettingsDiscovery.Badge("healerWatch") == "Updated", "the Healer Watch release change is readable")
   for _, card in ipairs(explore.grid) do
-    assert(card:IsShown() == (card.page.key == "healerWatch"), "unread filter shows matching actual features")
+    assert(card:IsShown() == (R.SettingsDiscovery.Badge(card.page.key) ~= nil), "unread filter shows matching actual features")
+    if card.page.key == "healerWatch" then assert(card:IsShown(), "Healer Watch is among them") end
   end
   Click(explore.filters[1].button)
   Click(explore.grid[1])
@@ -1761,7 +1778,7 @@ UI.Open("reminders")
 local reminderView = UI.View("reminders")
 local bodyScroll = reminderView.frame.parent.parent
 assert(reminderView.chrome and reminderView.title.parent == reminderView.chrome
-  and reminderView.tabs.parent == reminderView.chrome, "page heading and tabs belong to fixed chrome")
+  and reminderView.auxiliaryButton.parent == reminderView.chrome, "page heading and the ammunition button belong to fixed chrome")
 assert(reminderView.chrome.parent == bodyScroll.parent, "fixed header is a sibling of the scrolling viewport")
 assert(bodyScroll.points[1][5] == -reminderView.headerHeight - 1,
   "the real scroll viewport begins below the fixed header")
@@ -1781,7 +1798,8 @@ assert(reminderView.chrome:IsShown() and bodyScroll.points[1][5] == -reminderVie
 UI.Navigate("ammoCustom")
 local ammoView = UI.View("ammoCustom")
 assert(ammoView.chrome:IsShown() and not reminderView.chrome:IsShown()
-  and bodyScroll.points[1][5] == -ammoView.headerHeight - 1, "Known ammunition pins the same family tabs above its own body")
+  and bodyScroll.points[1][5] == -ammoView.headerHeight - 1, "Known ammunition pins its heading above its own body")
+assert(ammoView.title.parent == ammoView.chrome and ammoView.auxiliaryButton.parent == ammoView.chrome, "with the way back to reminders")
 UI.Navigate("notifications")
 assert(not reminderView.chrome:IsShown() and not ammoView.chrome:IsShown() and UI.View("notifications").chrome:IsShown(), "other pages also retain their heading above the viewport")
 
@@ -1790,6 +1808,9 @@ UI.Open("reminders")
 local RM, RP, PV, placement = R.Reminders, R.RemindersPage, R.RemindersPreview, R.RemindersPlacement
 local function Flush() for _ = 1, 6 do FlushTimers() end end
 RP.Create("enchant"); RP.Refresh(); Flush()
+assert(not PV.Enabled() and not PV.Shown(), "the larger companion preview is opt-in")
+PV.SetEnabled(true); RP.Refresh(); Flush()
+assert(PV.Shown(), "turning it on shows the companion")
 local rid = RP.Selected()
 assert(placement.Start(RM.Get(rid)) and not win:IsShown(), "placement really hides Settings instead of leaving an invisible input surface")
 assert(not RP.EditorActive() and not PV.Shown() and placement.Parts():IsShown(), "toolbar owns the explicit positioning context")
@@ -1933,13 +1954,31 @@ do
     UI.Open(page.key)
     local view = UI.View(page.key)
     if view.tasks then
-      for i, button in ipairs(view.taskButtons) do
-        button:Fire("OnClick")
-        assert(view.task == view.tasks[i][1], "selected task follows its button")
-        for _, section in ipairs(view.sections) do
-          local belongs = R.SettingsDesign.TaskFor(page, section.header and section.header:GetName()) == view.task
+      local function OnlyThisTask(shown, owner)
+        for _, section in ipairs(shown.sections) do
+          local belongs = R.SettingsDesign.TaskFor(owner, section.header and section.header:GetName()) == shown.task
           if not belongs then assert(not section.card:IsShown(), "other tasks do not crowd the current task") end
         end
+      end
+      if view.experience then
+        -- a feature family's strip moves between its destinations, which may be other pages
+        for i, destination in ipairs(view.destinations or {}) do
+          UI.Open(page.key)
+          view.taskButtons[i]:Fire("OnClick")
+          assert(UI.Selected() == destination.route, "the destination button opens its page " .. page.key)
+          local shown = UI.View(destination.route)
+          if shown.tasks then OnlyThisTask(shown, K.pages[destination.route]) end
+        end
+        UI.Open(page.key)
+      elseif view.taskButtons then
+        for i, button in ipairs(view.taskButtons) do
+          button:Fire("OnClick")
+          assert(view.task == view.tasks[i][1], "selected task follows its button")
+          OnlyThisTask(view, page)
+        end
+      else
+        assert(#view.tasks == 1, "only a single task goes without a task strip")
+        OnlyThisTask(view, page)
       end
       for _, row in ipairs(page.rows) do
         if row:Shown() and row.kind ~= "header" then
@@ -2004,8 +2043,8 @@ do
   c.UIParent:SetWidth(screenWidth)
   UI.Layout(hwView)
   hwSample.zoom.onPick("actual")
-  hwSample.background.onPick("bright")
-  assert(hwSample.zoom.value == "actual" and hwSample.background.value == "bright", "canvas options update the private sample")
+  assert(hwSample.zoom.value == "actual" and not hwSample.background:IsShown(),
+    "canvas size updates the private sample; the healer stage offers no backdrop choice")
   hwSample.play:Fire("OnClick")
   assert(R.SettingsPreviews.Playing() == 1, "the example sequence starts a single preview updater")
   local sceneFrame = companion.Hits().bar:GetParent():GetParent()
@@ -2195,20 +2234,21 @@ do
   assert(f.overview == nil and f.profiles == nil and f.sharing == nil and f.troubleshooting == nil, "utility pages are never counted")
   -- primary category membership does not prevent a feature from becoming a shortcut.
   UI.Navigate("chronicle"); UI.Navigate("goldLedger")
-  assert(f.chronicle and f.auction, "categorized features are tracked")
+  assert(f.chronicle and f.goldLedger, "categorized features are tracked")
 
   -- the window coming back is not a visit; a command naming a page is
+  -- (asked of this window directly: the launcher tries the new Center first)
   Reset(); now = now + 86400
   UI.Close()
-  R:OpenSettings("hazard")
+  R:OpenLegacySettings("hazard")
   assert(Score("hazard") == 1, "a named page counts when the window opens at it")
   UI.Close(); now = now + 30 * MIN
-  R:OpenSettings()
+  R:OpenLegacySettings()
   assert(UI.Selected() == "hazard" and Score("hazard") == 1, "restoring the last page is not a visit")
-  R:OpenSettings("hazard")
+  R:OpenLegacySettings("hazard")
   assert(Score("hazard") == 1, "naming the page already shown, with the window open, is not a visit")
   UI.Close(); now = now + 30 * MIN
-  R:OpenSettings("hazard")
+  R:OpenLegacySettings("hazard")
   assert(Score("hazard") > 1.9, "naming it when the window opens counts again")
 
   -- the list is looked at when the window opens, not while it is used: a page that crosses the line mid-session

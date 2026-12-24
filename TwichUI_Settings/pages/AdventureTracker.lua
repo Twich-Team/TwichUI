@@ -855,7 +855,7 @@ local function Height()
 end
 
 K.Page({
-    key = "adventureTracker", name = "Dungeon Tracker", icon = "navigation", group = "journey", order = 63, compact = true,
+    key = "adventureTracker", name = "Dungeon Tracker", icon = "workspaceAdventure", group = "journey", order = 63, compact = true,
     description = "Arrange the in-game tracker and the Dungeon Tracker data feed.",
     keywords = "dungeon tracker layout designer drag components boss portraits run stats presets opacity scale broker data dungeon routes route guide tank assist",
     host = D.Frame, hostHeight = Height, layoutOnHeightChange = true, hidePageReset = true,
