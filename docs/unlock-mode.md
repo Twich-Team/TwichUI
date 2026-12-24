@@ -47,3 +47,8 @@ EllesmereUI puts the element (a hidden stand-in under the old key, `ReapplyOwnAn
 TwichUI's own record and turns the option off. It waits out combat; with EllesmereUI installed but not loaded the profile
 stays pending; without it the saved place already shows. The old record is kept in `ui.euiMove` in the profile.
 EllesmereUI's saved data, its anchor links included, is never read or written.
+
+## Hiding a mover
+
+Shift+right-click a mover, or press **Hide** in the inspector, to get it out of the way of what is under it. Only for
+the session: nothing in the draft or saved settings changes. The eye in Elements, or **Show hidden**, brings it back.

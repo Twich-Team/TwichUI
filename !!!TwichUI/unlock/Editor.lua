@@ -24,9 +24,13 @@ local Refresh, RefreshInspector, Close, Uncover, Tip, Veil   -- (below)
 local function InCombat() return InCombatLockdown and InCombatLockdown() end
 local function Screen() return UIParent:GetWidth(), UIParent:GetHeight() end
 
+-- what the line under the toolbar says when there is nothing more pressing
+local HINT = "Drag or arrow keys to move (Shift for 10)  \194\183  Shift+click selects several  \194\183  Shift+right-click hides"
+
 local function Say(text, role)
     if not status then return end
-    status:SetText(text or "")
+    if not text or text == "" then text = HINT end
+    status:SetText(text)
     status:SetTextColor(ctx:Color(role or "supportText"))
 end
 
@@ -324,6 +328,18 @@ end
 ---------------------------------------------------------------------------
 local HANDLES = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
 
+-- Out of the way until the eye or "Show hidden" brings it back, or Unlock Mode is opened again. Only this session.
+local function Hide(id)
+    hidden[id] = true
+    local at = Selected(id)
+    if at then table.remove(selection, at) end
+    if picking == id then picking = nil end
+    local p = proxies[id]
+    if p then p.hover = false end
+    Refresh()
+    Say(U.Get(id).name .. " is hidden while you arrange. Its eye in Elements brings it back.")
+end
+
 local function NewProxy(spec)
     local p = CreateFrame("Button", nil, root)
     p:SetFrameLevel(root:GetFrameLevel() + 10)
@@ -367,6 +383,7 @@ local function NewProxy(spec)
         end
     end
     p:SetScript("OnMouseDown", function(_, button)
+        if button == "RightButton" and IsShiftKeyDown() then Hide(spec.id) return end
         if button ~= "LeftButton" then return end
         if picking then Picked(spec.id) return end
         local add = IsShiftKeyDown()
@@ -651,9 +668,13 @@ local function BuildBrowser()
         rows[#rows + 1] = { id = spec.id, row = row, eye = eye }
         y = y + 28
     end
-    browser:SetHeight(y + 30)
-    local hint = C.Text(ctx, browser, "supporting", "Shift-click to select several.", "supportText")
-    hint:SetPoint("BOTTOMLEFT", 14, 10)
+    browser.showHidden = C.Button(ctx, browser, "Show hidden", 282, "neutral", function()
+        for id, why in pairs(hidden) do if why == true then hidden[id] = nil end end
+        Refresh()
+        Say("")
+    end, 26)
+    browser.showHidden:SetPoint("TOPLEFT", 8, -(y + 4))
+    browser.low = y
 end
 
 -- The inspector's controls are made once and shown as the selection needs them.
@@ -701,6 +722,11 @@ local function BuildInspector()
     Draggable(inspector)
     pool.title = C.Text(ctx, inspector, "sectionTitle", "", "titleText")
     pool.title:SetPoint("TOPLEFT", 14, -12)
+    pool.hide = C.Button(ctx, inspector, "Hide", 60, "neutral", function()
+        if #selection == 1 then Hide(selection[1]) end
+    end, 24)
+    pool.hide:SetPoint("TOPRIGHT", -12, -9)
+    Tip(pool.hide, "Hide", "Take it out of the way while you arrange what is under it. Shift+right-click does the same.")
     pool.owner = Label(inspector, "")
     pool.note = Label(inspector, "")
     pool.note:SetWordWrap(true)
@@ -825,6 +851,7 @@ function RefreshInspector()
     pool.one:Hide() pool.many:Hide() pool.reset:Hide() pool.edit:Hide() pool.note:Hide() pool.owner:Hide()
     if #selection == 0 then inspector:Hide() return end
     inspector:Show()
+    pool.hide:SetShown(#selection == 1)
     local y = 40
     if #selection > 1 then
         pool.title:SetText(#selection .. " elements")
@@ -914,6 +941,10 @@ function Refresh(light)
         r.row:SetSelected(Selected(r.id) ~= nil)
         r.eye.glyph:SetAlpha(hidden[r.id] and 0.3 or 1)
     end
+    local mine = false
+    for _, why in pairs(hidden) do mine = mine or why == true end
+    browser.showHidden:SetShown(mine)
+    browser:SetHeight(browser.low + (mine and 38 or 8))
     RefreshInspector()
     Settle()
 end
@@ -1097,7 +1128,7 @@ function U.Open()
     selection, hidden = {}, {}
     -- switched-off features start out of the way; the element list brings any of them back
     for _, spec in ipairs(U.Elements()) do
-        if spec.enabled and not spec.enabled() then hidden[spec.id] = true end
+        if spec.enabled and not spec.enabled() then hidden[spec.id] = "off" end
     end
     R:On("PLAYER_REGEN_DISABLED", OnCombat)
     R:On("PLAYER_REGEN_ENABLED", OnCombatOver)
@@ -1107,7 +1138,7 @@ function U.Open()
     end
     DrawGrid()
     Refresh()
-    Say("Drag to move. Arrow keys nudge (Shift for 10). Nothing is saved until Save & Lock.")
+    Say(HINT)
     Settle()
     return true
 end
