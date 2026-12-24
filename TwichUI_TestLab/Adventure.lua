@@ -1461,8 +1461,8 @@ end
 local function Done(sum)
     CloseAdventure()
     Live.End()
-    TL.Window.Show()
-    TL.Window.OnDone(sum)
+    TL.Live.ShowWindow()
+    TL.Live.Finish(sum)
     R.Print("Adventure sweep finished. The Test Lab report is ready to copy.")
 end
 
@@ -1484,7 +1484,7 @@ end
 function S.Start()
     if not BeginAdventure() then return false end
     local ok = TL.Runner.Start(TL.Select({ adventure = true }), { cats = { "adventure" }, onDone = Done })
-    if not ok then active = nil; Live.End(); TL.Window.Show() end
+    if not ok then active = nil; Live.End(); TL.Live.ShowWindow() end
     return ok
 end
 
@@ -1641,7 +1641,7 @@ function S.StartTracker()
         if trackerSettingsOpen then R.SettingsUI.Close(); trackerSettingsOpen = nil end
         trackerRun = nil
         Live.End()
-        if sum then TL.Window.OnDone(sum); R.Print("Dungeon Tracker evidence captured.") end
+        if sum then TL.Live.Finish(sum); R.Print("Dungeon Tracker evidence captured.") end
     end
     local ok = TL.Runner.Start(TL.Select({ tracker = true }), { cats = { "tracker" }, onDone = DoneTracker })
     if not ok then DoneTracker() end
@@ -1738,7 +1738,7 @@ function S.StartNavigation()
         W.Hide()
         navigationRun = nil
         Live.End()
-        if sum then TL.Window.OnDone(sum); R.Print("Dungeon navigation evidence captured.") end
+        if sum then TL.Live.Finish(sum); R.Print("Dungeon navigation evidence captured.") end
     end
     local ok = TL.Runner.Start(TL.Select({ navigation = true }), { cats = { "navigation" }, onDone = DoneNavigation })
     if not ok then DoneNavigation() end
@@ -1962,8 +1962,8 @@ function S.StartDesigner()
     local function Done(sum)
         CloseDesigner()
         Live.End()
-        TL.Window.Show()
-        if sum then TL.Window.OnDone(sum) end
+        TL.Live.ShowWindow()
+        if sum then TL.Live.Finish(sum) end
     end
     local cats = { ["tracker-designer"] = true }
     local ok = TL.Runner.Start(TL.Select(cats), { cats = { "tracker-designer" }, onDone = Done })
@@ -1981,7 +1981,7 @@ function S.StartAcceptance()
         CloseDesigner()
         combined = nil
         if summary then Done(summary)
-        else CloseAdventure(); Live.End(); TL.Window.Show() end
+        else CloseAdventure(); Live.End(); TL.Live.ShowWindow() end
     end
     local ok = TL.Runner.Start(cases, { cats = { "adventure-acceptance" }, onDone = Finish })
     if not ok then Finish() end

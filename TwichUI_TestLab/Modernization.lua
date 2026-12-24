@@ -736,7 +736,7 @@ function M.Start(surface,phase)
         local clean,why=pcall(EndAuction)
         if not clean and R.Fault then R.Fault("auction visual review cleanup",why) end
         TL.Live.End(); session=nil
-        if summary then TL.Window.OnDone(summary) end
+        if summary then TL.Live.Finish(summary) end
         if shown then lab:Show() end
         R.Print("Production capture ended. Use /reload, then package the latest run.")
     end

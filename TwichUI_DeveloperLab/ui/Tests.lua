@@ -11,8 +11,9 @@ local LAB = "TwichUI_TestLab"
 local RAIL, DETAIL, TOP = 300, 420, 74
 local STATUS = { pass = "ok", fail = "bad", error = "bad", timeout = "bad", skipped = "unknown", stopped = "wait", pending = "wait", running = "warn" }
 local COLOR = { pass = "success", fail = "error", error = "error", timeout = "error", skipped = "supportText", stopped = "supportText" }
--- screenshot captures and checks that wait for a person keep their own window for now
+-- opt-in groups offered here as well as the ones that wait for a person
 local HERE = { perf = true }
+local CAPTURES = "captures"
 
 local page, view = {}, { group = nil, query = "", filter = "all", results = {}, byId = {}, pick = nil }
 
@@ -35,7 +36,7 @@ local function Groups()
     local TL, out = Lab(), {}
     for _, id in ipairs(TL.categoryOrder) do
         local cat = TL.categories[id]
-        if (not cat.optin or HERE[id]) and TL.Count(id) > 0 then out[#out + 1] = cat end
+        if (not cat.optin or cat.guided or HERE[id]) and TL.Count(id) > 0 then out[#out + 1] = cat end
     end
     return out
 end
@@ -44,6 +45,12 @@ T.Groups = Groups
 -- every case of the chosen group, or of every group that runs without being asked for
 local function Cases(group)
     local TL = Lab()
+    local cat = group and TL.categories[group]
+    if cat and cat.manual then   -- never part of a group run: its cases are listed here and run one at a time
+        local out = {}
+        for _, id in ipairs(TL.caseOrder) do if TL.cases[id].cat == group then out[#out + 1] = TL.cases[id] end end
+        return out
+    end
     return TL.Select(group and { [group] = true } or nil)
 end
 
@@ -82,8 +89,22 @@ local function Word(r)
     return r.unavailable and "Unavailable" or Lab().View.Word(r)
 end
 
+local function Capture(id)
+    for _, c in ipairs(Lab().Live.captures) do if c.id == id then return c end end
+end
+
 local function DrawDetails()
     local d, lines = page.details, {}
+    local capture = view.group == CAPTURES and Capture(view.capture)
+    page.start:SetShown(capture ~= nil and capture ~= false)
+    if view.group == CAPTURES then
+        page.runOne:SetShown(false)
+        d.title:SetText(capture and capture.label or "Details")
+        d.body:SetText(capture and (capture.about .. "\n\nThe Lab steps aside while it runs and returns when it ends. Use /reload afterwards to save the report.\n\n/tuilab " .. capture.command)
+            or "Pick a capture to see what it needs.")
+        d.content:SetHeight(math.max(1, (d.body:GetStringHeight() or 0) + 16))
+        return
+    end
     local case = view.pick and Lab().cases[view.pick]
     page.runOne:SetShown(case ~= nil)
     if not case then
@@ -105,6 +126,7 @@ local function DrawDetails()
             for _, f in ipairs(x.facts) do lines[#lines + 1] = f[1] .. ": " .. f[2] end
         end
         if case.about then lines[#lines + 1] = case.about end
+        if r and r.status == "pass" and case.after then lines[#lines + 1] = case.after end
         d.body:SetText(table.concat(lines, "\n\n"))
     end
     d.content:SetHeight(math.max(1, (d.body:GetStringHeight() or 0) + 16))
@@ -116,20 +138,21 @@ local function Draw()
     -- groups
     local rows = { { id = false, label = "All tests", list = Cases() } }
     for _, cat in ipairs(Groups()) do rows[#rows + 1] = { id = cat.id, label = cat.label, list = Cases(cat.id) } end
+    rows[#rows + 1] = { id = CAPTURES, label = "Screenshot captures", list = {}, count = #Lab().Live.captures }
     for i, g in ipairs(rows) do
         local row = page.groups[i] or page.NewGroup(i)
         local t = Tally(g.list)
         row.group = g.id or nil
         row.label:SetText(g.label)
-        row.count:SetText(t.waiting == t.total and tostring(t.total) or (t.pass .. " / " .. t.total))
-        UI.Paint(row.count, t.failed > 0 and "error" or t.pass == t.total and "success" or "supportText")
+        row.count:SetText(g.count and tostring(g.count) or t.waiting == t.total and tostring(t.total) or (t.pass .. " / " .. t.total))
+        UI.Paint(row.count, t.failed > 0 and "error" or (t.total > 0 and t.pass == t.total) and "success" or "supportText")
         row.state:SetSelected(view.group == row.group)
         row:Show()
     end
     for i = #rows + 1, #page.groups do page.groups[i]:Hide() end
     page.groupContent:SetHeight(math.max(1, #rows * 28))
     -- tests
-    local list = Cases(view.group)
+    local list = view.group == CAPTURES and {} or Cases(view.group)
     local card = page.card
     card:Begin()
     local shown = 0
@@ -144,14 +167,22 @@ local function Draw()
                 click = function() view.pick = id; Draw() end })
         end
     end
-    if shown == 0 then card:Row({ "No test matches." }, { color = { "supportText" } }) end
+    if view.group == CAPTURES then
+        for _, c in ipairs(Lab().Live.captures) do
+            local id = c.id
+            card:Row({ c.label }, { selected = view.capture == id, color = { "bodyText", "supportText" },
+                click = function() view.capture = id; Draw() end })
+        end
+    elseif shown == 0 then card:Row({ "No test matches." }, { color = { "supportText" } }) end
     card:End()
     page.content:SetHeight(math.max(1, card:GetHeight()))
     -- summary
     local t = Tally(list)
     local done = t.total - t.waiting
     page.bar:SetValue(t.total > 0 and done / t.total * 100 or 0)
-    if running then
+    if view.group == CAPTURES then
+        page.summary:SetText("Screenshot captures")
+    elseif running then
         page.summary:SetText(("Running: %d of %d"):format(done, t.total))
     elseif done == 0 then
         page.summary:SetText(("%d tests, not run yet."):format(t.total))
@@ -161,7 +192,9 @@ local function Draw()
     end
     UI.Paint(page.summary, t.failed > 0 and "error" or "bodyText")
     page.run:SetLabel(view.group and "Run group" or "Run all")
-    page.run:SetEnabled(not running)
+    local manual = view.group and Lab().categories[view.group] and Lab().categories[view.group].manual
+    page.run:SetEnabled(not running and view.group ~= CAPTURES and not manual)
+    page.start:SetEnabled(not running)
     page.stop:SetEnabled(running)
     local any = false
     for _, r in pairs(view.byId) do if Failed(r) then any = true break end end
@@ -176,20 +209,56 @@ end
 
 local WHY = { running = "A test run is already going.", combat = "The tests do not run in combat.", empty = "Nothing to run." }
 
+-- hides the Lab so it is not in a picture or over a prompt; returns how to bring it back
+local function Aside()
+    local frame = W.Frame()
+    if not (frame and frame:IsShown()) then return function() end end
+    frame:Hide()
+    return function() frame:Show(); W.Show("tests") end
+end
+
+-- starts one of the Test Lab's screenshot captures; its report and evidence are written as they always were
+function T.Capture(id)
+    local ok, why = Load()
+    if not ok then page.note:SetText(why) return false end
+    local capture = Capture(id)
+    if not capture or Lab().Runner.Active() then page.note:SetText(WHY.running) return false end
+    local live = Lab().Live
+    local back = Aside()
+    live.home = true
+    live.listener = function(sum)
+        live.listener = nil
+        Keep(sum.results)
+        DL.History.Tests(sum)
+        back()
+        page.note:SetText("Capture ended. /reload writes the report to disk.")
+    end
+    capture.start()
+    if Lab().Runner.Active() then return true end
+    live.home, live.listener = nil, nil
+    back()
+    page.note:SetText("The capture did not start. The chat window says why.")
+    return false
+end
+
 function T.Run(list, cats)
     local ok, why = Load()
     if not ok then page.note:SetText(why) return false end
     list = list or Cases(view.group)
-    for _, c in ipairs(list) do view.byId[c.id] = nil end
+    local asks = false
+    for _, c in ipairs(list) do view.byId[c.id] = nil; asks = asks or c.class == "guided" end
+    local back = asks and Aside() or function() end
     local started, reason = Lab().Runner.Start(list, { cats = cats or {},
         onProgress = function(p) Keep(p.results); if page.panel:IsVisible() then Draw() end end,
         onDone = function(sum)
             Keep(sum.results)
             DL.History.Tests(sum)
+            back()
             page.note:SetText(sum.ended == "complete" and "Saved with the Lab's runs. /reload writes them to disk."
                 or "Stopped early: " .. tostring(sum.ended) .. ".")
             if page.panel:IsVisible() then Draw() end
         end })
+    if not started then back() end
     page.note:SetText(started and "" or WHY[reason] or tostring(reason))
     Draw()
     return started
@@ -248,9 +317,9 @@ local function Build(panel)
         row:SetPoint("TOPLEFT", 0, -(i - 1) * 28)
         row.state = C.RowState(ctx, row, { variant = "navigation" })
         row.label = UI.Text(row, "", "body", "bodyText")
-        row.label:SetPoint("LEFT", 16, 0); row.label:SetWidth(RAIL - 110); row.label:SetWordWrap(false)
+        row.label:SetPoint("LEFT", 16, 0); row.label:SetWidth(RAIL - 80); row.label:SetWordWrap(false)
         row.count = UI.Text(row, "", "supporting", "supportText")
-        row.count:SetPoint("RIGHT", -6, 0); row.count:SetWidth(70); row.count:SetJustifyH("RIGHT")
+        row.count:SetPoint("RIGHT", -6, 0); row.count:SetWidth(52); row.count:SetJustifyH("RIGHT")
         row:SetScript("OnClick", function(self)
             if R.UIFeedback then R.UIFeedback.Play("select") end
             view.group = self.group; Draw()
@@ -285,6 +354,11 @@ local function Build(panel)
         if view.pick then T.Run({ Lab().cases[view.pick] }) end
     end)
     page.runOne:SetPoint("BOTTOMLEFT", 12, 10)
+    page.start = UI.Button(side, "Start capture", 150, function()
+        if view.capture then T.Capture(view.capture) end
+    end, "primary")
+    page.start:SetPoint("BOTTOMLEFT", 12, 10)
+    page.start:Hide()
 
     page.empty = C.EmptyState(ctx, panel, { title = "Tests are not available", text = "" })
     page.empty:Hide()
@@ -294,6 +368,6 @@ UI.Tab{ id = "tests", label = "Tests", build = Build,
     show = function()
         local ok, why = Load()
         page.empty:SetShown(not ok)
-        page.run:SetEnabled(ok); page.again:SetEnabled(false); page.stop:SetEnabled(false); page.runOne:SetShown(false)
+        page.run:SetEnabled(ok); page.again:SetEnabled(false); page.stop:SetEnabled(false); page.runOne:SetShown(false); page.start:SetShown(false)
         if ok then Draw() else page.empty:SetContent("Tests are not available", why) end
     end }

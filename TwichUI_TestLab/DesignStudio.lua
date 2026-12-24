@@ -1566,7 +1566,7 @@ function Studio.Capture(mode)
     local function Done(summary)
         CaptureStudio.ResetReview(); CaptureStudio.Close(); TL.Live.End()
         local saved=session; session=nil
-        if summary then TL.Window.OnDone(summary) end
+        if summary then TL.Live.Finish(summary) end
         if saved.normal then saved.normal:SetAlpha(saved.alpha) end
         if saved.lab and lab then lab:Show() end
         R.Print("Design Studio capture ended. Now use /reload or log out to save the native report. The existing screenshots can be collected again with those diagnostics.")

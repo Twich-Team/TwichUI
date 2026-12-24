@@ -1860,7 +1860,7 @@ function M.Start(group)
             cleanOriginal=nil
         end
         selection=nil;workshopLists=nil;catalogRequested=nil;catalogOriginal=nil;catalogOriginalDestination=nil
-        if summary then TL.Window.OnDone(summary) end
+        if summary then TL.Live.Finish(summary) end
         if shown then lab:Show() end
         R.Print("Migration capture ended. Use /reload, then package the native review.")
     end

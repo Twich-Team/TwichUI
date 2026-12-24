@@ -345,3 +345,59 @@ function Live.Export(summary, report)
     end
     TwichUITestLabEvidenceDB = { schema = 2, reports = reports }
 end
+
+---------------------------------------------------------------------------
+-- Screenshot captures: what a capture does when it ends, and the list the Developer Lab offers. Neither needs the Lab's window.
+---------------------------------------------------------------------------
+-- A finished capture writes the same evidence with or without the window.
+function Live.Finish(summary)
+    local window = TL.Window
+    if window and window.OnDone and (not window.Frame or window.Frame()) then window.OnDone(summary)
+    elseif TL.Report and TL.Report.Build then Live.Export(summary, TL.Report.Build(summary)) end
+    Live.home = nil
+    if Live.listener then Live.listener(summary) end
+end
+
+-- The Lab window comes back only when the capture was not started somewhere else.
+function Live.ShowWindow()
+    if not Live.home and TL.Window then TL.Window.Show() end
+end
+
+local function Call(module, fn, ...)
+    local m = TL[module]
+    if m and m[fn] then return m[fn](...) end
+end
+Live.captures = {
+    { id = "acceptance", label = "Visual acceptance set", command = "migration capture acceptance",
+        about = "Every page of the acceptance review, photographed in one go.", start = function() Call("MigrationReview", "Start", "acceptance") end },
+    { id = "finishing", label = "Finishing set", command = "migration capture finishing",
+        about = "The shorter finishing review.", start = function() Call("MigrationReview", "Start", "finishing") end },
+    { id = "migration", label = "All migration screens", command = "migration capture",
+        about = "The whole migration review. Smaller sets still run from the command.", start = function() Call("MigrationReview", "Start", "") end },
+    { id = "modern-reminders", label = "Reminders production capture", command = "modern capture reminders",
+        about = "Photographs the Reminders page.", start = function() Call("Modernization", "Start", "reminders", "") end },
+    { id = "modern-auction", label = "Auction House production capture", command = "modern capture auction",
+        about = "Open the independent Auction House preview first.", start = function() Call("Modernization", "Start", "auction", "") end },
+    { id = "design", label = "Design Studio capture", command = "design capture",
+        about = "Every Design Studio pose. Keep the mouse outside the gallery.", start = function() Call("DesignStudio", "Capture") end },
+    { id = "design-focused", label = "Design Studio focused capture", command = "design capture focused",
+        about = "The focused Design Studio poses.", start = function() Call("DesignStudio", "Capture", "focused") end },
+    { id = "hover", label = "Pointer observation", command = "modern hover",
+        about = "Waits for you: move the pointer as the prompt asks.", start = function() Call("NativeHover", "Start") end },
+    { id = "auction-inputs", label = "Auction House input states", command = "modern inputs",
+        about = "Waits for you: use the fields as the prompt asks.", start = function() Call("NativeHover", "Start", "auction-inputs") end },
+    { id = "studio-inputs", label = "Design Studio input states", command = "design inputs",
+        about = "Waits for you: use the fields as the prompt asks.", start = function() Call("NativeHover", "Start", "studio-inputs") end },
+    { id = "adventure-acceptance", label = "Adventure acceptance", command = "acceptance",
+        about = "The Adventure Center and tracker acceptance sweep.", start = function() Call("Adventure", "StartAcceptance") end },
+    { id = "adventure", label = "Adventure sweep", command = "adventure",
+        about = "Walks the Adventure Center.", start = function() Call("Adventure", "Start") end },
+    { id = "tracker", label = "Dungeon Tracker evidence", command = "tracker",
+        about = "Needs a current dungeon run.", start = function() Call("Adventure", "StartTracker") end },
+    { id = "tracker-designer", label = "Tracker designer evidence", command = "tracker designer",
+        about = "Photographs the tracker designer.", start = function() Call("Adventure", "StartDesigner") end },
+    { id = "navigation", label = "Dungeon navigation evidence", command = "navigation",
+        about = "Needs a current dungeon run.", start = function() Call("Adventure", "StartNavigation") end },
+    { id = "atlas", label = "Atlas captures", command = "atlas",
+        about = "Start outside a dungeon with both map windows closed.", start = function() Call("Cartography", "Start") end },
+}

@@ -134,3 +134,10 @@ Add a feature: an adapter in `adapters/` (`DL.Adapter`), scenarios in `scenarios
   `echoes/Tracker.lua`.
 - With the target's name hidden, Echoes used to assume your target or yourself. It now shows the recipient as
   unknown until the aura can be read.
+
+## Tests that wait for you, and screenshot captures
+
+The Tests tab also lists the guided groups. Running one hides the Lab until the run ends. Groups that are never run as a whole (load test style, manual probes) list every case, and you run them one at a time.
+
+**Screenshot captures** (last entry in the group list) starts the same captures as the `/tuilab` commands. The report and evidence are written as before, so `tools/live_review.py` and `tools/package_design_review.py` need no change. `/reload` afterwards.
+
