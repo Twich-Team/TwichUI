@@ -355,7 +355,7 @@ local function Build()
         guide:ClearAllPoints();guide:Hide();navGuides[key]=guide
         nav[key]=S.NavRow(ctx,navBody,"category",group.label,group.utility and R.DesignTheme.Utility(group.utility,"brass",64) or IconPath(group.icon,64),function() navOpen[key]=nil; S.Open(route) end)
     end
-    local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",mage="Mage",
+    local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",auraweave="Auraweave",mage="Mage",
         magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Vendor Restocking",workshop="Workshop",goldLedger="Gold Ledger",gear="Gear Comparison",
         adventure="Adventure Center",chronicle="Journey Chronicle",navigation="Navigation",fishing="Fishing",pins="Pins & Pings",npcs="Vendors & Trainers",guildLocations="Guild Locations",restedxp="RestedXP",
         adventureTracker="Dungeon Tracker",camping="Camping",cozyBag="Cozy Sleeping Bag",reminders="Foresight",notifications="Notifications",hazard="Hazard Alerts",

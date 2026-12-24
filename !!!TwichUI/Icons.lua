@@ -10,9 +10,9 @@
 --                                         emblem when the id is unknown or the game refuses the file. Returns the
 --                                         id drawn ("fallback" when it fell back).
 --
--- Every icon comes from one of six sheets (assets/settings-icons-source.png, -2-, -3-, -4-, -5- and -6-source.png),
+-- Sheet icons come from six sheets (assets/settings-icons-source.png, -2-, -3-, -4-, -5- and -6-source.png),
 -- cut and cleaned by tools/make_settings_icons.py into media/icons/<id>.tga (64 px, for cards and Home) and
--- <id>-small.tga (32 px, for list rows). docs/settings-icons.md lists every one and what it is for.
+-- <id>-small.tga (32 px, for list rows). Standalone feature art is noted below. docs/settings-icons.md lists every icon.
 
 local R = TwichUI
 local Icons = {}
@@ -62,6 +62,8 @@ local list = {
     settingsCustomize = {file = ICONS .. "settingsCustomize", size = 512, aspect = 2, source = "settingsCenterV25"},
     settingsExplore = {file = ICONS .. "settingsExplore", size = 512, aspect = 2, source = "settingsCenterV25"},
     settingsWhatsNew = {file = ICONS .. "settingsWhatsNew", size = 512, aspect = 2, source = "settingsCenterV25"},
+    -- Owner-supplied Auraweave feature artwork; ready-made 64/32 px textures.
+    auraweave = Sheet("auraweave"),               -- a bronze weaving ring with three aura bands
     -- the first sheet, row by row
     home = Sheet("home"),                         -- a cottage
     magicInventory = { file = ICONS .. "magicInventory", small = ICONS .. "magicInventory-small", size = 64, pad = 3, source = "settingsHome" }, -- assets/settings-satchel-source.png

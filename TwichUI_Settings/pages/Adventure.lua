@@ -72,8 +72,17 @@ K.Page({
             Under(GroupToggle("recruitPrioritize", "Show matching recruits first", "Keeps your sort order within matched and other results."), notice, Notice)
             Under(GroupToggle("recruitMotion", "Animate new match highlights", "A brief pulse follows your motion preferences."), notice, Notice)
             Header("Sounds", "Recruitment notification.")
-            Under(K.Dropdown(GroupSetting("recruitSound", K.STRING, "Recruitment notification sound"), function() return model.SOUND_CHOICES end,
+            local recruitSound = Under(K.Dropdown(GroupSetting("recruitSound", K.STRING, "Recruitment notification sound"), function() return model.SOUND_CHOICES end,
                 "Plays once when a successful update brings in matching candidates."), notice, Notice)
+            -- its own stored values, shown in the shared sound browser with the file each one plays
+            recruitSound.media = { kind = "sound", options = { onlyEntries = true, default = "off", entries = function()
+                local out = {}
+                for _, choice in ipairs(model.SOUND_CHOICES) do
+                    local file = model.SOUND_FILES[choice[1]]
+                    out[#out + 1] = { id = choice[1], name = choice[2], path = file and R:SoundPath(file), category = file and "Sounds" or "Silent" }
+                end
+                return out
+            end } }
             Header("Preview listings", "Inspect the Group Finder using sample listings.")
             Button("Group Finder preview", "Open preview", function() GF.Window.ShowPreview() end,
                 "Try sample party tooltips, filled and open roles, and recruitment alerts using made-up listings.")

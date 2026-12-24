@@ -4,6 +4,7 @@ local R = TwichUI
 local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
 
 local builders = {}
+S.CombatBuilders = builders   -- a feature with its own file adds its adapter here
 
 -- A workspace tab's canvas. w is the workspace that hosts it.
 function S.CombatDesign(name, w)

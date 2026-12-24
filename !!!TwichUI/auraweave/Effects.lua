@@ -1,0 +1,363 @@
+-- Living Ink: the layers over an Auraweave bar, shared by the live native bars and the settings preview.
+-- Layers are anchored to the bar's own fill texture when they are built, so the game moves them with the fill;
+-- nothing here reads a value, size or position back. Motion is ordinary animation groups: the live bars hand them
+-- to the native button once, and the preview plays them itself.
+local R = TwichUI
+local E = {}
+R.AuraweaveEffects = E
+local ROOT = R.PATH .. [[media\auraweave\]]
+local THEMES = {
+    shadow="shadow_threads", holy="holy_rays", fire="fire_embers", nature="nature_veins",
+    frost="frost_crystals", arcane="arcane_threads", physical="physical_sheen",
+}
+local COLORS = {shadow="FFB11CF2", holy="FFFFC23C", fire="FFFF9408", nature="FF3CDB1C",
+    frost="FF79CDEB", arcane="FF9B8CEB", physical="FFC89478", neutral="FFE8DFD0"}
+local function Clamp(n,lo,hi) return math.max(lo,math.min(hi,n)) end
+local function Color(hex, fallback)
+    if type(hex)~="string" or #hex~=8 or not hex:match("^%x+$") then hex=fallback end
+    return tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255,
+        tonumber(hex:sub(7,8),16)/255, tonumber(hex:sub(1,2),16)/255
+end
+local function Theme(s,polarity,base)
+    if THEMES[s.fxTheme] then return s.fxTheme end
+    if THEMES[base] then return base end
+    return polarity=="helpful" and "nature" or "shadow"
+end
+local function Preview(regions)
+    return regions.context=="preview" or (regions.context==nil and regions.preview==true)
+end
+local function Lift(r,g,b,amount) return r+(1-r)*amount, g+(1-g)*amount, b+(1-b)*amount end
+
+-- The gradient under the layers. Minimal, a chosen theme fill and shared textures keep their own art.
+function E.NativeTexture(style,polarity,baseKey)
+    local choice=(style or {}).fillTexture
+    if baseKey=="minimal" then return ROOT .. [[fill\minimal.tga]] end
+    if baseKey~="living" and not THEMES[baseKey] then return nil end
+    if choice and choice~="auto" and choice~="living" then return nil end
+    return ROOT .. [[fill\ink_base.tga]]
+end
+function E.Enabled(style,reduced)
+    return style.motion~="static" and not reduced and not style.reducedMotion and (style.motionIntensity or 50)>0
+        and (style.opacity or 100)>0 and (style.fillOpacity or 100)>0
+end
+
+-- Every layer lives on one frame above the fill, cut to the filled part by two masks rather than by a clipping
+-- frame: a soft one anchored to the fill's moving edge, so the bar dissolves there, and one that keeps the drifting
+-- art from leaving the left and right ends of the bar.
+local SPARKS={ -- x, y: drift in bar heights; size in bar heights; start height; seconds
+    { .9, .45, .34, .10, 1.1 }, { 1.5, .10, .22,-.22, 1.5 }, { .6, .80, .24, .22, 1.3 }, { 1.9,-.20, .18,-.34, 1.8 },
+    {-.5, .70, .22,-.05, 1.0 }, { 1.2,-.45, .20,-.38, 1.4 }, { .4, .55, .18, .34, .9 }, { 2.3, .35, .16,-.10, 2.1 },
+}
+local function Wrap(mask,file)
+    mask:SetTexture(ROOT..file,"CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
+end
+local function Layer(owner,sub,file,masks,blend)
+    local tex=owner:CreateTexture(nil,"ARTWORK",nil,sub)
+    if file then tex:SetTexture(ROOT..file) end
+    tex:SetBlendMode(blend or "ADD")
+    for _,mask in ipairs(masks or {}) do tex:AddMaskTexture(mask) end
+    return tex
+end
+local function Child(bar,offset)
+    local frame=CreateFrame("Frame",nil,bar)
+    frame:SetAllPoints(bar)
+    frame:SetFrameLevel(bar:GetFrameLevel()+offset)
+    frame:EnableMouse(false)
+    return frame
+end
+local function Build(regions)
+    local bar=regions.bar
+    local fill=bar:GetStatusBarTexture()
+    local fx={sparks={},fill=fill}
+    local frame=Child(bar,1)
+    fx.frame=frame
+    fx.edgeMask=frame:CreateMaskTexture()
+    fx.boundMask=frame:CreateMaskTexture()
+    Wrap(fx.boundMask,[[ink\mask_bar.tga]])
+    local both={fx.edgeMask,fx.boundMask}
+    -- The drifting detail is also thinned away from the moving edge and behind the time text.
+    fx.calmMask,fx.leadMask=frame:CreateMaskTexture(),frame:CreateMaskTexture()
+    local detail={fx.edgeMask,fx.calmMask,fx.leadMask}
+    fx.backing=Layer(frame,-7,[[ink\backing.tga]],both,"BLEND")
+    fx.body=Layer(frame,-6,nil,both,"BLEND")
+    fx.under=Layer(frame,-4,[[ink\glow.tga]],both)
+    fx.filaments=Layer(frame,-3,nil,detail)
+    fx.counter=Layer(frame,-2,nil,detail)
+    fx.motes=Layer(frame,0,nil,detail)
+    fx.deep=Layer(frame,-1,nil,detail)
+    fx.flash=Layer(frame,2,[[fill\ink_base.tga]],both)
+    fx.flash:SetAlpha(0)
+    -- At the moving edge. These are not masked: they spill past the bar and shed sparks into the empty track.
+    fx.shimmer=Layer(frame,3,[[fx\edge_shimmer.tga]])
+    fx.halo=Layer(frame,4,[[ink\glow.tga]])
+    fx.tip=Layer(frame,5,[[ink\tip.tga]])
+    for i=1,#SPARKS do
+        fx.sparks[i]=Layer(frame,6,[[ink\spark.tga]])
+        fx.sparks[i]:SetAlpha(0)
+    end
+    -- Shown by the game only near the end; the frame is what it shows and hides.
+    fx.warm=Child(bar,2)
+    fx.warm.glow=Layer(fx.warm,3,[[fill\ink_base.tga]])
+    fx.warm.glow:SetPoint("TOPLEFT",fill,"TOPLEFT",0,0)
+    fx.warm.glow:SetPoint("BOTTOMRIGHT",fill,"BOTTOMRIGHT",0,0)
+    fx.warm.glow:SetAlpha(0)
+    -- The finishing flare. The game never says when a live effect ends, and takes the bar away as it does. So the
+    -- flare rides the moving edge and a soft mask at the draining end lets it show only as the edge arrives there:
+    -- it blooms in the bar's last moments. A dispel or a new target never drains the bar, so never flashes it.
+    local finish=Child(bar,2)
+    fx.finish=finish
+    fx.finishMask=finish:CreateMaskTexture()
+    Wrap(fx.finishMask,[[ink\glow.tga]])
+    fx.burst=Layer(finish,5,[[ink\glow.tga]],{fx.finishMask})
+    fx.streak=Layer(finish,6,[[fx\edge_shimmer.tga]],{fx.finishMask})
+    fx.core=Layer(finish,7,[[ink\tip.tga]],{fx.finishMask})
+    return fx
+end
+
+-- Art keeps its own shape at any bar width: it is repeated along the bar, never stretched. A drifting layer is
+-- one tile longer than the bar, starts a tile off the end it drifts from, and travels exactly one tile.
+local TILE=8 -- width of the source art in bar heights
+local function Repeat(tex,file,width,height,flipX,flipY)
+    tex:SetTexture(ROOT..file,"REPEAT","CLAMPTOBLACKADDITIVE")
+    local u=width/(height*TILE)
+    tex:SetTexCoord(flipX and u or 0,flipX and 0 or u,flipY and 1 or 0,flipY and 0 or 1)
+end
+local function Scroll(tex,bar,file,w,h,fromRight,flipX,flipY)
+    local tile=h*TILE
+    tex:ClearAllPoints()
+    tex:SetSize(w+tile,h)
+    tex:SetPoint("TOPLEFT",bar,"TOPLEFT",fromRight and 0 or -tile,0)
+    Repeat(tex,file,w+tile,h,flipX,flipY)
+end
+-- Creates the layers once and styles them. Called before native access restrictions, and by the preview.
+function E.Apply(regions,width,style,polarity)
+    local s=style or {}
+    if not regions.fx then
+        local ok,fx=pcall(Build,regions)
+        if not ok then
+            if R.Fault then pcall(R.Fault,"Auraweave ink layers",fx) end
+            regions.fx=false
+            return nil
+        end
+        regions.fx=fx
+    end
+    local fx=regions.fx
+    if not fx then return nil end
+    local g=regions.geometry
+    if not g then return nil end
+    local w,h=g.barWidth,g.height
+    local base=THEMES[s.fillTexture] and s.fillTexture or s.palette
+    local theme=Theme(s,polarity,base)
+    local color=COLORS[s.palette] or (polarity=="helpful" and s.helpfulColor or s.harmfulColor)
+    if s.palette=="custom" then color=s.fillColor end
+    local r,gr,b,a=Color(color,polarity=="helpful" and "FF3CDB1C" or "FFB11CF2")
+    local strength=Clamp(s.motionIntensity or 50,0,100)/100
+    -- Half strength is the everyday look. Above it the detail fills in; below it thins out.
+    local full,calm=Clamp(strength*2-1,0,1),Clamp(strength*2,0,1)
+    local gain=Clamp(s.fillOpacity or 100,0,100)/100*Clamp(s.brightness or 100,20,100)/100*a
+    local reverse=s.fillDirection=="reverse"
+    local minimal=s.fillTexture=="minimal" or s.preset=="minimal"
+    local bar=regions.bar
+    local still=not E.Enabled(s,false)
+    -- Added light washes out to white over a bright scene. With little backing to hold it, the layers are laid
+    -- over the world in their own color instead, and lifted less toward white.
+    local kr,kg,kb,ka=Color(s.fillBackColor,"FF000000")
+    local back=ka*Clamp(s.fillBackOpacity or 100,0,100)/100
+    local open=back<.5
+    local white=open and .35 or 1
+    local function Tint(tex,amount) tex:SetVertexColor(Lift(r,gr,b,amount*white)) end
+    for _,tex in ipairs({fx.under,fx.filaments,fx.counter,fx.motes,fx.deep,fx.shimmer,fx.halo,fx.tip,
+        fx.burst,fx.streak,fx.core}) do
+        tex:SetBlendMode(open and "BLEND" or "ADD")
+    end
+    for _,tex in ipairs(fx.sparks) do tex:SetBlendMode(open and "BLEND" or "ADD") end
+    -- The built-in ink draws its own soft-edged body; a chosen texture keeps the plain fill.
+    local ink=not minimal and (s.fillTexture==nil or s.fillTexture=="auto" or s.fillTexture=="living"
+        or THEMES[s.fillTexture]~=nil)
+    if ink then bar:SetStatusBarColor(r,gr,b,0) end
+
+    local soft=math.max(14,h*1.8)
+    local near=reverse and "LEFT" or "RIGHT"
+    local out=reverse and -1 or 1
+    Wrap(fx.edgeMask,reverse and [[ink\mask_edge_rev.tga]] or [[ink\mask_edge.tga]])
+    fx.edgeMask:ClearAllPoints()
+    fx.edgeMask:SetSize(w+soft,h*3)
+    fx.edgeMask:SetPoint(near,fx.fill,near,out*soft*.45,0)
+    fx.boundMask:ClearAllPoints()
+    fx.boundMask:SetPoint("TOPLEFT",bar,"TOPLEFT",0,h)
+    fx.boundMask:SetPoint("BOTTOMRIGHT",bar,"BOTTOMRIGHT",0,-h)
+
+    local thinned=full<.5
+    Wrap(fx.calmMask,thinned and (reverse and [[ink\mask_calm_rev.tga]] or [[ink\mask_calm.tga]]) or [[ink\mask_bar.tga]])
+    fx.calmMask:ClearAllPoints()
+    fx.calmMask:SetPoint("TOPLEFT",bar,"TOPLEFT",0,h)
+    fx.calmMask:SetPoint("BOTTOMRIGHT",bar,"BOTTOMRIGHT",0,-h)
+    Wrap(fx.leadMask,thinned and (reverse and [[ink\mask_lead_rev.tga]] or [[ink\mask_lead.tga]]) or [[ink\mask_bar.tga]])
+    fx.leadMask:ClearAllPoints()
+    fx.leadMask:SetSize(w+soft,h*3)
+    fx.leadMask:SetPoint(near,fx.fill,near,out*soft*.45,0)
+    fx.body:ClearAllPoints(); fx.body:SetAllPoints(bar)
+    fx.body:SetVertexColor(r,gr,b); fx.body:SetAlpha(gain*.80); fx.body:SetShown(ink)
+    if open then fx.body:SetAlpha(gain*.95) end
+    fx.backing:ClearAllPoints(); fx.backing:SetAllPoints(bar)
+    -- as covering as the single layer it replaces: today's look at 100
+    fx.backing:SetVertexColor(kr,kg,kb); fx.backing:SetAlpha(gain*.80*back); fx.backing:SetShown(ink and back>0)
+    fx.under:ClearAllPoints()
+    fx.under:SetSize(w*(1.1+.2*full),h*(.7+.4*full))
+    fx.under:SetPoint("CENTER",bar,"BOTTOM",0,h*.06)
+    fx.under:SetVertexColor(r,gr,b); fx.under:SetAlpha(gain*(.60+.15*full))
+    fx.under:SetShown(s.edgeGlow~=false and not minimal)
+
+    local second=theme=="arcane" and "shadow" or "arcane"
+    Scroll(fx.filaments,bar,[[ink\wisps_]]..theme..".tga",w,h,reverse)
+    Scroll(fx.counter,bar,[[ink\wisps_]]..second..".tga",w,h,not reverse,false,true) -- upside down, so the two never line up
+    Scroll(fx.motes,bar,[[ink\motes.tga]],w,h,reverse)
+    Scroll(fx.deep,bar,[[ink\motes.tga]],w,h,reverse,true,true)
+    Tint(fx.filaments,.22); fx.filaments:SetAlpha(gain*(.55+.45*calm))
+    Tint(fx.counter,.05); fx.counter:SetAlpha(gain*.45*full)
+    Tint(fx.motes,.50); fx.motes:SetAlpha(gain*(.45+.45*calm))
+    Tint(fx.deep,.25); fx.deep:SetAlpha(gain*.35*full)
+    fx.filaments:SetShown(s.wisps~=false and not minimal); fx.counter:SetShown(s.wisps~=false and not minimal and full>0)
+    fx.motes:SetShown(s.motes~=false and not minimal); fx.deep:SetShown(s.motes~=false and not minimal and full>0)
+    Repeat(fx.body,[[ink\light.tga]],w,h)
+    Repeat(fx.flash,[[fill\ink_base.tga]],w,h)
+    Repeat(fx.warm.glow,[[fill\ink_base.tga]],w,h)
+    local edge=s.edgeGlow~=false and not minimal
+    fx.shimmer:ClearAllPoints()
+    fx.shimmer:SetSize(h*TILE,h) -- the kit art is eight to one
+    fx.shimmer:SetPoint("CENTER",fx.fill,"BOTTOM"..near,-out*h*.5,h*.06)
+    Tint(fx.shimmer,.45); fx.shimmer:SetAlpha(gain); fx.shimmer:SetShown(edge)
+    fx.halo:ClearAllPoints()
+    fx.halo:SetSize(h*(1.8+.4*full),h*(1.8+.4*full))
+    fx.halo:SetPoint("CENTER",fx.fill,near,-out*h*.15,-h*.12)
+    fx.halo:SetVertexColor(r,gr,b); fx.halo:SetAlpha(gain*.55); fx.halo:SetShown(edge)
+    fx.tip:ClearAllPoints()
+    fx.tip:SetSize(h*1.25,h*1.25)
+    fx.tip:SetPoint("CENTER",fx.fill,near,0,0)
+    Tint(fx.tip,.50); fx.tip:SetAlpha(gain*.45); fx.tip:SetShown(edge)
+    for i,spark in ipairs(fx.sparks) do
+        local p=SPARKS[i]
+        local size=math.max(3,h*p[3])
+        spark:ClearAllPoints()
+        spark:SetSize(size,size)
+        spark:SetPoint("CENTER",fx.fill,near,-out*h*.1,h*p[4])
+        Tint(spark,.55)
+        spark:SetShown(s.motes~=false and not minimal and i<=math.floor(#SPARKS*strength+.5))
+    end
+    fx.finish:SetShown(s.endFlash~=false and not still)
+    fx.finishMask:ClearAllPoints()
+    fx.finishMask:SetSize(h*3.6,h*3.6)
+    fx.finishMask:SetPoint("CENTER",bar,reverse and "RIGHT" or "LEFT",0,0)
+    for tex,size in pairs({ [fx.burst]={h*3,h*3,.35}, [fx.streak]={h*TILE,h*1.6,.6}, [fx.core]={h*2.2,h*2.2,.85} }) do
+        tex:ClearAllPoints()
+        tex:SetSize(size[1],size[2])
+        tex:SetPoint("CENTER",fx.fill,near,0,0)
+        tex:SetVertexColor(Lift(r,gr,b,size[3])); tex:SetAlpha(gain)
+    end
+    fx.flash:ClearAllPoints(); fx.flash:SetAllPoints(bar)
+    fx.flash:SetVertexColor(Lift(r,gr,b,.60))
+    local wr,wg,wb=Color(s.lowTimeColor,"FFFFC078")
+    fx.warm.glow:SetVertexColor(wr,wg*.72,wb*.45)
+    fx.warm:SetShown(false)
+    fx.style={width=w,height=h,full=full,motion=s.motion or "enhanced",strength=strength,reverse=reverse,minimal=minimal,
+        still=still,assign=s.assignmentFlash~=false,gain=gain}
+    return fx
+end
+
+local function Alpha(target,from,to,seconds,looping)
+    local group=target:CreateAnimationGroup()
+    local alpha=group:CreateAnimation("Alpha")
+    alpha:SetFromAlpha(from); alpha:SetToAlpha(to); alpha:SetDuration(seconds); alpha:SetSmoothing("IN_OUT")
+    if looping then group:SetLooping("BOUNCE") end
+    group:SetToFinalAlpha(false)
+    return group
+end
+local function Drift(target,x,y,seconds,looping)
+    local group=target:CreateAnimationGroup()
+    local move=group:CreateAnimation("Translation")
+    move:SetOffset(x,y); move:SetDuration(seconds)
+    if looping=="BOUNCE" then move:SetSmoothing("IN_OUT") end
+    group:SetLooping(looping or "REPEAT")
+    return group
+end
+-- A spark leaves the edge, travels and fades, over and over.
+local function Shed(target,x,y,alpha,seconds,delay)
+    local group=target:CreateAnimationGroup()
+    local move=group:CreateAnimation("Translation")
+    move:SetOffset(x,y); move:SetDuration(seconds); move:SetStartDelay(delay); move:SetSmoothing("OUT")
+    local fade=group:CreateAnimation("Alpha")
+    fade:SetFromAlpha(alpha); fade:SetToAlpha(0); fade:SetDuration(seconds); fade:SetStartDelay(delay)
+    fade:SetSmoothing("IN")
+    group:SetLooping("REPEAT")
+    return group
+end
+-- The animation groups for a styled bar: shown (loop while the effect is up), assigned (once, when it lands).
+-- Static, reduced and zero strength make none.
+function E.Animations(regions)
+    local fx=regions.fx
+    local out={shown={},assigned={}}
+    if not fx or fx.style.still then return out end
+    local s=fx.style
+    local fast=s.motion=="enhanced"
+    local pace=(fast and 1 or 1.6)*(1.4-.8*s.strength)
+    local direction=s.reverse and -1 or 1
+    local w,h,add=s.width,s.height,out.shown
+    local function Keep(group) add[#add+1]=group end
+    if not s.minimal then
+        local tile=h*TILE
+        Keep(Drift(fx.filaments,direction*tile,0,3.2*pace))
+        Keep(Drift(fx.counter,-direction*tile,0,5*pace))
+        Keep(Drift(fx.motes,direction*tile,0,2.4*pace))
+        Keep(Drift(fx.deep,direction*tile,0,4.5*pace))
+        Keep(Drift(fx.filaments,0,h*.14,1.7*pace,"BOUNCE"))
+        Keep(Drift(fx.motes,0,h*.18,1.2*pace,"BOUNCE"))
+        local a=s.gain
+        Keep(Alpha(fx.tip,a*.55,a*.20,.45*pace,true))
+        Keep(Alpha(fx.halo,a*.70,a*.30,.8*pace,true))
+        Keep(Alpha(fx.shimmer,a,a*.55,1.1*pace,true))
+        Keep(Alpha(fx.under,a*.95,a*.50,1.6*pace,true))
+        for i,spark in ipairs(fx.sparks) do
+            local p=SPARKS[i]
+            Keep(Shed(spark,direction*p[1]*h,p[2]*h*(.55+.45*s.full),a*(.6+.4*s.strength),p[5]*pace,(i*.23)%1*.5))
+        end
+    end
+    Keep(Alpha(fx.warm.glow,.05,s.gain*(.30+.40*s.strength),.55,true))
+    -- a quick flicker, so the flare reads as a burst rather than a lamp
+    Keep(Alpha(fx.burst,s.gain,s.gain*.55,.16,true))
+    Keep(Alpha(fx.core,s.gain,s.gain*.70,.11,true))
+    if s.assign then out.assigned[1]=Alpha(fx.flash,s.gain*(.55+.45*s.strength),0,.55,false) end
+    return out
+end
+
+-- Preview only: plays what the game would play on a live bar.
+function E.Play(regions)
+    local fx=regions.fx
+    if not Preview(regions) or not fx then return end
+    local s=fx.style
+    local key=table.concat({s.width,s.motion,s.strength,tostring(s.reverse),tostring(s.still),tostring(s.assign),
+        tostring(s.minimal),s.gain},":")
+    if fx.key~=key then
+        E.Stop(regions)
+        fx.key,fx.played=key,E.Animations(regions)
+    end
+    for _,group in ipairs(fx.played.shown) do if not group:IsPlaying() then group:Play() end end
+end
+function E.Flash(regions)
+    local fx=regions.fx
+    if not Preview(regions) or not fx or not fx.played then return end
+    for _,group in ipairs(fx.played.assigned) do group:Stop(); group:Play() end
+end
+-- Preview only: the last part of an effect, which the game decides on live bars.
+function E.Ending(regions,ending)
+    local fx=regions.fx
+    if not Preview(regions) or not fx then return end
+    fx.warm:SetShown(ending==true)
+    if ending and fx.style.still then fx.warm.glow:SetAlpha(fx.style.gain*.3) end
+end
+function E.Stop(regions)
+    -- Never touch anything on native frames, even when called accidentally.
+    local fx=regions.fx
+    if not Preview(regions) or not fx or not fx.played then return end
+    for _,list in pairs(fx.played) do for _,group in ipairs(list) do group:Stop() end end
+    fx.key,fx.played=nil,nil
+end

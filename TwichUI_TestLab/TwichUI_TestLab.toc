@@ -1,4 +1,4 @@
-## X-TwichUI-Revision: baf765b26fd2
+## X-TwichUI-Revision: 58472304485e
 ## X-TwichUI-Source-Base: f27cd1760575bbd9c4ec29c654e0492ee255ba90
 ## Interface: 16001
 ## Title: |cffC9A24ATwich|rUI Test Lab (development)
@@ -51,6 +51,7 @@ Cartography.lua
 Routing.lua
 cases\Routing.lua
 # The window's controls, then the window (last: it opens once when the addon loads and registers /tuilab)
+Catalog.lua
 Kit.lua
 DesignExpansion.lua
 DesignStudio.lua
