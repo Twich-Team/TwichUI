@@ -211,11 +211,13 @@ function RS.Side(studio, parent, width, height)
     local ctx = E.Context(parent)
     local f = C.Frame(ctx, "Frame", parent)
     f:SetSize(width, height)
-    local test = U.Place(TestPanel(studio, f, width, height), f, 0, 0, width, height)
+    -- a rule with nothing to make up (one aura, one event) has no test: its one condition is always open
+    local test = a.scenario and U.Place(TestPanel(studio, f, width, height), f, 0, 0, width, height)
     local inspector = U.Place(C.Frame(ctx, "Frame", f), f, 0, 0, width, height)
     local heading = U.Text(inspector, "Condition", "heading", 0, 8, width - 90)
     heading:SetTextColor(ctx:Color("accentText"))
-    U.Button(inspector, "Done", width - 78, 2, 70, function() studio:Select(nil) end, "secondary", 30)
+    local done = U.Button(inspector, "Done", width - 78, 2, 70, function() studio:Select(nil) end, "secondary", 30)
+    done:SetShown(a.scenario ~= nil)
     local groupHint = U.Text(inspector, "A group. Choose ALL or ANY on its top edge, and use the buttons above to move or remove it.", "body", 0, 50, width - 8)
     -- the field editor of the shared condition editor, pointed at the selection
     local adapter = setmetatable({ inspector = function() return studio.selected end, hostHistory = true }, { __index = a })
@@ -230,12 +232,16 @@ function RS.Side(studio, parent, width, height)
         excludeRow, width - E.SWITCH_W - 12, 10, E.SWITCH_W, E.SWITCH_H)
     function f:Refresh()
         studio:Sync()
+        if not test and not studio.selected then
+            local view = studio:View()
+            studio.selected = view and view.leaves[1] and view.leaves[1].path or nil
+        end
         local node = studio:Node(studio.selected)
-        test:SetShown(node == nil and studio:View() ~= nil)
+        if test then test:SetShown(node == nil and studio:View() ~= nil) end
         inspector:SetShown(node ~= nil)
-        if not node then test:Refresh(); return end
         -- the result is still kept current while a condition is edited
-        test:Refresh()
+        if test then test:Refresh() end
+        if not node then return end
         heading:SetText(node.group and "Group" or "Condition")
         groupHint:SetShown(node.group == true)
         fields:SetShown(not node.group)
@@ -245,6 +251,7 @@ function RS.Side(studio, parent, width, height)
         if type(on) == "boolean" then exclude:SetValue(on); exclude:SetEnabled(studio:Editable()) end
     end
     function f:Test() return test end
+    function f:OpenPicker() return fields:OpenPicker() end
     return f
 end
 
@@ -252,7 +259,8 @@ end
 -- A whole rule page: rules on the left, the rule in the middle, testing on the right
 ---------------------------------------------------------------------------
 -- Takes the same description as E.Workspace (RuleEditor.lua), so a feature moves to Rule Studio without restating
--- its rules. a.conditions is the adapter above; without a.conditions.scenario the right column only inspects.
+-- its rules. a.conditions is the adapter above; without a.conditions.scenario the right column only inspects, and
+-- shows the first condition until another is chosen.
 local SHELF_W, INSPECT_W, BODY_Y = 232, 312, 108
 
 function RS.Workspace(parent, width, height, w, a)
@@ -341,7 +349,7 @@ function RS.Workspace(parent, width, height, w, a)
     toolbar = RS.Toolbar(studio, editor); U.Place(toolbar, editor, edW - 86 - moreW - toolbar:GetWidth(), 66)
 
     local inspector = U.Place(C.Frame(ctx, "Frame", f), f, width - INSPECT_W, 0, INSPECT_W, height)
-    side = adapter.scenario and U.Place(RS.Side(studio, inspector, INSPECT_W, height), inspector, 0, 0, INSPECT_W, height)
+    side = U.Place(RS.Side(studio, inspector, INSPECT_W, height), inspector, 0, 0, INSPECT_W, height)
 
     palette = U.Place(C.Frame(ctx, "Frame", f), f, 0, 0, SHELF_W, height)
     local paletteTitle = U.Text(palette, "Conditions", "heading", 0, 8, SHELF_W - 80)
@@ -393,7 +401,7 @@ function RS.Workspace(parent, width, height, w, a)
         if left == "palette" then list:Refresh() end
         history:Refresh(); toolbar:Refresh()
         if mode ~= "conditions" then toolbar:Hide() end
-        if side and inspector:IsShown() then side:Refresh() end
+        if inspector:IsShown() then side:Refresh() end
         local dirty = a.history()
         save:SetEnabled(dirty and (not a.canSave or a.canSave() == true) or false)
         discard:SetEnabled(dirty and not S.reviewPrivacy or false)
@@ -409,6 +417,7 @@ function RS.Workspace(parent, width, height, w, a)
     local review = { studio = studio, composition = composition }
     function review:Refresh() f:Refresh() end
     function review:ClearDrag() return composition:ClearDrag() end
+    function review:OpenPicker() return side:OpenPicker() end
     function review:DragDetails() return composition:DragDetails() end
     function review:Review(state, arg)
         studio:Sync()

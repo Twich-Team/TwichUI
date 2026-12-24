@@ -446,7 +446,7 @@ local function RulesPanel(w,parent,width,height,env)
                 if not does or words:find("^Add a filter") then return words end
                 return does..": "..words:sub(1,1):lower()..words:sub(2)
             end,
-            sections=function()
+            shape=function()
                 local nodes,filters=Present()
                 local listed=nodes[filters+1] and nodes[filters+1].type=="include" and filters+1 or filters
                 return {{title="Match all of these",from=1,to=filters,add=#Missing("filter")>0 and "Add filter" or nil,scope="filter",
