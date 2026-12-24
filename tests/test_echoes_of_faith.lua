@@ -175,6 +175,18 @@ do
   Check(S.Name() == "Prayer of Mending" and S.Icon() == 135944, "name and icon come from the game when it knows the spell")
 end
 
+do
+  local w = NewWorld(); Load(w, { "echoes/Model.lua" })
+  local M = w.c.TwichUI.EchoesModel
+  local ok = { confidence = "verified" }
+  Check(M.Cue({ { type = "jump", charges = 3 } }, ok) == "jump", "a verified jump is heard")
+  Check(M.Cue({ { type = "jump", charges = 1 } }, ok) == "last" and M.Cue({ { type = "consume", charges = 1 } }, ok) == "last", "the last charge")
+  Check(M.Cue({ { type = "jump", charges = 1 } }, { confidence = "estimated" }) == nil, "a guess is silent")
+  Check(M.Cue({ { type = "expired" } }, { confidence = "verified", lastEnd = { confidence = "verified" } }) == "expired", "running out, read")
+  Check(M.Cue({ { type = "expired" } }, { confidence = "estimated", lastEnd = { confidence = "estimated" } }) == nil, "an estimated end is silent")
+  Check(M.Cue({ { type = "lost" } }, { confidence = "estimated" }) == "lost" and M.Cue({ { type = "cast" } }, ok) == nil, "lost is heard, a cast is not")
+end
+
 ---------------------------------------------------------------------------
 -- 3. The model, directly
 ---------------------------------------------------------------------------

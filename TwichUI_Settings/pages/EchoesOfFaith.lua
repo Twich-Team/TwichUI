@@ -26,7 +26,7 @@ K.Page({
     when = Available,
     build = function()
         local E, C = Echo(), Cfg()
-        K.Header("Echoes of Faith", "Follows only your own Prayer of Mending, for Priests. This first version shows a plain debug tracker so the tracking can be checked in the game; the artwork comes later. It only reads and shows: it never casts or acts for you.")
+        K.Header("Echoes of Faith", "Follows only your own Prayer of Mending, for Priests. It only reads and shows: it never casts or acts for you.")
         local main = K.Toggle("echoesOfFaith", "Enable Echoes of Faith",
             "Off by default. Watches your Prayer of Mending casts and your group's helpful auras. Does nothing on a character that is not a Priest, except the simulated preview below.")
         local resettable = {}
@@ -34,7 +34,10 @@ K.Page({
             local kind = type(C.DEFAULTS[key])
             local s = K.Proxy("echoes" .. key:sub(1, 1):upper() .. key:sub(2),
                 kind == "boolean" and K.BOOL or (kind == "string" and K.STRING or K.NUMBER), label, C.DEFAULTS[key],
-                function() return C.Get(key) end, function(v) C.Set(key, v) end)
+                function() return C.Get(key) end, function(v)
+                    C.Set(key, v)
+                    if key:find("^sound") and R.EchoesSound then R.EchoesSound.Play(v) end
+                end)
             if s then resettable[#resettable + 1] = { setting = s, default = C.DEFAULTS[key] } end
             return s
         end
@@ -72,6 +75,20 @@ K.Page({
             if K.RefreshValues then K.RefreshValues() end
         end, "Shows the Dawnweaver art on simulated Prayer of Mending events (made up, not tracking). Use the simulated preview buttons below to cast, spend charges and finish the cooldown.")
         K.Button("Holy Light effects", "Restore defaults", function() C.ResetVfx() end, "Puts the effect settings back to their defaults. Other settings are kept.")
+
+        K.Header("Sounds", "A sound for the moments worth hearing, each off until you pick one. They play only for what the game confirmed, never for a guess, so fights that hide auras stay quiet apart from the recipient dying or leaving.")
+        local function Sound(key, label, tip)
+            local s = Setting(key, label)
+            K.Under(K.Dropdown(s, function()
+                local list, now = { { C.NO_SOUND, "No sound" } }, s:GetValue()
+                for _, c in ipairs(R:SoundChoices(now ~= C.NO_SOUND and now or nil)) do list[#list + 1] = c end
+                return list
+            end, tip .. " Choosing one plays it."), main, On)
+        end
+        Sound("soundJump", "Prayer jumps", "When the prayer moves to someone else.")
+        Sound("soundLast", "Last charge", "When one charge is left.")
+        Sound("soundExpired", "Ran out unused", "When the prayer runs out with charges left.")
+        Sound("soundLost", "Recipient lost", "When the player holding it dies or leaves the group.")
 
         K.Header("Tracker", "A plain panel for checking the tracking. Use Unlock to move it, then drag.")
         K.Under(K.Dropdown(Setting("visibility", "Show"), function() return C.CHOICES.visibility end,

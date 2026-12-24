@@ -45,6 +45,7 @@ DL.Scenario{ id = "echoes.lifecycle", adapter = "echoes", title = "Jumps and las
         { at = 19, label = "Last charge on the hunter", field = "charges", equals = 1 },
         { at = 24, label = "Prayer ended", field = "status", equals = "idle" },
         { at = 24, label = "Ended because every charge was used", field = "lastEnd.type", equals = "consumed" },
+        { at = 24, label = "Heard: each jump, then the last charge", field = "cues", equals = "jump jump last" },
     } }
 
 DL.Scenario{ id = "echoes.expiry", adapter = "echoes", title = "Running out unused", units = PARTY,
@@ -101,4 +102,57 @@ DL.Scenario{ id = "echoes.recovery", adapter = "echoes", title = "Reload and rec
         { at = 13, label = "The next group event corrects it", field = "status", equals = "idle" },
         { at = 18, label = "Cast again", field = "charges", equals = 5 },
         { at = 22, label = "Recipient died", field = "lastEnd.type", equals = "lost" },
+    } }
+
+DL.Scenario{ id = "echoes.others", adapter = "echoes", title = "Another Priest and recasts", units = PARTY,
+    summary = "Another Priest's prayer is counted but never followed; recasting moves your own prayer at once.",
+    events = {
+        Prayer(1, "party4", 5, { mine = false }),
+        Cast(2, "party1"), Prayer(2.2, "party1", 5),
+        Prayer(5, "party1", 4),
+        Cast(8, "party2"), Drop(8.1, "party1"), Prayer(8.2, "party2", 5),
+        Prayer(12, "party2", 5, { mine = false }),
+    },
+    checks = {
+        { at = 4, label = "Yours is followed, not theirs", field = "recipient.name", equals = "Brannock" },
+        { at = 4, label = "Theirs is counted", field = "others", equals = 1 },
+        { at = 8.05, label = "A recast shows the new recipient at once", field = "recipient.name", equals = "Elyndra" },
+        { at = 10, label = "And is then verified", field = "confidence", equals = "verified" },
+        { at = 10, label = "With full charges", field = "charges", equals = 5 },
+        { at = 14, label = "Their prayer on your target changes nothing", field = "charges", equals = 5 },
+    } }
+
+DL.Scenario{ id = "echoes.departed", adapter = "echoes", title = "The recipient leaves", units = PARTY,
+    summary = "The prayer is lost when its recipient leaves the group, and a hidden fight ends it at its estimated time.",
+    events = {
+        Cast(1, "party3"), Prayer(1.2, "party3", 5),
+        { at = 5, kind = "leave", unit = "party3" },
+        { at = 8, kind = "combat", on = true },
+        Cast(9, "party1"), Prayer(9.2, "party1", 5),
+        { at = 11, kind = "restrict", auras = true, identity = true },
+        Drop(20, "party1"),
+        { at = 45, kind = "restrict", auras = false, identity = false },
+    },
+    checks = {
+        { at = 7, label = "Lost when they leave", field = "lastEnd.reason", equals = "departed" },
+        { at = 12, label = "Hidden: the last reading, marked as such", field = "stale", equals = true },
+        { at = 38, label = "Still estimated, never claimed verified", field = "confidence", equals = "estimated" },
+        { at = 42, label = "Past its end time it is not still active", field = "status", equals = "idle" },
+        { at = 46, label = "Readable again and verified idle", field = "confidence", equals = "verified" },
+    } }
+
+DL.Scenario{ id = "echoes.unnamed", adapter = "echoes", title = "A target the game will not name", units = PARTY,
+    summary = "Identity hidden from the start: the cast shows, the recipient stays unknown until a reading finds it.",
+    events = {
+        { at = 1, kind = "restrict", auras = true, identity = true },
+        Cast(2, "party2"), Prayer(2.2, "party2", 5),
+        { at = 10, kind = "restrict", identity = false },
+        { at = 14, kind = "restrict", auras = false },
+    },
+    checks = {
+        { at = 3, label = "The cast shows", field = "status", equals = "active" },
+        { at = 3, label = "Recipient unknown", test = function(s) return s.recipient == nil end },
+        { at = 9, label = "Still not guessed", test = function(s) return s.recipient == nil end },
+        { at = 16, label = "Found once readable", field = "recipient.name", equals = "Elyndra" },
+        { at = 16, label = "Verified", field = "confidence", equals = "verified" },
     } }

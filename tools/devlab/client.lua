@@ -12,6 +12,7 @@ return function(DL, root)
         local timers, frames, serial = {}, {}, 0
         local self = {}
         local env, R
+        local cues = {}
 
         local function Hidden(unit) return world.restrict.identity and unit ~= "player" end
 
@@ -86,7 +87,9 @@ return function(DL, root)
                 setfenv(chunk, env)
                 chunk()
             end
-            R.Echoes.Subscribe(function(_, events)
+            R.Echoes.Subscribe(function(view, events)
+                local cue = R.EchoesModel.Cue(events, view)
+                if cue then cues[#cues + 1] = cue end
                 for _, ev in ipairs(events) do run:Log("feature", ev.type, { event = ev.type }) end
             end)
             R.EchoesTracker.Refresh()
@@ -129,7 +132,11 @@ return function(DL, root)
             for _, job in ipairs(due) do if not job.dead then job.fn() end end
         end
 
-        function self.state() return R.Echoes.GetState() end
+        function self.state()
+            local v = R.Echoes.GetState()
+            v.cues = table.concat(cues, " ")
+            return v
+        end
         Build()
         return self
     end

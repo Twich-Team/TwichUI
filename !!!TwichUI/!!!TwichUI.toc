@@ -469,6 +469,7 @@ echoes\Native.lua
 echoes\Slots.lua
 echoes\Dawnweaver.lua
 echoes\Vfx.lua
+echoes\Sound.lua
 
 # Auraweave: native engine-driven current-target aura bars; Studio loads with Settings.
 auraweave\Config.lua

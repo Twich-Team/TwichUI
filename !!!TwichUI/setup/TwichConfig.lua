@@ -76,6 +76,8 @@ TC.LOCAL = {
     ["ui.navigation.position"] = "place", ["ui.navigation.arrowPosition"] = "place", ["ui.navigation.unlockMode"] = "place",
     ["ui.healerWatch.point"] = "place", ["ui.healerWatch.x"] = "place", ["ui.healerWatch.y"] = "place",
     ["ui.echoes.point"] = "place", ["ui.echoes.x"] = "place", ["ui.echoes.y"] = "place", ["ui.echoes.unlocked"] = "place",
+    -- the sound cues stay yours for the same reason as Timeflow below
+    ["ui.echoes.soundJump"] = "other", ["ui.echoes.soundLast"] = "other", ["ui.echoes.soundExpired"] = "other", ["ui.echoes.soundLost"] = "other",
     -- Not part of a shared setup yet: a whole setup is at its 1,000-value limit, so Timeflow would get an
     -- unrelated import rejected. Profiles keep all of it.
     ["modules.timeflow"] = "other", ["ui.timeflow"] = "other",
@@ -1934,7 +1936,8 @@ local function Define()
         local keys = {}
         if EC then
             for key in pairs(EC.DEFAULTS) do
-                if key ~= "point" and key ~= "x" and key ~= "y" and key ~= "unlocked" then keys[#keys + 1] = key end
+                -- The sound cues stay yours: the payload is at its value limit, and more fields would break imports.
+                if key ~= "point" and key ~= "x" and key ~= "y" and key ~= "unlocked" and not key:find("^sound") then keys[#keys + 1] = key end
             end
             table.sort(keys)
         end

@@ -122,6 +122,10 @@ Renderers can be added without changing `echoes/` (Display.lua is the working ex
 * `others` counts other Priests' prayers from the unfiltered list and is a lower bound when units were unreadable.
 * If two of the player's own prayers exist at once, the one ending later is followed and `ownCount` says so.
 
+## Sound cues
+
+Optional and off by default (`soundJump`, `soundLast`, `soundExpired`, `soundLost`, any sound in TwichUI's list; `echoes/Sound.lua`). `Model.Cue` decides which moment is heard: a jump, the last charge, running out unused, or the recipient dying or leaving. A jump, a charge or an expiry is only heard when the game confirmed it, so fights that hide auras stay quiet. The simulated preview plays them too. The cues are not part of a shared setup, which is at its value limit.
+
 ## Settings (Addons > Echoes of Faith)
 
 Enable, visibility (always / only in combat / only out of combat), hide when idle, debug mode (source, auras readable,

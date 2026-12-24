@@ -23,6 +23,7 @@ C.DEFAULTS = {
     theme = "plain",           -- art for the native slots: plain pips or the Dawnweaver ornament around the portrait
     slotDisplay = false,        -- the game's native aura slots instead (echoes/Slots.lua); experimental, opt-in
     nativeDisplay = false,      -- the plain combat-safe display by the player portrait (echoes/Native.lua); opt-in
+    soundJump = "none", soundLast = "none", soundExpired = "none", soundLost = "none",   -- a sound per moment, off by default
     unlocked = false,           -- drag the tracker to move it
     point = "CENTER", x = 0, y = -140,
 }
@@ -43,6 +44,9 @@ C.CHOICES = {
     },
 }
 C.ENUM = {}
+-- the moment -> its setting (Model.lua's Cue names the moment; Sound.lua plays it)
+C.CUES = { jump = "soundJump", last = "soundLast", expired = "soundExpired", lost = "soundLost" }
+C.NO_SOUND = "none"
 for key, list in pairs(C.CHOICES) do
     local set = {}
     for _, c in ipairs(list) do set[c[1]] = true end

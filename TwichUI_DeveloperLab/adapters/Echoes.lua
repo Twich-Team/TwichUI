@@ -12,10 +12,15 @@ local function New(run)
     local M = assert(R.EchoesModel, "Echoes of Faith model is not loaded")
     local world = run.world
     local m = M.New()
-    local self = { model = m, events = {} }
+    local self = { model = m, events = {}, cues = {} }
     local queue, nextPoll = {}, 5
 
     local function Out(events)
+        local cue = M.Cue(events, M.View(m, world.now))
+        if cue then
+            self.cues[#self.cues + 1] = cue
+            run:Log("feature", "sound cue: " .. cue, { event = "cue" })
+        end
         for _, ev in ipairs(events or {}) do
             self.events[#self.events + 1] = ev
             local who = ev.to and (ev.to.name or "recipient hidden") or ev.from and (ev.from.name or "recipient hidden")
@@ -122,7 +127,11 @@ local function New(run)
         end
     end
 
-    function self.state() return M.View(m, world.now) end
+    function self.state()
+        local v = M.View(m, world.now)
+        v.cues = table.concat(self.cues, " ")
+        return v
+    end
 
     -- what a reader needs at a glance
     function self.describe(_, v)

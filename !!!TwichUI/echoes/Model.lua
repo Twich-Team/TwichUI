@@ -247,6 +247,21 @@ function M.CooldownLeft(m, now)
     return math.max(0, cd.endsAt - now)
 end
 
+-- Which moment of these events is worth a sound: "last" (one charge left), "jump", "expired" (ran out with charges
+-- unused) or "lost" (the recipient died or left); nil for none. Never from a guess: a jump or a charge needs a verified
+-- reading, and an estimated end says nothing. view is the state after the events.
+function M.Cue(events, view)
+    local cue
+    for _, ev in ipairs(events or {}) do
+        if (ev.type == "jump" or ev.type == "consume") and view.confidence == "verified" then
+            if ev.charges == 1 then return "last" end
+            if ev.type == "jump" then cue = "jump" end
+        elseif ev.type == "expired" and view.lastEnd and view.lastEnd.confidence == "verified" then cue = "expired"
+        elseif ev.type == "lost" then cue = "lost" end
+    end
+    return cue
+end
+
 -- A copy a renderer may keep and change.
 function M.View(m, now)
     local v = {
