@@ -15,7 +15,7 @@ SIZE = 512
 def main():
     source = ROOT / 'assets/target-portrait-source'
     manifest = json.loads((source / 'manifest.json').read_text())
-    out = ROOT / '!!!TwichUI/media/targetart/modern'
+    out = ROOT / 'assets/originals/!!!TwichUI/media/targetart/modern'
     out.mkdir(parents=True, exist_ok=True)
     for art in manifest['assets']:
         w, h, pixels, alpha = read_png(source / art['filename'])

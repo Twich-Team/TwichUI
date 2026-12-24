@@ -107,7 +107,7 @@ def main():
     root = os.path.dirname(here)
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default=os.path.join(root, "assets"))
-    ap.add_argument("--out", default=os.path.join(root, "!!!TwichUI", "media", "targetart"))
+    ap.add_argument("--out", default=os.path.join(root, "assets", "originals", "!!!TwichUI", "media", "targetart"))
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     if not args.check:

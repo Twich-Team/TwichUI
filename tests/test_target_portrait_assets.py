@@ -48,7 +48,7 @@ class TargetPortraitAssets(unittest.TestCase):
                 build.ROOT = original
             for variant in HASHES:
                 name = variant.lower() + '.tga'
-                relative = Path('!!!TwichUI/media/targetart/modern') / name
+                relative = Path('assets/originals/!!!TwichUI/media/targetart/modern') / name
                 generated = (scratch / relative).read_bytes()
                 self.assertEqual(generated, (ROOT / relative).read_bytes(), name)
                 self.assertEqual(generated[2], 2)  # uncompressed true color

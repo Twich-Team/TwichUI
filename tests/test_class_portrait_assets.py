@@ -28,11 +28,11 @@ class Artwork(unittest.TestCase):
                 build.ROOT = original
             self.assertEqual((scratch / '!!!TwichUI/classportrait/Art.lua').read_bytes(),
                              (ROOT / '!!!TwichUI/classportrait/Art.lua').read_bytes())
-            files = list((scratch / '!!!TwichUI/media/classportrait').rglob('*.tga'))
+            files = list((scratch / 'assets/originals/!!!TwichUI/media/classportrait').rglob('*.tga'))
             self.assertEqual(len(files), 18)
             for p in files:
                 with self.subTest(token=p.stem):
-                    self.assertEqual(p.read_bytes(), (ROOT / '!!!TwichUI/media/classportrait' / p.relative_to(scratch / '!!!TwichUI/media/classportrait')).read_bytes())
+                    self.assertEqual(p.read_bytes(), (ROOT / 'assets/originals/!!!TwichUI/media/classportrait' / p.relative_to(scratch / 'assets/originals/!!!TwichUI/media/classportrait')).read_bytes())
                     header = p.read_bytes()[:18]
                     self.assertEqual(header[2], 2)  # uncompressed true color
                     self.assertEqual(header[16], 32)
@@ -51,7 +51,7 @@ class Artwork(unittest.TestCase):
     def test_packaging(self):
         self.assertIn('  - assets\n', (ROOT / '.pkgmeta').read_text())
         self.assertEqual(len(list((ROOT / 'assets/class-portrait-source').glob('*.png'))), 9)
-        self.assertEqual(len(list((ROOT / '!!!TwichUI/media/classportrait').rglob('*.tga'))), 18)
+        self.assertEqual(len(list((ROOT / 'assets/originals/!!!TwichUI/media/classportrait').rglob('*.tga'))), 18)
         for name in ['Config','Art','Display']:
             self.assertIn('classportrait\\' + name + '.lua', (ROOT / '!!!TwichUI/!!!TwichUI.toc').read_text())
 

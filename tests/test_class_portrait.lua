@@ -90,7 +90,7 @@ for token,a in pairs(C.ART) do
     local factor = size/a.canvas
     near((a.x/a.canvas-0.5)*size+x,0); near((0.5-a.y/a.canvas)*size+y,0)
     check(a.w*factor >= 52-0.00001 and a.h*factor >= 52-0.00001, 'portrait contained '..token)
-    check(io.open(root..'media/classportrait/'..token..'.tga','rb') ~= nil, 'mapped texture exists')
+    check(io.open(root..'media/classportrait/'..token..'.blp','rb') ~= nil, 'mapped texture exists')
 end
 check(count == 9 and not C.ART.DEATHKNIGHT, 'exact nine classes')
 check(C.Get('artwork') == 'original' and not C.Set('artwork','unknown'), 'style default and validation')
