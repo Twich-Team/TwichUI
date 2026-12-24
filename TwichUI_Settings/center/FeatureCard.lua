@@ -12,6 +12,7 @@ for key in ([[adventure adventureTracker barGlows buffBack camping chatClean chr
     restock sharing skins targetArt tooltips troubleshooting workshop worldMap]]):gmatch("%S+") do ART[key] = true end
 
 function S.CardArt(key)
+    if key == "support" then key = "troubleshooting" end   -- no art of its own yet
     return ART[key] and (R.DesignTheme.Root .. "Cards\\" .. key .. ".tga") or nil
 end
 

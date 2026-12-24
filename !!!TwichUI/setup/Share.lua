@@ -400,20 +400,27 @@ local OnControl, OnLane   -- set below
 -- called once if the game refuses to send a piece. (AceComm hands the callback
 -- a true/false "the game accepted it" as its 4th argument; that only says the
 -- game took the message, not that anyone received it.)
-local function Send(target, msg, prio, route, onRefused)
+local function Send(target, msg, prio, route, onRefused, onProgress)
     msg.to = (target == "*") and "*" or SH.FullName(target)
     local text = Encode(msg)
     if route[1] == "LOOP" then
         local me = SH.SelfName()
-        C_Timer.After(0.1, function() OnControl(PREFIX, text, "LOOP", me) end)
+        C_Timer.After(0.1, function()
+            if onProgress then onProgress(1) end
+            OnControl(PREFIX, text, "LOOP", me)
+        end)
         return
     end
     local callback, refused
-    if onRefused then
-        callback = function(_, _, _, accepted)
-            if accepted == false and not refused then
-                refused = true
-                onRefused()
+    if onRefused or onProgress then
+        callback = function(_, sent, total, accepted)
+            if accepted == false then
+                if onRefused and not refused then
+                    refused = true
+                    onRefused()
+                end
+            elseif onProgress and not refused and total and total > 0 then
+                onProgress(math.min(1, sent / total))
             end
         end
     end
@@ -424,7 +431,9 @@ local function NewId() return ("%d%04d"):format(time(), math.random(0, 9999)) en
 
 -- For other TwichUI modules (group check): send a small control message.
 SH.PREFIX, SH.PROTOCOL = PREFIX, PROTOCOL
-function SH.SendControl(target, msg, prio, route) Send(target, msg, prio, route) end
+function SH.SendControl(target, msg, prio, route, onRefused, onProgress) Send(target, msg, prio, route, onRefused, onProgress) end
+-- Support Center reports (support/Share.lua): their own "take reports" switch, not the setup sharing one.
+SH.REPORT_TYPES = {}
 SH.NewId = NewId
 SH.GroupDist = GroupDist
 
@@ -1202,7 +1211,7 @@ OnControl = function(_, text, dist, sender)
     -- TEMPORARY (commtest): diagnostic types ignore the sharing switches; they carry no private data.
     local isDiag = SH.DIAG_TYPES[msg.t]
     local isGroupType = SH.GROUP_TYPES[msg.t] or msg.t == "probe" or isDiag
-    if not isGroupType and not R:Enabled("setupSharing") then return end
+    if not isGroupType and not SH.REPORT_TYPES[msg.t] and not R:Enabled("setupSharing") then return end
     if not isDiag and not AllowedFor(msg.t, dist) then return end
     SH.lastSeen = ("%s from %s via %s"):format(msg.t, tostring(sender), tostring(dist))
     SH.seenType, SH.seenDist, SH.seenAt = msg.t, dist, GetTime()
@@ -1356,6 +1365,7 @@ if notFoundPattern and AddMessageEventFilter then
         if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return false end
         local who = msg:match(notFoundPattern)
         if not who then return false end
+        if R.Support and R.Support.PlayerNotFound and R.Support.PlayerNotFound(who) then return true end
         local o = SH.outgoing
         if o and SH.SameName(o.target, who) then
             if o.stage == "offered" or o.stage == "sending" then

@@ -3,7 +3,7 @@
 ## Notes: A carefully crafted UI enhancement addon for WoW Forever that makes the game interface feel a little cleaner, more cohesive, and more considered, without making it feel modernized beyond recognition.
 ## Author: twichie
 ## Version: 1.0.0
-## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB, TwichUIAdventureDB
+## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB, TwichUIAdventureDB, TwichUISupportDB
 ## IconTexture: Interface\AddOns\!!!TwichUI\media\icon
 ## AddonCompartmentFunc: TwichUI_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: TwichUI_OnCompartmentEnter
@@ -24,6 +24,9 @@ libs\LibDeflate\LibDeflate.lua
 
 # Core
 Core.lua
+# Support Center: error capture, first so that errors in the files below are caught (docs/support-center.md)
+support\Capture.lua
+support\Report.lua
 auction\Build.lua
 Persist.lua
 ProfileRecovery.lua
@@ -60,6 +63,8 @@ setup\Setups.lua
 setup\Ellesmere.lua
 setup\TwichConfig.lua
 setup\Share.lua
+# Support Center: error reports over the sharing engine
+support\Share.lua
 setup\Group.lua
 setup\CommTest.lua
 setup\Restore.lua
@@ -170,6 +175,9 @@ modules\Notify.lua
 
 # Notification appearance: the fonts, colors and backdrop the cards below are drawn with (uses the Chronicle palette)
 modules\NotifyLook.lua
+
+# Support Center: the notice for a new error or a received report
+support\Notice.lua
 
 # Zone arrival card (uses the Chronicle palette)
 modules\Arrival.lua

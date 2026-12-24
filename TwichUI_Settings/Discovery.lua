@@ -6,6 +6,8 @@ local D = { VERSION = 1, RELEASE = "2.6" }
 R.SettingsDiscovery = D
 
 D.entries = {
+    { id = "2.6-support", kind = "New", page = "support", icon = "troubleshooting", title = "Support Center",
+        description = "See errors TwichUI ran into and send one to a friend with a single click." },
     { id = "2.6-timeflow", kind = "New", page = "timeflow", icon = "timeflow", title = "Timeflow",
         description = "A timeline of your own cooldowns that flows toward NOW. It only shows them; you do the casting." },
     { id = "2.5-home", kind = "Updated", page = "overview", icon = "workspaceHome", art = "settingsCustomize",

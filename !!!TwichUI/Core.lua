@@ -534,6 +534,9 @@ COMMANDS = {
     { name = "friend", usage = "friend", desc = "preview the Battle.net friend login card now", fn = function()
         if R.FriendLogin then R.FriendLogin.Preview() else Unavailable("Friend login") end
     end },
+    { name = "support", usage = "support", desc = "Support Center: errors TwichUI ran into, and reporting them", fn = function()
+        if R.Support then R.Support.Open() else Unavailable("Support Center") end
+    end },
     { name = "diagnostics", usage = "diagnostics [start|stop|clear|status]", desc = "troubleshooting report to copy; start or stop tracing", fn = function(arg)
         if R.DiagWindow then R.DiagWindow.Command(arg) else Unavailable("Troubleshooting") end
     end },
