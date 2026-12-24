@@ -90,7 +90,7 @@ local function EvidenceMatrix(charts)
     end
     return {
         { art = { width = 1024, height = 512, textureWidth = 1024, textureHeight = 512 },
-            path = R.PATH .. [[media\adventure\tank-assist-chart.tga]], label = "Known backdrop" },
+            path = R.PATH .. [[media\adventure\tank-assist-chart]], label = "Known backdrop" },
         { art = shaper.art, path = DIAGNOSTIC_ART .. [[media\cartography\baseline-shaper.tga]], label = "Shaper RLE · single" },
         { art = shaper.art, path = DIAGNOSTIC_ART .. [[media\\cartography\\baseline-shaper.tga]], label = "Shaper RLE · doubled" },
         { art = shaper.art, instance = shaper.instance, floor = shaper.floor, label = "Shaper raw · single" },

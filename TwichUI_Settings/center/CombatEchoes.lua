@@ -14,7 +14,7 @@ local function Preview(parent,width,height,w)
     local title=U.Text(parent,"", "controlLabel",12,4,width-24); title:SetJustifyH("CENTER")
     local sub=U.Text(parent,"", "caption",12,27,width-24); sub:SetJustifyH("CENTER")
     local canvas=U.Panel(parent,0,56,width,342,"worked_iron")
-    local sceneArt=canvas:CreateTexture(nil,"BACKGROUND",nil,2);sceneArt:SetAllPoints();sceneArt:SetTexture(R.PATH..[[media\reminders\preview-landscape.tga]]);sceneArt:SetVertexColor(.34,.34,.34);sceneArt:Hide()
+    local sceneArt=canvas:CreateTexture(nil,"BACKGROUND",nil,2);sceneArt:SetAllPoints();sceneArt:SetTexture(R.PATH..[[media\reminders\preview-landscape]]);sceneArt:SetVertexColor(.34,.34,.34);sceneArt:Hide()
     local sample=S.EchoesSample(canvas)
     local group,portrait,holder=sample.frame,sample.portrait,sample.holder
     group:SetPoint("TOP",-60,-6)

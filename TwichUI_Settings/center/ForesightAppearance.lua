@@ -848,7 +848,7 @@ function A.Inspector(parent,width,height,env)
         UpdateFocus()
         face:SetShown(background~="transparent")
         scene:SetShown(background=="landscape" or background=="parchment")
-        if scene:IsShown()then scene:SetTexture(R.PATH..[[media\reminders\preview-]]..background..".tga")end
+        if scene:IsShown()then scene:SetTexture(R.PATH..[[media\reminders\preview-]]..background)end
         fitControl:SetValue(fit)
         if self.backgroundValue~=background then self.backgroundValue=background;backgroundPick:SetValue(background)end
         local live=self.testMode=="live"

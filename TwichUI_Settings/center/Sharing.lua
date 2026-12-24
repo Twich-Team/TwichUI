@@ -10,7 +10,7 @@ local function Plural(n, one) return n == 1 and ("1 " .. one) or (n .. " " .. on
 local function Short(name) return Clean(R.Share.Short(name), 40) end
 local function When(t) return t and date("%b %d, %H:%M", t) or "" end
 local function On() return R:Enabled("setupSharing") end
-local function Art(name) return R.DesignTheme.Root .. "Sharing\\" .. name .. ".tga" end
+local function Art(name) return R.DesignTheme.Root .. "Sharing\\" .. name end
 
 local function Line(parent, text, role, x, y, width, justify)
     local fs = U.Text(parent, text, role, x, y, width)

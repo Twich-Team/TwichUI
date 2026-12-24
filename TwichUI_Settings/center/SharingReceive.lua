@@ -7,7 +7,7 @@ local U = S.Components
 
 local function Clean(v, max) return (tostring(v or ""):gsub("[%c]", " "):sub(1, max or 200):gsub("|", "||")) end
 local function Plural(n, one) return n == 1 and ("1 " .. one) or (n .. " " .. one .. "s") end
-local function Art(name) return R.DesignTheme.Root .. "Sharing\\" .. name .. ".tga" end
+local function Art(name) return R.DesignTheme.Root .. "Sharing\\" .. name end
 local function Combat()
     if InCombatLockdown() then R.Print("that has to wait until you're out of combat.") return true end
 end
