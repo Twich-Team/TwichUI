@@ -73,5 +73,47 @@ do
     Check(S.Keep("preset", { name = "P", switches = {} }).v == 1, "a saved entry says its version")
 end
 
+---------------------------------------------------------------------------
+-- The move to the account-wide lists
+---------------------------------------------------------------------------
+do
+    local function Layout(name, x) return { name = name, elements = { a = { x = x, y = 0 } }, anchors = {}, groups = {} } end
+    local db = { modules = {}, profileState = { live = "Default" },
+        ui = { unlockLayouts = { Layout("My layout", 1) }, unlockPresets = { { name = "P", switches = { food = true } } } },
+        profiles = {
+            Healer = { ui = { unlockLayouts = { Layout("My layout", 2), Layout("Raid", 3) } } },
+            Copy = { ui = { unlockLayouts = { Layout("My layout", 1) } } },
+        } }
+    local _, S = Load(db)
+    local function Names(kind)
+        local out = {}
+        for _, e in ipairs(S.List(kind)) do out[#out + 1] = e.name .. "=" .. (e.elements and e.elements.a.x or "") end
+        return table.concat(out, "|")
+    end
+    Check(Names("layout") == "My layout=1|My layout (Healer)=2|Raid=3", "each once, same names kept apart: " .. Names("layout"))
+    Check(#S.List("preset") == 1 and S.List("layout")[1].v == 1, "presets move too, with a version")
+    Check(#db.ui.unlockLayouts == 1 and db.ui.unlockLayouts[1].v == nil and #db.profiles.Healer.ui.unlockLayouts == 2,
+        "the old lists are as they were")
+    Check(S.Migrate() == 0 and #S.List("layout") == 3, "a second run adds nothing")
+    S.Delete("layout", 1)
+    S.Rename("layout", 1, "Renamed")
+    local _, again = Load(db)
+    Check(again.Migrate() == 0 and #again.List("layout") == 2, "a later login doesn't bring deleted or renamed ones back")
+    table.insert(db.ui.unlockLayouts, Layout("Newer", 9))
+    Check(again.Migrate() == 1 and #again.List("layout") == 3, "one saved by an earlier build since is still taken")
+
+    local many = {}
+    for i = 1, 15 do many[i] = Layout("L" .. i, i) end
+    local more = {}
+    for i = 1, 15 do more[i] = Layout("M" .. i, i) end
+    local _, full = Load({ modules = {}, ui = { unlockLayouts = many }, profiles = { B = { ui = { unlockLayouts = more } } } })
+    Check(#full.List("layout") == 30, "none is left behind past the limit")
+    local ok, why = full.Keep("layout", { elements = {} })
+    Check(ok == false and why == "full", "and no new one is added past it")
+    local empty = { modules = {}, ui = {} }
+    local _, none = Load(empty)
+    Check(#none.List("layout") == 0 and empty.unlockLibrary == nil, "nothing is created with nothing to move")
+end
+
 if failures > 0 then error(failures .. " failures") end
 print("test_unlock_library: ok")
