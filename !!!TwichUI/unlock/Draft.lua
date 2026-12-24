@@ -290,6 +290,46 @@ function D:Dirty()
     return #self:Changed() > 0 or not Same(self.anchors, self.original.anchors) or not Same(self.groups, self.original.groups)
 end
 
+-- Takes in what was changed outside the editor (the settings window saves at once) since the draft was made or
+-- last rebased. The later change wins: such a value replaces the draft's, here and in the undo history, so neither
+-- Undo nor Save puts the old one back. Everything else in the draft stays. Returns whether anything changed.
+function D:Rebase()
+    local fresh = U.NewDraft(self.sw, self.sh).original.values
+    local changed = false
+    local states = { self }
+    for _, list in ipairs({ self.undo, self.redo }) do
+        for _, state in ipairs(list) do states[#states + 1] = state end
+    end
+    for id, now in pairs(fresh) do
+        local was = self.original.values[id]
+        if was then
+            local keys, any = {}, false
+            for key, value in pairs(now) do
+                if key ~= "w" and key ~= "h" and was[key] ~= value then
+                    -- a sub-unit difference in a place is rounding, not a change
+                    if not ((key == "x" or key == "y") and math.abs(value - was[key]) < 1) then keys[key], any = value, true end
+                end
+            end
+            if any or now.w ~= was.w or now.h ~= was.h then
+                changed = true
+                for _, state in ipairs(states) do
+                    local v = state.values[id]
+                    if v then
+                        for key, value in pairs(keys) do v[key] = value end
+                        v.w, v.h = U.Get(id).size(v)
+                    end
+                end
+                self.original.values[id] = Copy(now)
+            end
+        else
+            changed = true
+            self.values[id], self.original.values[id] = Copy(now), Copy(now)
+        end
+    end
+    if changed then self.missing = U.Resolve(self.anchors, self.values, self.sw, self.sh) end
+    return changed
+end
+
 -- Why this draft may not be saved now: "combat", "profile", or nil.
 function D:Blocked()
     if InCombat() then return "combat" end

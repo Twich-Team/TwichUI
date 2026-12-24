@@ -543,6 +543,7 @@ local function IconButton(parent, glyph, title, text, click)
 end
 
 local function Save()
+    draft:Rebase()
     local ok, result = draft:Commit()
     if not ok then
         Say(result == "combat" and "You're in combat. Nothing was saved." or result == "profile"
@@ -782,10 +783,11 @@ local function BuildInspector()
     pool.edit = C.Button(ctx, inspector, "Edit Feature", 126, "neutral", function()
         local spec = U.Get(selection[1])
         if not spec then return end
-        if draft:Dirty() then Say("Save & Lock or Cancel first, then open its settings.", "warning") return end
-        local page = spec.page
-        Close()
-        R:OpenSettings(page)
+        -- the settings open over the editor; the draft stays as it is
+        picking = nil
+        DragStop()
+        ctx:ClosePopovers()
+        R:OpenSettings(spec.page)
     end, 28)
 end
 
@@ -993,6 +995,48 @@ function Veil()
     Unveil(keep)
 end
 
+---------------------------------------------------------------------------
+-- The settings window over the editor: lifted above it while both are open, and whatever is changed there is taken
+-- into the draft and shown.
+---------------------------------------------------------------------------
+local lifted, liftedStrata, since = nil, nil, 0
+
+local function SettingsWindow()
+    for _, ui in ipairs({ R.SettingsCenter or false, R.SettingsUI or false }) do
+        if ui and ui.IsShown and ui.IsShown() and ui.Frame then return ui.Frame() end
+    end
+end
+
+local function Sync()
+    if draft and draft:Rebase() then Refresh() end
+end
+
+local function Lower()
+    if not lifted then return end
+    lifted:SetFrameStrata(liftedStrata)
+    lifted, liftedStrata = nil, nil
+    root:EnableKeyboard(true)
+end
+
+local function Watch(_, elapsed)
+    local win = SettingsWindow()
+    if win and win ~= lifted then
+        Lower()
+        lifted, liftedStrata = win, win:GetFrameStrata()
+        win:SetFrameStrata("FULLSCREEN_DIALOG")
+        win:Raise()
+        root:EnableKeyboard(false)   -- Escape and typing belong to the settings
+        since = 0
+    elseif not win and lifted then
+        Lower()
+        Sync()
+        Settle()
+    elseif win then
+        since = since + (elapsed or 0)
+        if since >= 0.5 then since = 0 Sync() end
+    end
+end
+
 local function Build()
     root = CreateFrame("Frame", "TwichUIUnlockMode", UIParent)
     root:Hide()
@@ -1020,6 +1064,9 @@ local function Build()
     veil:SetScript("OnUpdate", Veil)
     veil:SetScript("OnShow", Veil)
     veil:SetScript("OnHide", function() Unveil() end)
+    local watch = CreateFrame("Frame", nil, root)
+    watch:SetScript("OnUpdate", Watch)
+    watch:SetScript("OnHide", Lower)
 end
 
 function U.Active() return draft ~= nil end

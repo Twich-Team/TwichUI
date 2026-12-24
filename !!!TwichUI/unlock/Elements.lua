@@ -164,7 +164,7 @@ if R.FoodDrink then
         end,
         size = Size,
         owner = Owned(function() return R.FoodDrink.Unlock end),
-        fields = { Number(FD, "size", "Button size"), Number(FD, "spacing", "Spacing"), Choice(FD, "layout", "Direction", DIRECTION) },
+        fields = { Number(FD, "size", "Button size"), Number(FD, "spacing", "Spacing"), Choice(FD, "layout", "Button direction", DIRECTION) },
         preview = Sampler(function(holder)
             local buttons = {}
             local art = { [[Interface\Icons\INV_Misc_Food_15]], [[Interface\Icons\INV_Drink_07]] }
@@ -206,7 +206,7 @@ if R.Camping then
         size = function(v) return R.CampingState.Footprint(Count(), v.size, v.spacing, v.perLine, v.layout == "vertical") end,
         owner = Owned(function() return R.Camping.Unlock end),
         fields = { Number(CB, "size", "Button size"), Number(CB, "spacing", "Spacing"), Number(CB, "perLine", "Buttons per line"),
-            Choice(CB, "layout", "Direction", DIRECTION) },
+            Choice(CB, "layout", "Button direction", DIRECTION) },
         preview = function(parent)
             local sample = CB().Sample(parent)
             local art = { [[Interface\Icons\Spell_Fire_Fire]], [[Interface\Icons\INV_Fabric_Linen_01]],
@@ -329,7 +329,7 @@ if R.TimeflowConfig then
         default = function() return TF().DEFAULTS.x, TF().DEFAULTS.y end,
         size = Measured(TimeflowPreview, function(v) return v.width * v.frameScale / 100, 80 * v.frameScale / 100 end),
         preview = TimeflowPreview,
-        fields = { Choice(TF, "direction", "Direction", { { "left", "Right to left" }, { "right", "Left to right" } }),
+        fields = { Choice(TF, "direction", "Timeline direction", { { "left", "Right to left" }, { "right", "Left to right" } }),
             Number(TF, "width", "Width", 10), Number(TF, "laneHeight", "Lane height", 2), Number(TF, "iconSize", "Icon size", 2),
             Number(TF, "frameScale", "Scale %", 5) },
         owner = Owned(function()
