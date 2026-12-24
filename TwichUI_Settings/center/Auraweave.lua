@@ -108,8 +108,8 @@ local function Sample(parent)
         elapsed = elapsed + step
         for _, row in ipairs(live) do Animate(row) end
     end)
-    local function Draw(scene)
-        local player = R.AuraweaveSettings.scope == "player"
+    local function Draw(scene, as)
+        local player = as == "player" or not as and R.AuraweaveSettings.scope == "player"
         local Look = player and Config.PlayerSnapshot or Config.Snapshot
         local styles = { harmful = Look("harmful"), helpful = Look("helpful") }
         local prefix = player and "player" or ""
@@ -289,20 +289,51 @@ end
 ---------------------------------------------------------------------------
 -- The sample beside the other tabs, the presets and hidden spells
 ---------------------------------------------------------------------------
-local function Preview(parent, width, height)
+local function Preview(parent, width, height, w)
     local note = U.Text(parent, "Sample effects on your target. Not live timers.", "caption", 0, 0, width)
     local stage = U.Panel(parent, 0, 28, width, math.min(230, height - 40), "worked_iron")
     local holder = CreateFrame("Frame", nil, stage)
     holder:SetPoint("CENTER")
     local sample, Draw = Sample(holder)
     sample:SetPoint("CENTER")
+    -- On the Player bar tab the sample is your own bar, and a right-click takes that effect off it.
+    local hits = {}
+    local function Hit(i)
+        local hit = CreateFrame("Button", nil, holder)
+        hit:SetFrameLevel(holder:GetFrameLevel() + 20)
+        hit:RegisterForClicks("RightButtonUp")
+        hit.menu = C.ContextMenu(w.ctx, hit, 240, function()
+            local id = hit.spell
+            if not id then return {} end
+            return { { label = "Remove " .. SpellName(id) .. " from your player bar", destructive = true, action = function()
+                if not S.reviewPrivacy then R.AuraweaveConfig.PlayerEffect(id, "remove"); S.Refresh() end
+            end } }
+        end)
+        hit:SetScript("OnClick", function() hit.menu:OpenMenu() end)
+        hits[i] = hit
+        return hit
+    end
     U.OnRefresh(parent, function()
-        local w, h = Draw("mixed")
-        local scale = math.min(1.5, (width - 28) / w, (stage:GetHeight() - 28) / h)
-        holder:SetScale(scale); holder:SetSize(w, h)
-        note:SetText(R:Enabled("auraweave") and "Sample effects on your target. Not live timers."
+        local mine = w.combatActiveTab == "player"
+        local wide, tall, parts = Draw(mine and "helpful" or "mixed", mine and "player" or nil)
+        local scale = math.min(1.5, (width - 28) / wide, (stage:GetHeight() - 28) / tall)
+        holder:SetScale(scale); holder:SetSize(wide, tall)
+        local used = 0
+        for _, part in ipairs(mine and parts or {}) do
+            if part.object == "fill" and part.spell then
+                used = used + 1
+                local hit = hits[used] or Hit(used)
+                hit.spell = part.spell
+                hit:ClearAllPoints(); hit:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -part.y)
+                hit:SetSize(wide, part.h); hit:Show()
+            end
+        end
+        for i = used + 1, #hits do hits[i]:Hide() end
+        note:SetText(mine and "A sample of your player bar. Right-click a bar to remove it."
+            or R:Enabled("auraweave") and "Sample effects on your target. Not live timers."
             or "Auraweave is off: this is how the bars will look.")
     end)
+    w.OnPreviewTabChanged = function() w:Refresh() end
 end
 
 local function Presets(parent, width, w)
@@ -520,7 +551,7 @@ local function PlayerEffects(parent, width, w)
     end
     local add
     add = U.Place(C.EntitySelector(parent, { ctx = w.ctx, kinds = { "spell" }, width = math.min(width, 360),
-        prompt = "Add effect: search, or pick one on you now",
+        prompt = "Add an effect",
         suggestions = function()
             local entries = {}
             for _, id in ipairs(ActiveBuffs()) do
@@ -550,10 +581,10 @@ local function PlayerEffects(parent, width, w)
         f:RegisterForClicks("RightButtonUp")
         row.icon = f:CreateTexture(nil, "ARTWORK"); row.icon:SetTexCoord(.07, .93, .07, .93)
         U.Place(row.icon, f, 0, 2, 28, 28)
-        row.name = U.Text(f, "", "body", 36, 1, half - 130)
+        row.name = U.Text(f, "", "body", 36, 1, half - 146)
         row.name:SetWordWrap(false)
-        row.note = U.Text(f, "", "caption", 36, 17, half - 130)
-        row.button = U.Button(f, "×", half - 84, 3, 84, function() if row.act then row.act() end end, "secondary", 26)
+        row.note = U.Text(f, "", "caption", 36, 17, half - 146)
+        row.button = U.Button(f, "×", half - 100, 3, 100, function() if row.act then row.act() end end, "secondary", 26)
         row.menu = C.ContextMenu(w.ctx, f, 220, function()
             return row.act and { { label = row.verb, action = row.act } } or {}
         end)
@@ -572,7 +603,10 @@ local function PlayerEffects(parent, width, w)
                 local row, id = rows[i], entry.id
                 row.icon:SetTexture(SpellIcon(id))
                 row.name:SetText(SpellName(id)); row.note:SetText(entry.note)
-                row.button:SetLabel(entry.label); row.button:SetEnabled(Config.CanEdit())
+                local cross = entry.what == "remove"   -- an × takes off; the other choices are spelled out
+                row.button:SetLabel(cross and "×" or entry.label); row.button:SetWidth(cross and 32 or 100)
+                row.button:ClearAllPoints(); row.button:SetPoint("TOPRIGHT", row.frame, "TOPRIGHT", 0, -3)
+                row.button:SetEnabled(Config.CanEdit())
                 row.verb, row.act = entry.verb, function() Do(id, entry.what, entry.done) end
                 row.frame:Show()
             elseif rows[i] then rows[i].act = nil; rows[i].frame:Hide() end
