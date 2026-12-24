@@ -68,6 +68,32 @@ local run = Fresh.NewRun("fixture.test"); run:Finish()
 local sum = run:Summary()
 Check(sum.failed == 0 and sum.waiting == 0 and sum.errors == 0, "the fixture passes against the code that made it")
 
+-- what the recorder says about casts, items and cooldowns
+do
+    local clock, secret = 200, false
+    local cd = { [2023] = 120 }
+    local two = {}
+    for k, v in pairs(api) do two[k] = v end
+    two.time = function() return clock end
+    two.spellName = function() return "Restore Mana" end
+    two.itemSpells = function() return { { spell = 2023, item = 3827, name = "Mana Potion" } } end
+    two.cooldown = function(id)
+        if secret then return { startTime = SECRET, duration = SECRET, isActive = cd[id] ~= nil, isOnGCD = false } end
+        return { startTime = cd[id] and 200 or 0, duration = cd[id] or 0, isActive = cd[id] ~= nil, isOnGCD = false }
+    end
+    hidden = false
+    local r = DL.Recorder.New(two)
+    r:Start()
+    r:Handle("UNIT_SPELLCAST_SUCCEEDED", "player", "c9", 2023)
+    secret = true; r:Handle("SPELL_UPDATE_COOLDOWN")
+    secret = false; clock = 210; r:Handle("PLAYER_REGEN_ENABLED")
+    out = r:Stop()
+    Check(Find("cast", function(e) return e.item == 3827 and e.itemName == "Mana Potion" and e.name == "Restore Mana" end) == 1, "an item use is marked as one")
+    Check(Find("cooldown", function(e) return e.hidden and e.active and e.duration == nil end) == 1, "a hidden cooldown keeps only that it runs")
+    Check(Find("cooldown", function(e) return e.duration == 120 and e.remaining == 110 end) == 1, "the time left is read once it can be")
+    Check(Find("cooldown", function(e) return e.spell == "mending" end) == 0, "a spell never cast gets no cooldown")
+end
+
 -- bounded
 local big = DL.Recorder.New(api)
 big:Start()

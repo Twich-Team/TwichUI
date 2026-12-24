@@ -16,8 +16,22 @@ Rec.MAX_SECONDS = 1800
 Rec.SCHEMA = "twichui.devlab.recording/1"
 Rec.EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE", "UNIT_AURA", "UNIT_HEALTH",
     "SPELL_UPDATE_COOLDOWN", "ADDON_RESTRICTION_STATE_CHANGED", "ENCOUNTER_START", "ENCOUNTER_END",
-    "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED" }
-Rec.PLAYER_ONLY = { UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_SUCCEEDED = true }
+    "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_START", "BAG_UPDATE_DELAYED" }
+Rec.PLAYER_ONLY = { UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_CHANNEL_START = true }
+
+-- every item carried or worn that casts something when used, so that its cast can be told from a spell
+local function ItemSpells()
+    local out, bags = {}, C_Container
+    local function Add(id)
+        local spell = id and C_Item and C_Item.GetItemSpell and select(2, C_Item.GetItemSpell(id))
+        if spell then out[#out + 1] = { spell = spell, item = id, name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(id) } end
+    end
+    for bag = 0, 4 do
+        for slot = 1, bags and bags.GetContainerNumSlots(bag) or 0 do Add(bags.GetContainerItemID(bag, slot)) end
+    end
+    for slot = 1, 19 do Add(GetInventoryItemID and GetInventoryItemID("player", slot)) end
+    return out
+end
 
 function Rec.LiveApi()
     return {
@@ -29,6 +43,14 @@ function Rec.LiveApi()
         cooldown = C_Spell and C_Spell.GetSpellCooldown,
         isPrayer = function(id, name) local S = R.EchoesSpell; return S ~= nil and S.Matches(id, name) end,
         prayerCast = R.EchoesSpell and R.EchoesSpell.CAST_ID,
+        itemSpells = ItemSpells,
+        spellName = C_Spell and C_Spell.GetSpellName,
+        castTime = C_Spell and C_Spell.GetSpellInfo and function(id) local i = C_Spell.GetSpellInfo(id); return i and i.castTime end,
+        baseCooldown = GetSpellBaseCooldown,
+        channel = UnitChannelInfo and function()
+            local _, _, _, from, to, _, _, spell = UnitChannelInfo("player")
+            return { from = from, to = to, spell = spell }
+        end,
     }
 end
 
@@ -116,8 +138,16 @@ function Rec:Restrictions()
     end
     local was = self.restrict
     if auras ~= was.auras or identity ~= was.identity then
+        local lifted = was.auras and not auras
         was.auras, was.identity = auras, identity
         self:Push{ kind = "restrict", auras = auras, identity = identity }
+        -- what changed while they were hidden is read as soon as they can be, not at the next aura event
+        if lifted then
+            local tokens = {}
+            for token in pairs(self.units) do tokens[#tokens + 1] = token end
+            table.sort(tokens)
+            for _, token in ipairs(tokens) do self:Auras(token) end
+        end
     end
 end
 
@@ -171,30 +201,92 @@ function Rec:Health(token)
     end
 end
 
-function Rec:Cooldown()
-    local id = self.api.prayerCast
-    if not id or type(self.api.cooldown) ~= "function" then return end
+-- the cooldown of one spell, recorded when it changes. Hidden timing is never stored: only whether the game says
+-- one is running, which it does not hide
+function Rec:Spell(id)
     local ok, info = pcall(self.api.cooldown, id)
-    if not ok or type(info) ~= "table" then return end
-    local start, duration, gcd = info.startTime, info.duration, info.isOnGCD
+    if not ok or type(info) ~= "table" then return false end
+    local start, duration, gcd, active = info.startTime, info.duration, info.isOnGCD, info.isActive
     local hidden = not (self:Plain(start) and self:Plain(duration))
-    if hidden ~= self.restrict.cooldowns then
+    if self:Plain(gcd) and gcd == true then return hidden end
+    local was, spell = self.cooldowns[id], SpellKey(self, id)
+    if hidden then
+        if self:Plain(active) and type(active) == "boolean" then
+            local key = active and "running" or nil
+            if key ~= was then
+                self.cooldowns[id] = key
+                self:Push{ kind = "cooldown", spell = spell, hidden = true, active = active }
+            end
+        end
+    elseif type(duration) == "number" and type(start) == "number" then
+        local key = duration > 0 and (start .. "/" .. duration) or nil
+        if key ~= was then
+            self.cooldowns[id] = key
+            local left = key and math.floor((start + duration - self.api.time()) * 10 + 0.5) / 10
+            self:Push{ kind = "cooldown", spell = spell, duration = duration, remaining = left or nil }
+        end
+    end
+    return hidden
+end
+
+function Rec:Cooldown()
+    if type(self.api.cooldown) ~= "function" then return end
+    local hidden, read = false, false
+    for _, id in ipairs(self.watch) do
+        hidden = self:Spell(id) or hidden
+        read = true
+    end
+    if read and hidden ~= self.restrict.cooldowns then
         self.restrict.cooldowns = hidden
         self:Push{ kind = "restrict", cooldowns = hidden }
     end
-    if hidden or type(duration) ~= "number" or (self:Plain(gcd) and gcd == true) then return end
-    local key = tostring(start) .. "/" .. tostring(duration)
-    if key ~= self.lastCooldown then
-        self.lastCooldown = key
-        self:Push{ kind = "cooldown", spell = "mending", duration = duration }
+end
+
+function Rec:Watch(id)
+    for _, known in ipairs(self.watch) do if known == id then return end end
+    self.watch[#self.watch + 1] = id
+end
+
+-- items seen are remembered for the whole recording: the last potion leaves the bags as it is drunk
+function Rec:Items()
+    if type(self.api.itemSpells) ~= "function" then return end
+    local ok, list = pcall(self.api.itemSpells)
+    for _, it in ipairs(ok and list or {}) do
+        if self:Plain(it.spell) and self:Plain(it.item) and self:Plain(it.name) then self.items[it.spell] = it end
     end
+end
+
+-- what the game says about your own cast: its name, how long it takes and its usual cooldown
+function Rec:Cast(id, target)
+    self:Watch(id)
+    local spell = SpellKey(self, id)
+    local e = { kind = "cast", spell = spell, target = target }
+    local name = self:Read(self.api.spellName, id)
+    if type(name) == "string" then e.name = name end
+    local time = self:Read(self.api.castTime, id)
+    if type(time) == "number" and time > 0 then e.castTime = time / 1000 end
+    local base = self:Read(self.api.baseCooldown, id)
+    if type(base) == "number" and base > 0 then e.base = base / 1000 end
+    local item = self.items[id]
+    if item then e.item, e.itemName = item.item, item.name end
+    self:Push(e)
+end
+
+function Rec:Channel()
+    local info = self:Read(self.api.channel)
+    if type(info) ~= "table" then return end
+    local from, to, id = info.from, info.to, info.spell
+    if not (self:Plain(from) and self:Plain(to) and self:Plain(id)) or type(from) ~= "number" or type(to) ~= "number" or not id then return end
+    self:Push{ kind = "channel", spell = SpellKey(self, id), duration = math.floor((to - from) / 100 + 0.5) / 10 }
 end
 
 function Rec:Start()
     self.events, self.units, self.state, self.counts, self.sent = {}, {}, {}, {}, {}
     self.restrict = { auras = false, identity = false, cooldowns = false }
-    self.recording, self.truncated, self.lastAt, self.lastCooldown = true, false, 0, nil
+    self.recording, self.truncated, self.lastAt = true, false, 0
+    self.cooldowns, self.items, self.watch = {}, {}, { self.api.prayerCast }
     self.started = self.api.time()
+    self:Items()
     self:Roster()
     self:Restrictions()
     if self:Read(self.api.combat) == true then self:Push{ kind = "combat", on = true } end
@@ -206,11 +298,13 @@ function Rec:Handle(event, ...)
     local a, b, c, d = ...
     self:Restrictions()
     if event == "PLAYER_REGEN_DISABLED" then self:Push{ kind = "combat", on = true }
-    elseif event == "PLAYER_REGEN_ENABLED" then self:Push{ kind = "combat", on = false }
+    elseif event == "PLAYER_REGEN_ENABLED" then self:Push{ kind = "combat", on = false }; self:Cooldown()
     elseif event == "GROUP_ROSTER_UPDATE" then self:Roster()
     elseif event == "UNIT_AURA" then if self:Plain(a) then self:Auras(a) end
     elseif event == "UNIT_HEALTH" then if self:Plain(a) then self:Health(a) end
     elseif event == "SPELL_UPDATE_COOLDOWN" then self:Cooldown()
+    elseif event == "BAG_UPDATE_DELAYED" then self:Items()
+    elseif event == "UNIT_SPELLCAST_CHANNEL_START" then if self:Plain(a) and a == "player" then self:Channel() end
     elseif event == "ENCOUNTER_START" then self:Push{ kind = "encounter", name = self:Plain(b) and b or "Encounter", phase = 1 }
     elseif event == "ENCOUNTER_END" then self:Push{ kind = "encounter", name = false }
     elseif event == "UNIT_SPELLCAST_SENT" then
@@ -225,8 +319,7 @@ function Rec:Handle(event, ...)
         if self:Plain(a) and a == "player" and self:Plain(c) then
             local target = self:Plain(b) and self.sent[b] or nil
             if b and self:Plain(b) then self.sent[b] = nil end
-            local key = self.api.isPrayer and self.api.isPrayer(c) and "mending" or ("spell:" .. tostring(c))
-            self:Push{ kind = "cast", spell = key, target = target }
+            if self:Plain(c) and type(c) == "number" then self:Cast(c, target) end
         end
     end
 end

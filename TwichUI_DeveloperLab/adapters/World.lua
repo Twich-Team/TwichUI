@@ -8,6 +8,7 @@ local function New(run)
     local world = run.world
     local self = {}
     local deaths, wipes, wiped = 0, 0, false
+    local casts, items, last = 0, 0, nil
     local PD = assert(R.PartyDeath, "Party death notice is not loaded")
     local seen, announced = {}, {}
 
@@ -38,6 +39,11 @@ local function New(run)
     function self.apply(_, e)
         Watch()
         if e.kind == "death" then deaths = deaths + 1 end
+        if e.kind == "cast" then
+            casts = casts + 1
+            if e.item then items = items + 1 end
+            last = e.itemName or e.name or e.spell
+        end
         local alive, dead = Count()
         if alive == 0 and dead > 0 and not wiped then
             wiped, wipes = true, wipes + 1
@@ -51,11 +57,12 @@ local function New(run)
         return { alive = alive, dead = dead, deaths = deaths, wipes = wipes, combat = world.combat,
             encounter = enc and enc.name or "none", phase = enc and enc.phase or 0, bossHealth = enc and enc.health or 0,
             killed = p and p.killed or 0, total = p and p.total or 0,
-            notices = #announced, noticed = table.concat(announced, ", ") }
+            notices = #announced, noticed = table.concat(announced, ", "), casts = casts, items = items, last = last or "none" }
     end
     function self.describe(_, v)
         return {
             { "Combat", v.combat and "in combat" or "out of combat" },
+            { "Your casts", v.casts }, { "Item uses", v.items }, { "Last", v.last },
             { "Alive", v.alive }, { "Dead", v.dead, v.dead > 0 and "error" or nil },
             { "Deaths", v.deaths }, { "Death notices", v.notices }, { "Announced", v.noticed ~= "" and v.noticed or "nobody" }, { "Wipes", v.wipes, v.wipes > 0 and "error" or nil },
             { "Encounter", v.encounter },
