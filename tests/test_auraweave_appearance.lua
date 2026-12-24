@@ -48,7 +48,7 @@ GetLocale=function() return locale end
 GameFontHighlightSmall={GetFont=function() return "locale-game-font",10,"" end}
 TwichUI={PATH=[[Interface\AddOns\!!!TwichUI\]],MenuStyle={Fonts={Resolve=function(id,fallback)
     fontCalls=fontCalls+1
-    Check((id=="Alegreya Sans Medium" or id=="Other Font") and fallback=="locale-game-font","existing font/media convention")
+    Check((id=="Alegreya Sans Bold" or id=="Other Font") and fallback=="locale-game-font","existing font/media convention")
     return "existing-body-font"
 end}}}
 TwichUIDB={ui={}}

@@ -150,7 +150,7 @@ function M.Font(id)
         if locale == "koKR" or locale == "zhCN" or locale == "zhTW" or locale == "ruRU" then
             return fallback, "locale", fallback
         end
-        choice = "Alegreya Sans Medium"
+        choice = "Alegreya Sans Bold"
     end
     if choice == "default" or choice == "inherit" then return fallback,"default",fallback end
     if fonts and fonts.Resolve then
