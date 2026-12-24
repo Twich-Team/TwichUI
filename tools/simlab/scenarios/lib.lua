@@ -240,17 +240,21 @@ end
 function Lab.PickChoice(v, value)
     v.control:Click()
     local menu = Menu()
-    if not (menu and menu:IsShown() and menu.owner == v.control) then return false, "list did not open for this control" end
-    for _, entry in ipairs(menu.rows) do
-        if entry:IsShown() and entry.choice and entry.choice.value == value then
-            entry:Click()
+    if not (menu and menu:IsShown() and (menu.owner == nil or menu.owner == v.control)) then
+        return false, "list did not open for this control"
+    end
+    for _, row in ipairs(menu.rows) do
+        -- the page window's own list keeps row.choice; the shared design system's list keeps row.entry
+        local entry = row.choice or row.entry
+        if row:IsShown() and entry and entry.value == value then
+            row:Click()
             return true
         end
     end
     return false, "no entry with value " .. tostring(value)
 end
 
-function Lab.MenuShown() local m = Menu(); return m ~= nil and m:IsShown() end
+function Lab.MenuShown() return TwichUI.SettingsWidgets.MenuShown() == true end
 
 -- A plain, sorted text of one saved table, for comparing two runs of the same scenario.
 function Lab.Digest(t)
