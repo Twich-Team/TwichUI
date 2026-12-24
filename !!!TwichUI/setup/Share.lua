@@ -37,6 +37,15 @@ local MAX_CONTROL = 65536
 -- A published layout package, as sent (the packed block: "Z1" and its pieces). Bigger is not offered, not asked about and not
 -- unpacked. At the game's addon-message rate this is several minutes of sending; a real package is far smaller.
 SH.LAYOUT_MAX_WIRE = 786432
+-- A whole setup, as sent. Far above any real one (at the game's addon-message rate this much takes hours); it is
+-- there so that a transfer can't grow without end.
+SH.SETUP_MAX_WIRE = 8 * 1048576
+-- What one control message may unpack to. An honest one compresses a few times over, so MAX_CONTROL of it unpacks
+-- to well under this; only one built to expand comes near.
+SH.CONTROL_MAX_UNPACKED = 1048576
+-- How many control messages one player may make TwichUI open: a burst, then so many a second.
+local CONTROL_BURST, CONTROL_REFILL, MAX_SENDERS = 40, 1, 64
+local STRANGER_PAUSE = 60      -- seconds strangers' whispers go unread after one that expanded too far
 
 SH.outgoing = nil   -- { target, id, stage, sent, total, started, want }
 SH.incoming = {}    -- [sender] = { id, offer, stage, expected, got }
@@ -61,7 +70,26 @@ end
 
 local listeners = {}
 function SH:OnChange(fn) listeners[#listeners + 1] = fn end
-local function Changed() for _, fn in ipairs(listeners) do pcall(fn) end end
+-- Offers are held only while they can still matter. A finished one is kept for a while for the screens
+-- that are showing it, an unanswered one for longer, and only so many at once.
+SH.HELD_MAX = 16
+SH.ENDED_KEPT, SH.ASKING_KEPT = 600, 1800
+local ENDED = { done = true, failed = true, declined = true }
+local function SweepIncoming()
+    local now = GetTime()
+    for sender, inc in pairs(SH.incoming) do
+        if ENDED[inc.stage] then
+            inc.ended = inc.ended or now
+            if now - inc.ended > SH.ENDED_KEPT then SH.incoming[sender] = nil end
+        elseif inc.stage == "asking" and now - (inc.started or now) > SH.ASKING_KEPT then
+            SH.incoming[sender] = nil
+        end
+    end
+end
+local function Changed()
+    SweepIncoming()
+    for _, fn in ipairs(listeners) do pcall(fn) end
+end
 
 local function Fail(where, err)
     SH.lastError = ("%s: %s"):format(where, tostring(err))
@@ -86,6 +114,8 @@ local function Decode(str)
     if not d then return nil end
     d = LibDeflate:DecompressDeflate(d)
     if not d then return nil end
+    -- not deserialized: that is the slow, memory-hungry part
+    if #d > SH.CONTROL_MAX_UNPACKED then return nil, "bloated" end
     local ok, t = LibSerialize:Deserialize(d)
     if ok and type(t) == "table" then return t end
 end
@@ -522,6 +552,8 @@ end
 function SH.DecodeData(blob, done, fail, limits) DecodeBig(blob, done, fail, limits) end
 -- what a layout package may unpack to (DecodeBig's limits): a piece is one SLICE, and the whole is bounded like a package's text
 SH.LAYOUT_DECODE = { piece = SLICE + 1024, out = SLICE, total = 8 * 1048576 }
+-- and a whole setup: the same pieces, with room for the largest real configuration many times over
+SH.SETUP_DECODE = { piece = SLICE + 1024, out = SLICE, total = 64 * 1048576 }
 
 -- A control message as it goes out (the recipient's name is added first; see Send).
 function SH.EncodeControl(msg) return Encode(msg) end
@@ -745,6 +777,12 @@ local function SendData(o, want, wantEM)
     Changed()
     EncodeBig(payload, function(encoded)
         if SH.outgoing ~= o or o.stage ~= "packing" then return end
+        if #encoded > SH.SETUP_MAX_WIRE then
+            o.stage, o.reason = "failed", "Your configuration is larger than TwichUI sends. Save fewer addons and try again."
+            Code(o, "setup-size", o.target)
+            Changed()
+            return
+        end
         SH.SendLanes(o, encoded)
     end, function(err)
         o.stage = "failed"
@@ -869,6 +907,24 @@ local function Validate(t, withData)
     return true
 end
 
+-- The newest received setups are kept, and one still waiting to be applied (after a reload, or when its
+-- addon loads) is kept however old it is. Applying copies the settings, so nothing applied depends on these.
+SH.RECEIVED_KEPT = 10
+local function TrimReceived(newest)
+    local received, list = ST.db.received, {}
+    local waiting = ST.db.pending and ST.db.pending.source
+    for key, pack in pairs(received) do
+        if key ~= newest then list[#list + 1] = { key = key, at = pack.received or pack.created or 0 } end
+    end
+    table.sort(list, function(a, b)
+        if a.at ~= b.at then return a.at > b.at end
+        return a.key < b.key
+    end)
+    for i = SH.RECEIVED_KEPT, #list do
+        if waiting ~= "recv:" .. list[i].key then received[list[i].key] = nil end
+    end
+end
+
 local function StoreReceived(sender, msg)
     local key, scope = ReceivedKey(sender, msg.meta.scope)
     local old = ST.db.received[key]
@@ -923,6 +979,7 @@ local function StoreReceived(sender, msg)
         pack.label = type(label) == "string" and label:gsub("[%c|]", ""):sub(1, 60) or scope
     end
     ST.db.received[key] = pack
+    TrimReceived(key)
     return pack
 end
 
@@ -932,7 +989,60 @@ end
 local handlers = {}
 SH.handlers = handlers   -- other modules add their own message types here
 
+-- One player can only offer so often: a few at once, then one every ten seconds.
+local offerRate, offerRated = {}, 0
+local function MayOffer(sender, dist)
+    if dist == "LOOP" then return true end
+    local now = GetTime()
+    local b = offerRate[sender]
+    if not b then
+        if offerRated >= 64 then offerRate, offerRated = {}, 0 end
+        b = { tokens = 6, at = now }
+        offerRate[sender], offerRated = b, offerRated + 1
+    end
+    b.tokens = math.min(6, b.tokens + (now - b.at) / 10)
+    b.at = now
+    if b.tokens < 1 then
+        Trace("ignored", "offers-too-fast", sender)
+        return false
+    end
+    b.tokens = b.tokens - 1
+    return true
+end
+
+-- Room for one more offer: the oldest finished one goes first, then the oldest unanswered one (a player
+-- you don't trust before one you do). A transfer under way is never dropped.
+local function MakeRoom(sender)
+    SweepIncoming()
+    if SH.incoming[sender] then return true end
+    local held, pick, pickRank, pickAt = 0, nil, nil, nil
+    for other, inc in pairs(SH.incoming) do
+        held = held + 1
+        local rank = ENDED[inc.stage] and 1 or inc.stage == "asking" and (ST.db.trusted[other] and 3 or 2)
+        local at = inc.ended or inc.started or 0
+        if rank and (not pick or rank < pickRank or (rank == pickRank and at < pickAt)) then
+            pick, pickRank, pickAt = other, rank, at
+        end
+    end
+    if held < SH.HELD_MAX then return true end
+    if not pick then return false end
+    SH.incoming[pick] = nil
+    return true
+end
+
+local function Count(v) return type(v) == "number" and v >= 0 and v < 2 ^ 31 end
+
+-- What an offer has to look like before it is held or shown.
+local function WellFormed(msg)
+    return type(msg.id) == "string" and #msg.id <= 24 and Validate(msg.tables)
+        and (msg.label == nil or (type(msg.label) == "string" and #msg.label <= 200))
+        and (msg.scope == nil or type(msg.scope) == "string")
+        and (msg.addons == nil or Count(msg.addons))
+        and (msg.bytes == nil or Count(msg.bytes))
+end
+
 handlers.offer = function(sender, msg, dist)
+    if not MayOffer(sender, dist) then return end
     local route = RouteFromArrival(dist, sender)
     if not R:Enabled("acceptSetups") then
         Send(sender, { t = "reply", id = msg.id, accept = false, reason = "off" }, "ALERT", route)
@@ -942,7 +1052,14 @@ handlers.offer = function(sender, msg, dist)
         Send(sender, { t = "reply", id = msg.id, accept = false, reason = "version" }, "ALERT", route)
         return
     end
-    if type(msg.tables) ~= "table" then return end
+    if not WellFormed(msg) then
+        SH.lastDropped = ("offer from %s was not well formed"):format(tostring(sender))
+        SH.droppedCode = "offer-malformed"
+        Trace("ignored", SH.droppedCode, sender)
+        return
+    end
+    if not MakeRoom(sender) then return end
+    if msg.addons then msg.addons = math.floor(msg.addons) end
     SH.incoming[sender] = { id = msg.id, offer = msg, stage = "asking", got = 0, expected = 0, route = route, parts = {}, started = GetTime() }
     Trace("offer-received", "via " .. tostring(dist), sender)
     Changed()
@@ -1003,6 +1120,11 @@ handlers.incoming = function(sender, msg)
             Changed()
             return
         end
+    elseif (tonumber(msg.size) or 0) > SH.SETUP_MAX_WIRE + 1024 then
+        inc.stage = "failed"; inc.reason = "Their configuration is larger than TwichUI takes."
+        Code(inc, "setup-size", sender)
+        Changed()
+        return
     end
     inc.stage = "receiving"
     inc.expected = tonumber(msg.size) or 0
@@ -1058,6 +1180,7 @@ local function PlainText(s, max)
 end
 
 handlers.layoutoffer = function(sender, msg, dist)
+    if not MayOffer(sender, dist) then return end
     local route = RouteFromArrival(dist, sender)
     if not R:Enabled("acceptSetups") then
         Send(sender, { t = "reply", id = msg.id, accept = false, reason = "off" }, "ALERT", route)
@@ -1084,6 +1207,7 @@ handlers.layoutoffer = function(sender, msg, dist)
     local inc = { id = msg.id, kind = "layout", stage = "asking", got = 0, expected = 0, route = route, parts = {}, started = GetTime(),
         offer = { pkg = msg.pkg, revision = tonumber(msg.revision), hash = msg.hash, size = size,
             title = PlainText(msg.title, 80), by = PlainText(msg.by, 40), variants = tonumber(msg.variants) } }
+    if not MakeRoom(sender) then return end
     SH.incoming[sender] = inc
     Trace("layout-offer-received", "via " .. tostring(dist), sender)
     Changed()
@@ -1193,7 +1317,41 @@ function SH.LayoutReceived(sender, inc, msg, joined)
     C_Timer.After(0, Check)
 end
 
+-- Unpacking costs time before anything about the message can be checked, and LibDeflate has no output limit, so
+-- what is limited is how often one player can ask for it. A player whose message expands too far is not read
+-- again this session.
+local buckets, senders, bloated, strangersUntil = {}, 0, {}, 0
+local function Stranger(sender, dist)
+    if dist ~= "WHISPER" then return false end
+    if (ST.db and ST.db.trusted[sender]) or SH.incoming[sender] then return false end
+    if SH.outgoing and SH.SameName(SH.outgoing.target, sender) then return false end
+    return not (InMyGroup(sender) or InMyGuild(sender))
+end
+local function MayRead(sender, dist)
+    if dist == "LOOP" then return true end
+    if bloated[sender] then return false, "muted-sender" end
+    local now = GetTime()
+    if now < strangersUntil and Stranger(sender, dist) then return false, "strangers-paused" end
+    local b = buckets[sender]
+    if not b then
+        if senders >= MAX_SENDERS then buckets, senders = {}, 0 end
+        b = { tokens = CONTROL_BURST, at = now }
+        buckets[sender], senders = b, senders + 1
+    end
+    b.tokens = math.min(CONTROL_BURST, b.tokens + (now - b.at) * CONTROL_REFILL)
+    b.at = now
+    if b.tokens < 1 then return false, "sender-too-fast" end
+    b.tokens = b.tokens - 1
+    return true
+end
+
+-- A value the game hides can't be read or compared, so a message carrying one is left alone.
+local function Restricted(a, b, c)
+    return issecretvalue and (issecretvalue(a) or issecretvalue(b) or issecretvalue(c)) and true or false
+end
+
 OnControl = function(_, text, dist, sender)
+    if Restricted(text, dist, sender) then return end
     sender = SH.FullName(sender)
     if type(text) ~= "string" or #text > MAX_CONTROL then
         SH.lastDropped = ("oversized message from %s"):format(tostring(sender))
@@ -1201,8 +1359,22 @@ OnControl = function(_, text, dist, sender)
         Trace("ignored", SH.droppedCode, sender)
         return
     end
-    local okDecode, msg = pcall(Decode, text)
+    local may, whyNot = MayRead(sender, dist)
+    if not may then
+        SH.lastDropped = ("unread message from %s (%s)"):format(tostring(sender), whyNot)
+        SH.droppedCode = whyNot
+        Trace("ignored", whyNot, sender)
+        return
+    end
+    local okDecode, msg, tooBig = pcall(Decode, text)
     if not okDecode then Fail("reading a message", msg) return end
+    if tooBig then
+        bloated[sender], strangersUntil = true, GetTime() + STRANGER_PAUSE
+        SH.lastDropped = ("a message from %s unpacked far larger than any real one"):format(tostring(sender))
+        SH.droppedCode = "control-expanded"
+        Trace("ignored", SH.droppedCode, sender)
+        return
+    end
     if not msg or type(msg.t) ~= "string" then
         SH.lastDropped = ("undecodable message from %s (%d bytes)"):format(tostring(sender), #text)
         SH.droppedCode = "undecodable-message"
@@ -1235,6 +1407,7 @@ end
 -- Data lanes: "<id>:<index>:<count>:<piece>". Pieces are kept only for a
 -- transfer we accepted from that sender; everything else is ignored.
 OnLane = function(_, text, dist, sender)
+    if Restricted(text, dist, sender) then return end
     if not R:Enabled("setupSharing") then return end
     if not SH.Receivable(dist) then return end
     sender = SH.FullName(sender)
@@ -1245,18 +1418,18 @@ OnLane = function(_, text, dist, sender)
     idx, n = tonumber(idx), tonumber(n)
     if not idx or not n or n < 1 or n > #LANES or idx < 1 or idx > n then return end
     inc.lanes = inc.lanes or {}
-    if inc.kind == "layout" then
-        -- a layout transfer is bounded as it arrives: one count of pieces, and no more bytes than the offer allowed
-        if inc.laneCount and inc.laneCount ~= n then return end
-        inc.laneCount = n
-        local had = inc.lanes[idx] and #inc.lanes[idx] or 0
-        inc.laneBytes = (inc.laneBytes or 0) - had + (#text - rest + 1)
-        if inc.laneBytes > SH.LAYOUT_MAX_WIRE + 1024 then
-            inc.lanes, inc.stage, inc.reason = nil, "failed", "The package is larger than it said it would be."
-            Code(inc, "layout-size", sender)
-            Changed()
-            return
-        end
+    -- bounded as it arrives: one count of pieces, and no more bytes than a transfer of this kind may be
+    local layout = inc.kind == "layout"
+    if inc.laneCount and inc.laneCount ~= n then return end
+    inc.laneCount = n
+    local had = inc.lanes[idx] and #inc.lanes[idx] or 0
+    inc.laneBytes = (inc.laneBytes or 0) - had + (#text - rest + 1)
+    if inc.laneBytes > (layout and SH.LAYOUT_MAX_WIRE or SH.SETUP_MAX_WIRE) + 1024 then
+        inc.lanes, inc.stage = nil, "failed"
+        inc.reason = layout and "The package is larger than it said it would be." or "Their configuration is larger than TwichUI takes."
+        Code(inc, layout and "layout-size" or "setup-size", sender)
+        Changed()
+        return
     end
     inc.lanes[idx] = text:sub(rest)
     inc.last = GetTime()
@@ -1294,7 +1467,7 @@ OnLane = function(_, text, dist, sender)
         Changed()
         -- a layout package is bounded input from another player: damaged bytes end the transfer and are not raised as an error
         if inc.kind ~= "layout" then Fail("unpacking the configuration", err) end
-    end, inc.kind == "layout" and SH.LAYOUT_DECODE or nil)
+    end, inc.kind == "layout" and SH.LAYOUT_DECODE or SH.SETUP_DECODE)
 end
 
 AceComm:RegisterComm(PREFIX, OnControl)
@@ -1344,6 +1517,7 @@ end
 
 -- Receive progress: count raw chunks on the data lanes as they arrive.
 R:On("CHAT_MSG_ADDON", function(prefix, text, _, sender)
+    if Restricted(prefix, text, sender) then return end
     if not LANE_SET[prefix] then return end
     local inc = SH.incoming[SH.FullName(sender)]
     if inc and inc.stage == "receiving" then

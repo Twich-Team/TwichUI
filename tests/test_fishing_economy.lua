@@ -110,6 +110,15 @@ assert(F2.Economy.Item(FISH1).total == 200, "delayed prices become available aft
 assert(F2.Economy.Item(FISH1, 9007199254740991).total == nil, "unsafe copper multiplication remains missing")
 print("PASSED economy persistence, vendor and delayed pricing")
 
+-- Item details arrive one at a time and mostly for other things: only an item still waiting for them is read again.
+loading = true; F2.Economy.Invalidate(); F2.Economy.Item(FISH1); W2.Advance(1)
+loading = false
+F2.Economy.ItemReady(CLAM); W2.Advance(1)
+assert(F2.Economy.Item(FISH1).pending, "another item's details leave the cache alone")
+F2.Economy.ItemReady(FISH1); F2.Economy.Item(FISH1); W2.Advance(1)
+assert(F2.Economy.Item(FISH1).total == 200, "a waiting item is priced again when its details arrive")
+print("PASSED item details reread only what was waiting")
+
 local unknown = E.Calculate({ direct = { [PEARL] = 1 }, containers = { [CLAM] = { caught = 10, opened = 2, unopened = 0 } } })
 assert(not unknown.complete and unknown.missing == 8, "historical containers without queue/content evidence remain incomplete")
 -- A fish can be both a direct catch and container contents in the same session.

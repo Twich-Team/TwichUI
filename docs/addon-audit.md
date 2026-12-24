@@ -18,25 +18,25 @@ Paths are relative to the repository root. `T/` means `!!!TwichUI/`.
 
 | Status | ID | Area | Finding | Evidence | Effort |
 |---|---|---|---|---|---|
-| [ ] | A01 | Hardening | Any player's whisper is unpacked before any switch, rate or size-after-unpack check | Confirmed | M |
-| [ ] | A02 | Hardening | An accepted setup transfer has no size limit | Confirmed | M |
-| [ ] | A03 | Memory | Every player who offers a setup is remembered for the whole session | Confirmed | S |
-| [ ] | A04 | Memory | The error recorder's lookup table grows without limit | Confirmed | S |
-| [ ] | A05 | Tests | Two tests fail on the combined branch | Confirmed | S |
-| [ ] | A06 | Performance | Fishing throws away its price cache on every item-info event | Confirmed (cost suspected) | S |
-| [ ] | A07 | Saved data | Received setups pile up in saved data with no cap | Confirmed | M |
-| [ ] | A08 | Hardening | Setup sharing does not guard against restricted ("secret") values | Confirmed gap, effect suspected | S |
-| [ ] | A09 | Bug | A malformed setup offer is stored and can raise errors later | Confirmed | S |
+| [x] | A01 | Hardening | Any player's whisper is unpacked before any switch, rate or size-after-unpack check | Confirmed | M |
+| [x] | A02 | Hardening | An accepted setup transfer has no size limit | Confirmed | M |
+| [x] | A03 | Memory | Every player who offers a setup is remembered for the whole session | Confirmed | S |
+| [x] | A04 | Memory | The error recorder's lookup table grows without limit | Confirmed | S |
+| [x] | A05 | Tests | Two tests fail on the combined branch | Confirmed | S |
+| [x] | A06 | Performance | Fishing throws away its price cache on every item-info event | Confirmed (cost suspected) | S |
+| [x] | A07 | Saved data | Received setups pile up in saved data with no cap | Confirmed | M |
+| [x] | A08 | Hardening | Setup sharing does not guard against restricted ("secret") values | Confirmed gap, effect suspected | S |
+| [x] | A09 | Bug | A malformed setup offer is stored and can raise errors later | Confirmed | S |
 | [ ] | A10 | Performance | Download and install size: 112 MB of the add-on is uncompressed dungeon maps | Confirmed | M |
-| [ ] | A11 | Performance | Action bar glows listen to every unit's auras while in a group | Confirmed (cost suspected) | S |
-| [ ] | A12 | Performance | Echoes of Faith slot display allocates a log row on every aura event | Confirmed | S |
-| [ ] | A13 | Bug | A failing navigation ticker reports an error every frame | Confirmed | S |
-| [ ] | A14 | Cleanup | Eight messenger textures appear unused | Suspected | S |
-| [ ] | A15 | Repository | 37 MB of generated test output is committed | Confirmed | S |
+| [x] | A11 | Performance | Action bar glows listen to every unit's auras while in a group | Confirmed (cost suspected) | S |
+| [x] | A12 | Performance | Echoes of Faith slot display allocates a log row on every aura event | Confirmed | S |
+| [x] | A13 | Bug | A failing navigation ticker reports an error every frame | Confirmed | S |
+| [x] | A14 | Cleanup | Eight messenger textures appear unused | Suspected | S |
+| [-] | A15 | Repository | 37 MB of generated test output is committed | Confirmed | S |
 | [ ] | A16 | Maintainability | Several files are over 2,000 lines | Confirmed | L |
 | [ ] | A17 | Hardening | Multi-part addon messages are buffered before TwichUI can check them | Suspected | M |
 | [ ] | A18 | Memory | Large map textures may stay loaded after their window closes | Suspected | S |
-| [ ] | A19 | Hardening | Two places write the global `_` | Confirmed | S |
+| [x] | A19 | Hardening | Two places write the global `_` | Confirmed | S |
 
 Suggested order: A01 to A04 together (they are small), then A19, A05, A06 and A07.
 
@@ -64,13 +64,15 @@ Suggested order: A01 to A04 together (they are small), then A19, A05, A06 and A0
 
 ### A05. Failing tests
 Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then moved to `4bad392`; the five failures were rerun there and three now pass. The other 446 were not rerun.
-- [ ] `tests/test_gear_window.lua`: `TwichUI_Settings/center/Materials.lua:13` indexes `R.DesignTheme`, which the test's mock never loads. Likely a test fix (load the design files), not a game bug.
-- [ ] `tests/test_layout_wizard_ui.lua:231`: the check "title, a short description and traits" fails. Not yet investigated, so it could be a stale expectation or a real regression.
+- [x] `tests/test_gear_window.lua`: `TwichUI_Settings/center/Materials.lua:13` indexes `R.DesignTheme`, which the test's mock never loads. Likely a test fix (load the design files), not a game bug.
+- [x] `tests/test_layout_wizard_ui.lua:231`: the check "title, a short description and traits" fails. Not yet investigated, so it could be a stale expectation or a real regression.
+- **Done:** both were stale tests. The gear window mock now loads the design tokens. The wizard check still expected "centre" after the text was respelled "center", so there was no regression.
 
 ### A06. Fishing price cache reset on every item-info event
 - **Where:** `TwichUI_Fishing/Economy.lua:199` registers `E.Invalidate` (`:26`) for `GET_ITEM_INFO_RECEIVED`.
 - **Why it matters:** the game fires this once per item as data arrives, often hundreds in a burst (bags, auction house, tooltips from any add-on). Each one empties the cache and queue and repaints listeners, even for items Fishing does not care about.
 - **Fix:** react only to item IDs that are actually waiting, or coalesce into one invalidation per second, and do nothing while Fishing is not shown.
+- **Done:** an item is read again only when its own details arrive, and a burst repaints once.
 
 ### A07. Received setups are kept forever
 - **Where:** `T/setup/Share.lua:925` (`ST.db.received[key] = pack`); only a manual delete removes one (`T/setup/Setups.lua:790`).
@@ -96,26 +98,31 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 - **Where:** `T/glows/Controller.lua:349` (`groupFrame:RegisterEvent("UNIT_AURA")`), `:523`.
 - **Why it matters:** while out of combat in a group this runs for every unit, including nameplates, then filters by name. Each party or raid change schedules a full (coalesced) evaluation.
 - **Fix:** register party units with `RegisterUnitEvent` on a few small frames, and measure before doing more for raids. It is already off in combat and when group buffs are off.
+- **Done:** one frame per party or raid unit, so nameplate and other auras never reach the add-on. Needs an in-game check in a group.
 
 ### A12. Allocation per aura event in the Echoes slot display
 - **Where:** `T/echoes/Slots.lua:101-107` (`Record`), called at `:176`.
 - **Why it matters:** two new tables per aura event to keep a 20-row diagnostic log, including in combat. Only when the slot display option is on.
 - **Fix:** record only while diagnostics tracing is on, or reuse the 20 rows.
+- **Done:** the 20 log rows are reused.
 
 ### A13. Navigation ticker error flood
 - **Where:** `T/nav/Nav.lua:813-815`.
 - **Why it matters:** a ticker that fails is called and reported again every frame while a destination is set. That floods the error window and allocates constantly.
 - **Fix:** report once and remove the ticker, as `T/npcs/Minimap.lua` and `T/timeflow/Main.lua` already do.
+- **Done:** each failing ticker is reported once. It keeps being called, so a passing fault recovers.
 
 ### A14. Possibly unused art
 - **Where:** `T/media/echoes/messenger/Messenger{Comet,Dissolve,Ember,Trail}_{128,256}.tga` (about 1.3 MB).
 - **Why it matters:** the asset audit finds no reference. The paths could be built at run time, so check the messenger code before removing.
 - **Fix:** confirm, then move them to `assets/archive/`. The audit also lists five auction textures as "kept but unsure".
+- **Done:** nothing draws these four (`MessengerArt.lua` only builds Core, Halo, Wisps, Dust and Arrival). Moved to `assets/archive/`.
 
 ### A15. Generated test output in git
 - **Where:** `test-output/` (340 tracked files, 37 MB). `docs/` is 239 MB and `.git` 783 MB.
 - **Why it matters:** slower clones and noisy searches (old copies of settings pages show up beside the real ones). It does not ship, because `.pkgmeta` ignores it.
 - **Fix:** `git rm -r --cached test-output` and add it to `.gitignore`. Do not rewrite history.
+- **Rejected:** this finding was wrong. `test-output/` is already ignored and CI refuses new files there. The 340 tracked files are history kept on purpose by `docs/audits/repository-evidence-cleanup.md`, and docs link to them.
 
 ### A16. Very large files
 - **Where:** `T/adventure/Journal.lua` (3,402 lines), `T/setup/TwichConfig.lua` (3,218), `T/setup/Window.lua` (2,751), `T/modules/RestedXPSkin.lua` (2,693), `TwichUI_Settings/Window.lua` (2,658).
@@ -136,6 +143,7 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 - **Where:** `T/npcs/FilterMenu.lua:312`, `TwichUI_Settings/pages/Fishing.lua:58`.
 - **Why it matters:** writing a global from add-on code can spread taint to game code that reads `_`, which shows up as hard-to-trace blocked actions.
 - **Fix:** declare `local _` in each place.
+- **Done:** both places now avoid the global.
 
 ## Checked and looked sound
 - Saved-data loading, repair and newer-version protection (`T/Persist.lua`).

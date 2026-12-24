@@ -228,7 +228,7 @@ do
   Check(ra.t >= top and ra.b <= bottom and rb.t >= top and rb.b <= bottom, ("both layout cards are fully in view (%.0f-%.0f and %.0f-%.0f of %d-%d)"):format(ra.t, ra.b, rb.t, rb.b, top, bottom))
   Check(rb.t >= ra.b and page.frame.h <= VIEW_H, "one under the other, and the page needs no scrolling (" .. page.frame.h .. ")")
   Check(a.hasPic and b.hasPic and a.pic.shown and b.pic.shown, "each has its illustration")
-  Check(Says(win, "Classic Adventure") and Says(win, "Compact Adventure") and Says(win, "Chat lower left") and Says(win, "Open screen centre"), "title, a short description and traits")
+  Check(Says(win, "Classic Adventure") and Says(win, "Compact Adventure") and Says(win, "Chat lower left") and Says(win, "Open screen center"), "title, a short description and traits")
   Check(not Says(win, "EllesmereUI: its modules") and not Says(win, "The unit frames and action bars sit low"), "the long account is not in the cards")
   Expand(win, "Layout details")
   Check(Says(win, "EllesmereUI: its modules, their layout links") and Says(win, "The unit frames and action bars sit low"), "Layout details has it for the chosen layout")

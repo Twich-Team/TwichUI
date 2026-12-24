@@ -137,11 +137,12 @@ local function Refresh(unit)
     end
 end
 
+-- Runs on every aura event, combat included: once the ring is full its oldest row is filled in again.
 local function Record(event)
-    local row = { t = GetTime(), event = event, combat = InCombatLockdown and InCombatLockdown() or false, shown = {} }
+    local row = #X.log >= 20 and table.remove(X.log, 1) or { shown = {} }
+    row.t, row.event, row.combat = GetTime(), event, InCombatLockdown and InCombatLockdown() or false
     for _, unit in ipairs(UNITS) do row.shown[unit] = Shown(slots[unit]) end
     X.log[#X.log + 1] = row
-    if #X.log > 20 then table.remove(X.log, 1) end
 end
 
 local function BuildAll()

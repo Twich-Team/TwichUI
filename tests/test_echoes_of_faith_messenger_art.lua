@@ -146,9 +146,12 @@ Check(A.Path("core", 128):find("_128$") and A.Path("core", 129):find("_256$"), "
 -- Binary contract of supplied runtime artwork. Source crops/atlas are never paths
 -- selected by the renderer; opaque black alpha is deliberately neutral only in ADD.
 local stems = { "Core", "Halo", "Wisps", "Dust", "Arrival", "Comet", "Trail", "Dissolve", "Ember" }
+local archived = { Comet = true, Trail = true, Dissolve = true, Ember = true }   -- kept, not shipped: nothing draws them
 for _, stem in ipairs(stems) do
     for _, size in ipairs({ 128, 256 }) do
-        local path = ROOT .. "media/echoes/messenger/Messenger" .. stem .. "_" .. size .. ".tga"
+        local folder = archived[stem] and REPO .. "assets/archive/addon-media/echoes/messenger/"
+            or ROOT .. "media/echoes/messenger/"
+        local path = folder .. "Messenger" .. stem .. "_" .. size .. ".tga"
         local file = assert(io.open(path, "rb")); local bytes = file:read("*a"); file:close()
         local w = bytes:byte(13) + bytes:byte(14) * 256
         local h = bytes:byte(15) + bytes:byte(16) * 256
