@@ -105,11 +105,19 @@ function V.HistoryFor(item,variant,market,timedOut,options)
     end
     return chart
 end
+-- Browse rows carry no commodity flag, so ask the game; a commodity is bought by quantity from either the browse list or its own book.
+local function IsCommodityRow(r)
+    if not r then return false end
+    if r.liveKind=="commodity" then return true end
+    if r.liveKind~="browse" or not r.itemKey or not C_AuctionHouse or not C_AuctionHouse.GetItemKeyInfo then return false end
+    local ok,info=pcall(C_AuctionHouse.GetItemKeyInfo,r.itemKey)
+    return ok and type(info)=="table" and W.Plain(info.isCommodity)==true
+end
 -- Pinned purchase footer: a single-item buyout shows no quantity box and its price on the button; an editable quantity says
 -- what the total is at this price, or that it spans price tiers (the exact total is quoted by the existing purchase flow).
 local function Footer(p,chosen)
     local d=p.detail
-    local commodity=chosen~=nil and chosen.liveKind=="commodity"
+    local commodity=IsCommodityRow(chosen)
     d.quantity:SetShown(commodity);d.quantityLabel:SetShown(commodity);d.quantityHint:SetShown(commodity)
     local height=commodity and 132 or 62
     d.footer:SetShown(chosen~=nil and p.liveMode==true)
@@ -124,7 +132,8 @@ local function Footer(p,chosen)
             if price then text="Review buyout · "..Money(price) end
         else
             local q=tonumber(d.quantity:GetText())
-            if q and q>0 and chosen.qty and q<=chosen.qty and chosen.unit then d.quantityHint:SetText("Estimated at this tier: "..Money(chosen.unit*q))
+            if chosen.liveKind=="browse" then d.quantityHint:SetText(q and q>0 and "Exact total on review" or "Items to buy")
+            elseif q and q>0 and chosen.qty and q<=chosen.qty and chosen.unit then d.quantityHint:SetText("Estimated at this tier: "..Money(chosen.unit*q))
             elseif q and q>0 then d.quantityHint:SetText("Spans price tiers · exact total on review")
             else d.quantityHint:SetText("Items to buy") end
         end
@@ -141,7 +150,7 @@ Detail = function(p)
     d.data = chosen
     d.buy:SetEnabled(A.Live() and p.liveMode==true and chosen~=nil and chosen.source=="live" and (chosen.commodity or chosen.auctionID~=nil and chosen.total~=nil)
         and W.AuctionReads.Available() and W.AuctionReads.Pending()==0)
-    local commodity=chosen and chosen.liveKind=="commodity"
+    local commodity=IsCommodityRow(chosen)
     d.quantity:SetEnabled(A.Live() and commodity and W.AuctionReads.Pending()==0)
     if not commodity then d.quantity:SetText("1") end
     if chosen and d.quantityItem~=chosen.item then
