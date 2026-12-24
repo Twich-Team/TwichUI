@@ -13,7 +13,7 @@ for key in ([[adventure adventureTracker barGlows buffBack camping chatClean chr
 
 function S.CardArt(key)
     if key == "support" then key = "troubleshooting" end   -- no art of its own yet
-    return ART[key] and (R.DesignTheme.Root .. "Cards\\" .. key .. ".tga") or nil
+    return ART[key] and (R.DesignTheme.Root .. "Cards\\" .. key) or nil
 end
 
 -- Fills a box with 2:1 art without stretching it. A wider box trims the sky and keeps the dark lower band; a

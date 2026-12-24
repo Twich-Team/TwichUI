@@ -636,7 +636,7 @@ local function Assistant(w, width, top, height, done, expand)
                     card.art:SetVertexColor(2.6, 2.6, 2.6)
                 else
                     card.art:SetSize(PW2, PW2 / 2)
-                    card.art:SetTexture(R.DesignTheme.Root .. "Cards\\" .. c.art .. ".tga")
+                    card.art:SetTexture(R.DesignTheme.Root .. "Cards\\" .. c.art)
                     card.art:SetVertexColor(1, 1, 1)
                 end
                 if step == 3 then card:SetSelected((pick[3] or current) == c.value)
