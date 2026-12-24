@@ -455,7 +455,10 @@ function SharedLayouts.label(n) return n == 1 and "1 layout" or (("%d layouts"):
 
 function SharedLayouts.export()
     local list = {}
-    for _, entry in ipairs(Studio().List("layout")) do list[#list + 1] = Studio().Clean("layout", entry) end
+    for _, entry in ipairs(Studio().List("layout")) do
+        -- TC.onlyLayout: sharing one layout from Layout Studio, set only while that package is composed
+        if not TC.onlyLayout or entry.name == TC.onlyLayout then list[#list + 1] = Studio().Clean("layout", entry) end
+    end
     if #list == 0 then return nil end
     return { layouts = list }
 end

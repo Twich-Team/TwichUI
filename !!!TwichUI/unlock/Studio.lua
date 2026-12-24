@@ -13,7 +13,6 @@ R.LayoutStudio = S
 
 local MAX, NAME = 20, 40
 local KIND = { layout = "unlockLayouts", preset = "unlockPresets" }
-local PREFIX = { layout = "TUIL1:", preset = "TUIP1:" }
 
 local function InCombat() return InCombatLockdown and InCombatLockdown() end
 local function Ui() return type(TwichUIDB) == "table" and type(TwichUIDB.ui) == "table" and TwichUIDB.ui or nil end
@@ -306,22 +305,8 @@ function S.Undo()
 end
 
 ---------------------------------------------------------------------------
--- Sharing as a text code. Reading is strict: size, shape and types are checked before anything is kept.
+-- Sharing goes through the addon channels (setup/TwichConfig.lua). Reading is strict: size, shape and types are checked before anything is kept.
 ---------------------------------------------------------------------------
-local function Libs()
-    local serial = LibStub and LibStub("LibSerialize", true)
-    local deflate = LibStub and LibStub("LibDeflate", true)
-    return serial, deflate
-end
-
-function S.Export(kind, entry)
-    local serial, deflate = Libs()
-    if not (serial and deflate and PREFIX[kind]) then return nil end
-    local data = U.Copy(entry)
-    data.bundled, data.hint = nil, nil
-    return PREFIX[kind] .. deflate:EncodeForPrint(deflate:CompressDeflate(serial:Serialize(data)))
-end
-
 local function Plain(t, depth, count)
     if depth > 4 then return false end
     for k, v in pairs(t) do
@@ -338,7 +323,7 @@ local function Plain(t, depth, count)
     return true
 end
 
--- A received layout or preset as this addon would store it, or nil when it is not one. Used by codes and sharing.
+-- A received layout or preset as this addon would store it, or nil when it is not one. Used by sharing.
 function S.Clean(kind, data)
     if not (type(data) == "table" and Plain(data, 1, { 0 })) then return nil end
     if kind == "layout" then
@@ -356,20 +341,3 @@ end
 function S.Keep(kind, entry) return Add(kind, U.Copy(entry)) end
 S.MAX = MAX
 
-function S.Import(text)
-    text = tostring(text or ""):gsub("%s", "")
-    local serial, deflate = Libs()
-    local kind
-    for k, prefix in pairs(PREFIX) do if text:sub(1, #prefix) == prefix then kind = k end end
-    if not (kind and serial and deflate) or #text > 20000 then return false, "not-a-code" end
-    local bytes = deflate:DecodeForPrint(text:sub(#PREFIX[kind] + 1))
-    local raw = bytes and deflate:DecompressDeflate(bytes)
-    if not raw or #raw > 100000 then return false, "damaged" end
-    local ok, fine, data = pcall(serial.Deserialize, serial, raw)
-    if not (ok and fine) then return false, "damaged" end
-    local entry = S.Clean(kind, data)
-    if not entry then return false, "damaged" end
-    local added, why = Add(kind, entry)
-    if not added then return false, why end
-    return true, kind, added
-end

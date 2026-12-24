@@ -8,11 +8,11 @@ local function Combat()
     if InCombatLockdown and InCombatLockdown() then R.Print("That has to wait until you're out of combat.") return true end
 end
 local WHY = { combat = "Wait until you're out of combat.", editing = "Leave Unlock Mode first.", full = "You have 20 already; delete one first.",
-    ["not-a-code"] = "That isn't a TwichUI layout or preset code.", damaged = "That code is damaged or incomplete.",
     profile = "The profile changed. Nothing was saved.", failed = "Something couldn't be saved." }
 local function Why(code) return WHY[code] or "That couldn't be done." end
 
 local function SwitchName(key)
+    if key == "foodDrink" then return "Food & Drink" end
     local page = R.SettingsKit.pages[key]
     return page and page.name or (key:gsub("(%l)(%u)", "%1 %2"):gsub("^%l", string.upper):gsub(" (%u)", function(c) return " " .. c:lower() end))
 end
@@ -453,184 +453,200 @@ local function SceneCard(parent, ctx, width, click)
     return card
 end
 
-local FINISHES = { { "charcoal_panel", "Charcoal", "The original, a cool dark grey." },
-    { "charcoal_leather", "Leather", "The darkest, close to black." }, { "worked_iron", "Worked Iron", "Neutral, between the two above." },
-    { "warm_charcoal_bronze", "Warm Bronze", "Brown-tinted, the lightest." } }
-local PRESET_ICON = { [1] = [[Interface\Icons\INV_Misc_Note_01]], [2] = [[Interface\Icons\INV_Misc_Map_01]],
-    [3] = [[Interface\Icons\INV_Misc_Gem_Variety_01]] }
+local FINISHES = { { "charcoal_panel", "Charcoal", "A cool dark grey. The original." },
+    { "charcoal_leather", "Leather", "The darkest, close to black." }, { "worked_iron", "Worked Iron", "A neutral grey, between the others." },
+    { "warm_charcoal_bronze", "Warm Bronze", "Brown-tinted, and the lightest." } }
+-- the features' own card art, one for each shipped preset in turn
+local PRESET_ART = { "markers", "navigation", "workshop" }
+
+-- what a preset turns on, in words
+local function Includes(preset)
+    local names = {}
+    for key, on in pairs(preset.switches) do if on then names[#names + 1] = SwitchName(key) end end
+    table.sort(names)
+    if #names == 0 then return "Turns features off." end
+    local more = #names - 2
+    if more > 0 then
+        for i = #names, 3, -1 do names[i] = nil end
+        return table.concat(names, ", ") .. " and " .. more .. " more"
+    end
+    return table.concat(names, ", ")
+end
 
 ---------------------------------------------------------------------------
--- The setup assistant: features, layout and window finish on the left, each optional; the screen they would give on
--- the right, with the list of what changes.
+-- The setup assistant: the screen the choices would give, large, then one step's choices at a time under it. Each step
+-- is optional and shows what is picked; nothing changes until Apply setup.
 ---------------------------------------------------------------------------
-local function Assistant(w, width, top, done, expand)
+local function Assistant(w, width, top, height, done, expand)
     local Studio, ctx = R.LayoutStudio, w.ctx
     local sw, sh = ScreenSize()
-    local pick = {}
+    local pick, step, first = {}, 1, 0
     local root = CreateFrame("Frame", nil, w)
-    U.Place(root, w, 0, top, width, 700)
-    local LEFT = 392
-    local RIGHT = width - LEFT
-    local inner = CreateFrame("Frame", nil, root)
-    inner:SetPoint("TOPLEFT", 0, 0)
-    inner:SetSize(LEFT - 32, 640)
-    local layoutPage = 0
-    local heads = {}
-    for i, name in ipairs({ "Features", "Layout", "Window finish" }) do
-        local head = CreateFrame("Frame", nil, inner)
-        head:SetSize(LEFT - 32, 26)
-        head.number = C.Text(ctx, head, "sectionTitle", tostring(i), "agedBrass")
-        head.number:SetPoint("LEFT", 2, 0)
-        head.name = C.Text(ctx, head, "sectionTitle", name, "titleText")
-        head.name:SetPoint("LEFT", 24, 0)
-        heads[i] = head
-    end
-    local stage = U.Panel(root, LEFT - 12, 0, RIGHT + 12, math.floor((RIGHT) * sh / sw) + 12)
+    U.Place(root, w, 0, top, width, height - top)
+    local SLOTS, CARD = 4, 96
+    local CW = math.floor((width - 2 * 34 - (SLOTS - 1) * 10) / SLOTS)
+    local PH = math.min(height - top - 14 - 56 - 44 - CARD, math.floor((width - 68) * sh / sw))
+    local PW = math.floor(PH * sw / sh)
+    local X0 = math.floor((width - math.max(PW, width - 68)) / 2)
+    local COL = width - 2 * X0
+    local INFO = PH + 14
+    local STEPS, STRIP = INFO + 56, INFO + 100
+    local stage = CreateFrame("Frame", nil, root)
+    U.Place(stage, root, math.floor((width - PW) / 2), 0, PW, PH)
     local mini = Scene(stage, ctx)
-    mini.Size(RIGHT)
+    mini.Size(PW)
     mini.frame:SetPoint("CENTER")
     local shown, shownOpts
     Stage(ctx, mini, function() expand(shown, shownOpts, "Live preview") end)
-    local below = math.floor(RIGHT * sh / sw) + 24
-    local heading = U.Text(root, "Live preview", "heading", LEFT, below, RIGHT - 260)
-    local changes = U.Text(root, "", "body", LEFT, below + 30, RIGHT - 250)
-    local status = U.Text(root, "", "muted", LEFT, 648, RIGHT - 250)
+    local heading = U.Text(root, "Live preview", "heading", X0, INFO, COL - 360)
+    local changes = U.Text(root, "", "muted", X0, INFO + 24, COL - 360)
+    changes:SetMaxLines(2)
     local clear, apply, Refresh
 
-    local CW = math.floor((LEFT - 32 - 8) / 2)
-    local prev = U.Button(inner, "<", 0, 0, 28, function() layoutPage = layoutPage - 2 Refresh() end, "secondary", 24)
-    local nxt = U.Button(inner, ">", 0, 0, 28, function() layoutPage = layoutPage + 2 Refresh() end, "secondary", 24)
-    local features, layouts, finishes = {}, {}, {}
-    local function Grid(cards, i, y, height)
-        cards[i]:ClearAllPoints()
-        cards[i]:SetPoint("TOPLEFT", inner, "TOPLEFT", (i - 1) % 2 * (CW + 8), -(y + math.floor((i - 1) / 2) * (height + 8)))
-        cards[i]:Show()
+    local tabs = {}
+    local TW = math.floor((COL - 2 * 8) / 3)
+    for i = 1, 3 do
+        tabs[i] = U.Button(root, "", X0 + (i - 1) * (TW + 8), STEPS, TW, function() step, first = i, 0 Refresh() end, "secondary", 34)
+    end
+
+    local strip = CreateFrame("Frame", nil, root)
+    U.Place(strip, root, 0, STRIP, width, CARD)
+    local function Page(by) first = first + by * SLOTS Refresh() end
+    local prev = U.Button(strip, "<", 0, math.floor(CARD / 2) - 16, 28, function() Page(-1) end, "secondary", 32)
+    local nxt = U.Button(strip, ">", width - 28, math.floor(CARD / 2) - 16, 28, function() Page(1) end, "secondary", 32)
+    strip:EnableMouseWheel(true)
+    strip:SetScript("OnMouseWheel", function(_, delta) Page(delta > 0 and -1 or 1) end)
+
+    -- one card shape for all three steps: a picture, a name and what it does
+    local PW2, PH2 = 84, 56
+    local cards = {}
+    local function Choice(slot)
+        if cards[slot] then return cards[slot] end
+        local card = U.Card(strip, 34 + (slot - 1) * (CW + 10), 0, CW, CARD, function(self)
+            pick[step] = self.value or nil
+            Refresh()
+        end)
+        card.art = card:CreateTexture(nil, "ARTWORK")
+        card.art:SetPoint("LEFT", 10, 0)
+        card.scene = Scene(card, ctx, true)
+        card.scene.Size(PW2)
+        card.scene.frame:SetPoint("LEFT", 10, 0)
+        card.scene.frame:SetFrameLevel(card:GetFrameLevel() + 1)
+        card.name = C.Text(ctx, card, "body", "", "titleText")
+        card.name:SetPoint("TOPLEFT", PW2 + 20, -12)
+        card.name:SetWidth(CW - PW2 - 26)
+        card.name:SetJustifyH("LEFT")
+        card.name:SetWordWrap(false)
+        card.detail = C.Text(ctx, card, "supporting", "", "supportText")
+        card.detail:SetPoint("TOPLEFT", PW2 + 20, -34)
+        card.detail:SetWidth(CW - PW2 - 30)
+        card.detail:SetJustifyH("LEFT")
+        card.detail:SetJustifyV("TOP")
+        card.detail:SetMaxLines(3)
+        card:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(self.name:GetText())
+            GameTooltip:AddLine(self.tip, 0.85, 0.85, 0.85, true)
+            GameTooltip:Show()
+        end)
+        card:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        cards[slot] = card
+        return card
+    end
+
+    local function Choices()
+        local out = {}
+        if step == 1 then
+            out[1] = { name = "Keep mine", detail = "Your features stay as they are.", art = "profiles" }
+            local bundled = 0
+            local function Add(p)
+                local art = "reminders"
+                if p.bundled then bundled = bundled + 1 art = PRESET_ART[(bundled - 1) % #PRESET_ART + 1] end
+                out[#out + 1] = { value = p, name = p.name, detail = Includes(p), tip = p.hint, art = art }
+            end
+            for _, p in ipairs(Studio.BundledPresets()) do Add(p) end
+            for _, p in ipairs(Studio.List("preset")) do Add(p) end
+        elseif step == 2 then
+            out[1] = { name = "Keep mine", detail = "Everything stays where it is.", layout = false }
+            for _, p in ipairs(Studio.List("layout")) do
+                local moved = #(Studio.LayoutChanges(p))
+                out[#out + 1] = { value = p, name = p.name, layout = p,
+                    detail = moved == 0 and "Matches your screen now." or moved == 1 and "Moves 1 element." or ("Moves %d elements."):format(moved) }
+            end
+            if #out == 1 then out[1].detail = "Save a layout on the Layouts tab to choose it here." end
+        else
+            for _, f in ipairs(FINISHES) do out[#out + 1] = { value = f[1], name = f[2], detail = f[3], material = f[1] } end
+        end
+        return out
     end
 
     local function Lines()
         local lines = {}
         if pick[1] then
             local on, off = Studio.PresetChanges(pick[1])
-            for _, key in ipairs(on) do lines[#lines + 1] = "Turns on " .. SwitchName(key) end
-            for _, key in ipairs(off) do lines[#lines + 1] = "Turns off " .. SwitchName(key) end
+            for _, key in ipairs(on) do lines[#lines + 1] = "turns on " .. SwitchName(key) end
+            for _, key in ipairs(off) do lines[#lines + 1] = "turns off " .. SwitchName(key) end
         end
         if pick[2] then
             for _, line in ipairs((Studio.LayoutChanges(pick[2]))) do lines[#lines + 1] = line end
         end
         if pick[3] then
-            for _, f in ipairs(FINISHES) do if f[1] == pick[3] then lines[#lines + 1] = "Window finish: " .. f[2] end end
+            for _, f in ipairs(FINISHES) do if f[1] == pick[3] then lines[#lines + 1] = "window finish: " .. f[2] end end
         end
-        if #lines == 0 then lines[1] = "Pick on the left. Nothing changes until you press Apply setup, and you can undo it." end
-        return lines
+        if #lines == 0 then return "Choose below. Nothing changes until you press Apply setup, and you can undo it." end
+        return "Applying changes: " .. table.concat(lines, "; ")
     end
 
     function Refresh()
-        local y = 0
-        local function Head(i)
-            heads[i]:ClearAllPoints()
-            heads[i]:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, -y)
-            y = y + 30
-        end
-        -- features
-        Head(1)
-        local presets = { false }
-        for _, p in ipairs(Studio.BundledPresets()) do presets[#presets + 1] = p end
-        for _, p in ipairs(Studio.List("preset")) do presets[#presets + 1] = p end
-        for i = 1, math.max(#presets, #features) do
-            local card = features[i]
-            local p = presets[i]
-            if p == nil then card:Hide() else
-                if not card then
-                    card = Card(inner, ctx, function(self) pick[1] = self.value or nil Refresh() end)
-                    card:SetSize(CW, 54)
-                    card.icon = card:CreateTexture(nil, "ARTWORK")
-                    card.icon:SetSize(24, 24)
-                    card.icon:SetPoint("LEFT", 10, 0)
-                    card.label:ClearAllPoints()
-                    card.label:SetPoint("LEFT", 42, 0)
-                    card.label:SetPoint("RIGHT", -26, 0)
-                    card.label:SetWordWrap(true)
-                    features[i] = card
-                end
-                card.value = p or nil
-                card.label:SetText(p and p.name or "Keep mine")
-                card.tip = p and (p.hint or "Your own preset.") or "Features stay as they are."
-                card.icon:SetTexture(not p and [[Interface\Icons\INV_Misc_Key_03]] or p.bundled and PRESET_ICON[(i - 2) % 3 + 1]
-                    or [[Interface\Icons\INV_Misc_Book_09]])
-                card.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-                card:SetChosen(p and pick[1] and pick[1].name == p.name or not p and not pick[1])
-                Grid(features, i, y, 54)
-            end
-        end
-        y = y + math.ceil(#presets / 2) * 62 + 8
-        -- layout: two at a time, the arrows bring the others
-        local saved = { false }
-        for _, p in ipairs(Studio.List("layout")) do saved[#saved + 1] = p end
-        layoutPage = math.max(0, math.min(layoutPage, math.floor((#saved - 1) / 2) * 2))
-        prev:ClearAllPoints() prev:SetPoint("TOPRIGHT", inner, "TOPRIGHT", -34, -(y + 2))
-        nxt:ClearAllPoints() nxt:SetPoint("TOPRIGHT", inner, "TOPRIGHT", 0, -(y + 2))
-        prev:SetShown(#saved > 2) nxt:SetShown(#saved > 2)
-        prev:SetEnabled(layoutPage > 0) nxt:SetEnabled(layoutPage + 2 < #saved)
-        Head(2)
-        local ch = math.floor((CW - 8) * sh / sw) + 36
-        for slot = 1, 2 do
-            local p = saved[layoutPage + slot]
-            local card = layouts[slot]
-            if p == nil then
-                if card then card:Hide() end
-            else
-                if not card then
-                    card = SceneCard(inner, ctx, CW, function(self) pick[2] = self.value or nil Refresh() end)
-                    layouts[slot] = card
-                end
-                card.value = p or nil
-                card.label:SetText(p and p.name or "Keep mine")
-                local draft, marked
-                if p then local _, d = Studio.LayoutChanges(p) draft, marked = d, { against = d.original } else draft = CurrentDraft() end
-                card:Draw(draft, marked)
-                card:SetChosen(p and pick[2] == p or not p and not pick[2])
-                Grid(layouts, slot, y, ch)
-            end
-        end
-        if #saved == 1 then
-            heads.none = heads.none or C.Text(ctx, inner, "supporting", "", "supportText")
-            heads.none:SetText("Save a layout on the Layouts tab to choose it here.")
-            heads.none:SetWidth(CW)
-            heads.none:ClearAllPoints()
-            heads.none:SetPoint("TOPLEFT", inner, "TOPLEFT", CW + 14, -(y + 24))
-            heads.none:Show()
-        elseif heads.none then heads.none:Hide() end
-        y = y + ch
-        y = y + 8
-        -- window finish
-        Head(3)
         local current = R.DesignAppearance and (R.DesignAppearance.Get("material.window"):gsub("^Materials/", ""))
-        for i, f in ipairs(FINISHES) do
-            local card = finishes[i]
-            if not card then
-                card = Card(inner, ctx, function(self) pick[3] = self.value Refresh() end)
-                card:SetSize(CW, 56)
-                local swatch = card:CreateTexture(nil, "ARTWORK")
-                swatch:SetPoint("TOPLEFT", 4, -4)
-                swatch:SetPoint("TOPRIGHT", -4, -4)
-                swatch:SetHeight(22)
-                swatch:SetTexture(R.DesignTheme.Asset("Materials/" .. f[1]))
-                swatch:SetVertexColor(1.6, 1.6, 1.6)
-                card.value = f[1]
-                card.label:SetText(f[2])
-                card.tip = f[3]
-                finishes[i] = card
+        local finish
+        for _, f in ipairs(FINISHES) do if f[1] == (pick[3] or current) then finish = f[2] end end
+        local picked = { pick[1] and pick[1].name or "Keep mine", pick[2] and pick[2].name or "Keep mine", finish or "Keep mine" }
+        for i, title in ipairs({ "1  Features", "2  Layout", "3  Window finish" }) do
+            tabs[i]:SetLabel(title .. ":  " .. picked[i])
+            tabs[i]:SetSelected(step == i)
+        end
+
+        local list = Choices()
+        first = math.max(0, math.min(first, math.floor((#list - 1) / SLOTS) * SLOTS))
+        for slot = 1, SLOTS do
+            local c = list[first + slot]
+            if not c then
+                if cards[slot] then cards[slot]:Hide() end
+            else
+                local card = Choice(slot)
+                card:Show()
+                card.value = c.value
+                card.name:SetText(c.name)
+                card.detail:SetText(c.detail)
+                card.tip = c.tip or c.detail
+                card.scene.frame:SetShown(c.layout ~= nil)
+                card.art:SetShown(c.layout == nil)
+                if c.layout ~= nil then
+                    local draft, marked
+                    if c.layout then local _, d = Studio.LayoutChanges(c.layout) draft, marked = d, { against = d.original }
+                    else draft = CurrentDraft() end
+                    card.scene.Draw(draft, marked)
+                    Deaden(card.scene.frame)
+                elseif c.material then
+                    -- the materials are all close to black: brightened here so they can be told apart
+                    card.art:SetSize(PW2, PH2)
+                    card.art:SetTexture(R.DesignTheme.Asset("Materials/" .. c.material))
+                    card.art:SetVertexColor(2.6, 2.6, 2.6)
+                else
+                    card.art:SetSize(PW2, PW2 / 2)
+                    card.art:SetTexture(R.DesignTheme.Root .. "Cards\\" .. c.art .. ".tga")
+                    card.art:SetVertexColor(1, 1, 1)
+                end
+                if step == 3 then card:SetSelected((pick[3] or current) == c.value)
+                else card:SetSelected(pick[step] == nil and c.value == nil
+                    or pick[step] ~= nil and c.value ~= nil and (c.value == pick[step] or step == 1 and c.value.name == pick[step].name)) end
             end
-            card:SetChosen((pick[3] or current) == f[1])
-            Grid(finishes, i, y, 56)
         end
-        local lines = Lines()
-        if #lines > 8 then
-            local more = #lines - 7
-            while #lines > 7 do table.remove(lines) end
-            lines[8] = "and " .. more .. " more"
-        end
-        changes:SetText(table.concat(lines, "\n"))
+        prev:SetShown(#list > SLOTS) nxt:SetShown(#list > SLOTS)
+        prev:SetEnabled(first > 0) nxt:SetEnabled(first + SLOTS < #list)
+
+        changes:SetText(Lines())
         local draft, opts = nil, {}
         if pick[2] then
             local _, d = Studio.LayoutChanges(pick[2])
@@ -642,19 +658,19 @@ local function Assistant(w, width, top, done, expand)
         local any = pick[1] ~= nil or pick[2] ~= nil or pick[3] ~= nil
         apply:SetEnabled(any)
         clear:SetEnabled(any)
-        status:SetText("")
     end
 
-    apply = U.Button(root, "Apply setup", width - 200, below, 200, function()
+    apply = U.Button(root, "Apply setup", X0 + COL - 200, INFO + 6, 200, function()
         if Combat() then return end
-        U.Arm(apply, "setup", "Apply setup", "Apply now", function() status:SetText("Press again to apply. You can undo it.") end, function()
+        U.Arm(apply, "setup", "Apply setup", "Apply now", function() heading:SetText("Press again to apply. You can undo it.") end, function()
             local ok, why = Studio.ApplySetup(pick[1], pick[2], pick[3])
             local message = ok and "Applied. Use Undo to put things back." or Why(why)
             if ok then pick = {} end
+            heading:SetText("Live preview")
             done(message)
         end)
-    end, "primary", 40)
-    clear = U.Button(root, "Start over", width - 200, below + 48, 200, function() pick = {} Refresh() end, "secondary", 32)
+    end, "primary", 34)
+    clear = U.Button(root, "Start over", X0 + COL - 200 - 128, INFO + 6, 120, function() pick = {} Refresh() end, "secondary", 34)
     return root, Refresh
 end
 
@@ -681,28 +697,36 @@ S.Register("layoutStudio", function(w)
 
     -- The page is one height, whatever the screen: the window is scaled as a whole. The picture takes what the
     -- row of cards and the actions under it leave.
-    local TOP, HEIGHT, SLOTS = 46, 726, 6
-    local CW = math.floor((width - 2 * 34 - (SLOTS - 1) * 10) / SLOTS)
-    local CH = math.floor((CW - 8) * sh / sw) + 36
-    local PH = math.min(HEIGHT - TOP - 16 - 68 - CH, math.floor((width - 24) * sh / sw))
-    local PW = math.floor(PH * sw / sh)
-    local INFO, STRIP = TOP + PH + 22, TOP + PH + 84
+    local TOP, HEIGHT, SLOTS = 46, 726, 5
+    -- the picture, what is picked and the cards share one column; the paging arrows sit just outside it
+    local COL, CW, CH = width - 68, 0, 0
+    for _ = 1, 3 do
+        CW = math.floor((COL - (SLOTS - 1) * 10) / SLOTS)
+        CH = math.floor((CW - 8) * sh / sw) + 36
+        COL = math.min(width - 68, math.floor((HEIGHT - TOP - 76 - CH) * sw / sh))
+    end
+    CW = math.floor((COL - (SLOTS - 1) * 10) / SLOTS)
+    CH = math.floor((CW - 8) * sh / sw) + 36
+    local X0 = math.floor((width - COL) / 2)
+    local PW, PH = COL, math.floor(COL * sh / sw)
+    local INFO, STRIP = TOP + PH + 14, TOP + PH + 76
 
     local page = CreateFrame("Frame", nil, w)
     U.Place(page, w, 0, 0, width, HEIGHT)
-    local stage = U.Panel(page, 0, TOP, width, PH + 16)
+    local stage = CreateFrame("Frame", nil, page)   -- no panel behind it: the picture has its own frame
+    U.Place(stage, page, X0, TOP, PW, PH)
     local mini = Scene(stage, ctx)
     mini.Size(PW)
     mini.frame:SetPoint("CENTER")
     local expand = Expander(w)
     local shown, shownOpts, shownName
     Stage(ctx, mini, function() expand(shown, shownOpts, shownName) end)
-    local title = U.Text(page, "", "heading", 0, INFO, 440)
+    local title = U.Text(page, "", "heading", X0, INFO, 440)
     title:SetWordWrap(false)
-    local hint = U.Text(page, "", "muted", 0, INFO + 24, 440)
+    local hint = U.Text(page, "", "muted", X0, INFO + 24, 440)
     hint:SetMaxLines(2)
 
-    -- one small box for the things that need typing: a name, or a code
+    -- one small box for the one thing that needs typing: a name
     local ask = C.Floating(ctx, page)
     ask:SetSize(600, 112)
     ask:SetPoint("BOTTOM", page, "TOPLEFT", width / 2, -(STRIP - 6))
@@ -711,7 +735,7 @@ S.Register("layoutStudio", function(w)
     ask:Hide()
     local askTitle = U.Text(ask, "", "body", 18, 14, 560)
     local field = C.Input(ctx, ask, 564, "", function() end)
-    field:SetMaxLetters(20000)
+    field:SetMaxLetters(48)
     U.Place(field, ask, 18, 36)
     local askGo
     local ok = U.Button(ask, "Save", 354, 72, 110, function() if askGo then askGo(field:GetText()) end end, "primary", 30)
@@ -747,14 +771,6 @@ S.Register("layoutStudio", function(w)
         ask:Hide()
         Refresh()
     end
-    local function Import(text)
-        local good, kind, entry = Studio.Import(text)
-        if good then mode, chosen, notice = kind, 0, "Imported \"" .. entry.name .. "\"."
-        else notice = Why(kind) end
-        ask:Hide()
-        Refresh()
-    end
-
     -- your screen as it is, then the saved ones
     local function Entries()
         local out = {}
@@ -795,11 +811,9 @@ S.Register("layoutStudio", function(w)
         notice = made and ("Made \"" .. made.name .. "\".") or Why(why)
         Refresh()
     end)
-    share = Action("Share code", "secondary", function()
+    share = Action("Share", "secondary", function()
         local entry = Chosen()
-        local text = entry and Studio.Export(mode, entry)
-        if not text then return end
-        Ask("Press Ctrl+C to copy the code for \"" .. entry.name .. "\", then send it.", text, "Done", function() ask:Hide() end)
+        if entry then S.ShareDialog({ feature = "unlockLayouts", layout = entry.name }) end
     end)
     delete = Action("Delete", "destructive", function()
         local entry, index = Chosen()
@@ -809,43 +823,34 @@ S.Register("layoutStudio", function(w)
         end)
     end)
 
-    -- the row of cards: what there is to pick from pages by the arrows; saving and importing stay at the end
+    -- the row of cards: what there is to pick from pages by the arrows; saving follows the last one
     local first = 0
     local strip = CreateFrame("Frame", nil, page)
     U.Place(strip, page, 0, STRIP, width, CH)
     local cards = {}
-    local function Page(step) first = first + step * (SLOTS - 2) Refresh() end
-    local prev = U.Button(strip, "<", 0, math.floor(CH / 2) - 16, 28, function() Page(-1) end, "secondary", 32)
-    local nxt = U.Button(strip, ">", width - 28, math.floor(CH / 2) - 16, 28, function() Page(1) end, "secondary", 32)
+    local function Page(step) first = first + step * (SLOTS - 1) Refresh() end
+    local prev = U.Button(strip, "<", X0 - 34, math.floor(CH / 2) - 16, 28, function() Page(-1) end, "secondary", 32)
+    local nxt = U.Button(strip, ">", X0 + COL + 6, math.floor(CH / 2) - 16, 28, function() Page(1) end, "secondary", 32)
     strip:EnableMouseWheel(true)
     strip:SetScript("OnMouseWheel", function(_, delta) Page(delta > 0 and -1 or 1) end)
-    local function Slot(i) return 34 + (i - 1) * (CW + 10) end
+    local function Slot(i) return X0 + (i - 1) * (CW + 10) end
     local function Special(slot, icon, label, click)
         local card = Card(strip, ctx, click)
         card:SetSize(CW, CH)
         card:SetPoint("TOPLEFT", Slot(slot), 0)
         local size = math.min(48, CH - 42)
-        local art
-        if icon == "share" then   -- the Design Studio's share glyph, as on the Sharing tab
-            art = card:CreateTexture(nil, "ARTWORK")
-            art:SetTexture(R.DesignTheme.Utility("share", "brass", 64))
-            size = 30
-        else
-            art = card:CreateTexture(nil, "ARTWORK")
-            R.Icons.Apply(art, icon, size)
-        end
+        local art = card:CreateTexture(nil, "ARTWORK")
+        R.Icons.Apply(art, icon, size)
         art:SetSize(size, size)
         art:SetPoint("CENTER", 0, 12)
         card.label:SetText(label)
         card.label:SetPoint("BOTTOMRIGHT", -6, 8)
         return card
     end
-    local saveCard = Special(SLOTS - 1, "settingsLayout", "Save current layout", function()
+    local saveCard = Special(SLOTS, "settingsLayout", "Save current layout", function()
         Ask(mode == "layout" and "Name this layout" or "Name these features", "", "Save", Save)
     end)
-    Special(SLOTS, "share", "Import a code", function() Ask("Paste a layout or preset code", "", "Import", Import) end)
-
-    local assistant, repaint = Assistant(w, width, TOP, function(message) notice = message mode = "layout" Refresh() end, expand)
+    local assistant, repaint = Assistant(w, width, TOP, HEIGHT, function(message) notice = message mode = "layout" Refresh() end, expand)
 
     function Refresh()
         if not Studio then return end
@@ -859,7 +864,7 @@ S.Register("layoutStudio", function(w)
         saveCard.label:SetText(mode == "layout" and "Save current layout" or "Save current features")
         local entries = Entries()
         if chosen > #entries then chosen = 0 end
-        local total, room = #entries + 1, SLOTS - 2
+        local total, room = #entries + 1, SLOTS - 1
         first = math.max(0, math.min(first, math.floor((total - 1) / room) * room))
         for slot = 1, room do
             local i = first + slot
@@ -887,6 +892,8 @@ S.Register("layoutStudio", function(w)
         end
         prev:SetShown(total > room) nxt:SetShown(total > room)
         prev:SetEnabled(first > 0) nxt:SetEnabled(first + room < total)
+        saveCard:ClearAllPoints()
+        saveCard:SetPoint("TOPLEFT", Slot(math.min(room, total - first) + 1), 0)
 
         local entry, index = Chosen()
         title:SetText(entry and entry.name or "Your screen now")
@@ -898,7 +905,10 @@ S.Register("layoutStudio", function(w)
                 opts.against = draft.original
                 if #lines == 0 then lines = { "Matches your screen now." } end
             end
-            says = entry and "Applying changes: " .. table.concat(lines, "; ")
+            local names = {}
+            for i = 1, math.min(3, #lines) do names[i] = lines[i]:match("^(.-):") end
+            says = entry and (#names == 0 and lines[1] or "Apply moves " .. table.concat(names, ", ")
+                .. (#lines > 3 and (" and %d more"):format(#lines - 3) or "") .. ".")
                 or "Point at anything in the picture. Pick a saved layout to compare."
         elseif entry then
             local on, off = Studio.PresetChanges(entry)
@@ -916,18 +926,19 @@ S.Register("layoutStudio", function(w)
         -- only the actions that mean something, packed against the right edge
         local list = {}
         if entry then
-            list = index and { apply, rename, copy, share, delete } or { apply, copy, share }
+            list = index and { apply, rename, copy, delete } or { apply, copy }
+            if index and mode == "layout" then table.insert(list, 4, share) end
         end
         for _, b in ipairs({ apply, rename, copy, share, delete }) do b:Hide() end
-        local x = width
+        local x = X0 + COL
         for i = #list, 1, -1 do
             x = x - list[i]:GetWidth()
             U.Place(list[i], page, x, INFO + 6)
             list[i]:Show()
             x = x - 8
         end
-        title:SetWidth(x - 8)
-        hint:SetWidth(x - 8)
+        title:SetWidth(x - X0 - 8)
+        hint:SetWidth(x - X0 - 8)
         hint:SetText(notice ~= "" and notice or says)
     end
     w.hasWorkspace = true
