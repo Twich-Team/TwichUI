@@ -23,10 +23,10 @@ local BIND=Options({"any","boe","nobind"},{any="Any binding",boe="Unbound bind-o
 -- What a transfer rule can check, in the fixed order it is read. The model has one filter of each kind, all of them
 -- required, then two item lists that override them; there are no groups and no order to change.
 local KINDS={
-    {key="cats",name="Category",brief="Any of the chosen categories",icon="INV_Misc_Bag_10",scope="filter"},
-    {key="qualities",name="Quality",brief="Any of the chosen qualities",icon="INV_Misc_Gem_Emerald_02",scope="filter"},
-    {key="equip",name="Equipment",brief="Equipment, or everything else",icon="INV_Chest_Plate01",scope="filter"},
-    {key="bind",name="Binding",brief="Bind-on-equip or unbound items",icon="INV_Misc_Key_03",scope="filter"},
+    {key="cats",name="Category",brief="The kinds you choose",icon="INV_Misc_Bag_10",scope="filter"},
+    {key="qualities",name="Quality",brief="The rarities you choose",icon="INV_Misc_Gem_Emerald_02",scope="filter"},
+    {key="equip",name="Equipment",brief="Gear or not gear",icon="INV_Chest_Plate01",scope="filter"},
+    {key="bind",name="Binding",brief="How the item binds",icon="INV_Misc_Key_03",scope="filter"},
     {key="include",name="Specific items",brief="The exact items you pick",icon="INV_Misc_Bag_08",scope="items"},
     {key="exclude",name="Never include",brief="These items never match",icon="INV_Misc_Note_01",scope="exception"},
 }
