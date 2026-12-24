@@ -46,12 +46,13 @@ ORIGINAL.update({'flipbook/edge_shimmer_breath_8f.tga': 'e5547f7d4cc90e5409d8614
  'fx/tip_glint.tga': 'e984737c8e862f13ed59c545393699b78400f0d64b55e977a2920ea3ffe2fe3e'})
 THEMES = ("shadow", "holy", "fire", "nature", "frost", "arcane", "physical")
 # Made by assets/auraweave/derive_ink.py.
-DERIVED = {"fill/ink_base.tga", "ink/motes.tga", "ink/tip.tga"} | {f"ink/wisps_{theme}.tga" for theme in THEMES}
+DERIVED = {"fill/ink_base.tga"} | {f"ink/{name}.tga" for name in
+    ("motes", "tip", "glow", "spark", "mask_edge", "mask_edge_rev", "mask_bar")} | {f"ink/wisps_{theme}.tga" for theme in THEMES}
 # The kit FX and flipbooks: kept byte for byte in assets/archive/auraweave/ and never shipped.
-ARCHIVED = {rel for rel in ORIGINAL if rel.startswith(("fx/", "flipbook/"))}
+ARCHIVED = {rel for rel in ORIGINAL if rel.startswith(("fx/", "flipbook/")) and rel != "fx/edge_shimmer.tga"}
 ARCHIVE = ROOT / "assets/archive/auraweave"
 # Names + SHA256 lines in lexical order, pinned independently of the manifest.
-DERIVED_DIGEST = "3672ae8335e5d04396ad278987e4c049a6ed6943bacf2f04934c8459f0b51675"
+DERIVED_DIGEST = "89c85b1b6164f114b9620ca4bfd7e01a96741c497447e38da803d093d3df2141"
 
 
 class AuraweaveArt(unittest.TestCase):
@@ -81,7 +82,9 @@ class AuraweaveArt(unittest.TestCase):
             with self.subTest(rel=rel):
                 data = (MEDIA / rel).read_bytes()
                 self.assertEqual(tuple(data[:3]), (0, 0, 2), "no ID, colormap, or compression")
-                width, height = (64, 64) if rel == "ink/tip.tga" else (512, 64)
+                width, height = {"ink/tip.tga": (64, 64), "ink/glow.tga": (64, 64), "ink/spark.tga": (32, 32),
+                    "ink/mask_edge.tga": (256, 16), "ink/mask_edge_rev.tga": (256, 16),
+                    "ink/mask_bar.tga": (8, 8)}.get(rel, (512, 64))
                 self.assertEqual(int.from_bytes(data[12:14], "little"), width)
                 self.assertEqual(int.from_bytes(data[14:16], "little"), height)
                 self.assertEqual(data[16], 32)
@@ -90,8 +93,12 @@ class AuraweaveArt(unittest.TestCase):
                 if not rel.startswith("track/"):
                     self.assertEqual(data[18::4], data[19::4], "neutral, so the bar color tints it")
                     self.assertEqual(data[19::4], data[20::4])
-                if rel.startswith(("fill/", "track/")):
+                if rel == "ink/mask_bar.tga":
+                    self.assertEqual(set(data[21::4]), {255})
+                elif rel.startswith(("fill/", "track/")) and rel != "fill/ink_base.tga":
                     self.assertEqual(set(data[21::4]), {255}, "opaque native fill/track")
+                elif rel == "fill/ink_base.tga":
+                    self.assertEqual(max(data[21::4]), 255, "solid along the bottom, thinner above")
                 else:
                     self.assertEqual(min(data[21::4]), 0, "transparent background")
                     self.assertGreater(max(data[21::4]), 0, "visible art")
@@ -105,7 +112,8 @@ class AuraweaveArt(unittest.TestCase):
         paths = {p.replace("\\", "/") for p in re.findall(r"\[\[((?:fill|track)\\[^\]]+\.tga)\]\]", lua)}
         self.assertEqual(paths, {p for p in ORIGINAL if p.startswith(("fill/", "track/"))})
         effects = (ROOT / "!!!TwichUI/auraweave/Effects.lua").read_text()
-        for path in ("fill\\ink_base.tga", "ink\\motes.tga", "ink\\tip.tga", "ink\\wisps_"):
+        for path in ("fill\\ink_base.tga", "ink\\motes.tga", "ink\\tip.tga", "ink\\wisps_", "ink\\glow.tga", "ink\\spark.tga",
+                     "ink\\mask_edge.tga", "ink\\mask_edge_rev.tga", "ink\\mask_bar.tga", "fx\\edge_shimmer.tga"):
             self.assertIn(path, effects)
 
 

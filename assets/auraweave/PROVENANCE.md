@@ -16,6 +16,9 @@ bar color tints it:
 - `fill/ink_base.tga`: a dark-to-bright gradient with a bright bottom line, with the structure of the kit's living ink fill.
 - `ink/wisps_<theme>.tga`: each theme mask made to repeat left to right, with its alpha strengthened.
 - `ink/motes.tga`: seeded soft dots, repeating left to right.
-- `ink/tip.tga`: the glow on the moving edge of the fill.
+- `ink/tip.tga`, `ink/glow.tga`, `ink/spark.tga`: the light and shed sparks at the moving edge.
+- `ink/mask_edge.tga`, `ink/mask_edge_rev.tga`, `ink/mask_bar.tga`: masks that dissolve the fill at its edge.
+
+The kit's `fx/edge_shimmer.tga` ships unchanged and rides the bottom of the moving edge.
 
 `manifest.json` records every runtime file with its SHA-256 and dimensions.

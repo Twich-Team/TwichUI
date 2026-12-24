@@ -48,6 +48,16 @@
       "purpose": "Native StatusBar static precomposed fill"
     },
     {
+      "path": "!!!TwichUI/media/auraweave/fill/ink_base.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "a12802ad4a57dbc8ae422e5f2b56c034065709198e2d5e8da54b9a38c1c2da4b",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64
+    },
+    {
       "path": "!!!TwichUI/media/auraweave/fill/living_ink.tga",
       "source": "art/runtime/fill/living_ink.tga",
       "sha256": "42f2c1a2975870c509b17a9c0638763773e9a2d0f69ff136feb3244885a08509",
@@ -98,6 +108,156 @@
       "purpose": "Native StatusBar static precomposed fill"
     },
     {
+      "path": "!!!TwichUI/media/auraweave/fx/edge_shimmer.tga",
+      "source": "art/runtime/fx/edge_shimmer.tga",
+      "origin": "top-left",
+      "purpose": "Kit edge shimmer, used at the moving edge",
+      "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/glow.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "b7c5e478a6c06044c4e0b9e619d9e3d0299f25918a40f8a51ed3bd3e3c431250",
+      "bytes": 16402,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/mask_bar.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "e562a49b424262af494716b4cb5d52abf4b19aef7862ec77b685ba2723ccdfbc",
+      "bytes": 274,
+      "width": 8,
+      "height": 8
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/mask_edge.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "22aa8f215db0720c71080fc177acc68f6b3203596bf02a37ee20d6b6b4ae0e70",
+      "bytes": 16402,
+      "width": 256,
+      "height": 16
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/mask_edge_rev.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "49e1353842d3ff64b6f0e759306cce7b2d0f5abacbe2d5347a2ab8682e7d8834",
+      "bytes": 16402,
+      "width": 256,
+      "height": 16
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/motes.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "939f4ed91d240915f6520d09fa7ff45acd07b7e18a5f24c54ba1e19986e09ade",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/spark.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "727f5246fd5456037c54d1a4bdbbf34c822ea77270b305fb68d8c4d706ad9165",
+      "bytes": 4114,
+      "width": 32,
+      "height": 32
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/tip.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "d2ec04b4d1c16ff294a047676304c30c692b1eff94f91fe8de747326a0036461",
+      "bytes": 16402,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/wisps_arcane.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "f7465a50d44c5ee283d6395a11e6d6d0e125e66feb9ed4db9c2e1a9a6b2c2b1d",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/wisps_fire.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "d901d5b6a6b1383a795b918b53737e9b15cbcfdbd1259d4803d62db3cf374d1d",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/wisps_frost.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "5c41faba20cf5a9af7e55683bc371a6467b48d199f27df81719d48cf1c5bea2c",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/wisps_holy.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "0030296cf24fdf42729580cf5b5b7a0159b0e4d31ded7e72184a7ae65bf279df",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/wisps_nature.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "def9b765dc4c7069e3106bf072e53cd16f3b92a52f35b1a08928b54b36f11edb",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/wisps_physical.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "e31fe43a65eae86f6303e98f370e82fb742857ecf4d2cc45412fb91904a25e60",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/wisps_shadow.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "15625d6db275a0e3b216814066893c72ce545f7905e8bd08101654e07e1de7b1",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64
+    },
+    {
       "path": "!!!TwichUI/media/auraweave/track/brushed_metal.tga",
       "source": "art/runtime/track/brushed_metal.tga",
       "sha256": "5c506f9a5287728d467c404691d264040d9363a87e5f57c4f260008d9c78563a",
@@ -136,106 +296,6 @@
       "height": 64,
       "origin": "top-left",
       "purpose": "Full track behind native fill"
-    },
-    {
-      "path": "!!!TwichUI/media/auraweave/fill/ink_base.tga",
-      "source": null,
-      "sha256": "e662e30d41d002a8311af6a7d940f95d25a903c4eb5c14acada3441173ffd250",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64,
-      "origin": "top-left",
-      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py"
-    },
-    {
-      "path": "!!!TwichUI/media/auraweave/ink/motes.tga",
-      "source": null,
-      "sha256": "2d271b1648f18acf54ce007a8a225333130e0d727fc0efbeb7824567868ce443",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64,
-      "origin": "top-left",
-      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py"
-    },
-    {
-      "path": "!!!TwichUI/media/auraweave/ink/tip.tga",
-      "source": null,
-      "sha256": "a00284c56e5cdeecefb5fe2859f786e288b90b2309c630ba7662f8663efb4d11",
-      "bytes": 16402,
-      "width": 64,
-      "height": 64,
-      "origin": "top-left",
-      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py"
-    },
-    {
-      "path": "!!!TwichUI/media/auraweave/ink/wisps_arcane.tga",
-      "source": null,
-      "sha256": "79bc6fdfb5322d3e421ade399cedf10534dd6fb4e5daac8321b2a34a08a68790",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64,
-      "origin": "top-left",
-      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py"
-    },
-    {
-      "path": "!!!TwichUI/media/auraweave/ink/wisps_fire.tga",
-      "source": null,
-      "sha256": "df9e8bd9d97ef38d3023ea420342e4e31562c3aed7cd9e28a230256a8dac2446",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64,
-      "origin": "top-left",
-      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py"
-    },
-    {
-      "path": "!!!TwichUI/media/auraweave/ink/wisps_frost.tga",
-      "source": null,
-      "sha256": "5db2ab84f2d98b8b1fc144b2b1859ba74c5c109817c9deaf76a34fce6713bc34",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64,
-      "origin": "top-left",
-      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py"
-    },
-    {
-      "path": "!!!TwichUI/media/auraweave/ink/wisps_holy.tga",
-      "source": null,
-      "sha256": "aa029798bd1e90cd2996b8db951b1a78f6dae8fe1a8620d520ef14fc42e0731f",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64,
-      "origin": "top-left",
-      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py"
-    },
-    {
-      "path": "!!!TwichUI/media/auraweave/ink/wisps_nature.tga",
-      "source": null,
-      "sha256": "9995bf5b2d3d01b0564e18ddd8f8d41dae5971d78bc667a348c19bd465deb635",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64,
-      "origin": "top-left",
-      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py"
-    },
-    {
-      "path": "!!!TwichUI/media/auraweave/ink/wisps_physical.tga",
-      "source": null,
-      "sha256": "e755134d9bf922af08c917a434a4008db31d7b5c7d262201b57dafddc57aa1ee",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64,
-      "origin": "top-left",
-      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py"
-    },
-    {
-      "path": "!!!TwichUI/media/auraweave/ink/wisps_shadow.tga",
-      "source": null,
-      "sha256": "5d4a25217b2b03d4a517ef49c4b0330c0ac20eacc3bed0523a0d24ff3f8a1816",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64,
-      "origin": "top-left",
-      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py"
     }
   ]
 }

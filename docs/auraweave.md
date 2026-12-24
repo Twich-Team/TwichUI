@@ -39,9 +39,10 @@ filtering and sorting remain owned by the native aura container.
 
 | Layer | Live bars |
 | --- | --- |
-| Gradient fill with bright bottom line | The StatusBar fill texture. |
-| Drifting wisps and motes | Additive textures in a clipping frame over the fill; native shown-animation translation. |
-| Glow on the moving edge | Anchored to the fill texture's edge; native shown-animation pulse. |
+| Gradient body, dark at the top and bright along the bottom | A texture cut to the fill by a soft mask anchored to the fill's edge. |
+| Two sets of filaments drifting opposite ways, two depths of motes | Additive textures under the same mask; native shown-animation translation. |
+| Under-glow spilling below the bar | Additive, pulsing. |
+| Light at the moving edge and sparks shed from it | Anchored to the fill texture's edge, not masked, so they spill past the bar. |
 | Flash when applied | Native assigned animation. It also plays when the button is given another aura, such as on a target change. |
 | Warm glow near the end | A native pandemic region: the game shows it in the refresh window (about the last 30%). |
 | Expired | The native button is removed; nothing remains. |

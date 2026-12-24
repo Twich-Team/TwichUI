@@ -41,44 +41,75 @@ function E.Enabled(style,reduced)
         and (style.opacity or 100)>0 and (style.fillOpacity or 100)>0
 end
 
-local function Additive(owner,layer,sub,file)
-    local tex=owner:CreateTexture(nil,layer,nil,sub)
+-- Every layer lives on one frame above the fill, cut to the filled part by two masks rather than by a clipping
+-- frame: a soft one anchored to the fill's moving edge, so the bar dissolves there, and one that keeps the drifting
+-- art from leaving the left and right ends of the bar.
+local SPARKS={ -- x, y: drift in bar heights; size in bar heights; start height; seconds
+    { .9, .45, .34, .10, 1.1 }, { 1.5, .10, .22,-.22, 1.5 }, { .6, .80, .24, .22, 1.3 }, { 1.9,-.20, .18,-.34, 1.8 },
+    {-.5, .70, .22,-.05, 1.0 }, { 1.2,-.45, .20,-.38, 1.4 }, { .4, .55, .18, .34, .9 }, { 2.3, .35, .16,-.10, 2.1 },
+}
+local function Wrap(mask,file)
+    mask:SetTexture(ROOT..file,"CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
+end
+local function Layer(owner,sub,file,masks,blend)
+    local tex=owner:CreateTexture(nil,"ARTWORK",nil,sub)
     if file then tex:SetTexture(ROOT..file) end
-    tex:SetBlendMode("ADD")
+    tex:SetBlendMode(blend or "ADD")
+    for _,mask in ipairs(masks or {}) do tex:AddMaskTexture(mask) end
     return tex
 end
--- A frame exactly over the filled part of the bar, which cuts off whatever is drawn in it.
-local function Clip(bar,fill)
-    local clip=CreateFrame("Frame",nil,bar)
-    clip:SetPoint("TOPLEFT",fill,"TOPLEFT",0,0)
-    clip:SetPoint("BOTTOMRIGHT",fill,"BOTTOMRIGHT",0,0)
-    clip:SetClipsChildren(true)
-    clip:SetFrameLevel(bar:GetFrameLevel())
-    clip:EnableMouse(false)
-    return clip
+local function Child(bar,offset)
+    local frame=CreateFrame("Frame",nil,bar)
+    frame:SetAllPoints(bar)
+    frame:SetFrameLevel(bar:GetFrameLevel()+offset)
+    frame:EnableMouse(false)
+    return frame
 end
 local function Build(regions)
     local bar=regions.bar
     local fill=bar:GetStatusBarTexture()
-    local fx={wisps={},motes={},groups={}}
-    fx.clip=Clip(bar,fill)
+    local fx={filaments={},counter={},motes={},deep={},sparks={},fill=fill}
+    local frame=Child(bar,1)
+    fx.frame=frame
+    fx.edgeMask=frame:CreateMaskTexture()
+    fx.boundMask=frame:CreateMaskTexture()
+    Wrap(fx.boundMask,[[ink\mask_bar.tga]])
+    local both={fx.edgeMask,fx.boundMask}
+    fx.body=Layer(frame,-6,[[fill\ink_base.tga]],both,"BLEND")
+    fx.under=Layer(frame,-4,[[ink\glow.tga]],both)
     for i=1,2 do
-        fx.wisps[i]=Additive(fx.clip,"ARTWORK",1)
-        fx.motes[i]=Additive(fx.clip,"ARTWORK",2,[[ink\motes.tga]])
+        fx.filaments[i]=Layer(frame,-3,nil,both)
+        fx.counter[i]=Layer(frame,-2,nil,both)
+        fx.motes[i]=Layer(frame,0,[[ink\motes.tga]],both)
+        fx.deep[i]=Layer(frame,-1,[[ink\motes.tga]],both)
     end
-    fx.flash=Additive(fx.clip,"ARTWORK",4,[[fill\ink_base.tga]])
-    fx.flash:SetAllPoints(fx.clip); fx.flash:SetAlpha(0)
+    fx.flash=Layer(frame,2,[[fill\ink_base.tga]],both)
+    fx.flash:SetAlpha(0)
+    -- At the moving edge. These are not masked: they spill past the bar and shed sparks into the empty track.
+    fx.shimmer=Layer(frame,3,[[fx\edge_shimmer.tga]])
+    fx.halo=Layer(frame,4,[[ink\glow.tga]])
+    fx.tip=Layer(frame,5,[[ink\tip.tga]])
+    for i=1,#SPARKS do
+        fx.sparks[i]=Layer(frame,6,[[ink\spark.tga]])
+        fx.sparks[i]:SetAlpha(0)
+    end
     -- Shown by the game only near the end; the frame is what it shows and hides.
-    fx.warm=CreateFrame("Frame",nil,fx.clip)
-    fx.warm:SetAllPoints(fx.clip)
-    fx.warm.glow=Additive(fx.warm,"ARTWORK",3,[[fill\ink_base.tga]])
-    fx.warm.glow:SetAllPoints(); fx.warm.glow:SetAlpha(0)
-    -- The glow on the moving edge of the fill, above the fill and below the text.
-    fx.tip=Additive(bar,"ARTWORK",5,[[ink\tip.tga]])
-    fx.fill=fill
+    fx.warm=Child(bar,2)
+    fx.warm.glow=Layer(fx.warm,3,[[fill\ink_base.tga]])
+    fx.warm.glow:SetPoint("TOPLEFT",fill,"TOPLEFT",0,0)
+    fx.warm.glow:SetPoint("BOTTOMRIGHT",fill,"BOTTOMRIGHT",0,0)
+    fx.warm.glow:SetAlpha(0)
     return fx
 end
 
+-- The two tiles of a drifting layer start side by side, one of them off the end it drifts from.
+local function Tiles(pair,bar,w,h,reverse,lift)
+    for i,tex in ipairs(pair) do
+        tex:ClearAllPoints()
+        tex:SetSize(w,h)
+        tex:SetPoint("TOPLEFT",bar,"TOPLEFT",(i-1)*w-(reverse and 0 or w),lift or 0)
+    end
+end
 -- Creates the layers once and styles them. Called before native access restrictions, and by the preview.
 function E.Apply(regions,width,style,polarity)
     local s=style or {}
@@ -106,31 +137,75 @@ function E.Apply(regions,width,style,polarity)
     local reverse=s.fillDirection=="reverse"
     local minimal=s.fillTexture=="minimal" or s.preset=="minimal"
     local bar=regions.bar
+    -- The built-in ink draws its own soft-edged body; a chosen texture keeps the plain fill.
+    local ink=not minimal and (s.fillTexture==nil or s.fillTexture=="auto" or s.fillTexture=="living"
+        or THEMES[s.fillTexture]~=nil)
+    if ink then bar:SetStatusBarColor(r,gr,b,0) end
+
+    local soft=math.max(14,h*1.8)
+    local near=reverse and "LEFT" or "RIGHT"
+    local out=reverse and -1 or 1
+    Wrap(fx.edgeMask,reverse and [[ink\mask_edge_rev.tga]] or [[ink\mask_edge.tga]])
+    fx.edgeMask:ClearAllPoints()
+    fx.edgeMask:SetSize(w+soft,h*3)
+    fx.edgeMask:SetPoint(near,fx.fill,near,out*soft*.45,0)
+    fx.boundMask:ClearAllPoints()
+    fx.boundMask:SetPoint("TOPLEFT",bar,"TOPLEFT",0,h)
+    fx.boundMask:SetPoint("BOTTOMRIGHT",bar,"BOTTOMRIGHT",0,-h)
+
+    fx.body:ClearAllPoints(); fx.body:SetAllPoints(bar)
+    fx.body:SetVertexColor(r,gr,b); fx.body:SetAlpha(gain*.80); fx.body:SetShown(ink)
+    fx.under:ClearAllPoints()
+    fx.under:SetSize(w*1.3,h*1.1)
+    fx.under:SetPoint("CENTER",bar,"BOTTOM",0,h*.06)
+    fx.under:SetVertexColor(r,gr,b); fx.under:SetAlpha(gain*.75)
+    fx.under:SetShown(s.edgeGlow~=false and not minimal)
+
+    Tiles(fx.filaments,bar,w*1.6,h,reverse)
+    Tiles(fx.counter,bar,w*1.25,h,not reverse)
+    Tiles(fx.motes,bar,w,h,reverse)
+    Tiles(fx.deep,bar,w,h,reverse)
     for i=1,2 do
-        local wisp,mote=fx.wisps[i],fx.motes[i]
-        wisp:SetTexture(ROOT..[[ink\wisps_]]..theme..".tga")
-        for _,tex in ipairs({wisp,mote}) do
-            -- held against the bar, not the fill, so the art stays put while the fill drains past it
-            tex:ClearAllPoints()
-            tex:SetSize(w,h)
-            tex:SetPoint("TOPLEFT",bar,"TOPLEFT",(i-1)*w-(reverse and 0 or w),0)
-        end
-        wisp:SetVertexColor(Lift(r,gr,b,.10)); wisp:SetAlpha(gain*(.55+.45*strength))
-        wisp:SetShown(s.wisps~=false and not minimal)
-        mote:SetVertexColor(Lift(r,gr,b,.35)); mote:SetAlpha(gain*(.55+.45*strength))
-        mote:SetShown(s.motes~=false and not minimal)
+        local main,counter,mote,deep=fx.filaments[i],fx.counter[i],fx.motes[i],fx.deep[i]
+        main:SetTexture(ROOT..[[ink\wisps_]]..theme..".tga")
+        main:SetVertexColor(Lift(r,gr,b,.22)); main:SetAlpha(gain)
+        counter:SetTexture(ROOT..[[ink\wisps_]]..(theme=="arcane" and "shadow" or "arcane")..".tga")
+        counter:SetTexCoord(0,1,1,0) -- upside down, so the two never line up
+        counter:SetVertexColor(Lift(r,gr,b,.05)); counter:SetAlpha(gain*.45)
+        mote:SetVertexColor(Lift(r,gr,b,.50)); mote:SetAlpha(gain*.75)
+        deep:SetTexCoord(1,0,1,0)
+        deep:SetVertexColor(Lift(r,gr,b,.25)); deep:SetAlpha(gain*.35)
+        main:SetShown(s.wisps~=false and not minimal); counter:SetShown(s.wisps~=false and not minimal)
+        mote:SetShown(s.motes~=false and not minimal); deep:SetShown(s.motes~=false and not minimal)
     end
+    local edge=s.edgeGlow~=false and not minimal
+    fx.shimmer:ClearAllPoints()
+    fx.shimmer:SetSize(h*7,h*1.5)
+    fx.shimmer:SetPoint("CENTER",fx.fill,"BOTTOM"..near,-out*h*.5,h*.07)
+    fx.shimmer:SetVertexColor(Lift(r,gr,b,.45)); fx.shimmer:SetAlpha(gain); fx.shimmer:SetShown(edge)
+    fx.halo:ClearAllPoints()
+    fx.halo:SetSize(h*2.4,h*2.2)
+    fx.halo:SetPoint("CENTER",fx.fill,near,-out*h*.15,-h*.12)
+    fx.halo:SetVertexColor(r,gr,b); fx.halo:SetAlpha(gain*.55); fx.halo:SetShown(edge)
     fx.tip:ClearAllPoints()
-    fx.tip:SetSize(math.max(10,h*1.7),h)
-    fx.tip:SetPoint("CENTER",fx.fill,reverse and "LEFT" or "RIGHT",0,0)
-    fx.tip:SetVertexColor(Lift(r,gr,b,.30))
-    fx.tip:SetAlpha(gain*(.65+.35*strength))
-    fx.tip:SetShown(s.edgeGlow~=false and not minimal)
+    fx.tip:SetSize(math.max(8,h*1.1),h*1.3)
+    fx.tip:SetPoint("CENTER",fx.fill,near,0,0)
+    fx.tip:SetVertexColor(Lift(r,gr,b,.50)); fx.tip:SetAlpha(gain*.45); fx.tip:SetShown(edge)
+    for i,spark in ipairs(fx.sparks) do
+        local p=SPARKS[i]
+        local size=math.max(3,h*p[3])
+        spark:ClearAllPoints()
+        spark:SetSize(size,size)
+        spark:SetPoint("CENTER",fx.fill,near,-out*h*.1,h*p[4])
+        spark:SetVertexColor(Lift(r,gr,b,.55))
+        spark:SetShown(s.motes~=false and not minimal)
+    end
+    fx.flash:ClearAllPoints(); fx.flash:SetAllPoints(bar)
     fx.flash:SetVertexColor(Lift(r,gr,b,.60))
     local wr,wg,wb=Color(s.lowTimeColor,"FFFFC078")
     fx.warm.glow:SetVertexColor(wr,wg*.72,wb*.45)
     fx.warm:SetShown(false)
-    fx.style={width=w,motion=s.motion or "enhanced",strength=strength,reverse=reverse,minimal=minimal,
+    fx.style={width=w,height=h,motion=s.motion or "enhanced",strength=strength,reverse=reverse,minimal=minimal,
         still=not E.Enabled(s,false),assign=s.assignmentFlash~=false,gain=gain}
     return fx
 end
@@ -143,10 +218,22 @@ local function Alpha(target,from,to,seconds,looping)
     group:SetToFinalAlpha(false)
     return group
 end
-local function Drift(target,distance,seconds)
+local function Drift(target,x,y,seconds,looping)
     local group=target:CreateAnimationGroup()
     local move=group:CreateAnimation("Translation")
-    move:SetOffset(distance,0); move:SetDuration(seconds)
+    move:SetOffset(x,y); move:SetDuration(seconds)
+    if looping=="BOUNCE" then move:SetSmoothing("IN_OUT") end
+    group:SetLooping(looping or "REPEAT")
+    return group
+end
+-- A spark leaves the edge, travels and fades, over and over.
+local function Shed(target,x,y,alpha,seconds,delay)
+    local group=target:CreateAnimationGroup()
+    local move=group:CreateAnimation("Translation")
+    move:SetOffset(x,y); move:SetDuration(seconds); move:SetStartDelay(delay); move:SetSmoothing("OUT")
+    local fade=group:CreateAnimation("Alpha")
+    fade:SetFromAlpha(alpha); fade:SetToAlpha(0); fade:SetDuration(seconds); fade:SetStartDelay(delay)
+    fade:SetSmoothing("IN")
     group:SetLooping("REPEAT")
     return group
 end
@@ -160,20 +247,29 @@ function E.Animations(regions)
     local fast=s.motion=="enhanced"
     local pace=(fast and 1 or 1.6)*(1.4-.8*s.strength)
     local direction=s.reverse and -1 or 1
+    local w,h,add=s.width,s.height,out.shown
+    local function Keep(group) add[#add+1]=group end
     if not s.minimal then
         for i=1,2 do
-            fx.wisps[i]:ClearAllPoints(); fx.motes[i]:ClearAllPoints()
-            local offset=(i-1)*s.width-(s.reverse and 0 or s.width)
-            fx.wisps[i]:SetPoint("TOPLEFT",regions.bar,"TOPLEFT",offset,0)
-            fx.motes[i]:SetPoint("TOPLEFT",regions.bar,"TOPLEFT",offset,0)
-            out.shown[#out.shown+1]=Drift(fx.wisps[i],direction*s.width,6*pace)
-            out.shown[#out.shown+1]=Drift(fx.motes[i],direction*s.width,10*pace)
+            Keep(Drift(fx.filaments[i],direction*w*1.6,0,7*pace))
+            Keep(Drift(fx.counter[i],-direction*w*1.25,0,11*pace))
+            Keep(Drift(fx.motes[i],direction*w,0,3.6*pace))
+            Keep(Drift(fx.deep[i],direction*w,0,8*pace))
+            Keep(Drift(fx.filaments[i],0,h*.14,1.7*pace,"BOUNCE"))
+            Keep(Drift(fx.motes[i],0,h*.18,1.2*pace,"BOUNCE"))
         end
-        local a=s.gain*(.65+.35*s.strength)
-        out.shown[#out.shown+1]=Alpha(fx.tip,a,a*(fast and .55 or .7),.9*pace,true)
+        local a=s.gain
+        Keep(Alpha(fx.tip,a*.55,a*.20,.45*pace,true))
+        Keep(Alpha(fx.halo,a*.70,a*.30,.8*pace,true))
+        Keep(Alpha(fx.shimmer,a,a*.55,1.1*pace,true))
+        Keep(Alpha(fx.under,a*.95,a*.50,1.6*pace,true))
+        for i,spark in ipairs(fx.sparks) do
+            local p=SPARKS[i]
+            Keep(Shed(spark,direction*p[1]*h,p[2]*h,a*(.6+.4*s.strength),p[5]*pace,(i*.23)%1*.5))
+        end
     end
-    out.shown[#out.shown+1]=Alpha(fx.warm.glow,.05,s.gain*(.30+.40*s.strength),.55,true)
-    if s.assign then out.assigned[1]=Alpha(fx.flash,s.gain*(.45+.45*s.strength),0,.55,false) end
+    Keep(Alpha(fx.warm.glow,.05,s.gain*(.30+.40*s.strength),.55,true))
+    if s.assign then out.assigned[1]=Alpha(fx.flash,s.gain*(.55+.45*s.strength),0,.55,false) end
     return out
 end
 

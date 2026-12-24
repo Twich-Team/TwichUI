@@ -179,12 +179,17 @@ function A.Create(parent, width, style, polarity, context)
         context=context == "native" and "native" or "preview",preview=context ~= "native"}
     regions.track=bar:CreateTexture(nil,"BACKGROUND")
     regions.icon=parent:CreateTexture(nil,"ARTWORK")
+    -- Text and borders sit on their own frame so the ink layers can never cover them.
+    local top=CreateFrame("Frame",nil,bar)
+    top:SetAllPoints(bar)
+    if top.SetFrameLevel and bar.GetFrameLevel then top:SetFrameLevel(bar:GetFrameLevel()+3) end
+    regions.top=top
     for i=1,4 do
-        regions.edges[i]=bar:CreateTexture(nil,"OVERLAY",nil,0)
+        regions.edges[i]=top:CreateTexture(nil,"OVERLAY",nil,0)
         regions.iconEdges[i]=parent:CreateTexture(nil,"OVERLAY",nil,0)
     end
     for _,key in ipairs(TEXT_KEYS) do
-        regions[key]=bar:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+        regions[key]=top:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
     end
     A.Apply(regions,width,style,polarity)
     -- A live bar's layers are built now too, while its button still accepts setup.
