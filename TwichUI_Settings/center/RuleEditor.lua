@@ -681,17 +681,21 @@ end
 ---------------------------------------------------------------------------
 -- a.name(), a.detail(), a.paint(texture,size), a.openArtwork() (nil: the feature has no icon of its own to change),
 -- a.rename(text) -> ok, why; a.maxLetters; a.enabled(), a.toggle(on), a.canEdit(), a.menu() (choices), a.noun.
+-- a.large: a framed picture, the name larger, the switch labelled "Enabled"; give no a.menu with it.
 E.HEADER_HEIGHT=59
+local function RS_Frame(ctx,f) if U.RuleStudio then U.RuleStudio.Outline(ctx,f,"frameAccent",.85) end end
 function E.Header(parent,width,a)
     local ctx=E.Context(parent)
-    local f=C.Frame(ctx,"Frame",parent);f:SetSize(width,54)
+    local large=a.large==true
+    local f=C.Frame(ctx,"Frame",parent);f:SetSize(width,large and 62 or 54)
     local noun=a.noun or "rule"
+    local pic=large and 56 or 44
     local left=0
     local art
     if a.paint then
-        left=54
+        left=pic+(large and 16 or 10)
         if a.openArtwork then
-            f.icon=U.QuietCard(f,0,2,44,44,function() a.openArtwork() end)
+            f.icon=U.QuietCard(f,0,2,pic,pic,function() a.openArtwork() end)
             C.Tooltip(ctx,f.icon,{title="Change icon",text="Choose the artwork shown for this "..noun.."."})
             art=f.icon:CreateTexture(nil,"ARTWORK");art:SetPoint("CENTER")
             -- a small mark in the corner says the icon can be changed
@@ -699,10 +703,14 @@ function E.Header(parent,width,a)
         else art=f:CreateTexture(nil,"ARTWORK");art:SetPoint("CENTER",f,"TOPLEFT",22,-24) end
     end
     local menuW=a.menu and 36 or 0
-    local right=menuW+(a.menu and 10 or 0)+E.SWITCH_W+14
+    local right=menuW+(a.menu and 10 or 0)+E.SWITCH_W+14+(large and 70 or 0)
     local textW=width-left-right
-    local title=U.Text(f,"","heading",left,1,textW);title:SetMaxLines(1);title:SetWordWrap(false)
-    local detail=U.Text(f,"","supporting",left,29,textW);detail:SetMaxLines(1);detail:SetWordWrap(false)
+    local title=U.Text(f,"",large and "title" or "heading",left,large and 8 or 1,textW);title:SetMaxLines(1);title:SetWordWrap(false)
+    local detail=U.Text(f,"","supporting",left,large and 40 or 29,textW);detail:SetMaxLines(1);detail:SetWordWrap(false)
+    if large then
+        local label=U.Text(f,"Enabled","body",width-E.SWITCH_W-72,20,64);label:SetJustifyH("RIGHT")
+    end
+    if f.icon and large then RS_Frame(ctx,f.icon) end
     local hit,box
     local cancelled
     if a.rename then
@@ -727,7 +735,7 @@ function E.Header(parent,width,a)
         f:HookScript("OnHide",function() cancelled=true;box:Hide();title:Show();hit:Show() end)
     end
     f.switch=U.Place(E.Switch(f,ctx,function(value) a.toggle(value) end,
-        {on="Enabled",off="Disabled",text="Switches this "..noun.." on or off."}),f,width-menuW-(a.menu and 10 or 0)-E.SWITCH_W,8,E.SWITCH_W,E.SWITCH_H)
+        {on="Enabled",off="Disabled",text="Switches this "..noun.." on or off."}),f,width-menuW-(a.menu and 10 or 0)-E.SWITCH_W,large and 17 or 8,E.SWITCH_W,E.SWITCH_H)
     if a.menu then
         local menu
         f.actions=U.Button(f,"…",width-36,4,36,function() menu:OpenMenu() end,"secondary",32)
@@ -743,7 +751,7 @@ function E.Header(parent,width,a)
         local editable=present and (not a.canEdit or a.canEdit()==true)
         title:SetText(present and E.Safe(name) or "Choose a "..noun)
         detail:SetText(present and E.Safe(a.detail and a.detail() or "") or "")
-        if art then art:SetShown(present);if present then a.paint(art,38) end end
+        if art then art:SetShown(present);if present then a.paint(art,large and 46 or 38) end end
         if f.icon then f.icon:SetShown(present);f.icon:SetEnabled(editable) end
         if hit then hit:SetEnabled(editable) end
         f.switch:SetShown(present);f.switch:SetValue(present and a.enabled()==true)

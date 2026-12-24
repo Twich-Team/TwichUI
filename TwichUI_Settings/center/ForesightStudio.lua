@@ -19,6 +19,54 @@ local function ChoiceLabel(input, scenario)
     return scenario.label
 end
 
+-- The game's own pictures for what a condition asks about. Anything without one keeps TwichUI's condition art.
+local ICON = "Interface\\Icons\\"
+local GAME = {
+    dungeon = "Spell_Arcane_PortalStormWind", raid = "INV_BannerPVP_01", combat = "Ability_DualWield",
+    dead = "INV_Misc_Bone_HumanSkull_01", ghost = "Spell_Holy_Resurrection", mounted = "Ability_Mount_RidingHorse",
+    resting = "Spell_Nature_Sleep", moving = "Ability_Rogue_Sprint", taxi = "Ability_Mount_Gryphon_01",
+    wellFed = "Spell_Misc_Food", weaponEnchant = "INV_Potion_105", ammunition = "INV_Ammo_Arrow_01",
+    class = "Ability_Marksmanship", talent = "Ability_Marksmanship", itemCount = "INV_Misc_Bag_10",
+    bagSpace = "INV_Misc_Bag_08", durability = "Trade_BlackSmithing", power = "INV_Potion_76",
+    spellKnown = "INV_Misc_Book_09", form = "Ability_Racial_BearForm", level = "INV_Misc_Note_01",
+    cooldown = "INV_Misc_PocketWatch_01", target = "Ability_Hunter_SniperShot", realLoot = "INV_Misc_Coin_01",
+    groupType = "Spell_Holy_PrayerOfFortitude", zone = "INV_Misc_Map_01", aura = "Spell_Holy_WordFortitude",
+    equipment = "INV_Chest_Plate01", shield = "INV_Shield_04", weapon = "INV_Sword_04",
+}
+local function Usable(v) return v and not (issecretvalue and issecretvalue(v)) and v or nil end
+local function GameIcon(cond)
+    if not cond then return nil end
+    if cond.item and C_Item and C_Item.GetItemIconByID then
+        local icon = Usable(C_Item.GetItemIconByID(cond.item))
+        if icon then return icon end
+    end
+    local spell = cond.spell or cond.spells and cond.spells[1]
+    if spell and C_Spell and C_Spell.GetSpellTexture then
+        local icon = Usable(C_Spell.GetSpellTexture(spell))
+        if icon then return icon end
+    end
+    local key = cond.type == "player" and cond.state or cond.type
+    if cond.type == "equipment" then key = cond.what == "shield" and "shield" or cond.what == "weapon" and "weapon" or "equipment" end
+    return GAME[key] and ICON .. GAME[key] or nil
+end
+local function PaintIcon(framed, cond)
+    if not framed:Game(GameIcon(cond)) then
+        framed:Paint(function(texture, size)
+            if cond then Pl.ApplyArt(texture, cond, size) else R.Icons.Apply(texture, "reminders", size) end
+        end)
+    end
+end
+
+-- A condition in a few words, for one line: "In a dungeon", "Missing Well Fed".
+local function Short(entry)
+    local cond = entry.cond
+    if not cond then return "Needs attention" end
+    if cond.type == "wellFed" then return cond.what == "missing" and "Missing Well Fed" or "Has Well Fed" end
+    local words = Pl.Sentence(entry) or "Condition"
+    words = words:gsub("^You are ", ""):gsub("^Your ", ""):gsub("%.$", "")
+    return (words:gsub("^%l", string.upper))
+end
+
 local function InputKey(input) return input.subject or E.Summary(input.entry) end
 
 local function Inputs(view)
@@ -70,7 +118,11 @@ local function Run(view, picks)
     local inputs, chosen = E.SimInputs(view), {}
     for i, input in ipairs(inputs) do chosen[i] = picks[InputKey(input)] end
     local out = E.Simulate(view, chosen)
-    local path, marks = {}, {}
+    local keys = {}
+    for _, input in ipairs(inputs) do
+        for _, leaf in ipairs(input.leaves) do keys[table.concat(leaf.path, ".")] = InputKey(input) end
+    end
+    local path = {}
     for _, node in ipairs(out.nodes) do
         local entry = node.entry
         local detail = ANSWER[node.result] or "Not known"
@@ -78,26 +130,27 @@ local function Run(view, picks)
         if node.reason and node.reason ~= "" then detail = detail .. ". " .. node.reason end
         local state = STATE[node.result] or "unknown"
         path[#path + 1] = { depth = (node.depth or 0) - (out.nodes[1].depth or 0), group = node.group, state = state, detail = detail,
-            text = node.group and RE.GroupTitle and RE.GroupTitle(entry, node.match) or entry and Pl.Sentence(entry) or node.summary or "Condition" }
-        if entry and entry.path then marks[table.concat(entry.path, ".")] = { state = state, words = detail } end
+            text = node.group and (node.match == "any" and "Any of these" or "All of these") or entry and Short(entry) or "Condition",
+            input = entry and entry.path and keys[table.concat(entry.path, ".")],
+            paint = not node.group and function(framed) PaintIcon(framed, entry and entry.cond) end or nil }
     end
     local result = STATE[out.result] or "unknown"
-    local words = ({ success = "Conditions match", failure = "Conditions do not match", unknown = "Cannot be decided" })[result]
-    if out.result == "invalid" then words = "Not finished yet" end
-    return { result = result, words = words, why = Why(view, result, path), path = path, marks = marks, visible = Visible(view, result) }
+    return { result = result, words = out.result == "invalid" and "Not finished yet" or ({ success = "Matches", failure = "Does not match", unknown = "Not known yet" })[result], why = Why(view, result, path), path = path, visible = Visible(view, result) }
 end
 
 -- env: the Foresight workspace's draft (see Foresight.lua). owner: the frame that shows the on-screen sample.
 function F.Adapter(env, owner)
     local a = U.ForesightConditions.Adapter(env)
     a.canEdit = env.canEdit
+    a.short = Short
+    a.icon = function(framed, entry) PaintIcon(framed, entry.cond) end
     a.outcome = {
         title = function() return "Show reminder" end,
         detail = function(view)
             local text = view.display.text
             return text and text ~= "" and ("\"%s\""):format(RE.Safe(text)) or "Change how it looks on the Appearance tab"
         end,
-        paint = function(texture, size) local v = env.view(); if v then R.RemindersEditor.Thumb(texture, v.display, size) end end,
+        paint = function(texture, size) R.Icons.Apply(texture, "workspaceAlerts", size); texture:SetSize(size, size) end,
         open = function() env.showAppearance("text") end,
         tip = "What happens when the conditions are met. Click to change how it looks, sounds and where it sits.",
     }
