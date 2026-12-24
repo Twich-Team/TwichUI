@@ -57,8 +57,12 @@ local function Sample(parent)
         for _, row in ipairs(live) do Animate(row) end
     end)
     local function Draw(scene)
-        local styles = { harmful = Config.Snapshot("harmful"), helpful = Config.Snapshot("helpful") }
-        local width = Config.Get("matchWidth") and 240 or Config.Get("width")
+        local player = R.AuraweaveSettings.scope == "player"
+        local Look = player and Config.PlayerSnapshot or Config.Snapshot
+        local styles = { harmful = Look("harmful"), helpful = Look("helpful") }
+        local prefix = player and "player" or ""
+        local matched = Config.Get(player and "playerMatchWidth" or "matchWidth")
+        local width = matched and 240 or Config.Get(player and "playerWidth" or "width")
         local wanted = {}
         for _, polarity in ipairs({ "harmful", "helpful" }) do
             local asked = scene == polarity
@@ -77,7 +81,7 @@ local function Sample(parent)
             data.y, previous = tall, data.polarity
             tall = tall + style.height
         end
-        local up = Config.Get("grow") == "up"
+        local up = Config.Get(prefix == "" and "grow" or "playerGrow") == "up"
         wipe(live)
         local parts = {}
         for i, data in ipairs(wanted) do
@@ -141,15 +145,16 @@ end
 ---------------------------------------------------------------------------
 function S.CombatBuilders.auraweave(pane, height, w)
     local Page, Config = R.AuraweaveSettings, R.AuraweaveConfig
-    local scene = Page.scope == "all" and "mixed" or Page.scope
+    local function Scene(scope) return scope == "all" and "mixed" or scope == "player" and "helpful" or scope end
+    local scene = Scene(Page.scope)
     local picker = C.Dropdown(pane.ctx, pane, 180, { { value = "all", label = "Style: all bars" },
-        { value = "helpful", label = "Style: helpful only" }, { value = "harmful", label = "Style: harmful only" } },
+        { value = "helpful", label = "Style: helpful only" }, { value = "harmful", label = "Style: harmful only" }, { value = "player", label = "Style: player bars" } },
         Page.scope, function(value) Page.SetScope(value) end)
     U.Place(picker, pane, 286, 4)
     C.Tooltip(pane.ctx, picker, { title = "Style applies to",
         text = "Helpful and harmful bars inherit the shared style until you change something for one of them." })
     Page.OnScope = function(scope)
-        scene = scope == "all" and "mixed" or scope
+        scene = Scene(scope)
         picker:SetValue(scope)
     end
     local items = {
@@ -231,7 +236,7 @@ local function Presets(parent, width, w)
         host:SetPoint("BOTTOMLEFT", 14, 14); host:SetSize(each - 28, 20)
         local regions
         U.OnRefresh(parent, function()
-            local polarity = Page.scope == "helpful" and "helpful" or "harmful"
+            local polarity = (Page.scope == "helpful" or Page.scope == "player") and "helpful" or "harmful"
             local style = Config.Snapshot(Page.scope)
             for key, value in pairs(looks[id]) do style[key] = value end
             style.preset, style.height, style.opacity = id, 20, 100
@@ -480,6 +485,8 @@ S.Register("auraweave", function(w)
         tabs = {
             { key = "overview", label = "Overview", build = Presets, groups = {
                 { title = "Display", rows = { Page.master, Page.statusRow } },
+                { title = "Player bars", rows = Page.sections.player,
+                    description = "A second set above your own unit frame, for effects on you. Style them under Design with \"Player bars\"." },
                 { title = "Style", rows = { "auraweaveScope", Page.restoreStyle },
                     description = "Presets and the design apply to all bars, or to one group." },
             } },
@@ -492,6 +499,8 @@ S.Register("auraweave", function(w)
             { key = "spells", label = "Spell colors", build = SpellColors },
             { key = "visibility", label = "Position", groups = {
                 { title = "Placement", rows = Page.sections.place },
+                { title = "Player bar placement", rows = Page.sections.playerPlace,
+                    description = "The bars above your own unit frame." },
             } },
             { key = "sharing", label = "Import & export", build = Transfer },
         },

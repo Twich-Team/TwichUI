@@ -1,9 +1,13 @@
 -- Independent root + a separate, simulated mover. Only provider configuration
 -- geometry is read, out of combat. No native aura frame geometry is ever queried.
+-- One instance for the target bars and one for the player bars.
 local R = TwichUI
 local C = R.AuraweaveConfig
+
+local function Make(spec)
+local function Get(name) return C.Get(spec.key(name)) end
 local P = {}
-R.AuraweavePosition = P
+R[spec.field] = P
 local selected, resolved = "manual", nil
 local holder, heldWidth, heldHeight, pending
 local mover, editing, staged, suspended, hooked
@@ -23,7 +27,7 @@ local function Frame(f)
         and type(f.GetEffectiveScale) == "function" and not (f.IsForbidden and f:IsForbidden())
 end
 local function Manual(reason)
-    return { frame = UIParent, label = "manual", width = C.Get("width"), manual = true, fallback = reason }
+    return { frame = UIParent, label = "manual", width = Get("width"), manual = true, fallback = reason }
 end
 local function Provider(frame, label)
     if not Frame(frame) then return end
@@ -32,32 +36,29 @@ local function Provider(frame, label)
     -- Match physical width across provider/UI/module scales. Values outside the
     -- supported design range use the explicit configured width, never clamping
     -- a restricted value or consulting aura layout.
-    local matching = w * scale / rootScale / (C.Get("scale") / 100)
+    local matching = w * scale / rootScale / (Get("scale") / 100)
     local limits = C.LIMITS.width
     local canMatch = matching >= limits[1] and matching <= limits[2]
-    return { frame = frame, label = label, width = C.Get("matchWidth") and canMatch and matching or C.Get("width"),
-        manual = false, fallback = C.Get("matchWidth") and not canMatch and "provider-width-out-of-range" or nil }
+    return { frame = frame, label = label, width = Get("matchWidth") and canMatch and matching or Get("width"),
+        manual = false, fallback = Get("matchWidth") and not canMatch and "provider-width-out-of-range" or nil }
 end
 function P.Resolve()
     if Combat() then return resolved or Manual("combat-awaiting-anchor") end
-    local choice = C.Get("anchor")
+    local choice = Get("anchor")
     local result
     if choice == "auto" or choice == "ellesmere" then
-        local e = R.TargetArtEllesmere
-        if e and e.Find then
-            local ok, frame = pcall(e.Find)
-            if ok then
-                local good, value = pcall(Provider, frame, "ellesmere")
-                if good then result = value end
-            end
+        local ok, frame = pcall(spec.ellesmere)
+        if ok then
+            local good, value = pcall(Provider, frame, "ellesmere")
+            if good then result = value end
         end
     end
     if not result and (choice == "auto" or choice == "blizzard") then
-        local frame = _G.TargetFrame
+        local frame = _G[spec.blizzard]
         local ok, value = pcall(function()
             if not Frame(frame) or type(frame.GetAttribute) ~= "function" then return end
             local unit = frame:GetAttribute("unit")
-            if Plain(unit) and unit == "target" then return Provider(frame, "blizzard") end
+            if Plain(unit) and unit == spec.unit then return Provider(frame, "blizzard") end
         end)
         if ok then result = value end
     end
@@ -69,17 +70,17 @@ function P.Status() return selected end
 function P.Fallback() return resolved and resolved.fallback or nil end
 
 local function Place(frame, width, height, resolution, x, y)
-    frame:SetScale(C.Get("scale") / 100)
+    frame:SetScale(Get("scale") / 100)
     frame:SetSize(width, height)
     frame:ClearAllPoints()
-    local up = C.Get("grow") == "up"
+    local up = Get("grow") == "up"
     local point = up and "BOTTOM" or "TOP"
     frame:SetPoint(point, resolution.frame, resolution.manual and "CENTER" or (up and "TOP" or "BOTTOM"), x, y)
 end
 local function PlaceHeld()
     if not holder then return end
     local resolution = P.Resolve()
-    local x, y, scale, grow = C.Get("x"), C.Get("y"), C.Get("scale"), C.Get("grow")
+    local x, y, scale, grow = Get("x"), Get("y"), Get("scale"), Get("grow")
     -- Config and native subscribe to the same notifications. Only actual
     -- differences in safe inputs may write the shared root's geometry, so a
     -- combat flush or event-turn handoff cannot lay it out several times.
@@ -99,23 +100,23 @@ function P.Place(frame, width, height)
 end
 
 local function SampleCounts()
-    return C.Get("harmful") and math.min(3,C.Get("harmfulLimit")) or 0,
-        C.Get("helpful") and math.min(3,C.Get("helpfulLimit")) or 0
+    return Get("harmful") and math.min(3,Get("harmfulLimit")) or 0,
+        Get("helpful") and math.min(3,Get("helpfulLimit")) or 0
 end
 local function Size()
     -- A bounded placement schematic, not a native active-aura count or footprint readback.
     local harmful,helpful=SampleCounts()
     local h=0
-    if harmful>0 then h=harmful*C.Get("height","harmful")+(harmful-1)*C.Get("spacing","harmful") end
+    if harmful>0 then h=harmful*spec.style("harmful").height+(harmful-1)*spec.style("harmful").spacing end
     if helpful>0 then
-        if harmful>0 then h=h+C.Get("groupSpacing","helpful") end
-        h=h+helpful*C.Get("height","helpful")+(helpful-1)*C.Get("spacing","helpful")
+        if harmful>0 then h=h+spec.style("helpful").groupSpacing end
+        h=h+helpful*spec.style("helpful").height+(helpful-1)*spec.style("helpful").spacing
     end
     return P.Resolve().width,math.max(18,h)
 end
 local function PlaceMover()
     local w, h = Size()
-    Place(mover, w, h, staged and Manual() or P.Resolve(), staged and staged.x or C.Get("x"), staged and staged.y or C.Get("y"))
+    Place(mover, w, h, staged and Manual() or P.Resolve(), staged and staged.x or Get("x"), staged and staged.y or Get("y"))
     -- Six static examples, with the exact shared media/skin binder. These are
     -- separate owned frames, never native instances and never a live aura claim.
     local a = R.AuraweaveAppearance
@@ -130,9 +131,9 @@ local function PlaceMover()
         local scope=i<=harmful and "harmful" or "helpful"
         local example=i<=harmful and i or (3+i-harmful)
         if i==harmful+1 and harmful>0 then
-            offset=offset-C.Get("spacing","harmful")+C.Get("groupSpacing","helpful")
+            offset=offset-spec.style("harmful").spacing+spec.style("helpful").groupSpacing
         end
-        local style = C.Snapshot(scope)
+        local style = spec.style(scope)
         style.motion,style.reducedMotion="static",true
         local sample = samples[i]
         if not sample then
@@ -141,7 +142,7 @@ local function PlaceMover()
             sample = { frame = f, regions = a.Create(f, w, style, scope) }; samples[i] = sample
         else a.Apply(sample.regions, w, style, scope) end
         sample.frame:Show()
-        local point = C.Get("grow") == "up" and "BOTTOMLEFT" or "TOPLEFT"
+        local point = Get("grow") == "up" and "BOTTOMLEFT" or "TOPLEFT"
         sample.frame:ClearAllPoints()
         sample.frame:SetPoint(point, mover, point, 0, point == "BOTTOMLEFT" and offset or -offset)
         sample.regions.icon:SetTexture("Interface\\Icons\\" .. icons[example])
@@ -161,7 +162,7 @@ function P.Finish(save)
     if mover then mover:StopMovingOrSizing(); mover:Hide() end
     if changed then
         C.BeginEdit()
-        C.Set("anchor", "manual"); C.Set("x", value.x); C.Set("y", value.y)
+        C.Set(spec.key("anchor"), "manual"); C.Set(spec.key("x"), value.x); C.Set(spec.key("y"), value.y)
         C.EndEdit()
     end
     if suspended and R.SettingsUI and R.SettingsUI.SuspendForPlacement then
@@ -184,7 +185,7 @@ local function BuildMover()
     local face = handle:CreateTexture(nil, "BACKGROUND")
     face:SetAllPoints(); face:SetColorTexture(0.16, 0.11, 0.07, 0.95)
     local label = handle:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    label:SetPoint("CENTER"); label:SetText("Auraweave · sample placement\nDrag or use arrows · Shift for larger steps\nEnter/right-click saves · Esc cancels")
+    label:SetPoint("CENTER"); label:SetText(spec.title .. " · sample placement\nDrag or use arrows · Shift for larger steps\nEnter/right-click saves · Esc cancels")
     mover:SetScript("OnDragStart", function(self) if not Combat() then self:StartMoving() end end)
     local function DragStop(self)
         self:StopMovingOrSizing()
@@ -196,10 +197,10 @@ local function BuildMover()
         if not (Number(x) and Number(y) and Number(ux) and Number(uy) and Number(s) and Number(us) and us > 0) then
             PlaceMover(); return
         end
-        x = math.floor((x * s - ux * us) / us / (C.Get("scale") / 100) + 0.5)
-        y = math.floor((y * s - uy * us) / us / (C.Get("scale") / 100)
-            + (C.Get("grow") == "up" and -h / 2 or h / 2) + 0.5)
-        if C.Valid("x", x) and C.Valid("y", y) then staged = { x = x, y = y } end
+        x = math.floor((x * s - ux * us) / us / (Get("scale") / 100) + 0.5)
+        y = math.floor((y * s - uy * us) / us / (Get("scale") / 100)
+            + (Get("grow") == "up" and -h / 2 or h / 2) + 0.5)
+        if C.Valid(spec.key("x"), x) and C.Valid(spec.key("y"), y) then staged = { x = x, y = y } end
         PlaceMover()
     end
     mover:SetScript("OnDragStop", DragStop)
@@ -218,7 +219,7 @@ local function BuildMover()
             if staged then
                 local step=IsShiftKeyDown and IsShiftKeyDown() and 10 or 1
                 local x,y=staged.x+nudge[1]*step,staged.y+nudge[2]*step
-                if C.Valid("x",x) and C.Valid("y",y) then staged={x=x,y=y};PlaceMover() end
+                if C.Valid(spec.key("x"),x) and C.Valid(spec.key("y"),y) then staged={x=x,y=y};PlaceMover() end
             end
         end
     end)
@@ -237,11 +238,11 @@ function P.Edit()
     end
     return true
 end
-local function Enter() if R:Enabled("auraweave") and not editing then P.Edit() end end
+local function Enter() if spec.enabled() and not editing then P.Edit() end end
 local function Exit() P.Finish(true) end
 function P.Refresh()
     queued = false
-    local enabled = R:Enabled("auraweave")
+    local enabled = spec.enabled()
     if EventRegistry and EventRegistry.RegisterCallback then
         if enabled and not hooked then
             EventRegistry:RegisterCallback("EditMode.Enter", Enter, P)
@@ -259,10 +260,12 @@ function P.Refresh()
     if holder then P.Place(holder, heldWidth, heldHeight) end
     if editing then PlaceMover() end
 end
-local positionKeys = { anchor=true,matchWidth=true,width=true,x=true,y=true,grow=true,scale=true }
+local positionKeys = {}
+for _,name in ipairs({"anchor","matchWidth","width","x","y","grow","scale"}) do positionKeys[spec.key(name)]=true end
+if spec.switch then positionKeys[spec.switch]=true end
 local function Queue(key)
     if key and not positionKeys[key] and not editing then return end
-    if Combat() then pending = R:Enabled("auraweave") and true or false; return end
+    if Combat() then pending = spec.enabled() and true or false; return end
     if queued then return end
     queued = true
     if C_Timer and C_Timer.After then C_Timer.After(0, function() if queued then P.Refresh() end end)
@@ -275,11 +278,26 @@ R:On("PLAYER_REGEN_DISABLED", function() P.Finish(false) end)
 R:On("PLAYER_LEAVING_WORLD", function() P.Finish(false) end)
 R:On("PLAYER_REGEN_ENABLED", function() if pending then P.Refresh() end end)
 if R.Profiles and R.Profiles.OnApply then
-    R.Profiles.OnApply("layout", "auraweave-position", function() P.Finish(false) end)
+    R.Profiles.OnApply("layout", spec.id, function() P.Finish(false) end)
 end
 if R.Profiles and R.Profiles.OnChange then
     R.Profiles.OnChange(function(kind) if kind == "duplicate" then P.Finish(false) end end)
 end
-if R.Perf and R.Perf.Gauge then
+if spec.gauge and R.Perf and R.Perf.Gauge then
     R.Perf.Gauge("auraweave.movers", { label = "Auraweave placement frame", unit = "count", kind = "pool", read = function() return mover and 1 or 0 end })
 end
+return P
+end
+
+Make({ field = "AuraweavePosition", unit = "target", blizzard = "TargetFrame", id = "auraweave-position",
+    title = "Auraweave", gauge = true,
+    ellesmere = function() return R.TargetArtEllesmere.Find() end,
+    enabled = function() return R:Enabled("auraweave") end,
+    style = function(scope) return C.Snapshot(scope) end,
+    key = function(name) return name end })
+Make({ field = "AuraweavePlayerPosition", unit = "player", blizzard = "PlayerFrame",
+    id = "auraweave-player-position", title = "Auraweave player bars", switch = "playerEnabled",
+    ellesmere = function() return _G.EllesmereUIUnitFrames_Player end,
+    enabled = function() return R:Enabled("auraweave") and C.Get("playerEnabled") end,
+    style = function(scope) return C.PlayerSnapshot(scope) end,
+    key = function(name) return "player" .. name:sub(1, 1):upper() .. name:sub(2) end })

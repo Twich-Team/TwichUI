@@ -154,12 +154,30 @@ for key, choices in pairs(C.CHOICES) do
     C.ENUM[key] = {}
     for _, choice in ipairs(choices) do C.ENUM[key][choice[1]] = true end
 end
+-- Bars above the player's own frame: off until asked for, with their own filters and place. Their design
+-- follows the target bars until "Player bars" changes something.
+for key,value in pairs({playerEnabled=false,playerHelpful=true,playerHarmful=false,playerOnlyMine=false,
+    playerTimedOnly=true,playerMaxDuration=3600,playerHelpfulLimit=4,playerHarmfulLimit=3,playerAnchor="auto",
+    playerMatchWidth=true,playerWidth=240,playerX=0,playerY=6,playerGrow="up",playerScale=100}) do
+    C.DEFAULTS[key]=value
+end
+for _,name in ipairs({"MaxDuration","HelpfulLimit","HarmfulLimit","Width","X","Y","Scale"}) do
+    local from=name:sub(1,1):lower()..name:sub(2)
+    C.LIMITS["player"..name]=C.LIMITS[from]
+end
+C.CHOICES.playerAnchor={{"auto","Automatic"},{"ellesmere","EllesmereUI"},{"blizzard","Blizzard player frame"},{"manual","Manual"}}
+C.CHOICES.playerGrow=C.CHOICES.grow
+for _,key in ipairs({"playerAnchor","playerGrow"}) do
+    C.ENUM[key]={}
+    for _,choice in ipairs(C.CHOICES[key]) do C.ENUM[key][choice[1]]=true end
+end
+local SCOPES={"all","helpful","harmful","player"}
 local keys = {}
 for key in pairs(C.DEFAULTS) do keys[#keys+1] = key end
 table.sort(keys)
 local listeners, undo, redo, editDepth, editBefore = {}, {}, {}, 0, nil
-local function Scope(scope) return scope == nil or scope == "all" or scope == "helpful" or scope == "harmful" end
-local function Scoped(scope) return scope == "helpful" or scope == "harmful" end
+local function Scope(scope) return scope == nil or scope == "all" or scope == "helpful" or scope == "harmful" or scope == "player" end
+local function Scoped(scope) return scope == "helpful" or scope == "harmful" or scope == "player" end
 local function Store(create)
     local db = TwichUIDB
     if type(db) ~= "table" then return nil end
@@ -225,6 +243,18 @@ function C.Snapshot(scope)
     for _, key in ipairs(keys) do out[key] = C.Get(key,scope) end
     return out
 end
+-- A player bar's look: the target bars' look for its kind, then anything changed for the player bars.
+function C.PlayerSnapshot(polarity)
+    local out = C.Snapshot(polarity)
+    local saved = Store(false)
+    local group = saved and Compatible(saved.version) and Group(saved,"player",false)
+    if group then
+        for key in pairs(C.SCOPED) do
+            if C.Valid(key,group[key]) then out[key] = group[key] end
+        end
+    end
+    return out
+end
 function C.Subscribe(fn) listeners[#listeners+1] = fn end
 function C.Notify(key,scope)
     for _, fn in ipairs(listeners) do
@@ -234,12 +264,12 @@ function C.Notify(key,scope)
 end
 -- History captures only owned fields; unrelated/future keys are never traversed or erased.
 local function Capture()
-    local saved, out = Store(false), {all={},helpful={},harmful={}}
+    local saved, out = Store(false), {all={},helpful={},harmful={},player={}}
     if not saved then return out end
     for _, key in ipairs(keys) do
         if C.Valid(key,saved[key]) then out.all[key] = saved[key] end
         if C.SCOPED[key] then
-            for _, scope in ipairs({"helpful","harmful"}) do
+            for _, scope in ipairs({"helpful","harmful","player"}) do
                 local t = Group(saved,scope,false)
                 if type(t) == "table" and C.Valid(key,t[key]) then out[scope][key] = t[key] end
             end
@@ -248,7 +278,7 @@ local function Capture()
     return out
 end
 local function Same(a,b)
-    for _, scope in ipairs({"all","helpful","harmful"}) do
+    for _, scope in ipairs(SCOPES) do
         for _, key in ipairs(keys) do if a[scope][key] ~= b[scope][key] then return false end end
     end
     return true
@@ -289,6 +319,9 @@ local sections = {
     design = C.SCOPED,
     auras = {helpful=true,harmful=true,onlyMine=true,timedOnly=true,maxDuration=true,helpfulLimit=true,harmfulLimit=true,sort=true,descending=true,helpfulHiddenSpells=true,harmfulHiddenSpells=true,defaultsShown=true},
     position = {anchor=true,matchWidth=true,width=true,x=true,y=true,grow=true,scale=true},
+    player = {playerHelpful=true,playerHarmful=true,playerOnlyMine=true,playerTimedOnly=true,playerMaxDuration=true,
+        playerHelpfulLimit=true,playerHarmfulLimit=true,playerAnchor=true,playerMatchWidth=true,playerWidth=true,
+        playerX=true,playerY=true,playerGrow=true,playerScale=true},
 }
 function C.Reset(section,scope)
     scope=scope or "all"
@@ -297,7 +330,7 @@ function C.Reset(section,scope)
     if not saved then return true end
     local before=Capture()
     saved.version=C.VERSION
-    local targets = section == "all" and scope == "all" and {"all","helpful","harmful"} or {scope}
+    local targets = section == "all" and scope == "all" and SCOPES or {scope}
     for _, target in ipairs(targets) do
         local dest=target == "all" and saved or Group(saved,target,false)
         if type(dest)=="table" then
@@ -328,7 +361,7 @@ local function Restore(snapshot)
     local saved=Store(true)
     if not saved then return false end
     saved.version=C.VERSION
-    for _,scope in ipairs({"all","helpful","harmful"}) do
+    for _,scope in ipairs(SCOPES) do
         local dest=scope=="all" and saved or Group(saved,scope,true)
         for _,key in ipairs(keys) do if scope=="all" or C.SCOPED[key] then dest[key]=snapshot[scope][key] end end
     end
@@ -355,7 +388,7 @@ function C.Export()
     if not Writable() then return nil,"This Auraweave profile is read-only; export was not created." end
     local out={"TUI-AURAWEAVE:"..C.VERSION}
     local saved=Capture()
-    for _,scope in ipairs({"all","helpful","harmful"}) do
+    for _,scope in ipairs(SCOPES) do
         for _,key in ipairs(keys) do
             local value
             if scope=="all" then value=C.Get(key) else value=saved[scope][key] end
@@ -377,10 +410,11 @@ local function ValidateImport(data)
     if type(data)~="table" or (data.version~=1 and data.version~=C.VERSION) then return nil,"Unsupported Auraweave version." end
     local legacy=data.version==1
     local expected=legacy and legacyDefaults or C.DEFAULTS
-    local out={version=C.VERSION,all={},helpful={},harmful={}}
-    for key in pairs(data) do if key~="version" and key~="all" and key~="helpful" and key~="harmful" then return nil,"Unknown import section." end end
-    for _,scope in ipairs({"all","helpful","harmful"}) do
+    local out={version=C.VERSION,all={},helpful={},harmful={},player={}}
+    for key in pairs(data) do if key~="version" and key~="all" and key~="helpful" and key~="harmful" and key~="player" then return nil,"Unknown import section." end end
+    for _,scope in ipairs(SCOPES) do
         local t=data[scope]
+        if t==nil and scope=="player" then t={} end
         if type(t)~="table" then return nil,"Missing import section." end
         local count=0
         for key,value in pairs(t) do
@@ -401,12 +435,12 @@ function C.PreviewImport(text)
     local first,body=text:match("^([^\n]+)\n(.*)$")
     local version=first and tonumber(first:match("^TUI%-AURAWEAVE:(%d+)$"))
     if version~=1 and version~=C.VERSION then return nil,"Unsupported Auraweave version." end
-    local data={version=version,all={},helpful={},harmful={}}
+    local data={version=version,all={},helpful={},harmful={},player={}}
     local count=0
     for line in (body.."\n"):gmatch("([^\n]*)\n") do
         if line~="" then
             count=count+1
-            if count>#keys*3 then return nil,"Too many settings." end
+            if count>#keys*4 then return nil,"Too many settings." end
             local scope,key,raw=line:match("^(%a+)%.(%a+)=(.+)$")
             if not scope or not data[scope] or type(data[scope])~="table" or data[scope][key]~=nil then return nil,"Invalid or duplicate setting." end
             local default=C.DEFAULTS[key]

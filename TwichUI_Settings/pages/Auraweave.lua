@@ -124,7 +124,7 @@ local function Build()
     presetRow:AddModifyPredicate(Editable)
     local scope = K.Proxy("auraweaveScope", K.STRING, "Style applies to", "all",
         function() return Page.scope end, function(v) Page.SetScope(v) end)
-    K.Dropdown(scope, function() return { { "all", "All bars" }, { "helpful", "Helpful only" }, { "harmful", "Harmful only" } } end,
+    K.Dropdown(scope, function() return { { "all", "All bars" }, { "helpful", "Helpful only" }, { "harmful", "Harmful only" }, { "player", "Player bars" } } end,
         "Helpful and harmful bars inherit the shared style until you change something for one of them.")
 
     -- Design canvas
@@ -289,6 +289,39 @@ local function Build()
     local reset = Button("Restore position", "Restore position", nil, function() Restore("position", "the position") end)
     table.insert(Page.sections.place, reset.id)
 
+    -- The bars above the player's frame
+    local function PlayerOn() return C().Get("playerEnabled") end
+    K.Header("Player bars")
+    current = "player"
+    Row(nil, "playerEnabled", "Bars above my unit frame", "check", "A second set of bars for effects on you, such as your shields and heals.")
+    Row(nil, "playerHelpful", "Helpful effects on me", "check", nil, PlayerOn)
+    Row(nil, "playerHelpfulLimit", "Most helpful bars", "slider", nil, PlayerOn)
+    Row(nil, "playerHarmful", "Harmful effects on me", "check", nil, PlayerOn)
+    Row(nil, "playerHarmfulLimit", "Most harmful bars", "slider", nil, PlayerOn)
+    Row(nil, "playerOnlyMine", "Only my own casts", "check", "Off also shows what others cast on you.", PlayerOn)
+    Row(nil, "playerTimedOnly", "Only timed effects", "check", "Off also shows permanent effects, without a timer.", PlayerOn)
+    Row(nil, "playerMaxDuration", "Longest duration (seconds)", "slider", "Compares the full duration, not the time left.", PlayerOn)
+
+    K.Header("Player bar placement")
+    current = "playerPlace"
+    Row(nil, "playerAnchor", "Attach to", "choice", "Automatic uses your EllesmereUI or Blizzard player frame.", PlayerOn)
+    Row(nil, "playerMatchWidth", "Match the player frame's width", "check", nil, PlayerOn)
+    Row(nil, "playerWidth", "Width", "slider", "Used when the width is not matched.", PlayerOn)
+    Row(nil, "playerGrow", "Grow bars", "choice", nil, PlayerOn)
+    Row(nil, "playerX", "Move left or right", "slider", nil, PlayerOn)
+    Row(nil, "playerY", "Move up or down", "slider", nil, PlayerOn)
+    Row(nil, "playerScale", "Scale (%)", "slider", nil, PlayerOn)
+    local playerMove = Button("Move player bars", "Move", "Opens TwichUI's mover. Not available in combat.", function()
+        local P = R.AuraweavePlayerPosition
+        local ok, why
+        if P and P.Edit then ok, why = P.Edit() end
+        if not ok then R.Print("Auraweave position: %s", why or "the mover is unavailable right now.") end
+    end)
+    table.insert(Page.sections.playerPlace, playerMove.id)
+    local playerReset = Button("Restore player bars", "Restore", "Player bar filters and position.",
+        function() Restore("player", "the player bars") end)
+    table.insert(Page.sections.playerPlace, playerReset.id)
+
     -- Hidden spells (typed lists): searchable here, edited in the workspace.
     Page.spells = {}
     for _, entry in ipairs({ { "helpfulHiddenSpells", "Hidden helpful spell IDs" }, { "harmfulHiddenSpells", "Hidden harmful spell IDs" } }) do
@@ -302,7 +335,7 @@ local function Build()
 end
 
 function Page.SetScope(id)
-    if id ~= "all" and id ~= "helpful" and id ~= "harmful" then return false end
+    if id ~= "all" and id ~= "helpful" and id ~= "harmful" and id ~= "player" then return false end
     Page.scope = id
     if Page.OnScope then Page.OnScope(id) end
     C_Timer.After(0, function() if R.SettingsCenter and R.SettingsCenter.Refresh then R.SettingsCenter.Refresh() end end)

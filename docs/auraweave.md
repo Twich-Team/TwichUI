@@ -155,3 +155,10 @@ only where it allows identity filtering, such as buffs on friendly players.
 `customSpells` holds up to 8 spells with their own theme or color (Spell colors tab: drag from the spellbook
 or search). Each gets its own native aura group, matched by spell ID; spellbook ranks with the same name join
 at build time. A colored spell shows even if a default ignore covers it; the player's hidden IDs still win.
+
+## Player bars
+
+An optional second set above the player frame (`playerEnabled`, off by default), a second instance of the same
+native and position code for unit `player`, on EllesmereUIUnitFrames_Player or PlayerFrame. It has its own
+filters, limits and placement, shares hidden spells, default ignores and spell colors, and draws the target
+bars' style unless the "Player bars" style scope changes something.

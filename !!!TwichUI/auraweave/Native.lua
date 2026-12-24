@@ -2,8 +2,12 @@
 -- its regions, aura values, or native layout. See docs/auraweave-native-sources.md.
 local R = TwichUI
 local C = R.AuraweaveConfig
+
+-- One instance for the target bars and one for the player bars. They share the groups, filters and drawing.
+local function Make(spec)
 local N = {}
-R.AuraweaveNative = N
+R[spec.field] = N
+local function Get(name, scope) return C.Get(spec.key(name), scope) end
 
 local holder, container, initialized, failed
 local styles, width
@@ -24,10 +28,11 @@ local required = { "AddAuraGroup", "SetUnit", "SetEnabled", "UpdateAllAuras", "S
     "SetFlowLayoutAnchorPoint", "SetFlowLayoutGrowthDirection", "SetFlowLayoutMaximumLineSize" }
 
 local function Combat() return InCombatLockdown and InCombatLockdown() end
-local function Enabled() return R:Enabled("auraweave") end
+local function Enabled() return spec.enabled() end
 local function WatchTarget(on)
     if targetListening == on then return end
     targetListening = on
+    if not spec.follows then return end
     if on then R:On("PLAYER_TARGET_CHANGED", TargetChanged)
     else R:Off("PLAYER_TARGET_CHANGED", TargetChanged) end
 end
@@ -56,13 +61,13 @@ local function Constants()
 end
 
 local function Filter(scope)
-    return (scope == "harmful" and "HARMFUL" or "HELPFUL") .. (C.Get("onlyMine") and "|PLAYER" or "")
+    return (scope == "harmful" and "HARMFUL" or "HELPFUL") .. (Get("onlyMine") and "|PLAYER" or "")
         .. (scope == "harmful" and "|INCLUDE_NAME_PLATE_ONLY" or "")
 end
 local function Candidates(group)
     -- A non-nil maximum excludes permanent auras and caps ORIGINAL duration.
     -- Turning timedOnly off removes this filter, admitting permanent auras.
-    local out=C.Get("timedOnly") and {maxDuration=C.Get("maxDuration")} or {}
+    local out=Get("timedOnly") and {maxDuration=Get("maxDuration")} or {}
     local list=C.Get(group.scope.."HiddenSpells")
     local typed=list and list~="none" and C.SpellMap(list) or {}
     local hidden
@@ -113,9 +118,9 @@ end
 local function Layout(group, index)
     local scope = group.scope
     return { layoutIndex = index, elementWidth = width, elementHeight = styles[scope].height,
-        elementSpacing = C.Get("spacing", scope),
+        elementSpacing = spec.style(scope).spacing,
         -- color groups of one kind stay together; the wider gap is between helpful and harmful
-        groupSpacing = C.Get(group.ids and "spacing" or "groupSpacing", scope), forceNewLine = false }
+        groupSpacing = spec.style(scope)[group.ids and "spacing" or "groupSpacing"], forceNewLine = false }
 end
 
 local function OptionalFault(phase, err)
@@ -249,10 +254,10 @@ local function Build()
     container:SetEnabled(false)
     container:EnableMouse(false)
     container:SetEditModePreviewEnabled(false) -- native Edit Mode samples must never look like live auras
-    container:SetUnit("target") -- nil is NOT accepted by this public API; disable via SetEnabled(false)
+    container:SetUnit(spec.unit) -- nil is NOT accepted by this public API; disable via SetEnabled(false)
     container:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
-    styles = { helpful = C.Snapshot("helpful"), harmful = C.Snapshot("harmful") }
-    width = R.AuraweavePosition.Resolve().width
+    styles = { helpful = spec.style("helpful"), harmful = spec.style("harmful") }
+    width = R[spec.position].Resolve().width
     local method, direction = Sort()
     groups = {}
     for _, scope in ipairs(scopes) do
@@ -269,7 +274,7 @@ local function Build()
         local scope = group.scope
         container:AddAuraGroup(group.key, Filter(scope), {
             initializeFrame = Initializer(scope, group.family, group.custom), candidateFilters = Candidates(group),
-            maxFrameCount = C.Get(scope .. "Limit"), sortMethod = method, sortDirection = direction,
+            maxFrameCount = Get(scope .. "Limit"), sortMethod = method, sortDirection = direction,
             layout = Layout(group, index),
         })
         assert(not failed, "Native aura initialization failed")
@@ -279,11 +284,12 @@ local function Build()
 end
 
 local function ChangedStyle()
-    if math.abs(R.AuraweavePosition.Resolve().width - width) > 0.5 then return true end
+    if math.abs(R[spec.position].Resolve().width - width) > 0.5 then return true end
     if CustomSignature() ~= builtCustom then return true end
     for _, scope in ipairs(scopes) do
+        local now = spec.style(scope)
         for key in pairs(C.SCOPED) do
-            if Baked(key) and C.Get(key, scope) ~= styles[scope][key] then return true end
+            if Baked(key) and now[key] ~= styles[scope][key] then return true end
         end
     end
     return false
@@ -309,7 +315,7 @@ local function Configure()
         pending, active = false, false
         if container then container:SetEnabled(false) end
         if holder then holder:Hide() end
-        R.AuraweavePosition.Refresh()
+        R[spec.position].Refresh()
         return
     end
     if not C.CanEdit() then
@@ -342,12 +348,12 @@ local function Configure()
         local key, scope = group.key, group.scope
         container:SetAuraGroupFilterString(key, Filter(scope))
         container:SetAuraGroupCandidateFilters(key, Candidates(group))
-        container:SetAuraGroupMaxFrameCount(key, C.Get(scope .. "Limit"))
+        container:SetAuraGroupMaxFrameCount(key, Get(scope .. "Limit"))
         container:SetAuraGroupSortMethod(key, method, direction)
         container:SetAuraGroupLayout(key, Layout(group, index))
-        container:SetAuraGroupEnabled(key, C.Get(scope))
+        container:SetAuraGroupEnabled(key, Get(scope))
     end
-    local up = C.Get("grow") == "up"
+    local up = Get("grow") == "up"
     local point = up and "BOTTOMLEFT" or "TOPLEFT"
     container:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Vertical)
     container:SetFlowLayoutAnchorPoint(point)
@@ -358,11 +364,11 @@ local function Configure()
     container:SetPoint(point, holder, point, 0, 0)
     -- Fixed one-pixel root, sized from config only; native dimensions never flow
     -- back to an untrusted OnSizeChanged/layout callback.
-    R.AuraweavePosition.Place(holder, width, 1)
+    R[spec.position].Place(holder, width, 1)
     container:SetEnabled(true)
     holder:Show()
     active, capability, lastError = true, "ready", nil
-    R.AuraweavePosition.Refresh()
+    R[spec.position].Refresh()
 end
 
 function N.Refresh()
@@ -407,7 +413,7 @@ end
 function N.Status()
     return { enabled = Enabled() and true or false, active = active, capability = capability,
         available = capability == "ready", pending = pending, reloadRequired = reloadRequired,
-        anchor = R.AuraweavePosition.Status(), anchorFallback = R.AuraweavePosition.Fallback(), lastError = lastError,
+        anchor = R[spec.position].Status(), anchorFallback = R[spec.position].Fallback(), lastError = lastError,
         motion = CapabilitySnapshot(motionCapabilities,motionFields), duration = CapabilitySnapshot(durationCapabilities,durationFields), effectFallback = effectFallback,
         fallback = capability == "ready" and (effectFallback and "Native tracking with optional visual fallback."
             or "Native ink configured; decorative rendering still needs owner-client acceptance.")
@@ -419,11 +425,11 @@ function N.Command(arg)
         local s = N.Status()
         R.Print("Auraweave: %s; anchor %s; pending %s; reload %s. %s", s.capability, s.anchor,
             s.pending and "yes" or "no", s.reloadRequired and "yes" or "no", s.lastError or s.fallback)
-    elseif arg == "move" then return R.AuraweavePosition.Edit()
+    elseif arg == "move" then return R[spec.position].Edit()
     else R:OpenSettings("auraweave") end -- preview is Studio's explicitly simulated view
 end
 
-local restyles = { width = true, matchWidth = true, customSpells = true }
+local restyles = { [spec.key("width")] = true, [spec.key("matchWidth")] = true, customSpells = true }
 C.Subscribe(function(key)
     if key and (Baked(key) or restyles[key]) and initialized and Enabled() and C_Timer and C_Timer.After then
         edits = edits + 1
@@ -477,9 +483,27 @@ end)
 R:On("SPELLS_CHANGED", function() if Enabled() and C.Get("customSpells") ~= "none" then Queue() end end)
 R:On("UI_SCALE_CHANGED", function() if Enabled() then Queue() end end)
 R:On("DISPLAY_SIZE_CHANGED", function() if Enabled() then Queue() end end)
-if R.Perf and R.Perf.Gauge then
+if spec.gauge and R.Perf and R.Perf.Gauge then
     R.Perf.Gauge("auraweave.nativeContainers", { label = "Auraweave owned container", unit = "count", kind = "pool", read = function() return container and 1 or 0 end })
     R.Perf.Gauge("auraweave.nativeGroups", { label = "Auraweave configured groups", unit = "count", kind = "pool", read = function() return initialized and 2 or 0 end })
     R.Perf.Gauge("auraweave.pending", { label = "Auraweave configuration pending", unit = "count", kind = "state", read = function() return pending and 1 or 0 end })
     R.Perf.Gauge("auraweave.targetListener", { label = "Auraweave target listener", unit = "count", kind = "listeners", read = function() return targetListening and 1 or 0 end })
 end
+return N
+end
+
+Make({ field = "AuraweaveNative", unit = "target", position = "AuraweavePosition", follows = true, gauge = true,
+    enabled = function() return R:Enabled("auraweave") end,
+    style = function(scope) return C.Snapshot(scope) end,
+    key = function(name) return name end })
+local player = Make({ field = "AuraweavePlayerNative", unit = "player", position = "AuraweavePlayerPosition",
+    enabled = function() return R:Enabled("auraweave") and C.Get("playerEnabled") end,
+    style = function(scope) return C.PlayerSnapshot(scope) end,
+    -- The kinds of effect, their limits and filters have their own values; hidden spells and order are shared.
+    key = function(name)
+        if name == "sort" or name == "descending" then return name end
+        return "player" .. name:sub(1, 1):upper() .. name:sub(2)
+    end })
+-- The one on/off switch covers both sets of bars.
+local Target = R.AuraweaveNative.Refresh
+R.AuraweaveNative.Refresh = function() Target(); player.Refresh() end
