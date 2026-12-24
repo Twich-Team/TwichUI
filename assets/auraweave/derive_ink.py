@@ -61,8 +61,8 @@ for theme, name in THEMES.items():
 rng = np.random.default_rng(7)
 motes = np.zeros((64, 512))
 px, py = np.arange(512), np.arange(64)[:, None]
-for i in range(26):
-    cx, cy = (i + rng.uniform(0, .9)) * 512 / 26, rng.uniform(8, 56)
+for i in range(15):
+    cx, cy = (i + rng.uniform(0, .9)) * 512 / 15, rng.uniform(8, 56)
     big = i % 5 == 0
     rx, ry = (3.8, 3.0) if big else (rng.uniform(1.6, 2.6), rng.uniform(1.3, 2.1))
     strength = 1 if big else rng.uniform(.55, .95)
@@ -101,5 +101,13 @@ t = np.clip((u - .74) / .26, 0, 1)
 edge = 1 - t * t * (3 - 2 * t)
 write(MEDIA / 'ink/mask_edge.tga', edge, edge)
 write(MEDIA / 'ink/mask_edge_rev.tga', edge[:, ::-1], edge[:, ::-1])
+# Thinning for the drifting detail: sparse far from the moving edge, and quieter behind the time text.
+u = np.linspace(0, 1, 256)[None, :] * np.ones((16, 1))
+lead = .28 + .72 * np.clip((u - .28) / .55, 0, 1) ** 1.4
+write(MEDIA / 'ink/mask_lead.tga', lead, lead)
+write(MEDIA / 'ink/mask_lead_rev.tga', lead[:, ::-1], lead[:, ::-1])
+calm = 1 - .60 * np.clip((u - .76) / .12, 0, 1)
+write(MEDIA / 'ink/mask_calm.tga', calm, calm)
+write(MEDIA / 'ink/mask_calm_rev.tga', calm[:, ::-1], calm[:, ::-1])
 solid = np.ones((8, 8))
 write(MEDIA / 'ink/mask_bar.tga', solid, solid)

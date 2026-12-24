@@ -39,7 +39,7 @@ C.LEGACY_DEFAULTS = legacyDefaults
 C.COLORS, C.STRINGS = {}, {fontFamily=true,fillTexture=true}
 local additions = {
     groupSpacing=4,fillOpacity=100,iconSize=0,iconGap=2,iconInset=7,borderThickness=1,
-    iconBorderThickness=1,motionIntensity=60,warningSeconds=3,
+    iconBorderThickness=1,motionIntensity=50,warningSeconds=3,
     iconBorder=false,fontShadow=true,edgeGlow=true,wisps=true,motes=true,
     assignmentFlash=true,lowTimeColorEnabled=true,spellColors=true,
     backgroundColor="FFFFFFFF",fillColor="FFFFFFFF",helpfulColor="FF3CDB1C",harmfulColor="FFB11CF2",

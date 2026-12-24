@@ -47,12 +47,13 @@ ORIGINAL.update({'flipbook/edge_shimmer_breath_8f.tga': 'e5547f7d4cc90e5409d8614
 THEMES = ("shadow", "holy", "fire", "nature", "frost", "arcane", "physical")
 # Made by assets/auraweave/derive_ink.py.
 DERIVED = {"fill/ink_base.tga"} | {f"ink/{name}.tga" for name in
-    ("motes", "tip", "glow", "spark", "mask_edge", "mask_edge_rev", "mask_bar")} | {f"ink/wisps_{theme}.tga" for theme in THEMES}
+    ("motes", "tip", "glow", "spark", "mask_edge", "mask_edge_rev", "mask_bar",
+     "mask_lead", "mask_lead_rev", "mask_calm", "mask_calm_rev")} | {f"ink/wisps_{theme}.tga" for theme in THEMES}
 # The kit FX and flipbooks: kept byte for byte in assets/archive/auraweave/ and never shipped.
 ARCHIVED = {rel for rel in ORIGINAL if rel.startswith(("fx/", "flipbook/")) and rel != "fx/edge_shimmer.tga"}
 ARCHIVE = ROOT / "assets/archive/auraweave"
 # Names + SHA256 lines in lexical order, pinned independently of the manifest.
-DERIVED_DIGEST = "89c85b1b6164f114b9620ca4bfd7e01a96741c497447e38da803d093d3df2141"
+DERIVED_DIGEST = "4b2f203a62cd8b8822b944c3eb53a9a220b0d432c640909dc6d0c47b7f00fc05"
 
 
 class AuraweaveArt(unittest.TestCase):
@@ -84,7 +85,8 @@ class AuraweaveArt(unittest.TestCase):
                 self.assertEqual(tuple(data[:3]), (0, 0, 2), "no ID, colormap, or compression")
                 width, height = {"ink/tip.tga": (64, 64), "ink/glow.tga": (64, 64), "ink/spark.tga": (32, 32),
                     "ink/mask_edge.tga": (256, 16), "ink/mask_edge_rev.tga": (256, 16),
-                    "ink/mask_bar.tga": (8, 8)}.get(rel, (512, 64))
+                    "ink/mask_bar.tga": (8, 8), "ink/mask_lead.tga": (256, 16),
+                    "ink/mask_lead_rev.tga": (256, 16), "ink/mask_calm.tga": (256, 16), "ink/mask_calm_rev.tga": (256, 16)}.get(rel, (512, 64))
                 self.assertEqual(int.from_bytes(data[12:14], "little"), width)
                 self.assertEqual(int.from_bytes(data[14:16], "little"), height)
                 self.assertEqual(data[16], 32)
@@ -93,8 +95,8 @@ class AuraweaveArt(unittest.TestCase):
                 if not rel.startswith("track/"):
                     self.assertEqual(data[18::4], data[19::4], "neutral, so the bar color tints it")
                     self.assertEqual(data[19::4], data[20::4])
-                if rel == "ink/mask_bar.tga":
-                    self.assertEqual(set(data[21::4]), {255})
+                if rel.startswith(("ink/mask_bar", "ink/mask_lead", "ink/mask_calm")):
+                    self.assertEqual(max(data[21::4]), 255)
                 elif rel.startswith(("fill/", "track/")) and rel != "fill/ink_base.tga":
                     self.assertEqual(set(data[21::4]), {255}, "opaque native fill/track")
                 elif rel == "fill/ink_base.tga":

@@ -37,7 +37,7 @@ function E.NativeTexture(style,polarity,baseKey)
     return ROOT .. [[fill\ink_base.tga]]
 end
 function E.Enabled(style,reduced)
-    return style.motion~="static" and not reduced and not style.reducedMotion and (style.motionIntensity or 60)>0
+    return style.motion~="static" and not reduced and not style.reducedMotion and (style.motionIntensity or 50)>0
         and (style.opacity or 100)>0 and (style.fillOpacity or 100)>0
 end
 
@@ -75,13 +75,16 @@ local function Build(regions)
     fx.boundMask=frame:CreateMaskTexture()
     Wrap(fx.boundMask,[[ink\mask_bar.tga]])
     local both={fx.edgeMask,fx.boundMask}
+    -- The drifting detail is also thinned away from the moving edge and behind the time text.
+    fx.calmMask,fx.leadMask=frame:CreateMaskTexture(),frame:CreateMaskTexture()
+    local detail={fx.edgeMask,fx.calmMask,fx.leadMask}
     fx.body=Layer(frame,-6,[[fill\ink_base.tga]],both,"BLEND")
     fx.under=Layer(frame,-4,[[ink\glow.tga]],both)
     for i=1,2 do
-        fx.filaments[i]=Layer(frame,-3,nil,both)
-        fx.counter[i]=Layer(frame,-2,nil,both)
-        fx.motes[i]=Layer(frame,0,[[ink\motes.tga]],both)
-        fx.deep[i]=Layer(frame,-1,[[ink\motes.tga]],both)
+        fx.filaments[i]=Layer(frame,-3,nil,detail)
+        fx.counter[i]=Layer(frame,-2,nil,detail)
+        fx.motes[i]=Layer(frame,0,[[ink\motes.tga]],detail)
+        fx.deep[i]=Layer(frame,-1,[[ink\motes.tga]],detail)
     end
     fx.flash=Layer(frame,2,[[fill\ink_base.tga]],both)
     fx.flash:SetAlpha(0)
@@ -132,7 +135,9 @@ function E.Apply(regions,width,style,polarity)
     local color=COLORS[s.palette] or (polarity=="helpful" and s.helpfulColor or s.harmfulColor)
     if s.palette=="custom" then color=s.fillColor end
     local r,gr,b,a=Color(color,polarity=="helpful" and "FF3CDB1C" or "FFB11CF2")
-    local strength=Clamp(s.motionIntensity or 60,0,100)/100
+    local strength=Clamp(s.motionIntensity or 50,0,100)/100
+    -- Half strength is the everyday look. Above it the detail fills in; below it thins out.
+    local full,calm=Clamp(strength*2-1,0,1),Clamp(strength*2,0,1)
     local gain=Clamp(s.fillOpacity or 100,0,100)/100*Clamp(s.brightness or 100,20,100)/100*a
     local reverse=s.fillDirection=="reverse"
     local minimal=s.fillTexture=="minimal" or s.preset=="minimal"
@@ -153,12 +158,21 @@ function E.Apply(regions,width,style,polarity)
     fx.boundMask:SetPoint("TOPLEFT",bar,"TOPLEFT",0,h)
     fx.boundMask:SetPoint("BOTTOMRIGHT",bar,"BOTTOMRIGHT",0,-h)
 
+    local thinned=full<.5
+    Wrap(fx.calmMask,thinned and (reverse and [[ink\mask_calm_rev.tga]] or [[ink\mask_calm.tga]]) or [[ink\mask_bar.tga]])
+    fx.calmMask:ClearAllPoints()
+    fx.calmMask:SetPoint("TOPLEFT",bar,"TOPLEFT",0,h)
+    fx.calmMask:SetPoint("BOTTOMRIGHT",bar,"BOTTOMRIGHT",0,-h)
+    Wrap(fx.leadMask,thinned and (reverse and [[ink\mask_lead_rev.tga]] or [[ink\mask_lead.tga]]) or [[ink\mask_bar.tga]])
+    fx.leadMask:ClearAllPoints()
+    fx.leadMask:SetSize(w+soft,h*3)
+    fx.leadMask:SetPoint(near,fx.fill,near,out*soft*.45,0)
     fx.body:ClearAllPoints(); fx.body:SetAllPoints(bar)
     fx.body:SetVertexColor(r,gr,b); fx.body:SetAlpha(gain*.80); fx.body:SetShown(ink)
     fx.under:ClearAllPoints()
-    fx.under:SetSize(w*1.3,h*1.1)
+    fx.under:SetSize(w*(1.1+.2*full),h*(.7+.4*full))
     fx.under:SetPoint("CENTER",bar,"BOTTOM",0,h*.06)
-    fx.under:SetVertexColor(r,gr,b); fx.under:SetAlpha(gain*.75)
+    fx.under:SetVertexColor(r,gr,b); fx.under:SetAlpha(gain*(.60+.15*full))
     fx.under:SetShown(s.edgeGlow~=false and not minimal)
 
     Tiles(fx.filaments,bar,w*1.6,h,reverse)
@@ -168,15 +182,15 @@ function E.Apply(regions,width,style,polarity)
     for i=1,2 do
         local main,counter,mote,deep=fx.filaments[i],fx.counter[i],fx.motes[i],fx.deep[i]
         main:SetTexture(ROOT..[[ink\wisps_]]..theme..".tga")
-        main:SetVertexColor(Lift(r,gr,b,.22)); main:SetAlpha(gain)
+        main:SetVertexColor(Lift(r,gr,b,.22)); main:SetAlpha(gain*(.55+.45*calm))
         counter:SetTexture(ROOT..[[ink\wisps_]]..(theme=="arcane" and "shadow" or "arcane")..".tga")
         counter:SetTexCoord(0,1,1,0) -- upside down, so the two never line up
-        counter:SetVertexColor(Lift(r,gr,b,.05)); counter:SetAlpha(gain*.45)
-        mote:SetVertexColor(Lift(r,gr,b,.50)); mote:SetAlpha(gain*.75)
+        counter:SetVertexColor(Lift(r,gr,b,.05)); counter:SetAlpha(gain*.45*full)
+        mote:SetVertexColor(Lift(r,gr,b,.50)); mote:SetAlpha(gain*(.45+.45*calm))
         deep:SetTexCoord(1,0,1,0)
-        deep:SetVertexColor(Lift(r,gr,b,.25)); deep:SetAlpha(gain*.35)
-        main:SetShown(s.wisps~=false and not minimal); counter:SetShown(s.wisps~=false and not minimal)
-        mote:SetShown(s.motes~=false and not minimal); deep:SetShown(s.motes~=false and not minimal)
+        deep:SetVertexColor(Lift(r,gr,b,.25)); deep:SetAlpha(gain*.35*full)
+        main:SetShown(s.wisps~=false and not minimal); counter:SetShown(s.wisps~=false and not minimal and full>0)
+        mote:SetShown(s.motes~=false and not minimal); deep:SetShown(s.motes~=false and not minimal and full>0)
     end
     local edge=s.edgeGlow~=false and not minimal
     fx.shimmer:ClearAllPoints()
@@ -184,7 +198,7 @@ function E.Apply(regions,width,style,polarity)
     fx.shimmer:SetPoint("CENTER",fx.fill,"BOTTOM"..near,-out*h*.5,h*.07)
     fx.shimmer:SetVertexColor(Lift(r,gr,b,.45)); fx.shimmer:SetAlpha(gain); fx.shimmer:SetShown(edge)
     fx.halo:ClearAllPoints()
-    fx.halo:SetSize(h*2.4,h*2.2)
+    fx.halo:SetSize(h*(1.9+.5*full),h*(1.6+.6*full))
     fx.halo:SetPoint("CENTER",fx.fill,near,-out*h*.15,-h*.12)
     fx.halo:SetVertexColor(r,gr,b); fx.halo:SetAlpha(gain*.55); fx.halo:SetShown(edge)
     fx.tip:ClearAllPoints()
@@ -198,14 +212,14 @@ function E.Apply(regions,width,style,polarity)
         spark:SetSize(size,size)
         spark:SetPoint("CENTER",fx.fill,near,-out*h*.1,h*p[4])
         spark:SetVertexColor(Lift(r,gr,b,.55))
-        spark:SetShown(s.motes~=false and not minimal)
+        spark:SetShown(s.motes~=false and not minimal and i<=math.floor(#SPARKS*strength+.5))
     end
     fx.flash:ClearAllPoints(); fx.flash:SetAllPoints(bar)
     fx.flash:SetVertexColor(Lift(r,gr,b,.60))
     local wr,wg,wb=Color(s.lowTimeColor,"FFFFC078")
     fx.warm.glow:SetVertexColor(wr,wg*.72,wb*.45)
     fx.warm:SetShown(false)
-    fx.style={width=w,height=h,motion=s.motion or "enhanced",strength=strength,reverse=reverse,minimal=minimal,
+    fx.style={width=w,height=h,full=full,motion=s.motion or "enhanced",strength=strength,reverse=reverse,minimal=minimal,
         still=not E.Enabled(s,false),assign=s.assignmentFlash~=false,gain=gain}
     return fx
 end
@@ -265,7 +279,7 @@ function E.Animations(regions)
         Keep(Alpha(fx.under,a*.95,a*.50,1.6*pace,true))
         for i,spark in ipairs(fx.sparks) do
             local p=SPARKS[i]
-            Keep(Shed(spark,direction*p[1]*h,p[2]*h,a*(.6+.4*s.strength),p[5]*pace,(i*.23)%1*.5))
+            Keep(Shed(spark,direction*p[1]*h,p[2]*h*(.55+.45*s.full),a*(.6+.4*s.strength),p[5]*pace,(i*.23)%1*.5))
         end
     end
     Keep(Alpha(fx.warm.glow,.05,s.gain*(.30+.40*s.strength),.55,true))

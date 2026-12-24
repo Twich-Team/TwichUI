@@ -33,7 +33,7 @@ end
 function M.BindNative(button, regions, immutableStyle, polarity)
     local s = immutableStyle or {}
     local mode = s.motion or "enhanced"
-    local intensity = Number(s.motionIntensity, 60, 0, 100) / 100
+    local intensity = Number(s.motionIntensity, 50, 0, 100) / 100
     local result = { mode = "static", sourceSupported = true, clientQualified = false,
         groups = 0, animations = 0, shownGroups = 0, nativeShownAlpha = false,
         assignmentGroups = 0, assignmentSupported = false,

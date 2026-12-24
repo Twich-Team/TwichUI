@@ -204,7 +204,7 @@ for _, preset in ipairs({"living","static","minimal","bronze"}) do
     Check(T.Get("x")==legacy.x and T.Get("y")==legacy.y and T.Get("width")==legacy.width and T.Get("scale")==legacy.scale,
         "preset keeps placement "..preset)
     Check(not T.Get("onlyMine") and not T.Get("helpful") and not T.Get("timedOnly"), "preset keeps filters "..preset)
-    Equal(T.Get("motionIntensity","harmful"),60,"preset leaves other group "..preset)
+    Equal(T.Get("motionIntensity","harmful"),50,"preset leaves other group "..preset)
     if T.Export()~=before then Check(T.Undo() and T.Export()==before,"one undo restores preset "..preset) end
 end
 local history,h=Fixture()

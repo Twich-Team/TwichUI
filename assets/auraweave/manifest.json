@@ -138,6 +138,26 @@
       "height": 8
     },
     {
+      "path": "!!!TwichUI/media/auraweave/ink/mask_calm.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "1a85057befd5b436972830fb2d8115444a7bb001659d8790891e9da720638bec",
+      "bytes": 16402,
+      "width": 256,
+      "height": 16
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/mask_calm_rev.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "8c0269b7cc834a3c7b1ef3ed172ae5b1dab8aa79aa6bf22d6165fec0f01af55f",
+      "bytes": 16402,
+      "width": 256,
+      "height": 16
+    },
+    {
       "path": "!!!TwichUI/media/auraweave/ink/mask_edge.tga",
       "source": null,
       "origin": "top-left",
@@ -158,11 +178,31 @@
       "height": 16
     },
     {
+      "path": "!!!TwichUI/media/auraweave/ink/mask_lead.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "0c36191edf3202c826f221761db5c75369f42ee03b87f16f6f7a5c8b38c9e707",
+      "bytes": 16402,
+      "width": 256,
+      "height": 16
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/mask_lead_rev.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "d4de0bb4c57f7e4dd19b9e702dc972370698e42784228b38001a3f4fd4af16ab",
+      "bytes": 16402,
+      "width": 256,
+      "height": 16
+    },
+    {
       "path": "!!!TwichUI/media/auraweave/ink/motes.tga",
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "939f4ed91d240915f6520d09fa7ff45acd07b7e18a5f24c54ba1e19986e09ade",
+      "sha256": "7583a7934c9d259af14db0b2e5b5d123686e617738ac368ffc7440967e7abeb6",
       "bytes": 131090,
       "width": 512,
       "height": 64
