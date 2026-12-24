@@ -428,7 +428,7 @@ function RS.Library(parent, width, height, a)
                 row.mark:ClearAllPoints(); row.mark:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -7)
                 row.toggle:SetValue(item.enabled == true); row.toggle:SetEnabled(not item.locked)
                 row.name:SetWidth(listW - (warn and 92 or 68))
-                if row.detail then row.detail:SetWidth(listW - 60 - E.SWITCH_W - 10) end
+                if row.detail then row.detail:SetWidth(listW - 56 - E.SWITCH_W) end
             elseif row.detail then
                 local room = listW - ((warn or item.enabled == true) and 92 or 68)
                 row.name:SetWidth(room); row.detail:SetWidth(room)
@@ -634,6 +634,7 @@ function RS.Composition(studio, parent, width, height)
             p.badge = U.Text(p, "", "caption", 0, 0, 56); p.badge:SetJustifyH("RIGHT")
             p.badge:ClearAllPoints(); p.badge:SetPoint("RIGHT", p, "RIGHT", -34, 0)
             p.chevron = Chevron(ctx, p); p.chevron:SetPoint("RIGHT", p, "RIGHT", -13, 0)
+            p.chevron:SetShown(p.swap ~= nil)   -- an arrow only where the row opens a list
             C.Tooltip(ctx, p, { title = function() return p.words:GetText() end, text = function() return p.tip end,
                 secondary = "Click to change it. Drag to move it. Right-click for more.",
                 canOpen = function() return not drag:Active() end })

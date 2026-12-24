@@ -127,7 +127,7 @@ Settings navigation and feature card headings use TwichUI's own Quiet Forged art
 
 ### Rule Studio
 
-The visual rule editor, the counterpart of Canvas for behaviour: `center/RuleStudio.lua` (state, toolbar, composition, palette) and `center/RuleStudioSide.lua` (test panel and inspector). Foresight is the first adapter (`center/ForesightStudio.lua`). The owner approved the builder on 24 December 2026, and the other rule features are moving onto it: Junk Marking has moved.
+The visual rule editor, the counterpart of Canvas for behaviour: `center/RuleStudio.lua` (state, toolbar, composition, palette) and `center/RuleStudioSide.lua` (test panel and inspector). Foresight is the first adapter (`center/ForesightStudio.lua`). The owner approved the builder on 24 December 2026, and Junk Marking, Loot Rolls rules, Magic Inventory transfer rules and custom aura alerts have moved onto it. Magic Inventory and aura alerts keep their fixed shapes through `sections()`. Chat Cleanup filters stay as they are: they are text and channel lists, not conditions.
 
 `RS.Workspace(parent,width,height,w,spec)` is a whole rule page (rules, rule, testing) and takes the same description as `E.Workspace`, so a feature moves without restating its rules. Its route needs the wide page (`IsWide` in `Shell.lua`). A feature without `scenario` gets the inspector alone.
 

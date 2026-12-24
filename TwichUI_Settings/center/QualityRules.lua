@@ -267,7 +267,7 @@ S.Register("hazardRules", function(w)
         return out
     end
 
-    ws = E.Workspace(w, w.width, HEIGHT, w, { noun = "alert", empty = "Choose an alert, or create one to begin.",
+    ws = U.RuleStudio.Workspace(w, w.width, HEIGHT, w, { noun = "alert", empty = "Choose an alert, or create one to begin.",
         present = function() return Draft() ~= nil end,
         shelf = { title = "Your aura alerts", noun = "alert", items = Items, empty = "No custom aura alerts yet.",
             create = { label = "+ New alert", click = function()
@@ -297,6 +297,16 @@ S.Register("hazardRules", function(w)
             enabled = Get("enabled"), toggle = Set("enabled"), canEdit = Can, menu = Menu },
         conditions = {
             words = { root = "When this happens to me", empty = "Choose an alert to edit it." },
+            -- one aura and one event: nothing to add, group or reorder, so the rule is one fixed part
+            sections = function() return { { title = "This aura", from = 1, to = 1 } } end,
+            short = function() local rule = Draft(); return ((Spell(rule.spell)) or "Choose a spell") .. " · " .. Event(rule) end,
+            outcome = { title = function()
+                    local category = HZ.CATEGORY[Draft().category]
+                    return "Play the " .. (category and category[2] or "chosen") .. " sound"
+                end,
+                detail = function() return "What you will hear" end, tip = "Click to choose the sound and how often it plays.",
+                open = function() ws:ReviewTab("alert") end,
+                paint = function(texture, size) E.Texture(texture, R.Icons.Path("hazardAlerts", size), size) end },
             view = function()
                 local rule = Draft()
                 if not rule then return nil end
@@ -305,7 +315,6 @@ S.Register("hazardRules", function(w)
             end,
             history = function() return session.draft:History() end,
             step = function(redo) return session:Step(redo) end, status = function(words) session:Note(words) end,
-            summaryTitle = "What you will hear",
             summary = function()
                 local rule = Draft()
                 if not rule or not rule.spell then return "Choose an aura first." end
