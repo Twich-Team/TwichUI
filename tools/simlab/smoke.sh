@@ -26,7 +26,6 @@ mkdir -p "$ROOT/!!!TwichUI/tests"
 cp "$HERE/tests/settings_pages.lua" "$ROOT/!!!TwichUI/tests/"
 { printf 'SIMLAB_PAGE = "%s"\n' "$PAGE"; cat "$HERE/open_settings.lua"; } > "$LAB/fixtures/open_settings.lua"
 
-export SIMLAB_ASSETS="${SIMLAB_ASSETS:-1}"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1"
 set +e
 timeout 280 "$HERE/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/open_settings.lua" \
@@ -43,4 +42,4 @@ simlab_disclose
 [ "$status" -eq 0 ] || exit "$status"
 [ "$pages" -eq 0 ] || exit "$pages"
 python3 -B -I "$HERE/verdict.py" "$RUN" "$PAGE" "$TITLE"
-[ "$SIMLAB_ASSETS" = "1" ] || echo "note: no game assets, so this PASS covers logic only; the screenshot is not a visual result"
+[ "$SIMLAB_ASSETS" != "0" ] || echo "note: no game assets, so this PASS covers logic only; the screenshot is not a visual result"

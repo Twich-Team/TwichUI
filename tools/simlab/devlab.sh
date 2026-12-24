@@ -14,7 +14,7 @@ state="$repo/test-output/simlab"
 [ -d "$state/xdg/cache/wow-ui-sim" ] || { echo 'devlab: seed the lab first (tools/simlab/run.sh settings overview)' >&2; exit 2; }
 exec 9> "$repo/test-output/simlab.lock"; flock -n 9 || { echo 'devlab: another simulator run is active' >&2; exit 2; }
 export WOWSIM_LAB="$state" SIMLAB_INSTALL="$install" SIMLAB_LOCAL=1
-export SIMLAB_ASSETS="${SIMLAB_ASSETS:-0}" SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
+export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
 export SIMLAB_EXTRA="TwichUI_DeveloperLab"
 . "$repo/tools/simlab/lib.sh"
 simlab_stage

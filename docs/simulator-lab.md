@@ -52,8 +52,7 @@ Run the scripts with bash (`tools/simlab/x.sh` or `bash tools/simlab/x.sh`). Und
 `bash tools/simlab/review.sh` renders the Test Lab's `acceptance` capture plan, one screen per launch, four at a time
 (about ten minutes for the whole set on four cores). Names or numbers narrow it (`review.sh world-map cards-qol`).
 `-s 1920x1080 -u 0.9` and `-s 3440x1440 -u 1.2` match a client at 0.64 effective scale. Seed the lab once with
-`bash tools/simlab/run.sh settings overview`. `SIMLAB_ASSETS=1` with `SIMLAB_WOW` adds the game's art on a machine that
-has the game. With the game's art, TwichUI's own fonts, icons, map paintings and raid markers draw as well, and
+`bash tools/simlab/run.sh settings overview`. The game's art is on by default ("Game art" below). With the game's art, TwichUI's own fonts, icons, map paintings and raid markers draw as well, and
 the limits below about text and missing art no longer apply. Character data (item and spell names) is still absent.
 
 Trustworthy, compared with the native screenshots of `de20f0ca`: layout, spacing, frames, borders, TwichUI's own art and
@@ -68,16 +67,19 @@ the Canvas grid and toolbar. Not trustworthy:
 
 A render is not native verification.
 
-## Game art without the game
+## Game art
 
-`SIMLAB_ASSETS=cdn bash tools/simlab/review.sh ...` draws Blizzard's art with no game install, so it works in a cloud
-session. The first pass of a run names the files it could not read, `tools/simlab/art.py` downloads just those from
-Blizzard's public CDN (the current `wowf` build) into the lab, and the screens are rendered again. For another runner,
-run it once with `SIMLAB_ASSETS=cdn`, then `python3 tools/simlab/art.py <lab> <its artifacts folder>`, and run it again.
+Every script draws Blizzard's art by default. Where the game is installed (`SIMLAB_WOW`) it is read from there.
+Anywhere else, such as a cloud session, `tools/simlab/sim.sh` downloads it from Blizzard's public CDN (the current
+`wowf` build): a launch names the files it could not read, `tools/simlab/art.py` fetches just those, and the launch is
+repeated. `SIMLAB_ASSETS=0` draws no game art, `1` insists on the install and `cdn` on the download. An environment
+that sets `SIMLAB_ASSETS=0` turns art off; the scripts say so.
 
-Five settings screens took 303 files: about 230 MB of art and 460 MB of shared downloads (the file name list and the
-build's indices), kept in the lab, so later runs only fetch what is new. It needs network access to `github.com`,
-`us.version.battle.net` and Blizzard's CDN. The art is Blizzard's: never commit it or put it in a package.
+A new lab first downloads the file name list and the build's indices (about 450 MB), then the art itself as screens
+need it (five settings screens took about 230 MB). It all stays in the lab, so later runs only fetch what is new.
+It needs network access to `github.com`, `us.version.battle.net` and Blizzard's CDN. If a download fails the run
+prints a `GAME ART DOWNLOAD FAILED` warning and carries on with what it has. The art is Blizzard's: the lab is outside
+git and every package, and it must stay there.
 
 ## Coverage summary (milestone closed 2026-10-30)
 

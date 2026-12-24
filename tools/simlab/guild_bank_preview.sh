@@ -16,7 +16,6 @@ RUN="${SIMLAB_RUN:-$LAB/artifacts/guildbank-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$RUN"
 simlab_stage
 { printf 'SIMLAB_PARAMS = %s\n' "$PARAMS"; cat "$SIMLAB_DIR/scenarios/lib.lua" "$SIMLAB_DIR/scenarios/guild_bank_preview.lua"; } > "$LAB/fixtures/guildbank-$NAME.lua"
-export SIMLAB_ASSETS="${SIMLAB_ASSETS:-1}"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
 set +e
 timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/guildbank-$NAME.lua" \

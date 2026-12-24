@@ -5,7 +5,6 @@ set -euo pipefail
 RUN="${SIMLAB_RUN:-$LAB/artifacts/mapdiag-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$RUN"
 export SIMLAB_EXTRA=TwichUI_Diagnostics
-export SIMLAB_ASSETS="${SIMLAB_ASSETS:-0}"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
 simlab_stage
 cat "$SIMLAB_DIR/scenarios/lib.lua" "$SIMLAB_DIR/scenarios/mapdiag.lua" > "$LAB/fixtures/mapdiag.lua"

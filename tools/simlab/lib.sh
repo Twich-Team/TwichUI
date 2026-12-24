@@ -61,9 +61,35 @@ simlab_check_lab() {
   ROOT="$LAB/roots/twichui"
 }
 
+# Game art is on unless SIMLAB_ASSETS says otherwise: the game install's own files where there is one, or else what
+# tools/simlab/art.py downloads. 0 turns it off. File descriptor 7 keeps the terminal for warnings, because the
+# scripts send a launch's own output to its log.
+simlab_art_default() {
+  { true >&7; } 2>/dev/null || exec 7>&2
+  if [ -z "${SIMLAB_ASSETS:-}" ]; then
+    if [ -d "${SIMLAB_WOW:-/mnt/c/Program Files (x86)/World of Warcraft}" ]; then SIMLAB_ASSETS=1; else SIMLAB_ASSETS=cdn; fi
+  elif [ "$SIMLAB_ASSETS" = 0 ] && [ "${SIMLAB_ART_NOTED:-0}" = 0 ]; then
+    echo "simlab: game art is OFF because SIMLAB_ASSETS=0 is set; unset it to draw real art" >&7
+  fi
+  export SIMLAB_ASSETS SIMLAB_ART_NOTED=1
+  if [ "$SIMLAB_ASSETS" = cdn ] && [ "${SIMLAB_ART_READY:-0}" = 0 ] && [ -z "${SIMLAB_BIN:-}" ]; then
+    mkdir -p "$LAB/art"
+    if ! ( flock 8; python3 -B -I "$SIMLAB_DIR/art.py" "$LAB" ) 8>"$LAB/art/lock" >&7 2>&7; then
+      if [ -f "$LAB/art/community-listfile.csv" ]; then
+        echo "simlab: WARNING: GAME ART DOWNLOAD FAILED (see above). Only art downloaded earlier will be drawn." >&7
+      else
+        echo "simlab: WARNING: GAME ART DOWNLOAD FAILED (see above). Carrying on WITHOUT game art." >&7
+        SIMLAB_ASSETS=0
+      fi
+    fi
+    export SIMLAB_ART_READY=1
+  fi
+}
+
 # setup.sh sets SIMLAB_LIB_DEFER=1 and adopts the folder itself; everything else is checked before it can create anything.
 if [ "${SIMLAB_LIB_DEFER:-0}" != "1" ]; then
   simlab_check_lab use || { return 2 2>/dev/null || exit 2; }
+  simlab_art_default
 fi
 
 simlab_stage() {

@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Fetches the game art a simulator run asked for, from Blizzard's public CDN (docs/simulator-lab.md "Game art").
 
-    python3 tools/simlab/art.py LAB_FOLDER LOG_OR_FOLDER...
+    python3 tools/simlab/art.py LAB_FOLDER [LOG_OR_FOLDER...]
+
+With no logs it only prepares: the file name list and the current build's indices (about 450 MB, once per build).
+tools/simlab/sim.sh does both by itself.
 
 The simulator logs "asset-cache miss: fdid N not cached at PATH" for every file it could not read. This reads those
 lines from the logs and writes each file to PATH, inside the lab. Only files asked for are stored. Exit status 10
-means new files arrived, so render again. The art is
+means files the logs missed are there now, so render again. The art is
 Blizzard's: it stays in the lab, never in the repository or a package.
 """
 import concurrent.futures, pathlib, re, struct, sys, urllib.request, zlib
@@ -37,9 +40,9 @@ def cdn(kind, key, suffix="", **kw):
 def cached(store, name, make):
     path = store / name
     if not path.exists():
-        data = make()
-        path.with_suffix(".part").write_bytes(data)
-        path.with_suffix(".part").rename(path)
+        part = path.with_name(path.name + ".part")
+        part.write_bytes(make())
+        part.rename(path)
     return path.read_bytes()
 
 
@@ -128,8 +131,28 @@ def config(text):
     return {k.strip(): v.split() for k, _, v in (line.partition("=") for line in text.splitlines()) if v}
 
 
+def build_index(store):
+    """The current build's encoding and root tables and archive list, downloaded once per build."""
+    rows = [line.split("|") for line in get(VERSIONS).decode().splitlines() if line.startswith("us|")]
+    build_key, cdn_key, version = rows[0][1], rows[0][2], rows[0][5]
+    build = config(cached(store, build_key, lambda: cdn("config", build_key)).decode())
+    archives = config(cached(store, cdn_key, lambda: cdn("config", cdn_key)).decode())["archives"]
+    encoding_ekey, root_ckey = build["encoding"][1], build["root"][0]
+
+    def encoding():
+        return cached(store, encoding_ekey, lambda: blte(cdn("data", encoding_ekey)))
+
+    def root_ekey():
+        key = bytes.fromhex(root_ckey)
+        return encoding_keys(encoding(), {key})[key]
+
+    ekey = cached(store, root_ckey + ".root-ekey", root_ekey).hex()
+    root = cached(store, ekey, lambda: blte(cdn("data", ekey)))
+    return version, encoding, root, archives
+
+
 def main():
-    if len(sys.argv) < 3:
+    if len(sys.argv) < 2:
         sys.exit(__doc__)
     lab = pathlib.Path(sys.argv[1]).resolve()
     assert (lab / ".simlab-lab").exists(), f"{lab} is not a simulator lab"
@@ -138,35 +161,39 @@ def main():
     store = art / "cdn"
     store.mkdir(parents=True, exist_ok=True)
     listfile = art / "community-listfile.csv"
-    if not listfile.exists():               # the simulator needs it to turn texture paths into file ids
-        print("art: downloading the community listfile (first run only)")
-        cached(art, listfile.name, lambda: get(LISTFILE))
+    unavailable = art / "unavailable"       # files this build does not hold, so they are not asked for again
+    gone = set(unavailable.read_text().split("\n")) if unavailable.exists() else set()
 
-    missing = {}
+    seen, missing = set(), {}
     for arg in map(pathlib.Path, sys.argv[2:]):
         for log in (arg.rglob("*.log") if arg.is_dir() else [arg]):
             for fdid, path in MISS.findall(log.read_text(errors="replace")):
                 # The path is inside the sandbox, which may name the lab differently: keep only the part in casc-extract.
                 _, marker, relative = path.partition("/casc-extract/")
-                if marker and not relative.startswith("/") and ".." not in relative.split("/") and not (cache / relative).exists():
-                    missing[relative] = int(fdid)
+                if marker and not relative.startswith("/") and ".." not in relative.split("/"):
+                    seen.add(relative)
+                    if relative not in gone and not (cache / relative).exists():
+                        missing[relative] = int(fdid)
     for sentinel in cache.rglob("*.missing"):
-        sentinel.unlink()
-    if not missing:
-        print("art: nothing new to fetch")
+        sentinel.unlink(missing_ok=True)
+
+    def arrived():                          # also true when a run in parallel fetched them
+        return 10 if any((cache / relative).exists() for relative in seen) else 0
+
+    if len(sys.argv) > 2 and not missing:
+        return arrived()
+    if not listfile.exists():               # the simulator needs it to turn texture paths into file ids
+        print("art: downloading the game's file name list (first run only)", flush=True)
+        cached(art, listfile.name, lambda: get(LISTFILE))
+    version, encoding, root, archives = build_index(store)
+    if len(sys.argv) == 2:
+        if not all((store / (a + ".index")).exists() for a in archives):
+            print(f"art: downloading the indices of {PRODUCT} {version} (once per build)", flush=True)
+            archive_places(store, archives, set())
         return 0
 
-    rows = [line.split("|") for line in get(VERSIONS).decode().splitlines() if line.startswith("us|")]
-    build_key, cdn_key, version = rows[0][1], rows[0][2], rows[0][5]
-    build = config(cdn("config", build_key).decode())
-    archives = config(cdn("config", cdn_key).decode())["archives"]
-    print(f"art: {len(missing)} files from {PRODUCT} {version}")
-    encoding = cached(store, build["encoding"][1], lambda: blte(cdn("data", build["encoding"][1])))
-    root_ckey = bytes.fromhex(build["root"][0])
-    root_ekey = encoding_keys(encoding, {root_ckey})[root_ckey]
-    root = cached(store, root_ekey.hex(), lambda: blte(cdn("data", root_ekey.hex())))
     ckeys = root_keys(root, set(missing.values()))
-    ekeys = encoding_keys(encoding, set(ckeys.values()))
+    ekeys = encoding_keys(encoding(), set(ckeys.values()))
     places = archive_places(store, archives, set(ekeys.values()))
 
     def fetch(item):
@@ -181,16 +208,30 @@ def main():
             out = cache / relative
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(data)
-            return len(data)
-        except (KeyError, ValueError, OSError) as error:
-            print(f"art: skipped {relative} (fdid {fdid}): {type(error).__name__} {error}")
-            return None
+            return "stored"
+        except (KeyError, ValueError):      # not in this build, or encrypted
+            return "gone"
+        except OSError as error:
+            print(f"art: WARNING could not download {relative}: {error}")
+            return "failed"
 
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        sizes = [size for size in pool.map(fetch, missing.items()) if size is not None]
-    print(f"art: stored {len(sizes)} of {len(missing)} files, {sum(sizes) / 1e6:.1f} MB")
-    return 10 if sizes else 0
+        results = dict(zip(missing, pool.map(fetch, missing.items())))
+    count = lambda what: sum(1 for result in results.values() if result == what)
+    new = sorted(relative for relative, result in results.items() if result == "gone")
+    if new:
+        unavailable.write_text("\n".join(sorted(gone | set(new))))
+    print(f"art: fetched {count('stored')} files of {version}"
+          + (f"; {len(new)} are not in this build and stay blank" if new else ""))
+    if count("failed"):
+        print(f"art: WARNING {count('failed')} files failed to download and are BLANK in this run's screenshots")
+        if not count("stored"):
+            return 1
+    return arrived()
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except OSError as error:
+        sys.exit(f"art: {error}")
