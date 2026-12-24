@@ -88,6 +88,7 @@ pages\Sharing.lua
 pages\Profiles.lua
 pages\LayoutStudio.lua
 pages\Troubleshooting.lua
+pages\Support.lua
 
 # Search over the pages' descriptions, the controls the window draws with, sample previews and feature cards,
 # Home's ways in, Quick access (which features the left-hand list offers) and the window (last: it tells TwichUI the settings are ready)
@@ -162,5 +163,6 @@ center\ForesightStudio.lua
 center\Foresight.lua
 center\LayoutStudio.lua
 center\System.lua
+center\Support.lua
 center\Sidebar.lua
 center\Shell.lua

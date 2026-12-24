@@ -82,6 +82,7 @@ Page("targetArt", "Decorate your target portrait by enemy classification.", { "F
 Page("sharing", "Share selected configurations and review incoming changes.", { "Sending options", "Inspect saved data", "Local backups", "Transport and compatibility" })
 Page("profiles", "Choose the settings this character uses.", { "Delete or reset" })
 Page("troubleshooting", "Check status, then open the tools you need.", { "Optional integrations", "Temporary tracing" })
+Page("support", "Errors TwichUI ran into, and sending them on.")
 
 function D.IsReference()
     local UI = R.SettingsUI
@@ -112,7 +113,7 @@ local patterns = {
     collection = { "lootRules", "ammoCustom", "junkMarking",
         "chatCleanRules", "chatCleanLive", "chatCleanChannels", "markersTarget", "markersWorld", "restockItems", "npcsList", "npcsKnowledge",
         "barGlowsSpells", "statWeights", "refreshmentShares" },
-    management = { "overview", "explore", "whatsNew", "globalAppearance", "profiles", "sharing", "troubleshooting" },
+    management = { "overview", "explore", "whatsNew", "globalAppearance", "profiles", "sharing", "support", "troubleshooting" },
 }
 local patternByPage = {}
 for pattern, keys in pairs(patterns) do

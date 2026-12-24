@@ -1,0 +1,91 @@
+-- Support Center (support/): attribution, grouping, restricted values, session ignore, report validation and the
+-- inbox. All errors and reports here are synthetic; nothing is sent to anyone.
+dofile(TESTS .. "harness.lua")
+
+local c = MakeClient("Rich", { "!!!TwichUI" })
+c.TwichUIDB = { modules = {} }
+local SECRET = {}
+c.issecretvalue = function(v) return v == SECRET end
+for _, f in ipairs({ "Capture", "Report", "Share" }) do
+  local chunk = assert(loadfile(ROOT .. "support/" .. f .. ".lua")); setfenv(chunk, c); chunk("!!!TwichUI", {})
+end
+c.LOADED["!!!TwichUI"] = true; c.FireEvent("ADDON_LOADED", "!!!TwichUI")
+local R = c.TwichUI
+local S = assert(R.Support, "the service exists")
+local P = S.Report
+assert(c.TwichUISupportDB and S.Store() == c.TwichUISupportDB, "history is kept account-wide")
+
+local A = "Interface/AddOns/"
+local function Stack(...)
+    local out = {}
+    for _, f in ipairs({ ... }) do out[#out + 1] = "[" .. A .. f .. "]:10: in function <x>" end
+    return table.concat(out, "\n")
+end
+
+-- Attribution: ours, someone else's, and unclear.
+assert(S.Attribute(A .. "!!!TwichUI/auction/Host.lua:42: boom", "") == "ours")
+assert(S.Attribute(A .. "Other/x.lua:1: boom", Stack("Other/x.lua")) == nil, "another addon's error is not ours")
+assert(S.Attribute(A .. "Other/x.lua:1: boom", Stack("Other/x.lua", "!!!TwichUI/Core.lua")) == "unknown", "only in the stack: unclear")
+assert(S.Attribute(A .. "!!!TwichUI/libs/LibStub/LibStub.lua:1: boom", Stack("Other/x.lua", "!!!TwichUI/Core.lua")) == "unknown",
+    "a shared library called by another addon is not provably ours")
+assert(S.Attribute(A .. "Blizzard_X/y.lua:3: bad argument", Stack("Blizzard_X/y.lua", "TwichUI_Workshop/a.lua")) == "ours")
+
+-- Grouping: repeats count, they don't pile up.
+local msg = A .. "!!!TwichUI/auction/Host.lua:42: attempt to index a nil value"
+for _ = 1, 500 do S.Capture(msg, Stack("!!!TwichUI/auction/Host.lua"), {}) end
+assert(#S.Incidents() == 1 and S.Incidents()[1].count == 500 and S.Incidents()[1].feature == "Auction House")
+S.Capture(A .. "!!!TwichUI/auction/Host.lua:50: something else", "", {})
+assert(#S.Incidents() == 2, "a different error in the same feature is its own incident")
+S.Capture(A .. "Other/x.lua:1: boom", "", {})
+assert(#S.Incidents() == 2)
+
+-- Restricted values never cause a second error.
+S.Capture(SECRET, Stack("!!!TwichUI/healer/Watch.lua"), {})
+local hidden = S.Incidents()[3]
+assert(hidden and hidden.hidden and hidden.message:find("restricted", 1, true))
+S.Capture(SECRET, SECRET, {})
+assert(#S.Incidents() == 3, "nothing to attribute it by")
+
+-- The history is bounded.
+S.Set("keep", 5)
+for i = 1, 20 do
+    c.NOW = (c.NOW or 0) + 11   -- past the burst window
+    S.Capture(A .. "!!!TwichUI/map/View.lua:" .. i .. ": e", "", {})
+end
+assert(#S.Incidents() <= 5, "kept " .. #S.Incidents())
+S.Set("keep", 50)
+
+-- A report is rebuilt from known fields only; bad ones are refused.
+local inc = S.Incidents()[1]
+local report = P.Build(inc, "what I was doing")
+report.extra = "not wanted"
+local clean = assert(P.Clean(report))
+assert(clean.extra == nil and clean.note == "what I was doing" and clean.fp == inc.fp)
+assert(P.Format(clean, "Friend"):find(inc.fp, 1, true))
+assert(P.Clean("text") == nil and P.Clean({ schema = 9 }) == nil)
+report.id = "../etc"; assert(P.Clean(report) == nil, "a malformed id")
+report.id = inc.fp .. "-1"; report.message = string.rep("x", 100000)
+assert(#P.Clean(report).message == 2000, "oversized text is cut")
+
+-- The inbox: a retried report is one entry, different reporters are counted apart, and spam stops.
+local answers = {}
+R.Share.SendControl = function(to, m) answers[#answers + 1] = { to = to, ok = m.ok, code = m.code } end
+local function Arrive(from, id)
+    local r = P.Build(inc)
+    r.id = id or r.id
+    R.Share.handlers.errreport(from, { id = r.id, report = r }, "WHISPER")
+end
+Arrive("Ann-Realm"); Arrive("Ann-Realm"); Arrive("Bo-Realm")
+assert(#S.Inbox() == 2 and answers[2].ok == true, "a retry is stored once and still confirmed")
+local group = S.InboxGroups()[1]
+assert(group.reporterCount == 2 and group.submissions == 2 and group.occurrences == 2 * inc.count)
+for i = 1, 20 do Arrive("Spam-Realm", inc.fp .. "-" .. i) end
+assert(#S.Inbox() == 12 and answers[#answers].code == "busy")
+S.Set("receive", false); Arrive("Cal-Realm")
+assert(answers[#answers].code == "off" and #S.Inbox() == 12)
+
+-- Ignore and clear.
+S.Ignore(inc.fp); assert(S.ignored[inc.fp])
+S.Clear(); assert(#S.Incidents() == 0 and #S.Inbox() == 12, "clearing history keeps received reports")
+S.Set("capture", false); S.Capture(msg, "", {}); assert(#S.Incidents() == 0)
+print("OK support")
