@@ -40,7 +40,7 @@ what was hidden. It stores no names or GUIDs.
 ## Saved runs
 
 Each finished run, and each **All scenarios** pass, is saved with its results, timings (logic, drawing, frames while
-playing, memory), errors, build and time. The last 30 are kept, without character or realm names. The game writes the
+playing, memory in All scenarios only), errors, build and time. The last 30 are kept, without character or realm names. The game writes the
 file on `/reload` or logout: `<game folder>/WTF/Account/<account>/SavedVariables/TwichUI_DeveloperLab.lua`, table
 `TwichUIDeveloperLabDB.runs`. Read it with `lua5.1 tools/devlab/runs.lua <file>`.
 
