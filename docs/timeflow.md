@@ -47,7 +47,7 @@ References read: CDTL3 `CombatTimers.lua` and `docs/secret-timers-scope.md` for 
 |---|---|
 | `Config.lua` | `db.ui.timeflow`: settings, three presets, per-ability rules (kept by spell name) |
 | `Style.lua` | Adaptive/linear time scale, ticks, class themes |
-| `Catalog.lua` | Tracked spells from the spellbook (ranks and base ids); items on action slots (experimental) |
+| `Catalog.lua` | Tracked spells from the spellbook (ranks and base ids); items on action slots (not yet confirmed in game) |
 | `Provider.lua` | Cooldown states from never-hidden fields and the client's duration objects |
 | `View.lua` | One pooled renderer: rail or lanes, ready dock, effects |
 | `Sample.lua` | Made-up scenarios for previews and the Developer Lab |
@@ -117,4 +117,7 @@ Finish with `/tui timeflow report` and `/tuidiag` (operation `timeflow.update`),
 - Second real fight, on the build with the re-check fix (hu0frg 0c8790bb): 7 starts, 5 completed, 2 still running, none ended silently, none picked up as already running, no unknown reads and no errors. The owner saw no icon flashing.
 - Durations are hidden in combat as expected (179 hidden, 6 readable) and icons still travel.
 - This character has no abilities with charges, so charge behavior is still unproven.
-- Not yet confirmed: ready alert timing, resets, potions and trinkets, visibility options, suggested spell names.
+- Not yet confirmed: ready alert timing, resets, trinkets, visibility options, suggested spell names (potions: see below).
+
+- Potion fight (hu0frg b5c97ddf): 3 items added with the button and followed by item ID, no item cooldown read was hidden, 9 of 11 starts completed, 2 still running, none silent, no errors. The owner reported that it worked. The 2 counted as already running ended or continued normally, so they were real cooldowns found by a second look, not the global cooldown.
+- A trinket cooldown and items found on action bars have not been separately confirmed.

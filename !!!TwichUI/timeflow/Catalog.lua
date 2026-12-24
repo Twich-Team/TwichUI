@@ -59,7 +59,7 @@ local function ScanBook()
     return byName, order
 end
 
--- items with a use effect placed on an action bar (trinkets, potions, consumables). Experimental.
+-- items with a use effect placed on an action bar (trinkets, potions, consumables). Not yet confirmed in game.
 local function ScanItems()
     local out, seen = {}, {}
     if not (GetActionInfo and C_ActionBar and C_ActionBar.GetActionCooldownDuration) then return out end

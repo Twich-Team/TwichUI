@@ -296,7 +296,7 @@ function M.Report()
         math.max(0, wanted - K.MAX), view and view.lastError and "yes" or "no"))
     local noTime = 0
     for _, e in ipairs(P.entries) do if e.unread then noTime = noTime + 1 end end
-    print(("abilities the client gave no timing for: %d | items tracked (experimental): %d"):format(noTime,
+    print(("abilities the client gave no timing for: %d | items tracked: %d"):format(noTime,
         (function() local n = 0 for _, e in ipairs(P.entries) do if e.source == "item" then n = n + 1 end end return n end)()))
     local charged = 0
     for _, e in ipairs(P.entries) do if e.charges then charged = charged + 1 end end
