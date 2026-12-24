@@ -17,7 +17,7 @@ local selection, hidden = {}, {}
 local drag, suspended, confirmCancel, settling
 local picking    -- the element waiting for an anchor target to be clicked
 local toolbarLow
-local options = { grid = true, snap = true, gridSize = 16 }
+local options = { grid = true, snap = true, gridSize = 16, preview = true }
 local GRID_SIZES = { 8, 16, 32 }
 local Refresh, RefreshInspector, Close, Uncover, Tip   -- (below)
 
@@ -335,7 +335,7 @@ local function NewProxy(spec)
     end
     p.over = CreateFrame("Frame", nil, p)
     p.over:SetAllPoints()
-    p.over:SetFrameLevel(p:GetFrameLevel() + 8)
+    p.over:SetFrameLevel(p:GetFrameLevel() + 30)   -- above the whole of a sample
     p.edge = Edge(p.over, "agedBrass", 0.7, 1)
     p.label = C.Text(ctx, p.over, "supporting", spec.name, "titleText")
     p.label:SetPoint("BOTTOM", p, "TOP", 0, 3)
@@ -441,7 +441,9 @@ local function PaintProxies()
         p:SetSize(wide, tall)
         p:ClearAllPoints()
         p:SetPoint("CENTER", root, "CENTER", v.x, v.y)
-        if p.preview then
+        local shown = p.preview and options.preview
+        p.art:SetShown(shown and true or false)
+        if shown then
             local ok, err = pcall(p.preview.Update, p.preview, v)
             if not ok then R.Fault("unlock preview", err) p.preview = nil p.art:Hide() end
         end
@@ -449,7 +451,7 @@ local function PaintProxies()
         local chosen = Selected(spec.id)
         local off = spec.enabled and not spec.enabled()
         local r, g, b = ctx:Color("windowBackground")
-        p.fill:SetColorTexture(r, g, b, p.preview and 0.15 or 0.7)
+        p.fill:SetColorTexture(r, g, b, shown and 0.05 or 0.7)
         local candidate = picking and picking ~= spec.id and CanAnchor(picking, spec.id)
         -- the hovered and the selected element are dashed
         if candidate then p.edge(p.hover and "titleText" or "success", 1, p.hover and 3 or 2, p.hover and wide, p.hover and tall)
@@ -469,7 +471,7 @@ local function PaintProxies()
         -- at rest an anchored element only says what it follows
         p.label:SetText(not named and anchored
             or spec.name .. (owner.locked and "  ·  " .. owner.position or anchored and "  ·  " .. anchored or ""))
-        p.tag:SetText(off and "Turned off" or (not p.preview and spec.name) or "")
+        p.tag:SetText(off and "Turned off" or (not shown and spec.name) or "")
         for _, h in ipairs(p.handles) do h:SetShown(not picking and chosen ~= nil and #selection == 1) end
     end
     for id, p in pairs(proxies) do
@@ -535,7 +537,7 @@ local function Cancel()
 end
 
 local function BuildToolbar()
-    toolbar = Panel(698, 52)
+    toolbar = Panel(794, 52)
     Draggable(toolbar)
     local x = 12
     local function Put(b, w, gap)
@@ -562,6 +564,11 @@ local function BuildToolbar()
         Refresh()
     end, 30), 60, 12)
     Tip(toolbar.snap, "Snapping", "Snap to the grid and to other elements' edges. Hold Alt while dragging to place freely.")
+    toolbar.preview = Put(C.Button(ctx, toolbar, "Preview", 84, "neutral", function()
+        options.preview = not options.preview
+        Refresh()
+    end, 30), 84, 12)
+    Tip(toolbar.preview, "Preview", "Show each element as it looks in play, with sample content, or as a plain placement box.")
     toolbar.undo = Put(IconButton(toolbar, "undo", "Undo", "Ctrl+Z", function() draft:Undo() Refresh() end), 32)
     toolbar.redo = Put(IconButton(toolbar, "redo", "Redo", "Ctrl+Y", function() draft:Redo() Refresh() end), 32)
     toolbar.reset = Put(IconButton(toolbar, "reset", "Reset", "Put the selected elements back to their default place.", function()
@@ -866,6 +873,7 @@ function Refresh(light)
     if light == true then return end
     toolbar.grid:SetSelected(options.grid)
     toolbar.snap:SetSelected(options.snap)
+    toolbar.preview:SetSelected(options.preview)
     toolbar.size:SetLabel(tostring(options.gridSize))
     toolbar.undo:SetEnabled(#draft.undo > 0)
     toolbar.redo:SetEnabled(#draft.redo > 0)
