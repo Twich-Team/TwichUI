@@ -277,13 +277,13 @@ local function Scene(parent, ctx, plain)
             used[kind] = 0
         end
         for _, spec in ipairs(R.Unlock.Elements()) do
-            local v = draft.values[spec.id]
+            -- a card that only passes through (a level-up, an error) is not part of the standing screen
+            local v = not spec.passing and draft.values[spec.id]
             local now = not spec.enabled or spec.enabled()
             local show = now
             if opts.show then show = opts.show(spec) end
             local old = opts.against and opts.against.values[spec.id]
-            -- a card that only passes through (a level-up, an error) is not part of the standing screen
-            if v and show and not spec.passing then
+            if v and show then
                 local item = Item(spec)
                 item:SetSize(v.w, v.h)
                 item:ClearAllPoints()
