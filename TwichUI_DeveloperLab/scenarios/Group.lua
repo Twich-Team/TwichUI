@@ -99,7 +99,7 @@ local function Dot(at, spell, name, duration, extra)
     return e
 end
 DL.Scenario{ id = "auraweave.rotation", adapter = "auraweave", title = "Target and player bars", units = {
-        { unit = "player", name = "Seraphine", class = "PRIEST" }, { unit = "target", name = "Training Dummy" } },
+        { unit = "player", name = "Seraphine", class = "PRIEST" }, { unit = "target", name = "Young Wolf" } },
     summary = "Damage over time on the target and buffs on you, with another player's debuff and a long buff left out.",
     events = {
         Dot(1, 589, "Shadow Word: Pain", 18), Dot(3, 34914, "Vampiric Touch", 15),
