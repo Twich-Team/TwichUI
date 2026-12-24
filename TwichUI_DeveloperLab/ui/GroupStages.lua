@@ -97,7 +97,7 @@ UI.Stage("glows", { width = 440, height = 240,
     render = function(stage, run)
         local v = run:State()
         local lit = {}
-        for _, d in ipairs(v.due) do if d.spell then lit[d.spell] = d.kind end end
+        for _, d in ipairs(v.due) do local id = d.spell or d.item; if id then lit[id] = d.kind end end
         for i, b in ipairs(stage.buttons) do
             local id = run.scenario.known and run.scenario.known[i]
             b:SetShown(id ~= nil)
