@@ -507,4 +507,21 @@ do
     "item artwork survives profile switch, saved settings reload and feature cleaner")
 end
 
+-- A character saved under another server label is still that character (reminders' "Only <name>").
+do
+  local c5 = Boot("Rich", nil)
+  local P5, keys = c5.TwichUI.Profiles, c5.TwichUIDB.profileKeys
+  local live = P5.Current()
+  keys["Rich - Old Label"], keys["Wren - Old Label"], keys["Rich - Elsewhere"] = live, live, "Another profile"
+  assert(P5.IsThisCharacter("Rich - Forever"), "the label it is known by")
+  assert(P5.IsThisCharacter("Rich - Old Label"), "an older label on this character's own profile")
+  assert(not P5.IsThisCharacter("Wren - Old Label"), "another name is another character")
+  assert(not P5.IsThisCharacter("Rich - Elsewhere"), "a label assigned to another profile is not taken as this one")
+  local E5 = c5.TwichUI.ReminderEval
+  local function scoped(who) return { scope = { who = "characters", characters = { who } } } end
+  local me = { character = P5.Character(), isMe = P5.IsThisCharacter }
+  assert(E5.Applies(scoped("Rich - Old Label"), me) == "match", "the reminder is for this character")
+  assert(E5.Applies(scoped("Wren - Old Label"), me) == "nomatch", "and still not for another")
+end
+
 print("PROFILES TESTS PASSED")

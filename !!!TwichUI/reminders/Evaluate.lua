@@ -83,7 +83,7 @@ function E.Summary(entry)
 end
 
 -- Whether a reminder is for whoever is playing. ctx: { character = "Name - Realm" or nil, class = token or nil,
--- simulated = true (a simulation tries the rules, not the scope) }. Returns MATCH, NOMATCH or UNKNOWN, and words.
+-- isMe = fn(stored label), true for another label of this character, simulated = true (a simulation tries the rules, not the scope) }. Returns MATCH, NOMATCH or UNKNOWN, and words.
 function E.Applies(view, ctx)
     if ctx and ctx.simulated then return MATCH end
     local s = view.scope
@@ -91,7 +91,7 @@ function E.Applies(view, ctx)
         local me = ctx and ctx.character
         if not me then return UNKNOWN, "The game hasn't said which character this is yet." end
         local listed = false
-        for _, c in ipairs(s.characters) do if c == me then listed = true end end
+        for _, c in ipairs(s.characters) do if c == me or (ctx.isMe and ctx.isMe(c)) then listed = true end end
         if not listed then return NOMATCH, "It is for other characters." end
     end
     if s.class then

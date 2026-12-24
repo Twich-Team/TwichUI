@@ -617,6 +617,10 @@ local twice = View({ Combat(), Group("any", Combat(true), Mounted()) }, "all")
 Check(#E.SimInputs(twice) == 2, "two conditions about combat share one choice; mounted has its own")
 Check(E.Simulate(twice, { "on", "on" }).status == "showing", "in combat (so 'not in combat' is false) and mounted: the group holds")
 Check(E.Simulate(twice, { "on", "off" }).status == "hidden", "in combat and not mounted: the group fails")
+-- the rule builder's AND / OR pill: the same parts, joined the other way
+local parts = { Combat(), Group("any", Mounted()) }
+Check(E.Simulate(View(parts, "all"), { "on", "off" }).status == "hidden", "AND: one failing part hides it")
+Check(E.Simulate(View(parts, "any"), { "on", "off" }).status == "showing", "OR: one holding part shows it")
 -- isolation: nothing live is read, written or saved
 local liveObs = ST.Observations()
 local savedBefore = Dump(c.TwichUIDB.ui)

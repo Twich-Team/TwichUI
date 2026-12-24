@@ -781,6 +781,7 @@ end
 local ctx = {}
 function ST.Context()
     ctx.character = R.Reminders.CharacterKey()
+    ctx.isMe = R.Profiles and R.Profiles.IsThisCharacter or nil
     ctx.class = UnitClassBase and Plain(UnitClassBase("player")) or nil
     return ctx
 end

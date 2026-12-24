@@ -115,6 +115,17 @@ function RS.New(a, changed)
         self:Changed()
         return true
     end
+    -- Another condition in the same place, as one undo step.
+    function studio:Replace(path, entry)
+        if not (a.replace and path and self:Editable()) then return false end
+        local ok, why = a.replace(path, entry)
+        if not ok then self:Status(type(why) == "string" and why or "That condition can't go there."); return false end
+        self.selected = path
+        local node = self:Node(path)
+        if node and a.incomplete and a.incomplete(node) and self.onSelect then self.onSelect(path) end
+        self:Changed()
+        return true
+    end
     function studio:Move(path, group, index) return self:After(a.move(path, group, index)) end
     function studio:CanMove(path, group, index)
         if not a.canMove then return false, "Destination unavailable" end
@@ -178,29 +189,33 @@ function RS.New(a, changed)
 end
 
 ---------------------------------------------------------------------------
--- Framed icon: the square, bronze-edged picture used by every Rule Studio row, card and header
+-- Framed icon: the design gallery's antique brass socket, around every Rule Studio row, card and header picture
 ---------------------------------------------------------------------------
+local BRASS = "Gameplay/icon_socket_antique_brass"
+function RS.Brass(ctx, frame)
+    local rim = C.Art(ctx, frame, BRASS, "OVERLAY")
+    local function Layout() C.SquareArt(ctx, rim, frame, BRASS, false) end
+    frame:HookScript("OnSizeChanged", Layout); ctx:Bind(frame, Layout)
+    return rim
+end
 function RS.FramedIcon(ctx, parent, size)
     local f = C.Frame(ctx, "Frame", parent)
     f:SetSize(size, size)
-    C.Fill(ctx, f, "windowBackground", 1, "BACKGROUND")
+    local inset = math.ceil(size * 6 / 64)   -- the socket's rim, as C.Icon measures it
+    local back = C.Fill(ctx, f, "windowBackground", 1, "BACKGROUND")
+    back:ClearAllPoints(); back:SetPoint("TOPLEFT", 2, -2); back:SetPoint("BOTTOMRIGHT", -2, 2)
     local art = f:CreateTexture(nil, "ARTWORK"); art:SetPoint("CENTER")
-    for _, edge in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
-        { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-        local line = C.Fill(ctx, f, "frameAccent", .85, "OVERLAY")
-        line:ClearAllPoints(); line:SetPoint(edge[1]); line:SetPoint(edge[2])
-        if edge[3] then line:SetHeight(1) else line:SetWidth(1) end
-    end
+    RS.Brass(ctx, f)
     -- A game icon by path or file id, its own square border trimmed away. false: the client has no such picture.
     function f:Game(path)
         if not path or art:SetTexture(path) == false then return false end
-        art:SetVertexColor(1, 1, 1, 1); art:SetTexCoord(.07, .93, .07, .93); art:SetSize(size - 4, size - 4)
+        art:SetVertexColor(1, 1, 1, 1); art:SetTexCoord(.08, .92, .08, .92); art:SetSize(size - 2 * inset, size - 2 * inset)
         return true
     end
     -- TwichUI's own art, drawn by paint(texture, size).
     function f:Paint(paint)
         art:SetTexCoord(0, 1, 0, 1); art:SetVertexColor(1, 1, 1, 1)
-        paint(art, size - 6)
+        paint(art, size - 2 * inset)
     end
     function f:Dim(on) art:SetAlpha(on and .45 or 1) end
     return f
@@ -222,7 +237,7 @@ local function Outline(ctx, f, role, alpha)
         { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
         local line = Tint(ctx, f, role, alpha, "BORDER")
         line:ClearAllPoints(); line:SetPoint(edge[1]); line:SetPoint(edge[2])
-        if edge[3] then line:SetHeight(1) else line:SetWidth(1) end
+        if edge[3] then line:SetHeight(1.2) else line:SetWidth(1.2) end   -- a 1 unit line can fall between pixels
         lines[#lines + 1] = line
     end
     return lines
@@ -252,7 +267,7 @@ function RS.Library(parent, width, height, a)
     content:SetWidth(width - 4)
     local listW = width - 8
     local empty = U.Text(content, a.empty or "", "body", 2, 8, listW - 4)
-    f.create = U.Button(content, a.create.label, 0, 0, listW, a.create.click, "secondary", 40)
+    f.create = U.Button(content, a.create.label, 0, 0, listW, a.create.click, "primary", 40)
     if a.footer then
         f.footerButton = U.Button(f, a.footer.label, 0, height - 32, listW, a.footer.click, "secondary", 30)
     end
@@ -437,11 +452,22 @@ function RS.Composition(studio, parent, width, height)
             p.state = C.RowState(ctx, p, {})
             p:RegisterForClicks("LeftButtonUp", "RightButtonUp"); p:RegisterForDrag("LeftButton")
             p.menu = Menu(p)
+            -- the row is a dropdown: the searchable list of conditions, to put another one in this place
+            p.swap = a.replace and C.ContextMenu(ctx, p, 320, function()
+                local out = {}
+                for _, choice in ipairs(a.entries and a.entries() or {}) do
+                    out[#out + 1] = { label = a.entryTitle and a.entryTitle(choice) or choice.name, value = #out + 1,
+                        icon = a.entryIcon and a.entryIcon(choice) or nil,
+                        action = function() studio:Replace(p.path, choice) end }
+                end
+                return out
+            end, { searchable = true, maxRows = 10, maxEntries = 128, placeholder = "Search conditions…" })
             p:SetScript("OnClick", function(_, button)
                 if not p.path then return end
                 if R.UIFeedback then R.UIFeedback.Play("select") end
                 studio:Select(p.path)
-                if button == "RightButton" then p.menu:OpenMenu() end
+                if button == "RightButton" then p.menu:OpenMenu()
+                elseif p.swap and studio:Editable() then p.swap:OpenMenu() end
             end)
             p:SetScript("OnDragStart", function()
                 if p.path and a.move and studio:Editable() then drag:Start({ path = p.path, label = p.words:GetText() }) end
@@ -516,8 +542,33 @@ function RS.Composition(studio, parent, width, height)
 
     local Group
     -- The members of one group: each connected to the group's choice on its top edge.
+    -- A rounded corner of the bracket: down into the row (top), or out of it (bottom). y is the row's middle.
+    local ELBOW, STEPS = 9, 5
+    local function Elbow(x, y, top)
+        local elbow = pool.Take("elbow", function()
+            local f = C.Frame(ctx, "Frame", content); f:EnableMouse(false); f:SetSize(ELBOW, ELBOW)
+            f.parts = {}
+            for n = 1, STEPS do f.parts[n] = f:CreateLine(nil, "ARTWORK"); f.parts[n]:SetThickness(1.2) end
+            ctx:Bind(f, function()
+                local r, g, b = ctx:Color("frameAccent")
+                for _, part in ipairs(f.parts) do part:SetColorTexture(r, g, b, 1) end
+            end)
+            return f
+        end)
+        Level("elbow", elbow, 6)
+        U.Place(elbow, content, x, top and y or y - ELBOW, ELBOW, ELBOW)
+        for n, part in ipairs(elbow.parts) do
+            local function At(k)
+                local turn = k / STEPS * math.pi / 2
+                local across, along = ELBOW - ELBOW * math.cos(turn), ELBOW * math.sin(turn)
+                return across, -(top and ELBOW - along or along)
+            end
+            part:SetStartPoint("TOPLEFT", elbow, At(n - 1)); part:SetEndPoint("TOPLEFT", elbow, At(n))
+        end
+    end
+
     local function Members(list, path, x, y, pw, depth)
-        local stem, top, last = x + 30, y, y
+        local stem, first, last = x + 30, nil, y
         for i, entry in ipairs(list) do
             if i > 1 then y = y + LINE_GAP end
             Target(path, i, x + 54, y - 6)
@@ -530,18 +581,21 @@ function RS.Composition(studio, parent, width, height)
                 Line(entry, x + 54, y, pw - 54 - 52)
                 y = y + LINE_H
             end
-            last = mid
+            first, last = first or mid, mid
             local tip = entry.group and x + 46 or x + 54
-            Rule(stem, mid, tip - stem - 5, 1)
+            local corner = #list > 1 and (i == 1 or i == #list)
+            if corner then Elbow(stem, mid, i == 1) end
+            local from = corner and stem + ELBOW or stem
+            Rule(from, mid, tip - from - 5, 1)
             local head = pool.Take("tip", function()
-                local f = C.Frame(ctx, "Frame", content); f:SetSize(8, 8)
+                local f = C.Frame(ctx, "Frame", content); f:SetSize(9, 9)
                 local art = Chevron(ctx, f); art:SetAllPoints(); art:SetRotation(math.rad(90))
                 return f
             end)
-            Level("tip", head, 7); U.Place(head, content, tip - 8, mid - 4, 8, 8)
+            Level("tip", head, 7); U.Place(head, content, tip - 9, mid - 4, 9, 9)
         end
         Target(path, #list + 1, x + 54, y + 6)
-        if #list > 0 then Rule(stem, top - 14, 1, last - top + 15) end
+        if #list > 1 then Rule(stem, first + ELBOW, 1, last - first - 2 * ELBOW + 1) end
         return y
     end
     -- A group (the whole rule when entry is nil and it needs any one of its conditions). y is its top edge.
@@ -610,7 +664,7 @@ function RS.Composition(studio, parent, width, height)
     local function Outcome(view, y)
         local card = pool.Take("outcome", function()
             local p = U.QuietCard(content, 0, 0, 100, 60, function() if a.outcome.open then a.outcome.open() end end)
-            p.icon = p:CreateTexture(nil, "ARTWORK"); p.icon:SetPoint("CENTER", p, "LEFT", 38, 0)
+            p.icon = RS.FramedIcon(ctx, p, 40); p.icon:SetPoint("CENTER", p, "LEFT", 38, 0)
             p.title = U.Text(p, "", "heading", 74, 0, 200); p.title:SetMaxLines(1); p.title:SetWordWrap(false)
             p.title:ClearAllPoints(); p.title:SetPoint("LEFT", p, "LEFT", 74, 0)
             p.chevron = Chevron(ctx, p); p.chevron:SetPoint("RIGHT", p, "RIGHT", -20, 0)
@@ -621,7 +675,7 @@ function RS.Composition(studio, parent, width, height)
         Level("outcome", card, 8)
         U.Place(card, content, math.floor((w - cw) / 2), y, cw, 60)
         card.title:SetWidth(cw - 120); card.title:SetText(a.outcome.title(view))
-        a.outcome.paint(card.icon, 34)
+        card.icon:Paint(a.outcome.paint)
         card.visualState:SetSelected(true)
         return y + 60
     end
@@ -648,9 +702,8 @@ function RS.Composition(studio, parent, width, height)
                 t:SetText("No conditions yet. Choose Add condition to say when this should show.")
                 U.Place(t, content, x, y, pw); Target({}, 1, x, y)
                 y = y + t:GetStringHeight() + 16
-            elseif view.match == "any" and #list > 1 then
-                y = Group(nil, x, y + 17, pw, 1) + 4
             else
+                -- the whole rule keeps the same panels either way; the pill between them reads AND or OR
                 for i, entry in ipairs(list) do
                     if i > 1 then Join(view.match, y + 10); y = y + 48 end
                     Target({}, i, x, y - 4)
@@ -669,7 +722,7 @@ function RS.Composition(studio, parent, width, height)
                         studio.destination = {}
                         if studio.openPalette then studio.openPalette() end
                         studio:Changed()
-                    end, "secondary", 36)
+                    end, "primary", 36)
                 end)
                 add:SetEnabled(studio:Editable())
                 Level("add", add, 8)

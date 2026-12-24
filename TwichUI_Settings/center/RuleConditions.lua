@@ -567,9 +567,14 @@ function E.Conditions(parent, width, height, a)
             elseif field.kind=="entity" then
                 if field.label then Label(field.label,"body",0,y+3,w);y=y+26 end
                 local entityKind=field.entity or "item"
-                local picker=Take("entity:"..entityKind,function()
+                local clearable=field.clear~=nil
+                local picker=Take("entity:"..entityKind..(clearable and ":clear" or ""),function()
                     local p
                     p=C.EntitySelector(content,{ctx=ctx,kinds={entityKind},width=w,prompt=entityKind=="spell" and "Choose a spell" or "Choose an item",
+                        onClear=clearable and function()
+                            p.bound=nil
+                            if p.spec and p.spec.clear then p.spec.clear();frame:Refresh() end
+                        end or nil,
                         suggestions=function() return p and p.spec and p.spec.suggestions and p.spec.suggestions() or {} end,
                         onSelect=function(entity)
                             p.bound=nil
