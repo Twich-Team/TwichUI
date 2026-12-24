@@ -25,6 +25,34 @@ side shows what the feature concluded and which checks passed. **Record** lists 
 export as a fixture. A recording keeps classes, roles, your casts and effects on the group, deaths, encounters and
 what was hidden. It stores no names or GUIDs.
 
+## First run in the game (about five minutes)
+
+1. Copy the addon folders including `TwichUI_DeveloperLab/`, restart the client, and log in out of combat.
+2. `/tui dev`. Choose **Jumps and last charge** and press **Play**. The group strip, tracker panel and art should
+   follow the checks on the right, and every check should end in PASS.
+3. Choose **Procs and ready cooldowns** and drag the timeline to about 13 s. Two buttons should glow and move.
+4. Choose **Several cooldowns** (Timeflow) and **Low mana and drinking** (Healer Watch) and play each once.
+5. Open **Evidence**, press **All scenarios**, then **Screenshot**.
+6. Fight a dummy or a dungeon pull with `/tui dev record` first. `/tui dev mark <what looked wrong>` when something
+   does, `/tui dev stop` after, then **Record** and **Replay**.
+7. In combat once, type `/tui dev inspect`, and afterwards open **Inspector**.
+
+## The brief, item by item
+
+| Asked for | State |
+|---|---|
+| Separate load-on-demand addon, `/tui dev`, left out of releases, nothing running in normal play | done |
+| Combat, aura, cooldown, proc and class-mechanic simulation | done for the features listed below |
+| Group health, deaths, dungeon progress, boss phases | simulated and shown; no TwichUI feature consumes them yet |
+| Play, pause, rewind, step, speed, live preview | done |
+| Recording, replay, incident markers, exportable fixtures | done, not yet tried on real events |
+| Restriction inspector, performance, Lua errors, assertions, evidence and screenshot | done |
+| Deterministic offline tests | done; they run with the full suite, which CI runs only when dispatched |
+| One registry, clock and runner; live, simulation and replay sources | done |
+| Consolidation | Test Lab runs the scenarios as a case; SimLab renders the window; Design Studio is unchanged |
+| Settings Center and Canvas patterns | same components and materials, its own fitted and zoomable stage rather than the Canvas editor code |
+| Action bars and unit frames | action bar glows done; TwichUI has no unit frames |
+
 ## Offline
 
 ```
