@@ -127,7 +127,9 @@ Settings navigation and feature card headings use TwichUI's own Quiet Forged art
 
 ### Rule Studio
 
-The visual rule editor, the counterpart of Canvas for behaviour: `center/RuleStudio.lua` (state, toolbar, composition, palette) and `center/RuleStudioSide.lua` (test panel and inspector). Foresight is the first adapter (`center/ForesightStudio.lua`); no other feature uses it yet, and native approval is pending.
+The visual rule editor, the counterpart of Canvas for behaviour: `center/RuleStudio.lua` (state, toolbar, composition, palette) and `center/RuleStudioSide.lua` (test panel and inspector). Foresight is the first adapter (`center/ForesightStudio.lua`). The owner approved the builder on 24 December 2026, and the other rule features are moving onto it: Junk Marking has moved.
+
+`RS.Workspace(parent,width,height,w,spec)` is a whole rule page (rules, rule, testing) and takes the same description as `E.Workspace`, so a feature moves without restating its rules. Its route needs the wide page (`IsWide` in `Shell.lua`). A feature without `scenario` gets the inspector alone.
 
 A feature adapter is the shared condition editor's adapter plus `outcome`, `exclude`, `group`/`ungroup`, `scenario` and `preview` (the contracts are in the two files' headers). The adapter's engine stays authoritative: Rule Studio stores nothing, every edit goes through the feature's draft, and `scenario.run(view, picks)` evaluates made-up facts without touching gameplay or saved data. The Developer Lab can call the same `scenario` functions rather than add another simulation.
 
