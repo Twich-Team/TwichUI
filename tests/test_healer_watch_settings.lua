@@ -108,13 +108,17 @@ Check(sw and sw:GetValue() == false and sw:GetDefaultValue() == false, "off by d
 local mainTip = K.rowsById.healerWatch:GetTooltip()
 Check(mainTip:find("Hover the live panel", 1, true) and mainTip:find("only a chosen message", 1, true), "communication is discoverable and says a choice is required")
 Check(K.pages.healerWatch.def.hostAfter == "Appearance and testing", "the frame follows the last card")
-local cards, primaries = {}, {}
+local sections = {}
 for _, row in ipairs(K.pages.healerWatch.rows) do
-  if row.card then cards[#cards + 1] = row.data.name; primaries[#primaries + 1] = row.primary and row.primary.id or "-" end
+  if row.kind == "header" then sections[#sections + 1] = row.data.name end
 end
-Check(table.concat(cards, "|") == "Who to watch|What to show|When to show|Appearance and testing", "four cards: " .. table.concat(cards, "|"))
-Check(table.concat(primaries, "|") == "healerWatch|-|-|-", "only the first has a switch, the feature's own: " .. table.concat(primaries, "|"))
-Check(K.rowsById.healerWatchShowName and K.rowsById.healerWatchShowName.ruleOf, "the rest are rules, tucked under Adjust rules")
+local order = "Who to watch|What to show|Drinking and messages|Chat channels and sound|Sounds|When to show|Layout choices|Appearance and testing|"
+Check((table.concat(sections, "|") .. "|"):sub(1, #order) == order, "the sections, in order: " .. table.concat(sections, "|"))
+local main = K.rowsById.healerWatch
+for _, id in ipairs({ "healerWatchHealer", "healerWatchShowName", "healerWatchChatParty", "healerWatchVisibility" }) do
+  local row = K.rowsById[id]
+  Check(row and row.parent == main and not row:Enabled() and row:DisabledReason(), id .. " waits for the feature's switch, and says so")
+end
 for _, row in ipairs(K.pages.healerWatch.rows) do
   if row.kind ~= "header" and row.kind ~= "status" then
     local tip = row:GetTooltip()
@@ -142,7 +146,7 @@ GROUP.party3 = nil
 c.GetNumSubgroupMembers = function() return 2 end
 labels = {}
 for _, ch in ipairs(K.rowsById.healerWatchHealer.choices()) do labels[#labels + 1] = ch.label end
-Check(labels[#labels] == "Elyndra (not in your group)" and watching.value() == "Elyndra isn't in your group", "a choice that left says so: " .. watching.value())
+Check(labels[#labels] == "Elyndra (not in your group)" and watching.value() == "Waiting for Elyndra" and Wt.Selection().problem == "away", "a choice that left says so: " .. watching.value())
 pick:SetValue("auto")
 Check(Wt.Choice() == "auto", "back to automatic")
 

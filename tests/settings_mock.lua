@@ -141,6 +141,8 @@ function SettingsClient(opts)
   local K = R.SettingsKit
   -- no window in these tests: opening records where it would go
   R.SettingsUI.Open = function(page, setting) c.opened, c.openedSetting = page or "overview", setting end
+  -- the Settings Center is asked first: it goes the same way, to whatever Open a test has put there
+  if R.SettingsCenter then R.SettingsCenter.Open = function(...) return R.SettingsUI.Open(...) end end
   if opts.beforeDescribe then opts.beforeDescribe(c) end
   K.Describe()
 
