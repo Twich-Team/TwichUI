@@ -122,7 +122,7 @@ end
 -- Per-ability rules, keyed by spell name so a new rank keeps its settings
 ---------------------------------------------------------------------------
 local RULE = {
-    track = "boolean", countdown = "boolean", id = "number", -- id: a spell the player added by hand
+    track = "boolean", countdown = "boolean", sound = "boolean", id = "number", -- id: a spell the player added by hand
     lane = { core = true, defensive = true, utility = true },
     ready = { fade = true, pulse = true, sound = true, dock = true },
 }

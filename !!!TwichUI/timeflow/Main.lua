@@ -86,7 +86,7 @@ function sink.Held(e) view:Held(e) Visibility() end
 function sink.Idle(e) view:Idle(e) Visibility() end
 function sink.Complete(e)
     view:Complete(e)
-    if e.ready == "sound" or C.Rule(e.name, "ready") == "sound" then M.ReadySound() end
+    if e.sound or e.ready == "sound" then M.ReadySound() end
     Wake()
 end
 
@@ -97,8 +97,23 @@ local function Place()
     holder:SetPoint("CENTER", UIParent, "CENTER", C.Get("x") / scale, C.Get("y") / scale)
 end
 
+-- A side dock must stay on screen: near that edge it moves above the rail (below it at the top edge).
+-- Works from the saved position and our own sizes only.
+function M.FitDock(style, screenWidth, screenHeight)
+    if not (style.dock and style.dockSide == "before") then return style.dockSide end
+    local scale = style.frameScale / 100
+    local side = style.direction == "right" and 1 or -1
+    local lanes = style.lanes and #style.lanes or 1
+    local edge = style.x * side + (style.width / 2 + V.Reach(style, lanes)) * scale
+    if edge <= screenWidth / 2 then return "before" end
+    return style.y + (style.laneHeight * lanes / 2 + style.iconSize + 24) * scale > screenHeight / 2 and "below" or "above"
+end
+
 local function Restyle()
-    view:SetStyle(M.Style())
+    local style = M.Style()
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    if width and width > 0 then style.dockSide = M.FitDock(style, width, height) end
+    view:SetStyle(style)
     view.frame:ClearAllPoints()
     view.frame:SetPoint("CENTER", holder, "CENTER")
     holder:SetSize(view.g.width, view.g.height)

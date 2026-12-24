@@ -127,7 +127,7 @@ end
 local function Detail(parent, width, w)
     local Config, E = R.TimeflowConfig, U.RuleEditor
     local panel = CreateFrame("Frame", nil, parent)
-    U.Place(panel, parent, 0, -34, width, 420)
+    U.Place(panel, parent, 0, -34, width, 424)
     local icon = panel:CreateTexture(nil, "ARTWORK")
     icon:SetTexCoord(.07, .93, .07, .93)
     U.Place(icon, panel, 0, 4, 48, 48)
@@ -148,12 +148,16 @@ local function Detail(parent, width, w)
     local countdown = E.Switch(panel, w.ctx, function(v) Change("countdown", v) end,
         { on = "Countdown shown", off = "No countdown", text = "Countdown text for this ability." })
     U.Place(countdown, panel, width - E.SWITCH_W, 154)
-    U.Text(panel, "Preview", "caption", 0, 198, width)
-    local surface = U.Panel(panel, 0, 216, width, 130, "worked_iron")
+    U.Text(panel, "Preview", "caption", 0, 234, width)
+    local surface = U.Panel(panel, 0, 252, width, 130, "worked_iron")
     local holder = CreateFrame("Frame", nil, surface)
     local view = R.TimeflowView.New(holder)
     view.frame:SetPoint("TOPLEFT")
     holder:SetPoint("CENTER")
+    local sounds = E.Switch(panel, w.ctx, function(v) Change("sound", v) end,
+        { on = "Plays a sound when ready", off = "Silent", text = "A sound when this ability is ready." })
+    U.Text(panel, "Ready sound", "body", 0, 194, 200)
+    U.Place(sounds, panel, width - E.SWITCH_W, 190)
     local sample, style
     local function Show()
         local e = state.ability
@@ -174,7 +178,7 @@ local function Detail(parent, width, w)
     holder:SetScript("OnUpdate", function(_, elapsed)
         if sample and not S.reviewPrivacy and not Still() then sample:Advance(math.min(elapsed, 0.1)) end
     end)
-    U.Button(panel, "Preview completion", 0, 354, width, function()
+    U.Button(panel, "Preview completion", 0, 390, width, function()
         if not sample or not sample.entries[1] then return end
         Show()
         local e = sample.entries[1]
@@ -188,7 +192,8 @@ local function Detail(parent, width, w)
         lane:SetValue(e.lane)
         ready:SetValue(e.ready)
         countdown:SetValue(e.countdown)
-        for _, control in ipairs({ lane, ready, countdown }) do
+        sounds:SetValue(e.sound and true or false)
+        for _, control in ipairs({ lane, ready, countdown, sounds }) do
             if control.SetEnabled then control:SetEnabled(Config.CanEdit()) end
         end
         Show()

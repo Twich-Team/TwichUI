@@ -126,6 +126,13 @@ def panel():
     save("panel.tga", ramp(np.minimum(x, 128 - x) / 20) * ramp(np.minimum(y, 64 - y) / 16))
 
 
+def diamond():
+    """The small mark where an icon's stem meets the rail."""
+    x, y = grid(32, 32)
+    d = np.abs(x - 16) + np.abs(y - 16)
+    save("diamond.tga", np.clip((11 - d) / 2, 0, 1) + gauss(d, 14) * .25 * np.clip((15.5 - d) / 4, 0, 1))
+
+
 def rounded(x, y, cx, cy, half, radius):
     qx, qy = np.abs(x - cx) - (half - radius), np.abs(y - cy) - (half - radius)
     return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - radius
@@ -188,7 +195,7 @@ def nav_icon():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for make in (strand, beacon, glow, burst, mote, leaf, wisp, panel, border, glyphs, nav_icon):
+    for make in (strand, beacon, glow, burst, mote, leaf, wisp, panel, diamond, border, glyphs, nav_icon):
         make()
     total = sum(f.stat().st_size for f in OUT.glob("*.tga"))
     print(f"timeflow art: {len(list(OUT.glob('*.tga')))} files, {total // 1024} KB")

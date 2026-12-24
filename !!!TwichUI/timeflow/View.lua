@@ -63,6 +63,16 @@ end
 
 local Methods = {}
 
+function V.DockStep(style, size)
+    return math.max(size + math.max(3, style.iconGap + 2), (math.max(7, style.fontSize - 3)) * 4)
+end
+-- room a side dock needs beyond the rail's history end, for a rail with this many lanes
+function V.Reach(style, lanes)
+    if not (style.dock and style.dockSide == "before") then return 0 end
+    local size = math.floor(style.iconSize * 0.92)
+    return 14 + (lanes > 1 and 2 or 3) * V.DockStep(style, size)
+end
+
 local function Label(view, parent, size)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     view.labels[#view.labels + 1] = { fs, size }
@@ -80,8 +90,6 @@ function V.New(parent)
     view.beamGlow = Additive(Tex(f, "OVERLAY", "glow.tga"))
     view.nowText = Label(view, f, 1)
     view.nowText:SetText("NOW")
-    view.dockText = Label(view, f, -2)
-    view.dockText:SetText("READY")
     view.top = CreateFrame("Frame", nil, f)    -- effects above the icons
     view.top:SetAllPoints()
     view.top:SetFrameLevel(f:GetFrameLevel() + 20)
@@ -353,6 +361,9 @@ function Methods:Slot(entry)
             -- a fine stem from the icon down to the rail
             slot.pin = slot.icon:CreateTexture(nil, "BACKGROUND")
             slot.pin:SetPoint("TOP", slot.icon, "BOTTOM", 0, -1)
+            slot.gem = Additive(Tex(slot.icon, "OVERLAY", "diamond.tga", 2))
+            slot.gem:SetSize(8, 8)
+            slot.gem:SetPoint("CENTER", slot.pin, "BOTTOM", 0, 0)
             self.serial = (self.serial or 0) + 1
             slot.serial = self.serial
         end
@@ -404,6 +415,10 @@ function Methods:Place(slot)
     local rail = style.theme.rail
     slot.pin:SetSize(1, slot.lift + 3)
     slot.pin:SetColorTexture(rail[1], rail[2], rail[3], 0.75)
+    Tint(slot.gem, style.theme.now, 0.95)
+    -- a waiting ability is not on the clock yet, so it has no mark on the rail
+    slot.gem:SetShown(entry.state ~= "held")
+    slot.pin:SetShown(entry.state ~= "held")
     local y = g.railY[i] - style.iconSize / 2 - 3 - slot.lift
     local f, icon, bar = self.frame, slot.icon, slot.bar
     if Hidden(self, entry) or entry.state == "idle" then
@@ -492,7 +507,7 @@ function Methods:LayoutDock()
     local lanes = g.count > 1 and style.dockSide == "before"
     local size = math.floor(style.iconSize * 0.92)
     if lanes then size = math.min(size, g.laneHeight - 4) end
-    local shown, perLane, lowest = 0, {}, nil
+    local shown, perLane = 0, {}
     for i = 1, math.max(#self.docked, #self.dock) do
         local entry = self.docked[i]
         local button = self.dock[i]
@@ -503,13 +518,16 @@ function Methods:LayoutDock()
                 button.glow = Additive(Tex(button.icon, "OVERLAY", "glow.tga", 2))
                 button.glow:SetSize(10, 10)
                 button.glow:SetPoint("CENTER", button.icon, "TOP", 0, 4)
+                button.label = button.icon:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                button.label:SetPoint("TOP", button.icon, "BOTTOM", 0, -2)
                 self.dock[i] = button
             end
             shown = shown + 1
             local lane = self:LaneOf(entry)
             local place = shown
             if lanes then perLane[lane] = (perLane[lane] or 0) + 1; place = perLane[lane] end
-            local step = (place - 1) * (size + math.max(3, style.iconGap + 2))
+            -- READY sits under each icon, so the step is at least as wide as the word
+            local step = (place - 1) * V.DockStep(style, size)
             local sign = self:Past()
             button.icon:SetSize(size, size)
             Border(button.icon, button.border, button.shade, style.iconBorder)
@@ -520,12 +538,18 @@ function Methods:LayoutDock()
                 local edge = g.mirrored and "LEFT" or "RIGHT"
                 local y = lanes and g.railY[lane] - 4 or g.railY[g.count] - size / 2
                 button.icon:SetPoint(edge, f, g.mirrored and "TOPRIGHT" or "TOPLEFT", sign * (14 + step), -y)
-                if place == 1 and (not lowest or lane > lowest.lane) then lowest = { lane = lane, icon = button.icon } end
             else
                 local x = self:X(0) - sign * step
                 if style.dockSide == "above" then button.icon:SetPoint("BOTTOM", f, "TOPLEFT", x, 6)
                 else button.icon:SetPoint("TOP", f, "BOTTOMLEFT", x, -6) end
             end
+            button.label:SetFont(FontPath(style.font), math.max(7, style.fontSize - 3), "OUTLINE")
+            button.label:SetTextColor(style.theme.mote[1], style.theme.mote[2], style.theme.mote[3], 0.9)
+            button.label:SetText("READY")
+            button.label:SetShown(style.nowLabel)
+            button.size = size
+            if entry.arriving then entry.arriving = nil; button.age = style.reducedMotion and nil or 0 end
+            if not button.age then button.icon:SetAlpha(1) end
             button.icon:Show()
             button.entry = entry
         elseif button then
@@ -534,16 +558,11 @@ function Methods:LayoutDock()
         end
     end
     self.dockShown = shown
-    self.dockText:SetShown(shown > 0 and style.nowLabel)
-    if shown > 0 then
-        self.dockText:ClearAllPoints()
-        self.dockText:SetPoint("TOP", lowest and lowest.icon or self.dock[1].icon, "BOTTOM", 0, -3)
-        self.dockText:SetTextColor(style.theme.mote[1], style.theme.mote[2], style.theme.mote[3], 0.9)
-    end
 end
 
 function Methods:Dock(entry)
     for _, e in ipairs(self.docked) do if e.key == entry.key then return end end
+    entry.arriving = true
     self.docked[#self.docked + 1] = entry
     self:LayoutDock()
 end
@@ -677,6 +696,17 @@ function Methods:Update(elapsed, hidden)
             busy = true
         end
     end
+    -- an arrival in the dock settles in from slightly larger
+    for _, button in ipairs(self.dock) do
+        if button.age then
+            button.age = button.age + elapsed
+            local k = math.min(1, button.age / 0.35)
+            local size = button.size * (1 + 0.45 * (1 - Ease(k)))
+            button.icon:SetSize(size, size)
+            button.icon:SetAlpha(Ease(k))
+            if k >= 1 then button.age = nil else busy = true end
+        end
+    end
     if self.pulse > 0 then
         self.pulse = math.max(0, self.pulse - elapsed * 1.8)
         self.beamGlow:SetSize(24 + 30 * self.pulse, 24 + 30 * self.pulse)
@@ -699,10 +729,7 @@ end
 
 -- how far the dock may reach past the rail's history end, so previews can leave room for it
 function Methods:Overhang()
-    local style, g = self.style, self.g
-    if not (style.dock and style.dockSide == "before") then return 0 end
-    local count = g.count > 1 and 2 or 3
-    return 14 + count * (math.floor(style.iconSize * 0.92) + math.max(3, style.iconGap + 2))
+    return V.Reach(self.style, self.g.count)
 end
 
 -- clickable areas for the design canvas, in this view's top-left coordinates

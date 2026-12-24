@@ -57,7 +57,7 @@ function P.SetTracked(list)
         if e.base ~= c.id then e.base, e.id = c.id, c.id end
         e.source, e.slot, e.texture = c.source, c.slot, c.icon
         e.index = #out + 1
-        e.lane, e.ready, e.countdown = c.lane, c.ready, c.countdown
+        e.lane, e.ready, e.countdown, e.sound = c.lane, c.ready, c.countdown, c.sound
         out[#out + 1] = e
     end
     P.entries = out
@@ -134,7 +134,7 @@ function P.Refresh(source)
                     if Fetch(e) then
                         if e.state ~= "riding" then
                             e.state, e.since = "riding", GetTime()
-                            e.confirmed = confirms == true
+                            e.confirmed = confirms == true or charges == true  -- a recharge is never the global cooldown
                             P.stats.starts = P.stats.starts + 1
                             if InCombatLockdown() then P.stats.combatStarts = P.stats.combatStarts + 1 end
                             if source == "sweep" then P.stats.adopted = P.stats.adopted + 1 end
