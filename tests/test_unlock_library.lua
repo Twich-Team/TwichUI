@@ -68,6 +68,9 @@ do
     end
     Check(S.Clean("layout", Big(500)), "a layout well over 600 keys is taken")
     Check(S.Clean("layout", Big(1400)) == nil, "but not one without end")
+    Check(S.Clean("preset", { switches = {} }).v == 1, "an entry from before versions is version 1")
+    Check(S.Clean("preset", { v = 2, switches = {} }) == nil, "a newer shape is refused")
+    Check(S.Keep("preset", { name = "P", switches = {} }).v == 1, "a saved entry says its version")
 end
 
 if failures > 0 then error(failures .. " failures") end

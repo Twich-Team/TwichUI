@@ -3,8 +3,8 @@
 -- what the other owns. A layout is applied through the Unlock Mode draft, so both write the same way.
 --
 -- Saved, per profile: TwichUIDB.ui.unlockLayouts, unlockPresets (lists of entries), unlockUndo (the one step back).
---   layout entry  { name, elements = { [id] = { x, y, <field> = value } }, anchors, groups, screen = { w, h } }
---   preset entry  { name, switches = { [switch] = true|false } }
+--   layout entry  { v, name, elements = { [id] = { x, y, <field> = value } }, anchors, groups, screen = { w, h } }
+--   preset entry  { v, name, switches = { [switch] = true|false } }
 
 local R = TwichUI
 local U = R.Unlock
@@ -12,6 +12,8 @@ local S = {}
 R.LayoutStudio = S
 
 local MAX, NAME = 20, 40
+-- The shape of a saved entry (entry.v). Raised only when an older TwichUI could no longer read one; added fields don't.
+local VERSION = 1
 local KIND = { layout = "unlockLayouts", preset = "unlockPresets" }
 
 local function InCombat() return InCombatLockdown and InCombatLockdown() end
@@ -41,6 +43,7 @@ local function Add(kind, entry)
     if not ui then return false, "unavailable" end
     if #S.List(kind) >= MAX then return false, "full" end
     ui[KIND[kind]] = type(ui[KIND[kind]]) == "table" and ui[KIND[kind]] or {}
+    entry.v = entry.v or VERSION
     entry.name = Unique(kind, CleanName(entry.name) or (kind == "layout" and "My layout" or "My preset"))
     table.insert(ui[KIND[kind]], entry)
     return entry
@@ -361,15 +364,17 @@ end
 -- A received layout or preset as this addon would store it, or nil when it is not one. Used by sharing.
 function S.Clean(kind, data)
     if not (type(data) == "table" and Plain(data, 1, { 0 })) then return nil end
+    local v = data.v == nil and 1 or data.v
+    if type(v) ~= "number" or v % 1 ~= 0 or v < 1 or v > VERSION then return nil end
     if kind == "layout" then
         if type(data.elements) ~= "table" then return nil end
-        return { name = CleanName(data.name) or "Shared layout", elements = data.elements,
+        return { v = v, name = CleanName(data.name) or "Shared layout", elements = data.elements,
             anchors = type(data.anchors) == "table" and data.anchors or {}, groups = type(data.groups) == "table" and data.groups or {},
             screen = type(data.screen) == "table" and type(data.screen.w) == "number" and type(data.screen.h) == "number"
                 and { w = data.screen.w, h = data.screen.h } or nil }
     end
     if type(data.switches) ~= "table" then return nil end
-    return { name = CleanName(data.name) or "Shared preset", switches = data.switches }
+    return { v = v, name = CleanName(data.name) or "Shared preset", switches = data.switches }
 end
 
 -- Adds a cleaned layout under a free name. Returns the stored entry, or false and why.
