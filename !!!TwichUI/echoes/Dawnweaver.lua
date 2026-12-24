@@ -79,6 +79,7 @@ local function BuildArt()
     art.border = art:CreateTexture(nil, "ARTWORK")
     art.border:SetAllPoints(art)
     art.unknown = art:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    if R.EchoesNative and R.EchoesNative.Font then R.EchoesNative.Font(art.unknown, "gameplayName") end
     art.unknown:SetText("?")
     art.unknown:Hide()
     D.mock = { gem = {} }

@@ -10,10 +10,14 @@ local function On() return R:Enabled("echoesOfFaith") end
 local function Available() return Echo() ~= nil and Cfg() ~= nil end
 
 local function StateWords()
+    if not On() then return "Off" end
     local s = Echo().GetState()
     local words = s.status == "active" and ("Active on " .. ((s.recipient and s.recipient.name) or "someone")) or (s.status == "idle" and "No prayer active" or "Not known yet")
-    local c = s.confidence == "verified" and "verified" or (s.confidence == "estimated" and "estimated" or "unknown")
-    return words .. " (" .. c .. (Echo().IsPreview() and ", preview" or "") .. ")"
+    -- "Not known yet" already says the confidence is unknown, so only a verified or estimated reading adds it
+    local notes = {}
+    if s.confidence == "verified" or s.confidence == "estimated" then notes[#notes + 1] = s.confidence end
+    if Echo().IsPreview() then notes[#notes + 1] = "preview" end
+    return notes[1] and (words .. " (" .. table.concat(notes, ", ") .. ")") or words
 end
 
 -- (the cup is Healer Watch's spare icon, borrowed until the feature has artwork of its own)

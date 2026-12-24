@@ -88,21 +88,64 @@ end
 -- The widgets
 ---------------------------------------------------------------------------
 local SIZE = 30
+local RIM = "Gameplay/icon_socket_dark_iron"   -- the Design Studio's icon socket
+
+-- The Design Studio's context, shared by the echoes displays. nil without the design files (the offline tests).
+local ctx
+function N.Look()
+    local D = R.DesignTheme
+    if not (D and R.DesignComponents) then return nil end
+    if not ctx then
+        D.RegisterFonts()
+        ctx = D.New(R.DesignAppearance and R.DesignAppearance.Overrides())
+    end
+    return ctx
+end
+
+-- A typography role on a font string the game or another widget owns; it keeps its font without the design files.
+function N.Font(fs, role)
+    local c = N.Look()
+    if c then c:Font(fs, role) end
+    return fs
+end
+
 -- The icon, timer, count and name pieces; the settings preview shows the same widget.
 function N.Create(parent, name)
     local frame = CreateFrame("Frame", name, parent)
     frame:SetSize(SIZE, SIZE)
     frame:EnableMouse(false)
-    frame.icon = frame:CreateTexture(nil, "ARTWORK")
-    frame.icon:SetAllPoints()
-    frame.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    frame.cd = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate")
-    frame.cd:SetAllPoints()
+    local c, inner = N.Look(), nil
+    if c then
+        local DC = R.DesignComponents
+        local art
+        inner, _, art = DC.Icon(c, frame, SIZE, S.Icon(), RIM)
+        inner:SetAllPoints(frame)
+        frame.icon = art
+        frame.cd = DC.Frame(c, "Cooldown", frame)
+        frame.cd:SetPoint("TOPLEFT", art, "TOPLEFT")
+        frame.cd:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT")
+        frame.cd:SetFrameLevel(inner:GetFrameLevel() + 1)
+        frame.cd:SetDrawSwipe(true)
+        frame.cd:SetSwipeTexture(R.DesignTheme.Asset("Gameplay/cooldown_mask"), 0, 0, 0, 0.72)
+    else
+        frame.icon = frame:CreateTexture(nil, "ARTWORK")
+        frame.icon:SetAllPoints()
+        frame.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        frame.cd = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate")
+        frame.cd:SetAllPoints()
+    end
     frame.cd:SetHideCountdownNumbers(false)
     frame.cd:SetDrawEdge(false)
-    frame.count = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    -- the text sits over the cooldown swipe
+    local over = frame
+    if c then
+        over = R.DesignComponents.Frame(c, "Frame", frame)
+        over:SetAllPoints(frame)
+        over:SetFrameLevel(frame.cd:GetFrameLevel() + 1)
+    end
+    frame.count = N.Font(over:CreateFontString(nil, "OVERLAY", "NumberFontNormal"), "gameplayValue")
     frame.count:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 2, -1)
-    frame.note = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    frame.note = N.Font(over:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"), "gameplayName")
     frame.note:SetPoint("TOP", frame, "BOTTOM", 0, -1)
     return frame
 end
