@@ -1028,7 +1028,6 @@ local PICTURES = {
     },
     friendLogin = {
         twichui = function(box, width)
-            SceneArt(box, SCENE, 0.55)
             local sample = R.FriendLogin and R.FriendLogin.CreateSample and R.FriendLogin.CreateSample(box)
             if not sample then return end
             -- its words start at its left edge, however wide the card is
@@ -1048,13 +1047,11 @@ local PICTURES = {
     },
     arrival = {
         twichui = function(box, width)
-            SceneArt(box, SCENE, 0.55)
             if R.Arrival and R.Arrival.CreateSample then
                 R.Arrival.CreateSample(box):SetScale(math.min(1, width / 360))
             end
         end,
         game = function(box)
-            SceneArt(box, SCENE, 0.55)
             local zone = box:CreateFontString(nil, "OVERLAY", "ZoneTextFont")
             zone:SetPoint("CENTER", 0, 12)
             zone:SetText("Sample Vale")
@@ -1080,79 +1077,118 @@ local PICTURES = {
 S.Register("interfaceOwnership", function(w)
     local O, width, ctx = R.Ownership, w.width, w.ctx
     local Refresh
-    local SIDE = 332
-    local T = width - SIDE - 12
-    local COL_PROVIDER, COL_STATUS = math.floor(T * 0.46), math.floor(T * 0.70)
+    local SIDE, PAGE, FOOT = 400, 726, 72
+    local T, tall = width - SIDE - 12, PAGE - FOOT - 12
+    local COL_PROVIDER, COL_STATUS = 290, 540
     local modules = {}
     for _, m in ipairs(O.Modules()) do if m.replaces then modules[#modules + 1] = m end end
-    local selected, picked = modules[1], nil
+    local selected, picked, last = modules[1], nil, nil
     local rows, others = {}, {}
-    local tall = 40 + #modules * 62 + 34 + #ELSEWHERE * 50 + 34
+    local LABEL = { twichui = "TwichUI", game = "Game's own" }
+    -- the rows share the panel's height between them
+    local count = math.max(1, #modules + #ELSEWHERE)
+    local RH = math.floor((tall - 40 - 36 - 8 - count * 6) / count)
+
+    local function Tip(owner, heading, text)
+        owner:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(heading)
+            GameTooltip:AddLine(text, 0.85, 0.85, 0.85, true)
+            GameTooltip:Show()
+        end)
+        owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+
+    -- one change at a time, applied at once, with the way back kept for Undo
+    local function Choose(m, value)
+        if Combat() then Refresh() return end
+        local before = m.get()
+        selected, picked = m, nil
+        if value ~= before then
+            local ok, why = m.set(value)
+            if ok then last = { module = m, value = before }
+            else R.Print(Why(why)) end
+        end
+        Refresh()
+    end
 
     local list = U.Panel(w, 0, 0, T, tall)
     U.Text(list, "Module", "muted", 76, 12, 200)
-    U.Text(list, "Active provider", "muted", COL_PROVIDER, 12, 200)
+    U.Text(list, "Active provider", "muted", COL_PROVIDER, 12, 180)
     U.Text(list, "Status", "muted", COL_STATUS, 12, 160)
     local y = 40
-    local function Columns(row, id, name, height)
-        ModuleArt(row, id):SetPoint("LEFT", 12, 0)
-        local top = height / 2 - 9
-        U.Text(row, name, "body", 68, top, COL_PROVIDER - 76)
-        local provider = U.Text(row, "", "body", COL_PROVIDER - 8, top, COL_STATUS - COL_PROVIDER)
-        local state = U.Text(row, "", "body", COL_STATUS + 16, top, T - COL_STATUS - 36)
+    local function Columns(row, id, name)
+        ModuleArt(row, id):SetPoint("LEFT", 14, 0)
+        local top = RH / 2 - 9
+        U.Text(row, name, "body", 70, top, COL_PROVIDER - 86)
+        local state = U.Text(row, "", "body", COL_STATUS + 16, top, T - COL_STATUS - 60)
         local icon = C.StatusIcon(ctx, row, "unknown", 16)
         icon:SetPoint("TOPLEFT", COL_STATUS - 8, -top)
-        return provider, state, icon
+        return state, icon
     end
     for _, m in ipairs(modules) do
-        local row = Card(list, ctx, function() selected, picked = m, nil Refresh() end)
-        row:SetSize(T - 16, 58)
-        row:SetPoint("TOPLEFT", 8, -y)
-        row.tick:SetTexture(nil)
-        local provider, state, icon = Columns(row, m.id, m.name, 58)
-        rows[#rows + 1] = { row = row, module = m, provider = provider, state = state, icon = icon }
-        y = y + 62
+        local row = U.Card(list, 8, y, T - 16, RH, function() selected, picked = m, nil Refresh() end)
+        local state, icon = Columns(row, m.id, m.name)
+        local drop = C.Dropdown(ctx, row, 190, { { label = LABEL.twichui, value = "twichui" },
+            { label = LABEL.game, value = "game" } }, m.get(), function(value) Choose(m, value) end)
+        drop:SetPoint("LEFT", row, "LEFT", COL_PROVIDER - 8, 0)
+        rows[#rows + 1] = { row = row, module = m, drop = drop, state = state, icon = icon }
+        y = y + RH + 6
     end
-    U.Text(list, "Not provided by TwichUI yet (read-only)", "muted", 16, y + 8, T - 32)
-    y = y + 34
+    local head = CreateFrame("Frame", nil, list)
+    U.Place(head, list, 8, y + 6, T - 16, 24)
+    head:EnableMouse(true)
+    U.Text(head, "Not provided by TwichUI yet (read-only)", "muted", 8, 4, T - 32)
+    Tip(head, "Read-only", "TwichUI does not replace these. It shows the addons it knows about; another one may be providing them.")
+    y = y + 36
     for _, entry in ipairs(ELSEWHERE) do
-        local row = CreateFrame("Frame", nil, list)
-        row:SetSize(T - 16, 46)
-        row:SetPoint("TOPLEFT", 8, -y)
+        local row = U.Card(list, 8, y, T - 16, RH)
+        local state, icon = Columns(row, entry.id, entry.name)
+        local provider = U.Text(row, "", "body", COL_PROVIDER, RH / 2 - 9, COL_STATUS - COL_PROVIDER - 16)
         row:SetAlpha(0.6)
-        local provider, state, icon = Columns(row, entry.id, entry.name, 46)
+        Tip(row, entry.name, "Read-only: TwichUI does not replace this yet.")
         others[#others + 1] = { entry = entry, provider = provider, state = state, icon = icon }
-        y = y + 50
+        y = y + RH + 6
     end
-    U.Text(list, "Shows the addons TwichUI knows about. Another one may be providing these.", "muted", 16, y + 4, T - 32)
 
     local side = U.Panel(w, T + 12, 0, SIDE, tall)
     local title = U.Text(side, "", "heading", 16, 14, SIDE - 32)
     local sub = U.Text(side, "", "muted", 16, 44, SIDE - 32)
     local choices = {}
-    for i, choice in ipairs({ { "twichui", "TwichUI" }, { "game", "Game's own" } }) do
-        local card = Card(side, ctx, function() picked = choice[1] Refresh() end)
-        card:SetSize(SIDE - 32, 42)
-        card:SetPoint("TOPLEFT", 16, -(88 + (i - 1) * 48))
-        card.label:ClearAllPoints()
-        card.label:SetPoint("LEFT", 14, 0)
-        card.label:SetPoint("RIGHT", -34, 0)
-        card.label:SetText(choice[2])
-        card.tick:ClearAllPoints()
-        card.tick:SetPoint("RIGHT", -10, 0)
-        choices[choice[1]] = card
+    for i, choice in ipairs({ { "twichui", "emblem" }, { "game", "workspaceSystem" } }) do
+        local value = choice[1]
+        local card = U.Card(side, 16, 92 + (i - 1) * 62, SIDE - 32, 54, function() picked = value Refresh() end)
+        local art = card:CreateTexture(nil, "ARTWORK")
+        R.Icons.Apply(art, choice[2], 32)
+        art:SetSize(32, 32)
+        art:SetPoint("LEFT", 14, 0)
+        local label = C.Text(ctx, card, "body", LABEL[value], "titleText")
+        label:SetPoint("LEFT", 58, 0)
+        -- picked: the Design Studio's box and checkmark at the right (it has no radio mark)
+        local box = C.Art(ctx, card, "Controls/checkbox", "OVERLAY", 1)
+        box:SetSize(22, 22)
+        box:SetPoint("RIGHT", -14, 0)
+        card.mark:ClearAllPoints()
+        card.mark:SetPoint("CENTER", box)
+        card.mark:SetSize(18, 18)
+        choices[value] = card
     end
-    U.Text(side, "Preview", "muted", 16, 190, SIDE - 32)
-    local BW, BH = SIDE - 32, math.min(190, tall - 212 - 84)
+    U.Text(side, "Preview", "muted", 16, 222, SIDE - 32)
+    local BW, BH = SIDE - 32, tall - 244 - 84
     local boxes = {}
     local function Box(m, value)
         local key = m.id .. value
         if boxes[key] then return boxes[key] end
         local box = CreateFrame("Frame", nil, side)
         box:SetSize(BW, BH)
-        box:SetPoint("TOPLEFT", 16, -212)
+        box:SetPoint("TOPLEFT", 16, -244)
         if box.SetClipsChildren then box:SetClipsChildren(true) end
-        Fill(box, 0, 0, BW, BH, 0.025, 0.027, 0.03, 1, "BACKGROUND")
+        -- every preview sits on the same scenery inside the Design Studio's frame
+        SceneArt(box, SCENE, 0.5)
+        local lip = CreateFrame("Frame", nil, box)
+        lip:SetAllPoints()
+        lip:SetFrameLevel(box:GetFrameLevel() + 30)
+        C.Border(ctx, lip)
         local draw = PICTURES[m.id] and PICTURES[m.id][value]
         if draw then
             local ok, err = pcall(draw, box, BW, ctx)
@@ -1162,45 +1198,40 @@ S.Register("interfaceOwnership", function(w)
         U.Settle(box)
         return box
     end
-    local confirm = U.Button(side, "Confirm", 16, tall - 70, SIDE - 32, function()
-        if not selected or not picked or Combat() then return end
-        local ok, why = selected.set(picked)
-        picked = nil
-        Refresh()
-        if not ok then R.Print(Why(why)) end
+    -- confirms a choice made on the right; with nothing to confirm, takes back the last change
+    local confirm = U.Button(side, "Confirm", 16, tall - 74, SIDE - 32, function()
+        if not selected or Combat() then return end
+        if picked and picked ~= selected.get() then Choose(selected, picked)
+        elseif last and last.module == selected then
+            Choose(last.module, last.value)
+            last = nil
+            Refresh()
+        end
     end, "primary", 34)
-    local hint = U.Text(side, "", "muted", 16, tall - 28, SIDE - 32)
+    local hint = U.Text(side, "", "muted", 16, tall - 30, SIDE - 32)
 
-    local master = U.Panel(w, 0, tall + 12, width, 84)
-    local switch = CreateFrame("Button", nil, master)
-    switch:SetSize(52, 26)
-    switch:SetPoint("LEFT", 18, 0)
-    local track = switch:CreateTexture(nil, "BACKGROUND")
-    track:SetAllPoints()
-    local knob = switch:CreateTexture(nil, "ARTWORK")
-    knob:SetSize(22, 22)
-    U.Text(master, "Suspend UI replacement", "heading", 86, 14, width - 450)
-    U.Text(master, "Stops TwichUI replacing the game's windows until you turn this off. Your other features stay.",
-        "muted", 86, 46, width - 450)
-    local alert = master:CreateTexture(nil, "ARTWORK")
-    alert:SetSize(28, 28)
-    alert:SetPoint("LEFT", width - 340, 0)
-    alert:SetTexture([[Interface\DialogFrame\UI-Dialog-Icon-AlertNew]])
-    U.Text(master, "May change how some parts of the screen look.", "muted", width - 302, 24, 286)
-    switch:SetScript("OnClick", function()
+    local master = U.Panel(w, 0, tall + 12, width, FOOT)
+    local switch = C.Check(ctx, master, "", O.Suspended(), function()
         local ok, why
         if O.Suspended() then ok, why = O.Resume() else ok, why = O.Suspend() end
-        picked = nil
+        picked, last = nil, nil
         Refresh()
         if not ok and why then R.Print(Why(why)) end
-    end)
+    end, true, { compact = true, width = 52, height = 26, externalState = true })
+    switch:SetPoint("LEFT", 18, 0)
+    U.Text(master, "Suspend UI replacement", "heading", 86, 12, width - 450)
+    U.Text(master, "Stops TwichUI replacing the game's windows until you turn this off. Your other features stay.",
+        "muted", 86, 42, width - 450)
+    local alert = C.StatusIcon(ctx, master, "warning", 24)
+    alert:SetPoint("LEFT", width - 340, 0)
+    U.Text(master, "May change how some parts of the screen look.", "muted", width - 308, FOOT / 2 - 9, 292)
 
     function Refresh()
         for _, r in ipairs(rows) do
             local m = r.module
             local waits = R.Switches.IsPending(m.switch)
-            r.row:SetChosen(m == selected)
-            r.provider:SetText(m.get() == "twichui" and "TwichUI" or "Game's own")
+            r.row:SetSelected(m == selected)
+            r.drop:SetValue(m.get())
             r.state:SetText(waits and "Reload required" or "Active")
             r.state:SetTextColor(ctx:Color(waits and "warning" or "success"))
             r.icon:SetStatus(waits and "warning" or "success")
@@ -1216,21 +1247,20 @@ S.Register("interfaceOwnership", function(w)
             local shown = picked or current
             title:SetText("Choose " .. selected.name:lower())
             sub:SetText(selected.note or "")
-            for value, card in pairs(choices) do card:SetChosen(value == shown) end
+            for value, card in pairs(choices) do card:SetSelected(value == shown) end
             for _, box in pairs(boxes) do box:Hide() end
             Box(selected, shown):Show()
-            confirm:SetEnabled(shown ~= current)
-            hint:SetText(shown ~= current and "Nothing changes until you confirm." or "This is what you have now.")
+            local undo = shown == current and last and last.module == selected
+            confirm:SetLabel(undo and "Undo" or "Confirm")
+            confirm:SetEnabled(shown ~= current or undo and true or false)
+            hint:SetText(shown ~= current and "Nothing changes until you confirm."
+                or undo and "Changed. Undo takes it back." or "")
         end
-        local on = O.Suspended()
-        if on then track:SetColorTexture(0.24, 0.44, 0.46, 1) else track:SetColorTexture(0.13, 0.14, 0.15, 1) end
-        knob:ClearAllPoints()
-        if on then knob:SetPoint("RIGHT", -2, 0) else knob:SetPoint("LEFT", 2, 0) end
-        knob:SetColorTexture(0.82, 0.74, 0.55, 1)
+        switch:SetValue(O.Suspended())
     end
 
     w.hasWorkspace = true
-    w.height = tall + 96
+    w.height = PAGE
     w:SetHeight(w.height)
     w.refreshers[#w.refreshers + 1] = Refresh
     w:HookScript("OnShow", Refresh)
