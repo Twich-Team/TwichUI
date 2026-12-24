@@ -575,7 +575,7 @@ function C.RowState(ctx, row, options)
     if not own and not navigation and not dropdown and options.variant~="category" then selected:SetAllPoints(); selected:SetTexCoord(0,1,.15,.85);selected:SetAlpha(.65) end
     selected:SetShown(false)
     local indicator
-    if not ctx.reskin and (navigation or options.variant==nil) then
+    if navigation or (options.variant==nil and not ctx.reskin) then
         indicator=C.Fill(ctx,row,"frameAccent",.9,"OVERLAY")
         indicator:ClearAllPoints(); indicator:SetSize(2,math.max(8,row:GetHeight()-12)); indicator:SetPoint("LEFT",5,0); indicator:Hide()
     end
@@ -643,7 +643,7 @@ function C.BindNavigation(ctx,b,skin,text)
     end
     function skin:SetSelected(on)
         ResolveText()
-        selected=on==true;skin:SetArt("Controls/nav_selected");skin:SetShown(selected);marker:SetShown(selected and not ctx.reskin)
+        selected=on==true;skin:SetArt("Controls/nav_selected");skin:SetShown(selected);marker:SetShown(selected)
         b.navigationSelected=selected;b.twichSelected=selected
         b.labelColor=nil
         if text then text:SetTextColor(ctx:Color(b:IsEnabled() and "bodyText" or "disabledForeground")) end

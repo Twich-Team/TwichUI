@@ -42,6 +42,9 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     local lift = S.Surface(b, "button", "BACKGROUND", 0, { 0, 1 }); lift:SetShown(false); lift:SetAlpha(.6)
     local hover = { Show = function() lift:SetShown(true) end, Hide = function() lift:SetShown(false) end }
     local wash = S.Surface(b, "selected", "BORDER", 0, { 0, 1 }); wash:SetShown(false)
+    -- the gallery's thin brass mark on the chosen row
+    local brass = C.Fill(ctx, b, "frameAccent", .9, "OVERLAY")
+    brass:ClearAllPoints(); brass:SetSize(2, ROW[kind] - 12); brass:SetPoint("LEFT", category and 1 or 3, 0); brass:Hide()
     local art
     if icon then
         art = b:CreateTexture(nil, "ARTWORK"); art:SetSize(28, 28); art:SetPoint("LEFT", 4, 0); art:SetTexture(icon)
@@ -77,7 +80,7 @@ function S.NavRow(ctx, parent, kind, label, icon, click)
     function b:SetBadge(badge, summary) mark:Set(badge, summary) end
     function b:SetSelected(on)
         selected = on == true
-        wash:SetShown(selected); lift:SetAlpha(selected and 0 or .6)
+        wash:SetShown(selected); brass:SetShown(selected); lift:SetAlpha(selected and 0 or .6)
         Paint()
     end
     function b:SetLabel(value) text:SetText(value) end
