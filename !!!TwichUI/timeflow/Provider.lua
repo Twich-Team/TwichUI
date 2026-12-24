@@ -54,7 +54,7 @@ function P.SetTracked(list)
         local e = previous[key]
         if not e then e = { key = key, name = c.name, state = "idle" } end
         previous[key] = nil
-        if e.base ~= c.id then e.base, e.id = c.id, c.id end
+        if e.base ~= c.id then e.base, e.id, e.learned, e.known = c.id, c.id, nil, nil end
         e.source, e.slot, e.texture = c.source, c.slot, c.icon
         e.index = #out + 1
         e.lane, e.ready, e.countdown, e.sound = c.lane, c.ready, c.countdown, c.sound
@@ -151,7 +151,12 @@ local function Fetch(e)
     e.dur = dur
     local hidden = Bool(Call(dur.HasSecretValues, dur))
     if hidden == true then P.stats.secretDurations = P.stats.secretDurations + 1
-    elseif hidden == false then P.stats.plainDurations = P.stats.plainDurations + 1 end
+    elseif hidden == false then
+        P.stats.plainDurations = P.stats.plainDurations + 1
+        -- the real length, where the client lets us read it: a better crowding guess than the listed one
+        local total = Call(dur.GetTotalDuration, dur)
+        if not Secret(total) and type(total) == "number" and total > 1.5 then e.learned, e.known = total, true end
+    end
     return true
 end
 
@@ -159,7 +164,7 @@ local function Finish(e)
     local real = e.confirmed or (GetTime() - e.since) >= P.SETTLE
     -- how long it really took, when we saw it start: talents shorten cooldowns. A reset is not a length.
     local took = GetTime() - e.since
-    if real and e.fromStart and not e.charges and took >= (e.length or 0) * 0.5 and took > 1.5 then e.learned = took end
+    if real and e.fromStart and not e.known and not e.charges and took >= (e.length or 0) * 0.5 and took > 1.5 then e.learned = took end
     Stop(e)
     if real then
         P.stats.completed = P.stats.completed + 1

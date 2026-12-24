@@ -120,6 +120,17 @@ do   -- potions share one cooldown: the one you drank (Mana Potion 3827 casts sp
     P.SetTracked({})
 end
 
+do   -- a length the client let us read replaces the listed one, and a later early end does not shorten it
+    C_Spell.GetSpellCooldownDuration = function() return { HasSecretValues = function() return false end,
+        GetTotalDuration = function() return 6 end } end
+    P.SetTracked({ { source = "spell", name = "Mind Blast", id = 8092, base = 8 } })
+    log = {}; run("SPELL_UPDATE_COOLDOWN", true, false, true)
+    assert(P.entries[1].learned == 6 and P.entries[1].known)
+    now = now + 4; run("SPELL_UPDATE_COOLDOWN", false, false, true)
+    assert(P.entries[1].learned == 6)
+    P.SetTracked({})
+end
+
 -- sample playback: every scenario plays through on a stub renderer, and finished abilities complete
 local done, view = 0, {}
 view.slots = setmetatable({}, { __index = function() return {} end })

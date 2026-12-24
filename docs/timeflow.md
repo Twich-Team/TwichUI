@@ -121,3 +121,5 @@ Finish with `/tui timeflow report` and `/tuidiag` (operation `timeflow.update`),
 
 - Potion fight (hu0frg b5c97ddf): 3 items added with the button and followed by item ID, no item cooldown read was hidden, 9 of 11 starts completed, 2 still running, none silent, no errors. The owner reported that it worked. The 2 counted as already running ended or continued normally, so they were real cooldowns found by a second look, not the global cooldown.
 - A trinket cooldown and items found on action bars have not been separately confirmed.
+- Stacking guesses in combat use the real length of a cooldown once the client has let it be read (out of combat, or from an item), instead of the listed one. Kept until the next reload.
+- Simulator pass at 1080p and 3440x1440 over every Timeflow tab and toolbar panel found nothing to fix.
