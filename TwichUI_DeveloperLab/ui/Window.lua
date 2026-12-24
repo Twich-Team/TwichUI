@@ -54,11 +54,11 @@ local function LogText()
         for i = n, 1, -1 do
             local line = Told(run.log[i])
             if line then table.insert(out, 1, ("%5.1fs   %s"):format(run.log[i].t, line)) end
-            if #out >= 8 then break end
+            if #out >= 7 then break end
         end
         return table.concat(out, "\n")
     end
-    for i = math.max(1, n - 5), n do
+    for i = math.max(1, n - 4), n do
         local e = run.log[i]
         local mark = e.kind == "feature" and "feature says" or e.kind == "event" and "world" or e.kind
         out[#out + 1] = ("%6.1fs   %-13s %s"):format(e.t, mark, e.text)
@@ -175,14 +175,17 @@ function W.Restart()
 end
 function W.ToEnd() if run then run:Finish(); Sync() end end
 
-local function CycleSpeed()
-    local speeds = DL.SPEEDS
-    local at = 3
-    for i, v in ipairs(speeds) do if run and v == run.speed then at = i end end
-    W.speed = speeds[at % #speeds + 1]
-    if run then run.speed = W.speed end
-    S.speed:SetLabel(W.speed .. "×")
-    if S.bar then S.bar.speed:SetLabel(W.speed .. "×") end
+local function SpeedControl(parent)
+    local entries = {}
+    for _, v in ipairs(DL.SPEEDS) do entries[#entries + 1] = { value = v, label = (tostring(v):gsub("^0", "")) .. "×", tooltip = "Replay speed" } end
+    local control = R.DesignComponents.Segmented(UI.Context(), parent, 280, entries, W.speed or 1, function(v)
+        W.speed = v
+        if run then run.speed = v end
+        for _, other in ipairs(S.speeds) do other:SetValue(v) end
+    end, { height = 28 })
+    S.speeds = S.speeds or {}
+    S.speeds[#S.speeds + 1] = control
+    return control
 end
 
 local function BuildTimelineMarks(t)
@@ -223,7 +226,7 @@ local function BuildTimelineMarks(t)
         if e.kind == "combat" and e.on then
             pulls = pulls + 1
             local label = t.pulls[pulls]
-            if not label then label = UI.Text(t, "", "supporting", "accentText", 9); t.pulls[pulls] = label end
+            if not label then label = UI.Text(t, "", "supporting", "accentText"); t.pulls[pulls] = label end
             label:SetText("Pull " .. pulls)
             label:ClearAllPoints()
             label:SetPoint("BOTTOMLEFT", t.track, "LEFT", e.at / total * width, 22)
@@ -236,7 +239,7 @@ local function BuildTimelineMarks(t)
         local label = t.labels[i]
         local at = (i - 1) * step
         if at <= total then
-            if not label then label = UI.Text(t, "", "supporting", "supportText", 10); t.labels[i] = label end
+            if not label then label = UI.Text(t, "", "supporting", "supportText"); t.labels[i] = label end
             label:SetText(at .. "s")
             label:ClearAllPoints()
             label:SetPoint("TOP", t.track, "LEFT", at / total * width, -16)
@@ -245,7 +248,7 @@ local function BuildTimelineMarks(t)
     end
 end
 
-local ROW_H = { head = 32, item = 26 }
+local ROW_H = { head = 28, item = 26 }
 
 local function Collapsed()
     TwichUIDeveloperLabDB = type(TwichUIDeveloperLabDB) == "table" and TwichUIDeveloperLabDB or {}
@@ -291,34 +294,23 @@ end
 local CATEGORY = { recordings = "Your recordings", examples = "Example recording", fixtures = "Regression fixtures" }
 
 -- a section heading or a scenario, drawn like the Settings Center's sidebar
-local function ListRow(parent, kind, click)
+-- a scenario in the sidebar: the shared navigation row, hover and selection included
+local function ListRow(parent, click)
     local ctx = UI.Context()
     local b = UI.Frame(parent, "Button")
-    b:SetSize(RAIL - 30, ROW_H[kind])
-    local wash = UI.Fill(b, "frameAccent", 0.16, "BACKGROUND"); wash:Hide()
-    local hover = UI.Fill(b, "bodyText", 0.06, "BORDER"); hover:Hide()
+    b:SetSize(RAIL - 30, ROW_H.item)
     local text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     text:SetJustifyH("LEFT"); text:SetWordWrap(false)
-    text:SetPoint("LEFT", kind == "head" and 8 or 18, 0); text:SetPoint("RIGHT", kind == "head" and -28 or -2, 0)
+    text:SetPoint("LEFT", 18, 0); text:SetPoint("RIGHT", -2, 0)
     local selected = false
     local function Paint()
-        local head = kind == "head"
-        ctx:Font(text, head and "sidebarCategory" or selected and "sidebarFeatureSelected" or "sidebarFeature",
-            (head or selected) and "titleText" or "bodyText")
+        ctx:Font(text, selected and "sidebarFeatureSelected" or "sidebarFeature", selected and "titleText" or "bodyText")
     end
     ctx:Bind(b, Paint)
     Paint()
-    if kind == "head" then
-        b.chevron = R.DesignComponents.Art(ctx, b, "Controls/dropdown_chevron", "OVERLAY")
-        b.chevron:SetSize(11, 8); b.chevron:SetPoint("RIGHT", -10, 0)
-        local rule = UI.Fill(b, "separator", 1, "BORDER")
-        rule:ClearAllPoints(); rule:SetPoint("BOTTOMLEFT", 8, 0); rule:SetPoint("BOTTOMRIGHT", -8, 0); rule:SetHeight(1)
-    end
+    local state = R.DesignComponents.RowState(ctx, b, { variant = "navigation" })
     function b:SetLabel(value) text:SetText(value) end
-    function b:SetSelected(on) selected = on == true; wash:SetShown(selected); Paint() end
-    b:SetScript("OnEnter", function() hover:Show() end)
-    b:SetScript("OnLeave", function() hover:Hide() end)
-    b:SetScript("OnHide", function() hover:Hide() end)
+    function b:SetSelected(on) selected = on == true; state:SetSelected(selected); Paint() end
     b:SetScript("OnClick", function() if R.UIFeedback then R.UIFeedback.Play("select") end; click() end)
     return b
 end
@@ -332,76 +324,65 @@ local function Changed(open)
     if run and DL.scenarios[run.scenario.id] ~= run.scenario then W.Select(DL.scenarioOrder[1]) end
 end
 
--- one small panel beside a recording: what to do, the new name, or "are you sure"
-local function Menu(row, index, mode)
-    local m = S.menu
-    if not m then
-        m = UI.Panel(frame, 220, 76)
-        m:SetFrameStrata("FULLSCREEN_DIALOG")
-        m:EnableMouse(true)
-        UI.Fill(m, "inputBackground", 1, "BACKGROUND")
-        m.text = UI.Text(m, "", "supporting", "titleText", 12)
-        m.text:SetPoint("TOPLEFT", 10, -8); m.text:SetWidth(200); m.text:SetWordWrap(false)
-        m.edit = CreateFrame("EditBox", nil, m)
-        m.edit:SetPoint("TOPLEFT", 10, -8); m.edit:SetSize(200, 22)
-        m.edit:SetFontObject("GameFontHighlight"); m.edit:SetAutoFocus(false); m.edit:SetMaxLetters(40)
-        UI.Fill(m.edit, "separator", 0.5, "BACKGROUND")
-        m.yes = UI.Button(m, "", 96, function() m.run() end, "primary")
-        m.yes:SetPoint("BOTTOMLEFT", 10, 8)
-        m.no = UI.Button(m, "", 96, function() m.other() end)
-        m.no:SetPoint("BOTTOMRIGHT", -10, 8)
-        m.edit:SetScript("OnEnterPressed", function() m.run() end)
-        m.edit:SetScript("OnEscapePressed", function() m:Hide() end)
-        m:SetScript("OnHide", function() m.edit:ClearFocus() end)
-        S.menu = m
-    end
+-- the shared confirmation, then gone for good
+function W.ConfirmDelete(anchor, index, done)
     local rec = DL.Session.List()[index]
     if not rec then return end
-    local open
-    if run then
-        local i = tonumber((run.scenario.id:match("^recording%.(%d+)$")))
-        open = i and DL.Session.List()[i]
+    if anchor.confirm then anchor.confirm:Close() end
+    anchor.confirm = R.DesignComponents.Popover(UI.Context(), anchor, {
+        title = "Delete " .. DL.Fixture.Title(rec) .. "?", text = "The recording cannot be brought back.",
+        actionLabel = "Delete", destructive = true, width = 300,
+        onAction = function() DL.Session.Delete(index); done() end })
+    anchor.confirm:Open()
+end
+
+function W.RenameDialog(index, done)
+    local rec = DL.Session.List()[index]
+    if not rec then return end
+    local m = S.rename
+    if not m then
+        local ctx, C = UI.Context(), R.DesignComponents
+        m = C.Modal(ctx, frame, 360, 150)
+        local head = UI.Text(m, "Rename recording", "sectionTitle", "titleText")
+        head:SetPoint("TOPLEFT", 16, -14); head:SetWidth(328)
+        m.input = C.Input(ctx, m, 328, "", function() end)
+        m.input:SetPoint("TOPLEFT", 16, -52)
+        m.input:SetMaxLetters(40)
+        C.Button(ctx, m, "Cancel", 160, "secondary", function() m:Close() end):SetPoint("BOTTOMLEFT", 16, 14)
+        C.Button(ctx, m, "Save", 160, "primary", function() m.save() end):SetPoint("BOTTOMRIGHT", -16, 14)
+        m.input:HookScript("OnEnterPressed", function() m.save() end)
+        S.rename = m
     end
-    m:ClearAllPoints()
-    m:SetPoint("TOPLEFT", row, "TOPRIGHT", 4, 0)
-    local name = DL.Fixture.Title(rec)
-    m.edit:SetShown(mode == "rename")
-    m.text:SetShown(mode ~= "rename")
-    if mode == "rename" then
-        m.edit:SetText(name); m.edit:SetFocus(); m.edit:HighlightText()
-        m.yes:SetLabel("Save"); m.no:SetLabel("Cancel")
-        m.run = function() DL.Session.Rename(index, m.edit:GetText()); m:Hide(); Changed(open) end
-        m.other = function() m:Hide() end
-    elseif mode == "delete" then
-        m.text:SetText("Delete " .. name .. "?")
-        m.yes:SetLabel("Delete"); m.no:SetLabel("Keep")
-        m.run = function() DL.Session.Delete(index); m:Hide(); Changed(open) end
-        m.other = function() m:Hide() end
-    else
-        m.text:SetText(name)
-        m.yes:SetLabel("Rename"); m.no:SetLabel("Delete")
-        m.run = function() Menu(row, index, "rename") end
-        m.other = function() Menu(row, index, "delete") end
-    end
-    m:Show()
+    m.save = function() DL.Session.Rename(index, m.input:GetText()); m:Close(); done() end
+    m:Open()
+    -- above the preview, whose layers reach higher than a modal's own
+    m.blocker:SetFrameStrata("FULLSCREEN_DIALOG"); m:SetFrameStrata("FULLSCREEN_DIALOG")
+    m.input:SetText(DL.Fixture.Title(rec)); m.input:SetFocus(); m.input:HighlightText()
+end
+
+local function OpenRecording()
+    local i = run and tonumber((run.scenario.id:match("^recording%.(%d+)$")))
+    return i and DL.Session.List()[i]
 end
 
 local function Own(row, id)
     local index = tonumber((id:match("^recording%.(%d+)$")))
     if not index then return end
-    local x = UI.Frame(row, "Button")
-    x:SetSize(20, 20); x:SetPoint("RIGHT", -2, 0)
-    local mark = UI.Text(x, "×", "body", "titleText", 16)
-    mark:SetPoint("CENTER")
+    local function Done(open) return function() Changed(open) end end
+    local function Delete() W.ConfirmDelete(row, index, Done(OpenRecording())) end
+    local menu = R.DesignComponents.ContextMenu(UI.Context(), row, 200, function()
+        return { { label = "Rename", action = function() W.RenameDialog(index, Done(OpenRecording())) end },
+            { label = "Delete", destructive = true, action = Delete } }
+    end)
+    local x = R.DesignComponents.CloseButton(UI.Context(), row, Delete, 22)
+    x:SetPoint("RIGHT", -2, 0)
     x:Hide()
-    x:SetScript("OnClick", function() Menu(row, index, "delete") end)
     row:HookScript("OnEnter", function() x:Show() end)
     row:HookScript("OnLeave", function() if not x:IsMouseOver() then x:Hide() end end)
-    x:SetScript("OnLeave", function() if not row:IsMouseOver() then x:Hide() end end)
+    x:HookScript("OnLeave", function() if not row:IsMouseOver() then x:Hide() end end)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(_, button)
-        if button == "RightButton" then Menu(row, index, "choose") return end
-        if S.menu then S.menu:Hide() end
+        if button == "RightButton" then menu:OpenMenu() return end
         W.Select(id)
     end)
 end
@@ -426,9 +407,8 @@ function W.RefreshList()
             last, h = s.category, h + 1
             local head = heads[h]
             if not head then
-                head = ListRow(S.listContent, "head", function()
-                    local c = Collapsed()
-                    c[heads[head.index].category] = not c[heads[head.index].category] or nil
+                head = R.DesignComponents.Disclosure(UI.Context(), S.listContent, RAIL - 30, "", true, function(open)
+                    Collapsed()[heads[head.index].category] = not open or nil
                     W.RefreshList()
                 end)
                 head.index = h
@@ -437,7 +417,7 @@ function W.RefreshList()
             local adapter = DL.adapters[s.category]
             head.category = s.category
             head:SetLabel(adapter and adapter.title or CATEGORY[s.category] or s.category)
-            head.chevron:SetRotation(collapsed[s.category] and math.pi / 2 or 0)
+            head:SetExpanded(not collapsed[s.category])
             head:ClearAllPoints()
             head:SetPoint("TOPLEFT", 2, -(y + 4))
             head:Show()
@@ -445,7 +425,7 @@ function W.RefreshList()
         end
         local b = S.buttons[id]
         if not b then
-            b = ListRow(S.listContent, "item", function() W.Select(id) end)
+            b = ListRow(S.listContent, function() W.Select(id) end)
             S.buttons[id] = b
             Own(b, id)
         end
@@ -505,7 +485,7 @@ local function BuildScenarios(panel)
     local x = RAIL + 12
     S.title = UI.Text(panel, "", "sectionTitle", "titleText")
     S.title:SetPoint("TOPLEFT", x, -4); S.title:SetWidth(CENTER)
-    S.blurb = UI.Text(panel, "", "supporting", "supportText", 13)
+    S.blurb = UI.Text(panel, "", "supporting", "supportText")
     S.blurb:SetPoint("TOPLEFT", x, -34)
     S.blurb:SetSize(CENTER, 32)
     S.blurb:SetJustifyV("TOP")
@@ -532,7 +512,7 @@ local function BuildScenarios(panel)
     S.zoomLabel:SetPoint("LEFT", minus, "RIGHT", 4, 0)
     local plus = UI.Button(zoom, "+", 34, function() Zoom(S.zoom + 0.125) end)
     plus:SetPoint("LEFT", S.zoomLabel, "RIGHT", 4, 0)
-    S.noStage = UI.Text(S.stage, "This scenario has no preview; its state is on the right.", "supporting", "supportText", 13)
+    S.noStage = UI.Text(S.stage, "This scenario has no preview; its state is on the right.", "supporting", "supportText")
     S.noStage:SetPoint("CENTER")
 
     local bar = UI.Frame(panel)
@@ -545,45 +525,45 @@ local function BuildScenarios(panel)
         bx = bx + w + 6
         return b
     end
-    Add("Restart", 80, W.Restart)
+    Add("Restart", 76, W.Restart)
     Add("Step back", 92, function() W.Step(true) end)
-    S.play = Add("Play", 90, W.Play, "primary")
-    Add("Step", 70, function() W.Step() end)
-    Add("To end", 80, W.ToEnd)
-    S.speed = Add("1×", 56, CycleSpeed)
-    S.time = UI.Text(bar, "", "body", "bodyText", 13)
+    S.play = Add("Play", 80, W.Play, "primary")
+    Add("Step", 60, function() W.Step() end)
+    Add("To end", 72, W.ToEnd)
+    SpeedControl(bar):SetPoint("LEFT", bx, 0)
+    S.time = UI.Text(bar, "", "body", "bodyText")
     S.time:SetPoint("RIGHT", -4, 0)
 
     local t = MakeTimeline(panel, CENTER)
     t:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -14)
     S.timeline = t
 
-    S.log = UI.Text(panel, "", "table", "supportText", 12)
+    S.log = UI.Text(panel, "", "table", "supportText")
     S.log:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 4, -8)
     S.log:SetSize(CENTER - 8, panel:GetHeight() - (70 + STAGE_H + 10 + 30 + 14 + 44 + 8) - 22)
     S.log:SetJustifyV("TOP")
     S.log:SetSpacing(4)
     local saved = UI.Text(panel, "Finished runs are saved automatically. /reload or logging out writes them to disk.",
-        "supporting", "supportText", 11)
+        "supporting", "supportText")
     saved:SetPoint("BOTTOMLEFT", x + 4, 4); saved:SetWidth(CENTER - 8)
 
     local side = UI.Panel(panel, SIDE, panel:GetHeight())
     side:SetPoint("TOPRIGHT")
-    local h = UI.Text(side, "What the feature knows", "sidebarCategory", "accentText", 14)
+    local h = UI.Text(side, "What the feature knows", "sidebarCategory", "accentText")
     h:SetPoint("TOPLEFT", 12, -10); h:SetWidth(SIDE - 24)
     for i = 1, 9 do
         local row = {}
-        row.label = UI.Text(side, "", "supporting", "supportText", 12)
+        row.label = UI.Text(side, "", "supporting", "supportText")
         row.label:SetPoint("TOPLEFT", 12, -(40 + (i - 1) * 26))
         row.label:SetWidth(112)
-        row.value = UI.Text(side, "", "body", "bodyText", 12)
+        row.value = UI.Text(side, "", "body", "bodyText")
         row.value:SetPoint("TOPLEFT", 128, -(40 + (i - 1) * 26))
         row.value:SetWidth(SIDE - 138); row.value:SetWordWrap(false)
         S.state[i] = row
     end
-    local c = UI.Text(side, "Checks", "sidebarCategory", "accentText", 14)
+    local c = UI.Text(side, "Checks", "sidebarCategory", "accentText")
     c:SetPoint("TOPLEFT", 12, -284); c:SetWidth(SIDE - 24)
-    S.summary = UI.Text(side, "", "supporting", "supportText", 11)
+    S.summary = UI.Text(side, "", "supporting", "supportText")
     S.summary:SetPoint("TOPLEFT", 12, -308); S.summary:SetWidth(SIDE - 24)
     local checks, checkContent = UI.Scroll(side)
     checks:SetPoint("TOPLEFT", 12, -332); checks:SetPoint("BOTTOMRIGHT", -14, 8)
@@ -598,7 +578,7 @@ local function BuildScenarios(panel)
             t:SetSize(16, 16); t:SetPoint("TOPLEFT", 0, -1); t:Hide()
             row.art[key] = t
         end
-        row.label = UI.Text(row, "", "supporting", "supportText", 12)
+        row.label = UI.Text(row, "", "supporting", "supportText")
         row.label:SetPoint("TOPLEFT", 24, -2)
         row.label:SetWidth(SIDE - 56)
         S.checks[i] = row
@@ -664,7 +644,7 @@ local function BuildBar()
         local point, _, _, x, y = bar:GetPoint()
         TwichUIDeveloperLabDB.bar = { point = point, x = x, y = y }
     end)
-    bar.title = UI.Text(bar, "", "sectionTitle", "titleText", 13)
+    bar.title = UI.Text(bar, "", "sectionTitle", "titleText")
     bar.title:SetPoint("TOPLEFT", 14, -13); bar.title:SetWordWrap(false)
     local close = R.DesignComponents.CloseButton(ctx, bar, function() W.CloseBar() end, 26)
     close:SetPoint("TOPRIGHT", -8, -8)
@@ -681,8 +661,8 @@ local function BuildBar()
     Add("Step back", 92, function() W.Step(true) end)
     bar.play = Add("Play", 90, W.Play, "primary")
     Add("Step", 70, function() W.Step() end)
-    bar.speed = Add((W.speed or 1) .. "×", 56, CycleSpeed)
-    bar.time = UI.Text(bar, "", "body", "bodyText", 13)
+    SpeedControl(bar):SetPoint("TOPLEFT", x, -44)
+    bar.time = UI.Text(bar, "", "body", "bodyText")
     bar.time:SetPoint("TOPRIGHT", -16, -50)
     bar.features = {}
     for _, f in ipairs({ { "screen", "On my screen", 130 }, { "timeflow", "Timeflow", 92 }, { "buffs", "Buffs", 70 },
@@ -700,7 +680,7 @@ function W.Collapse()
     if not run then return end
     if not S.bar then BuildBar() end
     W.collapsed = true
-    if S.menu then S.menu:Hide() end
+    if S.rename then S.rename:Close() end
     if run.scenario.adapter == "replay" then DL.ScreenReplay(true) end
     S.bar.title:SetText(run.scenario.title)
     BuildTimelineMarks(S.bar.timeline)
@@ -763,10 +743,10 @@ local function Build()
     frame:Hide()
     local crest = frame:CreateTexture(nil, "ARTWORK")
     crest:SetSize(36, 36); crest:SetPoint("TOPLEFT", 18, -12); crest:SetTexture(R.ICON)
-    local title = UI.Text(frame, "Developer Lab", "windowTitle", "titleText", 23)
+    local title = UI.Text(frame, "Developer Lab", "windowTitle", "titleText")
     title:SetPoint("LEFT", crest, "RIGHT", 10, 0); title:SetWidth(220)
-    local badge = UI.Text(frame, "SIMULATED DATA", "supporting", "warning", 11)
-    badge:SetPoint("LEFT", title, "RIGHT", 6, -2); badge:SetWidth(130)
+    local badge = C.Chip(ctx, frame, 140, "Simulated data", { kind = "info", color = "warning" })
+    badge:SetPoint("LEFT", title, "RIGHT", 6, -2)
     local entries = {}
     for _, id in ipairs({ "scenarios", "record", "inspector", "health", "evidence" }) do
         if UI.tabs[id] then entries[#entries + 1] = { value = id, label = UI.tabs[id].label, tooltip = TAB_HELP[id] } end
@@ -787,7 +767,7 @@ local function Build()
     frame:SetScript("OnHide", function(self)
         self:StopMovingOrSizing()
         self:SetScript("OnUpdate", nil)
-        if S.menu then S.menu:Hide() end
+        if S.rename then S.rename:Close() end
         if W.collapsed then return end
         if UI.tabs[current] and UI.tabs[current].hide and panels[current] then UI.tabs[current].hide(panels[current]) end
     end)

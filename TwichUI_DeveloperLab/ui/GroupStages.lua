@@ -25,7 +25,7 @@ UI.Stage("healer", { width = 640, height = 340,
         Party(stage, parent)
         stage.surface = R.HealerDisplay.NewSurface(stage)
         stage.surface:SetPoint("CENTER", 0, -30)
-        stage.hidden = UI.Text(stage, "", "supporting", "supportText", 13)
+        stage.hidden = UI.Text(stage, "", "supporting", "supportText")
         stage.hidden:SetPoint("BOTTOMLEFT", 16, 24); stage.hidden:SetPoint("BOTTOMRIGHT", -16, 24); stage.hidden:SetJustifyH("CENTER")
         return stage
     end,
@@ -54,7 +54,7 @@ UI.Stage("world", { width = 640, height = 340,
         stage.bar:SetPoint("CENTER", 0, -8)
         stage.back = UI.Swatch(stage, 0, 0, 0, 0.55, "BORDER")
         stage.back:SetAllPoints(stage.bar)
-        stage.note = UI.Text(stage, "", "supporting", "supportText", 13)
+        stage.note = UI.Text(stage, "", "supporting", "supportText")
         stage.note:SetPoint("CENTER", 0, -34); stage.note:SetWidth(440); stage.note:SetJustifyH("CENTER")
         return stage
     end,
@@ -85,11 +85,11 @@ UI.Stage("glows", { width = 440, height = 240,
             b.icon = b:CreateTexture(nil, "ARTWORK")
             b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
             b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            b.label = UI.Text(b, "", "supporting", "supportText", 8)
+            b.label = UI.Text(b, "", "supporting", "supportText")
             b.label:SetPoint("TOP", b, "BOTTOM", 0, -6); b.label:SetWidth(64); b.label:SetJustifyH("CENTER")
             stage.buttons[i] = b
         end
-        local title = UI.Text(stage, "Your action buttons, with the production glow", "supporting", "supportText", 9)
+        local title = UI.Text(stage, "Your action buttons, with the production glow", "supporting", "supportText")
         title:SetPoint("TOP", 0, -24); title:SetWidth(360); title:SetJustifyH("CENTER")
         stage:SetScript("OnHide", function() for _, b in ipairs(stage.buttons) do R.BarGlowDraw.Clear(b) end end)
         return stage
@@ -120,12 +120,12 @@ UI.Stage("auraweave", { width = 660, height = 320,
             local g = UI.Frame(stage)
             g:SetSize(280, 260)
             g:SetPoint("TOPLEFT", 40 + (i - 1) * 340, -40)
-            local title = UI.Text(g, polarity == "harmful" and "On your target" or "On you", "sidebarCategory", "accentText", 14)
+            local title = UI.Text(g, polarity == "harmful" and "On your target" or "On you", "sidebarCategory", "accentText")
             title:SetPoint("TOPLEFT"); title:SetWidth(200)
             g.polarity, g.bars = polarity, {}
             stage.groups[polarity] = g
         end
-        local note = UI.Text(stage, "Production bars and filters. The client's answer to them is emulated: only the game gives it.", "supporting", "warning", 12)
+        local note = UI.Text(stage, "Production bars and filters. The client's answer to them is emulated: only the game gives it.", "supporting", "warning")
         note:SetPoint("BOTTOMLEFT", 16, 40); note:SetPoint("BOTTOMRIGHT", -16, 40); note:SetJustifyH("CENTER")
         return stage
     end,
@@ -469,7 +469,7 @@ UI.Stage("replay", { width = 800, height = 450,
         local stage = UI.Frame(parent)
         stage:SetAllPoints()
 
-        stage.pull = UI.Text(stage, "", "sectionTitle", "titleText", 15)
+        stage.pull = UI.Text(stage, "", "sectionTitle", "titleText")
         stage.pull:SetPoint("TOPLEFT", 16, -12); stage.pull:SetWidth(300)
         local x = -16
         stage.toggles, stage.buttons = {}, {}
@@ -528,18 +528,18 @@ UI.Stage("replay", { width = 800, height = 450,
             row.bar:SetStatusBarColor(part[3], part[4], part[5], 1)
             row.bar:SetMinMaxValues(0, 100)
             row.bar:SetAllPoints(row.back)
-            row.text = UI.Text(stage, "", "supporting", "supportText", 9)
+            row.text = UI.Text(stage, "", "supporting", "supportText")
             row.text:SetPoint("LEFT", row.back, "RIGHT", 8, 0); row.text:SetWidth(200)
             stage.vitals[i] = row
         end
-        stage.note = UI.Text(stage, "", "supporting", "warning", 10)
+        stage.note = UI.Text(stage, "", "supporting", "warning")
         stage.note:SetPoint("TOPLEFT", 16, -244); stage.note:SetWidth(460)
 
         stage.big = Icon(stage, 64)
         stage.big:SetPoint("TOPLEFT", 16, -52)
-        stage.name = UI.Text(stage, "", "sectionTitle", "titleText", 17)
+        stage.name = UI.Text(stage, "", "sectionTitle", "titleText")
         stage.name:SetPoint("TOPLEFT", 92, -54); stage.name:SetWidth(360)
-        stage.how = UI.Text(stage, "", "supporting", "supportText", 11)
+        stage.how = UI.Text(stage, "", "supporting", "supportText")
         stage.how:SetPoint("TOPLEFT", 92, -80); stage.how:SetWidth(360)
         stage.back = UI.Swatch(stage, 0, 0, 0, 0.55, "BORDER")
         stage.back:SetPoint("TOPLEFT", 92, -100); stage.back:SetSize(340, 12)
@@ -548,13 +548,13 @@ UI.Stage("replay", { width = 800, height = 450,
         stage.bar:SetMinMaxValues(0, 1)
         stage.bar:SetAllPoints(stage.back)
 
-        local head = UI.Text(stage, "Recent casts", "sidebarCategory", "accentText", 11)
+        local head = UI.Text(stage, "Recent casts", "sidebarCategory", "accentText")
         head:SetPoint("TOPLEFT", 16, -132); head:SetWidth(200)
         stage.recent = {}
         for i = 1, 10 do
             local r = { icon = Icon(stage, 36) }
             r.icon:SetPoint("TOPLEFT", 16 + (i - 1) * 44, -152)
-            r.age = UI.Text(stage, "", "supporting", "supportText", 8)
+            r.age = UI.Text(stage, "", "supporting", "supportText")
             r.age:SetPoint("TOP", r.icon, "BOTTOM", 0, -3); r.age:SetWidth(42); r.age:SetJustifyH("CENTER")
             stage.recent[i] = r
         end
@@ -562,7 +562,7 @@ UI.Stage("replay", { width = 800, height = 450,
         stage.buffs = UI.Frame(stage)
         stage.buffs:SetSize(270, 190)
         stage.buffs:SetPoint("TOPRIGHT", -16, -50)
-        stage.buffsHead = UI.Text(stage.buffs, "Your buffs", "sidebarCategory", "accentText", 11)
+        stage.buffsHead = UI.Text(stage.buffs, "Your buffs", "sidebarCategory", "accentText")
         stage.buffsHead:SetPoint("TOPLEFT"); stage.buffsHead:SetWidth(270)
         stage.rows = {}
 

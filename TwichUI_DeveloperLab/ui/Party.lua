@@ -24,7 +24,7 @@ function P.Create(parent, width, height, count)
         end
         c.mark = UI.Swatch(c, 0.76, 0.64, 0.42, 1, "BORDER")
         c.mark:SetPoint("TOPLEFT"); c.mark:SetPoint("TOPRIGHT"); c.mark:SetHeight(2)
-        c.name = UI.Text(c, "", "body", "bodyText", 12)
+        c.name = UI.Text(c, "", "body", "bodyText")
         c.name:SetPoint("TOPLEFT", 7, -7); c.name:SetPoint("RIGHT", -5, 0); c.name:SetWordWrap(false)
         c.bar = UI.Bar(c)
         c.bar:SetPoint("BOTTOMLEFT", 6, 7); c.bar:SetPoint("BOTTOMRIGHT", -6, 7)
@@ -32,7 +32,7 @@ function P.Create(parent, width, height, count)
         c.bar:SetMinMaxValues(0, 1)
         local back = UI.Swatch(c, 0, 0, 0, 0.55, "BORDER")
         back:SetAllPoints(c.bar)
-        c.note = UI.Text(c, "", "supporting", "supportText", 11)
+        c.note = UI.Text(c, "", "supporting", "supportText")
         c.note:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.note:SetPoint("RIGHT", -5, 0); c.note:SetWordWrap(false)
         f.cards[i] = c
     end

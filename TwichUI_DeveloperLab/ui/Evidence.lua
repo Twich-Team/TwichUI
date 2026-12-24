@@ -143,7 +143,7 @@ UI.Tab{ id = "evidence", label = "Evidence",
             local ok, n = DL.SaveEvidence()
             note:SetText(ok and (n .. " kept. /reload writes it to disk.") or "Nothing to keep.")
         end)
-        note = UI.Text(panel, "", "supporting", "supportText", 12)
+        note = UI.Text(panel, "", "supporting", "supportText")
         note:SetPoint("TOPLEFT", x + 8, -7)
         page = UI.Page(panel, 40)
         local w = page.width

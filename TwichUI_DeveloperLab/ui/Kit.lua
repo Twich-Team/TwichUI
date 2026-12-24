@@ -13,15 +13,14 @@ function UI.Context()
     return UI.ctx
 end
 
--- sizes are given for a dense tool; the shared type scale reads larger, so every one is lifted toward it
-function UI.Text(parent, text, role, color, size)
-    size = size and size + 2
+-- every label uses its role's size from the shared type scale, as the Design Studio does
+function UI.Text(parent, text, role, color)
     local ctx = UI.Context()
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fs:SetJustifyH("LEFT")
     fs:SetText(text or "")
-    ctx:Bind(parent, function() ctx:Font(fs, role or "body", color, size) end)
-    ctx:Font(fs, role or "body", color, size)
+    ctx:Bind(parent, function() ctx:Font(fs, role or "body", color) end)
+    ctx:Font(fs, role or "body", color)
     return fs
 end
 
@@ -124,14 +123,14 @@ local ROW = 26
 -- cols = { { x, width }, ... } from the card's left edge. Rows are pooled: Begin, Row..., End (returns the height).
 function UI.Card(parent, title, width, cols)
     local card = UI.Panel(parent, width, 60)
-    local head = UI.Text(card, title, "sidebarCategory", "accentText", 14)
-    head:SetPoint("TOPLEFT", 14, -10); head:SetWidth(width - 28)
+    local head = UI.Text(card, title, "sectionTitle", "titleText")
+    head:SetPoint("TOPLEFT", 14, -8); head:SetWidth(width - 28)
     card.head = head
-    local rule = UI.Fill(card, "separator", 1, "BORDER")
-    rule:ClearAllPoints(); rule:SetPoint("TOPLEFT", 10, -36); rule:SetPoint("TOPRIGHT", -10, -36); rule:SetHeight(1)
-    card.cols, card.rows, card.n, card.y = cols, {}, 0, 42
+    local rule = C.Divider(UI.Context(), card)
+    rule:SetPoint("TOPLEFT", 10, -38); rule:SetPoint("TOPRIGHT", -10, -38); rule:SetAlpha(0.5)
+    card.cols, card.rows, card.n, card.y = cols, {}, 0, 46
 
-    function card:Begin() self.n, self.y = 0, 42 end
+    function card:Begin() self.n, self.y = 0, 46 end
 
     -- cells = { "text", ... }; opts = { status, color = { per column }, head, click }
     function card:Row(cells, opts)
@@ -141,12 +140,12 @@ function UI.Card(parent, title, width, cols)
         if not row then
             row = CreateFrame("Button", nil, self)
             row:SetSize(width - 16, ROW)
-            row.stripe = UI.Fill(row, "bodyText", 0.035, "BACKGROUND")
+            row.state = C.RowState(UI.Context(), row)
             row.icon = UI.Status(row, 16)
             row.icon:SetPoint("LEFT", 6, 0)
             row.cells = {}
             for i, col in ipairs(self.cols) do
-                local fs = UI.Text(row, "", "body", "bodyText", 12)
+                local fs = UI.Text(row, "", "body", "bodyText")
                 fs:SetPoint("LEFT", col[1] - 8, 0); fs:SetWidth(col[2]); fs:SetWordWrap(false)
                 row.cells[i] = fs
             end
@@ -155,7 +154,7 @@ function UI.Card(parent, title, width, cols)
         end
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 8, -self.y)
-        row.stripe:SetShown(self.n % 2 == 0)
+        row.state:SetStripe(self.n % 2 == 0)
         row.icon:Set(opts.status)
         row.click = opts.click
         row:EnableMouse(opts.click ~= nil)

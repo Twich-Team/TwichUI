@@ -6,7 +6,7 @@ local DL = R.DevLab
 local UI = DL.UI
 
 local function Label(stage, text, anchor)
-    local fs = UI.Text(stage, text, "supporting", "supportText", 11)
+    local fs = UI.Text(stage, text, "supporting", "supportText")
     fs:SetPoint("TOP", anchor, "BOTTOM", 0, -8)
     fs:SetWidth(150)
     fs:SetJustifyH("CENTER")

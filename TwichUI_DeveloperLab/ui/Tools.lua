@@ -14,7 +14,7 @@ local function Toolbar(panel)
 end
 
 local function Note(panel, x)
-    local fs = UI.Text(panel, "", "supporting", "supportText", 12)
+    local fs = UI.Text(panel, "", "supporting", "supportText")
     fs:SetPoint("TOPLEFT", x + 8, -7)
     fs:SetWidth(panel:GetWidth() - x - 16)
     return fs
@@ -93,46 +93,36 @@ UI.Tab{ id = "record", label = "Record",
         local listCard = UI.Card(panel, "Recordings (the last " .. S.KEEP .. " are kept)", width, {})
         listCard:SetPoint("TOPLEFT", 0, -top)
         listCard:SetHeight(46 + S.KEEP * 38)
-        record.empty = UI.Text(listCard, "No recordings yet. Each one can be replayed here or exported as a regression fixture.",
-            "supporting", "supportText", 13)
-        record.empty:SetPoint("TOPLEFT", 14, -48); record.empty:SetWidth(width - 28)
+        record.empty = R.DesignComponents.EmptyState(UI.Context(), listCard, { title = "No recordings yet",
+            text = "Replay one here, or export it as a fixture." })
+        record.empty:ClearAllPoints(); record.empty:SetPoint("TOP", 0, -20)
         record.rows = {}
         for i = 1, S.KEEP do
             local row = { frame = UI.Frame(listCard), cells = {} }
             row.frame:SetSize(width - 16, 34)
             row.frame:SetPoint("TOPLEFT", 8, -(42 + (i - 1) * 38))
-            if i % 2 == 0 then UI.Fill(row.frame, "bodyText", 0.035, "BACKGROUND") end
+            R.DesignComponents.RowState(UI.Context(), row.frame):SetStripe(i % 2 == 0)
             for c, col in ipairs({ { 8, 280 }, { 300, 110 }, { 420, 70 }, { 500, 260 } }) do
-                local fs = UI.Text(row.frame, "", "body", c == 1 and "titleText" or "bodyText", 12)
+                local fs = UI.Text(row.frame, "", "body", c == 1 and "titleText" or "bodyText")
                 fs:SetPoint("LEFT", col[1], 0); fs:SetWidth(col[2]); fs:SetWordWrap(false)
                 row.cells[c] = fs
             end
             local function Button(label, x, fn)
-                UI.Button(row.frame, label, 100, fn):SetPoint("RIGHT", -x, 0)
+                local b = UI.Button(row.frame, label, 100, fn)
+                b:SetPoint("RIGHT", -x, 0)
+                return b
             end
-            Button("Delete", 6, function() S.Delete(i); record.export:Hide(); RecordStatus() end)
+            local delete
+            delete = Button("Delete", 6, function()
+                W.ConfirmDelete(delete, row.number, function() record.export:Hide(); W.RefreshList(); RecordStatus() end)
+            end)
             Button("Export", 112, function()
                 record.export:Show()
                 record.box:SetCopyText(S.FixtureText(i) or "")
                 record.box:SelectAll()
             end)
-            local edit = CreateFrame("EditBox", nil, row.frame)
-            edit:SetPoint("LEFT", 6, 0); edit:SetSize(284, 24)
-            edit:SetFontObject("GameFontHighlight"); edit:SetAutoFocus(false); edit:SetMaxLetters(40)
-            UI.Fill(edit, "inputBackground", 1, "BACKGROUND")
-            edit:Hide()
-            local function Done()
-                edit:ClearFocus(); edit:Hide(); row.cells[1]:Show()
-            end
-            edit:SetScript("OnEnterPressed", function()
-                S.Rename(row.number, edit:GetText()); Done(); W.RefreshList(); RecordStatus()
-            end)
-            edit:SetScript("OnEscapePressed", Done)
-            edit:SetScript("OnHide", function() edit:ClearFocus() end)
             Button("Rename", 324, function()
-                row.cells[1]:Hide()
-                edit:SetText(row.cells[1]:GetText() or "")
-                edit:Show(); edit:SetFocus(); edit:HighlightText()
+                W.RenameDialog(row.number, function() W.RefreshList(); RecordStatus() end)
             end)
             Button("Replay", 218, function() W.Show("scenarios"); W.RefreshList(); W.Select("recording." .. i) end)
             record.rows[i] = row
