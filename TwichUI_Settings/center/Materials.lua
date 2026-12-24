@@ -7,12 +7,13 @@ local ROOT = [[Interface\AddOns\TwichUI_Settings\media\center\]]
 local CUT, CORNER, OUTSET = 24 / 128, 12, 4   -- the art's corner cut, and its size and shadow margin in units
 local U_CUTS = { 0, CUT, 1 - CUT, 1 }
 local BAKED = { file = ROOT, u = U_CUTS, v = U_CUTS, corner = CORNER, outset = OUTSET }
--- The chosen state is the same picture the design gallery draws (a muted slate with its own soft texture), cut as a
--- nine-slice from its 256x64 art, so the window and the gallery cannot drift apart.
-local SHARED = {
-    selected = { file = R.DesignTheme.Asset("Controls/nav_selected"), u = { 0, 16 / 256, 240 / 256, 1 },
-        v = { 0, 16 / 64, 48 / 64, 1 }, corner = 8, outset = 0 },
-}
+-- The chosen state and the primary button are the pictures the design gallery draws (muted slate, gold-brown), cut as
+-- nine-slices from its 256x64 art, so the window and the gallery cannot drift apart.
+local function Gallery(key)
+    return { file = R.DesignTheme.Asset(key), u = { 0, 16 / 256, 240 / 256, 1 }, v = { 0, 16 / 64, 48 / 64, 1 },
+        corner = 8, outset = 0 }
+end
+local SHARED = { selected = Gallery("Controls/nav_selected"), primary = Gallery("Controls/button_primary") }
 local KINDS = {
     ["Controls/button_neutral"] = "button", ["Controls/button_primary"] = "primary",
     ["Controls/nav_selected"] = "selected", ["Controls/text_field"] = "field",
