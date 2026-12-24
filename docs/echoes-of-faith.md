@@ -148,7 +148,7 @@ way the fake world does.**
 
 ### Needs the real game (owner steps)
 
-Use a Priest with Prayer of Mending, a group (or a dummy-friendly partner), and turn Echoes of Faith on with Debug mode.
+Use a Priest with Prayer of Mending, a group (or a willing partner), and turn Echoes of Faith on with Debug mode.
 
 1. `/tui eof probe` out of combat with no prayer out. Expect the candidate spell names, "known to you: true", aura secrecy
    level, and the cooldown readable. If the name is not Prayer of Mending, report the output: the ID is wrong.
@@ -185,7 +185,7 @@ portrait. It is independent of the model above and keeps nothing between scans.
   Faith" records the same facts. Mock values prove layout only.
 
 Owner steps (solo): enable Echoes of Faith + the portrait display, then `/tui eof native`. 1) Self-cast out of combat:
-icon, countdown and a count by the portrait. 2) Enter combat (dummy), recast on yourself: still shown? 3) Take a hit: count
+icon, countdown and a count by the portrait. 2) Enter combat (an ordinary mob), recast on yourself: still shown? 3) Take a hit: count
 drops? 4) Let it expire: icon disappears. 5) With an ally, cast on them and let it bounce; note whether it follows or shows
 `?`. Paste `/tui eof native` output from steps 1 and 2.
 

@@ -85,7 +85,7 @@ Deploy the branch head and restart the game fully (new files and artwork). Out o
 2. On Overview try Precision, Minimal and Command. On Design, click parts of the preview (including the ready dock) and use the playback bar.
 3. `/tui timeflow move` (or EllesmereUI Unlock Mode) to place it, right-click to save.
 
-Then on a training dummy or a safe mob:
+Then while fighting an ordinary mob:
 
 | Check | Expected |
 |---|---|

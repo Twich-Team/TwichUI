@@ -33,7 +33,7 @@ what was hidden. It stores no names or GUIDs.
 3. Choose **Procs and ready cooldowns** and drag the timeline to about 13 s. Two buttons should glow and move.
 4. Choose **Several cooldowns** (Timeflow) and **Low mana and drinking** (Healer Watch) and play each once.
 5. Open **Evidence**, press **All scenarios**, then **Screenshot**.
-6. Fight a dummy or a dungeon pull with `/tui dev record` first. `/tui dev mark <what looked wrong>` when something
+6. Fight an ordinary mob or a dungeon pull with `/tui dev record` first. `/tui dev mark <what looked wrong>` when something
    does, `/tui dev stop` after, then **Record** and **Replay**.
 7. In combat once, type `/tui dev inspect`, and afterwards open **Inspector**.
 

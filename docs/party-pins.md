@@ -611,7 +611,7 @@ frame regardless of the pin window's choices.
 10. A shares, B `/reload`s or rejoins: B receives A's copy once (the existing catch-up), as last shared.
 11. In a raid: Share with group is greyed with "Pins can only be shared with a party, not a raid."
 12. Share 20 saved pins: the 21st says why. `/tui diagnostics` shows the count of shared copies and no names.
-13. In combat (a target dummy): the action works and no taint messages appear.
+13. In combat (fighting an ordinary mob): the action works and no taint messages appear.
 14. During an encounter or other chat lockdown: greyed with "The game is holding addon messages here right
     now."; no error. After it ends, sharing works.
 
