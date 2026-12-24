@@ -279,7 +279,8 @@ local function Build()
     Row(nil, "x", "Move left or right", "slider")
     Row(nil, "y", "Move up or down", "slider")
     Row(nil, "scale", "Scale (%)", "slider")
-    local anchor = K.Status("Attached to", function() return Status().anchor or "Not resolved yet" end)
+    local PLACES = { ellesmere = "Ellesmere's target frame", blizzard = "Blizzard's target frame", manual = "Your own place" }
+    local anchor = K.Status("Attached to", function() return PLACES[Status().anchor] or "Not placed yet" end)
     table.insert(Page.sections.place, anchor.id)
     local move = Button("Move on screen", "Move", "Opens TwichUI's mover. Not available in combat.", function()
         local P = R.AuraweavePosition
