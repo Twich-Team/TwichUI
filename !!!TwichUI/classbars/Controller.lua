@@ -607,6 +607,8 @@ function CB.Refresh() Refresh(true) end
 -- Positioning mode
 ---------------------------------------------------------------------------
 function CB.PositioningActive() return preview.position end
+-- The live groups' frames (nil before they are built).
+function CB.Frames() return groups.main and groups.main.frame, groups.aux and groups.aux.frame end
 
 -- Shows the bars with sample values and a handle to drag. Not allowed in combat.
 function CB.PositionStart()

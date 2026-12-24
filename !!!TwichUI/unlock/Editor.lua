@@ -19,7 +19,7 @@ local picking    -- the element waiting for an anchor target to be clicked
 local toolbarLow
 local options = { grid = true, snap = true, gridSize = 16, preview = true }
 local GRID_SIZES = { 8, 16, 32 }
-local Refresh, RefreshInspector, Close, Uncover, Tip   -- (below)
+local Refresh, RefreshInspector, Close, Uncover, Tip, Veil   -- (below)
 
 local function InCombat() return InCombatLockdown and InCombatLockdown() end
 local function Screen() return UIParent:GetWidth(), UIParent:GetHeight() end
@@ -900,6 +900,7 @@ function Refresh(light)
     if not (root and root:IsShown() and draft) then return end
     PaintProxies()
     if light == true then return end
+    Veil()
     toolbar.grid:SetSelected(options.grid)
     toolbar.snap:SetSelected(options.snap)
     toolbar.preview:SetSelected(options.preview)
@@ -959,6 +960,39 @@ local function OnCombatOver()
     Say("Back after combat. Your unsaved changes are still here.")
 end
 
+---------------------------------------------------------------------------
+-- The live element is out of sight while its sample stands in its place. Only its opacity is touched (allowed on
+-- protected frames), it is re-applied if the feature repaints, and it comes back whenever the editor is not shown.
+---------------------------------------------------------------------------
+local veiled = {}   -- frame -> the opacity to give back
+
+local function Unveil(keep)
+    for frame, alpha in pairs(veiled) do
+        if not (keep and keep[frame]) then
+            frame:SetAlpha(alpha)
+            veiled[frame] = nil
+        end
+    end
+end
+
+function Veil()
+    local keep = {}
+    if draft and options.preview then
+        for _, spec in ipairs(Elements()) do
+            local p = proxies[spec.id]
+            if spec.frames and p and p.preview and not hidden[spec.id] then
+                local ok, frames = pcall(spec.frames)
+                for _, frame in pairs(ok and frames or {}) do
+                    local alpha = frame:GetAlpha()
+                    if alpha > 0 then veiled[frame] = alpha frame:SetAlpha(0) end
+                    keep[frame] = veiled[frame] ~= nil or nil
+                end
+            end
+        end
+    end
+    Unveil(keep)
+end
+
 local function Build()
     root = CreateFrame("Frame", "TwichUIUnlockMode", UIParent)
     root:Hide()
@@ -982,6 +1016,10 @@ local function Build()
     root:SetScript("OnMouseUp", DragStop)
     root:EnableKeyboard(true)
     root:SetScript("OnKeyDown", OnKey)
+    local veil = CreateFrame("Frame", nil, root)
+    veil:SetScript("OnUpdate", Veil)
+    veil:SetScript("OnShow", Veil)
+    veil:SetScript("OnHide", function() Unveil() end)
 end
 
 function U.Active() return draft ~= nil end
