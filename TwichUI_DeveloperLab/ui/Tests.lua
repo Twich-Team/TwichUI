@@ -324,7 +324,7 @@ local function Build(panel)
     page.stop = Add("Stop", 80, T.Stop)
     page.report = Add("Copy report", 120, function() T.CopyReport() end)
     page.failures = Add("Copy failures", 130, function() T.CopyFailures() end)
-    local chips = C.Segmented(ctx, panel, 460, { { value = "all", label = "All" }, { value = "failed", label = "Failed" },
+    local chips = C.Segmented(ctx, panel, 700, { { value = "all", label = "All" }, { value = "failed", label = "Failed" },
         { value = "pass", label = "Passed" }, { value = "skipped", label = "Skipped" }, { value = "unavailable", label = "Unavailable" } }, view.filter,
         function(v) view.filter = v; Draw() end, { height = 28 })
     chips:SetPoint("TOPLEFT", 0, -36)
