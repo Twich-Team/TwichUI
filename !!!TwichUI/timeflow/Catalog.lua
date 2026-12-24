@@ -83,7 +83,9 @@ local book = {}
 
 local function Decorate(e)
     local rule = C.Rule(e.name, "track")
-    if rule ~= nil then e.tracked = rule
+    e.removed = C.Rule(e.name, "removed") == true
+    if e.removed then e.tracked = false
+    elseif rule ~= nil then e.tracked = rule
     elseif e.source == "item" then e.tracked = C.Get("items")
     else e.tracked = e.added or (C.Get("autoTrack") and e.base >= C.Get("minCooldown")) or false end
     e.lane = C.Rule(e.name, "lane") or K.DefaultLane(e.name)
@@ -108,7 +110,7 @@ function K.Build(rescan)
     for _, name in ipairs(book.order or {}) do
         local b = book.names[name]
         -- only spells that have a cooldown of their own are worth listing
-        if b.base > 1.5 or C.Rule(name, "track") or C.Rule(name, "id") then
+        if b.base > 1.5 or C.Rule(name, "track") or C.Rule(name, "id") or C.Rule(name, "removed") then
             seen[name] = true
             all[#all + 1] = { name = b.name, id = b.id, icon = b.icon, base = b.base, source = b.source }
         end
@@ -145,10 +147,17 @@ function K.Tracked()
     return out
 end
 
+-- Takes an ability off the list and the timeline, or puts it back
+function K.Remove(name, gone)
+    if gone then C.SetRule(name, "track", nil) end
+    return C.SetRule(name, "removed", gone and true or nil)
+end
+
 -- Adds a spell by name or ID; returns its name
 function K.Add(text)
     local info = C_Spell and Call(C_Spell.GetSpellInfo, tonumber(text) or text)
     if not info or Secret(info.name) or not info.name or not Number(info.spellID) then return nil end
+    C.SetRule(info.name, "removed", nil)
     C.SetRule(info.name, "id", info.spellID)
     C.SetRule(info.name, "track", true)
     return info.name

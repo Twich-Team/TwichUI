@@ -58,6 +58,7 @@ function P.SetTracked(list)
         e.source, e.slot, e.texture = c.source, c.slot, c.icon
         e.index = #out + 1
         e.lane, e.ready, e.countdown, e.sound = c.lane, c.ready, c.countdown, c.sound
+        e.length = c.base     -- base cooldown: only ever used to guess which icons will crowd each other
         out[#out + 1] = e
     end
     P.entries = out
@@ -104,6 +105,9 @@ end
 
 local function Finish(e)
     local real = e.confirmed or (GetTime() - e.since) >= P.SETTLE
+    -- how long it really took, when we saw it start: talents shorten cooldowns. A reset is not a length.
+    local took = GetTime() - e.since
+    if real and e.fromStart and not e.charges and took >= (e.length or 0) * 0.5 and took > 1.5 then e.learned = took end
     Stop(e)
     if real then
         P.stats.completed = P.stats.completed + 1
@@ -134,6 +138,7 @@ function P.Refresh(source)
                     if Fetch(e) then
                         if e.state ~= "riding" then
                             e.state, e.since = "riding", GetTime()
+                            e.fromStart = source ~= "sweep"
                             e.confirmed = confirms == true or charges == true  -- a recharge is never the global cooldown
                             P.stats.starts = P.stats.starts + 1
                             if InCombatLockdown() then P.stats.combatStarts = P.stats.combatStarts + 1 end

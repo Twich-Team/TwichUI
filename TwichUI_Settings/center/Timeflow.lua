@@ -284,7 +284,7 @@ local function Abilities(parent, width, w)
     search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     local filterWidth = width - math.floor(width * 0.55) - 8
     local pick = C.Dropdown(w.ctx, parent, filterWidth, { { value = "all", label = "All with a cooldown" },
-        { value = "tracked", label = "Tracked" }, { value = "off", label = "Not tracked" } }, filter,
+        { value = "tracked", label = "Tracked" }, { value = "off", label = "Not tracked" }, { value = "removed", label = "Removed" } }, filter,
         function(value) filter = value; paint() end)
     U.Place(pick, parent, math.floor(width * 0.55) + 8, top)
 
@@ -302,7 +302,7 @@ local function Abilities(parent, width, w)
 
     local headTop = top + 124
     local laneW, readyW = 106, 134
-    local nameW = math.max(70, width - 36 - laneW - readyW - E.SWITCH_W - 32)
+    local nameW = math.max(70, width - 36 - laneW - readyW - E.SWITCH_W - 32 - 30)
     local xLane = 36 + nameW + 8
     local xReady = xLane + laneW + 8
     local xTrack = xReady + readyW + 8
@@ -322,6 +322,24 @@ local function Abilities(parent, width, w)
         Config.SetRule(row.entry.name, field, value)
         S.Refresh()
     end
+    local function SetRemoved(row, gone)
+        local e = row.entry
+        if S.reviewPrivacy or not e or not Config.CanEdit() then return end
+        if gone and state.ability == e then state.ability = nil end
+        Catalog.Remove(e.name, gone)
+        said:SetText(gone and (e.name .. " was removed. Choose \"Removed\" above to put it back.")
+            or (e.name .. " is back on the list."))
+        S.Refresh()
+    end
+    local function Menu(row)
+        local e = row.entry
+        if not e then return {} end
+        if e.removed then return { { label = "Put back on the list", action = function() SetRemoved(row, false) end } } end
+        return {
+            { label = e.tracked and "Stop tracking" or "Track", action = function() Change(row, "track", not e.tracked) end },
+            { label = "Remove from the list", destructive = true, action = function() SetRemoved(row, true) end },
+        }
+    end
     local function Row(i)
         local row = {}
         local f = C.Frame(w.ctx, "Frame", parent)
@@ -334,7 +352,9 @@ local function Abilities(parent, width, w)
         row.mark:Hide()
         row.pick = CreateFrame("Button", nil, f)
         U.Place(row.pick, f, 0, 0, xLane - 4, ROW - 4)
-        row.pick:SetScript("OnClick", function()
+        row.pick:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row.pick:SetScript("OnClick", function(_, button)
+            if button == "RightButton" then row.menu:OpenMenu(); return end
             state.ability = row.entry
             paint()
         end)
@@ -348,13 +368,18 @@ local function Abilities(parent, width, w)
         row.track = E.Switch(f, w.ctx, function(v) Change(row, "track", v) end,
             { on = "On the timeline", off = "Not tracked", text = "Whether this ability appears on Timeflow." })
         U.Place(row.track, f, xTrack, 6)
+        row.menu = C.ContextMenu(w.ctx, row.pick, 220, function() return Menu(row) end)
+        row.drop = U.Button(f, "×", width - 24, 6, 24, function()
+            if row.entry then SetRemoved(row, not row.entry.removed) end
+        end, "secondary", 24)
+        C.Tooltip(w.ctx, row.drop, { title = "Remove from the list, or put it back", width = 230 })
         return row
     end
 
     function paint()
         local list = {}
         for _, e in ipairs(Catalog.Build(false)) do
-            if (filter == "all" or (filter == "tracked") == e.tracked)
+            if (filter == "removed") == e.removed and (filter == "all" or filter == "removed" or (filter == "tracked") == e.tracked)
                 and (query == "" or e.name:lower():find(query, 1, true)) then
                 list[#list + 1] = e
             end
@@ -374,13 +399,16 @@ local function Abilities(parent, width, w)
             row.ready:SetValue(e.ready)
             row.mark:SetShown(state.ability == e)
             row.track:SetValue(e.tracked)
+            row.track:SetShown(not e.removed)
+            row.drop:SetLabel(e.removed and "+" or "×")
+            row.drop:SetEnabled(Config.CanEdit())
             for _, control in ipairs({ row.lane, row.ready, row.track }) do
                 if control.SetEnabled then control:SetEnabled(Config.CanEdit()) end
             end
             row.frame:Show()
         end
         for i = shown + 1, #rows do rows[i].frame:Hide(); rows[i].entry = nil end
-        empty:SetText(shown > 0 and "" or "No abilities with a cooldown were found. Add one above, or learn more spells.")
+        empty:SetText(shown > 0 and "" or filter == "removed" and "Nothing has been removed." or "No abilities with a cooldown were found. Add one above, or learn more spells.")
         local tracked = #Catalog.Tracked()
         if not said:GetText() or said:GetText() == "" or said:GetText():find("on the timeline") then
             said:SetText(("%d of %d abilities on the timeline."):format(tracked, Catalog.MAX))
