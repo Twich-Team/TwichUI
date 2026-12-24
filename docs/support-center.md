@@ -17,5 +17,5 @@ Captures errors from TwichUI's own code (and, only if turned on, from other addo
 
 ## Not yet verified
 - Native capture on Forever, and an exchange between two players.
-- Developer Lab scenarios cover the service (`lua5.1 tools/devlab/run.lua --client`); persistence across a reload is not one of them.
+- Developer Lab scenarios cover the service (`lua5.1 tools/devlab/run.lua --client`); persistence across a reload and the late confirmation are covered by `tests/test_support.lua`.
 - Dedicated card artwork and a warning emblem: the existing troubleshooting art is used.
