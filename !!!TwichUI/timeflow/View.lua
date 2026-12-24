@@ -314,7 +314,7 @@ local SOCKETS = { iron = "Gameplay/icon_socket_dark_iron", antique = "Gameplay/i
 local function Border(art, border, shade, kind, size)
     local D = R.DesignTheme
     local socket = SOCKETS[kind] and D and D.Asset and SOCKETS[kind]
-    local inset = socket and size * 5 / 64 or 0
+    local inset = socket and size * 3 / 64 or 0
     art:ClearAllPoints()
     art:SetPoint("TOPLEFT", inset, -inset)
     art:SetPoint("BOTTOMRIGHT", -inset, inset)
@@ -324,7 +324,8 @@ local function Border(art, border, shade, kind, size)
     if socket then
         -- the pre-filtered small copies keep the edge clean at icon sizes
         border:SetTexture(D.Asset(D.SizedAsset(socket, size * 1.5)))
-        border:SetAllPoints()
+        border:SetPoint("TOPLEFT", -1, 1)
+        border:SetPoint("BOTTOMRIGHT", 1, -1)
     elseif kind == "brass" then
         border:SetTexture(ART .. "border.tga")
         border:SetPoint("TOPLEFT", -2, 2)
