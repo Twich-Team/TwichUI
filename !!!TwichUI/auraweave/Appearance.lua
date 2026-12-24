@@ -192,16 +192,19 @@ local function HugPlates(regions, g, s)
         regions.clipped=false
     end
     if clip or (hug and g.joined=="name") then Behind(plate,name,g.joined=="before" and 0 or 3,zone.h) end
-    local time,timeZone=regions.time,g.zones.time
-    paint=A.TextStyle(s,"time")
-    if paint.plate>0 and timeZone.shown then
-        local shift=paint.align=="RIGHT" and timeZone.w or (paint.align=="CENTER" and timeZone.w/2 or 0)
-        time:ClearAllPoints()
-        time:SetWidth(0)
-        time:SetPoint(paint.align,p,"TOPLEFT",timeZone.x+shift,-(timeZone.y+timeZone.h/2))
-        Behind(plates.time,time,2,timeZone.h)
+    -- Time and count sit at one point, so they are as wide as what they say. A count is often empty, so its
+    -- plate takes no padding and vanishes with it.
+    for key,pad in pairs({time=2,stacks=0}) do
+        local text,slot=regions[key],g.zones[key=="time" and "time" or "stacks"]
+        paint=A.TextStyle(s,key)
+        if paint.plate>0 and slot.shown and not (g.joined and key=="stacks") then
+            local shift=paint.align=="RIGHT" and slot.w or (paint.align=="CENTER" and slot.w/2 or 0)
+            text:ClearAllPoints()
+            text:SetWidth(0)
+            text:SetPoint(paint.align,p,"TOPLEFT",slot.x+shift,-(slot.y+slot.h/2))
+            Behind(plates[key],text,pad,slot.h)
+        end
     end
-    -- A count beside the name is often empty, so its plate takes no padding and vanishes with it.
     if g.joined and A.TextStyle(s,"stacks").plate>0 then Behind(plates.stacks,regions.stacks,0,zone.h) end
 end
 function A.Apply(regions, width, style, polarity)

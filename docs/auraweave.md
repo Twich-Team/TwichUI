@@ -46,7 +46,7 @@ filtering and sorting remain owned by the native aura container.
 | Light at the moving edge and sparks shed from it | Anchored to the fill texture's edge, not masked, so they spill past the bar. |
 | Flash when applied | Native assigned animation. It also plays when the button is given another aura, such as on a target change. |
 | Warm glow near the end | A native pandemic region: the game shows it in the refresh window (about the last 30%). |
-| Text background | A soft plate behind each piece of text. The name and time plates follow the words (a long name is cut at the time while its plate is on; centred or right-aligned names keep a slot-wide plate). A count in its own slot keeps a slot plate, even when empty. |
+| Text background | A soft plate behind each piece of text. Plates follow the words. A long name is cut at the time while its plate is on, and centred or right-aligned names keep a slot-wide plate. |
 | Expired | The native button is removed; nothing remains. |
 
 Effects are purple (harmful) or green (helpful), except the spells listed in `SPELL_COLORS` in

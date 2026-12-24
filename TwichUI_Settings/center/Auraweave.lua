@@ -70,7 +70,7 @@ local function Sample(parent)
             for _, entry in ipairs(media and media.CustomSpells and media.CustomSpells(polarity) or {}) do
                 local id = entry.ids[1]
                 local name = #out < 2 and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
-                if name then out[#out + 1] = { name, id, 18, 12, 0, id } end
+                if name then out[#out + 1] = { name, C_Spell.GetSpellTexture and id or "INV_Misc_QuestionMark", 18, 12, 0, id } end
             end
             for _, s in ipairs(SAMPLES[polarity]) do
                 if #out < 2 then out[#out + 1] = s end
@@ -84,7 +84,7 @@ local function Sample(parent)
                 local samples = Samples(polarity)
                 for i = 1, math.min(#samples, Config.Get(key .. "Limit")) do
                     local s = samples[i]
-                    wanted[#wanted + 1] = { polarity = polarity, name = s[1], icon = Icon(s[2]), length = s[3],
+                    wanted[#wanted + 1] = { polarity = polarity, name = s[1], icon = type(s[2]) == "number" and C_Spell.GetSpellTexture(s[2]) or Icon(s[2]), length = s[3],
                         start = scene == "expiring" and 2.5 + i * .4 or s[4], stacks = s[5], spell = s[6] }
                 end
             end
