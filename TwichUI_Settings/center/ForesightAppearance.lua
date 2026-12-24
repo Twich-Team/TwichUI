@@ -321,26 +321,53 @@ function A.Build(parent, width, height, env, skip)
     local function Glow(key) return function(v)return v.glow[key] end end
     local function SetGlow(key) return function(v)return Change(RM.SetGlow,key,v)end end
     Check("glowEnabled","Glow matching spell buttons",Glow("enabled"),SetGlow("enabled"))
-    local spell=Input("spell","Spell ID or link",Glow("spell"),function(text)
-        local ids=text~="" and R.RemindersPlain.ParseSpells(text,1) or nil
-        if text~="" and not ids then env.status("Enter a spell ID or paste its link.");return false end
-        return Change(RM.SetGlow,"spell",ids and ids[1] or nil)
-    end).control
-    local function DropSpell()
-        if not GetCursorInfo or not Editable(env) then return end
-        local kind,_,_,id=GetCursorInfo()
-        if issecretvalue and (issecretvalue(kind) or issecretvalue(id)) then return end
-        if kind=="spell" and RM.ValidSpell(id) and Change(RM.SetGlow,"spell",id) and ClearCursor then ClearCursor() end
+    -- the shared item and spell selector; an item stands for the spell it casts, which is what a button glows for
+    local function UseSpell(id)
+        if not (C_Item and C_Item.GetItemSpell) then return nil end
+        local _,spellID=C_Item.GetItemSpell(id)
+        if issecretvalue and issecretvalue(spellID) then return nil end
+        return spellID
     end
-    spell:SetScript("OnReceiveDrag",DropSpell)
+    do
+        local row=CreateFrame("Frame",nil,frame)
+        U.Place(row,frame,0,y,width,54)
+        local selector=C.EntitySelector(row,{kinds={"spell","item"},width=width,prompt="Spell or item to glow",
+            validate=function(entity)
+                if entity.kind=="item" and not UseSpell(entity.id) then return false,"That item casts nothing, so no button would glow." end
+                return true
+            end,
+            onSelect=function(entity)
+                local id=entity.id
+                if entity.kind=="item" then id=UseSpell(id) end
+                if id and RM.ValidSpell(id) then Change(RM.SetGlow,"spell",id) end
+            end,
+            onClear=function() Change(RM.SetGlow,"spell",nil) end})
+        U.Place(selector,row,0,0,width,54)
+        row.control=selector
+        row.update=function(v)
+            local id=v.glow.spell
+            if not row.initialized or row.value~=id then
+                row.initialized,row.value=true,id
+                selector:SetValue(id and {kind="spell",id=id} or nil)
+            end
+            selector:SetEnabled(Editable(env) and true or false)
+        end
+        rows[#rows+1]=row;fields.spell=row
+        y=y+62
+    end
     Drop("glowLook","Glow look",Choices(RM.GLOW_CHOICES.look),Glow("look"),SetGlow("look"))
     Drop("glowMotion","Glow motion",Choices(RM.GLOW_CHOICES.motion),Glow("motion"),SetGlow("motion"))
     Color("glowColor","Glow color",Glow("color"),SetGlow("color"))
-    local glowSample=CreateFrame("Frame",nil,frame)
-    U.Place(glowSample,frame,width-49,y,40,40)
-    local spellIcon=glowSample:CreateTexture(nil,"ARTWORK");spellIcon:SetAllPoints()
-    U.Text(frame,"Action button sample","muted",0,y+10,width-64)
-    y=y+56
+    -- an action button of its own, in the shared brass socket, playing the chosen glow
+    local glowSample=U.RuleStudio.FramedIcon(ctx,frame,48)
+    U.Place(glowSample,frame,width-56,y+6,48,48)
+    local glowNote=U.Text(frame,"Action button sample","muted",0,y+22,width-70)
+    y=y+66
+    local function ShowGlow()
+        local v=env.view()
+        if R.ReminderGlow then R.ReminderGlow.Sample(glowSample,v and glowSample:IsVisible() and v.glow or nil) end
+    end
+    glowSample:HookScript("OnShow",ShowGlow)
     frame:HookScript("OnHide",function()if R.ReminderGlow then R.ReminderGlow.Sample(glowSample,nil)end end)
 
     Heading("Placement")
@@ -406,12 +433,11 @@ function A.Build(parent, width, height, env, skip)
         end
         local icon=v.glow.spell and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(v.glow.spell)
         if issecretvalue and issecretvalue(icon) then icon=nil end
-        if icon then
-            spellIcon:SetTexture(icon);spellIcon:SetTexCoord(0,1,0,1)
-        else
-            R.Icons.Apply(spellIcon,"reminders",40)
+        if not (icon and glowSample:Game(icon)) then
+            glowSample:Paint(function(texture,size) R.Icons.Apply(texture,"reminders",size);texture:SetSize(size,size) end)
         end
-        if R.ReminderGlow and self:IsVisible() then R.ReminderGlow.Sample(glowSample,v.glow.enabled and v.glow or nil)end
+        glowNote:SetText(v.glow.enabled and "Action button sample" or "Action button sample (glow is off)")
+        ShowGlow()
         self:SetHeight(pos+20)
         scroll:RefreshLayout()
         painting=false
