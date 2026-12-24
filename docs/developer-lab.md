@@ -35,6 +35,13 @@ buff bars and, when the recording has them, Echoes of Faith and Healer Watch, ma
 goes away with the window or when you enter combat. Health and mana appear only if the game let them be read while
 recording. Recordings are named by class, length and pulls; the **Record** tab renames and deletes them.
 
+**Your own recordings** are listed first. Point at one for an X to delete it, or right-click it to rename or delete; both ask
+first. The "Real fight: Priest" example ships with the Lab and cannot be deleted.
+
+**Collapse** (top right) shrinks the window to a small bar you can drag: restart, step, play or pause, speed, the timeline and the
+feature buttons. For a recording it turns **On my screen** on. **Expand** returns to the same place in the replay; the bar's
+position is remembered, and entering combat still stops it.
+
 ## First run in the game (about five minutes)
 
 1. Copy the addon folders including `TwichUI_DeveloperLab/`, restart the client, and log in out of combat.

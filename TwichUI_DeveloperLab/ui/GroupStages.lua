@@ -438,10 +438,30 @@ local function ScreenOn()
     return true
 end
 
--- true when the copy is on screen afterwards
-function DL.ScreenReplay()
-    if onScreen then ScreenOff() else ScreenOn() end
+-- turns the copies on or off (no argument: the other way round); true when they are on screen afterwards
+function DL.ScreenReplay(on)
+    if on == nil then on = not onScreen end
+    if not on then ScreenOff() elseif not onScreen then ScreenOn() end
     return onScreen == true
+end
+
+-- the feature buttons, for the stage and the collapsed bar alike
+function DL.ReplayFeatures(run)
+    local replay = run.scenario.adapter == "replay"
+    local v, show = replay and run:State() or {}, Shown()
+    return {
+        { key = "healer", offered = v.healer ~= nil, on = show.healer == true },
+        { key = "echoes", offered = v.echoes ~= nil, on = show.echoes == true },
+        { key = "buffs", offered = replay, on = show.buffs == true },
+        { key = "timeflow", offered = replay, on = show.timeflow == true },
+        { key = "screen", offered = replay, on = onScreen == true },
+    }
+end
+
+function DL.ToggleReplayFeature(key)
+    if key == "screen" then DL.ScreenReplay() return end
+    local show = Shown()
+    show[key] = not show[key]
 end
 
 UI.Stage("replay", { width = 800, height = 450,
@@ -452,7 +472,7 @@ UI.Stage("replay", { width = 800, height = 450,
         stage.pull = UI.Text(stage, "", "sectionTitle", "titleText", 15)
         stage.pull:SetPoint("TOPLEFT", 16, -12); stage.pull:SetWidth(300)
         local x = -16
-        stage.toggles = {}
+        stage.toggles, stage.buttons = {}, {}
         for _, f in ipairs({ { "buffs", "Buffs" }, { "timeflow", "Timeflow" } }) do
             local key, label = f[1], f[2]
             local b
@@ -465,6 +485,7 @@ UI.Stage("replay", { width = 800, height = 450,
             b:SetSelected(Shown()[key])
             b:SetPoint("TOPRIGHT", x, -10)
             x = x - 98
+            stage.buttons[key] = b
         end
 
         stage.screen = UI.Button(stage, "On my screen", 130, function()
@@ -488,7 +509,7 @@ UI.Stage("replay", { width = 800, height = 450,
             b:SetSelected(Shown()[key])
             b:SetPoint("TOPRIGHT", x, -10)
             x = x - 86
-            stage.toggles[key] = b
+            stage.toggles[key], stage.buttons[key] = b, b
         end
 
         stage.echo = R.EchoesDisplay.Create(stage)
@@ -552,6 +573,7 @@ UI.Stage("replay", { width = 800, height = 450,
         stage.view.frame:SetPoint("CENTER")
         stage.rail = { view = stage.view, rides = {}, time = 0, width = 560 }
         stage:SetScript("OnHide", function()
+            if DL.Window.collapsed then return end   -- the bar keeps them going
             ScreenOff()
             stage.screen:SetSelected(false)
         end)
@@ -559,6 +581,8 @@ UI.Stage("replay", { width = 800, height = 450,
     end,
     render = function(stage, run)
         local v, show = run:State(), Shown()
+        stage.screen:SetSelected(onScreen == true)
+        for key, b in pairs(stage.buttons) do b:SetSelected(show[key] == true) end
         stage.redraw = function() UI.stages.replay.render(stage, run) end
         stage.pull:SetText(v.combat and ("Pull " .. v.pull .. " · " .. Clock(v.pullTime)) or "Out of combat")
 

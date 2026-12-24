@@ -63,8 +63,7 @@ local function LogText()
     return table.concat(out, "\n")
 end
 
-local function DrawTimeline()
-    local t = S.timeline
+local function DrawTimeline(t)
     local width = t.track:GetWidth()
     local total = run.scenario.duration
     t.head:ClearAllPoints()
@@ -115,8 +114,10 @@ local function DrawInspector()
     UI.Paint(S.summary, (s.failed > 0 or s.errors > 0) and "error" or "supportText")
 end
 
+local DrawBar   -- the collapsed bar, built further down
+
 local function Draw()
-    if not run or not frame:IsShown() or current ~= "scenarios" then return end
+    if not run or not (W.collapsed or (frame:IsShown() and current == "scenarios")) then return end
     local def = UI.stages[run.scenario.adapter]
     local stage = S.stages[run.scenario.adapter]
     for id, other in pairs(S.stages) do other:GetParent():SetShown(id == run.scenario.adapter) end
@@ -129,14 +130,18 @@ local function Draw()
         end
         if not ok then R.Fault("developer lab stage", err) end
     end
-    DrawTimeline()
+    if W.collapsed then DrawBar() return end
+    DrawTimeline(S.timeline)
     DrawInspector()
     S.log:SetText(LogText())
     S.time:SetText(("%.1f / %.0f s"):format(run.time, run.scenario.duration))
     S.play:SetLabel(run.playing and "Pause" or "Play")
 end
 
-local function OnUpdate(_, elapsed)
+-- whichever of the two is on screen drives the replay
+local function Host() return W.collapsed and S.bar or frame end
+
+local function OnUpdate(self, elapsed)
     if not run then return end
     local was = run.playing
     local p, ms = run.perf, elapsed * 1000
@@ -144,11 +149,13 @@ local function OnUpdate(_, elapsed)
     p.slowFrames = (p.slowFrames or 0) + (ms > 33 and 1 or 0)
     if run:Update(elapsed) or was ~= run.playing then Draw() end
     DL.History.Check(run)
-    if not run.playing then frame:SetScript("OnUpdate", nil) end
+    if not run.playing then self:SetScript("OnUpdate", nil) end
 end
 
 local function Sync()
-    frame:SetScript("OnUpdate", run and run.playing and OnUpdate or nil)
+    if S.bar then S.bar:SetScript("OnUpdate", nil) end
+    frame:SetScript("OnUpdate", nil)
+    if run and run.playing then Host():SetScript("OnUpdate", OnUpdate) end
     Draw()
     DL.History.Check(run)
 end
@@ -172,10 +179,10 @@ local function CycleSpeed()
     W.speed = speeds[at % #speeds + 1]
     if run then run.speed = W.speed end
     S.speed:SetLabel(W.speed .. "×")
+    if S.bar then S.bar.speed:SetLabel(W.speed .. "×") end
 end
 
-local function BuildTimelineMarks()
-    local t = S.timeline
+local function BuildTimelineMarks(t)
     local width = t.track:GetWidth()
     local total = run.scenario.duration
     local function Mark(pool, i, w, h, y)
@@ -264,7 +271,7 @@ function W.Select(id)
     end
     W.Fit()
     S.noStage:SetShown(not (def and S.stages[s.adapter]))
-    BuildTimelineMarks()
+    BuildTimelineMarks(S.timeline)
     W.selected = id
     Sync()
 end
@@ -278,7 +285,7 @@ function W.Fit()
     S.zoomLabel:SetLabel(S.zoom == 1 and "Fit" or ("%d%%"):format(S.zoom * 100 + 0.5))
 end
 
-local CATEGORY = { recordings = "Your recordings", fixtures = "Regression fixtures" }
+local CATEGORY = { recordings = "Your recordings", examples = "Example recording", fixtures = "Regression fixtures" }
 
 -- a section heading or a scenario, drawn like the Settings Center's sidebar
 local function ListRow(parent, kind, click)
@@ -313,12 +320,95 @@ local function ListRow(parent, kind, click)
     return b
 end
 
+-- after the kept recordings change, stay on the one that was open, wherever it moved to
+local function Changed(open)
+    W.RefreshList()
+    for i, rec in ipairs(DL.Session.List()) do
+        if rec == open then W.Select("recording." .. i) return end
+    end
+    if run and DL.scenarios[run.scenario.id] ~= run.scenario then W.Select(DL.scenarioOrder[1]) end
+end
+
+-- one small panel beside a recording: what to do, the new name, or "are you sure"
+local function Menu(row, index, mode)
+    local m = S.menu
+    if not m then
+        m = UI.Panel(frame, 220, 76)
+        m:SetFrameStrata("FULLSCREEN_DIALOG")
+        m:EnableMouse(true)
+        UI.Fill(m, "inputBackground", 1, "BACKGROUND")
+        m.text = UI.Text(m, "", "supporting", "titleText", 12)
+        m.text:SetPoint("TOPLEFT", 10, -8); m.text:SetWidth(200); m.text:SetWordWrap(false)
+        m.edit = CreateFrame("EditBox", nil, m)
+        m.edit:SetPoint("TOPLEFT", 10, -8); m.edit:SetSize(200, 22)
+        m.edit:SetFontObject("GameFontHighlight"); m.edit:SetAutoFocus(false); m.edit:SetMaxLetters(40)
+        UI.Fill(m.edit, "separator", 0.5, "BACKGROUND")
+        m.yes = UI.Button(m, "", 96, function() m.run() end, "primary")
+        m.yes:SetPoint("BOTTOMLEFT", 10, 8)
+        m.no = UI.Button(m, "", 96, function() m.other() end)
+        m.no:SetPoint("BOTTOMRIGHT", -10, 8)
+        m.edit:SetScript("OnEnterPressed", function() m.run() end)
+        m.edit:SetScript("OnEscapePressed", function() m:Hide() end)
+        m:SetScript("OnHide", function() m.edit:ClearFocus() end)
+        S.menu = m
+    end
+    local rec = DL.Session.List()[index]
+    if not rec then return end
+    local open
+    if run then
+        local i = tonumber((run.scenario.id:match("^recording%.(%d+)$")))
+        open = i and DL.Session.List()[i]
+    end
+    m:ClearAllPoints()
+    m:SetPoint("TOPLEFT", row, "TOPRIGHT", 4, 0)
+    local name = DL.Fixture.Title(rec)
+    m.edit:SetShown(mode == "rename")
+    m.text:SetShown(mode ~= "rename")
+    if mode == "rename" then
+        m.edit:SetText(name); m.edit:SetFocus(); m.edit:HighlightText()
+        m.yes:SetLabel("Save"); m.no:SetLabel("Cancel")
+        m.run = function() DL.Session.Rename(index, m.edit:GetText()); m:Hide(); Changed(open) end
+        m.other = function() m:Hide() end
+    elseif mode == "delete" then
+        m.text:SetText("Delete " .. name .. "?")
+        m.yes:SetLabel("Delete"); m.no:SetLabel("Keep")
+        m.run = function() DL.Session.Delete(index); m:Hide(); Changed(open) end
+        m.other = function() m:Hide() end
+    else
+        m.text:SetText(name)
+        m.yes:SetLabel("Rename"); m.no:SetLabel("Delete")
+        m.run = function() Menu(row, index, "rename") end
+        m.other = function() Menu(row, index, "delete") end
+    end
+    m:Show()
+end
+
+local function Own(row, id)
+    local index = tonumber((id:match("^recording%.(%d+)$")))
+    if not index then return end
+    local x = UI.Frame(row, "Button")
+    x:SetSize(20, 20); x:SetPoint("RIGHT", -2, 0)
+    local mark = UI.Text(x, "×", "body", "titleText", 16)
+    mark:SetPoint("CENTER")
+    x:Hide()
+    x:SetScript("OnClick", function() Menu(row, index, "delete") end)
+    row:HookScript("OnEnter", function() x:Show() end)
+    row:HookScript("OnLeave", function() if not x:IsMouseOver() then x:Hide() end end)
+    x:SetScript("OnLeave", function() if not row:IsMouseOver() then x:Hide() end end)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then Menu(row, index, "choose") return end
+        if S.menu then S.menu:Hide() end
+        W.Select(id)
+    end)
+end
+
 function W.RefreshList()
     local y, heads, last = 0, S.heads, nil
     local used, h, collapsed = {}, 0, Collapsed()
     -- your own recordings first, where they are found
     -- then one heading per feature, however the files happened to register them
-    local ids, order, group = {}, { "recordings" }, { recordings = {} }
+    local ids, order, group = {}, { "recordings", "examples" }, { recordings = {}, examples = {} }
     for _, id in ipairs(DL.scenarioOrder) do
         local c = DL.scenarios[id].category
         if not group[c] then group[c] = {}; order[#order + 1] = c end
@@ -354,6 +444,7 @@ function W.RefreshList()
         if not b then
             b = ListRow(S.listContent, "item", function() W.Select(id) end)
             S.buttons[id] = b
+            Own(b, id)
         end
         b:SetLabel(s.title)
         b:ClearAllPoints()
@@ -373,6 +464,31 @@ local function Scrub(t)
     if not left then return end
     local at = math.max(0, math.min(1, (x - left) / t.track:GetWidth())) * run.scenario.duration
     W.Seek(at)
+end
+
+local function MakeTimeline(parent, width)
+    local t = UI.Frame(parent)
+    t:SetSize(width, 44)
+    t.track = UI.Frame(t)
+    t.track:SetPoint("LEFT", 10, 4); t.track:SetPoint("RIGHT", -10, 4)
+    t.track:SetWidth(width - 20); t.track:SetHeight(4)
+    UI.Fill(t.track, "separator", 1)
+    t.done = UI.Swatch(t.track, 0.76, 0.64, 0.42, 1)
+    t.done:SetPoint("LEFT"); t.done:SetHeight(4)
+    t.head = UI.Swatch(t, 0.92, 0.89, 0.84, 1, "OVERLAY", 3)
+    t.head:SetSize(3, 22)
+    t.eventMarks, t.checkMarks, t.labels = {}, {}, {}
+    t:EnableMouse(true)
+    t:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or not run then return end
+        Scrub(self)
+        self:SetScript("OnUpdate", function()
+            if not IsMouseButtonDown("LeftButton") then self:SetScript("OnUpdate", nil) return end
+            Scrub(self)
+        end)
+    end)
+    t:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
+    return t
 end
 
 local function BuildScenarios(panel)
@@ -435,28 +551,8 @@ local function BuildScenarios(panel)
     S.time = UI.Text(bar, "", "body", "bodyText", 13)
     S.time:SetPoint("RIGHT", -4, 0)
 
-    local t = UI.Frame(panel)
-    t:SetSize(CENTER, 44)
+    local t = MakeTimeline(panel, CENTER)
     t:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -14)
-    t.track = UI.Frame(t)
-    t.track:SetPoint("LEFT", 10, 4); t.track:SetPoint("RIGHT", -10, 4)
-    t.track:SetWidth(CENTER - 20); t.track:SetHeight(4)
-    UI.Fill(t.track, "separator", 1)
-    t.done = UI.Swatch(t.track, 0.76, 0.64, 0.42, 1)
-    t.done:SetPoint("LEFT"); t.done:SetHeight(4)
-    t.head = UI.Swatch(t, 0.92, 0.89, 0.84, 1, "OVERLAY", 3)
-    t.head:SetSize(3, 22)
-    t.eventMarks, t.checkMarks, t.labels = {}, {}, {}
-    t:EnableMouse(true)
-    t:SetScript("OnMouseDown", function(self, button)
-        if button ~= "LeftButton" or not run then return end
-        Scrub(self)
-        self:SetScript("OnUpdate", function()
-            if not IsMouseButtonDown("LeftButton") then self:SetScript("OnUpdate", nil) return end
-            Scrub(self)
-        end)
-    end)
-    t:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
     S.timeline = t
 
     S.log = UI.Text(panel, "", "table", "supportText", 12)
@@ -517,6 +613,117 @@ UI.Tab{ id = "scenarios", label = "Scenarios", build = BuildScenarios,
 ---------------------------------------------------------------------------
 -- The window
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Collapsed: a small bar, so the game and the copies on your screen can be watched while the replay plays
+---------------------------------------------------------------------------
+local BAR_W = 800
+
+local function SavedBar()
+    TwichUIDeveloperLabDB = type(TwichUIDeveloperLabDB) == "table" and TwichUIDeveloperLabDB or {}
+    return TwichUIDeveloperLabDB.bar
+end
+
+function DrawBar()
+    local bar = S.bar
+    DrawTimeline(bar.timeline)
+    bar.play:SetLabel(run.playing and "Pause" or "Play")
+    bar.time:SetText(("%.1f / %.0f s"):format(run.time, run.scenario.duration))
+    local x = -116
+    for _, f in ipairs(DL.ReplayFeatures(run)) do
+        local b = bar.features[f.key]
+        b:SetShown(f.offered)
+        if f.offered then
+            b:SetSelected(f.on)
+            b:ClearAllPoints()
+            b:SetPoint("TOPRIGHT", x, -8)
+            x = x - b:GetWidth() - 6
+        end
+    end
+    bar.title:SetWidth(math.max(80, BAR_W + x - 16))
+end
+
+local function BuildBar()
+    local ctx = UI.Context()
+    local bar = R.DesignComponents.Panel(ctx, UIParent, true)
+    bar:SetSize(BAR_W, 142)
+    local at = SavedBar()
+    if at then bar:SetPoint(at.point, UIParent, at.point, at.x, at.y) else bar:SetPoint("TOP", 0, -90) end
+    bar:SetFrameStrata("DIALOG")
+    bar:SetToplevel(true)
+    bar:EnableMouse(true)
+    bar:SetMovable(true)
+    bar:SetClampedToScreen(true)
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", bar.StartMoving)
+    bar:SetScript("OnDragStop", function()
+        bar:StopMovingOrSizing()
+        SavedBar()
+        local point, _, _, x, y = bar:GetPoint()
+        TwichUIDeveloperLabDB.bar = { point = point, x = x, y = y }
+    end)
+    bar.title = UI.Text(bar, "", "sectionTitle", "titleText", 13)
+    bar.title:SetPoint("TOPLEFT", 14, -13); bar.title:SetWordWrap(false)
+    local close = R.DesignComponents.CloseButton(ctx, bar, function() W.CloseBar() end, 26)
+    close:SetPoint("TOPRIGHT", -8, -8)
+    local expand = UI.Button(bar, "Expand", 70, function() W.Expand() end)
+    expand:SetPoint("TOPRIGHT", -40, -8)
+    local x = 12
+    local function Add(label, w, fn, variant)
+        local b = UI.Button(bar, label, w, fn, variant)
+        b:SetPoint("TOPLEFT", x, -44)
+        x = x + w + 6
+        return b
+    end
+    Add("Restart", 80, W.Restart)
+    Add("Step back", 92, function() W.Step(true) end)
+    bar.play = Add("Play", 90, W.Play, "primary")
+    Add("Step", 70, function() W.Step() end)
+    bar.speed = Add((W.speed or 1) .. "×", 56, CycleSpeed)
+    bar.time = UI.Text(bar, "", "body", "bodyText", 13)
+    bar.time:SetPoint("TOPRIGHT", -16, -50)
+    bar.features = {}
+    for _, f in ipairs({ { "screen", "On my screen", 130 }, { "timeflow", "Timeflow", 92 }, { "buffs", "Buffs", 70 },
+        { "echoes", "Echoes", 80 }, { "healer", "Healer", 80 } }) do
+        local key = f[1]
+        bar.features[key] = UI.Button(bar, f[2], f[3], function() DL.ToggleReplayFeature(key); Draw() end)
+    end
+    bar.timeline = MakeTimeline(bar, BAR_W - 24)
+    bar.timeline:SetPoint("TOPLEFT", 12, -92)
+    bar:Hide()
+    S.bar = bar
+end
+
+function W.Collapse()
+    if not run then return end
+    if not S.bar then BuildBar() end
+    W.collapsed = true
+    if S.menu then S.menu:Hide() end
+    if run.scenario.adapter == "replay" then DL.ScreenReplay(true) end
+    S.bar.title:SetText(run.scenario.title)
+    BuildTimelineMarks(S.bar.timeline)
+    S.bar:Show()
+    frame:Hide()
+    Sync()
+end
+
+function W.Expand()
+    if not W.collapsed then return end
+    W.collapsed = false
+    S.bar:SetScript("OnUpdate", nil)
+    S.bar:Hide()
+    current = "scenarios"
+    frame:Show()
+    Sync()
+end
+
+function W.CloseBar()
+    W.collapsed = false
+    if run then run:Pause() end
+    S.bar:SetScript("OnUpdate", nil)
+    S.bar:Hide()
+    DL.ScreenReplay(false)
+end
+
 function W.Show(id)
     if not frame then return end
     local def = UI.tabs[id]
@@ -568,6 +775,11 @@ local function Build()
     end
     local close = C.CloseButton(ctx, frame, function() frame:Hide() end, 30)
     close:SetPoint("TOPRIGHT", -12, -12)
+    local collapse = UI.Button(frame, "Collapse", 90, function()
+        if current ~= "scenarios" then W.Show("scenarios") end
+        W.Collapse()
+    end)
+    collapse:SetPoint("TOPRIGHT", -50, -14)
     frame.body = UI.Frame(frame)
     frame.body:SetPoint("TOPLEFT", 12, -60)
     frame.body:SetSize(WIDTH - 24, HEIGHT - 76)
@@ -575,6 +787,8 @@ local function Build()
     frame:SetScript("OnHide", function(self)
         self:StopMovingOrSizing()
         self:SetScript("OnUpdate", nil)
+        if S.menu then S.menu:Hide() end
+        if W.collapsed then return end
         if UI.tabs[current] and UI.tabs[current].hide and panels[current] then UI.tabs[current].hide(panels[current]) end
     end)
     -- never simulate over a real fight
@@ -588,8 +802,9 @@ end
 
 function W.Open(tab)
     if not frame then Build() end
+    if W.collapsed then W.Expand() end
     if tab then current = tab end
     if frame:IsShown() then W.Show(current) else frame:Show() end
 end
-function W.Toggle() if frame and frame:IsShown() then frame:Hide() else W.Open() end end
+function W.Toggle() if W.collapsed then W.Expand() elseif frame and frame:IsShown() then frame:Hide() else W.Open() end end
 function W.Frame() return frame end
