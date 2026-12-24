@@ -396,6 +396,14 @@ function builders.Controls(p)
             for _,sample in ipairs(review.bookmarks) do sample.button:SetReviewState(sample.state) end
         end)
     end
+    if C.LineChart then
+        Heading(extra,"Line chart",1860)
+        local chart=At(C.LineChart(ctx,extra,420,180),extra,0,1900)
+        chart:SetData({{label="Worst",role="supportText",points={{0,22},{10,31},{20,26},{30,74},{40,28},{50,33}}},
+            {label="Average",points={{0,16},{10,17},{20,18},{30,24},{40,17},{50,18}}}},
+            {formatX=function(x) return x.." s" end,formatY=function(y) return ("%.0f ms"):format(y) end})
+        review.lineChart=chart
+    end
     local function LoadingVisibility()
         local top=scroll:GetVerticalScroll(); local y=review.extrasY or 520
         local visible=p:IsVisible() and top<y+730 and top+scroll:GetHeight()>y+570
@@ -421,7 +429,7 @@ function builders.Controls(p)
         matrix:ClearAllPoints(); matrix:SetPoint("TOPLEFT",p,"TOPLEFT",0,-y); matrix:SetWidth(width)
         y=y+440
         review.extrasY=y; extra:ClearAllPoints(); extra:SetPoint("TOPLEFT",p,"TOPLEFT",0,-y); extra:SetWidth(width)
-        local height=y+1850
+        local height=y+2110
         if p:GetHeight() ~= height then p:SetHeight(height) end
         LoadingVisibility()
     end
