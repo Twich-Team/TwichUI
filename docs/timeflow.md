@@ -2,7 +2,7 @@
 
 Display only. Timeflow shows when tracked abilities come back; it never casts, chooses or queues anything.
 
-**State:** Milestone A (native combat proof) is built in the development Test Lab and has **not** been run in the game.
+**State:** built in the addon (off by default) and seen in the cloud simulator. **Nothing has been run in the game**, so combat behavior is unproven.
 
 ## 1. Repository reconciliation
 
@@ -41,42 +41,49 @@ Compatibility notes: `GetSpellBaseCooldown` is not in the generated docs (used o
 
 References read: CDTL3 `CombatTimers.lua` and `docs/secret-timers-scope.md` for behaviour only (the repository has no license file; no code copied). The other listed references have not been studied yet.
 
-## 3. File plan
+## 3. What is built
 
-| Stage | Files | Content |
-|---|---|---|
-| A (built) | `TwichUI_TestLab/TimeflowProvider.lua`, `TimeflowRail.lua` | Provider rules, one rail, adaptive/linear curve, countdowns, completion at NOW |
-| B | `!!!TwichUI/timeflow/Config.lua`, `Catalog.lua`, `Provider.lua`, `Rail.lua`, `Effects.lua`; a feature switch; `TwichUI_Settings/pages/Timeflow.lua` | Move the proven code into the addon; profiles; spellbook catalog; pooling; essential settings; Unlock Mode |
-| C | `timeflow/Appearance.lua`, `timeflow/Media.lua`, `TwichUI_Settings/center/Timeflow.lua` | Precision and Minimal presets; Quiet Forged art; Design tab on Canvas |
-| D | `timeflow/Lanes.lua`, `Dock.lua`, `Themes.lua` | Command preset, ready dock, per-spell rules, Priest and Druid |
-| E | `timeflow/ProviderItems.lua` | Charges, racials, items and trinkets, each only after an in-game test |
-| F | tests, performance, native review, register | Release checks |
+| File (`!!!TwichUI/timeflow/`) | Content |
+|---|---|
+| `Config.lua` | `db.ui.timeflow`: settings, three presets, per-ability rules (kept by spell name) |
+| `Style.lua` | Adaptive/linear time scale, ticks, class themes |
+| `Catalog.lua` | Tracked spells from the spellbook (ranks and base ids); items on action slots (experimental) |
+| `Provider.lua` | Cooldown states from never-hidden fields and the client's duration objects |
+| `View.lua` | One pooled renderer: rail or lanes, ready dock, effects |
+| `Sample.lua` | Made-up scenarios for previews and the Developer Lab |
+| `Unlock.lua` | EllesmereUI Unlock Mode mover (public API only) |
+| `Main.lua` | Switch, events, one update loop that runs only while something moves, `/tui timeflow` |
 
-Developer Lab: the proof and native probe live in Test Lab now; the simulated scenarios (section 12 of the brief) come with stage B, against the real renderer.
+Settings Center: Combat > Timeflow (`pages/Timeflow.lua`, `center/Timeflow.lua`). Art: `tools/make_timeflow_art.py`. Tests: `tests/test_timeflow_engine.lua`.
 
-## 4. In-game walkthrough (Milestone A)
+## 4. Known limits
 
-Restart the game fully (new files). Out of combat:
+- Icons cannot be spread apart by time. Near-equal times overlap; "Stagger icons" or the Command lanes help.
+- Items, trinkets and charges are written from the API documentation only and are not to be advertised yet.
+- CPU cost in the game is unmeasured. `/tuidiag` shows the `timeflow.update` operation and two gauges.
+- No "what's new" entry yet; add one when the 2.6 release entries are written.
 
-1. `/tuilab timeflow` turns the proof on. It picks up to 12 spells with a base cooldown of 3s or more.
-2. `/tuilab timeflow list`. Add what is missing with `/tuilab timeflow add <spell name>`; add one instant spell with no cooldown (for example Smite) to check the global cooldown never appears.
-3. `/tuilab timeflow move` to drag the rail, then run it again to lock.
+## 5. In-game walkthrough
 
-Then, on a training dummy or a safe mob:
+Restart the game fully (new files and artwork). Out of combat:
+
+1. Settings Center > Combat > Timeflow: turn it on. Check the Abilities tab lists your spells; add any that are missing.
+2. Pick each preset on Overview. Open the Simulation tab and watch a few scenarios.
+3. `/tui timeflow move` (or EllesmereUI Unlock Mode) to place it, right-click to save.
+
+Then on a training dummy or a safe mob:
 
 | Check | Expected |
 |---|---|
 | First cast of an ability in combat | Icon appears to the right and slides left, countdown counts down |
 | Cast before the pull, then engage | Keeps moving through combat start and end |
 | Instant with no cooldown | Never appears |
-| Let one finish | One pulse at NOW, then it fades leftward |
-| Two or more cooling at once | Each moves on its own |
-| A reset or reduction, if you have one | Icon jumps to the new time |
-| `/reload` with a cooldown running | Icon comes back in the right place, no pulse on load |
+| Let one finish | One pulse at NOW (or a move to the ready dock), then a short trail |
 | Icon against the countdown near NOW | Both reach zero together |
+| Two or more cooling at once, in Command | Each moves in its own lane |
+| A reset or reduction, if you have one | Icon jumps to the new time |
+| A spell with charges | Count shown, recharge moves |
+| `/reload` with a cooldown running | Icon comes back in place, no pulse on load |
+| A trinket (with "Show items" on) | Note whether it appears and times correctly |
 
-Finish with `/tuilab timeflow report` and screenshot it. `errors` and `blocked actions` should be 0.
-
-## 5. Art still needed
-
-The proof uses flat placeholder lines and game spell icons. For stage C: the flowing time-rail strand (seamless horizontal), the NOW marker and its flare, the completion burst, the history wisp, a small brass icon border, lane marks (Core, Defensive, Utility), Priest motes and Druid leaves, a Timeflow navigation icon and feature-card art.
+Finish with `/tui timeflow report` and screenshot it. `errors` should be 0.
