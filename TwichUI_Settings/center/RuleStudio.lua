@@ -289,7 +289,8 @@ end
 -- a.title, a.items() -> {{id,name,enabled,tone,detail,paint(texture,size),selected,locked,fixed}}, a.select(id,item),
 -- a.menu(id) -> choices, a.prepareMenu(id,open), a.create = {label,click}, a.footer = {label,click}, a.empty,
 -- a.search = true adds a box that narrows the list by name, a.details = true shows each item's detail under its name,
--- a.move(id,position) lets rules be dragged into another order (a.canMove() may refuse for now)
+-- a.move(id,position) lets rules be dragged into another order (a.canMove() may refuse for now),
+-- a.toggle(id,on) puts a switch on each card, a.filter = true adds All / Enabled / Disabled and a count
 function RS.Library(parent, width, height, a)
     local ctx = E.Context(parent)
     local f = C.Frame(ctx, "Frame", parent)
@@ -297,13 +298,22 @@ function RS.Library(parent, width, height, a)
     local heading = U.Text(f, a.title, "heading", 0, 8, width - 4)
     heading:SetTextColor(ctx:Color("accentText"))
     local footerH = a.footer and 38 or 0
-    local query, top = "", 44
+    local query, show, top = "", "all", 44
     if a.search then
         local search = U.Place(C.Input(ctx, f, width - 4, "", function(text, _, user)
             if user then query = text:lower(); f:Refresh() end
         end), f, 0, 42, width - 4, 30)
         U.Hint(search, "Search rules")
         top = 80
+    end
+    local totals
+    if a.filter then
+        U.Place(C.Dropdown(ctx, f, width - 4, { { value = "all", label = "All rules" }, { value = "on", label = "Enabled" },
+            { value = "off", label = "Disabled" } }, "all", function(value) show = value; f:Refresh() end,
+            { height = 30 }), f, 0, top - 2, width - 4, 30)
+        top = top + 36
+        totals = U.Text(f, "", "caption", 2, height - footerH - 16, width - 4)
+        footerH = footerH + 20
     end
     local scroll, content = C.Scroll(ctx, f)
     U.Place(scroll, f, 0, top, width, height - top - footerH - 4)
@@ -318,7 +328,7 @@ function RS.Library(parent, width, height, a)
     local CARD, STEP = 56, 62
     if a.move then
         -- priority is the list's own order, so it only changes while every rule is in view
-        function f.Movable() return query == "" and #order > 1 and not S.reviewPrivacy and (not a.canMove or a.canMove() == true) end
+        function f.Movable() return query == "" and show == "all" and #order > 1 and not S.reviewPrivacy and (not a.canMove or a.canMove() == true) end
         f.drag = E.Drag(ctx, f, scroll, content, width - 4, height - top - footerH - 4, {
             targets = function()
                 local out = {}
@@ -370,6 +380,13 @@ function RS.Library(parent, width, height, a)
             row:SetScript("OnDragStop", function() f.drag:Stop() end)
         end
         row.mark = C.StatusIcon(ctx, row, "success", 18); row.mark:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+        if a.toggle then
+            row.toggle = E.Switch(row, ctx, function(value)
+                if row.item and not row.item.locked then a.toggle(row.item.id, value) end
+            end, { on = "Enabled", off = "Disabled", text = "Switches this rule on or off." })
+            row.toggle:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -6, 4)
+            row.toggle:SetSize(E.SWITCH_W, E.SWITCH_H)
+        end
         if a.menu then row.menu = C.ContextMenu(ctx, row, 228, function() return row.item and a.menu(row.item.id) or {} end, { maxRows = 8 }) end
         C.Tooltip(ctx, row, { title = function() return row.item and E.Safe(row.item.name) end,
             text = function() return row.item and row.item.detail end, secondary = "Right-click for more." })
@@ -388,7 +405,8 @@ function RS.Library(parent, width, height, a)
         local saved, enabled = 0, 0
         for _, item in ipairs(items) do
             if not item.fixed then saved = saved + 1; if item.enabled then enabled = enabled + 1 end end
-            if query == "" or tostring(item.name):lower():find(query, 1, true) then shown[#shown + 1] = item end
+            if (query == "" or tostring(item.name):lower():find(query, 1, true))
+                and (show == "all" or item.fixed or (show == "on") == (item.enabled == true)) then shown[#shown + 1] = item end
         end
         for i, item in ipairs(shown) do
             local row = rows[i] or Row(i)
@@ -404,7 +422,14 @@ function RS.Library(parent, width, height, a)
             local warn = item.tone == "warning"
             row.mark:SetStatus(warn and "warning" or "success")
             row.mark:SetShown(warn or item.enabled == true)
-            if row.detail then
+            if row.toggle then
+                -- the switch says on or off; the mark is kept for a rule that needs attention
+                row.mark:SetShown(warn)
+                row.mark:ClearAllPoints(); row.mark:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -7)
+                row.toggle:SetValue(item.enabled == true); row.toggle:SetEnabled(not item.locked)
+                row.name:SetWidth(listW - (warn and 92 or 68))
+                if row.detail then row.detail:SetWidth(listW - 60 - E.SWITCH_W - 10) end
+            elseif row.detail then
                 local room = listW - ((warn or item.enabled == true) and 92 or 68)
                 row.name:SetWidth(room); row.detail:SetWidth(room)
             end
@@ -416,6 +441,7 @@ function RS.Library(parent, width, height, a)
         local y = #shown * STEP
         empty:SetShown(#shown == 0)
         empty:SetText(#items == 0 and (a.empty or "") or "No rules match your search.")
+        if totals then totals:SetText(("%d enabled · %d disabled"):format(enabled, saved - enabled)) end
         if #shown == 0 then y = empty:GetStringHeight() + 20 end
         U.Place(self.create, content, 0, y + 4, listW, 40)
         content:SetHeight(y + 48)
@@ -666,6 +692,11 @@ function RS.Composition(studio, parent, width, height)
                 studio:Select(p.path)
                 if button == "RightButton" then p.menu:OpenMenu() end
             end)
+            p:RegisterForDrag("LeftButton")
+            p:SetScript("OnDragStart", function()
+                if p.path and a.move and studio:Editable() then drag:Start({ path = p.path, label = studio:GroupName(p.path) }) end
+            end)
+            p:SetScript("OnDragStop", function() drag:Stop() end)
             return p
         end)
         box.path = path
