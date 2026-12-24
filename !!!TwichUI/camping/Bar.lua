@@ -119,6 +119,7 @@ end
 C.Valid = Valid
 
 function C.Get(key)
+    if C.override and C.override[key] ~= nil then return C.override[key] end   -- Unlock Mode's unsaved preview
     local saved = TwichUIDB and TwichUIDB.ui and TwichUIDB.ui.campingBar
     local value
     if type(saved) == "table" then value = saved[key] end   -- not "and ... or": a saved false is a value
@@ -380,6 +381,9 @@ end
 function C.Footprint()
     return S.Footprint(math.max(1, #entries), C.Get("size"), C.Get("spacing"), C.Get("perLine"), C.Get("layout") == "vertical")
 end
+
+-- How many buttons the bar holds now.
+function C.Count() return #entries end
 
 -- Names and icons for the plan. The second result is true when the game hasn't loaded an item yet (it is asked to).
 local function Resolve(list)

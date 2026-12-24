@@ -621,6 +621,13 @@ markers\Keys.lua
 # place you choose); click one to mark it. Off until turned on. Bar.lua; its look uses modules\MenuStyle.lua.
 markers\Bar.lua
 
+# Unlock Mode: the full-screen layout editor (/tui unlock). Registry.lua is the element contract and the geometry,
+# Draft.lua the unsaved editing session, Elements.lua the existing features' registrations, Editor.lua the screen.
+unlock\Registry.lua
+unlock\Draft.lua
+unlock\Elements.lua
+unlock\Editor.lua
+
 # Troubleshooting: one report to copy and optional temporary tracing (/tui diagnostics), and a short status and support
 # information view (diag\Status.lua, diag\SupportWindow.lua). Local only; off until asked for.
 diag\Diagnostics.lua
