@@ -6,7 +6,8 @@ A working list of optimizations, likely bugs, memory growth and hardening. Tick 
 - **Method:** pattern searches over the whole add-on (addon messages, events, timers, per-frame scripts, saved data, hooks, secure buttons), then reading the code behind each hit that looked risky. This was not a line-by-line review.
 - **Not done:** no in-game run, no profiling and no simulator run. Performance impact below is reasoned from the code, not measured.
 - **Skipped on purpose:** the Support Center Performance tab and its timing engine (audited separately), third-party libraries, and the Test Lab, Developer Lab and load-test tools.
-- **Lightly covered:** Workshop internals, Layouts and Layout Wizard, the Settings Center page code. A second pass should start there.
+- **Second pass:** 2026-12-24, after `0caebd2`. Covered Workshop events and caches, Settings Center page listeners, and the 2.6 code (unlock, support, Timeflow, Auraweave, Echoes, rule builders), looking for per-frame and per-event work, growing memory and hidden pages that keep working. Findings are A20 to A22.
+- **Not covered:** Layouts and Layout Wizard (being removed).
 
 **Status:** `[ ]` open, `[x]` done, `[-]` rejected.
 **Evidence:** **Confirmed** means the behavior was read in the code (or a test showed it). **Suspected** means it depends on the game client or on load that was not measured.
@@ -37,6 +38,9 @@ Paths are relative to the repository root. `T/` means `!!!TwichUI/`.
 | [ ] | A17 | Hardening | Multi-part addon messages are buffered before TwichUI can check them | Suspected | M |
 | [ ] | A18 | Memory | Large map textures may stay loaded after their window closes | Suspected | S |
 | [x] | A19 | Hardening | Two places write the global `_` | Confirmed | S |
+| [ ] | A20 | Performance | Junk marking rescans all bags on every item-info event | Confirmed (cost suspected) | M |
+| [x] | A21 | Performance | Echoes of Faith trackers allocate a closure on every aura event | Confirmed | S |
+| [x] | A22 | Performance | Timeflow rereads the spellbook once per changed action slot | Confirmed (cost suspected) | S |
 
 Suggested order: A01 to A04 together (they are small), then A19, A05, A06 and A07.
 
@@ -145,6 +149,21 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 - **Fix:** declare `local _` in each place.
 - **Done:** both places now avoid the global.
 
+### A20. Junk marking rescans on every item-info event
+- **Where:** `TwichUI_Workshop/Junk.lua`, the `OnEvent` in `J.Start` and `J.Request`.
+- **Why it matters:** with vendor junk marking on, every `GET_ITEM_INFO_RECEIVED` (tooltips, chat links, Auction House browsing) queues a full bag scan half a second later and cancels one already running. A steady stream repeats the work and can keep a scan from finishing.
+- **Fix:** have the scan note which item ids it could not read or price, and rescan on item info only for those. It decides what gets marked for sale, so it is left open until Rich agrees.
+
+### A21. Closure per aura event in the Echoes trackers
+- **Where:** `T/echoes/Slots.lua`, `T/echoes/Native.lua`, the event handlers.
+- **Why it matters:** `UNIT_AURA` fires for every unit, nameplates included, and each one built a new function before the unit was checked. That is steady garbage in raid combat.
+- **Done:** each uses one named handler.
+
+### A22. Timeflow rereads once per changed slot
+- **Where:** `T/timeflow/Main.lua`, `OnEvent`.
+- **Why it matters:** `SPELLS_CHANGED` and, with item tracking on, `ACTIONBAR_SLOT_CHANGED` arrive in bursts (a stance change moves many slots), and each one reread the spellbook and action bars.
+- **Done:** a burst is now one reread on the next frame.
+
 ## Checked and looked sound
 - Saved-data loading, repair and newer-version protection (`T/Persist.lua`).
 - The event bus: errors are isolated and listeners can unregister safely while an event is delivered.
@@ -153,3 +172,5 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 - Backup-string import: piece and total size limits.
 - Syntax: every Lua file compiles with `luac5.1`. No missing files in any `.toc`.
 - No `loadstring` of received data. The only unintended global writes found are in A19.
+
+Second pass: Settings Center pages and editors drop their listeners and tickers, or check visibility, when hidden. Workshop page listeners are removed on hide, and its item, price and strategy caches are capped. Unlock Mode's per-frame scripts run only while it is open. The Support Center's error, breadcrumb and incident lists are capped.

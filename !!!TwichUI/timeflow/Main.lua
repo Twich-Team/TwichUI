@@ -160,6 +160,15 @@ local function Retrack(scanBook)
     Visibility()
 end
 
+-- These arrive in bursts (a stance change moves many action slots), so one reread answers the whole burst.
+local queued = false
+local function Reread()
+    queued = false
+    if not active then return end
+    -- the spellbook is only read out of combat
+    if Combat() then rescan = true; P.Refresh("sweep") else Retrack(true) end
+end
+
 local function OnEvent(_, event, _, _, spell)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         P.Cast(spell)
@@ -174,8 +183,8 @@ local function OnEvent(_, event, _, _, spell)
         Visibility()
     elseif event == "SPELLS_CHANGED" or event == "ACTIONBAR_SLOT_CHANGED" then
         if event == "ACTIONBAR_SLOT_CHANGED" and not C.Get("items") then return end
-        -- the spellbook is only read out of combat
-        if Combat() then rescan = true; P.Refresh("sweep") else Retrack(true) end
+        if not (C_Timer and C_Timer.After) then Reread()
+        elseif not queued then queued = true; C_Timer.After(0, Reread) end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "UPDATE_SHAPESHIFT_FORM" then
         P.Refresh("sweep")
         Visibility()

@@ -166,6 +166,13 @@ local function BuildAll()
     if R.EchoesDawn then R.EchoesDawn.Apply() end
 end
 
+local function OnEvent(event, unit)
+    if event == "UNIT_AURA" and not (type(unit) == "string" and (unit == "player" or unit:find("^party%d$"))) then return end
+    if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then BuildAll() end
+    if event == "UNIT_AURA" then Refresh(unit) else Refresh() end
+    Record(event)
+end
+
 function X.Refresh()
     local want = E.Enabled() and E.Available() and C.Get("slotDisplay") == true
     if want == running then
@@ -176,13 +183,9 @@ function X.Refresh()
     if want then
         if not evf then
             evf = CreateFrame("Frame")
+            -- one handler, not a closure per event: UNIT_AURA also fires for every nameplate
             evf:SetScript("OnEvent", function(_, event, unit)
-                local ok, err = pcall(function()
-                    if event == "UNIT_AURA" and not (type(unit) == "string" and (unit == "player" or unit:find("^party%d$"))) then return end
-                    if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then BuildAll() end
-                    if event == "UNIT_AURA" then Refresh(unit) else Refresh() end
-                    Record(event)
-                end)
+                local ok, err = pcall(OnEvent, event, unit)
                 if not ok then R.Fault("echoes of faith slots", err) end
             end)
         end
