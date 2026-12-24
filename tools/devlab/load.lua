@@ -17,6 +17,9 @@ local function Load(repo)
     Run("!!!TwichUI/echoes/Model.lua")
     Run("!!!TwichUI/timeflow/Sample.lua")
     env.unpack = unpack
+    -- Party deaths: only its rule is used; registering its notification card is stubbed
+    R.Notify = R.Notify or { Register = function() end }
+    Run("!!!TwichUI/modules/PartyDeath.lua")
     for _, file in ipairs({ "healer/Config", "healer/Logic", "glows/Catalog", "glows/Config", "glows/Logic",
         "auraweave/Config", "auraweave/Ignores", "auraweave/Native" }) do Run("!!!TwichUI/" .. file .. ".lua") end
     for line in io.lines(repo .. "TwichUI_DeveloperLab/TwichUI_DeveloperLab.toc") do

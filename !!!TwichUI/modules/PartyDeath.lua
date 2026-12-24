@@ -326,14 +326,20 @@ local function Announce(unit, guid)
     })
 end
 
+-- The rule, on any table of what was seen before: records `state` for this member and says whether that is a death to
+-- announce. Only a change from alive to dead is one. Also used by the Developer Lab on its made-up party.
+function P.Judge(seen, guid, state)
+    local before = seen[guid]
+    seen[guid] = state
+    return before == "alive" and state == "dead"
+end
+
 -- Looks at one member now. Announces only a change from alive to dead; anything else (first sight, unknown, already
 -- dead) just records what is seen. Returns the member's GUID, or nil when this is not a member that counts.
 function P.Observe(unit)
     local guid, state = Read(unit)
     if not guid then return nil end
-    local before = tracked[guid]
-    tracked[guid] = state
-    if before == "alive" and state == "dead" then Announce(unit, guid) end
+    if P.Judge(tracked, guid, state) then Announce(unit, guid) end
     return guid
 end
 

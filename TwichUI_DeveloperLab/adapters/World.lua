@@ -1,5 +1,6 @@
--- TwichUI Developer Lab: the group and encounter itself, with no TwichUI feature behind it. It is the made-up unit
--- frames and boss for recordings, and the base a future unit frame or encounter feature can be tried on.
+-- TwichUI Developer Lab: the group and encounter itself. It is the made-up unit frames and boss for recordings, and the
+-- base a future unit frame or encounter feature can be tried on. The one feature behind it is the party death notice,
+-- whose own rule (modules/PartyDeath.lua Judge) says which of these deaths would be announced.
 local R = TwichUI
 local DL = R.DevLab
 
@@ -7,6 +8,23 @@ local function New(run)
     local world = run.world
     local self = {}
     local deaths, wipes, wiped = 0, 0, false
+    local PD = assert(R.PartyDeath, "Party death notice is not loaded")
+    local seen, announced = {}, {}
+
+    -- the party as the notice would look at it: never yourself or a pet
+    local function Watch()
+        for _, token in ipairs(world.order) do
+            local u = world.units[token]
+            if token ~= "player" and not u.pet then
+                local state = u.offline and "unknown" or u.dead and "dead" or "alive"
+                if PD.Judge(seen, u.guid, state) then
+                    local who = world:Who(token)
+                    announced[#announced + 1] = who.name or u.name or "A party member"
+                    run:Log("feature", announced[#announced] .. " has died", { event = "death notice" })
+                end
+            end
+        end
+    end
 
     local function Count()
         local alive, dead = 0, 0
@@ -18,6 +36,7 @@ local function New(run)
     end
 
     function self.apply(_, e)
+        Watch()
         if e.kind == "death" then deaths = deaths + 1 end
         local alive, dead = Count()
         if alive == 0 and dead > 0 and not wiped then
@@ -31,13 +50,14 @@ local function New(run)
         local enc, p = world.encounter, world.progress
         return { alive = alive, dead = dead, deaths = deaths, wipes = wipes, combat = world.combat,
             encounter = enc and enc.name or "none", phase = enc and enc.phase or 0, bossHealth = enc and enc.health or 0,
-            killed = p and p.killed or 0, total = p and p.total or 0 }
+            killed = p and p.killed or 0, total = p and p.total or 0,
+            notices = #announced, noticed = table.concat(announced, ", ") }
     end
     function self.describe(_, v)
         return {
             { "Combat", v.combat and "in combat" or "out of combat" },
             { "Alive", v.alive }, { "Dead", v.dead, v.dead > 0 and "error" or nil },
-            { "Deaths", v.deaths }, { "Wipes", v.wipes, v.wipes > 0 and "error" or nil },
+            { "Deaths", v.deaths }, { "Death notices", v.notices }, { "Announced", v.noticed ~= "" and v.noticed or "nobody" }, { "Wipes", v.wipes, v.wipes > 0 and "error" or nil },
             { "Encounter", v.encounter },
             { "Phase", v.phase > 0 and v.phase or "none" },
             { "Boss health", v.encounter ~= "none" and (v.bossHealth .. "%") or "none" },

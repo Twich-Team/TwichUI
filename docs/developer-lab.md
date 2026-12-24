@@ -43,7 +43,7 @@ what was hidden. It stores no names or GUIDs.
 |---|---|
 | Separate load-on-demand addon, `/tui dev`, left out of releases, nothing running in normal play | done |
 | Combat, aura, cooldown, proc and class-mechanic simulation | done for the features listed below |
-| Group health, deaths, dungeon progress, boss phases | simulated and shown; no TwichUI feature consumes them yet |
+| Group health, deaths, dungeon progress, boss phases | simulated and shown; deaths also run through the party death notice's own rule. Healer Watch has its own scenarios. Nothing consumes boss phases or dungeon progress yet |
 | Play, pause, rewind, step, speed, live preview | done |
 | Recording, replay, incident markers, exportable fixtures | done, not yet tried on real events |
 | Restriction inspector, performance, Lua errors, assertions, evidence and screenshot | done |

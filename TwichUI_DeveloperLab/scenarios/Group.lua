@@ -66,6 +66,7 @@ DL.Scenario{ id = "group.encounter", adapter = "world", title = "Boss phases, de
         { at = 9, label = "One death", field = "dead", equals = 1 },
         { at = 11, label = "Second phase", field = "phase", equals = 2 },
         { at = 18, label = "Wipe counted once", field = "wipes", equals = 1 },
+        { at = 18, label = "Each fallen party member announced once, never yourself", field = "noticed", equals = "Sorrel, Brannock, Elyndra, Wren" },
         { at = 21, label = "Everyone back", field = "alive", equals = 5 },
         { at = 30, label = "Boss killed", field = "killed", equals = 1 },
     } }
