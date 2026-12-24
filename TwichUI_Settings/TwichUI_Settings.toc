@@ -80,6 +80,7 @@ pages\Skins.lua
 pages\RestedXP.lua
 pages\TargetArt.lua
 pages\Auraweave.lua
+pages\Timeflow.lua
 pages\ClassPortrait.lua
 pages\ExecuteRange.lua
 pages\EchoesOfFaith.lua
@@ -123,6 +124,7 @@ center\Home.lua
 center\Healer.lua
 center\CombatDesigns.lua
 center\Auraweave.lua
+center\Timeflow.lua
 center\Canvas.lua
 center\CanvasChrome.lua
 center\CanvasPanels.lua

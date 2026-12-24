@@ -2,8 +2,14 @@
   "devlab": {
     "tests": ["test_devlab*.lua"],
     "syntax": ["TwichUI_DeveloperLab/**/*.lua", "tools/devlab/*.lua"],
-    "dependencies": ["echoes-of-faith"],
+    "dependencies": ["echoes-of-faith", "timeflow"],
     "simulators": []
+  },
+  "timeflow": {
+    "tests": ["test_timeflow*.lua"],
+    "syntax": ["!!!TwichUI/timeflow/*.lua", "TwichUI_Settings/pages/Timeflow.lua", "TwichUI_Settings/center/Timeflow.lua", "TwichUI_TestLab/Timeflow*.lua", "TwichUI_Diagnostics/Gauges.lua"],
+    "dependencies": ["settings"],
+    "simulators": [{"script": "smoke"}]
   },
   "auraweave": {
     "tests": ["test_auraweave*.lua", "test_auraweave*.py", "test_twichui_share.lua"],

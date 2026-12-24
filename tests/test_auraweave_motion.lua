@@ -4,39 +4,25 @@ local Fixture=assert(loadfile(TESTS.."test_auraweave_native.lua"))("fixture")
 local checks=0
 local function Check(ok,why) checks=checks+1; assert(ok,why) end
 local function Near(a,b,why) Check(type(a)=="number" and math.abs(a-b)<1e-8,why) end
+-- Effects.lua supplies the groups (covered by its own test); the binder only hands them to the button.
 local function Setup(style,options)
     local c=Fixture(options)
     local load=assert(loadfile(ROOT.."auraweave/Motion.lua")); setfenv(load,c); load()
     local button=c.Frame("AuraButton")
-    local bar=c.CreateFrame("StatusBar",nil,button)
-    bar:SetStatusBarTexture("fixture-native-fill")
-    button.registrations={}
-    function button:AddAuraShownAnimation(group)
-        Check(not self.sealed and not group.adopted,"register complete native group once before adoption")
-        Check(group.parent.parent==bar and group.parent.parent.parent==self,"only native fill descendants animate")
-        group.adopted=true; self.registrations[#self.registrations+1]=group
-    end
-    return c,c.R.AuraweaveMotion,button,{bar=bar},style or c.C.Snapshot()
+    button.shown,button.assigned={},{}
+    function button:AddAuraShownAnimation(group) self.shown[#self.shown+1]=group end
+    function button:AddAuraAssignedAnimation(group) self.assigned[#self.assigned+1]=group end
+    local made={ shown={ {}, {} }, assigned={ {} } }
+    c.R.AuraweaveEffects={ Animations=function() return made end }
+    return c,c.R.AuraweaveMotion,button,{ fx={} },style or c.C.Snapshot(),made
 end
 for _, mode in ipairs({"subtle","enhanced"}) do
-    local c,M,b,r,s=Setup(); s.motion=mode; s.motionIntensity=100; s.assignmentFlash=false
+    local c,M,b,r,s,made=Setup(); s.motion=mode
     local result=M.BindNative(b,r,s)
-    Check(result.mode==mode and result.reason=="native-shown-alpha","truthful source-supported shown alpha "..mode)
+    Check(result.mode==mode and result.reason=="native-shown-animation","shown animations bound "..mode)
     Check(result.clientQualified==false,"fixture cannot qualify client "..mode)
-    Check(#c.animationGroups==1 and #c.animations==1 and #b.registrations==1,"one bounded shown group per prepared row")
-    Check(c.textureLookups==1,"initializer-only native fill object lookup")
-    local group,alpha=c.animationGroups[1],c.animations[1]
-    Check(group.looping=="BOUNCE" and group.finalAlpha==false,"native loop has no residual final alpha")
-    Near(alpha.FromAlpha,1,"base texture alpha intact")
-    Check(alpha.ToAlpha>=.8 and alpha.ToAlpha<1 and alpha.Duration>=1.4,"restrained bounded alpha and cycle")
-    Check(alpha.Smoothing=="IN_OUT","smooth native modulation")
-    Check(r.bar.value==nil and r.bar.text==nil,"binder never fabricates native duration/text")
-    b.sealed=true
-    Check(not pcall(r.bar.GetStatusBarTexture,r.bar),"fixture rejects object lookup after initialization")
-    Check(not pcall(group.SetLooping,group,"REPEAT"),"adopted native group cannot be reconfigured")
-    Check(not pcall(group.CreateAnimation,group,"Alpha"),"adopted native group cannot allocate more animations")
-    Check(c.gauges["auraweave.motionGroupsPrepared"].read()==1
-        and c.gauges["auraweave.motionAnimationsPrepared"].read()==1,"owned preparation gauges expose bounded counts only")
+    Check(b.shown[1]==made.shown[1] and b.shown[2]==made.shown[2] and #b.shown==2,"each shown group registered once")
+    Check(b.assigned[1]==made.assigned[1] and result.assignmentSupported,"assignment flash registered")
     local before=M.Counters()
     for _=1,20 do M.Counters() end
     local after=M.Counters()
@@ -48,19 +34,15 @@ for _, choice in ipairs({{motion="static"},{motion="enhanced",reducedMotion=true
     for key,value in pairs(choice) do s[key]=value end
     local result=M.BindNative(b,r,s)
     Check(result.mode=="static" and result.groups==0,"static/reduced/zero intensity is explicit")
-    Check(#c.animationGroups==0 and #c.animations==0 and #b.registrations==0 and c.textureLookups==0,
-        "static/reduced/zero intensity performs zero decorative preparation")
+    Check(#b.shown==0 and #b.assigned==0,"static/reduced/zero intensity registers nothing")
 end
-for _, failure in ipairs({"binder","texture","group"}) do
+for _, failure in ipairs({"binder","layers"}) do
     local c,M,b,r,s=Setup()
-    if failure=="binder" then b.AddAuraShownAnimation=nil
-    elseif failure=="texture" then r.bar.GetStatusBarTexture=nil
-    else r.bar.GetStatusBarTexture=function() return {} end end
+    if failure=="binder" then b.AddAuraShownAnimation=nil else r.fx=nil end
     local result=M.BindNative(b,r,s)
     Check(result.mode=="static" and not result.sourceSupported and result.reason=="native-motion-unavailable",
         "optional motion failure preserves truthful static fallback "..failure)
-    Check(#c.errors==1 and #b.registrations==0,"failure collected and no partial adoption "..failure)
-    Check(r.bar.texture=="fixture-native-fill" and r.bar.value==nil,"failure leaves native base artwork/timing alone")
+    Check(#c.errors==1 and #b.shown==0,"failure collected and no partial adoption "..failure)
 end
 for _, mode in ipairs({"native","twoUnits","seconds","decimal"}) do
     local c,M,_,_,s=Setup()

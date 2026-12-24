@@ -19,6 +19,7 @@ local Perf = R.Perf
 -- "!!!TwichUI/", the settings window "TwichUI_Settings/"), where: the function, so a report can name what to read.
 -- every = how often it is expected to run, so a report can tell "runs often" from "runs on demand".
 DX.OPS = {
+    ["timeflow.update"] = { module = "timeflow", label = "Move the cooldown timeline", kind = "layout", file = "!!!TwichUI/timeflow/Main.lua", where = "Step", every = "each frame while a tracked ability is cooling down or an effect plays" },
     ["auraweave.configure"] = { module = "auraweave", label = "Configure native target aura groups", kind = "layout", file = "!!!TwichUI/auraweave/Native.lua", where = "Refresh", every = "coalesced config changes and lifecycle events; deferred in combat" },
     ["auraweave.position"] = { module = "auraweave", label = "Position the independent aura holder", kind = "layout", file = "!!!TwichUI/auraweave/Position.lua", where = "Place", every = "out-of-combat placement and mover edits" },
     ["groupFinder.filter"] = { module = "groupFinder", label = "Filter loaded dungeon listings", kind = "work", file = "!!!TwichUI/groupfinder/Controller.lua", where = "Refilter", every = "local filters, party changes, result events" },
