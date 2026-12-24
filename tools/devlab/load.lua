@@ -18,7 +18,7 @@ local function Load(repo)
     Run("!!!TwichUI/timeflow/Sample.lua")
     env.unpack = unpack
     for _, file in ipairs({ "healer/Config", "healer/Logic", "glows/Catalog", "glows/Config", "glows/Logic",
-        "auraweave/Config", "auraweave/Ignores" }) do Run("!!!TwichUI/" .. file .. ".lua") end
+        "auraweave/Config", "auraweave/Ignores", "auraweave/Native" }) do Run("!!!TwichUI/" .. file .. ".lua") end
     for line in io.lines(repo .. "TwichUI_DeveloperLab/TwichUI_DeveloperLab.toc") do
         local file = line:gsub("%s+$", "")
         if file:match("^[%w\\]+%.lua$") and not file:match("^ui\\") and file ~= "Main.lua" and not file:match("Session%.lua$") then

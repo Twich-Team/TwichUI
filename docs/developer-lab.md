@@ -48,7 +48,7 @@ committing it: frozen behaviour is not automatically correct behaviour.
 | Timeflow | `R.TimeflowSample` and `R.TimeflowView` | the cooldowns |
 | Healer Watch | `healer/Logic`, `healer/Display` | mana and chat |
 | Action bar glows | `glows/Logic`, `glows/Draw`, shipped defaults | the observation |
-| Auraweave | bar appearance | which auras show (the client decides this in game, so it is emulated) |
+| Auraweave | the filters, exclusions, limits and order it asks for (`auraweave/Native.lua`), bar appearance | the client's answer to them |
 | Group and encounters | none (TwichUI has no feature that consumes it yet) | everything |
 
 TwichUI has no unit frames of its own, so there is no unit frame scenario; the party strip is only a readout.

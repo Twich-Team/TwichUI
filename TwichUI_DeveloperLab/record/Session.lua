@@ -38,6 +38,7 @@ function S.Start()
     if not frame then
         frame = CreateFrame("Frame")
         frame:SetScript("OnEvent", function(_, event, ...)
+            if event == "PLAYER_LOGOUT" then S.Stop() return end
             local ok, err = pcall(recorder.Handle, recorder, event, ...)
             if not ok then
                 S.errors = (S.errors or 0) + 1
@@ -49,6 +50,7 @@ function S.Start()
         if DL.Recorder.PLAYER_ONLY[e] then pcall(frame.RegisterUnitEvent, frame, e, "player")
         else pcall(frame.RegisterEvent, frame, e) end
     end
+    frame:RegisterEvent("PLAYER_LOGOUT")   -- a reload keeps what was recorded
     ticker = C_Timer.NewTimer(DL.Recorder.MAX_SECONDS, function() S.Stop() end)
     return true
 end

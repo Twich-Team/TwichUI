@@ -48,6 +48,15 @@ UI.Tab{ id = "evidence", label = "Evidence",
         Add("JSON", 80, function() mode = "json"; Refresh() end)
         Add("Select all", 100, function() box:SelectAll(); note:SetText("Press Ctrl+C to copy.") end)
         Add("Run to end", 110, function() W.Run():Finish(); Refresh() end)
+        Add("All scenarios", 130, function()
+            mode = "text"
+            box:SetCopyText((DL.Export.Suite(Environment())))
+        end)
+        Add("Screenshot", 110, function()
+            if not Screenshot then note:SetText("Not on this client.") return end
+            note:SetText("")
+            Screenshot()   -- the client writes it to its Screenshots folder
+        end)
         Add("Keep in saved data", 160, function()
             local ok, n = DL.SaveEvidence()
             note:SetText(ok and (n .. " kept. Written to disk at /reload or logout.") or "Nothing to keep.")

@@ -123,7 +123,7 @@ UI.Stage("auraweave", {
             g.polarity, g.bars = polarity, {}
             stage.groups[polarity] = g
         end
-        local note = UI.Text(stage, "Production bar drawing. Which auras appear is emulated: only the client chooses in game.", "supporting", "warning", 12)
+        local note = UI.Text(stage, "Production bars and filters. The client's answer to them is emulated: only the game gives it.", "supporting", "warning", 12)
         note:SetPoint("BOTTOM", 0, 14)
         return stage
     end,

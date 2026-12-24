@@ -7,7 +7,9 @@ local C = R.AuraweaveConfig
 local function Make(spec)
 local N = {}
 R[spec.field] = N
-local function Get(name, scope) return C.Get(spec.key(name), scope) end
+local function Stored(key, scope) return C.Get(key, scope) end
+local Read = Stored   -- N.Query reads other settings for one call
+local function Get(name, scope) return Read(spec.key(name), scope) end
 
 local holder, container, initialized, failed
 local styles, width
@@ -68,7 +70,7 @@ local function Candidates(group)
     -- A non-nil maximum excludes permanent auras and caps ORIGINAL duration.
     -- Turning timedOnly off removes this filter, admitting permanent auras.
     local out=Get("timedOnly") and {maxDuration=Get("maxDuration")} or {}
-    local list=C.Get(group.scope.."HiddenSpells")
+    local list=Read(group.scope.."HiddenSpells")
     local typed=list and list~="none" and C.SpellMap(list) or {}
     local hidden
     for id in pairs(typed) do hidden=hidden or {}; hidden[id]=true end
@@ -107,6 +109,25 @@ local function Candidates(group)
         for id in pairs(hidden) do exclude[id]=true end
     end
     out.excludeSpellIDs=exclude
+    return out
+end
+local function Plain(scope) return { key = scope, scope = scope } end
+-- What the plain groups ask the game for, without building anything: the same filters and candidates the container is
+-- given. `read` answers instead of the saved settings. Color groups are left out. Used by the Developer Lab.
+function N.Query(read)
+    local kept = groups
+    Read = read or Stored
+    groups = { Plain("harmful"), Plain("helpful") }
+    local ok, out = pcall(function()
+        local list = {}
+        for _, group in ipairs(groups) do
+            list[group.scope] = { filter = Filter(group.scope), candidates = Candidates(group), limit = Get(group.scope .. "Limit"),
+                sort = Read("sort"), descending = Read("descending") and true or false }
+        end
+        return list
+    end)
+    groups, Read = kept, Stored
+    if not ok then error(out, 0) end
     return out
 end
 local function Sort()
@@ -261,7 +282,7 @@ local function Build()
     local method, direction = Sort()
     groups = {}
     for _, scope in ipairs(scopes) do
-        groups[#groups+1] = { key = scope, scope = scope }
+        groups[#groups+1] = Plain(scope)
         local media = R.AuraweaveMedia
         for i, entry in ipairs(media and media.CustomSpells and media.CustomSpells(scope) or {}) do
             groups[#groups+1] = { key = scope .. "-custom" .. i, scope = scope, ids = entry.ids, custom = entry }

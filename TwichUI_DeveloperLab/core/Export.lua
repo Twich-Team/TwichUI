@@ -81,3 +81,23 @@ function X.Text(run, environment)
     for _, l in ipairs(e.log) do out[#out + 1] = ("  %6.1fs  %-7s %s"):format(l.t, l.kind, l.text) end
     return table.concat(out, "\n")
 end
+
+-- every scenario and fixture run to its end; the one report of the whole set
+function X.Suite(environment)
+    local out, failed, total = {}, 0, 0
+    for _, id in ipairs(DL.scenarioOrder) do
+        local run = DL.NewRun(id)
+        run:Finish()
+        local s = run:Summary()
+        run:Close()
+        local ok = s.failed == 0 and s.waiting == 0 and s.errors == 0
+        total = total + 1
+        if not ok then failed = failed + 1 end
+        out[#out + 1] = ("  [%s] %-28s %d passed, %d failed, %d not reached, %d errors"):format(ok and "pass" or "FAIL", id,
+            s.passed, s.failed, s.waiting, s.errors)
+    end
+    table.insert(out, 1, ("TwichUI Developer Lab: all %d scenarios, %d with problems. %s"):format(total, failed, environment or ""))
+    table.insert(out, 2, X.DISCLAIMER)
+    table.insert(out, 3, "")
+    return table.concat(out, "\n"), failed, total
+end
