@@ -55,7 +55,7 @@ local function Visibility()
 end
 
 local function Step(elapsed)
-    local busy = view:Update(elapsed)
+    local busy = view:Update(elapsed, holder.IsShown and not holder:IsShown())
     since = since + elapsed
     if since >= POLL then
         since = 0

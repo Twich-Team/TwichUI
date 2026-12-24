@@ -11,6 +11,9 @@ local function Still()
     return R.TimeflowConfig.Get("reducedMotion") or (motion and motion.Enabled and not motion.Enabled()) or false
 end
 
+-- which ability the Abilities tab has open, shared with the panel beside it
+local state = {}
+
 local function Borrow()
     local K2 = R.TimeflowCatalog
     if not K2 then return nil end
@@ -51,9 +54,10 @@ end
 function S.CombatBuilders.timeflow(pane, height)
     local Page = R.TimeflowSettings
     local scene = "several"
-    local stage
+    local stage, sync
+    local LOOP = 30
     S.VisualEditor(pane, {
-        page = "timeflow", name = "Timeline", whole = "Whole display", height = height, single = true,
+        page = "timeflow", name = "Timeline", whole = "Whole display", height = height - 40, single = true,
         margins = { 70, 60 }, maxFit = 2.5,
         include = function(row) return Page.objects[row.id] ~= nil end,
         headings = function(row) return Page.headings[row.id] end,
@@ -62,7 +66,7 @@ function S.CombatBuilders.timeflow(pane, height)
         objectName = function(key) return NAMES[key] end,
         surfaceNote = "Select a part of the preview to edit it.",
         scenarios = { list = R.TimeflowSample.SCENARIOS, get = function() return scene end,
-            set = function(key) scene = key end },
+            set = function(key) scene = key end, noPlay = true },
         render = function(box)
             stage = Stage(box)
             stage.holder:SetPoint("TOPLEFT")
@@ -71,27 +75,145 @@ function S.CombatBuilders.timeflow(pane, height)
                 update = function()
                     stage.scenario = scene
                     local w, h = stage.draw()
+                    if sync then sync() end
                     return w, h, stage.view:Parts()
                 end,
             }
         end,
     })
+    -- playback: pause, restart and scrub the made-up 30 second loop
+    local bar = CreateFrame("Frame", nil, pane)
+    U.Place(bar, pane, 0, height + 8, pane.width - 312, 30)
+    local play, slider, clock
+    local syncing = false
+    play = U.Button(bar, "Pause", 0, 0, 76, function()
+        stage.playing = not stage.playing
+        play:SetLabel(stage.playing and "Pause" or "Play")
+    end, "secondary", 28)
+    U.Button(bar, "Reset", 82, 0, 76, function() stage.sample:Seek(0); sync() end, "secondary", 28)
+    clock = U.Text(bar, "0:00 / 0:30", "caption", 168, 7, 74)
+    slider = R.DesignComponents.Slider(pane.ctx, bar, math.max(120, pane.width - 312 - 252), 0, LOOP, 1, 0, function(value)
+        if syncing or not stage then return end
+        stage.playing = false
+        play:SetLabel("Play")
+        stage.sample:Seek(value)
+        sync()
+    end)
+    slider:SetPoint("LEFT", bar, "LEFT", 246, 0)
+    function sync()
+        local at = math.floor((stage.sample.time or 0) % LOOP)
+        syncing = true; slider:SetValue(at); syncing = false
+        clock:SetText(("0:%02d / 0:%02d"):format(at, LOOP))
+    end
+    bar:SetScript("OnUpdate", function() if stage and stage.playing and stage.view.g then sync() end end)
 end
 
 ---------------------------------------------------------------------------
--- The sample beside the tabs
+-- Beside the tabs: the sample, or the chosen ability on the Abilities tab
 ---------------------------------------------------------------------------
-local function Preview(parent, width, height)
-    local note = U.Text(parent, "Sample cooldowns. Not your live timers.", "caption", 0, 0, width)
-    local panel = U.Panel(parent, 0, 28, width, math.min(230, height - 40), "worked_iron")
+local function Choices(list)
+    local out = {}
+    for i, entry in ipairs(list) do out[i] = { value = entry[1], label = entry[2] } end
+    return out
+end
+
+local function Detail(parent, width, w)
+    local Config, E = R.TimeflowConfig, U.RuleEditor
+    local panel = CreateFrame("Frame", nil, parent)
+    U.Place(panel, parent, 0, 0, width, 420)
+    local icon = panel:CreateTexture(nil, "ARTWORK")
+    icon:SetTexCoord(.07, .93, .07, .93)
+    U.Place(icon, panel, 0, 4, 48, 48)
+    local name = U.Text(panel, "", "sectionTitle", 60, 16, width - 60)
+    local function Change(field, value)
+        local e = state.ability
+        if S.reviewPrivacy or not e then return end
+        Config.SetRule(e.name, field, value)
+        S.Refresh()
+    end
+    U.Text(panel, "Lane", "body", 0, 76, 100)
+    local lane = U.Place(C.Dropdown(w.ctx, panel, width - 120, Choices(Config.LANES), "core",
+        function(v) Change("lane", v) end), panel, 120, 70)
+    U.Text(panel, "When ready", "body", 0, 116, 110)
+    local ready = U.Place(C.Dropdown(w.ctx, panel, width - 120, Choices(Config.BEHAVIORS), "pulse",
+        function(v) Change("ready", v) end), panel, 120, 110)
+    U.Text(panel, "Countdown text", "body", 0, 158, 200)
+    local countdown = E.Switch(panel, w.ctx, function(v) Change("countdown", v) end,
+        { on = "Countdown shown", off = "No countdown", text = "Countdown text for this ability." })
+    U.Place(countdown, panel, width - E.SWITCH_W, 154)
+    U.Text(panel, "Preview", "caption", 0, 198, width)
+    local surface = U.Panel(panel, 0, 216, width, 130, "worked_iron")
+    local holder = CreateFrame("Frame", nil, surface)
+    local view = R.TimeflowView.New(holder)
+    view.frame:SetPoint("TOPLEFT")
+    holder:SetPoint("CENTER")
+    local sample, style
+    local function Show()
+        local e = state.ability
+        if not e then return end
+        style = R.Timeflow.Style({ width = 300, background = 0, dockSide = "above", nowPosition = 16, history = 40,
+            ticks = false })
+        view:SetStyle(style)
+        sample = R.TimeflowSample.New(view, { e })
+        view:Clear()
+        sample.entries, sample.time, sample.scenario = {}, 0, "several"
+        local made = sample:Entry(1, { 6, 30 })
+        made.lane, made.ready, made.countdown = e.lane, e.ready, e.countdown
+        sample.entries[1] = made
+        view:Ride(made)
+        holder:SetSize(view.g.width, view.g.height)
+        holder:SetScale(math.min(1, (width - 16) / view.g.width, 112 / view.g.height))
+    end
+    holder:SetScript("OnUpdate", function(_, elapsed)
+        if sample and not S.reviewPrivacy and not Still() then sample:Advance(math.min(elapsed, 0.1)) end
+    end)
+    U.Button(panel, "Preview completion", 0, 354, width, function()
+        if not sample or not sample.entries[1] then return end
+        Show()
+        local e = sample.entries[1]
+        e.preview, e.state, e.rest = 0, "idle", 4
+        view:Idle(e)
+        view:Complete(e)
+    end)
+    function panel:Show_(e)
+        icon:SetTexture(e.icon or 134400)
+        name:SetText(e.name)
+        lane:SetValue(e.lane)
+        ready:SetValue(e.ready)
+        countdown:SetValue(e.countdown)
+        for _, control in ipairs({ lane, ready, countdown }) do
+            if control.SetEnabled then control:SetEnabled(Config.CanEdit()) end
+        end
+        Show()
+    end
+    return panel
+end
+
+local function Preview(parent, width, height, w)
+    local sampleArea = CreateFrame("Frame", nil, parent)
+    U.Place(sampleArea, parent, 0, 0, width, height)
+    local note = U.Text(sampleArea, "Sample cooldowns. Not your live timers.", "caption", 0, 0, width)
+    local panel = U.Panel(sampleArea, 0, 28, width, math.min(230, height - 40), "worked_iron")
     local stage = Stage(panel, { background = 0, dockSide = "above" })
     stage.holder:SetPoint("CENTER")
+    local detail
+    local function Which()
+        local e = state.open and state.ability
+        if e then detail = detail or Detail(parent, width, w) end
+        sampleArea:SetShown(not e)
+        if detail then
+            detail:SetShown(e and true or false)
+            if e then detail:Show_(e) end
+        end
+    end
+    state.show = Which
     U.OnRefresh(parent, function()
-        local w, h = stage.draw(math.max(220, width - 36))
+        local ww, hh = stage.draw(math.max(220, width - 36))
         stage.sample:Seek(1.2)
-        stage.holder:SetScale(math.min(1, (width - 24) / w, (panel:GetHeight() - 24) / h))
+        stage.holder:SetScale(math.min(1, (width - 24) / ww, (panel:GetHeight() - 24) / hh))
         note:SetText(R:Enabled("timeflow") and "Sample cooldowns. Not your live timers."
             or "Timeflow is off: this is how it will look.")
+        Which()
     end)
 end
 
@@ -167,12 +289,11 @@ local function Abilities(parent, width, w)
 
     local headTop = top + 124
     local laneW, readyW = 106, 134
-    local nameW = math.max(70, width - 36 - laneW - readyW - 2 * E.SWITCH_W - 40)
+    local nameW = math.max(70, width - 36 - laneW - readyW - E.SWITCH_W - 32)
     local xLane = 36 + nameW + 8
     local xReady = xLane + laneW + 8
-    local xTime = xReady + readyW + 8
-    local xTrack = xTime + E.SWITCH_W + 8
-    for _, head in ipairs({ { "Ability", 0 }, { "Lane", xLane }, { "When ready", xReady }, { "Time", xTime }, { "Track", xTrack } }) do
+    local xTrack = xReady + readyW + 8
+    for _, head in ipairs({ { "Ability", 0 }, { "Lane", xLane }, { "When ready", xReady }, { "Track", xTrack } }) do
         U.Text(parent, head[1], "caption", head[2], headTop, 100)
     end
     local listTop = headTop + 20
@@ -193,6 +314,17 @@ local function Abilities(parent, width, w)
         local f = C.Frame(w.ctx, "Frame", parent)
         U.Place(f, parent, 0, listTop + (i - 1) * ROW, width, ROW - 4)
         row.frame = f
+        -- choosing a row opens that ability beside the table
+        row.mark = f:CreateTexture(nil, "BACKGROUND")
+        row.mark:SetAllPoints()
+        row.mark:SetColorTexture(0.45, 0.60, 0.70, 0.16)
+        row.mark:Hide()
+        row.pick = CreateFrame("Button", nil, f)
+        U.Place(row.pick, f, 0, 0, xLane - 4, ROW - 4)
+        row.pick:SetScript("OnClick", function()
+            state.ability = row.entry
+            paint()
+        end)
         row.icon = f:CreateTexture(nil, "ARTWORK")
         row.icon:SetTexCoord(.07, .93, .07, .93)
         U.Place(row.icon, f, 0, 3, 28, 28)
@@ -200,9 +332,6 @@ local function Abilities(parent, width, w)
         row.name:SetWordWrap(false)
         row.lane = U.Place(C.Dropdown(w.ctx, f, laneW, lanes, "core", function(v) Change(row, "lane", v) end), f, xLane, 2)
         row.ready = U.Place(C.Dropdown(w.ctx, f, readyW, behaviors, "pulse", function(v) Change(row, "ready", v) end), f, xReady, 2)
-        row.time = E.Switch(f, w.ctx, function(v) Change(row, "countdown", v) end,
-            { on = "Countdown shown", off = "No countdown", text = "Countdown text for this ability." })
-        U.Place(row.time, f, xTime, 6)
         row.track = E.Switch(f, w.ctx, function(v) Change(row, "track", v) end,
             { on = "On the timeline", off = "Not tracked", text = "Whether this ability appears on Timeflow." })
         U.Place(row.track, f, xTrack, 6)
@@ -218,6 +347,10 @@ local function Abilities(parent, width, w)
             end
         end
         local shown = math.min(#list, 60)
+        local chosen = state.ability and state.ability.name
+        state.ability = nil
+        for _, e in ipairs(list) do if e.name == chosen then state.ability = e end end
+        state.ability = state.ability or list[1]
         for i = 1, shown do
             rows[i] = rows[i] or Row(i)
             local row, e = rows[i], list[i]
@@ -226,9 +359,9 @@ local function Abilities(parent, width, w)
             row.name:SetText(e.name)
             row.lane:SetValue(e.lane)
             row.ready:SetValue(e.ready)
-            row.time:SetValue(e.countdown)
+            row.mark:SetShown(state.ability == e)
             row.track:SetValue(e.tracked)
-            for _, control in ipairs({ row.lane, row.ready, row.time, row.track }) do
+            for _, control in ipairs({ row.lane, row.ready, row.track }) do
                 if control.SetEnabled then control:SetEnabled(Config.CanEdit()) end
             end
             row.frame:Show()
@@ -240,7 +373,14 @@ local function Abilities(parent, width, w)
             said:SetText(("%d of %d abilities on the timeline."):format(tracked, Catalog.MAX))
         end
         parent:SetHeight(listTop + math.max(1, shown) * ROW + 8)
+        if state.show then state.show() end
     end
+    parent:HookScript("OnShow", function() state.open = true; paint() end)
+    parent:HookScript("OnHide", function()
+        state.open = false
+        if state.show then state.show() end
+    end)
+    state.open = parent:IsVisible()
     U.OnRefresh(parent, paint)
     paint()
     return parent:GetHeight()
@@ -287,9 +427,11 @@ local function Simulation(parent, width, w)
 end
 
 S.Register("timeflow", function(w)
+    state = {}
     local Page = R.TimeflowSettings
     U.CombatWorkspace(w, {
-        previewTitle = "Timeline sample", previewWidth = 340, preview = Preview,
+        previewTitle = "Timeline sample", previewWidth = 340,
+        preview = function(parent, width, height) return Preview(parent, width, height, w) end,
         tabs = {
             { key = "overview", label = "Overview", build = Presets, groups = {
                 { title = "Display", rows = { Page.master, Page.statusRow } },

@@ -79,7 +79,7 @@ local function Build()
     Row("rail", "direction", "Direction", "choice", "Which way cooldowns travel toward NOW.", "Time")
     Row("rail", "horizon", "Time horizon", "choice", "Longer cooldowns wait at the far end.", "Time")
     Row("rail", "scale", "Time scale", "choice", "Adaptive gives the next 15 seconds half of the rail. The marks follow the same curve.", "Time")
-    Row("rail", "layering", "Icon layering", "choice", "Icons cannot be pushed apart by time, because the game hides where they are in combat. Staggering offsets every other one.", "Icons")
+    Row("rail", "layering", "Icon rows", "choice", "Icons cannot be pushed apart by time, because the game hides where they are in combat. Rows give each ability a fixed height, with its countdown on the icon.", "Icons")
     Row("rail", "iconGap", "Dock spacing", "slider", nil, "Icons")
     Row("rail", "railOpacity", "Rail opacity", "slider", nil, "Rail")
     Row("rail", "laneCore", "Core lane", "check", "Lanes show with the Command preset.", "Lanes")
@@ -136,7 +136,7 @@ local function Build()
 end
 
 K.Page({
-    key = "timeflow", name = "Timeflow — Cooldown Timeline", nav = "Timeflow", icon = "timeflow", group = "addons", order = 99,
+    key = "timeflow", name = "Timeflow", nav = "Timeflow", icon = "timeflow", group = "addons", order = 99,
     description = "See when your tracked abilities will be ready.",
     keywords = "timeflow cooldown timeline timer now rail lanes ready dock charges abilities trinket priest druid effects countdown",
     overview = { label = "Timeflow", tip = "Your cooldowns travelling toward NOW.", status = StatusLabel },

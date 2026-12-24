@@ -32,9 +32,12 @@ local function FontPath(name)
     return lib and lib.Fetch and lib:Fetch("font", name, true) or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 end
 
+-- seconds up to two minutes, then minutes and seconds: "87s", "2m 30s"
 function V.FormatSeconds(seconds)
-    if seconds >= 60 then return math.ceil(seconds / 60) .. "m" end
-    return math.ceil(seconds) .. "s"
+    seconds = math.ceil(seconds)
+    if seconds <= 120 then return seconds .. "s" end
+    local m, s = math.floor(seconds / 60), seconds % 60
+    return s > 0 and (m .. "m " .. s .. "s") or (m .. "m")
 end
 
 local formatter
@@ -44,8 +47,13 @@ local function Formatter()
         pcall(function()
             local f = C_StringUtil.CreateSecondsFormatter()
             f:SetDefaultAbbreviation(Enum.SecondsFormatterAbbreviation.OneLetter)
-            f:SetDesiredUnitCount(1)
+            f:SetDesiredUnitCount(2)
             f:SetMinInterval(Enum.SecondsFormatterInterval.Seconds)
+            local limit = C_CurveUtil.CreateCurve()
+            limit:SetType(Enum.LuaCurveType.Step)
+            limit:AddPoint(0, Enum.SecondsFormatterInterval.Seconds)
+            limit:AddPoint(121, Enum.SecondsFormatterInterval.Minutes)
+            f:SetMaxIntervalCurve(limit)
             f:SetCanRoundUpLastUnit(true)
             formatter = f
         end)
@@ -66,7 +74,7 @@ function V.New(parent)
         dock = {}, lanes = {}, ticks = {}, labels = {}, clock = 0, pulse = 0 }, { __index = Methods })
     local f = CreateFrame("Frame", nil, parent)
     view.frame = f
-    view.back = f:CreateTexture(nil, "BACKGROUND")
+    view.back = Tex(f, "BACKGROUND", "panel.tga")
     view.history = Additive(Tex(f, "BORDER", "wisp.tga"))
     view.beam = Additive(Tex(f, "OVERLAY", "now.tga", 1))
     view.beamGlow = Additive(Tex(f, "OVERLAY", "glow.tga"))
@@ -111,17 +119,22 @@ function Methods:SetStyle(style)
     local f = self.frame
     local command = style.lanes and #style.lanes > 0
     local count = command and #style.lanes or 1
-    local textRoom = style.countdown and style.fontSize + 8 or 8
-    -- staggered icons also alternate their countdown rows, so near-equal times stay readable
-    if style.countdown and style.layering == "stagger" then textRoom = textRoom + style.fontSize end
-    local laneHeight = math.max(style.laneHeight, style.iconSize + textRoom + (style.layering == "stagger" and 7 or 3))
+    -- Positions are never readable, so crowding is handled by fixed rows per ability: each row up is one text
+    -- line higher and drawn behind, so every icon's countdown (on its top edge) stays visible.
+    local rows = style.layering == "triple" and 3 or style.layering == "stagger" and 2 or 1
+    local step = style.fontSize + 3
+    local textRoom = (rows == 1 and style.countdown) and style.fontSize + 8 or 8
+    local laneHeight = math.max(style.laneHeight, style.iconSize + textRoom + (rows - 1) * step + 3)
     local top = style.nowLabel and style.fontSize + 7 or 4
     local foot = style.ticks and style.fontSize + 12 or 4
     local width = style.width
+    -- lanes keep their names, the past icons and NOW in separate columns
+    local gutter = command and math.floor(style.fontSize * 5.6) + 22 or 0
     local nowX = math.floor(width * style.nowPosition / 100 + 0.5)
+    if command then nowX = gutter + math.max(style.history, 8) + math.floor(style.iconSize / 2) + 6 end
     local g = { width = width, height = top + count * laneHeight + foot, nowX = nowX, top = top, laneHeight = laneHeight,
         future = width - nowX - math.floor(style.iconSize / 2) - 10, mirrored = style.direction == "right",
-        count = count, textRoom = textRoom, railY = {}, index = {} }
+        count = count, textRoom = textRoom, rows = rows, step = step, gutter = gutter, railY = {}, index = {} }
     self.g = g
     self.points = S.Points(style.scale, style.horizon)
     if C_CurveUtil and C_CurveUtil.CreateCurve then
@@ -134,8 +147,10 @@ function Methods:SetStyle(style)
 
     local theme = style.theme
     self.back:ClearAllPoints()
-    self.back:SetAllPoints(f)
-    self.back:SetColorTexture(0.045, 0.040, 0.036, style.background / 100)
+    self.back:SetPoint("TOPLEFT", f, "TOPLEFT", -18, 10)
+    self.back:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 18, -10)
+    self.back:SetVertexColor(0.035, 0.033, 0.032, style.background / 100)
+    self.back:SetShown(style.background > 0)
 
     local nowColor = theme.now
     if style.nowColor ~= "theme" then local r, gg, b = Hex(style.nowColor) nowColor = { r, gg, b } end
@@ -183,16 +198,16 @@ function Methods:SetStyle(style)
                 lane.name:SetTextColor(color[1], color[2], color[3], 1)
                 lane.name:SetText(info.label)
                 local edge = g.mirrored and "TOPRIGHT" or "TOPLEFT"
+                local side = g.mirrored and "RIGHT" or "LEFT"
                 local sign = g.mirrored and -1 or 1
-                local labelY = y - laneHeight + textRoom + 4
-                lane.glyph:SetPoint(edge, f, edge, sign * 5, -labelY)
-                lane.name:SetPoint(edge, f, edge, sign * 20, -labelY - 1)
+                lane.glyph:SetPoint(side, f, edge, sign * 2, -(y - 4))
+                lane.name:SetPoint(side, f, edge, sign * 18, -(y - 4))
             end
         end
     end
 
     -- history trail behind NOW, one wisp across all lanes
-    local reach = math.max(1, math.min(style.history, nowX - 2))
+    local reach = math.max(1, math.min(style.history, nowX - gutter - 2))
     self.history:ClearAllPoints()
     self.history:SetShown(style.history > 0)
     self.history:SetSize(reach, math.min(48, count * laneHeight))
@@ -288,8 +303,15 @@ function Methods:Dress(slot)
     local r, g, b = Hex(style.textColor)
     slot.text:SetTextColor(r, g, b, 1)
     slot.text:ClearAllPoints()
-    local row = (slot.lift or 0) > 0 and self.style.fontSize + 1 or 0
-    slot.text:SetPoint("TOP", slot.icon, "BOTTOM", 0, -(slot.lift or 0) - row - 5)
+    if self.g and self.g.rows > 1 then slot.text:SetPoint("TOP", slot.icon, "TOP", 0, -1)
+    else slot.text:SetPoint("TOP", slot.icon, "BOTTOM", 0, -5) end
+end
+
+-- which fixed row an ability uses; 0 sits on the rail
+function Methods:Row(slot)
+    local g = self.g
+    local row = ((slot.entry.index or slot.serial) - 1) % g.rows
+    slot.row, slot.lift = row, row * g.step
 end
 
 function Methods:Slot(entry)
@@ -307,15 +329,19 @@ function Methods:Slot(entry)
             slot.text = slot.icon:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             slot.count = slot.icon:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             slot.count:SetPoint("BOTTOMRIGHT", 2, -2)
+            -- a fine stem from the icon down to the rail
+            slot.pin = slot.icon:CreateTexture(nil, "BACKGROUND")
+            slot.pin:SetPoint("TOP", slot.icon, "BOTTOM", 0, -1)
             self.serial = (self.serial or 0) + 1
             slot.serial = self.serial
         end
         self.slots[entry.key] = slot
     end
+    -- a ride is re-sent on every cooldown event: restyle the slot only when it changes hands
+    local fresh = slot.entry ~= entry
     slot.entry = entry
-    slot.lift = self.style.layering == "stagger" and slot.serial % 2 == 0 and 5 or 0
     slot.art:SetTexture(entry.texture)
-    self:Dress(slot)
+    if fresh then self:Dress(slot) end
     return slot
 end
 
@@ -353,6 +379,10 @@ function Methods:Place(slot)
     local entry, g, style = slot.entry, self.g, self.style
     if not entry or not g then return end
     local i = self:LaneOf(entry)
+    self:Row(slot)
+    local rail = style.theme.rail
+    slot.pin:SetSize(1, slot.lift + 3)
+    slot.pin:SetColorTexture(rail[1], rail[2], rail[3], 0.75)
     local y = g.railY[i] - style.iconSize / 2 - 3 - slot.lift
     local f, icon, bar = self.frame, slot.icon, slot.bar
     if Hidden(self, entry) or entry.state == "idle" then
@@ -361,7 +391,7 @@ function Methods:Place(slot)
         return
     end
     icon:ClearAllPoints()
-    icon:SetFrameLevel(f:GetFrameLevel() + 2 + slot.serial % 12)
+    icon:SetFrameLevel(f:GetFrameLevel() + 2 + (g.rows - 1 - slot.row) * 4 + slot.serial % 4)
     if entry.state == "held" then
         Unbind(slot)
         bar:Hide()
@@ -438,8 +468,10 @@ end
 ---------------------------------------------------------------------------
 function Methods:LayoutDock()
     local g, style, f = self.g, self.style, self.frame
+    local lanes = g.count > 1 and style.dockSide == "before"
     local size = math.floor(style.iconSize * 0.92)
-    local shown = 0
+    if lanes then size = math.min(size, g.laneHeight - 4) end
+    local shown, perLane, lowest = 0, {}, nil
     for i = 1, math.max(#self.docked, #self.dock) do
         local entry = self.docked[i]
         local button = self.dock[i]
@@ -453,7 +485,10 @@ function Methods:LayoutDock()
                 self.dock[i] = button
             end
             shown = shown + 1
-            local step = (shown - 1) * (size + math.max(3, style.iconGap + 2))
+            local lane = self:LaneOf(entry)
+            local place = shown
+            if lanes then perLane[lane] = (perLane[lane] or 0) + 1; place = perLane[lane] end
+            local step = (place - 1) * (size + math.max(3, style.iconGap + 2))
             local sign = self:Past()
             button.icon:SetSize(size, size)
             Border(button.icon, button.border, button.shade, style.iconBorder)
@@ -462,7 +497,9 @@ function Methods:LayoutDock()
             button.icon:ClearAllPoints()
             if style.dockSide == "before" then
                 local edge = g.mirrored and "LEFT" or "RIGHT"
-                button.icon:SetPoint(edge, f, g.mirrored and "TOPRIGHT" or "TOPLEFT", sign * (8 + step), -(g.railY[g.count] - size / 2))
+                local y = lanes and g.railY[lane] - 4 or g.railY[g.count] - size / 2
+                button.icon:SetPoint(edge, f, g.mirrored and "TOPRIGHT" or "TOPLEFT", sign * (14 + step), -y)
+                if place == 1 and (not lowest or lane > lowest.lane) then lowest = { lane = lane, icon = button.icon } end
             else
                 local x = self:X(0) - sign * step
                 if style.dockSide == "above" then button.icon:SetPoint("BOTTOM", f, "TOPLEFT", x, 6)
@@ -479,7 +516,7 @@ function Methods:LayoutDock()
     self.dockText:SetShown(shown > 0 and style.nowLabel)
     if shown > 0 then
         self.dockText:ClearAllPoints()
-        self.dockText:SetPoint("TOP", self.dock[1].icon, "BOTTOM", 0, -3)
+        self.dockText:SetPoint("TOP", lowest and lowest.icon or self.dock[1].icon, "BOTTOM", 0, -3)
         self.dockText:SetTextColor(style.theme.mote[1], style.theme.mote[2], style.theme.mote[3], 0.9)
     end
 end
@@ -564,7 +601,8 @@ function Methods:Draw(e)
     local scale = 1
     if e.pop and t < hold then scale = 1 + 0.38 * Ease(t / hold)
     elseif e.pop then scale = 1 + 0.38 * math.max(0, 1 - (t - hold) / 0.2) end
-    local x = e.x + (e.slide and self:Past() * math.min(style.history, self.g.nowX) * Ease(p) or 0)
+    local room = math.max(0, math.min(style.history, self.g.nowX - self.g.gutter - size / 2))
+    local x = e.x + (e.slide and self:Past() * room * Ease(p) or 0)
     e.icon:SetSize(size * scale, size * scale)
     e.icon:ClearAllPoints()
     e.icon:SetPoint("CENTER", f, "TOPLEFT", x, -e.y)
@@ -598,11 +636,11 @@ function Methods:Draw(e)
 end
 
 -- advances effects and feeds live bars; returns true while it needs to run again
-function Methods:Update(elapsed)
+function Methods:Update(elapsed, hidden)
     local busy = false
     for _, slot in pairs(self.slots) do
         if slot.entry and slot.entry.state == "riding" and slot.entry.dur then
-            self:Feed(slot)
+            if not hidden then self:Feed(slot) end    -- nothing to move while the rail is not shown
             busy = true
         end
     end
