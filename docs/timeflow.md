@@ -58,7 +58,7 @@ Settings Center: Combat > Timeflow (`pages/Timeflow.lua`, `center/Timeflow.lua`)
 
 ## 4. Known limits
 
-- Icons cannot be spread apart by time. Each ability keeps a fixed row (two rows by default, three optional) with its countdown on the icon; two abilities in the same row with near-equal times still overlap.
+- Icons cannot be spread apart by time. Precision uses two fixed rows per ability (countdown under the lower, over the raised); Three rows puts the countdown on the icon over a dark plate; Command uses one row per lane with the countdown underneath. Two abilities in the same row with near-equal times still overlap.
 - At most 24 abilities are shown at once.
 - Items, trinkets and charges are written from the API documentation only and are not to be advertised yet.
 - Timeflow is not part of a whole shared setup, which is at its 1,000-value limit. Profiles keep all of it.
@@ -79,25 +79,27 @@ Switched off: no events registered and no update script. Idle (nothing cooling):
 
 ## 5. In-game walkthrough
 
-Restart the game fully (new files and artwork). Out of combat:
+Deploy the branch head and restart the game fully (new files and artwork). Out of combat:
 
-1. Settings Center > Combat > Timeflow: turn it on. Check the Abilities tab lists your spells; add any that are missing.
-2. Pick each preset on Overview. Open the Simulation tab and watch a few scenarios.
+1. Settings Center > Combat > Timeflow: turn it on. On Abilities, check your spells are listed, add any missing, and pick a row to see its panel.
+2. On Overview try Precision, Minimal and Command. On Design, click parts of the preview (including the ready dock) and use the playback bar.
 3. `/tui timeflow move` (or EllesmereUI Unlock Mode) to place it, right-click to save.
 
 Then on a training dummy or a safe mob:
 
 | Check | Expected |
 |---|---|
-| First cast of an ability in combat | Icon appears to the right and slides left, countdown counts down |
+| First cast of an ability in combat | Icon appears to the right and slides left; countdown in seconds, readable |
 | Cast before the pull, then engage | Keeps moving through combat start and end |
 | Instant with no cooldown | Never appears |
 | Let one finish | One pulse at NOW (or a move to the ready dock), then a short trail |
 | Icon against the countdown near NOW | Both reach zero together |
-| Two or more cooling at once, in Command | Each moves in its own lane |
+| Several cooling at once | Rows (or lanes) stay put; countdowns stay readable |
+| A cooldown longer than 2 minutes | Shows minutes and seconds |
 | A reset or reduction, if you have one | Icon jumps to the new time |
 | A spell with charges | Count shown, recharge moves |
 | `/reload` with a cooldown running | Icon comes back in place, no pulse on load |
+| Set one to "Ready dock" | Waits beside NOW, not cut off, until used again |
 | A trinket (with "Show items" on) | Note whether it appears and times correctly |
 
-Finish with `/tui timeflow report` and screenshot it. `errors` should be 0.
+Finish with `/tui timeflow report` and `/tuidiag` (operation `timeflow.update`), and screenshot both. `errors` should be 0.
