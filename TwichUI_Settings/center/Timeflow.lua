@@ -151,7 +151,8 @@ local function Detail(parent, width, w)
         S.Refresh()
     end
     U.Text(panel, "Lane", "body", 0, 76, 100)
-    local lane = U.Place(C.Dropdown(w.ctx, panel, width - 120, Choices(Config.LANES), "core",
+    local laneChoices = Choices(Config.LANES)
+    local lane = U.Place(C.Dropdown(w.ctx, panel, width - 120, laneChoices, "core",
         function(v) Change("lane", v) end), panel, 120, 70)
     U.Text(panel, "When ready", "body", 0, 116, 110)
     local ready = U.Place(C.Dropdown(w.ctx, panel, width - 120, Choices(Config.BEHAVIORS), "pulse",
@@ -214,6 +215,7 @@ local function Detail(parent, width, w)
     function panel:Show_(e)
         icon:SetTexture(e.icon or 134400)
         name:SetText(e.name)
+        for i, entry in ipairs(Config.LANES) do laneChoices[i].label = Config.LaneName(entry[1]) end
         lane:SetValue(e.lane)
         ready:SetValue(e.ready)
         countdown:SetValue(e.countdown)
@@ -326,6 +328,16 @@ local function Abilities(parent, width, w)
             S.Refresh()
         end }), parent, 0, top + 42)
     w.focus.timeflowAbilities = add
+    local suggest = U.Button(parent, "Use suggested set", width - 170, top + 48, 170, function()
+        if S.reviewPrivacy or not Config.CanEdit() then return end
+        Catalog.Build(false)
+        local n = Catalog.Suggest()
+        said:SetText(n > 0 and ("%d of your class's cooldowns are now tracked and sorted into lanes."):format(n)
+            or "None of the suggested cooldowns are in your spellbook yet.")
+        S.Refresh()
+    end, "secondary", 28)
+    C.Tooltip(w.ctx, suggest, { title = "Tracks your class's usual cooldowns. Your own lanes and removals stay. English names only.",
+        width = 260 })
 
     local headTop = top + 124
     local laneW, readyW = 106, 134
@@ -343,6 +355,22 @@ local function Abilities(parent, width, w)
     for i, lane in ipairs(Config.LANES) do lanes[i] = { value = lane[1], label = lane[2] } end
     for i, behavior in ipairs(Config.BEHAVIORS) do behaviors[i] = { value = behavior[1], label = behavior[2] } end
 
+    -- lane names, under the list
+    local namesTitle = U.Text(parent, "Lane names", "caption", 0, listTop, 120)
+    local names = {}
+    for i, lane in ipairs(Config.LANES) do
+        local key = Config.LaneKey(lane[1])
+        local box = C.Input(w.ctx, parent, 150, Config.Get(key), function() end)
+        box:SetMaxLetters(16)
+        box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        box:HookScript("OnEditFocusLost", function(self)
+            if S.reviewPrivacy or not Config.CanEdit() then return end
+            local text = (self:GetText() or ""):match("^%s*(.-)%s*$")
+            if text == "" or not Config.Valid(key, text) then text = Config.DEFAULTS[key] end
+            if text ~= Config.Get(key) then Config.Set(key, text); S.Refresh() end
+        end)
+        names[i] = box
+    end
     local rows = {}
     local function Change(row, field, value)
         if S.reviewPrivacy or not row.entry then return end
@@ -440,7 +468,17 @@ local function Abilities(parent, width, w)
         if not said:GetText() or said:GetText() == "" or said:GetText():find("on the timeline") then
             said:SetText(("%d of %d abilities on the timeline."):format(tracked, Catalog.MAX))
         end
-        parent:SetHeight(listTop + math.max(1, shown) * ROW + 8)
+        local below = listTop + math.max(1, shown) * ROW + 10
+        U.Place(namesTitle, parent, 0, below)
+        for i, lane in ipairs(Config.LANES) do
+            local text = Config.LaneName(lane[1])
+            lanes[i].label = text
+            U.Place(names[i], parent, (i - 1) * 158, below + 20)
+            if not names[i]:HasFocus() then names[i]:SetText(text) end
+            names[i]:SetEnabled(Config.CanEdit())
+        end
+        for i = 1, shown do rows[i].lane:SetValue(list[i].lane) end
+        parent:SetHeight(below + 60)
         if state.show then state.show() end
     end
     parent:HookScript("OnShow", function() state.open = true; paint() end)

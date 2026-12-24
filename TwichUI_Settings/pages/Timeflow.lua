@@ -141,6 +141,11 @@ local function Build()
     K.Header("Visibility and placement")
     section = "visibility"
     Row(nil, "visibility", "Show", "choice")
+    Row(nil, "hideMounted", "Hide while mounted or on a flight", "check")
+    Row(nil, "hideDead", "Hide while dead", "check")
+    Row(nil, "instanceOnly", "Only in dungeons, raids and battlegrounds", "check")
+    Row(nil, "groupOnly", "Only in a group", "check")
+    Row(nil, "idleOpacity", "Opacity out of combat (%)", "slider", "Lower it to let the timeline recede until a fight starts.")
     section = "place"
     Button("Move Timeflow", "Move", "Drag it on screen, then right-click to save. Not available in combat.", function()
         if not R.Timeflow.Move(true) then R.Print("Turn Timeflow on and leave combat to move it.") end

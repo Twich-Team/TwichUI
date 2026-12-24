@@ -18,13 +18,15 @@ C.DEFAULTS = {
     tick180 = true, tickEnd = true, iconOpacity = 100, dockLabel = true, font = "Friz Quadrata TT", fontSize = 11, textColor = "FFF2E6C8",
     nowColor = "theme", iconBorder = "brass", background = 0, railOpacity = 90,
     dock = true, dockSide = "before", laneCore = true, laneDefensive = true, laneUtility = true,
+    hideMounted = false, hideDead = false, instanceOnly = false, groupOnly = false, idleOpacity = 100,
+    laneCoreName = "Core", laneDefensiveName = "Defensive", laneUtilityName = "Utility",
     autoTrack = true, minCooldown = 3, items = false, readySound = "Gilded Confirmation 3",
     x = 0, y = -190, frameScale = 100, unlockMode = false,
 }
 C.LIMITS = {
     intensity = { 0, 100 }, width = { 220, 800 }, iconSize = { 16, 48 }, laneHeight = { 28, 72 }, iconGap = { 0, 16 },
     nowPosition = { 8, 35 }, history = { 0, 120 }, fontSize = { 8, 18 }, background = { 0, 100 },
-    railOpacity = { 10, 100 }, iconOpacity = { 10, 100 }, nowSize = { 8, 24 }, tickSize = { 6, 18 }, tickOpacity = { 10, 100 }, tickLength = { 0, 20 }, minCooldown = { 2, 120 }, x = { -3000, 3000 }, y = { -2000, 2000 }, frameScale = { 50, 200 },
+    railOpacity = { 10, 100 }, iconOpacity = { 10, 100 }, nowSize = { 8, 24 }, idleOpacity = { 10, 100 }, tickSize = { 6, 18 }, tickOpacity = { 10, 100 }, tickLength = { 0, 20 }, minCooldown = { 2, 120 }, x = { -3000, 3000 }, y = { -2000, 2000 }, frameScale = { 50, 200 },
 }
 C.CHOICES = {
     preset = { { "minimal", "Minimal" }, { "precision", "Precision (recommended)" }, { "command", "Command" } },
@@ -45,7 +47,7 @@ C.CHOICES = {
     nowColor = { { "theme", "Theme color" }, { "FFFFF4D6", "Ivory" }, { "FFE9B856", "Gold" }, { "FF8FD3FF", "Frost" },
         { "FF9BE27A", "Verdant" }, { "FFC39BFF", "Violet" } },
 }
-C.STRINGS = { tickFont = true, font = true, readySound = true }
+C.STRINGS = { laneCoreName = true, laneDefensiveName = true, laneUtilityName = true, tickFont = true, font = true, readySound = true }
 for _, part in ipairs({ "now", "tick", "dock", "lane" }) do C.CHOICES[part .. "Outline"] = C.CHOICES.textOutline end
 C.LANES = { { "core", "Core" }, { "defensive", "Defensive" }, { "utility", "Utility" } }
 C.BEHAVIORS = { { "fade", "Fade" }, { "pulse", "Pulse & fade" }, { "sound", "Sound & fade" }, { "dock", "Ready dock" } }
@@ -101,6 +103,10 @@ function C.Get(key)
     if value ~= nil and C.Valid(key, value) then return value end
     return C.DEFAULTS[key]
 end
+
+-- a lane as the player calls it
+function C.LaneKey(id) return "lane" .. id:sub(1, 1):upper() .. id:sub(2) .. "Name" end
+function C.LaneName(id) return C.Get(C.LaneKey(id)) end
 
 function C.Subscribe(fn) listeners[#listeners + 1] = fn end
 function C.Notify(key)

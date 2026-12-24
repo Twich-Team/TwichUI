@@ -29,7 +29,7 @@ function M.Style(overrides)
         local lanes = {}
         for _, lane in ipairs(C.LANES) do
             if style["lane" .. lane[1]:sub(1, 1):upper() .. lane[1]:sub(2)] then
-                lanes[#lanes + 1] = { id = lane[1], label = lane[2] }
+                lanes[#lanes + 1] = { id = lane[1], label = C.LaneName(lane[1]) }
             end
         end
         style.lanes = lanes
@@ -46,11 +46,26 @@ function M.ReadySound(force)
     if path then PlaySoundFile(path, "SFX") end
 end
 
+-- the places and moments the player has ruled out
+local function RuledOut()
+    if C.Get("hideDead") and UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return true end
+    if C.Get("hideMounted") and ((IsMounted and IsMounted()) or (UnitOnTaxi and UnitOnTaxi("player"))) then return true end
+    if C.Get("instanceOnly") and IsInInstance and not IsInInstance() then return true end
+    if C.Get("groupOnly") and IsInGroup and not IsInGroup() then return true end
+    return false
+end
+local PLACE_EVENTS = { "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "PLAYER_DEAD",
+    "PLAYER_ALIVE", "PLAYER_UNGHOST", "GROUP_ROSTER_UPDATE", "ZONE_CHANGED_NEW_AREA" }
+local PLACE = {}
+for _, e in ipairs(PLACE_EVENTS) do PLACE[e] = true end
+
 local function Visibility()
     if not holder then return end
     local mode = C.Get("visibility")
     local show = active and (moving or mode == "always" or Combat()
         or (mode == "busy" and (P.Busy() or #view.effects > 0 or view.dockShown and view.dockShown > 0)))
+    if show and not moving and RuledOut() then show = false end
+    holder:SetAlpha((moving or Combat()) and 1 or C.Get("idleOpacity") / 100)
     holder:SetShown(show and true or false)
 end
 
@@ -138,7 +153,9 @@ local function Retrack(scanBook)
 end
 
 local function OnEvent(_, event)
-    if event == "PLAYER_REGEN_DISABLED" then
+    if PLACE[event] then
+        Visibility()
+    elseif event == "PLAYER_REGEN_DISABLED" then
         if moving then M.Move(false) end
         Visibility()
     elseif event == "PLAYER_REGEN_ENABLED" then
@@ -182,6 +199,7 @@ local function Enable()
     active = true
     P.sink = sink
     for _, e in ipairs(EVENTS) do pcall(events.RegisterEvent, events, e) end
+    for _, e in ipairs(PLACE_EVENTS) do pcall(events.RegisterEvent, events, e) end
     if C.Get("items") then for _, e in ipairs(ITEM_EVENTS) do pcall(events.RegisterEvent, events, e) end end
     Restyle()
     Retrack(true)
@@ -264,7 +282,17 @@ function M.Report()
     for _, e in ipairs(K.all or {}) do if e.tracked then wanted = wanted + 1 end end
     print(("not shown, over the limit of %d: %d | text binding error: %s"):format(K.MAX,
         math.max(0, wanted - K.MAX), view and view.lastError and "yes" or "no"))
-    print("frame cost: /tuidiag, operation timeflow.update")
+    local noTime = 0
+    for _, e in ipairs(P.entries) do if e.unread then noTime = noTime + 1 end end
+    print(("abilities the client gave no timing for: %d | items tracked (experimental): %d"):format(noTime,
+        (function() local n = 0 for _, e in ipairs(P.entries) do if e.source == "item" then n = n + 1 end end return n end)()))
+    if view and debugprofilestop then
+        -- measured on request, on the rail as it is now; /tuidiag records it over real play
+        local from = debugprofilestop()
+        for _ = 1, 50 do view:Update(0) end
+        print(("one update of the rail now: %.3f ms (%d moving) | over time: /tuidiag, timeflow.update"):format(
+            (debugprofilestop() - from) / 50, riding))
+    end
     print(("errors %d%s"):format(s.errors, P.firstError and (" | first: " .. P.firstError) or ""))
 end
 

@@ -91,6 +91,12 @@ do
     for _, mark in ipairs(shown) do assert(mark.seconds ~= 5 and mark.seconds ~= 120) end
 end
 
+do   -- lane names
+    TwichUIDB.ui.timeflow.version = 1
+    assert(C.LaneName("core") == "Core" and C.Set("laneCoreName", "Damage") and C.LaneName("core") == "Damage")
+    assert(not C.Set("laneCoreName", ""))
+end
+
 -- sample playback: every scenario plays through on a stub renderer, and finished abilities complete
 local done, view = 0, {}
 view.slots = setmetatable({}, { __index = function() return {} end })

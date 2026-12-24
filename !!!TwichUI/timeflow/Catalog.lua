@@ -155,6 +155,54 @@ function K.Remove(name, gone)
     return C.SetRule(name, "removed", gone and true or nil)
 end
 
+-- Each class's cooldowns worth watching, by lane. English names, as the Era spellbook writes them; only the ones
+-- this character has learned are used.
+local function Set(core, defensive, utility) return { core = core, defensive = defensive, utility = utility } end
+K.SUGGESTED = {
+    PRIEST = Set({ "Mind Blast", "Prayer of Mending", "Devouring Plague", "Inner Focus", "Power Infusion", "Shadowfiend" },
+        { "Power Word: Shield", "Desperate Prayer", "Fear Ward", "Elune's Grace" },
+        { "Psychic Scream", "Fade", "Silence", "Lightwell" }),
+    DRUID = Set({ "Swiftmend", "Nature's Swiftness", "Faerie Fire (Feral)", "Hurricane" },
+        { "Barkskin", "Frenzied Regeneration", "Survival Instincts", "Nature's Grasp" },
+        { "Bash", "Feral Charge", "Dash", "Innervate", "Rebirth", "Tranquility" }),
+    MAGE = Set({ "Fire Blast", "Cone of Cold", "Blast Wave", "Combustion", "Arcane Power", "Presence of Mind" },
+        { "Ice Barrier", "Ice Block", "Fire Ward", "Frost Ward", "Cold Snap" },
+        { "Frost Nova", "Blink", "Counterspell", "Evocation" }),
+    WARRIOR = Set({ "Mortal Strike", "Bloodthirst", "Whirlwind", "Overpower", "Shield Slam", "Revenge", "Death Wish",
+        "Recklessness", "Bloodrage" }, { "Shield Wall", "Last Stand", "Retaliation", "Shield Block" },
+        { "Charge", "Intercept", "Pummel", "Shield Bash", "Intimidating Shout", "Berserker Rage", "Disarm" }),
+    ROGUE = Set({ "Adrenaline Rush", "Blade Flurry", "Cold Blood", "Preparation" }, { "Evasion", "Vanish" },
+        { "Kick", "Gouge", "Blind", "Kidney Shot", "Sprint" }),
+    WARLOCK = Set({ "Shadowburn", "Conflagrate", "Amplify Curse", "Soul Fire", "Fel Domination" }, { "Shadow Ward" },
+        { "Death Coil", "Howl of Terror" }),
+    PALADIN = Set({ "Judgement", "Holy Shock", "Consecration", "Exorcism", "Hammer of Wrath", "Holy Wrath", "Divine Favor" },
+        { "Divine Shield", "Divine Protection", "Blessing of Protection", "Lay on Hands" },
+        { "Hammer of Justice", "Blessing of Freedom", "Repentance" }),
+    HUNTER = Set({ "Aimed Shot", "Multi-Shot", "Arcane Shot", "Rapid Fire", "Bestial Wrath" },
+        { "Deterrence", "Feign Death", "Disengage" },
+        { "Concussive Shot", "Scatter Shot", "Intimidation", "Freezing Trap", "Flare" }),
+    SHAMAN = Set({ "Earth Shock", "Flame Shock", "Chain Lightning", "Stormstrike", "Elemental Mastery", "Nature's Swiftness" },
+        {}, { "Frost Shock", "Grounding Totem", "Earthbind Totem", "Fire Nova Totem", "Mana Tide Totem" }),
+}
+
+-- Tracks the suggested abilities this character knows. A lane you chose stays, and so does anything you removed.
+-- Returns how many are on the list because of it.
+function K.Suggest()
+    local class = UnitClass and select(2, UnitClass("player"))
+    local set, known = K.SUGGESTED[class or ""], 0
+    if not set then return 0 end
+    for _, lane in ipairs(C.LANES) do
+        for _, name in ipairs(set[lane[1]]) do
+            if book.names and book.names[name] and not C.Rule(name, "removed") then
+                known = known + 1
+                if C.Rule(name, "lane") == nil then C.SetRule(name, "lane", lane[1]) end
+                if C.Rule(name, "track") ~= true then C.SetRule(name, "track", true) end
+            end
+        end
+    end
+    return known
+end
+
 -- Adds a spell by name or ID; returns its name
 function K.Add(text)
     local info = C_Spell and Call(C_Spell.GetSpellInfo, tonumber(text) or text)

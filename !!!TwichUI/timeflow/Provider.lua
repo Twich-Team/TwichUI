@@ -125,6 +125,7 @@ function P.Refresh(source)
         if source or e.state ~= "idle" then
             if e.source ~= "item" then e.id = Override(e.base) end
             local active, enabled, onGCD, charges = Read(e, source)
+            e.unread = (active == nil or enabled == nil) or nil
             if active == nil or enabled == nil then
                 P.stats.unknown = P.stats.unknown + 1
             elseif not enabled then
@@ -149,6 +150,7 @@ function P.Refresh(source)
                         end
                         Sink("Ride", e)
                     elseif e.state == "riding" then
+                        e.unread = true
                         P.stats.unknown = P.stats.unknown + 1
                         Stop(e)     -- no duration is not a completion
                     end
