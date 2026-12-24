@@ -1,0 +1,1429 @@
+{
+  "version": 2,
+  "feature": "TwichUI Auraweave",
+  "kit": "TwichUI-Auraweave-v1.0",
+  "sourceManifestSha256": "5a5795583b2f5a7ea96740ed4040e80e8a3691ee0c5a9f7d65def7c738f29900",
+  "sourceValidationSha256": "c5b7825c87756aae8a736129f7d0af7ffe70b7505460563885e00db43b2ad549",
+  "policy": "Original 13 fills/tracks retained; all 13 FX and 2 flipbooks copied byte-for-byte. 32 opaque derived fills use original Minimal material + gradient masks + a bounded 3-bit component set. No reference image pixels, icons, fonts or external addon code.",
+  "nativeValidation": "Precomposed fill clipping is the StatusBar path; actual Forever texture loading, zero-fill, tint and UI-scale appearance pending client probe. Animated overlays are preview-only.",
+  "files": [
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/arcane_ink.tga",
+      "source": "art/runtime/fill/arcane_ink.tga",
+      "sha256": "3aa0b15f9861dfd11fa62ed77d7768d2f167775a6f9c2aba609274a1be5de41b",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/fire_ink.tga",
+      "source": "art/runtime/fill/fire_ink.tga",
+      "sha256": "936378c33c319854fe928788d20c7703c27cf5773a0b29dbb88011477971df47",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/frost_ink.tga",
+      "source": "art/runtime/fill/frost_ink.tga",
+      "sha256": "47a247665e928113f071689ad6a4fc7cdd6c1bb4b11503b35032036d59aa13b0",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/holy_ink.tga",
+      "source": "art/runtime/fill/holy_ink.tga",
+      "sha256": "aac76ebae6aecb4caf39f960969e3621d29116a0dd13b9418810d6406379a4c2",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/living_ink.tga",
+      "source": "art/runtime/fill/living_ink.tga",
+      "sha256": "42f2c1a2975870c509b17a9c0638763773e9a2d0f69ff136feb3244885a08509",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/minimal.tga",
+      "source": "art/runtime/fill/minimal.tga",
+      "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/nature_ink.tga",
+      "source": "art/runtime/fill/nature_ink.tga",
+      "sha256": "4662984cd05d606bfd77190ea5f5dc2b3ca86d1d15239211fb3004b53fc902c8",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/physical_ink.tga",
+      "source": "art/runtime/fill/physical_ink.tga",
+      "sha256": "cf255c47a6d49743bd9ee26d6e8dbc65bf3eb929c260b068e9db14bbff9aec8b",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fill/shadow_ink.tga",
+      "source": "art/runtime/fill/shadow_ink.tga",
+      "sha256": "af91e43a70fa1d66101d8af8aad9496542831d563ffbae3915ce3302788b9825",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Native StatusBar static precomposed fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/track/brushed_metal.tga",
+      "source": "art/runtime/track/brushed_metal.tga",
+      "sha256": "5c506f9a5287728d467c404691d264040d9363a87e5f57c4f260008d9c78563a",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Full track behind native fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/track/charcoal.tga",
+      "source": "art/runtime/track/charcoal.tga",
+      "sha256": "360ab968ae21b3f92c0f1f3e138d70e210b911f8ad99dc62282e4c1322f391d3",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Full track behind native fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/track/graphite.tga",
+      "source": "art/runtime/track/graphite.tga",
+      "sha256": "c1f8ea948780ff9f6a6f10341582941ea78777cad45761172b94d48c3b9fc51e",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Full track behind native fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/track/warm_leather.tga",
+      "source": "art/runtime/track/warm_leather.tga",
+      "sha256": "a51b55cd9ec5c9ea1861f48e093a59351ef8b529cfc971d15ba5ae9ffaa90b77",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Full track behind native fill"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fx/arcane_threads.tga",
+      "source": "art/runtime/fx/arcane_threads.tga",
+      "sha256": "7876098dc31e115b20c824fd85eb22fb7045a57d03228de8ae356dede671de63",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fx/edge_line.tga",
+      "source": "art/runtime/fx/edge_line.tga",
+      "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fx/edge_shimmer.tga",
+      "source": "art/runtime/fx/edge_shimmer.tga",
+      "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fx/fire_embers.tga",
+      "source": "art/runtime/fx/fire_embers.tga",
+      "sha256": "e3af3096a3d6dff9567e964f8307079430b1f9358970b0ff352f48fcb9501776",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fx/frost_crystals.tga",
+      "source": "art/runtime/fx/frost_crystals.tga",
+      "sha256": "809185dc3f41d16903dc2f346ac12703356ff67b968c4deed4ccd93c5b5c226b",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fx/holy_rays.tga",
+      "source": "art/runtime/fx/holy_rays.tga",
+      "sha256": "f05c61b99884c90e1ee88193b444fe02f36d4a0f28ee3013b4437965d93ed9fe",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fx/nature_veins.tga",
+      "source": "art/runtime/fx/nature_veins.tga",
+      "sha256": "ac18dd37fecb8ce2c1caf3dea4f159f0f5e415df5cd9a2f194cac15abe7fc275",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fx/physical_sheen.tga",
+      "source": "art/runtime/fx/physical_sheen.tga",
+      "sha256": "78d88451b6acca6853db566cc5ac52276ccfecabf847e8cd39c7d0a07e3e7bd3",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fx/shadow_threads.tga",
+      "source": "art/runtime/fx/shadow_threads.tga",
+      "sha256": "b22c04e362a4fbe4e39db6d7cff395ce65bead7921ceb04c7ae4fbf4fe240b3b",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/fx/tip_glint.tga",
+      "source": "art/runtime/fx/tip_glint.tga",
+      "sha256": "e984737c8e862f13ed59c545393699b78400f0d64b55e977a2920ea3ffe2fe3e",
+      "bytes": 16402,
+      "width": 64,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/flipbook/edge_shimmer_breath_8f.tga",
+      "source": "art/runtime/flipbook/edge_shimmer_breath_8f.tga",
+      "sha256": "e5547f7d4cc90e5409d86144007624f9ae6df4d55cef30d88d69353731b0937f",
+      "bytes": 1048594,
+      "width": 2048,
+      "height": 128,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/flipbook/sparse_motes_breath_8f.tga",
+      "source": "art/runtime/flipbook/sparse_motes_breath_8f.tga",
+      "sha256": "46c20201908f12d04b05369907e6a9e52debfd0305f3041a44b7b023df183dbf",
+      "bytes": 1048594,
+      "width": 2048,
+      "height": 128,
+      "origin": "top-left",
+      "purpose": "Preview-only clipped decorative layer; original owner-supplied bytes"
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/shadow_0.tga",
+      "source": null,
+      "sha256": "20e589e07592d74c1de91204f7bacc71afe11ede5228ee5c44d97ba3041d14f5",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 0,
+      "theme": "shadow",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/shadow_1.tga",
+      "source": null,
+      "sha256": "40d641640c720bfb7c2dc15fdae5ca9527c073f0ae76f57544ecf300cd018525",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 1,
+      "theme": "shadow",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/shadow_2.tga",
+      "source": null,
+      "sha256": "6de952bbf95debd9ffd4596b1b2137b1178ccc9c02cddc0b945341f6cf821143",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 2,
+      "theme": "shadow",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/shadow_threads.tga",
+          "sha256": "b22c04e362a4fbe4e39db6d7cff395ce65bead7921ceb04c7ae4fbf4fe240b3b"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/shadow_3.tga",
+      "source": null,
+      "sha256": "91a58b1afc931d3ac7541b23de7030e3e04b8613e3f5298777d2c60bec98ecd3",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 3,
+      "theme": "shadow",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/shadow_threads.tga",
+          "sha256": "b22c04e362a4fbe4e39db6d7cff395ce65bead7921ceb04c7ae4fbf4fe240b3b"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/shadow_4.tga",
+      "source": null,
+      "sha256": "1ea7fb41f1d7a5fcb6e19e345f25ef564a73971f76f6bfeb3fd656de3da2f2ca",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 4,
+      "theme": "shadow",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/shadow_5.tga",
+      "source": null,
+      "sha256": "95de5b005521e69cc457dc4330860ea59f7a38815763a06e3445cfc8d240aa23",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 5,
+      "theme": "shadow",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/shadow_6.tga",
+      "source": null,
+      "sha256": "3fa865d65ad77e4d74a13478964278f8ba524df7abb4548642170f0627d96b0b",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 6,
+      "theme": "shadow",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/shadow_threads.tga",
+          "sha256": "b22c04e362a4fbe4e39db6d7cff395ce65bead7921ceb04c7ae4fbf4fe240b3b"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/shadow_7.tga",
+      "source": null,
+      "sha256": "68074f9d8f42f0bba2cb13e269b9e2412fc6f0400b42137e3b3be935e82e33c1",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 7,
+      "theme": "shadow",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/shadow_threads.tga",
+          "sha256": "b22c04e362a4fbe4e39db6d7cff395ce65bead7921ceb04c7ae4fbf4fe240b3b"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/holy_2.tga",
+      "source": null,
+      "sha256": "fe4904696f1e2f0b195c331cf8686ce518b5fbd6a80ccf1d7bac8d4e4f6c852c",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 2,
+      "theme": "holy",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/holy_rays.tga",
+          "sha256": "f05c61b99884c90e1ee88193b444fe02f36d4a0f28ee3013b4437965d93ed9fe"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/holy_3.tga",
+      "source": null,
+      "sha256": "00f185ea89e513a263be372710130e73f85d790f6cbec1d8ea21d2f910b18cc8",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 3,
+      "theme": "holy",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/holy_rays.tga",
+          "sha256": "f05c61b99884c90e1ee88193b444fe02f36d4a0f28ee3013b4437965d93ed9fe"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/holy_6.tga",
+      "source": null,
+      "sha256": "a9d104bdfbfe6081d501c4000c3f577853a7ecbb341f70c165378be2fb95641f",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 6,
+      "theme": "holy",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/holy_rays.tga",
+          "sha256": "f05c61b99884c90e1ee88193b444fe02f36d4a0f28ee3013b4437965d93ed9fe"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/holy_7.tga",
+      "source": null,
+      "sha256": "3165e6947d08d2ba8b50e6f8bec4d06e1a1f4de51e4c957cdb0aea1e811510cb",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 7,
+      "theme": "holy",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/holy_rays.tga",
+          "sha256": "f05c61b99884c90e1ee88193b444fe02f36d4a0f28ee3013b4437965d93ed9fe"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/fire_2.tga",
+      "source": null,
+      "sha256": "7c5e44b36436ee313e78ca0aff939270b40c48a3b6af9070d17eeae3a56b7b49",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 2,
+      "theme": "fire",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/fire_embers.tga",
+          "sha256": "e3af3096a3d6dff9567e964f8307079430b1f9358970b0ff352f48fcb9501776"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/fire_3.tga",
+      "source": null,
+      "sha256": "cffe04a3423492c20ad38dd7934afcbb166647ab504159075e2868b99115929a",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 3,
+      "theme": "fire",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/fire_embers.tga",
+          "sha256": "e3af3096a3d6dff9567e964f8307079430b1f9358970b0ff352f48fcb9501776"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/fire_6.tga",
+      "source": null,
+      "sha256": "4c35fa85741b0f5ba07f1c3f7dc409031e11cb3944e0c35aae242ac0dfb099ea",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 6,
+      "theme": "fire",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/fire_embers.tga",
+          "sha256": "e3af3096a3d6dff9567e964f8307079430b1f9358970b0ff352f48fcb9501776"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/fire_7.tga",
+      "source": null,
+      "sha256": "2c142c3f6b04609c68baecb8b44a07da5094280f6edb929131e26ab9cb9e325b",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 7,
+      "theme": "fire",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/fire_embers.tga",
+          "sha256": "e3af3096a3d6dff9567e964f8307079430b1f9358970b0ff352f48fcb9501776"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/nature_2.tga",
+      "source": null,
+      "sha256": "fdd856cbaee15c52b363475076cb2a324ab1f886231c6e2b5fe4751a2935dbcd",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 2,
+      "theme": "nature",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/nature_veins.tga",
+          "sha256": "ac18dd37fecb8ce2c1caf3dea4f159f0f5e415df5cd9a2f194cac15abe7fc275"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/nature_3.tga",
+      "source": null,
+      "sha256": "bcb3b9795b3517856eb21fdb4be6096b3cd03413a9893d2296f38a8346ee9521",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 3,
+      "theme": "nature",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/nature_veins.tga",
+          "sha256": "ac18dd37fecb8ce2c1caf3dea4f159f0f5e415df5cd9a2f194cac15abe7fc275"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/nature_6.tga",
+      "source": null,
+      "sha256": "b752c0a4afacdd24da77800a7cb55b388b8c986d60add68737c5a797ca986c67",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 6,
+      "theme": "nature",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/nature_veins.tga",
+          "sha256": "ac18dd37fecb8ce2c1caf3dea4f159f0f5e415df5cd9a2f194cac15abe7fc275"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/nature_7.tga",
+      "source": null,
+      "sha256": "6c3826256883b9af8e66f4e7b6e02d849be2054d525d03cfc487a31e5cb96863",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 7,
+      "theme": "nature",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/nature_veins.tga",
+          "sha256": "ac18dd37fecb8ce2c1caf3dea4f159f0f5e415df5cd9a2f194cac15abe7fc275"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/frost_2.tga",
+      "source": null,
+      "sha256": "ee4b99bee67e85aa0d0aa66ea4142323f01730db50283e73da19071ef707125a",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 2,
+      "theme": "frost",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/frost_crystals.tga",
+          "sha256": "809185dc3f41d16903dc2f346ac12703356ff67b968c4deed4ccd93c5b5c226b"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/frost_3.tga",
+      "source": null,
+      "sha256": "940e7d0a68a9db5dab1b399040ca311ee9b5e819da2d15a9cdaa2fdf04efc8e5",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 3,
+      "theme": "frost",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/frost_crystals.tga",
+          "sha256": "809185dc3f41d16903dc2f346ac12703356ff67b968c4deed4ccd93c5b5c226b"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/frost_6.tga",
+      "source": null,
+      "sha256": "a8e8d8240746b27563cd3bf29dc5b1e87cf158598f71867771995e866fcb571e",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 6,
+      "theme": "frost",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/frost_crystals.tga",
+          "sha256": "809185dc3f41d16903dc2f346ac12703356ff67b968c4deed4ccd93c5b5c226b"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/frost_7.tga",
+      "source": null,
+      "sha256": "06854f798c399522c055fa4e54f8276e7da5bc19a0727163000298640e28b81b",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 7,
+      "theme": "frost",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/frost_crystals.tga",
+          "sha256": "809185dc3f41d16903dc2f346ac12703356ff67b968c4deed4ccd93c5b5c226b"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/arcane_2.tga",
+      "source": null,
+      "sha256": "e3d4f3657d9e85036c1e4ca8c73fdefdd07d390668d8a16761bdb30b14f76345",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 2,
+      "theme": "arcane",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/arcane_threads.tga",
+          "sha256": "7876098dc31e115b20c824fd85eb22fb7045a57d03228de8ae356dede671de63"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/arcane_3.tga",
+      "source": null,
+      "sha256": "c94abed28a3767184f24ab158f7fc6de5d6a167b7bd875dbe4dcc0cb91a4ba7c",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 3,
+      "theme": "arcane",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/arcane_threads.tga",
+          "sha256": "7876098dc31e115b20c824fd85eb22fb7045a57d03228de8ae356dede671de63"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/arcane_6.tga",
+      "source": null,
+      "sha256": "4bb282f36e8822cfd5d78096690fcdbe8a45eeeb3641cf1cce02b4fc2cd89173",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 6,
+      "theme": "arcane",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/arcane_threads.tga",
+          "sha256": "7876098dc31e115b20c824fd85eb22fb7045a57d03228de8ae356dede671de63"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/arcane_7.tga",
+      "source": null,
+      "sha256": "ffa2fdc93e583dca9ec35fe14ba4164168dca6b60cfeed6a8bf757bf7937f9d2",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 7,
+      "theme": "arcane",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/arcane_threads.tga",
+          "sha256": "7876098dc31e115b20c824fd85eb22fb7045a57d03228de8ae356dede671de63"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/physical_2.tga",
+      "source": null,
+      "sha256": "e07ccfa4675108b8db71803b16e89df0789c79701a55c616d30193cf2c6e9091",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 2,
+      "theme": "physical",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/physical_sheen.tga",
+          "sha256": "78d88451b6acca6853db566cc5ac52276ccfecabf847e8cd39c7d0a07e3e7bd3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/physical_3.tga",
+      "source": null,
+      "sha256": "b58194fed274bfbe46f7d5b20b432386c5dc3196078aaf99babf6da43f6849c4",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 3,
+      "theme": "physical",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/physical_sheen.tga",
+          "sha256": "78d88451b6acca6853db566cc5ac52276ccfecabf847e8cd39c7d0a07e3e7bd3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/physical_6.tga",
+      "source": null,
+      "sha256": "d13e9b6a11282a2fcfdb66d05994738da991b054f088fd87128a260aa6d7da8d",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 6,
+      "theme": "physical",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/physical_sheen.tga",
+          "sha256": "78d88451b6acca6853db566cc5ac52276ccfecabf847e8cd39c7d0a07e3e7bd3"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/derived/physical_7.tga",
+      "source": null,
+      "sha256": "26b27d18791e54a20612bb83dc90318d50cb739d95162e629ba9a6b1f11ce819",
+      "bytes": 131090,
+      "width": 512,
+      "height": 64,
+      "origin": "top-left",
+      "purpose": "Opaque precomposed fill; engine clips all artwork",
+      "recipe": "minimal RGB*0.24; BLEND soft_gradient*0.22, base_gradient*0.72; bits edge_line*0.65+edge_shimmer*0.24 / theme*0.48 / sparse_motes*0.24",
+      "components": 7,
+      "theme": "physical",
+      "sources": [
+        {
+          "path": "art/runtime/fill/minimal.tga",
+          "sha256": "1dc5312d526bd339efdd77552a2c955bd72383a779450975c73044cc98f173d9"
+        },
+        {
+          "path": "art/runtime/fx/soft_gradient.tga",
+          "sha256": "1347332e08eb7f2a63d6125346f65bec7e083934567fe903bb724c9f6635cce5"
+        },
+        {
+          "path": "art/runtime/fx/base_gradient.tga",
+          "sha256": "f758803ac11fc527d4aef0c62258e055cb52bb111bd7dc28c149f4fd561d5399"
+        },
+        {
+          "path": "art/runtime/fx/edge_line.tga",
+          "sha256": "8672b865b1b512304b801400e66049271c3e86e2c960ce28a635bfb18a366406"
+        },
+        {
+          "path": "art/runtime/fx/edge_shimmer.tga",
+          "sha256": "df1ddf73640ba4465c48722e9865f02dc493f2d41820169f420b80778b80250c"
+        },
+        {
+          "path": "art/runtime/fx/physical_sheen.tga",
+          "sha256": "78d88451b6acca6853db566cc5ac52276ccfecabf847e8cd39c7d0a07e3e7bd3"
+        },
+        {
+          "path": "art/runtime/fx/sparse_motes.tga",
+          "sha256": "06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3"
+        }
+      ]
+    }
+  ]
+}

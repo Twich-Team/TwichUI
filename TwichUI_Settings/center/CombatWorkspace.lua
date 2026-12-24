@@ -8,7 +8,7 @@ local kinds={checkbox=true,dropdown=true,slider=true,swatch=true,button=true,sta
 function U.CombatWorkspace(w,spec)
     w.hasWorkspace=true
     w.contextualSettings=true
-    local master=({healerWatch="healerWatch",buffBack="buffBack",classBars="classBars",barGlows="barGlows",executeRange="executeRange",echoesOfFaith="echoesOfFaith"})[w.page]
+    local master=({healerWatch="healerWatch",buffBack="buffBack",classBars="classBars",barGlows="barGlows",executeRange="executeRange",echoesOfFaith="echoesOfFaith",auraweave="auraweave"})[w.page]
     -- Only saved configuration proxies may be edited while their feature is
     -- off. Preserve special gating, active group selection, placement and
     -- all button/secure actions. No switch is changed by this allowance.

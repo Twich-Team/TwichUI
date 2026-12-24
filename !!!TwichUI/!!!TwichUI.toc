@@ -470,6 +470,15 @@ echoes\Slots.lua
 echoes\Dawnweaver.lua
 echoes\Vfx.lua
 
+# Auraweave: native engine-driven current-target aura bars; Studio loads with Settings.
+auraweave\Config.lua
+auraweave\Media.lua
+auraweave\Appearance.lua
+auraweave\Effects.lua
+auraweave\Motion.lua
+auraweave\Position.lua
+auraweave\Native.lua
+
 # Return the Favor: a short list of the players who just buffed you; click one to buff them back (off until turned on).
 # Config.lua stores, Spells.lua knows the buffs (pure), Watch.lua reads your auras, List.lua draws the secure rows,
 # Unlock.lua is the optional EllesmereUI Unlock Mode mover. The settings are in TwichUI_Settings.

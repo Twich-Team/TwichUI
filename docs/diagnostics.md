@@ -115,6 +115,9 @@ uses an item, sends anything or makes up events. Each states its cost before you
 | `event:<EVENT>` | `Core.lua` event bus dispatch | event |
 | `bugsack.broker.update` | `modules/BugSackBroker.lua` current-session count, on BugSack's `UpdateDisplay` | hook |
 | `core.savedData`, `core.startupHook` (detail: hook index) | `Core.lua` ADDON_LOADED | init |
+| `auraweave.configure`, `auraweave.position` | `auraweave/Native.lua` coalesced public native configuration and `Position.lua` independent holder placement. Gauges count only owned containers/groups, its enabled target listener and pending configuration; no native aura/render state is observed. | layout |
+| `auraweave.preview` | `TwichUI_Settings/pages/AuraweavePreview.lua` simulated sample drawing while Studio is visible. A fixed row-pool gauge covers retained preview frames. Native duration drain is engine-owned and is not polled or timed by Lua. | layout |
+| Auraweave motion preparation gauges | `auraweave.motionGroupsPrepared` and `auraweave.motionAnimationsPrepared` count cumulative initializer allocations; `auraweave.motionFallbacks` counts optional motion/formatter/color setup fallbacks. Scalar readers build nothing and never inspect native objects. These are prepared configuration totals, not visible auras or playing animations. The existing configure scope covers initialization. | pool / state |
 | `inventory.plan` | `inventory/Plan.lua` `MI.CurrentPlan` (an interface opening with the feature on, its bags changing, coalesced; the review) | rebuild |
 | `inventory.guildRead` | `inventory/GuildBank.lua` `GB.Capture` (the guild bank opening, showing a tab or changing; only with the feature on) | rebuild |
 | `inventory.guildPlan` | `inventory/GuildPlan.lua` `MI.CurrentGuildPlan` (a guild bank preview or refresh, asked for in the settings) | rebuild |

@@ -785,8 +785,12 @@ do
   -- refused: damaged or unsafe parts
   local function Bad(mutate, what)
     local e = TC.Build({ all = true })
+    -- Exercise the per-group validator independently of the growing full catalog.
+    -- The aggregate packet limit is covered by the sharing contract tests.
+    e.groups = { chatCleanRules = e.groups.chatCleanRules }
     mutate(e.groups.chatCleanRules)
     local cl = TB.CleanEntry(e)
+    Check(cl.status == "ok" and cl.groups, "bounded packet reaches the per-group validator: " .. what)
     Check(cl.groups.chatCleanRules == nil and cl.rejected.chatCleanRules, "refused: " .. what)
   end
   Bad(function(d) d.channels["zone:abc"] = { on = true } end, "a bad channel key")

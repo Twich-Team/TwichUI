@@ -1,0 +1,347 @@
+-- Auraweave's workspace. The samples are drawn by the bars' own appearance renderer on an isolated surface:
+-- no units, no live effects, no native aura objects, and nothing about the sample is saved.
+local R = TwichUI
+local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
+local U = S.Components
+
+local SAMPLES = {
+    harmful = { { "Shadow Word: Pain", "Spell_Shadow_ShadowWordPain", 18, 12, 1 }, { "Immolate", "Spell_Fire_Immolation", 15, 6, 2 } },
+    helpful = { { "Renew", "Spell_Holy_Renew", 15, 11, 1 }, { "Lifebloom", "INV_Misc_Herb_Felblossom", 7, 5, 3 } },
+}
+local SCENES = { { "mixed", "Both kinds" }, { "harmful", "Harmful effects" }, { "helpful", "Helpful effects" }, { "expiring", "About to expire" } }
+local NAMES = { icon = "Spell icon", name = "Spell name", duration = "Time left", stacks = "Stack count", fill = "Bar fill" }
+local ZONES = { icon = "icon", name = "name", duration = "time", stacks = "stacks" }
+
+local function Icon(name) return "Interface\\Icons\\" .. name end
+
+local function Time(seconds, format)
+    if format == "decimal" then return ("%.1f"):format(seconds) end
+    local whole = math.ceil(seconds)
+    if format == "seconds" then return tostring(whole) end
+    if format == "twoUnits" then return ("%dm %ds"):format(math.floor(whole / 60), whole % 60) end
+    return whole .. "s"
+end
+
+-- A stack of sample bars. Draw(scene) lays them out and returns width, height and the clickable parts.
+local function Sample(parent)
+    local Config, A, E = R.AuraweaveConfig, R.AuraweaveAppearance, R.AuraweaveEffects
+    local frame = CreateFrame("Frame", nil, parent)
+    local rows, live, elapsed = {}, {}, 0
+    local function Row(i, style, polarity)
+        if not rows[i] then
+            local host = CreateFrame("Frame", nil, frame)
+            rows[i] = { host = host, regions = A.Create(host, 240, style, polarity, "preview") }
+        end
+        return rows[i]
+    end
+    local function Animate(row)
+        local data, style, regions = row.data, row.style, row.regions
+        local remaining = data.start - elapsed % data.start
+        regions.bar:SetValue(remaining / data.length)
+        regions.time:SetText(Time(remaining, style.durationFormat))
+        local warn = style.lowTimeColorEnabled and remaining <= style.warningSeconds
+        local text = A.TextStyle(style, "time")
+        if warn then regions.time:SetTextColor(R.AuraweaveMedia.Color(style.lowTimeColor))
+        else regions.time:SetTextColor(text.r, text.g, text.b, text.a) end
+        if E and E.Update then
+            E.Update(regions, { fraction = remaining / data.length, remaining = remaining, slot = row.slot, expired = false,
+                cue = "active", cueAge = math.huge }, elapsed)
+        end
+    end
+    local function Still()
+        local motion = R.SettingsWidgets and R.SettingsWidgets.Motion
+        return Config.Get("reducedMotion") or motion and motion.Enabled and not motion.Enabled()
+    end
+    frame:SetScript("OnUpdate", function(_, step)
+        if Still() then return end
+        elapsed = elapsed + step
+        for _, row in ipairs(live) do Animate(row) end
+    end)
+    local function Draw(scene)
+        local styles = { harmful = Config.Snapshot("harmful"), helpful = Config.Snapshot("helpful") }
+        local width = Config.Get("matchWidth") and 240 or Config.Get("width")
+        local wanted = {}
+        for _, polarity in ipairs({ "harmful", "helpful" }) do
+            local asked = scene == polarity
+            if asked or (scene == "mixed" or scene == "expiring") and Config.Get(polarity) then
+                for i = 1, math.min(2, Config.Get(polarity .. "Limit")) do
+                    local s = SAMPLES[polarity][i]
+                    wanted[#wanted + 1] = { polarity = polarity, name = s[1], icon = Icon(s[2]), length = s[3],
+                        start = scene == "expiring" and 2.5 + i * .4 or s[4], stacks = s[5] }
+                end
+            end
+        end
+        local tall, previous = 0, nil
+        for i, data in ipairs(wanted) do
+            local style = styles[data.polarity]
+            if previous then tall = tall + (previous == data.polarity and style.spacing or style.groupSpacing) end
+            data.y, previous = tall, data.polarity
+            tall = tall + style.height
+        end
+        local up = Config.Get("grow") == "up"
+        wipe(live)
+        local parts = {}
+        for i, data in ipairs(wanted) do
+            local style = styles[data.polarity]
+            local row = Row(i, style, data.polarity)
+            row.data, row.style, row.slot = data, style, i
+            local y = up and tall - data.y - style.height or data.y
+            row.host:ClearAllPoints()
+            row.host:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
+            row.host:Show()
+            local regions = row.regions
+            A.Apply(regions, width, style, data.polarity)
+            regions.bar:SetMinMaxValues(0, 1)
+            regions.icon:SetTexture(data.icon)
+            regions.name:SetText(data.name)
+            regions.stacks:SetText(data.stacks > 1 and tostring(data.stacks) or "")
+            live[#live + 1] = row
+            Animate(row)
+            local g = regions.geometry
+            parts[#parts + 1] = { key = "fill:" .. i, object = "fill", title = NAMES.fill, x = g.barX, y = y,
+                w = g.barWidth, h = g.height, level = 11 }
+            for key, zone in pairs(ZONES) do
+                local z = g.zones[zone]
+                if z and z.shown ~= false and Config.Get(key, data.polarity) and z.w > 0
+                    and (key ~= "stacks" or data.stacks > 1) then
+                    parts[#parts + 1] = { key = key .. ":" .. i, object = key, element = key, title = NAMES[key],
+                        x = z.x, y = y + z.y, w = z.w, h = z.h, level = 13 }
+                end
+            end
+        end
+        for i = #wanted + 1, #rows do rows[i].host:Hide() end
+        frame:SetSize(width, math.max(1, tall))
+        return width, math.max(1, tall), parts
+    end
+    return frame, Draw
+end
+
+---------------------------------------------------------------------------
+-- Design canvas
+---------------------------------------------------------------------------
+function S.CombatBuilders.auraweave(pane, height, w)
+    local Page, Config = R.AuraweaveSettings, R.AuraweaveConfig
+    local scene = Page.scope == "all" and "mixed" or Page.scope
+    local picker = C.Dropdown(pane.ctx, pane, 180, { { value = "all", label = "Style: all bars" },
+        { value = "helpful", label = "Style: helpful only" }, { value = "harmful", label = "Style: harmful only" } },
+        Page.scope, function(value) Page.SetScope(value) end)
+    U.Place(picker, pane, 286, 4)
+    C.Tooltip(pane.ctx, picker, { title = "Style applies to",
+        text = "Helpful and harmful bars inherit the shared style until you change something for one of them." })
+    Page.OnScope = function(scope)
+        scene = scope == "all" and "mixed" or scope
+        picker:SetValue(scope)
+    end
+    local items = {
+        { "icon", NAMES.icon, Icon("Spell_Holy_Renew") }, { "name", NAMES.name, Icon("INV_Scroll_03") },
+        { "duration", NAMES.duration, Icon("INV_Misc_PocketWatch_01") }, { "stacks", NAMES.stacks, Icon("INV_Misc_Herb_Felblossom") },
+    }
+    local function Show(id, on) K.rowsById[Page.Id(id)]:GetSetting():SetValue(on) end
+    S.VisualEditor(pane, {
+        page = "auraweave", name = "Aura bars", whole = "All bars", height = height, single = true,
+        margins = { 70, 70 }, maxFit = 3,
+        include = function(row) return Page.objects[row.id] ~= nil end,
+        classify = function(row) return Page.objects[row.id] end,
+        objectName = function(key) return NAMES[key] end,
+        surfaceNote = "These settings apply to every bar in the chosen style.",
+        partNote = "These settings apply to every bar in the chosen style.",
+        quick = { whole = { { "auraweaveHeight", "Height" }, { "auraweaveSpacing", "Gap" } } },
+        -- a change of style view starts a new undo history, so an undo never lands in another group
+        values = { auraweaveScopeView = { GetValue = function() return Page.scope end, SetValue = function() end } },
+        scenarios = { list = SCENES, get = function() return scene end, set = function(key) scene = key end },
+        elements = {
+            items = items, title = "On each bar", intro = "Click to add or edit.", used = "Shown",
+            addLabel = "Show", removeLabel = "Hide",
+            state = function(id) return Config.Get(id, Page.scope) == true, nil, true end,
+            name = function(id) return NAMES[id] end, object = function(id) return id end,
+            add = function(id) Show(id, true) end, remove = function(id) Show(id, false) end,
+        },
+        render = function(box)
+            local sample, Draw = Sample(box)
+            sample:SetPoint("TOPLEFT")
+            return {
+                scale = function() return Config.Get("scale") / 100 end,
+                update = function() return Draw(scene) end,
+            }
+        end,
+    })
+end
+
+---------------------------------------------------------------------------
+-- The sample beside the other tabs, the presets, hidden spells and import
+---------------------------------------------------------------------------
+local function Preview(parent, width, height)
+    local note = U.Text(parent, "Sample effects on your target. Not live timers.", "caption", 0, 0, width)
+    local stage = U.Panel(parent, 0, 28, width, math.min(230, height - 40), "worked_iron")
+    local holder = CreateFrame("Frame", nil, stage)
+    holder:SetPoint("CENTER")
+    local sample, Draw = Sample(holder)
+    sample:SetPoint("CENTER")
+    U.OnRefresh(parent, function()
+        local w, h = Draw("mixed")
+        local scale = math.min(1.5, (width - 28) / w, (stage:GetHeight() - 28) / h)
+        holder:SetScale(scale); holder:SetSize(w, h)
+        note:SetText(R:Enabled("auraweave") and "Sample effects on your target. Not live timers."
+            or "Auraweave is off: this is how the bars will look.")
+    end)
+end
+
+local function Presets(parent, width, w)
+    local Page, Config = R.AuraweaveSettings, R.AuraweaveConfig
+    local A = R.AuraweaveAppearance
+    U.Section(parent, "Presets", 0, 0, width)
+    local each = math.floor((width - 8) / 2)
+    local looks = {
+        living = { track = "charcoal", fillTexture = "auto", brightness = 65, border = false, edgeGlow = true, wisps = true, motes = false },
+        static = { track = "charcoal", fillTexture = "auto", brightness = 65, border = false, edgeGlow = true, wisps = true, motes = false },
+        minimal = { track = "graphite", fillTexture = "minimal", brightness = 55, border = false, edgeGlow = false, wisps = false, motes = false },
+        bronze = { track = "warm_leather", fillTexture = "auto", brightness = 65, border = true, borderMaterial = "bronze", iconBorder = true, edgeGlow = true, wisps = true, motes = false },
+    }
+    for i, choice in ipairs(Config.CHOICES.preset) do
+        local id = choice[1]
+        local x, y = (i - 1) % 2 * (each + 8), 30 + math.floor((i - 1) / 2) * 88
+        local tile = U.Tile(parent, x, y, each, 80, choice[2], "", nil, function()
+            local row = K.rowsById.auraweavePreset
+            if not S.reviewPrivacy and Config.CanEdit() then row:GetSetting():SetValue(id); S.Refresh() end
+        end, function() return Config.Get("preset", Page.scope) == id end)
+        if i == 1 then w.focus.auraweavePreset = tile end
+        local host = CreateFrame("Frame", nil, tile)
+        host:SetPoint("BOTTOMLEFT", 14, 14); host:SetSize(each - 28, 20)
+        local regions
+        U.OnRefresh(parent, function()
+            local polarity = Page.scope == "helpful" and "helpful" or "harmful"
+            local style = Config.Snapshot(Page.scope)
+            for key, value in pairs(looks[id]) do style[key] = value end
+            style.preset, style.height, style.opacity = id, 20, 100
+            regions = regions or A.Create(host, each - 28, style, polarity, "preview")
+            A.Apply(regions, each - 28, style, polarity)
+            local s = SAMPLES[polarity][1]
+            regions.bar:SetMinMaxValues(0, 1); regions.bar:SetValue(.7)
+            regions.icon:SetTexture(Icon(s[2])); regions.name:SetText(s[1]); regions.time:SetText(s[4] .. "s"); regions.stacks:SetText("")
+            tile:SetEnabled(Config.CanEdit())
+        end)
+    end
+    return 30 + 2 * 88
+end
+
+local function HiddenSpells(parent, width, w)
+    local Page, Config = R.AuraweaveSettings, R.AuraweaveConfig
+    U.Section(parent, "Hidden effects", 0, 0, width)
+    local note = U.Text(parent, "Up to 12 exact spell IDs, separated by commas. The game may not match helpful effects on enemies or harmful effects on friends.",
+        "caption", 0, 30, width)
+    local top = 30 + math.max(30, note:GetStringHeight()) + 10
+    for i, entry in ipairs(Page.spells) do
+        local y = top + (i - 1) * 62
+        U.Text(parent, entry.label, "controlLabel", 0, y, width)
+        local box
+        box = C.Input(w.ctx, parent, width, "", function() end)
+        box:SetMaxLetters(100)
+        U.Place(box, parent, 0, y + 22)
+        w.focus[entry.id] = box
+        local function Paint()
+            local v = Config.Get(entry.key)
+            if not box:HasFocus() then box:SetText(v == "none" and "" or v) end
+            box:SetEnabled(Config.CanEdit())
+        end
+        box:SetScript("OnEnterPressed", function()
+            if not S.reviewPrivacy and not Config.Set(entry.key, box:GetText() or "") then
+                R.Print("Use unique spell IDs separated by commas, 12 at most.")
+            end
+            box:ClearFocus(); Paint()
+        end)
+        box:SetScript("OnEscapePressed", function() box:ClearFocus(); Paint() end)
+        U.OnRefresh(parent, Paint)
+        Paint()
+    end
+    return top + #Page.spells * 62
+end
+
+-- A module export carries the whole design, including group overrides. It is reviewed before it is applied.
+local function Transfer(parent, width, w)
+    local Config = R.AuraweaveConfig
+    local prepared, generation
+    local function Generation() return R.Profiles and R.Profiles.Generation and R.Profiles.Generation() or 0 end
+    U.Section(parent, "Export and import", 0, 0, width)
+    U.Text(parent, "Design, filters and position of these bars. The enable switch is not included.", "caption", 0, 30, width)
+    local G = R.SettingsWidgets
+    local well = CreateFrame("ScrollFrame", nil, parent, "BackdropTemplate")
+    U.Place(well, parent, 0, 62, width, 120)
+    G.Well(well); well:EnableMouseWheel(true)
+    local input = G.EditBox(well, width, 120)
+    input:SetMultiLine(true); input:SetMaxLetters(Config.MAX_IMPORT); input:SetAutoFocus(false)
+    input:SetPoint("TOPLEFT"); input:SetTextInsets(8, 8, 8, 8); input:SetJustifyH("LEFT"); input:SetJustifyV("TOP")
+    input:SetFontObject("GameFontHighlightSmall"); well:SetScrollChild(input)
+    well:SetScript("OnMouseWheel", function(self, delta)
+        self:SetVerticalScroll(math.max(0, math.min(self:GetVerticalScrollRange(), self:GetVerticalScroll() - delta * 24)))
+    end)
+    local summary = U.Text(parent, "Paste an export, then review it.", "body", 0, 236, width)
+    local apply
+    local function Clear(message)
+        prepared, generation = nil, nil
+        if apply then apply:SetEnabled(false) end
+        summary:SetText(message or "Paste an export, then review it.")
+    end
+    input:SetScript("OnTextChanged", function(_, user) if user then Clear() end end)
+    input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    local bw = math.floor((width - 16) / 3)
+    U.Button(parent, "Copy export", 0, 194, bw, function()
+        if S.reviewPrivacy then return end
+        local text, why = Config.Export()
+        if not text then Clear(why); return end
+        input:SetText(text); input:SetFocus(); input:HighlightText()
+        Clear("Export selected. Press Ctrl+C to copy it.")
+    end)
+    U.Button(parent, "Review import", bw + 8, 194, bw, function()
+        local data, why = Config.PreviewImport(input:GetText())
+        if not data then Clear(why or "That is not an Auraweave export."); return end
+        local changes = 0
+        for _, group in ipairs({ "all", "helpful", "harmful" }) do
+            for key in pairs(Config.DEFAULTS) do
+                if group == "all" or Config.SCOPED[key] then
+                    local value = data[group][key]
+                    if value == nil then value = data.all[key] end
+                    if value ~= Config.Get(key, group) then changes = changes + 1 end
+                end
+            end
+        end
+        prepared, generation = data, Generation()
+        apply:SetEnabled(true)
+        summary:SetText(("Checked. %d settings would change. Applying replaces your Auraweave settings."):format(changes))
+    end)
+    apply = U.Button(parent, "Apply import", 2 * (bw + 8), 194, bw, function()
+        if S.reviewPrivacy then return end
+        if not prepared or generation ~= Generation() then Clear("Review the import again for this profile."); return end
+        local ok, why = Config.Import(prepared)
+        Clear(ok and "Import applied." or why or "The import was not applied.")
+        S.Refresh()
+    end, "primary")
+    apply:SetEnabled(false)
+    parent:HookScript("OnHide", function() input:ClearFocus(); Clear() end)
+    return 280
+end
+
+S.Register("auraweave", function(w)
+    local Page = R.AuraweaveSettings
+    local ids = {}
+    for _, spell in ipairs(Page.spells) do ids[#ids + 1] = spell.id end
+    U.CombatWorkspace(w, {
+        previewTitle = "Aura bar sample", previewWidth = 380, preview = Preview,
+        tabs = {
+            { key = "overview", label = "Overview", build = Presets, groups = {
+                { title = "Display", rows = { Page.master, Page.statusRow } },
+                { title = "Style", rows = { "auraweaveScope", Page.restoreStyle },
+                    description = "Presets and the design apply to all bars, or to one group." },
+            } },
+            { key = "appearance", label = "Design", canvas = S.CombatDesign("auraweave", w) },
+            { key = "behavior", label = "Effects", build = HiddenSpells, ids = ids, groups = {
+                { title = "Effects to show", rows = Page.sections.show },
+                { title = "Filters and order", rows = Page.sections.filter },
+                { title = "Reset", rows = { Page.restoreFilters } },
+            } },
+            { key = "visibility", label = "Position", groups = {
+                { title = "Placement", rows = Page.sections.place },
+            } },
+            { key = "sharing", label = "Import & export", build = Transfer },
+        },
+    })
+end)

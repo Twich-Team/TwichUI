@@ -79,6 +79,7 @@ pages\GlobalAppearance.lua
 pages\Skins.lua
 pages\RestedXP.lua
 pages\TargetArt.lua
+pages\Auraweave.lua
 pages\ClassPortrait.lua
 pages\ExecuteRange.lua
 pages\EchoesOfFaith.lua
@@ -121,6 +122,7 @@ center\CollectionEditors.lua
 center\Home.lua
 center\Healer.lua
 center\CombatDesigns.lua
+center\Auraweave.lua
 center\Canvas.lua
 center\CanvasChrome.lua
 center\CanvasPanels.lua

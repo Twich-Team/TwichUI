@@ -46,7 +46,7 @@ local categories = {
     overview = "home", mapToolbar = "interface", worldMap = "interface",
     targetArt = "interface", classPortrait = "interface", tooltips = "interface",
     healerWatch = "combat", mage = "combat", classBars = "combat", barGlows = "combat",
-    executeRange = "combat", echoesOfFaith = "combat", buffBack = "combat",
+    executeRange = "combat", echoesOfFaith = "combat", buffBack = "combat", auraweave = "combat",
     adventure = "adventure", chronicle = "adventure", navigation = "adventure", fishing = "adventure",
     pins = "adventure", npcs = "adventure", guildLocations = "adventure", restedxp = "adventure",
     magicInventory = "economy", workshop = "economy", goldLedger = "economy", lootRolls = "economy",

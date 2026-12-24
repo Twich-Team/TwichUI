@@ -76,6 +76,10 @@ TC.LOCAL = {
     ["ui.navigation.position"] = "place", ["ui.navigation.arrowPosition"] = "place", ["ui.navigation.unlockMode"] = "place",
     ["ui.healerWatch.point"] = "place", ["ui.healerWatch.x"] = "place", ["ui.healerWatch.y"] = "place",
     ["ui.echoes.point"] = "place", ["ui.echoes.x"] = "place", ["ui.echoes.y"] = "place", ["ui.echoes.unlocked"] = "place",
+    ["ui.auraweave.anchor"] = "place", ["ui.auraweave.matchWidth"] = "place", ["ui.auraweave.width"] = "place",
+    ["ui.auraweave.x"] = "place", ["ui.auraweave.y"] = "place", ["ui.auraweave.grow"] = "place", ["ui.auraweave.scale"] = "place",
+    ["ui.auraweave.helpfulHiddenSpells"] = "other", ["ui.auraweave.harmfulHiddenSpells"] = "other",
+    ["ui.auraweave.version"] = "other", ["ui.auraweave.appearance"] = "other", -- module-only export preserves sparse overrides
     ["ui.buffBack.x"] = "place", ["ui.buffBack.y"] = "place", ["ui.buffBack.unlockMode"] = "place",
     -- the rest
     ["ui.designAppearance"] = "other",   -- profile theme overrides need their own reviewed, versioned scope
@@ -1881,6 +1885,44 @@ local function Define()
         Table(g, { "ui", "targetArt" }, TA, keys, TA and TA.ENUM)
     end
 
+    g = Group("auraweave", "Auraweave", { page = "auraweave",
+        note = "Basic Auraweave appearance and aura filters are shared; screen placement stays yours. Use Auraweave's module export for the complete Studio design, including advanced controls and group overrides." })
+    g.usable = function() return R.AuraweaveConfig and R.AuraweaveConfig.CanEdit() end
+    Switches(g, { "auraweave" })
+    do
+        local AC = R.AuraweaveConfig
+        local keys = {}
+        if AC then
+            -- Preserve the existing bounded whole-setup wire inventory. Adding
+            -- every Studio field exceeds its 1,000-value inspection budget and
+            -- would reject unrelated groups too. Complete designs remain in the
+            -- module's validated export; profiles retain all fields normally.
+            local common = AC.LEGACY_DEFAULTS or AC.DEFAULTS
+            for key in pairs(AC.DEFAULTS) do
+                if common[key] == nil then
+                    TC.LOCAL["ui.auraweave." .. key] = "other"
+                elseif key ~= "anchor" and key ~= "matchWidth" and key ~= "width" and key ~= "x" and key ~= "y" and key ~= "grow" and key ~= "scale"
+                    and not (AC.SPELL_LISTS and AC.SPELL_LISTS[key]) then
+                    keys[#keys + 1] = key
+                end
+            end
+            table.sort(keys)
+        end
+        Table(g, { "ui", "auraweave" }, AC, keys, AC and AC.ENUM)
+        -- Validate the basic inventory against the module's current bounds
+        -- before any received fields apply.
+        g.check = function(data)
+            if not AC then return false end
+            for key,value in pairs(data.auraweave or {}) do
+                if not AC.Valid(key,value) then return false end
+            end
+            return true
+        end
+        -- Sparse overrides are module-owned data: the module export preserves inheritance exactly.
+        -- Global sharing deliberately carries the original basic style only,
+        -- avoiding materialized group defaults and transport-budget expansion.
+    end
+
     g = Group("echoesOfFaith", "Echoes of Faith", { page = "echoesOfFaith",
         note = "Whether the Prayer of Mending tracker is on, when it shows and how it looks. Where it sits on your screen stays yours. It only reads and shows; it never casts or acts for you." })
     Switches(g, { "echoesOfFaith" })
@@ -2106,6 +2148,8 @@ end
 -- Whether a group can be shared on this client right now (its feature and everything it needs are there).
 local function Usable(g)
     if not g.complete then return false end
+    -- Feature-owned schema holds are dynamic across profile changes.
+    if g.usable and not g.usable() then return false end
     if g.custom then return g.custom.usable() end
     return #g.fields > 0
 end
@@ -2471,6 +2515,7 @@ local FAILURE = {
     stale = "Your profile or the settings it would change are not what you reviewed (something changed while you were deciding), so nothing was applied. Review it again.",
     nothing = "There is nothing to change: your settings already match.",
     none = "There are no TwichUI settings in this setup.",
+    held = "A feature's configuration is read-only in this version. Nothing was restored. Update TwichUI before retrying.",
 }
 
 function TC.Explain(code, extra)
@@ -2662,6 +2707,12 @@ function TC.Undo()
     local available, why = PF.Available()
     if not available then return false, "profiles", why end
     if PF.Current() ~= snap.profile then return false, "profile", snap.profile end
+    -- Refuse the transaction before any write; keep its undo copy intact when
+    -- an owning feature now holds a newer schema or read-only configuration.
+    for _, u in ipairs(snap.fields) do
+        local g = type(u) == "table" and type(u.g) == "string" and TC.Group(u.g)
+        if g and g.usable and not Usable(g) then return false, "held" end
+    end
     local n = 0
     for i = #snap.fields, 1, -1 do
         local u = snap.fields[i]

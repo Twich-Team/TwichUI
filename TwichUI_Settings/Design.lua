@@ -22,6 +22,7 @@ Page("lootRolls", "Beautiful loot cards and simple automatic rolling rules.", { 
 Page("lootRules", "Choose when rules apply, roll choices, and card display.")
 Page("qol", "Small conveniences. Choose what works for you.")
 Page("echoesOfFaith", "Follow your own Prayer of Mending.")
+Page("auraweave", "Shape compact ink bars for your current target.")
 Page("executeRange", "Your health threshold on EllesmereUI target frames and enemy nameplates.")
 Page("markers", "Mark targets and places with your own shortcuts.")
 Page("markersTarget", "Choose your target sequence and keys.", { "Target marker keys" })
