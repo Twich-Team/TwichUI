@@ -1614,6 +1614,7 @@ function C.Progress(ctx, parent, width, height, color, value, label)
     bar:SetMinMaxValues(0, 100); bar:SetValue(value)
     local overlay = C.Frame(ctx, "Frame", f); overlay:SetAllPoints(f); overlay:SetFrameLevel(bar:GetFrameLevel() + 1)
     local edge = C.Slice(ctx, overlay, "Gameplay/status_edge", height, "OVERLAY")
+    f.track, f.edge = track, edge
     local text
     if label ~= false then
         text = C.Text(ctx, overlay, "gameplayValue", label or tostring(value) .. "%")

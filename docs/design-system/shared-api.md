@@ -2,6 +2,10 @@
 
 The owner approved the shared visual language. Core factories live in `!!!TwichUI/design`. Design Studio and DesignExpansion remain executable developer specimens in the optional Test Lab companion. Review helpers expose evidence and do not commit domain changes.
 
+## Design Studio first
+
+Standing owner rule: every interface uses the Design Studio's assets, styles and components first. Use the factory, not its art, and let it draw its own normal, hover, pressed and disabled states. Do not add local outlines, fills, color values or font sizes. Report a missing component instead of inventing one.
+
 ## Context
 
 `R.DesignTheme.New(globalOverrides,featureOverrides)` creates a lazy context. `Get(path)`, `Color(role)`, `Font(region,role,color,sizeOverride)`, `FontAudit()` and `Refresh(scope)` read the approved token contract. Override precedence is scratch, feature, global, approved defaults. RGB values are normalized. Supplied Alegreya and Source Sans 3 assignments have explicit fallback diagnostics. `Bind(owner,paint)` associates a callback with its owner. `Fader` and `Motion` reuse Look.Motion. Owners close popups and stop motion on hide.

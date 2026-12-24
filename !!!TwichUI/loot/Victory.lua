@@ -250,33 +250,33 @@ local function Texture(parent, name, w, h, layer, blend)
     return t
 end
 local ItemName = C.FitItemName
-local function Font(parent, size, serif)
+local function Font(parent, size, role, tone)
     local f = parent:CreateFontString(nil, "OVERLAY")
-    C.Look.Font(f, size, serif and "sectionTitle" or "body")
-    f:SetTextColor(0.93, 0.87, 0.75); f:SetJustifyH("LEFT"); f:SetJustifyV("MIDDLE")
+    C.Look.Font(f, size, role)
+    local c = C.Look.Context()
+    if c then f:SetTextColor(c:Color(tone or "bodyText")) else f:SetTextColor(0.93, 0.87, 0.75) end
+    f:SetJustifyH("LEFT"); f:SetJustifyV("MIDDLE")
     f:SetWordWrap(false); f:SetMaxLines(1)
-    f:SetShadowColor(0.035, 0.022, 0.014, 0.9); f:SetShadowOffset(1, -1)
     return f
 end
--- The same forged surface as the roll cards, with a warm header band for the celebration to sit on.
+-- The Design Studio's framed panel, with its warm bronze material and divider as the header the celebration sits on.
 local function Surface(parent, height, band)
-    local base = CreateFrame("Frame", nil, parent)
+    local base = C.Look.Panel(parent)
     base:SetSize(460, height); base:SetPoint("TOPLEFT")
     base:SetFrameLevel(parent:GetFrameLevel())
-    C.Look.Surface(base)
-    if band then
-        local light = C.Look.Art(base, "Materials/warm_charcoal_bronze", "BACKGROUND", 4)
-        if light then
-            light:SetPoint("TOPLEFT", 4, -4); light:SetPoint("TOPRIGHT", -4, -4); light:SetHeight(band - 4)
-            C.Look.Gradient(light, "VERTICAL", 0.62, 0.55, 0.48, 1, 0.86, 0.62)
-        end
-        local line = base:CreateTexture(nil, "BORDER", nil, 0)
-        line:SetPoint("TOPLEFT", 16, -band); line:SetPoint("TOPRIGHT", -16, -band); line:SetHeight(1)
-        line:SetColorTexture(0.56, 0.45, 0.29, 0.55)
+    local c = C.Look.Context()
+    if c and band then
+        local header = CreateFrame("Frame", nil, base)
+        header:SetPoint("TOPLEFT", 6, -6); header:SetPoint("TOPRIGHT", -6, -6); header:SetHeight(band - 6)
+        header:SetFrameLevel(base:GetFrameLevel())
+        C.Look.Material(header, "warm_charcoal_bronze")
+        local line = R.DesignComponents.Divider(c, base)
+        line:SetPoint("TOPLEFT", 16, -band); line:SetPoint("TOPRIGHT", -16, -band)
     end
     return base
 end
 local function SizeFont(label, size)
+    if C.Look.Context() then return end   -- the design tokens set the sizes
     local file, _, flags = label:GetFont()
     if file then label:SetFont(file, size, flags or "") end
 end
@@ -355,13 +355,13 @@ local function Build(card)
     f.radiance = Texture(f.atmosphere, "fx_emblem_burst", 150, 98, "ARTWORK", "ADD"); At(f.radiance, f, 230, 24)
     f.header = CreateFrame("Frame", nil, f); f.header:SetSize(460, 80)
     f.header:SetFrameLevel(f:GetFrameLevel() + 6)
-    f.title = Font(f.header, 24, true); f.title:SetText("YOU WON!")
+    f.title = Font(f.header, 24, "windowTitle", "accentText"); f.title:SetText("YOU WON!")
     -- Measure real client font metrics so the laurels bracket the words closely
     -- and symmetrically. The title stays centered at x230 at every font fallback.
     f.title:SetSize(math.min(204, math.max(112, f.title:GetStringWidth() + 4)), 30)
     f.title:SetPoint("TOP", f.header, "TOP", 0, -24)
-    f.title:SetJustifyH("CENTER"); f.title:SetTextColor(0.93, 0.79, 0.50)
-    f.miniTitle = Font(f.header, 13, true); f.miniTitle:SetText("WON!"); f.miniTitle:SetMaxLines(1)
+    f.title:SetJustifyH("CENTER")
+    f.miniTitle = Font(f.header, 13, "gameplayName", "accentText"); f.miniTitle:SetText("WON!"); f.miniTitle:SetMaxLines(1)
     f.miniTitle:SetSize(54, 24); At(f.miniTitle, f.header, 52, 38); f.miniTitle:SetJustifyH("CENTER")
     f.laurels = { Texture(f.header, "laurel_left", 19, 31), Texture(f.header, "laurel_right", 20, 31) }
     f.laurels[1]:SetPoint("RIGHT", f.title, "LEFT", -8, 0)
@@ -378,14 +378,18 @@ local function Build(card)
         local e = f.content:CreateTexture(nil, "OVERLAY"); e:SetPoint("TOPLEFT", pos[1], pos[2]); e:SetSize(pos[3], pos[4]); f.edges[i] = e
     end
     f.socket = C.Look.Art(f.content, "Gameplay/icon_socket_antique_brass", "OVERLAY", 1)
-    f.name = Font(f.content, 19, true); f.name:SetPoint("TOPLEFT", 120, -84); f.name:SetSize(300, 24)
-    f.sub = Font(f.content, 14, true); f.sub:SetPoint("TOPLEFT", 120, -112); f.sub:SetSize(300, 18)
-    f.method = Font(f.content, 14, true); f.method:SetPoint("TOPLEFT", 120, -134); f.method:SetSize(300, 20)
-    f.sub:SetTextColor(0.82, 0.77, 0.66); f.method:SetTextColor(0.82, 0.77, 0.66)
+    f.name = Font(f.content, 19, "sectionTitle"); f.name:SetPoint("TOPLEFT", 120, -84); f.name:SetSize(300, 24)
+    f.sub = Font(f.content, 14, "body", "supportText"); f.sub:SetPoint("TOPLEFT", 120, -112); f.sub:SetSize(300, 18)
+    f.method = Font(f.content, 14, "body", "supportText"); f.method:SetPoint("TOPLEFT", 120, -134); f.method:SetSize(300, 20)
     f.badge = CreateFrame("Frame", nil, f.content); f.badge:SetSize(148, 29); At(f.badge, f, 230, 184)
-    C.Look.Slice(f.badge, "Controls/button_primary", 29)
-    f.upgrade = Font(f.badge, 14); f.upgrade:SetPoint("CENTER", f.badge, "CENTER"); f.upgrade:SetSize(140, 22)
+    f.upgrade = Font(f.badge, 14, "supporting", "accentText"); f.upgrade:SetPoint("CENTER", f.badge, "CENTER"); f.upgrade:SetSize(140, 22)
     f.upgrade:SetJustifyH("CENTER"); f.upgrade:SetText("Potential Upgrade")
+    if C.Look.Context() then
+        local chip = C.Pill(f.badge)   -- the same info chip as the roll card's
+        chip:Set("Potential upgrade", "upgrade", "gold")
+        chip:SetPoint("CENTER")
+        f.upgrade:SetAlpha(0)
+    end
     f.upgradeIcon = f.content:CreateTexture(nil, "OVERLAY"); f.upgradeIcon:SetSize(14, 14)
     f.upgradeIcon:SetTexture(R.PATH .. [[media\loot\upgrade]]); At(f.upgradeIcon, f, 288, 55)
     f.upgradeHit = CreateFrame("Frame", nil, f.content); f.upgradeHit:SetSize(24, 24); At(f.upgradeHit, f, 288, 55)
