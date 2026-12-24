@@ -754,3 +754,14 @@ serial/parallel parity are recorded in [the audit](testing-verification-audit.md
 Two more limits of the screenshot review: page text draws over dialogs and popovers, which the client layers correctly,
 and the Tooltip Designer poses load the Workshop in the lab so that there are lines to select. An item the client has
 not loaded is named "Unknown" by the simulator; the client returns nothing and TwichUI falls back to its own name.
+
+## Open suite failures (2026-12-24)
+
+`settings`, `interact` and `reminders` pass again (they had fallen behind the Settings Center and the shared design system). Still open, all of which also failed on `main`:
+
+| Suite | State | Cause |
+| --- | --- | --- |
+| `workshop` | `overview` pose 366 of 367 | Step "bank and guild bank: planned with..." reads the seventh Shopping row widget (`SLine` in the scenario), and no such row is shown. Most likely the pooled list draws fewer rows than it used to; not confirmed. Later steps have not run, and the other poses were not rerun after the last fixes. |
+| `auctionproof` | fails | A classified error the run requires (`voice-settings-unsupplied`) no longer appears, so the rule or the run is stale. Not looked into. |
+| `auctionpreview` | fails | A scenario script error ("attempt to index field '?'"); slow to run (over 9 minutes). Not looked into. |
+
