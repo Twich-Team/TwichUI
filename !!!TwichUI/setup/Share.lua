@@ -70,7 +70,26 @@ end
 
 local listeners = {}
 function SH:OnChange(fn) listeners[#listeners + 1] = fn end
-local function Changed() for _, fn in ipairs(listeners) do pcall(fn) end end
+-- Offers are held only while they can still matter. A finished one is kept for a while for the screens
+-- that are showing it, an unanswered one for longer, and only so many at once.
+SH.HELD_MAX = 16
+SH.ENDED_KEPT, SH.ASKING_KEPT = 600, 1800
+local ENDED = { done = true, failed = true, declined = true }
+local function SweepIncoming()
+    local now = GetTime()
+    for sender, inc in pairs(SH.incoming) do
+        if ENDED[inc.stage] then
+            inc.ended = inc.ended or now
+            if now - inc.ended > SH.ENDED_KEPT then SH.incoming[sender] = nil end
+        elseif inc.stage == "asking" and now - (inc.started or now) > SH.ASKING_KEPT then
+            SH.incoming[sender] = nil
+        end
+    end
+end
+local function Changed()
+    SweepIncoming()
+    for _, fn in ipairs(listeners) do pcall(fn) end
+end
 
 local function Fail(where, err)
     SH.lastError = ("%s: %s"):format(where, tostring(err))
@@ -888,6 +907,24 @@ local function Validate(t, withData)
     return true
 end
 
+-- The newest received setups are kept, and one still waiting to be applied (after a reload, or when its
+-- addon loads) is kept however old it is. Applying copies the settings, so nothing applied depends on these.
+SH.RECEIVED_KEPT = 10
+local function TrimReceived(newest)
+    local received, list = ST.db.received, {}
+    local waiting = ST.db.pending and ST.db.pending.source
+    for key, pack in pairs(received) do
+        if key ~= newest then list[#list + 1] = { key = key, at = pack.received or pack.created or 0 } end
+    end
+    table.sort(list, function(a, b)
+        if a.at ~= b.at then return a.at > b.at end
+        return a.key < b.key
+    end)
+    for i = SH.RECEIVED_KEPT, #list do
+        if waiting ~= "recv:" .. list[i].key then received[list[i].key] = nil end
+    end
+end
+
 local function StoreReceived(sender, msg)
     local key, scope = ReceivedKey(sender, msg.meta.scope)
     local old = ST.db.received[key]
@@ -942,6 +979,7 @@ local function StoreReceived(sender, msg)
         pack.label = type(label) == "string" and label:gsub("[%c|]", ""):sub(1, 60) or scope
     end
     ST.db.received[key] = pack
+    TrimReceived(key)
     return pack
 end
 
@@ -951,7 +989,60 @@ end
 local handlers = {}
 SH.handlers = handlers   -- other modules add their own message types here
 
+-- One player can only offer so often: a few at once, then one every ten seconds.
+local offerRate, offerRated = {}, 0
+local function MayOffer(sender, dist)
+    if dist == "LOOP" then return true end
+    local now = GetTime()
+    local b = offerRate[sender]
+    if not b then
+        if offerRated >= 64 then offerRate, offerRated = {}, 0 end
+        b = { tokens = 6, at = now }
+        offerRate[sender], offerRated = b, offerRated + 1
+    end
+    b.tokens = math.min(6, b.tokens + (now - b.at) / 10)
+    b.at = now
+    if b.tokens < 1 then
+        Trace("ignored", "offers-too-fast", sender)
+        return false
+    end
+    b.tokens = b.tokens - 1
+    return true
+end
+
+-- Room for one more offer: the oldest finished one goes first, then the oldest unanswered one (a player
+-- you don't trust before one you do). A transfer under way is never dropped.
+local function MakeRoom(sender)
+    SweepIncoming()
+    if SH.incoming[sender] then return true end
+    local held, pick, pickRank, pickAt = 0, nil, nil, nil
+    for other, inc in pairs(SH.incoming) do
+        held = held + 1
+        local rank = ENDED[inc.stage] and 1 or inc.stage == "asking" and (ST.db.trusted[other] and 3 or 2)
+        local at = inc.ended or inc.started or 0
+        if rank and (not pick or rank < pickRank or (rank == pickRank and at < pickAt)) then
+            pick, pickRank, pickAt = other, rank, at
+        end
+    end
+    if held < SH.HELD_MAX then return true end
+    if not pick then return false end
+    SH.incoming[pick] = nil
+    return true
+end
+
+local function Count(v) return type(v) == "number" and v >= 0 and v < 2 ^ 31 end
+
+-- What an offer has to look like before it is held or shown.
+local function WellFormed(msg)
+    return type(msg.id) == "string" and #msg.id <= 24 and Validate(msg.tables)
+        and (msg.label == nil or (type(msg.label) == "string" and #msg.label <= 200))
+        and (msg.scope == nil or type(msg.scope) == "string")
+        and (msg.addons == nil or Count(msg.addons))
+        and (msg.bytes == nil or Count(msg.bytes))
+end
+
 handlers.offer = function(sender, msg, dist)
+    if not MayOffer(sender, dist) then return end
     local route = RouteFromArrival(dist, sender)
     if not R:Enabled("acceptSetups") then
         Send(sender, { t = "reply", id = msg.id, accept = false, reason = "off" }, "ALERT", route)
@@ -961,7 +1052,14 @@ handlers.offer = function(sender, msg, dist)
         Send(sender, { t = "reply", id = msg.id, accept = false, reason = "version" }, "ALERT", route)
         return
     end
-    if type(msg.tables) ~= "table" then return end
+    if not WellFormed(msg) then
+        SH.lastDropped = ("offer from %s was not well formed"):format(tostring(sender))
+        SH.droppedCode = "offer-malformed"
+        Trace("ignored", SH.droppedCode, sender)
+        return
+    end
+    if not MakeRoom(sender) then return end
+    if msg.addons then msg.addons = math.floor(msg.addons) end
     SH.incoming[sender] = { id = msg.id, offer = msg, stage = "asking", got = 0, expected = 0, route = route, parts = {}, started = GetTime() }
     Trace("offer-received", "via " .. tostring(dist), sender)
     Changed()
@@ -1082,6 +1180,7 @@ local function PlainText(s, max)
 end
 
 handlers.layoutoffer = function(sender, msg, dist)
+    if not MayOffer(sender, dist) then return end
     local route = RouteFromArrival(dist, sender)
     if not R:Enabled("acceptSetups") then
         Send(sender, { t = "reply", id = msg.id, accept = false, reason = "off" }, "ALERT", route)
@@ -1108,6 +1207,7 @@ handlers.layoutoffer = function(sender, msg, dist)
     local inc = { id = msg.id, kind = "layout", stage = "asking", got = 0, expected = 0, route = route, parts = {}, started = GetTime(),
         offer = { pkg = msg.pkg, revision = tonumber(msg.revision), hash = msg.hash, size = size,
             title = PlainText(msg.title, 80), by = PlainText(msg.by, 40), variants = tonumber(msg.variants) } }
+    if not MakeRoom(sender) then return end
     SH.incoming[sender] = inc
     Trace("layout-offer-received", "via " .. tostring(dist), sender)
     Changed()
@@ -1245,7 +1345,13 @@ local function MayRead(sender, dist)
     return true
 end
 
+-- A value the game hides can't be read or compared, so a message carrying one is left alone.
+local function Restricted(a, b, c)
+    return issecretvalue and (issecretvalue(a) or issecretvalue(b) or issecretvalue(c)) and true or false
+end
+
 OnControl = function(_, text, dist, sender)
+    if Restricted(text, dist, sender) then return end
     sender = SH.FullName(sender)
     if type(text) ~= "string" or #text > MAX_CONTROL then
         SH.lastDropped = ("oversized message from %s"):format(tostring(sender))
@@ -1301,6 +1407,7 @@ end
 -- Data lanes: "<id>:<index>:<count>:<piece>". Pieces are kept only for a
 -- transfer we accepted from that sender; everything else is ignored.
 OnLane = function(_, text, dist, sender)
+    if Restricted(text, dist, sender) then return end
     if not R:Enabled("setupSharing") then return end
     if not SH.Receivable(dist) then return end
     sender = SH.FullName(sender)
@@ -1410,6 +1517,7 @@ end
 
 -- Receive progress: count raw chunks on the data lanes as they arrive.
 R:On("CHAT_MSG_ADDON", function(prefix, text, _, sender)
+    if Restricted(prefix, text, sender) then return end
     if not LANE_SET[prefix] then return end
     local inc = SH.incoming[SH.FullName(sender)]
     if inc and inc.stage == "receiving" then
