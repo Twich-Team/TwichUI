@@ -160,7 +160,7 @@ function M.Font(id)
     return fallback,"missing",fallback
 end
 function M.FontChoices(current)
-    local first = {{"readable","TwichUI readable"}, {"default","Game font"}}
+    local first = {{"readable","Alegreya Sans Bold (default)"}, {"default","Game font"}}
     local fonts = R.MenuStyle and R.MenuStyle.Fonts
     return fonts and fonts.Choices and fonts.Choices(current or "readable",first)
         or CopyChoices(first,current or "readable")
