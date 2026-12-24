@@ -20,6 +20,13 @@ local function Tex(parent, layer, file, sub)
     return t
 end
 local function Additive(t) if t.SetBlendMode then t:SetBlendMode("ADD") end return t end
+-- Travelling art moves a few pixels a second. Left snapped to the pixel grid it hops from pixel to pixel.
+local function Glide(...)
+    for i = 1, select("#", ...) do
+        local t = select(i, ...)
+        if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0) end
+    end
+end
 local function Tint(t, c, a) t:SetVertexColor(c[1], c[2], c[3], a or 1) end
 local function Hex(value)
     local a, r, g, b = value:match("^(%x%x)(%x%x)(%x%x)(%x%x)$")
@@ -364,6 +371,8 @@ function Methods:Slot(entry)
             slot.gem = Additive(Tex(slot.icon, "OVERLAY", "diamond.tga", 2))
             slot.gem:SetSize(8, 8)
             slot.gem:SetPoint("CENTER", slot.pin, "BOTTOM", 0, 0)
+            -- the icon rides the bar's fill edge, so the fill must not be snapped either
+            Glide(bar:GetStatusBarTexture(), slot.art, slot.border, slot.shade, slot.plate, slot.pin, slot.gem)
             self.serial = (self.serial or 0) + 1
             slot.serial = self.serial
         end

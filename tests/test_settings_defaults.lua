@@ -97,7 +97,8 @@ assert(not proxies.TWICHUI_showAdvanced, "there is no 'Show advanced options' se
 -- (the background's tiling rows also wait for an image background: checked with the Chronicle's below)
 local IMAGE_ONLY = { ["Background tiling"] = true, ["Background tile size"] = true, ["Background inset"] = true,
   -- only while a card (not the shared look) is being edited in the notification appearance page
-  ["Give this card its own look"] = true, ["Reset this card"] = true }
+  ["Give this card its own look"] = true, ["Reset this card"] = true,
+  ["Position on the frame"] = true }   -- only while the party sprite sits on the frame
 local RECOVERY_ONLY = { ["Recover saved profile"] = true }
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls

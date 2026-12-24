@@ -2221,7 +2221,7 @@ local function Define()
         if EC then
             for key in pairs(EC.DEFAULTS) do
                 -- The sound cues are their own group below: TwichUI 2.5 counts new keys in a group it knows.
-                if key ~= "point" and key ~= "x" and key ~= "y" and key ~= "unlocked" and not key:find("^sound") then keys[#keys + 1] = key end
+                if key ~= "point" and key ~= "x" and key ~= "y" and key ~= "unlocked" and not key:find("^sound") and not key:find("^messenger") then keys[#keys + 1] = key end
             end
             table.sort(keys)
         end
@@ -2233,6 +2233,18 @@ local function Define()
     do
         local EC = R.EchoesConfig
         Table(g, { "ui", "echoes" }, EC, { "soundJump", "soundLast", "soundExpired", "soundLost" }, EC and EC.ENUM)
+    end
+
+    g = Group("echoesMessenger", "Divine Messenger", { page = "echoesOfFaith",
+        note = "The sprite that shows who has your Prayer of Mending: whether it is on, where it sits on the frame and how it looks." })
+    do
+        local EC = R.EchoesConfig
+        local keys = {}
+        for key in pairs(EC and EC.DEFAULTS or {}) do
+            if key:find("^messenger") then keys[#keys + 1] = key end
+        end
+        table.sort(keys)
+        Table(g, { "ui", "echoes" }, EC, keys, EC and EC.ENUM)
     end
 
     g = Group("timeflow", "Timeflow", { page = "timeflow",

@@ -116,7 +116,7 @@ function U.CombatWorkspace(w,spec)
     for _,action in ipairs(spec.actions or {}) do assigned[action.id]=true end
     local sections={unpack(spec.tabs)}
     if master then
-        local order={overview=1,general=1,abilities=1.5,display=1,range=1,appearance=2,border=2.1,overrides=2.2,behavior=3,replies=3,conditions=3,effects=3,spells=3.5,visibility=4,layout=5,tracker=5,bars=5}
+        local order={overview=1,general=1,abilities=1.5,display=1,range=1,appearance=2,messenger=2.05,border=2.1,overrides=2.2,behavior=3,replies=3,conditions=3,effects=3,spells=3.5,visibility=4,layout=5,tracker=5,bars=5}
         local original={};for i,section in ipairs(sections) do original[section]=i end
         table.sort(sections,function(a,b)
             local left,right=order[a.key] or 10,order[b.key] or 10

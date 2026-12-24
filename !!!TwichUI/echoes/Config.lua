@@ -24,10 +24,19 @@ C.DEFAULTS = {
     slotDisplay = false,        -- the game's native aura slots instead (echoes/Slots.lua); experimental, opt-in
     nativeDisplay = false,      -- the plain combat-safe display by the player portrait (echoes/Native.lua); opt-in
     soundJump = "none", soundLast = "none", soundExpired = "none", soundLost = "none",   -- a sound per moment, off by default
+    -- Divine Messenger is a separate recipient display. These choices never replace the portrait theme.
+    messengerEnabled = false, messengerSize = 28, messengerX = 0, messengerY = 0, messengerSide = "LEFT",
+    messengerPlacement = "outside", messengerPoint = "CENTER",
+    messengerIntensity = 65, messengerAmbient = true, messengerArrival = true, messengerCount = false,
+    messengerParty = true, messengerRaid = false, messengerPets = false, messengerReducedMotion = false,
     unlocked = false,           -- drag the tracker to move it
     point = "CENTER", x = 0, y = -140,
 }
-C.LIMITS = { vfxIntensity = { 0, 100 }, scale = { 50, 200 }, opacity = { 20, 100 }, x = { -C.POSITION_LIMIT, C.POSITION_LIMIT }, y = { -C.POSITION_LIMIT, C.POSITION_LIMIT } }
+C.LIMITS = {
+    vfxIntensity = { 0, 100 }, scale = { 50, 200 }, opacity = { 20, 100 },
+    x = { -C.POSITION_LIMIT, C.POSITION_LIMIT }, y = { -C.POSITION_LIMIT, C.POSITION_LIMIT },
+    messengerSize = { 16, 64 }, messengerX = { -128, 128 }, messengerY = { -128, 128 }, messengerIntensity = { 0, 100 },
+}
 C.CHOICES = {
     visibility = {
         { "always", "Always", "Shown whenever the feature is on." },
@@ -37,6 +46,22 @@ C.CHOICES = {
     theme = {
         { "plain", "Plain", "Plain boxes beside the portrait." },
         { "dawnweaver", "Dawnweaver", "Ornamental border and lit crystals around a Priest's portrait. Replaces the Class Portrait Priest art while on." },
+    },
+    messengerSide = {
+        { "LEFT", "Left", "Floats beside the frame's left edge." },
+        { "RIGHT", "Right", "Floats beside the frame's right edge." },
+        { "TOP", "Above", "Floats above the frame." },
+        { "BOTTOM", "Below", "Floats below the frame." },
+    },
+    messengerPlacement = {
+        { "outside", "Beside frame", "Floats outside one edge of the recipient's frame." },
+        { "overlay", "On frame", "Places the messenger within the recipient's frame." },
+    },
+    messengerPoint = {
+        { "CENTER", "Center" }, { "LEFT", "Left edge" }, { "RIGHT", "Right edge" },
+        { "TOP", "Top edge" }, { "BOTTOM", "Bottom edge" },
+        { "TOPLEFT", "Top left corner" }, { "TOPRIGHT", "Top right corner" },
+        { "BOTTOMLEFT", "Bottom left corner" }, { "BOTTOMRIGHT", "Bottom right corner" },
     },
     point = {
         { "CENTER", "Centre" }, { "TOP", "Top" }, { "BOTTOM", "Bottom" }, { "LEFT", "Left" }, { "RIGHT", "Right" },
@@ -123,6 +148,27 @@ function C.Snapshot()
     return t
 end
 
+-- Recipient-frame placement only: no frame, unit or UI-scale reads. An explicit snapshot is self-contained and never
+-- falls through to a different profile. Old settings without a placement choice retain their exact outside geometry.
+function C.MessengerAnchor(snapshot)
+    local function Value(key)
+        if snapshot == nil then return C.Get(key) end
+        local value = type(snapshot) == "table" and snapshot[key] or nil
+        if C.Valid(key, value) then return value end
+        return C.DEFAULTS[key]
+    end
+    local x, y = Value("messengerX"), Value("messengerY")
+    if Value("messengerPlacement") == "overlay" then
+        local point = Value("messengerPoint")
+        return point, point, x, y
+    end
+    local side = Value("messengerSide")
+    if side == "RIGHT" then return "LEFT", "RIGHT", x + 3, y end
+    if side == "TOP" then return "BOTTOM", "TOP", x, y + 3 end
+    if side == "BOTTOM" then return "TOP", "BOTTOM", x, y - 3 end
+    return "RIGHT", "LEFT", x - 3, y
+end
+
 -- Everything but the place goes back to its default; the switch stays.
 function C.ResetSettings()
     local saved = Saved(false)
@@ -143,6 +189,27 @@ function C.ResetVfx()
         end
     end
     C.Notify("reset")
+end
+
+-- Only Divine Messenger preferences; Dawnweaver, the tracker and their placement are kept.
+function C.ResetMessenger()
+    local saved = Saved(false)
+    if saved then
+        for key in pairs(C.DEFAULTS) do
+            if key:find("^messenger") then saved[key] = nil end
+        end
+    end
+    C.Notify("messengerReset")
+end
+
+-- Placement only: preserve the messenger's enable, size and effects choices and all existing portrait preferences.
+function C.ResetMessengerPlacement()
+    local saved = Saved(false)
+    if saved then
+        saved.messengerPlacement, saved.messengerPoint, saved.messengerSide = nil, nil, nil
+        saved.messengerX, saved.messengerY = nil, nil
+    end
+    C.Notify("messengerPlacementReset")
 end
 
 function C.ResetPlace()
