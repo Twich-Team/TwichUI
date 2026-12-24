@@ -1962,7 +1962,7 @@ Navigation: sidebar; appearance. Contains a hosted editor. Pattern: management. 
 | themeAccent | Accent | swatch | TWICHUI_themeAccent = FFC3A16A | — |
 | themeSelection | Selection | swatch | TWICHUI_themeSelection = FF293B46 | — |
 | themeText | Text | swatch | TWICHUI_themeText = FFEAE3D5 | — |
-| themeSuccess | Ready | swatch | TWICHUI_themeSuccess = FF79A579 | — |
+| themeSuccess | Ready | swatch | TWICHUI_themeSuccess = FF4FCB3B | — |
 | themeWarning | Warning | swatch | TWICHUI_themeWarning = FFC8A66A | — |
 | globalAppearance:typography | Typography | header | — | — |
 | themeHeadingFont | Heading font | dropdown | TWICHUI_themeHeadingFont = headingSemibold | — |
