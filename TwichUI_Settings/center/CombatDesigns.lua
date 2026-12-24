@@ -549,6 +549,76 @@ function builders.echoesOfFaith(pane, height)
     })
 end
 
+-- Divine Messenger: the sprite on a sample party, drawn by the live art on an ordinary frame. Picking another holder
+-- (or Play) moves it from frame to frame, as the game does when the prayer jumps.
+function builders.echoesMessenger(pane, height)
+    local cfg, A = R.EchoesConfig, R.EchoesMessengerArt
+    local scenes, Scene = Scenes({ { "1", "On party member 1" }, { "2", "On party member 2" },
+        { "3", "On party member 3" }, { "4", "On party member 4" } })
+    local art
+    local LOOK = { echoesMessengerPlacement = true, echoesMessengerSide = true, echoesMessengerPoint = true,
+        echoesMessengerSize = true, echoesMessengerX = true, echoesMessengerY = true, echoesMessengerIntensity = true,
+        echoesMessengerAmbient = true, echoesMessengerArrival = true, echoesMessengerCount = true,
+        echoesMessengerReducedMotion = true, ["echoesOfFaith:sprite-position"] = true }
+    S.VisualEditor(pane, {
+        page = "echoesOfFaith", name = "Party frames", whole = "Where it shows", height = height, single = true,
+        margins = { 40, 40 }, scenarios = scenes,
+        include = function(row) return Starts(row.id, "echoesMessenger") or Starts(row.id, "echoesOfFaith:sprite") end,
+        classify = function(row) return LOOK[row.id] and "sprite" or "whole" end,
+        objectName = function(key) if key == "sprite" then return "Sprite" end end,
+        quick = { sprite = { { "echoesMessengerSize", "Size" }, { "echoesMessengerIntensity", "Glow" } } },
+        onHide = function() if art then A.Suspend(art) end end,
+        render = function(box)
+            local group = CreateFrame("Frame", nil, box)
+            group:SetPoint("TOPLEFT")
+            local frames = {}
+            for i = 1, 4 do
+                local unit = S.Components.UnitFrameSample(group, "LEFT")
+                local person = R.EchoesSim.PEOPLE[i]
+                unit.portrait:SetAlpha(0)
+                unit:Set(person and person.name or ("Member " .. i), "", 0.18, 0.55, 0.2, 0.16, 0.32, 0.75)
+                frames[i] = unit
+            end
+            local host = CreateFrame("Frame", nil, group)
+            local button = CreateFrame("Frame", nil, host)
+            button:SetPoint("CENTER")
+            art = A.Build(button, { preview = true, config = cfg.Snapshot() })
+            local count, shown
+            if art then
+                count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+                count:SetPoint("BOTTOM", button, "BOTTOM", 0, -2)
+            end
+            return {
+                scale = function() return 1 end,
+                update = function()
+                    local c, holder = cfg.Snapshot(), tonumber(Scene()) or 1
+                    local pad, gap = 72, 14
+                    local width, tall = frames[1]:GetWidth(), frames[1]:GetHeight()
+                    for i, unit in ipairs(frames) do
+                        unit:ClearAllPoints()
+                        unit:SetPoint("TOPLEFT", group, "TOPLEFT", pad, -(pad + (i - 1) * (tall + gap)))
+                    end
+                    local w, h = width + pad * 2, pad * 2 + 4 * tall + 3 * gap
+                    group:SetSize(w, h)
+                    local point, relative, x, y = cfg.MessengerAnchor(c)
+                    host:SetSize(c.messengerSize, c.messengerSize)
+                    host:ClearAllPoints(); host:SetPoint(point, frames[holder], relative, x, y)
+                    host:SetFrameLevel(frames[holder]:GetFrameLevel() + 20)
+                    if art then
+                        A.Apply(art, c)
+                        count:SetText(c.messengerCount and "3" or "")
+                        if shown ~= holder then A.PreviewArrival(art) end
+                        shown = holder
+                    end
+                    local parts = {}
+                    Add(parts, group, host, "sprite", "sprite", "Sprite", 13)
+                    return w, h, parts
+                end,
+            }
+        end,
+    })
+end
+
 -- Portrait, ornament, charge gems and the plain native displays, built by the same code as the live ones.
 function S.EchoesSample(parent)
     local D = R.EchoesDawn

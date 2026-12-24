@@ -21,7 +21,7 @@ end
 K.Page({
     key = "echoesOfFaith", name = "Echoes of Faith", icon = "echoesOfFaith", order = 97, group = "addons",
     description = "Follow your own Prayer of Mending: who has it, how many charges are left, how long it lasts and when you can cast it again.",
-    keywords = "priest prayer of mending echoes faith charges jump tracker healer cooldown debug",
+    keywords = "priest prayer of mending echoes faith charges jump tracker healer cooldown debug divine messenger sprite wisp orb party raid frame",
     overview = { label = "Echoes of Faith", tip = "Your own Prayer of Mending, tracked.", status = function() return K.OnOff(On()) end },
     when = Available,
     build = function()
@@ -89,6 +89,37 @@ K.Page({
         Sound("soundLast", "Last charge", "When one charge is left.")
         Sound("soundExpired", "Ran out unused", "When the prayer runs out with charges left.")
         Sound("soundLost", "Recipient lost", "When the player holding it dies or leaves the group.")
+
+        K.Header("Divine Messenger", "A sprite of holy light on the party frame that holds your Prayer of Mending. It moves to the next frame when the prayer jumps. The game decides where it shows, so it never guesses a recipient. Changes to real frames made in combat apply after combat.")
+        K.Under(K.Checkbox(Setting("messengerEnabled", "Show the sprite"),
+            "Off by default. Shows your own Prayer of Mending on EllesmereUI or Blizzard party frames. Needs Echoes of Faith on, on a Priest."), main, On)
+        K.Status("Sprite", function()
+            local M = R.EchoesMessenger
+            return M and M.StatusText and M.StatusText() or "Unavailable"
+        end, function()
+            if not On() then return "Enable Echoes of Faith to show it on your frames." end
+            if not E.Available() then return "This character is not a Priest. The preview still works." end
+            return "Frames it does not support show nothing."
+        end)
+        K.Checkbox(Setting("messengerParty", "Show in parties"), "Include party frames, and your own frame when the layout has one in the party.")
+        K.Checkbox(Setting("messengerRaid", "Show in raids (experimental)"), "Include raid frames. Not yet checked in game.")
+        K.Checkbox(Setting("messengerPets", "Include pet frames (experimental)"), "Include pet frames when the layout has them. Not yet checked in game.")
+        K.Dropdown(Setting("messengerPlacement", "Place the sprite"), function() return C.CHOICES.messengerPlacement end,
+            "Beside one edge of the frame, or on top of it.")
+        K.Dropdown(Setting("messengerSide", "Attachment side"), function() return C.CHOICES.messengerSide end,
+            "Which outer edge of the frame it floats beside."):AddShownPredicate(function() return C.Get("messengerPlacement") == "outside" end)
+        K.Dropdown(Setting("messengerPoint", "Position on the frame"), function() return C.CHOICES.messengerPoint end,
+            "The center, an edge or a corner of the frame."):AddShownPredicate(function() return C.Get("messengerPlacement") == "overlay" end)
+        K.Slider(Setting("messengerSize", "Sprite size"), C.LIMITS.messengerSize[1], C.LIMITS.messengerSize[2], "Size of the artwork.")
+        K.Slider(Setting("messengerX", "Horizontal offset"), C.LIMITS.messengerX[1], C.LIMITS.messengerX[2], "Positive values move right.")
+        K.Slider(Setting("messengerY", "Vertical offset"), C.LIMITS.messengerY[1], C.LIMITS.messengerY[2], "Positive values move up.")
+        K.Button("Sprite position", "Reset", C.ResetMessengerPlacement, "Back beside the left edge with no offset. Keeps size and effects.")
+        K.Slider(Setting("messengerIntensity", "Glow intensity (%)"), 0, 100, "Strength of the halo, ribbons and arrival light. The core stays visible at zero.")
+        K.Checkbox(Setting("messengerAmbient", "Ambient effects"), "A gentle hover and flowing light, where the game supports it.")
+        K.Checkbox(Setting("messengerArrival", "Arrival animation"), "A short burst of light when the prayer lands on a frame.")
+        K.Checkbox(Setting("messengerCount", "Show remaining charges"), "The game draws the charge count beside the sprite.")
+        K.Checkbox(Setting("messengerReducedMotion", "Reduce sprite motion"), "A steady core and faint halo only.")
+        K.Button("Sprite defaults", "Restore defaults", C.ResetMessenger, "Restores only the sprite's settings, including its switch and position.")
 
         K.Header("Tracker", "A plain panel for checking the tracking. Use Unlock to move it, then drag.")
         K.Under(K.Dropdown(Setting("visibility", "Show"), function() return C.CHOICES.visibility end,

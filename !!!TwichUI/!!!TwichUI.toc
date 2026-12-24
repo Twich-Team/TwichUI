@@ -468,6 +468,9 @@ echoes\Display.lua
 echoes\Native.lua
 echoes\Slots.lua
 echoes\Dawnweaver.lua
+echoes\MessengerArt.lua
+echoes\MessengerProviders.lua
+echoes\Messenger.lua
 echoes\Vfx.lua
 echoes\Sound.lua
 

@@ -142,6 +142,10 @@ S.Register("echoesOfFaith",function(w)
                 {title="Tracking",rows={"echoesOfFaith",{id="echoesOfFaith:tracking-now",height=66,controlWidth=225}}},
             },build=StatusDetail},
             {key="appearance",label="Design",canvas=S.CombatDesign("echoesOfFaith",w)},
+            {key="messenger",label="Party sprite",canvas=function(pane,height)
+                pane.allowInactiveConfig=w.allowInactiveConfig
+                S.CombatBuilders.echoesMessenger(pane,height-48)
+            end},
             {key="effects",label="Effects",groups={
                 {title="Dawnweaver preview",rows={"echoesOfFaith:dawnweaver-preview","echoesOfFaith:holy-light-effects"}},
             }},
