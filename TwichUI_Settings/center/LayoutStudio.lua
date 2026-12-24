@@ -17,6 +17,193 @@ local function SwitchName(key)
     return page and page.name or (key:gsub("(%l)(%u)", "%1 %2"):gsub("^%l", string.upper):gsub(" (%u)", function(c) return " " .. c:lower() end))
 end
 
+local function Deaden(frame)
+    if frame.EnableMouse then frame:EnableMouse(false) end
+    for _, child in ipairs({ frame:GetChildren() }) do Deaden(child) end
+end
+
+-- A small copy of the screen: each element drawn by its own renderer where a draft puts it. Draw(draft) repaints.
+local function Miniature(parent, x, y, width, height, ctx)
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    local k = math.min(width / sw, height / sh)
+    local frame = U.Panel(parent, x, y, math.floor(sw * k), math.floor(sh * k), "worked_iron")
+    if frame.SetClipsChildren then frame:SetClipsChildren(true) end
+    local art = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    art:SetPoint("TOPLEFT", 2, -2) art:SetPoint("BOTTOMRIGHT", -2, 2)
+    art:SetTexture(R.PATH .. [[media\reminders\preview-landscape.tga]])
+    art:SetVertexColor(0.45, 0.45, 0.45)
+    local screen = CreateFrame("Frame", nil, frame)
+    screen:SetSize(sw, sh)
+    screen:SetScale(k)
+    screen:SetPoint("CENTER")
+    local items = {}
+    local function Item(spec)
+        local item = items[spec.id]
+        if item then return item end
+        item = CreateFrame("Frame", nil, screen)
+        item.art = CreateFrame("Frame", nil, item)
+        item.art:SetPoint("TOPLEFT")
+        item.art:SetSize(1, 1)
+        if spec.preview then
+            local ok, sample = pcall(spec.preview, item.art)
+            item.sample = ok and sample or nil
+        end
+        item.box = item:CreateTexture(nil, "ARTWORK")
+        item.box:SetAllPoints()
+        items[spec.id] = item
+        return item
+    end
+    local function Draw(draft)
+        for _, item in pairs(items) do item:Hide() end
+        for _, spec in ipairs(R.Unlock.Elements()) do
+            local v = draft.values[spec.id]
+            if v and (not spec.enabled or spec.enabled()) then
+                local item = Item(spec)
+                item:SetSize(v.w, v.h)
+                item:ClearAllPoints()
+                item:SetPoint("CENTER", screen, "CENTER", v.x, v.y)
+                item:Show()
+                local drawn = item.sample and pcall(item.sample.Update, item.sample, v)
+                if drawn then Deaden(item.art) end
+                item.art:SetShown(drawn and true or false)
+                local r, g, b = ctx:Color("agedBrass")
+                item.box:SetColorTexture(r, g, b, drawn and 0 or 0.8)
+            end
+        end
+        if U.Settle then U.Settle(frame) end
+    end
+    return { frame = frame, Draw = Draw }
+end
+
+local FINISHES = { { "charcoal_panel", "Charcoal", "The original, a cool dark grey." },
+    { "charcoal_leather", "Leather", "The darkest, close to black." }, { "worked_iron", "Worked Iron", "Neutral, between the two above." },
+    { "warm_charcoal_bronze", "Warm Bronze", "Brown-tinted, the lightest." } }
+
+-- Features, layout and window finish, each optional, then a plain list of what will change before anything does.
+local function Assistant(w, parent, width, done)
+    local Studio, ctx = R.LayoutStudio, w.ctx
+    local STEPS = { "Features", "Layout", "Finish", "Review" }
+    local step, pick = 1, {}
+    local root = U.Panel(parent, 0, 150, width, 500)
+    local tabs, choices, Refresh = {}, {}, nil
+    local tabWidth = math.floor((width - 32 - 3 * 8) / 4)
+    for i, name in ipairs(STEPS) do
+        tabs[i] = U.Button(root, i .. "  " .. name, 16 + (i - 1) * (tabWidth + 8), 12, tabWidth, function() step = i Refresh() end, "nav", 32)
+    end
+    local LEFT = math.floor(width * 0.4)
+    local heading = U.Text(root, "", "heading", 16, 60, LEFT)
+    local about = U.Text(root, "", "muted", 16, 88, LEFT)
+    local scroll, inner = C.Scroll(ctx, root, "compact")
+    scroll:SetPoint("TOPLEFT", 16, -118)
+    scroll:SetSize(LEFT - 14, 320)
+    inner:SetWidth(LEFT - 14)
+    U.Text(root, "Preview", "heading", LEFT + 34, 60, width - LEFT - 50)
+    local mini = Miniature(root, LEFT + 34, 92, width - LEFT - 50, 270, ctx)
+    local changes = U.Text(root, "", "body", LEFT + 34, 372, width - LEFT - 50)
+    changes:SetWordWrap(true)
+    local status = U.Text(root, "", "muted", LEFT + 34, 462, width - LEFT - 320)
+    local back = U.Button(root, "Back", 16, 452, 130, function() step = math.max(1, step - 1) Refresh() end, "secondary", 32)
+    local next
+    next = U.Button(root, "Next", width - 216, 452, 200, function()
+        if step < #STEPS then step = step + 1 Refresh() return end
+        if Combat() then return end
+        U.Arm(next, "setup", "Apply setup", "Apply now", function() status:SetText("Press again to apply. You can undo it.") end, function()
+            local ok, why = Studio.ApplySetup(pick[1], pick[2], pick[3])
+            local message = ok and "Applied. Use Undo to put things back." or Why(why)
+            if ok then pick, step = {}, 1 end
+            done(message)
+        end)
+    end, "primary", 32)
+
+    local function Options()
+        local out = { { label = "Keep what I have", hint = "Nothing changes in this step." } }
+        if step == 1 then
+            for _, p in ipairs(Studio.BundledPresets()) do out[#out + 1] = { label = p.name, hint = p.hint, value = p } end
+            for _, p in ipairs(Studio.List("preset")) do out[#out + 1] = { label = p.name, hint = "Your own preset.", value = p } end
+        elseif step == 2 then
+            for _, p in ipairs(Studio.List("layout")) do out[#out + 1] = { label = p.name, hint = "A saved layout.", value = p } end
+        elseif step == 3 then
+            for _, f in ipairs(FINISHES) do out[#out + 1] = { label = f[2], hint = f[3], value = f[1] } end
+        end
+        return out
+    end
+    local HEAD = { { "Features", "Which TwichUI helpers are on." }, { "Layout", "Where your elements sit. Save one first to see it here." },
+        { "Window finish", "The background of TwichUI's windows. The differences are subtle." },
+        { "Review", "Nothing has changed yet." } }
+
+    local function Lines()
+        local lines = {}
+        if pick[1] then
+            local on, off = Studio.PresetChanges(pick[1])
+            for _, key in ipairs(on) do lines[#lines + 1] = "Turns on " .. SwitchName(key) end
+            for _, key in ipairs(off) do lines[#lines + 1] = "Turns off " .. SwitchName(key) end
+        end
+        if pick[2] then
+            for _, line in ipairs((Studio.LayoutChanges(pick[2]))) do lines[#lines + 1] = line end
+        end
+        if pick[3] then
+            for _, f in ipairs(FINISHES) do if f[1] == pick[3] then lines[#lines + 1] = "Window finish: " .. f[2] end end
+        end
+        if #lines == 0 then lines[1] = "No changes chosen." end
+        return lines
+    end
+
+    function Refresh()
+        heading:SetText(HEAD[step][1])
+        about:SetText(HEAD[step][2])
+        for i, tab in ipairs(tabs) do tab:SetSelected(i == step) end
+        local options = step < 4 and Options() or {}
+        for i = 1, math.max(#choices, #options) do
+            local row = choices[i]
+            if not row then
+                row = { button = U.Button(inner, "", 0, (i - 1) * 58, LEFT - 14, function()
+                    pick[step] = choices[i].value
+                    Refresh()
+                end, "nav", 34) }
+                row.hint = U.Text(inner, "", "muted", 10, (i - 1) * 58 + 36, LEFT - 30)
+                row.hint:SetWordWrap(false)
+                choices[i] = row
+            end
+            local o = options[i]
+            row.button:SetShown(o ~= nil) row.hint:SetShown(o ~= nil)
+            if o then
+                row.value = o.value
+                row.button:SetLabel(o.label)
+                row.hint:SetText(o.hint or "")
+                row.button:SetSelected(pick[step] == o.value or pick[step] ~= nil and o.value ~= nil and type(o.value) == "table"
+                    and pick[step].name == o.value.name)
+            end
+        end
+        inner:SetHeight(math.max(1, #options * 58))
+        scroll:RefreshLayout()
+        local lines = Lines()
+        local most = step == 4 and 14 or 4
+        changes:ClearAllPoints()
+        if step == 4 then
+            U.Place(changes, root, 16, 118)
+            changes:SetWidth(LEFT - 14)
+        else
+            U.Place(changes, root, LEFT + 34, 372)
+            changes:SetWidth(width - LEFT - 50)
+        end
+        if #lines > most then
+            local more = #lines - most + 1
+            while #lines > most - 1 do table.remove(lines) end
+            lines[most] = "and " .. more .. " more"
+        end
+        changes:SetText(table.concat(lines, "\n"))
+        local draft
+        if pick[2] then local _, d = Studio.LayoutChanges(pick[2]) draft = d
+        else draft = R.Unlock.NewDraft(UIParent:GetWidth(), UIParent:GetHeight()) end
+        mini.Draw(draft)
+        back:SetEnabled(step > 1)
+        next:SetLabel(step < #STEPS and "Next" or "Apply setup")
+        next:SetEnabled(step < #STEPS or pick[1] ~= nil or pick[2] ~= nil or pick[3] ~= nil)
+        status:SetText("")
+    end
+    return root, Refresh
+end
+
 S.Register("layoutStudio", function(w)
     local Studio, width, ctx = R.LayoutStudio, w.width, w.ctx
     local mode, chosen, notice = "layout", 0, ""
@@ -26,7 +213,6 @@ S.Register("layoutStudio", function(w)
     U.Text(hero, "Arrange on your own screen", "heading", 18, 14, width - 620)
     U.Text(hero, "Drag, size and link elements where they really are. Nothing is saved until Save & Lock.", "muted", 18, 46, width - 560)
     U.Button(hero, "Open Unlock Mode", width - 232, 26, 214, function() if not Combat() then R.Unlock.Open() end end, "primary", 40)
-    U.Button(hero, "Guided setup", width - 390, 30, 146, function() R.SettingsKit.OpenLayoutSetup() end, "secondary", 32)
 
     local tabs = {}
     local function Tab(key, label, x)
@@ -34,6 +220,7 @@ S.Register("layoutStudio", function(w)
     end
     Tab("layout", "Layouts", 0)
     Tab("preset", "Presets", 156)
+    Tab("setup", "Setup assistant", 312)
     local undo = U.Button(w, "Undo", width - 300, 108, 300, function()
         local ok, why = Studio.Undo()
         notice = ok and "Put back." or Why(why)
@@ -73,10 +260,10 @@ S.Register("layoutStudio", function(w)
     local DW = width - LEFT - 14
     local title = U.Text(detail, "", "heading", 16, 14, DW - 32)
     local hint = U.Text(detail, "", "muted", 16, 44, DW - 32)
-    -- a small picture of the screen with the layout's elements where they would sit
-    local PW, PH = 384, 216
-    local screen = U.Panel(detail, 16, 84, PW, PH, "worked_iron")
-    local boxes = {}
+    -- the screen in small, with the layout's elements where they would sit
+    local PW, PH = math.min(480, DW - 280), 270
+    local mini = Miniature(detail, 16, 84, PW, PH, ctx)
+    local screen = mini.frame
     local changes = U.Text(detail, "", "body", PW + 34, 84, DW - PW - 52)
     changes:SetWordWrap(true)
     local status = U.Text(detail, "", "muted", 16, 462, DW - 32)
@@ -139,29 +326,7 @@ S.Register("layoutStudio", function(w)
         end)
     end, "destructive", 32)
 
-    local function DrawScreen(draft)
-        local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-        local k = math.min(PW / sw, PH / sh)
-        local used = 0
-        for _, spec in ipairs(R.Unlock.Elements()) do
-            local v = draft.values[spec.id]
-            if v and (not spec.enabled or spec.enabled()) then
-                used = used + 1
-                local box = boxes[used]
-                if not box then
-                    box = screen:CreateTexture(nil, "ARTWORK")
-                    boxes[used] = box
-                end
-                local r, g, b = ctx:Color(R.Unlock.Owner(spec).locked and "supportText" or "agedBrass")
-                box:SetColorTexture(r, g, b, 0.8)
-                box:ClearAllPoints()
-                box:SetPoint("CENTER", screen, "CENTER", v.x * k, v.y * k)
-                box:SetSize(math.max(4, v.w * k), math.max(3, v.h * k))
-                box:Show()
-            end
-        end
-        for i = used + 1, #boxes do boxes[i]:Hide() end
-    end
+    local assistant, repaint = Assistant(w, w, width, function(message) notice = message mode = "layout" Refresh() end)
 
     function Refresh()
         if not Studio then return end
@@ -169,10 +334,14 @@ S.Register("layoutStudio", function(w)
         if chosen > #entries then chosen = 0 end
         tabs.layout:SetSelected(mode == "layout")
         tabs.preset:SetSelected(mode == "preset")
-        save:SetLabel(mode == "layout" and "Save current layout" or "Save current features")
+        tabs.setup:SetSelected(mode == "setup")
+        local setup = mode == "setup"
+        assistant:SetShown(setup) list:SetShown(not setup) detail:SetShown(not setup)
         local back = Studio.UndoLabel()
         undo:SetShown(back ~= nil)
         if back then undo:SetLabel("Undo \"" .. back:sub(1, 24) .. "\"") end
+        if setup then repaint() return end
+        save:SetLabel(mode == "layout" and "Save current layout" or "Save current features")
         for i = 1, math.max(#rows, #entries) do
             local row = rows[i]
             if not row then
@@ -201,7 +370,7 @@ S.Register("layoutStudio", function(w)
             hint:SetText(entry and "Applying changes only what is listed here." or "Pick a layout to see what applying it would change.")
             local draft
             if entry then lines, draft = Studio.LayoutChanges(entry) else draft = R.Unlock.NewDraft(UIParent:GetWidth(), UIParent:GetHeight()) end
-            DrawScreen(draft)
+            mini.Draw(draft)
             if entry and #lines == 0 then lines[1] = "Matches what you have now." end
         else
             title:SetText(entry and entry.name or "Feature presets")

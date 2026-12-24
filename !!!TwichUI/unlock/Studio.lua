@@ -3,7 +3,7 @@
 -- what the other owns. A layout is applied through the Unlock Mode draft, so both write the same way.
 --
 -- Saved, per profile: TwichUIDB.ui.unlockLayouts, unlockPresets (lists of entries), unlockUndo (the one step back).
---   layout entry  { name, elements = { [id] = { x, y, <field> = value } }, anchors, groups }
+--   layout entry  { name, elements = { [id] = { x, y, <field> = value } }, anchors, groups, screen = { w, h } }
 --   preset entry  { name, switches = { [switch] = true|false } }
 
 local R = TwichUI
@@ -86,7 +86,8 @@ local function Snapshot()
             elements[spec.id] = e
         end
     end
-    return { elements = elements, anchors = d.anchors, groups = d.groups }
+    local sw, sh = Screen()
+    return { elements = elements, anchors = d.anchors, groups = d.groups, screen = { w = U.Round(sw), h = U.Round(sh) } }
 end
 
 function S.SaveCurrentLayout(name)
@@ -94,6 +95,15 @@ function S.SaveCurrentLayout(name)
     entry.name = name
     return Add("layout", entry)
 end
+
+-- A place saved on a screen of another size: what sat toward an edge keeps its distance from that edge, what sat
+-- toward the middle keeps its distance from the middle.
+local function Fit(value, was, now)
+    if type(was) ~= "number" or was <= 0 or math.abs(was - now) < 2 or math.abs(value) <= was / 4 then return value end
+    local out = now / 2 - (was / 2 - math.abs(value))
+    return value < 0 and -out or out
+end
+S.Fit = Fit
 
 -- A draft holding the layout: nothing is written until it is committed. Unknown elements and settings are ignored;
 -- values are held to each setting's limits.
@@ -112,7 +122,10 @@ local function DraftFor(entry)
                     end
                 end
             end
-            if type(e.x) == "number" and type(e.y) == "number" then d:MoveTo(id, e.x, e.y) end
+            if type(e.x) == "number" and type(e.y) == "number" then
+                local was = type(entry.screen) == "table" and entry.screen or {}
+                d:MoveTo(id, Fit(e.x, was.w, d.sw), Fit(e.y, was.h, d.sh))
+            end
         end
     end
     local anchors = type(entry.anchors) == "table" and entry.anchors or {}
@@ -224,6 +237,40 @@ function S.ApplyPreset(entry)
 end
 
 ---------------------------------------------------------------------------
+-- The setup assistant: a preset, a layout and a window finish together, each optional, undone together
+---------------------------------------------------------------------------
+local function Finish() local A = R.DesignAppearance return A and A.Get("material.window"):gsub("^Materials/", "") end
+
+function S.ApplySetup(preset, layout, finish)
+    if InCombat() then return false, "combat" end
+    if U.Active and U.Active() then return false, "editing" end
+    local ui = Ui()
+    if not ui then return false, "unavailable" end
+    local back = {}
+    if preset then
+        local on, off = S.PresetChanges(preset)
+        for _, key in ipairs(off) do on[#on + 1] = key end
+        back.switches = Current(on)
+    end
+    if layout then back.layout = Snapshot() end
+    if finish and R.DesignAppearance then back.finish = Finish() end
+    if preset then
+        local ok, why = S.ApplyPreset(preset)
+        if not ok then return false, why end
+    end
+    if layout then
+        local ok, why = S.ApplyLayout(layout)
+        if not ok then
+            for key, value in pairs(back.switches or {}) do R:SetEnabled(key, value) end
+            return false, why
+        end
+    end
+    if back.finish then R.DesignAppearance.Set("material.window", finish) end
+    ui.unlockUndo = { kind = "setup", data = back, label = "Setup assistant" }
+    return true
+end
+
+---------------------------------------------------------------------------
 -- One step back
 ---------------------------------------------------------------------------
 function S.UndoLabel()
@@ -237,7 +284,16 @@ function S.Undo()
     local ui = Ui()
     local u = ui and ui.unlockUndo
     if type(u) ~= "table" or type(u.data) ~= "table" then return false, "nothing" end
-    if u.kind == "layout" then
+    if u.kind == "setup" then
+        if u.data.layout then
+            local ok, why = DraftFor(u.data.layout):Commit()
+            if not ok then return false, why end
+        end
+        for key, value in pairs(u.data.switches or {}) do
+            if KnownSwitch(key) then R:SetEnabled(key, value == true) end
+        end
+        if u.data.finish and R.DesignAppearance then R.DesignAppearance.Set("material.window", u.data.finish) end
+    elseif u.kind == "layout" then
         local ok, why = DraftFor(u.data):Commit()
         if not ok then return false, why end
     else
@@ -288,7 +344,9 @@ function S.Clean(kind, data)
     if kind == "layout" then
         if type(data.elements) ~= "table" then return nil end
         return { name = CleanName(data.name) or "Shared layout", elements = data.elements,
-            anchors = type(data.anchors) == "table" and data.anchors or {}, groups = type(data.groups) == "table" and data.groups or {} }
+            anchors = type(data.anchors) == "table" and data.anchors or {}, groups = type(data.groups) == "table" and data.groups or {},
+            screen = type(data.screen) == "table" and type(data.screen.w) == "number" and type(data.screen.h) == "number"
+                and { w = data.screen.w, h = data.screen.h } or nil }
     end
     if type(data.switches) ~= "table" then return nil end
     return { name = CleanName(data.name) or "Shared preset", switches = data.switches }
