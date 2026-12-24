@@ -43,17 +43,16 @@ local function Sample(parent)
         local text = A.TextStyle(style, "time")
         if warn then regions.time:SetTextColor(R.AuraweaveMedia.Color(style.lowTimeColor))
         else regions.time:SetTextColor(text.r, text.g, text.b, text.a) end
-        if E and E.Update then
-            E.Update(regions, { fraction = remaining / data.length, remaining = remaining, slot = row.slot, expired = false,
-                cue = "active", cueAge = math.huge }, elapsed)
-        end
+        if E then E.Ending(regions, remaining / data.length <= .3) end
+        -- a sample that starts over has just been applied again
+        if E and row.last and remaining > row.last + .5 then E.Flash(regions) end
+        row.last = remaining
     end
     local function Still()
         local motion = R.SettingsWidgets and R.SettingsWidgets.Motion
-        return Config.Get("reducedMotion") or motion and motion.Enabled and not motion.Enabled()
+        return motion and motion.Enabled and not motion.Enabled()
     end
     frame:SetScript("OnUpdate", function(_, step)
-        if Still() then return end
         elapsed = elapsed + step
         for _, row in ipairs(live) do Animate(row) end
     end)
@@ -84,7 +83,8 @@ local function Sample(parent)
         for i, data in ipairs(wanted) do
             local style = styles[data.polarity]
             local row = Row(i, style, data.polarity)
-            row.data, row.style, row.slot = data, style, i
+            local landed = row.name ~= data.name or not row.host:IsShown()
+            row.data, row.style, row.slot, row.name, row.last = data, style, i, data.name, nil
             local y = up and tall - data.y - style.height or data.y
             row.host:ClearAllPoints()
             row.host:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
@@ -96,6 +96,13 @@ local function Sample(parent)
             regions.name:SetText(data.name)
             regions.stacks:SetText(data.stacks > 1 and tostring(data.stacks) or "")
             live[#live + 1] = row
+            if E then
+                if Still() then E.Stop(regions)
+                else
+                    E.Play(regions)
+                    if landed then E.Flash(regions) end
+                end
+            end
             Animate(row)
             local g = regions.geometry
             parts[#parts + 1] = { key = "fill:" .. i, object = "fill", title = NAMES.fill, x = g.barX, y = y,
@@ -192,10 +199,10 @@ local function Presets(parent, width, w)
     U.Section(parent, "Presets", 0, 0, width)
     local each = math.floor((width - 8) / 2)
     local looks = {
-        living = { track = "charcoal", fillTexture = "auto", brightness = 65, border = false, edgeGlow = true, wisps = true, motes = false },
-        static = { track = "charcoal", fillTexture = "auto", brightness = 65, border = false, edgeGlow = true, wisps = true, motes = false },
+        living = { track = "charcoal", fillTexture = "auto", brightness = 100, border = false, edgeGlow = true, wisps = true, motes = true },
+        static = { track = "charcoal", fillTexture = "auto", brightness = 100, border = false, edgeGlow = true, wisps = true, motes = true },
         minimal = { track = "graphite", fillTexture = "minimal", brightness = 55, border = false, edgeGlow = false, wisps = false, motes = false },
-        bronze = { track = "warm_leather", fillTexture = "auto", brightness = 65, border = true, borderMaterial = "bronze", iconBorder = true, edgeGlow = true, wisps = true, motes = false },
+        bronze = { track = "warm_leather", fillTexture = "auto", brightness = 100, border = true, borderMaterial = "bronze", iconBorder = true, edgeGlow = true, wisps = true, motes = true },
     }
     for i, choice in ipairs(Config.CHOICES.preset) do
         local id = choice[1]

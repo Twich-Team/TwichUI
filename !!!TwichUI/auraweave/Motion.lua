@@ -32,8 +32,8 @@ end
 
 function M.BindNative(button, regions, immutableStyle, polarity)
     local s = immutableStyle or {}
-    local mode = s.motion or "subtle"
-    local intensity = Number(s.motionIntensity, 35, 0, 100) / 100
+    local mode = s.motion or "enhanced"
+    local intensity = Number(s.motionIntensity, 60, 0, 100) / 100
     local result = { mode = "static", sourceSupported = true, clientQualified = false,
         groups = 0, animations = 0, shownGroups = 0, nativeShownAlpha = false,
         assignmentGroups = 0, assignmentSupported = false,
@@ -51,40 +51,39 @@ function M.BindNative(button, regions, immutableStyle, polarity)
         return result
     end
 
-    -- One texture reference lookup before binding; never read its Alpha, tint,
-    -- texcoords, visibility, size, value or duration, now or after initialization.
     local ok, err = pcall(function()
         assert(Methods(button, "AddAuraShownAnimation"), "Native shown animation binder unavailable")
-        local bar = regions and regions.bar
-        assert(Methods(bar, "GetStatusBarTexture"), "Native fill texture reference unavailable")
-        local fill = bar:GetStatusBarTexture()
-        assert(Methods(fill, "CreateAnimationGroup"), "Native fill animation groups unavailable")
-        local group = fill:CreateAnimationGroup()
-        counts.groupsCreated, result.groups = counts.groupsCreated + 1, 1
-        assert(Methods(group, "CreateAnimation", "SetLooping", "SetToFinalAlpha"), "Native animation group API unavailable")
-        local alpha = group:CreateAnimation("Alpha")
-        counts.animationsCreated, result.animations = counts.animationsCreated + 1, 1
-        assert(Methods(alpha, "SetFromAlpha", "SetToAlpha", "SetDuration", "SetSmoothing"), "Native Alpha API unavailable")
-        -- B applies fillOpacity to the native vertex alpha, leaving texture Alpha
-        -- at 1. This factor preserves that opacity and does not fade track/text.
-        alpha:SetFromAlpha(1)
-        alpha:SetToAlpha(1 - intensity * (mode == "enhanced" and 0.18 or 0.10))
-        alpha:SetDuration(mode == "enhanced" and 1.6 or 1.8) -- half of a BOUNCE cycle
-        alpha:SetSmoothing("IN_OUT")
-        group:SetLooping("BOUNCE")
-        group:SetToFinalAlpha(false)
-        button:AddAuraShownAnimation(group)
-        counts.shownGroups, result.shownGroups = counts.shownGroups + 1, 1
+        local E = R.AuraweaveEffects
+        assert(E and regions and regions.fx, "Ink layers unavailable")
+        local groups = E.Animations(regions)
+        for _, group in ipairs(groups.shown) do
+            button:AddAuraShownAnimation(group)
+            counts.groupsCreated, result.groups = counts.groupsCreated + 1, result.groups + 1
+            counts.animationsCreated, result.animations = counts.animationsCreated + 1, result.animations + 1
+            counts.shownGroups, result.shownGroups = counts.shownGroups + 1, result.shownGroups + 1
+        end
+        if Methods(button, "AddAuraAssignedAnimation") then
+            for _, group in ipairs(groups.assigned) do
+                button:AddAuraAssignedAnimation(group)
+                counts.groupsCreated, result.assignmentGroups = counts.groupsCreated + 1, result.assignmentGroups + 1
+                result.assignmentSupported, result.assignmentReason = true, "native-assignment"
+            end
+        end
     end)
     if ok then
-        result.mode, result.reason = mode, "native-shown-alpha"
+        result.mode, result.reason = mode, "native-shown-animation"
         result.nativeShownAlpha = true
     else
-        -- Unadopted groups were never played. No region/style/timer is changed
-        -- on this failure path, so the working static native bar is preserved.
+        -- Unadopted groups are never played, so the bar stays as a still picture.
         counts.fallbacks = counts.fallbacks + 1
         result.sourceSupported, result.reason = false, "native-motion-unavailable"
         Fault("motion initialization", err)
+    end
+    -- The warm glow near the end: the game decides when (its refresh window) and shows the frame.
+    local warm = regions and regions.fx and regions.fx.warm
+    if warm and Methods(button, "AddPandemicRegion") then
+        local bound, why = pcall(button.AddPandemicRegion, button, warm)
+        if not bound then Fault("ending glow", why) end
     end
     return result
 end

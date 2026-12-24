@@ -1,5 +1,7 @@
--- Living Ink media and simulated decoration. Native callers use NativeTexture only.
--- Never retain native objects, add scripts, inspect aura values or guess fill anchors.
+-- Living Ink: the layers over an Auraweave bar, shared by the live native bars and the settings preview.
+-- Layers are anchored to the bar's own fill texture when they are built, so the game moves them with the fill;
+-- nothing here reads a value, size or position back. Motion is ordinary animation groups: the live bars hand them
+-- to the native button once, and the preview plays them itself.
 local R = TwichUI
 local E = {}
 R.AuraweaveEffects = E
@@ -8,7 +10,7 @@ local THEMES = {
     shadow="shadow_threads", holy="holy_rays", fire="fire_embers", nature="nature_veins",
     frost="frost_crystals", arcane="arcane_threads", physical="physical_sheen",
 }
-local COLORS = {shadow="FFB366E8", holy="FFE4C482", fire="FFEAA047", nature="FF72C854",
+local COLORS = {shadow="FFB11CF2", holy="FFE4C482", fire="FFFF9408", nature="FF3CDB1C",
     frost="FF79CDEB", arcane="FF9B8CEB", physical="FFC89478", neutral="FFE8DFD0"}
 local function Clamp(n,lo,hi) return math.max(lo,math.min(hi,n)) end
 local function Color(hex, fallback)
@@ -19,119 +21,191 @@ end
 local function Theme(s,polarity,base)
     if THEMES[s.fxTheme] then return s.fxTheme end
     if THEMES[base] then return base end
-    return polarity=="helpful" and "holy" or "shadow"
+    return polarity=="helpful" and "nature" or "shadow"
 end
 local function Preview(regions)
     return regions.context=="preview" or (regions.context==nil and regions.preview==true)
 end
+local function Lift(r,g,b,amount) return r+(1-r)*amount, g+(1-g)*amount, b+(1-b)*amount end
+
+-- The gradient under the layers. Minimal, a chosen theme fill and shared textures keep their own art.
 function E.NativeTexture(style,polarity,baseKey)
-    local s=style or {}
-    if baseKey=="minimal" then
-        return ROOT .. [[fill\minimal.tga]]
-    end
-    -- A resolved registered/LSM path must stay selected; don't replace external artwork.
+    local choice=(style or {}).fillTexture
+    if baseKey=="minimal" then return ROOT .. [[fill\minimal.tga]] end
     if baseKey~="living" and not THEMES[baseKey] then return nil end
-    local theme=Theme(s,polarity,baseKey)
-    local bits=(s.edgeGlow~=false and 1 or 0)+(s.wisps~=false and 2 or 0)+(s.motes==true and 4 or 0)
-    -- Without flowing ink (bit 2) the theme draws nothing, so one file serves every theme.
-    if math.floor(bits / 2) % 2 == 0 then theme = "shadow" end
-    return ROOT .. "derived\\" .. theme .. "_" .. bits .. ".tga"
+    if choice and choice~="auto" and choice~="living" then return nil end
+    return ROOT .. [[fill\ink_base.tga]]
 end
 function E.Enabled(style,reduced)
-    return style.motion~="static" and not reduced and not style.reducedMotion and (style.motionIntensity or 35)>0
+    return style.motion~="static" and not reduced and not style.reducedMotion and (style.motionIntensity or 60)>0
         and (style.opacity or 100)>0 and (style.fillOpacity or 100)>0
 end
-function E.Create(regions,width,style,polarity)
-    if not Preview(regions) then return nil end
+
+local function Additive(owner,layer,sub,file)
+    local tex=owner:CreateTexture(nil,layer,nil,sub)
+    if file then tex:SetTexture(ROOT..file) end
+    tex:SetBlendMode("ADD")
+    return tex
+end
+-- A frame exactly over the filled part of the bar, which cuts off whatever is drawn in it.
+local function Clip(bar,fill)
+    local clip=CreateFrame("Frame",nil,bar)
+    clip:SetPoint("TOPLEFT",fill,"TOPLEFT",0,0)
+    clip:SetPoint("BOTTOMRIGHT",fill,"BOTTOMRIGHT",0,0)
+    clip:SetClipsChildren(true)
+    clip:SetFrameLevel(bar:GetFrameLevel())
+    clip:EnableMouse(false)
+    return clip
+end
+local function Build(regions)
+    local bar=regions.bar
+    local fill=bar:GetStatusBarTexture()
+    local fx={wisps={},motes={},groups={}}
+    fx.clip=Clip(bar,fill)
+    for i=1,2 do
+        fx.wisps[i]=Additive(fx.clip,"ARTWORK",1)
+        fx.motes[i]=Additive(fx.clip,"ARTWORK",2,[[ink\motes.tga]])
+    end
+    fx.flash=Additive(fx.clip,"ARTWORK",4,[[fill\ink_base.tga]])
+    fx.flash:SetAllPoints(fx.clip); fx.flash:SetAlpha(0)
+    -- Shown by the game only near the end; the frame is what it shows and hides.
+    fx.warm=CreateFrame("Frame",nil,fx.clip)
+    fx.warm:SetAllPoints(fx.clip)
+    fx.warm.glow=Additive(fx.warm,"ARTWORK",3,[[fill\ink_base.tga]])
+    fx.warm.glow:SetAllPoints(); fx.warm.glow:SetAlpha(0)
+    -- The glow on the moving edge of the fill, above the fill and below the text.
+    fx.tip=Additive(bar,"ARTWORK",5,[[ink\tip.tga]])
+    fx.fill=fill
+    return fx
+end
+
+-- Creates the layers once and styles them. Called before native access restrictions, and by the preview.
+function E.Apply(regions,width,style,polarity)
+    local s=style or {}
     if not regions.fx then
-        local fx={layers={},active=false}
-        for i=1,3 do
-            local tex=regions.bar:CreateTexture(nil,"ARTWORK",nil,i)
-            tex:SetBlendMode("BLEND"); tex:Hide(); fx.layers[i]=tex
+        local ok,fx=pcall(Build,regions)
+        if not ok then
+            if R.Fault then pcall(R.Fault,"Auraweave ink layers",fx) end
+            regions.fx=false
+            return nil
         end
         regions.fx=fx
     end
-    return E.Apply(regions,width,style,polarity)
-end
-function E.Apply(regions,width,style,polarity)
-    if not Preview(regions) or not regions.fx then return nil end
-    local fx,s=regions.fx,style or {}
-    fx.style=s; fx.geometry=regions.geometry
-    fx.theme=Theme(s,polarity,THEMES[s.fillTexture] and s.fillTexture or s.palette)
+    local fx=regions.fx
+    if not fx then return nil end
+    local g=regions.geometry
+    if not g then return nil end
+    local w,h=g.barWidth,g.height
+    local base=THEMES[s.fillTexture] and s.fillTexture or s.palette
+    local theme=Theme(s,polarity,base)
     local color=COLORS[s.palette] or (polarity=="helpful" and s.helpfulColor or s.harmfulColor)
     if s.palette=="custom" then color=s.fillColor end
-    fx.r,fx.g,fx.b,fx.a=Color(color,COLORS[polarity=="helpful" and "holy" or "shadow"])
-    fx.intensity=Clamp(s.motionIntensity or 35,0,100)/100
-    fx.opacity=Clamp(s.fillOpacity or 100,0,100)/100 * Clamp(s.brightness or 65,20,100)/100 * fx.a
-    fx.layers[1]:SetTexture(ROOT.."fx\\"..THEMES[fx.theme]..".tga")
-    fx.layers[2]:SetTexture(ROOT..[[flipbook\sparse_motes_breath_8f.tga]])
-    fx.layers[3]:SetTexture(ROOT..[[flipbook\edge_shimmer_breath_8f.tga]])
-    for i=1,3 do fx.layers[i]:SetVertexColor(fx.r,fx.g,fx.b,1); fx.layers[i]:Hide() end
-    fx.cueTexture=false
-    fx.active=E.Enabled(s,false)
+    local r,gr,b,a=Color(color,polarity=="helpful" and "FF3CDB1C" or "FFB11CF2")
+    local strength=Clamp(s.motionIntensity or 60,0,100)/100
+    local gain=Clamp(s.fillOpacity or 100,0,100)/100*Clamp(s.brightness or 100,20,100)/100*a
+    local reverse=s.fillDirection=="reverse"
+    local minimal=s.fillTexture=="minimal" or s.preset=="minimal"
+    local bar=regions.bar
+    for i=1,2 do
+        local wisp,mote=fx.wisps[i],fx.motes[i]
+        wisp:SetTexture(ROOT..[[ink\wisps_]]..theme..".tga")
+        for _,tex in ipairs({wisp,mote}) do
+            -- held against the bar, not the fill, so the art stays put while the fill drains past it
+            tex:ClearAllPoints()
+            tex:SetSize(w,h)
+            tex:SetPoint("TOPLEFT",bar,"TOPLEFT",(i-1)*w-(reverse and 0 or w),0)
+        end
+        wisp:SetVertexColor(Lift(r,gr,b,.10)); wisp:SetAlpha(gain*(.55+.45*strength))
+        wisp:SetShown(s.wisps~=false and not minimal)
+        mote:SetVertexColor(Lift(r,gr,b,.35)); mote:SetAlpha(gain*(.55+.45*strength))
+        mote:SetShown(s.motes~=false and not minimal)
+    end
+    fx.tip:ClearAllPoints()
+    fx.tip:SetSize(math.max(10,h*1.7),h)
+    fx.tip:SetPoint("CENTER",fx.fill,reverse and "LEFT" or "RIGHT",0,0)
+    fx.tip:SetVertexColor(Lift(r,gr,b,.30))
+    fx.tip:SetAlpha(gain*(.65+.35*strength))
+    fx.tip:SetShown(s.edgeGlow~=false and not minimal)
+    fx.flash:SetVertexColor(Lift(r,gr,b,.60))
+    local wr,wg,wb=Color(s.lowTimeColor,"FFFFC078")
+    fx.warm.glow:SetVertexColor(wr,wg*.72,wb*.45)
+    fx.warm:SetShown(false)
+    fx.style={width=w,motion=s.motion or "enhanced",strength=strength,reverse=reverse,minimal=minimal,
+        still=not E.Enabled(s,false),assign=s.assignmentFlash~=false,gain=gain}
     return fx
 end
--- A preview rectangle is computed exclusively from the known sample's fraction.
--- UV cropping cuts rather than squeezes the source; no wrapping/non-seamless loops.
-local function Crop(tex,bar,x,y,width,height,left,right,top,bottom)
-    tex:ClearAllPoints(); tex:SetPoint("TOPLEFT",bar,"TOPLEFT",x,-y)
-    tex:SetSize(width,height); tex:SetTexCoord(left,right,top,bottom)
+
+local function Alpha(target,from,to,seconds,looping)
+    local group=target:CreateAnimationGroup()
+    local alpha=group:CreateAnimation("Alpha")
+    alpha:SetFromAlpha(from); alpha:SetToAlpha(to); alpha:SetDuration(seconds); alpha:SetSmoothing("IN_OUT")
+    if looping then group:SetLooping("BOUNCE") end
+    group:SetToFinalAlpha(false)
+    return group
 end
-function E.Update(regions,sample,elapsed)
-    if not Preview(regions) then return end
+local function Drift(target,distance,seconds)
+    local group=target:CreateAnimationGroup()
+    local move=group:CreateAnimation("Translation")
+    move:SetOffset(distance,0); move:SetDuration(seconds)
+    group:SetLooping("REPEAT")
+    return group
+end
+-- The animation groups for a styled bar: shown (loop while the effect is up), assigned (once, when it lands).
+-- Static, reduced and zero strength make none.
+function E.Animations(regions)
     local fx=regions.fx
-    if not fx or not fx.active then return end
-    local s,g=fx.style,fx.geometry
-    local fraction=Clamp(sample.fraction,0,1)
-    if fraction<=0 or sample.expired then
-        for i=1,3 do fx.layers[i]:Hide() end
-        return
-    end
-    local reverse=s.fillDirection=="reverse"
-    local w,h=g.barWidth,g.height
-    local left=reverse and 1-fraction or 0
-    local right=reverse and 1 or fraction
-    local phase=elapsed+(sample.slot or 1)*.71
-    local gain=fx.opacity*fx.intensity*(s.motion=="enhanced" and 1.5 or 1)
-    local breath=.70+.30*math.sin(phase*1.55)
-    local wisp,mote,edge=fx.layers[1],fx.layers[2],fx.layers[3]
-    if s.wisps~=false then
-        local drift=.018*(1+math.sin(phase*.67)) -- 0..0.036: crop, never repeat seams
-        Crop(wisp,regions.bar,left*w,0,fraction*w,h,left*.94+drift,right*.94+drift,0,1)
-        wisp:SetAlpha(.18*gain*breath); wisp:Show()
-    else wisp:Hide() end
-    local cell=math.floor((phase%4.2)/4.2*8)
-    local col,row=cell%4,math.floor(cell/4)
-    if s.motes==true then
-        Crop(mote,regions.bar,left*w,0,fraction*w,h,(col+left)/4,(col+right)/4,row/2,(row+1)/2)
-        mote:SetAlpha(.21*gain); mote:Show()
-    else mote:Hide() end
-    local cue=sample.cue
-    local age=sample.cueAge or math.huge
-    local flare=s.motion=="enhanced" and (cue=="apply" or cue=="refresh" or cue=="stacks")
-        and (cue~="apply" or s.assignmentFlash~=false) and age<.65
-    local expiring=sample.remaining>0 and sample.remaining<=3
-    local glint=s.edgeGlow~=false and (flare or expiring)
-    if s.edgeGlow~=false then
-        if glint then
-            if not fx.cueTexture then edge:SetTexture(ROOT..[[fx\tip_glint.tga]]); fx.cueTexture=true end
-            -- Tip glints remain wholly inside active fill, including reverse and near-zero.
-            local gw=math.min(fraction*w,math.max(5,h*1.8))
-            local x=reverse and left*w or right*w-gw
-            Crop(edge,regions.bar,x,0,gw,h,0,1,0,1)
-            local pulse=flare and math.max(0,1-age/.65) or (.35+.15*math.sin(phase*3.4))
-            edge:SetAlpha(Clamp(.22*gain+pulse*.35*gain,0,.48))
-            if expiring then edge:SetVertexColor(1,.79,.53,1) else edge:SetVertexColor(fx.r,fx.g,fx.b,1) end
-        else
-            if fx.cueTexture then edge:SetTexture(ROOT..[[flipbook\edge_shimmer_breath_8f.tga]]); fx.cueTexture=false end
-            Crop(edge,regions.bar,left*w,0,fraction*w,h,(col+left)/4,(col+right)/4,row/2,(row+1)/2)
-            edge:SetAlpha(.20*gain*breath); edge:SetVertexColor(fx.r,fx.g,fx.b,1)
+    local out={shown={},assigned={}}
+    if not fx or fx.style.still then return out end
+    local s=fx.style
+    local fast=s.motion=="enhanced"
+    local pace=(fast and 1 or 1.6)*(1.4-.8*s.strength)
+    local direction=s.reverse and -1 or 1
+    if not s.minimal then
+        for i=1,2 do
+            fx.wisps[i]:ClearAllPoints(); fx.motes[i]:ClearAllPoints()
+            local offset=(i-1)*s.width-(s.reverse and 0 or s.width)
+            fx.wisps[i]:SetPoint("TOPLEFT",regions.bar,"TOPLEFT",offset,0)
+            fx.motes[i]:SetPoint("TOPLEFT",regions.bar,"TOPLEFT",offset,0)
+            out.shown[#out.shown+1]=Drift(fx.wisps[i],direction*s.width,6*pace)
+            out.shown[#out.shown+1]=Drift(fx.motes[i],direction*s.width,10*pace)
         end
-        edge:Show()
-    else edge:Hide() end
+        local a=s.gain*(.65+.35*s.strength)
+        out.shown[#out.shown+1]=Alpha(fx.tip,a,a*(fast and .55 or .7),.9*pace,true)
+    end
+    out.shown[#out.shown+1]=Alpha(fx.warm.glow,.05,s.gain*(.30+.40*s.strength),.55,true)
+    if s.assign then out.assigned[1]=Alpha(fx.flash,s.gain*(.45+.45*s.strength),0,.55,false) end
+    return out
+end
+
+-- Preview only: plays what the game would play on a live bar.
+function E.Play(regions)
+    local fx=regions.fx
+    if not Preview(regions) or not fx then return end
+    local s=fx.style
+    local key=table.concat({s.width,s.motion,s.strength,tostring(s.reverse),tostring(s.still),tostring(s.assign),
+        tostring(s.minimal),s.gain},":")
+    if fx.key~=key then
+        E.Stop(regions)
+        fx.key,fx.played=key,E.Animations(regions)
+    end
+    for _,group in ipairs(fx.played.shown) do if not group:IsPlaying() then group:Play() end end
+end
+function E.Flash(regions)
+    local fx=regions.fx
+    if not Preview(regions) or not fx or not fx.played then return end
+    for _,group in ipairs(fx.played.assigned) do group:Stop(); group:Play() end
+end
+-- Preview only: the last part of an effect, which the game decides on live bars.
+function E.Ending(regions,ending)
+    local fx=regions.fx
+    if not Preview(regions) or not fx then return end
+    fx.warm:SetShown(ending==true)
+    if ending and fx.style.still then fx.warm.glow:SetAlpha(fx.style.gain*.3) end
 end
 function E.Stop(regions)
     -- Never touch anything on native frames, even when called accidentally.
-    if not Preview(regions) or not regions.fx then return end
-    for i=1,3 do regions.fx.layers[i]:Hide() end
+    local fx=regions.fx
+    if not Preview(regions) or not fx or not fx.played then return end
+    for _,list in pairs(fx.played) do for _,group in ipairs(list) do group:Stop() end end
+    fx.key,fx.played=nil,nil
 end

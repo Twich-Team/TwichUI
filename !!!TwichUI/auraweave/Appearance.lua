@@ -76,7 +76,7 @@ function A.Resolve(style, polarity, context)
     local track, trackState = M.Track(s.track)
     local r,g,b,a = M.Palette(s,polarity)
     local br,bg,bb,ba = M.Color(s.backgroundColor,"FFFFFFFF")
-    local brightness = Number(s.brightness,65,20,100)/100
+    local brightness = Number(s.brightness,100,20,100)/100
     return {
         fill=fill,fillState=fillState,fillKey=fillKey,track=track,trackState=trackState,
         r=r*brightness,g=g*brightness,b=b*brightness,fillAlpha=a*Number(s.fillOpacity,100,0,100)/100,
@@ -170,7 +170,7 @@ function A.Apply(regions, width, style, polarity)
     Edges(regions.iconEdges,regions.icon,s.icon ~= false and s.iconBorder == true,s,s.iconBorderColor,math.min(Number(s.iconBorderThickness,1,1,3),math.max(1,g.zones.icon.w)))
     regions.geometry, regions.paint = g, paint
     local effects = R.AuraweaveEffects
-    if regions.context == "preview" and regions.fx and effects and effects.Apply then effects.Apply(regions,width,s,polarity) end
+    if regions.context == "preview" and effects then effects.Apply(regions,width,s,polarity) end
     return regions
 end
 function A.Create(parent, width, style, polarity, context)
@@ -187,9 +187,8 @@ function A.Create(parent, width, style, polarity, context)
         regions[key]=bar:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
     end
     A.Apply(regions,width,style,polarity)
+    -- A live bar's layers are built now too, while its button still accepts setup.
     local effects = R.AuraweaveEffects
-    if regions.context == "preview" and effects and effects.Create then
-        effects.Create(regions,width,style or {},polarity)
-    end
+    if regions.context == "native" and effects then effects.Apply(regions,width,style,polarity) end
     return regions
 end

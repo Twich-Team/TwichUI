@@ -16,7 +16,7 @@ M.TRACKS = {
     warm_leather = [[track\warm_leather.tga]], brushed_metal = [[track\brushed_metal.tga]],
 }
 local PALETTES = {
-    shadow = "FFB366E8", holy = "FFE4C482", fire = "FFEAA047", nature = "FF72C854",
+    shadow = "FFB11CF2", holy = "FFE4C482", fire = "FFFF9408", nature = "FF3CDB1C",
     frost = "FF79CDEB", arcane = "FF9B8CEB", physical = "FFC89478", neutral = "FFE8DFD0",
 }
 local FILL_CHOICES = {

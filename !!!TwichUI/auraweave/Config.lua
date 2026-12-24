@@ -4,8 +4,8 @@ local C = { VERSION = 2, MAX_IMPORT = 16384, HISTORY_LIMIT = 32 }
 R.AuraweaveConfig = C
 C.DEFAULTS = {
     preset = "living", height = 18, spacing = 2, opacity = 100, track = "charcoal",
-    backgroundOpacity = 35, brightness = 65, border = false, icon = true, iconSide = "left",
-    name = true, duration = true, stacks = true, fontSize = 11, motion = "subtle", reducedMotion = false,
+    backgroundOpacity = 35, brightness = 100, border = false, icon = true, iconSide = "left",
+    name = true, duration = true, stacks = true, fontSize = 11, motion = "enhanced", reducedMotion = false,
     palette = "group", helpful = true, harmful = true, onlyMine = true, timedOnly = true,
     maxDuration = 3600, helpfulLimit = 3, harmfulLimit = 3, sort = "expiration", descending = false,
     anchor = "auto", matchWidth = true, width = 240, x = 0, y = 6, grow = "up", scale = 100,
@@ -39,10 +39,10 @@ C.LEGACY_DEFAULTS = legacyDefaults
 C.COLORS, C.STRINGS = {}, {fontFamily=true,fillTexture=true}
 local additions = {
     groupSpacing=4,fillOpacity=100,iconSize=0,iconGap=2,iconInset=7,borderThickness=1,
-    iconBorderThickness=1,motionIntensity=35,warningSeconds=3,
-    iconBorder=false,fontShadow=true,edgeGlow=true,wisps=true,motes=false,
+    iconBorderThickness=1,motionIntensity=60,warningSeconds=3,
+    iconBorder=false,fontShadow=true,edgeGlow=true,wisps=true,motes=true,
     assignmentFlash=true,lowTimeColorEnabled=true,
-    backgroundColor="FFFFFFFF",fillColor="FFFFFFFF",helpfulColor="FFE4C482",harmfulColor="FFB366E8",
+    backgroundColor="FFFFFFFF",fillColor="FFFFFFFF",helpfulColor="FF3CDB1C",harmfulColor="FFB11CF2",
     borderColor="FF70513B",iconBorderColor="FF70513B",fontColor="FFF5F0E0",fontShadowColor="DD000000",
     lowTimeColor="FFE8C88F",fontFamily="readable",fillTexture="auto",fillDirection="normal",
     borderMaterial="bronze",fontOutline="outline",fontAlign="left",fxTheme="group",durationFormat="native",
@@ -259,10 +259,10 @@ function C.Reset(section,scope)
     return true
 end
 local presets={
-    living={preset="living",track="charcoal",fillTexture="auto",brightness=65,border=false,motion="subtle",edgeGlow=true,wisps=true,motes=false},
-    static={preset="static",track="charcoal",fillTexture="auto",brightness=65,border=false,motion="static",edgeGlow=true,wisps=true,motes=false},
+    living={preset="living",track="charcoal",fillTexture="auto",brightness=100,border=false,motion="enhanced",edgeGlow=true,wisps=true,motes=true},
+    static={preset="static",track="charcoal",fillTexture="auto",brightness=100,border=false,motion="static",edgeGlow=true,wisps=true,motes=true},
     minimal={preset="minimal",track="graphite",fillTexture="minimal",brightness=55,border=false,motion="static",edgeGlow=false,wisps=false,motes=false,iconBorder=false},
-    bronze={preset="bronze",track="warm_leather",fillTexture="auto",brightness=65,border=true,borderMaterial="bronze",borderThickness=1,motion="subtle",edgeGlow=true,wisps=true,motes=false,iconBorder=true},
+    bronze={preset="bronze",track="warm_leather",fillTexture="auto",brightness=100,border=true,borderMaterial="bronze",borderThickness=1,motion="enhanced",edgeGlow=true,wisps=true,motes=true,iconBorder=true},
 }
 function C.ApplyPreset(id,scope)
     local preset=presets[id]

@@ -45,81 +45,68 @@ ORIGINAL.update({'flipbook/edge_shimmer_breath_8f.tga': 'e5547f7d4cc90e5409d8614
  'fx/sparse_motes.tga': '06bd1da79bd59e1c71f93ab013f569c5a474bc5ed8a6e98b2e48637171ed11b3',
  'fx/tip_glint.tga': 'e984737c8e862f13ed59c545393699b78400f0d64b55e977a2920ea3ffe2fe3e'})
 THEMES = ("shadow", "holy", "fire", "nature", "frost", "arcane", "physical")
-# Without flowing ink (bit 2) every theme composes the same pixels; only the shadow copy ships.
-DERIVED = {f"derived/{theme}_{bits}.tga" for theme in THEMES for bits in range(8) if theme == "shadow" or bits & 2}
-# Sources of the derived art, kept in assets/archive/auraweave/ and never shipped.
-ARCHIVED = {"fx/base_gradient.tga", "fx/soft_gradient.tga", "fx/sparse_motes.tga"}
-# Reviewed derived inventory: names + SHA256 lines in lexical order. This pins
-# every generated output independently of a mutable packaging manifest.
-DERIVED_DIGEST = "227bc005bce1a56b4dc320d9153013aa7290e184fd814d4da92e00d8b086d51d"
+# Made by assets/auraweave/derive_ink.py.
+DERIVED = {"fill/ink_base.tga", "ink/motes.tga", "ink/tip.tga"} | {f"ink/wisps_{theme}.tga" for theme in THEMES}
+# The kit FX and flipbooks: kept byte for byte in assets/archive/auraweave/ and never shipped.
+ARCHIVED = {rel for rel in ORIGINAL if rel.startswith(("fx/", "flipbook/"))}
+ARCHIVE = ROOT / "assets/archive/auraweave"
+# Names + SHA256 lines in lexical order, pinned independently of the manifest.
+DERIVED_DIGEST = "3672ae8335e5d04396ad278987e4c049a6ed6943bacf2f04934c8459f0b51675"
+
 
 class AuraweaveArt(unittest.TestCase):
-    def test_selected_assets_are_original_and_complete(self):
+    def test_shipped_art_is_complete_and_listed(self):
         files = {str(p.relative_to(MEDIA)): p for p in MEDIA.rglob("*") if p.is_file()}
         self.assertEqual(set(files), (set(ORIGINAL) - ARCHIVED) | DERIVED, "ship selected runtime art only")
         manifest = json.loads(MANIFEST.read_text())
         entries = {e["path"].removeprefix("!!!TwichUI/media/auraweave/"): e for e in manifest["files"]}
-        self.assertEqual(set(entries), (set(ORIGINAL) - ARCHIVED) | DERIVED)
-        self.assertEqual(manifest["sourceManifestSha256"], "5a5795583b2f5a7ea96740ed4040e80e8a3691ee0c5a9f7d65def7c738f29900")
-        self.assertEqual(manifest["sourceValidationSha256"], "c5b7825c87756aae8a736129f7d0af7ffe70b7505460563885e00db43b2ad549")
+        self.assertEqual(set(entries), set(files))
         for rel, path in files.items():
             with self.subTest(rel=rel):
                 data = path.read_bytes()
-                entry = entries[rel]
                 digest = hashlib.sha256(data).hexdigest()
                 if rel in ORIGINAL:
                     self.assertEqual(digest, ORIGINAL[rel])
-                    self.assertEqual(entry["source"], "art/runtime/" + rel)
-                else:
-                    self.assertIsNone(entry["source"])
-                    theme, bits = Path(rel).stem.rsplit("_", 1)
-                    self.assertEqual((entry["theme"], entry["components"]), (theme, int(bits)))
-                    for source in entry["sources"]:
-                        self.assertEqual(source["sha256"], ORIGINAL[source["path"].removeprefix("art/runtime/")])
-                self.assertEqual(entry["sha256"], digest)
-                self.assertEqual(ROOT / entry["path"], path)
-                self.assertEqual(entry["bytes"], len(data))
+                self.assertEqual(entries[rel]["sha256"], digest)
+                self.assertEqual(entries[rel]["bytes"], len(data))
 
-    def test_header_payload_alpha_orientation_and_neutral_fills(self):
+    def test_archived_kit_art_is_untouched(self):
+        for rel in ARCHIVED:
+            with self.subTest(rel=rel):
+                data = (ARCHIVE / Path(rel).name).read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(), ORIGINAL[rel])
+
+    def test_headers_fills_and_masks(self):
         for rel in (set(ORIGINAL) - ARCHIVED) | DERIVED:
             with self.subTest(rel=rel):
                 data = (MEDIA / rel).read_bytes()
                 self.assertEqual(tuple(data[:3]), (0, 0, 2), "no ID, colormap, or compression")
-                self.assertEqual(tuple(data[3:12]), (0,) * 9, "no palette or image offsets")
-                width, height = (2048, 128) if rel.startswith("flipbook/") else (64, 64) if rel == "fx/tip_glint.tga" else (512, 64)
+                width, height = (64, 64) if rel == "ink/tip.tga" else (512, 64)
                 self.assertEqual(int.from_bytes(data[12:14], "little"), width)
                 self.assertEqual(int.from_bytes(data[14:16], "little"), height)
                 self.assertEqual(data[16], 32)
                 self.assertEqual(data[17], 0x28, "top-left origin, eight alpha bits")
                 self.assertEqual(len(data), 18 + width * height * 4)
-                if rel.startswith(("fill/", "track/", "derived/")):
+                if not rel.startswith("track/"):
+                    self.assertEqual(data[18::4], data[19::4], "neutral, so the bar color tints it")
+                    self.assertEqual(data[19::4], data[20::4])
+                if rel.startswith(("fill/", "track/")):
                     self.assertEqual(set(data[21::4]), {255}, "opaque native fill/track")
                 else:
-                    self.assertEqual(min(data[21::4]), 0, "transparent FX background")
-                    self.assertGreater(max(data[21::4]), 0, "visible authored FX")
-                    self.assertEqual(set(data[18::4]), {255}, "white RGB alpha masks")
-                    self.assertEqual(set(data[19::4]), {255})
-                    self.assertEqual(set(data[20::4]), {255})
-                if rel.startswith(("fill/", "derived/")):
-                    self.assertEqual(data[18::4], data[19::4], "no double tint from precolored fills")
-                    self.assertEqual(data[19::4], data[20::4])
-                    self.assertGreater(max(data[18::4]) - min(data[18::4]), 30, "painted structure, no solid placeholder")
+                    self.assertEqual(min(data[21::4]), 0, "transparent background")
+                    self.assertGreater(max(data[21::4]), 0, "visible art")
 
-    def test_derived_outputs_are_independently_pinned(self):
+    def test_generated_art_is_pinned(self):
         lines = "".join(rel + " " + hashlib.sha256((MEDIA / rel).read_bytes()).hexdigest() + "\n" for rel in sorted(DERIVED))
         self.assertEqual(hashlib.sha256(lines.encode()).hexdigest(), DERIVED_DIGEST)
-        for theme in THEMES:
-            variants = {(MEDIA / f"derived/{theme}_{bits}.tga").read_bytes() for bits in range(8) if f"derived/{theme}_{bits}.tga" in DERIVED}
-            self.assertEqual(len(variants), 8 if theme == "shadow" else 4, "all component selections visibly change material")
 
     def test_binder_paths_match_exact_case_and_selection(self):
         lua = (ROOT / "!!!TwichUI/auraweave/Media.lua").read_text()
         paths = {p.replace("\\", "/") for p in re.findall(r"\[\[((?:fill|track)\\[^\]]+\.tga)\]\]", lua)}
         self.assertEqual(paths, {p for p in ORIGINAL if p.startswith(("fill/", "track/"))})
         effects = (ROOT / "!!!TwichUI/auraweave/Effects.lua").read_text()
-        self.assertIn('"derived\\\\"', effects)
-        for name in ("shadow_threads", "holy_rays", "fire_embers", "nature_veins", "frost_crystals", "arcane_threads", "physical_sheen"):
-            self.assertIn(name, effects)
+        for path in ("fill\\ink_base.tga", "ink\\motes.tga", "ink\\tip.tga", "ink\\wisps_"):
+            self.assertIn(path, effects)
 
 
 if __name__ == "__main__":

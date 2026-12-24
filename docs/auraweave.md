@@ -32,27 +32,24 @@ and zoom. Mixed examples form harmful then helpful bands in the selected growth
 direction, with one configured group gap. The six-row sample limit is a preview
 bound; native limits are independent and can reach twelve per group.
 
-Preview and native display share material, geometry and typography definitions.
-The full Living Ink preview also demonstrates intended movement beyond the
-currently supported native composition. Its sample countdown is never a live
-aura timer. Actual gameplay fill, text, stacks, filtering and sorting remain
-owned by the public native aura container and button binders.
+The preview and the live bars build the same Living Ink layers and animation groups
+(`!!!TwichUI/auraweave/Effects.lua`). Layers are anchored to the bar's fill texture when built, so the game moves them
+with the fill and nothing reads a value back. The preview's countdown is a sample; gameplay fill, text, stacks,
+filtering and sorting remain owned by the native aura container.
 
-| Feature | Native gameplay implementation | Studio simulation |
-| --- | --- | --- |
-| Rich ink, material gradient and optional edge/wisp/mote detail | Precomposed pixels in the actual StatusBar fill; the engine clips the artwork with remaining fill. | Same base artwork and configured appearance. |
-| Static | Static material, no decorative animation group. | Static material, no decorative updates. |
-| Subtle / Enhanced | Native shown Alpha animation on the fill texture; Enhanced permits a stronger bounded breath. Text, icon and track remain independent. | Layered ink, motes and shimmer, with controlled intensity. |
-| Moving wisps, motes, flipbooks and tip glints | Separate animated overlays are not enabled; active-fill and zero-fill behavior need a native probe. | Up to three reused decorative layers, clipped using known sample fractions. |
-| Duration display | Native default, two units, whole seconds or decimal seconds through native formatter options. | Known sample formatting illustrates the choice; locale rendering needs client review. |
-| Low-time duration color | Native remaining-duration linear color curve, base at the configured threshold and warning color at zero; default threshold three seconds. | Same linear RGBA blend from known sample remaining time. |
-| Application, refresh, stacks and expiration flashes | No generic live flash is claimed. Native assignment is not a refresh signal; assignment color composition remains unqualified. | Enhanced lifecycle glints and a simulated expiring cue. |
+| Layer | Live bars |
+| --- | --- |
+| Gradient fill with bright bottom line | The StatusBar fill texture. |
+| Drifting wisps and motes | Additive textures in a clipping frame over the fill; native shown-animation translation. |
+| Glow on the moving edge | Anchored to the fill texture's edge; native shown-animation pulse. |
+| Flash when applied | Native assigned animation. It also plays when the button is given another aura, such as on a target change. |
+| Warm glow near the end | A native pandemic region: the game shows it in the refresh window (about the last 30%). |
+| Expired | The native button is removed; nothing remains. |
 
-These native capabilities are **source-supported, not client-qualified**. The
-[motion research](auraweave-motion-research.md) explains the public APIs, exact
-restrictions and further probe candidates. Optional motion/formatter/color
-setup failures retain the working static/native-default path and report a
-capability fallback through existing diagnostics.
+Colors follow helpful (green) and harmful (purple) effects, not each spell, because the live groups are split that way.
+These are **source-supported, not client-qualified**: clipping, anchoring to the fill, motion and the ending glow
+need a check on a live Forever client. The [motion research](auraweave-motion-research.md) explains the public APIs
+and restrictions. A layer or binder that fails leaves the still bar and reports through diagnostics.
 
 Auraweave's own reduced-motion setting suppresses native decorative groups when
 prepared. TwichUI's global Settings reduced-motion preference additionally

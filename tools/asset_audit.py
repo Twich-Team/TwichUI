@@ -18,7 +18,7 @@ SOURCE = (".png", ".jpg", ".jpeg", ".psd", ".svg", ".webp", ".xcf", ".kra", ".ai
 SIZE_SUFFIX = re.compile(r"(-small|-tiny|-large|_((brass|neutral)_)?(16|20|24|32|40|48|64|128|256|512|1024))$")
 # Named at run time, checked by hand: the code builds the file name from parts.
 RUNTIME_NAMED = {
-    "media/auraweave/derived/": "auraweave/Effects.lua: theme .. bits",
+    "media/auraweave/ink/": "auraweave/Effects.lua: ink layers, wisps by theme",
     "media/guildbank/frame-": "FrameLook.lua: FRAME_DIR .. part",
     "media/sounds/quiet-forged/": "modules/Media.lua: family .. variant",
     "media/style-v2/craft/": "CraftLook.lua: skin .. state",

@@ -371,7 +371,7 @@ check(#integrated.events.PLAYER_TARGET_CHANGED==1,"enabled module owns one targe
 local parses=integrated.container.configurations
 integrated.C.Set("brightness",66); integrated.Flush()
 check(integrated.N.Status().reloadRequired and integrated.container.configurations==parses,"baked style editing updates the notice without reparsing native groups")
-integrated.C.Set("brightness",65); integrated.Flush()
+integrated.C.Set("brightness",100); integrated.Flush()
 check(not integrated.N.Status().reloadRequired and integrated.container.configurations==parses,"restoring baked appearance needs no native reconfiguration")
 local startup=Fixture({beforeLogin=true})
 startup.Enable(true)
