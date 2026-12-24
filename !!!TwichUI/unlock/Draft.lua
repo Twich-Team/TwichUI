@@ -72,7 +72,7 @@ function U.NewDraft(screenW, screenH)
     end
     d.anchors, d.groups = U.SavedAnchors(), U.SavedGroups()
     d.original = { values = Copy(d.values), anchors = Copy(d.anchors), groups = Copy(d.groups) }
-    d.missing = U.Resolve(d.anchors, d.values)
+    d.missing = U.Resolve(d.anchors, d.values, d.sw, d.sh)
     return d
 end
 
@@ -80,7 +80,7 @@ function D:State() return { values = Copy(self.values), anchors = Copy(self.anch
 
 local function Restore(self, state)
     self.values, self.anchors, self.groups = Copy(state.values), Copy(state.anchors), Copy(state.groups)
-    self.missing = U.Resolve(self.anchors, self.values)
+    self.missing = U.Resolve(self.anchors, self.values, self.sw, self.sh)
 end
 
 -- Call before a change. Changes with the same key in quick succession (a drag, held arrows) are one step.
@@ -116,7 +116,10 @@ function D:Locked(id)
     return not spec or not self.values[id] or U.Owner(spec).locked == true
 end
 
-local function Settle(self) self.missing = U.Resolve(self.anchors, self.values) end
+local function Settle(self) self.missing = U.Resolve(self.anchors, self.values, self.sw, self.sh) end
+
+-- What an anchor points at: another element, or a screen edge.
+function D:Target(id) return self.values[id] or (U.ScreenTarget(id, self.sw, self.sh)) end
 
 -- Moves an element's centre. An anchored element keeps its link: the offset takes up the move.
 function D:MoveTo(id, x, y)
@@ -124,7 +127,7 @@ function D:MoveTo(id, x, y)
     if self:Locked(id) then return false end
     x, y = U.Clamp(x, y, v.w, v.h, self.sw, self.sh)
     local a = self.anchors[id]
-    local t = a and self.values[a.to]
+    local t = a and self:Target(a.to)
     v.x, v.y = U.Round(x), U.Round(y)
     if t then a.x, a.y = U.OffsetBetween(v, t, a.point, a.rel) end
     Settle(self)
@@ -167,10 +170,13 @@ end
 function D:Anchor(id, target, point, rel)
     if self:Locked(id) then return false, "locked" end
     if not target then self.anchors[id] = nil Settle(self) return true end
-    if not self.values[target] then return false, "missing" end
+    local to, edge = self.values[target], nil
+    if not to then to, edge = U.ScreenTarget(target, self.sw, self.sh) end
+    if not to then return false, "missing" end
     if U.Cycles(self.anchors, id, target) then return false, "cycle" end
-    point, rel = point or "BOTTOM", rel or "TOP"
-    local x, y = U.OffsetBetween(self.values[id], self.values[target], point, rel)
+    -- against a screen edge the element's same edge is measured, so the offset is its distance from it
+    point, rel = point or edge or "BOTTOM", rel or edge or "TOP"
+    local x, y = U.OffsetBetween(self.values[id], to, point, rel)
     self.anchors[id] = { to = target, point = point, rel = rel, x = x, y = y }
     Settle(self)
     return true
@@ -307,7 +313,7 @@ function D:Commit()
                 end
                 -- after the fields: a new scale or size can change how the place is converted and saved
                 if locked then return end
-                if v.x ~= old.x or v.y ~= old.y or v.w ~= old.w or v.h ~= old.h then spec.setPosition(v.x, v.y, v) end
+                if v.x ~= old.x or v.y ~= old.y or v.w ~= old.w or v.h ~= old.h then spec.setPosition(v.x, v.y, v, old) end
             end)
             if ok then count = count + 1 else failed = err R.Fault("unlock mode", err) end
         end

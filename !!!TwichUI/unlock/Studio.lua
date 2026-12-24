@@ -122,7 +122,7 @@ local function DraftFor(entry)
         end
     end
     d.groups = U.Copy(type(entry.groups) == "table" and entry.groups or {})
-    d.missing = U.Resolve(d.anchors, d.values)
+    d.missing = U.Resolve(d.anchors, d.values, d.sw, d.sh)
     return d
 end
 S.DraftFor = DraftFor

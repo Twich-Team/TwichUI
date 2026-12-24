@@ -536,3 +536,121 @@ if R.Adventure and R.Adventure.Tracker then
             get = function() return U.Round(Scale() * 100) end, set = function(value) Store.Set("trackerScale", value / 100) end } },
     })
 end
+
+---------------------------------------------------------------------------
+-- Navigation arrow (on its own; with "Arrow attached" it sits in the navigation frame and has no place of its own)
+---------------------------------------------------------------------------
+if R.NavArrow and R.NavPrefs then
+    local NP, NA = R.NavPrefs, R.NavArrow
+    -- the saved offsets are scaled by the interface scale when the arrow is placed (nav/Arrow.lua PlaceOwn)
+    local function Ui() local s = UIParent:GetScale() return s and s > 0 and s or 1 end
+    local function Size(v) return 46 * v.arrowScale / 100, 56 * v.arrowScale / 100 end
+    U.Register({
+        id = "twichui.navigationArrow", name = "Navigation arrow", category = "Adventure", icon = "navigation", page = "navigation",
+        enabled = function() return R:Enabled("navigation") and NP.Get("arrow") and not NP.Get("arrowAttached") end,
+        position = function()
+            local p = NP.Get("arrowPosition")
+            if p then return p.x * Ui(), p.y * Ui() end
+            return 0, 220
+        end,
+        setPosition = function(x, y) NP.Set("arrowPosition", { x = U.Round(x / Ui()), y = U.Round(y / Ui()) }) end,
+        default = function() return 0, 220 end,
+        size = Size,
+        owner = Owned(function() return R.NavUnlock end),
+        note = function()
+            if NP.Get("arrowAttached") then return "The arrow is attached to the navigation frame, so this place is not in use." end
+        end,
+        fields = { { key = "arrowScale", label = "Scale %", kind = "number", min = NP.LIMITS.arrowScale[1],
+            max = NP.LIMITS.arrowScale[2], step = 5, default = NP.DEFAULTS.arrowScale,
+            get = function() return NP.Get("arrowScale") end, set = function(v) NP.Set("arrowScale", v) end } },
+        preview = Sampler(function(holder)
+            local arrow, draw = NA.Sample(holder)
+            arrow:ClearAllPoints()
+            arrow:SetPoint("CENTER", holder, "CENTER")
+            return function(v)
+                draw()
+                return 46, 56, v.arrowScale / 100
+            end
+        end),
+    })
+end
+
+---------------------------------------------------------------------------
+-- Auraweave: target and player bars. Saved as offsets from the frame they are attached to, or from the screen's
+-- centre when placed by hand; moving one here places it by hand.
+---------------------------------------------------------------------------
+local AW = R.AuraweaveConfig
+local function Auraweave(id, name, P, key, on)
+    if not (AW and P and P.Sample) then return end
+    local function Name(part) return key(part) end
+    local function Keys3() return Keys(Name("width"), Name("scale"), Name("grow")) end
+    local function Field(part, label, step)
+        local k = Name(part)
+        return { key = k, label = label, kind = "number", min = AW.LIMITS[k][1], max = AW.LIMITS[k][2], step = step,
+            default = AW.DEFAULTS[k], get = function() return AW.Get(k) end, set = function(v) AW.Set(k, v) end }
+    end
+    local function Drawn(v) return WithDraft(AW, v, Keys3(), P.Footprint) end
+    local function Size(v)
+        local w, h = Drawn(v)
+        local s = v[Name("scale")] / 100
+        return w * s, h * s
+    end
+    -- the screen offsets of the bars' centre for a resolved anchor
+    local function Center(x, y, scale, grow, h)
+        local r = P.Resolve()
+        local bx, by = 0, 0
+        if not r.manual then
+            local f = r.frame
+            local fx, fy = f:GetCenter()
+            local edge = grow == "up" and f:GetTop() or f:GetBottom()
+            local ux, uy = UIParent:GetCenter()
+            local ratio = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            if fx and fy and edge and ux then bx, by = fx * ratio - ux, edge * ratio - uy end
+        end
+        local s = scale / 100
+        return bx + x * s, by + y * s + (grow == "up" and h / 2 or -h / 2)
+    end
+    U.Register({
+        id = id, name = name, category = "Combat", icon = "auraweave", page = "auraweave",
+        enabled = on,
+        position = function()
+            local v = { [Name("width")] = AW.Get(Name("width")), [Name("scale")] = AW.Get(Name("scale")), [Name("grow")] = AW.Get(Name("grow")) }
+            local _, h = Size(v)
+            return Center(AW.Get(Name("x")), AW.Get(Name("y")), v[Name("scale")], v[Name("grow")], h)
+        end,
+        setPosition = function(cx, cy, v, old)
+            -- only its size changed: an attached set of bars stays attached
+            if old and v.x == old.x and v.y == old.y and not P.Resolve().manual then return end
+            local _, h = Size(v)
+            local s = v[Name("scale")] / 100
+            local x = U.Round(cx / s)
+            local y = U.Round((cy + (v[Name("grow")] == "up" and -h / 2 or h / 2)) / s)
+            AW.BeginEdit()
+            AW.Set(Name("anchor"), "manual") AW.Set(Name("x"), x) AW.Set(Name("y"), y)
+            AW.EndEdit()
+        end,
+        default = function() return 0, 6 end,
+        size = Size,
+        owner = function()
+            if not AW.CanEdit() then return { position = "a newer TwichUI", locked = true, note = "This Auraweave profile is read-only." } end
+            local r = P.Resolve()
+            return { position = "TwichUI", locked = false, note = not r.manual
+                and ("Attached to the " .. (r.label == "ellesmere" and "EllesmereUI" or "Blizzard") .. " unit frame. Moving it here places it on its own.") or nil }
+        end,
+        fields = { Field("width", "Width", 5), Field("scale", "Scale %", 5),
+            { key = Name("grow"), label = "Bars grow", kind = "choice", options = { { "up", "Up" }, { "down", "Down" } },
+                default = AW.DEFAULTS[Name("grow")], get = function() return AW.Get(Name("grow")) end,
+                set = function(v) AW.Set(Name("grow"), v) end } },
+        preview = Sampler(function(holder)
+            local draw = P.Sample(holder)
+            return function(v)
+                local w, h = WithDraft(AW, v, Keys3(), draw)
+                return w, h, v[Name("scale")] / 100
+            end
+        end),
+    })
+end
+Auraweave("twichui.auraweaveTarget", "Auraweave target", R.AuraweavePosition, function(part) return part end, On("auraweave"))
+Auraweave("twichui.auraweavePlayer", "Auraweave player", R.AuraweavePlayerPosition,
+    function(part) return "player" .. part:sub(1, 1):upper() .. part:sub(2) end,
+    function() return R:Enabled("auraweave") and AW.Get("playerEnabled") == true end)

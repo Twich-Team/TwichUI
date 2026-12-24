@@ -43,13 +43,19 @@ local function Elements()
 end
 
 local function CanAnchor(source, target)
-    return target ~= source and draft.values[target] ~= nil and not U.Cycles(draft.anchors, source, target)
+    return target ~= source and draft:Target(target) ~= nil and not U.Cycles(draft.anchors, source, target)
+end
+
+local function TargetName(id)
+    local _, _, name = U.ScreenTarget(id)
+    local spec = not name and U.Get(id)
+    return name or spec and spec.name
 end
 
 local function PickAnchor(source)
     picking = source
     if ctx then ctx:ClosePopovers() end
-    Say(source and ("Click the element to anchor " .. U.Get(source).name .. " to. Esc cancels.") or "")
+    Say(source and ("Click an element or a screen edge to anchor " .. U.Get(source).name .. " to. Esc cancels.") or "")
     Refresh()
 end
 
@@ -64,7 +70,7 @@ local function Picked(target)
     picking = nil
     draft:Mark()
     local ok = draft:Anchor(source, target)
-    if ok then Say(U.Get(source).name .. " is anchored to " .. U.Get(target).name .. ".", "success")
+    if ok then Say(U.Get(source).name .. " is anchored to " .. TargetName(target) .. ".", "success")
     else Say("That can't be linked.", "warning") end
     Refresh()
 end
@@ -401,7 +407,7 @@ local function DrawLinks()
     local used, targets = 0, {}
     for _, spec in ipairs(Elements()) do
         local id, a, p = spec.id, draft.anchors[spec.id], proxies[spec.id]
-        local t = a and draft.values[a.to]
+        local t = a and draft:Target(a.to)
         if t and linkLayer.CreateLine and not hidden[id] and (Selected(id) or p and p.hover) then
             used = used + 1
             targets[a.to] = true
@@ -428,11 +434,32 @@ local function DrawLinks()
     return targets
 end
 
+-- While an anchor is being picked, the screen's edges and centre are targets too.
+local edgeButtons = {}
+local function PaintEdges()
+    if not picking then
+        for _, b in ipairs(edgeButtons) do b:Hide() end
+        return
+    end
+    for i, s in ipairs(U.SCREEN) do
+        local b = edgeButtons[i]
+        if not b then
+            local id, point = s[1], s[2]
+            b = C.Button(ctx, root, s[3], 128, "primary", function() if picking then Picked(id) end end, 26)
+            b:SetFrameLevel(root:GetFrameLevel() + 60)
+            b:SetPoint(point, root, point, 0, 0)
+            edgeButtons[i] = b
+        end
+        b:Show()
+    end
+end
+
 local function PaintProxies()
     for _, spec in ipairs(Elements()) do
         if not proxies[spec.id] then NewProxy(spec) end
     end
     local targets = DrawLinks()
+    PaintEdges()
     for _, spec in ipairs(Elements()) do
         local p = proxies[spec.id] or NewProxy(spec)
         local v = draft.values[spec.id]
@@ -464,8 +491,8 @@ local function PaintProxies()
         else p.edge("agedBrass", 0.75, 1) end
         p.art:SetAlpha((off or owner.locked or picking and picking ~= spec.id and not candidate) and 0.45 or 1)
         local link = draft.anchors[spec.id]
-        local to = link and U.Get(link.to)
-        local anchored = to and "Anchored to " .. to.name
+        local to = link and TargetName(link.to)
+        local anchored = to and "Anchored to " .. to
         local named = chosen ~= nil or candidate or p.hover == true or owner.locked
         p.label:SetShown(named or anchored ~= nil)
         -- at rest an anchored element only says what it follows
@@ -828,15 +855,17 @@ function RefreshInspector()
         local a = draft.anchors[spec.id]
         pool.x:Show_(a and a.x or v.x)
         pool.y:Show_(a and a.y or v.y)
-        local target = a and U.Get(a.to)
         pool.xLabel:SetText(a and "X off" or "X")
         pool.yLabel:SetText(a and "Y off" or "Y")
-        pool.anchorLabel:SetText(a and ("Anchored to " .. (target and target.name or "a missing element")) or "Not anchored")
+        pool.anchorLabel:SetText(a and ("Anchored to " .. (TargetName(a.to) or "a missing element")) or "Not anchored")
         pool.anchor:SetLabel(picking and "Cancel picking" or a and "Change anchor" or "Anchor")
         pool.anchor:SetSelected(picking ~= nil)
         pool.anchor:SetWidth(a and 166 or 258)
         pool.unlink:SetShown(a ~= nil)
-        for _, piece in ipairs({ pool.point, pool.rel, pool.pointLabel, pool.relLabel }) do piece:SetShown(a ~= nil) end
+        for _, piece in ipairs({ pool.point, pool.pointLabel }) do piece:SetShown(a ~= nil) end
+        -- a screen edge is one point, so there is no second point to choose
+        local element = a ~= nil and not U.ScreenTarget(a.to)
+        pool.rel:SetShown(element) pool.relLabel:SetShown(element)
         if a then pool.point:SetValue(a.point) pool.rel:SetValue(a.rel) end
         y = y + (a and 156 or 98)
     end
