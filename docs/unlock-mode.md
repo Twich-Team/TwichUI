@@ -1,0 +1,33 @@
+# Unlock Mode, Layout Studio and interface ownership (2.6, in progress)
+
+## Use
+- `/tui unlock`, or Settings Center > Interface > Layout Studio > Open Unlock Mode (out of combat).
+- Drag to move; drag a corner to resize; arrows nudge (Shift for 10); Shift-click selects several; Alt drags without
+  snapping; Ctrl+Z / Ctrl+Y undo and redo. Nothing is saved until Save & Lock.
+- Combat pauses the editor and keeps the draft; a profile change drops it.
+
+## Adding an element (future action bars, unit frames, ...)
+One `TwichUI.Unlock.Register` call; the contract is at the top of `!!!TwichUI/unlock/Registry.lua`, and
+`unlock/Elements.lua` has the existing registrations. The editor has no feature-specific code.
+
+## Where it lives
+| File | What |
+|---|---|
+| `unlock/Registry.lua` | element contract, geometry, snapping, anchor resolution (pure) |
+| `unlock/Draft.lua` | the unsaved session: undo/redo, align, groups, commit through feature APIs |
+| `unlock/Editor.lua` | the full-screen editor |
+| `unlock/Studio.lua` | saved layouts, feature presets, one-step undo, share codes |
+| `unlock/Ownership.lua` | who draws and who places each piece; "use the game's own windows" |
+| `TwichUI_Settings/center/LayoutStudio.lua` | the two Settings Center pages |
+
+Saved per profile in `TwichUIDB.ui`: `unlockAnchors`, `unlockGroups`, `unlockLayouts`, `unlockPresets`, `unlockUndo`,
+`replacementsSuspended`. Feature positions stay where each feature already keeps them.
+
+## Known limits
+- Anchored elements follow their target inside Unlock Mode and when anchors are re-applied at login or a profile
+  change, not live if something else moves the target.
+- Previews drawn from the real renderer: marker bar, camping bar, sleeping bag bar (food and drink uses sample icons).
+  The others are labelled boxes of estimated size until their renderers expose a preview.
+- Navigation arrow and frame, training and welcome-back cards, Auraweave and the Echoes messenger are not registered yet.
+- Saved layouts, anchors and groups are not part of whole-setup sharing; a layout or preset travels as a text code.
+- Nothing here has been verified on a real client beyond the owner's own checks.

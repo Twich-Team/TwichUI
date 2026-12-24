@@ -189,6 +189,7 @@ if R.BuffBack then
         position = function() return BB().Place() end,
         setPosition = function(x, y) BB().SetPlace(x, y) end,
         default = function() return BB().DEFAULTS.x, BB().DEFAULTS.y end,
+        owner = Owned(function() return R.BuffBackUnlock end),
         size = function(v)
             local w, h = BB().Footprint()
             return v.width * v.scale / 100, h * v.scale / 100
@@ -235,6 +236,11 @@ if R.TimeflowConfig then
             return w * v.frameScale / 100, h * v.frameScale / 100
         end,
         fields = { Number(TF, "frameScale", "Scale %", 5) },
+        owner = Owned(function()
+            return { Drives = function()
+                return TF().Get("unlockMode") == true and EllesmereUI ~= nil and EllesmereUI.RegisterUnlockElements ~= nil
+            end }
+        end),
     })
 end
 
