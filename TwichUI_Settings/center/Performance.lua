@@ -9,16 +9,22 @@ local U = S.Components
 
 local CHECKS = {
     { key = "general", name = "Everyday play", line = "Stutter or low frame rate while you play.",
+        cost = "Very light. Reading memory every 30 seconds can show as a tiny hitch.",
         how = "Press Start, close this window and play normally for a few minutes. Do whatever usually feels slow." },
     { key = "memory", name = "Memory leak", line = "Memory that keeps growing the longer you play.",
+        cost = "May cause a small hitch every 5 seconds, and a brief pause at the start and the end.",
         how = "Press Start, then do one thing several times: open and close a window, change pages, visit a vendor. Then press Stop." },
     { key = "group", name = "Group combat", line = "Hitches during pulls and boss fights.",
+        cost = "Very light. Reading memory every 30 seconds can show as a tiny hitch.",
         how = "Press Start before a pull and fight as usual. Nothing is sent to your group." },
     { key = "map", name = "World map", line = "Slow opening, panning or searching the map.",
+        cost = "Very light. Reading memory every 30 seconds can show as a tiny hitch.",
         how = "Press Start, open the world map, move around, search for vendors and trainers, close it and repeat." },
     { key = "settings", name = "Settings window", line = "Slow pages or search in TwichUI's settings.",
+        cost = "Very light. Reading memory every 20 seconds can show as a tiny hitch.",
         how = "Press Start, then move between settings pages and search. Close and reopen the window a few times." },
     { key = "auction", name = "Auction House", line = "Slow opening or switching at the auctioneer.",
+        cost = "May cause a small hitch every 5 seconds.",
         how = "Stand at an auctioneer, press Start, then open, switch and close the Auction House." },
 }
 
@@ -37,6 +43,73 @@ local function Size(kb)
     if not kb then return "unavailable" end
     if math.abs(kb) >= 1024 then return ("%.1f MB"):format(kb / 1024) end
     return ("%.0f KB"):format(kb)
+end
+
+-- A finding in the player's words: what it is, what it means, and what to do next. The measured detail (operation
+-- ids, thresholds, call figures) stays in the export for whoever fixes it.
+local SEVERITY = { high = "Needs attention", medium = "Worth a look", low = "Minor", info = "Good to know" }
+local SEND = "Press Copy for AI and paste it to whoever is fixing TwichUI."
+
+local function Explain(DX, rec, f)
+    local id = f.ids and f.ids[1]
+    local op
+    for _, o in ipairs(rec.ops or {}) do if o.id == id then op = o break end end
+    local label = id and DX.Op(id).label or ""
+    local k = f.id
+    if k == "memory-retained" and rec.retained then
+        return "TwichUI is holding more memory than when it started",
+            ("%s more was still in use after the game cleared its waste."):format(Size(rec.retained.growthKB)),
+            "Run Memory leak again without reloading, doing the same things. If it grows again it is probably a leak. " .. SEND
+    elseif k == "memory-rose" or k == "memory-with-cache" then
+        if rec.retained and rec.retained.growthKB < DX.prefs.thresholds.memoryGrowthKB then
+            return "Memory climbed, then cleared", "It rose while recording, but a full cleanup gave it back. That is normal.", "Nothing to do."
+        end
+        return "Memory climbed during the recording", "A rise alone is normal: waste builds up until the game clears it.",
+            "Run the Memory leak check to find out whether TwichUI keeps it."
+    elseif (k == "dominant-operation" or k == "single-expensive-call") and op then
+        local felt = (op.max or 0) >= 50
+        if k == "single-expensive-call" then
+            return "Slow once: " .. label, ("It took %s. This is often a first-time cost, such as building a window."):format(DX.Ms(op.max)),
+                "Record again and do the same thing twice. If the second time is just as slow: " .. SEND
+        end
+        return "Most of TwichUI's time went on one job: " .. label,
+            ("It ran %d times; the slowest took %s.%s"):format(op.calls, DX.Ms(op.max), felt and " That is long enough to feel as a hitch." or " That is too quick to feel."),
+            felt and SEND or "Nothing to do unless the game stutters when this happens."
+    elseif k == "profiler-over-5ms" then
+        return "TwichUI sometimes took a large part of a frame", "The game itself counted this.", SEND
+    elseif k == "long-frames-with-twichui" then
+        local n, top, count = 0, nil, {}
+        for _, sp in ipairs(rec.frames and rec.frames.spikes or {}) do
+            if sp.top then
+                count[sp.top] = (count[sp.top] or 0) + 1
+                if count[sp.top] > n then n, top = count[sp.top], sp.top end
+            end
+        end
+        return "The game hitched while TwichUI was working",
+            top and ("Most often during: %s."):format(DX.Op(top).label) or "TwichUI's share of those slow frames was large.", SEND
+    elseif k == "long-frames-unattributed" then
+        return "Some hitches were not TwichUI's", "The game had slow frames while TwichUI did very little.",
+            "Nothing to fix in TwichUI. Other addons or the game itself cause these."
+    elseif k == "long-frames-from-diagnostics" then
+        return "The recording itself caused some hitches", "Reading memory pauses the game for a moment.", "Ignore those hitches."
+    elseif k == "frequent-rebuild" or k == "frequent-handler" then
+        return k == "frequent-rebuild" and ("Runs very often: " .. label) or "TwichUI reacts to one game event very often",
+            "Running often is not a fault by itself.", "Nothing to do if the game feels smooth. If it doesn't: " .. SEND
+    elseif k == "listener-growth" or k == "pool-growth" then
+        return "Something piles up each time you use a window", "A count kept rising and never came down.",
+            "Record again doing the same thing. If it rises again: " .. SEND
+    elseif k == "hidden-work" then
+        return "Some work ran while its window was closed", label .. ". This may be a coincidence.",
+            "Nothing to do unless it shows up in several recordings."
+    elseif k == "unattributed-cpu" then
+        return "Part of TwichUI's work has no name yet", "This recording can't say which feature it was.", "If the game feels slow: " .. SEND
+    elseif k == "errors-seen" or k == "blocked-actions" then
+        return k == "errors-seen" and "TwichUI hit errors while recording" or "The game blocked a TwichUI action",
+            "These can cause trouble on their own.", "Open the Error Journal tab to see and send them."
+    elseif k == "coverage" then
+        return "What this recording could not tell", (table.concat(f.evidence or {}, "; "):gsub(" %(prefs%.[^%)]*%)", "")) .. ".", "Record again for longer if that matters."
+    end
+    return Plain(f.title), Plain((f.evidence and f.evidence[1] or ""):gsub(" %(prefs%.[^%)]*%)", "")), "For the details: " .. SEND
 end
 
 -- host: the Support Center page (for confirmations). v: this tab's frame. copy(title, text): the page's copy box.
@@ -123,7 +196,7 @@ function S.PerformanceView(host, v, ctx, width, copy)
             local preset = DX.Preset(chosen.key)
             title:SetText(chosen.name)
             how:SetText(chosen.how)
-            cost:SetText(("Stops by itself after %d minutes.\n%s"):format(preset.minutes, preset.cost))
+            cost:SetText(("Stops by itself after %d minutes.\n%s"):format(preset.minutes, chosen.cost))
             start:SetLabel(recording and "Stop and show findings" or "Start recording")
             mark:SetEnabled(recording)
             bar:SetShown(recording)
@@ -143,7 +216,7 @@ function S.PerformanceView(host, v, ctx, width, copy)
     -----------------------------------------------------------------------
     -- A strip naming the recording being looked at, shared by Findings and Charts
     -----------------------------------------------------------------------
-    local function Strip(p)
+    local function Strip(p, labelWidth)
         local older = U.Button(p, "‹ Older", 0, 0, 100, function()
             local _, i, list = Picked()
             if i > 1 then picked = list[i - 1].uid; Paint() end
@@ -152,11 +225,13 @@ function S.PerformanceView(host, v, ctx, width, copy)
             local _, i, list = Picked()
             if i < #list then picked = list[i + 1].uid; Paint() end
         end)
-        local label = Text(p, "", "controlLabel", 222, 8, width - 222, 1)
+        local label = Text(p, "", "controlLabel", 222, 8, labelWidth or width - 222, 1)
         return function()
             local rec, i, list = Picked()
             older:SetEnabled(i > 1); newer:SetEnabled(i < #list)
             older:SetShown(rec ~= nil); newer:SetShown(rec ~= nil)
+            label:ClearAllPoints()
+            label:SetPoint("TOPLEFT", p, "TOPLEFT", rec and 222 or 0, -8)
             label:SetText(rec and ("%s, %s long, started %s%s"):format(rec.presetName, DX.Clock2(rec.duration), Plain(rec.startedAt), rec.saved and " (kept)" or "")
                 or "No recording yet. Start one under Record.")
             return rec
@@ -210,13 +285,25 @@ function S.PerformanceView(host, v, ctx, width, copy)
             copy(("Everything collected, part %d of %d"):format(part, #parts), parts[part].text)
             Paint()
         end)
+        local record = U.Button(p, "Start a recording", 0, 46, third, function() section = "record"; Paint() end, "primary")
         local scroll = C.Scroll(ctx, p)
         U.Place(scroll, p, 0, 208, width - 16, 412)
         local content = scroll:GetScrollChild()
-        local body = C.Text(ctx, content, "body", "", "bodyText")
-        body:SetPoint("TOPLEFT"); body:SetWidth(width - 30); body:SetJustifyH("LEFT"); body:SetWordWrap(true)
+        local cards, wide = {}, width - 30
+        local function Card(i)
+            local c = cards[i]
+            if not c then
+                c = { panel = U.Panel(content, 0, 0, wide, 80) }
+                c.title = Text(c.panel, "", "sectionTitle", 14, 10, wide - 180, 1)
+                c.kind = Text(c.panel, "", "supporting", wide - 154, 12, 140, 1)
+                c.kind:SetJustifyH("RIGHT")
+                c.means = Text(c.panel, "", "body", 14, 36, wide - 28, 3)
+                c.todo = Text(c.panel, "", "body", 14, 60, wide - 28, 3)
+                cards[i] = c
+            end
+            return c
+        end
         local shownUid
-        local SEVERITY = { high = "Fix this", medium = "Worth a look", low = "Minor", info = "For information" }
         painters.findings = function()
             local rec = strip()
             for _, b in ipairs({ brief, all, keep, delete }) do b:SetShown(rec ~= nil) end
@@ -224,27 +311,47 @@ function S.PerformanceView(host, v, ctx, width, copy)
             shownUid = rec and rec.uid
             nextPart:SetShown(parts ~= nil)
             if parts then nextPart:SetLabel(("Copy part %d of %d"):format(part % #parts + 1, #parts)) end
-            scroll:SetShown(rec ~= nil)
+            scroll:SetShown(rec ~= nil); record:SetShown(rec == nil)
             if not rec then verdict:SetText(""); summary:SetText(""); return end
             keep:SetLabel(rec.saved and "Stop keeping" or "Keep after reload")
-            local count, serious, lines = 0, 0, {}
+            local list, serious, minor, retained = {}, 0, 0, false
+            local short = (rec.duration or 0) < DX.prefs.thresholds.minSeconds
+            for _, f in ipairs(rec.findings or {}) do if f.id == "memory-retained" then retained = true end end
             for _, f in ipairs(rec.findings or {}) do
-                if f.severity == "high" or f.severity == "medium" then serious = serious + 1 end
-                if f.severity ~= "info" then count = count + 1 end
-                lines[#lines + 1] = (SEVERITY[f.severity] or f.severity) .. ": " .. Plain(f.title)
-                -- the findings name their threshold settings for the export; players don't need those here
-                for _, e in ipairs(f.evidence or {}) do lines[#lines + 1] = "    " .. Plain((e:gsub(" %(prefs%.[^%)]*%)", ""))) end
-                if f.verify then lines[#lines + 1] = "    How to check: " .. Plain(f.verify) end
-                lines[#lines + 1] = " "
+                if f.severity == "high" or f.severity == "medium" then serious = serious + 1
+                elseif f.severity == "low" then minor = minor + 1 end
+                -- the plain rise in memory says nothing more once the cleanup has measured what was kept
+                -- a short recording is already said by the verdict
+                if not (short and f.id == "coverage") and not (retained and (f.id == "memory-rose" or f.id == "memory-with-cache")) then list[#list + 1] = f
+                elseif f.severity == "low" then minor = minor - 1 end
             end
-            if serious > 0 then verdict:SetText(serious == 1 and "1 thing is worth a look" or (serious .. " things are worth a look"))
-            elseif count > 0 then verdict:SetText("Only minor points")
-            else verdict:SetText("No problem found in this recording") end
-            summary:SetText((rec.duration or 0) < DX.prefs.thresholds.minSeconds
-                and "This recording is very short, so treat it with care. Record again for longer."
-                or "This covers only what happened while it recorded.")
-            body:SetText(#lines > 0 and table.concat(lines, "\n") or "Nothing crossed a limit.")
-            content:SetSize(width - 30, math.max(1, body:GetStringHeight() + 12))
+            if serious > 0 then
+                verdict:SetText(serious == 1 and "1 thing is worth a look" or (serious .. " things are worth a look"))
+                summary:SetText("Start with the first item below. It covers only what happened while it recorded.")
+            elseif short then
+                verdict:SetText("Too short to judge")
+                summary:SetText("Record again for a few minutes, doing what usually feels slow.")
+            else
+                verdict:SetText(minor > 0 and "Nothing serious found" or "No problem found in this recording")
+                summary:SetText("Nothing needs doing. If it still feels slow, record again and press Mark this moment when it happens.")
+            end
+            local y = 0
+            for i, f in ipairs(list) do
+                local c = Card(i)
+                local title, means, todo = Explain(DX, rec, f)
+                c.title:SetText(Plain(title))
+                c.kind:SetText(SEVERITY[f.severity] or "")
+                c.means:SetText(Plain(means))
+                c.todo:SetText("Next: " .. Plain(todo))
+                local mh = math.max(16, c.means:GetStringHeight())
+                c.todo:ClearAllPoints(); c.todo:SetPoint("TOPLEFT", c.panel, "TOPLEFT", 14, -(36 + mh + 8))
+                local h = 36 + mh + 8 + math.max(16, c.todo:GetStringHeight()) + 12
+                U.Place(c.panel, content, 0, y, wide, h)
+                c.panel:Show()
+                y = y + h + 10
+            end
+            for i = #list + 1, #cards do cards[i].panel:Hide() end
+            content:SetSize(wide, math.max(1, y))
         end
     end
 
@@ -253,28 +360,34 @@ function S.PerformanceView(host, v, ctx, width, copy)
     -----------------------------------------------------------------------
     do
         local p = Pane("charts")
-        local strip = Strip(p)
-        local view = C.Scroll(ctx, p)
-        U.Place(view, p, 0, 42, width - 16, 578)
-        local content = view:GetScrollChild()
-        local full = width - 30
+        local strip = Strip(p, width - 222 - 250)
+        local full = width
         local cw = math.floor((full - 14) / 2)
         local ROWS = 8
-        local function Card(x, y, wide, tall, heading, explain)
-            local panel = U.Panel(content, x, y, wide, tall)
+        local views, shownView = {}, "time"
+        for _, key in ipairs({ "time", "breakdown" }) do
+            views[key] = C.Frame(ctx, "Frame", p)
+            U.Place(views[key], p, 0, 42, width, 578)
+        end
+        local which = C.Segmented(ctx, p, 236, { { value = "time", label = "Over time" }, { value = "breakdown", label = "Breakdown" } }, "time",
+            function(value) shownView = value; Paint() end)
+        U.Place(which, p, width - 236, 0)
+        local function Card(parent, x, y, wide, tall, heading, explain)
+            local panel = U.Panel(parent, x, y, wide, tall)
             Text(panel, heading, "sectionTitle", 14, 10, wide - 28, 1)
             Text(panel, explain, "supporting", 14, 34, wide - 28, 2)
             return panel
         end
         local function Trend(y, heading, explain)
-            local chart = C.LineChart(ctx, Card(0, y, full, 250, heading, explain), full - 28, 168)
-            U.Place(chart, chart:GetParent(), 14, 72, full - 28, 168)
+            local chart = C.LineChart(ctx, Card(views.time, 0, y, full, 282, heading, explain), full - 28, 200)
+            U.Place(chart, chart:GetParent(), 14, 72, full - 28, 200)
             return chart
         end
-        local function Bars(x, y, heading, explain)
-            local panel = Card(x, y, cw, 284, heading, explain)
+        local function Bars(x, y, wide, heading, explain)
+            local cw = wide
+            local panel = Card(views.breakdown, x, y, cw, 284, heading, explain)
             local empty = Text(panel, "", "note", 14, 86, cw - 28, 4)
-            local labelW, valueW = math.floor(cw * .36), 72
+            local labelW, valueW = math.floor(cw * .5), 72
             local barW = cw - labelW - valueW - 44
             local rows = {}
             for i = 1, ROWS do
@@ -302,11 +415,10 @@ function S.PerformanceView(host, v, ctx, width, copy)
             end
         end
         local memory = Trend(0, "Memory over the recording", "TwichUI and its settings window. It saws up and down as waste builds and clears; a floor that keeps rising is the warning sign.")
-        local frameTime = Trend(264, "Frame time over the recording", "Second by second, for the whole game. Higher is slower; tall spikes are hitches.")
-        local work = Bars(0, 528, "Where TwichUI's time went", "The named jobs that took longest, in total.")
-        local frames = Bars(cw + 14, 528, "How long frames took", "Every frame recorded, counted by length.")
-        local addons = Bars(0, 826, "TwichUI addons right now", "Memory held this moment, read when you open Charts.")
-        content:SetSize(full, 1110)
+        local frameTime = Trend(294, "Frame time over the recording", "Second by second, for the whole game. Higher is slower; tall spikes are hitches.")
+        local work = Bars(0, 0, cw, "Where TwichUI's time went", "The named jobs that took longest, in total.")
+        local frames = Bars(cw + 14, 0, cw, "How long frames took", "Every frame recorded, counted by length.")
+        local addons = Bars(0, 294, cw, "TwichUI addons right now", "Memory held this moment, read when you open Charts.")
 
         local function Now()
             local data = {}
@@ -326,6 +438,8 @@ function S.PerformanceView(host, v, ctx, width, copy)
         painters.chartsReset = function() now = nil end
         painters.charts = function()
             local rec = strip()
+            which:SetValue(shownView)
+            for key, f in pairs(views) do f:SetShown(key == shownView) end
             now = now or Now()
             addons(now, "The game doesn't give memory figures here.")
             local m, mean, worst, f, w = {}, {}, {}, {}, {}

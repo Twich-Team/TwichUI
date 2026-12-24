@@ -283,8 +283,8 @@ function DX.Stop(reason)
         local mine = live
         C_Timer.After(0, function() if live == mine then Finish() end end)
     end
-    if reason == "time-limit" then Say("the capture reached its length and stopped. /tui perf shows it.")
-    elseif reason == "storage-limit" then Say("the capture's storage is full, so it stopped. /tui perf shows it.") end
+    if reason == "time-limit" then Say("the recording reached its length and stopped. See it in Support Center > Performance.")
+    elseif reason == "storage-limit" then Say("the recording's storage is full, so it stopped. See it in Support Center > Performance.") end
     return true
 end
 

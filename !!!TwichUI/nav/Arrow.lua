@@ -152,8 +152,11 @@ local function MakeOwn()
         f:StopMovingOrSizing()
         local cx, cy = f:GetCenter()
         local ux, uy = UIParent:GetCenter()
-        local s = f:GetScale() / UIParent:GetScale()
-        if cx and ux then NP.Set("arrowPosition", { x = math.floor(cx * s - ux + 0.5), y = math.floor(cy * s - uy + 0.5) }) end
+        -- the saved place is the offset from the screen's middle divided by the interface scale, as PlaceOwn reads it
+        local own, ui = f:GetScale(), UIParent:GetScale()
+        if cx and ux then
+            NP.Set("arrowPosition", { x = math.floor((cx * own - ux) / ui + 0.5), y = math.floor((cy * own - uy) / ui + 0.5) })
+        end
     end)
     return own
 end

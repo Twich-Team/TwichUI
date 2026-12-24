@@ -13,10 +13,15 @@ use **`/tui mapdiag`**: [player workflow and AI schema](map-diagnostics.md).
 ## The Performance tab
 
 Support Center > Performance (`TwichUI_Settings/center/Performance.lua`, or Troubleshooting > View diagnostics) is the
-main way in: pick a check, record, read the findings, look at the bars, and copy them for an AI. It loads this addon
+main way in: pick a check, record, read the findings, look at the charts, and copy them for an AI. It loads this addon
 the first time it is shown and measures nothing until Start. "Copy for AI" is the brief (prompt and summary); "Copy
 everything" adds the full JSON, in numbered parts. The memory check also runs a full cleanup at its start and end and
 compares what TwichUI still holds. The window described below stays on `/tui perf`.
+
+Findings are shown there in the player's words (what, what it means, what to do next; `Explain` in that file), so a new
+rule in `Findings.lua` needs an entry there; ids, thresholds and call figures stay in the export. Screenshots of every
+state with made-up recordings: `bash tools/simlab/performance.sh` (`-u` for ultrawide). The lab draws chart lines at
+the wrong length at any UI scale but 1, so chart shots at 1080p use 1.
 
 ## Packaging and loading
 

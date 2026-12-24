@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Timeflow's placeholder art, drawn from code until the owner's final assets exist (docs/timeflow.md).
 
-Everything is white on alpha so a theme can tint it, except the icon border (brass). Needs numpy and Pillow.
+Everything is white on alpha so a theme can tint it. Icon borders are the Design Studio sockets. Needs numpy and Pillow.
 Usage: python3 tools/make_timeflow_art.py
 """
 from pathlib import Path
@@ -138,22 +138,6 @@ def rounded(x, y, cx, cy, half, radius):
     return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - radius
 
 
-def border():
-    """A thin aged-brass edge around a spell icon: dark keyline, beveled metal, inner keyline."""
-    x, y = grid(64, 64)
-    d = rounded(x, y, 32, 32, 31.5, 8)
-    inside = np.clip(.5 - d * 2, 0, 1)
-    edge = np.clip(1 - (-d) / 6, 0, 1)
-    alpha = inside * (d > -6.5)
-    light = np.clip(1 - (x + y) / 128, 0, 1)
-    base = np.array([.42, .31, .16])
-    high = np.array([.93, .78, .48])
-    rgb = base + (high - base) * (light * .9 + .05)[..., None]
-    dark = ((edge > .78) | (d < -4.6))[..., None]
-    rgb = np.where(dark, np.array([.07, .05, .03]), rgb)
-    save("border.tga", alpha, rgb)
-
-
 def glyphs():
     x, y = grid(32, 32)
     dx, dy = x - 16, y - 16
@@ -195,7 +179,7 @@ def nav_icon():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for make in (strand, beacon, glow, burst, mote, leaf, wisp, panel, diamond, border, glyphs, nav_icon):
+    for make in (strand, beacon, glow, burst, mote, leaf, wisp, panel, diamond, glyphs, nav_icon):
         make()
     total = sum(f.stat().st_size for f in OUT.glob("*.tga"))
     print(f"timeflow art: {len(list(OUT.glob('*.tga')))} files, {total // 1024} KB")

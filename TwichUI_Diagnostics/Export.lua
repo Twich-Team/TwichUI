@@ -183,7 +183,8 @@ local function GaugeRows(rec)
         if #series > 0 then
             local mx = series[1].v
             for _, s in ipairs(series) do if s.v > mx then mx = s.v end end
-            rows[#rows + 1] = { id = def.id, kind = def.kind, first = series[1].v, last = series[#series].v, max = mx, n = #series }
+            -- a count that stayed at zero says nothing; the full report still has every gauge
+            if mx ~= 0 then rows[#rows + 1] = { id = def.id, kind = def.kind, first = series[1].v, last = series[#series].v, max = mx, n = #series } end
         end
     end
     return rows

@@ -318,6 +318,59 @@ function B.Preview()
     return true
 end
 
+---------------------------------------------------------------------------
+-- Unlock Mode: the same saved place Edit Mode moves (the top edge's offset from the top of the screen).
+---------------------------------------------------------------------------
+-- A still copy of the card with made-up words, built by the card's own code.
+function B.Sample(parent)
+    local live, liveArt = card, nil
+    card = nil
+    local made
+    if Build() then
+        Fill({ zone = "Sample Vale", ago = "2 hours ago", more = "A made-up entry for previews" })
+        made = card
+        made:SetParent(parent)
+    end
+    card = live
+    return made
+end
+
+R:On("PLAYER_LOGIN", function()
+    local U = R.Unlock
+    if not (U and U.Register) or U.Get("twichui.welcomeBackCard") then return end
+    local function Screen() return UIParent:GetWidth(), UIParent:GetHeight() end
+    U.Register({
+        id = "twichui.welcomeBackCard", passing = true, name = "Welcome back card", category = "General", icon = "journeyChronicle", page = "chronicle",
+        enabled = function() return R:Enabled("welcomeBack") end,
+        position = function() local x, y = B.Position() local _, sh = Screen() return x, sh / 2 + y - CardHeight() / 2 end,
+        setPosition = function(x, y)
+            local _, sh = Screen()
+            TwichUIDB.ui = TwichUIDB.ui or {}
+            TwichUIDB.ui.welcomeBackPlace = { x = U.Round(x), y = U.Round(y - sh / 2 + CardHeight() / 2) }
+            if mover then Place(mover) end
+            if card then Place(card) end
+            N.Poke()
+        end,
+        default = function() local _, sh = Screen() return 0, sh / 2 + TOP_OFFSET - CardHeight() / 2 end,
+        size = function() return CardWidth(), CardHeight() end,
+        preview = function(host)
+            local holder = CreateFrame("Frame", nil, host)
+            holder:SetPoint("TOPLEFT")
+            local made = B.Sample(holder)
+            if made then
+                made:ClearAllPoints()
+                made:SetPoint("TOP", holder, "TOP")
+                made:SetAlpha(1)
+                made:Show()
+            end
+            return { Update = function()
+                holder:SetSize(CardWidth(), CardHeight())
+                return CardWidth(), CardHeight()
+            end }
+        end,
+    })
+end)
+
 N.Register("welcome", {
     label = "Chronicle welcome back",
     show = function(p, ctx) return Show(p, ctx.preview, p.pinned) end,

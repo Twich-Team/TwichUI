@@ -13,6 +13,15 @@ local icons={
     tool="INV_Hammer_20",camping="INV_Misc_Campfire",mageScroll="INV_Scroll_05",
 }
 -- cond: a specific item shows its own picture rather than the kind's.
+-- What each kind of condition looks at, for the condition library's second line. The full sentence is its tooltip.
+local ABOUT={
+    quality="How rare the item is",class="Weapon, armor and so on",armor="Cloth, leather, mail or plate",
+    equippable="Whether you can wear it",equip="Where it is worn",recipe="Known or unlearned",item="One item you name",
+    family="A group of related items",bind="How it binds to you",upgrade="Better than your gear",context="Where the drop happens",
+    kind="Gear, materials and so on",vendor="Workshop's advice",wearable="Whether you can wear it",classReagent="Your class's reagents",
+    profession="Used by your recipes",unlearnedRecipe="A recipe you can learn",professionMaterial="Your professions' materials",
+    tool="Profession tools",camping="Camping supplies",mageScroll="Scrolls mages can use",
+}
 local function ConditionIcon(kind,cond)
     local id=kind=="item" and cond and tonumber(cond.id)
     local own=id and id>0 and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)
@@ -164,7 +173,7 @@ local function LootPanel(parent,width,w)
         return out
     end
     local library={}
-    for _,kind in ipairs(Ru.ORDER) do library[#library+1]={key=kind,name=Ru.TYPES[kind].label,brief=Phrase(Ru.NewCondition(kind))} end
+    for _,kind in ipairs(Ru.ORDER) do library[#library+1]={key=kind,name=Ru.TYPES[kind].label,brief=ABOUT[kind],blurb=Phrase(Ru.NewCondition(kind))} end
     local function SampleOptions() return {allowUpgrade=LR.Get("autoUpgrade")} end
 
     -- Rule Studio's test column: the draft against a made-up drop, or against a real item's facts. Every answer is
@@ -430,10 +439,18 @@ local function LootPanel(parent,width,w)
             verdict=function(entry) return LootVerdict(Ru.EvalCondition(entry.raw,lootSampleFacts,SampleOptions())) end,
             summary=function() return Ru.Summary(Draft()) end,
             entries=function() return library end,entryTitle=function(entry) return entry.name end,
-            entryBrief=function(entry) return entry.brief end,entryBlurb=function(entry) return entry.brief end,
+            entryBrief=function(entry) return entry.brief end,entryBlurb=function(entry) return entry.blurb or entry.brief end,
             entryArt=function(texture,entry,size) E.Texture(texture,ConditionIcon(entry.key),size) end,
-            entryMatches=function(entry,query) return (entry.name.." "..entry.brief):lower():find(query,1,true)~=nil end,
+            entryIcon=function(entry) return ConditionIcon(entry.key) end,
+            entryMatches=function(entry,query) return (entry.name.." "..entry.brief.." "..(entry.blurb or "")):lower():find(query,1,true)~=nil end,
             add=function(path,entry,index) return ops.add(path,Ru.NewCondition(entry.key),index) end,
+            replace=function(path,entry)
+                return ops.set(path,function(node)
+                    local made=Ru.NewCondition(entry.key);made.negate=node.negate
+                    wipe(node);for key,value in pairs(made) do node[key]=value end
+                    return true
+                end)
+            end,
             setMatch=ops.setMatch,addGroup=ops.addGroup,move=ops.move,canMove=ops.canMove,canAdd=ops.canAdd,
             duplicate=ops.duplicate,remove=ops.remove,
         },
@@ -594,7 +611,8 @@ local function JunkPanel(parent,width,w)
     local names,library={},{}
     for _,row in ipairs(kinds) do
         names[row[1]]=row[2]
-        library[#library+1]={key=row[1],name=row[2],brief=Capital(T.Phrase(JS.Make(row[1])))}
+        local example=Capital(T.Phrase(JS.Make(row[1])))
+        library[#library+1]={key=row[1],name=row[2],brief=ABOUT[row[1]] or example,blurb=example}
     end
     local function Fields(entry)
         local n,path,out=entry.cond,entry.path,{}
@@ -843,15 +861,17 @@ local function JunkPanel(parent,width,w)
             verdict=function(entry) return JunkVerdict(T.Eval(entry.raw,junkSampleFacts)) end,
             summary=function() return T.Summary(Tree()) end,
             entries=function() return library end,entryTitle=function(entry) return entry.name end,
-            entryBrief=function(entry) return entry.brief end,entryBlurb=function(entry) return entry.brief end,
+            entryBrief=function(entry) return entry.brief end,entryBlurb=function(entry) return entry.blurb or entry.brief end,
             entryArt=function(texture,entry,size) E.Texture(texture,ConditionIcon(entry.key),size) end,
-            entryMatches=function(entry,query) return (entry.name.." "..entry.brief):lower():find(query,1,true)~=nil end,
+            entryIcon=function(entry) return ConditionIcon(entry.key) end,
+            entryMatches=function(entry,query) return (entry.name.." "..entry.brief.." "..(entry.blurb or "")):lower():find(query,1,true)~=nil end,
             add=function(path,entry,index)
                 local node=Do(JS.Add,entry.key,Node(path),index)
                 if not node then return false end
                 local at=PathOf(node)
                 return true,at and at[#at]
             end,
+            replace=function(path,entry) return Do(JS.Replace,Node(path),entry.key) and true or false end,
             setMatch=function(path,value) return Do(JS.SetMatch,Node(path),value) end,
             addGroup=function(path)
                 local parentNode=Node(path)

@@ -854,7 +854,7 @@ local function CompactLayout(card, view)
         end
     else
         Hide(card.timer, card.time)
-        Place(card.status, card, 22, MINI.actionY, 330)
+        Place(card.status, card, 22, MINI.actionY + 3, 330)
         card.status:SetHeight(28)
         card.status.icon:SetSize(16, 16)
         TextSize(card.status.text, 11)
@@ -902,6 +902,11 @@ function C.Draw(card, view)
     if Look.Context() then card.iconArt:SetIcon(picture) else card.icon:SetTexture(picture) end
     card.iconRim:Color(qc)
     card.count:SetText((view.count or 1) > 1 and tostring(view.count) or "")
+    -- a long name takes the smaller item-name role before it is cut
+    if Look.Context() then
+        card.name:SetText(view.name or "Loot")
+        if card.name:GetStringWidth() > card.name:GetWidth() then Look.Font(card.name, 14, "gameplayName") end
+    end
     C.FitItemName(card.name, view.name or "Loot")
     card.name:SetTextColor(qc[1], qc[2], qc[3])
     local sub = view.typeText and view.typeText ~= "" and (view.typeText .. "  ·  ") or ""
@@ -960,6 +965,7 @@ function C.Draw(card, view)
     local room = W_CARD - 70 - PAD - 8
     card.sub:SetWidth(room)
     card.line3:SetWidth(math.max(60, room - (pills[1] and top:GetWidth() or 0) - (line3Icon and 18 or 0)))
+    if line3Icon then C.FitItemName(card.line3, line3) end   -- a long rule name ends in "..." (the price line carries color codes)
 
     -- body, by state
     Hide(card.timer, card.time, card.status, card.banner, card.divider, card.note)
@@ -975,7 +981,7 @@ function C.Draw(card, view)
         local c = tone == "warn" and COL.warn or COL.dim
         card.note:SetTextColor(c[1], c[2], c[3])
         card.note:Show()
-        y = y + 16
+        y = y + 22
     end
 
     if card.live then
