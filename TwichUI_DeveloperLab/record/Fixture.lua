@@ -60,7 +60,7 @@ end
 
 local KEYS = { "at", "kind", "unit", "spell", "target", "name", "class", "role", "label", "charges", "duration",
     "remaining", "on", "auras", "identity", "cooldowns", "power", "phase", "health", "silent", "text", "value", "max", "type", "resting", "enemy", "dead",
-    "maxCharges", "gcd", "dungeon", "killed", "total", "boss", "polarity", "mine" }
+    "maxCharges", "gcd", "item", "itemName", "castTime", "base", "hidden", "active", "dungeon", "killed", "total", "boss", "polarity", "mine" }
 local function Row(t)
     local out = {}
     for _, k in ipairs(KEYS) do

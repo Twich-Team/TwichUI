@@ -8,8 +8,9 @@
 --   chat      { unit, text }                                    a group chat line
 --   aura      { unit, spell, name, mine, charges, duration, remaining, polarity, dispel, stacks }
 --   unaura    { unit, spell }
---   cast      { spell, target }                                 the player's own successful cast
---   cooldown  { spell, duration, charges, maxCharges, gcd }     duration 0 = ready
+--   cast      { spell, target, name, castTime, base, item, itemName }   the player's own successful cast or item use
+--   channel   { spell, duration }                                the channel that cast started
+--   cooldown  { spell, duration, remaining, charges, maxCharges, gcd, hidden, active }   duration 0 = ready
 --   health    { unit, health }            death { unit }        revive { unit }
 --   power     { unit, value, max, type }
 --   encounter { name, phase, health }     (health in percent; name = false ends it)
@@ -27,7 +28,7 @@ W.__index = W
 
 W.KINDS = { unit = true, leave = true, combat = true, restrict = true, aura = true, unaura = true, cast = true,
     cooldown = true, health = true, death = true, revive = true, power = true, encounter = true, progress = true,
-    glow = true, proc = true, reload = true, marker = true, context = true, chat = true, style = true }
+    glow = true, proc = true, channel = true, reload = true, marker = true, context = true, chat = true, style = true }
 
 function W.New(base)
     return setmetatable({ base = base or 1000, now = base or 1000, units = {}, order = {}, auras = {},
@@ -108,9 +109,9 @@ function W:Apply(e)
         for key in pairs(self.restrict) do if e[key] ~= nil then self.restrict[key] = e[key] and true or false end end
     elseif k == "aura" then Put(self, e)
     elseif k == "unaura" then Drop(self, e.unit, e.spell)
-    elseif k == "cooldown" then
+    elseif k == "cooldown" and not e.hidden then
         local d = e.duration or 0
-        self.cooldowns[e.spell] = { start = d > 0 and self.now or 0, duration = d, charges = e.charges,
+        self.cooldowns[e.spell] = { start = d > 0 and self.now - (e.remaining and d - e.remaining or 0) or 0, duration = d, charges = e.charges,
             maxCharges = e.maxCharges, gcd = e.gcd }
     elseif k == "health" then
         local u = self.units[e.unit]

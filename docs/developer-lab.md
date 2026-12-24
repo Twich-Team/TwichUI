@@ -23,7 +23,10 @@ Copy `TwichUI_DeveloperLab/` next to the other TwichUI folders and restart the c
 In the window: pick a scenario on the left, then Play, Step, Step back, change speed or drag the timeline. The right
 side shows what the feature concluded and which checks passed. **Record** lists the last five recordings, to replay or
 export as a fixture. A recording keeps classes, roles, your casts and effects on the group, deaths, encounters and
-what was hidden. It stores no names or GUIDs.
+what was hidden. It stores no character, player or realm names and no GUIDs. Your casts keep the spell's name, cast or
+channel time and usual cooldown, and an item use is marked with its item. In combat the game hides aura changes and
+cooldown timing from addons: the recording keeps that a cooldown is running, and reads the auras and the time left as
+soon as the game allows. The built-in **Real fight: Priest** scenario is such a recording.
 
 ## First run in the game (about five minutes)
 
@@ -52,9 +55,9 @@ file on `/reload` or logout: `<game folder>/WTF/Account/<account>/SavedVariables
 | Combat, aura, cooldown, proc and class-mechanic simulation | done for the features listed below |
 | Group health, deaths, dungeon progress, boss phases | simulated and shown; deaths also run through the party death notice's own rule. Healer Watch has its own scenarios. Nothing consumes boss phases or dungeon progress yet |
 | Play, pause, rewind, step, speed, live preview | done |
-| Recording, replay, incident markers, exportable fixtures | done, not yet tried on real events |
+| Recording, replay, incident markers, exportable fixtures | done; one real fight recorded and replayed |
 | Restriction inspector, performance, Lua errors, assertions, evidence and screenshot | done |
-| Deterministic offline tests | done; they run with the full suite, which CI runs only when dispatched |
+| Deterministic offline tests | done; they run with the full suite, which CI runs on pull requests to main and on main |
 | One registry, clock and runner; live, simulation and replay sources | done |
 | Consolidation | Test Lab runs the scenarios as a case; SimLab renders the window; Design Studio is unchanged |
 | Settings Center and Canvas patterns | same components and materials, its own fitted and zoomable stage rather than the Canvas editor code |
