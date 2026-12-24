@@ -150,7 +150,7 @@ function M.Font(id)
         if locale == "koKR" or locale == "zhCN" or locale == "zhTW" or locale == "ruRU" then
             return fallback, "locale", fallback
         end
-        choice = "Alegreya Sans Medium"
+        choice = "Alegreya Sans Bold"
     end
     if choice == "default" or choice == "inherit" then return fallback,"default",fallback end
     if fonts and fonts.Resolve then
@@ -160,7 +160,7 @@ function M.Font(id)
     return fallback,"missing",fallback
 end
 function M.FontChoices(current)
-    local first = {{"readable","TwichUI readable"}, {"default","Game font"}}
+    local first = {{"readable","Alegreya Sans Bold (default)"}, {"default","Game font"}}
     local fonts = R.MenuStyle and R.MenuStyle.Fonts
     return fonts and fonts.Choices and fonts.Choices(current or "readable",first)
         or CopyChoices(first,current or "readable")

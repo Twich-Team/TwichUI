@@ -75,7 +75,7 @@ function S.CombatBuilders.timeflow(pane, height)
         include = function(row) return Page.objects[row.id] ~= nil end,
         headings = function(row) return Page.headings[row.id] end,
         tool = function(row) return TOOL[Page.keys[row.id]] or false end,
-        toolbar = true, toolTitles = { fill = "Color and opacity", layout = "Size and spacing" },
+        keepTools = true, toolTitles = { fill = "Color and opacity", layout = "Size and spacing" },
         classify = function(row) return Page.objects[row.id] end,
         objectName = function(key) return NAMES[key] end,
         surfaceNote = "Select a part of the preview to edit it.",

@@ -158,6 +158,19 @@ end
 ---------------------------------------------------------------------------
 -- Design canvas
 ---------------------------------------------------------------------------
+-- Which toolbar panel holds a setting; false leaves it beside the preview. As in a word processor, the toolbar has
+-- what any design has (text, color, border, size and spacing) and the side has what only aura bars have.
+local LAYOUT = { auraweaveHeight = true, auraweaveSpacing = true, auraweaveGroupSpacing = true, auraweaveOpacity = true,
+    auraweaveIconSide = true, auraweaveIconSize = true, auraweaveIconGap = true, auraweaveIconInset = true }
+local FILL = { auraweaveFillTexture = true, auraweavePalette = true, auraweaveFillColor = true, auraweaveHelpfulColor = true,
+    auraweaveHarmfulColor = true, auraweaveBrightness = true, auraweaveFillOpacity = true, auraweaveTrack = true }
+local function Tool(id, object)
+    if id:find("Font") or id:find("Style$") and not id:find("BorderMaterial") or id == "auraweaveLowTimeColor" then return "text" end
+    if object == "border" or id:find("IconBorder") then return "border" end
+    if FILL[id] or id:find("Background") or id:find("FillBack") then return "fill" end
+    if LAYOUT[id] then return "layout" end
+    return false
+end
 function S.CombatBuilders.auraweave(pane, height, w)
     local Page, Config = R.AuraweaveSettings, R.AuraweaveConfig
     local function Scene(scope) return scope == "all" and "mixed" or scope == "player" and "helpful" or scope end
@@ -182,8 +195,9 @@ function S.CombatBuilders.auraweave(pane, height, w)
         margins = { 70, 70 }, maxFit = 3,
         include = function(row) return Page.objects[row.id] ~= nil end,
         headings = function(row) return Page.headings[row.id] end,
-        -- everything stays in the side panel, where it can be seen without first opening a toolbar button
-        tool = function() return false end,
+        -- text and color settings open from the toolbar, as on the Dungeon Tracker; the rest sits beside the preview
+        tool = function(row) return Tool(row.id, Page.objects[row.id]) end,
+        keepTools = true,
         classify = function(row) return Page.objects[row.id] end,
         objectName = function(key) return NAMES[key] end,
         surfaceNote = "These settings apply to every bar in the chosen style.",
