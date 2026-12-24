@@ -18,10 +18,9 @@ guide says "Studio", read it as these settings; its playback, scrub and zoom con
 | Design | The shared Canvas: click a part of the sample bars to edit it; show or hide icon, name, time and stacks |
 | Effects | Which effects show, limits, order, hidden spell IDs |
 | Position | Attach point, width, growth, offsets, scale, and the on-screen mover |
-| Import & export | The module export, checked before it is applied |
 
 Settings rows live in `TwichUI_Settings/pages/Auraweave.lua`; the workspace and canvas adapter are in
-`TwichUI_Settings/center/Auraweave.lua`. Saved data and the export format are unchanged (schema 2). Auraweave has
+`TwichUI_Settings/center/Auraweave.lua`. The page's Share button sends Auraweave to another player. Auraweave has
 no user-written conditions, so it does not use the rule builder.
 
 ## Preview and gameplay have different jobs
@@ -87,19 +86,13 @@ There is no include-only list or arbitrary per-spell priority control. See the
 
 ## Saved settings and sharing
 
-Current configuration and module export use **schema 2**, with header
-`TUI-AURAWEAVE:2`. Reads resolve defaults without writing saved data. Existing
+Current configuration uses **schema 2**. Reads resolve defaults without writing saved data. Existing
 version-1 settings keep their effective values and sparse scope overrides;
-actual mutations stamp schema 2. A complete legacy version-1 import is validated
-against its original contract and receives defaults for the added fields.
-Current imports are validated before review/apply. Unsupported future schemas,
-unknown/duplicate/invalid fields and executable data are rejected without
-applying them. Saved colors use eight-digit **ARGB**, matching TwichUI pickers.
+actual mutations stamp schema 2. Unsupported future schemas are held rather than
+overwritten. Saved colors use eight-digit **ARGB**, matching TwichUI pickers.
 
 Appearance presets change appearance only, preserving filters and placement.
-A complete module import includes those settings, so review its scope before
-applying. Module exports omit the enable switch and transient preview state.
-Undo/redo, reset and import review retain profile-generation and held/newer-profile
+Undo/redo and reset retain profile-generation and held/newer-profile
 protections. No aura history, native regions or timing cache is saved.
 
 Normal TwichUI profiles retain the complete Studio configuration. Whole-setup

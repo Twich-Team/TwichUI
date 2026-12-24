@@ -28,7 +28,6 @@ Check(entry.auraweave.x==nil and entry.auraweave.anchor==nil,"sharing retains re
 Check(entry.auraweave.helpfulHiddenSpells==nil and entry.auraweave.harmfulHiddenSpells==nil,
     "common sharing excludes exact spell-ID module-only lists")
 Check(entry.helpful==nil,"common sharing does not materialize sparse group overrides")
-Check(C.Export():find("helpful.height=22",1,true),"module export carries sparse group override")
 Check(R.Profiles.Duplicate("Auraweave copy"),"duplicate existing profile path")
 Check(not C.CanUndo(),"duplicate clears prior profile history")
 Check(C.Get("height","helpful")==22,"duplicate includes group appearance")
@@ -52,9 +51,7 @@ env.combat=false
 -- inventory. The rest of the Studio design travels in groups of its own.
 local built=R.TwichConfig.Build({all=true}).groups
 local common,studio=built.auraweave.auraweave,built.auraweaveStudio.auraweave
-local module=assert(C.PreviewImport(C.Export()))
-Check(module.all.fontColor=="80123456" and module.all.nameFontFamily=="Personal Font"
-    and module.helpful.durationFontColor=="FF79CDEB","complete module export preserves advanced typography and sparse colors")
+Check(studio.fontColor=="80123456" and studio.nameFontFamily=="Personal Font","sharing carries the advanced typography")
 for key in pairs(C.DEFAULTS) do
     if C.LEGACY_DEFAULTS[key]==nil then
         local stays=R.TwichConfig.LOCAL["ui.auraweave."..key]=="place"
@@ -128,4 +125,20 @@ Check(full.TwichUI:Enabled("quietLogin")==incomingQuiet,"another common group ap
 Check(FC.Get("helpfulHiddenSpells")=="none" and FC.Get("fontColor")=="FFF5F0E0" and FC.Get("nameFontFamily")=="readable",
     "the Studio group brings the sender's design; the basic group's injected values are ignored")
 Check(FC.Get("nameFontSize","harmful")==14,"the recipient's own sparse looks are kept when the sender has none")
+-- Sharing only Auraweave, as its page's Share button does: every group of the page, into a fresh client.
+do
+    local from,to=SettingsClient({name="AuraweaveSharer"}),SettingsClient({name="AuraweaveReceiver"})
+    local A,B=from.TwichUI.AuraweaveConfig,to.TwichUI.AuraweaveConfig
+    local root={customSpells="139/h/holy/FFAABBCC",helpfulHiddenSpells="17",harmfulHiddenSpells="589",defaultsShown="food",
+        playerEnabled=true,playerHarmful=true,playerHelpfulLimit=5,height=22,fontSize=14}
+    for key,value in pairs(root) do Check(A.Set(key,value),"sender sets "..key) end
+    A.Set("height",26,"player"); A.Set("fillOpacity",40,"harmful")
+    local selection={}
+    for _,g in ipairs(from.TwichUI.TwichConfig.GroupList()) do selection[g.id]=g.page=="auraweave" end
+    local only=from.TwichUI.TwichConfig.Build({selection=selection})
+    local applied,why=to.TwichUI.TwichConfig.Apply(only)
+    Check(applied,"an Auraweave-only share applies: "..tostring(why))
+    for key,value in pairs(root) do Check(B.Get(key)==value,"Auraweave share carries "..key) end
+    Check(B.Get("height","player")==26 and B.Get("fillOpacity","harmful")==40,"Auraweave share carries player and debuff looks")
+end
 print("PASSED: Auraweave profile integration: "..checks.." checks")

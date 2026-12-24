@@ -349,7 +349,7 @@ end
 K.Page({
     key = "auraweave", name = "Auraweave — Target Aura Bars", nav = "Auraweave", icon = "auraweave", group = "addons", order = 98,
     description = "Compact ink bars for the effects on your target, and on you if you want them.",
-    keywords = "auraweave aura target buff debuff living ink helpful harmful duration stacks bars texture font border motion position hidden spells import export",
+    keywords = "auraweave aura target buff debuff living ink helpful harmful duration stacks bars texture font border motion position hidden spells share",
     overview = { label = "Auraweave — Target Aura Bars", tip = "Compact target aura bars with Living Ink artwork and native timing.", status = StatusLabel },
     when = function() return C() ~= nil end,
     build = Build,

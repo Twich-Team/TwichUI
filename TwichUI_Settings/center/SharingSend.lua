@@ -90,7 +90,12 @@ function S.SharingSend(ctx, view, width, api)
         owners, search, featureSearch, listAt, featureAt, peopleAt = {}, "", "", 0, 0, 0
         flow.skipped = {}
         local at = 1
-        if preset and preset.feature then scope, features[preset.feature], at = "features", true, 3
+        if preset and preset.feature then
+            scope, features[preset.feature], at = "features", true, 3
+            -- a page whose settings travel in several groups shares all of them
+            local page
+            for _, g in ipairs(TC.GroupList()) do if g.id == preset.feature then page = g.page end end
+            for _, g in ipairs(TC.GroupList()) do if page and g.page == page and g.usable then features[g.id] = true end end
         elseif preset and preset.reminder then scope, reminder, at = "reminder", preset, 3 end
         if at == 3 then flow.skipped = { true, true } end
         flow:Go(at, true)

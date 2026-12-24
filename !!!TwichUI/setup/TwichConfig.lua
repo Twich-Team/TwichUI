@@ -2156,7 +2156,7 @@ local function Define()
     end
 
     g = Group("auraweave", "Auraweave", { page = "auraweave",
-        note = "Basic Auraweave appearance and aura filters are shared; screen placement stays yours. Use Auraweave's module export for the complete Studio design, including advanced controls and group overrides." })
+        note = "Basic Auraweave appearance and aura filters. Screen placement stays yours. The rest of the design is in the two Auraweave groups below." })
     g.usable = function() return R.AuraweaveConfig and R.AuraweaveConfig.CanEdit() end
     Switches(g, { "auraweave" })
     do

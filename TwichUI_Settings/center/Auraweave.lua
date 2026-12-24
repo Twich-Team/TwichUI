@@ -225,7 +225,7 @@ function S.CombatBuilders.auraweave(pane, height, w)
 end
 
 ---------------------------------------------------------------------------
--- The sample beside the other tabs, the presets, hidden spells and import
+-- The sample beside the other tabs, the presets and hidden spells
 ---------------------------------------------------------------------------
 local function Preview(parent, width, height)
     local note = U.Text(parent, "Sample effects on your target. Not live timers.", "caption", 0, 0, width)
@@ -442,70 +442,6 @@ local function SpellColors(parent, width, w)
     return listTop + Config.CUSTOM_LIMIT * 48
 end
 
--- A module export carries the whole design, including group overrides. It is reviewed before it is applied.
-local function Transfer(parent, width, w)
-    local Config = R.AuraweaveConfig
-    local prepared, generation
-    local function Generation() return R.Profiles and R.Profiles.Generation and R.Profiles.Generation() or 0 end
-    U.Section(parent, "Export and import", 0, 0, width)
-    U.Text(parent, "Design, filters and position of these bars. The enable switch is not included.", "caption", 0, 30, width)
-    local G = R.SettingsWidgets
-    local well = CreateFrame("ScrollFrame", nil, parent, "BackdropTemplate")
-    U.Place(well, parent, 0, 62, width, 120)
-    G.Well(well); well:EnableMouseWheel(true)
-    local input = G.EditBox(well, width, 120)
-    input:SetMultiLine(true); input:SetMaxLetters(Config.MAX_IMPORT); input:SetAutoFocus(false)
-    input:SetPoint("TOPLEFT"); input:SetTextInsets(8, 8, 8, 8); input:SetJustifyH("LEFT"); input:SetJustifyV("TOP")
-    input:SetFontObject("GameFontHighlightSmall"); well:SetScrollChild(input)
-    well:SetScript("OnMouseWheel", function(self, delta)
-        self:SetVerticalScroll(math.max(0, math.min(self:GetVerticalScrollRange(), self:GetVerticalScroll() - delta * 24)))
-    end)
-    local summary = U.Text(parent, "Paste an export, then review it.", "body", 0, 236, width)
-    local apply
-    local function Clear(message)
-        prepared, generation = nil, nil
-        if apply then apply:SetEnabled(false) end
-        summary:SetText(message or "Paste an export, then review it.")
-    end
-    input:SetScript("OnTextChanged", function(_, user) if user then Clear() end end)
-    input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    local bw = math.floor((width - 16) / 3)
-    U.Button(parent, "Copy export", 0, 194, bw, function()
-        if S.reviewPrivacy then return end
-        local text, why = Config.Export()
-        if not text then Clear(why); return end
-        input:SetText(text); input:SetFocus(); input:HighlightText()
-        Clear("Export selected. Press Ctrl+C to copy it.")
-    end)
-    U.Button(parent, "Review import", bw + 8, 194, bw, function()
-        local data, why = Config.PreviewImport(input:GetText())
-        if not data then Clear(why or "That is not an Auraweave export."); return end
-        local changes = 0
-        for _, group in ipairs({ "all", "helpful", "harmful" }) do
-            for key in pairs(Config.DEFAULTS) do
-                if group == "all" or Config.SCOPED[key] then
-                    local value = data[group][key]
-                    if value == nil then value = data.all[key] end
-                    if value ~= Config.Get(key, group) then changes = changes + 1 end
-                end
-            end
-        end
-        prepared, generation = data, Generation()
-        apply:SetEnabled(true)
-        summary:SetText(("Checked. %d settings would change. Applying replaces your Auraweave settings."):format(changes))
-    end)
-    apply = U.Button(parent, "Apply import", 2 * (bw + 8), 194, bw, function()
-        if S.reviewPrivacy then return end
-        if not prepared or generation ~= Generation() then Clear("Review the import again for this profile."); return end
-        local ok, why = Config.Import(prepared)
-        Clear(ok and "Import applied." or why or "The import was not applied.")
-        S.Refresh()
-    end, "primary")
-    apply:SetEnabled(false)
-    parent:HookScript("OnHide", function() input:ClearFocus(); Clear() end)
-    return 280
-end
-
 S.Register("auraweave", function(w)
     local Page = R.AuraweaveSettings
     local ids = {}
@@ -532,7 +468,6 @@ S.Register("auraweave", function(w)
                 { title = "Player bar placement", rows = Page.sections.playerPlace,
                     description = "The bars above your own unit frame." },
             } },
-            { key = "sharing", label = "Import & export", build = Transfer },
         },
     })
 end)
