@@ -506,7 +506,7 @@ S.Register("layoutStudio", function(w)
 
     local TOP = 46
     local COL = 290
-    local PW = wide and math.min(width, math.floor(420 * sw / sh)) or math.min(width - COL - 14, math.floor(520 * sw / sh))
+    local PW = wide and math.min(width, math.floor(360 * sw / sh)) or math.min(width - COL - 14, math.floor(520 * sw / sh))
     local PH = math.floor(PW * sh / sw)
     local detail = CreateFrame("Frame", nil, w)
     U.Place(detail, w, wide and math.floor((width - PW) / 2) or 0, TOP, PW, PH + 150)
