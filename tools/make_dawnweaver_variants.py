@@ -41,7 +41,8 @@ JOBS = {
     'VFXHolyBurstAtlas': [512, 256], 'VFXCrestIllumination': [512, 256],
 }
 for name, widths in JOBS.items():
-    src = read_tga(OUT / (name + '.tga'))
+    original = pathlib.Path('assets/originals') / OUT / (name + '.tga')
+    src = read_tga(original if original.exists() else OUT / (name + '.tga'))
     for w in widths:
         h = round(src.size[1] * w / src.size[0])
         write_tga(shrink(src, (w, h)), OUT / f'{name}_{w}.tga')

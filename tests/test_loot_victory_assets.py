@@ -9,10 +9,17 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / '!!!TwichUI/media/loot/victory'
 
 
+def textures(folder=''):
+    # Shipped TGA files, plus the TGA originals of those that ship as BLP.
+    found = list((ART / folder).glob('*.tga'))
+    found += list((ROOT / 'assets/originals/!!!TwichUI/media/loot/victory' / folder).glob('*.tga'))
+    return found
+
+
 class VictoryAssets(unittest.TestCase):
     def test_runtime_exports(self):
         manifest = json.loads((ROOT / 'assets/loot-victory/manifest.json').read_text())
-        for path in ART.glob('*.tga'):
+        for path in textures():
             with self.subTest(texture=path.name):
                 data = path.read_bytes()
                 width, height, depth, descriptor = struct.unpack_from('<HHBB', data, 12)
@@ -25,13 +32,13 @@ class VictoryAssets(unittest.TestCase):
         for path in ART.glob('*.ogg'):
             self.assertTrue(path.read_bytes().startswith(b'OggS'))
         self.assertIn(b'vorbis', (ART / 'loot_won.ogg').read_bytes()[:100])
-        self.assertEqual(len(list(ART.glob('*.tga'))), 9)  # superseded effects, the old frame and badge no longer ship
+        self.assertEqual(len(textures()), 9)  # superseded effects, the old frame and badge no longer ship
 
     def test_supplemental_runtime_subset(self):
         source = ROOT / 'assets/loot-victory-fx'
         manifest = json.loads((source / 'manifest.json').read_text())
         selected = {f['id']: f for f in manifest['files'] if f['recommended'] or f['id'] in {'fx_sweep_trail', 'fx_emblem_final_star'}}
-        actual = {p.stem: p for p in (ART / 'fx').glob('*.tga')}
+        actual = {p.stem: p for p in textures('fx')}
         self.assertEqual(set(actual), set(selected))
         self.assertEqual(len(actual), 13)
         for name, path in actual.items():

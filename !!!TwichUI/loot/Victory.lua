@@ -244,7 +244,7 @@ end
 
 local function Texture(parent, name, w, h, layer, blend)
     local t = parent:CreateTexture(nil, layer or "ARTWORK")
-    if t:SetTexture((name:find("^fx_") and FX or ART) .. name .. ".tga") == false then error("Missing loot victory texture: " .. name) end
+    if t:SetTexture((name:find("^fx_") and FX or ART) .. name) == false then error("Missing loot victory texture: " .. name) end
     t:SetSize(w, h); t:SetBlendMode(blend or "BLEND")
     if UV[name] then t:SetTexCoord(unpack(UV[name])) end
     return t
@@ -477,7 +477,7 @@ function V.Draw(card, entry)
         edge:SetColorTexture(qc[1] * 0.45 + 0.58 * 0.55, qc[2] * 0.45 + 0.43 * 0.55, qc[3] * 0.45 + 0.24 * 0.55, 1)
     end
     local halos = { [2] = "uncommon", [3] = "rare", [4] = "epic", [5] = "legendary" }
-    f.halo:SetTexture(halos[entry.quality] and ART .. "halo_" .. halos[entry.quality] .. ".tga" or nil)
+    f.halo:SetTexture(halos[entry.quality] and ART .. "halo_" .. halos[entry.quality] or nil)
     f.halo:SetTexCoord(unpack(UV.halo_uncommon)) -- same painted bounds in all four supplied rings
     f.hasHalo = halos[entry.quality] ~= nil
     f.haloRest = f.hasHalo and 0.42 or 0
