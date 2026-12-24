@@ -576,7 +576,7 @@ function builders.echoesMessenger(pane, height)
                 local unit = S.Components.UnitFrameSample(group, "LEFT")
                 local person = R.EchoesSim.PEOPLE[i]
                 unit.portrait:SetAlpha(0)
-                unit:Set(person and person.name or ("Member " .. i), "", 0.18, 0.55, 0.2, 0.16, 0.32, 0.75)
+                unit:Set(person and (person.name:gsub(" %(pet%)$", "")) or ("Member " .. i), "", 0.18, 0.55, 0.2, 0.16, 0.32, 0.75)
                 frames[i] = unit
             end
             local host = CreateFrame("Frame", nil, group)

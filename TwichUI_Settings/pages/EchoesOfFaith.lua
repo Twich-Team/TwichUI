@@ -95,7 +95,11 @@ K.Page({
             "Off by default. Shows your own Prayer of Mending on EllesmereUI or Blizzard party frames. Needs Echoes of Faith on, on a Priest."), main, On)
         K.Status("Sprite", function()
             local M = R.EchoesMessenger
-            return M and M.StatusText and M.StatusText() or "Unavailable"
+            local d = M and M.Diagnostics()
+            if not d then return "Unavailable" end
+            if not (On() and C.Get("messengerEnabled")) then return "Off" end
+            if d.pending then return "After combat" end
+            return d.status == "ready" and "On your frames" or "No frames yet"
         end, function()
             if not On() then return "Enable Echoes of Faith to show it on your frames." end
             if not E.Available() then return "This character is not a Priest. The preview still works." end
