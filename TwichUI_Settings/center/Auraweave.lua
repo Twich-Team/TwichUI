@@ -5,8 +5,8 @@ local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
 local U = S.Components
 
 local SAMPLES = {
-    harmful = { { "Shadow Word: Pain", "Spell_Shadow_ShadowWordPain", 18, 12, 1 }, { "Immolate", "Spell_Fire_Immolation", 15, 6, 2 } },
-    helpful = { { "Renew", "Spell_Holy_Renew", 15, 11, 1 }, { "Lifebloom", "INV_Misc_Herb_Felblossom", 7, 5, 3 } },
+    harmful = { { "Shadow Word: Pain", "Spell_Shadow_ShadowWordPain", 18, 12, 1, 589 }, { "Holy Fire", "Spell_Holy_SearingLight", 10, 5, 1, 14914 } },
+    helpful = { { "Renew", "Spell_Holy_Renew", 15, 11, 1, 139 }, { "Power Word: Shield", "Spell_Holy_PowerWordShield", 30, 17, 1, 17 } },
 }
 local SCENES = { { "mixed", "Both kinds" }, { "harmful", "Harmful effects" }, { "helpful", "Helpful effects" }, { "expiring", "About to expire" } }
 local NAMES = { icon = "Spell icon", name = "Spell name", duration = "Time left", stacks = "Stack count", fill = "Bar fill" }
@@ -66,7 +66,7 @@ local function Sample(parent)
                 for i = 1, math.min(2, Config.Get(polarity .. "Limit")) do
                     local s = SAMPLES[polarity][i]
                     wanted[#wanted + 1] = { polarity = polarity, name = s[1], icon = Icon(s[2]), length = s[3],
-                        start = scene == "expiring" and 2.5 + i * .4 or s[4], stacks = s[5] }
+                        start = scene == "expiring" and 2.5 + i * .4 or s[4], stacks = s[5], spell = s[6] }
                 end
             end
         end
@@ -82,6 +82,8 @@ local function Sample(parent)
         local parts = {}
         for i, data in ipairs(wanted) do
             local style = styles[data.polarity]
+            local media = R.AuraweaveMedia
+            if media and media.ForSpell then style = media.ForSpell(style, data.polarity, data.spell) end
             local row = Row(i, style, data.polarity)
             local landed = row.name ~= data.name or not row.host:IsShown()
             row.data, row.style, row.slot, row.name, row.last = data, style, i, data.name, nil

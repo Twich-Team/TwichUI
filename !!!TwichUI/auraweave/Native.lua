@@ -7,6 +7,7 @@ R.AuraweaveNative = N
 
 local holder, container, initialized, failed
 local styles, width
+local groups -- the native groups, fixed when the container is built
 local pending, queued, revision = false, false, 0
 local active, reloadRequired = false, false
 local startupReady, startupQueued = false, false
@@ -58,12 +59,32 @@ local function Filter(scope)
     return (scope == "harmful" and "HARMFUL" or "HELPFUL") .. (C.Get("onlyMine") and "|PLAYER" or "")
         .. (scope == "harmful" and "|INCLUDE_NAME_PLATE_ONLY" or "")
 end
-local function Candidates(scope)
+local function Candidates(group)
     -- A non-nil maximum excludes permanent auras and caps ORIGINAL duration.
     -- Turning timedOnly off removes this filter, admitting permanent auras.
     local out=C.Get("timedOnly") and {maxDuration=C.Get("maxDuration")} or {}
-    local list=C.Get(scope.."HiddenSpells")
-    if list and list~="none" then out.excludeSpellIDs=C.SpellMap(list) end
+    local list=C.Get(group.scope.."HiddenSpells")
+    local hidden=list and list~="none" and C.SpellMap(list) or nil
+    if group.ids then
+        -- A color group. The game tests exact spells only where it allows it (debuffs on enemies, buffs on
+        -- friends); elsewhere this group stays empty and the aura shows in the plain group of its kind.
+        local include={}
+        for _,id in ipairs(group.ids) do if not (hidden and hidden[id]) then include[id]=true end end
+        out.includeSpellIDs=include
+        return out
+    end
+    local exclude
+    for _,other in ipairs(groups) do
+        if other.scope==group.scope and other.ids then
+            exclude=exclude or {}
+            for _,id in ipairs(other.ids) do exclude[id]=true end
+        end
+    end
+    if hidden then
+        exclude=exclude or {}
+        for id in pairs(hidden) do exclude[id]=true end
+    end
+    out.excludeSpellIDs=exclude
     return out
 end
 local function Sort()
@@ -72,9 +93,12 @@ local function Sort()
         or key == "index" and AuraContainerSortMethod.Default or AuraContainerSortMethod.Expiration
     return method, C.Get("descending") and AuraContainerSortDirection.Reverse or AuraContainerSortDirection.Normal
 end
-local function Layout(scope, index)
+local function Layout(group, index)
+    local scope = group.scope
     return { layoutIndex = index, elementWidth = width, elementHeight = styles[scope].height,
-        elementSpacing = C.Get("spacing", scope), groupSpacing = C.Get("groupSpacing", scope), forceNewLine = false }
+        elementSpacing = C.Get("spacing", scope),
+        -- color groups of one kind stay together; the wider gap is between helpful and harmful
+        groupSpacing = C.Get(group.ids and "spacing" or "groupSpacing", scope), forceNewLine = false }
 end
 
 local function OptionalFault(phase, err)
@@ -90,8 +114,9 @@ local function RecordMotion(scope, result)
     motionCapabilities[scope] = result
     if fallback then effectFallback = effectFallback or "motion-static-fallback" end
 end
-local function Initializer(scope)
+local function Initializer(scope, family)
     local style, fixedWidth = styles[scope], width
+    if family then style = R.AuraweaveMedia.FamilyStyle(style, family) end
     local durationOptions, durationAccepted
     if style.duration and R.AuraweaveMotion and R.AuraweaveMotion.DurationOptions then
         local ok,result,summary=pcall(R.AuraweaveMotion.DurationOptions,style)
@@ -184,11 +209,20 @@ local function Build()
     styles = { helpful = C.Snapshot("helpful"), harmful = C.Snapshot("harmful") }
     width = R.AuraweavePosition.Resolve().width
     local method, direction = Sort()
-    for index, scope in ipairs(scopes) do
-        container:AddAuraGroup(scope, Filter(scope), {
-            initializeFrame = Initializer(scope), candidateFilters = Candidates(scope),
+    groups = {}
+    for _, scope in ipairs(scopes) do
+        groups[#groups+1] = { key = scope, scope = scope }
+        local media = R.AuraweaveMedia
+        for _, entry in ipairs(media and media.SpellFamilies and media.SpellFamilies(styles[scope], scope) or {}) do
+            groups[#groups+1] = { key = scope .. "-" .. entry[1], scope = scope, family = entry[1], ids = entry[2] }
+        end
+    end
+    for index, group in ipairs(groups) do
+        local scope = group.scope
+        container:AddAuraGroup(group.key, Filter(scope), {
+            initializeFrame = Initializer(scope, group.family), candidateFilters = Candidates(group),
             maxFrameCount = C.Get(scope .. "Limit"), sortMethod = method, sortDirection = direction,
-            layout = Layout(scope, index),
+            layout = Layout(group, index),
         })
         assert(not failed, "Native aura initialization failed")
     end
@@ -239,13 +273,14 @@ local function Configure()
     reloadRequired = ChangedStyle()
     local method, direction = Sort()
     -- All of these are documented inbound setters; they reuse the same two pools.
-    for index, scope in ipairs(scopes) do
-        container:SetAuraGroupFilterString(scope, Filter(scope))
-        container:SetAuraGroupCandidateFilters(scope, Candidates(scope))
-        container:SetAuraGroupMaxFrameCount(scope, C.Get(scope .. "Limit"))
-        container:SetAuraGroupSortMethod(scope, method, direction)
-        container:SetAuraGroupLayout(scope, Layout(scope, index))
-        container:SetAuraGroupEnabled(scope, C.Get(scope))
+    for index, group in ipairs(groups) do
+        local key, scope = group.key, group.scope
+        container:SetAuraGroupFilterString(key, Filter(scope))
+        container:SetAuraGroupCandidateFilters(key, Candidates(group))
+        container:SetAuraGroupMaxFrameCount(key, C.Get(scope .. "Limit"))
+        container:SetAuraGroupSortMethod(key, method, direction)
+        container:SetAuraGroupLayout(key, Layout(group, index))
+        container:SetAuraGroupEnabled(key, C.Get(scope))
     end
     local up = C.Get("grow") == "up"
     local point = up and "BOTTOMLEFT" or "TOPLEFT"

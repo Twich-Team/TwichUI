@@ -10,7 +10,7 @@ local THEMES = {
     shadow="shadow_threads", holy="holy_rays", fire="fire_embers", nature="nature_veins",
     frost="frost_crystals", arcane="arcane_threads", physical="physical_sheen",
 }
-local COLORS = {shadow="FFB11CF2", holy="FFE4C482", fire="FFFF9408", nature="FF3CDB1C",
+local COLORS = {shadow="FFB11CF2", holy="FFFFC23C", fire="FFFF9408", nature="FF3CDB1C",
     frost="FF79CDEB", arcane="FF9B8CEB", physical="FFC89478", neutral="FFE8DFD0"}
 local function Clamp(n,lo,hi) return math.max(lo,math.min(hi,n)) end
 local function Color(hex, fallback)

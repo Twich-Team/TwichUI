@@ -150,6 +150,7 @@ local function Build()
 
     Row("fill", "fillTexture", "Fill texture", "choice")
     Row("fill", "palette", "Fill color", "choice", "Helpful / harmful uses the two group colors.")
+    Row("fill", "spellColors", "Color by spell", "check", "Gives known spells, such as Holy Fire and Power Word: Shield, their own color while the default colors are kept.")
     Row("fill", "fillColor", "Custom color", "color", nil, Custom)
     Row("fill", "helpfulColor", "Helpful color", "color")
     Row("fill", "harmfulColor", "Harmful color", "color")

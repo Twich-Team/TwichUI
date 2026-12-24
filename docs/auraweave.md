@@ -46,7 +46,12 @@ filtering and sorting remain owned by the native aura container.
 | Warm glow near the end | A native pandemic region: the game shows it in the refresh window (about the last 30%). |
 | Expired | The native button is removed; nothing remains. |
 
-Colors follow helpful (green) and harmful (purple) effects, not each spell, because the live groups are split that way.
+Effects are purple (harmful) or green (helpful), except the spells listed in `SPELL_COLORS` in
+`!!!TwichUI/auraweave/Media.lua`: Holy Fire, Immolate and Flame Shock are orange, Serpent Sting and Insect Swarm are
+green, and Power Word: Shield is gold. Live bars do this with one extra native group per color, filtered by spell ID;
+the game applies it to debuffs on enemies and buffs on friends, and elsewhere the aura shows in the plain group. A
+color the player chose, a single fill color, the Minimal look or turning off **Color by spell** removes the extra
+groups. Each color group has its own limit and sort order, so bars of one kind are grouped by color.
 These are **source-supported, not client-qualified**: clipping, anchoring to the fill, motion and the ending glow
 need a check on a live Forever client. The [motion research](auraweave-motion-research.md) explains the public APIs
 and restrictions. A layer or binder that fails leaves the still bar and reports through diagnostics.

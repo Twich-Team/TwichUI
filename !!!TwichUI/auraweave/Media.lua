@@ -16,7 +16,7 @@ M.TRACKS = {
     warm_leather = [[track\warm_leather.tga]], brushed_metal = [[track\brushed_metal.tga]],
 }
 local PALETTES = {
-    shadow = "FFB11CF2", holy = "FFE4C482", fire = "FFFF9408", nature = "FF3CDB1C",
+    shadow = "FFB11CF2", holy = "FFFFC23C", fire = "FFFF9408", nature = "FF3CDB1C",
     frost = "FF79CDEB", arcane = "FF9B8CEB", physical = "FFC89478", neutral = "FFE8DFD0",
 }
 local FILL_CHOICES = {
@@ -36,6 +36,44 @@ function M.Color(argb, fallback)
     return tonumber(c:sub(3,4),16)/255, tonumber(c:sub(5,6),16)/255,
         tonumber(c:sub(7,8),16)/255, tonumber(c:sub(1,2),16)/255
 end
+-- Spells that get their own color while the player keeps the default colors. Everything not listed keeps the
+-- color for its kind (debuffs purple, buffs green), so only the other families are needed. All ranks are listed.
+local SPELL_COLORS = {
+    harmful = {
+        { "fire", { 14914,15261,15262,15263,15264,15265,15266,15267, -- Holy Fire
+            348,707,1094,2941,11665,11667,11668,25309, -- Immolate
+            8050,8052,8053,10447,10448,29228 } }, -- Flame Shock
+        { "nature", { 1978,13549,13550,13551,13552,13553,13554,13555,25295, -- Serpent Sting
+            5570,24974,24975,24976,24977 } }, -- Insect Swarm
+    },
+    helpful = {
+        { "holy", { 17,592,600,3747,6065,6066,10898,10899,10900,10901 } }, -- Power Word: Shield
+    },
+}
+-- The families to split a kind into, or none when the player chose a color or the minimal look.
+function M.SpellFamilies(style, polarity)
+    local C = R.AuraweaveConfig
+    local key = polarity == "helpful" and "helpfulColor" or "harmfulColor"
+    if not style or style.spellColors == false or style.fillTexture == "minimal"
+        or (style.palette and style.palette ~= "group")
+        or (C and style[key] and style[key] ~= C.DEFAULTS[key]) then return {} end
+    return SPELL_COLORS[polarity] or {}
+end
+function M.FamilyStyle(style, family)
+    local out = {}
+    for key, value in pairs(style) do out[key] = value end
+    out.palette = family
+    return out
+end
+function M.ForSpell(style, polarity, spellID)
+    for _, entry in ipairs(M.SpellFamilies(style, polarity)) do
+        for _, id in ipairs(entry[2]) do
+            if id == spellID then return M.FamilyStyle(style, entry[1]) end
+        end
+    end
+    return style
+end
+
 function M.Palette(style, polarity)
     local s = style or {}
     local c = PALETTES[s.palette]
