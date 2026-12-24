@@ -57,7 +57,7 @@ function S.CombatBuilders.timeflow(pane, height)
     local stage, sync
     local LOOP = 30
     S.VisualEditor(pane, {
-        page = "timeflow", name = "Timeline", whole = "Whole display", height = height - 40, single = true,
+        page = "timeflow", name = "Timeline", whole = "Whole display", height = height - 44, single = true,
         margins = { 70, 60 }, maxFit = 2.5,
         include = function(row) return Page.objects[row.id] ~= nil end,
         headings = function(row) return Page.headings[row.id] end,
@@ -83,7 +83,7 @@ function S.CombatBuilders.timeflow(pane, height)
     })
     -- playback: pause, restart and scrub the made-up 30 second loop
     local bar = CreateFrame("Frame", nil, pane)
-    U.Place(bar, pane, 0, height + 8, pane.width - 312, 30)
+    U.Place(bar, pane, 0, height + 32, pane.width - 312, 30)
     local play, slider, clock
     local syncing = false
     play = U.Button(bar, "Pause", 0, 0, 76, function()
@@ -411,7 +411,8 @@ local function Simulation(parent, width, w)
     stage.holder:SetPoint("CENTER")
     function restart()
         local ww, hh = stage.draw(math.max(240, math.min(width - 90, R.TimeflowConfig.Get("width"))))
-        stage.holder:SetScale(math.min(1.4, (width - 70) / ww, 176 / hh))
+        -- the ready dock can sit outside the rail: leave it room
+        stage.holder:SetScale(math.min(1.4, (width - 180) / ww, 176 / hh))
     end
     U.OnRefresh(parent, restart)
     w.review = w.review or {}
