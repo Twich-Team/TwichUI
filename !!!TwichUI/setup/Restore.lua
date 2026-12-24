@@ -44,6 +44,7 @@ end
 RS.OWN_KEYS = { "modules", "ui", "gear", "groupFinder", "shareTransport", "profiles", "profileKeys", "profileState" }
 RS.OWN_SETUP = { "selection", "recommend", "trusted", "twichui" }   -- the parts of TwichUIDB.setup that are choices
 RS.OWN_LEFT_OUT = {
+    colorLibrary = "your color picker favorites and recent colors: personal history outside the profiles, which a restore never removes or brings back",
     profileRecovery = "Recovery snapshots, identity bindings and audit history are not replaced or exported by a configuration restore",
     workshopJunkIgnore = "Account-wide Never mark item protections stay in place across backup restores and are never exported",
     workshopJunkOwned = "Automatic junk ownership is live provenance for EllesmereUI assignments, never restored or exported as settings",

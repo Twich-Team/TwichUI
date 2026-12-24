@@ -41,6 +41,7 @@ local function Fresh()
       function f:SetOrientation() end
       function f:SetValueStep() end
       function f:SetThumbTexture(thumb) self.thumb = thumb end
+      function f:GetThumbTexture() return self.thumb end
       function f:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
       function f:SetValue(value)
         self.value = math.max(self.min or 0, math.min(self.max or value, value))

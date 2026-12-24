@@ -36,7 +36,7 @@ local function Diagnostic()
     return facts,checks
 end
 Observe("ADDON_ACTION_BLOCKED","OtherAddon")
-Observe("ADDON_ACTION_FORBIDDEN","TwichUI_Workshop_Other")
+Observe("ADDON_ACTION_FORBIDDEN","NotTwichUI_Workshop")
 local facts,checks=Diagnostic()
 Same(facts["blocked.twichui"],0,"unrelated addon attribution is excluded")
 Same(facts["buggrabber.new.twichui"],0,"baseline and older-session Workshop faults are not new errors")
