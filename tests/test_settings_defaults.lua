@@ -102,7 +102,7 @@ local RECOVERY_ONLY = { ["Recover saved profile"] = true }
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls
 -- Auraweave folds away what the chosen look and switches do not use.
-R.AuraweaveConfig.Set("palette", "custom"); R.AuraweaveConfig.Set("playerEnabled", true)
+R.AuraweaveConfig.Set("palette", "custom"); R.AuraweaveConfig.Set("playerEnabled", true); R.AuraweaveConfig.Set("playerHarmful", true)
 for _, i in ipairs(initializers) do
   local name = i:GetName()
   -- (a status line of the troubleshooting page is shown or folded away by whether its addon is there: test_status.lua)

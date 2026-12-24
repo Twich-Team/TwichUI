@@ -326,12 +326,12 @@ c.C.Set("width",300); c.C.Set("icon",false); settle(c)
 check(c.creates==2 and #c.buttons==40,"a changed look builds one replacement once the edit settles")
 check(c.container.groups.harmful.layout.elementWidth==300,"replacement uses the new width")
 c.C.Set("width",240); c.C.Set("icon",true); settle(c)
-check(c.creates==3 and #c.errors==0,"restoring the look builds once more")
+check(c.creates==2 and #c.errors==0,"restoring the look brings its container back")
 for _=1,20 do c.Enable(false); c.Enable(true) end
-check(c.creates==3 and #c.buttons==60,"toggling never adds native pools")
+check(c.creates==2 and #c.buttons==40,"toggling never adds native pools")
 c.C.Set("helpful",false); c.C.Set("icon",false,"helpful"); settle(c)
 helpful=c.container.groups.helpful
-check(c.creates==4 and helpful.enabled==false,"a rebuilt disabled group stays disabled")
+check(c.creates==3 and helpful.enabled==false,"a rebuilt disabled group stays disabled")
 c.C.Set("icon",true,"helpful"); settle(c)
 helpful=c.container.groups.helpful
 check(helpful.enabled==false,"scoped style restoration preserves group state")

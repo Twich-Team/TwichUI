@@ -64,12 +64,27 @@ local function Sample(parent)
         local matched = Config.Get(player and "playerMatchWidth" or "matchWidth")
         local width = matched and 240 or Config.Get(player and "playerWidth" or "width")
         local wanted = {}
+        -- The sample leads with the player's own colored spells, so their colors show without a fight.
+        local function Samples(polarity)
+            local out, media = {}, R.AuraweaveMedia
+            for _, entry in ipairs(media and media.CustomSpells and media.CustomSpells(polarity) or {}) do
+                local id = entry.ids[1]
+                local name = #out < 2 and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+                if name then out[#out + 1] = { name, C_Spell.GetSpellTexture and id or "INV_Misc_QuestionMark", 18, 12, 0, id } end
+            end
+            for _, s in ipairs(SAMPLES[polarity]) do
+                if #out < 2 then out[#out + 1] = s end
+            end
+            return out
+        end
         for _, polarity in ipairs({ "harmful", "helpful" }) do
             local asked = scene == polarity
-            if asked or (scene == "mixed" or scene == "expiring") and Config.Get(polarity) then
-                for i = 1, math.min(2, Config.Get(polarity .. "Limit")) do
-                    local s = SAMPLES[polarity][i]
-                    wanted[#wanted + 1] = { polarity = polarity, name = s[1], icon = Icon(s[2]), length = s[3],
+            local key = player and (polarity == "harmful" and "playerHarmful" or "playerHelpful") or polarity
+            if asked or (scene == "mixed" or scene == "expiring") and Config.Get(key) then
+                local samples = Samples(polarity)
+                for i = 1, math.min(#samples, Config.Get(key .. "Limit")) do
+                    local s = samples[i]
+                    wanted[#wanted + 1] = { polarity = polarity, name = s[1], icon = type(s[2]) == "number" and C_Spell.GetSpellTexture(s[2]) or Icon(s[2]), length = s[3],
                         start = scene == "expiring" and 2.5 + i * .4 or s[4], stacks = s[5], spell = s[6] }
                 end
             end
@@ -117,7 +132,7 @@ local function Sample(parent)
                 w = g.barWidth, h = g.height, level = 11 }
             for key, zone in pairs(ZONES) do
                 local z = g.zones[zone]
-                if z and z.shown ~= false and Config.Get(key, data.polarity) and z.w > 0
+                if z and z.shown ~= false and style[key] and z.w > 0
                     and (key ~= "stacks" or data.stacks > 1) then
                     local x, wide = z.x, z.w
                     local counted = data.stacks > 1 and regions.stacks:GetStringWidth() or 0
