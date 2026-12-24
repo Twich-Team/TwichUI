@@ -59,7 +59,8 @@ assert(run("SPELL_UPDATE_COOLDOWN", true) == "Ride" and P.Busy())
 assert(run(nil, false) == "Idle Complete" and not P.Busy())
 assert(run("SPELL_UPDATE_COOLDOWN", true, false, false) == "Held")
 assert(run("SPELL_UPDATE_COOLDOWN", false) == "Idle")           -- released, not completed
-assert(run("sweep", true) == "Ride")
+assert(run("sweep", true) == "")                                  -- could be the global cooldown: look again later
+assert(run("settled", true) == "Ride")
 assert(run(nil, false) == "Idle")                                -- too young and unconfirmed: silent
 assert(run("SPELL_UPDATE_COOLDOWN", true) == "Ride")
 cooldown = nil; log = {}; P.Refresh(nil)                        -- a failed read is never a completion

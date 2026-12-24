@@ -96,6 +96,15 @@ local function Wake()
 end
 
 local sink = {}
+local looking = false
+function sink.Wait()
+    if looking or not (C_Timer and C_Timer.After) then return end
+    looking = true
+    C_Timer.After(P.SETTLE, function()
+        looking = false
+        if active then P.Refresh("settled") end
+    end)
+end
 function sink.Ride(e) view:Ride(e) Wake() end
 function sink.Held(e) view:Held(e) Visibility() end
 function sink.Idle(e) view:Idle(e) Visibility() end
@@ -286,6 +295,10 @@ function M.Report()
     for _, e in ipairs(P.entries) do if e.unread then noTime = noTime + 1 end end
     print(("abilities the client gave no timing for: %d | items tracked (experimental): %d"):format(noTime,
         (function() local n = 0 for _, e in ipairs(P.entries) do if e.source == "item" then n = n + 1 end end return n end)()))
+    local charged = 0
+    for _, e in ipairs(P.entries) do if e.charges then charged = charged + 1 end end
+    print(("abilities with charges: %d | charge count in combat: hidden %d, readable %d"):format(charged,
+        s.chargeHidden, s.chargeReadable))
     if view and debugprofilestop then
         -- measured on request, on the rail as it is now; /tuidiag records it over real play
         local from = debugprofilestop()

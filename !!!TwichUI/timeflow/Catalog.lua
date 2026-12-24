@@ -64,7 +64,16 @@ local function ScanItems()
     local out, seen = {}, {}
     if not (GetActionInfo and C_ActionBar and C_ActionBar.GetActionCooldownDuration) then return out end
     for slot = 1, K.ACTION_SLOTS do
-        local kind, item = Call(GetActionInfo, slot)
+        local ok, kind, item, sub = pcall(GetActionInfo, slot)
+        if not ok or Secret(kind) then kind = nil end
+        if kind == "macro" then
+            -- a macro that uses an item: the slot shows that item's cooldown
+            if sub ~= "item" then
+                local _, link = Call(GetMacroItem, item)
+                item = type(link) == "string" and not Secret(link) and tonumber(link:match("item:(%d+)")) or nil
+            end
+            if item then kind = "item" end
+        end
         if kind == "item" and Number(item) and not seen[item] then
             seen[item] = true
             local use = C_Item and Call(C_Item.GetItemSpell, item)

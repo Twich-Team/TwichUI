@@ -14,7 +14,7 @@ P.sink = nil        -- sink.Ride(e), Held(e), Idle(e), Complete(e)
 
 function P.ResetStats()
     P.stats = { events = 0, starts = 0, combatStarts = 0, adopted = 0, completed = 0, silent = 0, held = 0,
-        unknown = 0, secretDurations = 0, plainDurations = 0, errors = 0 }
+        unknown = 0, secretDurations = 0, plainDurations = 0, chargeHidden = 0, chargeReadable = 0, errors = 0 }
     P.firstError = nil
 end
 P.ResetStats()
@@ -77,6 +77,11 @@ local function Read(e, source)
     end
     local charges = Call(C_Spell.GetSpellCharges, e.id)
     if charges and not Secret(charges.maxCharges) and (charges.maxCharges or 0) > 1 then
+        -- for the report: whether this client lets an addon read the charge count in a fight
+        if InCombatLockdown() then
+            if Secret(charges.currentCharges) then P.stats.chargeHidden = P.stats.chargeHidden + 1
+            else P.stats.chargeReadable = P.stats.chargeReadable + 1 end
+        end
         return Bool(charges.isActive), true, false, true
     end
     local info = Call(C_Spell.GetSpellCooldown, e.id)
@@ -118,11 +123,15 @@ local function Finish(e)
     end
 end
 
--- source: an event name, "sweep" (enable, reload, list change) or nil (the poll, which can only end a ride)
+-- source: an event name, "sweep" (enable, reload, list change), "settled" (a second look at what a sweep found)
+-- or nil (the poll, which can only end a ride). Only SPELL_UPDATE_COOLDOWN says whether a cooldown is just the
+-- global one, so a spell another source finds active is not shown until a second look, a global cooldown later.
 function P.Refresh(source)
     local confirms = COOLDOWN_EVENTS[source]
+    local waiting = false
     for _, e in ipairs(P.entries) do
-        if source or e.state ~= "idle" then
+        if (source and source ~= "settled") or e.state ~= "idle" or (source == "settled" and e.wait) then
+            if source == "settled" or source == "SPELL_UPDATE_COOLDOWN" then e.wait = nil end
             if e.source ~= "item" then e.id = Override(e.base) end
             local active, enabled, onGCD, charges = Read(e, source)
             e.unread = (active == nil or enabled == nil) or nil
@@ -135,16 +144,19 @@ function P.Refresh(source)
                     Sink("Held", e)
                 end
             elseif active and not onGCD then
-                if source then
+                if source and e.state ~= "riding" and e.source ~= "item" and not charges
+                    and source ~= "SPELL_UPDATE_COOLDOWN" and source ~= "settled" then
+                    e.wait, waiting = true, true
+                elseif source then
                     e.charges = charges
                     if Fetch(e) then
                         if e.state ~= "riding" then
                             e.state, e.since = "riding", GetTime()
-                            e.fromStart = source ~= "sweep"
+                            e.fromStart = source ~= "sweep" and source ~= "settled"
                             e.confirmed = confirms == true or charges == true  -- a recharge is never the global cooldown
                             P.stats.starts = P.stats.starts + 1
                             if InCombatLockdown() then P.stats.combatStarts = P.stats.combatStarts + 1 end
-                            if source == "sweep" then P.stats.adopted = P.stats.adopted + 1 end
+                            if source == "sweep" or source == "settled" then P.stats.adopted = P.stats.adopted + 1 end
                         elseif confirms then
                             e.confirmed = true
                         end
@@ -162,6 +174,7 @@ function P.Refresh(source)
             end
         end
     end
+    if waiting then Sink("Wait") end
 end
 
 function P.Release()
