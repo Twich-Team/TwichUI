@@ -637,6 +637,7 @@ function R.RunCommand(msg)
         R.DesignTheme.RunLabCommand("modern "..arg:lower()); return
     end
     if word == "dev" and arg:lower() == "design" and R.DesignTheme and R.DesignTheme.OpenStudio() then return end
+    if word == "dev" and R.OpenDeveloperLab(arg) then return end
     local cmd, ambiguous = FindCommand(word)
     if cmd then cmd.fn(arg) return end
     if ambiguous and ambiguous > 1 then
@@ -674,6 +675,23 @@ function R.ShareCommand(msg)
         return
     end
     if R.Window then R.Window:Toggle() end
+end
+
+-- The Developer Lab is a development addon of its own that releases never carry (docs/developer-lab.md). It is loaded
+-- only by asking for it, so without it, and until then, this costs nothing. False when it is not installed.
+function R.OpenDeveloperLab(arg)
+    local name = "TwichUI_DeveloperLab"
+    if not (C_AddOns and C_AddOns.DoesAddOnExist and C_AddOns.DoesAddOnExist(name)) then return false end
+    if not (R.DevLab and R.DevLab.Command) then
+        if InCombatLockdown and InCombatLockdown() then R.Print("Open the Developer Lab outside combat.") return true end
+        local ok, loaded, reason = pcall(C_AddOns.LoadAddOn, name)
+        if not ok or not loaded or not (R.DevLab and R.DevLab.Command) then
+            R.Print("The Developer Lab could not load (%s).", tostring(ok and reason or loaded))
+            return true
+        end
+    end
+    R.DevLab.Command(arg)
+    return true
 end
 
 -- Register the development command while its optional companion is still

@@ -13,7 +13,7 @@ local function Load(repo)
     Run("!!!TwichUI/echoes/Model.lua")
     for line in io.lines(repo .. "TwichUI_DeveloperLab/TwichUI_DeveloperLab.toc") do
         local file = line:gsub("%s+$", "")
-        if file:match("^[%w\\]+%.lua$") and not file:match("^ui\\") then
+        if file:match("^[%w\\]+%.lua$") and not file:match("^ui\\") and file ~= "Main.lua" then
             Run("TwichUI_DeveloperLab/" .. file:gsub("\\", "/"))
         end
     end

@@ -19,7 +19,7 @@ local function Drop(at, unit, silent) return { at = at, kind = "unaura", unit = 
 local function Cast(at, unit) return { at = at, kind = "cast", spell = "mending", target = unit } end
 local function CD(at, duration) return { at = at, kind = "cooldown", spell = "mending", duration = duration } end
 
-DL.Scenario{ id = "echoes.lifecycle", adapter = "echoes", title = "Application, jumps and the last charge", units = PARTY,
+DL.Scenario{ id = "echoes.lifecycle", adapter = "echoes", title = "Jumps and last charge", units = PARTY,
     summary = "The prayer is cast on the tank, jumps through the group losing a charge each time, and is used up.",
     events = {
         { at = 1, kind = "combat", on = true },
@@ -57,7 +57,7 @@ DL.Scenario{ id = "echoes.expiry", adapter = "echoes", title = "Running out unus
         { at = 33, label = "Verified by a reading, not guessed", field = "lastEnd.confidence", equals = "verified" },
     } }
 
-DL.Scenario{ id = "echoes.hidden", adapter = "echoes", title = "Unreadable auras and hidden names", units = PARTY,
+DL.Scenario{ id = "echoes.hidden", adapter = "echoes", title = "Hidden auras and names", units = PARTY,
     summary = "The game hides auras and names mid fight. The tracker must say it is estimating, then recover.",
     events = {
         { at = 1, kind = "combat", on = true },
@@ -83,7 +83,7 @@ DL.Scenario{ id = "echoes.hidden", adapter = "echoes", title = "Unreadable auras
         { at = 21, label = "Finds the real recipient", field = "recipient.name", equals = "Sorrel" },
     } }
 
-DL.Scenario{ id = "echoes.recovery", adapter = "echoes", title = "Reload, missed removal and a death", units = PARTY,
+DL.Scenario{ id = "echoes.recovery", adapter = "echoes", title = "Reload and recovery", units = PARTY,
     summary = "A /reload mid prayer, a removal the game never reports, then a recipient who dies.",
     events = {
         Cast(1, "party1"), Prayer(1.2, "party1", 5),

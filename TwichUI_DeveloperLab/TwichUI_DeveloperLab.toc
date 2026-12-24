@@ -17,3 +17,10 @@ core\Export.lua
 adapters\Echoes.lua
 
 scenarios\Echoes.lua
+
+ui\Kit.lua
+ui\Party.lua
+ui\EchoesStage.lua
+ui\Window.lua
+ui\Evidence.lua
+Main.lua

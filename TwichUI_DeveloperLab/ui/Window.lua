@@ -1,0 +1,422 @@
+-- TwichUI Developer Lab: the window. Header with tabs; the Scenarios workspace is scenarios, stage, inspector and a
+-- timeline with transport controls. Nothing runs while the window is closed or paused.
+local R = TwichUI
+local DL = R.DevLab
+local UI = DL.UI
+local W = {}
+DL.Window = W
+
+local WIDTH, HEIGHT = 1320, 820
+local RAIL, SIDE = 264, 300
+local CENTER = WIDTH - RAIL - SIDE - 48
+local STAGE_H = 392
+
+local frame, panels, tabButtons, current = nil, {}, {}, "scenarios"
+local S = { buttons = {}, checks = {}, state = {} }   -- the scenarios workspace
+local run
+
+function W.Run() return run end
+
+---------------------------------------------------------------------------
+-- Scenarios: drawing
+---------------------------------------------------------------------------
+local TONE = { event = "accentText", feature = "success", check = "supportText", error = "error", marker = "warning" }
+
+local function LogText()
+    local out, n = {}, #run.log
+    for i = math.max(1, n - 6), n do
+        local e = run.log[i]
+        local mark = e.kind == "feature" and "feature says" or e.kind == "event" and "world" or e.kind
+        out[#out + 1] = ("%6.1fs   %-13s %s"):format(e.t, mark, e.text)
+    end
+    return table.concat(out, "\n")
+end
+
+local function DrawTimeline()
+    local t = S.timeline
+    local width = t.track:GetWidth()
+    local total = run.scenario.duration
+    t.head:ClearAllPoints()
+    t.head:SetPoint("CENTER", t.track, "LEFT", run.time / total * width, 0)
+    t.done:SetWidth(math.max(1, run.time / total * width))
+    for i, m in ipairs(t.checkMarks) do
+        local r = run.results[i]
+        if m:IsShown() then
+            if not r then m:SetColorTexture(0.45, 0.45, 0.43, 1)
+            elseif r.ok then m:SetColorTexture(0.47, 0.65, 0.47, 1)
+            else m:SetColorTexture(0.85, 0.52, 0.48, 1) end
+        end
+    end
+end
+
+local function DrawInspector()
+    local state = run:State()
+    local inst = run.instance
+    local rows = inst.describe and inst:describe(state) or {}
+    for i, row in ipairs(S.state) do
+        local d = rows[i]
+        row.label:SetText(d and d[1] or "")
+        row.value:SetText(d and tostring(d[2]) or "")
+        if d then UI.Paint(row.value, d[3] or "bodyText") end
+    end
+    local y = 0
+    for i, row in ipairs(S.checks) do
+        local c = run.scenario.checks and run.scenario.checks[i]
+        if c then
+            local r = run.results[i]
+            row:Show()
+            row.mark:SetText(not r and "·" or r.ok and "PASS" or "FAIL")
+            UI.Paint(row.mark, not r and "supportText" or r.ok and "success" or "error")
+            row.label:SetText(c.label .. (r and not r.ok and ("  (got " .. r.got .. ")") or ""))
+            UI.Paint(row.label, r and "bodyText" or "supportText")
+            local h = math.max(18, (row.label:GetStringHeight() or 14) + 6)
+            row:SetHeight(h)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 0, -y)
+            y = y + h
+        else row:Hide() end
+    end
+    S.checkContent:SetHeight(math.max(1, y))
+    local s = run:Summary()
+    S.summary:SetText(("%d passed · %d failed · %d to come%s"):format(s.passed, s.failed, s.waiting,
+        s.errors > 0 and (" · " .. s.errors .. " errors") or ""))
+    UI.Paint(S.summary, (s.failed > 0 or s.errors > 0) and "error" or "supportText")
+end
+
+local function Draw()
+    if not run or not frame:IsShown() or current ~= "scenarios" then return end
+    local def = UI.stages[run.scenario.adapter]
+    local stage = S.stages[run.scenario.adapter]
+    for id, other in pairs(S.stages) do other:SetShown(id == run.scenario.adapter) end
+    if def and stage then
+        local ok, err = pcall(def.render, stage, run)
+        if not ok then R.Fault("developer lab stage", err) end
+    end
+    DrawTimeline()
+    DrawInspector()
+    S.log:SetText(LogText())
+    S.time:SetText(("%.1f / %.0f s"):format(run.time, run.scenario.duration))
+    S.play:SetLabel(run.playing and "Pause" or "Play")
+end
+
+local function OnUpdate(_, elapsed)
+    if not run then return end
+    local was = run.playing
+    if run:Update(elapsed) or was ~= run.playing then Draw() end
+    if not run.playing then frame:SetScript("OnUpdate", nil) end
+end
+
+local function Sync()
+    frame:SetScript("OnUpdate", run and run.playing and OnUpdate or nil)
+    Draw()
+end
+
+function W.Play()
+    if not run then return end
+    if run.playing then run:Pause() else run:Play() end
+    Sync()
+end
+function W.Seek(t) if run then run.playing = false; run:Seek(t); Sync() end end
+function W.Step(back) if run then if back then run:StepBack() else run:Step() end Sync() end end
+function W.Restart() if run then run.playing = false; run:Reset(); Sync() end end
+function W.ToEnd() if run then run:Finish(); Sync() end end
+
+local function CycleSpeed()
+    local speeds = DL.SPEEDS
+    local at = 3
+    for i, v in ipairs(speeds) do if run and v == run.speed then at = i end end
+    W.speed = speeds[at % #speeds + 1]
+    if run then run.speed = W.speed end
+    S.speed:SetLabel(W.speed .. "×")
+end
+
+local function BuildTimelineMarks()
+    local t = S.timeline
+    local width = t.track:GetWidth()
+    local total = run.scenario.duration
+    local function Mark(pool, i, w, h, y)
+        local m = pool[i]
+        if not m then m = UI.Swatch(t, 1, 1, 1, 1, "OVERLAY"); pool[i] = m end
+        m:SetSize(w, h)
+        m:Show()
+        return m, y
+    end
+    local n = 0
+    for _, e in ipairs(run.scenario.events) do
+        n = n + 1
+        local m = Mark(t.eventMarks, n, 2, 10)
+        if e.kind == "restrict" or e.silent then m:SetColorTexture(0.78, 0.65, 0.42, 1)
+        elseif e.kind == "marker" then m:SetColorTexture(0.85, 0.52, 0.48, 1)
+        else m:SetColorTexture(0.64, 0.55, 0.38, 0.8) end
+        m:ClearAllPoints()
+        m:SetPoint("BOTTOM", t.track, "LEFT", e.at / total * width, 6)
+    end
+    for i = n + 1, #t.eventMarks do t.eventMarks[i]:Hide() end
+    local checks = run.scenario.checks or {}
+    for i, c in ipairs(checks) do
+        local m = Mark(t.checkMarks, i, 6, 6)
+        m:ClearAllPoints()
+        m:SetPoint("TOP", t.track, "LEFT", c.at / total * width, -7)
+    end
+    for i = #checks + 1, #t.checkMarks do t.checkMarks[i]:Hide() end
+    local step = total > 45 and 10 or 5
+    for i = 1, 20 do
+        local label = t.labels[i]
+        local at = (i - 1) * step
+        if at <= total then
+            if not label then label = UI.Text(t, "", "supporting", "supportText", 10); t.labels[i] = label end
+            label:SetText(at .. "s")
+            label:ClearAllPoints()
+            label:SetPoint("TOP", t.track, "LEFT", at / total * width, -16)
+            label:Show()
+        elseif label then label:Hide() end
+    end
+end
+
+function W.Select(id)
+    if run then run:Close() end
+    run = assert(DL.NewRun(id))
+    run.speed = W.speed or 1
+    local s = run.scenario
+    for sid, b in pairs(S.buttons) do b:SetSelected(sid == id) end
+    S.title:SetText(s.title)
+    S.blurb:SetText(s.summary)
+    local def = UI.stages[s.adapter]
+    if def and not S.stages[s.adapter] then
+        local ok, stage = pcall(def.build, S.stage)
+        if ok then S.stages[s.adapter] = stage else R.Fault("developer lab stage", stage) end
+    end
+    S.noStage:SetShown(not (def and S.stages[s.adapter]))
+    BuildTimelineMarks()
+    W.selected = id
+    Sync()
+end
+
+function W.RefreshList()
+    local y, n, heads, last = 0, 0, S.heads, nil
+    local used, h = {}, 0
+    for _, id in ipairs(DL.scenarioOrder) do
+        local s = DL.scenarios[id]
+        if s.category ~= last then
+            last, h = s.category, h + 1
+            local head = heads[h]
+            if not head then head = UI.Text(S.listContent, "", "sidebarCategory", "accentText", 13); heads[h] = head end
+            local adapter = DL.adapters[s.category]
+            head:SetText(adapter and adapter.title or s.category)
+            head:ClearAllPoints()
+            head:SetPoint("TOPLEFT", 8, -(y + 8)); head:SetWidth(RAIL - 36)
+            head:Show()
+            y = y + 30
+        end
+        local b = S.buttons[id]
+        if not b then
+            b = UI.Button(S.listContent, s.title, RAIL - 30, function() W.Select(id) end, "nav")
+            S.buttons[id] = b
+        end
+        b:SetLabel(s.title)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 2, -y)
+        b:Show()
+        used[id] = true
+        y = y + 30
+    end
+    for id, b in pairs(S.buttons) do if not used[id] then b:Hide() end end
+    for i = h + 1, #heads do heads[i]:Hide() end
+    S.listContent:SetHeight(y + 8)
+end
+
+local function Scrub(t)
+    local x = GetCursorPosition() / t:GetEffectiveScale()
+    local left = t.track:GetLeft()
+    if not left then return end
+    local at = math.max(0, math.min(1, (x - left) / t.track:GetWidth())) * run.scenario.duration
+    W.Seek(at)
+end
+
+local function BuildScenarios(panel)
+    local list = UI.Panel(panel, RAIL, panel:GetHeight())
+    list:SetPoint("TOPLEFT")
+    local scroll, content = UI.Scroll(list)
+    scroll:SetPoint("TOPLEFT", 6, -8); scroll:SetPoint("BOTTOMRIGHT", -14, 8)
+    content:SetWidth(RAIL - 20)
+    S.listContent, S.heads = content, {}
+
+    local x = RAIL + 12
+    S.title = UI.Text(panel, "", "sectionTitle", "titleText")
+    S.title:SetPoint("TOPLEFT", x, -4); S.title:SetWidth(CENTER)
+    S.blurb = UI.Text(panel, "", "supporting", "supportText", 13)
+    S.blurb:SetPoint("TOPLEFT", x, -34)
+    S.blurb:SetSize(CENTER, 32)
+    S.blurb:SetJustifyV("TOP")
+
+    S.stage = UI.Panel(panel, CENTER, STAGE_H)
+    S.stage:SetPoint("TOPLEFT", x, -70)
+    S.stages = {}
+    S.noStage = UI.Text(S.stage, "This scenario has no preview; its state is on the right.", "supporting", "supportText", 13)
+    S.noStage:SetPoint("CENTER")
+
+    local bar = UI.Frame(panel)
+    bar:SetSize(CENTER, 30)
+    bar:SetPoint("TOPLEFT", x, -(70 + STAGE_H + 10))
+    local bx = 0
+    local function Add(label, w, fn, variant)
+        local b = UI.Button(bar, label, w, fn, variant)
+        b:SetPoint("LEFT", bx, 0)
+        bx = bx + w + 6
+        return b
+    end
+    Add("Restart", 80, W.Restart)
+    Add("Step back", 92, function() W.Step(true) end)
+    S.play = Add("Play", 90, W.Play, "primary")
+    Add("Step", 70, function() W.Step() end)
+    Add("To end", 80, W.ToEnd)
+    S.speed = Add("1×", 56, CycleSpeed)
+    S.time = UI.Text(bar, "", "body", "bodyText", 13)
+    S.time:SetPoint("RIGHT", -4, 0)
+
+    local t = UI.Frame(panel)
+    t:SetSize(CENTER, 44)
+    t:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -6)
+    t.track = UI.Frame(t)
+    t.track:SetPoint("LEFT", 10, 4); t.track:SetPoint("RIGHT", -10, 4)
+    t.track:SetWidth(CENTER - 20); t.track:SetHeight(4)
+    UI.Fill(t.track, "separator", 1)
+    t.done = UI.Swatch(t.track, 0.76, 0.64, 0.42, 1)
+    t.done:SetPoint("LEFT"); t.done:SetHeight(4)
+    t.head = UI.Swatch(t, 0.92, 0.89, 0.84, 1, "OVERLAY", 3)
+    t.head:SetSize(3, 22)
+    t.eventMarks, t.checkMarks, t.labels = {}, {}, {}
+    t:EnableMouse(true)
+    t:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or not run then return end
+        Scrub(self)
+        self:SetScript("OnUpdate", function()
+            if not IsMouseButtonDown("LeftButton") then self:SetScript("OnUpdate", nil) return end
+            Scrub(self)
+        end)
+    end)
+    t:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
+    S.timeline = t
+
+    S.log = UI.Text(panel, "", "table", "supportText", 12)
+    S.log:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 4, -8)
+    S.log:SetSize(CENTER - 8, panel:GetHeight() - (70 + STAGE_H + 10 + 30 + 6 + 44 + 8))
+    S.log:SetJustifyV("TOP")
+
+    local side = UI.Panel(panel, SIDE, panel:GetHeight())
+    side:SetPoint("TOPRIGHT")
+    local h = UI.Text(side, "What the feature knows", "sidebarCategory", "accentText", 14)
+    h:SetPoint("TOPLEFT", 12, -10); h:SetWidth(SIDE - 24)
+    for i = 1, 9 do
+        local row = {}
+        row.label = UI.Text(side, "", "supporting", "supportText", 12)
+        row.label:SetPoint("TOPLEFT", 12, -(36 + (i - 1) * 24))
+        row.label:SetWidth(92)
+        row.value = UI.Text(side, "", "body", "bodyText", 12)
+        row.value:SetPoint("TOPLEFT", 108, -(36 + (i - 1) * 24))
+        row.value:SetWidth(SIDE - 118); row.value:SetWordWrap(false)
+        S.state[i] = row
+    end
+    local c = UI.Text(side, "Checks", "sidebarCategory", "accentText", 14)
+    c:SetPoint("TOPLEFT", 12, -262); c:SetWidth(SIDE - 24)
+    S.summary = UI.Text(side, "", "supporting", "supportText", 11)
+    S.summary:SetPoint("TOPLEFT", 12, -283); S.summary:SetWidth(SIDE - 24)
+    local checks, checkContent = UI.Scroll(side)
+    checks:SetPoint("TOPLEFT", 12, -304); checks:SetPoint("BOTTOMRIGHT", -14, 8)
+    checkContent:SetWidth(SIDE - 30)
+    S.checkContent = checkContent
+    for i = 1, 24 do
+        local row = UI.Frame(checkContent)
+        row:SetSize(SIDE - 30, 18)
+        row.mark = UI.Text(row, "", "supporting", "supportText", 11)
+        row.mark:SetPoint("TOPLEFT", 0, -2)
+        row.label = UI.Text(row, "", "supporting", "supportText", 12)
+        row.label:SetPoint("TOPLEFT", 38, -2)
+        row.label:SetWidth(SIDE - 70)
+        S.checks[i] = row
+    end
+end
+
+UI.Tab{ id = "scenarios", label = "Scenarios", build = BuildScenarios,
+    show = function()
+        W.RefreshList()
+        if not (run and DL.scenarios[run.scenario.id]) then W.Select(W.selected and DL.scenarios[W.selected] and W.selected or DL.scenarioOrder[1])
+        else S.buttons[run.scenario.id]:SetSelected(true); Sync() end
+    end,
+    hide = function() if run then run:Pause(); frame:SetScript("OnUpdate", nil) end end }
+
+---------------------------------------------------------------------------
+-- The window
+---------------------------------------------------------------------------
+function W.Show(id)
+    if not frame then return end
+    local def = UI.tabs[id]
+    if not def then return end
+    if current ~= id and UI.tabs[current] and UI.tabs[current].hide and panels[current] then UI.tabs[current].hide(panels[current]) end
+    current = id
+    for key, p in pairs(panels) do p:SetShown(key == id) end
+    if not panels[id] then
+        local p = UI.Frame(frame.body)
+        p:SetAllPoints()
+        p:SetSize(WIDTH - 24, HEIGHT - 76)
+        panels[id] = p
+        def.build(p)
+    end
+    panels[id]:Show()
+    for key, b in pairs(tabButtons) do b:SetSelected(key == id) end
+    if def.show then def.show(panels[id]) end
+end
+
+local function Build()
+    local ctx = UI.Context()
+    local C = R.DesignComponents
+    frame = C.Panel(ctx, UIParent, true)
+    frame:SetSize(WIDTH, HEIGHT)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetToplevel(true)
+    frame:EnableMouse(true)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:Hide()
+    local title = UI.Text(frame, "Developer Lab", "windowTitle", "titleText", 22)
+    title:SetPoint("TOPLEFT", 20, -16); title:SetWidth(190)
+    local badge = UI.Text(frame, "SIMULATED DATA", "supporting", "warning", 11)
+    badge:SetPoint("LEFT", title, "RIGHT", 6, -2); badge:SetWidth(130)
+    local x = 360
+    for _, id in ipairs(UI.tabOrder) do
+        local b = UI.Button(frame, UI.tabs[id].label, 112, function() W.Show(id) end)
+        b:SetPoint("TOPLEFT", x, -14)
+        x = x + 118
+        tabButtons[id] = b
+    end
+    local close = C.CloseButton(ctx, frame, function() frame:Hide() end, 30)
+    close:SetPoint("TOPRIGHT", -12, -12)
+    frame.body = UI.Frame(frame)
+    frame.body:SetPoint("TOPLEFT", 12, -60)
+    frame.body:SetSize(WIDTH - 24, HEIGHT - 76)
+    frame:SetScript("OnShow", function(self) R.FitToScreen(self); W.Show(current) end)
+    frame:SetScript("OnHide", function(self)
+        self:StopMovingOrSizing()
+        self:SetScript("OnUpdate", nil)
+        if UI.tabs[current] and UI.tabs[current].hide and panels[current] then UI.tabs[current].hide(panels[current]) end
+    end)
+    -- never simulate over a real fight
+    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    frame:SetScript("OnEvent", function() if run then run:Pause(); Sync() end end)
+    if UISpecialFrames then
+        _G.TwichUIDeveloperLab = frame
+        UISpecialFrames[#UISpecialFrames + 1] = "TwichUIDeveloperLab"
+    end
+end
+
+function W.Open(tab)
+    if not frame then Build() end
+    if tab then current = tab end
+    if frame:IsShown() then W.Show(current) else frame:Show() end
+end
+function W.Toggle() if frame and frame:IsShown() then frame:Hide() else W.Open() end end
+function W.Frame() return frame end
