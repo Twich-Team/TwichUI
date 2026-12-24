@@ -650,7 +650,7 @@ local function Auraweave(id, name, P, key, on)
         end),
     })
 end
-Auraweave("twichui.auraweaveTarget", "Auraweave target bars", R.AuraweavePosition, function(part) return part end, On("auraweave"))
-Auraweave("twichui.auraweavePlayer", "Auraweave player bars", R.AuraweavePlayerPosition,
+Auraweave("twichui.auraweaveTarget", "Auraweave target", R.AuraweavePosition, function(part) return part end, On("auraweave"))
+Auraweave("twichui.auraweavePlayer", "Auraweave player", R.AuraweavePlayerPosition,
     function(part) return "player" .. part:sub(1, 1):upper() .. part:sub(2) end,
     function() return R:Enabled("auraweave") and AW.Get("playerEnabled") == true end)

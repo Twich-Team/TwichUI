@@ -119,6 +119,18 @@ end
 ---------------------------------------------------------------------------
 -- Anchors (pure): anchors[id] = { to = id, point, rel, x, y } puts id's point at to's rel point plus x, y.
 ---------------------------------------------------------------------------
+-- The screen's edges and centre can be anchored to as well: points with no size.
+U.SCREEN = { { "screen:TOP", "TOP", "Screen top", 0, 0.5 }, { "screen:BOTTOM", "BOTTOM", "Screen bottom", 0, -0.5 },
+    { "screen:LEFT", "LEFT", "Screen left", -0.5, 0 }, { "screen:RIGHT", "RIGHT", "Screen right", 0.5, 0 },
+    { "screen:CENTER", "CENTER", "Screen center", 0, 0 } }
+
+-- The target rectangle of a screen anchor, its matching point and its name; nil for anything else.
+function U.ScreenTarget(id, sw, sh)
+    for _, s in ipairs(U.SCREEN) do
+        if s[1] == id then return { x = s[4] * (sw or 0), y = s[5] * (sh or 0), w = 0, h = 0 }, s[2], s[3] end
+    end
+end
+
 function U.ValidAnchor(a)
     return type(a) == "table" and type(a.to) == "string" and POINT[a.point] ~= nil and POINT[a.rel] ~= nil
         and type(a.x) == "number" and type(a.y) == "number" and math.abs(a.x) < 10000 and math.abs(a.y) < 10000
@@ -138,14 +150,14 @@ end
 
 -- Moves every anchored element in values (id -> { x, y, w, h }) to where its anchor puts it, targets first.
 -- A target that isn't in values (missing, unavailable) leaves the follower where it is; returns those ids.
-function U.Resolve(anchors, values)
+function U.Resolve(anchors, values, sw, sh)
     local done, missing = {}, {}
     local function Place(id, depth)
         if done[id] or depth > 32 then return end
         done[id] = true
         local a, v = anchors[id], values[id]
         if not (U.ValidAnchor(a) and v) then return end
-        local t = values[a.to]
+        local t = values[a.to] or sw and U.ScreenTarget(a.to, sw, sh)
         if not t or U.Cycles(anchors, id, a.to) then missing[id] = true return end
         Place(a.to, depth + 1)
         local px, py = U.PointOf(t.x, t.y, t.w, t.h, a.rel)

@@ -24,7 +24,8 @@ Saved per profile in `TwichUIDB.ui`: `unlockAnchors`, `unlockGroups`, `unlockLay
 `replacementsSuspended`. Feature positions stay where each feature already keeps them.
 
 ## Known limits
-- To anchor, pick an element, press Anchor, then click the element it should follow (on screen or in the list). A
+- To anchor, pick an element, press Anchor, then click the element it should follow (on screen or in the list), or
+  Screen top, bottom, left, right or center. A
   selected or hovered element draws an arrow to its anchor; dragging it or typing X/Y changes the offset.
 - Size and layout controls come from each registration's `fields`. They stay editable when something else owns the
   position.
