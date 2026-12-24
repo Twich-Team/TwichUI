@@ -1,6 +1,6 @@
 -- TwichUI: Loot Rolls, the cards
--- One card for each group-loot roll, in a bounded stack, built from the Design Studio's Quiet Forged pieces (design/: charcoal surface,
--- forged border, antique brass icon socket, control slices, status track, Alegreya and Source Sans) with painted Need, Greed and Pass
+-- One card for each group-loot roll, in a bounded stack, built from the Design Studio's shared components (design/: Panel,
+-- Button, CloseButton, Icon socket, Progress, info Chip, Material, and the typography and color tokens) with painted Need, Greed and Pass
 -- icons (media/loot, cut from the approved mockup by tools/make_loot_roll_art.py). Text, bars, buttons and states are real frames.
 --
 --   C.Draw(card, view)       draws a "view" (a plain table, below) into a card: the one renderer, used by the live stack and by the
@@ -26,13 +26,13 @@ R.LootCards = C
 local MEDIA = R.PATH .. [[media\loot\]]
 local WHITE = [[Interface\Buttons\WHITE8x8]]
 local W_CARD = 384
-C.MINI_HEIGHT = 82
+C.MINI_HEIGHT = 92
 local PAD = 16
 -- The approved Mini has three rows: item identity, actions, and the full-width track.
 local MINI = {
-    itemX = 54, iconSize = 30, utilityRight = W_CARD - 39,
-    actionY = 43, actionHeight = 20, actionWidth = 70, actionGap = 10,
-    timerY = 66, timerHeight = 7, timerInset = 14,
+    itemX = 54, iconSize = 30, utilityRight = W_CARD - 50,
+    actionY = 44, actionHeight = 28, actionWidth = 86, actionGap = 8,
+    timerY = 77, timerHeight = 7, timerInset = 14,
 }
 local MINI_TIMER_WIDTH = W_CARD - 2 * MINI.timerInset
 local ROW_H = 16
@@ -40,12 +40,11 @@ local ROW_H = 16
 local COL = {
     ivory = { 0.93, 0.90, 0.82 }, dim = { 0.74, 0.69, 0.60 }, quiet = { 0.58, 0.54, 0.47 },
     gold = { 0.96, 0.78, 0.36 }, sage = { 0.58, 0.83, 0.36 }, bronze = { 0.58, 0.43, 0.24 }, bronzeHi = { 0.80, 0.63, 0.34 },
-    face = { 0.150, 0.112, 0.086 }, faceHot = { 0.215, 0.160, 0.118 }, facePress = { 0.105, 0.078, 0.060 },
-    faceOn = { 0.285, 0.190, 0.095 }, track = { 0.055, 0.045, 0.038 }, red = { 0.80, 0.36, 0.30 },
+    warn = { 0.90, 0.70, 0.40 }, red = { 0.80, 0.36, 0.30 },
 }
 
--- The card's skin: the Design Studio's own factories on a context of its own, so the settings window's preview and the game draw the
--- same pieces. Without the design files (the offline tests) every piece is a stand-in that draws nothing.
+-- The card's skin: the Design Studio's own components and tokens, on a context of its own so the settings window's preview and the
+-- game draw the same pieces. Without the design files (the offline tests) every factory below falls back to a bare frame.
 local Look = {}
 C.Look = Look
 local ctx
@@ -56,58 +55,40 @@ function Look.Context()
     if not (D and R.DesignComponents) then return nil end
     D.RegisterFonts()
     ctx = D.New(R.DesignAppearance and R.DesignAppearance.Overrides())
-    
-    local pal = { ivory = "bodyText", dim = "supportText", gold = "accentText", sage = "success" }
+    local pal = { ivory = "bodyText", dim = "supportText", quiet = "disabledForeground", gold = "accentText", sage = "success",
+        warn = "warning", red = "error", bronze = "frameAccent", bronzeHi = "frameAccent" }
     for key, role in pairs(pal) do COL[key] = { ctx:Color(role) } end
     return ctx
 end
 
-local Blank = { SetArt = function() end, SetShown = function() end, SetHeight = function() end, Tint = function() end, Color = function() end }
-
--- A three-slice control surface (buttons, chips, tracks) at a height.
-function Look.Slice(host, key, height, layer)
+-- A typography token; the plain game font without the design files.
+function Look.Font(fs, size, role)
     local c = Look.Context()
-    return c and R.DesignComponents.Slice(c, host, key, height, layer) or Blank
+    if c then c:Font(fs, role or "body")
+    else fs:SetFont(STANDARD_TEXT_FONT or [[Fonts\FRIZQT__.TTF]], size, "") end
 end
 
--- A rounded surface of any size (wells).
-function Look.Nine(host, key, corner)
+-- The Design Studio's framed panel.
+function Look.Panel(parent)
     local c = Look.Context()
-    return c and R.DesignComponents.Nine(c, host, key, corner) or Blank
+    return c and R.DesignComponents.Panel(c, parent, true) or CreateFrame("Frame", nil, parent)
+end
+
+-- An approved material over a frame that keeps its own regions above it.
+function Look.Material(frame, material)
+    local c = Look.Context()
+    if c then R.DesignComponents.Material(c, frame, material, "panel") end
+end
+
+function Look.Fill(region, role)
+    local c = Look.Context()
+    if c then R.DesignComponents.Fill(c, region, role) end
 end
 
 -- One picture from the design registry, or nil without it.
 function Look.Art(host, key, layer, sub)
     local c = Look.Context()
     return c and R.DesignComponents.Art(c, host, key, layer, sub) or nil
-end
-
--- Light is a gradient over authored art, never over a flat color: the client lifts flat dark colors to grey.
-local function Gradient(t, orientation, r1, g1, b1, r2, g2, b2)
-    if t.SetGradient and CreateColor then
-        t:SetGradient(orientation, CreateColor(r1, g1, b1, 1), CreateColor(r2, g2, b2, 1))
-    else
-        t:SetVertexColor(r2, g2, b2)
-    end
-end
-Look.Gradient = Gradient
-
--- The forged surface: charcoal, lit from above, inside the forged border.
-function Look.Surface(host)
-    local c = Look.Context()
-    if not c then return end
-    local DC = R.DesignComponents
-    local material = DC.Material(c, host, "charcoal_panel", "panel")
-    local function Light() Gradient(material, "VERTICAL", 0.66, 0.66, 0.68, 1, 0.96, 0.90) end
-    c:Bind(host, Light)   -- after the material's own paint, which sets one flat shade
-    Light()
-    DC.Border(c, host)
-end
-
-function Look.Font(fs, size, role)
-    local c = Look.Context()
-    if c then c:Font(fs, role or "body", nil, size)
-    else fs:SetFont(STANDARD_TEXT_FONT or [[Fonts\FRIZQT__.TTF]], size, "") end
 end
 
 -- Tooltips. Info explains in the card's own quiet words; Tip is the red one for a choice that is not available.
@@ -164,7 +145,7 @@ local function Paint(t, c, a) t:SetColorTexture(c[1], c[2], c[3], a or 1) end
 
 local function Font(parent, size, kind, color)
     local fs = parent:CreateFontString(nil, "OVERLAY")
-    Look.Font(fs, size, kind == "title" and "sectionTitle" or kind == "strong" and "gameplayName" or "body")
+    Look.Font(fs, size, kind == "title" and "navigation" or kind == "strong" and "controlLabel" or kind == "value" and "gameplayValue" or "supporting")
     local c = color or COL.ivory
     fs:SetTextColor(c[1], c[2], c[3])
     fs:SetJustifyH("LEFT")
@@ -174,6 +155,7 @@ local function Font(parent, size, kind, color)
 end
 
 local function TextSize(fs, size)
+    if Look.Context() then return end   -- the design tokens set the sizes
     local file, _, flags = fs:GetFont()
     if file then fs:SetFont(file, size, flags or "") end
 end
@@ -216,6 +198,7 @@ local COIN_INK = { gold = { 1.00, 0.84, 0.30 }, silver = { 0.80, 0.82, 0.86 }, c
 local function CoinText(copper, size)
     if type(copper) ~= "number" or copper ~= copper or copper <= 0 or copper == math.huge then return nil end
     copper = math.floor(copper)
+    if Look.Context() and R.DesignComponents.CoinText then return R.DesignComponents.CoinText(copper, size) end
     size = size or 13
     local gold, silver, rest = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
     local out = {}
@@ -230,122 +213,92 @@ local function CoinText(copper, size)
 end
 C.CoinText = CoinText
 
--- A thin brass rim lifts a small control off the charcoal; brighter under the pointer.
-local function Rim(frame)
-    local rim = Outline(frame, "ARTWORK", 3)
-    function rim:Show(on) for _, side in ipairs({ "top", "bottom", "left", "right" }) do self[side]:SetShown(on) end end
-    function rim:Light(a) if Look.Context() then self:Color({ 0.77, 0.63, 0.42 }, a) else self:Color({ 0, 0, 0 }, 0) end end
-    rim:Light(0.34)
-    return rim
+---------------------------------------------------------------------------
+-- A choice button: the Design Studio's Button, with its own normal, hover, pressed and disabled states
+---------------------------------------------------------------------------
+-- The shared button, or a bare one without the design files. The second result adds a script beside the component's own.
+local function Shared(parent, width, height, variant, label)
+    local c = Look.Context()
+    local b
+    if c then
+        b = R.DesignComponents.Button(c, parent, label or "", width, variant, nil, height)
+        if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end   -- a disabled choice still says why
+    else
+        b = CreateFrame("Button", nil, parent)
+        b:SetSize(width, height)
+        b.text = Font(b, 14, "strong")
+        b.text:SetPoint("CENTER")
+        b.text:SetText(label or "")
+    end
+    local function On(event, fn)
+        if c then b:HookScript(event, fn) else b:SetScript(event, fn) end
+    end
+    return b, On
 end
 
----------------------------------------------------------------------------
--- A choice button: Need, Greed, Pass, Roll now, Stop auto roll
----------------------------------------------------------------------------
+local function Resize(b, height)
+    b:SetHeight(height)
+    if Look.Context() then b.skin:SetHeight(height); b.text:SetHeight(math.min(height, 24)) end
+end
+
 local function Button(parent, icon, label, variant)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetHeight(34)
-    local base = variant == "primary" and "Controls/button_primary" or "Controls/button_neutral"
-    b.art = Look.Slice(b, base, 34)
-    b.rim = Rim(b)
-    b.icon = b:CreateTexture(nil, "OVERLAY", nil, 2)
-    b.icon:SetSize(26, 26)
-    b.icon:SetTexture(MEDIA .. icon)
-    b.text = Font(b, 14, "strong")
-    b.text:SetText(label)
+    local b, On = Shared(parent, 100, 32, variant or "secondary", label)
+    if Look.Context() then b:SetIcon(MEDIA .. icon) end
     b.label = label
     b.state = "normal"
-    function b:Layout()
-        local press = self.press and -1 or 0
-        TextSize(self.text, self.compact and 11 or 14)
-        self.icon:SetSize(self.compact and 16 or 26, self.compact and 16 or 26)
-        self.icon:ClearAllPoints(); self.text:ClearAllPoints()
-        if self.compact then
-            self.text:SetWidth(0)
-            local labelWidth = math.min(self.text:GetStringWidth(), self:GetWidth() - 26)
-            local inset = (self:GetWidth() - (16 + 4 + labelWidth)) / 2
-            self.icon:SetPoint("LEFT", self, "LEFT", inset, press)
-            self.text:SetWidth(labelWidth)
-            self.text:SetJustifyH("LEFT")
-            self.text:SetPoint("LEFT", self.icon, "RIGHT", 4, press)
-        else
-            self.text:SetWidth(0); self.text:SetJustifyH("LEFT")
-            local total = 26 + 8 + (self.text:GetStringWidth() or 40)
-            self.icon:SetPoint("LEFT", self, "LEFT", math.max(8, (self:GetWidth() - total) / 2), 0)
-            self.text:SetPoint("LEFT", self.icon, "RIGHT", 8, press)
-        end
-    end
+    function b:Layout() end
     function b:Paint()
-        local st = self.state
-        local on, hot, press, off = st == "selected", self.hot and st ~= "disabled", self.press and st ~= "disabled", st == "disabled" or st == "unavailable"
-        self.art:SetHeight(self.compact and MINI.actionHeight or 34)
-        self.art:SetArt(on and "Controls/nav_selected" or base)
-        self.art:Tint(press and 0.64 or hot and 1 or 0.96, off and 0.55 or 1)
-        self.rim:Light(off and 0.12 or (hot or on) and 0.75 or 0.34)
-        self.icon:SetDesaturated(off)
-        self.icon:SetAlpha(off and 0.5 or 1)
-        local c = off and COL.quiet or COL.ivory
-        self.labelColor = { c[1], c[2], c[3] }
-        self.text:SetTextColor(c[1], c[2], c[3])
-        self:Layout()
+        if not Look.Context() then return end
+        self:SetEnabled(not (self.state == "disabled" or self.state == "unavailable"))
+        if self.state == "selected" then self:SetSelected(true) end
     end
-    function b:SetVisual(state) if self.state ~= state then self.state = state; self:Paint() end end
-    b:SetScript("OnEnter", function(self) self.hot = true; self:Paint(); if self.onTip then self:onTip() end end)
-    b:SetScript("OnLeave", function(self) self.hot = false; self.press = false; self:Paint(); GameTooltip:Hide() end)
-    b:SetScript("OnMouseDown", function(self) self.press = true; self:Paint() end)
-    b:SetScript("OnMouseUp", function(self) self.press = false; self:Paint() end)
-    local lc = Look.Context()
-    if lc then
-        -- the shared button's hover light and press fade; an unavailable choice stays dim under it
-        local tint = b.art.Tint
-        b.art.Tint = function(self, brightness, alpha, hue)
-            local off = b.state == "disabled" or b.state == "unavailable"
-            return tint(self, off and 0.7 or brightness, off and 0.55 or alpha, hue)
-        end
-        R.DesignComponents.ButtonFeedback(lc, b, b.art, b.text, variant or "secondary")
-    end
-    b:Paint()
+    function b:SetVisual(state) self.state = state; self:Paint() end
+    On("OnEnter", function(self) if self.onTip then self:onTip() end end)
+    On("OnLeave", function() GameTooltip:Hide() end)
     return b
 end
 
 ---------------------------------------------------------------------------
--- A pill: a small bordered label with an optional icon ("Potential upgrade", "Auto Greed", "Resolved")
+-- A pill: the Design Studio's info Chip (icon and label) ("Potential upgrade", "Auto Greed", "Resolved")
 ---------------------------------------------------------------------------
+local TONE = { ok = "success", gold = "accentText" }
 local function Pill(parent)
     local p = CreateFrame("Frame", nil, parent)
-    p:SetHeight(20)
-    p.art = Look.Slice(p, "Controls/button_neutral", 20)
-    p.icon = p:CreateTexture(nil, "OVERLAY", nil, 2)
-    p.icon:SetSize(14, 14)
-    p.text = Font(p, 11, "strong")
-    p:EnableMouse(true)
-    p:SetScript("OnEnter", function(self)
-        local card = self:GetParent():GetParent()
-        if self.tip and card and card.view then self.tip(self, card, card.view) end
-    end)
-    p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    p:SetHeight(24)
+    local c = Look.Context()
+    local chips = {}
+    local function Tip()
+        local card = p:GetParent():GetParent()
+        if p.tip and card and card.view then p.tip(p, card, card.view) end
+    end
+    if not c then
+        p.text = Font(p, 11, "body")
+        p.text:SetPoint("LEFT", 8, 0)
+        p:EnableMouse(true)
+        p:SetScript("OnEnter", Tip)
+        p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     function p:Set(text, icon, tone)
-        local tc = tone == "ok" and COL.sage or (tone == "gold" and COL.gold) or COL.dim
-        self.art:Tint(1, 1, tone == "ok" and { 0.80, 1.0, 0.72 } or tone == "gold" and { 1.0, 0.90, 0.66 } or nil)
-        self.text:SetText(text)
-        self.text:SetTextColor(tc[1], tc[2], tc[3])
-        self.icon:ClearAllPoints()
-        self.text:ClearAllPoints()
-        local w = (self.text:GetStringWidth() or 40)
-        if icon then
-            self.icon:SetTexture(MEDIA .. icon)
-            self.icon:Show()
-            self.icon:SetPoint("LEFT", self, "LEFT", 6, 0)
-            self.text:SetPoint("LEFT", self.icon, "RIGHT", 4, 0)
-            self:SetWidth(w + 6 + 14 + 4 + 8)
-        else
-            self.icon:Hide()
-            self.text:SetPoint("LEFT", self, "LEFT", 8, 0)
-            self:SetWidth(w + 16)
+        if not c then self.text:SetText(text); self:SetWidth((self.text:GetStringWidth() or 40) + 16); return end
+        local role = TONE[tone] or "supportText"
+        local key = text .. "|" .. tostring(icon) .. "|" .. role
+        local chip = chips[key]
+        if not chip then
+            chip = R.DesignComponents.Chip(c, self, 140, text, { kind = "info", icon = icon and (MEDIA .. icon) or nil, color = role })
+            chip:SetPoint("TOPRIGHT")
+            chip.button:HookScript("OnEnter", Tip)
+            chip.button:HookScript("OnLeave", function() GameTooltip:Hide() end)
+            chips[key] = chip
         end
+        for _, other in pairs(chips) do other:SetShown(other == chip) end
+        local width = R.DesignComponents.TextWidth(chip.text) + (icon and 27 or 8) + 8
+        chip:SetWidth(width); self:SetWidth(width)
+        self.text = chip.text
     end
     return p
 end
+
+C.Pill = Pill
 
 ---------------------------------------------------------------------------
 -- A card
@@ -355,12 +308,9 @@ function C.NewCard(parent, opts)
     local card = CreateFrame("Frame", nil, parent)
     card:SetSize(W_CARD, 150)
     card.preview = opts and opts.preview or false
-    card.shell = CreateFrame("Frame", nil, card)
+    card.shell = Look.Panel(card)
     card.shell:SetAllPoints()
     card.shell:SetFrameLevel(card:GetFrameLevel() + 1)
-    Look.Surface(card.shell)
-    card.wash = card.shell:CreateTexture(nil, "BORDER", nil, 0)   -- the item's quality, a seam of light down the left rail
-    card.wash:SetPoint("TOPLEFT", 9, -14); card.wash:SetPoint("BOTTOMLEFT", 9, 14); card.wash:SetWidth(2)
     card.body = CreateFrame("Frame", nil, card)
     card.body:SetAllPoints()
     card.body:SetFrameLevel(card:GetFrameLevel() + 3)
@@ -370,17 +320,21 @@ function C.NewCard(parent, opts)
     card.iconFrame = CreateFrame("Frame", nil, body)
     card.iconFrame:SetSize(46, 46)
     card.iconFrame:SetPoint("TOPLEFT", PAD, -16)
-    card.iconBack = card.iconFrame:CreateTexture(nil, "BACKGROUND")
-    card.iconBack:SetAllPoints(); Paint(card.iconBack, { 0.04, 0.03, 0.03 })
-    card.icon = card.iconFrame:CreateTexture(nil, "ARTWORK")
-    card.icon:SetPoint("TOPLEFT", 5, -5); card.icon:SetPoint("BOTTOMRIGHT", -5, 5)
-    card.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    card.socket = Look.Art(card.iconFrame, "Gameplay/icon_socket_antique_brass", "OVERLAY")
-    if card.socket then card.socket:SetAllPoints() end
-    local rim = CreateFrame("Frame", nil, card.iconFrame)   -- the quality color, just inside the brass
-    rim:SetPoint("TOPLEFT", card.icon, "TOPLEFT", 0, 0); rim:SetPoint("BOTTOMRIGHT", card.icon, "BOTTOMRIGHT", 0, 0)
-    card.iconRim = Outline(rim, "OVERLAY", 1)
-    card.count = Font(rim, 12, "strong")
+    local c, rimHost = Look.Context(), nil
+    if c then
+        local holder, _, art = R.DesignComponents.Icon(c, card.iconFrame, 46, nil, "Gameplay/icon_socket_antique_brass")
+        holder:SetAllPoints(card.iconFrame)
+        card.iconArt, card.icon = holder, art
+        rimHost = CreateFrame("Frame", nil, card.iconFrame)
+        rimHost:SetFrameLevel(holder:GetFrameLevel() + 2)
+    else
+        card.icon = card.iconFrame:CreateTexture(nil, "ARTWORK")
+        card.icon:SetAllPoints()
+        rimHost = CreateFrame("Frame", nil, card.iconFrame)
+    end
+    rimHost:SetPoint("TOPLEFT", card.icon, "TOPLEFT", 0, 0); rimHost:SetPoint("BOTTOMRIGHT", card.icon, "BOTTOMRIGHT", 0, 0)
+    card.iconRim = Outline(rimHost, "OVERLAY", 1)   -- the item's quality color (data; the design system has no quality ring)
+    card.count = Font(rimHost, 12, "value")
     card.count:SetPoint("BOTTOMRIGHT", -1, 1)
     -- the item's own tooltip, on the icon and the name beside it (a pill or the price line sits over its own part)
     card.iconHit = CreateFrame("Frame", nil, body)
@@ -405,36 +359,34 @@ function C.NewCard(parent, opts)
     card.line3Icon = body:CreateTexture(nil, "OVERLAY")
     card.line3Icon:SetSize(14, 14)
 
-    card.close = CreateFrame("Button", nil, body)
-    card.close:SetSize(20, 20)
-    card.close:SetPoint("TOPRIGHT", -12, -12)
-    card.close.art = Look.Slice(card.close, "Controls/button_neutral", 20)
-    Rim(card.close)
-    card.close.art:Tint(0.92)
-    card.close.glyph = card.close:CreateTexture(nil, "OVERLAY")
-    card.close.glyph:SetPoint("CENTER"); card.close.glyph:SetSize(12, 12)
-    if R.DesignTheme and R.DesignTheme.Utility then card.close.glyph:SetTexture(R.DesignTheme.Utility("cancel", "brass")) end
-    card.close:SetScript("OnEnter", function(self)
-        self.art:Tint(1.25)
+    local c32 = Look.Context()
+    local onClose
+    if c32 then
+        card.close = R.DesignComponents.CloseButton(c32, body, nil, 32)
+        onClose = function(event, fn) card.close:HookScript(event, fn) end
+    else
+        card.close, onClose = Shared(body, 32, 28, "secondary", "x")
+    end
+    Resize(card.close, 28)
+    card.close:SetPoint("TOPRIGHT", -12, -8)
+    onClose("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         local c = self:GetParent():GetParent()
         if c.live then
             GameTooltip:SetText("Use the game's roll window")
-            GameTooltip:AddLine("Closes this card and gives the roll back to the game's own window. A pending automatic choice for it is stopped.", 0.9, 0.85, 0.75, true)
+            GameTooltip:AddLine("Closes this card and gives the roll back to the game's own window. A pending automatic choice for it is stopped.", COL.dim[1], COL.dim[2], COL.dim[3], true)
         else
             GameTooltip:SetText("Dismiss")
         end
         GameTooltip:Show()
     end)
-    card.close:SetScript("OnLeave", function(self) self.art:Tint(0.92); GameTooltip:Hide() end)
-    card.close:SetScript("OnMouseDown", function(self) self.art:Tint(0.64) end)
-    card.close:SetScript("OnMouseUp", function(self) self.art:Tint(self:IsMouseOver() and 1.25 or 0.92) end)
+    onClose("OnLeave", function() GameTooltip:Hide() end)
     card.close:SetScript("OnClick", function(self) local c = self:GetParent():GetParent(); if c.onDismiss then c.onDismiss(c) end end)
 
     card.pillTop = Pill(body)
-    card.pillTop:SetPoint("TOPRIGHT", -34, -34)
+    card.pillTop:SetPoint("TOPRIGHT", -34, -40)
     card.pillBottom = Pill(body)
-    card.pillBottom:SetPoint("TOPRIGHT", -34, -58)
+    card.pillBottom:SetPoint("TOPRIGHT", -34, -64)
 
     -- the note under the header (a confirmation to give, a rule that could not decide)
     card.note = Font(body, 12, "body", COL.dim)
@@ -443,17 +395,21 @@ function C.NewCard(parent, opts)
     -- the countdown
     card.timer = CreateFrame("Frame", nil, body)
     card.timer:SetHeight(14)
-    card.timer.track = card.timer:CreateTexture(nil, "BACKGROUND"); card.timer.track:SetAllPoints(); Paint(card.timer.track, COL.track)
-    if R.GameplayLook then
-        card.timer.trackArt = R.GameplayLook.Slice(card.timer, "Gameplay/status_track", 14)
-        card.timer.trackArt:Tint(0.84, 0.42)
+    local ct = Look.Context()
+    if ct then
+        local frame, bar = R.DesignComponents.Progress(ct, card.timer, 300, 14, { 1, 1, 1 }, 100, false)
+        frame:SetAllPoints(card.timer)
+        card.timer.progress, card.timer.bar = frame, bar
+        card.timer.hi = bar:CreateTexture(nil, "OVERLAY")   -- only for the player's "shine" option
+    else
+        card.timer.track = card.timer:CreateTexture(nil, "BACKGROUND"); card.timer.track:SetAllPoints()
+        card.timer.fill = card.timer:CreateTexture(nil, "ARTWORK")
+        card.timer.fill:SetPoint("TOPLEFT", 1, -1); card.timer.fill:SetPoint("BOTTOMLEFT", 1, 1)
+        card.timer.hi = card.timer:CreateTexture(nil, "OVERLAY")
+        card.timer.hi:SetPoint("TOPLEFT", card.timer.fill, "TOPLEFT", 0, 0); card.timer.hi:SetPoint("TOPRIGHT", card.timer.fill, "TOPRIGHT", 0, 0)
     end
-    card.timer.rim = Outline(card.timer, "BORDER", 1); card.timer.rim:Color({ 0.36, 0.27, 0.16 })
-    card.timer.fill = card.timer:CreateTexture(nil, "ARTWORK")
-    card.timer.fill:SetPoint("TOPLEFT", 1, -1); card.timer.fill:SetPoint("BOTTOMLEFT", 1, 1)
-    card.timer.hi = card.timer:CreateTexture(nil, "OVERLAY")
-    card.timer.hi:SetPoint("TOPLEFT", card.timer.fill, "TOPLEFT", 0, 0); card.timer.hi:SetPoint("TOPRIGHT", card.timer.fill, "TOPRIGHT", 0, 0); card.timer.hi:SetHeight(3)
-    card.time = Font(body, 13, "strong")
+    card.timer.hi:SetHeight(3)
+    card.time = Font(body, 13, "value")
     card.time:SetJustifyH("RIGHT")
     Hover(card.timer, function(self, c, v) C.TimerTip(self, v) end)
     card.line3Hit = CreateFrame("Frame", nil, body)
@@ -473,7 +429,7 @@ function C.NewCard(parent, opts)
     -- after a choice
     card.status = CreateFrame("Frame", nil, body)
     card.status:SetHeight(34)
-    Look.Nine(card.status, "Controls/text_field", 8)
+    Look.Material(card.status, "worked_iron")
     card.status.icon = card.status:CreateTexture(nil, "OVERLAY"); card.status.icon:SetSize(24, 24); card.status.icon:SetPoint("LEFT", 8, 0)
     card.status.text = Font(card.status, 12, "body")
     card.status.text:SetPoint("LEFT", card.status.icon, "RIGHT", 8, 0)
@@ -482,33 +438,26 @@ function C.NewCard(parent, opts)
     -- the results
     card.rows = {}
     for i = 1, 5 do card.rows[i] = ResultRow(body) end
-    card.divider = body:CreateTexture(nil, "ARTWORK"); card.divider:SetWidth(1); Paint(card.divider, { 0.28, 0.21, 0.15 })
+    card.divider = CreateFrame("Frame", nil, body); card.divider:SetWidth(1)
+    Look.Fill(card.divider, "separator")
     card.banner = CreateFrame("Frame", nil, body)
     card.banner:SetHeight(28)
-    card.banner.art = Look.Slice(card.banner, "Controls/button_neutral", 28)
+    Look.Material(card.banner, "warm_charcoal_bronze")
     card.banner.icon = card.banner:CreateTexture(nil, "OVERLAY"); card.banner.icon:SetSize(20, 20)
     card.banner.icon:SetTexture(MEDIA .. "crown")
     card.banner.text = Font(card.banner, 14, "strong")
     card.banner.text:SetJustifyH("CENTER")
 
-    card.toggle = CreateFrame("Button", nil, card)
-    card.toggle:SetSize(20, 20); card.toggle:SetFrameLevel(card:GetFrameLevel() + 20)
-    card.toggle.art = Look.Slice(card.toggle, "Controls/button_neutral", 20)
-    card.toggle.rim = Rim(card.toggle)
-    card.toggle.art:Tint(0.92)
-    card.toggle.glyph = Look.Context() and card.toggle:CreateTexture(nil, "OVERLAY") or nil
-    if card.toggle.glyph then card.toggle.glyph:SetSize(12, 12); card.toggle.glyph:SetPoint("CENTER")
-    else card.toggle.text = Font(card.toggle, 13, "body"); card.toggle.text:SetPoint("CENTER") end
-    card.toggle:SetScript("OnEnter", function(self)
-        self.art:Tint(1.25)
+    local onToggle
+    card.toggle, onToggle = Shared(card, 32, 28, "secondary", "")
+    card.toggle:SetFrameLevel(card:GetFrameLevel() + 20)
+    onToggle("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(card.view and card.view.displayMode == "collapsed" and "Expand card" or "Collapse card")
-        GameTooltip:AddLine("Only changes this roll's presentation. Your roll choice and timer stay the same.", 0.82, 0.77, 0.66, true)
+        GameTooltip:AddLine("Only changes this roll's presentation. Your roll choice and timer stay the same.", COL.dim[1], COL.dim[2], COL.dim[3], true)
         GameTooltip:Show()
     end)
-    card.toggle:SetScript("OnLeave", function(self) self.art:Tint(0.92); GameTooltip:Hide() end)
-    card.toggle:SetScript("OnMouseDown", function(self) self.art:Tint(0.64) end)
-    card.toggle:SetScript("OnMouseUp", function(self) self.art:Tint(self:IsMouseOver() and 1.25 or 0.92) end)
+    onToggle("OnLeave", function() GameTooltip:Hide() end)
     card.toggle:SetScript("OnClick", function() C.ToggleDisplay(card) end)
 
     -- entrance
@@ -528,18 +477,16 @@ end
 
 function C.DisplayToggle(card, mode, victory)
     local compact = mode == "collapsed"
-    local x, y = compact and -12 or -36, -12
+    local x, y = compact and -12 or -48, compact and -10 or -8
     if victory then
-        -- The expanded victory frame has larger corner artwork than the compact frame.
-        x, y = compact and -18 or -32, compact and -22 or -21
+        -- clear of the frame's corner art
+        x, y = compact and -18 or -16, compact and -26 or -14
     end
     card.toggle:ClearAllPoints()
     card.toggle:SetPoint("TOPRIGHT", card, "TOPRIGHT", x, y)
-    card.toggle.art:SetShown(not victory)
-    card.toggle.rim:Show(not victory)
-    if card.toggle.glyph then
-        card.toggle.glyph:SetTexture(R.DesignTheme.Utility(compact and "move_down" or "move_up", "brass"))   -- down to open, up to close
-    elseif card.toggle.text then card.toggle.text:SetText(compact and "+" or "-") end
+    if Look.Context() then
+        card.toggle:SetIcon(R.DesignTheme.Utility(compact and "move_down" or "move_up", "brass"))   -- down to open, up to close
+    else card.toggle.text:SetText(compact and "+" or "-") end
     card.toggle:Enable(); card.toggle:Show()
 end
 
@@ -621,6 +568,24 @@ local function Timer(card, remaining, duration, x, width, y, expired)
     t:SetHeight(card.compact and MINI.timerHeight or LR.Get("barHeight"))
     Place(t, card, x, y, width)
     local frac = duration and duration > 0 and math.max(0, math.min(1, (remaining or 0) / duration)) or 0
+    if Look.Context() then
+        local bar = t.bar
+        local file, textured = BarFile()
+        local art = textured and file or R.DesignTheme.Asset("Gameplay/status_fill_neutral")
+        if t.file ~= art then t.file = art; bar:SetStatusBarTexture(art) end
+        bar:SetMinMaxValues(0, 1); bar:SetValue(frac)
+        bar:SetStatusBarColor(C.BarColor(frac, card.view and card.view.state == "scheduled", expired))
+        -- the track is the component's own art; a player's own track color tints it
+        local track = LR.Get("barTrack")
+        if track ~= (LR.DEFAULTS and LR.DEFAULTS.barTrack or "ff211a16") then t.progress.track:Tint(1, 1, { Rgb(track) })
+        else t.progress.track:Tint(1, 1) end
+        local fill = bar:GetStatusBarTexture()
+        t.hi:ClearAllPoints()
+        if fill then t.hi:SetPoint("TOPLEFT", fill, "TOPLEFT"); t.hi:SetPoint("TOPRIGHT", fill, "TOPRIGHT") end
+        t.hi:SetColorTexture(1, 1, 1, 0.22)
+        t.hi:SetShown(frac > 0 and LR.Get("barShine") and true or false)
+        return
+    end
     local fill = t.fill
     local file, textured = BarFile()
     local inset = card.compact and 3 or 1
@@ -801,56 +766,28 @@ C.PillTips = {
 local function MiniDecor(card)
     local body = card.body
     local quality = CreateFrame("Frame", nil, body)
-    quality:SetHeight(13)
+    quality:SetHeight(16)
     quality:SetPoint("TOPLEFT", MINI.itemX, -25)
-    quality.art = Look.Slice(quality, "Controls/button_neutral", 13)
-    quality.text = Font(quality, 10, "strong")
-    quality.text:SetPoint("CENTER")
+    quality.text = Font(quality, 11, "value")
+    quality.text:SetPoint("LEFT")
     card.miniQuality = quality
 
-    local upgrade = CreateFrame("Frame", nil, body)
-    upgrade:SetSize(68, 26)
-    upgrade:SetPoint("TOPRIGHT", body, "TOPRIGHT", MINI.utilityRight - W_CARD, -9)
-    local emblem = CreateFrame("Frame", nil, upgrade)
-    emblem:SetSize(22, 22)
-    emblem:SetPoint("LEFT")
-    emblem.art = Look.Slice(emblem, "Controls/button_primary", 22)
-    local icon = emblem:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(16, 16)
-    icon:SetPoint("CENTER")
-    icon:SetTexture(MEDIA .. "upgrade")
-    local label = Font(upgrade, 10, "body")
-    label:SetPoint("TOPLEFT", upgrade, "TOPLEFT", 26, -1)
-    label:SetText("Potential")
-    local label2 = Font(upgrade, 10, "body")
-    label2:SetPoint("BOTTOMLEFT", upgrade, "BOTTOMLEFT", 26, 1)
-    label2:SetText("Upgrade")
-    Hover(upgrade, C.PillTips.upgrade)
+    local upgrade = Pill(body)
+    upgrade:Set("Upgrade", "upgrade", "gold")
+    upgrade.tip = C.PillTips.upgrade
+    if not Look.Context() then Hover(upgrade, C.PillTips.upgrade) end
+    upgrade:SetPoint("TOPRIGHT", body, "TOPRIGHT", MINI.utilityRight - W_CARD, -10)
     card.miniUpgrade = upgrade
-
-    if Look.Context() then
-        card.timer.miniTrack = Look.Slice(card.timer, "Gameplay/status_track", MINI.timerHeight)
-    end
 end
 
 local function TimerLayout(card)
     local timer, compact = card.timer, card.compact
-    if timer.compact == compact then return end
+    if Look.Context() or timer.compact == compact then return end
     timer.compact = compact
-    if timer.trackArt then timer.trackArt:SetShown(not compact) end
-    if timer.miniTrack then
-        timer.miniTrack:SetShown(compact)
-        timer.track:SetShown(not compact)
-        for _, side in ipairs({ "top", "bottom", "left", "right" }) do
-            timer.rim[side]:SetShown(not compact)
-        end
-    end
-    local x = compact and 3 or 1
-    local y = compact and 2 or 1
+    local inset = compact and 2 or 1
     timer.fill:ClearAllPoints()
-    timer.fill:SetPoint("TOPLEFT", x, -y)
-    timer.fill:SetPoint("BOTTOMLEFT", x, y)
-    timer.hi:SetHeight(compact and 1 or 3)
+    timer.fill:SetPoint("TOPLEFT", inset, -inset)
+    timer.fill:SetPoint("BOTTOMLEFT", inset, inset)
 end
 
 local function CompactLayout(card, view)
@@ -871,11 +808,12 @@ local function CompactLayout(card, view)
     card.name:ClearAllPoints()
     card.name:SetPoint("TOPLEFT", MINI.itemX, -7)
     card.name:SetSize(nameRight - MINI.itemX, 18)
+    if Look.Context() then Look.Font(card.name, 15, "gameplayName"); card.name:SetTextColor(qc[1], qc[2], qc[3]) end
     C.FitItemName(card.name, view.name or "Loot")
 
     quality.text:SetText(qualityName)
     quality.text:SetTextColor(qc[1], qc[2], qc[3])
-    quality:SetWidth(quality.text:GetStringWidth() + 12)
+    quality:SetWidth(quality.text:GetStringWidth())
     quality:Show()
     upgrade:SetShown(showUpgrade and true or false)
 
@@ -886,7 +824,7 @@ local function CompactLayout(card, view)
         local noteWidth = math.max(0, nameRight - noteX)
         card.sub:ClearAllPoints()
         card.sub:SetPoint("TOPLEFT", noteX, -25)
-        card.sub:SetSize(noteWidth, 13)
+        card.sub:SetSize(noteWidth, 16)
         TextSize(card.sub, 10)
         card.sub:SetText(view.needsConfirm and "Confirm in game" or "Manual choice")
         card.line3Hit:ClearAllPoints()
@@ -906,17 +844,17 @@ local function CompactLayout(card, view)
 
         local scheduled = view.state == "scheduled" and view.auto
         local keys = scheduled and { "now", "stop" } or { "need", "greed", "pass" }
-        local width = scheduled and 110 or MINI.actionWidth
+        local width = scheduled and 130 or MINI.actionWidth
         for i, key in ipairs(keys) do
             local button = card.buttons[key]
             button.compact = true
-            button:SetHeight(MINI.actionHeight)
+            Resize(button, MINI.actionHeight)
             Place(button, card, 22 + (i - 1) * (width + MINI.actionGap), MINI.actionY, width)
             button:Paint()
         end
     else
         Hide(card.timer, card.time)
-        Place(card.status, card, 22, MINI.actionY, 240)
+        Place(card.status, card, 22, MINI.actionY, 330)
         card.status:SetHeight(28)
         card.status.icon:SetSize(16, 16)
         TextSize(card.status.text, 11)
@@ -940,14 +878,15 @@ function C.Draw(card, view)
     C.DisplayToggle(card, view.displayMode, false)
     card.iconFrame:ClearAllPoints(); card.iconFrame:SetPoint("TOPLEFT", PAD, -16); card.iconFrame:SetSize(46, 46)
     card.iconHit:ClearAllPoints(); card.iconHit:SetPoint("TOPLEFT", card.iconFrame, "TOPLEFT", 0, 0)
-    card.iconHit:SetPoint("BOTTOMRIGHT", card.body, "TOPRIGHT", -40, -62)
-    card.name:ClearAllPoints(); card.name:SetPoint("TOPLEFT", 70, -15); card.name:SetSize(W_CARD - 70 - 60, 20); TextSize(card.name, 15)
+    card.iconHit:SetPoint("BOTTOMRIGHT", card.body, "TOPRIGHT", -84, -62)
+    card.name:ClearAllPoints(); card.name:SetPoint("TOPLEFT", 70, -15); card.name:SetSize(W_CARD - 70 - 84, 20); TextSize(card.name, 15)
+    if Look.Context() then Look.Font(card.name, 17, "navigation") end
     card.sub:ClearAllPoints(); card.sub:SetPoint("TOPLEFT", 70, -35); card.sub:SetHeight(16); TextSize(card.sub, 12); card.sub:Show()
     card.line3:Show(); card.status:SetHeight(34); card.status.icon:SetSize(24, 24); TextSize(card.status.text, 12)
     for _, button in pairs(card.buttons) do
         if button.compact then
             button.compact = false
-            button:SetHeight(34)
+            Resize(button, 32)
             button:Paint()
         end
     end
@@ -959,9 +898,9 @@ function C.Draw(card, view)
     card.sig = (view.state or "") .. "|" .. tostring(view.needsConfirm) .. "|" .. tostring(view.autoNote) .. "|" .. tostring(view.auto and view.auto.name)
 
     -- header
-    card.icon:SetTexture(view.icon or [[Interface\Icons\INV_Misc_QuestionMark]])
+    local picture = view.icon or [[Interface\Icons\INV_Misc_QuestionMark]]
+    if Look.Context() then card.iconArt:SetIcon(picture) else card.icon:SetTexture(picture) end
     card.iconRim:Color(qc)
-    card.wash:SetColorTexture(qc[1], qc[2], qc[3], 0.85)
     card.count:SetText((view.count or 1) > 1 and tostring(view.count) or "")
     C.FitItemName(card.name, view.name or "Loot")
     card.name:SetTextColor(qc[1], qc[2], qc[3])
@@ -1011,29 +950,29 @@ function C.Draw(card, view)
     top:ClearAllPoints(); bottom:ClearAllPoints()
     if pills[1] then
         top:Set(pills[1][1], pills[1][2], pills[1][3]); top.tip = pills[1][4]; top:Show()
-        top:SetPoint("TOPRIGHT", body, "TOPRIGHT", -PAD, -34)
+        top:SetPoint("TOPRIGHT", body, "TOPRIGHT", -PAD, -50)
     else top:Hide() end
     if pills[2] then
         bottom:Set(pills[2][1], pills[2][2], pills[2][3]); bottom.tip = pills[2][4]; bottom:Show()
-        bottom:SetPoint("TOPRIGHT", body, "TOPRIGHT", -PAD, -58)
+        bottom:SetPoint("TOPRIGHT", body, "TOPRIGHT", -PAD, -72)
     else bottom:Hide() end
     -- the item's lines stop where a pill begins
     local room = W_CARD - 70 - PAD - 8
-    card.sub:SetWidth(math.max(60, room - (pills[1] and top:GetWidth() or 0)))
-    card.line3:SetWidth(math.max(60, room - (pills[2] and bottom:GetWidth() or 0) - (line3Icon and 18 or 0)))
+    card.sub:SetWidth(room)
+    card.line3:SetWidth(math.max(60, room - (pills[1] and top:GetWidth() or 0) - (line3Icon and 18 or 0)))
 
     -- body, by state
     Hide(card.timer, card.time, card.status, card.banner, card.divider, card.note)
     for _, b in pairs(card.buttons) do b:Hide() end
     for _, row in ipairs(card.rows) do row.frame:Hide() end
-    local y = 76
+    local y = pills[2] and 100 or 78
     local inner = W_CARD - PAD * 2
 
     local function Note(text, tone)
         card.note:ClearAllPoints()
         card.note:SetPoint("TOPLEFT", body, "TOPLEFT", PAD, -y)
         card.note:SetText(text)
-        local c = tone == "warn" and { 0.90, 0.70, 0.40 } or COL.dim
+        local c = tone == "warn" and COL.warn or COL.dim
         card.note:SetTextColor(c[1], c[2], c[3])
         card.note:Show()
         y = y + 16
@@ -1117,7 +1056,8 @@ function C.Draw(card, view)
             elseif w.self then text, strong = "You won  -  " .. (WORD[w.choice] or "") .. (w.roll and (" " .. w.roll) or ""), true
             else text = ("Won by %s  -  %s%s"):format(w.name, WORD[w.choice] or "", w.roll and (" " .. w.roll) or "") end
             Place(card.banner, card, PAD, y, inner)
-            card.banner.art:SetArt(strong and "Controls/button_primary" or "Controls/button_neutral")   -- gold-brown for a win
+            local ink = strong and COL.gold or COL.ivory
+            card.banner.text:SetTextColor(ink[1], ink[2], ink[3])
             card.banner.text:SetText(text)
             card.banner.icon:SetShown(not res.allPassed)
             card.banner.text:ClearAllPoints(); card.banner.text:SetPoint("CENTER", card.banner, "CENTER", res.allPassed and 0 or 12, 0)
