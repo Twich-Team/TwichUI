@@ -3,7 +3,9 @@
 --   unit      { unit, name, class, role, health, max, pet }     join or update a group member
 --   leave     { unit }
 --   combat    { on }
---   restrict  { auras, identity, cooldowns }                    what the game is hiding (only listed keys change)
+--   restrict  { auras, identity, cooldowns, power }             what the game is hiding (only listed keys change)
+--   context   { resting, enemy, dead }                          where the player is, what they target
+--   chat      { unit, text }                                    a group chat line
 --   aura      { unit, spell, name, mine, charges, duration, remaining, polarity, dispel, stacks }
 --   unaura    { unit, spell }
 --   cast      { spell, target }                                 the player's own successful cast
@@ -25,11 +27,11 @@ W.__index = W
 
 W.KINDS = { unit = true, leave = true, combat = true, restrict = true, aura = true, unaura = true, cast = true,
     cooldown = true, health = true, death = true, revive = true, power = true, encounter = true, progress = true,
-    glow = true, proc = true, reload = true, marker = true }
+    glow = true, proc = true, reload = true, marker = true, context = true, chat = true }
 
 function W.New(base)
     return setmetatable({ base = base or 1000, now = base or 1000, units = {}, order = {}, auras = {},
-        restrict = { auras = false, identity = false, cooldowns = false }, combat = false, cooldowns = {},
+        restrict = { auras = false, identity = false, cooldowns = false, power = false }, combat = false, context = {}, cooldowns = {},
         encounter = nil, progress = nil, glows = {} }, W)
 end
 
@@ -135,6 +137,8 @@ function W:Apply(e)
         p.killed = e.killed or p.killed or 0
         if e.boss then p.bosses[#p.bosses + 1] = e.boss end
         self.progress = p
+    elseif k == "context" then
+        for _, key in ipairs({ "resting", "enemy", "dead" }) do if e[key] ~= nil then self.context[key] = e[key] and true or false end end
     elseif k == "glow" then self.glows[e.spell] = e.on and true or nil
     end
 end

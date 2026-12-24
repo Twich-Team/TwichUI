@@ -6,8 +6,6 @@ local UI = DL.UI
 local P = {}
 UI.Party = P
 
-local FLAT = "Interface\\Buttons\\WHITE8X8"
-
 function P.Create(parent, width, height, count)
     local f = UI.Frame(parent)
     f:SetSize(width, height)
@@ -23,8 +21,7 @@ function P.Create(parent, width, height, count)
         c.mark:SetPoint("TOPLEFT"); c.mark:SetPoint("TOPRIGHT"); c.mark:SetHeight(2)
         c.name = UI.Text(c, "", "body", "bodyText", 12)
         c.name:SetPoint("TOPLEFT", 7, -7); c.name:SetPoint("RIGHT", -5, 0); c.name:SetWordWrap(false)
-        c.bar = CreateFrame("StatusBar", nil, c)
-        c.bar:SetStatusBarTexture(FLAT)
+        c.bar = UI.Bar(c)
         c.bar:SetPoint("BOTTOMLEFT", 6, 7); c.bar:SetPoint("BOTTOMRIGHT", -6, 7)
         c.bar:SetHeight(9)
         c.bar:SetMinMaxValues(0, 1)

@@ -48,6 +48,15 @@ function UI.Button(parent, label, width, click, variant)
     return C.Button(UI.Context(), parent, label, width, variant, click, 28)
 end
 
+-- a plain status bar whose fill is a colored texture, so it needs no art file
+function UI.Bar(parent)
+    local bar = CreateFrame("StatusBar", nil, parent)
+    local fill = bar:CreateTexture(nil, "ARTWORK")
+    fill:SetColorTexture(1, 1, 1, 1)
+    bar:SetStatusBarTexture(fill)
+    return bar
+end
+
 function UI.Scroll(parent) return C.Scroll(UI.Context(), parent) end
 
 -- a multi-line box whose text can be selected and copied
@@ -59,6 +68,7 @@ function UI.CopyBox(parent)
     box:SetMaxLetters(0)
     box:SetPoint("TOPLEFT", 8, -8)
     box:SetFontObject("GameFontHighlightSmall")
+    box:SetJustifyH("LEFT")
     box:SetScript("OnEscapePressed", box.ClearFocus)
     scroll:HookScript("OnHide", function() box:ClearFocus() end)
     local measure = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

@@ -192,17 +192,26 @@ function W.Select(id)
     Sync()
 end
 
+local CATEGORY = { recordings = "Your recordings", fixtures = "Regression fixtures" }
+
 function W.RefreshList()
     local y, n, heads, last = 0, 0, S.heads, nil
     local used, h = {}, 0
-    for _, id in ipairs(DL.scenarioOrder) do
+    -- your own recordings first, where they are found
+    local ids = {}
+    for _, first in ipairs({ true, false }) do
+        for _, id in ipairs(DL.scenarioOrder) do
+            if (DL.scenarios[id].category == "recordings") == first then ids[#ids + 1] = id end
+        end
+    end
+    for _, id in ipairs(ids) do
         local s = DL.scenarios[id]
         if s.category ~= last then
             last, h = s.category, h + 1
             local head = heads[h]
             if not head then head = UI.Text(S.listContent, "", "sidebarCategory", "accentText", 13); heads[h] = head end
             local adapter = DL.adapters[s.category]
-            head:SetText(adapter and adapter.title or s.category)
+            head:SetText(adapter and adapter.title or CATEGORY[s.category] or s.category)
             head:ClearAllPoints()
             head:SetPoint("TOPLEFT", 8, -(y + 8)); head:SetWidth(RAIL - 36)
             head:Show()
@@ -387,7 +396,9 @@ local function Build()
     local badge = UI.Text(frame, "SIMULATED DATA", "supporting", "warning", 11)
     badge:SetPoint("LEFT", title, "RIGHT", 6, -2); badge:SetWidth(130)
     local x = 360
-    for _, id in ipairs(UI.tabOrder) do
+    local order = {}
+    for _, id in ipairs({ "scenarios", "record", "inspector", "health", "evidence" }) do if UI.tabs[id] then order[#order + 1] = id end end
+    for _, id in ipairs(order) do
         local b = UI.Button(frame, UI.tabs[id].label, 112, function() W.Show(id) end)
         b:SetPoint("TOPLEFT", x, -14)
         x = x + 118

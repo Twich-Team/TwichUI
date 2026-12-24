@@ -16,14 +16,26 @@ core\Export.lua
 
 adapters\Echoes.lua
 adapters\Timeflow.lua
+adapters\Healer.lua
+adapters\Glows.lua
+adapters\World.lua
+adapters\Auraweave.lua
 
 scenarios\Echoes.lua
 scenarios\Timeflow.lua
+scenarios\Group.lua
+
+# recording (nothing listens until you start one) and replay
+record\Recorder.lua
+record\Fixture.lua
+record\Session.lua
 
 ui\Kit.lua
 ui\Party.lua
 ui\EchoesStage.lua
 ui\TimeflowStage.lua
+ui\GroupStages.lua
 ui\Window.lua
 ui\Evidence.lua
+ui\Tools.lua
 Main.lua

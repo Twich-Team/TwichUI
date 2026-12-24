@@ -2,7 +2,11 @@
 -- Returns a function that builds a fresh, isolated TwichUI table per call.
 local function Load(repo)
     repo = repo or "./"
-    local R = { Fault = function(where, err) error(where .. ": " .. tostring(err), 0) end, Print = function() end }
+    local R = { PATH = "", Fault = function(where, err) error(where .. ": " .. tostring(err), 0) end, Print = function() end,
+        OnInit = function() end, On = function() end, Off = function() end,
+        Profiles = { OnApply = function() end, OnChange = function() end },
+        MenuStyle = { MODERN = {}, New = function() return { Subscribe = function() end } end,
+            StatusBars = { Subscribe = function() end } }, Enabled = function() return true end }
     local env = setmetatable({ TwichUI = R }, { __index = _G })
     env._G = env
     local function Run(path)
@@ -12,11 +16,20 @@ local function Load(repo)
     end
     Run("!!!TwichUI/echoes/Model.lua")
     Run("!!!TwichUI/timeflow/Sample.lua")
+    env.unpack = unpack
+    for _, file in ipairs({ "healer/Config", "healer/Logic", "glows/Catalog", "glows/Config", "glows/Logic",
+        "auraweave/Config", "auraweave/Ignores" }) do Run("!!!TwichUI/" .. file .. ".lua") end
     for line in io.lines(repo .. "TwichUI_DeveloperLab/TwichUI_DeveloperLab.toc") do
         local file = line:gsub("%s+$", "")
-        if file:match("^[%w\\]+%.lua$") and not file:match("^ui\\") and file ~= "Main.lua" then
+        if file:match("^[%w\\]+%.lua$") and not file:match("^ui\\") and file ~= "Main.lua" and not file:match("Session%.lua$") then
             Run("TwichUI_DeveloperLab/" .. file:gsub("\\", "/"))
         end
+    end
+    -- regression fixtures exported from recordings
+    local list = io.popen and io.popen("ls '" .. repo .. "tests/fixtures/devlab/' 2>/dev/null")
+    if list then
+        for file in list:lines() do if file:match("%.lua$") then Run("tests/fixtures/devlab/" .. file) end end
+        list:close()
     end
     return R.DevLab, R, env
 end
