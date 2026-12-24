@@ -17,7 +17,7 @@ local drag, suspended, confirmCancel, settling
 local toolbarLow
 local options = { grid = true, snap = true, gridSize = 16 }
 local GRID_SIZES = { 8, 16, 32 }
-local Refresh, RefreshInspector, Close   -- (below)
+local Refresh, RefreshInspector, Close, Uncover   -- (below)
 
 local function InCombat() return InCombatLockdown and InCombatLockdown() end
 local function Screen() return UIParent:GetWidth(), UIParent:GetHeight() end
@@ -135,7 +135,7 @@ local function DockToolbar(low)
 end
 
 -- Picking an element the toolbar covers moves the toolbar to the other end.
-local function Uncover(id)
+function Uncover(id)
     local v = draft and draft.values[id]
     if not v then return end
     local _, h = Screen()
