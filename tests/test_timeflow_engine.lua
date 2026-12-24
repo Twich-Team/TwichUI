@@ -97,4 +97,13 @@ for _, scenario in ipairs(Sample.SCENARIOS) do
 end
 assert(done > 0)
 
+-- the catalog: a read asked for in combat (a reload mid-fight) is remembered, not dropped
+assert(loadfile(DIR .. "Catalog.lua"))()
+local K = TwichUI.TimeflowCatalog
+combat = true
+assert(#K.Build(true) == 0 and K.pending == true)
+combat = false
+K.Build(true)
+assert(K.pending == false)
+
 print("OK: timeflow engine rules")

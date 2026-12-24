@@ -95,9 +95,14 @@ end
 
 -- Rebuilds K.all. rescan reads the spellbook and bars again (never in combat).
 function K.Build(rescan)
-    if (rescan or not book.names) and not (InCombatLockdown and InCombatLockdown()) then
-        book.names, book.order = ScanBook()
-        book.items = ScanItems()
+    if rescan or not book.names then
+        if InCombatLockdown and InCombatLockdown() then
+            K.pending = true   -- a reload mid-fight: read it when the fight ends (Main.lua)
+        else
+            book.names, book.order = ScanBook()
+            book.items = ScanItems()
+            K.pending = false
+        end
     end
     local all, seen = {}, {}
     for _, name in ipairs(book.order or {}) do

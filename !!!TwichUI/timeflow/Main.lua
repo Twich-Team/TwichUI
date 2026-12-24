@@ -142,7 +142,7 @@ local function OnEvent(_, event)
         if moving then M.Move(false) end
         Visibility()
     elseif event == "PLAYER_REGEN_ENABLED" then
-        if rescan then rescan = false; Retrack(true) end
+        if rescan or K.pending then rescan = false; Retrack(true) end
         if needPlace then needPlace = false; Restyle() end
         Visibility()
     elseif event == "SPELLS_CHANGED" or event == "ACTIONBAR_SLOT_CHANGED" then
