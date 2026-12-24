@@ -6,7 +6,7 @@ local DL = R.DevLab
 
 local ME, FRIEND = "Lab Tester", "Lab Friend"
 local function Path(file) return "Interface/AddOns/" .. file end
-for _, kind in ipairs({ "error", "send", "deliver", "timeout", "incoming", "dismiss", "ignore", "clear" }) do DL.World.KINDS[kind] = true end
+for _, kind in ipairs({ "error", "send", "deliver", "timeout", "incoming", "dismiss", "ignore", "clear", "others" }) do DL.World.KINDS[kind] = true end
 
 local function New(run)
     local S = assert(R.Support, "the Support Center is not loaded")
@@ -84,6 +84,8 @@ local function New(run)
                 pending = {}
             elseif e.kind == "ignore" then
                 S.Ignore(First().fp)
+            elseif e.kind == "others" then
+                S.Set("others", true)
             elseif e.kind == "clear" then
                 S.Clear()
             end
@@ -97,6 +99,7 @@ local function New(run)
             local inbox = S.Inbox()
             return {
                 incidents = #list, count = inc and inc.count or 0, unclear = inc and inc.ownership == "unknown" or false,
+                other = inc and inc.ownership == "other" or false, feature = inc and inc.feature or "",
                 restricted = inc and inc.hidden == true or false, notices = notices, waiting = #pending,
                 delivery = S.outgoing and S.outgoing.stage or "none", inbox = #inbox,
                 submissions = inbox[1] and inbox[1].submissions or 0,

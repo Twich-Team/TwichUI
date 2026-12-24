@@ -36,6 +36,30 @@ S.Register("support", function(w)
         return t
     end
 
+    -- Selectable, read-only text in a scrolling area, set in the Design Studio's supporting type. The Design Studio
+    -- has no multi-line text box, so this is a plain EditBox; its height is measured, as it doesn't size itself.
+    local function ReadOnly(scroll, wide, escape)
+        local content = scroll:GetScrollChild()
+        local measure = C.Text(ctx, content, "supporting", "", "supportText")
+        measure:SetPoint("TOPLEFT"); measure:SetWidth(wide); measure:SetJustifyH("LEFT"); measure:SetWordWrap(true)
+        measure:SetAlpha(0)
+        local edit = CreateFrame("EditBox", nil, content)
+        edit:SetMultiLine(true); edit:SetAutoFocus(false); edit:SetMaxLetters(0)
+        edit:SetFont(measure:GetFont()); edit:SetTextColor(measure:GetTextColor())
+        edit:SetPoint("TOPLEFT"); edit:SetWidth(wide); edit:SetJustifyH("LEFT")
+        local fixed = ""
+        edit:SetScript("OnEscapePressed", function(e) e:ClearFocus(); e:HighlightText(0, 0); if escape then escape() end end)
+        edit:SetScript("OnTextChanged", function(e, user) if user then e:SetText(fixed); e:HighlightText() end end)
+        function edit:Show_(text)
+            fixed = text
+            measure:SetText(text)
+            local height = math.max(1, measure:GetStringHeight() + 24)
+            content:SetSize(wide, height); self:SetHeight(height)
+            self:SetText(text); self:SetCursorPosition(0); scroll:SetVerticalScroll(0)
+        end
+        return edit
+    end
+
     -----------------------------------------------------------------------
     -- The copy box: the whole report, selected, for Ctrl+C
     -----------------------------------------------------------------------
@@ -49,22 +73,13 @@ S.Register("support", function(w)
             Text(modal, "Press Ctrl+C to copy, then paste it where you want it.", "note", 18, 44, mw - 36, 1)
             local scroll = C.Scroll(ctx, modal)
             U.Place(scroll, modal, 18, 72, mw - 52, mh - 134)
-            local content = scroll:GetScrollChild()
-            local edit = CreateFrame("EditBox", nil, content)
-            edit:SetMultiLine(true); edit:SetAutoFocus(false); edit:SetMaxLetters(0)
-            edit:SetFontObject("GameFontHighlightSmall"); edit:SetWidth(mw - 60)
-            edit:SetPoint("TOPLEFT")
-            edit:SetScript("OnEscapePressed", function() modal:Close() end)
-            local fixed = ""
-            edit:SetScript("OnTextChanged", function(e, user) if user then e:SetText(fixed); e:HighlightText() end end)
-            edit:SetScript("OnSizeChanged", function(_, _, h) content:SetSize(mw - 60, math.max(1, h)) end)
+            local edit = ReadOnly(scroll, mw - 60, function() modal:Close() end)
             U.Button(modal, "Select all", 18, mh - 48, 130, function() edit:SetFocus(); edit:HighlightText() end)
             U.Button(modal, "Close", mw - 148, mh - 48, 130, function() modal:Close() end)
             copy = function(t, text)
                 head:SetText(t)
                 modal:Open()
-                fixed = Plain(text)
-                edit:SetText(fixed); edit:SetFocus(); edit:HighlightText(); edit:SetCursorPosition(0); edit:HighlightText()
+                edit:Show_(Plain(text)); edit:SetFocus(); edit:HighlightText()
             end
         end
         copy(title, body)
@@ -108,18 +123,20 @@ S.Register("support", function(w)
         painters.overview = function()
             local list = SP.Incidents()
             local unread, inbox = SP.Unread(), SP.InboxUnread()
-            local on = SP.Get("capture") and SP.source ~= "none"
+            local capturing = SP.Get("capture") or SP.Get("others")
+            local on = capturing and SP.source ~= "none"
             art:SetAlpha(on and 1 or .5)
-            if not SP.Get("capture") then
+            if not capturing then
                 title:SetText("Error capture is off")
                 body:SetText("Nothing is being recorded. Turn it on under Settings.")
             elseif SP.source == "none" then
                 title:SetText("Error capture is limited")
-                body:SetText("TwichUI couldn't attach to the client's error window, so only blocked actions are recorded.")
+                body:SetText(SP.grabber and "BugGrabber takes the game's errors and TwichUI couldn't listen to it, so only blocked actions are recorded."
+                    or "TwichUI couldn't attach to the client's error window, so only blocked actions are recorded.")
             elseif #list == 0 then
                 title:SetText("No errors captured")
                 body:SetText("Capture is active" .. (SP.source == "buggrabber" and " (listening through BugGrabber)" or "")
-                    .. ". This only means no TwichUI error has been recorded, not that every feature was checked.")
+                    .. ". This only means no " .. (SP.Get("others") and "" or "TwichUI ") .. "error has been recorded, not that every feature was checked.")
             else
                 title:SetText(unread > 0 and Plural(unread, "new incident") or "Nothing new")
                 body:SetText(Plural(#list, "incident") .. " kept. Capture is active"
@@ -139,13 +156,22 @@ S.Register("support", function(w)
     -----------------------------------------------------------------------
     local listW = math.floor(width * .42)
     local paneX, paneW = listW + 14, width - listW - 14
-    local function List(v, top, paint, select)
+    local function List(v, top, paint, select, count, menu)
+        local ROWS = count or ROWS
         local rows, scroll, entries = {}, 0, {}
         local holder = C.Frame(ctx, "Frame", v)
         U.Place(holder, v, 0, top, listW, ROWS * 62)
         local empty = Text(holder, "", "note", 14, 20, listW - 28, 6)
         for i = 1, ROWS do
             local row = U.QuietCard(holder, 0, (i - 1) * 62, listW, 58, function() if rows[i].entry then select(rows[i].entry) end end)
+            if menu then
+                row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                row:SetScript("OnClick", function(self, button)
+                    if not self.entry then return end
+                    if R.UIFeedback then R.UIFeedback.Play("select") end
+                    if button == "RightButton" then menu(self, self.entry) else select(self.entry) end
+                end)
+            end
             row.title = Text(row, "", "controlLabel", 14, 8, listW - 110, 1)
             row.sub = Text(row, "", "supporting", 14, 32, listW - 28, 1)
             row.side = Text(row, "", "supporting", listW - 96, 8, 82, 1)
@@ -175,102 +201,154 @@ S.Register("support", function(w)
     -----------------------------------------------------------------------
     do
         local v = View("journal")
-        local selected, query, filter, technical = nil, "", "all", false
-        local note, other, problem = "", "", nil
+        local selected, query, filter, technical = nil, "", "all", true
+        local note, to, problem = "", "", nil
+        local toFor, traceFor
         local search = C.Input(ctx, v, listW, "", function(value, _, user) if user then query = value:lower(); Refresh() end end)
         U.Place(search, v, 0, 10, listW); U.Hint(search, "Search feature or message")
-        local filters = C.Segmented(ctx, v, listW, { { value = "all", label = "All" }, { value = "new", label = "New" }, { value = "unclear", label = "Source unclear" } },
-            "all", function(value) filter = value; Refresh() end)
+        local filters = C.Segmented(ctx, v, listW, { { value = "all", label = "All" }, { value = "new", label = "New" }, { value = "other", label = "Other addons" },
+            { value = "unclear", label = "Unclear" } }, "all", function(value) filter = value; Refresh() end)
         U.Place(filters, v, 0, 48)
 
         local pane = U.Panel(v, paneX, 10, paneW, HEIGHT - 62)
         local hint = Text(pane, "Choose an incident to see what happened.", "note", 18, 20, paneW - 36, 3)
         local body = C.Frame(ctx, "Frame", pane)
         body:SetAllPoints(pane)
-        local title = Text(body, "", "title", 18, 14, paneW - 36, 1)
-        local summary = Text(body, "", "body", 18, 48, paneW - 36, 3)
-        local facts = Text(body, "", "supporting", 18, 100, paneW - 36, 6)
-        local delivery = Text(body, "", "controlLabel", 18, 204, paneW - 36, 3)
-        local noteBox = C.Input(ctx, body, paneW - 36, "", function(value, _, user) if user then note = value end end)
-        U.Place(noteBox, body, 18, 256, paneW - 36); U.Hint(noteBox, "Add a short note about what you were doing (optional)")
-        noteBox:SetMaxLetters(500)
-        local half = math.floor((paneW - 46) / 2)
+        local inner = paneW - 36
+        local half = math.floor((inner - 10) / 2)
+
         local function Selected() return selected and SP.Find(selected) end
-        local function Send(name)
+        local function Choose(fp)
+            selected, problem, note = fp, nil, ""
+            SP.MarkRead(fp)
+        end
+        local function CopyReport(fp)
+            local inc = SP.Find(fp)
+            if inc then Copy("Error report", P.Format(P.Build(inc, fp == selected and note or nil))) end
+        end
+        -- One set of actions for an incident: the right-click menu on its row and the button beside its name
+        local function Actions(fp)
+            local inc = fp and SP.Find(fp)
+            if not inc or S.reviewPrivacy then return {} end
+            return {
+                { label = "Copy report", action = function() CopyReport(fp) end },
+                { label = inc.read and "Mark as new" or "Mark as read", action = function() SP.MarkRead(fp, not inc.read); Refresh() end },
+                { label = SP.ignored[fp] and "Ignored this session" or "Ignore this session", disabled = SP.ignored[fp] == true,
+                    action = function() SP.Ignore(fp); Refresh() end },
+                { label = "Delete", destructive = true, action = function()
+                    U.Confirm(w, "Delete this incident from the journal?", function() SP.Remove(fp); Refresh() end,
+                        { title = "Delete incident", accept = "Delete" })
+                end },
+            }
+        end
+
+        -- What happened
+        local title = Text(body, "", "title", 18, 16, inner - 40, 1)
+        local moreMenu
+        local moreButton = C.IconButton(ctx, body, 28, "overflow", "Actions", function() moreMenu:OpenMenu() end)
+        U.Place(moreButton, body, paneW - 46, 14)
+        moreMenu = C.ContextMenu(ctx, moreButton, 220, function() return Actions(selected) end)
+        local summary = Text(body, "", "body", 18, 50, inner, 2)
+        local FACTS = { "First seen", "Last seen", "Occurrences", "Source", "TwichUI", "Build" }
+        local values = {}
+        for i, label in ipairs(FACTS) do
+            local x = 18 + ((i - 1) % 2) * (half + 10)
+            local y = 96 + math.floor((i - 1) / 2) * 24
+            Text(body, label, "note", x, y, 100, 1)
+            values[i] = Text(body, "", "body", x + 104, y, half - 104, 1)
+        end
+
+        -- Sending it
+        local rule = C.Divider(ctx, body); U.Place(rule, body, 18, 176, inner)
+        Text(body, "Send this report", "sectionTitle", 18, 188, half, 1)
+        local delivery = Text(body, "", "supporting", 28 + half, 192, half, 2)
+        delivery:SetJustifyH("RIGHT")
+        local noteBox = C.Input(ctx, body, inner, "", function(value, _, user) if user then note = value end end)
+        U.Place(noteBox, body, 18, 224, inner); U.Hint(noteBox, "Add a short note about what you were doing (optional)")
+        noteBox:SetMaxLetters(500)
+        local toBox = C.Input(ctx, body, half, "", function(value, _, user) if user then to, problem = value, nil; Refresh() end end)
+        U.Place(toBox, body, 18, 264, half); U.Hint(toBox, "Who to send it to")
+        local remember = U.Button(body, "Remember as my recipient", 28 + half, 264, half, function()
+            local ok, why = SP.SetRecipient(to)
+            problem = not ok and why or nil
+            if ok then toFor = nil end
+            Refresh()
+        end)
+        local send = U.Button(body, "Send", 18, 304, half, function()
             if S.reviewPrivacy or not Selected() then return end
-            local ok, why = SP.Send(selected, name, note)
+            local ok, why = SP.Send(selected, to, note)
             problem = not ok and why or nil
             Refresh()
-        end
-        local send = U.Button(body, "Send", 18, 294, half, function() Send() end, "primary")
-        local copyOne = U.Button(body, "Copy report", 28 + half, 294, half, function()
-            local inc = Selected()
-            if inc then Copy("Error report", P.Format(P.Build(inc, note))) end
-        end)
-        local otherBox = C.Input(ctx, body, half, "", function(value, _, user) if user then other = value end end)
-        U.Place(otherBox, body, 18, 332, half); U.Hint(otherBox, "Another player's name")
-        local sendOther = U.Button(body, "Send report to…", 28 + half, 332, half, function()
-            if other:match("%S") then Send(other) else problem = "Type a name first, or target them and type it."; Refresh() end
-        end)
-        local includes = Text(body, "Sends: the error message and stack, TwichUI and game versions, times, counts, what TwichUI was doing just before, and your note. No chat, friends, settings or account details.",
-            "note", 18, 370, paneW - 36, 3)
-        local third = math.floor((paneW - 52) / 3)
-        local read = U.Button(body, "Mark as read", 18, 430, third, function()
-            local inc = Selected()
-            if inc then SP.MarkRead(selected, not inc.read) end
-        end)
-        local ignore = U.Button(body, "Ignore this session", 26 + third, 430, third, function() if selected then SP.Ignore(selected); Refresh() end end)
-        local delete = U.Button(body, "Delete", 34 + third * 2, 430, third, function()
-            if not selected then return end
-            local fp = selected
-            U.Confirm(w, "Delete this incident from the journal?", function() SP.Remove(fp) end, { title = "Delete incident", accept = "Delete" })
+        end, "primary")
+        U.Button(body, "Copy report", 28 + half, 304, half, function() CopyReport(selected) end)
+        Text(body, "Sends: the error and its stack, addon and game versions, times, counts, what TwichUI was doing just before, and your note. No chat, friends, settings or account details.",
+            "note", 18, 344, inner, 2)
+
+        -- The technical details, in their own scrolling box whose text can be selected and copied
+        local rule2 = C.Divider(ctx, body); U.Place(rule2, body, 18, 394, inner)
+        local toggle = C.Disclosure(ctx, body, half, "Technical details", technical, function(on) technical = on; Refresh() end)
+        U.Place(toggle, body, 18, 404)
+        local wellH = HEIGHT - 62 - 456
+        local well = U.Panel(body, 18, 440, inner, wellH, "worked_iron")
+        local scroll = C.Scroll(ctx, well)
+        U.Place(scroll, well, 10, 8, inner - 34, wellH - 16)
+        local trace = ReadOnly(scroll, inner - 44)
+        local selectAll = U.Button(body, "Select all to copy", paneW - 18 - 190, 404, 190, function()
+            trace:SetFocus(); trace:HighlightText()
+        end, "secondary", 28)
+
+        local clearAll = U.Button(v, "Clear all errors", 0, 0, listW, function()
+            if S.reviewPrivacy then return end
+            U.Confirm(w, "Remove every recorded incident from your journal? Received reports are kept.",
+                function() selected = nil; SP.Clear(); Refresh() end, { title = "Clear all errors", accept = "Clear all" })
         end, "destructive")
-        local toggle = U.Button(body, "Show technical details", 18, 470, 220, function() technical = not technical; Refresh() end)
-        local scroll = C.Scroll(ctx, body)
-        U.Place(scroll, body, 18, 508, paneW - 52, HEIGHT - 62 - 520)
-        local content = scroll:GetScrollChild()
-        local trace = C.Text(ctx, content, "supporting", "", "supportText")
-        trace:SetPoint("TOPLEFT"); trace:SetWidth(paneW - 60); trace:SetJustifyH("LEFT"); trace:SetWordWrap(true)
+        U.Place(clearAll, v, 0, HEIGHT - 84)
 
         local Fill = List(v, 86, function(row, inc)
-            row.title:SetText(Line1(inc.feature, 60))
+            row.title:SetText(Line1(inc.feature, 60) .. (inc.ownership == "other" and " (other addon)" or ""))
             row.sub:SetText(Line1((inc.message:gsub("Interface[/\\]AddOns[/\\]", "")), 90))
             row.side:SetText((inc.read and "" or "New · ") .. "×" .. inc.count)
             row:SetSelected(inc.fp == selected)
-        end, function(inc)
-            selected, note, problem, technical = inc.fp, "", nil, false
-            noteBox:SetText(""); scroll:SetVerticalScroll(0)
-            SP.MarkRead(inc.fp)
-            Refresh()
+        end, function(inc) Choose(inc.fp); Refresh() end, 8, function(row, inc)
+            Choose(inc.fp); Refresh()
+            row.menu = row.menu or C.ContextMenu(ctx, row, 220, function() return Actions(row.entry and row.entry.fp) end)
+            row.menu:CloseMenu(); row.menu:OpenMenu()
         end)
 
         painters.journal = function()
             if SP.focus then
-                selected, SP.focus, note, problem, technical = SP.focus, nil, "", nil, false
-                noteBox:SetText("")
+                selected, SP.focus, note, problem = SP.focus, nil, "", nil
                 local inc = SP.Find(selected)
                 if inc then inc.read = true end
             end
             local list = {}
             for _, inc in ipairs(SP.Incidents()) do
-                if (filter == "all" or (filter == "new" and not inc.read) or (filter == "unclear" and inc.ownership == "unknown"))
+                if (filter == "all" or (filter == "new" and not inc.read) or (filter == "unclear" and inc.ownership == "unknown")
+                    or (filter == "other" and inc.ownership == "other"))
                     and (query == "" or (inc.feature .. " " .. inc.message):lower():find(query, 1, true)) then
                     list[#list + 1] = inc
                 end
             end
             table.sort(list, function(a, b) return a.last > b.last end)
-            Fill(list, #SP.Incidents() == 0 and "Nothing has been recorded. Errors from TwichUI appear here." or "Nothing matches.")
+            Fill(list, #SP.Incidents() == 0 and (SP.Get("others") and "Nothing has been recorded." or "Nothing has been recorded. Errors from TwichUI appear here.")
+                or "Nothing matches.")
+            clearAll:SetEnabled(#SP.Incidents() > 0 and not S.reviewPrivacy)
             local inc = Selected()
             hint:SetShown(not inc); body:SetShown(inc ~= nil)
-            if not inc then return end
+            if not inc then traceFor = nil; return end
             title:SetText(Line1(inc.feature, 60))
             summary:SetText(Plain(P.Summary(inc)) .. (inc.ownership == "unknown" and " TwichUI was involved, but it isn't certain it caused this." or ""))
-            facts:SetText(table.concat({
-                "First seen " .. When(inc.first) .. "   Last seen " .. When(inc.last),
-                Plural(inc.count, "occurrence") .. (inc.combat and "   First happened in combat" or ""),
-                "TwichUI " .. Plain(inc.version) .. "   Build " .. Plain(inc.build),
-                "Source: " .. Plain(inc.module) .. " " .. Plain(inc.file or "") .. (inc.line and (":" .. inc.line) or ""),
-            }, "\n"))
+            local facts = { When(inc.first), When(inc.last), Plural(inc.count, "time") .. (inc.combat and ", first in combat" or ""),
+                Plain(inc.file or inc.module or "") .. (inc.line and (":" .. inc.line) or ""),
+                Plain(inc.version) .. (inc.addonVersion and (" (addon " .. Plain(inc.addonVersion) .. ")") or ""), Plain(inc.build) }
+            for i, value in ipairs(values) do value:SetText(facts[i]) end
+
+            local saved = SP.Recipient()
+            if toFor ~= (selected .. "\1" .. (saved or "")) then
+                toFor, to = selected .. "\1" .. (saved or ""), saved or ""
+                toBox:SetText(to); noteBox:SetText(note)
+            end
+            local named = to:match("%S") ~= nil
             local d = SP.outgoing and SP.outgoing.fp == inc.fp and SP.outgoing or inc.delivery
             -- a send that was still open when the game closed was never confirmed
             if d and d ~= SP.outgoing and (d.stage == "sending" or d.stage == "waiting") then
@@ -279,20 +357,21 @@ S.Register("support", function(w)
             delivery:SetText(problem and Plain(problem) or (Plain(SP.DeliveryText(d)) .. (d and d.reason and ("\n" .. Plain(d.reason)) or "")))
             if d and d.stage == "delivered" then delivery:SetTextColor(.56, .72, .36)
             elseif problem or d and d.stage == "failed" then delivery:SetTextColor(.90, .68, .30)
-            else delivery:SetTextColor(ctx:Color("bodyText")) end
-            local to = SP.Recipient()
+            else delivery:SetTextColor(ctx:Color("supportText")) end
             local busy = SP.outgoing and (SP.outgoing.stage == "sending" or SP.outgoing.stage == "waiting")
-            send:SetLabel(to and ("Send to " .. Short(to)) or "No recipient chosen")
-            send:SetEnabled(to ~= nil and not busy and not S.reviewPrivacy)
-            sendOther:SetEnabled(not busy and not S.reviewPrivacy)
-            read:SetLabel(inc.read and "Mark as new" or "Mark as read")
-            ignore:SetLabel(SP.ignored[inc.fp] and "Ignored this session" or "Ignore this session")
-            ignore:SetEnabled(not SP.ignored[inc.fp])
-            toggle:SetLabel(technical and "Hide technical details" or "Show technical details")
-            scroll:SetShown(technical)
+            send:SetLabel(named and ("Send to " .. Short(to)) or "Send report")
+            send:SetEnabled(named and not busy and not S.reviewPrivacy)
+            remember:SetLabel(saved and to == saved and "Your recipient" or "Remember as my recipient")
+            remember:SetEnabled(named and to ~= saved and not S.reviewPrivacy)
+
+            well:SetShown(technical); selectAll:SetShown(technical)
             if technical then
-                trace:SetText(Plain(inc.message) .. "\n\n" .. Plain(inc.stack or "No stack was available."))
-                content:SetSize(paneW - 60, math.max(1, trace:GetStringHeight() + 8))
+                local text = Plain(inc.message) .. "\n\n" .. Plain(inc.stack or "No stack was available.")
+                local key = selected .. "\1" .. text
+                if traceFor ~= key then
+                    traceFor = key
+                    trace:ClearFocus(); trace:Show_(text)
+                end
             end
         end
     end
@@ -557,11 +636,11 @@ S.Register("support", function(w)
             if n then Save(n) else result:SetText("Target a player first.") end
         end)
         U.Button(left, "Remove", 32 + third * 2, 82, third, function() Save(nil) end)
-        Fields(left, { "capture", "keep", "receive" }, 190)
-        U.Button(left, "Clear history", 16, 340, half - 32, function()
+        local under = Fields(left, { "capture", "others", "keep", "receive" }, 180)
+        U.Button(left, "Clear history", 16, under + 4, half - 32, function()
             U.Confirm(w, "Remove every recorded incident from your journal? Received reports are kept.", SP.Clear, { title = "Clear history", accept = "Clear" })
         end, "destructive")
-        Text(left, "History and the recipient are kept for the whole account. Changing profiles doesn't touch them.", "note", 16, 382, half - 32, 3)
+        Text(left, "History and the recipient are kept for the whole account. Changing profiles doesn't touch them.", "note", 16, under + 46, half - 32, 3)
         local right = U.Panel(v, half + 14, 10, half, 520)
         Text(right, "Notifications", "sectionTitle", 16, 14, half - 32, 1)
         Fields(right, { "notify", "combat", "place", "sound", "soundName", "test", "mute" }, 46)

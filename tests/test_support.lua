@@ -6,6 +6,8 @@ local c = MakeClient("Rich", { "!!!TwichUI" })
 c.TwichUIDB = { modules = {} }
 local SECRET = {}
 c.issecretvalue = function(v) return v == SECRET end
+local events = {}
+c.EventRegistry = { RegisterCallback = function(_, name, fn, owner) events[name] = function(...) fn(owner, ...) end end }
 for _, f in ipairs({ "Capture", "Report", "Share" }) do
   local chunk = assert(loadfile(ROOT .. "support/" .. f .. ".lua")); setfenv(chunk, c); chunk("!!!TwichUI", {})
 end
@@ -83,6 +85,27 @@ for i = 1, 20 do Arrive("Spam-Realm", inc.fp .. "-" .. i) end
 assert(#S.Inbox() == 12 and answers[#answers].code == "busy")
 S.Set("receive", false); Arrive("Cal-Realm")
 assert(answers[#answers].code == "off" and #S.Inbox() == 12)
+
+-- BugGrabber takes the client's handler: its event carries an id, and the error is looked up with it.
+S.Clear()
+local grabbed = { message = msg, stack = Stack("!!!TwichUI/auction/Host.lua") }
+c.BugGrabber = { GetErrorByID = function(_, id) if id == tostring(grabbed) then return grabbed end end }
+c.FireEvent("PLAYER_LOGIN")
+assert(S.source == "buggrabber")
+assert(events["BugGrabber.BugGrabbed"], "listening")(tostring(grabbed))
+assert(#S.Incidents() == 1 and S.Incidents()[1].ownership == "ours" and S.heard.grabber == 1)
+assert(#S.Status() == 3)
+
+-- Other addons: nothing until asked for, then under their own name and never as ours.
+S.Clear()
+local theirs = A .. "Other/x.lua:1: boom"
+S.Capture(theirs, Stack("Other/x.lua"), {}); assert(#S.Incidents() == 0)
+S.Set("others", true); c.NOW = (c.NOW or 0) + 11
+S.Capture(theirs, Stack("Other/x.lua"), {})
+local other = S.Incidents()[1]
+assert(other and other.ownership == "other" and other.feature == "Other" and other.module == "Other")
+assert(P.Format(P.Build(other)):find("not TwichUI", 1, true) and P.Clean(P.Build(other)).ownership == "other")
+S.Set("others", false); S.Capture(theirs, Stack("Other/x.lua"), {}); assert(other.count == 1, "off again")
 
 -- Ignore and clear.
 S.Ignore(inc.fp); assert(S.ignored[inc.fp])
