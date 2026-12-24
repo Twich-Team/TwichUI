@@ -5,7 +5,8 @@ local DIR = ROOT .. "../!!!TwichUI/timeflow/"
 local now, combat = 100, false
 local cooldown
 
-TwichUI, TwichUIDB = { Fault = function(_, e) error(e) end }, {}
+TwichUI, TwichUIDB = { PATH = "", Fault = function(_, e) error(e) end, OnInit = function() end, On = function() end,
+    Enabled = function() return false end, RegisterModuleRefresh = function() end }, {}
 issecretvalue = function() return false end
 GetTime = function() return now end
 InCombatLockdown = function() return combat end
@@ -14,7 +15,7 @@ C_Spell = {
     GetSpellCooldown = function() return cooldown end,
     GetSpellCooldownDuration = function() return { HasSecretValues = function() return false end } end,
 }
-for _, file in ipairs({ "Config", "Style", "Provider", "Sample" }) do assert(loadfile(DIR .. file .. ".lua"))() end
+for _, file in ipairs({ "Config", "Style", "Provider", "Sample", "View", "Main" }) do assert(loadfile(DIR .. file .. ".lua"))() end
 local C, S, P, Sample = TwichUI.TimeflowConfig, TwichUI.TimeflowStyle, TwichUI.TimeflowProvider, TwichUI.TimeflowSample
 
 -- configuration: reading writes nothing, bad values are refused, rules and position survive a reset
@@ -65,6 +66,24 @@ cooldown = nil; log = {}; P.Refresh(nil)                        -- a failed read
 assert(#log == 0 and P.Busy())
 P.SetTracked({})
 assert(not P.Busy())
+
+-- the side dock leaves the side when the rail sits at that screen edge
+local M = TwichUI.Timeflow
+local style = { dock = true, dockSide = "before", direction = "left", width = 440, iconSize = 28, iconGap = 2,
+    fontSize = 11, frameScale = 100, laneHeight = 40, x = 0, y = -190 }
+assert(M.FitDock(style, 1920, 1080) == "before")
+style.x = -700; assert(M.FitDock(style, 1920, 1080) == "above")
+style.y = 500; assert(M.FitDock(style, 1920, 1080) == "below")
+style.direction = "right"; assert(M.FitDock(style, 1920, 1080) == "before")   -- mirrored: the dock is on the far side
+style.x = 700; assert(M.FitDock(style, 1920, 1080) ~= "before")
+
+-- a recharge is confirmed at once: the global cooldown never applies to it
+C_Spell.GetSpellCharges = function() return { maxCharges = 2, isActive = cooldown.isActive } end
+C_Spell.GetSpellChargeDuration = C_Spell.GetSpellCooldownDuration
+P.SetTracked({ { source = "spell", name = "Charged", id = 2 } })
+assert(run("SPELL_UPDATE_CHARGES", true) == "Ride" and run(nil, false) == "Idle Complete")
+P.SetTracked({})
+C_Spell.GetSpellCharges = function() return nil end
 
 -- sample playback: every scenario plays through on a stub renderer, and finished abilities complete
 local done, view = 0, {}

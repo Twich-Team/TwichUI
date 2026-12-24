@@ -90,6 +90,7 @@ local function Decorate(e)
     e.ready = C.Rule(e.name, "ready") or "pulse"
     local countdown = C.Rule(e.name, "countdown")
     e.countdown = countdown == nil or countdown
+    e.sound = C.Rule(e.name, "sound") == true or e.ready == "sound"
 end
 
 -- Rebuilds K.all. rescan reads the spellbook and bars again (never in combat).

@@ -1835,7 +1835,7 @@ return {
     "Timeflow #48 header \"Tracked abilities\" tip:-",
     "Timeflow #49 checkbox \"Track my cooldowns automatically\" in:\"Tracked abilities\" TWICHUI_timeflowAutoTrack tip:c5aac6a0",
     "Timeflow #50 slider \"Shortest cooldown to track (seconds)\" in:\"Tracked abilities\" TWICHUI_timeflowMinCooldown tip:-",
-    "Timeflow #51 checkbox \"Items on my action bars (experimental)\" in:\"Tracked abilities\" TWICHUI_timeflowItems tip:c82736ff",
+    "Timeflow #51 checkbox \"Items on my action bars (experimental)\" in:\"Tracked abilities\" TWICHUI_timeflowItems tip:0782355a",
     "Notifications #1 header \"Accessibility\" tip:8cdd78cb",
     "Notifications #2 checkbox \"Reduced motion\" in:\"Accessibility\" TWICHUI_arrivalReducedMotion tip:6fa8ee13",
     "Notifications #3 header \"Zone arrival\" tip:bb27fb6c",
