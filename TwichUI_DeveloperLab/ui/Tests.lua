@@ -11,8 +11,9 @@ local LAB = "TwichUI_TestLab"
 local RAIL, DETAIL, TOP = 300, 420, 74
 local STATUS = { pass = "ok", fail = "bad", error = "bad", timeout = "bad", skipped = "unknown", stopped = "wait", pending = "wait", running = "warn" }
 local COLOR = { pass = "success", fail = "error", error = "error", timeout = "error", skipped = "supportText", stopped = "supportText" }
--- opt-in groups offered here as well as the ones that wait for a person
-local HERE = { perf = true }
+-- groups that only a screenshot capture drives: they are offered as captures, not as tests
+local CAPTURED = { adventure = true, tracker = true, ["tracker-designer"] = true, navigation = true, atlas = true,
+    ["design-studio"] = true, ["migration-review"] = true, ["visual-modernization"] = true }
 local CAPTURES = "captures"
 
 local page, view = {}, { group = nil, query = "", filter = "all", results = {}, byId = {}, pick = nil }
@@ -36,7 +37,7 @@ local function Groups()
     local TL, out = Lab(), {}
     for _, id in ipairs(TL.categoryOrder) do
         local cat = TL.categories[id]
-        if (not cat.optin or cat.guided or HERE[id]) and TL.Count(id) > 0 then out[#out + 1] = cat end
+        if not CAPTURED[id] and TL.Count(id) > 0 then out[#out + 1] = cat end
     end
     return out
 end
@@ -108,8 +109,9 @@ local function DrawDetails()
     local case = view.pick and Lab().cases[view.pick]
     page.runOne:SetShown(case ~= nil)
     if not case then
-        d.title:SetText("Details")
-        d.body:SetText("Pick a test to see what it checked.")
+        local cat = view.group and Lab().categories[view.group]
+        d.title:SetText(cat and cat.label or "Details")
+        d.body:SetText((cat and cat.blurb ~= "" and (cat.blurb .. "\n\n") or "") .. "Pick a test to see what it checked.")
     else
         d.title:SetText(case.id)
         local r = view.byId[case.id]
@@ -248,11 +250,18 @@ function T.Run(list, cats)
     local asks = false
     for _, c in ipairs(list) do view.byId[c.id] = nil; asks = asks or c.class == "guided" end
     local back = asks and Aside() or function() end
-    local started, reason = Lab().Runner.Start(list, { cats = cats or {},
+    if not cats then   -- the report and the saved evidence are named after the groups that ran
+        cats = {}
+        local seen = {}
+        for _, c in ipairs(list) do if not seen[c.cat] then seen[c.cat] = true; cats[#cats + 1] = c.cat end end
+    end
+    local started, reason = Lab().Runner.Start(list, { cats = cats,
         onProgress = function(p) Keep(p.results); if page.panel:IsVisible() then Draw() end end,
         onDone = function(sum)
             Keep(sum.results)
             DL.History.Tests(sum)
+            local lab = Lab()   -- the same saved evidence an ordinary run has always written
+            if lab.Report and lab.Live then lab.Live.Export(sum, lab.Report.Build(sum)) end
             back()
             page.note:SetText(sum.ended == "complete" and "Saved with the Lab's runs. /reload writes them to disk."
                 or "Stopped early: " .. tostring(sum.ended) .. ".")
