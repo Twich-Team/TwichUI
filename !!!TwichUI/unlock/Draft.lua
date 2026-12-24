@@ -146,7 +146,8 @@ end
 
 function D:SetField(id, key, value)
     local v, spec = self.values[id], U.Get(id)
-    if self:Locked(id) then return false end
+    -- size and layout are the feature's own settings: they stay editable when something else places it
+    if not (v and spec) then return false end
     for _, f in ipairs(spec.fields) do
         if f.key == key then
             if f.kind == "number" then
@@ -184,14 +185,15 @@ function D:SetAnchorOffset(id, x, y)
 end
 
 function D:Reset(id)
-    if self:Locked(id) then return false end
     local spec, v = U.Get(id), self.values[id]
-    self.anchors[id] = nil
+    if not (spec and v) then return false end
+    local locked = self:Locked(id)
+    if not locked then self.anchors[id] = nil end
     for _, f in ipairs(spec.fields) do
         if f.default ~= nil then v[f.key] = f.default end
     end
     v.w, v.h = spec.size(v)
-    v.x, v.y = spec.default()
+    if not locked then v.x, v.y = spec.default() end
     Settle(self)
     return true
 end
@@ -297,12 +299,14 @@ function D:Commit()
     local count, failed = 0, nil
     for _, id in ipairs(self:Changed()) do
         local spec, v, old = U.Get(id), self.values[id], self.original.values[id]
-        if not U.Owner(spec).locked then
+        do
+            local locked = U.Owner(spec).locked
             local ok, err = pcall(function()
                 for _, f in ipairs(spec.fields) do
                     if v[f.key] ~= old[f.key] then f.set(v[f.key]) end
                 end
                 -- after the fields: a new scale or size can change how the place is converted and saved
+                if locked then return end
                 if v.x ~= old.x or v.y ~= old.y or v.w ~= old.w or v.h ~= old.h then spec.setPosition(v.x, v.y, v) end
             end)
             if ok then count = count + 1 else failed = err R.Fault("unlock mode", err) end
