@@ -246,9 +246,57 @@ local function Presets(parent, width, w)
     return 30 + 2 * 88
 end
 
+local CLASSES = { { "ALL", "Everyone" }, { "PRIEST", "Priest" }, { "DRUID", "Druid" }, { "MAGE", "Mage" },
+    { "PALADIN", "Paladin" }, { "WARLOCK", "Warlock" }, { "HUNTER", "Hunter" }, { "SHAMAN", "Shaman" },
+    { "WARRIOR", "Warrior" }, { "ROGUE", "Rogue" } }
+
+-- The buffs left out by default, each with its icon and a switch. On means it shows on the bars.
+local function DefaultIgnores(parent, width, w, top)
+    local Ignores, Config, E = R.AuraweaveIgnores, R.AuraweaveConfig, U.RuleEditor
+    U.Section(parent, "Hidden by default", 0, top, width)
+    local note = U.Text(parent, "Long buffs you rarely need to watch are left off helpful bars. Switch one on to show it. This works on your own and friendly players' buffs.",
+        "caption", 0, top + 30, width)
+    local y = top + 30 + math.max(30, note:GetStringHeight()) + 8
+    local order = {}
+    local mine = UnitClass and select(2, UnitClass("player"))
+    for _, class in ipairs(CLASSES) do
+        if class[1] == "ALL" or class[1] ~= mine then order[#order + 1] = class
+        else table.insert(order, 1, class) end
+    end
+    local columns = width >= 520 and 2 or 1
+    local cell = math.floor((width - (columns - 1) * 24) / columns)
+    for _, class in ipairs(order) do
+        local n = 0
+        for _, group in ipairs(Ignores.GROUPS) do
+            if group[2] == class[1] then
+                if n == 0 then U.Text(parent, class[2], "controlLabel", 0, y, width); y = y + 24 end
+                local x, row = (n % columns) * (cell + 24), y + math.floor(n / columns) * 34
+                local icon = parent:CreateTexture(nil, "ARTWORK")
+                icon:SetTexture(group[4]); icon:SetTexCoord(.07, .93, .07, .93)
+                U.Place(icon, parent, x, row, 26, 26)
+                U.Text(parent, group[3], "body", x + 36, row + 6, cell - 36 - E.SWITCH_W - 8)
+                local key = group[1]
+                local switch = E.Switch(parent, w.ctx, function(value)
+                    if not S.reviewPrivacy then Ignores.SetShown(key, value) end
+                end, { on = "Shown on the bars", off = "Hidden from the bars", text = group[3] })
+                U.Place(switch, parent, x + cell - E.SWITCH_W, row + 1)
+                local function Paint()
+                    switch:SetValue(Ignores.IsShown(key))
+                    switch:SetEnabled(Config.CanEdit())
+                end
+                U.OnRefresh(parent, Paint)
+                Paint()
+                n = n + 1
+            end
+        end
+        if n > 0 then y = y + math.ceil(n / columns) * 34 + 10 end
+    end
+    return y
+end
+
 local function HiddenSpells(parent, width, w)
     local Page, Config = R.AuraweaveSettings, R.AuraweaveConfig
-    U.Section(parent, "Hidden effects", 0, 0, width)
+    U.Section(parent, "Also hide by spell ID", 0, 0, width)
     local note = U.Text(parent, "Up to 12 exact spell IDs, separated by commas. The game may not match helpful effects on enemies or harmful effects on friends.",
         "caption", 0, 30, width)
     local top = 30 + math.max(30, note:GetStringHeight()) + 10
@@ -275,7 +323,7 @@ local function HiddenSpells(parent, width, w)
         U.OnRefresh(parent, Paint)
         Paint()
     end
-    return top + #Page.spells * 62
+    return DefaultIgnores(parent, width, w, top + #Page.spells * 62 + 8)
 end
 
 -- A module export carries the whole design, including group overrides. It is reviewed before it is applied.

@@ -142,3 +142,10 @@ this appearance. Native fonts/material rendering, zero-fill behavior, motion
 lifecycle, combat, anchors and CPU/memory still need actual-client evidence.
 The owner approves the candidate before release; this work authorizes no merge,
 tag or publication.
+
+## Default ignores
+
+`auraweave/Ignores.lua` lists long, out-of-combat buffs left off helpful bars (class buffs by class, food,
+flasks and elixirs, scrolls, world buffs, mounts), with IDs from client build 1.60.1.71427. The player
+turns a group back on under Effects; `defaultsShown` saves those choices. The game applies spell exclusions
+only where it allows identity filtering, such as buffs on friendly players.

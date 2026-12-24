@@ -65,6 +65,11 @@ local function Candidates(group)
     local out=C.Get("timedOnly") and {maxDuration=C.Get("maxDuration")} or {}
     local list=C.Get(group.scope.."HiddenSpells")
     local hidden=list and list~="none" and C.SpellMap(list) or nil
+    local defaults=R.AuraweaveIgnores and R.AuraweaveIgnores.Hidden(group.scope)
+    if defaults then
+        hidden=hidden or {}
+        for id in pairs(defaults) do hidden[id]=true end
+    end
     if group.ids then
         -- A color group. The game tests exact spells only where it allows it (debuffs on enemies, buffs on
         -- friends); elsewhere this group stays empty and the aura shows in the plain group of its kind.

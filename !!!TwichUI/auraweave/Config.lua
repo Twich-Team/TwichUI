@@ -94,6 +94,13 @@ for key,value in pairs(additions) do C.DEFAULTS[key]=value end
 -- They remain module-only and never depend on observing live aura identity.
 C.DEFAULTS.helpfulHiddenSpells,C.DEFAULTS.harmfulHiddenSpells="none","none"
 C.SPELL_LISTS={helpfulHiddenSpells=true,harmfulHiddenSpells=true}
+-- Default ignore groups the player turned back on (see Ignores.lua).
+C.DEFAULTS.defaultsShown="none"
+local function ValidNames(value)
+    if value=="none" then return true end
+    return #value<=600 and value:match("^[%a,]+$")~=nil and not value:find(",,",1,true)
+        and not value:find("^,") and not value:find(",$")
+end
 function C.SpellMap(value)
     if value=="none" or value=="" then return {} end
     if type(value)~="string" or #value>100 or value:find("%c") then return nil end
@@ -164,6 +171,7 @@ function C.Valid(key, value)
     end
     if type(default) ~= "string" then return true end
     if C.SPELL_LISTS[key] then return value~="" and C.SpellMap(value)~=nil end
+    if key=="defaultsShown" then return ValidNames(value) end
     if C.COLORS[key] then return #value==8 and value:match("^%x+$")~=nil end
     if C.STRINGS[key] then return #value>0 and #value<=80 and value:match("%S")~=nil and not value:find("[%c=|]") end
     return C.ENUM[key] and C.ENUM[key][value] == true or false
@@ -246,7 +254,7 @@ function C.Set(key,value,scope)
 end
 local sections = {
     design = C.SCOPED,
-    auras = {helpful=true,harmful=true,onlyMine=true,timedOnly=true,maxDuration=true,helpfulLimit=true,harmfulLimit=true,sort=true,descending=true,helpfulHiddenSpells=true,harmfulHiddenSpells=true},
+    auras = {helpful=true,harmful=true,onlyMine=true,timedOnly=true,maxDuration=true,helpfulLimit=true,harmfulLimit=true,sort=true,descending=true,helpfulHiddenSpells=true,harmfulHiddenSpells=true,defaultsShown=true},
     position = {anchor=true,matchWidth=true,width=true,x=true,y=true,grow=true,scale=true},
 }
 function C.Reset(section,scope)
