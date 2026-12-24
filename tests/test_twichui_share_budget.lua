@@ -106,4 +106,4 @@ for i = 1, TC.LIMITS.values + 1 do bad.groups.general.modules["k" .. i] = true e
 Check(TC.CleanEntry(bad).why == "too-large", "an entry past the limit is still refused whole")
 
 if failures > 0 then error(failures .. " failure(s)") end
-print("whole-setup sharing budget: ok")
+print("OK: whole-setup sharing budget")
