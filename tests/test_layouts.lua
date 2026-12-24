@@ -362,12 +362,17 @@ do
     n = n + 1
     local p, covered = path, false
     while p do if R.TwichConfig.LOCAL[p] then covered = true end p = p:match("^(.*)%.[^.]+$") end
-    Check(not covered, path .. " is managed but kept local")
+    -- a layout also carries sizes and placement choices a setup share leaves alone, from a list of their own
+    if fields[path].layout then
+      Check(R.TwichConfig.LOCAL[path] == "place", path .. " is only a size or placement choice")
+    else
+      Check(not covered, path .. " is managed but kept local")
+    end
     Check(fields[path].scope == "profile", path .. " is in the profile")
   end
   Check(n > 50, "the managed TwichUI fields come from the schema: " .. n)
   for key, reason in pairs(R.TwichConfig.LOCAL) do
-    Check(fields[key] == nil, key .. " (" .. reason .. ") can't be written by a package")
+    Check(fields[key] == nil or (reason == "place" and fields[key].layout), key .. " (" .. reason .. ") can't be written by a package")
   end
 end
 
