@@ -33,7 +33,8 @@ end
 local function Now() return GetTime and GetTime() or 0 end
 local function Wipe(t) for k in pairs(t) do t[k] = nil end end
 
-local main, unitFrame, groupFrame
+local main, unitFrame
+local groupFrames = {}   -- [unit] = a frame listening to that one unit, so auras on everyone else never reach us
 local generation = 0           -- bumped when stopped: every timer of before then does nothing
 local pending = false
 local stale = { auras = true, weapon = true, tracking = true, bags = true, group = true, book = true, ranks = true }
@@ -343,11 +344,32 @@ local function GroupWanted()
     return BG.TypeEnabled("missingBuff")
 end
 
+local OnGroupAura   -- set below
+
+local function WatchUnits(prefix, count, on)
+    for i = 1, count do
+        local unit = prefix .. i
+        local frame = groupFrames[unit]
+        if on then
+            if not frame then
+                frame = CreateFrame("Frame")
+                frame:SetScript("OnEvent", Perf.Wrap("glows.group", function(_, _, changed) OnGroupAura(changed) end))
+                groupFrames[unit] = frame
+            end
+            if not frame:IsEventRegistered("UNIT_AURA") then frame:RegisterUnitEvent("UNIT_AURA", unit) end
+        elseif frame then
+            frame:UnregisterAllEvents()
+        end
+    end
+end
+
 local function UpdateGroupWatch()
     local want = GroupWanted()
-    if groupFrame then
-        if want and not groupFrame:IsEventRegistered("UNIT_AURA") then groupFrame:RegisterEvent("UNIT_AURA")
-        elseif not want and groupFrame:IsEventRegistered("UNIT_AURA") then groupFrame:UnregisterEvent("UNIT_AURA") end
+    if main then
+        -- the group as it is now: the last look may be from before a party became a raid
+        local group = want and ST.Context().group
+        WatchUnits("party", 4, group == "party")
+        WatchUnits("raid", 40, group == "raid")
     end
     if want and not groupTicking then
         groupTicking = true
@@ -520,7 +542,7 @@ local function OnEvent(event, a1, a2, a3, a4)
     Schedule()
 end
 
-local function OnGroupAura(unit)
+function OnGroupAura(unit)
     if type(unit) ~= "string" then return end
     if not (unit:find("^party%d") or unit:find("^raid%d")) then return end
     ST.UnitAurasChanged(unit)
@@ -534,8 +556,6 @@ local function Build()
     main:SetScript("OnEvent", Perf.Wrap("glows.event", function(_, event, ...) OnEvent(event, ...) end))
     unitFrame = CreateFrame("Frame")
     unitFrame:SetScript("OnEvent", Perf.Wrap("glows.unit", function(_, event, ...) OnEvent(event, ...) end))
-    groupFrame = CreateFrame("Frame")
-    groupFrame:SetScript("OnEvent", Perf.Wrap("glows.group", function(_, _, unit) OnGroupAura(unit) end))
 end
 
 local function StartRunning()
@@ -565,7 +585,8 @@ local function StopRunning()
     pending, polling, groupTicking = false, false, false
     if main then main:UnregisterAllEvents() end
     if unitFrame then unitFrame:UnregisterAllEvents() end
-    if groupFrame then groupFrame:UnregisterAllEvents() end
+    WatchUnits("party", 4, false)
+    WatchUnits("raid", 40, false)
     Wipe(active); Wipe(ordered); Wipe(readyBefore); Wipe(wakeAt); Wipe(pendingBlessing); Wipe(cache)
     lastDue = {}
     D.ClearAll()
