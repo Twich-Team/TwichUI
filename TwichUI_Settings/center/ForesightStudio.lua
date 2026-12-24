@@ -104,8 +104,15 @@ local function Visible(view, result)
     if not R:Enabled("reminders") then return No("Would not show: Foresight is turned off.") end
     if not view.enabled then return No("Would not show: this reminder is turned off.") end
     local class = UnitClassBase and UnitClassBase("player")
-    local applies, why = E.Applies(view, { character = RM.CharacterKey(), class = class })
-    if applies == R.ReminderConditions.NOMATCH then return No("Would not show: " .. (why or "it is not for this character.")) end
+    local me = RM.CharacterKey()
+    local applies, why = E.Applies(view, { character = me, class = class, isMe = R.Profiles.IsThisCharacter })
+    if applies == R.ReminderConditions.NOMATCH then
+        -- "Only Veylen" shown to Veylen explains nothing: say which saved names it has and what this one is
+        if view.scope.who == "characters" and me then
+            why = ("It is for %s, and this character is %s."):format(RE.Safe(table.concat(view.scope.characters, ", ")), RE.Safe(me))
+        end
+        return No("Would not show: " .. (why or "it is not for this character."))
+    end
     if applies == R.ReminderConditions.UNKNOWN then return { state = "unknown", words = why or "Who is playing is not known yet." } end
     if result == "success" then
         local delay = view.display.delay or 0
@@ -143,6 +150,10 @@ function F.Adapter(env, owner)
     local a = U.ForesightConditions.Adapter(env)
     a.canEdit = env.canEdit
     a.short = Short
+    a.entryIcon = function(entry)
+        local ok, cond = pcall(entry.make)
+        return ok and cond and GameIcon(cond) or nil
+    end
     a.icon = function(framed, entry) PaintIcon(framed, entry.cond) end
     a.outcome = {
         title = function() return "Show reminder" end,

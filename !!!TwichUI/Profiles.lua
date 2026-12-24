@@ -249,6 +249,26 @@ end
 -- This character, as profiles know it: "Name - Realm".
 function PF.Character() return me end
 
+-- Whether a stored "Name - Realm" means whoever is playing. A character can have been saved under another server
+-- label than the one it is known by now: the live label counts, and so does a same-named label that this character's
+-- profile is assigned to and no other character's GUID holds. Nothing stored is changed.
+function PF.IsThisCharacter(key)
+    if not IdentityText(key) then return false end
+    if key==me then return true end
+    local name,realm,guid=Identity()
+    if not name then return false end
+    if realm and key==name.." - "..realm then return true end
+    if key~=name and key:sub(1,#name+3)~=name.." - " then return false end
+    local _,state,_,keys=Store()
+    if not state or not keys or keys[key]~=state.live then return false end
+    local V=R.ProfileRecovery
+    if guid and V and V.CanBind then
+        local _,reason=V.CanBind(guid,key,keys[key])
+        if reason=="conflict" then return false end
+    end
+    return true
+end
+
 -- The stored association is an identity, not a player-facing label. Keep the
 -- actual key for every lookup, including historical Forever server labels.
 function PF.CharacterDisplayName(identity)

@@ -683,7 +683,7 @@ end
 -- a.rename(text) -> ok, why; a.maxLetters; a.enabled(), a.toggle(on), a.canEdit(), a.menu() (choices), a.noun.
 -- a.large: a framed picture, the name larger, the switch labelled "Enabled"; give no a.menu with it.
 E.HEADER_HEIGHT=59
-local function RS_Frame(ctx,f) if U.RuleStudio then U.RuleStudio.Outline(ctx,f,"frameAccent",.85) end end
+local function RS_Frame(ctx,f) if U.RuleStudio then U.RuleStudio.Brass(ctx,f) end end
 function E.Header(parent,width,a)
     local ctx=E.Context(parent)
     local large=a.large==true
