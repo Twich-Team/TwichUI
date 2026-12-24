@@ -140,6 +140,27 @@ local function Replay(run)
         end
         return apply(a, e)
     end
+    -- the features the recording has something for, each the same adapter its own scenarios use
+    local echo, watch
+    local healers = {}
+    for _, e in ipairs(events) do
+        if e.spell == "mending" and not echo then echo = DL.adapters.echoes.new(run)
+        elseif e.kind == "unit" and e.role == "HEALER" and e.unit ~= "player" then healers[e.unit] = true
+        elseif e.kind == "power" and healers[e.unit] and not watch then watch = DL.adapters.healer.new(run) end
+    end
+    if echo or watch then
+        local inner, tick = self.apply, self.tick
+        function self.apply(a, e)
+            inner(a, e)
+            if echo then echo.apply(a, e) end
+            if watch then watch.apply(a, e) end
+        end
+        function self.tick()
+            tick()
+            if echo then echo.tick() end
+            if watch then watch.tick() end
+        end
+    end
     local group = self.state
     function self.state()
         local v, t = group(), run.time
@@ -154,6 +175,11 @@ local function Replay(run)
         v.now, v.recent, v.pull, v.pullTime = current, recent, pull, since and (t - since) or 0
         v.cooldowns, v.buffs, v.hidden = self.ends, run.world:Auras("player"), run.world.restrict.auras
         v.vitals, v.vitalsHidden, v.vitalsRecorded = vitals, hidden, recorded
+        if echo then
+            v.echoes = echo.state()
+            v.status, v.confidence, v.charges, v.recipient = v.echoes.status, v.echoes.confidence, v.echoes.charges, v.echoes.recipient
+        end
+        if watch then v.healer = watch.state() end
         return v
     end
     function self.describe(_, v)

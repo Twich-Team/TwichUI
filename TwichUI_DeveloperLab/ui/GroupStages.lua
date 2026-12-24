@@ -165,7 +165,10 @@ UI.Stage("auraweave", { width = 660, height = 320,
 local function Shown()
     TwichUIDeveloperLabDB = type(TwichUIDeveloperLabDB) == "table" and TwichUIDeveloperLabDB or {}
     TwichUIDeveloperLabDB.replayShow = TwichUIDeveloperLabDB.replayShow or { timeflow = true, buffs = true }
-    return TwichUIDeveloperLabDB.replayShow
+    local show = TwichUIDeveloperLabDB.replayShow
+    if show.echoes == nil then show.echoes = true end
+    if show.healer == nil then show.healer = true end
+    return show
 end
 
 local function Icon(parent, size)
@@ -238,6 +241,8 @@ local function ScreenOff()
         screen.run = nil
         screen.events:UnregisterAllEvents()
         if screen.buffs then screen.buffs.frame:Hide() end
+        if screen.echoes then screen.echoes.panel:Hide(); screen.echoes.icon:Hide() end
+        if screen.healer then screen.healer:Hide() end
     end
 end
 
@@ -328,6 +333,76 @@ local function DrawScreenBuffs(run, v, show)
     if #list == 0 then return "No recorded buff passes your Auraweave filters right now." end
 end
 
+-- the Echoes tracker panel where yours is, and its icon beside your portrait, drawn by the production renderers
+local function EchoIcon(f, view, playing)
+    local active, verified = view.status == "active", view.confidence == "verified"
+    f.icon:SetTexture(R.EchoesSpell.Icon())
+    f.icon:SetDesaturated(not active or not verified)
+    f:SetAlpha(active and 1 or 0.35)
+    f.count:SetText(active and view.charges and tostring(view.charges) or "")
+    f.note:SetText(active and (view.recipient and view.recipient.name or "?") or "")
+    if active and view.remaining and view.duration and view.duration > 0 then
+        f.cd:SetCooldown(GetTime() - (view.duration - view.remaining), view.duration)
+        if f.cd.Pause and not playing then f.cd:Pause() elseif f.cd.Resume and playing then f.cd:Resume() end
+    else f.cd:Clear() end
+end
+
+local function DrawScreenEchoes(run, v, show)
+    local e = screen.echoes
+    if not (show and v.echoes and R:Enabled("echoesOfFaith")) then
+        if e then e.panel:Hide(); e.icon:Hide() end
+        return show and v.echoes and "Echoes of Faith is off in your settings." or nil
+    end
+    if not e then
+        e = { panel = R.EchoesDisplay.Create(UIParent), icon = R.EchoesNative.Create(UIParent) }
+        e.panel:SetFrameStrata("HIGH"); e.icon:SetFrameStrata("HIGH")
+        Mark(e.panel, "SIMULATED"):SetPoint("BOTTOM", e.panel, "TOP", 0, 4)
+        screen.echoes = e
+    end
+    local C = R.EchoesConfig
+    local cfg = C.Snapshot()
+    local scale = cfg.scale / 100
+    e.panel:SetScale(scale)
+    e.panel:ClearAllPoints()
+    e.panel:SetPoint(cfg.point, UIParent, cfg.point, cfg.x / scale, cfg.y / scale)
+    R.EchoesDisplay.Render(e.panel, v.echoes, cfg)
+    e.panel:Show()
+    local _, portrait
+    local CP = R.ClassPortraitDisplay
+    if CP and CP.Find then _, portrait = CP.Find() end
+    e.icon:SetScale(C.Get("scale") / 100)
+    e.icon:ClearAllPoints()
+    e.icon:SetPoint("LEFT", portrait or _G.PlayerFrame or UIParent, "RIGHT", 6, 0)
+    e.icon:Show()
+    EchoIcon(e.icon, v.echoes, run.playing)
+end
+
+local function HealerLook()
+    local cfg = {}
+    for key in pairs(R.HealerWatch.DEFAULTS) do cfg[key] = R.HealerWatch.Get(key) end
+    return cfg
+end
+
+local function DrawScreenHealer(v, show)
+    local s = screen.healer
+    if not (show and v.healer and v.healer.shown and R:Enabled("healerWatch")) then
+        if s then s:Hide() end
+        return show and v.healer and not R:Enabled("healerWatch") and "Healer Watch is off in your settings." or nil
+    end
+    if not s then
+        s = R.HealerDisplay.NewSurface(UIParent)
+        s:SetFrameStrata("HIGH")
+        Mark(s, "SIMULATED"):SetPoint("BOTTOM", s, "TOP", 0, 4)
+        screen.healer = s
+    end
+    local cfg = HealerLook()
+    R.HealerDisplay.DrawSurface(s, v.healer.view, cfg, 4000, 4000)
+    local scale = s:GetScale()
+    s:ClearAllPoints()
+    s:SetPoint(cfg.point, UIParent, cfg.point, cfg.x / scale, cfg.y / scale)
+    s:Show()
+end
+
 local function ScreenOn()
     if Fighting() then return false end
     if not screen then
@@ -370,6 +445,7 @@ UI.Stage("replay", { width = 800, height = 450,
         stage.pull = UI.Text(stage, "", "sectionTitle", "titleText", 15)
         stage.pull:SetPoint("TOPLEFT", 16, -12); stage.pull:SetWidth(300)
         local x = -16
+        stage.toggles = {}
         for _, f in ipairs({ { "buffs", "Buffs" }, { "timeflow", "Timeflow" } }) do
             local key, label = f[1], f[2]
             local b
@@ -391,6 +467,28 @@ UI.Stage("replay", { width = 800, height = 450,
             if not on and Fighting() then stage.note:SetText("Not while you are in combat.") end
         end)
         stage.screen:SetPoint("TOPRIGHT", x, -10)
+        x = x - 136
+        -- only offered for a recording that has something for them
+        for _, f in ipairs({ { "echoes", "Echoes" }, { "healer", "Healer" } }) do
+            local key = f[1]
+            local b
+            b = UI.Button(stage, f[2], 80, function()
+                local show = Shown()
+                show[key] = not show[key]
+                b:SetSelected(show[key])
+                stage.redraw()
+            end)
+            b:SetSelected(Shown()[key])
+            b:SetPoint("TOPRIGHT", x, -10)
+            x = x - 86
+            stage.toggles[key] = b
+        end
+
+        stage.echo = R.EchoesDisplay.Create(stage)
+        stage.echo:SetPoint("TOPRIGHT", -16, -206)
+        stage.echo:SetScale(0.85)
+        stage.watch = R.HealerDisplay.NewSurface(stage)
+        stage.watch:SetPoint("TOPRIGHT", -16, -206)
 
         stage.vitals = {}
         for i, part in ipairs({ { "health", "Health", 0.33, 0.60, 0.28 }, { "power", "Mana", 0.27, 0.45, 0.80 } }) do
@@ -530,6 +628,15 @@ UI.Stage("replay", { width = 800, height = 450,
         stage.note:SetText(not v.vitalsRecorded and "Health and mana were not recorded in this one."
             or #missing > 0 and ("The game hid your " .. table.concat(missing, " and ") .. " here.") or "")
 
+        stage.toggles.echoes:SetShown(v.echoes ~= nil)
+        stage.toggles.healer:SetShown(v.healer ~= nil)
+        local echoed = show.echoes and v.echoes ~= nil
+        stage.echo:SetShown(echoed == true)
+        if echoed then R.EchoesDisplay.Render(stage.echo, v.echoes, R.EchoesConfig.Snapshot()) end
+        local watched = show.healer and v.healer ~= nil and v.healer.shown and not echoed
+        stage.watch:SetShown(watched == true)
+        if watched then R.HealerDisplay.DrawSurface(stage.watch, v.healer.view, HealerLook(), 260, 90) end
+
         stage.lane:SetShown(show.timeflow == true)
         if show.timeflow then DrawTimeflow(stage.rail, run, v) else stage.rail.run = nil end
         if onScreen then
@@ -537,6 +644,8 @@ UI.Stage("replay", { width = 800, height = 450,
             screen.frame:SetShown(show.timeflow == true)
             if show.timeflow then DrawTimeflow(screen, run, v) else screen.run = nil end
             local why = DrawScreenBuffs(run, v, show.buffs == true)
+            why = DrawScreenEchoes(run, v, show.echoes == true) or why
+            why = DrawScreenHealer(v, show.healer == true) or why
             if why then stage.note:SetText(why) end
         end
     end,

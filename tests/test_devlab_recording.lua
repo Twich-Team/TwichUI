@@ -57,7 +57,14 @@ Check(not text:find("Realname") and not text:find("Tankname") and not text:find(
 
 -- replay, freeze, export, load again
 local def = DL.Fixture.Scenario(out, "fixture.test", "Test")
-Check(def.adapter == "echoes", "a recording with the prayer replays through Echoes")
+Check(def.adapter == "replay", "every recording replays as a fight")
+do
+    local probe = DL.Copy(def); probe.id = "fixture.echo-probe"
+    assert(DL.Scenario(probe))
+    local run = DL.NewRun(probe.id); run:Finish()
+    Check(run:State().echoes ~= nil and #run.errors == 0, "one with the prayer also runs Echoes")
+    run:Close(); DL.Remove(probe.id)
+end
 local frozen = DL.Fixture.Freeze(def)
 Check(#frozen.checks >= 4, "freezing writes down what the feature concluded")
 local lua = DL.Fixture.Lua(frozen)

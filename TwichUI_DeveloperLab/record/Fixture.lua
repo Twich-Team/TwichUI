@@ -5,12 +5,6 @@ local DL = R.DevLab
 local F = {}
 DL.Fixture = F
 
--- which adapter has something to say about a recording
-function F.AdapterFor(events)
-    for _, e in ipairs(events) do if e.spell == "mending" then return "echoes" end end
-    return "replay"
-end
-
 -- what a recording is called: the name you gave it, or the class, length and number of pulls
 function F.Title(recording)
     if type(recording.title) == "string" and recording.title ~= "" then return recording.title end
@@ -29,13 +23,13 @@ end
 function F.Scenario(recording, id, title)
     if type(recording) ~= "table" or type(recording.events) ~= "table" then return nil, "not a recording" end
     local events = DL.Copy(recording.events)
-    return { id = id, adapter = F.AdapterFor(events), title = title or id, category = "recordings", source = "replay",
+    return { id = id, adapter = "replay", title = title or id, category = "recordings", source = "replay",
         summary = ("Recorded observations: %d events over %.0f s%s."):format(#events, recording.duration or 0,
             recording.truncated and ", cut at the limit" or ""),
         duration = (recording.duration or 0) + 2, events = events }
 end
 
-F.FIELDS = { echoes = { "status", "confidence", "charges", "recipient.unit" }, world = { "alive", "dead", "combat" }, replay = { "combat", "casts", "items" } }
+F.FIELDS = { echoes = { "status", "confidence", "charges", "recipient.unit" }, world = { "alive", "dead", "combat" }, replay = { "combat", "casts", "items", "status", "confidence", "charges", "recipient.unit" } }
 
 -- returns a copy of def whose checks are the states the current code reaches after each event
 function F.Freeze(def)

@@ -17,7 +17,7 @@ Rec.SCHEMA = "twichui.devlab.recording/1"
 Rec.EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE", "UNIT_AURA", "UNIT_HEALTH",
     "SPELL_UPDATE_COOLDOWN", "ADDON_RESTRICTION_STATE_CHANGED", "ENCOUNTER_START", "ENCOUNTER_END",
     "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_START", "BAG_UPDATE_DELAYED", "UNIT_POWER_UPDATE" }
-Rec.PLAYER_ONLY = { UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_CHANNEL_START = true, UNIT_POWER_UPDATE = true }
+Rec.PLAYER_ONLY = { UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_CHANNEL_START = true }
 
 -- every item carried or worn that casts something when used, so that its cast can be told from a spell
 local function ItemSpells()
@@ -253,6 +253,30 @@ function Rec:Vital(kind, current, most)
     else self:Push{ kind = "power", unit = "player", value = part, max = 100, type = "MANA" } end
 end
 
+-- another healer's mana, for Healer Watch: only when the game lets it be read
+function Rec:HealerPower(token)
+    local u = self.units[token]
+    if not u or u.role ~= "HEALER" or type(self.api.power) ~= "function" or type(self.api.powerMax) ~= "function" then return end
+    local cur, h1 = self:Read(self.api.power, token)
+    local max, h2 = self:Read(self.api.powerMax, token)
+    if h1 or h2 then
+        if not self.restrict.power then
+            self.restrict.power = true
+            self:Push{ kind = "restrict", power = true }
+        end
+        return
+    end
+    if type(cur) ~= "number" or type(max) ~= "number" or max <= 0 then return end
+    if self.restrict.power then
+        self.restrict.power = false
+        self:Push{ kind = "restrict", power = false }
+    end
+    local part = math.floor(cur / max * 100 + 0.5)
+    if u.power and math.abs(part - u.power) < 2 then return end
+    u.power = part
+    self:Push{ kind = "power", unit = token, value = part, max = 100, type = "MANA" }
+end
+
 function Rec:Vitals()
     self:Vital("health", self.api.health, self.api.healthMax)
     self:Vital("power", self.api.power, self.api.powerMax)
@@ -337,7 +361,8 @@ function Rec:Handle(event, ...)
             if a == "player" then self:Vital("health", self.api.health, self.api.healthMax) end
         end
     elseif event == "UNIT_POWER_UPDATE" then
-        if self:Plain(a) and a == "player" then self:Vital("power", self.api.power, self.api.powerMax) end
+        if self:Plain(a) and a == "player" then self:Vital("power", self.api.power, self.api.powerMax)
+        elseif self:Plain(a) then self:HealerPower(a) end
     elseif event == "SPELL_UPDATE_COOLDOWN" then self:Cooldown()
     elseif event == "BAG_UPDATE_DELAYED" then self:Items()
     elseif event == "UNIT_SPELLCAST_CHANNEL_START" then if self:Plain(a) and a == "player" then self:Channel() end

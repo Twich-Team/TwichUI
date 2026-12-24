@@ -30,8 +30,8 @@ soon as the game allows. The built-in **Real fight: Priest** scenario is such a 
 
 Playing a recording shows the fight from your seat: the spell or item just used with its cast or channel bar, your
 recent casts, your buffs on Auraweave's bars and the recorded cooldowns riding Timeflow with your own settings. The
-**Timeflow** and **Buffs** buttons on the stage choose what is shown. **On my screen** also draws copies of Timeflow and your
-Auraweave buff bars, marked as simulated, where yours sit (drag the Lab window aside to see it). It touches nothing of your own setup and
+**Timeflow** and **Buffs** buttons on the stage choose what is shown. **On my screen** also draws copies of Timeflow, your Auraweave
+buff bars and, when the recording has them, Echoes of Faith and Healer Watch, marked as simulated, where yours sit (drag the Lab window aside to see it). It touches nothing of your own setup and
 goes away with the window or when you enter combat. Health and mana appear only if the game let them be read while
 recording. Recordings are named by class, length and pulls; the **Record** tab renames and deletes them.
 

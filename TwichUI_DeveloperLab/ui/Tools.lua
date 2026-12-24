@@ -83,7 +83,7 @@ UI.Tab{ id = "record", label = "Record",
         local about = UI.Card(panel, "What a recording keeps", width, { { 36, width - 60 } })
         about:SetPoint("TOPLEFT", 0, -40)
         about:Begin()
-        about:Row({ "Combat, group size and classes, your casts and effects on the group, your health and mana where readable, deaths, encounters." }, { status = "ok" })
+        about:Row({ "Combat, group size and classes, your casts and effects on the group, your health and mana and a group healer's mana where readable, deaths, encounters." }, { status = "ok" })
         about:Row({ "What the game hid from addons at the time." }, { status = "ok" })
         about:Row({ "No character or realm names are stored." }, { status = "ok" })
         about:Row({ "In a fight: /tui dev mark <what happened>, then /tui dev stop." })
