@@ -745,11 +745,12 @@ function E.Header(parent,width,a)
     -- A name still being typed is accepted before saving or leaving.
     function f:Commit() if box and box:HasFocus() then box:ClearFocus() end end
     function f:Cancel() if box and box:HasFocus() then cancelled=true;box:ClearFocus() end end
-    -- a pencil after the name says it can be changed there
-    local pencil
+    -- a word after the name says it can be changed there (there is no shared pencil art)
+    local cue
     if a.rename and large then
-        pencil=f:CreateTexture(nil,"OVERLAY");pencil:SetSize(14,14)
-        pencil:SetTexture("Interface\\Buttons\\UI-GuildButton-OfficerNote-Up")
+        title:SetWidth(textW-64)
+        cue=U.Text(f,"Rename","supporting",left,0,60)
+        cue:SetTextColor(ctx:Color("supportText"))
     end
     function f:Refresh()
         local name=a.name()
@@ -757,9 +758,9 @@ function E.Header(parent,width,a)
         local editable=present and (not a.canEdit or a.canEdit()==true)
         title:SetText(present and E.Safe(name) or "Choose a "..noun)
         detail:SetText(present and E.Safe(a.detail and a.detail() or "") or "")
-        if pencil then
-            pencil:SetShown(editable and title:IsShown())
-            pencil:ClearAllPoints();pencil:SetPoint("LEFT",title,"LEFT",math.min(textW-14,title:GetStringWidth()+8),0)
+        if cue then
+            cue:SetShown(editable and title:IsShown())
+            cue:ClearAllPoints();cue:SetPoint("LEFT",title,"LEFT",math.min(textW-60,title:GetStringWidth()+10),0)
         end
         if art then art:SetShown(present);if present then a.paint(art,large and 46 or 38) end end
         if f.icon then f.icon:SetShown(present);f.icon:SetEnabled(editable) end

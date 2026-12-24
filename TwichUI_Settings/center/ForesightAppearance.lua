@@ -560,28 +560,55 @@ function A.Canvas(parent, width, height, env, picked)
         end
         return entries
     end
-    local font = C.MediaSelector(ctx, f, 150, "font", "default", Set("font"), { onlyEntries = true, entries = Fonts, default = "default" })
-    Add(font, "font", 150, function() font:SetValue(env.view().display.font) end)
-    local function Number(key, label, group)
-        local lim = RM.LIMITS[key]
+    -- Everything about the text behind one button: the canvas editors' text art and their popup.
+    local host = { ctx = ctx, refreshers = {}, focus = {} }
+    local popover
+    local PaintText
+    local textTool = V.ToolButton(ctx, f, "text", function() popover:Toggle(); if popover:IsShown() then PaintText() end end, { art = "text", chevron = true, label = "Text" })
+    popover = V.Popover(host, textTool, 284, 338)
+    local panel = V.Stack(host, popover, 16, 14, 250, 310)
+    local paints = {}
+    local function Field(caption, key, build)
+        local control
+        panel:Field(caption, nil, function(holder) control = build(holder); return control end)
+        paints[#paints + 1] = function(d)
+            if key == "textColor" then control:SetValue(RGBA(d[key])) else control:SetValue(d[key]) end
+        end
+    end
+    local function Drop(key)
+        return function(holder) return C.Dropdown(ctx, holder, 250, Choices(RM.CHOICES[key]), nil, Set(key), {}) end
+    end
+    Field("Font", "font", function(holder)
+        return C.MediaSelector(ctx, holder, 250, "font", "default", Set("font"), { onlyEntries = true, entries = Fonts, default = "default" })
+    end)
+    Field("Size", "textSize", function(holder)
+        local lim = RM.LIMITS.textSize
+        local box = CreateFrame("Frame", nil, holder); box:SetHeight(32)
+        local step = C.Stepper(ctx, box, 120, lim[1], lim[2], 1, lim[1], Set("textSize")); step:SetPoint("LEFT")
+        function box:SetValue(v) step:SetValue(v) end
+        return box
+    end)
+    Field("Color", "textColor", function(holder)
+        return C.ColorPicker(ctx, holder, 250, { value = { 1, 1, 1, 1 }, alpha = true,
+            commit = function(r, g, b, a) Change(RM.SetDisplay, "textColor", Hex(r, g, b, a)) end })
+    end)
+    Field("Outline or shadow", "outline", Drop("outline"))
+    Field("Position", "textPlace", Drop("textPlace"))
+    panel:Layout()
+    function PaintText()
+        local v = env.view()
+        if not v then popover:Hide(); return end
+        for _, paint in ipairs(paints) do paint(v.display) end
+    end
+    Add(textTool, "font", textTool:GetWidth())
+    do
+        local lim = RM.LIMITS.size
         local holder = CreateFrame("Frame", nil, f); holder:SetSize(142, 30)
-        local caption = C.Text(ctx, holder, "supporting", label, "supportText"); caption:SetPoint("LEFT")
-        local step = C.Stepper(ctx, holder, 104, lim[1], lim[2], 1, lim[1], Set(key))
+        local caption = C.Text(ctx, holder, "supporting", "Art size", "supportText"); caption:SetPoint("LEFT")
+        local step = C.Stepper(ctx, holder, 90, lim[1], lim[2], 1, lim[1], Set("size"))
         step:SetPoint("RIGHT")
-        Add(holder, group, 142, function() step:SetValue(env.view().display[key]) end)
+        Add(holder, "art", 142, function() step:SetValue(env.view().display.size) end)
     end
-    Number("textSize", "Text", "font")
-    local color = C.ColorPicker(ctx, f, 128, { value = { 1, 1, 1, 1 }, alpha = true,
-        commit = function(r, g, b, a) Change(RM.SetDisplay, "textColor", Hex(r, g, b, a)) end })
-    Add(color, "font", 128, function() color:SetValue(RGBA(env.view().display.textColor)) end)
-    local function Drop(key, wide, group)
-        local drop = C.Dropdown(ctx, f, wide, Choices(RM.CHOICES[key]), nil, Set(key), {})
-        C.Tooltip(ctx, drop, { title = key == "textPlace" and "Text position" or "Text outline" })
-        Add(drop, group, wide, function() drop:SetValue(env.view().display[key]) end)
-    end
-    Drop("textPlace", 110, "align")
-    Drop("outline", 100, "align")
-    Number("size", "Art", "art")
 
     function f:Refresh()
         local v = env.view()
@@ -589,10 +616,12 @@ function A.Canvas(parent, width, height, env, picked)
         stage:Select(selected)
         stage:Refresh()
         if v then bar:Paint() end
+        if popover:IsShown() then PaintText() end
         preview:SetEnabled(v ~= nil and not S.reviewPrivacy)
         place:SetEnabled(v ~= nil and CanEdit())
     end
     function f:Screen(place_) return screen:Open(place_) end
+    function f:OpenText() popover:Open(); PaintText() end
     return f
 end
 
