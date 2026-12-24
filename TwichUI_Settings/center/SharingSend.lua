@@ -79,7 +79,7 @@ end
 function S.SharingSend(ctx, view, width, api)
     local SH, ST, TC, ES = R.Share, R.Setups, R.TwichConfig, R.Ellesmere
     local scope, features, reminder, recipient, audience, failure
-    local layout   -- one saved layout to send, when Layout Studio asked for it by name
+    local one   -- { kind, name }: one saved layout or preset to send, when Layout Studio asked for it by name
     local include, owners = {}, {}
     local search, featureSearch, listAt, featureAt, peopleAt = "", "", 0, 0, 0
     local flow
@@ -87,7 +87,7 @@ function S.SharingSend(ctx, view, width, api)
 
     local function Reset(preset)
         scope, features, reminder, recipient, audience, failure = nil, {}, nil, "", "player", nil
-        layout = preset and preset.layout
+        one = preset and (preset.layout and { "layout", preset.layout } or preset.saved and { "preset", preset.saved })
         include = { twichui = true, eui = false, editMode = false, addons = false }
         owners, search, featureSearch, listAt, featureAt, peopleAt = {}, "", "", 0, 0, 0
         flow.skipped = {}
@@ -97,7 +97,7 @@ function S.SharingSend(ctx, view, width, api)
             -- a page whose settings travel in several groups shares all of them
             local page
             for _, g in ipairs(TC.GroupList()) do if g.id == preset.feature then page = g.page end end
-            for _, g in ipairs(TC.GroupList()) do if page and g.page == page and g.usable then features[g.id] = true end end
+            for _, g in ipairs(TC.GroupList()) do if not one and page and g.page == page and g.usable then features[g.id] = true end end
         elseif preset and preset.reminder then scope, reminder, at = "reminder", preset, 3 end
         if at == 3 then flow.skipped = { true, true } end
         flow:Go(at, true)
@@ -125,9 +125,9 @@ function S.SharingSend(ctx, view, width, api)
     -- what this send would carry, exactly
     local function Pack()
         if scope == "features" then
-            TC.onlyLayout = layout
+            TC.only = one and { [one[1]] = one[2] }
             local ok, pack = pcall(ST.Compose, ST, { features = features })
-            TC.onlyLayout = nil
+            TC.only = nil
             return ok and pack or nil
         end
         if scope == "saved" then
@@ -152,8 +152,9 @@ function S.SharingSend(ctx, view, width, api)
             out[1] = { "Reminder: " .. Clean(reminder.name or "", 60), "Added for them turned off." }
         elseif scope == "features" then
             for _, g in ipairs(TC.GroupList()) do
-                if features[g.id] and g.id == "unlockLayouts" and layout then
-                    out[#out + 1] = { "Layout: " .. Clean(layout, 60), "Added to their saved layouts. Nothing moves until they apply it." }
+                if features[g.id] and one then
+                    out[#out + 1] = { (one[1] == "layout" and "Layout: " or "Preset: ") .. Clean(one[2], 60),
+                        "Added to their saved " .. one[1] .. "s. Nothing changes until they apply it." }
                 elseif features[g.id] then out[#out + 1] = { Clean(g.label, 60), "Your current settings for this feature" } end
             end
         else

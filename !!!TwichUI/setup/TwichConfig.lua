@@ -437,85 +437,90 @@ end
 -- Layout Studio's saved layouts. A received layout is added to the list and moves nothing by itself: the player
 -- applies it from Layout Studio, which shows what will change first.
 ---------------------------------------------------------------------------
-local SharedLayouts = {}
 local function Studio() return R.LayoutStudio end
 
-local function HasLayout(entry)
-    for _, mine in ipairs(Studio().List("layout")) do
-        if mine.name == entry.name and R.Unlock.Same(mine.elements, entry.elements)
-            and R.Unlock.Same(mine.anchors or {}, entry.anchors) and R.Unlock.Same(mine.groups or {}, entry.groups) then
-            return true
+-- One kind of saved entry ("layout" or "preset") as a share group. TC.only[kind] names the one entry to send, set only
+-- while Layout Studio's Share is composing that package.
+local function Saved(kind, noun, holds)
+    local G, field = {}, kind .. "s"
+    local function Has(entry)
+        for _, mine in ipairs(Studio().List(kind)) do
+            local same = mine.name == entry.name
+            for _, key in ipairs(holds) do same = same and R.Unlock.Same(mine[key] or {}, entry[key] or {}) end
+            if same then return true end
         end
     end
-end
 
-function SharedLayouts.usable() return R.LayoutStudio ~= nil end
-function SharedLayouts.count() return #R.LayoutStudio.List("layout") end
-function SharedLayouts.label(n) return n == 1 and "1 layout" or (("%d layouts"):format(n)) end
+    function G.usable() return R.LayoutStudio ~= nil end
+    function G.count() return #Studio().List(kind) end
+    function G.label(n) return n == 1 and ("1 " .. noun) or (("%d %ss"):format(n, noun)) end
 
-function SharedLayouts.export()
-    local list = {}
-    for _, entry in ipairs(Studio().List("layout")) do
-        -- TC.onlyLayout: sharing one layout from Layout Studio, set only while that package is composed
-        if not TC.onlyLayout or entry.name == TC.onlyLayout then list[#list + 1] = Studio().Clean("layout", entry) end
+    function G.export()
+        local list, only = {}, TC.only and TC.only[kind]
+        for _, entry in ipairs(Studio().List(kind)) do
+            if not only or entry.name == only then list[#list + 1] = Studio().Clean(kind, entry) end
+        end
+        if #list == 0 then return nil end
+        return { [field] = list }
     end
-    if #list == 0 then return nil end
-    return { layouts = list }
-end
 
-function SharedLayouts.clean(raw)
-    if not Studio() then return nil, "feature" end
-    if type(raw) ~= "table" or type(raw.layouts) ~= "table" then return nil, "shape" end
-    local out = {}
-    for i = 1, Studio().MAX do
-        if raw.layouts[i] == nil then break end
-        local entry = Studio().Clean("layout", raw.layouts[i])
-        if not entry then return nil, "invalid" end
-        out[#out + 1] = entry
+    function G.clean(raw)
+        if not Studio() then return nil, "feature" end
+        if type(raw) ~= "table" or type(raw[field]) ~= "table" then return nil, "shape" end
+        local out = {}
+        for i = 1, Studio().MAX do
+            if raw[field][i] == nil then break end
+            local entry = Studio().Clean(kind, raw[field][i])
+            if not entry then return nil, "invalid" end
+            out[#out + 1] = entry
+        end
+        if #out == 0 then return nil, "empty" end
+        return { [field] = out }
     end
-    if #out == 0 then return nil, "empty" end
-    return { layouts = out }
-end
 
-function SharedLayouts.plan(clean)
-    local add, room = {}, Studio().MAX - #Studio().List("layout")
-    for _, entry in ipairs(clean.layouts) do
-        if #add < room and not HasLayout(entry) then add[#add + 1] = entry end
+    function G.plan(clean)
+        local add, room = {}, Studio().MAX - #Studio().List(kind)
+        for _, entry in ipairs(clean[field]) do
+            if #add < room and not Has(entry) then add[#add + 1] = entry end
+        end
+        return add
     end
-    return add
-end
 
-function SharedLayouts.review(clean)
-    local add, rows = SharedLayouts.plan(clean), {}
-    for _, entry in ipairs(add) do
-        rows[#rows + 1] = { label = "Layout: " .. entry.name, key = "layout:" .. entry.name, old = "not saved here",
-            new = "added to Layout Studio" }
+    function G.review(clean)
+        local add, rows = G.plan(clean), {}
+        for _, entry in ipairs(add) do
+            rows[#rows + 1] = { label = noun:gsub("^%l", string.upper) .. ": " .. entry.name, key = kind .. ":" .. entry.name,
+                old = "not saved here", new = "added to Layout Studio" }
+        end
+        return rows, #clean[field] - #add
     end
-    return rows, #clean.layouts - #add
-end
 
-function SharedLayouts.apply(_, plan)
-    local undo = {}
-    for _, entry in ipairs(plan) do
-        local added = Studio().Keep("layout", entry)
-        if added then undo[#undo + 1] = { name = added.name } end
+    function G.apply(_, plan)
+        local undo = {}
+        for _, entry in ipairs(plan) do
+            local added = Studio().Keep(kind, entry)
+            if added then undo[#undo + 1] = { name = added.name } end
+        end
+        return undo
     end
-    return undo
-end
 
-function SharedLayouts.restore(records)
-    local n = 0
-    for _, record in ipairs(records) do
-        for index, entry in ipairs(Studio().List("layout")) do
-            if type(record) == "table" and entry.name == record.name then
-                Studio().Delete("layout", index)
-                n = n + 1
-                break
+    function G.restore(records)
+        local n = 0
+        for _, record in ipairs(records) do
+            for index, entry in ipairs(Studio().List(kind)) do
+                if type(record) == "table" and entry.name == record.name then
+                    Studio().Delete(kind, index)
+                    n = n + 1
+                    break
+                end
             end
         end
+        return n
     end
-    return n
+    return G
 end
+local SharedLayouts = Saved("layout", "layout", { "elements", "anchors", "groups" })
+local SharedPresets = Saved("preset", "preset", { "switches" })
 
 ---------------------------------------------------------------------------
 -- The schema. Built when first needed (the features are all loaded by then, and nothing is built at login).
@@ -2400,6 +2405,10 @@ local function Define()
     g = Group("unlockLayouts", "Saved screen layouts", { page = "layoutStudio",
         note = "The layouts you saved in Layout Studio. They are added to the receiver's list; nothing on their screen moves until they apply one." })
     g.custom = SharedLayouts
+
+    g = Group("unlockPresets", "Saved feature presets", { page = "layoutStudio",
+        note = "The feature presets you saved in Layout Studio. They are added to the receiver's list; nothing turns on or off until they apply one." })
+    g.custom = SharedPresets
 
     g = Group("cozyBag", "Cozy Sleeping Bag guide", { page = "cozyBag",
         note = "Whether the unlock card and the guide button are on, and how the button looks. Where the button sits, and whether this character has hidden it or been told, stay on this computer." })

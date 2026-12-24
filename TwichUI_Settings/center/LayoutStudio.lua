@@ -764,7 +764,7 @@ S.Register("layoutStudio", function(w)
             for _, p in ipairs(Studio.BundledPresets()) do
                 for key in pairs(p.switches) do switches[key] = R:Enabled(key) and true or false end
             end
-            entry, why = Studio.Duplicate("preset", { name = text ~= "" and text or "My features", switches = switches })
+            entry, why = Studio.Keep("preset", { name = text ~= "" and text or "My features", switches = switches })
         end
         notice = entry and ("Saved \"" .. entry.name .. "\".") or Why(why)
         chosen = 0
@@ -813,7 +813,9 @@ S.Register("layoutStudio", function(w)
     end)
     share = Action("Share", "secondary", function()
         local entry = Chosen()
-        if entry then S.ShareDialog({ feature = "unlockLayouts", layout = entry.name }) end
+        if not entry then return end
+        S.ShareDialog(mode == "layout" and { feature = "unlockLayouts", layout = entry.name }
+            or { feature = "unlockPresets", saved = entry.name })
     end)
     delete = Action("Delete", "destructive", function()
         local entry, index = Chosen()
@@ -927,7 +929,7 @@ S.Register("layoutStudio", function(w)
         local list = {}
         if entry then
             list = index and { apply, rename, copy, delete } or { apply, copy }
-            if index and mode == "layout" then table.insert(list, 4, share) end
+            if index then table.insert(list, 4, share) end   -- the shipped presets are everyone's already
         end
         for _, b in ipairs({ apply, rename, copy, share, delete }) do b:Hide() end
         local x = X0 + COL
