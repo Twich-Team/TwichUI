@@ -12,7 +12,10 @@ local CENTER = WIDTH - RAIL - SIDE - 48
 local STAGE_H = 470
 local ZOOMS = { 0.75, 1.25 }   -- least and most, times the fitted size
 
-local frame, panels, tabButtons, current = nil, {}, {}, "scenarios"
+local frame, panels, tabs, current = nil, {}, nil, "scenarios"
+local TAB_HELP = { scenarios = "Replay simulated fights and your own recordings.", record = "Record what the game shows you during a real fight.",
+    inspector = "What the game will and will not tell an addon right now.", health = "Errors and performance.",
+    evidence = "Saved runs and reports to export." }
 local S = { buttons = {}, checks = {}, state = {} }   -- the scenarios workspace
 local run
 
@@ -739,7 +742,7 @@ function W.Show(id)
         def.build(p)
     end
     panels[id]:Show()
-    for key, b in pairs(tabButtons) do b:SetSelected(key == id) end
+    tabs:SetValue(id)
     if def.show then def.show(panels[id]) end
 end
 
@@ -764,15 +767,12 @@ local function Build()
     title:SetPoint("LEFT", crest, "RIGHT", 10, 0); title:SetWidth(220)
     local badge = UI.Text(frame, "SIMULATED DATA", "supporting", "warning", 11)
     badge:SetPoint("LEFT", title, "RIGHT", 6, -2); badge:SetWidth(130)
-    local x = 430
-    local order = {}
-    for _, id in ipairs({ "scenarios", "record", "inspector", "health", "evidence" }) do if UI.tabs[id] then order[#order + 1] = id end end
-    for _, id in ipairs(order) do
-        local b = UI.Button(frame, UI.tabs[id].label, 112, function() W.Show(id) end)
-        b:SetPoint("TOPLEFT", x, -14)
-        x = x + 118
-        tabButtons[id] = b
+    local entries = {}
+    for _, id in ipairs({ "scenarios", "record", "inspector", "health", "evidence" }) do
+        if UI.tabs[id] then entries[#entries + 1] = { value = id, label = UI.tabs[id].label, tooltip = TAB_HELP[id] } end
     end
+    tabs = C.Tabs(ctx, frame, 570, entries, current, W.Show)
+    tabs:SetPoint("TOPLEFT", 430, -14)
     local close = C.CloseButton(ctx, frame, function() frame:Hide() end, 30)
     close:SetPoint("TOPRIGHT", -12, -12)
     local collapse = UI.Button(frame, "Collapse", 90, function()
