@@ -440,7 +440,7 @@ S.Register("fishingHud", function(w)
             note:SetPoint("CENTER", box, "TOPLEFT", 200, -60)
             -- a fishing scene behind the pieces, so they are seen as they sit during play
             local scene = box:CreateTexture(nil, "BACKGROUND")
-            scene:SetTexture(R.PATH .. [[media\adventure\scene-camp.tga]])
+            scene:SetTexture(R.PATH .. [[media\adventure\scene-camp]])
             scene:SetTexCoord(0, 1, .12, .88); scene:SetVertexColor(.5, .55, .6)
             scene:SetAlpha(.18)   -- enough to place the pieces in the world, never competing with them
             -- the cast bar fills and starts over while the preview is on screen

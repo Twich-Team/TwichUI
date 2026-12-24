@@ -221,7 +221,7 @@ function PV.Update(view, h)
     f.backgroundArt:SetShown(mode == "landscape" or mode == "parchment")
     f.backgroundPick:SetValue(mode, "Background: " .. ({ dark = "Dark", transparent = "Transparent", landscape = "Landscape", parchment = "Parchment" })[mode])
     if mode == "landscape" or mode == "parchment" then
-        f.backgroundArt:SetTexture(R.PATH .. [[media\reminders\preview-]] .. mode .. ".tga")
+        f.backgroundArt:SetTexture(R.PATH .. [[media\reminders\preview-]] .. mode)
         local aspect = mode == "landscape" and 1.5 or 2.5
         local ratio = (f.box:GetWidth() / BOX_H) / aspect
         if ratio < 1 then f.backgroundArt:SetTexCoord((1-ratio)/2, (1+ratio)/2, 0, 1)

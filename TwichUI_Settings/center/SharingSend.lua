@@ -7,7 +7,7 @@ local U = S.Components
 local function Clean(v, max) return (tostring(v or ""):gsub("[%c]", " "):sub(1, max or 200):gsub("|", "||")) end
 local function Plural(n, one) return n == 1 and ("1 " .. one) or (n .. " " .. one .. "s") end
 local function When(t) return t and date("%b %d, %H:%M", t) or "" end
-local function Art(name) return R.DesignTheme.Root .. "Sharing\\" .. name .. ".tga" end
+local function Art(name) return R.DesignTheme.Root .. "Sharing\\" .. name end
 
 S.SharingSteps = { "What", "Contents", "Recipient", "Review", "Transfer" }
 local STEPS = { { key = "what", label = "What" }, { key = "contents", label = "Contents" },

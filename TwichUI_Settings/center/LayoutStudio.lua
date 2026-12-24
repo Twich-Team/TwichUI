@@ -147,7 +147,7 @@ local function Scene(parent, ctx, plain)
     local art = frame:CreateTexture(nil, "BACKGROUND", nil, -2)
     art:SetPoint("TOPLEFT", 1, -1)
     art:SetPoint("BOTTOMRIGHT", -1, 1)
-    art:SetTexture(R.PATH .. [[media\adventure\scene-hyjal.tga]])
+    art:SetTexture(R.PATH .. [[media\adventure\scene-hyjal]])
     local aspect = sw / sh
     if aspect < 2 then art:SetTexCoord((1 - aspect / 2) / 2, 1 - (1 - aspect / 2) / 2, 0, 1)
     else art:SetTexCoord(0, 1, (1 - 2 / aspect) / 2, 1 - (1 - 2 / aspect) / 2) end
@@ -636,7 +636,7 @@ local function Assistant(w, width, top, height, done, expand)
                     card.art:SetVertexColor(2.6, 2.6, 2.6)
                 else
                     card.art:SetSize(PW2, PW2 / 2)
-                    card.art:SetTexture(R.DesignTheme.Root .. "Cards\\" .. c.art .. ".tga")
+                    card.art:SetTexture(R.DesignTheme.Root .. "Cards\\" .. c.art)
                     card.art:SetVertexColor(1, 1, 1)
                 end
                 if step == 3 then card:SetSelected((pick[3] or current) == c.value)
@@ -1011,7 +1011,7 @@ end
 
 -- One picture per module and provider. TwichUI's come from the features' own card code; the game's are sketched from
 -- the game's art, since its frames can't be borrowed.
-local SCENE, MAP = [[media\adventure\scene-hyjal.tga]], [[media\adventure\cartography\hyjal-summit.tga]]
+local SCENE, MAP = [[media\adventure\scene-hyjal]], [[media\adventure\cartography\hyjal-summit.blp]]
 local PICTURES = {
     lootRolls = {
         twichui = function(box, width)

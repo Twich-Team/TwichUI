@@ -1,6 +1,6 @@
 # Art size inventory (Dec 24, 2026)
 
-Owner direction: every shipped image sized for how it is drawn and compressed where that does not visibly change it, with originals kept in `assets/originals/`. No shipped image has been replaced yet; that waits for the in-game map comparison (`/tui mapcompare`).
+Owner direction: every shipped image sized for how it is drawn and compressed where that does not visibly change it, with originals kept in `assets/originals/`. Converted Dec 24 after the owner accepted the side-by-side pictures. No converted file has been loaded in the real client yet.
 
 Estimates for the TGA files in the shipped addon folders, computed from each file's dimensions (DXT1 opaque, DXT5 transparent, no mipmaps). Installed size; a release download is zipped and smaller.
 
@@ -30,3 +30,16 @@ Compression is where the saving is; resizing is not yet justified for any large 
 ## Not verified
 
 The BLP2 format is the game's own, but these files have not been loaded in the Forever client. New files need a full game restart, not `/reload`.
+
+## Converted and left out (Dec 24)
+
+The estimates above are from before conversion. Shipped folders went from 363 MB to about 156 MB.
+
+Converted: all dungeon maps; large opaque art (banners, scenes, sharing and settings pictures); portrait decorations; loot victory effects; Dawnweaver gem and effects; feature cards.
+
+Left as TGA, with reasons:
+
+- Fishing frames, bars, toasts and logo: text edges and frame lines visibly suffer.
+- Dawnweaver border: fine ornament shows grain.
+- Interface materials and frames (design-v1 materials, style-v2, navigation leather, settings grain, readiness dial): approved look, not tried.
+- Reminder and Healer Watch pictures, Auraweave strips, map feathers, Layout Wizard pictures: small saving for the risk or the tool changes.

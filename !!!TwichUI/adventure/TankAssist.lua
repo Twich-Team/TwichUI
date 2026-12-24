@@ -786,7 +786,7 @@ local function BuildPopout()
     frame.view.face = R.CraftLook.PanelFace(frame.view, "espresso")
     frame.chart = frame.view:CreateTexture(nil, "BACKGROUND", nil, 2)
     frame.chart:SetPoint("TOPLEFT", 2, -2); frame.chart:SetPoint("BOTTOMRIGHT", -2, 2)
-    frame.chart:SetTexture(UI.ADV .. "tank-assist-chart.tga")
+    frame.chart:SetTexture(UI.ADV .. "tank-assist-chart")
     frame.mapViewport = CreateFrame("Frame", nil, frame.view)
     frame.mapViewport:SetPoint("TOPLEFT", 6, -33); frame.mapViewport:SetPoint("BOTTOMRIGHT", -42, 7)
     if frame.mapViewport.SetClipsChildren then frame.mapViewport:SetClipsChildren(true) end

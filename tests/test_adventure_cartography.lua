@@ -23,7 +23,7 @@ local texture = {
     SetShown = function(_, value) shown = value end,
 }
 A.Cartography.Paint(texture, 43, floor)
-assert(shown and artFile == [[Interface\AddOns\!!!TwichUI\media\adventure\cartography\wailing-caverns.tga]])
+assert(shown and artFile == [[Interface\AddOns\!!!TwichUI\media\adventure\cartography\wailing-caverns.blp]])
 assert(coords[1] == 0 and coords[2] == 1841 / 2048 and coords[3] == 0 and coords[4] == 1177 / 2048)
 build = "71427"
 
@@ -52,20 +52,21 @@ for instance, charts in pairs(A.Reference.cartography) do
                 and math.abs(centerX) < .001 and math.abs(centerY) < .001, "zoom out fits the complete parchment")
         end
         files[art.art] = true
-        local path = ROOT .. "media/adventure/cartography/" .. art.art .. ".tga"
+        local path = ROOT .. "media/adventure/cartography/" .. art.art .. ".blp"
         local stream = assert(io.open(path, "rb"))
-        local header = stream:read(18)
+        local header = stream:read(20)
         local bytes = stream:seek("end")
         stream:close()
-        local wl, wh, hl, hh = header:byte(13, 16)
-        assert(wl + 256 * wh == art.textureWidth and hl + 256 * hh == art.textureHeight, path)
+        local function uint(at)
+            local a, b, c, d = header:byte(at, at + 3)
+            return a + 256 * b + 65536 * c + 16777216 * d
+        end
+        assert(header:sub(1, 4) == "BLP2" and header:byte(9) == 2 and header:byte(10) == 0, "opaque DXT1 BLP: " .. path)
+        assert(uint(13) == art.textureWidth and uint(17) == art.textureHeight, path)
         assert(pot[art.textureWidth] and pot[art.textureHeight], "both dimensions must be powers of two: " .. path)
-        assert(header:sub(1, 12) == string.char(0, 0, 2) .. string.rep("\0", 9)
-            and header:byte(17) == 24 and header:byte(18) == 0, "use native-proven opaque RGB24 TGA: " .. path)
-        assert(bytes == 18 + art.textureWidth * art.textureHeight * 3
-            or bytes == 44 + art.textureWidth * art.textureHeight * 3, "verify full uncompressed pixel payload: " .. path)
+        assert(bytes == 1172 + art.textureWidth * art.textureHeight / 2, "verify full compressed payload: " .. path)
         A.Cartography.Paint(texture, instance, adopted)
-        assert(shown and artFile == TwichUI.PATH .. [[media\adventure\cartography\]] .. art.art .. ".tga", path)
+        assert(shown and artFile == TwichUI.PATH .. [[media\adventure\cartography\]] .. art.art .. ".blp", path)
         assert(coords[1] == 0 and coords[2] == (art.pixelsWide or art.width) / art.textureWidth
             and coords[3] == 0 and coords[4] == (art.pixelsHigh or art.height) / art.textureHeight, path)
         for _, landmark in ipairs(art.landmarks or A.Reference.cartographyLandmarks[id] or {}) do

@@ -241,7 +241,7 @@ do
   end
   for _, id in ipairs(TA.ART_ORDER) do
     local art = TA.ART[id]
-    local data = ReadTga(art.path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ROOT):gsub("\\", "/") .. ".tga")
+    local data = ReadTga(art.path:gsub("^Interface\\AddOns\\!!!TwichUI\\", "assets/originals/!!!TwichUI/"):gsub("\\", "/") .. ".tga")
     local b = function(i) return data:byte(i) end
     local w, h = b(13) + b(14) * 256, b(15) + b(16) * 256
     Check(b(3) == 2 and b(17) == 32 and b(18) == 8, id .. ": uncompressed 32-bit with 8 alpha bits")
