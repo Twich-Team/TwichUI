@@ -240,6 +240,16 @@ function M.Report()
         #P.entries, riding, s.events, s.starts, s.combatStarts, s.adopted))
     print(("completed %d | ended silently %d | held %d | unknown reads %d | durations hidden %d, readable %d"):format(
         s.completed, s.silent, s.held, s.unknown, s.secretDurations, s.plainDurations))
+    local function Has(value) return value and "yes" or "no" end
+    print(("client has: duration %s | curve %s | text binding %s | formatter %s | charge duration %s"):format(
+        Has(C_Spell and C_Spell.GetSpellCooldownDuration), Has(C_CurveUtil and C_CurveUtil.CreateCurve),
+        Has(C_DurationUtil and C_DurationUtil.CreateDurationTextBinding),
+        Has(C_StringUtil and C_StringUtil.CreateSecondsFormatter), Has(C_Spell and C_Spell.GetSpellChargeDuration)))
+    local wanted = 0
+    for _, e in ipairs(K.all or {}) do if e.tracked then wanted = wanted + 1 end end
+    print(("not shown, over the limit of %d: %d | text binding error: %s"):format(K.MAX,
+        math.max(0, wanted - K.MAX), view and view.lastError and "yes" or "no"))
+    print("frame cost: /tuidiag, operation timeflow.update")
     print(("errors %d%s"):format(s.errors, P.firstError and (" | first: " .. P.firstError) or ""))
 end
 

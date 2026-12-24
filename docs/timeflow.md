@@ -58,10 +58,24 @@ Settings Center: Combat > Timeflow (`pages/Timeflow.lua`, `center/Timeflow.lua`)
 
 ## 4. Known limits
 
-- Icons cannot be spread apart by time. Near-equal times overlap; "Stagger icons" or the Command lanes help.
+- Icons cannot be spread apart by time. Each ability keeps a fixed row (two rows by default, three optional) with its countdown on the icon; two abilities in the same row with near-equal times still overlap.
+- At most 24 abilities are shown at once.
 - Items, trinkets and charges are written from the API documentation only and are not to be advertised yet.
-- CPU cost in the game is unmeasured. `/tuidiag` shows the `timeflow.update` operation and two gauges.
-- No "what's new" entry yet; add one when the 2.6 release entries are written.
+- Timeflow is not part of a whole shared setup, which is at its 1,000-value limit. Profiles keep all of it.
+- No "what's new" entry yet; add one when the 2.6 release entries are written. Art is code-drawn placeholder.
+
+### Cost
+
+`lua5.1 tools/timeflow_bench.lua` times the addon's own Lua with a stand-in client. It leaves out the client's drawing and API cost, so it is a floor; measure in the game with `/tuidiag` (operation `timeflow.update`).
+
+| Abilities cooling | Per frame, shown | Per frame, hidden | Per cooldown event | Lua memory |
+|---|---|---|---|---|
+| 5 | 0.002 ms | 0.001 ms | 0.03 ms | 18 KB |
+| 10 | 0.003 ms | 0.001 ms | 0.06 ms | 35 KB |
+| 20 | 0.006 ms | 0.002 ms | 0.11 ms | 69 KB |
+| 40 | 0.013 ms | 0.003 ms | 0.22 ms | 139 KB |
+
+Switched off: no events registered and no update script. Idle (nothing cooling): no update script.
 
 ## 5. In-game walkthrough
 
