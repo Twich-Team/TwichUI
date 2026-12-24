@@ -2,7 +2,7 @@
 -- element at its real place; dragging, nudging and the inspector change the draft (Draft.lua) and nothing else until
 -- Save & Lock. It never casts, uses, targets or clicks anything, and never touches a protected frame itself.
 --
---   R.Unlock.Open()     out of combat; closes the settings window. Returns true, or false and why.
+--   R.Unlock.Open(id)   out of combat; closes the settings window; id (optional) starts selected. Returns true, or false and why.
 --   R.Unlock.Close()    discards the draft (the editor's Cancel)
 -- Combat hides the editor and keeps the draft in memory; it comes back after combat and still saves nothing by itself.
 -- A profile change discards the draft.
@@ -1114,7 +1114,7 @@ function Close()
 end
 U.Close = Close
 
-function U.Open()
+function U.Open(select)
     if InCombat() then
         R.Print("Open Unlock Mode after combat.")
         return false, "combat"
@@ -1140,6 +1140,7 @@ function U.Open()
     Refresh()
     Say(HINT)
     Settle()
+    if type(select) == "string" and draft.values[select] then hidden[select] = nil Select(select) end
     return true
 end
 

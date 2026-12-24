@@ -34,13 +34,35 @@ local function Fill(parent, x, y, w, h, r, g, b, a, layer)
     return t
 end
 
+local function Loaded(name) return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name) and true or false end
+
+-- Modules TwichUI can't provide: who does, as far as the addons TwichUI knows go.
+local ELSEWHERE = {
+    { id = "actionBars", name = "Action bars", addons = { { "ElvUI", "ElvUI" }, { "EllesmereUIActionBars", "EllesmereUI" },
+        { "Bartender4", "Bartender4" }, { "Dominos", "Dominos" } } },
+    { id = "unitFrames", name = "Unit frames", addons = { { "ElvUI", "ElvUI" }, { "EllesmereUIUnitFrames", "EllesmereUI" },
+        { "ShadowedUnitFrames", "Shadowed Unit Frames" } } },
+    { id = "nameplates", name = "Nameplates", addons = { { "ElvUI", "ElvUI" }, { "EllesmereUINameplates", "EllesmereUI" },
+        { "Plater", "Plater" }, { "Kui_Nameplates", "KuiNameplates" } } },
+}
+local function Elsewhere(entry)
+    for _, addon in ipairs(entry.addons) do
+        if Loaded(addon[1]) then return addon[2] end
+    end
+    return "Game"
+end
+
 -- The game's own frames, sketched dimly where the game puts them so the picture reads as a screen. Not elements:
 -- nothing here can be picked or moved.
 local function Context(screen, sw, sh)
     local layer = CreateFrame("Frame", nil, screen)
     layer:SetAllPoints()
     layer:SetAlpha(0.72)
-    local function Icon(x, y, size, path, round)
+    local areas = {}
+    local function Area(x, y, w, h, name, who)
+        areas[#areas + 1] = { x = x, y = y, w = w, h = h, name = name, who = who }
+    end
+    local function Icon(x, y, size, path)
         Fill(layer, x, y, size + 4, size + 4, 0.02, 0.02, 0.02, 0.9, "BORDER")
         local t = layer:CreateTexture(nil, "ARTWORK")
         t:SetSize(size, size)
@@ -50,7 +72,7 @@ local function Context(screen, sw, sh)
         t:SetVertexColor(0.8, 0.8, 0.8)
     end
     local ICONS = [[Interface\Icons\]]
-    local function Unit(x, y, face, health, power, scale)
+    local function Unit(x, y, face, health, power, scale, name)
         local w, h = 230 * scale, 62 * scale
         Fill(layer, x, y, w, h, 0.04, 0.04, 0.05, 0.85, "BACKGROUND")
         Icon(x - w / 2 + h / 2, y, h - 10 * scale, ICONS .. face)
@@ -58,11 +80,14 @@ local function Context(screen, sw, sh)
         local long = w - h - 8 * scale
         Fill(layer, left + long / 2, y + 9 * scale, long, 22 * scale, health[1], health[2], health[3], 1)
         Fill(layer, left + long * power / 2, y - 13 * scale, long * power, 14 * scale, 0.16, 0.34, 0.66, 1)
+        Area(x, y, w, h, name, ELSEWHERE[2])
     end
-    Unit(-410, -sh / 2 + 360, "INV_Misc_Head_Human_01", { 0.22, 0.55, 0.2 }, 0.8, 1.25)
-    Unit(410, -sh / 2 + 360, "Ability_Hunter_Pet_Wolf", { 0.62, 0.16, 0.14 }, 1, 1.25)
+    Unit(-410, -sh / 2 + 360, "INV_Misc_Head_Human_01", { 0.22, 0.55, 0.2 }, 0.8, 1.25, "Player frame")
+    Unit(410, -sh / 2 + 360, "Ability_Hunter_Pet_Wolf", { 0.62, 0.16, 0.14 }, 1, 1.25, "Target frame")
     local party = { "INV_Misc_Head_Dwarf_01", "INV_Misc_Head_Elf_02", "INV_Misc_Head_Gnome_01" }
-    for i, face in ipairs(party) do Unit(-sw / 2 + 160, 190 - i * 76, face, { 0.22, 0.55, 0.2 }, 0.6, 0.9) end
+    for i, face in ipairs(party) do
+        Unit(-sw / 2 + 160, 190 - i * 76, face, { 0.22, 0.55, 0.2 }, 0.6, 0.9, "Party frame")
+    end
     local bar = { "Spell_Holy_FlashHeal", "Spell_Holy_Renew", "Spell_Holy_PowerWordShield", "Spell_Holy_HolyBolt",
         "Spell_Fire_FlameBolt", "Spell_Frost_FrostBolt02", "Ability_Warrior_Charge", "Spell_Nature_Lightning",
         "Spell_Holy_GreaterHeal", "Spell_Nature_Regeneration", "Ability_Rogue_Sprint", "Spell_Shadow_ShadowWordPain" }
@@ -72,18 +97,42 @@ local function Context(screen, sw, sh)
             Icon((i - 6.5) * 46, -sh / 2 + 52 + row * 46, 38, ICONS .. bar[(i + row * 5 - 1) % #bar + 1])
         end
     end
-    local map = layer:CreateTexture(nil, "ARTWORK")
-    map:SetSize(190, 190)
-    map:SetPoint("CENTER", layer, "CENTER", sw / 2 - 125, sh / 2 - 135)
-    map:SetTexture([[Interface\Icons\INV_Misc_Map_01]])
-    map:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    if layer.CreateMaskTexture then
-        local mask = layer:CreateMaskTexture()
-        mask:SetAllPoints(map)
-        mask:SetTexture([[Interface\CharacterFrame\TempPortraitAlphaMask]], "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        map:AddMaskTexture(mask)
+    Area(0, -sh / 2 + 75, 12 * 46 + 8, 92, "Action bars", ELSEWHERE[1])
+    -- the minimap: a dark disc in a bronze ring, with the player's arrow and north
+    local mx, my = sw / 2 - 125, sh / 2 - 135
+    local function Disc(size, r, g, b, sub)
+        local t = layer:CreateTexture(nil, "ARTWORK", nil, sub)
+        t:SetSize(size, size)
+        t:SetPoint("CENTER", layer, "CENTER", mx, my)
+        t:SetColorTexture(r, g, b, 1)
+        if layer.CreateMaskTexture then
+            local mask = layer:CreateMaskTexture()
+            mask:SetAllPoints(t)
+            mask:SetTexture([[Interface\CharacterFrame\TempPortraitAlphaMask]], "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            t:AddMaskTexture(mask)
+        end
     end
-    return layer
+    Disc(196, 0.42, 0.33, 0.18, 0)
+    Disc(184, 0.05, 0.06, 0.06, 1)
+    Disc(172, 0.11, 0.16, 0.13, 2)
+    Disc(84, 0.13, 0.19, 0.16, 3)
+    local arrow = layer:CreateTexture(nil, "OVERLAY")
+    arrow:SetSize(34, 34)
+    arrow:SetPoint("CENTER", layer, "CENTER", mx, my)
+    arrow:SetTexture([[Interface\Minimap\MinimapArrow]])
+    local north = layer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    north:SetPoint("CENTER", layer, "CENTER", mx, my + 72)
+    north:SetText("N")
+    Area(mx, my, 196, 196, "Minimap")
+    return layer, areas
+end
+
+local function AnchorText(draft, id)
+    local a = draft.anchors and draft.anchors[id]
+    if not a then return "Not anchored" end
+    local _, _, name = R.Unlock.ScreenTarget(a.to)
+    local spec = not name and R.Unlock.Get(a.to)
+    return "Anchored to " .. (name or spec and spec.name or "a missing element")
 end
 
 -- Your screen in small: a scene, the game's frames for scale, and every element drawn by its own renderer where a
@@ -95,22 +144,71 @@ local function Scene(parent, ctx, plain)
     local rim = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
     rim:SetAllPoints()
     rim:SetColorTexture(0, 0, 0, 1)
-    local art = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    local art = frame:CreateTexture(nil, "BACKGROUND", nil, -2)
     art:SetPoint("TOPLEFT", 1, -1)
     art:SetPoint("BOTTOMRIGHT", -1, 1)
     art:SetTexture(R.PATH .. [[media\adventure\scene-hyjal.tga]])
     local aspect = sw / sh
     if aspect < 2 then art:SetTexCoord((1 - aspect / 2) / 2, 1 - (1 - aspect / 2) / 2, 0, 1)
     else art:SetTexCoord(0, 1, (1 - 2 / aspect) / 2, 1 - (1 - 2 / aspect) / 2) end
-    art:SetVertexColor(0.72, 0.72, 0.72)
+    local shade = frame:CreateTexture(nil, "BACKGROUND", nil, -1)   -- darkens the scenery only, so what lies over it reads
+    shade:SetPoint("TOPLEFT", art)
+    shade:SetPoint("BOTTOMRIGHT", art)
+    shade:SetColorTexture(0, 0, 0, 0.4)
     local screen = CreateFrame("Frame", nil, frame)
     screen:SetSize(sw, sh)
     screen:SetPoint("CENTER")
-    if not plain then Context(screen, sw, sh) end
+    local areas
+    if not plain then areas = select(2, Context(screen, sw, sh)) end
     local marks = CreateFrame("Frame", nil, frame)
     marks:SetAllPoints()
     marks:SetFrameLevel(frame:GetFrameLevel() + 40)
     local k, items, pool = 1, {}, {}
+    local scene = { frame = frame }
+
+    -- what the pointer can find in the picture: a light outline and a tooltip; a click on an element goes to it
+    local hits, hitsUsed = {}, 0
+    local function Hit(x, y, w, h, title, lines, click)
+        hitsUsed = hitsUsed + 1
+        local b = hits[hitsUsed]
+        if not b then
+            b = CreateFrame("Button", nil, frame)
+            local glow = {}
+            for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+                { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMRIGHT" } }) do
+                local t = b:CreateTexture(nil, "OVERLAY")
+                t:SetPoint(side[1]) t:SetPoint(side[2])
+                if i < 3 then t:SetHeight(1) elseif i < 5 then t:SetWidth(1) end
+                t:SetColorTexture(1, 0.86, 0.5, i == 5 and 0.12 or 0.95)
+                t:Hide()
+                glow[i] = t
+            end
+            local function Glow(on) for _, t in ipairs(glow) do t:SetShown(on) end end
+            b:SetScript("OnEnter", function(self)
+                Glow(true)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(self.title)
+                for _, line in ipairs(self.lines) do GameTooltip:AddLine(line, 0.85, 0.85, 0.85) end
+                GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function() Glow(false) GameTooltip:Hide() end)
+            b:SetScript("OnHide", function() Glow(false) end)
+            b:SetScript("OnClick", function(self) if self.click then GameTooltip:Hide() self.click() end end)
+            hits[hitsUsed] = b
+        end
+        b.title, b.lines, b.click = title, lines, click
+        b:SetSize(math.max(14, w * k), math.max(14, h * k))
+        b:ClearAllPoints()
+        b:SetPoint("CENTER", frame, "CENTER", x * k, y * k)
+        -- the smaller thing wins where two overlap
+        local rank = math.max(1, 30 - math.floor(math.sqrt(math.max(1, w * h)) / 20))
+        b:SetFrameLevel(frame:GetFrameLevel() + 45 + rank)
+        b:Show()
+    end
+    if not plain then
+        frame:EnableMouse(true)
+        frame:SetScript("OnMouseUp", function() if scene.onClick then scene.onClick() end end)
+    end
 
     local function Item(spec)
         local item = items[spec.id]
@@ -166,6 +264,13 @@ local function Scene(parent, ctx, plain)
 
     local function Draw(draft, opts)
         opts = opts or {}
+        for _, b in ipairs(hits) do b:Hide() end
+        hitsUsed = 0
+        for _, area in ipairs(areas or {}) do
+            Hit(area.x, area.y, area.w, area.h, area.name, {
+                "Provided by " .. (area.who and Elsewhere(area.who):gsub("^Game$", "the game") or "the game or your other addons") .. ".",
+                "A stand-in for scale, not your real position." })
+        end
         for _, item in pairs(items) do item:Hide() end
         for kind, list in pairs(pool) do
             for _, piece in ipairs(list) do piece:Hide() end
@@ -183,6 +288,15 @@ local function Scene(parent, ctx, plain)
                 item:ClearAllPoints()
                 item:SetPoint("CENTER", screen, "CENTER", v.x, v.y)
                 item:Show()
+                if not plain then
+                    local id = spec.id
+                    Hit(v.x, v.y, v.w, v.h, spec.name, {
+                        ("Size %d x %d"):format(Round(v.w), Round(v.h)),
+                        ("Position %d, %d from the middle of the screen"):format(Round(v.x), Round(v.y)),
+                        AnchorText(draft, id), "Click to move it in Unlock Mode." }, function()
+                            if not Combat() then R.Unlock.Open(id) end
+                        end)
+                end
                 local drawn = item.sample and pcall(item.sample.Update, item.sample, v)
                 if drawn then Deaden(item.art) end
                 item.art:SetShown(drawn and true or false)
@@ -216,13 +330,69 @@ local function Scene(parent, ctx, plain)
         if U.Settle then U.Settle(frame) end
     end
 
-    local scene = { frame = frame, Draw = Draw }
+    scene.Draw = Draw
     function scene.Size(width)
         k = width / sw
         frame:SetSize(math.floor(width), math.floor(sh * k))
         screen:SetScale(k)
     end
     return scene
+end
+
+-- The picture again over the whole screen, drawn at that size. Esc or Close puts it away.
+local function Expander(w)
+    local ctx = w.ctx
+    local root, scene, caption
+    local function Build()
+        local sw, sh = ScreenSize()
+        root = CreateFrame("Frame", nil, UIParent)
+        root:SetAllPoints()
+        root:SetFrameStrata("FULLSCREEN_DIALOG")
+        root:EnableMouse(true)
+        root:Hide()
+        local shade = root:CreateTexture(nil, "BACKGROUND")
+        shade:SetAllPoints()
+        shade:SetColorTexture(0.01, 0.01, 0.012, 0.94)
+        local width = math.floor(math.min(sw * 0.94, (sh - 130) * sw / sh))
+        scene = Scene(root, ctx)
+        scene.Size(width)
+        scene.frame:SetPoint("CENTER", 0, -16)
+        local lip = CreateFrame("Frame", nil, root)
+        lip:SetPoint("TOPLEFT", scene.frame, -6, 6)
+        lip:SetPoint("BOTTOMRIGHT", scene.frame, 6, -6)
+        lip:SetFrameLevel(scene.frame:GetFrameLevel() + 90)
+        C.Border(ctx, lip)
+        caption = C.Text(ctx, root, "sectionTitle", "", "titleText")
+        caption:SetPoint("BOTTOMLEFT", scene.frame, "TOPLEFT", 2, 16)
+        local close = C.Button(ctx, root, "Close", 140, "primary", function() root:Hide() end, 34)
+        close:SetPoint("BOTTOMRIGHT", scene.frame, "TOPRIGHT", 0, 10)
+        root:EnableKeyboard(true)
+        root:SetScript("OnKeyDown", function(self, key)
+            if InCombatLockdown and InCombatLockdown() then return end
+            self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+            if key == "ESCAPE" then self:Hide() end
+        end)
+        if R.On then R:On("PLAYER_REGEN_DISABLED", function() root:Hide() end) end
+    end
+    w:HookScript("OnHide", function() if root then root:Hide() end end)
+    return function(draft, opts, name)
+        if not root then Build() end
+        caption:SetText(name)
+        root:Show()
+        scene.Draw(draft, opts)
+    end
+end
+
+-- A frame around a picture, and the button that opens it larger.
+local function Stage(ctx, scene, expand)
+    local lip = CreateFrame("Frame", nil, scene.frame:GetParent())
+    lip:SetPoint("TOPLEFT", scene.frame, -6, 6)
+    lip:SetPoint("BOTTOMRIGHT", scene.frame, 6, -6)
+    lip:SetFrameLevel(scene.frame:GetFrameLevel() + 90)
+    C.Border(ctx, lip)
+    local b = C.Button(ctx, lip, "Enlarge", 104, "secondary", expand, 28)
+    b:SetPoint("BOTTOMRIGHT", scene.frame, -10, 10)
+    scene.onClick = expand
 end
 
 -- Which elements a preset would leave on: its switches are read as if set, then put straight back. Nothing is told.
@@ -240,40 +410,18 @@ local function Under(preset)
     return function(spec) return shown[spec.id] end
 end
 
--- A choice with its picture: a small scene, a swatch or an icon, a name, and a mark when chosen.
+-- A choice with its picture: the Design Studio's card (its rim, textured selection and checkmark) with a name.
 local function Card(parent, ctx, click)
-    local b = CreateFrame("Button", nil, parent)
-    local function Edge(point1, point2, w, h)
-        local t = b:CreateTexture(nil, "OVERLAY", nil, 6)
-        t:SetPoint(point1) t:SetPoint(point2)
-        if w then t:SetWidth(w) end
-        if h then t:SetHeight(h) end
-        return t
-    end
-    local edges = { Edge("TOPLEFT", "TOPRIGHT", nil, 2), Edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 2),
-        Edge("TOPLEFT", "BOTTOMLEFT", 2), Edge("TOPRIGHT", "BOTTOMRIGHT", 2) }
-    local back = b:CreateTexture(nil, "BACKGROUND")
-    back:SetAllPoints()
-    back:SetColorTexture(0.055, 0.058, 0.062, 1)
+    local b = U.Card(parent, 0, 0, 100, 60, function(self) click(self) end)
     b.label = C.Text(ctx, b, "supporting", "", "titleText")
     b.label:SetPoint("BOTTOMLEFT", 10, 8)
-    b.label:SetPoint("BOTTOMRIGHT", -24, 8)
+    b.label:SetPoint("BOTTOMRIGHT", -10, 8)
     b.label:SetWordWrap(false)
-    b.tick = b:CreateTexture(nil, "OVERLAY", nil, 7)
-    b.tick:SetSize(16, 16)
-    b.tick:SetPoint("BOTTOMRIGHT", -6, 7)
-    b.tick:SetTexture([[Interface\Buttons\UI-CheckBox-Check]])
-    local over = false
-    local function Paint()
-        local r, g, bl = ctx:Color(b.chosen and "focus" or over and "titleText" or "agedBrass")
-        for _, t in ipairs(edges) do t:SetColorTexture(r, g, bl, b.chosen and 1 or over and 0.7 or 0.3) end
-        b.tick:SetShown(b.chosen == true)
-    end
-    function b:SetChosen(on) self.chosen = on and true or false Paint() end
-    b:SetScript("OnEnter", function() over = true Paint() if b.tip then GameTooltip:SetOwner(b, "ANCHOR_TOP") GameTooltip:SetText(b.label:GetText()) GameTooltip:AddLine(b.tip, 1, 1, 1, true) GameTooltip:Show() end end)
-    b:SetScript("OnLeave", function() over = false Paint() if b.tip then GameTooltip:Hide() end end)
-    b:SetScript("OnClick", function() click(b) end)
-    Paint()
+    function b:SetChosen(on) self.chosen = on and true or false self:SetSelected(self.chosen) end
+    b:HookScript("OnEnter", function(self)
+        if self.tip then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(self.label:GetText()) GameTooltip:AddLine(self.tip, 1, 1, 1, true) GameTooltip:Show() end
+    end)
+    b:HookScript("OnLeave", function(self) if self.tip then GameTooltip:Hide() end end)
     return b
 end
 
@@ -287,6 +435,20 @@ local function SceneCard(parent, ctx, width, click)
     scene.frame:SetFrameLevel(card:GetFrameLevel() + 1)
     card:SetSize(width, math.floor((width - 8) * sh / sw) + 36)
     card.scene = scene
+    -- the card's checkmark again, above the picture, which would otherwise cover it
+    local above = CreateFrame("Frame", nil, card)
+    above:SetAllPoints()
+    above:SetFrameLevel(card:GetFrameLevel() + 60)
+    local mark = C.Art(ctx, above, "Controls/checkmark", "OVERLAY", 3)
+    mark:SetPoint("BOTTOMRIGHT", -9, 7)   -- beside the name, where the picture cannot wash it out
+    mark:SetSize(20, 20)
+    mark:Hide()
+    local choose = card.SetChosen
+    function card:SetChosen(on)
+        choose(self, on)
+        mark:SetVertexColor(ctx:Color("accentText"))
+        mark:SetShown(on and true or false)
+    end
     function card:Draw(draft, opts) scene.Draw(draft, opts) Deaden(scene.frame) end
     return card
 end
@@ -301,18 +463,18 @@ local PRESET_ICON = { [1] = [[Interface\Icons\INV_Misc_Note_01]], [2] = [[Interf
 -- The setup assistant: features, layout and window finish on the left, each optional; the screen they would give on
 -- the right, with the list of what changes.
 ---------------------------------------------------------------------------
-local function Assistant(w, width, top, done)
+local function Assistant(w, width, top, done, expand)
     local Studio, ctx = R.LayoutStudio, w.ctx
     local sw, sh = ScreenSize()
     local pick = {}
     local root = CreateFrame("Frame", nil, w)
     U.Place(root, w, 0, top, width, 700)
     local LEFT = 392
-    local RIGHT = width - LEFT - 12
-    local scroll, inner = C.Scroll(ctx, root, "compact")
-    scroll:SetPoint("TOPLEFT", 0, 0)
-    scroll:SetSize(LEFT - 32, 640)
-    inner:SetWidth(LEFT - 32)
+    local RIGHT = width - LEFT
+    local inner = CreateFrame("Frame", nil, root)
+    inner:SetPoint("TOPLEFT", 0, 0)
+    inner:SetSize(LEFT - 32, 640)
+    local layoutPage = 0
     local heads = {}
     for i, name in ipairs({ "Features", "Layout", "Window finish" }) do
         local head = CreateFrame("Frame", nil, inner)
@@ -323,16 +485,21 @@ local function Assistant(w, width, top, done)
         head.name:SetPoint("LEFT", 24, 0)
         heads[i] = head
     end
-    local mini = Scene(root, ctx)
+    local stage = U.Panel(root, LEFT - 12, 0, RIGHT + 12, math.floor((RIGHT) * sh / sw) + 12)
+    local mini = Scene(stage, ctx)
     mini.Size(RIGHT)
-    mini.frame:SetPoint("TOPLEFT", width - RIGHT, 0)
-    local below = math.floor(RIGHT * sh / sw) + 12
+    mini.frame:SetPoint("CENTER")
+    local shown, shownOpts
+    Stage(ctx, mini, function() expand(shown, shownOpts, "Live preview") end)
+    local below = math.floor(RIGHT * sh / sw) + 24
     local heading = U.Text(root, "Live preview", "heading", LEFT, below, RIGHT - 260)
     local changes = U.Text(root, "", "body", LEFT, below + 30, RIGHT - 250)
     local status = U.Text(root, "", "muted", LEFT, 648, RIGHT - 250)
     local clear, apply, Refresh
 
     local CW = math.floor((LEFT - 32 - 8) / 2)
+    local prev = U.Button(inner, "<", 0, 0, 28, function() layoutPage = layoutPage - 2 Refresh() end, "secondary", 24)
+    local nxt = U.Button(inner, ">", 0, 0, 28, function() layoutPage = layoutPage + 2 Refresh() end, "secondary", 24)
     local features, layouts, finishes = {}, {}, {}
     local function Grid(cards, i, y, height)
         cards[i]:ClearAllPoints()
@@ -362,7 +529,7 @@ local function Assistant(w, width, top, done)
         local function Head(i)
             heads[i]:ClearAllPoints()
             heads[i]:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, -y)
-            y = y + 32
+            y = y + 30
         end
         -- features
         Head(1)
@@ -375,10 +542,14 @@ local function Assistant(w, width, top, done)
             if p == nil then card:Hide() else
                 if not card then
                     card = Card(inner, ctx, function(self) pick[1] = self.value or nil Refresh() end)
-                    card:SetSize(CW, 74)
+                    card:SetSize(CW, 54)
                     card.icon = card:CreateTexture(nil, "ARTWORK")
-                    card.icon:SetSize(34, 34)
-                    card.icon:SetPoint("TOP", 0, -8)
+                    card.icon:SetSize(24, 24)
+                    card.icon:SetPoint("LEFT", 10, 0)
+                    card.label:ClearAllPoints()
+                    card.label:SetPoint("LEFT", 42, 0)
+                    card.label:SetPoint("RIGHT", -26, 0)
+                    card.label:SetWordWrap(true)
                     features[i] = card
                 end
                 card.value = p or nil
@@ -388,41 +559,48 @@ local function Assistant(w, width, top, done)
                     or [[Interface\Icons\INV_Misc_Book_09]])
                 card.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
                 card:SetChosen(p and pick[1] and pick[1].name == p.name or not p and not pick[1])
-                Grid(features, i, y, 74)
+                Grid(features, i, y, 54)
             end
         end
-        y = y + math.ceil(#presets / 2) * 82 + 8
-        -- layout
-        Head(2)
+        y = y + math.ceil(#presets / 2) * 62 + 8
+        -- layout: two at a time, the arrows bring the others
         local saved = { false }
         for _, p in ipairs(Studio.List("layout")) do saved[#saved + 1] = p end
+        layoutPage = math.max(0, math.min(layoutPage, math.floor((#saved - 1) / 2) * 2))
+        prev:ClearAllPoints() prev:SetPoint("TOPRIGHT", inner, "TOPRIGHT", -34, -(y + 2))
+        nxt:ClearAllPoints() nxt:SetPoint("TOPRIGHT", inner, "TOPRIGHT", 0, -(y + 2))
+        prev:SetShown(#saved > 2) nxt:SetShown(#saved > 2)
+        prev:SetEnabled(layoutPage > 0) nxt:SetEnabled(layoutPage + 2 < #saved)
+        Head(2)
         local ch = math.floor((CW - 8) * sh / sw) + 36
-        for i = 1, math.max(#saved, #layouts) do
-            local card = layouts[i]
-            local p = saved[i]
-            if p == nil then card:Hide() else
+        for slot = 1, 2 do
+            local p = saved[layoutPage + slot]
+            local card = layouts[slot]
+            if p == nil then
+                if card then card:Hide() end
+            else
                 if not card then
                     card = SceneCard(inner, ctx, CW, function(self) pick[2] = self.value or nil Refresh() end)
-                    layouts[i] = card
+                    layouts[slot] = card
                 end
                 card.value = p or nil
                 card.label:SetText(p and p.name or "Keep mine")
-                local draft
-                local marked
+                local draft, marked
                 if p then local _, d = Studio.LayoutChanges(p) draft, marked = d, { against = d.original } else draft = CurrentDraft() end
                 card:Draw(draft, marked)
                 card:SetChosen(p and pick[2] == p or not p and not pick[2])
-                Grid(layouts, i, y, ch)
+                Grid(layouts, slot, y, ch)
             end
         end
-        y = y + math.ceil(#saved / 2) * (ch + 8)
         if #saved == 1 then
-            heads.none = heads.none or C.Text(ctx, inner, "supporting", "Save a layout on the Layouts tab to choose it here.", "supportText")
+            heads.none = heads.none or C.Text(ctx, inner, "supporting", "", "supportText")
+            heads.none:SetText("Save a layout on the Layouts tab to choose it here.")
+            heads.none:SetWidth(CW)
             heads.none:ClearAllPoints()
-            heads.none:SetPoint("TOPLEFT", inner, "TOPLEFT", 2, -(y - 2))
+            heads.none:SetPoint("TOPLEFT", inner, "TOPLEFT", CW + 14, -(y + 24))
             heads.none:Show()
-            y = y + 22
         elseif heads.none then heads.none:Hide() end
+        y = y + ch
         y = y + 8
         -- window finish
         Head(3)
@@ -431,11 +609,11 @@ local function Assistant(w, width, top, done)
             local card = finishes[i]
             if not card then
                 card = Card(inner, ctx, function(self) pick[3] = self.value Refresh() end)
-                card:SetSize(CW, 92)
+                card:SetSize(CW, 56)
                 local swatch = card:CreateTexture(nil, "ARTWORK")
                 swatch:SetPoint("TOPLEFT", 4, -4)
                 swatch:SetPoint("TOPRIGHT", -4, -4)
-                swatch:SetHeight(56)
+                swatch:SetHeight(22)
                 swatch:SetTexture(R.DesignTheme.Asset("Materials/" .. f[1]))
                 swatch:SetVertexColor(1.6, 1.6, 1.6)
                 card.value = f[1]
@@ -444,12 +622,8 @@ local function Assistant(w, width, top, done)
                 finishes[i] = card
             end
             card:SetChosen((pick[3] or current) == f[1])
-            Grid(finishes, i, y, 92)
+            Grid(finishes, i, y, 56)
         end
-        y = y + 2 * 100
-        inner:SetHeight(y)
-        scroll:RefreshLayout()
-
         local lines = Lines()
         if #lines > 8 then
             local more = #lines - 7
@@ -463,6 +637,7 @@ local function Assistant(w, width, top, done)
             draft, opts.against = d, d.original
         else draft = CurrentDraft() end
         if pick[1] then opts.show = Under(pick[1]) end
+        shown, shownOpts = draft, opts
         mini.Draw(draft, opts)
         local any = pick[1] ~= nil or pick[2] ~= nil or pick[3] ~= nil
         apply:SetEnabled(any)
@@ -504,70 +679,83 @@ S.Register("layoutStudio", function(w)
         Refresh()
     end, "secondary", 34)
 
-    local TOP = 46
-    local COL = 290
-    local PW = wide and math.min(width, math.floor(360 * sw / sh)) or math.min(width - COL - 14, math.floor(520 * sw / sh))
-    local PH = math.floor(PW * sh / sw)
-    local detail = CreateFrame("Frame", nil, w)
-    U.Place(detail, w, wide and math.floor((width - PW) / 2) or 0, TOP, PW, PH + 150)
-    local mini = Scene(detail, ctx)
-    mini.Size(PW)
-    mini.frame:SetPoint("TOPLEFT", 0, 0)
-    local title = U.Text(detail, "", "heading", 0, PH + 10, PW)
-    local hint = U.Text(detail, "", "muted", 0, PH + 36, PW)
-    hint:SetWordWrap(false)
+    -- The page is one height, whatever the screen: the window is scaled as a whole. The picture takes what the
+    -- row of cards and the actions under it leave.
+    local TOP, HEIGHT, SLOTS = 46, 726, 6
+    local CW = math.floor((width - 2 * 34 - (SLOTS - 1) * 10) / SLOTS)
+    local CH = math.floor((CW - 8) * sh / sw) + 36
+    local PH = math.min(HEIGHT - TOP - 16 - 68 - CH, math.floor((width - 24) * sh / sw))
+    local PW = math.floor(PH * sw / sh)
+    local INFO, STRIP = TOP + PH + 22, TOP + PH + 84
 
-    local LX = wide and 0 or PW + 14
-    local LY = wide and TOP + PH + 94 or TOP
-    local LW = wide and width or width - PW - 14
-    local list = CreateFrame("Frame", nil, w)
-    local LH = wide and 200 or math.max(560, PH + 190)
-    U.Place(list, w, LX, LY, LW, LH)
-    local name = C.Input(ctx, list, wide and 320 or LW, "", function() end)
-    U.Place(name, list, 0, wide and LH - 34 or 0)
-    local nameHint = U.Hint(name, "Name")
-    local save = U.Button(list, "Save current layout", wide and 328 or 0, wide and LH - 34 or 38, wide and 220 or LW, function()
+    local page = CreateFrame("Frame", nil, w)
+    U.Place(page, w, 0, 0, width, HEIGHT)
+    local stage = U.Panel(page, 0, TOP, width, PH + 16)
+    local mini = Scene(stage, ctx)
+    mini.Size(PW)
+    mini.frame:SetPoint("CENTER")
+    local expand = Expander(w)
+    local shown, shownOpts, shownName
+    Stage(ctx, mini, function() expand(shown, shownOpts, shownName) end)
+    local title = U.Text(page, "", "heading", 0, INFO, 440)
+    title:SetWordWrap(false)
+    local hint = U.Text(page, "", "muted", 0, INFO + 24, 440)
+    hint:SetMaxLines(2)
+
+    -- one small box for the things that need typing: a name, or a code
+    local ask = C.Floating(ctx, page)
+    ask:SetSize(600, 112)
+    ask:SetPoint("BOTTOM", page, "TOPLEFT", width / 2, -(STRIP - 6))
+    ask:SetFrameStrata("FULLSCREEN_DIALOG")
+    ask:EnableMouse(true)
+    ask:Hide()
+    local askTitle = U.Text(ask, "", "body", 18, 14, 560)
+    local field = C.Input(ctx, ask, 564, "", function() end)
+    field:SetMaxLetters(20000)
+    U.Place(field, ask, 18, 36)
+    local askGo
+    local ok = U.Button(ask, "Save", 354, 72, 110, function() if askGo then askGo(field:GetText()) end end, "primary", 30)
+    U.Button(ask, "Cancel", 472, 72, 110, function() ask:Hide() end, "secondary", 30)
+    field:SetScript("OnEnterPressed", function() if askGo then askGo(field:GetText()) end end)
+    field:SetScript("OnEscapePressed", function() ask:Hide() end)
+    local function Ask(question, text, button, go)
+        askGo = go
+        askTitle:SetText(question)
+        ok:SetLabel(button)
+        ask:Show()
+        field:SetText(text)
+        field:SetFocus()
+        field:HighlightText()
+        U.Settle(ask)
+    end
+
+    local function Save(text)
         if Combat() then return end
         local entry, why
         if mode == "layout" then
-            entry, why = Studio.SaveCurrentLayout(name:GetText())
+            entry, why = Studio.SaveCurrentLayout(text)
         else
             -- the switches the shipped presets manage, as they are now
             local switches = {}
             for _, p in ipairs(Studio.BundledPresets()) do
                 for key in pairs(p.switches) do switches[key] = R:Enabled(key) and true or false end
             end
-            entry, why = Studio.Duplicate("preset", { name = name:GetText() ~= "" and name:GetText() or "My features", switches = switches })
+            entry, why = Studio.Duplicate("preset", { name = text ~= "" and text or "My features", switches = switches })
         end
         notice = entry and ("Saved \"" .. entry.name .. "\".") or Why(why)
-        name:SetText("")
         chosen = 0
+        ask:Hide()
         Refresh()
-    end, "secondary", 32)
-    local listTop = wide and 0 or 80
-    local listHeight = wide and LH - 40 or LH - listTop
-    local scroll, inner = C.Scroll(ctx, list, "compact")
-    scroll:SetPoint("TOPLEFT", 0, -listTop)
-    scroll:SetSize(LW - 14, listHeight)
-    inner:SetWidth(LW - 14)
-    local columns = wide and 5 or 1
-    local CW = math.floor((LW - 14 - (columns - 1) * 10) / columns)
-    local cards = {}
-
-    local IY = wide and PH + 94 + LH + 8 or PH + 96
-    local status = U.Text(detail, "", "muted", 0, wide and PH + 92 - 2 or PH + 132, PW)
-    local code = C.Input(ctx, detail, PW - 130, "", function() end)
-    code:SetMaxLetters(20000)
-    U.Place(code, detail, 0, IY)
-    local codeHint = U.Hint(code, "Paste a layout or preset code here")
-    U.Button(detail, "Import", PW - 122, IY, 122, function()
-        local ok, kind, entry = Studio.Import(code:GetText())
-        if ok then mode, chosen, notice = kind, 0, "Imported \"" .. entry.name .. "\"." code:SetText("")
+    end
+    local function Import(text)
+        local good, kind, entry = Studio.Import(text)
+        if good then mode, chosen, notice = kind, 0, "Imported \"" .. entry.name .. "\"."
         else notice = Why(kind) end
+        ask:Hide()
         Refresh()
-    end, "secondary", 32)
+    end
 
-    -- what's on the right: your screen as it is, then the saved ones
+    -- your screen as it is, then the saved ones
     local function Entries()
         local out = {}
         if mode == "preset" then
@@ -578,41 +766,42 @@ S.Register("layoutStudio", function(w)
     end
     local function Chosen() local e = Entries()[chosen] return e and e.entry, e and e.index end
 
-    local BW = math.floor((math.min(PW, 700) - 4 * 8) / 5)
-    local function Action(i, label, variant, click)
-        return U.Button(detail, label, (i - 1) * (BW + 8), PH + 58, BW, click, variant, 32)
-    end
     local apply, rename, copy, share, delete
-    apply = Action(1, "Apply", "primary", function()
+    local function Action(label, variant, click)
+        return U.Button(page, label, 0, INFO + 6, 122, click, variant, 34)
+    end
+    apply = Action("Apply", "primary", function()
         local entry = Chosen()
         if not entry or Combat() then return end
         U.Arm(apply, entry, "Apply", "Apply now", function() notice = "Press again to apply. You can undo it." Refresh() end, function()
-            local ok, why = (mode == "layout" and Studio.ApplyLayout or Studio.ApplyPreset)(entry)
-            notice = ok and "Applied. Use Undo to put things back." or Why(why)
+            local good, why = (mode == "layout" and Studio.ApplyLayout or Studio.ApplyPreset)(entry)
+            notice = good and "Applied. Use Undo to put things back." or Why(why)
             Refresh()
         end)
     end)
-    rename = Action(2, "Rename", "secondary", function()
-        local _, index = Chosen()
-        if index and Studio.Rename(mode, index, name:GetText()) then name:SetText("") notice = "Renamed." else notice = "Type the new name in the Name box first." end
-        Refresh()
+    rename = Action("Rename", "secondary", function()
+        local entry, index = Chosen()
+        if not index then return end
+        Ask("Rename \"" .. entry.name .. "\"", entry.name, "Rename", function(text)
+            notice = Studio.Rename(mode, index, text) and "Renamed." or "That name couldn't be used."
+            ask:Hide()
+            Refresh()
+        end)
     end)
-    copy = Action(3, "Duplicate", "secondary", function()
+    copy = Action("Duplicate", "secondary", function()
         local entry = Chosen()
         if not entry then return end
         local made, why = Studio.Duplicate(mode, entry)
         notice = made and ("Made \"" .. made.name .. "\".") or Why(why)
         Refresh()
     end)
-    share = Action(4, "Share code", "secondary", function()
+    share = Action("Share code", "secondary", function()
         local entry = Chosen()
         local text = entry and Studio.Export(mode, entry)
         if not text then return end
-        code:SetText(text) code:SetFocus() code:HighlightText()
-        notice = "Press Ctrl+C to copy the code, then send it to someone."
-        Refresh()
+        Ask("Press Ctrl+C to copy the code for \"" .. entry.name .. "\", then send it.", text, "Done", function() ask:Hide() end)
     end)
-    delete = Action(5, "Delete", "destructive", function()
+    delete = Action("Delete", "destructive", function()
         local entry, index = Chosen()
         if not index then return end
         U.Arm(delete, entry, "Delete", "Delete now", function() notice = "Press again to delete it." Refresh() end, function()
@@ -620,33 +809,72 @@ S.Register("layoutStudio", function(w)
         end)
     end)
 
-    local assistant, repaint = Assistant(w, width, TOP, function(message) notice = message mode = "layout" Refresh() end)
+    -- the row of cards: what there is to pick from pages by the arrows; saving and importing stay at the end
+    local first = 0
+    local strip = CreateFrame("Frame", nil, page)
+    U.Place(strip, page, 0, STRIP, width, CH)
+    local cards = {}
+    local function Page(step) first = first + step * (SLOTS - 2) Refresh() end
+    local prev = U.Button(strip, "<", 0, math.floor(CH / 2) - 16, 28, function() Page(-1) end, "secondary", 32)
+    local nxt = U.Button(strip, ">", width - 28, math.floor(CH / 2) - 16, 28, function() Page(1) end, "secondary", 32)
+    strip:EnableMouseWheel(true)
+    strip:SetScript("OnMouseWheel", function(_, delta) Page(delta > 0 and -1 or 1) end)
+    local function Slot(i) return 34 + (i - 1) * (CW + 10) end
+    local function Special(slot, icon, label, click)
+        local card = Card(strip, ctx, click)
+        card:SetSize(CW, CH)
+        card:SetPoint("TOPLEFT", Slot(slot), 0)
+        local size = math.min(48, CH - 42)
+        local art
+        if icon == "share" then   -- the Design Studio's share glyph, as on the Sharing tab
+            art = card:CreateTexture(nil, "ARTWORK")
+            art:SetTexture(R.DesignTheme.Utility("share", "brass", 64))
+            size = 30
+        else
+            art = card:CreateTexture(nil, "ARTWORK")
+            R.Icons.Apply(art, icon, size)
+        end
+        art:SetSize(size, size)
+        art:SetPoint("CENTER", 0, 12)
+        card.label:SetText(label)
+        card.label:SetPoint("BOTTOMRIGHT", -6, 8)
+        return card
+    end
+    local saveCard = Special(SLOTS - 1, "settingsLayout", "Save current layout", function()
+        Ask(mode == "layout" and "Name this layout" or "Name these features", "", "Save", Save)
+    end)
+    Special(SLOTS, "share", "Import a code", function() Ask("Paste a layout or preset code", "", "Import", Import) end)
+
+    local assistant, repaint = Assistant(w, width, TOP, function(message) notice = message mode = "layout" Refresh() end, expand)
 
     function Refresh()
         if not Studio then return end
         for key, tab in pairs(tabs) do tab:SetSelected(mode == key) end
         local setup = mode == "setup"
-        assistant:SetShown(setup) list:SetShown(not setup) detail:SetShown(not setup)
+        assistant:SetShown(setup) page:SetShown(not setup)
         local back = Studio.UndoLabel()
         undo:SetShown(back ~= nil)
         if back then undo:SetLabel("Undo \"" .. back:sub(1, 22) .. "\"") end
         if setup then repaint() return end
-        save:SetLabel(mode == "layout" and "Save current layout" or "Save current features")
+        saveCard.label:SetText(mode == "layout" and "Save current layout" or "Save current features")
         local entries = Entries()
         if chosen > #entries then chosen = 0 end
-        local ch = math.floor((CW - 8) * sh / sw) + 36
-        for i = 1, math.max(#entries + 1, #cards) do
-            local card = cards[i]
-            if i > #entries + 1 then card:Hide() else
+        local total, room = #entries + 1, SLOTS - 2
+        first = math.max(0, math.min(first, math.floor((total - 1) / room) * room))
+        for slot = 1, room do
+            local i = first + slot
+            local card = cards[slot]
+            if i > total then
+                if card then card:Hide() end
+            else
                 if not card then
-                    card = SceneCard(inner, ctx, CW, function(self) chosen, notice = self.index, "" Refresh() end)
-                    cards[i] = card
+                    card = SceneCard(strip, ctx, CW, function(self) chosen, notice = self.index, "" Refresh() end)
+                    card:SetPoint("TOPLEFT", Slot(slot), 0)
+                    cards[slot] = card
                 end
                 local e = entries[i - 1]
                 card.index = i - 1
-                card.label:SetText(e and (e.entry.name .. (e.entry.bundled and "  (included)" or "")) or "Your screen now")
-                card:ClearAllPoints()
-                card:SetPoint("TOPLEFT", (i - 1) % columns * (CW + 10), -math.floor((i - 1) / columns) * (ch + 10))
+                card.label:SetText(e and e.entry.name or "Your screen now")
                 card:Show()
                 local draft, opts = CurrentDraft(), nil
                 if e and mode == "layout" then
@@ -657,43 +885,54 @@ S.Register("layoutStudio", function(w)
                 card:SetChosen(chosen == i - 1)
             end
         end
-        inner:SetHeight(math.max(1, math.ceil((#entries + 1) / columns) * (ch + 10)))
-        scroll:RefreshLayout()
+        prev:SetShown(total > room) nxt:SetShown(total > room)
+        prev:SetEnabled(first > 0) nxt:SetEnabled(first + room < total)
 
         local entry, index = Chosen()
         title:SetText(entry and entry.name or "Your screen now")
         local draft, opts, lines = CurrentDraft(), {}, {}
+        local says
         if mode == "layout" then
             if entry then
                 lines, draft = Studio.LayoutChanges(entry)
                 opts.against = draft.original
                 if #lines == 0 then lines = { "Matches your screen now." } end
             end
-            hint:SetText(entry and "Applying changes: " .. table.concat(lines, "; ") or "Pick a saved layout to see what applying it would change.")
+            says = entry and "Applying changes: " .. table.concat(lines, "; ")
+                or "Point at anything in the picture. Pick a saved layout to compare."
+        elseif entry then
+            local on, off = Studio.PresetChanges(entry)
+            for _, key in ipairs(on) do lines[#lines + 1] = "turns on " .. SwitchName(key) end
+            for _, key in ipairs(off) do lines[#lines + 1] = "turns off " .. SwitchName(key) end
+            opts.show = Under(entry)
+            if #lines == 0 then lines[1] = next(entry.switches) and "nothing, it matches what you have" or "nothing" end
+            says = "Applying changes: " .. table.concat(lines, "; ")
         else
-            if entry then
-                local on, off = Studio.PresetChanges(entry)
-                for _, key in ipairs(on) do lines[#lines + 1] = "turns on " .. SwitchName(key) end
-                for _, key in ipairs(off) do lines[#lines + 1] = "turns off " .. SwitchName(key) end
-                opts.show = Under(entry)
-                if #lines == 0 then lines[1] = next(entry.switches) and "nothing, it matches what you have" or "nothing" end
-                hint:SetText("Applying changes: " .. table.concat(lines, "; "))
-            else
-                hint:SetText("A preset turns features on or off. Pick one to see it on your screen.")
-            end
+            says = "A preset turns features on or off. Pick one to see it on your screen."
         end
+        shown, shownOpts, shownName = draft, opts, title:GetText()
         mini.Draw(draft, opts)
-        apply:SetEnabled(entry ~= nil)
-        copy:SetEnabled(entry ~= nil)
-        share:SetEnabled(entry ~= nil)
-        rename:SetShown(index ~= nil)
-        delete:SetShown(index ~= nil)
-        status:SetText(notice)
+
+        -- only the actions that mean something, packed against the right edge
+        local list = {}
+        if entry then
+            list = index and { apply, rename, copy, share, delete } or { apply, copy, share }
+        end
+        for _, b in ipairs({ apply, rename, copy, share, delete }) do b:Hide() end
+        local x = width
+        for i = #list, 1, -1 do
+            x = x - list[i]:GetWidth()
+            U.Place(list[i], page, x, INFO + 6)
+            list[i]:Show()
+            x = x - 8
+        end
+        title:SetWidth(x - 8)
+        hint:SetWidth(x - 8)
+        hint:SetText(notice ~= "" and notice or says)
     end
     w.hasWorkspace = true
-    local assistantHeight = TOP + 680
-    w.height = math.max(assistantHeight, wide and TOP + IY + 60 or TOP + LH)
-    w:SetHeight(w.height)
+    w.height = HEIGHT
+    w:SetHeight(HEIGHT)
     w.refreshers[#w.refreshers + 1] = Refresh
     w:HookScript("OnShow", Refresh)
     Refresh()
@@ -703,24 +942,6 @@ end)
 -- Interface ownership: what provides each module, one at a time beside a picture of each choice.
 ---------------------------------------------------------------------------
 local ICONDIR = [[Interface\Icons\]]
-
-local function Loaded(name) return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name) and true or false end
-
--- Modules TwichUI can't provide: who does, as far as the addons TwichUI knows go.
-local ELSEWHERE = {
-    { id = "actionBars", name = "Action bars", addons = { { "ElvUI", "ElvUI" }, { "EllesmereUIActionBars", "EllesmereUI" },
-        { "Bartender4", "Bartender4" }, { "Dominos", "Dominos" } } },
-    { id = "unitFrames", name = "Unit frames", addons = { { "ElvUI", "ElvUI" }, { "EllesmereUIUnitFrames", "EllesmereUI" },
-        { "ShadowedUnitFrames", "Shadowed Unit Frames" } } },
-    { id = "nameplates", name = "Nameplates", addons = { { "ElvUI", "ElvUI" }, { "EllesmereUINameplates", "EllesmereUI" },
-        { "Plater", "Plater" }, { "Kui_Nameplates", "KuiNameplates" } } },
-}
-local function Elsewhere(entry)
-    for _, addon in ipairs(entry.addons) do
-        if Loaded(addon[1]) then return addon[2] end
-    end
-    return "Game"
-end
 
 local function Picture(parent, path, w, h, x, y)
     local t = parent:CreateTexture(nil, "ARTWORK")
