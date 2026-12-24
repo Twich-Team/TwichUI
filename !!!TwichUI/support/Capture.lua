@@ -203,6 +203,8 @@ end
 local function Frames(text, out)
     out = out or {}
     if not text then return out end
+    -- a long path is cut from the left ("...ns/!!!TwichUI/..."), which can take "AddOns/" with it
+    text = text:gsub("%.%.%.[^\n\"]-(!!!TwichUI[/\\])", "AddOns/%1"):gsub("%.%.%.[^\n\"]-(TwichUI_%w+[/\\])", "AddOns/%1")
     for folder, file, line in text:gmatch("AddOns[/\\]([^/\\\n]+)[/\\]([^:\n\"%]]+%.%a%a%a)[\"%]]*:(%d+)") do
         out[#out + 1] = { folder = folder, file = (file:gsub("\\", "/")), line = tonumber(line) }
     end
@@ -327,6 +329,7 @@ local function Record(message, stack, info)
             instance = IsInInstance and select(2, IsInInstance()) or nil,
             crumbs = {},
         }
+        if frame and frame.file == "support/Test.lua" then inc.test, inc.feature = true, "Test error" end
         for i, c in ipairs(crumbs) do inc.crumbs[i] = { t = c.t, text = c.text } end
         local list = S.Incidents()
         list[#list + 1] = inc

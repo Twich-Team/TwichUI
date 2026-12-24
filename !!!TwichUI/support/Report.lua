@@ -18,6 +18,7 @@ P.When = When
 local KINDS = { lua = "Lua error", blocked = "Blocked action", forbidden = "Forbidden action" }
 
 function P.Summary(inc)
+    if inc.test then return "A test error you raised on purpose. Nothing is wrong." end
     if inc.kind == "blocked" or inc.kind == "forbidden" then return "The game stopped an action TwichUI tried to take." end
     if inc.during then return "Something went wrong during: " .. inc.during .. "." end
     return "An unexpected error occurred."
@@ -34,7 +35,7 @@ function P.Build(inc, note)
     local crumbs = {}
     for i, c in ipairs(inc.crumbs or {}) do crumbs[i] = { t = c.t, text = c.text } end
     return {
-        schema = P.SCHEMA, id = inc.fp .. "-" .. tostring(inc.first or 0), fp = inc.fp, kind = inc.kind, ownership = inc.ownership,
+        schema = P.SCHEMA, test = inc.test or nil, id = inc.fp .. "-" .. tostring(inc.first or 0), fp = inc.fp, kind = inc.kind, ownership = inc.ownership,
         module = inc.module, file = inc.file, line = inc.line, feature = inc.feature, during = inc.during,
         message = inc.message, stack = inc.stack, count = inc.count, first = inc.first, last = inc.last,
         version = inc.version, build = inc.build, client = inc.client, combat = inc.combat == true,
@@ -61,7 +62,7 @@ function P.Clean(r)
     local message = Str(r.message, LIMIT.message, true)
     if not message or message == "" then return nil, "malformed" end
     local out = {
-        schema = P.SCHEMA, id = id, fp = fp, message = message,
+        schema = P.SCHEMA, test = r.test == true or nil, id = id, fp = fp, message = message,
         stack = Str(r.stack, LIMIT.stack, true), note = Str(r.note, LIMIT.note, true),
         kind = KINDS[r.kind] and r.kind or "lua", ownership = r.ownership == "unknown" and "unknown" or "ours",
         line = Num(r.line), count = math.max(1, math.min(1000000, Num(r.count) or 1)),
@@ -96,6 +97,7 @@ function P.Format(r, from)
     local function Add(...) L[#L + 1] = (...):format(select(2, ...)) end
     Add("## TwichUI error report %s", Missing(r.fp))
     Add("Report schema: %s", P.SCHEMA)
+    if r.test then Add("TEST: this error was raised on purpose from the Support Center. There is nothing to fix.") end
     if from then Add("Reported by: %s", from) end
     Add("Kind: %s", KINDS[r.kind] or "Lua error")
     Add("Feature: %s", Missing(r.feature))
