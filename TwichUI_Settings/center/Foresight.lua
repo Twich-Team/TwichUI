@@ -90,7 +90,11 @@ S.Register("reminders",function(w)
     Line(editor,0,64,edW,1)
     env.hostHistory=true
     local ui={left="library"}   -- Rule Studio's pieces; one table keeps the refresh within Lua's upvalue limit
-    local appearance=U.ForesightAppearance.Build(pageBody,edW,bodyH-HEAD,env)
+    -- Appearance: the reminder on the shared Canvas in the middle, what only Foresight has in the right column
+    local appearance=U.ForesightAppearance.Build(inspector,inspectW,bodyH,env,U.ForesightAppearance.TOOLBAR)
+    ui.canvas=U.Place(U.ForesightAppearance.Canvas(pageBody,edW,bodyH-HEAD,env,function(key) appearance:Focus(key) end),
+        pageBody,0,0,edW,bodyH-HEAD)
+    env.openArtwork=function() appearance:OpenArtwork(w) end
     local preview=U.ForesightAppearance.Inspector(inspector,inspectW,bodyH,env)
     local previewEmpty=U.Text(inspector,"Select a reminder to preview its appearance and conditions.","body",8,12,inspectW-16)
     ui.studio=U.RuleStudio.New(U.ForesightStudio.Adapter(env,w),function() w:Refresh() end)
@@ -102,7 +106,7 @@ S.Register("reminders",function(w)
     ui.toolbar=U.RuleStudio.Toolbar(ui.studio,tabRow)
     U.Place(ui.toolbar,tabRow,width-326-ui.toolbar:GetWidth(),1)
     ui.side=U.Place(U.RuleStudio.Side(ui.studio,inspector,inspectW,bodyH),inspector,0,0,inspectW,bodyH)
-    U.Place(appearance,pageBody,0,0,edW,bodyH-HEAD)
+    U.Place(appearance,inspector,0,0,inspectW,bodyH)
     U.Place(preview,inspector,0,0,inspectW,bodyH)
     local ammunition
     if K.pages.ammoCustom then
@@ -117,7 +121,7 @@ S.Register("reminders",function(w)
             ammoOpen=nextAmmo
         end
     end
-    views.conditions,views.appearance=ui.composition,appearance
+    views.conditions,views.appearance=ui.composition,ui.canvas
     env.showAppearance=function(key)
         mode="appearance";w:Refresh()
         if key and appearance.Focus then return appearance:Focus(key) end
@@ -451,7 +455,7 @@ S.Register("reminders",function(w)
             ui.studio:Sync()
             ui.side:Refresh();ui.composition:Refresh();ui.toolbar:Refresh()
             if ui.left=="palette" then ui.paletteList:Refresh() end
-        elseif mode=="appearance" then appearance:Refresh()
+        elseif mode=="appearance" then appearance:Refresh();ui.canvas:Refresh()
         elseif mode=="new" then UpdateTemplates()
         elseif mode=="share" then
             shareIntro:SetText("Only the selected saved reminder will be shared.")
@@ -461,11 +465,12 @@ S.Register("reminders",function(w)
             TransferStatus()
         end
         local previewView=env.previewView()
-        preview:SetShown(not ammoOpen and mode~="conditions" and previewView~=nil)
+        preview:SetShown(not ammoOpen and mode~="conditions" and mode~="appearance" and previewView~=nil)
+        appearance:SetShown(not ammoOpen and mode=="appearance" and v~=nil)
         ui.side:SetShown(studying and previewView~=nil)
         previewEmpty:SetShown(not ammoOpen and previewView==nil)
         previewEmpty:SetText(mode=="new" and "Choose a template to see its preview." or "Select a reminder to preview its appearance and conditions.")
-        if not ammoOpen and mode~="conditions" and previewView then preview:Refresh() end
+        if not ammoOpen and mode~="conditions" and mode~="appearance" and previewView then preview:Refresh() end
         master:SetValue(Fixture() or R:Enabled("reminders"));master:SetEnabled(CanMutate())
         shelf.create:SetEnabled(Fixture() or Available())
         shelf.footerButton:SetEnabled(K.pages.ammoCustom~=nil)
