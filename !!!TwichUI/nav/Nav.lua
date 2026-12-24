@@ -80,6 +80,7 @@ local waitCombat = false
 local axis                      -- nil (not checked), "xy", "yx", or false
 local prog = { toNext = 0, remaining = 0, straight = 0, instruction = "", kind = "", wet = false }
 local listeners, tickers = {}, {}
+local reported = setmetatable({}, { __mode = "k" })   -- tickers whose error has been reported
 local driver
 local acc = { pos = 0, prog = 0 }
 local posWhy                    -- why the last reading failed
@@ -811,8 +812,14 @@ local function OnUpdate(_, elapsed)
         Perf.Call("nav.progress", Progress)
     end
     for i = 1, #tickers do
-        local ok, err = Perf.Call("nav.ticker", pcall, tickers[i], elapsed)
-        if not ok then R.Fault("navigation ticker", err) end
+        local fn = tickers[i]
+        if fn then
+            local ok, err = Perf.Call("nav.ticker", pcall, fn, elapsed)
+            if not ok and not reported[fn] then   -- once each: the same failure every frame would flood
+                reported[fn] = true
+                R.Fault("navigation ticker", err)
+            end
+        end
     end
 end
 

@@ -55,7 +55,7 @@ local function Why()
     if Mismatch() then return MISMATCH end
     if f and f.Store.held then return "Your fishing records were saved by a newer TwichUI, so these settings can't be saved here." end
     local state, why = l and l.State() or "unloaded", nil
-    if state == "failed" then _, why = l.State() return why end
+    if state == "failed" then return (select(2, l.State())) end
     if state == "waiting" or (InCombatLockdown and InCombatLockdown()) then return "TwichUI Fishing loads when combat ends." end
     return "TwichUI Fishing is loading. Its settings appear in a moment."
 end
