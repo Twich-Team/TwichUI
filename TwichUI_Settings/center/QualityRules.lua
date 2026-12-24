@@ -256,7 +256,7 @@ S.Register("hazardRules", function(w)
         local out = {}
         local function Put(rule, id, mine, fixed)
             out[#out + 1] = { id = id, name = rule.name, enabled = rule.enabled ~= false, selected = mine, fixed = fixed,
-                locked = fixed or S.reviewPrivacy == true, detail = fixed and "Unsaved draft" or Event(rule),
+                locked = fixed or S.reviewPrivacy == true, detail = fixed and "Unsaved draft" or (Event(rule):gsub("^Aura (%l)", string.upper)),
                 tone = fixed and "accentText" or nil, paint = PaintSpell(rule.spell) }
         end
         for _, saved in ipairs(List()) do
