@@ -250,3 +250,18 @@ A feature with distinct tasks declares them in `S.Workspaces[feature]` as `{ rou
 `S.Workflow(ctx,parent,spec)` in `TwichUI_Settings/center/Workflow.lua` is the one step-by-step framework: a step indicator with check marks, one body frame per step (kept, so choices survive Back), and a footer with Cancel, Back and one primary action with inline validation. `spec.message(key)` returns what blocks a step; `spec.final` and `spec.finish` name the acting step. It lives inside a page and is never its own window. `S.StepIndicator` is the indicator alone.
 
 `U.CombatWorkspace` `actions = {{id, label}}`: button rows drawn as a row under the preview instead of in a tab (`label` may be a function). `U.Settle(frame)` sets the anchors again, one frame later, on anything the client left without a screen position.
+
+## Rule Studio parts the Design Studio does not have yet
+
+Rule Studio (`TwichUI_Settings/center/RuleStudio.lua`) uses the shared surface, dropdown, button, switch, status icon, tooltip and menu factories. These pieces are its own because no factory draws them; add them to the Design Studio before another feature needs one.
+
+| Piece | Where |
+| --- | --- |
+| Icon with a thin antique-brass rim, game art or TwichUI art | `RS.FramedIcon`, `RS.Brass` |
+| Dropdown arrow drawn beside a row that opens a list | `Chevron` |
+| Bare remove glyph beside a row (`CloseButton` draws a framed button) | condition rows |
+| AND / OR join between two conditions, with lit rules either side | `Join` |
+| Branch elbows inside a group and the path arrow down to the outcome | condition canvas |
+| Outcome card with a lead-in arrow | condition canvas |
+| Rule list card (art, name, detail line, switch) on `U.QuietCard` | `RS.Library` |
+| Drag ghost and insertion line | `drag` |
