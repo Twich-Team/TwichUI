@@ -983,7 +983,11 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     local surface,phase=(arg or ""):match("^modern capture (%a+)%s*(%a*)$")
     local migration,batch=(arg or ""):match("^migration capture%s*(%a*)%s*(%d?)$")
     if migration and batch~="" then migration=migration..batch end
-    if migration and TL.MigrationReview then TL.MigrationReview.Start(migration)
+    local timeflow=(arg or ""):match("^timeflow(.*)$")
+    if timeflow and TL.Timeflow then
+        if win then win:Hide() end
+        TL.Timeflow.Command((timeflow:gsub("^%s+","")))
+    elseif migration and TL.MigrationReview then TL.MigrationReview.Start(migration)
     elseif surface and TL.Modernization then TL.Modernization.Start(surface,phase)
     elseif arg=="modern inputs" and TL.NativeHover then TL.NativeHover.Start("auction-inputs")
     elseif arg=="design inputs" and TL.NativeHover then TL.NativeHover.Start("studio-inputs")

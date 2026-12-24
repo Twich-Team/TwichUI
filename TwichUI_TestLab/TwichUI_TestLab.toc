@@ -46,6 +46,9 @@ cases\AutoScan.lua
 cases\Progress.lua
 cases\Fishing.lua
 cases\Echoes.lua
+# Timeflow native combat proof (docs/timeflow.md): /tuilab timeflow
+TimeflowProvider.lua
+TimeflowRail.lua
 Adventure.lua
 Cartography.lua
 Routing.lua

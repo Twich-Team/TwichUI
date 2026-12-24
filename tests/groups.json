@@ -1,4 +1,10 @@
 {
+  "timeflow": {
+    "tests": ["test_timeflow*.lua"],
+    "syntax": ["TwichUI_TestLab/Timeflow*.lua"],
+    "dependencies": [],
+    "simulators": [{"script": "smoke"}]
+  },
   "auraweave": {
     "tests": ["test_auraweave*.lua", "test_auraweave*.py", "test_twichui_share.lua"],
     "syntax": ["!!!TwichUI/auraweave/*.lua", "TwichUI_Settings/pages/Auraweave.lua", "TwichUI_Settings/center/Auraweave.lua", "TwichUI_TestLab/Catalog.lua"],
