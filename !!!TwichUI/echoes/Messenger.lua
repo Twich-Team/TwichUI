@@ -114,6 +114,7 @@ local function Build(entry, config)
             button:EnableMouse(false)
             entry.art = A.Build(button, { config = config })
             entry.count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+            if R.EchoesNative and R.EchoesNative.Font then R.EchoesNative.Font(entry.count, "gameplayValue") end
             entry.count:SetPoint("BOTTOM", button, "BOTTOM", 0, -2)
             entry.count:SetAlpha(config.messengerCount and 1 or 0)
             if type(button.SetApplicationCount) == "function" then
@@ -237,6 +238,7 @@ function M.Preview(on)
         local button = CreateFrame("Frame", nil, host); button:EnableMouse(false); button:SetPoint("CENTER", host, "CENTER")
         local art = A.Build(button, { preview = true, config = C.Snapshot() })
         local count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+        if R.EchoesNative and R.EchoesNative.Font then R.EchoesNative.Font(count, "gameplayValue") end
         count:SetPoint("BOTTOM", button, "BOTTOM", 0, -2)
         preview = { panel = panel, frame = sample, host = host, art = art, count = count }
     end

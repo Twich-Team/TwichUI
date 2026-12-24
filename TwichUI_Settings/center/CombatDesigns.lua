@@ -563,10 +563,17 @@ function builders.echoesMessenger(pane, height)
             local group = CreateFrame("Frame", nil, box)
             group:SetPoint("TOPLEFT")
             local frames = {}
+            local classes = { "WARRIOR", "MAGE", "ROGUE", "HUNTER" }   -- sample classes; the fourth is the pet
             for i = 1, 4 do
                 local unit = S.Components.UnitFrameSample(group, "LEFT")
                 local person = R.EchoesSim.PEOPLE[i]
-                unit.portrait:SetAlpha(0)
+                local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[classes[i]]
+                if coords then
+                    unit.portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+                    unit.portrait:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+                else
+                    unit.portrait:SetAlpha(0)
+                end
                 unit:Set(person and (person.name:gsub(" %(pet%)$", "")) or ("Member " .. i), "", 0.18, 0.55, 0.2, 0.16, 0.32, 0.75)
                 frames[i] = unit
             end
@@ -577,6 +584,7 @@ function builders.echoesMessenger(pane, height)
             local count, shown
             if art then
                 count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+                R.EchoesNative.Font(count, "gameplayValue")
                 count:SetPoint("BOTTOM", button, "BOTTOM", 0, -2)
             end
             return {
@@ -617,7 +625,7 @@ function S.EchoesSample(parent)
     group:SetSize(200, 200)
     local portrait = group:CreateTexture(nil, "BACKGROUND", nil, 3)
     local border = group:CreateTexture(nil, "ARTWORK"); border:SetAllPoints()
-    local unknown = group:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); unknown:SetText("?")
+    local unknown = group:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); R.EchoesNative.Font(unknown, "gameplayName"); unknown:SetText("?")
     local gems = {}
     for i = 1, 5 do
         local gem = group:CreateTexture(nil, "OVERLAY")

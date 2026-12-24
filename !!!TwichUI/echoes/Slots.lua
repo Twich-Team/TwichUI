@@ -20,6 +20,13 @@ R.EchoesSlots = X
 
 local Plain = S.Plain
 local UNITS = { "player", "party1", "party2", "party3", "party4" }
+-- Design Studio typography where it is loaded (Native.lua owns the context)
+local function Role(fs, role)
+    local N = R.EchoesNative
+    if N and N.Font then N.Font(fs, role) end
+    return fs
+end
+
 local SIZE = 30
 local PIPS, PIP = 5, 12   -- the most charges Prayer of Mending is known to carry (5 in this client)
 local holder, evf
@@ -76,10 +83,10 @@ local function Build(unit)
         cd:SetAllPoints(button)
         cd:SetDrawEdge(false)
         button:SetDurationCooldown(cd)
-        local count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+        local count = Role(button:CreateFontString(nil, "OVERLAY", "NumberFontNormal"), "gameplayValue")
         count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -1)
         button:SetApplicationCount(count, { minDisplayCount = 1 })
-        local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        local label = Role(button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"), "gameplayName")
         label:SetPoint("TOP", button, "BOTTOM", 0, -1)
         label:SetText(NameOf(unit))
         entry.label = label
