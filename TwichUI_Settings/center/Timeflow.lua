@@ -140,9 +140,7 @@ local function Detail(parent, width, w)
     local Config, E = R.TimeflowConfig, U.RuleEditor
     local panel = CreateFrame("Frame", nil, parent)
     U.Place(panel, parent, 0, -34, width, 462)
-    local icon = panel:CreateTexture(nil, "ARTWORK")
-    icon:SetTexCoord(.07, .93, .07, .93)
-    U.Place(icon, panel, 0, 4, 48, 48)
+    local icon = U.Place(C.Icon(w.ctx, panel, 48, 134400), panel, 0, 4)
     local name = U.Text(panel, "", "sectionTitle", 60, 16, width - 60)
     local function Change(field, value)
         local e = state.ability
@@ -213,7 +211,7 @@ local function Detail(parent, width, w)
         view:Complete(e)
     end)
     function panel:Show_(e)
-        icon:SetTexture(e.icon or 134400)
+        icon:SetIcon(e.icon or 134400)
         name:SetText(e.name)
         for i, entry in ipairs(Config.LANES) do laneChoices[i].label = Config.LaneName(entry[1]) end
         lane:SetValue(e.lane)
@@ -355,11 +353,14 @@ local function Abilities(parent, width, w)
     local xLane = 36 + nameW + 8
     local xReady = xLane + laneW + 8
     local xTrack = xReady + readyW + 8
+    C.HeaderSurface(w.ctx, parent, headTop - 4, 22)
     for _, head in ipairs({ { "Ability", 0 }, { "Lane", xLane }, { "When ready", xReady }, { "Track", xTrack } }) do
-        U.Text(parent, head[1], "caption", head[2], headTop, 100)
+        U.Text(parent, head[1], "tableHeader", head[2], headTop, 100)
     end
     local listTop = headTop + 20
-    local empty = U.Text(parent, "", "body", 0, listTop + 6, width)
+    local empty = C.EmptyState(w.ctx, parent, {})
+    U.Place(empty, parent, 0, listTop - 40)
+    empty:SetWidth(width)
 
     local lanes, behaviors = {}, {}
     for i, lane in ipairs(Config.LANES) do lanes[i] = { value = lane[1], label = lane[2] } end
@@ -411,21 +412,18 @@ local function Abilities(parent, width, w)
         U.Place(f, parent, 0, listTop + (i - 1) * ROW, width, ROW - 4)
         row.frame = f
         -- choosing a row opens that ability beside the table
-        row.mark = f:CreateTexture(nil, "BACKGROUND")
-        row.mark:SetAllPoints()
-        row.mark:SetColorTexture(0.45, 0.60, 0.70, 0.16)
-        row.mark:Hide()
+        row.state = C.RowState(w.ctx, f, { managed = true, variant = "category" })
         row.pick = CreateFrame("Button", nil, f)
         U.Place(row.pick, f, 0, 0, xLane - 4, ROW - 4)
         row.pick:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row.pick:SetScript("OnEnter", function() row.state:SetHot(true) end)
+        row.pick:SetScript("OnLeave", function() row.state:SetHot(false) end)
         row.pick:SetScript("OnClick", function(_, button)
             if button == "RightButton" then row.menu:OpenMenu(); return end
             state.ability = row.entry
             paint()
         end)
-        row.icon = f:CreateTexture(nil, "ARTWORK")
-        row.icon:SetTexCoord(.07, .93, .07, .93)
-        U.Place(row.icon, f, 0, 3, 28, 28)
+        row.icon = U.Place(C.Icon(w.ctx, f, 28, 134400), f, 0, 3)
         row.name = U.Text(f, "", "body", 36, 9, nameW)
         row.name:SetWordWrap(false)
         row.lane = U.Place(C.Dropdown(w.ctx, f, laneW, lanes, "core", function(v) Change(row, "lane", v) end), f, xLane, 2)
@@ -434,9 +432,9 @@ local function Abilities(parent, width, w)
             { on = "On the timeline", off = "Not tracked", text = "Whether this ability appears on Timeflow." })
         U.Place(row.track, f, xTrack, 6)
         row.menu = C.ContextMenu(w.ctx, row.pick, 220, function() return Menu(row) end)
-        row.drop = U.Button(f, "×", width - 24, 6, 24, function()
+        row.drop = U.Place(C.CloseButton(w.ctx, f, function()
             if row.entry then SetRemoved(row, not row.entry.removed) end
-        end, "secondary", 24)
+        end, 24), f, width - 24, 6)
         C.Tooltip(w.ctx, row.drop, { title = "Remove from the list, or put it back", width = 230 })
         return row
     end
@@ -458,11 +456,11 @@ local function Abilities(parent, width, w)
             rows[i] = rows[i] or Row(i)
             local row, e = rows[i], list[i]
             row.entry = e
-            row.icon:SetTexture(e.icon or 134400)
+            row.icon:SetIcon(e.icon or 134400)
             row.name:SetText(e.name)
             row.lane:SetValue(e.lane)
             row.ready:SetValue(e.ready)
-            row.mark:SetShown(state.ability == e)
+            row.state:SetSelected(state.ability == e)
             row.track:SetValue(e.tracked)
             row.track:SetShown(not e.removed)
             row.drop:SetLabel(e.removed and "+" or "×")
@@ -473,12 +471,17 @@ local function Abilities(parent, width, w)
             row.frame:Show()
         end
         for i = shown + 1, #rows do rows[i].frame:Hide(); rows[i].entry = nil end
-        empty:SetText(shown > 0 and "" or filter == "removed" and "Nothing has been removed." or "No abilities with a cooldown were found. Add one above, or learn more spells.")
+        empty:SetShown(shown == 0)
+        if shown == 0 then
+            empty:SetContent(filter == "removed" and "Nothing removed" or "No abilities here",
+                filter == "removed" and "Abilities you remove from the list wait here."
+                or "Add a spell above, or choose another filter.")
+        end
         local tracked = #Catalog.Tracked()
         if not said:GetText() or said:GetText() == "" or said:GetText():find("on the timeline") then
             said:SetText(("%d of %d abilities on the timeline."):format(tracked, Catalog.MAX))
         end
-        local below = listTop + math.max(1, shown) * ROW + 10
+        local below = listTop + (shown > 0 and shown * ROW or 150) + 10
         U.Place(namesTitle, parent, 0, below)
         for i, lane in ipairs(Config.LANES) do
             local text = Config.LaneName(lane[1])

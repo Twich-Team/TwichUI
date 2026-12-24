@@ -1110,7 +1110,7 @@ return {
     "TWICHUI_timeflowHideMounted | Timeflow | proxy | boolean | default=false | Hide while mounted or on a flight",
     "TWICHUI_timeflowHistory | Timeflow | proxy | number | default=56 | History length",
     "TWICHUI_timeflowHorizon | Timeflow | proxy | string | default=120 | Time horizon",
-    "TWICHUI_timeflowIconBorder | Timeflow | proxy | string | default=brass | Icon border",
+    "TWICHUI_timeflowIconBorder | Timeflow | proxy | string | default=antique | Icon border",
     "TWICHUI_timeflowIconGap | Timeflow | proxy | number | default=2 | Dock spacing",
     "TWICHUI_timeflowIconOpacity | Timeflow | proxy | number | default=100 | Icon opacity (%)",
     "TWICHUI_timeflowIconSize | Timeflow | proxy | number | default=28 | Icon size",
