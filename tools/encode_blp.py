@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Encode opaque artwork as a DXT1 BLP2, the game's own compressed texture format.
+"""Encode artwork as a BLP2 (DXT1 when opaque, DXT5 with transparency), the game's own compressed texture format.
 
     python3 tools/encode_blp.py SOURCE OUTPUT.blp [--used WIDTH HEIGHT]
 
@@ -18,7 +18,8 @@ def library(folder):
     path = os.path.join(folder, "squish_shim.so")
     subprocess.run(["g++", "-O2", "-shared", "-fPIC", shim, "-o", path, "-lsquish"], check=True)
     lib = ctypes.CDLL(path)
-    lib.compress_dxt1.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]
+    for call in (lib.compress_dxt1, lib.compress_dxt5):
+        call.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]
     return lib
 
 
@@ -35,18 +36,17 @@ def extend(image, used):
 
 def encode(lib, source, output, used=None):
     image = Image.open(source)
-    if "A" in image.getbands() and image.getchannel("A").getextrema()[0] < 255:
-        raise SystemExit(f"{source}: has transparency, which DXT1 here does not keep")
+    alpha = "A" in image.getbands() and image.getchannel("A").getextrema()[0] < 255
     image = image.convert("RGBA")
     width, height = image.size
     if width & (width - 1) or height & (height - 1) or min(width, height) < 4:
         raise SystemExit(f"{source}: {width}x{height} is not a power of two")
     if used:
         image = extend(image, used)
-    blocks = ctypes.create_string_buffer(width * height // 2)
-    lib.compress_dxt1(image.tobytes(), width, height, blocks)
-    # type 1 (direct), encoding 2 (DXT), alpha depth 0, alpha type 0 (DXT1), no mipmaps
-    head = struct.pack("<4sIBBBBII", b"BLP2", 1, 2, 0, 0, 0, width, height)
+    blocks = ctypes.create_string_buffer(width * height if alpha else width * height // 2)
+    (lib.compress_dxt5 if alpha else lib.compress_dxt1)(image.tobytes(), width, height, blocks)
+    # type 1 (direct), encoding 2 (DXT), alpha depth, alpha type (0 DXT1, 7 DXT5), no mipmaps
+    head = struct.pack("<4sIBBBBII", b"BLP2", 1, 2, 8 if alpha else 0, 7 if alpha else 0, 0, width, height)
     head += struct.pack("<16I", HEADER, *[0] * 15) + struct.pack("<16I", len(blocks.raw), *[0] * 15) + bytes(1024)
     with open(output, "wb") as handle:
         handle.write(head + blocks.raw)
