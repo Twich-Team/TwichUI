@@ -2,9 +2,11 @@
 -- layout settings; a preset holds which features are on. They are kept apart on purpose: applying one never touches
 -- what the other owns. A layout is applied through the Unlock Mode draft, so both write the same way.
 --
--- Saved, per profile: TwichUIDB.ui.unlockLayouts, unlockPresets (lists of entries), unlockUndo (the one step back).
---   layout entry  { name, elements = { [id] = { x, y, <field> = value } }, anchors, groups, screen = { w, h } }
---   preset entry  { name, switches = { [switch] = true|false } }
+-- Saved for the whole account: TwichUIDB.unlockLibrary = { layout = entries, preset = entries, moved = { [mark] = true } }.
+-- Saved per profile: TwichUIDB.ui.unlockUndo (the one step back). Before 2.6 shipped, entries were per profile, in
+-- ui.unlockLayouts and ui.unlockPresets; S.Migrate copies them across and leaves them where they are.
+--   layout entry  { v, name, elements = { [id] = { x, y, <field> = value } }, anchors, groups, screen = { w, h } }
+--   preset entry  { v, name, switches = { [switch] = true|false } }
 
 local R = TwichUI
 local U = R.Unlock
@@ -12,7 +14,9 @@ local S = {}
 R.LayoutStudio = S
 
 local MAX, NAME = 20, 40
-local KIND = { layout = "unlockLayouts", preset = "unlockPresets" }
+-- The shape of a saved entry (entry.v). Raised only when an older TwichUI could no longer read one; added fields don't.
+local VERSION = 1
+local OLD = { layout = "unlockLayouts", preset = "unlockPresets" }
 
 local function InCombat() return InCombatLockdown and InCombatLockdown() end
 local function Ui() return type(TwichUIDB) == "table" and type(TwichUIDB.ui) == "table" and TwichUIDB.ui or nil end
@@ -22,27 +26,120 @@ local function CleanName(name)
     return name ~= "" and name:sub(1, NAME) or nil
 end
 
-function S.List(kind)
-    local ui = Ui()
-    local t = ui and ui[KIND[kind]]
-    return type(t) == "table" and t or {}
+local function Library(create)
+    local db = TwichUIDB
+    if type(db) ~= "table" then return nil end
+    if type(db.unlockLibrary) ~= "table" and create then db.unlockLibrary = {} end
+    return type(db.unlockLibrary) == "table" and db.unlockLibrary or nil
 end
 
-local function Unique(kind, name)
-    local taken = {}
-    for _, e in ipairs(S.List(kind)) do taken[e.name] = true end
+---------------------------------------------------------------------------
+-- The move from per-profile lists
+---------------------------------------------------------------------------
+-- The same text for the same content, whatever order a table is walked in.
+local function Text(v)
+    if type(v) ~= "table" then
+        return type(v) == "number" and ("%.14g"):format(v) or type(v) == "string" and ("%q"):format(v) or tostring(v)
+    end
+    local parts = {}
+    for k, value in pairs(v) do parts[#parts + 1] = Text(k) .. "=" .. Text(value) end
+    table.sort(parts)
+    return "{" .. table.concat(parts, ",") .. "}"
+end
+
+-- What an entry was when it was moved (kind, name and content), kept short.
+local function Mark(kind, entry)
+    local text = Text({ entry.name, entry.elements, entry.anchors, entry.groups, entry.screen, entry.switches })
+    local hash = 5381
+    for i = 1, #text do hash = (hash * 33 + text:byte(i)) % 4294967296 end
+    return ("%s:%d:%.0f"):format(kind, #text, hash)
+end
+
+local function Named(list, name)
+    for _, e in ipairs(list) do
+        if e.name == name then return true end
+    end
+    return false
+end
+
+-- A free name in list; from: the profile to add first when the name is another entry's.
+local function Free(list, name, from)
+    if not Named(list, name) then return name end
+    if from then
+        local suffix = " (" .. from:sub(1, 20) .. ")"
+        name = name:sub(1, NAME - #suffix) .. suffix
+    end
     local base, n = name, 2
-    while taken[name] do name = base:sub(1, NAME - 4) .. " " .. n n = n + 1 end
+    while Named(list, name) do name = base:sub(1, NAME - 4) .. " " .. n n = n + 1 end
     return name
 end
 
+-- Copies every profile's saved layouts and presets to the account-wide lists, each entry once: a second run finds its
+-- mark, so nothing is doubled and nothing deleted since comes back. The profile in use goes first, so its names stay as
+-- they are. The old lists are not changed. All of them are kept, even past MAX. Returns how many were copied.
+function S.Migrate()
+    local db = TwichUIDB
+    if type(db) ~= "table" then return 0 end
+    local live = type(db.profileState) == "table" and db.profileState.live or nil
+    local sources, others = { { name = live, ui = db.ui } }, {}
+    for name, data in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+        if type(name) == "string" and type(data) == "table" and type(data.ui) == "table" then others[#others + 1] = name end
+    end
+    table.sort(others)
+    for _, name in ipairs(others) do sources[#sources + 1] = { name = name, ui = db.profiles[name].ui } end
+    local count = 0
+    for _, source in ipairs(sources) do
+        for _, kind in ipairs({ "layout", "preset" }) do
+            local old = type(source.ui) == "table" and source.ui[OLD[kind]]
+            for _, entry in ipairs(type(old) == "table" and old or {}) do
+                if type(entry) == "table" then
+                    local library = Library(true)
+                    library.moved = type(library.moved) == "table" and library.moved or {}
+                    local mark = Mark(kind, entry)
+                    if not library.moved[mark] then
+                        library[kind] = type(library[kind]) == "table" and library[kind] or {}
+                        local copy = U.Copy(entry)
+                        copy.v = copy.v or VERSION
+                        copy.name = Free(library[kind], CleanName(copy.name) or (kind == "layout" and "My layout" or "My preset"),
+                            type(source.name) == "string" and source.name or nil)
+                        table.insert(library[kind], copy)
+                        library.moved[mark] = true
+                        count = count + 1
+                    end
+                end
+            end
+        end
+    end
+    return count
+end
+
+-- Once per load of the saved variables: before the first read, and at login, before a profile can be deleted.
+local migrated
+local function Ready()
+    if type(TwichUIDB) == "table" and migrated ~= TwichUIDB then
+        migrated = TwichUIDB
+        S.Migrate()
+    end
+end
+if R.On then R:On("PLAYER_LOGIN", Ready) end
+
+function S.List(kind)
+    Ready()
+    local library = Library()
+    local t = library and library[kind]
+    return type(t) == "table" and t or {}
+end
+
+local function Unique(kind, name) return Free(S.List(kind), name) end
+
 local function Add(kind, entry)
-    local ui = Ui()
-    if not ui then return false, "unavailable" end
+    if type(TwichUIDB) ~= "table" then return false, "unavailable" end
     if #S.List(kind) >= MAX then return false, "full" end
-    ui[KIND[kind]] = type(ui[KIND[kind]]) == "table" and ui[KIND[kind]] or {}
+    local library = Library(true)
+    library[kind] = type(library[kind]) == "table" and library[kind] or {}
+    entry.v = entry.v or VERSION
     entry.name = Unique(kind, CleanName(entry.name) or (kind == "layout" and "My layout" or "My preset"))
-    table.insert(ui[KIND[kind]], entry)
+    table.insert(library[kind], entry)
     return entry
 end
 
@@ -65,7 +162,7 @@ function S.Delete(kind, index)
     local list = S.List(kind)
     if not list[index] then return false end
     table.remove(list, index)
-    if #list == 0 and Ui() then Ui()[KIND[kind]] = nil end
+    if #list == 0 and Library() then Library()[kind] = nil end
     return true
 end
 
@@ -104,12 +201,44 @@ local function Fit(value, was, now)
 end
 S.Fit = Fit
 
+-- The layout's groups, with the untouched members of the current ones put back: beside the members they were grouped
+-- with when the layout still groups those, else together.
+local function KeepGroups(wanted, current, Untouched)
+    local groups, at = {}, {}
+    for _, g in ipairs(wanted) do
+        if type(g) == "table" then
+            local list = U.Copy(g)
+            groups[#groups + 1] = list
+            for _, id in ipairs(list) do at[id] = list end
+        end
+    end
+    for _, g in ipairs(current) do
+        local host, left = nil, {}
+        for _, id in ipairs(g) do
+            host = host or at[id]
+            if Untouched(id) and not at[id] then left[#left + 1] = id end
+        end
+        if not host and #left > 1 then host = {} groups[#groups + 1] = host end
+        if host then
+            for _, id in ipairs(left) do host[#host + 1] = id at[id] = host end
+        end
+    end
+    return groups
+end
+
 -- A draft holding the layout: nothing is written until it is committed. Unknown elements and settings are ignored;
 -- values are held to each setting's limits.
 local function DraftFor(entry)
     local d = U.NewDraft(Screen())
+    local elements = type(entry.elements) == "table" and entry.elements or {}
+    -- What the layout can't speak for (locked, not present, or not in it) keeps its anchor and its group.
+    local function Untouched(id) return d:Locked(id) or elements[id] == nil end
+    local anchored, grouped = d.anchors, d.groups
     d.anchors = {}
-    for id, e in pairs(type(entry.elements) == "table" and entry.elements or {}) do
+    for id, a in pairs(anchored) do
+        if Untouched(id) then d.anchors[id] = a end
+    end
+    for id, e in pairs(elements) do
         local spec = U.Get(id)
         if spec and d.values[id] and type(e) == "table" and not U.Owner(spec).locked then
             for _, f in ipairs(spec.fields) do
@@ -133,7 +262,7 @@ local function DraftFor(entry)
             d.anchors[id] = U.Copy(a)
         end
     end
-    d.groups = U.Copy(type(entry.groups) == "table" and entry.groups or {})
+    d.groups = KeepGroups(type(entry.groups) == "table" and entry.groups or {}, grouped, Untouched)
     d.missing = U.Resolve(d.anchors, d.values, d.sw, d.sh)
     return d
 end
@@ -307,11 +436,14 @@ end
 ---------------------------------------------------------------------------
 -- Sharing goes through the addon channels (setup/TwichConfig.lua). Reading is strict: size, shape and types are checked before anything is kept.
 ---------------------------------------------------------------------------
+-- Keys in one shared entry, at most. Room for the bars, frames and data bars still to come.
+local SHARED_KEYS = 4000
+
 local function Plain(t, depth, count)
     if depth > 4 then return false end
     for k, v in pairs(t) do
         count[1] = count[1] + 1
-        if count[1] > 600 then return false end
+        if count[1] > SHARED_KEYS then return false end
         if not (type(k) == "string" and #k <= 64 or type(k) == "number") then return false end
         local kind = type(v)
         if kind == "table" then
@@ -326,15 +458,17 @@ end
 -- A received layout or preset as this addon would store it, or nil when it is not one. Used by sharing.
 function S.Clean(kind, data)
     if not (type(data) == "table" and Plain(data, 1, { 0 })) then return nil end
+    local v = data.v == nil and 1 or data.v
+    if type(v) ~= "number" or v % 1 ~= 0 or v < 1 or v > VERSION then return nil end
     if kind == "layout" then
         if type(data.elements) ~= "table" then return nil end
-        return { name = CleanName(data.name) or "Shared layout", elements = data.elements,
+        return { v = v, name = CleanName(data.name) or "Shared layout", elements = data.elements,
             anchors = type(data.anchors) == "table" and data.anchors or {}, groups = type(data.groups) == "table" and data.groups or {},
             screen = type(data.screen) == "table" and type(data.screen.w) == "number" and type(data.screen.h) == "number"
                 and { w = data.screen.w, h = data.screen.h } or nil }
     end
     if type(data.switches) ~= "table" then return nil end
-    return { name = CleanName(data.name) or "Shared preset", switches = data.switches }
+    return { v = v, name = CleanName(data.name) or "Shared preset", switches = data.switches }
 end
 
 -- Adds a cleaned layout under a free name. Returns the stored entry, or false and why.

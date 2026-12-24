@@ -101,7 +101,7 @@ TC.LOCAL = {
     ["ui.restedxpSkinState"] = "other", ["ui.showAdvanced"] = "other", ["gear.trees"] = "other",
     ["pins"] = "other", ["npcs"] = "other", ["ui.mapToolsIntro"] = "other", ["ui.navTravel"] = "other", ["ui.cozyBagOffer"] = "other", ["ui.barGlows"] = "other", ["ui.barGlowsMemory"] = "other", ["setup"] = "other", ["storedData"] = "other", ["whisperProbe"] = "other", ["welcome"] = "other", ["onboarding"] = "other",
     ["schema"] = "other", ["migrated"] = "other", ["heldStored"] = "other",
-    ["profiles"] = "other", ["profileKeys"] = "other", ["profileState"] = "other", ["profileRecovery"] = "other", ["layouts"] = "other", ["workshop"] = "other", ["quickAccess"] = "other",
+    ["profiles"] = "other", ["profileKeys"] = "other", ["profileState"] = "other", ["profileRecovery"] = "other", ["layouts"] = "other", ["workshop"] = "other", ["quickAccess"] = "other", ["unlockLibrary"] = "other",   -- shared through its own groups below
 }
 
 local function Copy(v)
@@ -2402,11 +2402,11 @@ local function Define()
         note = "The auras you listed, by spell ID, and the built-in rules you turned off. Merged: what the share names is set, the rest of your list is kept. A rule only names an aura; nothing plays until the alerts are on." })
     g.custom = HazardRules
 
-    g = Group("unlockLayouts", "Saved screen layouts", { page = "layoutStudio",
+    g = Group("unlockLayouts", "Saved screen layouts", { page = "layoutStudio", scope = "account",
         note = "The layouts you saved in Layout Studio. They are added to the receiver's list; nothing on their screen moves until they apply one." })
     g.custom = SharedLayouts
 
-    g = Group("unlockPresets", "Saved feature presets", { page = "layoutStudio",
+    g = Group("unlockPresets", "Saved feature presets", { page = "layoutStudio", scope = "account",
         note = "The feature presets you saved in Layout Studio. They are added to the receiver's list; nothing turns on or off until they apply one." })
     g.custom = SharedPresets
 

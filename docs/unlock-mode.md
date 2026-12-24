@@ -20,7 +20,10 @@ One `TwichUI.Unlock.Register` call; the contract is at the top of `!!!TwichUI/un
 | `unlock/Ownership.lua` | who draws and who places each piece; "use the game's own windows" |
 | `TwichUI_Settings/center/LayoutStudio.lua` | the two Settings Center pages |
 
-Saved per profile in `TwichUIDB.ui`: `unlockAnchors`, `unlockGroups`, `unlockLayouts`, `unlockPresets`, `unlockUndo`,
+Saved layouts and feature presets are account-wide (`TwichUIDB.unlockLibrary`); per-profile lists from earlier 2.6
+builds are copied there once and left in place until 2.6 has shipped.
+
+Saved per profile in `TwichUIDB.ui`: `unlockAnchors`, `unlockGroups`, `unlockUndo`,
 `replacementsSuspended`. Feature positions stay where each feature already keeps them.
 
 ## Known limits
