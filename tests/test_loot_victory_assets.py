@@ -25,7 +25,7 @@ class VictoryAssets(unittest.TestCase):
         for path in ART.glob('*.ogg'):
             self.assertTrue(path.read_bytes().startswith(b'OggS'))
         self.assertIn(b'vorbis', (ART / 'loot_won.ogg').read_bytes()[:100])
-        self.assertEqual(len(list(ART.glob('*.tga'))), 11)  # five superseded effects no longer ship
+        self.assertEqual(len(list(ART.glob('*.tga'))), 9)  # superseded effects, the old frame and badge no longer ship
 
     def test_supplemental_runtime_subset(self):
         source = ROOT / 'assets/loot-victory-fx'

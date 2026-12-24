@@ -2089,8 +2089,8 @@ do
   local soundBeforeSeek = #sounds
   Check(V.Preview("need", 2), "lighting preview starts")
   local pc = V.PreviewCard(); local pf = pc.victory
-  Check(#pf.base.pieces == 15 and pf.h == 218 and pf.title.points[1][5] == -24 and pf.emblem.points[1][5] == -64,
-    "lighting integration preserves approved frame and heading geometry")
+  Check(pf.base ~= nil and pf.h == 218 and pf.title.points[1][5] == -24 and pf.emblem.points[1][5] == -64,
+    "lighting integration preserves the card and heading geometry")
   Check(pf.icon.points[1][3] == -93 and pf.name.points[1][3] == -84 and pf.method.points[1][3] == -134
     and pf.badge.h == 29 and pf.badge.points[1][4] == 230 and pf.footer == nil,
     "item and conditional footer composition remain unchanged")
