@@ -22,7 +22,7 @@ function S.Register()
         if id:find("^recording%.") then DL.Remove(id) end
     end
     for i, rec in ipairs(Store()) do
-        local def = DL.Fixture.Scenario(rec, "recording." .. i, rec.created or ("Recording " .. i))
+        local def = DL.Fixture.Scenario(rec, "recording." .. i, DL.Fixture.Title(rec))
         if def then DL.Scenario(def) end
     end
 end
@@ -72,6 +72,14 @@ function S.Stop()
     while #list > S.KEEP do table.remove(list, 1) end
     S.Register()
     return true, rec
+end
+
+function S.Rename(i, name)
+    local rec = Store()[i]
+    if not rec then return end
+    name = tostring(name or ""):gsub("|", ""):match("^%s*(.-)%s*$"):sub(1, 40)
+    rec.title = name ~= "" and name or nil
+    S.Register()
 end
 
 function S.Delete(i)

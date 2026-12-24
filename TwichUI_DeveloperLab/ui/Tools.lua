@@ -58,7 +58,8 @@ local function RecordStatus()
         local rec = list[i]
         row.frame:SetShown(rec ~= nil)
         if rec then
-            row.cells[1]:SetText(rec.created or "?")
+            row.cells[1]:SetText(DL.Fixture.Title(rec))
+            row.number = i
             row.cells[2]:SetText(("%d events"):format(#rec.events))
             row.cells[3]:SetText(("%.0f s"):format(rec.duration or 0))
             row.cells[4]:SetText(("%d incident markers%s"):format(rec.markers or 0, rec.truncated and ", cut at the limit" or ""))
@@ -82,10 +83,11 @@ UI.Tab{ id = "record", label = "Record",
         local about = UI.Card(panel, "What a recording keeps", width, { { 36, width - 60 } })
         about:SetPoint("TOPLEFT", 0, -40)
         about:Begin()
-        about:Row({ "Combat, group size and classes, your own casts and effects on the group, deaths, encounters." }, { status = "ok" })
+        about:Row({ "Combat, group size and classes, your casts and effects on the group, your health and mana where readable, deaths, encounters." }, { status = "ok" })
         about:Row({ "What the game hid from addons at the time." }, { status = "ok" })
         about:Row({ "No character or realm names are stored." }, { status = "ok" })
         about:Row({ "In a fight: /tui dev mark <what happened>, then /tui dev stop." })
+        about:Row({ "A recording replays a real fight through TwichUI, so a change can be checked without fighting again." })
         local top = 40 + about:End() + 12
 
         local listCard = UI.Card(panel, "Recordings (the last " .. S.KEEP .. " are kept)", width, {})
@@ -100,7 +102,7 @@ UI.Tab{ id = "record", label = "Record",
             row.frame:SetSize(width - 16, 34)
             row.frame:SetPoint("TOPLEFT", 8, -(42 + (i - 1) * 38))
             if i % 2 == 0 then UI.Fill(row.frame, "bodyText", 0.035, "BACKGROUND") end
-            for c, col in ipairs({ { 8, 220 }, { 240, 130 }, { 380, 90 }, { 480, 320 } }) do
+            for c, col in ipairs({ { 8, 280 }, { 300, 110 }, { 420, 70 }, { 500, 260 } }) do
                 local fs = UI.Text(row.frame, "", "body", c == 1 and "titleText" or "bodyText", 12)
                 fs:SetPoint("LEFT", col[1], 0); fs:SetWidth(col[2]); fs:SetWordWrap(false)
                 row.cells[c] = fs
@@ -113,6 +115,24 @@ UI.Tab{ id = "record", label = "Record",
                 record.export:Show()
                 record.box:SetCopyText(S.FixtureText(i) or "")
                 record.box:SelectAll()
+            end)
+            local edit = CreateFrame("EditBox", nil, row.frame)
+            edit:SetPoint("LEFT", 6, 0); edit:SetSize(284, 24)
+            edit:SetFontObject("GameFontHighlight"); edit:SetAutoFocus(false); edit:SetMaxLetters(40)
+            UI.Fill(edit, "inputBackground", 1, "BACKGROUND")
+            edit:Hide()
+            local function Done()
+                edit:ClearFocus(); edit:Hide(); row.cells[1]:Show()
+            end
+            edit:SetScript("OnEnterPressed", function()
+                S.Rename(row.number, edit:GetText()); Done(); W.RefreshList(); RecordStatus()
+            end)
+            edit:SetScript("OnEscapePressed", Done)
+            edit:SetScript("OnHide", function() edit:ClearFocus() end)
+            Button("Rename", 324, function()
+                row.cells[1]:Hide()
+                edit:SetText(row.cells[1]:GetText() or "")
+                edit:Show(); edit:SetFocus(); edit:HighlightText()
             end)
             Button("Replay", 218, function() W.Show("scenarios"); W.RefreshList(); W.Select("recording." .. i) end)
             record.rows[i] = row

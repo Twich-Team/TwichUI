@@ -44,7 +44,7 @@ local function Describe(e)
         if e[k] ~= nil then parts[#parts + 1] = tostring(e[k]) end
     end
     if e.kind == "restrict" then
-        for _, k in ipairs({ "auras", "identity", "cooldowns", "power" }) do
+        for _, k in ipairs({ "auras", "identity", "cooldowns", "power", "health" }) do
             if e[k] ~= nil then parts[#parts + 1] = k .. (e[k] and " hidden" or " readable") end
         end
     elseif e.kind == "combat" then parts[#parts + 1] = e.on and "starts" or "ends" end

@@ -124,6 +124,22 @@ local function Replay(run)
         end
     end
     self.auraNames = auraNames
+    -- your health and mana, only as recorded: nothing is filled in where the game hid them
+    local vitals, hidden, apply = {}, {}, self.apply
+    local recorded = false
+    for _, e in ipairs(events) do
+        if (e.kind == "health" or e.kind == "power") and e.unit == "player" or e.health ~= nil and e.kind == "restrict" then recorded = true end
+    end
+    function self.apply(a, e)
+        if e.kind == "health" and e.unit == "player" then vitals.health = e.health
+        elseif e.kind == "power" and e.unit == "player" then vitals.power = (e.max or 0) > 0 and e.value / e.max * 100 or nil
+        elseif e.kind == "restrict" then
+            for _, k in ipairs({ "health", "power" }) do
+                if e[k] ~= nil then hidden[k] = e[k]; if e[k] then vitals[k] = nil end end
+            end
+        end
+        return apply(a, e)
+    end
     local group = self.state
     function self.state()
         local v, t = group(), run.time
@@ -137,6 +153,7 @@ local function Replay(run)
         for _, at in ipairs(pulls) do if at <= t + 0.001 then pull, since = pull + 1, at end end
         v.now, v.recent, v.pull, v.pullTime = current, recent, pull, since and (t - since) or 0
         v.cooldowns, v.buffs, v.hidden = self.ends, run.world:Auras("player"), run.world.restrict.auras
+        v.vitals, v.vitalsHidden, v.vitalsRecorded = vitals, hidden, recorded
         return v
     end
     function self.describe(_, v)

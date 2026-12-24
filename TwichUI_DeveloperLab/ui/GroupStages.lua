@@ -177,20 +177,21 @@ end
 
 local function Clock(seconds) return ("%d:%02d"):format(seconds / 60, seconds % 60) end
 
--- Timeflow as the player has set it up, riding the recorded cooldowns
-local function DrawTimeflow(stage, run, v)
-    local view, rides = stage.view, stage.rides
+-- Timeflow as the player has set it up, riding the recorded cooldowns. target is { view, rides }: the stage's
+-- own rail, or the copy on the screen
+local function DrawTimeflow(target, run, v)
+    local view, rides = target.view, target.rides
     local C = R.TimeflowConfig
-    if stage.run ~= run or run.time < stage.time - 0.001 then
+    if target.run ~= run or run.time < target.time - 0.001 then
         view:Clear()
         wipe(rides)
-        if stage.run ~= run then
-            view:SetStyle(R.Timeflow.Style({ width = math.min(C.Get("width"), 560) }))
+        if target.run ~= run then
+            view:SetStyle(R.Timeflow.Style(target.width and { width = math.min(C.Get("width"), target.width) } or nil))
         end
-        stage.run, stage.time = run, run.time
+        target.run, target.time = run, run.time
     end
-    local step = run.time - stage.time
-    stage.time = run.time
+    local step = run.time - target.time
+    target.time = run.time
     local live = {}
     for spell, c in pairs(v.cooldowns) do
         local name = run.instance.names[spell]
@@ -221,6 +222,58 @@ local function DrawTimeflow(stage, run, v)
     view:Update(math.min(step, 0.5))
 end
 
+---------------------------------------------------------------------------
+-- The same replay where your Timeflow sits: a copy of the rail owned by the Lab, marked as simulated. The real one
+-- is not touched and nothing is saved. It goes away with the window, and as soon as you are in combat
+---------------------------------------------------------------------------
+local screen, onScreen
+
+local function Fighting() return InCombatLockdown and InCombatLockdown() and true or false end
+
+local function ScreenOff()
+    onScreen = false
+    if screen then
+        screen.frame:Hide()
+        screen.view:Clear()
+        screen.run = nil
+        screen.frame:UnregisterAllEvents()
+    end
+end
+
+local function ScreenOn()
+    if Fighting() then return false end
+    if not screen then
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:SetSize(10, 10)
+        f:SetFrameStrata("HIGH")
+        screen = { frame = f, view = R.TimeflowView.New(f), rides = {}, time = 0 }
+        screen.view.frame:SetPoint("CENTER", f, "CENTER")
+        local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        label:SetPoint("BOTTOM", f, "CENTER", 0, 70)
+        label:SetText("SIMULATED: Developer Lab replay")
+        label:SetTextColor(0.9, 0.66, 0.34)
+    end
+    local C = R.TimeflowConfig
+    local scale = C.Get("frameScale") / 100
+    screen.frame:SetScale(scale)
+    screen.frame:ClearAllPoints()
+    screen.frame:SetPoint("CENTER", UIParent, "CENTER", C.Get("x") / scale, C.Get("y") / scale)
+    screen.frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    screen.frame:SetScript("OnEvent", function()
+        ScreenOff()
+        if screen.button then screen.button:SetSelected(false) end
+    end)
+    screen.frame:Show()
+    onScreen = true
+    return true
+end
+
+-- true when the copy is on screen afterwards
+function DL.ScreenReplay()
+    if onScreen then ScreenOff() else ScreenOn() end
+    return onScreen == true
+end
+
 UI.Stage("replay", { width = 800, height = 450,
     build = function(parent)
         local stage = UI.Frame(parent)
@@ -242,6 +295,31 @@ UI.Stage("replay", { width = 800, height = 450,
             b:SetPoint("TOPRIGHT", x, -10)
             x = x - 98
         end
+
+        stage.screen = UI.Button(stage, "On my screen", 130, function()
+            local on = DL.ScreenReplay()
+            stage.screen:SetSelected(on)
+            stage.redraw()
+            if not on and Fighting() then stage.note:SetText("Not while you are in combat.") end
+        end)
+        stage.screen:SetPoint("TOPRIGHT", x, -10)
+
+        stage.vitals = {}
+        for i, part in ipairs({ { "health", "Health", 0.33, 0.60, 0.28 }, { "power", "Mana", 0.27, 0.45, 0.80 } }) do
+            local y = -206 - (i - 1) * 18
+            local row = { key = part[1], label = part[2] }
+            row.back = UI.Swatch(stage, 0, 0, 0, 0.55, "BORDER")
+            row.back:SetPoint("TOPLEFT", 16, y); row.back:SetSize(340, 12)
+            row.bar = UI.Bar(stage)
+            row.bar:SetStatusBarColor(part[3], part[4], part[5], 1)
+            row.bar:SetMinMaxValues(0, 100)
+            row.bar:SetAllPoints(row.back)
+            row.text = UI.Text(stage, "", "supporting", "supportText", 9)
+            row.text:SetPoint("LEFT", row.back, "RIGHT", 8, 0); row.text:SetWidth(200)
+            stage.vitals[i] = row
+        end
+        stage.note = UI.Text(stage, "", "supporting", "warning", 10)
+        stage.note:SetPoint("TOPLEFT", 16, -244); stage.note:SetWidth(460)
 
         stage.big = Icon(stage, 64)
         stage.big:SetPoint("TOPLEFT", 16, -52)
@@ -279,7 +357,11 @@ UI.Stage("replay", { width = 800, height = 450,
         stage.lane:SetPoint("BOTTOM", 0, 30)
         stage.view = R.TimeflowView.New(stage.lane)
         stage.view.frame:SetPoint("CENTER")
-        stage.rides, stage.time = {}, 0
+        stage.rail = { view = stage.view, rides = {}, time = 0, width = 560 }
+        stage:SetScript("OnHide", function()
+            ScreenOff()
+            stage.screen:SetSelected(false)
+        end)
         return stage
     end,
     render = function(stage, run)
@@ -345,7 +427,26 @@ UI.Stage("replay", { width = 800, height = 450,
             end
         end
 
+        local missing = {}
+        for _, row in ipairs(stage.vitals) do
+            local value = v.vitals[row.key]
+            row.back:SetShown(value ~= nil); row.bar:SetShown(value ~= nil)
+            if value then
+                row.bar:SetValue(value)
+                row.text:SetText(("%s %.0f%%"):format(row.label, value))
+            else
+                row.text:SetText("")
+                if v.vitalsHidden[row.key] then missing[#missing + 1] = row.label:lower() end
+            end
+        end
+        stage.note:SetText(not v.vitalsRecorded and "Health and mana were not recorded in this one."
+            or #missing > 0 and ("The game hid your " .. table.concat(missing, " and ") .. " here.") or "")
+
         stage.lane:SetShown(show.timeflow == true)
-        if show.timeflow then DrawTimeflow(stage, run, v) else stage.run = nil end
+        if show.timeflow then DrawTimeflow(stage.rail, run, v) else stage.rail.run = nil end
+        if onScreen then
+            screen.button = stage.screen
+            DrawTimeflow(screen, run, v)
+        end
     end,
 })

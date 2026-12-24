@@ -11,6 +11,21 @@ function F.AdapterFor(events)
     return "replay"
 end
 
+-- what a recording is called: the name you gave it, or the class, length and number of pulls
+function F.Title(recording)
+    if type(recording.title) == "string" and recording.title ~= "" then return recording.title end
+    local class, pulls, open = nil, 0, false
+    for _, e in ipairs(recording.events or {}) do
+        if e.kind == "unit" and e.unit == "player" then class = e.class
+        elseif e.kind == "combat" then
+            if e.on and not open then pulls = pulls + 1 end
+            open = e.on and true or false
+        end
+    end
+    class = class and (class:sub(1, 1) .. class:sub(2):lower()) or "Recording"
+    return ("%s, %.0f s, %d pull%s"):format(class, recording.duration or 0, pulls, pulls == 1 and "" or "s")
+end
+
 function F.Scenario(recording, id, title)
     if type(recording) ~= "table" or type(recording.events) ~= "table" then return nil, "not a recording" end
     local events = DL.Copy(recording.events)

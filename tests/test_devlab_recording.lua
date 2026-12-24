@@ -94,6 +94,25 @@ do
     Check(Find("cooldown", function(e) return e.spell == "mending" end) == 0, "a spell never cast gets no cooldown")
 end
 
+-- your health and mana: recorded when readable, noted as hidden when not
+do
+    local values = { 500, 1000 }
+    local two = {}
+    for k, v in pairs(api) do two[k] = v end
+    two.health = function() return values[1] end
+    two.healthMax = function() return values[2] end
+    two.power = function() return SECRET end
+    two.powerMax = function() return 100 end
+    hidden = false
+    local r = DL.Recorder.New(two)
+    r:Start()
+    values[1] = 250; r:Handle("UNIT_HEALTH", "player")
+    out = r:Stop()
+    Check(Find("health", function(e) return e.health == 50 end) == 1 and Find("health", function(e) return e.health == 25 end) == 1, "health is recorded as a percentage")
+    Check(Find("power") == 0 and Find("restrict", function(e) return e.power == true end) == 1, "hidden mana is noted and no number kept")
+    Check(DL.Fixture.Title({ duration = 49.3, events = { { kind = "unit", unit = "player", class = "PRIEST" }, { kind = "combat", on = true } } }) == "Priest, 49 s, 1 pull", "a recording is named by class, length and pulls")
+end
+
 -- bounded
 local big = DL.Recorder.New(api)
 big:Start()
