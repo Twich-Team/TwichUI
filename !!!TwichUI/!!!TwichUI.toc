@@ -626,6 +626,8 @@ markers\Bar.lua
 unlock\Registry.lua
 unlock\Draft.lua
 unlock\Elements.lua
+unlock\Studio.lua
+unlock\Ownership.lua
 unlock\Editor.lua
 
 # Troubleshooting: one report to copy and optional temporary tracing (/tui diagnostics), and a short status and support

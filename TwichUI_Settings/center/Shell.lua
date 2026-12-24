@@ -381,7 +381,7 @@ local function Build()
         end
     end
     layoutRule=C.Divider(ctx,side)
-    layoutButton=U.Button(side,"Unlock & Layout",12,HEIGHT-181,SIDEBAR-32,function() K.OpenLayoutSetup() end,"primary",38)
+    layoutButton=U.Button(side,"Unlock & Layout",12,HEIGHT-181,SIDEBAR-32,function() S.Open("layoutStudio") end,"primary",38)
     layoutButton:SetIcon(IconPath("settingsLayout",32))
     layoutHint=U.Text(side,"Arrange interface elements", "supporting",16,HEIGHT-139,SIDEBAR-40)
     viewport,content=C.Scroll(ctx,win); viewport:SetPoint("TOPLEFT",SIDEBAR+24,-84); viewport:SetSize(WIDTH-SIDEBAR-57,HEIGHT-136)

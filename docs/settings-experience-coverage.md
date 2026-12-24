@@ -308,3 +308,12 @@ Per-finding coverage is in [the refinement matrix](v2.5-premium-refinement-matri
 
 None of these changes has been seen in the game client.
 
+
+## 2.6 Layout Studio (not visually approved)
+
+| Route | Page | State |
+|---|---|---|
+| `layoutStudio` | Layout Studio: layouts, presets, share codes, Open Unlock Mode | Built, simulator render only |
+| `interfaceOwnership` | Interface ownership: who draws and places each piece | Built, simulator render only |
+
+Editor and limits: `docs/unlock-mode.md`.

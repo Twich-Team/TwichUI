@@ -86,6 +86,7 @@ pages\ExecuteRange.lua
 pages\EchoesOfFaith.lua
 pages\Sharing.lua
 pages\Profiles.lua
+pages\LayoutStudio.lua
 pages\Troubleshooting.lua
 
 # Search over the pages' descriptions, the controls the window draws with, sample previews and feature cards,
@@ -159,6 +160,7 @@ center\ForesightConditions.lua
 center\ForesightAppearance.lua
 center\ForesightStudio.lua
 center\Foresight.lua
+center\LayoutStudio.lua
 center\System.lua
 center\Sidebar.lua
 center\Shell.lua
