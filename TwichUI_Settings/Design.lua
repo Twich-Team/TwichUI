@@ -82,6 +82,8 @@ Page("targetArt", "Decorate your target portrait by enemy classification.", { "F
 Page("sharing", "Share selected configurations and review incoming changes.", { "Sending options", "Inspect saved data", "Local backups", "Transport and compatibility" })
 Page("profiles", "Choose the settings this character uses.", { "Delete or reset" })
 Page("troubleshooting", "Check status, then open the tools you need.", { "Optional integrations", "Temporary tracing" })
+Page("layoutStudio", "See your layout, keep the ones you like and share them.")
+Page("interfaceOwnership", "Choose which addon draws each part of your interface.")
 Page("support", "Errors TwichUI ran into, and sending them on.")
 
 function D.IsReference()
