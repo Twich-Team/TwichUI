@@ -13,7 +13,9 @@ function UI.Context()
     return UI.ctx
 end
 
+-- sizes are given for a dense tool; the shared type scale reads larger, so every one is lifted toward it
 function UI.Text(parent, text, role, color, size)
+    size = size and size + 2
     local ctx = UI.Context()
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fs:SetJustifyH("LEFT")

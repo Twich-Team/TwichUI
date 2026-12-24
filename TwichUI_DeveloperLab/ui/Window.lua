@@ -6,10 +6,11 @@ local UI = DL.UI
 local W = {}
 DL.Window = W
 
-local WIDTH, HEIGHT = 1320, 820
-local RAIL, SIDE = 264, 300
+local WIDTH, HEIGHT = 1500, 920
+local RAIL, SIDE = 300, 340
 local CENTER = WIDTH - RAIL - SIDE - 48
-local STAGE_H = 392
+local STAGE_H = 470
+local ZOOMS = { 0.75, 1.25 }   -- least and most, times the fitted size
 
 local frame, panels, tabButtons, current = nil, {}, {}, "scenarios"
 local S = { buttons = {}, checks = {}, state = {} }   -- the scenarios workspace
@@ -24,7 +25,7 @@ local TONE = { event = "accentText", feature = "success", check = "supportText",
 
 local function LogText()
     local out, n = {}, #run.log
-    for i = math.max(1, n - 6), n do
+    for i = math.max(1, n - 5), n do
         local e = run.log[i]
         local mark = e.kind == "feature" and "feature says" or e.kind == "event" and "world" or e.kind
         out[#out + 1] = ("%6.1fs   %-13s %s"):format(e.t, mark, e.text)
@@ -87,7 +88,7 @@ local function Draw()
     if not run or not frame:IsShown() or current ~= "scenarios" then return end
     local def = UI.stages[run.scenario.adapter]
     local stage = S.stages[run.scenario.adapter]
-    for id, other in pairs(S.stages) do other:SetShown(id == run.scenario.adapter) end
+    for id, other in pairs(S.stages) do other:GetParent():SetShown(id == run.scenario.adapter) end
     if def and stage then
         local ok, err = pcall(def.render, stage, run)
         if not ok then R.Fault("developer lab stage", err) end
@@ -183,13 +184,27 @@ function W.Select(id)
     S.blurb:SetText(s.summary)
     local def = UI.stages[s.adapter]
     if def and not S.stages[s.adapter] then
-        local ok, stage = pcall(def.build, S.stage)
+        -- each stage is drawn at its own design size, then fitted to the canvas
+        local host = UI.Frame(S.stage)
+        host:SetSize(def.width or 700, def.height or 390)
+        host:SetPoint("CENTER")
+        local ok, stage = pcall(def.build, host)
         if ok then S.stages[s.adapter] = stage else R.Fault("developer lab stage", stage) end
     end
+    W.Fit()
     S.noStage:SetShown(not (def and S.stages[s.adapter]))
     BuildTimelineMarks()
     W.selected = id
     Sync()
+end
+
+function W.Fit()
+    local stage = run and S.stages[run.scenario.adapter]
+    local host = stage and stage:GetParent()
+    if not host then return end
+    local fit = math.min((CENTER - 16) / host:GetWidth(), (STAGE_H - 16) / host:GetHeight())
+    host:SetScale(fit * S.zoom)
+    S.zoomLabel:SetLabel(S.zoom == 1 and "Fit" or ("%d%%"):format(S.zoom * 100 + 0.5))
 end
 
 local CATEGORY = { recordings = "Your recordings", fixtures = "Regression fixtures" }
@@ -231,7 +246,7 @@ function W.RefreshList()
         b:SetPoint("TOPLEFT", 2, -y)
         b:Show()
         used[id] = true
-        y = y + 30
+        y = y + 32
     end
     for id, b in pairs(S.buttons) do if not used[id] then b:Hide() end end
     for i = h + 1, #heads do heads[i]:Hide() end
@@ -264,7 +279,26 @@ local function BuildScenarios(panel)
 
     S.stage = UI.Panel(panel, CENTER, STAGE_H)
     S.stage:SetPoint("TOPLEFT", x, -70)
-    S.stages = {}
+    S.stages, S.zoom = {}, 1
+    S.stage:SetClipsChildren(true)
+    for i = 1, math.floor(CENTER / 24) do
+        local line = UI.Fill(S.stage, "bodyText", 0.035, "BORDER")
+        line:ClearAllPoints(); line:SetPoint("TOPLEFT", i * 24, 0); line:SetPoint("BOTTOMLEFT", i * 24, 0); line:SetWidth(1)
+    end
+    for i = 1, math.floor(STAGE_H / 24) do
+        local line = UI.Fill(S.stage, "bodyText", 0.035, "BORDER")
+        line:ClearAllPoints(); line:SetPoint("TOPLEFT", 0, -i * 24); line:SetPoint("TOPRIGHT", 0, -i * 24); line:SetHeight(1)
+    end
+    local zoom = UI.Frame(S.stage)
+    zoom:SetSize(150, 28); zoom:SetPoint("BOTTOMRIGHT", -8, 8)
+    zoom:SetFrameLevel(S.stage:GetFrameLevel() + 30)
+    local function Zoom(to) S.zoom = math.max(ZOOMS[1], math.min(ZOOMS[2], to)); W.Fit() end
+    local minus = UI.Button(zoom, "−", 34, function() Zoom(S.zoom - 0.125) end)
+    minus:SetPoint("LEFT")
+    S.zoomLabel = UI.Button(zoom, "Fit", 70, function() Zoom(1) end)
+    S.zoomLabel:SetPoint("LEFT", minus, "RIGHT", 4, 0)
+    local plus = UI.Button(zoom, "+", 34, function() Zoom(S.zoom + 0.125) end)
+    plus:SetPoint("LEFT", S.zoomLabel, "RIGHT", 4, 0)
     S.noStage = UI.Text(S.stage, "This scenario has no preview; its state is on the right.", "supporting", "supportText", 13)
     S.noStage:SetPoint("CENTER")
 
@@ -323,19 +357,19 @@ local function BuildScenarios(panel)
     for i = 1, 9 do
         local row = {}
         row.label = UI.Text(side, "", "supporting", "supportText", 12)
-        row.label:SetPoint("TOPLEFT", 12, -(36 + (i - 1) * 24))
-        row.label:SetWidth(92)
+        row.label:SetPoint("TOPLEFT", 12, -(40 + (i - 1) * 26))
+        row.label:SetWidth(112)
         row.value = UI.Text(side, "", "body", "bodyText", 12)
-        row.value:SetPoint("TOPLEFT", 108, -(36 + (i - 1) * 24))
-        row.value:SetWidth(SIDE - 118); row.value:SetWordWrap(false)
+        row.value:SetPoint("TOPLEFT", 128, -(40 + (i - 1) * 26))
+        row.value:SetWidth(SIDE - 138); row.value:SetWordWrap(false)
         S.state[i] = row
     end
     local c = UI.Text(side, "Checks", "sidebarCategory", "accentText", 14)
-    c:SetPoint("TOPLEFT", 12, -262); c:SetWidth(SIDE - 24)
+    c:SetPoint("TOPLEFT", 12, -284); c:SetWidth(SIDE - 24)
     S.summary = UI.Text(side, "", "supporting", "supportText", 11)
-    S.summary:SetPoint("TOPLEFT", 12, -283); S.summary:SetWidth(SIDE - 24)
+    S.summary:SetPoint("TOPLEFT", 12, -308); S.summary:SetWidth(SIDE - 24)
     local checks, checkContent = UI.Scroll(side)
-    checks:SetPoint("TOPLEFT", 12, -304); checks:SetPoint("BOTTOMRIGHT", -14, 8)
+    checks:SetPoint("TOPLEFT", 12, -332); checks:SetPoint("BOTTOMRIGHT", -14, 8)
     checkContent:SetWidth(SIDE - 30)
     S.checkContent = checkContent
     for i = 1, 24 do
@@ -344,8 +378,8 @@ local function BuildScenarios(panel)
         row.mark = UI.Text(row, "", "supporting", "supportText", 11)
         row.mark:SetPoint("TOPLEFT", 0, -2)
         row.label = UI.Text(row, "", "supporting", "supportText", 12)
-        row.label:SetPoint("TOPLEFT", 38, -2)
-        row.label:SetWidth(SIDE - 70)
+        row.label:SetPoint("TOPLEFT", 46, -2)
+        row.label:SetWidth(SIDE - 78)
         S.checks[i] = row
     end
 end
@@ -395,11 +429,13 @@ local function Build()
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:Hide()
-    local title = UI.Text(frame, "Developer Lab", "windowTitle", "titleText", 22)
-    title:SetPoint("TOPLEFT", 20, -16); title:SetWidth(190)
+    local crest = frame:CreateTexture(nil, "ARTWORK")
+    crest:SetSize(36, 36); crest:SetPoint("TOPLEFT", 18, -12); crest:SetTexture(R.ICON)
+    local title = UI.Text(frame, "Developer Lab", "windowTitle", "titleText", 23)
+    title:SetPoint("LEFT", crest, "RIGHT", 10, 0); title:SetWidth(220)
     local badge = UI.Text(frame, "SIMULATED DATA", "supporting", "warning", 11)
     badge:SetPoint("LEFT", title, "RIGHT", 6, -2); badge:SetWidth(130)
-    local x = 360
+    local x = 430
     local order = {}
     for _, id in ipairs({ "scenarios", "record", "inspector", "health", "evidence" }) do if UI.tabs[id] then order[#order + 1] = id end end
     for _, id in ipairs(order) do

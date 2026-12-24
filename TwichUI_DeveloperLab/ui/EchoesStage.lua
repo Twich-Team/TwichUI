@@ -8,6 +8,7 @@ local UI = DL.UI
 local function Label(stage, text, anchor)
     local fs = UI.Text(stage, text, "supporting", "supportText", 11)
     fs:SetPoint("TOP", anchor, "BOTTOM", 0, -8)
+    fs:SetWidth(150)
     fs:SetJustifyH("CENTER")
     return fs
 end

@@ -18,7 +18,7 @@ local function PowerNote(run)
     end
 end
 
-UI.Stage("healer", {
+UI.Stage("healer", { width = 640, height = 340,
     build = function(parent)
         local stage = UI.Frame(parent)
         stage:SetAllPoints()
@@ -26,7 +26,7 @@ UI.Stage("healer", {
         stage.surface = R.HealerDisplay.NewSurface(stage)
         stage.surface:SetPoint("CENTER", 0, -30)
         stage.hidden = UI.Text(stage, "", "supporting", "supportText", 13)
-        stage.hidden:SetPoint("BOTTOM", 0, 20)
+        stage.hidden:SetPoint("BOTTOMLEFT", 16, 24); stage.hidden:SetPoint("BOTTOMRIGHT", -16, 24); stage.hidden:SetJustifyH("CENTER")
         return stage
     end,
     render = function(stage, run)
@@ -40,7 +40,7 @@ UI.Stage("healer", {
     end,
 })
 
-UI.Stage("world", {
+UI.Stage("world", { width = 640, height = 340,
     build = function(parent)
         local stage = UI.Frame(parent)
         stage:SetAllPoints()
@@ -69,8 +69,10 @@ UI.Stage("world", {
     end,
 })
 
-local ICONS = { [168] = "Interface\\Icons\\Spell_Frost_FrostArmor02", [1459] = "Interface\\Icons\\Spell_Holy_MagicalSentry" }
-UI.Stage("glows", {
+local ICONS = { [168] = "Interface\\Icons\\Spell_Frost_FrostArmor02", [1459] = "Interface\\Icons\\Spell_Holy_MagicalSentry",
+    [7384] = "Interface\\Icons\\Ability_MeleeDamage", [5308] = "Interface\\Icons\\INV_Sword_48",
+    [2687] = "Interface\\Icons\\Ability_Racial_BloodRage" }
+UI.Stage("glows", { width = 440, height = 240,
     build = function(parent)
         local stage = UI.Frame(parent)
         stage:SetAllPoints()
@@ -83,12 +85,12 @@ UI.Stage("glows", {
             b.icon = b:CreateTexture(nil, "ARTWORK")
             b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
             b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            b.label = UI.Text(b, "", "supporting", "supportText", 11)
+            b.label = UI.Text(b, "", "supporting", "supportText", 8)
             b.label:SetPoint("TOP", b, "BOTTOM", 0, -6); b.label:SetWidth(64); b.label:SetJustifyH("CENTER")
             stage.buttons[i] = b
         end
-        local title = UI.Text(stage, "Your action buttons, with the production glow", "supporting", "supportText", 13)
-        title:SetPoint("TOP", 0, -60); title:SetWidth(360); title:SetJustifyH("CENTER")
+        local title = UI.Text(stage, "Your action buttons, with the production glow", "supporting", "supportText", 9)
+        title:SetPoint("TOP", 0, -24); title:SetWidth(360); title:SetJustifyH("CENTER")
         stage:SetScript("OnHide", function() for _, b in ipairs(stage.buttons) do R.BarGlowDraw.Clear(b) end end)
         return stage
     end,
@@ -100,7 +102,7 @@ UI.Stage("glows", {
             local id = run.scenario.known and run.scenario.known[i]
             b:SetShown(id ~= nil)
             if id then
-                b.icon:SetTexture((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)) or ICONS[id] or "Interface\\Icons\\INV_Misc_QuestionMark")
+                b.icon:SetTexture(ICONS[id] or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
                 b.label:SetText((run.scenario.names[id] or tostring(id)) .. (lit[id] and "\nglowing" or ""))
                 if lit[id] then R.BarGlowDraw.Set(b, R.BarGlows.TYPE_DEFAULTS[lit[id]])
                 else R.BarGlowDraw.Clear(b) end
@@ -109,7 +111,7 @@ UI.Stage("glows", {
     end,
 })
 
-UI.Stage("auraweave", {
+UI.Stage("auraweave", { width = 660, height = 320,
     build = function(parent)
         local stage = UI.Frame(parent)
         stage:SetAllPoints()
@@ -124,7 +126,7 @@ UI.Stage("auraweave", {
             stage.groups[polarity] = g
         end
         local note = UI.Text(stage, "Production bars and filters. The client's answer to them is emulated: only the game gives it.", "supporting", "warning", 12)
-        note:SetPoint("BOTTOM", 0, 14)
+        note:SetPoint("BOTTOMLEFT", 16, 40); note:SetPoint("BOTTOMRIGHT", -16, 40); note:SetJustifyH("CENTER")
         return stage
     end,
     render = function(stage, run)

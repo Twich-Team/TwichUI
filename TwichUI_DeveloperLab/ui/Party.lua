@@ -17,6 +17,11 @@ function P.Create(parent, width, height, count)
         c:SetSize(w, height)
         c:SetPoint("TOPLEFT", (i - 1) * (w + gap), 0)
         UI.Fill(c, "inputBackground", 1)
+        for _, edge in ipairs({ { "TOPLEFT", "TOPRIGHT", false }, { "BOTTOMLEFT", "BOTTOMRIGHT", false }, { "TOPLEFT", "BOTTOMLEFT", true }, { "TOPRIGHT", "BOTTOMRIGHT", true } }) do
+            local line = UI.Fill(c, "separator", 1, "BORDER")
+            line:ClearAllPoints(); line:SetPoint(edge[1]); line:SetPoint(edge[2])
+            if edge[3] then line:SetWidth(1) else line:SetHeight(1) end
+        end
         c.mark = UI.Swatch(c, 0.76, 0.64, 0.42, 1, "BORDER")
         c.mark:SetPoint("TOPLEFT"); c.mark:SetPoint("TOPRIGHT"); c.mark:SetHeight(2)
         c.name = UI.Text(c, "", "body", "bodyText", 12)
