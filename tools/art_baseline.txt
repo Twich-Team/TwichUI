@@ -1,3 +1,6 @@
+!!!TwichUI/media/adventure/cartography/compare/ruins-of-lordaeron.tga
+!!!TwichUI/media/adventure/cartography/compare/stratholme-crusaders-square.tga
+!!!TwichUI/media/adventure/cartography/compare/wailing-caverns.tga
 !!!TwichUI/media/adventure/readiness-dial-bezel.tga
 !!!TwichUI/media/adventure/readiness-dial-fill.tga
 !!!TwichUI/media/adventure/readiness-dial-track.tga
@@ -15,6 +18,9 @@
 !!!TwichUI/media/design-v1/Materials/charcoal_panel.tga
 !!!TwichUI/media/design-v1/Materials/warm_charcoal_bronze.tga
 !!!TwichUI/media/design-v1/Materials/worked_iron.tga
+!!!TwichUI/media/echoes/DawnweaverBorder.tga
+!!!TwichUI/media/echoes/DawnweaverBorder_256.tga
+!!!TwichUI/media/echoes/DawnweaverBorder_512.tga
 !!!TwichUI/media/echoes/messenger/MessengerArrival_256.tga
 !!!TwichUI/media/echoes/messenger/MessengerCore_256.tga
 !!!TwichUI/media/echoes/messenger/MessengerDust_256.tga
@@ -49,6 +55,3 @@ TwichUI_Fishing/media/toast.tga
 TwichUI_LayoutWizard/media/classic.tga
 TwichUI_LayoutWizard/media/compact.tga
 TwichUI_Settings/media/center/grain.tga
-!!!TwichUI/media/adventure/cartography/compare/ruins-of-lordaeron.tga
-!!!TwichUI/media/adventure/cartography/compare/stratholme-crusaders-square.tga
-!!!TwichUI/media/adventure/cartography/compare/wailing-caverns.tga
