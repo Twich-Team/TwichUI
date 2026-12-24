@@ -80,9 +80,19 @@ function V.Reach(style, lanes)
     return 14 + (lanes > 1 and 2 or 3) * V.DockStep(style, size)
 end
 
-local function Label(view, parent, size)
+local OUTLINES = { none = "", outline = "OUTLINE", thick = "THICKOUTLINE" }
+
+-- every piece of Timeflow text takes an outline and a shadow; the shadow color is shared
+local function Letter(text, style, font, size, outline, shadow)
+    text:SetFont(font, size, OUTLINES[outline] or "OUTLINE")
+    local r, g, b, a = Hex(style.textShadowColor)
+    text:SetShadowColor(r, g, b, shadow and a or 0)
+    text:SetShadowOffset(shadow and 1 or 0, shadow and -1 or 0)
+end
+
+local function Label(view, parent, size, part)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    view.labels[#view.labels + 1] = { fs, size }
+    view.labels[#view.labels + 1] = { fs, size, part }
     return fs
 end
 
@@ -95,7 +105,7 @@ function V.New(parent)
     view.history = Additive(Tex(f, "BORDER", "wisp.tga"))
     view.beam = Additive(Tex(f, "OVERLAY", "now.tga", 1))
     view.beamGlow = Additive(Tex(f, "OVERLAY", "glow.tga"))
-    view.nowText = Label(view, f, 1)
+    view.nowText = Label(view, f, 1, "now")
     view.nowText:SetText("NOW")
     view.top = CreateFrame("Frame", nil, f)    -- effects above the icons
     view.top:SetAllPoints()
@@ -123,7 +133,7 @@ local function Lane(view, i)
     if not lane then
         local f = view.frame
         lane = { rail = Additive(Tex(f, "ARTWORK", "strand.tga")), line = f:CreateTexture(nil, "ARTWORK"),
-            glyph = Tex(view.laneLayer, "ARTWORK"), name = Label(view, view.laneLayer, 0), cross = Additive(Tex(f, "OVERLAY", "glow.tga")) }
+            glyph = Tex(view.laneLayer, "ARTWORK"), name = Label(view, view.laneLayer, 0, "lane"), cross = Additive(Tex(f, "OVERLAY", "glow.tga")) }
         view.lanes[i] = lane
     end
     return lane
@@ -247,8 +257,11 @@ function Methods:SetStyle(style)
     Tint(self.beamGlow, theme.glow, 0.32)
 
     local font = FontPath(style.font)
-    for _, entry in ipairs(self.labels) do entry[1]:SetFont(font, math.max(8, style.fontSize + entry[2]), "OUTLINE") end
-    self.nowText:SetFont(font, style.nowSize, "OUTLINE")
+    for _, entry in ipairs(self.labels) do
+        local part = entry[3]
+        Letter(entry[1], style, font, math.max(8, style.fontSize + entry[2]), style[part .. "Outline"], style[part .. "Shadow"])
+    end
+    Letter(self.nowText, style, font, style.nowSize, style.nowOutline, style.nowShadow)
     self.nowText:SetText(style.nowText)
     self.nowText:ClearAllPoints()
     self.nowText:SetPoint("TOP", f, "TOPLEFT", self:X(0), -1)
@@ -265,14 +278,13 @@ function Methods:SetStyle(style)
     for i = 1, math.max(#marks, #self.ticks) do
         local tick = self.ticks[i]
         if not tick then
-            tick = { line = f:CreateTexture(nil, "ARTWORK"), text = Label(self, f, -2) }
-            tick.text:SetFont(font, math.max(8, style.fontSize - 2), "OUTLINE")
+            tick = { line = f:CreateTexture(nil, "ARTWORK"), text = Label(self, f, -2, "tick") }
             self.ticks[i] = tick
         end
         local mark = marks[i]
         tick.line:SetShown(mark ~= nil)
         tick.text:SetShown(mark ~= nil and style.tickText)
-        tick.text:SetFont(tickFont, style.tickSize, "OUTLINE")
+        Letter(tick.text, style, tickFont, style.tickSize, style.tickOutline, style.tickShadow)
         if mark then
             local x = self:X(mark.at)
             tick.line:ClearAllPoints()
@@ -341,7 +353,6 @@ local function Border(art, border, shade, kind, size)
     end
 end
 
-local OUTLINES = { none = "", outline = "OUTLINE", thick = "THICKOUTLINE" }
 
 -- an ability's countdown text: its own outline and shadow where it has them, else the ones for all
 function Methods:TextStyle(slot, force)
@@ -351,10 +362,9 @@ function Methods:TextStyle(slot, force)
     if entry and entry.shadow ~= nil then shadow = entry.shadow end
     if not force and slot.outline == outline and slot.shadow == shadow then return end
     slot.outline, slot.shadow = outline, shadow
-    slot.text:SetFont(FontPath(style.font), style.fontSize, OUTLINES[outline] or "OUTLINE")
-    local r, g, b, a = Hex(style.textShadowColor)
-    slot.text:SetShadowColor(r, g, b, shadow and a or 0)
-    slot.text:SetShadowOffset(shadow and 1 or 0, shadow and -1 or 0)
+    Letter(slot.text, style, FontPath(style.font), style.fontSize, outline, shadow)
+    -- the charge count is the icon's text too
+    Letter(slot.count, style, FontPath(style.font), math.max(8, style.fontSize - 1), outline, shadow)
 end
 
 function Methods:Dress(slot)
@@ -365,7 +375,6 @@ function Methods:Dress(slot)
     slot.framed = size
     local font = FontPath(style.font)
     self:TextStyle(slot, true)
-    slot.count:SetFont(font, math.max(8, style.fontSize - 1), "OUTLINE")
     local r, g, b = Hex(style.textColor)
     slot.text:SetTextColor(r, g, b, 1)
     self:PlaceText(slot)
@@ -721,7 +730,7 @@ function Methods:LayoutDock()
                 if style.dockSide == "above" then button.icon:SetPoint("BOTTOM", f, "TOPLEFT", x, 6)
                 else button.icon:SetPoint("TOP", f, "BOTTOMLEFT", x, -6) end
             end
-            button.label:SetFont(FontPath(style.font), math.max(7, style.fontSize - 3), "OUTLINE")
+            Letter(button.label, style, FontPath(style.font), math.max(7, style.fontSize - 3), style.dockOutline, style.dockShadow)
             button.label:SetTextColor(style.theme.mote[1], style.theme.mote[2], style.theme.mote[3], 0.9)
             button.label:SetText("READY")
             button.label:SetShown(style.dockLabel)

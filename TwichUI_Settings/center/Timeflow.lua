@@ -58,6 +58,8 @@ local TOOL = {
     font = "text", fontSize = "text", textColor = "text", textOutline = "text", textShadow = "text", textShadowColor = "text", nowText = "text", nowSize = "text",
     theme = "fill", background = "fill", nowColor = "fill", iconOpacity = "fill", railOpacity = "fill",
     iconBorder = "border",
+    nowOutline = "text", nowShadow = "text", tickOutline = "text", tickShadow = "text",
+    dockOutline = "text", dockShadow = "text", laneOutline = "text", laneShadow = "text",
     ticks = "text", tickText = "text", tickFont = "text", tickSize = "text", tickColor = "text", tickOpacity = "fill",
     width = "layout", iconSize = "layout", laneHeight = "layout", frameScale = "layout", iconGap = "layout",
 }

@@ -11,6 +11,8 @@ C.DEFAULTS = {
     horizon = "120", scale = "adaptive", history = 56, layering = "stagger", visibility = "always",
     countdown = true, ticks = true, nowLabel = false, nowText = "NOW", nowSize = 12,
     textOutline = "outline", textShadow = true, textShadowColor = "FF000000",
+    nowOutline = "outline", nowShadow = true, tickOutline = "outline", tickShadow = true,
+    dockOutline = "outline", dockShadow = true, laneOutline = "outline", laneShadow = true,
     tickFont = "same", tickSize = 9, tickColor = "FFF2E6C8", tickOpacity = 80, tickLength = 6, tickPosition = "below",
     tickText = true, tick5 = true, tick10 = true, tick15 = true, tick30 = true, tick60 = true, tick120 = true,
     tick180 = true, tickEnd = true, iconOpacity = 100, dockLabel = true, font = "Friz Quadrata TT", fontSize = 11, textColor = "FFF2E6C8",
@@ -44,6 +46,7 @@ C.CHOICES = {
         { "FF9BE27A", "Verdant" }, { "FFC39BFF", "Violet" } },
 }
 C.STRINGS = { tickFont = true, font = true, readySound = true }
+for _, part in ipairs({ "now", "tick", "dock", "lane" }) do C.CHOICES[part .. "Outline"] = C.CHOICES.textOutline end
 C.LANES = { { "core", "Core" }, { "defensive", "Defensive" }, { "utility", "Utility" } }
 C.BEHAVIORS = { { "fade", "Fade" }, { "pulse", "Pulse & fade" }, { "sound", "Sound & fade" }, { "dock", "Ready dock" } }
 
