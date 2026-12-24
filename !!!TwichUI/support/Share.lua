@@ -141,6 +141,15 @@ SH.handlers.errack = function(sender, msg)
         else
             Fail(o, REFUSED[msg.code] or "They couldn't take it.")
         end
+    elseif msg.ok == true and type(msg.id) == "string" then
+        -- the answer to an earlier send, after another one was started
+        for _, inc in ipairs(S.Incidents()) do
+            local d = inc.delivery
+            if d and d.id == msg.id and d.stage ~= "delivered" and SH.SameName(d.to, sender) then
+                d.stage, d.reason, d.when = "delivered", nil, S.Now()
+                S.Changed("delivery", inc)
+            end
+        end
     end
 end
 
