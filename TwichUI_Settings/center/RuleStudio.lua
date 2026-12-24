@@ -284,7 +284,8 @@ end
 ---------------------------------------------------------------------------
 -- a.title, a.items() -> {{id,name,enabled,tone,detail,paint(texture,size),selected,locked,fixed}}, a.select(id,item),
 -- a.menu(id) -> choices, a.prepareMenu(id,open), a.create = {label,click}, a.footer = {label,click}, a.empty,
--- a.search = true adds a box that narrows the list by name
+-- a.search = true adds a box that narrows the list by name, a.details = true shows each item's detail under its name,
+-- a.move(id,position) lets rules be dragged into another order (a.canMove() may refuse for now)
 function RS.Library(parent, width, height, a)
     local ctx = E.Context(parent)
     local f = C.Frame(ctx, "Frame", parent)
@@ -309,14 +310,61 @@ function RS.Library(parent, width, height, a)
     if a.footer then
         f.footerButton = U.Button(f, a.footer.label, 0, height - 32, listW, a.footer.click, "secondary", 30)
     end
-    local rows = {}
+    local rows, order = {}, {}
     local CARD, STEP = 56, 62
+    if a.move then
+        -- priority is the list's own order, so it only changes while every rule is in view
+        function f.Movable() return query == "" and #order > 1 and not S.reviewPrivacy and (not a.canMove or a.canMove() == true) end
+        f.drag = E.Drag(ctx, f, scroll, content, width - 4, height - top - footerH - 4, {
+            targets = function()
+                local out = {}
+                for i = 1, #order + 1 do out[i] = { index = i, x = 2, y = math.max(0, (i - 1) * STEP - 3) } end
+                return out
+            end,
+            resolve = function(payload, target)
+                local index = target.index > payload.source and target.index - 1 or target.index
+                return index, ("Priority %d of %d"):format(index, #order)
+            end,
+            drop = function(payload, index)
+                if index ~= payload.source and f.Movable() and order[payload.source] and order[payload.source].id == payload.id then
+                    a.move(payload.id, index)
+                end
+                f:Refresh()
+            end,
+        })
+        function f:ReviewDrag()
+            if #order < 2 then return false end
+            local ok = self.drag:Review({ id = order[1].id, source = 1, label = order[1].name }, { index = 3, x = 2, y = 2 * STEP - 3 })
+            return ok and self.drag:Details().dragging
+        end
+        function f:ClearDrag() self.drag:Cancel(); return true end
+        function f:ReviewDetails()
+            local d, ids = self.drag:Details(), {}
+            for i, item in ipairs(order) do ids[i] = tostring(item.id) end
+            d.order, d.dragSource, d.dragTarget = table.concat(ids, ","), d.source, d.valid and 2 or 0
+            return d
+        end
+    end
     local function Row(i)
         local row = U.QuietCard(content, 0, 0, listW, CARD)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row.icon = RS.FramedIcon(ctx, row, 42); row.icon:SetPoint("LEFT", 8, 0)
         row.name = U.Text(row, "", "controlLabel", 60, 0, listW - 92); row.name:SetMaxLines(2)
-        row.name:ClearAllPoints(); row.name:SetPoint("LEFT", row, "LEFT", 60, 0); row.name:SetJustifyV("MIDDLE")
+        row.name:ClearAllPoints(); row.name:SetPoint("LEFT", row, "LEFT", 60, a.details and 9 or 0); row.name:SetJustifyV("MIDDLE")
+        if a.details then
+            row.name:SetMaxLines(1); row.name:SetWordWrap(false)
+            row.detail = U.Text(row, "", "caption", 60, 0, listW - 92); row.detail:SetMaxLines(1); row.detail:SetWordWrap(false)
+            row.detail:ClearAllPoints(); row.detail:SetPoint("LEFT", row, "LEFT", 60, -11)
+        end
+        if a.move then
+            row:RegisterForDrag("LeftButton")
+            row:SetScript("OnDragStart", function()
+                if row.item and not row.item.fixed and f.Movable() then
+                    f.drag:Start({ id = row.item.id, source = i, label = row.item.name })
+                end
+            end)
+            row:SetScript("OnDragStop", function() f.drag:Stop() end)
+        end
         row.mark = C.StatusIcon(ctx, row, "success", 18); row.mark:SetPoint("RIGHT", row, "RIGHT", -10, 0)
         if a.menu then row.menu = C.ContextMenu(ctx, row, 228, function() return row.item and a.menu(row.item.id) or {} end, { maxRows = 8 }) end
         C.Tooltip(ctx, row, { title = function() return row.item and E.Safe(row.item.name) end,
@@ -341,6 +389,10 @@ function RS.Library(parent, width, height, a)
         for i, item in ipairs(shown) do
             local row = rows[i] or Row(i)
             row.item = item
+            order[i] = item
+            if row.detail then
+                row.detail:SetText(E.Safe(item.detail)); row.detail:SetTextColor(ctx:Color(item.tone or "supportText"))
+            end
             row.name:SetWidth(listW - 92); row.name:SetText(E.Safe(item.name))
             row.name:SetTextColor(ctx:Color(item.enabled and "bodyText" or "supportText"))
             if item.paint then row.icon:Paint(item.paint) end
@@ -348,9 +400,14 @@ function RS.Library(parent, width, height, a)
             local warn = item.tone == "warning"
             row.mark:SetStatus(warn and "warning" or "success")
             row.mark:SetShown(warn or item.enabled == true)
+            if row.detail then
+                local room = listW - ((warn or item.enabled == true) and 92 or 68)
+                row.name:SetWidth(room); row.detail:SetWidth(room)
+            end
             row:SetSelected(item.selected == true)
             U.Place(row, content, 0, (i - 1) * STEP, listW, CARD); row:Show()
         end
+        for i = #shown + 1, #order do order[i] = nil end
         for i = #shown + 1, #rows do rows[i].item = nil; rows[i]:Hide() end
         local y = #shown * STEP
         empty:SetShown(#shown == 0)

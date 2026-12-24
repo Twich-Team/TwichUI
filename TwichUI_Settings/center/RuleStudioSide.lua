@@ -10,7 +10,8 @@
 --     nowLabel, live=false  what "now" is called, and false when it is read on demand instead of once a second
 --     extra(parent,width,changed) -> frame   a control shown with "now", such as the item to read (optional)
 --   }                                                                  picks: {[input key]=choice value}
---   preview = {surface(parent) -> frame, draw(surface,view,maxW,maxH), screen() (optional on-screen sample)}
+--   preview = {surface(parent) -> frame, draw(surface,view,maxW,maxH), screen() (optional on-screen sample),
+--              height = room for the sample (112 when left out)}
 -- A simulation only reads: it never plays a sound, shows the real thing or writes anything.
 local R = TwichUI
 local S, C = R.SettingsCenter, R.DesignComponents
@@ -168,9 +169,10 @@ local function TestPanel(studio, parent, width, height)
         end
         y = y + 16
         if surface then
-            U.Place(well, content, 0, y, w, 112)
-            a.preview.draw(surface, view, w - 48, 68)
-            y = y + 126
+            local tall = a.preview.height or 112
+            U.Place(well, content, 0, y, w, tall)
+            a.preview.draw(surface, view, w - 48, tall - 44)
+            y = y + tall + 14
         end
         why = out.why
         verdictWords:SetText(out.words)
@@ -276,6 +278,7 @@ function RS.Workspace(parent, width, height, w, a)
     shelf = U.Place(RS.Library(f, SHELF_W, height, {
         title = a.shelf.title, items = a.shelf.items, create = create, empty = a.shelf.empty, search = true,
         select = a.shelf.select,
+        details = a.shelf.details, move = a.shelf.move, canMove = a.shelf.canMove,
         menu = function(id)
             local out = a.shelf.menu and a.shelf.menu(id) or {}
             local item, at, count = Item(id)

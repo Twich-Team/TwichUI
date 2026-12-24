@@ -24,7 +24,7 @@ local MOVED={gearHints="tooltips",gearReveal="tooltips",adventureRatingTooltips=
 S.movedSettings=MOVED
 local function IsForesight(key) return key=="reminders" or key=="ammoCustom" end
 -- Rule Studio pages need the same three columns: a wider page beside a narrower sidebar, keeping their own header.
-local function IsWide(key) return IsForesight(key) or key=="junkMarking" end
+local function IsWide(key) return IsForesight(key) or key=="junkMarking" or key=="lootRules" end
 local function Presentation(key)
     if key=="ammoCustom" then return "reminders" end
     if key=="refreshmentShares" then return "mage" end

@@ -23,6 +23,10 @@ function U.CombatWorkspace(w,spec)
     local height=spec.height or 654
     local previewWidth=spec.preview and math.min(width-430,spec.previewWidth or 402) or 0
     local left=width-(previewWidth>0 and previewWidth+18 or 0)
+    -- section.full: that tab takes the whole page, and the sample beside the other tabs steps aside for it
+    local hasFull=false
+    for _,section in ipairs(spec.tabs) do hasFull=hasFull or section.full==true end
+    local function Width(tab) return tab.full and width or left end
     local fieldWidth=left-24
     local groupWidth=math.min(fieldWidth,spec.maxFieldWidth or (previewWidth>0 and fieldWidth or 840))
     local tabs,byRow,assigned,choices={},{},{},{}
@@ -92,17 +96,24 @@ function U.CombatWorkspace(w,spec)
                 y=y+14
             else group.title:Hide();group.rule:Hide();if group.description then group.description:Hide() end;if group.after then group.after:Hide() end;y=start end
         end
-        if tab.custom and not tab.buildFirst then U.Place(tab.custom,tab.body,0,y,fieldWidth); y=y+tab.custom:GetHeight()+12 end
+        if tab.custom and not tab.buildFirst then U.Place(tab.custom,tab.body,0,y,tab.full and width-24 or fieldWidth); y=y+tab.custom:GetHeight()+12 end
         tab.body:SetHeight(math.max(1,y))
         content:SetHeight(math.max(1,y));scroll:RequestLayout()
     end
     local function Select(key)
         local tab=tabs[key]
         if not tab then return false end
-        if side then side.pane:SetShown(not tab.canvas);side.rule:SetShown(not tab.canvas) end
+        if side then
+            local shown=not tab.canvas and not tab.full
+            side.pane:SetShown(shown);side.rule:SetShown(shown)
+        end
         scroll:SetShown(not tab.canvas)
         for _,other in pairs(tabs) do if other.canvas then other.canvas:SetShown(other==tab) end end
         local changed=active~=key
+        if hasFull then
+            U.Place(scroll,w,0,strip:GetHeight()+12,Width(tab)-20,height-strip:GetHeight()-12)
+            content:SetWidth(Width(tab)-20)
+        end
         if active~=key then
             if focusClear then focusClear();focusClear=nil end
             if active then tabs[active].body:Hide() end
@@ -128,8 +139,9 @@ function U.CombatWorkspace(w,spec)
         end)
     end
     for _,section in ipairs(sections) do
-        local tab={groups={},body=C.Frame(ctx,"Frame",content),buildFirst=section.buildFirst}
-        U.Place(tab.body,content,0,0,fieldWidth,1);tab.body:Hide()
+        local tab={groups={},body=C.Frame(ctx,"Frame",content),buildFirst=section.buildFirst,full=section.full}
+        local tabWidth=section.full and width-24 or fieldWidth
+        U.Place(tab.body,content,0,0,tabWidth,1);tab.body:Hide()
         local label=(section.key=="general" or section.key=="display") and master and "Overview" or section.label
         tabs[section.key]=tab;choices[#choices+1]={value=section.key,label=label}
         for _,group in ipairs(section.groups or {}) do
@@ -152,8 +164,8 @@ function U.CombatWorkspace(w,spec)
             tab.groups[#tab.groups+1]=view
         end
         if section.build then
-            tab.custom=C.Frame(ctx,"Frame",tab.body);tab.custom:SetSize(fieldWidth,1)
-            local h=section.build(tab.custom,fieldWidth,w)
+            tab.custom=C.Frame(ctx,"Frame",tab.body);tab.custom:SetSize(tabWidth,1)
+            local h=section.build(tab.custom,tabWidth,w)
             if type(h)=="number" then tab.custom:SetHeight(h) end
             tab.custom:HookScript("OnSizeChanged",function() if active==section.key then Layout() end end)
         end
@@ -205,7 +217,7 @@ function U.CombatWorkspace(w,spec)
         focused=id;return true
     end
     local default=spec.defaultTab or choices[1].value
-    strip=C.Tabs(ctx,w,left,choices,default,Select)
+    strip=C.Tabs(ctx,w,hasFull and width or left,choices,default,Select)
     U.Place(strip,w,0,0)
     local top=strip:GetHeight()+12
     for key,tab in pairs(tabs) do
@@ -238,11 +250,14 @@ function U.CombatWorkspace(w,spec)
     w:HookScript("OnShow",function() C_Timer.After(0,function() Repair(1) end) end)
     if spec.preview then
         local rule=C.Divider(ctx,w);U.Place(rule,w,left+1,0,1,height)
-        local pane=C.Frame(ctx,"Frame",w);U.Place(pane,w,left+18,0,previewWidth,height)
+        -- beside a full-width tab the tabs run across the page, so the sample starts under them
+        local paneTop=hasFull and top or 0
+        if hasFull then U.Place(rule,w,left+1,paneTop,1,height-paneTop) end
+        local pane=C.Frame(ctx,"Frame",w);U.Place(pane,w,left+18,paneTop,previewWidth,height-paneTop)
         side={pane=pane,rule=rule}
         U.Section(pane,spec.previewTitle or "Gameplay preview",0,6,previewWidth)
         local sample=C.Frame(ctx,"Frame",pane)
-        U.Place(sample,pane,0,40,previewWidth,math.min(height-40,spec.previewHeight or height-40))
+        U.Place(sample,pane,0,40,previewWidth,math.min(height-paneTop-40,spec.previewHeight or height-40))
         spec.preview(sample,previewWidth,sample:GetHeight(),w)
         local shown={}
         for _,action in ipairs(spec.actions or {}) do
