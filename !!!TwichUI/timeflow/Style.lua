@@ -32,11 +32,12 @@ local function Label(seconds)
 end
 
 -- { seconds, label, at } for the marks that fit: none closer than minGap (a fraction) to the one before
-function S.Ticks(mode, horizon, minGap)
+-- hidden: { [seconds] = true, finish = true } marks the player has switched off
+function S.Ticks(mode, horizon, minGap, hidden)
     horizon = tonumber(horizon) or 120
     local points, out, last = S.Points(mode, horizon), {}, 0
     for _, seconds in ipairs({ 5, 10, 15, 30, 60, 120, 180, 300 }) do
-        if seconds < horizon then
+        if seconds < horizon and not (hidden and hidden[seconds]) then
             local at = S.Fraction(points, seconds)
             if at - last >= (minGap or 0.08) and 1 - at >= (minGap or 0.08) then
                 out[#out + 1] = { seconds = seconds, label = Label(seconds), at = at }
@@ -44,7 +45,7 @@ function S.Ticks(mode, horizon, minGap)
             end
         end
     end
-    out[#out + 1] = { seconds = horizon, label = Label(horizon) .. "+", at = 1 }
+    if not (hidden and hidden.finish) then out[#out + 1] = { seconds = horizon, label = Label(horizon) .. "+", at = 1 } end
     return out
 end
 

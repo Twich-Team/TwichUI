@@ -30,8 +30,9 @@ local function Row(object, key, label, kind, tip, heading)
     else
         row = K.Dropdown(setting, function()
             if key == "readySound" then return R:SoundChoices(setting:GetValue()) end
-            if key == "font" then
+            if key == "font" or key == "tickFont" then
                 local out, lib = {}, LibStub and LibStub("LibSharedMedia-3.0", true)
+                if key == "tickFont" then out[1] = { "same", "Same as countdowns" } end
                 for _, name in ipairs(lib and lib:List("font") or { C().DEFAULTS.font }) do out[#out + 1] = { name, name } end
                 return out
             end
@@ -101,6 +102,18 @@ local function Build()
     Row("icon", "fontSize", "Text size", "slider", nil, "Countdown")
     Row("icon", "textColor", "Text color", "color", nil, "Countdown")
     Row("ticks", "ticks", "Show time marks", "check", nil, "Time marks")
+    Row("ticks", "tickText", "Show the times", "check", nil, "Time marks")
+    Row("ticks", "tickFont", "Font", "choice", nil, "Time marks")
+    Row("ticks", "tickSize", "Text size", "slider", nil, "Time marks")
+    Row("ticks", "tickColor", "Text color", "color", nil, "Time marks")
+    Row("ticks", "tickOpacity", "Opacity (%)", "slider", nil, "Time marks")
+    Row("ticks", "tickLength", "Tick length", "slider", "0 leaves only the times.", "Time marks")
+    Row("ticks", "tickPosition", "Tick position", "choice", nil, "Time marks")
+    for _, mark in ipairs({ { 5, "5 seconds" }, { 10, "10 seconds" }, { 15, "15 seconds" }, { 30, "30 seconds" },
+        { 60, "1 minute" }, { 120, "2 minutes" }, { 180, "3 minutes" } }) do
+        Row("ticks", "tick" .. mark[1], "Mark " .. mark[2], "check", "Shown when it fits inside the time horizon.", "Time marks")
+    end
+    Row("ticks", "tickEnd", "Mark the far end", "check", nil, "Time marks")
 
     K.Header("Effects")
     section = "effects"

@@ -145,7 +145,7 @@ function Methods:SetStyle(style)
     local headRoom = (rows == 2 and style.countdown) and step or 0
     local laneHeight = math.max(style.laneHeight, style.iconSize + textRoom + (rows - 1) * step + headRoom + 3)
     local top = style.nowLabel and style.nowSize + 7 or 4
-    local foot = style.ticks and style.fontSize + 12 or 4
+    local foot = style.ticks and style.tickLength + style.tickSize + 8 or 4
     local width = style.width
     -- lanes keep their names, the past icons and NOW in separate columns
     local gutter = command and math.floor(style.fontSize * 5.6) + 22 or 0
@@ -256,8 +256,12 @@ function Methods:SetStyle(style)
     self.nowText:SetWidth(style.nowSize * 6)
     self.nowText:SetShown(style.nowLabel)
 
-    local marks = style.ticks and S.Ticks(style.scale, style.horizon, 30 / math.max(60, g.future)) or {}
-    local r, gg, b = Hex(style.textColor)
+    local hidden = { finish = not style.tickEnd }
+    for _, seconds in ipairs({ 5, 10, 15, 30, 60, 120, 180 }) do hidden[seconds] = not style["tick" .. seconds] end
+    local marks = style.ticks and S.Ticks(style.scale, style.horizon, 30 / math.max(60, g.future), hidden) or {}
+    local tickFont = style.tickFont == "same" and font or FontPath(style.tickFont)
+    local tickAlpha = style.tickOpacity / 100
+    local r, gg, b = Hex(style.tickColor)
     for i = 1, math.max(#marks, #self.ticks) do
         local tick = self.ticks[i]
         if not tick then
@@ -267,16 +271,20 @@ function Methods:SetStyle(style)
         end
         local mark = marks[i]
         tick.line:SetShown(mark ~= nil)
-        tick.text:SetShown(mark ~= nil)
+        tick.text:SetShown(mark ~= nil and style.tickText)
+        tick.text:SetFont(tickFont, style.tickSize, "OUTLINE")
         if mark then
             local x = self:X(mark.at)
             tick.line:ClearAllPoints()
-            tick.line:SetSize(1, 6)
-            tick.line:SetPoint("TOP", f, "TOPLEFT", x, -(last + textRoom - 4))
-            tick.line:SetColorTexture(theme.rail[1], theme.rail[2], theme.rail[3], 0.9)
+            local below = last + textRoom - 4
+            local length = style.tickLength
+            tick.line:SetSize(1, math.max(1, length))
+            tick.line:SetPoint("TOP", f, "TOPLEFT", x, -(style.tickPosition == "on" and last - length / 2 or below))
+            tick.line:SetColorTexture(theme.rail[1], theme.rail[2], theme.rail[3], tickAlpha)
+            tick.line:SetShown(length > 0)
             tick.text:ClearAllPoints()
-            tick.text:SetPoint("TOP", tick.line, "BOTTOM", 0, -1)
-            tick.text:SetTextColor(r, gg, b, 0.78)
+            tick.text:SetPoint("TOP", f, "TOPLEFT", x, -(below + length + 1))
+            tick.text:SetTextColor(r, gg, b, tickAlpha)
             tick.text:SetText(mark.label)
         end
     end
@@ -916,7 +924,9 @@ function Methods:Parts()
         Add("dock", "dock", "Ready dock", g.mirrored and g.width + 6 or -over, g.railY[1] - style.iconSize,
             over - 6, g.railY[g.count] - g.railY[1] + style.iconSize + 6, 12)
     end
-    if style.ticks then Add("ticks", "ticks", "Time marks", math.min(self:X(0), self:X(1)) + 10, g.height - style.fontSize - 12,
-        math.abs(self:X(1) - self:X(0)), style.fontSize + 10, 12) end
+    -- kept while hidden, so the marks can be switched back on from the canvas
+    local tall = style.ticks and style.tickSize + style.tickLength + 2 or 8
+    Add("ticks", "ticks", "Time marks", math.min(self:X(0), self:X(1)) + 10, g.height - tall,
+        math.abs(self:X(1) - self:X(0)), tall, 12)
     return parts
 end

@@ -9,7 +9,10 @@ C.DEFAULTS = {
     reducedMotion = false, intensity = 70,
     width = 440, iconSize = 28, laneHeight = 40, iconGap = 2, direction = "left", nowPosition = 16,
     horizon = "120", scale = "adaptive", history = 56, layering = "stagger", visibility = "always",
-    countdown = true, ticks = true, nowLabel = false, nowText = "NOW", nowSize = 12, iconOpacity = 100, dockLabel = true, font = "Friz Quadrata TT", fontSize = 11, textColor = "FFF2E6C8",
+    countdown = true, ticks = true, nowLabel = false, nowText = "NOW", nowSize = 12,
+    tickFont = "same", tickSize = 9, tickColor = "FFF2E6C8", tickOpacity = 80, tickLength = 6, tickPosition = "below",
+    tickText = true, tick5 = true, tick10 = true, tick15 = true, tick30 = true, tick60 = true, tick120 = true,
+    tick180 = true, tickEnd = true, iconOpacity = 100, dockLabel = true, font = "Friz Quadrata TT", fontSize = 11, textColor = "FFF2E6C8",
     nowColor = "theme", iconBorder = "brass", background = 0, railOpacity = 90,
     dock = true, dockSide = "before", laneCore = true, laneDefensive = true, laneUtility = true,
     autoTrack = true, minCooldown = 3, items = false, readySound = "Gilded Confirmation 3",
@@ -18,7 +21,7 @@ C.DEFAULTS = {
 C.LIMITS = {
     intensity = { 0, 100 }, width = { 220, 800 }, iconSize = { 16, 48 }, laneHeight = { 28, 72 }, iconGap = { 0, 16 },
     nowPosition = { 8, 35 }, history = { 0, 120 }, fontSize = { 8, 18 }, background = { 0, 100 },
-    railOpacity = { 10, 100 }, iconOpacity = { 10, 100 }, nowSize = { 8, 24 }, minCooldown = { 2, 120 }, x = { -3000, 3000 }, y = { -2000, 2000 }, frameScale = { 50, 200 },
+    railOpacity = { 10, 100 }, iconOpacity = { 10, 100 }, nowSize = { 8, 24 }, tickSize = { 6, 18 }, tickOpacity = { 10, 100 }, tickLength = { 0, 20 }, minCooldown = { 2, 120 }, x = { -3000, 3000 }, y = { -2000, 2000 }, frameScale = { 50, 200 },
 }
 C.CHOICES = {
     preset = { { "minimal", "Minimal" }, { "precision", "Precision (recommended)" }, { "command", "Command" } },
@@ -32,12 +35,13 @@ C.CHOICES = {
     visibility = { { "always", "Always" }, { "busy", "When cooling down or in combat" }, { "combat", "Only in combat" } },
     iconBorder = { { "brass", "Aged brass" }, { "iron", "Dark iron socket" }, { "antique", "Antique brass socket" },
         { "charcoal", "Minimal charcoal socket" }, { "dark", "Dark edge" }, { "none", "None" } },
+    tickPosition = { { "below", "Under the rail" }, { "on", "Across the rail" } },
     nowText = { { "NOW", "NOW" }, { "Now", "Now" }, { "READY", "READY" }, { "GO", "GO" }, { "0s", "0s" } },
     dockSide = { { "before", "Beside NOW" }, { "above", "Above" }, { "below", "Below" } },
     nowColor = { { "theme", "Theme color" }, { "FFFFF4D6", "Ivory" }, { "FFE9B856", "Gold" }, { "FF8FD3FF", "Frost" },
         { "FF9BE27A", "Verdant" }, { "FFC39BFF", "Violet" } },
 }
-C.STRINGS = { font = true, readySound = true }
+C.STRINGS = { tickFont = true, font = true, readySound = true }
 C.LANES = { { "core", "Core" }, { "defensive", "Defensive" }, { "utility", "Utility" } }
 C.BEHAVIORS = { { "fade", "Fade" }, { "pulse", "Pulse & fade" }, { "sound", "Sound & fade" }, { "dock", "Ready dock" } }
 
@@ -82,7 +86,7 @@ function C.Valid(key, value)
     end
     if type(default) == "boolean" then return true end
     if C.STRINGS[key] then return #value > 0 and #value <= 80 and not value:find("[%c|]") end
-    if key == "textColor" then return #value == 8 and value:match("^%x+$") ~= nil end
+    if key == "textColor" or key == "tickColor" then return #value == 8 and value:match("^%x+$") ~= nil end
     for _, choice in ipairs(C.CHOICES[key] or {}) do if choice[1] == value then return true end end
     return false
 end
