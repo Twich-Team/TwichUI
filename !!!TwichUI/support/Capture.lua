@@ -32,6 +32,7 @@ S.DEFAULTS = DEFAULTS
 S.ignored, S.muted, S.dropped, S.source = {}, false, 0, "none"
 S.heard = { game = 0, grabber = 0 }
 local crumbs, pending, recent, listeners = {}, {}, {}, {}
+S.RECENT_MAX = 200
 local db                                      -- TwichUISupportDB once loaded
 
 local function Now() return (time and time()) or 0 end
@@ -395,6 +396,9 @@ local function Record(message, stack, info)
         list[#list + 1] = inc
     end
     Bump(inc)
+    local held = 0
+    for _ in pairs(recent) do held = held + 1 end
+    if held >= S.RECENT_MAX then Wipe(recent) end   -- only a shortcut for repeats: the fingerprint still groups them
     recent[key] = inc
     if isNew then
         S.Prune()
