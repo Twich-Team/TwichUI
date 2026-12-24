@@ -6,6 +6,7 @@ local c = MakeClient("Rich", { "!!!TwichUI" })
 c.TwichUIDB = { modules = {} }
 local SECRET = {}
 c.issecretvalue = function(v) return v == SECRET end
+c.GetTime = function() return c.NOW or 0 end   -- the burst window follows the test's clock
 local events = {}
 c.EventRegistry = { RegisterCallback = function(_, name, fn, owner) events[name] = function(...) fn(owner, ...) end end }
 for _, f in ipairs({ "Capture", "Report", "Share" }) do
@@ -107,8 +108,41 @@ assert(other and other.ownership == "other" and other.feature == "Other" and oth
 assert(P.Format(P.Build(other)):find("not TwichUI", 1, true) and P.Clean(P.Build(other)).ownership == "other")
 S.Set("others", false); S.Capture(theirs, Stack("Other/x.lua"), {}); assert(other.count == 1, "off again")
 
+-- An interrupted send is kept and can be retried; a late answer to an earlier send still counts.
+do
+    local sent, timers = {}, {}
+    S.transport = { PROTOCOL = 2, FullName = function(n) return n end, SameName = function(a, b) return a == b end,
+        SelfName = function() return "Rich" end, Short = function(n) return n end, Realmless = function() return false end,
+        Blocked = function() return false end, Route = function(to) return { "WHISPER", to } end,
+        SendControl = function(_, m) sent[#sent + 1] = m end, After = function(_, fn) timers[#timers + 1] = fn end }
+    S.Clear(); c.NOW = (c.NOW or 0) + 11
+    S.Capture(msg, Stack("!!!TwichUI/auction/Host.lua"), {})
+    S.Capture(A .. "!!!TwichUI/map/View.lua:1: other", "", {})
+    local first, second = S.Incidents()[1], S.Incidents()[2]
+    assert(S.Send(first.fp, "Friend")); timers[1](); assert(first.delivery.stage == "failed")
+    assert(S.Send(first.fp, "Friend"), "retry") ; assert(sent[2].id == sent[1].id, "the same report id, so it is not doubled")
+    timers[2]()
+    assert(S.Send(second.fp, "Friend"))
+    R.Share.handlers.errack("Friend", { id = first.delivery.id, ok = true })
+    assert(first.delivery.stage == "delivered" and second.delivery.stage ~= "delivered")
+    S.transport, S.outgoing = nil, nil
+end
+
 -- Ignore and clear.
 S.Ignore(inc.fp); assert(S.ignored[inc.fp])
 S.Clear(); assert(#S.Incidents() == 0 and #S.Inbox() == 12, "clearing history keeps received reports")
 S.Set("capture", false); S.Capture(msg, "", {}); assert(#S.Incidents() == 0)
+-- A reload keeps the journal, the received reports and the choices.
+do
+    S.Set("capture", true); S.SetRecipient("Veylen Ashby"); c.NOW = (c.NOW or 0) + 11
+    S.Capture(msg, Stack("!!!TwichUI/auction/Host.lua"), {})
+    local again = MakeClient("Rich", { "!!!TwichUI" })
+    again.TwichUIDB, again.TwichUISupportDB = { modules = {} }, c.TwichUISupportDB
+    for _, f in ipairs({ "Capture", "Report", "Share" }) do
+        local chunk = assert(loadfile(ROOT .. "support/" .. f .. ".lua")); setfenv(chunk, again); chunk("!!!TwichUI", {})
+    end
+    again.LOADED["!!!TwichUI"] = true; again.FireEvent("ADDON_LOADED", "!!!TwichUI")
+    local A2 = again.TwichUI.Support
+    assert(#A2.Incidents() == 1 and A2.Incidents()[1].session == 0 and #A2.Inbox() == 12 and A2.Recipient():find("Veylen", 1, true))
+end
 print("OK support")

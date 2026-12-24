@@ -145,10 +145,15 @@ function Paint()
         f.feature:SetText(Short(shown.entry.from) .. " · " .. Plain(r.feature))
         f.body:SetText(Plain(r.note or "It's in your Support Center inbox."))
         f.primary:Hide(); f.ignore:Hide(); f.mute:Hide()
+        -- with nothing to send or ignore, the two that are left sit in a row
+        f.details:ClearAllPoints(); f.details:SetPoint("BOTTOMLEFT", 22, 34)
+        f.dismiss:ClearAllPoints(); f.dismiss:SetPoint("LEFT", f.details, "RIGHT", 8, 0)
         return
     end
     local inc = S.Find(shown.fp)
     if not inc then return Close() end
+    f.details:ClearAllPoints(); f.details:SetPoint("BOTTOMRIGHT", -22, 52)
+    f.dismiss:ClearAllPoints(); f.dismiss:SetPoint("BOTTOMLEFT", 18, 20)
     f.title:SetText(inc.ownership == "other" and (Plain(inc.feature) .. " had an error") or "Something went wrong")
     local times = (inc.session or 1) > 1 and (" · " .. inc.session .. " times") or ""
     if more > 0 then times = times .. " · " .. more .. " more" end
