@@ -36,14 +36,16 @@ K.Page({
         S.rows = rows
         K.Header("Error capture")
         rows.capture = Toggle("capture", "supportCapture", "Capture TwichUI errors", "Records errors from TwichUI's own code on this computer. Nothing is sent unless you press Send.")
+        rows.others = Toggle("others", "supportOthers", "Also catch other addons' errors", "Off unless you turn it on. Each is named for the addon it came from, never as a TwichUI error.")
         rows.keep = Choice("keep", "supportKeep", "Incidents to keep", "Older ones are removed first.", K.NUMBER,
             { { 20, "20" }, { 50, "50" }, { 100, "100" }, { 200, "200" } })
         K.Header("Notifications")
         rows.notify = Toggle("notify", "supportNotify", "Show a notice for a new error", "A compact card. It never takes your keyboard or stops you playing.")
         rows.combat = Choice("combat", "supportCombat", "During combat", "When to show a notice for an error that happens in a fight.", K.STRING,
             { { "defer", "Wait until combat ends" }, { "show", "Show it right away" } })
-        rows.place = Choice("place", "supportPlace", "Notice position", "Where the card appears.", K.STRING,
-            { { "topright", "Top right" }, { "top", "Top centre" }, { "bottomright", "Bottom right" } })
+        rows.place = K.Choice("supportPlace", "Notice position", "Where the card appears. To put it anywhere else, move it in Unlock Mode.",
+            K.STRING, S.DEFAULTS.place, function() return S.Get("place") end, function(v) S.Set("at", nil); S.Set("place", v) end,
+            { { "top", "Top centre" }, { "topright", "Top right" }, { "bottomright", "Bottom right" } })
         rows.sound = Toggle("sound", "supportSound", "Play a sound", "Once for a new error, not for repeats.")
         rows.soundName = Choice("soundName", "supportSoundName", "Error sound", "Any registered sound.", K.STRING, Sounds)
         rows.raise = K.Button("Test the Support Center", "Raise a real error", function()
