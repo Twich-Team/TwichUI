@@ -320,18 +320,14 @@ local function IconSet(parent)
     art:SetAllPoints()
     art:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
     local border = icon:CreateTexture(nil, "OVERLAY")
-    local shade = icon:CreateTexture(nil, "BACKGROUND")
-    shade:SetPoint("TOPLEFT", -1, 1)
-    shade:SetPoint("BOTTOMRIGHT", 1, -1)
-    shade:SetColorTexture(0, 0, 0, 0.8)
-    return icon, art, border, shade
+    return icon, art, border
 end
 
 -- the Design Studio's action sockets: their material edge covers the icon's own edge
 local SOCKETS = { iron = "Gameplay/icon_socket_dark_iron", antique = "Gameplay/icon_socket_antique_brass",
     charcoal = "Gameplay/icon_socket_minimal_charcoal" }
 
-local function Border(art, border, shade, kind, size)
+local function Border(art, border, kind, size)
     local D = R.DesignTheme
     local socket = SOCKETS[kind] and D and D.Asset and SOCKETS[kind]
     local inset = socket and size * 3 / 64 or 0
@@ -339,20 +335,14 @@ local function Border(art, border, shade, kind, size)
     art:SetPoint("TOPLEFT", inset, -inset)
     art:SetPoint("BOTTOMRIGHT", -inset, inset)
     border:ClearAllPoints()
-    shade:SetShown(kind ~= "none" and not socket)
-    border:SetShown(socket and true or kind == "brass")
+    border:SetShown(socket and true or false)
     if socket then
         -- the pre-filtered small copies keep the edge clean at icon sizes
         border:SetTexture(D.Asset(D.SizedAsset(socket, size * 1.5)))
         border:SetPoint("TOPLEFT", -1, 1)
         border:SetPoint("BOTTOMRIGHT", 1, -1)
-    elseif kind == "brass" then
-        border:SetTexture(ART .. "border.tga")
-        border:SetPoint("TOPLEFT", -2, 2)
-        border:SetPoint("BOTTOMRIGHT", 2, -2)
     end
 end
-
 
 -- an ability's countdown text: its own outline and shadow where it has them, else the ones for all
 function Methods:TextStyle(slot, force)
@@ -371,7 +361,7 @@ function Methods:Dress(slot)
     local style = self.style
     local size = slot.wantSize and slot.curSize or style.iconSize
     slot.icon:SetSize(size, size)
-    Border(slot.art, slot.border, slot.shade, style.iconBorder, size)
+    Border(slot.art, slot.border, style.iconBorder, size)
     slot.framed = size
     local font = FontPath(style.font)
     self:TextStyle(slot, true)
@@ -410,7 +400,7 @@ function Methods:Row(slot)
     slot.icon:SetSize(slot.size, slot.size)
     if slot.framed ~= slot.size then   -- a socket's inset follows the icon
         slot.framed = slot.size
-        Border(slot.art, slot.border, slot.shade, self.style.iconBorder, slot.size)
+        Border(slot.art, slot.border, self.style.iconBorder, slot.size)
     end
     self:PlaceText(slot)
 end
@@ -426,7 +416,7 @@ function Methods:Slot(entry)
             bar:SetStatusBarColor(0, 0, 0, 0)
             bar:SetMinMaxValues(0, 1)
             slot.bar = bar
-            slot.icon, slot.art, slot.border, slot.shade = IconSet(self.frame)
+            slot.icon, slot.art, slot.border = IconSet(self.frame)
             slot.text = slot.icon:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             slot.count = slot.icon:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             slot.count:SetPoint("BOTTOMRIGHT", 2, -2)
@@ -440,7 +430,7 @@ function Methods:Slot(entry)
             slot.gem:SetSize(8, 8)
             slot.gem:SetPoint("CENTER", slot.pin, "BOTTOM", 0, 0)
             -- the icon rides the bar's fill edge, so the fill must not be snapped either
-            Glide(bar:GetStatusBarTexture(), slot.art, slot.border, slot.shade, slot.plate, slot.pin, slot.gem)
+            Glide(bar:GetStatusBarTexture(), slot.art, slot.border, slot.plate, slot.pin, slot.gem)
             self.serial = (self.serial or 0) + 1
             slot.serial = self.serial
         end
@@ -701,7 +691,7 @@ function Methods:LayoutDock()
         if entry and style.dock and not Hidden(self, entry) then
             if not button then
                 button = {}
-                button.icon, button.art, button.border, button.shade = IconSet(f)
+                button.icon, button.art, button.border = IconSet(f)
                 button.glow = Additive(Tex(button.icon, "OVERLAY", "glow.tga", 2))
                 button.glow:SetSize(10, 10)
                 button.glow:SetPoint("CENTER", button.icon, "TOP", 0, 4)
@@ -717,7 +707,7 @@ function Methods:LayoutDock()
             local step = (place - 1) * V.DockStep(style, size)
             local sign = self:Past()
             button.icon:SetSize(size, size)
-            Border(button.art, button.border, button.shade, style.iconBorder, size)
+            Border(button.art, button.border, style.iconBorder, size)
             button.art:SetTexture(entry.texture)
             Tint(button.glow, style.theme.glow, 0.95)
             button.icon:ClearAllPoints()
@@ -769,7 +759,7 @@ end
 local function MakeEffect(view)
     local top = view.top
     local e = { motes = {} }
-    e.icon, e.art, e.border, e.shade = IconSet(top)
+    e.icon, e.art, e.border = IconSet(top)
     e.burst = Additive(Tex(top, "OVERLAY", "burst.tga"))
     e.flash = Additive(Tex(top, "OVERLAY", "glow.tga", 1))
     for i = 1, MOTES do e.motes[i] = { tex = Additive(Tex(top, "OVERLAY", nil, 2)) } end
@@ -795,7 +785,7 @@ function Methods:Complete(entry)
     e.flare = e.pop and style.flashes
     e.slide = not style.reducedMotion
     e.art:SetTexture(entry.texture)
-    Border(e.art, e.border, e.shade, style.iconBorder, style.iconSize)
+    Border(e.art, e.border, style.iconBorder, style.iconSize)
     Tint(e.burst, style.theme.glow)
     Tint(e.flash, style.theme.now)
     local count = 0

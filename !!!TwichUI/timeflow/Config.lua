@@ -16,7 +16,7 @@ C.DEFAULTS = {
     tickFont = "same", tickSize = 9, tickColor = "FFF2E6C8", tickOpacity = 80, tickLength = 6, tickPosition = "below",
     tickText = true, tick5 = true, tick10 = true, tick15 = true, tick30 = true, tick60 = true, tick120 = true,
     tick180 = true, tickEnd = true, iconOpacity = 100, dockLabel = true, font = "Friz Quadrata TT", fontSize = 11, textColor = "FFF2E6C8",
-    nowColor = "theme", iconBorder = "brass", background = 0, railOpacity = 90,
+    nowColor = "theme", iconBorder = "antique", background = 0, railOpacity = 90,
     dock = true, dockSide = "before", laneCore = true, laneDefensive = true, laneUtility = true,
     hideMounted = false, hideDead = false, instanceOnly = false, groupOnly = false, idleOpacity = 100,
     laneCoreName = "Core", laneDefensiveName = "Defensive", laneUtilityName = "Utility",
@@ -38,8 +38,8 @@ C.CHOICES = {
     scale = { { "adaptive", "Adaptive (more room for soon)" }, { "linear", "Linear (even time)" } },
     layering = { { "flat", "One line" }, { "stagger", "Two rows" }, { "triple", "Three rows" } },
     visibility = { { "always", "Always" }, { "busy", "When cooling down or in combat" }, { "combat", "Only in combat" } },
-    iconBorder = { { "brass", "Aged brass" }, { "iron", "Dark iron socket" }, { "antique", "Antique brass socket" },
-        { "charcoal", "Minimal charcoal socket" }, { "dark", "Dark edge" }, { "none", "None" } },
+    iconBorder = { { "antique", "Antique brass socket" }, { "iron", "Dark iron socket" },
+        { "charcoal", "Minimal charcoal socket" }, { "none", "None" } },
     textOutline = { { "none", "None" }, { "outline", "Outline" }, { "thick", "Thick outline" } },
     tickPosition = { { "below", "Under the rail" }, { "on", "Across the rail" } },
     nowText = { { "NOW", "NOW" }, { "Now", "Now" }, { "READY", "READY" }, { "GO", "GO" }, { "0s", "0s" } },
@@ -55,11 +55,11 @@ C.BEHAVIORS = { { "fade", "Fade" }, { "pulse", "Pulse & fade" }, { "sound", "Sou
 -- A preset is a bundle of appearance values, never filters, abilities or position
 C.PRESETS = {
     minimal = { width = 360, iconSize = 22, laneHeight = 32, countdown = false, ticks = false, nowLabel = false,
-        background = 0, iconBorder = "dark", history = 32, layering = "flat", dock = false, intensity = 30, particles = false },
+        background = 0, iconBorder = "charcoal", history = 32, layering = "flat", dock = false, intensity = 30, particles = false },
     precision = { width = 440, iconSize = 28, laneHeight = 40, countdown = true, ticks = true, nowLabel = false,
-        background = 0, iconBorder = "brass", history = 56, layering = "stagger", dock = true, intensity = 70, particles = true },
+        background = 0, iconBorder = "antique", history = 56, layering = "stagger", dock = true, intensity = 70, particles = true },
     command = { width = 520, iconSize = 26, laneHeight = 34, countdown = true, ticks = true, nowLabel = false,
-        background = 30, iconBorder = "brass", history = 56, layering = "flat", dock = true, intensity = 60, particles = true },
+        background = 30, iconBorder = "antique", history = 56, layering = "flat", dock = true, intensity = 60, particles = true },
 }
 
 local listeners = {}
