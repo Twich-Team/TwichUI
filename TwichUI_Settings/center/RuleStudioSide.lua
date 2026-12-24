@@ -7,6 +7,8 @@
 --                         path = {{depth,group,state,text,detail,input=key,paint(framedIcon)},...},
 --                         visible = {state,words}}                     would the game actually show it right now
 --     now(view) -> the same, from what the game says at this moment (read only; optional)
+--     nowLabel, live=false  what "now" is called, and false when it is read on demand instead of once a second
+--     extra(parent,width,changed) -> frame   a control shown with "now", such as the item to read (optional)
 --   }                                                                  picks: {[input key]=choice value}
 --   preview = {surface(parent) -> frame, draw(surface,view,maxW,maxH), screen() (optional on-screen sample)}
 -- A simulation only reads: it never plays a sound, shows the real thing or writes anything.
@@ -61,7 +63,7 @@ local function TestPanel(studio, parent, width, height)
     local function Unwatch() if ticker then ticker:Cancel(); ticker = nil end end
     local function Watch(out)
         seen = Signature(out)
-        if studio.preset ~= "now" or not parent:IsVisible() then Unwatch(); return end
+        if studio.preset ~= "now" or a.scenario.live == false or not parent:IsVisible() then Unwatch(); return end
         if ticker or not (C_Timer and C_Timer.NewTicker) then return end
         ticker = C_Timer.NewTicker(1, function()
             if studio.preset ~= "now" or not parent:IsVisible() then Unwatch()
@@ -78,7 +80,8 @@ local function TestPanel(studio, parent, width, height)
     heading:SetTextColor(ctx:Color("accentText"))
     local presets = {}
     for _, preset in ipairs(PRESETS) do
-        if preset.value ~= "now" or a.scenario.now then presets[#presets + 1] = preset end
+        if preset.value ~= "now" then presets[#presets + 1] = preset
+        elseif a.scenario.now then presets[#presets + 1] = { value = "now", label = a.scenario.nowLabel or preset.label } end
     end
     local presetPick = U.Place(C.Dropdown(ctx, content, w, presets, "first", function(value)
         studio.preset = value
@@ -87,6 +90,7 @@ local function TestPanel(studio, parent, width, height)
     end, { height = 40 }), content, 0, 46, w, 40)
     C.Tooltip(ctx, presetPick, { title = "Made-up situations", text = "Try the rule without waiting for it to happen. Set each part of the situation below, or take it as it is right now in game; the rule lights up the path it takes. Nothing is sent to the game and nothing is saved." })
     local pool = RS.Pool()
+    local extra = a.scenario.extra and a.scenario.extra(content, w, function() studio:Changed() end)
     local well, surface
     if a.preview then
         well = C.Panel(ctx, content, true); well:SetClipsChildren(true)   -- the TwichUI window frame, corners and all
@@ -132,6 +136,10 @@ local function TestPanel(studio, parent, width, height)
         pool.Begin()
         local y = 100
         local now = preset == "now" and a.scenario.now ~= nil
+        if extra then
+            extra:SetShown(now)
+            if now then U.Place(extra, content, 0, y, w, extra:GetHeight()); y = y + extra:GetHeight() + 12 end
+        end
         situation:SetText(now and "What the game says now" or "The situation")
         U.Place(situation, content, 0, y, w)
         situation:SetShown(#inputs > 0)
@@ -237,3 +245,159 @@ function RS.Side(studio, parent, width, height)
     function f:Test() return test end
     return f
 end
+
+---------------------------------------------------------------------------
+-- A whole rule page: rules on the left, the rule in the middle, testing on the right
+---------------------------------------------------------------------------
+-- Takes the same description as E.Workspace (RuleEditor.lua), so a feature moves to Rule Studio without restating
+-- its rules. a.conditions is the adapter above; without a.conditions.scenario the right column only inspects.
+local SHELF_W, INSPECT_W, BODY_Y = 222, 312, 108
+
+function RS.Workspace(parent, width, height, w, a)
+    local ctx = w.ctx
+    local f = C.Frame(ctx, "Frame", parent); f:SetSize(width, height)
+    local adapter = a.conditions
+    adapter.canEdit = adapter.canEdit or a.header.canEdit
+    local x = SHELF_W + 12
+    local edW = width - x - INSPECT_W - 14
+    local bodyH = height - BODY_Y - 42
+    local shelf, palette, list, header, composition, history, toolbar, side
+    local left, mode = "library", "conditions"
+    local studio = RS.New(adapter, function() w:Refresh() end)
+
+    local createMenu
+    local create = { label = a.shelf.create.label:gsub("^%+%s*", "+  "), click = function()
+        if createMenu then createMenu:OpenMenu() else a.shelf.create.click() end
+    end }
+    local function Item(id)
+        local items = a.shelf.items()
+        for i, item in ipairs(items) do if item.id == id then return item, i, #items end end
+    end
+    shelf = U.Place(RS.Library(f, SHELF_W, height, {
+        title = a.shelf.title, items = a.shelf.items, create = create, empty = a.shelf.empty, search = true,
+        select = a.shelf.select,
+        menu = function(id)
+            local out = a.shelf.menu and a.shelf.menu(id) or {}
+            local item, at, count = Item(id)
+            if item and a.shelf.toggle then
+                table.insert(out, 1, { label = item.enabled and "Turn off" or "Turn on", disabled = item.locked == true,
+                    action = function() a.shelf.toggle(id, not item.enabled) end })
+            end
+            if item and a.shelf.move then
+                local can = not a.shelf.canMove or a.shelf.canMove() == true
+                out[#out + 1] = { label = "Move earlier", disabled = not can or at <= 1, action = function() a.shelf.move(id, at - 1) end }
+                out[#out + 1] = { label = "Move later", disabled = not can or at >= count, action = function() a.shelf.move(id, at + 1) end }
+            end
+            for i, choice in ipairs(out) do choice.value = i end
+            return out
+        end,
+        prepareMenu = a.shelf.prepareMenu,
+    }), f, 0, 0)
+    if a.shelf.create.choices then
+        createMenu = C.ContextMenu(ctx, shelf.create, SHELF_W - 8, a.shelf.create.choices, { maxRows = 8 })
+    end
+    f.shelf = shelf
+    U.Place(C.Divider(ctx, f), f, SHELF_W + 5, 0, 1, height)
+    U.Place(C.Divider(ctx, f), f, width - INSPECT_W - 8, 0, 1, height)
+    local editor = U.Place(C.Frame(ctx, "Frame", f), f, x, 0, edW, height)
+    local empty = U.Text(f, a.empty or "Choose a rule, or create one to begin.", "body", x + 4, 12, edW - 8)
+
+    local spec = setmetatable({ large = true, menu = false }, { __index = a.header })
+    header = U.Place(E.Header(editor, edW, spec), editor, 0, 0)
+    f.header = header
+
+    local tabs, order, panels = {}, {}, {}
+    local at = 0
+    local function Tab(key) header:Commit(); mode = key; f:Refresh(); if S.ReflowText then S.ReflowText() end end
+    local function AddTab(key, label)
+        local b = U.Button(editor, label, at, 66, 104, function() Tab(key) end, "nav", 35)
+        at = at + E.Fit(b, 96) + 6
+        tabs[key] = b; order[#order + 1] = key
+    end
+    if a.panels and #a.panels > 0 then
+        AddTab("conditions", "Rule")
+        for _, panel in ipairs(a.panels) do AddTab(panel.key, panel.label) end
+    end
+    U.Place(C.Divider(ctx, editor), editor, 0, BODY_Y - 5, edW, 1)
+    local host = U.Place(C.Frame(ctx, "Frame", editor), editor, 0, BODY_Y, edW, bodyH)
+    composition = U.Place(RS.Composition(studio, host, edW, bodyH), host, 0, 0, edW, bodyH)
+    for _, panel in ipairs(a.panels or {}) do
+        panels[panel.key] = U.Place(panel.build(host, edW, bodyH), host, 0, 0, edW, bodyH)
+    end
+    history = RS.History(studio, editor); U.Place(history, editor, edW - 76, 66)
+    toolbar = RS.Toolbar(studio, editor); U.Place(toolbar, editor, edW - 86 - toolbar:GetWidth(), 66)
+
+    local inspector = U.Place(C.Frame(ctx, "Frame", f), f, width - INSPECT_W, 0, INSPECT_W, height)
+    side = adapter.scenario and U.Place(RS.Side(studio, inspector, INSPECT_W, height), inspector, 0, 0, INSPECT_W, height)
+
+    palette = U.Place(C.Frame(ctx, "Frame", f), f, 0, 0, SHELF_W, height)
+    local paletteTitle = U.Text(palette, "Conditions", "heading", 0, 8, SHELF_W - 80)
+    paletteTitle:SetTextColor(ctx:Color("accentText"))
+    U.Button(palette, "Done", SHELF_W - 72, 2, 70, function() left = "library"; f:Refresh() end, "secondary", 30)
+    list = U.Place(RS.Palette(studio, palette, SHELF_W, height - 44, composition), palette, 0, 44, SHELF_W, height - 44)
+    studio.openPalette = function() left = "palette" end
+
+    local footer = U.Place(C.Frame(ctx, "Frame", editor), editor, 0, height - 38, edW, 38)
+    U.Place(C.Divider(ctx, footer), footer, 0, 0, edW, 1)
+    local save = U.Button(footer, "Save " .. (a.noun or "rule"), 0, 5, 110, function() header:Commit(); a.save() end, "primary", 32)
+    local saveW = E.Fit(save, 104); U.Place(save, footer, edW - saveW, 5)
+    local discard = U.Button(footer, "Discard", 0, 5, 84, function() header:Cancel(); a.discard() end, "secondary", 32)
+    local discardW = E.Fit(discard, 84); U.Place(discard, footer, edW - saveW - discardW - 8, 5)
+    local status = U.Text(footer, "", "supporting", 0, 13, edW - saveW - discardW - 20)
+    status:SetMaxLines(1); status:SetWordWrap(false)
+
+    function f:Refresh()
+        shelf:Refresh()
+        local present = a.present() == true
+        editor:SetShown(present); inspector:SetShown(present); empty:SetShown(not present)
+        if not present then left = "library" end
+        shelf:SetShown(left == "library"); palette:SetShown(left == "palette")
+        if not present then return end
+        header:Refresh()
+        studio:Sync()
+        for _, key in ipairs(order) do tabs[key]:SetSelected(mode == key) end
+        composition:SetShown(mode == "conditions")
+        if mode == "conditions" then composition:Refresh() end
+        for key, panel in pairs(panels) do
+            panel:SetShown(mode == key)
+            if mode == key then panel:Refresh() end
+        end
+        if left == "palette" then list:Refresh() end
+        history:Refresh(); toolbar:Refresh()
+        if mode ~= "conditions" then toolbar:Hide() end
+        if side then side:Refresh() end
+        local dirty = a.history()
+        save:SetEnabled(dirty and (not a.canSave or a.canSave() == true) or false)
+        discard:SetEnabled(dirty and not S.reviewPrivacy or false)
+        local words, role = a.status()
+        status:SetText(E.Safe(words or (dirty and "Unsaved changes" or "No unsaved changes")))
+        status:SetTextColor(ctx:Color(role or (dirty and "accentText" or "supportText")))
+    end
+    function f:SelectTab(key) if tabs[key] then mode = key end end
+    function f:Tab() return mode end
+    function f:Commit() header:Commit() end
+    function f:ReviewTab(key) Tab(key); return true end
+    -- What the simulator and captures drive.
+    local review = { studio = studio, composition = composition }
+    function review:Refresh() f:Refresh() end
+    function review:ClearDrag() return composition:ClearDrag() end
+    function review:DragDetails() return composition:DragDetails() end
+    function review:Review(state, arg)
+        studio:Sync()
+        local view = adapter.view()
+        if not view then return false end
+        left = state == "library" and "palette" or "library"
+        if state == "edit" then
+            local leaf = view.leaves[arg or 1]
+            if not leaf then return false end
+            studio:Select(leaf.path)
+        end
+        f:Refresh()
+        if state == "drag" then return composition:ReviewDrag() end
+        return true
+    end
+    f.conditions = review
+    E.WatchData(f, function() w:Refresh() end)
+    return f
+end
+

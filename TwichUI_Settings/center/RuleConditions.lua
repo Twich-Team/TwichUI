@@ -526,9 +526,10 @@ function E.Conditions(parent, width, height, a)
             if a.inspector then return 0 end
             mode="tree";return DrawTree()
         end
-        Label(a.title(entry) or "Edit condition","heading",0,4,w-88)
+        -- an inspector has no Back button, so its name has the whole width; a long one takes a second line
+        local heading=Label(a.title(entry) or "Edit condition","heading",0,4,a.inspector and w or w-88)
         if not a.inspector then Action("Back",w-74,0,74,function() SetMode("tree") end) end
-        local y=42
+        local y=math.max(42,4+heading:GetStringHeight()+10)
         y=y+math.max(18,Label(a.sentence(entry),"body",0,y,w):GetStringHeight())+13
         if entry.why then y=y+Label(entry.why,"caption",0,y,w):GetStringHeight()+10 end
         if #activeView.groups>0 then Label("In "..GroupLabel(Parent(entry.path)),"caption",0,y,w);y=y+24 end
