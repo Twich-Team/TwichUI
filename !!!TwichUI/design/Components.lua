@@ -697,6 +697,7 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     end
     function b:PreferredWidth(minimum) return math.max(minimum or 0, C.TextWidth(text) + inset + 14) end
     b.SetSelected = function(_, on)
+        b.twichSelected = on == true   -- the same record every other selectable control keeps
         skin:SetArt("Controls/" .. (on and "nav_selected" or base))
         if variant == "nav" then skin:SetShown(on == true) end
         if on and not selected and not ctx.reskin then
