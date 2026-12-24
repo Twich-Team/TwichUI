@@ -140,7 +140,8 @@ function K.Build(rescan)
     for name, rule in pairs(C.Rules()) do
         if type(rule.item) == "number" and not seen[name] then
             mine[name] = true
-            all[#all + 1] = { name = name, id = rule.item, base = 0, source = "item",
+            local _, spell = Call(C_Item and C_Item.GetItemSpell, rule.item)
+            all[#all + 1] = { name = name, id = rule.item, base = 0, source = "item", useSpell = Number(spell),
                 icon = C_Item and Call(C_Item.GetItemIconByID, rule.item) }
         end
     end

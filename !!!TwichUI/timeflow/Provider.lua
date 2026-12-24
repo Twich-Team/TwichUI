@@ -59,6 +59,7 @@ function P.SetTracked(list)
         e.index = #out + 1
         e.lane, e.ready, e.countdown, e.sound = c.lane, c.ready, c.countdown, c.sound
         e.outline, e.shadow = c.outline, c.shadow
+        e.useSpell = c.useSpell
         e.length = c.base     -- base cooldown: only ever used to guess which icons will crowd each other
         out[#out + 1] = e
     end
@@ -69,6 +70,13 @@ end
 -- active, enabled, onGCD, charges. active == nil means unknown: the caller changes nothing
 -- An item of your own, by its ID. The client's documentation marks these two numbers as readable in combat; if a
 -- client hides them after all, the item is left alone rather than guessed at.
+local function Wins(other, e)
+    local a, b = other.used or 0, e.used or 0
+    if a ~= b then return a > b end
+    return other.index < e.index
+end
+
+-- the fifth result: another of your items shows this same cooldown (potions share one), so this one stays quiet
 local function ReadItem(e)
     local api = (C_Item and C_Item.GetItemCooldown) or (C_Container and C_Container.GetItemCooldown)
     if not api then return nil end
@@ -78,7 +86,24 @@ local function ReadItem(e)
     if type(start) ~= "number" or type(length) ~= "number" then return nil end
     e.itemStart, e.itemLength = start, length
     local active = start > 0 and length > 1.5 and start + length > GetTime()
-    return active, not (enable == false or enable == 0), false, false
+    local shared = false
+    if active then
+        for _, o in ipairs(P.entries) do
+            if o ~= e and o.source == "item" and not o.slot and Wins(o, e) then
+                local fine, s, l = pcall(api, o.id)
+                if fine and not Secret(s) and not Secret(l) and s == start and l == length then shared = true; break end
+            end
+        end
+    end
+    return active, not (enable == false or enable == 0), false, false, shared
+end
+
+-- your own cast, where the client names it: which of the items sharing a cooldown was the one used
+function P.Cast(spell)
+    if Secret(spell) or type(spell) ~= "number" then return end
+    for _, e in ipairs(P.entries) do
+        if e.useSpell == spell then e.used = GetTime() end
+    end
 end
 
 local function Read(e, source)
@@ -154,9 +179,11 @@ function P.Refresh(source)
         if (source and source ~= "settled") or e.state ~= "idle" or (source == "settled" and e.wait) then
             if source == "settled" or source == "SPELL_UPDATE_COOLDOWN" then e.wait = nil end
             if e.source ~= "item" then e.id = Override(e.base) end
-            local active, enabled, onGCD, charges = Read(e, source)
-            e.unread = (active == nil or enabled == nil) or nil
-            if active == nil or enabled == nil then
+            local active, enabled, onGCD, charges, shared = Read(e, source)
+            e.unread = (not shared and (active == nil or enabled == nil)) or nil
+            if shared then
+                if e.state ~= "idle" then Stop(e) end
+            elseif active == nil or enabled == nil then
                 P.stats.unknown = P.stats.unknown + 1
             elseif not enabled then
                 if e.state ~= "held" then

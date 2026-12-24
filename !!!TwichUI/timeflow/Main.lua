@@ -161,8 +161,10 @@ local function Retrack(scanBook)
     Visibility()
 end
 
-local function OnEvent(_, event)
-    if PLACE[event] then
+local function OnEvent(_, event, _, _, spell)
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        P.Cast(spell)
+    elseif PLACE[event] then
         Visibility()
     elseif event == "PLAYER_REGEN_DISABLED" then
         if moving then M.Move(false) end
@@ -209,6 +211,7 @@ local function Enable()
     P.sink = sink
     for _, e in ipairs(EVENTS) do pcall(events.RegisterEvent, events, e) end
     for _, e in ipairs(PLACE_EVENTS) do pcall(events.RegisterEvent, events, e) end
+    pcall(events.RegisterUnitEvent, events, "UNIT_SPELLCAST_SUCCEEDED", "player")
     if C.Get("items") then for _, e in ipairs(ITEM_EVENTS) do pcall(events.RegisterEvent, events, e) end end
     Restyle()
     Retrack(true)
