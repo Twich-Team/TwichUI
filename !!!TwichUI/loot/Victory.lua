@@ -388,6 +388,7 @@ local function Build(card)
         local chip = C.Pill(f.badge)   -- the same info chip as the roll card's
         chip:Set("Potential upgrade", "upgrade", "gold")
         chip:SetPoint("CENTER")
+        chip:SetScale(460 / 384)   -- the card is drawn at 384/460; the chip stays the size the roll card draws it
         f.upgrade:SetAlpha(0)
     end
     f.upgradeIcon = f.content:CreateTexture(nil, "OVERLAY"); f.upgradeIcon:SetSize(14, 14)
