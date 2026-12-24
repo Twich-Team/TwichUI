@@ -38,7 +38,7 @@ Paths are relative to the repository root. `T/` means `!!!TwichUI/`.
 | [ ] | A17 | Hardening | Multi-part addon messages are buffered before TwichUI can check them | Suspected | M |
 | [ ] | A18 | Memory | Large map textures may stay loaded after their window closes | Suspected | S |
 | [x] | A19 | Hardening | Two places write the global `_` | Confirmed | S |
-| [ ] | A20 | Performance | Junk marking rescans all bags on every item-info event | Confirmed (cost suspected) | M |
+| [x] | A20 | Performance | Junk marking rescans all bags on every item-info event | Confirmed (cost suspected) | M |
 | [x] | A21 | Performance | Echoes of Faith trackers allocate a closure on every aura event | Confirmed | S |
 | [x] | A22 | Performance | Timeflow rereads the spellbook once per changed action slot | Confirmed (cost suspected) | S |
 
@@ -152,7 +152,7 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 ### A20. Junk marking rescans on every item-info event
 - **Where:** `TwichUI_Workshop/Junk.lua`, the `OnEvent` in `J.Start` and `J.Request`.
 - **Why it matters:** with vendor junk marking on, every `GET_ITEM_INFO_RECEIVED` (tooltips, chat links, Auction House browsing) queues a full bag scan half a second later and cancels one already running. A steady stream repeats the work and can keep a scan from finishing.
-- **Fix:** have the scan note which item ids it could not read or price, and rescan on item info only for those. It decides what gets marked for sale, so it is left open until Rich agrees.
+- **Done:** batched. The scan waits for half a second without new item records, and at most two and a half seconds, then runs as before. What gets marked is unchanged, and nothing is sold while it is waiting. A stream that never pauses can still cancel the scan while it runs, as it did before.
 
 ### A21. Closure per aura event in the Echoes trackers
 - **Where:** `T/echoes/Slots.lua`, `T/echoes/Native.lua`, the event handlers.

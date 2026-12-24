@@ -50,7 +50,12 @@ local J=W.Junk
 assert(J.Events()==0 and #timers==0 and calls==0,'off by default must do no work')
 local herb=2447
 bags={Item(herb)};prices[herb]=50
-enabled=true;J.Start();Flush()
+local junkFrame
+do
+    local make=c.CreateFrame
+    c.CreateFrame=function(...)local f=make(...);junkFrame=junkFrame or f;return f end
+    enabled=true;J.Start();c.CreateFrame=make;Flush()
+end
 assert(not assignments[herb] and calls==0,'master switch alone must not mark herbs')
 c.TwichUIDB.ui.workshopJunk={materials=true}
 J.Start();Flush()
@@ -102,6 +107,15 @@ bags={};for i=1,80 do bags[i]=Item(111)end
 J.Request();local q=timers;timers={};for _,fn in ipairs(q)do fn()end
 assert(not assignments[111] and #timers>0,'inventory work must yield before marking')
 bags[1].isLocked=true;J.Request();Flush();assert(not assignments[111],'changed bags invalidate an in-flight scan')
+do
+    local function Heard()junkFrame:GetScript('OnEvent')(junkFrame,'GET_ITEM_INFO_RECEIVED')end
+    local function Tick()local q=timers;timers={};for _,fn in ipairs(q)do fn()end end
+    bags={Item(113)};Heard()
+    local waits=0
+    while not assignments[113] and waits<20 do Heard();Tick();waits=waits+1 end
+    assert(assignments[113]=='junk' and waits>1 and waits<8,'a steady stream delays the scan only briefly: '..waits)
+    Flush()
+end
 enabled=false;J.Stop();J.Request();Flush();assert(J.Events()==0 and #timers==0)
 assert(assignments[109]=='junk','disabling never unmarks existing EllesmereUI marks')
 enabled=true;bags={Item(112),Item(113)}
