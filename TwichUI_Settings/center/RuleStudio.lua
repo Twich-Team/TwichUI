@@ -11,7 +11,7 @@
 --   scenario, preview               see RuleStudioSide.lua
 --   words = {root,add,addGroup,empty,emptyConditions,reaches,stops}  (all optional)
 --   addGroup(path) -> ok, newPath   for features without group(): an empty group, offered beside "Add condition"
---   sections() -> {{title,from,to,add,scope,empty},...}  a fixed rule shape instead of groups: each run of top-level
+--   shape() -> {{title,from,to,add,scope,empty},...}  a fixed rule shape instead of groups: each run of top-level
 --     conditions under its own heading, its own add button (entries(scope) then lists what it takes), no dragging.
 --     The "exception" scope is drawn without AND between its conditions. A section with click() does that instead
 --     of opening the condition list.
@@ -918,9 +918,9 @@ function RS.Composition(studio, parent, width, height)
             y = 50
             local x, pw = 22, w - 30
             local list = view.conditions
-            if a.sections then
+            if a.shape then
                 -- A fixed shape: each run of conditions under its own heading, with its own way to add to it.
-                for _, section in ipairs(a.sections()) do
+                for _, section in ipairs(a.shape()) do
                     local head = pool.Take("section", function() return U.Text(content, "", "controlLabel", 0, 0, w) end)
                     head:SetText(section.title); head:SetTextColor(ctx:Color("supportText")); U.Place(head, content, x, y, pw)
                     y = y + 24
@@ -985,7 +985,7 @@ function RS.Composition(studio, parent, width, height)
                 end
                 Target({}, #list + 1, x, y + 4)
             end
-            if a.entries and not a.sections then
+            if a.entries and not a.shape then
                 local add = pool.Take("add", function()
                     return U.Button(content, "+  " .. (words.add or "Add condition"), 0, 0, 180, function()
                         studio.destination = {}
@@ -1101,9 +1101,9 @@ function RS.Palette(studio, parent, width, height, composition)
     end
     function f:Refresh()
         local where = studio:GroupName(studio.destination)
-        if a.sections then
+        if a.shape then
             where = "the rule"
-            for _, section in ipairs(a.sections()) do if section.scope == studio.scope then where = section.title end end
+            for _, section in ipairs(a.shape()) do if section.scope == studio.scope then where = section.title end end
         end
         into:SetText("Adds to: " .. where)
         into:SetTextColor(ctx:Color("supportText"))
