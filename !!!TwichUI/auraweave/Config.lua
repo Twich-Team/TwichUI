@@ -36,6 +36,7 @@ for key,choices in pairs(C.CHOICES) do
     for _,choice in ipairs(choices) do legacyEnums[key][choice[1]]=true end
 end
 C.LEGACY_DEFAULTS = legacyDefaults
+C.DEFAULTS.fontSize = 12 -- after the copy: an old profile being brought over keeps the size it was made with
 C.COLORS, C.STRINGS = {}, {fontFamily=true,fillTexture=true}
 local additions = {
     groupSpacing=4,fillOpacity=100,iconSize=0,iconGap=2,iconInset=7,borderThickness=1,
@@ -45,7 +46,7 @@ local additions = {
     backgroundColor="FFFFFFFF",fillColor="FFFFFFFF",helpfulColor="FF3CDB1C",harmfulColor="FFB11CF2",
     borderColor="FF70513B",iconBorderColor="FF70513B",fontColor="FFF5F0E0",fontShadowColor="DD000000",
     lowTimeColor="FFE8C88F",fontFamily="readable",fillTexture="auto",fillDirection="normal",
-    borderMaterial="bronze",fontOutline="outline",fontAlign="left",fxTheme="group",durationFormat="native",
+    borderMaterial="bronze",fontOutline="none",fontAlign="left",fxTheme="group",durationFormat="native",
 }
 for key,value in pairs(additions) do C.DEFAULTS[key]=value end
 for _,key in ipairs({"backgroundColor","fillColor","helpfulColor","harmfulColor","borderColor",
@@ -64,7 +65,7 @@ C.CHOICES.fxTheme={{"group","Group theme"},{"shadow","Shadow threads"},{"holy","
     {"fire","Fire embers"},{"nature","Nature veins"},{"frost","Frost crystals"},{"arcane","Arcane threads"},{"physical","Physical sheen"}}
 C.CHOICES.durationFormat={{"native","Compact"},{"twoUnits","Two units"},{"seconds","Whole seconds"},{"decimal","Decimal seconds"}}
 -- The dark behind the glowing art on the filled side of a bar. 0 leaves only the light.
-additions.fillBackOpacity,additions.fillBackColor=100,"FF000000"
+additions.fillBackOpacity,additions.fillBackColor=0,"FF000000"
 C.COLORS.fillBackColor,C.LIMITS.fillBackOpacity=true,{0,100}
 -- The stack count sits in its own place, or reads after the spell name as "(4)".
 additions.stackPlace="own"
@@ -77,9 +78,9 @@ for _,prefix in ipairs({"name","duration","stacks"}) do
     C.COLORS[prefix.."FontPlateColor"],C.LIMITS[prefix.."FontPlate"]=true,{0,100}
     additions[prefix.."Style"]=false
     additions[prefix.."FontFamily"]="readable"
-    additions[prefix.."FontSize"]=11
+    additions[prefix.."FontSize"]=12
     additions[prefix.."FontColor"]="FFF5F0E0"
-    additions[prefix.."FontOutline"]="outline"
+    additions[prefix.."FontOutline"]="none"
     additions[prefix.."FontShadow"]=true
     additions[prefix.."FontShadowColor"]="DD000000"
     additions[prefix.."FontAlign"]=prefix=="name" and "left" or "right"
