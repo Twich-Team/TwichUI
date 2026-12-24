@@ -98,11 +98,11 @@ Add a feature: an adapter in `adapters/` (`DL.Adapter`), scenarios in `scenarios
   cloud simulator cannot draw some animations or status bar fills).
 - Recording during a real fight: casts with their targets, auras, and what is marked as hidden.
 - Inspector values in combat; Health memory and CPU numbers.
-- Echoes of Faith with a hidden party member identity (see below).
+- Echoes of Faith with a hidden party member identity or target name (see below).
 
 ## Found while building
 
 - Echoes of Faith could report the recipient as gone when another group member's identity was hidden. Fixed in
   `echoes/Tracker.lua`.
-- With the target's name hidden, Echoes assumes the prayer went to your target or yourself. Existing tests show this
-  is deliberate, so it is unchanged.
+- With the target's name hidden, Echoes used to assume your target or yourself. It now shows the recipient as
+  unknown until the aura can be read.

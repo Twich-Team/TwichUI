@@ -45,7 +45,7 @@ the real decision code, not a copy of it.
 | `status` | `"active"` a prayer is out, `"idle"` none, `"unknown"` nothing read yet |
 | `confidence` | `"verified"` the game's aura data said so just now; `"estimated"` worked out from events or the last reading; `"unknown"` |
 | `source` | `"aura"`, `"cast"`, `"last-verified"`, `"events"`, `"none"` |
-| `recipient` | `{ guid, name, unit }` or nil (a cast whose target could only be named has no `guid`) |
+| `recipient` | `{ guid, name, unit }` or nil (a cast whose target could only be named has no `guid`; when the game hides the target's name the recipient is nil and shown as unknown, never guessed) |
 | `charges`, `maxCharges` | numbers or nil. nil charges means not known |
 | `expiresAt`, `duration`, `remaining` | clock seconds (`E.Now()`), `remaining` is for the moment of the call |
 | `assumed` | which of `charges`, `duration`, `maxCharges` are only assumed defaults |

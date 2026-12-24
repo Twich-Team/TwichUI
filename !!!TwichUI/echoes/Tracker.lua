@@ -19,7 +19,7 @@ local Plain = S.Plain
 local function Val(v) if Plain(v) then return v end end   -- the value, or nil when the game hides it
 local running, evf, ticker = false, nil, nil
 local registered = {}
-local sentTarget = {}            -- castGUID -> the target name the game reported when the cast was sent
+local sentTarget = {}            -- castGUID -> the target name the game reported when the cast was sent; false: it hid the name
 local scanQueued, lastScan = false, -math.huge
 local SCAN_GAP = 0.1
 local stats = { scans = 0, scansSkipped = 0, unreadable = 0, casts = 0, restricted = 0, errors = 0 }
@@ -301,7 +301,9 @@ local function IsPrayer(spellID) return S.Matches(spellID, NameOf(spellID)) end
 
 local function OnCastSent(unit, target, castGUID, spellID)
     if unit ~= "player" or not IsPrayer(spellID) then return end
-    if castGUID and Plain(castGUID) then sentTarget[castGUID] = target end
+    if castGUID and Plain(castGUID) then
+        if Plain(target) then sentTarget[castGUID] = target else sentTarget[castGUID] = false end
+    end
 end
 
 local function OnCastSucceeded(unit, castGUID, spellID)
@@ -309,10 +311,14 @@ local function OnCastSucceeded(unit, castGUID, spellID)
     T.lastCast = { id = Plain(spellID) and spellID or nil, name = NameOf(spellID), at = Now(), matched = IsPrayer(spellID) }
     if not T.lastCast.matched then return end
     stats.casts = stats.casts + 1
-    local name = castGUID and Plain(castGUID) and sentTarget[castGUID] or nil
-    if castGUID then sentTarget[castGUID] = nil end
-    local target = ResolveTarget(name)
-    if not target then   -- no name came with the cast: a self-cast or an unnamed target
+    local sent, hidden
+    if castGUID then
+        if Plain(castGUID) then sent, sentTarget[castGUID] = sentTarget[castGUID], nil
+        else hidden = true end   -- which cast this was cannot be told, so neither can its target
+    end
+    if sent == false then hidden = true end
+    local target = not hidden and ResolveTarget(sent) or nil
+    if not target and not hidden then   -- no name came with the cast: a self-cast or an unnamed target
         local t = Who("target")
         target = (UnitCanAssist and t and UnitCanAssist("player", "target") == true) and t or Who("player")
     end

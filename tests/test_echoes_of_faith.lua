@@ -452,7 +452,7 @@ do   -- missing or inaccessible aura information
   NOW = 9100
   Fire(w4, "UNIT_SPELLCAST_SENT", "player", { secret = true }, "c1", 401859)
   Fire(w4, "UNIT_SPELLCAST_SUCCEEDED", "player", "c1", 401859)
-  Check(w4.state().status == "active" and w4.state().recipient ~= nil, "a cast with no usable target name still starts tracking")
+  Check(w4.state().status == "active" and w4.state().recipient == nil, "a hidden target name starts tracking with the recipient unknown, not guessed")
   -- casts of other spells and other units' casts are ignored
   -- a different ID for the same spell is still the prayer, by its name
   local w6 = Start()

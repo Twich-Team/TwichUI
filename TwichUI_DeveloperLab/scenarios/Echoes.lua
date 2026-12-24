@@ -77,7 +77,7 @@ DL.Scenario{ id = "echoes.hidden", adapter = "echoes", title = "Hidden auras and
         { at = 5.5, label = "Hidden identities are not mistaken for a departure", field = "status", equals = "active" },
         { at = 8, label = "A hidden jump is not invented", field = "recipient.name", equals = "Brannock" },
         { at = 16, label = "Recast while hidden is an estimate", field = "confidence", equals = "estimated" },
-        { at = 16, label = "With the target name hidden, the tracker assumes you", field = "recipient.name", equals = "Seraphine" },
+        { at = 16, label = "With the target name hidden, the recipient is unknown", test = function(s) return s.recipient == nil and s.status == "active" end },
         { at = 16, label = "Charges are labelled as assumed", field = "assumed.charges", equals = true },
         { at = 21, label = "Recovers to verified", field = "confidence", equals = "verified" },
         { at = 21, label = "Finds the real recipient", field = "recipient.name", equals = "Sorrel" },

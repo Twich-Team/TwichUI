@@ -86,9 +86,13 @@ local function New(run)
     function self.apply(_, e)
         local k = e.kind
         if k == "cast" and e.spell == SPELL then
-            -- as the tracker: with no readable target name it assumes you (you have no target in the Lab), as an estimate
-            local who = e.target and world:Who(e.target)
-            Out(M.Cast(m, world.now, who and who.name and who or world:Who("player")))
+            -- as the tracker: a hidden target name means the recipient is not known; no name at all means yourself
+            local who
+            if e.target then
+                who = world:Who(e.target)
+                if not who.name then who = nil end
+            else who = world:Who("player") end
+            Out(M.Cast(m, world.now, who))
             Cooldown()
             After(0.3, Rescan); After(1.0, Rescan)
         elseif k == "aura" or k == "unaura" or k == "death" or k == "revive" then
@@ -128,7 +132,7 @@ local function New(run)
             { "Status", v.status, v.status == "active" and "accentText" or "bodyText" },
             { "Confidence", v.confidence .. (v.stale and " (last read)" or ""), tone },
             { "Source", v.source },
-            { "Recipient", v.recipient and (v.recipient.name or "hidden by the game") or "none" },
+            { "Recipient", v.recipient and (v.recipient.name or "hidden by the game") or v.status == "active" and "unknown" or "none" },
             { "Charges", v.status == "active" and (n(v.charges) .. " of " .. n(v.maxCharges)) or "none" },
             { "Time left", n(v.remaining, "%.1f s") },
             { "Cooldown", v.cooldown.confidence ~= "verified" and "not known" or v.cooldown.ready and "ready" or n(v.cooldownLeft, "%.1f s") },
