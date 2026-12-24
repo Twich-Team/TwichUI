@@ -23,8 +23,38 @@ function W.Run() return run end
 ---------------------------------------------------------------------------
 local TONE = { event = "accentText", feature = "success", check = "supportText", error = "error", marker = "warning" }
 
+-- a recorded fight's event list reads as what happened, with the game's icons
+local function Told(e)
+    local names = run.instance.names or {}
+    local function Icon(spell, item) return "|T" .. tostring(UI.SpellIcon(spell, item)) .. ":15:15:0:0:64:64:5:59:5:59|t " end
+    local raw = e.raw
+    if not raw then return e.kind == "check" and e.text or nil end
+    if raw.kind == "cast" then
+        return Icon(raw.spell, raw.item) .. (raw.item and ("Used " .. (raw.itemName or raw.name or "an item")) or (raw.name or raw.spell))
+    elseif raw.kind == "aura" then
+        return Icon(raw.spell) .. "Gained " .. (raw.name or raw.spell)
+    elseif raw.kind == "unaura" then
+        return Icon(raw.spell) .. "Lost " .. ((run.instance.auraNames or {})[raw.spell] or raw.spell)
+    elseif raw.kind == "cooldown" and not raw.hidden and (raw.duration or 0) == 0 then
+        return Icon(raw.spell) .. (names[raw.spell] or raw.spell) .. " is ready"
+    elseif raw.kind == "combat" then
+        return raw.on and "Pull starts" or "Combat ends"
+    elseif raw.kind == "restrict" and raw.auras ~= nil then
+        return raw.auras and "The game hides auras from addons" or "Auras are readable again"
+    elseif raw.kind == "death" then return "A death"
+    end
+end
+
 local function LogText()
     local out, n = {}, #run.log
+    if run.scenario.adapter == "replay" then
+        for i = n, 1, -1 do
+            local line = Told(run.log[i])
+            if line then table.insert(out, 1, ("%5.1fs   %s"):format(run.log[i].t, line)) end
+            if #out >= 8 then break end
+        end
+        return table.concat(out, "\n")
+    end
     for i = math.max(1, n - 5), n do
         local e = run.log[i]
         local mark = e.kind == "feature" and "feature says" or e.kind == "event" and "world" or e.kind
@@ -158,8 +188,12 @@ local function BuildTimelineMarks()
     local n = 0
     for _, e in ipairs(run.scenario.events) do
         n = n + 1
-        local m = Mark(t.eventMarks, n, 2, 10)
-        if e.kind == "restrict" or e.silent then m:SetColorTexture(0.78, 0.65, 0.42, 1)
+        local cast = run.scenario.adapter == "replay" and e.kind == "cast"
+        local m = Mark(t.eventMarks, n, cast and 15 or 2, cast and 15 or 10)
+        m:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        if cast then m:SetTexture(UI.SpellIcon(e.spell, e.item))
+        elseif run.scenario.adapter == "replay" and e.kind ~= "combat" then m:Hide()
+        elseif e.kind == "restrict" or e.silent then m:SetColorTexture(0.78, 0.65, 0.42, 1)
         elseif e.kind == "marker" then m:SetColorTexture(0.85, 0.52, 0.48, 1)
         else m:SetColorTexture(0.64, 0.55, 0.38, 0.8) end
         m:ClearAllPoints()
@@ -173,6 +207,20 @@ local function BuildTimelineMarks()
         m:SetPoint("TOP", t.track, "LEFT", c.at / total * width, -7)
     end
     for i = #checks + 1, #t.checkMarks do t.checkMarks[i]:Hide() end
+    local pulls = 0
+    t.pulls = t.pulls or {}
+    for _, e in ipairs(run.scenario.adapter == "replay" and run.scenario.events or {}) do
+        if e.kind == "combat" and e.on then
+            pulls = pulls + 1
+            local label = t.pulls[pulls]
+            if not label then label = UI.Text(t, "", "supporting", "accentText", 9); t.pulls[pulls] = label end
+            label:SetText("Pull " .. pulls)
+            label:ClearAllPoints()
+            label:SetPoint("BOTTOMLEFT", t.track, "LEFT", e.at / total * width, 22)
+            label:Show()
+        end
+    end
+    for i = pulls + 1, #t.pulls do t.pulls[i]:Hide() end
     local step = total > 45 and 10 or 5
     for i = 1, 20 do
         local label = t.labels[i]
@@ -389,7 +437,7 @@ local function BuildScenarios(panel)
 
     local t = UI.Frame(panel)
     t:SetSize(CENTER, 44)
-    t:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -6)
+    t:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -14)
     t.track = UI.Frame(t)
     t.track:SetPoint("LEFT", 10, 4); t.track:SetPoint("RIGHT", -10, 4)
     t.track:SetWidth(CENTER - 20); t.track:SetHeight(4)
@@ -413,8 +461,9 @@ local function BuildScenarios(panel)
 
     S.log = UI.Text(panel, "", "table", "supportText", 12)
     S.log:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 4, -8)
-    S.log:SetSize(CENTER - 8, panel:GetHeight() - (70 + STAGE_H + 10 + 30 + 6 + 44 + 8) - 22)
+    S.log:SetSize(CENTER - 8, panel:GetHeight() - (70 + STAGE_H + 10 + 30 + 14 + 44 + 8) - 22)
     S.log:SetJustifyV("TOP")
+    S.log:SetSpacing(4)
     local saved = UI.Text(panel, "Finished runs are saved automatically. /reload or logging out writes them to disk.",
         "supporting", "supportText", 11)
     saved:SetPoint("BOTTOMLEFT", x + 4, 4); saved:SetWidth(CENTER - 8)

@@ -32,7 +32,7 @@ W.KINDS = { unit = true, leave = true, combat = true, restrict = true, aura = tr
 
 function W.New(base)
     return setmetatable({ base = base or 1000, now = base or 1000, units = {}, order = {}, auras = {},
-        restrict = { auras = false, identity = false, cooldowns = false, power = false }, combat = false, context = {}, cooldowns = {},
+        restrict = { auras = false, identity = false, cooldowns = false, power = false, health = false }, combat = false, context = {}, cooldowns = {},
         encounter = nil, progress = nil, glows = {} }, W)
 end
 

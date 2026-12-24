@@ -44,7 +44,7 @@ local function Describe(e)
         if e[k] ~= nil then parts[#parts + 1] = tostring(e[k]) end
     end
     if e.kind == "restrict" then
-        for _, k in ipairs({ "auras", "identity", "cooldowns", "power" }) do
+        for _, k in ipairs({ "auras", "identity", "cooldowns", "power", "health" }) do
             if e[k] ~= nil then parts[#parts + 1] = k .. (e[k] and " hidden" or " readable") end
         end
     elseif e.kind == "combat" then parts[#parts + 1] = e.on and "starts" or "ends" end
@@ -61,7 +61,7 @@ function Run:Deliver(e)
         self:Log("error", "world: " .. tostring(err))
         return
     end
-    self:Log("event", Describe(e), { event = e.kind, silent = e.silent })
+    self:Log("event", Describe(e), { event = e.kind, silent = e.silent, raw = e })
     if e.kind == "marker" then return end
     if not e.silent then self:Guard("apply " .. e.kind, self.instance.apply, self.instance, e) end
 end

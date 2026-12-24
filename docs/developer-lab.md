@@ -28,6 +28,13 @@ channel time and usual cooldown, and an item use is marked with its item. In com
 cooldown timing from addons: the recording keeps that a cooldown is running, and reads the auras and the time left as
 soon as the game allows. The built-in **Real fight: Priest** scenario is such a recording.
 
+Playing a recording shows the fight from your seat: the spell or item just used with its cast or channel bar, your
+recent casts, your buffs on Auraweave's bars and the recorded cooldowns riding Timeflow with your own settings. The
+**Timeflow** and **Buffs** buttons on the stage choose what is shown. **On my screen** also draws a copy of Timeflow,
+marked as simulated, where yours sits (drag the Lab window aside to see it). It touches nothing of your own setup and
+goes away with the window or when you enter combat. Health and mana appear only if the game let them be read while
+recording. Recordings are named by class, length and pulls; the **Record** tab renames and deletes them.
+
 ## First run in the game (about five minutes)
 
 1. Copy the addon folders including `TwichUI_DeveloperLab/`, restart the client, and log in out of combat.

@@ -8,7 +8,22 @@ DL.Fixture = F
 -- which adapter has something to say about a recording
 function F.AdapterFor(events)
     for _, e in ipairs(events) do if e.spell == "mending" then return "echoes" end end
-    return "world"
+    return "replay"
+end
+
+-- what a recording is called: the name you gave it, or the class, length and number of pulls
+function F.Title(recording)
+    if type(recording.title) == "string" and recording.title ~= "" then return recording.title end
+    local class, pulls, open = nil, 0, false
+    for _, e in ipairs(recording.events or {}) do
+        if e.kind == "unit" and e.unit == "player" then class = e.class
+        elseif e.kind == "combat" then
+            if e.on and not open then pulls = pulls + 1 end
+            open = e.on and true or false
+        end
+    end
+    class = class and (class:sub(1, 1) .. class:sub(2):lower()) or "Recording"
+    return ("%s, %.0f s, %d pull%s"):format(class, recording.duration or 0, pulls, pulls == 1 and "" or "s")
 end
 
 function F.Scenario(recording, id, title)
@@ -20,7 +35,7 @@ function F.Scenario(recording, id, title)
         duration = (recording.duration or 0) + 2, events = events }
 end
 
-F.FIELDS = { echoes = { "status", "confidence", "charges", "recipient.unit" }, world = { "alive", "dead", "combat" } }
+F.FIELDS = { echoes = { "status", "confidence", "charges", "recipient.unit" }, world = { "alive", "dead", "combat" }, replay = { "combat", "casts", "items" } }
 
 -- returns a copy of def whose checks are the states the current code reaches after each event
 function F.Freeze(def)

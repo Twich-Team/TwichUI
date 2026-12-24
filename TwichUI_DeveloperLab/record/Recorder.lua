@@ -16,8 +16,8 @@ Rec.MAX_SECONDS = 1800
 Rec.SCHEMA = "twichui.devlab.recording/1"
 Rec.EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE", "UNIT_AURA", "UNIT_HEALTH",
     "SPELL_UPDATE_COOLDOWN", "ADDON_RESTRICTION_STATE_CHANGED", "ENCOUNTER_START", "ENCOUNTER_END",
-    "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_START", "BAG_UPDATE_DELAYED" }
-Rec.PLAYER_ONLY = { UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_CHANNEL_START = true }
+    "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_START", "BAG_UPDATE_DELAYED", "UNIT_POWER_UPDATE" }
+Rec.PLAYER_ONLY = { UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_CHANNEL_START = true, UNIT_POWER_UPDATE = true }
 
 -- every item carried or worn that casts something when used, so that its cast can be told from a spell
 local function ItemSpells()
@@ -44,6 +44,9 @@ function Rec.LiveApi()
         isPrayer = function(id, name) local S = R.EchoesSpell; return S ~= nil and S.Matches(id, name) end,
         prayerCast = R.EchoesSpell and R.EchoesSpell.CAST_ID,
         itemSpells = ItemSpells,
+        health = UnitHealth, healthMax = UnitHealthMax,
+        power = UnitPower and function(u) return UnitPower(u, 0) end,
+        powerMax = UnitPowerMax and function(u) return UnitPowerMax(u, 0) end,
         spellName = C_Spell and C_Spell.GetSpellName,
         castTime = C_Spell and C_Spell.GetSpellInfo and function(id) local i = C_Spell.GetSpellInfo(id); return i and i.castTime end,
         baseCooldown = GetSpellBaseCooldown,
@@ -229,6 +232,32 @@ function Rec:Spell(id)
     return hidden
 end
 
+-- your own health and mana, as percentages, only when the game lets them be read. A hidden value is noted as
+-- hidden and never stored or worked with
+function Rec:Vital(kind, current, most)
+    if type(current) ~= "function" or type(most) ~= "function" then return end
+    local cur, h1 = self:Read(current, "player")
+    local max, h2 = self:Read(most, "player")
+    local hidden = h1 or h2
+    if hidden ~= (self.restrict[kind] or false) then
+        self.restrict[kind] = hidden
+        self:Push{ kind = "restrict", [kind] = hidden }
+        if hidden then self.vitals[kind] = nil end
+    end
+    if hidden or type(cur) ~= "number" or type(max) ~= "number" or max <= 0 then return end
+    local part = math.floor(cur / max * 100 + 0.5)
+    local was = self.vitals[kind]
+    if was and math.abs(part - was) < 2 and not ((part == 0 or part == 100) and part ~= was) then return end
+    self.vitals[kind] = part
+    if kind == "health" then self:Push{ kind = "health", unit = "player", health = part }
+    else self:Push{ kind = "power", unit = "player", value = part, max = 100, type = "MANA" } end
+end
+
+function Rec:Vitals()
+    self:Vital("health", self.api.health, self.api.healthMax)
+    self:Vital("power", self.api.power, self.api.powerMax)
+end
+
 function Rec:Cooldown()
     if type(self.api.cooldown) ~= "function" then return end
     local hidden, read = false, false
@@ -284,11 +313,12 @@ function Rec:Start()
     self.events, self.units, self.state, self.counts, self.sent = {}, {}, {}, {}, {}
     self.restrict = { auras = false, identity = false, cooldowns = false }
     self.recording, self.truncated, self.lastAt = true, false, 0
-    self.cooldowns, self.items, self.watch = {}, {}, { self.api.prayerCast }
+    self.cooldowns, self.items, self.watch, self.vitals = {}, {}, { self.api.prayerCast }, {}
     self.started = self.api.time()
     self:Items()
     self:Roster()
     self:Restrictions()
+    self:Vitals()
     if self:Read(self.api.combat) == true then self:Push{ kind = "combat", on = true } end
     for _, token in ipairs(self:Tokens()) do self:Auras(token) end
 end
@@ -298,10 +328,16 @@ function Rec:Handle(event, ...)
     local a, b, c, d = ...
     self:Restrictions()
     if event == "PLAYER_REGEN_DISABLED" then self:Push{ kind = "combat", on = true }
-    elseif event == "PLAYER_REGEN_ENABLED" then self:Push{ kind = "combat", on = false }; self:Cooldown()
+    elseif event == "PLAYER_REGEN_ENABLED" then self:Push{ kind = "combat", on = false }; self:Cooldown(); self:Vitals()
     elseif event == "GROUP_ROSTER_UPDATE" then self:Roster()
     elseif event == "UNIT_AURA" then if self:Plain(a) then self:Auras(a) end
-    elseif event == "UNIT_HEALTH" then if self:Plain(a) then self:Health(a) end
+    elseif event == "UNIT_HEALTH" then
+        if self:Plain(a) then
+            self:Health(a)
+            if a == "player" then self:Vital("health", self.api.health, self.api.healthMax) end
+        end
+    elseif event == "UNIT_POWER_UPDATE" then
+        if self:Plain(a) and a == "player" then self:Vital("power", self.api.power, self.api.powerMax) end
     elseif event == "SPELL_UPDATE_COOLDOWN" then self:Cooldown()
     elseif event == "BAG_UPDATE_DELAYED" then self:Items()
     elseif event == "UNIT_SPELLCAST_CHANNEL_START" then if self:Plain(a) and a == "player" then self:Channel() end
