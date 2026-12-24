@@ -53,6 +53,14 @@ local function Stage(parent, overrides)
     return stage
 end
 
+-- what a word processor would keep in its toolbar; the rest is Timeflow's own and stays beside the canvas
+local TOOL = {
+    font = "text", fontSize = "text", textColor = "text", nowText = "text", nowSize = "text",
+    theme = "fill", background = "fill", nowColor = "fill", iconOpacity = "fill", railOpacity = "fill",
+    iconBorder = "border",
+    width = "layout", iconSize = "layout", laneHeight = "layout", frameScale = "layout", iconGap = "layout",
+}
+
 ---------------------------------------------------------------------------
 -- Design canvas
 ---------------------------------------------------------------------------
@@ -66,7 +74,8 @@ function S.CombatBuilders.timeflow(pane, height)
         margins = { 70, 60 }, maxFit = 2.5,
         include = function(row) return Page.objects[row.id] ~= nil end,
         headings = function(row) return Page.headings[row.id] end,
-        tool = function() return false end,
+        tool = function(row) return TOOL[Page.keys[row.id]] or false end,
+        keepTools = true, toolTitles = { fill = "Color and opacity", layout = "Size and spacing" },
         classify = function(row) return Page.objects[row.id] end,
         objectName = function(key) return NAMES[key] end,
         surfaceNote = "Select a part of the preview to edit it.",
