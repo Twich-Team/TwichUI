@@ -77,6 +77,9 @@ function V.New(parent)
     view.top = CreateFrame("Frame", nil, f)    -- effects above the icons
     view.top:SetAllPoints()
     view.top:SetFrameLevel(f:GetFrameLevel() + 20)
+    view.laneLayer = CreateFrame("Frame", nil, f)    -- lane names stay readable over a ready burst
+    view.laneLayer:SetAllPoints()
+    view.laneLayer:SetFrameLevel(f:GetFrameLevel() + 24)
     return view
 end
 
@@ -97,7 +100,7 @@ local function Lane(view, i)
     if not lane then
         local f = view.frame
         lane = { rail = Additive(Tex(f, "ARTWORK", "strand.tga")), line = f:CreateTexture(nil, "ARTWORK"),
-            glyph = Tex(f, "ARTWORK"), name = Label(view, f, 0), cross = Additive(Tex(f, "OVERLAY", "glow.tga")) }
+            glyph = Tex(view.laneLayer, "ARTWORK"), name = Label(view, view.laneLayer, 0), cross = Additive(Tex(f, "OVERLAY", "glow.tga")) }
         view.lanes[i] = lane
     end
     return lane
