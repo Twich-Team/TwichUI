@@ -549,6 +549,9 @@ COMMANDS = {
     { name = "mapdiag", usage = "mapdiag", desc = "capture a map issue and copy an AI-readable report", fn = function()
         if R.DiagnosticsLauncher then R.DiagnosticsLauncher.OpenMap() else Unavailable("Map Diagnostics") end
     end },
+    { name = "mapcompare", usage = "mapcompare", desc = "temporary: swap the three test dungeon maps between original and compressed art", hidden = true, fn = function()
+        if R.Adventure and R.Adventure.Cartography then R.Adventure.Cartography.ToggleCompare() else Unavailable("Dungeon maps") end
+    end },
     { name = "unlock", usage = "unlock", desc = "Unlock Mode: move and size TwichUI's elements on your screen, then Save & Lock", fn = function()
         if R.Unlock and R.Unlock.Open then R.Unlock.Toggle() else Unavailable("Unlock Mode") end
     end },
