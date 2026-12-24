@@ -123,8 +123,12 @@ function Methods:SetStyle(style)
     -- line higher and drawn behind, so every icon's countdown (on its top edge) stays visible.
     local rows = style.layering == "triple" and 3 or style.layering == "stagger" and 2 or 1
     local step = style.fontSize + 3
-    local textRoom = (rows == 1 and style.countdown) and style.fontSize + 8 or 8
-    local laneHeight = math.max(style.laneHeight, style.iconSize + textRoom + (rows - 1) * step + 3)
+    -- One row: countdown under the icon. Two: under the lower, over the raised, never on the art.
+    -- Three: the middle row has no free side, so all sit on the icon's top edge over a dark plate.
+    local onIcon = rows > 2
+    local textRoom = (not onIcon and style.countdown) and style.fontSize + 8 or 8
+    local headRoom = (rows == 2 and style.countdown) and step or 0
+    local laneHeight = math.max(style.laneHeight, style.iconSize + textRoom + (rows - 1) * step + headRoom + 3)
     local top = style.nowLabel and style.fontSize + 7 or 4
     local foot = style.ticks and style.fontSize + 12 or 4
     local width = style.width
@@ -302,9 +306,22 @@ function Methods:Dress(slot)
     slot.count:SetFont(font, math.max(8, style.fontSize - 1), "OUTLINE")
     local r, g, b = Hex(style.textColor)
     slot.text:SetTextColor(r, g, b, 1)
-    slot.text:ClearAllPoints()
-    if self.g and self.g.rows > 1 then slot.text:SetPoint("TOP", slot.icon, "TOP", 0, -1)
-    else slot.text:SetPoint("TOP", slot.icon, "BOTTOM", 0, -5) end
+    self:PlaceText(slot)
+end
+
+function Methods:PlaceText(slot)
+    local g = self.g
+    if not g then return end
+    local text, icon = slot.text, slot.icon
+    text:ClearAllPoints()
+    if g.rows > 2 then text:SetPoint("TOP", icon, "TOP", 0, -1)
+    elseif g.rows == 2 and (slot.lift or 0) > 0 then text:SetPoint("BOTTOM", icon, "TOP", 0, 2)
+    else text:SetPoint("TOP", icon, "BOTTOM", 0, -5) end
+    slot.plate:ClearAllPoints()
+    slot.plate:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
+    slot.plate:SetPoint("TOPRIGHT", icon, "TOPRIGHT", 0, 0)
+    slot.plate:SetHeight(self.style.fontSize + 3)
+    slot.plate:SetShown(g.rows > 2 and self.style.countdown and slot.entry and slot.entry.countdown ~= false or false)
 end
 
 -- which fixed row an ability uses; 0 sits on the rail
@@ -312,6 +329,7 @@ function Methods:Row(slot)
     local g = self.g
     local row = ((slot.entry.index or slot.serial) - 1) % g.rows
     slot.row, slot.lift = row, row * g.step
+    self:PlaceText(slot)
 end
 
 function Methods:Slot(entry)
@@ -329,6 +347,9 @@ function Methods:Slot(entry)
             slot.text = slot.icon:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             slot.count = slot.icon:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             slot.count:SetPoint("BOTTOMRIGHT", 2, -2)
+            -- dark backing for a countdown drawn on the icon
+            slot.plate = slot.icon:CreateTexture(nil, "ARTWORK", nil, 3)
+            slot.plate:SetColorTexture(0, 0, 0, 0.72)
             -- a fine stem from the icon down to the rail
             slot.pin = slot.icon:CreateTexture(nil, "BACKGROUND")
             slot.pin:SetPoint("TOP", slot.icon, "BOTTOM", 0, -1)
@@ -676,6 +697,14 @@ function Methods:Clear()
     if self.g then self:LayoutDock() end
 end
 
+-- how far the dock may reach past the rail's history end, so previews can leave room for it
+function Methods:Overhang()
+    local style, g = self.style, self.g
+    if not (style.dock and style.dockSide == "before") then return 0 end
+    local count = g.count > 1 and 2 or 3
+    return 14 + count * (math.floor(style.iconSize * 0.92) + math.max(3, style.iconGap + 2))
+end
+
 -- clickable areas for the design canvas, in this view's top-left coordinates
 function Methods:Parts()
     local g, style, parts = self.g, self.style, {}
@@ -696,6 +725,11 @@ function Methods:Parts()
             local y = g.railY[self:LaneOf(entry)] - style.iconSize - 3 - slot.lift
             Add("icon:" .. n, "icon", "Ability icons", x - style.iconSize / 2, y, style.iconSize, style.iconSize, 13)
         end
+    end
+    local over = self:Overhang()
+    if over > 0 then
+        Add("dock", "dock", "Ready dock", g.mirrored and g.width + 6 or -over, g.railY[1] - style.iconSize,
+            over - 6, g.railY[g.count] - g.railY[1] + style.iconSize + 6, 12)
     end
     if style.ticks then Add("ticks", "ticks", "Time marks", math.min(self:X(0), self:X(1)) + 10, g.height - style.fontSize - 12,
         math.abs(self:X(1) - self:X(0)), style.fontSize + 10, 12) end

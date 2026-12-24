@@ -46,7 +46,7 @@ C.PRESETS = {
     precision = { width = 440, iconSize = 28, laneHeight = 40, countdown = true, ticks = true, nowLabel = true,
         background = 0, iconBorder = "brass", history = 56, layering = "stagger", dock = true, intensity = 70, particles = true },
     command = { width = 520, iconSize = 26, laneHeight = 34, countdown = true, ticks = true, nowLabel = true,
-        background = 30, iconBorder = "brass", history = 56, layering = "stagger", dock = true, intensity = 60, particles = true },
+        background = 30, iconBorder = "brass", history = 56, layering = "flat", dock = true, intensity = 60, particles = true },
 }
 
 local listeners = {}

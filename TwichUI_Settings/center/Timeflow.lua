@@ -4,7 +4,7 @@ local R = TwichUI
 local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
 local U = S.Components
 
-local NAMES = { now = "NOW marker", rail = "Rail and lanes", icon = "Ability icons", ticks = "Time marks" }
+local NAMES = { dock = "Ready dock", now = "NOW marker", rail = "Rail and lanes", icon = "Ability icons", ticks = "Time marks" }
 
 local function Still()
     local motion = R.SettingsWidgets and R.SettingsWidgets.Motion
@@ -37,8 +37,13 @@ local function Stage(parent, overrides)
         if width then o.width = width end
         view:SetStyle(R.Timeflow.Style(o))
         sample:Load(stage.scenario)
-        holder:SetSize(view.g.width, view.g.height)
-        return view.g.width, view.g.height
+        -- the dock can sit outside the rail: the holder includes it, so nothing is cut off
+        local over = view:Overhang()
+        stage.left = view.g.mirrored and 0 or over
+        view.frame:ClearAllPoints()
+        view.frame:SetPoint("TOPLEFT", stage.left, 0)
+        holder:SetSize(view.g.width + over, view.g.height)
+        return view.g.width + over, view.g.height
     end
     holder:SetScript("OnUpdate", function(_, elapsed)
         if stage.playing and not S.reviewPrivacy and not Still() and view.g then
@@ -76,7 +81,9 @@ function S.CombatBuilders.timeflow(pane, height)
                     stage.scenario = scene
                     local w, h = stage.draw()
                     if sync then sync() end
-                    return w, h, stage.view:Parts()
+                    local parts = stage.view:Parts()
+                    for _, part in ipairs(parts) do part.x = part.x + stage.left end
+                    return w, h, parts
                 end,
             }
         end,
@@ -120,7 +127,7 @@ end
 local function Detail(parent, width, w)
     local Config, E = R.TimeflowConfig, U.RuleEditor
     local panel = CreateFrame("Frame", nil, parent)
-    U.Place(panel, parent, 0, 0, width, 420)
+    U.Place(panel, parent, 0, -34, width, 420)
     local icon = panel:CreateTexture(nil, "ARTWORK")
     icon:SetTexCoord(.07, .93, .07, .93)
     U.Place(icon, panel, 0, 4, 48, 48)
@@ -192,6 +199,7 @@ end
 local function Preview(parent, width, height, w)
     local sampleArea = CreateFrame("Frame", nil, parent)
     U.Place(sampleArea, parent, 0, 0, width, height)
+    U.Section(sampleArea, "Timeline sample", 0, -34, width)
     local note = U.Text(sampleArea, "Sample cooldowns. Not your live timers.", "caption", 0, 0, width)
     local panel = U.Panel(sampleArea, 0, 28, width, math.min(230, height - 40), "worked_iron")
     local stage = Stage(panel, { background = 0, dockSide = "above" })
@@ -411,8 +419,7 @@ local function Simulation(parent, width, w)
     stage.holder:SetPoint("CENTER")
     function restart()
         local ww, hh = stage.draw(math.max(240, math.min(width - 90, R.TimeflowConfig.Get("width"))))
-        -- the ready dock can sit outside the rail: leave it room
-        stage.holder:SetScale(math.min(1.4, (width - 180) / ww, 176 / hh))
+        stage.holder:SetScale(math.min(1.4, (width - 40) / ww, 176 / hh))
     end
     U.OnRefresh(parent, restart)
     w.review = w.review or {}
@@ -431,7 +438,7 @@ S.Register("timeflow", function(w)
     state = {}
     local Page = R.TimeflowSettings
     U.CombatWorkspace(w, {
-        previewTitle = "Timeline sample", previewWidth = 340,
+        previewTitle = "", previewWidth = 340,
         preview = function(parent, width, height) return Preview(parent, width, height, w) end,
         tabs = {
             { key = "overview", label = "Overview", build = Presets, groups = {
