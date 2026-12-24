@@ -157,17 +157,17 @@ S.Register("reminders",function(w)
     end
     local save=U.Button(footer,"Save reminder",fw-132,fy,124,Save,"primary",34)
     local discard=U.Button(footer,"Discard",fw-223,fy,84,Discard,"secondary",34)
-    local resolution=U.Panel(pageBody,0,7,edW,202)
-    U.Text(resolution,"Save your changes?","title",16,13,edW-32)
-    U.Text(resolution,"Your current reminder has unsaved changes. Choose what to do before leaving it.","body",16,54,edW-32)
-    local resolutionSave=U.Button(resolution,"Save & continue",16,133,152,function()
+    local resolution=U.Panel(pageBody,math.floor((edW-500)/2),110,500,190)
+    U.Text(resolution,"Save your changes?","title",16,16,468):SetJustifyH("CENTER")
+    U.Text(resolution,"Your current reminder has unsaved changes. Choose what to do before leaving it.","body",24,62,452):SetJustifyH("CENTER")
+    local resolutionSave=U.Button(resolution,"Save & continue",20,134,156,function()
         local nextAction=pending
         if Save() then pending=nil;if nextAction then nextAction() end end
     end,"primary",34)
-    U.Button(resolution,"Discard changes",176,133,150,function()
+    U.Button(resolution,"Discard changes",186,134,150,function()
         local nextAction=pending;pending=nil;Discard();if nextAction then nextAction() end
     end,"secondary",34)
-    U.Button(resolution,"Keep editing",334,133,126,function() pending=nil;mode=priorMode or "conditions";ammoOpen=priorAmmo;w:Refresh() end,"secondary",34)
+    U.Button(resolution,"Keep editing",346,134,134,function() pending=nil;mode=priorMode or "conditions";ammoOpen=priorAmmo;w:Refresh() end,"secondary",34)
     views.confirm=resolution
     local function Request(action)
         header:Commit();appearance:CommitFocused()
@@ -236,7 +236,8 @@ S.Register("reminders",function(w)
     for i,template in ipairs(RM.TEMPLATES) do
         local key=template[1]
         local b=U.QuietCard(templateContent,0,0,cardW,88,function() Start(nil,key);w:Refresh() end)
-        Paint(Thumb(b,10,22,44),{display=RM.TemplateDisplay(key)},44)
+        local pic=U.Place(U.RuleStudio.FramedIcon(w.ctx,b,44),b,10,22,44,44)
+        pic:Paint(function(texture,size) Paint(texture,{display=RM.TemplateDisplay(key)},size) end)
         U.Text(b,template[2],"controlLabel",62,11,cardW-73):SetMaxLines(2)
         U.Text(b,template[4] or template[3],"supporting",62,48,cardW-73):SetMaxLines(2)
         C.Tooltip(w.ctx,b,{title=template[2],text=template[3],width=290})

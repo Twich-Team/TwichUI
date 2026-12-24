@@ -802,9 +802,9 @@ function RS.Palette(studio, parent, width, height, composition)
         local row = U.QuietCard(content, 0, 0, listW, 46, function(self)
             if self.entry and studio:Editable() then studio:Add(self.entry) end
         end)
-        row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetPoint("CENTER", row, "LEFT", 21, 0)
-        row.title = U.Text(row, "", "controlLabel", 40, 7, listW - 46); row.title:SetMaxLines(1); row.title:SetWordWrap(false)
-        row.brief = U.Text(row, "", "caption", 40, 26, listW - 46); row.brief:SetMaxLines(1); row.brief:SetWordWrap(false)
+        row.icon = RS.FramedIcon(ctx, row, 30); row.icon:SetPoint("LEFT", 6, 0)
+        row.title = U.Text(row, "", "controlLabel", 42, 7, listW - 48); row.title:SetMaxLines(1); row.title:SetWordWrap(false)
+        row.brief = U.Text(row, "", "caption", 42, 26, listW - 48); row.brief:SetMaxLines(1); row.brief:SetWordWrap(false)
         row:RegisterForDrag("LeftButton")
         row:SetScript("OnDragStart", function(self)
             if self.entry and a.move and studio:Editable() then composition:StartEntry(self.entry, a.entryTitle(self.entry)) end
@@ -826,7 +826,9 @@ function RS.Palette(studio, parent, width, height, composition)
                 n = n + 1
                 local row = rows[n] or Row(n)
                 row.entry = entry
-                a.entryArt(row.icon, entry, 26)
+                if not row.icon:Game(a.entryIcon and a.entryIcon(entry)) then
+                    row.icon:Paint(function(texture, size) a.entryArt(texture, entry, size) end)
+                end
                 row.title:SetText(a.entryTitle(entry))
                 row.brief:SetText(entry.note and "Unavailable on this client" or a.entryBrief and a.entryBrief(entry) or entry.category or "")
                 row.brief:SetTextColor(ctx:Color(entry.note and "warning" or "supportText"))
