@@ -50,6 +50,33 @@ Load(c, core .. "ColorPicker.lua")
 Same(MI_MADE, before, "candidate creates no frames at load")
 local D, C = c.TwichUI.DesignTheme, c.TwichUI.DesignComponents
 local ctx = D.New()
+-- V2.5 utility glyphs use an independent nominal-size/crop contract.
+for _, id in ipairs({ "play", "pause", "replay", "inherited", "override", "restore" }) do
+    for _, size in ipairs({ 12, 16, 24, 32 }) do
+        local key, nominal, inset = C.EditorGlyphSpec(id, size)
+        Same(nominal, size)
+        Same(inset, (size == 12 or size == 24) and .125 or 0)
+        local path = D.Asset(key):gsub("^.*media\\", ROOT .. "media/"):gsub("\\", "/")
+        local file = assert(io.open(path, "rb")); local bytes = file:read("*a"); file:close()
+        local storage = size <= 16 and 16 or 32
+        Same(bytes:byte(3), 2); Same(bytes:byte(13), storage); Same(bytes:byte(15), storage)
+        Same(bytes:byte(17), 32); Same(bytes:byte(18), 8)
+        Same(#bytes, 18 + storage * storage * 4)
+    end
+end
+Same(select(2, C.EditorGlyphSpec("play", 14)), 16, "12/16 tie favors larger")
+Same(select(2, C.EditorGlyphSpec("play", 20)), 24, "16/24 tie favors larger")
+Same(select(2, C.EditorGlyphSpec("play", 28)), 32, "24/32 tie favors larger")
+assert(not C.EditorGlyphSpec("eye", 16), "canonical guild eye is not duplicated")
+local physicalScreen = c.GetPhysicalScreenSize
+c.GetPhysicalScreenSize = function() return 1280, 720 end
+local glyph = c.UIParent:CreateTexture()
+assert(C.PaintEditorGlyph(ctx, glyph, c.UIParent, "play", 12, "bodyText"))
+Same(glyph.coords[1], .125); Same(glyph.coords[2], .875)
+assert(C.PaintEditorGlyph(ctx, glyph, c.UIParent, "pause", 16, "disabledForeground"))
+Same(glyph:GetWidth(), 16); Same(glyph.coords[1], 0); Same(glyph.coords[2], 1)
+assert(glyph:GetTexture():find("pause_16", 1, true))
+c.GetPhysicalScreenSize = physicalScreen
 -- Record the real shared tooltip attachments, then exercise their hover handlers
 -- and inspect the actual populated text regions rather than a parallel label API.
 local tooltipRecords, makeTooltip = {}, C.Tooltip
@@ -226,4 +253,72 @@ assert(picker:SelectFavorite(9)); Same(picker:ReviewDetails().current,"#E61A3380
 assert(picker:RemoveFavorite(9)); Same(picker:ReviewDetails().favorites,8)
 picker:Cancel()
 assert(c.TwichUIDB.ui.sentinel == "preserve")
+
+-- The production Settings adapter reuses the popup and preserves legacy
+-- AARRGGBB storage. Its live preview stays local until explicit Apply.
+c.UIParent:SetSize(1280, 720)
+Load(c, core .. "Production.lua")
+local generation, profileChanged = 1
+c.TwichUI.Profiles = {
+    Generation = function() return generation end,
+    OnChange = function(fn) profileChanged = fn end,
+}
+Load(c, REPO .. "TwichUI_Settings/Widgets.lua")
+local settingsPicker = c.TwichUI.SettingsWidgets.ColorPicker
+local owner = c.CreateFrame("Button", nil, c.UIParent)
+owner:SetSize(40, 20); owner:SetPoint("CENTER")
+function owner:SetColorRGB(...) self.previewColor = {...} end
+function owner:SetValue(value) self.selected = value end
+local writes = {}
+local function Store(value) writes[#writes + 1] = value end
+Same(settingsPicker.Status(), "twichui")
+assert(settingsPicker.Open(owner, "80112233", Store))
+local shared = c.TwichUI.QuietForged.Context(owner).colorPicker
+assert(settingsPicker.Shown() and shared:Owns(owner))
+Same(c.TwichUIDB.colorLibrary, nil, "opening is read only")
+assert(shared:SetHex("#44556600"))
+Same(shared:ReviewDetails().current, "#44556680")
+Same(owner.previewColor[1], 68/255)
+Same(#writes, 0, "preview is not a profile write")
+assert(shared:SaveFavorite("Copper"))
+Same(c.TwichUIDB.colorLibrary.favorites[1].name, "Copper")
+settingsPicker.Cancel()
+Same(owner.previewColor[1], 17/255); Same(#writes, 0)
+Same(#c.TwichUIDB.colorLibrary.recent, 0)
+assert(settingsPicker.Open(owner, "80112233", Store))
+assert(shared:SelectFavorite(1)); assert(shared:AcceptColor())
+Same(writes[1], "80445566"); Same(owner.selected, writes[1])
+Same(#c.TwichUIDB.colorLibrary.recent, 1)
+assert(settingsPicker.Open(owner, "112233", Store))
+assert(shared:SetHex("#8899AA")); assert(shared:AcceptColor())
+Same(writes[2], "ff8899aa", "six-digit colors still accept opaque edits")
+assert(settingsPicker.Open(owner, "112233", Store))
+assert(shared:AcceptColor()); Same(#writes, 2, "unchanged six-digit spelling is retained")
+assert(settingsPicker.Open(owner, "112233", Store))
+assert(shared:SetHex("#123456"))
+generation = generation + 1
+profileChanged()
+Same(#writes, 2, "a pending edit never follows the next profile")
+assert(not settingsPicker.Shown())
+
+-- Other production contexts see the same favorites. A held or unsupported
+-- saved record is never rewritten, and Studio stays scratch-only.
+local other = D.New()
+assert(C.UseAccountColorLibrary(other))
+Same(other.colorLibrary.favorites[1].name, "Copper")
+local saved = c.TwichUIDB.colorLibrary
+local held = c.TwichUI.Persist
+c.TwichUI.Persist = { IsHeld = function() return true end }
+local unavailable = D.New()
+assert(C.UseAccountColorLibrary(unavailable))
+local unavailableTrigger = C.ColorPicker(unavailable, c.UIParent, 150, {value = {1, 1, 1, 1}})
+local unavailablePicker = unavailableTrigger:Open()
+assert(unavailablePicker:SaveFavorite("Temporary")); assert(unavailablePicker:AcceptColor())
+Same(c.TwichUIDB.colorLibrary, saved)
+c.TwichUI.Persist = held
+c.TwichUIDB.colorLibrary = {v = 2, untouched = true}
+local future = D.New(); assert(C.UseAccountColorLibrary(future))
+local futurePicker = C.ColorPicker(future, c.UIParent, 150, {value = {1, 1, 1, 1}}):Open()
+assert(futurePicker:SaveFavorite("Temporary")); futurePicker:Cancel()
+assert(c.TwichUIDB.colorLibrary.v == 2 and c.TwichUIDB.colorLibrary.untouched)
 print("PASSED design color picker transactions")

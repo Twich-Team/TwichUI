@@ -346,10 +346,15 @@ local function StyleText(fs, fresh)
         fs:SetTextColor(unpack(fs.twichColor)); fs.twichColor = nil
     end
 end
+-- Settings-only samples use the same text style in their private layout renderer.
+function T.StyleSampleText(fs) StyleText(fs, true) end
 function A.TrackerLookColor(hex)
     local MS = R.MenuStyle
-    local r, g, b = MS and MS.ParseColor(hex)
-    if r then return r, g, b end
+    -- not "MS and MS.ParseColor(hex)": an "and" keeps only the first of the three values
+    if MS then
+        local r, g, b = MS.ParseColor(hex)
+        if r then return r, g, b end
+    end
     return 1, 1, 1
 end
 if R.CraftLook then
@@ -375,6 +380,7 @@ function T.Restyle()
         if custom then
             skin:SetScale(f:GetEffectiveScale() / UIParent:GetEffectiveScale())
             T.Look.Apply(skin)
+            if R.FrameLook then R.FrameLook.Frame(skin, T.Look, Store.Get("trackerFrameScale")) end
         end
     end
     StyleTree(f)
@@ -383,13 +389,15 @@ end
 R:OnInit(function()
     local MS = R.MenuStyle
     if not (MS and MS.New) then return end
-    T.Look = MS.New("adventureTrackerLook", Store.LOOK_DEFAULTS)
+    local FL = R.FrameLook
+    T.Look = MS.New("adventureTrackerLook", Store.LOOK_DEFAULTS,
+        FL and { extraBorders = { { FL.QUIET_BORDER, FL.QUIET_BORDER_LABEL } } } or nil)
     local function Refresh() if f then T.Update({ settings = true }) end end
     T.Look.Subscribe(Refresh)
     MS.Fonts.Subscribe(Refresh)
     Store.OnChange("trackerLook", function(key)
         if key:find("^trackerCustomLook$") or key:find("^trackerStrata$") or key:find("^trackerFont$")
-            or key == "trackerPadding" or key == "trackerX" or key == "trackerY" or key:find("^trackerText") then Refresh() end
+            or key == "trackerPadding" or key == "trackerFrameScale" or key == "trackerX" or key == "trackerY" or key:find("^trackerText") then Refresh() end
     end)
 end)
 

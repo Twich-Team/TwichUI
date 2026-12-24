@@ -7,7 +7,7 @@
 # tools/simlab/interact.sh is the one that uses controls.
 #
 #   SIMLAB_PAGE=qol                the settings page to open
-#   SIMLAB_TITLE="Quality of life" that page's title, which must appear in the frame tree
+#   SIMLAB_TITLE="Everyday conveniences" that page's title, which must appear in the frame tree
 #   SIMLAB_SHIM=0                  leave the shim out, to see what the simulator does without it
 #   SIMLAB_ASSETS=0                hide the game install: the page's logic is still judged, its look is not (no
 #                                  Blizzard textures, WHITE8x8 among them, and a fallback font that wraps differently)
@@ -17,7 +17,7 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 HERE="$SIMLAB_DIR"
 PAGE="${SIMLAB_PAGE:-qol}"
-TITLE="${SIMLAB_TITLE:-Quality of life}"
+TITLE="${SIMLAB_TITLE:-Everyday conveniences}"
 RUN="${SIMLAB_RUN:-$LAB/artifacts/smoke-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$RUN"
 

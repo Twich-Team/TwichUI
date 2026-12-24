@@ -164,12 +164,7 @@ local function FontPath()
     return path or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 end
 
-local function Build()
-    if frame then return end
-    frame = CreateFrame("Frame", "TwichUICampingRest", UIParent)
-    frame:SetFrameStrata("MEDIUM")
-    frame:SetClampedToScreen(true)
-    frame:Hide()
+local function Parts(frame)
     frame.icon = frame:CreateTexture(nil, "ARTWORK")
     local track = CreateFrame("Frame", nil, frame)
     frame.track = track
@@ -183,6 +178,15 @@ local function Build()
     text:SetFrameLevel(track:GetFrameLevel() + 2)
     track.label = text:CreateFontString(nil, "OVERLAY")
     track.time = text:CreateFontString(nil, "OVERLAY")
+end
+
+local function Build()
+    if frame then return end
+    frame = CreateFrame("Frame", "TwichUICampingRest", UIParent)
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:Hide()
+    Parts(frame)
 end
 
 -- Size, colours, notches, border and text style: everything the player sets except the progress itself. Safe in combat.
@@ -313,6 +317,25 @@ local function Draw(view)
     if drawn.label ~= label then drawn.label = label; track.label:SetText(label) end
     local time = S.RestTimerText(C.Get("restTimer"), view)
     if drawn.time ~= time then drawn.time = time; track.time:SetText(time) end
+end
+
+-- A picture of the bar for the settings editor, drawn by the same layout and fill code, part way through a rest.
+-- The bar's own frame and state are put back before returning.
+function RB.Sample(parent)
+    local sample = CreateFrame("Frame", nil, parent)
+    sample:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    Parts(sample)
+    local lines = {}
+    -- update() -> width, height, and where the icon ends
+    function sample.Update()
+        local held, heldBorders, heldGeom, heldDrawn = frame, borders, geom, drawn
+        frame, borders, drawn = sample, lines, {}
+        local ok, err = pcall(function() Layout(); Draw(S.RestView(D.REST_TOTAL * 0.62)) end)
+        frame, borders, geom, drawn = held, heldBorders, heldGeom, heldDrawn
+        if not ok then error(err, 0) end
+        return C.Get("restWidth"), C.Get("restHeight"), C.Get("restIcon") and (C.Get("restHeight") + GAP) or 0
+    end
+    return sample
 end
 
 ---------------------------------------------------------------------------

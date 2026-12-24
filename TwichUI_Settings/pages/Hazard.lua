@@ -48,7 +48,7 @@ K.Page({
                 local s = A.Snapshot()
                 if not s.available then return "Not offered by this client" end
                 if s.pending then return "Waiting for the game's restrictions to lift" end
-                return ("%d registered"):format(s.registered)
+                return ("%d of your rules registered"):format(s.registered)
             end,
             function()
                 local s = A.Snapshot()
@@ -108,7 +108,7 @@ K.Page({
         Header("Built-in rules", "Rules that ship with TwichUI. A rule is only shipped once its spell ID has been checked on this client, so the list is short and starts empty. Turning one off here is remembered by its stable name and survives updates.")
         local builtin = R.HazardRules.Builtin()
         if #builtin == 0 then
-            Under(K.Status("Shipped rules", function() return "None yet" end,
+            Under(K.Status("Shipped rules", function() return "None shipped yet" end,
                 function() return "Add the auras you care about on the Rules tab. Nothing is guessed on your behalf." end,
                 "No built-in rule has been confirmed on this client yet, so none is shipped. The structure for them exists (docs/hazard-alerts.md)."), main, On)
         else

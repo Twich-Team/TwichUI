@@ -27,7 +27,7 @@ for name, s in pairs(K.variables) do
   if s.kind == "proxy" then proxies[name] = s end
 end
 for _, page in ipairs(K.NavOrder()) do
-  if page.key ~= "overview" and not page.def.host then pageOrder[#pageOrder + 1] = page.name end
+  if page.key ~= "overview" and (not page.def.host or page.key == "profiles" or page.key == "sharing") then pageOrder[#pageOrder + 1] = page.name end
 end
 c.canvases = {}
 for _, page in ipairs(K.list) do if page.def.host and page.parent then c.canvases[page.name] = K.pages[page.parent].name end end
@@ -37,9 +37,9 @@ for _, page in ipairs(K.list) do
     ["Pin appearance"] = "Pins and Pings", ["Map pings"] = "Pins and Pings", ["Navigation appearance"] = "Navigation", ["Notification appearance"] = "Notifications", ["Stat weights"] = "Gear comparison", ["Refreshment shares"] = "Mage",
     ["Restock items"] = "Vendor restocking", ["Target markers"] = "Markers", ["World markers"] = "Markers", ["Marker bar"] = "Markers",
     ["Class resource bar layout"] = "Class resource bars", ["Class resource bar appearance"] = "Class resource bars",
-    ["Class resource bar effects"] = "Class resource bars", ["Known ammunition"] = "Reminders",
+    ["Class resource bar effects"] = "Class resource bars", ["Known ammunition"] = "Foresight",
     ["Chat cleaning channels"] = "Chat cleaning", ["Chat cleaning rules"] = "Chat cleaning", ["Chat cleaning live view"] = "Chat cleaning", ["Hazard alert rules"] = "Hazard alerts", ["Action bar glow spells and looks"] = "Action bar glows",
-    ["Dungeon Tracker"] = "Adventure Center", ["Dungeon Tracker appearance"] = "Adventure Center", ["World map places"] = "World map", ["Sleeping bag bar"] = "Camping bar", ["Vendors and trainers: your list"] = "Vendors and trainers", ["World Knowledge"] = "Vendors and trainers" }
+    ["Dungeon Tracker appearance"] = "Dungeon Tracker", ["World map places"] = "World map", ["Sleeping bag bar"] = "Camping bar", ["Vendors and trainers: your list"] = "Vendors and trainers", ["World Knowledge"] = "Vendors and trainers" }
   assert((page.parent and K.pages[page.parent].name) == under[page.name], page.name .. " is in its place")
 end
 
@@ -49,7 +49,7 @@ for key, default in pairs(defaults) do
   n = n + 1
   assert(default == R.DEFAULT_MODULES[key], key .. " default matches a new install")
 end
-assert(n == 90, "every module has a toggle: " .. n)
+assert(n == 89, "every module has a toggle: " .. n)
 assert(defaults.executeRange == false, "execute range is opt-in")
 assert(defaults.barGlows == true, "action bar glows are on by default (each spell can be turned off)")
 assert(defaults.hazardAlerts == false, "hazard alerts are opt-in")
@@ -77,7 +77,6 @@ assert(defaults.partyPins == true, "Party pins (map pins) are on for a new profi
 assert(defaults.mageSellFood == true and defaults.mageSellDrink == true and defaults.mageSellDryRun == true,
   "its kinds are on once it is, and it starts as a dry run")
 assert(c.canvases["Stat weights"] == "Gear comparison" and c.canvases["Refreshment shares"] == "Mage", "the shares page sits under Mage")
-assert(defaults.auctionPosting == true, "Sell from Bags tab is on by default (it only searches when you pick an item)")
 assert(defaults.mailGoldSummary == true, "the mailbox gold summary is on by default (one chat line per visit that took money)")
 assert(defaults.trainingNotice == true, "new training card is on by default")
 assert(defaults.friendLogin == true, "Battle.net friend login card is on by default")
@@ -280,14 +279,14 @@ assert(K.pages.executeRange.def.host and K.rowsById.executeRangeThreshold, "Exec
 
 -- The overview links to one page per feature, in this order; every setting
 -- is on exactly one page (registration above refuses a repeat).
-assert(table.concat(pageOrder, ",") == "Notifications,Notification appearance,Return the Favor,Quality of life,Markers,Chat cleaning,Food and drink,Camping bar,Sleeping bag bar,Hazard alerts,Vendor restocking,Auction House,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Cozy Sleeping Bag,Pins and Pings,Map pings,Pin appearance,Map Toolbar,World map,World map places,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Gear comparison,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Addon skins,RestedXP,Echoes of Faith,Class Portrait Decorations,Configuration sharing,Profiles,Troubleshooting", table.concat(pageOrder, ","))
+assert(table.concat(pageOrder, ",") == "Explore TwichUI,What's New,Chat cleaning,Tooltips,Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Markers,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Notifications,Notification appearance,Hazard alerts,Camping bar,Sleeping bag bar,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Cozy Sleeping Bag,RestedXP,Gear comparison,Vendor restocking,Gold Ledger,Quality of life,Food and drink,Addon skins,Profiles,Configuration sharing,Troubleshooting", table.concat(pageOrder, ","))
 for variable, page in pairs({
   TWICHUI_media = "TwichUI", TWICHUI_quietLogin = "TwichUI", 
   TWICHUI_gearHints = "Gear comparison", TWICHUI_gearTree = "Gear comparison", TWICHUI_gearBagStyle = "Gear comparison",
   TWICHUI_arrival = "Notifications", TWICHUI_arrivalHold = "Notifications", TWICHUI_arrivalReducedMotion = "Notifications",
   TWICHUI_previewSounds = "Notifications", TWICHUI_trainingNotice = "Notifications", TWICHUI_friendLogin = "Notifications", TWICHUI_friendLoginSound = "Notifications", TWICHUI_friendLoginChannel = "Notifications", TWICHUI_partyDeath = "Notifications", TWICHUI_partyDeathSound = "Notifications",
   TWICHUI_chronicle = "Journey Chronicle", TWICHUI_chronicleClock = "Journey Chronicle", TWICHUI_chronicleSound = "Journey Chronicle", TWICHUI_welcomeBack = "Journey Chronicle",
-  TWICHUI_auctionPosting = "Auction House", TWICHUI_mailGoldSummary = "Auction House",
+  TWICHUI_mailGoldSummary = "Gold Ledger",
   TWICHUI_qolSummons = "Quality of life", TWICHUI_qolSummonsFrom = "Quality of life", TWICHUI_qolSummonsWait = "Quality of life",
   TWICHUI_qolLootSparkles = "Quality of life", TWICHUI_qolGroupFinderZones = "Quality of life",
   TWICHUI_qolHerbSparkles = "Quality of life", TWICHUI_qolOreSparkles = "Quality of life",
@@ -480,7 +479,7 @@ do
     return ids
   end
   local bg, border = Options("TWICHUI_brokerMenuBgTexture"), Options("TWICHUI_brokerMenuBorderTexture")
-  assert(bg[1] == "none" and bg[2] == "solid" and bg[3] == "Blizzard Tooltip", "None, Solid, then the game's own: " .. table.concat(bg, ","))
+  assert(bg[1] == "none" and bg[2] == "solid" and bg[3] == "Quiet Forged" and bg[4] == "Blizzard Tooltip", "None, Solid, then the game's own: " .. table.concat(bg, ","))
   assert(border[1] == "none" and border[2] == "solid" and border[3] == "Blizzard Tooltip")
 
   c.TwichUIDB.ui.mageTravelText = "none"
@@ -751,7 +750,7 @@ do
   assert(variables.TWICHUI_restedxpSkin == "RestedXP", "the switch is on RestedXP's page: " .. tostring(variables.TWICHUI_restedxpSkin))
   assert(variables.TWICHUI_restedxpLookBgColor == "RestedXP" and variables.TWICHUI_restedxpArrowShape == "RestedXP")
   assert(variables.TWICHUI_qolGuideWaypoint == "RestedXP", "the map waypoint switch moved with it: " .. tostring(variables.TWICHUI_qolGuideWaypoint))
-  assert(K.pages.restedxp.group == "addons" and K.pages.restedxp.parent == nil, "a top-level page under Other addons")
+  assert(K.pages.restedxp.group == "adventure" and K.pages.restedxp.parent == nil, "a top-level page under Adventure")
   for _, g in ipairs(K.GROUPS) do assert(g.key ~= "restedxp", "no separate RestedXP section in the list") end
   assert(K.pages.restedxp, "R:OpenSettings can open it")
   local pointer = Find("RestedXP guide window")
@@ -764,7 +763,7 @@ do
   for i, name in ipairs(pageOrder) do
     if name == "Addon skins" then skinsPageIndex = i elseif name == "RestedXP" then restedxpPageIndex = i end
   end
-  assert(skinsPageIndex and restedxpPageIndex and restedxpPageIndex > skinsPageIndex, "listed after Addon skins")
+  assert(skinsPageIndex and restedxpPageIndex and restedxpPageIndex < skinsPageIndex, "Adventure precedes Appearance")
 
   -- the waypoint arrow: common settings, validated, written through, and part of the appearance reset
   for _, v in ipairs({ "TWICHUI_restedxpArrowShape", "TWICHUI_restedxpArrowColor", "TWICHUI_restedxpArrowOpacity",

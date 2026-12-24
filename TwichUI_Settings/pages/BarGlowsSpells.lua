@@ -95,6 +95,9 @@ local function EntriesOf(k)
     return out
 end
 
+-- Shared catalog presentation data for both settings workspaces.
+P.EntriesOf = EntriesOf
+
 local function KindChoices()
     local C, out = Cat(), {}
     for _, k in ipairs(C.LIST_ORDER) do

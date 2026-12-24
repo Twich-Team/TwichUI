@@ -33,7 +33,35 @@ local function Sheet(id)
     return { file = ICONS .. id, small = ICONS .. id .. "-small", size = 64, pad = 3, source = "sheet" }
 end
 
+-- Owner-approved V2.5 settings center supplemental illustrations; feature-specific art above remains canonical.
+local function CenterIcon(id)
+    return {file = ICONS .. id, small = ICONS .. id .. "-small", size = 64, pad = 0, source = "settingsCenterV25"}
+end
+
+-- Owner-approved navigation artwork (media/design-v1/Navigation; docs/design-system/reference-packages).
+local NAV = R.PATH .. [[media\design-v1\Navigation\]]
+local function NavIcon(name)
+    return { file = NAV .. name .. "_64.tga", small = NAV .. name .. "_32.tga", size = 64, pad = 0, source = "navigationArtwork" }
+end
+
 local list = {
+    workspaceHome = NavIcon("home"),
+    workspaceInterface = NavIcon("interface"),
+    workspaceCombat = NavIcon("combat"),
+    workspaceAdventure = NavIcon("adventure"),
+    workspaceEconomy = NavIcon("inventory_economy"),
+    workspaceQualityOfLife = NavIcon("quality_of_life"),
+    workspaceAppearance = NavIcon("appearance"),
+    workspaceProfiles = NavIcon("profiles"),
+    workspaceSystem = NavIcon("system"),
+    settingsDiscover = CenterIcon("settingsDiscover"),
+    settingsLayout = NavIcon("unlock_layout"),
+    workspaceAlerts = NavIcon("alerts"),
+    workspaceWhatsNew = NavIcon("whats_new"),
+    settingsRelease = CenterIcon("settingsRelease"),
+    settingsCustomize = {file = ICONS .. "settingsCustomize", size = 512, aspect = 2, source = "settingsCenterV25"},
+    settingsExplore = {file = ICONS .. "settingsExplore", size = 512, aspect = 2, source = "settingsCenterV25"},
+    settingsWhatsNew = {file = ICONS .. "settingsWhatsNew", size = 512, aspect = 2, source = "settingsCenterV25"},
     -- the first sheet, row by row
     home = Sheet("home"),                         -- a cottage
     magicInventory = { file = ICONS .. "magicInventory", small = ICONS .. "magicInventory-small", size = 64, pad = 3, source = "settingsHome" }, -- assets/settings-satchel-source.png
@@ -76,6 +104,8 @@ local list = {
     quickKeybind = Sheet("quickKeybind"),         -- a gold key on a dark keyboard key (Quality of life)
     -- the fourth sheet (assets/settings-icons-4-source.png, 3 x 2): Reminders and the parts of its editor
     reminders = Sheet("reminders"),               -- a rolled parchment scroll with a bronze ribbon (the sixth sheet)
+    -- Foresight's own mark: the owner's eye talisman (assets/foresight/). `reminders` above stays the generic reminder.
+    foresight = { file = ICONS .. "foresight", small = ICONS .. "foresight-small", size = 128, pad = 3, source = "foresight" },
     reminderShow = Sheet("reminderShow"),         -- a parchment shield in a bronze frame (Show)
     reminderWhen = Sheet("reminderWhen"),         -- three connected nodes (When)
     reminderPlacement = Sheet("reminderPlacement"), -- a panel within four corner marks (Placement)
@@ -96,6 +126,7 @@ local list = {
     -- Healer Watch's own artwork (assets/healer-watch-source.png, cut by tools/make_healer_watch_art.py)
     healerWatch = { file = R.PATH .. [[media\healerwatch\vessel]], small = R.PATH .. [[media\healerwatch\vessel-small]], size = 64, pad = 2, source = "healerWatch" },   -- a mana flask
     healerWatchDrink = { file = R.PATH .. [[media\healerwatch\cup]], small = R.PATH .. [[media\healerwatch\cup-small]], size = 64, pad = 2, source = "healerWatch" },   -- a ceramic cup
+    echoesOfFaith = { file = R.PATH .. [[media\echoes\DawnweaverGemLit_64]], small = R.PATH .. [[media\echoes\DawnweaverGemLit_32]], size = 64, pad = 2, source = "echoesOfFaith" },
     -- Guild Locations' settings illustration (assets/guild-locations-settings-source.png, cut by tools/make_guild_locations_art.py)
     -- Loot Rolls (tools/make_loot_roll_art.py, cut from assets/LOOT_ROLLS_*_MOCKUP.png)
     lootNeed = { file = R.PATH .. [[media\loot\need]], small = R.PATH .. [[media\loot\need-small]], size = 64, pad = 3, source = "lootRolls" },
@@ -118,6 +149,18 @@ local list = {
     camping = { file = R.PATH .. [[media\camping\settings]], small = R.PATH .. [[media\camping\settings-small]], size = 64, pad = 3, source = "camping" },   -- a campfire ringed with stones in a bronze octagonal frame (assets/camping-source.png)
     fishing = { file = R.PATH .. [[media\fishing\settings]], small = R.PATH .. [[media\fishing\settings-small]], size = 64, pad = 3, source = "fishing" },   -- the leaping fish in a bronze frame (TwichUI Fishing's texture pack, branding/feature_icon; tools/make_fishing_art.py)
 }
+-- Settings card headings from the owner's Quiet Forged packs (sources and references in assets/qol-icons and
+-- assets/notification-hazard-icons). One 64 px file each, with its own padding and transparent background.
+for id, file in pairs({ qolSummons = "qol-summons", qolResurrection = "qol-resurrection",
+    qolBattlegrounds = "qol-battlegrounds", qolDuels = "qol-duels", qolInvitations = "qol-invitations",
+    qolUnwantedInvitations = "qol-unwanted-invitations", qolMenus = "qol-menus-group-finder",
+    qolErrors = "qol-error-messages", qolSparkles = "qol-sparkles",
+    notificationArrival = "notification-zone-arrival", notificationFriend = "notification-friend-login",
+    notificationTraining = "notification-new-training", notificationPartyDeath = "notification-party-deaths",
+    notificationAll = "notification-all-cards", hazardFire = "hazard-fire", hazardElectricity = "hazard-electricity",
+    hazardShadow = "hazard-shadow", hazardGeneral = "hazard-general" }) do
+    list[id] = { file = ICONS .. file .. ".tga", size = 64, pad = 0, source = "settingsCards" }
+end
 Icons.list = list
 
 function Icons.Get(id)

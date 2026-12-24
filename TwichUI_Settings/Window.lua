@@ -27,7 +27,8 @@ local Companion = R.SettingsCompanion
 local QA = R.SettingsQuick   -- which features this character opens most (QuickAccess.lua)
 local T = Motion.TIME   -- every duration used here is in Widgets.lua's table
 local Perf = R.Perf     -- TwichUI Diagnostics' scopes (they do nothing unless it is recording)
-local UI = {}
+-- Compatibility contract for the development-only Settings Center capture.
+local UI = { VisualReviewProtocol = 5 }
 
 local WIDTH, HEIGHT = 936, 660
 local HEADER_H, FOOTER_H, NAV_W, PAD = 54, 38, 212, 14
@@ -50,10 +51,10 @@ local MIN_W, MIN_H = WIDTH, 480
 local SCREEN_MARGIN = 24
 local GRIP = 16
 local CONTROL_W = 236
-local ROW_MIN, SECTION_PAD, GAP = 30, 14, 14
-local SECTION_GLYPH = 26   -- a section's own icon (K.Accent)
+local ROW_MIN, SECTION_PAD, GAP = 32, 16, 15
+local SECTION_GLYPH = 28   -- a section's own icon (K.Accent)
 local RESET_H, PAGE_BOTTOM = 52, 12   -- the page's own Reset area, and the room under the last thing on a page
-local NAV_ROW, NAV_GROUP = 38, 30   -- (30 and 24 before the leather pass)
+local NAV_ROW, NAV_GROUP = 30, 34
 local NAV_ICON = 24   -- a page's icon beside its name in the list (the 32 px file)
 local TAB_H = 28
 local HOST_H = 540
@@ -62,6 +63,31 @@ local HIGHLIGHT_SECONDS = 2.5
 local win, nav, scroll, content, resultsView, footer, searchBox, pageArea
 local state = { views = {}, results = {}, selected = 1, suspend = 0, navItems = {}, scrollOf = {}, w = CONTENT_W }
 
+-- Developer review can alias identifying profile/character labels without
+-- changing the underlying IDs or any saved assignment. Cleared by Lab cleanup.
+function UI.ReviewPrivacy() return state.reviewLabels ~= nil end
+function UI.ReviewLabel(kind, value)
+    local maps = state.reviewLabels
+    if not maps or not value then return value end
+    local map = maps[kind]
+    if not map then return value end
+    if not map.names[value] then
+        map.count = map.count + 1
+        map.names[value] = (kind == "profile" and "Profile " or "Character ") .. map.count
+    end
+    return map.names[value]
+end
+function UI.SetReviewPrivacy(on)
+    if on and not R.TestLab then return false end
+    state.reviewLabels = on and {profile={count=0,names={}}, character={count=0,names={}}} or nil
+    if UI.IsShown and UI.IsShown() then
+        local view = state.views.profiles
+        if view and view.hosted and view.hosted.Refresh then view.hosted.Refresh() end
+        UI.Refresh()
+    end
+    return true
+end
+
 -- The profile in use and who else uses it, in words: the footer and the top of a page of feature cards say the
 -- same. nil when profiles aren't available.
 local function ProfileShare()
@@ -69,20 +95,44 @@ local function ProfileShare()
     local current = P and P.Current and P.Current()
     if not current then return nil end
     local others = #P.UsedBy(current, true)
-    return current, others == 0 and "used only by this character"
+    return UI.ReviewLabel("profile",current), others == 0 and "used only by this character"
         or ("shared with " .. (others == 1 and "1 other character" or (others .. " other characters")))
 end
 
-local function Place()
-    local saved = TwichUIDB.ui.settingsWindow
-    win:ClearAllPoints()
-    if type(saved) == "table" and type(saved.point) == "string" and type(saved.relativePoint) == "string"
-        and type(saved.x) == "number" and type(saved.y) == "number" and saved.x == saved.x and saved.y == saved.y then
-        win:SetPoint(saved.point, UIParent, saved.relativePoint, saved.x, saved.y)
-    else
-        win:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+local anchors={TOPLEFT=true,TOP=true,TOPRIGHT=true,LEFT=true,CENTER=true,RIGHT=true,BOTTOMLEFT=true,BOTTOM=true,BOTTOMRIGHT=true}
+local function FinitePlace(value) return type(value)=="number" and value==value and math.abs(value)<math.huge end
+
+-- Both Settings presentations use the existing profile-scoped position.
+-- A display or scale change clamps the visible frame without rewriting it.
+function UI.ClampWindowPlace(frame)
+    if not frame or not UIParent then return end
+    local x,y=frame:GetCenter()
+    local sw,sh=UIParent:GetWidth(),UIParent:GetHeight()
+    local scale=frame:GetEffectiveScale()/UIParent:GetEffectiveScale()
+    if not (FinitePlace(x) and FinitePlace(y) and FinitePlace(sw) and FinitePlace(sh) and scale>0) then return end
+    local halfW,halfH=frame:GetWidth()*scale/2,frame:GetHeight()*scale/2
+    local function Clamp(pos,size,half)
+        local lo=math.min(size/2,half+8);local hi=math.max(size/2,size-half-8)
+        return math.max(lo,math.min(hi,pos))
+    end
+    local cx,cy=Clamp(x*scale,sw,halfW),Clamp(y*scale,sh,halfH)
+    if math.abs(cx-x*scale)>.5 or math.abs(cy-y*scale)>.5 then
+        frame:ClearAllPoints();frame:SetPoint("CENTER",UIParent,"CENTER",(cx-sw/2)/scale,(cy-sh/2)/scale)
     end
 end
+
+function UI.RestoreWindowPlace(frame,defaultY)
+    local saved = TwichUIDB and TwichUIDB.ui and TwichUIDB.ui.settingsWindow
+    frame:ClearAllPoints()
+    if type(saved)=="table" and anchors[saved.point] and anchors[saved.relativePoint]
+        and FinitePlace(saved.x) and FinitePlace(saved.y) then
+        frame:SetPoint(saved.point, UIParent, saved.relativePoint, saved.x, saved.y)
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", defaultY or 20)
+    end
+    UI.ClampWindowPlace(frame)
+end
+local function Place() UI.RestoreWindowPlace(win,20) end
 
 -- The sizes the window can take on a screen (UIParent's units) at a scale, in the window's own units:
 -- minimum width and height, then maximum width and height. The maximum leaves a margin; the minimum wins on a
@@ -120,13 +170,20 @@ end
 
 -- Where the window is, and (once the player has sized it) how large. The size is only written when there is one,
 -- so a window never sized keeps following the first size.
-local function SavePlace()
-    local point, _, relativePoint, x, y = win:GetPoint(1)
-    if not point then return end
+function UI.SaveWindowPlace(frame,sized,preserveSize)
+    if not (TwichUIDB and TwichUIDB.ui and R.Profiles.Available()) then return end
+    UI.ClampWindowPlace(frame)
+    local point, _, relativePoint, x, y = frame:GetPoint(1)
+    if not (anchors[point] and anchors[relativePoint] and FinitePlace(x) and FinitePlace(y)) then return end
     local record = { point = point, relativePoint = relativePoint, x = x, y = y }
-    if state.sized then record.w, record.h = math.floor(win:GetWidth() + 0.5), math.floor(win:GetHeight() + 0.5) end
+    if sized then record.w, record.h = math.floor(frame:GetWidth() + 0.5), math.floor(frame:GetHeight() + 0.5)
+    elseif preserveSize then
+        local prior=TwichUIDB.ui.settingsWindow
+        if type(prior)=="table" then record.w,record.h=prior.w,prior.h end
+    end
     TwichUIDB.ui.settingsWindow = record
 end
+local function SavePlace() UI.SaveWindowPlace(win,state.sized,false) end
 
 ---------------------------------------------------------------------------
 -- Rows
@@ -179,6 +236,7 @@ end
 -- What a color swatch opens (Widgets.lua's ColorPicker.Status): EllesmereUI's picker when it is there, else the
 -- game's own. Not an error either way.
 local PICKER_NOTE = {
+    twichui = "Opens TwichUI's color picker with favorite and recent colors.",
     ready = "Opens EllesmereUI's color picker.",
     ["on-demand"] = "Opens EllesmereUI's color picker, which loads the first time you click.",
     ["load-failed"] = "EllesmereUI's color picker couldn't be loaded, so the game's own color picker is used. Colors are saved the same way.",
@@ -206,6 +264,7 @@ local function MakeRow(parent, row, width)
     end
     local labelW = width - CONTROL_W - indent - 16
     v.label = Wg.Text(f, "body")
+    if not Design.IsReference() then Design.Font(v.label, "control") end
     v.label:SetPoint("TOPLEFT", indent + 6, -8)
     v.label:SetWidth(labelW)
     v.label:SetWordWrap(true)
@@ -252,17 +311,46 @@ local function MakeRow(parent, row, width)
     f:HookScript("OnLeave", function() v.wash:To(0, T.hover) end)
     f:HookScript("OnHide", function() v.wash:Set(0) end)
     if kind == "checkbox" then
-        v.control = Wg.Checkbox(f, function(on) setting:SetValue(on) end)
+        v.control = Design.VisualToggle(f, row)
+        v.visualToggle = v.control ~= nil
+        v.control = v.control or Wg.Checkbox(f, function(on) setting:SetValue(on) end)
         Put(v.control, -6)
         -- the whole row is the checkbox's label
         f:SetScript("OnClick", function()
             if row:Enabled() then setting:SetValue(not setting:GetValue()) end
         end)
-        f:HookScript("OnEnter", function() v.control:SetHot(true) end)
-        f:HookScript("OnLeave", function() v.control:SetHot(false) end)
+        if not v.visualToggle then
+            f:HookScript("OnEnter", function() v.control:SetHot(true) end)
+            f:HookScript("OnLeave", function() v.control:SetHot(false) end)
+        end
     elseif kind == "dropdown" then
-        v.control = Wg.Dropdown(f, CONTROL_W - 8, function(value) setting:SetValue(value) end)
-        v.control:SetChoices(row.choices)
+        local C, Q = R.DesignComponents, R.QuietForged
+        v.strip = Design.ChoiceStrip(f, row)
+        if v.strip then
+            v.control = v.strip
+            if v.strip.fullWidth then
+                v.strip:Fit(math.max(120, width - indent - 16))
+                v.label:SetWidth(math.max(1, width - indent - 16))
+                v.reason:SetWidth(math.max(1, width - indent - 16))
+            else
+                controlX = width - v.strip:GetWidth() - 8
+                v.label:SetWidth(math.max(1, controlX - indent - 16))
+                v.reason:SetWidth(math.max(1, controlX - indent - 16))
+            end
+        elseif row.media and C and C.MediaSelector and Q and Q.Context then
+            local options = {}
+            for key, value in pairs(row.media.options or {}) do options[key] = value end
+            options.allowed = {}
+            for _, choice in ipairs(row.choices()) do
+                if choice.value ~= nil then options.allowed[choice.value] = true end
+            end
+            v.control = C.MediaSelector(Q.Context(f), f, CONTROL_W - 8, row.media.kind,
+                setting:GetValue(), function(value) setting:SetValue(value) end, options)
+            v.media = true
+        else
+            v.control = Wg.Dropdown(f, CONTROL_W - 8, function(value) setting:SetValue(value) end)
+            v.control:SetChoices(row.choices)
+        end
         Put(v.control, -4)
     elseif kind == "slider" then
         v.control = Wg.Slider(f, CONTROL_W - 8, function(value) setting:SetValue(value) end)
@@ -270,6 +358,14 @@ local function MakeRow(parent, row, width)
         Put(v.control, -4)
     elseif kind == "swatch" then
         v.control = Wg.Swatch(f, function(hex) setting:SetValue(hex) end)
+        if row.largeSwatch then v.control:SetSize(76, 24); v.largeSwatch = true end
+        if row.previewColor and v.control.SetColorRGB then
+            local original=v.control.SetColorRGB
+            function v.control:SetColorRGB(r,g,b)
+                original(self,r,g,b)
+                row.previewColor(r,g,b)
+            end
+        end
         Put(v.control, -6)
     elseif kind == "button" then
         v.control = Wg.Button(f, ButtonText(row), 110, row.reset and "danger" or "secondary", function()
@@ -293,6 +389,9 @@ local function MakeRow(parent, row, width)
         f:HookScript("OnEnter", function() Wg.Color(v.chevron, pal.tealHi) end)
         f:HookScript("OnLeave", function() Wg.Color(v.chevron, pal.stone) end)
     end
+    if v.control and not v.strip and not Design.IsReference() and (kind == "button" or kind == "dropdown") then
+        v.control:SetHeight(math.max(26, v.control:GetHeight()))
+    end
     if row.extra and v.control then
         local ok, extra = pcall(row.extra, f, v.control)
         if ok then v.extra = extra else R.Fault("settings row " .. row.id, extra) end
@@ -303,15 +402,38 @@ local function MakeRow(parent, row, width)
         if v.control.slider then LinkTip(f, v.control.slider) end
     end
 
-    -- The row's width changed (the window was resized): the label takes the room the controls leave, and the
-    -- controls keep their column at the right. Heights follow in Refresh.
-    function v.Resize(newWidth)
+    -- Label measurements include dependency indent, keeping each group aligned
+    -- even when the window is much wider than its configuration controls.
+    function v.LabelDemand()
+        if v.strip and v.strip.fullWidth then return 156 end
+        local label = row:GetName() or ""
+        if kind == "link" then label = label:gsub("%s%s%s.*$", "") end
+        if v.label:GetText() ~= label then v.label:SetText(label) end
+        local w = v.label.GetUnboundedStringWidth and v.label:GetUnboundedStringWidth() or v.label:GetStringWidth()
+        return (w or 0) + indent + 26
+    end
+    function v.Resize(newWidth, paired, demand)
+        local fullChoice = v.strip and v.strip.fullWidth
+        if v.strip and v.strip.Fit then
+            v.strip:Fit(math.max(120, fullChoice and newWidth - indent - 16 or math.floor(newWidth * .62)))
+        end
+        local reserve = (v.strip or v.visualToggle or v.largeSwatch) and (v.control:GetWidth() + 12) or (kind == "checkbox" or kind == "swatch") and 62 or CONTROL_W
+        if v.paired == paired and width == newWidth and v.demand == demand and v.fitted then return end
+        v.paired, v.fitted, v.demand = paired, true, demand
         width = newWidth
         f:SetWidth(width)
-        labelW = width - CONTROL_W - indent - 16
-        v.label:SetWidth(labelW)
-        v.reason:SetWidth(labelW)
-        controlX = width - CONTROL_W
+        if not v.strip and (kind == "dropdown" or kind == "slider") then
+            reserve = math.max(144, math.min(300, math.floor(width * .43)))
+            v.control:SetWidth(reserve - 8)
+        elseif kind == "status" and v.status then
+            reserve = math.max(150, math.min(400, math.floor(width * .45)))
+            v.status:SetWidth(reserve - 12)
+        end
+        controlX = fullChoice and indent + 6 or (Design.IsReference() and math.max(indent + 48, width - reserve)
+            or Design.ControlColumn(width, demand, reserve, indent))
+        local labelWidth = fullChoice and width - indent - 16 or controlX - indent - 16
+        v.label:SetWidth(math.max(1, labelWidth))
+        v.reason:SetWidth(math.max(1, labelWidth))
         for _, p in ipairs(placed) do
             p.frame:ClearAllPoints()
             p.frame:SetPoint("TOPLEFT", f, "TOPLEFT", controlX, p.dy)
@@ -326,8 +448,13 @@ local function MakeRow(parent, row, width)
             v.control:SetActive(enabled)
         elseif kind == "dropdown" then
             local value = setting:GetValue()
-            v.control:SetValue(value, ChoiceLabel(v, value))
-            v.control:SetActive(enabled)
+            if v.media then
+                v.control:SetValue(value)
+                v.control:SetEnabled(enabled)
+            else
+                v.control:SetValue(value, ChoiceLabel(v, value))
+                v.control:SetActive(enabled)
+            end
         elseif kind == "slider" then
             v.control:SetValue(setting:GetValue() or row.options.min)
             v.control:SetActive(enabled)
@@ -337,7 +464,10 @@ local function MakeRow(parent, row, width)
         elseif kind == "button" then
             local text = ButtonText(row)
             v.control.text:SetText(text)
-            v.control:SetWidth(math.min(CONTROL_W - 8, math.max(110, v.control.text:GetStringWidth() + 28)))
+            local measured = v.control.text.GetUnboundedStringWidth and v.control.text:GetUnboundedStringWidth() or v.control.text:GetStringWidth()
+            local available = math.max(88, width - controlX - 8)
+            v.control:SetWidth(math.min(available, math.max(110, measured + 28)))
+            v.control.text:SetWidth(math.max(1, v.control:GetWidth() - 14))
             v.control:SetEnabled(enabled)
         elseif kind == "link" then
             local ok, status = pcall(row.status or function() return "" end)
@@ -386,9 +516,22 @@ local function MakeRow(parent, row, width)
         end
         local h = (v.label:GetStringHeight() or 12) + 16
         if reason then h = h + (v.reason:GetStringHeight() or 10) + 3 end
+        if v.strip and v.strip.fullWidth then
+            v.strip:ClearAllPoints()
+            v.strip:SetPoint("TOPLEFT", f, "TOPLEFT", indent + 6, -h)
+            h = h + v.strip:GetHeight() + 10
+        elseif v.strip then h = math.max(h, v.strip:GetHeight() + 8) end
+        if v.visualToggle then h = math.max(h, v.control:GetHeight() + 10) end
         if kind == "status" then h = math.max(h, (v.status:GetStringHeight() or 12) + 18) end   -- a value that wraps
         f:SetHeight(math.max(ROW_MIN, h))
         return f:GetHeight()
+    end
+    if Companion and Companion.BindRow then
+        Companion.BindRow(row.page, row.id, f)
+        if v.control then
+            Companion.BindRow(row.page, row.id, v.control)
+            if v.control.slider then Companion.BindRow(row.page, row.id, v.control.slider) end
+        end
     end
     return v
 end
@@ -447,13 +590,14 @@ local function TabStrip(parent, tabs, current, compact)
         local navigate = not selected and function() UI.Navigate(tab.key) end or nil
         local b
         if compact then
-            b = M.Segment(strip, label, 24, navigate)
+            b = Design.Segment(strip, label, 24, navigate, TAB_H - 2)
             b.text:SetWidth(0)
             b:SetWidth(b.text:GetStringWidth() + 28)
             b.text:SetWidth(b:GetWidth() - 12)
         else
-            b = M.Segment(strip, label, 24, navigate)
-            b:SetSize(b.text:GetStringWidth() + 24, TAB_H - 2)
+            b = Design.Segment(strip, label, 110, navigate, TAB_H - 2)
+            b.text:SetWidth(0)
+            b:SetSize(b.text:GetStringWidth() + 28, TAB_H - 2)
             b.text:SetWidth(b:GetWidth() - 12)
         end
         b:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", x, compact and 2 or 0)
@@ -499,29 +643,56 @@ end
 -- Places a section's rows from `inner` down, drawing each as it goes; a row not shown with the current choices
 -- is hidden. Returns the new `inner` and how many rows are shown. A feature card places its rules through this too.
 function UI.PlaceRows(sec, rows, inner)
-    local visible = 0
-    local previousReason
+    local visible, previousReason = 0, nil
+    local width = sec.card:GetWidth() - SECTION_PAD * 2 + 8
+    local gap = 16
+    local half = math.floor((width - gap) / 2)
+    local demand = 156
     for _, v in ipairs(rows) do
-        if v.row:Shown() then
-            v.frame:ClearAllPoints()
-            v.frame:SetPoint("TOPLEFT", sec.card, "TOPLEFT", SECTION_PAD - 4, -inner)
-            v.y = sec.top + inner
-            local height = v.Refresh()
-            local reason = not v.row:Enabled() and v.reason and v.reason:GetText() or nil
-            if reason and reason ~= "" and reason == previousReason and not Design.IsReference() then
-                -- A disabled group explains its prerequisite once. Every row retains its complete tooltip.
-                v.reason:Hide()
-                height = math.max(ROW_MIN, v.label:GetStringHeight() + 16)
-                v.frame:SetHeight(height)
+        if v.LabelDemand and v.row:Shown() then demand = math.max(demand, v.LabelDemand()) end
+    end
+    local function Place(v, x, paired)
+        v.Resize(paired and half or width, paired, demand)
+        v.frame:ClearAllPoints()
+        v.frame:SetPoint("TOPLEFT", sec.card, "TOPLEFT", SECTION_PAD - 4 + x, -inner)
+        v.y = sec.top + inner
+        local height = v.Refresh()
+        local reason = not v.row:Enabled() and v.reason and v.reason:GetText() or nil
+        if reason and reason ~= "" and reason == previousReason and not Design.IsReference() then
+            v.reason:Hide()
+            height = math.max(ROW_MIN, v.label:GetStringHeight() + 16,
+                (v.strip or v.visualToggle) and v.control:GetHeight() + 10 or 0)
+            if v.strip and v.strip.fullWidth then
+                v.strip:ClearAllPoints()
+                v.strip:SetPoint("TOPLEFT", v.frame, "TOPLEFT", v.row.parent and 24 or 6, -(v.label:GetStringHeight() + 16))
+                height = v.label:GetStringHeight() + 26 + v.strip:GetHeight()
             end
-            previousReason = reason
-            inner = inner + height
-            v.frame:Show()
-            visible = visible + 1
-        else
+            v.frame:SetHeight(height)
+        end
+        previousReason = reason
+        v.frame:Show()
+        visible = visible + 1
+        return height
+    end
+    -- Pair only adjacent peer switches or swatches. A prerequisite, a control with
+    -- extra artwork, and a labelled action always keep their own full-width row.
+    local i = 1
+    while i <= #rows do
+        local v, peer = rows[i], rows[i + 1]
+        local kind = v.row.kind
+        if not v.row:Shown() then
             v.frame:Hide()
             v.y = nil
+        elseif half >= 290 and (kind == "checkbox" or kind == "swatch") and peer and peer.row.kind == kind
+            and v.row.parent == peer.row.parent and not v.badge and not peer.badge
+            and (not v.extra and not peer.extra or v.largeSwatch and peer.largeSwatch) and peer.row:Shown() and not Design.IsReference() then
+            local h = Place(v, 0, true)
+            inner = inner + math.max(h, Place(peer, half + gap, true))
+            i = i + 1
+        else
+            inner = inner + Place(v, 0)
         end
+        i = i + 1
     end
     return inner, visible
 end
@@ -550,7 +721,9 @@ local function BuildView(page)
     -- the page's own header: title, status, one line of what it is for. A feature with pages under it
     -- (K.Tabs) is titled with the feature's name and shows its tabs between the title and the line, which then
     -- describes the tab shown.
-    local tabs = K.Tabs(page.key)
+    local experience = Design.Experience(page)
+    view.experience = experience
+    local tabs = experience and {} or K.Tabs(page.key)
     local root = K.Root(page.key)
     if page.def.materialHeader then
         view.chrome = CreateFrame("Frame", nil, pageArea)
@@ -561,9 +734,34 @@ local function BuildView(page)
     local chrome = view.chrome or frame
     view.header = M.Header(chrome, view.chrome or content, view.chrome and 0 or SHIFT_Y, page.def.materialHeader)   -- the leather band behind the title and tabs
     view.title = Wg.Text(chrome, "title")
-    if page.def.materialHeader then M.ReminderFont(view.title, 25, true, "serif") end
-    view.title:SetPoint("TOPLEFT", 2, -4)
-    view.title:SetText(#tabs > 0 and root.name or (page.group == "home" and page.nav or page.name))
+    if page.def.materialHeader then Design.Font(view.title, "page") end
+    if not page.def.hero and Icons and root.def.icon then
+        view.titleIcon = chrome:CreateTexture(nil, "ARTWORK")
+        view.titleIcon:SetSize(39, 39)
+        view.titleIcon:SetPoint("TOPLEFT", 2, -2)
+        if Icons.Apply(view.titleIcon, root.def.icon, 36) then
+            view.title:SetPoint("TOPLEFT", 49, -4)
+        else
+            view.titleIcon:Hide()
+            view.title:SetPoint("TOPLEFT", 2, -4)
+        end
+    else
+        view.title:SetPoint("TOPLEFT", 2, -4)
+    end
+    view.title:SetText((experience or #tabs > 0) and root.name or (page.group == "home" and page.nav or page.name))
+    if experience then
+        for _, entry in ipairs(experience) do
+            if entry.auxiliary then
+                local auxiliary = page.key == entry.route
+                if auxiliary then view.title:SetText(page.name) end
+                view.auxiliarySeparate = not auxiliary
+                view.auxiliaryButton = Wg.Button(chrome, auxiliary and "Back to reminders" or entry[1], 164, "secondary", function()
+                    UI.Navigate(auxiliary and root.key or entry.route)
+                end)
+                view.auxiliaryButton:SetPoint("TOPRIGHT", -2, -44)
+            end
+        end
+    end
     if #tabs > 0 then view.tabs = TabStrip(chrome, tabs, page.key, root.def.compact) end
 
     view.status = Wg.Text(chrome, "small")
@@ -576,7 +774,7 @@ local function BuildView(page)
         I.Tip(view.chrome or frame, page.name, page.def.description)
     end
     if page.def.compact then
-        M.ReminderFont(view.title, 23, true)
+        Design.Font(view.title, "compactTitle")
         view.title:SetWidth(240)
     end
     view.rule = Wg.Solid(chrome, "BORDER", pal.bronzeLo, 0.75)
@@ -588,7 +786,7 @@ local function BuildView(page)
         view.sampleButton = Wg.Button(view.chrome or frame, "Hide sample", 128, "secondary", function() Companion.Toggle(view) end)
         view.sampleButton:SetPoint("TOPRIGHT", -2, -44)
         view.desc:SetWidth(CONTENT_W - 150)
-        I.Tip(view.sampleButton, "Live sample", "A persistent, isolated example beside these settings. It changes no setting and closes when you leave the page or search.")
+        I.Tip(view.sampleButton, "Live sample", "An isolated example using your settings. Dock it beside the window when there is room. Leaving the page or searching closes it.")
     end
 
     -- a feature's notice, above every one of its pages (its tabs too)
@@ -670,7 +868,7 @@ local function BuildView(page)
             end
             if not sec.isCard and not page.def.designReference then
                 local label = header:GetName() or ""
-                sec.collapsible = (header.settingsSecondary == true or Design.Secondary(page, label)) and
+                sec.collapsible = not experience and (header.settingsSecondary == true or Design.Secondary(page, label)) and
                     (header.settingsSecondary == true or not Design.Tasks(page) or page.key == "healerWatch" or label == "Reset" or label == "Fine-tune each artwork")
                 sec.expanded = not sec.collapsible
                 sec.help = Wg.Button(sec.card, "?", 24, "secondary")
@@ -716,29 +914,53 @@ local function BuildView(page)
         view.hero = Home.Build(frame, CONTENT_W, {
             Navigate = function(key, rowId) UI.Navigate(key, rowId) end,
             Relayout = function() Layout(view) end,
-        })
+            RefreshDiscovery = function() UI.Refresh() end,
+            Reveal = function(item) UI.RevealFrame(item) end,
+        }, page.def.hero)
     end
     -- a page of feature cards says which profile its changes are saved in, and who else that profile is for
-    if view.hasCards and not page.def.compact then
-        view.scope = Wg.Text(frame, "meta")
+    if (view.hasCards or experience) and not page.def.compact then
+        view.scope = Wg.Text(experience and chrome or frame, "meta")
         view.scope:SetWidth(CONTENT_W - 8)
     end
 
     local tasks = Design.Tasks(page)
     if tasks then
         view.tasks, view.task = tasks, tasks[1][1]
+    end
+    local destinations = tasks
+    if experience then
+        destinations = {}
+        for _, entry in ipairs(experience) do if not entry.auxiliary then destinations[#destinations + 1] = entry end end
+    end
+    if destinations and #destinations > 1 then
+        view.destinations = destinations
         view.taskbar = CreateFrame("Frame", nil, view.chrome or frame)
         view.taskbar:SetHeight(30)
         view.taskButtons = {}
-        for i, entry in ipairs(tasks) do
-            local button = M.Segment(view.taskbar, entry[1], 140, function()
+        for i, entry in ipairs(destinations) do
+            local button = Design.Segment(view.taskbar, entry[1], 140, function()
+                if experience then UI.Navigate(entry.route, nil, entry[1]); return end
                 view.task = entry[1]
                 Layout(view)
                 if scroll.StopMotion then scroll:StopMotion() end
                 scroll:SetVerticalScroll(0)
-            end)
+            end, experience and 32 or nil)
             view.taskButtons[i] = button
         end
+    end
+
+    if page.def.previewInspector then
+        local card = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+        Wg.Panel(card)
+        local title = Wg.Text(card, "heading")
+        title:SetPoint("TOPLEFT", SECTION_PAD, -SECTION_PAD)
+        local caption = Wg.Text(card, "small")
+        caption:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+        caption:SetText("Selected component · changes apply immediately")
+        card:Hide()
+        view.inspector = { card = card, title = title, caption = caption, rows = {}, moved = {} }
+        view.inspectionPart = Design.InspectorPart(page)
     end
 
     -- Reset this page: every setting on it back to its default, after saying exactly what that covers
@@ -753,8 +975,9 @@ local function BuildView(page)
         view.reset.text = text
         text:SetPoint("TOPLEFT", 2, -17)
         text:SetWidth(CONTENT_W - 170)
-        text:SetText("Reset this page's settings to their defaults. It asks first and lists what would change. Other pages and saved data are unchanged.")
-        local button = Wg.Button(view.reset, "Reset this page", 140, "danger", function()
+        text:SetText("")
+        text:Hide()
+        local button = Wg.Button(view.reset, experience and "Reset all page settings" or "Reset this page", experience and 190 or 140, "secondary", function()
             -- counted now, from the settings as they are: only what differs is changed, and the question says what
             local plan = K.ResetPagePlan(page.key)
             if plan.count == 0 then
@@ -773,9 +996,10 @@ local function BuildView(page)
                 end, { accept = "Reset" })
         end)
         button:SetPoint("TOPRIGHT", -2, -12)
+        I.Tip(button, "Restore this page's defaults", "Review the affected settings before confirming. Other pages and saved feature records are preserved.")
         view.reset.button = button
         if page.def.materialHeader then
-            M.ReminderControl(button, "danger")
+            M.ReminderControl(button, "action")
             M.ReminderFont(button.text, 14)
             button:SetHeight(28)
         end
@@ -802,9 +1026,11 @@ function Layout(view)
     local body, page = view.frame, view.page
     local frame = view.chrome or body
     local ok, status = true, ""
-    if page.def.overview and page.def.overview.status then ok, status = pcall(page.def.overview.status) end
+    local statusPage = view.experience and K.Root(page.key) or page
+    if statusPage.def.overview and statusPage.def.overview.status then ok, status = pcall(statusPage.def.overview.status) end
     view.status:SetText(ok and status or "")
     local y = page.def.compact and 31 or (4 + (view.title:GetStringHeight() or 18) + 6)
+    if view.titleIcon and view.titleIcon:IsShown() then y = math.max(40, y) end
     local titleBottom = y
     local hasDesc = view.desc:GetText() ~= ""
     local function Desc()
@@ -814,11 +1040,24 @@ function Layout(view)
             view.desc:SetWidth(view.w - 150)
             view.sampleButton:ClearAllPoints(); view.sampleButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -y)
         end
+        if view.auxiliaryButton and not view.auxiliarySeparate then
+            view.desc:SetWidth(view.w - 178)
+            view.auxiliaryButton:ClearAllPoints(); view.auxiliaryButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -y)
+            y = y + math.max(0, view.auxiliaryButton:GetHeight() - (view.desc:GetStringHeight() or 12) - 10)
+        elseif view.auxiliarySeparate then
+            -- Reminders' primary switch occupies the upper-right header lane.
+            view.desc:SetWidth(view.w - 238)
+        end
         if hasDesc then y = y + (view.desc:GetStringHeight() or 12) + 10 else y = y + 4 end
+        if view.auxiliarySeparate then
+            y = math.max(68, y)
+            view.auxiliaryButton:ClearAllPoints(); view.auxiliaryButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -y)
+            y = y + view.auxiliaryButton:GetHeight() + 8
+        end
         if view.scope then
             local current, shared = ProfileShare()
-            view.scope:SetText(current and ("Saved in the profile \"%s\", %s."):format(current, shared)
-                or "Profiles aren't available right now.")
+            view.scope:SetText(Design.ExperienceScope(page, view.task) or (current and ("Saved in the profile \"%s\", %s."):format(current, shared)
+                or "Profiles aren't available right now."))
             view.scope:ClearAllPoints()
             view.scope:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -(y - 4))
             y = y - 4 + (view.scope:GetStringHeight() or 12) + 10
@@ -850,12 +1089,40 @@ function Layout(view)
         view.taskbar:ClearAllPoints()
         view.taskbar:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
         view.taskbar:SetWidth(view.w)
-        local width = math.floor((view.w - (#view.tasks - 1) * 6) / #view.tasks)
-        for i, button in ipairs(view.taskButtons) do
-            button:ClearAllPoints(); button:SetPoint("TOPLEFT", (i - 1) * (width + 6), 0)
-            button:SetSize(width, 28); button:SetSelected(view.task == view.tasks[i][1])
+        local x, top, total = 0, 0, 0
+        for _, button in ipairs(view.taskButtons) do
+            button.text:SetWidth(0)
+            local needed = math.min(view.w, math.max(112, button.text:GetStringWidth() + 32))
+            button.taskWidth = needed
+            total = total + needed + 6
         end
-        y = y + 40
+        local spare = math.max(0, math.min(72, math.floor((view.w + 6 - total) / #view.destinations)))
+        for i, button in ipairs(view.taskButtons) do
+            local width = button.taskWidth + spare
+            if x + width > view.w then x, top = 0, top + 38 end
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", x, -top)
+            button:SetSize(width, 32)
+            button.text:SetWidth(width - 12)
+            local destination = view.destinations[i]
+            button:SetSelected(view.task == destination[1] and (not destination.route or destination.route == page.key))
+            x = x + width + 6
+        end
+        view.taskbar:SetHeight(top + 34)
+        y = y + top + 44
+    end
+    -- Keep the live sample within fixed chrome above the scrolling inspector.
+    if view.sampleButton and view.chrome then y = y + Companion.Layout(view, y, true) end
+    if view.hosted and page.def.experiencePinnedHost and view.chrome then
+        view.hostedPinned = Design.HostVisible(page, view.task)
+        view.hosted:SetShown(view.hostedPinned)
+        if view.hostedPinned then
+            local h = HostHeight(page)
+            view.hosted:SetParent(view.chrome)
+            view.hosted:ClearAllPoints(); view.hosted:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
+            view.hosted:SetSize(view.w, h)
+            y = y + h + GAP
+        end
     end
     -- The body has distinct scroll ownership below the title, feature tabs and task strip.
     if view.chrome then
@@ -882,9 +1149,11 @@ function Layout(view)
         y = y + (view.failed:GetStringHeight() or 12) + 12
     end
     if view.hero then y = y + view.hero:Layout(y) + GAP end
-    local after = view.hosted and page.def.hostAfter or nil
+    if view.sampleButton and not view.chrome then y = y + Companion.Layout(view, y) end
+    local previewFirst = Design.PreviewFirst(page) or page.def.experienceHost ~= nil
+    local after = view.hosted and not previewFirst and page.def.hostAfter or nil
     local function PlaceHost(gap)
-        if view.tasks and Design.HostTask(page) ~= view.task then view.hosted:Hide(); return end
+        if not Design.HostVisible(page, view.task) then view.hosted:Hide(); return end
         local h = HostHeight(page)
         view.hosted:ClearAllPoints()
         view.hosted:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
@@ -892,17 +1161,108 @@ function Layout(view)
         view.hosted:Show()
         y = y + h + gap
     end
-    if view.hosted and not after then PlaceHost(0) end
+    if view.hosted and not view.hostedPinned and not after then PlaceHost(previewFirst and GAP or 0) end
     local placed = false
     local sectionGap = view.qol and view.cardRenderer.gap or GAP
-    for _, sec in ipairs(view.sections) do
+    local sections = view.sections
+    if view.experience and view.task then
+        view.sectionOrders = view.sectionOrders or {}
+        if not view.sectionOrders[view.task] then view.sectionOrders[view.task] = Design.ExperienceSections(page, view.task, sections) end
+        sections = view.sectionOrders[view.task]
+    end
+    local columns = Design.ColumnCount(page, view.w, sections)
+    local columnWidth = math.floor((view.w - sectionGap * (columns - 1)) / columns)
+    local column, rowTop, rowBottom = 0, y, y
+    local function FinishRow()
+        if column > 0 then y = rowBottom; column = 0 end
+    end
+    local function FitSection(sec, width)
+        sec.card:SetWidth(width)
+        if sec.title and not sec.isCard then
+            local trailing = sec.collapsible and 116 or 40
+            local leading = sec.glyph and SECTION_GLYPH + 8 or 0
+            sec.title:SetWidth(math.max(80, width - SECTION_PAD * 2 - trailing - leading))
+        end
+        if sec.desc and not sec.isCard then
+            -- Untitled sections place their description alongside the help button.
+            local trailing = not sec.titled and sec.help and sec.help:GetWidth() + 8 or 0
+            sec.desc:SetWidth(math.max(1, width - SECTION_PAD * 2 - trailing))
+        end
+    end
+    local function Active(sec)
         local active = (not sec.header or sec.header:Shown()) and (not view.tasks or Design.TaskFor(page, sec.header and sec.header:GetName()) == view.task)
+        if page.key == "overview" and view.hero then active=active and view.hero.shown=="home" and view.hero.utilities end
+        return active
+    end
+    -- The selected component uses the very same controls as the page. A
+    -- compact display keeps the ordinary layout and exact setting focus.
+    local bodyWidth, inspectorBottom = view.w, y
+    local inspector = view.inspector
+    if inspector then
+        local part = view.inspectionPart
+        local selected, rows = {}, {}
+        if part and view.w >= 780 and view.task == page.def.previewInspector.destination then
+            local function Include(id)
+                local v = view.rows[id]
+                if v and not selected[v] and not v.strip and Active(v.section) and v.row:Shown() then
+                    selected[v] = true
+                    rows[#rows + 1] = v
+                end
+            end
+            Include(part.row)
+            for _, id in ipairs(part.rows or {}) do Include(id) end
+        end
+        for v in pairs(inspector.moved) do
+            if not selected[v] then v.frame:SetParent(v.section.card) end
+        end
+        inspector.moved = selected
+        inspector.rows = rows
+        inspector.card:SetShown(#rows > 0)
+        if #rows > 0 then
+            local inspectorWidth = math.max(320, math.min(430, math.floor(view.w * .36)))
+            bodyWidth = view.w - inspectorWidth - sectionGap
+            inspector.card:SetWidth(inspectorWidth)
+            inspector.card:ClearAllPoints()
+            inspector.card:SetPoint("TOPLEFT", frame, "TOPLEFT", bodyWidth + sectionGap, -y)
+            inspector.title:SetText(part.label)
+            inspector.title:SetWidth(inspectorWidth - SECTION_PAD * 2)
+            inspector.caption:SetWidth(inspectorWidth - SECTION_PAD * 2)
+            inspector.top = y
+            for _, v in ipairs(rows) do if v.frame:GetParent() ~= inspector.card then v.frame:SetParent(inspector.card) end end
+            local start = SECTION_PAD + (inspector.title:GetStringHeight() or 20) + (inspector.caption:GetStringHeight() or 13) + 14
+            local height = UI.PlaceRows(inspector, rows, start) + SECTION_PAD
+            inspector.card:SetHeight(height)
+            inspectorBottom = y + height + sectionGap
+        end
+        columns = Design.ColumnCount(page, bodyWidth, sections)
+        columnWidth = math.floor((bodyWidth - sectionGap * (columns - 1)) / columns)
+    end
+    -- Adjacent ordinary sections share a layout row. Full-width hosted and
+    -- feature-card content keeps its own bounds and order.
+    for index, sec in ipairs(sections) do
+        local active = Active(sec)
+        local ordinaryRows = sec.rows
+        if inspector and next(inspector.moved) then
+            ordinaryRows = {}
+            for _, row in ipairs(sec.rows) do
+                if not inspector.moved[row] then ordinaryRows[#ordinaryRows + 1] = row end
+            end
+            if #ordinaryRows == 0 and #sec.rows > 0 then active = false end
+        end
         if not active then
             sec.card:Hide()
-            for _, row in ipairs(sec.rows) do row.frame:Hide(); row.y = nil end
+            for _, row in ipairs(ordinaryRows) do row.frame:Hide(); row.y = nil end
         else
         local card, inner = sec.card, SECTION_PAD
         local visible = 0
+        local nextSection = sections[index + 1]
+        local lane = columns > 1 and Design.ColumnSection(page, sec)
+            and (column > 0 or nextSection and Active(nextSection) and Design.ColumnSection(page, nextSection))
+        if not lane then FinishRow() end
+        if lane and column == 0 then rowTop, rowBottom = y, y end
+        if lane then y = rowTop end
+        local x = lane and column * (columnWidth + sectionGap) or 0
+        FitSection(sec, lane and columnWidth or Design.FormPanelWidth(page, sec, bodyWidth))
         if view.qol then y = view.cardRenderer.BeforeSection(view, sec, y) end
         sec.top = y
         local homeHelp = page.key == "overview" and sec.header and sec.header:GetName() == "Help"
@@ -913,7 +1273,7 @@ function Layout(view)
             inner = view.cardRenderer.Layout(view, sec, inner, UI.cardEnv)
             visible = 1
         elseif sec.header and sec.titled then
-            sec.title:SetText(homeHelp and "Need a hand?" or sec.header:GetName() or "")
+            sec.title:SetText(homeHelp and "Need a hand?" or Design.SectionTitle(page, sec.header:GetName() or ""))
             sec.title:ClearAllPoints()
             local titleX, titleH = SECTION_PAD, sec.title:GetStringHeight() or 14
             if sec.glyph then
@@ -944,7 +1304,7 @@ function Layout(view)
             sec.desc:SetText(desc)
             sec.desc:ClearAllPoints()
             sec.desc:SetPoint("TOPLEFT", SECTION_PAD, -inner)
-            local showDesc = not homeHelp and desc ~= "" and (not sec.collapsible or sec.expanded)
+            local showDesc = not homeHelp and (not sec.collapsible or sec.expanded) and Design.InlineSectionHelp(page, sec.header, sec, desc)
             sec.desc:SetShown(showDesc)
             if showDesc then inner = inner + (sec.desc:GetStringHeight() or 12) + 8 end
         end
@@ -971,7 +1331,7 @@ function Layout(view)
                 shown = 1
                 for _, v in ipairs(sec.rows) do v.frame:Hide(); v.y = nil end
             else
-                inner, shown = UI.PlaceRows(sec, sec.rows, inner)
+                inner, shown = UI.PlaceRows(sec, ordinaryRows, inner)
             end
             if sec.toggle then
                 sec.toggle.text:SetText(sec.expanded and "Hide" or "Show")
@@ -984,26 +1344,38 @@ function Layout(view)
         card:SetShown(not empty)
         if not empty then
             card:ClearAllPoints()
-            card:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
+            card:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y)
             card:SetHeight(inner)
             y = y + inner + sectionGap
+            if lane then
+                rowBottom = math.max(rowBottom, y)
+                column = column + 1
+                if column == columns then FinishRow() end
+            end
             placed = true
         end
         if after and sec.header and sec.header:GetName() == after then
+            FinishRow()
             PlaceHost(GAP)
             after = nil
         end
         end
     end
+    FinishRow()
     if after then   -- the section it follows isn't on the page: after the last one
         PlaceHost(GAP)
         placed = true
     end
+    if inspector and inspector.card:IsShown() then y = math.max(y, inspectorBottom); placed = true end
     if placed then y = y - sectionGap end   -- the gap belongs between two things, not after the last
     if view.reset then
-        view.reset:ClearAllPoints()
-        view.reset:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(y + 18))
-        y = y + 18 + RESET_H
+        local show = page.key ~= "overview" or not view.hero or (view.hero.shown == "home" and view.hero.utilities)
+        view.reset:SetShown(show)
+        if show then
+            view.reset:ClearAllPoints()
+            view.reset:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(y + 12))
+            y = y + 12 + RESET_H
+        end
     end
     -- exactly what is drawn, so the scroll range (and its bar) is there only when something is out of view
     frame:SetHeight(y + PAGE_BOTTOM)
@@ -1031,12 +1403,19 @@ UI.Layout = Layout
 local function PaintItem(item, selected)
     item.sel:SetShown(selected)
     item.hoverFade:To((item.hovered and not selected) and 1 or 0, T.hover)
-    Wg.Color(item.text, (selected or item.hovered) and pal.text or pal.textDim)
+    local role = (selected or item.hovered) and "bodyText" or "supportText"
+    local Q = R.QuietForged
+    Wg.Color(item.text, Q and Q.Color(role) or ((selected or item.hovered) and pal.text or pal.textDim))
     item.icon:SetAlpha((selected or item.hovered) and 1 or 0.82)
+    if item.badge then
+        local badge = R.SettingsDiscovery and R.SettingsDiscovery.Badge(item.page.key)
+        item.badge:SetShown(badge ~= nil)
+    end
 end
 
 local function PaintNav()
     if state.LayoutNav then state.LayoutNav() end
+    if state.PaintGroupBadges then state.PaintGroupBadges() end
     local root = K.Root(state.page)
     for _, item in ipairs(state.navItems) do
         PaintItem(item, not state.searching and root ~= nil and item.page.key == root.key)
@@ -1120,7 +1499,11 @@ local function ShowResults(on)
 end
 
 -- Goes to a page, and to one of its rows: scrolls to it and marks it briefly. Changes nothing.
-function UI.Navigate(key, rowId)
+function UI.Navigate(key, rowId, destination)
+    -- Exact-setting callers keep their route when a Home utility moves into
+    -- the Global Appearance workspace.
+    local requested = rowId and K.rowsById[rowId]
+    if key == "overview" and requested and requested.page == "globalAppearance" then key = requested.page end
     local page = K.pages[key] or K.pages.overview
     if not page then return end
     Wg.CloseMenu()
@@ -1136,8 +1519,14 @@ function UI.Navigate(key, rowId)
         ShowResults(false)
         changed = true
     end
+    local previousView = state.views[page.key]
+    local requestedSection = requested and (requested.kind == "header" and requested or requested.section)
+    local newDestination = destination or (requestedSection and Design.TaskFor(page, requestedSection:GetName()))
+    local switchingDestination = previousView and previousView.experience and newDestination and previousView.task ~= newDestination
     if changed then
         if Companion then Companion.Hide() end
+    end
+    if changed or switchingDestination then
         Wg.ColorPicker.Cancel()   -- a color being picked belongs to the page it was opened on
         if Previews then Previews.StopAll() end   -- and a sample playing, to the page it plays on
     end
@@ -1155,6 +1544,11 @@ function UI.Navigate(key, rowId)
     end
     if scroll.materialRail then scroll.materialRail:SetShown(page.def.materialHeader == true) end
     local view = state.views[page.key] or Perf.Call("settings.page.build", BuildView, page)
+    if view.experience and view.tasks then
+        if destination then
+            for _, entry in ipairs(view.tasks) do if entry[1] == destination then view.task = destination; break end end
+        elseif changed and not rowId and visitKind ~= "restore" then view.task = view.tasks[1][1] end
+    end
     for k, other in pairs(state.views) do
         other.frame:SetShown(k == page.key)
         if other.chrome then other.chrome:SetShown(k == page.key) end
@@ -1163,10 +1557,14 @@ function UI.Navigate(key, rowId)
     end
     local row = rowId and K.rowsById[rowId]
     if row and row.page ~= page.key then row = nil end
+    if row and view.inspector then
+        view.inspectionPart = Design.InspectorPart(page, row.id) or view.inspectionPart
+    end
     -- a card's rule asked for by search or a link: its card opens first, so the row can be shown and marked
     if row and view.qol then view.cardRenderer.Reveal(view, nil, row)
     elseif row and row.ruleOf and Cards then Cards.Reveal(view, view.sectionsById[row.ruleOf.id], row) end
     if row then
+        if page.key == "overview" and view.hero then view.hero.shown="home";view.hero.utilities=true end
         local target = view.rows[row.id]
         local section = target and target.section or view.sectionsById[SectionId(page, row.kind == "header" and row or row.section)]
         if section and section.collapsible then section.expanded = true end
@@ -1176,19 +1574,25 @@ function UI.Navigate(key, rowId)
         local ok, err = pcall(page.def.onShow)
         if not ok then R.Fault("settings page " .. page.key, err) end
     end
+    if R.SettingsDiscovery and visitKind ~= "restore" and not UI.ReviewPrivacy() then
+        R.SettingsDiscovery.Visit(page.key, row and row.id)
+    end
     Layout(view)
+    if Companion and Companion.FocusRow and row then Companion.FocusRow(page.key, row.id) end
     -- Quick access learns from a visit the player made: not the window returning to its last page, not the same feature
     -- again (a tab of it, a row on it), and only for a feature (Home and the configuration pages are not offered).
-    if QA and visitKind ~= "restore" then
+    if QA and visitKind ~= "restore" and not UI.ReviewPrivacy() then
         local root = K.Root(page.key)
-        if root and (visitKind == "open" or fromRoot ~= root) and QA.Eligible(root, state.pinned or {}) and QA.Visit(root.key)
+        if root and (visitKind == "open" or fromRoot ~= root) and QA.Eligible(root) and QA.Visit(root.key)
             and state.RefreshQuick then
             state.RefreshQuick()
         end
     end
+    if state.LayoutNav and (changed or rowId or visitKind == "open") then state.LayoutNav(false, true) end
     PaintNav()
     -- a page returned to is where it was left; a row asked for is scrolled to below
-    if arriving and not row then ScrollTo(state.scrollOf[page.key] or 0) end
+    if destination and visitKind ~= "restore" then ScrollTo(0)
+    elseif arriving and not row then ScrollTo(state.scrollOf[page.key] or 0) end
     -- The new page's content eases in; the page is already there and answering. Not while the window itself
     -- is still opening (one fade, not two), and not for a row on the page already shown.
     if changed and view.fade then
@@ -1223,97 +1627,189 @@ end
 
 local function BuildNav()
     local list = CreateFrame("ScrollFrame", nil, nav)
-    list:SetPoint("TOPLEFT", 6, -8)
+    list:SetPoint("TOPLEFT", 6, -110)
     list:SetPoint("BOTTOMRIGHT", -6, 52)
     list:EnableMouseWheel(true)
     local child = CreateFrame("Frame", nil, list)
     child:SetWidth(NAV_W - 12)
     list:SetScrollChild(child)
-    local byKey = {}
-    for _, page in ipairs(K.SidebarOrder()) do
-        local item = CreateFrame("Button", nil, child)
+    local byKey, quickRows, groups = {}, {}, {}
+    local shortLabels={classBars="Class resource bars",sharing="Sharing",cozyBag="Cozy Bag",targetArt="Target portrait",classPortrait="Class portrait"}
+    local function MakeItem(page, shortcut)
+        local pinned = page.group == "home"
+        local item = CreateFrame("Button", nil, pinned and nav or child)
+        item.pinned = pinned
         item:SetHeight(NAV_ROW)
-        item.page = page
-        M.NavItem(item)
-        item.hoverFade = Motion.Fader(function(x) item.hover:SetAlpha(x * 0.55) end, 0)
+        item.page, item.shortcut = page, shortcut
         item.icon = item:CreateTexture(nil, "ARTWORK")
         item.icon:SetSize(NAV_ICON, NAV_ICON)
-        item.icon:SetPoint("LEFT", 12, 0)
-        local drawn = Icons and page.def.icon and Icons.Apply(item.icon, page.def.icon, NAV_ICON)
-        item.icon:SetShown(drawn and true or false)
+        local indent = pinned and 8 or 20
+        if page.key == "mapToolbar" or page.key == "worldMap" then indent = 30 end
+        item.icon:SetPoint("LEFT", indent, 0)
+        item.icon:SetShown(Icons and page.def.icon and Icons.Apply(item.icon, page.def.icon, NAV_ICON) and true or false)
         item.text = Wg.Text(item, "body")
-        M.ReminderFont(item.text, 15, true)
-        item.text:SetPoint("LEFT", 12 + NAV_ICON + 10, 0)
+        M.ReminderFont(item.text, pinned and 15 or 14, pinned)
+        item.text:SetPoint("LEFT", indent + NAV_ICON + 7, 0)
         item.text:SetPoint("RIGHT", -6, 0)
-        item.text:SetWordWrap(false)
-        item.text:SetText(page.nav)
-        item:SetScript("OnEnter", function(self) self.hovered = true; PaintNav() end)
-        item:SetScript("OnLeave", function(self) self.hovered = false; PaintNav() end)
-        item:SetScript("OnMouseDown", function() R:PlayMenuSound() end)
+        item.text:SetWordWrap(true)
+        item.text:SetText(shortLabels[page.key] or page.nav)
+        I.Tip(item, page.name, function()
+            local badge = R.SettingsDiscovery and R.SettingsDiscovery.Badge(page.key)
+            local description = page.def.description or ""
+            return badge and (description .. "\n\n" .. badge .. " · See What's New") or description
+        end)
         item:SetScript("OnClick", function(self) UI.Navigate(self.page.key) end)
+        M.NavItem(item)
+        item.badge = Wg.Text(item, "meta")
+        item.badge:SetPoint("RIGHT", -8, 0)
+        item.badge:SetWidth(10)
+        item.badge:SetJustifyH("CENTER")
+        item.badge:SetText("•")
+        Wg.Color(item.badge, pal.bronzeText)
+        item.labelWidth = NAV_W - 12 - indent - NAV_ICON - 30
+        item.text:SetWidth(item.labelWidth)
+        item.text:ClearAllPoints()
+        item.text:SetPoint("LEFT", indent + NAV_ICON + 7, 0)
+        item.navHeight=math.max(NAV_ROW,math.ceil((item.text:GetStringHeight() or 15)+6))
+        item:SetHeight(item.navHeight)
+        item.hoverFade = Motion.Fader(function(x) item.hover:SetAlpha(x * 0.55) end, 0)
+        item:HookScript("OnEnter", function(self) self.hovered = true; PaintNav() end)
+        item:HookScript("OnLeave", function(self) self.hovered = false; PaintNav() end)
+        item:HookScript("OnHide", function(self) self.hovered = false end)
         state.navItems[#state.navItems + 1] = item
-        byKey[page.key] = item
+        return item
     end
-    local groups = {
-        { label = "Everyday", keys = { "notifications", "reminders", "healerWatch", "qol" } },
-        { label = "Adventure", keys = { "chronicle", "navigation", "fishing" } },
-        { label = "Tools", keys = { "workshop", "magicInventory", "auction" } },
-        { label = "Quick access", keys = {}, tip = "Features you visit often or recently." },
-        { label = "More features", keys = {} },
-    }
-    local quickGroup, moreGroup = groups[4], groups[5]
-    for _, group in ipairs(groups) do
-        group.frame = CreateFrame("Frame", nil, child)
-        group.frame:SetHeight(NAV_GROUP)
-        local rule = Wg.Solid(group.frame, "BORDER", pal.bronzeLo, .3)
-        rule:SetHeight(1); rule:SetPoint("TOPLEFT", 10, 0); rule:SetPoint("TOPRIGHT", -10, 0)
-        local text = M.ReminderFont(Wg.Text(group.frame, "meta"), 12)
-        text:SetPoint("TOPLEFT", 12, -10); text:SetText(group.label:upper())
-        if group.tip then
-            group.frame:EnableMouse(true)
-            I.Tip(group.frame, group.label, group.tip)
+    for _, page in ipairs(K.SidebarOrder()) do
+        byKey[page.key] = MakeItem(page)
+    end
+
+    local quick = { label = "Quick access", keys = {} }
+    for _, category in ipairs(K.GROUPS) do
+        local pages = K.GroupPages(category.key)
+        if category.key ~= "home" and #pages > 0 then
+            groups[#groups + 1] = { key = category.key, icon = category.icon, label = category.label, pages = pages, expanded = false }
         end
     end
-    local pinned = { overview = true }
-    for _, group in ipairs(groups) do for _, key in ipairs(group.keys) do pinned[key] = true end end
-    state.pinned = pinned
-    -- Quick access: looked at when the window opens and when a visit is counted, never otherwise. A change only
-    -- marks the list to be laid out again.
+    local maps = {key="maps", icon="mapsNavigation", label="Maps", pages={}, expanded=true}
+    for _, key in ipairs({"mapToolbar", "worldMap"}) do if byKey[key] then maps.pages[#maps.pages+1]=byKey[key].page end end
+    local function Heading(group)
+        local button = CreateFrame("Button", nil, child)
+        button:SetHeight(NAV_GROUP)
+        group.frame = button
+        local text = Wg.Text(button, "body")
+        M.ReminderFont(text, 14, true)
+        local indent = group == maps and 20 or 8
+        local labelX = group.icon and indent + 30 or indent
+        if group.icon then
+            local icon = button:CreateTexture(nil, "ARTWORK")
+            icon:SetSize(24,24); icon:SetPoint("LEFT",indent,0); Icons.Apply(icon,group.icon,24)
+        end
+        text:SetPoint("LEFT", labelX, 0)
+        group.labelWidth = NAV_W-12-labelX-22
+        text:SetWidth(group.labelWidth); text:SetWordWrap(true)
+        text:SetText(group.label)
+        group.text, button.text = text, text
+        if group.pages then
+            group.arrow = Wg.Text(button, "body")
+            group.arrow:SetPoint("RIGHT", -8, 0)
+            group.badge = Wg.Text(button, "meta")
+            group.badge:SetPoint("RIGHT", group.arrow, "LEFT", -6, 0)
+            group.badge:SetWidth(10)
+            group.badge:SetJustifyH("CENTER")
+            group.badge:SetText("•")
+            Wg.Color(group.badge, pal.bronzeText)
+            text:SetWidth(group.labelWidth - 10)
+            button:SetScript("OnClick", function()
+                group.expanded = not group.expanded
+                if group.expanded and group ~= maps then
+                    for _, other in ipairs(groups) do if other ~= group then other.expanded = false end end
+                end
+                state.LayoutNav(true)
+            end)
+            I.Tip(button, group.label, "Show or hide this category's features.")
+            M.NavItem(button)
+            if R.QuietForged then R.QuietForged.Font(text,"navigation",14) end
+        else
+            I.Tip(button, group.label, "Features you visit often or recently.")
+        end
+        group.height=math.max(NAV_GROUP,math.ceil((text:GetStringHeight() or 14)+8))
+        button:SetHeight(group.height)
+    end
+    Heading(quick)
+    for _, group in ipairs(groups) do Heading(group) end
+    Heading(maps)
+    state.PaintGroupBadges = function()
+        for _, group in ipairs(groups) do
+            local badge = R.SettingsDiscovery and R.SettingsDiscovery.GroupBadge(group.key)
+            group.badge:SetShown(badge ~= nil)
+        end
+    end
     local quickSig, laidQuick = "", nil
     state.RefreshQuick = function()
-        local keys = QA.Suggest(function(key) return byKey[key] ~= nil and QA.Eligible(K.pages[key], pinned) end)
-        quickGroup.keys = { unpack(keys) }
-        quickSig = table.concat(keys, ",")
+        quick.keys = QA.Suggest(function(key) return byKey[key] ~= nil and QA.Eligible(K.pages[key]) end)
+        quickSig = table.concat(quick.keys, ",")
+        for _, key in ipairs(quick.keys) do
+            if not quickRows[key] then quickRows[key] = MakeItem(K.pages[key], true) end
+        end
     end
     local lastRoot
-    state.LayoutNav = function()
+    state.LayoutNav = function(force, reveal)
         local root = K.Root(state.page)
         local rootKey = root and root.key or ""
-        if lastRoot == rootKey and laidQuick == quickSig then return end
+        local changed = lastRoot ~= rootKey
+        if (changed or reveal) and root then
+            for _, group in ipairs(groups) do
+                if changed and root.group ~= "home" then group.expanded = group.key == root.group
+                elseif group.key == root.group and not group.expanded then group.expanded, force = true, true end
+            end
+            if (root.key == "mapToolbar" or root.key == "worldMap") and not maps.expanded then maps.expanded,force=true,true end
+        end
+        if not force and not changed and laidQuick == quickSig then return end
         lastRoot, laidQuick = rootKey, quickSig
         for _, item in ipairs(state.navItems) do item:Hide() end
         local y = 0
-        local function Place(key)
-            local item = byKey[key]
-            if not item then return end
+        local function Place(item, height)
             item.navTop = y
-            item:ClearAllPoints(); item:SetPoint("TOPLEFT", 0, -y); item:SetPoint("TOPRIGHT", 0, -y)
-            item:Show(); y = y + NAV_ROW
+            item:ClearAllPoints()
+            item:SetPoint("TOPLEFT", 0, -y)
+            item:SetPoint("TOPRIGHT", 0, -y)
+            item:Show()
+            y = y + height
         end
-        Place("overview")
-        -- the page being shown, when it has no row of its own above (a shortcut already is its row)
-        local listed = {}
-        for _, key in ipairs(quickGroup.keys) do listed[key] = true end
-        moreGroup.keys = root and not pinned[root.key] and not listed[root.key] and { root.key } or {}
+        local pinnedY = 8
+        for _, page in ipairs(K.GroupPages("home")) do
+            local item = byKey[page.key]
+            item:ClearAllPoints(); item:SetPoint("TOPLEFT",nav,"TOPLEFT",6,-pinnedY);item:SetPoint("TOPRIGHT",nav,"TOPRIGHT",-6,-pinnedY)
+            item.navTop = pinnedY - 110; item:Show();pinnedY=pinnedY+item.navHeight
+        end
+        list:ClearAllPoints();list:SetPoint("TOPLEFT", 6, -pinnedY-6);list:SetPoint("BOTTOMRIGHT",-6,52)
+        maps.frame:Hide()
+        quick.frame:SetShown(#quick.keys > 0)
+        if #quick.keys > 0 then
+            Place(quick.frame, quick.height)
+            for _, key in ipairs(quick.keys) do Place(quickRows[key], quickRows[key].navHeight) end
+        end
         for _, group in ipairs(groups) do
-            local exists = false
-            for _, key in ipairs(group.keys) do if byKey[key] then exists = true end end
-            group.frame:SetShown(exists)
-            if exists then
-                y = y + 10
-                group.frame:ClearAllPoints(); group.frame:SetPoint("TOPLEFT", 0, -y); group.frame:SetPoint("TOPRIGHT", 0, -y)
-                y = y + NAV_GROUP
-                for _, key in ipairs(group.keys) do Place(key) end
+            Place(group.frame, group.height)
+            group.frame.sel:Hide()
+            group.arrow:SetText(group.expanded and "−" or "+")
+            Wg.Color(group.text, group.expanded and pal.bronzeText or pal.text)
+            Wg.Color(group.arrow, group.expanded and pal.bronzeText or pal.textDim)
+            if group.expanded then
+                local mapsPlaced = false
+                for _, page in ipairs(group.pages) do
+                    if page.key == "mapToolbar" or page.key == "worldMap" then
+                        if not mapsPlaced then
+                            Place(maps.frame,maps.height); mapsPlaced=true
+                            maps.arrow:SetText(maps.expanded and "−" or "+")
+                            maps.frame.sel:Hide()
+                            Wg.Color(maps.text, maps.expanded and pal.bronzeText or pal.text)
+                            Wg.Color(maps.arrow, maps.expanded and pal.bronzeText or pal.textDim)
+                            maps.badge:Hide()
+                            if maps.expanded then for _, map in ipairs(maps.pages) do Place(byKey[map.key],byKey[map.key].navHeight) end end
+                        end
+                    else Place(byKey[page.key], byKey[page.key].navHeight) end
+                end
             end
         end
         child:SetHeight(y + 4)
@@ -1321,26 +1817,26 @@ local function BuildNav()
         local offset = math.min(most, list:GetVerticalScroll())
         local selected = root and byKey[root.key]
         local height = list:GetHeight()
-        if selected and height > 0 then
+        if (changed or reveal) and selected and not selected.pinned and selected:IsShown() and height > 0 then
             if selected.navTop < offset then offset = selected.navTop
-            elseif selected.navTop + NAV_ROW > offset + height then offset = selected.navTop + NAV_ROW - height end
+            elseif selected.navTop + selected.navHeight > offset + height then offset = selected.navTop + selected.navHeight - height end
         end
         list:SetVerticalScroll(math.max(0, math.min(most, offset)))
     end
-    local all = CreateFrame("Button", nil, nav)
+    local all = Wg.Button(nav, R.LayoutsLauncher and "Layout setup" or "All features...", NAV_W - 12, "secondary")
     all:SetPoint("BOTTOMLEFT", 6, 8); all:SetPoint("BOTTOMRIGHT", -6, 8); all:SetHeight(38)
-    M.MaterialHover(all)
-    local text = M.ReminderFont(Wg.Text(all, "body"), 15)
-    text:SetPoint("LEFT", 18, 0); text:SetText("All features...")
-    all.text = text
+    all.craftLabelInset = 40
+    M.ReminderFont(all.text, 15)
+    local layoutIcon=all:CreateTexture(nil,"OVERLAY");layoutIcon:SetSize(24,24);layoutIcon:SetPoint("LEFT",8,0);Icons.Apply(layoutIcon,"settingsLayout",24)
+    R.SettingsCraft.Control(all, "action")
+    all.text:ClearAllPoints()
+    all.text:SetPoint("LEFT", 40, 0)
+    all.text:SetWidth(NAV_W - 62)
+    all.text:SetJustifyH("LEFT")
     all:SetScript("OnClick", function()
-        UI.Navigate("overview")
-        local view = state.views.overview
-        view.hero.shown = "explore"
-        Layout(view)
-        ScrollTo(0)
+        if R.LayoutsLauncher and K.OpenLayoutSetup then K.OpenLayoutSetup() else UI.Navigate("explore"); ScrollTo(0) end
     end)
-    I.Tip(all, "All features", "Browse every TwichUI feature, including class tools, map options, profiles and troubleshooting.")
+    I.Tip(all, R.LayoutsLauncher and "Layout setup" or "All features", R.LayoutsLauncher and "Open the layout setup workflow." or "Browse every TwichUI feature.")
     list:SetScript("OnMouseWheel", function(self, delta)
         local most = math.max(0, child:GetHeight() - self:GetHeight())
         self:SetVerticalScroll(math.max(0, math.min(most, self:GetVerticalScroll() - delta * NAV_ROW * 2)))
@@ -1353,12 +1849,17 @@ end
 -- Search results
 ---------------------------------------------------------------------------
 local resultRows = {}
+local PaintSelection
+
+local function ResultListWidth()
+    return state.w >= 600 and math.floor(state.w * .64)-10 or state.w
+end
 
 local function ResultWidth(row)
-    row:SetWidth(state.w)
-    row.label:SetWidth(state.w - 220)
-    row.context:SetWidth(state.w - 220)
-    row.desc:SetWidth(state.w - 24)
+    local width = ResultListWidth()
+    row:SetWidth(width)
+    row.label:SetWidth(width-60)
+    row.context:SetWidth(width-60)
 end
 
 local function ResultRow(i)
@@ -1373,25 +1874,20 @@ local function ResultRow(i)
     row.bar:SetWidth(2)
     row.bar:SetPoint("TOPLEFT", 0, -4)
     row.bar:SetPoint("BOTTOMLEFT", 0, 4)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(26, 26)
+    row.icon:SetPoint("TOPLEFT", 10, -8)
     row.label = Wg.Text(row, "body")
-    row.label:SetPoint("TOPLEFT", 12, -6)
+    row.label:SetPoint("TOPLEFT", 46, -6)
     row.label:SetWidth(CONTENT_W - 220)
-    row.label:SetWordWrap(false)
+    row.label:SetWordWrap(true);row.label:SetMaxLines(2)
     row.context = Wg.Text(row, "meta")
     row.context:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -3)
     row.context:SetWidth(CONTENT_W - 220)
-    row.context:SetWordWrap(false)
-    -- what the feature does, in its own sentence (a card's, a section's or a page's), when there is one
-    row.desc = Wg.Text(row, "small")
-    row.desc:SetPoint("TOPLEFT", row.context, "BOTTOMLEFT", 0, -3)
-    row.desc:SetWidth(CONTENT_W - 24)
-    row.desc:SetWordWrap(true)
-    row.note = Wg.Text(row, "meta")
-    row.note:SetPoint("TOPRIGHT", -10, -8)
-    row.note:SetWidth(196)
-    row.note:SetJustifyH("RIGHT")
+    row.context:SetWordWrap(true);row.context:SetMaxLines(2)
     M.MaterialHover(row, function() return not row.selected end)
     row:HookScript("OnEnter", function(self)
+        if state.searching and self.result then state.selected=i;PaintSelection() end
         local e = self.result and self.result.entry
         if e and e.desc and GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1407,7 +1903,7 @@ local function ResultRow(i)
     return row
 end
 
-local function PaintSelection()
+PaintSelection = function()
     for i, row in ipairs(resultRows) do
         local selected = row:IsShown() and i == state.selected
         row.selected = selected
@@ -1415,51 +1911,86 @@ local function PaintSelection()
         row.sel:SetShown(selected)
         row.bg:SetColorTexture(0, 0, 0, 0)
     end
+    local detail=resultsView.detail
+    if not detail then return end
+    local result=state.results[state.selected]
+    detail:SetShown(result~=nil and state.w>=600)
+    if not result then return end
+    local e=result.entry
+    detail.title:SetText(Search.Highlight(e.label, state.resultQuery))
+    detail.context:SetText(Search.Highlight(e.breadcrumb, state.resultQuery))
+    Icons.Apply(detail.icon,e.icon,40)
+    detail.description:SetText(R.SettingsDesign.Summary(e.desc or K.pages[e.page].def.description or ""))
+    local setting=e.row and e.row.data and e.row.data.setting
+    local ok,value=false,nil
+    if setting and not UI.ReviewPrivacy() then ok,value=pcall(K.ValueText,setting) end
+    detail.note:SetText(Search.Note(e) or (ok and value and ("Current: "..value)) or "")
 end
 
 local function DrawResults(query)
     local pt = Perf.on and Perf.Start("settings.search")
-    local results = Search.Run(query)
-    state.results, state.selected = results, 1
-    local y = 4
-    resultsView.title:SetText(#results == 0
-        and ("Nothing matches \"" .. query .. "\".")
-        or (#results == 1 and "1 result" or (#results .. " results")))
-    resultsView.help:SetText(#results == 0
-        and "Try fewer or shorter words, or a feature's name, such as \"pins\", \"chronicle\" or \"sound\"."
-        or "Enter opens the highlighted one; Up and Down move between them. Choosing one shows it on its page and changes nothing.")
-    y = y + (resultsView.title:GetStringHeight() or 16) + 4 + (resultsView.help:GetStringHeight() or 12) + 14
-    local alsoShown = false
-    resultsView.also:Hide()
-    for i, result in ipairs(results) do
-        if result.tipOnly and not alsoShown then
-            alsoShown = true
-            resultsView.also:ClearAllPoints()
-            resultsView.also:SetPoint("TOPLEFT", 4, -y - 4)
-            resultsView.also:Show()
-            y = y + 24
-        end
-        local row = ResultRow(i)
-        local e = result.entry
-        row.result = result
-        row.label:SetText(e.label)
-        row.context:SetText(e.kind == "page" and ("Page" .. Search.SEP .. (e.context or "")) or e.context)
-        row.desc:SetText(R.SettingsDesign.Summary(e.desc))
-        row.desc:SetShown(e.desc ~= nil)
-        row:SetHeight(e.desc and (46 + row.desc:GetStringHeight()) or 42)
-        local note = Search.Note(e)
-        row.note:SetText(note or "")
-        Wg.Color(row.note, note and pal.danger.text or pal.stone)
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 0, -y)
-        row:Show()
-        y = y + row:GetHeight() + 2
+    if state.resultQuery~=query then state.resultQuery=query;state.expandedResults=false end
+    local results=Search.Run(query)
+    local groups=Search.Groups(results,state.expandedResults)
+    state.results,state.selected={},1
+    local y=4
+    resultsView.title:SetText("Search: "..query:gsub("|","||"));resultsView.title:SetWidth(ResultListWidth()-8);resultsView.title:SetWordWrap(true)
+    resultsView.help:SetText(#results==0 and "No matches. Try a feature or setting name." or (#results.." matches · Enter to open · ↑ ↓ to select"))
+    y=y+(resultsView.title:GetStringHeight() or 16)+4+(resultsView.help:GetStringHeight() or 12)+14
+    local width=ResultListWidth()
+    local detail=resultsView.detail
+    if not detail then
+        detail=CreateFrame("Frame",nil,resultsView,"BackdropTemplate");resultsView.detail=detail
+        if R.QuietForged then R.QuietForged.Panel(detail) else M.PanelFace(detail,"card") end
+        detail.icon=detail:CreateTexture(nil,"ARTWORK");detail.icon:SetSize(40,40);detail.icon:SetPoint("TOP",0,-12)
+        detail.title=Wg.Text(detail,"title");detail.title:SetPoint("TOPLEFT",12,-62);detail.title:SetWordWrap(true);detail.title:SetMaxLines(2)
+        detail.context=Wg.Text(detail,"meta");detail.context:SetPoint("TOPLEFT",detail.title,"BOTTOMLEFT",0,-5);detail.context:SetWordWrap(true)
+        detail.description=Wg.Text(detail,"body");detail.description:SetPoint("TOPLEFT",detail.context,"BOTTOMLEFT",0,-13);detail.description:SetWordWrap(true);detail.description:SetMaxLines(4)
+        detail.note=Wg.Text(detail,"small");detail.note:SetPoint("TOPLEFT",detail.description,"BOTTOMLEFT",0,-12);detail.note:SetWordWrap(true);detail.note:SetMaxLines(3)
+        detail.open=Wg.Button(detail,"Open result",132,"secondary",function() UI.Go(state.results[state.selected]) end)
+        detail.open:SetScript("OnClick",function() UI.Go(state.results[state.selected]) end)
+        detail.open:SetPoint("BOTTOMLEFT",12,12)
     end
-    for i = #results + 1, #resultRows do resultRows[i]:Hide() end
-    resultsView:SetHeight(y + 8)
-    content:SetHeight(y + 8 + SHIFT_Y)
-    scroll:SetVerticalScroll(0)
-    PaintSelection()
+    local dw=state.w-width-14
+    detail:ClearAllPoints();detail:SetPoint("TOPLEFT",width+14,-y)
+    detail:SetSize(math.max(1,dw),300)
+    for _,fs in ipairs({detail.title,detail.context,detail.description,detail.note}) do fs:SetWidth(math.max(1,dw-24)) end
+    resultsView.groupHeadings=resultsView.groupHeadings or {}
+    for groupIndex,group in ipairs(groups) do
+        local heading=resultsView.groupHeadings[groupIndex]
+        if not heading then heading=Wg.Text(resultsView,"heading");resultsView.groupHeadings[groupIndex]=heading end
+        heading:SetText(group.name.."  ("..group.count..")")
+        heading:ClearAllPoints();heading:SetPoint("TOPLEFT",4,-y);heading:Show();y=y+25
+        for _,result in ipairs(group.results) do
+            local i=#state.results+1;state.results[i]=result
+            local row=ResultRow(i);local e=result.entry
+            row.result=result;ResultWidth(row)
+            row.label:SetText(Search.Highlight(e.label,query))
+            row.context:SetText(Search.Highlight(e.breadcrumb or e.context, query))
+            row.icon:SetShown(Icons and e.icon and Icons.Apply(row.icon,e.icon,26) and true or false)
+            row:SetHeight(math.max(42,row.label:GetStringHeight()+row.context:GetStringHeight()+12))
+            row:ClearAllPoints();row:SetPoint("TOPLEFT",0,-y);row:Show();y=y+row:GetHeight()+2
+        end
+        y=y+8
+    end
+    for i=#groups+1,#resultsView.groupHeadings do resultsView.groupHeadings[i]:Hide() end
+    for i=#state.results+1,#resultRows do resultRows[i]:Hide() end
+    if not resultsView.more then
+        resultsView.more=Wg.Button(resultsView,"Show all matches",180,"secondary")
+    end
+    local hidden=#state.results<#results
+    resultsView.more:SetShown(hidden or (state.expandedResults and #results>0))
+    if resultsView.more:IsShown() then
+        resultsView.more:SetScript("OnClick",function() state.expandedResults=not state.expandedResults;DrawResults(state.resultQuery) end)
+        if resultsView.more.SetLabel then resultsView.more:SetLabel(state.expandedResults and "Show fewer matches" or "Show all matches")
+        else resultsView.more.text:SetText(state.expandedResults and "Show fewer matches" or "Show all matches") end
+        resultsView.more:ClearAllPoints()
+        if state.w>=600 then resultsView.more:SetPoint("TOPRIGHT",0,-4)
+        else resultsView.more:SetPoint("TOPLEFT",0,-y);y=y+38 end
+    end
+    if #state.results>0 and state.w>=600 then y=math.max(y,356) end
+    resultsView:SetHeight(y+8);content:SetHeight(y+8+SHIFT_Y)
+    scroll:SetVerticalScroll(0);PaintSelection()
     if pt then Perf.Stop(pt) end
 end
 
@@ -1474,6 +2005,7 @@ function UI.SetQuery(text)
     if state.clearing then return end
     text = (text or ""):gsub("^%s+", "")
     if text == "" then
+        state.resultQuery=nil
         if state.searching then
             ShowResults(false)
             local view = state.views[state.page]
@@ -1553,7 +2085,8 @@ local function BuildFooter()
     footer:SetPoint("BOTTOMLEFT", PAD, CB)
     footer:SetPoint("BOTTOMRIGHT", -(PAD + 4), CB)   -- ends before the resize grip
     footer:SetHeight(FOOTER_H - 12)
-    M.Band(footer)
+    if win.settingsCenterNative then R.DesignComponents.Material(R.QuietForged.Context(win),footer,"charcoal_panel","panel")
+    else M.Band(footer) end
     local rule = Wg.Solid(win, "BORDER", pal.bronzeLo, 0.6)   -- the footer sits on the frame's interior, under a quiet line
     rule:SetHeight(1)
     rule:SetPoint("BOTTOMLEFT", footer, "TOPLEFT", 0, 4)
@@ -1590,8 +2123,8 @@ end
 -- The window
 ---------------------------------------------------------------------------
 local function BuildSearch(header)
-    searchBox = Wg.EditBox(header, 260, 24)
-    searchBox:SetPoint("RIGHT", header, "RIGHT", -40, 0)
+    searchBox = win.settingsCenterNative and M.ReminderWidgets.EditBox(header,280,30) or Wg.EditBox(header, 260, 24)
+    searchBox:SetPoint("RIGHT", header, "RIGHT", win.settingsCenterNative and -58 or -40, 0)
     searchBox:SetTextInsets(24, 22, 0, 0)
     searchBox:SetMaxLetters(60)
     local icon = searchBox:CreateTexture(nil, "OVERLAY")
@@ -1600,6 +2133,7 @@ local function BuildSearch(header)
     icon:SetPoint("LEFT", 6, -1)
     icon:SetVertexColor(pal.stone[1], pal.stone[2], pal.stone[3])
     local hint = Wg.Text(searchBox, "meta")
+    if win.settingsCenterNative then R.QuietForged.Font(hint,"supporting") end
     hint:SetPoint("LEFT", 24, 0)
     hint:SetText("Search settings")
     local clear = CreateFrame("Button", nil, searchBox)
@@ -1650,7 +2184,7 @@ local function ApplySize(w, h)
     local cw = w - (WIDTH - CONTENT_W)
     if cw == state.w then
         local view = state.views[state.page]
-        if heightChanged and not state.searching and view and view.page.def.layoutOnHeightChange then Layout(view) end
+        if heightChanged and not state.searching and view and (view.sampleButton or view.page.def.layoutOnHeightChange) then Layout(view) end
         return
     end
     state.w = cw
@@ -1783,17 +2317,27 @@ local function BuildWindow()
     win:EnableMouse(true)
     if win.SetDontSavePosition then win:SetDontSavePosition(true) end
     win:Hide()
-    -- the shared frame and interior (FrameLook.lua), one level under the window so the window's own text is drawn over it
-    win.shell = F.Shell(win, { below = true, follow = true, legacy = true })
-    M.Window(win)
+    local Q,C=R.QuietForged,R.DesignComponents
+    win.settingsCenterNative=Q~=nil and C~=nil
+    if win.settingsCenterNative then
+        Q.Window(win);win.craftActive=true
+    else
+        win.shell = F.Shell(win, { below = true, follow = true, legacy = true })
+        M.Window(win)
+    end
 
     local header = CreateFrame("Frame", nil, win)
     header:SetPoint("TOPLEFT", RL, -RT)
     header:SetPoint("TOPRIGHT", -RR, -RT)
     header:SetHeight(HEADER_H - 4)
-    M.Band(header)
-    win.shell:Sheen():Place(header, 0, 0, 0, 0)
-    win.shell:Groove():Place(header, "BOTTOM", 0, 0, 0)
+    if win.settingsCenterNative then
+        local seam=C.Fill(Q.Context(win),header,"separator",.85,"ARTWORK")
+        seam:ClearAllPoints();seam:SetHeight(1);seam:SetPoint("BOTTOMLEFT");seam:SetPoint("BOTTOMRIGHT")
+    else
+        M.Band(header)
+        win.shell:Sheen():Place(header, 0, 0, 0, 0)
+        win.shell:Groove():Place(header, "BOTTOM", 0, 0, 0)
+    end
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart", function() win:StartMoving() end)
@@ -1812,7 +2356,11 @@ local function BuildWindow()
     local sub = Wg.Text(header, "meta")
     sub:SetPoint("BOTTOMLEFT", brand, "BOTTOMRIGHT", 10, 2)
     sub:SetText("Settings")
-    local close = F.Close(header, function() UI.Close() end)
+    if win.settingsCenterNative then
+        crest:SetSize(40,40);Q.Font(brand,"windowTitle");Q.Font(sub,"sectionTitle",17)
+        brand:SetSize(110,34);sub:SetSize(110,24)
+    end
+    local close = win.settingsCenterNative and C.CloseButton(Q.Context(win),header,function() UI.Close() end) or F.Close(header, function() UI.Close() end)
     close:SetPoint("RIGHT", header, "RIGHT", -10, 0)
     I.Tip(close, "Close", "Closes the settings. Your changes are already saved.")
     local searchHint = BuildSearch(header)
@@ -1822,14 +2370,20 @@ local function BuildWindow()
     nav:SetPoint("TOPLEFT", PAD, -PAGE_TOP)
     nav:SetPoint("BOTTOMLEFT", PAD, PAGE_BOTTOM_Y)
     nav:SetWidth(NAV_W)
-    Wg.Surface(nav, pal.nav, 0.97, pal.bronzeLo, 0.5)
-    Wg.Recess(nav, 1.3)   -- the list sits pressed into the window
-    M.Nav(nav)
+    if win.settingsCenterNative then
+        C.Material(Q.Context(win),nav,"charcoal_panel","panel")
+        local divider=C.Fill(Q.Context(win),nav,"separator",.75,"ARTWORK")
+        divider:ClearAllPoints();divider:SetWidth(1);divider:SetPoint("TOPRIGHT");divider:SetPoint("BOTTOMRIGHT")
+    else
+        Wg.Surface(nav, pal.nav, 0.97, pal.bronzeLo, 0.5)
+        Wg.Recess(nav, 1.3)
+        M.Nav(nav)
+    end
 
     local well = CreateFrame("Frame", nil, win)
     well:SetPoint("TOPLEFT", nav, "TOPRIGHT", 12, 0)
     well:SetPoint("BOTTOMRIGHT", -PAD, PAGE_BOTTOM_Y)
-    M.Well(well)
+    if win.settingsCenterNative then C.Material(Q.Context(win),well,"charcoal_panel","panel") else M.Well(well) end
     local area = CreateFrame("Frame", nil, win)
     area:SetAllPoints(well)
     pageArea = area
@@ -1854,13 +2408,14 @@ local function BuildWindow()
     resultsView.help = Wg.Text(resultsView, "small")
     resultsView.help:SetPoint("TOPLEFT", resultsView.title, "BOTTOMLEFT", 0, -4)
     resultsView.help:SetWidth(CONTENT_W - 8)
-    resultsView.also = Wg.Text(resultsView, "meta")
-    resultsView.also:SetText("ALSO MENTIONED IN")
+
 
     BuildNav()
     BuildFooter()
-    win.materialHosts = { { win.shell, "outer", -3, win.shell.interior }, { header, "header", -2 },
-        { nav, "outer", 2 }, { well, "editor", 3 }, { footer, "header", -2 } }
+    if not win.settingsCenterNative then
+        win.materialHosts = { { win.shell, "outer", -3, win.shell.interior }, { header, "header", -2 },
+            { nav, "outer", 2 }, { well, "editor", 3 }, { footer, "header", -2 } }
+    end
     BuildGrip()
 
     -- The window fades in as it opens (opacity only: its position, anchors and scale are the game's and the
@@ -1992,7 +2547,7 @@ function UI.Open(page, setting, timing)
     local started = timing and timing.now()
     win:Show()
     win:Raise()
-    UI.Navigate(key, row and row.id or nil)
+    UI.Navigate(key, row and row.id or nil, timing and timing.destination)
     if timing then timing.record("navigate", (timing.now() - started) * 1000) end
 end
 
@@ -2014,6 +2569,7 @@ function UI.Refresh()
         local view = state.views[state.page]
         if view then Layout(view) end
     end
+    PaintNav()
     UI.RefreshFooter()
 end
 UI.RefreshValues = UI.Refresh

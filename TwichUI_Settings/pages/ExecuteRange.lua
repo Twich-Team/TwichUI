@@ -99,7 +99,7 @@ K.Page({
             local _, _, _, unavailable, pending = D.Status()
             if pending then return "A protected fill or bar needs layout: it waits until combat ends." end
             if unavailable then return "Health is restricted: active highlighting is hidden. Choose Marker or Both to keep the threshold visible." end
-            return "Only visible, recognised EllesmereUI bars attach. Missing or incompatible providers safely show nothing. Status updates when this page refreshes."
+            return "Works on EllesmereUI's own health bars only. Other unit frames are left as they are."
         end)
         K.Header("Protected health and combat", "The game may withhold enemy health, including during combat. The active edge and health highlight hide whenever health is secret or unreadable; they never guess. The marker and execute zone need no health reading. When a protected active fill needs resizing in combat, it falls back to the existing active edge until safe layout is possible. The unchanged marker and zone remain available. Enabling on a protected target bar or changing its layout in combat waits until combat ends. Existing unchanged markers follow their bar's position and scale.")
         K.ResetButton("Execute Range settings", resettable, C.ResetSettings,

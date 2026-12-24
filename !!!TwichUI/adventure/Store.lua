@@ -61,6 +61,7 @@ S.DEFAULTS = {
     trackerCustomLook = false,   -- draw the tracker's frame with the look chosen in Settings (TwichUIDB.ui.adventureTrackerLook)
     trackerStrata = "MEDIUM", trackerFont = "default", trackerTextScale = 100,
     trackerPadding = 8, trackerTextColorOn = false, trackerTextColor = "ffffffff",
+    trackerFrameScale = 100,   -- percent size of the Quiet Forged frame's corners and rails
     trackerEmblem = true,
     trackerProgress = true,
     trackerHoverControls = false,
@@ -86,7 +87,7 @@ S.LOOK_DEFAULTS = {
 S.STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
 S.STRATA_SET = {}
 for _, name in ipairs(S.STRATA) do S.STRATA_SET[name] = true end
-S.LIMITS_UI = { trackerScale = { 0.6, 1.6 }, trackerOpacity = { 0, 100 }, trackerTextScale = { 60, 160 }, trackerPadding = { 0, 32 }, trackerX = { -4000, 4000 }, trackerY = { -4000, 4000 },
+S.LIMITS_UI = { trackerScale = { 0.6, 1.6 }, trackerOpacity = { 0, 100 }, trackerTextScale = { 60, 160 }, trackerPadding = { 0, 32 }, trackerFrameScale = { 25, 150 }, trackerX = { -4000, 4000 }, trackerY = { -4000, 4000 },
     routeMapWidth = { 480, 960 }, routeMapHeight = { 340, 800 }, routeMapScale = { .65, 1.25 }, routeMapOpacity = { 0, 100 }, routeMapFadeDelay = { 1, 120 },
     routeMapX = { -4000, 4000 }, routeMapY = { -4000, 4000 } }
 function S.Valid(key, value)
@@ -104,6 +105,7 @@ function S.Valid(key, value)
     end
     if key == "trackerOpacity" or key == "trackerBrokerOpacity" then return Int(value, 0, 100) end
     if key == "trackerPadding" then return Int(value, 0, 32) end
+    if key == "trackerFrameScale" then return Int(value, 25, 150) end
     if key == "trackerTextScale" then return Int(value, 60, 160) end
     if key == "trackerStrata" then return S.STRATA_SET[value] == true end
     if key == "trackerFont" then return Str(value, 120) ~= nil end

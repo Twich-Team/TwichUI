@@ -1,4 +1,4 @@
--- Shared Settings artwork chooser, preserving the approved Reminders frame.
+-- Shared Settings artwork chooser.
 -- Open stages copied refs; only OnApply accepts a change. No feature store is read here.
 local R = TwichUI
 local IP = {}
@@ -6,11 +6,10 @@ R.SettingsArtworkPicker = IP
 
 local WIDTH, HEIGHT, PAD, GAP = 512, 668, 16, 8
 local SIDEBAR_W = 144
-local TILE, THUMB, COLS = 96, 78, 3
+local TILE, THUMB, COLS = 94, 74, 3
 local GRID_W = COLS * TILE + (COLS - 1) * GAP
 local PANE_TOP, PANE_H = 122, 362
 local NAME = "TwichUIArtworkPicker"
-local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 -- A small picture standing for each category in the sidebar (catalog ids), so the list reads at a glance.
 local CATEGORY_ART = {
@@ -19,7 +18,45 @@ local CATEGORY_ART = {
 }
 
 local f, session
+local C, Q = R.DesignComponents, R.QuietForged
 local function Wg() return R.SettingsWidgets end
+local function Text(parent, kind, size)
+    if C then
+        local role = ({ heading = "sectionTitle", title = "windowTitle", small = "supporting" })[kind] or "body"
+        local color = (kind == "title" or kind == "heading") and "titleText" or kind == "small" and "supportText" or "bodyText"
+        local ctx = Q.Context(parent)
+        local text = C.Text(ctx, parent, role, "", color)
+        if size then ctx:Bind(parent, function() ctx:Font(text, role, color, size) end) end
+        return text
+    end
+    local text = Wg().Text(parent, kind == "title" and "heading" or kind)
+    if size then R.SettingsMaterial.ReminderFont(text, size, kind == "heading" or kind == "title") end
+    return text
+end
+
+local function Button(parent, label, width, kind, click, height)
+    if C then
+        if kind == "tab" then return C.Tab(Q.Context(parent), parent, label, width, click, height) end
+        return C.Button(Q.Context(parent), parent, label, width, kind, click, height)
+    end
+    local W, M = Wg(), R.SettingsMaterial
+    local b = kind == "tab" and M.Segment(parent, label, width, click)
+        or W.Button(parent, label, width, kind, click)
+    if kind ~= "tab" then M.ReminderControl(b, kind == "primary" and "confirmation" or "action") end
+    b:SetHeight(height)
+    return b
+end
+
+local function Tip(owner, title, body)
+    if C then
+        return C.Tooltip(Q.Context(owner), owner, { title = title, text = body })
+    end
+    R.Interact.Tip(owner, title, body, "ANCHOR_TOP")
+end
+
+local function Panel(frame, kind)
+    if Q then Q.Panel(frame, kind) else R.SettingsMaterial.PanelFace(frame, kind == "well" and "espresso" or "card") end
+end
 local function G() return R.Artwork end
 local function Same(a, b) return a and b and a.kind == b.kind and a.id == b.id end
 local function Ref(entry) return entry and (entry.ref or entry) end
@@ -50,8 +87,10 @@ local function Draw(tex, candidate, size)
         if fallback then fallback.Draw(tex, size); return false end
     end
     if not ok then
-        tex:SetVertexColor(1, 1, 1, 1); tex:SetAlpha(1)
-        tex:SetTexture(QUESTION); tex:SetTexCoord(0.08, 0.92, 0.08, 0.92); tex:SetSize(size, size)
+        if not G().Draw(tex, { kind = "art", id = "reminder-breastplate" }, size) then
+            R.Icons.Apply(tex, "reminders", size)
+        end
+        tex:SetAlpha(candidate and 1 or .55)
     end
     return ok
 end
@@ -100,54 +139,29 @@ end
 ---------------------------------------------------------------------------
 -- The artwork pane: categories, search and the grid
 ---------------------------------------------------------------------------
--- A tile is marked by the selection skin, a warm gold wash and the settings' gold rim (full strength when chosen, a quiet bronze hint
--- while the pointer is over an unchosen one). The picture sits on a frame above them so they never cover it.
-local function Mark(tile, on)
-    tile.chosen = on and true or false
-    tile:SetSelected(tile.chosen)
-    if tile.rim then
-        tile.rim:SetShown(tile.chosen or tile.hot == true)
-        tile.rim:SetAlpha(tile.chosen and 1 or 0.45)
-        tile.wash:SetShown(tile.chosen)
-    end
-end
-
 local function SelectTile(tile)
     if not (session and tile.entry) then return end
     session.candidate = G().Check(tile.entry.ref)
-    for _, t in ipairs(f.tiles) do Mark(t, t.entry ~= nil and t:IsShown() and Same(Ref(t.entry), session.candidate)) end
+    for _, t in ipairs(f.tiles) do t:SetSelected(t.entry ~= nil and t:IsShown() and Same(Ref(t.entry), session.candidate) == true) end
     Details()
 end
 
 local function Tile(i)
     if f.tiles[i] then return f.tiles[i] end
-    local M = R.SettingsMaterial
-    local t = M.Segment(f.content, "", TILE, function(self) SelectTile(self) end)
-    t:SetSize(TILE, TILE)
-    local level = t:GetFrameLevel() or 1
-    -- the settings' own gold wash and hover rim, over the selection skin
-    t.wash = CreateFrame("Frame", nil, t)
-    t.wash:SetAllPoints()
-    t.wash:SetFrameLevel(level + 1)
-    t.wash:EnableMouse(false)
-    R.SettingsCraft.Sheet(t.wash, "selection-hot", { layer = "BACKGROUND", corner = 8 }):SetAlpha(0.30)
-    t.wash:Hide()
-    t.rim = CreateFrame("Frame", nil, t)
-    t.rim:SetAllPoints()
-    t.rim:SetFrameLevel(level + 2)
-    t.rim:EnableMouse(false)
-    R.SettingsCraft.Sheet(t.rim, "hover-rim", { layer = "OVERLAY", corner = 8 })
-    t.rim:Hide()
-    t.body = CreateFrame("Frame", nil, t)
-    t.body:SetAllPoints()
-    t.body:SetFrameLevel(level + 3)
-    t.body:EnableMouse(false)
-    t.thumb = t.body:CreateTexture(nil, "ARTWORK")
+    local t
+    if C and R.SettingsCenter and R.SettingsCenter.Components then
+        t = R.SettingsCenter.Components.QuietCard(f.content, 0, 0, TILE, TILE, SelectTile)
+    else
+        t = Button(f.content, "", TILE, "tab", SelectTile, TILE)
+    end
+    t.thumb = t:CreateTexture(nil, "ARTWORK")
     t.thumb:SetPoint("CENTER", 0, 0)
-    t:HookScript("OnEnter", function(self) self.hot = true; Mark(self, self.chosen) end)
-    t:HookScript("OnLeave", function(self) self.hot = false; Mark(self, self.chosen) end)
-    t:HookScript("OnHide", function(self) self.hot = false end)
-    R.Interact.Tip(t, nil, function(self) return self.entry and (self.entry.description or "") or nil end, "ANCHOR_TOP")
+    if C then
+        Tip(t, function(self) return self.entry and self.entry.name end,
+            function(self) return self.entry and self.entry.description end)
+    else
+        Tip(t, nil, function(self) return self.entry and self.entry.description end)
+    end
     f.tiles[i] = t
     return t
 end
@@ -158,24 +172,25 @@ local function Fill()
     f.count = #list
     f.empty:SetShown(#list == 0)
     f.showAll:SetShown(#list == 0)
-    f.content:SetHeight(math.max(1, math.ceil(#list / COLS) * (TILE + GAP)))
+    f.content:SetHeight(#list == 0 and 102 or math.ceil(#list / COLS) * (TILE + GAP) - GAP + 4)
     for i, entry in ipairs(list) do
         local t = Tile(i)
         t.entry = entry
-        t.twichuiTip.title = entry.name
+        if t.twichuiTip then t.twichuiTip.title = entry.name end
         local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
         t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", f.content, "TOPLEFT", col * (TILE + GAP), -row * (TILE + GAP))
+        t:SetPoint("TOPLEFT", f.content, "TOPLEFT", 2 + col * (TILE + GAP), -2 - row * (TILE + GAP))
         Draw(t.thumb, entry.ref, THUMB)
-        Mark(t, session.candidate ~= nil and Same(entry.ref, session.candidate))
+        t:SetSelected(session.candidate ~= nil and Same(entry.ref, session.candidate))
         t:Show()
     end
     for i = #list + 1, #f.tiles do
         f.tiles[i].entry = nil
-        Mark(f.tiles[i], false)
+        f.tiles[i]:SetSelected(false)
         f.tiles[i]:Hide()
     end
     if f.fitRail then f.fitRail(f.content:GetHeight()) end
+    if f.scroll.RequestLayout then f.scroll:RequestLayout() end
 end
 
 local function Categories()
@@ -235,7 +250,12 @@ local function ItemPane()
         else line, tone = ("Item %d: loading its details..."):format(item.id), nil end
     end
     f.itemInfo:SetText(line)
-    local W = Wg(); W.Color(f.itemInfo, tone == "warn" and W.pal.danger.text or (tone == "ok" and W.pal.sage or (tone == "quiet" and W.pal.stone or W.pal.textDim)))
+    if Q then
+        local role = tone == "warn" and "error" or tone == "ok" and "success" or "supportText"
+        f.itemInfo:SetTextColor(Q.Context(f):Color(role))
+    else
+        local W = Wg(); W.Color(f.itemInfo, tone == "warn" and W.pal.danger.text or (tone == "ok" and W.pal.sage or (tone == "quiet" and W.pal.stone or W.pal.textDim)))
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -258,7 +278,7 @@ function IP.Refresh()
     if session.source == "game" then ItemPane() end
     if session.source == "art" then
         for _, t in ipairs(f.tiles) do
-            if t:IsShown() then Mark(t, t.entry ~= nil and session.candidate ~= nil and Same(Ref(t.entry), session.candidate)) end
+            if t:IsShown() then t:SetSelected(t.entry ~= nil and session.candidate ~= nil and Same(Ref(t.entry), session.candidate)) end
         end
     end
 end
@@ -266,8 +286,12 @@ end
 function IP.Say(text, tone)
     if not f then return end
     f.say:SetText(text or "")
-    local W = Wg()
-    W.Color(f.say, tone == "warn" and W.pal.danger.text or W.pal.textDim)
+    if Q then
+        f.say:SetTextColor(Q.Context(f):Color(tone == "warn" and "error" or "supportText"))
+    else
+        local W = Wg()
+        W.Color(f.say, tone == "warn" and W.pal.danger.text or W.pal.textDim)
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -281,9 +305,10 @@ local function FinishClose(reason)
     if f then
         f.search:ClearFocus(); f.itemBox:ClearFocus()
         f:UnregisterEvent("GET_ITEM_INFO_RECEIVED"); f:UnregisterEvent("ITEM_DATA_LOAD_RESULT")
+        f:UnregisterEvent("DISPLAY_SIZE_CHANGED"); f:UnregisterEvent("UI_SCALE_CHANGED")
     end
     if not old then return end
-    R.SettingsMaterial.RestoreCompanionAnchor()
+    if not C then R.SettingsMaterial.RestoreCompanionAnchor() end
     if old.opts.OnClosed then
         notifying = true
         local ok, err = pcall(old.opts.OnClosed, reason)
@@ -325,22 +350,52 @@ function IP.Apply(owner)
     return true
 end
 
+-- Keep the complete logical layout (including the details and footer) and
+-- fit the whole surface to the available screen. Dock only when the side
+-- fits at the resulting scale; a centred overlay is always reachable.
+local function Place()
+    if not C then R.SettingsMaterial.PlaceCompanion(f); return end
+    local anchor = R.SettingsAnchor and R.SettingsAnchor()
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    local parentScale = UIParent:GetEffectiveScale()
+    local scale = anchor and anchor:GetEffectiveScale() / parentScale or 1
+    f:SetScale(math.min(scale, math.max(1, sw-24)/WIDTH, math.max(1, sh-24)/HEIGHT))
+    if anchor and type(anchor:GetLeft()) == "number" and type(anchor:GetRight()) == "number" then
+        local _, _, _, _, left, right = C.FloatingSpace(f, anchor, 12)
+        if right >= WIDTH then f.placement = C.PlaceFloating(f, anchor, "right", 12); return end
+        if left >= WIDTH then f.placement = C.PlaceFloating(f, anchor, "left", 12); return end
+    end
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", UIParent, "CENTER")
+    f.placement = "overlay"
+end
+
 local function Build()
     local W, M = Wg(), R.SettingsMaterial
     f = CreateFrame("Frame", NAME, UIParent)
     f.companionHeight = HEIGHT
     f:SetSize(WIDTH, HEIGHT)
-    f:SetFrameStrata("HIGH")
+    f:SetFrameStrata(C and "FULLSCREEN_DIALOG" or "HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     f:Hide()
-    M.Companion(f)
-    M.HeaderBand(f, 72)
+    if C then
+        C.Floating(Q.Context(f), UIParent, f)
+        local divider = C.Divider(Q.Context(f), f)
+        divider:SetPoint("TOPLEFT", PAD, -72)
+        divider:SetPoint("TOPRIGHT", -PAD, -72)
+        divider:SetHeight(1)
+    else
+        M.Companion(f)
+        M.HeaderBand(f, 72)
+    end
     f:SetScript("OnShow", function(self)
         self:RegisterEvent("GET_ITEM_INFO_RECEIVED"); self:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+        self:RegisterEvent("DISPLAY_SIZE_CHANGED"); self:RegisterEvent("UI_SCALE_CHANGED")
     end)
-    f:SetScript("OnEvent", function(_, _, id)
+    f:SetScript("OnEvent", function(_, event, id)
+        if event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then Place(); return end
         id = Plain(id)
         if session and session.candidate and session.candidate.kind == "item" and id == session.candidate.id then
             if Current(session) then IP.Refresh() else IP.Close(session.owner, "invalidated") end
@@ -348,37 +403,36 @@ local function Build()
     end)
     f:SetScript("OnHide", function() FinishClose(closingReason or "cancelled") end)
 
-    f.title = M.ReminderFont(W.Text(f, "heading"), 23, true)
+    f.title = Text(f, "title", 21)
     f.title:SetPoint("TOPLEFT", PAD, -14)
     f.title:SetText("Choose an image")
-    f.sub = M.ReminderFont(W.Text(f, "body"), 14)
+    f.sub = Text(f, "small", 14)
     f.sub:SetPoint("TOPLEFT", PAD, -44)
     f.sub:SetText("Select an illustration for your reminder.")
-    f.close = W.Button(f, "X", 26, "secondary", IP.Cancel)
-    M.ReminderControl(f.close)
+    f.close = Button(f, "×", 32, "secondary", IP.Cancel, 30)
     f.close:SetPoint("TOPRIGHT", -12, -12)
 
     -- sources
     local tabW = (WIDTH - PAD * 2 - GAP) / 2
-    f.tabArt = M.Segment(f, "TwichUI artwork", tabW, function() IP.SetSource("art") end)
-    f.tabArt:SetHeight(34)
+    f.tabArt = Button(f, "TwichUI artwork", tabW, "tab", function() IP.SetSource("art") end, 34)
     f.tabArt:SetPoint("TOPLEFT", PAD, -78)
-    f.tabGame = M.Segment(f, "Game icons", tabW, function() IP.SetSource("game") end)
-    f.tabGame:SetHeight(34)
+    f.tabGame = Button(f, "Game icons", tabW, "tab", function() IP.SetSource("game") end, 34)
     f.tabGame:SetPoint("TOPLEFT", PAD + tabW + GAP, -78)
-    R.Interact.Tip(f.tabArt, "TwichUI artwork", "Bundled TwichUI pictures, by kind.")
-    R.Interact.Tip(f.tabGame, "Game icons", "The icon of any item, by its ID or link. The item doesn't need to be carried or equipped.")
+    Tip(f.tabArt, "TwichUI artwork", "Bundled TwichUI pictures, by kind.")
+    Tip(f.tabGame, "Game icons", "The icon of any item, by its ID or link. The item doesn't need to be carried or equipped.")
 
     ---------------- artwork pane
     f.artPane = CreateFrame("Frame", nil, f)
     f.artPane:SetPoint("TOPLEFT", PAD, -PANE_TOP)
     f.artPane:SetSize(WIDTH - PAD * 2, PANE_H)
-    f.search = W.EditBox(f.artPane, WIDTH - PAD * 2, 27)
+    f.search = C and C.Input(Q.Context(f.artPane),f.artPane,WIDTH-PAD*2,"") or W.EditBox(f.artPane, WIDTH - PAD * 2, 27)
     f.search:SetPoint("TOPLEFT", 0, 0)
     f.search:SetMaxLetters(60)
-    M.ReminderControl(f.search, "field")
-    f.searchHint = M.SearchDecoration(f.search, "Search artwork...")
-    f.search:SetScript("OnTextChanged", function() Query(); Fill(); if f.scroll then f.scroll:SetVerticalScroll(0) end end)
+    if C then
+        f.searchHint=C.Text(Q.Context(f.search),f.search,"supporting","Search artwork…","supportText")
+        f.searchHint:SetPoint("LEFT",12,0)
+    else M.ReminderControl(f.search,"field");f.searchHint=M.SearchDecoration(f.search,"Search artwork...") end
+    f.search:HookScript("OnTextChanged", function() Query(); Fill(); if f.scroll then f.scroll:SetVerticalScroll(0) end end)
     f.search:HookScript("OnEditFocusGained", Query)
     f.search:HookScript("OnEditFocusLost", Query)
     f.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -386,11 +440,17 @@ local function Build()
     f.cats = {}
     local names = G().Categories()
     for i, category in ipairs(names) do
-        local b = M.Segment(f.artPane, category, SIDEBAR_W, function() IP.SetCategory(category) end)
-        b:SetHeight(30)
+        local b = Button(f.artPane, category, SIDEBAR_W, C and "nav" or "tab", function() IP.SetCategory(category) end, 30)
         b.category = category
         b:SetPoint("TOPLEFT", 0, -(35 + (i - 1) * 34))
-        b.craftLabelInset = 32
+        if C then
+            b.text:ClearAllPoints()
+            b.text:SetPoint("LEFT", 32, 0)
+            b.text:SetPoint("RIGHT", -6, 0)
+            local ctx = Q.Context(b)
+            ctx:Bind(b, function() ctx:Font(b.text, "controlLabel", nil, 13) end)
+            b.text:SetJustifyH("LEFT")
+        else b.craftLabelInset = 32 end
         local art = CATEGORY_ART[category]
         if art and G().Get({ kind = "art", id = art }) then
             local icon = b:CreateTexture(nil, "OVERLAY")
@@ -409,17 +469,19 @@ local function Build()
         f.cats[i] = b
     end
 
-    f.scroll, f.content = W.Scroll(f.artPane, GRID_W)
-    f.fitRail = M.ScrollRail(f.scroll)
+    if C then
+        f.scroll, f.content = C.Scroll(Q.Context(f), f.artPane)
+    else
+        f.scroll, f.content = W.Scroll(f.artPane, GRID_W)
+        f.fitRail = M.ScrollRail(f.scroll)
+    end
     f.scroll:SetPoint("TOPLEFT", SIDEBAR_W + GAP, -35)
     f.scroll:SetPoint("BOTTOMRIGHT", -22, 0)
-    f.empty = W.Text(f.content, "body")
+    f.empty = Text(f.content, "body")
     f.empty:SetWidth(GRID_W - 16)
     f.empty:SetPoint("TOPLEFT", 8, -12)
     f.empty:SetText("No picture matches. Try another word, or show everything again.")
-    f.showAll = W.Button(f.content, "Show all pictures", 160, "secondary", function() IP.SetQuery(""); IP.SetCategory("All") end)
-    M.ReminderControl(f.showAll, "action")
-    f.showAll:SetHeight(30)
+    f.showAll = Button(f.content, "Show all pictures", 160, "secondary", function() IP.SetQuery(""); IP.SetCategory("All") end, 30)
     f.showAll:SetPoint("TOPLEFT", 8, -64)
     f.tiles = {}
 
@@ -430,18 +492,18 @@ local function Build()
     f.gamePane:Hide()
     local box = CreateFrame("Frame", nil, f.gamePane)
     box:SetAllPoints()
-    M.PanelFace(box, "espresso")
-    f.itemLabel = M.ReminderFont(W.Text(box, "heading"), 16, true)
+    Panel(box, "well")
+    f.itemLabel = Text(box, "heading", 16)
     f.itemLabel:SetPoint("TOPLEFT", 16, -16)
     f.itemLabel:SetText("Use an item's icon")
-    f.itemHelp = M.ReminderFont(W.Text(box, "body"), 14)
+    f.itemHelp = Text(box, "body", 14)
     f.itemHelp:SetPoint("TOPLEFT", 16, -44)
     f.itemHelp:SetWidth(WIDTH - PAD * 2 - 32)
-    f.itemHelp:SetText("Type an item's ID, paste its link, or drop the item here from your bags (it goes straight back). Press Enter. The item doesn't need to be carried or equipped.")
-    f.itemBox = W.EditBox(box, WIDTH - PAD * 2 - 32, 28)
-    f.itemBox:SetPoint("TOPLEFT", 16, -108)
+    f.itemHelp:SetText("Enter an item ID or link, or drag an item from your bags into the field.")
+    f.itemBox = C and C.Input(Q.Context(box),box,WIDTH-PAD*2-32,"") or W.EditBox(box, WIDTH - PAD * 2 - 32, 28)
+    f.itemBox:SetPoint("TOPLEFT", 16, -88)
     f.itemBox:SetMaxLetters(200)
-    M.ReminderControl(f.itemBox, "field")
+    if not C then M.ReminderControl(f.itemBox, "field") end
     f.itemBox:SetScript("OnEnterPressed", function(self) TakeItem(self:GetText()) end)
     f.itemBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     f.itemBox:SetScript("OnReceiveDrag", function()
@@ -451,10 +513,10 @@ local function Build()
         if issecretvalue and issecretvalue(id) then return end
         TakeItem(tostring(id or ""))
     end)
-    R.Interact.Tip(f.itemBox, "Item", "Type its item ID, paste its link, or drop it here from your bags (it goes straight back). Press Enter.")
+    Tip(f.itemBox, "Item", "Type its item ID, paste its link, or drop it here from your bags (it goes straight back). Press Enter.")
     f.itemThumb = box:CreateTexture(nil, "ARTWORK")
-    f.itemThumb:SetPoint("TOPLEFT", 16, -156)
-    f.itemInfo = M.ReminderFont(W.Text(box, "body"), 14)
+    f.itemThumb:SetPoint("TOPLEFT", 16, -138)
+    f.itemInfo = Text(box, "body", 14)
     f.itemInfo:SetPoint("TOPLEFT", f.itemThumb, "TOPRIGHT", 12, -4)
     f.itemInfo:SetWidth(WIDTH - PAD * 2 - 32 - 76)
 
@@ -462,40 +524,33 @@ local function Build()
     local d = CreateFrame("Frame", nil, f)
     d:SetPoint("TOPLEFT", PAD, -(PANE_TOP + PANE_H + 8))
     d:SetSize(WIDTH - PAD * 2, 92)
-    M.PanelFace(d, "card")
+    Panel(d, "well")
     d.thumb = d:CreateTexture(nil, "ARTWORK")
     d.thumb:SetPoint("LEFT", 14, 0)
-    d.name = M.ReminderFont(W.Text(d, "heading"), 17, true)
+    d.name = Text(d, "heading", 15)
     d.name:SetPoint("TOPLEFT", 90, -14)
     d.name:SetWidth(WIDTH - PAD * 2 - 106)
     d.name:SetMaxLines(1)
-    d.line = M.ReminderFont(W.Text(d, "body"), 14)
+    d.line = Text(d, "body", 14)
     d.line:SetPoint("TOPLEFT", 90, -38)
     d.line:SetWidth(WIDTH - PAD * 2 - 106)
     d.line:SetMaxLines(2)
-    d.source = W.Text(d, "small")
+    d.source = Text(d, "small")
     d.source:SetPoint("BOTTOMLEFT", 90, 10)
     d.source:SetWidth(WIDTH - PAD * 2 - 106)
     f.details = d
 
     -- the same footer buttons as the When designer's: Cancel quiet, Apply the gold confirmation
-    f.cancel = W.Button(f, "Cancel", 104, "secondary", IP.Cancel)
-    M.ReminderControl(f.cancel, "action")
-    f.cancel:SetHeight(38)
-    M.ReminderFont(f.cancel.text, 14)
+    f.cancel = Button(f, "Cancel", 104, "secondary", IP.Cancel, 38)
     f.cancel:SetPoint("BOTTOMRIGHT", -PAD, 36)
-    f.apply = W.Button(f, "Apply", 116, "primary", function() IP.Apply() end)
-    M.ReminderControl(f.apply, "confirmation")
-    f.apply:SetHeight(38)
-    M.ReminderFont(f.apply.text, 14)
+    f.apply = Button(f, "Apply", 116, "primary", function() IP.Apply() end, 38)
     f.apply:SetPoint("RIGHT", f.cancel, "LEFT", -GAP, 0)
-    R.Interact.Tip(f.apply, "Apply", "Use this picture. Nothing changes until you do.")
-    f.automatic = W.Button(f, "Use automatic icon", 160, "secondary", function()
+    Tip(f.apply, "Apply", "Use this picture. Nothing changes until you do.")
+    f.automatic = Button(f, "Use automatic icon", 160, "secondary", function()
         if session and session.opts.automatic then session.candidate = { kind = "automatic" }; IP.Refresh() end
-    end)
-    M.ReminderControl(f.automatic, "action")
-    f.automatic:SetHeight(38); f.automatic:SetPoint("BOTTOMLEFT", PAD, 36)
-    f.say = W.Text(f, "small")
+    end, 38)
+    f.automatic:SetPoint("BOTTOMLEFT", PAD, 36)
+    f.say = Text(f, "small")
     f.say:SetPoint("BOTTOMLEFT", PAD, 14)
     f.say:SetWidth(WIDTH - PAD * 2)
 end
@@ -531,9 +586,16 @@ function IP.Open(owner, opts)
     f.automatic:SetShown(opts.automatic ~= nil)
     if opts.automatic then f.automatic.text:SetText(opts.automatic.label) end
     f.search:SetText(""); f.itemBox:SetText(""); Query(); IP.Say("")
-    R.SettingsMaterial.PlaceCompanion(f)
-    f:Show(); Categories(); IP.SetSource(session.source); f.scroll:SetVerticalScroll(0)
+    Place()
+    if C then
+        Q.Context(owner):ClosePopovers(owner)
+        C.OpenFloating(Q.Context(f), f, owner, "popup")
+    else
+        f:Show()
+    end
+    Categories(); IP.SetSource(session.source); f.scroll:SetVerticalScroll(0)
     if session.source == "art" and start then
+        if f.scroll.RefreshLayout then f.scroll:RefreshLayout() end
         for i, e in ipairs(G().Search("", session.category)) do
             if Same(e.ref, start) then
                 local row = math.floor((i - 1) / COLS)

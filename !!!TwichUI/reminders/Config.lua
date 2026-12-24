@@ -286,7 +286,8 @@ local function ValidCharacter(v) return type(v) == "string" and #v >= 3 and #v <
 
 ---------------------------------------------------------------------------
 -- Change notices: fn(id, what) after every change; id nil for "everything" (a profile change, a reset).
--- what: "list" (added or removed), "rule", "display", "place", "enabled", "name", "sound", "glow".
+-- what: "list" (added or removed), "rule", "display", "place", "enabled", "name", "sound", "glow",
+-- or "foresight" when a settings transaction spans several of these.
 ---------------------------------------------------------------------------
 local subscribers = {}
 local rev = 0
@@ -579,7 +580,8 @@ local function Locate(id)
     return nil, REFUSE.missing
 end
 
--- The designer edits only these fields. Its handle is never a live reminder ID.
+-- Draft handles are never live reminder IDs. The legacy designer owns only its rule fields;
+-- Foresight owns a copy of the whole reminder until explicit save.
 local function CopyRule(value, seen)
     if type(value) ~= "table" then return value end
     seen = seen or {}
@@ -592,6 +594,7 @@ end
 
 local function SameRule(a, b, seen)
     if a == b then return true end
+    if type(a) == "number" and type(b) == "number" and a ~= a and b ~= b then return true end
     if type(a) ~= "table" or type(b) ~= "table" then return false end
     seen = seen or {}
     if seen[a] then return seen[a] == b end
@@ -626,10 +629,49 @@ function RM.BeginRuleEdit(id)
     return handle
 end
 
+local function ProfileGeneration()
+    local p = R.Profiles
+    return p and p.Generation and p.Generation()
+end
+
+local function ForesightConflict(edit)
+    if edit.fixture then return nil end
+    if R.Profiles and R.Profiles.Available and not R.Profiles.Available() then
+        return "Profile recovery is required before editing reminders."
+    end
+    local t = Store(false)
+    if TwichUIDB ~= edit.db or ProfileGeneration() ~= edit.generation or
+        (edit.store and t ~= edit.store) then
+        return "The profile changed. Discard this draft and reopen the reminder."
+    end
+    if not Writable(t) then return REFUSE.newer end
+    if edit.original then
+        local raw = Locate(edit.id)
+        if raw ~= edit.original or not SameRule(raw, edit.baseline) then
+            return "The saved reminder changed. Discard this draft and reopen the reminder."
+        end
+    end
+end
+
+function RM.RuleEditConflict(handle)
+    local edit = handle and ruleEdits[handle]
+    if not edit then return REFUSE.missing end
+    if edit.full then return ForesightConflict(edit) end
+end
+
 function RM.RuleEditView(handle)
     local edit = handle and ruleEdits[handle]
     if not edit then return nil end
     if edit.view and edit.liveRev == rev then return edit.view end
+    if edit.full then
+        local view = MakeView(edit.current, edit.index, nil, false)
+        if not RM.PlainText(edit.current.name, RM.NAME_MAX) then
+            view.problems[#view.problems + 1] = REFUSE.name
+            view.valid = false
+        end
+        edit.view, edit.liveRev = view, rev
+        return view
+    end
     local saved = RM.Get(edit.id)
     if not saved or saved.raw ~= edit.original then return nil end
     local raw = RuleFields(edit.current)
@@ -651,10 +693,20 @@ end
 local function LocateRule(id, readOnly)
     if type(id) ~= "table" then return Locate(id) end
     local edit = ruleEdits[id]
+    local conflict = readOnly and edit and edit.full and ForesightConflict(edit)
+    if conflict then return nil, conflict end
     local view = edit and RM.RuleEditView(id)
-    if not RM.Writable() then return nil, REFUSE.newer end
+    if not (edit and edit.fixture) and not RM.Writable() then return nil, REFUSE.newer end
     if not (view and (edit.changing or readOnly)) then return nil, REFUSE.missing end
     return edit.current, nil, view.index, nil, view
+end
+
+-- Appearance and enabled state also use the draft, but only the full Settings transaction owns those fields.
+local function LocateSettings(id)
+    if type(id) ~= "table" then return Locate(id) end
+    local edit = ruleEdits[id]
+    if not (edit and edit.full) then return nil, REFUSE.missing end
+    return LocateRule(id)
 end
 
 function RM.RuleEditRevision(handle)
@@ -665,12 +717,14 @@ end
 function RM.RuleEditState(handle)
     local edit = handle and ruleEdits[handle]
     if not edit then return false, false, false end
-    return not SameRule(edit.baseline, edit.current), #edit.undo > 0, #edit.redo > 0
+    return edit.new or not SameRule(edit.baseline, edit.current), #edit.undo > 0, #edit.redo > 0
 end
 
 function RM.ChangeRuleEdit(handle, action, ...)
     local edit = handle and ruleEdits[handle]
     if not (edit and not edit.changing) then return false, REFUSE.missing end
+    local conflict = edit.full and ForesightConflict(edit)
+    if conflict then return false, conflict end
     local before, revision = CopyRule(edit.current), edit.revision
     edit.changing = true
     local ran, ok, why = pcall(action, handle, ...)
@@ -693,6 +747,8 @@ end
 function RM.StepRuleEdit(handle, redo)
     local edit = handle and ruleEdits[handle]
     if not (edit and not edit.changing) then return false end
+    local conflict = edit.full and ForesightConflict(edit)
+    if conflict then return false, conflict end
     local from, to = edit.undo, edit.redo
     if redo then from, to = to, from end
     if #from == 0 then return false end
@@ -702,9 +758,23 @@ function RM.StepRuleEdit(handle, redo)
     return true
 end
 
+function RM.CancelRuleEdit(handle)
+    local edit = handle and ruleEdits[handle]
+    if not (edit and not edit.changing) then return false end
+    ruleEdits[handle] = nil
+    return true
+end
+
 -- Item reminders can fill an empty display icon as part of the same rule transaction.
 function RM.StageRuleItem(handle, item)
     local edit = ruleEdits[handle]
+    if edit and edit.full and edit.changing then
+        local draft = RM.RuleEditView(handle)
+        if draft.display.iconSource == "item" and not draft.display.item and RM.ValidItem(item) and RuleItem(draft, item) then
+            RM.SetDisplay(handle, "item", item)
+        end
+        return
+    end
     local saved = edit and edit.changing and RM.Get(edit.id)
     if saved and saved.display.iconSource == "item" and not saved.display.item and RM.ValidItem(item) then
         edit.current.item = item
@@ -737,9 +807,12 @@ local function NewRuleProblem(saved, view)
     end
 end
 
+local SaveForesightEdit
+
 function RM.SaveRuleEdit(handle)
     local edit = handle and ruleEdits[handle]
     if not (edit and not edit.changing) then return false, REFUSE.missing end
+    if edit.full then return SaveForesightEdit(handle, edit) end
     local raw, why, _, _, saved = Locate(edit.id)
     if not raw then return false, why end
     if raw ~= edit.original or not SameRule(RuleFields(raw), edit.baseline) then
@@ -856,6 +929,83 @@ local function Template(kind)
     end
 end
 
+-- Start a complete, isolated reminder edit. A template has no allocated reminder ID or saved data
+-- until it is saved. Developer sample drafts deliberately cannot be saved at all.
+function RM.BeginForesightEdit(id, template, fixture)
+    fixture = fixture == true
+    if not fixture and R.Profiles and R.Profiles.Available and not R.Profiles.Available() then
+        return nil, "Profile recovery is required before editing reminders."
+    end
+    local t = Store(false)
+    local raw, original, index
+    if id ~= nil then
+        if fixture then return nil, REFUSE.value end
+        local saved, why, i, _, view = Locate(id)
+        if not saved then return nil, why end
+        if view.broken then return nil, REFUSE.broken end
+        raw, original, index = saved, saved, i
+    else
+        if not fixture and not Writable(t) then return nil, REFUSE.newer end
+        raw = Template(template)
+        if not raw then return nil, REFUSE.value end
+        raw.enabled = false
+    end
+    local handle = {}
+    local baseline = CopyRule(raw)
+    ruleEdits[handle] = {
+        full = true, new = id == nil, fixture = fixture,
+        id = id, original = original, index = index,
+        db = TwichUIDB, store = t, generation = ProfileGeneration(),
+        baseline = baseline, current = CopyRule(baseline), revision = 0, undo = {}, redo = {},
+    }
+    return handle
+end
+
+local FIELD_NOTICE = {
+    match = "rule", conditions = "rule", scope = "rule",
+    display = "display", place = "place", sound = "sound", glow = "glow", name = "name", enabled = "enabled",
+}
+
+SaveForesightEdit = function(handle, edit)
+    if edit.fixture then return false, "A sample reminder cannot be saved to the profile." end
+    local conflict = ForesightConflict(edit)
+    if conflict then return false, conflict end
+    if not edit.new and SameRule(edit.baseline, edit.current) then
+        ruleEdits[handle] = nil
+        return true, edit.id
+    end
+    local view = RM.RuleEditView(handle)
+    if not view.valid then return false, view.problems[1] end
+
+    local nextRule = CopyRule(edit.current)
+    if edit.new then
+        local t = Store(false)
+        if t and type(t.list) == "table" and #t.list >= RM.MAX then return false, REFUSE.full end
+        t = Store(true)
+        if not t then return false, REFUSE.missing end
+        if type(t.list) ~= "table" then t.list = {} end
+        nextRule.id = NextId(t)
+        t.version = t.version or RM.VERSION
+        t.list[#t.list + 1] = nextRule
+        ruleEdits[handle] = nil
+        Tell(nextRule.id, "list")
+        return true, nextRule.id
+    end
+
+    -- Keep the saved reminder's identity and every untouched field, including extension data.
+    -- The complete validation above happens before any field is published.
+    local notice
+    for key, what in pairs(FIELD_NOTICE) do
+        if not SameRule(edit.baseline[key], nextRule[key]) then
+            edit.original[key] = nextRule[key]
+            if notice and notice ~= what then notice = "foresight" elseif not notice then notice = what end
+        end
+    end
+    ruleEdits[handle] = nil
+    if notice then Tell(edit.id, notice) end
+    return true, edit.id
+end
+
 -- How a template will look, for the catalog's cards: a fresh copy of its display settings (read only; nothing is stored).
 function RM.TemplateDisplay(kind)
     local raw = Template(kind)
@@ -911,7 +1061,7 @@ end
 
 -- Turning on is refused while anything is wrong with it (the views' problems say what). Turning off always works.
 function RM.SetEnabled(id, on)
-    local raw, why, _, _, v = Locate(id)
+    local raw, why, _, _, v = LocateSettings(id)
     if not raw then return false, why end
     on = on and true or false
     if on and not v.valid then return false, v.problems[1] end
@@ -922,7 +1072,7 @@ function RM.SetEnabled(id, on)
 end
 
 function RM.SetName(id, text)
-    local raw, why, _, _, v = Locate(id)
+    local raw, why, _, _, v = LocateSettings(id)
     if not raw then return false, why end
     if v.broken then return false, REFUSE.broken end
     local name = RM.PlainText(text, RM.NAME_MAX)
@@ -951,13 +1101,18 @@ local function ReadPath(path)
 end
 
 -- The stored list of the group at `groupPath` (the top level's for {}). nil when the path doesn't lead to a group.
-local function ListAt(raw, groupPath)
-    local list = Sub(raw, "conditions")
+local function ListAt(raw, groupPath, readOnly)
+    local list = raw.conditions
+    if not readOnly then list = Sub(raw, "conditions") end
+    if type(list) ~= "table" then return {} end
     for _, i in ipairs(groupPath) do
         local g = list[i]
         if type(g) ~= "table" or g.type ~= "group" then return nil end
-        if type(g.conditions) ~= "table" then g.conditions = {} end
-        list = g.conditions
+        if type(g.conditions) ~= "table" then
+            if readOnly then list = {} else g.conditions = {}; list = g.conditions end
+        else
+            list = g.conditions
+        end
     end
     return list
 end
@@ -1066,6 +1221,8 @@ function RM.SetCondition(id, path, cond, keepIdentity)
     if not old or (type(old) == "table" and old.type == "group") then return false, REFUSE.value end
     local clean, problem = C.Check(cond)
     if not clean then return false, problem or REFUSE.value end
+    local edit = ruleEdits[id]
+    if keepIdentity == nil and edit and edit.full then keepIdentity = true end
     -- Inline edits keep the node and any extension fields the current provider does not own.
     local previous = keepIdentity and type(old) == "table" and old.type == clean.type and C.Check(old)
     if previous then
@@ -1178,9 +1335,9 @@ local function PlanMove(id, path, toGroup, toIndex, readOnly)
     if #from < #dest and SamePrefix(dest, from) and dest[#from + 1] > last then dest[#from + 1] = dest[#from + 1] - 1 end
     local ok, reason = CheckPlace(v, toGroup, stats, 0, 0)
     if not ok then return nil, reason end
-    local source = ListAt(raw, from)
+    local source = ListAt(raw, from, readOnly)
     if not (source and source[last] == node.raw) then return nil, REFUSE.value end
-    local target = ListAt(raw, toGroup)
+    local target = ListAt(raw, toGroup, readOnly)
     if not target then return nil, REFUSE.value end
     local want = Clamp(toIndex, target)
     if sameList then want = math.min(want, #source) end
@@ -1218,7 +1375,8 @@ function RM.DuplicateNode(id, path)
     local ok, reason = CheckPlace(v, from, stats, stats.conditions, stats.groups)
     if not ok then return false, reason end
     local list = ListAt(raw, from)
-    local copy = DeepCopy(node.raw)
+    local edit = ruleEdits[id]
+    local copy = edit and edit.full and CopyRule(node.raw) or DeepCopy(node.raw)
     if not (list and copy) then return false, REFUSE.value end
     local at = path[#path] + 1
     table.insert(list, at, copy)
@@ -1239,6 +1397,8 @@ function RM.InsertNode(id, groupPath, index, node)
     if not path then return false, reason end
     local list = ListAt(raw, path)
     if not list then return false, REFUSE.value end
+    local edit = ruleEdits[id]
+    if edit and edit.full then node = CopyRule(node) end
     local at = Clamp(index, list)
     table.insert(list, at, node)
     Tell(id, "rule")
@@ -1251,7 +1411,7 @@ end
 -- Display, place and scope
 ---------------------------------------------------------------------------
 function RM.SetDisplay(id, key, value)
-    local raw, why = Locate(id)
+    local raw, why = LocateSettings(id)
     if not raw then return false, why end
     if key == "item" then
         if value ~= nil and not RM.ValidItem(value) then return false, REFUSE.value end
@@ -1273,7 +1433,7 @@ end
 -- the picture and where it comes from: either all of it or none). `values` is { key = value }; a key set to nil is cleared only for
 -- values. Told once. Returns true, or false and a reason.
 function RM.SetDisplayMany(id, values)
-    local raw, why = Locate(id)
+    local raw, why = LocateSettings(id)
     if not raw then return false, why end
     for key, value in pairs(values) do
         if key == "item" then
@@ -1298,7 +1458,7 @@ end
 -- The sound played when the reminder appears: a sound's name, or nil for none. The name isn't checked against what is
 -- installed (a sound can come and go with other addons); a sound that isn't there plays nothing.
 function RM.SetSound(id, name)
-    local raw, why = Locate(id)
+    local raw, why = LocateSettings(id)
     if not raw then return false, why end
     if name ~= nil and not RM.ValidSound(name) then return false, REFUSE.value end
     if raw.sound == name then return true end
@@ -1310,7 +1470,7 @@ end
 -- One value of the action button glow (RM.GLOW_DEFAULTS' keys, and spell: a spell ID, or nil for none). Told as "glow":
 -- only the glow is drawn again; nothing is decided again.
 function RM.SetGlow(id, key, value)
-    local raw, why, _, _, v = Locate(id)
+    local raw, why, _, _, v = LocateSettings(id)
     if not raw then return false, why end
     if v.broken then return false, REFUSE.broken end
     if key ~= "spell" and RM.GLOW_DEFAULTS[key] == nil then return false, REFUSE.value end
@@ -1324,7 +1484,7 @@ end
 
 -- A preset sets the point and offsets with it; "custom" keeps the place it is at now.
 function RM.SetPreset(id, preset)
-    local raw, why, _, _, v = Locate(id)
+    local raw, why, _, _, v = LocateSettings(id)
     if not raw then return false, why end
     if not PRESET[preset] then return false, REFUSE.value end
     local p = Sub(raw, "place")
@@ -1340,7 +1500,7 @@ end
 
 -- A place of its own (dragged, or typed in): the preset becomes "custom".
 function RM.SetPosition(id, point, x, y)
-    local raw, why = Locate(id)
+    local raw, why = LocateSettings(id)
     if not raw then return false, why end
     if not (POINT[point] and UsableOffset(x) and UsableOffset(y)) then return false, REFUSE.value end
     x, y = math.floor(x + 0.5), math.floor(y + 0.5)

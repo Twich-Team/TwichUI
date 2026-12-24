@@ -28,6 +28,9 @@ local UI = R.SettingsUI
 Say("companion", UI ~= nil, "loaded=" .. tostring(C_AddOns.IsAddOnLoaded("TwichUI_Settings")))
 if not UI then return end
 
+-- Pages rebuilt for the Settings Center open there; the rest still open in the previous window.
+local center = R.SettingsCenter
+if center and center.IsShown() then UI = center end
 local win = UI.Frame()
 local function Window(label)
     Say(label, win ~= nil, win and win:GetName(), "shown=" .. tostring(win and win:IsShown()),
@@ -55,11 +58,12 @@ end
 Say("smoke-clock", "end")
 Window("window-settled")
 
-local stats = UI.Stats()
+local stats = R.SettingsUI.Stats()
 Say("stats", "described=" .. tostring(stats.described), "drawn=" .. tostring(stats.drawn),
     "searchIndex=" .. tostring(stats.searchIndex))
 Say("page", (UI.Selected()))
-local view = UI.View(PAGE)
+local view, list
+if UI == center then view = center.Workspace(); list = view and view.focus else view = UI.View(PAGE); list = view and view.rows end
 local rows = 0
-for _ in pairs(view and view.rows or {}) do rows = rows + 1 end
+for _ in pairs(list or {}) do rows = rows + 1 end
 Say("view", view ~= nil, "rows=" .. rows)

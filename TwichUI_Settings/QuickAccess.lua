@@ -46,8 +46,13 @@ local function CharKey()
     local name = UnitName and UnitName("player")
     local realm = GetRealmName and GetRealmName()
     if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT then return nil end
-    if type(realm) ~= "string" or realm == "" then return nil end
-    return name .. " - " .. realm
+    if type(realm) == "string" and realm ~= "" then return name .. " - " .. realm end
+    -- Forever may supply a character without a realm. Use the profile service's verified resolution
+    -- in that case; never invent a realm or repurpose an unverified historic record.
+    local profiles = R.Profiles
+    if profiles and profiles.Available and profiles.Available() and profiles.Character then
+        return profiles.Character()
+    end
 end
 QA.CharKey = CharKey
 
@@ -206,8 +211,8 @@ function QA.Suggest(eligible)
 end
 
 -- Whether a page may be offered: a top-level page of a feature group (not Home, not the configuration pages),
--- that drew, and that the list does not already carry (pinned: a set of page keys).
+-- that drew. Optional pinned keys may be excluded by a caller.
 function QA.Eligible(page, pinned)
-    return page ~= nil and not page.parent and not page.failed and not pinned[page.key]
-        and page.group ~= "home" and page.group ~= "config"
+    return page ~= nil and not page.parent and not page.failed and not (pinned and pinned[page.key])
+        and page.group ~= "home" and page.group ~= "profiles" and page.group ~= "sharing" and page.group ~= "system"
 end

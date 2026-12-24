@@ -90,8 +90,6 @@ local function Setup()
         local timer = { fn = fn }; function timer:Cancel() self.cancelled = true end
         t.timer = timer; return timer
     end
-    R.AuctionWindow = { LifecycleBusy = function() return t.posting end }
-    R.AuctionScan = { Busy = function() return t.searching end }
     local function Load()
         local fn = assert(loadfile(ROOT .. "auction/Host.lua")); setfenv(fn, c); fn()
         t.H = R.AuctionHost

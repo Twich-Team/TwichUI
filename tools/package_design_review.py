@@ -9,6 +9,7 @@ from datetime import datetime
 import hashlib
 from io import BytesIO
 import json
+import re
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -159,8 +160,12 @@ def package(wow, output, scale=100):
     expected_value = facts.get("capture.expected", [])
     if expected_value and (len(expected_value) != 1 or not expected_value[0].isdecimal()):
         raise ValueError("The latest saved Design Studio report has an invalid expected capture count.")
+    stopped = re.search(r"(\d+) stopped\b[^\n]*?\bended: ([^\n]+)", report)
+    if not expected_value and stopped and int(stopped.group(1)):
+        raise ValueError(f"The last capture run stopped early ({stopped.group(2).strip()}) after {len(epochs)} screenshots; "
+                         f"{stopped.group(1)} cases never ran. Run the capture again and /reload before packaging. No ZIP was created.")
     expected = int(expected_value[0]) if expected_value else 26
-    if not epochs or not 1 <= expected <= 99:
+    if not epochs or not 1 <= expected <= 199:
         raise ValueError("The last saved walkthrough has no complete capture list. Finish the capture and /reload before packaging.")
     first = min(epochs)
 
@@ -186,6 +191,8 @@ def package(wow, output, scale=100):
     surface = facts.get("capture.surface", [""])[0]
     phase = facts.get("capture.phase", ["candidate"])[0]
     prefix = f"TwichUI-v2.4-{surface}-{phase}" if surface in ("auction", "reminders", "migration") and phase in ("baseline", "candidate", "live", "pointer-guided") else "Design-Studio"
+    if facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"], ["combatsettings"], ["economysettings"], ["adventuresettings"], ["acceptance"], ["finishing"]):
+        prefix = f"TwichUI-v2.5-{facts['capture.selection'][0]}"
     name = f"{prefix}-native-review-{datetime.fromtimestamp(first):%Y%m%d-%H%M%S}-{digest}{suffix}.zip"
     output.mkdir(parents=True, exist_ok=True)
     destination = output / name

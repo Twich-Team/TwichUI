@@ -412,10 +412,6 @@ do
   Check(not ok and why == "closed" and SC.state == "unavailable"); Same(t.ah.sent, 0, "nothing is sent while the auction house is closed")
   Check(SC.Message():find("Open the auction house", 1, true))
   t.c.AuctionHouseFrame:Show()
-  -- the posting page's search is running
-  t.c.TwichUI.AuctionScan = { Busy = function() return true end }
-  ok, why = SC.Start(want); Check(not ok and why == "posting"); Same(t.ah.sent, 0, "never competes with the posting page's search")
-  t.c.TwichUI.AuctionScan = nil
   -- no realm
   t.c.GetRealmName = function() return "" end
   ok, why = SC.Start(want); Check(not ok and why == "market"); t.c.GetRealmName = function() return "Realm" end

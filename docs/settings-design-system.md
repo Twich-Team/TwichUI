@@ -124,6 +124,8 @@ Appearance lists real appearance pages. Changed settings means **currently diffe
 
 ## Artwork and source files
 
+What ships and where each kind of art lives is fixed by the [asset rules](asset-rules.md).
+
 Reuse `Icons.Apply(texture, id, size)` for feature recognition; keep a text label beside each icon. Runtime icons use
 64 pixels, with 32-pixel `-small` variants at 26 UI units and below. Preserve real alpha and edge color bleed.
 

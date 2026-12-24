@@ -44,6 +44,7 @@ end
 RS.OWN_KEYS = { "modules", "ui", "gear", "groupFinder", "shareTransport", "profiles", "profileKeys", "profileState" }
 RS.OWN_SETUP = { "selection", "recommend", "trusted", "twichui" }   -- the parts of TwichUIDB.setup that are choices
 RS.OWN_LEFT_OUT = {
+    colorLibrary = "your color picker favorites and recent colors: personal history outside the profiles, which a restore never removes or brings back",
     profileRecovery = "Recovery snapshots, identity bindings and audit history are not replaced or exported by a configuration restore",
     workshopJunkIgnore = "Account-wide Never mark item protections stay in place across backup restores and are never exported",
     workshopJunkOwned = "Automatic junk ownership is live provenance for EllesmereUI assignments, never restored or exported as settings",
@@ -68,6 +69,7 @@ RS.OWN_LEFT_OUT = {
     ["setup.received"] = "setups friends sent you",
     ["setup.pending"] = "an apply or undo waiting for the next reload",
     ["setup.scanNext"] = "a one-shot hand-off between loads", ["setup.restoreNext"] = "a one-shot hand-off between loads",
+    ["setup.scanBackup"] = "a one-shot hand-off between loads",
     ["setup.lastScan"] = "when you last searched",
     ["setup.twichUndo"] = "the Undo copy of a friend's TwichUI settings",
     ["setup.eui"] = "EllesmereUI profile bookkeeping",
@@ -243,6 +245,13 @@ function RS.Contents(p)
     return addons .. " and TwichUI's settings"
 end
 
+-- The addons whose settings a backup holds, by name.
+function RS.AddonNames(p)
+    local names = {}
+    for _, g in ipairs(ST.PackByAddon(p)) do names[#names + 1] = g.title end
+    return names
+end
+
 -- Identical backups give identical hashes (Portable.lua uses it to spot an import you already have).
 function RS.Hash(p)
     return ST.Hash({ tables = p and p.tables or {}, own = RS.HasOwn(p) and p.own.keys or nil })
@@ -303,6 +312,7 @@ function RS:Create(name)
     ST.db.restoreNext = (name and name ~= "") and name or DefaultName()
     ST.db.scanNext = true
     ReloadUI()
+    R.Print("if your interface did not reload, type /reload to finish.")
     return "reloading"
 end
 
@@ -503,7 +513,8 @@ R:On("PLAYER_LOGIN", function()
     ST.db.restoreNext = nil
     local p = ST.capture and CreateFromCapture(name)
     if p then
-        R.Print("backup \"%s\" saved (%s).", p.name, RS.Contents(p))
+        local names = RS.AddonNames(p)
+        R.Print("backup \"%s\" saved (%s)%s", p.name, RS.Contents(p), #names > 0 and (": " .. table.concat(names, ", ") .. ".") or ".")
     else
         R.Print("couldn't save the backup: nothing is chosen in Share setup.")
     end

@@ -146,7 +146,6 @@ do
     Same(select(2, D({ key = false })), "market")
     Same(select(2, D({ held = true })), "held")
     Same(select(2, D({ busy = true })), "busy")
-    Same(select(2, D({ posting = true })), "posting")
     Same(select(2, D({ at = 5000 - 100 })), "fresh")
     Same(select(2, D({ backoffLeft = 30 })), "backoff")
     Same(D({ backoffLeft = 0 }), "scan", "an expired backoff does not block")
@@ -341,12 +340,8 @@ for _, cap in ipairs({ "unknown", "click" }) do
     Check(not W.Auto.Prompting(), "fresh: nothing to offer")
 end
 
--- the posting search and the player's own requests
+-- the player's own requests
 do
-    local t = Setup()
-    t.c.TwichUI.AuctionScan = { Busy = function() return true end }
-    t.Open()
-    Same(t.ah.sent, 0, "posting search busy: no automatic scan"); Same(t.W().Auto.state.why, "posting")
     local u = Setup()
     u.ah.ready = false                           -- waiting for the throttle
     u.Open()

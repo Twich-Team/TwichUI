@@ -95,7 +95,7 @@ local function Flush() for _ = 1, 4 do FlushTimers() end end
 
 local tab
 for _, p in ipairs(S.pages) do if p.key == "ammoCustom" then tab = p end end
-Check(tab and tab.parent == "Reminders" and tab.kind == "hosted" and tab.name == "Known ammunition", "the list is a tab of Reminders")
+Check(tab and tab.parent == "Foresight" and K.pages.ammoCustom.parent == "reminders" and tab.kind == "hosted" and tab.name == "Known ammunition", "the list is a tab of Reminders")
 Check(S.variables.TWICHUI_ammoWarning == nil, "the old warning's switch is gone")
 AI.Remove(90001)
 

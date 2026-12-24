@@ -144,8 +144,8 @@ local function Interactions(ctx,p,review)
 end
 
 local function Media(ctx,p,review)
-    local sections,reflow=Sections(ctx,p,{{"Font selector",148},{"Sound selector",148},{"Texture selector",148},{"Icon and artwork selector",148},{"Color picker",230}})
-    local font,sound,texture,artwork,color=unpack(sections)
+    local sections,reflow=Sections(ctx,p,{{"Font selector",148},{"Sound selector",148},{"Texture selector",148},{"Icon and artwork selector",148},{"Color picker",230},{"Item and spell selector",440}})
+    local font,sound,texture,artwork,color,entity=unpack(sections)
     local previews={}
     local function Select(section,kind,initial,options)
         local note=Label(ctx,section,"Choose a sample asset",0,92,"supporting","supportText")
@@ -169,7 +169,20 @@ local function Media(ctx,p,review)
     local edgeAnchor=C.Button(ctx,edgeHost,"Artwork selector",180,"secondary",nil)
     edgeAnchor:SetPoint("BOTTOMRIGHT",UIParent,"BOTTOMRIGHT",-18,30); edgeAnchor:Hide()
     p:HookScript("OnHide",function() edgeAnchor:Hide() end)
-    Paint(unpack(applied)); review.media={sections=sections,selectors=previews,picker=picker,preview=sample,edgeAnchor=edgeAnchor,reset=function()
+    -- Selector states: empty per kind, combined with suggestions, chosen, rejected and a reference with no record.
+    local entities={}
+    local function Entity(y,label,options)
+        Label(ctx,entity,label,0,y,"supporting","supportText")
+        options.ctx,options.width,options.onClear=ctx,374,function() end
+        if C.EntitySelector then entities[#entities+1]=At(C.EntitySelector(entity,options),entity,0,y+20) end
+    end
+    local function Suggestions() return {{title="Suggestions",entries={{kind="item",id=17031,note="Sample"},{kind="spell",id=1459,note="Sample"}}}} end
+    Entity(36,"Item only",{kinds={"item"}})
+    Entity(114,"Spell only",{kinds={"spell"}})
+    Entity(192,"Item or spell",{kinds={"item","spell"},suggestions=Suggestions})
+    Entity(270,"Chosen, rejected by the caller",{kinds={"item"},value={kind="item",id=6948},validate=function() return false,"Sample: not usable here." end})
+    Entity(348,"Unavailable reference",{kinds={"item"},value={kind="item",id=2147483000}})
+    Paint(unpack(applied)); review.media={sections=sections,entities=entities,selectors=previews,picker=picker,preview=sample,edgeAnchor=edgeAnchor,reset=function()
         picker:ResetReview(); state:SetText("Preview changes are reversible")
         previews.font:SetValue("bodyRegular"); previews.sound:SetValue("TwichUI Success")
         previews.texture:SetValue("Materials/charcoal_panel"); previews.artwork:SetValue({kind="art",id="shield"})

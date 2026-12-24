@@ -29,6 +29,12 @@ local c = MIClient("Rich", {
 })
 local R = c.TwichUI
 c.TwichUIDB.ui = c.TwichUIDB.ui or {}
+-- The shared design library is always loaded in game; here its few pieces the designer draws are stand-ins.
+R.QuietForged = { Context = function() return {} end }
+R.DesignComponents = {
+  DragHandle = function(_, parent) return MIFake("Frame", parent) end,
+  StatusIcon = function(_, parent) return MIFake("Frame", parent) end,
+}
 local made_frames, origCreate = {}, c.CreateFrame
 c.CreateFrame = function(...) local fr = origCreate(...); made_frames[#made_frames + 1] = fr; return fr end
 

@@ -16,7 +16,7 @@
 --
 -- THE POLICY: at most one automatic attempt per visit; a market's newest accepted scan must be 60 minutes old; after an automatic refusal
 -- (dropped, throttled, no response, the API) the market is left alone for 15 minutes of this session; nothing in combat, while a scan runs or
--- the posting search is busy, or when the saved prices are held (a newer TwichUI wrote them). Freshness is the market's newest accepted FULL
+-- or when the saved prices are held (a newer TwichUI wrote them). Freshness is the market's newest accepted FULL
 -- scan (a legacy recipes-only scan is not one); a scan finished earlier this session also counts, by the monotonic clock, so a clock that moved
 -- backwards cannot make a scan repeat. A saved time in the future beyond a small skew is not trusted as fresh.
 
@@ -52,7 +52,7 @@ function A.Fresh(at, now, monoAgo)
     return now - at < A.COOLDOWN
 end
 
--- c: enabled, combat, open, key, held, handled (this visit already used its attempt), busy, posting, at, now, monoAgo, backoffLeft (seconds or nil),
+-- c: enabled, combat, open, key, held, handled (this visit already used its attempt), busy, at, now, monoAgo, backoffLeft (seconds or nil),
 --    capability ("supported" | "click" | "unknown")
 -- Returns "scan" (start it), "prompt" (offer the one-click button) or "skip", and the reason.
 function A.Decide(c)
@@ -63,7 +63,6 @@ function A.Decide(c)
     if not c.key then return "skip", "market" end
     if c.held then return "skip", "held" end
     if c.busy then return "skip", "busy" end
-    if c.posting then return "skip", "posting" end
     if A.Fresh(c.at, c.now, c.monoAgo) then return "skip", "fresh" end
     if c.backoffLeft and c.backoffLeft > 0 then return "skip", "backoff" end
     if c.capability == "supported" then return "scan", "due" end
@@ -77,13 +76,12 @@ local function Facts(visit)
     local WA = R.WorkshopAuto
     local key = SC.Market()
     local info = key and PR.Market(key) or nil
-    local posting = R.AuctionScan
     local mono = A.mono()
     local left = key and backoff[key] and backoff[key] - mono or nil
     return {
         enabled = WA ~= nil and WA.Enabled(), combat = InCombatLockdown and InCombatLockdown() or false,
         open = SC.AuctionOpen() and (WA == nil or WA.IsCurrent(visit)), key = key, held = PR.Held(),
-        handled = visit <= lastVisit, busy = SC.Busy(), posting = posting ~= nil and posting.Busy ~= nil and posting.Busy() == true or false,
+        handled = visit <= lastVisit, busy = SC.Busy(),
         at = info and not info.legacy and info.scope == "full" and info.at or nil, now = A.wall(),
         monoAgo = key and doneAt[key] and mono - doneAt[key] or nil, backoffLeft = left,
         capability = WA and WA.Capability() or "unknown",

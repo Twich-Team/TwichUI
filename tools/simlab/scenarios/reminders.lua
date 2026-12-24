@@ -45,7 +45,7 @@ Lab.Step("reminder share destination picker", function()
     local share = R.ReminderShareUI
     share.Ask(id, function() end)
     local picker = share.picker
-    Lab.Check("construct", "share picker uses the shared framed shell", true, picker.shell ~= nil and picker:IsShown())
+    Lab.Check("construct", "share picker uses the shared framed shell", true, (picker.shell ~= nil or picker.quietForgedWindow ~= nil) and picker:IsShown())
     Lab.Check("construct", "player, group and guild actions are visible", true,
         picker.player:IsShown() and picker.send:IsShown() and picker.group:IsShown() and picker.guild:IsShown())
     picker.player:SetText("")
@@ -278,13 +278,23 @@ Lab.Step("polish transactions and header ownership", function()
     Ed.placementOpen, Ed.moreOpen = true, true
     P.Refresh(); UI.Refresh(); Lab.Settle(.1)
     UI.RevealFrame(font); font:OpenMenu(); Lab.Settle(.1)
-    Lab.Check("construct", "font choices carry individual preview files", true, TwichUISettingsMenu.rows[1].choice.font ~= nil)
     local menu, oldFont = TwichUISettingsMenu, RM.Get(id).display.font
-    if #menu.choices > #menu.rows then
+    local first = menu.rows[1].entry or menu.rows[1].choice
+    Lab.Check("construct", "font choices carry individual preview files", true, first and first.font ~= nil)
+    if menu.rows[1].entry then
+        for _,child in ipairs({menu:GetChildren()}) do
+            if child:IsObjectType("ScrollFrame") and child:GetVerticalScrollRange()>0 then
+                local before = child:GetVerticalScroll()
+                child.ScrollBar:MoveBy(32)
+                Lab.Check("interact", "font popup shared rail changes its scroll position", true, child:GetVerticalScroll()>before)
+                break
+            end
+        end
+    elseif #menu.choices > #menu.rows then
         menu.bar:SetValue(2)
         Lab.Check("interact", "font popup native thumb changes its row window", 2, menu.offset)
     end
-    local pickedFont = menu.rows[1].choice.value
+    local pickedFont = (menu.rows[1].entry or menu.rows[1].choice).value
     menu.rows[1]:Click(); Lab.Settle(.1)
     Lab.Check("state", "font menu keeps its canonical selection callback", pickedFont, RM.Get(id).display.font)
     RM.SetDisplay(id, "font", oldFont)
@@ -293,7 +303,8 @@ Lab.Step("polish transactions and header ownership", function()
     local row = P.Parts().rows[1]
     local function ContextAction(value)
         for _, item in ipairs(TwichUISettingsMenu.rows) do
-            if item:IsShown() and item.choice and item.choice.value == value then item:Click(); return end
+            local entry=item.entry or item.choice
+            if item:IsShown() and entry and entry.value == value then item:Click(); return end
         end
         error("missing reminder context action: " .. value)
     end
@@ -331,7 +342,9 @@ Lab.Step("primary placement and scoped reset", function()
     R.RemindersPlacement.Parts().cancel:Click(); Lab.Settle(.1)
     Lab.Check("state", "both canceled entry points preserve data", true, RM.Rev() == before and RM.Get(id).enabled == enabled and PV.Shown())
     local reset = UI.View("reminders").reset.button
-    Lab.Check("construct", "Reset is the scoped destructive painted control", true, reset.twichCraft and reset.twichCraft.skin == "danger")
+    local craft=reset.twichCraft
+    Lab.Check("construct", "Reset is the scoped destructive painted control", true, craft and
+        (craft.skin=="danger" or craft.quietForged and craft.parts.variant=="destructive"))
     R:SetEnabled("reminders", false); reset:Click()
     StaticPopupDialogs.TWICHUI_SETTINGS_RESET_PAGE.OnCancel(); StaticPopup_Hide("TWICHUI_SETTINGS_RESET_PAGE")
     Lab.Check("state", "Reset cancellation leaves the master switch off", false, R:Enabled("reminders"))

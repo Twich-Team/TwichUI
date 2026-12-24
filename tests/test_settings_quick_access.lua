@@ -21,7 +21,7 @@ local function Reset() c.TwichUIDB.quickAccess = nil; QA.shown = {} end
 
 -- what the window lets through: a feature page that is not already in the list
 local pinned = { overview = true, notifications = true, reminders = true, healerWatch = true, qol = true,
-  chronicle = true, navigation = true, workshop = true, magicInventory = true, auction = true }
+  chronicle = true, navigation = true, workshop = true, magicInventory = true, goldLedger = true }
 local function Eligible(key) return QA.Eligible(K.pages[key], pinned) end
 local function Visits(key, n, gap)
   for _ = 1, n do QA.Visit(key); now = now + (gap or 11 * MIN) end
@@ -200,6 +200,15 @@ assert(TC.LOCAL.quickAccess, "sharing a configuration leaves it out")
 c.UnitName = function() return nil end
 assert(QA.Visit("pins") == false and QA.CharKey() == nil, "while the game cannot say who this is, nothing is counted")
 name = "Rich"; c.UnitName = function() return name end
+
+-- A realm-free session may use the profile service's validated character key.
+local oldRealm, oldProfiles = c.GetRealmName, R.Profiles
+c.GetRealmName = function() return nil end
+R.Profiles = { Available = function() return true end, Character = function() return "Rich - Forever" end }
+assert(QA.CharKey() == "Rich - Forever" and QA.Records().pins, "the validated key preserves existing visits")
+R.Profiles.Available = function() return false end
+assert(QA.CharKey() == nil and QA.Records() == nil and not QA.Visit("pins"), "unresolved identity reads and writes nothing")
+c.GetRealmName, R.Profiles = oldRealm, oldProfiles
 
 ---------------------------------------------------------------------------
 -- Saved data: shape, bounds, repair, a newer record, held data, other settings

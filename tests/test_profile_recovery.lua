@@ -408,8 +408,11 @@ do
     local c,PF=Boot(before,"Sample","Realm A","Player-1-1001")
     assert(PF.Reset())
     local id=c.TwichUI.ProfileRecovery.List()[1].id
-    local ok,token=PF.PreviewSnapshot(id,"Recovered settings")
-    assert(ok)
+    local savedBefore=Saved(c)
+    local ok,token,summary=PF.PreviewSnapshot(id,"Recovered settings")
+    assert(ok and summary.operation=="restore-as-new" and type(summary.changes.modules)=="number"
+        and type(summary.changes.ui)=="number" and type(summary.changes.gear)=="number"
+        and Same(savedBefore,Saved(c)), "review compares prepared choices without writing saved state")
     c.TwichUIDB.profileKeys["Another - Realm B"]="Traveler A"
     local saved=Saved(c)
     local applied,code=PF.ConfirmRecovery(token)

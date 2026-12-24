@@ -377,6 +377,18 @@ function LR.Move(id, delta)
     return true
 end
 
+-- Absolute priority for an integrated ordered shelf. The move is announced
+-- once, so observers see only the requested final order.
+function LR.MoveTo(id, position)
+    local rule, index, list = Find(id)
+    if not rule or not Whole(position) or position < 1 or position > #list then return false end
+    if position == index then return true end
+    table.remove(list, index)
+    table.insert(list, position, rule)
+    LR.Invalidate("rules")
+    return true
+end
+
 local function Edit(id, fn, reason)
     local rule = Find(id)
     if not rule then return false, "That rule is gone." end
@@ -425,6 +437,49 @@ end
 function LR.SetDisplay(id, display)
     if not Ru.DISPLAY_LABEL[display] then return false end
     return Edit(id, function(r) if (r.display or "none") == display then return nil end r.display = display return true end)
+end
+
+local RULE_FIELDS = { "name", "enabled", "action", "display", "match", "delay", "result", "artwork", "conditions" }
+local function SameValue(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not SameValue(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+
+-- Stores an edited copy of a rule in one step. expected is the rule as the editor read it (LR.Rule): when the saved
+-- rule is no longer that, nothing is written. An unfinished rule may be saved; it cannot act until it is complete.
+function LR.SaveRule(id, draft, expected)
+    if type(draft) ~= "table" or type(expected) ~= "table" then return false, "That rule can't be saved." end
+    local rule = Find(id)
+    if not rule then return false, "That rule is gone." end
+    local now = View(rule)
+    for _, key in ipairs(RULE_FIELDS) do
+        if not SameValue(now[key], expected[key]) then return false, "This rule changed elsewhere. Discard, then edit it again." end
+    end
+    local name = type(draft.name) == "string" and draft.name:gsub("^%s+", ""):gsub("%s+$", "") or nil
+    if not ValidName(name) then return false, ("A name is 1 to %d characters."):format(Ru.MAX_NAME) end
+    if type(draft.enabled) ~= "boolean" or type(draft.result) ~= "boolean" then return false, "That rule can't be saved." end
+    if not Ru.ACTION_LABEL[draft.action] then return false, "Choose an automatic choice." end
+    if not Ru.DISPLAY_LABEL[draft.display] then return false, "Choose a card presentation." end
+    if draft.match ~= "all" and draft.match ~= "any" then return false, "Choose all or any." end
+    if not ValidDelay(draft.delay) then return false, "The delay is 1 to 15 seconds." end
+    local art
+    if draft.artwork ~= nil then
+        art = R.Artwork and R.Artwork.Check(draft.artwork)
+        if not art then return false, "That icon isn't valid." end
+        if art.kind == "automatic" then art = nil end
+    end
+    if type(draft.conditions) ~= "table" then return false, "That rule can't be saved." end
+    local size = Ru.Measure(draft.conditions)
+    if size.conditions > Ru.MAX_CONDITIONS or size.groups > Ru.MAX_GROUPS or size.depth > Ru.MAX_DEPTH then
+        return false, ("A rule can have up to %d conditions and %d groups, %d levels deep."):format(Ru.MAX_CONDITIONS, Ru.MAX_GROUPS, Ru.MAX_DEPTH)
+    end
+    rule.name, rule.enabled, rule.action, rule.display, rule.match = name, draft.enabled, draft.action, draft.display, draft.match
+    rule.delay, rule.result, rule.artwork = math.floor(draft.delay * 10 + 0.5) / 10, draft.result, art
+    rule.conditions = CopyList(draft.conditions, 1)
+    LR.Invalidate("rules")
+    return true, id
 end
 
 -- Conditions and groups are addressed by path: the indexes from the top down ({ 2, 1 } is the first item of the second item, a group).
@@ -556,6 +611,36 @@ function LR.SetCondition(id, where, fields)
         for k in pairs(c) do if copy[k] == nil then same = false end end
         if same then return nil end
         list[index] = copy
+        return true
+    end)
+end
+
+-- Move a node to its final position in a destination group. Resolve both
+-- parents before lifting the node, and reject cycles and limits atomically.
+function LR.MoveCondition(id, where, destination, position)
+    local path, dest = ReadPath(where), ReadPath(destination)
+    if not path or #path == 0 or not dest or not Whole(position) then return false end
+    if #dest >= #path then
+        local descendant = true
+        for i, k in ipairs(path) do if dest[i] ~= k then descendant = false; break end end
+        if descendant then return false, "A group cannot contain itself." end
+    end
+    return Edit(id, function(rule)
+        local source = ListAt(rule, { unpack(path, 1, #path - 1) })
+        local target = ListAt(rule, dest)
+        local index = path[#path]
+        if not source or not source[index] or not target then return false end
+        local limit = #target + (source == target and 0 or 1)
+        if position < 1 or position > limit then return false end
+        if source == target and position == index then return nil end
+        local node = table.remove(source, index)
+        table.insert(target, position, node)
+        local size = Totals(rule)
+        if size.depth > Ru.MAX_DEPTH or size.conditions > Ru.MAX_CONDITIONS or size.groups > Ru.MAX_GROUPS then
+            table.remove(target, position)
+            table.insert(source, index, node)
+            return false
+        end
         return true
     end)
 end

@@ -1,0 +1,19 @@
+6502653894294575d676506c294c15770638963094b90944e3787d5adb9d4026  ./CLAUDE-PROMPT.txt
+4634a57b39e756ee8f2586acf795e47ae08a9159095c9a92553ecbd4b8a80172  ./EXPERIENCE-SPEC.md
+b464e4af8704ce9565599bed07646f9f2b108956933ccc880683aae3f56ddcaf  ./Mockups/01-Loot-Rolls-Notifications.png
+8d26881a1f4593a59db3b5b0929663307476e55cba4058cf905242b4453ff2cd  ./Mockups/02-Loot-Rolls-Automatic-Rolling.png
+2322f405eb6c42882b583d82d1e261392392dd63201d6ea3fa8fbe386f5d1234  ./Mockups/03-Dungeon-Tracker-Workspace-Navigation.png
+976dc9c96d6c7c57a4eae64da7565ef08db5d639ae232f296e169e33c7dc08df  ./Mockups/04-Future-Unit-Frames-Workspace.png
+4f17f62750cb6b3e4c9012bb7a37059dd6c6032c94c782051b094dfbe56ea2be  ./Mockups/05-Refined-Shared-Canvas.png
+88e1b652920d86fcd23cbb04f78a145b58fe855ab821a70a850d89e5bfce358f  ./REVIEW-FOLLOWUPS.md
+98c7e95672cf87cddf4a48ee0b15e8b6428308914c2b5a6da9e52e9ab1e6b7cd  ./Reference-Evidence/06-settings-quality-tracker-menu.jpg
+82b097f6205737e5c8d334e23927a2a9caf17d1c38a3b5bbe926c1d6d7e28f3c  ./Reference-Evidence/13-settings-quality-cards-profiles.jpg
+e6d2e1515faedcead40e51d462ac87072cc09f78186130502ded0a064c294ffb  ./Reference-Evidence/14-settings-quality-cards-sharing.jpg
+de0f75ffb39010ae942812714389bbea130ef5de5cf713a84a782954f907f1b2  ./Reference-Evidence/15-settings-quality-cards-system.jpg
+174e3cd93865423c1a1c5edac4d4af2e146553f8bc54a1324eaaa1467ac9b926  ./Reference-Evidence/38-settings-quality-sharing-send-features.jpg
+1eafb1c38e9a1dbbb3bd93410762ef96080a7beb1a1b607f77d22d737809f522  ./Reference-Evidence/47-settings-quality-sharing-transfer.jpg
+f5bccb7eee3241735e2199892a99ed37d21f5acf90478b8356d25d2211cade1c  ./Reference-Evidence/48-settings-quality-sharing-trusted.jpg
+1daf7fadab16595d1b22cda7e0c04a6a8d1a7bea64b362427d3968aa56d13e54  ./Reference-Evidence/74-settings-quality-loot-rolls.jpg
+c2a5ad154fb125d7932c4f51a011a675ea1e8239e8ca0e3755585bf6b1c8b6ba  ./Reference-Evidence/Run Status.md
+ca8a3da8cd15e97ab8318150d159e9d761e3f3e270c9cf701a3d2814b8686403  ./Reference-Evidence/Verification report.md
+729710357628f1294d619993cd6d5fb8eb0b69997a7550ac2f42f953bd859743  ./START-HERE.md

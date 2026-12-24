@@ -270,11 +270,10 @@ function E.ScopeSentence(view, me)
         local mine = false
         for _, c in ipairs(s.characters) do if c == me then mine = true end end
         if n == 0 then who = "No character chosen yet"
-        elseif n == 1 and mine then who = "This character only"
-        elseif n == 1 then who = "Only " .. s.characters[1]
+        elseif n == 1 then who = "Only " .. R.Profiles.CharacterDisplayName(s.characters[1])
         else who = ("%d chosen characters%s"):format(n, mine and ", this one included" or "") end
     else
-        who = "Every character using this profile"
+        who = "Every character"
     end
     if s.class then who = who .. (", %s only"):format(R.Reminders.ClassName(s.class)) end
     return who
@@ -294,7 +293,7 @@ end
 -- What a simulation lets the player choose: one input for each thing in the world a rule asks about. Conditions whose
 -- provider names the same Subject (three "Player class is ..." in one group) share one input, so the made-up facts can't
 -- contradict each other; every other condition has an input of its own. { { entry (the first), leaves = { entries },
--- label (when shared), scenarios }, ... } in reading order.
+-- subject (when shared), label, scenarios }, ... } in reading order.
 function E.SimInputs(view)
     local inputs, bySubject = {}, {}
     for _, entry in ipairs(view.leaves) do
@@ -308,7 +307,7 @@ function E.SimInputs(view)
             if input then
                 input.leaves[#input.leaves + 1] = entry
             else
-                input = { entry = entry, leaves = { entry }, label = label }
+                input = { entry = entry, leaves = { entry }, subject = key, label = label }
                 inputs[#inputs + 1] = input
                 if key then bySubject[key] = input end
             end

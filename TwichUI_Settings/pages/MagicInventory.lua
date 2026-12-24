@@ -286,7 +286,7 @@ local function StartEdit(rule)
     CloseArtworkPicker(); editGeneration = editGeneration + 1
     task = "rules"
     editing = rule
-    selectedRule = rule.id
+    selectedRule = rule.id or selectedRule
     filterTab, filterQuery = "filters", ""
     itemAdvanced, destAdvanced, limitsAdvanced = false, false, false
     turnOn = rule.enabled == true
@@ -723,7 +723,8 @@ local function RowTip(self)
     if rule.kind == "guild" and (rule.stack or 0) > 0 then GameTooltip:AddLine("Target stack size: " .. rule.stack, 0.9, 0.9, 0.9, true) end
     local problem = select(2, mi.Problem(rule, false))
     if problem then GameTooltip:AddLine(problem, AMBER[1], AMBER[2], AMBER[3], true) end
-    GameTooltip:AddLine("Drag the row to change its priority.", 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine("Click to inspect this rule. Use Edit to make changes.", 0.6, 0.6, 0.6, true)
+    if not filtered then GameTooltip:AddLine("Drag the row to change its priority.", 0.6, 0.6, 0.6, true) end
     GameTooltip:Show()
 end
 
@@ -746,7 +747,9 @@ local function RowFrame(i)
             row.grip[k + 1] = g
         end
         row:SetScript("OnClick", function(self)
-            StartEdit(MI().Rule(self.rule.id))
+            if not self.rule then return end
+            if selectedRule == self.rule.id then selectedRule = nil else selectedRule = self.rule.id end
+            P.QueueRefresh()
         end)
         row:RegisterForDrag("LeftButton")
         row:SetScript("OnEnter", function(self) if self.sel then self.sel:Show() end; RowTip(self) end)
@@ -872,6 +875,44 @@ function P.StartRuleDrag(row)
     })
 end
 
+-- Keep a single read-only inspector next to the selected rule, even after reordering.
+-- No draft, item lookup, recipient creation or transfer is needed to inspect a rule.
+local function InspectRule(rule, y, width)
+    local name = Text("inspectedName", "heading")
+    Wide(name, PAD + 18, y + 12, width - 36)
+    name:SetText("Rule " .. tostring(priorities[rule.id]) .. " · " .. rule.name)
+    y = y + H(name) + 16
+    local detail = Text("inspectedRule", "small")
+    Wide(detail, PAD + 18, y, width - 36)
+    detail:SetText(P.Sentence(rule))
+    Tone(detail, "dim")
+    y = y + H(detail) + 10
+    local column = (width - 52) / 2
+    local items = Text("inspectedItems", "small")
+    Wide(items, PAD + 18, y, column)
+    items:SetText("Matches: " .. P.ItemsText(rule))
+    local destination = Text("inspectedDestination", "small")
+    Wide(destination, PAD + 34 + column, y, column)
+    destination:SetText("Destination: " .. P.DestText(rule) .. "\nKeep: " .. P.KeepText(rule))
+    y = y + math.max(H(items), H(destination)) + 10
+    local problem, why = MI().Problem(rule, false)
+    if problem and why then
+        local warning = Text("inspectedProblem", "small")
+        Wide(warning, PAD + 18, y, width - 36)
+        warning:SetText(why)
+        Tone(warning, "warn")
+        y = y + H(warning) + 10
+    end
+    local edit = Button("inspectEdit", "Edit selected rule", 156, "primary", function()
+        local saved = MI().Rule(rule.id)
+        if saved then StartEdit(saved) end
+    end)
+    At(edit, PAD + 18, y)
+    edit:SetHeight(30)
+    y = y + 40
+    return y + 8
+end
+
 -- Rules read from top to bottom, with one visible Edit action. Secondary actions belong to the selected card.
 local function DrawTable(y, rules)
     local mi = MI()
@@ -986,6 +1027,7 @@ local function DrawTable(y, rules)
         more:SetParent(row); more:ClearAllPoints(); more:SetPoint("RIGHT", row, "RIGHT", -8, 0)
         more:SetHeight(32)
         y = y + ROW_H + 6
+        if selectedRule == rule.id then y = InspectRule(rule, y, width) end
     end
     for i = #rules + 1, mi.MAX_RULES do local row = pool["tr" .. i]; if row then row.rule = nil end end
     return y
@@ -995,6 +1037,7 @@ local function DrawList(y)
     local mi = MI()
     local all, rules = mi.Rules(), {}
     priorities = {}
+    if selectedRule and not mi.Rule(selectedRule) then selectedRule = nil end
     filtered = query ~= "" or ruleFilter ~= "all"
     for i, rule in ipairs(all) do
         priorities[rule.id] = i
@@ -1041,12 +1084,21 @@ local function DrawList(y)
         Wide(none, PAD, y)
         none:SetText(#all == 0 and "No rules yet. Create a custom rule or choose a template above." or "No matching rules. Clear search or change the filter.")
         Tone(none, "quiet")
-        y = y + 28
+        y = y + H(none) + 12
+        if filtered then
+            local clear = Button("clearRuleFilters", "Clear filters", 126, "secondary", function()
+                query, ruleFilter = "", "all"
+                find:ClearFocus()
+                P.QueueRefresh()
+            end)
+            At(clear, PAD, y)
+            y = y + 36
+        end
     end
     if #rules > 0 then y = DrawTable(y, rules) end
-    Button("preview", "Review items", 116, "secondary", #all > 0 and function() mi.Window.Show(true) end or nil)
+    Button("preview", "Review items", 130, "primary", #all > 0 and function() mi.Window.Show(true) end or nil)
     At(pool.preview, PAD, y + 8)
-    pool.preview:SetHeight(28)
+    pool.preview:SetHeight(32)
     R.Interact.Tip(pool.preview, "Review items", "Opens the existing read-only item review. Nothing moves until you confirm an action there.")
     return y + 46
 end
@@ -2026,6 +2078,7 @@ local function DrawEditor(y)
             return
         end
         local saved = MI().Rule(id)
+        selectedRule = id
         EndEdit()
         local to = saved and saved.kind == "mail" and type(plan) == "table" and plan.recipient and (" Mails to %s%s."):format(plan.recipient, plan.shared and " on all your characters" or " from this character") or ""
         if turnOn and saved and not saved.enabled then Say(("Saved \"%s\", turned off: %s%s"):format(saved.name, select(2, MI().Problem(saved, false)) or "", to), "warn")
@@ -2158,6 +2211,7 @@ function P.SetTask(key)
 end
 function P.Task() return task end
 function P.Editing() return editing end
+function P.SelectedRule() return selectedRule end
 function P.ControlCount() local n = 0 for _ in pairs(pool) do n = n + 1 end return n end
 P.NewFromTemplate = NewFromTemplate   -- the New rule list's choice, by template key
 function P.Control(key) return pool[key] end

@@ -241,6 +241,7 @@ A.TwichUIDB.ui.foodDrinkPosition = { x = 123, y = 456 }
 A.TwichUIDB.ui.classBarsPosition = { main = { x = 11, y = 22 }, aux = { x = 33, y = 44 } }
 A.TwichUIDB.ui.trainingPosition = { x = 7, y = 8 }
 A.TwichUIDB.ui.settingsWindow = { x = 9, y = 9 }
+A.TwichUIDB.ui.designAppearance = { version = 1, overrides = { text = "LOCAL-THEME" } }
 A.TwichUIDB.ui.partyPins = A.TwichUIDB.ui.partyPins or {}
 A.TwichUIDB.ui.partyPins.position = { x = 5, y = 5 }
 A.TwichUIDB.ui.guideWaypoint = { ["Player-1-Sentinel"] = { x = 1 } }
@@ -312,7 +313,7 @@ do
   for _, k in ipairs(Walk(data.twichui, "twichui", {})) do keys[k] = true end
   -- ("pins" and "qol" are feature names here, not the saved tables of those names)
   for _, name in ipairs({ "shareTransport", "profiles", "profileKeys", "profileState", "setup", "trees", "position",
-      "foodDrinkPosition", "trainingPosition", "classBarsPosition", "settingsWindow", "guideWaypoint", "mageSell", "qolSummons",
+      "foodDrinkPosition", "trainingPosition", "classBarsPosition", "settingsWindow", "designAppearance", "guideWaypoint", "mageSell", "qolSummons",
       "mageSellDryRun", "euiAck", "welcome", "received", "points", "chars", "never", "summonsFrom" }) do
     Check(not keys[name], "the payload has no key " .. name)
   end
@@ -876,6 +877,22 @@ do
     local chunk = assert(loadfile(ROOT .. "setup/Window.lua")); setfenv(chunk, c); chunk("!!!TwichUI", {})
     W = c.TwichUI.Window
     c.TwichUI.TwichConfig.SetIncluded(true)
+
+    -- with the settings addon, every old way in lands on the Sharing page and the old window stays unbuilt
+    local R, openSettings, center = c.TwichUI, c.TwichUI.OpenSettings, c.TwichUI.SettingsCenter
+    local routed, onScreen = {}, true
+    R.OpenSettings = function(_, page) routed[#routed + 1] = page; return true end
+    R.SettingsCenter = { IsShown = function() return onScreen end,
+      OpenSharing = function(view) routed[#routed + 1] = view end }
+    W:Show("share")
+    Check(table.concat(routed, ",") == "sharing,send", "sharing opens in the Settings Center: " .. table.concat(routed, ","))
+    -- a center that failed to open is not asked for a view; the old window below takes over
+    routed, onScreen = {}, false
+    -- without the settings addon the old window is the fallback: it is what the rest of this draws
+    R.OpenSettings = function() return true end
+    W:Show("share")
+    Check(#routed == 0, "a Settings Center that is not on screen is left alone")
+    R.OpenSettings, R.SettingsCenter = nil, center
     W:Show("share"); W:ShowChoose()
     W:Refresh()
     W:Show("received")
@@ -886,8 +903,55 @@ do
     W:ShowTwichImport({ key = "recv:Odd-Forever", from = "Odd" })
     W:ShowTwichImport({ key = "recv:Nobody-Forever", from = "Nobody" })
     W:AskAccept("Rich-Forever", { addons = 2, bytes = 1000, twichui = { schema = 1, groups = 5 } })
+    R.OpenSettings = openSettings
   end)
   Check(ok, "the sharing window draws TwichUI's settings: " .. tostring(err))
+end
+
+-- Settings actions route to existing reviews only. In particular, a cached
+-- action must respect a subsequent opt-out and backups remain local.
+do
+  local shown, preview, closed = {}, nil, 0
+  local client = SettingsClient({ beforeDescribe = function(c)
+    local root = c.TwichUI
+    root.Window = { Show = function(_, tab) shown[#shown + 1] = tab end }
+    root.ExplorerWindow = { Show = function(id) preview = id end }
+    root.ReminderShareUI, root.ReminderShare = {}, {}
+    root.SettingsUI.Close = function() closed = closed + 1 end
+    root.Share.SendTo = function() error("routing must never send") end
+  end })
+  local root = client.TwichUI
+  local kit, service = root.SettingsKit, root.Share
+  local function Action(id) return kit.Capability("sharing", "sharing", id) end
+  local send = assert(Action("configuration"))
+  assert(send.version == service.PROTOCOL and Action("backup").version == root.Portable.FORMAT)
+  assert(#shown == 0 and not preview and closed == 0)
+  assert(send.open() and Action("received").open() and shown[1] == "share" and shown[2] == "received")
+  assert(closed == 0, "opening a sharing page does not close the settings window")
+  assert(kit.Capability("reminders", "sharing", "reminder").open() and client.opened == "reminders")
+  for _, row in ipairs(kit.pages.sharing.rows) do
+    if row:GetName() == "What would I send?" then row.click() end
+  end
+  -- only the inspection window leaves settings; the two sharing actions above open a page inside them
+  assert(preview == "share:preview" and closed == 1)
+  client.TwichUIDB.modules.setupSharing = false
+  assert(not send.open() and not Action("received") and not kit.Capability("reminders", "sharing", "reminder"))
+  assert(Action("backup").open() and shown[3] == "backups" and #shown == 3)
+  assert(not Action("profile") and not kit.Capability("overview", "layout", "studio"))
+  assert(not pcall(kit.RegisterCapability, "sharing", "preset", "bad", {}))
+  local function Noop() end
+  local manager = { available = function() return false end, inspect = Noop, review = Noop, suspend = Noop }
+  kit.RegisterCapability("sharing", "ownership", "sample", manager)
+  assert(not kit.Capability("sharing", "ownership", "sample"))
+  assert(not pcall(kit.RegisterCapability, "overview", "ownership", "sample", manager))
+  local stage, _, fraction = service.OutgoingStatus({ stage = "sending", sent = 5, total = 10 })
+  assert(stage == "sending" and fraction == .5)
+  for _, state in ipairs({ "offered", "delivered", "done", "declined", "failed" }) do
+    assert(service.OutgoingStatus({ stage = state }) == state)
+  end
+  for code, expected in pairs({ cancelled = "cancelled", ["no-confirmation"] = "timeout", declined = "declined" }) do
+    assert(service.OutgoingStatus({ stage = "failed", code = code }) == expected)
+  end
 end
 
 if failures > 0 then

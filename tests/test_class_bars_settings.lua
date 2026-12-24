@@ -25,7 +25,7 @@ local CB, K = R.ClassBars, S.K
 -- pages
 do
   local by = Pages(S)
-  Check(by.classBars and by.classBars.group == "class" and by.classBars.kind == "page", "the page is under Gear & class")
+  Check(by.classBars and by.classBars.group == "combat" and by.classBars.kind == "page", "the page is under Combat")
   for _, key in ipairs({ "classBarsLayout", "classBarsLook", "classBarsEffects" }) do
     Check(by[key] and by[key].parent == "Class resource bars", key .. " is a tab of it")
   end

@@ -109,7 +109,9 @@ function A.Check(parent, onToggle, pill, width, height)
     })
     function b:SetChecked(on) self:SetValue(not not on, false) end
     function b:GetChecked() return self:GetValue() end
-    function b:SetActive(on) self:SetEnabled(not not on) end
+    -- the drawing's own enable, held now: a caller may replace SetEnabled with one that calls SetActive
+    local enable = b.SetEnabled
+    function b:SetActive(on) enable(self, not not on) end
     return b
 end
 function A.Tab(parent, label, width, onClick)

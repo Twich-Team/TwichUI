@@ -131,8 +131,8 @@ end
 ---------------------------------------------------------------------------
 local page
 for _, p in ipairs(S.pages) do if p.key == "reminders" then page = p end end
-Check(page and page.group == "everyday" and page.kind == "hosted" and page.name == "Reminders", "a page of its own under Everyday, with a frame of its own")
-Check(K.pages.reminders.def.icon == "reminders" and R.Icons.Get("reminders"), "with the bell icon")
+Check(page and page.group == "alerts" and page.kind == "hosted" and page.name == "Foresight", "a page of its own under Alerts, with a frame of its own")
+Check(K.pages.reminders.def.icon == "foresight" and R.Icons.Get("foresight"), "with the Foresight icon")
 local sw = S.variables.TWICHUI_reminders
 Check(sw and sw:GetValue() == true and sw:GetDefaultValue() == true, "the switch is on by default (no reminder exists, and each starts off)")
 Check(K.rowsById["reminders"] and K.rowsById["reminders"].primaryOf, "the switch is the card's")
@@ -161,7 +161,7 @@ local row = parts.rows[1]
 Check(row.shown and row.name.text == "Shield reminder" and row.state.text == "Off" and not row.check:GetChecked(), "its row: name, Off, unchecked")
 Check(row.ruleText == "Shows when: Off hand is not Shield.", "its rule in a sentence: " .. row.ruleText)
 Check(not f.empty.shown and f.head.shown and f.nameBox.text == "Shield reminder", "the editor's head")
-Check(not f.say.shown, "the Off switch and row convey the draft state without a success paragraph")
+Check(f.say.shown and f.say.text:find("stays off until you turn it on", 1, true), "making one says it starts off")
 
 -- the list and the name panel are as wide as the frame the window gives the page (the feature card's width), and never narrower than 644
 Check(f.list.w == 220 and f.head.w == 415 and row.w == 198, "at the first size the list and editor share the available width")
@@ -173,6 +173,8 @@ f:SetWidth(644); P.Refresh(); Flush()
 
 local show, when, place, sound, test = unpack(parts.sections)
 local PV = R.RemindersPreview
+Check(not PV.Enabled() and f.sample:IsShown(), "the sample sits in the editor; the larger companion preview is opt-in")
+PV.SetEnabled(true); Flush()
 local DZ = R.RemindersDesigner
 local function Click(button, ...)
   button:Fire("OnClick", ...)
@@ -225,13 +227,13 @@ do
   end
   view.display.mode, view.display.outline = "artworkText", "thick"
   rail:Draw(view, view)
-  Check(text.shown and text.font[1] and text.font[2] == view.display.textSize and text.font[3] == "",
-    "switching the builder preview to text keeps the resolved font and size and removes its outline")
+  Check(text.shown and text.font[1] and text.font[2] == view.display.textSize and text.font[3] == "THICKOUTLINE",
+    "switching the builder preview to text keeps the resolved font, size and chosen outline, as on screen")
 end
 Check(#show.modes == 3 and show.modes[1].text.text == "Image + text" and show.modes[2].text.text == "Image only" and show.modes[3].text.text == "Text only", "Show: the three display modes")
 local cd = when.cards[1]
 Check(not when.isAdvanced and cd.title.text == "Equipment slot" and cd.fields[1].shown and cd.fields[3].shown
-    and cd.note.shown and not cd.more.shown and when.addBasic.shown, "flat rule with inline controls, read-only state and contextual actions")
+    and cd.note.shown and cd.more.shown and when.addBasic.shown, "flat rule with inline controls, read-only state and contextual actions")
 local draftRaw, revision = Draft().conditions[1].raw, RM.Rev()
 cd.fields[2].onPick("is"); Flush()
 Check(Draft().conditions[1].raw == draftRaw and not Draft().conditions[1].cond.negate and draftRaw.extension == "keep",
@@ -251,7 +253,7 @@ Check(table.concat(OFFHAND, ",") == "Empty,Shield,Weapon,Held in off hand,A spec
 -- 3. Test: right now, and simulated
 ---------------------------------------------------------------------------
 EQUIP[17] = nil
-test.toggle.scripts.OnClick(test.toggle); Flush()
+P.ShowDestination(4); Flush()   -- Test is its own tab of the editor
 P.Refresh()
 Check(test.live[1].title.text == "Your off hand is not a shield" and test.live[1].state.text == "Met" and test.live[1].observation.text == "Observed: Empty", "a diagnostic separates condition, state and observation")
 Check(test.liveHead.text == "Hidden now" and test.liveResult.text == "Reminder off", "overall result explains disabled state")
@@ -259,7 +261,6 @@ f.onBox.scripts.OnClick(f.onBox)
 Flush()
 Check(RM.Get(id).enabled and CT.Status(id) == "showing" and parts.rows[1].state.text == "Showing", "turned on: showing")
 Check(test.liveHead.text == "Showing now" and test.liveResult.text == "Conditions met", "overall live result")
-Click(test.try)
 Check(test.simTag.shown and test.picks[1].shown and test.picks[1].text.text == "Shield equipped", "a simulated situation per condition")
 local liveObs = ST.Observations().slots[17]
 test.picks[1].onPick("match")
@@ -276,6 +277,7 @@ Flush()
 local tid = P.Selected()
 RM.AddCondition(tid, "equipment")
 Flush()
+P.ShowDestination(4); Flush()   -- another reminder opens on Appearance
 Check(test.live[1].title.text == "Your off hand is empty" and test.live[1].state.text == "Met", "live draft condition result")
 EQUIP[17] = 1201
 f.scripts.OnEvent(f, "PLAYER_EQUIPMENT_CHANGED", 17)
@@ -343,9 +345,23 @@ Click(ed.done)
 local loc = when.cards[3]
 Check(loc.title.text == "Location" and loc.chips[1].text.text == "Dungeon  ×" and loc.choose.shown,
     "a location has a selected token and additive choice")
+Click(loc, "LeftButton")
+local inspector = builder.inspector
+Check(DZ.SelectedCondition() and DZ.SelectedCondition().path[1] == 3 and inspector.shown and builder.selection.shown and builder.selection.points[1][2] == loc,
+    "the selected condition and right inspector follow the actual draft node")
+Check(inspector.title.text == "Location" and inspector.locations[1].check:GetChecked() and not inspector.locations[2].check:GetChecked()
+    and inspector.state.text:find("Observed draft"), "location inspector exposes only supported location choices and separate observation")
 loc.choose.onPick("raid"); Flush()
 Check(#Draft().conditions[3].children == 2 and Draft().conditions[3].match == "any" and not when.isAdvanced,
     "adding a second location uses the existing Any group and stays in the simple presentation")
+Check(DZ.SelectedCondition() and DZ.SelectedCondition().group and inspector.locations[1].check:GetChecked() and inspector.locations[2].check:GetChecked(),
+    "the selection follows a leaf converted into an existing-model location group")
+Click(inspector.locations[1].check)
+Check(#Draft().conditions[3].children == 1 and Draft().conditions[3].children[1].cond.state == "raid" and RM.Rev() == revision,
+    "contextual location editing stages the existing validated rule operation")
+Click(when.undo)
+Check(DZ.SelectedCondition() and inspector.locations[1].check:GetChecked() and inspector.locations[2].check:GetChecked(),
+    "undo restores the location group and its contextual selection")
 Check(builder.result.text:find("raid") and builder.result.text:find("or"),
     "the chip summary retains OR semantics")
 Click(loc.chips[1])
@@ -368,6 +384,16 @@ Click(builder.try)
 Check(DZ.State().try, "Try a situation exposes the draft simulation")
 Check(builder.diagnostics.shown and builder.diagnosticsScroll.parent == builder.diagnostics,
     "situation testing stays in the bottom evaluation region")
+local firstSample = builder.samples.rows[1]
+local inputKey, scenario = firstSample.key, firstSample.choices[2].value
+firstSample.pick.onPick(scenario); Flush()
+when.cards[1].more.onPick("down"); Flush()
+local retained
+for _, row in ipairs(builder.samples.rows) do
+    if row.pick.shown and row.key == inputKey and row.pick.value == scenario then retained = true end
+end
+Check(retained, "simulation choices follow the world subject after draft reorder")
+Click(when.undo)
 Check(RM.Rev() == revision and Deep(RM.Get(id).raw) == saved and CT.Status(id) == "hidden",
     "conditions, targeting and simulation leave live state and saved configuration alone")
 S.popup = nil
@@ -543,6 +569,25 @@ f.nameBox:SetText("Hearth check")
 f.nameBox.scripts.OnEnterPressed(f.nameBox)
 Flush()
 Check(RM.Get(iid).name == "Hearth check" and parts.rows[2].name.text == "Hearth check", "renamed")
+do
+  local rev = RM.Rev()
+  f.find:SetText("SHIELD"); f.find:Fire("OnTextChanged"); Flush()
+  Check(parts.rows[1].id == id and not parts.rows[2].shown and P.Selected() == iid, "filtering keeps the current editor separate from matching rows")
+  f.find:SetText("no such name"); f.find:Fire("OnTextChanged"); Flush()
+  Check(f.empty.shown and f.empty.text:find("No matching") and f.head.shown, "empty matches retain the editor")
+  Click(f.clearFind); f.find:Fire("OnTextChanged"); Flush()
+  Check(parts.rows[2].id == iid and P.Selected() == iid and RM.Rev() == rev, "clearing a filter restores the list without writing")
+  f.filter:OpenMenu()
+  c.TwichUISettingsMenu.rows[3]:Fire("OnClick"); Flush()
+  for _, row in ipairs(parts.rows) do
+    if row.shown then Check(not RM.Get(row.id).enabled, "disabled filter lists only disabled reminders") end
+  end
+  Check(P.Selected() == iid and RM.Rev() == rev, "status filter leaves selection and settings untouched")
+  f.filter:OpenMenu()
+  c.TwichUISettingsMenu.rows[1]:Fire("OnClick"); Flush()
+  Check(parts.rows[2].id == iid and f.head.shown, "all reminders restores collection and inspector")
+
+end
 f.nameBox:SetText("")
 f.nameBox.scripts.OnEnterPressed(f.nameBox)
 Flush()
@@ -562,9 +607,9 @@ Check(RM.Get(did) == nil and RM.Get(iid) and P.Selected() ~= did, "deleted; the 
 -- 7. Preview and moving, through the buttons
 ---------------------------------------------------------------------------
 R.RemindersDesigner.Close(); Flush()
-place.toggle.scripts.OnClick(place.toggle); Flush()
 P.Select(id)
 Flush()
+P.ShowDestination(3); Flush()   -- Placement is its own tab of the editor
 PV.Parts().show.scripts.OnClick(PV.Parts().show)
 Flush()
 Check(D.PreviewId() == id and PV.Parts().show:GetChecked() and PV.Parts().state.text:find("On screen"), "on-screen preview")
@@ -584,9 +629,9 @@ Check(PV.Parts().surface.art.texture and PV.Parts().surface.art.texture:find("sh
 ---------------------------------------------------------------------------
 -- 8. More options, height, nothing made twice
 ---------------------------------------------------------------------------
-Check(not place.width.shown and not place.strata.shown, "more options are closed at first")
-Check(place.opacity.shown and not place.preset.shown and not place.presetLabel.shown,
-  "Opacity owns the first Advanced row; Position stays in secondary placement options")
+Check(place.strata.shown and place.fade.shown and place.delay.shown and place.x.shown and not place.width.shown,
+  "Placement shows every option at once; width and height only when proportions are off")
+Check(place.opacity.shown and place.preset.shown and place.presetLabel.shown, "opacity and position are both offered")
 local function RowPoint(control) return control.points[1] end
 Check(RowPoint(place.textSize)[5] < RowPoint(place.opacity)[5]
   and RowPoint(place.textPlace)[5] < RowPoint(place.textSize)[5], "Advanced's primary rows occupy separate ordered anchors")
@@ -596,7 +641,6 @@ Check(place.opacity:GetWidth() == place.textSize:GetWidth()
   and RowPoint(place.opacity)[4] + place.opacity:GetWidth() <= place:GetWidth() - 14,
   "sliders and equal numeric boxes stay within Advanced's right padding")
 local beforeDisplay = RM.Get(id).display
-local diagnosticsWasOpen = R.RemindersEditor.testOpen
 local oldOpacity, oldTextSize, oldTextPlace = beforeDisplay.opacity, beforeDisplay.textSize, beforeDisplay.textPlace
 place.opacity.slider:Fire("OnValueChanged", 73); Flush()
 place.textSize.slider:Fire("OnValueChanged", 24); Flush()
@@ -604,13 +648,8 @@ place.textPlace.onPick("below"); Flush()
 Check(RM.Get(id).display.opacity == 73 and RM.Get(id).display.textSize == 24
   and RM.Get(id).display.textPlace == "below", "Advanced sliders and Words go still save through Config")
 RM.SetDisplay(id, "opacity", oldOpacity); RM.SetDisplay(id, "textSize", oldTextSize); RM.SetDisplay(id, "textPlace", oldTextPlace); Flush()
-local h1 = P.Height()
-place.more.scripts.OnClick(place.more)
-Flush()
-Check(place.strata.shown and place.fade.shown and place.delay.shown and place.x.shown, "opened: the rest is there")
-Check(place.preset.shown and place.presetLabel.shown and RowPoint(place.preset)[5] < RowPoint(place.panel)[5]
-  and RowPoint(place.point)[5] < RowPoint(place.preset)[5], "Position keeps a separate row beside the other placement settings")
-Check(P.Height() > h1, "the frame grows, and the window is asked to place it again")
+Check(RowPoint(place.preset)[5] < RowPoint(place.panel)[5] and RowPoint(place.point)[5] < RowPoint(place.preset)[5],
+  "Position keeps a separate row beside the other placement settings")
 place.keep.scripts.OnClick(place.keep)
 Flush()
 Check(RM.Get(id).display.keepAspect == false and place.width.shown and place.height.shown, "proportions off: width and height")
@@ -618,18 +657,10 @@ place.x:SetText("40")
 place.x.scripts.OnEnterPressed(place.x)
 Flush()
 Check(RM.Get(id).place.preset == "custom" and RM.Get(id).place.x == 40, "a typed offset makes a place of its own")
-place.more.scripts.OnClick(place.more)
-Flush()
-Check(not place.preset.shown and not place.presetLabel.shown and P.Height() < h1 + 50,
-  "collapsing secondary placement hides its labels and restores the shorter content height")
-local Ed = R.RemindersEditor
-Ed.testOpen = true; P.Refresh(); Flush()
-local diagnosticsHeight = P.Height()
-Check(test:IsShown() and test.live[1]:IsShown(), "Diagnostics expansion includes visible result rows")
-Ed.testOpen = false; Ed.placementOpen = false; P.Refresh(); Flush()
-Check(not test:IsShown() and not place.opacity:IsShown() and not place.more:IsShown()
-  and P.Height() < diagnosticsHeight, "closing both disclosures hides descendants and shrinks the page")
-Ed.placementOpen = true; Ed.testOpen = diagnosticsWasOpen; P.Refresh(); Flush()
+P.ShowDestination(4); Flush()
+Check(test:IsShown() and test.live[1]:IsShown() and not place:IsShown(), "the Test tab shows its result rows and puts Placement away")
+P.ShowDestination(3); Flush()
+Check(not test:IsShown() and place:IsShown() and place.opacity:IsShown(), "back on Placement the diagnostics and their rows are hidden")
 local count = made
 for _ = 1, 5 do P.Refresh(); Flush() end
 Check(made == count, "redrawing makes nothing new: " .. (made - count))
@@ -639,7 +670,7 @@ Check(made == count, "redrawing makes nothing new: " .. (made - count))
 ---------------------------------------------------------------------------
 R:SetEnabled("reminders", false)
 Flush()
-P.Refresh()
+P.ShowDestination(4); Flush()
 Check(test.liveHead.text == "Hidden now" and test.liveResult.text == "Reminders off", "master disabled reason remains visible")
 R:SetEnabled("reminders", true)
 Flush()
@@ -1239,7 +1270,8 @@ end
 do
   local glow = parts.sections[6]
   local gid = P.Selected() or RM.List()[1].id
-  P.Select(gid); P.Refresh(); Flush()
+  P.Select(gid); Flush()
+  P.ShowDestination(2); Flush()   -- Sound & glow
   local v = RM.Get(gid)
   Check(glow.shown and glow.enable.shown and not v.glow.enabled, "the glow section is drawn, off by default")
   Check(not glow.spellBox.shown and glow.note.text:find("^Off"), "off: no spell field, a quiet line")

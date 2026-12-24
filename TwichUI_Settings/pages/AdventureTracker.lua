@@ -10,7 +10,7 @@ local groupNames = { "Run information", "Activity", "Progress", "Dungeon Routes"
 local hostKinds = { "Painted layout", "Standard text", "Inline icons" }
 local ROW_HEIGHT, ROW_STEP = 31, 34
 local panel
-local target, selected, expanded = "floating", nil, "Run information"
+local target, selected = "floating", nil
 local drafts, demoVisible
 local function CancelDrag()
     if not (panel and panel.dragging) then return end
@@ -177,6 +177,13 @@ function D.BrokerPreview(kind)
 end
 function D.Layout() return L.Normalize(Layout()) end
 
+function D.SelectComponent(id)
+    if id and not L.Index(Layout(), id) then return false end
+    selected = id
+    if panel then panel:Paint(true) end
+    return true
+end
+
 function D.DropScroll(offset, limit, distanceFromTop, height)
     local edge = math.min(22, height / 4)
     local delta = distanceFromTop <= edge and -24 or distanceFromTop >= height - edge and 24 or 0
@@ -318,7 +325,7 @@ local function AppearanceOptions(p)
     end
     function box:Paint(layout, width)
         local data = mapping[target]
-        local controlsX = math.max(295, math.floor(width * .49))
+        local controlsX = math.max(272, math.floor(width * .47))
         local flow = math.max(102, width - controlsX - 22)
         Dock(self.menuHint, self, controlsX + 5, 103)
         self.menuHint:SetShown(target == "floating")
@@ -348,7 +355,7 @@ local function AppearanceOptions(p)
     end
 end
 
-local function DragPart(p, button, getID)
+local function DragPart(p, button, getID, fromPreview)
     local drag = R.MagicInventoryPage and R.MagicInventoryPage.Drag
     if not drag then return end
     button:RegisterForDrag("LeftButton")
@@ -358,6 +365,26 @@ local function DragPart(p, button, getID)
         local nextScroll = 0
         local insertion = {}
         local function Find()
+            if p.sample:IsShown() then
+                for otherID, hit in pairs(p.sampleHits) do
+                    if otherID ~= id and hit:IsVisible() and hit:IsMouseOver() then
+                        local layout = Layout()
+                        local index, part = L.Index(layout, otherID)
+                        if not part then return end
+                        local x = GetCursorPosition()
+                        local after = x / hit:GetEffectiveScale() > hit:GetLeft() + hit:GetWidth() / 2
+                        local nextPart = layout.items[index + 1]
+                        insertion.before = otherID
+                        if after then insertion.before = nextPart and nextPart.id end
+                        insertion.part, insertion.preview = part, true
+                        insertion.dropLine = hit.dropLine
+                        hit.dropLine:ClearAllPoints()
+                        hit.dropLine:SetPoint(after and "TOPRIGHT" or "TOPLEFT")
+                        hit.dropLine:SetPoint(after and "BOTTOMRIGHT" or "BOTTOMLEFT")
+                        return insertion
+                    end
+                end
+            end
             if p.add:IsMouseOver() then return p.add end
             for _, destination in ipairs(p.destinations) do
                 if destination:IsMouseOver() then return destination end
@@ -382,7 +409,7 @@ local function DragPart(p, button, getID)
                 row.dropLine:ClearAllPoints()
                 row.dropLine:SetPoint(edge, row, edge, 1, after and -1 or 0)
                 local following = p.rows[after and index + 1 or index]
-                insertion.dropLine, insertion.part = row.dropLine, row.part
+                insertion.dropLine, insertion.part, insertion.preview = row.dropLine, row.part, false
                 insertion.before = following and following.part and following.part.id
                 return insertion
             end
@@ -408,7 +435,9 @@ local function DragPart(p, button, getID)
         drag.Stop()
         p:UpdateDestinations()
     end)
-    UI.Tip(button, "Drag component", "Drop between components to reorder, on a numbered row to move between rows, or on Add component to place it last.")
+    if not fromPreview then
+        UI.Tip(button, "Drag component", "Drop on the preview to arrange the tracker, or on a numbered row to move between rows.")
+    end
 end
 
 local function Build()
@@ -416,22 +445,20 @@ local function Build()
     local p = CreateFrame("Frame", nil, UIParent)
     panel = p
     p:SetSize(770, 434)
-    Header(p, "Dungeon Tracker", 1, 6, 21)
-    p.floating = UI.Button(p, "In-Game Tracker", nil, nil, 155, 33, function() D.Target("floating") end, "segment")
-    p.broker = UI.Button(p, "Data Broker", nil, nil, 132, 33, function() D.Target("broker") end, "segment")
-    ButtonIcon(p.floating, UI.Art("tracker", 24), 21, 9)
-    ButtonIcon(p.broker, UI.Art("progression", 24), 21, 9)
-    for _, button in ipairs({ p.floating, p.broker }) do
-        button.text:ClearAllPoints()
-        button.text:SetPoint("LEFT", 36, 0)
-        button.text:SetPoint("RIGHT", -7, 0)
-        button.text:SetJustifyH("LEFT")
-    end
-    p.broker:SetPoint("TOPRIGHT", -2, -2)
-    p.floating:SetPoint("RIGHT", p.broker, "LEFT", -7, 0)
+    Header(p, "Tracker layout", 1, 8, 17)
+    local surfaces = { "In-game tracker", "Data Broker" }
+    p.target = Choose(p, "Edit tracker surface", 190,
+        function() return target == "floating" and surfaces[1] or surfaces[2] end,
+        surfaces, function(v) D.Target(v == surfaces[1] and "floating" or "broker") end)
+    p.target:SetPoint("TOPRIGHT", -2, -2)
+    UI.Tip(p.target, "Tracker surface", "The floating in-game tracker and data feed each have their own layout.")
 
     p.preview = UI.Panel(p, "chestnut")
-    Header(p.preview, "Layout", 10, 10)
+    Header(p.preview, "Preview", 10, 10)
+    p.preview.hint = Label(p.preview, "Click to edit. Drag to rearrange.", 13)
+    p.preview.hint:SetTextColor(unpack(UI.MUTED))
+    p.preview.empty = Label(p.preview, "Add a component to start your layout.", 13)
+    p.preview.empty:SetTextColor(unpack(UI.MUTED))
     p.preset = Choose(p.preview, "Tracker presets", 146, function() return Layout().preset end, L.PRESETS, D.Preset)
     p.copy = UI.Button(p.preview, "Copy", nil, nil, 48, 26, function(self)
         local from = OtherTarget() == "broker" and "Data Broker" or "In-Game Tracker"
@@ -442,22 +469,34 @@ local function Build()
     p.preset:SetPoint("RIGHT", p.copy, "LEFT", -6, 0)
     p.sampleBox = CreateFrame("Frame", nil, p.preview)
     p.sampleBox.face = R.CraftLook.PanelFace(p.sampleBox, "walnut")
+    p.sampleBox.custom = CreateFrame("Frame", nil, p.sampleBox, "BackdropTemplate")
+    p.sampleBox.custom:SetAllPoints()
     p.sampleStage = "During run"
     p.sampleData = L.Preview(p.sampleStage)
     p.stage = Choose(p.preview, "Sample run stage", 145, function() return p.sampleStage end, L.SAMPLE_STAGES, D.Sample)
     Dock(p.stage, p.preview, 10, 35)
-    UI.Tip(p.stage, "Sample run stage", "Preview the start, the middle, or the completed run with isolated demonstration data.")
-    p.sample = L.View(p.sampleBox)
+    UI.Tip(p.stage, "Sample run stage", "Preview the start, the middle, or the completed run with made-up details.")
+    p.sample = L.View(p.sampleBox, nil, function(fs)
+        if target == "floating" and A.Tracker.StyleSampleText then
+            A.Tracker.StyleSampleText(fs)
+        elseif fs.twichColor then
+            fs:SetTextColor(unpack(fs.twichColor))
+            fs.twichColor = nil
+        end
+    end)
     p.sample:SetPoint("CENTER")
+    p.sampleHits = {}
     p.hostKind = hostKinds[1]
     p.hostView = Choose(p.preview, "Data Broker preview", 124, function() return p.hostKind end, hostKinds, D.BrokerPreview)
     p.hostView:SetPoint("TOPRIGHT", -10, -35)
     UI.Tip(p.hostView, "Data Broker preview", "Standard text works in ordinary hosts. Inline icons and painted layouts require compatible hosts.")
-    p.samplePlain = UI.Text(p.sampleBox, 14, false, UI.IVORY, true)
-    p.samplePlain:SetPoint("TOPLEFT", 9, -3); p.samplePlain:SetJustifyV("MIDDLE")
+    p.samplePlainFrame = CreateFrame("Frame", nil, p.sampleBox)
+    p.samplePlainFrame:SetPoint("CENTER")
+    p.samplePlain = UI.Text(p.samplePlainFrame, 14, false, UI.IVORY, true)
+    p.samplePlain:SetPoint("CENTER"); p.samplePlain:SetJustifyV("MIDDLE")
 
     p.builder = UI.Panel(p, "espresso")
-    p.builderTitle = Header(p.builder, "Layout Builder")
+    p.builderTitle = Header(p.builder, "Components")
     p.list, p.listBody = Scroll(p.builder, 300, 205)
     Dock(p.list, p.builder, 9, 35)
     p.rows = {}
@@ -495,7 +534,21 @@ local function Build()
         local layout = Layout()
         local _, current = L.Index(layout, id)
         local row = layout.single and (current and current.row or 1) or (drop.part and drop.part.row)
-        local moved = D.Move(id, drop.before, row)
+        local moved
+        if drop.preview and drop.part then
+            moved = Change(function(nextLayout)
+                local changed = L.Move(nextLayout, id, drop.before, row)
+                local _, part = L.Index(nextLayout, id)
+                local alignment = drop.part.align or nextLayout.align
+                if part and (part.align or nextLayout.align) ~= alignment then
+                    part.align, nextLayout.preset = alignment, "Custom"
+                    changed = true
+                end
+                if not changed then return false end
+            end)
+        else
+            moved = D.Move(id, drop.before, row)
+        end
         if moved and drop == self.add then self.list:SetVerticalScroll(self.list:GetVerticalScrollRange()) end
         return moved
     end
@@ -530,12 +583,10 @@ local function Build()
             pip:SetSize(2, 2); pip:SetPoint("CENTER", (dot - 1) % 2 * 5 - 2.5, 5 - math.floor((dot - 1) / 2) * 5)
         end
         DragPart(p, row.grip, function() return row.part and row.part.id end)
-        row.align = Choose(row, "Component alignment", 83, function() return row.part and (row.part.align or Layout().align) or "Left" end,
-            L.ALIGN, function(v) D.Configure(row.part.id, "align", v) end)
         row.remove = UI.Button(row, "×", nil, nil, 25, 26, function() D.Remove(row.part.id) end, "segment")
         UI.Tip(row.remove, "Remove component")
-        row.remove:SetPoint("RIGHT", -3, 0); row.align:SetPoint("RIGHT", row.remove, "LEFT", -5, 0)
-        row.rowLabel:SetPoint("RIGHT", row.align, "LEFT", -6, 0)
+        row.remove:SetPoint("RIGHT", -3, 0)
+        row.rowLabel:SetPoint("RIGHT", row.remove, "LEFT", -7, 0)
         row.dropLine = UI.Rule(row, 1, 0, 270); row.dropLine:SetHeight(2); row.dropLine:SetAlpha(0)
         row.dropLine:SetColorTexture(.94, .65, .24, 1)
         p.rows[i] = row
@@ -543,19 +594,14 @@ local function Build()
     end
 
     p.library = UI.Panel(p, "espresso")
-    Header(p.library, "Components")
+    Header(p.library, "Component library")
     local libraryScroll, libraryBody = Scroll(p.library, 245, 333)
     Dock(libraryScroll, p.library, 9, 35)
     p.libraryList = libraryScroll
     p.groups, p.libraryItems = {}, {}
     for _, group in ipairs(groupNames) do
-        local section = UI.Button(libraryBody, "", nil, nil, 185, 25, function()
-            expanded = expanded ~= group and group or nil
-            p:Paint(true)
-        end, "segment")
-        section.arrow = ButtonIcon(section, R.PATH .. [[media\textures\arrow-bronze]], 13, 7)
-        section.text:ClearAllPoints(); section.text:SetPoint("LEFT", 26, 0)
-        section.text:SetPoint("RIGHT", -6, 0); section.text:SetJustifyH("LEFT")
+        local section = Label(libraryBody, group, 13, true)
+        section:SetTextColor(unpack(UI.GOLD))
         p.groups[group] = section
     end
     local function LibraryItem(part)
@@ -590,17 +636,22 @@ local function Build()
     editor.count = Choose(editor, "Portrait count", 88, function() return Part() and Part().count .. " portraits" or "5 portraits" end,
         { "1 portraits", "2 portraits", "3 portraits", "4 portraits", "5 portraits", "6 portraits", "7 portraits" },
         function(v) D.Configure(selected, "count", tonumber(v:sub(1, 1))) end)
+    editor.alignLabel = Label(editor, "Alignment", 13, true)
+    editor.align = Choose(editor, "Component alignment", 88, function()
+        return Part() and (Part().align or Layout().align) or "Left"
+    end, L.ALIGN, function(v) D.Configure(selected, "align", v) end)
+    editor.remove = UI.Button(editor, "Remove from layout", nil, nil, 150, 26, function() D.Remove(selected) end, "segment")
     editor.rowLabel = Label(editor, "Layout row", 13, true)
     editor.scaleLabel = Label(editor, "Component scale", 13, true)
     editor.label = Mark(editor, "Label", function() D.Configure(selected, "label", not Part().label) end)
     editor.icon = Mark(editor, "Icon", function() D.Configure(selected, "icon", not Part().icon) end)
     editor.visible = Mark(editor, "Visible", function() D.Configure(selected, "visible", not Part().visible) end)
-    editor.up = UI.Button(editor, "Move up", nil, nil, 84, 26, function() D.Shift(selected, -1) end, "segment")
-    editor.down = UI.Button(editor, "Move down", nil, nil, 84, 26, function() D.Shift(selected, 1) end, "segment")
+    editor.up = UI.Button(editor, "Earlier", nil, nil, 84, 26, function() D.Shift(selected, -1) end, "segment")
+    editor.down = UI.Button(editor, "Later", nil, nil, 84, 26, function() D.Shift(selected, 1) end, "segment")
     UI.Tip(editor.up, "Move earlier", "Reorder within the current row.")
     UI.Tip(editor.down, "Move later", "Reorder within the current row.")
     p.appearance = UI.Panel(p, "espresso")
-    Header(p.appearance, "Appearance")
+    Header(p.appearance, "Layout and visibility")
     AppearanceOptions(p)
 
     function p:Paint(reuseSample)
@@ -609,9 +660,9 @@ local function Build()
         local width = self:GetWidth()
         if width < 500 then return end
         self.paintWidth, self.paintHeight = width, self:GetHeight()
-        local left = math.floor(width * .66)
+        local left = math.floor(width - math.max(208, math.min(270, width * .31)) - 9)
         local libraryW = width - left - 9
-        self.floating:SetSelected(target == "floating"); self.broker:SetSelected(target == "broker")
+        self.target:Refresh()
         local textPreview = target == "broker" and self.hostKind ~= hostKinds[1]
         local rich = textPreview and self.hostKind == hostKinds[3] and Option("trackerBrokerRich")
         self.hostView:SetShown(target == "broker"); self.hostView:Refresh()
@@ -627,31 +678,70 @@ local function Build()
                 self.sampleW, self.sampleH = self.sample:Paint(layout, self.sampleData, left - 34)
             end
         end
+        -- Selecting a displayed component opens the same inspector as its builder row.
+        for id, component in pairs(self.sample.parts) do
+            local hit = self.sampleHits[id]
+            if not hit then
+                hit = CreateFrame("Button", nil, component)
+                hit:SetAllPoints(component); hit:SetFrameLevel(component:GetFrameLevel() + 5)
+                R.SettingsMaterial.MaterialHover(hit)
+                hit.selection = R.SettingsCraft.Sheet(hit, "hover-rim", { layer = "OVERLAY", corner = 3 })
+                hit:SetScript("OnClick", function()
+                    D.SelectComponent(id)
+                end)
+                hit.dropLine = R.Look.Solid(hit, "OVERLAY", UI.GOLD, 1)
+                hit.dropLine:SetWidth(2)
+                hit.dropLine:SetAlpha(0)
+                DragPart(self, hit, function() return id end, true)
+                UI.Tip(hit, L.BY_ID[id][2], "Click to edit, or drag before or after another component.")
+                self.sampleHits[id] = hit
+            end
+            hit.selection:SetShown(selected == id)
+            hit:SetShown(not textPreview and component:IsShown())
+        end
         self.preset:Refresh()
         self.stage:Refresh()
-        local appearanceY = math.max(279, self:GetHeight() - 128)
+        local appearanceY = math.max(376, self:GetHeight() - 132)
         local opacity, scale = self.appearance:Paint(layout, width)
-        self.preset:SetWidth(left < 460 and 112 or 146)
-        local compactToolbar = left >= (target == "broker" and 576 or 408)
-        local previewTop = compactToolbar and 34 or 63
-        Dock(self.stage, self.preview, compactToolbar and 79 or 10, compactToolbar and 5 or 35)
+        self.preset:SetWidth(left < 460 and 92 or 146)
+        local previewTop = 70
+        Dock(self.stage, self.preview, 10, 36)
         self.hostView:ClearAllPoints()
-        if compactToolbar then self.hostView:SetPoint("RIGHT", self.preset, "LEFT", -7, 0)
-        else self.hostView:SetPoint("TOPRIGHT", -10, -35) end
-        local previewLimit = math.min(142, 63 + math.max(0, self.paintHeight - 470) * .60)
-        local fit = textPreview and 1 or math.min(scale, (left - 42) / self.sampleW, previewLimit / self.sampleH)
-        local previewH = math.max(previewTop + 47, math.ceil(self.sampleH * fit) + previewTop + 11)
+        self.hostView:SetPoint("TOPRIGHT", -10, -36)
+        self.stage:SetWidth(left < 350 and 128 or 145)
+        self.hostView:SetWidth(left < 350 and 112 or 124)
+        local padding = target == "floating" and S.Get("trackerPadding") or 6
+        local fullW, fullH = self.sampleW + padding * 2, self.sampleH + padding * 2
+        local previewLimit = math.min(180, math.max(64, appearanceY - 196 - previewTop - 32))
+        local fit = math.min(textPreview and 1 or scale, (left - 24) / math.max(1, fullW), previewLimit / math.max(1, fullH))
+        local previewH = math.max(170, math.ceil(fullH * fit) + previewTop + 32)
+        previewH = math.min(previewH, appearanceY - 196)
         self.preview:SetSize(left, previewH); Dock(self.preview, self, 0, 43)
-        self.sampleBox:SetPoint("TOPLEFT", 10, -previewTop)
-        self.sampleBox:SetSize(left - 20, previewH - previewTop - 9)
-        L.Backdrop(self.sampleBox.face, textPreview and 1 or opacity / 100)
+        self.sampleBox:ClearAllPoints()
+        self.sampleBox:SetPoint("CENTER", self.preview, "TOPLEFT", left / 2, -(previewH + previewTop - 25) / 2)
+        self.sampleBox:SetSize(math.max(16, fullW * fit), math.max(12, fullH * fit))
+        local custom = target == "floating" and S.Get("trackerCustomLook") and A.Tracker.Look
+        self.sampleBox.custom:SetShown(custom ~= nil and custom ~= false)
+        if custom then custom.Apply(self.sampleBox.custom) end
+        L.Backdrop(self.sampleBox.face, custom and 0 or textPreview and 1 or opacity / 100)
         self.sample:SetScale(fit)
-        self.samplePlain:SetHeight(previewH - previewTop - 15)
+        self.samplePlainFrame:SetSize(self.sampleW, self.sampleH)
+        self.samplePlainFrame:SetScale(fit)
+        self.samplePlain:SetHeight(self.sampleH)
+        self.preview.empty:ClearAllPoints()
+        self.preview.empty:SetPoint("CENTER", self.sampleBox)
+        self.preview.empty:SetShown(not textPreview and self.sampleW <= 1)
+        self.preview.hint:ClearAllPoints()
+        self.preview.hint:SetPoint("BOTTOMLEFT", 10, 9)
+        self.preview.hint:SetWidth(left - 20)
+        self.preview.hint:SetText(textPreview and "Choose Painted layout to edit components visually." or "Click to edit. Drag to rearrange.")
         local buildY = 51 + previewH
         local builderH = appearanceY - buildY - 7
         self.builder:SetSize(left, builderH); Dock(self.builder, self, 0, buildY)
         local headingSpace = math.ceil(self.builderTitle:GetStringWidth()) + 23
-        local destinationW = math.min(74, math.floor((left - headingSpace - 27) / 4))
+        self.builderTitle:SetShown(left >= 335)
+        if left < 335 then headingSpace = 0 end
+        local destinationW = math.max(36, math.min(70, math.floor((left - headingSpace - 27) / 4)))
         for i, destination in ipairs(self.destinations) do
             Dock(destination, self.builder, left - 9 - (5 - i) * destinationW - (4 - i) * 6, 5)
             destination:SetWidth(destinationW)
@@ -682,11 +772,10 @@ local function Build()
                 if part.id == "portraits" then name = name .. " (" .. part.count .. ")" end
                 row.name:SetText(name)
                 row.rowLabel:SetText("Row " .. part.row)
-                row.rowLabel:SetShown(not layout.single and left >= 420)
-                row.name:SetWidth(left - (row.rowLabel:IsShown() and 261 or 210))
+                row.rowLabel:SetShown(not layout.single and left >= 300)
+                row.name:SetWidth(math.max(30, left - (row.rowLabel:IsShown() and 166 or 116)))
                 row.name:SetAlpha(part.visible and 1 or .55)
                 row.dropLine:SetWidth(left - 38)
-                row.align:Refresh()
             end
         end
         self.list:Fit(left - 18, #layout.items * ROW_STEP)
@@ -697,20 +786,18 @@ local function Build()
         for _, group in ipairs(groupNames) do
             local button = self.groups[group]
             button:SetText(group)
-            button.arrow:SetRotation(group == expanded and math.pi or -math.pi / 2)
-            button:SetWidth(libraryW - 31); Dock(button, libraryBody, 0, y)
-            y = y + 25
-            if group == expanded then
-                for _, spec in ipairs(L.COMPONENTS) do
-                    if spec[3] == group then
-                        local item = self.libraryItems[spec[1]] or LibraryItem(spec)
-                        item:Show()
-                        item:SetWidth(libraryW - 37); Dock(item, libraryBody, 6, y)
-                        item:Mark(L.Index(layout, spec[1]) ~= nil)
-                        y = y + 24
-                    end
+            button:SetWidth(libraryW - 25); Dock(button, libraryBody, 0, y)
+            y = y + 23
+            for _, spec in ipairs(L.COMPONENTS) do
+                if spec[3] == group then
+                    local item = self.libraryItems[spec[1]] or LibraryItem(spec)
+                    item:Show()
+                    item:SetWidth(libraryW - 31); Dock(item, libraryBody, 3, y)
+                    item:Mark(L.Index(layout, spec[1]) ~= nil)
+                    y = y + 26
                 end
             end
+            y = y + 8
         end
         self.libraryList:Fit(libraryW - 15, y)
         local index, current = L.Index(layout, selected)
@@ -727,7 +814,7 @@ local function Build()
         Dock(editor.scaleLabel, editor, 16 + column, 40)
         for i, b in ipairs({ editor.row, editor.size, editor.count, editor.up, editor.down }) do
             local x = (i == 2 or i == 5) and 16 + column or 10
-            local y = i <= 2 and 57 or i == 3 and 90 or 179
+            local y = i <= 2 and 57 or i == 3 and 126 or 214
             Dock(b, self.editor, x, y)
             b:SetWidth(i == 3 and libraryW - 20 or column)
             b:SetShown(current ~= nil and (i ~= 3 or current.id == "portraits"))
@@ -736,12 +823,18 @@ local function Build()
         for i, row in ipairs({ { editor.label, "label" }, { editor.icon, "icon" }, { editor.visible, "visible" } }) do
             local b = row[1]
             local x = i == 2 and 16 + column or 10
-            Dock(b, self.editor, x, i == 3 and 147 or 119); b:SetWidth(column)
+            Dock(b, self.editor, x, i == 3 and 181 or 153); b:SetWidth(column)
             local id = current and current.id
             local iconOrLabel = id and id ~= "name" and id ~= "emblem" and id ~= "portraits" and id ~= "bar" and id ~= "route" and id ~= "map"
             b:SetShown(current ~= nil and (row[2] == "visible" or iconOrLabel))
             if current then b:Mark(current[row[2]]) end
         end
+        Dock(editor.alignLabel, editor, 10, 88)
+        Dock(editor.align, editor, 10, 103)
+        editor.align:SetWidth(libraryW - 20)
+        editor.align:Refresh()
+        Dock(editor.remove, editor, 10, 248)
+        editor.remove:SetWidth(libraryW - 20)
         self.appearance:SetSize(width, 128); Dock(self.appearance, self, 0, appearanceY)
     end
 
@@ -758,11 +851,11 @@ function D.Frame() return Build() end
 local function Height()
     local settings = R.SettingsUI and R.SettingsUI.Frame()
     -- Scroll the outer Settings area at compact heights instead of collapsing the builder to one row.
-    return settings and math.max(470, math.min(710, settings:GetHeight() - 248)) or 470
+    return settings and math.max(530, math.min(710, settings:GetHeight() - 248)) or 530
 end
 
 K.Page({
-    key = "adventureTracker", name = "Dungeon Tracker", nav = "Tracker", parent = "adventure", order = 63, compact = true,
+    key = "adventureTracker", name = "Dungeon Tracker", icon = "workspaceAdventure", group = "journey", order = 63, compact = true,
     description = "Arrange the in-game tracker and the Dungeon Tracker data feed.",
     keywords = "dungeon tracker layout designer drag components boss portraits run stats presets opacity scale broker data dungeon routes route guide tank assist",
     host = D.Frame, hostHeight = Height, layoutOnHeightChange = true, hidePageReset = true,

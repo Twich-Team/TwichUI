@@ -1452,6 +1452,18 @@ function Routing.SyncPopout()
     end
 end
 
+-- Settings and the map's own menu use the same saved preferences. Only
+-- update an already-created map; the settings workspace never starts guidance.
+function Routing.RefreshPopoutPreferences(key)
+    if key=="routeAutoProgress" and A.Tracker then A.Tracker.Update() end
+    if not popout then return end
+    if key=="routeMapWidth" or key=="routeMapHeight" then
+        popout:SetSize(A.Store.Get("routeMapWidth"),A.Store.Get("routeMapHeight"))
+    end
+    if key=="routeMapFollowFloor" then popout.positionFloorHeld,popout.positionFloorState=false,nil end
+    if popout:IsShown() then popout.ApplyAppearance() end
+end
+
 function Routing.ClosePopout()
     if popout then popout:Hide() end
 end

@@ -5,12 +5,14 @@
 ## Version: 1.0.0
 ## RequiredDeps: !!!TwichUI
 ## LoadOnDemand: 1
+## SavedVariables: TwichUISettingsDiscoveryDB
 ## IconTexture: Interface\AddOns\!!!TwichUI\media\icon
 ## X-License: MIT (code); see !!!TwichUI\LICENSE
 ## Category: Interface Enhancements
 
 # The page list and the controls pages describe themselves with (no frames)
 Kit.lua
+Platform.lua
 
 # One file per page, in any order (each page says its place)
 pages\Overview.lua
@@ -64,14 +66,16 @@ pages\GuildLocations.lua
 pages\Npcs.lua
 pages\NpcKnowledge.lua
 pages\CozyBag.lua
-pages\Auction.lua
+pages\GoldLedger.lua
 pages\WorkshopWorth.lua
 pages\WorkshopJunk.lua
 pages\JunkSession.lua
 pages\JunkBuilder.lua
 pages\JunkMarking.lua
 pages\Workshop.lua
+pages\Tooltips.lua
 pages\Fishing.lua
+pages\GlobalAppearance.lua
 pages\Skins.lua
 pages\RestedXP.lua
 pages\TargetArt.lua
@@ -96,7 +100,58 @@ previews\QoL.lua
 previews\ReturnTheFavor.lua
 Cards.lua
 QoLCards.lua
+Discovery.lua
 Home.lua
 QuickAccess.lua
 ProfileRecoveryGuide.lua
 Window.lua
+
+# New Settings Center representative presentation
+center\Components.lua
+center\Materials.lua
+center\FeatureCard.lua
+center\Workflow.lua
+center\Workspace.lua
+center\MarkerPicker.lua
+center\UnitFrameSample.lua
+center\CombatWorkspace.lua
+center\RuleEditor.lua
+center\RuleConditions.lua
+center\CollectionEditors.lua
+center\Home.lua
+center\Healer.lua
+center\CombatDesigns.lua
+center\Canvas.lua
+center\CanvasChrome.lua
+center\CanvasPanels.lua
+center\VisualEditor.lua
+center\TooltipDesigner.lua
+center\TrackerEditor.lua
+center\Adventure.lua
+center\Appearance.lua
+center\Backups.lua
+center\Profiles.lua
+center\SharingSend.lua
+center\SharingReceive.lua
+center\Sharing.lua
+center\InterfaceCombat.lua
+center\CombatFavor.lua
+center\CombatResources.lua
+center\CombatGlows.lua
+center\CombatEchoes.lua
+center\CombatMage.lua
+center\AdventureEconomy.lua
+center\EconomyMagic.lua
+center\EconomyRules.lua
+center\EconomySupport.lua
+center\QualityRules.lua
+center\QualityMarkers.lua
+center\VisualAdapters.lua
+center\QualityEveryday.lua
+center\QualityChat.lua
+center\ForesightConditions.lua
+center\ForesightAppearance.lua
+center\Foresight.lua
+center\System.lua
+center\Sidebar.lua
+center\Shell.lua

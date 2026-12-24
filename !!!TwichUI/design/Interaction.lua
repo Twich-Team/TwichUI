@@ -307,11 +307,13 @@ function C.BindChoiceButton(ctx,b,label,options)
     local hover=C.Fill(ctx,b,"hoverBackground",.75);hover:SetAlpha(0)
     local pressed=C.Fill(ctx,b,"inputBackground",.42,"ARTWORK");pressed:Hide()
     local selected,focused=false,false
-    local fade=ctx:Fader(b,function(v) hover:SetAlpha(v) end,0)
+    -- in a window with its own materials, tabs are words over a brass underline; only segmented controls keep a fill
+    local plain=ctx.reskin and options.tabs~=false
+    local fade=ctx:Fader(b,function(v) hover:SetAlpha(plain and v*.3 or v) end,0)
     local skin=options.surface or {}
     local function Paint()
-        b.selection:SetShown(selected);b.marker:SetShown(selected);b.focus:SetShown(focused and b:IsEnabled())
-        label:SetTextColor(ctx:Color(b:IsEnabled() and "bodyText" or "disabledForeground"))
+        b.selection:SetShown(selected and not plain);b.marker:SetShown(selected);b.focus:SetShown(focused and b:IsEnabled())
+        label:SetTextColor(ctx:Color(not b:IsEnabled() and "disabledForeground" or plain and selected and "accentText" or "bodyText"))
     end
     function skin:SetTabMode(tabs) b.marker:SetHeight(tabs and 2 or 1) end
     function skin:SetSelected(on) selected=on==true;b.choiceSelected=selected;b.twichSelected=selected;Paint() end
@@ -335,6 +337,7 @@ function C.Tab(ctx,parent,label,width,click,height)
     local b=C.Frame(ctx,"Button",parent);b:SetSize(width,height or G.controlHeight)
     local text=C.Text(ctx,b,"controlLabel",label);text:SetPoint("LEFT",6,0);text:SetPoint("RIGHT",-6,0);text:SetJustifyH("CENTER");text:SetWordWrap(false)
     local skin=C.Slice(ctx,b,"Controls/button_neutral",b:GetHeight());skin:Tint(.92)
+    if ctx.reskin then skin:SetShown(false) end
     C.BindChoiceButton(ctx,b,text,{surface=skin,tabs=true})
     b.quietForgedButton=skin
     function b:SetText(value) text:SetText(value) end
@@ -348,7 +351,8 @@ function C.Tab(ctx,parent,label,width,click,height)
 end
 local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, tabs)
     config = config or {}; entries = Entries(entries)
-    local f = C.Frame(ctx, "Frame", parent); f:SetSize(width, G.controlHeight)
+    local height = config.height or G.controlHeight
+    local f = C.Frame(ctx, "Frame", parent); f:SetSize(width, height)
     local selected, buttons, focusIndex = {}, {}, nil
     for _, v in ipairs(config.multi and type(value) == "table" and value or {value}) do selected[v] = true end
     local function Value()
@@ -362,7 +366,7 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
             b.designChoice:SetSelected(yes)
             b.designChoice:SetFocused(focusIndex==i)
             if b.icon then b.icon:SetAlpha(b:IsEnabled() and 1 or .45) end
-            b.label:SetTextColor(ctx:Color(b:IsEnabled() and "bodyText" or "disabledForeground"))
+            b.label:SetTextColor(ctx:Color(not b:IsEnabled() and "disabledForeground" or tabs and ctx.reskin and yes and "accentText" or "bodyText"))
         end
     end
     local function Focus(index)
@@ -380,24 +384,34 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
         selected[v]=not config.multi or not was; Paint(); if changed then changed(Value()) end
     end
     for i, entry in ipairs(entries) do
-        local b = C.Frame(ctx, "Button", f); b:SetHeight(G.controlHeight); b:SetEnabled(not entry.disabled)
-        b.label=C.Text(ctx,b,"controlLabel",entry.label);b.label:SetPoint("LEFT",entry.icon and 30 or 6,0);b.label:SetPoint("RIGHT",-6,0);b.label:SetJustifyH("CENTER");b.label:SetWordWrap(false)
+        local b = C.Frame(ctx, "Button", f); b:SetHeight(height); b:SetEnabled(not entry.disabled)
+        b.label=C.Text(ctx,b,"controlLabel",entry.label);b.label:SetPoint("LEFT",entry.icon and 30 or 6,0);b.label:SetPoint("RIGHT",-6,0);b.label:SetJustifyH("CENTER");b.label:SetJustifyV("MIDDLE");b.label:SetWordWrap(false)
         C.BindChoiceButton(ctx,b,b.label,{tabs=tabs})
         if entry.icon then b.icon=Art(ctx, b, entry.icon, 22, entry.illustrated); b.icon:SetPoint("LEFT", 6, 0) end
         b:SetScript("OnClick", function()
             if not b:IsEnabled() then return end
             Focus(i); Choose(i)
         end)
-        C.Tooltip(ctx, b, {title = entry.label, width = 200})
+        C.Tooltip(ctx, b, {title = entry.label, text = entry.tooltip, width = 200})
         buttons[i] = b
     end
-    local surface = C.Slice(ctx, f, "Controls/button_neutral", G.controlHeight); surface:Tint(.92)
+    local surface = C.Slice(ctx, f, "Controls/button_neutral", height); surface:Tint(.92)
+    local quiet = tabs and ctx.reskin
+    if quiet then
+        local rule = C.Fill(ctx, f, "separator", .8, "BORDER"); rule:ClearAllPoints()
+        rule:SetPoint("BOTTOMLEFT"); rule:SetPoint("BOTTOMRIGHT"); rule:SetHeight(1)
+    end
     local function Layout()
         local w = f:GetWidth() / math.max(1, #buttons)
-        local rows = math.max(1, math.ceil(#buttons / math.max(1, math.floor(f:GetWidth() / 85))))
+        local minimum = config.minSegmentWidth or 0
+        for i, b in ipairs(buttons) do
+            minimum = math.max(minimum, C.TextWidth(b.label) + (entries[i].icon and 36 or 12))
+        end
+        local rows = math.max(1, math.ceil(#buttons / math.max(1, math.floor(f:GetWidth() / math.max(1, minimum)))))
         local columns = math.max(1, math.ceil(#buttons / rows)); w = f:GetWidth() / columns
-        for i, b in ipairs(buttons) do b:ClearAllPoints(); b:SetPoint("TOPLEFT", ((i - 1) % columns) * w, -math.floor((i - 1) / columns) * G.controlHeight); b:SetWidth(w) end
-        f:SetHeight(rows * G.controlHeight); surface:SetShown(rows == 1)
+        for i, b in ipairs(buttons) do b:ClearAllPoints(); b:SetPoint("TOPLEFT", ((i - 1) % columns) * w, -math.floor((i - 1) / columns) * height); b:SetWidth(w) end
+        if f:GetHeight() ~= rows * height then f:SetHeight(rows * height) end
+        surface:SetShown(rows == 1 and not quiet)
     end
     function f:SetValue(v) selected = {}; for _, x in ipairs(config.multi and type(v) == "table" and v or {v}) do selected[x] = true end; Paint() end
     function f:GetValue() return Value() end
@@ -418,7 +432,7 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
         end
     end)
     f:HookScript("OnHide",function() Focus(nil) end)
-    f.buttons = buttons; f:HookScript("OnSizeChanged", Layout); ctx:Bind(f, Paint); Layout(); return f
+    f.buttons = buttons; f:HookScript("OnSizeChanged", Layout); ctx:Bind(f, function() Paint(); Layout() end); Layout(); return f
 end
 
 function C.Tabs(ctx, parent, width, entries, value, changed, config) return ChoiceStrip(ctx, parent, width, entries, value, changed, config, true) end
@@ -520,6 +534,12 @@ function C.NumericSlider(ctx, parent, width, lo, hi, step, value, commit, previe
     function f:ReviewAccept(n) Commit(n or now) end
     function f:ReviewCancel() Cancel() end
     function f:ReviewDetails() return { value = now, committed = committed, minimum = lo, maximum = hi, unit = unit or "", dragging = dragging, fieldText=field:GetText(), fieldWidth=field:GetWidth(), thumbState=slider:ReviewDetails().thumbState } end
+    function f:SetEnabled(enabled)
+        slider:SetEnabled(enabled)
+        if field.SetEnabled then field:SetEnabled(enabled) elseif enabled and field.Enable then field:Enable() elseif not enabled and field.Disable then field:Disable() end
+        if not enabled then field:ClearFocus() end
+        self:SetAlpha(enabled and 1 or .55)
+    end
     f.slider, f.field = slider, field; return f
 end
 
@@ -527,18 +547,27 @@ function C.Stepper(ctx, parent, width, lo, hi, step, value, changed)
     local f = C.Frame(ctx, "Frame", parent); f:SetSize(width, G.controlHeight)
     local now = Snap(lo, hi, step, value)
     local field, minus, plus
+    local enabled=true
     local function Set(n, notify)
         n = Snap(lo, hi, step, n); local different = n ~= now; now = n
-        if field then field:SetNumber(n) end; if minus then minus:SetEnabled(n > lo) end; if plus then plus:SetEnabled(n < hi) end
+        if field then field:SetNumber(n) end; if minus then minus:SetEnabled(enabled and n > lo) end; if plus then plus:SetEnabled(enabled and n < hi) end
         if notify and different and changed then changed(n) end; return n
     end
     minus = C.Button(ctx, f, "-", 32, "secondary", function() Set(now - step, true) end); minus:SetPoint("LEFT")
     plus = C.Button(ctx, f, "+", 32, "secondary", function() Set(now + step, true) end); plus:SetPoint("RIGHT")
     field = NumberField(ctx, f, math.max(36, width - 64), lo, hi, now, function(n) return Set(n, true) end, nil, function() return now end)
     field:SetPoint("LEFT", 32, 0); field:SetPoint("RIGHT", -32, 0)
+    -- A narrow stepper has no room for the usual text margins: the number would scroll out of sight.
+    if width - 64 < 56 then field:SetTextInsets(3, 3, 0, 0) end
     function f:SetValue(n, notify) return Set(n, notify) end
     function f:GetValue() return now end
     function f:ReviewDetails() return { value=now, minimum=lo, maximum=hi, canDecrease=minus:IsEnabled(), canIncrease=plus:IsEnabled() } end
+    function f:SetEnabled(on)
+        enabled=on==true
+        if field.SetEnabled then field:SetEnabled(enabled) elseif enabled and field.Enable then field:Enable() elseif not enabled and field.Disable then field:Disable() end
+        if not enabled then field:ClearFocus() end
+        self:SetAlpha(enabled and 1 or .55); Set(now,false)
+    end
     f.field = field; Set(now, false); return f
 end
 
@@ -690,6 +719,36 @@ function C.IconButton(ctx, parent, size, icon, tooltip, click)
     return b
 end
 
+-- Compact, borderless action for adding a node to a collection or rule tree.
+-- bordered: a full-width button that reads as one, for adding to a list the player is looking at
+function C.InsertionButton(ctx, parent, width, label, click, bordered)
+    local b = C.Frame(ctx, "Button", parent)
+    b:SetSize(width, G.compactControlHeight)
+    if bordered then
+        local face = ctx.reskin and ctx.reskin(ctx, b, "Controls/button_neutral", "BACKGROUND")
+        if not face then C.Nine(ctx, b, "Controls/button_neutral", 8) end
+    end
+    local hover = C.Fill(ctx, b, "hoverBackground", .55, bordered and "ARTWORK" or nil)
+    hover:Hide()
+    local plus = C.Text(ctx, b, "controlLabel", "+", "accentText")
+    plus:SetPoint("LEFT", 8, 0)
+    local text = C.Text(ctx, b, "controlLabel", label, "accentText")
+    text:SetPoint("LEFT", 26, 0); text:SetPoint("RIGHT", -6, 0)
+    text:SetWordWrap(false)
+    function b:SetLabel(value) text:SetText(value) end
+    function b:PreferredWidth() return C.TextWidth(text) + 38 end
+    b:SetScript("OnEnter", function() if b:IsEnabled() then hover:Show() end end)
+    b:SetScript("OnLeave", function() hover:Hide() end)
+    b:SetScript("OnHide", function() hover:Hide() end)
+    b:SetScript("OnClick", function(self)
+        if self:IsEnabled() and click then
+            if R.UIFeedback then R.UIFeedback.Play("select") end
+            click(self)
+        end
+    end)
+    return b
+end
+
 function C.DragHandle(ctx, parent, size)
     local b = C.Frame(ctx, "Button", parent); b:SetSize(size or 28, G.compactControlHeight)
     local hover = C.Fill(ctx, b, "hoverBackground", .75); hover:Hide(); Dots(ctx, b, 2, 3, "accentText", 5)
@@ -705,11 +764,17 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
     local f = C.Frame(ctx, "Frame", parent); f:SetWidth(width)
     local items, rows, source, target, valid = {}, {}, nil, nil, false
     local stride = 38
-    local ghost = C.Floating(ctx, Host(parent)); ghost:SetSize(math.min(width, 232), 36); ghost:EnableMouse(false); ghost:Hide()
+    local ghost = C.Floating(ctx, Host(parent)); ghost:SetSize(math.min(width, 232), 36); ghost:SetClampedToScreen(true); ghost:EnableMouse(false); ghost:Hide()
     local ghostIcon=ghost:CreateTexture(nil,"ARTWORK"); ghostIcon:SetSize(24,24); ghostIcon:SetPoint("LEFT",7,0)
     local ghostLabel = C.Text(ctx, ghost, "body", ""); ghostLabel:SetPoint("LEFT", 38, 0); ghostLabel:SetPoint("RIGHT", -26, 0); ghostLabel:SetWordWrap(false)
     local ghostInvalid=C.Text(ctx,ghost,"controlLabel","!","error"); ghostInvalid:SetPoint("RIGHT",-8,0); ghostInvalid:Hide()
-    local marker = C.Frame(ctx, "Frame", f); marker:SetHeight(3); marker:SetFrameLevel(f:GetFrameLevel() + 4); C.Fill(ctx, marker, "accentText"); marker:Hide()
+    local ghostPlace=C.Text(ctx,ghost,"controlLabel","","accentText"); ghostPlace:SetPoint("RIGHT",-8,0)
+    ghostLabel:SetPoint("RIGHT",-52,0)
+    Edge(ctx,ghost,"accentText",.9)(true)
+    local marker = C.Frame(ctx, "Frame", f); marker:SetHeight(4); marker:SetFrameLevel(f:GetFrameLevel() + 4); C.Fill(ctx, marker, "accentText"); marker:Hide()
+    for _, side in ipairs({ "LEFT", "RIGHT" }) do
+        local cap=C.Fill(ctx,marker,"accentText"); cap:ClearAllPoints(); cap:SetSize(4,14); cap:SetPoint(side,marker,side,0,0)
+    end
     local insertion = C.Art(ctx,marker,"Controls/dropdown_chevron","OVERLAY"); insertion:SetSize(12,9); insertion:SetPoint("BOTTOM",marker,"TOP",0,-1)
     local pointerDrag = false
     local function Paint()
@@ -717,11 +782,18 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
             local item = items[i]; row:SetShown(item ~= nil)
             if item then
                 local moving=source==i
-                row.text:SetText(moving and "Moving…" or (item.label or tostring(item.id))); row.text:SetAlpha(moving and .46 or 1)
-                row.icon:SetTexture(item.icon); row.icon:SetShown(item.icon ~= nil); row.icon:SetAlpha(moving and .22 or 1)
-                row.handle:SetEnabled(not item.disabled); row.up:SetEnabled(i > 1 and not item.disabled and not items[i - 1].disabled)
-                row.down:SetEnabled(i < #items and not item.disabled and not items[i + 1].disabled)
-                row.selection:SetShown(moving); row.invalid(target == i and not valid)
+                row.text:SetText(moving and "Moving…" or (item.label or tostring(item.id))); row.text:SetAlpha(moving and .46 or (item.enabled==false and .74 or 1))
+                row.icon:SetTexture(item.icon); row.icon:SetShown(item.icon ~= nil); row.icon:SetAlpha(moving and .22 or (item.enabled==false and .65 or 1))
+                if row.handle then
+                    row.handle:SetEnabled(not item.disabled); row.up:SetEnabled(i > 1 and not item.disabled and not items[i - 1].disabled)
+                    row.down:SetEnabled(i < #items and not item.disabled and not items[i + 1].disabled)
+                end
+                row.selection:SetShown(moving or item.selected==true); row.invalid(target == i and not valid)
+                if row.status then
+                    row.status:SetShown(item.enabled~=nil or item.verdict~=nil)
+                    local status=item.verdict=="met" and "success" or item.verdict=="unmet" and "failure" or item.verdict
+                    row.status:SetStatus(status or (item.enabled and "success" or "unknown"))
+                end
                 if row.editor then
                     row.editor:SetShown(not moving)
                     if not source and config.bindEditor then config.bindEditor(row.editor,item,i) end
@@ -735,25 +807,26 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
             marker:SetPoint("RIGHT", rows[target], p .. "RIGHT", -2, source < target and -2 or 2)
         end
         ghostInvalid:SetShown(source~=nil and not valid)
+        ghostPlace:SetText(source and valid and target and ("to " .. target) or "")
         ghostLabel:SetTextColor(ctx:Color(valid and "bodyText" or "error"))
     end
     local function Order() local copy={}; for i,item in ipairs(items) do copy[i]=item end; return copy end
     local function Move(from, to)
-        if not items[from] or not items[to] or from == to or items[from].disabled or items[to].disabled then return false end
+        if config.hideReorder or not items[from] or not items[to] or from == to or items[from].disabled or items[to].disabled then return false end
         local item=table.remove(items, from); table.insert(items, to, item); Paint(); if changed then changed(Order()) end; return true
     end
     function f:BeginDrag(index)
-        if not items[index] or items[index].disabled then return false end
+        if config.hideReorder or not items[index] or items[index].disabled then return false end
         self:EndDrag(false); source, target, valid = index, index, true
         local item=items[index]
-        ghostLabel:SetText(item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
-        ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", rows[index], "TOPRIGHT", 8, 6)
+        ghostLabel:SetText(item.ghostLabel or item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
+        ghost:ClearAllPoints(); ghost:SetPoint("LEFT", rows[index], "RIGHT", 10, 0)
         C.OpenFloating(ctx,ghost,rows[index],"drag"); Paint(); return true
     end
     function f:MoveDrag(index, allowed)
         if not source then return false end
         target = items[index] and index or nil; valid = target ~= nil and allowed ~= false and not items[target].disabled
-        if target and not pointerDrag then ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", rows[target], "TOPRIGHT", 8, 6) end
+        if target and not pointerDrag then ghost:ClearAllPoints(); ghost:SetPoint("LEFT", rows[target], "RIGHT", 10, 0) end
         Paint(); return valid
     end
     function f:EndDrag(ok)
@@ -767,19 +840,21 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
     local function Follow()
         if not f:IsVisible() then f:EndDrag(false); return end
         local px,py=GetCursorPosition(); local scale=f:GetEffectiveScale(); local x,y=px/scale,py/scale
-        local gscale=ghost:GetEffectiveScale(); ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",px/gscale+12,py/gscale+12)
+        local gscale=ghost:GetEffectiveScale(); local right=f:GetRight() and f:GetRight()*scale or px
+        ghost:ClearAllPoints(); ghost:SetPoint("LEFT",UIParent,"BOTTOMLEFT",math.max(px+28,right+8)/gscale,py/gscale)
         local found
         for i,row in ipairs(rows) do
             local l,r,b,t=row:GetLeft(),row:GetRight(),row:GetBottom(),row:GetTop()
-            if items[i] and l and r and b and t and x>=l and x<=r and y>=b and y<=t then found=i; break end
+            if items[i] and l and r and b and t and x>=l and x<=r and y>=b and y<=t and C.InScrollViewport(row,false) then found=i; break end
         end
         if target ~= found then f:MoveDrag(found,found~=nil) end
     end
     local function Row(i)
-        local row=C.Frame(ctx,"Frame",f); row:SetPoint("TOPLEFT",0,-(i-1)*stride); row:SetPoint("TOPRIGHT",0,-(i-1)*stride); row:SetHeight(stride-4)
+        local row=C.Frame(ctx,config.onSelect and "Button" or "Frame",f); row:SetPoint("TOPLEFT",0,-(i-1)*stride); row:SetPoint("TOPRIGHT",0,-(i-1)*stride); row:SetHeight(stride-4)
         C.Slice(ctx,row,"Controls/button_neutral",stride-4):Tint(.86)
         row.selection=C.Slice(ctx,row,"Controls/nav_selected",stride-6); row.selection:Tint(.88); row.selection:SetShown(false)
         row.invalid=Edge(ctx,row,"error",.85); row.invalid(false)
+        if not config.hideReorder then
         row.handle=C.DragHandle(ctx,row,28); row.handle:SetPoint("LEFT",3,0); row.handle:RegisterForDrag("LeftButton")
         row.handle:SetScript("OnDragStart",function()
             if f:BeginDrag(i) then
@@ -789,10 +864,27 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
             end
         end)
         row.handle:SetScript("OnDragStop",function() if pointerDrag then Follow(); f:EndDrag(true) end end)
-        row.icon=row:CreateTexture(nil,"ARTWORK"); row.icon:SetSize(24,24); row.icon:SetPoint("LEFT",36,0)
-        row.text=C.Text(ctx,row,"body",""); row.text:SetPoint("LEFT",68,0); row.text:SetPoint("RIGHT",-(66+(config.editorWidth or 0)),0); row.text:SetWordWrap(false)
+        end
+        local left=config.hideReorder and 8 or 36
+        local right=config.hideReorder and 8 or 66
+        row.icon=row:CreateTexture(nil,"ARTWORK"); row.icon:SetSize(24,24); row.icon:SetPoint("LEFT",left,0)
+        row.text=C.Text(ctx,row,"body",""); row.text:SetPoint("LEFT",left+32,0); row.text:SetPoint("RIGHT",-(right+(config.editorWidth or 0)),0); row.text:SetWordWrap(false)
+        if config.onSelect then
+            row.text:SetWordWrap(true); row.text:SetMaxLines(2)
+            row.text:SetPoint("RIGHT",-(config.editorWidth or 0)-right-20,0)
+            row.status=C.StatusIcon(ctx,row,"unknown",16); row.status:SetPoint("RIGHT",-(config.editorWidth or 0)-right,0)
+            row:SetScript("OnClick",function() if items[i] then config.onSelect(items[i],i) end end)
+            C.Tooltip(ctx,row,{title=function() return items[i] and items[i].label end, text=function()
+                local item=items[i]
+                if item and item.verdict then
+                    local result=({success="Met",met="Met",failure="Unmet",unmet="Unmet",unknown="Unknown",pending="Pending"})[item.verdict] or "Unknown"
+                    return "Example evaluation · "..result
+                end
+                return item and item.enabled~=nil and (item.enabled and "Enabled · select to edit" or "Disabled · select to edit") or "Select to edit"
+            end})
+        end
         if config.createEditor then
-            row.editor=C.Frame(ctx,"Frame",row); row.editor:SetSize(config.editorWidth or 120,stride-4); row.editor:SetPoint("RIGHT",-66,0)
+            row.editor=C.Frame(ctx,"Frame",row); row.editor:SetSize(config.editorWidth or 120,stride-4); row.editor:SetPoint("RIGHT",-right,0)
             config.createEditor(row.editor,i)
         end
         local function MoveButton(delta, x, angle)
@@ -800,7 +892,9 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
             local chevron=C.Art(ctx,button,"Controls/dropdown_chevron","OVERLAY"); chevron:SetSize(11,8); chevron:SetPoint("CENTER"); chevron:SetRotation(angle)
             C.Tooltip(ctx,button,{title=delta<0 and "Move up" or "Move down",width=160}); return button
         end
-        row.up=MoveButton(-1,-31,math.pi); row.down=MoveButton(1,-4,0)
+        if not config.hideReorder then
+            row.up=MoveButton(-1,-31,math.pi); row.down=MoveButton(1,-4,0)
+        end
         return row
     end
     function f:SetEntries(list)

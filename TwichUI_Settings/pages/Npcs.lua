@@ -132,17 +132,17 @@ K.Page({
             "Asks for the character's name (your target's, if it is a player, is filled in). Only they receive it. You are asked first."), Toggle(), On)
 
         Header("Checking what the game reports", "For trying the feature in the game: what each NPC's window told TwichUI, printed to your own chat frame.")
-        Button("Probe", function() return NC.Probing() and "Stop" or "Start" end, function() NC.Probe() end,
+        Button("Report NPC windows in chat", function() return NC.Probing() and "Stop" or "Start" end, function() NC.Probe() end,
             "While it runs (this session only), each merchant, trainer or service window you open prints what the game said: the interaction, the NPC, your map and place, what the merchant sold and what kind of trainer it is. Nothing is sent and nothing of it is saved. Also /tui npcs probe.")
 
         Header("Remove", "Removing can't be undone. A removed NPC is noted again the next time you deal with it.")
-        Button("NPCs others sent you", "Remove", function()
+        Button("NPCs others sent you", "Remove sent NPCs", function()
             local _, reported = NS.Counts()
             if reported == 0 then R.Print("nothing others sent you is in your list.") return end
             R.Interact.Confirm("TWICHUI_NPC_CLEAR_REPORTED", ("Remove the %d NPCs other TwichUI users sent you that you haven't dealt with yourself?\n\nThe ones you have seen stay, on every character."):format(reported),
                 function() R.Print("removed %d NPCs others sent you.", NS.Clear("reported")) end, { accept = "Remove" })
         end, "Removes every NPC in your list that came from others and that you haven't dealt with yourself. Asks first.")
-        Button("Your whole list", "Forget all", function()
+        Button("Your whole list", "Forget all NPCs", function()
             local own, reported = NS.Counts()
             if own + reported == 0 then R.Print("your vendors and trainers list is empty.") return end
             R.Interact.Confirm("TWICHUI_NPC_CLEAR_ALL", ("Forget all %d NPCs in your list (%d seen by you, %d from others)?\n\nThis is the list every character of yours shares. Your settings, map pins and everything else stay."):format(own + reported, own, reported),

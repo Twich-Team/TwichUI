@@ -39,6 +39,18 @@ local function MediaEntries(kind, options)
         known[key] = true
         entries[#entries + 1] = { id = key, value = value, name = label, path = path, category = category, ref = ref }
     end
+    if options.onlyEntries then
+        local supplied=type(options.entries)=="function" and options.entries() or options.entries or {}
+        for _,entry in ipairs(supplied) do
+            local count=#entries
+            if type(entry.id)=="string" and type(entry.name)=="string" then
+                Add(entry.id,entry.name,entry.path,entry.category or "Available")
+                if #entries>count then entries[#entries].previewBorder=entry.previewBorder; entries[#entries].missing=entry.missing end
+            end
+        end
+        table.sort(entries,function(a,b) return a.name:lower()<b.name:lower() end)
+        return entries
+    end
     if kind == "font" then
         for key, label in pairs(FONT_LABELS) do Add(key, label, D.Font(key), "Bundled") end
         for name, file in pairs(R.MediaFonts or {}) do Add(name, name, R.PATH .. [[media\fonts\]] .. file, "Bundled") end
@@ -87,7 +99,7 @@ local function MediaEntries(kind, options)
     -- preserving its stable ID instead of deriving identity from the current file path.
     if kind ~= "artwork" then
         for _, entry in ipairs(options.entries or {}) do
-            if type(entry.id) == "string" and type(entry.name) == "string" and type(entry.path) == "string" then
+            if type(entry.id) == "string" and type(entry.name) == "string" and (type(entry.path) == "string" or (kind == "texture" and type(entry.path) == "number" and entry.path > 0)) then
                 Add(entry.id, entry.name, entry.path, entry.category or "Other")
             end
         end
@@ -96,6 +108,11 @@ local function MediaEntries(kind, options)
         local roleCategory = { statusbar = "Status fills", background = "Materials", border = "Borders" }
         local role = roleCategory[options.role] or options.role
         for i = #entries, 1, -1 do if entries[i].category ~= role then table.remove(entries, i) end end
+    end
+    if options.allowed then
+        for i = #entries, 1, -1 do
+            if not options.allowed[entries[i].id] then table.remove(entries, i) end
+        end
     end
     table.sort(entries, function(a, b) return a.name:lower() < b.name:lower() end)
     return entries
@@ -139,14 +156,33 @@ local function ImagePreview(ctx, parent, width, height)
     f:SetSize(width, height)
     local tex = f:CreateTexture(nil, "ARTWORK")
     tex:SetAllPoints()
+    local borderStore={}
+    local usedFrame=false
     local function Paint(entry, tint)
         f:SetBackdrop(nil)
+        if R.Borders then R.Borders.Hide(borderStore) end
+        if usedFrame then pcall(R.FrameLook.Frame,f,{Get=function() return nil end}); usedFrame=false end
         tex:SetTexCoord(0, 1, 0, 1)
         tex:SetHorizTile(false); tex:SetVertTile(false)
         tex:SetVertexColor(1, 1, 1, 1)
         if not entry then tex:SetTexture(nil); return false end
         local accepted
-        if entry.category == "Borders" then
+        if entry.previewBorder then
+            tex:SetTexture(D.Asset("Materials/charcoal_panel")); tex:SetVertexColor(.65,.65,.65)
+            if entry.value=="none" or entry.value=="None" then return true end
+            local F=R.FrameLook
+            if F and (entry.value==F.BORDER or entry.value==F.CRAFTED_BORDER or entry.value==F.QUIET_BORDER) then
+                usedFrame=true; if f.SetClipsChildren then f:SetClipsChildren(true) end
+                return pcall(F.Frame,f,{Get=function() return entry.value end})
+            end
+            local r,g,b=ctx:Color("accentText")
+            local ok,mode=pcall(R.Borders.Draw,borderStore,f,entry.value,7,r,g,b,1,0,true)
+            if ok and mode~="line" then return true end
+            if entry.path and not entry.missing then
+                return pcall(f.SetBackdrop,f,{edgeFile=entry.path,edgeSize=entry.value=="solid" and 2 or 7})
+            end
+            return false
+        elseif entry.category == "Borders" then
             tex:SetTexture(nil)
             accepted = pcall(f.SetBackdrop, f, { edgeFile = entry.path, edgeSize = 10 })
             if not accepted then tex:SetTexture(D.Asset("Materials/charcoal_panel")) end
@@ -205,7 +241,7 @@ function C.MediaSelector(ctx, parent, width, kind, initial, changed, options)
     local rowHeight = kind == "artwork" and 108 or (kind == "texture" and 44 or 36)
     local maxLines = kind == "artwork" and 3 or 6
     local poolSize = (maxLines + 1) * columns
-    local minimumWidth = kind == "artwork" and 414 or (kind == "font" and 380 or 356)
+    local minimumWidth = kind == "artwork" and 414 or (kind == "font" and 430 or 356)
     local browserWidth = math.max(width, minimumWidth)
     local pad, visibleHeight, resetting = 10, rowHeight, false
     local tint = options.tint or { .65, .77, .48, 1 }
@@ -634,6 +670,13 @@ function C.MediaSelector(ctx, parent, width, kind, initial, changed, options)
         if not b:IsEnabled() then return false end
         if popup and popup:IsShown() then popup:Hide() end
         layoutAnchor, placement = anchor or b, nil
+        if options.onlyEntries and type(options.entries)=="function" then
+            local current=chosen and chosen.value or missingValue
+            entries=MediaEntries(kind,options)
+            fallback=Find(entries,options.default or defaults[kind]) or entries[1]
+            chosen=Find(entries,current); unavailable=current~=nil and not chosen; missingValue=unavailable and Copy(current) or nil
+            Label()
+        end
         Build()
         resetting = true; search:SetText(""); resetting = false; query = ""
         SetCategory("All")

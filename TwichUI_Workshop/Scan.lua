@@ -27,7 +27,7 @@
 -- (A6) The same scan is started two ways: by the player (the button, the Opportunities view) and, when the player allows it, by Auto.lua on
 -- opening the auction house (SC.Start(priority, { auto = true })). Everything after the request is shared: the same events, settling, reading,
 -- completeness rules and atomic commit. The one difference is provenance: the saved snapshot and scan log carry `auto`. An automatic scan gives
--- way to the player: if the posting search is busy, or another request goes out while it still waits for its turn, it ends "interrupted"
+-- way to the player: if another request goes out while it still waits for its turn, it ends "interrupted"
 -- (why "busy") and writes nothing. SC.Stop() ends any scan that is not yet saving; nothing is written before the last saving step.
 --
 -- States (SC.state): idle, scanning (SC.phase: waiting, awaiting, settling, reading, saving), done, interrupted, failed, unavailable.
@@ -334,14 +334,7 @@ end
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
--- The posting page's one-item search (or the player's own search) is under way: an automatic scan never competes with it
-local function PostingBusy()
-    local posting = R.AuctionScan
-    return posting ~= nil and posting.Busy ~= nil and posting.Busy() == true
-end
-
 local function Send()
-    if run.auto and PostingBusy() then return End("interrupted", "busy") end
     local ok = pcall(C_AuctionHouse.ReplicateItems)
     if not ok then return End("failed", "api") end
     run.sentAt = GetTime()
@@ -401,7 +394,6 @@ function SC.Start(priority, opts)
         return Refuse("api")
     end
     if not SC.AuctionOpen() then return Refuse("closed") end
-    if PostingBusy() then return Refuse("posting") end   -- the posting page's one-item search: never compete with it
     local key, realm, side = SC.Market()
     if not key then return Refuse("market") end
     if PR.Held() then return Refuse("held") end
@@ -432,7 +424,6 @@ end
 local UNAVAILABLE = {
     api = "This game version doesn't offer a full price scan to TwichUI.",
     closed = "Open the auction house to scan prices.",
-    posting = "The posting page is searching. Try again in a moment.",
     market = "TwichUI couldn't tell which realm this auction house belongs to.",
     held = "These prices were saved by a newer TwichUI, so they can't be changed here.",
 }

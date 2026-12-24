@@ -516,8 +516,12 @@ local function Build()
     for i, s in ipairs(M.STEPS) do
         local tab = L.Tab(stepper, i .. "  " .. s.label, w, function() M.Go(i) W.Refresh() end)
         tab:SetPoint("TOPLEFT", (i - 1) * w, 0)
-        tab.bar:SetHeight(3)                                                      -- the step you are on: a heavier bar and a warmer wash
-        tab.fill:SetColorTexture(pal.bronzeText[1], pal.bronzeText[2], pal.bronzeText[3], 0.20)
+        -- Quiet Forged owns its selected artwork. Only the original Look tab
+        -- exposes these textures. PaintStepper uses SetSelected for both.
+        if tab.bar and tab.fill then
+            tab.bar:SetHeight(3)
+            tab.fill:SetColorTexture(pal.bronzeText[1], pal.bronzeText[2], pal.bronzeText[3], 0.20)
+        end
         tab.tick = WZ.Controls.Tick(tab, pal.bronzeText)
         tab.tick:SetPoint("LEFT", 9, 0)
         stepper.tabs[i] = tab

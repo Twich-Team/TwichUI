@@ -10,13 +10,64 @@ local function ErrorCount()
     local ok, n = pcall(function()
         local count, session = 0, grab:GetSessionId()
         for _, err in ipairs(grab:GetDB() or {}) do
-            if err.session == session and type(err.message) == "string" and (err.message:find("!!!TwichUI", 1, true) or err.message:find("TwichUI_TestLab", 1, true) or err.message:find("TwichUI_Workshop",1,true)) then
+            if err.session == session and type(err.message) == "string" and (err.message:find("!!!TwichUI", 1, true) or err.message:find("TwichUI_", 1, true)) then
                 count = count + (tonumber(err.counter) or 1)
             end
         end
         return count
     end)
     if ok then return n end
+end
+
+-- A representative visual review must never continue to photograph an error
+-- window. Preserve the errors and record the interruption in the report.
+function Live.Obstruction()
+    local window = rawget(_G, "BugSackFrame")
+    if window and window:IsShown() then return "BugSack error window visible" end
+    if not active then return nil end
+    if active.blocked > (active.seenBlocked or 0) then return "new blocked or forbidden TwichUI action" end
+    local errors = ErrorCount()
+    if errors and active.errors and errors > (active.seenErrors or active.errors) then return "new TwichUI Lua error recorded" end
+end
+
+-- The errors BugGrabber has gathered since the last call, written with their stacks on the case that is running.
+-- An error seen before only says that it happened again, so a repeating one cannot crowd the report.
+function Live.Record(t)
+    local grab = BugGrabber
+    if not (active and grab and grab.GetDB and grab.GetSessionId) then return 0 end
+    local found = 0
+    pcall(function()
+        local session = grab:GetSessionId()
+        for _, err in ipairs(grab:GetDB() or {}) do
+            local message = tostring(err.message)
+            local ours = message:find("!!!TwichUI", 1, true) or message:find("TwichUI_", 1, true)
+            local count = tonumber(err.counter) or 1
+            local before = active.noted[err]
+            if err.session == session and ours and count > (before or 0) then
+                active.noted[err] = count
+                found = found + 1
+                if before then
+                    t:Note("error again: " .. message)
+                elseif found <= 4 then
+                    t:Note("error: " .. message)
+                    local stack = tostring(err.stack or "no stack recorded")
+                    t:Note("stack: " .. stack:sub(1, 390))
+                    if #stack > 390 then t:Note("stack (more): " .. stack:sub(391, 780)) end
+                end
+            end
+        end
+    end)
+    local window = rawget(_G, "BugSackFrame")
+    if window and window:IsShown() then window:Hide() end
+    return found
+end
+
+-- One screen's problem must not cost the screens after it: put the error window away (its records stay) and
+-- count from here. The run's own totals still report every error.
+function Live.Clear()
+    local window = rawget(_G, "BugSackFrame")
+    if window and window:IsShown() then window:Hide() end
+    if active then active.seenErrors, active.seenBlocked = ErrorCount(), active.blocked end
 end
 
 function Live.Layout(t, frame, host, key, checkText, compact, artOnly)
@@ -143,17 +194,17 @@ function Live.Capture(t, number, label, truncated, visible, measure, beforeCaptu
     end
     t:Check(settled, "native capture state settled for the configured time and frame count")
     if metrics.status == "closed" or not visible() then
-        badge:Hide(); TL.Runner.Stop("review window closed"); return false
+        badge:Hide(); if not options.keepGoing then TL.Runner.Stop("review window closed") end; return false
     end
     -- On timeout retain evidence of the failed state, with its explicit verdict.
     -- The caller may start intentional animation and sample its elapsed phase.
     local finalSignature
     if beforeCapture then
         local ok, sampled = beforeCapture()
-        if ok == false then badge:Hide(); TL.Runner.Stop("review state unavailable"); return false end
+        if ok == false then badge:Hide(); if not options.keepGoing then TL.Runner.Stop("review state unavailable") end; return false end
         finalSignature = sampled
     end
-    if not visible() then badge:Hide(); TL.Runner.Stop("review window closed"); return false end
+    if not visible() then badge:Hide(); if not options.keepGoing then TL.Runner.Stop("review window closed") end; return false end
     if settled and (options.signature or options.ready) then
         local unchanged = (not options.ready or options.ready())
             and (not options.signature or options.signature() == (finalSignature or metrics.signature))
@@ -165,6 +216,16 @@ function Live.Capture(t, number, label, truncated, visible, measure, beforeCaptu
         -- A timeout already failed the settle assertion. Its diagnostic image
         -- cannot establish a change after a stable state that never existed.
         t:Fact(factKey .. ".state.unsettled", true)
+    end
+    if options.requireUnobstructed then
+        local obstruction = Live.Obstruction()
+        if obstruction then
+            t:Fact(factKey .. ".obstruction", obstruction)
+            t:Check(false, "native capture obstructed: " .. obstruction)
+            if not options.keepGoing then badge:Hide(); return false end
+            -- keep the screen: note what happened, clear it out of the way and photograph what is there
+            Live.Record(t); Live.Clear()
+        end
     end
     active.capture = "waiting"
     local requestedAt = time()
@@ -219,7 +280,7 @@ function Live.Begin(prefix)
                 active.lastCapture = TL.Runner.Now()
                 active.capture = event == "SCREENSHOT_SUCCEEDED" and "success" or "failed"
             end
-        elseif active and (name == "!!!TwichUI" or name == "TwichUI_TestLab" or name == "TwichUI_Workshop") then
+        elseif active and (name == "!!!TwichUI" or type(name) == "string" and name:find("^TwichUI_")) then
             active.blocked = active.blocked + 1
         end
     end)
@@ -236,7 +297,9 @@ function Live.Begin(prefix)
         badge.text:SetPoint("CENTER")
         badge:Hide()
     end
-    active = { prefix = prefix, blocked = 0, errors = ErrorCount() }
+    active = { prefix = prefix, blocked = 0, errors = ErrorCount(), noted = setmetatable({}, { __mode = "k" }) }
+    -- errors from before this run are not this run's
+    pcall(function() for _, err in ipairs(BugGrabber:GetDB() or {}) do active.noted[err] = tonumber(err.counter) or 1 end end)
     return true
 end
 

@@ -234,6 +234,116 @@ local function AddedText()
     return table.concat(list, ", ")
 end
 
+-- The mode comparison is an isolated schematic of a fishing screen. It uses
+-- Fishing's own HUD artwork and Present.Parts for the active components.
+-- Unlike the in-game preview, building it never touches the camera or live HUD.
+local function ModePreview(button, mode)
+    local scene = CreateFrame("Frame", nil, button)
+    local W, H = 226, 116
+    scene:SetSize(W, H)
+    scene:SetPoint("CENTER", button, "CENTER", 0, -1)
+    local function Rect(parent, x, y, w, h, r, g, b, a)
+        local tex = parent:CreateTexture(nil, "BACKGROUND")
+        tex:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+        tex:SetSize(w, h)
+        tex:SetColorTexture(r, g, b, a or 1)
+        return tex
+    end
+    local function Image(parent, x, y, w, h, path)
+        local tex = parent:CreateTexture(nil, "ARTWORK")
+        tex:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+        tex:SetSize(w, h)
+        tex:SetTexture(path)
+        return tex
+    end
+    local function Text(parent, x, y, text, role)
+        local C, Q = R.DesignComponents, R.QuietForged
+        local ctx = Q.Context(parent)
+        local fs = C.Text(ctx, parent, role or "supporting", text)
+        ctx:Bind(parent, function() ctx:Font(fs, role or "supporting", "bodyText", 11) end)
+        fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+        return fs
+    end
+    local function Group()
+        local f = CreateFrame("Frame", nil, scene)
+        f:SetAllPoints()
+        return f
+    end
+    Rect(scene, 0, 0, W, H, .07, .10, .12, 1)
+    Rect(scene, 1, 1, W - 2, H - 2, .10, .15, .17, 1)
+    local bars, units, minimap = Group(), Group(), Group()
+    for i, path in ipairs({
+        "INV_Misc_Fish_19", "INV_Fishingpole_02", "INV_Misc_Food_11",
+        "INV_Drink_18", "Ability_Stealth", "Spell_Nature_HealingTouch",
+    }) do
+        local t = Image(bars, 71 + (i - 1) * 14, 98, 12, 12, [[Interface\Icons\]] .. path)
+        t:SetTexCoord(.08, .92, .08, .92)
+    end
+    Rect(units, 5, 7, 46, 13, .06, .07, .07)
+    Rect(units, 7, 9, 42, 4, .26, .52, .27)
+    Rect(units, 7, 15, 32, 3, .22, .40, .64)
+    Image(minimap, 199, 6, 20, 20, [[Interface\Icons\INV_Misc_Map_01]]):SetVertexColor(.72, .79, .69)
+
+    -- The center shows the focus of the view. The rest of the screen, including
+    -- the faded interface, uses proportions rather than a particular UI layout.
+    local focus = Image(scene, 102, 37, 21, 21, [[Interface\Icons\Trade_Fishing]])
+    focus:SetTexCoord(.08, .92, .08, .92)
+    local camera = Text(scene, 80, 61, "Standard view", "supporting")
+    local cast, toast, catches, brand = Group(), Group(), Group(), Group()
+    local function Art(parent, x, y, w, h, file, u, v)
+        local t = Image(parent, x, y, w, h, [[Interface\AddOns\TwichUI_Fishing\media\]] .. file)
+        t:SetTexCoord(0, u, 0, v)
+        return t
+    end
+    Art(cast, 53, 77, 120, 20, "castbar", 1, 85/128)
+    Art(cast, 77, 86, 55, 4, "castfill", (357/512) * .65, 18/32)
+    Text(cast, 82, 76, "Fishing…")
+    Art(toast, 3, 44, 71, 26, "toast", 352/512, 98/128)
+    local fish = Image(toast, 7, 48, 15, 15, [[Interface\Icons\INV_Misc_Fish_19]])
+    fish:SetTexCoord(.08, .92, .08, .92)
+    Text(toast, 25, 48, "+1 fish")
+    Rect(catches, 163, 32, 59, 43, .04, .06, .07, .88)
+    Text(catches, 167, 33, "Catches")
+    for i, path in ipairs({ "INV_Misc_Fish_19", "INV_Misc_Fish_02" }) do
+        Image(catches, 168, 46 + (i - 1) * 12, 11, 11, [[Interface\Icons\]] .. path)
+        Text(catches, 185, 45 + (i - 1) * 12, i == 1 and "12" or "5")
+    end
+    Art(brand, 5, 3, 54, 22, "logo", 488/512, 196/256)
+
+    local width, height
+    local function Draw()
+        if not width or not button:IsVisible() then return end
+        -- below the tile's name line, and as large as the tile allows
+        scene:SetScale(math.min(1.75, (width - 16) / W, (height - 36) / H))
+        scene:ClearAllPoints()
+        scene:SetPoint("BOTTOM", button, "BOTTOM", 0, 5)
+        local f = Fish()
+        local parts = f and f.Present.Parts(mode) or {
+            fade = mode == "immersive", camera = mode == "immersive",
+            castbar = mode ~= "classic", toast = mode ~= "classic",
+            list = mode == "immersive", brand = mode == "immersive",
+        }
+        local faded = parts.fade and Get("fade.alpha", 0) or 1
+        bars:SetAlpha(parts.fade and Get("fade.bars", true) and faded or 1)
+        units:SetAlpha(parts.fade and Get("fade.units", true) and faded or 1)
+        minimap:SetShown(not (parts.fade and Get("fade.minimap", true)))
+        cast:SetShown(parts.castbar)
+        toast:SetShown(parts.toast)
+        catches:SetShown(parts.list)
+        brand:SetShown(parts.brand)
+        focus:ClearAllPoints()
+        focus:SetPoint("TOPLEFT", scene, "TOPLEFT", parts.camera and 98 or 102, parts.camera and -33 or -37)
+        focus:SetSize(parts.camera and 29 or 21, parts.camera and 29 or 21)
+        camera:SetText(parts.camera and "Closer view" or "Standard view")
+    end
+    button:HookScript("OnShow", Draw)
+    for _, row in ipairs(K.pages.fishing.rows) do
+        local setting = row:GetSetting()
+        if setting then setting:SetValueChangedCallback(Draw) end
+    end
+    return function(w, h) width, height = w, h; Draw() end
+end
+
 ---------------------------------------------------------------------------
 -- The page
 ---------------------------------------------------------------------------
@@ -245,9 +355,17 @@ local function OnShow()
     end
 end
 
+-- The HUD drawn and arranged on the Canvas; its rows are the Fishing page's own.
+K.Page({
+    key = "fishingHud", name = "Fishing HUD", nav = "HUD", parent = "fishing", order = 48,
+    description = "Click the cast bar, catch list or notice to change it.",
+    keywords = "fishing hud cast bar catch list notification size design",
+    build = function() K.Header("Fishing HUD", "Click the cast bar, catch list or notice to change it.") end,
+})
+
 K.Page({
     key = "fishing", icon = "fishing", name = "Fishing", order = 47, group = "everyday",
-    description = "One key that fishes for you to press, Fishing Mode's calm, immersive view, and a record of your catches.",
+    description = "Fish one step per key press, choose a calmer interface, and review your catches.",
     keywords = "fishing fish fisher angling pole rod lure bait clam pearl bobber cast reel key binding immersive compact classic "
         .. "camera zoom shoulder offset fade fading hide interface ellesmere ellesmereui action bars unit frames minimap hud cast bar "
         .. "catch list notifications toast controller gamepad vibration preview move recover restore gear",
@@ -257,11 +375,11 @@ K.Page({
     onShow = OnShow,
     build = function()
         -------------------------------------------------------------------------------------------------------------
-        K.Header("Fishing", "Press your Fishing key to equip your pole, apply a lure, cast, reel in, or open a clam: one step for each press, always your own press. TwichUI never binds a key or acts on its own.")
+        K.Header("Fishing", "One key for the next fishing step.")
         K.Status("Status", StatusText, function()
             local f = Fish()
             if not f then return Why() end
-            return "Type /tui fish for the full report."
+            return nil
         end, nil, StatusTone)
         Gate(K.ProxyToggle("fishingEnabled", "TwichUI Fishing",
             "The fishing key, Fishing Mode and your fishing records. Off: the key does nothing and nothing is recorded; your records are kept.", true,
@@ -273,24 +391,60 @@ K.Page({
                 if not ok then R.Print("fishing: " .. (REFUSED[why] or tostring(why))) end
                 K.RefreshOverview()
             end))
+        K.Header("Fishing Mode", "Compare the fishing screens and try your choice in-game.")
+        local presentation = Choice("Mode", "present.mode", "Presentation",
+            "Immersive: the camera comes closer, the interface fades, and the cast bar, your catches and notices show. Compact: the cast bar and notices only. Classic: the Fishing key alone.",
+            "immersive", { { "immersive", "Immersive" }, { "compact", "Compact" }, { "classic", "Classic" } })
+        if presentation then presentation.choiceTiles = {
+            immersive = "Closer camera · HUD · quiet interface",
+            compact = "Cast timer and catch notices",
+            classic = "Your usual interface",
+        }
+            presentation.choiceWidth, presentation.choiceHeight = 244, 178
+            presentation.choicePreview = ModePreview
+        end
+        Gate(K.Button("Try Fishing Mode", function()
+            local f = Fish(); return f and f.Present.Previewing() and "Stop the preview" or "Preview Fishing Mode"
+        end, function()
+            local f = Fish()
+            if not f then return end
+            if f.Present.Previewing() then f.Present.EndPreview("player") K.RefreshOverview() return end
+            local ok, why = f.Present.Preview({ done = function(how)
+                if how == "timeout" or how == "player" then R:OpenSettings("fishing") end
+            end })
+            if ok then
+                K.CloseOptions()
+                R.Print("fishing: previewing Fishing Mode for %d seconds with sample figures (nothing is cast or used). Your Fishing Mode key or /tui fish preview stops it.", f.Present.PREVIEW)
+            else
+                R.Print("fishing: %s", ({ live = "Fishing Mode is on: what you see is the real thing.", combat = "not during combat.",
+                    classic = "choose Immersive or Compact first: Classic shows nothing extra.", off = "turn TwichUI Fishing on first." })[why] or tostring(why))
+            end
+        end, "Shows Fishing Mode for 15 seconds with sample figures: the camera, the faded interface and the HUD. Nothing is cast, equipped or used, and everything goes back afterwards."))
+        Toggle("Auto", "present.auto", "Start Fishing Mode when I cast",
+            "Fishing Mode starts with your first line. Off: only when you ask (the key or the button above).", true)
+        K.Header("Fishing keys", "Set up your fishing and optional view shortcuts.")
         K.Status("Your Fishing key", function() local l = L(); return l and l.KeyText() or "Not bound" end,
             function()
                 local l = L()
                 if l and l.KeyText() then return "Press it to equip your pole, apply a lure, cast, reel in, or open a clam." end
                 return "Bind \"Fishing: the next step\" in Key Bindings > TwichUI to fish with one key (a gamepad button works too)."
-            end, nil, function() local l = L(); return (l and l.KeyText()) and "ok" or "warn" end)
+            end, nil, function() local l = L(); return (l and l.KeyText()) and "ok" or "quiet" end)
         K.Status("Fishing Mode keys", function()
             local l = L()
             local mode = l and l.KeyText("TWICHUI_FISHING_MODE")
             local reveal = l and l.KeyText("TWICHUI_FISHING_REVEAL")
             if not mode and not reveal then return "Not bound" end
-            return ("%s to start or leave · %s to show the interface"):format(mode or "—", reveal or "—")
+            local bound = {}
+            if mode then bound[#bound + 1] = mode .. " to start or leave" end
+            if reveal then bound[#bound + 1] = reveal .. " to show the interface" end
+            return table.concat(bound, " · ")
         end, function() return "Optional: \"Fishing Mode: on or off\" and \"Fishing Mode: reveal the interface (hold)\"." end)
         K.Button("Key bindings", "Open Key Bindings", function()
             local l = L()
             local ok, where = l.OpenBindings()
             if ok then K.CloseOptions() else R.Print("fishing: open the game's key bindings at %s.", where) end
         end, "Opens the game's own Key Bindings. Fishing's keys are under TwichUI. TwichUI never binds a key for you.")
+        K.Header("Fishing session", "Manage your view, catch records and gear.")
         local mode = K.Button("Fishing Mode", function()
             local f = Fish()
             return f and (f.Present.On() or f.Present.Previewing()) and "Leave Fishing Mode" or "Start Fishing Mode"
@@ -315,7 +469,7 @@ K.Page({
                 return key and ("Press " .. key .. ", or use Put things back, to wear your own gear again.") or "Use Put things back to wear your own gear again."
             end
         end, nil, function() local f = Fish(); return f and f.Gear.State() == "pending" and "warn" or nil end)
-        Gate(K.Button("Put things back", "Put things back", function()
+        Gate(K.Button("Put things back", "Restore my gear", function()
             local f = Fish()
             if not f then return end
             f.Present.Recover()
@@ -336,6 +490,7 @@ K.Page({
             "When the session ends your own weapons and gear go back on. If the game doesn't allow it at that moment, your next press of the key does it.", true)
         Toggle("CombatWeapons", "gear.combatWeapons", "Weapons back on a press in combat",
             "In combat with the pole on, a press of the Fishing key puts your weapons back.", true)
+        K.Header("Lures and containers", "Choose how the fishing key prepares lures and opens queued catches.")
         Toggle("LureAuto", "lure.auto", "Apply a lure when needed",
             "When the pole has no lure, the next press applies one from your bags before casting.", true)
         Gate(K.Choice("fishingLure", "Preferred lure", "The lure the key applies.", K.STRING, "0",
@@ -365,12 +520,7 @@ K.Page({
             return (source.label or "No market observations") .. (m and m.at and (" · " .. Duration(math.max(0, time() - m.at)) .. " old") or "")
         end, function() return "Load Workshop separately to make pricing available. References follow the Companion-selected market; local observations are used only when no eligible reference market exists. Stale or missing reference data is explained by Workshop. Lure purchase costs were not recorded, so net income cannot be reconstructed." end)
 
-        K.Header("Fishing Mode", "How fishing looks: an immersive view with a calmer screen, a compact cast bar, or nothing extra.")
-        Choice("Mode", "present.mode", "Presentation",
-            "Immersive: the camera comes closer, the interface fades, and the cast bar, your catches and notices show. Compact: the cast bar and notices only. Classic: the Fishing key alone.",
-            "immersive", { { "immersive", "Immersive" }, { "compact", "Compact" }, { "classic", "Classic" } })
-        Toggle("Auto", "present.auto", "Start Fishing Mode when I cast",
-            "Fishing Mode starts with your first line. Off: only when you ask (the key or the button above).", true)
+        K.Header("Camera", "Choose the camera distance and offset for Immersive mode.")
         local camera = Toggle("Camera", "camera.enabled", "Move the camera",
             "Immersive only: the camera moves once to a fishing distance, and back afterwards. Your own zooming is never corrected, and a distance you chose meanwhile is kept.", true)
         K.Note(camera, function()
@@ -386,6 +536,7 @@ K.Page({
             local f = Fish()
             if f and not f.Camera.Supported().offset then return "Not offered by this game client.", "warn" end
         end)
+        K.Header("Presentation effects", "Choose transitions, prompts and interface fading.")
         Toggle("Fade", "fade.enabled", "Fade the interface", "Immersive only: the parts of the interface you don't need while fishing fade out, and come back afterwards. Choose which below.", true)
         Toggle("Motion", "present.motion", "Smooth transitions", "Fades and notices move gently. Off: they change at once (also off with Reduce motion).", true)
         Toggle("Prompts", "present.prompts", "Show key prompts", "The keys to fish, show the interface and leave, under the cast bar. Gamepad buttons are named while you use a gamepad.", true)
@@ -407,6 +558,7 @@ K.Page({
         Toggle("FadeNotices", "fade.notices", "Quiet TwichUI's own notices",
             "TwichUI's notification cards, reminders and glows stay away while you fish. Your own Quiet screen switch is not changed.", true)
         Percent("FadeAlpha", "fade.alpha", "Faded opacity (%)", "How visible faded parts stay: 0 is gone, 60 is still easy to see.", 0, 0, 60)
+        K.Header("Interface integrations", "Review recognized frames and add-on support.")
         local eui = Toggle("Ellesmere", "fade.ellesmere", "Include EllesmereUI",
             "Fades EllesmereUI's action bars, unit frames, minimap and the rest, found automatically. You don't need to know any frame names.", true)
         K.Note(eui, function()
@@ -426,11 +578,12 @@ K.Page({
         if clear then clear:AddShownPredicate(function() local v = Get("fade.extra", false); return type(v) == "table" and #v > 0 end) end
 
         -------------------------------------------------------------------------------------------------------------
-        K.Header("Fishing HUD", "The cast bar, your catches and the catch notices. Move them where you like, and try them here without fishing.")
+        K.Header("Fishing HUD", "Choose the HUD pieces and their size. Move them together on screen.")
         Toggle("CastBar", "castbar.enabled", "Show the cast bar", "The fishing timer near the bottom of the screen, with your session's figures.", true)
         Toggle("List", "list.enabled", "Show this session's catches", "Your catches on the right of the screen (immersive only).", true)
         Toggle("Toasts", "toast.enabled", "Show catch notifications", "A short notice for each catch, left of the middle of the screen.", true)
         Toggle("JournalSummary", "journal.summary", "Show a summary when a session ends", "A Session Summary card with the catches of a session you stopped or left idle (never during combat). Open the whole Journal from the Fishing tab.", true)
+        K.Header("HUD sizing and placement", "Choose the size, density and place of the Fishing Mode display and journal.")
         Percent("JournalScale", "journal.scale", "Journal size", "How large the Fishing Journal window and the session summary are. Drag the Journal by its title to move it; its place is remembered.", 1, 60, 140)
         Gate(K.Button("Journal position", "Reset Journal position", function()
             local f = Fish()
@@ -467,22 +620,6 @@ K.Page({
                 Set(group .. ".y", D[group].y)
             end
         end, "Puts the cast bar, catch list and notices back where they start."))
-        Gate(K.Button("Try Fishing Mode", function()
-            local f = Fish(); return f and f.Present.Previewing() and "Stop the preview" or "Preview Fishing Mode"
-        end, function()
-            local f = Fish()
-            if not f then return end
-            if f.Present.Previewing() then f.Present.EndPreview("player") K.RefreshOverview() return end
-            local ok, why = f.Present.Preview({ done = function(how)
-                if how == "timeout" or how == "player" then R:OpenSettings("fishing") end
-            end })
-            if ok then
-                K.CloseOptions()
-                R.Print("fishing: previewing Fishing Mode for %d seconds with sample figures (nothing is cast or used). Your Fishing Mode key or /tui fish preview stops it.", f.Present.PREVIEW)
-            else
-                R.Print("fishing: %s", ({ live = "Fishing Mode is on: what you see is the real thing.", combat = "not during combat.",
-                    classic = "choose Immersive or Compact first: Classic shows nothing extra.", off = "turn TwichUI Fishing on first." })[why] or tostring(why))
-            end
-        end, "Shows Fishing Mode for 15 seconds with sample figures: the camera, the faded interface and the HUD. Nothing is cast, equipped or used, and everything goes back afterwards."))
+
     end,
 })

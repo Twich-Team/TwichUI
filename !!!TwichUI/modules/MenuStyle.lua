@@ -63,6 +63,8 @@ local TILINGS = { auto = true, tile = true, stretch = true }
 -- copied from another addon.
 local BUILTIN = {
     background = {
+        -- The material behind the settings dialog.
+        { "Quiet Forged", [[Interface\AddOns\!!!TwichUI\media\design-v1\Materials\charcoal_panel.tga]] },
         { "Blizzard Tooltip", [[Interface\Tooltips\UI-Tooltip-Background]] },
         { "Blizzard Dialog Background", [[Interface\DialogFrame\UI-DialogBox-Background]] },
         { "Blizzard Dialog Background Dark", [[Interface\DialogFrame\UI-DialogBox-Background-Dark]] },

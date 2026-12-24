@@ -104,7 +104,7 @@ local page, tab
 for _, p in ipairs(S.pages) do
   if p.key == "barGlows" then page = p elseif p.key == "barGlowsSpells" then tab = p end
 end
-Check(page and page.group == "class" and page.kind == "page" and page.name == "Action bar glows", "a page under Gear & class")
+Check(page and page.group == "combat" and page.kind == "page" and page.name == "Action bar glows", "a page under Combat")
 Check(tab and tab.parent == "Action bar glows" and tab.kind == "hosted", "Spells and looks is a tab of it")
 local sw = S.variables.TWICHUI_barGlows
 Check(sw and sw:GetValue() == true and sw:GetDefaultValue() == true, "on by default")

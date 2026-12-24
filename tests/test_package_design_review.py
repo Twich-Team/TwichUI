@@ -107,6 +107,55 @@ class PackageDesignReviewTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "require full-resolution"):
             pack.package(self.wow, self.output, scale=85)
 
+    def test_settings_catalog_preserves_originals_in_category_folders(self):
+        for epoch in (110, 112):
+            self.capture(epoch)
+        self.save_reports((110, "settings-v25", "focused"))
+        original = self.report(110, "settings-v25", "focused")
+        updated = original.replace("run: design-studio", "run: migration-review")
+        updated += (" capture.selection=settingsall capture.surface=migration capture.phase=candidate"
+                    " p01.category=settings-home p02.category=settings-combat"
+                    " coverage.settings-home-overview=captured: native-owner-config-preview")
+        content = self.scratch.read_text().replace('"design-studio"', '"migration-review"')
+        self.scratch.write_text(content.replace(original.encode().hex(), updated.encode().hex()))
+        path = pack.package(self.wow, self.output, scale=100)
+        self.assertIn("TwichUI-v2.5-settingsall", path.name)
+        with ZipFile(path) as bundle:
+            self.assertEqual(bundle.read("Native screenshots/settings-home/01-first.jpg"), b"original-110")
+            self.assertEqual(bundle.read("Native screenshots/settings-combat/02-second.jpg"), b"original-112")
+            self.assertIn("Settings Combat", bundle.read("Visual index.md").decode())
+        self.assertEqual(pack.package(self.wow, self.output, scale=100), path)
+
+    def test_focused_settings_polish_names_and_contact_sheets(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow is required for native contact sheets")
+        for epoch in (110, 112):
+            path = self.shots / f"native-{epoch}.jpg"
+            Image.new("RGB", (800, 450), (30, 50, 70)).save(path)
+            os.utime(path, ns=(epoch * 1_000_000_000,) * 2)
+        self.save_reports((110, "settings-v25-ux", "focused"))
+        original = self.report(110, "settings-v25-ux", "focused")
+        updated = original.replace("run: design-studio", "run: migration-review").replace("capture.pose.01=first", "capture.pose.01=settings-interface-mapToolbar")
+        updated += (" capture.selection=settingspolish capture.surface=migration capture.phase=candidate"
+                    " p01.category=settings-interface p02.category=settings-combat"
+                    " p01.bounds=10,10,600,400 p01.scale=1 effective.scale=1 ui.width=800 ui.height=450")
+        content = self.scratch.read_text().replace('"design-studio"', '"migration-review"')
+        self.scratch.write_text(content.replace(original.encode().hex(), updated.encode().hex()))
+        path = pack.package(self.wow, self.output, scale=100)
+        self.assertIn("TwichUI-v2.5-settingspolish", path.name)
+        with ZipFile(path) as bundle:
+            evidence = json.loads(bundle.read("Diagnostics.json"))
+            self.assertEqual(evidence["poses"][0]["pose"], "settings-interface-mapToolbar")
+            self.assertEqual(bundle.read(evidence["poses"][0]["file"]), (self.shots / "native-110.jpg").read_bytes())
+            self.assertEqual(len(evidence["contact_sheets"]), 2)
+            for sheet in evidence["contact_sheets"]:
+                with Image.open(BytesIO(bundle.read(sheet))) as image:
+                    self.assertGreater(image.width, 1000)
+                    self.assertGreater(image.height, 400)
+            self.assertIn("Contact sheets", bundle.read("Visual index.md").decode())
+
     def test_stabilization_reports_pending_poses_and_provisional_data(self):
         for epoch in (110, 112):
             self.capture(epoch)

@@ -462,15 +462,43 @@ end
 function L.CreateSettingsPreview(parent)
     local frame = CreateFrame("Frame", nil, parent)
     local set = {}
-    local function Refresh(width, height)
+    local function Refresh(width, height, fit)
         local w, h = BB.Footprint()
         frame:SetSize(w, h)
-        frame:SetScale(math.min(BB.Get("scale") / 100, width / w, height / h))
+        local actual=BB.Get("scale")/100
+        frame:SetScale(fit and math.min(2, width/w, height/h) or math.min(actual,width/w,height/h))
         frame:ClearAllPoints()
         frame:SetPoint("CENTER", parent, "CENTER")
         DrawSampleRows(frame, set)
     end
     return { frame = frame, rows = set, Refresh = Refresh }
+end
+
+-- The settings design canvas: the same rows at their own size, in a chosen sample situation. Draw returns the
+-- size of what is shown.
+function L.CreateDesignSample(parent)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame:SetPoint("TOPLEFT")
+    local set = {}
+    local function Draw(scene)
+        DrawSampleRows(frame, set)
+        local count = math.min(#SAMPLES, BB.Get("maxRows"))
+        if scene == "one" then count = 1 end
+        for i, row in ipairs(set) do
+            row:SetShown(i <= count)
+            if i <= count then
+                if scene == "none" then row.fam = nil end
+                row.entry.faded = scene == "faded" and i == 1 or nil
+                Fill(row)
+            end
+        end
+        local width, h, gap = BB.Get("width"), BB.Get("rowHeight"), BB.Get("spacing")
+        local tall = count * h + (count - 1) * gap
+        frame:SetSize(width, tall)
+        Stack(frame, set, count)
+        return width, tall
+    end
+    return { frame = frame, rows = set, Draw = Draw }
 end
 
 local function DrawSample()

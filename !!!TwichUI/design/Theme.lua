@@ -21,6 +21,7 @@ D.DefaultMaterial = "charcoal_panel"
 local function Valid(path, v)
     if type(path) ~= "string" then return false end
     if path == "material.window" then return materials[v] == true end
+    if path == "font.heading" or path == "font.body" then return D.Appearance and D.Appearance.FontPath(v) ~= nil or false end
     if path == "motion.reduced" then return type(v) == "boolean" end
     local old = Value(path)
     if (path:match("^palette%.") or path:match("^derivedPaletteProposed%.")) and type(old) == "string" then
@@ -38,6 +39,13 @@ D.Valid = Valid
 function D.Asset(key)
     local path = T.assets[key]
     return path and (D.Root .. path:gsub("/", "\\"))
+end
+
+-- A utility glyph (media/design-v1/Utility, described by the reference package's manifest): brass is the
+-- approved colouring, neutral is white for tinting. The 32 pixel art unless it is drawn larger than it holds.
+function D.Utility(name, variant, physicalSize)
+    local size = (physicalSize or 32) > 40 and 64 or 32
+    return D.Root .. "Utility\\" .. name .. "_" .. (variant or "brass") .. "_" .. size .. ".tga"
 end
 
 -- Same physical-pixel selection as the Echoes of Faith artwork renderer. Ordinary UI
@@ -213,7 +221,9 @@ end
 
 function Context:Font(text, role, color, sizeOverride)
     local spec = assert(T.typography[role], role)
-    local path, size = D.Font(spec.font), sizeOverride or self:Get("typography." .. role .. ".size")
+    local fontRole = spec.font:find("heading", 1, true) == 1 and "heading" or "body"
+    local custom = D.Appearance and D.Appearance.FontPath(self:Get("font." .. fontRole))
+    local path, size = custom or D.Font(spec.font), sizeOverride or self:Get("typography." .. role .. ".size")
     local locale = GetLocale and GetLocale()
     local localeFallback = locale == "koKR" or locale == "zhCN" or locale == "zhTW"
     local assigned, assignedSize = ReadFont(text)
@@ -243,6 +253,34 @@ function Context:FontStatus(text)
     if SameFont(actual, record.requested) and SameSize(size, record.size) then status = "assigned"
     elseif status == "assigned" or (status == "locale fallback" and not (SameFont(actual, record.fallback) and SameSize(size, record.size))) then status = "assignment mismatch" end
     return status, actual, size, record.requested
+end
+
+-- A native FontString can retain the requested font and text while its
+-- drawing batch is stale after a hidden window is constructed or reanchored.
+-- Re-submit visible labels once after layout, preserving the actual font,
+-- color, geometry and text. EditBoxes are deliberately excluded.
+function Context:ReflowVisibleText(scope)
+    local count, invalid=0,0
+    for region in pairs(self.fontRegions) do
+        if region.GetObjectType and region:GetObjectType()=="FontString" and region:IsVisible() then
+            local owner=region:GetParent()
+            while scope and owner and owner~=scope do owner=owner:GetParent() end
+            if not scope or owner==scope then
+                local value=region:GetText()
+                if type(value)=="string" and value~="" then
+                    local file,size,flags=region:GetFont()
+                    if type(file)=="string" and type(size)=="number" and size>0 then
+                        region:SetFont(file,size,flags or "")
+                        region:SetText("")
+                        region:SetText(value)
+                        count=count+1
+                        if region:GetStringWidth()<=0 then invalid=invalid+1 end
+                    else invalid=invalid+1 end
+                end
+            end
+        end
+    end
+    return count,invalid
 end
 
 -- Explicit inspection only. Inspect actual visible regions and cached specimens, never on an idle tick.

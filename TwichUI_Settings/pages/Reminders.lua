@@ -15,15 +15,22 @@ R.RemindersPage = P
 local W_MIN = 644            -- the settings window's content width at its first size
 local W = W_MIN              -- the width the window gives this frame now (FitWidth): the list and the name panel follow it
 local PAD, GAP = 12, 9
-local ROW_H, THUMB = 66, 30
-local LIST_H, LIST_SCROLLBAR = 420, 8
+local ROW_H, THUMB = 72, 32
+local LIST_H, LIST_SCROLLBAR = 400, 8
 local LIST_W, EDIT_MIN = 220, 415
-local EDIT_ORDER = { 1, 2, 4, 6, 3, 5 }   -- Appearance, When, Sound, Action button glow, Advanced, Diagnostics
+local DESTINATIONS = {
+    { label = "Appearance", sections = { 1 } },
+    { label = "Sound & glow", sections = { 4, 6 } },
+    { label = "Placement", sections = { 3 } },
+    { label = "Test", sections = { 5 } },
+}
+local destination = 1
 local listWidth, editWidth, editorX = W_MIN, W_MIN, 0
 
 local f, built
 local rows = {}
 local sections
+local filterText, filterMode = "", "all"
 local selected               -- the reminder open in the editor (this session only)
 local height = 420           -- what the window gives this frame (P.Height); follows the content
 local queued, relayoutQueued = false, false
@@ -31,8 +38,8 @@ local editorEpoch = 0
 
 -- A reminder's state in a word or two, for its list row (the words carry the meaning; the color only agrees).
 local SHORT = {
-    showing = "Showing", holding = "Showing", hidden = "Hidden", disabled = "Off", notApplicable = "Not for this character",
-    waiting = "Waiting", pending = "Waiting out its delay", invalid = "Needs attention", off = "Reminders off", world = "Waiting",
+    showing = "Showing", holding = "Showing", hidden = "Hidden", disabled = "Off", notApplicable = "Other character",
+    waiting = "Waiting", pending = "Delay active", invalid = "Needs attention", off = "Reminders off", world = "Waiting",
 }
 
 local function Wg() return R.SettingsMaterial.ReminderWidgets end
@@ -97,8 +104,15 @@ function P.Say(text, tone)
 end
 
 function P.Selected() return selected end
+function P.Destination() return destination end
 -- What has been built, read only (for the tests): the list rows and the editor's sections.
 function P.Parts() return { frame = f, rows = rows, sections = sections } end
+function P.ShowDestination(index)
+    if not DESTINATIONS[index] then return end
+    if index ~= 1 and R.RemindersImagePicker and R.RemindersImagePicker.Shown() then R.RemindersImagePicker.Cancel() end
+    destination = index
+    if f and f.destinations then P.Refresh() end
+end
 function P.ListAnchor()
     return f and editorX > 0 and f.list and f.list:IsVisible() and f.list or nil
 end
@@ -108,8 +122,10 @@ function P.Select(id)
         designer.RequestClose(function() P.Select(id) end)
         return
     end
+    if selected ~= id and f and f.nameBox then f.nameBox:ClearFocus() end
     if selected ~= id and R.RemindersEditor then R.RemindersEditor.ClearReveal() end
     if selected ~= id and R.RemindersImagePicker then R.RemindersImagePicker.Cancel() end   -- its candidate belongs to the reminder it was opened for
+    if selected ~= id then destination = 1 end
     selected = id
     P.lastSaid = nil
     P.QueueRefresh()
@@ -120,7 +136,12 @@ function P.Create(kind)
     local ok, id = RM().Create(kind)
     if not ok then P.Say(id, "warn") return false, id end
     R.RemindersEditor.ClearReveal()
+    if f and f.find then
+        filterMode = "all"; f.find:SetText("")
+    end
+    if f and f.nameBox then f.nameBox:ClearFocus() end
     selected = id
+    destination = 1
     local v = RM().Get(id)
     P.Say(("Made \"%s\". It stays off until you turn it on%s."):format(v.name, v.valid and "" or ", once what is listed below is done"), "ok")
     return true, id
@@ -153,6 +174,7 @@ end
 local function Duplicate(id)
     local ok, copy = RM().Duplicate(id)
     if not ok then P.Say(copy, "warn"); return end
+    filterMode = "all"; f.find:SetText("")
     P.Select(copy)
     P.Say("Made an independent copy. It starts off.", "ok")
 end
@@ -177,7 +199,7 @@ local function Row(i)
         if not row.id then return end
         local ok, why = RM().SetEnabled(row.id, on)
         if not ok then
-            selected = row.id
+            P.Select(row.id)
             P.Say(why, "warn")
         end
     end, true)
@@ -187,8 +209,11 @@ local function Row(i)
         if v and not v.valid then return "Turns this reminder on or off.", "It can't be turned on yet: " .. (v.problems[1] or "") end
         return "Turns this reminder on or off. Off, it never shows and reads nothing; on, it shows while its conditions are true."
     end)
+    row.rule = G.Text(row, "small")
+    row.rule:SetPoint("TOPLEFT", 12 + THUMB, -35)
+    row.rule:SetWordWrap(false)
     row.state = G.Text(row, "small")
-    row.state:SetPoint("BOTTOMLEFT", 12 + THUMB, 8)
+    row.state:SetPoint("BOTTOMLEFT", 12 + THUMB, 7)
     row.state:SetWidth(74)
     row.state:SetWordWrap(false)
     row.state:SetJustifyH("LEFT")
@@ -211,9 +236,38 @@ local function LayoutList(list, y)
     local CT, E = R.ReminderController, R.ReminderEval
     local card = f.list
     local h = 12
-    f.count:SetText(("%d of %d reminders"):format(#list, RM().MAX))
-    Put(f.newButton, card, listWidth - PAD - 60, 9)
+    -- Filter only the list. Keep the selected editor, pending builder and preview
+    -- attached to their original ID even if a query hides its row.
+    local total = #list
+    if filterText ~= "" or filterMode ~= "all" then
+        local matches = {}
+        for _, v in ipairs(list) do
+            if v.name:lower():find(filterText, 1, true) and
+                (filterMode == "all" or (filterMode == "enabled" and v.enabled) or (filterMode == "disabled" and not v.enabled)) then
+                matches[#matches + 1] = v
+            end
+        end
+        list = matches
+    end
+    f.count:SetText((filterText ~= "" or filterMode ~= "all") and ("%d of %d matching"):format(#list, total)
+        or ("%d of %d reminders"):format(total, RM().MAX))
+    Put(f.newButton, card, listWidth - PAD - 112, 9)
     h = h + 28
+    f.find:SetShown(total > 0 or filterText ~= "")
+    f.clearFind:SetShown(filterText ~= "")
+    if f.find:IsShown() then
+        f.find:SetWidth(listWidth - PAD * 2 - 34)
+        Put(f.find, card, PAD, h)
+        if filterText ~= "" then Put(f.clearFind, card, listWidth - PAD - 28, h) end
+        h = h + 34
+    end
+    f.filter:SetShown(total > 0)
+    if total > 0 then
+        f.filter:SetWidth(listWidth - PAD * 2)
+        f.filter:SetValue(filterMode, filterMode == "all" and "All reminders" or (filterMode == "enabled" and "Enabled" or "Disabled"))
+        Put(f.filter, card, PAD, h)
+        h = h + 34
+    end
     if not RM().Writable() then
         f.newer:SetText(RM().PROBLEM.newer)
         Tone(f.newer, "warn")
@@ -223,7 +277,8 @@ local function LayoutList(list, y)
         f.newer:Hide()
     end
     if #list == 0 then
-        f.empty:SetText("No reminders yet. Choose New reminder to start with a template. Each starts off.")
+        f.empty:SetText(total > 0 and "No matching reminders. Change the filter or name."
+            or "No reminders yet. Choose New reminder to start with a template. Each starts off.")
         Put(f.empty, card, PAD, h)
         h = h + (f.empty:GetStringHeight() or 24) + 10
     else
@@ -242,6 +297,10 @@ local function LayoutList(list, y)
         local status = CT.Status(v.id)
         row.ruleText = v.valid and E.RuleSentence(v) or (v.problems[1] and Friendly(v, v.problems[1]) or "")
         row.name:SetWidth(listWidth - 14 - LIST_SCROLLBAR - THUMB - 16)
+        row.rule:SetWidth(listWidth - 14 - LIST_SCROLLBAR - THUMB - 16)
+        row.rule:SetText(row.ruleText)
+        Tone(row.rule, "quiet")
+        row.state:SetWidth(math.max(74, listWidth - 14 - LIST_SCROLLBAR - THUMB - 66))
         row.state:SetText(SHORT[status] or "")
         Tone(row.state, (status == "showing" or status == "holding") and "ok" or (status == "invalid" and "warn" or "quiet"))
         row.check:SetChecked(v.enabled)
@@ -269,7 +328,7 @@ local function LayoutList(list, y)
         elseif selectedY + ROW_H > scroll + visible then scroll = selectedY + ROW_H - visible end
         f.listScroll:SetVerticalScroll(math.max(0, math.min(scroll, rowY - visible)))
     end
-    f.lastListSelection = selected
+    f.lastListSelection = selectedY and selected or nil
     Put(card, f, 0, y)
     return height
 end
@@ -298,21 +357,38 @@ end
 local function LayoutHead(v, y)
     local head = f.head
     local h = 12
+    local sampleWidth = math.min(180, math.floor(editWidth * .35))
+    local detailsWidth = editWidth - sampleWidth - PAD * 3
+    f.sample:SetSize(sampleWidth, 116)
+    Put(f.sample, head, PAD, h)
+    R.ReminderDisplay.DrawSurface(f.sample.surface, v, sampleWidth - 16, 78)
+    f.sample.surface:Show()
+    f.sample.visual:SetShown(f.sample.surface.art:IsShown())
+    f.sample.text:SetShown(f.sample.surface.text:IsShown())
+    local x = sampleWidth + PAD * 2
     if not f.nameBox:HasFocus() then f.nameBox:SetText(v.name) end
-    f.nameBox:SetWidth(editWidth - 150)
-    Put(f.nameBox, head, PAD, h)
+    f.nameBox:SetWidth(detailsWidth)
+    Put(f.nameBox, head, x, h)
     f.onBox:SetChecked(v.enabled)
     f.onBox:SetActive(RM().Writable() and not v.broken)
     f.onText:SetText(v.enabled and "On" or (v.valid and "Off" or "Off (not ready)"))
     Tone(f.onText, v.enabled and "ok" or "quiet")
-    Put(f.onBox, head, editWidth - 122, h + 2)
-    Put(f.onText, head, editWidth - 74, h + 6)
-    h = h + 32
-    Put(f.place, head, PAD, h)
+    Put(f.onBox, head, x, h + 31)
+    Put(f.onText, head, x + 48, h + 34)
+    f.place:SetWidth(detailsWidth)
+    f.place.text:SetWidth(detailsWidth - 10)
+    Put(f.place, head, x, h + 62)
     f.previewBox:SetChecked(R.RemindersPreview.Enabled())
-    Put(f.previewBox, head, editWidth - PAD - 34, h + 3)
-    Put(f.previewLabel, head, editWidth - PAD - 120, h + 5)
-    h = h + 32
+    Put(f.previewBox, head, x, h + 94)
+    Put(f.previewLabel, head, x + 48, h + 97)
+    h = h + 126
+    local actionWidth = math.floor((editWidth - PAD * 2 - 12) / 3)
+    for i, button in ipairs({ f.duplicate, f.share, f.delete }) do
+        button:SetWidth(actionWidth)
+        button.text:SetWidth(actionWidth - 10)
+        Put(button, head, PAD + (i - 1) * (actionWidth + 6), h)
+    end
+    h = h + 34
     if #v.problems > 0 then
         local reason = Friendly(v, v.problems[1])
         if v.problems[1]:find("has no conditions in it", 1, true) then reason = "Complete the empty condition group" end
@@ -328,7 +404,7 @@ local function LayoutHead(v, y)
         f.problems:Hide()
         f.fix:Hide()
     end
-    if P.lastSaid and P.lastTone == "warn" and not R.RemindersDesigner.Shown() then
+    if P.lastSaid and not R.RemindersDesigner.Shown() then
         f.say:SetText(P.lastSaid)
         Tone(f.say, P.lastTone)
         Put(f.say, head, PAD, h)
@@ -358,17 +434,48 @@ local function Build()
     f.fitListRail = Mat().ScrollRail(f.listScroll)
     f.listTitle = G.Text(f.list, "heading")
     f.listTitle:SetPoint("TOPLEFT", PAD, -14)
-    f.listTitle:SetText("Your reminders")
     Mat().ReminderFont(f.listTitle, 14, true)
-    f.listTitle:SetWidth(112)
+    f.listTitle:SetWidth(78)
+    f.listTitle:SetText("Collection")
     f.count = G.Text(f.list, "meta")
     f.count:SetPoint("BOTTOMLEFT", PAD, 9)
     f.count:SetJustifyH("RIGHT")
-    f.newButton = G.Button(f.list, "+ New", 60, "primary", function()
+    f.newButton = G.Button(f.list, "New reminder", 112, "primary", function()
         if R.RemindersCatalog then R.RemindersCatalog.Toggle() end
     end)
     I.Tip(f.newButton, "New reminder", "Opens the templates beside this window. A new reminder starts turned off, so nothing appears until you say so.")
     Mat().ReminderControl(f.newButton, "primary")
+    f.find = G.EditBox(f.list, 150, 26)
+    f.find:SetMaxLetters(RM().NAME_MAX * 4)
+    f.findHint = G.Text(f.find, "meta")
+    f.findHint:SetPoint("LEFT", 8, 0)
+    f.findHint:SetText("Find by name")
+    Tone(f.findHint, "quiet")
+    local function ClearFind()
+        f.find:SetText("")
+        f.find:ClearFocus()
+    end
+    f.clearFind = G.Button(f.list, "×", 28, "secondary", ClearFind)
+    I.Tip(f.clearFind, "Clear filter", "Show all reminders without changing the current selection.")
+    f.find:SetScript("OnEscapePressed", ClearFind)
+    f.find:SetScript("OnTextChanged", function(self)
+        local text = self:GetText() or ""
+        f.findHint:SetShown(text == "")
+        local normalized = text:lower():match("^%s*(.-)%s*$")
+        if normalized == filterText then return end
+        filterText = normalized
+        f.listScroll:SetVerticalScroll(0)
+        f.lastListSelection = nil
+        P.QueueRefresh()
+    end)
+    f.filter = G.Dropdown(f.list, 150, function(value)
+        filterMode = value
+        f.listScroll:SetVerticalScroll(0)
+        f.lastListSelection = nil
+        P.QueueRefresh()
+    end)
+    f.filter:SetChoices({{value="all",label="All reminders"},{value="enabled",label="Enabled"},{value="disabled",label="Disabled"}})
+    I.Tip(f.filter, "Filter reminders", "Choose which reminders appear in the collection. The selected editor stays open.")
     f.newer = G.Text(f.list, "small")
     f.newer:SetWidth(W - PAD * 2)
     f.empty = G.Text(f.list, "small")
@@ -377,14 +484,31 @@ local function Build()
     f.editor = CreateFrame("Frame", nil, f)
     f.editor:SetSize(W, 1)
 
-    -- the chosen one's head
+    -- The selected reminder and its actual rendered appearance. This sample is isolated from gameplay.
     f.head = CreateFrame("Frame", nil, f.editor, "BackdropTemplate")
     f.head:SetWidth(W)
     Mat().PanelFace(f.head, "walnut")
-    f.nameBox = G.EditBox(f.head, 250, 22)
+    f.sample = CreateFrame("Button", nil, f.head)
+    Mat().PanelFace(f.sample, "canvas")
+    f.sample:SetScript("OnClick", function() P.ShowDestination(1) end)
+    f.sample.surface = R.ReminderDisplay.NewSurface(f.sample)
+    f.sample.surface:SetPoint("CENTER", f.sample, "CENTER", 0, 10)
+    f.sample.caption = G.Text(f.sample, "small")
+    f.sample.caption:SetPoint("BOTTOM", 0, 10)
+    f.sample.caption:SetText("Edit appearance")
+    for _, part in ipairs({ "visual", "text" }) do
+        local hit = CreateFrame("Button", nil, f.sample.surface)
+        hit:SetAllPoints(part == "text" and f.sample.surface.text or f.sample.surface.art)
+        G.Hover(hit, G.pal.bronzeText, 0.14)
+        hit:SetScript("OnClick", function() R.RemindersEditor.Reveal(part) end)
+        I.Tip(hit, part == "text" and "Edit text" or "Edit image", "Select this part to show its settings.")
+        f.sample[part] = hit
+    end
+    f.nameBox = G.EditBox(f.head, 250, 26)
     f.nameBox:SetMaxLetters(RM().NAME_MAX * 4)
     local function SaveName(self)
-        if not selected then return end
+        local view = selected and RM().Get(selected)
+        if not view or view.name == self:GetText() then return end
         local ok, why = RM().SetName(selected, self:GetText())
         if not ok then
             self:SetText(RM().Get(selected) and RM().Get(selected).name or "")
@@ -400,23 +524,23 @@ local function Build()
         local ok, why = RM().SetEnabled(selected, on)
         if not ok then P.Say(why, "warn") end
     end)
-    I.Tip(f.onBox, "Turned on", "On, it shows while its conditions are true (Test below says what they see now). A new reminder starts off, so it never covers the world before it is ready.")
+    I.Tip(f.onBox, "Turned on", "On, it shows while its conditions are true (Test shows what they see now). A new reminder starts off, so it never covers the world before it is ready.")
     f.onText = G.Text(f.head, "body")
-    f.duplicate = G.Button(f.editor, "Duplicate", 100, "secondary", function()
+    f.duplicate = G.Button(f.head, "Duplicate", 100, "secondary", function()
         if not selected then return end
         Duplicate(selected)
     end)
     I.Tip(f.duplicate, "Duplicate", "A copy with its own identity, right after this one, turned off. Changing either never changes the other.")
     Mat().ReminderControl(f.duplicate, "secondary")
-    f.share = G.Button(f.editor, "Share…", 100, "secondary", function() if selected then Share(selected) end end)
+    f.share = G.Button(f.head, "Share…", 100, "secondary", function() if selected then Share(selected) end end)
     I.Tip(f.share, "Share", "Offers this reminder to another player, your group, or your online guild members. They are asked first. It arrives turned off and limited to their character, and the characters it is limited to here are never sent.")
     Mat().ReminderControl(f.share, "secondary")
-    f.delete = G.Button(f.editor, "Delete", 90, "danger", function() if selected then Delete(selected) end end)
+    f.delete = G.Button(f.head, "Delete", 90, "danger", function() if selected then Delete(selected) end end)
     Mat().ReminderControl(f.delete, "danger")
     I.Tip(f.delete, "Delete", "Removes this reminder, after asking. Nothing else changes.")
     f.previewBox = Mat().Pill(f.head, function(on) R.RemindersPreview.SetEnabled(on) end, true)
     f.previewLabel = G.Text(f.head, "body")
-    f.previewLabel:SetText("Live preview")
+    f.previewLabel:SetText("Larger preview")
     Mat().ContextTip(f.previewBox, "Live preview", "Shows the editing companion while this page is open. This preference lasts for this session.")
     f.problems = G.Text(f.head, "small")
     f.fix = G.Button(f.head, "Edit conditions", 126, "secondary", function() R.RemindersDesigner.Open() end)
@@ -431,6 +555,13 @@ local function Build()
         Say = P.Say,
         Changed = function() P.QueueRefresh() end,
     })
+    f.destinations = CreateFrame("Frame", nil, f.editor)
+    f.destinations:SetHeight(34)
+    f.destinations.buttons = {}
+    for i, entry in ipairs(DESTINATIONS) do
+        local button = Mat().Segment(f.destinations, entry.label, 100, function() P.ShowDestination(i) end, 30)
+        f.destinations.buttons[i] = button
+    end
     -- Promote the existing placement control; its callback and transaction stay shared.
     f.place = sections[3].move
     f.place:SetParent(f.head)
@@ -463,6 +594,7 @@ function P.Refresh()
         if R.RemindersPreview then R.RemindersPreview.Hide() end
         return
     end
+    local G = Wg()
     FitWidth()
     local list = RM().List()
     if selected and not RM().Get(selected) then selected = nil end
@@ -477,16 +609,34 @@ function P.Refresh()
     local v = selected and RM().Get(selected)
     if v then
         y = y + LayoutHead(v, y) + GAP
-        for _, i in ipairs(EDIT_ORDER) do
+        -- The condition summary is always visible and opens the dedicated rule workspace.
+        y = y + sections[2]:Layout(v, y) + GAP
+        Put(f.destinations, f.editor, 0, y)
+        f.destinations:SetWidth(editWidth)
+        local weights = { .29, .30, .26, .15 }
+        local x = 0
+        for i, button in ipairs(f.destinations.buttons) do
+            local width = math.floor((editWidth - 12) * weights[i])
+            button:SetWidth(width)
+            button.text:SetWidth(width - 10)
+            if button.SetSelected then button:SetSelected(i == destination) end
+            G.Color(button.text, i == destination and G.pal.bronzeText or G.pal.textDim)
+            Put(button, f.destinations, x, 0)
+            x = x + width + 4
+        end
+        y = y + 34
+        for i, entry in ipairs(DESTINATIONS) do
+            if i ~= destination then
+                for _, section in ipairs(entry.sections) do sections[section]:Hide() end
+            end
+        end
+        for _, i in ipairs(DESTINATIONS[destination].sections) do
             local sectionHeight = sections[i]:Layout(v, y)
             if sectionHeight > 0 then y = y + sectionHeight + GAP end
         end
-        Put(f.duplicate, f.editor, 0, y)
-        Put(f.share, f.editor, 108, y)
-        Put(f.delete, f.editor, 216, y)
-        y = y + 30
     else
         f.head:Hide()
+        f.destinations:Hide()
         f.place:Hide()
         f.duplicate:Hide()
         f.share:Hide()
@@ -498,8 +648,8 @@ function P.Refresh()
     end
     f.editor:SetHeight(math.max(1, y))
     if v and editorX > 0 then
-        -- Align the list well with the primary editing stack, without following a long diagnostics expansion.
-        listHeight = math.max(listHeight, math.min(560, y - 30 - GAP))
+        -- Keep the collection near the primary editor without stretching it to the full height of a long section.
+        listHeight = math.max(listHeight, math.min(560, y - GAP))
         f.list:SetHeight(listHeight)
     end
     -- the live preview beside the window, unless another companion has that place
@@ -551,6 +701,7 @@ function P.Frame()
         queued, relayoutQueued = false, false
         for _, e in ipairs(EVENTS) do self:UnregisterEvent(e) end
         if f.nameBox then f.nameBox:ClearFocus() end
+        if f.find then f.find:ClearFocus(); f.find:SetText("") end
         if R.RemindersCatalog then R.RemindersCatalog.Hide() end   -- the templates and the preview belong to this page
         if R.RemindersImagePicker then R.RemindersImagePicker.Cancel() end   -- so does a picture being chosen: nothing is written
         if R.RemindersPreview then R.RemindersPreview.Hide() end
@@ -584,11 +735,11 @@ local function Count()
 end
 
 K.Page({
-    key = "reminders", icon = "reminders", name = "Reminders", order = 22, group = "everyday",
-    description = "", compact = true, materialHeader = true,
-    keywords = "reminder reminders shield equip equipment gear off hand offhand main hand weapon two-handed fishing pole item missing artwork icon picture words text alert notice condition conditions rule rules when combat dead ghost alive mounted mount resting rested inn city dungeon raid instance preview test simulate simulation position move character class ammo ammunition arrows bullets quiver ranged bow gun crossbow hunter out of ammo no ammo wrong ammo talent talents specialization spec tree weapon oil wizard oil mana oil sharpening stone weightstone poison enchant enchantment imbue temporary well fed food buff eat sound sounds alert audio play",
+    key = "reminders", icon = "foresight", name = "Foresight", order = 22, group = "everyday",
+    description = "Create and manage reminders that appear when your conditions are met.", compact = true, materialHeader = true,
+    keywords = "foresight reminder reminders shield equip equipment gear off hand offhand main hand weapon two-handed fishing pole item missing artwork icon picture words text alert notice condition conditions rule rules when combat dead ghost alive mounted mount resting rested inn city dungeon raid instance preview test simulate simulation position move character class ammo ammunition arrows bullets quiver ranged bow gun crossbow hunter out of ammo no ammo wrong ammo talent talents specialization spec tree weapon oil wizard oil mana oil sharpening stone weightstone poison enchant enchantment imbue temporary well fed food buff eat sound sounds alert audio play",
     overview = {
-        label = "Reminders", tip = "Artwork, an icon or words on screen while conditions you choose are true, such as a missing shield.",
+        label = "Foresight", tip = "Artwork, an icon or words on screen while conditions you choose are true, such as a missing shield.",
         when = function() return R.Reminders ~= nil end,
         status = function()
             if not R:Enabled("reminders") then return K.OnOff(false) end
@@ -600,7 +751,7 @@ K.Page({
     when = function() return R.Reminders ~= nil and R.ReminderController ~= nil and R.RemindersEditor ~= nil and R.RemindersDesigner ~= nil and R.RemindersPlain ~= nil end,
     build = function()
         K.Card({
-            title = "Reminders", icon = "reminders", compact = true, inPageHeader = true,
+            title = "Reminders", icon = "foresight", compact = true, inPageHeader = true,
             switchLabels = { "Enabled", "Disabled" },
             what = "Shows artwork, an icon or a few words while conditions you choose are true, such as an empty off hand, and hides it the rest of the time.",
             help = "Choose a template or start from scratch. Set its appearance, edit its conditions, then turn it on.",

@@ -49,7 +49,7 @@ K.Page({
             R.Switches.OnChange(Changed)
             if R.Profiles and R.Profiles.OnChange then R.Profiles.OnChange(Changed) end
 
-            Header("Status", "A snapshot of how TwichUI and its optional addons look from here, taken when this page opens or when you press Refresh. Reading it changes no setting, turns no addon on and loads nothing. It says what the game and each addon report, not that every feature works.")
+            Header("Status", "Review the current client, core and reload status.")
             local function Info(id, label, tip, tone)
                 K.Status(label, function() return Line(id).value end, function() return Line(id).detail end, tip,
                     function()
@@ -114,31 +114,44 @@ K.Page({
 
         local DL = R.DiagnosticsLauncher
         if DL then
-            Header("Performance and support", "TwichUI Diagnostics records how TwichUI performs while you play (frame times, the client's CPU figures for TwichUI, its own operations, events and memory), shows it as charts and findings, and makes a report to copy. It is a separate addon, loaded only when you open it, and records nothing until you press Start.")
+            Header("Performance and support", "Inspect frame times, addon CPU and memory. Choose Start in Diagnostics to record.")
             K.Status("TwichUI Diagnostics", function()
                 local snap = DL.Snapshot()
                 if snap.recording then return R.GREEN .. "Recording|r" end
                 if snap.loaded then return "Loaded, stopped" end
                 return snap.armed and "Not loaded; next reload armed" or "Not loaded"
             end, nil, "Whether TwichUI Diagnostics is loaded this session and recording. Loaded means its code is in memory until a reload; stopped means nothing is collected.")
-            Button("Diagnostics", "Open", function()
+            Button("Diagnostics", "View diagnostics", function()
                 K.CloseOptions()
                 DL.Open()
             end, "Opens the TwichUI Diagnostics window (loading it the first time this session). Same as typing /tui perf. Starting a capture, its presets and what each costs are there; nothing is sent anywhere.")
         end
         if R.LayoutsLauncher then
-            Header("Layout setup", "If you installed an interface layout and something looks wrong, or you want to put your previous setup back, the setup window shows the result of the last install and offers Restore.")
-            Button("Layout setup", "Open", function()
-                K.CloseOptions()
-                R.LayoutsLauncher.OpenWizard()
-            end, "Opens the layout setup (same as typing /tui layout). With an install recorded it opens on its result: whether it read back as planned after the reload, and Restore. Opening it changes nothing.")
+            Header("Layout setup", "Review the last installation and restore your previous layout when available.")
+            Button("Layout setup", "Set up layout", K.OpenLayoutSetup, "Opens the layout setup (same as typing /tui layout). With an install recorded it opens on its result: whether it read back as planned after the reload, and Restore. Opening it changes nothing.")
         end
-        Header("Full report", "A report of how TwichUI is set up and what each part says about itself, to copy and share when something does not work. It is built on your computer when you ask for it. Nothing is sent anywhere.")
-        Button("Troubleshooting report", "Open", function()
+        Header("Full report", "Review and copy a locally generated report.")
+        Button("Troubleshooting report", "Create report", function()
             K.CloseOptions()
             Window.Show()
         end, "Opens the report in a window you can read and copy from (click in the text, Ctrl+A, Ctrl+C). It lists settings, module states, counts and reason codes. It leaves out character, realm, guild, friend and BattleTag names, chat, Chronicle entries and your configuration. Same as typing /tui diagnostics.")
-        Header("Temporary tracing", "Off until you start it. While on, TwichUI records short notes about its own decisions (why a friend card was skipped, what the food buttons chose) in memory, to include in the report. It stops by itself after 15 minutes, is never saved, and is gone after a reload.")
+        if R.Share then
+            Header("Sharing and saved data", "Test a transfer without a second player, and inspect what TwichUI has stored.")
+            Button("Send my setup to myself", "Test", function()
+                if not R:Enabled("setupSharing") then R.Print("turn on Sharing first.") return end
+                local ok, why = R.Share:SendToSelf()
+                if not ok then R.Print(why or "the test could not start.") return end
+                local S = R.SettingsCenter
+                if S and S.OpenSharing then S.OpenSharing("transfer") end
+            end, "Runs a transfer to your own character. Nothing is applied.")
+            if R.ExplorerWindow then
+                Button("Saved data explorer", "Browse data", function() K.CloseOptions(); R.ExplorerWindow.Show() end, "A read-only look at what TwichUI and a shared setup hold.")
+            end
+            if R.StoredDataWindow then
+                Button("Stored addon data", "Clean up", function() K.CloseOptions(); R.StoredDataWindow:Show() end, "What TwichUI keeps between sessions, with sizes, so it can be cleaned up.")
+            end
+        end
+        Header("Temporary tracing", "Start tracing, reproduce the issue, then open the report. Tracing ends after 15 minutes.")
         local function TracingName() return "Tracing   " .. (Diag.Tracing() and (R.GREEN .. "On|r") or (R.GREY .. "Off|r")) end
         local tracing = Button(TracingName(), "Start", function()
             if Diag.Tracing() then Diag.Stop("manual") else Diag.Start() end

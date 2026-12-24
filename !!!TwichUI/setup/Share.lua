@@ -240,7 +240,9 @@ function SH.NameHint()
 end
 
 function SH.Short(name)
-    if not name then return "?" end
+    if type(name)~="string" or (issecretvalue and issecretvalue(name)) then return "?" end
+    if R.Profiles and R.Profiles.CharacterDisplayName and name:find(" - ",1,true) then return R.Profiles.CharacterDisplayName(name) end
+    if not name:find("-",1,true) then return name end
     if SH.Realmless() then return (name:gsub("%-[^%s%-]+$", "")) end
     return Ambiguate(name, "short")
 end
@@ -464,7 +466,7 @@ function SH.BuildOffer(mine, id)
     local list = {}
     for tname, e in pairs(mine.tables) do list[tname] = { owner = e.owner, hash = e.hash } end
     return {
-        t = "offer", p = PROTOCOL, id = id,
+        t = "offer", p = PROTOCOL, id = id, scope = mine.scope, label = mine.label,
         from = SH.SelfName(), created = mine.created, version = mine.version,
         tables = list, em = mine.editModeHash, addons = ST.CountAddons(mine),
         bytes = ST.PackBytes(mine),
@@ -484,7 +486,8 @@ function SH.BuildData(mine, id, want, wantEM)
     end
     local payload = {
         t = "data", p = PROTOCOL, id = id,
-        meta = { created = mine.created, version = mine.version, source = mine.source, sourceName = mine.sourceName },
+        meta = { created = mine.created, version = mine.version, source = mine.source, sourceName = mine.sourceName,
+            scope = mine.scope, label = mine.label },
         keep = {}, tables = tables,
     }
     for tname, e in pairs(mine.tables) do payload.keep[tname] = { owner = e.owner, hash = e.hash } end
@@ -529,8 +532,8 @@ end
 -- Returns false, reason if it can't start.
 -- selfTest: send to your own character. It goes through the real addon
 -- message path, so you can try the whole flow without a friend.
-function SH:SendTo(name, selfTest)
-    local mine = ST.Mine()
+function SH:SendTo(name, selfTest, pack)
+    local mine = pack or ST.Mine()
     if not mine or not (next(mine.tables or {}) or mine.eui or mine.twichui) then return false, "Save your configuration first." end
     local target = SH.FullName(name)
     if not target then return false, "Type your friend's name, or target them." end
@@ -558,7 +561,8 @@ function SH:SendTo(name, selfTest)
         -- a receiver would drop it unread (OnControl), so it is not sent to wait for an answer that can't come
         return false, "Your saved setup lists too many settings to offer at once. Select fewer and save it again."
     end
-    local o = { target = target, id = id, stage = "offered", sent = 0, total = 0, started = GetTime(), route = route }
+    local o = { target = target, id = id, stage = "offered", sent = 0, total = 0, started = GetTime(), route = route,
+        pack = mine, label = mine.label }
     SH.outgoing = o
     StartWatchdog()
     Send(target, offer, "ALERT", route, function()
@@ -636,6 +640,30 @@ function SH:SendLayout(name, entry, selfTest)
     return true
 end
 
+-- Common read-only projection for setup, published layout and reminder sends.
+-- Never expose the recipient or payload. Only the remote receipt means done.
+local PHASE = {
+    offered = "Awaiting acceptance", packing = "Preparing", sending = "Sending",
+    delivered = "Awaiting receipt", done = "Received", declined = "Declined",
+    failed = "Failed", cancelled = "Cancelled", timeout = "Timed out",
+}
+function SH.OutgoingStatus(transfer)
+    if not transfer then return "idle", "No transfer", 0 end
+    local stage, code = transfer.stage, transfer.code
+    if stage == "failed" then
+        if code == "cancelled" then stage = "cancelled"
+        elseif code == "stalled" or code == "offer-no-answer" or code == "no-confirmation" then stage = "timeout"
+        elseif code == "declined" or code == "declined-version" or code == "declined-receiving-off" then stage = "declined" end
+    end
+    local fraction = 0
+    if stage == "delivered" or stage == "done" then fraction = 1
+    elseif stage == "sending" and (transfer.total or 0) > 0 then
+        fraction = math.min(1, math.max(0, (transfer.sent or 0) / transfer.total))
+    end
+    if not PHASE[stage] then return "unknown", "Unknown", 0 end
+    return stage, PHASE[stage], fraction
+end
+
 -- /tui share status: what the transfer code thinks is happening (for bug reports).
 function SH:Status()
     local P = R.Print
@@ -699,7 +727,7 @@ function SH:CancelSend()
 end
 
 local function SendData(o, want, wantEM)
-    local payload = SH.BuildData(ST.Mine(), o.id, want, wantEM)
+    local payload = SH.BuildData(o.pack or ST.Mine(), o.id, want, wantEM)
 
     o.stage = "packing"
     o.last = GetTime()
@@ -763,8 +791,14 @@ end
 ---------------------------------------------------------------------------
 -- Receiving (friend)
 ---------------------------------------------------------------------------
+-- A feature on its own is kept under its own key, so it never replaces the full setup the same friend sent.
+local function ReceivedKey(sender, scope)
+    if type(scope) ~= "string" or not scope:match("^%a[%w_]*$") or #scope > 40 then return sender, nil end
+    return sender .. "#" .. scope, scope
+end
+
 local function WantList(sender, offer)
-    local have = ST.db.received[sender]
+    local have = ST.db.received[(ReceivedKey(sender, offer.scope))]
     local want = {}
     for tname, e in pairs(offer.tables or {}) do
         local mine = have and have.tables[tname]
@@ -826,7 +860,8 @@ local function Validate(t, withData)
 end
 
 local function StoreReceived(sender, msg)
-    local old = ST.db.received[sender]
+    local key, scope = ReceivedKey(sender, msg.meta.scope)
+    local old = ST.db.received[key]
     local pack = {
         format = 2,
         created = msg.meta.created, version = msg.meta.version,
@@ -872,7 +907,12 @@ local function StoreReceived(sender, msg)
         end
     end
     ST.CleanPackFields(pack)   -- the same check a saved setup gets at load
-    ST.db.received[sender] = pack
+    if scope then
+        local label = msg.meta.label
+        pack.scope = scope
+        pack.label = type(label) == "string" and label:gsub("[%c|]", ""):sub(1, 60) or scope
+    end
+    ST.db.received[key] = pack
     return pack
 end
 

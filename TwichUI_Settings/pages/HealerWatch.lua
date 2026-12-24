@@ -10,10 +10,27 @@ local K = R.SettingsKit
 local P = {}
 R.HealerWatchPage = P
 
+-- Semantic inspection targets for the private display surface. The same settings
+-- rows remain accessible when an appearance or scenario hides one of these parts.
+P.PreviewParts = {
+    { id = "panel", label = "Panel", region = false, row = "healerWatchScale",
+        rows = { "healerWatchPreset", "healerWatchOpacity", "healerWatchWidth", "healerWatchPanelBg", "healerWatchPanelBorder", "healerWatchPoint", "healerWatchX", "healerWatchY" } },
+    { id = "art", label = "Flask artwork", region = "art", row = "healerWatchArtSize", rows = { "healerWatchShowArt" } },
+    { id = "name", label = "Healer name", region = "name", row = "healerWatchShowName",
+        rows = { "healerWatchFont", "healerWatchTextSize", "healerWatchOutline", "healerWatchColorText" } },
+    { id = "value", label = "Mana number", region = "value", row = "healerWatchManaFormat" },
+    { id = "bar", label = "Mana bar", region = "bar", row = "healerWatchBarTexture",
+        rows = { "healerWatchShowBar", "healerWatchBarHeight", "healerWatchBarBorder", "healerWatchBarBorderTexture", "healerWatchBarBorderSize", "healerWatchBarBorderColor", "healerWatchBarBorderOpacity", "healerWatchColorMana", "healerWatchColorLow", "healerWatchColorCritical" } },
+    { id = "status", label = "Status line", region = "status", row = "healerWatchStatusPlace",
+        rows = { "healerWatchShowManaState", "healerWatchColorDim", "healerWatchLowAt", "healerWatchLowClear", "healerWatchCriticalAt", "healerWatchCriticalClear" } },
+    { id = "drink", label = "Drinking mark", region = "drink", row = "healerWatchShowDrinking", rows = { "healerWatchEffectDrinking" } },
+    { id = "chat", label = "Mana message", region = "chat", row = "healerWatchChatDisplay",
+        rows = { "healerWatchChatExpiry", "healerWatchShowElapsed", "healerWatchEffectChat", "healerWatchChatSound" } },
+}
+
 local W = 644                 -- initial width; follows the hosted frame when laid out
 local PAD, GAP = 14, 12
 local PREVIEW_H = 128
-local DOT = "  \194\183  "
 
 local f, built
 local height = 560
@@ -48,9 +65,9 @@ end
 -- "Elyndra (the one with the Healer role)", or why nobody is watched.
 local function WatchingText()
     local s = Watch().Selection()
-    if s.problem == "away" then return (s.name or "Your healer") .. " isn't in your group", "warn" end
-    if s.problem == "ambiguous" then return "Choose a healer: more than one has the Healer role", "warn" end
-    if s.problem then return "Choose a healer: no one has the Healer role", "warn" end
+    if s.problem == "away" then return "Waiting for " .. (s.name or "your healer"), "quiet" end
+    if s.problem == "ambiguous" then return "Choose one of the group healers", "quiet" end
+    if s.problem then return "No healer selected yet", "quiet" end
     return ("%s (%s)"):format(s.name or "?", SourceWords(s)), "ok"
 end
 
@@ -157,8 +174,8 @@ local function Build()
     f.previewNote = G.Text(f.preview, "small")
     f.previewNote:SetWidth(W - PAD * 2)
     f.previewNote:SetWordWrap(true)
-    f.previewNote:SetText("Choose a scenario, then try it at its real position or move the panel.")
-    I.Tip(f.preview, "Isolated sample", "Made-up readings, drawn with your settings. It reads nothing from your group, sends nothing and changes no setting. The live panel carries on independently.")
+    f.previewNote:SetText("Sample readings only. Choose a scenario, then try it on screen or move the panel.")
+    I.Tip(f.preview, "Sample", "Made-up readings, drawn with your settings. It reads nothing from your group, sends nothing and changes no setting. The live panel carries on independently.")
     f.scenarioLabel = G.Text(f.preview, "body")
     f.scenarioLabel:SetText("Scenario")
     f.scenario = G.Dropdown(f.preview, 220, function(value)
@@ -282,13 +299,10 @@ local function LayoutPreview(y)
     h = h + 32
     Put(f.flashTry, p, PAD, h)
     h = h + 32
-    local companion = R.SettingsCompanion and R.SettingsCompanion.Active() == "healerWatch"
-    f.stage:SetShown(not companion)
-    if not companion then
-        Put(f.stage, p, PAD, h)
-        R.HealerDisplay.DrawSurface(f.surface, Wt.ScenarioView(key), Wt.Config(), W - PAD * 2 - 20, PREVIEW_H - 20)
-        h = h + PREVIEW_H + 12
-    end
+    -- Try it owns the stage. The inspector on the other tasks is hidden here.
+    Put(f.stage, p, PAD, h)
+    R.HealerDisplay.DrawSurface(f.surface, Wt.ScenarioView(key), Wt.Config(), W - PAD * 2 - 20, PREVIEW_H - 20)
+    h = h + PREVIEW_H + 12
     p:SetHeight(h)
     Put(p, f, 0, y)
     return h
@@ -385,6 +399,8 @@ local function DiagLines()
     return table.concat(L, "\n")
 end
 
+P.DiagnosticText = DiagLines
+
 local function LayoutDiag(y)
     local p = f.diag
     local h = 36
@@ -425,13 +441,13 @@ end
 -- "Preview particles": one burst in the chosen color and strength on the sample surface here and, while the on-screen
 -- preview is showing, on that panel too (the preview's own state; never the live panel). Returns whether one played.
 function P.PlayParticles()
-    if not (f and built and f.surface) then return false, "page" end
     local D = R.HealerDisplay
     local cfg = { particleColor = HW().Get("particleColor"), particleIntensity = HW().Get("particleIntensity") }
     local companion = R.SettingsCompanion
     local ok, why
     if companion and companion.Active() == "healerWatch" then ok, why = companion.PlayHealerParticles(cfg)
-    else ok, why = D.PreviewParticles(f.surface, cfg) end
+    elseif f and built and f.surface and f:IsVisible() then ok, why = D.PreviewParticles(f.surface, cfg)
+    else return false, "page" end
     if ok and Watch().PreviewActive() and D.Frame() and D.Frame():IsShown() then D.PreviewParticles(D.Frame(), cfg) end
     return ok, why
 end
@@ -474,6 +490,7 @@ end
 ---------------------------------------------------------------------------
 K.Page({
     key = "healerWatch", icon = "healerWatch", name = "Healer Watch", order = 24, group = "everyday",
+    previewInspector = { parts = P.PreviewParts, default = "bar", destination = "Overview" },
     description = "One healer's mana, whether they are drinking, and what they just said about mana, in a small panel. Off until you turn it on.",
     keywords = "healer heal healing mana oom out of mana drink drinking water regen regeneration party dungeon group role pull wait chat message phrase low critical bar preview scenario diagnostics",
     overview = {
@@ -507,28 +524,28 @@ K.Page({
             return Under(K.Slider(Setting(key, NUMBER, label, function(v) hw.Set(key, math.floor(v + 0.5)) end), lim[1], lim[2], tip), main, isOn or On, why)
         end
         local function Swatch(key, label, tip) return Under(K.Swatch(Setting(key, STRING, label), tip), main, On) end
-        local function Label(key)
-            for _, c in ipairs(hw.CHOICES[key] or {}) do if c[1] == hw.Get(key) then return c[2] end end
-            return tostring(hw.Get(key))
+
+        -- Keep the feature's original help and choice semantics while exposing
+        -- each section directly in the experience navigation.
+        local function Section(spec)
+            local help = { spec.what }
+            if spec.help then help[#help + 1] = spec.help end
+            if spec.consequence and spec.consequence ~= spec.help then help[#help + 1] = spec.consequence end
+            for _, detail in ipairs(spec.details or {}) do
+                help[#help + 1] = detail[1] .. "\n" .. detail[2]
+            end
+            return K.Header(spec.title, table.concat(help, "\n\n"))
         end
 
         -- 1. Who to watch
-        K.Card({
-            title = "Who to watch", icon = "healerWatch",
-            compact = true,
+        Section({
+            title = "Who to watch",
             help = "Monitoring is informational and never decides whether to pull. Hover the live panel for optional messages about yourself; only clicking a choice attempts to send it. Your healer choice lasts for this session and group.",
             what = "Choose the healer whose mana you want to follow.",
-            summary = function()
-                if not On() then return "Off." end
-                local text = WatchingText()
-                return text .. DOT .. ScopeLabel()
-            end,
-            consequence = "Monitoring is informational. Hover the live panel for optional messages about yourself; only choosing one sends it. Your healer choice lasts for this session and group.",
-            inline = true,
             details = {
                 { "How is the healer found?", "If you chose someone, it watches them. Otherwise it watches the one member of your group whose role is set to Healer (in the group finder, a role check or the unit menu). If no one, or more than one, has that role, it asks you to choose. It never guesses from class, spells or gear." },
                 { "What if they leave or swap places?", "It follows the player, not the party slot: reordering never moves what it saw to someone else. If the player you chose leaves, it says so and watches nobody else in their place until you choose again or go back to automatic. Leaving the group ends your choice." },
-                { "What can't it see?", "The game can hide auras from addons in combat and during encounters, so drinking is then shown as \"can't be seen\", never as not drinking. It documents group chat as hidden from addons inside dungeons and raids, in which case mana messages can't be read there at all. It can restrict mana values too: then the bar and number still show, but low and critical can't be worked out. The live diagnostics below say which applies right now." },
+                { "What can't it see?", "The game can hide auras from addons in combat and during encounters, so drinking is then shown as \"can't be seen\", never as not drinking. It documents group chat as hidden from addons inside dungeons and raids, in which case mana messages can't be read there at all. It can restrict mana values too: then the bar and number still show, but low and critical can't be worked out. Try it includes the live diagnostics for these restrictions." },
             },
         })
         main = K.Toggle("healerWatch", "Show Healer Watch",
@@ -537,7 +554,7 @@ K.Page({
             function() return (WatchingText()) end,
             function()
                 local s = Wt.Selection()
-                if s.problem then return R.HealerLogic.PROBLEM_DETAIL[s.problem] end
+                if s.problem then return Wt.ScopeActive() and "Choose a group member below." or nil end
                 return s.live and "Read from your group now." or "Read from your group when the page was drawn."
             end,
             "Who Healer Watch watches and how it chose them. Read when this page is drawn; it is not polled.",
@@ -557,7 +574,7 @@ K.Page({
         K.Status("Right now",
             function()
                 if not On() then return "Off" end
-                if not Wt.ScopeActive() then return "Not where it applies" end
+                if not Wt.ScopeActive() then return "Inactive here" end
                 local s = Wt.Snapshot()
                 return s.shown and "Shown" or "Hidden"
             end,
@@ -571,20 +588,12 @@ K.Page({
             function() return (On() and Wt.ScopeActive()) and "ok" or "quiet" end)
 
         -- 2. What to show
-        K.Card({
-            title = "What to show", icon = "healerWatchDrink", switch = false,
-            inline = true,
+        Section({
+            title = "What to show",
             what = "Choose which readings and signals to show.",
-            summary = function()
-                local parts = { Label("manaFormat") }
-                if hw.Get("showBar") then parts[#parts + 1] = "bar" end
-                parts[#parts + 1] = ("low below %d%%, critical below %d%%"):format(hw.Thresholds().low, hw.Thresholds().critical)
-                parts[#parts + 1] = hw.Get("chatDisplay") == "off" and "chat off" or ("chat for %ds"):format(hw.Get("chatExpiry"))
-                return table.concat(parts, DOT)
-            end,
             consequence = "The bar measures mana; the flask is decoration. Cups mean confirmed drinking; speech bubbles mean messages, never inferred drinking.",
             details = {
-                { "How do the thresholds work?", "Low begins when mana drops below the low threshold and ends only when it is back at or above the low clear point; the same for critical. The gap stops the panel flickering when mana hovers at a threshold. Critical can't be set above low, and each clear point is kept at or above its threshold: the summary shows the values in use." },
+                { "How do the thresholds work?", "Low begins when mana drops below the low threshold and ends only when it is back at or above the low clear point; the same for critical. The gap stops the panel flickering when mana hovers at a threshold. Critical can't be set above low, and each clear point is kept at or above its threshold: the relevant slider reports the effective value." },
                 { "Which chat is listened to?", "Only the channels ticked below, and only messages the game says came from the watched healer. Other public channels are never looked at, nothing is kept after a message expires, and nothing is ever sent." },
             },
         })
@@ -592,6 +601,85 @@ K.Page({
         Pick("manaFormat", "Mana number", "How the measured mana is written. When it can't be read, \"--\" is shown, never 0%.")
         Check("showBar", "Show a mana bar", "A bar filled to the measured mana, in the mana color, turning to the low and critical colors.")
         Check("showManaState", "Say \"Low mana\" and \"Critical mana\"", "Writes the state in the status line too, so it is never told by color alone.")
+        K.Header("Drinking and messages", "Choose the signals you want beside the mana reading.")
+        Check("showDrinking", "Mark confirmed drinking", "A cup when the game shows a drinking aura on the healer, and a faded cup while auras can't be seen. Sitting, rising mana or a message never count as drinking.")
+        Pick("chatDisplay", "Mana messages in chat", "Mark and words shows the speech bubble and a short, cleaned excerpt of what they said; Mark only shows the bubble and \"Mana message\"; Nothing stops listening to chat.")
+        local function ChatOn() return On() and hw.Get("chatDisplay") ~= "off" end
+        local chatWhy = "Greyed out: chat is set to Nothing."
+        K.Header("Chat channels and sound", "Only the watched healer's messages are read. Choose channels and message duration.")
+        Check("chatParty", "Listen to party and raid chat", "Messages from the watched healer in party or raid chat (and from the party or raid leader).", ChatOn, chatWhy)
+        Check("chatInstance", "Listen to instance chat", "Messages from the watched healer in instance chat, which groups made by the group finder use.", ChatOn, chatWhy)
+        Check("chatSay", "Listen to /say", "Messages the watched healer says nearby. Off by default.", ChatOn, chatWhy)
+        Check("chatWhisper", "Listen to their whispers to you", "Whispers the watched healer sends you. Off by default; whispers from anyone else are never looked at.", ChatOn, chatWhy)
+        Range("chatExpiry", "Keep a message for (seconds)", "How long a mana message stays on the panel. It then simply goes away: nothing later is taken to mean they are ready.", ChatOn, chatWhy)
+        Check("showElapsed", "Show how long ago it was said", "Adds \"4s ago\" after the message, updated once a second while it shows.", ChatOn, chatWhy)
+        K.Header("Sounds", "Choose whether a new mana message plays a sound, and which sound you hear.")
+        local sound = Check("chatSound", "Play a sound when a message arrives", "Plays the chosen sound once when a new mana message begins while the panel is shown. At least 15 seconds pass between two sounds, and a repeated message makes none. Off by default.", ChatOn, chatWhy)
+        local function SoundOn() return ChatOn() and hw.Get("chatSound") end
+        Under(K.Dropdown(Setting("chatSoundName", STRING, "Sound"), function() return R:SoundChoices(hw.Get("chatSoundName")) end,
+            "TwichUI's own sounds, then every sound LibSharedMedia lists. A sound that has gone plays the default instead and stays chosen."), sound, SoundOn, "Greyed out: turn the sound on first.")
+
+        -- 3. When to show
+        Section({
+            title = "When to show",
+            what = "Choose where the panel appears and what makes it visible.",
+            consequence = "Outside your chosen places, nothing is read. Unknown mana never counts as low.",
+        })
+        Pick("visibility", "Show the panel", "Always shows it wherever it applies. Only when something needs attention keeps it hidden until any of the conditions ticked below is true.")
+        local function Attention() return On() and hw.Get("visibility") == "attention" end
+        local attWhy = "Greyed out: these apply with \"Only when something needs attention\"."
+        Check("attnLow", "Low mana (includes critical)", "Shows the panel while measured mana is low or critical.", Attention, attWhy)
+        Check("attnCritical", "Critical mana", "Shows the panel while measured mana is critical.", Attention, attWhy)
+        Check("attnDrinking", "Confirmed drinking", "Shows the panel while the game shows a drinking aura on the healer.", Attention, attWhy)
+        Check("attnChat", "A recent mana message", "Shows the panel while a mana message from the healer is current.", Attention, attWhy)
+        Pick("scope", "Where it applies", "Five-player dungeons is the default. Dungeons and raids adds raid instances. Anywhere in a group and Anywhere, even alone, are for other group content and for trying it out; they are labelled so.")
+        Check("showInCombat", "Show in combat", "Off hides the panel while you are in combat.")
+        Check("showOutOfCombat", "Show out of combat", "Off hides the panel while you are out of combat.")
+        Check("hideWhenHealer", "Hide it when I am the healer", "On by default. The panel is for watching someone else's mana, so it stays hidden while you are the one with the Healer role. Turn off to see it for yourself (it also lets you use the status menu).")
+        Check("showSetup", "Keep \"Choose a healer\" on screen during play", "When nobody can be watched (no Healer role, several, or your choice left), the panel stays up to say so. Off by default: this page says it instead.")
+
+        -- 4. Appearance and testing
+        K.Header("Layout choices", "Choose a starting layout. You can customize every part afterwards.")
+        local preset = Pick("preset", "Layout", "Compact: a small flask, the name, the mana and a bar, with a status line. Minimal: the mana with small marks. Artwork: a larger flask with the mana beneath. Choosing one sets the size and parts that suit it; you can change any of them afterwards.",
+            nil, nil, nil, function(v)
+                hw.ApplyPreset(v)
+                for _, e in ipairs(resettable) do pcall(e.setting.NotifyUpdate, e.setting) end
+            end)
+        preset.choiceTiles = { compact = "Name and mana bar", minimal = "Mana at a glance", artwork = "Illustrated flask" }
+        preset.choiceWidth, preset.choiceHeight = 200, 132
+        preset.choicePreview = function(button, value)
+            local surface = R.HealerDisplay.NewSurface(button)
+            surface:SetPoint("CENTER", 0, -2)
+            return function(width, height)
+                local cfg = Wt.Config()
+                local sample = {}
+                for key, v in pairs(cfg) do sample[key] = v end
+                for key, v in pairs(hw.PRESETS[value] or {}) do sample[key] = v end
+                sample.preset, sample.scale = value, 100
+                local now = GetTime()
+                local selection, observations = R.HealerLogic.Scenario("normal", now)
+                local view = R.HealerLogic.Present(selection, observations, sample, now)
+                R.HealerDisplay.DrawSurface(surface, view, sample, width - 16, height - 44)
+            end
+        end
+        Section({
+            title = "Appearance and testing",
+            what = "Choose a layout and adjust the sample above.",
+            consequence = "Chat status actions obey combat and chat restrictions.",
+            details = { { "Using the live panel", "The live panel passes clicks through. Hover reveals optional self-status messages. Clicking a message sends it to your group. Move it has its own handle. Visual motion respects Reduced motion." } },
+        })
+        Range("scale", "Scale (%)", "Makes the whole panel bigger or smaller.")
+        Range("opacity", "Opacity (%)", "How solid the panel is as a whole.")
+        Check("showArt", "Show the flask", "The mana flask artwork. It is an emblem: its painted level never changes and is not a gauge.")
+        Range("width", "Width", "The panel's width (Compact), or the column's (Artwork). Minimal fits its contents.")
+        Range("barHeight", "Bar height", "How tall the mana bar is.")
+        Range("artSize", "Flask size", "The flask's size; it keeps its shape.")
+        Pick("statusPlace", "Status line", "Whether the status line sits below the bar or above it (Compact).")
+        K.Header("Typography", "Choose the typeface, size and outline for the readings.")
+        Under(K.Dropdown(Setting("font", STRING, "Font"), function() return MS.Fonts.Choices(hw.Get("font"), { { "default", "Game font (default)" } }) end,
+            "The panel's typeface. Fonts come from LibSharedMedia, so TwichUI's, EllesmereUI's and any other addon's are listed. A font that has gone is drawn with the game's own and stays chosen."), main, On)
+        Range("textSize", "Text size", "The size of the name and the number; the status line is drawn a little smaller.")
+        Pick("outline", "Text outline", "Outline keeps the words readable over any scenery; Shadow is a soft dark edge; None leaves them bare.")
         K.Header("Mana thresholds", "Choose when low and critical begin and end. Different clear points prevent flickering.")
         local function Effective() return hw.Thresholds() end
         K.Note(Range("lowAt", "Low mana below (%)", "Low mana begins when the measured mana drops below this percentage."), function()
@@ -610,74 +698,6 @@ K.Page({
             local t = Effective()
             if t.criticalClear ~= hw.Get("criticalClear") then return ("In use: %d%%."):format(t.criticalClear) end
         end)
-        K.Header("Drinking and messages", "Choose the signals you want beside the mana reading.")
-        Check("showDrinking", "Mark confirmed drinking", "A cup when the game shows a drinking aura on the healer, and a faded cup while auras can't be seen. Sitting, rising mana or a message never count as drinking.")
-        Pick("chatDisplay", "Mana messages in chat", "Mark and words shows the speech bubble and a short, cleaned excerpt of what they said; Mark only shows the bubble and \"Mana message\"; Nothing stops listening to chat.")
-        local function ChatOn() return On() and hw.Get("chatDisplay") ~= "off" end
-        local chatWhy = "Greyed out: chat is set to Nothing."
-        K.Header("Chat channels and sound", "Only the watched healer's messages are read. Choose channels, duration and optional sound.")
-        Check("chatParty", "Listen to party and raid chat", "Messages from the watched healer in party or raid chat (and from the party or raid leader).", ChatOn, chatWhy)
-        Check("chatInstance", "Listen to instance chat", "Messages from the watched healer in instance chat, which groups made by the group finder use.", ChatOn, chatWhy)
-        Check("chatSay", "Listen to /say", "Messages the watched healer says nearby. Off by default.", ChatOn, chatWhy)
-        Check("chatWhisper", "Listen to their whispers to you", "Whispers the watched healer sends you. Off by default; whispers from anyone else are never looked at.", ChatOn, chatWhy)
-        Range("chatExpiry", "Keep a message for (seconds)", "How long a mana message stays on the panel. It then simply goes away: nothing later is taken to mean they are ready.", ChatOn, chatWhy)
-        Check("showElapsed", "Show how long ago it was said", "Adds \"4s ago\" after the message, updated once a second while it shows.", ChatOn, chatWhy)
-        local sound = Check("chatSound", "Play a sound when a message arrives", "Plays the chosen sound once when a new mana message begins while the panel is shown. At least 15 seconds pass between two sounds, and a repeated message makes none. Off by default.", ChatOn, chatWhy)
-        local function SoundOn() return ChatOn() and hw.Get("chatSound") end
-        Under(K.Dropdown(Setting("chatSoundName", STRING, "Sound"), function() return R:SoundChoices(hw.Get("chatSoundName")) end,
-            "TwichUI's own sounds, then every sound LibSharedMedia lists. A sound that has gone plays the default instead and stays chosen."), sound, SoundOn, "Greyed out: turn the sound on first.")
-
-        -- 3. When to show
-        K.Card({
-            title = "When to show", icon = "reminderWhen", switch = false,
-            what = "Choose where the panel appears and what makes it visible.",
-            summary = function()
-                local parts = { ScopeLabel(), Label("visibility") }
-                if not hw.Get("showInCombat") then parts[#parts + 1] = "hidden in combat" end
-                if not hw.Get("showOutOfCombat") then parts[#parts + 1] = "hidden out of combat" end
-                return table.concat(parts, DOT)
-            end,
-            consequence = "Outside your chosen places, nothing is read. Unknown mana never counts as low.",
-        })
-        Pick("visibility", "Show the panel", "Always shows it wherever it applies. Only when something needs attention keeps it hidden until any of the conditions ticked below is true.")
-        local function Attention() return On() and hw.Get("visibility") == "attention" end
-        local attWhy = "Greyed out: these apply with \"Only when something needs attention\"."
-        Check("attnLow", "Low mana (includes critical)", "Shows the panel while measured mana is low or critical.", Attention, attWhy)
-        Check("attnCritical", "Critical mana", "Shows the panel while measured mana is critical.", Attention, attWhy)
-        Check("attnDrinking", "Confirmed drinking", "Shows the panel while the game shows a drinking aura on the healer.", Attention, attWhy)
-        Check("attnChat", "A recent mana message", "Shows the panel while a mana message from the healer is current.", Attention, attWhy)
-        Pick("scope", "Where it applies", "Five-player dungeons is the default. Dungeons and raids adds raid instances. Anywhere in a group and Anywhere, even alone, are for other group content and for trying it out; they are labelled so.")
-        Check("showInCombat", "Show in combat", "Off hides the panel while you are in combat.")
-        Check("showOutOfCombat", "Show out of combat", "Off hides the panel while you are out of combat.")
-        Check("hideWhenHealer", "Hide it when I am the healer", "On by default. The panel is for watching someone else's mana, so it stays hidden while you are the one with the Healer role. Turn off to see it for yourself (it also lets you use the status menu).")
-        Check("showSetup", "Keep \"Choose a healer\" on screen during play", "When nobody can be watched (no Healer role, several, or your choice left), the panel stays up to say so. Off by default: this page says it instead.")
-
-        -- 4. Appearance and testing
-        K.Card({
-            title = "Appearance and testing", icon = "appearance", switch = false,
-            inline = true,
-            what = "Choose a layout, then tune its size and text. Watch the sample beside this page.",
-            summary = function()
-                return table.concat({ Label("preset"), ("%d%%"):format(hw.Get("scale")), ("opacity %d%%"):format(hw.Get("opacity")) }, DOT)
-            end,
-            consequence = "The live panel passes clicks through. Hover reveals optional self-status messages; click a message to send it to your group. This is unavailable during combat or chat restrictions. Move it has its own handle. Visual motion respects Reduced motion.",
-        })
-        Pick("preset", "Layout", "Compact: a small flask, the name, the mana and a bar, with a status line. Minimal: the mana with small marks. Artwork: a larger flask with the mana beneath. Choosing one sets the size and parts that suit it; you can change any of them afterwards.",
-            nil, nil, nil, function(v)
-                hw.ApplyPreset(v)
-                for _, e in ipairs(resettable) do pcall(e.setting.NotifyUpdate, e.setting) end
-            end)
-        Range("scale", "Scale (%)", "Makes the whole panel bigger or smaller.")
-        Range("opacity", "Opacity (%)", "How solid the panel is as a whole.")
-        Check("showArt", "Show the flask", "The mana flask artwork. It is an emblem: its painted level never changes and is not a gauge.")
-        Range("width", "Width", "The panel's width (Compact), or the column's (Artwork). Minimal fits its contents.")
-        Range("barHeight", "Bar height", "How tall the mana bar is.")
-        Range("artSize", "Flask size", "The flask's size; it keeps its shape.")
-        Under(K.Dropdown(Setting("font", STRING, "Font"), function() return MS.Fonts.Choices(hw.Get("font"), { { "default", "Game font (default)" } }) end,
-            "The panel's typeface. Fonts come from LibSharedMedia, so TwichUI's, EllesmereUI's and any other addon's are listed. A font that has gone is drawn with the game's own and stays chosen."), main, On)
-        Range("textSize", "Text size", "The size of the name and the number; the status line is drawn a little smaller.")
-        Pick("outline", "Text outline", "Outline keeps the words readable over any scenery; Shadow is a soft dark edge; None leaves them bare.")
-        Pick("statusPlace", "Status line", "Whether the status line sits below the bar or above it (Compact).")
         K.Header("Colors", "Mana, low and critical remain distinct; words also explain their state.")
         Swatch("colorMana", "Mana color", "The bar's color while mana is fine.")
         Swatch("colorLow", "Low mana color", "The bar's and the number's color while mana is low; also used for \"Choose a healer\".")
@@ -688,6 +708,8 @@ K.Page({
         Under(K.Dropdown(Setting("barTexture", STRING, "Mana bar texture"),
             function() return MS.StatusBars.Choices(hw.Get("barTexture")) end,
             "The picture the bar is filled with, tinted by the mana, low and critical colors. Flat color is a plain fill; the rest are EllesmereUI's bar textures while it is installed and every LibSharedMedia status bar texture. A texture that has gone is drawn flat and stays chosen."), main, On)
+        Range("panelBg", "Background (%)", "A dark wash behind the whole panel, for reading over bright scenery. 0 for none (the default).")
+        K.Header("Borders", "Adjust the edges of the panel and mana bar.")
         Check("barBorder", "Border round the mana bar", "A line round the bar. Off draws none. Its texture, thickness, color and opacity are the next four settings.")
         local function BorderOn() return On() and hw.Get("barBorder") end
         for _, e in ipairs(K.Appearance(hw.BarLook, "healerWatchBar", "mana bar", nil, nil, nil, nil, main, BorderOn, {
@@ -697,7 +719,6 @@ K.Page({
             decorate = function(_, row) row.why = "Greyed out: turn on \"Border round the mana bar\" first." end })) do
             resettable[#resettable + 1] = e
         end
-        Range("panelBg", "Background (%)", "A dark wash behind the whole panel, for reading over bright scenery. 0 for none (the default).")
         Check("panelBorder", "Border round the panel", "A thin bronze line round the whole panel.")
         K.Header("Attention effects", "Optional motion. Notifications' Reduced motion always takes precedence.")
         Check("fade", "Fade in and out", "A short fade when the panel appears and goes. Off with Notifications' Reduced motion.")

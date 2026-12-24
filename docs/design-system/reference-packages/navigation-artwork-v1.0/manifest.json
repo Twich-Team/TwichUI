@@ -1,0 +1,598 @@
+{
+  "schemaVersion": 1,
+  "name": "TwichUI Navigation Artwork",
+  "version": "1.0",
+  "theme": "Quiet Forged",
+  "releaseIndicatorOption": "A - Heraldic",
+  "format": "uncompressed 32-bit BGRA straight-alpha TGA, top-left origin",
+  "assets": {
+    "home": {
+      "label": "Home",
+      "kind": "category",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/home_32.tga",
+          "png": "PNG/Navigation/home_32.png",
+          "sha256": "7c353a4539d9ca5e8022cb982c68c48cd58c3bbf5c5efc4240c6176e7b2ebc73",
+          "visibleBounds": [
+            2,
+            3,
+            30,
+            28
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/home_64.tga",
+          "png": "PNG/Navigation/home_64.png",
+          "sha256": "b7cf20920481074d5a0efd8ec6b54d5c50092abeb414c0a06614931a125cbaaf",
+          "visibleBounds": [
+            4,
+            7,
+            60,
+            57
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/home_128.tga",
+          "png": "PNG/Navigation/home_128.png",
+          "sha256": "b7e0a96315570e825e9f68e87286483c74e4322ccaf6036bd975819966ea5de1",
+          "visibleBounds": [
+            8,
+            14,
+            120,
+            113
+          ]
+        }
+      ]
+    },
+    "interface": {
+      "label": "Interface",
+      "kind": "category",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/interface_32.tga",
+          "png": "PNG/Navigation/interface_32.png",
+          "sha256": "7d243c76497aa5cde9c3c06ecaed94ee4cb59c1165edec650271e581e54a6235",
+          "visibleBounds": [
+            2,
+            5,
+            30,
+            27
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/interface_64.tga",
+          "png": "PNG/Navigation/interface_64.png",
+          "sha256": "0706a0b6353193969878d5ade7f3063b95ee796fd6287f73a264031b9ef0b7a0",
+          "visibleBounds": [
+            4,
+            9,
+            60,
+            54
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/interface_128.tga",
+          "png": "PNG/Navigation/interface_128.png",
+          "sha256": "eafe11f0ad6e0a6fc4c1f57aff280aa64b2cdf9b70ae69a5de543a9b4e06ba7a",
+          "visibleBounds": [
+            8,
+            19,
+            120,
+            108
+          ]
+        }
+      ]
+    },
+    "combat": {
+      "label": "Combat",
+      "kind": "category",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/combat_32.tga",
+          "png": "PNG/Navigation/combat_32.png",
+          "sha256": "8026534816bf73c6b5ed860468c4fd631bd56a47edb005ddf29aefe2f76177e9",
+          "visibleBounds": [
+            3,
+            2,
+            28,
+            30
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/combat_64.tga",
+          "png": "PNG/Navigation/combat_64.png",
+          "sha256": "900394eff85cc6189430f8441769e6f7fd25db5417a7cf37c5aa07d99ffb4caa",
+          "visibleBounds": [
+            7,
+            4,
+            57,
+            60
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/combat_128.tga",
+          "png": "PNG/Navigation/combat_128.png",
+          "sha256": "8332fc9839465bdd2f8b84cf79c144c3cca6a8fb4f66d794c2381d0866a17ee5",
+          "visibleBounds": [
+            14,
+            8,
+            114,
+            120
+          ]
+        }
+      ]
+    },
+    "alerts": {
+      "label": "Alerts",
+      "kind": "category",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/alerts_32.tga",
+          "png": "PNG/Navigation/alerts_32.png",
+          "sha256": "ffb4004238d78c728af824a67c6c97a94eec26b64cca414ca1d4236a0419b178",
+          "visibleBounds": [
+            2,
+            2,
+            30,
+            30
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/alerts_64.tga",
+          "png": "PNG/Navigation/alerts_64.png",
+          "sha256": "bea46ac9a9136824601a2cb61288db03e4e5ec0244d8e13442f5f89fd6b2a503",
+          "visibleBounds": [
+            4,
+            4,
+            60,
+            59
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/alerts_128.tga",
+          "png": "PNG/Navigation/alerts_128.png",
+          "sha256": "62e34062f996595c43fc347187c235d1af7138096b100b893254988d1cfd0cc4",
+          "visibleBounds": [
+            8,
+            8,
+            120,
+            119
+          ]
+        }
+      ]
+    },
+    "adventure": {
+      "label": "Adventure",
+      "kind": "category",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/adventure_32.tga",
+          "png": "PNG/Navigation/adventure_32.png",
+          "sha256": "d10705ae8c885c543d7723aa863fe521435fa5f90557c43fffad580cd208237f",
+          "visibleBounds": [
+            2,
+            4,
+            30,
+            28
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/adventure_64.tga",
+          "png": "PNG/Navigation/adventure_64.png",
+          "sha256": "10cf95985f4cc0f3c05b51a75fcaf328aa4595ddcf1aa5890621a4a7612e82a1",
+          "visibleBounds": [
+            4,
+            8,
+            60,
+            55
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/adventure_128.tga",
+          "png": "PNG/Navigation/adventure_128.png",
+          "sha256": "83e3de5dd7d388ae820689a41275610197bd805413d8b107717525575092d1fd",
+          "visibleBounds": [
+            8,
+            17,
+            120,
+            111
+          ]
+        }
+      ]
+    },
+    "inventory_economy": {
+      "label": "Inventory & Economy",
+      "kind": "category",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/inventory_economy_32.tga",
+          "png": "PNG/Navigation/inventory_economy_32.png",
+          "sha256": "62bc64f2087e7e0af8259a73c4cc41cbef3c4158bd84269c6380e1c96dd954fa",
+          "visibleBounds": [
+            2,
+            5,
+            30,
+            27
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/inventory_economy_64.tga",
+          "png": "PNG/Navigation/inventory_economy_64.png",
+          "sha256": "16963972c5379c7f6e4466fad27584d7c21199164b321d7a88312f2f7cd59881",
+          "visibleBounds": [
+            4,
+            10,
+            60,
+            54
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/inventory_economy_128.tga",
+          "png": "PNG/Navigation/inventory_economy_128.png",
+          "sha256": "e6b5974e9a5fe0b8d44f9f1773c475c850b15b3284205dc4356873001563f16e",
+          "visibleBounds": [
+            8,
+            19,
+            120,
+            108
+          ]
+        }
+      ]
+    },
+    "quality_of_life": {
+      "label": "Quality of Life",
+      "kind": "category",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/quality_of_life_32.tga",
+          "png": "PNG/Navigation/quality_of_life_32.png",
+          "sha256": "a822c1d1f632a698b9942a8da9b1ecf059e8f39fabe3434e7bd535cd36ad7350",
+          "visibleBounds": [
+            6,
+            2,
+            25,
+            30
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/quality_of_life_64.tga",
+          "png": "PNG/Navigation/quality_of_life_64.png",
+          "sha256": "8269dedbca407974bd1102fcede5adcabc30f93a231ad4970ac44523d9a453ae",
+          "visibleBounds": [
+            13,
+            4,
+            51,
+            60
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/quality_of_life_128.tga",
+          "png": "PNG/Navigation/quality_of_life_128.png",
+          "sha256": "18c918f71e38229caa30f546e63910108efb5f1d0206ade4bffe68bf9641ee54",
+          "visibleBounds": [
+            26,
+            8,
+            102,
+            120
+          ]
+        }
+      ]
+    },
+    "appearance": {
+      "label": "Appearance",
+      "kind": "category",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/appearance_32.tga",
+          "png": "PNG/Navigation/appearance_32.png",
+          "sha256": "5b779446b17cf4b2cc4e84a4abc5087717fe9deee4432469b6d668484e2eea2c",
+          "visibleBounds": [
+            2,
+            3,
+            30,
+            28
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/appearance_64.tga",
+          "png": "PNG/Navigation/appearance_64.png",
+          "sha256": "bbe32881dfce00ea25a3ce3f579081e629058ce4065106233915a5293a8a73d0",
+          "visibleBounds": [
+            4,
+            7,
+            60,
+            57
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/appearance_128.tga",
+          "png": "PNG/Navigation/appearance_128.png",
+          "sha256": "5f1a0bf2802200d651f353fa0a60dea6f776c6cd779a0b403e4fb7aa342816f2",
+          "visibleBounds": [
+            8,
+            14,
+            120,
+            113
+          ]
+        }
+      ]
+    },
+    "profiles": {
+      "label": "Profiles",
+      "kind": "category",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/profiles_32.tga",
+          "png": "PNG/Navigation/profiles_32.png",
+          "sha256": "a6dbb814b86c1d8ad75243010706deb90e0b6d917e8d0367fc15439f9d16fb88",
+          "visibleBounds": [
+            2,
+            5,
+            30,
+            26
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/profiles_64.tga",
+          "png": "PNG/Navigation/profiles_64.png",
+          "sha256": "55c7af45f0ddff042c40ce9b8ef0f86441f84c8a457a2815efe6eac0a401ce5d",
+          "visibleBounds": [
+            4,
+            11,
+            60,
+            53
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/profiles_128.tga",
+          "png": "PNG/Navigation/profiles_128.png",
+          "sha256": "e6ba837a974de406a6e13d6915a1b5f141e42c03c63cfa40ef42cf758ff074e2",
+          "visibleBounds": [
+            8,
+            22,
+            120,
+            105
+          ]
+        }
+      ]
+    },
+    "system": {
+      "label": "System",
+      "kind": "category",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/system_32.tga",
+          "png": "PNG/Navigation/system_32.png",
+          "sha256": "38af430f4b4f961d2e26b9f1c86f355c5a192bdc1725bea4fba8a5a76d9c1230",
+          "visibleBounds": [
+            2,
+            3,
+            30,
+            29
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/system_64.tga",
+          "png": "PNG/Navigation/system_64.png",
+          "sha256": "f3d5b244ce7013e0e6e59ee4d6a212b47afbcdc98969efe65468c937e820bb1d",
+          "visibleBounds": [
+            4,
+            5,
+            60,
+            58
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/system_128.tga",
+          "png": "PNG/Navigation/system_128.png",
+          "sha256": "46b8884b72e6e7b6f10f6095a1a7140da26794e9aa3c868a96e2d9a41c052642",
+          "visibleBounds": [
+            8,
+            11,
+            120,
+            116
+          ]
+        }
+      ]
+    },
+    "unlock_layout": {
+      "label": "Unlock & Layout",
+      "kind": "special-destination",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/unlock_layout_32.tga",
+          "png": "PNG/Navigation/unlock_layout_32.png",
+          "sha256": "84de742961dbf578bb3ba87a25e7051dbdb049548a12d43a2f36ef92a9754557",
+          "visibleBounds": [
+            2,
+            5,
+            30,
+            27
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/unlock_layout_64.tga",
+          "png": "PNG/Navigation/unlock_layout_64.png",
+          "sha256": "dacedcfc422b6c343b7a0c2936e5c245f385569381d872daf409e04e31d6c68b",
+          "visibleBounds": [
+            4,
+            10,
+            60,
+            54
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/unlock_layout_128.tga",
+          "png": "PNG/Navigation/unlock_layout_128.png",
+          "sha256": "ec1113d3a55f2786302dc67d374d7ba3ad031b11cff6dd4f0b6ce5975e1b9f57",
+          "visibleBounds": [
+            8,
+            20,
+            120,
+            108
+          ]
+        }
+      ]
+    },
+    "whats_new": {
+      "label": "What's New",
+      "kind": "special-destination",
+      "assets": [
+        {
+          "size": 32,
+          "file": "Textures/Navigation/whats_new_32.tga",
+          "png": "PNG/Navigation/whats_new_32.png",
+          "sha256": "602fb474615e31634900965f1c82a52e03220d1904e0247ba644a2c314a613b0",
+          "visibleBounds": [
+            2,
+            3,
+            30,
+            28
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Navigation/whats_new_64.tga",
+          "png": "PNG/Navigation/whats_new_64.png",
+          "sha256": "21e0ca2a870490e6c5ac33dee1c54c674e9ba530d3f9c5e13e20a344acc51e7a",
+          "visibleBounds": [
+            4,
+            7,
+            60,
+            57
+          ]
+        },
+        {
+          "size": 128,
+          "file": "Textures/Navigation/whats_new_128.tga",
+          "png": "PNG/Navigation/whats_new_128.png",
+          "sha256": "6911d54492ad6acaf6c7c39a0de9828e4a5036c63e8a9965226a98f5291b0a34",
+          "visibleBounds": [
+            8,
+            14,
+            120,
+            114
+          ]
+        }
+      ]
+    },
+    "new": {
+      "label": "New",
+      "kind": "release-indicator",
+      "assets": [
+        {
+          "size": 16,
+          "file": "Textures/Indicators/new_16.tga",
+          "png": "PNG/Indicators/new_16.png",
+          "sha256": "5e059395d7eaabaa3106b99a7a785abed566691384e5573a87af79e6b1b24fe4",
+          "visibleBounds": [
+            1,
+            1,
+            14,
+            15
+          ]
+        },
+        {
+          "size": 32,
+          "file": "Textures/Indicators/new_32.tga",
+          "png": "PNG/Indicators/new_32.png",
+          "sha256": "823975401f8bafadaae29e79897bf7c78494891afe8d9bfd60945eb38beda454",
+          "visibleBounds": [
+            3,
+            2,
+            29,
+            30
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Indicators/new_64.tga",
+          "png": "PNG/Indicators/new_64.png",
+          "sha256": "922cc118df4997b0d233d9b8a252fb8d50d5524309179c1ad13b69e0722e9b15",
+          "visibleBounds": [
+            5,
+            4,
+            58,
+            60
+          ]
+        }
+      ]
+    },
+    "updated": {
+      "label": "Updated",
+      "kind": "release-indicator",
+      "assets": [
+        {
+          "size": 16,
+          "file": "Textures/Indicators/updated_16.tga",
+          "png": "PNG/Indicators/updated_16.png",
+          "sha256": "d08620606315e74d94b3df0156a60534ae8a382ddc9366ef8b41ea9251dbc9c5",
+          "visibleBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "size": 32,
+          "file": "Textures/Indicators/updated_32.tga",
+          "png": "PNG/Indicators/updated_32.png",
+          "sha256": "02598c2626dff9a1b3f50bf5cbdd2ceef1dcd141bbb04ec62a64e0e654c655e3",
+          "visibleBounds": [
+            2,
+            2,
+            30,
+            30
+          ]
+        },
+        {
+          "size": 64,
+          "file": "Textures/Indicators/updated_64.tga",
+          "png": "PNG/Indicators/updated_64.png",
+          "sha256": "15cfa8473448686fa2388b2ae20a4107d5eb69046b6422165b71ea888a13ba48",
+          "visibleBounds": [
+            4,
+            4,
+            59,
+            60
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -14,7 +14,6 @@ R.AuctionHost={Presentation=presentation,ReplacementFailed=function() s.state="b
  Snapshot=function() return {state=s.state,leased=true,enabled=true,visit=s.visit,reason="test",openMS=1,switchMS=1} end,
  IsCurrent=function(id) return id==s.visit and s.connected~=false end,
  InterfaceHidden=function() end,ToBlizzard=function() s.state="blizzard";W.AuctionUI.Hide();return true end}
-R.AuctionWindow={LifecycleBusy=function() return s.legacyBusy end}
 local f=assert(loadfile(ROOT.."auction/Price.lua"));setfenv(f,c);f()
 c.hooksecurefunc=function(target,name,callback)
  local original=target[name];assert(type(original)=="function",name)

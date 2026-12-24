@@ -1,0 +1,2867 @@
+{
+  "schemaVersion": 1,
+  "pack": "TwichUI Utility Icons",
+  "version": "1.0",
+  "style": "Quiet Forged",
+  "format": "uncompressed 32-bit straight-alpha TGA, top-left origin",
+  "defaultVariant": "brass",
+  "defaultSourceSize": 32,
+  "icons": {
+    "undo": {
+      "label": "Undo",
+      "group": "History",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/undo_brass_16.tga",
+          "png": "PNG/Utility/undo_brass_16.png",
+          "sha256": "97d6b84b756a79857337806f1a7dea0320f645adfb344654c5cfaba8163b0973",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/undo_brass_32.tga",
+          "png": "PNG/Utility/undo_brass_32.png",
+          "sha256": "ed067e01e7ab23acc2c94a4102d15ae9468173c4168f64114d0e5d3092127e82",
+          "alphaBounds": [
+            2,
+            2,
+            31,
+            30
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/undo_brass_64.tga",
+          "png": "PNG/Utility/undo_brass_64.png",
+          "sha256": "1204f02f5a4b7b50a56f1960ce882989cf0aebb5dd85b0f64bec443aaac81909",
+          "alphaBounds": [
+            6,
+            7,
+            59,
+            57
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/undo_neutral_16.tga",
+          "png": "PNG/Utility/undo_neutral_16.png",
+          "sha256": "c65e3f980aea1b986b2ab0eae27ce44d209cb324ee8f75e83a9e6ff2dcdca4d3",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/undo_neutral_32.tga",
+          "png": "PNG/Utility/undo_neutral_32.png",
+          "sha256": "13d5a17b373b25416522ce3969ee538693e16638489ed82154f45b34285ef980",
+          "alphaBounds": [
+            2,
+            2,
+            31,
+            30
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/undo_neutral_64.tga",
+          "png": "PNG/Utility/undo_neutral_64.png",
+          "sha256": "ae14b75c4165ef08bdc37bc1ea75d7f2d263d44c1517619f590076d833ac832b",
+          "alphaBounds": [
+            6,
+            7,
+            59,
+            57
+          ]
+        }
+      ]
+    },
+    "redo": {
+      "label": "Redo",
+      "group": "History",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/redo_brass_16.tga",
+          "png": "PNG/Utility/redo_brass_16.png",
+          "sha256": "fb0bb841a47cb4c4202226e1de67d11f761715d768989b08f3f2b0a07ee3f587",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/redo_brass_32.tga",
+          "png": "PNG/Utility/redo_brass_32.png",
+          "sha256": "64f0cac49bd1b20673d185ea1c9548b7fc927faeb56796209234b14533b67d8f",
+          "alphaBounds": [
+            1,
+            2,
+            30,
+            30
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/redo_brass_64.tga",
+          "png": "PNG/Utility/redo_brass_64.png",
+          "sha256": "ff67553ad7adac893c235696819a44642300a18e1cb1a1736ea2de2ec6774570",
+          "alphaBounds": [
+            5,
+            7,
+            58,
+            57
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/redo_neutral_16.tga",
+          "png": "PNG/Utility/redo_neutral_16.png",
+          "sha256": "526bdd5f17f9e4a19a93a8a23f517a01cd17612cc586e5a7fe4c041ad1bfd065",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/redo_neutral_32.tga",
+          "png": "PNG/Utility/redo_neutral_32.png",
+          "sha256": "0602b4114b537355cca0c55f2f114f891b159115ca946a343941fc6658d2305a",
+          "alphaBounds": [
+            1,
+            2,
+            30,
+            30
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/redo_neutral_64.tga",
+          "png": "PNG/Utility/redo_neutral_64.png",
+          "sha256": "b9aa17188147b9548e6c9f968906f1793c49743919c148298d57cccffdfbba4e",
+          "alphaBounds": [
+            5,
+            7,
+            58,
+            57
+          ]
+        }
+      ]
+    },
+    "reset": {
+      "label": "Reset",
+      "group": "History",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/reset_brass_16.tga",
+          "png": "PNG/Utility/reset_brass_16.png",
+          "sha256": "71b3d4a40e3d49366d0273365b254dda48dbcaa2de98b948fbeb094836680bf8",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/reset_brass_32.tga",
+          "png": "PNG/Utility/reset_brass_32.png",
+          "sha256": "a123f0838c174f0e5650db3245e6f92ec58e5d9128914df53d5a23e464fe199f",
+          "alphaBounds": [
+            1,
+            2,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/reset_brass_64.tga",
+          "png": "PNG/Utility/reset_brass_64.png",
+          "sha256": "378f692f2962b0e574650b1e2ab651d14738eba58071e4f277e867bb76aa4443",
+          "alphaBounds": [
+            5,
+            6,
+            59,
+            60
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/reset_neutral_16.tga",
+          "png": "PNG/Utility/reset_neutral_16.png",
+          "sha256": "33f3dadd86008111522daec32c9f179714acf8ffbe44f3209907bfb26b322601",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/reset_neutral_32.tga",
+          "png": "PNG/Utility/reset_neutral_32.png",
+          "sha256": "149586ee1136398d425a8a9a45bd7fce231554913fc0c04f85e7611bb4c80ca3",
+          "alphaBounds": [
+            1,
+            2,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/reset_neutral_64.tga",
+          "png": "PNG/Utility/reset_neutral_64.png",
+          "sha256": "c0731f6f823949d8dde5e8c5a64a79029fbec0541ac10190096d3b71001fa0e7",
+          "alphaBounds": [
+            5,
+            6,
+            59,
+            60
+          ]
+        }
+      ]
+    },
+    "duplicate": {
+      "label": "Duplicate",
+      "group": "History",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/duplicate_brass_16.tga",
+          "png": "PNG/Utility/duplicate_brass_16.png",
+          "sha256": "55c576e26693401241572a63def907245498341867afed63d23469914293e615",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/duplicate_brass_32.tga",
+          "png": "PNG/Utility/duplicate_brass_32.png",
+          "sha256": "d75d4c95c6338df3b07b81a2ada238d34f1bc04af5cb113cc0186e9f88249dd5",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/duplicate_brass_64.tga",
+          "png": "PNG/Utility/duplicate_brass_64.png",
+          "sha256": "2501315bdcd775455d59d874481fbceac72c6cc6dc4c405d747007c728ab2d0f",
+          "alphaBounds": [
+            5,
+            4,
+            59,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/duplicate_neutral_16.tga",
+          "png": "PNG/Utility/duplicate_neutral_16.png",
+          "sha256": "7dadebe025b3e7e9343a15cb9ea4d7e11b714cb531d9e9368484760da77b3d95",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/duplicate_neutral_32.tga",
+          "png": "PNG/Utility/duplicate_neutral_32.png",
+          "sha256": "2712dfcd18a5009f0611fcff2a84740dd9fbe5268df5cb108566271448793a45",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/duplicate_neutral_64.tga",
+          "png": "PNG/Utility/duplicate_neutral_64.png",
+          "sha256": "6f21d4b3053f385c72ca4d36d8d22659bcfcb0c0114f61ae3aa03276d77737c4",
+          "alphaBounds": [
+            5,
+            4,
+            59,
+            59
+          ]
+        }
+      ]
+    },
+    "select": {
+      "label": "Select",
+      "group": "Canvas",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/select_brass_16.tga",
+          "png": "PNG/Utility/select_brass_16.png",
+          "sha256": "48817088849f68d89d5d9357d065f6a778c95a7849b57ce662b9258e8ed5d770",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/select_brass_32.tga",
+          "png": "PNG/Utility/select_brass_32.png",
+          "sha256": "7e01017feb0aed9590665241b3a5c30038f0e978ebffc29595e73bd34d60b0bf",
+          "alphaBounds": [
+            4,
+            2,
+            27,
+            30
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/select_brass_64.tga",
+          "png": "PNG/Utility/select_brass_64.png",
+          "sha256": "a8338a8a68b1dab3f42f34e1af78db8d81eddd4e4d484409ff7893d447273b60",
+          "alphaBounds": [
+            11,
+            6,
+            52,
+            57
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/select_neutral_16.tga",
+          "png": "PNG/Utility/select_neutral_16.png",
+          "sha256": "0ab5847170f211f8a0e0da8b2c50ff95590d164bd4509435c25359271d9a1748",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/select_neutral_32.tga",
+          "png": "PNG/Utility/select_neutral_32.png",
+          "sha256": "f3435c010b4c60329c8f5b6cd75ab718197d902e863b11dd85a1d229a34a5ef2",
+          "alphaBounds": [
+            4,
+            2,
+            27,
+            30
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/select_neutral_64.tga",
+          "png": "PNG/Utility/select_neutral_64.png",
+          "sha256": "5e12e57f9718ccafc2c92ad07a450d06dfcbd0c69769bedcfec264566ea58c2a",
+          "alphaBounds": [
+            11,
+            6,
+            52,
+            57
+          ]
+        }
+      ]
+    },
+    "pan": {
+      "label": "Pan",
+      "group": "Canvas",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/pan_brass_16.tga",
+          "png": "PNG/Utility/pan_brass_16.png",
+          "sha256": "70b2821e809b2d8a5ae5b436ef3d35bd0e919faf9a72e10d34aafb0ec8a69926",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/pan_brass_32.tga",
+          "png": "PNG/Utility/pan_brass_32.png",
+          "sha256": "f87cdb0cde8deae6b9ba978663261462ccb36298166ac9899abc045ed8e55437",
+          "alphaBounds": [
+            1,
+            1,
+            30,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/pan_brass_64.tga",
+          "png": "PNG/Utility/pan_brass_64.png",
+          "sha256": "3108178180be1b85a6cea8b1bdee0977c516d23d534f8176060679b8b57f88b4",
+          "alphaBounds": [
+            3,
+            2,
+            57,
+            61
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/pan_neutral_16.tga",
+          "png": "PNG/Utility/pan_neutral_16.png",
+          "sha256": "e267fb6dcf04403d196155b8b63690bae5d35d52bd10e124be10b7e69e0d3750",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/pan_neutral_32.tga",
+          "png": "PNG/Utility/pan_neutral_32.png",
+          "sha256": "c452f4526a1194b54143a1a8333ee2d3c33a106804cf0314119a21cda2eca848",
+          "alphaBounds": [
+            1,
+            1,
+            30,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/pan_neutral_64.tga",
+          "png": "PNG/Utility/pan_neutral_64.png",
+          "sha256": "84cece73463f4aadf52cd5addea06f42ccbfe3424cd205ef950d1d8b4ab53a2a",
+          "alphaBounds": [
+            3,
+            2,
+            57,
+            61
+          ]
+        }
+      ]
+    },
+    "resize": {
+      "label": "Resize",
+      "group": "Canvas",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/resize_brass_16.tga",
+          "png": "PNG/Utility/resize_brass_16.png",
+          "sha256": "eb94e1a782b918e1ecceb0dee578fc5dae171813710d91e9e20c81cc1af96a54",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/resize_brass_32.tga",
+          "png": "PNG/Utility/resize_brass_32.png",
+          "sha256": "f84565f64343a2da86616ac52fae97dfdfe8df945e71682a4df3c4af732ace11",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/resize_brass_64.tga",
+          "png": "PNG/Utility/resize_brass_64.png",
+          "sha256": "fa7a5d5bbcea161cc0093b9a601919caaf09eefe5206202449e9a8cfcbaaff94",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/resize_neutral_16.tga",
+          "png": "PNG/Utility/resize_neutral_16.png",
+          "sha256": "e4cf6f3533b6203d25cb7b7dd59fff111a2b657b986fcbfd721d85880a32d06c",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/resize_neutral_32.tga",
+          "png": "PNG/Utility/resize_neutral_32.png",
+          "sha256": "ce93441ca265a85aa5c8c44e705f1c93d41ad4ca25b36c709d105ee6a0549908",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/resize_neutral_64.tga",
+          "png": "PNG/Utility/resize_neutral_64.png",
+          "sha256": "83ba91b102075b12424553835df65c0e24bd2d067c66108bddbba7adb4b93d65",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        }
+      ]
+    },
+    "fit": {
+      "label": "Fit to canvas",
+      "group": "Canvas",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/fit_brass_16.tga",
+          "png": "PNG/Utility/fit_brass_16.png",
+          "sha256": "6e8acbdc3f594dbc0bdfff33764f1db3e24c69b246a051114bdcd394ffa4ec40",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/fit_brass_32.tga",
+          "png": "PNG/Utility/fit_brass_32.png",
+          "sha256": "4aa0e1cd4746863b88eef6fc0fe61440a9bec6fdfb87f93ff296d2973accc73b",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/fit_brass_64.tga",
+          "png": "PNG/Utility/fit_brass_64.png",
+          "sha256": "9ea82ede4d755b138dce473c254d7745365bf92a9d24ef2d112e16f2f467c32b",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/fit_neutral_16.tga",
+          "png": "PNG/Utility/fit_neutral_16.png",
+          "sha256": "ab29d8c0e97e3e1b342fd47f3895e7060b5740929838b8a414236a330d7eaea4",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/fit_neutral_32.tga",
+          "png": "PNG/Utility/fit_neutral_32.png",
+          "sha256": "af7888e62b7c400bd81fcee57148c31253d828dae11b0df3ec10c4b6914415de",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/fit_neutral_64.tga",
+          "png": "PNG/Utility/fit_neutral_64.png",
+          "sha256": "8ff3894f217337d2ebb86d2cbbf6fee281211d762f4844f4aa437e0fa7201a1b",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        }
+      ]
+    },
+    "zoom_in": {
+      "label": "Zoom in",
+      "group": "Canvas",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/zoom_in_brass_16.tga",
+          "png": "PNG/Utility/zoom_in_brass_16.png",
+          "sha256": "4f7baf24ff2da0db3cafebd4256611113a8a251deff0e9e4b74f5cd23ca647bd",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/zoom_in_brass_32.tga",
+          "png": "PNG/Utility/zoom_in_brass_32.png",
+          "sha256": "c0905337455b1fb0e64d502f2eca48ba2df7ec13e33a713785da112a2cf3a644",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/zoom_in_brass_64.tga",
+          "png": "PNG/Utility/zoom_in_brass_64.png",
+          "sha256": "9acd57b380796dbea0d0dae34ce33b10c5829ce7022c230bcfc01568a876ab71",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/zoom_in_neutral_16.tga",
+          "png": "PNG/Utility/zoom_in_neutral_16.png",
+          "sha256": "298d915e073e8eba5b76f465250fbaaa8071939930f867978652e4f001cfe4be",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/zoom_in_neutral_32.tga",
+          "png": "PNG/Utility/zoom_in_neutral_32.png",
+          "sha256": "12f3054ab8a9c8d31df7a00d4f141023122cfe4104a28b5025803891bb6ad814",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/zoom_in_neutral_64.tga",
+          "png": "PNG/Utility/zoom_in_neutral_64.png",
+          "sha256": "bfa0b4052d7654278ecf5b15b23a9ef423adf06007375958a33be5cafe63cb21",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        }
+      ]
+    },
+    "zoom_out": {
+      "label": "Zoom out",
+      "group": "Canvas",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/zoom_out_brass_16.tga",
+          "png": "PNG/Utility/zoom_out_brass_16.png",
+          "sha256": "e062b489183d83d21b816e7b0ac93cfe38d4198c85816dcb41ca0fd33cce3d36",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/zoom_out_brass_32.tga",
+          "png": "PNG/Utility/zoom_out_brass_32.png",
+          "sha256": "ba425a231cbd8ec4a3ba17bafdb7fef7339e62309f340b44acab84170e3c26c1",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/zoom_out_brass_64.tga",
+          "png": "PNG/Utility/zoom_out_brass_64.png",
+          "sha256": "c964721e50dbe85a01a9129d8f1d41a93fc06607a9ba1522649495772fe9a2c7",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/zoom_out_neutral_16.tga",
+          "png": "PNG/Utility/zoom_out_neutral_16.png",
+          "sha256": "51d51e1f2c911e0e2b4a77ffb38352025d33eab0d03c98c62cdafc83226ed4c9",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/zoom_out_neutral_32.tga",
+          "png": "PNG/Utility/zoom_out_neutral_32.png",
+          "sha256": "13b1124aa18e4092ca9c9a4c7b6a3dc20fbf5922bc917c33c5445cf6694a5a57",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/zoom_out_neutral_64.tga",
+          "png": "PNG/Utility/zoom_out_neutral_64.png",
+          "sha256": "11d90143b537b68cfee005e47f8917e49339f941f811e47b849ecc605bb2a44e",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        }
+      ]
+    },
+    "actual_size": {
+      "label": "Actual size",
+      "group": "Canvas",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/actual_size_brass_16.tga",
+          "png": "PNG/Utility/actual_size_brass_16.png",
+          "sha256": "a830f1b8666cc63680b3b1b068768bab71e725d57149da2612d93eba592b23b3",
+          "alphaBounds": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/actual_size_brass_32.tga",
+          "png": "PNG/Utility/actual_size_brass_32.png",
+          "sha256": "f8cddb65f37acb4c88f5211425429a8a5648084c81c11ca53b88b6a8aae0677f",
+          "alphaBounds": [
+            2,
+            2,
+            30,
+            30
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/actual_size_brass_64.tga",
+          "png": "PNG/Utility/actual_size_brass_64.png",
+          "sha256": "54f89c12fe13eca0eff944c55683c6b37c7833b336622ae393d5c303c2721635",
+          "alphaBounds": [
+            7,
+            7,
+            57,
+            57
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/actual_size_neutral_16.tga",
+          "png": "PNG/Utility/actual_size_neutral_16.png",
+          "sha256": "a2cd99dd24fb3c80359b574aa9f2ca3fe237a216e76b27622809cd1ca406c2d4",
+          "alphaBounds": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/actual_size_neutral_32.tga",
+          "png": "PNG/Utility/actual_size_neutral_32.png",
+          "sha256": "dcabc9a175ff38604d8a167585bb6263b539927bb9a93c02f550f2aef47b835f",
+          "alphaBounds": [
+            2,
+            2,
+            30,
+            30
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/actual_size_neutral_64.tga",
+          "png": "PNG/Utility/actual_size_neutral_64.png",
+          "sha256": "cae1bac4e8f724a6b9fbea16198b1d3644ae1ce1ade88bf9c4dceefc9bb2a96b",
+          "alphaBounds": [
+            7,
+            7,
+            57,
+            57
+          ]
+        }
+      ]
+    },
+    "preview": {
+      "label": "Preview",
+      "group": "Canvas",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/preview_brass_16.tga",
+          "png": "PNG/Utility/preview_brass_16.png",
+          "sha256": "8a0b5939fc67d885451c82428664fe65d83bcb2922b324bbb651e7d86884dbb7",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/preview_brass_32.tga",
+          "png": "PNG/Utility/preview_brass_32.png",
+          "sha256": "a25c21b88b22992a661715ea9d180a921a5cd68d528e826326868a5112463d82",
+          "alphaBounds": [
+            1,
+            5,
+            31,
+            27
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/preview_brass_64.tga",
+          "png": "PNG/Utility/preview_brass_64.png",
+          "sha256": "73dbd8aba7fdec7ebeed700b0e15b85108913ccd0d1b1ac8794009a8eb6ce16b",
+          "alphaBounds": [
+            3,
+            12,
+            61,
+            52
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/preview_neutral_16.tga",
+          "png": "PNG/Utility/preview_neutral_16.png",
+          "sha256": "4e1f639bcd2f7d15b97ae47905c0b4dde08e19712df6947fb1b47b3323f5b39b",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/preview_neutral_32.tga",
+          "png": "PNG/Utility/preview_neutral_32.png",
+          "sha256": "e376d20154eeb32a052d01095a19330ac1d9fc4ff2f53db7d324a550ed2b606a",
+          "alphaBounds": [
+            1,
+            5,
+            31,
+            27
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/preview_neutral_64.tga",
+          "png": "PNG/Utility/preview_neutral_64.png",
+          "sha256": "fa08cd0a1b783d39daddfb526cc0816bdc82f846f56dcddd020d7a1ead675520",
+          "alphaBounds": [
+            3,
+            12,
+            61,
+            52
+          ]
+        }
+      ]
+    },
+    "hide": {
+      "label": "Hide",
+      "group": "Canvas",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/hide_brass_16.tga",
+          "png": "PNG/Utility/hide_brass_16.png",
+          "sha256": "ab3d8554f69b467041288cfefc4f67b2aeccce64da4d3309117256de167b0990",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/hide_brass_32.tga",
+          "png": "PNG/Utility/hide_brass_32.png",
+          "sha256": "237a933ddf26b8efbebf0e54e1b71984e94ebf648efc5ecda4896b8a7db90af6",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/hide_brass_64.tga",
+          "png": "PNG/Utility/hide_brass_64.png",
+          "sha256": "facd0047af149c078493d4ee7c32b7fdc099efedd22a93eef7262e26fce31b95",
+          "alphaBounds": [
+            3,
+            5,
+            61,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/hide_neutral_16.tga",
+          "png": "PNG/Utility/hide_neutral_16.png",
+          "sha256": "9d6c27967246b1a340f0b01400321f7702ec0d7bcd9fae14c8aed65361526bcd",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/hide_neutral_32.tga",
+          "png": "PNG/Utility/hide_neutral_32.png",
+          "sha256": "660169c86919f02bfc4ab785c9a9f2d50aefaf794b07d5fa9ac0f3b6230d7eeb",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/hide_neutral_64.tga",
+          "png": "PNG/Utility/hide_neutral_64.png",
+          "sha256": "10919174454c3ec9e3070d93a7754e07efd23619c507e3fc31fe53908e53d879",
+          "alphaBounds": [
+            3,
+            5,
+            61,
+            59
+          ]
+        }
+      ]
+    },
+    "layers": {
+      "label": "Layers",
+      "group": "Canvas",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/layers_brass_16.tga",
+          "png": "PNG/Utility/layers_brass_16.png",
+          "sha256": "0be59214284828c09666a24d15ed35596291378e0879fc25fe4f9a346b417936",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/layers_brass_32.tga",
+          "png": "PNG/Utility/layers_brass_32.png",
+          "sha256": "593fe25156a595928472788534e67c115bbe99bdf63d572a03f1006928a3c282",
+          "alphaBounds": [
+            1,
+            2,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/layers_brass_64.tga",
+          "png": "PNG/Utility/layers_brass_64.png",
+          "sha256": "47dad4812ad56fb425ef5e1b411a1466292547a64309be54cf48e8fad64c4cf1",
+          "alphaBounds": [
+            5,
+            7,
+            59,
+            61
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/layers_neutral_16.tga",
+          "png": "PNG/Utility/layers_neutral_16.png",
+          "sha256": "0bde1a9d5134e4ad934a13536e8002808c58f3b9c0ec693080f5b8f495917c21",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/layers_neutral_32.tga",
+          "png": "PNG/Utility/layers_neutral_32.png",
+          "sha256": "c754fa2e8fc3d7502772fcbbc3c3b6639006a05bf93fc6730089dc959bd1ef4a",
+          "alphaBounds": [
+            1,
+            2,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/layers_neutral_64.tga",
+          "png": "PNG/Utility/layers_neutral_64.png",
+          "sha256": "dbd5419502fd8e7ae6a50de013bc2a2cf828211a9f771d9b40510fb8f54ef4b7",
+          "alphaBounds": [
+            5,
+            7,
+            59,
+            61
+          ]
+        }
+      ]
+    },
+    "align_left": {
+      "label": "Align left",
+      "group": "Layout",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/align_left_brass_16.tga",
+          "png": "PNG/Utility/align_left_brass_16.png",
+          "sha256": "ab23908eb5674b31cbbb73b1d40c2cee6ab99a36ad6edac72ecdab125dbb5a3c",
+          "alphaBounds": [
+            1,
+            2,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/align_left_brass_32.tga",
+          "png": "PNG/Utility/align_left_brass_32.png",
+          "sha256": "ec553735d2e26acc8ddcbd8f35901627f4542025c0353ce39acb0277ca5f4b97",
+          "alphaBounds": [
+            1,
+            3,
+            31,
+            29
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/align_left_brass_64.tga",
+          "png": "PNG/Utility/align_left_brass_64.png",
+          "sha256": "dfcc468e32ecd5fe37705048dfaaf695874079482cb12ff9d716d9acd7cfdc84",
+          "alphaBounds": [
+            5,
+            9,
+            59,
+            55
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/align_left_neutral_16.tga",
+          "png": "PNG/Utility/align_left_neutral_16.png",
+          "sha256": "65349d335d809089a0e8bc2be3711986d977e517576937797957fa2aeb3f95e0",
+          "alphaBounds": [
+            1,
+            2,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/align_left_neutral_32.tga",
+          "png": "PNG/Utility/align_left_neutral_32.png",
+          "sha256": "721702c1f45316cf36fc6f0acd400395afcd616f6c1b7b501c2f48c00962e5a6",
+          "alphaBounds": [
+            1,
+            3,
+            31,
+            29
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/align_left_neutral_64.tga",
+          "png": "PNG/Utility/align_left_neutral_64.png",
+          "sha256": "83b0d5f933986eb7de084a18ef7f9d387619044165b966a32cc0e111e6335991",
+          "alphaBounds": [
+            5,
+            9,
+            59,
+            55
+          ]
+        }
+      ]
+    },
+    "align_center": {
+      "label": "Align center",
+      "group": "Layout",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/align_center_brass_16.tga",
+          "png": "PNG/Utility/align_center_brass_16.png",
+          "sha256": "c37c590f18cd75e27a8fee9ba0a5f08fac63dfaed24e1e6e662f49d684eb2d68",
+          "alphaBounds": [
+            1,
+            2,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/align_center_brass_32.tga",
+          "png": "PNG/Utility/align_center_brass_32.png",
+          "sha256": "4d6e44f3b984ab91123f4f0380652a30c109544dcfe68e3187cfac1c6d87ed87",
+          "alphaBounds": [
+            1,
+            3,
+            31,
+            29
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/align_center_brass_64.tga",
+          "png": "PNG/Utility/align_center_brass_64.png",
+          "sha256": "1fbbfdff269c97efc176fbc26741ee5360b20749c90cae15f733156ac0ef1e4c",
+          "alphaBounds": [
+            5,
+            9,
+            59,
+            55
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/align_center_neutral_16.tga",
+          "png": "PNG/Utility/align_center_neutral_16.png",
+          "sha256": "ce1b9b760a3d1d9db6f4b15ff0e7e1bd0227ab7d8c3cc34acdaaee9b2f60df7b",
+          "alphaBounds": [
+            1,
+            2,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/align_center_neutral_32.tga",
+          "png": "PNG/Utility/align_center_neutral_32.png",
+          "sha256": "eef7089833547fe48d046f5eeea27e331134eec81bf0366de5d5ae9314a18c61",
+          "alphaBounds": [
+            1,
+            3,
+            31,
+            29
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/align_center_neutral_64.tga",
+          "png": "PNG/Utility/align_center_neutral_64.png",
+          "sha256": "c6a55bd5eabf39f2a438f09d59b35879559c86bff271cd59ff7a7646594a44b4",
+          "alphaBounds": [
+            5,
+            9,
+            59,
+            55
+          ]
+        }
+      ]
+    },
+    "align_right": {
+      "label": "Align right",
+      "group": "Layout",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/align_right_brass_16.tga",
+          "png": "PNG/Utility/align_right_brass_16.png",
+          "sha256": "515c02a20397d856bf98c087007067d774f0d170b543fdc43159f3e761f213a5",
+          "alphaBounds": [
+            1,
+            2,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/align_right_brass_32.tga",
+          "png": "PNG/Utility/align_right_brass_32.png",
+          "sha256": "81e375ff02c9443bbcb474b1492591598c2986ac740577b3c539971628449506",
+          "alphaBounds": [
+            1,
+            3,
+            31,
+            29
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/align_right_brass_64.tga",
+          "png": "PNG/Utility/align_right_brass_64.png",
+          "sha256": "6ab38f5fbe8ae622628235b1d65070a12e2aa2aefec2ba77c713cd74777bd40f",
+          "alphaBounds": [
+            5,
+            9,
+            59,
+            55
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/align_right_neutral_16.tga",
+          "png": "PNG/Utility/align_right_neutral_16.png",
+          "sha256": "8bbeddc387f3b7851a24f2d123f83848b399a1856c07030b9e8c109da6dafb39",
+          "alphaBounds": [
+            1,
+            2,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/align_right_neutral_32.tga",
+          "png": "PNG/Utility/align_right_neutral_32.png",
+          "sha256": "594402d313a593006f32cc028ac52c0aa6086e8cf76090cc3843f983e8c0cde5",
+          "alphaBounds": [
+            1,
+            3,
+            31,
+            29
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/align_right_neutral_64.tga",
+          "png": "PNG/Utility/align_right_neutral_64.png",
+          "sha256": "838e726e269b878d6805d3bc0d331e08699083e46801bbd1f7f70550de66dd04",
+          "alphaBounds": [
+            5,
+            9,
+            59,
+            55
+          ]
+        }
+      ]
+    },
+    "add_row": {
+      "label": "Add row",
+      "group": "Layout",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/add_row_brass_16.tga",
+          "png": "PNG/Utility/add_row_brass_16.png",
+          "sha256": "ac11b3907ac4da4143c75933355fafd5929978af23b77d332f626f34e090ef98",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/add_row_brass_32.tga",
+          "png": "PNG/Utility/add_row_brass_32.png",
+          "sha256": "9848f26838ff36de21b18517fb80eaa5b346c5b41264efac8c4a3b4a3bb81261",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/add_row_brass_64.tga",
+          "png": "PNG/Utility/add_row_brass_64.png",
+          "sha256": "ebd58ff143a9a671b7f8d1bc3e165d70b51d9fdb56fc27b01f23d27ff473a112",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            61
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/add_row_neutral_16.tga",
+          "png": "PNG/Utility/add_row_neutral_16.png",
+          "sha256": "1b88c42fe1ae722b857a148b09e4117929e2c44291b20cf82c49aa3ce7813f4d",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/add_row_neutral_32.tga",
+          "png": "PNG/Utility/add_row_neutral_32.png",
+          "sha256": "7170a57b3f43248e7ebbd6419a67d2be3b93e0ab0bb776163a1ded546a179184",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/add_row_neutral_64.tga",
+          "png": "PNG/Utility/add_row_neutral_64.png",
+          "sha256": "e6a88947ebe8ae6abe5050b1b37e1046f20efb699c25323245bf531d24e72802",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            61
+          ]
+        }
+      ]
+    },
+    "remove_row": {
+      "label": "Remove row",
+      "group": "Layout",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/remove_row_brass_16.tga",
+          "png": "PNG/Utility/remove_row_brass_16.png",
+          "sha256": "280a5b7dd24b2f579fac13cdb82cace840290454e3576b13dffe8d2822001696",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/remove_row_brass_32.tga",
+          "png": "PNG/Utility/remove_row_brass_32.png",
+          "sha256": "f658e7d6acb17648ed7d4286ca85edef47f2710e05f65a6b44c989171245923b",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/remove_row_brass_64.tga",
+          "png": "PNG/Utility/remove_row_brass_64.png",
+          "sha256": "b600c723706fd6c9774c4285e2e62f4b1e5db3ed1127e014c9fca81336e6c068",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/remove_row_neutral_16.tga",
+          "png": "PNG/Utility/remove_row_neutral_16.png",
+          "sha256": "eb7e32deda1718b704aee1bee1a3e2bb6ea9cb8b53726a8f397c3d8e86facd91",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/remove_row_neutral_32.tga",
+          "png": "PNG/Utility/remove_row_neutral_32.png",
+          "sha256": "58c1ed08f58a0ae389c351a49d7b79409d53265b430bfb75da33963710e0d9a9",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/remove_row_neutral_64.tga",
+          "png": "PNG/Utility/remove_row_neutral_64.png",
+          "sha256": "89fb23c248206b68c6a4b7036d456f7935bc2df06dffbb2630235d2d19397fec",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        }
+      ]
+    },
+    "move_up": {
+      "label": "Move up",
+      "group": "Layout",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/move_up_brass_16.tga",
+          "png": "PNG/Utility/move_up_brass_16.png",
+          "sha256": "cf67c15208d5b5bac44cd55f1b7adc188ae561cda17c80fa022d7080bb430408",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/move_up_brass_32.tga",
+          "png": "PNG/Utility/move_up_brass_32.png",
+          "sha256": "566471b47c7fa60aef3b9fc65aa5953bba521d51b2163256a66d97d0bf6b8c8a",
+          "alphaBounds": [
+            4,
+            3,
+            28,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/move_up_brass_64.tga",
+          "png": "PNG/Utility/move_up_brass_64.png",
+          "sha256": "4412daac03ef7c385a50f8d9c8048f26f24e7e31f734dea130e57c30edb9fa23",
+          "alphaBounds": [
+            10,
+            9,
+            54,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/move_up_neutral_16.tga",
+          "png": "PNG/Utility/move_up_neutral_16.png",
+          "sha256": "8ef9ae4534eadfd9bfad3a7a3ababd99f5a127f5e1677e9158d65b990ce3a4f3",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/move_up_neutral_32.tga",
+          "png": "PNG/Utility/move_up_neutral_32.png",
+          "sha256": "4642cc7ca2d000c59c0d794a0b427166684a3affd4f11df74ce97e4781cb2fc1",
+          "alphaBounds": [
+            4,
+            3,
+            28,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/move_up_neutral_64.tga",
+          "png": "PNG/Utility/move_up_neutral_64.png",
+          "sha256": "ab0afae0791df62542a5842e505bf451a8b867e7af9885068d06469373df29c1",
+          "alphaBounds": [
+            10,
+            9,
+            54,
+            59
+          ]
+        }
+      ]
+    },
+    "move_down": {
+      "label": "Move down",
+      "group": "Layout",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/move_down_brass_16.tga",
+          "png": "PNG/Utility/move_down_brass_16.png",
+          "sha256": "3cafcafb1bac9254326406d7cb8725aaf1142caf0731fd88fa5504cffed2c64f",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/move_down_brass_32.tga",
+          "png": "PNG/Utility/move_down_brass_32.png",
+          "sha256": "7cd72dccfb0f518f33e072c87358077a8732cf78fef01a91321fa954fe9879b0",
+          "alphaBounds": [
+            4,
+            1,
+            28,
+            29
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/move_down_brass_64.tga",
+          "png": "PNG/Utility/move_down_brass_64.png",
+          "sha256": "ce8bbca6e8c1199d0f2b3cb09d5a61cc6b026dfd62d534cb1fb5a7422a8dc14c",
+          "alphaBounds": [
+            10,
+            5,
+            54,
+            55
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/move_down_neutral_16.tga",
+          "png": "PNG/Utility/move_down_neutral_16.png",
+          "sha256": "cfa3ee6c25ed8ab5ae1ab05ac973ce7a1336c54e00911d4881752cc78d2345bd",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/move_down_neutral_32.tga",
+          "png": "PNG/Utility/move_down_neutral_32.png",
+          "sha256": "ac5cc3aa404c9d00a98e3d5b8a2565c10a21e971e27018c53295af1936f0e1ad",
+          "alphaBounds": [
+            4,
+            1,
+            28,
+            29
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/move_down_neutral_64.tga",
+          "png": "PNG/Utility/move_down_neutral_64.png",
+          "sha256": "c3caa88aa4b43265ddeec24bf1baee928cf31a8596925ff210f3a984676264bc",
+          "alphaBounds": [
+            10,
+            5,
+            54,
+            55
+          ]
+        }
+      ]
+    },
+    "spacing": {
+      "label": "Spacing",
+      "group": "Layout",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/spacing_brass_16.tga",
+          "png": "PNG/Utility/spacing_brass_16.png",
+          "sha256": "51994d0ff56c28ee5d370335655381452a13bba9e01e3412ce8b08c5ddb8f02d",
+          "alphaBounds": [
+            1,
+            2,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/spacing_brass_32.tga",
+          "png": "PNG/Utility/spacing_brass_32.png",
+          "sha256": "94af3619fcfb536e079b657b82219b203a2634c72a416893b4dc8afad3342e8c",
+          "alphaBounds": [
+            1,
+            2,
+            31,
+            30
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/spacing_brass_64.tga",
+          "png": "PNG/Utility/spacing_brass_64.png",
+          "sha256": "156e0cd61d7d3b14b5d1d312b5b8f1a0161b28e1d7c767f5ed3704dc77aca811",
+          "alphaBounds": [
+            5,
+            7,
+            59,
+            57
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/spacing_neutral_16.tga",
+          "png": "PNG/Utility/spacing_neutral_16.png",
+          "sha256": "333b6a34b173d21470c76beed16cb6b0dd0ee0fac189664c48bf96d6b9ddc528",
+          "alphaBounds": [
+            1,
+            2,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/spacing_neutral_32.tga",
+          "png": "PNG/Utility/spacing_neutral_32.png",
+          "sha256": "205c80c5ecd458230bf9c332e46c2967e306c29ea6e93d4c442161697b619fc7",
+          "alphaBounds": [
+            1,
+            2,
+            31,
+            30
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/spacing_neutral_64.tga",
+          "png": "PNG/Utility/spacing_neutral_64.png",
+          "sha256": "1912bbfecd7054367c382663262bb50d8845c16a2fabca75c1131f6a4596e337",
+          "alphaBounds": [
+            5,
+            7,
+            59,
+            57
+          ]
+        }
+      ]
+    },
+    "color": {
+      "label": "Color sampler",
+      "group": "Appearance",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/color_brass_16.tga",
+          "png": "PNG/Utility/color_brass_16.png",
+          "sha256": "7bcf132e46156caccd3d2047e83b78607c62f052691792dda645634bb50557ab",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/color_brass_32.tga",
+          "png": "PNG/Utility/color_brass_32.png",
+          "sha256": "071ce0b6c3da6d273e3d1467b8a822bfab60eefecd41409482934041c59755a1",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/color_brass_64.tga",
+          "png": "PNG/Utility/color_brass_64.png",
+          "sha256": "0c0dd1c22c39d4e59781392fe9a3c961f283cd12f26e118012acb9613e095733",
+          "alphaBounds": [
+            5,
+            4,
+            60,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/color_neutral_16.tga",
+          "png": "PNG/Utility/color_neutral_16.png",
+          "sha256": "dbb215bd52afe0c39caa800436dab4c570bf448da1b85ae3c898992e2e0d1165",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/color_neutral_32.tga",
+          "png": "PNG/Utility/color_neutral_32.png",
+          "sha256": "65df84d848ddb1d6c29ae0fb12820141c2736fe29f6fa9a31581464159a733d2",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/color_neutral_64.tga",
+          "png": "PNG/Utility/color_neutral_64.png",
+          "sha256": "3ff22b87a0c8d745976f966c9c1073017c203962f9f3230481e3030eecede485",
+          "alphaBounds": [
+            5,
+            4,
+            60,
+            59
+          ]
+        }
+      ]
+    },
+    "artwork": {
+      "label": "Artwork",
+      "group": "Appearance",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/artwork_brass_16.tga",
+          "png": "PNG/Utility/artwork_brass_16.png",
+          "sha256": "a99453991340a123883628ba9046ee67419cfaed427eb33d9781b9e5e811550e",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/artwork_brass_32.tga",
+          "png": "PNG/Utility/artwork_brass_32.png",
+          "sha256": "3d85ca77f8f1fad34d26b6af1dbecc6025dd21c040a36f05d8a64839830c0c6b",
+          "alphaBounds": [
+            1,
+            2,
+            31,
+            30
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/artwork_brass_64.tga",
+          "png": "PNG/Utility/artwork_brass_64.png",
+          "sha256": "d75cdc69d5d3da39b797c4561cbfaf2e31491648bb34e0c02c3a95f512c787a5",
+          "alphaBounds": [
+            4,
+            6,
+            60,
+            58
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/artwork_neutral_16.tga",
+          "png": "PNG/Utility/artwork_neutral_16.png",
+          "sha256": "7116f2d81bf8c94d236a351111aadf16ae5cf50e6def24728fdab95c5067f1b2",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/artwork_neutral_32.tga",
+          "png": "PNG/Utility/artwork_neutral_32.png",
+          "sha256": "8280dce2e6a08708d8714c8cd527d98fecf54958ed963dcbd18a8a347fa4f2a8",
+          "alphaBounds": [
+            1,
+            2,
+            31,
+            30
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/artwork_neutral_64.tga",
+          "png": "PNG/Utility/artwork_neutral_64.png",
+          "sha256": "87e848b13e7f707fcde43b6161f21c18423dcd50d8401dd913e477d27e343af2",
+          "alphaBounds": [
+            4,
+            6,
+            60,
+            58
+          ]
+        }
+      ]
+    },
+    "text": {
+      "label": "Text",
+      "group": "Appearance",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/text_brass_16.tga",
+          "png": "PNG/Utility/text_brass_16.png",
+          "sha256": "de44041dae7fd4a78cc1df34d97451ade9b161a0869042aead00ffe3250d2a62",
+          "alphaBounds": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/text_brass_32.tga",
+          "png": "PNG/Utility/text_brass_32.png",
+          "sha256": "cb2350f09828862970c93957fb36e64cef1676e51dbbe4b48efa74db8af2feb3",
+          "alphaBounds": [
+            2,
+            2,
+            30,
+            30
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/text_brass_64.tga",
+          "png": "PNG/Utility/text_brass_64.png",
+          "sha256": "bda31fbcef5b484398d4864ebc1a344bf6c1066bb36b24cdfb3196bbb8402519",
+          "alphaBounds": [
+            7,
+            7,
+            57,
+            57
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/text_neutral_16.tga",
+          "png": "PNG/Utility/text_neutral_16.png",
+          "sha256": "04c90f4d6852bab0323fd203ff365ce235aea4b12927bfddf9dfd053782f09f2",
+          "alphaBounds": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/text_neutral_32.tga",
+          "png": "PNG/Utility/text_neutral_32.png",
+          "sha256": "8bf7e62696d88709b95334bf321f2109d30d537548a55dde93f2c24d8adb6770",
+          "alphaBounds": [
+            2,
+            2,
+            30,
+            30
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/text_neutral_64.tga",
+          "png": "PNG/Utility/text_neutral_64.png",
+          "sha256": "bdbe80e5a279ab665d6bc64e9c6c097cb09795c5c5da3e1fa2116f1305385617",
+          "alphaBounds": [
+            7,
+            7,
+            57,
+            57
+          ]
+        }
+      ]
+    },
+    "border": {
+      "label": "Border",
+      "group": "Appearance",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/border_brass_16.tga",
+          "png": "PNG/Utility/border_brass_16.png",
+          "sha256": "2c9560559177654d7ec4804a0d71ef12b55621eaff3ca5dc6e1e62181186cd19",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/border_brass_32.tga",
+          "png": "PNG/Utility/border_brass_32.png",
+          "sha256": "dd4a1e1dcf84a0d373bc013d9c7dee6e56e52200673dfbc9c4e576506afbb8ae",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/border_brass_64.tga",
+          "png": "PNG/Utility/border_brass_64.png",
+          "sha256": "4fdaf6450c237d01d0344ea203cc0f038d9d849e67d5be66cf2e3817167a93b6",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/border_neutral_16.tga",
+          "png": "PNG/Utility/border_neutral_16.png",
+          "sha256": "e4a758b0a61a367a3bdbfaeba7e7847c76a1ef41b3e6a0233675a9e375a92789",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/border_neutral_32.tga",
+          "png": "PNG/Utility/border_neutral_32.png",
+          "sha256": "b8fff0605d9fe856e8c3cc06a0eea08fb9beedcfae22543ea28b056fcab79fa4",
+          "alphaBounds": [
+            1,
+            1,
+            31,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/border_neutral_64.tga",
+          "png": "PNG/Utility/border_neutral_64.png",
+          "sha256": "360d7bdacbc879490ce71f9deec68d9bf547faca1468a156c3bf9db72437bbca",
+          "alphaBounds": [
+            5,
+            5,
+            59,
+            59
+          ]
+        }
+      ]
+    },
+    "fill": {
+      "label": "Fill",
+      "group": "Appearance",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/fill_brass_16.tga",
+          "png": "PNG/Utility/fill_brass_16.png",
+          "sha256": "1d5d3812cb0383e0def34dd148a8339922f110b358d05fd048a7c65f514b9271",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/fill_brass_32.tga",
+          "png": "PNG/Utility/fill_brass_32.png",
+          "sha256": "f78fed8a3848a73fdb87224784c9e275d597b7ddb95e7d10e223f99f9fd6e113",
+          "alphaBounds": [
+            3,
+            2,
+            31,
+            28
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/fill_brass_64.tga",
+          "png": "PNG/Utility/fill_brass_64.png",
+          "sha256": "4981f7c60a5a05a6d7950e44c9fcecb98328e15d1fca22c73d9c556d96c324d8",
+          "alphaBounds": [
+            9,
+            7,
+            60,
+            54
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/fill_neutral_16.tga",
+          "png": "PNG/Utility/fill_neutral_16.png",
+          "sha256": "eeef2412098899d67d377584c68426427da4e91393ea278273be09a828ca158a",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/fill_neutral_32.tga",
+          "png": "PNG/Utility/fill_neutral_32.png",
+          "sha256": "00741fd4621c09941a94cb64fa34477c419ce0ea7803f4dccbc57ec40004b868",
+          "alphaBounds": [
+            3,
+            2,
+            31,
+            28
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/fill_neutral_64.tga",
+          "png": "PNG/Utility/fill_neutral_64.png",
+          "sha256": "19efa388140a55e3c6f822cdbb620d26ad85d4d001be0e844b6d2c00c98b1059",
+          "alphaBounds": [
+            9,
+            7,
+            60,
+            54
+          ]
+        }
+      ]
+    },
+    "add": {
+      "label": "Add",
+      "group": "Actions",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/add_brass_16.tga",
+          "png": "PNG/Utility/add_brass_16.png",
+          "sha256": "9c547aecdd5c590debb102bd43755cd905184bca13dd09979184a5e4fefe21ea",
+          "alphaBounds": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/add_brass_32.tga",
+          "png": "PNG/Utility/add_brass_32.png",
+          "sha256": "8a5a010b7207931a274ea099821995dd582460e5fd30fb2a934d9350d80f2eca",
+          "alphaBounds": [
+            2,
+            2,
+            30,
+            30
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/add_brass_64.tga",
+          "png": "PNG/Utility/add_brass_64.png",
+          "sha256": "d0627618b8d783d28636f59ef1fa416cc114cbb7adb62aec277c28cbd4afb470",
+          "alphaBounds": [
+            7,
+            7,
+            57,
+            57
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/add_neutral_16.tga",
+          "png": "PNG/Utility/add_neutral_16.png",
+          "sha256": "d8d092e95ff5578dfe848e7a843fc0827ade40c8c64aff5ef8a829baa16c1376",
+          "alphaBounds": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/add_neutral_32.tga",
+          "png": "PNG/Utility/add_neutral_32.png",
+          "sha256": "c178225a5de65cddfdd1866366b237e3a1ef42e0169cb9fd7ed16fe2936bc2ef",
+          "alphaBounds": [
+            2,
+            2,
+            30,
+            30
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/add_neutral_64.tga",
+          "png": "PNG/Utility/add_neutral_64.png",
+          "sha256": "f6ef15bdedb700a6ffaa2286206ecf063a4d598bb4489ab041035b1f7b3de30a",
+          "alphaBounds": [
+            7,
+            7,
+            57,
+            57
+          ]
+        }
+      ]
+    },
+    "remove": {
+      "label": "Remove",
+      "group": "Actions",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/remove_brass_16.tga",
+          "png": "PNG/Utility/remove_brass_16.png",
+          "sha256": "692720726d57f235591386520131fbfe28f21252d6d7a44019a0c8107e1b8ea6",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/remove_brass_32.tga",
+          "png": "PNG/Utility/remove_brass_32.png",
+          "sha256": "acb566a40fa5fe2da44d829bb0cc1fd3c34dd48ff7edf95f1006b4e96bfaf7ca",
+          "alphaBounds": [
+            2,
+            1,
+            30,
+            30
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/remove_brass_64.tga",
+          "png": "PNG/Utility/remove_brass_64.png",
+          "sha256": "1ce20a3f080002663a7316f339bd8fef19de6fab844af24413bb84417711aa2d",
+          "alphaBounds": [
+            7,
+            5,
+            57,
+            57
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/remove_neutral_16.tga",
+          "png": "PNG/Utility/remove_neutral_16.png",
+          "sha256": "ca5f751c6894027006a6efc3c3cb1fd06dc01272efdbbf1b1292fb682ea8ac02",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            14
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/remove_neutral_32.tga",
+          "png": "PNG/Utility/remove_neutral_32.png",
+          "sha256": "1bb4fdb2c8726ed298354fdbfdcd4a25a5daad3e918a326175f8fe50d6ab8d55",
+          "alphaBounds": [
+            2,
+            1,
+            30,
+            30
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/remove_neutral_64.tga",
+          "png": "PNG/Utility/remove_neutral_64.png",
+          "sha256": "ae89e114861c579dac5b6791239fea15926dc307e4566dcc863e48856b6d5bb3",
+          "alphaBounds": [
+            7,
+            5,
+            57,
+            57
+          ]
+        }
+      ]
+    },
+    "check": {
+      "label": "Confirm",
+      "group": "Actions",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/check_brass_16.tga",
+          "png": "PNG/Utility/check_brass_16.png",
+          "sha256": "2e67bda320810e5ca08ec8e7edc83ffe765e28b9a94ea02a5dc64503b16219aa",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/check_brass_32.tga",
+          "png": "PNG/Utility/check_brass_32.png",
+          "sha256": "1bc52762a16facd45f85009edd15889e9d5ad34b539d8a81f4c7bb9e71823334",
+          "alphaBounds": [
+            2,
+            4,
+            30,
+            27
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/check_brass_64.tga",
+          "png": "PNG/Utility/check_brass_64.png",
+          "sha256": "c78042b46b61fcb271d7d9fc975003ff3a2e53e368237c825754d26d71d6d5e0",
+          "alphaBounds": [
+            6,
+            11,
+            58,
+            51
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/check_neutral_16.tga",
+          "png": "PNG/Utility/check_neutral_16.png",
+          "sha256": "3a5915e6adecaee9fd2fd1ea2bce64406d963a9b9b422fa8e0f90b2bff5e9007",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/check_neutral_32.tga",
+          "png": "PNG/Utility/check_neutral_32.png",
+          "sha256": "04feeb8de9a04ef412d9c358c606fd02f82511a7c5d67d571f9deb16f01a23dc",
+          "alphaBounds": [
+            2,
+            4,
+            30,
+            27
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/check_neutral_64.tga",
+          "png": "PNG/Utility/check_neutral_64.png",
+          "sha256": "e075eff883863cf773bb1bfdb7de29c645099d70ce2cddd576d9657ad77b0139",
+          "alphaBounds": [
+            6,
+            11,
+            58,
+            51
+          ]
+        }
+      ]
+    },
+    "cancel": {
+      "label": "Cancel / close",
+      "group": "Actions",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/cancel_brass_16.tga",
+          "png": "PNG/Utility/cancel_brass_16.png",
+          "sha256": "f279713146d56883a214651cc005a08c66f547da6e3c99eb3a1945a0485ced3c",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/cancel_brass_32.tga",
+          "png": "PNG/Utility/cancel_brass_32.png",
+          "sha256": "e94e7324924bb4649e4243202c1aa1dfcb683848c790bf954e6a93788e0aa0fe",
+          "alphaBounds": [
+            3,
+            3,
+            29,
+            29
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/cancel_brass_64.tga",
+          "png": "PNG/Utility/cancel_brass_64.png",
+          "sha256": "909cea5286dc8518df9515c2b14f7857b354260dcca4b626a3a33f73f1a6ca17",
+          "alphaBounds": [
+            9,
+            9,
+            55,
+            55
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/cancel_neutral_16.tga",
+          "png": "PNG/Utility/cancel_neutral_16.png",
+          "sha256": "ab22316a16ba92e549805133b54423f21a9dc652e5d35ab79c395de211af7d1d",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/cancel_neutral_32.tga",
+          "png": "PNG/Utility/cancel_neutral_32.png",
+          "sha256": "94ae6e3010d7d9148ca3a2021d5cb2d05e3bf6bfbebdb6d4a3b1eb20037c2b3d",
+          "alphaBounds": [
+            3,
+            3,
+            29,
+            29
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/cancel_neutral_64.tga",
+          "png": "PNG/Utility/cancel_neutral_64.png",
+          "sha256": "fcb2c101fea9fc9b3969e15e749fd01b61bc351ee6567bd7cc836869e688bcd1",
+          "alphaBounds": [
+            9,
+            9,
+            55,
+            55
+          ]
+        }
+      ]
+    },
+    "more": {
+      "label": "More actions",
+      "group": "Actions",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/more_brass_16.tga",
+          "png": "PNG/Utility/more_brass_16.png",
+          "sha256": "14484283313aad294de376cf42e56642acbb2058427334d00361d4a0fc10deb2",
+          "alphaBounds": [
+            4,
+            2,
+            12,
+            14
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/more_brass_32.tga",
+          "png": "PNG/Utility/more_brass_32.png",
+          "sha256": "4c6e5f30a3ecfd280523f74b86fd9758aacec675edacc6d4c6973dee8d03b67c",
+          "alphaBounds": [
+            11,
+            2,
+            21,
+            30
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/more_brass_64.tga",
+          "png": "PNG/Utility/more_brass_64.png",
+          "sha256": "d4117e2bf52a9587186641f4f5a958a62adcebde64d891b5e9df779c736d7cd6",
+          "alphaBounds": [
+            25,
+            7,
+            39,
+            57
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/more_neutral_16.tga",
+          "png": "PNG/Utility/more_neutral_16.png",
+          "sha256": "11b9b6854c8e6b4c21b4c35ddeec3ea881a3784c8ce63652ecb4f821288a586f",
+          "alphaBounds": [
+            4,
+            2,
+            12,
+            14
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/more_neutral_32.tga",
+          "png": "PNG/Utility/more_neutral_32.png",
+          "sha256": "6cab2f9923c39310b6ada394da83e88416cee2782594c9c8d42107ce0cba247a",
+          "alphaBounds": [
+            11,
+            2,
+            21,
+            30
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/more_neutral_64.tga",
+          "png": "PNG/Utility/more_neutral_64.png",
+          "sha256": "bd481b16380a90e1f65f69fac0912c87ba359d2933c2422b2b895f001278bbd4",
+          "alphaBounds": [
+            25,
+            7,
+            39,
+            57
+          ]
+        }
+      ]
+    },
+    "lock": {
+      "label": "Lock",
+      "group": "Actions",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/lock_brass_16.tga",
+          "png": "PNG/Utility/lock_brass_16.png",
+          "sha256": "e8b6310719b35ca5bebaf6f927cb276e2f23d03370c33d5df58c6c2e0cba21ec",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/lock_brass_32.tga",
+          "png": "PNG/Utility/lock_brass_32.png",
+          "sha256": "6270cdd62856f1dec3d1b351b00ad711a2e0b993a08bbd9e42314d168effe410",
+          "alphaBounds": [
+            3,
+            1,
+            29,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/lock_brass_64.tga",
+          "png": "PNG/Utility/lock_brass_64.png",
+          "sha256": "e422ab6792e18d47d8af70f642d0186aa103bf4709389f3ca2b91821bc502196",
+          "alphaBounds": [
+            9,
+            3,
+            55,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/lock_neutral_16.tga",
+          "png": "PNG/Utility/lock_neutral_16.png",
+          "sha256": "6040d0064c0e878a1fb41af6268bbfd9fe75d728acd97bf8b2d7759216d7c5a8",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/lock_neutral_32.tga",
+          "png": "PNG/Utility/lock_neutral_32.png",
+          "sha256": "7992d6a4ed81ffbdb1923c4048cafa03acb3dc4bc60f7e4ccb9b82f7b90a3938",
+          "alphaBounds": [
+            3,
+            1,
+            29,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/lock_neutral_64.tga",
+          "png": "PNG/Utility/lock_neutral_64.png",
+          "sha256": "8f4ff31429ca8e58fbbe6849416d5d5c1aa42045a027bf436d41919ed3e4caa3",
+          "alphaBounds": [
+            9,
+            3,
+            55,
+            59
+          ]
+        }
+      ]
+    },
+    "unlock": {
+      "label": "Unlock",
+      "group": "Actions",
+      "assets": [
+        {
+          "variant": "brass",
+          "size": 16,
+          "path": "Textures/Utility/unlock_brass_16.tga",
+          "png": "PNG/Utility/unlock_brass_16.png",
+          "sha256": "fd1589fe4d16195c3cf8ee888062c74a05142ef70eccce209c7f3fd8bf50e903",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 32,
+          "path": "Textures/Utility/unlock_brass_32.tga",
+          "png": "PNG/Utility/unlock_brass_32.png",
+          "sha256": "104547e8c2507a868b668ee4b65481069036d09f33eec512b095216b3d34b68d",
+          "alphaBounds": [
+            3,
+            1,
+            29,
+            31
+          ]
+        },
+        {
+          "variant": "brass",
+          "size": 64,
+          "path": "Textures/Utility/unlock_brass_64.tga",
+          "png": "PNG/Utility/unlock_brass_64.png",
+          "sha256": "cd270a52c5c6dcdcc428d61ded90d642ed964cea78a08896b96bfc8eefcbcdfc",
+          "alphaBounds": [
+            9,
+            3,
+            55,
+            59
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 16,
+          "path": "Textures/Utility/unlock_neutral_16.tga",
+          "png": "PNG/Utility/unlock_neutral_16.png",
+          "sha256": "33eefc5d40839461a4035fd9626039b008d52ef0845f2373c44abfee28e9cdfe",
+          "alphaBounds": [
+            1,
+            1,
+            15,
+            15
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 32,
+          "path": "Textures/Utility/unlock_neutral_32.tga",
+          "png": "PNG/Utility/unlock_neutral_32.png",
+          "sha256": "d6166655b7558c0f6b59f6ad2c98011d729c4297a307db8c36b8c034e0c9d16c",
+          "alphaBounds": [
+            3,
+            1,
+            29,
+            31
+          ]
+        },
+        {
+          "variant": "neutral",
+          "size": 64,
+          "path": "Textures/Utility/unlock_neutral_64.tga",
+          "png": "PNG/Utility/unlock_neutral_64.png",
+          "sha256": "e2d7583eb66b1aa8790f38009f78fc9b8e100ffa1e8a828198f71b1cb15fbd87",
+          "alphaBounds": [
+            9,
+            3,
+            55,
+            59
+          ]
+        }
+      ]
+    }
+  }
+}

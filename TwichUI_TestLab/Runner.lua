@@ -209,6 +209,15 @@ local function Step(s, cur)
             r.facts, r.checks, r.notes = cur.t.facts, cur.t.checks, cur.t.notes
         else
             r.status, r.detail = "error", tostring(err)
+            -- where it was raised: the failed coroutine still holds its stack
+            local ok2, stack = pcall(function()
+                if debugstack then return debugstack(cur.co) end
+                return debug.traceback(cur.co)
+            end)
+            if ok2 and type(stack) == "string" and stack ~= "" and cur.t.Note then
+                cur.t:Note("stack: " .. stack:sub(1, 390))
+                if #stack > 390 then cur.t:Note("stack (more): " .. stack:sub(391, 780)) end
+            end
             r.facts, r.checks, r.notes, r.bench = cur.t.facts, cur.t.checks, cur.t.notes, cur.t.bench
         end
     elseif dead then

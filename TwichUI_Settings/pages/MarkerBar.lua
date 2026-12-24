@@ -143,7 +143,7 @@ K.Page({
         end)
         Under(Option("modifier", "Hold to show it", "The key to hold. Hold it while clicking a marker on the bar.", STRING, {
             { "shift", "Shift" }, { "ctrl", "Ctrl" }, { "alt", "Alt" } }), toggle, On)
-        Under(K.ProxyToggle("markerBarRemove", "Include a Remove button",
+        Under(K.ProxyToggle("markerBarRemove", "Include a Clear marker button",
             "A button at the end of the bar that takes the marker off your target. Right-clicking any marker does the same.",
             B.DEFAULTS.remove, function() return B.Get("remove") end, function(value) B.Set("remove", value and true or false) end), toggle, On)
 

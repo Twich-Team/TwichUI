@@ -10,6 +10,9 @@ assert(not nav.quietForgedNavigation[1]:IsShown(),'unselected navigation has no 
 nav:SetSelected(true);assert(nav.quietForgedNavigation[1]:IsShown())
 local existing=c.CreateFrame('Button',nil,f);existing:SetSize(210,36);existing.text=existing:CreateFontString()
 local native=Q.Navigation(existing);native:SetSelected(true);assert(existing.navigationSelected and native[1]:IsShown())
+existing:SetHeight(48)
+existing:Fire('OnSizeChanged',210,48)
+assert(native[1]:GetHeight()==48 and native[3]:GetHeight()==48,'navigation selection artwork follows wrapped label row height')
 native:SetSelected(false);assert(not native[1]:IsShown())
 local late=c.CreateFrame('Button',nil,f);late:SetSize(200,32);late.GetFontString=function() return nil end
 local deferred=Q.Navigation(late)

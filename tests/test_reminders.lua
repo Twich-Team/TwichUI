@@ -518,7 +518,7 @@ Check(fr.art.shown and fr.art.texture:find("icons\\reminderShow") and fr.art.w =
 Mode("iconText", { iconSource = "item", item = 1201 })
 Check(fr.art.texture == 101201 and fr.text.shown, "an item's icon with text")
 Mode("iconText", { item = 90123 })
-Check(fr.art.texture:find("QuestionMark") and asked[90123] == 1, "an icon not loaded yet: a question mark while it is asked for")
+Check(fr.art.texture:find("breastplate") and asked[90123] == 1, "an icon not loaded yet: the Foresight placeholder while it is asked for")
 Mode("artworkText", { textPlace = "right", text = string.rep("long words ", 10) })
 Check(fr.w > fr.h and fr.text.w <= 420, "long text to the right wraps at its limit")
 RM.SetDisplay(id, "text", "Equip your shield")

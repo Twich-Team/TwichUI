@@ -135,7 +135,7 @@ for _,foreign in ipairs({"anchors","parent","scale","addon","focus","native-hidd
     elseif foreign=="focus" then t.Frame(t.f).focus=true
     elseif foreign=="native-hidden" then t.f:Hide()
     elseif foreign=="control-hidden" then t.H.Control():Hide()
-    elseif foreign=="busy" then t.posting=true end
+    elseif foreign=="busy" then t.R.Workshop.Scan={Busy=function() return true end} end
     t.Tick();Same(t.H.Snapshot().leased,false,foreign)
     Same(t.R.Workshop.AuctionUI.IsShown(),false,foreign)
     Same(select(4,t.f:GetPoint(1)),foreign=="anchors" and 99 or 27)

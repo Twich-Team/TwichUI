@@ -30,7 +30,7 @@ for _,row in ipairs(page.rows) do
     if row:GetName() == 'Protected health and combat' then warning = row end
 end
 assert(reset and status and warning,'reset, status and persistent restriction explanation')
-assert(status.detail():find('Missing or incompatible',1,true))
+assert(status.detail():find("EllesmereUI's own health bars only",1,true) and status.detail():find('left as they are',1,true),'says which bars are used')
 local originalStatus = R.ExecuteRangeDisplay.Status
 R.ExecuteRangeDisplay.Status = function() return 'on',false,0,true,false end
 assert(status.detail():find('Health is restricted',1,true),'unknown health explanation')

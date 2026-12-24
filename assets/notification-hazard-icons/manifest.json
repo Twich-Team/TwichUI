@@ -1,0 +1,106 @@
+{
+  "pack": "TwichUI Notifications & Hazard Alerts Icons",
+  "version": "1.0",
+  "style": "Quiet Forged",
+  "assets": [
+    {
+      "id": "notification-zone-arrival",
+      "label": "Zone arrival",
+      "feature": "Notifications",
+      "file": "runtime/notification-zone-arrival.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "notification-friend-login",
+      "label": "Friend login",
+      "feature": "Notifications",
+      "file": "runtime/notification-friend-login.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "notification-new-training",
+      "label": "New training",
+      "feature": "Notifications",
+      "file": "runtime/notification-new-training.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "notification-party-deaths",
+      "label": "Party deaths",
+      "feature": "Notifications",
+      "file": "runtime/notification-party-deaths.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "notification-all-cards",
+      "label": "All cards",
+      "feature": "Notifications",
+      "file": "runtime/notification-all-cards.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "hazard-fire",
+      "label": "Fire",
+      "feature": "Hazard Alerts",
+      "file": "runtime/hazard-fire.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "hazard-electricity",
+      "label": "Electricity",
+      "feature": "Hazard Alerts",
+      "file": "runtime/hazard-electricity.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "hazard-shadow",
+      "label": "Shadow",
+      "feature": "Hazard Alerts",
+      "file": "runtime/hazard-shadow.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    },
+    {
+      "id": "hazard-general",
+      "label": "General hazard",
+      "feature": "Hazard Alerts",
+      "file": "runtime/hazard-general.tga",
+      "size": [
+        64,
+        64
+      ],
+      "format": "TGA 32-bit RGBA uncompressed"
+    }
+  ]
+}

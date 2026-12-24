@@ -385,6 +385,11 @@ def check_archive(zip_path, version, root=None):
             for notice in notices:
                 if notice.encode("ascii") in data and f"{CORE}/{notice}" not in files:
                     problems.append(f"missing Adventure Center source notice {CORE}/{notice}")
+        # Only game-ready files ship: source, design and archived artwork stay in the repository (docs/asset-rules.md).
+        for name in sorted(files):
+            if name.lower().endswith((".png", ".jpg", ".jpeg", ".psd", ".svg", ".webp", ".xcf", ".kra", ".ai")) \
+                    or "/assets/archive/" in name:
+                problems.append(f"source or archived artwork in the package: {name}")
         # Shared UI media is loaded by path, so the .toc checks above cannot
         # detect a missing or changed font, texture or interface sound.
         for directory in ("media/design-v1", "media/sounds/quiet-forged"):

@@ -46,6 +46,19 @@ local function NameOf(unit)
     return (ok and Plain(n) and type(n) == "string") and n or ""
 end
 
+-- One charge pip's art (dark backing and gold fill); returns the bar. Shared with the settings preview.
+function X.NewPip(button)
+    button:SetSize(PIP, PIP)
+    local back = button:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints(button)
+    back:SetColorTexture(0.1, 0.09, 0.07, 0.85)
+    local bar = CreateFrame("StatusBar", nil, button)
+    bar:SetAllPoints(button)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
+    bar:SetStatusBarColor(0.95, 0.85, 0.5)
+    return bar
+end
+
 local function Build(unit)
     local container = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
     container:SetSize(1, 1)
@@ -83,15 +96,7 @@ local function Build(unit)
     entry.pips = {}
     for i = 1, PIPS do
         local function InitPip(button)
-            button:SetSize(PIP, PIP)
-            local back = button:CreateTexture(nil, "BACKGROUND")
-            back:SetAllPoints(button)
-            back:SetColorTexture(0.1, 0.09, 0.07, 0.85)
-            local bar = CreateFrame("StatusBar", nil, button)
-            bar:SetAllPoints(button)
-            bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
-            bar:SetStatusBarColor(0.95, 0.85, 0.5)
-            button:SetApplicationBar(bar, { minApplications = i - 1, maxApplications = i })
+            button:SetApplicationBar(X.NewPip(button), { minApplications = i - 1, maxApplications = i })
         end
         local pip = container:AddAuraSlot("pip" .. i, "HELPFUL|PLAYER", {
             initializeFrame = InitPip,

@@ -58,8 +58,8 @@ K.Page({
         label = "Chat cleaning", tip = "Hide unwanted messages, such as gold-selling spam, in the public channels you choose.",
         status = function()
             if not CC().Enabled() then return K.OnOff(false) end
-            local names = CleanedNames()
-            return K.OnOff(CC().Active(), names or "On", "Nothing chosen")
+            -- the card says whether it runs; the channels are listed on the page
+            return K.OnOff(CC().Active(), "On", "Nothing chosen")
         end,
     },
     build = function()
@@ -116,7 +116,7 @@ K.Page({
             "Add, edit, turn on or off and remove rules: text to find (punctuation is literal), wildcards, or Lua patterns for experts.")
 
         Header("Live view and test", "See what TwichUI hides while you watch, and try a sample message against your rules without sending anything.")
-        Button("Live view", "Open", function() R:OpenSettings("chatCleanLive") end,
+        Button("Live view", "Watch chat", function() R:OpenSettings("chatCleanLive") end,
             "Messages hidden while the live view is open, with the channel, sender and the filter or rule that hid them. Nothing is kept once it closes.")
     end,
 })

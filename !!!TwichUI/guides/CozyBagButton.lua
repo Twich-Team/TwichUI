@@ -266,6 +266,38 @@ local function Apply()
     Rest()
 end
 
+-- The button as set, drawn for the settings Canvas: no clicks, no place of its own, nothing saved.
+function B.Sample(parent)
+    local K = Palette()
+    local frame = CreateFrame("Frame", nil, parent)
+    local icon = frame:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("LEFT")
+    local label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetText(NAME)
+    label:SetTextColor(K.text[1], K.text[2], K.text[3])
+    label:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    local sample = { frame = frame }
+    -- returns the button's size, its icon's size and the words' width (0 when they are off)
+    function sample.Update()
+        local size = B.Get("size")
+        local height = math.max(1, math.floor(size * ASPECT + 0.5))
+        icon:SetTexture(size <= ART_SMALL_MAX and ART_SMALL or ART)
+        icon:SetTexCoord(0, 1, ART_TOP / ART_ROWS, ART_BOTTOM / ART_ROWS)
+        icon:SetSize(size, height)
+        local words = 0
+        label:SetShown(B.Get("label") == "name")
+        if label:IsShown() then
+            local text = label:GetStringWidth()
+            words = math.ceil(type(text) == "number" and text or 64)
+        end
+        local width = size + (words > 0 and words + 6 or 0)
+        frame:SetSize(width, height)
+        frame:SetAlpha(B.Get("opacity") / 100)
+        return width, height, size, words
+    end
+    return sample
+end
+
 -- Puts the button at its place, held on screen. Called on every change of place, scale or display.
 function B.Place()
     if not f then return end

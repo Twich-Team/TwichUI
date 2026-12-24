@@ -31,7 +31,7 @@ R.TwichConfig = TC
 TC.SCHEMA = 1          -- the shape of pack.twichui. Not the addon's version, TwichUIDB.schema or a pack's format.
 
 -- Bounds on what is accepted from outside. A genuine entry is a few hundred values.
-TC.LIMITS = { values = 1000, units = 96, stats = 48, ranked = 16, name = 100, sound = 64, weight = 1000, line = 9999999,
+TC.LIMITS = { values = 1000, units = 96, stats = 48, ranked = 16, name = 100, list = 200, sound = 64, weight = 1000, line = 9999999,
     classes = 24, addon = 40 }
 local L = TC.LIMITS
 
@@ -78,6 +78,7 @@ TC.LOCAL = {
     ["ui.echoes.point"] = "place", ["ui.echoes.x"] = "place", ["ui.echoes.y"] = "place", ["ui.echoes.unlocked"] = "place",
     ["ui.buffBack.x"] = "place", ["ui.buffBack.y"] = "place", ["ui.buffBack.unlockMode"] = "place",
     -- the rest
+    ["ui.designAppearance"] = "other",   -- profile theme overrides need their own reviewed, versioned scope
     ["modules.restedxpSkin"] = "other", ["modules.qolTwichUISettingsButton"] = "other",
     ["modules.qolHideErrors"] = "other", ["modules.qolHideErrorsKeep"] = "other", ["modules.qolHideErrorSpeech"] = "other",
     ["ui.adventure.trackerX"] = "place", ["ui.adventure.trackerY"] = "place", ["ui.adventure.trackerScale"] = "place", ["ui.adventure.trackerLocked"] = "place",
@@ -107,6 +108,8 @@ local KIND = {
     color = function(_, v) return type(v) == "string" and v:match("^%x%x%x%x%x%x%x%x$") ~= nil end,
     name = function(_, v) return PlainText(v, L.name) end,     -- a font or texture, by its name
     sound = function(_, v) return PlainText(v, L.sound) end,
+    -- an order or a set of ids, comma separated; empty is the feature's own order
+    list = function(_, v) return type(v) == "string" and #v <= L.list and v:match("^[%w_,]*$") ~= nil end,
 }
 
 local function Set(list)
@@ -193,6 +196,7 @@ local function Table(g, at, source, keys, enums, kinds, slot)
             local e = enums and enums[key]
             if e then f.kind, f.values = "enum", e
             elseif d:match("^%x%x%x%x%x%x%x%x$") then f.kind = "color"
+            elseif d == "" then f.kind = "list"
             else f.kind = "name" end
         else
             g.complete = false
@@ -1699,7 +1703,7 @@ local function Define()
     Switches(g, { "markersBar" })
     do
         local MB = R.MarkerBar
-        local keys = { "modifier", "where", "combat", "side", "offsetX", "offsetY", "iconSize", "spacing", "scale", "remove" }
+        local keys = { "modifier", "where", "combat", "side", "offsetX", "offsetY", "iconSize", "spacing", "scale", "remove", "order" }
         for id = 1, 8 do keys[#keys + 1] = "show" .. id end
         Table(g, { "ui", "markerBar" }, MB, keys, MB and MB.ENUMS or {})
         local idx = g.index.markerBar
@@ -1707,7 +1711,8 @@ local function Define()
             for id = 1, 8 do if idx["show" .. id] then idx["show" .. id].label = R.Markers.Name("target", id) .. " on the marker bar" end end
             if idx.where then idx.where.label = "Marker bar placement" end
             if idx.combat then idx.combat.label = "Marker bar in combat" end
-            if idx.remove then idx.remove.label = "Marker bar Remove button" end
+            if idx.remove then idx.remove.label = "Marker bar Clear marker button" end
+            if idx.order then idx.order.label = "Marker bar order" end
         end
         Table(g, { "ui", "markerBarStyle" }, MB and MB.Style, LOOK, LOOK_ENUMS)
     end
@@ -1729,7 +1734,7 @@ local function Define()
         local keys = {}
         if CB then
             for _, key in ipairs(CB.LOOK_KEYS) do keys[#keys + 1] = key end
-            for _, key in ipairs({ "showFire", "showBag", "best", "onlyBags", "eat", "eatMode", "eatSit" }) do keys[#keys + 1] = key end
+            for _, key in ipairs({ "showFire", "showBag", "best", "onlyBags", "eat", "eatMode", "eatSit", "order" }) do keys[#keys + 1] = key end
             for _, grp in ipairs(R.CampingData.GROUPS) do
                 keys[#keys + 1] = "grp_" .. grp.key
                 for _, o in ipairs(grp.objects) do keys[#keys + 1] = "obj_" .. o.item end
@@ -1743,7 +1748,7 @@ local function Define()
             restTimer = Set({ "off", "remaining", "elapsed", "next" }) })
     end
 
-    g = Group("auction", "Auction House", { page = "auction" })
+    g = Group("auction", "Gold Ledger", { page = "goldLedger" })
     Switches(g, { "auctionPosting", "mailGoldSummary", "workshopAutoScan" })
 
     g = Group("restock", "Vendor restocking", { page = "restock",
@@ -1938,7 +1943,7 @@ local function Define()
     do
         local AS, MS = R.Adventure and R.Adventure.Store, R.MenuStyle
         Table(g, { "ui", "adventure" }, AS and { DEFAULTS = AS.DEFAULTS, LIMITS = AS.LIMITS_UI },
-            { "trackerCustomLook", "trackerPadding", "trackerStrata", "trackerFont", "trackerTextScale", "trackerTextColorOn", "trackerTextColor" },
+            { "trackerCustomLook", "trackerPadding", "trackerFrameScale", "trackerStrata", "trackerFont", "trackerTextScale", "trackerTextColorOn", "trackerTextColor" },
             { trackerStrata = AS and AS.STRATA_SET })
         Table(g, { "ui", "adventureTrackerLook" }, AS and MS and { DEFAULTS = AS.LOOK_DEFAULTS, LIMITS = MS.LIMITS } or nil, LOOK, LOOK_ENUMS)
     end
@@ -1965,7 +1970,7 @@ local function Define()
     do
         local PL = R.PinsLook
         Table(g, { "ui", "partyPins" }, PL and { DEFAULTS = PL.PREF_DEFAULTS } or nil,
-            { "localClick", "partyClick", "labels", "minimap", "minimapLabels", "wayAlso", "toolbar", "npcSearch", "npcFilter" },
+            { "localClick", "partyClick", "labels", "minimap", "minimapLabels", "wayAlso", "toolbar", "npcSearch", "npcFilter", "toolbarOrder", "toolbarOff" },
             { localClick = ENUM.clicks, partyClick = ENUM.clicks, labels = ENUM.labels, minimapLabels = ENUM.minimapLabels })
         Table(g, { "ui", "pinsBroker" }, PL and PL.Bar, { "text", "icon", "customColor", "color", "flash", "flashSeconds", "flashColor" },
             { text = ENUM.barText })

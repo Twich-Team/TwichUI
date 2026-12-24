@@ -18,8 +18,8 @@
 -- A bounded draft/undo history lives only in this editor. Save validates and atomically applies the active profile layout.
 
 local R = TwichUI
+local function NewDesigner(profileHook, onHeightChanged)
 local D = {}
-R.WorkshopWorthDesigner = D
 
 local W = 644
 local LIST_W, COL_X, MOCK_W = 232, 276, 348
@@ -94,8 +94,12 @@ local function Relayout()
     queued = true
     C_Timer.After(0, function()
         queued = false
-        local UI = R.SettingsUI
-        if UI and UI.Refresh then UI.Refresh() end
+        if onHeightChanged then
+            if f and f:IsVisible() then onHeightChanged(height) end
+        else
+            local UI = R.SettingsUI
+            if UI and UI.Refresh then UI.Refresh() end
+        end
     end)
 end
 
@@ -159,6 +163,7 @@ local function Commit(list, text)
     return Change(v, text)
 end
 function D.Save()
+    if onHeightChanged and R.SettingsCenter.reviewPrivacy then return false end
     local v = D.Draft(); if not v then return false end
     if not Equal(base, WL().Get()) then Say("Your saved layout changed. Cancel to use it before editing again.", "warn"); D.Refresh(); return false end
     local ok, why = WL().Set(v)
@@ -233,7 +238,7 @@ function D.SetText(id, text, color)
         return false
     end
     if Equal({ enabled = true, lines = out }, { enabled = true, lines = D.Draft().lines }) then return true end
-    return Commit(out, color and "Heading colour changed." or "Heading text changed.")
+    return Commit(out, color and "Heading color changed." or "Heading text changed.")
 end
 
 function D.RemoveLine(id)
@@ -580,6 +585,7 @@ local function BuildList(L)
     BuildExtras(L)
     local G = Wg()
     local pal = G.pal
+    local components,theme=R.DesignComponents,R.QuietForged.Context(f)
     for i, t in ipairs(L.TYPES) do
         local b = CreateFrame("Button", nil, f, "BackdropTemplate")
         b:SetSize(LIST_W, 30)
@@ -596,13 +602,10 @@ local function BuildList(L)
         b.label:SetPoint("LEFT", 50, 0)
         b.label:SetWidth(LIST_W - 40)
         b.label:SetWordWrap(false)
-        b.grip = G.Text(b, "meta"); b.grip:SetPoint("LEFT", 8, 0); b.grip:SetText("::")
+        b.grip = components.DragHandle(theme,b,24);b.grip:SetPoint("LEFT",0,0);b.grip:EnableMouse(false)
         b.plus = G.Text(b, "body"); b.plus:SetPoint("RIGHT", -10, 0); b.plus:SetText("+")
-        b.check = b:CreateTexture(nil, "OVERLAY")
-        b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-        b.check:SetSize(18, 18)
+        b.check = components.StatusIcon(theme,b,"success",18)
         b.check:SetPoint("RIGHT", -6, 0)
-        b.check:SetDesaturated(true)
         b:RegisterForDrag("LeftButton")
         b:SetScript("OnClick", function(self)
             if self.added then D.Select(self.id) else D.AddLine(self.id) end
@@ -778,7 +781,11 @@ function D.Refresh()
     for i, sw in ipairs(f.swatches) do At(sw, COL_X + 44 + (i - 1) * 30, sy + 156) end
     local bottom = math.max(listY + 22, sy + (isText and 196 or (entry and 112 or 44)), 530)
     At(f.reset, 16, bottom); f.reset:SetWidth(LIST_W)
-    At(f.save, COL_X, bottom); At(f.cancel, COL_X + 112, bottom)
+    if onHeightChanged then
+        At(f.save, W - 358, 0); At(f.cancel, W - 246, 0)
+    else
+        At(f.save, COL_X, bottom); At(f.cancel, COL_X + 112, bottom)
+    end
     f.confirm:SetShown(resetPending)
     At(f.confirm, COL_X, bottom - 88); f.confirm:SetSize(MOCK_W, 80)
     f.confirmText:SetWidth(MOCK_W - 24)
@@ -816,7 +823,7 @@ function D.Build()
     f.catalogHeaders = {}
     for i = 1, 3 do f.catalogHeaders[i] = Add(G.Text(f, "section")); G.Color(f.catalogHeaders[i], pal.bronzeText) end
     f.noResults = Add(G.Text(f, "small")); f.noResults:SetText("No matching information.")
-    f.previewTitle = Add(G.Text(f, "title")); f.previewTitle:SetText("Live tooltip preview")
+    f.previewTitle = Add(G.Text(f, "title")); f.previewTitle:SetText("Example tooltip")
     f.search = Add(G.EditBox(f, LIST_W, 28)); f.search:SetAutoFocus(false)
     f.search:SetMaxLetters(100)
     f.search:SetScript("OnTextChanged", function(self) D.Search(self:GetText()) end)
@@ -918,6 +925,7 @@ function D.Build()
     f.invite:SetJustifyH("LEFT")
     f.invite:SetWordWrap(true)
     f.inviteButton = G.Button(f, "Open the designer", 160, "primary", function()
+        if onHeightChanged and R.SettingsCenter.reviewPrivacy then return end
         local launcher = Launcher()
         if not launcher then Say("The Workshop can't be loaded here.", "warn") D.Refresh() return end
         local ok, why = launcher.Load()
@@ -947,8 +955,14 @@ end
 
 -- A profile change brings another profile's layout: the selection belongs to the old one.
 if R.Profiles and R.Profiles.OnApply then
-    R.Profiles.OnApply("views", "workshop-worth-designer", function()
+    R.Profiles.OnApply("views", profileHook, function()
         draft, base, owner, undo, redo, selected, resetPending = nil, nil, nil, {}, {}, nil, false
-        D.Refresh()
+        if not onHeightChanged or (f and f:IsVisible()) then D.Refresh() end
     end)
 end
+
+return D
+end
+
+R.WorkshopWorthDesigner = NewDesigner("workshop-worth-designer")
+R.WorkshopWorthDesigner.New = NewDesigner

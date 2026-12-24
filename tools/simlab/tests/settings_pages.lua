@@ -11,9 +11,18 @@ test("every settings page opens through R:OpenSettings and constructs", function
     local failed, built = {}, 0
     for _, page in ipairs(K.list) do
         local ok, why = R:OpenSettings(page.key)
-        local view = UI.View(page.key)
-        local selected = UI.Selected()
-        local fine = ok and view ~= nil and selected == page.key
+        -- A page opens in the Settings Center or, when not rebuilt there, in the previous window.
+        local center = R.SettingsCenter
+        local view, selected, expected
+        if center and center.IsShown() then
+            view, selected = center.Workspace(), center.Selected()
+            -- Routes the Center deliberately sends elsewhere.
+            expected = page.key == "auction" and "goldLedger" or page.key
+            if page.key == "markers" then expected = "markersTarget" end
+        else
+            view, selected, expected = UI.View(page.key), UI.Selected(), page.key
+        end
+        local fine = ok and view ~= nil and selected == expected
         if fine then
             built = built + 1
         else

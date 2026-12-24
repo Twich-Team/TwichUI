@@ -298,10 +298,8 @@ K.Page({
 
         Header("Frame background and border", "The frame's background and border. It looks complete without EllesmereUI; EllesmereUI's and LibSharedMedia's textures are listed when they are there.")
         local lookReset = K.Appearance(NP.Look, "navigationLook", "frame",
-            "Shows the frame beside this window with sample values.", function()
-                local NF = R.NavFrame
-                if NF then if NF.PreviewShown() then NF.HidePreview() else NF.ShowPreview(R.SettingsAnchor and R.SettingsAnchor()) end end
-            end, "Reset the frame's background and border", "Puts the frame's background and border back to the defaults. Nothing else is changed.", toggle, On2)
+            nil, nil,   -- the Preview button above already shows the frame
+            "Reset the frame's background and border", "Puts the frame's background and border back to the defaults. Nothing else is changed.", toggle, On2)
         K.ResetButton("Reset navigation appearance", reset, function() NP.Reset("appearance") end,
             "Puts the frame's and the arrow's look and size, the text and the trail back to the defaults, with the frame's background and border. Their places, what navigation shows and a route being followed are kept.")
         for _, entry in ipairs(lookReset or {}) do reset[#reset + 1] = entry end

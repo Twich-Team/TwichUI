@@ -181,11 +181,14 @@ function D.Layout(f, view)
         if d.iconSource == "item" then
             local tex = ItemIcon(d.item)
             if tex == nil then
-                tex = QUESTION
                 WaitForIcon(d.item)
+                local file,l,r,t,b = RM.ArtTexture("reminder-breastplate",math.max(vw,vh))
+                f.art:SetTexture(file or QUESTION)
+                f.art:SetTexCoord(l or 0.08,r or 0.92,t or 0.08,b or 0.92)
+            else
+                f.art:SetTexture(tex)
+                f.art:SetTexCoord(0.08,0.92,0.08,0.92)
             end
-            f.art:SetTexture(tex)
-            f.art:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             f.art:SetVertexColor(1, 1, 1, 1)
         elseif R.Icons then
             R.Icons.Apply(f.art, d.icon, math.max(vw, vh))

@@ -485,7 +485,7 @@ assert(f.scale == 1, "back at full size when there is room")
 
 -- the other cards and windows know nothing of this file
 for _, file in ipairs({ "modules/Arrival.lua", "modules/WelcomeBack.lua", "modules/Welcome.lua", "modules/Training.lua",
-  "modules/FriendLogin.lua", "auction/Window.lua", "modules/RefreshmentsPanel.lua", "modules/RefreshmentsTrade.lua" }) do
+  "modules/FriendLogin.lua", "modules/RefreshmentsPanel.lua", "modules/RefreshmentsTrade.lua" }) do
   local h = assert(io.open(ROOT .. file, "r")); local text = h:read("*a"); h:close()
   assert(not text:find("ChronicleAppearance", 1, true), file .. " is not drawn from the Chronicle's appearance")
 end

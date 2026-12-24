@@ -268,9 +268,7 @@ local function Busy(f, allowOwnedWarning)
     end
     if AuctionHouseMultisellProgressFrame and AuctionHouseMultisellProgressFrame:IsShown() then return true end
     local w = R.Workshop
-    return (R.AuctionWindow and R.AuctionWindow.LifecycleBusy())
-        or (R.AuctionScan and R.AuctionScan.Busy())
-        or (w and w.Scan and w.Scan.Busy())
+    return (w and w.Scan and w.Scan.Busy())
         or (f.DialogOverlay and f.DialogOverlay:IsShown())
         or (f.BuyDialog and f.BuyDialog:IsShown())
         or not AuctionHouseFrameDisplayMode

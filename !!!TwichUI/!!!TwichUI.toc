@@ -228,10 +228,12 @@ modules\MenuStyle.lua
 # Approved Quiet Forged system and production compatibility adapters.
 design\Tokens.lua
 design\Theme.lua
+design\Appearance.lua
 design\Components.lua
 design\Interaction.lua
 design\ListMarker.lua
 design\MediaSelectors.lua
+design\EntitySelector.lua
 design\ColorPicker.lua
 design\Sound.lua
 design\Production.lua
@@ -436,6 +438,7 @@ reminders\BuffVisuals.lua
 reminders\Controller.lua
 reminders\Share.lua
 reminders\ShareUI.lua
+setup\SharingHub.lua
 
 # Healer Watch: one healer's mana, confirmed drinking and recent mana-related chat in a small panel, in five-player
 # dungeons by default (off until turned on). The healer is the one with the Healer role, or the one you choose for the
@@ -524,10 +527,8 @@ execute\Config.lua
 execute\Ellesmere.lua
 execute\Display.lua
 
-# Sell from Bags: Auction House posting tab (uses the Chronicle palette)
+# Posting arithmetic used by the Auction House sell page, and the Auction House host
 auction\Price.lua
-auction\Scan.lua
-auction\Window.lua
 auction\Host.lua
 auction\Diagnose.lua
 # The gold ledger's recorder: gold gained and spent, kept while the Workshop is on, even with the Workshop not loaded (auction\Ledger.lua; docs/workshop/gold-ledger.md)

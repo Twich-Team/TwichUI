@@ -314,9 +314,13 @@ Lab.Step("disclosures and navigation", function()
         if v and row.kind == "dropdown" and row:Shown() and row:Enabled() then
             UI.Navigate(key, row.id)
             v.control:Click()
-            Lab.Check("interact", "dropdown opens " .. row.id, true, W.MenuShown())
-            W.CloseMenu()
-            Lab.Check("interact", "dropdown closes " .. row.id, false, W.MenuShown())
+            local function MenuOpen()
+                if v.media then return v.control:ReviewDetails().shown end
+                return W.MenuShown()
+            end
+            Lab.Check("interact", "dropdown opens " .. row.id, true, MenuOpen())
+            if v.media then v.control:CloseMenu() else W.CloseMenu() end
+            Lab.Check("interact", "dropdown closes " .. row.id, false, MenuOpen())
             break
         end
     end
@@ -393,26 +397,32 @@ Lab.Step("disclosures and navigation", function()
         end
     end
     if key == "overview" then
-        local hero = view.hero
+        local home = view.hero
+        home.editorial[2]:Click()
+        Lab.Check("interact", "Explore has a dedicated route", "explore", UI.Selected())
+        local hero = UI.View("explore").hero
         hero.find:SetText("zzzznoexistingfeaturezzzz")
         Lab.Settle(.1)
         Lab.Check("interact", "local no-result search", true, hero.empty:IsShown())
         hero.find:SetText("reminders")
         Lab.Settle(.1)
-        local shown = 0
-        for _, cell in ipairs(hero.grid) do if cell:IsShown() then shown = shown + 1 end end
+        local shown, selected = 0, nil
+        for _, cell in ipairs(hero.grid) do if cell:IsShown() then shown = shown + 1; selected=cell end end
         Lab.Check("interact", "local feature search", 1, shown)
-        hero.find:SetText("")
-        Lab.Settle(.1)
-        hero.all:Click()
-        Lab.Check("interact", "all features", "explore", hero.shown)
-        hero.all:Click()
-        Lab.Check("interact", "back home", "home", hero.shown)
-        for _, mode in ipairs({ "appearance", "changed" }) do
-            hero.views[mode]:Click()
-            Lab.Check("interact", "home action " .. mode, mode, hero.shown)
+        if selected then
+            selected:Click()
+            Lab.Check("interact", "feature inspector selection", selected.page.key, hero.selected and hero.selected.key)
+            hero.inspector:Click()
+            Lab.Check("interact", "configure opens stable route", selected.page.key, UI.Selected())
         end
-        hero.shown = "home"
+        UI.Navigate("explore");hero.find:SetText("");hero.all:Click()
+        Lab.Check("interact", "back home", "overview", UI.Selected())
+        home.editorial[1]:Click()
+        Lab.Check("interact", "appearance destination", "globalAppearance", UI.Selected())
+        UI.Navigate("overview")
+        home.views.changed:Click()
+        Lab.Check("interact", "home changed settings", "changed", home.shown)
+        home.shown,home.utilities = "home",false
         UI.Layout(view)
         Lab.Check("state", "Home actions preserve settings", changed, #K.Changed())
         scroll:SetVerticalScroll(0)

@@ -270,9 +270,13 @@ function builders.Controls(p)
     local value = At(Text(right, "72%", "controlLabel"), right, 0, 395)
     At(C.Slider(ctx, right, 300, 0, 100, 1, 72, function(v) value:SetText(math.floor(v) .. "%"); Set("Slider: " .. math.floor(v)) end), right, 0, 424)
     Info(right, "Drag the slider or use the mouse wheel over it.", 455)
-    Heading(left, "Scrollbar", 294)
+    Heading(left, "Scrollbar · standard and compact", 294)
+    local narrow, narrowEntries = C.Scroll(ctx, left, "compact")
+    narrow:SetSize(120, 150); narrow:SetPoint("TOPRIGHT", left, "TOPRIGHT", -(D.Tokens.geometry.scrollbarWidth + D.Tokens.geometry.scrollbarGap), -338)
+    narrowEntries:SetHeight(12 * 30)
+    for i = 1, 12 do At(Text(narrowEntries, "Compact row " .. i, "supporting"), narrowEntries, 4, (i - 1) * 30 + 6) end
     local specimen, entries = C.Scroll(ctx, left)
-    specimen:SetPoint("TOPLEFT", left, "TOPLEFT", 0, -338); specimen:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -(D.Tokens.geometry.scrollbarWidth + D.Tokens.geometry.scrollbarGap + 4), 8)
+    specimen:SetPoint("TOPLEFT", left, "TOPLEFT", 0, -338); specimen:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -(D.Tokens.geometry.scrollbarWidth + D.Tokens.geometry.scrollbarGap + 164), 8)
     entries:SetHeight(12 * 30); review.specimen = specimen
     for i, name in ipairs({ "Weapons", "Armor", "Containers", "Consumables", "Trade Goods", "Recipes", "Gems", "Quest Items", "Miscellaneous", "Mounts", "Companions", "Reagents" }) do
         At(Text(entries, name, "body"), entries, 8, (i - 1) * 30 + 4)
@@ -707,7 +711,15 @@ function builders.Diagnostics(p)
     for i, key in ipairs(keys) do
         local y = 994 + (i - 1) * 72
         local frame = At(C.Frame(ctx, "Frame", p), p, 0, y); frame:SetSize(64, 64)
-        local t = C.Art(ctx, frame, key); t:SetAllPoints()
+        local glyph, nominal = key:match("^Editor/(.-)_(%d+)$")
+        if glyph then
+            local t = frame:CreateTexture(nil, "ARTWORK"); t:SetPoint("CENTER")
+            ctx:Bind(frame, function()
+                C.PaintEditorGlyph(ctx, t, frame, glyph, tonumber(nominal) / D.PixelsPerUnit(frame))
+            end)
+        else
+            local t = C.Art(ctx, frame, key); t:SetAllPoints()
+        end
         At(Text(p, key, "controlLabel"), p, 76, y + 5)
         At(Text(p, ctx.assets[key], "supporting", "supportText"), p, 76, y + 28)
     end
@@ -1490,15 +1502,23 @@ local function RunPoses(t, first, last)
         end
         for role,spec in pairs(D.Tokens.typography) do if type(spec)=="table" then t:Fact("token.font."..role,spec.font); t:Fact("token.size."..role,ctx:Get("typography."..role..".size")) end end
         t:Fact("texture.status.legend","assigned=texture path set; visual check pending")
-        local assignedInputs=0
+        local assignedInputs, assignedGlyphs=0,{}
         for key,value in pairs(ctx.assets) do
+            local glyph,nominal=key:match("^Editor/(.-)_(%d+)$")
             if key:match("^Controls/text_field") and value=="assigned; visual check pending" then
                 assignedInputs=assignedInputs+1
+            elseif glyph and value=="assigned; visual check pending" then
+                assignedGlyphs[glyph]=assignedGlyphs[glyph] or {}
+                assignedGlyphs[glyph][#assignedGlyphs[glyph]+1]=tonumber(nominal)
             else
                 t:Fact("texture."..key,value=="assigned; visual check pending" and "assigned" or ShortAsset(value))
             end
         end
         t:Fact("texture.input.assigned.count",assignedInputs)
+        for glyph,sizes in pairs(assignedGlyphs) do
+            table.sort(sizes)
+            t:Fact("texture.Editor/"..glyph..".assigned",table.concat(sizes,","))
+        end
         for role,row in pairs(ctx:FontAudit()) do
             t:Fact("font."..role..".requested",row.requested:match("[^/\\]+$")); t:Fact("font."..role..".exact",row.assigned); t:Fact("font."..role..".fallback",row.locale); t:Fact("font."..role..".mismatch",row.failed)
             t:Check(row.failed==0,"Font assignment matches for "..role)

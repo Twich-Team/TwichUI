@@ -547,11 +547,7 @@ local function OnButtonLeave()
     C_Timer.After(HOVER_GRACE, RecheckHover)
 end
 
-local function BuildButton(kind)
-    local b = CreateFrame("Button", nil, container, "SecureActionButtonTemplate")
-    b:RegisterForClicks("LeftButtonUp", "LeftButtonDown")   -- the game's setting for use on key down decides which fires
-    b.label, b.rule, b.use = kind.label, kind.rule, kind.use
-
+local function ButtonArt(b, label)
     local well = b:CreateTexture(nil, "BACKGROUND")
     well:SetAllPoints()
     well:SetColorTexture(0.08, 0.06, 0.045, 0.85)
@@ -560,9 +556,16 @@ local function BuildButton(kind)
         left = b:CreateTexture(nil, "OVERLAY"), right = b:CreateTexture(nil, "OVERLAY") }
     b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     b.name:SetPoint("CENTER")
-    b.name:SetText(kind.label)
+    b.name:SetText(label)
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+end
+
+local function BuildButton(kind)
+    local b = CreateFrame("Button", nil, container, "SecureActionButtonTemplate")
+    b:RegisterForClicks("LeftButtonUp", "LeftButtonDown")   -- the game's setting for use on key down decides which fires
+    b.label, b.rule, b.use = kind.label, kind.rule, kind.use
+    ButtonArt(b, kind.label)
     local hot = b:CreateTexture(nil, "HIGHLIGHT")
     hot:SetAllPoints()
     hot:SetColorTexture(1, 0.9, 0.6, 0.12)
@@ -609,6 +612,21 @@ local function Style(button, choice)
     button.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
     local z = F.Get("zoom") / 100
     button.icon:SetTexCoord(z, 1 - z, z, 1 - z)
+end
+
+-- The settings preview uses the same icon, edge and count styling as a filled
+-- gameplay button, on an ordinary frame with no click action or secure attributes.
+function F.DrawSample(parent, frame, texture, count)
+    if not frame then
+        frame = CreateFrame("Frame", nil, parent)
+        ButtonArt(frame, "")
+    end
+    frame.icon:SetTexture(texture)
+    frame.icon:Show()
+    frame.name:Hide()
+    frame.count:SetText(F.Get("showCount") and count or "")
+    Style(frame, true)
+    return frame
 end
 
 -- Points a button at a choice (or at nothing). Out of combat only: it sets secure attributes.

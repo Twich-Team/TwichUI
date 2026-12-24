@@ -249,6 +249,14 @@ end
 -- This character, as profiles know it: "Name - Realm".
 function PF.Character() return me end
 
+-- The stored association is an identity, not a player-facing label. Keep the
+-- actual key for every lookup, including historical Forever server labels.
+function PF.CharacterDisplayName(identity)
+    if not IdentityText(identity) then return "Unknown character" end
+    local name = identity:match("^(.-)%s+%-%s+") or identity:match("^([^%s%-]+)%-[^%s]+$") or identity
+    return name ~= "" and name or "Unknown character"
+end
+
 -- Every usable profile name, sorted without regard to case.
 function PF.List()
     local _, state, profiles = Store()
@@ -642,6 +650,19 @@ function PF.Delete(name)
     return true, "delete"
 end
 
+-- Chooses the profile that a character with no choice of its own starts with. Changes no option and no
+-- character's choice, so it is allowed in combat.
+function PF.SetNewCharacterProfile(name)
+    local ok, code = Guard(false)
+    if not ok then return false, code end
+    if not Exists(name) then return false, "not-found" end
+    local _, state = Store()
+    if state.newCharacters == name then return false, "unchanged" end
+    state.newCharacters = name
+    Changed("default")
+    return true, "default", { name = name }
+end
+
 -- Forgets which profile another character chose, so that a profile only it used can be deleted. The
 -- character then starts with the profile new characters use, as one with no choice does. Refused for this
 -- character (its choice is the profile in use), and for a name that isn't a recorded choice. Changes no
@@ -700,7 +721,7 @@ local EXPLAIN = {
 function PF.Explain(code, users)
     if code == "in-use" and type(users) == "table" and #users > 0 then
         local shown = {}
-        for i = 1, math.min(#users, 5) do shown[i] = users[i] end
+        for i = 1, math.min(#users, 5) do shown[i] = PF.CharacterDisplayName(users[i]) end
         local more = #users > 5 and (" and %d more"):format(#users - 5) or ""
         return ("It can't be deleted while %s use%s it. Switch %s to another profile first."):format(
             table.concat(shown, ", ") .. more, #users == 1 and "s" or "", #users == 1 and "that character" or "those characters")
@@ -982,7 +1003,21 @@ function PF.PreviewSnapshot(id,raw)
     recoveryPlan={id=recoverySerial,restore=true,snapshot=id,name=name,player=player,realm=realm,guid=guid,
         generation=generation,source=Extract(),target=snapshot,state=P.DeepCopy(state),keys=P.DeepCopy(keys),
         binding=V and V.Binding(guid)}
-    return true,recoverySerial,{profile=name,key=me,operation="restore-as-new"}
+    -- Review exactly the prepared profile that ConfirmRecovery would apply. Return counts
+    -- of differing top-level choices only; snapshot data and account preferences stay private.
+    local incoming, changes = Prepare(snapshot.data), {}
+    for _, group in ipairs(GROUPS) do
+        local current, target = recoveryPlan.source[group], incoming[group]
+        local count = 0
+        for key, value in pairs(current) do
+            if not Equal(value, target[key]) then count = count + 1 end
+        end
+        for key in pairs(target) do
+            if current[key] == nil then count = count + 1 end
+        end
+        changes[group] = count
+    end
+    return true,recoverySerial,{profile=name,key=me,operation="restore-as-new",changes=changes}
 end
 
 local function SafeLabel(value)

@@ -30,9 +30,10 @@ end
 
 local function OutText(o)
     local who, name = RS.Short(o.target), o.name
-    local frac = (o.total or 0) > 0 and (o.sent or 0) / o.total or 0
+    local _, _, frac = R.Share.OutgoingStatus(o)
     if o.stage == "offered" then return ("Waiting for %s to accept \"%s\"..."):format(who, name), 0
-    elseif o.stage == "sending" or o.stage == "delivered" then
+    elseif o.stage == "delivered" then return ("Waiting for %s to confirm receipt..."):format(who), frac
+    elseif o.stage == "sending" then
         return ("Sending \"%s\" to %s: %d%%"):format(name, who, Percent(frac)), frac
     elseif o.stage == "done" then return ("%s has \"%s\"."):format(who, name), 1
     end
@@ -259,6 +260,11 @@ end
 ---------------------------------------------------------------------------
 function UI.Open(id)
     if not R:OpenSettings("reminders") then return end
+    local center=R.SettingsCenter
+    if id and center and center.IsShown() and center.Selected()=="reminders" then
+        local workspace=center.Workspace()
+        if workspace and workspace.SelectReminder then workspace:SelectReminder(id);return end
+    end
     local page = R.RemindersPage
     if id and page and page.Select and RM.Get(id) then
         local ok, err = pcall(page.Select, id)

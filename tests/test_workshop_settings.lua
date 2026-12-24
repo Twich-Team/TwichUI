@@ -117,7 +117,7 @@ local headers = {}
 for _, row in ipairs(K.pages.workshop.rows) do
     if row.kind == "header" then headers[#headers + 1] = row:GetName() end
 end
-assert(table.concat(headers, "|") == "General|Auction House|Tooltip Designer|Market Data|Crafting & Shopping")
+assert(table.concat(headers, "|") == "General|Price preferences|Auction House|Tooltip Designer|Market Data|Crafting & Shopping")
 assert(K.pages.workshop.def.hostAfter == "Tooltip Designer")
 -- Market descriptions use real source summaries, with honest empty/future states.
 local status = {}

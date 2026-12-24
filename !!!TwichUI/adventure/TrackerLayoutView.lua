@@ -110,7 +110,7 @@ local function Portraits(entry, data, part, size)
     return n * (step + 3) + (extra > 0 and 35 or 0), step
 end
 
-local function PaintPart(entry, part, data, maxWidth)
+local function PaintPart(entry, part, data, maxWidth, styleText)
     local id, scale = part.id, part.size / 100
     local value = L.Value(id, data)
     if id == "portraits" and #data.bosses == 0 or id ~= "emblem" and not value then return 0, 0 end
@@ -142,10 +142,12 @@ local function PaintPart(entry, part, data, maxWidth)
         return w, math.max(20, 22 * scale)
     end
     R.CraftLook.Font(entry.text, math.floor((id == "name" and 18 or 13) * scale), id == "name")
+    if styleText then styleText(entry.text) end
     entry.text:SetText((part.label and id ~= "name" and L.BY_ID[id][2] .. " " or "") .. tostring(value))
     entry.text:ClearAllPoints()
     if id == "route" then
         local controls = entry.map and 104 or 0
+        if styleText then R.CraftLook.Font(entry.note, 12, false); styleText(entry.note) end
         entry.note:SetText(data.routeNote or "")
         local w = math.min(maxWidth, math.max(290,
             math.min(415, entry.note:GetUnboundedStringWidth() / 2 + 40),
@@ -162,14 +164,16 @@ local function PaintPart(entry, part, data, maxWidth)
     end
     local offset = iconSize > 0 and iconSize + 4 or 0
     entry.text:SetPoint("LEFT", offset, 0)
-    local w = math.min((id == "name" or id == "nextBoss") and 234 or 184,
-        math.ceil(entry.text:GetUnboundedStringWidth()) + 2)
+    -- The cap grows with the text, and a little slack covers the client measuring a scaled
+    -- string slightly narrower than it draws it (which cut the dungeon name short).
+    local w = math.min(((id == "name" or id == "nextBoss") and 234 or 184) * math.max(1, scale),
+        math.ceil(entry.text:GetUnboundedStringWidth() * 1.04) + 4)
     if id == "time" then w = math.max(w, math.ceil(54 * scale)) end
     entry.text:SetWidth(w)
-    return w + offset, math.max(23, 24 * scale)
+    return w + offset, math.max(23, 24 * scale, styleText and entry.text:GetStringHeight() + 4 or 0)
 end
 
-function L.View(parent, actions)
+function L.View(parent, actions, styleText)
     local view = CreateFrame("Frame", nil, parent)
     view.parts = {}
     function view:Paint(layout, data, maxWidth)
@@ -185,7 +189,7 @@ function L.View(parent, actions)
                     local id = part.id
                     local entry = self.parts[id] or Part(self, id, actions)
                     self.parts[id] = entry
-                    local w, h = PaintPart(entry, part, data, maxWidth)
+                    local w, h = PaintPart(entry, part, data, maxWidth, styleText)
                     if w > 0 then
                         entry:SetSize(w, h)
                         entry:Show()

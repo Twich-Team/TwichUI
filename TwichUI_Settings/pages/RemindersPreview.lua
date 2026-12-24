@@ -3,10 +3,10 @@
 local R = TwichUI
 local PV = {}
 R.RemindersPreview = PV
-local WIDTH, PAD, BOX_H = 318, 16, 360
-local PANEL_H, BOX_Y = 666, 66
+local WIDTH, PAD, BOX_H = 318, 16, 204
+local PANEL_H, BOX_Y = 510, 66
 local f, hooks
-local enabled = true -- session preference; never written to the reminder or profile
+local enabled = false -- session preference (larger companion is optional; inline sample is always available); never written to the reminder or profile
 local function Wg() return R.SettingsMaterial.ReminderWidgets end
 local function D() return R.ReminderDisplay end
 
@@ -22,7 +22,7 @@ local function Build()
     M.HeaderBand(f, 60)
     f.connector = M.FrameConnector(f, 44)
     f.title = G.Text(f, "heading"); f.title:SetPoint("TOPLEFT", PAD, -16); f.title:SetWidth(WIDTH - 64)
-    f.title:SetText("Live preview")
+    f.title:SetText("Reminder preview")
     M.ReminderFont(f.title, 21, true)
     f.sub = G.Text(f, "body"); f.sub:SetPoint("TOPLEFT", PAD, -42); f.sub:SetWidth(WIDTH - PAD * 2)
     f.sub:SetMaxLines(1)
@@ -213,9 +213,8 @@ function PV.Update(view, h)
     for _, child in ipairs({ f.box, f.hint, f.actual, f.fit, f.caption, f.visibility, f.live, f.show, f.showLabel, f.footerRule, f.state, f.modeWell, f.eye, f.backgroundPick, f.place }) do
         child:SetShown(not f.minimized)
     end
-    local anchor = R.SettingsAnchor and R.SettingsAnchor()
-    local panelHeight = math.max(PANEL_H, anchor and anchor:GetHeight() or 0)
-    BOX_H = panelHeight - (PANEL_H - 360)
+    local panelHeight = PANEL_H
+    BOX_H = panelHeight - (PANEL_H - 204)
     f.box:SetHeight(BOX_H)
     local mode = f.background or "dark"
     f.boxFace:SetShown(mode == "dark")

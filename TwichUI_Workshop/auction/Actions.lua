@@ -112,7 +112,6 @@ local function Idle()
     if ticket then return false,"Finish or dismiss the current review first." end
     if T.state=="unknown" then return false,"The last result is unknown. Check Blizzard before reopening the auctioneer; no automatic retry is safe." end
     if Q.Pending()>0 or not C_AuctionHouse.IsThrottledMessageSystemReady() then return false,"Wait for the current live request to finish." end
-    if R.AuctionWindow and R.AuctionWindow.LifecycleBusy() then return false,"Sell from Bags is busy." end
     return true
 end
 local function Review(p)
@@ -379,7 +378,6 @@ end
 local function Recheck(p)
     if not Current(p) then return false,"The auctioneer visit or interface changed." end
     local allowed,why=T.Capability(p.kind);if not allowed then return false,why end
-    if R.AuctionWindow and R.AuctionWindow.LifecycleBusy() then return false,"Sell from Bags became busy; dismiss this review and check Blizzard." end
     if not C_AuctionHouse.IsThrottledMessageSystemReady() or Q.Pending()>0 then return false,"The Auction House is busy." end
     local money=Money();if not money then return false,"Your money is unreadable." end
     if p.kind=="buyItem" then

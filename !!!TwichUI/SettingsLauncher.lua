@@ -1,6 +1,6 @@
 -- TwichUI: opening the settings window, and TwichUI's entry in the game's own options
 -- The settings window is its own addon, TwichUI_Settings, loaded the first time it is asked for (it is
--- load-on-demand and keeps no saved variables). Everything TwichUI does in play lives here in the core addon
+-- load-on-demand and keeps only release-discovery acknowledgements). Everything TwichUI does in play lives here in the core addon
 -- and never needs it: defaults, profiles, switches (Switches.lua) and each feature's own Get/Set.
 --
 --   R:OpenSettings(page, setting)  the one way to open it: loads it if needed, shows the one window (or brings
@@ -120,7 +120,7 @@ function R:OpenProfileRecovery()
     return result
 end
 
-function R:OpenSettings(page, setting, timing)
+local function OpenSettings(page, setting, timing, legacy)
     local started = timing and timing.now()
     local phase = R.SettingsUI and "already-loaded" or "cold-load"
     local ok, why = L.Load()
@@ -132,25 +132,42 @@ function R:OpenSettings(page, setting, timing)
         return false, why
     end
     L.failed = nil
-    local opened, err = pcall(R.SettingsUI.Open, page, setting, timing)
+    local center = R.SettingsCenter
+    local target = not legacy and center and center.CanOpen(page) and center or R.SettingsUI
+    if target == R.SettingsUI and center and center.IsShown() then center.Close() end
+    local opened, err = pcall(target.Open, page, setting, timing)
     if not opened then
         R.Fault("settings window", err)
-        R.Print("%s", L.Explain("ERROR"))
-        return false, "ERROR"
+        if center and target == center then
+            center.Close()
+            R.Print("The new Settings Center encountered an error. Opening the previous settings window.")
+            opened, err = pcall(R.SettingsUI.Open, page, setting, timing)
+            if not opened then R.Fault("previous settings window", err) end
+        end
+        if not opened then
+            R.Print("%s", L.Explain("ERROR"))
+            return false, "ERROR"
+        end
     end
+    if err == false then return false, "ERROR" end
     if page == "profiles" and NeedsProfileRecovery() then L.DeferProfileRecovery() end
     return true
 end
 
+function R:OpenSettings(page, setting, timing) return OpenSettings(page, setting, timing, false) end
+function R:OpenLegacySettings(page, setting, timing) return OpenSettings(page, setting, timing, true) end
+
 function R:CloseSettings()
+    if R.SettingsCenter then R.SettingsCenter.Close() end
     if R.SettingsUI then R.SettingsUI.Close() end
 end
 
 function R:ToggleSettings(page)
-    if R.SettingsUI and R.SettingsUI.IsShown() then R.SettingsUI.Close() else R:OpenSettings(page) end
+    if (R.SettingsCenter and R.SettingsCenter.IsShown()) or (R.SettingsUI and R.SettingsUI.IsShown()) then R:CloseSettings() else R:OpenSettings(page) end
 end
 
 function R.SettingsAnchor()
+    if R.SettingsCenter and R.SettingsCenter.IsShown() then return R.SettingsCenter.Frame() end
     local UI = R.SettingsUI
     if UI and UI.IsShown() then return UI.Frame() end
     return nil
@@ -173,7 +190,7 @@ end
 function L.Snapshot()
     local UI = R.SettingsUI
     return {
-        loaded = UI ~= nil, shown = UI ~= nil and UI.IsShown() or false, attempts = L.attempts,
+        loaded = UI ~= nil, shown = (R.SettingsCenter and R.SettingsCenter.IsShown()) or (UI ~= nil and UI.IsShown()) or false, attempts = L.attempts,
         failed = L.failed, launcher = L.category ~= nil,
     }
 end

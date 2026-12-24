@@ -1,0 +1,46 @@
+category,route,display name,status,art concept
+adventure,adventure,Adventure Center,generated,Explorers approaching sunlit ancient ruins
+adventure,adventureTracker,Dungeon Tracker,generated,Torchlit underground gate
+adventure,camping,Camping bar,generated,Outdoor campfire and camp pack
+adventure,fishing,Fishing,generated,Fishing rod by twilight mountain lake
+adventure,chronicle,Journey Chronicle,generated,Illustrated open journal and candle
+adventure,pins,Pins and Pings,generated,Red enamel waypoint on map
+adventure,navigation,Navigation,generated,Compass and winding trail
+adventure,npcs,Vendors and trainers,generated,Merchant stall and goods
+adventure,guildLocations,Guild Locations,generated,Neutral heraldic guild hall
+adventure,cozyBag,Cozy Sleeping Bag,generated,Green bedroll near hearth
+adventure,restedxp,RestedXP,generated,Blue field guide overlooking valley
+qol,food,Food and drink,generated,Rustic food and drink still life
+interface,mapToolbar,Map Toolbar,generated,Brass map tools and small map
+interface,worldMap,World Map,generated,Panoramic cartographic atlas with continents
+interface,targetArt,Target Portrait Decorations,generated,Dragon-carved medallion surrounding enemy silhouette
+interface,classPortrait,Class Portrait Decorations,generated,Ornate class heraldic portrait medallion
+interface,tooltips,Tooltips,generated,Inscribed item identification card and magnifier
+interface,chatClean,Chat cleaning,generated,Wax sealed letters sorted on desk
+combat,healerWatch,Healer Watch,generated,Blue mana vial and healer satchel
+combat,buffBack,Return the Favor,generated,Two hands exchanging subtle restorative blessing
+combat,mage,Mage,generated,Frost-blue spell tome and conjured water
+combat,classBars,Class Resource Bars,generated,Three gemstone channels red blue and gold
+combat,barGlows,Action Bar Glows,generated,One luminous carved spell stone among inert stones
+combat,executeRange,Execute Range,generated,Chipped red target shield with strike threshold motif
+combat,echoesOfFaith,Echoes of Faith,generated,Prayer beads and gentle golden holy light
+combat,markers,Markers,generated,Distinct colorful raid marker-like emblems on training banner
+alerts,notifications,Notifications,generated,Aged brass bell near glowing lantern
+alerts,reminders,Foresight,generated,Observatory crystal and parchment
+alerts,hazard,Hazard Alerts,generated,Warning beacon and dark environmental hazard
+economy,gear,Gear Comparison,generated,Two suits of armor and weighing scales
+economy,lootRolls,Loot Rolls,generated,Dice resting beside treasure chest
+economy,restock,Vendor Restocking,generated,Ordered reagents and inventory supply crate
+economy,junkMarking,Junk Marking,generated,Discard pile sorted on merchant worktable
+economy,workshop,Workshop,generated,Crafting workshop tools and glowing forge
+economy,magicInventory,Magic Inventory,generated,Organized satchel compartments with arcane sorting
+economy,auction,Auction House,generated,Merchant balance scales and coins
+qol,qol,Quality of Life,generated,Traveler's assorted practical helpers
+appearance,globalAppearance,Global Appearance,generated,Material swatches pigment pots and brass frame
+appearance,skins,Addon Skins,generated,Layered decorative panels and textile swatches
+profiles,profiles,Profiles,generated,Stacked wax-sealed character configuration folios
+profiles,sharing,Sharing,generated,Two parchment scrolls connected by a shared seal
+system,troubleshooting,Troubleshooting,generated,Workbench magnifier and calibration instrument
+home,overview,Home,existing,Existing editorial artwork; retain or revise only if justified
+home,explore,Explore,existing,Existing editorial artwork
+home,whatsNew,What's New,existing,Existing editorial artwork

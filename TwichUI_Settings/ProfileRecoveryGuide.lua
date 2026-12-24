@@ -6,6 +6,7 @@ local G = {}
 R.ProfileRecoveryUI = G
 
 local frame, stage, selected, token
+local reviewFixture -- Only the private, read-only Test Lab view supplies fixture text.
 local applying = false
 local CHOOSE = "Choose a saved profile…"
 local WIDTH, HEIGHT = 540, 450
@@ -32,9 +33,9 @@ end
 local function RefreshButtons()
     if not frame or not frame:IsShown() then return end
     local ready = not Combat()
-    frame.next:SetEnabled(stage == "done" or (ready and (stage == "review" or selected ~= nil)))
-    frame.retry:SetEnabled(ready)
-    frame.choice:SetEnabled(ready)
+    frame.next:SetEnabled(not reviewFixture and (stage == "done" or (ready and (stage == "review" or selected ~= nil))))
+    frame.retry:SetEnabled(not reviewFixture and ready)
+    frame.choice:SetEnabled(not reviewFixture and ready)
     frame.combat:SetShown(not ready and stage ~= "done")
 end
 
@@ -52,7 +53,7 @@ end
 
 local function Choose()
     ForgetPreview()
-    local details = PF.RecoveryDetails()
+    local details = reviewFixture or PF.RecoveryDetails()
     if not details then Done(); return end
     stage = "choose"
     frame.step:SetText("1 of 2 · Choose your profile")
@@ -65,11 +66,7 @@ local function Choose()
     RefreshButtons()
 end
 
-local function Review()
-    if Combat() then SetError("combat"); return end
-    local ok, result, summary = PF.PreviewRecovery(selected)
-    if not ok then SetError(result); return end
-    token = result
+local function RenderReview(summary)
     stage = "review"
     frame.step:SetText("2 of 2 · Review your choice")
     local explanation = summary.sameProfile
@@ -83,7 +80,16 @@ local function Review()
     RefreshButtons()
 end
 
+local function Review()
+    if Combat() then SetError("combat"); return end
+    local ok, result, summary = PF.PreviewRecovery(selected)
+    if not ok then SetError(result); return end
+    token = result
+    RenderReview(summary)
+end
+
 local function Next()
+    if reviewFixture then return end
     if stage == "done" then frame:Hide(); return end
     if stage == "choose" then if selected then Review() end; return end
     if Combat() then SetError("combat"); return end
@@ -95,7 +101,7 @@ end
 
 local function Choices()
     local list = {}
-    for _, name in ipairs(PF.List()) do list[#list + 1] = { label = name, value = name } end
+    for _, name in ipairs(reviewFixture and reviewFixture.profiles or PF.List()) do list[#list + 1] = { label = name, value = name } end
     return list
 end
 
@@ -127,6 +133,7 @@ local function Build()
     frame.body = Text("body", 96)
     frame.preserved = Text("controlLabel", 226)
     frame.choice = C.Dropdown(ctx, frame, WIDTH - 48, Choices, CHOOSE, function(value)
+        if reviewFixture then return end
         selected = PF.Exists(value) and value or nil
         frame.error:SetText(""); RefreshButtons()
     end, {searchable = true, maxRows = 7})
@@ -141,6 +148,7 @@ local function Build()
     frame.back = C.Button(ctx, frame, "Back", 84, "secondary", Choose)
     frame.back:SetPoint("BOTTOMLEFT", 22, 18)
     frame.retry = C.Button(ctx, frame, "Find automatically", 164, "secondary", function()
+        if reviewFixture then return end
         applying = true
         local ok, code, info = PF.TryAutomaticRecovery()
         applying = false
@@ -154,24 +162,45 @@ local function Build()
     frame:HookScript("OnHide", function()
         ForgetPreview(); selected = nil
         R:Off("PLAYER_REGEN_DISABLED", RefreshButtons); R:Off("PLAYER_REGEN_ENABLED", RefreshButtons)
-        R.SettingsLauncher.DeferProfileRecovery()
+        if reviewFixture then reviewFixture = nil else R.SettingsLauncher.DeferProfileRecovery() end
     end)
     if UISpecialFrames then table.insert(UISpecialFrames, "TwichUIProfileRecoveryGuide") end
 end
 
-function G.Open()
-    if not PF.NeedsRecovery() or Combat() then return false end
+local function OpenFrame()
     if not frame then Build() end
     if frame:IsShown() then frame:Raise(); return true end
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     if w and h and w > 0 and h > 0 then frame:SetScale(math.min(1, (w - 24) / WIDTH, (h - 24) / HEIGHT)) end
-    frame:Show(); Choose()
+    frame:Show()
     return true
 end
+
+function G.Open()
+    if not PF.NeedsRecovery() or Combat() or reviewFixture then return false end
+    if frame and frame:IsShown() then frame:Raise(); return true end
+    OpenFrame()
+    Choose()
+    return true
+end
+
+-- Render the existing guide with private Test Lab fixture labels only. No
+-- service calls or recovery tokens are used; all mutation actions are disabled.
+function G.OpenReview(fixture)
+    if not R.TestLab or not fixture or Combat() or G.IsShown() or PF.NeedsRecovery() then return false end
+    reviewFixture = fixture
+    OpenFrame()
+    selected = fixture.selected
+    if fixture.selected then
+        RenderReview({profile=fixture.selected,sameProfile=fixture.selected==fixture.preserved})
+    else Choose() end
+    return true
+end
+function G.ReviewActive() return reviewFixture ~= nil and G.IsShown() end
 
 function G.Frame() return frame end
 function G.IsShown() return frame ~= nil and frame:IsShown() end
 
 PF.OnChange(function()
-    if G.IsShown() and not applying and PF.Available() and stage ~= "done" then Done() end
+    if G.IsShown() and not reviewFixture and not applying and PF.Available() and stage ~= "done" then Done() end
 end)

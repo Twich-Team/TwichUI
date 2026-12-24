@@ -91,7 +91,7 @@ local page, tab
 for _, p in ipairs(S.pages) do
   if p.key == "hazard" then page = p elseif p.key == "hazardRules" then tab = p end
 end
-Check(page and page.group == "everyday" and page.kind == "page" and page.name == "Hazard alerts", "a page of its own under Everyday")
+Check(page and page.group == "alerts" and page.kind == "page" and page.name == "Hazard alerts", "a page of its own under Alerts")
 Check(tab and tab.parent == "Hazard alerts" and tab.kind == "hosted", "the rules are a tab of it")
 local sw = S.variables.TWICHUI_hazardAlerts
 Check(sw and sw:GetValue() == false and sw:GetDefaultValue() == false, "off by default")
@@ -149,7 +149,7 @@ c.LOADED.GTFO = nil
 
 -- the built-in list is empty and says so
 local shipped = rows["Shipped rules"]
-Check(shipped and shipped.value() == "None yet", "no built-in rule is claimed")
+Check(shipped and shipped.value() == "None shipped yet", "no built-in rule is claimed")
 
 -- Reset: the page's own settings only
 HZ.Add({ name = "Keep", spell = 1000, trigger = "applied", category = "high", throttle = 2 })

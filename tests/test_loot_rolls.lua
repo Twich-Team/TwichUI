@@ -1418,6 +1418,23 @@ do
   Check(LR.RemoveCondition(rid, { 2 }) and #LR.Rule(rid).conditions == 1, "removing a group removes everything in it")
   Check(not LR.RemoveCondition(rid, { 2 }) and not LR.RemoveCondition(rid, {}) and not LR.RemoveCondition(rid, { 1, 1 }), "removing what is not there does nothing")
 
+  -- Integrated shelf and condition drags preserve identities, limits and all nested data.
+  Fresh(); rid = Blank(); Cond(rid, "quality")
+  local _, ga = LR.AddGroup(rid); Cond(rid, "class", ga); Cond(rid, "bind", ga)
+  Check(LR.MoveCondition(rid, { 2, 2 }, { 2 }, 1) and LR.Rule(rid).conditions[2].conditions[1].type == "bind",
+    "same-group drag lands at its final position")
+  Check(LR.MoveCondition(rid, { 2, 1 }, {}, 1) and LR.Rule(rid).conditions[1].type == "bind",
+    "moving out of a group preserves the moved condition")
+  Check(not LR.MoveCondition(rid, { 3 }, { 3 }, 1), "a group cannot be moved into itself")
+  local _, nested = LR.AddGroup(rid, { 3 })
+  local _, other = LR.AddGroup(rid)
+  Check(not LR.MoveCondition(rid, { 3 }, other, 1) and LR.Rule(rid).conditions[3].conditions[2].type == "group",
+    "a too-deep move restores its original placement")
+  local second, third = Blank(), Blank()
+  Check(LR.MoveTo(third, 1) and LR.List()[1].id == third and LR.List()[2].id == rid and LR.List()[3].id == second,
+    "absolute priority preserves remaining order")
+  Check(not LR.MoveTo(third, 0) and LR.List()[1].id == third, "invalid priority changes nothing")
+
   -- emptying a group leaves the rule unfinished, never matching everything
   Fresh(); LR.Set("auto", true)
   rid = Blank(); local _, ge = LR.AddGroup(rid); Cond(rid, "quality", ge, { value = 2 }); LR.SetAction(rid, "greed"); LR.SetEnabled(rid, true)

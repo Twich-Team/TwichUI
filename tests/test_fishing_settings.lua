@@ -77,7 +77,7 @@ local function DrawAll(page, label)
 end
 
 local function Row(page, name)
-  for _, r in ipairs(page.rows) do if r:GetName() == name then return r end end
+  for _, r in ipairs(page.rows) do if r.kind ~= "header" and r:GetName() == name then return r end end   -- a section may share a control's name
 end
 
 ---------------------------------------------------------------------------
@@ -87,7 +87,7 @@ do
   local c, S = Client()
   local K, R = S.K, c.TwichUI
   local page = K.pages.fishing
-  Check(page and page.group == "everyday" and page.def.icon == "fishing", "Fishing is a page in Everyday, with its own icon")
+  Check(page and page.group == "adventure" and page.def.icon == "fishing", "Fishing is a page in Adventure, with its own icon")
   local listed = false
   for _, p in ipairs(K.SidebarOrder()) do if p.key == "fishing" then listed = true end end
   Check(listed, "it is in the page list, and so on Home's Explore features")
@@ -222,7 +222,9 @@ do
   local c, S = Client({ bound = false })
   local page = S.K.pages.fishing
   page.def.onShow()
-  Check(Row(page, "Your Fishing key").value() == "Not bound" and Row(page, "Your Fishing key").tone() == "warn", "no key bound: it says so, and how to bind one")
+  local key = Row(page, "Your Fishing key")
+  -- quiet, not a warning: a key is a convenience, and the words carry the state
+  Check(key.value() == "Not bound" and key.tone() == "quiet" and key.detail():find("Key Bindings > TwichUI", 1, true), "no key bound: it says so, and how to bind one")
 end
 
 ---------------------------------------------------------------------------

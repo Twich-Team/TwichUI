@@ -166,7 +166,8 @@ do
   end
   local ids, labels = Ids("background", "solid")
   assert(ids[1] == "none" and ids[2] == "solid" and labels.solid == "Solid color" and labels.none == "None")
-  assert(ids[3] == "Blizzard Tooltip" and ids[4] == "Blizzard Dialog Background", "the game's own come first, in order")
+  assert(ids[3] == "Quiet Forged" and ids[4] == "Blizzard Tooltip" and ids[5] == "Blizzard Dialog Background",
+    "the settings material, then the game's own, in order")
   local seen = {}
   for _, id in ipairs(ids) do assert(not seen[id], id .. " is listed once"); seen[id] = true end
   assert(not seen.None and not seen.Solid, "LibSharedMedia's None and Solid are ours already")
@@ -311,7 +312,7 @@ do
   assert(LSM:Register("statusbar", "Melli Copy", EUI_TEX .. "melli.tga"))   -- a pack registering the same file
   local ids, labels = {}, {}
   for i, ch in ipairs(MS.Choices("background", "solid")) do ids[i] = ch[1]; labels[ch[1]] = ch[2] end
-  assert(ids[8] == "eui:melli" and ids[9] == "eui:glass" and ids[10] == "eui:pixels-bg", "after the game's own, in EllesmereUI's order: " .. tostring(ids[8]))
+  assert(ids[9] == "eui:melli" and ids[10] == "eui:glass" and ids[11] == "eui:pixels-bg", "after the game's own, in EllesmereUI's order: " .. tostring(ids[9]))
   assert(labels["eui:melli"] == "Melli (ElvUI)" and labels["eui:pixels-bg"] == "Pixels Background", "by EllesmereUI's names")
   assert(not labels["eui:none"], "its None is ours already")
   assert(not labels["bar:Melli Copy"], "the same file isn't offered twice")

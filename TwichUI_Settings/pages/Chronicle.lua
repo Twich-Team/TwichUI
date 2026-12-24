@@ -39,7 +39,7 @@ K.Page({
             STRING, "12",
             R.Chronicle.Clock, R.Chronicle.SetClock,
             { { "12", "12-hour (3:45 PM)" }, { "24", "24-hour (15:45)" } })
-        Button("Journey Chronicle", "Open", function()
+        Button("Journey Chronicle", "Read journal", function()
             K.CloseOptions()
             if R.ChronicleWindow then R.ChronicleWindow:Show() end
         end, "Opens your Chronicle (same as typing /tui chronicle).")
@@ -67,7 +67,7 @@ K.Page({
         local Fonts = R.MenuStyle and R.MenuStyle.Fonts
         local resettable = {}
         local intro = Header("The Chronicle window", "How the Chronicle window looks: its background, border, text and accents. It changes nothing about what is recorded, your entries or notes, and not the zone arrival or Welcome Back cards. Changes show at once in the window if it is open; the defaults are the look it has always had.")
-        Button("Chronicle window", "Show or hide", function()
+        Button("Chronicle window", "Show or hide Chronicle", function()
             if R.ChronicleWindow then R.ChronicleWindow:Toggle() end
         end, "Shows your real Chronicle beside these settings so you can watch each change as you make it. It opens beside these settings; drag it by its title to move it aside. It only reads your entries. (The Open button on the Journey Chronicle page closes the settings first.)")
 

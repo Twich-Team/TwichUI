@@ -121,7 +121,7 @@ local page, tab
 for _, p in ipairs(S.pages) do
   if p.key == "restock" then page = p elseif p.key == "restockItems" then tab = p end
 end
-Check(page and page.group == "everyday" and page.kind == "page", "Vendor restocking is a page of its own under Everyday")
+Check(page and page.group == "economy" and page.kind == "page", "Vendor restocking is a page of its own under Inventory & Economy")
 Check(tab and tab.parent == "Vendor restocking" and tab.kind == "hosted", "its items are a tab of it")
 Check(S.variables.TWICHUI_restock and S.variables.TWICHUI_restock:GetValue() == false, "off by default")
 local mode = S.variables.TWICHUI_restockMode

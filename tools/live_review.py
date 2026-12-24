@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import re
@@ -16,16 +17,16 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tga"}
 NATIVE_REPORT = "Native report.txt"
 OFFLINE_LOG = "Regression results.txt"
 RUNNER_REPORT = "Runner report.json"
-MAX_REPORT_BYTES = 64_000
+MAX_REPORT_BYTES = 1_024_000
 MAX_REPORTS = 4
 SCRATCH_ROOT = re.compile(r"\s*(TwichUITestLabEvidenceDB|TwichUITestLabPassiveDB)\s*=\s*\{(.*)\}\s*", re.DOTALL)
 SCRATCH_SCHEMA = re.compile(r'\["schema"\]\s*=\s*([12])(?:\s*,|(?=\s*$))')
 SCRATCH_FIELD = re.compile(r'\s*\["(schema|finishedAt|suite|reportHex)"\]\s*=\s*(\d{1,12}|"[\w,.-]*")\s*(?:,|$)', re.ASCII)
 SCRATCH_LIST = re.compile(r'\s*,?\s*\["reports"\]\s*=\s*\{(.*)\}\s*,?\s*', re.DOTALL)
 SCRATCH_ROW = re.compile(r'\s*(?:\[[1-4]\]\s*=\s*)?\{([^{}]*)\}\s*(?:,|$)')
-CAPTURE_POSE = re.compile(r'\bcapture\.pose\.(\d{2})=([a-z0-9-]+)\b')
-CAPTURE_EPOCH = re.compile(r'\bcapture\.epoch\.\d{2}=(\d{1,12})\b')
-DESIGN_EPOCH = re.compile(r'\bcapture\.epoch\.(\d{2})=(\d{1,12})\b')
+CAPTURE_POSE = re.compile(r'\bcapture\.pose\.(\d{2,3})=([A-Za-z0-9-]+)(?=\s|$)')
+CAPTURE_EPOCH = re.compile(r'\bcapture\.epoch\.\d{2,3}=(\d{1,12})\b')
+DESIGN_EPOCH = re.compile(r'\bcapture\.epoch\.(\d{2,3})=(\d{1,12})\b')
 WOW_SCREENSHOT = re.compile(r'WoWScrnShot_(\d{6}_\d{6})(?:_\d+)?$', re.IGNORECASE)
 
 
@@ -33,6 +34,14 @@ def image_files(folder):
     if not folder.is_dir():
         return []
     return [p for p in folder.iterdir() if p.is_file() and not p.is_symlink() and p.suffix.lower() in IMAGE_SUFFIXES]
+
+
+def numbered(paths):
+    """Sort "NN-name" captures by number: by name, 100 would fall between 10 and 11."""
+    def key(path):
+        prefix = path.name.split("-", 1)[0]
+        return (int(prefix) if prefix.isdecimal() else -1, path.name)
+    return sorted(paths, key=key)
 
 
 def identity(path):
@@ -177,7 +186,7 @@ def design_report_matches(report, captures, expected):
 
 def archived_design_captures(out):
     captures = []
-    for i, path in enumerate(sorted(image_files(out / "Native screenshots")), 1):
+    for i, path in enumerate(numbered(image_files(out / "Native screenshots")), 1):
         prefix = f"{i:02d}-"
         if not path.name.startswith(prefix) or not path.stat().st_size:
             return []
@@ -392,6 +401,70 @@ def report_facts(report):
     return facts
 
 
+def settings_contact_sheets(index, originals, facts):
+    """Produce small, named workspace sheets from the paired native originals."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
+    except ImportError:
+        return [], "Contact sheets require Pillow (provided by package_design_review.py's script environment)."
+
+    groups = {}
+    for row, original in zip(index, originals):
+        category = row.get("category", "settings-other")
+        if not re.fullmatch(r"settings(?:center|-[a-z]+)", category):
+            category = "settings-other"
+        groups.setdefault(category, []).append((row, original))
+
+    def numeric(key):
+        return float(facts.get(key, [""])[0])
+
+    def preview(image, row):
+        # Native frame rects are expressed in the frame's own units; convert
+        # through the measured UIParent dimensions. Keep overlays and selected
+        # samples in full-screen thumbnails because they may extend outside.
+        if any(part in row["pose"] for part in ("font-browser", "color-picker", "healer-selection", "healer-docked", "search-", "sharing-scope", "reminders-guided-rules", "reminders-grouped-rules", "reminders-collection", "reminders-placement", "food-appearance-selector", "fishing-assistance", "theme-texture-browser")):
+            return image, "Full screen"
+        key = f"p{row['number']:02d}"
+        try:
+            x, y, w, h = map(float, facts[key + ".bounds"][0].split(","))
+            relative = numeric(key + ".scale") / numeric("effective.scale")
+            sx, sy = image.width / numeric("ui.width"), image.height / numeric("ui.height")
+            left, right = round(x * relative * sx), round((x + w) * relative * sx)
+            top, bottom = image.height - round((y + h) * relative * sy), image.height - round(y * relative * sy)
+            if 0 <= left < right <= image.width and 0 <= top < bottom <= image.height:
+                return image.crop((left, top, right, bottom)), "Window crop"
+        except (KeyError, ValueError, ZeroDivisionError, IndexError, OverflowError):
+            pass
+        return image, "Full screen"
+
+    sheets = []
+    title_font = ImageFont.load_default(size=22)
+    label_font = ImageFont.load_default(size=16)
+    tile_w, tile_h, gap = 720, 440, 16
+    for category, rows in groups.items():
+        for start in range(0, len(rows), 8):
+            batch = rows[start:start + 8]
+            sheet = Image.new("RGB", (2 * tile_w + 3 * gap, 56 + ((len(batch) + 1) // 2) * (tile_h + gap)), "#171819")
+            draw = ImageDraw.Draw(sheet)
+            draw.text((gap, 13), f"{category.replace('-', ' ').title()}  ·  {start + 1}–{start + len(batch)} of {len(rows)}", font=title_font, fill="#eadabb")
+            for i, (row, original) in enumerate(batch):
+                x, y = gap + (i % 2) * (tile_w + gap), 48 + (i // 2) * (tile_h + gap)
+                draw.rectangle((x, y, x + tile_w, y + tile_h), fill="#222426")
+                try:
+                    with Image.open(original) as source:
+                        thumb, mode = preview(source.convert("RGB"), row)
+                        thumb.thumbnail((tile_w - 12, tile_h - 51), Image.Resampling.LANCZOS)
+                        sheet.paste(thumb, (x + (tile_w - thumb.width) // 2, y + 5 + (tile_h - 51 - thumb.height) // 2))
+                except (UnidentifiedImageError, OSError):
+                    return [], "Contact sheets could not be rendered from these original image files. See the full visual index."
+                draw.text((x + 8, y + tile_h - 43), f"{row['number']:02d} · {row['pose']}", font=label_font, fill="#f0e6d2")
+                draw.text((x + 8, y + tile_h - 22), f"{mode} · {row.get('origin', 'origin unavailable')}", font=label_font, fill="#b3b0a7")
+            buffer = BytesIO()
+            sheet.save(buffer, format="JPEG", quality=88, subsampling=0, optimize=True)
+            sheets.append((f"Contact sheets/{category}-{start // 8 + 1:02d}.jpg", buffer.getvalue()))
+    return sheets, None
+
+
 def design_bundle(run, output, pending=False, quiet=False, image_transform=None):
     """Package the existing native collector's Design Studio run, including a machine-readable visual index."""
     report_path = run / NATIVE_REPORT
@@ -403,7 +476,7 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
         report = ""  # A stale or unrelated report must never accompany a different native run.
     captures = {int(i): name for i, name in CAPTURE_POSE.findall(report)}
     facts = report_facts(report)
-    images = sorted(image_files(run / "Native screenshots"))
+    images = numbered(image_files(run / "Native screenshots"))
     collector_index = (run / "Capture index.md").read_text(encoding="utf-8") if (run / "Capture index.md").is_file() else ""
     epochs = list(map(int, CAPTURE_EPOCH.findall(report)))
     paired = (isinstance(expected, int) and expected > 0 and (expected == 26 or facts.get("capture.expected") == [str(expected)]) and len(images) == expected and len(captures) == expected
@@ -414,6 +487,7 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
               and all(f"{image.name}) · {captures[number]}" in collector_index for number, image in enumerate(images, 1)))
     if not paired and not pending:
         raise ValueError("Design review needs the marked native captures and completed matching Test Lab report; use --pending-native for incomplete evidence")
+    settings_review = facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"], ["combatsettings"], ["economysettings"], ["adventuresettings"], ["acceptance"], ["finishing"])
     # Never silently relabel incomplete or unpaired screenshots as named poses.
     index = []
     payloads = []
@@ -431,6 +505,8 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
                 value = facts.get(f"p{number:02d}.{key}", [])
                 if len(value) == 1:
                     row[key] = value[0]
+            if settings_review and re.fullmatch(r"settings(?:center|-[a-z]+)", row.get("category", "")):
+                row["file"] = f"Native screenshots/{row['category']}/{number:02d}-{label}{img.suffix.lower()}"
             for phase in ("prepare", "settle"):
                 entries = facts.get(f"p{number:02d}.{phase}", [])
                 if len(entries) == 1:
@@ -452,7 +528,7 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
         index.append(row)
     image_note = ("Screenshots are high-quality review copies; per-image source and review dimensions are in Diagnostics.json. Native display diagnostics retain their original values. Original screenshots remain in the game Screenshots folder."
                   if image_transform else "Full-resolution original bytes are retained.")
-    title = "TwichUI production visual review" if facts.get("capture.surface") else "Design Studio visual review"
+    title = "TwichUI V2.5 Settings Center visual review" if settings_review else "TwichUI production visual review" if facts.get("capture.surface") else "Design Studio visual review"
     status = "Native captures paired with acknowledged poses; owner visual review pending." if paired else "Native capture incomplete or pending; no visual verdict."
     focused_migration = facts.get("capture.selection") in (["stabilization"], ["qualification"], ["tooltip"])
     input_note = ("Reminders tooltip evidence requires a guided native pointer sample. Capture origins identify synthetic fixtures and owner data. "
@@ -460,12 +536,29 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
                   "Hover/press poses are addon-owned visual-handler states; physical input and visual approval remain manual.")
     requested = facts.get("capture.requested", [str(expected or 26)])[0]
     coverage = "\n".join(f"- {key.removeprefix('coverage.')} · {', '.join(values)}" for key, values in sorted(facts.items()) if key.startswith("coverage."))
-    coverage_note = "\n\n## Pose coverage\n\n" + coverage if focused_migration and coverage else ""
+    coverage_note = "\n\n## Pose coverage\n\n" + coverage if (focused_migration or settings_review) and coverage else ""
+    sheets, sheet_note = settings_contact_sheets(index, images, facts) if settings_review and paired else ([], None)
+    visual_rows = []
+    if sheets:
+        visual_rows.append("## Contact sheets\n")
+        for path, _ in sheets:
+            visual_rows.append(f"- [{Path(path).stem}]({path.replace(' ', '%20')})")
+    elif sheet_note:
+        visual_rows.append(sheet_note + "\n")
+    seen_category = None
+    for row in index:
+        category = row.get("category", "Other")
+        if settings_review and seen_category != category:
+            visual_rows.append(f"\n## {category.replace('-', ' ').title()}\n")
+            seen_category = category
+        visual_rows.append(f"- {row['number']:02d} · {row['pose']} · [{row['original']}]({row['file'].replace(' ', '%20')})")
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "x", ZIP_DEFLATED, strict_timestamps=False) as archive:
         archive.writestr("Start Here.md", "# " + title + "\n\n" + status + "\n\nRead Visual index.md and Diagnostics.json. " + image_note + " " + input_note + "\n")
-        archive.writestr("Diagnostics.json", json.dumps({"schema": 1, "evidence": "native-paired" if paired else "pending-or-unpaired", "expected": expected, "facts": facts, "poses": index}, indent=2))
-        archive.writestr("Visual index.md", "# Visual index\n\n" + status + "\n\n" + "\n".join(f"- {row['number']:02d} · {row['pose']} · [{row['original']}]({row['file'].replace(' ', '%20')})" for row in index) + "\n")
+        archive.writestr("Diagnostics.json", json.dumps({"schema": 1, "evidence": "native-paired" if paired else "pending-or-unpaired", "expected": expected, "facts": facts, "poses": index,
+            "contact_sheets": [path for path, _ in sheets]}, indent=2))
+        for path, data in sheets: archive.writestr(path, data)
+        archive.writestr("Visual index.md", "# Visual index\n\n" + status + "\n\n" + "\n".join(visual_rows) + "\n")
         run_summary = next((line for line in report.splitlines() if line.startswith("run: ")), "Native runner result pending.")
         archive.writestr("Verification report.md", "# Verification\n\n" + status + f"\n\nCaptures: {len(images)}/{requested}.\n\n{run_summary}\n\nThe native report records diagnostics and errors. No simulator screenshots are counted." + coverage_note + "\n")
         for name in (OFFLINE_LOG, RUNNER_REPORT, "Run Status.md"):

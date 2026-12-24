@@ -534,8 +534,8 @@ function P.Capture(id)
     local now = MK.KeyText(id)
     f.now:SetText(now and ("Now: " .. now) or "No key yet.")
     f.remove:SetEnabled(now ~= nil)
-    local UI = R.SettingsUI
-    local win = UI and UI.Frame and UI.Frame()
+    local center, UI = R.SettingsCenter, R.SettingsUI
+    local win = center and center.IsShown() and center.Frame() or UI and UI.Frame and UI.Frame()
     f:ClearAllPoints()
     f:SetPoint("CENTER", win or UIParent, "CENTER", 0, 0)
     f:SetScale(win and (win:GetEffectiveScale() / UIParent:GetEffectiveScale()) or 1)
@@ -601,16 +601,16 @@ K.Page({
         K.Header("Markers", "Three separate things, each off until you turn it on and each on its own tab. None of them marks anything by itself: a marker is placed only when you press a key you chose, or click the bar.")
         K.Status("Target markers", function() return K.OnOff(Marks("markersTarget")) end, nil,
             "A key that marks your target with the next marker, in an order you choose.")
-        K.Button("Target markers", "Open", function() R:OpenSettings("markersTarget") end,
+        K.Button("Target markers", "Edit keys", function() R:OpenSettings("markersTarget") end,
             "The switch, the order of the markers and the keys for cycling target markers.")
         K.Status("World markers", function() return K.OnOff(Marks("markersWorld")) end, nil,
             "A key that places the next world marker at your mouse pointer, in an order you choose.")
-        K.Button("World markers", "Open", function() R:OpenSettings("markersWorld") end,
+        K.Button("World markers", "Edit keys", function() R:OpenSettings("markersWorld") end,
             "The switch, the order of the markers and the keys for placing world markers.")
         if R.MarkerBar then
             K.Status("Marker bar", function() return K.OnOff(Marks("markersBar")) end, nil,
                 "A bar of target markers that appears while you hold a key; click one to mark your target.")
-            K.Button("Marker bar", "Open", function() R:OpenSettings("markersBar") end,
+            K.Button("Marker bar", "Design bar", function() R:OpenSettings("markersBar") end,
                 "The switch, the key to hold, which markers are on the bar, and where it appears.")
         end
     end,

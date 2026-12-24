@@ -48,6 +48,27 @@ bash tools/simlab/loot.sh        # the Loot Rolls cards, rules, settings pages a
 
 Run the scripts with bash (`tools/simlab/x.sh` or `bash tools/simlab/x.sh`). Under zsh they stop before creating anything.
 
+## Screenshot review of the capture plan
+
+`bash tools/simlab/review.sh` renders the Test Lab's `acceptance` capture plan, one screen per launch, four at a time
+(about ten minutes for the whole set on four cores). Names or numbers narrow it (`review.sh world-map cards-qol`).
+`-s 1920x1080 -u 0.9` and `-s 3440x1440 -u 1.2` match a client at 0.64 effective scale. Seed the lab once with
+`bash tools/simlab/run.sh settings overview`. `SIMLAB_ASSETS=1` with `SIMLAB_WOW` adds the game's art on a machine that
+has the game. With the game's art, TwichUI's own fonts, icons, map paintings and raid markers draw as well, and
+the limits below about text and missing art no longer apply. Character data (item and spell names) is still absent.
+
+Trustworthy, compared with the native screenshots of `de20f0ca`: layout, spacing, frames, borders, TwichUI's own art and
+the Canvas grid and toolbar. Not trustworthy:
+
+- Text, without game art: every font is Friz Quadrata, so width, wrapping and truncation differ, and a check mark can draw as `?`.
+- Without game art: item and spell icons, map and zone paintings, raid markers, the navigation frame sample and unit
+  portraits are blank or missing. A preview that looks thin here may be rich in the client; check the native shot
+  before changing it.
+- The profile is new, so most features read as off and lists are samples.
+- Some states need a laid-out client: the Tooltip Designer's selected line and text states do not open here.
+
+A render is not native verification.
+
 ## Coverage summary (milestone closed 2026-10-30)
 
 **What works.** The real `!!!TwichUI` and `TwichUI_Settings` code loads in the simulator from a clean install; all 49 described
@@ -729,3 +750,7 @@ processes are fresh, stages are immutable within a script, and replay/incorrect
 expectation verdicts remain mandatory for selected controls. These checks do not
 establish real-client input, persistence or visual appearance. Measurements and
 serial/parallel parity are recorded in [the audit](testing-verification-audit.md).
+
+Two more limits of the screenshot review: page text draws over dialogs and popovers, which the client layers correctly,
+and the Tooltip Designer poses load the Workshop in the lab so that there are lines to select. An item the client has
+not loaded is named "Unknown" by the simulator; the client returns nothing and TwichUI falls back to its own name.

@@ -4,18 +4,21 @@
 local R = TwichUI
 local K = R.SettingsKit
 
+local function SaveLimit(copper, onSaved)
+    local RS = R.Restock
+    if type(copper) ~= "number" then return end
+    local max = RS.LIMITS.limit[2]
+    if copper > max then
+        R.Print("the spending limit can be at most %s; it wasn't changed.", RS.MoneyText(max))
+        return
+    end
+    if RS.Set("limit", math.floor(copper)) and onSaved then onSaved() end
+end
+
 -- The game's own money entry (a dialog with gold, silver and copper boxes), for the spending limit.
 local function EditLimit(onSaved)
     local RS = R.Restock
-    local function Save(copper)
-        if type(copper) ~= "number" then return end
-        local max = RS.LIMITS.limit[2]
-        if copper > max then
-            R.Print("the spending limit can be at most %s; it wasn't changed.", RS.MoneyText(max))
-            return
-        end
-        if RS.Set("limit", math.floor(copper)) and onSaved then onSaved() end
-    end
+    local function Save(copper) SaveLimit(copper, onSaved) end
     StaticPopupDialogs.TWICHUI_RESTOCK_LIMIT = {
         text = "Spend at most this much on restocking at one merchant visit. 0 means nothing is bought.",
         button1 = ACCEPT or "Accept", button2 = CANCEL or "Cancel",
@@ -109,11 +112,16 @@ K.Page({
             "Off: no limit of TwichUI's own; purchases are limited by the money you have.\n\nOn: one visit to a merchant spends at most the amount below on restocking, across all items together. It limits spending, not your targets: when it runs out, items higher in your list are bought first and the rest wait for another visit. 0 means nothing is bought.",
             RS.DEFAULTS.useLimit, function() return RS.Get("useLimit") end,
             function(value) RS.Set("useLimit", value and true or false) end), toggle, On)
-        Under(Button("Spending limit per visit", function() return RS.MoneyText(RS.Get("limit")) end, function()
+        local amount = Under(Button("Spending limit per visit", function() return RS.MoneyText(RS.Get("limit")) end, function()
             EditLimit(K.RefreshOverview)
-        end, "The most one merchant visit may spend on restocking. Click to change it in the game's gold, silver and copper boxes."),
+        end, "The most one merchant visit may spend on restocking. Type gold, silver and copper."),
             limit, function() return On() and RS.Get("useLimit") == true end,
             "Greyed out unless \"Limit spending per merchant visit\" is on.")
+        -- the settings center types the amount in place; other windows keep the button and the game's dialog
+        if amount then
+            amount.money = { get = function() return RS.Get("limit") end,
+                set = function(copper) SaveLimit(copper, K.RefreshOverview) end }
+        end
 
         Header("Restock items", "The items to keep, each with its own target and an on/off switch, and suggestions for your class's reagents.")
         Button("Restock items", "Edit", function() R:OpenSettings("restockItems") end,

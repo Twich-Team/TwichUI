@@ -178,9 +178,12 @@ local function ScanNewGlobals(owner)
     end
 end
 
-function ST:FindSettings()
+-- forBackup: come back to the backup's addon choice rather than to the send steps.
+function ST:FindSettings(forBackup)
     db.scanNext = true
+    db.scanBackup = forBackup == true or nil
     ReloadUI()
+    R.Print("if your interface did not reload, type /reload to finish.")
 end
 
 -- Grouped for the window: { owner, title, tables = { {name, bytes, selected, huge} }, bytes, selectedCount }
@@ -297,6 +300,59 @@ function ST:SaveMine(includeEditMode)
     end
     TwichUIShareDB.pack = mine
     return count + (eui and 1 or 0) + (mine.twichui and 1 or 0)
+end
+
+---------------------------------------------------------------------------
+-- What one send carries, built without saving anything. opts = { addons, twichui, eui, editMode } (booleans) takes
+-- the addon settings as last saved and reads the live parts now; opts.feature = a TwichUI settings group id takes
+-- that one group only. nil when nothing would be carried.
+---------------------------------------------------------------------------
+function ST:Compose(opts)
+    local TC = R.TwichConfig
+    local old = ST.Mine()
+    local mine = {
+        format = 2, created = time(), version = (old and old.version) or 1, source = CharKey(),
+        sourceName = (GetUnitName and GetUnitName("player", true)) or UnitName("player"), tables = {},
+    }
+    -- one or several TwichUI features on their own (opts.features = { [group id] = true })
+    local features = opts.features or (opts.feature and { [opts.feature] = true })
+    if features then
+        local selection, labels, ids = {}, {}, {}
+        for _, g in ipairs(TC and TC.Groups() or {}) do
+            selection[g.id] = features[g.id] == true
+            if features[g.id] then labels[#labels + 1], ids[#ids + 1] = g.label, g.id end
+        end
+        if #ids == 0 then return nil end
+        mine.twichui = TC.Build({ selection = selection })
+        mine.scope = #ids == 1 and ids[1] or "features"
+        mine.label = #ids == 1 and labels[1] or (#ids .. " features")
+        return mine.twichui and mine or nil
+    end
+    if opts.addons then
+        -- this session's scan is the current data; without one, what was last saved
+        if ST.capture then
+            for name, sel in pairs(db.selection) do
+                local cap = ST.capture[name]
+                if sel and cap and not R.Ellesmere.IsTable(name) then
+                    mine.tables[name] = { owner = cap.owner, data = cap.data, hash = ST.Hash(cap.data) }
+                end
+            end
+            mine.addons = ST:BuildAddonList()
+        elseif old then
+            for name, e in pairs(old.tables or {}) do
+                if not (opts.owners and opts.owners[e.owner] == false) then mine.tables[name] = e end
+            end
+            mine.addons = old.addons
+        end
+    end
+    if opts.twichui and TC then mine.twichui = TC.Build() end
+    if opts.eui then mine.eui = R.Ellesmere.Build() end
+    if opts.editMode then
+        mine.editMode, mine.editModeName = ActiveEditModeString()
+        mine.editModeHash = mine.editMode and LibDeflate:Adler32(mine.editMode) or nil
+    end
+    mine.addons = mine.addons or {}
+    return (next(mine.tables) or mine.twichui or mine.eui or mine.editMode) and mine or nil
 end
 
 ---------------------------------------------------------------------------
@@ -639,6 +695,14 @@ local function ApplyOne(name)
         if R.Ellesmere.Blocked(pending.source, name) then Skip(name) return end
         if mode == "apply" then
             Backup(name, pending.stamp)
+            -- nothing is replaced unless a separate copy of what was there is now stored
+            local mine = TwichUIBackupDB[CharKey()]
+            local kept = mine and mine.tables and mine.tables[name]
+            local cur = rawget(_G, name)
+            if not kept or (type(cur) == "table" and (kept.data == nil or rawequal(kept.data, cur))) then
+                Skip(name)
+                return
+            end
             Replace(name, entry.data)
         end
         PointProfiles(rawget(_G, name), entry.data, pack.source, CharKey())
@@ -674,6 +738,7 @@ function ST:Queue(mode, names, sourceKey)
         TwichUIBackupDB[me].owners = owners
     end
     ReloadUI()
+    R.Print("if your interface did not reload, type /reload to finish.")
 end
 
 function ST:HasBackup()
@@ -834,7 +899,7 @@ local function CleanPackFields(pack)
         if pack[key] ~= nil and clean(pack[key]) == nil then pack[key] = nil; reset = reset + 1 end
     end
     for _, key in ipairs({ "created", "version", "received" }) do Field(key, Num) end
-    for _, key in ipairs({ "source", "sourceName", "sender", "editMode", "editModeName" }) do Field(key, Text) end
+    for _, key in ipairs({ "source", "sourceName", "sender", "editMode", "editModeName", "scope", "label" }) do Field(key, Text) end
     if pack.eui ~= nil and type(pack.eui) ~= "table" then pack.eui = nil; reset = reset + 1 end
     -- TwichUI's own settings (setup/TwichConfig.lua): its contents were checked when they arrived and are
     -- checked again when reviewed and applied; here only the shape the windows read.
@@ -912,6 +977,7 @@ function ST.NormalizeDb(d)
     -- One-shot flags and jobs handed from one load to the next.
     if d.scanNext ~= nil and d.scanNext ~= true then d.scanNext = nil end
     if d.restoreNext ~= nil and type(d.restoreNext) ~= "string" then d.restoreNext = nil end
+    if d.scanBackup ~= nil and d.scanBackup ~= true then d.scanBackup = nil end
     if d.lastScan ~= nil and not Num(d.lastScan) then d.lastScan = nil end
     local p = d.pending
     if p ~= nil then
@@ -1011,12 +1077,26 @@ end)
 
 R:On("PLAYER_LOGIN", function()
     if not db then return end
+    if db.receiveDone then
+        -- the guided receive finished with a reload: show its last step
+        C_Timer.After(1, function() if R.OpenSettings then R:OpenSettings("sharing") end end)
+    end
     if known then
         known = nil
         local groups = ST:DetectedByAddon()
         R.Print("found settings for %d addons. Pick what to share in the window.", #groups)
-        if not db.restoreNext then
-            C_Timer.After(1, function() if R.Window then R.Window:Show("share") end end)
+        if db.scanBackup then
+            db.scanBackup = nil
+            C_Timer.After(1, function()
+                R.BackupResume = true
+                if R.OpenSettings and R:OpenSettings("profiles") and R.SettingsCenter then R.SettingsCenter.OpenBackups() end
+            end)
+        elseif not db.restoreNext then
+            C_Timer.After(1, function()
+                -- back to the send steps in the Settings Center, where the scan was asked for
+                R.SharingResume = "send"
+                if not (R.OpenSettings and R:OpenSettings("sharing")) and R.Window then R.Window:Show("share") end
+            end)
         end
     end
     if pending then
@@ -1041,7 +1121,7 @@ R:On("PLAYER_LOGIN", function()
             elseif results.mode == "alt" then
                 R.Print("this character now uses the shared addon configuration (%d).", n)
             else
-                R.Print("addon configuration applied (%d settings). Undo is in /tui share if you change your mind.", n)
+                R.Print("addon configuration applied (%d settings). Sharing in Settings can put your previous settings back.", n)
             end
             if #results.skipped > 0 then
                 R.Print("skipped %d: the addon isn't installed or enabled, or it isn't a settings table.", #results.skipped)

@@ -25,12 +25,84 @@ function C.Art(ctx, parent, key, layer, sub)
     return t
 end
 
+-- The editor glyphs have nominal square art inside POT storage. Their source
+-- manifest specifies nearest physical size (ties larger) and a cropped region
+-- for 12/24px variants. The existing SizedAsset policy is for other artwork.
+local editorSizes = { 12, 16, 24, 32 }
+function C.EditorGlyphSpec(id, physicalSize)
+    if type(id) ~= "string" or type(physicalSize) ~= "number" or physicalSize ~= physicalSize or physicalSize <= 0 then return end
+    local nominal = editorSizes[1]
+    for i = 2, #editorSizes do
+        local candidate = editorSizes[i]
+        if math.abs(physicalSize - candidate) <= math.abs(physicalSize - nominal) then nominal = candidate end
+    end
+    local key = "Editor/" .. id .. "_" .. nominal
+    if not D.Asset(key) then return end
+    local inset = (nominal == 12 or nominal == 24) and .125 or 0
+    return key, nominal, inset
+end
+
+function C.PaintEditorGlyph(ctx, texture, parent, id, logicalSize, role)
+    local ppu = D.PixelsPerUnit(parent)
+    local key, nominal, inset = C.EditorGlyphSpec(id, logicalSize * ppu)
+    if not key then
+        texture:SetTexture(nil)
+        texture:SetTexCoord(0, 1, 0, 1)
+        return false
+    end
+    SetArt(ctx, texture, key)
+    texture:SetTexCoord(inset, 1 - inset, inset, 1 - inset)
+    local size = D.SnapLength(logicalSize, ppu)
+    texture:SetSize(size, size)
+    texture:SetVertexColor(ctx:Color(role or "bodyText"))
+    if texture.SetTexelSnappingBias then texture:SetTexelSnappingBias(0) end
+    if texture.SetSnapToPixelGrid then texture:SetSnapToPixelGrid(true) end
+    return true, nominal
+end
+
+-- Consumers keep the ordinary button text, hit target and input state.
+-- Rebinding this region always resets UV coordinates and semantic tint.
+function C.EditorGlyph(ctx, parent, id, logicalSize, role)
+    local texture = parent:CreateTexture(nil, "OVERLAY")
+    local function Paint()
+        return C.PaintEditorGlyph(ctx, texture, parent, id, logicalSize, role)
+    end
+    ctx:Bind(parent, Paint)
+    return texture, function(nextID, nextRole)
+        id, role = nextID, nextRole or role
+        return Paint()
+    end
+end
+
 function C.Text(ctx, parent, role, label, color)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fs:SetJustifyH("LEFT")
     ctx:Bind(parent, function() ctx:Font(fs, role, color) end)
     fs:SetText(label or "")
     return fs
+end
+
+-- Semantic artwork for evaluation, readiness and validation. Pair with a
+-- concise label or tooltip; the shape and color both communicate the state.
+local statusColors={success="success",failure="error",pending="warning",unknown="supportText",warning="warning"}
+function C.StatusIcon(ctx,parent,state,size)
+    local icon=parent:CreateTexture(nil,"OVERLAY")
+    size=size or 18
+    local function Paint()
+        SetArt(ctx,icon,"Controls/status_"..state)
+        icon:SetVertexColor(ctx:Color(statusColors[state]))
+        local snapped=D.SnapLength(size,D.PixelsPerUnit(parent))
+        icon:SetSize(snapped,snapped)
+        if icon.SetTexelSnappingBias then icon:SetTexelSnappingBias(0) end
+        if icon.SetSnapToPixelGrid then icon:SetSnapToPixelGrid(true) end
+    end
+    state=statusColors[state] and state or "unknown"
+    function icon:SetStatus(nextState)
+        state=statusColors[nextState] and nextState or "unknown"
+        Paint()
+    end
+    ctx:Bind(parent,Paint)
+    return icon
 end
 
 function C.TextWidth(fs)
@@ -43,6 +115,8 @@ function C.Fill(ctx, parent, role, alpha, layer)
     local t = parent:CreateTexture(nil, layer or "BACKGROUND")
     t:SetAllPoints()
     ctx:Bind(parent, function()
+        -- a window with its own materials may paint the fill itself (the client lightens flat dark colors)
+        if ctx.fill and ctx:fill(t, role, alpha or 1) then return end
         local r, g, b = ctx:Color(role)
         t:SetColorTexture(r, g, b, alpha or 1)
     end)
@@ -59,7 +133,8 @@ function C.Material(ctx, parent, material, opacity)
         SetArt(ctx, texture, "Materials/" .. (material or ctx:Get("material.window")), true)
         texture:SetHorizTile(true)
         texture:SetVertTile(true)
-        texture:SetAlpha(ctx:Get("opacity." .. surface))
+        local strength = ctx.materialStrength and ctx.materialStrength[surface] or 1
+        texture:SetAlpha(ctx:Get("opacity." .. surface) * strength)
         local shade = surface == "window" and .83 or .94
         texture:SetVertexColor(shade, shade, shade)
     end)
@@ -106,7 +181,7 @@ function C.Floating(ctx, parent, existing)
     local material=f:CreateTexture(nil,"BACKGROUND",nil,1)
     SetArt(ctx,material,"Materials/charcoal_panel",true)
     material:SetHorizTile(true);material:SetVertTile(true)
-    material:SetVertexColor(.72,.72,.72);material:SetAlpha(.5)
+    material:SetVertexColor(.72,.72,.72);material:SetAlpha(ctx.materialStrength and .06 or .5)
     local interior={backing,material}
     local cutsX,cutsY={0,12/256,244/256,1},{0,12/64,52/64,1}
     local pieces={}
@@ -181,6 +256,55 @@ function C.PlaceFloating(popup, anchor, side, gap)
     return side
 end
 
+-- Keeps an already placed popup inside the window that owns it, moving it (never resizing it) off any edge it
+-- crosses. A popup larger than the window, or one owned by the screen itself, is left to the screen clamp.
+function C.KeepInside(popup, anchor, host, side, gap)
+    if not host or host == UIParent or not host:GetLeft() or not anchor:GetLeft() then return end
+    gap = gap or 4
+    local scale = popup:GetEffectiveScale()
+    local a, h = anchor:GetEffectiveScale() / scale, host:GetEffectiveScale() / scale
+    local left, right, top, bottom = anchor:GetLeft() * a, anchor:GetRight() * a, anchor:GetTop() * a, anchor:GetBottom() * a
+    -- a comfortable margin: more at the bottom, where the window has its own footer
+    local hl, hr, ht, hb = host:GetLeft() * h + 10, host:GetRight() * h - 10, host:GetTop() * h - 10, host:GetBottom() * h + 40
+    local width, height = popup:GetWidth(), popup:GetHeight()
+    if width > hr - hl or height > ht - hb then return end
+    local x, y = left, bottom - gap
+    if side == "above" then y = top + gap + height
+    elseif side == "right" then x, y = right + gap, top
+    elseif side == "left" then x, y = left - gap - width, top end
+    local cx, cy = math.max(hl, math.min(hr - width, x)), math.max(hb + height, math.min(ht, y))
+    if cx == x and cy == y then return end
+    popup:ClearAllPoints()
+    popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", cx - left, cy - bottom)
+end
+
+-- Places a popup that hangs from `anchor` so that it leaves `avoid` (screen pixels: left, right, top, bottom, the
+-- thing being edited) visible: under the control when that is clear, otherwise to either side of it or below it.
+-- Returns false when it has nothing to work with, leaving the popup where it was.
+function C.PlaceClear(popup, anchor, host, avoidLeft, avoidRight, avoidTop, avoidBottom, rightLimit)
+    if not avoidLeft or not host or host == UIParent or not host:GetLeft() or not anchor:GetLeft() then return false end
+    local scale = popup:GetEffectiveScale()
+    local a, h = anchor:GetEffectiveScale() / scale, host:GetEffectiveScale() / scale
+    local left, bottom = anchor:GetLeft() * a, anchor:GetBottom() * a
+    local hl, hr, ht, hb = host:GetLeft() * h + 10, host:GetRight() * h - 10, host:GetTop() * h - 10, host:GetBottom() * h + 40
+    local al, ar, at, ab = avoidLeft / scale, avoidRight / scale, avoidTop / scale, avoidBottom / scale
+    local width, height = popup:GetWidth(), popup:GetHeight()
+    if width > hr - hl or height > ht - hb then return false end
+    -- an inspector beside the preview stays readable while there is room left of it
+    if rightLimit and rightLimit / scale - 8 - hl >= width then hr = math.min(hr, rightLimit / scale - 8) end
+    local under = bottom - 6
+    local best, bestCover
+    for _, try in ipairs({ { left, under }, { ar + 12, under }, { al - 12 - width, under }, { left, ab - 12 } }) do
+        local x, y = math.max(hl, math.min(hr - width, try[1])), math.max(hb + height, math.min(ht, try[2]))
+        local cover = math.max(0, math.min(x + width, ar) - math.max(x, al)) * math.max(0, math.min(y, at) - math.max(y - height, ab))
+        if not bestCover or cover < bestCover then best, bestCover = { x, y }, cover end
+        if cover == 0 then break end
+    end
+    popup:ClearAllPoints()
+    popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", best[1] - left, best[2] - bottom)
+    return true
+end
+
 local function OwnedBy(frame, popup)
     while frame do if frame == popup then return true end; frame = frame.designFloatingOwner end
     return false
@@ -248,6 +372,9 @@ end
 
 -- Three native textures, height-derived caps. Never stretch caps to fit the available horizontal space.
 function C.Slice(ctx, parent, key, height, layer)
+    -- a window with materials of its own (the Settings Center) supplies them here
+    local own = ctx.reskin and ctx:reskin(parent, key, layer)
+    if own then return own end
     local left = C.Art(ctx, parent, key .. "_left", layer or "BACKGROUND")
     local center = C.Art(ctx, parent, key .. "_center", layer or "BACKGROUND")
     local right = C.Art(ctx, parent, key .. "_right", layer or "BACKGROUND")
@@ -267,6 +394,41 @@ function C.Slice(ctx, parent, key, height, layer)
         if tint then r,g,b=r*tint[1],g*tint[2],b*tint[3] end
         for _, t in ipairs(self) do t:SetVertexColor(r, g, b, alpha or 1) end
     end
+    return s
+end
+
+-- A rounded surface of any size cut from a control picture: fixed corners, stretched edges and middle.
+-- The control art is 256x64 with its rounded rim inside the outer 12px, which these cuts keep whole.
+local NINE_X, NINE_Y = { 0, 12 / 256, 244 / 256, 1 }, { 0, 12 / 64, 52 / 64, 1 }
+function C.Nine(ctx, parent, key, corner, layer, sub)
+    local own = ctx.reskin and ctx:reskin(parent, key, layer, sub)
+    if own then return own end
+    corner = corner or 6
+    local s = { pieces = {} }
+    for y = 1, 3 do for x = 1, 3 do
+        local art = C.Art(ctx, parent, key, layer or "BACKGROUND", sub)
+        art:SetTexCoord(NINE_X[x], NINE_X[x + 1], NINE_Y[y], NINE_Y[y + 1])
+        if art.SetTexelSnappingBias then art:SetTexelSnappingBias(0); art:SetSnapToPixelGrid(true) end
+        s.pieces[#s.pieces + 1] = { art = art, x = x, y = y }
+    end end
+    local function Layout()
+        local size = D.SnapLength(corner, D.PixelsPerUnit(parent))
+        local at = { 0, size, -size, 0 }
+        for _, piece in ipairs(s.pieces) do
+            local art, x, y = piece.art, piece.x, piece.y
+            art:ClearAllPoints()
+            local function Point(point, ix, iy)
+                art:SetPoint(point, parent, (iy <= 2 and "TOP" or "BOTTOM") .. (ix <= 2 and "LEFT" or "RIGHT"), at[ix], -at[iy])
+            end
+            Point("TOPLEFT", x, y); Point("BOTTOMRIGHT", x + 1, y + 1)
+        end
+    end
+    function s:SetArt(nextKey) for _, p in ipairs(self.pieces) do SetArt(ctx, p.art, nextKey) end end
+    function s:SetShown(on) for _, p in ipairs(self.pieces) do p.art:SetShown(on) end end
+    function s:Color(r, g, b, a) for _, p in ipairs(self.pieces) do p.art:SetVertexColor(r, g, b, a or 1) end end
+    -- Softens the outline alone: the edge pieces carry the rim, the middle keeps the surface.
+    function s:Rim(alpha) for _, p in ipairs(self.pieces) do if p.x ~= 2 or p.y ~= 2 then p.art:SetAlpha(alpha) end end end
+    parent:HookScript("OnSizeChanged", Layout); parent:HookScript("OnShow", Layout); Layout()
     return s
 end
 
@@ -387,12 +549,13 @@ function C.RowState(ctx, row, options)
     local stripe=C.Fill(ctx,row,"panelBackground",1);stripe:SetAlpha(0)
     local navigation=options.variant=="navigation"
     local dropdown=options.variant=="dropdown"
-    local selected=dropdown and C.OptionSelection(ctx,row,math.max(20,row:GetHeight()-2)) or navigation and C.Slice(ctx,row,"Controls/nav_selected",math.max(22,row:GetHeight()),"BACKGROUND")
+    local own=not navigation and not dropdown and options.variant~="category" and ctx.reskin and ctx:reskin(row,"Controls/nav_selected","BACKGROUND")
+    local selected=own or dropdown and C.OptionSelection(ctx,row,math.max(20,row:GetHeight()-2)) or navigation and C.Slice(ctx,row,"Controls/nav_selected",math.max(22,row:GetHeight()),"BACKGROUND")
         or (options.variant=="category" and C.Fill(ctx,row,"categorySelection",1,"BACKGROUND") or C.Art(ctx,row,"Controls/nav_selected_center","BACKGROUND"))
-    if not navigation and not dropdown and options.variant~="category" then selected:SetAllPoints(); selected:SetTexCoord(0,1,.15,.85);selected:SetAlpha(.65) end
+    if not own and not navigation and not dropdown and options.variant~="category" then selected:SetAllPoints(); selected:SetTexCoord(0,1,.15,.85);selected:SetAlpha(.65) end
     selected:SetShown(false)
     local indicator
-    if navigation or options.variant==nil then
+    if not ctx.reskin and (navigation or options.variant==nil) then
         indicator=C.Fill(ctx,row,"frameAccent",.9,"OVERLAY")
         indicator:ClearAllPoints(); indicator:SetSize(2,math.max(8,row:GetHeight()-12)); indicator:SetPoint("LEFT",5,0); indicator:Hide()
     end
@@ -407,7 +570,7 @@ function C.RowState(ctx, row, options)
     local function Paint()
         local alpha=Enabled() and 1 or ctx:Get("opacity.interactionDisabled")
         if dropdown then selected:SetOptionState(chosen,Enabled());hover:SetAlpha(Enabled() and not chosen and fade.value*hoverOpacity or 0)
-        elseif navigation then selected:Tint(.94,alpha) else selected:SetAlpha(alpha*(options.variant=="category" and .8 or .65)) end
+        elseif navigation or own then selected:Tint(.94,alpha) else selected:SetAlpha(alpha*(options.variant=="category" and .8 or .65)) end
         selected:SetShown(chosen)
         if indicator then indicator:SetShown(chosen); indicator:SetAlpha(alpha) end
         pressed:SetShown(down and Enabled())
@@ -460,12 +623,15 @@ function C.BindNavigation(ctx,b,skin,text)
     end
     function skin:SetSelected(on)
         ResolveText()
-        selected=on==true;skin:SetArt("Controls/nav_selected");skin:SetShown(selected);marker:SetShown(selected)
+        selected=on==true;skin:SetArt("Controls/nav_selected");skin:SetShown(selected);marker:SetShown(selected and not ctx.reskin)
         b.navigationSelected=selected;b.twichSelected=selected
         b.labelColor=nil
         if text then text:SetTextColor(ctx:Color(b:IsEnabled() and "bodyText" or "disabledForeground")) end
     end
-    b:HookScript("OnSizeChanged",function() marker:SetHeight(math.max(8,b:GetHeight()-12)) end)
+    b:HookScript("OnSizeChanged",function()
+        skin:SetHeight(math.max(1,b:GetHeight()))
+        marker:SetHeight(math.max(8,b:GetHeight()-12))
+    end)
     ctx:Bind(b,function() ResolveText();if text then ctx:Font(text,"navigation") end end)
     b:HookScript("OnShow",function() skin:SetSelected(selected) end)
     b:HookScript("OnEnable",function() skin:SetSelected(selected) end)
@@ -491,13 +657,15 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     local skin = C.Slice(ctx, b, "Controls/" .. base, height)
     if variant == "nav" then skin:SetShown(false) end
     local text = C.Text(ctx, b, variant == "nav" and "navigation" or "controlLabel", label)
-    local inset = variant == "nav" and 16 or 10
-    text:SetPoint("LEFT", inset, 0); text:SetPoint("RIGHT", -10, 0)
+    -- a one-sign button keeps its sign: the usual padding leaves it too little room and the client cuts it to a dot
+    local edge = (width or 0) > 0 and width <= 36 and 4 or 10
+    local inset = variant == "nav" and 16 or edge
+    text:SetPoint("LEFT", inset, 0); text:SetPoint("RIGHT", -edge, 0)
     text:SetJustifyH(variant == "nav" and "LEFT" or "CENTER")
     text:SetJustifyV("MIDDLE"); text:SetWordWrap(false)
     text:SetHeight(math.min(height, D.Tokens.typography[variant == "nav" and "navigation" or "controlLabel"].lineHeight + 4))
     local selected
-    b.text = text
+    b.text, b.skin = text, skin
     b.designOwnedClickSound=true
     b.SetLabel = function(_, value) text:SetText(value) end
     local focus,focused
@@ -511,7 +679,7 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     b.SetSelected = function(_, on)
         skin:SetArt("Controls/" .. (on and "nav_selected" or base))
         if variant == "nav" then skin:SetShown(on == true) end
-        if on and not selected then
+        if on and not selected and not ctx.reskin then
             selected = C.Fill(ctx, b, "frameAccent", .9, "OVERLAY")
             selected:ClearAllPoints(); selected:SetSize(2, height - 12); selected:SetPoint("LEFT", 5, 0)
         end
@@ -553,6 +721,8 @@ function C.HeaderSurface(ctx,parent,top,height,inset)
     inset=inset or 0
     local band=C.Art(ctx,parent,"Controls/text_field_center","BACKGROUND",2)
     band:SetTexCoord(0,1,.15,.85)
+    -- stretched across a whole window this art shows streaks; a quiet shell goes without it
+    if ctx.materialStrength then band:SetAlpha(0) end
     local rule=C.Divider(ctx,parent);rule:SetAlpha(.35)
     local surface={band=band,rule=rule}
     function surface:SetOffset(offset)
@@ -652,7 +822,7 @@ function C.Input(ctx, parent, width, value, change, validate)
     b:SetAutoFocus(false); b:SetTextInsets(10, validate and 22 or 10, 0, 0); b:SetMaxLetters(160)
     b:SetJustifyH("LEFT")
     local skin = C.Slice(ctx, b, "Controls/text_field", G.controlHeight)
-    local invalid = C.Text(ctx, b, "controlLabel", "!", "error")
+    local invalid = C.StatusIcon(ctx,b,"warning",16)
     invalid:SetPoint("RIGHT", -4, 0); invalid:Hide();b.designInvalid=invalid
     ctx:Bind(b, function() ctx:Font(b, "body") end)
     local refresh=C.BindInputFocus(ctx,b,skin)
@@ -702,7 +872,10 @@ function C.Check(ctx, parent, label, checked, onChange, toggle, options)
         else mark:SetShown(value and not mixed) end
         if mixed and not dash then dash=C.Fill(ctx,b,"bodyText",1,"OVERLAY");dash:ClearAllPoints();dash:SetPoint("CENTER",art,"CENTER",0,0) end
         if dash then dash:SetSize(math.max(6,art:GetWidth()*.45),2);dash:SetShown(mixed) end
-        if text then text:SetText(label .. (mixed and "  · Mixed" or value and "  · On" or "  · Off")) end
+        if text then
+            local plain = options and options.plain   -- the box says it; no On or Off words
+            text:SetText(label .. (mixed and "  · Mixed" or plain and "" or value and "  · On" or "  · Off"))
+        end
         local enabled = b:IsEnabled()
         art:SetAlpha(enabled and 1 or ctx:Get("opacity.interactionDisabled")); mark:SetAlpha(enabled and 1 or .7)
         if dash then dash:SetAlpha(enabled and 1 or .7) end
@@ -710,6 +883,7 @@ function C.Check(ctx, parent, label, checked, onChange, toggle, options)
     end
     function b:SetValue(on, animate) mixed=false;value = on == true; Paint(animate) end
     function b:SetMixed(on) mixed=on==true;Paint(false) end
+    function b:SetLabel(value) label=value;Paint(false) end
     function b:GetMixed() return mixed end
     function b:GetValue() return value end
     b:SetScript("OnClick", function()
@@ -865,6 +1039,8 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
     local rootEntries, stack, capacity = entries, {}, #entries
     if sourceOptions then capacity=math.max(#entries,config.maxRows or 6) end
     local childMenu, childEntry, childCache = nil, nil, {}
+    -- A separator in a context menu is a hairline, not an empty row, so entries are placed by summed heights.
+    local function RowHeightOf(entry) return context and entry and entry.separator and 9 or rowHeight end
     if context then
         local function Inspect(list, depth)
             capacity = math.max(capacity, #list + (depth > 0 and 1 or 0))
@@ -890,25 +1066,40 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
         texture:SetTexture(entry.icon); texture:SetShown(entry.icon ~= nil)
         texture:SetAlpha(entry.disabled and .55 or 1)
     end
-    local b = C.Button(ctx, parent, tostring(value), width, "dropdown", function(button) button:OpenMenu() end, config.height)
+    local overflow = context and config.overflow == true
+    local function Open(button) button:OpenMenu() end
+    local b
+    if overflow then
+        b = C.IconButton(ctx, parent, config.height or G.compactControlHeight, "overflow", config.label or "Actions", Open)
+        b:SetWidth(width)
+    else
+        b = C.Button(ctx, parent, value == nil and (config.emptyLabel or "Choose an option") or tostring(value), width, "dropdown", Open, config.height)
+        b.text:SetJustifyH("LEFT"); b.text:ClearAllPoints()
+        b.text:SetPoint("LEFT", hasIcon and G.iconLarge + 10 or 10, 0); b.text:SetPoint("RIGHT", -28, 0)
+        local chevron = C.Art(ctx, b, "Controls/dropdown_chevron", "OVERLAY")
+        chevron:SetSize(16, 12); chevron:SetPoint("RIGHT", -8, 0)
+    end
     local anchor = config.anchor or b
-    b.text:SetJustifyH("LEFT"); b.text:ClearAllPoints()
-    b.text:SetPoint("LEFT", hasIcon and G.iconLarge + 10 or 10, 0); b.text:SetPoint("RIGHT", -28, 0)
-    local chevron = C.Art(ctx, b, "Controls/dropdown_chevron", "OVERLAY")
-    chevron:SetSize(16, 12); chevron:SetPoint("RIGHT", -8, 0)
     local buttonIcon
-    if hasIcon then
+    if hasIcon and not overflow then
         buttonIcon = b:CreateTexture(nil, "ARTWORK")
         buttonIcon:SetPoint("CENTER", b, "LEFT", 21, 0)
     end
     local function ShowValue(v)
         selected = v
-        if context then b:SetLabel(config.label or "Actions"); return end
+        if context then b:SetLabel(overflow and "" or (config.label or "Actions")); return end
         if config.multiple then
             local labels={}
             for _,entry in ipairs(entries) do if type(v)=="table" and v[EntryValue(entry)] then labels[#labels+1]=entry.label end end
             b:SetLabel(#labels>0 and table.concat(labels,", ") or (config.emptyLabel or "None selected"))
             if buttonIcon then buttonIcon:Hide() end
+            return
+        end
+        if v == nil then
+            if buttonIcon then buttonIcon:Hide() end
+            b.labelColor = { ctx:Color("supportText") }
+            b:SetLabel(config.emptyLabel or "Choose an option")
+            b.text:SetTextColor(ctx:Color(b:IsEnabled() and "supportText" or "disabledForeground"))
             return
         end
         for _, entry in ipairs(entries) do
@@ -1017,12 +1208,16 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
         else row.text:SetTextColor(ctx:Color(entry.disabled and "disabledForeground" or "bodyText")) end
     end
     local function Paint()
-        local first=math.max(0,math.floor((sf:GetVerticalScroll() or 0)/rowHeight))
+        local scrolled, first, above = sf:GetVerticalScroll() or 0, 0, 0
+        while visible[first+1] and above+RowHeightOf(visible[first+1])<=scrolled do above=above+RowHeightOf(visible[first+1]); first=first+1 end
+        local y=above
         for j, row in ipairs(rows) do
             local absolute=first+j
             local entry = visible[absolute]
             row.entryIndex=absolute
-            row:ClearAllPoints();row:SetPoint("TOPLEFT",0,-(absolute-1)*rowHeight);row:SetPoint("TOPRIGHT",0,-(absolute-1)*rowHeight)
+            local tall=RowHeightOf(entry)
+            row:ClearAllPoints();row:SetPoint("TOPLEFT",0,-y);row:SetPoint("TOPRIGHT",0,-y);row:SetHeight(tall)
+            y=y+tall
             if row.entry~=entry then row.over=entry~=nil and popup:IsVisible() and C.PointerInside(row) or false;row.fade:Set(row.over and 1 or 0) end
             row.entry = entry; row:SetShown(entry ~= nil)
             if entry then
@@ -1076,9 +1271,15 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
             local _,_,_,_,sideLeft,sideRight = C.FloatingSpace(popup,anchor,10)
             menuWidth = math.min(menuWidth,math.max(1,side=="right" and sideRight or sideLeft))
         end
-        popup:SetSize(menuWidth, top + viewportRows * rowHeight + padding)
-        sf:SetSize(math.max(1, menuWidth - padding * 2 - gutter), viewportRows * rowHeight)
-        list:SetHeight(math.max(1, #visible) * rowHeight)
+        local shownHeight, fullHeight = 0, 0
+        for j = 1, #visible do
+            if j <= viewportRows then shownHeight = shownHeight + RowHeightOf(visible[j]) end
+            fullHeight = fullHeight + RowHeightOf(visible[j])
+        end
+        if #visible == 0 then shownHeight, fullHeight = rowHeight, rowHeight end
+        popup:SetSize(menuWidth, top + shownHeight + padding)
+        sf:SetSize(math.max(1, menuWidth - padding * 2 - gutter), shownHeight)
+        list:SetHeight(fullHeight)
         if search then search:SetWidth(menuWidth - padding * 2) end
         C.PlaceFloating(popup,anchor,placement,side and 10 or gap)
         if config.alignRight and not side then
@@ -1086,11 +1287,14 @@ function C.Dropdown(ctx, parent, width, options, value, changed, config)
             if placement == "above" then popup:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, gap)
             else popup:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -gap) end
         end
+        if context then C.KeepInside(popup, anchor, host, side or placement, side and 10 or gap) end
     end
     local function RevealIndex()
         if not visible[index] then return end
         local offset = sf:GetVerticalScroll()
-        local topOfRow, bottomOfRow = (index - 1) * rowHeight, index * rowHeight
+        local topOfRow = 0
+        for i = 1, index - 1 do topOfRow = topOfRow + RowHeightOf(visible[i]) end
+        local bottomOfRow = topOfRow + RowHeightOf(visible[index])
         if topOfRow < offset then offset = topOfRow
         elseif bottomOfRow > offset + sf:GetHeight() then offset = bottomOfRow - sf:GetHeight() end
         sf:SetVerticalScroll(math.max(0, math.min(sf:GetVerticalScrollRange() or 0, offset)))
@@ -1520,28 +1724,63 @@ function C.VerticalSlices(ctx, bar, anchor, prefix, width, layer)
         return top,middle,bottom
     end
 
-function C.Scrollbar(ctx, parent, changed, step, wheelStep)
+-- The one scrollbar look. The slider stays G.scrollbarWidth wide, so it is easy to grab and layouts keep their
+-- gutter; only what is drawn is narrow. "standard" for content and tables, "compact" for navigation and narrow panels.
+C.SCROLLBAR = { standard = 7, compact = 4 }
+
+-- Skins any vertical slider. Returns the object that owns SetVariant and SetColors.
+function C.ScrollRail(ctx, slider, variant)
+    local visible = C.SCROLLBAR[variant] or C.SCROLLBAR.standard
+    local rail = {}
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    local thumb = slider:GetThumbTexture()
+    if not thumb then thumb = slider:CreateTexture(nil, "ARTWORK"); thumb:SetSize(visible, G.scrollbarMinThumb); slider:SetThumbTexture(thumb) end
+    thumb:SetColorTexture(0, 0, 0, 0)
+    local top, middle, bottom = C.VerticalSlices(ctx, slider, thumb, "scrollbar_thumb", visible, "OVERLAY")
+    local over, dragging = false, false
+    local trackColor, thumbColor
+    local white = { 1, 1, 1, 1 }
+    local function Paint()
+        -- subdued at rest, a little warmer under the pointer and while dragged
+        local brightness = dragging and 1.05 or (over and 1 or .8)
+        local alpha = (dragging or over) and 1 or .78
+        local color = thumbColor or white
+        for _, part in ipairs({ top, middle, bottom }) do
+            part:SetVertexColor(math.min(1, brightness * color[1]), math.min(1, brightness * color[2]), math.min(1, brightness * color[3]), alpha * (color[4] or 1))
+            if part.SetDesaturation then part:SetDesaturation((dragging or over) and .15 or .4) end
+        end
+        local r, g, b = ctx:Color("agedBrass")
+        local t = trackColor or white
+        track:SetColorTexture(r * t[1], g * t[2], b * t[3], (over and .2 or .12) * (t[4] or 1))
+    end
+    local function Size()
+        visible = C.SCROLLBAR[variant] or C.SCROLLBAR.standard
+        thumb:SetWidth(visible)
+        top:SetHeight(visible / 2); bottom:SetHeight(visible / 2)
+        track:ClearAllPoints(); track:SetPoint("TOP"); track:SetPoint("BOTTOM"); track:SetWidth(visible)
+    end
+    function rail:SetVariant(value) variant = value; Size() end
+    function rail:SetColors(trackValue, thumbValue) trackColor, thumbColor = trackValue, thumbValue; Paint() end
+    slider:HookScript("OnEnter", function() over = true; Paint() end)
+    slider:HookScript("OnLeave", function() over = false; Paint() end)
+    slider:HookScript("OnMouseDown", function() dragging = true; Paint() end)
+    slider:HookScript("OnMouseUp", function() dragging = false; Paint() end)
+    slider:HookScript("OnHide", function() over, dragging = false, false; Paint() end)
+    ctx:Bind(slider, Paint)
+    Size(); Paint()
+    return rail
+end
+
+function C.Scrollbar(ctx, parent, changed, step, wheelStep, variant)
     local bar = C.Frame(ctx, "Slider", parent)
     bar:SetOrientation("VERTICAL"); bar:SetWidth(G.scrollbarWidth)
     bar:SetValueStep(step or 1)
     if bar.SetObeyStepOnDrag then bar:SetObeyStepOnDrag(true) end
-    local trackTop,trackMiddle,trackBottom=C.VerticalSlices(ctx,bar,bar,"scrollbar_track",G.scrollbarWidth,"BACKGROUND")
-    local thumb=bar:CreateTexture(nil,"ARTWORK"); thumb:SetSize(G.scrollbarWidth,G.scrollbarMinThumb); thumb:SetColorTexture(0,0,0,0); bar:SetThumbTexture(thumb)
-    local top,middle,bottom=C.VerticalSlices(ctx,bar,thumb,"scrollbar_thumb",G.scrollbarWidth,"OVERLAY")
+    local rail = C.ScrollRail(ctx, bar, variant)
+    local thumb = bar:GetThumbTexture()   -- its height shows how much is in view
+    function bar:SetVariant(value) rail:SetVariant(value) end
+    function bar:SetColors(track, color) rail:SetColors(track, color) end
     local total, viewport, limit, syncing = 0, 0, 0, false
-    local over, dragging = false, false
-    local trackColor,thumbColor
-    local white={1,1,1,1}
-    local function Paint()
-        local brightness = dragging and .82 or (over and 1 or .9)
-        local color=thumbColor or white
-        for _,part in ipairs({top,middle,bottom}) do part:SetVertexColor(brightness*color[1],brightness*color[2],brightness*color[3],color[4] or 1) end
-        local track=trackColor or white
-        for _,part in ipairs({trackTop,trackMiddle,trackBottom}) do part:SetVertexColor(track[1],track[2],track[3],track[4] or 1) end
-    end
-    function bar:SetColors(track,thumb)
-        trackColor,thumbColor=track,thumb;Paint()
-    end
     local function SizeThumb()
         local height = math.max(1, bar:GetHeight())
         local ratio = total > 0 and math.min(1, viewport / total) or 1
@@ -1565,24 +1804,18 @@ function C.Scrollbar(ctx, parent, changed, step, wheelStep)
     end
     bar:SetScript("OnSizeChanged", SizeThumb)
     bar:SetScript("OnValueChanged", function(_, value) if not syncing and limit > 0 then changed(value) end end)
-    bar:SetScript("OnEnter", function() over = true; Paint() end)
-    bar:SetScript("OnLeave", function() over = false; Paint() end)
-    bar:SetScript("OnMouseDown", function() dragging = true; Paint() end)
-    bar:SetScript("OnMouseUp", function() dragging = false; Paint() end)
-    bar:HookScript("OnHide", function() over, dragging = false, false; Paint() end)
     bar:EnableMouseWheel(true)
     bar:SetScript("OnMouseWheel", function(self, delta) self:MoveBy(-delta * (wheelStep or step or 1)) end)
-    ctx:Bind(bar, Paint)
     bar:SetMetrics(0, 0, 0)
     return bar
 end
 
-function C.Scroll(ctx, parent)
+function C.Scroll(ctx, parent, variant)
     local scroll = C.Frame(ctx, "ScrollFrame", parent)
     scroll.designScroll = true
     local content = C.Frame(ctx, "Frame", scroll); content:SetSize(1, 1)
     scroll:SetScrollChild(content)
-    local bar = C.Scrollbar(ctx, scroll, function(value) scroll:SetVerticalScroll(value) end, 1, G.tableRowHeight)
+    local bar = C.Scrollbar(ctx, scroll, function(value) scroll:SetVerticalScroll(value) end, 1, G.tableRowHeight, variant)
     bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", G.scrollbarGap, 0)
     bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", G.scrollbarGap, 0)
     scroll.ScrollBar = bar
@@ -1970,7 +2203,7 @@ function C.Table(ctx, parent, columns, capacity, choose, options)
         for i, row in ipairs(rows) do
             local y = -G.tableHeaderHeight - (i - 1) * rowHeight
             row:ClearAllPoints(); row:SetPoint("TOPLEFT", 0, y); row:SetPoint("TOPRIGHT", -gutter, y); row:SetHeight(rowHeight)
-            row.marker:SetHeight(rowHeight - 6)
+            if row.marker then row.marker:SetHeight(rowHeight - 6) end
             if row.icon then row.icon:SetSize(iconSize, iconSize) end
         end
         self:SetHeight(G.tableHeaderHeight + capacity * rowHeight + 24)

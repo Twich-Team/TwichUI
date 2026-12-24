@@ -240,6 +240,17 @@ end
 
 function NA.HidePreview() if previewArrow then previewArrow:Hide() end end
 
+-- A separate arrow for the settings picture. Returns it and a function that draws it with the current look.
+function NA.Sample(parent)
+    local h = NewArrow(parent, nil)
+    return h, function()
+        Style(h)
+        h.last = {}
+        Show(h, math.rad(35), "route", 40)
+        h:Show()
+    end
+end
+
 -- The arrow's size in screen units (its scale applied), for the Unlock Mode stand-in (nav/Unlock.lua).
 function NA.Footprint()
     local scale = NP.Get("arrowScale") / 100

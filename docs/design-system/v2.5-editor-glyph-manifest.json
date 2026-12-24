@@ -1,0 +1,643 @@
+{
+  "schemaVersion": 1,
+  "package": "TwichUI Visual Editor & Layout Toolkit",
+  "version": "1.0",
+  "theme": "twichui-quiet-forged",
+  "format": "Uncompressed BGRA 32-bit TGA; straight alpha; bottom-left origin; 8 alpha bits; POT dimensions",
+  "stateTint": {
+    "normal": "#EAE3D5",
+    "hover": "#EAE3D5",
+    "selected": "#C3A16A",
+    "disabled": "#817F79"
+  },
+  "usage": "Use runtime semantic palette and canonical button state/background. Select nominalPx nearest requested logical size * effectiveScale; set exact texCoords to crop POT padding; sample at or near nominal physical size; no nearest-neighbor pixelation. Do not bake color into state-specific glyphs. Existing assets or geometry win where appropriate.",
+  "glyphCount": 6,
+  "textureCount": 24,
+  "sourceDirectory": "assets/settings-editor-glyphs",
+  "assets": [
+    {
+      "id": "inherited",
+      "category": "inheritance",
+      "description": "Inherit parent appearance",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/inherited_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "185c172083025146828077ee4e3b4a4cc36387dee46d59ad61d336a42e4114fd",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        12
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/inherited_12.tga"
+    },
+    {
+      "id": "inherited",
+      "category": "inheritance",
+      "description": "Inherit parent appearance",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/inherited_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "d1a0e2f56e04fe1b6ca05c15ef5186685133070110dccf0d3c24e61c7631ff6c",
+      "alphaBounds": [
+        3,
+        2,
+        13,
+        14
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/inherited_16.tga"
+    },
+    {
+      "id": "inherited",
+      "category": "inheritance",
+      "description": "Inherit parent appearance",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/inherited_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "415298b64c738140dabeb65a65ce71bbd0a93d9b83825821da3f16289fc1e626",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/inherited_24.tga"
+    },
+    {
+      "id": "inherited",
+      "category": "inheritance",
+      "description": "Inherit parent appearance",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/inherited_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "cf9e763fda20dec6dca0a8c0307456eb9d63e691b47d57c04ef72e2b1dcd4767",
+      "alphaBounds": [
+        6,
+        6,
+        26,
+        27
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/inherited_32.tga"
+    },
+    {
+      "id": "override",
+      "category": "inheritance",
+      "description": "Custom override",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/override_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "b9f609d1bfc927fa6df863df4e232bbf78954bf2292744babcc4344cf6eae89a",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        13
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/override_12.tga"
+    },
+    {
+      "id": "override",
+      "category": "inheritance",
+      "description": "Custom override",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/override_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "9944184a1b1d77ea827f0c92e7ba2efad7f459ee63a148d74752d75a121d1316",
+      "alphaBounds": [
+        3,
+        2,
+        13,
+        14
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/override_16.tga"
+    },
+    {
+      "id": "override",
+      "category": "inheritance",
+      "description": "Custom override",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/override_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "bb86fd4a8660beac52d8e1456e3a5ac6678d2c53132b32cd5af6083aa69df10f",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        26
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/override_24.tga"
+    },
+    {
+      "id": "override",
+      "category": "inheritance",
+      "description": "Custom override",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/override_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "d51b87af760dba20c21cd5dc813ff2f1ca21ca7107df19049a52149c4e7b56d7",
+      "alphaBounds": [
+        6,
+        6,
+        26,
+        29
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/override_32.tga"
+    },
+    {
+      "id": "restore",
+      "category": "inheritance",
+      "description": "Restore inherited style",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/restore_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "5d45d0bf9064e5d4fc97e525f7d276ba9c308f901ffad734a64a810469a3e8cf",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        13
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/restore_12.tga"
+    },
+    {
+      "id": "restore",
+      "category": "inheritance",
+      "description": "Restore inherited style",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/restore_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "0f2476a34a51edd711204214c5b2a069782c49a75b4ef6c87df7206d6db77767",
+      "alphaBounds": [
+        2,
+        2,
+        14,
+        14
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/restore_16.tga"
+    },
+    {
+      "id": "restore",
+      "category": "inheritance",
+      "description": "Restore inherited style",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/restore_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "2ac51d60f19cebf348916197b87e791654f0d5da8def7330137583b75c813f7f",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/restore_24.tga"
+    },
+    {
+      "id": "restore",
+      "category": "inheritance",
+      "description": "Restore inherited style",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/restore_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "d0ee19e784810e4466b56223b3b5e3d5829d0660854014940735b41d015c2e2f",
+      "alphaBounds": [
+        5,
+        5,
+        27,
+        27
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/restore_32.tga"
+    },
+    {
+      "id": "play",
+      "category": "playback",
+      "description": "Play simulated preview",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/play_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "7a967c5d2c2632882ed109c8b0e3d7011113c661d8b127a01686092e422607a4",
+      "alphaBounds": [
+        5,
+        4,
+        12,
+        12
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/play_12.tga"
+    },
+    {
+      "id": "play",
+      "category": "playback",
+      "description": "Play simulated preview",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/play_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "945b9ddf8e19bdcacca7e852f91742848d98ad3d4269f18120b6a3ce2db94e12",
+      "alphaBounds": [
+        4,
+        3,
+        13,
+        13
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/play_16.tga"
+    },
+    {
+      "id": "play",
+      "category": "playback",
+      "description": "Play simulated preview",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/play_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "f6adeee2a6889b9b4df03fc408e1d1eb2b3cf4136fff8b16eaabfd7c48be18f4",
+      "alphaBounds": [
+        11,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/play_24.tga"
+    },
+    {
+      "id": "play",
+      "category": "playback",
+      "description": "Play simulated preview",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/play_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "5ce9ee78ea6dba416df1ecc6661639f57c2c337cd63f105cdd6d5a7382aef8e1",
+      "alphaBounds": [
+        9,
+        6,
+        26,
+        26
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/play_32.tga"
+    },
+    {
+      "id": "pause",
+      "category": "playback",
+      "description": "Pause simulated preview",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/pause_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "f1ccb6579c39dc10a1fca1141c11f284f79b2e67e080ace1f519ee5b1770fe6d",
+      "alphaBounds": [
+        5,
+        4,
+        11,
+        12
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/pause_12.tga"
+    },
+    {
+      "id": "pause",
+      "category": "playback",
+      "description": "Pause simulated preview",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/pause_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "c8964b3e004da91f467ef37a6b9d33e52fe62a00692402e7dc32ef1a0367b1f9",
+      "alphaBounds": [
+        4,
+        3,
+        12,
+        13
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/pause_16.tga"
+    },
+    {
+      "id": "pause",
+      "category": "playback",
+      "description": "Pause simulated preview",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/pause_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "9ad93f80e6447d4effe8a1c3197e8b8a4f833e69cafb07ba900aef7e3b6f963f",
+      "alphaBounds": [
+        10,
+        9,
+        22,
+        23
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/pause_24.tga"
+    },
+    {
+      "id": "pause",
+      "category": "playback",
+      "description": "Pause simulated preview",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/pause_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "472a74706d4cfbfd39ffde330f6e3ae456316e94eb2b94301719930df93c15cd",
+      "alphaBounds": [
+        8,
+        6,
+        24,
+        26
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/pause_32.tga"
+    },
+    {
+      "id": "replay",
+      "category": "playback",
+      "description": "Restart simulated preview",
+      "nominalPhysicalPx": 12,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/replay_12.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "fd3bae4e30adde66d313458b15a641403b0517ea5f0dd96ae662844245b34392",
+      "alphaBounds": [
+        4,
+        4,
+        12,
+        13
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/replay_12.tga"
+    },
+    {
+      "id": "replay",
+      "category": "playback",
+      "description": "Restart simulated preview",
+      "nominalPhysicalPx": 16,
+      "textureSize": [
+        16,
+        16
+      ],
+      "file": "GameReady/Editor/replay_16.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "9c9c8602991b8d0e17ca48d3062d1d742d3f333e60680da88b89d7f666133c0d",
+      "alphaBounds": [
+        2,
+        2,
+        14,
+        14
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/replay_16.tga"
+    },
+    {
+      "id": "replay",
+      "category": "playback",
+      "description": "Restart simulated preview",
+      "nominalPhysicalPx": 24,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/replay_24.tga",
+      "texCoords": [
+        0.125,
+        0.875,
+        0.125,
+        0.875
+      ],
+      "sha256": "be2a3cfe3a48ee097a84d56d582b991e8f7b096551d64ceabea826cf3151f847",
+      "alphaBounds": [
+        8,
+        8,
+        24,
+        24
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/replay_24.tga"
+    },
+    {
+      "id": "replay",
+      "category": "playback",
+      "description": "Restart simulated preview",
+      "nominalPhysicalPx": 32,
+      "textureSize": [
+        32,
+        32
+      ],
+      "file": "GameReady/Editor/replay_32.tga",
+      "texCoords": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "sha256": "5c6459636e5120dab1e7376a508206755c6464052982c6c14aa6b7b6820c197d",
+      "alphaBounds": [
+        5,
+        5,
+        27,
+        27
+      ],
+      "reuseNote": null,
+      "runtimeFile": "!!!TwichUI/media/design-v1/Editor/replay_32.tga"
+    }
+  ]
+}

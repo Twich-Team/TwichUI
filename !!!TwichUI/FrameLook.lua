@@ -345,7 +345,8 @@ end
 -- The frame alone on a window whose background and border are the player's (a MenuStyle look: look.Apply(frame) has drawn them). While the
 -- look's border is F.BORDER the frame is drawn, one shell made the first time it is wanted; for any other border it is hidden, so the
 -- artwork is never laid over a border or background the player chose. Returns how far content sits in from the edge (0: not drawn).
-function F.Frame(frame, look)
+-- scale: percent size of the Quiet Forged frame's corners, and so of its rails; 100 when left out.
+function F.Frame(frame, look, scale)
     local border = look.Get("borderTexture")
     local on = border == F.BORDER
     local crafted = border == F.CRAFTED_BORDER and R.CraftLook ~= nil
@@ -374,6 +375,10 @@ function F.Frame(frame, look)
         frame.twichQuietFrame = q
     end
     if q then q:SetShown(forged) end
+    if q and forged then
+        local size = R.DesignTokens.geometry.windowSliceLogical * (scale or 100) / 100
+        for _, corner in ipairs(q.quietForgedWindow.corners) do corner:SetSize(size, size) end
+    end
     return (on or crafted or forged) and math.max(CL, CT, CR, CB) or 0
 end
 

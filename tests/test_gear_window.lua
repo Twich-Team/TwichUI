@@ -57,6 +57,7 @@ c.C_AddOns.LoadAddOn = function(name)
       local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("TwichUI_Settings", {})
     end
     c.TwichUI.SettingsUI.Open = function(page) opened = page end
+    c.TwichUI.SettingsCenter.Open = function(page) opened = page end   -- Stat weights is a Settings Center page
   end
   return true
 end

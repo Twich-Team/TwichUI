@@ -116,12 +116,14 @@ local function MakeSmall(i)
     return row
 end
 
-local function Build()
-    if frame then return frame end
+-- With a parent, builds a separate list for the settings picture: not named, not movable, never the live one.
+local function Build(parent)
+    if not parent and frame then return frame end
     local f, u
-    f = CreateFrame("Frame", "TwichUIFishingCatchList", UIParent)
+    f = CreateFrame("Frame", not parent and "TwichUIFishingCatchList" or nil, parent or UIParent)
     f:SetSize(L.WIDTH, 200)
-    f:SetFrameStrata("LOW")
+    -- a picture inside another window stays in that window's layer, or it is drawn behind it
+    if not parent then f:SetFrameStrata("LOW") end
     f:EnableMouse(false)
     f:Hide()
     u = {}
@@ -154,6 +156,7 @@ local function Build()
     u.totals = Text(f, 13, "strong", H.SOFT)
     u.empty = Text(f, 14, "body", H.SOFT)
     u.empty:SetText("Nothing caught yet this session.")
+    if parent then return f, u end
     H.Movable(f, "list", "RIGHT")
     -- kept only once every part exists: a build that fails part-way leaves nothing half-made in use
     frame, ui = f, u
@@ -411,6 +414,21 @@ end
 function L.Hide()
     if ticker then ticker:Cancel(); ticker = nil end
     if frame then frame:Hide() end
+end
+
+-- A picture of the list for the settings editor, drawn by L.Refresh from the sample catches.
+function L.Sample(parent)
+    local f, u = Build(parent)
+    f:Show()
+    local madeRows, madeSmall = {}, {}
+    return f, function()
+        local heldFrame, heldUI, heldRows, heldSmall, heldSeen, heldPreview = frame, ui, rows, small, seen, L.preview
+        frame, ui, rows, small, seen, L.preview = f, u, madeRows, madeSmall, {}, true
+        local ok, err = pcall(L.Refresh)
+        frame, ui, rows, small, seen, L.preview = heldFrame, heldUI, heldRows, heldSmall, heldSeen, heldPreview
+        if not ok then error(err, 0) end
+        return L.WIDTH, f:GetHeight()
+    end
 end
 
 function L.Shown() return frame ~= nil and frame:IsShown() end

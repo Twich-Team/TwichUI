@@ -129,6 +129,18 @@ M.NavItem = CL.NavItem
 -- with the two top corners stepped to the well's curve (a 2 unit and a 1 unit inset, the inner radius being 4), and a quiet
 -- seam under it. `content` is the scroll child the band spans; `shiftY` how far the page frame sits below its top.
 function M.Header(frame, content, shiftY, material)
+    if R.QuietForged and R.DesignComponents then
+        local C,Q=R.DesignComponents,R.QuietForged
+        local ctx=Q.Context(frame)
+        local seam=C.Fill(ctx,frame,"separator",.75,"ARTWORK")
+        local h={}
+        function h:Fit(bottom)
+            seam:ClearAllPoints();seam:SetHeight(1)
+            seam:SetPoint("TOPLEFT",frame,"TOPLEFT",0,-bottom)
+            seam:SetPoint("TOPRIGHT",frame,"TOPRIGHT",0,-bottom)
+        end
+        return h
+    end
     local h = { rects = {} }
     local function Rect(l, top, bottomInFrame)
         local solid = Wg.Solid(frame, "BACKGROUND", LEVEL.headerBase, material and 0 or 1)
@@ -246,6 +258,7 @@ function M.HeaderBand(frame, height)
 end
 
 function M.CalibrateSettings(win, on)
+    if win and win.settingsCenterNative then win.craftActive=true; return end
     if not win or not win.materialHosts then return end
     win.craftActive = on and true or false
     if not win.quietMaterials and on then

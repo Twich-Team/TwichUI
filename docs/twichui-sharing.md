@@ -37,7 +37,7 @@ and `LIMITS` supply defaults and ranges, so the schema cannot drift from the fea
 | Notifications | the zone and training cards, the Battle.net friend card, their sound choices |
 | Quality of life | only the Quick Keybind button |
 | Food and drink | the switches and the whole look |
-| Auction House | the Sell from Bags tab and the mailbox gold summary switches |
+| Gold Ledger | the mailbox gold summary switch (and two inert or dormant switches kept for compatibility) |
 | Vendor restocking | how it buys (`ui.restock.mode`: ask first or automatically), the spending limit for a visit (`useLimit`, `limit`), and how the question window looks (`ui.restockPromptStyle`: background and border). Not whether restocking is on, and not your confirmation that it may buy without asking (`ui.restockAck`) |
 | Restock items | the restock list: item IDs, targets and on/off, in order (merged by item on import: named items are set, new ones go at the end, nothing is removed). Never bag counts, merchants or purchases |
 | Chat cleaning | whether chat cleaning is on (`modules.chatClean`; the review says plainly when an import turns it on or off) |
@@ -205,3 +205,8 @@ Two characters (or one, with **Test on myself**) and, ideally, two accounts. Non
    and Mage selling are as they were before the import; `/tui saved` shows the Undo copy under Backups.
 7. **Combat.** In combat the import and Undo are refused with a message; nothing changes.
 8. **Reload / relog.** The imported values persist; the Undo copy is still there (it is listed in Saved data).
+
+## Settings Center presentation (V2.5)
+
+The Sharing Center is the surface for sending, receiving and applying. Offers and data carry optional `scope` and `label` fields for a single TwichUI feature group. A receiver stores those under `sender#scope`. The protocol number is unchanged and the fields are ignored by older clients.
+

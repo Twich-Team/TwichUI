@@ -1,6 +1,6 @@
 -- TwichUI settings: Reminders, the editor's sections (Reminders.lua draws the list and puts these under it)
--- Show (what appears), Action button glow (optionally, the buttons of a spell glow while it shows), When (who it is for and its conditions, as cards inside groups, with the rule in plain words), Placement (where, how big, and
--- behind "More placement and appearance options" the rest) and Test (what it sees right now, and the same decision for situations you pick). Each
+-- Appearance, When, Sound and action button glow, Placement and effects, and Test are the reminder editor's destinations.
+-- Test shows current observations and the result of sample situations. Each
 -- section's widgets are made once, the first time the page is shown, and only placed and filled after that; condition
 -- cards, group boxes and test lines come from pools bounded by RM.MAX_CONDITIONS and RM.MAX_GROUPS. Every change goes through
 -- Config.lua's functions, which check it; nothing here writes saved data, reads the game's equipment for itself or changes it.
@@ -33,9 +33,13 @@ function Ed.Thumb(tex, d, size)
         tex:SetTexCoord(l, r, t, b)
         tex:SetSize(size * math.min(1, aspect), size / math.max(1, aspect))
     elseif (mode == "icon" or mode == "iconText") and d.iconSource == "item" then
-        local icon = d.item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(d.item)
-        tex:SetTexture(icon or QUESTION)
-        tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local icon = d.item and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(d.item)
+        if icon and not (issecretvalue and issecretvalue(icon)) then
+            tex:SetTexture(icon)
+            tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        elseif not (R.Artwork and R.Artwork.Draw(tex, { kind = "art", id = "reminder-breastplate" }, size)) then
+            R.Icons.Apply(tex, "reminders", size)
+        end
     else
         R.Icons.Apply(tex, (mode == "icon" or mode == "iconText") and d.icon or "reminders", size)
     end
@@ -182,8 +186,8 @@ end
 ---------------------------------------------------------------------------
 -- Show: what appears
 ---------------------------------------------------------------------------
-local MODE_H, IMG = 78, 72   -- a display mode's button, and the image tile's side
-local MODE_ART_W, MODE_ART_H = 96, 48   -- the picture on a display-mode button (the TGAs are 128 x 64)
+local MODE_H, IMG = 70, 60   -- a display mode's button, and the image tile's side
+local MODE_ART_W, MODE_ART_H = 84, 42   -- the picture on a display-mode button (the TGAs are 128 x 64)
 
 -- The picture on a display-mode button: media/reminders/mode-<mode>.tga (assets cut by tools/make_reminder_modes_art.py from
 -- the rendered sheet), a framed painting with words beside it, the painting alone, bars of words. It is a texture on the
@@ -202,7 +206,7 @@ local function ShowSection(parent, env)
     local G, M = Wg(), R.SettingsMaterial.ReminderUI
 
     s.subtitle = M.ReminderFont(G.Text(s, "body"), 14)
-    s.subtitle:SetText("Customize how this reminder looks when it appears.")
+    s.subtitle:SetText("Choose what appears on screen.")
     s.subtitle:SetPoint("TOPLEFT", PAD, -36)
     s.subtitle:SetWidth(W - PAD * 2)
 
@@ -259,7 +263,9 @@ local function ShowSection(parent, env)
     s.textBox = G.EditBox(s, 280, 22)
     s.textBox:SetMaxLetters(RM().TEXT_MAX * 4)
     local function SaveText(self)
-        local ok, why = RM().SetDisplay(env.id(), "text", self:GetText())
+        local view = env.view()
+        if not view or view.display.text == self:GetText() then return end
+        local ok, why = RM().SetDisplay(view.id, "text", self:GetText())
         if not ok then env.Say(why, "warn") end
     end
     s.textBox:SetScript("OnEnterPressed", function(self) SaveText(self); self:ClearFocus() end)
@@ -283,26 +289,23 @@ local function ShowSection(parent, env)
         local width = self:GetWidth()
         local Gal = RM().Gallery
         local ui = Gal.UIMode(d.mode)
-        local h = 64
-        self.subtitle:SetWidth(width - PAD * 2)
-        self.subtitle:Show()
+        local h = 42
 
-        -- the three modes, side by side beside their label
-        local x0 = 88
-        local bw = math.floor((width - x0 - PAD - 2 * 8) / 3)
-        Put(self.modeLabel, self, LABEL_X, h + MODE_H / 2 - 9)
+        -- Three directly selectable display modes, across the full inspector.
+        local x0 = PAD
+        local bw = math.floor((width - PAD * 2 - 2 * 8) / 3)
         for i, b in ipairs(self.modes) do
             b:SetWidth(bw)
             b:SetSelected(b.ui == ui)
             Put(b, self, x0 + (i - 1) * (bw + 8), h)
         end
-        h = h + MODE_H + 14
+        h = h + MODE_H + 10
 
         local visual = ui ~= "text"
         local words = ui ~= "image"
         if visual then
             Put(self.imageLabel, self, PAD, h)
-            h = h + 24
+            h = h + 20
             self.imageBox:SetSize(width - PAD * 2, IMG + 22)
             Put(self.imageBox, self, PAD, h)
             Ed.Thumb(self.artTile.thumb, d, IMG - 10)
@@ -312,7 +315,7 @@ local function ShowSection(parent, env)
             self.imageName:SetText(name)
             self.imageSource:SetText(from)
             self.imageName:Show(); self.imageSource:Show(); self.choose:Show(); self.artTile:Show()
-            h = h + IMG + 22 + 12
+            h = h + IMG + 22 + 8
         end
         if words then
             if not self.textBox:HasFocus() then self.textBox:SetText(d.text) end
@@ -365,15 +368,10 @@ local function WhenSection(parent, env)
 end
 
 ---------------------------------------------------------------------------
--- Placement: where, how big; the rest behind one disclosure
+-- Placement, dimensions, text style, effects and timing
 ---------------------------------------------------------------------------
 local function PlacementSection(parent, env)
-    local s = Section(parent, "reminderPlacement", "Advanced")
-    s.toggle = Wg().Button(s, "Placement and effects", 220, "secondary", function()
-        Ed.placementOpen = not Ed.placementOpen; env.Changed()
-    end)
-    R.SettingsMaterial.ReminderUI.Disclosure(s.toggle)
-    s.title:Hide(); s.icon:Hide()
+    local s = Section(parent, "reminderPlacement", "Placement & effects")
     local function Set(key, value) local ok, why = RM().SetDisplay(env.id(), key, value) if not ok then env.Say(why, "warn") end end
     local function Whole(fn) return function(v) fn(math.floor(v + 0.5)) end end
     local D = R.ReminderDisplay
@@ -402,16 +400,6 @@ local function PlacementSection(parent, env)
     s.textSize = Slider(s, "textSize", Whole(function(v) Set("textSize", v) end))
     s.placeLabel = Label(s, "Words go")
     s.textPlace = Dropdown(s, 220, function() return Choices(RM().CHOICES.textPlace) end, function(v) Set("textPlace", v) end)
-
-    -- the rest, closed until asked for (kept for the session only)
-    s.more = CreateFrame("Button", nil, s)
-    s.more:SetSize(320, 22)
-    s.more.text = Wg().Text(s.more, "small")
-    s.more.text:SetPoint("LEFT", 16, 0)
-    Wg().Color(s.more.text, Wg().pal.tealHi)
-    s.more.down = Wg().Chevron(s.more, s.more, "LEFT", 7, 0, true, Wg().pal.tealHi)
-    s.more.up = Wg().Chevron(s.more, s.more, "LEFT", 7, 0, false, Wg().pal.tealHi)
-    s.more:SetScript("OnClick", function() Ed.moreOpen = not Ed.moreOpen; env.Changed() end)
 
     s.keep = Checkbox(s, "Keep its proportions", function(on) Set("keepAspect", on and true or false) end,
         "On: one size, and the picture keeps its own shape. Off: a width and a height of their own (the picture is stretched to them).")
@@ -479,7 +467,7 @@ local function PlacementSection(parent, env)
     s.motion = Note(s)
 
     s.parts = { s.presetLabel, s.preset, s.opacityLabel, s.opacity, s.textSizeLabel, s.textSize,
-        s.placeLabel, s.textPlace, s.more, s.keep, s.keep.label, s.widthLabel, s.width, s.heightLabel, s.height, s.fontLabel, s.font,
+        s.placeLabel, s.textPlace, s.keep, s.keep.label, s.widthLabel, s.width, s.heightLabel, s.height, s.fontLabel, s.font,
         s.outlineLabel, s.outline, s.panelLabel, s.panel, s.pointLabel, s.point, s.offsetLabel, s.x, s.y,
         s.strataLabel, s.strata, s.fade, s.fade.label, s.pulse, s.pulse.label, s.delayLabel, s.delay, s.minLabel, s.min, s.timing, s.motion }
 
@@ -489,15 +477,7 @@ local function PlacementSection(parent, env)
         local m = d.mode
         local visual = m ~= "text"
         local words = m == "text" or m == "artworkText" or m == "iconText"
-        local h = 8
-        self.toggle.text:SetText("Advanced")
-        self.toggle:SetExpanded(Ed.placementOpen)
-        Put(self.toggle, self, PAD, h)
-        Put(self.diagnostics, self, self:GetWidth() - self.diagnostics:GetWidth() - PAD, h)
-        h = h + 32
-        if not Ed.placementOpen then
-            self:SetHeight(h); Put(self, parent, 0, y); return h
-        end
+        local h = Top()
         -- Each visible control owns a full row. Position belongs with the secondary
         -- placement controls, rather than sharing Opacity's first-row anchor.
         local controlWidth = math.min(280, self:GetWidth() - CTRL_X - PAD)
@@ -520,64 +500,55 @@ local function PlacementSection(parent, env)
             h = Line(self, self.placeLabel, self.textPlace, h, rowHeight)
         end
 
-        local open = Ed.moreOpen and true or false
-        for _, t in ipairs(self.more.down) do t:SetShown(not open) end
-        for _, t in ipairs(self.more.up) do t:SetShown(open) end
-        self.more.text:SetText(open and "Fewer options" or "More placement and appearance options")
-        self.more:SetWidth(math.min(320, self:GetWidth() - LABEL_X - PAD))
-        Put(self.more, self, LABEL_X - 4, h + 8)
-        h = h + 38
-        if open then
-            if visual then
-                self.keep:SetChecked(d.keepAspect)
-                Put(self.keep, self, CTRL_X, h + 2)
-                self.keep.label:Show()
-                h = h + rowHeight
-                if not d.keepAspect then
-                    self.width:SetValue(d.width)
-                    h = Line(self, self.widthLabel, self.width, h, rowHeight)
-                    self.height:SetValue(d.height)
-                    h = Line(self, self.heightLabel, self.height, h, rowHeight)
-                end
-            end
-            if words then
-                local fontLabel = d.font == "default" and "Game font (default)" or d.font
-                self.font:SetValue(d.font, fontLabel)
-                h = Line(self, self.fontLabel, self.font, h, rowHeight)
-                self.outline:SetValue(d.outline, LabelOf(RM().CHOICES.outline, d.outline))
-                h = Line(self, self.outlineLabel, self.outline, h, rowHeight)
-            end
-            self.panel:SetValue(d.panel, LabelOf(RM().CHOICES.panel, d.panel))
-            h = Line(self, self.panelLabel, self.panel, h, rowHeight)
-            local presetLabel
-            for _, pr in ipairs(RM().PRESETS) do if pr[1] == p.preset then presetLabel = pr[2] end end
-            self.preset:SetValue(p.preset, presetLabel)
-            h = Line(self, self.presetLabel, self.preset, h, rowHeight)
-            self.point:SetValue(p.point, LabelOf(RM().POINTS, p.point))
-            h = Line(self, self.pointLabel, self.point, h, rowHeight)
-            Put(self.offsetLabel, self, LABEL_X, h + 4)
-            if not self.x:HasFocus() then self.x:SetText(tostring(p.x)) end
-            if not self.y:HasFocus() then self.y:SetText(tostring(p.y)) end
-            Put(self.x, self, CTRL_X, h)
-            Put(self.y, self, CTRL_X + 80, h)
+        if visual then
+            self.keep:SetChecked(d.keepAspect)
+            Put(self.keep, self, CTRL_X, h + 2)
+            self.keep.label:Show()
             h = h + rowHeight
-            self.strata:SetValue(d.strata, LabelOf(RM().CHOICES.strata, d.strata))
-            h = Line(self, self.strataLabel, self.strata, h, rowHeight)
-            self.fade:SetChecked(d.fade)
-            Put(self.fade, self, CTRL_X, h + 2); self.fade.label:Show()
-            h = h + rowHeight
-            self.pulse:SetChecked(d.pulse)
-            Put(self.pulse, self, CTRL_X, h + 2); self.pulse.label:Show()
-            h = h + rowHeight
-            if R:Enabled("arrivalReducedMotion") then
-                h = h + Text(self.motion, "Reduced motion is on (Notifications), so it neither fades nor pulses.", "quiet", CTRL_X, h, self) + 6
+            if not d.keepAspect then
+                self.width:SetValue(d.width)
+                h = Line(self, self.widthLabel, self.width, h, rowHeight)
+                self.height:SetValue(d.height)
+                h = Line(self, self.heightLabel, self.height, h, rowHeight)
             end
-            self.delay:SetValue(d.delay)
-            h = Line(self, self.delayLabel, self.delay, h, rowHeight)
-            self.min:SetValue(d.minShow)
-            h = Line(self, self.minLabel, self.min, h, rowHeight)
-            h = h + Text(self.timing, ("In seconds. Waiting %d: its conditions must stay true that long before it shows; if they stop first, nothing shows. Keeping it up %d: once shown it stays at least that long, unless you turn it off, delete it, or it stops applying to this character."):format(d.delay, d.minShow), "quiet", LABEL_X, h, self) + 6
         end
+        if words then
+            local fontLabel = d.font == "default" and "Game font (default)" or d.font
+            self.font:SetValue(d.font, fontLabel)
+            h = Line(self, self.fontLabel, self.font, h, rowHeight)
+            self.outline:SetValue(d.outline, LabelOf(RM().CHOICES.outline, d.outline))
+            h = Line(self, self.outlineLabel, self.outline, h, rowHeight)
+        end
+        self.panel:SetValue(d.panel, LabelOf(RM().CHOICES.panel, d.panel))
+        h = Line(self, self.panelLabel, self.panel, h, rowHeight)
+        local presetLabel
+        for _, pr in ipairs(RM().PRESETS) do if pr[1] == p.preset then presetLabel = pr[2] end end
+        self.preset:SetValue(p.preset, presetLabel)
+        h = Line(self, self.presetLabel, self.preset, h, rowHeight)
+        self.point:SetValue(p.point, LabelOf(RM().POINTS, p.point))
+        h = Line(self, self.pointLabel, self.point, h, rowHeight)
+        Put(self.offsetLabel, self, LABEL_X, h + 4)
+        if not self.x:HasFocus() then self.x:SetText(tostring(p.x)) end
+        if not self.y:HasFocus() then self.y:SetText(tostring(p.y)) end
+        Put(self.x, self, CTRL_X, h)
+        Put(self.y, self, CTRL_X + 80, h)
+        h = h + rowHeight
+        self.strata:SetValue(d.strata, LabelOf(RM().CHOICES.strata, d.strata))
+        h = Line(self, self.strataLabel, self.strata, h, rowHeight)
+        self.fade:SetChecked(d.fade)
+        Put(self.fade, self, CTRL_X, h + 2); self.fade.label:Show()
+        h = h + rowHeight
+        self.pulse:SetChecked(d.pulse)
+        Put(self.pulse, self, CTRL_X, h + 2); self.pulse.label:Show()
+        h = h + rowHeight
+        if R:Enabled("arrivalReducedMotion") then
+            h = h + Text(self.motion, "Reduced motion is on (Notifications), so it neither fades nor pulses.", "quiet", CTRL_X, h, self) + 6
+        end
+        self.delay:SetValue(d.delay)
+        h = Line(self, self.delayLabel, self.delay, h, rowHeight)
+        self.min:SetValue(d.minShow)
+        h = Line(self, self.minLabel, self.min, h, rowHeight)
+        h = h + Text(self.timing, ("In seconds. Waiting %d: its conditions must stay true that long before it shows; if they stop first, nothing shows. Keeping it up %d: once shown it stays at least that long, unless you turn it off, delete it, or it stops applying to this character."):format(d.delay, d.minShow), "quiet", LABEL_X, h, self) + 6
         h = h + 12
         self:SetHeight(h)
         Put(self, parent, 0, y)
@@ -875,9 +846,6 @@ Ed.ResultRow, Ed.DrawResults = ResultRow, NodeLines
 
 local function TestSection(parent, env)
     local s = Section(parent, "reminderTest", "Diagnostics")
-    s.toggle = Wg().Button(s, "Diagnostics", 126, "secondary", function()
-        Ed.testOpen = not Ed.testOpen; env.Changed()
-    end)
     local NODES = RM().MAX_CONDITIONS + RM().MAX_GROUPS
     s.liveHead = Wg().Text(s, "body")
     s.liveHead:SetText("Current visibility")
@@ -921,12 +889,7 @@ local function TestSection(parent, env)
     end)
     R.SettingsMaterial.ReminderUI.Disclosure(s.details)
     R.SettingsMaterial.ReminderUI.ReminderControl(s.details, "secondary")
-    s.try = Wg().Button(s, "› Try a situation", 160, "secondary", function()
-        Ed.situationOpen = not Ed.situationOpen; env.Changed()
-    end)
-    R.SettingsMaterial.ReminderUI.Disclosure(s.try)
-    R.SettingsMaterial.ReminderUI.ReminderControl(s.try, "secondary")
-    local parts = { s.liveHead, s.liveResult, s.simHead, s.simTag, s.simIntro, s.simResult, s.conditionHead, s.eye, s.details, s.technical, s.try }
+    local parts = { s.liveHead, s.liveResult, s.simHead, s.simTag, s.simIntro, s.simResult, s.conditionHead, s.eye, s.details, s.technical }
     for i = 1, NODES do parts[#parts + 1] = s.live[i]; parts[#parts + 1] = s.sim[i] end
     for i = 1, RM().MAX_CONDITIONS do parts[#parts + 1] = s.picks[i]; parts[#parts + 1] = s.pickLabels[i] end
 
@@ -934,11 +897,6 @@ local function TestSection(parent, env)
         HideAll(parts)
         local E, CT = R.ReminderEval, R.ReminderController
         local h = Top(self)
-        self.toggle.text:SetText(Ed.testOpen and "Hide diagnostics" or "Diagnostics")
-        if not Ed.testOpen then
-            self:Hide()
-            return 0
-        end
         local out, status = CT.Inspect(v.id)
         local label, state, reason, visible = R.RemindersPlain.LiveFeedback(v)
         self.liveHead:SetText(label)
@@ -962,11 +920,7 @@ local function TestSection(parent, env)
             if out then details[#details + 1] = out.reason or out.explain or "" end
             h = h + Text(self.technical, table.concat(details, "\n"), "quiet", PAD, h, self) + 12
         end
-        self.try.text:SetText("Try a situation")
-        self.try:SetExpanded(Ed.situationOpen)
-        Put(self.try, self, PAD, h); h = h + 34
-        if Ed.situationOpen then
-        self.simHead:SetText("Sample inputs")
+        self.simHead:SetText("Try a situation")
         Put(self.simHead, self, PAD, h)
         Put(self.simTag, self, PAD + 110, h)
         h = h + 23
@@ -994,7 +948,6 @@ local function TestSection(parent, env)
             h = h + 2 + Text(self.simResult, ("Simulated result: %s. %s"):format(simWords, sim.reason or sim.explain), StatusTone(sim.status), PAD, h + 2, self) + 12
         end
 
-        end -- simulated inputs disclosure
         self:SetHeight(h)
         Put(self, parent, 0, y)
         return h
@@ -1009,11 +962,8 @@ function Ed.Build(parent, env)
         PlacementSection(parent, env),
         SoundSection(parent, env),
         TestSection(parent, env),
-        GlowSection(parent, env),   -- the sixth, so the others keep their places; drawn after Sound (Reminders.lua EDIT_ORDER)
+        GlowSection(parent, env),   -- the sixth, so the other sections keep their places
     }
-    local placement, test = Ed.sections[3], Ed.sections[5]
-    placement.diagnostics = test.toggle
-    test.toggle:SetParent(placement)
     for _, section in ipairs(Ed.sections) do
         for _, key in ipairs({ "itemBox", "textBox", "spellBox", "x", "y" }) do
             if section[key] and R.SettingsMaterial.ReminderUI then R.SettingsMaterial.ReminderUI.ReminderControl(section[key], "field") end
@@ -1043,9 +993,8 @@ function Ed.Reveal(part)
     if not sections then return end
     local show = sections[1]
     local target = part == "text" and show.textBox or show.choose
+    if R.RemindersPage then R.RemindersPage.ShowDestination(part == "test" and 4 or 1) end
     if part == "test" then
-        Ed.testOpen = true
-        if R.RemindersPage then R.RemindersPage.Refresh() end
         target = sections[5]
     elseif part == "size" then
         target = show.size
