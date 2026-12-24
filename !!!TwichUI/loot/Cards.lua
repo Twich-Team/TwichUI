@@ -496,8 +496,8 @@ function C.NewCard(parent, opts)
     card.toggle.art = Look.Slice(card.toggle, "Controls/button_neutral", 20)
     card.toggle.rim = Rim(card.toggle)
     card.toggle.art:Tint(0.92)
-    card.toggle.glyph = Look.Art(card.toggle, "Controls/dropdown_chevron", "OVERLAY")
-    if card.toggle.glyph then card.toggle.glyph:SetSize(10, 8); card.toggle.glyph:SetPoint("CENTER"); card.toggle.glyph:SetDesaturated(true); card.toggle.glyph:SetVertexColor(COL.ivory[1], COL.ivory[2], COL.ivory[3])
+    card.toggle.glyph = Look.Context() and card.toggle:CreateTexture(nil, "OVERLAY") or nil
+    if card.toggle.glyph then card.toggle.glyph:SetSize(12, 12); card.toggle.glyph:SetPoint("CENTER")
     else card.toggle.text = Font(card.toggle, 13, "body"); card.toggle.text:SetPoint("CENTER") end
     card.toggle:SetScript("OnEnter", function(self)
         self.art:Tint(1.25)
@@ -538,7 +538,7 @@ function C.DisplayToggle(card, mode, victory)
     card.toggle.art:SetShown(not victory)
     card.toggle.rim:Show(not victory)
     if card.toggle.glyph then
-        card.toggle.glyph:SetTexCoord(0, 1, compact and 0 or 1, compact and 1 or 0)   -- down to open, up to close
+        card.toggle.glyph:SetTexture(R.DesignTheme.Utility(compact and "move_down" or "move_up", "brass"))   -- down to open, up to close
     elseif card.toggle.text then card.toggle.text:SetText(compact and "+" or "-") end
     card.toggle:Enable(); card.toggle:Show()
 end
