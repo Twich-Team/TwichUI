@@ -155,9 +155,11 @@ local function BuildAll()
     holder:Show()
     for _, unit in ipairs(UNITS) do
         if not slots[unit] then
+            -- A build the client refuses is not tried again: each try leaves a container behind for good.
+            if X.refused then X.status = "unsupported"; return end
             local ok, entry = pcall(Build, unit)
             if ok then slots[unit] = entry
-            else X.status, X.why = "unsupported", tostring(entry); return end
+            else X.status, X.why, X.refused = "unsupported", tostring(entry), true; return end
         elseif slots[unit].label then
             pcall(slots[unit].label.SetText, slots[unit].label, NameOf(unit))
         end

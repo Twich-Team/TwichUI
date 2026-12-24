@@ -38,9 +38,10 @@ Paths are relative to the repository root. `T/` means `!!!TwichUI/`.
 | [ ] | A17 | Hardening | Multi-part addon messages are buffered before TwichUI can check them | Suspected | M |
 | [ ] | A18 | Memory | Large map textures may stay loaded after their window closes | Suspected | S |
 | [x] | A19 | Hardening | Two places write the global `_` | Confirmed | S |
-| [ ] | A20 | Performance | Junk marking rescans all bags on every item-info event | Confirmed (cost suspected) | M |
+| [x] | A20 | Performance | Junk marking rescans all bags on every item-info event | Confirmed (cost suspected) | M |
 | [x] | A21 | Performance | Echoes of Faith trackers allocate a closure on every aura event | Confirmed | S |
 | [x] | A22 | Performance | Timeflow rereads the spellbook once per changed action slot | Confirmed (cost suspected) | S |
+| [x] | A23 | Memory | A refused Echoes slot build leaves a new container behind on every group change | Confirmed (simulator) | S |
 
 Suggested order: A01 to A04 together (they are small), then A19, A05, A06 and A07.
 
@@ -152,7 +153,7 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 ### A20. Junk marking rescans on every item-info event
 - **Where:** `TwichUI_Workshop/Junk.lua`, the `OnEvent` in `J.Start` and `J.Request`.
 - **Why it matters:** with vendor junk marking on, every `GET_ITEM_INFO_RECEIVED` (tooltips, chat links, Auction House browsing) queues a full bag scan half a second later and cancels one already running. A steady stream repeats the work and can keep a scan from finishing.
-- **Fix:** have the scan note which item ids it could not read or price, and rescan on item info only for those. It decides what gets marked for sale, so it is left open until Rich agrees.
+- **Done:** batched. The scan waits for half a second without new item records, and at most two and a half seconds, then runs as before. What gets marked is unchanged, and nothing is sold while it is waiting. A stream that never pauses can still cancel the scan while it runs, as it did before.
 
 ### A21. Closure per aura event in the Echoes trackers
 - **Where:** `T/echoes/Slots.lua`, `T/echoes/Native.lua`, the event handlers.
@@ -164,6 +165,11 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 - **Why it matters:** `SPELLS_CHANGED` and, with item tracking on, `ACTIONBAR_SLOT_CHANGED` arrive in bursts (a stance change moves many slots), and each one reread the spellbook and action bars.
 - **Done:** a burst is now one reread on the next frame.
 
+### A23. Refused slot build is retried forever
+- **Where:** `T/echoes/Slots.lua`, `BuildAll`.
+- **Why it matters:** when the client refuses the build, the container already made cannot be destroyed, and every group change, loading screen and end of combat made another.
+- **Done:** a refused build is not tried again until a reload.
+
 ## Checked and looked sound
 - Saved-data loading, repair and newer-version protection (`T/Persist.lua`).
 - The event bus: errors are isolated and listeners can unregister safely while an event is delivered.
@@ -174,3 +180,16 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 - No `loadstring` of received data. The only unintended global writes found are in A19.
 
 Second pass: Settings Center pages and editors drop their listeners and tickers, or check visibility, when hidden. Workshop page listeners are removed on hide, and its item, price and strategy caches are capped. Unlock Mode's per-frame scripts run only while it is open. The Support Center's error, breadcrumb and incident lists are capped.
+
+## Load measurement, 2.6 features (simulator only)
+
+2026-12-24, offline simulator, `os.clock` and Lua heap rise around each call. These are simulator numbers: not the game client, not its C++ aura containers, and not budgets. The timing engine's named scopes don't cover most of these handlers, so each handler was timed directly. The character had no cooldowns, so Timeflow's per-event reads were not measured.
+
+| Job | Time per call | Allocated per call |
+|---|---|---|
+| Echoes tracker, spell cooldown event | 0.07 ms | 2.4 KB |
+| TwichUI event dispatcher, raid aura event | 0.05 ms | under 0.1 KB |
+| Timeflow rail, one frame (sample scenes) | 0.005 to 0.03 ms | under 0.1 KB |
+| Timeflow rail, arrange (10 a second) | 0.02 to 0.03 ms | 0.1 to 0.2 KB |
+
+No TwichUI handler stood out. The large costs in the same scene (tens of milliseconds on a roster change, a millisecond or more on aura and cooldown events) were in the simulator's copy of Blizzard's frames. The one outlier found was A23. The simulator refuses the Echoes slot and Auraweave aura buttons, so their drawing cost still needs an in-game check.
