@@ -145,6 +145,65 @@ local function Edges(edges, owner, shown, style, color, thickness)
     Edge(edges[3],owner,"TOPLEFT","BOTTOMLEFT",true,shown,style,color,thickness)
     Edge(edges[4],owner,"TOPRIGHT","BOTTOMRIGHT",true,shown,style,color,thickness)
 end
+-- Live text cannot be measured, but a region can be anchored to it: a font string left to size itself carries
+-- its plate along. The name then needs a clipping frame, so a long one still stops before the time.
+local function Behind(plate, text, pad, height)
+    plate:ClearAllPoints()
+    plate:SetPoint("LEFT",text,"LEFT",-pad,0)
+    plate:SetPoint("RIGHT",text,"RIGHT",pad,0)
+    plate:SetHeight(math.max(1,height-2))
+end
+local function NameClip(regions)
+    if regions.nameClip == nil then
+        local clip=CreateFrame("Frame",nil,regions.top)
+        if clip and clip.SetClipsChildren then
+            clip:SetClipsChildren(true)
+            regions.nameClip=clip
+        else regions.nameClip=false end
+    end
+    return regions.nameClip
+end
+local function HugPlates(regions, g, s)
+    local plates,p=regions.plates,regions.parent
+    if not plates then return end
+    local name,plate,zone=regions.name,plates.name,g.zones.name
+    local paint=A.TextStyle(s,"name")
+    local hug=paint.plate>0 and paint.align=="LEFT" and zone.shown
+    local clip=hug and g.joined~="name" and NameClip(regions)
+    if clip then
+        clip:ClearAllPoints()
+        if g.joined=="before" then
+            clip:SetPoint("LEFT",regions.stacks,"RIGHT",0,0)
+            clip:SetPoint("RIGHT",p,"TOPLEFT",zone.x+zone.w+3,-g.height/2)
+            clip:SetHeight(math.max(1,zone.h))
+        else
+            clip:SetPoint("TOPLEFT",p,"TOPLEFT",zone.x-3,-zone.y)
+            clip:SetSize(math.max(1,zone.w+6),math.max(1,zone.h))
+        end
+        name:SetParent(clip)
+        plate:SetParent(clip)
+        name:ClearAllPoints()
+        name:SetWidth(0)
+        name:SetPoint("LEFT",clip,"LEFT",g.joined=="before" and 0 or 3,0)
+        regions.clipped=true
+    elseif regions.clipped then
+        name:SetParent(regions.top)
+        plate:SetParent(regions.top)
+        regions.clipped=false
+    end
+    if clip or (hug and g.joined=="name") then Behind(plate,name,g.joined=="before" and 0 or 3,zone.h) end
+    local time,timeZone=regions.time,g.zones.time
+    paint=A.TextStyle(s,"time")
+    if paint.plate>0 and timeZone.shown then
+        local shift=paint.align=="RIGHT" and timeZone.w or (paint.align=="CENTER" and timeZone.w/2 or 0)
+        time:ClearAllPoints()
+        time:SetWidth(0)
+        time:SetPoint(paint.align,p,"TOPLEFT",timeZone.x+shift,-(timeZone.y+timeZone.h/2))
+        Behind(plates.time,time,2,timeZone.h)
+    end
+    -- A count beside the name is often empty, so its plate takes no padding and vanishes with it.
+    if g.joined and A.TextStyle(s,"stacks").plate>0 then Behind(plates.stacks,regions.stacks,0,zone.h) end
+end
 function A.Apply(regions, width, style, polarity)
     local s = style or {}
     local g, paint = A.Layout(width,s), A.Resolve(s,polarity,regions.context)
@@ -172,7 +231,7 @@ function A.Apply(regions, width, style, polarity)
         Place(regions[key],p,g.zones[key])
         local text=A.TextStyle(s,key)
         TextStyle(regions[key],text,g.fontSizes[key])
-        -- The plate fills the text's slot: live text cannot be measured, so it cannot hug the words.
+        -- A plate starts as the text's slot. HugPlates then ties it to the words wherever that is safe.
         local plate,zone=regions.plates and regions.plates[key],g.zones[key]
         if plate then
             plate:ClearAllPoints()
@@ -204,6 +263,7 @@ function A.Apply(regions, width, style, polarity)
             count:SetPoint("LEFT",name,"RIGHT",3,0)
         end
     end
+    HugPlates(regions,g,s)
     Edges(regions.edges,bar,paint.border,s,s.borderColor,Number(s.borderThickness,1,1,3))
     Edges(regions.iconEdges,regions.icon,s.icon ~= false and s.iconBorder == true,s,s.iconBorderColor,math.min(Number(s.iconBorderThickness,1,1,3),math.max(1,g.zones.icon.w)))
     regions.geometry, regions.paint = g, paint
