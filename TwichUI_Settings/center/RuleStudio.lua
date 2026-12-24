@@ -522,7 +522,7 @@ function RS.Composition(studio, parent, width, height)
     local function Surface(y, h, x, pw, depth, path)
         local box = pool.Take("box", function()
             local p = C.Frame(ctx, "Frame", content)
-            p.edge = Outline(ctx, p, "separator", 1)
+            p.face = S.Surface(p, "raised", "BACKGROUND", -4)   -- rounded, and lifted off the page
             p.state = C.RowState(ctx, p, {})
             p:EnableMouse(true)
             p.menu = Menu(p)

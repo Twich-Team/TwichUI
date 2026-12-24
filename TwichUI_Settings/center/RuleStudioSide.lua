@@ -62,11 +62,7 @@ local function TestPanel(studio, parent, width, height)
     local pool = RS.Pool()
     local well, surface
     if a.preview then
-        well = C.Frame(ctx, "Frame", content); well:SetClipsChildren(true)
-        C.Fill(ctx, well, "windowBackground", 1, "BACKGROUND")
-        RS.Outline(ctx, well, "frameAccent", .9)
-        local inner = C.Frame(ctx, "Frame", well); inner:SetPoint("TOPLEFT", 4, -4); inner:SetPoint("BOTTOMRIGHT", -4, 4)
-        RS.Outline(ctx, inner, "frameAccent", .35)
+        well = C.Panel(ctx, content, true); well:SetClipsChildren(true)   -- the TwichUI window frame, corners and all
         surface = a.preview.surface(well); surface:SetPoint("CENTER")
     end
     local verdict = C.Frame(ctx, "Frame", content); verdict:SetHeight(26); verdict:EnableMouse(true)
@@ -148,9 +144,9 @@ local function TestPanel(studio, parent, width, height)
         end
         y = y + 16
         if surface then
-            U.Place(well, content, 0, y, w, 92)
-            a.preview.draw(surface, view, w - 24, 72)
-            y = y + 106
+            U.Place(well, content, 0, y, w, 112)
+            a.preview.draw(surface, view, w - 48, 68)
+            y = y + 126
         end
         why = out.why
         verdictWords:SetText(out.words)
