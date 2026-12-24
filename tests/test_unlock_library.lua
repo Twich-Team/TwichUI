@@ -56,5 +56,19 @@ do
     Check(an.a and an.locked and an.absent and an.fresh, "undo puts the anchor back and keeps the others")
 end
 
+---------------------------------------------------------------------------
+-- What a shared entry may be
+---------------------------------------------------------------------------
+do
+    local _, S = Load({ modules = {}, ui = {} })
+    local function Big(n)
+        local elements = {}
+        for i = 1, n do elements["e" .. i] = { x = 1, y = 2 } end
+        return { name = "Big", elements = elements }
+    end
+    Check(S.Clean("layout", Big(500)), "a layout well over 600 keys is taken")
+    Check(S.Clean("layout", Big(1400)) == nil, "but not one without end")
+end
+
 if failures > 0 then error(failures .. " failures") end
 print("test_unlock_library: ok")

@@ -339,11 +339,14 @@ end
 ---------------------------------------------------------------------------
 -- Sharing goes through the addon channels (setup/TwichConfig.lua). Reading is strict: size, shape and types are checked before anything is kept.
 ---------------------------------------------------------------------------
+-- Keys in one shared entry, at most. Room for the bars, frames and data bars still to come.
+local SHARED_KEYS = 4000
+
 local function Plain(t, depth, count)
     if depth > 4 then return false end
     for k, v in pairs(t) do
         count[1] = count[1] + 1
-        if count[1] > 600 then return false end
+        if count[1] > SHARED_KEYS then return false end
         if not (type(k) == "string" and #k <= 64 or type(k) == "number") then return false end
         local kind = type(v)
         if kind == "table" then
