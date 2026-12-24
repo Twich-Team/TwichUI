@@ -30,8 +30,9 @@ Saved per profile in `TwichUIDB.ui`: `unlockAnchors`, `unlockGroups`, `unlockLay
   position.
 - Anchored elements follow their target inside Unlock Mode and when anchors are re-applied at login or a profile
   change, not live if something else moves the target.
-- Previews drawn from the real renderer: marker bar, camping bar, sleeping bag bar (food and drink uses sample icons).
-  The others are labelled boxes of estimated size until their renderers expose a preview.
+- The toolbar's Preview switch shows each element as its own renderer draws it, with sample content, or as a plain
+  placement box. Return the Favor, loot roll cards, Timeflow, Healer Watch, Echoes of Faith, class bars, the
+  dungeon tracker, the food, marker and camping bars and the guide button have samples.
 - Navigation arrow and frame, training and welcome-back cards, Auraweave and the Echoes messenger are not registered yet.
 - Saved layouts, anchors and groups are not part of whole-setup sharing; a layout or preset travels as a text code.
 - Nothing here has been verified on a real client beyond the owner's own checks.

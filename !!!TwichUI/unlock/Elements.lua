@@ -40,18 +40,68 @@ local function WithOverride(src, keys, v, fn)
     return a, b
 end
 
--- A plain square of game art with a border: a stand-in that does nothing.
-local function Icons(parent, textures)
-    local host = CreateFrame("Frame", nil, parent)
-    host:SetAllPoints()
-    local made = {}
-    for i, path in ipairs(textures) do
-        local t = host:CreateTexture(nil, "ARTWORK")
-        t:SetTexture(path)
-        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        made[i] = t
+---------------------------------------------------------------------------
+-- Samples: each feature's own renderer, drawn with made-up content. A sample's Update(sample, v) draws the draft's
+-- settings and returns the size it takes on screen. Nothing in a sample can be clicked.
+---------------------------------------------------------------------------
+-- Runs fn with the feature's Get answering from the draft for the keys the editor is changing.
+local function WithDraft(src, v, keys, fn)
+    local get = src.Get
+    src.Get = function(key, ...)
+        if keys[key] and v[key] ~= nil then return v[key] end
+        return get(key, ...)
     end
-    return host, made
+    local ok, a, b = pcall(fn)
+    src.Get = get
+    if not ok then error(a, 0) end
+    return a, b
+end
+
+local function Deaden(frame)
+    if frame.EnableMouse then frame:EnableMouse(false) end
+    for _, child in ipairs({ frame:GetChildren() }) do Deaden(child) end
+end
+
+-- A spec.preview from make(holder) -> draw(v) -> width, height (at the holder's scale 1) and an optional scale.
+local function Sampler(make)
+    return function(parent)
+        local holder = CreateFrame("Frame", nil, parent)
+        holder:SetPoint("TOPLEFT")
+        local draw = make(holder)
+        return { Update = function(_, v)
+            local w, h, scale = draw(v)
+            scale = scale or 1
+            holder:SetSize(w, h)
+            holder:SetScale(scale)
+            Deaden(holder)
+            return w * scale, h * scale
+        end }
+    end
+end
+
+-- A spec.size taken from a second, hidden copy of the sample; fallback(v) when it cannot be drawn.
+local stage
+local function Measured(preview, fallback)
+    local probe
+    return function(v)
+        if probe == nil then
+            stage = stage or CreateFrame("Frame", nil, UIParent)
+            stage:Hide()
+            local ok, made = pcall(preview, stage)
+            probe = ok and made or false
+        end
+        if probe then
+            local ok, w, h = pcall(probe.Update, probe, v)
+            if ok and type(w) == "number" and w > 1 and type(h) == "number" and h > 1 then return w, h end
+        end
+        return fallback(v)
+    end
+end
+
+local function Keys(...)
+    local set = {}
+    for i = 1, select("#", ...) do set[select(i, ...)] = true end
+    return set
 end
 
 ---------------------------------------------------------------------------
@@ -115,18 +165,23 @@ if R.FoodDrink then
         size = Size,
         owner = Owned(function() return R.FoodDrink.Unlock end),
         fields = { Number(FD, "size", "Button size"), Number(FD, "spacing", "Spacing"), Choice(FD, "layout", "Direction", DIRECTION) },
-        preview = function(parent)
-            local host, icons = Icons(parent, { [[Interface\Icons\INV_Misc_Food_15]], [[Interface\Icons\INV_Drink_07]] })
-            return { Update = function(_, v)
+        preview = Sampler(function(holder)
+            local buttons = {}
+            local art = { [[Interface\Icons\INV_Misc_Food_15]], [[Interface\Icons\INV_Drink_07]] }
+            local keys = Keys("size")
+            return function(v)
                 local down = v.layout == "vertical"
-                for i, t in ipairs(icons) do
-                    t:ClearAllPoints()
-                    t:SetSize(v.size, v.size)
+                for i, texture in ipairs(art) do
+                    buttons[i] = WithDraft(FD(), v, keys, function() return FD().DrawSample(holder, buttons[i], texture, 5) end)
                     local at = (i - 1) * (v.size + v.spacing)
-                    t:SetPoint("TOPLEFT", host, "TOPLEFT", down and 0 or at, down and -at or 0)
+                    buttons[i]:ClearAllPoints()
+                    buttons[i]:SetSize(v.size, v.size)
+                    buttons[i]:SetPoint("TOPLEFT", holder, "TOPLEFT", down and 0 or at, down and -at or 0)
                 end
-            end }
-        end,
+                local long = #art * v.size + (#art - 1) * v.spacing
+                return down and v.size or long, down and long or v.size
+            end
+        end),
     })
 end
 
@@ -194,6 +249,20 @@ if R.BuffBack then
             local h = v.maxRows * v.rowHeight + (v.maxRows - 1) * v.spacing
             return v.width * v.scale / 100, h * v.scale / 100
         end,
+        preview = R.BuffBackList and Sampler(function(holder)
+            local sample = R.BuffBackList.CreateDesignSample(holder)
+            local keys = Keys("growth", "width", "rowHeight", "spacing", "maxRows", "opacity")
+            return function(v)
+                local w, h = WithDraft(BB(), v, keys, function()
+                    local w, h = sample.Draw("default")
+                    local fw, fh = BB().Footprint()
+                    return w or fw, h or fh
+                end)
+                sample.frame:SetSize(w, h)
+                sample.frame:SetAlpha(v.opacity / 100)
+                return w, h, v.scale / 100
+            end
+        end),
         fields = { Choice(BB, "growth", "List grows", { { "down", "Downwards" }, { "up", "Upwards" } }),
             Number(BB, "width", "Width", 5), Number(BB, "rowHeight", "Row height"), Number(BB, "spacing", "Spacing"),
             Number(BB, "maxRows", "Names shown"), Number(BB, "scale", "Scale %", 5), Number(BB, "opacity", "Opacity %", 5) },
@@ -205,7 +274,18 @@ end
 ---------------------------------------------------------------------------
 local LR = function() return R.LootRolls end
 if R.LootRolls then
-    local function Height(v) return 110 * v.scale / 100 end
+    local Card = R.LootCards and Sampler(function(holder)
+        local card
+        return function(v)
+            card = card or R.LootCards.NewCard(holder, { preview = true })
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT")
+            R.LootCards.Draw(card, R.LootCards.SampleView("manual"))
+            return card:GetWidth(), card:GetHeight(), v.scale / 100
+        end
+    end)
+    local Size = Measured(Card, function(v) return 384 * v.scale / 100, 150 * v.scale / 100 end)
+    local function Height(v) local _, h = Size(v) return h end
     U.Register({
         id = "twichui.lootRolls", name = "Loot roll cards", category = "Inventory & Economy", icon = "lootRolls", page = "lootRolls",
         enabled = On("lootRolls"),
@@ -215,7 +295,8 @@ if R.LootRolls then
         end,
         setPosition = function(x, y, v) LR().SetPlace(x, y + Height(v) / 2) end,
         default = function() return LR().DEFAULTS.x, LR().DEFAULTS.y - Height({ scale = LR().DEFAULTS.scale }) / 2 end,
-        size = function(v) return 320 * v.scale / 100, Height(v) end,
+        size = Size,
+        preview = Card,
         fields = { Choice(LR, "growth", "Stack grows", { { "down", "Downwards" }, { "up", "Upwards" } }),
             Number(LR, "scale", "Scale %", 5), Number(LR, "spacing", "Spacing"), Number(LR, "maxCards", "Cards shown") },
     })
@@ -225,6 +306,18 @@ end
 -- Timeflow
 ---------------------------------------------------------------------------
 local TF = function() return R.TimeflowConfig end
+local TimeflowPreview = Sampler(function(holder)
+    local view = R.TimeflowView.New(holder)
+    local sample = R.TimeflowSample.New(view)
+    return function(v)
+        view:SetStyle(R.Timeflow.Style({ width = v.width, laneHeight = v.laneHeight, iconSize = v.iconSize, direction = v.direction }))
+        sample:Load("several")
+        local over = view:Overhang()
+        view.frame:ClearAllPoints()
+        view.frame:SetPoint("TOPLEFT", view.g.mirrored and 0 or over, 0)
+        return view.g.width + over, view.g.height, v.frameScale / 100
+    end
+end)
 if R.TimeflowConfig then
     U.Register({
         id = "twichui.timeflow", name = "Timeflow", category = "Combat", icon = "timeflow", page = "timeflow",
@@ -232,12 +325,8 @@ if R.TimeflowConfig then
         position = function() return TF().Get("x"), TF().Get("y") end,
         setPosition = function(x, y) TF().Set("x", U.Round(x)) TF().Set("y", U.Round(y)) end,
         default = function() return TF().DEFAULTS.x, TF().DEFAULTS.y end,
-        size = function(v)
-            local view = R.Timeflow and R.Timeflow.view
-            local w, h = v.width, 80
-            if view and view.g then h = view.g.height end
-            return w * v.frameScale / 100, h * v.frameScale / 100
-        end,
+        size = Measured(TimeflowPreview, function(v) return v.width * v.frameScale / 100, 80 * v.frameScale / 100 end),
+        preview = TimeflowPreview,
         fields = { Choice(TF, "direction", "Direction", { { "left", "Right to left" }, { "right", "Left to right" } }),
             Number(TF, "width", "Width", 10), Number(TF, "laneHeight", "Lane height", 2), Number(TF, "iconSize", "Icon size", 2),
             Number(TF, "frameScale", "Scale %", 5) },
@@ -252,8 +341,10 @@ end
 ---------------------------------------------------------------------------
 -- Healer Watch and Echoes of Faith: saved as a point of the screen plus an offset to the same point of the panel.
 ---------------------------------------------------------------------------
-local function PointPlace(spec, src, setPlace, w, h, extra)
-    local function Size(v) return w * v.scale / 100, h * v.scale / 100 end
+local function PointPlace(spec, src, setPlace, w, h, extra, preview)
+    local function Fixed(v) return w * v.scale / 100, h * v.scale / 100 end
+    local Size = preview and Measured(preview, Fixed) or Fixed
+    spec.preview = preview
     local function ToCenter(point, x, y, scale)
         local sw, sh = ScreenSize()
         local ew, eh = Size({ scale = scale })
@@ -279,12 +370,44 @@ if R.HealerWatch then
     local HW = function() return R.HealerWatch end
     PointPlace({ id = "twichui.healerWatch", name = "Healer Watch", category = "Combat", icon = "healerWatch",
         page = "healerWatch", enabled = On("healerWatch") }, HW, function() return R.HealerWatch.SetPlace end, 220, 72,
-        { Number(HW, "width", "Width", 5), Number(HW, "barHeight", "Bar height"), Number(HW, "textSize", "Text size") })
+        { Number(HW, "width", "Width", 5), Number(HW, "barHeight", "Bar height"), Number(HW, "textSize", "Text size") },
+        R.HealerDisplay and R.HealerWatcher and Sampler(function(holder)
+            local surface = R.HealerDisplay.NewSurface(holder)
+            surface:SetPoint("TOPLEFT")
+            return function(v)
+                local cfg = {}
+                for k, value in pairs(R.HealerWatcher.Config()) do cfg[k] = value end
+                for _, k in ipairs({ "width", "barHeight", "textSize", "opacity" }) do if v[k] then cfg[k] = v[k] end end
+                local w, h = R.HealerDisplay.Layout(surface, R.HealerWatcher.ScenarioView("normal"), cfg)
+                surface:SetAlpha(cfg.opacity / 100)
+                return w, h, v.scale / 100
+            end
+        end))
 end
 if R.EchoesConfig then
     local EC = function() return R.EchoesConfig end
     PointPlace({ id = "twichui.echoesTracker", name = "Echoes of Faith tracker", category = "Combat", icon = "echoesOfFaith",
-        page = "echoesOfFaith" }, EC, function() return R.EchoesConfig.SetPlace end, 252, 96)
+        page = "echoesOfFaith" }, EC, function() return R.EchoesConfig.SetPlace end, 252, 96, nil,
+        R.EchoesDisplay and R.EchoesModel and R.EchoesSim and Sampler(function(holder)
+            local panel = R.EchoesDisplay.Create(holder)
+            return function(v)
+                -- a Prayer of Mending with four charges left, on a made-up ally
+                local M, model, now = R.EchoesModel, R.EchoesModel.New(), 100
+                local person = R.EchoesSim.PEOPLE[1]
+                M.Cast(model, now - 5, person)
+                M.Observe(model, now, { readable = true, ownCount = 1, others = 0, own = { guid = person.guid,
+                    name = person.name, unit = person.unit, charges = 4, duration = 30, expiresAt = now + 25 } })
+                local cfg = R.EchoesConfig.Snapshot()
+                cfg.opacity = v.opacity or cfg.opacity
+                R.EchoesDisplay.Render(panel, M.View(model, now), cfg)
+                panel:ClearAllPoints()
+                panel:SetPoint("TOPLEFT")
+                panel:SetScale(1)
+                panel:SetAlpha(cfg.opacity / 100)
+                panel:Show()
+                return panel:GetWidth(), panel:GetHeight(), v.scale / 100
+            end
+        end))
 end
 
 ---------------------------------------------------------------------------
@@ -303,8 +426,40 @@ if R.ClassBars then
             size = function(v)
                 local s = v.scale / 100
                 if key == "aux" then return v.secondaryWidth * s, v.secondaryHeight * s end
-                return v.primaryWidth * s, v.primaryHeight * s
+                if v.placement == "separate" then return v.primaryWidth * s, v.primaryHeight * s end
+                return v.primaryWidth * s, (v.primaryHeight + v.gap + RC().Get("secondaryHeight")) * s
             end,
+            preview = R.ClassBarFrame and Sampler(function(holder)
+                local bars = {}
+                local function Draw(slot, width, height, v, top)
+                    local bar = bars[slot] or R.ClassBarFrame.New(holder, slot)
+                    bars[slot] = bar
+                    local view = { key = slot == "secondary" and "COMBO_POINTS" or "ENERGY", kind = slot == "secondary" and "segmented" or "continuous",
+                        max = slot == "secondary" and 5 or 100, cur = slot == "secondary" and 3 or 70, ok = true }
+                    view.token = view.key
+                    local style = {}
+                    for k, value in pairs(RC().Style(slot, view, select(2, UnitClass("player")))) do style[k] = value end
+                    style.width, style.height = width, height
+                    bar:Configure(style)
+                    bar:SetState(view.cur, view.max, true)
+                    bar.frame:ClearAllPoints()
+                    bar.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -top)
+                    bar.frame:SetAlpha(v.opacity / 100)
+                    bar.frame:Show()
+                end
+                return function(v)
+                    if key == "aux" then
+                        Draw("secondary", v.secondaryWidth, v.secondaryHeight, v, 0)
+                        return v.secondaryWidth, v.secondaryHeight, v.scale / 100
+                    end
+                    local second = v.placement ~= "separate" and RC().Get("secondaryHeight")
+                    local above = v.placement == "above"
+                    Draw("primary", v.primaryWidth, v.primaryHeight, v, second and above and second + v.gap or 0)
+                    if second then Draw("secondary", v.primaryWidth, second, v, above and 0 or v.primaryHeight + v.gap)
+                    elseif bars.secondary then bars.secondary.frame:Hide() end
+                    return v.primaryWidth, v.primaryHeight + (second and second + v.gap or 0), v.scale / 100
+                end
+            end),
             fields = key == "aux" and { Number(RC, "secondaryWidth", "Width", 5), Number(RC, "secondaryHeight", "Height"),
                     Number(RC, "scale", "Scale % (both bars)", 5), Number(RC, "opacity", "Opacity % (both bars)", 5) }
                 or { Choice(RC, "placement", "Second bar", { { "below", "Below" }, { "above", "Above" }, { "separate", "Separate" } }),
@@ -322,6 +477,15 @@ if R.CozyBagButton then
         setPosition = function(x, y) CZ().SetPosition(U.Round(x), U.Round(y)) end,
         default = function() local w = ScreenSize() return -(w / 2) + 60, 140 end,
         size = function(v) return v.size, v.size end,
+        preview = CZ().Sample and Sampler(function(holder)
+            local sample = CZ().Sample(holder)
+            sample.frame:SetPoint("TOPLEFT")
+            local keys = Keys("size", "label", "opacity")
+            return function(v)
+                local w, h = WithDraft(CZ(), v, keys, sample.Update)
+                return w, h
+            end
+        end),
         fields = { Choice(CZ, "label", "Show", { { "icon", "Icon only" }, { "name", "Icon and name" } }),
             Number(CZ, "size", "Button size"), Number(CZ, "opacity", "Opacity %", 5) },
     })
@@ -330,13 +494,44 @@ end
 if R.Adventure and R.Adventure.Tracker then
     local T, Store = R.Adventure.Tracker, R.Adventure.Store
     local function Scale() return Store.Get("trackerScale") end
+    local A = R.Adventure
+    -- the tracker as it is drawn in a dungeon, with a sample run; its buttons do nothing
+    local Preview = A.TrackerLayout and A.TrackerLayout.View and Sampler(function(holder)
+        local L = A.TrackerLayout
+        local face = R.CraftLook.PanelFace(holder, "walnut")
+        local custom = CreateFrame("Frame", nil, holder, "BackdropTemplate")
+        custom:SetAllPoints()
+        local quiet = function() end
+        local view = L.View(holder, { step = quiet, map = quiet, toggleMap = quiet, bosses = quiet }, T.StyleSampleText)
+        view:SetFrameLevel(holder:GetFrameLevel() + 3)
+        return function(v)
+            local data = L.Preview()
+            if data.route and not data.routeIndex then
+                local step, total = data.route:match("^(%d+)/(%d+)")
+                data.routeIndex, data.routeTotal = tonumber(step) or 1, tonumber(total) or 1
+            end
+            local w, h = view:Paint((L.Get("floating")), data, UIParent:GetWidth() - 44)
+            local pad = Store.Get("trackerPadding")
+            view:ClearAllPoints()
+            view:SetPoint("TOPLEFT", pad, -pad)
+            local look = Store.Get("trackerCustomLook") and T.Look
+            custom:SetShown(look and true or false)
+            if look then
+                look.Apply(custom)
+                if R.FrameLook then R.FrameLook.Frame(custom, look, Store.Get("trackerFrameScale")) end
+            end
+            L.Backdrop(face, look and 0 or Store.Get("trackerOpacity") / 100)
+            return math.max(24, w + 2 * pad), math.max(24, h + 2 * pad), v.scale / 100
+        end
+    end)
     U.Register({
         id = "twichui.dungeonTracker", name = "Dungeon tracker", category = "Adventure", icon = "workspaceAdventure", page = "adventureTracker",
         -- its saved place is in the tracker's own (scaled) units
         position = function() local x, y = T.Position() return x * Scale(), y * Scale() end,
         setPosition = function(x, y, v) local s = v and v.scale / 100 or Scale() T.SetPosition(U.Round(x / s), U.Round(y / s)) end,
         default = function() local _, h = ScreenSize() return 0, h / 2 - 128 * Scale() end,
-        size = function(v) return 260 * v.scale / 100, 220 * v.scale / 100 end,
+        size = Measured(Preview, function(v) return 260 * v.scale / 100, 220 * v.scale / 100 end),
+        preview = Preview,
         fields = { { key = "scale", label = "Scale %", kind = "number", min = 60, max = 160, step = 5, default = 86,
             get = function() return U.Round(Scale() * 100) end, set = function(value) Store.Set("trackerScale", value / 100) end } },
     })
