@@ -23,7 +23,15 @@ local function New(run)
     local sample = Sample.New(heard):Load(run.scenario.set)
     local last = 0
 
-    function self.apply() end
+    -- appearance the scenario asks for, on top of your own settings: "style" events change it while it plays
+    local style = {}
+    for k, v in pairs(run.scenario.style or {}) do style[k] = v end
+    local version = 0
+    function self.apply(_, e)
+        if e.kind ~= "style" then return end
+        for k, v in pairs(e.set or {}) do style[k] = v end
+        version = version + 1
+    end
     function self.tick()
         local dt = run.time - last
         last = run.time
@@ -35,11 +43,22 @@ local function New(run)
             rows[i] = { state = e.state, left = e.preview, length = e.length }
             if e.state == "riding" then riding = riding + 1 end
         end
-        return { rows = rows, riding = riding, completed = #completed, first = completed[1] }
+        local out = { rows = rows, riding = riding, completed = #completed, first = completed[1], style = style, version = version }
+        local TS = R.TimeflowStyle
+        if TS then
+            local me = run.world.units.player
+            out.theme = select(2, TS.Theme(style.theme or "neutral", me and me.class, true))
+            local marks = TS.Ticks(style.scale or "adaptive", style.horizon or 120)
+            out.marks, out.lastMark = #marks, marks[#marks].label
+        end
+        return out
     end
     function self.describe(_, v)
         local out = { { "Cooling down", v.riding }, { "Came back", v.completed, v.completed > 0 and "success" or nil } }
-        for i = 1, math.min(7, #v.rows) do
+        if v.style.theme then out[#out + 1] = { "Theme", v.theme } end
+        if v.style.horizon then out[#out + 1] = { "Time marks", v.marks .. ", up to " .. v.lastMark } end
+        if v.style.reducedMotion ~= nil then out[#out + 1] = { "Motion", v.style.reducedMotion and "reduced" or "full" } end
+        for i = 1, math.min(9 - #out, #v.rows) do
             local row = v.rows[i]
             out[#out + 1] = { "Ability " .. i, row.state == "riding" and ("%.1f s"):format(row.left)
                 or row.state == "held" and "waiting to start" or "ready", row.state == "idle" and "success" or nil }

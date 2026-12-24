@@ -16,6 +16,7 @@ local function Load(repo)
     end
     Run("!!!TwichUI/echoes/Model.lua")
     Run("!!!TwichUI/timeflow/Sample.lua")
+    Run("!!!TwichUI/timeflow/Style.lua")
     env.unpack = unpack
     -- Party deaths: only its rule is used; registering its notification card is stubbed
     R.Notify = R.Notify or { Register = function() end }

@@ -61,7 +61,7 @@ local function Round(v) return v and math.floor(v * 1000 + 0.5) / 1000 end
 
 local function Perf(run, memory)
     local p = run.perf or {}
-    return { ticks = p.ticks, logicMs = Round(p.logicMs), maxTickMs = Round(p.maxTickMs), memoryKB = memory and Round(memory),
+    return { ticks = p.ticks, logicMs = Round(p.logicMs), maxTickMs = Round(p.maxTickMs), memoryKB = memory and memory >= 0 and Round(memory) or nil,
         renders = p.renders, renderMs = Round(p.renderMs), maxRenderMs = Round(p.maxRenderMs),
         frames = p.frames, avgFrameMs = p.frames and Round(p.frameMs / p.frames), maxFrameMs = Round(p.maxFrameMs),
         slowFrames = p.slowFrames }
@@ -83,6 +83,13 @@ local function Result(run)
         perf = Perf(run, run.memoryStart and collectgarbage("count") - run.memoryStart) }
 end
 
+-- definitions the Lab turned away: they are not in the list, so the report has to name them
+local function NotLoaded()
+    local out = {}
+    for i, v in ipairs(DL.rejected or {}) do out[i] = Scrub(tostring(v.id) .. ": " .. tostring(v.why)) end
+    return out
+end
+
 local function Add(kind, results, faultsBefore)
     TwichUIDeveloperLabDB = type(TwichUIDeveloperLabDB) == "table" and TwichUIDeveloperLabDB or {}
     local list = type(TwichUIDeveloperLabDB.runs) == "table" and TwichUIDeveloperLabDB.runs or {}
@@ -99,15 +106,17 @@ local function Add(kind, results, faultsBefore)
     local record = { schema = H.SCHEMA, kind = kind, at = date and date("%Y-%m-%d %H:%M:%S") or "?", client = client,
         build = build, addon = version, revision = revision, lab = DL.VERSION,
         combat = InCombatLockdown and InCombatLockdown() and true or false,
-        scenarios = #results, problems = problems, results = results, faults = Faults(faultsBefore), blocked = blocked }
+        scenarios = #results, problems = problems,
+        notLoaded = kind == "all scenarios" and NotLoaded() or nil, results = results, faults = Faults(faultsBefore), blocked = blocked }
     list[#list + 1] = record
     while #list > H.KEEP do table.remove(list, 1) end
     return record
 end
 
--- call when a run is about to be watched: remembers where errors and memory stood
+-- call when a run is about to be watched: remembers where errors stood. Memory is not measured for a
+-- watched run: the client only counts the whole UI, and other addons and collection run while it plays
 function H.Watch(run)
-    run.faultsBefore, run.memoryStart = Snapshot(), collectgarbage("count")
+    run.faultsBefore = Snapshot()
 end
 
 -- saves a watched run once it has played to its end; `leaving` also keeps an unfinished one that raised errors
@@ -123,7 +132,11 @@ function H.Suite(environment)
     local before, results, memory = Snapshot(), {}, nil
     local text, failed, total = DL.Export.Suite(environment, function(run)
         results[#results + 1] = Result(run)
-    end, function() memory = collectgarbage("count") end, function(run)
+    end, function()
+        -- start each scenario clean, so no collection falls inside it
+        collectgarbage("collect")
+        memory = collectgarbage("count")
+    end, function(run)
         run.memoryStart = memory
     end)
     local record = Add("all scenarios", results, before)

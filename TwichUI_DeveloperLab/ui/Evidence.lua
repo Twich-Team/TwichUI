@@ -55,6 +55,16 @@ local function DrawRun()
 end
 
 -- every scenario: one row each, clicking it opens the scenario
+-- what the number above is made of, and anything that did not load
+local function Counts(record)
+    local recorded = 0
+    for _, r in ipairs(record.results) do if r.id:find("^recording%.") then recorded = recorded + 1 end end
+    local text = recorded > 0 and ((record.scenarios - recorded) .. " built in and " .. recorded .. " from your recordings. ") or ""
+    local missing = record.notLoaded or {}
+    if #missing > 0 then text = text .. "Not loaded: " .. table.concat(missing, "; ") .. ". " end
+    return text
+end
+
 local function DrawSuite()
     local record = view == "suite" and DL.lastSuite
     if not record then return DrawRun() end
@@ -62,7 +72,7 @@ local function DrawSuite()
     Summary(record.problems == 0 and "ok" or "bad",
         record.problems == 0 and ("All " .. record.scenarios .. " scenarios passed")
             or (record.problems .. " of " .. record.scenarios .. " scenarios have problems"),
-        "Saved at " .. record.at .. ". /reload writes it to disk.")
+        Counts(record) .. "Saved at " .. record.at .. ". /reload writes it to disk.")
     suite:Begin()
     suite:Row({ "Scenario", "Passed", "Failed", "Not reached", "Errors", "Logic time", "Worst step", "Memory" }, { head = true })
     for _, r in ipairs(record.results) do
@@ -70,7 +80,7 @@ local function DrawSuite()
         local p = r.perf or {}
         local def = DL.scenarios[r.id]
         suite:Row({ def and def.title or r.id, tostring(r.passed), tostring(r.failed), tostring(r.notReached),
-            tostring(r.errorCount), Ms(p.logicMs), Ms(p.maxTickMs), p.memoryKB and ("%.0f KB"):format(p.memoryKB) or "-" },
+            tostring(r.errorCount), Ms(p.logicMs), Ms(p.maxTickMs), p.memoryKB and ("%.0f KB"):format(p.memoryKB) or "not measured" },
             { status = ok and "ok" or "bad",
                 color = { "bodyText", "bodyText", r.failed > 0 and "error" or "supportText",
                     r.notReached > 0 and "warning" or "supportText", r.errorCount > 0 and "error" or "supportText" },

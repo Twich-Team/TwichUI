@@ -27,7 +27,7 @@ W.__index = W
 
 W.KINDS = { unit = true, leave = true, combat = true, restrict = true, aura = true, unaura = true, cast = true,
     cooldown = true, health = true, death = true, revive = true, power = true, encounter = true, progress = true,
-    glow = true, proc = true, reload = true, marker = true, context = true, chat = true }
+    glow = true, proc = true, reload = true, marker = true, context = true, chat = true, style = true }
 
 function W.New(base)
     return setmetatable({ base = base or 1000, now = base or 1000, units = {}, order = {}, auras = {},
@@ -138,7 +138,13 @@ function W:Apply(e)
         if e.boss then p.bosses[#p.bosses + 1] = e.boss end
         self.progress = p
     elseif k == "context" then
-        for _, key in ipairs({ "resting", "enemy", "dead" }) do if e[key] ~= nil then self.context[key] = e[key] and true or false end end
+        for _, key in ipairs({ "resting", "enemy", "dead", "mainHand", "offHand", "offHandWeapon", "tracking" }) do
+            if e[key] ~= nil then self.context[key] = e[key] and true or false end
+        end
+        for id, n in pairs(e.bags or {}) do
+            self.context.bags = self.context.bags or {}
+            self.context.bags[id] = n
+        end
     elseif k == "glow" then self.glows[e.spell] = e.on and true or nil
     end
 end
