@@ -13,7 +13,7 @@
 --   setPosition(x, y)              commit through the feature's own API (never called while drafting)
 --   default()   -> x, y            where it sits with nothing saved
 --   size(v)     -> w, h            its size in screen units for draft values v
---   owner()     -> { position = "TwichUI" | "EllesmereUI", locked = bool, note = text }
+--   owner()     -> { position = "TwichUI" | other, locked = bool, note = text }
 --   fields = { { key, label, kind = "number" | "choice" | "toggle", min, max, step, options, get(), set(v) } }
 --   preview(parent) -> object with :Update(v) -> w, h  (optional; otherwise a labelled box)
 --   note()      -> one line for the inspector (optional)

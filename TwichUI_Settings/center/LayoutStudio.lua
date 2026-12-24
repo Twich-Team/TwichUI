@@ -9,8 +9,7 @@ local function Combat()
 end
 local WHY = { combat = "Wait until you're out of combat.", editing = "Leave Unlock Mode first.", full = "You have 20 already; delete one first.",
     ["not-a-code"] = "That isn't a TwichUI layout or preset code.", damaged = "That code is damaged or incomplete.",
-    profile = "The profile changed. Nothing was saved.", failed = "Something couldn't be saved.",
-    ["no-ellesmere"] = "EllesmereUI isn't loaded." }
+    profile = "The profile changed. Nothing was saved.", failed = "Something couldn't be saved." }
 local function Why(code) return WHY[code] or "That couldn't be done." end
 
 local function SwitchName(key)
@@ -252,7 +251,7 @@ S.Register("interfaceOwnership", function(w)
         local drop = C.Dropdown(ctx, panel, 190, options, module.get(), function(value)
             if Combat() then Refresh() return end
             local ok, why = module.set(value)
-            notice:SetText(ok and "Changed. It applies now; EllesmereUI may need a /reload to drop its mover." or Why(why))
+            notice:SetText(ok and "Changed. It applies now." or Why(why))
             Refresh()
         end)
         U.Place(drop, panel, width - 360, 10)
@@ -262,9 +261,6 @@ S.Register("interfaceOwnership", function(w)
     end
     Heading("Who draws it", "TwichUI's own versions of pieces the game already has.")
     for _, m in ipairs(O.Modules()) do if m.replaces then Row(m) end end
-    y = y + 8
-    Heading("Who places it", "Position and feature are separate: a TwichUI bar can be placed by EllesmereUI.")
-    for _, m in ipairs(O.Modules()) do if m.position then Row(m) end end
     y = y + 8
     local master = U.Panel(w, 0, y, width, 72)
     U.Text(master, "Use the game's own windows", "body", 16, 12, width - 320)
@@ -284,7 +280,7 @@ S.Register("interfaceOwnership", function(w)
         for _, r in ipairs(rows) do
             local value = r.module.get()
             r.drop:SetValue(value)
-            r.state:SetText(value == "twichui" and "TwichUI" or value == "game" and "Game's own" or "EllesmereUI")
+            r.state:SetText(value == "twichui" and "TwichUI" or "Game's own")
         end
         toggle:SetLabel(O.Suspended() and "Turn TwichUI's back on" or "Use the game's own")
     end

@@ -142,7 +142,6 @@ local function Restyle()
     view.frame:SetPoint("CENTER", holder, "CENTER")
     holder:SetSize(view.g.width, view.g.height)
     Place()
-    if R.TimeflowUnlock then R.TimeflowUnlock.Refresh() end
 end
 
 -- the catalog, then the provider, then the rail
@@ -236,7 +235,6 @@ function M.Refresh()
     else
         Disable()
     end
-    if R.TimeflowUnlock then R.TimeflowUnlock.Refresh() end
 end
 
 function M.Active() return active end

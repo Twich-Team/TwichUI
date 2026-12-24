@@ -7,8 +7,6 @@
 --     is shown: mounts, speed and the way you walk make any figure a guess.
 --   Click-through: locked (the default), only the two buttons take the mouse; unlocked, the frame can be dragged and its
 --     place is kept (ui.navigation.position, this screen's, not shared). Reset position in the settings puts it back.
---     With "Use EllesmereUI Unlock Mode" on and EllesmereUI there (nav/Unlock.lua), that mover places it instead: the frame
---     is anchored to the mover's stand-in, the same saved place, and dragging it here is off.
 --   Look: the frame's background and border are a MenuStyle look (ui.navigationLook: works without EllesmereUI); text in
 --     the chosen font, size and colours; a teal accent rule across the top. Nothing flashes; state changes are words.
 --   Theme: "classic" is the look above. "wayfarer" draws a leather panel with a bronze frame instead (media/nav/, cut by
@@ -220,7 +218,7 @@ function Frame:Style()
     end
     f:SetWidth(Width())
     if not self.preview then
-        local unlocked = not NP.Get("locked") and not (R.NavUnlock and R.NavUnlock.Drives("frame"))   -- or EllesmereUI moves it
+        local unlocked = not NP.Get("locked")
         f:EnableMouse(unlocked)                        -- locked: only the buttons take the mouse
         if unlocked then f:RegisterForDrag("LeftButton") else f:RegisterForDrag() end
         self:Place()
@@ -232,11 +230,6 @@ end
 function Frame:Place()
     local f = self.f
     f:ClearAllPoints()
-    local stand = R.NavUnlock and R.NavUnlock.Anchor("frame")
-    if stand then                                    -- EllesmereUI's Unlock Mode moves the stand-in; centre on it
-        f:SetPoint("CENTER", stand, "CENTER", 0, 0)
-        return
-    end
     local p = NP.Get("position")
     if p then
         local s = UIParent:GetScale() / f:GetScale()
@@ -379,7 +372,6 @@ function Frame:Layout()
     local h = -y + inset
     if attached then h = math.max(h, -(top - (f.title:GetStringHeight() or 14) - 4) + slotH + inset) end
     f:SetHeight(math.ceil(h))
-    if not self.preview and R.NavUnlock then R.NavUnlock.Sync() end   -- the mover's stand-in is as tall as the frame
 end
 
 function Frame:Show() self.f:Show() end
@@ -397,7 +389,7 @@ end
 
 function NF.Main() return main end
 
--- The frame's size in screen units (its scale applied), for the Unlock Mode stand-in (nav/Unlock.lua): the real size once
+-- The frame's size in screen units (its scale applied), for Unlock Mode: the real size once
 -- the frame has been laid out, else what a destination, an instruction and a distance line typically take.
 function NF.Footprint()
     local scale = NP.Get("frameScale") / 100

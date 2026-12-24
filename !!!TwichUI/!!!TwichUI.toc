@@ -198,18 +198,15 @@ modules\Borders.lua
 # Food and Drink buttons (click to eat or drink the best food or drink in your bags), and, optionally,
 # their place in EllesmereUI's Unlock Mode (works without EllesmereUI; off until turned on)
 modules\FoodDrink.lua
-modules\FoodDrinkUnlock.lua
 modules\FoodDrinkProbe.lua
 
 # Camping bar: a bar of buttons for WoW: Forever's camping (the campfire kit you hold, the camp objects your professions
 # make and the Cozy Sleeping Bag), filled in from what the character knows and carries. You click; off until turned on.
-# Data.lua the facts (no game calls), State.lua the rules (pure), Bar.lua the buttons, events and look, Rest.lua the Cozy Sleeping Bag's progress bar, Unlock.lua the
-# optional place in EllesmereUI's Unlock Mode.
+# Data.lua the facts (no game calls), State.lua the rules (pure), Bar.lua the buttons, events and look, Rest.lua the Cozy Sleeping Bag's progress bar.
 camping\Data.lua
 camping\State.lua
 camping\Bar.lua
 camping\Rest.lua
-camping\Unlock.lua
 
 # Dungeon Journal on a data bar: an icon that opens or closes the Forever Dungeon Journal (off until turned on; needs
 # that addon and a data bar addon that provides LibDataBroker)
@@ -332,7 +329,6 @@ nav\Auto.lua
 nav\Travel.lua
 nav\Flight.lua
 nav\Paint.lua
-nav\Unlock.lua
 nav\Frame.lua
 nav\Arrow.lua
 nav\MapTrail.lua
@@ -491,18 +487,16 @@ timeflow\Style.lua
 timeflow\Catalog.lua
 timeflow\Provider.lua
 timeflow\View.lua
-timeflow\Unlock.lua
 timeflow\Sample.lua
 timeflow\Main.lua
 
 # Return the Favor: a short list of the players who just buffed you; click one to buff them back (off until turned on).
 # Config.lua stores, Spells.lua knows the buffs (pure), Watch.lua reads your auras, List.lua draws the secure rows,
-# Unlock.lua is the optional EllesmereUI Unlock Mode mover. The settings are in TwichUI_Settings.
+# The settings are in TwichUI_Settings.
 buffback\Config.lua
 buffback\Spells.lua
 buffback\Watch.lua
 buffback\List.lua
-buffback\Unlock.lua
 
 # Loot Rolls: a card for each group-loot roll (replacing the game's roll frames one roll at a time, with the game's own window as the
 # fallback) and optional rules that can pick Need, Greed or Pass after a countdown the player can stop (off until turned on).
@@ -629,6 +623,7 @@ unlock\Elements.lua
 unlock\Studio.lua
 unlock\Ownership.lua
 unlock\Editor.lua
+unlock\EllesmereMove.lua
 
 # Troubleshooting: one report to copy and optional temporary tracing (/tui diagnostics), and a short status and support
 # information view (diag\Status.lua, diag\SupportWindow.lua). Local only; off until asked for.
