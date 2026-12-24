@@ -21,6 +21,9 @@ local function Load(repo)
     -- Party deaths: only its rule is used; registering its notification card is stubbed
     R.Notify = R.Notify or { Register = function() end }
     Run("!!!TwichUI/modules/PartyDeath.lua")
+    -- Support Center: the real capture, report and transfer rules, run in a private copy (Support.Sandbox)
+    R.Share = R.Share or { handlers = {}, REPORT_TYPES = {} }
+    for _, file in ipairs({ "Capture", "Report", "Share" }) do Run("!!!TwichUI/support/" .. file .. ".lua") end
     for _, file in ipairs({ "healer/Config", "healer/Logic", "glows/Catalog", "glows/Config", "glows/Logic",
         "auraweave/Config", "auraweave/Ignores", "auraweave/Native" }) do Run("!!!TwichUI/" .. file .. ".lua") end
     for line in io.lines(repo .. "TwichUI_DeveloperLab/TwichUI_DeveloperLab.toc") do

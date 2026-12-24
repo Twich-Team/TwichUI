@@ -146,7 +146,7 @@ N.Register(KIND, {
     end,
     dismiss = Close,
     hold = function() return 90 end,
-    ready = function() return S.Get("combat") == "show" or not (InCombatLockdown and InCombatLockdown()) end,
+    ready = function() return S.NoticeReady(InCombatLockdown and InCombatLockdown()) end,
     bounds = function()
         local p = PLACES[S.Get("place")] or PLACES.topright
         local w, h = UIParent:GetWidth(), UIParent:GetHeight()
@@ -159,7 +159,7 @@ N.Register(KIND, {
 
 S.OnChange(function(kind, inc)
     if kind == "new" then
-        if not S.Get("notify") or S.muted or S.ignored[inc.fp] or inc.ownership ~= "ours" or inc.kind ~= "lua" then return end
+        if not S.ShouldNotify(inc) then return end
         if card and card:IsShown() then more = more + 1; Paint() return end
         -- a frame later: the notice is never built inside the client's error handling
         C_Timer.After(0, function()

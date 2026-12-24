@@ -100,6 +100,11 @@ S.Register("support", function(w)
         local received = Card(2, "Received reports", "Open the inbox", function() Show("received") end)
         local recipient = Card(3, "Reports go to", "Reporting settings", function() Show("settings") end)
         U.Button(v, "Performance", 0, 336, 180, function() Show("performance") end)
+        U.Button(v, "Raise a test error", 192, 336, 200, function()
+            if S.reviewPrivacy then return end
+            R.SettingsKit.CloseOptions()   -- so the notice is in view
+            SP.RaiseTestError()
+        end)
         painters.overview = function()
             local list = SP.Incidents()
             local unread, inbox = SP.Unread(), SP.InboxUnread()

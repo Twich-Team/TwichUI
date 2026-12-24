@@ -178,6 +178,7 @@ modules\NotifyLook.lua
 
 # Support Center: the notice for a new error or a received report
 support\Notice.lua
+support\Test.lua
 
 # Zone arrival card (uses the Chronicle palette)
 modules\Arrival.lua

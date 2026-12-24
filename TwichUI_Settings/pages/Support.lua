@@ -46,6 +46,10 @@ K.Page({
             { { "topright", "Top right" }, { "top", "Top centre" }, { "bottomright", "Bottom right" } })
         rows.sound = Toggle("sound", "supportSound", "Play a sound", "Once for a new error, not for repeats.")
         rows.soundName = Choice("soundName", "supportSoundName", "Error sound", "Any registered sound.", K.STRING, Sounds)
+        rows.raise = K.Button("Test the Support Center", "Raise a real error", function()
+            K.CloseOptions()   -- so the notice is in view
+            S.RaiseTestError()
+        end, "Throws a real, harmless Lua error from TwichUI so you can see the notice, hear the sound, find it in the journal and send it. Same as /tui support test.")
         rows.test = K.Button("Sound preview", "Play", function() S.PlaySound() end, "Plays the chosen error sound.")
         rows.mute = K.ProxyToggle("supportMute", "Mute all notices until reload", "Errors are still recorded.", false,
             function() return S.muted end, function(v) S.Mute(v) end)
