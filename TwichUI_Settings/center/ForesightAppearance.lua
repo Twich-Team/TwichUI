@@ -678,7 +678,8 @@ function A.Inspector(parent,width,height,env)
     U.Place(backgroundPick,f,width*.44,y)
     y=y+43
     U.Place(C.Divider(ctx,f),f,0,y-7,width,1)
-    U.Section(f,"Scenario evaluation",0,y,width)
+    local evaluationTitle=U.Section(f,"Scenario evaluation",0,y,width)
+    local templateTop=y
     y=y+28
     local simMode=C.Dropdown(ctx,f,width,Choices({{"sample","Sample situations (draft)"},{"live","Current player (saved rule)"}}),"sample",function(value)f.testMode=value;f:Refresh()end)
     U.Place(simMode,f,0,y)
@@ -759,6 +760,8 @@ function A.Inspector(parent,width,height,env)
         if x1>=x2 or y1>=y2 then hit:Hide();return end
         hit:SetHitRectInsets(x1-l,r-x2,t-y2,y1-b)
     end
+    -- Choosing a template needs what it is, not a test bench.
+    local about=U.Text(f,"","body",0,templateTop,width)
     function f:Refresh()
         local v=PreviewView(env)
         if not v then surface:Hide();screen:Refresh();return end
@@ -768,6 +771,11 @@ function A.Inspector(parent,width,height,env)
             identity=current;picks={};inputs={};selectedPart=nil;scroll:SetVerticalScroll(0)
         end
         if template then self.testMode="sample" end
+        evaluationTitle:SetShown(not template);simMode:SetShown(not template);resultTitle:SetShown(not template)
+        resultIcon:SetShown(not template);evaluationScope:SetShown(not template);scroll:SetShown(not template)
+        onScreen:SetShown(not template);place:SetShown(not template)
+        about:SetShown(template~=nil and template~=false)
+        if template then about:SetText(R.RemindersPlain.RuleSummary(v) or "") end
         simMode:SetEnabled(not template)
         if self.modeValue~=self.testMode then self.modeValue=self.testMode;simMode:SetValue(self.testMode) end
         local worldScale=UIParent:GetEffectiveScale()/well:GetEffectiveScale()
