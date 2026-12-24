@@ -258,13 +258,20 @@ end
 local function PlayerBars(run, v)
     local A = R.AuraweaveConfig
     local ask = R.AuraweavePlayerNative.Query(function(key) return A.Get(key) end).helpful
-    local c, out = ask.candidates, {}
+    local c, out, shown, extra = ask.candidates, {}, 0, 0
+    local media = R.AuraweaveMedia
+    local added = media and media.PlayerSpells and media.PlayerSpells("playerAddedSpells") or {}
     for _, a in ipairs(v.buffs) do
         local id = tonumber((tostring(a.spell):match("^spell:(%d+)$")))
-        local keep = not (c.maxDuration and not (a.duration and a.duration > 0 and a.duration <= c.maxDuration))
-            and not (id and c.excludeSpellIDs and c.excludeSpellIDs[id])
-            and not (id and c.includeSpellIDs and not c.includeSpellIDs[id])
-        if keep and #out < ask.limit then out[#out + 1] = a end
+        -- an effect you added to the bar passes every filter and has its own few places
+        if id and added[id] then
+            if extra < 8 then extra = extra + 1; out[#out + 1] = a end
+        else
+            local keep = not (c.maxDuration and not (a.duration and a.duration > 0 and a.duration <= c.maxDuration))
+                and not (id and c.excludeSpellIDs and c.excludeSpellIDs[id])
+                and not (id and c.includeSpellIDs and not c.includeSpellIDs[id])
+            if keep and shown < ask.limit then shown = shown + 1; out[#out + 1] = a end
+        end
     end
     return out
 end
