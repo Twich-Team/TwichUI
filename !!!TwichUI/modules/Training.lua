@@ -822,6 +822,59 @@ local function Sample()
     } }
 end
 
+---------------------------------------------------------------------------
+-- Unlock Mode: the same saved place Edit Mode moves (the top edge's offset from the top of the screen).
+---------------------------------------------------------------------------
+-- A still copy of the card with made-up words, built by the card's own code.
+function T.Sample(parent)
+    local live, liveArt = card, art
+    card, art = nil, nil
+    local made
+    if Build() then
+        Fill(Sample().rows)
+        made = card
+        made:SetParent(parent)
+    end
+    card, art = live, liveArt
+    return made
+end
+
+R:On("PLAYER_LOGIN", function()
+    local U = R.Unlock
+    if not (U and U.Register) or U.Get("twichui.trainingCard") then return end
+    local function Screen() return UIParent:GetWidth(), UIParent:GetHeight() end
+    U.Register({
+        id = "twichui.trainingCard", passing = true, name = "Training card", category = "General", icon = "notificationTraining", page = "notifications",
+        enabled = function() return R:Enabled("trainingNotice") end,
+        position = function() local x, y = T.Position() local _, sh = Screen() return x, sh / 2 + y - CardHeight(3) / 2 end,
+        setPosition = function(x, y)
+            local _, sh = Screen()
+            TwichUIDB.ui = TwichUIDB.ui or {}
+            TwichUIDB.ui.trainingPosition = { x = U.Round(x), y = U.Round(y - sh / 2 + CardHeight(3) / 2) }
+            if mover then Place(mover) end
+            if card then Place(card) end
+            N.Poke()
+        end,
+        default = function() local _, sh = Screen() return 0, sh / 2 + TOP_OFFSET - CardHeight(3) / 2 end,
+        size = function() return CardWidth(), CardHeight(3) end,
+        preview = function(host)
+            local holder = CreateFrame("Frame", nil, host)
+            holder:SetPoint("TOPLEFT")
+            local made = T.Sample(holder)
+            if made then
+                made:ClearAllPoints()
+                made:SetPoint("TOP", holder, "TOP")
+                made:SetAlpha(1)
+                made:Show()
+            end
+            return { Update = function()
+                holder:SetSize(CardWidth(), CardHeight(3))
+                return CardWidth(), CardHeight(3)
+            end }
+        end,
+    })
+end)
+
 N.Register("training", {
     label = "Training available",
     show = function(p, ctx) return Show(p.rows, ctx.preview, p.pinned) end,

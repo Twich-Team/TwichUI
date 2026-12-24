@@ -494,6 +494,13 @@ local function PaintProxies()
         end
         local owner = U.Owner(spec)
         local chosen = Selected(spec.id)
+        -- the chosen element comes above the others stacked with it
+        local level = root:GetFrameLevel() + (chosen and 24 or 10)
+        if p:GetFrameLevel() ~= level then
+            p:SetFrameLevel(level)
+            p.art:SetFrameLevel(level + 1)
+            p.over:SetFrameLevel(level + 30)
+        end
         local off = spec.enabled and not spec.enabled()
         local r, g, b = ctx:Color("windowBackground")
         p.fill:SetColorTexture(r, g, b, shown and 0.05 or 0.7)
@@ -530,7 +537,7 @@ end
 local function Panel(w, h)
     local f = C.Panel(ctx, root, true)
     f:SetSize(w, h)
-    f:SetFrameLevel(root:GetFrameLevel() + 40)
+    f:SetFrameLevel(root:GetFrameLevel() + 80)
     f:EnableMouse(true)
     return f
 end

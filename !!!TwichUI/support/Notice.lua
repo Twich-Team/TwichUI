@@ -13,6 +13,7 @@ local PLACES = {
 
 local card, shown, more = nil, nil, 0
 
+local Build
 local function Short(name) return (SH.Short(name):gsub("|", "||")) end
 local function Plain(text) return (tostring(text or ""):gsub("|", "||")) end
 
@@ -45,7 +46,7 @@ R:On("PLAYER_LOGIN", function()
     local U = R.Unlock
     if not (U and U.Register) or U.Get("twichui.supportNotice") then return end
     U.Register({
-        id = "twichui.supportNotice", name = "Error notice", category = "General", icon = "troubleshooting", page = "support",
+        id = "twichui.supportNotice", passing = true, name = "Error notice", category = "General", icon = "troubleshooting", page = "support",
         enabled = function() return S.Get("notify") end,
         position = function() return Center() end,
         setPosition = function(x, y)
@@ -54,6 +55,17 @@ R:On("PLAYER_LOGIN", function()
         end,
         default = function() return Center(true) end,
         size = function() return WIDTH, HEIGHT end,
+        preview = function(host)
+            local f = Build(host)
+            f:SetScript("OnHide", nil)   -- a still copy: hiding it says nothing to the notice queue
+            f:SetPoint("TOPLEFT")
+            f:Show()
+            f.title:SetText("Something went wrong")
+            f.feature:SetText("A sample feature")
+            f.body:SetText("A made-up error, to show where the notice appears.")
+            f.primary:SetLabel("Send report to…")
+            return { Update = function() return WIDTH, HEIGHT end }
+        end,
     })
 end)
 
@@ -63,9 +75,9 @@ end
 
 local Paint
 
-local function Build()
+function Build(parent, name)
     local C, Q = R.DesignComponents, R.QuietForged
-    local f = CreateFrame("Frame", "TwichUISupportNotice", UIParent)
+    local f = CreateFrame("Frame", name, parent)
     f:SetSize(WIDTH, HEIGHT)
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
@@ -166,7 +178,7 @@ end
 N.Register(KIND, {
     label = "Support Center",
     show = function(payload)
-        card = card or Build()
+        card = card or Build(UIParent, "TwichUISupportNotice")
         shown, more = payload, 0
         Place(card)
         card:Show()      -- shown first: the client can draw text set on a hidden frame blank
