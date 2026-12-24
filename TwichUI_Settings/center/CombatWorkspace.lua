@@ -87,7 +87,10 @@ function U.CombatWorkspace(w,spec)
                 cell.frame:SetShown(visible)
                 if visible then U.Place(cell.frame,tab.body,0,y,groupWidth);y=y+cell.height+7;show=true end
             end
-            if show then y=y+14 else group.title:Hide();group.rule:Hide();if group.description then group.description:Hide() end;y=start end
+            if show then
+                if group.after then group.after:Show();U.Place(group.after,tab.body,0,y,groupWidth);y=y+group.after:GetHeight() end
+                y=y+14
+            else group.title:Hide();group.rule:Hide();if group.description then group.description:Hide() end;if group.after then group.after:Hide() end;y=start end
         end
         if tab.custom and not tab.buildFirst then U.Place(tab.custom,tab.body,0,y,fieldWidth); y=y+tab.custom:GetHeight()+12 end
         tab.body:SetHeight(math.max(1,y))
@@ -141,6 +144,10 @@ function U.CombatWorkspace(w,spec)
                         byRow[entry.row.section.id]=section.key;w.focus[entry.row.section.id]=field
                     end
                 end
+            end
+            if group.after then
+                view.after=C.Frame(ctx,"Frame",tab.body);view.after:SetSize(groupWidth,1)
+                view.after:SetHeight(group.after(view.after,groupWidth,w))
             end
             tab.groups[#tab.groups+1]=view
         end

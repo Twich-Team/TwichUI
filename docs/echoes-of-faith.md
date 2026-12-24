@@ -5,8 +5,8 @@ how long it lasts, when it can be cast again and what just happened to it. Phase
 debug tracker. The final artwork (artistic layouts, compact layouts, Priest unit frame integration, animations, raid frame
 indicators) is a later phase and is meant to be written against the contract below without touching the engine.
 
-Off by default (`modules.echoesOfFaith`). It does nothing on a character that is not a Priest, except the simulated
-preview in settings. It only reads and shows: it never casts, targets or sends anything.
+Off by default (`modules.echoesOfFaith`). It does nothing on a character that is not a Priest, except the previews
+in settings. It only reads and shows: it never casts, targets or sends anything.
 
 ## Files
 
@@ -129,9 +129,8 @@ Optional and off by default (`soundJump`, `soundLast`, `soundExpired`, `soundLos
 ## Settings (Addons > Echoes of Faith)
 
 Enable, visibility (always / only in combat / only out of combat), hide when idle, debug mode (source, auras readable,
-other Priests, SIMULATED label), unlock to move (drag; not in combat), scale, opacity, reset position, a **simulated
-preview** (Cast, Jump, Use a charge, Last charge, Expire, Recast, Recipient dies, Hide/Show auras, Start cooldown,
-Cooldown done, Reset), and a reset. The position and `unlocked` stay local when sharing a TwichUI setup. The preview ends
+other Priests, SIMULATED label), unlock to move (drag; not in combat), scale, opacity, reset position, the four sounds, one **on-screen preview** button on the Design canvas (loops a made-up cast,
+jumps, spent charges and the cooldown; `/tui eof sim` starts a static one), and a reset. The position and `unlocked` stay local when sharing a TwichUI setup. The preview ends
 when the settings window closes.
 
 ## Verification

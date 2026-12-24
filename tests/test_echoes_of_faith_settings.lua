@@ -1,6 +1,6 @@
 dofile(TESTS .. "harness.lua")
 -- Echoes of Faith's settings page: where it sits, that every row explains itself, that the settings reach the tracker's
--- configuration, and that the simulated preview's buttons drive the engine and end with the window.
+-- configuration, and that the on-screen preview starts and stops.
 dofile(TESTS .. "settings_mock.lua")
 local failures = 0
 local function Check(cond, msg) if not cond then failures = failures + 1; print("FAIL: " .. msg) end end
@@ -38,23 +38,16 @@ Check(C.Get("hideIdle") == true, "hide idle")
 Var("echoesOpacity"):SetValue(60)
 Check(C.Get("opacity") == 60, "opacity")
 
--- the preview's buttons
+-- the on-screen preview's one button
 local buttons = {}
 for _, row in ipairs(K.pages.echoesOfFaith.rows) do if row.kind == "button" then buttons[row.data.name] = row end end
-Check(buttons["Preview"] and buttons["Cast"] and buttons["Jump"] and buttons["Last charge"] and buttons["Expire"] and buttons["Hide auras"] and buttons["Cooldown done"], "a button for each simulated action")
+Check(buttons["Dawnweaver preview"] and not buttons["Preview"] and not buttons["Cast"], "one preview button, no separate simulation controls")
+for _, id in ipairs({ "echoesSoundJump", "echoesSoundLast", "echoesSoundExpired", "echoesSoundLost" }) do Check(K.rowsById[id], id) end
 Check(not E.IsPreview(), "no preview until asked")
-buttons["Preview"].click()
-Check(E.IsPreview(), "the preview starts")
-buttons["Cast"].click()
-Check(E.GetState().status == "active" and E.GetState().charges == 5, "Cast")
-buttons["Jump"].click()
-Check(E.GetState().charges == 4, "Jump")
-buttons["Hide auras"].click()
-Check(E.GetState().confidence == "estimated", "Hide auras")
-buttons["Preview"].click()
-Check(not E.IsPreview(), "the same button ends it")
-buttons["Cast"].click()
-Check(E.IsPreview(), "an action starts the preview on its own")
+Sim.Play()
+Check(E.IsPreview(), "the looped preview starts")
+Sim.Stop()
+Check(not Sim.Active() and not E.IsPreview(), "and stops")
 
 -- the reset restores everything but the switch and the place
 C.SetPlace("TOP", 12, 34)

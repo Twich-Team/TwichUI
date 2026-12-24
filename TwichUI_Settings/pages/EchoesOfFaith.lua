@@ -1,5 +1,5 @@
 -- TwichUI settings: Echoes of Faith (echoes/). The switch, where and when the temporary debug tracker shows and how it
--- looks, a simulated preview that runs the same model without a Priest or a fight, and a status line for the live tracker.
+-- looks, a preview that plays made-up events on screen without a Priest or a fight, and a status line for the live tracker.
 -- Nothing here reads a unit; the page only calls echoes/Config.lua and the engine's own functions.
 
 local R = TwichUI
@@ -14,7 +14,7 @@ local function StateWords()
     local s = Echo().GetState()
     local words = s.status == "active" and ("Active on " .. ((s.recipient and s.recipient.name) or "someone")) or (s.status == "idle" and "No prayer active" or "Not known yet")
     local c = s.confidence == "verified" and "verified" or (s.confidence == "estimated" and "estimated" or "unknown")
-    return words .. " (" .. c .. (Echo().IsPreview() and ", simulated" or "") .. ")"
+    return words .. " (" .. c .. (Echo().IsPreview() and ", preview" or "") .. ")"
 end
 
 -- (the cup is Healer Watch's spare icon, borrowed until the feature has artwork of its own)
@@ -28,7 +28,7 @@ K.Page({
         local E, C = Echo(), Cfg()
         K.Header("Echoes of Faith", "Follows only your own Prayer of Mending, for Priests. It only reads and shows: it never casts or acts for you.")
         local main = K.Toggle("echoesOfFaith", "Enable Echoes of Faith",
-            "Off by default. Watches your Prayer of Mending casts and your group's helpful auras. Does nothing on a character that is not a Priest, except the simulated preview below.")
+            "Off by default. Watches your Prayer of Mending casts and your group's helpful auras. Does nothing on a character that is not a Priest, except the previews on this page.")
         local resettable = {}
         local function Setting(key, label)
             local kind = type(C.DEFAULTS[key])
@@ -43,7 +43,7 @@ K.Page({
         end
         K.Status("Tracking now", StateWords, function()
             if not On() then return "Echoes of Faith is off." end
-            if not E.Available() then return "This character is not a Priest: only the simulated preview works." end
+            if not E.Available() then return "This character is not a Priest: only the previews work." end
             local s = E.GetState()
             if s.stale then return "The game is hiding auras right now: what you see is the last reading, not confirmed." end
             if s.confidence == "estimated" then return "Worked out from your cast and a timer, not confirmed by the game." end
@@ -73,7 +73,7 @@ K.Page({
         K.Button("Dawnweaver preview", "Start / stop", function()
             if R.EchoesDawn then R.EchoesDawn.TogglePreview() end
             if K.RefreshValues then K.RefreshValues() end
-        end, "Shows the Dawnweaver art on simulated Prayer of Mending events (made up, not tracking). Use the simulated preview buttons below to cast, spend charges and finish the cooldown.")
+        end, "Plays a made-up Prayer of Mending on your screen, with the Dawnweaver art: a cast, jumps, spent charges and the cooldown finishing. Press again to stop.")
         K.Button("Holy Light effects", "Restore defaults", function() C.ResetVfx() end, "Puts the effect settings back to their defaults. Other settings are kept.")
 
         K.Header("Sounds", "A sound for the moments worth hearing, each off until you pick one. They play only for what the game confirmed, never for a guess, so fights that hide auras stay quiet apart from the recipient dying or leaving.")
@@ -127,7 +127,7 @@ K.Page({
 
         K.Header("Tracker", "A plain panel for checking the tracking. Use Unlock to move it, then drag.")
         K.Under(K.Dropdown(Setting("visibility", "Show"), function() return C.CHOICES.visibility end,
-            "Always, only in combat, or only out of combat. The simulated preview always shows."), main, On)
+            "Always, only in combat, or only out of combat. The on-screen preview always shows."), main, On)
         K.Under(K.Checkbox(Setting("hideIdle", "Hide when no prayer is active"),
             "Hides the panel until you have a Prayer of Mending out. Off by default so you can see the idle and unknown states."), main, On)
         K.Under(K.Checkbox(Setting("debug", "Debug mode"),
@@ -137,19 +137,6 @@ K.Page({
         K.Under(K.Slider(Setting("scale", "Scale (%)"), 50, 200, "Size of the tracker."), main, On)
         K.Under(K.Slider(Setting("opacity", "Opacity (%)"), 20, 100, "How solid the tracker is."), main, On)
         K.Under(K.Button("Tracker position", "Reset", function() C.ResetPlace() end, "Puts the tracker back where it starts."), main, On)
-
-        K.Header("Simulated preview", "Runs the same tracking model on made-up events, so you can see a cast, a jump, a used charge, hidden auras, an expiry and the cooldown finishing without a group or a fight. Nothing is read from the game and nothing is cast.")
-        K.Button("Preview", "Start / stop", function()
-            if E.IsPreview() then R.EchoesSim.Stop() else R.EchoesSim.Start() end
-            if K.RefreshValues then K.RefreshValues() end
-        end, "Shows the tracker with simulated data until you stop it or close settings.")
-        for _, a in ipairs(R.EchoesSim.ACTIONS) do
-            K.Button(a[2], "Run", function()
-                local ok, why = R.EchoesSim.Do(a[1])
-                if not ok and why then R.Print("Echoes of Faith: %s", why) end
-                if K.RefreshValues then K.RefreshValues() end
-            end, a[3])
-        end
 
         K.Header("What is verified", "The tracker says how sure it is. Verified: read from the game's aura data just now. Estimated: worked out from your own cast and a timer, or the last reading while the game hides auras. Unknown: nothing to go on. The maximum number of charges is not given by the game's aura data, so it is shown as assumed (marked *) until a higher count is seen.")
         K.ResetButton("Echoes of Faith settings", resettable, C.ResetSettings,

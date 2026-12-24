@@ -491,7 +491,8 @@ function builders.echoesOfFaith(pane, height)
     local ORNAMENT = { echoesTheme = true, echoesNativeDisplay = true, echoesSlotDisplay = true }
     local CHARGES = { echoesVfxAmbient = true, echoesVfxDust = true, echoesVfxBurst = true, echoesVfxFinal = true }
     local WHOLE = { echoesScale = true, echoesOpacity = true, echoesVfx = true, echoesVfxIntensity = true,
-        echoesReducedMotion = true, echoesVfxCast = true, echoesVfxReady = true }
+        echoesReducedMotion = true, echoesVfxCast = true, echoesVfxReady = true,
+        ["echoesOfFaith:dawnweaver-preview"] = true, ["echoesOfFaith:holy-light-effects"] = true }
     local names = { ornament = "Portrait ornament", charges = "All charges" }
     S.VisualEditor(pane, {
         page = "echoesOfFaith", name = "Echoes of Faith", whole = "Whole display", height = height, single = true,

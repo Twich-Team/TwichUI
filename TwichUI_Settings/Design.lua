@@ -228,7 +228,7 @@ local TASKS = {
         { "Choose bars", "Bars that glow" }, { "Fade inactive", "Faded until they glow" } },
     buffBack = { { "Buffs", "Who buffed you", "Where it pauses" }, { "Replies", "Thanking them" }, { "Appearance", "Appearance" } },
     echoesOfFaith = { { "Tracking", "Echoes of Faith", "Portrait display" }, { "Effects", "Holy Light effects (Dawnweaver)" },
-        { "Sounds", "Sounds" }, { "Tracker", "Tracker" }, { "Simulate", "Simulated preview", "What is verified" } },
+        { "Sounds", "Sounds" }, { "Tracker", "Tracker", "What is verified" } },
     markersBar = { { "Choose markers", "Marker bar", "Markers on the bar" }, { "Placement", "Where it appears" },
         { "Appearance", "Size and look" } },
     npcs = { { "Discovery", "Vendors and trainers", "How they show" }, { "Vendors", "Vendors" },

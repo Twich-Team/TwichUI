@@ -42,7 +42,7 @@ local function Preview(parent,width,height,w)
         end
         sceneArt:SetShown(landscape)
         title:SetText(dawn and "Dawnweaver ornament" or c.slotDisplay and "Game aura slots" or c.nativeDisplay and "Portrait icon" or "Prayer of Mending tracker")
-        sub:SetText(inline and "Sample · your portrait" or "On-screen simulation state")
+        sub:SetText(inline and "Sample · your portrait" or "On-screen preview state")
         if dawn and not c.slotDisplay and inline then sub:SetText("Sample · needs the game's aura slots") end
 
         -- geometry: under Dawnweaver the portrait sits in the art's register; otherwise a plain portrait, icon beside it
@@ -95,8 +95,7 @@ local function Preview(parent,width,height,w)
         replay=function()playing=false;canvas:SetScript("OnUpdate",nil);Select(scenes[1])end,
         controls={{label=function()return landscape and "Scene" or "Dark" end,title="Background",width=70,click=function()landscape=not landscape;Draw()end},
             {label=function()return fit and "Fit" or "Actual" end,title="Preview sizing",width=70,click=function()fit=not fit;Draw()end}},
-        menu=function()return {{label="Follow on-screen simulation",disabled=not E.IsPreview(),action=function()playing=false;canvas:SetScript("OnUpdate",nil);inline=false;Draw()end},
-            {label="Simulation controls",action=function()w:SelectCombatTab("simulation")end}}end})
+        menu=function()return {{label="Follow on-screen preview",disabled=not E.IsPreview(),action=function()playing=false;canvas:SetScript("OnUpdate",nil);inline=false;Draw()end}}end})
     local function Refresh()
         if not E.IsPreview() then inline=true end
         Draw()
@@ -124,38 +123,38 @@ end
 
 local function StatusDetail(parent,width)
     local row=K.rowsById["echoesOfFaith:tracking-now"]
-    local text=U.Text(parent,"", "supporting",0,0,width)
+    local text=U.Text(parent,"", "supporting",0,4,width)
     U.OnRefresh(parent,function() text:SetText(row.detail()) end)
-    return 72
+    return 44
 end
 
 S.Register("echoesOfFaith",function(w)
-    local actions={"echoesOfFaith:preview"}
-    for _,action in ipairs(R.EchoesSim.ACTIONS) do
-        local slug=action[2]:lower():gsub("[^%w]+","-"):gsub("^-+",""):gsub("-+$","")
-        actions[#actions+1]="echoesOfFaith:"..slug
+    -- the on-screen preview belongs to the canvas that starts it: it ends when that canvas is left
+    local design=S.CombatDesign("echoesOfFaith",w)
+    local function Design(pane,height)
+        design(pane,height)
+        pane:HookScript("OnHide",function()
+            R.EchoesDawn.force=false
+            if R.Echoes.IsPreview() then R.EchoesSim.Stop() end
+        end)
     end
     U.CombatWorkspace(w,{
         previewTitle="Prayer of Mending sample",previewHeight=510,preview=Preview,
         tabs={
             {key="display",label="Display",groups={
-                {title="Tracking",rows={"echoesOfFaith",{id="echoesOfFaith:tracking-now",height=66,controlWidth=225}}},
-            },build=StatusDetail},
-            {key="appearance",label="Design",canvas=S.CombatDesign("echoesOfFaith",w)},
+                {title="Tracking",rows={"echoesOfFaith",{id="echoesOfFaith:tracking-now",height=66,controlWidth=225}},after=StatusDetail},
+                {title="Sounds",description="Each is off until you pick one. They play only for what the game confirmed.",
+                    rows={"echoesSoundJump","echoesSoundLast","echoesSoundExpired","echoesSoundLost"}},
+            }},
+            {key="appearance",label="Design",canvas=Design},
             {key="messenger",label="Party sprite",canvas=function(pane,height)
                 pane.allowInactiveConfig=w.allowInactiveConfig
                 S.CombatBuilders.echoesMessenger(pane,height-48)
             end},
-            {key="effects",label="Effects",groups={
-                {title="Dawnweaver preview",rows={"echoesOfFaith:dawnweaver-preview","echoesOfFaith:holy-light-effects"}},
-            }},
             {key="tracker",label="Visibility & layout",groups={
                 {title="Visibility",rows={"echoesVisibility","echoesHideIdle","echoesDebug"}},
                 {title="Placement",rows={"echoesUnlocked","echoesOfFaith:tracker-position"}},
                 {title="Reset settings",rows={"echoesOfFaith:echoes-of-faith-settings"}},
-            }},
-            {key="simulation",label="Simulation",groups={
-                {title="On-screen simulated Prayer of Mending",rows=actions},
             }},
         },
     })

@@ -5,6 +5,7 @@
 -- the model runs the same code as in the game. Nothing here touches a unit, a chat channel or a saved setting.
 --
 --   Sim.Start(), Sim.Stop(), Sim.Active()
+--   Sim.Play()       Start, then loop through a cast, jumps, spent charges and the cooldown until Stop
 --   Sim.Do(action)   cast, jump, consume, final, expire, recast, lose, hide, show, cooldown, ready, reset
 --   Sim.ACTIONS      { { key, label, help }, ... } for a settings button row
 
@@ -35,7 +36,7 @@ Sim.ACTIONS = {
 }
 
 local DURATION, CHARGES, CD = 30, 5, 12
-local world, ticker
+local world, ticker, demo
 
 local function Fresh() return { who = nil, charges = nil, expiresAt = nil, hidden = false, cdUntil = nil } end
 
@@ -78,6 +79,7 @@ end
 
 function Sim.Stop()
     if ticker then ticker:Cancel(); ticker = nil end
+    if demo then demo:Cancel(); demo = nil end
     world = nil
     E.StopPreview()
 end
@@ -162,4 +164,17 @@ function Sim.Do(action)
         return false, "Unknown action."
     end
     return true
+end
+
+local DEMO = { "cast", "ready", "jump", "consume", "jump", "consume", "final", "reset" }
+
+function Sim.Play()
+    Sim.Start()
+    if demo then return end
+    local step = 0
+    demo = C_Timer.NewTicker(1.6, function()
+        if not E.sim then return end
+        step = step % #DEMO + 1
+        Sim.Do(DEMO[step])
+    end)
 end
