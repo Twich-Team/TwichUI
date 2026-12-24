@@ -505,6 +505,7 @@ local function RunJobs()
     end
     if next(jobs) == nil then runner:SetScript("OnUpdate", nil) end
 end
+if R.Perf then RunJobs = R.Perf.Wrap("setup.explorerJobs", RunJobs) end
 
 function EX.Cancel(kind)
     if kind then jobs[kind] = nil else wipe(jobs) end

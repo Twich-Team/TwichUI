@@ -19,6 +19,25 @@ local Perf = R.Perf
 -- "!!!TwichUI/", the settings window "TwichUI_Settings/"), where: the function, so a report can name what to read.
 -- every = how often it is expected to run, so a report can tell "runs often" from "runs on demand".
 DX.OPS = {
+    ["chronicle.professions"] = { module = "chronicle", label = "Read professions for the Chronicle", kind = "work", file = "!!!TwichUI/chronicle/Recorder.lua", where = "CheckProfessions", every = "after a skill change, debounced, and once after login" },
+    ["chronicle.zone"] = { module = "chronicle", label = "Note a zone arrival", kind = "work", file = "!!!TwichUI/chronicle/Recorder.lua", where = "CheckZone", every = "each zone change" },
+    ["classportrait.refresh"] = { module = "classPortrait", label = "Draw the class portraits", kind = "layout", file = "!!!TwichUI/classportrait/Display.lua", where = "D.Refresh", every = "login, layout and combat changes" },
+    ["execute.refresh"] = { module = "executeRange", label = "Find and draw execute range marks", kind = "layout", file = "!!!TwichUI/execute/Display.lua", where = "D.Refresh", every = "settings, login and new nameplates" },
+    ["execute.bar"] = { module = "executeRange", label = "Update one execute range mark", kind = "update", file = "!!!TwichUI/execute/Display.lua", where = "RefreshRecord", every = "health changes on watched bars" },
+    ["gear.bags"] = { module = "gear", label = "Mark upgrades in a bag window", kind = "work", file = "!!!TwichUI/gear/Bags.lua", where = "MarkFrame", every = "when an open bag updates" },
+    ["gear.tooltip"] = { module = "gear", label = "Add gear advice to an item tooltip", kind = "work", file = "!!!TwichUI/gear/Tooltip.lua", where = "OnItemTooltip", every = "each item tooltip" },
+    ["gear.roll"] = { module = "gear", label = "Mark an upgrade on a loot roll", kind = "work", file = "!!!TwichUI/gear/Rolls.lua", where = "Update", every = "each loot roll" },
+    ["markers.layout"] = { module = "markers", label = "Lay out a marker bar", kind = "layout", file = "!!!TwichUI/markers/Bar.lua", where = "Layout", every = "settings and state changes" },
+    ["markers.place"] = { module = "markers", label = "Place the marker bar by the target", kind = "layout", file = "!!!TwichUI/markers/Bar.lua", where = "PlaceNear", every = "target and nameplate changes" },
+    ["hazard.refresh"] = { module = "hazard", label = "Register hazard sounds", kind = "work", file = "!!!TwichUI/hazard/Alerts.lua", where = "A.Refresh", every = "settings, login and restriction changes" },
+    ["guides.look"] = { module = "guides", label = "Read the quest guide's progress", kind = "work", file = "!!!TwichUI/guides/CozyBag.lua", where = "Look", every = "quest changes while the guide is open" },
+    ["setup.shareJobs"] = { module = "setup", label = "Sharing background work", kind = "update", file = "!!!TwichUI/setup/Share.lua", where = "RunJobs", every = "each frame while a transfer is prepared" },
+    ["setup.explorerJobs"] = { module = "setup", label = "Setup contents background work", kind = "update", file = "!!!TwichUI/setup/Explorer.lua", where = "RunJobs", every = "each frame while contents are read" },
+    ["setup.portableJob"] = { module = "setup", label = "Setup export or import work", kind = "update", file = "!!!TwichUI/setup/Portable.lua", where = "Run", every = "each frame while a job runs" },
+    ["setup.storedData"] = { module = "setup", label = "Stored data background work", kind = "update", file = "!!!TwichUI/setup/StoredData.lua", where = "Run", every = "each frame while data is measured" },
+    ["unlock.drag"] = { module = "unlock", label = "Move an element in Unlock Mode", kind = "update", file = "!!!TwichUI/unlock/Editor.lua", where = "DragUpdate", every = "each frame while dragging" },
+    ["unlock.watch"] = { module = "unlock", label = "Unlock Mode window watch", kind = "update", file = "!!!TwichUI/unlock/Editor.lua", where = "Watch", every = "each frame while Unlock Mode is open" },
+    ["unlock.ellesmereMove"] = { module = "unlock", label = "Move EllesmereUI elements", kind = "layout", file = "!!!TwichUI/unlock/EllesmereMove.lua", where = "Run", every = "login, world entry and after combat" },
     ["echoes.messenger.refresh"] = { module = "echoes", label = "Divine Messenger frame bindings", kind = "layout", file = "!!!TwichUI/echoes/Messenger.lua", where = "Refresh", every = "roster, layout and settings changes; no aura polling" },
     ["timeflow.update"] = { module = "timeflow", label = "Move the cooldown timeline", kind = "layout", file = "!!!TwichUI/timeflow/Main.lua", where = "Step", every = "each frame while a tracked ability is cooling down or an effect plays" },
     ["auraweave.configure"] = { module = "auraweave", label = "Configure native target aura groups", kind = "layout", file = "!!!TwichUI/auraweave/Native.lua", where = "Refresh", every = "coalesced config changes and lifecycle events; deferred in combat" },
@@ -265,11 +284,12 @@ DX.OPS = {
 -- to add one next (a scope is `local pt = Perf.on and Perf.Start(id) ... if pt then Perf.Stop(pt) end`, or Perf.Wrap(id, fn)
 -- for a hook or a frame's OnEvent, or Perf.Call(id, fn, ...)).
 DX.UNSCOPED = {
-    "hooksecurefunc / HookScript callbacks on other addons' or Blizzard's frames, except the RestedXP ones named rxp.* (Look.lua, Arrival.lua, WhatsTrainingSkin.lua, gear/Tooltip.lua, gear/Rolls.lua, markers/Bar.lua)",
-    "private event frames not listed above: hazard/Alerts.lua, reminders/Display.lua, modules/Training.lua, modules/FriendLogin.lua, chronicle/Recorder.lua",
-    "C_Timer callbacks (modules/Restock.lua, setup/Share.lua, npcs/Share.lua, setup/Group.lua, pins/PingMap.lua, chronicle/Recorder.lua, qol/Guide*.lua)",
-    "other OnUpdate scripts: Look.lua (settings-window easing), guides/CozyBagWindow.lua, setup/Window.lua (transfer line), setup/Share.lua, setup/StoredData.lua, setup/Explorer.lua (background jobs), classbars on-bar scripts",
-    "tooltip post-calls and bag/inventory scans in gear/, auction/ and modules/ that run from game callbacks rather than TwichUI's event bus",
+    "hooksecurefunc / HookScript callbacks on other addons' or Blizzard's frames, except the RestedXP ones named rxp.* (Look.lua, Arrival.lua, WhatsTrainingSkin.lua)",
+    "private event frames not listed above: reminders/Display.lua, modules/Training.lua, modules/FriendLogin.lua",
+    "C_Timer callbacks (modules/Restock.lua, setup/Share.lua, npcs/Share.lua, setup/Group.lua, pins/PingMap.lua, qol/Guide*.lua)",
+    "other OnUpdate scripts: Look.lua (settings-window easing), guides/CozyBagWindow.lua, setup/Window.lua (transfer line), classbars on-bar scripts",
+    "support/ (error capture and reporting: it runs only when an error happens or a report is sent)",
+    "tooltip post-calls and bag/inventory scans in auction/ and modules/ that run from game callbacks rather than TwichUI's event bus",
 }
 
 -- The description of an operation id: the module's own (R.Perf.Describe), the catalog's, or one made from the id.

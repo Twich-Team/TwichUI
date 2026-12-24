@@ -120,6 +120,7 @@ local function RunJobs()
     end
     if not jobs[1] then jobFrame:SetScript("OnUpdate", nil) end
 end
+if R.Perf then RunJobs = R.Perf.Wrap("setup.shareJobs", RunJobs) end
 
 -- Returns the job; setting job.cancelled drops it before its next step (nothing is called back).
 -- A background job (a preview's size) waits behind every transfer's job, never in front of one.

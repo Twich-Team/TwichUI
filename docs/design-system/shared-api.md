@@ -40,6 +40,7 @@ Constructors receive `(context,parent,...)`. Sizes use logical units. Consumers 
 | Tooltip, Popover | Anchor replaces parent argument. Open/Close follow owner visibility, screen bounds and nested strata. |
 | Tabs, Segmented, Chip, ChipStrip, Disclosure, IconButton | Shared selection and utility controls. |
 | Loading, Progress, Socket | Approved artwork and motion. Hidden loading groups stop. |
+| LineChart | `C.LineChart(ctx,parent,width,height)` (`design/Chart.lua`): `SetData(series, {formatX, formatY, zero, empty})`. Theme color roles only, thins long series keeping peaks, hover readout, no work unless hovered. Awaiting owner visual approval. |
 | ReorderList, DropSlot | Reusable bounded row and drag state, explicit commits. |
 | MediaSelector | Existing font/sound/texture/artwork registries, pooled previews, filter and lifecycle. |
 | EntitySelector | `C.EntitySelector(parent,{kinds,width,prompt,value,onSelect,onClear,suggestions,validate,ctx})` (`design/EntitySelector.lua`). Item/spell card with overlay search over suggestions, bags, spellbook and session-resolved entities, plus ID, link or drag; no catalog scan, never uses or saves anything. Open, Close, SetValue, GetValue, Refresh, SetQuery. |

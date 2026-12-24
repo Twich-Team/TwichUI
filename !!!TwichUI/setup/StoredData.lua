@@ -355,6 +355,7 @@ local function Run()
         if clock() - start >= BUDGET_MS then return end
     end
 end
+if R.Perf then Run = R.Perf.Wrap("setup.storedData", Run) end
 
 function SD.Measure(name)
     if SD.sizes[name] or queued[name] or (current and current.name == name) then return end

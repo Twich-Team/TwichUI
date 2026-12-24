@@ -1,8 +1,7 @@
 -- Support Center > Performance. Records a check with TwichUI Diagnostics (TwichUI_Diagnostics/, loaded the first
 -- time this tab is shown), says in plain words what it found, charts what was really collected, and copies it for
 -- an AI. TwichUI_Diagnostics owns every measurement; this file only asks for them and draws them.
--- Charts are the Design Studio's bars (C.Progress). It has no line or column chart, so change over time is one bar
--- per moment rather than a drawn line.
+-- Charts are the Design Studio's: C.LineChart for change over the recording, C.Progress bars for rankings.
 
 local R = TwichUI
 local S, C = R.SettingsCenter, R.DesignComponents
@@ -255,12 +254,25 @@ function S.PerformanceView(host, v, ctx, width, copy)
     do
         local p = Pane("charts")
         local strip = Strip(p)
-        local cw = math.floor((width - 14) / 2)
+        local view = C.Scroll(ctx, p)
+        U.Place(view, p, 0, 42, width - 16, 578)
+        local content = view:GetScrollChild()
+        local full = width - 30
+        local cw = math.floor((full - 14) / 2)
         local ROWS = 8
-        local function Chart(x, y, heading, explain)
-            local panel = U.Panel(p, x, y, cw, 284)
-            Text(panel, heading, "sectionTitle", 14, 10, cw - 28, 1)
-            Text(panel, explain, "supporting", 14, 34, cw - 28, 2)
+        local function Card(x, y, wide, tall, heading, explain)
+            local panel = U.Panel(content, x, y, wide, tall)
+            Text(panel, heading, "sectionTitle", 14, 10, wide - 28, 1)
+            Text(panel, explain, "supporting", 14, 34, wide - 28, 2)
+            return panel
+        end
+        local function Trend(y, heading, explain)
+            local chart = C.LineChart(ctx, Card(0, y, full, 250, heading, explain), full - 28, 168)
+            U.Place(chart, chart:GetParent(), 14, 72, full - 28, 168)
+            return chart
+        end
+        local function Bars(x, y, heading, explain)
+            local panel = Card(x, y, cw, 284, heading, explain)
             local empty = Text(panel, "", "note", 14, 86, cw - 28, 4)
             local labelW, valueW = math.floor(cw * .36), 72
             local barW = cw - labelW - valueW - 44
@@ -289,10 +301,12 @@ function S.PerformanceView(host, v, ctx, width, copy)
                 end
             end
         end
-        local memory = Chart(0, 42, "Memory over the recording", "TwichUI and its settings window. Waste not yet cleared is included.")
-        local frames = Chart(cw + 14, 42, "How long frames took", "Every frame recorded, from the whole game. Fewer long ones is better.")
-        local work = Chart(0, 336, "Where TwichUI's time went", "The named jobs that took longest, in total.")
-        local addons = Chart(cw + 14, 336, "TwichUI addons right now", "Memory held this moment, read when you open Charts.")
+        local memory = Trend(0, "Memory over the recording", "TwichUI and its settings window. It saws up and down as waste builds and clears; a floor that keeps rising is the warning sign.")
+        local frameTime = Trend(264, "Frame time over the recording", "Second by second, for the whole game. Higher is slower; tall spikes are hitches.")
+        local work = Bars(0, 528, "Where TwichUI's time went", "The named jobs that took longest, in total.")
+        local frames = Bars(cw + 14, 528, "How long frames took", "Every frame recorded, counted by length.")
+        local addons = Bars(0, 826, "TwichUI addons right now", "Memory held this moment, read when you open Charts.")
+        content:SetSize(full, 1110)
 
         local function Now()
             local data = {}
@@ -314,16 +328,18 @@ function S.PerformanceView(host, v, ctx, width, copy)
             local rec = strip()
             now = now or Now()
             addons(now, "The game doesn't give memory figures here.")
-            local m, f, w = {}, {}, {}
+            local m, mean, worst, f, w = {}, {}, {}, {}, {}
             if rec then
-                local readings = {}
-                for _, s in ipairs(rec.memory or {}) do if s.core then readings[#readings + 1] = s end end
-                local n = math.min(ROWS, #readings)
-                for i = 1, n do
-                    -- evenly spaced, always the first and the last reading
-                    local s = readings[n == 1 and 1 or math.floor((i - 1) * (#readings - 1) / (n - 1) + 1.5)]
-                    local kb = s.core + (s.settings or 0)
-                    m[#m + 1] = { "at " .. DX.Clock2(s.t), kb, Size(kb) }
+                for _, s in ipairs(rec.memory or {}) do
+                    if s.core then m[#m + 1] = { s.t, s.core + (s.settings or 0) } end
+                end
+                local tl = rec.timeline or {}
+                for i = 1, tl.n or 0 do
+                    local n, sum = tl.frames[i] or 0, tl.dtSum[i] or 0
+                    if n > 0 and sum > 0 then
+                        mean[#mean + 1] = { tl.t[i], sum / n }
+                        worst[#worst + 1] = { tl.t[i], tl.dtMax[i] }
+                    end
                 end
                 local fr = rec.frames or {}
                 local over, total = fr.over or {}, fr.count or 0
@@ -339,7 +355,10 @@ function S.PerformanceView(host, v, ctx, width, copy)
                     w[i] = { DX.Op(ops[i].id).label, ops[i].self, DX.Ms(ops[i].self) }
                 end
             end
-            memory(m, rec and "No memory reading in this recording." or "No recording yet.")
+            memory:SetData(#m > 0 and { { points = m } } or {}, { zero = false, formatX = DX.Clock2, formatY = Size,
+                empty = rec and "No memory reading in this recording." or "No recording yet." })
+            frameTime:SetData(#mean > 0 and { { points = worst, role = "supportText", label = "Worst" }, { points = mean, label = "Average" } } or {},
+                { formatX = DX.Clock2, formatY = function(n) return n == 0 and "0 ms" or DX.Ms(n) end, empty = rec and "No frames were recorded." or "No recording yet." })
             frames(f, rec and "No frames were recorded." or "No recording yet.")
             work(w, rec and "No named job took measurable time." or "No recording yet.")
         end

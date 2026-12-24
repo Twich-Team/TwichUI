@@ -69,6 +69,7 @@ local function Update(frame, attempt)
         end)
     end
 end
+if R.Perf then Update = R.Perf.Wrap("gear.roll", Update) end
 
 -- Repaints every open roll (a switch or the style changed, or your gear did).
 function L.Refresh()

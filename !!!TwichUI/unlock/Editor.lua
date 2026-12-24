@@ -307,6 +307,7 @@ local function DragUpdate()
     ShowGuides(guides)
     Refresh()
 end
+if R.Perf then DragUpdate = R.Perf.Wrap("unlock.drag", DragUpdate) end
 
 local function DragStart(id, field)
     local v = draft.values[id]
@@ -1067,6 +1068,7 @@ local function Watch(_, elapsed)
         if since >= 0.5 then since = 0 Sync() end
     end
 end
+if R.Perf then Watch = R.Perf.Wrap("unlock.watch", Watch) end
 
 local function Build()
     root = CreateFrame("Frame", "TwichUIUnlockMode", UIParent)

@@ -137,6 +137,7 @@ local function RefreshRecord(record)
     local ok = pcall(Paint, record)
     if not ok then Hide(record) end
 end
+if R.Perf then RefreshRecord = R.Perf.Wrap("execute.bar", RefreshRecord) end
 local function Observe(record)
     local bar = record.bar
     bar:HookScript("OnHide", function() Hide(record) end)
@@ -248,6 +249,7 @@ function D.Refresh()
     for _, record in pairs(records) do RefreshRecord(record) end
     refreshing = false
 end
+if R.Perf then D.Refresh = R.Perf.Wrap("execute.refresh", D.Refresh) end
 function D.Invalidate()
     generation, queued = generation + 1, false
     for _, record in pairs(records) do Hide(record) end

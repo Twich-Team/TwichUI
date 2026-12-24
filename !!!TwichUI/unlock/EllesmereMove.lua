@@ -301,6 +301,7 @@ function Run()
     local generation = R.Profiles and R.Profiles.Generation()
     Later(AGAIN, function() Sample(read, items, nil, TRIES, generation) end)
 end
+if R.Perf then Run = R.Perf.Wrap("unlock.ellesmereMove", Run) end
 M.Run = Run
 
 local queued = false
