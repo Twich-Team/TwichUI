@@ -29,15 +29,21 @@ C.DEFAULTS = {
     messengerPlacement = "outside", messengerPoint = "CENTER",
     messengerIntensity = 65, messengerAmbient = true, messengerArrival = true, messengerCount = false,
     messengerParty = true, messengerRaid = false, messengerPets = false, messengerReducedMotion = false,
+    -- the tracker panel's text; these defaults are the panel's original look ("default" is TwichUI's own typefaces)
+    textFont = "default", textSize = 12, textAlign = "LEFT", textCustomColor = false, textColor = "FFF2E6C8",
+    textOutline = "none", textShadow = false, textShadowColor = "FF000000",
     unlocked = false,           -- drag the tracker to move it
     point = "CENTER", x = 0, y = -140,
 }
 C.LIMITS = {
+    textSize = { 9, 16 },
     vfxIntensity = { 0, 100 }, scale = { 50, 200 }, opacity = { 20, 100 },
     x = { -C.POSITION_LIMIT, C.POSITION_LIMIT }, y = { -C.POSITION_LIMIT, C.POSITION_LIMIT },
     messengerSize = { 16, 64 }, messengerX = { -128, 128 }, messengerY = { -128, 128 }, messengerIntensity = { 0, 100 },
 }
 C.CHOICES = {
+    textAlign = { { "LEFT", "Left" }, { "CENTER", "Center" }, { "RIGHT", "Right" } },
+    textOutline = { { "none", "None" }, { "outline", "Outline" }, { "thick", "Thick outline" } },
     visibility = {
         { "always", "Always", "Shown whenever the feature is on." },
         { "combat", "Only in combat", "Hidden while you are out of combat." },
@@ -111,6 +117,8 @@ function C.Valid(key, value)
         local lim = C.LIMITS[key]
         return Finite(value) and (not lim or (value >= lim[1] and value <= lim[2])) and (key == "x" or key == "y" or value % 1 == 0)
     end
+    if key == "textColor" or key == "textShadowColor" then return type(value) == "string" and #value == 8 and value:match("^%x+$") ~= nil end
+    if key == "textFont" then return type(value) == "string" and value ~= "" and #value <= 80 end
     local set = C.ENUM[key]
     return type(value) == "string" and (not set or set[value] == true)
 end

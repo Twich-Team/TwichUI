@@ -143,8 +143,10 @@ function D.Create(parent, name)
     f.cooldown:SetJustifyH("RIGHT")
     f.state = SM.Text(f, SM.FONTS.note, 12, "GameFontNormalSmall")
     f.state:SetPoint("TOPLEFT", f.time, "BOTTOMLEFT", 0, -3)
+    f.state:SetPoint("RIGHT", f, "RIGHT", -10, 0)
     f.debug = SM.Text(f, SM.FONTS.note, 11, "GameFontNormalSmall")
     f.debug:SetPoint("TOPLEFT", f.state, "BOTTOMLEFT", 0, -3)
+    f.debug:SetPoint("RIGHT", f, "RIGHT", -10, 0)
     f.debug:SetTextColor(K.textDim[1], K.textDim[2], K.textDim[3])
     return f
 end
@@ -192,12 +194,54 @@ local function Draw(view)
     f:Show()
 end
 
+local function Hex(value)
+    local a, r, g, b = value:match("^(%x%x)(%x%x)(%x%x)(%x%x)$")
+    if not a then return 1, 1, 1, 1 end
+    return tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255, tonumber(a, 16) / 255
+end
+
+local OUTLINES = { outline = "OUTLINE", thick = "THICKOUTLINE" }
+
+-- The player's typeface, size, outline, shadow and alignment on the panel's text. Larger text pushes the charge
+-- marks down and makes the panel taller, so lines don't run into each other.
+local function Style(f, cfg)
+    local size = cfg.textSize
+    local lib = cfg.textFont ~= "default" and LibStub and LibStub("LibSharedMedia-3.0", true)
+    local chosen = lib and lib:Fetch("font", cfg.textFont, true)
+    local function Apply(fs, own, points)
+        local file = chosen or own
+        local flags = OUTLINES[cfg.textOutline] or ""
+        if R.Arrival and R.Arrival.SetFont then
+            R.Arrival.SetFont(fs, file, points, "GameFontNormal", flags)
+        else
+            fs:SetFont(file or STANDARD_TEXT_FONT, points, flags)
+        end
+        fs:SetShadowOffset(cfg.textShadow and 1 or 0, cfg.textShadow and -1 or 0)
+        if cfg.textShadow then fs:SetShadowColor(Hex(cfg.textShadowColor)) else fs:SetShadowColor(0, 0, 0, 0) end
+    end
+    Apply(f.name, SM.FONTS.row, size + 2)
+    for _, fs in ipairs({ f.count, f.time, f.cooldown, f.state }) do Apply(fs, SM.FONTS.note, size) end
+    Apply(f.debug, SM.FONTS.note, size - 1)
+    for _, fs in ipairs({ f.name, f.state, f.debug }) do fs:SetJustifyH(cfg.textAlign) end
+    local drop = math.max(0, size - 12)
+    for i, p in ipairs(f.pips) do
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 8 + (i - 1) * (PIP + GAP), -22 - drop)
+    end
+    f.count:ClearAllPoints()
+    f.count:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -22 - drop)
+    return math.max(0, (size - 12) * 4)
+end
+
 function D.Render(f, view, cfg)
+    local extra = Style(f, cfg)
     f.icon:SetTexture(S.Icon())
     local L = D.Lines(view, cfg)
     local K = SM.Palette()
     f.name:SetText(L.recipient)
-    f.name:SetTextColor(K.text[1], K.text[2], K.text[3])
+    local own = cfg.textCustomColor and { Hex(cfg.textColor) }
+    local function Color(fs, theme) if own then fs:SetTextColor(unpack(own)) else fs:SetTextColor(theme[1], theme[2], theme[3], 1) end end
+    Color(f.name, K.text)
     local c = COLORS[view.confidence] or COLORS.unknown
     local active = view.status == "active"
     local shown = active and (view.maxCharges or 5) or (view.status == "unknown" and 5 or (view.maxCharges or 5))
@@ -211,16 +255,17 @@ function D.Render(f, view, cfg)
         end
     end
     f.count:SetText(L.chargeText)
-    f.count:SetTextColor(K.textDim[1], K.textDim[2], K.textDim[3])
+    Color(f.count, K.textDim)
     f.time:SetText(L.duration .. "   ")
-    f.time:SetTextColor(K.textDim[1], K.textDim[2], K.textDim[3])
+    Color(f.time, K.textDim)
     f.cooldown:SetText(L.cooldown)
-    f.cooldown:SetTextColor(K.textDim[1], K.textDim[2], K.textDim[3])
+    Color(f.cooldown, K.textDim)
     f.state:SetText(L.state)
     f.state:SetTextColor(c[1], c[2], c[3])
     f.debug:SetText(L.debug or "")
+    Color(f.debug, K.textDim)
     f.debug:SetShown(L.debug ~= nil)
-    f:SetHeight(L.debug and 112 or 96)
+    f:SetHeight((L.debug and 112 or 96) + extra)
 end
 
 local function NeedsTicker(view)
