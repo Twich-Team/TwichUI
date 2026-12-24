@@ -434,6 +434,87 @@ function AuraweaveLooks.restore(records)
 end
 
 ---------------------------------------------------------------------------
+-- Layout Studio's saved layouts. A received layout is added to the list and moves nothing by itself: the player
+-- applies it from Layout Studio, which shows what will change first.
+---------------------------------------------------------------------------
+local SharedLayouts = {}
+local function Studio() return R.LayoutStudio end
+
+local function HasLayout(entry)
+    for _, mine in ipairs(Studio().List("layout")) do
+        if mine.name == entry.name and R.Unlock.Same(mine.elements, entry.elements)
+            and R.Unlock.Same(mine.anchors or {}, entry.anchors) and R.Unlock.Same(mine.groups or {}, entry.groups) then
+            return true
+        end
+    end
+end
+
+function SharedLayouts.usable() return R.LayoutStudio ~= nil end
+function SharedLayouts.count() return #R.LayoutStudio.List("layout") end
+function SharedLayouts.label(n) return n == 1 and "1 layout" or (("%d layouts"):format(n)) end
+
+function SharedLayouts.export()
+    local list = {}
+    for _, entry in ipairs(Studio().List("layout")) do list[#list + 1] = Studio().Clean("layout", entry) end
+    if #list == 0 then return nil end
+    return { layouts = list }
+end
+
+function SharedLayouts.clean(raw)
+    if not Studio() then return nil, "feature" end
+    if type(raw) ~= "table" or type(raw.layouts) ~= "table" then return nil, "shape" end
+    local out = {}
+    for i = 1, Studio().MAX do
+        if raw.layouts[i] == nil then break end
+        local entry = Studio().Clean("layout", raw.layouts[i])
+        if not entry then return nil, "invalid" end
+        out[#out + 1] = entry
+    end
+    if #out == 0 then return nil, "empty" end
+    return { layouts = out }
+end
+
+function SharedLayouts.plan(clean)
+    local add, room = {}, Studio().MAX - #Studio().List("layout")
+    for _, entry in ipairs(clean.layouts) do
+        if #add < room and not HasLayout(entry) then add[#add + 1] = entry end
+    end
+    return add
+end
+
+function SharedLayouts.review(clean)
+    local add, rows = SharedLayouts.plan(clean), {}
+    for _, entry in ipairs(add) do
+        rows[#rows + 1] = { label = "Layout: " .. entry.name, key = "layout:" .. entry.name, old = "not saved here",
+            new = "added to Layout Studio" }
+    end
+    return rows, #clean.layouts - #add
+end
+
+function SharedLayouts.apply(_, plan)
+    local undo = {}
+    for _, entry in ipairs(plan) do
+        local added = Studio().Keep("layout", entry)
+        if added then undo[#undo + 1] = { name = added.name } end
+    end
+    return undo
+end
+
+function SharedLayouts.restore(records)
+    local n = 0
+    for _, record in ipairs(records) do
+        for index, entry in ipairs(Studio().List("layout")) do
+            if type(record) == "table" and entry.name == record.name then
+                Studio().Delete("layout", index)
+                n = n + 1
+                break
+            end
+        end
+    end
+    return n
+end
+
+---------------------------------------------------------------------------
 -- The schema. Built when first needed (the features are all loaded by then, and nothing is built at login).
 -- A group whose feature is not there, or whose registry lacks something a field needs, is marked incomplete and
 -- shares nothing, rather than sharing part of itself.
@@ -2312,6 +2393,10 @@ local function Define()
     g = Group("hazardRules", "Hazard alert rules", { page = "hazardRules",
         note = "The auras you listed, by spell ID, and the built-in rules you turned off. Merged: what the share names is set, the rest of your list is kept. A rule only names an aura; nothing plays until the alerts are on." })
     g.custom = HazardRules
+
+    g = Group("unlockLayouts", "Saved screen layouts", { page = "layoutStudio",
+        note = "The layouts you saved in Layout Studio. They are added to the receiver's list; nothing on their screen moves until they apply one." })
+    g.custom = SharedLayouts
 
     g = Group("cozyBag", "Cozy Sleeping Bag guide", { page = "cozyBag",
         note = "Whether the unlock card and the guide button are on, and how the button looks. Where the button sits, and whether this character has hidden it or been told, stay on this computer." })

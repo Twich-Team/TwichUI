@@ -164,21 +164,26 @@ if R.FoodDrink then
         end,
         size = Size,
         owner = Owned(function() return R.FoodDrink.Unlock end),
-        fields = { Number(FD, "size", "Button size"), Number(FD, "spacing", "Spacing"), Choice(FD, "layout", "Direction", DIRECTION) },
+        fields = { Number(FD, "size", "Button size"), Number(FD, "spacing", "Spacing"), Choice(FD, "layout", "Button direction", DIRECTION) },
         preview = Sampler(function(holder)
             local buttons = {}
             local art = { [[Interface\Icons\INV_Misc_Food_15]], [[Interface\Icons\INV_Drink_07]] }
             local keys = Keys("size")
             return function(v)
                 local down = v.layout == "vertical"
-                for i, texture in ipairs(art) do
+                local _, _, shown = FD().Footprint()
+                shown = math.max(1, shown or 1)
+                for i = shown + 1, #buttons do buttons[i]:Hide() end
+                for i = 1, shown do
+                    local texture = art[(i - 1) % #art + 1]
                     buttons[i] = WithDraft(FD(), v, keys, function() return FD().DrawSample(holder, buttons[i], texture, 5) end)
                     local at = (i - 1) * (v.size + v.spacing)
+                    buttons[i]:Show()
                     buttons[i]:ClearAllPoints()
                     buttons[i]:SetSize(v.size, v.size)
                     buttons[i]:SetPoint("TOPLEFT", holder, "TOPLEFT", down and 0 or at, down and -at or 0)
                 end
-                local long = #art * v.size + (#art - 1) * v.spacing
+                local long = shown * v.size + (shown - 1) * v.spacing
                 return down and v.size or long, down and long or v.size
             end
         end),
@@ -201,7 +206,7 @@ if R.Camping then
         size = function(v) return R.CampingState.Footprint(Count(), v.size, v.spacing, v.perLine, v.layout == "vertical") end,
         owner = Owned(function() return R.Camping.Unlock end),
         fields = { Number(CB, "size", "Button size"), Number(CB, "spacing", "Spacing"), Number(CB, "perLine", "Buttons per line"),
-            Choice(CB, "layout", "Direction", DIRECTION) },
+            Choice(CB, "layout", "Button direction", DIRECTION) },
         preview = function(parent)
             local sample = CB().Sample(parent)
             local art = { [[Interface\Icons\Spell_Fire_Fire]], [[Interface\Icons\INV_Fabric_Linen_01]],
@@ -289,12 +294,10 @@ if R.LootRolls then
     U.Register({
         id = "twichui.lootRolls", name = "Loot roll cards", category = "Inventory & Economy", icon = "lootRolls", page = "lootRolls",
         enabled = On("lootRolls"),
-        position = function()
-            local x, y = LR().Place()
-            return x, y - Height({ scale = LR().Get("scale") }) / 2
-        end,
-        setPosition = function(x, y, v) LR().SetPlace(x, y + Height(v) / 2) end,
-        default = function() return LR().DEFAULTS.x, LR().DEFAULTS.y - Height({ scale = LR().DEFAULTS.scale }) / 2 end,
+        position = function() return LR().Place() end,
+        setPosition = function(x, y) LR().SetPlace(x, y) end,
+        default = function() return LR().DEFAULTS.x, LR().DEFAULTS.y end,
+        offset = function(v) return 0, (v.growth == "up" and 1 or -1) * Height(v) / 2 end,
         size = Size,
         preview = Card,
         fields = { Choice(LR, "growth", "Stack grows", { { "down", "Downwards" }, { "up", "Upwards" } }),
@@ -312,10 +315,9 @@ local TimeflowPreview = Sampler(function(holder)
     return function(v)
         view:SetStyle(R.Timeflow.Style({ width = v.width, laneHeight = v.laneHeight, iconSize = v.iconSize, direction = v.direction }))
         sample:Load("several")
-        local over = view:Overhang()
         view.frame:ClearAllPoints()
-        view.frame:SetPoint("TOPLEFT", view.g.mirrored and 0 or over, 0)
-        return view.g.width + over, view.g.height, v.frameScale / 100
+        view.frame:SetPoint("CENTER", holder, "CENTER")
+        return view.g.width, view.g.height, v.frameScale / 100
     end
 end)
 if R.TimeflowConfig then
@@ -327,7 +329,7 @@ if R.TimeflowConfig then
         default = function() return TF().DEFAULTS.x, TF().DEFAULTS.y end,
         size = Measured(TimeflowPreview, function(v) return v.width * v.frameScale / 100, 80 * v.frameScale / 100 end),
         preview = TimeflowPreview,
-        fields = { Choice(TF, "direction", "Direction", { { "left", "Right to left" }, { "right", "Left to right" } }),
+        fields = { Choice(TF, "direction", "Timeline direction", { { "left", "Right to left" }, { "right", "Left to right" } }),
             Number(TF, "width", "Width", 10), Number(TF, "laneHeight", "Lane height", 2), Number(TF, "iconSize", "Icon size", 2),
             Number(TF, "frameScale", "Scale %", 5) },
         owner = Owned(function()
@@ -378,9 +380,10 @@ if R.HealerWatch then
                 local cfg = {}
                 for k, value in pairs(R.HealerWatcher.Config()) do cfg[k] = value end
                 for _, k in ipairs({ "width", "barHeight", "textSize", "opacity" }) do if v[k] then cfg[k] = v[k] end end
-                local w, h = R.HealerDisplay.Layout(surface, R.HealerWatcher.ScenarioView("normal"), cfg)
-                surface:SetAlpha(cfg.opacity / 100)
-                return w, h, v.scale / 100
+                cfg.scale = v.scale
+                local w, h, fit = R.HealerDisplay.DrawSurface(surface, R.HealerWatcher.ScenarioView("normal"), cfg, 9000, 9000)
+                surface:SetScale(1)
+                return w, h, fit
             end
         end))
 end
@@ -388,6 +391,30 @@ end
 -- Class resource bars, cozy bag button, dungeon tracker
 ---------------------------------------------------------------------------
 local RC = function() return R.ClassBars end
+-- The bars a group draws for this character, first one first, and the box they fill (before scale).
+local function Rows(group, v)
+    local slots = group == "aux" and { "secondary", "tertiary" }
+        or v.placement == "separate" and { "primary" } or { "primary", "secondary", "tertiary" }
+    local class = select(2, UnitClass("player"))
+    local mine = {}
+    for _, slot in ipairs(RC().SlotsFor(class)) do mine[slot] = true end
+    local rows, width, height = {}, 0, 0
+    local gap = v.gap or RC().Get("gap")
+    for _, slot in ipairs(slots) do
+        if mine[slot] and RC().Get(slot .. "On") then
+            local row = { slot = slot, width = v[slot .. "Width"] or RC().Get(slot .. "Width"),
+                height = v[slot .. "Height"] or RC().Get(slot .. "Height") }
+            rows[#rows + 1] = row
+            width = math.max(width, row.width)
+            height = height + row.height + (#rows > 1 and gap or 0)
+        end
+    end
+    if not rows[1] then   -- this class has none here: a box of the usual size, to place for another character
+        local slot = group == "aux" and "secondary" or "primary"
+        width, height = v[slot .. "Width"] or RC().Get(slot .. "Width"), v[slot .. "Height"] or RC().Get(slot .. "Height")
+    end
+    return rows, width, height
+end
 if R.ClassBars then
     for _, group in ipairs({ { "main", "Class resource bars" }, { "aux", "Second resource bar" } }) do
         local key = group[1]
@@ -398,40 +425,43 @@ if R.ClassBars then
             setPosition = function(x, y) RC().SetPosition(key, U.Round(x), U.Round(y)) end,
             default = function() local d = RC().DEFAULT_POSITION[key] return d[1], d[2] end,
             size = function(v)
+                local rows, width, height = Rows(key, v)
                 local s = v.scale / 100
-                if key == "aux" then return v.secondaryWidth * s, v.secondaryHeight * s end
-                if v.placement == "separate" then return v.primaryWidth * s, v.primaryHeight * s end
-                return v.primaryWidth * s, (v.primaryHeight + v.gap + RC().Get("secondaryHeight")) * s
+                return width * s, height * s
+            end,
+            offset = function(v)
+                local rows, _, height = Rows(key, v)
+                if not rows[1] then return 0, 0 end
+                local down = key == "aux" or v.placement ~= "above"
+                return 0, (down and -1 or 1) * (height - rows[1].height) / 2 * v.scale / 100
             end,
             preview = R.ClassBarFrame and Sampler(function(holder)
                 local bars = {}
-                local function Draw(slot, width, height, v, top)
-                    local bar = bars[slot] or R.ClassBarFrame.New(holder, slot)
-                    bars[slot] = bar
-                    local view = { key = slot == "secondary" and "COMBO_POINTS" or "ENERGY", kind = slot == "secondary" and "segmented" or "continuous",
-                        max = slot == "secondary" and 5 or 100, cur = slot == "secondary" and 3 or 70, ok = true }
-                    view.token = view.key
-                    local style = {}
-                    for k, value in pairs(RC().Style(slot, view, select(2, UnitClass("player")))) do style[k] = value end
-                    style.width, style.height = width, height
-                    bar:Configure(style)
-                    bar:SetState(view.cur, view.max, true)
-                    bar.frame:ClearAllPoints()
-                    bar.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -top)
-                    bar.frame:SetAlpha(v.opacity / 100)
-                    bar.frame:Show()
-                end
                 return function(v)
-                    if key == "aux" then
-                        Draw("secondary", v.secondaryWidth, v.secondaryHeight, v, 0)
-                        return v.secondaryWidth, v.secondaryHeight, v.scale / 100
+                    local rows, width, height = Rows(key, v)
+                    local down = key == "aux" or v.placement ~= "above"
+                    local at, used = 0, {}
+                    for _, row in ipairs(rows) do
+                        local bar = bars[row.slot] or R.ClassBarFrame.New(holder, row.slot)
+                        bars[row.slot], used[row.slot] = bar, true
+                        local segmented = row.slot == "secondary"
+                        local view = { key = segmented and "COMBO_POINTS" or "ENERGY", kind = segmented and "segmented" or "continuous",
+                            max = segmented and 5 or 100, cur = segmented and 3 or 70, ok = true }
+                        view.token = view.key
+                        local style = {}
+                        for k, value in pairs(RC().Style(row.slot, view, select(2, UnitClass("player")))) do style[k] = value end
+                        style.width, style.height = row.width, row.height
+                        bar:Configure(style)
+                        bar:SetState(view.cur, view.max, true)
+                        bar.frame:ClearAllPoints()
+                        if down then bar.frame:SetPoint("TOP", holder, "TOP", 0, -at)
+                        else bar.frame:SetPoint("BOTTOM", holder, "BOTTOM", 0, at) end
+                        bar.frame:SetAlpha(v.opacity / 100)
+                        bar.frame:Show()
+                        at = at + row.height + (v.gap or RC().Get("gap"))
                     end
-                    local second = v.placement ~= "separate" and RC().Get("secondaryHeight")
-                    local above = v.placement == "above"
-                    Draw("primary", v.primaryWidth, v.primaryHeight, v, second and above and second + v.gap or 0)
-                    if second then Draw("secondary", v.primaryWidth, second, v, above and 0 or v.primaryHeight + v.gap)
-                    elseif bars.secondary then bars.secondary.frame:Hide() end
-                    return v.primaryWidth, v.primaryHeight + (second and second + v.gap or 0), v.scale / 100
+                    for slot, bar in pairs(bars) do if not used[slot] then bar.frame:Hide() end end
+                    return width, height, v.scale / 100
                 end
             end),
             fields = key == "aux" and { Number(RC, "secondaryWidth", "Width", 5), Number(RC, "secondaryHeight", "Height"),
@@ -444,22 +474,20 @@ if R.ClassBars then
 end
 
 local CZ = function() return R.CozyBagButton end
+local CozySample = R.CozyBagButton and R.CozyBagButton.Sample and Sampler(function(holder)
+    local sample = R.CozyBagButton.Sample(holder)
+    sample.frame:SetPoint("TOPLEFT")
+    local keys = Keys("size", "label", "opacity")
+    return function(v) return WithDraft(CZ(), v, keys, sample.Update) end
+end)
 if R.CozyBagButton then
     U.Register({
         id = "twichui.cozyBagButton", name = "Sleeping Bag guide button", category = "Adventure", icon = "sleepingBag", page = "cozyBag",
         position = function() local x, y = CZ().Position() return x, y end,
         setPosition = function(x, y) CZ().SetPosition(U.Round(x), U.Round(y)) end,
         default = function() local w = ScreenSize() return -(w / 2) + 60, 140 end,
-        size = function(v) return v.size, v.size end,
-        preview = CZ().Sample and Sampler(function(holder)
-            local sample = CZ().Sample(holder)
-            sample.frame:SetPoint("TOPLEFT")
-            local keys = Keys("size", "label", "opacity")
-            return function(v)
-                local w, h = WithDraft(CZ(), v, keys, sample.Update)
-                return w, h
-            end
-        end),
+        size = Measured(CozySample, function(v) return v.size, v.size end),
+        preview = CozySample,
         fields = { Choice(CZ, "label", "Show", { { "icon", "Icon only" }, { "name", "Icon and name" } }),
             Number(CZ, "size", "Button size"), Number(CZ, "opacity", "Opacity %", 5) },
     })
@@ -501,9 +529,22 @@ if R.Adventure and R.Adventure.Tracker then
     U.Register({
         id = "twichui.dungeonTracker", name = "Dungeon tracker", category = "Adventure", icon = "workspaceAdventure", page = "adventureTracker",
         -- its saved place is in the tracker's own (scaled) units
-        position = function() local x, y = T.Position() return x * Scale(), y * Scale() end,
+        position = function()
+            if Store.Get("trackerX") and Store.Get("trackerY") then
+                local x, y = T.Position()
+                return x * Scale(), y * Scale()
+            end
+            -- never moved: 96 below the top of the screen, at the tracker's own scale
+            local _, sh = ScreenSize()
+            local _, h = U.Get("twichui.dungeonTracker").size({ scale = U.Round(Scale() * 100) })
+            return 0, sh / 2 - 96 * Scale() - h / 2
+        end,
         setPosition = function(x, y, v) local s = v and v.scale / 100 or Scale() T.SetPosition(U.Round(x / s), U.Round(y / s)) end,
-        default = function() local _, h = ScreenSize() return 0, h / 2 - 128 * Scale() end,
+        default = function()
+            local _, sh = ScreenSize()
+            local _, h = U.Get("twichui.dungeonTracker").size({ scale = U.Round(Scale() * 100) })
+            return 0, sh / 2 - 96 * Scale() - h / 2
+        end,
         size = Measured(Preview, function(v) return 260 * v.scale / 100, 220 * v.scale / 100 end),
         preview = Preview,
         fields = { { key = "scale", label = "Scale %", kind = "number", min = 60, max = 160, step = 5, default = 86,
@@ -628,3 +669,89 @@ Auraweave("twichui.auraweaveTarget", "Auraweave target", R.AuraweavePosition, fu
 Auraweave("twichui.auraweavePlayer", "Auraweave player", R.AuraweavePlayerPosition,
     function(part) return "player" .. part:sub(1, 1):upper() .. part:sub(2) end,
     function() return R:Enabled("auraweave") and AW.Get("playerEnabled") == true end)
+
+---------------------------------------------------------------------------
+-- Where each element really is, and its live frames
+---------------------------------------------------------------------------
+-- A frame's centre as an offset from the screen's centre, in screen units.
+local function Placed(unlock)
+    return function()
+        local u = unlock()
+        if u and u.Drives and u.Drives() and u.Offset then return u.Offset() end
+    end
+end
+local LIVE = {
+    ["twichui.foodDrink"] = Placed(function() return R.FoodDrink.Unlock end),
+    ["twichui.campingBar"] = Placed(function() return R.Camping.Unlock end),
+    ["twichui.sleepingBagBar"] = Placed(function() return R.CampingRest.Unlock end),
+    ["twichui.returnTheFavor"] = Placed(function() return R.BuffBackUnlock end),
+}
+
+local function Named(...)
+    local names = { ... }
+    return function()
+        local out = {}
+        for _, name in ipairs(names) do out[#out + 1] = _G[name] end
+        return out
+    end
+end
+-- the frames hidden while their sample stands in their place
+local FRAMES = {
+    ["twichui.markerBar"] = Named("TwichUIMarkerBarNear", "TwichUIMarkerBarFixed"),
+    ["twichui.foodDrink"] = function() return { R.FoodDrink.Frame() } end,
+    ["twichui.campingBar"] = function() return { R.Camping.Frame and R.Camping.Frame() } end,
+    ["twichui.sleepingBagBar"] = Named("TwichUICampingRest"),
+    ["twichui.returnTheFavor"] = function() return { R.BuffBackList and R.BuffBackList.Frame() } end,
+    ["twichui.lootRolls"] = Named("TwichUILootCards"),
+    ["twichui.timeflow"] = Named("TwichUITimeflow"),
+    ["twichui.healerWatch"] = function() return { R.HealerDisplay and R.HealerDisplay.Frame() } end,
+    ["twichui.echoesTracker"] = function() return { R.EchoesDisplay and R.EchoesDisplay.Frame() } end,
+    ["twichui.classBars.main"] = function() return { (R.ClassBars.Frames and R.ClassBars.Frames()) } end,
+    ["twichui.classBars.aux"] = function()
+        if not R.ClassBars.Frames then return {} end
+        local _, aux = R.ClassBars.Frames()
+        return { aux }
+    end,
+    ["twichui.cozyBagButton"] = Named("TwichUICozyBagButton"),
+    ["twichui.dungeonTracker"] = Named("TwichUIAdventureTracker"),
+    ["twichui.navigationArrow"] = Named("TwichUINavigationArrow"),
+    ["twichui.auraweaveTarget"] = function() return { R.AuraweavePosition.Frame() } end,
+    ["twichui.auraweavePlayer"] = function() return { R.AuraweavePlayerPosition.Frame() } end,
+}
+
+-- An element's x, y in the editor are its box's centre. offset(v) says how far that is from the point its feature
+-- saves; another addon's placement, where there is one, is read from that addon's anchor.
+for _, spec in ipairs(U.Elements()) do
+    spec.frames = FRAMES[spec.id]
+    local offset, live = spec.offset, LIVE[spec.id]
+    if offset or live then
+        local position, set, default = spec.position, spec.setPosition, spec.default
+        local function Shift(v)
+            if offset then return offset(v) end
+            return 0, 0
+        end
+        local function Current(fallback)
+            local v = {}
+            for _, f in ipairs(spec.fields) do
+                if fallback then v[f.key] = f.default else v[f.key] = f.get() end
+            end
+            return v
+        end
+        spec.position = function()
+            local x, y
+            if live then x, y = live() end
+            if not x then x, y = position() end
+            local dx, dy = Shift(Current())
+            return x + dx, y + dy
+        end
+        spec.default = function()
+            local x, y = default()
+            local dx, dy = Shift(Current(true))
+            return x + dx, y + dy
+        end
+        spec.setPosition = function(x, y, v, old)
+            local dx, dy = Shift(v or Current())
+            set(x - dx, y - dy, v, old)
+        end
+    end
+end

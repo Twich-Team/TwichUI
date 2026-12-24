@@ -35,5 +35,6 @@ Saved per profile in `TwichUIDB.ui`: `unlockAnchors`, `unlockGroups`, `unlockLay
   placement box. Return the Favor, loot roll cards, Timeflow, Healer Watch, Echoes of Faith, class bars, the
   dungeon tracker, the food, marker and camping bars and the guide button have samples.
 - Navigation arrow and frame, training and welcome-back cards, Auraweave and the Echoes messenger are not registered yet.
-- Saved layouts, anchors and groups are not part of whole-setup sharing; a layout or preset travels as a text code.
+- Saved layouts travel with whole-setup sharing as "Saved screen layouts" (its own group, which TwichUI 2.5 skips):
+  they are added to the receiver's list and move nothing until applied. A layout or preset can also be a text code.
 - Nothing here has been verified on a real client beyond the owner's own checks.

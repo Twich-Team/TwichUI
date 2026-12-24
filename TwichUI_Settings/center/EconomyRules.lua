@@ -321,17 +321,27 @@ local function LootPanel(parent,width,w)
         end,
     }
     -- the roll card as this rule would show it
-    local preview={height=190,
+    local sample="auto"
+    local preview={height=180,
         surface=function(host)
             local box=C.Frame(w.ctx,"Frame",host);box:SetSize(1,1)
-            box.card=R.LootCards.NewCard(box,{preview=true});box.card:SetPoint("CENTER")
+            box.card=R.LootCards.NewCard(box,{preview=true})
             box.card.body:EnableMouse(false);box.card.iconHit:EnableMouse(false);box.card.close:EnableMouse(false);box.card.toggle:EnableMouse(false)
             for _,button in pairs(box.card.buttons) do button:EnableMouse(false) end
+            -- the card's other moments: waiting, rolled, a manual roll and so on
+            box.pick=Drop(box,w,0,0,200,Options(R.LootCards.SAMPLES),sample,function(value)
+                sample=value;box.Paint()
+            end)
             return box
         end,
         draw=function(box,_,maxW,maxH)
-            local h=R.LootCards.Draw(box.card,R.LootCards.SampleView("auto",w.currentLootRule))
-            box.card:SetScale(math.min(1,maxW/box.card:GetWidth(),maxH/h))
+            box:SetSize(maxW,maxH+12);U.Place(box.pick,box,0,0,maxW)
+            box.Paint=function()
+                local h=R.LootCards.Draw(box.card,R.LootCards.SampleView(sample,w.currentLootRule))
+                local scale=math.min(1,maxW/box.card:GetWidth(),(maxH-30)/h)
+                box.card:SetScale(scale);box.card:ClearAllPoints();box.card:SetPoint("TOP",box,"TOP",0,-42/scale)
+            end
+            box.Paint()
         end}
 
     ws=U.RuleStudio.Workspace(parent,width,LOOT_HEIGHT,w,{noun="rule",

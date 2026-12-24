@@ -67,6 +67,7 @@ function P.Resolve()
     return result
 end
 function P.Status() return selected end
+function P.Frame() return holder end   -- the live root, once native bars have been placed
 function P.Fallback() return resolved and resolved.fallback or nil end
 
 local function Place(frame, width, height, resolution, x, y)
