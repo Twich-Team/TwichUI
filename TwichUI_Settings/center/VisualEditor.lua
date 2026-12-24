@@ -38,6 +38,7 @@ end
 
 -- spec:
 --   tool(row)          -> "text", "fill", "border", "layout", or false to keep a row in the inspector
+--   keepTools          keeps those panels in the toolbar even where the inspector is then nearly empty
 --   page               the registered settings page whose rows the editor presents
 --   name               what the composition is called ("Marker bar")
 --   render(box)     -> { update() -> width, height, parts; scale() -> in-game scale }
@@ -472,7 +473,7 @@ function S.VisualEditor(w, spec)
     end
     for _, row in ipairs(rows) do
         local object = objects[row.id]
-        if held[row.id] and (beside[object] or 0) < 3 and tooled[object] + (beside[object] or 0) <= 14 then held[row.id] = nil end
+        if not spec.keepTools and held[row.id] and (beside[object] or 0) < 3 and tooled[object] + (beside[object] or 0) <= 14 then held[row.id] = nil end
     end
     local function Has(key)
         local object = ObjectOf(selected)
@@ -585,7 +586,7 @@ function S.VisualEditor(w, spec)
     local lastHeading
     for _, row in ipairs(rows) do
         -- a long list for the whole design is split under the design's own headings
-        local heading = spec.headings and objects[row.id] == "whole" and not quickIds[row.id] and spec.headings(row)
+        local heading = spec.headings and objects[row.id] == "whole" and not quickIds[row.id] and not held[row.id] and spec.headings(row)
         if heading and heading ~= lastHeading then
             lastHeading = heading
             stack:Heading(heading, function() return Inspected() == "whole" end)
