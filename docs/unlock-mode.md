@@ -36,7 +36,7 @@ Saved per profile in `TwichUIDB.ui`: `unlockAnchors`, `unlockGroups`, `unlockLay
   dungeon tracker, the food, marker and camping bars and the guide button have samples.
 - Navigation arrow and frame, training and welcome-back cards, Auraweave and the Echoes messenger are not registered yet.
 - Saved layouts travel with whole-setup sharing as "Saved screen layouts" (its own group, which TwichUI 2.5 skips):
-  they are added to the receiver's list and move nothing until applied. There is no text code: layouts are shared only through Sharing, and Layout Studio can send one layout on its own.
+  they are added to the receiver's list and move nothing until applied. There is no text code: layouts and saved feature presets (groups unlockLayouts and unlockPresets) are shared only through Sharing, and Layout Studio can send one on its own.
 - Nothing here has been verified on a real client beyond the owner's own checks.
 
 ## Places that EllesmereUI used to hold
