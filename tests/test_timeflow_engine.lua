@@ -85,6 +85,12 @@ assert(run("SPELL_UPDATE_CHARGES", true) == "Ride" and run(nil, false) == "Idle 
 P.SetTracked({})
 C_Spell.GetSpellCharges = function() return nil end
 
+do
+    local S = TwichUI.TimeflowStyle
+    local shown = S.Ticks("adaptive", 120, 0.08, { [5] = true, finish = true })
+    for _, mark in ipairs(shown) do assert(mark.seconds ~= 5 and mark.seconds ~= 120) end
+end
+
 -- sample playback: every scenario plays through on a stub renderer, and finished abilities complete
 local done, view = 0, {}
 view.slots = setmetatable({}, { __index = function() return {} end })
