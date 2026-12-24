@@ -61,7 +61,7 @@ Settings Center: Combat > Timeflow (`pages/Timeflow.lua`, `center/Timeflow.lua`)
 - Icons cannot be spread apart by time. Precision uses two fixed rows per ability (countdown under the lower, over the raised); Three rows puts the countdown on the icon over a dark plate; Command uses one row per lane with the countdown underneath. Two abilities in the same row with near-equal times still overlap.
 - At most 24 abilities are shown at once.
 - Items, trinkets and charges are written from the API documentation only and are not to be advertised yet.
-- Timeflow is not part of a whole shared setup, which is at its 1,000-value limit. Profiles keep all of it.
+- A whole shared setup carries Timeflow's settings (`timeflow`) and ability choices (`timeflowSpells`, merged by spell name). Where it sits and its scale stay local. TwichUI 2.5 skips both groups.
 - No "what's new" entry yet; add one when the 2.6 release entries are written. Art is code-drawn placeholder.
 
 ### Cost

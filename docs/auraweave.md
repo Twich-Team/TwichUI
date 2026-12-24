@@ -103,12 +103,11 @@ Undo/redo, reset and import review retain profile-generation and held/newer-prof
 protections. No aura history, native regions or timing cache is saved.
 
 Normal TwichUI profiles retain the complete Studio configuration. Whole-setup
-sharing keeps Auraweave's original basic appearance/filter inventory within its
-existing 1,000-value inspection limit. New Studio controls, group overrides,
-placement and exact spell exclusions stay local to that channel. Use Auraweave's
-module export to transfer the complete design; it includes all 92 fields and
-sparse group overrides. Expanding the whole-setup payload to every new field
-would reject otherwise valid unrelated settings as oversized.
+sharing (2.6) sends it too: the original basic inventory in the `auraweave`
+group, the other Studio fields, hidden auras, spell colors and player bar
+settings in `auraweaveStudio`, and buff, debuff and player bar overrides in
+`auraweaveLooks` (merged). Placement and scale stay local. TwichUI 2.5 receives
+only the groups it knows. See `twichui-sharing.md`.
 
 ## Artwork and verification
 
