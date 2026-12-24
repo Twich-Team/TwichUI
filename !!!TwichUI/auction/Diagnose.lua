@@ -6,7 +6,6 @@
 local R = TwichUI
 local D = {}
 R.AHDiagnose = D
-D.BUILD = "ahdiag-1 (based on v2.4.0)"
 local captured, notes = nil, {}
 
 local out
@@ -206,7 +205,7 @@ end)
 function D.Report(reason)
     local previous = out
     out = {}
-    Add("TwichUI Auction House report, ", D.BUILD)
+    Add("TwichUI Auction House report, TwichUI ", Version("!!!TwichUI"))
     Add("reason: ", reason or "requested by player")
     for _, section in ipairs({ Environment, HostState, WindowState, Faults }) do
         local ok, err = pcall(section)
