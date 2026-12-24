@@ -358,7 +358,19 @@ function RS.Workspace(parent, width, height, w, a)
         if not present then return end
         header:Refresh()
         studio:Sync()
-        for _, key in ipairs(order) do tabs[key]:SetSelected(mode == key) end
+        -- a kind of rule may have its own page instead of conditions
+        if a.tabShown and not a.tabShown(mode) then
+            for _, key in ipairs(order) do if a.tabShown(key) then mode = key; break end end
+        end
+        local at = 0
+        for _, key in ipairs(order) do
+            tabs[key]:SetSelected(mode == key)
+            local shown = not a.tabShown or a.tabShown(key) == true
+            tabs[key]:SetShown(shown)
+            if shown then U.Place(tabs[key], editor, at, 66); at = at + tabs[key]:GetWidth() + 6 end
+        end
+        inspector:SetShown(not a.tabShown or a.tabShown("conditions") == true)
+        if a.tabShown and not a.tabShown("conditions") then left = "library"; shelf:Show(); palette:Hide() end
         composition:SetShown(mode == "conditions")
         if mode == "conditions" then composition:Refresh() end
         for key, panel in pairs(panels) do
@@ -368,7 +380,7 @@ function RS.Workspace(parent, width, height, w, a)
         if left == "palette" then list:Refresh() end
         history:Refresh(); toolbar:Refresh()
         if mode ~= "conditions" then toolbar:Hide() end
-        if side then side:Refresh() end
+        if side and inspector:IsShown() then side:Refresh() end
         local dirty = a.history()
         save:SetEnabled(dirty and (not a.canSave or a.canSave() == true) or false)
         discard:SetEnabled(dirty and not S.reviewPrivacy or false)

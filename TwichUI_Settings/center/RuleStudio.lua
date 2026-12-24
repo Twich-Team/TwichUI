@@ -10,7 +10,10 @@
 --   ungroup(path) -> ok             the group's conditions take its place, as one undo step
 --   scenario, preview               see RuleStudioSide.lua
 --   words = {root,add,addGroup,empty,emptyConditions,reaches,stops}  (all optional)
---   addGroup(path) -> ok, newPath   for features without group(): an empty group, offered beside "Add condition
+--   addGroup(path) -> ok, newPath   for features without group(): an empty group, offered beside "Add condition"
+--   sections() -> {{title,from,to,add,scope,empty},...}  a fixed rule shape instead of groups: each run of top-level
+--     conditions under its own heading, its own add button (entries(scope) then lists what it takes), no dragging.
+--     The "exception" scope is drawn without AND between its conditions.
 -- Paths are {index,...} from the top level; {} is the top level. An operation the adapter leaves out is not offered.
 -- Nothing here reads or writes saved data. docs/design-system/shared-api.md, "Rule Studio".
 local R = TwichUI
@@ -74,7 +77,7 @@ function RS.New(a, changed)
         if nextIdentity ~= identity then
             identity = nextIdentity
             self.selected, self.destination, self.verdicts = nil, {}, nil
-            self.picks, self.preset = {}, "first"
+            self.picks, self.preset, self.scope = {}, "first", nil
         end
         if self.selected and not self:Node(self.selected) then self.selected = nil end
         local group = #self.destination > 0 and self:Node(self.destination)
@@ -882,7 +885,48 @@ function RS.Composition(studio, parent, width, height)
             y = 50
             local x, pw = 22, w - 30
             local list = view.conditions
-            if #list == 0 then
+            if a.sections then
+                -- A fixed shape: each run of conditions under its own heading, with its own way to add to it.
+                for _, section in ipairs(a.sections()) do
+                    local head = pool.Take("section", function() return U.Text(content, "", "controlLabel", 0, 0, w) end)
+                    head:SetText(section.title); head:SetTextColor(ctx:Color("supportText")); U.Place(head, content, x, y, pw)
+                    y = y + 24
+                    if section.to < section.from then
+                        local none = pool.Take("none", function() return U.Text(content, "", "caption", 0, 0, w) end)
+                        none:SetText(section.empty or ""); U.Place(none, content, x + 4, y, pw - 8)
+                        y = y + none:GetStringHeight() + 8
+                    end
+                    local failed = false
+                    for i = section.from, section.to do
+                        local entry = list[i]
+                        if i > section.from then
+                            if section.scope == "exception" then y = y + LINE_GAP
+                            else Join("all", y + 10, trial and (failed and "failure" or "success") or nil); y = y + 48 end
+                        end
+                        failed = failed or states[table.concat(entry.path, ".")] == "failure"
+                        Surface(y, LINE_H + 24, x, pw, 1, nil, nil)
+                        Line(entry, x + 54, y + 12, pw - 54 - 52)
+                        y = y + LINE_H + 24
+                    end
+                    if section.add then
+                        local add = pool.Take("sectionadd", function()
+                            local b
+                            b = U.Button(content, "", 0, 0, 150, function()
+                                studio.scope = b.scope
+                                if studio.openPalette then studio.openPalette() end
+                                studio:Changed()
+                            end, "secondary", 30)
+                            return b
+                        end)
+                        add.scope = section.scope; add:SetLabel("+  " .. section.add)
+                        add:SetEnabled(studio:Editable())
+                        Level("sectionadd", add, 8)
+                        U.Place(add, content, math.floor(w / 2) - 75, y + 8, 150, 30)
+                        y = y + 38
+                    end
+                    y = y + 16
+                end
+            elseif #list == 0 then
                 local t = pool.Take("empty", function() return U.Text(content, "", "body", 0, 8, w) end)
                 t:SetText(words.emptyConditions or "No conditions yet. Choose Add condition to say when this should show.")
                 U.Place(t, content, x, y, pw); Target({}, 1, x, y)
@@ -907,7 +951,7 @@ function RS.Composition(studio, parent, width, height)
                 end
                 Target({}, #list + 1, x, y + 4)
             end
-            if a.entries then
+            if a.entries and not a.sections then
                 local add = pool.Take("add", function()
                     return U.Button(content, "+  " .. (words.add or "Add condition"), 0, 0, 180, function()
                         studio.destination = {}
@@ -1022,10 +1066,15 @@ function RS.Palette(studio, parent, width, height, composition)
         return row
     end
     function f:Refresh()
-        into:SetText("Adds to: " .. studio:GroupName(studio.destination))
+        local where = studio:GroupName(studio.destination)
+        if a.sections then
+            where = "the rule"
+            for _, section in ipairs(a.sections()) do if section.scope == studio.scope then where = section.title end end
+        end
+        into:SetText("Adds to: " .. where)
         into:SetTextColor(ctx:Color("supportText"))
         local n = 0
-        for _, entry in ipairs(a.entries and a.entries() or {}) do
+        for _, entry in ipairs(a.entries and a.entries(studio.scope) or {}) do
             if (category == "all" or entry.category == category) and (query == "" or a.entryMatches(entry, query)) then
                 n = n + 1
                 local row = rows[n] or Row(n)

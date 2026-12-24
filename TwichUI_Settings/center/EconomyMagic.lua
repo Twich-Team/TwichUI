@@ -240,8 +240,8 @@ local function RulesPanel(w,parent,width,height,env)
         local id=testId or S.reviewPrivacy and 2589
         return id and MI.ItemFacts(id) or nil
     end
-    local function Verdict(key)
-        local rule,facts=Rule(),Facts()
+    local function Judge(key,facts,bound)
+        local rule=Rule()
         if not facts then return nil end
         if key=="include" then if rule.include[facts.id] then return "success","This item is listed." end;return nil end
         if key=="exclude" then
@@ -251,19 +251,104 @@ local function RulesPanel(w,parent,width,height,env)
         if not Used(rule,key) then return nil end
         local only={cats={},qualities={},equip="any",bind="any",include={},exclude={}}
         only[key]=rule[key]
-        return MI.Match(only,facts,{bound=testBound}) and "success" or "failure",facts.name
+        return MI.Match(only,facts,{bound=bound}) and "success" or "failure",facts.name
     end
-    local RESULT={included="Conditions match · listed under Also include",excluded="Conditions do not match · listed under Never include",matched="Conditions match every filter"}
-    local function Example()
-        local facts=Facts()
-        if not facts then return "unknown",testId and "Item data is loading" or "Choose an item on the Test tab" end
-        local match=MI.Match(Rule(),facts,{bound=testBound})
-        return (match=="included" or match=="matched") and "success" or "failure",facts.name.." · "..(RESULT[match] or "Conditions do not match")
-    end
+    local function Verdict(key) return Judge(key,Facts(),testBound) end
+    local RESULT={included="Listed under Also include",excluded="On the Never include list",matched="Meets every filter"}
 
-    ws=E.Workspace(parent,width,height,w,{noun="rule",empty="Choose a transfer rule, or create one to begin.",
+    -- Rule Studio's test column: a made-up item built from the rule's own choices, or a real one. Every answer is
+    -- MI.Match, the read the transfer planner uses; nothing moves.
+    local BOUND={boe={bindType=2,bound=false,label="Binds when equipped, unbound"},bound={bindType=2,bound=true,label="Already soulbound"},
+        nobind={bindType=0,bound=false,label="Does not bind"},pickup={bindType=1,bound=true,label="Binds when picked up"}}
+    local function Choices(kind)
+        local rule,out=Rule(),{}
+        local function Add(value,label) out[#out+1]={value=value,label=label} end
+        if kind=="cats" then
+            for _,cat in ipairs(rule.cats) do Add(cat,MI.CategoryName(cat) or cat) end
+            Add("other","Something else")
+        elseif kind=="qualities" then
+            for _,q in ipairs(Keys(rule.qualities)) do Add(tostring(q),MI.QualityName(q)) end
+            for q=0,7 do if not rule.qualities[q] then Add(tostring(q),MI.QualityName(q)) end end
+        elseif kind=="equip" then
+            if rule.equip=="other" then Add("other","Not equipment");Add("equipment","Equipment") else Add("equipment","Equipment");Add("other","Not equipment") end
+        elseif kind=="bind" then
+            for _,key in ipairs(rule.bind=="nobind" and {"nobind","boe","bound","pickup"} or {"boe","bound","pickup","nobind"}) do Add(key,BOUND[key].label) end
+        elseif kind=="include" then Add("yes","It is on the list");Add("no","It is not on the list")
+        elseif kind=="exclude" then Add("no","It is not on the list");Add("yes","It is on the list") end
+        return out
+    end
+    local function Inputs(view)
+        local out={}
+        for _,entry in ipairs(view.leaves) do
+            local kind=entry.cond.type
+            out[#out+1]={key=kind,label=BY_KEY[kind].name,choices=Choices(kind)}
+        end
+        return out
+    end
+    local function Made(view,picks)
+        local rule=Rule()
+        local facts,bound={id=1,quality=1,bindType=0,equipment=false},false
+        local listed
+        for _,input in ipairs(Inputs(view)) do
+            local v=picks and picks[input.key] or input.choices[1] and input.choices[1].value
+            if input.key=="cats" then
+                if v==MI.WAYLAID_CATEGORY then facts.id=248549
+                elseif v==MI.WRITS_CATEGORY then facts.id=248206
+                elseif v~="other" then
+                    local class,sub=tostring(v):match("^(%d+):?(%d*)$")
+                    facts.classID,facts.subclassID=tonumber(class),tonumber(sub)
+                end
+            elseif input.key=="qualities" then facts.quality=tonumber(v)
+            elseif input.key=="equip" then facts.equipment=v=="equipment"
+            elseif input.key=="bind" then local b=BOUND[v] or BOUND.boe;facts.bindType,bound=b.bindType,b.bound
+            elseif v=="yes" then listed=Keys(rule[input.key])[1] or listed end
+        end
+        if listed then facts.id=listed end
+        facts.name="This item"
+        return facts,bound
+    end
+    local function Run(view,facts,bound,observed)
+        local path={}
+        for _,entry in ipairs(view.leaves) do
+            local kind=entry.cond.type
+            local state=Judge(kind,facts,bound)
+            path[#path+1]={at=table.concat(entry.path,"."),depth=1,input=kind,text=BY_KEY[kind].name,
+                state=state or (not facts and "unknown" or nil),detail=Words(Rule(),kind),
+                observed=observed and facts and (state=="success" and "Passes" or state=="failure" and "Does not pass" or "Not on the list") or nil,
+                paint=function(icon) icon:Paint(function(texture,size) E.Texture(texture,"Interface\\Icons\\"..BY_KEY[kind].icon,size) end) end}
+        end
+        local match=facts and MI.Match(Rule(),facts,{bound=bound})
+        local result=not facts and "unknown" or (match=="included" or match=="matched") and "success" or "failure"
+        return {result=result,path=path,
+            words=result=="success" and "Item matches" or result=="failure" and "Item is left alone" or "Choose an item",
+            why=match and RESULT[match] or nil}
+    end
+    local scenario={
+        inputs=Inputs,
+        run=function(view,picks) local facts,bound=Made(view,picks);return Run(view,facts,bound) end,
+        nowLabel="A real item",live=false,
+        extra=function(host,pw,changed)
+            local box=C.Frame(w.ctx,"Frame",host)
+            local _,h=E.ItemPicker(box,w,0,0,pw,{prompt="Choose an item to test",
+                onSelect=function(entity) testId=entity and entity.id or nil;changed() end,
+                onClear=function() testId=nil;changed() end})
+            U.Text(box,"The item is soulbound","body",0,h+14,pw-E.SWITCH_W-10)
+            local bound=U.Place(E.Switch(box,w.ctx,function(on) testBound=on;changed() end,{on="Soulbound",off="Not soulbound"}),
+                box,pw-E.SWITCH_W,h+10,E.SWITCH_W,E.SWITCH_H)
+            box:SetScript("OnShow",function() bound:SetValue(testBound) end)
+            box:SetSize(pw,h+44)
+            return box
+        end,
+        now=function(view)
+            local out=Run(view,Facts(),testBound,true)
+            if not Facts() and testId then out.words="Item data is loading" end
+            return out
+        end,
+    }
+
+    ws=U.RuleStudio.Workspace(parent,width,height,w,{noun="rule",empty="Choose a transfer rule, or create one to begin.",
         present=function() return Rule()~=nil end,
-        shelf={title="Rule priority",noun="rule",create={label="+ New transfer rule",choices=create},
+        shelf={title="Rule priority",noun="rule",details=true,create={label="+ New transfer rule",choices=create},
             empty="No transfer rules yet. Create one to begin.",
             items=function()
                 local out={}
@@ -320,7 +405,17 @@ local function RulesPanel(w,parent,width,height,env)
             enabled=Get("enabled"),toggle=Toggle,canEdit=Can,canToggle=function() return env.writable() end,menu=Menu},
         tabShown=function(key) return (key=="arrangement")==Design() end,
         conditions={
-            words={root="Match all of these",empty="Choose a rule to edit its conditions."},
+            words={root="Move an item when",empty="Choose a rule to edit its conditions.",reaches="Item matches",stops="Item is left alone"},
+            outcome={title=function()
+                    local rule=Rule()
+                    local dest=not S.reviewPrivacy and rule.dest and MI.Dest(rule.dest)
+                    return MI.KIND_LABEL[rule.kind]..(dest and " · "..dest.label or "")
+                end,
+                detail=function() return "What happens to a matching item" end,tip="Click to choose the destination and quantity.",
+                open=function() ws:ReviewTab("destination") end,
+                paint=function(texture,size) E.Texture(texture,Icon(Rule()),size) end},
+            scenario=scenario,
+            short=function(entry) return BY_KEY[entry.cond.type].name..": "..Words(Rule(),entry.cond.type) end,
             view=function()
                 if not Rule() or Design() then return nil end
                 local root={conditions=Present()}
@@ -416,32 +511,6 @@ local function RulesPanel(w,parent,width,height,env)
                 form:Note("Nothing moves until you review the transfer and confirm it at the mailbox or bank.")
                 return form
             end},
-            {key="test",label="Test",build=function(host,pw,ph)
-                local form=E.Form(host,pw,ph)
-                form:Heading("Try an item against this rule")
-                local picker
-                picker=C.EntitySelector(form.content,{ctx=w.ctx,kinds={"item"},width=form.body,prompt="Choose an item to test",
-                    onSelect=function(entity) testId=entity and entity.id or nil;w:Refresh() end,
-                    onClear=function() testId=nil;w:Refresh() end})
-                local shownId
-                form:Block(picker,picker:GetHeight(),{update=function()
-                    local facts=Facts()
-                    local id=testId or facts and facts.id
-                    if id~=shownId then shownId=id;picker:SetValue(E.Entity(id)) end
-                end})
-                form:Switch("The item is soulbound",function() return testBound end,function(on) testBound=on;w:Refresh() end)
-                local result=C.Frame(w.ctx,"Frame",form.content)
-                result:SetSize(form.body,28)
-                result.mark=E.Verdict(result,w.ctx,20);result.mark:SetPoint("LEFT",0,0)
-                result.words=U.Text(result,"","body",30,5,form.body-30)
-                form:Block(result,28,{update=function()
-                    local state,words=Example()
-                    result.mark:SetVerdict(state,words)
-                    result.words:SetText(Facts() and words or "Choose an item to see how this rule reads it.")
-                end})
-                form:Note("The result ignores whether the rule is enabled. Transfer safety and rule priority are checked when you review a transfer.")
-                return form
-            end},
             {key="arrangement",label="Arrangement",build=function(host,pw,ph)
                 local form=E.Form(host,pw,ph)
                 form:Heading("Guild bank arrangement")
@@ -450,7 +519,6 @@ local function RulesPanel(w,parent,width,height,env)
                 return form
             end},
         },
-        example={label="Test item",tip="The item chosen on the Test tab.",verdict=Example},
         history=function() return session.draft:History() end,
         save=function() session:Save() end,discard=function() session:Discard() end,
         canSave=function() return Can() and not Invalid(Value()) end,
@@ -464,7 +532,7 @@ end
 
 S.Register("magicInventory",function(w)
     w.hasWorkspace=true
-    local width,height=w.width,w.height or 654
+    local width,height=w.width,w.height or 730
     local editorW=width-20
     local editorH=height-52
     local mode="rules"
@@ -957,7 +1025,13 @@ S.Register("magicInventory",function(w)
     w.review.rules=function() return ShowRules("review1") end
     w.review.edit=w.review.rules
     w.review.transferEditor=w.review.rules
-    w.review.test=function() return ShowRules("review1") and ws:ReviewTab("test") end
+    -- testing sits beside the rule now: this shows it against a real item
+    w.review.test=function()
+        if not (ShowRules("review1") and ws:ReviewTab("conditions")) then return false end
+        local studio=ws.conditions.studio
+        studio.preset="now";studio:Changed();return true
+    end
+    w.review.ruleStudio=function() return ws.conditions.studio end
     w.review.destination=function() return ShowRules("review1") and ws:ReviewTab("destination") end
     w.review.templates=function()
         if not ShowRules() then return false end
