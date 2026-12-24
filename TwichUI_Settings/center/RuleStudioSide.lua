@@ -46,7 +46,7 @@ local function TestPanel(studio, parent, width, height)
     local ctx = E.Context(parent)
     local f = C.Frame(ctx, "Frame", parent)
     f:SetSize(width, height)
-    local picks, preset, identity = {}, "first", nil
+    local identity
     local scroll, content = C.Scroll(ctx, f)
     U.Place(scroll, f, 0, 0, width - 8, height)
     local w = width - 14
@@ -54,11 +54,11 @@ local function TestPanel(studio, parent, width, height)
     local heading = U.Text(content, "Test scenario", "heading", 0, 8, w)
     heading:SetTextColor(ctx:Color("accentText"))
     local presetPick = U.Place(C.Dropdown(ctx, content, w, PRESETS, "first", function(value)
-        preset = value
-        if value ~= "custom" then picks = RS.Preset(a.scenario, studio:View(), value) end
+        studio.preset = value
+        if value ~= "custom" then studio.picks = RS.Preset(a.scenario, studio:View(), value) end
         studio:Changed()
     end, { height = 40 }), content, 0, 46, w, 40)
-    C.Tooltip(ctx, presetPick, { title = "Made-up situations", text = "Try the rule without waiting for it to happen. Click a line below to change one fact. Nothing is sent to the game and nothing is saved." })
+    C.Tooltip(ctx, presetPick, { title = "Made-up situations", text = "Try the rule without waiting for it to happen. Set each part of the situation below; the rule lights up the path it takes. Nothing is sent to the game and nothing is saved." })
     local pool = RS.Pool()
     local well, surface
     if a.preview then
@@ -72,27 +72,19 @@ local function TestPanel(studio, parent, width, height)
     C.Tooltip(ctx, verdict, { title = function() return verdictWords:GetText() end, text = function() return why end })
     local note = U.Text(content, "", "caption", 0, 0, w); note:SetJustifyH("CENTER")
 
-    local function Line(i)
+    local situation = U.Text(content, "The situation", "controlLabel", 0, 0, w)
+    situation:SetTextColor(ctx:Color("supportText"))
+    -- One part of the made-up situation: what it is, and a choice taken from the condition's own definition.
+    local function Fact()
         return pool.Take("fact", function()
-            local p = C.Frame(ctx, "Button", content); p:SetSize(w, 52)
-            local wash = U.RuleStudio.Tint(ctx, p, "hoverBackground", .5); wash:Hide()
-            p:SetScript("OnEnter", function() wash:Show() end); p:SetScript("OnLeave", function() wash:Hide() end)
-            p.icon = RS.FramedIcon(ctx, p, 38)
-            p.text = U.Text(p, "", "body", 0, 0, 100); p.text:SetMaxLines(2); p.text:SetJustifyV("MIDDLE")
-            p.mark = C.StatusIcon(ctx, p, "unknown", 20); p.mark:SetPoint("RIGHT", p, "RIGHT", -4, 0)
-            p.divider = C.Divider(ctx, p); p.divider:SetPoint("BOTTOMLEFT"); p.divider:SetPoint("BOTTOMRIGHT"); p.divider:SetHeight(1)
-            p.menu = C.ContextMenu(ctx, p, 240, function()
-                local out = {}
-                for n, choice in ipairs(p.choices or {}) do
-                    out[n] = { label = choice.label, value = n, action = function()
-                        picks[p.key] = choice.value; preset = "custom"; studio:Changed()
-                    end }
-                end
-                return out
-            end, { maxRows = 10 })
-            p:SetScript("OnClick", function() if p.choices then p.menu:OpenMenu() end end)
-            C.Tooltip(ctx, p, { title = function() return p.text:GetText() end, text = function() return p.detail end,
-                secondary = "Click to change what is true here." })
+            local p = C.Frame(ctx, "Frame", content); p:SetSize(w, 68); p:EnableMouse(true)
+            p.icon = RS.FramedIcon(ctx, p, 24); p.icon:SetPoint("TOPLEFT", 0, -1)
+            p.text = U.Text(p, "", "supporting", 32, 0, w - 32); p.text:SetHeight(26)
+            p.text:SetMaxLines(2); p.text:SetJustifyV("MIDDLE")
+            p.pick = U.Place(C.Dropdown(ctx, p, w, function() return p.choices or {} end, nil, function(value)
+                studio.picks[p.key] = value; studio.preset = "custom"; studio:Changed()
+            end, { height = 32, searchable = true, current = function() return p.chosen end }), p, 0, 30, w, 32)
+            C.Tooltip(ctx, p, { title = function() return p.text:GetText() end, text = function() return p.detail end })
             return p
         end)
     end
@@ -101,46 +93,33 @@ local function TestPanel(studio, parent, width, height)
         local view = studio:View()
         if not view then self:Hide(); return end
         local id = a.identity and a.identity() or view.id
-        if id ~= identity then identity, picks, preset = id, {}, "first"; scroll:SetVerticalScroll(0) end
+        studio:Sync()
+        if id ~= identity then identity = id; scroll:SetVerticalScroll(0) end
+        local picks, preset = studio.picks, studio.preset
         local inputs = a.scenario.inputs(view)
-        local byKey, now = {}, {}
-        for _, input in ipairs(inputs) do
-            byKey[input.key] = input
-            local chosen = input.choices[1]
-            for _, choice in ipairs(input.choices) do if choice.value == picks[input.key] then chosen = choice end end
-            if chosen then now[#now + 1] = chosen.label end
-        end
         presetPick:SetValue(preset)
-        if preset == "first" or preset == "custom" then presetPick:SetLabel(table.concat(now, "  •  ")) end
         local out = a.scenario.run(view, picks)
         studio.result = out.result
         pool.Begin()
-        local y = 98
-        for i, node in ipairs(out.path) do
-            local indent = math.min(node.depth or 0, 3) * 14
-            if node.group then
-                local group = pool.Take("group", function()
-                    local p = C.Frame(ctx, "Frame", content); p:SetHeight(28)
-                    p.text = U.Text(p, "", "caption", 0, 8, w - 30)
-                    p.mark = C.StatusIcon(ctx, p, "unknown", 14); p.mark:SetPoint("RIGHT", p, "RIGHT", -7, -2)
-                    return p
-                end)
-                group.text:SetText(node.text); group.text:SetTextColor(ctx:Color("accentText"))
-                group.mark:SetStatus(node.state)
-                U.Place(group, content, indent, y, w - indent, 28)
-                y = y + 28
-            else
-                local line = Line(i)
-                local input = node.input and byKey[node.input]
-                line.key, line.choices, line.detail = node.input, input and input.choices, node.detail
-                if node.paint then node.paint(line.icon) end
-                line.icon:ClearAllPoints(); line.icon:SetPoint("LEFT", 2, 0)
-                line.text:ClearAllPoints(); line.text:SetPoint("LEFT", line, "LEFT", 50, 0)
-                line.text:SetWidth(w - indent - 50 - 32); line.text:SetText(node.text)
-                line.mark:SetStatus(node.state)
-                U.Place(line, content, indent, y, w - indent, 52)
-                y = y + 52
-            end
+        local y = 100
+        U.Place(situation, content, 0, y, w)
+        situation:SetShown(#inputs > 0)
+        y = y + (#inputs > 0 and 24 or 0)
+        for _, input in ipairs(inputs) do
+            local fact = Fact()
+            local chosen = input.choices[1]
+            for _, choice in ipairs(input.choices) do if choice.value == picks[input.key] then chosen = choice end end
+            local node
+            for _, n in ipairs(out.path) do if n.input == input.key then node = n; break end end
+            fact.key, fact.choices, fact.chosen = input.key, input.choices, chosen and chosen.value
+            fact.detail = node and node.detail
+            fact.icon:SetShown(node ~= nil and node.paint ~= nil)
+            if node and node.paint then node.paint(fact.icon) end
+            fact.text:SetText(input.label or node and node.text or "Condition")
+            fact.pick:SetValue(fact.chosen)
+            fact.pick:SetLabel(chosen and chosen.label or "")
+            U.Place(fact, content, 0, y, w, 68)
+            y = y + 70
         end
         y = y + 16
         if surface then
@@ -170,8 +149,9 @@ local function TestPanel(studio, parent, width, height)
         scroll:RefreshLayout()
     end
     function f:Choose(nextPreset)
-        preset = nextPreset
-        picks = RS.Preset(a.scenario, studio:View(), nextPreset)
+        studio:Sync()
+        studio.preset = nextPreset
+        studio.picks = RS.Preset(a.scenario, studio:View(), nextPreset)
         studio:Changed()
     end
     return f
