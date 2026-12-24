@@ -118,6 +118,16 @@
       "height": 64
     },
     {
+      "path": "!!!TwichUI/media/auraweave/ink/backing.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "284e74cb42a67b3c1b3523b9c9590dcd893e98fd3615a23b8cd03d526b427df7",
+      "bytes": 2066,
+      "width": 8,
+      "height": 64
+    },
+    {
       "path": "!!!TwichUI/media/auraweave/ink/glow.tga",
       "source": null,
       "origin": "top-left",
@@ -125,6 +135,16 @@
       "sha256": "87c7cf07502e2a58f9c5c56ddf797f17a1b106ab5b02de375198dfa5a2817602",
       "bytes": 65554,
       "width": 128,
+      "height": 128
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/light.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "ab73c34e8e46f87f1c4ff689eecf454f3a377a5e1b32393c502ffed93abaf9f8",
+      "bytes": 524306,
+      "width": 1024,
       "height": 128
     },
     {

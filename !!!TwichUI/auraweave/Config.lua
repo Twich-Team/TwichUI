@@ -63,6 +63,9 @@ C.CHOICES.fontAlign={{"left","Left"},{"center","Center"},{"right","Right"}}
 C.CHOICES.fxTheme={{"group","Group theme"},{"shadow","Shadow threads"},{"holy","Holy rays"},
     {"fire","Fire embers"},{"nature","Nature veins"},{"frost","Frost crystals"},{"arcane","Arcane threads"},{"physical","Physical sheen"}}
 C.CHOICES.durationFormat={{"native","Compact"},{"twoUnits","Two units"},{"seconds","Whole seconds"},{"decimal","Decimal seconds"}}
+-- The dark behind the glowing art on the filled side of a bar. 0 leaves only the light.
+additions.fillBackOpacity,additions.fillBackColor=100,"FF000000"
+C.COLORS.fillBackColor,C.LIMITS.fillBackOpacity=true,{0,100}
 -- A soft plate behind a piece of text: opacity 0 is off.
 additions.fontPlate,additions.fontPlateColor=0,"FF000000"
 C.COLORS.fontPlateColor,C.LIMITS.fontPlate=true,{0,100}

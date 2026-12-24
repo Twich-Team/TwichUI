@@ -45,6 +45,11 @@ base[-10:-6] = np.maximum(base[-10:-6], .72)
 base[-6:] = 1
 alpha = np.clip(.55 + .45 * y ** 2, 0, 1) * np.ones((1, W))
 write(MEDIA / 'fill/ink_base.tga', base, alpha)
+# The live body is the same art split in two, so the dark behind the light can be faded on its own: the light
+# as a mask the bar color tints, and the backing as the gradient's coverage.
+write(MEDIA / 'ink/light.tga', np.ones_like(base), base * alpha)
+backing = (.55 + .45 * np.linspace(0, 1, 64)[:, None] ** 2) * np.ones((1, 8))
+write(MEDIA / 'ink/backing.tga', np.ones_like(backing), backing)
 
 
 def thicken(a):

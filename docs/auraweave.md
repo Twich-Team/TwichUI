@@ -39,7 +39,8 @@ filtering and sorting remain owned by the native aura container.
 
 | Layer | Live bars |
 | --- | --- |
-| Gradient body, dark at the top and bright along the bottom | A texture cut to the fill by a soft mask anchored to the fill's edge. |
+| Glowing body, bright along the bottom | A texture cut to the fill by a soft mask anchored to the fill's edge. |
+| Dark backing behind the glow | Its own layer under the same mask; **Fill background** sets its opacity and color. |
 | Two sets of filaments drifting opposite ways, two depths of motes | Additive textures under the same mask; native shown-animation translation. |
 | Under-glow spilling below the bar | Additive, pulsing. |
 | Light at the moving edge and sparks shed from it | Anchored to the fill texture's edge, not masked, so they spill past the bar. |

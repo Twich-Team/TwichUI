@@ -130,8 +130,10 @@ local function Build()
     -- Design canvas
     local function Custom() return C().Get("palette", Page.scope) == "custom" end
     -- Text for every bar, and the bar's background, sit in the whole design's own panel.
-    Row("whole", "backgroundOpacity", "Background opacity", "slider", "The dark strip behind each bar. 0 removes it.", nil, "barBackgroundOpacity", "Bar background")
-    Row("whole", "backgroundColor", "Background color", "color", nil, nil, "barBackgroundColor", "Bar background")
+    Row("whole", "backgroundOpacity", "Bar background opacity", "slider", "The strip behind the empty part of each bar. 0 removes it.", nil, "barBackgroundOpacity", "Bar background")
+    Row("whole", "backgroundColor", "Bar background color", "color", nil, nil, "barBackgroundColor", "Bar background")
+    Row("whole", "fillBackOpacity", "Fill background opacity", "slider", "The dark behind the glow on the filled side. 0 leaves only the light.", nil, "barFillBackOpacity", "Fill background")
+    Row("whole", "fillBackColor", "Fill background color", "color", nil, nil, "barFillBackColor", "Fill background")
     local function Shared(key, label, kind, tip)
         Row("whole", key, label, kind, tip, nil, nil, "Text")
     end
@@ -178,6 +180,8 @@ local function Build()
     Row("fill", "brightness", "Fill brightness", "slider")
     Row("fill", "fillOpacity", "Fill opacity", "slider")
     Row("fill", "fillDirection", "Drain direction", "choice")
+    Row("fill", "fillBackOpacity", "Fill background opacity", "slider", "The dark behind the glow. 0 leaves only the light.")
+    Row("fill", "fillBackColor", "Fill background color", "color")
 
     Row("background", "track", "Background texture", "choice")
     Row("background", "backgroundColor", "Background color", "color")

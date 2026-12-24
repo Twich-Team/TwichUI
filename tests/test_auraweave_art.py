@@ -48,12 +48,12 @@ THEMES = ("shadow", "holy", "fire", "nature", "frost", "arcane", "physical")
 # Made by assets/auraweave/derive_ink.py.
 DERIVED = {"fill/ink_base.tga"} | {f"ink/{name}.tga" for name in
     ("motes", "tip", "glow", "spark", "mask_edge", "mask_edge_rev", "mask_bar",
-     "mask_lead", "mask_lead_rev", "mask_calm", "mask_calm_rev", "plate")} | {f"ink/wisps_{theme}.tga" for theme in THEMES}
+     "mask_lead", "mask_lead_rev", "mask_calm", "mask_calm_rev", "plate", "light", "backing")} | {f"ink/wisps_{theme}.tga" for theme in THEMES}
 # The kit FX and flipbooks: kept byte for byte in assets/archive/auraweave/ and never shipped.
 ARCHIVED = {rel for rel in ORIGINAL if rel.startswith(("fx/", "flipbook/")) and rel != "fx/edge_shimmer.tga"}
 ARCHIVE = ROOT / "assets/archive/auraweave"
 # Names + SHA256 lines in lexical order, pinned independently of the manifest.
-DERIVED_DIGEST = "3d408bd87d1aaa4e3293d37bf2e7a97a03c2c506adce01b67143a5d93b7059bb"
+DERIVED_DIGEST = "88a42468cab48b36ed2232ebefcb66f672c4792dc922ab6aeeceaf5c65357692"
 
 
 class AuraweaveArt(unittest.TestCase):
@@ -84,7 +84,7 @@ class AuraweaveArt(unittest.TestCase):
                 data = (MEDIA / rel).read_bytes()
                 self.assertEqual(tuple(data[:3]), (0, 0, 2), "no ID, colormap, or compression")
                 width, height = {"ink/tip.tga": (128, 128), "ink/glow.tga": (128, 128), "ink/spark.tga": (64, 64),
-                    "ink/plate.tga": (128, 32), "ink/mask_bar.tga": (8, 8), "fill/ink_base.tga": (1024, 128),
+                    "ink/plate.tga": (128, 32), "ink/backing.tga": (8, 64), "ink/light.tga": (1024, 128), "ink/mask_bar.tga": (8, 8), "fill/ink_base.tga": (1024, 128),
                     "ink/motes.tga": (1024, 128)}.get(rel, (256, 16) if rel.startswith("ink/mask_") else
                     (1024, 128) if rel.startswith("ink/wisps_") else (512, 64))
                 self.assertEqual(int.from_bytes(data[12:14], "little"), width)
@@ -95,7 +95,7 @@ class AuraweaveArt(unittest.TestCase):
                 if not rel.startswith("track/"):
                     self.assertEqual(data[18::4], data[19::4], "neutral, so the bar color tints it")
                     self.assertEqual(data[19::4], data[20::4])
-                if rel.startswith(("ink/mask_bar", "ink/mask_lead", "ink/mask_calm")):
+                if rel.startswith(("ink/mask_bar", "ink/mask_lead", "ink/mask_calm", "ink/backing", "ink/light")):
                     self.assertEqual(max(data[21::4]), 255)
                 elif rel.startswith(("fill/", "track/")) and rel != "fill/ink_base.tga":
                     self.assertEqual(set(data[21::4]), {255}, "opaque native fill/track")
