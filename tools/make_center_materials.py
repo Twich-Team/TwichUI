@@ -98,7 +98,6 @@ def grain():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    surface("selected", (47, 75, 88), (30, 50, 61), (84, 116, 128), .75, (150, 196, 208), .34, shadow=.55)
     surface("button", (45, 47, 51), (30, 32, 35), (94, 84, 66), .62, light_a=.09, shadow=.45)
     surface("primary", (92, 72, 43), (60, 46, 28), (170, 134, 78), .80, (255, 226, 170), .24, shadow=.50)
     surface("field", (13, 14, 16), (19, 20, 23), (92, 82, 64), .60, inner=.55)
