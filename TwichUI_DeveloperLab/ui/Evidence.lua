@@ -47,7 +47,10 @@ UI.Tab{ id = "evidence", label = "Evidence",
         Add("Text report", 110, function() mode = "text"; Refresh() end)
         Add("JSON", 80, function() mode = "json"; Refresh() end)
         Add("Select all", 100, function() box:SelectAll(); note:SetText("Press Ctrl+C to copy.") end)
-        Add("Run to end", 110, function() W.Run():Finish(); Refresh() end)
+        Add("Run to end", 110, function()
+            if W.Run() then W.Run():Finish() end   -- none yet when opened straight from /tui dev evidence
+            Refresh()
+        end)
         Add("All scenarios", 130, function()
             mode = "text"
             box:SetCopyText((DL.Export.Suite(Environment())))

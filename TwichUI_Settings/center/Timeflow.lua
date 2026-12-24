@@ -415,7 +415,7 @@ local function Simulation(parent, width, w)
     local play
     play = U.Button(parent, "Pause", 218, top, 90, function()
         stage.playing = not stage.playing
-        play:SetText(stage.playing and "Pause" or "Play")
+        play:SetLabel(stage.playing and "Pause" or "Play")
     end)
     U.Button(parent, "Restart", 316, top, 90, function() restart() end)
 
@@ -432,6 +432,7 @@ local function Simulation(parent, width, w)
         local scene, at = tostring(key):match("^(%a+):([%d%.]+)$")
         stage.scenario, stage.playing = scene or key, false
         pick:SetValue(stage.scenario)
+        play:SetLabel("Play")
         restart()
         stage.sample:Seek(tonumber(at) or 0)
         return true

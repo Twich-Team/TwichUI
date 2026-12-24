@@ -387,7 +387,7 @@ end
 UI.Tab{ id = "scenarios", label = "Scenarios", build = BuildScenarios,
     show = function()
         W.RefreshList()
-        if not (run and DL.scenarios[run.scenario.id]) then W.Select(W.selected and DL.scenarios[W.selected] and W.selected or DL.scenarioOrder[1])
+        if not (run and DL.scenarios[run.scenario.id] == run.scenario) then   -- a deleted recording renumbers the rest W.Select(W.selected and DL.scenarios[W.selected] and W.selected or DL.scenarioOrder[1])
         else S.buttons[run.scenario.id]:SetSelected(true); Sync() end
     end,
     hide = function() if run then run:Pause(); frame:SetScript("OnUpdate", nil) end end }
