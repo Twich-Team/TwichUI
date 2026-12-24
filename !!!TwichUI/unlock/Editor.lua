@@ -14,10 +14,11 @@ local root, ctx, draft, toolbar, browser, inspector, gridLayer, guideLayer, stat
 local proxies, gridLines, guideLines, rows = {}, {}, {}, {}
 local selection, hidden = {}, {}
 local drag, suspended, confirmCancel, settling
+local picking    -- the element waiting for an anchor target to be clicked
 local toolbarLow
 local options = { grid = true, snap = true, gridSize = 16 }
 local GRID_SIZES = { 8, 16, 32 }
-local Refresh, RefreshInspector, Close, Uncover   -- (below)
+local Refresh, RefreshInspector, Close, Uncover, Tip   -- (below)
 
 local function InCombat() return InCombatLockdown and InCombatLockdown() end
 local function Screen() return UIParent:GetWidth(), UIParent:GetHeight() end
@@ -40,7 +41,38 @@ local function Elements()
     return out
 end
 
+local function CanAnchor(source, target)
+    return target ~= source and draft.values[target] ~= nil and not U.Cycles(draft.anchors, source, target)
+end
+
+local function PickAnchor(source)
+    picking = source
+    if ctx then ctx:ClosePopovers() end
+    Say(source and ("Click the element to anchor " .. U.Get(source).name .. " to. Esc cancels.") or "")
+    Refresh()
+end
+
+-- The click that follows the Anchor button chooses the target, on the screen or in the element list.
+local function Picked(target)
+    local source = picking
+    if target == source then PickAnchor(nil) return end
+    if not CanAnchor(source, target) then
+        Say("That would anchor them to each other.", "warning")
+        return
+    end
+    picking = nil
+    draft:Mark()
+    local ok = draft:Anchor(source, target)
+    if ok then Say(U.Get(source).name .. " is anchored to " .. U.Get(target).name .. ".", "success")
+    else Say("That can't be linked.", "warning") end
+    Refresh()
+end
+
 local function Select(id, add)
+    if picking then
+        if id then Picked(id) else PickAnchor(nil) end
+        return
+    end
     if not add then selection = {} end
     if id then
         local at = Selected(id)
@@ -305,6 +337,7 @@ local function NewProxy(spec)
     end
     p:SetScript("OnMouseDown", function(_, button)
         if button ~= "LeftButton" then return end
+        if picking then Picked(spec.id) return end
         local add = IsShiftKeyDown()
         if add or not Selected(spec.id) then Select(spec.id, add) end
         if Selected(spec.id) and not draft:Locked(spec.id) then DragStart(spec.id) end
@@ -333,15 +366,17 @@ local function PaintProxies()
         local off = spec.enabled and not spec.enabled()
         local r, g, b = ctx:Color("windowBackground")
         p.fill:SetColorTexture(r, g, b, p.preview and 0.15 or 0.7)
-        if owner.locked then p.edge("supportText", 0.8, 1)
+        local candidate = picking and picking ~= spec.id and CanAnchor(picking, spec.id)
+        if candidate then p.edge(p.hover and "titleText" or "success", 1, p.hover and 3 or 2)
+        elseif owner.locked then p.edge("supportText", 0.8, 1)
         elseif chosen then p.edge("focus", 1, 2)
         elseif p.hover then p.edge("titleText", 1, 1)
         else p.edge("agedBrass", 0.75, 1) end
-        p.art:SetAlpha((off or owner.locked) and 0.45 or 1)
-        p.label:SetShown(chosen ~= nil or p.hover == true or owner.locked)
+        p.art:SetAlpha((off or owner.locked or picking and picking ~= spec.id and not candidate) and 0.45 or 1)
+        p.label:SetShown(chosen ~= nil or candidate or p.hover == true or owner.locked)
         p.label:SetText(spec.name .. (owner.locked and "  ·  " .. owner.position or draft.anchors[spec.id] and "  ·  linked" or ""))
         p.tag:SetText(off and "Turned off" or (not p.preview and spec.name) or "")
-        for _, h in ipairs(p.handles) do h:SetShown(chosen ~= nil and #selection == 1 and not owner.locked) end
+        for _, h in ipairs(p.handles) do h:SetShown(not picking and chosen ~= nil and #selection == 1 and not owner.locked) end
     end
     for id, p in pairs(proxies) do
         if not draft.values[id] then p:Hide() end
@@ -367,7 +402,7 @@ local function Draggable(f)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
 end
 
-local function Tip(button, title, text)
+function Tip(button, title, text)
     C.Tooltip(ctx, button, { width = 240, title = title, text = text })
 end
 
@@ -523,16 +558,6 @@ local function Change(fn)
     Refresh()
 end
 
-local function TargetOptions()
-    local list = { { label = "Screen (not linked)", value = "" } }
-    for _, spec in ipairs(Elements()) do
-        if spec.id ~= selection[1] and not (draft and U.Cycles(draft.anchors, selection[1], spec.id)) then
-            list[#list + 1] = { label = spec.name, value = spec.id }
-        end
-    end
-    return list
-end
-
 local POINT_LABEL = { TOPLEFT = "Top left", TOP = "Top", TOPRIGHT = "Top right", LEFT = "Left", CENTER = "Center",
     RIGHT = "Right", BOTTOMLEFT = "Bottom left", BOTTOM = "Bottom", BOTTOMRIGHT = "Bottom right" }
 local function PointOptions()
@@ -568,14 +593,18 @@ local function BuildInspector()
     end) end)
     pool.y:SetPoint("TOPLEFT", 170, 0)
 
-    Label(one, "Anchor to"):SetPoint("TOPLEFT", 14, -44)
-    pool.target = C.Dropdown(ctx, one, 258, TargetOptions, "", function(target)
-        Change(function(id)
-            local ok, why = draft:Anchor(id, target ~= "" and target or nil)
-            if not ok then Say(why == "cycle" and "That would anchor them to each other." or "That can't be linked.", "warning") end
-        end)
-    end, { maxRows = 14 })
-    pool.target:SetPoint("TOPLEFT", 14, -62)
+    pool.anchorLabel = Label(one, "")
+    pool.anchorLabel:SetPoint("TOPLEFT", 14, -44)
+    pool.anchor = C.Button(ctx, one, "Anchor", 166, "neutral", function()
+        if #selection == 1 then PickAnchor(not picking and selection[1] or nil) end
+    end, 30)
+    pool.anchor:SetPoint("TOPLEFT", 14, -62)
+    Tip(pool.anchor, "Anchor", "Then click the element this one should follow.")
+    pool.unlink = C.Button(ctx, one, "Unlink", 86, "neutral", function()
+        picking = nil
+        Change(function(id) draft:Anchor(id, nil) end)
+    end, 30)
+    pool.unlink:SetPoint("TOPLEFT", 186, -62)
     local function Point(key)
         return function(value)
             Change(function(id)
@@ -696,8 +725,12 @@ function RefreshInspector()
         local a = draft.anchors[spec.id]
         pool.x:Show_(a and a.x or v.x)
         pool.y:Show_(a and a.y or v.y)
-        pool.target:Refresh()
-        pool.target:SetValue(a and a.to or "")
+        local target = a and U.Get(a.to)
+        pool.anchorLabel:SetText(a and ("Anchored to " .. (target and target.name or "a missing element")) or "Not anchored")
+        pool.anchor:SetLabel(picking and "Cancel picking" or a and "Change anchor" or "Anchor")
+        pool.anchor:SetSelected(picking ~= nil)
+        pool.anchor:SetWidth(a and 166 or 258)
+        pool.unlink:SetShown(a ~= nil)
         for _, piece in ipairs({ pool.point, pool.rel, pool.pointLabel, pool.relLabel }) do piece:SetShown(a ~= nil) end
         if a then pool.point:SetValue(a.point) pool.rel:SetValue(a.rel) end
         y = y + (a and 156 or 98)
@@ -758,7 +791,7 @@ local function OnKey(self, key)
         Refresh()
         handled = true
     elseif key == "ESCAPE" then
-        if #selection > 0 then Select(nil) else Cancel() end
+        if picking then PickAnchor(nil) elseif #selection > 0 then Select(nil) else Cancel() end
         handled = true
     elseif IsControlKeyDown() and (key == "Z" or key == "Y") then
         if key == "Z" then draft:Undo() else draft:Redo() end
@@ -771,6 +804,7 @@ end
 local function OnCombat()
     if not draft then return end
     suspended = true
+    picking = nil
     DragStop()
     ctx:ClosePopovers()
     root:Hide()
@@ -814,7 +848,7 @@ function U.Draft() return draft end
 function Close()
     if not draft then return end
     DragStop()
-    draft, selection, suspended, confirmCancel = nil, {}, false, false
+    draft, selection, suspended, confirmCancel, picking = nil, {}, false, false, nil
     ctx:ClosePopovers()
     root:Hide()
     R:Off("PLAYER_REGEN_DISABLED", OnCombat)
