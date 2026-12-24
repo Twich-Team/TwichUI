@@ -129,7 +129,8 @@ Optional and off by default (`soundJump`, `soundLast`, `soundExpired`, `soundLos
 ## Settings (Addons > Echoes of Faith)
 
 Enable, visibility (always / only in combat / only out of combat), hide when idle, debug mode (source, auras readable,
-other Priests, SIMULATED label), unlock to move (drag; not in combat), scale, opacity, reset position, the four sounds, one **on-screen preview** button on the Design canvas (loops a made-up cast,
+other Priests, SIMULATED label), unlock to move (drag; not in combat), scale, opacity, reset position, the four sounds, the panel's text (font, size, alignment, color, outline, shadow; in the Design canvas toolbar,
+shared in its own group `echoesTrackerText`), one **on-screen preview** button on the Design canvas (loops a made-up cast,
 jumps, spent charges and the cooldown; `/tui eof sim` starts a static one), and a reset. The position and `unlocked` stay local when sharing a TwichUI setup. The preview ends
 when the settings window closes.
 
