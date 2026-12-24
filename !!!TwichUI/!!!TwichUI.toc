@@ -632,6 +632,9 @@ unlock\Registry.lua
 unlock\Draft.lua
 unlock\Elements.lua
 unlock\Studio.lua
+unlock\Presets.lua
+unlock\Shipped.lua
+unlock\Release.lua
 unlock\Ownership.lua
 unlock\Editor.lua
 unlock\EllesmereMove.lua

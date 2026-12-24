@@ -137,8 +137,8 @@ end
 
 -- Your screen in small: a scene, the game's frames for scale, and every element drawn by its own renderer where a
 -- draft puts it. Draw(draft, { show = function(spec), against = draft }) marks what differs from `against`.
-local function Scene(parent, ctx, plain)
-    local sw, sh = ScreenSize()
+local function Scene(parent, ctx, plain, sw, sh)
+    if not sw then sw, sh = ScreenSize() end
     local frame = CreateFrame("Frame", nil, parent)
     if frame.SetClipsChildren then frame:SetClipsChildren(true) end
     local rim = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -457,6 +457,18 @@ end
 local FINISHES = { { "charcoal_panel", "Charcoal", "A cool dark grey. The original." },
     { "charcoal_leather", "Leather", "The darkest, close to black." }, { "worked_iron", "Worked Iron", "A neutral grey, between the others." },
     { "warm_charcoal_bronze", "Warm Bronze", "Brown-tinted, and the lightest." } }
+-- the layouts that ship with TwichUI, then the player's own
+local function AllLayouts()
+    local out = {}
+    for _, p in ipairs(R.ShippedLayouts or {}) do
+        local copy = R.Unlock.Copy(p)
+        copy.bundled = true
+        out[#out + 1] = copy
+    end
+    for _, p in ipairs(R.LayoutStudio.List("layout")) do out[#out + 1] = p end
+    return out
+end
+
 -- the features' own card art, one for each shipped preset in turn
 local PRESET_ART = { "markers", "navigation", "workshop" }
 
@@ -473,6 +485,9 @@ local function Includes(preset)
     end
     return table.concat(names, ", ")
 end
+
+-- the release flow (LayoutRelease.lua) draws with the same pictures
+S.LayoutPictures = { Scene = Scene, Stage = Stage, SceneCard = SceneCard, Deaden = Deaden, SwitchName = SwitchName }
 
 ---------------------------------------------------------------------------
 -- The setup assistant: the screen the choices would give, large, then one step's choices at a time under it. Each step
@@ -569,9 +584,9 @@ local function Assistant(w, width, top, height, done, expand)
             for _, p in ipairs(Studio.List("preset")) do Add(p) end
         elseif step == 2 then
             out[1] = { name = "Keep mine", detail = "Everything stays where it is.", layout = false }
-            for _, p in ipairs(Studio.List("layout")) do
+            for _, p in ipairs(AllLayouts()) do
                 local moved = #(Studio.LayoutChanges(p))
-                out[#out + 1] = { value = p, name = p.name, layout = p,
+                out[#out + 1] = { value = p, name = p.name, layout = p, tip = p.hint,
                     detail = moved == 0 and "Matches your screen now." or moved == 1 and "Moves 1 element." or ("Moves %d elements."):format(moved) }
             end
             if #out == 1 then out[1].detail = "Save a layout on the Layouts tab to choose it here." end
@@ -641,7 +656,8 @@ local function Assistant(w, width, top, height, done, expand)
                 end
                 if step == 3 then card:SetSelected((pick[3] or current) == c.value)
                 else card:SetSelected(pick[step] == nil and c.value == nil
-                    or pick[step] ~= nil and c.value ~= nil and (c.value == pick[step] or step == 1 and c.value.name == pick[step].name)) end
+                    or pick[step] ~= nil and c.value ~= nil and (c.value == pick[step] or step == 1 and c.value.name == pick[step].name
+                        or c.value.id ~= nil and c.value.id == pick[step].id)) end
             end
         end
         prev:SetShown(#list > SLOTS) nxt:SetShown(#list > SLOTS)
@@ -684,11 +700,12 @@ S.Register("layoutStudio", function(w)
 
     local tabs = {}
     local function Tab(key, label, x)
-        tabs[key] = U.Button(w, label, x, 0, 148, function() mode, chosen, notice = key, 0, "" Refresh() end, "secondary", 34)
+        tabs[key] = U.Button(w, label, x, 0, 124, function() mode, chosen, notice = key, 0, "" Refresh() end, "secondary", 34)
     end
     Tab("layout", "Layouts", 0)
-    Tab("preset", "Presets", 154)
-    Tab("setup", "Guided setup", 308)
+    Tab("preset", "Presets", 130)
+    Tab("setup", "Guided setup", 260)
+    Tab("release", "Release", 390)   -- only with /tui layout author
     U.Button(w, "Open Unlock Mode", width - 220, 0, 220, function() if not Combat() then R.Unlock.Open() end end, "primary", 34)
     local undo = U.Button(w, "Undo", width - 220 - 268, 0, 260, function()
         local ok, why = Studio.Undo()
@@ -777,6 +794,10 @@ S.Register("layoutStudio", function(w)
         local out = {}
         if mode == "preset" then
             for _, p in ipairs(Studio.BundledPresets()) do out[#out + 1] = { entry = p } end
+        else
+            for _, p in ipairs(AllLayouts()) do
+                if p.bundled then out[#out + 1] = { entry = p } end
+            end
         end
         for i, e in ipairs(Studio.List(mode)) do out[#out + 1] = { entry = e, index = i } end
         return out
@@ -791,7 +812,10 @@ S.Register("layoutStudio", function(w)
         local entry = Chosen()
         if not entry or Combat() then return end
         U.Arm(apply, entry, "Apply", "Apply now", function() notice = "Press again to apply. You can undo it." Refresh() end, function()
-            local good, why = (mode == "layout" and Studio.ApplyLayout or Studio.ApplyPreset)(entry)
+            local good, why
+            if mode == "preset" then good, why = Studio.ApplyPreset(entry)
+            elseif entry.switches then good, why = Studio.ApplySetup(nil, entry, nil, entry.name)
+            else good, why = Studio.ApplyLayout(entry) end
             notice = good and "Applied. Use Undo to put things back." or Why(why)
             Refresh()
         end)
@@ -854,16 +878,24 @@ S.Register("layoutStudio", function(w)
         Ask(mode == "layout" and "Name this layout" or "Name these features", "", "Save", Save)
     end)
     local assistant, repaint = Assistant(w, width, TOP, HEIGHT, function(message) notice = message mode = "layout" Refresh() end, expand)
+    local release, repaintRelease   -- built only for the person who releases layouts
 
     function Refresh()
         if not Studio then return end
+        if Studio.openMode then mode, chosen, notice, Studio.openMode = Studio.openMode, 0, "", nil end
+        local author = R.LayoutRelease and R.LayoutRelease.Author() or false
+        if mode == "release" and not author then mode = "layout" end
+        tabs.release:SetShown(author)
         for key, tab in pairs(tabs) do tab:SetSelected(mode == key) end
-        local setup = mode == "setup"
-        assistant:SetShown(setup) page:SetShown(not setup)
+        local setup, releasing = mode == "setup", mode == "release"
+        assistant:SetShown(setup) page:SetShown(not setup and not releasing)
+        if releasing and not release then release, repaintRelease = S.LayoutRelease(w, width, TOP, HEIGHT) end
+        if release then release:SetShown(releasing) end
         local back = Studio.UndoLabel()
         undo:SetShown(back ~= nil)
         if back then undo:SetLabel("Undo \"" .. back:sub(1, 22) .. "\"") end
         if setup then repaint() return end
+        if releasing then repaintRelease() return end
         saveCard.label:SetText(mode == "layout" and "Save current layout" or "Save current features")
         local entries = Entries()
         if chosen > #entries then chosen = 0 end

@@ -162,6 +162,7 @@ center\ForesightAppearance.lua
 center\ForesightStudio.lua
 center\Foresight.lua
 center\LayoutStudio.lua
+center\LayoutRelease.lua
 center\System.lua
 center\Performance.lua
 center\Support.lua
