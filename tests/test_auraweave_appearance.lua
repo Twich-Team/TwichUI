@@ -11,7 +11,7 @@ local allowed = {
     SetTextColor=true, SetShadowColor=true, SetShadowOffset=true, SetJustifyH=true,
     SetJustifyV=true, SetWordWrap=true, SetNonSpaceWrap=true, SetWidth=true, SetHeight=true,
     SetColorTexture=true, SetTexture=true, SetVertexColor=true, SetOrientation=true,
-    SetReverseFill=true, SetStatusBarTexture=true, SetStatusBarColor=true,
+    SetReverseFill=true, SetStatusBarTexture=true, SetStatusBarColor=true, SetFrameLevel=true,
 }
 local function Frame(kind,parent)
     local f={kind=kind,parent=parent,calls={},points={}}
@@ -24,6 +24,7 @@ local function Frame(kind,parent)
                 region.layer,region.template=layer,template
                 return region
             end
+        elseif method=="GetFrameLevel" then return function() return 1 end
         elseif method=="ClearAllPoints" then return function(self) self.points={} end
         elseif method=="SetAllPoints" then return function(self,target) self.points={{"ALL",target}} end
         elseif method=="SetFont" then return function(self,face,size,flags)
@@ -39,7 +40,7 @@ local function Frame(kind,parent)
     end})
 end
 CreateFrame=function(kind,name,parent)
-    Check(kind=="StatusBar" and name==nil,"only anonymous StatusBar constructed")
+    Check((kind=="StatusBar" or kind=="Frame") and name==nil,"only the anonymous bar and its text frame constructed")
     return Frame(kind,parent)
 end
 local locale="enUS"
@@ -61,11 +62,11 @@ local r=A.Create(p,240,s,"harmful")
 Check(next(TwichUIDB.ui)==nil,"building and previewing appearance never persists configuration")
 for _,key in ipairs({"bar","icon","name","time","stacks","track"}) do Check(type(r[key])=="table","contract: "..key) end
 Check(r.bar.parent==p and r.track.parent==r.bar,"native descendant ownership")
-Check(r.name.parent==r.bar and r.name.layer=="OVERLAY","text above the native fill")
+Check(r.top.parent==r.bar and r.name.parent==r.top and r.name.layer=="OVERLAY","text above the native fill and its effects")
 Check(r.name.template=="GameFontHighlightSmall","locale-aware game fallback template")
 Check(r.bar.calls.SetStatusBarTexture[1]:find("fill\\living_ink.tga",1,true)~=nil,"group default uses shared Living Ink")
 Check(r.bar.calls.SetOrientation[1]=="HORIZONTAL" and r.bar.calls.SetReverseFill[1]==false,"ordinary left-to-right fill; engine controls remaining time")
-Check(Near(r.bar.calls.SetStatusBarColor[1],179/255*.65),"authored harmful fixed tint and brightness")
+Check(Near(r.bar.calls.SetStatusBarColor[1],177/255),"authored harmful tint at full brightness")
 Check(Near(r.track.calls.SetAlpha[1],.35),"track-only opacity")
 Check(r.name.calls.SetTextColor[4]==1 and r.name.calls.SetFont[1]=="existing-body-font","readable independent text")
 Check(r.edges[1].calls.SetShown[1]==false,"borderless default")
@@ -134,7 +135,7 @@ for _,track in ipairs(C.CHOICES.track) do
     Check(A.Resolve(cfg).track:find(track[1]..".tga",1,true)~=nil,"track selection")
 end
 local useful=A.Resolve(s,"helpful")
-Check(Near(useful.r,228/255*.65) and Near(useful.g,196/255*.65),"fixed helpful palette")
+Check(Near(useful.r,60/255) and Near(useful.g,219/255),"fixed helpful palette")
 s.preset="minimal"
 Check(A.Resolve(s).fill:find("minimal.tga",1,true)~=nil,"minimal precomposed fill")
 C.ApplyPreset("bronze"); s=C.Snapshot(); A.Apply(r,240,s,"helpful")
@@ -206,6 +207,6 @@ Check(r.name.calls.SetFont[1]=="locale-game-font","failed selected font reverts 
 TwichUI.MenuStyle=nil; A.Apply(r,240,s,"helpful")
 Check(r.name.calls.SetFont[1]=="locale-game-font","standalone locale-safe fallback")
 C.Set("brightness",80,"harmful")
-Check(A.Style("harmful").brightness==80 and A.Style("helpful").brightness==65,"resolved config scopes")
+Check(A.Style("harmful").brightness==80 and A.Style("helpful").brightness==100,"resolved config scopes")
 for key,value in pairs(A) do Check(type(value)=="function" or key=="MEDIA","no global native instance references: "..key) end
 print("PASSED: Auraweave appearance: "..checks.." checks (unit-tested; no native client proof)")

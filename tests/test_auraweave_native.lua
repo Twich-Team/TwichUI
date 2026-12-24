@@ -62,10 +62,10 @@ local function Fixture(options)
             c.animationGroups[#c.animationGroups+1]=group
             function group:CreateAnimation(kind)
                 Mutable(self); assert(not self.adopted,"native group adoption forbids new animations")
-                assert(kind=="Alpha","only source-supported Alpha fixture")
+                assert(kind=="Alpha" or kind=="Translation","only source-supported animation fixtures")
                 local animation={parent=self,kind=kind,target=self.parent}
                 self.animations[#self.animations+1]=animation; c.animations[#c.animations+1]=animation
-                for _, key in ipairs({"FromAlpha","ToAlpha","Duration","Smoothing"}) do
+                for _, key in ipairs({"FromAlpha","ToAlpha","Duration","Smoothing","Offset","StartDelay"}) do
                     animation["Set"..key]=function(a,value) Mutable(a); assert(not self.adopted); a[key]=value end
                 end
                 return animation
@@ -92,17 +92,20 @@ local function Fixture(options)
             end
         end
         c.frames[#c.frames+1]=f
+        f.SetClipsChildren,f.SetBlendMode,f.SetFrameLevel,f.AddMaskTexture,f.SetTexCoord,f.SetStatusBarColor=noop,noop,noop,noop,noop,noop
+        f.GetFrameLevel=function() return 1 end
+        function f:SetWidth(v) self.width=v end; function f:CreateMaskTexture() local child=frame("Texture"); child.parent=self; return child end
         return f
     end
     c.Frame=frame; c.UIParent=frame("root"); c.UIParent.width=1600
     c.InCombatLockdown=function() return c.combat end
     c.issecretvalue=function(v) return type(v)=="table" and rawget(v,"secret")==true end
-    c.C_Timer={ After=function(delay,fn) assert(delay==0,"only event-turn configuration callbacks"); c.timers[#c.timers+1]=fn end }
+    c.C_Timer={ After=function(delay,fn) assert(delay==0 or delay==0.4,"only event-turn and edit-settle callbacks"); c.timers[#c.timers+1]=fn end }
     c.Flush=function() local queue=c.timers; c.timers={}; for _,fn in ipairs(queue) do fn() end end
     c.Fire=function(event,...) for _,fn in ipairs(c.events[event] or {}) do fn(...) end end
     c.EventRegistry={ callbacks={} }
     function c.EventRegistry:RegisterCallback(key,fn,owner)
-        assert(not self.callbacks[key],"duplicate Edit Mode callback"); self.callbacks[key]={fn=fn,owner=owner}
+        assert(not (self.callbacks[key] and self.callbacks[key].owner==owner),"duplicate Edit Mode callback"); self.callbacks[key]={fn=fn,owner=owner}
     end
     function c.EventRegistry:UnregisterCallback(key) self.callbacks[key]=nil end
     c.Enum={ StatusBarTimerDirection={RemainingTime=0}, SecondsFormatterInterval={Seconds=0,Minutes=1,Hours=2,Days=3},
@@ -111,7 +114,7 @@ local function Fixture(options)
     c.CreateColor=function(r,g,b,a)
         return {r=r,g=g,b=b,a=a,GetRGBA=function() return r,g,b,a end}
     end
-    c.C_StringUtil={CreateSecondsFormatter=function()
+    c.C_StringUtil={CreateNumericRuleFormatter=function() return {SetBreakpoints=function(self,b) self.breakpoints=b end} end,CreateSecondsFormatter=function()
         local formatter={}
         for _,key in ipairs({"DefaultAbbreviation","DesiredUnitCount","MinInterval","MaxInterval","Rounding",
             "CanRoundUpIntervals","CanRoundUpLastUnit","MillisecondsThreshold"}) do
@@ -144,7 +147,7 @@ local function Fixture(options)
         c.container=f; f.groups={}; f.refreshes=0; f.configurations=0
         function f:SetEnabled(v) self.enabled=v end
         function f:SetEditModePreviewEnabled(v) self.editPreview=v end
-        function f:SetUnit(unit) assert(unit=="target"); self.unit=unit end
+        function f:SetUnit(unit) assert(unit=="target" or unit=="player"); self.unit=unit end
         function f:SetAuraProcessingPolicy(policy) assert(policy==0); self.policy=policy end
         function f:UpdateAllAuras() if c.failRefresh then error("fixture rejected refresh") end; self.refreshes=self.refreshes+1 end
         function f:AddAuraGroup(scope,filter,opts)
@@ -256,6 +259,7 @@ local function Fixture(options)
     end
     c.STANDARD_TEXT_FONT="Fonts\\FRIZQT__.TTF"
     load("Config")
+    load("Ignores")
     if options.realEffects then load("Effects") end
     if options.realAppearance then load("Media"); load("Appearance") end
     if options.realMotion then load("Motion") end
@@ -317,17 +321,20 @@ check(harmful.candidates.maxDuration==600,"latest slider value applied")
 c.C.Set("timedOnly",false); c.C.Set("sort","name"); c.C.Set("descending",true); c.C.Set("helpful",false); c.Flush()
 check(harmful.candidates.maxDuration==nil and helpful.enabled==false,"permanent policy and group toggle")
 check(harmful.sort[1]==6 and harmful.sort[2]==1,"native name/reverse sort constants")
-c.C.Set("width",300); c.C.Set("icon",false); c.Flush()
-check(c.N.Status().reloadRequired and #c.buttons==20,"immutable style requires reload, no new generations")
-check(harmful.layout.elementWidth==240,"existing initialized width remains truthful")
-c.C.Set("width",240); c.C.Set("icon",true); c.Flush()
-check(not c.N.Status().reloadRequired,"restoring active style clears reload requirement")
-for _=1,100 do c.Enable(false); c.Enable(true); c.C.Set("border",true); c.Flush(); c.C.Set("border",false); c.Flush() end
-check(c.creates==1 and #c.buttons==20 and #c.errors==0,"reconfiguration/toggling never leaks native pools")
-c.C.Set("helpful",false); c.C.Set("icon",false,"helpful"); c.Flush()
-check(helpful.enabled==false and c.N.Status().reloadRequired,"scoped appearance leaves disabled native group disabled")
-c.C.Set("icon",true,"helpful"); c.Flush()
-check(not c.N.Status().reloadRequired and helpful.enabled==false,"scoped style restoration preserves group state")
+local function settle(fixture) for _=1,3 do fixture.Flush() end end
+c.C.Set("width",300); c.C.Set("icon",false); settle(c)
+check(c.creates==2 and #c.buttons==40,"a changed look builds one replacement once the edit settles")
+check(c.container.groups.harmful.layout.elementWidth==300,"replacement uses the new width")
+c.C.Set("width",240); c.C.Set("icon",true); settle(c)
+check(c.creates==3 and #c.errors==0,"restoring the look builds once more")
+for _=1,20 do c.Enable(false); c.Enable(true) end
+check(c.creates==3 and #c.buttons==60,"toggling never adds native pools")
+c.C.Set("helpful",false); c.C.Set("icon",false,"helpful"); settle(c)
+helpful=c.container.groups.helpful
+check(c.creates==4 and helpful.enabled==false,"a rebuilt disabled group stays disabled")
+c.C.Set("icon",true,"helpful"); settle(c)
+helpful=c.container.groups.helpful
+check(helpful.enabled==false,"scoped style restoration preserves group state")
 c.combat=true; c.C.Set("x",12); c.Enable(false)
 check(not c.container.enabled and not c.N.Status().pending,"disable in combat clears pending and disables native engine")
 c.combat=false; configurations=c.container.configurations; c.Fire("PLAYER_REGEN_ENABLED"); c.Flush()
@@ -368,11 +375,8 @@ local integrated=Fixture({realAppearance=true}); integrated.Enable(true)
 check(#integrated.errors==0 and integrated.N.Status().available,"real shared appearance binds to native boundary")
 check(integrated.buttons[1].bindings.DurationBar.region.texture:find("living_ink",1,true),"native bar consumes original static runtime media")
 check(#integrated.events.PLAYER_TARGET_CHANGED==1,"enabled module owns one target listener")
-local parses=integrated.container.configurations
-integrated.C.Set("brightness",66); integrated.Flush()
-check(integrated.N.Status().reloadRequired and integrated.container.configurations==parses,"baked style editing updates the notice without reparsing native groups")
-integrated.C.Set("brightness",100); integrated.Flush()
-check(not integrated.N.Status().reloadRequired and integrated.container.configurations==parses,"restoring baked appearance needs no native reconfiguration")
+integrated.C.Set("brightness",66); settle(integrated)
+check(integrated.creates==2 and #integrated.errors==0 and integrated.N.Status().available,"an edited look rebuilds the real appearance cleanly")
 local startup=Fixture({beforeLogin=true})
 startup.Enable(true)
 for _,fn in ipairs(startup.R.initHooks) do fn() end
@@ -427,8 +431,8 @@ exclusions.combat=true; exclusions.C.Set("harmfulHiddenSpells","none")
 check(exclusions.N.Status().pending and ec.harmful.candidates.excludeSpellIDs[589],"combat exclusion edit defers inbound configuration")
 exclusions.combat=false; exclusions.Fire("PLAYER_REGEN_ENABLED")
 check(ec.harmful.candidates.excludeSpellIDs==nil,"empty exclusion list omits native map after combat")
-local live=Fixture({realMotion=true}); live.Enable(true)
-check(live.N.Status().active and #live.errors==0 and #live.animationGroups==20,
+local live=Fixture({realAppearance=true,realEffects=true,realMotion=true}); live.Enable(true)
+check(live.N.Status().active and #live.errors==0 and #live.animationGroups>=20,
     "actual Motion integrates before native region adoption")
 check(live.buttons[1].bindings.DurationText.options.textColor.property==live.Enum.DurationTextBindingProperty.RemainingDuration,
     "native duration text receives the public remaining-duration curve options")
@@ -440,14 +444,14 @@ local noDuration=Fixture({realMotion=true}); noDuration.C.Set("duration",false);
 noDuration.Enable(true)
 check(#noDuration.colorCurves==0 and #noDuration.formatters==0 and noDuration.buttons[1].bindings.DurationText==nil,
     "hidden duration text allocates no unused formatter/curve bindings")
-local rejectedOptions=Fixture({realMotion=true,rejectDurationOptions=true}); rejectedOptions.Enable(true)
+local rejectedOptions=Fixture({realAppearance=true,realEffects=true,realMotion=true,rejectDurationOptions=true}); rejectedOptions.Enable(true)
 check(rejectedOptions.N.Status().active and rejectedOptions.container.enabled,"rejected optional duration binder preserves core tracking")
-check(rejectedOptions.durationOptionCalls==20 and rejectedOptions.durationBareCalls==20,"one bare duration retry per rejected optional row")
+check(rejectedOptions.durationOptionCalls==#rejectedOptions.buttons and rejectedOptions.durationBareCalls==#rejectedOptions.buttons,"one bare duration retry per rejected optional row")
 check(rejectedOptions.N.Status().duration.helpful.binderFallback and rejectedOptions.N.Status().duration.helpful.format=="native"
     and not rejectedOptions.N.Status().duration.helpful.lowTimeColor,"duration fallback capability is truthful")
 check(rejectedOptions.buttons[1].bindings.DurationText.options==nil and rejectedOptions.buttons[1].bindings.DurationBar~=nil,
     "bare duration and native remaining-time bar still bind")
-check(#rejectedOptions.errors==20 and rejectedOptions.N.Status().effectFallback~=nil,"optional binder failures reach existing collector/status")
+check(#rejectedOptions.errors==#rejectedOptions.buttons and rejectedOptions.N.Status().effectFallback~=nil,"optional binder failures reach existing collector/status")
 local rejectedBaseline=Fixture({realMotion=true,rejectDurationOptions=true,rejectBareDuration=true}); rejectedBaseline.Enable(true)
 check(not rejectedBaseline.N.Status().active and rejectedBaseline.durationOptionCalls==1 and rejectedBaseline.durationBareCalls==1,
     "baseline duration failure remains fatal after exactly one fallback retry")
@@ -478,14 +482,12 @@ local failedFactory=Fixture({realMotion=true})
 failedFactory.C.Set("durationFormat","seconds"); failedFactory.C_StringUtil=nil; failedFactory.Enable(true)
 check(failedFactory.N.Status().active and failedFactory.N.Status().duration.helpful.fallback
     and failedFactory.N.Status().effectFallback~=nil,"optional formatter factory fallback is reported without disabling tracking")
-local layoutCount=live.container.configurations
-local styleGroups=#live.animationGroups
-live.C.Set("durationFormat","twoUnits","helpful"); live.C.Set("fontColor","80402010","harmful"); live.Flush()
-check(live.N.Status().reloadRequired and #live.animationGroups==styleGroups and live.container.configurations==layoutCount,
-    "new immutable formatter/color settings request reload without rebinding/allocating")
-live.C.Set("groupSpacing",12,"helpful"); live.Flush()
-check(live.container.groups.helpful.layout.groupSpacing==12 and #live.animationGroups==styleGroups,
-    "runtime scoped group spacing applies without native style mutation")
+local made=live.creates
+live.C.Set("durationFormat","twoUnits","helpful"); live.C.Set("fontColor","80402010","harmful"); settle(live)
+check(live.creates==made+1 and #live.errors==0,"new formatter and color settings arrive on one rebuilt container")
+live.C.Set("groupSpacing",12,"helpful"); settle(live)
+check(live.container.groups.helpful.layout.groupSpacing==12 and live.creates==made+1,
+    "group spacing applies at runtime without a rebuild")
 for _, phase in ipairs({"BindNative","DurationOptions"}) do
     local optional=Fixture()
     optional.R.AuraweaveMotion={[phase]=function() error("synthetic optional failure") end}
@@ -494,5 +496,16 @@ for _, phase in ipairs({"BindNative","DurationOptions"}) do
         "optional "..phase.." exception preserves working native tracking")
     check(optional.buttons[1].bindings.DurationBar~=nil,"optional failure still binds native remaining-time bar")
 end
+
+local both=Fixture({realAppearance=true,realEffects=true,realMotion=true}); both.Enable(true)
+local target=both.container
+both.C.Set("playerEnabled",true); for _=1,4 do both.Flush() end
+check(both.creates==2 and both.container.unit=="player" and both.container.enabled and #both.errors==0,
+    "player bars build their own container for the player")
+check(both.container.groups.helpful.filter=="HELPFUL" and both.container.groups.harmful.enabled==false
+    and both.container.groups.helpful.limit==4,"player bars use their own filters and limits")
+check(both.container.groups.helpful.candidates.excludeSpellIDs[1243],"default ignores apply to player bars")
+both.C.Set("playerEnabled",false); for _=1,4 do both.Flush() end
+check(not both.container.enabled and target.enabled,"switching player bars off leaves the target bars alone")
 
 print("PASSED: Auraweave native, "..checks.." checks (public API fixture; no client combat validation)")
