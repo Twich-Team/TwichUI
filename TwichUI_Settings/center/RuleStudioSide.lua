@@ -6,6 +6,7 @@
 --     run(view,picks) -> {result="success"|"failure"|"unknown", words, why,
 --                         path = {{depth,group,state,text,detail,input=key,paint(framedIcon)},...},
 --                         visible = {state,words}}                     would the game actually show it right now
+--     now(view) -> the same, from what the game says at this moment (read only; optional)
 --   }                                                                  picks: {[input key]=choice value}
 --   preview = {surface(parent) -> frame, draw(surface,view,maxW,maxH), screen() (optional on-screen sample)}
 -- A simulation only reads: it never plays a sound, shows the real thing or writes anything.
@@ -15,6 +16,7 @@ local U = S.Components
 local E, RS = U.RuleEditor, U.RuleStudio
 
 local PRESETS = {
+    { value = "now", label = "Right now in game" },
     { value = "first", label = "Typical situation" },
     { value = "success", label = "Everything met" },
     { value = "failure", label = "Nothing met" },
@@ -25,7 +27,7 @@ local PRESETS = {
 -- Picks that give as many conditions as possible the wanted answer, by asking the engine choice by choice.
 function RS.Preset(scenario, view, wanted)
     local picks = {}
-    if wanted == "first" then return picks end
+    if wanted == "first" or wanted == "now" then return picks end
     for _, input in ipairs(scenario.inputs(view)) do
         local best, most = nil, 0
         for _, choice in ipairs(input.choices) do
@@ -47,18 +49,43 @@ local function TestPanel(studio, parent, width, height)
     local f = C.Frame(ctx, "Frame", parent)
     f:SetSize(width, height)
     local identity
+    -- "Right now" is looked at once a second while it is on screen, and redrawn only when an answer changes.
+    local ticker, seen
+    local function Signature(out)
+        local parts = {}
+        for _, node in ipairs(out and out.path or {}) do
+            parts[#parts + 1] = tostring(node.state) .. (tostring(node.observed or ""):gsub("%d+", ""))
+        end
+        return table.concat(parts, "|")
+    end
+    local function Unwatch() if ticker then ticker:Cancel(); ticker = nil end end
+    local function Watch(out)
+        seen = Signature(out)
+        if studio.preset ~= "now" or not parent:IsVisible() then Unwatch(); return end
+        if ticker or not (C_Timer and C_Timer.NewTicker) then return end
+        ticker = C_Timer.NewTicker(1, function()
+            if studio.preset ~= "now" or not parent:IsVisible() then Unwatch()
+            elseif Signature(studio:Trial()) ~= seen then studio:Changed() end
+        end)
+    end
+    parent:HookScript("OnHide", Unwatch)
+    parent:HookScript("OnShow", function() if studio.preset == "now" and studio:View() then studio:Changed() end end)
     local scroll, content = C.Scroll(ctx, f)
     U.Place(scroll, f, 0, 0, width - 8, height)
     local w = width - 14
     content:SetWidth(w)
     local heading = U.Text(content, "Test scenario", "heading", 0, 8, w)
     heading:SetTextColor(ctx:Color("accentText"))
-    local presetPick = U.Place(C.Dropdown(ctx, content, w, PRESETS, "first", function(value)
+    local presets = {}
+    for _, preset in ipairs(PRESETS) do
+        if preset.value ~= "now" or a.scenario.now then presets[#presets + 1] = preset end
+    end
+    local presetPick = U.Place(C.Dropdown(ctx, content, w, presets, "first", function(value)
         studio.preset = value
-        if value ~= "custom" then studio.picks = RS.Preset(a.scenario, studio:View(), value) end
+        if value ~= "custom" and value ~= "now" then studio.picks = RS.Preset(a.scenario, studio:View(), value) end
         studio:Changed()
     end, { height = 40 }), content, 0, 46, w, 40)
-    C.Tooltip(ctx, presetPick, { title = "Made-up situations", text = "Try the rule without waiting for it to happen. Set each part of the situation below; the rule lights up the path it takes. Nothing is sent to the game and nothing is saved." })
+    C.Tooltip(ctx, presetPick, { title = "Made-up situations", text = "Try the rule without waiting for it to happen. Set each part of the situation below, or take it as it is right now in game; the rule lights up the path it takes. Nothing is sent to the game and nothing is saved." })
     local pool = RS.Pool()
     local well, surface
     if a.preview then
@@ -84,6 +111,8 @@ local function TestPanel(studio, parent, width, height)
             p.pick = U.Place(C.Dropdown(ctx, p, w, function() return p.choices or {} end, nil, function(value)
                 studio.picks[p.key] = value; studio.preset = "custom"; studio:Changed()
             end, { height = 32, searchable = true, current = function() return p.chosen end }), p, 0, 30, w, 32)
+            p.said = U.Text(p, "", "controlLabel", 32, 32, w - 32); p.said:SetHeight(30)
+            p.said:SetMaxLines(2); p.said:SetJustifyV("MIDDLE")
             C.Tooltip(ctx, p, { title = function() return p.text:GetText() end, text = function() return p.detail end })
             return p
         end)
@@ -98,10 +127,12 @@ local function TestPanel(studio, parent, width, height)
         local picks, preset = studio.picks, studio.preset
         local inputs = a.scenario.inputs(view)
         presetPick:SetValue(preset)
-        local out = a.scenario.run(view, picks)
+        local out = studio:Trial()
         studio.result = out.result
         pool.Begin()
         local y = 100
+        local now = preset == "now" and a.scenario.now ~= nil
+        situation:SetText(now and "What the game says now" or "The situation")
         U.Place(situation, content, 0, y, w)
         situation:SetShown(#inputs > 0)
         y = y + (#inputs > 0 and 24 or 0)
@@ -116,8 +147,14 @@ local function TestPanel(studio, parent, width, height)
             fact.icon:SetShown(node ~= nil and node.paint ~= nil)
             if node and node.paint then node.paint(fact.icon) end
             fact.text:SetText(input.label or node and node.text or "Condition")
-            fact.pick:SetValue(fact.chosen)
-            fact.pick:SetLabel(chosen and chosen.label or "")
+            fact.pick:SetShown(not now); fact.said:SetShown(now)
+            if now then
+                fact.said:SetText(node and (node.observed or node.state == "unknown" and "The game has not said" or node.detail) or "")
+                fact.said:SetTextColor(ctx:Color(node and node.state == "unknown" and "warning" or "bodyText"))
+            else
+                fact.pick:SetValue(fact.chosen)
+                fact.pick:SetLabel(chosen and chosen.label or "")
+            end
             U.Place(fact, content, 0, y, w, 68)
             y = y + 70
         end
@@ -146,6 +183,7 @@ local function TestPanel(studio, parent, width, height)
         if words ~= "" then y = y + note:GetStringHeight() + 6 end
         pool.Finish()
         content:SetHeight(y + 4)
+        Watch(out)
         scroll:RefreshLayout()
     end
     function f:Choose(nextPreset)

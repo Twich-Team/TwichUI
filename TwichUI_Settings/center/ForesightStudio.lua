@@ -121,10 +121,8 @@ local function Visible(view, result)
     return No(result == "unknown" and "Would stay hidden until the game says." or "Would stay hidden.")
 end
 
-local function Run(view, picks)
-    local inputs, chosen = E.SimInputs(view), {}
-    for i, input in ipairs(inputs) do chosen[i] = picks[InputKey(input)] end
-    local out = E.Simulate(view, chosen)
+-- A decision in the shape Rule Studio draws: out is the engine's, for made-up or for current observations.
+local function Shape(view, inputs, out)
     local keys = {}
     for _, input in ipairs(inputs) do
         for _, leaf in ipairs(input.leaves) do keys[table.concat(leaf.path, ".")] = InputKey(input) end
@@ -138,12 +136,26 @@ local function Run(view, picks)
         local state = STATE[node.result] or "unknown"
         path[#path + 1] = { depth = (node.depth or 0) - (out.nodes[1].depth or 0), group = node.group, state = state, detail = detail,
             at = entry and entry.path and table.concat(entry.path, ".") or nil,
+            observed = node.observed ~= "" and node.observed or nil,
             text = node.group and (node.match == "any" and "Any of these" or "All of these") or entry and Short(entry) or "Condition",
             input = entry and entry.path and keys[table.concat(entry.path, ".")],
             paint = not node.group and function(framed) PaintIcon(framed, entry and entry.cond) end or nil }
     end
     local result = STATE[out.result] or "unknown"
     return { result = result, words = out.result == "invalid" and "Not finished yet" or ({ success = "Matches", failure = "Does not match", unknown = "Not known yet" })[result], why = Why(view, result, path), path = path, visible = Visible(view, result) }
+end
+
+local function Run(view, picks)
+    local inputs, chosen = E.SimInputs(view), {}
+    for i, input in ipairs(inputs) do chosen[i] = picks[InputKey(input)] end
+    return Shape(view, inputs, E.Simulate(view, chosen))
+end
+
+-- The same decision on what the game says right now. ST.Peek reads into a table of its own: nothing is listened for,
+-- asked for or changed, and what the game hides stays unknown. Switches and scope are left to Visible.
+local function Now(view)
+    local sim = setmetatable({ enabled = true }, { __index = view })
+    return Shape(view, E.SimInputs(view), E.Run(sim, R.ReminderState.Peek(view), { simulated = true }))
 end
 
 -- env: the Foresight workspace's draft (see Foresight.lua). owner: the frame that shows the on-screen sample.
@@ -209,7 +221,7 @@ function F.Adapter(env, owner)
         end)
         return ok, why
     end
-    a.scenario = { inputs = Inputs, run = Run }
+    a.scenario = { inputs = Inputs, run = Run, now = R.ReminderState and Now or nil }
     local screen = U.ForesightAppearance.ScreenPreview(owner, env)
     a.preview = {
         surface = function(parent) return D.NewSurface(parent) end,

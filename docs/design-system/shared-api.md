@@ -133,7 +133,7 @@ A feature adapter is the shared condition editor's adapter plus `outcome`, `excl
 
 Shared looks: `RS.FramedIcon` / `RS.Brass` (the antique brass icon socket), primary buttons for New rule and Add condition, and the shared selected-row state. A condition row is a dropdown (`a.replace`, `a.entryTitle`, `a.entryIcon`); the pill between top-level panels is the rule's AND/OR. Items and spells use `C.EntitySelector`. Foresight's Appearance tab is a `V.Stage` canvas (`A.Canvas` in `ForesightAppearance.lua`): common tools in the context bar, Foresight-only settings in the right column.
 
-The test scenario belongs to the studio (`studio.picks`, `studio.preset`, `studio:Trial()`), so the rule and the side column show one answer. Each path node names its place in the rule (`at`, such as `2.1`); `RS.Lights(trial)` turns that into the marks on every condition and group and the lit path to the outcome. Color always comes with a check, cross or warning mark. The side column offers one control per input, taken from the adapter's `inputs(view)`.
+The test scenario belongs to the studio (`studio.picks`, `studio.preset`, `studio:Trial()`), so the rule and the side column show one answer. Each path node names its place in the rule (`at`, such as `2.1`); `RS.Lights(trial)` turns that into the marks on every condition and group and the lit path to the outcome. Color always comes with a check, cross or warning mark. The side column offers one control per input, taken from the adapter's `inputs(view)`. An adapter with `now(view)` also gets "Right now in game": a read-only look at the current state, where anything the game hides stays unknown.
 
 
 ### TwichUI Canvas
