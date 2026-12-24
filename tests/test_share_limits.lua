@@ -70,4 +70,70 @@ assert(ok, tostring(why))
 settle()
 assert(RSH.outgoing and RSH.outgoing.stage == "offered" and #SENT_LOG > 0, "offered as before")
 
+-- 4) A short message built to unpack far too large is not deserialized, and its sender is not read again --------
+local now = 1000
+pal.GetTime = function() return now end
+local function Offer(id, extra)
+  local m = { t = "offer", p = SH.PROTOCOL, id = id, tables = { FooDB = { owner = "Foo", hash = "abcd" } }, to = "Pal Stonebrook" }
+  for k, v in pairs(extra or {}) do m[k] = v end
+  return Encode(m)
+end
+local bomb = Offer("7", { pad = string.rep("a", 2 * 1048576) })
+assert(#bomb < 65536, "small on the wire: " .. #bomb)
+SH.incoming = {}
+receive("TwichUISetup", bomb, "WHISPER", "Evil Stranger")
+assert(SH.droppedCode == "control-expanded" and next(SH.incoming) == nil, tostring(SH.droppedCode))
+local before = inflates
+receive("TwichUISetup", Offer("8"), "WHISPER", "Evil Stranger")
+assert(inflates == before and SH.droppedCode == "muted-sender", "not even unpacked again")
+receive("TwichUISetup", Offer("9"), "WHISPER", "Other Stranger")
+assert(inflates == before and SH.droppedCode == "strangers-paused", "other strangers wait a minute")
+now = now + 61
+receive("TwichUISetup", Offer("10"), "WHISPER", "Other Stranger")
+assert(SH.incoming["Other Stranger"], "and are read again afterwards")
+
+-- 5) One player can't make it unpack without end; an ordinary pace is never touched -------------------------------
+now = now + 100
+before = inflates
+for i = 1, 100 do receive("TwichUISetup", Offer("11"), "WHISPER", "Busy Bee") end
+assert(inflates - before == 40 and SH.droppedCode == "sender-too-fast", "a burst of 40: " .. (inflates - before))
+now = now + 5
+receive("TwichUISetup", Offer("12"), "WHISPER", "Busy Bee")
+assert(SH.incoming["Busy Bee"].id == "12")
+
+-- 6) A setup transfer is bounded, both as it arrives and as it unpacks -------------------------------------------
+now = now + 100
+local function Accepted(who)
+  SH.incoming[who] = { id = "5", offer = { tables = {} }, stage = "receiving", got = 0, expected = 0, route = { "WHISPER", who } }
+  return SH.incoming[who]
+end
+local lane = pal._comm.TwichUIData1
+local inc = Accepted("Big Sender")
+receive("TwichUISetup", Encode({ t = "incoming", id = "5", size = SH.SETUP_MAX_WIRE + 5000, to = "Pal Stonebrook" }), "WHISPER", "Big Sender")
+assert(inc.stage == "failed", "announced too large")
+local real = SH.SETUP_MAX_WIRE
+SH.SETUP_MAX_WIRE = 2000
+inc = Accepted("Big Sender")
+lane("TwichUIData1", "5:1:2:" .. string.rep("x", 4000), "WHISPER", "Big Sender")
+assert(inc.stage == "failed" and inc.lanes == nil, "arrived too large")
+SH.SETUP_MAX_WIRE = real
+
+-- the largest real setups still unpack: several megabytes, in the pieces 2.5 and 2.6 both send
+local data = {}
+for i = 1, 60000 do data[i] = ("setting %07d of a very full profile %s"):format(i, tostring(math.random())) end
+local encoded, got, failed
+SH.EncodeData({ t = "data", tables = { FooDB = { data = data } } }, function(e) encoded = e end, function(e) failed = e end)
+local function Run(done)
+  for _ = 1, 20000 do
+    if done() then return end
+    for frame, fn in pairs(UPDATERS) do if frame.scripts.OnUpdate == fn then fn(frame, .02) end end
+  end
+end
+Run(function() return encoded or failed end)
+assert(encoded, "packed: " .. tostring(failed))
+assert(#encoded < SH.SETUP_MAX_WIRE)
+SH.DecodeData(encoded, function(t) got = t end, function(e) failed = e end, SH.SETUP_DECODE)
+Run(function() return got or failed end)
+assert(got and #got.tables.FooDB.data == 60000, "unpacked: " .. tostring(failed))
+
 print("PASSED")

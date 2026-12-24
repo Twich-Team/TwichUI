@@ -37,6 +37,15 @@ local MAX_CONTROL = 65536
 -- A published layout package, as sent (the packed block: "Z1" and its pieces). Bigger is not offered, not asked about and not
 -- unpacked. At the game's addon-message rate this is several minutes of sending; a real package is far smaller.
 SH.LAYOUT_MAX_WIRE = 786432
+-- A whole setup, as sent. Far above any real one (at the game's addon-message rate this much takes hours); it is
+-- there so that a transfer can't grow without end.
+SH.SETUP_MAX_WIRE = 8 * 1048576
+-- What one control message may unpack to. An honest one compresses a few times over, so MAX_CONTROL of it unpacks
+-- to well under this; only one built to expand comes near.
+SH.CONTROL_MAX_UNPACKED = 1048576
+-- How many control messages one player may make TwichUI open: a burst, then so many a second.
+local CONTROL_BURST, CONTROL_REFILL, MAX_SENDERS = 40, 1, 64
+local STRANGER_PAUSE = 60      -- seconds strangers' whispers go unread after one that expanded too far
 
 SH.outgoing = nil   -- { target, id, stage, sent, total, started, want }
 SH.incoming = {}    -- [sender] = { id, offer, stage, expected, got }
@@ -86,6 +95,8 @@ local function Decode(str)
     if not d then return nil end
     d = LibDeflate:DecompressDeflate(d)
     if not d then return nil end
+    -- not deserialized: that is the slow, memory-hungry part
+    if #d > SH.CONTROL_MAX_UNPACKED then return nil, "bloated" end
     local ok, t = LibSerialize:Deserialize(d)
     if ok and type(t) == "table" then return t end
 end
@@ -522,6 +533,8 @@ end
 function SH.DecodeData(blob, done, fail, limits) DecodeBig(blob, done, fail, limits) end
 -- what a layout package may unpack to (DecodeBig's limits): a piece is one SLICE, and the whole is bounded like a package's text
 SH.LAYOUT_DECODE = { piece = SLICE + 1024, out = SLICE, total = 8 * 1048576 }
+-- and a whole setup: the same pieces, with room for the largest real configuration many times over
+SH.SETUP_DECODE = { piece = SLICE + 1024, out = SLICE, total = 64 * 1048576 }
 
 -- A control message as it goes out (the recipient's name is added first; see Send).
 function SH.EncodeControl(msg) return Encode(msg) end
@@ -745,6 +758,12 @@ local function SendData(o, want, wantEM)
     Changed()
     EncodeBig(payload, function(encoded)
         if SH.outgoing ~= o or o.stage ~= "packing" then return end
+        if #encoded > SH.SETUP_MAX_WIRE then
+            o.stage, o.reason = "failed", "Your configuration is larger than TwichUI sends. Save fewer addons and try again."
+            Code(o, "setup-size", o.target)
+            Changed()
+            return
+        end
         SH.SendLanes(o, encoded)
     end, function(err)
         o.stage = "failed"
@@ -1003,6 +1022,11 @@ handlers.incoming = function(sender, msg)
             Changed()
             return
         end
+    elseif (tonumber(msg.size) or 0) > SH.SETUP_MAX_WIRE + 1024 then
+        inc.stage = "failed"; inc.reason = "Their configuration is larger than TwichUI takes."
+        Code(inc, "setup-size", sender)
+        Changed()
+        return
     end
     inc.stage = "receiving"
     inc.expected = tonumber(msg.size) or 0
@@ -1193,6 +1217,34 @@ function SH.LayoutReceived(sender, inc, msg, joined)
     C_Timer.After(0, Check)
 end
 
+-- Unpacking costs time before anything about the message can be checked, and LibDeflate has no output limit, so
+-- what is limited is how often one player can ask for it. A player whose message expands too far is not read
+-- again this session.
+local buckets, senders, bloated, strangersUntil = {}, 0, {}, 0
+local function Stranger(sender, dist)
+    if dist ~= "WHISPER" then return false end
+    if (ST.db and ST.db.trusted[sender]) or SH.incoming[sender] then return false end
+    if SH.outgoing and SH.SameName(SH.outgoing.target, sender) then return false end
+    return not (InMyGroup(sender) or InMyGuild(sender))
+end
+local function MayRead(sender, dist)
+    if dist == "LOOP" then return true end
+    if bloated[sender] then return false, "muted-sender" end
+    local now = GetTime()
+    if now < strangersUntil and Stranger(sender, dist) then return false, "strangers-paused" end
+    local b = buckets[sender]
+    if not b then
+        if senders >= MAX_SENDERS then buckets, senders = {}, 0 end
+        b = { tokens = CONTROL_BURST, at = now }
+        buckets[sender], senders = b, senders + 1
+    end
+    b.tokens = math.min(CONTROL_BURST, b.tokens + (now - b.at) * CONTROL_REFILL)
+    b.at = now
+    if b.tokens < 1 then return false, "sender-too-fast" end
+    b.tokens = b.tokens - 1
+    return true
+end
+
 OnControl = function(_, text, dist, sender)
     sender = SH.FullName(sender)
     if type(text) ~= "string" or #text > MAX_CONTROL then
@@ -1201,8 +1253,22 @@ OnControl = function(_, text, dist, sender)
         Trace("ignored", SH.droppedCode, sender)
         return
     end
-    local okDecode, msg = pcall(Decode, text)
+    local may, whyNot = MayRead(sender, dist)
+    if not may then
+        SH.lastDropped = ("unread message from %s (%s)"):format(tostring(sender), whyNot)
+        SH.droppedCode = whyNot
+        Trace("ignored", whyNot, sender)
+        return
+    end
+    local okDecode, msg, tooBig = pcall(Decode, text)
     if not okDecode then Fail("reading a message", msg) return end
+    if tooBig then
+        bloated[sender], strangersUntil = true, GetTime() + STRANGER_PAUSE
+        SH.lastDropped = ("a message from %s unpacked far larger than any real one"):format(tostring(sender))
+        SH.droppedCode = "control-expanded"
+        Trace("ignored", SH.droppedCode, sender)
+        return
+    end
     if not msg or type(msg.t) ~= "string" then
         SH.lastDropped = ("undecodable message from %s (%d bytes)"):format(tostring(sender), #text)
         SH.droppedCode = "undecodable-message"
@@ -1245,18 +1311,18 @@ OnLane = function(_, text, dist, sender)
     idx, n = tonumber(idx), tonumber(n)
     if not idx or not n or n < 1 or n > #LANES or idx < 1 or idx > n then return end
     inc.lanes = inc.lanes or {}
-    if inc.kind == "layout" then
-        -- a layout transfer is bounded as it arrives: one count of pieces, and no more bytes than the offer allowed
-        if inc.laneCount and inc.laneCount ~= n then return end
-        inc.laneCount = n
-        local had = inc.lanes[idx] and #inc.lanes[idx] or 0
-        inc.laneBytes = (inc.laneBytes or 0) - had + (#text - rest + 1)
-        if inc.laneBytes > SH.LAYOUT_MAX_WIRE + 1024 then
-            inc.lanes, inc.stage, inc.reason = nil, "failed", "The package is larger than it said it would be."
-            Code(inc, "layout-size", sender)
-            Changed()
-            return
-        end
+    -- bounded as it arrives: one count of pieces, and no more bytes than a transfer of this kind may be
+    local layout = inc.kind == "layout"
+    if inc.laneCount and inc.laneCount ~= n then return end
+    inc.laneCount = n
+    local had = inc.lanes[idx] and #inc.lanes[idx] or 0
+    inc.laneBytes = (inc.laneBytes or 0) - had + (#text - rest + 1)
+    if inc.laneBytes > (layout and SH.LAYOUT_MAX_WIRE or SH.SETUP_MAX_WIRE) + 1024 then
+        inc.lanes, inc.stage = nil, "failed"
+        inc.reason = layout and "The package is larger than it said it would be." or "Their configuration is larger than TwichUI takes."
+        Code(inc, layout and "layout-size" or "setup-size", sender)
+        Changed()
+        return
     end
     inc.lanes[idx] = text:sub(rest)
     inc.last = GetTime()
@@ -1294,7 +1360,7 @@ OnLane = function(_, text, dist, sender)
         Changed()
         -- a layout package is bounded input from another player: damaged bytes end the transfer and are not raised as an error
         if inc.kind ~= "layout" then Fail("unpacking the configuration", err) end
-    end, inc.kind == "layout" and SH.LAYOUT_DECODE or nil)
+    end, inc.kind == "layout" and SH.LAYOUT_DECODE or SH.SETUP_DECODE)
 end
 
 AceComm:RegisterComm(PREFIX, OnControl)
