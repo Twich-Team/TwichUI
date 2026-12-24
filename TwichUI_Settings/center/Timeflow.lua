@@ -412,7 +412,7 @@ local function Abilities(parent, width, w)
         U.Place(f, parent, 0, listTop + (i - 1) * ROW, width, ROW - 4)
         row.frame = f
         -- choosing a row opens that ability beside the table
-        row.state = C.RowState(w.ctx, f, { managed = true, variant = "category" })
+        row.state = C.RowState(w.ctx, f, { managed = true })
         row.pick = CreateFrame("Button", nil, f)
         U.Place(row.pick, f, 0, 0, xLane - 4, ROW - 4)
         row.pick:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -434,7 +434,7 @@ local function Abilities(parent, width, w)
         row.menu = C.ContextMenu(w.ctx, row.pick, 220, function() return Menu(row) end)
         row.drop = U.Place(C.CloseButton(w.ctx, f, function()
             if row.entry then SetRemoved(row, not row.entry.removed) end
-        end, 24), f, width - 24, 6)
+        end, 24), f, width - 24, 4)
         C.Tooltip(w.ctx, row.drop, { title = "Remove from the list, or put it back", width = 230 })
         return row
     end
