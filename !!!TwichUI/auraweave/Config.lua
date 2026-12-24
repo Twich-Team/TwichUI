@@ -168,6 +168,22 @@ for _,key in ipairs({"playerAnchor","playerGrow"}) do
     for _,choice in ipairs(C.CHOICES[key]) do C.ENUM[key][choice[1]]=true end
 end
 local SCOPES={"all","helpful","harmful","player"}
+-- The player bar's own choices, apart from the target bars': effects it always shows, and effects taken off it.
+C.PLAYER_LIST_LIMIT = 40
+C.DEFAULTS.playerAddedSpells,C.DEFAULTS.playerRemovedSpells="none","none"
+C.ID_LISTS={playerAddedSpells=true,playerRemovedSpells=true}
+-- "id,id" or "none", as an ordered list; nil for anything else.
+function C.IdList(value)
+    if value=="none" then return {} end
+    if type(value)~="string" or #value>400 or not value:match("^[%d,]+$") then return nil end
+    local out,seen={},{}
+    for token in (value..","):gmatch("(.-),") do
+        local id=tonumber(token)
+        if not id or id<1 or id>9999999 or seen[id] or #out>=C.PLAYER_LIST_LIMIT then return nil end
+        seen[id]=true;out[#out+1]=id
+    end
+    return out
+end
 local keys = {}
 for key in pairs(C.DEFAULTS) do keys[#keys+1] = key end
 table.sort(keys)
@@ -218,6 +234,7 @@ function C.Valid(key, value)
     if type(default) ~= "string" then return true end
     if C.SPELL_LISTS[key] then return value~="" and C.SpellMap(value)~=nil end
     if key=="defaultsShown" then return ValidNames(value) end
+    if C.ID_LISTS[key] then return C.IdList(value)~=nil end
     if key=="customSpells" then return C.CustomList(value)~=nil end
     if C.COLORS[key] then return #value==8 and value:match("^%x+$")~=nil end
     if C.STRINGS[key] then return #value>0 and #value<=80 and value:match("%S")~=nil and not value:find("[%c=|]") end
@@ -311,12 +328,32 @@ function C.Set(key,value,scope)
     C.Notify(key,scope)
     return true
 end
+local function SetIds(key,list) return C.Set(key,#list>0 and table.concat(list,",") or "none") end
+local function Without(list,id)
+    local out={}
+    for _,other in ipairs(list) do if other~=id then out[#out+1]=other end end
+    return out
+end
+-- Moves a spell onto the player bar ("add"), off it ("remove"), or back to the ordinary filters ("restore").
+-- One undo step; the target bars' lists are never touched.
+function C.PlayerEffect(id,what)
+    if type(id)~="number" or (what~="add" and what~="remove" and what~="restore") then return false end
+    local added=Without(C.IdList(C.Get("playerAddedSpells")),id)
+    local removed=Without(C.IdList(C.Get("playerRemovedSpells")),id)
+    if what=="add" then added[#added+1]=id elseif what=="remove" then removed[#removed+1]=id end
+    if #added>C.PLAYER_LIST_LIMIT or #removed>C.PLAYER_LIST_LIMIT then return false end
+    C.BeginEdit()
+    local ok=SetIds("playerAddedSpells",added)
+    ok=SetIds("playerRemovedSpells",removed) and ok
+    C.EndEdit()
+    return ok
+end
 local sections = {
     design = C.SCOPED,
     auras = {helpful=true,harmful=true,onlyMine=true,timedOnly=true,maxDuration=true,helpfulLimit=true,harmfulLimit=true,sort=true,descending=true,helpfulHiddenSpells=true,harmfulHiddenSpells=true,defaultsShown=true},
     position = {anchor=true,matchWidth=true,width=true,x=true,y=true,grow=true,scale=true},
     player = {playerHelpful=true,playerHarmful=true,playerOnlyMine=true,playerTimedOnly=true,playerMaxDuration=true,
-        playerHelpfulLimit=true,playerHarmfulLimit=true,playerAnchor=true,playerMatchWidth=true,playerWidth=true,
+        playerHelpfulLimit=true,playerHarmfulLimit=true,playerAddedSpells=true,playerRemovedSpells=true,playerAnchor=true,playerMatchWidth=true,playerWidth=true,
         playerX=true,playerY=true,playerGrow=true,playerScale=true},
 }
 function C.Reset(section,scope)

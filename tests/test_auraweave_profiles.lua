@@ -53,7 +53,7 @@ local built=R.TwichConfig.Build({all=true}).groups
 local common,studio=built.auraweave.auraweave,built.auraweaveStudio.auraweave
 Check(studio.fontColor=="80123456" and studio.nameFontFamily=="Personal Font","sharing carries the advanced typography")
 for key in pairs(C.DEFAULTS) do
-    if C.LEGACY_DEFAULTS[key]==nil then
+    if C.LEGACY_DEFAULTS[key]==nil and not C.ID_LISTS[key] then
         local stays=R.TwichConfig.LOCAL["ui.auraweave."..key]=="place"
         Check(common[key]==nil and (studio[key]==nil)==stays,
             "new Studio field travels in its own group unless it is a place: "..key)
@@ -130,7 +130,7 @@ do
     local from,to=SettingsClient({name="AuraweaveSharer"}),SettingsClient({name="AuraweaveReceiver"})
     local A,B=from.TwichUI.AuraweaveConfig,to.TwichUI.AuraweaveConfig
     local root={customSpells="139/h/holy/FFAABBCC",helpfulHiddenSpells="17",harmfulHiddenSpells="589",defaultsShown="food",
-        playerEnabled=true,playerHarmful=true,playerHelpfulLimit=5,height=22,fontSize=14}
+        playerAddedSpells="1243,139",playerRemovedSpells="17",playerEnabled=true,playerHarmful=true,playerHelpfulLimit=5,height=22,fontSize=14}
     for key,value in pairs(root) do Check(A.Set(key,value),"sender sets "..key) end
     A.Set("height",26,"player"); A.Set("fillOpacity",40,"harmful")
     local selection={}

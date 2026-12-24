@@ -2199,11 +2199,27 @@ local function Define()
         local keys, kinds = {}, { customSpells = "text", defaultsShown = "text" }
         if AC then
             for key in pairs(AC.DEFAULTS) do
-                if AC.LEGACY_DEFAULTS[key] == nil and not TC.LOCAL["ui.auraweave." .. key] then keys[#keys + 1] = key end
+                if AC.LEGACY_DEFAULTS[key] == nil and not AC.ID_LISTS[key] and not TC.LOCAL["ui.auraweave." .. key] then keys[#keys + 1] = key end
             end
             table.sort(keys)
         end
         Table(g, { "ui", "auraweave" }, AC, keys, AC and AC.ENUM, kinds)
+        g.check = function(data)
+            if not AC then return false end
+            for key, value in pairs(data.auraweave or {}) do
+                if not AC.Valid(key, value) then return false end
+            end
+            return true
+        end
+    end
+
+    g = Group("auraweavePlayerList", "Auraweave player bar effects", { page = "auraweave",
+        note = "The effects your player bar always shows and the ones you took off it." })
+    g.usable = function() return R.AuraweaveConfig and R.AuraweaveConfig.CanEdit() end
+    do
+        local AC = R.AuraweaveConfig
+        Table(g, { "ui", "auraweave" }, AC, AC and { "playerAddedSpells", "playerRemovedSpells" } or {}, nil,
+            { playerAddedSpells = "text", playerRemovedSpells = "text" })
         g.check = function(data)
             if not AC then return false end
             for key, value in pairs(data.auraweave or {}) do

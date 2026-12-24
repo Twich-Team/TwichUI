@@ -62,9 +62,21 @@ local function Constants()
         and AnchorUtil.FlowDirection.Down ~= nil and AnchorUtil.FlowDirection.Right ~= nil
 end
 
-local function Filter(scope)
-    return (scope == "harmful" and "HARMFUL" or "HELPFUL") .. (Get("onlyMine") and "|PLAYER" or "")
+local function Filter(scope, anyone)
+    return (scope == "harmful" and "HARMFUL" or "HELPFUL") .. (Get("onlyMine") and not anyone and "|PLAYER" or "")
         .. (scope == "harmful" and "|INCLUDE_NAME_PLATE_ONLY" or "")
+end
+-- The player bar's own lists. An effect the player added passes every filter; one they removed never shows.
+local function Own(key)
+    local media = R.AuraweaveMedia
+    return spec.lists and media and media.PlayerSpells and media.PlayerSpells(key) or {}
+end
+local function Wanted(group, added)
+    if group.added then return true end
+    for _, id in ipairs(group.custom and group.ids or {}) do
+        if added[id] then return true end
+    end
+    return false
 end
 local function Candidates(group)
     -- A non-nil maximum excludes permanent auras and caps ORIGINAL duration.
@@ -79,15 +91,37 @@ local function Candidates(group)
         hidden=hidden or {}
         for id in pairs(defaults) do hidden[id]=true end
     end
+    local added, removed = Own("playerAddedSpells"), Own("playerRemovedSpells")
+    if next(removed) then
+        hidden = hidden or {}
+        for id in pairs(removed) do hidden[id] = true end
+    end
+    for id in pairs(added) do
+        if hidden then hidden[id] = nil end
+        if typed[id] then typed[id] = nil end
+    end
+    if Wanted(group, added) then out = {} end   -- no length limit on what was asked for by name
+    if group.added then
+        local include = {}
+        for id in pairs(added) do include[id] = true end
+        for _, other in ipairs(groups) do
+            if other.scope == group.scope and other.custom then
+                for _, id in ipairs(other.ids) do include[id] = nil end
+            end
+        end
+        out.includeSpellIDs = include
+        return out
+    end
     if group.ids then
         -- A color group. The game tests exact spells only where it allows it (debuffs on enemies, buffs on
         -- friends); elsewhere this group stays empty and the aura shows in the plain group of its kind.
         local include={}
         for _,id in ipairs(group.ids) do
             -- A spell the player colored is wanted, so only their own hidden list removes it.
-            if not (hidden and hidden[id] and (not group.custom or typed[id])) then include[id]=true end
+            if not (hidden and hidden[id] and (not group.custom or typed[id] or removed[id])) then include[id]=true end
         end
         if not group.custom then
+            for id in pairs(added) do include[id]=nil end
             for _,other in ipairs(groups) do
                 if other.scope==group.scope and other.custom then
                     for _,id in ipairs(other.ids) do include[id]=nil end
@@ -98,6 +132,10 @@ local function Candidates(group)
         return out
     end
     local exclude
+    if group.scope == "helpful" and next(added) then
+        exclude = {}
+        for id in pairs(added) do exclude[id] = true end
+    end
     for _,other in ipairs(groups) do
         if other.scope==group.scope and other.ids then
             exclude=exclude or {}
@@ -112,6 +150,18 @@ local function Candidates(group)
     return out
 end
 local function Plain(scope) return { key = scope, scope = scope } end
+local function FilterFor(group) return Filter(group.scope, spec.lists and Wanted(group, Own("playerAddedSpells"))) end
+-- the added effects have their own few places; the others share their kind's limit
+local ADDED_LIMIT = 8
+local function Limit(group)
+    if not group.added then return Get(group.scope .. "Limit") end
+    local n = #(C.IdList(Read("playerAddedSpells")) or {})
+    return math.max(1, math.min(ADDED_LIMIT, n))
+end
+local function Shown(group)
+    if group.added then return #(C.IdList(Read("playerAddedSpells")) or {}) > 0 end
+    return Get(group.scope)
+end
 -- What the plain groups ask the game for, without building anything: the same filters and candidates the container is
 -- given. `read` answers instead of the saved settings. Color groups are left out. Used by the Developer Lab.
 function N.Query(read)
@@ -308,6 +358,7 @@ local function Build()
     groups = {}
     for _, scope in ipairs(scopes) do
         groups[#groups+1] = Plain(scope)
+        if spec.lists and scope == "helpful" then groups[#groups+1] = { key = "helpful-added", scope = scope, added = true } end
         local media = R.AuraweaveMedia
         for i, entry in ipairs(media and media.CustomSpells and media.CustomSpells(scope) or {}) do
             groups[#groups+1] = { key = scope .. "-custom" .. i, scope = scope, ids = entry.ids, custom = entry }
@@ -318,9 +369,9 @@ local function Build()
     end
     for index, group in ipairs(groups) do
         local scope = group.scope
-        container:AddAuraGroup(group.key, Filter(scope), {
+        container:AddAuraGroup(group.key, FilterFor(group), {
             initializeFrame = Initializer(scope, group.family, group.custom), candidateFilters = Candidates(group),
-            maxFrameCount = Get(scope .. "Limit"), sortMethod = method, sortDirection = direction,
+            maxFrameCount = Limit(group), sortMethod = method, sortDirection = direction,
             layout = Layout(group, index),
         })
         assert(not failed, "Native aura initialization failed")
@@ -394,12 +445,12 @@ local function Configure()
     -- All of these are documented inbound setters; they reuse the same two pools.
     for index, group in ipairs(groups) do
         local key, scope = group.key, group.scope
-        container:SetAuraGroupFilterString(key, Filter(scope))
+        container:SetAuraGroupFilterString(key, FilterFor(group))
         container:SetAuraGroupCandidateFilters(key, Candidates(group))
-        container:SetAuraGroupMaxFrameCount(key, Get(scope .. "Limit"))
+        container:SetAuraGroupMaxFrameCount(key, Limit(group))
         container:SetAuraGroupSortMethod(key, method, direction)
         container:SetAuraGroupLayout(key, Layout(group, index))
-        container:SetAuraGroupEnabled(key, Get(scope))
+        container:SetAuraGroupEnabled(key, Shown(group))
     end
     local up = Get("grow") == "up"
     local point = up and "BOTTOMLEFT" or "TOPLEFT"
@@ -544,7 +595,7 @@ Make({ field = "AuraweaveNative", unit = "target", position = "AuraweavePosition
     enabled = function() return R:Enabled("auraweave") end,
     style = function(scope) return C.Snapshot(scope) end,
     key = function(name) return name end })
-local player = Make({ field = "AuraweavePlayerNative", unit = "player", position = "AuraweavePlayerPosition",
+local player = Make({ field = "AuraweavePlayerNative", unit = "player", position = "AuraweavePlayerPosition", lists = true,
     enabled = function() return R:Enabled("auraweave") and C.Get("playerEnabled") end,
     style = function(scope) return C.PlayerSnapshot(scope) end,
     -- The kinds of effect, their limits and filters have their own values; hidden spells and order are shared.

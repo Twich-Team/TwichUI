@@ -85,6 +85,16 @@ local function Ranks(ids)
     end
     return out
 end
+M.Ranks = Ranks
+-- The spells on one of the player bar's lists, with every rank in the spellbook.
+function M.PlayerSpells(key)
+    local C = R.AuraweaveConfig
+    local out = {}
+    for _, id in ipairs(C and C.IdList(C.Get(key)) or {}) do
+        for _, rank in ipairs(Ranks({ id })) do out[rank] = true end
+    end
+    return out
+end
 -- The player's colored spells for one kind of effect, in the order added.
 function M.CustomSpells(polarity)
     local C = R.AuraweaveConfig

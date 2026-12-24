@@ -17,6 +17,7 @@ guide says "Studio", read it as these settings; its playback, scrub and zoom con
 | Overview | Enable, live status, which style you are editing (all, helpful or harmful bars), presets |
 | Design | The shared Canvas: click a part of the sample bars to edit it; show or hide icon, name, time and stacks |
 | Effects | Which effects show, limits, order, hidden spell IDs |
+| Player bar | Turn the bars above your frame on, add an effect (search, drag, or pick one on you now), remove with × or right-click, bring a removed one back |
 | Position | Attach point, width, growth, offsets, scale, and the on-screen mover |
 
 Settings rows live in `TwichUI_Settings/pages/Auraweave.lua`; the workspace and canvas adapter are in
@@ -160,3 +161,10 @@ bars' style unless the "Player bars" style scope changes something.
 `endFlash` (on by default). Addons are not told when a live aura ends and the button hides at once, so the
 flare is anchored to the bar's draining edge and masked to the empty end: it shows only in the last few
 percent of the duration, and never on a dispel or target change. It is hidden with motion off.
+
+## Effects on the player bar
+
+The player bar has two lists of its own, `playerAddedSpells` and `playerRemovedSpells`; the target bars' lists are
+not touched. An added buff passes every filter and ignore list and gets its own group. A removed one never shows.
+Choosing by spell works for buffs on you only: the game does not let addons filter debuffs on you by name. On the
+Design tab with "Player bars" chosen, right-clicking a sample bar offers to remove that effect.
