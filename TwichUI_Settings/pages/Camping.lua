@@ -4,16 +4,6 @@
 local R = TwichUI
 local K = R.SettingsKit
 
-local UNLOCK_STATUS = {
-    off = { "Off" },
-    ["no-eui"] = { "EllesmereUI isn't installed or turned on", "The bar is moved in Edit Mode until it is." },
-    ["no-api"] = { "This EllesmereUI has no Unlock Mode", "The bar is moved in Edit Mode." },
-    waiting = { "Waiting for EllesmereUI", "It hasn't finished loading yet." },
-    ["register-failed"] = { "EllesmereUI didn't take the anchor", "The bar is moved in Edit Mode. /tui diagnostics has the details." },
-    ["module-off"] = { "Ready", "The anchor appears in Unlock Mode while the camping bar is on." },
-    active = { "In EllesmereUI's Unlock Mode", "Type /unlock and look for \"TwichUI Camping bar\"." },
-}
-
 -- Each profession's section: the game's own trade icon (a path into the client's art, nothing shipped) and a
 -- muted color for its title and the stripe down its card. Artwork only: the bar never reads either.
 local ICON_DIR = "Interface\\Icons\\"
@@ -191,22 +181,6 @@ K.Page({
                     if not On() then return "Greyed out: needs \"Show the camping bar\" turned on." end
                     return "Greyed out: needs \"Fade when the mouse is away\" turned on."
                 end)
-        end
-        local CU = R.CampingUnlock
-        if CU then
-            local unlockBase = "Move the bar in EllesmereUI's Unlock Mode instead of Edit Mode. A \"TwichUI Camping bar\" anchor appears there (and a \"TwichUI Sleeping bag bar\" one for the sleeping bag bar), and you drag it, nudge it, type its X and Y or anchor it to another element the way you do the rest of your interface. Turning this on keeps the bar where it is. The place is still saved by TwichUI; EllesmereUI's anchor links are saved by EllesmereUI.\n\nOpen Unlock Mode with /unlock. It can't be opened in combat, and nothing is moved then.\n\nOff, or without EllesmereUI, the bar is moved in Edit Mode. Your choice is kept while EllesmereUI is away."
-            local unlock = Check("campingUnlock", "unlockMode", "Use EllesmereUI Unlock Mode", unlockBase)
-            if unlock and unlock.GetTooltip ~= nil then
-                -- read when the tooltip is shown, so it is never stale
-                local withParent = unlock.GetTooltip
-                unlock.GetTooltip = function(self)
-                    local code = CU.Status()
-                    local text = UNLOCK_STATUS[code] or { code }
-                    local color = (code == "active" and R.GREEN) or (code == "off" and R.GREY) or R.GOLD
-                    local tip = withParent(self) or unlockBase
-                    return tip .. "\n\nStatus: " .. color .. text[1] .. "|r" .. (text[2] and ("\n" .. text[2]) or "")
-                end
-            end
         end
         Under(Button("Bar position", "Reset", function() CB.ResetPosition() end,
             "Puts the camping bar back at its default place. Only its place changes."), camping, On)

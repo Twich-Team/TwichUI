@@ -8,15 +8,7 @@ local U = R.Unlock
 local function ScreenSize() return UIParent:GetWidth(), UIParent:GetHeight() end
 local function On(key) return function() return R:Enabled(key) end end
 
-local function Owned(unlock)
-    return function()
-        if unlock and unlock() and unlock().Drives and unlock().Drives() then
-            return { position = "EllesmereUI", locked = true,
-                note = "EllesmereUI's Unlock Mode places this. Move it there, or turn that option off on its settings page." }
-        end
-        return { position = "TwichUI", locked = false }
-    end
-end
+
 
 -- A number setting of a feature with Get/Set/LIMITS/DEFAULTS.
 local function Number(src, key, label, step)
@@ -163,7 +155,6 @@ if R.FoodDrink then
             return x, y
         end,
         size = Size,
-        owner = Owned(function() return R.FoodDrink.Unlock end),
         fields = { Number(FD, "size", "Button size"), Number(FD, "spacing", "Spacing"), Choice(FD, "layout", "Button direction", DIRECTION) },
         preview = Sampler(function(holder)
             local buttons = {}
@@ -204,7 +195,6 @@ if R.Camping then
         setPosition = function(x, y) CB().SetPosition(x, y) end,
         default = function() return 0, -170 end,
         size = function(v) return R.CampingState.Footprint(Count(), v.size, v.spacing, v.perLine, v.layout == "vertical") end,
-        owner = Owned(function() return R.Camping.Unlock end),
         fields = { Number(CB, "size", "Button size"), Number(CB, "spacing", "Spacing"), Number(CB, "perLine", "Buttons per line"),
             Choice(CB, "layout", "Button direction", DIRECTION) },
         preview = function(parent)
@@ -229,7 +219,6 @@ if R.CampingRest and R.Camping then
         setPosition = function(x, y) RB().SetPosition(x, y) end,
         default = function() return 0, -215 end,
         size = function(v) return v.restWidth, v.restHeight end,
-        owner = Owned(function() return R.CampingRest.Unlock end),
         fields = { Number(CB, "restWidth", "Width", 5), Number(CB, "restHeight", "Height") },
         preview = function(parent)
             local sample = RB().Sample(parent)
@@ -249,7 +238,6 @@ if R.BuffBack then
         position = function() return BB().Place() end,
         setPosition = function(x, y) BB().SetPlace(x, y) end,
         default = function() return BB().DEFAULTS.x, BB().DEFAULTS.y end,
-        owner = Owned(function() return R.BuffBackUnlock end),
         size = function(v)
             local h = v.maxRows * v.rowHeight + (v.maxRows - 1) * v.spacing
             return v.width * v.scale / 100, h * v.scale / 100
@@ -332,11 +320,6 @@ if R.TimeflowConfig then
         fields = { Choice(TF, "direction", "Timeline direction", { { "left", "Right to left" }, { "right", "Left to right" } }),
             Number(TF, "width", "Width", 10), Number(TF, "laneHeight", "Lane height", 2), Number(TF, "iconSize", "Icon size", 2),
             Number(TF, "frameScale", "Scale %", 5) },
-        owner = Owned(function()
-            return { Drives = function()
-                return TF().Get("unlockMode") == true and EllesmereUI ~= nil and EllesmereUI.RegisterUnlockElements ~= nil
-            end }
-        end),
     })
 end
 
@@ -571,7 +554,6 @@ if R.NavArrow and R.NavPrefs then
         setPosition = function(x, y) NP.Set("arrowPosition", { x = U.Round(x / Ui()), y = U.Round(y / Ui()) }) end,
         default = function() return 0, 220 end,
         size = Size,
-        owner = Owned(function() return R.NavUnlock end),
         note = function()
             if NP.Get("arrowAttached") then return "The arrow is attached to the navigation frame, so this place is not in use." end
         end,
@@ -673,20 +655,6 @@ Auraweave("twichui.auraweavePlayer", "Auraweave player", R.AuraweavePlayerPositi
 ---------------------------------------------------------------------------
 -- Where each element really is, and its live frames
 ---------------------------------------------------------------------------
--- A frame's centre as an offset from the screen's centre, in screen units.
-local function Placed(unlock)
-    return function()
-        local u = unlock()
-        if u and u.Drives and u.Drives() and u.Offset then return u.Offset() end
-    end
-end
-local LIVE = {
-    ["twichui.foodDrink"] = Placed(function() return R.FoodDrink.Unlock end),
-    ["twichui.campingBar"] = Placed(function() return R.Camping.Unlock end),
-    ["twichui.sleepingBagBar"] = Placed(function() return R.CampingRest.Unlock end),
-    ["twichui.returnTheFavor"] = Placed(function() return R.BuffBackUnlock end),
-}
-
 local function Named(...)
     local names = { ... }
     return function()
@@ -719,16 +687,13 @@ local FRAMES = {
 }
 
 -- An element's x, y in the editor are its box's centre. offset(v) says how far that is from the point its feature
--- saves; another addon's placement, where there is one, is read from that addon's anchor.
+-- saves.
 for _, spec in ipairs(U.Elements()) do
     spec.frames = FRAMES[spec.id]
-    local offset, live = spec.offset, LIVE[spec.id]
-    if offset or live then
+    local offset = spec.offset
+    if offset then
         local position, set, default = spec.position, spec.setPosition, spec.default
-        local function Shift(v)
-            if offset then return offset(v) end
-            return 0, 0
-        end
+        local function Shift(v) return offset(v) end
         local function Current(fallback)
             local v = {}
             for _, f in ipairs(spec.fields) do
@@ -737,9 +702,7 @@ for _, spec in ipairs(U.Elements()) do
             return v
         end
         spec.position = function()
-            local x, y
-            if live then x, y = live() end
-            if not x then x, y = position() end
+            local x, y = position()
             local dx, dy = Shift(Current())
             return x + dx, y + dy
         end

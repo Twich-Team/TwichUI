@@ -90,7 +90,7 @@ c.C_Container = { GetItemCooldown = function() return 0, 0, 1 end,
   GetContainerItemInfo = function(bag, slot) local id = bag == 0 and c.BAG[slot]; return id and { itemID = id } end }
 c.C_UnitAuras = { GetPlayerAuraBySpellID = function(id) if id == 1283391 and c.NEARBY then return { spellId = id } end end }
 
-for _, f in ipairs({ "chronicle/Style.lua", "modules/Interact.lua", "modules/Borders.lua", "camping/Data.lua", "camping/State.lua", "camping/Bar.lua", "camping/Rest.lua", "camping/Unlock.lua" }) do
+for _, f in ipairs({ "chronicle/Style.lua", "modules/Interact.lua", "modules/Borders.lua", "camping/Data.lua", "camping/State.lua", "camping/Bar.lua", "camping/Rest.lua" }) do
   local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})
 end
 c.TwichUIDB = { modules = {}, ui = {} }
@@ -520,81 +520,10 @@ Check(Container().alpha == 0.3, "faded while the mouse is away")
 C.Set("mouseover", false)
 Check(Container().alpha == 0.5, "and back")
 
--- EllesmereUI's Unlock Mode
-do
-  local U = R.CampingUnlock
-  Check(U and C.Unlock == U and U.Status() == "off" and not U.Drives(), "off by default")
-  Check(select(1, U.Offset()) == nil, "no offset while it isn't in charge")
-  C.Set("unlockMode", true)
-  Check(U.Status() == "no-eui", "wanted but EllesmereUI isn't there")
-  local element, listener, restElement, restListener
-  c.EllesmereUI = {
-    RegisterUnlockElements = function(_, list) if list[1].key == "TwichUI_CampingRest" then restElement = list[1] else element = list[1] end end,
-    MakeUnlockElement = function(def) return def end,
-    RegisterUnlockModeListener = function(_, key, fn) if key == "TwichUI_CampingRest" then restListener = { key = key, fn = fn } else listener = { key = key, fn = fn } end end,
-  }
-  U.Refresh()
-  R.CampingRest.Refresh()
-  Check(U.Status() == "active" and U.Drives() and element and element.key == "TwichUI_CampingBar" and element.label == "TwichUI Camping bar",
-    "registered once EllesmereUI is there: " .. U.Status())
-  local standFrame = element.getFrame()
-  Check(standFrame and element.noResize and element.isHidden() == false, "a stand-in frame, not resizable, shown in Unlock Mode")
-  Check(select(1, element.getSize()) >= 1, "sized for the bar")
-  local count = 0
-  U.Refresh(); U.Refresh()
-  Check(element.getFrame() == standFrame and listener.key == "TwichUI_CampingBar", "registered once, not again")
-
-  -- The sleeping bag bar has an element of its own, on the same choice
-  do
-    local RB, UR = R.CampingRest, R.CampingRestUnlock
-    Check(UR and RB.Unlock == UR and restElement and restElement.label == "TwichUI Sleeping bag bar" and restListener, "the sleeping bag bar is registered too")
-    Check(UR.Drives() and restElement.isHidden() == false and restElement.noResize, "in charge, shown in Unlock Mode")
-    local w, h = restElement.getSize(); Check(w == C.Get("restWidth") and h == C.Get("restHeight"), "sized as the bar")
-    restElement.savePos(nil, "CENTER", "CENTER", 30, -45)
-    local rx, ry = RB.Position(); Check(rx == 30 and ry == -45 and c.TwichUIDB.ui.campingRestPosition.x == 30, "saved as its own place")
-    Check(select(1, restElement.loadPos()) ~= nil and restElement.loadPos().x == 30, "and loaded")
-    Check(RB.StartMove() == false and select(2, RB.StartMove()) == "unlock", "the Move button defers to Unlock Mode")
-    restElement.clearPos(); rx, ry = RB.Position(); Check(rx == 0 and ry == -215, "cleared")
-    C.Set("restShow", false); Check(restElement.isHidden() == true and not UR.Drives(), "hidden while the bar is off")
-    C.Set("restShow", true); Check(restElement.isHidden() == false, "and back")
-  end
-
-  -- Save & Exit: the place is saved as given; a wrong anchor or a wild number is refused
-  element.savePos(nil, "CENTER", "CENTER", 120, -80)
-  local x, y = C.Position(); Check(x == 120 and y == -80, "saved")
-  element.savePos(nil, "TOPLEFT", "TOPLEFT", 5, 5)
-  element.savePos(nil, "CENTER", "CENTER", 1e9, 0)
-  x, y = C.Position(); Check(x == 120 and y == -80, "a refused save changes nothing")
-  local loaded = element.loadPos(); Check(loaded.point == "CENTER" and loaded.x == 120 and loaded.y == -80, "loads the saved place")
-
-  -- The bar follows the stand-in out of combat, and waits in combat
-  standFrame.cx, standFrame.cy = 600, 300
-  standFrame.GetEffectiveScale = function() return 1 end
-  c.UIParent.GetEffectiveScale = function() return 1 end
-  local ox, oy = U.Offset(); Check(ox == 88 and oy == -84, "the stand-in's place as an offset: " .. tostring(ox) .. "," .. tostring(oy))
-  standFrame:SetPoint("CENTER", c.UIParent, "CENTER", 88, -84)
-  Check(Container().point[4] == 88 and Container().point[5] == -84, "the bar moved to the stand-in's place")
-  c.COMBAT = true
-  standFrame.cx = 700
-  standFrame:SetPoint("CENTER", c.UIParent, "CENTER", 188, -84)
-  Check(Container().point[4] == 88, "in combat the bar stays")
-  c.COMBAT = false; c.FireEvent("PLAYER_REGEN_ENABLED"); Look()
-  Check(Container().point[4] == 188, "and catches up when it ends")
-
-  -- Reset position and the choice turned off
-  C.ResetPosition()
-  x, y = C.Position(); Check(x == 0 and y == -170, "reset puts the place back")
-  element.clearPos()
-  C.Set("unlockMode", false)
-  Check(U.Status() == "off" and not U.Drives() and element.isHidden() == true, "off: not in charge, and hidden from Unlock Mode")
-  c.EllesmereUI = nil
-  R.CampingRest.Refresh()
-end
-
 -- The settings' Move button: the sample and outline without Edit Mode
 do
   local RB = R.CampingRest
-  C.Set("unlockMode", false); RB.Refresh()
+  RB.Refresh()
   Check(not RB.Moving() and RB.StartMove() == true and RB.Moving(), "move mode starts")
   local function RestFrame() for _, f in ipairs(frames) do if f.name == "TwichUICampingRest" then return f end end end
   Check(RestFrame().shown and RestFrame().track.time.text == "1:30", "it shows the bar with the 1:30 sample")

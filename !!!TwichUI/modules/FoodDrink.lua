@@ -17,8 +17,7 @@
 -- ordinary one even when the ordinary one restores more; see F.CONJURED. It is a preference
 -- among items already eligible: it never lets in an item the rules above leave out.
 -- The choice is refreshed when bags change. A secure button can't be changed in combat, so a
--- change during a fight waits until it ends. Move them in Edit Mode, or, when the player has chosen
--- it and EllesmereUI is installed, in its Unlock Mode (modules/FoodDrinkUnlock.lua).
+-- change during a fight waits until it ends. Move them in Edit Mode or TwichUI's Unlock Mode.
 -- Their look is the player's to set (Food and drink options page): size, spacing, layout, border
 -- (texture, thickness, colour or class colour, opacity), icon zoom and the stack count, and how
 -- solid the buttons are, with an option to fade them until the mouse is over them. Border
@@ -407,16 +406,8 @@ function F.Position()
     return DEFAULT_X, DEFAULT_Y
 end
 
--- Where the set goes now: the saved place or, while EllesmereUI's Unlock Mode is in charge of it
--- (modules/FoodDrinkUnlock.lua), the place its anchor is at. Same coordinates either way.
-function F.Placement()
-    local U = F.Unlock
-    if U then
-        local x, y = U.Offset()
-        if x then return x, y end
-    end
-    return F.Position()
-end
+-- Where the set goes now.
+function F.Placement() return F.Position() end
 
 local function Place(frame)
     local x, y = F.Placement()
@@ -703,7 +694,6 @@ local function Update()
     container:SetSize(F.FootprintFor(shown, size, F.Get("spacing"), vertical))
     Place(container)
     moveWaiting = false
-    if F.Unlock then F.Unlock.Sync() end
     container:SetShown(shown > 0)
     if mover and mover:IsShown() then mover:SetSize(container:GetSize()); Place(mover) end
     if not (mover and mover:IsShown()) and EditModeActive() then ShowMover(true) end
@@ -836,7 +826,7 @@ local function SavePosition(x, y)
     if mover then Place(mover) end
 end
 
--- The one place a position is written, for Edit Mode here and EllesmereUI's Unlock Mode: a place, or
+-- The one place a position is written, for Edit Mode here and TwichUI's Unlock Mode: a place, or
 -- nil to clear it (back to the default). The buttons move out of combat; in combat they wait.
 F.SetPosition = SavePosition
 
@@ -844,7 +834,6 @@ F.SetPosition = SavePosition
 -- page, and the only way back when Edit Mode's outline is not the one in charge.
 function F.ResetPosition()
     SavePosition(nil)
-    if F.Unlock then F.Unlock.Reset() end
 end
 
 -- The place the buttons should be at may have changed (EllesmereUI's anchor moved). Their parent is
@@ -914,9 +903,6 @@ function EditModeActive()
 end
 
 function ShowMover(shown)
-    -- One mover for the place: when EllesmereUI's Unlock Mode is in charge of it, this outline stays away.
-    local U = F.Unlock
-    if shown and U and U.Drives() then shown = false end
     if shown and R:Enabled("foodDrink") and container and container:IsShown() then
         if not mover then BuildMover() end
         mover:SetSize(container:GetSize())
@@ -929,8 +915,7 @@ function ShowMover(shown)
     ApplyAlpha()
 end
 
--- Shows or hides the outline to suit Edit Mode and who is in charge of the place (the Unlock Mode
--- option was turned on or off, or EllesmereUI came or went).
+-- Shows or hides the outline to suit Edit Mode.
 function F.RefreshMover() ShowMover(EditModeActive()) end
 
 local function HookEditMode()
@@ -1000,8 +985,6 @@ function F.Refresh()
         if container then container:Hide() end
         ShowMover(false)
     end
-    -- After the lines above: it reads whether the buttons are on, and settles who moves them.
-    if F.Unlock then F.Unlock.Refresh() end
 end
 
 R:OnInit(F.Refresh)

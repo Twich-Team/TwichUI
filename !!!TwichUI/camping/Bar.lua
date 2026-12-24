@@ -48,7 +48,7 @@ C.DEFAULTS = {
     showFire = true, showBag = true, best = false, onlyBags = false,
     -- the eat button: buff food, eaten with a click (or a key), then sitting down
     eat = false, eatMode = "auto", eatItem = 0, eatSit = true,
-    -- moved in EllesmereUI's Unlock Mode instead of Edit Mode (needs EllesmereUI; explicit true only)
+    -- retired: read once by unlock/EllesmereMove.lua
     unlockMode = false,
     -- when it shows
     hideParty = false, hideRaid = false, hidePvp = false, hideResting = false, hideCombat = false, onlyNearFire = false,
@@ -241,16 +241,8 @@ local function Plain(v)
     return v
 end
 
--- Where the bar goes now: the saved place or, while EllesmereUI's Unlock Mode is in charge of it (camping/Unlock.lua),
--- the place its stand-in is at. Same coordinates either way.
-function C.Placement()
-    local U = C.Unlock
-    if U then
-        local x, y = U.Offset()
-        if x then return x, y end
-    end
-    return C.Position()
-end
+-- Where the bar goes now.
+function C.Placement() return C.Position() end
 
 local function Place(frame)
     local x, y = C.Placement()
@@ -269,7 +261,6 @@ end
 C.SetPosition = SavePosition
 function C.ResetPosition()
     SavePosition(nil)
-    if C.Unlock then C.Unlock.Reset() end
 end
 
 ---------------------------------------------------------------------------
@@ -766,7 +757,6 @@ local function Update()
     for i = used + 1, #pool do Empty(pool[i]) end
     if eatButton and not wantsEat then Empty(eatButton) end
     moveWaiting = false
-    if C.Unlock then C.Unlock.Sync() end
     container:SetSize(S.Footprint(#list, size, spacing, perLine, vertical))
     Place(container)
     ApplyVisibility()
@@ -876,9 +866,6 @@ function EditModeActive()
 end
 
 function ShowMover(shown)
-    -- One mover for the place: when EllesmereUI's Unlock Mode is in charge of it, this outline stays away.
-    local U = C.Unlock
-    if shown and U and U.Drives() then shown = false end
     if shown and R:Enabled("campingBar") and container and #entries > 0 then
         if not mover then BuildMover() end
         mover:SetSize(container:GetSize())
@@ -954,7 +941,6 @@ function C.Refresh()
         if container then container:Hide() end
         ShowMover(false)
     end
-    if C.Unlock then C.Unlock.Refresh() end
     if R.CampingRest then R.CampingRest.Refresh() end
 end
 

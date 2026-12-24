@@ -38,3 +38,17 @@ Saved per profile in `TwichUIDB.ui`: `unlockAnchors`, `unlockGroups`, `unlockLay
 - Saved layouts travel with whole-setup sharing as "Saved screen layouts" (its own group, which TwichUI 2.5 skips):
   they are added to the receiver's list and move nothing until applied. A layout or preset can also be a text code.
 - Nothing here has been verified on a real client beyond the owner's own checks.
+
+## Places that EllesmereUI used to hold
+
+The "Use EllesmereUI Unlock Mode" option is gone from Food and Drink, the camping and sleeping bag bars, Return the
+Favor, Timeflow and Navigation. `unlock/EllesmereMove.lua` moves each profile that had it on, once: it reads where
+EllesmereUI puts the element (a hidden stand-in under the old key, `ReapplyOwnAnchor`, two equal readings), writes
+TwichUI's own record and turns the option off. It waits out combat; with EllesmereUI installed but not loaded the profile
+stays pending; without it the saved place already shows. The old record is kept in `ui.euiMove` in the profile.
+EllesmereUI's saved data, its anchor links included, is never read or written.
+
+## Hiding a mover
+
+Shift+right-click a mover, or press **Hide** in the inspector, to get it out of the way of what is under it. Only for
+the session: nothing in the draft or saved settings changes. The eye in Elements, or **Show hidden**, brings it back.

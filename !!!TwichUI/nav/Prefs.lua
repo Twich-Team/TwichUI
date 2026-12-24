@@ -3,8 +3,8 @@
 --   navigation      what navigation shows and how it behaves: the frame, the arrow, the world map and minimap trails, how
 --                   near counts as arrived and how far off the route counts as off it, the arrival sound, reduced motion,
 --                   and the appearance of its text, arrow and trail; where the frame and the arrow sit (`position`,
---                   `arrowPosition`, kept on this screen when settings are shared: TwichConfig's "place"; `unlockMode`, whether
---                   EllesmereUI's Unlock Mode moves them, nav/Unlock.lua: opt-in, local to this computer, in no reset scope)
+--                   `arrowPosition`, kept on this screen when settings are shared: TwichConfig's "place"; `unlockMode`, retired:
+--                   read once by unlock/EllesmereMove.lua)
 --   navigationLook  the frame's background and border (a MenuStyle look), drawn by the Classic theme; the Wayfarer theme
 --                   (`theme`, nav/Frame.lua) draws its own artwork instead and uses only the look's two opacities
 -- Never saved: the destination, the route, progress, the search, anything about where you are. Nothing here is read per

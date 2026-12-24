@@ -11,7 +11,7 @@
 --   core                 R.Life.Snapshot (Core.lua)
 --   settings window      R.SettingsLauncher.Snapshot and the addon list's state for TwichUI_Settings
 --   pending reloads      R.Switches.PendingReloads (Switches.lua)
---   each capability      its own adapter: R.EllesmereJunk.Status, R.FoodDrink.Unlock.Status, R.RestedXPSkin.Status,
+--   each capability      its own adapter: R.EllesmereJunk.Status, R.RestedXPSkin.Status,
 --                        RestedXPSkin.Timers.Status, R.QoLGuideWaypoint.Status, R.RestedXPBroker.Available,
 --                        R.Borders.Ellesmere, R.SettingsWidgets.ColorPicker.Status,
 --                        R.S / R.euiRegistered (Core.lua), and the addon list (R.Setups.AddonState)
@@ -248,34 +248,6 @@ S.GROUPS = {
                     end
                     local state = (status == "not-installed" or status == "disabled" or status == "not-loaded") and status or "unavailable"
                     return Result(state, status, why, { wanted = true, actionable = state ~= "not-loaded" })
-                end,
-            },
-            {
-                id = "eui-unlock", label = "Unlock Mode (Food and Drink)",
-                affects = "moving the Food and Drink buttons in EllesmereUI's Unlock Mode",
-                fallback = "The buttons are moved in the game's Edit Mode instead.",
-                check = function()
-                    local U = R.FoodDrink and R.FoodDrink.Unlock
-                    if not U then return Result("not-applicable", "not-loaded", "The Food and Drink buttons are not part of this install.") end
-                    local code = U.Status()
-                    if code == "off" then return Result("off", "off", "The Unlock Mode choice for the Food and Drink buttons is off.") end
-                    local extra = { wanted = true }
-                    if code == "no-eui" then
-                        local gate = Gate(EUI)
-                        if gate then return Result(gate.state, gate.code, nil, extra) end
-                        return Result("unavailable", code, "EllesmereUI's global is missing although it reports as loaded.", { wanted = true, actionable = true })
-                    end
-                    if code == "no-api" then
-                        return Result("unavailable", code, "This EllesmereUI has no Unlock Mode registration TwichUI can use.", { wanted = true, actionable = true })
-                    end
-                    if code == "waiting" then return Result("not-initialized", code, "The anchor is registered once EllesmereUI is ready.", extra) end
-                    if code == "register-failed" then
-                        return Result("unavailable", code, "EllesmereUI refused the anchor's registration.", { wanted = true, actionable = true })
-                    end
-                    if code == "module-off" then
-                        return Result("not-applicable", code, "The Food and Drink buttons are off or none is shown, so the anchor is hidden.", extra)
-                    end
-                    return Result("available", code, nil, extra)
                 end,
             },
         },

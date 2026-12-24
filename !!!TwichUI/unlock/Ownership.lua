@@ -43,31 +43,6 @@ Replacement("friendLogin", "Friend online pop-up", "friendLogin", "TwichUI's car
 Replacement("arrival", "Zone name text", "arrival", "TwichUI's title card stands in for the game's zone text.")
 Replacement("worldMap", "World map exploration", "mapExplore", "Adds to the game's world map: deeper zoom, terrain and places.")
 
--- Who places a TwichUI element: TwichUI's Unlock Mode, or EllesmereUI's (the feature's own opt-in switch).
-local function Position(id, name, get, set, available)
-    O.Register({ id = id, name = name, position = true, available = available,
-        providers = { { "twichui", "TwichUI" }, { "ellesmere", "EllesmereUI" } },
-        get = function() return get() and Ellesmere() and "ellesmere" or "twichui" end,
-        set = function(value)
-            if value == "ellesmere" and not Ellesmere() then return false, "no-ellesmere" end
-            set(value == "ellesmere")
-            return true
-        end,
-        note = "Anchor links made in EllesmereUI stay in EllesmereUI." })
-end
-Position("foodDrinkPlace", "Food & Drink buttons",
-    function() return TwichUIDB.modules.foodDrinkUnlock == true end,
-    function(on) R:SetEnabled("foodDrinkUnlock", on) end, function() return R.FoodDrink ~= nil end)
-local function Feature(id, name, source, unlock)
-    Position(id, name,
-        function() return R[source].Get("unlockMode") == true end,
-        function(on) R[source].Set("unlockMode", on) local u = unlock and unlock() if u and u.Refresh then u.Refresh() end end,
-        function() return R[source] ~= nil end)
-end
-Feature("campingPlace", "Camping and sleeping bag bars", "Camping", function() return R.CampingUnlock end)
-Feature("favorPlace", "Return the Favor", "BuffBack", function() return R.BuffBackUnlock end)
-Feature("timeflowPlace", "Timeflow", "TimeflowConfig", function() return R.TimeflowUnlock end)
-
 ---------------------------------------------------------------------------
 -- The one master switch
 ---------------------------------------------------------------------------
