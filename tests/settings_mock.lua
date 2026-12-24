@@ -95,7 +95,7 @@ function SettingsClient(opts)
     "classbars/Anim.lua", "classbars/Resources.lua", "classbars/Config.lua", "classbars/Bar.lua", "classbars/Effects.lua", "classbars/Controller.lua",
     "reminders/AmmoItems.lua", "reminders/ArtData.lua", "artwork/Catalog.lua", "reminders/Config.lua", "reminders/Gallery.lua", "reminders/Conditions.lua", "reminders/Ammunition.lua", "reminders/Evaluate.lua", "reminders/State.lua", "reminders/Display.lua", "reminders/ButtonGlow.lua", "reminders/Controller.lua",
     "healer/Config.lua", "healer/Logic.lua", "healer/Drinks.lua", "healer/Particles.lua", "healer/Display.lua", "healer/Watch.lua",
-    "echoes/Config.lua", "echoes/Spell.lua", "echoes/Model.lua", "echoes/Engine.lua", "echoes/Simulate.lua", "echoes/Tracker.lua", "echoes/Display.lua",
+    "echoes/Config.lua", "echoes/Spell.lua", "echoes/Model.lua", "echoes/Engine.lua", "echoes/Simulate.lua", "echoes/Tracker.lua",
     "buffback/Config.lua", "buffback/Spells.lua", "buffback/Watch.lua", "buffback/List.lua",
     "glows/Catalog.lua", "glows/Config.lua", "glows/Logic.lua", "glows/Buttons.lua", "glows/State.lua", "glows/Draw.lua", "glows/Notice.lua", "glows/Controller.lua",
     "hazard/Config.lua", "hazard/Rules.lua", "hazard/Alerts.lua",

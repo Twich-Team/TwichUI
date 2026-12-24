@@ -451,7 +451,7 @@ function builders.executeRange(pane, height)
 end
 
 ---------------------------------------------------------------------------
--- Echoes of Faith: the portrait with the Dawnweaver ornament, the plain native displays and the tracker panel. The
+-- Echoes of Faith: the portrait with the Dawnweaver ornament and the plain native displays. The
 -- sample is shared with the workspace's side preview.
 ---------------------------------------------------------------------------
 S.EchoesScenes = {
@@ -493,16 +493,11 @@ function builders.echoesOfFaith(pane, height)
     local WHOLE = { echoesScale = true, echoesOpacity = true, echoesVfx = true, echoesVfxIntensity = true,
         echoesReducedMotion = true, echoesVfxCast = true, echoesVfxReady = true,
         ["echoesOfFaith:dawnweaver-preview"] = true, ["echoesOfFaith:holy-light-effects"] = true }
-    local TEXT = { echoesTextFont = true, echoesTextSize = true, echoesTextAlign = true, echoesTextCustomColor = true,
-        echoesTextColor = true, echoesTextOutline = true, echoesTextShadow = true, echoesTextShadowColor = true }
     local names = { ornament = "Portrait ornament", charges = "All charges" }
     S.VisualEditor(pane, {
         page = "echoesOfFaith", name = "Echoes of Faith", whole = "Whole display", height = height, single = true,
         margins = { 60, math.max(80, height - 300) }, scenarios = scenes,   -- the face stays near its own size
-        include = function(row) return ORNAMENT[row.id] or CHARGES[row.id] or WHOLE[row.id] or TEXT[row.id] end,
-        -- the panel's text opens from the toolbar, as on the other canvases
-        tool = function(row) return TEXT[row.id] and "text" or false end,
-        keepTools = true, align = { whole = "echoesTextAlign" },
+        include = function(row) return ORNAMENT[row.id] or CHARGES[row.id] or WHOLE[row.id] end,
         classify = function(row) return ORNAMENT[row.id] and "ornament" or CHARGES[row.id] and "charges" or "whole" end,
         objectName = function(key) return names[key] end,
         quick = { whole = { { "echoesScale", "Scale" }, { "echoesOpacity", "Opacity" } } },
@@ -510,7 +505,6 @@ function builders.echoesOfFaith(pane, height)
             local group = CreateFrame("Frame", nil, box)
             group:SetPoint("TOPLEFT")
             local sample = S.EchoesSample(group)
-            local tracker = R.EchoesDisplay.Create(group)
             return {
                 scale = function() return 1 end,
                 update = function()
@@ -527,14 +521,6 @@ function builders.echoesOfFaith(pane, height)
                     local _, _, _, px = sample.portrait:GetPoint(1)
                     local left = dawn and (px or 0) or size / 2 - 24 - 32
                     local width, tall = math.max(size, left + sample.right), size
-                    tracker:SetShown(not native)
-                    if not native then
-                        R.EchoesDisplay.Render(tracker, view, c)
-                        tracker:SetScale(1); tracker:SetAlpha(c.opacity / 100)
-                        tracker:ClearAllPoints(); tracker:SetPoint("TOP", sample.frame, "BOTTOM", 0, -8)
-                        width = math.max(width, tracker:GetWidth())
-                        tall = tall + 8 + tracker:GetHeight()
-                    end
                     group:SetSize(width, tall)
                     local parts = {}
                     Add(parts, group, sample.portrait, "portrait", "ornament", "Portrait")
@@ -547,7 +533,6 @@ function builders.echoesOfFaith(pane, height)
                     if sample.holder:IsShown() then
                         Add(parts, group, sample.holder.icon, "icon", "ornament", "Aura icon", 13, sample.holder:GetScale())
                     end
-                    if not native then Add(parts, group, tracker, "tracker", "whole", "Tracker panel") end
                     return width, tall, parts
                 end,
             }

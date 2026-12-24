@@ -78,7 +78,7 @@ TC.LOCAL = {
     ["ui.markerBarPosition"] = "place", ["ui.campingBarPosition"] = "place", ["ui.campingRestPosition"] = "place", ["ui.campingBar.unlockMode"] = "place", ["ui.campingBar.eatItem"] = "other", ["ui.refreshments.position"] = "place", ["ui.partyPins.position"] = "place", ["ui.classBarsPosition"] = "place", ["ui.cozyBag"] = "place", ["ui.cozyBagButton.x"] = "place", ["ui.cozyBagButton.y"] = "place",
     ["ui.navigation.position"] = "place", ["ui.navigation.arrowPosition"] = "place", ["ui.navigation.unlockMode"] = "place",
     ["ui.healerWatch.point"] = "place", ["ui.healerWatch.x"] = "place", ["ui.healerWatch.y"] = "place",
-    ["ui.echoes.point"] = "place", ["ui.echoes.x"] = "place", ["ui.echoes.y"] = "place", ["ui.echoes.unlocked"] = "place",
+    
     ["ui.timeflow.x"] = "place", ["ui.timeflow.y"] = "place", ["ui.timeflow.frameScale"] = "place", ["ui.timeflow.unlockMode"] = "place",
     ["ui.timeflow.version"] = "other",
     ["ui.auraweave.playerAnchor"] = "place", ["ui.auraweave.playerMatchWidth"] = "place", ["ui.auraweave.playerWidth"] = "place",
@@ -2323,7 +2323,7 @@ local function Define()
         if EC then
             for key in pairs(EC.DEFAULTS) do
                 -- The sound cues are their own group below: TwichUI 2.5 counts new keys in a group it knows.
-                if key ~= "point" and key ~= "x" and key ~= "y" and key ~= "unlocked" and not key:find("^sound") and not key:find("^messenger") and not key:find("^text") then keys[#keys + 1] = key end
+                if not key:find("^sound") and not key:find("^messenger") then keys[#keys + 1] = key end
             end
             table.sort(keys)
         end
@@ -2335,18 +2335,6 @@ local function Define()
     do
         local EC = R.EchoesConfig
         Table(g, { "ui", "echoes" }, EC, { "soundJump", "soundLast", "soundExpired", "soundLost" }, EC and EC.ENUM)
-    end
-
-    g = Group("echoesTrackerText", "Echoes of Faith tracker text", { page = "echoesOfFaith",
-        note = "The font, size, colors, outline, shadow and alignment of the tracker panel's text." })
-    do
-        local EC = R.EchoesConfig
-        local keys = {}
-        for key in pairs(EC and EC.DEFAULTS or {}) do
-            if key:find("^text") then keys[#keys + 1] = key end
-        end
-        table.sort(keys)
-        Table(g, { "ui", "echoes" }, EC, keys, EC and EC.ENUM, { textColor = "color", textShadowColor = "color", textFont = "name" })
     end
 
     g = Group("echoesMessenger", "Divine Messenger", { page = "echoesOfFaith",

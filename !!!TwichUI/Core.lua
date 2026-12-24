@@ -80,7 +80,7 @@ local DEFAULT_MODULES = {
     barGlows = true,         -- Action bar glows: your bar buttons glow for a missing buff, weapon buff, seal or tracking, a low reagent or item, a ready cooldown, a proc or an old rank (each spell can be turned off; reads only, never casts; glows/)
     lootRolls = false,       -- Loot Rolls: a card for each group-loot roll, and optional rules that can choose Need, Greed or Pass after a countdown you can stop (opt-in; loot/)
     buffBack = false,        -- Return the Favor: who just buffed you, in a short list; click a name to buff them back (opt-in; casts only when you click; buffback/)
-    echoesOfFaith = false,   -- Echoes of Faith: your own Prayer of Mending tracked and shown in a temporary debug panel (opt-in, Priests only; informs only, never casts or acts)
+    echoesOfFaith = false,   -- Echoes of Faith: your own Prayer of Mending tracked and shown by your portrait (opt-in, Priests only; informs only, never casts or acts)
     healerWatch = false,     -- Healer Watch: one healer's mana, confirmed drinking and recent mana messages in a small panel, in dungeons (opt-in; informs only, never sends or decides anything; healer/)
     qolSummons = false,      -- Quality of Life (all opt-in, see qol/QoL.lua): accept summons
     qolResurrect = false,    -- ... accept a resurrection offered to you
@@ -591,7 +591,7 @@ COMMANDS = {
         elseif a == "native" and R.EchoesNative then R.EchoesNative.PrintDiagnostics()
         elseif a == "slots" and R.EchoesSlots then R.EchoesSlots.PrintDiagnostics((arg or ""):lower():find("log") ~= nil)
         elseif a == "preview" and R.EchoesNative then R.Print("Echoes native layout preview (mock values): %s", R.EchoesNative.Preview() and "on" or "off")
-        elseif a == "sim" and R.EchoesSim then if R.EchoesSim.Active() then R.EchoesSim.Stop() else R.EchoesSim.Start() end
+        elseif a == "sim" and R.EchoesDawn then R.EchoesDawn.TogglePreview()
         elseif R.EchoesTracker then R.Print("usage: /tui eof probe | native | slots [log] | messenger | dawn [0-5] | preview | sim")
         else Unavailable("Echoes of Faith") end
     end },

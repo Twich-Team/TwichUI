@@ -60,7 +60,7 @@ local entry = TC.Build({ all = true })
 local clean = TC.CleanEntry(entry)
 Check(clean.status == "ok", "a full setup is accepted: " .. tostring(clean.why))
 Check(next(clean.rejected) == nil, "nothing of it is rejected: " .. tostring(next(clean.rejected)))
-for _, id in ipairs({ "timeflow", "timeflowSpells", "echoesSounds", "echoesTrackerText", "auraweaveStudio", "auraweaveLooks" }) do
+for _, id in ipairs({ "timeflow", "timeflowSpells", "echoesSounds", "auraweaveStudio", "auraweaveLooks" }) do
   Check(clean.groups[id] ~= nil, "the setup carries " .. id)
 end
 Check(clean.groups.timeflow.timeflow.frameScale == nil and clean.groups.timeflow.timeflow.x == nil, "Timeflow's place stays home")

@@ -1,8 +1,8 @@
 # Echoes of Faith (Phase 1: the tracking engine)
 
 Echoes of Faith follows a Priest's **own** Prayer of Mending and tells a renderer who has it, how many charges are left,
-how long it lasts, when it can be cast again and what just happened to it. Phase 1 is the engine plus a plain, temporary
-debug tracker. The final artwork (artistic layouts, compact layouts, Priest unit frame integration, animations, raid frame
+how long it lasts, when it can be cast again and what just happened to it. Phase 1 is the engine plus the portrait
+displays. Further artwork (artistic layouts, compact layouts, Priest unit frame integration, animations, raid frame
 indicators) is a later phase and is meant to be written against the contract below without touching the engine.
 
 Off by default (`modules.echoesOfFaith`). It does nothing on a character that is not a Priest, except the previews
@@ -18,7 +18,7 @@ in settings. It only reads and shows: it never casts, targets or sends anything.
 | `echoes/Engine.lua` | `R.Echoes`: the live model, the simulated model, `GetState`, `Subscribe`. The renderer contract. |
 | `echoes/Tracker.lua` | Reads the game (events, auras, cooldown, roster) and feeds the live model. `/tui eof probe`. |
 | `echoes/Simulate.lua` | A fake world driving a second model through the same `Model` code, for the settings preview. |
-| `echoes/Display.lua` | The temporary debug tracker. A renderer like any other. |
+| `echoes/Native.lua`, `Slots.lua`, `Dawnweaver.lua` | What the player sees, by the portrait. The standalone debug tracker card is retired. |
 | `TwichUI_Settings/pages/EchoesOfFaith.lua` | The settings page (Addons). |
 
 ```
@@ -32,7 +32,7 @@ in settings. It only reads and shows: it never casts, targets or sends anything.
                                    |
                        E.GetState() / E.Subscribe()
                                    |
-              Display.lua (debug tracker)  |  future renderers
+              portrait displays  |  other renderers
 ```
 
 The tracker and the simulation hand the model the **same observation shape** (`Model.Observe`), so the preview exercises
@@ -85,13 +85,13 @@ E.Now()            -- the clock (GetTime; includes the preview's skipped time)
 E.IsPreview()      -- the view is simulated: say so on screen
 E.Available()      -- this character is a Priest
 E.Enabled()        -- the feature switch
-E.Config           -- settings (TwichUI.EchoesConfig): scale, opacity, visibility, hideIdle, debug, unlocked, point/x/y
+E.Config           -- settings (TwichUI.EchoesConfig): scale, opacity, the display and sound choices
 ```
 
 A renderer must: read only the above; show a countdown from `expiresAt - E.Now()` with its own timer (the engine does not
-tick a renderer); present `estimated` and `unknown` differently from `verified` (the debug tracker dims pips and prefixes
+tick a renderer); present `estimated` and `unknown` differently from `verified` (for example by dimming and prefixing
 `~`); show `assumed` values as assumed; never read a unit, an aura or the combat log itself; not run a timer while hidden.
-Renderers can be added without changing `echoes/` (Display.lua is the working example: ~250 lines).
+Renderers can be added without changing `echoes/`.
 
 ## What the game allows (and what the tracker uses)
 
@@ -128,11 +128,11 @@ Optional and off by default (`soundJump`, `soundLast`, `soundExpired`, `soundLos
 
 ## Settings (Addons > Echoes of Faith)
 
-Enable, visibility (always / only in combat / only out of combat), hide when idle, debug mode (source, auras readable,
-other Priests, SIMULATED label), unlock to move (drag; not in combat), scale, opacity, reset position, the four sounds, the panel's text (font, size, alignment, color, outline, shadow; in the Design canvas toolbar,
-shared in its own group `echoesTrackerText`), one **on-screen preview** button on the Design canvas (loops a made-up cast,
-jumps, spent charges and the cooldown; `/tui eof sim` starts a static one), and a reset. The position and `unlocked` stay local when sharing a TwichUI setup. The preview ends
-when the settings window closes.
+Enable, the portrait icon or the game's aura slots and their theme, scale, opacity, Holy Light effects, the four
+sounds, the party sprite, one **on-screen preview** button on the Design canvas (loops a made-up cast, jumps, spent
+charges and the cooldown; `/tui eof sim` starts and stops it) and a reset. The preview ends with the settings window.
+Saved values of the retired tracker card (place, visibility, debug, text) are left in the profile and ignored; layouts
+and shared setups that carry them still load.
 
 ## Verification
 
@@ -142,22 +142,21 @@ on the same unit, the last charge, expiry with unused charges, recast while acti
 and departure, hidden auras (degrade, cast in combat, restore, expiry while hidden), reload with a prayer out and with
 auras hidden, hidden spell IDs and charge counts, a missing or erroring aura API, a cast whose aura never shows, other
 spells and other players' casts, the cooldown (ready, on cooldown, global cooldown, hidden, not known), non-Priest and
-switched-off behaviour, every simulated action, live events staying out of the preview, the debug tracker's words and
-visibility rules, and the settings. These check our logic against a fake world; **they do not prove the game behaves the
+switched-off behaviour, every simulated action, live events staying out of the preview, and the settings. These check our logic against a fake world; **they do not prove the game behaves the
 way the fake world does.**
 
 ### Needs the real game (owner steps)
 
-Use a Priest with Prayer of Mending, a group (or a willing partner), and turn Echoes of Faith on with Debug mode.
+Use a Priest with Prayer of Mending, a group (or a willing partner), and turn Echoes of Faith on with a portrait display.
 
 1. `/tui eof probe` out of combat with no prayer out. Expect the candidate spell names, "known to you: true", aura secrecy
    level, and the cooldown readable. If the name is not Prayer of Mending, report the output: the ID is wrong.
 2. Cast on a friend, then `/tui eof probe` again. Expect "YOUR prayer" with charges, duration and end time. This confirms
    the filter, the aura ID and the charge field. Note the number of charges and the duration you see.
-3. Watch the tracker while the friend takes damage: the recipient should change (jump) and charges fall, status Verified.
+3. Watch the settings "Tracking now" line while the friend takes damage: the recipient should change (jump) and charges fall.
 4. Let it run out unused: expect an "expired" last-ended line; let the charges be used up: "all charges used".
 5. Recast while one is out: expect the recipient to change at once (estimated) then Verified within about a second.
-6. Have a second Priest cast theirs: yours must stay yours; Debug mode shows `others 1`.
+6. Have a second Priest cast theirs: yours must stay yours; `/tui eof native` should not count theirs.
 7. In combat or an encounter (dungeon boss): does the line stay Verified, or turn "(last read, auras hidden)"? Report which.
    Cast in combat: recipient must still appear immediately as Estimated.
 8. `/reload` with a prayer out: expect it found again as Verified (a `recovered` event).

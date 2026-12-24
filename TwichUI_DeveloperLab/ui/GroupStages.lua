@@ -357,23 +357,16 @@ end
 local function DrawScreenEchoes(run, v, show)
     local e = screen.echoes
     if not (show and v.echoes and R:Enabled("echoesOfFaith")) then
-        if e then e.panel:Hide(); e.icon:Hide() end
+        if e then e.icon:Hide() end
         return show and v.echoes and "Echoes of Faith is off in your settings." or nil
     end
     if not e then
-        e = { panel = R.EchoesDisplay.Create(UIParent), icon = R.EchoesNative.Create(UIParent) }
-        e.panel:SetFrameStrata("HIGH"); e.icon:SetFrameStrata("HIGH")
-        Mark(e.panel, "SIMULATED"):SetPoint("BOTTOM", e.panel, "TOP", 0, 4)
+        e = { icon = R.EchoesNative.Create(UIParent) }
+        e.icon:SetFrameStrata("HIGH")
+        Mark(e.icon, "SIMULATED"):SetPoint("BOTTOM", e.icon, "TOP", 0, 4)
         screen.echoes = e
     end
     local C = R.EchoesConfig
-    local cfg = C.Snapshot()
-    local scale = cfg.scale / 100
-    e.panel:SetScale(scale)
-    e.panel:ClearAllPoints()
-    e.panel:SetPoint(cfg.point, UIParent, cfg.point, cfg.x / scale, cfg.y / scale)
-    R.EchoesDisplay.Render(e.panel, v.echoes, cfg)
-    e.panel:Show()
     local _, portrait
     local CP = R.ClassPortraitDisplay
     if CP and CP.Find then _, portrait = CP.Find() end
@@ -512,7 +505,7 @@ UI.Stage("replay", { width = 800, height = 450,
             stage.toggles[key], stage.buttons[key] = b, b
         end
 
-        stage.echo = R.EchoesDisplay.Create(stage)
+        stage.echo = R.DevLabEchoesPanel.Create(stage)
         stage.echo:SetPoint("TOPRIGHT", -16, -206)
         stage.echo:SetScale(0.85)
         stage.watch = R.HealerDisplay.NewSurface(stage)
@@ -663,7 +656,7 @@ UI.Stage("replay", { width = 800, height = 450,
         stage.toggles.healer:SetShown(v.healer ~= nil)
         local echoed = show.echoes and v.echoes ~= nil
         stage.echo:SetShown(echoed == true)
-        if echoed then R.EchoesDisplay.Render(stage.echo, v.echoes, R.EchoesConfig.Snapshot()) end
+        if echoed then R.DevLabEchoesPanel.Render(stage.echo, v.echoes, R.EchoesConfig.Snapshot()) end
         local watched = show.healer and v.healer ~= nil and v.healer.shown and not echoed
         stage.watch:SetShown(watched == true)
         if watched then R.HealerDisplay.DrawSurface(stage.watch, v.healer.view, HealerLook(), 260, 90) end

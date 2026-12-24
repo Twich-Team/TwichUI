@@ -18,11 +18,6 @@ local function Preview(parent,width,height,w)
     local sample=S.EchoesSample(canvas)
     local group,portrait,holder=sample.frame,sample.portrait,sample.holder
     group:SetPoint("TOP",-60,-6)
-    -- the tracker panel, shown in game only while neither native display is on
-    local tracker=R.EchoesDisplay.Create(canvas)
-    local debugText=""
-    tracker:EnableMouse(true)
-    C.Tooltip(w.ctx,tracker,{title="Tracker diagnostics",text=function()return debugText end})
     local hit=CreateFrame("Button",nil,group); hit:SetFrameLevel(group:GetFrameLevel()+5)
     hit:SetPoint("TOPLEFT",portrait); hit:SetPoint("BOTTOMRIGHT",portrait)
     hit:SetScript("OnClick",function() w:FocusSetting(cfg.Get("theme")=="dawnweaver" and "echoesVfx" or "echoesTheme") end)
@@ -41,7 +36,7 @@ local function Preview(parent,width,height,w)
             else charges=view.status=="active" and view.charges or (view.status=="idle" and 0 or nil) end
         end
         sceneArt:SetShown(landscape)
-        title:SetText(dawn and "Dawnweaver ornament" or c.slotDisplay and "Game aura slots" or c.nativeDisplay and "Portrait icon" or "Prayer of Mending tracker")
+        title:SetText(dawn and "Dawnweaver ornament" or c.slotDisplay and "Game aura slots" or c.nativeDisplay and "Portrait icon" or "No portrait display on")
         sub:SetText(inline and "Sample · your portrait" or "On-screen preview state")
         if dawn and not c.slotDisplay and inline then sub:SetText("Sample · needs the game's aura slots") end
 
@@ -55,15 +50,6 @@ local function Preview(parent,width,height,w)
         end
         sample.Draw(c,dawn,native,charges,artSize,fit,chosen.left)
 
-        local L=R.EchoesDisplay.Lines(view,c)
-        tracker:SetShown(not native)
-        if not native then
-            R.EchoesDisplay.Render(tracker,view,c)
-            local scale=fit and 1 or math.min(c.scale/100,(width-16)/252)
-            tracker:SetScale(scale); tracker:SetAlpha(c.opacity/100)
-            tracker:ClearAllPoints(); tracker:SetPoint("TOP",canvas,"TOP",0,-214/scale)
-        end
-        debugText=c.debug and (L.debug or "") or L.state
         if scenePicker then scenePicker:SetValue(chosen.key) end
         if toolbar then toolbar:Refresh() end
     end
@@ -145,17 +131,13 @@ S.Register("echoesOfFaith",function(w)
                 {title="Tracking",rows={"echoesOfFaith",{id="echoesOfFaith:tracking-now",height=66,controlWidth=225}},after=StatusDetail},
                 {title="Sounds",description="Each is off until you pick one. They play only for what the game confirmed.",
                     rows={"echoesSoundJump","echoesSoundLast","echoesSoundExpired","echoesSoundLost"}},
+                {title="Reset settings",rows={"echoesOfFaith:echoes-of-faith-settings"}},
             }},
             {key="appearance",label="Design",canvas=Design},
             {key="messenger",label="Party sprite",canvas=function(pane,height)
                 pane.allowInactiveConfig=w.allowInactiveConfig
                 S.CombatBuilders.echoesMessenger(pane,height-48)
             end},
-            {key="tracker",label="Visibility & layout",groups={
-                {title="Visibility",rows={"echoesVisibility","echoesHideIdle","echoesDebug"}},
-                {title="Placement",rows={"echoesUnlocked","echoesOfFaith:tracker-position"}},
-                {title="Reset settings",rows={"echoesOfFaith:echoes-of-faith-settings"}},
-            }},
         },
     })
 end)

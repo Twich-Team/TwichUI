@@ -1,5 +1,5 @@
 -- TwichUI Developer Lab: what a Priest would see, drawn by the production renderers from the simulated state:
--- the tracker panel (echoes/Display.lua), the portrait icon (echoes/Native.lua) and the Dawnweaver art
+-- the tracking state (ui/EchoesPanel.lua), the portrait icon (echoes/Native.lua) and the Dawnweaver art
 -- (echoes/Dawnweaver.lua's textures and placement numbers).
 local R = TwichUI
 local DL = R.DevLab
@@ -59,10 +59,10 @@ UI.Stage("echoes", {
             Label(stage, "Dawnweaver art", stage.art)
         end
 
-        stage.panel = R.EchoesDisplay.Create(stage)
+        stage.panel = R.DevLabEchoesPanel.Create(stage)
         stage.panel:SetPoint("TOP", stage, "TOP", 20, -130)
         stage.panel:SetScale(1.15)
-        Label(stage, "Tracker panel", stage.panel)
+        Label(stage, "Tracking state", stage.panel)
 
         stage.icon = R.EchoesNative.Create(stage)
         stage.icon:SetScale(2)
@@ -81,7 +81,7 @@ UI.Stage("echoes", {
 
         local cfg = R.EchoesConfig.Snapshot()
         cfg.debug = true
-        R.EchoesDisplay.Render(stage.panel, view, cfg)
+        R.DevLabEchoesPanel.Render(stage.panel, view, cfg)
 
         local active = view.status == "active"
         local verified = view.confidence == "verified"

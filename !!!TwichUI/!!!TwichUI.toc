@@ -460,7 +460,6 @@ echoes\Model.lua
 echoes\Engine.lua
 echoes\Simulate.lua
 echoes\Tracker.lua
-echoes\Display.lua
 echoes\Native.lua
 echoes\Slots.lua
 echoes\Dawnweaver.lua

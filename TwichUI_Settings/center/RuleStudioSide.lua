@@ -253,7 +253,7 @@ end
 ---------------------------------------------------------------------------
 -- Takes the same description as E.Workspace (RuleEditor.lua), so a feature moves to Rule Studio without restating
 -- its rules. a.conditions is the adapter above; without a.conditions.scenario the right column only inspects.
-local SHELF_W, INSPECT_W, BODY_Y = 222, 312, 108
+local SHELF_W, INSPECT_W, BODY_Y = 232, 312, 108
 
 function RS.Workspace(parent, width, height, w, a)
     local ctx = w.ctx
@@ -278,7 +278,8 @@ function RS.Workspace(parent, width, height, w, a)
     shelf = U.Place(RS.Library(f, SHELF_W, height, {
         title = a.shelf.title, items = a.shelf.items, create = create, empty = a.shelf.empty, search = true,
         select = a.shelf.select,
-        details = a.shelf.details, move = a.shelf.move, canMove = a.shelf.canMove,
+        details = a.shelf.details or a.shelf.toggle ~= nil, move = a.shelf.move, canMove = a.shelf.canMove,
+        toggle = a.shelf.toggle, filter = a.shelf.filter ~= false,
         menu = function(id)
             local out = a.shelf.menu and a.shelf.menu(id) or {}
             local item, at, count = Item(id)
@@ -327,8 +328,17 @@ function RS.Workspace(parent, width, height, w, a)
     for _, panel in ipairs(a.panels or {}) do
         panels[panel.key] = U.Place(panel.build(host, edW, bodyH), host, 0, 0, edW, bodyH)
     end
-    history = RS.History(studio, editor); U.Place(history, editor, edW - 76, 66)
-    toolbar = RS.Toolbar(studio, editor); U.Place(toolbar, editor, edW - 86 - toolbar:GetWidth(), 66)
+    -- the rule's own actions (duplicate, remove ...), in sight and not only on the list's right-click
+    local moreW = 0
+    if a.header.menu then
+        local menu
+        local more = U.Button(editor, "…", edW - 36, 66, 36, function() menu:OpenMenu() end, "secondary", 34)
+        C.Tooltip(ctx, more, { title = "Rule actions" })
+        menu = C.ContextMenu(ctx, more, 228, a.header.menu)
+        f.more, moreW = more, 40
+    end
+    history = RS.History(studio, editor); U.Place(history, editor, edW - 76 - moreW, 66)
+    toolbar = RS.Toolbar(studio, editor); U.Place(toolbar, editor, edW - 86 - moreW - toolbar:GetWidth(), 66)
 
     local inspector = U.Place(C.Frame(ctx, "Frame", f), f, width - INSPECT_W, 0, INSPECT_W, height)
     side = adapter.scenario and U.Place(RS.Side(studio, inspector, INSPECT_W, height), inspector, 0, 0, INSPECT_W, height)
@@ -348,6 +358,9 @@ function RS.Workspace(parent, width, height, w, a)
     local discardW = E.Fit(discard, 84); U.Place(discard, footer, edW - saveW - discardW - 8, 5)
     local status = U.Text(footer, "", "supporting", 0, 13, edW - saveW - discardW - 20)
     status:SetMaxLines(1); status:SetWordWrap(false)
+    local statusHit = C.Frame(ctx, "Frame", footer); U.Place(statusHit, footer, 0, 6, edW - saveW - discardW - 20, 28)
+    statusHit:EnableMouse(true)
+    C.Tooltip(ctx, statusHit, { title = function() return status:GetText() end })
 
     function f:Refresh()
         shelf:Refresh()

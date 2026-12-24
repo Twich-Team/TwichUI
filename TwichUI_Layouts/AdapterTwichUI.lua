@@ -62,11 +62,20 @@ A.PLACES = {
     ["healer-watch"] = { path = { "ui", "healerWatch" }, kind = "point", label = "Healer Watch" },
     ["training-card"] = { path = { "ui", "trainingPosition" }, kind = "top", label = "New training card", fromRect = true },
     ["welcome-back"] = { path = { "ui", "welcomeBackPlace" }, kind = "top", label = "Welcome back card", fromRect = true },
-    -- timeflow/Unlock.lua; echoes/Display.lua
+    -- timeflow/Unlock.lua
     ["timeflow"] = { path = { "ui", "timeflow" }, kind = "center", within = true, label = "Timeflow" },
-    ["echoes-of-faith"] = { path = { "ui", "echoes" }, kind = "point", label = "Echoes of Faith" },
 }
 function A.Positions() return A.PLACES end
+
+-- The Echoes of Faith tracker card is retired: layouts saved with it still read, and these entries are passed over.
+local RETIRED_PLACES = { ["echoes-of-faith"] = true }
+local RETIRED_GROUPS = { echoesTrackerText = true }
+local RETIRED_KEYS = { ["echoes.visibility"] = true, ["echoes.hideIdle"] = true, ["echoes.debug"] = true }
+local function Retired(unit)
+    if type(unit) ~= "string" then return false end
+    local key = unit:match("^twichui:ui%.(echoes%.%w+)$")
+    return unit == "twichui:place.echoes-of-faith" or key ~= nil and (RETIRED_KEYS[key] or key:find("^echoes%.text") ~= nil)
+end
 local function PlaceUnit(id) return PREFIX .. "place." .. id end
 local function PlaceOf(unit) local id = type(unit) == "string" and unit:match("^twichui:place%.(.+)$") return id and A.PLACES[id] and id end
 A.PlaceOf = PlaceOf
@@ -231,7 +240,8 @@ function A.Normalize(fragment, ctx)
         if type(fragment.places) ~= "table" then P.add("not-table", ctx.where .. ".places")
         else
             for id, v in pairs(fragment.places) do
-                if not A.PLACES[id] then P.add("unknown-unit", ctx.where .. ".places." .. tostring(id))
+                if RETIRED_PLACES[id] then -- passed over
+                elseif not A.PLACES[id] then P.add("unknown-unit", ctx.where .. ".places." .. tostring(id))
                 elseif v == LY.REMOVE or PlaceValueOk(id, v) then units[PlaceUnit(id)] = v
                 else P.add("bad-value", PlaceUnit(id)) end
             end
@@ -245,7 +255,8 @@ function A.Normalize(fragment, ctx)
     for gid, slots in pairs(groups or {}) do
         local where = ctx.where .. ".groups." .. tostring(gid)
         local g = type(gid) == "string" and TC().Group(gid)
-        if not g then P.add("unknown-group", where)
+        if RETIRED_GROUPS[gid] then -- passed over
+        elseif not g then P.add("unknown-group", where)
         elseif g.custom then P.add("not-yet", where)   -- a list group: replaced whole, which needs its own apply
         elseif type(slots) ~= "table" then P.add("not-table", where)
         else
@@ -260,7 +271,8 @@ function A.Normalize(fragment, ctx)
                             if more and more.layout and more.group == gid then f = more end
                         end
                         local unit = f and (PREFIX .. PathOf(f))
-                        if not f then P.add("unknown-unit", where .. "." .. tostring(slot) .. "." .. tostring(key))
+                        if not f and RETIRED_KEYS[slot .. "." .. tostring(key)] then -- passed over
+                        elseif not f then P.add("unknown-unit", where .. "." .. tostring(slot) .. "." .. tostring(key))
                         elseif not fields[PathOf(f)] then P.add("not-managed", unit)
                         elseif v == LY.REMOVE then units[unit] = LY.REMOVE
                         elseif not TC().ValueOk(f, v) then P.add("bad-value", unit)
@@ -281,7 +293,8 @@ function A.Normalize(fragment, ctx)
     -- default of the TwichUI installed). Places can't be reset: a feature's default place isn't a value TwichUI can name.
     if fragment.reset ~= nil then
         LY.ResetList(fragment.reset, ctx, function(unit, where)
-            if PlaceOf(unit) then P.add("reset-unsupported", where)
+            if Retired(unit) then -- passed over
+            elseif PlaceOf(unit) then P.add("reset-unsupported", where)
             elseif not A.FieldOf(unit) then P.add("not-managed", where)
             elseif units[unit] ~= nil then P.add("reset-and-set", where)
             else units[unit] = LY.DEFAULT end

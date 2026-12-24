@@ -370,32 +370,6 @@ if R.HealerWatch then
             end
         end))
 end
-if R.EchoesConfig then
-    local EC = function() return R.EchoesConfig end
-    PointPlace({ id = "twichui.echoesTracker", name = "Echoes of Faith tracker", category = "Combat", icon = "echoesOfFaith",
-        page = "echoesOfFaith" }, EC, function() return R.EchoesConfig.SetPlace end, 252, 96, nil,
-        R.EchoesDisplay and R.EchoesModel and R.EchoesSim and Sampler(function(holder)
-            local panel = R.EchoesDisplay.Create(holder)
-            return function(v)
-                -- a Prayer of Mending with four charges left, on a made-up ally
-                local M, model, now = R.EchoesModel, R.EchoesModel.New(), 100
-                local person = R.EchoesSim.PEOPLE[1]
-                M.Cast(model, now - 5, person)
-                M.Observe(model, now, { readable = true, ownCount = 1, others = 0, own = { guid = person.guid,
-                    name = person.name, unit = person.unit, charges = 4, duration = 30, expiresAt = now + 25 } })
-                local cfg = R.EchoesConfig.Snapshot()
-                cfg.opacity = v.opacity or cfg.opacity
-                R.EchoesDisplay.Render(panel, M.View(model, now), cfg)
-                panel:ClearAllPoints()
-                panel:SetPoint("TOPLEFT")
-                panel:SetScale(1)
-                panel:SetAlpha(cfg.opacity / 100)
-                panel:Show()
-                return panel:GetWidth(), panel:GetHeight(), v.scale / 100
-            end
-        end))
-end
-
 ---------------------------------------------------------------------------
 -- Class resource bars, cozy bag button, dungeon tracker
 ---------------------------------------------------------------------------
@@ -699,7 +673,6 @@ local FRAMES = {
     ["twichui.lootRolls"] = Named("TwichUILootCards"),
     ["twichui.timeflow"] = Named("TwichUITimeflow"),
     ["twichui.healerWatch"] = function() return { R.HealerDisplay and R.HealerDisplay.Frame() } end,
-    ["twichui.echoesTracker"] = function() return { R.EchoesDisplay and R.EchoesDisplay.Frame() } end,
     ["twichui.classBars.main"] = function() return { (R.ClassBars.Frames and R.ClassBars.Frames()) } end,
     ["twichui.classBars.aux"] = function()
         if not R.ClassBars.Frames then return {} end
