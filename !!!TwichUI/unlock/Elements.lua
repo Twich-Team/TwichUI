@@ -705,7 +705,6 @@ local FRAMES = {
     ["twichui.lootRolls"] = Named("TwichUILootCards"),
     ["twichui.timeflow"] = Named("TwichUITimeflow"),
     ["twichui.healerWatch"] = function() return { R.HealerDisplay and R.HealerDisplay.Frame() } end,
-    ["twichui.echoesTracker"] = function() return { R.EchoesDisplay and R.EchoesDisplay.Frame() } end,
     ["twichui.classBars.main"] = function() return { (R.ClassBars.Frames and R.ClassBars.Frames()) } end,
     ["twichui.classBars.aux"] = function()
         if not R.ClassBars.Frames then return {} end
