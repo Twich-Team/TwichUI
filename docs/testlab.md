@@ -62,6 +62,9 @@ Every case declares a class, and the registry refuses a case without one.
 | `readonly` | Read live game state or real saved data. |
 | `guided` | Asks the player to put the pointer somewhere, then **reads** what the client reports (`GetMouseFoci`, rectangles, flags). Never clicks, writes or sends. Its input is the one temporary key binding described below, or (milestone 6) a **click the player makes on a Lab-made test frame**, which the frame only counts. Its category is never ticked for the player, and an unqualified `TL.Select()` leaves it out. |
 
+**Skipped and unavailable.** `t:Skip` is a choice not to run; `t:Unavailable` says that what the case needs is not there
+(an addon or module is off or missing). Both report as skipped; the Developer Lab's Tests tab counts them apart.
+
 **Running one case.** `TL.SelectCase(id, chosen)` returns a one-item list for `Runner.Start` (`opts.only = id`); the report's run line then reads `run: individual case <id>`. A case of an opt-in group is refused (`"optin"`) unless its group is ticked, so `devdata`, `owned` and `guided` cases keep their opt-in. In the window: select a row of the table and press **Run case** (that case runs again, alone), or use the **Run** button beside a case in a one-case-at-a-time group (below). The runner refuses a second run while one is active, and Stop works as for a group.
 
 **One-case-at-a-time groups.** `TL.Category{ manual = true }` (implies opt-in) is a guided workflow: `TL.Select` leaves its cases out even when the group is named, so no group run can chain them. The sidebar lists its cases in step order (`step`, `about`) each with a Run button, enabled once the group is ticked; after a case ends, its `after` text is shown as the next step.

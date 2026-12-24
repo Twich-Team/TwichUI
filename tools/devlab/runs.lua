@@ -11,8 +11,8 @@ print(("%d saved runs"):format(#runs))
 for i = math.max(1, #runs - count + 1), #runs do
     local r = runs[i]
     if r.kind == "tests" then
-        print(("\n%s  tests: %d run, %d passed, %d failed, %d skipped (%s). TwichUI %s %s, client %s build %s"):format(r.at, r.tests,
-            r.pass, r.failed, r.skipped, tostring(r.ended), tostring(r.addon), tostring(r.revision or ""), tostring(r.client), tostring(r.build)))
+        print(("\n%s  tests: %d run, %d passed, %d failed, %d skipped, %d unavailable (%s). TwichUI %s %s, client %s build %s"):format(r.at, r.tests,
+            r.pass, r.failed, r.skipped, r.unavailable or 0, tostring(r.ended), tostring(r.addon), tostring(r.revision or ""), tostring(r.client), tostring(r.build)))
         for _, x in ipairs(r.others or {}) do print(("  %s %s: %s"):format(x.status, x.id, tostring(x.detail or ""))) end
     else
     print(("\n%s  %s: %d scenarios, %d with problems. TwichUI %s %s, client %s build %s%s"):format(r.at, r.kind, r.scenarios,

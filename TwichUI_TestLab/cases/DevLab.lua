@@ -12,7 +12,7 @@ TL.Case{ id = "devlab.scenarios", cat = "devlab", class = "readonly", budget = 3
         C_AddOns.LoadAddOn("TwichUI_DeveloperLab")
     end
     local DL = R.DevLab
-    if not (DL and DL.scenarioOrder) then t:Note("The Developer Lab is not installed or not loaded."); t:Check(true, "read"); return end
+    if not (DL and DL.scenarioOrder) then t:Unavailable("The Developer Lab is not installed or not loaded.") end
     for _, id in ipairs(DL.scenarioOrder) do
         local run = DL.NewRun(id)
         run:Finish()

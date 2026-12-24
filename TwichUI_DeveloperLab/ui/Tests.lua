@@ -48,14 +48,15 @@ local function Cases(group)
 end
 
 local function Tally(list)
-    local t = { total = 0, pass = 0, failed = 0, skipped = 0, waiting = 0 }
+    local t = { total = 0, pass = 0, failed = 0, skipped = 0, unavailable = 0, waiting = 0 }
     for _, c in ipairs(list) do
         local r = view.byId[c.id]
         t.total = t.total + 1
         local s = r and r.status
         if s == "pass" then t.pass = t.pass + 1
         elseif s == "fail" or s == "error" or s == "timeout" then t.failed = t.failed + 1
-        elseif s == "skipped" then t.skipped = t.skipped + 1
+        elseif s == "skipped" then
+            if r.unavailable then t.unavailable = t.unavailable + 1 else t.skipped = t.skipped + 1 end
         else t.waiting = t.waiting + 1 end
     end
     return t
@@ -67,7 +68,8 @@ local function Matches(case)
     local r = view.byId[case.id]
     if view.filter == "failed" and not Failed(r) then return false end
     if view.filter == "pass" and not (r and r.status == "pass") then return false end
-    if view.filter == "skipped" and not (r and r.status == "skipped") then return false end
+    if view.filter == "skipped" and not (r and r.status == "skipped" and not r.unavailable) then return false end
+    if view.filter == "unavailable" and not (r and r.unavailable) then return false end
     local text = (case.id .. " " .. (r and tostring(r.detail or "") or "")):lower()
     for word in view.query:lower():gmatch("%S+") do
         if not text:find(word, 1, true) then return false end
@@ -75,7 +77,10 @@ local function Matches(case)
     return true
 end
 
-local function Word(r) return r and Lab().View.Word(r) or "Not run" end
+local function Word(r)
+    if not r then return "Not run" end
+    return r.unavailable and "Unavailable" or Lab().View.Word(r)
+end
 
 local function DrawDetails()
     local d, lines = page.details, {}
@@ -91,7 +96,7 @@ local function DrawDetails()
             lines[1] = "Not run yet."
         else
             local x = Lab().View.Details(r)
-            lines[#lines + 1] = x.word .. (x.duration ~= "" and (" in " .. x.duration) or "") .. ". " .. x.kindNote
+            lines[#lines + 1] = Word(r) .. (x.duration ~= "" and (" in " .. x.duration) or "") .. ". " .. x.kindNote
             lines[#lines + 1] = x.headline
             if x.body then lines[#lines + 1] = x.body end
             for i = 2, #x.fails do lines[#lines + 1] = "Also: " .. x.fails[i] end
@@ -151,7 +156,7 @@ local function Draw()
     elseif done == 0 then
         page.summary:SetText(("%d tests, not run yet."):format(t.total))
     else
-        page.summary:SetText(("%d passed, %d failed, %d skipped%s"):format(t.pass, t.failed, t.skipped,
+        page.summary:SetText(("%d passed, %d failed, %d skipped, %d unavailable%s"):format(t.pass, t.failed, t.skipped, t.unavailable,
             t.waiting > 0 and (", " .. t.waiting .. " not run") or ""))
     end
     UI.Paint(page.summary, t.failed > 0 and "error" or "bodyText")
@@ -214,8 +219,8 @@ local function Build(panel)
     page.run = Add("Run all", 110, function() T.Run() end, "primary")
     page.again = Add("Re-run failed", 130, function() T.RunFailed() end)
     page.stop = Add("Stop", 80, T.Stop)
-    local chips = C.Segmented(ctx, panel, 340, { { value = "all", label = "All" }, { value = "failed", label = "Failed" },
-        { value = "pass", label = "Passed" }, { value = "skipped", label = "Skipped" } }, view.filter,
+    local chips = C.Segmented(ctx, panel, 460, { { value = "all", label = "All" }, { value = "failed", label = "Failed" },
+        { value = "pass", label = "Passed" }, { value = "skipped", label = "Skipped" }, { value = "unavailable", label = "Unavailable" } }, view.filter,
         function(v) view.filter = v; Draw() end, { height = 28 })
     chips:SetPoint("TOPLEFT", x + 14, 0)
     local search = C.Input(ctx, panel, 260, "", function(text) view.query = text or ""; Draw() end)

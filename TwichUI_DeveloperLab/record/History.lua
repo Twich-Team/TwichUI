@@ -121,13 +121,16 @@ function H.Tests(sum)
     local client, build = "?", "?"
     if GetBuildInfo then client, build = GetBuildInfo() end
     local version, revision = H.Addon()
-    local others, c = {}, sum.counts
+    local others, c, unavailable = {}, sum.counts, 0
     for _, r in ipairs(sum.results) do
-        if r.status ~= "pass" then others[#others + 1] = { id = r.id, status = r.status, detail = r.detail and Scrub(r.detail) or nil } end
+        if r.unavailable then unavailable = unavailable + 1 end
+        if r.status ~= "pass" then
+            others[#others + 1] = { id = r.id, status = r.unavailable and "unavailable" or r.status, detail = r.detail and Scrub(r.detail) or nil }
+        end
     end
     local record = { schema = H.SCHEMA, kind = "tests", at = date and date("%Y-%m-%d %H:%M:%S") or "?", client = client, build = build,
         addon = version, revision = revision, lab = DL.VERSION, ended = sum.ended, tests = #sum.results, pass = c.pass,
-        failed = c.fail + c.error + c.timeout, skipped = c.skipped, others = others }
+        failed = c.fail + c.error + c.timeout, skipped = c.skipped - unavailable, unavailable = unavailable, others = others }
     list[#list + 1] = record
     while #list > H.KEEP do table.remove(list, 1) end
     return record

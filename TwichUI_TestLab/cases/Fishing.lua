@@ -121,7 +121,7 @@ end }
 -- The decision table (pure: explicit contexts, nothing read from the game). Needs TwichUI Fishing loaded.
 TL.Case{ id = "fishing.decide.table", cat = "fishing", class = "pure", budget = 2, run = function(t)
     local F = R.Fishing
-    if not (F and F.Action and F.Action.Decide) then t:Skip("TwichUI Fishing is not loaded") return end
+    if not (F and F.Action and F.Action.Decide) then t:Unavailable("TwichUI Fishing is not loaded") return end
     local D = F.Action.Decide
     local equip = { kind = "equip", bag = 0, slot = 1 }
     local lure = { kind = "lure", bag = 0, slot = 2 }
