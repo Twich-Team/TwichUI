@@ -111,3 +111,10 @@ Finish with `/tui timeflow report` and `/tuidiag` (operation `timeflow.update`),
 - A recharge counts as a real completion at once, because the global cooldown never applies to it.
 - Equipped trinkets are only shown when they are on an action bar; the client offers addons no other duration object for items.
 - Still missing: final art (rail, NOW, glow, particles and class touches are placeholders made by tools/make_timeflow_art.py). The "what's new" page is headed 2.6 and still lists the 2.5 entries; trim them at release time if wanted.
+
+## Confirmed in game (December 24, client 1.60.1.71619, Priest)
+
+- Second real fight, on the build with the re-check fix (hu0frg 0c8790bb): 7 starts, 5 completed, 2 still running, none ended silently, none picked up as already running, no unknown reads and no errors. The owner saw no icon flashing.
+- Durations are hidden in combat as expected (179 hidden, 6 readable) and icons still travel.
+- This character has no abilities with charges, so charge behavior is still unproven.
+- Not yet confirmed: ready alert timing, resets, potions and trinkets, visibility options, suggested spell names.
