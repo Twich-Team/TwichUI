@@ -198,11 +198,15 @@ function W.RefreshList()
     local y, n, heads, last = 0, 0, S.heads, nil
     local used, h = {}, 0
     -- your own recordings first, where they are found
-    local ids = {}
-    for _, first in ipairs({ true, false }) do
-        for _, id in ipairs(DL.scenarioOrder) do
-            if (DL.scenarios[id].category == "recordings") == first then ids[#ids + 1] = id end
-        end
+    -- then one heading per feature, however the files happened to register them
+    local ids, order, group = {}, { "recordings" }, { recordings = {} }
+    for _, id in ipairs(DL.scenarioOrder) do
+        local c = DL.scenarios[id].category
+        if not group[c] then group[c] = {}; order[#order + 1] = c end
+        group[c][#group[c] + 1] = id
+    end
+    for _, c in ipairs(order) do
+        for _, id in ipairs(group[c]) do ids[#ids + 1] = id end
     end
     for _, id in ipairs(ids) do
         local s = DL.scenarios[id]

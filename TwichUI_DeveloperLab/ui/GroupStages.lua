@@ -79,7 +79,7 @@ UI.Stage("glows", {
             local b = UI.Frame(stage)
             b:SetSize(52, 52)
             b:SetPoint("CENTER", (i - 3.5) * 66, 0)
-            UI.Fill(b, "inputBackground", 1)
+            UI.Fill(b, "inputBackground", 1, "BACKGROUND")
             b.icon = b:CreateTexture(nil, "ARTWORK")
             b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
             b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)

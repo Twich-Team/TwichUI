@@ -7,8 +7,8 @@ local box, note, mode = nil, nil, "text"
 local function Environment()
     local version, build = "?", "?"
     if GetBuildInfo then local v, b = GetBuildInfo(); version, build = v, b end
-    return ("in game %s build %s, addon revision %s"):format(version, build,
-        (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("!!!TwichUI", "X-TwichUI-Revision")) or "?")
+    return ("in game %s build %s, TwichUI %s"):format(version, build,
+        (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("!!!TwichUI", "Version")) or "?")
 end
 
 local function Text()
