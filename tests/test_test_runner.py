@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 import zipfile
 from unittest import mock
@@ -166,29 +167,36 @@ class Fails(unittest.TestCase):
         code = ('import subprocess,time; from pathlib import Path; '
                 'p=subprocess.Popen(["sleep","30"]); '
                 f'Path({str(pid_file)!r}).write_text(str(p.pid)); time.sleep(30)')
-        status, output, timed_out = self.processes.run([sys.executable, '-c', code], self.repo, os.environ.copy(), .3)
+        # Long enough that a busy machine has started both processes; both would still sleep for 30 s.
+        status, output, timed_out = self.processes.run([sys.executable, '-c', code], self.repo, os.environ.copy(), 3)
         self.assertTrue(timed_out)
         self.assertNotEqual(status, 0)
         pid = int(pid_file.read_text())
         self.assertDescendantStopped(pid)
 
-    def assertDescendantStopped(self, pid):
+    def assertDescendantStopped(self, pid, wait=5):
         stat = Path(f'/proc/{pid}/stat')
-        try:
-            state = stat.read_text().split()[2]
-        except (FileNotFoundError, ProcessLookupError):
-            state = None  # Reaped before open (ENOENT) or during read (ESRCH).
-        # Linux can expose EXIT_DEAD (X) briefly while the killed task is reaped.
+        deadline = time.monotonic() + wait
+        while True:
+            try:
+                state = stat.read_text().split()[2]
+            except (FileNotFoundError, ProcessLookupError):
+                state = None  # Reaped before open (ENOENT) or during read (ESRCH).
+            # Linux can expose EXIT_DEAD (X) briefly while the killed task is reaped. A killed task can also still be
+            # running its exit for a moment after it has closed the pipe we waited on, so give it time to finish.
+            if state in (None, 'Z', 'X') or time.monotonic() >= deadline:
+                break
+            time.sleep(.02)
         self.assertIn(state, (None, 'Z', 'X'), 'descendant is still running')
 
     def test_descendant_check_accepts_dead_states_and_rejects_live_states(self):
         for state in ('Z', 'X', 'R', 'S', 'D', 'T', 't', 'I'):
             with self.subTest(state=state), mock.patch.object(Path, 'read_text', return_value=f'123 (sleep) {state} 0'):
                 if state in ('Z', 'X'):
-                    self.assertDescendantStopped(123)
+                    self.assertDescendantStopped(123, wait=0)
                 else:
                     with self.assertRaisesRegex(AssertionError, 'descendant is still running'):
-                        self.assertDescendantStopped(123)
+                        self.assertDescendantStopped(123, wait=0)
         for error in (FileNotFoundError, ProcessLookupError):
             with self.subTest(error=error), mock.patch.object(Path, 'read_text', side_effect=error):
                 self.assertDescendantStopped(123)
