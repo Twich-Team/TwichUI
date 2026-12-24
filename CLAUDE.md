@@ -22,6 +22,10 @@ TwichUI is a native WoW: Forever addon (Lua 5.1). Start with [AGENTS.md](AGENTS.
 
 Follow the handoff's remote/local steps. Develop and commit within `feat/settings-center`, push intentional owner-authorized implementation checkpoints normally to `origin`, and report the exact verified remote SHA. Do not merge, force push, tag, publish or expand into another batch without owner direction. Use the tracked assets and docs; the cloud checkout lacks the owner's WSL game installation and private evidence. Ask the owner to synchronize and deploy through `tools/deploy.sh` when ready for native review. The established [test and live-client workflow](docs/testing.md#live-client-review) applies at the appropriate milestone.
 
+## Design Studio first (standing owner rule)
+
+Every interface, in settings and in gameplay, uses the Design Studio's assets, styles and components first: the factories in `!!!TwichUI/design` and the tokens behind them (color roles, typography roles, sizes), as the Design Studio draws them, with their own states. Do not add local borders, outlines, fills, color values or font sizes, or rebuild a component from its art. Where no component exists, say so to the owner instead of inventing one. Player-chosen colors and textures and game data colors (item quality, coins) stay. Compare new work with the Design Studio's samples at full size before reporting it. See [shared APIs](docs/design-system/shared-api.md).
+
 ## Production assets
 
 Only artwork actively used by supported production features is distributed. Follow [asset rules](docs/asset-rules.md): production art lives in the addon folders' `media/`, source art in `assets/`, superseded art in `assets/archive/`, references in `docs/`. Run `python3 tools/asset_audit.py --check` after changing art.

@@ -49,6 +49,10 @@ The [current handoff](docs/settings-center-handoff.md) is the continuation autho
 
 The owner's rapid visual-development direction permits narrowly scoped loading, syntax and changed-behavior checks, plus essential data/protected-action safeguards. Defer full regression, simulator and CI qualification until visual approval and the integration/release gate; maintain appropriate regression coverage. Continue in coordinated feature batches, never infer visual approval from successful diagnostics, and keep owner checkpoints brief (progress, issues, required owner involvement, next goal). For owner-authorized cloud implementation checkpoints on `feat/settings-center`, use ordinary commits and pushes, verify the remote SHA and update the handoff. Local deployment and native captures remain owner-directed. No merge, force push, tag or publication without distinct authorization.
 
+## Design Studio first (standing owner rule)
+
+Every interface, in settings and in gameplay, uses the Design Studio's assets, styles and components first: the factories in `!!!TwichUI/design` and the tokens behind them (color roles, typography roles, sizes), as the Design Studio draws them, with their own states. Do not add local borders, outlines, fills, color values or font sizes, or rebuild a component from its art. Where no component exists, say so to the owner instead of inventing one. Player-chosen colors and textures and game data colors (item quality, coins) stay. Compare new work with the Design Studio's samples at full size before reporting it. See [shared APIs](docs/design-system/shared-api.md).
+
 ## Production assets
 
 Only artwork actively used by supported production features is distributed. Follow [asset rules](docs/asset-rules.md): production art lives in the addon folders' `media/`, source art in `assets/`, superseded art in `assets/archive/`, references in `docs/`. Run `python3 tools/asset_audit.py --check` after changing art.
