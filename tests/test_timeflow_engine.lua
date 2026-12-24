@@ -1,6 +1,6 @@
 -- Timeflow's addon rules with a stand-in client: configuration, time scale, provider states and sample playback.
 -- It says nothing about how the real client behaves.
-local ROOT = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./tests/"
+local ROOT = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
 local DIR = ROOT .. "../!!!TwichUI/timeflow/"
 local now, combat = 100, false
 local cooldown
