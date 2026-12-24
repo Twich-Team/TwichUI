@@ -56,6 +56,7 @@ function P.SetTracked(list)
         previous[key] = nil
         if e.base ~= c.id then e.base, e.id = c.id, c.id end
         e.source, e.slot, e.texture = c.source, c.slot, c.icon
+        e.index = #out + 1
         e.lane, e.ready, e.countdown = c.lane, c.ready, c.countdown
         out[#out + 1] = e
     end

@@ -40,7 +40,7 @@ function Methods:Entry(i, spec)
     local own = self.tracked and self.tracked[(i - 1) % math.max(1, #self.tracked) + 1]
     if own and i > #self.tracked then own = nil end
     return {
-        key = "sample:" .. i, texture = own and own.icon or ("Interface\\Icons\\" .. ICONS[(i - 1) % #ICONS + 1]),
+        key = "sample:" .. i, index = i, texture = own and own.icon or ("Interface\\Icons\\" .. ICONS[(i - 1) % #ICONS + 1]),
         lane = own and own.lane or LANE[(i - 1) % #LANE + 1], ready = spec.ready or (own and own.ready) or "pulse",
         countdown = not own or own.countdown, stacks = spec.stacks, length = spec[2], start = spec[1],
         state = spec.held and "held" or "riding", preview = spec[1],

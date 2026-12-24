@@ -8,9 +8,9 @@ C.DEFAULTS = {
     preset = "precision", theme = "auto", classArt = true, particles = true, flashes = true, sounds = true,
     reducedMotion = false, intensity = 70,
     width = 440, iconSize = 28, laneHeight = 40, iconGap = 2, direction = "left", nowPosition = 16,
-    horizon = "120", scale = "adaptive", history = 56, layering = "flat", visibility = "always",
+    horizon = "120", scale = "adaptive", history = 56, layering = "stagger", visibility = "always",
     countdown = true, ticks = true, nowLabel = true, font = "Friz Quadrata TT", fontSize = 11, textColor = "FFF2E6C8",
-    nowColor = "theme", iconBorder = "brass", background = 35, railOpacity = 90,
+    nowColor = "theme", iconBorder = "brass", background = 0, railOpacity = 90,
     dock = true, dockSide = "before", laneCore = true, laneDefensive = true, laneUtility = true,
     autoTrack = true, minCooldown = 3, items = false, readySound = "Gilded Confirmation 3",
     x = 0, y = -190, frameScale = 100, unlockMode = false,
@@ -28,7 +28,7 @@ C.CHOICES = {
     direction = { { "left", "Right to left" }, { "right", "Left to right" } },
     horizon = { { "30", "30 seconds" }, { "60", "1 minute" }, { "120", "2 minutes" }, { "300", "5 minutes" } },
     scale = { { "adaptive", "Adaptive (more room for soon)" }, { "linear", "Linear (even time)" } },
-    layering = { { "flat", "One line" }, { "stagger", "Stagger icons" } },
+    layering = { { "flat", "One line" }, { "stagger", "Two rows" }, { "triple", "Three rows" } },
     visibility = { { "always", "Always" }, { "busy", "When cooling down or in combat" }, { "combat", "Only in combat" } },
     iconBorder = { { "brass", "Aged brass" }, { "dark", "Dark edge" }, { "none", "None" } },
     dockSide = { { "before", "Beside NOW" }, { "above", "Above" }, { "below", "Below" } },
@@ -42,11 +42,11 @@ C.BEHAVIORS = { { "fade", "Fade" }, { "pulse", "Pulse & fade" }, { "sound", "Sou
 -- A preset is a bundle of appearance values, never filters, abilities or position
 C.PRESETS = {
     minimal = { width = 360, iconSize = 22, laneHeight = 32, countdown = false, ticks = false, nowLabel = false,
-        background = 0, iconBorder = "dark", history = 32, dock = false, intensity = 30, particles = false },
+        background = 0, iconBorder = "dark", history = 32, layering = "flat", dock = false, intensity = 30, particles = false },
     precision = { width = 440, iconSize = 28, laneHeight = 40, countdown = true, ticks = true, nowLabel = true,
-        background = 35, iconBorder = "brass", history = 56, dock = true, intensity = 70, particles = true },
+        background = 0, iconBorder = "brass", history = 56, layering = "stagger", dock = true, intensity = 70, particles = true },
     command = { width = 520, iconSize = 26, laneHeight = 34, countdown = true, ticks = true, nowLabel = true,
-        background = 55, iconBorder = "brass", history = 56, dock = true, intensity = 60, particles = true },
+        background = 30, iconBorder = "brass", history = 56, layering = "flat", dock = true, intensity = 60, particles = true },
 }
 
 local listeners = {}

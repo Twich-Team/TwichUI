@@ -49,7 +49,7 @@ for key, default in pairs(defaults) do
   n = n + 1
   assert(default == R.DEFAULT_MODULES[key], key .. " default matches a new install")
 end
-assert(n == 90, "every module has a toggle: " .. n)
+assert(n == 91, "every module has a toggle: " .. n)
 assert(defaults.executeRange == false, "execute range is opt-in")
 assert(defaults.barGlows == true, "action bar glows are on by default (each spell can be turned off)")
 assert(defaults.hazardAlerts == false, "hazard alerts are opt-in")
@@ -281,7 +281,7 @@ assert(K.pages.executeRange.def.host and K.rowsById.executeRangeThreshold, "Exec
 
 -- The overview links to one page per feature, in this order; every setting
 -- is on exactly one page (registration above refuses a repeat).
-assert(table.concat(pageOrder, ",") == "Explore TwichUI,What's New,Chat cleaning,Tooltips,Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Markers,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Auraweave — Target Aura Bars,Notifications,Notification appearance,Hazard alerts,Camping bar,Sleeping bag bar,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Cozy Sleeping Bag,RestedXP,Gear comparison,Vendor restocking,Gold Ledger,Quality of life,Food and drink,Addon skins,Profiles,Configuration sharing,Troubleshooting", table.concat(pageOrder, ","))
+assert(table.concat(pageOrder, ",") == "Explore TwichUI,What's New,Chat cleaning,Tooltips,Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Markers,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Auraweave — Target Aura Bars,Timeflow,Notifications,Notification appearance,Hazard alerts,Camping bar,Sleeping bag bar,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Cozy Sleeping Bag,RestedXP,Gear comparison,Vendor restocking,Gold Ledger,Quality of life,Food and drink,Addon skins,Profiles,Configuration sharing,Troubleshooting", table.concat(pageOrder, ","))
 for variable, page in pairs({
   TWICHUI_media = "TwichUI", TWICHUI_quietLogin = "TwichUI", 
   TWICHUI_gearHints = "Gear comparison", TWICHUI_gearTree = "Gear comparison", TWICHUI_gearBagStyle = "Gear comparison",
@@ -396,7 +396,7 @@ do
   -- EllesmereUI's Unlock Mode: off by default, live only while the buttons are on, says what it does and where it stands
   assert(defaults.foodDrinkUnlock == false and c.TwichUIDB.modules.foodDrinkUnlock == false, "the Unlock Mode choice is opt-in")
   local unlockInit
-  for _, i in ipairs(initializers) do if i.setting and i.setting.name == "Use EllesmereUI Unlock Mode" then unlockInit = i end end
+  for _, i in ipairs(initializers) do if i.setting and i.setting.variable == "TWICHUI_foodDrinkUnlock" then unlockInit = i end end
   assert(unlockInit and #unlockInit.modify == 1, "live only while the buttons are on")
   local tip = unlockInit:GetTooltip()
   assert(tip:find("/unlock", 1, true) and tip:find("Edit Mode", 1, true), "the tooltip says how to open it and what happens without it")

@@ -632,7 +632,10 @@ function S.VisualEditor(w, spec)
         U.Place(scenePicker, w, at, 4)
         player = CreateFrame("Frame", nil, w)
         player:Hide()
-        playButton = U.Button(w, "Play", at + 198, 4, 76, function() play(not player:IsShown()) end, "secondary", 28)
+        -- a page with its own playback controls (scenarios.noPlay) does not get a second Play button
+        if not scenes.noPlay then
+            playButton = U.Button(w, "Play", at + 198, 4, 76, function() play(not player:IsShown()) end, "secondary", 28)
+        end
         local elapsed = 0
         player:SetScript("OnUpdate", function(_, step)
             elapsed = elapsed + step
@@ -645,7 +648,7 @@ function S.VisualEditor(w, spec)
         play = function(on)
             elapsed = 0
             player:SetShown(on)
-            playButton:SetLabel(on and "Stop" or "Play")
+            if playButton then playButton:SetLabel(on and "Stop" or "Play") end
         end
         w:HookScript("OnHide", function() play(false) end)
     end

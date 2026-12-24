@@ -57,10 +57,10 @@ def beacon():
     """The NOW marker: a tall needle of light with a small cross flare."""
     x, y = grid(64, 128)
     dx, dy = x - 32, y - 64
-    a = gauss(dx, .9) * gauss(dy, 46) + gauss(dx, 3.5) * gauss(dy, 30) * .35
-    a += gauss(dy, .8) * gauss(dx, 17) * .8
+    a = gauss(dx, .8) * gauss(dy, 50) + gauss(dx, 2.4) * gauss(dy, 30) * .22
+    a += gauss(dy, .6) * gauss(dx, 7) * .55
     r = np.hypot(dx, dy)
-    a += gauss(r, 4.5) + gauss(r, 13) * .3
+    a += gauss(r, 2.8) + gauss(r, 8) * .18
     save("now.tga", a)
 
 
@@ -102,17 +102,28 @@ def leaf():
 
 
 def wisp():
-    """The history trail: smoke that thins out away from NOW (NOW is at the right edge)."""
+    """The history trail: fine strands that thin out away from NOW (NOW is at the right edge)."""
     w, h = 256, 64
     x, y = grid(w, h)
     u = x / w
     a = np.zeros_like(u)
-    for amp, k, phase, weight, width in ((10, 1.3, .2, .5, 2.2), (16, 1.0, 2.4, .32, 3.5), (7, 2.2, 4.1, .4, 1.2),
-                                          (20, .8, 5.2, .18, 6)):
+    for amp, k, phase, weight, width in ((10, 1.3, .2, .75, .75), (16, 1.0, 2.4, .5, .65), (7, 2.2, 4.1, .65, .55),
+                                          (20, .8, 5.2, .32, .7), (4, 3.0, 1.1, .4, .5), (13, 1.7, 3.3, .3, .5)):
         path = 32 + amp * np.sin(k * 2 * np.pi * u + phase) * (1 - u ** 2)
-        a += gauss(y - path, width * (1.4 - u)) * weight
-    a += gauss(y - 32, 3) * u ** 3 * .6
+        a += gauss(y - path, width) * weight
+    a += gauss(y - 32, 1.4) * u ** 3 * .5
     save("wisp.tga", a * u ** 1.6 * np.clip((1 - u) / .03, 0, 1))
+
+
+def panel():
+    """The optional backing: a flat charcoal surface whose edges fade to nothing."""
+    x, y = grid(128, 64)
+
+    def ramp(v):
+        t = np.clip(v, 0, 1)
+        return t * t * (3 - 2 * t)
+
+    save("panel.tga", ramp(np.minimum(x, 128 - x) / 20) * ramp(np.minimum(y, 64 - y) / 16))
 
 
 def rounded(x, y, cx, cy, half, radius):
@@ -177,7 +188,7 @@ def nav_icon():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for make in (strand, beacon, glow, burst, mote, leaf, wisp, border, glyphs, nav_icon):
+    for make in (strand, beacon, glow, burst, mote, leaf, wisp, panel, border, glyphs, nav_icon):
         make()
     total = sum(f.stat().st_size for f in OUT.glob("*.tga"))
     print(f"timeflow art: {len(list(OUT.glob('*.tga')))} files, {total // 1024} KB")
