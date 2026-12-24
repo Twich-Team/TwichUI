@@ -125,7 +125,8 @@ local function ScreenPreview(owner, env)
 end
 
 A.ScreenPreview=ScreenPreview
-function A.Build(parent, width, height, env)
+-- skip: settings the canvas toolbar holds, so the column beside it shows only the rest
+function A.Build(parent, width, height, env, skip)
     local ctx, fields, rows, y, painting = Context(parent), {}, {}, 0, false
     local focusedRow
     local wrapper = C.Frame(ctx,"Frame",parent)
@@ -145,6 +146,7 @@ function A.Build(parent, width, height, env)
         y = y+29
     end
     local function Row(key, label, getter, control, paint)
+        if skip and skip[key] then control:Hide(); return { control = control } end
         local row = CreateFrame("Frame", nil, frame)
         U.Place(row,frame,0,y,width,32)
         row.label=U.Text(row,label,"body",8,0,labelW-12)
@@ -467,6 +469,126 @@ function A.Build(parent, width, height, env)
     function wrapper:Focus(key) return frame:Focus(key) end
     function wrapper:Review(state,arg) return frame:Review(state,arg) end
     return wrapper
+end
+
+-- What the canvas toolbar changes: the tools every TwichUI canvas has. The rest belongs to Foresight.
+A.TOOLBAR = { font = true, textColor = true, textSize = true, textPlace = true, outline = true, size = true }
+
+-- The reminder on the shared Canvas: the game's own renderer on the stage, the common tools above it.
+-- picked(key) says which part was clicked ("text" or "artwork"), so the settings column can show it.
+function A.Canvas(parent, width, height, env, picked)
+    local V = S.Canvas
+    local ctx = Context(parent)
+    local f = C.Frame(ctx, "Frame", parent)
+    f:SetSize(width, height)
+    local screen = ScreenPreview(f, env)
+    local stage, surface, selected, bar
+    local function CanEdit() return Editable(env) and true or false end
+    local function Change(method, ...)
+        if not CanEdit() then return false end
+        local ok = env.change(method, ...)
+        f:Refresh()
+        return ok
+    end
+    local function Set(key) return function(value) return Change(RM.SetDisplay, key, value) end end
+    local function Select(node)
+        selected = node and node.key
+        stage:Select(selected); stage:Refresh()
+        if selected and picked then picked(selected == "artwork" and "artwork" or "text") end
+    end
+    local function Part(key, title, part, sx, sy, level)
+        if not (part and part:IsShown()) then return end
+        local l, t, pl, pt = surface:GetLeft(), surface:GetTop(), part:GetLeft(), part:GetTop()
+        if not (l and t and pl and pt) then return end
+        -- the surface is centred in the stage's box, which is exactly its size
+        return { key = key, title = title, object = key, x = pl - l, y = t - pt, w = part:GetWidth(), h = part:GetHeight(), level = level }
+    end
+    stage = V.Stage({ ctx = ctx, width = width }, f, 0, 0, width, height, {
+        measure = function()
+            local v = env.view()
+            local actual = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+            if not v then surface:Hide(); return 200, 60, actual end
+            local w, h = D.Layout(surface, v)
+            surface:SetScale(1); surface:SetAlpha(v.display.opacity / 100); surface:Show()
+            return w, h, actual
+        end,
+        nodes = function()
+            local out = {}
+            if not env.view() then return out end
+            out[#out + 1] = Part("artwork", "Artwork", surface.art, nil, nil, 6)
+            out[#out + 1] = Part("text", "Text", surface.text, nil, nil, 7)
+            return out
+        end,
+        select = Select,
+        menu = function(node)
+            if not node or not CanEdit() then return {} end
+            if node.key == "artwork" then
+                return { { label = "Choose artwork", value = 1, action = function() if env.openArtwork then env.openArtwork() end end } }
+            end
+            return { { label = "Edit the text", value = 1, action = function() if picked then picked("text") end end } }
+        end,
+        margins = { 80, 90 },
+        idle = function() return "This is the reminder as the game draws it. Click its artwork or text to edit it." end,
+    })
+    surface = D.NewSurface(stage.box); surface:SetPoint("CENTER", stage.box, "CENTER")
+
+    local cx, cy, cw = stage:Chrome(1)
+    local preview = U.Button(f, "Preview on screen", cx, cy, 150, function() screen:Open(false) end, "secondary", 32)
+    local place = U.Button(f, "Place on screen", cx + 156, cy, 130, function() screen:Open(true) end, "secondary", 32)
+    C.Tooltip(ctx, place, { title = "Place reminder", text = "Drag the sample on the game screen and apply the position." })
+    local fit = C.Segmented(ctx, f, 170, Choices({ { "fit", "Fit" }, { "actual", "Actual size" } }), "fit", function(value)
+        if value == "fit" then stage:Fit() else stage:SetZoom(1) end
+    end)
+    U.Place(fit, f, cx + cw - 170, cy)
+    for _, control in ipairs({ preview, place, fit }) do control:SetFrameLevel(f:GetFrameLevel() + 90) end
+
+    cx, cy, cw = stage:Chrome(2)
+    bar = V.ContextBar({ ctx = ctx, width = width }, f, cx, cy, cw, 0)
+    local function Add(control, group, wide, paint)
+        bar:Add(control, { group = group, width = wide, enabled = CanEdit, paint = paint })
+    end
+    local function Fonts()
+        local entries, v = {}, env.view()
+        for _, choice in ipairs(R.MenuStyle.Fonts.Choices(v and v.display.font or "default", { { "default", "Game font (default)" } })) do
+            local path, status = R.MenuStyle.Fonts.Resolve(choice[1], STANDARD_TEXT_FONT or [[Fonts\FRIZQT__.TTF]])
+            entries[#entries + 1] = { id = choice[1], name = choice[2], path = path, category = "Available", missing = status == "missing" }
+        end
+        return entries
+    end
+    local font = C.MediaSelector(ctx, f, 150, "font", "default", Set("font"), { onlyEntries = true, entries = Fonts, default = "default" })
+    Add(font, "font", 150, function() font:SetValue(env.view().display.font) end)
+    local function Number(key, label, group)
+        local lim = RM.LIMITS[key]
+        local holder = CreateFrame("Frame", nil, f); holder:SetSize(142, 30)
+        local caption = C.Text(ctx, holder, "supporting", label, "supportText"); caption:SetPoint("LEFT")
+        local step = C.Stepper(ctx, holder, 104, lim[1], lim[2], 1, lim[1], Set(key))
+        step:SetPoint("RIGHT")
+        Add(holder, group, 142, function() step:SetValue(env.view().display[key]) end)
+    end
+    Number("textSize", "Text", "font")
+    local color = C.ColorPicker(ctx, f, 128, { value = { 1, 1, 1, 1 }, alpha = true,
+        commit = function(r, g, b, a) Change(RM.SetDisplay, "textColor", Hex(r, g, b, a)) end })
+    Add(color, "font", 128, function() color:SetValue(RGBA(env.view().display.textColor)) end)
+    local function Drop(key, wide, group)
+        local drop = C.Dropdown(ctx, f, wide, Choices(RM.CHOICES[key]), nil, Set(key), {})
+        C.Tooltip(ctx, drop, { title = key == "textPlace" and "Text position" or "Text outline" })
+        Add(drop, group, wide, function() drop:SetValue(env.view().display[key]) end)
+    end
+    Drop("textPlace", 110, "align")
+    Drop("outline", 100, "align")
+    Number("size", "Art", "art")
+
+    function f:Refresh()
+        local v = env.view()
+        screen:Refresh()
+        stage:Select(selected)
+        stage:Refresh()
+        if v then bar:Paint() end
+        preview:SetEnabled(v ~= nil and not S.reviewPrivacy)
+        place:SetEnabled(v ~= nil and CanEdit())
+    end
+    function f:Screen(place_) return screen:Open(place_) end
+    return f
 end
 
 local BACKGROUNDS={{"landscape","Scene"},{"dark","Dark"},{"transparent","Transparent"},{"parchment","Parchment"}}
