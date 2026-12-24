@@ -177,7 +177,9 @@ local function Menu() return rawget(_G, "TwichUISettingsMenu") end
 
 function Lab.Open(page)
     local R = TwichUI
-    local ok, why = R:OpenSettings(page)
+    -- These scenarios drive the page window (R.SettingsUI). The Settings Center takes over R:OpenSettings for the
+    -- pages it has, so ask for the page window by name.
+    local ok, why = R:OpenLegacySettings(page)
     Lab.Settle(0.6)   -- the window fades in
     return ok, why, R.SettingsUI.View(page)
 end
