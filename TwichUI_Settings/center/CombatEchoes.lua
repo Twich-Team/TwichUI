@@ -109,7 +109,7 @@ end
 
 local function StatusDetail(parent,width)
     local row=K.rowsById["echoesOfFaith:tracking-now"]
-    local text=U.Text(parent,"", "supporting",0,4,width)
+    local text=U.Text(parent,"", "supporting",0,0,width)
     U.OnRefresh(parent,function() text:SetText(row.detail()) end)
     return 44
 end
@@ -128,7 +128,7 @@ S.Register("echoesOfFaith",function(w)
         previewTitle="Prayer of Mending sample",previewHeight=510,preview=Preview,
         tabs={
             {key="display",label="Display",groups={
-                {title="Tracking",rows={"echoesOfFaith",{id="echoesOfFaith:tracking-now",height=66,controlWidth=225}},after=StatusDetail},
+                {title="Tracking",rows={"echoesOfFaith",{id="echoesOfFaith:tracking-now",height=32,controlWidth=225}},after=StatusDetail},
                 {title="Sounds",description="Each is off until you pick one. They play only for what the game confirmed.",
                     rows={"echoesSoundJump","echoesSoundLast","echoesSoundExpired","echoesSoundLost"}},
                 {title="Reset settings",rows={"echoesOfFaith:echoes-of-faith-settings"}},

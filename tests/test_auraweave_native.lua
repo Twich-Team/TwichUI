@@ -247,6 +247,10 @@ local function Fixture(options)
         end
         for _,fn in ipairs(R.Profiles.changes) do fn(kind) end
     end
+    -- The placement mover is drawn with Design Studio parts, which this harness does not load.
+    local function Part() return frame("Frame") end
+    R.QuietForged={Context=function() return {} end}
+    R.DesignComponents={Fill=Part,Floating=Part,Text=Part}
     R.AuraweaveAppearance={ Create=function(button,w,style,scope)
         assert(w>=100 and w<=700 and type(style)=="table")
         if options.appearanceFailure then error("fixture appearance rejected") end

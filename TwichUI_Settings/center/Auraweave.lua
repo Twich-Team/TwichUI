@@ -125,7 +125,9 @@ local function Sample(parent)
                 if name then out[#out + 1] = { name, C_Spell.GetSpellTexture and id or "INV_Misc_QuestionMark", 18, 12, 0, id } end
             end
             for _, s in ipairs(SAMPLES[polarity]) do
-                if #out < 2 then out[#out + 1] = s end
+                local shown = false
+                for _, o in ipairs(out) do shown = shown or o[1] == s[1] end
+                if #out < 2 and not shown then out[#out + 1] = s end
             end
             return out
         end
@@ -399,9 +401,7 @@ local function DefaultIgnores(parent, width, w, top)
             if group[2] == class[1] then
                 if n == 0 then U.Text(parent, class[2], "controlLabel", 0, y, width); y = y + 24 end
                 local x, row = (n % columns) * (cell + 24), y + math.floor(n / columns) * 34
-                local icon = parent:CreateTexture(nil, "ARTWORK")
-                icon:SetTexture(group[4]); icon:SetTexCoord(.07, .93, .07, .93)
-                U.Place(icon, parent, x, row, 26, 26)
+                U.Place((C.Icon(w.ctx, parent, 26, group[4])), parent, x, row, 26, 26)
                 U.Text(parent, group[3], "body", x + 36, row + 6, cell - 36 - E.SWITCH_W - 8)
                 local key = group[1]
                 local switch = E.Switch(parent, w.ctx, function(value)
@@ -502,7 +502,7 @@ local function SpellColors(parent, width, w)
     local function Row(index)
         local f = C.Frame(w.ctx, "Frame", parent)
         U.Place(f, parent, 0, listTop + (index - 1) * 48, width, 40)
-        f.icon = f:CreateTexture(nil, "ARTWORK"); f.icon:SetTexCoord(.07, .93, .07, .93)
+        f.icon = C.Icon(w.ctx, f, 28, 134400)
         U.Place(f.icon, f, 0, 6, 28, 28)
         local nameWidth = math.max(80, width - 38 - 150 - 140 - 90 - 24)
         f.name = U.Text(f, "", "body", 38, 12, nameWidth)
@@ -514,15 +514,17 @@ local function SpellColors(parent, width, w)
         U.Button(f, "Remove", x + 306, 4, 90, function() Change(index, "remove") end)
         return f
     end
+    local empty = U.Text(parent, "No spells have their own color yet.", "supporting", 0, listTop, width)
     local function Paint()
         local list = Config.CustomList(Config.Get("customSpells")) or {}
+        empty:SetShown(#list == 0)
         for i = 1, Config.CUSTOM_LIMIT do
             local entry = list[i]
             if entry then
                 rows[i] = rows[i] or Row(i)
                 local f, id = rows[i], entry.ids[1]
                 f.name:SetText(C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or ("Spell " .. id))
-                f.icon:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or 134400)
+                f.icon:SetIcon(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or 134400)
                 f.theme:SetValue(entry.theme)
                 local r, g, b = Media.Color(entry.color)
                 f.color:SetValue(r, g, b, 1)
@@ -579,12 +581,15 @@ local function PlayerEffects(parent, width, w)
         local f = C.Frame(w.ctx, "Button", parent)
         U.Place(f, parent, x, listTop + 24 + (index - 1) * ROW, half, ROW - 4)
         f:RegisterForClicks("RightButtonUp")
-        row.icon = f:CreateTexture(nil, "ARTWORK"); row.icon:SetTexCoord(.07, .93, .07, .93)
-        U.Place(row.icon, f, 0, 2, 28, 28)
-        row.name = U.Text(f, "", "body", 36, 1, half - 146)
+        C.RowState(w.ctx, f)
+        row.icon = C.Icon(w.ctx, f, 28, 134400)
+        U.Place(row.icon, f, 6, 2, 28, 28)
+        row.name = U.Text(f, "", "body", 42, 1, half - 152)
         row.name:SetWordWrap(false)
-        row.note = U.Text(f, "", "caption", 36, 17, half - 146)
-        row.button = U.Button(f, "×", half - 100, 3, 100, function() if row.act then row.act() end end, "secondary", 26)
+        row.note = U.Text(f, "", "caption", 42, 17, half - 152)
+        local function Press() if row.act then row.act() end end
+        row.button = U.Button(f, "", half - 100, 3, 100, Press, "secondary", 26)
+        row.cross = U.Place(C.CloseButton(w.ctx, f, Press, 26), f, half - 32, 3, 26, 26)
         row.menu = C.ContextMenu(w.ctx, f, 220, function()
             return row.act and { { label = row.verb, action = row.act } } or {}
         end)
@@ -601,12 +606,12 @@ local function PlayerEffects(parent, width, w)
             if entry then
                 rows[i] = rows[i] or Row(x, i)
                 local row, id = rows[i], entry.id
-                row.icon:SetTexture(SpellIcon(id))
+                row.icon:SetIcon(SpellIcon(id))
                 row.name:SetText(SpellName(id)); row.note:SetText(entry.note)
-                local cross = entry.what == "remove"   -- an × takes off; the other choices are spelled out
-                row.button:SetLabel(cross and "×" or entry.label); row.button:SetWidth(cross and 32 or 100)
-                row.button:ClearAllPoints(); row.button:SetPoint("TOPRIGHT", row.frame, "TOPRIGHT", 0, -3)
-                row.button:SetEnabled(Config.CanEdit())
+                local cross = entry.what == "remove"   -- the close button takes off; the other choices are spelled out
+                if not cross then row.button:SetLabel(entry.label) end
+                row.button:SetShown(not cross); row.cross:SetShown(cross)
+                row.button:SetEnabled(Config.CanEdit()); row.cross:SetEnabled(Config.CanEdit())
                 row.verb, row.act = entry.verb, function() Do(id, entry.what, entry.done) end
                 row.frame:Show()
             elseif rows[i] then rows[i].act = nil; rows[i].frame:Hide() end
