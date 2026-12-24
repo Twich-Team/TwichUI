@@ -145,8 +145,8 @@ tag or publication.
 
 ## Default ignores
 
-`auraweave/Ignores.lua` lists long, out-of-combat buffs left off helpful bars (class buffs by class, food,
-flasks and elixirs, scrolls, world buffs, mounts), with IDs from client build 1.60.1.71427. The player
+`auraweave/Ignores.lua` lists long, out-of-combat buffs left off helpful bars (class buffs by class, food and drink buffs,
+flasks, elixirs and potions, scrolls, world buffs, mounts), with IDs from client build 1.60.1.71427. The player
 turns a group back on under Effects; `defaultsShown` saves those choices. The game applies spell exclusions
 only where it allows identity filtering, such as buffs on friendly players.
 
