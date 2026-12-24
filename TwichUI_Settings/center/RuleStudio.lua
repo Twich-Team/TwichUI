@@ -54,7 +54,9 @@ function RS.New(a, changed)
     -- What the test scenario says about the open rule right now; the rule and the side column show the same answer.
     function studio:Trial()
         local view = a.view()
-        return view and a.scenario and a.scenario.run(view, self.picks) or nil
+        if not (view and a.scenario) then return nil end
+        if self.preset == "now" and a.scenario.now then return a.scenario.now(view) end
+        return a.scenario.run(view, self.picks)
     end
     local identity
     function studio:View() return a.view() end

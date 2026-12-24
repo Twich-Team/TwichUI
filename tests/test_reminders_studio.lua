@@ -38,6 +38,12 @@ local studio = RS.New({ view = function() return open end, scenario = scenario }
 studio:Sync()
 studio.picks.a, studio.preset = "yes", "custom"
 Check(studio:Trial().path[1].state == "success", "the trial uses the player's choice")
+-- "Right now" asks the game instead, and keeps the player's choices for later.
+scenario.now = function() return { path = { { state = "unknown" } } } end
+studio.preset = "now"
+Check(studio:Trial().path[1].state == "unknown" and studio.picks.a == "yes", "now shows the game's answer")
+Check(next(RS.Preset(scenario, {}, "now")) == nil, "now picks nothing")
+studio.preset = "custom"
 open = { id = "r2" }
 studio:Sync()
 Check(studio.preset == "first" and next(studio.picks) == nil, "another rule keeps nothing of it")
