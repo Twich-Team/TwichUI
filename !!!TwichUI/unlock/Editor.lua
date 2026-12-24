@@ -13,7 +13,8 @@ local U, D, C = R.Unlock, R.DesignTheme, R.DesignComponents
 local root, ctx, draft, toolbar, browser, inspector, gridLayer, guideLayer, status
 local proxies, gridLines, guideLines, rows = {}, {}, {}, {}
 local selection, hidden = {}, {}
-local drag, suspended, confirmCancel
+local drag, suspended, confirmCancel, settling
+local toolbarLow
 local options = { grid = true, snap = true, gridSize = 16 }
 local GRID_SIZES = { 8, 16, 32 }
 local Refresh, RefreshInspector, Close   -- (below)
@@ -57,6 +58,7 @@ local function Select(id, add)
     end
     confirmCancel = false
     Say("")
+    if id and #selection == 1 and not drag then Uncover(id) end
     Refresh()
 end
 
@@ -87,6 +89,61 @@ local function Cursor()
     local s = root:GetEffectiveScale()
     local w, h = Screen()
     return x / s - w / 2, y / s - h / 2
+end
+
+-- The client can leave text built or shown under a hidden or unplaced frame without a screen position, so it draws
+-- nothing although its anchors are sound (seen on Forever: the toolbar's words were blank). Setting the same anchors
+-- again asks it to lay them out; done on the next frame, as TwichUI_Settings' U.Settle does.
+local function Reanchor(node)
+    if node:IsObjectType("Line") then return end
+    local count = node:GetNumPoints()
+    if count == 0 or node:GetRect() then return end
+    local points = {}
+    for i = 1, count do
+        local point, to, relative, x, y = node:GetPoint(i)
+        points[i] = { point, to or node:GetParent(), relative, x, y }
+    end
+    node:ClearAllPoints()
+    for _, p in ipairs(points) do node:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+end
+local function Walk(node)
+    Reanchor(node)
+    for _, region in ipairs({ node:GetRegions() }) do
+        if region:IsShown() then Reanchor(region) end
+    end
+    for _, child in ipairs({ node:GetChildren() }) do
+        if child:IsShown() then Walk(child) end
+    end
+end
+local function Settle()
+    if settling then return end
+    settling = true
+    C_Timer.After(0, function()
+        settling = false
+        if root:IsVisible() then Walk(root) end
+    end)
+end
+
+-- The toolbar sits at the top; it can be sent to the bottom so nothing stays out of reach behind it.
+local function DockToolbar(low)
+    toolbarLow = low
+    toolbar:ClearAllPoints()
+    if low then toolbar:SetPoint("BOTTOM", root, "BOTTOM", 0, 40) else toolbar:SetPoint("TOP", root, "TOP", 0, -12) end
+    status:ClearAllPoints()
+    if low then status:SetPoint("BOTTOM", toolbar, "TOP", 0, 6) else status:SetPoint("TOP", toolbar, "BOTTOM", 0, -6) end
+    Settle()
+end
+
+-- Picking an element the toolbar covers moves the toolbar to the other end.
+local function Uncover(id)
+    local v = draft and draft.values[id]
+    if not v then return end
+    local _, h = Screen()
+    local w, th = toolbar:GetSize()
+    local center = toolbarLow and (-h / 2 + 40 + th / 2) or (h / 2 - 12 - th / 2)
+    local x = toolbar:GetCenter()
+    x = x and (x - root:GetWidth() / 2) or 0
+    if math.abs(v.x - x) < (v.w + w) / 2 and math.abs(v.y - center) < (v.h + th) / 2 then DockToolbar(not toolbarLow) end
 end
 
 ---------------------------------------------------------------------------
@@ -349,12 +406,11 @@ local function Cancel()
 end
 
 local function BuildToolbar()
-    toolbar = Panel(660, 66)
-    toolbar:SetPoint("TOP", root, "TOP", 0, -12)
+    toolbar = Panel(698, 52)
     Draggable(toolbar)
     local x = 12
     local function Put(b, w, gap)
-        b:SetPoint("TOPLEFT", x, -10)
+        b:SetPoint("LEFT", x, 0)
         x = x + w + (gap or 6)
         return b
     end
@@ -384,16 +440,20 @@ local function BuildToolbar()
         draft:Mark()
         for _, id in ipairs(selection) do draft:Reset(id) end
         Refresh()
+    end), 32, 6)
+    toolbar.dock = Put(IconButton(toolbar, "move_down", "Move toolbar", "Send the toolbar to the other end of the screen.", function()
+        DockToolbar(not toolbarLow)
     end), 32, 12)
     toolbar.cancel = C.Button(ctx, toolbar, "Cancel", 92, "neutral", Cancel, 30)
     toolbar.save = C.Button(ctx, toolbar, "Save & Lock", 130, "primary", Save, 30)
-    toolbar.save:SetPoint("TOPRIGHT", -12, -10)
+    toolbar.save:SetPoint("RIGHT", -12, 0)
     toolbar.cancel:SetPoint("RIGHT", toolbar.save, "LEFT", -6, 0)
     status = C.Text(ctx, toolbar, "supporting", "", "supportText")
-    status:SetPoint("BOTTOMLEFT", 14, 8)
-    status:SetPoint("BOTTOMRIGHT", -14, 8)
     status:SetJustifyH("CENTER")
     status:SetWordWrap(false)
+    status:SetShadowOffset(1, -1)
+    status:SetShadowColor(0, 0, 0, 1)
+    DockToolbar(false)
 end
 
 local function BuildBrowser()
@@ -680,6 +740,7 @@ function Refresh(light)
         r.eye.glyph:SetAlpha(hidden[r.id] and 0.3 or 1)
     end
     RefreshInspector()
+    Settle()
 end
 
 ---------------------------------------------------------------------------
@@ -772,9 +833,6 @@ function U.Open()
     local first = not toolbar
     draft = U.NewDraft(Screen())
     if R.CloseSettings then R:CloseSettings() end
-    if first then
-        BuildToolbar() BuildBrowser() BuildInspector()
-    end
     selection, hidden = {}, {}
     -- switched-off features start out of the way; the element list brings any of them back
     for _, spec in ipairs(U.Elements()) do
@@ -783,9 +841,13 @@ function U.Open()
     R:On("PLAYER_REGEN_DISABLED", OnCombat)
     R:On("PLAYER_REGEN_ENABLED", OnCombatOver)
     root:Show()
+    if first then
+        BuildToolbar() BuildBrowser() BuildInspector()
+    end
     DrawGrid()
     Refresh()
     Say("Drag to move. Arrow keys nudge (Shift for 10). Nothing is saved until Save & Lock.")
+    Settle()
     return true
 end
 
