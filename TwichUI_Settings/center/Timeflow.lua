@@ -434,7 +434,7 @@ local function Abilities(parent, width, w)
     function paint()
         local list = {}
         for _, e in ipairs(Catalog.Build(false)) do
-            if (filter == "removed") == e.removed and (filter == "all" or filter == "removed" or (filter == "tracked") == e.tracked)
+            if (filter == "removed") == (e.removed == true) and (filter == "all" or filter == "removed" or (filter == "tracked") == e.tracked)
                 and (query == "" or e.name:lower():find(query, 1, true)) then
                 list[#list + 1] = e
             end
