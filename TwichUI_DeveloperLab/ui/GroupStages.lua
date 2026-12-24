@@ -223,8 +223,8 @@ local function DrawTimeflow(target, run, v)
 end
 
 ---------------------------------------------------------------------------
--- The same replay where your Timeflow sits: a copy of the rail owned by the Lab, marked as simulated. The real one
--- is not touched and nothing is saved. It goes away with the window, and as soon as you are in combat
+-- The same replay where your own features sit: copies owned by the Lab, marked as simulated. The real ones are not
+-- touched and nothing is saved. They go away with the window, and as soon as you are in combat
 ---------------------------------------------------------------------------
 local screen, onScreen
 
@@ -236,8 +236,96 @@ local function ScreenOff()
         screen.frame:Hide()
         screen.view:Clear()
         screen.run = nil
-        screen.frame:UnregisterAllEvents()
+        screen.events:UnregisterAllEvents()
+        if screen.buffs then screen.buffs.frame:Hide() end
     end
+end
+
+local function Mark(frame, text)
+    local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetText(text)
+    label:SetTextColor(0.9, 0.66, 0.34)
+    return label
+end
+
+-- what your Auraweave player bars would list: the recorded buffs through your own duration limit, hidden spells
+-- and count (auraweave/Native.lua's query). Longest-remaining order is left to the game, so they stay as recorded
+local function PlayerBars(run, v)
+    local A = R.AuraweaveConfig
+    local ask = R.AuraweavePlayerNative.Query(function(key) return A.Get(key) end).helpful
+    local c, out = ask.candidates, {}
+    for _, a in ipairs(v.buffs) do
+        local id = tonumber((tostring(a.spell):match("^spell:(%d+)$")))
+        local keep = not (c.maxDuration and not (a.duration and a.duration > 0 and a.duration <= c.maxDuration))
+            and not (id and c.excludeSpellIDs and c.excludeSpellIDs[id])
+            and not (id and c.includeSpellIDs and not c.includeSpellIDs[id])
+        if keep and #out < ask.limit then out[#out + 1] = a end
+    end
+    return out
+end
+
+-- returns why nothing is drawn, when nothing is
+local function DrawScreenBuffs(run, v, show)
+    local A = R.AuraweaveConfig
+    local b = screen.buffs
+    local why
+    if not show then why = ""
+    elseif not (R:Enabled("auraweave") and A.Get("playerEnabled") and A.Get("playerHelpful")) then
+        why = "Auraweave's buff bars are off in your settings."
+    end
+    if why then
+        if b then b.frame:Hide() end
+        return why ~= "" and why or nil
+    end
+    if not b then
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:SetFrameStrata("HIGH")
+        local back = f:CreateTexture(nil, "BACKGROUND")
+        back:SetPoint("TOPLEFT", -4, 4); back:SetPoint("BOTTOMRIGHT", 4, -4)
+        back:SetColorTexture(0.04, 0.04, 0.04, 0.85)   -- your real bars may be showing underneath
+        b = { frame = f, rows = {}, label = Mark(f, "SIMULATED buffs") }
+        b.label:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, 6)
+        screen.buffs = b
+    end
+    local style = A.PlayerSnapshot("helpful")
+    local list = PlayerBars(run, v)
+    -- the same anchor your bars resolve to, placed the way Auraweave places them
+    local at = R.AuraweavePlayerPosition.Resolve()
+    local up = A.Get("playerGrow") == "up"
+    local height = math.max(style.height, #list * (style.height + style.spacing) - style.spacing)
+    b.frame:SetScale(A.Get("playerScale") / 100)
+    b.frame:SetSize(at.width, height)
+    b.frame:ClearAllPoints()
+    b.frame:SetPoint(up and "BOTTOM" or "TOP", at.frame, at.manual and "CENTER" or (up and "TOP" or "BOTTOM"),
+        A.Get("playerX"), A.Get("playerY"))
+    b.frame:SetShown(#list > 0)
+    for i = 1, math.max(#list, #b.rows) do
+        local a, row = list[i], b.rows[i]
+        if a and not row then
+            local holder = CreateFrame("Frame", nil, b.frame)
+            holder:SetSize(at.width, style.height)
+            row = { holder = holder, regions = R.AuraweaveAppearance.Create(holder, at.width, style, "helpful", "preview") }
+            b.rows[i] = row
+        end
+        if row then
+            row.holder:SetShown(a ~= nil)
+            if a then
+                local corner = up and "BOTTOMLEFT" or "TOPLEFT"
+                local offset = (i - 1) * (style.height + style.spacing)
+                row.holder:ClearAllPoints()
+                row.holder:SetPoint(corner, b.frame, corner, 0, up and offset or -offset)
+                local parts, left = row.regions, a.expiresAt and math.max(0, a.expiresAt - run.world.now)
+                local full = a.duration and a.duration > 0 and a.duration or 1
+                parts.bar:SetMinMaxValues(0, full)
+                parts.bar:SetValue(left or full)
+                parts.icon:SetTexture(UI.SpellIcon(a.spell))
+                parts.name:SetText(a.name)
+                parts.time:SetText(left and ("%.0f"):format(left) or "")
+                parts.stacks:SetText(a.charges and a.charges > 0 and tostring(a.charges) or "")
+            end
+        end
+    end
+    if #list == 0 then return "No recorded buff passes your Auraweave filters right now." end
 end
 
 local function ScreenOn()
@@ -246,11 +334,11 @@ local function ScreenOn()
         local f = CreateFrame("Frame", nil, UIParent)
         f:SetSize(10, 10)
         f:SetFrameStrata("HIGH")
-        screen = { frame = f, view = R.TimeflowView.New(f), rides = {}, time = 0 }
+        screen = { frame = f, events = CreateFrame("Frame"), view = R.TimeflowView.New(f), rides = {}, time = 0 }
         screen.view.frame:SetPoint("CENTER", f, "CENTER")
         local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         label:SetPoint("BOTTOM", f, "CENTER", 0, 70)
-        label:SetText("SIMULATED: Developer Lab replay")
+        label:SetText("SIMULATED cooldowns")
         label:SetTextColor(0.9, 0.66, 0.34)
     end
     local C = R.TimeflowConfig
@@ -258,8 +346,8 @@ local function ScreenOn()
     screen.frame:SetScale(scale)
     screen.frame:ClearAllPoints()
     screen.frame:SetPoint("CENTER", UIParent, "CENTER", C.Get("x") / scale, C.Get("y") / scale)
-    screen.frame:RegisterEvent("PLAYER_REGEN_DISABLED")
-    screen.frame:SetScript("OnEvent", function()
+    screen.events:RegisterEvent("PLAYER_REGEN_DISABLED")
+    screen.events:SetScript("OnEvent", function()
         ScreenOff()
         if screen.button then screen.button:SetSelected(false) end
     end)
@@ -446,7 +534,10 @@ UI.Stage("replay", { width = 800, height = 450,
         if show.timeflow then DrawTimeflow(stage.rail, run, v) else stage.rail.run = nil end
         if onScreen then
             screen.button = stage.screen
-            DrawTimeflow(screen, run, v)
+            screen.frame:SetShown(show.timeflow == true)
+            if show.timeflow then DrawTimeflow(screen, run, v) else screen.run = nil end
+            local why = DrawScreenBuffs(run, v, show.buffs == true)
+            if why then stage.note:SetText(why) end
         end
     end,
 })
