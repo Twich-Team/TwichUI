@@ -27,7 +27,7 @@ W.__index = W
 
 W.KINDS = { unit = true, leave = true, combat = true, restrict = true, aura = true, unaura = true, cast = true,
     cooldown = true, health = true, death = true, revive = true, power = true, encounter = true, progress = true,
-    glow = true, proc = true, reload = true, marker = true, context = true, chat = true }
+    glow = true, proc = true, reload = true, marker = true, context = true, chat = true, style = true }
 
 function W.New(base)
     return setmetatable({ base = base or 1000, now = base or 1000, units = {}, order = {}, auras = {},
