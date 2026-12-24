@@ -129,6 +129,14 @@ local function Build()
 
     -- Design canvas
     local function Custom() return C().Get("palette", Page.scope) == "custom" end
+    Row("whole", "height", "Bar height", "slider", "Text and icons fit inside the row.")
+    Page.headings[Id("height")] = "Size and spacing"
+    Row("whole", "spacing", "Space between bars", "slider")
+    Page.headings[Id("spacing")] = "Size and spacing"
+    Row("whole", "groupSpacing", "Space between groups", "slider")
+    Page.headings[Id("groupSpacing")] = "Size and spacing"
+    Row("whole", "opacity", "Overall opacity", "slider", "Includes icons and text.")
+    Page.headings[Id("opacity")] = "Size and spacing"
     -- Text for every bar, and the bar's background, sit in the whole design's own panel.
     Row("whole", "backgroundOpacity", "Bar background opacity", "slider", "The strip behind the empty part of each bar. 0 removes it.", nil, "barBackgroundOpacity", "Bar background")
     Row("whole", "backgroundColor", "Bar background color", "color", nil, nil, "barBackgroundColor", "Bar background")
@@ -146,15 +154,8 @@ local function Build()
     Shared("fontPlate", "Text background", "slider", "A soft plate behind each piece of text. 0 is none. It fills the text's slot.")
     Shared("fontPlateColor", "Text background color", "color")
     Shared("fontAlign", "Text alignment", "choice")
+    Row("whole", "stackPlace", "Stack count position", "choice", "Its own place, or after the spell name, as Renew (4).", nil, "barStackPlace", "Text")
 
-    Row("whole", "height", "Bar height", "slider", "Text and icons fit inside the row.")
-    Page.headings[Id("height")] = "Size and spacing"
-    Row("whole", "spacing", "Space between bars", "slider")
-    Page.headings[Id("spacing")] = "Size and spacing"
-    Row("whole", "groupSpacing", "Space between groups", "slider")
-    Page.headings[Id("groupSpacing")] = "Size and spacing"
-    Row("whole", "opacity", "Overall opacity", "slider", "Includes icons and text.")
-    Page.headings[Id("opacity")] = "Size and spacing"
     Row("whole", "motion", "Motion", "choice")
     Page.headings[Id("motion")] = "Motion and ink"
     Row("whole", "motionIntensity", "Motion strength", "slider")
@@ -205,6 +206,9 @@ local function Build()
         { "stacks", "Stacks", "Show stack count" } }) do
         local key, label = region[1], region[2]
         Row(key, key, region[3], "check")
+        if key == "stacks" then
+            Row(key, "stackPlace", "Stack count position", "choice", "Its own place, or after the spell name, as Renew (4).")
+        end
         Row(key, key .. "Style", "Its own text style", "check", "Off follows the text settings for all bars. Changing anything below turns it on.")
         -- Always editable: a part shows the shared value until it is changed, which gives it its own copy.
         local SUFFIXES = { "FontFamily", "FontSize", "FontColor", "FontOutline", "FontShadow", "FontShadowColor",

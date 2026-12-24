@@ -28,6 +28,10 @@ function A.Layout(width, style)
     local s = style or {}
     local w, h = Number(width,240,100,700), Number(s.height,18,14,48)
     local nameOn, timeOn, stacksOn = s.name ~= false, s.duration ~= false, s.stacks ~= false
+    -- A count that reads after the name takes no place of its own.
+    local joined = s.stackPlace == "name" and stacksOn and nameOn
+    local stacksShown = stacksOn
+    if joined then stacksOn = false end
     local count = (nameOn and 1 or 0) + (timeOn and 1 or 0) + (stacksOn and 1 or 0)
     local pad, gap = 4, 3
     -- Reserve readable slots even with a 48px icon requested on a 100px row.
@@ -64,10 +68,10 @@ function A.Layout(width, style)
     local zones = {
         icon=Zone(right and w-iconSize or 0,math.floor((h-iconSize)/2),iconSize,iconSize,s.icon ~= false),
         name=Zone(bx+pad,0,nw,h,nameOn), time=Zone(bx+tx,0,tw,h,timeOn),
-        stacks=Zone(bx+sx,0,sw,h,stacksOn), fill=Zone(bx,0,bw,h,true),
+        stacks=joined and Zone(bx+pad,0,math.ceil(sizes.stacks*2),h,stacksShown) or Zone(bx+sx,0,sw,h,stacksOn), fill=Zone(bx,0,bw,h,true),
         track=Zone(bx,0,bw,h,true), border=Zone(bx,0,bw,h,s.border == true),
     }
-    return {width=w,height=h,barX=bx,barWidth=bw,fontSize=sizes.name,fontSizes=sizes,zones=zones}
+    return {joined=joined,width=w,height=h,barX=bx,barWidth=bw,fontSize=sizes.name,fontSizes=sizes,zones=zones}
 end
 
 function A.Resolve(style, polarity, context)
@@ -179,6 +183,18 @@ function A.Apply(regions, width, style, polarity)
             plate:SetAlpha(text.plate)
             plate:SetShown(zone.shown and text.plate>0)
         end
+    end
+    if g.joined then
+        -- The name takes the width of its own text, which lets the count follow it even when the game keeps both
+        -- to itself: nothing here measures them.
+        local name, count, zone = regions.name, regions.stacks, g.zones.name
+        name:ClearAllPoints()
+        name:SetPoint("LEFT",p,"TOPLEFT",zone.x,-g.height/2)
+        name:SetWidth(0)
+        count:ClearAllPoints()
+        count:SetPoint("LEFT",name,"RIGHT",3,0)
+        count:SetWidth(0)
+        count:SetJustifyH("LEFT")
     end
     Edges(regions.edges,bar,paint.border,s,s.borderColor,Number(s.borderThickness,1,1,3))
     Edges(regions.iconEdges,regions.icon,s.icon ~= false and s.iconBorder == true,s,s.iconBorderColor,math.min(Number(s.iconBorderThickness,1,1,3),math.max(1,g.zones.icon.w)))

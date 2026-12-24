@@ -6,7 +6,7 @@ local U = S.Components
 
 local SAMPLES = {
     harmful = { { "Shadow Word: Pain", "Spell_Shadow_ShadowWordPain", 18, 12, 1, 589 }, { "Holy Fire", "Spell_Holy_SearingLight", 10, 5, 1, 14914 } },
-    helpful = { { "Renew", "Spell_Holy_Renew", 15, 11, 1, 139 }, { "Power Word: Shield", "Spell_Holy_PowerWordShield", 30, 17, 1, 17 } },
+    helpful = { { "Renew", "Spell_Holy_Renew", 15, 11, 3, 139 }, { "Power Word: Shield", "Spell_Holy_PowerWordShield", 30, 17, 1, 17 } },
 }
 local SCENES = { { "mixed", "Both kinds" }, { "harmful", "Harmful effects" }, { "helpful", "Helpful effects" }, { "expiring", "About to expire" } }
 local NAMES = { icon = "Spell icon", name = "Spell name", duration = "Time left", stacks = "Stack count", fill = "Bar fill" }
@@ -96,7 +96,7 @@ local function Sample(parent)
             regions.bar:SetMinMaxValues(0, 1)
             regions.icon:SetTexture(data.icon)
             regions.name:SetText(data.name)
-            regions.stacks:SetText(data.stacks > 1 and tostring(data.stacks) or "")
+            regions.stacks:SetText(data.stacks > 1 and (regions.geometry.joined and "(%d)" or "%d"):format(data.stacks) or "")
             live[#live + 1] = row
             if E then
                 if Still() then E.Stop(regions)
@@ -113,8 +113,11 @@ local function Sample(parent)
                 local z = g.zones[zone]
                 if z and z.shown ~= false and Config.Get(key, data.polarity) and z.w > 0
                     and (key ~= "stacks" or data.stacks > 1) then
+                    local x, wide = z.x, z.w
+                    if g.joined and key == "name" then wide = math.min(wide, regions.name:GetStringWidth() + 2)
+                    elseif g.joined and key == "stacks" then x = x + regions.name:GetStringWidth() + 3 end
                     parts[#parts + 1] = { key = key .. ":" .. i, object = key, element = key, title = NAMES[key],
-                        x = z.x, y = y + z.y, w = z.w, h = z.h, level = 13 }
+                        x = x, y = y + z.y, w = wide, h = z.h, level = 13 }
                 end
             end
         end

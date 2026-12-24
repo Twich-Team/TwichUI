@@ -66,6 +66,9 @@ C.CHOICES.durationFormat={{"native","Compact"},{"twoUnits","Two units"},{"second
 -- The dark behind the glowing art on the filled side of a bar. 0 leaves only the light.
 additions.fillBackOpacity,additions.fillBackColor=100,"FF000000"
 C.COLORS.fillBackColor,C.LIMITS.fillBackOpacity=true,{0,100}
+-- The stack count sits in its own place, or reads after the spell name as "(4)".
+additions.stackPlace="own"
+C.CHOICES.stackPlace={{"own","Its own place on the bar"},{"name","After the name, as (4)"}}
 -- A soft plate behind a piece of text: opacity 0 is off.
 additions.fontPlate,additions.fontPlateColor=0,"FF000000"
 C.COLORS.fontPlateColor,C.LIMITS.fontPlate=true,{0,100}

@@ -134,6 +134,16 @@ local function Initializer(scope, family)
             OptionalFault("duration style",result)
         end
     end
+    local countOptions
+    if style.stacks and style.name and style.stackPlace=="name" then
+        local made,formatter=pcall(function()
+            local f=C_StringUtil.CreateNumericRuleFormatter()
+            f:SetBreakpoints({{threshold=0,format=""},{threshold=2,format="(%d)"}})
+            return f
+        end)
+        if made then countOptions={formatter=formatter}
+        else effectFallback=effectFallback or "stack-format-fallback"; OptionalFault("stack format",formatter) end
+    end
     return function(button)
         -- The callback is allowed only during native allocation, before access
         -- restrictions. Binding consumes these objects; nothing escapes this scope.
@@ -182,7 +192,10 @@ local function Initializer(scope, family)
                     end
                 else button:SetDurationText(text) end
             end
-            if style.stacks then button:SetApplicationCount(assert(regions.stacks)) end
+            if style.stacks then
+                local count=assert(regions.stacks)
+                if not (countOptions and pcall(button.SetApplicationCount,button,count,countOptions)) then button:SetApplicationCount(count) end
+            end
             button:SetDurationBar(assert(regions.bar), { direction = Enum.StatusBarTimerDirection.RemainingTime })
         end)
         if not ok then
