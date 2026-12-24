@@ -64,6 +64,16 @@ otherwise). So a sender who never changed a setting sends its default, and impor
 value back to that default, which is what "the same configuration" means. Values are written as explicit values; a
 `false`, `0` or default is written like any other.
 
+## Size limit and older versions
+
+A receiver refuses an entry with more than `TwichConfig.LIMITS.values` values (20,000; a guard against damaged or
+hostile input). TwichUI 2.5 has a limit of 1,000, counts only the groups it knows and skips the others, saying how
+many it ignored. So **a setting added after 2.5 goes in a new group**, never in one 2.5 knows
+(`tests/test_twichui_share_budget.lua`). `TC.SCHEMA` stays 1: raising it would make 2.5 refuse the whole entry. A 2.5
+receiver can still refuse a sender whose own lists (stat weights, restock and so on) take its groups past 1,000.
+
+Groups added for 2.6: `auraweave`, `auraweaveStudio`, `auraweaveLooks`, `echoesSounds`, `timeflow`, `timeflowSpells`.
+
 ## What stays on this computer
 
 `TwichConfig.LOCAL` lists every key not shared and why; a test checks that every switch, every key of the feature
@@ -73,7 +83,7 @@ registries and every key the settings window can save is either shared or listed
 |---|---|
 | Acts for you | `mageSell*` (the switches; not `ui.mageSellMode`), `mageRefreshmentsAutoFill`, `qolSummons`, `qolResurrect*`, `qolReleasePvP`, `qolDuels*`, `qolInvites`, `qolDeclineInvites`, `qolGuideWaypoint`, `ui.qol`, `ui.mageSell` (the never-sell list and `euiAck`, your confirmation of EllesmereUI marking), `ui.guideWaypoint`, `restock` (whether vendor restocking is on), `ui.restockAck` (your confirmation that it may buy without asking) |
 | Sent to or accepted from others | `setupSharing`, `acceptSetups`, `groupCheck`, `partyPins`, `shareTransport` |
-| Where things sit | `foodDrinkUnlock`, every `*Position`/`*Place`, `ui.settingsWindow`, the refreshments panel's and pin window's place |
+| Where things sit | `foodDrinkUnlock`, every `*Position`/`*Place`, Timeflow's place and scale, Auraweave's placement and scale, `ui.settingsWindow`, the refreshments panel's and pin window's place |
 | Other | `restedxpSkin` (turning it on chooses RestedXP's own theme), `restedxpSkinState`, `gear.trees` (per character), pins, `reminders` and `ui.reminders` (your reminders: they can name your characters), `setup`, profiles and their bookkeeping, `welcome`, `schema` |
 
 Also never in it: the Journey Chronicle, backups and restore points, Undo copies, received setups, your own saved

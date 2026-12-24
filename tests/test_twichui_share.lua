@@ -176,7 +176,8 @@ do
           checked = checked + 1
         end
       elseif depth == 2 and (top == "ui" or top == "gear") and sub then
-        Check(SharedKey(sub, name) or Covered(top .. "." .. sub .. "." .. name) or Covered(top .. "." .. sub) or CustomUi(sub),
+        Check(SharedKey(sub, name) or Covered(top .. "." .. sub .. "." .. name) or Covered(top .. "." .. sub) or CustomUi(sub)
+          or (sub == "auraweave" and name == "appearance" and TC.Group("auraweaveLooks").custom ~= nil),
           "saved key " .. top .. "." .. sub .. "." .. name .. " is placed")
         checked = checked + 1
       end
@@ -339,7 +340,7 @@ do
   Check(data.twichui.groups.gearWeights.units[1].use == true, "weighing by ranking travels")
   -- size is the settings' size
   local size = #LibSerialize:Serialize(data.twichui)
-  Check(size < 12000, "the TwichUI part is small (" .. size .. " bytes serialized)")
+  Check(size < 20000, "the TwichUI part is small (" .. size .. " bytes serialized)")
 end
 
 A.TwichUIDB.shareTransport = "DIRECT"   -- (the sentinel above was checked; the send below goes direct)
@@ -390,7 +391,8 @@ Check(byId.gearWeights and byId.gearWeights.state == "changed" and byId.gearWeig
 do   -- an empty list (Custom ammunition) and an unused look (Pin appearance) are left out, and said
   local absent = {}
   for _, name in ipairs(plan.absent) do absent[name] = true end
-  Check(#plan.absent == 3 and absent["Pin appearance"] and absent["Known ammunition"] and absent["Hazard alert rules"], "what the sender left out is said: " .. table.concat(plan.absent, ","))
+  Check(#plan.absent == 5 and absent["Pin appearance"] and absent["Known ammunition"] and absent["Hazard alert rules"]
+    and absent["Timeflow ability choices"] and absent["Auraweave buff, debuff and player bar looks"], "what the sender left out is said: " .. table.concat(plan.absent, ","))
 end
 local beforeApply = Copy(B.TwichUIDB)
 -- a review changes nothing
@@ -740,7 +742,7 @@ do
   Check(Clean({ schema = 1, groups = { pins = { partyPins = { localClick = "none", partyClick = "none" } } } }).groups.pins, "both off is fine")
   -- bounded
   local many = { schema = 1, groups = { food = { foodDrink = {} } } }
-  for i = 1, 1500 do many.groups.food.foodDrink["k" .. i] = i end
+  for i = 1, TC.LIMITS.values + 1 do many.groups.food.foodDrink["k" .. i] = i end
   Check(Clean(many).status == "damaged", "an entry past the value limit is refused")
   -- stat weights
   local function W(units) return Clean({ schema = 1, groups = { gearWeights = { units = units } } }) end
@@ -769,7 +771,7 @@ do
   for _ = 1, 40 do t.next = {}; t = t.next end
   Check(Refused(XT.CleanEntry({ schema = 1, groups = { gearWeights = deep } })), "a deep one is refused")
   local lots = { schema = 1, groups = {} }
-  for i = 1, 5000 do lots.groups["g" .. i] = { a = 1 } end
+  for i = 1, XT.LIMITS.values + 1 do lots.groups["g" .. i] = { a = 1 } end
   Check(XT.CleanEntry(lots).status == "damaged", "thousands of unknown groups are refused, not walked")
   local ranked = { class = "MAGE", line = 6, priority = {} }
   for i = 1, 200 do ranked.priority[i] = "SP" end

@@ -124,7 +124,7 @@ Renderers can be added without changing `echoes/` (Display.lua is the working ex
 
 ## Sound cues
 
-Optional and off by default (`soundJump`, `soundLast`, `soundExpired`, `soundLost`, any sound in TwichUI's list; `echoes/Sound.lua`). `Model.Cue` decides which moment is heard: a jump, the last charge, running out unused, or the recipient dying or leaving. A jump, a charge or an expiry is only heard when the game confirmed it, so fights that hide auras stay quiet. The simulated preview plays them too. The cues are not part of a shared setup, which is at its value limit.
+Optional and off by default (`soundJump`, `soundLast`, `soundExpired`, `soundLost`, any sound in TwichUI's list; `echoes/Sound.lua`). `Model.Cue` decides which moment is heard: a jump, the last charge, running out unused, or the recipient dying or leaving. A jump, a charge or an expiry is only heard when the game confirmed it, so fights that hide auras stay quiet. The simulated preview plays them too. A shared setup carries the cues in their own group (`echoesSounds`), which TwichUI 2.5 skips.
 
 ## Settings (Addons > Echoes of Faith)
 
