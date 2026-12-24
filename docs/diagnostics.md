@@ -10,6 +10,14 @@ The older `/tui diagnostics` (troubleshooting report, temporary tracing, `diag/`
 For map-specific snapshots, bounded event recording and one-click report preparation,
 use **`/tui mapdiag`**: [player workflow and AI schema](map-diagnostics.md).
 
+## The Performance tab
+
+Support Center > Performance (`TwichUI_Settings/center/Performance.lua`, or Troubleshooting > View diagnostics) is the
+main way in: pick a check, record, read the findings, look at the bars, and copy them for an AI. It loads this addon
+the first time it is shown and measures nothing until Start. "Copy for AI" is the brief (prompt and summary); "Copy
+everything" adds the full JSON, in numbered parts. The memory check also runs a full cleanup at its start and end and
+compares what TwichUI still holds. The window described below stays on `/tui perf`.
+
 ## Packaging and loading
 
 | Part | Where | Loaded |

@@ -123,8 +123,8 @@ K.Page({
             end, nil, "Whether TwichUI Diagnostics is loaded this session and recording. Loaded means its code is in memory until a reload; stopped means nothing is collected.")
             Button("Diagnostics", "View diagnostics", function()
                 K.CloseOptions()
-                DL.Open()
-            end, "Opens the TwichUI Diagnostics window (loading it the first time this session). Same as typing /tui perf. Starting a capture, its presets and what each costs are there; nothing is sent anywhere.")
+                R.OpenPerformance()
+            end, "Opens Performance in the Support Center: record a check, read what it found and copy it for an AI. Nothing is sent anywhere. The older detailed window is still on /tui perf.")
         end
         if R.LayoutsLauncher then
             Header("Layout setup", "Review the last installation and restore your previous layout when available.")

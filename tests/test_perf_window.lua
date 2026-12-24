@@ -137,4 +137,15 @@ DX.Open("overview")
 -- open and close many times: one window, no errors
 for _ = 1, 10 do DX.Close(); DX.Open() end
 assert(#errors == 0, table.concat(errors, "\n"))
+-- the memory check compares what is left after a full cleanup, and "ai" holds the brief and every number
+if DX.Recording() then DX.Stop("manual"); DX.Finish() end
+do
+  assert(DX.Start("memory", {}))
+  DX.Stop("manual"); DX.Finish()
+  local list = DX.Sessions()
+  local rec = list[#list]
+  assert(rec.preset == "memory" and rec.retained and rec.retained.growthKB == 0, "kept memory is compared")
+  local out = assert(DX.Export.Build("ai", rec))
+  assert(out.text:find("after a full cleanup", 1, true) and out.text:find("Everything collected", 1, true) and #out.pieces >= 1)
+end
 print("PERF WINDOW TEST PASSED")

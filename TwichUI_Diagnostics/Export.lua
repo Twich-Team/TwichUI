@@ -128,7 +128,7 @@ function EX.Report(rec, opts)
         timeline = tl,
         memory = { samples = rec.memory, dropped = rec.memoryDropped,
             note = "per-addon Lua memory from the client, garbage included; heap is every addon's Lua memory together" },
-        gauges = rec.gauges, profiler = rec.profiler, legacyCpu = rec.legacy,
+        gauges = rec.gauges, profiler = rec.profiler, legacyCpu = rec.legacy, memoryAfterCleanup = rec.retained,
         errors = { observed = rec.errors, count = rec.errorCount, dropped = rec.errorsDropped, luaWarnings = rec.warnings,
             otherAddonsBlocked = rec.otherBlocked },
         overhead = rec.overhead,
@@ -387,6 +387,11 @@ function EX.Summary(rec, opts)
         end
     end
     A("")
+    if rec.retained then
+        A("## Memory still in use after a full cleanup")
+        A("- start %s, end %s, difference %s", KB(rec.retained.startKB), KB(rec.retained.endKB), KB(rec.retained.growthKB))
+        A("")
+    end
     A("## What this capture can't show")
     for _, line in ipairs(F.CannotConclude(rec)) do A("- %s", line) end
     A("")
@@ -479,6 +484,10 @@ function EX.Build(kind, rec, other, opts)
         if not other then return nil, "no-other" end
         text = EX.Comparison(other, rec)
         sections = { "conditions and warnings", "normalised differences", "operations", "the comparison as JSON" }
+    elseif kind == "ai" then
+        -- the prompt, the summary and every number collected, in one text
+        text = EX.Prompt(rec, opts) .. "\n\n## Everything collected (JSON)\n```json\n" .. EX.Json(rec, opts) .. "\n```"
+        sections = { "instructions for the assistant", "the quick summary", "the full report" }
     elseif kind == "prompt" then
         text = EX.Prompt(rec, opts)
         sections = { "instructions for the assistant", "the quick summary" }

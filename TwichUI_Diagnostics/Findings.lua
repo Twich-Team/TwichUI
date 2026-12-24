@@ -387,6 +387,22 @@ rules[#rules + 1] = function(rec, th, out)
     end
 end
 
+-- What TwichUI still held after a full cleanup, end against start (the memory check only).
+rules[#rules + 1] = function(rec, th, out)
+    local r = rec.retained
+    if not r or r.growthKB < th.memoryGrowthKB then return end
+    Add(out, {
+        id = "memory-retained", category = "memory", severity = r.growthKB >= th.memoryGrowthKB * 4 and "high" or "medium",
+        basis = ("%.0f KB more was still in use after a full cleanup (threshold %d KB, prefs.thresholds.memoryGrowthKB)"):format(r.growthKB, th.memoryGrowthKB),
+        title = "TwichUI kept more memory than it started with",
+        evidence = { ("after a full cleanup: %.0f KB at the start, %.0f KB at the end"):format(r.startKB, r.endKB) },
+        window = { 0, rec.duration },
+        limits = { "Windows and pages built for the first time, and caches filling up, are kept on purpose: one run does not prove a leak." },
+        verify = "Run the memory check again in the same session, doing the same thing. Growth that repeats is a leak; growth that stops was first-time setup.",
+        ids = { "memory.core" },
+    })
+end
+
 -- TwichUI's sampled memory rose over the capture.
 rules[#rules + 1] = function(rec, th, out)
     local M = F.MemoryStats(rec)

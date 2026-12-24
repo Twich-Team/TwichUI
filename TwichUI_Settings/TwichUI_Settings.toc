@@ -163,6 +163,7 @@ center\ForesightStudio.lua
 center\Foresight.lua
 center\LayoutStudio.lua
 center\System.lua
+center\Performance.lua
 center\Support.lua
 center\Sidebar.lua
 center\Shell.lua

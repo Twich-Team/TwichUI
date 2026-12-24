@@ -88,6 +88,30 @@ end
 ---------------------------------------------------------------------------
 local Finish   -- below
 
+-- What TwichUI still holds after a full cleanup, per addon, in KB. A plain memory reading includes garbage not yet
+-- collected, so it can't tell kept memory from waste; this one can. The cleanup stalls the game for a moment, so it
+-- only runs out of combat, before the capture's clock starts and after it has stopped. `names`: what to read (nil:
+-- whichever of TwichUI's own is loaded now; the diagnostics are left out).
+local function Retained(names)
+    if DX.InCombat() or not (collectgarbage and UpdateAddOnMemoryUsage and GetAddOnMemoryUsage) then return nil end
+    collectgarbage("collect")
+    if not pcall(UpdateAddOnMemoryUsage) then return nil end
+    local out = { total = 0, addons = {}, names = {} }
+    for _, name in ipairs(names or { DX.CORE, DX.SETTINGS, DX.WORKSHOP, DX.FISHING, DX.NAVDATA, DX.LAYOUTS }) do
+        if DX.IsLoaded(name) then
+            local ok, kb = pcall(GetAddOnMemoryUsage, name)
+            kb = ok and DX.Num(kb) or nil
+            if kb then
+                out.addons[name] = kb
+                out.names[#out.names + 1] = name
+                out.total = out.total + kb
+            end
+        end
+    end
+    if #out.names == 0 then return nil end
+    return out
+end
+
 local function NewSession(preset, opts)
     local P = DX.prefs
     local sub = preset.mode == "focused" and DX.Subsystem(opts.subsystem or "") or nil
@@ -133,6 +157,7 @@ function DX.Start(key, opts)
         for _, f in ipairs(C.FIELDS) do tl[f] = {} end
         return tl
     end)()
+    if preset.retained then live.retainedStart = Retained() end
     local t0 = DX.Clock()
     live.t0 = t0
     state = "recording"
@@ -218,6 +243,11 @@ Finish = function()
             observations = res.dropped.observations > 0 },
     }
     if rec.overhead.perScopeMs then rec.overhead.estimatedScopeMs = rec.overhead.perScopeMs * scopeCalls end
+    local from = s.retainedStart
+    local to = from and Retained(from.names)
+    if to then
+        rec.retained = { startKB = from.total, endKB = to.total, growthKB = to.total - from.total, start = from.addons, finish = to.addons }
+    end
     -- a start-up capture began before TwichUI's switches were read: say which were on once it had loaded
     if rec.boot then rec.env = DX.Environment(); rec.env.readAt = "end of the capture (start-up began before the settings were loaded)" end
     rec.findings = Findings(rec)
