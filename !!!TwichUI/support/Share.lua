@@ -15,13 +15,21 @@ SH.REPORT_TYPES.errreport, SH.REPORT_TYPES.errack = true, true
 
 -- The delivery in progress or last finished: { fp, to, id, stage = "sending"|"waiting"|"delivered"|"failed", reason, fraction }
 S.outgoing = nil
-local incomingListeners = {}
-function S.OnReport(fn) incomingListeners[#incomingListeners + 1] = fn end
+S.reportListeners, S.rate = {}, {}
+function S.OnReport(fn) S.reportListeners[#S.reportListeners + 1] = fn end
+
+-- The sharing engine, or the stand-in a Developer Lab run uses (S.Sandbox).
+local function Engine() return S.transport or SH end
+local function After(seconds, fn)
+    local t = S.transport
+    if t then t.After(seconds, fn) else C_Timer.After(seconds, fn) end
+end
 
 local STAGE_TEXT = { sending = "Sending", waiting = "Waiting for confirmation", delivered = "Report delivered", failed = "Not delivered" }
 function S.DeliveryText(d)
     if not d then return "Not sent" end
     local text = STAGE_TEXT[d.stage] or "Not sent"
+    local SH = Engine()
     if d.to then
         if d.stage == "delivered" then text = text .. " to " .. SH.Short(d.to)
         elseif d.stage == "failed" then text = "Not delivered to " .. SH.Short(d.to)
@@ -34,6 +42,7 @@ function S.Recipient() return S.Get("recipient") end
 
 -- Returns true, or false and why.
 function S.SetRecipient(name)
+    local SH = Engine()
     if name == nil or name:match("^%s*$") then S.Set("recipient", nil) return true end
     local full = SH.FullName(name)
     if not full then return false, "Type a character name." end
@@ -49,7 +58,7 @@ end
 -- A delivery is kept with its incident, so a later session knows what was sent.
 local function Keep(o)
     local inc = S.Find(o.fp)
-    if inc then inc.delivery = { to = o.to, id = o.id, stage = o.stage, reason = o.reason, when = time() } end
+    if inc then inc.delivery = { to = o.to, id = o.id, stage = o.stage, reason = o.reason, when = S.Now() } end
     S.Changed("delivery", inc)
 end
 
@@ -61,6 +70,7 @@ end
 
 -- name: who to send to (default the configured recipient). Returns true, or false and why.
 function S.Send(fp, name, note)
+    local SH = Engine()
     local inc = S.Find(fp)
     if not inc then return false, "That report is no longer kept." end
     local target = SH.FullName(name or S.Recipient())
@@ -89,7 +99,7 @@ function S.Send(fp, name, note)
         R.Fault("sending an error report", err)
         return false, o.reason
     end
-    C_Timer.After(ACK_TIMEOUT, function()
+    After(ACK_TIMEOUT, function()
         if o.stage == "sending" or o.stage == "waiting" then
             Fail(o, ("No confirmation from %s. They may be offline or on a TwichUI without the Support Center. The report is kept; try again."):format(SH.Short(o.to)))
         end
@@ -104,6 +114,7 @@ end
 
 -- The game said nobody of that name is playing (setup/Share.lua's filter).
 function S.PlayerNotFound(who)
+    local SH = Engine()
     local o = S.outgoing
     if o and (o.stage == "sending" or o.stage == "waiting") and SH.SameName(o.to, who) then
         Fail(o, ("Couldn't find %s. Check the name and that they're online."):format(SH.Short(o.to)))
@@ -120,6 +131,7 @@ local REFUSED = {
 }
 
 SH.handlers.errack = function(sender, msg)
+    local SH = Engine()
     local o = S.outgoing
     -- a late confirmation still counts: it says the report is there
     if o and o.id == msg.id and SH.SameName(o.to, sender) then
@@ -135,11 +147,10 @@ end
 ---------------------------------------------------------------------------
 -- Receiving
 ---------------------------------------------------------------------------
-local rate = {}
 local function TooMany(sender)
-    local now = GetTime()
-    local r = rate[sender]
-    if not r or now - r.at > SENDER_WINDOW then r = { at = now, n = 0 }; rate[sender] = r end
+    local now = S.Now()
+    local r = S.rate[sender]
+    if not r or now - r.at > SENDER_WINDOW then r = { at = now, n = 0 }; S.rate[sender] = r end
     r.n = r.n + 1
     return r.n > PER_SENDER
 end
@@ -170,7 +181,7 @@ end
 SH.handlers.errreport = function(sender, msg, dist)
     local route = dist == "WHISPER" and { "WHISPER", sender } or { dist }
     local function Answer(ok, code)
-        SH.SendControl(sender, { t = "errack", id = msg.id, ok = ok, code = code }, "ALERT", route)
+        Engine().SendControl(sender, { t = "errack", id = msg.id, ok = ok, code = code }, "ALERT", route)
     end
     if type(msg.id) ~= "string" or #msg.id > 40 then return end
     local store = S.Store()
@@ -183,19 +194,19 @@ SH.handlers.errreport = function(sender, msg, dist)
         if e.from == sender and e.report.id == report.id then
             -- the same report again (a retry, or it happened more since): one entry, the newer counts
             local more = (report.count or 1) > (e.report.count or 1)
-            e.report, e.received = report, time()
+            e.report, e.received = report, S.Now()
             if more then e.read, e.submissions = false, (e.submissions or 1) + 1 end
             S.Changed("inbox")
             return Answer(true)
         end
     end
     if TooMany(sender) then return Answer(false, "busy") end
-    local entry = { from = sender, received = time(), report = report, submissions = 1 }
+    local entry = { from = sender, received = S.Now(), report = report, submissions = 1 }
     inbox[#inbox + 1] = entry
     Trim(inbox)
     Answer(true)
     S.Changed("inbox")
-    for _, fn in ipairs(incomingListeners) do pcall(fn, entry) end
+    for _, fn in ipairs(S.reportListeners) do pcall(fn, entry) end
 end
 
 function S.RemoveReport(entry)

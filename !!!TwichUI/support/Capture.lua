@@ -32,6 +32,8 @@ local crumbs, pending, recent, listeners = {}, {}, {}, {}
 local db                                      -- TwichUISupportDB once loaded
 
 local function Now() return (time and time()) or 0 end
+S.Now = Now
+local function Wipe(t) for k in pairs(t) do t[k] = nil end end   -- also runs offline (the Developer Lab)
 local function Secret(v) return issecretvalue ~= nil and issecretvalue(v) end
 
 -- A value as text, or nil when it is restricted or can't be read. Never compares a secret.
@@ -122,12 +124,12 @@ function S.Remove(fp)
     for i = #list, 1, -1 do
         if list[i].fp == fp then table.remove(list, i) end
     end
-    wipe(recent)
+    Wipe(recent)
     Changed("incidents")
 end
 
 function S.Clear()
-    wipe(S.Incidents()); wipe(recent); wipe(S.ignored)
+    Wipe(S.Incidents()); Wipe(recent); Wipe(S.ignored)
     Changed("incidents")
 end
 
@@ -137,6 +139,12 @@ function S.MarkRead(fp, read)
 end
 
 function S.Ignore(fp) S.ignored[fp] = true; Changed("session") end
+
+-- Whether a new incident earns a notice, and whether it may show now.
+function S.ShouldNotify(inc)
+    return S.Get("notify") and not S.muted and not S.ignored[inc.fp] and inc.ownership == "ours" and inc.kind == "lua"
+end
+function S.NoticeReady(inCombat) return S.Get("combat") == "show" or not inCombat end
 function S.Mute(on) S.muted = on ~= false; Changed("session") end
 
 ---------------------------------------------------------------------------
@@ -444,10 +452,37 @@ R:OnInit(function()
             saved.incidents[#saved.incidents + 1] = inc
         end
     end
-    wipe(pending)
+    Wipe(pending)
     S.Prune()
     Changed("loaded")
 end)
+
+---------------------------------------------------------------------------
+-- A private copy of the service, for the Developer Lab's made-up errors: its own history, inbox, session choices
+-- and transport. Nothing in it reaches the real journal, the notice or another player.
+---------------------------------------------------------------------------
+function S.Sandbox(transport)
+    return { db = { version = VERSION, incidents = {}, inbox = {}, settings = {}, blocked = {} }, recent = {}, ignored = {},
+        muted = false, dropped = 0, listeners = {}, reportListeners = {}, rate = {}, transport = assert(transport), burstAt = 0, burstCount = 0 }
+end
+
+function S.In(box, fn)
+    local function Swap()
+        db, box.db = box.db, db
+        recent, box.recent = box.recent, recent
+        listeners, box.listeners = box.listeners, listeners
+        burstAt, box.burstAt = box.burstAt, burstAt
+        burstCount, box.burstCount = box.burstCount, burstCount
+        for _, key in ipairs({ "ignored", "muted", "dropped", "outgoing", "transport", "rate", "reportListeners" }) do
+            S[key], box[key] = box[key], S[key]
+        end
+    end
+    Swap()
+    local ok, a, b = pcall(fn)
+    Swap()
+    if not ok then error(a, 0) end
+    return a, b
+end
 
 function S.Open(fp, tab)
     S.focus, S.focusTab = fp, tab or (fp and "journal" or nil)
