@@ -37,6 +37,13 @@ what was hidden. It stores no names or GUIDs.
    does, `/tui dev stop` after, then **Record** and **Replay**.
 7. In combat once, type `/tui dev inspect`, and afterwards open **Inspector**.
 
+## Saved runs
+
+Each finished run, and each **All scenarios** pass, is saved with its results, timings (logic, drawing, frames while
+playing, memory), errors, build and time. The last 30 are kept, without character or realm names. The game writes the
+file on `/reload` or logout: `<game folder>/WTF/Account/<account>/SavedVariables/TwichUI_DeveloperLab.lua`, table
+`TwichUIDeveloperLabDB.runs`. Read it with `lua5.1 tools/devlab/runs.lua <file>`.
+
 ## The brief, item by item
 
 | Asked for | State |

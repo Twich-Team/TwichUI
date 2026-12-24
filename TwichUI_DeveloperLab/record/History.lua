@@ -126,6 +126,6 @@ function H.Suite(environment)
     end, function() memory = collectgarbage("count") end, function(run)
         run.memoryStart = memory
     end)
-    Add("all scenarios", results, before)
-    return text, failed, total
+    local record = Add("all scenarios", results, before)
+    return text, failed, total, record
 end

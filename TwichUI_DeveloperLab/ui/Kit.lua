@@ -94,6 +94,120 @@ function UI.CopyBox(parent)
     return scroll
 end
 
+---------------------------------------------------------------------------
+-- Pages: cards with a heading and aligned rows, status art, and the same content as plain text to copy
+---------------------------------------------------------------------------
+local STATUS = { ok = "status_success", bad = "status_failure", warn = "status_warning", wait = "status_pending",
+    unknown = "status_unknown" }
+
+function UI.Status(parent, size)
+    local t = parent:CreateTexture(nil, "ARTWORK")
+    t:SetSize(size or 16, size or 16)
+    function t:Set(key)
+        local art = STATUS[key]
+        if art then self:SetTexture(D.Asset("Controls/" .. art)) end
+        self:SetShown(art ~= nil)
+    end
+    return t
+end
+
+local ROW = 26
+
+-- cols = { { x, width }, ... } from the card's left edge. Rows are pooled: Begin, Row..., End (returns the height).
+function UI.Card(parent, title, width, cols)
+    local card = UI.Panel(parent, width, 60)
+    local head = UI.Text(card, title, "sidebarCategory", "accentText", 14)
+    head:SetPoint("TOPLEFT", 14, -10); head:SetWidth(width - 28)
+    card.head = head
+    local rule = UI.Fill(card, "separator", 1, "BORDER")
+    rule:ClearAllPoints(); rule:SetPoint("TOPLEFT", 10, -36); rule:SetPoint("TOPRIGHT", -10, -36); rule:SetHeight(1)
+    card.cols, card.rows, card.n, card.y = cols, {}, 0, 42
+
+    function card:Begin() self.n, self.y = 0, 42 end
+
+    -- cells = { "text", ... }; opts = { status, color = { per column }, head, click }
+    function card:Row(cells, opts)
+        opts = opts or {}
+        self.n = self.n + 1
+        local row = self.rows[self.n]
+        if not row then
+            row = CreateFrame("Button", nil, self)
+            row:SetSize(width - 16, ROW)
+            row.stripe = UI.Fill(row, "bodyText", 0.035, "BACKGROUND")
+            row.icon = UI.Status(row, 16)
+            row.icon:SetPoint("LEFT", 6, 0)
+            row.cells = {}
+            for i, col in ipairs(self.cols) do
+                local fs = UI.Text(row, "", "body", "bodyText", 12)
+                fs:SetPoint("LEFT", col[1] - 8, 0); fs:SetWidth(col[2]); fs:SetWordWrap(false)
+                row.cells[i] = fs
+            end
+            row:SetScript("OnClick", function(r) if r.click then r.click() end end)
+            self.rows[self.n] = row
+        end
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 8, -self.y)
+        row.stripe:SetShown(self.n % 2 == 0)
+        row.icon:Set(opts.status)
+        row.click = opts.click
+        row:EnableMouse(opts.click ~= nil)
+        for i, fs in ipairs(row.cells) do
+            fs:SetText(cells[i] or "")
+            UI.Paint(fs, opts.head and "supportText" or opts.color and opts.color[i] or "bodyText")
+        end
+        row:Show()
+        self.y = self.y + ROW
+        return row
+    end
+
+    function card:End()
+        for i = self.n + 1, #self.rows do self.rows[i]:Hide() end
+        self:SetHeight(self.y + 10)
+        return self.y + 10
+    end
+
+    return card
+end
+
+-- a page under its toolbar: cards in a scrolling column, or the plain text of them to copy
+function UI.Page(panel, top)
+    local page = {}
+    local width, height = panel:GetWidth(), panel:GetHeight() - top
+    local cards, content = UI.Scroll(panel)
+    cards:SetPoint("TOPLEFT", 0, -top); cards:SetSize(width - 14, height)
+    content:SetWidth(width - 14)
+    local well = UI.Panel(panel, width, height)
+    well:SetPoint("TOPLEFT", 0, -top)
+    local box = UI.CopyBox(well)
+    box:SetPoint("TOPLEFT", 6, -6); box:SetPoint("BOTTOMRIGHT", -14, 6)
+    well:Hide()
+    page.content, page.width, page.box = content, width - 14, box
+
+    function page:ShowCards() well:Hide(); cards:Show(); self.text = false end
+    function page:ShowText(value, select)
+        cards:Hide(); well:Show(); self.text = true
+        box:SetCopyText(value)
+        if select then box:SelectAll() end
+    end
+    -- stacks { card, ... } and sizes the scroll; pairs side by side are { left, right }
+    function page:Stack(list)
+        local y = 0
+        for _, item in ipairs(list) do
+            local group = item.Begin and { item } or item
+            local x, tallest = 0, 0
+            for _, card in ipairs(group) do
+                card:ClearAllPoints()
+                card:SetPoint("TOPLEFT", x, -y)
+                x = x + card:GetWidth() + 12
+                tallest = math.max(tallest, card:GetHeight())
+            end
+            y = y + tallest + 12
+        end
+        content:SetHeight(math.max(1, y))
+    end
+    return page
+end
+
 -- id: adapter id; def = { build(parent) -> stage, render(stage, run) }
 function UI.Stage(id, def) UI.stages[id] = def end
 
