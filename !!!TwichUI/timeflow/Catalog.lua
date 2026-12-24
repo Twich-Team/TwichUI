@@ -97,7 +97,7 @@ local function Decorate(e)
     elseif rule ~= nil then e.tracked = rule
     elseif e.source == "item" then e.tracked = C.Get("items")
     else e.tracked = e.added or (C.Get("autoTrack") and e.base >= C.Get("minCooldown")) or false end
-    e.lane = C.Rule(e.name, "lane") or K.DefaultLane(e.name)
+    e.lane = C.Rule(e.name, "lane") or (e.source == "item" and "utility") or K.DefaultLane(e.name)
     e.ready = C.Rule(e.name, "ready") or "pulse"
     local countdown = C.Rule(e.name, "countdown")
     e.countdown = countdown == nil or countdown
@@ -135,9 +135,21 @@ function K.Build(rescan)
                 icon = C_Spell and Call(C_Spell.GetSpellTexture, id) }
         end
     end
+    -- trinkets and potions you added: followed by the item itself, on an action bar or not
+    local mine = {}
+    for name, rule in pairs(C.Rules()) do
+        if type(rule.item) == "number" and not seen[name] then
+            mine[name] = true
+            local _, spell = Call(C_Item and C_Item.GetItemSpell, rule.item)
+            all[#all + 1] = { name = name, id = rule.item, base = 0, source = "item", useSpell = Number(spell),
+                icon = C_Item and Call(C_Item.GetItemIconByID, rule.item) }
+        end
+    end
     if C.Get("items") then
         for _, item in ipairs(book.items or {}) do
+            if not mine[item.name] then
             all[#all + 1] = { name = item.name, id = item.id, slot = item.slot, base = 0, source = "item", icon = item.icon }
+            end
         end
     end
     for _, e in ipairs(all) do Decorate(e) end
@@ -210,6 +222,41 @@ function K.Suggest()
         end
     end
     return known
+end
+
+local function Usable(item)
+    if not (C_Item and Number(item)) then return end
+    local use = Call(C_Item.GetItemSpell, item)
+    local name = Call(C_Item.GetItemNameByID, item)
+    if use and type(name) == "string" and not Secret(name) then return name end
+end
+local function Potion(item, name)
+    local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, item)
+    return ok and class == 0 and (sub == 1 or name:find("Potion") ~= nil or name:find("Healthstone") ~= nil)
+end
+
+-- Adds the on-use trinkets you are wearing and the potions in your bags; returns their names
+function K.AddItems()
+    local found, seen = {}, {}
+    local function Add(item)
+        local name = Usable(item)
+        if not name or seen[name] then return end
+        seen[name] = true
+        C.SetRule(name, "removed", nil)
+        C.SetRule(name, "item", item)
+        C.SetRule(name, "track", true)
+        found[#found + 1] = name
+    end
+    for _, slot in ipairs({ 13, 14 }) do Add(Call(GetInventoryItemID, "player", slot)) end
+    local bags = C_Container
+    for bag = 0, 4 do
+        for slot = 1, bags and Number(Call(bags.GetContainerNumSlots, bag)) or 0 do
+            local item = Call(bags.GetContainerItemID, bag, slot)
+            local name = Usable(item)
+            if name and Potion(item, name) then Add(item) end
+        end
+    end
+    return found
 end
 
 -- Adds a spell by name or ID; returns its name

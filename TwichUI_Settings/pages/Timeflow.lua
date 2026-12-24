@@ -165,7 +165,7 @@ local function Build()
     Row(nil, "autoTrack", "Track my cooldowns automatically", "check", "Spells with a cooldown at least as long as below. Switch any one off in the list.")
     Row(nil, "minCooldown", "Shortest cooldown to track (seconds)", "slider")
     Row(nil, "items", "Items on my action bars (experimental)", "check",
-        "Trinkets, potions and other items with a use; a trinket has to be on an action bar, or in a macro there. Not yet proven in combat.")
+        "Trinkets, potions and other items with a use; or add trinkets and potions above without a bar. Not yet proven in combat.")
 end
 
 K.Page({

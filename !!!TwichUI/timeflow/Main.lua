@@ -7,7 +7,7 @@ local M = {}
 R.Timeflow = M
 
 local EVENTS = { "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "SPELLS_CHANGED", "PLAYER_ENTERING_WORLD",
-    "UPDATE_SHAPESHIFT_FORM", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
+    "UPDATE_SHAPESHIFT_FORM", "BAG_UPDATE_COOLDOWN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
 local ITEM_EVENTS = { "ACTIONBAR_UPDATE_COOLDOWN", "ACTIONBAR_SLOT_CHANGED" }
 local POLL = 0.1
 
@@ -161,8 +161,10 @@ local function Retrack(scanBook)
     Visibility()
 end
 
-local function OnEvent(_, event)
-    if PLACE[event] then
+local function OnEvent(_, event, _, _, spell)
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        P.Cast(spell)
+    elseif PLACE[event] then
         Visibility()
     elseif event == "PLAYER_REGEN_DISABLED" then
         if moving then M.Move(false) end
@@ -209,6 +211,7 @@ local function Enable()
     P.sink = sink
     for _, e in ipairs(EVENTS) do pcall(events.RegisterEvent, events, e) end
     for _, e in ipairs(PLACE_EVENTS) do pcall(events.RegisterEvent, events, e) end
+    pcall(events.RegisterUnitEvent, events, "UNIT_SPELLCAST_SUCCEEDED", "player")
     if C.Get("items") then for _, e in ipairs(ITEM_EVENTS) do pcall(events.RegisterEvent, events, e) end end
     Restyle()
     Retrack(true)
@@ -297,6 +300,7 @@ function M.Report()
         (function() local n = 0 for _, e in ipairs(P.entries) do if e.source == "item" then n = n + 1 end end return n end)()))
     local charged = 0
     for _, e in ipairs(P.entries) do if e.charges then charged = charged + 1 end end
+    print(("item cooldown reads the client hid: %d"):format(s.itemHidden))
     print(("abilities with charges: %d | charge count in combat: hidden %d, readable %d"):format(charged,
         s.chargeHidden, s.chargeReadable))
     if view and debugprofilestop then

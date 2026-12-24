@@ -98,6 +98,28 @@ do   -- lane names
     assert(not C.Set("laneCoreName", ""))
 end
 
+do   -- an item followed by its ID
+    local start = now
+    C_Item = { GetItemCooldown = function() return start, 60, true end }
+    C_DurationUtil = { CreateDuration = function() return { SetTimeFromStart = function() end, HasSecretValues = function() return false end } end }
+    P.SetTracked({ { source = "item", name = "Potion", id = 929 } })
+    log = {}; P.Refresh("BAG_UPDATE_COOLDOWN"); assert(log[1] == "Ride")
+    now = now + 61; log = {}; P.Refresh(nil); assert(table.concat(log, " ") == "Idle Complete")
+    P.SetTracked({})
+end
+
+do   -- potions share one cooldown: the one you drank (Mana Potion 3827 casts spell 2023) is the one shown
+    local start = now
+    C_Item = { GetItemCooldown = function() return start, 120, true end }
+    P.SetTracked({ { source = "item", name = "Healing Potion", id = 929, useSpell = 441 },
+        { source = "item", name = "Mana Potion", id = 3827, useSpell = 2023 } })
+    P.Cast(2023)
+    log = {}; P.Refresh("BAG_UPDATE_COOLDOWN")
+    assert(table.concat(log, " ") == "Ride")
+    assert(P.entries[2].state == "riding" and P.entries[1].state == "idle")
+    P.SetTracked({})
+end
+
 -- sample playback: every scenario plays through on a stub renderer, and finished abilities complete
 local done, view = 0, {}
 view.slots = setmetatable({}, { __index = function() return {} end })

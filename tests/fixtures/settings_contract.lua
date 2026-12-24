@@ -1939,7 +1939,7 @@ return {
     "Timeflow #83 header \"Tracked abilities\" tip:-",
     "Timeflow #84 checkbox \"Track my cooldowns automatically\" in:\"Tracked abilities\" TWICHUI_timeflowAutoTrack tip:c5aac6a0",
     "Timeflow #85 slider \"Shortest cooldown to track (seconds)\" in:\"Tracked abilities\" TWICHUI_timeflowMinCooldown tip:-",
-    "Timeflow #86 checkbox \"Items on my action bars (experimental)\" in:\"Tracked abilities\" TWICHUI_timeflowItems tip:7d6a5049",
+    "Timeflow #86 checkbox \"Items on my action bars (experimental)\" in:\"Tracked abilities\" TWICHUI_timeflowItems tip:f4879bc7",
     "Notifications #1 header \"Accessibility\" tip:8cdd78cb",
     "Notifications #2 checkbox \"Reduced motion\" in:\"Accessibility\" TWICHUI_arrivalReducedMotion tip:6fa8ee13",
     "Notifications #3 header \"Zone arrival\" tip:bb27fb6c",
