@@ -396,7 +396,7 @@ do
   -- EllesmereUI's Unlock Mode: off by default, live only while the buttons are on, says what it does and where it stands
   assert(defaults.foodDrinkUnlock == false and c.TwichUIDB.modules.foodDrinkUnlock == false, "the Unlock Mode choice is opt-in")
   local unlockInit
-  for _, i in ipairs(initializers) do if i.setting and i.setting.name == "Use EllesmereUI Unlock Mode" then unlockInit = i end end
+  for _, i in ipairs(initializers) do if i.setting and i.setting.variable == "TWICHUI_foodDrinkUnlock" then unlockInit = i end end
   assert(unlockInit and #unlockInit.modify == 1, "live only while the buttons are on")
   local tip = unlockInit:GetTooltip()
   assert(tip:find("/unlock", 1, true) and tip:find("Edit Mode", 1, true), "the tooltip says how to open it and what happens without it")
