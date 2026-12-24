@@ -65,7 +65,48 @@ function M.FamilyStyle(style, family)
     out.palette = family
     return out
 end
+-- A spell's name stands for every rank the spellbook lists, so a new rank keeps the player's color.
+local function Ranks(ids)
+    local name = C_Spell and C_Spell.GetSpellName
+    local book = C_SpellBook
+    local out, have = {}, {}
+    for _, id in ipairs(ids) do out[#out + 1], have[id] = id, true end
+    if not (name and book and book.GetNumSpellBookSkillLines) then return out end
+    local wanted = name(ids[1])
+    if not wanted then return out end
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+    for line = 1, book.GetNumSpellBookSkillLines() or 0 do
+        local info = book.GetSpellBookSkillLineInfo(line)
+        for index = (info and info.itemIndexOffset or 0) + 1, (info and info.itemIndexOffset or 0) + (info and info.numSpellBookItems or 0) do
+            local item = book.GetSpellBookItemInfo(index, bank)
+            local id = item and item.spellID
+            if id and not have[id] and item.name == wanted then out[#out + 1], have[id] = id, true end
+        end
+    end
+    return out
+end
+-- The player's colored spells for one kind of effect, in the order added.
+function M.CustomSpells(polarity)
+    local C = R.AuraweaveConfig
+    local out, letter = {}, polarity == "helpful" and "h" or "d"
+    for _, entry in ipairs(C and C.CustomList(C.Get("customSpells")) or {}) do
+        if entry.kind == letter or entry.kind == "a" then
+            out[#out + 1] = { ids = Ranks(entry.ids), theme = entry.theme, color = entry.color }
+        end
+    end
+    return out
+end
+function M.CustomStyle(style, entry)
+    local out = M.FamilyStyle(style, entry.theme)
+    if entry.theme == "custom" then out.fillColor = entry.color end
+    return out
+end
 function M.ForSpell(style, polarity, spellID)
+    for _, entry in ipairs(M.CustomSpells(polarity)) do
+        for _, id in ipairs(entry.ids) do
+            if id == spellID then return M.CustomStyle(style, entry) end
+        end
+    end
     for _, entry in ipairs(M.SpellFamilies(style, polarity)) do
         for _, id in ipairs(entry[2]) do
             if id == spellID then return M.FamilyStyle(style, entry[1]) end

@@ -101,6 +101,38 @@ local function ValidNames(value)
     return #value<=600 and value:match("^[%a,]+$")~=nil and not value:find(",,",1,true)
         and not value:find("^,") and not value:find(",$")
 end
+-- The player's own colors: up to 8 entries of "id.id/h/theme/AARRGGBB", joined by ";". The letter is h for a
+-- buff, d for a debuff, a for either.
+C.DEFAULTS.customSpells="none"
+C.CUSTOM_LIMIT=8
+C.CUSTOM_THEMES={{"shadow","Shadow"},{"holy","Holy"},{"fire","Fire"},{"nature","Nature"},{"frost","Frost"},
+    {"arcane","Arcane"},{"physical","Physical"},{"custom","My color"}}
+function C.CustomList(value)
+    if value=="none" then return {} end
+    if type(value)~="string" or #value>1200 then return nil end
+    local themes,out,seen={},{},{}
+    for _,theme in ipairs(C.CUSTOM_THEMES) do themes[theme[1]]=true end
+    for part in (value..";"):gmatch("(.-);") do
+        local list,kind,theme,color=part:match("^([%d%.]+)/([hda])/(%a+)/(%x%x%x%x%x%x%x%x)$")
+        if not list or not themes[theme] or #out>=C.CUSTOM_LIMIT then return nil end
+        local ids={}
+        for token in (list.."."):gmatch("(.-)%.") do
+            local id=tonumber(token)
+            if not id or id<1 or id>9999999 or seen[id] or #ids>=24 then return nil end
+            seen[id]=true
+            ids[#ids+1]=id
+        end
+        out[#out+1]={ids=ids,kind=kind,theme=theme,color=color}
+    end
+    return out
+end
+function C.SetCustomList(list)
+    local parts={}
+    for _,entry in ipairs(list) do
+        parts[#parts+1]=table.concat(entry.ids,".").."/"..entry.kind.."/"..entry.theme.."/"..entry.color
+    end
+    return C.Set("customSpells",#parts>0 and table.concat(parts,";") or "none")
+end
 function C.SpellMap(value)
     if value=="none" or value=="" then return {} end
     if type(value)~="string" or #value>100 or value:find("%c") then return nil end
@@ -172,6 +204,7 @@ function C.Valid(key, value)
     if type(default) ~= "string" then return true end
     if C.SPELL_LISTS[key] then return value~="" and C.SpellMap(value)~=nil end
     if key=="defaultsShown" then return ValidNames(value) end
+    if key=="customSpells" then return C.CustomList(value)~=nil end
     if C.COLORS[key] then return #value==8 and value:match("^%x+$")~=nil end
     if C.STRINGS[key] then return #value>0 and #value<=80 and value:match("%S")~=nil and not value:find("[%c=|]") end
     return C.ENUM[key] and C.ENUM[key][value] == true or false

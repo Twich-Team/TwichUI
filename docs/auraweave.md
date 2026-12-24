@@ -149,3 +149,9 @@ tag or publication.
 flasks and elixirs, scrolls, world buffs, mounts), with IDs from client build 1.60.1.71427. The player
 turns a group back on under Effects; `defaultsShown` saves those choices. The game applies spell exclusions
 only where it allows identity filtering, such as buffs on friendly players.
+
+## Spell colors
+
+`customSpells` holds up to 8 spells with their own theme or color (Spell colors tab: drag from the spellbook
+or search). Each gets its own native aura group, matched by spell ID; spellbook ranks with the same name join
+at build time. A colored spell shows even if a default ignore covers it; the player's hidden IDs still win.

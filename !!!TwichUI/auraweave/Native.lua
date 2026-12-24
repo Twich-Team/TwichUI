@@ -64,7 +64,9 @@ local function Candidates(group)
     -- Turning timedOnly off removes this filter, admitting permanent auras.
     local out=C.Get("timedOnly") and {maxDuration=C.Get("maxDuration")} or {}
     local list=C.Get(group.scope.."HiddenSpells")
-    local hidden=list and list~="none" and C.SpellMap(list) or nil
+    local typed=list and list~="none" and C.SpellMap(list) or {}
+    local hidden
+    for id in pairs(typed) do hidden=hidden or {}; hidden[id]=true end
     local defaults=R.AuraweaveIgnores and R.AuraweaveIgnores.Hidden(group.scope)
     if defaults then
         hidden=hidden or {}
@@ -74,7 +76,17 @@ local function Candidates(group)
         -- A color group. The game tests exact spells only where it allows it (debuffs on enemies, buffs on
         -- friends); elsewhere this group stays empty and the aura shows in the plain group of its kind.
         local include={}
-        for _,id in ipairs(group.ids) do if not (hidden and hidden[id]) then include[id]=true end end
+        for _,id in ipairs(group.ids) do
+            -- A spell the player colored is wanted, so only their own hidden list removes it.
+            if not (hidden and hidden[id] and (not group.custom or typed[id])) then include[id]=true end
+        end
+        if not group.custom then
+            for _,other in ipairs(groups) do
+                if other.scope==group.scope and other.custom then
+                    for _,id in ipairs(other.ids) do include[id]=nil end
+                end
+            end
+        end
         out.includeSpellIDs=include
         return out
     end
@@ -119,9 +131,10 @@ local function RecordMotion(scope, result)
     motionCapabilities[scope] = result
     if fallback then effectFallback = effectFallback or "motion-static-fallback" end
 end
-local function Initializer(scope, family)
+local function Initializer(scope, family, custom)
     local style, fixedWidth = styles[scope], width
-    if family then style = R.AuraweaveMedia.FamilyStyle(style, family) end
+    if custom then style = R.AuraweaveMedia.CustomStyle(style, custom)
+    elseif family then style = R.AuraweaveMedia.FamilyStyle(style, family) end
     local durationOptions, durationAccepted
     if style.duration and R.AuraweaveMotion and R.AuraweaveMotion.DurationOptions then
         local ok,result,summary=pcall(R.AuraweaveMotion.DurationOptions,style)
@@ -211,6 +224,19 @@ local function Initializer(scope, family)
     end
 end
 
+-- The colored spells (with their ranks) are fixed into the groups when the container is built.
+local builtCustom
+local function CustomSignature()
+    local parts = {}
+    local media = R.AuraweaveMedia
+    for _, scope in ipairs(scopes) do
+        for _, entry in ipairs(media and media.CustomSpells and media.CustomSpells(scope) or {}) do
+            parts[#parts+1] = scope .. table.concat(entry.ids, ".") .. entry.theme .. entry.color
+        end
+    end
+    return table.concat(parts, ";")
+end
+
 local function Build()
     -- One attempt / one container per session. No abandoned pool per edit or toggle.
     holder = CreateFrame("Frame", nil, UIParent)
@@ -232,6 +258,9 @@ local function Build()
     for _, scope in ipairs(scopes) do
         groups[#groups+1] = { key = scope, scope = scope }
         local media = R.AuraweaveMedia
+        for i, entry in ipairs(media and media.CustomSpells and media.CustomSpells(scope) or {}) do
+            groups[#groups+1] = { key = scope .. "-custom" .. i, scope = scope, ids = entry.ids, custom = entry }
+        end
         for _, entry in ipairs(media and media.SpellFamilies and media.SpellFamilies(styles[scope], scope) or {}) do
             groups[#groups+1] = { key = scope .. "-" .. entry[1], scope = scope, family = entry[1], ids = entry[2] }
         end
@@ -239,17 +268,19 @@ local function Build()
     for index, group in ipairs(groups) do
         local scope = group.scope
         container:AddAuraGroup(group.key, Filter(scope), {
-            initializeFrame = Initializer(scope, group.family), candidateFilters = Candidates(group),
+            initializeFrame = Initializer(scope, group.family, group.custom), candidateFilters = Candidates(group),
             maxFrameCount = C.Get(scope .. "Limit"), sortMethod = method, sortDirection = direction,
             layout = Layout(group, index),
         })
         assert(not failed, "Native aura initialization failed")
     end
+    builtCustom = CustomSignature()
     initialized = true
 end
 
 local function ChangedStyle()
     if math.abs(R.AuraweavePosition.Resolve().width - width) > 0.5 then return true end
+    if CustomSignature() ~= builtCustom then return true end
     for _, scope in ipairs(scopes) do
         for key in pairs(C.SCOPED) do
             if Baked(key) and C.Get(key, scope) ~= styles[scope][key] then return true end
@@ -392,7 +423,7 @@ function N.Command(arg)
     else R:OpenSettings("auraweave") end -- preview is Studio's explicitly simulated view
 end
 
-local restyles = { width = true, matchWidth = true }
+local restyles = { width = true, matchWidth = true, customSpells = true }
 C.Subscribe(function(key)
     if key and (Baked(key) or restyles[key]) and initialized and Enabled() and C_Timer and C_Timer.After then
         edits = edits + 1
@@ -442,6 +473,8 @@ end)
 R:On("ADDON_LOADED", function(name)
     if Enabled() and (name == "Blizzard_AuraContainer" or name == "EllesmereUIUnitFrames" or name == "EllesmereUI") then Queue() end
 end)
+-- A newly learned rank joins the player's color.
+R:On("SPELLS_CHANGED", function() if Enabled() and C.Get("customSpells") ~= "none" then Queue() end end)
 R:On("UI_SCALE_CHANGED", function() if Enabled() then Queue() end end)
 R:On("DISPLAY_SIZE_CHANGED", function() if Enabled() then Queue() end end)
 if R.Perf and R.Perf.Gauge then

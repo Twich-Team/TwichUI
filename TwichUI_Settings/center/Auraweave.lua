@@ -326,6 +326,87 @@ local function HiddenSpells(parent, width, w)
     return DefaultIgnores(parent, width, w, top + #Page.spells * 62 + 8)
 end
 
+-- Spells with their own look. Drag one from the spellbook onto the card, or search for it.
+local function SpellColors(parent, width, w)
+    local Config, Media = R.AuraweaveConfig, R.AuraweaveMedia
+    U.Section(parent, "Spell colors", 0, 0, width)
+    local note = U.Text(parent, "Give a spell its own bar color. Drag it from your spellbook onto the box below, or choose it by name. The game applies this to debuffs on enemies and buffs on friends.",
+        "caption", 0, 30, width)
+    local top = 30 + math.max(30, note:GetStringHeight()) + 10
+    local selector
+    local said = U.Text(parent, "", "supporting", 0, top + 62, width)
+    local function Add(entity)
+        if S.reviewPrivacy or not entity or not Config.CanEdit() then return end
+        local list = Config.CustomList(Config.Get("customSpells")) or {}
+        for _, entry in ipairs(list) do
+            for _, id in ipairs(entry.ids) do
+                if id == entity.id then said:SetText("That spell is already in the list."); return end
+            end
+        end
+        if #list >= Config.CUSTOM_LIMIT then said:SetText("The list is full. Remove one first."); return end
+        local kind = "a"
+        if C_Spell and C_Spell.IsSpellHarmful and C_Spell.IsSpellHarmful(entity.id) then kind = "d"
+        elseif C_Spell and C_Spell.IsSpellHelpful and C_Spell.IsSpellHelpful(entity.id) then kind = "h" end
+        list[#list + 1] = { ids = { entity.id }, kind = kind, theme = "custom", color = "FF3FB8FF" }
+        said:SetText(Config.SetCustomList(list) and "Added. Pick its theme or color." or "That spell could not be added.")
+        S.Refresh()
+    end
+    selector = U.Place(C.EntitySelector(parent, { ctx = w.ctx, kinds = { "spell" }, width = math.min(width, 360),
+        prompt = "Drag or choose a spell", onSelect = function(entity) Add(entity); selector:SetValue(nil) end }), parent, 0, top)
+    w.focus.auraweaveSpellColors = selector
+
+    local listTop = top + 90
+    local rows = {}
+    local function Change(index, field, value)
+        if S.reviewPrivacy then return end
+        local list = Config.CustomList(Config.Get("customSpells")) or {}
+        local entry = list[index]
+        if not entry then return end
+        if field == "remove" then table.remove(list, index)
+        else
+            entry[field] = value
+            if field == "color" then entry.theme = "custom" end
+        end
+        Config.SetCustomList(list); S.Refresh()
+    end
+    local options = {}
+    for i, theme in ipairs(Config.CUSTOM_THEMES) do options[i] = { label = theme[2], value = theme[1] } end
+    local function Row(index)
+        local f = C.Frame(w.ctx, "Frame", parent)
+        U.Place(f, parent, 0, listTop + (index - 1) * 48, width, 40)
+        f.icon = f:CreateTexture(nil, "ARTWORK"); f.icon:SetTexCoord(.07, .93, .07, .93)
+        U.Place(f.icon, f, 0, 6, 28, 28)
+        local nameWidth = math.max(80, width - 38 - 150 - 140 - 90 - 24)
+        f.name = U.Text(f, "", "body", 38, 12, nameWidth)
+        local x = 38 + nameWidth + 8
+        f.theme = U.Place(C.Dropdown(w.ctx, f, 150, options, "custom", function(value) Change(index, "theme", value) end), f, x, 4)
+        f.color = U.Place(C.ColorPicker(w.ctx, f, 140, { value = { 1, 1, 1, 1 }, alpha = false, commit = function(r, g, b)
+            Change(index, "color", ("FF%02X%02X%02X"):format(r * 255 + .5, g * 255 + .5, b * 255 + .5))
+        end }), f, x + 158, 4)
+        U.Button(f, "Remove", x + 306, 4, 90, function() Change(index, "remove") end)
+        return f
+    end
+    local function Paint()
+        local list = Config.CustomList(Config.Get("customSpells")) or {}
+        for i = 1, Config.CUSTOM_LIMIT do
+            local entry = list[i]
+            if entry then
+                rows[i] = rows[i] or Row(i)
+                local f, id = rows[i], entry.ids[1]
+                f.name:SetText(C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or ("Spell " .. id))
+                f.icon:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or 134400)
+                f.theme:SetValue(entry.theme)
+                local r, g, b = Media.Color(entry.color)
+                f.color:SetValue(r, g, b, 1)
+                f:Show()
+            elseif rows[i] then rows[i]:Hide() end
+        end
+    end
+    U.OnRefresh(parent, Paint)
+    Paint()
+    return listTop + Config.CUSTOM_LIMIT * 48
+end
+
 -- A module export carries the whole design, including group overrides. It is reviewed before it is applied.
 local function Transfer(parent, width, w)
     local Config = R.AuraweaveConfig
@@ -408,6 +489,7 @@ S.Register("auraweave", function(w)
                 { title = "Filters and order", rows = Page.sections.filter },
                 { title = "Reset", rows = { Page.restoreFilters } },
             } },
+            { key = "spells", label = "Spell colors", build = SpellColors },
             { key = "visibility", label = "Position", groups = {
                 { title = "Placement", rows = Page.sections.place },
             } },
