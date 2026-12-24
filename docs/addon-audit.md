@@ -180,3 +180,16 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 - No `loadstring` of received data. The only unintended global writes found are in A19.
 
 Second pass: Settings Center pages and editors drop their listeners and tickers, or check visibility, when hidden. Workshop page listeners are removed on hide, and its item, price and strategy caches are capped. Unlock Mode's per-frame scripts run only while it is open. The Support Center's error, breadcrumb and incident lists are capped.
+
+## Load measurement, 2.6 features (simulator only)
+
+2026-12-24, offline simulator, `os.clock` and Lua heap rise around each call. These are simulator numbers: not the game client, not its C++ aura containers, and not budgets. The timing engine's named scopes don't cover most of these handlers, so each handler was timed directly. The character had no cooldowns, so Timeflow's per-event reads were not measured.
+
+| Job | Time per call | Allocated per call |
+|---|---|---|
+| Echoes tracker, spell cooldown event | 0.07 ms | 2.4 KB |
+| TwichUI event dispatcher, raid aura event | 0.05 ms | under 0.1 KB |
+| Timeflow rail, one frame (sample scenes) | 0.005 to 0.03 ms | under 0.1 KB |
+| Timeflow rail, arrange (10 a second) | 0.02 to 0.03 ms | 0.1 to 0.2 KB |
+
+No TwichUI handler stood out. The large costs in the same scene (tens of milliseconds on a roster change, a millisecond or more on aura and cooldown events) were in the simulator's copy of Blizzard's frames. The one outlier found was A23. The simulator refuses the Echoes slot and Auraweave aura buttons, so their drawing cost still needs an in-game check.
