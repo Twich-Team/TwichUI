@@ -69,6 +69,17 @@ the Canvas grid and toolbar. Not trustworthy:
 
 A render is not native verification.
 
+## Game art without the game
+
+`SIMLAB_ASSETS=cdn bash tools/simlab/review.sh ...` draws Blizzard's art with no game install, so it works in a cloud
+session. The first pass of a run names the files it could not read, `tools/simlab/art.py` downloads just those from
+Blizzard's public CDN (the current `wowf` build) into the lab, and the screens are rendered again. For another runner,
+run it once with `SIMLAB_ASSETS=cdn`, then `python3 tools/simlab/art.py <lab> <its artifacts folder>`, and run it again.
+
+Five settings screens took 303 files: about 230 MB of art and 460 MB of shared downloads (the file name list and the
+build's indices), kept in the lab, so later runs only fetch what is new. It needs network access to `github.com`,
+`us.version.battle.net` and Blizzard's CDN. The art is Blizzard's: never commit it or put it in a package.
+
 ## Coverage summary (milestone closed 2026-10-30)
 
 **What works.** The real `!!!TwichUI` and `TwichUI_Settings` code loads in the simulator from a clean install; all 49 described

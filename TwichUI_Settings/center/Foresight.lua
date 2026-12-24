@@ -535,7 +535,7 @@ S.Register("reminders",function(w)
         return {mode=ammoOpen and "ammunition" or mode,fixture=Fixture(),shelf=#Rules(),conditions=v and #v.leaves or 0,
             valid=v and v.valid==true,dirty=History(),drag=d.dragging,drop=d.valid,
             treeMode=ui.left=="palette" and "library" or ui.studio.selected and "edit" or "tree",
-            group=table.concat(ui.studio.destination,"."),scenario=preview.reviewStatus,revision=RM.Rev(),generation=R.Profiles.Generation(),saved=RM.Count(),ammoRoundTrip=ammoRoundTrip,
+            group=table.concat(ui.studio.destination,"."),scenario=mode=="conditions" and ({success="showing",failure="hidden",unknown="waiting"})[ui.studio.result] or preview.reviewStatus,revision=RM.Rev(),generation=R.Profiles.Generation(),saved=RM.Count(),ammoRoundTrip=ammoRoundTrip,
             artworkOpen=R.SettingsArtworkPicker and R.SettingsArtworkPicker.Shown() or false}
     end
 end)

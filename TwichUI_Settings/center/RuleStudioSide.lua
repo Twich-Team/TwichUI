@@ -107,7 +107,7 @@ local function TestPanel(studio, parent, width, height)
             y = y + 52
         end
         local out = a.scenario.run(view, picks)
-        studio.verdicts = out.marks
+        studio.verdicts, studio.result = out.marks, out.result
         U.Place(head, content, 26, y + 6, w - 26)
         head:SetText(out.words)
         head:SetTextColor(ctx:Color(out.result == "success" and "success" or out.result == "failure" and "error" or "warning"))

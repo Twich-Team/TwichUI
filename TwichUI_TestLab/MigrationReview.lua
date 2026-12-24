@@ -1223,6 +1223,7 @@ function M.SettingsCleanPlan(focused)
                         if state=="ammoPicker" then t:Check(f.ammoRoundTrip and d.openPopups>0,"ammunition route preserved reminder draft and opened the item picker") end
                         if state=="scenarioMatch" then t:Check(f.scenario=="showing","sample rule matched") end
                         if state=="scenarioMiss" then t:Check(f.scenario=="hidden","sample rule did not match") end
+                        if state=="scenarioUnknown" then t:Check(f.scenario=="waiting","sample rule cannot be decided") end
                         if state=="compact" then t:Fact(key..".viewport.simulated","1920x1080 canvas; native physical resolution unchanged") end
                     end
                     if exact then
@@ -1687,6 +1688,7 @@ function M.SettingsCleanPlan(focused)
         Editor("appearance","appearance")
         Editor("artwork-picker","artwork")
         Editor("conditions-unmatched","scenarioMiss")
+        Editor("conditions-unknown","scenarioUnknown")
         if R.SettingsKit.pages.ammoCustom then
             Pose("foresight","known-ammunition","ammoCustom")
             Pose("foresight","ammunition-picker","ammoCustom","ammoPicker")
