@@ -9,7 +9,7 @@ C.DEFAULTS = {
     reducedMotion = false, intensity = 70,
     width = 440, iconSize = 28, laneHeight = 40, iconGap = 2, direction = "left", nowPosition = 16,
     horizon = "120", scale = "adaptive", history = 56, layering = "stagger", visibility = "always",
-    countdown = true, ticks = true, nowLabel = true, font = "Friz Quadrata TT", fontSize = 11, textColor = "FFF2E6C8",
+    countdown = true, ticks = true, nowLabel = false, nowText = "NOW", nowSize = 12, iconOpacity = 100, dockLabel = true, font = "Friz Quadrata TT", fontSize = 11, textColor = "FFF2E6C8",
     nowColor = "theme", iconBorder = "brass", background = 0, railOpacity = 90,
     dock = true, dockSide = "before", laneCore = true, laneDefensive = true, laneUtility = true,
     autoTrack = true, minCooldown = 3, items = false, readySound = "Gilded Confirmation 3",
@@ -18,7 +18,7 @@ C.DEFAULTS = {
 C.LIMITS = {
     intensity = { 0, 100 }, width = { 220, 800 }, iconSize = { 16, 48 }, laneHeight = { 28, 72 }, iconGap = { 0, 16 },
     nowPosition = { 8, 35 }, history = { 0, 120 }, fontSize = { 8, 18 }, background = { 0, 100 },
-    railOpacity = { 10, 100 }, minCooldown = { 2, 120 }, x = { -3000, 3000 }, y = { -2000, 2000 }, frameScale = { 50, 200 },
+    railOpacity = { 10, 100 }, iconOpacity = { 10, 100 }, nowSize = { 8, 24 }, minCooldown = { 2, 120 }, x = { -3000, 3000 }, y = { -2000, 2000 }, frameScale = { 50, 200 },
 }
 C.CHOICES = {
     preset = { { "minimal", "Minimal" }, { "precision", "Precision (recommended)" }, { "command", "Command" } },
@@ -30,7 +30,9 @@ C.CHOICES = {
     scale = { { "adaptive", "Adaptive (more room for soon)" }, { "linear", "Linear (even time)" } },
     layering = { { "flat", "One line" }, { "stagger", "Two rows" }, { "triple", "Three rows" } },
     visibility = { { "always", "Always" }, { "busy", "When cooling down or in combat" }, { "combat", "Only in combat" } },
-    iconBorder = { { "brass", "Aged brass" }, { "dark", "Dark edge" }, { "none", "None" } },
+    iconBorder = { { "brass", "Aged brass" }, { "iron", "Dark iron socket" }, { "antique", "Antique brass socket" },
+        { "charcoal", "Minimal charcoal socket" }, { "dark", "Dark edge" }, { "none", "None" } },
+    nowText = { { "NOW", "NOW" }, { "Now", "Now" }, { "READY", "READY" }, { "GO", "GO" }, { "0s", "0s" } },
     dockSide = { { "before", "Beside NOW" }, { "above", "Above" }, { "below", "Below" } },
     nowColor = { { "theme", "Theme color" }, { "FFFFF4D6", "Ivory" }, { "FFE9B856", "Gold" }, { "FF8FD3FF", "Frost" },
         { "FF9BE27A", "Verdant" }, { "FFC39BFF", "Violet" } },
@@ -43,9 +45,9 @@ C.BEHAVIORS = { { "fade", "Fade" }, { "pulse", "Pulse & fade" }, { "sound", "Sou
 C.PRESETS = {
     minimal = { width = 360, iconSize = 22, laneHeight = 32, countdown = false, ticks = false, nowLabel = false,
         background = 0, iconBorder = "dark", history = 32, layering = "flat", dock = false, intensity = 30, particles = false },
-    precision = { width = 440, iconSize = 28, laneHeight = 40, countdown = true, ticks = true, nowLabel = true,
+    precision = { width = 440, iconSize = 28, laneHeight = 40, countdown = true, ticks = true, nowLabel = false,
         background = 0, iconBorder = "brass", history = 56, layering = "stagger", dock = true, intensity = 70, particles = true },
-    command = { width = 520, iconSize = 26, laneHeight = 34, countdown = true, ticks = true, nowLabel = true,
+    command = { width = 520, iconSize = 26, laneHeight = 34, countdown = true, ticks = true, nowLabel = false,
         background = 30, iconBorder = "brass", history = 56, layering = "flat", dock = true, intensity = 60, particles = true },
 }
 
@@ -122,7 +124,7 @@ end
 -- Per-ability rules, keyed by spell name so a new rank keeps its settings
 ---------------------------------------------------------------------------
 local RULE = {
-    track = "boolean", countdown = "boolean", sound = "boolean", id = "number", -- id: a spell the player added by hand
+    track = "boolean", countdown = "boolean", sound = "boolean", removed = "boolean", id = "number", -- id: a spell the player added by hand
     lane = { core = true, defensive = true, utility = true },
     ready = { fade = true, pulse = true, sound = true, dock = true },
 }

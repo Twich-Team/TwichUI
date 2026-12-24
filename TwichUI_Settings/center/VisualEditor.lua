@@ -569,8 +569,13 @@ function S.VisualEditor(w, spec)
         for _, key in ipairs({ "background", "border" }) do
             if surfaces[key] then partList[#partList + 1] = { key = key, title = key == "border" and "Border" or ObjectName(key) } end
         end
+        -- several parts can stand for one thing (every sample icon): the list names it once
+        local listed = {}
         for _, part in ipairs(parts) do
-            if part.key ~= "whole" and part.key ~= "background" and part.key ~= "border" then partList[#partList + 1] = part end
+            if part.key ~= "whole" and part.key ~= "background" and part.key ~= "border" then
+                local same = (part.object or part.key) .. "\0" .. (part.title or "")
+                if not listed[same] then listed[same] = true; partList[#partList + 1] = part end
+            end
         end
         for i, slot in ipairs(partSlots) do
             local entry = partList[i]

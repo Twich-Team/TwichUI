@@ -144,7 +144,7 @@ function Methods:SetStyle(style)
     local textRoom = (not onIcon and style.countdown) and style.fontSize + 8 or 8
     local headRoom = (rows == 2 and style.countdown) and step or 0
     local laneHeight = math.max(style.laneHeight, style.iconSize + textRoom + (rows - 1) * step + headRoom + 3)
-    local top = style.nowLabel and style.fontSize + 7 or 4
+    local top = style.nowLabel and style.nowSize + 7 or 4
     local foot = style.ticks and style.fontSize + 12 or 4
     local width = style.width
     -- lanes keep their names, the past icons and NOW in separate columns
@@ -248,10 +248,12 @@ function Methods:SetStyle(style)
 
     local font = FontPath(style.font)
     for _, entry in ipairs(self.labels) do entry[1]:SetFont(font, math.max(8, style.fontSize + entry[2]), "OUTLINE") end
+    self.nowText:SetFont(font, style.nowSize, "OUTLINE")
+    self.nowText:SetText(style.nowText)
     self.nowText:ClearAllPoints()
     self.nowText:SetPoint("TOP", f, "TOPLEFT", self:X(0), -1)
     self.nowText:SetTextColor(nowColor[1], nowColor[2], nowColor[3], 1)
-    self.nowText:SetWidth(style.fontSize * 5)
+    self.nowText:SetWidth(style.nowSize * 6)
     self.nowText:SetShown(style.nowLabel)
 
     local marks = style.ticks and S.Ticks(style.scale, style.horizon, 30 / math.max(60, g.future)) or {}
@@ -280,7 +282,11 @@ function Methods:SetStyle(style)
     end
     self.marks = marks
 
-    for _, slot in pairs(self.slots) do self:Dress(slot) end
+    for _, slot in pairs(self.slots) do
+        slot.wantSize, slot.curSize, slot.curLift, slot.wantLift, slot.grouped = nil
+        self:Dress(slot)
+    end
+    self:Arrange(true)
     for _, slot in pairs(self.slots) do self:Place(slot) end
     self:LayoutDock()
 end
@@ -301,11 +307,26 @@ local function IconSet(parent)
     return icon, art, border, shade
 end
 
-local function Border(icon, border, shade, kind)
+-- the Design Studio's action sockets: their material edge covers the icon's own edge
+local SOCKETS = { iron = "Gameplay/icon_socket_dark_iron", antique = "Gameplay/icon_socket_antique_brass",
+    charcoal = "Gameplay/icon_socket_minimal_charcoal" }
+
+local function Border(art, border, shade, kind, size)
+    local D = R.DesignTheme
+    local socket = SOCKETS[kind] and D and D.Asset and SOCKETS[kind]
+    local inset = socket and size * 3 / 64 or 0
+    art:ClearAllPoints()
+    art:SetPoint("TOPLEFT", inset, -inset)
+    art:SetPoint("BOTTOMRIGHT", -inset, inset)
     border:ClearAllPoints()
-    shade:SetShown(kind ~= "none")
-    border:SetShown(kind == "brass")
-    if kind == "brass" then
+    shade:SetShown(kind ~= "none" and not socket)
+    border:SetShown(socket and true or kind == "brass")
+    if socket then
+        -- the pre-filtered small copies keep the edge clean at icon sizes
+        border:SetTexture(D.Asset(D.SizedAsset(socket, size * 1.5)))
+        border:SetPoint("TOPLEFT", -1, 1)
+        border:SetPoint("BOTTOMRIGHT", 1, -1)
+    elseif kind == "brass" then
         border:SetTexture(ART .. "border.tga")
         border:SetPoint("TOPLEFT", -2, 2)
         border:SetPoint("BOTTOMRIGHT", 2, -2)
@@ -314,8 +335,10 @@ end
 
 function Methods:Dress(slot)
     local style = self.style
-    slot.icon:SetSize(style.iconSize, style.iconSize)
-    Border(slot.icon, slot.border, slot.shade, style.iconBorder)
+    local size = slot.wantSize and slot.curSize or style.iconSize
+    slot.icon:SetSize(size, size)
+    Border(slot.art, slot.border, slot.shade, style.iconBorder, size)
+    slot.framed = size
     local font = FontPath(style.font)
     slot.text:SetFont(font, style.fontSize, "OUTLINE")
     slot.count:SetFont(font, math.max(8, style.fontSize - 1), "OUTLINE")
@@ -330,7 +353,7 @@ function Methods:PlaceText(slot)
     local text, icon = slot.text, slot.icon
     text:ClearAllPoints()
     if g.rows > 2 then text:SetPoint("TOP", icon, "TOP", 0, -1)
-    elseif g.rows == 2 and (slot.lift or 0) > 0 then text:SetPoint("BOTTOM", icon, "TOP", 0, 2)
+    elseif g.rows == 2 and (slot.row or 0) > 0 then text:SetPoint("BOTTOM", icon, "TOP", 0, 2)
     else text:SetPoint("TOP", icon, "BOTTOM", 0, -5) end
     slot.plate:ClearAllPoints()
     slot.plate:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
@@ -342,8 +365,19 @@ end
 -- which fixed row an ability uses; 0 sits on the rail
 function Methods:Row(slot)
     local g = self.g
-    local row = ((slot.entry.index or slot.serial) - 1) % g.rows
-    slot.row, slot.lift = row, row * g.step
+    if g.rows < 2 then
+        slot.row, slot.lift, slot.size = 0, 0, self.style.iconSize
+    elseif slot.wantSize then
+        slot.lift, slot.size = slot.curLift, slot.curSize
+    else   -- nothing to judge crowding by (an item, a cooldown running since before a reload): a fixed row
+        local row = ((slot.entry.index or slot.serial) - 1) % g.rows
+        slot.row, slot.lift, slot.size = row, row * g.step, self.style.iconSize
+    end
+    slot.icon:SetSize(slot.size, slot.size)
+    if slot.framed ~= slot.size then   -- a socket's inset follows the icon
+        slot.framed = slot.size
+        Border(slot.art, slot.border, slot.shade, self.style.iconBorder, slot.size)
+    end
     self:PlaceText(slot)
 end
 
@@ -381,9 +415,114 @@ function Methods:Slot(entry)
     -- a ride is re-sent on every cooldown event: restyle the slot only when it changes hands
     local fresh = slot.entry ~= entry
     slot.entry = entry
+    if fresh then slot.wantSize, slot.curSize, slot.curLift, slot.wantLift, slot.grouped, slot.row = nil end
     slot.art:SetTexture(entry.texture)
     if fresh then self:Dress(slot) end
     return slot
+end
+
+local function Opacity(style) return (style.iconOpacity or 100) / 100 end
+
+---------------------------------------------------------------------------
+-- Crowding. Icons that would sit on each other shrink and stack. Positions on screen are never read back: the
+-- guess comes from a remaining time the game is not hiding, else from when we saw the cooldown start and how long
+-- it takes. It only moves icons up, down and in size; along the rail the client still places them.
+---------------------------------------------------------------------------
+local function Secret(v) return issecretvalue and issecretvalue(v) or false end
+local function Remaining(entry, now)
+    if entry.state == "held" then return math.huge end
+    if entry.preview then return entry.preview end
+    local dur = entry.dur
+    if dur and dur.GetRemainingDuration then
+        local ok, value = pcall(dur.GetRemainingDuration, dur)
+        if ok and not Secret(value) and type(value) == "number" then return value end
+    end
+    local length = entry.learned or entry.length
+    if entry.fromStart and entry.since and length and length > 0 then return math.max(0, length - (now - entry.since)) end
+end
+
+-- the size stacked icons take, so a full stack is no taller than the rows already reserved
+function V.StackSize(iconSize, rows, step)
+    return math.floor((iconSize + (rows - 1) * (step - 2)) / rows)
+end
+
+local function Sooner(a, b)
+    if a.remaining ~= b.remaining then return a.remaining < b.remaining end
+    return (a.entry.index or a.serial) < (b.entry.index or b.serial)
+end
+
+function Methods:Arrange(snap)
+    local g, style = self.g, self.style
+    self.sinceArrange = 0
+    if not g or g.rows < 2 then return end
+    local now = GetTime and GetTime() or 0
+    local lists = self.lists or {}
+    self.lists = lists
+    for i = 1, math.max(g.count, #lists) do
+        lists[i] = lists[i] or {}
+        wipe(lists[i])
+    end
+    for _, slot in pairs(self.slots) do
+        local entry = slot.entry
+        if entry and (entry.state == "riding" or entry.state == "held") and not (style.lanes and #style.lanes > 0 and not g.index[entry.lane]) then
+            slot.remaining = Remaining(entry, now)
+            if slot.remaining then
+                slot.at = (slot.remaining == math.huge and 1 or S.Fraction(self.points, slot.remaining)) * g.future
+                table.insert(lists[g.index[entry.lane] or 1], slot)
+            else
+                slot.row, slot.wantLift, slot.wantSize, slot.curLift, slot.curSize = nil, nil, nil, nil, nil
+            end
+        end
+    end
+    local full, small = style.iconSize, V.StackSize(style.iconSize, g.rows, g.step)
+    local last = {}
+    for _, list in ipairs(lists) do
+        table.sort(list, Sooner)
+        local from = 1
+        while from <= #list do
+            -- a group runs while neighbours are closer than an icon; one already grouped holds on a little longer
+            local to = from
+            while list[to + 1] and list[to + 1].at - list[to].at < full + (list[to + 1].grouped and 5 or 1) do to = to + 1 end
+            wipe(last)
+            for i = from, to do
+                local slot = list[i]
+                local row = 0
+                if to > from then
+                    local best
+                    for r = 0, g.rows - 1 do
+                        if not last[r] or slot.at - last[r] >= small + 1 then row = r; best = true; break end
+                    end
+                    if not best then
+                        for r = 1, g.rows - 1 do if (last[r] or -1e9) < (last[row] or -1e9) then row = r end end
+                    end
+                    last[row] = slot.at
+                end
+                slot.grouped = to > from
+                slot.row = row
+                slot.wantSize = to > from and small or full
+                slot.wantLift = to > from and row * (small + 2) or 0
+                if snap or not slot.curSize then slot.curSize, slot.curLift = slot.wantSize, slot.wantLift end
+            end
+            from = to + 1
+        end
+    end
+end
+
+-- glides icons to their place in the stack; returns true while one is still moving
+function Methods:Settle(elapsed)
+    local busy = false
+    local k = self.style.reducedMotion and 1 or math.min(1, elapsed * 12)
+    for _, slot in pairs(self.slots) do
+        if slot.entry and slot.wantSize and (slot.curSize ~= slot.wantSize or slot.curLift ~= slot.wantLift) then
+            slot.curSize = slot.curSize + (slot.wantSize - slot.curSize) * k
+            slot.curLift = slot.curLift + (slot.wantLift - slot.curLift) * k
+            if math.abs(slot.curSize - slot.wantSize) < 0.2 and math.abs(slot.curLift - slot.wantLift) < 0.2 then
+                slot.curSize, slot.curLift = slot.wantSize, slot.wantLift
+            else busy = true end
+            self:Place(slot)
+        end
+    end
+    return busy
 end
 
 local function Unbind(slot)
@@ -399,6 +538,7 @@ function Methods:Drop(key)
     slot.bar:Hide()
     slot.icon:Hide()
     slot.entry = nil
+    slot.wantSize, slot.curSize, slot.curLift, slot.wantLift, slot.grouped = nil
     self.slots[key] = nil
     self.free[#self.free + 1] = slot
 end
@@ -428,7 +568,7 @@ function Methods:Place(slot)
     -- a waiting ability is not on the clock yet, so it has no mark on the rail
     slot.gem:SetShown(entry.state ~= "held")
     slot.pin:SetShown(entry.state ~= "held")
-    local y = g.railY[i] - style.iconSize / 2 - 3 - slot.lift
+    local y = g.railY[i] - slot.size / 2 - 3 - slot.lift
     local f, icon, bar = self.frame, slot.icon, slot.bar
     if Hidden(self, entry) or entry.state == "idle" then
         icon:Hide()
@@ -436,18 +576,18 @@ function Methods:Place(slot)
         return
     end
     icon:ClearAllPoints()
-    icon:SetFrameLevel(f:GetFrameLevel() + 2 + (g.rows - 1 - slot.row) * 4 + slot.serial % 4)
+    icon:SetFrameLevel(f:GetFrameLevel() + 2 + (g.rows - 1 - (slot.row or 0)) * 4 + slot.serial % 4)
     if entry.state == "held" then
         Unbind(slot)
         bar:Hide()
         icon:SetPoint("CENTER", f, "TOPLEFT", self:X(1), -y)
-        icon:SetAlpha(0.45)
+        icon:SetAlpha(0.45 * Opacity(style))
         slot.text:SetText(style.countdown and "held" or "")
     elseif entry.preview then
         bar:Hide()
         local at = S.Fraction(self.points, entry.preview)
         icon:SetPoint("CENTER", f, "TOPLEFT", self:X(at), -y)
-        icon:SetAlpha(1)
+        icon:SetAlpha(Opacity(style))
         slot.text:SetText(style.countdown and entry.countdown ~= false and V.FormatSeconds(entry.preview) or "")
         slot.count:SetText(entry.stacks and tostring(entry.stacks) or "")
     else
@@ -458,7 +598,7 @@ function Methods:Place(slot)
         bar:Show()
         self:Feed(slot)
         icon:SetPoint("CENTER", bar:GetStatusBarTexture(), g.mirrored and "LEFT" or "RIGHT", 0, 0)
-        icon:SetAlpha(1)
+        icon:SetAlpha(Opacity(style))
     end
     icon:Show()
 end
@@ -484,6 +624,7 @@ function Methods:Ride(entry)
     self:Undock(entry.key)
     local slot = self:Slot(entry)
     slot.bar:SetMinMaxValues(0, 1)
+    self:Arrange()
     self:Place(slot)
     if entry.dur then
         local ok, err = pcall(Bind, self, slot)
@@ -497,7 +638,9 @@ end
 
 function Methods:Held(entry)
     self:Undock(entry.key)
-    self:Place(self:Slot(entry))
+    local slot = self:Slot(entry)
+    self:Arrange()
+    self:Place(slot)
 end
 
 function Methods:Idle(entry)
@@ -506,6 +649,7 @@ function Methods:Idle(entry)
     Unbind(slot)
     slot.bar:Hide()
     slot.icon:Hide()
+    slot.wantSize, slot.curSize, slot.curLift, slot.wantLift, slot.grouped = nil
 end
 
 ---------------------------------------------------------------------------
@@ -539,7 +683,7 @@ function Methods:LayoutDock()
             local step = (place - 1) * V.DockStep(style, size)
             local sign = self:Past()
             button.icon:SetSize(size, size)
-            Border(button.icon, button.border, button.shade, style.iconBorder)
+            Border(button.art, button.border, button.shade, style.iconBorder, size)
             button.art:SetTexture(entry.texture)
             Tint(button.glow, style.theme.glow, 0.95)
             button.icon:ClearAllPoints()
@@ -555,10 +699,10 @@ function Methods:LayoutDock()
             button.label:SetFont(FontPath(style.font), math.max(7, style.fontSize - 3), "OUTLINE")
             button.label:SetTextColor(style.theme.mote[1], style.theme.mote[2], style.theme.mote[3], 0.9)
             button.label:SetText("READY")
-            button.label:SetShown(style.nowLabel)
+            button.label:SetShown(style.dockLabel)
             button.size = size
             if entry.arriving then entry.arriving = nil; button.age = style.reducedMotion and nil or 0 end
-            if not button.age then button.icon:SetAlpha(1) end
+            if not button.age then button.icon:SetAlpha(Opacity(style)) end
             button.icon:Show()
             button.entry = entry
         elseif button then
@@ -617,7 +761,7 @@ function Methods:Complete(entry)
     e.flare = e.pop and style.flashes
     e.slide = not style.reducedMotion
     e.art:SetTexture(entry.texture)
-    Border(e.icon, e.border, e.shade, style.iconBorder)
+    Border(e.art, e.border, e.shade, style.iconBorder, style.iconSize)
     Tint(e.burst, style.theme.glow)
     Tint(e.flash, style.theme.now)
     local count = 0
@@ -655,7 +799,7 @@ function Methods:Draw(e)
     e.icon:SetSize(size * scale, size * scale)
     e.icon:ClearAllPoints()
     e.icon:SetPoint("CENTER", f, "TOPLEFT", x, -e.y)
-    e.icon:SetAlpha(1 - p * p)
+    e.icon:SetAlpha((1 - p * p) * Opacity(style))
     if e.art.SetDesaturation then e.art:SetDesaturation(p) end
     e.icon:Show()
     local strength = style.intensity / 100
@@ -693,6 +837,11 @@ function Methods:Update(elapsed, hidden)
             busy = true
         end
     end
+    if not hidden then
+        self.sinceArrange = (self.sinceArrange or 0) + elapsed
+        if self.sinceArrange >= 0.1 then self:Arrange() end
+        if self:Settle(elapsed) then busy = true end
+    end
     for i = #self.effects, 1, -1 do
         local e = self.effects[i]
         e.t = e.t + elapsed
@@ -712,7 +861,7 @@ function Methods:Update(elapsed, hidden)
             local k = math.min(1, button.age / 0.35)
             local size = button.size * (1 + 0.45 * (1 - Ease(k)))
             button.icon:SetSize(size, size)
-            button.icon:SetAlpha(Ease(k))
+            button.icon:SetAlpha(Ease(k) * Opacity(self.style))
             if k >= 1 then button.age = nil else busy = true end
         end
     end
@@ -758,8 +907,8 @@ function Methods:Parts()
         if entry and entry.preview and entry.state ~= "idle" and not Hidden(self, entry) then
             n = n + 1
             local x = self:X(S.Fraction(self.points, entry.preview))
-            local y = g.railY[self:LaneOf(entry)] - style.iconSize - 3 - slot.lift
-            Add("icon:" .. n, "icon", "Ability icons", x - style.iconSize / 2, y, style.iconSize, style.iconSize, 13)
+            local y = g.railY[self:LaneOf(entry)] - slot.size - 3 - slot.lift
+            Add("icon:" .. n, "icon", "Ability icons", x - slot.size / 2, y, slot.size, slot.size, 13)
         end
     end
     local over = self:Overhang()
