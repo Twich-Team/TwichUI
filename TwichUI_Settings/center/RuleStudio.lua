@@ -20,7 +20,6 @@ local Key, At, Parent = E.Key, E.At, E.Parent
 local RS = {}
 U.RuleStudio = RS
 
-local ROW_H, ROW_GAP, JOIN_H, INDENT = 46, 6, 22, 16
 local MATCH_WORDS = { all = "All of these", any = "Any of these" }
 RS.MATCH_WORDS = MATCH_WORDS
 
@@ -179,11 +178,139 @@ function RS.New(a, changed)
 end
 
 ---------------------------------------------------------------------------
--- The toolbar: history, then what can be done with the selection
+-- Framed icon: the square, bronze-edged picture used by every Rule Studio row, card and header
+---------------------------------------------------------------------------
+function RS.FramedIcon(ctx, parent, size)
+    local f = C.Frame(ctx, "Frame", parent)
+    f:SetSize(size, size)
+    C.Fill(ctx, f, "windowBackground", 1, "BACKGROUND")
+    local art = f:CreateTexture(nil, "ARTWORK"); art:SetPoint("CENTER")
+    for _, edge in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+        { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local line = C.Fill(ctx, f, "frameAccent", .85, "OVERLAY")
+        line:ClearAllPoints(); line:SetPoint(edge[1]); line:SetPoint(edge[2])
+        if edge[3] then line:SetHeight(1) else line:SetWidth(1) end
+    end
+    -- A game icon by path or file id, its own square border trimmed away. false: the client has no such picture.
+    function f:Game(path)
+        if not path or art:SetTexture(path) == false then return false end
+        art:SetVertexColor(1, 1, 1, 1); art:SetTexCoord(.07, .93, .07, .93); art:SetSize(size - 4, size - 4)
+        return true
+    end
+    -- TwichUI's own art, drawn by paint(texture, size).
+    function f:Paint(paint)
+        art:SetTexCoord(0, 1, 0, 1); art:SetVertexColor(1, 1, 1, 1)
+        paint(art, size - 6)
+    end
+    function f:Dim(on) art:SetAlpha(on and .45 or 1) end
+    return f
+end
+
+-- A faint theme colour. The window's own fill painter is opaque, so washes and hairlines paint themselves.
+local function Tint(ctx, f, role, alpha, layer)
+    local t = f:CreateTexture(nil, layer or "BACKGROUND")
+    t:SetAllPoints()
+    ctx:Bind(f, function() local r, g, b = ctx:Color(role); t:SetColorTexture(r, g, b, alpha) end)
+    return t
+end
+RS.Tint = Tint
+
+-- A thin outline around a surface, in a theme colour.
+local function Outline(ctx, f, role, alpha)
+    local lines = {}
+    for _, edge in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+        { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local line = Tint(ctx, f, role, alpha, "BORDER")
+        line:ClearAllPoints(); line:SetPoint(edge[1]); line:SetPoint(edge[2])
+        if edge[3] then line:SetHeight(1) else line:SetWidth(1) end
+        lines[#lines + 1] = line
+    end
+    return lines
+end
+RS.Outline = Outline
+
+local function Chevron(ctx, parent)
+    local tip = C.Art(ctx, parent, "Controls/dropdown_chevron", "OVERLAY")
+    tip:SetSize(13, 10)
+    return tip
+end
+
+---------------------------------------------------------------------------
+-- The rules list: tall cards, one mark for enabled, everything else on right-click
+---------------------------------------------------------------------------
+-- a.title, a.items() -> {{id,name,enabled,tone,detail,paint(texture,size),selected,locked,fixed}}, a.select(id,item),
+-- a.menu(id) -> choices, a.prepareMenu(id,open), a.create = {label,click}, a.footer = {label,click}, a.empty
+function RS.Library(parent, width, height, a)
+    local ctx = E.Context(parent)
+    local f = C.Frame(ctx, "Frame", parent)
+    f:SetSize(width, height)
+    local heading = U.Text(f, a.title, "heading", 0, 8, width - 4)
+    heading:SetTextColor(ctx:Color("accentText"))
+    local footerH = a.footer and 38 or 0
+    local scroll, content = C.Scroll(ctx, f)
+    U.Place(scroll, f, 0, 44, width, height - 44 - footerH - 4)
+    content:SetWidth(width - 4)
+    local listW = width - 8
+    local empty = U.Text(content, a.empty or "", "body", 2, 8, listW - 4)
+    f.create = U.Button(content, a.create.label, 0, 0, listW, a.create.click, "secondary", 40)
+    if a.footer then
+        f.footerButton = U.Button(f, a.footer.label, 0, height - 32, listW, a.footer.click, "secondary", 30)
+    end
+    local rows = {}
+    local CARD, STEP = 56, 62
+    local function Row(i)
+        local row = U.QuietCard(content, 0, 0, listW, CARD)
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row.icon = RS.FramedIcon(ctx, row, 42); row.icon:SetPoint("LEFT", 8, 0)
+        row.name = U.Text(row, "", "controlLabel", 60, 0, listW - 92); row.name:SetMaxLines(2)
+        row.name:ClearAllPoints(); row.name:SetPoint("LEFT", row, "LEFT", 60, 0); row.name:SetJustifyV("MIDDLE")
+        row.mark = C.StatusIcon(ctx, row, "success", 18); row.mark:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+        if a.menu then row.menu = C.ContextMenu(ctx, row, 228, function() return row.item and a.menu(row.item.id) or {} end, { maxRows = 8 }) end
+        C.Tooltip(ctx, row, { title = function() return row.item and E.Safe(row.item.name) end,
+            text = function() return row.item and row.item.detail end, secondary = "Right-click for more." })
+        row:SetScript("OnClick", function(_, button)
+            local item = row.item
+            if not item or item.fixed then return end
+            if R.UIFeedback then R.UIFeedback.Play("select") end
+            if button == "RightButton" and row.menu and a.prepareMenu then a.prepareMenu(item.id, function() row.menu:OpenMenu() end)
+            else a.select(item.id, item) end
+        end)
+        rows[i] = row
+        return row
+    end
+    function f:Refresh()
+        local items = a.items()
+        local saved, enabled = 0, 0
+        for i, item in ipairs(items) do
+            if not item.fixed then saved = saved + 1; if item.enabled then enabled = enabled + 1 end end
+            local row = rows[i] or Row(i)
+            row.item = item
+            row.name:SetWidth(listW - 92); row.name:SetText(E.Safe(item.name))
+            row.name:SetTextColor(ctx:Color(item.enabled and "bodyText" or "supportText"))
+            if item.paint then row.icon:Paint(item.paint) end
+            row.icon:Dim(not item.enabled)
+            local warn = item.tone == "warning"
+            row.mark:SetStatus(warn and "warning" or "success")
+            row.mark:SetShown(warn or item.enabled == true)
+            row:SetSelected(item.selected == true)
+            U.Place(row, content, 0, (i - 1) * STEP, listW, CARD); row:Show()
+        end
+        for i = #items + 1, #rows do rows[i].item = nil; rows[i]:Hide() end
+        local y = #items * STEP
+        empty:SetShown(#items == 0)
+        if #items == 0 then y = empty:GetStringHeight() + 20 end
+        U.Place(self.create, content, 0, y + 4, listW, 40)
+        content:SetHeight(y + 48)
+        scroll:RequestLayout()
+        return saved, enabled
+    end
+    return f
+end
+
+---------------------------------------------------------------------------
+-- The toolbar: what can be done with the selection (shown only while something is selected)
 ---------------------------------------------------------------------------
 local TOOLS = {
-    { "undo", "undo", "Undo" }, { "redo", "redo", "Redo" }, false,
-    { "addGroup", "add_row", "Add a group", "An ALL or ANY group inside the selected group." },
     { "group", "layers", "Group selection", "Puts the selected condition in a group of its own." },
     { "exclude", "hide", "Exclude (unless)", "The rule then wants this to be false. Some conditions have no opposite." },
     { "duplicate", "duplicate", "Duplicate" }, { "up", "move_up", "Move earlier" }, { "down", "move_down", "Move later" },
@@ -192,42 +319,44 @@ local TOOLS = {
 function RS.Toolbar(studio, parent)
     local ctx = E.Context(parent)
     local f = C.Frame(ctx, "Frame", parent)
-    local buttons, x = {}, 0
-    for _, tool in ipairs(TOOLS) do
-        if not tool then
-            x = x + 8
-        else
-            local id = tool[1]
-            local b = V.ToolButton(ctx, f, id, function()
-                if id == "undo" or id == "redo" then studio:Step(id == "redo")
-                elseif id == "addGroup" then
-                    local ok, path = studio.a.addGroup(studio.destination)
-                    studio:After(ok, path)
-                else studio:Run(id) end
-            end, { art = tool[2], label = tool[3] })
-            U.Place(b, f, x, 0, 30, 30)
-            C.Tooltip(ctx, b, { title = tool[3], text = tool[4] })
-            buttons[id] = b
-            x = x + 32
-        end
+    local buttons = {}
+    for i, tool in ipairs(TOOLS) do
+        local id = tool[1]
+        local b = V.ToolButton(ctx, f, id, function() studio:Run(id) end, { art = tool[2], label = tool[3] })
+        U.Place(b, f, (i - 1) * 38, 0, 34, 34)
+        C.Tooltip(ctx, b, { title = tool[3], text = tool[4] })
+        buttons[id] = b
     end
-    f:SetSize(x - 2, 30)
+    f:SetSize(#TOOLS * 38 - 4, 34)
     function f:Refresh()
-        local _, canUndo, canRedo = studio.a.history()
-        local editable = studio:Editable()
-        buttons.undo:SetEnabled(editable and canUndo == true)
-        buttons.redo:SetEnabled(editable and canRedo == true)
-        buttons.addGroup:SetShown(studio.a.addGroup ~= nil)
-        buttons.addGroup:SetEnabled(editable)
         local enabled = {}
         for _, action in ipairs(studio.selected and studio:Actions(studio.selected) or {}) do
             if not action.disabled then enabled[action.id] = true end
         end
-        for _, id in ipairs({ "group", "exclude", "duplicate", "up", "down", "remove" }) do
-            buttons[id]:SetEnabled(enabled[id] == true)
-        end
+        for id, b in pairs(buttons) do b:SetEnabled(enabled[id] == true) end
         local node = studio:Node(studio.selected)
         buttons.exclude:SetSelected(node ~= nil and not node.group and studio.a.exclude ~= nil and studio.a.exclude.get(node) == true)
+        self:SetShown(node ~= nil)
+    end
+    return f
+end
+
+-- Undo and redo, as one pair for a workspace's tab row.
+function RS.History(studio, parent)
+    local ctx = E.Context(parent)
+    local f = C.Frame(ctx, "Frame", parent)
+    f:SetSize(76, 34)
+    local buttons = {}
+    for i, id in ipairs({ "undo", "redo" }) do
+        local b = V.ToolButton(ctx, f, id, function() studio:Step(id == "redo") end, {})
+        U.Place(b, f, (i - 1) * 40, 0, 36, 34)
+        C.Tooltip(ctx, b, { title = id == "undo" and "Undo" or "Redo" })
+        buttons[id] = b
+    end
+    function f:Refresh()
+        local _, canUndo, canRedo = studio.a.history()
+        buttons.undo:SetEnabled(studio:Editable() and canUndo == true)
+        buttons.redo:SetEnabled(studio:Editable() and canRedo == true)
     end
     return f
 end
@@ -235,6 +364,10 @@ end
 ---------------------------------------------------------------------------
 -- The composition: the rule from top to bottom, ending in what it does
 ---------------------------------------------------------------------------
+-- Conditions that must all be true each sit in a panel of their own with AND between them. A group is a panel with
+-- its ALL / ANY choice on its top edge and a connector to each of its conditions.
+local LINE_H, LINE_GAP, BAND = 40, 14, 38
+
 function RS.Composition(studio, parent, width, height)
     local a = studio.a
     local ctx = E.Context(parent)
@@ -242,8 +375,8 @@ function RS.Composition(studio, parent, width, height)
     local frame = C.Frame(ctx, "Frame", parent)
     frame:SetSize(width, height)
     local scroll, content = C.Scroll(ctx, frame)
-    U.Place(scroll, frame, 0, 0, width - 14, height)
-    local w = width - 14
+    U.Place(scroll, frame, 0, 0, width - 12, height)
+    local w = width - 12
     content:SetWidth(w)
     local pool = Pool()
     local targets = {}
@@ -268,39 +401,41 @@ function RS.Composition(studio, parent, width, height)
         end,
     })
     local function Target(path, index, x, y) targets[#targets + 1] = { group = path, index = index, x = x, y = y } end
-    local function Paint(text, role) text:SetTextColor(ctx:Color(role)) end
-
-    local function Label(text, role, x, y, rw)
-        local t = pool.Take("label:" .. role, function() return U.Text(content, "", role, 0, 0, rw) end)
-        t:SetText(text); U.Place(t, content, x, y, rw)
-        return t
+    local function Menu(anchor)
+        return C.ContextMenu(ctx, anchor, 240, function() return anchor.path and studio:Actions(anchor.path) or {} end, { maxRows = 10 })
+    end
+    local function Level(kind, frameObject, up) frameObject:SetFrameLevel(content:GetFrameLevel() + up); return frameObject end
+    local function Rule(x, y, rw, rh)
+        local line = pool.Take("line", function()
+            local f = C.Frame(ctx, "Frame", content); f:EnableMouse(false); Tint(ctx, f, "frameAccent", 1); return f
+        end)
+        Level("line", line, 6); U.Place(line, content, x, y, rw, rh)
     end
     local function MatchPicker(path, match, x, y)
         local picker = pool.Take("match", function()
             local d
-            d = C.Dropdown(ctx, content, 150, {
+            d = C.Dropdown(ctx, content, 156, {
                 { value = "all", label = MATCH_WORDS.all }, { value = "any", label = MATCH_WORDS.any },
             }, "all", function(value)
                 if d.path and not a.setMatch(d.path, value) then frame:Refresh() else studio:Changed() end
-            end, { height = 28 })
+            end, { height = 34 })
             C.Tooltip(ctx, d, { title = "How these combine", text = "All of these: every one must be true. Any of these: one is enough." })
             return d
         end)
         picker.path = path
         picker:SetValue(match)
         picker:SetEnabled(studio:Editable() and a.setMatch ~= nil)
-        picker:SetFrameLevel(content:GetFrameLevel() + 8)
-        U.Place(picker, content, x, y, 150, 28)
-        return picker
-    end
-    local function Menu(anchor)
-        return C.ContextMenu(ctx, anchor, 240, function() return anchor.path and studio:Actions(anchor.path) or {} end, { maxRows = 10 })
+        Level("match", picker, 12)
+        U.Place(picker, content, x, y, 156, 34)
     end
 
-    local function Row(entry, x, y)
+    -- One condition: a single line in a dropdown-shaped control, its framed icon, and a plain X outside it.
+    local function Line(entry, x, y, lw)
         local row = pool.Take("row", function()
-            local p = U.QuietCard(content, 0, 0, w, ROW_H)
-            p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            local p = C.Frame(ctx, "Button", content)
+            p.skin = C.Slice(ctx, p, "Controls/text_field", LINE_H)
+            p.state = C.RowState(ctx, p, {})
+            p:RegisterForClicks("LeftButtonUp", "RightButtonUp"); p:RegisterForDrag("LeftButton")
             p.menu = Menu(p)
             p:SetScript("OnClick", function(_, button)
                 if not p.path then return end
@@ -308,93 +443,61 @@ function RS.Composition(studio, parent, width, height)
                 studio:Select(p.path)
                 if button == "RightButton" then p.menu:OpenMenu() end
             end)
-            p.grip = C.DragHandle(ctx, p, 24); p.grip:SetPoint("LEFT", 4, 0); p.grip:RegisterForDrag("LeftButton")
-            p.grip:SetScript("OnDragStart", function()
-                if p.path and studio:Editable() then drag:Start({ path = p.path, label = p.words:GetText() }) end
+            p:SetScript("OnDragStart", function()
+                if p.path and a.move and studio:Editable() then drag:Start({ path = p.path, label = p.words:GetText() }) end
             end)
-            p.grip:SetScript("OnDragStop", function() drag:Stop() end)
-            C.Tooltip(ctx, p.grip, { title = "Move", text = "Drag to an insertion line, or right-click for every move." })
-            p.icon = p:CreateTexture(nil, "ARTWORK"); p.icon:SetPoint("CENTER", p, "LEFT", 46, 0)
-            p.words = U.Text(p, "", "controlLabel", 66, 7, 100); p.words:SetMaxLines(1); p.words:SetWordWrap(false)
-            p.sub = U.Text(p, "", "caption", 66, 26, 100); p.sub:SetMaxLines(1); p.sub:SetWordWrap(false)
-            p.badge = U.Text(p, "", "caption", 0, 0, 52); p.badge:SetJustifyH("RIGHT")
-            p.verdict = E.Verdict(p, ctx, 18)
-            p.remove = V.ToolButton(ctx, p, "remove", function()
-                if p.path and a.remove(p.path) then studio.selected, studio.destination = nil, {}; studio:Changed() end
-            end)
-            p.remove:SetQuiet()
-            C.Tooltip(ctx, p.remove, { title = "Remove condition" })
+            p:SetScript("OnDragStop", function() drag:Stop() end)
+            p.icon = RS.FramedIcon(ctx, p, 32); p.icon:SetPoint("LEFT", 8, 0)
+            p.words = U.Text(p, "", "controlLabel", 0, 0, 100); p.words:SetMaxLines(1); p.words:SetWordWrap(false)
+            p.words:ClearAllPoints(); p.words:SetPoint("LEFT", p, "LEFT", 52, 0)
+            p.badge = U.Text(p, "", "caption", 0, 0, 56); p.badge:SetJustifyH("RIGHT")
+            p.badge:ClearAllPoints(); p.badge:SetPoint("RIGHT", p, "RIGHT", -34, 0)
+            p.chevron = Chevron(ctx, p); p.chevron:SetPoint("RIGHT", p, "RIGHT", -13, 0)
             C.Tooltip(ctx, p, { title = function() return p.words:GetText() end, text = function() return p.tip end,
+                secondary = "Click to change it. Drag to move it. Right-click for more.",
                 canOpen = function() return not drag:Active() end })
             return p
         end)
-        local path = entry.path
-        local rw = w - x
-        row.path = path
-        row:SetFrameLevel(content:GetFrameLevel() + 6)
-        row.visualState:SetSelected(studio.selected ~= nil and Key(studio.selected) == Key(path))
-        U.Place(row, content, x, y, rw, ROW_H)
-        a.art(row.icon, entry, 28)
+        local x2 = x + lw
+        row.path = entry.path
+        Level("row", row, 8)
+        U.Place(row, content, x, y, lw, LINE_H)
+        if a.icon then a.icon(row.icon, entry) else row.icon:Paint(function(texture, size) a.art(texture, entry, size) end) end
+        local chosen = studio.selected ~= nil and Key(studio.selected) == Key(entry.path)
+        row.state:SetSelected(chosen)
         local excluded = a.exclude and a.exclude.get(entry) == true
-        local parentNode = #path > 1 and studio:Node(Parent(path))
-        local parentMatch = parentNode and parentNode.match or (a.view().match)
+        local parentNode = #entry.path > 1 and studio:Node(Parent(entry.path))
+        local parentMatch = parentNode and parentNode.match or a.view().match
         row.badge:SetText(excluded and (parentMatch == "all" and "UNLESS" or "NOT") or "")
-        Paint(row.badge, "warning")
-        local textW = rw - 66 - 62 - (excluded and 58 or 0)
-        row.words:SetText(a.sentence(entry)); row.words:SetWidth(textW)
-        row.sub:SetText(entry.why or a.title(entry)); row.sub:SetWidth(textW)
-        Paint(row.sub, entry.why and "warning" or "supportText")
+        row.badge:SetTextColor(ctx:Color("warning"))
+        row.words:SetWidth(lw - 52 - 36 - (excluded and 58 or 0))
+        row.words:SetText(a.short and a.short(entry) or a.sentence(entry))
+        row.words:SetTextColor(ctx:Color(entry.why and "warning" or "bodyText"))
         row.tip = entry.why or a.sentence(entry)
-        row.badge:ClearAllPoints(); row.badge:SetPoint("RIGHT", row, "RIGHT", -64, 0)
-        row.verdict:ClearAllPoints(); row.verdict:SetPoint("RIGHT", row, "RIGHT", -40, 0)
-        U.Place(row.remove, row, rw - 34, 8, 30, 30)
-        row.remove:SetShown(a.remove ~= nil and (not a.canRemove or a.canRemove(entry)))
-        row.remove:SetEnabled(studio:Editable())
-        row.grip:SetShown(a.move ~= nil); row.grip:SetEnabled(studio:Editable())
-        row.entryKey = Key(path)
-    end
-
-    -- "AND" / "OR" between two neighbours of one group
-    local function Join(match, x, y)
-        local join = pool.Take("join", function()
-            local f = C.Frame(ctx, "Frame", content); f:SetHeight(JOIN_H - 4)
-            f.text = U.Text(f, "", "caption", 0, 2, 44); f.text:SetJustifyH("CENTER")
-            f.left = C.Fill(ctx, f, "frameAccent", .35); f.right = C.Fill(ctx, f, "frameAccent", .35)
-            return f
+        local cross = pool.Take("cross", function()
+            local b = C.Frame(ctx, "Button", content); b:SetSize(30, 30)
+            b.glyph = C.Art(ctx, b, "Controls/status_failure", "OVERLAY"); b.glyph:SetPoint("CENTER"); b.glyph:SetSize(13, 13)
+            local function Tint(role) b.glyph:SetVertexColor(ctx:Color(role)) end
+            b:SetScript("OnEnter", function() Tint("error") end); b:SetScript("OnLeave", function() Tint("supportText") end)
+            b:HookScript("OnShow", function() Tint("supportText") end); Tint("supportText")
+            b:SetScript("OnClick", function()
+                if b.path and a.remove(b.path) then studio.selected, studio.destination = nil, {}; studio:Changed() end
+            end)
+            C.Tooltip(ctx, b, { title = "Remove condition" })
+            return b
         end)
-        join:SetFrameLevel(content:GetFrameLevel() + 6)
-        local jw = w - x
-        U.Place(join, content, x, y + 1, jw, JOIN_H - 4)
-        local mid = math.floor(jw / 2)
-        U.Place(join.text, join, mid - 22, 2, 44)
-        join.text:SetText(match == "any" and "OR" or "AND"); Paint(join.text, "accentText")
-        join.left:ClearAllPoints(); join.left:SetPoint("LEFT", join, "LEFT", mid - 92, 0); join.left:SetSize(64, 1)
-        join.right:ClearAllPoints(); join.right:SetPoint("LEFT", join, "LEFT", mid + 28, 0); join.right:SetSize(64, 1)
+        cross.path = entry.path
+        Level("cross", cross, 8)
+        U.Place(cross, content, x2 + 10, y + 5, 30, 30)
+        cross:SetShown(a.remove ~= nil and (not a.canRemove or a.canRemove(entry)))
+        cross:SetEnabled(studio:Editable())
     end
 
-    local function AddLink(path, x, y, label)
-        local b = pool.Take("add", function()
-            local button
-            button = C.InsertionButton(ctx, content, 160, "", function()
-                if not button.path then return end
-                studio.destination = button.path
-                if studio.openPalette then studio.openPalette() end
-                studio:Changed()
-            end, true)
-            return button
-        end)
-        b.path = path
-        b:SetLabel(label)
-        b:SetEnabled(studio:Editable())
-        b:SetFrameLevel(content:GetFrameLevel() + 6)
-        U.Place(b, content, x, y, w - x); b:SetWidth(w - x)
-        return y + b:GetHeight() + 4
-    end
-
-    local List
-    local function Group(entry, x, y, depth)
+    local function Surface(y, h, x, pw, depth, path)
         local box = pool.Take("box", function()
-            local p = U.Panel(content, 0, 0, w, 40)
+            local p = C.Frame(ctx, "Frame", content)
+            p.edge = Outline(ctx, p, "separator", 1)
+            p.state = C.RowState(ctx, p, {})
             p:EnableMouse(true)
             p.menu = Menu(p)
             p:SetScript("OnMouseUp", function(_, button)
@@ -402,132 +505,194 @@ function RS.Composition(studio, parent, width, height)
                 studio:Select(p.path)
                 if button == "RightButton" then p.menu:OpenMenu() end
             end)
-            p.grip = C.DragHandle(ctx, p, 24); p.grip:RegisterForDrag("LeftButton")
-            p.grip:SetScript("OnDragStart", function()
-                if p.path and studio:Editable() then drag:Start({ path = p.path, label = studio:GroupName(p.path) }) end
-            end)
-            p.grip:SetScript("OnDragStop", function() drag:Stop() end)
-            p.grip:SetScript("OnClick", function() if p.path then studio:Select(p.path) end end)
-            p.words = U.Text(p, "", "caption", 190, 13, 100); p.words:SetMaxLines(1); p.words:SetWordWrap(false)
-            p.verdict = E.Verdict(p, ctx, 18)
-            p.more = V.ToolButton(ctx, p, "more", function() p.menu:OpenMenu() end)
-            p.more:SetQuiet()
-            C.Tooltip(ctx, p.more, { title = "Group actions" })
-            p.chosen = C.Fill(ctx, p, "focus", .9, "ARTWORK")
-            p.chosen:ClearAllPoints(); p.chosen:SetPoint("TOPLEFT", 1, -5); p.chosen:SetPoint("BOTTOMLEFT", 1, 5); p.chosen:SetWidth(2)
             return p
         end)
-        local path = entry.path
         box.path = path
-        box:SetFrameLevel(content:GetFrameLevel() + depth)
-        local bw = w - x
-        U.Place(box.grip, box, 5, 8, 24, 30)
-        box.grip:SetEnabled(studio:Editable())
-        box.words:SetText(entry.match == "any" and "one is enough" or "every one is needed")
-        box.words:SetWidth(bw - 190 - 62)
-        Paint(box.words, "supportText")
-        U.Place(box.more, box, bw - 36, 8, 30, 30)
-        box.verdict:ClearAllPoints(); box.verdict:SetPoint("TOPRIGHT", box, "TOPRIGHT", -42, -14)
-        box.chosen:SetShown(studio.selected ~= nil and Key(studio.selected) == Key(path))
-        box.entryKey = Key(path)
-        MatchPicker(path, entry.match, x + 32, y + 9)
-        local inner = y + 44
-        inner = List(entry.children, path, entry.match, x + INDENT, inner, depth + 1)
-        inner = AddLink(path, x + INDENT, inner + 2, "Add to this group")
-        U.Place(box, content, x, y, bw, inner - y + 4)
-        return inner + 4
+        Level("box", box, depth)
+        U.Place(box, content, x, y, pw, h)
+        local chosen = path and studio.selected ~= nil and Key(studio.selected) == Key(path)
+        box.state:SetSelected(chosen == true)
     end
 
-    List = function(list, path, match, x, y, depth)
+    local Group
+    -- The members of one group: each connected to the group's choice on its top edge.
+    local function Members(list, path, x, y, pw, depth)
+        local stem, top, last = x + 30, y, y
         for i, entry in ipairs(list) do
-            if i > 1 then Join(match, x, y - 3); y = y + JOIN_H - 6 end
-            Target(path, i, x, y - 3)
-            if entry.group then y = Group(entry, x, y, depth)
-            else Row(entry, x, y); y = y + ROW_H end
-            y = y + ROW_GAP
+            if i > 1 then y = y + LINE_GAP end
+            Target(path, i, x + 54, y - 6)
+            local mid
+            if entry.group then
+                mid = y + 17
+                y = Group(entry, x + 46, y + 17, pw - 56, depth + 1)
+            else
+                mid = y + LINE_H / 2
+                Line(entry, x + 54, y, pw - 54 - 52)
+                y = y + LINE_H
+            end
+            last = mid
+            local tip = entry.group and x + 46 or x + 54
+            Rule(stem, mid, tip - stem - 5, 1)
+            local head = pool.Take("tip", function()
+                local f = C.Frame(ctx, "Frame", content); f:SetSize(8, 8)
+                local art = Chevron(ctx, f); art:SetAllPoints(); art:SetRotation(math.rad(90))
+                return f
+            end)
+            Level("tip", head, 7); U.Place(head, content, tip - 8, mid - 4, 8, 8)
         end
-        Target(path, #list + 1, x, y - 3)
+        Target(path, #list + 1, x + 54, y + 6)
+        if #list > 0 then Rule(stem, top - 14, 1, last - top + 15) end
         return y
+    end
+    -- A group (the whole rule when entry is nil and it needs any one of its conditions). y is its top edge.
+    Group = function(entry, x, y, pw, depth)
+        local path = entry and entry.path or {}
+        local list = entry and entry.children or a.view().conditions
+        local match = entry and entry.match or a.view().match
+        local inner = Members(list, path, x, y + BAND - 4, pw, depth)
+        local chosenInside = studio.selected ~= nil and (Key(studio.selected) == Key(path)
+            or Key(Parent(studio.selected)) == Key(path))
+        if #list == 0 or entry and chosenInside then
+            local add = pool.Take("groupadd", function()
+                local b
+                b = U.Button(content, "+ Add here", 0, 0, 110, function()
+                    if not b.path then return end
+                    studio.destination = b.path
+                    if studio.openPalette then studio.openPalette() end
+                    studio:Changed()
+                end, "secondary", 28)
+                return b
+            end)
+            add.path = path
+            add:SetEnabled(studio:Editable())
+            Level("groupadd", add, 9)
+            inner = inner + (#list > 0 and 10 or 0)
+            U.Place(add, content, x + 54, inner, 110, 28)
+            inner = inner + 28
+        end
+        Surface(y, inner - y + 16, x, pw, depth, entry and path or nil)
+        MatchPicker(path, match, x + 14, y - 17)
+        return inner + 16
+    end
+
+    -- The pill between two panels of the whole rule; clicking it switches AND and OR.
+    local function Join(match, y)
+        local join = pool.Take("join", function()
+            local f = C.Frame(ctx, "Frame", content); f:SetHeight(28)
+            f.pill = U.Button(f, "AND", 0, 0, 72, function()
+                if a.setMatch and studio:Editable() and a.setMatch({}, f.match == "any" and "all" or "any") then studio:Changed() end
+            end, "secondary", 28)
+            f.left = Tint(ctx, f, "separator", 1); f.right = Tint(ctx, f, "separator", 1)
+            C.Tooltip(ctx, f.pill, { title = "How the rule combines", text = "AND: every part must be true. OR: one is enough. Click to switch." })
+            return f
+        end)
+        join.match = match
+        Level("join", join, 6)
+        U.Place(join, content, 0, y, w, 28)
+        local mid = math.floor(w / 2)
+        join.pill:SetLabel(match == "any" and "OR" or "AND")
+        U.Place(join.pill, join, mid - 36, 0, 72, 28)
+        local reach = math.floor(w * .22)
+        join.left:ClearAllPoints(); join.left:SetPoint("LEFT", join, "LEFT", mid - 44 - reach, 0); join.left:SetSize(reach, 1)
+        join.right:ClearAllPoints(); join.right:SetPoint("LEFT", join, "LEFT", mid + 44, 0); join.right:SetSize(reach, 1)
+    end
+
+    local function Arrow(y)
+        Rule(math.floor(w / 2), y, 1, 30)
+        local head = pool.Take("arrow", function()
+            local f = C.Frame(ctx, "Frame", content); f:SetSize(11, 9)
+            Chevron(ctx, f):SetAllPoints()
+            return f
+        end)
+        Level("arrow", head, 7); U.Place(head, content, math.floor(w / 2) - 5, y + 26, 11, 9)
     end
 
     local function Outcome(view, y)
-        if not a.outcome then return y end
-        local line = pool.Take("arrow", function()
-            local f = C.Frame(ctx, "Frame", content); f:SetSize(12, 26)
-            local stem = C.Fill(ctx, f, "frameAccent", .8)
-            stem:ClearAllPoints(); stem:SetPoint("TOP", 0, 0); stem:SetSize(1, 18)
-            local tip = C.Art(ctx, f, "Controls/dropdown_chevron", "OVERLAY"); tip:SetSize(12, 9); tip:SetPoint("BOTTOM", 0, 0)
-            return f
-        end)
-        U.Place(line, content, math.floor(w / 2) - 6, y, 12, 26)
-        y = y + 30
         local card = pool.Take("outcome", function()
-            local p = U.QuietCard(content, 0, 0, w, 60, function() if a.outcome.open then a.outcome.open() end end)
-            p.icon = p:CreateTexture(nil, "ARTWORK"); p.icon:SetPoint("CENTER", p, "LEFT", 34, 0)
-            p.title = U.Text(p, "", "heading", 66, 8, 200); p.title:SetMaxLines(1); p.title:SetWordWrap(false)
-            p.detail = U.Text(p, "", "caption", 66, 36, 200); p.detail:SetMaxLines(1); p.detail:SetWordWrap(false)
-            C.Tooltip(ctx, p, { title = function() return p.title:GetText() end, text = a.outcome.tip })
+            local p = U.QuietCard(content, 0, 0, 100, 60, function() if a.outcome.open then a.outcome.open() end end)
+            p.icon = p:CreateTexture(nil, "ARTWORK"); p.icon:SetPoint("CENTER", p, "LEFT", 38, 0)
+            p.title = U.Text(p, "", "heading", 74, 0, 200); p.title:SetMaxLines(1); p.title:SetWordWrap(false)
+            p.title:ClearAllPoints(); p.title:SetPoint("LEFT", p, "LEFT", 74, 0)
+            p.chevron = Chevron(ctx, p); p.chevron:SetPoint("RIGHT", p, "RIGHT", -20, 0)
+            C.Tooltip(ctx, p, { title = function() return a.outcome.detail(a.view()) end, text = a.outcome.tip })
             return p
         end)
-        local cw = math.min(w, 420)
+        local cw = math.min(w - 60, 460)
+        Level("outcome", card, 8)
         U.Place(card, content, math.floor((w - cw) / 2), y, cw, 60)
-        card.title:SetWidth(cw - 78); card.detail:SetWidth(cw - 78)
-        card.title:SetText(a.outcome.title(view)); card.detail:SetText(a.outcome.detail(view))
-        a.outcome.paint(card.icon, 36)
+        card.title:SetWidth(cw - 120); card.title:SetText(a.outcome.title(view))
+        a.outcome.paint(card.icon, 34)
         card.visualState:SetSelected(true)
-        return y + 66
-    end
-
-    function frame:PaintVerdicts()
-        local marks = studio.verdicts
-        local function Mark(widget)
-            local found = marks and widget.entryKey and marks[widget.entryKey]
-            widget.verdict:SetShown(found ~= nil)
-            if found then widget.verdict:SetVerdict(found.state, found.words) end
-        end
-        pool.Each("row", Mark); pool.Each("box", Mark)
+        return y + 60
     end
 
     function frame:Refresh()
         studio:Sync()
         local view = a.view()
         pool.Begin(); targets = {}
-        local y = 0
+        local y = 2
         if not view then
-            Label(words.empty or "Choose a rule to edit its conditions.", "caption", 0, 8, w)
+            local t = pool.Take("empty", function() return U.Text(content, "", "body", 0, 8, w) end)
+            t:SetText(words.empty or "Choose a rule to edit its conditions.")
             y = 40
         else
-            if a.summary then
-                local panel = pool.Take("summary", function()
-                    local p = U.Panel(content, 0, 0, w, 60)
-                    local rail = C.Fill(ctx, p, "frameAccent", .9, "ARTWORK")
-                    rail:ClearAllPoints(); rail:SetPoint("TOPLEFT", 1, -5); rail:SetPoint("BOTTOMLEFT", 1, 5); rail:SetWidth(2)
-                    p.words = U.Text(p, "", "body", 12, 9, w - 24)
-                    return p
-                end)
-                U.Place(panel, content, 0, y, w, 60)
-                panel.words:SetWidth(w - 24); panel.words:SetText(a.summary(view))
-                local ph = math.max(36, 18 + (panel.words:GetStringHeight() or 18))
-                panel:SetHeight(ph)
-                y = y + ph + 10
-            end
-            Label(words.root or "When", "heading", 0, y + 4, 150)
-            MatchPicker({}, view.match, 160, y)
-            y = y + 38
-            if #view.conditions == 0 then
-                Label("No conditions yet. Pick one from the Conditions list on the left, or drag it here.", "body", 0, y, w)
-                Target({}, 1, 0, y)
-                y = y + 40
+            local title = pool.Take("title", function()
+                local t = U.Text(content, "", "heading", 0, 0, w); t:SetTextColor(ctx:Color("accentText")); return t
+            end)
+            title:SetText(words.root or "When"); U.Place(title, content, 2, 4, w)
+            y = 50
+            local x, pw = 22, w - 30
+            local list = view.conditions
+            if #list == 0 then
+                local t = pool.Take("empty", function() return U.Text(content, "", "body", 0, 8, w) end)
+                t:SetText("No conditions yet. Choose Add condition to say when this should show.")
+                U.Place(t, content, x, y, pw); Target({}, 1, x, y)
+                y = y + t:GetStringHeight() + 16
+            elseif view.match == "any" and #list > 1 then
+                y = Group(nil, x, y + 17, pw, 1) + 4
             else
-                y = List(view.conditions, {}, view.match, 0, y, 1)
+                for i, entry in ipairs(list) do
+                    if i > 1 then Join(view.match, y + 10); y = y + 48 end
+                    Target({}, i, x, y - 4)
+                    if entry.group then y = Group(entry, x, y + 17, pw, 1)
+                    else
+                        Surface(y, LINE_H + 24, x, pw, 1)
+                        Line(entry, x + 54, y + 12, pw - 54 - 52)
+                        y = y + LINE_H + 24
+                    end
+                end
+                Target({}, #list + 1, x, y + 4)
             end
-            if a.entries then y = AddLink({}, 0, y, words.add or "Add condition") end
-            y = Outcome(view, y + 2)
+            if a.entries then
+                local add = pool.Take("add", function()
+                    return U.Button(content, "+  " .. (words.add or "Add condition"), 0, 0, 180, function()
+                        studio.destination = {}
+                        if studio.openPalette then studio.openPalette() end
+                        studio:Changed()
+                    end, "secondary", 36)
+                end)
+                add:SetEnabled(studio:Editable())
+                Level("add", add, 8)
+                y = y + 16
+                U.Place(add, content, math.floor(w / 2) - 90, y, 180, 36)
+                y = y + 36
+            end
+            if a.outcome then
+                Arrow(y)
+                y = Outcome(view, y + 40)
+            end
+            if a.summary then
+                local t = pool.Take("summary", function()
+                    local t = U.Text(content, "", "caption", 0, 0, w - 60); t:SetJustifyH("CENTER"); return t
+                end)
+                t:SetWidth(w - 60); t:SetText(a.summary(view))
+                U.Place(t, content, 30, y + 14, w - 60)
+                y = y + 14 + t:GetStringHeight()
+            end
         end
         pool.Finish()
-        content:SetHeight(math.max(1, y + 6))
+        content:SetHeight(math.max(1, y + 8))
         scroll:RefreshLayout()
-        self:PaintVerdicts()
     end
 
     -- A drag started elsewhere (the palette) ends here.

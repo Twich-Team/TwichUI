@@ -4,8 +4,7 @@
 --   scenario = {
 --     inputs(view) -> {{key,label,choices={{value,label},...}},...}   one per independent fact the rule asks about
 --     run(view,picks) -> {result="success"|"failure"|"unknown", words, why,
---                         marks = {[path key]={state,words}},
---                         path = {{depth,group,state,text,detail},...},
+--                         path = {{depth,group,state,text,detail,input=key,paint(framedIcon)},...},
 --                         visible = {state,words}}                     would the game actually show it right now
 --   }                                                                  picks: {[input key]=choice value}
 --   preview = {surface(parent) -> frame, draw(surface,view,maxW,maxH), screen() (optional on-screen sample)}
@@ -48,35 +47,58 @@ local function TestPanel(studio, parent, width, height)
     local f = C.Frame(ctx, "Frame", parent)
     f:SetSize(width, height)
     local picks, preset, identity = {}, "first", nil
-    local screen = a.preview and a.preview.screen
     local scroll, content = C.Scroll(ctx, f)
-    local bodyH = height - (screen and 38 or 0)
-    U.Place(scroll, f, 0, 0, width - 14, bodyH)
-    local w = width - 18
+    U.Place(scroll, f, 0, 0, width - 8, height)
+    local w = width - 14
     content:SetWidth(w)
-    U.Section(content, "Test scenario", 0, 0, w)
+    local heading = U.Text(content, "Test scenario", "heading", 0, 8, w)
+    heading:SetTextColor(ctx:Color("accentText"))
     local presetPick = U.Place(C.Dropdown(ctx, content, w, PRESETS, "first", function(value)
         preset = value
         if value ~= "custom" then picks = RS.Preset(a.scenario, studio:View(), value) end
         studio:Changed()
-    end), content, 0, 28, w, 32)
-    C.Tooltip(ctx, presetPick, { title = "Made-up situations", text = "Try the rule without waiting for it to happen. Nothing is sent to the game and nothing is saved." })
+    end, { height = 40 }), content, 0, 46, w, 40)
+    C.Tooltip(ctx, presetPick, { title = "Made-up situations", text = "Try the rule without waiting for it to happen. Click a line below to change one fact. Nothing is sent to the game and nothing is saved." })
     local pool = RS.Pool()
-    local well, surface, head, headIcon, why, shown, shownIcon
+    local well, surface
     if a.preview then
         well = C.Frame(ctx, "Frame", content); well:SetClipsChildren(true)
-        local face = well:CreateTexture(nil, "BACKGROUND"); face:SetAllPoints(); face:SetColorTexture(.055, .06, .065, 1)
+        C.Fill(ctx, well, "windowBackground", 1, "BACKGROUND")
+        RS.Outline(ctx, well, "frameAccent", .9)
+        local inner = C.Frame(ctx, "Frame", well); inner:SetPoint("TOPLEFT", 4, -4); inner:SetPoint("BOTTOMRIGHT", -4, 4)
+        RS.Outline(ctx, inner, "frameAccent", .35)
         surface = a.preview.surface(well); surface:SetPoint("CENTER")
     end
-    head = U.Section(content, "", 26, 0, w - 26)
-    headIcon = C.StatusIcon(ctx, content, "unknown", 20)
-    why = U.Text(content, "", "caption", 0, 0, w)
-    shownIcon = C.StatusIcon(ctx, content, "unknown", 14)
-    shown = U.Text(content, "", "caption", 20, 0, w - 20)
-    if screen then
-        local b = U.Button(f, "Preview on screen", 0, height - 32, width - 14, function() screen() end, "secondary", 30)
-        C.Tooltip(ctx, b, { title = "Preview on screen", text = "Shows a sample at its gameplay position. The real reminder is not triggered." })
-        f.screenButton = b
+    local verdict = C.Frame(ctx, "Frame", content); verdict:SetHeight(26); verdict:EnableMouse(true)
+    local verdictIcon = C.StatusIcon(ctx, verdict, "unknown", 20)
+    local verdictWords = U.Text(verdict, "", "heading", 0, 2, w)
+    local why, detail = nil, nil
+    C.Tooltip(ctx, verdict, { title = function() return verdictWords:GetText() end, text = function() return why end })
+    local note = U.Text(content, "", "caption", 0, 0, w); note:SetJustifyH("CENTER")
+
+    local function Line(i)
+        return pool.Take("fact", function()
+            local p = C.Frame(ctx, "Button", content); p:SetSize(w, 52)
+            local wash = U.RuleStudio.Tint(ctx, p, "hoverBackground", .5); wash:Hide()
+            p:SetScript("OnEnter", function() wash:Show() end); p:SetScript("OnLeave", function() wash:Hide() end)
+            p.icon = RS.FramedIcon(ctx, p, 38)
+            p.text = U.Text(p, "", "body", 0, 0, 100); p.text:SetMaxLines(2); p.text:SetJustifyV("MIDDLE")
+            p.mark = C.StatusIcon(ctx, p, "unknown", 20); p.mark:SetPoint("RIGHT", p, "RIGHT", -4, 0)
+            p.divider = C.Divider(ctx, p); p.divider:SetPoint("BOTTOMLEFT"); p.divider:SetPoint("BOTTOMRIGHT"); p.divider:SetHeight(1)
+            p.menu = C.ContextMenu(ctx, p, 240, function()
+                local out = {}
+                for n, choice in ipairs(p.choices or {}) do
+                    out[n] = { label = choice.label, value = n, action = function()
+                        picks[p.key] = choice.value; preset = "custom"; studio:Changed()
+                    end }
+                end
+                return out
+            end, { maxRows = 10 })
+            p:SetScript("OnClick", function() if p.choices then p.menu:OpenMenu() end end)
+            C.Tooltip(ctx, p, { title = function() return p.text:GetText() end, text = function() return p.detail end,
+                secondary = "Click to change what is true here." })
+            return p
+        end)
     end
 
     function f:Refresh()
@@ -84,76 +106,72 @@ local function TestPanel(studio, parent, width, height)
         if not view then self:Hide(); return end
         local id = a.identity and a.identity() or view.id
         if id ~= identity then identity, picks, preset = id, {}, "first"; scroll:SetVerticalScroll(0) end
-        presetPick:SetValue(preset)
         local inputs = a.scenario.inputs(view)
-        pool.Begin()
-        local y = 68
+        local byKey, now = {}, {}
         for _, input in ipairs(inputs) do
-            local row = pool.Take("input", function()
-                local p = C.Frame(ctx, "Frame", content); p:SetSize(w, 48)
-                p.name = U.Text(p, "", "caption", 0, 0, w); p.name:SetMaxLines(1)
-                p.pick = C.Dropdown(ctx, p, w, function() return p.choices or {} end, nil, function(value)
-                    picks[p.key] = value; preset = "custom"; studio:Changed()
-                end, { height = 28, searchable = true })
-                U.Place(p.pick, p, 0, 18, w, 28)
-                return p
-            end)
-            row.key, row.choices = input.key, input.choices
-            local value = input.choices[1] and input.choices[1].value
-            for _, choice in ipairs(input.choices) do if choice.value == picks[input.key] then value = choice.value end end
-            row.name:SetText(input.label)
-            row.pick:Refresh(); row.pick:SetValue(value)
-            U.Place(row, content, 0, y, w, 48)
-            y = y + 52
+            byKey[input.key] = input
+            local chosen = input.choices[1]
+            for _, choice in ipairs(input.choices) do if choice.value == picks[input.key] then chosen = choice end end
+            if chosen then now[#now + 1] = chosen.label end
         end
+        presetPick:SetValue(preset)
+        if preset == "first" or preset == "custom" then presetPick:SetLabel(table.concat(now, "  •  ")) end
         local out = a.scenario.run(view, picks)
-        studio.verdicts = out.marks
-        U.Place(head, content, 26, y + 6, w - 26)
-        head:SetText(out.words)
-        head:SetTextColor(ctx:Color(out.result == "success" and "success" or out.result == "failure" and "error" or "warning"))
-        headIcon:ClearAllPoints(); headIcon:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(y + 4))
-        headIcon:SetStatus(out.result)
-        y = y + 32
-        why:SetText(out.why or ""); U.Place(why, content, 0, y, w)
-        why:SetTextColor(ctx:Color("supportText"))
-        if out.why and out.why ~= "" then y = y + why:GetStringHeight() + 6 end
-        for _, node in ipairs(out.path) do
-            local line = pool.Take("path", function()
-                local p = C.Frame(ctx, "Frame", content); p:EnableMouse(true)
-                p.icon = E.Verdict(p, ctx, 15); p.icon:SetPoint("TOPLEFT", 0, -1)
-                p.text = U.Text(p, "", "body", 21, 0, w - 21)
-                p.guide = C.Fill(ctx, p, "separator", .65, "BACKGROUND")
-                p.guide:ClearAllPoints(); p.guide:SetPoint("TOPLEFT", -7, 3); p.guide:SetPoint("BOTTOMLEFT", -7, -3); p.guide:SetWidth(1)
-                return p
-            end)
+        studio.result = out.result
+        pool.Begin()
+        local y = 98
+        for i, node in ipairs(out.path) do
             local indent = math.min(node.depth or 0, 3) * 14
-            line.text:SetWidth(w - indent - 21)
-            line.text:SetText(node.text)
-            line.text:SetTextColor(ctx:Color(node.group and "accentText" or "bodyText"))
-            line.icon:SetVerdict(node.state, node.detail)
-            line.guide:SetShown(indent > 0)
-            local h = math.max(18, line.text:GetStringHeight() + 3)
-            U.Place(line, content, indent, y, w - indent, h)
-            y = y + h + 2
+            if node.group then
+                local group = pool.Take("group", function()
+                    local p = C.Frame(ctx, "Frame", content); p:SetHeight(28)
+                    p.text = U.Text(p, "", "caption", 0, 8, w - 30)
+                    p.mark = C.StatusIcon(ctx, p, "unknown", 14); p.mark:SetPoint("RIGHT", p, "RIGHT", -7, -2)
+                    return p
+                end)
+                group.text:SetText(node.text); group.text:SetTextColor(ctx:Color("accentText"))
+                group.mark:SetStatus(node.state)
+                U.Place(group, content, indent, y, w - indent, 28)
+                y = y + 28
+            else
+                local line = Line(i)
+                local input = node.input and byKey[node.input]
+                line.key, line.choices, line.detail = node.input, input and input.choices, node.detail
+                if node.paint then node.paint(line.icon) end
+                line.icon:ClearAllPoints(); line.icon:SetPoint("LEFT", 2, 0)
+                line.text:ClearAllPoints(); line.text:SetPoint("LEFT", line, "LEFT", 50, 0)
+                line.text:SetWidth(w - indent - 50 - 32); line.text:SetText(node.text)
+                line.mark:SetStatus(node.state)
+                U.Place(line, content, indent, y, w - indent, 52)
+                y = y + 52
+            end
         end
+        y = y + 16
         if surface then
-            y = y + 8
-            U.Place(well, content, 0, y, w, 104)
-            a.preview.draw(surface, view, w - 16, 90)
-            y = y + 110
+            U.Place(well, content, 0, y, w, 92)
+            a.preview.draw(surface, view, w - 24, 72)
+            y = y + 106
         end
-        if out.visible then
-            shownIcon:ClearAllPoints(); shownIcon:SetPoint("TOPLEFT", content, "TOPLEFT", 1, -(y + 1))
-            shownIcon:SetStatus(out.visible.state)
-            shown:SetText(out.visible.words); U.Place(shown, content, 20, y, w - 20)
-            shown:SetTextColor(ctx:Color("bodyText"))
-            y = y + math.max(18, shown:GetStringHeight()) + 6
-        end
-        shown:SetShown(out.visible ~= nil); shownIcon:SetShown(out.visible ~= nil)
+        why = out.why
+        verdictWords:SetText(out.words)
+        local tone = out.result == "success" and "success" or out.result == "failure" and "error" or "warning"
+        verdictWords:SetTextColor(ctx:Color(tone)); verdictIcon:SetStatus(out.result)
+        local textW = math.min(w - 30, C.TextWidth(verdictWords))
+        U.Place(verdict, content, 0, y, w, 26)
+        local left = math.floor((w - textW - 28) / 2)
+        verdictIcon:ClearAllPoints(); verdictIcon:SetPoint("LEFT", verdict, "LEFT", left, 0)
+        U.Place(verdictWords, verdict, left + 28, 2, textW + 4)
+        y = y + 32
+        -- say more only when the game would disagree with the rule, or nothing can be decided
+        local words = out.visible and out.visible.state ~= out.result and out.visible.words
+            or out.result ~= "success" and out.why or ""
+        note:SetText(words); note:SetShown(words ~= "")
+        note:SetTextColor(ctx:Color("supportText"))
+        U.Place(note, content, 0, y, w)
+        if words ~= "" then y = y + note:GetStringHeight() + 6 end
         pool.Finish()
         content:SetHeight(y + 4)
         scroll:RefreshLayout()
-        if self.screenButton then self.screenButton:SetEnabled(not S.reviewPrivacy) end
     end
     function f:Choose(nextPreset)
         preset = nextPreset
@@ -163,52 +181,45 @@ local function TestPanel(studio, parent, width, height)
     return f
 end
 
--- The column: "Test scenario" and "Condition", the second following the selection.
+-- The column: the test scenario, or while something is selected the inspector for it.
 function RS.Side(studio, parent, width, height)
     local a = studio.a
     local ctx = E.Context(parent)
     local f = C.Frame(ctx, "Frame", parent)
     f:SetSize(width, height)
-    local mode = "test"
-    local tabs = U.Place(C.Segmented(ctx, f, width, {
-        { value = "test", label = "Test" }, { value = "inspect", label = "Condition" },
-    }, "test", function(value) mode = value; studio:Changed() end), f, 0, 0, width)
-    local top = tabs:GetHeight() + 12
-    local bodyH = height - top
-    local test = U.Place(TestPanel(studio, f, width, bodyH), f, 0, top, width, bodyH)
-    local inspector = U.Place(C.Frame(ctx, "Frame", f), f, 0, top, width, bodyH)
-    local hint = U.Text(inspector, "Select a condition in the rule to change what it checks.", "body", 4, 8, width - 8)
+    local test = U.Place(TestPanel(studio, f, width, height), f, 0, 0, width, height)
+    local inspector = U.Place(C.Frame(ctx, "Frame", f), f, 0, 0, width, height)
+    local heading = U.Text(inspector, "Condition", "heading", 0, 8, width - 90)
+    heading:SetTextColor(ctx:Color("accentText"))
+    U.Button(inspector, "Done", width - 78, 2, 70, function() studio:Select(nil) end, "secondary", 30)
+    local groupHint = U.Text(inspector, "A group. Choose ALL or ANY on its top edge, and use the buttons above to move or remove it.", "body", 0, 50, width - 8)
     -- the field editor of the shared condition editor, pointed at the selection
     local adapter = setmetatable({ inspector = function() return studio.selected end, hostHistory = true }, { __index = a })
     adapter.addGroup = false
-    local fields = U.Place(E.Conditions(inspector, width, bodyH - 46, adapter), inspector, 0, 0, width, bodyH - 46)
+    local fields = U.Place(E.Conditions(inspector, width, height - 94, adapter), inspector, 0, 44, width, height - 94)
     local excludeRow = C.Frame(ctx, "Frame", inspector)
-    U.Place(excludeRow, inspector, 0, bodyH - 40, width, 40)
-    U.Place(C.Divider(ctx, excludeRow), excludeRow, 0, 0, width, 1)
-    U.Text(excludeRow, "Exclude (unless)", "body", 4, 13, width - 70)
+    U.Place(excludeRow, inspector, 0, height - 44, width - 8, 40)
+    local divider = C.Divider(ctx, excludeRow); divider:SetPoint("TOPLEFT"); divider:SetPoint("TOPRIGHT"); divider:SetHeight(1)
+    U.Text(excludeRow, "Exclude (unless)", "body", 2, 13, width - 80)
     local exclude = U.Place(E.Switch(excludeRow, ctx, function() studio:Run("exclude") end,
         { on = "Excluded", off = "Required", text = "Excluded: the rule wants this condition to be false." }),
-        excludeRow, width - E.SWITCH_W - 4, 10, E.SWITCH_W, E.SWITCH_H)
-    studio.onSelect = function(path) mode = path and "inspect" or "test" end
+        excludeRow, width - E.SWITCH_W - 12, 10, E.SWITCH_W, E.SWITCH_H)
     function f:Refresh()
         studio:Sync()
         local node = studio:Node(studio.selected)
-        if mode == "inspect" and not node then mode = "test" end
-        tabs:SetValue(mode)
-        -- the test always runs, so the rule shows its marks while a condition is being edited
+        test:SetShown(node == nil and studio:View() ~= nil)
+        inspector:SetShown(node ~= nil)
+        if not node then test:Refresh(); return end
+        -- the result is still kept current while a condition is edited
         test:Refresh()
-        test:SetShown(mode == "test" and studio:View() ~= nil)
-        inspector:SetShown(mode == "inspect")
-        if mode == "inspect" then
-            hint:SetShown(node == nil or node.group == true)
-            fields:SetShown(node ~= nil and not node.group)
-            if node and not node.group then fields:Refresh() end
-            local on = node and not node.group and a.exclude and a.exclude.get(node)
-            excludeRow:SetShown(type(on) == "boolean")
-            if type(on) == "boolean" then exclude:SetValue(on == true); exclude:SetEnabled(studio:Editable()) end
-        end
+        heading:SetText(node.group and "Group" or "Condition")
+        groupHint:SetShown(node.group == true)
+        fields:SetShown(not node.group)
+        if not node.group then fields:Refresh() end
+        local on = not node.group and a.exclude and a.exclude.get(node)
+        excludeRow:SetShown(type(on) == "boolean")
+        if type(on) == "boolean" then exclude:SetValue(on); exclude:SetEnabled(studio:Editable()) end
     end
-    function f:Show_(name) mode = name; studio:Changed() end
     function f:Test() return test end
     return f
 end
