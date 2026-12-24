@@ -10,7 +10,7 @@ local cleanOriginal
 local BATCH=30
 local function IsAcceptance(group) return type(group)=="string" and group:match("^acceptance%d?$")~=nil end
 local function IsCleanReview(group)
-    return IsAcceptance(group) or group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="canvasrefine"
+    return IsAcceptance(group) or group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="canvasrefine" or group=="finishing"
 end
 local function IsSettingsCatalog(group)
     return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience" or IsCleanReview(group)
@@ -1486,6 +1486,71 @@ function M.SettingsCleanPlan(focused)
         end
         return plan
     end
+    -- The V2.5 finishing pass only: pages changed since the approved build 46561e0a, their interaction states and,
+    -- last, the simulated 1920x1080 layout (it shrinks the window until /reload, so nothing follows it).
+    if focused=="finishing" then
+        local function Page(id,page,state,arg,category)
+            if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose(category or "quality",id,page,state,nil,nil,nil,arg) end
+        end
+        Page("home","overview")
+        Page("whats-new","whatsNew")
+        -- shared Canvas: selection labels, reset and remove, menus, covered backgrounds, clean previews
+        Page("class-bars-part","classBars","design","primary")
+        Page("class-bars-clean","classBars","designClean")
+        Page("marker-bar-layout","markersBar","openTool","whole:layout")
+        Page("food-border","food","openTool","border:border")
+        Page("camping","camping")
+        Page("tracker-screen","adventureTracker","floating")
+        Page("tracker-databar","adventureTracker","databar")
+        Page("tracker-menu","adventureTracker","openMenu","time")
+        -- Tooltip Designer
+        Page("tooltip-item","tooltips","selectText")
+        Page("tooltip-spell","tooltips","tooltipExample","spell:585")
+        Page("tooltip-clean","tooltips","tooltipClean")
+        -- portraits
+        Page("target-portrait","targetArt")
+        Page("player-portrait","classPortrait")
+        -- shared rule editor
+        Page("junk-conditions","junkMarking","ruleLibrary",nil,"economy")
+        Page("loot-condition-edit","lootRules","selectedCondition",nil,"economy")
+        Page("transfer-rules","magicInventory","rules",nil,"economy")
+        Page("foresight","reminders")
+        -- sharing, sender then receiver
+        for _,state in ipairs({"home","activity","saved","send-what","send-contents","send-features","send-who","send-review",
+            "receive-invite","receive-contents","receive-download","receive-choose","receive-apply","receive-done",
+            "transfer","compat"}) do
+            Page("sharing-"..state,"sharing",state)
+        end
+        Page("profiles-backups","profiles","backups")
+        -- feature pages
+        Page("stat-priority-drag","statWeights","drag")
+        Page("restock-items","restockItems")
+        Page("loot-stack","lootRolls","sample","stack")
+        Page("marker-picker","markersTarget")
+        Page("qol-cards","category:qol")
+        Page("vendors-trainers","npcs")
+        Page("adventure-tank","adventure","combatTab","tank")
+        -- 1920x1080
+        local first=#plan+1
+        Page("compact-home","overview")
+        Page("compact-tooltip-designer","tooltips","selectText")
+        Page("compact-class-bars","classBars","design","primary")
+        Page("compact-tracker-databar","adventureTracker","databar")
+        Page("compact-sharing-send","sharing","send-who")
+        Page("compact-player-portrait","classPortrait")
+        Page("compact-stat-priority","statWeights")
+        Page("compact-food","food","openTool","border:border")
+        for i=first,#plan do
+            local open=plan[i].open
+            plan[i].open=function()
+                local frame,origin,why,review=open()
+                if not frame then return frame,origin,why,review end
+                if not R.SettingsCenter.ReviewForesight1080() then return nil,nil,"the 1920x1080 layout could not be applied" end
+                return frame,"native-simulated-1080-canvas",why,review
+            end
+        end
+        return plan
+    end
     -- Only the newest batch and corrected findings, not a repeat of the earlier selections.
     if focused=="qolsettings" then
         local function Editor(category,id,page,state,arg)
@@ -1722,7 +1787,7 @@ function M.Start(group)
         R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
     end
     if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and not IsSettingsReview(group) then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings|qolsettings|acceptance|canvasrefine], or acceptance 1 to 4 for one batch.");return false
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings|qolsettings|acceptance|canvasrefine|finishing], or acceptance 1 to 4 for one batch.");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false

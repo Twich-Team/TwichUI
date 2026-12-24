@@ -1,5 +1,8 @@
 # V2.5 Settings Center development handoff
 
+**Now:** finishing pass complete; see [V2.5 release readiness](v2.5-release-readiness.md) for the focused capture,
+blockers and in-game checks.
+
 ## Current checkpoint: premium experience refinement pass
 
 The owner's brief of 2026-12-23 and every finding in it, with status and evidence or reason, are in

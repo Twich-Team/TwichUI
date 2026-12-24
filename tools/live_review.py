@@ -487,7 +487,7 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
               and all(f"{image.name}) · {captures[number]}" in collector_index for number, image in enumerate(images, 1)))
     if not paired and not pending:
         raise ValueError("Design review needs the marked native captures and completed matching Test Lab report; use --pending-native for incomplete evidence")
-    settings_review = facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"], ["combatsettings"], ["economysettings"], ["adventuresettings"], ["acceptance"])
+    settings_review = facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"], ["combatsettings"], ["economysettings"], ["adventuresettings"], ["acceptance"], ["finishing"])
     # Never silently relabel incomplete or unpaired screenshots as named poses.
     index = []
     payloads = []

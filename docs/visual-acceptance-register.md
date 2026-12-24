@@ -5,6 +5,10 @@ This register records the visual and experience state of every Settings Center p
 Latest native evidence: the full `acceptance` capture of `be5eeaec` (revision `22d252578457`, 120 of 120 screens,
 121 of 121 cases, no new Lua errors or blocked actions). Fixes made after it have not been seen in the client.
 
+Owner review of `46561e0a` (2026-12-23): 141 of 141 cases, 140 screenshots, overall Quiet Forged design direction
+approved. Individual rows below keep their state until the owner marks them. What is left before release:
+[V2.5 release readiness](v2.5-release-readiness.md).
+
 ## Rules
 
 - **Approved** may be set only when the owner has said so explicitly. Claude may recommend approval in a report but never records it from its own inspection.

@@ -570,7 +570,7 @@ function S.RestoreReviewRoute(key)
     currentKey=key; backDestination=nil
 end
 function S.ReviewForesight1080()
-    if not (S.reviewPrivacy and win and (currentKey=="reminders" or Group(currentKey)=="combat" or Group(currentKey)=="economy" or Group(currentKey)=="adventure" or Group(currentKey)=="qol")) then return false end
+    if not (S.reviewPrivacy and win and currentKey) then return false end
     local pw,ph=GetPhysicalScreenSize()
     local logicalWidth,logicalHeight=UIParent:GetWidth(),UIParent:GetHeight()
     if not pw or not ph or pw<=0 or ph<=0 then return false end
