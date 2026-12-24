@@ -4,7 +4,7 @@
 ## Author: twichie
 ## Version: 1.0.0
 ## X-Release: 2.6
-## X-Build: 2e53b1327b14
+## X-Build: b25b31228dfb
 ## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB, TwichUIAdventureDB, TwichUISupportDB
 ## IconTexture: Interface\AddOns\!!!TwichUI\media\icon
 ## AddonCompartmentFunc: TwichUI_OnCompartmentClick
