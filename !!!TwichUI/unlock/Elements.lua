@@ -687,16 +687,13 @@ local FRAMES = {
 }
 
 -- An element's x, y in the editor are its box's centre. offset(v) says how far that is from the point its feature
--- saves; another addon's placement, where there is one, is read from that addon's anchor.
+-- saves.
 for _, spec in ipairs(U.Elements()) do
     spec.frames = FRAMES[spec.id]
-    local offset, live = spec.offset, LIVE[spec.id]
-    if offset or live then
+    local offset = spec.offset
+    if offset then
         local position, set, default = spec.position, spec.setPosition, spec.default
-        local function Shift(v)
-            if offset then return offset(v) end
-            return 0, 0
-        end
+        local function Shift(v) return offset(v) end
         local function Current(fallback)
             local v = {}
             for _, f in ipairs(spec.fields) do
@@ -705,9 +702,7 @@ for _, spec in ipairs(U.Elements()) do
             return v
         end
         spec.position = function()
-            local x, y
-            if live then x, y = live() end
-            if not x then x, y = position() end
+            local x, y = position()
             local dx, dy = Shift(Current())
             return x + dx, y + dy
         end
