@@ -10,6 +10,7 @@ C.DEFAULTS = {
     width = 440, iconSize = 28, laneHeight = 40, iconGap = 2, direction = "left", nowPosition = 16,
     horizon = "120", scale = "adaptive", history = 56, layering = "stagger", visibility = "always",
     countdown = true, ticks = true, nowLabel = false, nowText = "NOW", nowSize = 12,
+    textOutline = "outline", textShadow = true, textShadowColor = "FF000000",
     tickFont = "same", tickSize = 9, tickColor = "FFF2E6C8", tickOpacity = 80, tickLength = 6, tickPosition = "below",
     tickText = true, tick5 = true, tick10 = true, tick15 = true, tick30 = true, tick60 = true, tick120 = true,
     tick180 = true, tickEnd = true, iconOpacity = 100, dockLabel = true, font = "Friz Quadrata TT", fontSize = 11, textColor = "FFF2E6C8",
@@ -35,6 +36,7 @@ C.CHOICES = {
     visibility = { { "always", "Always" }, { "busy", "When cooling down or in combat" }, { "combat", "Only in combat" } },
     iconBorder = { { "brass", "Aged brass" }, { "iron", "Dark iron socket" }, { "antique", "Antique brass socket" },
         { "charcoal", "Minimal charcoal socket" }, { "dark", "Dark edge" }, { "none", "None" } },
+    textOutline = { { "none", "None" }, { "outline", "Outline" }, { "thick", "Thick outline" } },
     tickPosition = { { "below", "Under the rail" }, { "on", "Across the rail" } },
     nowText = { { "NOW", "NOW" }, { "Now", "Now" }, { "READY", "READY" }, { "GO", "GO" }, { "0s", "0s" } },
     dockSide = { { "before", "Beside NOW" }, { "above", "Above" }, { "below", "Below" } },
@@ -86,7 +88,7 @@ function C.Valid(key, value)
     end
     if type(default) == "boolean" then return true end
     if C.STRINGS[key] then return #value > 0 and #value <= 80 and not value:find("[%c|]") end
-    if key == "textColor" or key == "tickColor" then return #value == 8 and value:match("^%x+$") ~= nil end
+    if key == "textColor" or key == "tickColor" or key == "textShadowColor" then return #value == 8 and value:match("^%x+$") ~= nil end
     for _, choice in ipairs(C.CHOICES[key] or {}) do if choice[1] == value then return true end end
     return false
 end
@@ -128,7 +130,7 @@ end
 -- Per-ability rules, keyed by spell name so a new rank keeps its settings
 ---------------------------------------------------------------------------
 local RULE = {
-    track = "boolean", countdown = "boolean", sound = "boolean", removed = "boolean", id = "number", -- id: a spell the player added by hand
+    track = "boolean", countdown = "boolean", sound = "boolean", removed = "boolean", shadow = "boolean", outline = { none = true, outline = true, thick = true }, id = "number", -- id: a spell the player added by hand
     lane = { core = true, defensive = true, utility = true },
     ready = { fade = true, pulse = true, sound = true, dock = true },
 }

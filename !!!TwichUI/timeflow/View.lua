@@ -341,6 +341,22 @@ local function Border(art, border, shade, kind, size)
     end
 end
 
+local OUTLINES = { none = "", outline = "OUTLINE", thick = "THICKOUTLINE" }
+
+-- an ability's countdown text: its own outline and shadow where it has them, else the ones for all
+function Methods:TextStyle(slot, force)
+    local style, entry = self.style, slot.entry
+    local outline = entry and entry.outline or style.textOutline
+    local shadow = style.textShadow
+    if entry and entry.shadow ~= nil then shadow = entry.shadow end
+    if not force and slot.outline == outline and slot.shadow == shadow then return end
+    slot.outline, slot.shadow = outline, shadow
+    slot.text:SetFont(FontPath(style.font), style.fontSize, OUTLINES[outline] or "OUTLINE")
+    local r, g, b, a = Hex(style.textShadowColor)
+    slot.text:SetShadowColor(r, g, b, shadow and a or 0)
+    slot.text:SetShadowOffset(shadow and 1 or 0, shadow and -1 or 0)
+end
+
 function Methods:Dress(slot)
     local style = self.style
     local size = slot.wantSize and slot.curSize or style.iconSize
@@ -348,7 +364,7 @@ function Methods:Dress(slot)
     Border(slot.art, slot.border, slot.shade, style.iconBorder, size)
     slot.framed = size
     local font = FontPath(style.font)
-    slot.text:SetFont(font, style.fontSize, "OUTLINE")
+    self:TextStyle(slot, true)
     slot.count:SetFont(font, math.max(8, style.fontSize - 1), "OUTLINE")
     local r, g, b = Hex(style.textColor)
     slot.text:SetTextColor(r, g, b, 1)
@@ -358,6 +374,7 @@ end
 function Methods:PlaceText(slot)
     local g = self.g
     if not g then return end
+    self:TextStyle(slot)   -- an ability's own choice can change while it rides
     local text, icon = slot.text, slot.icon
     text:ClearAllPoints()
     if g.rows > 2 then text:SetPoint("TOP", icon, "TOP", 0, -1)

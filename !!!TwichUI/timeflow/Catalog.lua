@@ -92,6 +92,8 @@ local function Decorate(e)
     e.ready = C.Rule(e.name, "ready") or "pulse"
     local countdown = C.Rule(e.name, "countdown")
     e.countdown = countdown == nil or countdown
+    -- nil: the countdown text follows the setting for all abilities
+    e.outline, e.shadow = C.Rule(e.name, "outline"), C.Rule(e.name, "shadow")
     e.sound = C.Rule(e.name, "sound") == true or e.ready == "sound"
 end
 

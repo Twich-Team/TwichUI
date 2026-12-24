@@ -55,7 +55,7 @@ end
 
 -- what a word processor would keep in its toolbar; the rest is Timeflow's own and stays beside the canvas
 local TOOL = {
-    font = "text", fontSize = "text", textColor = "text", nowText = "text", nowSize = "text",
+    font = "text", fontSize = "text", textColor = "text", textOutline = "text", textShadow = "text", textShadowColor = "text", nowText = "text", nowSize = "text",
     theme = "fill", background = "fill", nowColor = "fill", iconOpacity = "fill", railOpacity = "fill",
     iconBorder = "border",
     ticks = "text", tickText = "text", tickFont = "text", tickSize = "text", tickColor = "text", tickOpacity = "fill",
@@ -137,7 +137,7 @@ end
 local function Detail(parent, width, w)
     local Config, E = R.TimeflowConfig, U.RuleEditor
     local panel = CreateFrame("Frame", nil, parent)
-    U.Place(panel, parent, 0, -34, width, 424)
+    U.Place(panel, parent, 0, -34, width, 462)
     local icon = panel:CreateTexture(nil, "ARTWORK")
     icon:SetTexCoord(.07, .93, .07, .93)
     U.Place(icon, panel, 0, 4, 48, 48)
@@ -158,16 +158,28 @@ local function Detail(parent, width, w)
     local countdown = E.Switch(panel, w.ctx, function(v) Change("countdown", v) end,
         { on = "Countdown shown", off = "No countdown", text = "Countdown text for this ability." })
     U.Place(countdown, panel, width - E.SWITCH_W, 154)
-    U.Text(panel, "Preview", "caption", 0, 234, width)
-    local surface = U.Panel(panel, 0, 252, width, 130, "worked_iron")
+    -- this ability's countdown text; "Same as others" clears it
+    local function Own(label, y, choices, field, stored)
+        U.Text(panel, label, "body", 0, y + 6, 110)
+        return U.Place(C.Dropdown(w.ctx, panel, width - 120, choices, "same", function(v)
+            Change(field, stored(v))
+        end), panel, 120, y)
+    end
+    local outline = Own("Text outline", 186, { { value = "same", label = "Same as others" }, { value = "none", label = "None" },
+        { value = "outline", label = "Outline" }, { value = "thick", label = "Thick outline" } }, "outline",
+        function(v) if v ~= "same" then return v end end)
+    local shadow = Own("Text shadow", 226, { { value = "same", label = "Same as others" }, { value = "on", label = "Shadow" },
+        { value = "off", label = "No shadow" } }, "shadow", function(v) if v ~= "same" then return v == "on" end end)
+    U.Text(panel, "Preview", "caption", 0, 306, width)
+    local surface = U.Panel(panel, 0, 322, width, 100, "worked_iron")
     local holder = CreateFrame("Frame", nil, surface)
     local view = R.TimeflowView.New(holder)
     view.frame:SetPoint("TOPLEFT")
     holder:SetPoint("CENTER")
     local sounds = E.Switch(panel, w.ctx, function(v) Change("sound", v) end,
         { on = "Plays a sound when ready", off = "Silent", text = "A sound when this ability is ready." })
-    U.Text(panel, "Ready sound", "body", 0, 194, 200)
-    U.Place(sounds, panel, width - E.SWITCH_W, 190)
+    U.Text(panel, "Ready sound", "body", 0, 270, 200)
+    U.Place(sounds, panel, width - E.SWITCH_W, 266)
     local sample, style
     local function Show()
         local e = state.ability
@@ -180,15 +192,16 @@ local function Detail(parent, width, w)
         sample.entries, sample.time, sample.scenario = {}, 0, "several"
         local made = sample:Entry(1, { 6, 30 })
         made.lane, made.ready, made.countdown = e.lane, e.ready, e.countdown
+        made.outline, made.shadow = e.outline, e.shadow
         sample.entries[1] = made
         view:Ride(made)
         holder:SetSize(view.g.width, view.g.height)
-        holder:SetScale(math.min(1, (width - 16) / view.g.width, 112 / view.g.height))
+        holder:SetScale(math.min(1, (width - 16) / view.g.width, 86 / view.g.height))
     end
     holder:SetScript("OnUpdate", function(_, elapsed)
         if sample and not S.reviewPrivacy and not Still() then sample:Advance(math.min(elapsed, 0.1)) end
     end)
-    U.Button(panel, "Preview completion", 0, 390, width, function()
+    U.Button(panel, "Preview completion", 0, 430, width, function()
         if not sample or not sample.entries[1] then return end
         Show()
         local e = sample.entries[1]
@@ -203,7 +216,9 @@ local function Detail(parent, width, w)
         ready:SetValue(e.ready)
         countdown:SetValue(e.countdown)
         sounds:SetValue(e.sound and true or false)
-        for _, control in ipairs({ lane, ready, countdown, sounds }) do
+        outline:SetValue(e.outline or "same")
+        shadow:SetValue(e.shadow == nil and "same" or e.shadow and "on" or "off")
+        for _, control in ipairs({ lane, ready, countdown, outline, shadow, sounds }) do
             if control.SetEnabled then control:SetEnabled(Config.CanEdit()) end
         end
         Show()

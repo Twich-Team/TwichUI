@@ -42,7 +42,7 @@ function Methods:Entry(i, spec)
     return {
         key = "sample:" .. i, index = i, texture = own and own.icon or ("Interface\\Icons\\" .. ICONS[(i - 1) % #ICONS + 1]),
         lane = own and own.lane or LANE[(i - 1) % #LANE + 1], ready = spec.ready or (own and own.ready) or "pulse",
-        countdown = not own or own.countdown, stacks = spec.stacks, length = spec[2], start = spec[1],
+        countdown = not own or own.countdown, outline = own and own.outline, shadow = own and own.shadow, stacks = spec.stacks, length = spec[2], start = spec[1],
         state = spec.held and "held" or "riding", preview = spec[1],
     }
 end

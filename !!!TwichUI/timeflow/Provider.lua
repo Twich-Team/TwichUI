@@ -58,6 +58,7 @@ function P.SetTracked(list)
         e.source, e.slot, e.texture = c.source, c.slot, c.icon
         e.index = #out + 1
         e.lane, e.ready, e.countdown, e.sound = c.lane, c.ready, c.countdown, c.sound
+        e.outline, e.shadow = c.outline, c.shadow
         e.length = c.base     -- base cooldown: only ever used to guess which icons will crowd each other
         out[#out + 1] = e
     end
