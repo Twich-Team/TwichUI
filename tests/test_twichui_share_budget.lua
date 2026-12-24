@@ -48,6 +48,8 @@ Check(TF.Set("width", 500) and TF.Set("readySound", "none") and TF.Set("textColo
 Check(TF.Set("frameScale", 120) and TF.Set("x", 55), "Timeflow place set")
 Check(TF.SetRule("Fade", "track", false) and TF.SetRule("Fade", "lane", "utility") and TF.SetRule("Mind Blast", "sound", true),
   "Timeflow ability choices set")
+Check(TF.SetRule("Fade", "removed", true) and TF.SetRule("Mind Blast", "outline", "thick")
+  and TF.SetRule("Mind Blast", "shadow", false), "newer ability choices set")
 A.TwichUIDB.ui.echoes = A.TwichUIDB.ui.echoes or {}
 A.TwichUIDB.ui.echoes.soundJump = R.EchoesConfig.DEFAULTS.soundJump
 Check(AC.Set("groupSpacing", 9) and AC.Set("fillColor", "FF445566") and AC.Set("playerEnabled", true), "Auraweave studio set")
@@ -82,6 +84,8 @@ Check(t.Get("width") == 500 and t.Get("readySound") == "none" and t.Get("textCol
 Check(t.Get("frameScale") == 100, "Timeflow's scale stays the friend's")
 Check(t.Rule("Fade", "track") == false and t.Rule("Fade", "lane") == "utility" and t.Rule("Mind Blast", "sound") == true,
   "ability choices arrive")
+Check(t.Rule("Fade", "removed") == true and t.Rule("Mind Blast", "outline") == "thick"
+  and t.Rule("Mind Blast", "shadow") == false, "a removal and text choices arrive")
 Check(t.Rule("Fade", "countdown") == false and t.Rule("Shadowfiend", "track") == false, "the friend's own choices are kept")
 local ac = BR.AuraweaveConfig
 Check(ac.Get("groupSpacing") == 9 and ac.Get("fillColor") == "FF445566" and ac.Get("helpfulHiddenSpells") == "17,139",

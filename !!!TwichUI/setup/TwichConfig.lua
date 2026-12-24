@@ -172,11 +172,12 @@ local ENUM = {
 }
 
 ---------------------------------------------------------------------------
--- Timeflow's choices for single abilities: { spells = { { name, track, countdown, sound, lane, ready, id }, ... } },
+-- Timeflow's choices for single abilities: { spells = { { name, track, removed, countdown, outline, shadow, sound,
+-- lane, ready, id }, ... } },
 -- by spell name. Applying merges: what the share says about an ability is set, everything else is kept.
 ---------------------------------------------------------------------------
 local TimeflowSpells = {}
-local RULE_FIELDS = { "track", "countdown", "sound", "lane", "ready", "id" }
+local RULE_FIELDS = { "track", "removed", "countdown", "outline", "shadow", "sound", "lane", "ready", "id" }
 local RULE_MAX = 300
 
 local function TimeflowRuleValue(field, v)
@@ -184,6 +185,8 @@ local function TimeflowRuleValue(field, v)
         for _, c in ipairs(R.TimeflowConfig.LANES) do if c[1] == v then return true end end
     elseif field == "ready" then
         for _, c in ipairs(R.TimeflowConfig.BEHAVIORS) do if c[1] == v then return true end end
+    elseif field == "outline" then
+        for _, c in ipairs(R.TimeflowConfig.CHOICES.textOutline) do if c[1] == v then return true end end
     elseif field == "id" then
         return Whole(v) and v >= 1 and v <= L.line
     else
@@ -285,6 +288,8 @@ function TimeflowSpells.apply(clean, plan, deferRefresh)
         for _, field in ipairs(RULE_FIELDS) do
             if c.entry[field] ~= nil then rule[field] = c.entry[field] end
         end
+        -- tracking it in the share brings back an ability taken off the list here
+        if c.entry.track == true and not c.entry.removed then rule.removed = nil end
         spells[name] = rule
     end
     if not deferRefresh then R.TimeflowConfig.Notify("spells") end
