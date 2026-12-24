@@ -150,11 +150,13 @@ function S.CombatBuilders.auraweave(pane, height, w)
         page = "auraweave", name = "Aura bars", whole = "All bars", height = height, single = true,
         margins = { 70, 70 }, maxFit = 3,
         include = function(row) return Page.objects[row.id] ~= nil end,
+        headings = function(row) return Page.headings[row.id] end,
+        -- everything stays in the side panel, where it can be seen without first opening a toolbar button
+        tool = function() return false end,
         classify = function(row) return Page.objects[row.id] end,
         objectName = function(key) return NAMES[key] end,
         surfaceNote = "These settings apply to every bar in the chosen style.",
         partNote = "These settings apply to every bar in the chosen style.",
-        quick = { whole = { { "auraweaveHeight", "Height" }, { "auraweaveSpacing", "Gap" } } },
         -- a change of style view starts a new undo history, so an undo never lands in another group
         values = { auraweaveScopeView = { GetValue = function() return Page.scope end, SetValue = function() end } },
         scenarios = { list = SCENES, get = function() return scene end, set = function(key) scene = key end },

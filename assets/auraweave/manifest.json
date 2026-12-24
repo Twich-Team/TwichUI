@@ -52,10 +52,10 @@
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "a12802ad4a57dbc8ae422e5f2b56c034065709198e2d5e8da54b9a38c1c2da4b",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64
+      "sha256": "5dfa5fe394016b04b3d9f290094dfd9cc52981e2d534abf940fdb74c0dc963c1",
+      "bytes": 524306,
+      "width": 1024,
+      "height": 128
     },
     {
       "path": "!!!TwichUI/media/auraweave/fill/living_ink.tga",
@@ -122,10 +122,10 @@
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "b7c5e478a6c06044c4e0b9e619d9e3d0299f25918a40f8a51ed3bd3e3c431250",
-      "bytes": 16402,
-      "width": 64,
-      "height": 64
+      "sha256": "87c7cf07502e2a58f9c5c56ddf797f17a1b106ab5b02de375198dfa5a2817602",
+      "bytes": 65554,
+      "width": 128,
+      "height": 128
     },
     {
       "path": "!!!TwichUI/media/auraweave/ink/mask_bar.tga",
@@ -202,100 +202,110 @@
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "7583a7934c9d259af14db0b2e5b5d123686e617738ac368ffc7440967e7abeb6",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64
+      "sha256": "0caacd6e6dc9113d817082e8bd38d0d1aac1d39e588cd123e8b8cba7b67657b4",
+      "bytes": 524306,
+      "width": 1024,
+      "height": 128
+    },
+    {
+      "path": "!!!TwichUI/media/auraweave/ink/plate.tga",
+      "source": null,
+      "origin": "top-left",
+      "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
+      "sha256": "f069f9ee93d3b929f05a6ba5fbaad35757d773d84b5a1edf802bc887c19fdfa8",
+      "bytes": 16402,
+      "width": 128,
+      "height": 32
     },
     {
       "path": "!!!TwichUI/media/auraweave/ink/spark.tga",
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "727f5246fd5456037c54d1a4bdbbf34c822ea77270b305fb68d8c4d706ad9165",
-      "bytes": 4114,
-      "width": 32,
-      "height": 32
+      "sha256": "4a6fad1178646e28b7d1777ae889eaa2de30f69edace8f8a8f1d4301e3a241d8",
+      "bytes": 16402,
+      "width": 64,
+      "height": 64
     },
     {
       "path": "!!!TwichUI/media/auraweave/ink/tip.tga",
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "d2ec04b4d1c16ff294a047676304c30c692b1eff94f91fe8de747326a0036461",
-      "bytes": 16402,
-      "width": 64,
-      "height": 64
+      "sha256": "3e16f24202c4ba9b0a21821b3d4fb94935795f6fc97b9586594a4c453afc3462",
+      "bytes": 65554,
+      "width": 128,
+      "height": 128
     },
     {
       "path": "!!!TwichUI/media/auraweave/ink/wisps_arcane.tga",
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "f7465a50d44c5ee283d6395a11e6d6d0e125e66feb9ed4db9c2e1a9a6b2c2b1d",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64
+      "sha256": "1a937cdbdda2dfab18814facb16b63163e37a2e16b48336e701479bca022c116",
+      "bytes": 524306,
+      "width": 1024,
+      "height": 128
     },
     {
       "path": "!!!TwichUI/media/auraweave/ink/wisps_fire.tga",
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "d901d5b6a6b1383a795b918b53737e9b15cbcfdbd1259d4803d62db3cf374d1d",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64
+      "sha256": "e022c2f9f457cd270b5ba52596e21a92884b54254cf558b917d609a8a707dffb",
+      "bytes": 524306,
+      "width": 1024,
+      "height": 128
     },
     {
       "path": "!!!TwichUI/media/auraweave/ink/wisps_frost.tga",
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "5c41faba20cf5a9af7e55683bc371a6467b48d199f27df81719d48cf1c5bea2c",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64
+      "sha256": "f3f2e4df5ec6189ce571cd839c09a1c5d65e575d1cd7b051053915875fe8b0aa",
+      "bytes": 524306,
+      "width": 1024,
+      "height": 128
     },
     {
       "path": "!!!TwichUI/media/auraweave/ink/wisps_holy.tga",
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "0030296cf24fdf42729580cf5b5b7a0159b0e4d31ded7e72184a7ae65bf279df",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64
+      "sha256": "b67ea0d0031a25536c297d5d3441d90c3c1898f0a976b037235360f6940ef8c3",
+      "bytes": 524306,
+      "width": 1024,
+      "height": 128
     },
     {
       "path": "!!!TwichUI/media/auraweave/ink/wisps_nature.tga",
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "def9b765dc4c7069e3106bf072e53cd16f3b92a52f35b1a08928b54b36f11edb",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64
+      "sha256": "e4334fee81a3a635657f3cb0ad0ee929775330949371e92a8ef58342ce62f4db",
+      "bytes": 524306,
+      "width": 1024,
+      "height": 128
     },
     {
       "path": "!!!TwichUI/media/auraweave/ink/wisps_physical.tga",
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "e31fe43a65eae86f6303e98f370e82fb742857ecf4d2cc45412fb91904a25e60",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64
+      "sha256": "06cadd1103da13bbfcb8a73a87ee5b0055a6cd55556caa40a16eb07e9541763b",
+      "bytes": 524306,
+      "width": 1024,
+      "height": 128
     },
     {
       "path": "!!!TwichUI/media/auraweave/ink/wisps_shadow.tga",
       "source": null,
       "origin": "top-left",
       "purpose": "Living Ink layer made by assets/auraweave/derive_ink.py",
-      "sha256": "15625d6db275a0e3b216814066893c72ce545f7905e8bd08101654e07e1de7b1",
-      "bytes": 131090,
-      "width": 512,
-      "height": 64
+      "sha256": "91470ea54a7dc2483fc36e8faa3552fa92689df01d32c809cd13b3036b7c03c7",
+      "bytes": 524306,
+      "width": 1024,
+      "height": 128
     },
     {
       "path": "!!!TwichUI/media/auraweave/track/brushed_metal.tga",

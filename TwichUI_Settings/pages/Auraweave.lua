@@ -30,7 +30,7 @@ end
 local function Editable() return C().CanEdit() end
 
 -- Where the canvas and the workspace put a row.
-Page.objects, Page.sections = {}, {}
+Page.objects, Page.sections, Page.headings = {}, {}, {}
 local current
 local function Id(key) return "auraweave" .. key:sub(1, 1):upper() .. key:sub(2) end
 Page.Id = Id
@@ -72,12 +72,12 @@ local function Media(row, key, scoped)
 end
 
 -- spec: key, label, kind ("check", "slider", "color", "choice"), tip, object (canvas), section, when
-local function Row(object, key, label, kind, tip, when)
+local function Row(object, key, label, kind, tip, when, alias, heading, get, set)
     if C().DEFAULTS[key] == nil then return end
     local scoped = C().SCOPED[key] == true
-    local setting = K.Proxy(Id(key), type(C().DEFAULTS[key]), label, C().DEFAULTS[key],
-        function() return C().Get(key, scoped and Page.scope or "all") end,
-        function(v) C().Set(key, v, scoped and Page.scope or "all") end)
+    local setting = K.Proxy(Id(alias or key), type(C().DEFAULTS[key]), label, C().DEFAULTS[key],
+        get or function() return C().Get(key, scoped and Page.scope or "all") end,
+        set or function(v) C().Set(key, v, scoped and Page.scope or "all") end)
     local row
     if kind == "check" then row = K.Checkbox(setting, tip)
     elseif kind == "slider" then
@@ -89,6 +89,7 @@ local function Row(object, key, label, kind, tip, when)
     row:AddModifyPredicate(Editable)
     if when then row:AddShownPredicate(when) end
     Media(row, key, scoped)
+    if heading then Page.headings[row.id] = heading end
     if object then Page.objects[row.id] = object else
         Page.sections[current] = Page.sections[current] or {}
         table.insert(Page.sections[current], row.id)
@@ -128,26 +129,46 @@ local function Build()
 
     -- Design canvas
     local function Custom() return C().Get("palette", Page.scope) == "custom" end
-    Row("whole", "height", "Bar height", "slider", "Text and icons fit inside the row.")
-    Row("whole", "spacing", "Space between bars", "slider")
-    Row("whole", "groupSpacing", "Space between groups", "slider")
-    Row("whole", "opacity", "Overall opacity", "slider", "Includes icons and text.")
-    Row("whole", "motion", "Motion", "choice")
-    Row("whole", "motionIntensity", "Motion strength", "slider")
-    Row("whole", "reducedMotion", "Reduce motion", "check", "Keeps the art still: no drifting, flash or pulse.")
-    Row("whole", "fxTheme", "Ink theme", "choice", "Built-in ink only. Minimal and shared textures keep their own art.")
-    Row("whole", "edgeGlow", "Luminous edge", "check")
-    Row("whole", "wisps", "Flowing ink", "check")
-    Row("whole", "motes", "Sparse motes", "check")
-    Row("whole", "assignmentFlash", "Flash on a new effect", "check", "A short burst when the effect lands or you change target.")
-    Row("whole", "fontFamily", "Font", "choice")
-    Row("whole", "fontSize", "Text size", "slider")
-    Row("whole", "fontColor", "Text color", "color")
-    Row("whole", "fontAlign", "Text alignment", "choice")
-    Row("whole", "fontOutline", "Text outline", "choice")
-    Row("whole", "fontShadow", "Text shadow", "check")
-    Row("whole", "fontShadowColor", "Shadow color", "color")
+    -- Text for every bar, and the bar's background, sit in the whole design's own panel.
+    Row("whole", "backgroundOpacity", "Background opacity", "slider", "The dark strip behind each bar. 0 removes it.", nil, "barBackgroundOpacity", "Bar background")
+    Row("whole", "backgroundColor", "Background color", "color", nil, nil, "barBackgroundColor", "Bar background")
+    local function Shared(key, label, kind, tip)
+        Row("whole", key, label, kind, tip, nil, nil, "Text")
+    end
+    Shared("fontFamily", "Font", "choice")
+    Shared("fontSize", "Text size", "slider")
+    Shared("fontColor", "Text color", "color")
+    Shared("fontOutline", "Text border", "choice", "A dark line round each letter.")
+    Shared("fontShadow", "Text shadow", "check")
+    Shared("fontShadowColor", "Shadow color", "color")
+    Shared("fontPlate", "Text background", "slider", "A soft plate behind each piece of text. 0 is none. It fills the text's slot.")
+    Shared("fontPlateColor", "Text background color", "color")
+    Shared("fontAlign", "Text alignment", "choice")
 
+    Row("whole", "height", "Bar height", "slider", "Text and icons fit inside the row.")
+    Page.headings[Id("height")] = "Size and spacing"
+    Row("whole", "spacing", "Space between bars", "slider")
+    Page.headings[Id("spacing")] = "Size and spacing"
+    Row("whole", "groupSpacing", "Space between groups", "slider")
+    Page.headings[Id("groupSpacing")] = "Size and spacing"
+    Row("whole", "opacity", "Overall opacity", "slider", "Includes icons and text.")
+    Page.headings[Id("opacity")] = "Size and spacing"
+    Row("whole", "motion", "Motion", "choice")
+    Page.headings[Id("motion")] = "Motion and ink"
+    Row("whole", "motionIntensity", "Motion strength", "slider")
+    Page.headings[Id("motionIntensity")] = "Motion and ink"
+    Row("whole", "reducedMotion", "Reduce motion", "check", "Keeps the art still: no drifting, flash or pulse.")
+    Page.headings[Id("reducedMotion")] = "Motion and ink"
+    Row("whole", "fxTheme", "Ink theme", "choice", "Built-in ink only. Minimal and shared textures keep their own art.")
+    Page.headings[Id("fxTheme")] = "Motion and ink"
+    Row("whole", "edgeGlow", "Luminous edge", "check")
+    Page.headings[Id("edgeGlow")] = "Motion and ink"
+    Row("whole", "wisps", "Flowing ink", "check")
+    Page.headings[Id("wisps")] = "Motion and ink"
+    Row("whole", "motes", "Sparse motes", "check")
+    Page.headings[Id("motes")] = "Motion and ink"
+    Row("whole", "assignmentFlash", "Flash on a new effect", "check", "A short burst when the effect lands or you change target.")
+    Page.headings[Id("assignmentFlash")] = "Motion and ink"
     Row("fill", "fillTexture", "Fill texture", "choice")
     Row("fill", "palette", "Fill color", "choice", "Helpful / harmful uses the two group colors.")
     Row("fill", "spellColors", "Color by spell", "check", "Gives known spells, such as Holy Fire and Power Word: Shield, their own color while the default colors are kept.")
@@ -179,16 +200,40 @@ local function Build()
     for _, region in ipairs({ { "name", "Name", "Show spell name" }, { "duration", "Time", "Show time left" },
         { "stacks", "Stacks", "Show stack count" } }) do
         local key, label = region[1], region[2]
-        local function Own() return C().Get(key .. "Style", Page.scope) == true end
         Row(key, key, region[3], "check")
-        Row(key, key .. "Style", "Its own text style", "check", "Off follows the shared text settings on the whole design.")
-        Row(key, key .. "FontFamily", label .. " font", "choice", nil, Own)
-        Row(key, key .. "FontSize", label .. " size", "slider", nil, Own)
-        Row(key, key .. "FontColor", label .. " color", "color", nil, Own)
-        Row(key, key .. "FontAlign", label .. " alignment", "choice", nil, Own)
-        Row(key, key .. "FontOutline", label .. " outline", "choice", nil, Own)
-        Row(key, key .. "FontShadow", label .. " shadow", "check", nil, Own)
-        Row(key, key .. "FontShadowColor", label .. " shadow color", "color", nil, Own)
+        Row(key, key .. "Style", "Its own text style", "check", "Off follows the text settings for all bars. Changing anything below turns it on.")
+        -- Always editable: a part shows the shared value until it is changed, which gives it its own copy.
+        local SUFFIXES = { "FontFamily", "FontSize", "FontColor", "FontOutline", "FontShadow", "FontShadowColor",
+            "FontPlate", "FontPlateColor", "FontAlign" }
+        local function Shared(suffix)
+            if suffix == "FontAlign" then return key == "name" and "left" or "right" end
+            return C().Get(suffix:sub(1, 1):lower() .. suffix:sub(2), Page.scope)
+        end
+        local function Part(suffix, name, kind, tip)
+            Row(key, key .. suffix, label .. " " .. name, kind, tip, nil, nil, nil,
+                function()
+                    if C().Get(key .. "Style", Page.scope) == true then return C().Get(key .. suffix, Page.scope) end
+                    return Shared(suffix)
+                end,
+                function(v)
+                    C().BeginEdit()
+                    if C().Get(key .. "Style", Page.scope) ~= true then
+                        for _, other in ipairs(SUFFIXES) do C().Set(key .. other, Shared(other), Page.scope) end
+                        C().Set(key .. "Style", true, Page.scope)
+                    end
+                    C().Set(key .. suffix, v, Page.scope)
+                    C().EndEdit()
+                end)
+        end
+        Part("FontFamily", "font", "choice")
+        Part("FontSize", "size", "slider")
+        Part("FontColor", "color", "color")
+        Part("FontOutline", "border", "choice", "A dark line round each letter.")
+        Part("FontShadow", "shadow", "check")
+        Part("FontShadowColor", "shadow color", "color")
+        Part("FontPlate", "background", "slider", "A soft plate behind the text. 0 is none. It fills the text's slot.")
+        Part("FontPlateColor", "background color", "color")
+        Part("FontAlign", "alignment", "choice")
     end
     Row("duration", "durationFormat", "Time format", "choice")
     Row("duration", "lowTimeColorEnabled", "Warn when time is low", "check")

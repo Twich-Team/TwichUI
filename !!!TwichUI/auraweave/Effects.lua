@@ -68,7 +68,7 @@ end
 local function Build(regions)
     local bar=regions.bar
     local fill=bar:GetStatusBarTexture()
-    local fx={filaments={},counter={},motes={},deep={},sparks={},fill=fill}
+    local fx={sparks={},fill=fill}
     local frame=Child(bar,1)
     fx.frame=frame
     fx.edgeMask=frame:CreateMaskTexture()
@@ -80,12 +80,10 @@ local function Build(regions)
     local detail={fx.edgeMask,fx.calmMask,fx.leadMask}
     fx.body=Layer(frame,-6,[[fill\ink_base.tga]],both,"BLEND")
     fx.under=Layer(frame,-4,[[ink\glow.tga]],both)
-    for i=1,2 do
-        fx.filaments[i]=Layer(frame,-3,nil,detail)
-        fx.counter[i]=Layer(frame,-2,nil,detail)
-        fx.motes[i]=Layer(frame,0,[[ink\motes.tga]],detail)
-        fx.deep[i]=Layer(frame,-1,[[ink\motes.tga]],detail)
-    end
+    fx.filaments=Layer(frame,-3,nil,detail)
+    fx.counter=Layer(frame,-2,nil,detail)
+    fx.motes=Layer(frame,0,nil,detail)
+    fx.deep=Layer(frame,-1,nil,detail)
     fx.flash=Layer(frame,2,[[fill\ink_base.tga]],both)
     fx.flash:SetAlpha(0)
     -- At the moving edge. These are not masked: they spill past the bar and shed sparks into the empty track.
@@ -105,13 +103,20 @@ local function Build(regions)
     return fx
 end
 
--- The two tiles of a drifting layer start side by side, one of them off the end it drifts from.
-local function Tiles(pair,bar,w,h,reverse,lift)
-    for i,tex in ipairs(pair) do
-        tex:ClearAllPoints()
-        tex:SetSize(w,h)
-        tex:SetPoint("TOPLEFT",bar,"TOPLEFT",(i-1)*w-(reverse and 0 or w),lift or 0)
-    end
+-- Art keeps its own shape at any bar width: it is repeated along the bar, never stretched. A drifting layer is
+-- one tile longer than the bar, starts a tile off the end it drifts from, and travels exactly one tile.
+local TILE=8 -- width of the source art in bar heights
+local function Repeat(tex,file,width,height,flipX,flipY)
+    tex:SetTexture(ROOT..file,"REPEAT","CLAMPTOBLACKADDITIVE")
+    local u=width/(height*TILE)
+    tex:SetTexCoord(flipX and u or 0,flipX and 0 or u,flipY and 1 or 0,flipY and 0 or 1)
+end
+local function Scroll(tex,bar,file,w,h,fromRight,flipX,flipY)
+    local tile=h*TILE
+    tex:ClearAllPoints()
+    tex:SetSize(w+tile,h)
+    tex:SetPoint("TOPLEFT",bar,"TOPLEFT",fromRight and 0 or -tile,0)
+    Repeat(tex,file,w+tile,h,flipX,flipY)
 end
 -- Creates the layers once and styles them. Called before native access restrictions, and by the preview.
 function E.Apply(regions,width,style,polarity)
@@ -175,34 +180,31 @@ function E.Apply(regions,width,style,polarity)
     fx.under:SetVertexColor(r,gr,b); fx.under:SetAlpha(gain*(.60+.15*full))
     fx.under:SetShown(s.edgeGlow~=false and not minimal)
 
-    Tiles(fx.filaments,bar,w*1.6,h,reverse)
-    Tiles(fx.counter,bar,w*1.25,h,not reverse)
-    Tiles(fx.motes,bar,w,h,reverse)
-    Tiles(fx.deep,bar,w,h,reverse)
-    for i=1,2 do
-        local main,counter,mote,deep=fx.filaments[i],fx.counter[i],fx.motes[i],fx.deep[i]
-        main:SetTexture(ROOT..[[ink\wisps_]]..theme..".tga")
-        main:SetVertexColor(Lift(r,gr,b,.22)); main:SetAlpha(gain*(.55+.45*calm))
-        counter:SetTexture(ROOT..[[ink\wisps_]]..(theme=="arcane" and "shadow" or "arcane")..".tga")
-        counter:SetTexCoord(0,1,1,0) -- upside down, so the two never line up
-        counter:SetVertexColor(Lift(r,gr,b,.05)); counter:SetAlpha(gain*.45*full)
-        mote:SetVertexColor(Lift(r,gr,b,.50)); mote:SetAlpha(gain*(.45+.45*calm))
-        deep:SetTexCoord(1,0,1,0)
-        deep:SetVertexColor(Lift(r,gr,b,.25)); deep:SetAlpha(gain*.35*full)
-        main:SetShown(s.wisps~=false and not minimal); counter:SetShown(s.wisps~=false and not minimal and full>0)
-        mote:SetShown(s.motes~=false and not minimal); deep:SetShown(s.motes~=false and not minimal and full>0)
-    end
+    local second=theme=="arcane" and "shadow" or "arcane"
+    Scroll(fx.filaments,bar,[[ink\wisps_]]..theme..".tga",w,h,reverse)
+    Scroll(fx.counter,bar,[[ink\wisps_]]..second..".tga",w,h,not reverse,false,true) -- upside down, so the two never line up
+    Scroll(fx.motes,bar,[[ink\motes.tga]],w,h,reverse)
+    Scroll(fx.deep,bar,[[ink\motes.tga]],w,h,reverse,true,true)
+    fx.filaments:SetVertexColor(Lift(r,gr,b,.22)); fx.filaments:SetAlpha(gain*(.55+.45*calm))
+    fx.counter:SetVertexColor(Lift(r,gr,b,.05)); fx.counter:SetAlpha(gain*.45*full)
+    fx.motes:SetVertexColor(Lift(r,gr,b,.50)); fx.motes:SetAlpha(gain*(.45+.45*calm))
+    fx.deep:SetVertexColor(Lift(r,gr,b,.25)); fx.deep:SetAlpha(gain*.35*full)
+    fx.filaments:SetShown(s.wisps~=false and not minimal); fx.counter:SetShown(s.wisps~=false and not minimal and full>0)
+    fx.motes:SetShown(s.motes~=false and not minimal); fx.deep:SetShown(s.motes~=false and not minimal and full>0)
+    Repeat(fx.body,[[fill\ink_base.tga]],w,h)
+    Repeat(fx.flash,[[fill\ink_base.tga]],w,h)
+    Repeat(fx.warm.glow,[[fill\ink_base.tga]],w,h)
     local edge=s.edgeGlow~=false and not minimal
     fx.shimmer:ClearAllPoints()
-    fx.shimmer:SetSize(h*7,h*1.5)
-    fx.shimmer:SetPoint("CENTER",fx.fill,"BOTTOM"..near,-out*h*.5,h*.07)
+    fx.shimmer:SetSize(h*TILE,h) -- the kit art is eight to one
+    fx.shimmer:SetPoint("CENTER",fx.fill,"BOTTOM"..near,-out*h*.5,h*.06)
     fx.shimmer:SetVertexColor(Lift(r,gr,b,.45)); fx.shimmer:SetAlpha(gain); fx.shimmer:SetShown(edge)
     fx.halo:ClearAllPoints()
-    fx.halo:SetSize(h*(1.9+.5*full),h*(1.6+.6*full))
+    fx.halo:SetSize(h*(1.8+.4*full),h*(1.8+.4*full))
     fx.halo:SetPoint("CENTER",fx.fill,near,-out*h*.15,-h*.12)
     fx.halo:SetVertexColor(r,gr,b); fx.halo:SetAlpha(gain*.55); fx.halo:SetShown(edge)
     fx.tip:ClearAllPoints()
-    fx.tip:SetSize(math.max(8,h*1.1),h*1.3)
+    fx.tip:SetSize(h*1.25,h*1.25)
     fx.tip:SetPoint("CENTER",fx.fill,near,0,0)
     fx.tip:SetVertexColor(Lift(r,gr,b,.50)); fx.tip:SetAlpha(gain*.45); fx.tip:SetShown(edge)
     for i,spark in ipairs(fx.sparks) do
@@ -264,14 +266,13 @@ function E.Animations(regions)
     local w,h,add=s.width,s.height,out.shown
     local function Keep(group) add[#add+1]=group end
     if not s.minimal then
-        for i=1,2 do
-            Keep(Drift(fx.filaments[i],direction*w*1.6,0,7*pace))
-            Keep(Drift(fx.counter[i],-direction*w*1.25,0,11*pace))
-            Keep(Drift(fx.motes[i],direction*w,0,3.6*pace))
-            Keep(Drift(fx.deep[i],direction*w,0,8*pace))
-            Keep(Drift(fx.filaments[i],0,h*.14,1.7*pace,"BOUNCE"))
-            Keep(Drift(fx.motes[i],0,h*.18,1.2*pace,"BOUNCE"))
-        end
+        local tile=h*TILE
+        Keep(Drift(fx.filaments,direction*tile,0,3.2*pace))
+        Keep(Drift(fx.counter,-direction*tile,0,5*pace))
+        Keep(Drift(fx.motes,direction*tile,0,2.4*pace))
+        Keep(Drift(fx.deep,direction*tile,0,4.5*pace))
+        Keep(Drift(fx.filaments,0,h*.14,1.7*pace,"BOUNCE"))
+        Keep(Drift(fx.motes,0,h*.18,1.2*pace,"BOUNCE"))
         local a=s.gain
         Keep(Alpha(fx.tip,a*.55,a*.20,.45*pace,true))
         Keep(Alpha(fx.halo,a*.70,a*.30,.8*pace,true))

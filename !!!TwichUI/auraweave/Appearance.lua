@@ -96,7 +96,9 @@ function A.TextStyle(style, key)
     local face,state,fallback = M.Font(TextSetting(s,key,"FontFamily","readable"))
     local r,g,b,a = M.Color(TextSetting(s,key,"FontColor","FFF5F0E0"),"FFF5F0E0")
     local sr,sg,sb,sa = M.Color(TextSetting(s,key,"FontShadowColor","DD000000"),"DD000000")
+    local pr,pg,pb,pa = M.Color(TextSetting(s,key,"FontPlateColor","FF000000"),"FF000000")
     return {face=face,fontState=state,fallback=fallback,
+        plate=Number(TextSetting(s,key,"FontPlate",0),0,0,100)/100*pa,pr=pr,pg=pg,pb=pb,
         size=Number(TextSetting(s,key,"FontSize",11),11,6,32),
         outline=OUTLINE[TextSetting(s,key,"FontOutline","outline")] or "OUTLINE",
         align=ALIGN[TextSetting(s,key,"FontAlign",key == "name" and "left" or "right")] or "LEFT",
@@ -164,7 +166,19 @@ function A.Apply(regions, width, style, polarity)
     -- Fixed independent slots are above fill and remain readable over depleted track.
     for _,key in ipairs(TEXT_KEYS) do
         Place(regions[key],p,g.zones[key])
-        TextStyle(regions[key],A.TextStyle(s,key),g.fontSizes[key])
+        local text=A.TextStyle(s,key)
+        TextStyle(regions[key],text,g.fontSizes[key])
+        -- The plate fills the text's slot: live text cannot be measured, so it cannot hug the words.
+        local plate,zone=regions.plates and regions.plates[key],g.zones[key]
+        if plate then
+            plate:ClearAllPoints()
+            plate:SetPoint("TOPLEFT",p,"TOPLEFT",zone.x-3,-zone.y-1)
+            plate:SetSize(math.max(1,zone.w+6),math.max(1,zone.h-2))
+            plate:SetTexture(M.MEDIA .. [[ink\plate.tga]])
+            plate:SetVertexColor(text.pr,text.pg,text.pb)
+            plate:SetAlpha(text.plate)
+            plate:SetShown(zone.shown and text.plate>0)
+        end
     end
     Edges(regions.edges,bar,paint.border,s,s.borderColor,Number(s.borderThickness,1,1,3))
     Edges(regions.iconEdges,regions.icon,s.icon ~= false and s.iconBorder == true,s,s.iconBorderColor,math.min(Number(s.iconBorderThickness,1,1,3),math.max(1,g.zones.icon.w)))
@@ -183,7 +197,8 @@ function A.Create(parent, width, style, polarity, context)
     local top=CreateFrame("Frame",nil,bar)
     top:SetAllPoints(bar)
     if top.SetFrameLevel and bar.GetFrameLevel then top:SetFrameLevel(bar:GetFrameLevel()+3) end
-    regions.top=top
+    regions.top,regions.plates=top,{}
+    for _,key in ipairs(TEXT_KEYS) do regions.plates[key]=top:CreateTexture(nil,"ARTWORK") end
     for i=1,4 do
         regions.edges[i]=top:CreateTexture(nil,"OVERLAY",nil,0)
         regions.iconEdges[i]=parent:CreateTexture(nil,"OVERLAY",nil,0)

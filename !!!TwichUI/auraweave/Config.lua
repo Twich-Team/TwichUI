@@ -63,7 +63,12 @@ C.CHOICES.fontAlign={{"left","Left"},{"center","Center"},{"right","Right"}}
 C.CHOICES.fxTheme={{"group","Group theme"},{"shadow","Shadow threads"},{"holy","Holy rays"},
     {"fire","Fire embers"},{"nature","Nature veins"},{"frost","Frost crystals"},{"arcane","Arcane threads"},{"physical","Physical sheen"}}
 C.CHOICES.durationFormat={{"native","Compact"},{"twoUnits","Two units"},{"seconds","Whole seconds"},{"decimal","Decimal seconds"}}
+-- A soft plate behind a piece of text: opacity 0 is off.
+additions.fontPlate,additions.fontPlateColor=0,"FF000000"
+C.COLORS.fontPlateColor,C.LIMITS.fontPlate=true,{0,100}
 for _,prefix in ipairs({"name","duration","stacks"}) do
+    additions[prefix.."FontPlate"],additions[prefix.."FontPlateColor"]=0,"FF000000"
+    C.COLORS[prefix.."FontPlateColor"],C.LIMITS[prefix.."FontPlate"]=true,{0,100}
     additions[prefix.."Style"]=false
     additions[prefix.."FontFamily"]="readable"
     additions[prefix.."FontSize"]=11
