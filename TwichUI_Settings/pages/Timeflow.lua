@@ -1,7 +1,7 @@
 -- Timeflow's settings rows: every value is registered once here (search, reset, profile refresh); the
 -- workspace and canvas in center/Timeflow.lua present them.
 local R, K = TwichUI, TwichUI.SettingsKit
-local Page = { objects = {}, headings = {}, sections = {}, selected = nil }
+local Page = { keys = {}, objects = {}, headings = {}, sections = {}, selected = nil }
 R.TimeflowSettings = Page
 
 local function C() return R.TimeflowConfig end
@@ -41,7 +41,7 @@ local function Row(object, key, label, kind, tip, heading)
     if not row then return end
     row:AddModifyPredicate(Editable)
     if object then
-        Page.objects[row.id], Page.headings[row.id] = object, heading
+        Page.objects[row.id], Page.headings[row.id], Page.keys[row.id] = object, heading, key
     else
         Page.sections[section] = Page.sections[section] or {}
         table.insert(Page.sections[section], row.id)
