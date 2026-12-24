@@ -291,6 +291,7 @@ do
     Same(Entries()[1].e, "auctionpurchase")
 
     -- a cancelled review sends nothing and reports nothing
+    W.AuctionReads.Event("ITEM_SEARCH_RESULTS_UPDATED", {itemID=10}) -- a completed buy reloads its listings; settle that read first
     local id3 = W.AuctionActions.PrepareBuy(s.Item(34, 3, 500), 2)
     Check(id3 ~= nil)
     W.AuctionActions.Cancel()

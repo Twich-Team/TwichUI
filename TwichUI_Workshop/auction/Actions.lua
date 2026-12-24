@@ -87,9 +87,21 @@ local function Finish(state,message)
     if state=="complete" and ticket and (ticket.kind=="buyItem" or ticket.kind=="buyCommodity") then Report(ticket) end
     T.last=ticket and {id=ticket.id,kind=ticket.kind,visit=ticket.visit,item=ticket.item,quantity=ticket.quantity,total=ticket.total,
         auctionID=ticket.auctionID,state=state,message=message} or T.last
+    local bought=state=="complete" and ticket and (ticket.kind=="buyItem" or ticket.kind=="buyCommodity")
     ticket=nil
+    -- A sale changes the book; reload it so the next click never targets the listing just bought.
+    if bought then T.RefreshAfterBuy() end
     if W.AuctionUI and W.AuctionUI.IsShown() then W.AuctionUI.Note(message) end
     Notify()
+end
+local refreshAfterBuy
+function T.RefreshAfterBuy()
+    local snap=Q.snapshot
+    if not snap or snap.epoch~=Q.epoch or (snap.kind~="item" and snap.kind~="commodity") then refreshAfterBuy=nil;return end
+    refreshAfterBuy=true
+    if Q.Pending()>0 or not C_AuctionHouse.IsThrottledMessageSystemReady() then return end
+    local ok,sent=pcall(Q.Refresh)
+    if ok and sent then refreshAfterBuy=nil end
 end
 local function Current(p)
     local h=R.AuctionHost
@@ -213,7 +225,10 @@ function T.ReadEnded(reason)
 end
 function T.ReadReady(snapshot)
     local request=buyRequest
-    if not request then return end
+    if not request then
+        if refreshAfterBuy and not ticket then T.RefreshAfterBuy() end
+        return
+    end
     if request.needsSearch then
         if not Context() or request.visit~=R.AuctionHost.Snapshot().visit then T.ReadEnded("The auctioneer visit changed.");return end
         if Q.Pending()>0 or not C_AuctionHouse.IsThrottledMessageSystemReady() then return end
