@@ -230,13 +230,27 @@ local function Build()
 end
 
 local function ChangedStyle()
-    if math.abs(R.AuraweavePosition.Resolve().width - width) > 0.01 then return true end
+    if math.abs(R.AuraweavePosition.Resolve().width - width) > 0.5 then return true end
     for _, scope in ipairs(scopes) do
         for key in pairs(C.SCOPED) do
             if Baked(key) and C.Get(key, scope) ~= styles[scope][key] then return true end
         end
     end
     return false
+end
+
+-- A live button takes its look once, while the game creates it, and is closed to the addon afterwards. A new look
+-- therefore needs new buttons: the old container is switched off and hidden (frames cannot be destroyed) and a
+-- new one built. Edits are gathered until they settle, so dragging a slider builds once.
+local SETTLE = 0.4
+local editing, edits = false, 0
+local rebuilds = 0
+local function Retire()
+    pcall(container.SetEnabled, container, false)
+    holder:Hide()
+    holder, container, initialized = nil, nil, false
+    motionCapabilities, durationCapabilities, effectFallback = {}, {}, nil
+    rebuilds = rebuilds + 1
 end
 
 local function Configure()
@@ -269,8 +283,9 @@ local function Configure()
         if holder then holder:Hide() end
         return
     end
+    if initialized and not editing and ChangedStyle() then Retire() end
     if not initialized then Build() end
-    reloadRequired = ChangedStyle()
+    reloadRequired = false
     local method, direction = Sort()
     -- All of these are documented inbound setters; they reuse the same two pools.
     for index, group in ipairs(groups) do
@@ -358,11 +373,18 @@ function N.Command(arg)
     else R:OpenSettings("auraweave") end -- preview is Studio's explicitly simulated view
 end
 
+local restyles = { width = true, matchWidth = true }
 C.Subscribe(function(key)
-    if key and Baked(key) then
-        -- These values are baked at initialization. Editing them must not
-        -- repeatedly reparse native auras just to update the reload notice.
-        if initialized and not failed then reloadRequired = ChangedStyle() end
+    if key and (Baked(key) or restyles[key]) and initialized and Enabled() and C_Timer and C_Timer.After then
+        edits = edits + 1
+        local latest = edits
+        editing = true
+        C_Timer.After(SETTLE, function()
+            if latest ~= edits then return end
+            editing = false
+            -- in combat this only marks the change; it is built when combat ends
+            Queue()
+        end)
         return
     end
     Queue()

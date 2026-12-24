@@ -68,17 +68,13 @@ its simulated countdown; pause freezes it and hiding removes its updater.
 
 ## When changes reach native bars
 
-Studio updates immediately. Most appearance, typography, duration and motion
-settings, and a changed resolved width, are captured when native pools are first
-prepared. After that, the status reports **Saved · reload to apply live** when
-those settings differ. Use `/reload`; disable/re-enable does not rebuild their
-appearance. This preserves the native ownership boundary.
+Style changes reach live bars on their own, without a reload. A live button takes its look once, while the game
+creates it, so Auraweave switches the old container off and builds a new one about half a second after the last
+edit. In combat the change waits until combat ends. Frames cannot be destroyed in this client, so each rebuild keeps
+a little memory until the next `/reload`.
 
-Supported filter, sort, limit, row/group spacing and placement changes use the
-existing public runtime setters. Structural edits made in combat wait until
-combat ends. Position or scale changes that alter resolved width can also need
-reload. `/tui auraweave status` reports capability, anchor, pending work, reload
-and fallback information without inspecting native aura state.
+Filter, sort, limit, spacing and placement changes use the public runtime setters on the current container.
+`/tui auraweave status` reports capability, anchor, pending work and fallback information without inspecting native aura state.
 
 Harmful and helpful effects are sorted within their own bands. Only my auras
 uses native `PLAYER` semantics, including pet/vehicle behavior. Timed-only caps
