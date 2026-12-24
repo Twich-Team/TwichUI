@@ -14,7 +14,7 @@ P.sink = nil        -- sink.Ride(e), Held(e), Idle(e), Complete(e)
 
 function P.ResetStats()
     P.stats = { events = 0, starts = 0, combatStarts = 0, adopted = 0, completed = 0, silent = 0, held = 0,
-        unknown = 0, secretDurations = 0, plainDurations = 0, chargeHidden = 0, chargeReadable = 0, errors = 0 }
+        unknown = 0, secretDurations = 0, plainDurations = 0, chargeHidden = 0, chargeReadable = 0, itemHidden = 0, errors = 0 }
     P.firstError = nil
 end
 P.ResetStats()
@@ -67,7 +67,22 @@ function P.SetTracked(list)
 end
 
 -- active, enabled, onGCD, charges. active == nil means unknown: the caller changes nothing
+-- An item of your own, by its ID. The client's documentation marks these two numbers as readable in combat; if a
+-- client hides them after all, the item is left alone rather than guessed at.
+local function ReadItem(e)
+    local api = (C_Item and C_Item.GetItemCooldown) or (C_Container and C_Container.GetItemCooldown)
+    if not api then return nil end
+    local ok, start, length, enable = pcall(api, e.id)
+    if not ok then return nil end
+    if Secret(start) or Secret(length) or Secret(enable) then P.stats.itemHidden = P.stats.itemHidden + 1; return nil end
+    if type(start) ~= "number" or type(length) ~= "number" then return nil end
+    e.itemStart, e.itemLength = start, length
+    local active = start > 0 and length > 1.5 and start + length > GetTime()
+    return active, not (enable == false or enable == 0), false, false
+end
+
 local function Read(e, source)
+    if e.source == "item" and not e.slot then return ReadItem(e) end
     if e.source == "item" then
         local info = Call(C_ActionBar and C_ActionBar.GetActionCooldown, e.slot)
         if not info then return nil end
@@ -94,7 +109,13 @@ end
 
 local function Fetch(e)
     local dur
-    if e.source == "item" then
+    if e.source == "item" and not e.slot then
+        dur = e.itemDur or Call(C_DurationUtil and C_DurationUtil.CreateDuration)
+        if dur then
+            e.itemDur = dur
+            if not pcall(dur.SetTimeFromStart, dur, e.itemStart, e.itemLength) then dur = nil end
+        end
+    elseif e.source == "item" then
         dur = Call(C_ActionBar.GetActionCooldownDuration, e.slot, true)
     elseif e.charges then
         dur = Call(C_Spell.GetSpellChargeDuration, e.id)

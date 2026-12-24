@@ -7,7 +7,7 @@ local M = {}
 R.Timeflow = M
 
 local EVENTS = { "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "SPELLS_CHANGED", "PLAYER_ENTERING_WORLD",
-    "UPDATE_SHAPESHIFT_FORM", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
+    "UPDATE_SHAPESHIFT_FORM", "BAG_UPDATE_COOLDOWN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
 local ITEM_EVENTS = { "ACTIONBAR_UPDATE_COOLDOWN", "ACTIONBAR_SLOT_CHANGED" }
 local POLL = 0.1
 
@@ -297,6 +297,7 @@ function M.Report()
         (function() local n = 0 for _, e in ipairs(P.entries) do if e.source == "item" then n = n + 1 end end return n end)()))
     local charged = 0
     for _, e in ipairs(P.entries) do if e.charges then charged = charged + 1 end end
+    print(("item cooldown reads the client hid: %d"):format(s.itemHidden))
     print(("abilities with charges: %d | charge count in combat: hidden %d, readable %d"):format(charged,
         s.chargeHidden, s.chargeReadable))
     if view and debugprofilestop then

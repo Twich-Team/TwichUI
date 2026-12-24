@@ -328,7 +328,7 @@ local function Abilities(parent, width, w)
             S.Refresh()
         end }), parent, 0, top + 42)
     w.focus.timeflowAbilities = add
-    local suggest = U.Button(parent, "Use suggested set", width - 170, top + 48, 170, function()
+    local suggest = U.Button(parent, "Use suggested set", width - 190, top + 40, 170, function()
         if S.reviewPrivacy or not Config.CanEdit() then return end
         Catalog.Build(false)
         local n = Catalog.Suggest()
@@ -336,7 +336,17 @@ local function Abilities(parent, width, w)
             or "None of the suggested cooldowns are in your spellbook yet.")
         S.Refresh()
     end, "secondary", 28)
+    U.Place(suggest, parent, width - 190, top + 40, 190, 28)
     C.Tooltip(w.ctx, suggest, { title = "Tracks your class's usual cooldowns. Your own lanes and removals stay. English names only.",
+        width = 260 })
+    local items = U.Button(parent, "Add trinkets and potions", width - 190, top + 72, 190, function()
+        if S.reviewPrivacy or not Config.CanEdit() then return end
+        local found = Catalog.AddItems()
+        said:SetText(#found > 0 and ("Added " .. table.concat(found, ", ") .. ".")
+            or "No on-use trinket is equipped and no potion is in your bags.")
+        S.Refresh()
+    end, "secondary", 28)
+    C.Tooltip(w.ctx, items, { title = "Your equipped on-use trinkets and the potions in your bags. No action bar needed.",
         width = 260 })
 
     local headTop = top + 124
