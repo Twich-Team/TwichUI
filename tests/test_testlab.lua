@@ -38,7 +38,7 @@ local function DeepSame(a, b)
 end
 
 -- A client with the Workshop's pure files and (optionally) the Lab's files. A virtual clock: it moves only when a test says so.
--- opts.lab = list of Lab files to load ("Lab.lua", ...); default all of the .toc's except the window; opts.window = also the look files and Window.lua.
+-- opts.lab = list of Lab files to load ("Lab.lua", ...); default all of the .toc's.
 local function Setup(opts)
   opts = opts or {}
   local now = 0
@@ -176,8 +176,7 @@ do
   local TL = t.TL
   local RN = TL.Runner
   wire(RN)
-  Check(TL.Window and TL.Window.Frame(), "loading the addon built the window")
-  Check(TL.Window.Frame():IsShown(), "and opened it once")
+  Check(TL.Window == nil, "the Lab has no window of its own: loading it opens nothing")
 
   local core = TL.Select({ core = true })
   Check(#core >= 17, "the core category holds the shared cases (" .. #core .. ")")
@@ -645,80 +644,38 @@ do
 end
 
 ---------------------------------------------------------------------------
--- 9. The window: built once, opens once at load, /tuilab, Run / Stop / Copy, Esc, closing stops a run, no OnUpdate of its own
+-- 9. /tuilab opens the Developer Lab; a run makes a report and a failures excerpt; combat refuses one
 ---------------------------------------------------------------------------
 do
   local db = { modules = {}, workshop = { v = 1 } }
   local before = DeepCopy(db)
   local t = Setup({ TwichUIDB = db })
   local wire = WireFrames(t)
+  t.c.SlashCmdList = t.c.SlashCmdList or {}
   t.Load(LabFiles())
   local TL = t.TL
-  local RN, Win = TL.Runner, TL.Window
+  local RN = TL.Runner
   wire(RN)
-  local win = Win.Frame()
-  Check(win and win:IsShown(), "opened once by loading")
-  local esc = false
-  for _, n in ipairs(t.c.UISpecialFrames) do if n == "TwichUITestLabWindow" then esc = true end end
-  Check(esc, "Esc closes it through UISpecialFrames")
-  Check(not win.scripts.OnUpdate, "the window itself has no OnUpdate")
   Check(t.c.SlashCmdList.TWICHUILAB and t.c.SLASH_TWICHUILAB1 == "/tuilab", "/tuilab is registered")
-  t.c.SlashCmdList.TWICHUILAB()
-  Check(not win:IsShown(), "/tuilab closes it"); t.c.SlashCmdList.TWICHUILAB(); Check(win:IsShown(), "and opens it")
+  local opened = 0
+  t.R.OpenDeveloperLab = function(arg) Same(arg, ""); opened = opened + 1; return true end
+  t.c.SlashCmdList.TWICHUILAB("")
+  Same(opened, 1, "bare /tuilab opens the Developer Lab")
   Check(not RN.Active(), "nothing runs by itself")
-
-  -- Copy before any run
-  Check(not Win.Copy(), "no report yet")
-  -- no category chosen
-  -- the guided category starts unticked (it asks things of the player); the others start ticked
-  Check(win.boxes.pointer:GetChecked() == false, "the guided category is not ticked for the player")
-  for _, box in pairs(win.boxes) do if box:GetChecked() then box:GetScript("OnClick")(box) end end   -- clears every box
-  Check(not Win.Run(), "nothing chosen, nothing runs"); Check(not RN.Active())
-  for _, id in ipairs({ "core", "client" }) do local box = win.boxes[id]; box:GetScript("OnClick")(box) end   -- chooses the two the rest of this section runs
-
-  Check(Win.Run(), "Run starts a run")
-  Check(RN.Active() and not win.run:IsEnabled() and win.stop:IsEnabled(), "Run is off and Stop is on while it runs")
-  Check(not Win.Run(), "a second Run is refused")
+  local done
+  Check(RN.Start(TL.Select({ core = true, client = true }), { cats = { "core", "client" }, onDone = function(sum) done = sum end }))
   Drive(RN, 500, 0.016, t)
-  Check(not RN.Active() and win.run:IsEnabled() and not win.stop:IsEnabled() and win.copy:IsEnabled(), "buttons after the run")
-  Check(win.cards.fail.value:GetText() == "0" and win.cards.error.value:GetText() == "0", "the cards count no failure and no error")
-  Check(win.stateText:GetText():find("Finished", 1, true), win.stateText:GetText())
-  Check(Win.Copy(), "Copy works after a run")
-  Check(win.edit:GetText():find("^TWICHUI%-TESTLAB REPORT schema 1"), "the box holds the report")
-  Check(win.edit.focus, "and has focus (the player presses Ctrl+C)")
-  Check(not win.edit.scripts.OnUpdate)
-  win.edit:SetText("typed over")
-  win.edit.scripts.OnTextChanged(win.edit, true)
-  Check(win.edit:GetText():find("^TWICHUI%-TESTLAB REPORT"), "typing puts the report back")
-
-  -- Stop from the button's script, mid-run
-  Check(Win.Run())
-  local fr = RN.frameForTests()
-  fr.scripts.OnUpdate(fr, 0.016)
-  Check(RN.Active(), "still running after one frame")
-  win.stop:GetScript("OnClick")(win.stop)
-  Check(not RN.Active() and not fr.scripts.OnUpdate, "Stop ends the run and the OnUpdate")
-  Check(win.stateText:GetText() == "Stopped", win.stateText:GetText())
-  Check(win.note:GetText():find("could not have been interrupted", 1, true), "the window does not claim it interrupted a step: " .. win.note:GetText())
-
-  -- closing the window stops a run
-  Check(Win.Run())
-  fr.scripts.OnUpdate(fr, 0.016)
-  win:Hide()
-  Check(not RN.Active() and RN.last.ended == "closed", "closing stops the run")
-  Same(t.timers(), 0, "the Lab created no timer")
-  local snap = RN.Snapshot()
-  Check(not snap.updating and not snap.listening)
-  -- in combat: a clear message
+  Check(TL.Report.Build(done):find("^TWICHUI%-TESTLAB REPORT schema 1"), "the report the Lab copies")
+  local _, failures = TL.Report.BuildFailures(done)
+  Same(failures, 0, "nothing to copy as failures")
   t.c.COMBAT = true
-  win:Show()
-  Check(not Win.Run() and win.note:GetText():find("combat", 1, true), win.note:GetText())
+  local ok, why = RN.Start(TL.Select({ core = true }), { cats = { "core" } })
+  Check(not ok and why == "combat", "refused in combat")
   t.c.COMBAT = false
-  Check(DeepSame(db, before), "TwichUIDB is unchanged by loading, running and closing the window")
+  Same(t.timers(), 0, "the Lab created no timer")
+  Check(DeepSame(db, before), "TwichUIDB is unchanged by loading and running")
 end
 
----------------------------------------------------------------------------
--- 10. Native evidence uses a bounded scratch variable owned by the Lab.
 ---------------------------------------------------------------------------
 do
   local t = Setup()

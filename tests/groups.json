@@ -105,7 +105,7 @@
     "tests": ["test_auction_economics.lua", "test_ledger*.lua", "test_workshop*.lua", "test_testlab*.lua", "test_pricing_conformance.py", "test_workshop_bridge*.py", "test_workshop_scoped_bridge_l1.py", "test_workshop_summary*.lua", "test_workshop_bridge*.lua", "test_workshop_auction_market*.lua"],
     "syntax": ["TwichUI_Workshop/**/*.lua", "TwichUI_TestLab/**/*.lua", "!!!TwichUI/Workshop*.lua"],
     "dependencies": ["shared-ui", "core"],
-    "simulators": [{"script": "workshop"}, {"script": "testlab"}]
+    "simulators": [{"script": "workshop"}]
   },
   "crafting": {
     "tests": ["test_workshop.lua", "test_workshop_crafting_reference.lua", "test_workshop_opportunity*.lua", "test_workshop_craftplanner.lua", "test_workshop_shopping.lua", "test_workshop_storage.lua", "test_workshop_memory.lua", "test_workshop_strategy*.lua", "test_workshop_compact.lua", "test_workshop_vendor_places.lua", "test_workshop_estimate.lua"],

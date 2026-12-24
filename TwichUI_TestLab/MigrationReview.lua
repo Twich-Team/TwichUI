@@ -1841,8 +1841,6 @@ function M.Start(group)
     end
     selection,count=group,0
     if IsCleanReview(group) then cleanOriginal=R.SettingsCenter.Selected(); R.SettingsCenter.reviewPrivacy=true end
-    local lab=TL.Window.Frame();local shown=lab and lab:IsShown()
-    if shown then lab:Hide() end
     local function Done(summary)
         local ok,why=pcall(Close);if not ok then R.Fault("migration preview cleanup",why) end
         TL.Live.End()
@@ -1861,7 +1859,6 @@ function M.Start(group)
         end
         selection=nil;workshopLists=nil;catalogRequested=nil;catalogOriginal=nil;catalogOriginalDestination=nil
         if summary then TL.Live.Finish(summary) end
-        if shown then lab:Show() end
         R.Print("Migration capture ended. Use /reload, then package the native review.")
     end
     local cases={}

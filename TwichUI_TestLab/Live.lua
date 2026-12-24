@@ -2,7 +2,7 @@
 local TL = TwichUI.TestLab
 local Live = {}
 TL.Live = Live
-local active, observer, badge
+local active, observer, badge, aside
 
 local function ErrorCount()
     local grab = BugGrabber
@@ -273,6 +273,8 @@ end
 
 function Live.Begin(prefix)
     if active or InCombatLockdown() or type(Screenshot) ~= "function" then return false end
+    local lab = TwichUI.DevLab and TwichUI.DevLab.Window and TwichUI.DevLab.Window.Frame and TwichUI.DevLab.Window.Frame()
+    if lab and lab:IsShown() then lab:Hide(); aside = lab end
     observer = observer or CreateFrame("Frame")
     observer:SetScript("OnEvent", function(_, event, name)
         if event == "SCREENSHOT_SUCCEEDED" or event == "SCREENSHOT_FAILED" then
@@ -307,6 +309,7 @@ function Live.End()
     if badge then badge:Hide() end
     if observer then observer:UnregisterAllEvents() end
     active = nil
+    if aside then aside:Show(); aside = nil end
 end
 
 -- WoW flushes this separate, development-only scratch variable on normal logout or reload.
@@ -347,20 +350,12 @@ function Live.Export(summary, report)
 end
 
 ---------------------------------------------------------------------------
--- Screenshot captures: what a capture does when it ends, and the list the Developer Lab offers. Neither needs the Lab's window.
+-- Screenshot captures: what a capture does when it ends, and the list the Developer Lab offers.
 ---------------------------------------------------------------------------
--- A finished capture writes the same evidence with or without the window.
+-- A finished capture writes its evidence, and tells the Developer Lab when it started the capture.
 function Live.Finish(summary)
-    local window = TL.Window
-    if window and window.OnDone and (not window.Frame or window.Frame()) then window.OnDone(summary)
-    elseif TL.Report and TL.Report.Build then Live.Export(summary, TL.Report.Build(summary)) end
-    Live.home = nil
+    if TL.Report and TL.Report.Build then Live.Export(summary, TL.Report.Build(summary)) end
     if Live.listener then Live.listener(summary) end
-end
-
--- The Lab window comes back only when the capture was not started somewhere else.
-function Live.ShowWindow()
-    if not Live.home and TL.Window then TL.Window.Show() end
 end
 
 local function Call(module, fn, ...)
@@ -401,3 +396,42 @@ Live.captures = {
     { id = "atlas", label = "Atlas captures", command = "atlas",
         about = "Start outside a dungeon with both map windows closed.", start = function() Call("Cartography", "Start") end },
 }
+
+---------------------------------------------------------------------------
+-- /tuilab: the capture and observation commands. Bare /tuilab opens the Developer Lab.
+---------------------------------------------------------------------------
+local R = TwichUI
+SLASH_TWICHUILAB1 = "/tuilab"
+if not SlashCmdList then return end
+SlashCmdList["TWICHUILAB"] = function(arg)
+    local surface,phase=(arg or ""):match("^modern capture (%a+)%s*(%a*)$")
+    local migration,batch=(arg or ""):match("^migration capture%s*(%a*)%s*(%d?)$")
+    if migration and batch~="" then migration=migration..batch end
+    if migration and TL.MigrationReview then TL.MigrationReview.Start(migration)
+    elseif surface and TL.Modernization then TL.Modernization.Start(surface,phase)
+    elseif arg=="modern inputs" and TL.NativeHover then TL.NativeHover.Start("auction-inputs")
+    elseif arg=="design inputs" and TL.NativeHover then TL.NativeHover.Start("studio-inputs")
+    elseif arg=="modern hover" and TL.NativeHover then TL.NativeHover.Start()
+    elseif arg=="modern hover stop" and TL.NativeHover then TL.NativeHover.Stop()
+    elseif arg == "modern stop" then TL.Runner.Stop("user")
+    elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
+    elseif arg == "design capture focused" and TL.DesignStudio then TL.DesignStudio.Capture("focused")
+    elseif arg == "design capture" and TL.DesignStudio then TL.DesignStudio.Capture()
+    elseif arg == "design" and TL.DesignStudio then
+        TL.DesignStudio.Show()
+    elseif arg == "acceptance" and TL.Adventure then TL.Adventure.StartAcceptance()
+    elseif arg == "acceptance stop" and TL.Adventure and TL.Adventure.AcceptanceActive() then TL.Runner.Stop("user")
+    elseif arg == "adventure" and TL.Adventure then TL.Adventure.Start()
+    elseif arg == "adventure stop" and TL.Adventure and TL.Adventure.Active() then TL.Runner.Stop("user")
+    elseif arg == "tracker designer" and TL.Adventure then TL.Adventure.StartDesigner()
+    elseif arg == "tracker designer stop" and TL.Adventure and TL.Adventure.DesignerActive() then TL.Runner.Stop("user")
+    elseif arg == "tracker" and TL.Adventure then TL.Adventure.StartTracker()
+    elseif arg == "tracker stop" and TL.Adventure and TL.Adventure.TrackerActive() then TL.Runner.Stop("user")
+    elseif arg == "navigation" and TL.Adventure then TL.Adventure.StartNavigation()
+    elseif arg == "navigation stop" and TL.Adventure and TL.Adventure.NavigationActive() then TL.Runner.Stop("user")
+    elseif arg == "atlas" and TL.Cartography then TL.Cartography.Start()
+    elseif arg == "atlas stop" and TL.Cartography and TL.Cartography.Active() then TL.Runner.Stop("user")
+    elseif not (R.OpenDeveloperLab and R.OpenDeveloperLab("")) then
+        R.Print("The Developer Lab is not installed.")
+    end
+end

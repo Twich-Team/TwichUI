@@ -150,7 +150,6 @@ function Review.Start()
     active = true
     if not board then BuildBoard() end
     board:SetScale(math.min(1, (UIParent:GetWidth() - 24) / board:GetWidth(), (UIParent:GetHeight() - 64) / board:GetHeight()))
-    if TL.Window.Frame() then TL.Window.Frame():Hide() end
     local function Done(summary)
         board:Hide()
         if openedJournal then A.Window.Hide() end

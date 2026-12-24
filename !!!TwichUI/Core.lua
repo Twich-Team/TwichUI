@@ -704,6 +704,7 @@ end
 if C_AddOns and C_AddOns.DoesAddOnExist and C_AddOns.DoesAddOnExist("TwichUI_TestLab") then
     SLASH_TWICHUILAB1="/tuilab"
     SlashCmdList.TWICHUILAB=function(arg)
+        if (arg or "")=="" and R.OpenDeveloperLab("") then return end
         if R.DesignTheme and R.DesignTheme.RunLabCommand then R.DesignTheme.RunLabCommand(arg) end
     end
 end

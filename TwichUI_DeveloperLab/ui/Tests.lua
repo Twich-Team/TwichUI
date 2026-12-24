@@ -8,7 +8,7 @@ local T = {}
 DL.Tests = T
 
 local LAB = "TwichUI_TestLab"
-local RAIL, DETAIL, TOP = 300, 420, 74
+local RAIL, DETAIL, TOP = 300, 420, 110
 local STATUS = { pass = "ok", fail = "bad", error = "bad", timeout = "bad", skipped = "unknown", stopped = "wait", pending = "wait", running = "warn" }
 local COLOR = { pass = "success", fail = "error", error = "error", timeout = "error", skipped = "supportText", stopped = "supportText" }
 -- groups that only a screenshot capture drives: they are offered as captures, not as tests
@@ -20,14 +20,11 @@ local page, view = {}, { group = nil, query = "", filter = "all", results = {}, 
 
 local function Lab() return R.TestLab end
 
--- the Test Lab is loaded without opening its own window
 local function Load()
     if Lab() then return true end
     if InCombatLockdown and InCombatLockdown() then return false, "Leave combat first: the tests are loaded outside it." end
     if not (C_AddOns and C_AddOns.LoadAddOn) then return false, "This client cannot load addons on demand." end
-    R.TestLabQuiet = true
     local ok, loaded, why = pcall(C_AddOns.LoadAddOn, LAB)
-    R.TestLabQuiet = nil
     if ok and loaded and Lab() then return true end
     return false, "The Test Lab is not installed or not turned on (" .. tostring(ok and why or loaded) .. ")."
 end
@@ -205,6 +202,13 @@ local function Draw()
     DrawDetails()
 end
 
+-- the report box takes the place of the three columns under the toolbar
+local function ShowCopy(shown)
+    if not page.copy then return end
+    page.copy:SetShown(shown)
+    for _, column in ipairs(page.columns) do column:SetShown(not shown) end
+end
+
 local function Keep(results)
     for _, r in ipairs(results or {}) do view.byId[r.id] = r end
 end
@@ -227,7 +231,6 @@ function T.Capture(id)
     if not capture or Lab().Runner.Active() then page.note:SetText(WHY.running) return false end
     local live = Lab().Live
     local back = Aside()
-    live.home = true
     live.listener = function(sum)
         live.listener = nil
         Keep(sum.results)
@@ -237,13 +240,14 @@ function T.Capture(id)
     end
     capture.start()
     if Lab().Runner.Active() then return true end
-    live.home, live.listener = nil, nil
+    live.listener = nil
     back()
     page.note:SetText("The capture did not start. The chat window says why.")
     return false
 end
 
 function T.Run(list, cats)
+    ShowCopy(false)
     local ok, why = Load()
     if not ok then page.note:SetText(why) return false end
     list = list or Cases(view.group)
@@ -273,6 +277,27 @@ function T.Run(list, cats)
     return started
 end
 
+-- the runner's last run as text to select and copy (a run started by a capture command counts too)
+local function Copy(failures)
+    local lab = Lab()
+    local sum = lab and lab.Runner.last
+    if not sum then page.note:SetText("There is no report yet: run the tests first.") return false end
+    local text, n
+    if failures then
+        text, n = lab.Report.BuildFailures(sum)
+        if n == 0 then page.note:SetText("Nothing to copy: nothing failed in the last run.") return false end
+    else
+        text = lab.Report.Build(sum)
+    end
+    ShowCopy(true)
+    page.copy.box:SetCopyText(text)
+    page.copy.box:SelectAll()
+    page.note:SetText("Selected. Press Ctrl+C, then paste it where it is needed.")
+    return true
+end
+function T.CopyReport() return Copy(false) end
+function T.CopyFailures() return Copy(true) end
+
 function T.RunFailed()
     local list = {}
     for _, id in ipairs(Lab().caseOrder) do if Failed(view.byId[id]) then list[#list + 1] = Lab().cases[id] end end
@@ -297,21 +322,23 @@ local function Build(panel)
     page.run = Add("Run all", 110, function() T.Run() end, "primary")
     page.again = Add("Re-run failed", 130, function() T.RunFailed() end)
     page.stop = Add("Stop", 80, T.Stop)
+    page.report = Add("Copy report", 120, function() T.CopyReport() end)
+    page.failures = Add("Copy failures", 130, function() T.CopyFailures() end)
     local chips = C.Segmented(ctx, panel, 460, { { value = "all", label = "All" }, { value = "failed", label = "Failed" },
         { value = "pass", label = "Passed" }, { value = "skipped", label = "Skipped" }, { value = "unavailable", label = "Unavailable" } }, view.filter,
         function(v) view.filter = v; Draw() end, { height = 28 })
-    chips:SetPoint("TOPLEFT", x + 14, 0)
+    chips:SetPoint("TOPLEFT", 0, -36)
     local search = C.Input(ctx, panel, 260, "", function(text) view.query = text or ""; Draw() end)
-    search:SetPoint("TOPRIGHT", 0, 0)
+    search:SetPoint("TOPRIGHT", 0, -36)
     local find = UI.Text(panel, "Search", "supporting", "supportText"); find:SetWidth(56); find:SetJustifyH("RIGHT")
     find:SetPoint("RIGHT", search, "LEFT", -8, 0)
     local bar, fill = C.Progress(ctx, panel, width, 18, { .53, .40, .25 }, 0, false)
-    bar:SetPoint("TOPLEFT", 0, -38)
+    bar:SetPoint("TOPLEFT", 0, -74)
     page.bar = fill
     page.summary = UI.Text(panel, "", "controlLabel", "bodyText")
-    page.summary:SetPoint("TOPLEFT", 2, -60); page.summary:SetWidth(width / 2)
+    page.summary:SetPoint("TOPLEFT", 2, -96); page.summary:SetWidth(width / 2)
     page.note = UI.Text(panel, "", "supporting", "supportText")
-    page.note:SetPoint("TOPRIGHT", -2, -60); page.note:SetWidth(width / 2 - 8); page.note:SetJustifyH("RIGHT")
+    page.note:SetPoint("TOPRIGHT", -2, -96); page.note:SetWidth(width / 2 - 8); page.note:SetJustifyH("RIGHT")
 
     local top = TOP + 10
     local rail = UI.Panel(panel, RAIL, height - top)
@@ -369,6 +396,17 @@ local function Build(panel)
     page.start:SetPoint("BOTTOMLEFT", 12, 10)
     page.start:Hide()
 
+    local copy = UI.Panel(panel, width, height - top)
+    copy:SetPoint("TOPLEFT", 0, -top)
+    copy:SetFrameLevel(panel:GetFrameLevel() + 20)
+    copy:EnableMouse(true)
+    copy.box = UI.CopyBox(copy)
+    copy.box:SetPoint("TOPLEFT", 12, -46); copy.box:SetSize(width - 36, height - top - 58)
+    UI.Button(copy, "Close", 90, function() ShowCopy(false) end):SetPoint("TOPRIGHT", -10, -10)
+    copy:Hide()
+    page.copy = copy
+    page.columns = { rail, results, side }
+
     page.empty = C.EmptyState(ctx, panel, { title = "Tests are not available", text = "" })
     page.empty:Hide()
 end
@@ -377,6 +415,6 @@ UI.Tab{ id = "tests", label = "Tests", build = Build,
     show = function()
         local ok, why = Load()
         page.empty:SetShown(not ok)
-        page.run:SetEnabled(ok); page.again:SetEnabled(false); page.stop:SetEnabled(false); page.runOne:SetShown(false); page.start:SetShown(false)
+        page.run:SetEnabled(ok); page.again:SetEnabled(false); page.stop:SetEnabled(false); page.runOne:SetShown(false); page.start:SetShown(false); ShowCopy(false)
         if ok then Draw() else page.empty:SetContent("Tests are not available", why) end
     end }

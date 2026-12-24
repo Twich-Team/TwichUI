@@ -731,13 +731,11 @@ function M.Start(surface,phase)
     if not session.passive and surface=="auction" and R.Workshop and R.Workshop.AuctionUI and (not R.Workshop.AuctionUI.Context or R.Workshop.AuctionUI.Context()~="preview") then session=nil; R.Print("Open the independent Auction House preview before this offline review."); return false end
     if not Surface() then session=nil; R.Print("Open the Auction House preview, Reminders page or rule builder first."); return false end
     if not TL.Live.Begin("MODERN") then session=nil; return false end
-    local lab=TL.Window.Frame(); local shown=lab and lab:IsShown(); if shown then lab:Hide() end
     local function Done(summary)
         local clean,why=pcall(EndAuction)
         if not clean and R.Fault then R.Fault("auction visual review cleanup",why) end
         TL.Live.End(); session=nil
         if summary then TL.Live.Finish(summary) end
-        if shown then lab:Show() end
         R.Print("Production capture ended. Use /reload, then package the latest run.")
     end
     local ok=TL.Runner.Start(TL.SelectCase and TL.SelectCase("visual-modernization.current",{["visual-modernization"]=true}) or TL.Select({["visual-modernization"]=true}),{cats={"visual-modernization"},onDone=Done})

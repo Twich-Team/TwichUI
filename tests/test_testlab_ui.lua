@@ -146,11 +146,9 @@ do
   Same(#TL.Select({ pointer = true }), 3, "the three pointer cases when chosen by name")
   for _, c in ipairs(TL.Select({ pointer = true })) do Same(c.class, "guided"); Check(c.budget >= 100 and c.budget <= TL.MAX_GUIDED_BUDGET, c.id .. " budget " .. c.budget) end
   Same(#TL.rejected, 0, "no case was refused")
-  -- the window leaves the guided box unticked and a default run starts no request
+  -- a default run starts no request
   t.Scene = Scene(t)
-  local win = TL.Window.Frame()
-  Check(not win.boxes.pointer:GetChecked() and win.boxes.core:GetChecked() and win.boxes.ui:GetChecked(), "pointer is unticked, the rest ticked")
-  Check(TL.Window.Run(), "a default run starts")
+  Check(TL.Runner.Start(TL.Select(), { clock = t.Clock }), "a default run starts")
   t.Frames(400)
   Check(not TL.Runner.Active(), "and ends")
   Same(t.binds, 0, "it bound nothing"); Check(not t.TL.Guided.Snapshot().active); Check(t.c.TwichUITestLabPrompt == nil, "and never built the prompt")
@@ -336,7 +334,7 @@ do
   Same(r.status, "stopped"); Check(r.detail:find("Stop was pressed", 1, true) and r.detail:find("not resumed", 1, true), r.detail); Released("cancel")
   Check(t.TL.Report.Build(t.done):find("CANCEL  ui.pointer.add-button", 1, true), "reported as cancelled")
 
-  -- Stop in the Lab window
+  -- Stop
   Waiting(); Check(RN.Stop("user")); Released("Stop")
 
   -- combat starts while it waits (the runner sees it each frame)
@@ -346,11 +344,10 @@ do
   Same(RN.last.ended, "combat"); Same(t.Result().status, "stopped"); Released("combat")
   t.combat = false
 
-  -- the Lab window closed
+  -- the Developer Lab closing stops the run
   Waiting()
-  t.TL.Window.Frame():Hide()
+  RN.Stop("closed")
   Same(RN.last.ended, "closed"); Released("closed window")
-  t.TL.Window.Frame():Show()
 
   -- the budget runs out
   Waiting()

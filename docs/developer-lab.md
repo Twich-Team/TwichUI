@@ -141,3 +141,4 @@ The Tests tab also lists the guided groups. Running one hides the Lab until the 
 
 **Screenshot captures** (last entry in the group list) starts the same captures as the `/tuilab` commands. The report and evidence are written as before, so `tools/live_review.py` and `tools/package_design_review.py` need no change. `/reload` afterwards.
 
+**Copy report** and **Copy failures** on the Tests tab select the last run as text (Ctrl+C), including a run started by a capture command.

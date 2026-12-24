@@ -12,7 +12,7 @@ Use the development candidate with the matching `TwichUI_TestLab` folder install
 beside `!!!TwichUI`. Test Lab is excluded from production packaging. In the actual
 Forever client, outside combat:
 
-1. Open **Test Lab (development)** from TwichUI's data bar menu. Alternatively,
+1. Open **Developer Lab** from TwichUI's data bar menu. Alternatively,
    `/run C_AddOns.LoadAddOn("TwichUI_TestLab")` loads the development addon.
 2. Finish any current Settings edit and close the Settings window. Leave Test Lab
    available. Record the candidate identity, client build, locale, resolution and

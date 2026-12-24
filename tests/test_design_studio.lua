@@ -346,8 +346,7 @@ c.TwichUI.TestLab = {
             local key=factPrefix or id
             t:Fact(key..".capture","success,1.00,120.00")
             if options.report then t:Fact(key..".settle",(stable and "stable" or "timeout")..","..math.floor(options.seconds*1000+.5)..",3,0,3") end
-        end, Diagnostics=function() end },
-    Window={ Frame=function() return labFrame end, OnDone=function() end },
+        end, Diagnostics=function() end, Finish=function() end },
     Runner={ Active=function() return false end, Now=function() return captureClock end, Stop=function() error("unexpected stop") end,
         Start=function(cases,opts)
             factBytes,captureClock,captureFacts=0,0,{}
