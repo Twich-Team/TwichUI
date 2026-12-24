@@ -49,7 +49,13 @@ RS.Pool = Pool
 -- One editor's shared state: which rule is open, what is selected and where an added condition goes. The pieces built
 -- from it (composition, toolbar, palette, side panel) redraw together through changed().
 function RS.New(a, changed)
-    local studio = { a = a, selected = nil, destination = {}, verdicts = nil, paletteShown = false }
+    local studio = { a = a, selected = nil, destination = {}, verdicts = nil, paletteShown = false,
+        picks = {}, preset = "first" }
+    -- What the test scenario says about the open rule right now; the rule and the side column show the same answer.
+    function studio:Trial()
+        local view = a.view()
+        return view and a.scenario and a.scenario.run(view, self.picks) or nil
+    end
     local identity
     function studio:View() return a.view() end
     function studio:Node(path)
@@ -64,6 +70,7 @@ function RS.New(a, changed)
         if nextIdentity ~= identity then
             identity = nextIdentity
             self.selected, self.destination, self.verdicts = nil, {}, nil
+            self.picks, self.preset = {}, "first"
         end
         if self.selected and not self:Node(self.selected) then self.selected = nil end
         local group = #self.destination > 0 and self:Node(self.destination)
@@ -187,6 +194,24 @@ function RS.New(a, changed)
     end
     return studio
 end
+
+-- The decision over the rule's shape. trial = studio:Trial(); each path node names its place ("2.1") in node.at.
+--   states[at]  "success" | "failure" | "unknown"
+--   lit[at]     true where it is met and so is every group around it: the path that reaches the outcome
+function RS.Lights(trial)
+    local states, lit = {}, {}
+    for _, node in ipairs(trial and trial.path or {}) do
+        local at = node.at
+        if at and at ~= "" then
+            local parent = at:match("^(.*)%.[^%.]+$")
+            states[at] = node.state
+            lit[at] = node.state == "success" and (parent == nil or lit[parent] ~= false) or false
+        end
+    end
+    return states, lit
+end
+local TONE = { success = "success", failure = "error", unknown = "warning" }
+RS.TONE = TONE
 
 ---------------------------------------------------------------------------
 -- Framed icon: the design gallery's antique brass socket, around every Rule Studio row, card and header picture
@@ -420,11 +445,33 @@ function RS.Composition(studio, parent, width, height)
         return C.ContextMenu(ctx, anchor, 240, function() return anchor.path and studio:Actions(anchor.path) or {} end, { maxRows = 10 })
     end
     local function Level(kind, frameObject, up) frameObject:SetFrameLevel(content:GetFrameLevel() + up); return frameObject end
-    local function Rule(x, y, rw, rh)
+    local states, lit = {}, {}   -- the test scenario's answers, by place in the rule
+    local function Rule(x, y, rw, rh, role)
         local line = pool.Take("line", function()
-            local f = C.Frame(ctx, "Frame", content); f:EnableMouse(false); Tint(ctx, f, "frameAccent", 1); return f
+            local f = C.Frame(ctx, "Frame", content); f:EnableMouse(false); f.art = Tint(ctx, f, "frameAccent", 1)
+            ctx:Bind(f, function() local r, g, b = ctx:Color(f.role or "frameAccent"); f.art:SetColorTexture(r, g, b, 1) end)
+            return f
         end)
-        Level("line", line, 6); U.Place(line, content, x, y, rw, rh)
+        line.role = role
+        local r, g, b = ctx:Color(role or "frameAccent"); line.art:SetColorTexture(r, g, b, 1)
+        -- a lit path is heavier as well as colored
+        if role then if rw == 1 then rw = 3; x = x - 1 end; if rh == 1 then rh = 3; y = y - 1 end end
+        Level("line", line, role and 7 or 6); U.Place(line, content, x, y, rw, rh)
+    end
+    -- the answer's mark, so it never rests on color alone
+    local function Mark(x, y, size, state, up)
+        local mark = pool.Take("mark", function()
+            local f = C.Frame(ctx, "Frame", content); f:EnableMouse(false)
+            f.icon = C.StatusIcon(ctx, f, "unknown", size); f.icon:SetPoint("CENTER")
+            return f
+        end)
+        mark.icon:SetStatus(state)
+        Level("mark", mark, up or 11); U.Place(mark, content, x, y, size, size)
+    end
+    local function Ring(box, state)
+        if not box.ring then box.ring = S.Surface(box, "rim", "OVERLAY", 2) end
+        box.ring:SetShown(state ~= nil)
+        if state then local r, g, b = ctx:Color(TONE[state]); box.ring:Color(r, g, b, 1) end
     end
     local function MatchPicker(path, match, x, y)
         local picker = pool.Take("match", function()
@@ -500,6 +547,12 @@ function RS.Composition(studio, parent, width, height)
         row.words:SetText(a.short and a.short(entry) or a.sentence(entry))
         row.words:SetTextColor(ctx:Color(entry.why and "warning" or "bodyText"))
         row.tip = entry.why or a.sentence(entry)
+        local at = table.concat(entry.path, ".")
+        local state = states[at]
+        Ring(row, state)
+        row.badge:ClearAllPoints(); row.badge:SetPoint("RIGHT", row, "RIGHT", state and -56 or -34, 0)
+        row.words:SetWidth(lw - 52 - 36 - (excluded and 58 or 0) - (state and 22 or 0))
+        if state then Mark(x + lw - 52, y + math.floor((LINE_H - 16) / 2), 16, state) end
         local cross = pool.Take("cross", function()
             local b = C.Frame(ctx, "Button", content); b:SetSize(30, 30)
             b.glyph = C.Art(ctx, b, "Controls/status_failure", "OVERLAY"); b.glyph:SetPoint("CENTER"); b.glyph:SetSize(13, 13)
@@ -519,7 +572,7 @@ function RS.Composition(studio, parent, width, height)
         cross:SetEnabled(studio:Editable())
     end
 
-    local function Surface(y, h, x, pw, depth, path)
+    local function Surface(y, h, x, pw, depth, path, state)
         local box = pool.Take("box", function()
             local p = C.Frame(ctx, "Frame", content)
             p.face = S.Surface(p, "raised", "BACKGROUND", -4)   -- rounded, and lifted off the page
@@ -538,24 +591,28 @@ function RS.Composition(studio, parent, width, height)
         U.Place(box, content, x, y, pw, h)
         local chosen = path and studio.selected ~= nil and Key(studio.selected) == Key(path)
         box.state:SetSelected(chosen == true)
+        Ring(box, state)
     end
 
     local Group
     -- The members of one group: each connected to the group's choice on its top edge.
     -- A rounded corner of the bracket: down into the row (top), or out of it (bottom). y is the row's middle.
     local ELBOW, STEPS = 9, 5
-    local function Elbow(x, y, top)
+    local function Elbow(x, y, top, role)
         local elbow = pool.Take("elbow", function()
             local f = C.Frame(ctx, "Frame", content); f:EnableMouse(false); f:SetSize(ELBOW, ELBOW)
             f.parts = {}
             for n = 1, STEPS do f.parts[n] = f:CreateLine(nil, "ARTWORK"); f.parts[n]:SetThickness(1.2) end
             ctx:Bind(f, function()
-                local r, g, b = ctx:Color("frameAccent")
+                local r, g, b = ctx:Color(f.role or "frameAccent")
                 for _, part in ipairs(f.parts) do part:SetColorTexture(r, g, b, 1) end
             end)
             return f
         end)
-        Level("elbow", elbow, 6)
+        elbow.role = role
+        local r, g, b = ctx:Color(role or "frameAccent")
+        for _, part in ipairs(elbow.parts) do part:SetColorTexture(r, g, b, 1); part:SetThickness(role and 3 or 1.2) end
+        Level("elbow", elbow, role and 7 or 6)
         U.Place(elbow, content, x, top and y or y - ELBOW, ELBOW, ELBOW)
         for n, part in ipairs(elbow.parts) do
             local function At(k)
@@ -569,6 +626,8 @@ function RS.Composition(studio, parent, width, height)
 
     local function Members(list, path, x, y, pw, depth)
         local stem, first, last = x + 30, nil, y
+        local open = #path == 0 or lit[table.concat(path, ".")] == true
+        local litFirst, litLast
         for i, entry in ipairs(list) do
             if i > 1 then y = y + LINE_GAP end
             Target(path, i, x + 54, y - 6)
@@ -582,20 +641,29 @@ function RS.Composition(studio, parent, width, height)
                 y = y + LINE_H
             end
             first, last = first or mid, mid
+            local role = open and lit[table.concat(entry.path, ".")] and "success" or nil
+            if role then litFirst, litLast = litFirst or mid, mid end
             local tip = entry.group and x + 46 or x + 54
             local corner = #list > 1 and (i == 1 or i == #list)
-            if corner then Elbow(stem, mid, i == 1) end
+            if corner then Elbow(stem, mid, i == 1, role) end
             local from = corner and stem + ELBOW or stem
-            Rule(from, mid, tip - from - 5, 1)
+            Rule(from, mid, tip - from - 5, 1, role)
             local head = pool.Take("tip", function()
                 local f = C.Frame(ctx, "Frame", content); f:SetSize(9, 9)
                 local art = Chevron(ctx, f); art:SetAllPoints(); art:SetRotation(math.rad(90))
                 return f
             end)
-            Level("tip", head, 7); U.Place(head, content, tip - 9, mid - 4, 9, 9)
+            Level("tip", head, 8); U.Place(head, content, tip - 9, mid - 4, 9, 9)
+            head.art = head.art or head:GetRegions()
+            if role then head.art:SetVertexColor(ctx:Color(role)) else head.art:SetVertexColor(1, 1, 1) end
         end
         Target(path, #list + 1, x + 54, y + 6)
-        if #list > 1 then Rule(stem, first + ELBOW, 1, last - first - 2 * ELBOW + 1) end
+        if #list > 1 then
+            Rule(stem, first + ELBOW, 1, last - first - 2 * ELBOW + 1)
+            if litFirst and litLast > litFirst then
+                Rule(stem, math.max(litFirst, first + ELBOW), 1, math.min(litLast, last - ELBOW) - math.max(litFirst, first + ELBOW) + 1, "success")
+            end
+        end
         return y
     end
     -- A group (the whole rule when entry is nil and it needs any one of its conditions). y is its top edge.
@@ -624,13 +692,15 @@ function RS.Composition(studio, parent, width, height)
             U.Place(add, content, x + 54, inner, 110, 28)
             inner = inner + 28
         end
-        Surface(y, inner - y + 16, x, pw, depth, entry and path or nil)
+        local state = entry and states[table.concat(path, ".")] or nil
+        Surface(y, inner - y + 16, x, pw, depth, entry and path or nil, state)
         MatchPicker(path, match, x + 14, y - 17)
+        if state then Mark(x + 14 + 156 + 8, y - 9, 18, state, 14) end
         return inner + 16
     end
 
     -- The pill between two panels of the whole rule; clicking it switches AND and OR.
-    local function Join(match, y)
+    local function Join(match, y, flow)
         local join = pool.Take("join", function()
             local f = C.Frame(ctx, "Frame", content); f:SetHeight(28)
             f.pill = U.Button(f, "AND", 0, 0, 72, function()
@@ -649,16 +719,31 @@ function RS.Composition(studio, parent, width, height)
         local reach = math.floor(w * .22)
         join.left:ClearAllPoints(); join.left:SetPoint("LEFT", join, "LEFT", mid - 44 - reach, 0); join.left:SetSize(reach, 1)
         join.right:ClearAllPoints(); join.right:SetPoint("LEFT", join, "LEFT", mid + 44, 0); join.right:SetSize(reach, 1)
+        local r, g, b = ctx:Color(flow and TONE[flow] or "separator")
+        for _, side in ipairs({ join.left, join.right }) do
+            side:SetColorTexture(r, g, b, 1); side:SetHeight(flow and 3 or 1)
+        end
     end
 
-    local function Arrow(y)
-        Rule(math.floor(w / 2), y, 1, 30)
+    local function Arrow(y, result)
+        local role = result and TONE[result]
+        Rule(math.floor(w / 2), y, 1, 30, role)
         local head = pool.Take("arrow", function()
             local f = C.Frame(ctx, "Frame", content); f:SetSize(11, 9)
             Chevron(ctx, f):SetAllPoints()
             return f
         end)
-        Level("arrow", head, 7); U.Place(head, content, math.floor(w / 2) - 5, y + 26, 11, 9)
+        Level("arrow", head, 8); U.Place(head, content, math.floor(w / 2) - 5, y + 26, 11, 9)
+        head.art = head.art or head:GetRegions()
+        if role then head.art:SetVertexColor(ctx:Color(role)) else head.art:SetVertexColor(1, 1, 1) end
+        -- say where it ends, beside the line
+        if result then
+            Mark(math.floor(w / 2) + 12, y + 7, 18, result)
+            local said = pool.Take("said", function() return U.Text(content, "", "controlLabel", 0, 0, 200) end)
+            said:SetText(result == "success" and "Reaches the reminder" or result == "failure" and "Stops here" or "Not known yet")
+            said:SetTextColor(ctx:Color(role))
+            U.Place(said, content, math.floor(w / 2) + 36, y + 9, 200)
+        end
     end
 
     local function Outcome(view, y)
@@ -676,8 +761,7 @@ function RS.Composition(studio, parent, width, height)
         U.Place(card, content, math.floor((w - cw) / 2), y, cw, 60)
         card.title:SetWidth(cw - 120); card.title:SetText(a.outcome.title(view))
         card.icon:Paint(a.outcome.paint)
-        card.visualState:SetSelected(true)
-        return y + 60
+        return y + 60, card
     end
 
     function frame:Refresh()
@@ -694,6 +778,9 @@ function RS.Composition(studio, parent, width, height)
                 local t = U.Text(content, "", "heading", 0, 0, w); t:SetTextColor(ctx:Color("accentText")); return t
             end)
             title:SetText(words.root or "When"); U.Place(title, content, 2, 4, w)
+            local trial = studio:Trial()
+            states, lit = RS.Lights(trial)
+            local result = trial and trial.result or nil
             y = 50
             local x, pw = 22, w - 30
             local list = view.conditions
@@ -704,12 +791,18 @@ function RS.Composition(studio, parent, width, height)
                 y = y + t:GetStringHeight() + 16
             else
                 -- the whole rule keeps the same panels either way; the pill between them reads AND or OR
+                local any, met, failed = view.match == "any", false, false
                 for i, entry in ipairs(list) do
-                    if i > 1 then Join(view.match, y + 10); y = y + 48 end
+                    if i > 1 then
+                        local flow = trial and (any and (met and "success") or not any and (failed and "failure" or "success")) or nil
+                        Join(view.match, y + 10, flow or nil); y = y + 48
+                    end
+                    local state = states[table.concat(entry.path, ".")]
+                    met, failed = met or state == "success", failed or state ~= "success"
                     Target({}, i, x, y - 4)
                     if entry.group then y = Group(entry, x, y + 17, pw, 1)
                     else
-                        Surface(y, LINE_H + 24, x, pw, 1)
+                        Surface(y, LINE_H + 24, x, pw, 1, nil, nil)
                         Line(entry, x + 54, y + 12, pw - 54 - 52)
                         y = y + LINE_H + 24
                     end
@@ -731,8 +824,11 @@ function RS.Composition(studio, parent, width, height)
                 y = y + 36
             end
             if a.outcome then
-                Arrow(y)
-                y = Outcome(view, y + 40)
+                Arrow(y, result)
+                local bottom, card = Outcome(view, y + 40)
+                card.visualState:SetSelected(result == nil or result == "success")
+                card:SetAlpha((result == nil or result == "success") and 1 or .55)
+                y = bottom
             end
             if a.summary then
                 local t = pool.Take("summary", function()

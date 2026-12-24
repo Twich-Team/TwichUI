@@ -137,6 +137,7 @@ local function Run(view, picks)
         if node.reason and node.reason ~= "" then detail = detail .. ". " .. node.reason end
         local state = STATE[node.result] or "unknown"
         path[#path + 1] = { depth = (node.depth or 0) - (out.nodes[1].depth or 0), group = node.group, state = state, detail = detail,
+            at = entry and entry.path and table.concat(entry.path, ".") or nil,
             text = node.group and (node.match == "any" and "Any of these" or "All of these") or entry and Short(entry) or "Condition",
             input = entry and entry.path and keys[table.concat(entry.path, ".")],
             paint = not node.group and function(framed) PaintIcon(framed, entry and entry.cond) end or nil }
