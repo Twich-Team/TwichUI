@@ -70,7 +70,7 @@ function Run:Reset()
     if self.instance and self.instance.close then pcall(self.instance.close, self.instance) end
     self.tick, self.time, self.cursor, self.pending = 0, 0, 1, 0
     self.log, self.errors, self.dropped = {}, {}, 0
-    self.results = {}
+    self.results, self.perf = {}, {}
     self.world = DL.World.New()
     -- the group is there before the feature starts looking, like logging in already grouped
     for _, u in ipairs(self.scenario.units or {}) do
@@ -126,10 +126,16 @@ function Run:Total() return Ticks(self.scenario.duration) end
 
 function Run:Tick()
     if self.tick >= self:Total() then return false end
+    local clock = debugprofilestop   -- the game's millisecond timer; none offline
+    local from = clock and clock()
     self.tick = self.tick + 1
     self.time = self.tick / DL.TICK
     self.world.now = self.world.base + self.time
     self:Process()
+    if from then
+        local ms, p = clock() - from, self.perf
+        p.ticks, p.logicMs, p.maxTickMs = (p.ticks or 0) + 1, (p.logicMs or 0) + ms, math.max(p.maxTickMs or 0, ms)
+    end
     return true
 end
 

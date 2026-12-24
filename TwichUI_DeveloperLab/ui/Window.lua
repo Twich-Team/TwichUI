@@ -66,8 +66,9 @@ local function DrawInspector()
         if c then
             local r = run.results[i]
             row:Show()
-            row.mark:SetText(not r and "·" or r.ok and "PASS" or "FAIL")
-            UI.Paint(row.mark, not r and "supportText" or r.ok and "success" or "error")
+            row.art.wait:SetShown(not r)
+            row.art.pass:SetShown(r ~= nil and r.ok)
+            row.art.fail:SetShown(r ~= nil and not r.ok)
             row.label:SetText(c.label .. (r and not r.ok and ("  (got " .. r.got .. ")") or ""))
             UI.Paint(row.label, r and "bodyText" or "supportText")
             local h = math.max(18, (row.label:GetStringHeight() or 14) + 6)
@@ -90,7 +91,12 @@ local function Draw()
     local stage = S.stages[run.scenario.adapter]
     for id, other in pairs(S.stages) do other:GetParent():SetShown(id == run.scenario.adapter) end
     if def and stage then
+        local from = debugprofilestop and debugprofilestop()
         local ok, err = pcall(def.render, stage, run)
+        if from then
+            local ms, p = debugprofilestop() - from, run.perf
+            p.renders, p.renderMs, p.maxRenderMs = (p.renders or 0) + 1, (p.renderMs or 0) + ms, math.max(p.maxRenderMs or 0, ms)
+        end
         if not ok then R.Fault("developer lab stage", err) end
     end
     DrawTimeline()
@@ -103,13 +109,18 @@ end
 local function OnUpdate(_, elapsed)
     if not run then return end
     local was = run.playing
+    local p, ms = run.perf, elapsed * 1000
+    p.frames, p.frameMs, p.maxFrameMs = (p.frames or 0) + 1, (p.frameMs or 0) + ms, math.max(p.maxFrameMs or 0, ms)
+    p.slowFrames = (p.slowFrames or 0) + (ms > 33 and 1 or 0)
     if run:Update(elapsed) or was ~= run.playing then Draw() end
+    DL.History.Check(run)
     if not run.playing then frame:SetScript("OnUpdate", nil) end
 end
 
 local function Sync()
     frame:SetScript("OnUpdate", run and run.playing and OnUpdate or nil)
     Draw()
+    DL.History.Check(run)
 end
 
 function W.Play()
@@ -119,7 +130,9 @@ function W.Play()
 end
 function W.Seek(t) if run then run.playing = false; run:Seek(t); Sync() end end
 function W.Step(back) if run then if back then run:StepBack() else run:Step() end Sync() end end
-function W.Restart() if run then run.playing = false; run:Reset(); Sync() end end
+function W.Restart()
+    if run then run.playing, run.reported = false, false; run:Reset(); DL.History.Watch(run); Sync() end
+end
 function W.ToEnd() if run then run:Finish(); Sync() end end
 
 local function CycleSpeed()
@@ -174,11 +187,21 @@ local function BuildTimelineMarks()
     end
 end
 
+local ROW_H = { head = 32, item = 26 }
+
+local function Collapsed()
+    TwichUIDeveloperLabDB = type(TwichUIDeveloperLabDB) == "table" and TwichUIDeveloperLabDB or {}
+    TwichUIDeveloperLabDB.collapsed = TwichUIDeveloperLabDB.collapsed or {}
+    return TwichUIDeveloperLabDB.collapsed
+end
+
 function W.Select(id)
-    if run then run:Close() end
+    if run then DL.History.Check(run, true); run:Close() end
     run = assert(DL.NewRun(id))
+    DL.History.Watch(run)
     run.speed = W.speed or 1
     local s = run.scenario
+    if Collapsed()[s.category] then Collapsed()[s.category] = nil; W.RefreshList() end
     for sid, b in pairs(S.buttons) do b:SetSelected(sid == id) end
     S.title:SetText(s.title)
     S.blurb:SetText(s.summary)
@@ -209,9 +232,42 @@ end
 
 local CATEGORY = { recordings = "Your recordings", fixtures = "Regression fixtures" }
 
+-- a section heading or a scenario, drawn like the Settings Center's sidebar
+local function ListRow(parent, kind, click)
+    local ctx = UI.Context()
+    local b = UI.Frame(parent, "Button")
+    b:SetSize(RAIL - 30, ROW_H[kind])
+    local wash = UI.Fill(b, "frameAccent", 0.16, "BACKGROUND"); wash:Hide()
+    local hover = UI.Fill(b, "bodyText", 0.06, "BORDER"); hover:Hide()
+    local text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    text:SetJustifyH("LEFT"); text:SetWordWrap(false)
+    text:SetPoint("LEFT", kind == "head" and 8 or 18, 0); text:SetPoint("RIGHT", kind == "head" and -28 or -2, 0)
+    local selected = false
+    local function Paint()
+        local head = kind == "head"
+        ctx:Font(text, head and "sidebarCategory" or selected and "sidebarFeatureSelected" or "sidebarFeature",
+            (head or selected) and "titleText" or "bodyText")
+    end
+    ctx:Bind(b, Paint)
+    Paint()
+    if kind == "head" then
+        b.chevron = R.DesignComponents.Art(ctx, b, "Controls/dropdown_chevron", "OVERLAY")
+        b.chevron:SetSize(11, 8); b.chevron:SetPoint("RIGHT", -10, 0)
+        local rule = UI.Fill(b, "separator", 1, "BORDER")
+        rule:ClearAllPoints(); rule:SetPoint("BOTTOMLEFT", 8, 0); rule:SetPoint("BOTTOMRIGHT", -8, 0); rule:SetHeight(1)
+    end
+    function b:SetLabel(value) text:SetText(value) end
+    function b:SetSelected(on) selected = on == true; wash:SetShown(selected); Paint() end
+    b:SetScript("OnEnter", function() hover:Show() end)
+    b:SetScript("OnLeave", function() hover:Hide() end)
+    b:SetScript("OnHide", function() hover:Hide() end)
+    b:SetScript("OnClick", function() if R.UIFeedback then R.UIFeedback.Play("select") end; click() end)
+    return b
+end
+
 function W.RefreshList()
-    local y, n, heads, last = 0, 0, S.heads, nil
-    local used, h = {}, 0
+    local y, heads, last = 0, S.heads, nil
+    local used, h, collapsed = {}, 0, Collapsed()
     -- your own recordings first, where they are found
     -- then one heading per feature, however the files happened to register them
     local ids, order, group = {}, { "recordings" }, { recordings = {} }
@@ -228,25 +284,35 @@ function W.RefreshList()
         if s.category ~= last then
             last, h = s.category, h + 1
             local head = heads[h]
-            if not head then head = UI.Text(S.listContent, "", "sidebarCategory", "accentText", 13); heads[h] = head end
+            if not head then
+                head = ListRow(S.listContent, "head", function()
+                    local c = Collapsed()
+                    c[heads[head.index].category] = not c[heads[head.index].category] or nil
+                    W.RefreshList()
+                end)
+                head.index = h
+                heads[h] = head
+            end
             local adapter = DL.adapters[s.category]
-            head:SetText(adapter and adapter.title or CATEGORY[s.category] or s.category)
+            head.category = s.category
+            head:SetLabel(adapter and adapter.title or CATEGORY[s.category] or s.category)
+            head.chevron:SetRotation(collapsed[s.category] and math.pi / 2 or 0)
             head:ClearAllPoints()
-            head:SetPoint("TOPLEFT", 8, -(y + 8)); head:SetWidth(RAIL - 36)
+            head:SetPoint("TOPLEFT", 2, -(y + 4))
             head:Show()
-            y = y + 30
+            y = y + ROW_H.head + 6
         end
         local b = S.buttons[id]
         if not b then
-            b = UI.Button(S.listContent, s.title, RAIL - 30, function() W.Select(id) end, "nav")
+            b = ListRow(S.listContent, "item", function() W.Select(id) end)
             S.buttons[id] = b
         end
         b:SetLabel(s.title)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", 2, -y)
-        b:Show()
+        b:SetShown(not collapsed[s.category])
         used[id] = true
-        y = y + 32
+        if not collapsed[s.category] then y = y + ROW_H.item end
     end
     for id, b in pairs(S.buttons) do if not used[id] then b:Hide() end end
     for i = h + 1, #heads do heads[i]:Hide() end
@@ -347,8 +413,11 @@ local function BuildScenarios(panel)
 
     S.log = UI.Text(panel, "", "table", "supportText", 12)
     S.log:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 4, -8)
-    S.log:SetSize(CENTER - 8, panel:GetHeight() - (70 + STAGE_H + 10 + 30 + 6 + 44 + 8))
+    S.log:SetSize(CENTER - 8, panel:GetHeight() - (70 + STAGE_H + 10 + 30 + 6 + 44 + 8) - 22)
     S.log:SetJustifyV("TOP")
+    local saved = UI.Text(panel, "Finished runs are saved automatically. /reload or logging out writes them to disk.",
+        "supporting", "supportText", 11)
+    saved:SetPoint("BOTTOMLEFT", x + 4, 4); saved:SetWidth(CENTER - 8)
 
     local side = UI.Panel(panel, SIDE, panel:GetHeight())
     side:SetPoint("TOPRIGHT")
@@ -375,11 +444,15 @@ local function BuildScenarios(panel)
     for i = 1, 24 do
         local row = UI.Frame(checkContent)
         row:SetSize(SIDE - 30, 18)
-        row.mark = UI.Text(row, "", "supporting", "supportText", 11)
-        row.mark:SetPoint("TOPLEFT", 0, -2)
+        row.art = {}
+        for key, art in pairs({ wait = "status_pending", pass = "status_success", fail = "status_failure" }) do
+            local t = R.DesignComponents.Art(UI.Context(), row, "Controls/" .. art, "ARTWORK")
+            t:SetSize(16, 16); t:SetPoint("TOPLEFT", 0, -1); t:Hide()
+            row.art[key] = t
+        end
         row.label = UI.Text(row, "", "supporting", "supportText", 12)
-        row.label:SetPoint("TOPLEFT", 46, -2)
-        row.label:SetWidth(SIDE - 78)
+        row.label:SetPoint("TOPLEFT", 24, -2)
+        row.label:SetWidth(SIDE - 56)
         S.checks[i] = row
     end
 end

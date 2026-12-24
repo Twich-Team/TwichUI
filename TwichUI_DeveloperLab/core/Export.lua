@@ -73,28 +73,39 @@ function X.Text(run, environment)
         ("Scenario: %s (%s), %s through adapter %s"):format(e.title, e.scenario, e.source, e.adapter),
         ("Environment: %s. Played %.1f of %.1f s."):format(e.environment, e.time, e.duration),
         ("Checks: %d passed, %d failed, %d not reached. Errors: %d."):format(e.summary.passed, e.summary.failed, e.summary.waiting, e.summary.errors), "" }
-    for _, c in ipairs(e.checks) do
-        out[#out + 1] = ("  [%s] %5.1fs  %s%s"):format(c.result, c.at, c.label, c.got and (" (got " .. c.got .. ")") or "")
+    local perf = run.perf
+    if perf and perf.ticks then
+        table.insert(out, #out, ("Speed: logic %.1f ms in total, worst step %.2f ms.%s%s"):format(perf.logicMs, perf.maxTickMs,
+            perf.renders and (" Drawing: worst %.2f ms of %d."):format(perf.maxRenderMs, perf.renders) or "",
+            perf.frames and (" Frames while playing: worst %.0f ms, %d slow of %d."):format(perf.maxFrameMs, perf.slowFrames, perf.frames) or ""))
     end
-    for _, x in ipairs(e.errors) do out[#out + 1] = ("  ERROR %5.1fs %s: %s"):format(x.t, x.where, x.err) end
+    for _, c in ipairs(e.checks) do
+        out[#out + 1] = ("  [%s] %.1fs  %s%s"):format(c.result, c.at, c.label, c.got and (" (got " .. c.got .. ")") or "")
+    end
+    for _, x in ipairs(e.errors) do out[#out + 1] = ("  ERROR %.1fs %s: %s"):format(x.t, x.where, x.err) end
     out[#out + 1] = ""
-    for _, l in ipairs(e.log) do out[#out + 1] = ("  %6.1fs  %-7s %s"):format(l.t, l.kind, l.text) end
+    for _, l in ipairs(e.log) do out[#out + 1] = ("  %.1fs  %s: %s"):format(l.t, l.kind, l.text) end
     return table.concat(out, "\n")
 end
 
 -- every scenario and fixture run to its end; the one report of the whole set
-function X.Suite(environment)
+-- done(run), before(), started(run): optional, for the saved record (record/History.lua)
+function X.Suite(environment, done, before, started)
     local out, failed, total = {}, 0, 0
     for _, id in ipairs(DL.scenarioOrder) do
+        if before then before() end
         local run = DL.NewRun(id)
+        if started then started(run) end
         run:Finish()
+        if done then done(run) end
         local s = run:Summary()
         run:Close()
         local ok = s.failed == 0 and s.waiting == 0 and s.errors == 0
         total = total + 1
         if not ok then failed = failed + 1 end
-        out[#out + 1] = ("  [%s] %-28s %d passed, %d failed, %d not reached, %d errors"):format(ok and "pass" or "FAIL", id,
-            s.passed, s.failed, s.waiting, s.errors)
+        out[#out + 1] = ("  [%s] %s: %d passed%s%s%s"):format(ok and "pass" or "FAIL", id, s.passed,
+            s.failed > 0 and (", " .. s.failed .. " failed") or "", s.waiting > 0 and (", " .. s.waiting .. " not reached") or "",
+            s.errors > 0 and (", " .. s.errors .. " errors") or "")
     end
     table.insert(out, 1, ("TwichUI Developer Lab: all %d scenarios, %d with problems. %s"):format(total, failed, environment or ""))
     table.insert(out, 2, X.DISCLAIMER)

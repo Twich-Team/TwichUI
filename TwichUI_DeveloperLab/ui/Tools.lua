@@ -126,7 +126,7 @@ end
 local spellText = "Prayer of Mending"
 local function Inspect()
     local out = {}
-    local function Add(a, b) out[#out + 1] = b and ("%-44s %s"):format(a, b) or a end
+    local function Add(a, b) out[#out + 1] = b and ("%s: %s"):format(a, b) or a end
     local version, build = "?", "?"
     if GetBuildInfo then version, build = GetBuildInfo() end
     Add(("Client %s build %s. In combat: %s. Read at %.1f."):format(tostring(version), tostring(build),
@@ -187,6 +187,7 @@ function DL.ClearInspection() inspector.combat = nil end
 -- Health: performance, errors, blocked actions
 ---------------------------------------------------------------------------
 local health = { blocked = {} }
+DL.Blocked = health.blocked
 local watch = CreateFrame("Frame")
 pcall(watch.RegisterEvent, watch, "ADDON_ACTION_BLOCKED")
 pcall(watch.RegisterEvent, watch, "ADDON_ACTION_FORBIDDEN")
@@ -200,10 +201,10 @@ local ADDONS = { "!!!TwichUI", "TwichUI_Settings", "TwichUI_Workshop", "TwichUI_
 
 local function Health()
     local out = {}
-    local function Add(a, b) out[#out + 1] = b and ("%-36s %s"):format(a, b) or a end
+    local function Add(a, b) out[#out + 1] = b and ("%s: %s"):format(a, b) or a end
     Add("Frames per second", GetFramerate and ("%.0f"):format(GetFramerate()) or "?")
     Add("")
-    Add("Addon                                memory (KB)   recent ms per frame")
+    Add("Addons: memory, and recent time per frame")
     if UpdateAddOnMemoryUsage then UpdateAddOnMemoryUsage() end
     local metric = Enum and Enum.AddOnProfilerMetric and Enum.AddOnProfilerMetric.RecentAverageTime
     for _, name in ipairs(ADDONS) do
@@ -214,7 +215,7 @@ local function Health()
                 local ok, v = pcall(C_AddOnProfiler.GetAddOnMetric, name, metric)
                 if ok and Plain(v) and type(v) == "number" then ms = ("%.3f"):format(v) end
             end
-            out[#out + 1] = ("%-36s %-13s %s"):format(name, kb and ("%.0f"):format(kb) or "?", ms)
+            out[#out + 1] = ("  %s: %s KB, %s ms"):format(name, kb and ("%.0f"):format(kb) or "?", ms)
         end
     end
     Add("")

@@ -4,12 +4,7 @@ local DL = R.DevLab
 local UI, W = DL.UI, DL.Window
 local box, note, mode = nil, nil, "text"
 
-local function Environment()
-    local version, build = "?", "?"
-    if GetBuildInfo then local v, b = GetBuildInfo(); version, build = v, b end
-    return ("in game %s build %s, TwichUI %s"):format(version, build,
-        (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("!!!TwichUI", "Version")) or "?")
-end
+local Environment = DL.History.Environment
 
 local function Text()
     local run = W.Run()
@@ -48,12 +43,13 @@ UI.Tab{ id = "evidence", label = "Evidence",
         Add("JSON", 80, function() mode = "json"; Refresh() end)
         Add("Select all", 100, function() box:SelectAll(); note:SetText("Press Ctrl+C to copy.") end)
         Add("Run to end", 110, function()
-            if W.Run() then W.Run():Finish() end   -- none yet when opened straight from /tui dev evidence
+            if W.Run() then W.Run():Finish(); DL.History.Check(W.Run()) end   -- none yet when opened straight from /tui dev evidence
             Refresh()
         end)
         Add("All scenarios", 130, function()
             mode = "text"
-            box:SetCopyText((DL.Export.Suite(Environment())))
+            box:SetCopyText((DL.History.Suite(Environment())))
+            note:SetText("Saved. /reload writes it to disk.")
         end)
         Add("Screenshot", 110, function()
             if not Screenshot then note:SetText("Not on this client.") return end

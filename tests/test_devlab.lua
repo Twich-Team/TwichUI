@@ -70,6 +70,21 @@ DL.Remove("w")
 -- the JSON writer
 Check(DL.Export.Json({ b = { 1, 2.5 }, a = 'q"\n' }) == '{"a":"q\\"\\n","b":[1,2.500]}', "JSON is sorted and escaped")
 
+-- saved runs: one record per finished run and per full set, bounded
+do
+    local run = DL.NewRun("echoes.lifecycle")
+    DL.History.Watch(run)
+    Check(DL.History.Check(run) == nil, "an unfinished run is not saved")
+    run:Finish()
+    local rec = DL.History.Check(run)
+    Check(rec and rec.problems == 0 and rec.results[1].id == "echoes.lifecycle" and DL.History.Check(run) == nil, "a finished run is saved once")
+    local _, problems, total = DL.History.Suite("test")
+    local runs = env.TwichUIDeveloperLabDB.runs
+    Check(problems == 0 and runs[#runs].scenarios == total, "the full set is saved as one record")
+    for _ = 1, DL.History.KEEP + 3 do DL.History.Suite("test") end
+    Check(#runs == DL.History.KEEP, "the list is bounded")
+end
+
 -- production never names the Lab except to open it, and releases leave it out
 local function Read(path) local f = assert(io.open(REPO .. path)); local s = f:read("*a"); f:close(); return s end
 Check(Read(".pkgmeta"):find("\n  - TwichUI_DeveloperLab\n", 1, true) ~= nil, ".pkgmeta excludes the Lab")

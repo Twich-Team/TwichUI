@@ -29,6 +29,7 @@ scenarios\Group.lua
 record\Recorder.lua
 record\Fixture.lua
 record\Session.lua
+record\History.lua
 
 ui\Kit.lua
 ui\Party.lua
