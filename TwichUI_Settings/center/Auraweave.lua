@@ -198,6 +198,7 @@ function S.CombatBuilders.auraweave(pane, height, w)
         -- text and color settings open from the toolbar, as on the Dungeon Tracker; the rest sits beside the preview
         tool = function(row) return Tool(row.id, Page.objects[row.id]) end,
         keepTools = true,
+        align = { name = "auraweaveNameFontAlign", duration = "auraweaveDurationFontAlign", stacks = "auraweaveStacksFontAlign" },
         classify = function(row) return Page.objects[row.id] end,
         objectName = function(key) return NAMES[key] end,
         surfaceNote = "These settings apply to every bar in the chosen style.",
