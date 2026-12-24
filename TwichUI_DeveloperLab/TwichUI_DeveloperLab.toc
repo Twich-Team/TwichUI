@@ -15,12 +15,15 @@ core\Runner.lua
 core\Export.lua
 
 adapters\Echoes.lua
+adapters\Timeflow.lua
 
 scenarios\Echoes.lua
+scenarios\Timeflow.lua
 
 ui\Kit.lua
 ui\Party.lua
 ui\EchoesStage.lua
+ui\TimeflowStage.lua
 ui\Window.lua
 ui\Evidence.lua
 Main.lua

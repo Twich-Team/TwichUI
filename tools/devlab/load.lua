@@ -11,6 +11,7 @@ local function Load(repo)
         chunk()
     end
     Run("!!!TwichUI/echoes/Model.lua")
+    Run("!!!TwichUI/timeflow/Sample.lua")
     for line in io.lines(repo .. "TwichUI_DeveloperLab/TwichUI_DeveloperLab.toc") do
         local file = line:gsub("%s+$", "")
         if file:match("^[%w\\]+%.lua$") and not file:match("^ui\\") and file ~= "Main.lua" then
