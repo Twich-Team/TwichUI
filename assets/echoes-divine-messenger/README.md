@@ -34,3 +34,5 @@ Use restrained composite brightness, asynchronous motion and real layered textur
 
 ## Scope and validation
 These are discrete layered sprites, NOT a prerecorded animated flipbook. Animations are intentionally implemented with supported native texture animation methods. This package contains artwork and guidance, not Lua feature implementation. Texture dimensions and uncompressed 32-bit TGA headers are locally validated; WoW rendering, frame placement, native combat behavior and final VFX tuning require client tests. The original concept frames are illustrative, not exact TwichUI frames.
+
+Comet, Trail, Dissolve and Ember are not drawn by the addon yet, so their runtime TGAs are in `assets/archive/addon-media/echoes/messenger/` and do not ship. Move them back to `!!!TwichUI/media/echoes/messenger/` when the code uses them.
