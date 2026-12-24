@@ -18,15 +18,15 @@ Paths are relative to the repository root. `T/` means `!!!TwichUI/`.
 
 | Status | ID | Area | Finding | Evidence | Effort |
 |---|---|---|---|---|---|
-| [ ] | A01 | Hardening | Any player's whisper is unpacked before any switch, rate or size-after-unpack check | Confirmed | M |
-| [ ] | A02 | Hardening | An accepted setup transfer has no size limit | Confirmed | M |
-| [ ] | A03 | Memory | Every player who offers a setup is remembered for the whole session | Confirmed | S |
-| [ ] | A04 | Memory | The error recorder's lookup table grows without limit | Confirmed | S |
+| [x] | A01 | Hardening | Any player's whisper is unpacked before any switch, rate or size-after-unpack check | Confirmed | M |
+| [x] | A02 | Hardening | An accepted setup transfer has no size limit | Confirmed | M |
+| [x] | A03 | Memory | Every player who offers a setup is remembered for the whole session | Confirmed | S |
+| [x] | A04 | Memory | The error recorder's lookup table grows without limit | Confirmed | S |
 | [x] | A05 | Tests | Two tests fail on the combined branch | Confirmed | S |
 | [x] | A06 | Performance | Fishing throws away its price cache on every item-info event | Confirmed (cost suspected) | S |
-| [ ] | A07 | Saved data | Received setups pile up in saved data with no cap | Confirmed | M |
-| [ ] | A08 | Hardening | Setup sharing does not guard against restricted ("secret") values | Confirmed gap, effect suspected | S |
-| [ ] | A09 | Bug | A malformed setup offer is stored and can raise errors later | Confirmed | S |
+| [x] | A07 | Saved data | Received setups pile up in saved data with no cap | Confirmed | M |
+| [x] | A08 | Hardening | Setup sharing does not guard against restricted ("secret") values | Confirmed gap, effect suspected | S |
+| [x] | A09 | Bug | A malformed setup offer is stored and can raise errors later | Confirmed | S |
 | [ ] | A10 | Performance | Download and install size: 112 MB of the add-on is uncompressed dungeon maps | Confirmed | M |
 | [x] | A11 | Performance | Action bar glows listen to every unit's auras while in a group | Confirmed (cost suspected) | S |
 | [x] | A12 | Performance | Echoes of Faith slot display allocates a log row on every aura event | Confirmed | S |
