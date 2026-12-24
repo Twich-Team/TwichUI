@@ -1,5 +1,5 @@
 -- Return the Favor (buffback/): Config.lua stores and checks, Spells.lua decides (pure), Watch.lua reads your auras,
--- List.lua draws the secure rows, Unlock.lua is EllesmereUI's mover. A fake world stands in for the game (units,
+-- List.lua draws the secure rows. A fake world stands in for the game (units,
 -- auras with sources, combat, secret values, emotes), so this checks our logic, not the game: the in-game checks
 -- are in docs/return-the-favor.md.
 dofile(TESTS .. "harness.lua")
@@ -167,13 +167,13 @@ local function Fire(event, ...)
 end
 
 for _, f in ipairs({ "modules/Borders.lua", "modules/MenuStyle.lua", "modules/Media.lua", "modules/SpellMenu.lua",
-  "buffback/Config.lua", "buffback/Spells.lua", "buffback/Watch.lua", "buffback/List.lua", "buffback/Unlock.lua", "setup/TwichConfig.lua" }) do
+  "buffback/Config.lua", "buffback/Spells.lua", "buffback/Watch.lua", "buffback/List.lua", "setup/TwichConfig.lua" }) do
   local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})
 end
 c.TwichUIDB = { modules = {} }
 c.LOADED["!!!TwichUI"] = true; c.FireEvent("ADDON_LOADED", "!!!TwichUI")
 local R = c.TwichUI
-local BB, S, W, L, UL = R.BuffBack, R.BuffBackSpells, R.BuffBackWatch, R.BuffBackList, R.BuffBackUnlock
+local BB, S, W, L = R.BuffBack, R.BuffBackSpells, R.BuffBackWatch, R.BuffBackList
 Fire("PLAYER_LOGIN")
 
 local inst = 0
@@ -553,48 +553,6 @@ do
 end
 
 ---------------------------------------------------------------------------
--- 10. EllesmereUI's Unlock Mode
----------------------------------------------------------------------------
-do
-  local registeredEls = {}
-  c.EllesmereUI = {
-    RegisterUnlockElements = function(_, list) for _, el in ipairs(list) do registeredEls[#registeredEls + 1] = el end end,
-    MakeUnlockElement = function(t) return t end,
-    RegisterUnlockModeListener = function() end,
-  }
-  BB.Set("unlockMode", true)
-  Check(#registeredEls == 1 and registeredEls[1].key == "TwichUI_ReturnTheFavor", "one mover registered")
-  Check(UL.Status() == "active" and UL.Drives(), "in charge")
-  local el = registeredEls[1]
-  el.savePos(el.key, "CENTER", "CENTER", 210, -30)
-  Check(BB.Get("x") == 210 and BB.Get("y") == -30, "EllesmereUI's save is TwichUI's place")
-  el.savePos(el.key, "TOPLEFT", "CENTER", 1, 1)
-  Check(BB.Get("x") == 210, "anything but CENTER/CENTER refused")
-  local load = el.loadPos()
-  Check(load.x == 210 and load.y == -30, "the place handed back")
-  -- the stand-in moved (an anchor link): the list follows, out of combat
-  Reset()
-  Buff("party1", 10938)
-  local stand = el.getFrame()
-  stand:ClearAllPoints()
-  stand:SetPoint("CENTER", c.UIParent, "CENTER", 50, 60)
-  local p = L.Frame().points[#L.Frame().points]
-  Check(p and p[4] == 50 and p[5] == 60, "the list follows the stand-in")
-  G.combat = true
-  stand:SetPoint("CENTER", c.UIParent, "CENTER", 70, 80)
-  p = L.Frame().points[#L.Frame().points]
-  Check(p[4] == 50, "but not in combat")
-  G.combat = false
-  Fire("PLAYER_REGEN_ENABLED")
-  p = L.Frame().points[#L.Frame().points]
-  Check(p[4] == 70 and p[5] == 80, "and goes there after")
-  Check(el.isHidden() == false, "shown in Unlock Mode while on")
-  BB.Set("unlockMode", false)
-  Check(el.isHidden() == true and not UL.Drives(), "hidden when the choice is off")
-  c.EllesmereUI = nil
-end
-
----------------------------------------------------------------------------
 -- 11. Off again: everything let go
 ---------------------------------------------------------------------------
 do
@@ -613,9 +571,9 @@ do
     Check(TC and TC.LOCAL[key] ~= nil, key .. " stays on this computer")
   end
   local toc = io.open(ROOT .. "!!!TwichUI.toc"):read("*a")
-  local a, b, cc, d, e = toc:find("buffback\\Config.lua", 1, true), toc:find("buffback\\Spells.lua", 1, true), toc:find("buffback\\Watch.lua", 1, true),
-    toc:find("buffback\\List.lua", 1, true), toc:find("buffback\\Unlock.lua", 1, true)
-  Check(a and b and cc and d and e and a < b and b < cc and cc < d and d < e, "the .toc loads Return the Favor in order")
+  local a, b, cc, d = toc:find("buffback\\Config.lua", 1, true), toc:find("buffback\\Spells.lua", 1, true), toc:find("buffback\\Watch.lua", 1, true),
+    toc:find("buffback\\List.lua", 1, true)
+  Check(a and b and cc and d and a < b and b < cc and cc < d, "the .toc loads Return the Favor in order")
   Check(toc:find("modules\\MenuStyle.lua", 1, true) < a and toc:find("modules\\SpellMenu.lua", 1, true) < a, "after MenuStyle and SpellMenu")
 end
 

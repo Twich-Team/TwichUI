@@ -1,0 +1,68 @@
+-- Unit evidence: configuration isolation, bounded data import and reversible transactions.
+local notices, profile = {}, nil
+TwichUI = {Fault=function(_,err) error(err) end, Profiles={OnApply=function(_,_,fn) profile=fn end}}
+TwichUIDB = {ui={unrelated={preserve=true}}}
+dofile(ROOT.."auraweave/Config.lua")
+local C=TwichUI.AuraweaveConfig
+local checks=0
+local function Check(value,message) checks=checks+1; assert(value,message) end
+local function Equal(a,b,message) Check(a==b,message) end
+C.Subscribe(function(key,scope) notices[#notices+1]={key,scope} end)
+Equal(C.Get("height"),18,"compact default")
+Equal(C.Get("border"),false,"borderless default")
+Equal(TwichUIDB.ui.auraweave,nil,"reading/opening does not persist defaults")
+Check(not C.Set("height",0),"reject out-of-range")
+Check(not C.Set("height",0/0),"reject NaN")
+Check(not C.Set("height",math.huge),"reject infinity")
+Check(not C.Set("onlyMine",1),"strict booleans")
+Check(not C.Set("height",19,"unknown"),"reject scope")
+Check(not C.Set("onlyMine",false,"helpful"),"filters remain global")
+Check(C.Set("height",20),"set common appearance")
+Equal(C.Get("height","helpful"),20,"group inherits")
+Check(C.Set("height",22,"helpful"),"group override")
+Equal(C.Get("height","harmful"),20,"other group unaffected")
+Check(C.Set("height",24),"change shared base")
+Equal(C.Get("height","helpful"),22,"override survives base change")
+Equal(C.Get("height","harmful"),24,"unoverridden group follows")
+Check(C.Undo(),"undo shared change")
+Equal(C.Get("height"),20,"undo restores")
+Check(C.Redo(),"redo")
+Equal(C.Get("height"),24,"redo restores")
+C.BeginEdit(); C.Set("brightness",66); C.Set("brightness",67); C.Set("brightness",68); C.EndEdit()
+Check(C.Undo(),"one slider transaction")
+Equal(C.Get("brightness"),100,"whole drag undone once")
+Check(C.Set("x",81),"position changes")
+Check(C.Set("onlyMine",false),"all-caster choice")
+Check(C.ApplyPreset("minimal","helpful"),"scoped preset")
+Equal(C.Get("preset","helpful"),"minimal","scoped preset active")
+Equal(C.Get("preset","harmful"),"living","preset other group unchanged")
+Equal(C.Get("x"),81,"preset retains placement")
+Equal(C.Get("onlyMine"),false,"preset retains filters")
+Check(C.Reset("design","helpful"),"reset scoped design")
+Equal(C.Get("height","helpful"),C.Get("height"),"reset resumes inheritance")
+Equal(C.Get("onlyMine"),false,"section reset retains filters")
+-- Polarity booleans must not share storage with their scoped appearance.
+Check(C.Set("helpful",false) and C.Set("harmful",false),"disable both groups")
+Check(C.Set("height",23,"helpful") and C.Set("border",true,"harmful"),"edit disabled groups' appearance")
+Equal(C.Get("helpful"),false,"helpful style edit does not re-enable the group")
+Equal(C.Get("harmful"),false,"harmful style edit does not re-enable the group")
+Check(C.Set("helpful",true),"enable helpful without replacing its appearance")
+Equal(C.Get("height","helpful"),23,"group toggle retains appearance")
+Check(C.Undo(),"undo group toggle")
+Check(not C.Get("helpful") and not C.Get("harmful"),"undo restores both disabled booleans")
+Check(C.Reset("design","helpful"),"reset disabled group's appearance")
+Check(not C.Get("helpful") and C.Get("height","helpful")==C.Get("height"),"style reset preserves disabled toggle")
+C.Set("height",21)
+profile()
+Check(not C.CanUndo() and not C.CanRedo(),"profile apply clears old history")
+TwichUIDB.ui.auraweave.version=C.VERSION+1
+Check(not C.Set("height",19),"future schema writes held")
+Check(not C.Reset("all"),"future schema reset held")
+Equal(TwichUIDB.ui.auraweave.version,C.VERSION+1,"future schema preserved")
+TwichUIDB.ui.auraweave={version=1,border=false,height="broken",appearance={helpful={icon=false}}}
+Equal(C.Get("height"),18,"malformed stored field falls back narrowly")
+Equal(TwichUIDB.ui.auraweave.height,"broken","read never repairs data")
+Equal(C.Get("icon","helpful"),false,"false override preserved")
+TwichUI.Persist={IsHeld=function() return true end}
+Check(not C.Set("height",21),"held global data stays untouched")
+print("PASSED: Auraweave configuration: "..checks.." checks")

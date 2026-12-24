@@ -23,9 +23,9 @@ TwichUI.DesignTokens = {
         ["disabledSurface"] = "#202222",
         ["bronzeAction"] = "#3E3022",
         ["hoverSurface"] = "#282B2E",
-        ["success"] = "#79A579",
+        ["success"] = "#64B85A",
         ["warning"] = "#C8A66A",
-        ["danger"] = "#D8867A",
+        ["danger"] = "#EC6A5D",
     },
     ["semantic"] = {
         ["windowBackground"] = "background",

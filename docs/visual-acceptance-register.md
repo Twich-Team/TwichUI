@@ -65,6 +65,7 @@ Owner approval is required for every row that is not `Approved`.
 | Action Bar Glows (`barGlows`, `barGlowsSpells`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Glows in combat |
 | Execute Range (`executeRange`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Threshold in combat |
 | Echoes of Faith (`echoesOfFaith`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Spell IDs not confirmed in game |
+| Auraweave (`auraweave`) | Canvas | none | Built (2.6) | Awaiting owner acceptance | Simulator renders only | Live bars, combat, target frame anchoring |
 
 ## Alerts
 
@@ -72,7 +73,7 @@ Owner approval is required for every row that is not `Approved`.
 |---|---|---|---|---|---|---|
 | Notifications (`notifications`) | Standard | 46 | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Cards during play |
 | Notification appearance (`notificationsLook`) | Canvas | 47, 61 | Adjusted this batch | Awaiting owner acceptance | None recorded | Cards on screen |
-| Foresight rules (`reminders`) | Rule Studio | none in 217b835473e0 | Adjusted this batch | Awaiting owner acceptance | None found in the native review of be5eeaec | Rule evaluation in game |
+| Foresight rules (`reminders`) | Rule Studio | none | Rebuilt for Rule Studio V2 (2.6) | Awaiting owner acceptance | Palette drag ghost shows only once over the rule; verdicts and preview are simulated | Editing, drag, save/cancel, test scenarios and preview in game (`/tuilab migration capture foresight`) |
 | Foresight appearance, artwork and templates (secondary views) | Canvas | none in 217b835473e0 | Built | Awaiting owner acceptance | Reviewed in the simulator without game art | Reminder display in game |
 | Known ammunition (`ammoCustom`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Hunter ammunition |
 | Hazard alerts (`hazard`) | Standard | 48 | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Sounds in combat |

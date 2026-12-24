@@ -337,23 +337,15 @@ function N.Start(kind)
             inputs={{label="ah-search",field=p.search}}
         end
     else frame=a.Frame() end
-    local lab=TL.Window and TL.Window.Frame and TL.Window.Frame()
     session={frame=frame,kind=kind,mode=kind=="auction-inputs" and a.Mode() or nil,inputs=inputs,stepCount=inputs and #inputs*3 or 5,
         started=Now(),deadline=Now()+(kind and 240 or 90),observations={},coverage={},natural={},rejected=0,captures=0,
-        initialScroll=p and p.list and p.list.scroll:GetVerticalScroll() or 0,lab=lab,labShown=lab and lab:IsShown()}
-    if session.labShown then lab:Hide() end
+        initialScroll=p and p.list and p.list.scroll:GetVerticalScroll() or 0}
     local function Done(summary)
         local s=session
         TL.Guided.End();TL.Live.End()
         last={active=false,observations=s and #s.observations or 0,captures=s and s.captures or 0,timers=0,listeners=0}
         session=nil
-        if s and s.labShown then s.lab:Show() end
-        if summary and TL.Window and TL.Window.OnDone then TL.Window.OnDone(summary) end
-        -- A command can start the observer before the optional Lab window was
-        -- ever constructed. Export through the same scratch reporter in that case.
-        if summary and not (TL.Window and TL.Window.Frame and TL.Window.Frame()) and TL.Report and TL.Report.Build then
-            TL.Live.Export(summary,TL.Report.Build(summary))
-        end
+        if summary then TL.Live.Finish(summary) end
         R.Print("Physical UI observation ended. Missing steps remain pending. /reload, then package the latest native run.")
     end
     local case=kind and "visual-modernization.input-states" or "visual-modernization.native-pointer"

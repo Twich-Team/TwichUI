@@ -170,35 +170,6 @@ echo "artifacts: $SIMLAB_RUN"
         self.assertEqual(list(outside.iterdir()), [])
 
 
-class TestLabSelection(unittest.TestCase):
-    def test_idle_subset_judges_only_idle(self):
-        spec = importlib.util.spec_from_file_location('testlab_verdict', SIMLAB / 'testlab_verdict.py')
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        checks = [('PASS', 'init' if i < 4 else 'state', 'check ' + str(i), 'true', 'true') for i in range(10)]
-        done = re.match(r'^(\d+) (\d+) (\d+) (\d+) (\w+) (\w+)$', '1 1 10 0 false false')
-        data = dict(checks=checks, steps=module.STEPS, done=done, errors=[], cls=dict(known={}, unknown=[], unexpected=[]))
-        output = io.StringIO()
-        with (mock.patch.object(sys, 'argv', ['verdict', '/unused', '1', 'idle']),
-              mock.patch.object(module, 'load', return_value=data) as load,
-              mock.patch.object(module, 'read_rgba', return_value=(1600, 1200, [])),
-              mock.patch.object(module, 'distinct_colours', return_value=600),
-              contextlib.redirect_stdout(output)):
-            result = module.main()
-        self.assertEqual(result, 0, output.getvalue())
-        self.assertEqual([call.args[1] for call in load.call_args_list], ['idle'])
-        self.assertIn('FOCUSED ONLY', output.getvalue())
-
-    def test_unknown_pose_rejected_before_loading(self):
-        spec = importlib.util.spec_from_file_location('testlab_verdict', SIMLAB / 'testlab_verdict.py')
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        with (mock.patch.object(sys, 'argv', ['verdict', '/unused', '1', 'idlee']),
-              mock.patch.object(module, 'load') as load, contextlib.redirect_stdout(io.StringIO())):
-            self.assertEqual(module.main(), 2)
-            load.assert_not_called()
-
-
 class AuctionAssertionCount(unittest.TestCase):
     def test_optin_assertion_is_required_without_accepting_missing_or_extra_checks(self):
         spec = importlib.util.spec_from_file_location('ah_count', SIMLAB / 'auctionpreview_verdict.py')
@@ -237,7 +208,7 @@ class VerifierSourceIsolation(unittest.TestCase):
             self.assertTrue(caches, 'negative control must demonstrate a shared-source write')
             for path in caches:
                 path.unlink()
-            for name in ('smoke', 'workshop', 'testlab', 'auctionproof', 'diagnose', 'interact', 'auctionpreview'):
+            for name in ('smoke', 'workshop', 'auctionproof', 'diagnose', 'interact', 'auctionpreview'):
                 with self.subTest(catalog=name):
                     line = next(line for line in (SIMLAB / (name + '.sh')).read_text().splitlines()
                                 if line.startswith('python3 ') and ' -I ' in line)

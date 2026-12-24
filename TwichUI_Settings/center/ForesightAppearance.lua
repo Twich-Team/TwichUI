@@ -124,7 +124,9 @@ local function ScreenPreview(owner, env)
     return api
 end
 
-function A.Build(parent, width, height, env)
+A.ScreenPreview=ScreenPreview
+-- skip: settings the canvas toolbar holds, so the column beside it shows only the rest
+function A.Build(parent, width, height, env, skip)
     local ctx, fields, rows, y, painting = Context(parent), {}, {}, 0, false
     local focusedRow
     local wrapper = C.Frame(ctx,"Frame",parent)
@@ -144,6 +146,7 @@ function A.Build(parent, width, height, env)
         y = y+29
     end
     local function Row(key, label, getter, control, paint)
+        if skip and skip[key] then control:Hide(); return { control = control } end
         local row = CreateFrame("Frame", nil, frame)
         U.Place(row,frame,0,y,width,32)
         row.label=U.Text(row,label,"body",8,0,labelW-12)
@@ -247,7 +250,7 @@ function A.Build(parent, width, height, env)
     local cardW=(width-16)/3
     for i,mode in ipairs(RM.Gallery.UI_MODES) do
         local button=C.ChoiceTile(ctx,frame,cardW,70,{
-            label=mode[2],icon=R.PATH..[[media\reminders\mode-]]..mode[1]..".tga",illustrated=true,
+            label=mode[2],icon=R.PATH..[[media\reminders\mode-]]..mode[1]..".tga",illustrated=true,aspect=2,
         },function()
             local v=env.view()
             if v then Change(RM.SetDisplay,"mode",RM.Gallery.StoredMode(v.display,mode[1])) end
@@ -260,7 +263,6 @@ function A.Build(parent, width, height, env)
     y=y+82
 
     Heading("Text & artwork")
-    Input("name","Reminder name",function(v)return v.name end,function(value)return Change(RM.SetName,value)end).control:SetMaxLetters(RM.NAME_MAX)
     Input("text","Reminder text",Display("text"),Set("text")).control:SetMaxLetters(RM.TEXT_MAX)
     local artwork=C.Button(ctx,frame,"Choose artwork",controlW,"dropdown",function() OpenArtwork(false)end)
     artwork.text:SetJustifyH("LEFT");artwork.text:ClearAllPoints()
@@ -319,26 +321,53 @@ function A.Build(parent, width, height, env)
     local function Glow(key) return function(v)return v.glow[key] end end
     local function SetGlow(key) return function(v)return Change(RM.SetGlow,key,v)end end
     Check("glowEnabled","Glow matching spell buttons",Glow("enabled"),SetGlow("enabled"))
-    local spell=Input("spell","Spell ID or link",Glow("spell"),function(text)
-        local ids=text~="" and R.RemindersPlain.ParseSpells(text,1) or nil
-        if text~="" and not ids then env.status("Enter a spell ID or paste its link.");return false end
-        return Change(RM.SetGlow,"spell",ids and ids[1] or nil)
-    end).control
-    local function DropSpell()
-        if not GetCursorInfo or not Editable(env) then return end
-        local kind,_,_,id=GetCursorInfo()
-        if issecretvalue and (issecretvalue(kind) or issecretvalue(id)) then return end
-        if kind=="spell" and RM.ValidSpell(id) and Change(RM.SetGlow,"spell",id) and ClearCursor then ClearCursor() end
+    -- the shared item and spell selector; an item stands for the spell it casts, which is what a button glows for
+    local function UseSpell(id)
+        if not (C_Item and C_Item.GetItemSpell) then return nil end
+        local _,spellID=C_Item.GetItemSpell(id)
+        if issecretvalue and issecretvalue(spellID) then return nil end
+        return spellID
     end
-    spell:SetScript("OnReceiveDrag",DropSpell)
+    do
+        local row=CreateFrame("Frame",nil,frame)
+        U.Place(row,frame,0,y,width,54)
+        local selector=C.EntitySelector(row,{kinds={"spell","item"},width=width,prompt="Spell or item to glow",
+            validate=function(entity)
+                if entity.kind=="item" and not UseSpell(entity.id) then return false,"That item casts nothing, so no button would glow." end
+                return true
+            end,
+            onSelect=function(entity)
+                local id=entity.id
+                if entity.kind=="item" then id=UseSpell(id) end
+                if id and RM.ValidSpell(id) then Change(RM.SetGlow,"spell",id) end
+            end,
+            onClear=function() Change(RM.SetGlow,"spell",nil) end})
+        U.Place(selector,row,0,0,width,54)
+        row.control=selector
+        row.update=function(v)
+            local id=v.glow.spell
+            if not row.initialized or row.value~=id then
+                row.initialized,row.value=true,id
+                selector:SetValue(id and {kind="spell",id=id} or nil)
+            end
+            selector:SetEnabled(Editable(env) and true or false)
+        end
+        rows[#rows+1]=row;fields.spell=row
+        y=y+62
+    end
     Drop("glowLook","Glow look",Choices(RM.GLOW_CHOICES.look),Glow("look"),SetGlow("look"))
     Drop("glowMotion","Glow motion",Choices(RM.GLOW_CHOICES.motion),Glow("motion"),SetGlow("motion"))
     Color("glowColor","Glow color",Glow("color"),SetGlow("color"))
-    local glowSample=CreateFrame("Frame",nil,frame)
-    U.Place(glowSample,frame,width-49,y,40,40)
-    local spellIcon=glowSample:CreateTexture(nil,"ARTWORK");spellIcon:SetAllPoints()
-    U.Text(frame,"Action button sample","muted",0,y+10,width-64)
-    y=y+56
+    -- an action button of its own, in the shared brass socket, playing the chosen glow
+    local glowSample=U.RuleStudio.FramedIcon(ctx,frame,48)
+    U.Place(glowSample,frame,width-56,y+6,48,48)
+    local glowNote=U.Text(frame,"Action button sample","muted",0,y+22,width-70)
+    y=y+66
+    local function ShowGlow()
+        local v=env.view()
+        if R.ReminderGlow then R.ReminderGlow.Sample(glowSample,v and glowSample:IsVisible() and v.glow or nil) end
+    end
+    glowSample:HookScript("OnShow",ShowGlow)
     frame:HookScript("OnHide",function()if R.ReminderGlow then R.ReminderGlow.Sample(glowSample,nil)end end)
 
     Heading("Placement")
@@ -404,12 +433,11 @@ function A.Build(parent, width, height, env)
         end
         local icon=v.glow.spell and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(v.glow.spell)
         if issecretvalue and issecretvalue(icon) then icon=nil end
-        if icon then
-            spellIcon:SetTexture(icon);spellIcon:SetTexCoord(0,1,0,1)
-        else
-            R.Icons.Apply(spellIcon,"reminders",40)
+        if not (icon and glowSample:Game(icon)) then
+            glowSample:Paint(function(texture,size) R.Icons.Apply(texture,"reminders",size);texture:SetSize(size,size) end)
         end
-        if R.ReminderGlow and self:IsVisible() then R.ReminderGlow.Sample(glowSample,v.glow.enabled and v.glow or nil)end
+        glowNote:SetText(v.glow.enabled and "Action button sample" or "Action button sample (glow is off)")
+        ShowGlow()
         self:SetHeight(pos+20)
         scroll:RefreshLayout()
         painting=false
@@ -466,6 +494,161 @@ function A.Build(parent, width, height, env)
     function wrapper:Focus(key) return frame:Focus(key) end
     function wrapper:Review(state,arg) return frame:Review(state,arg) end
     return wrapper
+end
+
+-- What the canvas toolbar changes: the tools every TwichUI canvas has. The rest belongs to Foresight.
+A.TOOLBAR = { font = true, textColor = true, textSize = true, textPlace = true, outline = true, size = true }
+
+-- The reminder on the shared Canvas: the game's own renderer on the stage, the common tools above it.
+-- picked(key) says which part was clicked ("text" or "artwork"), so the settings column can show it.
+function A.Canvas(parent, width, height, env, picked)
+    local V = S.Canvas
+    local ctx = Context(parent)
+    local f = C.Frame(ctx, "Frame", parent)
+    f:SetSize(width, height)
+    local screen = ScreenPreview(f, env)
+    local stage, surface, selected, bar
+    local function CanEdit() return Editable(env) and true or false end
+    local function Change(method, ...)
+        if not CanEdit() then return false end
+        local ok = env.change(method, ...)
+        f:Refresh()
+        return ok
+    end
+    local function Set(key) return function(value) return Change(RM.SetDisplay, key, value) end end
+    local function Select(node)
+        selected = node and node.key
+        stage:Select(selected); stage:Refresh()
+        if selected and picked then picked(selected == "artwork" and "artwork" or "text") end
+    end
+    local function Part(key, title, part, sx, sy, level)
+        if not (part and part:IsShown()) then return end
+        local l, t, pl, pt = surface:GetLeft(), surface:GetTop(), part:GetLeft(), part:GetTop()
+        if not (l and t and pl and pt) then return end
+        -- the surface is centred in the stage's box, which is exactly its size
+        return { key = key, title = title, object = key, x = pl - l, y = t - pt, w = part:GetWidth(), h = part:GetHeight(), level = level }
+    end
+    stage = V.Stage({ ctx = ctx, width = width }, f, 0, 0, width, height, {
+        measure = function()
+            local v = env.view()
+            local actual = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+            if not v then surface:Hide(); return 200, 60, actual end
+            local w, h = D.Layout(surface, v)
+            surface:SetScale(1); surface:SetAlpha(v.display.opacity / 100); surface:Show()
+            return w, h, actual
+        end,
+        nodes = function()
+            local out = {}
+            if not env.view() then return out end
+            out[#out + 1] = Part("artwork", "Artwork", surface.art, nil, nil, 6)
+            out[#out + 1] = Part("text", "Text", surface.text, nil, nil, 7)
+            return out
+        end,
+        select = Select,
+        menu = function(node)
+            if not node or not CanEdit() then return {} end
+            if node.key == "artwork" then
+                return { { label = "Choose artwork", value = 1, action = function() if env.openArtwork then env.openArtwork() end end } }
+            end
+            return { { label = "Edit the text", value = 1, action = function() if picked then picked("text") end end } }
+        end,
+        margins = { 80, 90 },
+        idle = function() return "This is the reminder as the game draws it. Click its artwork or text to edit it." end,
+    })
+    surface = D.NewSurface(stage.box); surface:SetPoint("CENTER", stage.box, "CENTER")
+
+    local cx, cy, cw = stage:Chrome(1)
+    local preview = U.Button(f, "Preview on screen", cx, cy, 150, function() screen:Open(false) end, "secondary", 32)
+    local place = U.Button(f, "Place on screen", cx + 156, cy, 130, function() screen:Open(true) end, "secondary", 32)
+    C.Tooltip(ctx, place, { title = "Place reminder", text = "Drag the sample on the game screen and apply the position." })
+    local fit, actual
+    local function Zoomed(isFit)
+        fit:SetSelected(isFit); actual:SetSelected(not isFit)
+        if isFit then stage:Fit() else stage:SetZoom(1) end
+    end
+    actual = V.ToolButton(ctx, f, "actual", function() Zoomed(false) end, { text = "Actual size", label = "Actual size" })
+    fit = V.ToolButton(ctx, f, "fit", function() Zoomed(true) end, { text = "Fit", label = "Fit to the canvas" })
+    U.Place(actual, f, cx + cw - actual:GetWidth(), cy, actual:GetWidth(), 32)
+    U.Place(fit, f, cx + cw - actual:GetWidth() - fit:GetWidth() - 6, cy, fit:GetWidth(), 32)
+    fit:SetSelected(true)
+    for _, control in ipairs({ preview, place, fit, actual }) do control:SetFrameLevel(f:GetFrameLevel() + 90) end
+
+    cx, cy, cw = stage:Chrome(2)
+    bar = V.ContextBar({ ctx = ctx, width = width }, f, cx, cy, cw, 0)
+    local function Add(control, group, wide, paint)
+        bar:Add(control, { group = group, width = wide, enabled = CanEdit, paint = paint })
+    end
+    local function Fonts()
+        local entries, v = {}, env.view()
+        for _, choice in ipairs(R.MenuStyle.Fonts.Choices(v and v.display.font or "default", { { "default", "Game font (default)" } })) do
+            local path, status = R.MenuStyle.Fonts.Resolve(choice[1], STANDARD_TEXT_FONT or [[Fonts\FRIZQT__.TTF]])
+            entries[#entries + 1] = { id = choice[1], name = choice[2], path = path, category = "Available", missing = status == "missing" }
+        end
+        return entries
+    end
+    -- Everything about the text behind one button: the canvas editors' text art and their popup.
+    local host = { ctx = ctx, refreshers = {}, focus = {} }
+    local popover
+    local PaintText
+    local textTool = V.ToolButton(ctx, f, "text", function() popover:Toggle(); if popover:IsShown() then PaintText() end end, { art = "text", chevron = true, label = "Text" })
+    popover = V.Popover(host, textTool, 284, 338)
+    local panel = V.Stack(host, popover, 16, 14, 250, 310)
+    local paints = {}
+    local function Field(caption, key, build)
+        local control
+        panel:Field(caption, nil, function(holder) control = build(holder); return control end)
+        paints[#paints + 1] = function(d)
+            if key == "textColor" then control:SetValue(RGBA(d[key])) else control:SetValue(d[key]) end
+        end
+    end
+    local function Drop(key)
+        return function(holder) return C.Dropdown(ctx, holder, 250, Choices(RM.CHOICES[key]), nil, Set(key), {}) end
+    end
+    Field("Font", "font", function(holder)
+        return C.MediaSelector(ctx, holder, 250, "font", "default", Set("font"), { onlyEntries = true, entries = Fonts, default = "default" })
+    end)
+    Field("Size", "textSize", function(holder)
+        local lim = RM.LIMITS.textSize
+        local box = CreateFrame("Frame", nil, holder); box:SetHeight(32)
+        local step = C.Stepper(ctx, box, 120, lim[1], lim[2], 1, lim[1], Set("textSize")); step:SetPoint("LEFT")
+        function box:SetValue(v) step:SetValue(v) end
+        return box
+    end)
+    Field("Color", "textColor", function(holder)
+        return C.ColorPicker(ctx, holder, 250, { value = { 1, 1, 1, 1 }, alpha = true,
+            commit = function(r, g, b, a) Change(RM.SetDisplay, "textColor", Hex(r, g, b, a)) end })
+    end)
+    Field("Outline or shadow", "outline", Drop("outline"))
+    Field("Position", "textPlace", Drop("textPlace"))
+    panel:Layout()
+    function PaintText()
+        local v = env.view()
+        if not v then popover:Hide(); return end
+        for _, paint in ipairs(paints) do paint(v.display) end
+    end
+    Add(textTool, "font", textTool:GetWidth())
+    do
+        local lim = RM.LIMITS.size
+        local holder = CreateFrame("Frame", nil, f); holder:SetSize(142, 30)
+        local caption = C.Text(ctx, holder, "supporting", "Art size", "supportText"); caption:SetPoint("LEFT")
+        local step = C.Stepper(ctx, holder, 90, lim[1], lim[2], 1, lim[1], Set("size"))
+        step:SetPoint("RIGHT")
+        Add(holder, "art", 142, function() step:SetValue(env.view().display.size) end)
+    end
+
+    function f:Refresh()
+        local v = env.view()
+        screen:Refresh()
+        stage:Select(selected)
+        stage:Refresh()
+        if v then bar:Paint() end
+        if popover:IsShown() then PaintText() end
+        preview:SetEnabled(v ~= nil and not S.reviewPrivacy)
+        place:SetEnabled(v ~= nil and CanEdit())
+    end
+    function f:Screen(place_) return screen:Open(place_) end
+    function f:OpenText() popover:Open(); PaintText() end
+    return f
 end
 
 local BACKGROUNDS={{"landscape","Scene"},{"dark","Dark"},{"transparent","Transparent"},{"parchment","Parchment"}}
@@ -555,7 +738,8 @@ function A.Inspector(parent,width,height,env)
     U.Place(backgroundPick,f,width*.44,y)
     y=y+43
     U.Place(C.Divider(ctx,f),f,0,y-7,width,1)
-    U.Section(f,"Scenario evaluation",0,y,width)
+    local evaluationTitle=U.Section(f,"Scenario evaluation",0,y,width)
+    local templateTop=y
     y=y+28
     local simMode=C.Dropdown(ctx,f,width,Choices({{"sample","Sample situations (draft)"},{"live","Current player (saved rule)"}}),"sample",function(value)f.testMode=value;f:Refresh()end)
     U.Place(simMode,f,0,y)
@@ -636,6 +820,8 @@ function A.Inspector(parent,width,height,env)
         if x1>=x2 or y1>=y2 then hit:Hide();return end
         hit:SetHitRectInsets(x1-l,r-x2,t-y2,y1-b)
     end
+    -- Choosing a template needs what it is, not a test bench.
+    local about=U.Text(f,"","body",0,templateTop,width)
     function f:Refresh()
         local v=PreviewView(env)
         if not v then surface:Hide();screen:Refresh();return end
@@ -645,6 +831,11 @@ function A.Inspector(parent,width,height,env)
             identity=current;picks={};inputs={};selectedPart=nil;scroll:SetVerticalScroll(0)
         end
         if template then self.testMode="sample" end
+        evaluationTitle:SetShown(not template);simMode:SetShown(not template);resultTitle:SetShown(not template)
+        resultIcon:SetShown(not template);evaluationScope:SetShown(not template);scroll:SetShown(not template)
+        onScreen:SetShown(not template);place:SetShown(not template)
+        about:SetShown(template~=nil and template~=false)
+        if template then about:SetText(R.RemindersPlain.RuleSummary(v) or "") end
         simMode:SetEnabled(not template)
         if self.modeValue~=self.testMode then self.modeValue=self.testMode;simMode:SetValue(self.testMode) end
         local worldScale=UIParent:GetEffectiveScale()/well:GetEffectiveScale()

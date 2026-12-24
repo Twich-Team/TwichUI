@@ -35,7 +35,7 @@ local function DeepSame(a, b)
 end
 
 -- A client with the Workshop's pure files and (optionally) the Lab's files. A virtual clock: it moves only when a test says so.
--- opts.lab = list of Lab files to load ("Lab.lua", ...); default all of the .toc's except the window; opts.window = also the look files and Window.lua.
+-- opts.lab = list of Lab files to load ("Lab.lua", ...); default all of the .toc's.
 local function Setup(opts)
   opts = opts or {}
   local now = 0
@@ -393,7 +393,7 @@ end
 do
   local t = Setup()
   local files = {}
-  for _, f in ipairs(LabFiles()) do if f ~= "Window.lua" and f ~= "Kit.lua" then files[#files + 1] = f end end
+  for _, f in ipairs(LabFiles()) do files[#files + 1] = f end
   t.Load(files)
   local TL = t.TL
   local BN, WL = TL.Bench, TL.Workloads

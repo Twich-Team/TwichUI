@@ -131,10 +131,7 @@ Define("qolMageConjureFoodDrink", { apply = Refresh("FoodDrink") })   -- read by
 Define("campingBar", { apply = Refresh("Camping") })
 Define("foodDrinkFood", { apply = Refresh("FoodDrink") })
 Define("foodDrinkDrink", { apply = Refresh("FoodDrink") })
-Define("foodDrinkUnlock", {
-    when = function() return R.FoodDrink ~= nil and R.FoodDrink.Unlock ~= nil end,
-    apply = Refresh("FoodDrink"),
-})
+Define("foodDrinkUnlock", { apply = Refresh("FoodDrink") })   -- retired: read once by unlock/EllesmereMove.lua
 
 -- Mage (Mages only)
 local function IsMage() return R.MageTravel ~= nil and R.MageTravel.ForPlayer() end
@@ -274,6 +271,8 @@ Define("barGlows", { apply = Refresh("BarGlowController") })
 
 -- Target Portrait Decorations on EllesmereUI's target frame
 Define("targetArt", { apply = Refresh("TargetArtDisplay") })
+Define("timeflow", { apply = Refresh("Timeflow") })
+Define("auraweave", { apply = Refresh("AuraweaveNative") })
 Define("executeRange", { apply = Refresh("ExecuteRangeDisplay") })
 
 -- Hazard alerts: aura sounds the game plays; off removes every one TwichUI registered

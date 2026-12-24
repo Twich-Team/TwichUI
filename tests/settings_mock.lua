@@ -88,25 +88,27 @@ function SettingsClient(opts)
 
   local FILES = { "ForeverItemFamilies.lua", "gear/Weights.lua", "gear/Evaluate.lua", "gear/Prefs.lua", "gear/Data.lua",
     "gear/Hints.lua", "gear/Tooltip.lua", "gear/Bags.lua", "gear/Window.lua", "modules/Notify.lua", "modules/Arrival.lua", "modules/Media.lua", "design/Sound.lua", "design/Tokens.lua", "design/Theme.lua", "design/Appearance.lua",
-    "modules/FriendLogin.lua", "modules/Borders.lua", "modules/FoodDrink.lua", "modules/FoodDrinkUnlock.lua", "camping/Data.lua", "camping/State.lua", "camping/Bar.lua", "camping/Rest.lua", "camping/Unlock.lua",
+    "modules/FriendLogin.lua", "modules/Borders.lua", "modules/FoodDrink.lua", "camping/Data.lua", "camping/State.lua", "camping/Bar.lua", "camping/Rest.lua",
     "modules/TrainingData.lua", "modules/Training.lua", "modules/MenuStyle.lua", "modules/SpellMenu.lua", "modules/MageTravel.lua", "modules/MageConjure.lua",
     "chronicle/Style.lua", "Look.lua", "FrameLook.lua", "CraftLook.lua", "Icons.lua", "chronicle/Appearance.lua", "modules/NotifyLook.lua", "modules/Refreshments.lua", "modules/RefreshmentsPanel.lua", "modules/RefreshmentsShares.lua",
     "modules/RefreshmentsTrade.lua", "modules/RefreshmentsBroker.lua", "modules/EllesmereJunk.lua", "modules/MageSell.lua", "modules/MageSellWindow.lua", "modules/Restock.lua", "modules/RestockPrompt.lua", "inventory/Rules.lua", "inventory/Items.lua", "inventory/Plan.lua", "inventory/Design.lua", "inventory/GuildBank.lua", "inventory/GuildPlan.lua", "inventory/Run.lua", "inventory/Window.lua", "inventory/Picker.lua", "modules/ChatCleanMatch.lua", "modules/ChatClean.lua",
     "classbars/Anim.lua", "classbars/Resources.lua", "classbars/Config.lua", "classbars/Bar.lua", "classbars/Effects.lua", "classbars/Controller.lua",
     "reminders/AmmoItems.lua", "reminders/ArtData.lua", "artwork/Catalog.lua", "reminders/Config.lua", "reminders/Gallery.lua", "reminders/Conditions.lua", "reminders/Ammunition.lua", "reminders/Evaluate.lua", "reminders/State.lua", "reminders/Display.lua", "reminders/ButtonGlow.lua", "reminders/Controller.lua",
     "healer/Config.lua", "healer/Logic.lua", "healer/Drinks.lua", "healer/Particles.lua", "healer/Display.lua", "healer/Watch.lua",
-    "echoes/Config.lua", "echoes/Spell.lua", "echoes/Model.lua", "echoes/Engine.lua", "echoes/Simulate.lua", "echoes/Tracker.lua", "echoes/Display.lua",
-    "buffback/Config.lua", "buffback/Spells.lua", "buffback/Watch.lua", "buffback/List.lua", "buffback/Unlock.lua",
+    "echoes/Config.lua", "echoes/Spell.lua", "echoes/Model.lua", "echoes/Engine.lua", "echoes/Simulate.lua", "echoes/Tracker.lua",
+    "buffback/Config.lua", "buffback/Spells.lua", "buffback/Watch.lua", "buffback/List.lua",
     "glows/Catalog.lua", "glows/Config.lua", "glows/Logic.lua", "glows/Buttons.lua", "glows/State.lua", "glows/Draw.lua", "glows/Notice.lua", "glows/Controller.lua",
     "hazard/Config.lua", "hazard/Rules.lua", "hazard/Alerts.lua",
     "targetart/Config.lua", "targetart/Ellesmere.lua", "targetart/Display.lua",
+    "auraweave/Config.lua", "auraweave/Ignores.lua", "auraweave/Media.lua", "auraweave/Appearance.lua", "auraweave/Effects.lua", "auraweave/Motion.lua", "auraweave/Position.lua", "auraweave/Native.lua",
+    "timeflow/Config.lua", "timeflow/Style.lua", "timeflow/Catalog.lua", "timeflow/Provider.lua", "timeflow/Sample.lua",
     "classportrait/Config.lua", "classportrait/Art.lua", "classportrait/Display.lua",
     "execute/Config.lua", "execute/Ellesmere.lua", "execute/Display.lua",
     "modules/RestedXPSkin.lua", "modules/RestedXPTimers.lua", "qol/QoL.lua", "qol/Summons.lua", "qol/Resurrect.lua", "qol/ReleasePvP.lua",
     "qol/Duels.lua", "qol/QuickKeybind.lua", "qol/LootSparkles.lua", "qol/GroupFinderZones.lua", "qol/GatheringSparkles.lua", "qol/GatheringSparklesDisplay.lua", "qol/GuideWaypoint.lua", "markers/Markers.lua", "markers/Keys.lua", "markers/Bar.lua",
     "pins/Pins.lua", "pins/Sync.lua", "pins/Look.lua", "pins/Map.lua", "pins/Minimap.lua", "pins/Editor.lua", "pins/Window.lua",
     "pins/BrokerMenu.lua", "pins/Broker.lua",
-    "nav/Prefs.lua", "nav/Data.lua", "nav/Route.lua", "nav/Journey.lua", "nav/Nav.lua", "nav/Travel.lua", "nav/Paint.lua", "nav/Unlock.lua", "nav/Frame.lua", "nav/Arrow.lua", "nav/MapTrail.lua", "nav/MinimapTrail.lua",
+    "nav/Prefs.lua", "nav/Data.lua", "nav/Route.lua", "nav/Journey.lua", "nav/Nav.lua", "nav/Travel.lua", "nav/Paint.lua", "nav/Frame.lua", "nav/Arrow.lua", "nav/MapTrail.lua", "nav/MinimapTrail.lua",
     "map/Prefs.lua", "map/Data.lua", "map/ViewMath.lua", "map/World.lua", "map/View.lua", "map/Art.lua", "map/Detail.lua", "map/Controls.lua", "map/Caves.lua", "map/Places.lua", "map/DungeonView.lua",
     "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Collect.lua", "npcs/Map.lua", "npcs/Share.lua", "npcs/Knowledge.lua",
     "guildloc/State.lua", "guildloc/Roster.lua", "guildloc/Comm.lua",
@@ -115,7 +117,8 @@ function SettingsClient(opts)
     "adventure/Players.lua", "adventure/Readiness.lua", "adventure/Recommend.lua", "adventure/UI.lua",
     "adventure/TrackerLayout.lua", "adventure/TrackerLayoutView.lua", "adventure/Main.lua",
     "groupfinder/Art.lua", "groupfinder/Data.lua", "groupfinder/Model.lua", "groupfinder/Controller.lua", "groupfinder/Window.lua",
-    "diag/Diagnostics.lua", "diag/Status.lua", "diag/SupportWindow.lua", "diag/Window.lua", "DiagnosticsLauncher.lua" }
+    "diag/Diagnostics.lua", "diag/Status.lua", "diag/SupportWindow.lua", "diag/Window.lua", "DiagnosticsLauncher.lua",
+    "unlock/Registry.lua", "unlock/Draft.lua", "unlock/Studio.lua" }
   for _, f in ipairs(FILES) do
     local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})
   end

@@ -72,7 +72,7 @@ end }
 ---------------------------------------------------------------------------
 TL.Case{ id = "ui.workshop.reach-scan", cat = "ui", class = "readonly", budget = 30, run = function(t)
     local win, f = WorkshopWindow()
-    if not win then t:Skip(f) end
+    if not win then t:Unavailable(f) end
     -- Cooperative pacing: yield when about RC.BUDGET seconds of scanning have passed (not after a fixed number of frames, which took 11 to 15 ms
     -- a step in the first real-client run). The scan still walks every frame, Workshop's or not, so a blocker from anywhere is seen. A step
     -- cannot be cut short; it can only be kept small by yielding often.

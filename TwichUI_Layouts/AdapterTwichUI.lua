@@ -52,6 +52,7 @@ local function PathOf(f) return table.concat(f.at, ".") .. "." .. f.key end
 --     nav/Arrow.lua PlaceOwn, modules/FoodDrinkUnlock.lua)
 --   top: { x, y } from the screen's top centre to its top edge (modules/Training.lua, modules/WelcomeBack.lua Place)
 --   point: { point, x, y } inside a larger table, from that point of the screen (healer/Display.lua)
+-- within: the x and y sit among the feature's other settings, so only those two keys are ever written or cleared.
 -- fromRect: the package may place it from a component's rect alone (the cards have no stored place by default).
 A.PLACES = {
     ["class-bars"] = { path = { "ui", "classBarsPosition", "main" }, kind = "center", label = "Class resource bars" },
@@ -61,8 +62,20 @@ A.PLACES = {
     ["healer-watch"] = { path = { "ui", "healerWatch" }, kind = "point", label = "Healer Watch" },
     ["training-card"] = { path = { "ui", "trainingPosition" }, kind = "top", label = "New training card", fromRect = true },
     ["welcome-back"] = { path = { "ui", "welcomeBackPlace" }, kind = "top", label = "Welcome back card", fromRect = true },
+    -- timeflow/Unlock.lua
+    ["timeflow"] = { path = { "ui", "timeflow" }, kind = "center", within = true, label = "Timeflow" },
 }
 function A.Positions() return A.PLACES end
+
+-- The Echoes of Faith tracker card is retired: layouts saved with it still read, and these entries are passed over.
+local RETIRED_PLACES = { ["echoes-of-faith"] = true }
+local RETIRED_GROUPS = { echoesTrackerText = true }
+local RETIRED_KEYS = { ["echoes.visibility"] = true, ["echoes.hideIdle"] = true, ["echoes.debug"] = true }
+local function Retired(unit)
+    if type(unit) ~= "string" then return false end
+    local key = unit:match("^twichui:ui%.(echoes%.%w+)$")
+    return unit == "twichui:place.echoes-of-faith" or key ~= nil and (RETIRED_KEYS[key] or key:find("^echoes%.text") ~= nil)
+end
 local function PlaceUnit(id) return PREFIX .. "place." .. id end
 local function PlaceOf(unit) local id = type(unit) == "string" and unit:match("^twichui:place%.(.+)$") return id and A.PLACES[id] and id end
 A.PlaceOf = PlaceOf
@@ -104,6 +117,34 @@ local function PlaceText(v)
     return ("@%d,%d%s"):format(math.floor(v.x + 0.5), math.floor(v.y + 0.5), v.point and ("," .. v.point) or "")
 end
 
+-- Sizes and placement choices a setup share leaves with the player (TwichConfig.LOCAL) but a layout carries.
+-- They join their feature's group here and nowhere else. Auraweave's x and y are offsets from the frame its anchor
+-- names, not places on the screen, so they are settings rather than PLACES.
+local EXTRA = {
+    { group = "timeflow", at = { "ui", "timeflow" }, source = "TimeflowConfig", keys = { "frameScale" } },
+    { group = "auraweave", at = { "ui", "auraweave" }, source = "AuraweaveConfig", keys = {
+        "anchor", "matchWidth", "width", "x", "y", "grow", "scale",
+        "playerAnchor", "playerMatchWidth", "playerWidth", "playerX", "playerY", "playerGrow", "playerScale" } },
+}
+local extra   -- { [path] = field }, built when first needed (the features are loaded by then)
+local function ExtraFields()
+    if extra then return extra end
+    local out, complete = {}, true
+    for _, e in ipairs(EXTRA) do
+        local source = R[e.source]
+        for _, key in ipairs(e.keys) do
+            local d = source and source.DEFAULTS[key]
+            local f = { group = e.group, slot = e.at[#e.at], at = e.at, key = key, default = d, scope = "profile", layout = true }
+            if type(d) == "boolean" then f.kind = "bool"
+            elseif type(d) == "number" and source.LIMITS[key] then f.kind, f.min, f.max = "int", source.LIMITS[key][1], source.LIMITS[key][2]
+            elseif type(d) == "string" and source.ENUM and source.ENUM[key] then f.kind, f.values = "enum", source.ENUM[key] end
+            if f.kind then out[PathOf(f)] = f else complete = false end
+        end
+    end
+    if complete then extra = out end
+    return out
+end
+
 local index   -- path -> field, kept once the schema is complete
 -- { [path] = field } of every managed field.
 function A.Fields()
@@ -118,7 +159,9 @@ function A.Fields()
             end
         end
     end
-    if complete then index = out end
+    local more = ExtraFields()
+    for path, f in pairs(more) do out[path] = f end
+    if complete and more == extra then index = out end
     return out
 end
 
@@ -197,7 +240,8 @@ function A.Normalize(fragment, ctx)
         if type(fragment.places) ~= "table" then P.add("not-table", ctx.where .. ".places")
         else
             for id, v in pairs(fragment.places) do
-                if not A.PLACES[id] then P.add("unknown-unit", ctx.where .. ".places." .. tostring(id))
+                if RETIRED_PLACES[id] then -- passed over
+                elseif not A.PLACES[id] then P.add("unknown-unit", ctx.where .. ".places." .. tostring(id))
                 elseif v == LY.REMOVE or PlaceValueOk(id, v) then units[PlaceUnit(id)] = v
                 else P.add("bad-value", PlaceUnit(id)) end
             end
@@ -211,7 +255,8 @@ function A.Normalize(fragment, ctx)
     for gid, slots in pairs(groups or {}) do
         local where = ctx.where .. ".groups." .. tostring(gid)
         local g = type(gid) == "string" and TC().Group(gid)
-        if not g then P.add("unknown-group", where)
+        if RETIRED_GROUPS[gid] then -- passed over
+        elseif not g then P.add("unknown-group", where)
         elseif g.custom then P.add("not-yet", where)   -- a list group: replaced whole, which needs its own apply
         elseif type(slots) ~= "table" then P.add("not-table", where)
         else
@@ -221,16 +266,23 @@ function A.Normalize(fragment, ctx)
                 else
                     for key, v in pairs(vals) do
                         local f = idx and type(key) == "string" and idx[key]
+                        if not f and type(key) == "string" then
+                            local more = fields["ui." .. slot .. "." .. key]
+                            if more and more.layout and more.group == gid then f = more end
+                        end
                         local unit = f and (PREFIX .. PathOf(f))
-                        if not f then P.add("unknown-unit", where .. "." .. tostring(slot) .. "." .. tostring(key))
+                        if not f and RETIRED_KEYS[slot .. "." .. tostring(key)] then -- passed over
+                        elseif not f then P.add("unknown-unit", where .. "." .. tostring(slot) .. "." .. tostring(key))
                         elseif not fields[PathOf(f)] then P.add("not-managed", unit)
                         elseif v == LY.REMOVE then units[unit] = LY.REMOVE
                         elseif not TC().ValueOk(f, v) then P.add("bad-value", unit)
                         else
                             units[unit] = v
-                            plain[gid] = plain[gid] or {}
-                            plain[gid][slot] = plain[gid][slot] or {}
-                            plain[gid][slot][key] = v
+                            if not f.layout then   -- TwichConfig doesn't know a layout-only field
+                                plain[gid] = plain[gid] or {}
+                                plain[gid][slot] = plain[gid][slot] or {}
+                                plain[gid][slot][key] = v
+                            end
                         end
                     end
                 end
@@ -241,7 +293,8 @@ function A.Normalize(fragment, ctx)
     -- default of the TwichUI installed). Places can't be reset: a feature's default place isn't a value TwichUI can name.
     if fragment.reset ~= nil then
         LY.ResetList(fragment.reset, ctx, function(unit, where)
-            if PlaceOf(unit) then P.add("reset-unsupported", where)
+            if Retired(unit) then -- passed over
+            elseif PlaceOf(unit) then P.add("reset-unsupported", where)
             elseif not A.FieldOf(unit) then P.add("not-managed", where)
             elseif units[unit] ~= nil then P.add("reset-and-set", where)
             else units[unit] = LY.DEFAULT end
@@ -522,7 +575,7 @@ function A.Apply(part)
                     c = c[path[i]]
                 end
                 local key = path[#path]
-                if A.PLACES[place].kind == "point" then
+                if A.PLACES[place].kind == "point" or A.PLACES[place].within then
                     if type(c[key]) ~= "table" then
                         written[#written + 1] = { c = c, key = key, had = c[key] }
                         c[key] = {}
@@ -731,7 +784,7 @@ local function PutBack(t, unit, kv)
         local p = A.PLACES[id]
         local c = Path(t, p.path, #p.path - 1)
         local key = p.path[#p.path]
-        if p.kind == "point" then
+        if p.kind == "point" or p.within then
             if kv.v == nil then
                 if type(c[key]) == "table" then c[key].point, c[key].x, c[key].y = nil, nil, nil end
             else

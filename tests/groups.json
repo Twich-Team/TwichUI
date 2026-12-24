@@ -1,4 +1,22 @@
 {
+  "devlab": {
+    "tests": ["test_devlab*.lua"],
+    "syntax": ["TwichUI_DeveloperLab/**/*.lua", "tools/devlab/*.lua"],
+    "dependencies": ["echoes-of-faith", "timeflow"],
+    "simulators": []
+  },
+  "timeflow": {
+    "tests": ["test_timeflow*.lua"],
+    "syntax": ["!!!TwichUI/timeflow/*.lua", "TwichUI_Settings/pages/Timeflow.lua", "TwichUI_Settings/center/Timeflow.lua", "TwichUI_Diagnostics/Gauges.lua"],
+    "dependencies": ["settings"],
+    "simulators": [{"script": "smoke"}]
+  },
+  "auraweave": {
+    "tests": ["test_auraweave*.lua", "test_auraweave*.py", "test_twichui_share.lua"],
+    "syntax": ["!!!TwichUI/auraweave/*.lua", "TwichUI_Settings/pages/Auraweave.lua", "TwichUI_Settings/center/Auraweave.lua", "TwichUI_TestLab/Catalog.lua"],
+    "dependencies": ["settings", "core", "live-review"],
+    "simulators": [{"script": "smoke"}]
+  },
   "group-finder": {
     "tests": ["test_group_finder*.lua", "test_qol_group_finder_zones.lua"],
     "syntax": ["!!!TwichUI/groupfinder/*.lua", "!!!TwichUI/qol/GroupFinderZones.lua", "tools/simlab/scenarios/groupfinder.lua", "TwichUI_Diagnostics/Gauges.lua"],
@@ -87,7 +105,7 @@
     "tests": ["test_auction_economics.lua", "test_ledger*.lua", "test_workshop*.lua", "test_testlab*.lua", "test_pricing_conformance.py", "test_workshop_bridge*.py", "test_workshop_scoped_bridge_l1.py", "test_workshop_summary*.lua", "test_workshop_bridge*.lua", "test_workshop_auction_market*.lua"],
     "syntax": ["TwichUI_Workshop/**/*.lua", "TwichUI_TestLab/**/*.lua", "!!!TwichUI/Workshop*.lua"],
     "dependencies": ["shared-ui", "core"],
-    "simulators": [{"script": "workshop"}, {"script": "testlab"}]
+    "simulators": [{"script": "workshop"}]
   },
   "crafting": {
     "tests": ["test_workshop.lua", "test_workshop_crafting_reference.lua", "test_workshop_opportunity*.lua", "test_workshop_craftplanner.lua", "test_workshop_shopping.lua", "test_workshop_storage.lua", "test_workshop_memory.lua", "test_workshop_strategy*.lua", "test_workshop_compact.lua", "test_workshop_vendor_places.lua", "test_workshop_estimate.lua"],

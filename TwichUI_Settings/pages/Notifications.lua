@@ -213,7 +213,7 @@ K.Page({
         local dividers = {}
         for i, style in ipairs(NL.DIVIDER_STYLES) do dividers[i] = { style.key, style.label, style.tip } end
         K.Choice("notifyDivider", "Divider style",
-            "Classic is the thin bronze rule the cards have always had, in the accent color. Illustrated is a bronze ornamental divider with a diamond at its centre; it has its own colors, so the accent color doesn't change it, but the accent opacity still does. Only the line changes, not where or when a card appears. A preview that is up changes at once.",
+            "Classic is the thin bronze rule the cards have always had, in the accent color. Illustrated is a bronze ornamental divider with a diamond at its center; it has its own colors, so the accent color doesn't change it, but the accent opacity still does. Only the line changes, not where or when a card appears. A preview that is up changes at once.",
             STRING, NL.DIVIDER_DEFAULT,
             function() return NL.DividerStyle() end,
             function(value) NL.SetDividerStyle(value) end,

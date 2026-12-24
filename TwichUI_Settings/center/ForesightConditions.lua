@@ -45,7 +45,7 @@ end
 
 -- env: the workspace's draft (view, identity, change, history, step, status, canMove) and verdicts, the inspector's
 -- last example results by condition path.
-function F.Build(parent, width, height, env)
+function F.Adapter(env)
     local entries
     local function Set(entry,nextCond)
         if not nextCond then return false end
@@ -62,29 +62,38 @@ function F.Build(parent, width, height, env)
         end
         local kind=Pl.NeedsId(cond)
         if kind then
-            out[#out+1]={kind="id",label=kind=="item" and "Item ID or link" or "Spell ID or link",value=Pl.IdText(cond),
-                hint="Press Enter, or drop from "..(kind=="item" and "your bags." or "your spellbook."),
-                input=function(text)
-                    local nextCond
-                    if kind=="item" then
-                        local id=RM.ParseItem(text)
-                        if id then nextCond=Pl.WithItem(cond,id) end
-                    else
-                        local ids=Pl.ParseSpells(text,cond.type=="aura" and R.ReminderAuras.MAX_SPELLS or 1)
-                        if ids then nextCond=Pl.WithIds(cond,ids) end
-                    end
-                    if not nextCond then return false,"Enter a valid "..kind.." ID or link, then press Enter." end
-                    return Set(entry,nextCond)
-                end,
-                drop=function(...)
-                    local nextCond,why=Pl.Drop(cond,...)
-                    if not nextCond then return false,why end
-                    return Set(entry,nextCond),why
-                end}
+            -- The shared item and spell selector: search, a pasted link or ID, or a drop. A buff accepts several
+            -- spells, so it gets one selector for each and one more to add the next.
+            local function Pick(label,value,set,clear)
+                out[#out+1]={kind="entity",entity=kind,label=label,value=value,set=set,clear=clear}
+            end
+            if cond.type=="aura" then
+                local ids=cond.spells or {}
+                local function With(list) return Set(entry,Pl.WithIds(cond,list)) end
+                local function Copy() local list={} for n,id in ipairs(ids) do list[n]=id end return list end
+                local function Listed(id) for _,other in ipairs(ids) do if other==id then return true end end end
+                local noun=cond.harmful and "Debuff" or "Buff"
+                for n,id in ipairs(ids) do
+                    Pick(n==1 and noun or "Or",id,function(newId)
+                        if Listed(newId) then return false,"That spell is already in the list." end
+                        local list=Copy();list[n]=newId;return With(list)
+                    end,#ids>1 and function() local list=Copy();table.remove(list,n);return With(list) end or nil)
+                end
+                if #ids<R.ReminderAuras.MAX_SPELLS then
+                    Pick(#ids==0 and noun or "Or any of",nil,function(newId)
+                        if Listed(newId) then return false,"That spell is already in the list." end
+                        local list=Copy();list[#list+1]=newId;return With(list)
+                    end)
+                end
+            else
+                local value
+                if kind=="item" then value=cond.item else value=cond.spell end
+                Pick(kind=="item" and "Item" or "Spell",value,function(id) return Set(entry,Pl.WithIds(cond,{id})) end)
+            end
         end
         return out
     end
-    return E.Conditions(parent,width,height,{
+    return {
         words={root="Show when",empty="Select a reminder to edit its conditions."},
         view=env.view,identity=env.identity,history=env.history,step=env.step,status=env.status,hostHistory=env.hostHistory,
         title=Title,sentence=Pl.Sentence,fields=Fields,
@@ -119,6 +128,7 @@ function F.Build(parent, width, height, env)
             return Pl.Matches(entry,query) or (LibraryTitle(entry).." "..entry.key):lower():find(query,1,true)~=nil
         end,
         add=function(path,entry,index) return env.change(RM.AddCondition,entry.kind,path,entry.make(),index) end,
+        replace=function(path,entry) return env.change(RM.SetCondition,path,entry.make()) end,
         setMatch=function(path,value) return env.change(RM.SetMatch,value,path) end,
         addGroup=function(path) return env.change(RM.AddGroup,path) end,
         move=function(path,group,index) return env.change(RM.MoveNode,path,group,index) end,
@@ -130,5 +140,9 @@ function F.Build(parent, width, height, env)
         end,
         duplicate=function(path) return env.change(RM.DuplicateNode,path) end,
         remove=function(path) return env.change(RM.RemoveNode,path) end,
-    })
+    }
+end
+
+function F.Build(parent, width, height, env)
+    return E.Conditions(parent,width,height,F.Adapter(env))
 end

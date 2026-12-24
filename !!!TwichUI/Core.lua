@@ -72,13 +72,15 @@ local DEFAULT_MODULES = {
     chatClean = false,       -- Chat cleaning: hide unwanted messages in the public channels you choose (opt-in, explicit true only)
     classBars = false,       -- Class resource bars: your class's resources as bars (opt-in; nothing else's bars are hidden or moved)
     targetArt = false,       -- Target Portrait Decorations: a dragon on EllesmereUI's target frame by the target's classification (opt-in; needs EllesmereUI's target frame; decoration only)
+    timeflow = false,        -- Cooldown timeline; display only, opt in.
+    auraweave = false,       -- Native current-target aura bars; opt in from Auraweave Studio.
     executeRange = false,    -- Personal health threshold on verified EllesmereUI target and enemy nameplate health bars (visual only)
     hazardAlerts = false,    -- Hazard alerts: the game plays a sound when an aura you list lands on you, grows or fades (opt-in; no combat log is read, nothing is automated)
     reminders = true,        -- Reminders: artwork, an icon or text when conditions you set are true (none exist until you make one, and each starts turned off; reminders/)
     barGlows = true,         -- Action bar glows: your bar buttons glow for a missing buff, weapon buff, seal or tracking, a low reagent or item, a ready cooldown, a proc or an old rank (each spell can be turned off; reads only, never casts; glows/)
     lootRolls = false,       -- Loot Rolls: a card for each group-loot roll, and optional rules that can choose Need, Greed or Pass after a countdown you can stop (opt-in; loot/)
     buffBack = false,        -- Return the Favor: who just buffed you, in a short list; click a name to buff them back (opt-in; casts only when you click; buffback/)
-    echoesOfFaith = false,   -- Echoes of Faith: your own Prayer of Mending tracked and shown in a temporary debug panel (opt-in, Priests only; informs only, never casts or acts)
+    echoesOfFaith = false,   -- Echoes of Faith: your own Prayer of Mending tracked and shown by your portrait (opt-in, Priests only; informs only, never casts or acts)
     healerWatch = false,     -- Healer Watch: one healer's mana, confirmed drinking and recent mana messages in a small panel, in dungeons (opt-in; informs only, never sends or decides anything; healer/)
     qolSummons = false,      -- Quality of Life (all opt-in, see qol/QoL.lua): accept summons
     qolResurrect = false,    -- ... accept a resurrection offered to you
@@ -541,6 +543,9 @@ COMMANDS = {
     { name = "mapdiag", usage = "mapdiag", desc = "capture a map issue and copy an AI-readable report", fn = function()
         if R.DiagnosticsLauncher then R.DiagnosticsLauncher.OpenMap() else Unavailable("Map Diagnostics") end
     end },
+    { name = "unlock", usage = "unlock", desc = "Unlock Mode: move and size TwichUI's elements on your screen, then Save & Lock", fn = function()
+        if R.Unlock and R.Unlock.Open then R.Unlock.Toggle() else Unavailable("Unlock Mode") end
+    end },
     { name = "layout", usage = "layout", desc = "the interface layout setup: review, apply with a way back, check, restore (listed on the Home page and Troubleshooting; loads only when used; /tui layout help lists the developer commands)", hidden = true, fn = function(arg)
         if R.LayoutsLauncher then R.LayoutsLauncher.Command(arg) else Unavailable("Layout setup") end
     end },
@@ -568,19 +573,26 @@ COMMANDS = {
     { name = "commtest", usage = "commtest party|guild|direct <name>", desc = "test addon messages with another TwichUI user", fn = function(arg)
         if R.CommTest then R.CommTest.Run(arg) else Unavailable("Comm test") end
     end },
+    { name = "timeflow", usage = "timeflow [add | remove | list | move | report]", desc = "Timeflow, the cooldown timeline, and its settings", fn = function(arg)
+        if R.Timeflow then R.Timeflow.Command(arg) else Unavailable("Timeflow") end
+    end },
+    { name = "auraweave", usage = "auraweave status | preview", desc = "Auraweave target aura bars and their settings", fn = function(arg)
+        if R.AuraweaveNative then R.AuraweaveNative.Command(arg) else Unavailable("Auraweave") end
+    end },
     -- Kept for confirming Prayer of Mending's IDs and what the game lets addons read (docs/echoes-of-faith.md).
-    { name = "eof", usage = "eof probe | native | slots [log] | dawn [0-5] | preview | sim", desc = "Echoes of Faith: probe what the game says about Prayer of Mending", hidden = true, fn = function(arg)
+    { name = "eof", usage = "eof probe | native | slots [log] | messenger | dawn [0-5] | preview | sim", desc = "Echoes of Faith: probe what the game says about Prayer of Mending", hidden = true, fn = function(arg)
         local a = (arg or ""):lower():match("^%s*(%S*)")
         if a == "probe" and R.EchoesTracker then R.EchoesTracker.Probe()
         elseif a == "dawn" and R.EchoesDawn then
             local n = (arg or ""):lower():match("dawn%s+(%S+)")
             local ok, why = R.EchoesDawn.PreviewLayout(tonumber(n))
             R.Print("Echoes Dawnweaver layout preview (mock gems): %s", ok and (n and (tonumber(n) and (n .. " lit") or "off") or "off") or tostring(why))
+        elseif a == "messenger" and R.EchoesMessenger then R.EchoesMessenger.PrintDiagnostics()
         elseif a == "native" and R.EchoesNative then R.EchoesNative.PrintDiagnostics()
         elseif a == "slots" and R.EchoesSlots then R.EchoesSlots.PrintDiagnostics((arg or ""):lower():find("log") ~= nil)
         elseif a == "preview" and R.EchoesNative then R.Print("Echoes native layout preview (mock values): %s", R.EchoesNative.Preview() and "on" or "off")
-        elseif a == "sim" and R.EchoesSim then if R.EchoesSim.Active() then R.EchoesSim.Stop() else R.EchoesSim.Start() end
-        elseif R.EchoesTracker then R.Print("usage: /tui eof probe | native | slots [log] | dawn [0-5] | preview | sim")
+        elseif a == "sim" and R.EchoesDawn then R.EchoesDawn.TogglePreview()
+        elseif R.EchoesTracker then R.Print("usage: /tui eof probe | native | slots [log] | messenger | dawn [0-5] | preview | sim")
         else Unavailable("Echoes of Faith") end
     end },
     -- Kept for checking the Food and Drink buttons' item rules against the game; also /tui diagnostics probe.
@@ -633,6 +645,7 @@ function R.RunCommand(msg)
         R.DesignTheme.RunLabCommand("modern "..arg:lower()); return
     end
     if word == "dev" and arg:lower() == "design" and R.DesignTheme and R.DesignTheme.OpenStudio() then return end
+    if word == "dev" and R.OpenDeveloperLab(arg) then return end
     local cmd, ambiguous = FindCommand(word)
     if cmd then cmd.fn(arg) return end
     if ambiguous and ambiguous > 1 then
@@ -672,11 +685,29 @@ function R.ShareCommand(msg)
     if R.Window then R.Window:Toggle() end
 end
 
+-- The Developer Lab is a development addon of its own that releases never carry (docs/developer-lab.md). It is loaded
+-- only by asking for it, so without it, and until then, this costs nothing. False when it is not installed.
+function R.OpenDeveloperLab(arg)
+    local name = "TwichUI_DeveloperLab"
+    if not (C_AddOns and C_AddOns.DoesAddOnExist and C_AddOns.DoesAddOnExist(name)) then return false end
+    if not (R.DevLab and R.DevLab.Command) then
+        if InCombatLockdown and InCombatLockdown() then R.Print("Open the Developer Lab outside combat.") return true end
+        local ok, loaded, reason = pcall(C_AddOns.LoadAddOn, name)
+        if not ok or not loaded or not (R.DevLab and R.DevLab.Command) then
+            R.Print("The Developer Lab could not load (%s).", tostring(ok and reason or loaded))
+            return true
+        end
+    end
+    R.DevLab.Command(arg)
+    return true
+end
+
 -- Register the development command while its optional companion is still
 -- unloaded. Loading Test Lab replaces this forwarder with the real dispatcher.
 if C_AddOns and C_AddOns.DoesAddOnExist and C_AddOns.DoesAddOnExist("TwichUI_TestLab") then
     SLASH_TWICHUILAB1="/tuilab"
     SlashCmdList.TWICHUILAB=function(arg)
+        if (arg or "")=="" and R.OpenDeveloperLab("") then return end
         if R.DesignTheme and R.DesignTheme.RunLabCommand then R.DesignTheme.RunLabCommand(arg) end
     end
 end

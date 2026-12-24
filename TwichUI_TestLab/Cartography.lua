@@ -150,14 +150,13 @@ function Review.Start()
     active = true
     if not board then BuildBoard() end
     board:SetScale(math.min(1, (UIParent:GetWidth() - 24) / board:GetWidth(), (UIParent:GetHeight() - 64) / board:GetHeight()))
-    if TL.Window.Frame() then TL.Window.Frame():Hide() end
     local function Done(summary)
         board:Hide()
         if openedJournal then A.Window.Hide() end
         if openedPopout then A.Routing.ClosePopout() end
         active, openedJournal, openedPopout = nil, nil, nil
         Live.End()
-        if summary then TL.Window.OnDone(summary); R.Print("Atlas captures finished. The native images are ready for pixel verification.") end
+        if summary then TL.Live.Finish(summary); R.Print("Atlas captures finished. The native images are ready for pixel verification.") end
     end
     local ok = TL.Runner.Start(TL.Select({ atlas = true }), { cats = { "atlas" }, onDone = Done })
     if not ok then Done() end

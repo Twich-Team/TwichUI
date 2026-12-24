@@ -91,6 +91,9 @@ local function Now()
 end
 
 local function Busy(now)
+    -- The supplied files have known lengths. A client that still reports a
+    -- finished handle as playing must not silence every later interaction.
+    if now>=busyUntil then Clear(); return false end
     if handle and C_Sound and C_Sound.IsPlaying then
         local ok,playing=pcall(C_Sound.IsPlaying,handle)
         if ok and not (issecretvalue and issecretvalue(playing)) and type(playing)=="boolean" then
@@ -98,7 +101,6 @@ local function Busy(now)
             Clear(); return false
         end
     end
-    if now>=busyUntil then Clear(); return false end
     return true
 end
 
@@ -142,8 +144,13 @@ local function Emit(event,name,preview)
     -- Dedupe overlapping legacy OnMouseDown and shared committed-action hooks.
     -- A confirmation can interrupt a prior lower-ranked interaction, whereas
     -- repeated clicks cannot retrigger the sound in the same action/window.
-    if now-lastAttempt<.16 and (not busy or rank<=activePriority) then return Refuse("rateLimited") end
-    if busy and (rank<=activePriority and not preview or not F.Stop()) then return Refuse("busy") end
+    -- A deliberate Play is never swallowed by the click that requested it.
+    if preview then
+        if busy then F.Stop() end
+    else
+        if now-lastAttempt<.16 and (not busy or rank<=activePriority) then return Refuse("rateLimited") end
+        if busy and (rank<=activePriority or not F.Stop()) then return Refuse("busy") end
+    end
     lastAttempt=now
     local path=R:ResolveSound(name,F.GetVolume())
     local info=R.MediaFeedbackSounds[name]

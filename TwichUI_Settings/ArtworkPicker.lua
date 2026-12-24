@@ -264,8 +264,8 @@ end
 function IP.SetSource(source)
     if not (f and session) then return end
     session.source = source
-    f.tabArt:SetSelected(source == "art")
-    f.tabGame:SetSelected(source == "game")
+    if f.tabs then f.tabs:SetValue(source)
+    else f.tabArt:SetSelected(source == "art"); f.tabGame:SetSelected(source == "game") end
     f.artPane:SetShown(source == "art")
     f.gamePane:SetShown(source == "game")
     if source == "art" then Fill() end
@@ -414,12 +414,21 @@ local function Build()
 
     -- sources
     local tabW = (WIDTH - PAD * 2 - GAP) / 2
-    f.tabArt = Button(f, "TwichUI artwork", tabW, "tab", function() IP.SetSource("art") end, 34)
-    f.tabArt:SetPoint("TOPLEFT", PAD, -78)
-    f.tabGame = Button(f, "Game icons", tabW, "tab", function() IP.SetSource("game") end, 34)
-    f.tabGame:SetPoint("TOPLEFT", PAD + tabW + GAP, -78)
-    Tip(f.tabArt, "TwichUI artwork", "Bundled TwichUI pictures, by kind.")
-    Tip(f.tabGame, "Game icons", "The icon of any item, by its ID or link. The item doesn't need to be carried or equipped.")
+    if C then
+        -- the design gallery's tabs
+        f.tabs = C.Tabs(Q.Context(f), f, WIDTH - PAD * 2, {
+            { value = "art", label = "TwichUI artwork", tooltip = "Bundled TwichUI pictures, by kind." },
+            { value = "game", label = "Game icons", tooltip = "The icon of any item, by its ID or link. The item doesn't need to be carried or equipped." },
+        }, "art", function(value) IP.SetSource(value) end, { height = 34 })
+        f.tabs:SetPoint("TOPLEFT", PAD, -78)
+    else
+        f.tabArt = Button(f, "TwichUI artwork", tabW, "tab", function() IP.SetSource("art") end, 34)
+        f.tabArt:SetPoint("TOPLEFT", PAD, -78)
+        f.tabGame = Button(f, "Game icons", tabW, "tab", function() IP.SetSource("game") end, 34)
+        f.tabGame:SetPoint("TOPLEFT", PAD + tabW + GAP, -78)
+        Tip(f.tabArt, "TwichUI artwork", "Bundled TwichUI pictures, by kind.")
+        Tip(f.tabGame, "Game icons", "The icon of any item, by its ID or link. The item doesn't need to be carried or equipped.")
+    end
 
     ---------------- artwork pane
     f.artPane = CreateFrame("Frame", nil, f)

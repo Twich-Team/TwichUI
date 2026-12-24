@@ -30,8 +30,11 @@ R.TwichConfig = TC
 
 TC.SCHEMA = 1          -- the shape of pack.twichui. Not the addon's version, TwichUIDB.schema or a pack's format.
 
--- Bounds on what is accepted from outside. A genuine entry is a few hundred values.
-TC.LIMITS = { values = 1000, units = 96, stats = 48, ranked = 16, name = 100, list = 200, sound = 64, weight = 1000, line = 9999999,
+-- Bounds on what is accepted from outside, so a damaged or hostile entry can't make the checks run on without end.
+-- A full entry is about 1,000 fixed settings plus your own lists; stat weights for every class and tree are the
+-- largest of those (about 6,000). TwichUI 2.5 stops at 1,000 values and counts only the groups it knows, so a
+-- setting added after 2.5 goes in a NEW group, never into an existing one (tests/test_twichui_share_budget.lua).
+TC.LIMITS = { values = 20000, units = 96, stats = 48, ranked = 16, name = 100, list = 200, sound = 64, weight = 1000, line = 9999999,
     classes = 24, addon = 40 }
 local L = TC.LIMITS
 
@@ -71,11 +74,18 @@ TC.LOCAL = {
     ["ui.buffBack.thank"] = "network", ["ui.buffBack.thankEmote"] = "network", ["ui.buffBack.thankDelay"] = "network", ["ui.buffBack.thankAfterReturn"] = "network",
     -- where things sit
     ["modules.foodDrinkUnlock"] = "place", ["ui.foodDrinkPosition"] = "place", ["ui.trainingPosition"] = "place",
-    ["ui.welcomeBackPlace"] = "place", ["ui.friendLoginPlace"] = "place", ["ui.settingsWindow"] = "place",
+    ["ui.welcomeBackPlace"] = "place", ["ui.friendLoginPlace"] = "place", ["ui.settingsWindow"] = "place", ["ui.euiMove"] = "other",
     ["ui.markerBarPosition"] = "place", ["ui.campingBarPosition"] = "place", ["ui.campingRestPosition"] = "place", ["ui.campingBar.unlockMode"] = "place", ["ui.campingBar.eatItem"] = "other", ["ui.refreshments.position"] = "place", ["ui.partyPins.position"] = "place", ["ui.classBarsPosition"] = "place", ["ui.cozyBag"] = "place", ["ui.cozyBagButton.x"] = "place", ["ui.cozyBagButton.y"] = "place",
     ["ui.navigation.position"] = "place", ["ui.navigation.arrowPosition"] = "place", ["ui.navigation.unlockMode"] = "place",
     ["ui.healerWatch.point"] = "place", ["ui.healerWatch.x"] = "place", ["ui.healerWatch.y"] = "place",
-    ["ui.echoes.point"] = "place", ["ui.echoes.x"] = "place", ["ui.echoes.y"] = "place", ["ui.echoes.unlocked"] = "place",
+    
+    ["ui.timeflow.x"] = "place", ["ui.timeflow.y"] = "place", ["ui.timeflow.frameScale"] = "place", ["ui.timeflow.unlockMode"] = "place",
+    ["ui.timeflow.version"] = "other",
+    ["ui.auraweave.playerAnchor"] = "place", ["ui.auraweave.playerMatchWidth"] = "place", ["ui.auraweave.playerWidth"] = "place",
+    ["ui.auraweave.playerX"] = "place", ["ui.auraweave.playerY"] = "place", ["ui.auraweave.playerGrow"] = "place", ["ui.auraweave.playerScale"] = "place",
+    ["ui.auraweave.anchor"] = "place", ["ui.auraweave.matchWidth"] = "place", ["ui.auraweave.width"] = "place",
+    ["ui.auraweave.x"] = "place", ["ui.auraweave.y"] = "place", ["ui.auraweave.grow"] = "place", ["ui.auraweave.scale"] = "place",
+    ["ui.auraweave.version"] = "other",
     ["ui.buffBack.x"] = "place", ["ui.buffBack.y"] = "place", ["ui.buffBack.unlockMode"] = "place",
     -- the rest
     ["ui.designAppearance"] = "other",   -- profile theme overrides need their own reviewed, versioned scope
@@ -94,6 +104,18 @@ TC.LOCAL = {
     ["profiles"] = "other", ["profileKeys"] = "other", ["profileState"] = "other", ["profileRecovery"] = "other", ["layouts"] = "other", ["workshop"] = "other", ["quickAccess"] = "other",
 }
 
+local function Copy(v)
+    if type(v) ~= "table" then return v end
+    local t = {}
+    for k, x in pairs(v) do t[k] = Copy(x) end
+    return t
+end
+
+local function Show(v)
+    if v == true then return "on" elseif v == false then return "off" end
+    return tostring(v)
+end
+
 ---------------------------------------------------------------------------
 -- Kinds of value: what each may be
 ---------------------------------------------------------------------------
@@ -108,6 +130,8 @@ local KIND = {
     color = function(_, v) return type(v) == "string" and v:match("^%x%x%x%x%x%x%x%x$") ~= nil end,
     name = function(_, v) return PlainText(v, L.name) end,     -- a font or texture, by its name
     sound = function(_, v) return PlainText(v, L.sound) end,
+    -- a longer encoded list; the group's own check decides whether it means anything
+    text = function(_, v) return PlainText(v, 1200) end,
     -- an order or a set of ids, comma separated; empty is the feature's own order
     list = function(_, v) return type(v) == "string" and #v <= L.list and v:match("^[%w_,]*$") ~= nil end,
 }
@@ -146,6 +170,349 @@ local ENUM = {
     sellMode = Set({ "direct", "ellesmere" }),
     restockMode = Set({ "ask", "auto" }),
 }
+
+---------------------------------------------------------------------------
+-- Timeflow's choices for single abilities: { spells = { { name, track, removed, countdown, outline, shadow, sound,
+-- lane, ready, id }, ... } },
+-- by spell name. Applying merges: what the share says about an ability is set, everything else is kept.
+---------------------------------------------------------------------------
+local TimeflowSpells = {}
+local RULE_FIELDS = { "track", "removed", "item", "countdown", "outline", "shadow", "sound", "lane", "ready", "id" }
+local RULE_MAX = 300
+
+local function TimeflowRuleValue(field, v)
+    if field == "lane" then
+        for _, c in ipairs(R.TimeflowConfig.LANES) do if c[1] == v then return true end end
+    elseif field == "ready" then
+        for _, c in ipairs(R.TimeflowConfig.BEHAVIORS) do if c[1] == v then return true end end
+    elseif field == "outline" then
+        for _, c in ipairs(R.TimeflowConfig.CHOICES.textOutline) do if c[1] == v then return true end end
+    elseif field == "id" or field == "item" then
+        return Whole(v) and v >= 1 and v <= L.line
+    else
+        return type(v) == "boolean"
+    end
+    return false
+end
+
+-- This character's rules as { { name, track, ... } }, by name; only what is valid.
+local function TimeflowRules()
+    local out = {}
+    for name, rule in pairs(R.TimeflowConfig.Rules()) do
+        local e = { name = name }
+        for _, field in ipairs(RULE_FIELDS) do
+            if rule[field] ~= nil and TimeflowRuleValue(field, rule[field]) then e[field] = rule[field] end
+        end
+        if PlainText(name, 80) and next(e, next(e)) ~= nil then out[#out + 1] = e end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
+function TimeflowSpells.usable() return R.TimeflowConfig ~= nil and R.TimeflowConfig.CanEdit() end
+function TimeflowSpells.count() return #TimeflowRules() end
+function TimeflowSpells.label(n) return n == 1 and "1 ability" or (("%d abilities"):format(n)) end
+
+function TimeflowSpells.export()
+    local list = TimeflowRules()
+    for i = #list, RULE_MAX + 1, -1 do list[i] = nil end
+    if #list == 0 then return nil end
+    return { spells = list }
+end
+
+function TimeflowSpells.clean(raw)
+    if not R.TimeflowConfig then return nil, "feature" end
+    if type(raw) ~= "table" or type(raw.spells) ~= "table" then return nil, "shape" end
+    local n = 0
+    for k in pairs(raw.spells) do
+        if type(k) ~= "number" then return nil, "shape" end
+        n = n + 1
+        if n > RULE_MAX then return nil, "too-large" end
+    end
+    local out, seen, values = {}, {}, 0
+    for i = 1, n do
+        local e = raw.spells[i]
+        if type(e) ~= "table" or not PlainText(e.name, 80) or seen[e.name] then return nil, "invalid" end
+        seen[e.name] = true
+        local clean = { name = e.name }
+        values = values + 1
+        for _, field in ipairs(RULE_FIELDS) do
+            if e[field] ~= nil then
+                if not TimeflowRuleValue(field, e[field]) then return nil, "invalid" end
+                clean[field] = e[field]
+                values = values + 1
+            end
+        end
+        out[#out + 1] = clean
+    end
+    if #out == 0 then return nil, "empty" end
+    return { spells = out }, values
+end
+
+function TimeflowSpells.plan(clean)
+    local rules, changes = R.TimeflowConfig.Rules(), {}
+    for _, e in ipairs(clean.spells) do
+        local cur, what = rules[e.name], {}
+        for _, field in ipairs(RULE_FIELDS) do
+            if e[field] ~= nil and (not cur or cur[field] ~= e[field]) then
+                what[#what + 1] = ("%s %s"):format(field, Show(e[field]))
+            end
+        end
+        if #what > 0 then changes[#changes + 1] = { entry = e, had = cur ~= nil, what = table.concat(what, ", ") } end
+    end
+    return changes
+end
+
+function TimeflowSpells.review(clean)
+    local changes, rows = TimeflowSpells.plan(clean), {}
+    for _, c in ipairs(changes) do
+        rows[#rows + 1] = { label = c.entry.name, key = "spell:" .. c.entry.name, old = c.had and "your choice" or "automatic", new = c.what }
+    end
+    return rows, #clean.spells - #changes
+end
+
+local function TimeflowSaved()
+    if type(TwichUIDB.ui) ~= "table" then TwichUIDB.ui = {} end
+    if type(TwichUIDB.ui.timeflow) ~= "table" then TwichUIDB.ui.timeflow = { version = R.TimeflowConfig.VERSION } end
+    local saved = TwichUIDB.ui.timeflow
+    if type(saved.spells) ~= "table" then saved.spells = {} end
+    return saved.spells
+end
+
+function TimeflowSpells.apply(clean, plan, deferRefresh)
+    local spells, undo = TimeflowSaved(), {}
+    for _, c in ipairs(plan) do
+        local name = c.entry.name
+        undo[#undo + 1] = { name = name, old = type(spells[name]) == "table" and Copy(spells[name]) or nil }
+        local rule = type(spells[name]) == "table" and Copy(spells[name]) or {}
+        for _, field in ipairs(RULE_FIELDS) do
+            if c.entry[field] ~= nil then rule[field] = c.entry[field] end
+        end
+        -- tracking it in the share brings back an ability taken off the list here
+        if c.entry.track == true and not c.entry.removed then rule.removed = nil end
+        spells[name] = rule
+    end
+    if not deferRefresh then R.TimeflowConfig.Notify("spells") end
+    return undo
+end
+
+function TimeflowSpells.restore(records)
+    if not TimeflowSpells.usable() then return 0 end
+    local spells, n = TimeflowSaved(), 0
+    for _, r in ipairs(records) do
+        if type(r) == "table" and type(r.name) == "string" then
+            spells[r.name] = type(r.old) == "table" and Copy(r.old) or nil
+            n = n + 1
+        end
+    end
+    R.TimeflowConfig.Notify("spells")
+    return n
+end
+
+---------------------------------------------------------------------------
+-- Auraweave's buff, debuff and player bar looks, which differ from the shared design only where changed:
+-- { looks = { { scope, key, value }, ... } }. Applying merges: the share's changes are set, yours are kept.
+---------------------------------------------------------------------------
+local AuraweaveLooks = {}
+local LOOK_SCOPES = { "helpful", "harmful", "player" }
+local LOOK_SCOPE_LABEL = { helpful = "Buff bars", harmful = "Debuff bars", player = "Player bars" }
+
+local function AuraweaveScope(scope, create)
+    local saved = TwichUIDB.ui and TwichUIDB.ui.auraweave
+    if type(saved) ~= "table" then
+        if not create then return nil end
+        if type(TwichUIDB.ui) ~= "table" then TwichUIDB.ui = {} end
+        saved = { version = R.AuraweaveConfig.VERSION }
+        TwichUIDB.ui.auraweave = saved
+    end
+    if type(saved.appearance) ~= "table" then
+        if not create then return nil end
+        saved.appearance = {}
+    end
+    if type(saved.appearance[scope]) ~= "table" then
+        if not create then return nil end
+        saved.appearance[scope] = {}
+    end
+    return saved.appearance[scope]
+end
+
+local function AuraweaveOverrides()
+    local AC, out = R.AuraweaveConfig, {}
+    for _, scope in ipairs(LOOK_SCOPES) do
+        local t = AuraweaveScope(scope)
+        local keys = {}
+        for key in pairs(t or {}) do
+            if AC.SCOPED[key] and AC.Valid(key, t[key]) then keys[#keys + 1] = key end
+        end
+        table.sort(keys)
+        for _, key in ipairs(keys) do out[#out + 1] = { scope = scope, key = key, value = t[key] } end
+    end
+    return out
+end
+
+function AuraweaveLooks.usable() return R.AuraweaveConfig ~= nil and R.AuraweaveConfig.CanEdit() end
+function AuraweaveLooks.count() return #AuraweaveOverrides() end
+function AuraweaveLooks.label(n) return n == 1 and "1 change" or (("%d changes"):format(n)) end
+
+function AuraweaveLooks.export()
+    local list = AuraweaveOverrides()
+    if #list == 0 then return nil end
+    return { looks = list }
+end
+
+function AuraweaveLooks.clean(raw)
+    local AC = R.AuraweaveConfig
+    if not AC then return nil, "feature" end
+    if type(raw) ~= "table" or type(raw.looks) ~= "table" then return nil, "shape" end
+    local n, max = 0, 0
+    for _ in pairs(AC.SCOPED) do max = max + #LOOK_SCOPES end
+    for k in pairs(raw.looks) do
+        if type(k) ~= "number" then return nil, "shape" end
+        n = n + 1
+        if n > max then return nil, "too-large" end
+    end
+    local out, seen = {}, {}
+    for i = 1, n do
+        local e = raw.looks[i]
+        if type(e) ~= "table" or not LOOK_SCOPE_LABEL[e.scope] or type(e.key) ~= "string" or not AC.SCOPED[e.key]
+            or not AC.Valid(e.key, e.value) or seen[e.scope .. "." .. e.key] then
+            return nil, "invalid"
+        end
+        seen[e.scope .. "." .. e.key] = true
+        out[#out + 1] = { scope = e.scope, key = e.key, value = e.value }
+    end
+    if #out == 0 then return nil, "empty" end
+    return { looks = out }, #out * 3
+end
+
+function AuraweaveLooks.plan(clean)
+    local changes = {}
+    for _, e in ipairs(clean.looks) do
+        local t = AuraweaveScope(e.scope)
+        local cur
+        if t then cur = t[e.key] end
+        if cur ~= e.value then changes[#changes + 1] = { entry = e, old = cur } end
+    end
+    return changes
+end
+
+function AuraweaveLooks.review(clean)
+    local changes, rows = AuraweaveLooks.plan(clean), {}
+    for _, c in ipairs(changes) do
+        local e = c.entry
+        local old = "as the shared design"
+        if c.old ~= nil then old = Show(c.old) end
+        rows[#rows + 1] = { label = LOOK_SCOPE_LABEL[e.scope] .. ": " .. TC.Humanize(e.key):lower(), key = e.scope .. "." .. e.key,
+            old = old, new = Show(e.value) }
+    end
+    return rows, #clean.looks - #changes
+end
+
+function AuraweaveLooks.apply(clean, plan, deferRefresh)
+    local undo = {}
+    for _, c in ipairs(plan) do
+        local e = c.entry
+        local t = AuraweaveScope(e.scope, true)
+        undo[#undo + 1] = { scope = e.scope, key = e.key, old = t[e.key] }
+        t[e.key] = e.value
+    end
+    if not deferRefresh then R.AuraweaveConfig.Notify(nil) end
+    return undo
+end
+
+function AuraweaveLooks.restore(records)
+    if not AuraweaveLooks.usable() then return 0 end
+    local n = 0
+    for _, r in ipairs(records) do
+        if type(r) == "table" and LOOK_SCOPE_LABEL[r.scope] and type(r.key) == "string" then
+            AuraweaveScope(r.scope, true)[r.key] = r.old
+            n = n + 1
+        end
+    end
+    R.AuraweaveConfig.Notify(nil)
+    return n
+end
+
+---------------------------------------------------------------------------
+-- Layout Studio's saved layouts. A received layout is added to the list and moves nothing by itself: the player
+-- applies it from Layout Studio, which shows what will change first.
+---------------------------------------------------------------------------
+local SharedLayouts = {}
+local function Studio() return R.LayoutStudio end
+
+local function HasLayout(entry)
+    for _, mine in ipairs(Studio().List("layout")) do
+        if mine.name == entry.name and R.Unlock.Same(mine.elements, entry.elements)
+            and R.Unlock.Same(mine.anchors or {}, entry.anchors) and R.Unlock.Same(mine.groups or {}, entry.groups) then
+            return true
+        end
+    end
+end
+
+function SharedLayouts.usable() return R.LayoutStudio ~= nil end
+function SharedLayouts.count() return #R.LayoutStudio.List("layout") end
+function SharedLayouts.label(n) return n == 1 and "1 layout" or (("%d layouts"):format(n)) end
+
+function SharedLayouts.export()
+    local list = {}
+    for _, entry in ipairs(Studio().List("layout")) do list[#list + 1] = Studio().Clean("layout", entry) end
+    if #list == 0 then return nil end
+    return { layouts = list }
+end
+
+function SharedLayouts.clean(raw)
+    if not Studio() then return nil, "feature" end
+    if type(raw) ~= "table" or type(raw.layouts) ~= "table" then return nil, "shape" end
+    local out = {}
+    for i = 1, Studio().MAX do
+        if raw.layouts[i] == nil then break end
+        local entry = Studio().Clean("layout", raw.layouts[i])
+        if not entry then return nil, "invalid" end
+        out[#out + 1] = entry
+    end
+    if #out == 0 then return nil, "empty" end
+    return { layouts = out }
+end
+
+function SharedLayouts.plan(clean)
+    local add, room = {}, Studio().MAX - #Studio().List("layout")
+    for _, entry in ipairs(clean.layouts) do
+        if #add < room and not HasLayout(entry) then add[#add + 1] = entry end
+    end
+    return add
+end
+
+function SharedLayouts.review(clean)
+    local add, rows = SharedLayouts.plan(clean), {}
+    for _, entry in ipairs(add) do
+        rows[#rows + 1] = { label = "Layout: " .. entry.name, key = "layout:" .. entry.name, old = "not saved here",
+            new = "added to Layout Studio" }
+    end
+    return rows, #clean.layouts - #add
+end
+
+function SharedLayouts.apply(_, plan)
+    local undo = {}
+    for _, entry in ipairs(plan) do
+        local added = Studio().Keep("layout", entry)
+        if added then undo[#undo + 1] = { name = added.name } end
+    end
+    return undo
+end
+
+function SharedLayouts.restore(records)
+    local n = 0
+    for _, record in ipairs(records) do
+        for index, entry in ipairs(Studio().List("layout")) do
+            if type(record) == "table" and entry.name == record.name then
+                Studio().Delete("layout", index)
+                n = n + 1
+                break
+            end
+        end
+    end
+    return n
+end
 
 ---------------------------------------------------------------------------
 -- The schema. Built when first needed (the features are all loaded by then, and nothing is built at login).
@@ -279,13 +646,6 @@ local function CleanUnit(raw, all, ranked)
     end
     if not (out.weights or out.priority or out.use) then return nil end
     return out
-end
-
-local function Copy(v)
-    if type(v) ~= "table" then return v end
-    local t = {}
-    for k, x in pairs(v) do t[k] = Copy(x) end
-    return t
 end
 
 local function Same(a, b)
@@ -1881,6 +2241,79 @@ local function Define()
         Table(g, { "ui", "targetArt" }, TA, keys, TA and TA.ENUM)
     end
 
+    g = Group("auraweave", "Auraweave", { page = "auraweave",
+        note = "Basic Auraweave appearance and aura filters. Screen placement stays yours. The rest of the design is in the two Auraweave groups below." })
+    g.usable = function() return R.AuraweaveConfig and R.AuraweaveConfig.CanEdit() end
+    Switches(g, { "auraweave" })
+    do
+        local AC = R.AuraweaveConfig
+        local keys = {}
+        if AC then
+            -- TwichUI 2.5 counts every value of a group it knows against its
+            -- 1,000-value limit, so this group keeps its first inventory; the
+            -- rest of the Studio design travels in the groups below.
+            local common = AC.LEGACY_DEFAULTS or AC.DEFAULTS
+            for key in pairs(AC.DEFAULTS) do
+                if common[key] ~= nil and not TC.LOCAL["ui.auraweave." .. key] then
+                    keys[#keys + 1] = key
+                end
+            end
+            table.sort(keys)
+        end
+        Table(g, { "ui", "auraweave" }, AC, keys, AC and AC.ENUM)
+        -- Validate the basic inventory against the module's current bounds
+        -- before any received fields apply.
+        g.check = function(data)
+            if not AC then return false end
+            for key,value in pairs(data.auraweave or {}) do
+                if not AC.Valid(key,value) then return false end
+            end
+            return true
+        end
+    end
+
+    g = Group("auraweaveStudio", "Auraweave Studio and player bars", { page = "auraweave",
+        note = "The rest of the Auraweave design: colors, text, effects, your spell colors, hidden auras and whether player bars show and what they list. Where the bars sit and their size on screen stay yours." })
+    g.usable = function() return R.AuraweaveConfig and R.AuraweaveConfig.CanEdit() end
+    do
+        local AC = R.AuraweaveConfig
+        local keys, kinds = {}, { customSpells = "text", defaultsShown = "text" }
+        if AC then
+            for key in pairs(AC.DEFAULTS) do
+                if AC.LEGACY_DEFAULTS[key] == nil and not AC.ID_LISTS[key] and not TC.LOCAL["ui.auraweave." .. key] then keys[#keys + 1] = key end
+            end
+            table.sort(keys)
+        end
+        Table(g, { "ui", "auraweave" }, AC, keys, AC and AC.ENUM, kinds)
+        g.check = function(data)
+            if not AC then return false end
+            for key, value in pairs(data.auraweave or {}) do
+                if not AC.Valid(key, value) then return false end
+            end
+            return true
+        end
+    end
+
+    g = Group("auraweavePlayerList", "Auraweave player bar effects", { page = "auraweave",
+        note = "The effects your player bar always shows and the ones you took off it." })
+    g.usable = function() return R.AuraweaveConfig and R.AuraweaveConfig.CanEdit() end
+    do
+        local AC = R.AuraweaveConfig
+        Table(g, { "ui", "auraweave" }, AC, AC and { "playerAddedSpells", "playerRemovedSpells" } or {}, nil,
+            { playerAddedSpells = "text", playerRemovedSpells = "text" })
+        g.check = function(data)
+            if not AC then return false end
+            for key, value in pairs(data.auraweave or {}) do
+                if not AC.Valid(key, value) then return false end
+            end
+            return true
+        end
+    end
+
+    g = Group("auraweaveLooks", "Auraweave buff, debuff and player bar looks", { page = "auraweave",
+        note = "Where the buff, debuff or player bars differ from the shared design. Merged: the changes in the share are set, your other changes are kept." })
+    g.custom = AuraweaveLooks
+
     g = Group("echoesOfFaith", "Echoes of Faith", { page = "echoesOfFaith",
         note = "Whether the Prayer of Mending tracker is on, when it shows and how it looks. Where it sits on your screen stays yours. It only reads and shows; it never casts or acts for you." })
     Switches(g, { "echoesOfFaith" })
@@ -1889,12 +2322,53 @@ local function Define()
         local keys = {}
         if EC then
             for key in pairs(EC.DEFAULTS) do
-                if key ~= "point" and key ~= "x" and key ~= "y" and key ~= "unlocked" then keys[#keys + 1] = key end
+                -- The sound cues are their own group below: TwichUI 2.5 counts new keys in a group it knows.
+                if not key:find("^sound") and not key:find("^messenger") then keys[#keys + 1] = key end
             end
             table.sort(keys)
         end
         Table(g, { "ui", "echoes" }, EC, keys, EC and EC.ENUM)
     end
+
+    g = Group("echoesSounds", "Echoes of Faith sounds", { page = "echoesOfFaith",
+        note = "The sound each Prayer of Mending moment plays." })
+    do
+        local EC = R.EchoesConfig
+        Table(g, { "ui", "echoes" }, EC, { "soundJump", "soundLast", "soundExpired", "soundLost" }, EC and EC.ENUM)
+    end
+
+    g = Group("echoesMessenger", "Divine Messenger", { page = "echoesOfFaith",
+        note = "The sprite that shows who has your Prayer of Mending: whether it is on, where it sits on the frame and how it looks." })
+    do
+        local EC = R.EchoesConfig
+        local keys = {}
+        for key in pairs(EC and EC.DEFAULTS or {}) do
+            if key:find("^messenger") then keys[#keys + 1] = key end
+        end
+        table.sort(keys)
+        Table(g, { "ui", "echoes" }, EC, keys, EC and EC.ENUM)
+    end
+
+    g = Group("timeflow", "Timeflow", { page = "timeflow",
+        note = "Whether Timeflow is on, how the timeline looks, what it tracks and its sounds. Where it sits and its scale stay on this computer." })
+    g.usable = function() return R.TimeflowConfig and R.TimeflowConfig.CanEdit() end
+    Switches(g, { "timeflow" })
+    do
+        local TF = R.TimeflowConfig
+        local keys, enums = {}, {}
+        if TF then
+            for key in pairs(TF.DEFAULTS) do
+                if not TC.LOCAL["ui.timeflow." .. key] then keys[#keys + 1] = key end
+                if TF.CHOICES[key] then enums[key] = ChoiceSet(TF.CHOICES[key]) end
+            end
+            table.sort(keys)
+        end
+        Table(g, { "ui", "timeflow" }, TF, keys, enums, { textColor = "color", readySound = "sound" })
+    end
+
+    g = Group("timeflowSpells", "Timeflow ability choices", { page = "timeflow",
+        note = "Which abilities you track or hide, their lanes and what happens when they are ready. Merged by spell name: what the share says is set, your other choices are kept." })
+    g.custom = TimeflowSpells
 
     g = Group("executeRange", "Execute Range", { page = "executeRange",
         note = "A personal health threshold on compatible EllesmereUI target and enemy nameplate health bars. Active highlighting is hidden when health is restricted; the marker remains available." })
@@ -1919,6 +2393,10 @@ local function Define()
     g = Group("hazardRules", "Hazard alert rules", { page = "hazardRules",
         note = "The auras you listed, by spell ID, and the built-in rules you turned off. Merged: what the share names is set, the rest of your list is kept. A rule only names an aura; nothing plays until the alerts are on." })
     g.custom = HazardRules
+
+    g = Group("unlockLayouts", "Saved screen layouts", { page = "layoutStudio",
+        note = "The layouts you saved in Layout Studio. They are added to the receiver's list; nothing on their screen moves until they apply one." })
+    g.custom = SharedLayouts
 
     g = Group("cozyBag", "Cozy Sleeping Bag guide", { page = "cozyBag",
         note = "Whether the unlock card and the guide button are on, and how the button looks. Where the button sits, and whether this character has hidden it or been told, stay on this computer." })
@@ -2106,6 +2584,8 @@ end
 -- Whether a group can be shared on this client right now (its feature and everything it needs are there).
 local function Usable(g)
     if not g.complete then return false end
+    -- Feature-owned schema holds are dynamic across profile changes.
+    if g.usable and not g.usable() then return false end
     if g.custom then return g.custom.usable() end
     return #g.fields > 0
 end
@@ -2150,11 +2630,6 @@ local function Humanize(key)
     return (s:gsub("^%l", string.upper))
 end
 TC.Humanize = Humanize
-
-local function Show(v)
-    if v == true then return "on" elseif v == false then return "off" end
-    return tostring(v)
-end
 
 ---------------------------------------------------------------------------
 -- What you include (kept in TwichUIDB.setup.twichui; Setups.lua checks its shape at load)
@@ -2471,6 +2946,7 @@ local FAILURE = {
     stale = "Your profile or the settings it would change are not what you reviewed (something changed while you were deciding), so nothing was applied. Review it again.",
     nothing = "There is nothing to change: your settings already match.",
     none = "There are no TwichUI settings in this setup.",
+    held = "A feature's configuration is read-only in this version. Nothing was restored. Update TwichUI before retrying.",
 }
 
 function TC.Explain(code, extra)
@@ -2662,6 +3138,18 @@ function TC.Undo()
     local available, why = PF.Available()
     if not available then return false, "profiles", why end
     if PF.Current() ~= snap.profile then return false, "profile", snap.profile end
+    -- Refuse the transaction before any write; keep its undo copy intact when
+    -- an owning feature now holds a newer schema or read-only configuration.
+    for _, u in ipairs(snap.fields) do
+        local g = type(u) == "table" and type(u.g) == "string" and TC.Group(u.g)
+        if g and g.usable and not Usable(g) then return false, "held" end
+    end
+    for id in pairs(snap.custom or {}) do
+        local g = type(id) == "string" and TC.Group(id)
+        if g and (g.custom == TimeflowSpells or g.custom == AuraweaveLooks) and not g.custom.usable() then
+            return false, "held"
+        end
+    end
     local n = 0
     for i = #snap.fields, 1, -1 do
         local u = snap.fields[i]

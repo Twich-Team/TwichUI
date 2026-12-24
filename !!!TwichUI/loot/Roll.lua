@@ -293,6 +293,27 @@ function Ro.Observe(roll)
     return obs.ready
 end
 
+-- The same facts for one item outside a roll, for the rule builder's "a real item" test. Read only; nil until the
+-- client has the item.
+function Ro.ObserveItem(itemID)
+    local I = C_Item
+    if not (I and I.GetItemInfo and I.GetItemInfoInstant) then return nil end
+    local ok, name, link, quality, _, _, _, _, _, equipLoc, _, _, classID, subClassID, bindType = Call(I.GetItemInfo, itemID)
+    if not ok or type(Plain(name)) ~= "string" then return nil end
+    local obs = { itemID = itemID, name = name, link = Plain(link), quality = Plain(quality), equipLoc = Plain(equipLoc),
+        classID = Plain(classID), subClassID = Plain(subClassID), bindType = Plain(bindType) }
+    local lines
+    if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+        local found, data = Call(C_TooltipInfo.GetItemByID, itemID)
+        if found and type(data) == "table" and type(data.lines) == "table" and #data.lines > 0 then lines = data.lines end
+    end
+    obs.recipe = RecipeFacts(nil, obs, lines)
+    obs.equippable = EquippableFact(obs, lines)
+    obs.upgrade = UpgradeFact(obs.link, lines)
+    obs.context = ContextFacts()
+    return obs
+end
+
 ---------------------------------------------------------------------------
 -- Choosing
 ---------------------------------------------------------------------------

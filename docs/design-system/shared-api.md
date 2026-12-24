@@ -125,6 +125,19 @@ Release metadata is the one manifest in `TwichUI_Settings/Discovery.lua`: an imm
 
 Settings navigation and feature card headings use TwichUI's own Quiet Forged artwork, registered in `R.Icons` and drawn with `R.Icons.Apply` (`H.Card` takes `art = "<icon id>"`). Game artwork belongs to gameplay previews and to real items and spells, not to settings categories. New card art is a 64×64 uncompressed 32-bit RGBA TGA with a transparent background and consistent padding, shown at 22 units, greyed by the shared treatment when its feature is off (no per-state files). Ship only the runtime TGAs; sources and references stay in `assets/`.
 
+### Rule Studio
+
+The visual rule editor, the counterpart of Canvas for behaviour: `center/RuleStudio.lua` (state, toolbar, composition, palette) and `center/RuleStudioSide.lua` (test panel and inspector). Foresight is the first adapter (`center/ForesightStudio.lua`). The owner approved the builder on 24 December 2026, and Junk Marking, Loot Rolls rules, Magic Inventory transfer rules and custom aura alerts have moved onto it. Magic Inventory and aura alerts keep their fixed shapes through `sections()`. Chat Cleanup filters stay as they are: they are text and channel lists, not conditions.
+
+`RS.Workspace(parent,width,height,w,spec)` is a whole rule page (rules, rule, testing) and takes the same description as `E.Workspace`, so a feature moves without restating its rules. Its route needs the wide page (`IsWide` in `Shell.lua`). A feature without `scenario` gets the inspector alone.
+
+A feature adapter is the shared condition editor's adapter plus `outcome`, `exclude`, `group`/`ungroup`, `scenario` and `preview` (the contracts are in the two files' headers). The adapter's engine stays authoritative: Rule Studio stores nothing, every edit goes through the feature's draft, and `scenario.run(view, picks)` evaluates made-up facts without touching gameplay or saved data. The Developer Lab can call the same `scenario` functions rather than add another simulation.
+
+Shared looks: `RS.FramedIcon` / `RS.Brass` (the antique brass icon socket), primary buttons for New rule and Add condition, and the shared selected-row state. A condition row is a dropdown (`a.replace`, `a.entryTitle`, `a.entryIcon`); the pill between top-level panels is the rule's AND/OR. Items and spells use `C.EntitySelector`. Foresight's Appearance tab is a `V.Stage` canvas (`A.Canvas` in `ForesightAppearance.lua`): common tools in the context bar, Foresight-only settings in the right column.
+
+The test scenario belongs to the studio (`studio.picks`, `studio.preset`, `studio:Trial()`), so the rule and the side column show one answer. Each path node names its place in the rule (`at`, such as `2.1`); `RS.Lights(trial)` turns that into the marks on every condition and group and the lit path to the outcome. Color always comes with a check, cross or warning mark. The side column offers one control per input, taken from the adapter's `inputs(view)`. An adapter with `now(view)` also gets "Right now in game": a read-only look at the current state, where anything the game hides stays unknown.
+
+
 ### TwichUI Canvas
 
 The shared direct-manipulation editor. The gameplay frame is the canvas; a feature adapter supplies its renderer, its nodes and its writes. Dungeon Tracker (`TwichUI_Settings/center/TrackerEditor.lua`) is the first adapter. Native approval is pending.

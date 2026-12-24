@@ -112,7 +112,7 @@ local function Verdict(cur)
     r.detail = nil   -- a running case's progress text is not a result
     r.fails, r.failed = t.fails, t.failed   -- the failure lines (at most 8) and how many checks failed; read by the window's details panel
     if t.skipped then
-        r.status, r.detail = "skipped", t.skipped
+        r.status, r.detail, r.unavailable = "skipped", t.skipped, t.unavailable
     elseif t.failed then
         r.status, r.detail = "fail", table.concat(t.fails, "; ")
     else
@@ -145,7 +145,7 @@ local function Begin(s)
                     if #s.setups < RN.MAX_OVERRUNS then s.setups[#s.setups + 1] = s.lastSetup end
                 end
                 if not ws then
-                    r.status, r.detail = "skipped", why
+                    r.status, r.detail, r.unavailable = "skipped", why, true
                     return nil
                 end
                 W = ws
@@ -205,7 +205,7 @@ local function Step(s, cur)
         s.cur = nil
         ReleaseGuided()
         if err == TL.SKIP then
-            r.status, r.detail = "skipped", cur.t.skipped
+            r.status, r.detail, r.unavailable = "skipped", cur.t.skipped, cur.t.unavailable
             r.facts, r.checks, r.notes = cur.t.facts, cur.t.checks, cur.t.notes
         else
             r.status, r.detail = "error", tostring(err)

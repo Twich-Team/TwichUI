@@ -228,8 +228,11 @@ function C.EntitySelector(parent, opts)
     end
 
     local change, clear
-    change = C.Button(ctx, frame, "Choose", 88, "secondary", function() frame:Open() end, 30)
-    clear = C.Button(ctx, frame, "Clear", 68, "secondary", function()
+    -- in a narrow column the buttons shrink so the name keeps its room
+    local narrow = width < 320
+    local changeW, clearW = narrow and 70 or 88, narrow and 30 or 68
+    change = C.Button(ctx, frame, "Choose", changeW, "secondary", function() frame:Open() end, 30)
+    clear = C.Button(ctx, frame, narrow and "×" or "Clear", clearW, "secondary", function()
         value, valueState = nil, nil
         Close(); Paint()
         if opts.onClear then opts.onClear() end
@@ -243,7 +246,7 @@ function C.EntitySelector(parent, opts)
         else change:SetPoint("RIGHT", -10, 0) end
         clear:SetShown(clearable)
         change:SetLabel(value and "Change" or "Choose")
-        local right = 10 + 88 + (clearable and 74 or 0) + 8
+        local right = 10 + changeW + (clearable and clearW + 6 or 0) + 8
         title:ClearAllPoints(); title:SetPoint("TOPLEFT", 54, -9); title:SetPoint("RIGHT", -right, 0)
         detail:ClearAllPoints(); detail:SetPoint("TOPLEFT", 54, -30); detail:SetPoint("RIGHT", -right, 0)
         local text, tone = nil, "supportText"

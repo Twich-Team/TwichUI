@@ -22,6 +22,8 @@ Page("lootRolls", "Beautiful loot cards and simple automatic rolling rules.", { 
 Page("lootRules", "Choose when rules apply, roll choices, and card display.")
 Page("qol", "Small conveniences. Choose what works for you.")
 Page("echoesOfFaith", "Follow your own Prayer of Mending.")
+Page("timeflow", "See when your tracked abilities will be ready.")
+Page("auraweave", "Shape compact ink bars for your current target.")
 Page("executeRange", "Your health threshold on EllesmereUI target frames and enemy nameplates.")
 Page("markers", "Mark targets and places with your own shortcuts.")
 Page("markersTarget", "Choose your target sequence and keys.", { "Target marker keys" })
@@ -225,8 +227,8 @@ local TASKS = {
     barGlows = { { "Triggers", "Action bar glows", "Messages", "Group buffs", "Cooldowns, weapons and supplies" },
         { "Choose bars", "Bars that glow" }, { "Fade inactive", "Faded until they glow" } },
     buffBack = { { "Buffs", "Who buffed you", "Where it pauses" }, { "Replies", "Thanking them" }, { "Appearance", "Appearance" } },
-    echoesOfFaith = { { "Tracking", "Echoes of Faith", "Portrait display" }, { "Effects", "Holy Light effects (Dawnweaver)" },
-        { "Tracker", "Tracker" }, { "Simulate", "Simulated preview", "What is verified" } },
+    echoesOfFaith = { { "Tracking", "Echoes of Faith", "Portrait display", "What is verified" }, { "Effects", "Holy Light effects (Dawnweaver)" },
+        { "Sounds", "Sounds" } },
     markersBar = { { "Choose markers", "Marker bar", "Markers on the bar" }, { "Placement", "Where it appears" },
         { "Appearance", "Size and look" } },
     npcs = { { "Discovery", "Vendors and trainers", "How they show" }, { "Vendors", "Vendors" },

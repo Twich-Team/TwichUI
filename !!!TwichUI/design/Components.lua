@@ -114,11 +114,18 @@ end
 function C.Fill(ctx, parent, role, alpha, layer)
     local t = parent:CreateTexture(nil, layer or "BACKGROUND")
     t:SetAllPoints()
+    local painted
     ctx:Bind(parent, function()
+        -- A repaint keeps the opacity the owner set since: in the client a vertex color's alpha and the region's alpha
+        -- are one value, so repainting a hidden hover fill would otherwise light it up.
+        local keep = painted and t:GetAlpha()
+        painted = true
         -- a window with its own materials may paint the fill itself (the client lightens flat dark colors)
-        if ctx.fill and ctx:fill(t, role, alpha or 1) then return end
-        local r, g, b = ctx:Color(role)
-        t:SetColorTexture(r, g, b, alpha or 1)
+        if not (ctx.fill and ctx:fill(t, role, alpha or 1)) then
+            local r, g, b = ctx:Color(role)
+            t:SetColorTexture(r, g, b, alpha or 1)
+        end
+        if keep then t:SetAlpha(keep) end
     end)
     return t
 end
@@ -478,18 +485,31 @@ end
 local function Interactions(ctx, button, skin, label, variant, preserve)
     local script = preserve and button.HookScript or button.SetScript
     local over, pressed = false, false
-    local wash = C.Art(ctx, button, "Gameplay/highlight_mask", "ARTWORK", 1)
-    wash:SetPoint("TOPLEFT", 3, -3); wash:SetPoint("BOTTOMRIGHT", -3, 3)
+    -- A window with materials of its own lights the button's own rounded surface; the flat mask reads there as a
+    -- square frame laid over it.
+    local lit = ctx.reskin and variant ~= "nav" and ctx:reskin(button, "Controls/" ..
+        ((variant == "primary" or variant == "destructive") and "button_primary" or variant == "dropdown" and "text_field" or "button_neutral"),
+        "ARTWORK", 1)
+    local wash = lit or C.Art(ctx, button, "Gameplay/highlight_mask", "ARTWORK", 1)
+    if lit then
+        for _, t in ipairs(lit) do t:SetBlendMode("ADD") end
+        lit:Color(1, 1, 1, 0)
+    else
+        wash:SetPoint("TOPLEFT", 3, -3); wash:SetPoint("BOTTOMRIGHT", -3, 3)
+    end
     local function Paint(value)
         -- Compatibility surfaces may acquire their final role after creation.
         local role = skin.variant or variant
         local recessed, destructive = role == "dropdown", role == "destructive"
         local dangerTint = destructive and {1,.60,.69} or nil
         local enabled = button:IsEnabled()
-        wash:SetVertexColor(1, destructive and .65 or 1, destructive and .65 or 1)
+        local cool = destructive and .65 or 1
+        if not lit then wash:SetVertexColor(1, cool, cool) end
         local brightness = pressed and .64 or (over and 1 or .94)
         skin:Tint(brightness * (recessed and .78 or 1), enabled and 1 or ctx:Get("opacity.interactionDisabled"), dangerTint)
-        wash:SetAlpha(enabled and not pressed and value * (recessed and .12 or (destructive and .24 or .48)) or 0)
+        local glow = enabled and not pressed and value or 0
+        if lit then lit:Color(1, cool, cool, glow * (recessed and .14 or (destructive and .28 or .5)))
+        else wash:SetAlpha(glow * (recessed and .12 or (destructive and .24 or .48))) end
         if enabled and button.labelColor then label:SetTextColor(unpack(button.labelColor)) else label:SetTextColor(ctx:Color(enabled and (destructive and "error" or "bodyText") or "disabledForeground")) end
     end
     local f = ctx:Fader(button, Paint, 0)
@@ -555,7 +575,7 @@ function C.RowState(ctx, row, options)
     if not own and not navigation and not dropdown and options.variant~="category" then selected:SetAllPoints(); selected:SetTexCoord(0,1,.15,.85);selected:SetAlpha(.65) end
     selected:SetShown(false)
     local indicator
-    if not ctx.reskin and (navigation or options.variant==nil) then
+    if navigation or (options.variant==nil and not ctx.reskin) then
         indicator=C.Fill(ctx,row,"frameAccent",.9,"OVERLAY")
         indicator:ClearAllPoints(); indicator:SetSize(2,math.max(8,row:GetHeight()-12)); indicator:SetPoint("LEFT",5,0); indicator:Hide()
     end
@@ -623,7 +643,7 @@ function C.BindNavigation(ctx,b,skin,text)
     end
     function skin:SetSelected(on)
         ResolveText()
-        selected=on==true;skin:SetArt("Controls/nav_selected");skin:SetShown(selected);marker:SetShown(selected and not ctx.reskin)
+        selected=on==true;skin:SetArt("Controls/nav_selected");skin:SetShown(selected);marker:SetShown(selected)
         b.navigationSelected=selected;b.twichSelected=selected
         b.labelColor=nil
         if text then text:SetTextColor(ctx:Color(b:IsEnabled() and "bodyText" or "disabledForeground")) end
@@ -677,6 +697,7 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     end
     function b:PreferredWidth(minimum) return math.max(minimum or 0, C.TextWidth(text) + inset + 14) end
     b.SetSelected = function(_, on)
+        b.twichSelected = on == true   -- the same record every other selectable control keeps
         skin:SetArt("Controls/" .. (on and "nav_selected" or base))
         if variant == "nav" then skin:SetShown(on == true) end
         if on and not selected and not ctx.reskin then

@@ -119,6 +119,7 @@ local function Notify(what)
 end
 
 function B.Get(key)
+    if B.override and B.override[key] ~= nil then return B.override[key] end   -- Unlock Mode's unsaved preview
     local ui = TwichUIDB and TwichUIDB.ui
     local t = type(ui) == "table" and ui.markerBar
     local value

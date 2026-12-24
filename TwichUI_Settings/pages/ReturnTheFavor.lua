@@ -8,16 +8,6 @@ local K = R.SettingsKit
 
 local DOT = "  \194\183  "
 
-local UNLOCK_STATUS = {
-    off = { "Off" },
-    ["no-eui"] = { "EllesmereUI isn't installed or turned on", "Move the list by dragging its sample until it is." },
-    ["no-api"] = { "This EllesmereUI has no Unlock Mode", "Move the list by dragging its sample." },
-    waiting = { "Waiting for EllesmereUI", "It hasn't finished loading yet." },
-    ["register-failed"] = { "EllesmereUI didn't take the mover", "Move the list by dragging its sample. /tui diagnostics has the details." },
-    ["module-off"] = { "Ready", "The mover appears in Unlock Mode while Return the Favor is on." },
-    active = { "In EllesmereUI's Unlock Mode", "Type /unlock and look for \"TwichUI Return the Favor\"." },
-}
-
 local PAUSED = { dungeon = "paused in this dungeon", raid = "paused in this raid", pvp = "paused in this battleground", resting = "paused while resting" }
 
 local function BB() return R.BuffBack end
@@ -35,14 +25,14 @@ K.Page({
     when = function() return R.BuffBack ~= nil and R.BuffBackWatch ~= nil and R.BuffBackList ~= nil end,
     build = function()
         local MS = R.MenuStyle
-        local bb, Wt, L, U = BB(), R.BuffBackWatch, R.BuffBackList, R.BuffBackUnlock
+        local bb, Wt, L = BB(), R.BuffBackWatch, R.BuffBackList
         local Under = K.Under
         local BOOL, STRING, NUMBER = K.BOOL, K.STRING, K.NUMBER
         local resettable = {}
         local function Setting(key, varType, label, set)
             local name = "buffBack" .. key:sub(1, 1):upper() .. key:sub(2)
             local s = K.Proxy(name, varType, label, bb.DEFAULTS[key], function() return bb.Get(key) end, set or function(v) bb.Set(key, v) end)
-            -- the place and the Unlock Mode choice have their own controls; Reset keeps them
+            -- the place has its own control; Reset keeps it
             if s and key ~= "x" and key ~= "y" and key ~= "unlockMode" then resettable[#resettable + 1] = { setting = s, default = bb.DEFAULTS[key] } end
             return s
         end
@@ -187,21 +177,9 @@ K.Page({
                 BorderOpacity = "Row border opacity" } })) do
             resettable[#resettable + 1] = e
         end
-        local unlockBase = "Move the list in EllesmereUI's Unlock Mode instead of by dragging its sample. A \"TwichUI Return the Favor\" mover appears there, and you drag it, nudge it, type its X and Y or anchor it to another element the way you do the rest of your interface. Turning this on keeps the list where it is. The place is still saved by TwichUI; EllesmereUI's anchor links are saved by EllesmereUI.\n\nOpen Unlock Mode with /unlock. It can't be opened in combat, and the list doesn't move then."
-        local unlock = Under(K.Checkbox(Setting("unlockMode", BOOL, "Use EllesmereUI Unlock Mode", function(v) bb.Set("unlockMode", v and true or false) end), unlockBase), main, On)
-        if unlock and unlock.GetTooltip ~= nil and U then
-            local withParent = unlock.GetTooltip
-            unlock.GetTooltip = function(self)
-                local code = U.Status()
-                local text = UNLOCK_STATUS[code] or { code }
-                local color = (code == "active" and R.GREEN) or (code == "off" and R.GREY) or R.GOLD
-                local tip = withParent(self) or unlockBase
-                return tip .. "\n\nStatus: " .. color .. text[1] .. "|r" .. (text[2] and ("\n" .. text[2]) or "")
-            end
-        end
         Under(K.Button("Position", "Reset", function() bb.ResetPlace() end,
-            "Puts the list back at its default place, left of and above the middle of the screen. Only its place changes. An anchor you made to another element in EllesmereUI's Unlock Mode is EllesmereUI's, and is removed there."), main, On)
+            "Puts the list back at its default place, left of and above the middle of the screen. Only its place changes."), main, On)
         K.ResetButton("Return the Favor settings", resettable, function() bb.ResetSettings() end,
-            "Puts the settings on this page back to their defaults, the rows' look included. The switch, the list's place and the Unlock Mode choice are kept.")
+            "Puts the settings on this page back to their defaults, the rows' look included. The switch and the list's place are kept.")
     end,
 })

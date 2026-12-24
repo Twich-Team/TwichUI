@@ -732,7 +732,7 @@ function C.Update(view)
         s.charges:SetText(tostring(charges))
         s.note:SetText(charges == 0 and "No prayer active" or ("%d charges · simulated"):format(charges))
         f.sub:SetText("Prayer of Mending · artwork sample")
-        f.caption:SetText(dawn and "Dawnweaver ornaments for native aura slots. Choose the simulated charge count, or use Simulate for the full effect demo." or "Example Prayer of Mending icon and charge count. Choose Dawnweaver to inspect the ornamental theme.")
+        f.caption:SetText(dawn and "Dawnweaver ornaments for native aura slots. Choose the simulated charge count, or use Dawnweaver preview for the full effect demo." or "Example Prayer of Mending icon and charge count. Choose Dawnweaver to inspect the ornamental theme.")
     elseif family == "portrait" then
         local CP, D = R.ClassPortrait, R.ClassPortraitDisplay
         local class = D.Class() or select(2, UnitClass("player"))

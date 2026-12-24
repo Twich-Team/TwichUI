@@ -327,7 +327,7 @@ function D.TogglePreview()
         if R.EchoesSim then R.EchoesSim.Stop() end
     else
         D.force = true
-        if R.EchoesSim then R.EchoesSim.Start() end
+        if R.EchoesSim then R.EchoesSim.Play() end
     end
     if R.EchoesVfx then R.EchoesVfx.Refresh() end
     return E.IsPreview()

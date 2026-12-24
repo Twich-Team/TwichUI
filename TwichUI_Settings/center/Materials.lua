@@ -6,6 +6,14 @@ local S = R.SettingsCenter
 local ROOT = [[Interface\AddOns\TwichUI_Settings\media\center\]]
 local CUT, CORNER, OUTSET = 24 / 128, 12, 4   -- the art's corner cut, and its size and shadow margin in units
 local U_CUTS = { 0, CUT, 1 - CUT, 1 }
+local BAKED = { file = ROOT, u = U_CUTS, v = U_CUTS, corner = CORNER, outset = OUTSET }
+-- The chosen state and the primary button are the pictures the design gallery draws (muted slate, gold-brown), cut as
+-- nine-slices from its 256x64 art, so the window and the gallery cannot drift apart.
+local function Gallery(key)
+    return { file = R.DesignTheme.Asset(key), u = { 0, 16 / 256, 240 / 256, 1 }, v = { 0, 16 / 64, 48 / 64, 1 },
+        corner = 8, outset = 0 }
+end
+local SHARED = { selected = Gallery("Controls/nav_selected"), primary = Gallery("Controls/button_primary") }
 local KINDS = {
     ["Controls/button_neutral"] = "button", ["Controls/button_primary"] = "primary",
     ["Controls/nav_selected"] = "selected", ["Controls/text_field"] = "field",
@@ -43,23 +51,29 @@ end
 function S.Surface(parent, kind, layer, sub, inset)
     local s = {}
     local ix, iy = inset and inset[1] or 0, inset and inset[2] or 0
-    local atX = { ix - OUTSET, ix - OUTSET + CORNER, -(ix - OUTSET + CORNER), -(ix - OUTSET) }
-    local atY = { iy - OUTSET, iy - OUTSET + CORNER, -(iy - OUTSET + CORNER), -(iy - OUTSET) }
-    for y = 1, 3 do for x = 1, 3 do
-        local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
-        t:SetTexture(ROOT .. kind)
-        t:SetTexCoord(U_CUTS[x], U_CUTS[x + 1], U_CUTS[y], U_CUTS[y + 1])
-        local function Point(point, px, py)
-            t:SetPoint(point, parent, (py <= 2 and "TOP" or "BOTTOM") .. (px <= 2 and "LEFT" or "RIGHT"), atX[px], -atY[py])
-        end
-        Point("TOPLEFT", x, y); Point("BOTTOMRIGHT", x + 1, y + 1)
-        s[#s + 1] = t
-    end end
+    for i = 1, 9 do s[i] = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0) end
+    local function Shape(name)
+        local art = SHARED[name] or BAKED
+        local corner, outset, u, v = art.corner, art.outset, art.u, art.v
+        local atX = { ix - outset, ix - outset + corner, -(ix - outset + corner), -(ix - outset) }
+        local atY = { iy - outset, iy - outset + corner, -(iy - outset + corner), -(iy - outset) }
+        for y = 1, 3 do for x = 1, 3 do
+            local t = s[(y - 1) * 3 + x]
+            t:SetTexture(art == BAKED and ROOT .. name or art.file)
+            t:SetTexCoord(u[x], u[x + 1], v[y], v[y + 1])
+            t:ClearAllPoints()
+            local function Point(point, px, py)
+                t:SetPoint(point, parent, (py <= 2 and "TOP" or "BOTTOM") .. (px <= 2 and "LEFT" or "RIGHT"), atX[px], -atY[py])
+            end
+            Point("TOPLEFT", x, y); Point("BOTTOMRIGHT", x + 1, y + 1)
+        end end
+    end
+    Shape(kind)
     local shown, current = true, kind
     function s:SetKind(nextKind)
         if nextKind == current then return end
         current = nextKind
-        for _, t in ipairs(self) do t:SetTexture(ROOT .. nextKind) end
+        Shape(nextKind)
     end
     function s:SetArt(key) self:SetKind(Kind(key) or current) end
     function s:SetShown(on)

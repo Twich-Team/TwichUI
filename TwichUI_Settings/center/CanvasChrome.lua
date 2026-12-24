@@ -143,7 +143,9 @@ function V.ToolButton(ctx, parent, id, click, options)
     if name then
         art, setArt = Glyph(ctx, b, entry.turn)
         setArt(name, entry.danger)
-        if words then art:SetPoint("LEFT", 8, 0); left = 32 else art:SetPoint("CENTER") end
+        if words then art:SetPoint("LEFT", 8, 0); left = 32
+        elseif options.chevron then art:SetPoint("LEFT", 8, 0)
+        else art:SetPoint("CENTER") end
     end
     if options.chevron then
         local chevron = C.Art(ctx, b, "Controls/dropdown_chevron", "OVERLAY")
@@ -153,7 +155,8 @@ function V.ToolButton(ctx, parent, id, click, options)
     if words then
         b.text:ClearAllPoints(); b.text:SetPoint("LEFT", left, 0); b.text:SetPoint("RIGHT", -right, 0)
     end
-    b.minimum = options.minWidth or height
+    -- an icon that opens a panel is wider, so the arrow has its own room beside the art
+    b.minimum = options.minWidth or (name and options.chevron and not words and 8 + GLYPH + 4 + 12 + 8) or height
     b.toolLabel, b.glyphOnly = options.label or entry.label, not words
     -- Inside a tray the tray is the surface: the button's own plate shows only under the pointer or while chosen.
     function b:SetQuiet()

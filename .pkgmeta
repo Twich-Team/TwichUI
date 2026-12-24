@@ -47,6 +47,8 @@ ignore:
   # the in-game Test Lab is a development tool and must never be in a release (docs/testlab.md)
   - TwichUI_TestLab
   - TwichUI_TestLabPassive
+  # the Developer Lab (scenarios, simulation, replay) is a development tool too (docs/developer-lab.md)
+  - TwichUI_DeveloperLab
   # the saved-data load-test companions (a large synthetic saved file and its clock) are development tools too (docs/testlab.md)
   - TwichUI_LoadTest
   - TwichUI_LoadTestClock

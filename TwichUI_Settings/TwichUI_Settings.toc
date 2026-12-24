@@ -79,11 +79,14 @@ pages\GlobalAppearance.lua
 pages\Skins.lua
 pages\RestedXP.lua
 pages\TargetArt.lua
+pages\Auraweave.lua
+pages\Timeflow.lua
 pages\ClassPortrait.lua
 pages\ExecuteRange.lua
 pages\EchoesOfFaith.lua
 pages\Sharing.lua
 pages\Profiles.lua
+pages\LayoutStudio.lua
 pages\Troubleshooting.lua
 
 # Search over the pages' descriptions, the controls the window draws with, sample previews and feature cards,
@@ -121,6 +124,8 @@ center\CollectionEditors.lua
 center\Home.lua
 center\Healer.lua
 center\CombatDesigns.lua
+center\Auraweave.lua
+center\Timeflow.lua
 center\Canvas.lua
 center\CanvasChrome.lua
 center\CanvasPanels.lua
@@ -149,9 +154,13 @@ center\QualityMarkers.lua
 center\VisualAdapters.lua
 center\QualityEveryday.lua
 center\QualityChat.lua
+center\RuleStudio.lua
+center\RuleStudioSide.lua
 center\ForesightConditions.lua
 center\ForesightAppearance.lua
+center\ForesightStudio.lua
 center\Foresight.lua
+center\LayoutStudio.lua
 center\System.lua
 center\Sidebar.lua
 center\Shell.lua

@@ -1461,8 +1461,7 @@ end
 local function Done(sum)
     CloseAdventure()
     Live.End()
-    TL.Window.Show()
-    TL.Window.OnDone(sum)
+    TL.Live.Finish(sum)
     R.Print("Adventure sweep finished. The Test Lab report is ready to copy.")
 end
 
@@ -1477,14 +1476,13 @@ local function BeginAdventure()
     end
     if not Live.Begin("AC") then return false end
     active = {}
-    if TL.Window.Frame() then TL.Window.Frame():Hide() end
     return true
 end
 
 function S.Start()
     if not BeginAdventure() then return false end
     local ok = TL.Runner.Start(TL.Select({ adventure = true }), { cats = { "adventure" }, onDone = Done })
-    if not ok then active = nil; Live.End(); TL.Window.Show() end
+    if not ok then active = nil; Live.End() end
     return ok
 end
 
@@ -1633,15 +1631,13 @@ function S.StartTracker()
     local run, panel = A.Runs.Current(), A.Tracker.AppearanceFrame()
     if not run or (panel and panel:IsShown()) or A.UI.IsMenuShown(TwichUIAdventureTracker) or not Live.Begin("DT") then return false end
     trackerRun = run
-    local lab = TL.Window.Frame()
-    if lab then lab:Hide() end
     local function DoneTracker(sum)
         A.UI.CloseMenu(TwichUIAdventureTracker)
         A.Tracker.SetAppearanceShown(false)
         if trackerSettingsOpen then R.SettingsUI.Close(); trackerSettingsOpen = nil end
         trackerRun = nil
         Live.End()
-        if sum then TL.Window.OnDone(sum); R.Print("Dungeon Tracker evidence captured.") end
+        if sum then TL.Live.Finish(sum); R.Print("Dungeon Tracker evidence captured.") end
     end
     local ok = TL.Runner.Start(TL.Select({ tracker = true }), { cats = { "tracker" }, onDone = DoneTracker })
     if not ok then DoneTracker() end
@@ -1732,13 +1728,12 @@ function S.StartNavigation()
     local run = A.Runs.Current()
     if not run or not Live.Begin("NAV") then return false end
     navigationRun = run
-    if TL.Window.Frame() then TL.Window.Frame():Hide() end
     local function DoneNavigation(sum)
         A.Routing.ClosePopout()
         W.Hide()
         navigationRun = nil
         Live.End()
-        if sum then TL.Window.OnDone(sum); R.Print("Dungeon navigation evidence captured.") end
+        if sum then TL.Live.Finish(sum); R.Print("Dungeon navigation evidence captured.") end
     end
     local ok = TL.Runner.Start(TL.Select({ navigation = true }), { cats = { "navigation" }, onDone = DoneNavigation })
     if not ok then DoneNavigation() end
@@ -1957,13 +1952,10 @@ function S.StartDesigner()
         Live.End()
         return false
     end
-    local lab = TL.Window.Frame()
-    if lab then lab:Hide() end
     local function Done(sum)
         CloseDesigner()
         Live.End()
-        TL.Window.Show()
-        if sum then TL.Window.OnDone(sum) end
+        if sum then TL.Live.Finish(sum) end
     end
     local cats = { ["tracker-designer"] = true }
     local ok = TL.Runner.Start(TL.Select(cats), { cats = { "tracker-designer" }, onDone = Done })
@@ -1981,7 +1973,7 @@ function S.StartAcceptance()
         CloseDesigner()
         combined = nil
         if summary then Done(summary)
-        else CloseAdventure(); Live.End(); TL.Window.Show() end
+        else CloseAdventure(); Live.End() end
     end
     local ok = TL.Runner.Start(cases, { cats = { "adventure-acceptance" }, onDone = Finish })
     if not ok then Finish() end

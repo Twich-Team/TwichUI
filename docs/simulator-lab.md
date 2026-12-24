@@ -40,7 +40,6 @@ tools/simlab/smoke.sh            # copies the working tree in, opens a page, con
 tools/simlab/interact.sh         # drives one real settings page through its controls, from a clean profile (below)
 tools/simlab/diagnose.sh         # the clock over a 12 s window: baseline, solo, grouped, and the addon-message contract (below)
 tools/simlab/workshop.sh         # the real Workshop window through Crafting, Opportunities and Shopping over fake game data (below)
-tools/simlab/testlab.sh          # the Test Lab window (TwichUI_TestLab) in nine states over synthetic recorded results (docs/testlab.md "The window")
 bash tools/simlab/settings.sh    # capture the actual current settings catalog; handler checks and human screenshot review (below)
 bash tools/simlab/tests/lab_guard.sh   # the lab-path safety check's rejection paths, in disposable folders (below)
 bash tools/simlab/loot.sh        # the Loot Rolls cards, rules, settings pages and placement over synthetic rolls (below)
@@ -98,7 +97,6 @@ build and show their rows, nothing more.
 | `tools/simlab/interact.sh` | After touching `NotifyLook`, the settings Kit or the controls it uses: handler-level behaviour and in-memory state (about 23 s) |
 | `tools/simlab/diagnose.sh` | Only for group/share/timer work: the clock window and message contract (about 15 s) |
 | `tools/simlab/workshop.sh` | After touching the Workshop window, session, planner, prices or scan: values and controls of its three views and the tooltip designer (about 30 s) |
-| `tools/simlab/testlab.sh` | After touching the Test Lab window (`Window.lua`, `Kit.lua`, `View.lua`): nine launches with a screenshot each, the emulated hit test over its controls and a text-fit check (about 1 minute); it loads the Lab with `LoadAddOn` and gives it synthetic results, no case runs |
 | `tests/run.sh` | The project's offline suite; still the main check, and the only one for most logic |
 | `bash tools/simlab/tests/lab_guard.sh` | After touching `lib.sh`, `setup.sh` or `sim.sh` |
 
@@ -765,3 +763,14 @@ serial/parallel parity are recorded in [the audit](testing-verification-audit.md
 Two more limits of the screenshot review: page text draws over dialogs and popovers, which the client layers correctly,
 and the Tooltip Designer poses load the Workshop in the lab so that there are lines to select. An item the client has
 not loaded is named "Unknown" by the simulator; the client returns nothing and TwichUI falls back to its own name.
+
+## Open suite failures (2026-12-24)
+
+`settings`, `interact` and `reminders` pass again (they had fallen behind the Settings Center and the shared design system). Still open, all of which also failed on `main`:
+
+| Suite | State | Cause |
+| --- | --- | --- |
+| `workshop` | `overview` pose 366 of 367 | Step "bank and guild bank: planned with..." reads the seventh Shopping row widget (`SLine` in the scenario), and no such row is shown. Most likely the pooled list draws fewer rows than it used to; not confirmed. Later steps have not run, and the other poses were not rerun after the last fixes. |
+| `auctionproof` | fails | A classified error the run requires (`voice-settings-unsupplied`) no longer appears, so the rule or the run is stale. Not looked into. |
+| `auctionpreview` | fails | A scenario script error ("attempt to index field '?'"); slow to run (over 9 minutes). Not looked into. |
+

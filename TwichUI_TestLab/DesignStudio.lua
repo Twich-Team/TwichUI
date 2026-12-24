@@ -1553,22 +1553,19 @@ function Studio.Capture(mode)
     if not D or not C or session or TL.Runner.Active() or not TL.Live.Begin("DESIGN") then
         R.Print("Start Design Studio capture outside combat with no active Lab run."); return false
     end
-    local lab=TL.Window.Frame()
     local normal = Studio.Frame()
     mode=mode=="focused" and "focused" or "full"
     local plan=mode=="focused" and focusedPoses or poses
     R.Print("Design Studio "..mode.." capture starting ("..#plan.." screenshots). After the completion message, use /reload or log out to save matching diagnostics. Keep the mouse outside the gallery.")
-    session={ lab=lab and lab:IsShown(), normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan }
-    if lab then lab:Hide() end
+    session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan }
     if normal and normal:IsShown() then normal:SetAlpha(0) end
     -- The ordinary studio remains in place. The review is a separate top-level overlay.
     -- Keep the pointer outside the review during the sweep; rendered hover/press poses exercise owned handlers only.
     local function Done(summary)
         CaptureStudio.ResetReview(); CaptureStudio.Close(); TL.Live.End()
         local saved=session; session=nil
-        if summary then TL.Window.OnDone(summary) end
+        if summary then TL.Live.Finish(summary) end
         if saved.normal then saved.normal:SetAlpha(saved.alpha) end
-        if saved.lab and lab then lab:Show() end
         R.Print("Design Studio capture ended. Now use /reload or log out to save the native report. The existing screenshots can be collected again with those diagnostics.")
     end
     local cases={}

@@ -2,7 +2,7 @@
 -- The settings of Return the Favor (a short list of the players who just buffed you; click one to buff them back)
 -- and how each stored value is read. Nothing here touches a frame, an event or a unit: it keeps the saved data,
 -- checks it on the way in and on the way out, and says when something changed. Spells.lua knows the buffs (pure),
--- Watch.lua reads the game, List.lua draws, Unlock.lua is EllesmereUI's mover. docs/return-the-favor.md has the design.
+-- Watch.lua reads the game, List.lua draws. docs/return-the-favor.md has the design.
 --
 -- What is stored (the profile in use, TwichUIDB.ui.buffBack; switch: TwichUIDB.modules.buffBack, off by default):
 --   the settings in DEFAULTS (each checked against LIMITS or CHOICES; an unusable stored value reads as its default

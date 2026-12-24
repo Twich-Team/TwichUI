@@ -23,6 +23,8 @@ local childLists={interface={},combat={},alerts={},adventure={},economy={}}
 local MOVED={gearHints="tooltips",gearReveal="tooltips",adventureRatingTooltips="tooltips"}
 S.movedSettings=MOVED
 local function IsForesight(key) return key=="reminders" or key=="ammoCustom" end
+-- Rule Studio pages need the same three columns: a wider page beside a narrower sidebar, keeping their own header.
+local function IsWide(key) return IsForesight(key) or key=="junkMarking" or key=="lootRules" or key=="magicInventory" or key=="hazardRules" end
 local function Presentation(key)
     if key=="ammoCustom" then return "reminders" end
     if key=="refreshmentShares" then return "mage" end
@@ -101,7 +103,7 @@ local function BackRoute(key, prior)
 end
 local function NavPaint()
     local group = Group(currentKey)
-    local compact=IsForesight(currentKey)
+    local compact=IsWide(currentKey)
     local sw=compact and FORESIGHT_SIDE or SIDEBAR
     U.Place(side,win,8,68,sw-8,HEIGHT-116)
     U.Place(sideRule,win,sw,68,1,HEIGHT-118)
@@ -131,7 +133,7 @@ local function NavPaint()
             y=y+S.NAV_HEIGHT.category+2
             childTop[category.key]=y
             for _,child in ipairs(list) do
-                local chosen=root and root.key==child.route or compact and child.route=="reminders" or false
+                local chosen=root and root.key==child.route or IsForesight(currentKey) and child.route=="reminders" or false
                 child:SetShown(open)
                 child:SetSelected(chosen)
                 if open then
@@ -355,7 +357,7 @@ local function Build()
         guide:ClearAllPoints();guide:Hide();navGuides[key]=guide
         nav[key]=S.NavRow(ctx,navBody,"category",group.label,group.utility and R.DesignTheme.Utility(group.utility,"brass",64) or IconPath(group.icon,64),function() navOpen[key]=nil; S.Open(route) end)
     end
-    local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",mage="Mage",
+    local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",auraweave="Auraweave",timeflow="Timeflow",mage="Mage",
         magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Vendor Restocking",workshop="Workshop",goldLedger="Gold Ledger",gear="Gear Comparison",
         adventure="Adventure Center",chronicle="Journey Chronicle",navigation="Navigation",fishing="Fishing",pins="Pins & Pings",npcs="Vendors & Trainers",guildLocations="Guild Locations",restedxp="RestedXP",
         adventureTracker="Dungeon Tracker",camping="Camping",cozyBag="Cozy Sleeping Bag",reminders="Foresight",notifications="Notifications",hazard="Hazard Alerts",
@@ -379,7 +381,7 @@ local function Build()
         end
     end
     layoutRule=C.Divider(ctx,side)
-    layoutButton=U.Button(side,"Unlock & Layout",12,HEIGHT-181,SIDEBAR-32,function() K.OpenLayoutSetup() end,"primary",38)
+    layoutButton=U.Button(side,"Unlock & Layout",12,HEIGHT-181,SIDEBAR-32,function() S.Open("layoutStudio") end,"primary",38)
     layoutButton:SetIcon(IconPath("settingsLayout",32))
     layoutHint=U.Text(side,"Arrange interface elements", "supporting",16,HEIGHT-139,SIDEBAR-40)
     viewport,content=C.Scroll(ctx,win); viewport:SetPoint("TOPLEFT",SIDEBAR+24,-84); viewport:SetSize(WIDTH-SIDEBAR-57,HEIGHT-136)
@@ -389,6 +391,7 @@ local function Build()
     pageTitle=U.Text(pageHeader,"","windowTitle",60,0,WIDTH-SIDEBAR-120)
     pageDescription=U.Text(pageHeader,"","supporting",60,36,WIDTH-SIDEBAR-120); pageDescription:SetMaxLines(1)
     local pageRule=C.Divider(ctx,pageHeader); U.Place(pageRule,pageHeader,0,59,WIDTH-SIDEBAR-57,1)
+    pageRule:ClearAllPoints();pageRule:SetPoint("TOPLEFT",0,-59);pageRule:SetPoint("TOPRIGHT",0,-59)   -- as wide as the page
     pageHeader:Hide()
     local bottom=C.Divider(ctx,win); bottom:SetPoint("BOTTOMLEFT",10,45); bottom:SetPoint("BOTTOMRIGHT",-10,45)
     footer=C.Text(ctx,win,"supporting","Changes are saved as you configure.","supportText"); footer:SetPoint("BOTTOMLEFT",18,16); footer:SetWidth(WIDTH-550); footer:SetMaxLines(1)
@@ -424,7 +427,7 @@ local function View(key)
     key=Presentation(key)
     local w=views[key]
     if w then return w end
-    w=C.Frame(ctx,"Frame",content); w:SetPoint("TOPLEFT"); w:SetWidth(IsForesight(key) and FORESIGHT_WIDTH or WIDTH-SIDEBAR-57); w:SetHeight(1); w:Hide()
+    w=C.Frame(ctx,"Frame",content); w:SetPoint("TOPLEFT"); w:SetWidth(IsWide(key) and FORESIGHT_WIDTH or WIDTH-SIDEBAR-57); w:SetHeight(1); w:Hide()
     w.centerWorkspace=true; w.width=w:GetWidth(); w.page=key; w.ctx=ctx; w.refreshers={}; w.focus={}; w.review={}
     if key=="reminders" then w.height=FORESIGHT_HEIGHT;w.footer=foresightFooter end
     function w:Refresh()
@@ -508,7 +511,7 @@ function S.Open(key,rowId)
     end
     if pageShare then pageShare.group=group;pageShare:SetShown(group and true or false) end
     local full=IsForesight(key)
-    local narrow=IsForesight(key)
+    local narrow=IsWide(key)
     local x=narrow and FORESIGHT_SIDE+12 or SIDEBAR+24
     U.Place(viewport,win,x,full and 68 or 84+headerOffset,current.width,full and FORESIGHT_HEIGHT or HEIGHT-136-headerOffset)
     local headerHeight=feature and 124 or 65

@@ -85,7 +85,7 @@ end)
 ---------------------------------------------------------------------------
 Pure("crafting.reference.allocation", function(t)
     local W = t.W
-    if not (FX and REF and FX.Crafting) then t:Skip("the fixtures or the reference model are not loaded") end
+    if not (FX and REF and FX.Crafting) then t:Unavailable("the fixtures or the reference model are not loaded") end
     for i = 1, 24 do
         local seed = 7500000 + i
         local rng = FX.Rng(seed)
@@ -108,7 +108,7 @@ end)
 ---------------------------------------------------------------------------
 Pure("crafting.reference.shopping", function(t)
     local W = t.W
-    if not (FX and REF and FX.Crafting) then t:Skip("the fixtures or the reference model are not loaded") end
+    if not (FX and REF and FX.Crafting) then t:Unavailable("the fixtures or the reference model are not loaded") end
     local compared = 0
     for i = 1, 8 do
         local seed = 7510000 + i
@@ -144,7 +144,7 @@ end)
 Pure("crafting.reference.estimate", function(t)
     local W = t.W
     local PR = W.Prices
-    if not (FX and REF and FX.Economy) then t:Skip("the fixtures or the reference model are not loaded") end
+    if not (FX and REF and FX.Economy) then t:Unavailable("the fixtures or the reference model are not loaded") end
     local function Text(e)
         local f = {}
         for _, k in ipairs({ "state", "why", "cost", "missing", "outMin", "outMax", "unit", "sellLow", "sellHigh", "netLow", "netHigh", "profitLow", "profitHigh", "oldest", "incomplete", "cheapest" }) do
@@ -178,7 +178,7 @@ end)
 ---------------------------------------------------------------------------
 local function Planner(t)
     local CP = t.W.CraftPlanner
-    if not CP then t:Skip("the multilevel planner (CraftPlanner.lua) is not loaded") end
+    if not CP then t:Unavailable("the multilevel planner (CraftPlanner.lua) is not loaded") end
     return CP
 end
 local function E(item, qty, crafts, id) return { id = id or (900 + item), name = "Final", crafts = crafts or 1, mats = { { item = item, qty = qty } }, outItem = 9999, outMin = 1, outMax = 1 } end
@@ -283,7 +283,7 @@ end)
 
 Pure("crafting.planner.reference", function(t)
     local CP = Planner(t)
-    if not (FX and FX.Chain and REF and REF.ChainPlan) then t:Skip("the chain fixtures or the reference model are not loaded") end
+    if not (FX and FX.Chain and REF and REF.ChainPlan) then t:Unavailable("the chain fixtures or the reference model are not loaded") end
     local compared = 0
     for i = 1, 16 do
         local seed = 7540000 + i
@@ -317,7 +317,7 @@ end)
 ---------------------------------------------------------------------------
 local function Strat(t)
     local St = t.W.Strategy
-    if not (St and t.W.CraftPlanner) then t:Skip("the strategy (Strategy.lua) is not loaded") end
+    if not (St and t.W.CraftPlanner) then t:Unavailable("the strategy (Strategy.lua) is not loaded") end
     return St
 end
 -- Shopping-shaped rows from a plan: the adapter's input is the combined materials of the queue (Materials.Rows) and the planner's own input

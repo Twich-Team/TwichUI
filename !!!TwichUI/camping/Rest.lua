@@ -64,16 +64,8 @@ function RB.Position()
     return DEFAULT_X, DEFAULT_Y
 end
 
--- Where the bar goes now: the saved place or, while EllesmereUI's Unlock Mode is in charge of it (camping/Unlock.lua), the
--- place its stand-in is at. Same coordinates either way.
-function RB.Placement()
-    local U = RB.Unlock
-    if U then
-        local x, y = U.Offset()
-        if x then return x, y end
-    end
-    return RB.Position()
-end
+-- Where the bar goes now.
+function RB.Placement() return RB.Position() end
 
 local function Place(f)
     local x, y = RB.Placement()
@@ -90,10 +82,9 @@ function RB.SetPosition(x, y)
 end
 function RB.ResetPosition()
     RB.SetPosition(nil)
-    if RB.Unlock then RB.Unlock.Reset() end
 end
 
--- The bar's size, for the stand-in EllesmereUI moves.
+-- The bar's size, for Unlock Mode.
 function RB.Footprint() return C.Get("restWidth"), C.Get("restHeight") end
 
 -- EllesmereUI's stand-in moved: the bar (a plain frame, so also in combat) goes where it is.
@@ -291,7 +282,6 @@ local function Layout()
     track.time:SetJustifyH("RIGHT")
     frame:SetAlpha(C.Get("restOpacity") / 100)
     drawn = {}
-    if RB.Unlock then RB.Unlock.Sync() end
 end
 
 -- Draws a view: the fill, its colour, the label and the timer.
@@ -485,8 +475,6 @@ local function BuildMover()
 end
 
 local function ShowMover(shown)
-    -- One mover for the place: when EllesmereUI's Unlock Mode is in charge of it, this outline stays away.
-    if shown and RB.Unlock and RB.Unlock.Drives() then shown = false end
     if shown and Enabled() then
         editing = true
         Build()
@@ -507,7 +495,6 @@ end
 function RB.Moving() return moving end
 function RB.StartMove()
     if not Enabled() then return false, "off" end
-    if RB.Unlock and RB.Unlock.Drives() then return false, "unlock" end
     moving = true
     ShowMover(true)
     return true
@@ -545,7 +532,6 @@ function RB.Refresh()
     Subscribe()
     local on = Enabled()
     Listen(on)
-    if RB.Unlock then RB.Unlock.Refresh() end
     if not on then
         st = S.RestNew()
         preview, editing, moving = nil, false, false
@@ -554,11 +540,9 @@ function RB.Refresh()
         return
     end
     HookEditMode()
-    if RB.Unlock then RB.Unlock.Refresh() end
     if frame then Layout() end
     if mover and mover:IsShown() then mover:SetSize(C.Get("restWidth"), C.Get("restHeight")); Place(mover) end
     if EditModeActive() and not editing then ShowMover(true) return end
-    if moving and RB.Unlock and RB.Unlock.Drives() then ShowMover(false) end
     Look()
 end
 
