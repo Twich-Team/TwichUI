@@ -135,10 +135,11 @@ local function Initializer(scope, family)
         end
     end
     local countOptions
-    if style.stacks and style.name and style.stackPlace=="name" then
+    if style.stacks and style.name and (style.stackPlace=="name" or style.stackPlace=="before") then
         local made,formatter=pcall(function()
             local f=C_StringUtil.CreateNumericRuleFormatter()
-            f:SetBreakpoints({{threshold=0,format=""},{threshold=2,format="(%d)"}})
+            f:SetBreakpoints({{threshold=0,format=""},
+                {threshold=2,format=style.stackPlace=="before" and "(%d) " or "(%d)"}})
             return f
         end)
         if made then countOptions={formatter=formatter}

@@ -154,7 +154,7 @@ local function Build()
     Shared("fontPlate", "Text background", "slider", "A soft plate behind each piece of text. 0 is none. It fills the text's slot.")
     Shared("fontPlateColor", "Text background color", "color")
     Shared("fontAlign", "Text alignment", "choice")
-    Row("whole", "stackPlace", "Stack count position", "choice", "Its own place, or after the spell name, as Renew (4).", nil, "barStackPlace", "Text")
+    Row("whole", "stackPlace", "Stack count position", "choice", "Its own place, or with the spell name. After the name, very long names can reach the time left; before it, they shorten.", nil, "barStackPlace", "Text")
 
     Row("whole", "motion", "Motion", "choice")
     Page.headings[Id("motion")] = "Motion and ink"
@@ -207,7 +207,7 @@ local function Build()
         local key, label = region[1], region[2]
         Row(key, key, region[3], "check")
         if key == "stacks" then
-            Row(key, "stackPlace", "Stack count position", "choice", "Its own place, or after the spell name, as Renew (4).")
+            Row(key, "stackPlace", "Stack count position", "choice", "Its own place, or with the spell name. After the name, very long names can reach the time left; before it, they shorten.")
         end
         Row(key, key .. "Style", "Its own text style", "check", "Off follows the text settings for all bars. Changing anything below turns it on.")
         -- Always editable: a part shows the shared value until it is changed, which gives it its own copy.

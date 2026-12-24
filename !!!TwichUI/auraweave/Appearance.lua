@@ -29,7 +29,7 @@ function A.Layout(width, style)
     local w, h = Number(width,240,100,700), Number(s.height,18,14,48)
     local nameOn, timeOn, stacksOn = s.name ~= false, s.duration ~= false, s.stacks ~= false
     -- A count that reads after the name takes no place of its own.
-    local joined = s.stackPlace == "name" and stacksOn and nameOn
+    local joined = (s.stackPlace == "name" or s.stackPlace == "before") and stacksOn and nameOn and s.stackPlace
     local stacksShown = stacksOn
     if joined then stacksOn = false end
     local count = (nameOn and 1 or 0) + (timeOn and 1 or 0) + (stacksOn and 1 or 0)
@@ -189,12 +189,20 @@ function A.Apply(regions, width, style, polarity)
         -- to itself: nothing here measures them.
         local name, count, zone = regions.name, regions.stacks, g.zones.name
         name:ClearAllPoints()
-        name:SetPoint("LEFT",p,"TOPLEFT",zone.x,-g.height/2)
-        name:SetWidth(0)
         count:ClearAllPoints()
-        count:SetPoint("LEFT",name,"RIGHT",3,0)
         count:SetWidth(0)
         count:SetJustifyH("LEFT")
+        if g.joined == "before" then
+            -- The count leads, and the name keeps a right edge, so it shortens before the time left.
+            count:SetPoint("LEFT",p,"TOPLEFT",zone.x,-g.height/2)
+            name:SetPoint("LEFT",count,"RIGHT",0,0)
+            name:SetPoint("RIGHT",p,"TOPLEFT",zone.x+zone.w,-g.height/2)
+            name:SetJustifyH("LEFT")
+        else
+            name:SetPoint("LEFT",p,"TOPLEFT",zone.x,-g.height/2)
+            name:SetWidth(0)
+            count:SetPoint("LEFT",name,"RIGHT",3,0)
+        end
     end
     Edges(regions.edges,bar,paint.border,s,s.borderColor,Number(s.borderThickness,1,1,3))
     Edges(regions.iconEdges,regions.icon,s.icon ~= false and s.iconBorder == true,s,s.iconBorderColor,math.min(Number(s.iconBorderThickness,1,1,3),math.max(1,g.zones.icon.w)))

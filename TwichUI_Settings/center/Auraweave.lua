@@ -96,7 +96,9 @@ local function Sample(parent)
             regions.bar:SetMinMaxValues(0, 1)
             regions.icon:SetTexture(data.icon)
             regions.name:SetText(data.name)
-            regions.stacks:SetText(data.stacks > 1 and (regions.geometry.joined and "(%d)" or "%d"):format(data.stacks) or "")
+            local joined = regions.geometry.joined
+            local count = joined == "before" and "(%d) " or joined and "(%d)" or "%d"
+            regions.stacks:SetText(data.stacks > 1 and count:format(data.stacks) or "")
             live[#live + 1] = row
             if E then
                 if Still() then E.Stop(regions)
@@ -114,8 +116,14 @@ local function Sample(parent)
                 if z and z.shown ~= false and Config.Get(key, data.polarity) and z.w > 0
                     and (key ~= "stacks" or data.stacks > 1) then
                     local x, wide = z.x, z.w
-                    if g.joined and key == "name" then wide = math.min(wide, regions.name:GetStringWidth() + 2)
-                    elseif g.joined and key == "stacks" then x = x + regions.name:GetStringWidth() + 3 end
+                    local counted = data.stacks > 1 and regions.stacks:GetStringWidth() or 0
+                    if g.joined == "before" then
+                        if key == "name" then x, wide = x + counted, math.min(wide - counted, regions.name:GetStringWidth() + 2)
+                        elseif key == "stacks" then wide = counted end
+                    elseif g.joined then
+                        if key == "name" then wide = math.min(wide, regions.name:GetStringWidth() + 2)
+                        elseif key == "stacks" then x, wide = x + regions.name:GetStringWidth() + 3, counted end
+                    end
                     parts[#parts + 1] = { key = key .. ":" .. i, object = key, element = key, title = NAMES[key],
                         x = x, y = y + z.y, w = wide, h = z.h, level = 13 }
                 end
