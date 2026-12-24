@@ -1158,10 +1158,11 @@ if R.Profiles and R.Profiles.OnApply then
             Close()
             R.Print("Unlock Mode closed: the profile changed. Unsaved moves were dropped.")
         end
-        C_Timer.After(1, U.ApplyAnchors)
+        C_Timer.After(1, function() U.Rescue() U.ApplyAnchors() end)
     end)
 end
 R:On("PLAYER_LOGIN", function() C_Timer.After(2, function()
     if InCombat() then return end
+    U.Rescue()
     U.ApplyAnchors()
 end) end)

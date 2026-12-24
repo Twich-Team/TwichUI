@@ -77,14 +77,23 @@ local function Measured(preview, fallback)
     local probe
     return function(v)
         if probe == nil then
-            stage = stage or CreateFrame("Frame", nil, UIParent)
-            stage:Hide()
+            if not stage then
+                -- anchored and sized although never shown: an unplaced parent can give its children nonsense sizes
+                stage = CreateFrame("Frame", nil, UIParent)
+                stage:SetSize(16, 16)
+                stage:SetPoint("CENTER")
+                stage:Hide()
+            end
             local ok, made = pcall(preview, stage)
             probe = ok and made or false
         end
         if probe then
             local ok, w, h = pcall(probe.Update, probe, v)
-            if ok and type(w) == "number" and w > 1 and type(h) == "number" and h > 1 then return w, h end
+            -- a size no screen could hold is a measuring fault, not a size
+            local sw, sh = ScreenSize()
+            if ok and type(w) == "number" and w > 1 and w <= sw * 2 and type(h) == "number" and h > 1 and h <= sh * 2 then
+                return w, h
+            end
         end
         return fallback(v)
     end
@@ -273,8 +282,9 @@ if R.LootRolls then
             card = card or R.LootCards.NewCard(holder, { preview = true })
             card:ClearAllPoints()
             card:SetPoint("TOPLEFT")
-            R.LootCards.Draw(card, R.LootCards.SampleView("manual"))
-            return card:GetWidth(), card:GetHeight(), v.scale / 100
+            -- the height the card worked out for itself, not one read back from the frame
+            local height = R.LootCards.Draw(card, R.LootCards.SampleView("manual"))
+            return card:GetWidth(), height or card:GetHeight(), v.scale / 100
         end
     end)
     local Size = Measured(Card, function(v) return 384 * v.scale / 100, 150 * v.scale / 100 end)
@@ -626,6 +636,8 @@ local function Auraweave(id, name, P, key, on)
             AW.Set(Name("anchor"), "manual") AW.Set(Name("x"), x) AW.Set(Name("y"), y)
             AW.EndEdit()
         end,
+        -- until it is placed by hand it sits on a unit frame, which may not be there yet
+        follows = function() return not P.Resolve().manual end,
         default = function() return 0, 6 end,
         size = Size,
         owner = function()

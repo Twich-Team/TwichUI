@@ -60,6 +60,26 @@ function U.SavedGroups()
     return out
 end
 
+-- Brings a centre that is off the screen (or not a number) back onto it. A place with its centre on the screen is
+-- left exactly as it is, even where its box reaches past an edge.
+function U.Keep(x, y, w, h, sw, sh)
+    local function Bad(n, half) return type(n) ~= "number" or n ~= n or math.abs(n) > half end
+    if not (Bad(x, sw / 2) or Bad(y, sh / 2)) then return x, y, false end
+    if type(x) ~= "number" or x ~= x then x = 0 end
+    if type(y) ~= "number" or y ~= y then y = 0 end
+    x, y = U.Clamp(x, y, w, h, sw, sh)
+    return U.Round(x), U.Round(y), true
+end
+
+local function KeepAll(d)
+    for _, v in pairs(d.values) do v.x, v.y = U.Keep(v.x, v.y, v.w, v.h, d.sw, d.sh) end
+end
+
+local function Settle(self)
+    self.missing = U.Resolve(self.anchors, self.values, self.sw, self.sh)
+    KeepAll(self)
+end
+
 -- A session over the elements there are now.
 function U.NewDraft(screenW, screenH)
     local d = setmetatable({ sw = screenW, sh = screenH, profile = Profile(), values = {}, undo = {}, redo = {} }, D)
@@ -68,11 +88,12 @@ function U.NewDraft(screenW, screenH)
         v.x, v.y = spec.position()
         for _, f in ipairs(spec.fields) do v[f.key] = f.get() end
         v.w, v.h = spec.size(v)
+        v.x, v.y = U.Keep(v.x, v.y, v.w, v.h, screenW, screenH)
         d.values[spec.id] = v
     end
     d.anchors, d.groups = U.SavedAnchors(), U.SavedGroups()
     d.original = { values = Copy(d.values), anchors = Copy(d.anchors), groups = Copy(d.groups) }
-    d.missing = U.Resolve(d.anchors, d.values, d.sw, d.sh)
+    Settle(d)
     return d
 end
 
@@ -80,7 +101,7 @@ function D:State() return { values = Copy(self.values), anchors = Copy(self.anch
 
 local function Restore(self, state)
     self.values, self.anchors, self.groups = Copy(state.values), Copy(state.anchors), Copy(state.groups)
-    self.missing = U.Resolve(self.anchors, self.values, self.sw, self.sh)
+    Settle(self)
 end
 
 -- Call before a change. Changes with the same key in quick succession (a drag, held arrows) are one step.
@@ -115,8 +136,6 @@ function D:Locked(id)
     local spec = U.Get(id)
     return not spec or not self.values[id] or U.Owner(spec).locked == true
 end
-
-local function Settle(self) self.missing = U.Resolve(self.anchors, self.values, self.sw, self.sh) end
 
 -- What an anchor points at: another element, or a screen edge.
 function D:Target(id) return self.values[id] or (U.ScreenTarget(id, self.sw, self.sh)) end
@@ -326,7 +345,7 @@ function D:Rebase()
             self.values[id], self.original.values[id] = Copy(now), Copy(now)
         end
     end
-    if changed then self.missing = U.Resolve(self.anchors, self.values, self.sw, self.sh) end
+    if changed then Settle(self) end
     return changed
 end
 
@@ -353,7 +372,10 @@ function D:Commit()
                 end
                 -- after the fields: a new scale or size can change how the place is converted and saved
                 if locked then return end
-                if v.x ~= old.x or v.y ~= old.y or v.w ~= old.w or v.h ~= old.h then spec.setPosition(v.x, v.y, v, old) end
+                if v.x ~= old.x or v.y ~= old.y or v.w ~= old.w or v.h ~= old.h then
+                    local x, y = U.Keep(v.x, v.y, v.w, v.h, self.sw, self.sh)
+                    spec.setPosition(x, y, v, old)
+                end
             end)
             if ok then count = count + 1 else failed = err R.Fault("unlock mode", err) end
         end
@@ -369,6 +391,32 @@ function D:Commit()
     self.original = self:State()
     self.undo, self.redo, self.lastKey = {}, {}, nil
     return true, count
+end
+
+-- Brings any saved place whose centre is off the screen back onto it (after a login or a profile change). Places on
+-- the screen are not rewritten. Out of combat only. Returns how many were moved.
+function U.Rescue()
+    if InCombat() then return 0 end
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    if not (sw and sh and sw > 0 and sh > 0) then return 0 end
+    local moved = 0
+    for _, spec in ipairs(U.Elements()) do
+        local ok, err = pcall(function()
+            if U.Owner(spec).locked or spec.follows and spec.follows() then return end
+            local v = {}
+            for _, f in ipairs(spec.fields) do v[f.key] = f.get() end
+            v.w, v.h = spec.size(v)
+            local x, y = spec.position()
+            local nx, ny, off = U.Keep(x, y, v.w, v.h, sw, sh)
+            if off then
+                v.x, v.y = nx, ny
+                spec.setPosition(nx, ny, v)
+                moved = moved + 1
+            end
+        end)
+        if not ok then R.Fault("unlock rescue", err) end
+    end
+    return moved
 end
 
 -- Puts anchored elements back against their targets (after a login or a profile change, when a target may have been
