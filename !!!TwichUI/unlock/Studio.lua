@@ -104,12 +104,44 @@ local function Fit(value, was, now)
 end
 S.Fit = Fit
 
+-- The layout's groups, with the untouched members of the current ones put back: beside the members they were grouped
+-- with when the layout still groups those, else together.
+local function KeepGroups(wanted, current, Untouched)
+    local groups, at = {}, {}
+    for _, g in ipairs(wanted) do
+        if type(g) == "table" then
+            local list = U.Copy(g)
+            groups[#groups + 1] = list
+            for _, id in ipairs(list) do at[id] = list end
+        end
+    end
+    for _, g in ipairs(current) do
+        local host, left = nil, {}
+        for _, id in ipairs(g) do
+            host = host or at[id]
+            if Untouched(id) and not at[id] then left[#left + 1] = id end
+        end
+        if not host and #left > 1 then host = {} groups[#groups + 1] = host end
+        if host then
+            for _, id in ipairs(left) do host[#host + 1] = id at[id] = host end
+        end
+    end
+    return groups
+end
+
 -- A draft holding the layout: nothing is written until it is committed. Unknown elements and settings are ignored;
 -- values are held to each setting's limits.
 local function DraftFor(entry)
     local d = U.NewDraft(Screen())
+    local elements = type(entry.elements) == "table" and entry.elements or {}
+    -- What the layout can't speak for (locked, not present, or not in it) keeps its anchor and its group.
+    local function Untouched(id) return d:Locked(id) or elements[id] == nil end
+    local anchored, grouped = d.anchors, d.groups
     d.anchors = {}
-    for id, e in pairs(type(entry.elements) == "table" and entry.elements or {}) do
+    for id, a in pairs(anchored) do
+        if Untouched(id) then d.anchors[id] = a end
+    end
+    for id, e in pairs(elements) do
         local spec = U.Get(id)
         if spec and d.values[id] and type(e) == "table" and not U.Owner(spec).locked then
             for _, f in ipairs(spec.fields) do
@@ -133,7 +165,7 @@ local function DraftFor(entry)
             d.anchors[id] = U.Copy(a)
         end
     end
-    d.groups = U.Copy(type(entry.groups) == "table" and entry.groups or {})
+    d.groups = KeepGroups(type(entry.groups) == "table" and entry.groups or {}, grouped, Untouched)
     d.missing = U.Resolve(d.anchors, d.values, d.sw, d.sh)
     return d
 end
