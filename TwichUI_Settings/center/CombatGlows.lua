@@ -288,12 +288,16 @@ S.Register("barGlowsSpells",function(w)
     U.Section(alerts,"Notification",0,234,bodyW)
     local message=C.Check(ctx,alerts,"Show a message",false,function(v) SetField("message",v) end,true)
     U.Place(message,alerts,0,274,bodyW,30); controls.message=message
-    Drop(alerts,"sound","Alert sound",320,function()
-        local out={{value=BG.NO_SOUND,label="None"}}
-        local sound=Style().sound
-        for _,c in ipairs(R:SoundChoices(sound~=BG.NO_SOUND and sound or nil)) do out[#out+1]={value=c[1],label=c[2]} end
+    local function Sounds()
+        local out={{id=BG.NO_SOUND,name="None",category="Silent"}}
+        local sound=key and Style().sound
+        for _,c in ipairs(R:SoundChoices(sound and sound~=BG.NO_SOUND and sound or nil)) do
+            out[#out+1]={id=c[1],name=c[2],path=R:ResolveSound(c[1]),category="Sounds"}
+        end
         return out
-    end)
+    end
+    Field(alerts,"sound","Alert sound",320,C.MediaSelector(ctx,alerts,cw,"sound",BG.NO_SOUND,
+        function(v) SetField("sound",v) end,{onlyEntries=true,entries=Sounds,default=BG.NO_SOUND}))
     local play=U.Button(alerts,"Play selected sound",0,366,bodyW,function()
         local path=R:ResolveSound(Style().sound)
         if path and PlaySoundFile then PlaySoundFile(path,"SFX") end

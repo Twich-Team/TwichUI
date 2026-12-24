@@ -358,7 +358,8 @@ function U.MediaForRow(row)
     elseif id:find("bgtexture",1,true) or id:find("backgroundtexture",1,true) then mediaKind,role="texture","background"
     elseif id:find("texture",1,true) then mediaKind,role="texture","fill"
     elseif id:match("font$") or id:match("fontname$") then mediaKind="font"
-    elseif id:find("sound",1,true) then mediaKind="sound" end
+    elseif id:find("sound",1,true) or id:find("chime",1,true)
+        or id:find("uifeedback",1,true) and not id:find("volume",1,true) then mediaKind="sound" end
     if not mediaKind then return end
     local function Entries()
         local out,valid={},0
