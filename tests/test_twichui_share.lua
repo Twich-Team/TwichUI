@@ -388,10 +388,10 @@ local byId = {}
 for _, g in ipairs(plan.groups) do byId[g.id] = g end
 Check(byId.food and byId.food.state == "changed" and #byId.food.changes >= 5, "Food and drink shows its changes")
 Check(byId.gearWeights and byId.gearWeights.state == "changed" and byId.gearWeights.scope == "account", "stat weights are shown as account-wide")
-do   -- an empty list (Custom ammunition) and an unused look (Pin appearance) are left out, and said
+do   -- an empty list (Custom ammunition) , no saved layouts and an unused look (Pin appearance) are left out, and said
   local absent = {}
   for _, name in ipairs(plan.absent) do absent[name] = true end
-  Check(#plan.absent == 5 and absent["Pin appearance"] and absent["Known ammunition"] and absent["Hazard alert rules"]
+  Check(#plan.absent == 6 and absent["Saved screen layouts"] and absent["Pin appearance"] and absent["Known ammunition"] and absent["Hazard alert rules"]
     and absent["Timeflow ability choices"] and absent["Auraweave buff, debuff and player bar looks"], "what the sender left out is said: " .. table.concat(plan.absent, ","))
 end
 local beforeApply = Copy(B.TwichUIDB)

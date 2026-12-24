@@ -282,6 +282,22 @@ local function Plain(t, depth, count)
     return true
 end
 
+-- A received layout or preset as this addon would store it, or nil when it is not one. Used by codes and sharing.
+function S.Clean(kind, data)
+    if not (type(data) == "table" and Plain(data, 1, { 0 })) then return nil end
+    if kind == "layout" then
+        if type(data.elements) ~= "table" then return nil end
+        return { name = CleanName(data.name) or "Shared layout", elements = data.elements,
+            anchors = type(data.anchors) == "table" and data.anchors or {}, groups = type(data.groups) == "table" and data.groups or {} }
+    end
+    if type(data.switches) ~= "table" then return nil end
+    return { name = CleanName(data.name) or "Shared preset", switches = data.switches }
+end
+
+-- Adds a cleaned layout under a free name. Returns the stored entry, or false and why.
+function S.Keep(kind, entry) return Add(kind, U.Copy(entry)) end
+S.MAX = MAX
+
 function S.Import(text)
     text = tostring(text or ""):gsub("%s", "")
     local serial, deflate = Libs()
@@ -292,16 +308,9 @@ function S.Import(text)
     local raw = bytes and deflate:DecompressDeflate(bytes)
     if not raw or #raw > 100000 then return false, "damaged" end
     local ok, fine, data = pcall(serial.Deserialize, serial, raw)
-    if not (ok and fine and type(data) == "table" and Plain(data, 1, { 0 })) then return false, "damaged" end
-    local entry
-    if kind == "layout" then
-        if type(data.elements) ~= "table" then return false, "damaged" end
-        entry = { name = data.name, elements = data.elements,
-            anchors = type(data.anchors) == "table" and data.anchors or {}, groups = type(data.groups) == "table" and data.groups or {} }
-    else
-        if type(data.switches) ~= "table" then return false, "damaged" end
-        entry = { name = data.name, switches = data.switches }
-    end
+    if not (ok and fine) then return false, "damaged" end
+    local entry = S.Clean(kind, data)
+    if not entry then return false, "damaged" end
     local added, why = Add(kind, entry)
     if not added then return false, why end
     return true, kind, added
