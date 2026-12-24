@@ -101,6 +101,16 @@ local function Build(regions)
     fx.warm.glow:SetPoint("TOPLEFT",fill,"TOPLEFT",0,0)
     fx.warm.glow:SetPoint("BOTTOMRIGHT",fill,"BOTTOMRIGHT",0,0)
     fx.warm.glow:SetAlpha(0)
+    -- The finishing flare. The game never says when a live effect ends, and takes the bar away as it does. So the
+    -- flare rides the moving edge and a soft mask at the draining end lets it show only as the edge arrives there:
+    -- it blooms in the bar's last moments. A dispel or a new target never drains the bar, so never flashes it.
+    local finish=Child(bar,2)
+    fx.finish=finish
+    fx.finishMask=finish:CreateMaskTexture()
+    Wrap(fx.finishMask,[[ink\glow.tga]])
+    fx.burst=Layer(finish,5,[[ink\glow.tga]],{fx.finishMask})
+    fx.streak=Layer(finish,6,[[fx\edge_shimmer.tga]],{fx.finishMask})
+    fx.core=Layer(finish,7,[[ink\tip.tga]],{fx.finishMask})
     return fx
 end
 
@@ -148,6 +158,7 @@ function E.Apply(regions,width,style,polarity)
     local reverse=s.fillDirection=="reverse"
     local minimal=s.fillTexture=="minimal" or s.preset=="minimal"
     local bar=regions.bar
+    local still=not E.Enabled(s,false)
     -- Added light washes out to white over a bright scene. With little backing to hold it, the layers are laid
     -- over the world in their own color instead, and lifted less toward white.
     local kr,kg,kb,ka=Color(s.fillBackColor,"FF000000")
@@ -155,7 +166,8 @@ function E.Apply(regions,width,style,polarity)
     local open=back<.5
     local white=open and .35 or 1
     local function Tint(tex,amount) tex:SetVertexColor(Lift(r,gr,b,amount*white)) end
-    for _,tex in ipairs({fx.under,fx.filaments,fx.counter,fx.motes,fx.deep,fx.shimmer,fx.halo,fx.tip}) do
+    for _,tex in ipairs({fx.under,fx.filaments,fx.counter,fx.motes,fx.deep,fx.shimmer,fx.halo,fx.tip,
+        fx.burst,fx.streak,fx.core}) do
         tex:SetBlendMode(open and "BLEND" or "ADD")
     end
     for _,tex in ipairs(fx.sparks) do tex:SetBlendMode(open and "BLEND" or "ADD") end
@@ -232,13 +244,23 @@ function E.Apply(regions,width,style,polarity)
         Tint(spark,.55)
         spark:SetShown(s.motes~=false and not minimal and i<=math.floor(#SPARKS*strength+.5))
     end
+    fx.finish:SetShown(s.endFlash~=false and not still)
+    fx.finishMask:ClearAllPoints()
+    fx.finishMask:SetSize(h*3.6,h*3.6)
+    fx.finishMask:SetPoint("CENTER",bar,reverse and "RIGHT" or "LEFT",0,0)
+    for tex,size in pairs({ [fx.burst]={h*3,h*3,.35}, [fx.streak]={h*TILE,h*1.6,.6}, [fx.core]={h*2.2,h*2.2,.85} }) do
+        tex:ClearAllPoints()
+        tex:SetSize(size[1],size[2])
+        tex:SetPoint("CENTER",fx.fill,near,0,0)
+        tex:SetVertexColor(Lift(r,gr,b,size[3])); tex:SetAlpha(gain)
+    end
     fx.flash:ClearAllPoints(); fx.flash:SetAllPoints(bar)
     fx.flash:SetVertexColor(Lift(r,gr,b,.60))
     local wr,wg,wb=Color(s.lowTimeColor,"FFFFC078")
     fx.warm.glow:SetVertexColor(wr,wg*.72,wb*.45)
     fx.warm:SetShown(false)
     fx.style={width=w,height=h,full=full,motion=s.motion or "enhanced",strength=strength,reverse=reverse,minimal=minimal,
-        still=not E.Enabled(s,false),assign=s.assignmentFlash~=false,gain=gain}
+        still=still,assign=s.assignmentFlash~=false,gain=gain}
     return fx
 end
 
@@ -300,6 +322,9 @@ function E.Animations(regions)
         end
     end
     Keep(Alpha(fx.warm.glow,.05,s.gain*(.30+.40*s.strength),.55,true))
+    -- a quick flicker, so the flare reads as a burst rather than a lamp
+    Keep(Alpha(fx.burst,s.gain,s.gain*.55,.16,true))
+    Keep(Alpha(fx.core,s.gain,s.gain*.70,.11,true))
     if s.assign then out.assigned[1]=Alpha(fx.flash,s.gain*(.55+.45*s.strength),0,.55,false) end
     return out
 end

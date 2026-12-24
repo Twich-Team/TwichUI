@@ -162,3 +162,9 @@ An optional second set above the player frame (`playerEnabled`, off by default),
 native and position code for unit `player`, on EllesmereUIUnitFrames_Player or PlayerFrame. It has its own
 filters, limits and placement, shares hidden spells, default ignores and spell colors, and draws the target
 bars' style unless the "Player bars" style scope changes something.
+
+## Finishing flash
+
+`endFlash` (on by default). Addons are not told when a live aura ends and the button hides at once, so the
+flare is anchored to the bar's draining edge and masked to the empty end: it shows only in the last few
+percent of the duration, and never on a dispel or target change. It is hidden with motion off.

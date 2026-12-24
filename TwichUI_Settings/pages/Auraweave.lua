@@ -172,6 +172,8 @@ local function Build()
     Page.headings[Id("motes")] = "Motion and ink"
     Row("whole", "assignmentFlash", "Flash on a new effect", "check", "A short burst when the effect lands or you change target.")
     Page.headings[Id("assignmentFlash")] = "Motion and ink"
+    Row("whole", "endFlash", "Flash when an effect runs out", "check", "A bright burst in the bar's last moments. Not on a dispel or a new target. Off with motion off.")
+    Page.headings[Id("endFlash")] = "Motion and ink"
     Row("fill", "fillTexture", "Fill texture", "choice")
     Row("fill", "palette", "Fill color", "choice", "Helpful / harmful uses the two group colors.")
     Row("fill", "spellColors", "Color by spell", "check", "Gives known spells, such as Holy Fire and Power Word: Shield, their own color while the default colors are kept.")

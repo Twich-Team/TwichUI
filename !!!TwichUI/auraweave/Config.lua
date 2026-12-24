@@ -41,7 +41,7 @@ local additions = {
     groupSpacing=4,fillOpacity=100,iconSize=0,iconGap=2,iconInset=7,borderThickness=1,
     iconBorderThickness=1,motionIntensity=50,warningSeconds=3,
     iconBorder=false,fontShadow=true,edgeGlow=true,wisps=true,motes=true,
-    assignmentFlash=true,lowTimeColorEnabled=true,spellColors=true,
+    assignmentFlash=true,endFlash=true,lowTimeColorEnabled=true,spellColors=true,
     backgroundColor="FFFFFFFF",fillColor="FFFFFFFF",helpfulColor="FF3CDB1C",harmfulColor="FFB11CF2",
     borderColor="FF70513B",iconBorderColor="FF70513B",fontColor="FFF5F0E0",fontShadowColor="DD000000",
     lowTimeColor="FFE8C88F",fontFamily="readable",fillTexture="auto",fillDirection="normal",
