@@ -51,7 +51,7 @@ M.TEXT = {
     ["classic-adventure"] = {
         title = "Classic Adventure", short = "Classic",
         desc = "Unit frames and action bars low in the middle, with chat and the damage meter at the lower corners.",
-        traits = { "Frames low and centred", "Chat lower left", "Meter lower right" },
+        traits = { "Frames low and centered", "Chat lower left", "Meter lower right" },
         blurb = "The unit frames and action bars sit low in the middle, chat at the lower left, the damage meter at the lower right, the minimap and your objectives at the upper right. EllesmereUI's look and TwichUI's own looks are set to match.",
         covers = {
             "EllesmereUI: its modules, their layout links and its look, as a new profile of its own.",
@@ -63,7 +63,7 @@ M.TEXT = {
     ["compact-adventure"] = {
         title = "Compact Adventure", short = "Compact",
         desc = "A low, wide strip along the bottom edge that keeps the middle of the screen open.",
-        traits = { "One bottom strip", "Open screen centre", "Chat rises on narrow screens" },
+        traits = { "One bottom strip", "Open screen center", "Chat rises on narrow screens" },
         blurb = "The unit frames and action bars lie in one low, wide strip along the bottom edge and leave the middle of the screen open. Chat, the damage meter (with a bar on top of it), the minimap and your objectives are where Classic puts them.",
         covers = {
             "The same look, the same choices and the same TwichUI settings as Classic Adventure.",

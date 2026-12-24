@@ -316,7 +316,7 @@ S.Register("reminders",function(w)
     w.focus.reminders=master
     local function RuleMenu()
         return {
-            {label="Edit name & appearance",action=function() env.showAppearance("name") end},
+            {label="Edit appearance",action=function() env.showAppearance("text") end},
             {label="Duplicate reminder",disabled=not selected or not CanMutate(),action=Duplicate},
             {label="Share reminder",icon=R.DesignTheme.Utility("share","brass",32),disabled=not selected or not R:Enabled("setupSharing"),action=OpenShare},
             {label="Delete reminder",disabled=not selected or not CanMutate(),action=Remove},

@@ -407,7 +407,7 @@ end
 -- saved reads as classic, without being erased.
 L.DIVIDER_STYLES = {
     { key = "classic", label = "Classic", tip = "The thin bronze rule the cards have always had, in the accent color." },
-    { key = "illustrated", label = "Illustrated", tip = "A bronze ornamental divider with a diamond at its centre. It has its own colors, so the accent color doesn't change it; the accent opacity still does." },
+    { key = "illustrated", label = "Illustrated", tip = "A bronze ornamental divider with a diamond at its center. It has its own colors, so the accent color doesn't change it; the accent opacity still does." },
 }
 L.DIVIDER_DEFAULT = "classic"
 local DIVIDER_PATH = R.PATH .. [[media\notify\divider.tga]]   -- 512x64, shown whole at its width / 8 high

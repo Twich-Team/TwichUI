@@ -250,7 +250,7 @@ function A.Build(parent, width, height, env, skip)
     local cardW=(width-16)/3
     for i,mode in ipairs(RM.Gallery.UI_MODES) do
         local button=C.ChoiceTile(ctx,frame,cardW,70,{
-            label=mode[2],icon=R.PATH..[[media\reminders\mode-]]..mode[1]..".tga",illustrated=true,
+            label=mode[2],icon=R.PATH..[[media\reminders\mode-]]..mode[1]..".tga",illustrated=true,aspect=2,
         },function()
             local v=env.view()
             if v then Change(RM.SetDisplay,"mode",RM.Gallery.StoredMode(v.display,mode[1])) end
@@ -263,7 +263,6 @@ function A.Build(parent, width, height, env, skip)
     y=y+82
 
     Heading("Text & artwork")
-    Input("name","Reminder name",function(v)return v.name end,function(value)return Change(RM.SetName,value)end).control:SetMaxLetters(RM.NAME_MAX)
     Input("text","Reminder text",Display("text"),Set("text")).control:SetMaxLetters(RM.TEXT_MAX)
     local artwork=C.Button(ctx,frame,"Choose artwork",controlW,"dropdown",function() OpenArtwork(false)end)
     artwork.text:SetJustifyH("LEFT");artwork.text:ClearAllPoints()
@@ -536,11 +535,17 @@ function A.Canvas(parent, width, height, env, picked)
     local preview = U.Button(f, "Preview on screen", cx, cy, 150, function() screen:Open(false) end, "secondary", 32)
     local place = U.Button(f, "Place on screen", cx + 156, cy, 130, function() screen:Open(true) end, "secondary", 32)
     C.Tooltip(ctx, place, { title = "Place reminder", text = "Drag the sample on the game screen and apply the position." })
-    local fit = C.Segmented(ctx, f, 170, Choices({ { "fit", "Fit" }, { "actual", "Actual size" } }), "fit", function(value)
-        if value == "fit" then stage:Fit() else stage:SetZoom(1) end
-    end)
-    U.Place(fit, f, cx + cw - 170, cy)
-    for _, control in ipairs({ preview, place, fit }) do control:SetFrameLevel(f:GetFrameLevel() + 90) end
+    local fit, actual
+    local function Zoomed(isFit)
+        fit:SetSelected(isFit); actual:SetSelected(not isFit)
+        if isFit then stage:Fit() else stage:SetZoom(1) end
+    end
+    actual = V.ToolButton(ctx, f, "actual", function() Zoomed(false) end, { text = "Actual size", label = "Actual size" })
+    fit = V.ToolButton(ctx, f, "fit", function() Zoomed(true) end, { text = "Fit", label = "Fit to the canvas" })
+    U.Place(actual, f, cx + cw - actual:GetWidth(), cy, actual:GetWidth(), 32)
+    U.Place(fit, f, cx + cw - actual:GetWidth() - fit:GetWidth() - 6, cy, fit:GetWidth(), 32)
+    fit:SetSelected(true)
+    for _, control in ipairs({ preview, place, fit, actual }) do control:SetFrameLevel(f:GetFrameLevel() + 90) end
 
     cx, cy, cw = stage:Chrome(2)
     bar = V.ContextBar({ ctx = ctx, width = width }, f, cx, cy, cw, 0)
