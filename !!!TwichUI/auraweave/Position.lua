@@ -114,11 +114,9 @@ local function Size()
     end
     return P.Resolve().width,math.max(18,h)
 end
-local function PlaceMover()
-    local w, h = Size()
-    Place(mover, w, h, staged and Manual() or P.Resolve(), staged and staged.x or Get("x"), staged and staged.y or Get("y"))
-    -- Six static examples, with the exact shared media/skin binder. These are
-    -- separate owned frames, never native instances and never a live aura claim.
+-- Six static examples, with the exact shared media/skin binder. These are
+-- separate owned frames, never native instances and never a live aura claim.
+local function DrawSamples(host, samples, w)
     local a = R.AuraweaveAppearance
     if not a then return end
     local names = { "Shadow Word: Pain", "Vampiric Touch", "Devouring Plague", "Renew", "Power Word: Shield", "Prayer of Mending" }
@@ -137,14 +135,14 @@ local function PlaceMover()
         style.motion,style.reducedMotion="static",true
         local sample = samples[i]
         if not sample then
-            local f = CreateFrame("Frame", nil, mover)
+            local f = CreateFrame("Frame", nil, host)
             f:EnableMouse(false)
             sample = { frame = f, regions = a.Create(f, w, style, scope) }; samples[i] = sample
         else a.Apply(sample.regions, w, style, scope) end
         sample.frame:Show()
         local point = Get("grow") == "up" and "BOTTOMLEFT" or "TOPLEFT"
         sample.frame:ClearAllPoints()
-        sample.frame:SetPoint(point, mover, point, 0, point == "BOTTOMLEFT" and offset or -offset)
+        sample.frame:SetPoint(point, host, point, 0, point == "BOTTOMLEFT" and offset or -offset)
         sample.regions.icon:SetTexture("Interface\\Icons\\" .. icons[example])
         sample.regions.name:SetText(names[example]); sample.regions.time:SetText((example * 3) .. "s")
         sample.regions.stacks:SetText(i == 3 and "3" or "")
@@ -152,7 +150,21 @@ local function PlaceMover()
         offset = offset + style.height + style.spacing
     end
 end
-
+local function PlaceMover()
+    local w, h = Size()
+    Place(mover, w, h, staged and Manual() or P.Resolve(), staged and staged.x or Get("x"), staged and staged.y or Get("y"))
+    DrawSamples(mover, samples, w)
+end
+-- For Unlock Mode: the space the bars take (before scale), and the example bars drawn into a frame of its own.
+P.Footprint = Size
+function P.Sample(host)
+    local own = {}
+    return function()
+        local w, h = Size()
+        DrawSamples(host, own, w)
+        return w, h
+    end
+end
 function P.Finish(save)
     if not editing then return end
     local changed = save and staged and not Combat() and editGeneration == ProfileGeneration()

@@ -307,7 +307,7 @@ function D:Commit()
                 end
                 -- after the fields: a new scale or size can change how the place is converted and saved
                 if locked then return end
-                if v.x ~= old.x or v.y ~= old.y or v.w ~= old.w or v.h ~= old.h then spec.setPosition(v.x, v.y, v) end
+                if v.x ~= old.x or v.y ~= old.y or v.w ~= old.w or v.h ~= old.h then spec.setPosition(v.x, v.y, v, old) end
             end)
             if ok then count = count + 1 else failed = err R.Fault("unlock mode", err) end
         end
