@@ -158,15 +158,26 @@ function S.Mute(on) S.muted = on ~= false; Changed("session") end
 ---------------------------------------------------------------------------
 -- Provenance
 ---------------------------------------------------------------------------
-local function Meta(key)
+local function Meta(key, addon)
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local ok, v = false, nil
-    if get then ok, v = pcall(get, R.ADDON, key) end
+    if get then ok, v = pcall(get, addon or R.ADDON, key) end
     return ok and type(v) == "string" and v ~= "" and v or nil
 end
 
-function S.Version() return Meta("Version") or "unknown" end
-function S.Build() return Meta("X-Build") or "not recorded" end
+-- A release build has its version written into the .toc when it is packaged. A build from the source tree still
+-- says 1.0.0 there, so it names the line it is being developed as (X-Release) instead.
+local UNSTAMPED = "1.0.0"
+function S.Version()
+    local version, line = Meta("Version"), Meta("X-Release")
+    if version == UNSTAMPED and line then return line .. " development" end
+    return version or "unknown"
+end
+-- The commit: written into the .toc by the deploy step, else the one it writes into the Test Lab's.
+function S.Build()
+    local build = Meta("X-Build") or Meta("X-TwichUI-Revision", "TwichUI_TestLab")
+    return build and build:sub(1, 12) or "not recorded"
+end
 function S.Client()
     if not GetBuildInfo then return "unknown" end
     local ok, version, build = pcall(GetBuildInfo)
