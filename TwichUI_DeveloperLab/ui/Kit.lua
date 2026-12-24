@@ -61,6 +61,14 @@ end
 
 function UI.Scroll(parent) return C.Scroll(UI.Context(), parent) end
 
+-- the game's own art for a recorded spell key ("spell:123") or item
+function UI.SpellIcon(spell, item)
+    local texture = item and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(item)
+    local id = spell == "mending" and R.EchoesSpell and R.EchoesSpell.CAST_ID or tonumber((tostring(spell):match("^spell:(%d+)$")))
+    if not texture and id and C_Spell and C_Spell.GetSpellTexture then texture = C_Spell.GetSpellTexture(id) end
+    return texture or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
 -- a multi-line box whose text can be selected and copied
 function UI.CopyBox(parent)
     local scroll, content = UI.Scroll(parent)

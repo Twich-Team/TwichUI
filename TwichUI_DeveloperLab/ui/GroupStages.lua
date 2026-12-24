@@ -158,3 +158,194 @@ UI.Stage("auraweave", { width = 660, height = 320,
         end
     end,
 })
+
+---------------------------------------------------------------------------
+-- A recorded fight: what was cast, buffs, pulls, and the features it would drive
+---------------------------------------------------------------------------
+local function Shown()
+    TwichUIDeveloperLabDB = type(TwichUIDeveloperLabDB) == "table" and TwichUIDeveloperLabDB or {}
+    TwichUIDeveloperLabDB.replayShow = TwichUIDeveloperLabDB.replayShow or { timeflow = true, buffs = true }
+    return TwichUIDeveloperLabDB.replayShow
+end
+
+local function Icon(parent, size)
+    local t = parent:CreateTexture(nil, "ARTWORK")
+    t:SetSize(size, size)
+    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    return t
+end
+
+local function Clock(seconds) return ("%d:%02d"):format(seconds / 60, seconds % 60) end
+
+-- Timeflow as the player has set it up, riding the recorded cooldowns
+local function DrawTimeflow(stage, run, v)
+    local view, rides = stage.view, stage.rides
+    local C = R.TimeflowConfig
+    if stage.run ~= run or run.time < stage.time - 0.001 then
+        view:Clear()
+        wipe(rides)
+        if stage.run ~= run then
+            view:SetStyle(R.Timeflow.Style({ width = math.min(C.Get("width"), 560) }))
+        end
+        stage.run, stage.time = run, run.time
+    end
+    local step = run.time - stage.time
+    stage.time = run.time
+    local live = {}
+    for spell, c in pairs(v.cooldowns) do
+        local name = run.instance.names[spell]
+        if c.at > run.time and c.length >= C.Get("minCooldown") and not (name and C.Rule(name, "removed")) then
+            live[spell] = true
+            local e = rides[spell]
+            if not e or math.abs(e.endsAt - c.at) > 0.3 then
+                local item = nil
+                for _, cast in ipairs(v.recent) do if cast.spell == spell then item = cast.item end end
+                e = { key = "rec:" .. spell, texture = UI.SpellIcon(spell, item), lane = name and C.Rule(name, "lane") or "core",
+                    ready = "pulse", countdown = true, state = "riding", length = c.length, start = c.at - run.time,
+                    preview = c.at - run.time, endsAt = c.at }
+                rides[spell] = e
+                view:Ride(e)
+            else
+                e.preview = c.at - run.time
+                if view.slots[e.key] then view:Place(view.slots[e.key]) end
+            end
+        end
+    end
+    for spell, e in pairs(rides) do
+        if not live[spell] then
+            e.preview, e.state = 0, "idle"
+            if run.time >= e.endsAt - 0.15 then view:Idle(e); view:Complete(e) else view:Drop(e.key) end
+            rides[spell] = nil
+        end
+    end
+    view:Update(math.min(step, 0.5))
+end
+
+UI.Stage("replay", { width = 800, height = 450,
+    build = function(parent)
+        local stage = UI.Frame(parent)
+        stage:SetAllPoints()
+
+        stage.pull = UI.Text(stage, "", "sectionTitle", "titleText", 15)
+        stage.pull:SetPoint("TOPLEFT", 16, -12); stage.pull:SetWidth(300)
+        local x = -16
+        for _, f in ipairs({ { "buffs", "Buffs" }, { "timeflow", "Timeflow" } }) do
+            local key, label = f[1], f[2]
+            local b
+            b = UI.Button(stage, label, 92, function()
+                local show = Shown()
+                show[key] = not show[key]
+                b:SetSelected(show[key])
+                stage.redraw()
+            end)
+            b:SetSelected(Shown()[key])
+            b:SetPoint("TOPRIGHT", x, -10)
+            x = x - 98
+        end
+
+        stage.big = Icon(stage, 64)
+        stage.big:SetPoint("TOPLEFT", 16, -52)
+        stage.name = UI.Text(stage, "", "sectionTitle", "titleText", 17)
+        stage.name:SetPoint("TOPLEFT", 92, -54); stage.name:SetWidth(360)
+        stage.how = UI.Text(stage, "", "supporting", "supportText", 11)
+        stage.how:SetPoint("TOPLEFT", 92, -80); stage.how:SetWidth(360)
+        stage.back = UI.Swatch(stage, 0, 0, 0, 0.55, "BORDER")
+        stage.back:SetPoint("TOPLEFT", 92, -100); stage.back:SetSize(340, 12)
+        stage.bar = UI.Bar(stage)
+        stage.bar:SetStatusBarColor(0.76, 0.64, 0.42, 1)
+        stage.bar:SetMinMaxValues(0, 1)
+        stage.bar:SetAllPoints(stage.back)
+
+        local head = UI.Text(stage, "Recent casts", "sidebarCategory", "accentText", 11)
+        head:SetPoint("TOPLEFT", 16, -132); head:SetWidth(200)
+        stage.recent = {}
+        for i = 1, 10 do
+            local r = { icon = Icon(stage, 36) }
+            r.icon:SetPoint("TOPLEFT", 16 + (i - 1) * 44, -152)
+            r.age = UI.Text(stage, "", "supporting", "supportText", 8)
+            r.age:SetPoint("TOP", r.icon, "BOTTOM", 0, -3); r.age:SetWidth(42); r.age:SetJustifyH("CENTER")
+            stage.recent[i] = r
+        end
+
+        stage.buffs = UI.Frame(stage)
+        stage.buffs:SetSize(270, 190)
+        stage.buffs:SetPoint("TOPRIGHT", -16, -50)
+        stage.buffsHead = UI.Text(stage.buffs, "Your buffs", "sidebarCategory", "accentText", 11)
+        stage.buffsHead:SetPoint("TOPLEFT"); stage.buffsHead:SetWidth(270)
+        stage.rows = {}
+
+        stage.lane = UI.Frame(stage)
+        stage.lane:SetSize(760, 190)
+        stage.lane:SetPoint("BOTTOM", 0, 30)
+        stage.view = R.TimeflowView.New(stage.lane)
+        stage.view.frame:SetPoint("CENTER")
+        stage.rides, stage.time = {}, 0
+        return stage
+    end,
+    render = function(stage, run)
+        local v, show = run:State(), Shown()
+        stage.redraw = function() UI.stages.replay.render(stage, run) end
+        stage.pull:SetText(v.combat and ("Pull " .. v.pull .. " · " .. Clock(v.pullTime)) or "Out of combat")
+
+        local c = v.now
+        stage.big:SetShown(c ~= nil)
+        local casting = c and (c.cast or c.channel) and run.time >= c.from and run.time < c.to
+        if c then
+            stage.big:SetTexture(UI.SpellIcon(c.spell, c.item))
+            stage.big:SetAlpha((casting or run.time - c.at < 1.5) and 1 or 0.45)
+            stage.name:SetText(c.name)
+            stage.how:SetText(casting and (c.cast and ("Casting, %.1f s"):format(c.cast) or ("Channeling, %.0f s"):format(c.channel))
+                or ("%s %.0f s ago"):format(c.item and "Item used" or "Cast", run.time - c.at))
+        else
+            stage.name:SetText("Nothing cast yet")
+            stage.how:SetText("")
+        end
+        stage.back:SetShown(casting == true); stage.bar:SetShown(casting == true)
+        if casting then
+            local part = (run.time - c.from) / math.max(0.1, c.to - c.from)
+            stage.bar:SetValue(c.channel and 1 - part or part)
+        end
+
+        for i, r in ipairs(stage.recent) do
+            local cast = v.recent[#v.recent - i + 1]
+            r.icon:SetShown(cast ~= nil)
+            r.age:SetText(cast and ("%.0f s"):format(run.time - cast.at) or "")
+            if cast then
+                r.icon:SetTexture(UI.SpellIcon(cast.spell, cast.item))
+                r.icon:SetAlpha(i == 1 and 1 or math.max(0.35, 1 - i * 0.07))
+            end
+        end
+
+        stage.buffs:SetShown(show.buffs == true)
+        if show.buffs then
+            stage.buffsHead:SetText(v.hidden and "Your buffs (as last seen: hidden in combat)" or "Your buffs")
+            local style = R.AuraweaveConfig.Snapshot("helpful")
+            local height = math.min(26, style.height or 18)
+            for i = 1, 6 do
+                local a, row = v.buffs[i], stage.rows[i]
+                if a and not row then
+                    local holder = UI.Frame(stage.buffs)
+                    holder:SetPoint("TOPLEFT", 0, -20 - (i - 1) * (height + 4))
+                    holder:SetSize(260, height)
+                    row = { holder = holder, regions = R.AuraweaveAppearance.Create(holder, 260, style, "helpful", "preview") }
+                    stage.rows[i] = row
+                end
+                if row then
+                    row.holder:SetShown(a ~= nil)
+                    if a then
+                        local parts, left = row.regions, a.expiresAt and math.max(0, a.expiresAt - run.world.now)
+                        parts.bar:SetMinMaxValues(0, a.duration and a.duration > 0 and a.duration or 1)
+                        parts.bar:SetValue(left or (a.duration and a.duration > 0 and a.duration or 1))
+                        parts.icon:SetTexture(UI.SpellIcon(a.spell))
+                        parts.name:SetText(a.name)
+                        parts.time:SetText(left and ("%.0f"):format(left) or "")
+                        parts.stacks:SetText(a.charges and a.charges > 0 and tostring(a.charges) or "")
+                    end
+                end
+            end
+        end
+
+        stage.lane:SetShown(show.timeflow == true)
+        if show.timeflow then DrawTimeflow(stage, run, v) else stage.run = nil end
+    end,
+})

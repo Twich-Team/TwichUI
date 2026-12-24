@@ -3,7 +3,7 @@
 -- the Lab kept spell names, item use or cooldowns, so those are absent. One "mending" cooldown of nothing, which
 -- that recorder wrote for a spell never cast, is left out. Spell names and the Mana Potion were added afterwards
 -- from the spell IDs (the player confirmed drinking it).
-TwichUI.DevLab.Scenario{ id = "fixture.real-priest-1", adapter = "world", title = "Real fight 1: Priest", category = "fixtures", source = "replay",
+TwichUI.DevLab.Scenario{ id = "fixture.real-priest-1", adapter = "replay", title = "Real fight 1: Priest", category = "fixtures", source = "replay",
     summary = "Two pulls recorded in the game. Auras and cooldowns are hidden from addons while in combat.", duration = 50,
     events = {
         { at = 0, kind = "unit", unit = "player", name = "You", class = "PRIEST" },

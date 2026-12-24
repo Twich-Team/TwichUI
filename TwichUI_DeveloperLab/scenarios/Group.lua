@@ -227,7 +227,7 @@ DL.Scenario{ id = "glows.raid", adapter = "glows", title = "Raid of forty: Forti
 
 -- a real fight, recorded in the game (client 1.60.1 build 71619): two pulls on a Priest with a Mana Potion, no names.
 -- In combat the game hid cooldown times, so those events only say that one is running.
-DL.Scenario{ id = "real.priest", adapter = "world", title = "Real fight: Priest", category = "recordings", source = "replay",
+DL.Scenario{ id = "real.priest", adapter = "replay", title = "Real fight: Priest", category = "recordings", source = "replay",
     summary = "Two pulls and a Mana Potion, recorded in the game. Hidden cooldown times are estimated.", duration = 50,
     events = {
         { at = 0, kind = "unit", unit = "player", name = "You", class = "PRIEST" },

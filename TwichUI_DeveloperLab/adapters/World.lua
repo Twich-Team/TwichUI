@@ -49,7 +49,8 @@ local function New(run)
             local length
             if e.hidden then length = e.active and (real[e.spell] or base[e.spell])
             elseif (e.duration or 0) > 0 then length = e.remaining or e.duration end
-            ends[e.spell] = length and { at = run.time + length, estimate = e.hidden } or nil
+            ends[e.spell] = length and { at = run.time + length, estimate = e.hidden,
+                length = math.max(length, real[e.spell] or e.duration or 0) } or nil
         end
         if e.kind == "death" then deaths = deaths + 1 end
         if e.kind == "cast" then
@@ -63,6 +64,7 @@ local function New(run)
             run:Log("feature", "the whole group is dead", { event = "wipe" })
         elseif alive > 0 then wiped = false end
     end
+    self.ends, self.names = ends, names
     function self.tick() end
     function self.state()
         local alive, dead = Count()
@@ -99,3 +101,53 @@ local function New(run)
 end
 
 DL.Adapter{ id = "world", title = "Group and encounters", new = New }
+
+-- A recording, replayed: the same group state, plus what the fight looked like from the player's seat. Everything
+-- here comes from the recorded events; the stage draws it with TwichUI's own renderers
+local function Replay(run)
+    local self = New(run)
+    local events = run.scenario.events
+    local casts, pulls, channels, auraNames = {}, {}, {}, {}
+    for _, e in ipairs(events) do
+        if e.kind == "channel" then channels[#channels + 1] = e
+        elseif e.kind == "combat" and e.on then pulls[#pulls + 1] = e.at
+        elseif e.kind == "aura" and e.name then auraNames[e.spell] = e.name end
+    end
+    for _, e in ipairs(events) do
+        if e.kind == "cast" then
+            local c = { at = e.at, spell = e.spell, item = e.item, name = e.itemName or e.name or e.spell, from = e.at, to = e.at }
+            if e.castTime then c.from, c.cast = e.at - e.castTime, e.castTime end
+            for _, ch in ipairs(channels) do
+                if ch.spell == e.spell and math.abs(ch.at - e.at) < 0.5 then c.to, c.channel = e.at + ch.duration, ch.duration end
+            end
+            casts[#casts + 1] = c
+        end
+    end
+    self.auraNames = auraNames
+    local group = self.state
+    function self.state()
+        local v, t = group(), run.time
+        local recent, current = {}, nil
+        for _, c in ipairs(casts) do
+            if c.at <= t + 0.001 then recent[#recent + 1] = c end
+            if (c.cast or c.channel) and t >= c.from and t < c.to + 0.001 then current = c end
+        end
+        current = current or recent[#recent]
+        local pull, since = 0, nil
+        for _, at in ipairs(pulls) do if at <= t + 0.001 then pull, since = pull + 1, at end end
+        v.now, v.recent, v.pull, v.pullTime = current, recent, pull, since and (t - since) or 0
+        v.cooldowns, v.buffs, v.hidden = self.ends, run.world:Auras("player"), run.world.restrict.auras
+        return v
+    end
+    function self.describe(_, v)
+        local rows = {
+            { "Fight", v.combat and ("pull " .. v.pull) or "out of combat" },
+            { "Casts", v.casts }, { "Items used", v.items }, { "Last", v.last },
+        }
+        for _, line in ipairs(v.cooling) do rows[#rows + 1] = { "Cooldown", line } end
+        return rows
+    end
+    return self
+end
+
+DL.Adapter{ id = "replay", title = "Recorded fight", new = Replay }

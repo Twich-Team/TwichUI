@@ -8,7 +8,7 @@ DL.Fixture = F
 -- which adapter has something to say about a recording
 function F.AdapterFor(events)
     for _, e in ipairs(events) do if e.spell == "mending" then return "echoes" end end
-    return "world"
+    return "replay"
 end
 
 function F.Scenario(recording, id, title)
@@ -20,7 +20,7 @@ function F.Scenario(recording, id, title)
         duration = (recording.duration or 0) + 2, events = events }
 end
 
-F.FIELDS = { echoes = { "status", "confidence", "charges", "recipient.unit" }, world = { "alive", "dead", "combat" } }
+F.FIELDS = { echoes = { "status", "confidence", "charges", "recipient.unit" }, world = { "alive", "dead", "combat" }, replay = { "combat", "casts", "items" } }
 
 -- returns a copy of def whose checks are the states the current code reaches after each event
 function F.Freeze(def)
