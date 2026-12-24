@@ -1011,7 +1011,7 @@ end
 
 -- One picture per module and provider. TwichUI's come from the features' own card code; the game's are sketched from
 -- the game's art, since its frames can't be borrowed.
-local SCENE, MAP = [[media\adventure\scene-hyjal.tga]], [[media\adventure\cartography\hyjal-summit.tga]]
+local SCENE, MAP = [[media\adventure\scene-hyjal.tga]], [[media\adventure\cartography\hyjal-summit.blp]]
 local PICTURES = {
     lootRolls = {
         twichui = function(box, width)

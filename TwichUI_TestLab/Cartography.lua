@@ -97,7 +97,7 @@ local function EvidenceMatrix(charts)
         { art = wailing.art, path = DIAGNOSTIC_ART .. [[media\cartography\baseline-wailing.tga]], label = "Wailing RLE · single" },
         { art = wailing.art, path = DIAGNOSTIC_ART .. [[media\\cartography\\baseline-wailing.tga]], label = "Wailing RLE · doubled" },
         { art = wailing.art, instance = wailing.instance, floor = wailing.floor, label = "Wailing raw · single" },
-        { art = shaper.art, path = R.PATH .. [[media\\adventure\\cartography\\shapers-terrace.tga]], label = "Shaper raw · doubled" },
+        { art = shaper.art, path = R.PATH .. [[media\\adventure\\cartography\\shapers-terrace.blp]], label = "Shaper raw · doubled" },
     }
 end
 
