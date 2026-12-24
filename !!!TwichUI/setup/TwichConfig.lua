@@ -76,6 +76,9 @@ TC.LOCAL = {
     ["ui.navigation.position"] = "place", ["ui.navigation.arrowPosition"] = "place", ["ui.navigation.unlockMode"] = "place",
     ["ui.healerWatch.point"] = "place", ["ui.healerWatch.x"] = "place", ["ui.healerWatch.y"] = "place",
     ["ui.echoes.point"] = "place", ["ui.echoes.x"] = "place", ["ui.echoes.y"] = "place", ["ui.echoes.unlocked"] = "place",
+    ["ui.timeflow.x"] = "place", ["ui.timeflow.y"] = "place", ["ui.timeflow.frameScale"] = "place",
+    ["ui.timeflow.unlockMode"] = "place", ["ui.timeflow.version"] = "other",
+    ["ui.timeflow.spells"] = "other", -- which abilities a character tracks stays theirs
     ["ui.auraweave.anchor"] = "place", ["ui.auraweave.matchWidth"] = "place", ["ui.auraweave.width"] = "place",
     ["ui.auraweave.x"] = "place", ["ui.auraweave.y"] = "place", ["ui.auraweave.grow"] = "place", ["ui.auraweave.scale"] = "place",
     ["ui.auraweave.helpfulHiddenSpells"] = "other", ["ui.auraweave.harmfulHiddenSpells"] = "other",
@@ -1883,6 +1886,36 @@ local function Define()
             end
         end
         Table(g, { "ui", "targetArt" }, TA, keys, TA and TA.ENUM)
+    end
+
+    g = Group("timeflow", "Timeflow", { page = "timeflow",
+        note = "Whether the cooldown timeline is on, how it looks and when it shows. Its place on screen and the abilities you track stay yours. It only shows cooldowns; it never casts or chooses for you." })
+    g.usable = function() return R.TimeflowConfig and R.TimeflowConfig.CanEdit() end
+    Switches(g, { "timeflow" })
+    do
+        local TFC = R.TimeflowConfig
+        local keys = {}
+        if TFC then
+            for key in pairs(TFC.DEFAULTS) do
+                if not TC.LOCAL["ui.timeflow." .. key] then keys[#keys + 1] = key end
+            end
+            table.sort(keys)
+        end
+        local enums = {}
+        for key, choices in pairs(TFC and TFC.CHOICES or {}) do
+            if key ~= "nowColor" then
+                enums[key] = {}
+                for _, choice in ipairs(choices) do enums[key][choice[1]] = true end
+            end
+        end
+        Table(g, { "ui", "timeflow" }, TFC, keys, enums, { readySound = "sound" })
+        g.check = function(data)
+            if not TFC then return false end
+            for key, value in pairs(data.timeflow or {}) do
+                if not TFC.Valid(key, value) then return false end
+            end
+            return true
+        end
     end
 
     g = Group("auraweave", "Auraweave", { page = "auraweave",

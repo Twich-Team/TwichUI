@@ -72,6 +72,7 @@ local DEFAULT_MODULES = {
     chatClean = false,       -- Chat cleaning: hide unwanted messages in the public channels you choose (opt-in, explicit true only)
     classBars = false,       -- Class resource bars: your class's resources as bars (opt-in; nothing else's bars are hidden or moved)
     targetArt = false,       -- Target Portrait Decorations: a dragon on EllesmereUI's target frame by the target's classification (opt-in; needs EllesmereUI's target frame; decoration only)
+    timeflow = false,        -- Cooldown timeline; display only, opt in.
     auraweave = false,       -- Native current-target aura bars; opt in from Auraweave Studio.
     executeRange = false,    -- Personal health threshold on verified EllesmereUI target and enemy nameplate health bars (visual only)
     hazardAlerts = false,    -- Hazard alerts: the game plays a sound when an aura you list lands on you, grows or fades (opt-in; no combat log is read, nothing is automated)
@@ -568,6 +569,9 @@ COMMANDS = {
     end },
     { name = "commtest", usage = "commtest party|guild|direct <name>", desc = "test addon messages with another TwichUI user", fn = function(arg)
         if R.CommTest then R.CommTest.Run(arg) else Unavailable("Comm test") end
+    end },
+    { name = "timeflow", usage = "timeflow [add | remove | list | move | report]", desc = "Timeflow, the cooldown timeline, and its settings", fn = function(arg)
+        if R.Timeflow then R.Timeflow.Command(arg) else Unavailable("Timeflow") end
     end },
     { name = "auraweave", usage = "auraweave status | preview", desc = "Auraweave target aura bars and their settings", fn = function(arg)
         if R.AuraweaveNative then R.AuraweaveNative.Command(arg) else Unavailable("Auraweave") end

@@ -1,8 +1,8 @@
 {
   "timeflow": {
     "tests": ["test_timeflow*.lua"],
-    "syntax": ["TwichUI_TestLab/Timeflow*.lua"],
-    "dependencies": [],
+    "syntax": ["!!!TwichUI/timeflow/*.lua", "TwichUI_Settings/pages/Timeflow.lua", "TwichUI_Settings/center/Timeflow.lua", "TwichUI_TestLab/Timeflow*.lua", "TwichUI_Diagnostics/Gauges.lua"],
+    "dependencies": ["settings"],
     "simulators": [{"script": "smoke"}]
   },
   "auraweave": {

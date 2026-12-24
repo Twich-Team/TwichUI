@@ -274,6 +274,7 @@ Define("barGlows", { apply = Refresh("BarGlowController") })
 
 -- Target Portrait Decorations on EllesmereUI's target frame
 Define("targetArt", { apply = Refresh("TargetArtDisplay") })
+Define("timeflow", { apply = Refresh("Timeflow") })
 Define("auraweave", { apply = Refresh("AuraweaveNative") })
 Define("executeRange", { apply = Refresh("ExecuteRangeDisplay") })
 

@@ -1,0 +1,165 @@
+-- The cooldown provider. It decides WHICH tracked abilities are cooling down from the fields the client never
+-- hides (isActive, isEnabled, isOnGCD, maxCharges) and hands the client's own duration object to whoever draws.
+-- It never reads, compares or does arithmetic on a remaining time, and never treats a failed or unknown read as
+-- a finished cooldown.
+local R = TwichUI
+local P = {}
+R.TimeflowProvider = P
+
+P.SETTLE = 1.6      -- longer than any global cooldown: a ride found without an event is real after this
+local COOLDOWN_EVENTS = { SPELL_UPDATE_COOLDOWN = true, ACTIONBAR_UPDATE_COOLDOWN = false }
+
+P.entries = {}      -- { key, name, id, live, slot, source, state = "idle"|"riding"|"held", dur, charges, confirmed, since }
+P.sink = nil        -- sink.Ride(e), Held(e), Idle(e), Complete(e)
+
+function P.ResetStats()
+    P.stats = { events = 0, starts = 0, combatStarts = 0, adopted = 0, completed = 0, silent = 0, held = 0,
+        unknown = 0, secretDurations = 0, plainDurations = 0, errors = 0 }
+    P.firstError = nil
+end
+P.ResetStats()
+
+local function Secret(v) return issecretvalue and issecretvalue(v) or false end
+local function Bool(v) if not Secret(v) and type(v) == "boolean" then return v end end
+
+local function Call(fn, ...)
+    if type(fn) ~= "function" then return end
+    local ok, a = pcall(fn, ...)
+    if ok then return a end
+    P.stats.errors = P.stats.errors + 1
+    P.firstError = P.firstError or (Secret(a) and "(hidden)" or tostring(a):sub(1, 200))
+end
+local function Sink(name, e)
+    if P.sink then Call(P.sink[name], e) end
+end
+
+local function Override(id)
+    local o = Call(C_Spell and C_Spell.GetOverrideSpell, id)
+    if not Secret(o) and type(o) == "number" and o > 0 then return o end
+    return id
+end
+
+local function Stop(e)
+    e.state, e.dur, e.confirmed = "idle", nil, nil
+    Sink("Idle", e)
+end
+
+-- Replaces what is tracked. Entries that stay keep their state, so a settings change never replays a completion.
+function P.SetTracked(list)
+    local previous = {}
+    for _, e in ipairs(P.entries) do previous[e.key] = e end
+    local out = {}
+    for _, c in ipairs(list) do
+        local key = c.source .. ":" .. c.name
+        local e = previous[key]
+        if not e then e = { key = key, name = c.name, state = "idle" } end
+        previous[key] = nil
+        if e.base ~= c.id then e.base, e.id = c.id, c.id end
+        e.source, e.slot, e.texture = c.source, c.slot, c.icon
+        e.lane, e.ready, e.countdown = c.lane, c.ready, c.countdown
+        out[#out + 1] = e
+    end
+    P.entries = out
+    for _, e in pairs(previous) do if e.state ~= "idle" then Stop(e) end end
+end
+
+-- active, enabled, onGCD, charges. active == nil means unknown: the caller changes nothing
+local function Read(e, source)
+    if e.source == "item" then
+        local info = Call(C_ActionBar and C_ActionBar.GetActionCooldown, e.slot)
+        if not info then return nil end
+        local onGCD
+        if source then onGCD = Bool(info.isOnGCD) == true end
+        return Bool(info.isActive), Bool(info.isEnabled), onGCD, false
+    end
+    local charges = Call(C_Spell.GetSpellCharges, e.id)
+    if charges and not Secret(charges.maxCharges) and (charges.maxCharges or 0) > 1 then
+        return Bool(charges.isActive), true, false, true
+    end
+    local info = Call(C_Spell.GetSpellCooldown, e.id)
+    if not info then return nil end
+    -- isOnGCD is only meaningful while answering SPELL_UPDATE_COOLDOWN
+    local onGCD
+    if source == "SPELL_UPDATE_COOLDOWN" then onGCD = Bool(info.isOnGCD) == true end
+    return Bool(info.isActive), Bool(info.isEnabled), onGCD, false
+end
+
+local function Fetch(e)
+    local dur
+    if e.source == "item" then
+        dur = Call(C_ActionBar.GetActionCooldownDuration, e.slot, true)
+    elseif e.charges then
+        dur = Call(C_Spell.GetSpellChargeDuration, e.id)
+    else
+        dur = Call(C_Spell.GetSpellCooldownDuration, e.id, true)
+    end
+    if dur == nil then return false end
+    e.dur = dur
+    local hidden = Bool(Call(dur.HasSecretValues, dur))
+    if hidden == true then P.stats.secretDurations = P.stats.secretDurations + 1
+    elseif hidden == false then P.stats.plainDurations = P.stats.plainDurations + 1 end
+    return true
+end
+
+local function Finish(e)
+    local real = e.confirmed or (GetTime() - e.since) >= P.SETTLE
+    Stop(e)
+    if real then
+        P.stats.completed = P.stats.completed + 1
+        Sink("Complete", e)
+    else
+        P.stats.silent = P.stats.silent + 1
+    end
+end
+
+-- source: an event name, "sweep" (enable, reload, list change) or nil (the poll, which can only end a ride)
+function P.Refresh(source)
+    local confirms = COOLDOWN_EVENTS[source]
+    for _, e in ipairs(P.entries) do
+        if source or e.state ~= "idle" then
+            if e.source ~= "item" then e.id = Override(e.base) end
+            local active, enabled, onGCD, charges = Read(e, source)
+            if active == nil or enabled == nil then
+                P.stats.unknown = P.stats.unknown + 1
+            elseif not enabled then
+                if e.state ~= "held" then
+                    e.state, e.dur = "held", nil
+                    P.stats.held = P.stats.held + 1
+                    Sink("Held", e)
+                end
+            elseif active and not onGCD then
+                if source then
+                    e.charges = charges
+                    if Fetch(e) then
+                        if e.state ~= "riding" then
+                            e.state, e.since = "riding", GetTime()
+                            e.confirmed = confirms == true
+                            P.stats.starts = P.stats.starts + 1
+                            if InCombatLockdown() then P.stats.combatStarts = P.stats.combatStarts + 1 end
+                            if source == "sweep" then P.stats.adopted = P.stats.adopted + 1 end
+                        elseif confirms then
+                            e.confirmed = true
+                        end
+                        Sink("Ride", e)
+                    elseif e.state == "riding" then
+                        P.stats.unknown = P.stats.unknown + 1
+                        Stop(e)     -- no duration is not a completion
+                    end
+                end
+            elseif e.state == "riding" then
+                Finish(e)
+            elseif e.state == "held" then
+                Stop(e)
+            end
+        end
+    end
+end
+
+function P.Release()
+    for _, e in ipairs(P.entries) do if e.state ~= "idle" then Stop(e) end end
+end
+
+function P.Busy()
+    for _, e in ipairs(P.entries) do if e.state ~= "idle" then return true end end
+    return false
+end
