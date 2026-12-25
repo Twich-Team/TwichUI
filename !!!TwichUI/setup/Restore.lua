@@ -50,6 +50,7 @@ RS.OWN_LEFT_OUT = {
     workshopJunkOwned = "Automatic junk ownership is live provenance for EllesmereUI assignments, never restored or exported as settings",
     lootSparklesWas = "the native loot sparkle CVar before TwichUI changed it; a recovery record, not a setting",
     gatheringSparklesCVars = "the interaction CVars owned by gathering sparkles; a recovery record outside profiles and backups",
+    actionBars = "which characters handed their action bars over from EllesmereUI, so they can be handed back; a record of what was done, not a setting",
     pins = "map pins and the party session: what you placed, not settings. A restore never removes a pin.",
     npcs = "the vendors and trainers you noted or were sent: records, not settings. A restore never removes one.",
     guildLoc = "Guild Locations' account-wide privacy choice (sharing, invisible or off), its interval and the epoch it last used: kept out so a backup, a profile or a restore can never change whether your position is shared (guildloc/State.lua)",

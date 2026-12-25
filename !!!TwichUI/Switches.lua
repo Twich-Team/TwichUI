@@ -125,6 +125,9 @@ Define("markersTarget", { apply = Refresh("MarkerKeys") })
 Define("markersWorld", { apply = Refresh("MarkerKeys") })
 Define("markersBar", { apply = Refresh("MarkerBar") })
 
+-- TwichUI's own action bars (chosen in Interface ownership; the handover is in actionbars/Main.lua)
+Define("actionBars", { apply = Refresh("ActionBars") })
+
 -- Food and drink
 Define("foodDrink", { apply = Refresh("FoodDrink") })
 Define("qolMageConjureFoodDrink", { apply = Refresh("FoodDrink") })   -- read by modules/FoodDrink.lua

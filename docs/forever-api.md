@@ -40,6 +40,9 @@ When you learn something another task will need, add one line here with its evid
 
 - Templates and attribute resolution: `Blizzard_FrameXML/SecureTemplates.lua`. State and attribute drivers and secure
   handlers: `Blizzard_RestrictedAddOnEnvironment/`. Secure handler API calls error in combat. *Source.*
+- Action slots by bar: 1 = page 1 (7 to 10 for stances and forms), then pages 6, 5, 3, 4, 13, 14, 15 for bars 2 to 8. The old
+  globals (`HasAction`, `GetActionTexture`, ...) exist only with CVar `loadDeprecationFallbacks` on; use `C_ActionBar`. Hiding
+  the game's bars safely: [action bars](action-bars.md). *Source.*
 - Never cast, use, accept or sell from a timer or event; only from the player's own click or key.
 - Working examples: `!!!TwichUI/markers/Keys.lua`, `!!!TwichUI/modules/SpellMenu.lua`, `TwichUI_Fishing/Action.lua`.
 

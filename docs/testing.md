@@ -72,6 +72,7 @@ Replace `workshop-settings` with one of these nonempty groups:
 | `market` | Prices, distribution, history, valuation, schema and automatic scans |
 | `market-performance` | Thirteen fast deterministic pricing/partition/estimator/incremental-engine/diagnostics/reference/catalog/experiment modules; no large benchmarks or simulators in development selection |
 | `reminders` | Reminders engines, designer, settings and artwork |
+| `action-bars` | TwichUI's own action bars: settings, registry, handover, key mirroring; the simulator views are run by hand with `bash tools/simlab/actionbars.sh` |
 | `loot-rolls` | Loot Rolls rules, cards, automatic rolling and settings pages; the synthetic-roll simulator catalog is run by hand with `bash tools/simlab/loot.sh` |
 | `fishing` | TwichUI Fishing (load-on-demand `TwichUI_Fishing`) and its core launcher: the fishing key's decisions, reel overrides and combat, lures, gear snapshots and restoration, catch attribution, the container queue, sessions and saved data; Stage 2's Fishing Mode (camera, fading, the Quiet screen hold, cast bar, catch list, notifications, recovery) and its artwork; no simulator catalog (offline captures: `tools/render_fishing_hud.py`) |
 | `healer-watch` | Healer monitoring/alerts, guarded hover communication and Settings |

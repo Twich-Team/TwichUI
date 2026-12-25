@@ -1,0 +1,115 @@
+-- Simulator lab scenario (docs/simulator-lab.md, docs/action-bars.md): TwichUI's own action bars. Run by
+-- tools/simlab/actionbars.sh.
+--
+-- WHAT IS REAL: actionbars/, the bundled button library, Blizzard's own secure handlers, state drivers and action bars.
+-- WHAT IS NOT: whatever the simulator says is on the character's bars, and its idea of combat and taint. This is no
+-- evidence that a key press casts, that a stance changes the page or that nothing is blocked in a fight.
+local R, view = TwichUI, SIMLAB_PARAMS.view
+local Check = Lab.Check
+A_Admin.SetManualClock(GetTime())
+Lab.Solo()
+-- The simulator has no range check; the client documents one (ActionBarFrameDocumentation.lua). nil: no range to check.
+for _, name in ipairs({ "IsActionInRange", "EnableActionRangeCheck" }) do
+    if not C_ActionBar[name] then Lab.Say("stand-in", name) C_ActionBar[name] = function() end end
+end
+-- Its secure handlers run a snippet as plain Lua and lack a few methods of the client's restricted handles
+-- (RestrictedFrames.lua: Run, RunAttribute, RunFor, CallMethod) and of its environment (RestrictedEnvironment.lua). These do
+-- what those do minus the security, so the snippets' own logic runs; that the client accepts them is not shown.
+do
+    local env = setmetatable({}, { __index = function(_, key)
+        local own = C_ActionBar[key]
+        if own ~= nil then return own end
+        return _G[key]
+    end })
+    local function Run(self, body, ...)
+        local fn = assert(loadstring("local self = ... return (function(...) " .. body .. "\nend)(select(2, ...))"))
+        setfenv(fn, env)
+        return fn(self, ...)
+    end
+    for _, kind in ipairs({ "Frame", "CheckButton" }) do
+        local methods = getmetatable(CreateFrame(kind)).__index
+        if type(methods) == "table" and not methods.RunAttribute then
+            Lab.Say("stand-in", kind, "restricted handle methods")
+            methods.Run = Run
+            methods.RunAttribute = function(self, name, ...) return Run(self, self:GetAttribute(name), ...) end
+            methods.CallMethod = function(self, name, ...) self[name](self, ...) end
+        end
+    end
+    env.control = { RunFor = function(_, frame, body, ...) return Run(frame, body, ...) end }
+    control = control or env.control
+end
+local A, B, S = R.ActionBars, R.ActionButtons, R.ActionBarFrames
+
+Lab.Step("off to begin with", function()
+    Check("init", "status", "off", A.status)
+    Check("init", "no bar of ours", nil, S.headers.bar1)
+end)
+
+Lab.Step("choose TwichUI", function()
+    Check("interact", "chosen", true, (A.Choose("twichui")))
+    Lab.Settle(0.5)
+    Lab.Say("why", tostring(A.why))
+    Check("state", "running", "running", A.status)
+    Check("state", "verified", true, (S.Verify()))
+end)
+
+Lab.Step("the first bar", function()
+    local record = B.Get("bar1.1")
+    Check("construct", "button is protected", true, (record.button:IsProtected()))
+    Check("construct", "type", "action", record.button:GetAttribute("type"))
+    Check("construct", "slot", 1, record.button:GetAttribute("action"))
+    Check("state", "header on screen", true, S.headers.bar1:IsVisible())
+    Check("state", "native bar see-through", 0, MainActionBar:GetAlpha())
+    Check("state", "native bar 2 off screen", false, MultiBarBottomLeft:IsVisible())
+    for i = 1, 12 do
+        local a = B.Action(B.Get("bar1." .. i))
+        Lab.Say("slot", i, a and a.kind or "empty", a and tostring(a.name) or "")
+    end
+    local key = GetBindingKey("ACTIONBUTTON1")
+    Lab.Say("key", tostring(key), tostring(key and GetBindingAction(key, true)))
+    if key then Check("state", "the key goes to our button", "CLICK TwichUIActionBar1Button1:Keybind", GetBindingAction(key, true)) end
+end)
+
+Lab.Step("another page", function()
+    -- what the state driver does once its macro condition says 2 (the simulator does not evaluate [bar:2])
+    S.headers.bar1:SetAttribute("state-page", "2")   -- looked at before the driver's next pass, which says 1 again
+    Check("state", "slot follows the page", 13, B.Slot(B.Get("bar1.1")))
+    Check("state", "secure slot follows the page", 13, B.Get("bar1.1").button:GetAttribute("action"))
+    Lab.Settle(0.2)
+    Check("state", "and back", 1, B.Slot(B.Get("bar1.1")))
+end)
+
+Lab.Step("settings", function()
+    A.Set("bar1", "size", 48)
+    Check("state", "button size", 48, math.floor(B.Get("bar1.1").button:GetWidth() + 0.5))
+    A.Set("bar1", "empties", false)
+    A.Set("bar1", "empties", true)
+    A.Set("bar1", "size", 40)
+end)
+
+if view == "back" then
+    Lab.Step("and back to the game's", function()
+        Check("interact", "chosen", true, (A.Choose("game")))
+        Lab.Settle(0.5)
+        Check("state", "off", "off", A.status)
+        Check("state", "native bar visible", 1, MainActionBar:GetAlpha())
+        Check("state", "ours hidden", false, S.headers.bar1:IsVisible())
+        Check("state", "native bar 2 back", UIParent, MultiBarBottomLeft:GetParent())
+        local key = GetBindingKey("ACTIONBUTTON1")
+        if key then Check("state", "the key has left our button", false, GetBindingAction(key, true):find("^CLICK") ~= nil) end
+        StaticPopup_Hide("TWICHUI_RELOAD")
+    end)
+elseif view == "unlock" then
+    Lab.Step("Unlock Mode", function()
+        R.Unlock.Toggle()
+        Lab.Settle(1)
+        Check("state", "bar 1 is an element", true, R.Unlock.Get("twichui.actionBar1").available())
+    end)
+elseif view == "owner" then
+    Lab.Step("Interface ownership", function()
+        R:OpenSettings("interfaceOwnership")
+        Lab.Settle(1)
+        Check("state", "provider", "twichui", R.ActionBars.status == "running" and "twichui" or "?")
+    end)
+end
+Lab.Finish()

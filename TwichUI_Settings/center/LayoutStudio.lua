@@ -38,13 +38,14 @@ local function Loaded(name) return C_AddOns and C_AddOns.IsAddOnLoaded and C_Add
 
 -- Modules TwichUI can't provide: who does, as far as the addons TwichUI knows go.
 local ELSEWHERE = {
-    { id = "actionBars", name = "Action bars", addons = { { "ElvUI", "ElvUI" }, { "EllesmereUIActionBars", "EllesmereUI" },
-        { "Bartender4", "Bartender4" }, { "Dominos", "Dominos" } } },
     { id = "unitFrames", name = "Unit frames", addons = { { "ElvUI", "ElvUI" }, { "EllesmereUIUnitFrames", "EllesmereUI" },
         { "ShadowedUnitFrames", "Shadowed Unit Frames" } } },
     { id = "nameplates", name = "Nameplates", addons = { { "ElvUI", "ElvUI" }, { "EllesmereUINameplates", "EllesmereUI" },
         { "Plater", "Plater" }, { "Kui_Nameplates", "KuiNameplates" } } },
 }
+-- Action bars while they aren't TwichUI's.
+local ACTION_BARS = { addons = { { "ElvUI", "ElvUI" }, { "EllesmereUIActionBars", "EllesmereUI" },
+    { "Bartender4", "Bartender4" }, { "Dominos", "Dominos" } } }
 local function Elsewhere(entry)
     for _, addon in ipairs(entry.addons) do
         if Loaded(addon[1]) then return addon[2] end
@@ -80,7 +81,7 @@ local function Context(screen, sw, sh)
         local long = w - h - 8 * scale
         Fill(layer, left + long / 2, y + 9 * scale, long, 22 * scale, health[1], health[2], health[3], 1)
         Fill(layer, left + long * power / 2, y - 13 * scale, long * power, 14 * scale, 0.16, 0.34, 0.66, 1)
-        Area(x, y, w, h, name, ELSEWHERE[2])
+        Area(x, y, w, h, name, ELSEWHERE[1])
     end
     Unit(-410, -sh / 2 + 360, "INV_Misc_Head_Human_01", { 0.22, 0.55, 0.2 }, 0.8, 1.25, "Player frame")
     Unit(410, -sh / 2 + 360, "Ability_Hunter_Pet_Wolf", { 0.62, 0.16, 0.14 }, 1, 1.25, "Target frame")
@@ -97,7 +98,7 @@ local function Context(screen, sw, sh)
             Icon((i - 6.5) * 46, -sh / 2 + 52 + row * 46, 38, ICONS .. bar[(i + row * 5 - 1) % #bar + 1])
         end
     end
-    Area(0, -sh / 2 + 75, 12 * 46 + 8, 92, "Action bars", ELSEWHERE[1])
+    Area(0, -sh / 2 + 75, 12 * 46 + 8, 92, "Action bars", ACTION_BARS)
     -- the minimap: a dark disc in a bronze ring, with the player's arrow and north
     local mx, my = sw / 2 - 125, sh / 2 - 135
     local function Disc(size, r, g, b, sub)
@@ -1045,6 +1046,23 @@ end
 -- the game's art, since its frames can't be borrowed.
 local SCENE, MAP = [[media\adventure\scene-hyjal]], [[media\adventure\cartography\hyjal-summit.blp]]
 local PICTURES = {
+    actionBars = {
+        twichui = function(box, width)
+            if not R.ActionBarLook then return end
+            local holder = CreateFrame("Frame", nil, box)
+            local v = { size = 40, spacing = 4, buttons = 12, perLine = 6, empties = true }
+            holder:SetSize(R.ActionBarLook.Sample(holder, "bar1"):Update(v))
+            holder:SetScale(math.min(1, (width - 16) / holder:GetWidth()))
+            holder:SetPoint("CENTER")
+        end,
+        game = function(box)
+            for i, icon in ipairs({ "Spell_Holy_FlashHeal", "Spell_Holy_Renew", "Spell_Holy_PowerWordShield",
+                "Spell_Fire_FlameBolt", "Spell_Frost_FrostBolt02", "Ability_Rogue_Sprint" }) do
+                Picture(box, [[Interface\Buttons\UI-Quickslot2]], 66, 66, (i - 3.5) * 44, 0)
+                GameIcon(box, icon, 36, (i - 3.5) * 44, 0)
+            end
+        end,
+    },
     lootRolls = {
         twichui = function(box, width)
             local LC = R.LootCards
@@ -1131,6 +1149,8 @@ S.Register("interfaceOwnership", function(w)
     local selected, picked, last = modules[1], nil, nil
     local rows, others = {}, {}
     local LABEL = { twichui = "TwichUI", game = "Game's own" }
+    -- what choosing "game" leaves in place, where another addon would step in
+    local function GameLabel(m) return m.gameLabel and m.gameLabel() or LABEL.game end
     -- the rows share the panel's height between them
     local count = math.max(1, #modules + #ELSEWHERE)
     local RH = math.floor((tall - 40 - 36 - 8 - count * 6) / count)
@@ -1152,8 +1172,8 @@ S.Register("interfaceOwnership", function(w)
         selected, picked = m, nil
         if value ~= before then
             local ok, why = m.set(value)
-            if ok then last = { module = m, value = before }
-            else R.Print(Why(why)) end
+            if ok and m.get() == value then last = { module = m, value = before }
+            elseif not ok then R.Print(Why(why)) end
         end
         Refresh()
     end
@@ -1176,7 +1196,7 @@ S.Register("interfaceOwnership", function(w)
         local row = U.Card(list, 8, y, T - 16, RH, function() selected, picked = m, nil Refresh() end)
         local state, icon = Columns(row, m.id, m.name)
         local drop = C.Dropdown(ctx, row, 190, { { label = LABEL.twichui, value = "twichui" },
-            { label = LABEL.game, value = "game" } }, m.get(), function(value) Choose(m, value) end)
+            { label = GameLabel(m), value = "game" } }, m.get(), function(value) Choose(m, value) end)
         drop:SetPoint("LEFT", row, "LEFT", COL_PROVIDER - 8, 0)
         rows[#rows + 1] = { row = row, module = m, drop = drop, state = state, icon = icon }
         y = y + RH + 6
@@ -1217,6 +1237,7 @@ S.Register("interfaceOwnership", function(w)
         card.mark:ClearAllPoints()
         card.mark:SetPoint("CENTER", box)
         card.mark:SetSize(18, 18)
+        card.label = label
         choices[value] = card
     end
     U.Text(side, "Preview", "muted", 16, 222, SIDE - 32)
@@ -1294,6 +1315,7 @@ S.Register("interfaceOwnership", function(w)
             title:SetText("Choose " .. selected.name:lower())
             sub:SetText(selected.note or "")
             for value, card in pairs(choices) do card:SetSelected(value == shown) end
+            choices.game.label:SetText(GameLabel(selected))
             for _, box in pairs(boxes) do box:Hide() end
             Box(selected, shown):Show()
             local undo = shown == current and last and last.module == selected

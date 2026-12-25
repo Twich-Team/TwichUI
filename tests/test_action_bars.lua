@@ -1,0 +1,203 @@
+-- TwichUI's own action bars (actionbars/): the settings and geometry, the registry, and above all the handover: another
+-- addon's bars always win, a failure leaves the game's bars in use, nothing happens in combat, and EllesmereUI's bars are
+-- only given back to the characters they were taken from. The library and the secure frames are stand-ins here; the real
+-- library over the game's own secure code runs in tools/simlab/actionbars.sh, and the rest needs the game.
+local checks = 0
+local function Check(cond, msg)
+  checks = checks + 1
+  if not cond then error("FAILED: " .. msg, 2) end
+end
+
+local combat, loaded, printed, dialog, reloads, toggles = false, {}, {}, nil, 0, {}
+local bound, sent, clears = { ACTIONBUTTON1 = { "1", "SHIFT-Q" }, ACTIONBUTTON2 = { "2" } }, {}, 0
+local events, notes = {}, {}
+local addons = {}
+
+InCombatLockdown = function() return combat end
+issecretvalue = function(v) return v == "SECRET" end
+UIParent = { GetWidth = function() return 1920 end, GetHeight = function() return 1080 end }
+UnitName = function() return "Tester" end
+GetRealmName = function() return "Realm" end
+UnitGUID = function() return "Player-1" end
+ReloadUI = function() reloads = reloads + 1 end
+wipe = function(t) for k in pairs(t) do t[k] = nil end end
+GetActionBarToggles = function() return unpack(toggles, 1, 7) end
+GetActionInfo = function(slot) if slot == 1 then return "spell", 100 elseif slot == 2 then return "item", 200 elseif slot == 3 then return "SECRET", "SECRET" end end
+C_Spell = { GetSpellName = function() return "Test Spell" end }
+C_AddOns = { IsAddOnLoaded = function(name) return loaded[name] == true end,
+  DisableAddOn = function(name, who) addons[#addons + 1] = "off " .. name .. " " .. who end,
+  EnableAddOn = function(name, who) addons[#addons + 1] = "on " .. name .. " " .. who end }
+StaticPopupDialogs = {}
+StaticPopup_Show = function(name) dialog = StaticPopupDialogs[name] end
+TwichUIDB = { modules = {}, ui = {} }
+
+local R = { Life = { Note = function(n) notes[#notes + 1] = n end }, Switches = { RequestReload = function() R_reload = true end } }
+TwichUI = R
+function R:On(event, fn) events[event] = events[event] or {} events[event][fn] = true end
+function R:Off(event, fn) if events[event] then events[event][fn] = nil end end
+function R:Enabled(key) return TwichUIDB.modules[key] == true end
+function R:SetEnabled(key, on) TwichUIDB.modules[key] = on R.ActionBars.Refresh() end
+function R.Print(fmt, ...) printed[#printed + 1] = fmt:format(...) end
+local faults = 0
+function R.Fault() faults = faults + 1 end
+local function Fire(event, ...) for fn in pairs(events[event] or {}) do fn(event, ...) end end
+local function Load(file) assert(loadfile(ROOT .. "actionbars/" .. file))() end
+
+---------------------------------------------------------------------------
+-- Settings and geometry
+---------------------------------------------------------------------------
+Load("Config.lua")
+local A = R.ActionBars
+Check(#A.BARS == 8 and A.byId.bar2.page == 6 and A.byId.bar4.page == 3, "the bars show the pages the game's own bars do")
+local slots = {}
+for _, bar in ipairs(A.BARS) do
+  for n = 1, 12 do
+    local slot = (bar.page - 1) * 12 + n
+    Check(not slots[slot], "no two bars share a slot")
+    slots[slot] = true
+  end
+end
+Check(A.Get("bar1", "perLine") == 12 and A.Get("bar4", "perLine") == 1, "side bars stand upright")
+Check(not A.Set("bar1", "size", 9) and not A.Set("bar1", "size", 40.5) and not A.Set("bar1", "nope", 1) and not A.Set("bar9", "size", 40), "bad settings are refused")
+Check(A.Set("bar1", "size", 48) and TwichUIDB.ui.actionBars.bar1.size == 48, "a change is saved")
+Check(A.Set("bar1", "size", 40) and TwichUIDB.ui.actionBars.bar1.size == nil, "a default is not")
+TwichUIDB.ui.actionBars.bar1.size = "big"
+Check(A.Get("bar1", "size") == 40, "a damaged value reads as the default")
+TwichUIDB.ui.actionBars.bar1 = nil
+A.Set("bar1", "empties", false)
+Check(A.Get("bar1", "empties") == false, "a saved false is a value")
+A.Set("bar1", "empties", true)
+local w, h = A.Footprint({ size = 40, spacing = 4, buttons = 12, perLine = 5 })
+Check(w == 5 * 40 + 4 * 4 and h == 3 * 40 + 2 * 4, "rows wrap")
+local x, y = A.Cell(7, { size = 40, spacing = 4, perLine = 5 })
+Check(x == 44 and y == -44, "button 7 is second in the second row")
+local x1, y1 = A.DefaultPosition("bar1")
+Check(x1 == 0 and y1 > -540 and select(2, A.DefaultPosition("bar2")) == y1 + 44, "bars stack upwards by default")
+Check(A.SetPosition("bar1", 10.4, 20.6) and A.Position("bar1") == 10 and select(2, A.Position("bar1")) == 21, "a place is kept in whole units")
+Check(not A.SetPosition("bar1", 0 / 0, 1), "and never nonsense")
+toggles = { true, false, false, true }
+Check(A.Shown("bar1") and A.Shown("bar2") and not A.Shown("bar3") and A.Shown("bar5"), "the game's own choice of bars is followed")
+
+---------------------------------------------------------------------------
+-- The registry
+---------------------------------------------------------------------------
+Load("Registry.lua")
+local B = R.ActionButtons
+local heard = {}
+B.OnChange(function(what, record) heard[#heard + 1] = what .. (record and record.id or "") end)
+local function Button(slot, name) return { action = slot, GetName = function() return name end } end
+local one = B.Add("bar1", 1, Button(1, "One"), "ACTIONBUTTON1")
+local two = B.Add("bar1", 2, Button(2, "Two"), "ACTIONBUTTON2")
+local three = B.Add("bar1", 3, Button(3, "Three"), "ACTIONBUTTON3")
+Check(B.Get("bar1.1") == one and B.Of(one.button) == one and B.Bar("bar1")[2] == two, "found by name, frame and bar")
+Check(B.Action(one).spell == 100 and B.Action(one).name == "Test Spell" and B.Action(two).item == 200, "says what a button holds")
+Check(B.Action(three) == nil, "a hidden value is not an answer")
+heard = {}
+B.Refreshed(one.button) B.Refreshed(one.button)
+Check(#heard == 1 and heard[1] == "contentbar1.1", "a redraw that changes nothing is not news")
+one.button.action = 2
+B.Refreshed(one.button)
+Check(#heard == 2, "a new slot is")
+one.button.action = 1
+
+---------------------------------------------------------------------------
+-- The handover
+---------------------------------------------------------------------------
+local calls, buildOk, verifyOk, available, boom = {}, true, true, true, false
+local function Call(name) calls[#calls + 1] = name end
+local function Said() local s = table.concat(calls, " ") calls = {} return s end
+R.ActionBarLibrary = { Available = function() return available, "no library" end, OnUpdate = function() end, CLICK = "Keybind" }
+R.ActionBarFrames = { headers = {}, Build = function() if boom then error("boom") end Call("build") return buildOk, "x" end,
+  Verify = function() return verifyOk, "bar is incomplete" end, Layout = function() Call("layout") return not combat end,
+  Keys = function(on) Call(on and "keys" or "nokeys") return true end, Show = function(on) Call(on and "show" or "hide") return true end,
+  Lock = function() return true end, Grid = function() end }
+R.ActionBarTakeover = { Hide = function() Call("away") return true end, Restore = function() Call("restore") return true end }
+Load("Main.lua")
+Fire("PLAYER_LOGIN")
+Check(A.status == "off" and Said() == "", "off does nothing at all")
+
+loaded.Bartender4 = true
+A.Choose("twichui")
+Check(A.status == "off" and not R:Enabled("actionBars") and Said() == "", "another bar addon is asked to go first")
+R:SetEnabled("actionBars", true)
+Check(A.status == "other" and Said() == "", "and wins even when TwichUI's switch is on")
+R:SetEnabled("actionBars", false)
+loaded.Bartender4 = nil
+Said()
+
+A.Choose("twichui")
+Check(A.status == "running" and Said() == "build layout show keys away", "the game's bars go away last, after ours are up")
+A.Set("bar1", "spacing", 6)
+Check(Said() == "layout", "a setting is applied at once")
+combat = true
+Check(not A.Choose("game") and A.status == "running", "no change of hands in combat")
+A.Set("bar1", "spacing", 4)
+Check(events.PLAYER_REGEN_ENABLED and next(events.PLAYER_REGEN_ENABLED), "a setting changed in combat waits")
+combat = false
+Said()
+Fire("PLAYER_REGEN_ENABLED")
+Check(Said():find("layout") and not next(events.PLAYER_REGEN_ENABLED), "and is applied once, after")
+A.Choose("game")
+Check(A.status == "off" and Said() == "nokeys hide restore", "the game's bars and keys come back at once")
+Check(not next(events.UPDATE_BINDINGS or {}), "nothing listens while off")
+
+for _, case in ipairs({ function() available = false end, function() verifyOk = false end, function() boom = true end }) do
+  available, verifyOk, boom = true, true, false
+  case()
+  A.Choose("twichui")
+  Check(A.status == "failed" and Said():find("nokeys hide restore$"), "a failure leaves the game's bars in use")
+  Check(printed[#printed]:find("game's own bars are in use", 1, true), "and says so")
+  R:SetEnabled("actionBars", false)
+  Said()
+end
+Check(faults == 1, "an error is reported to the Support Center")
+available, verifyOk, boom = true, true, false
+
+combat = true
+R:SetEnabled("actionBars", true)
+Check(A.status == "waiting" and Said() == "", "switched on in combat, it waits")
+combat = false
+Fire("PLAYER_REGEN_ENABLED")
+Check(A.status == "running", "and starts after")
+R:SetEnabled("actionBars", false)
+Said()
+
+loaded.EllesmereUIActionBars = true
+A.Choose("twichui")
+Check(dialog and #addons == 0 and not R:Enabled("actionBars"), "EllesmereUI's bars are only turned off by the player's click")
+dialog.OnAccept()
+Check(addons[1] == "off EllesmereUIActionBars Player-1" and reloads == 1 and A.TookFromEllesmere(), "for this character, and remembered")
+Check(A.status == "other" and Said() == "", "nothing of ours runs until the reload")
+loaded.EllesmereUIActionBars = nil
+dialog = nil
+A.Choose("game")
+Check(dialog and #addons == 1, "going back offers them again")
+dialog.OnAccept()
+Check(addons[2] == "on EllesmereUIActionBars Player-1" and TwichUIDB.actionBars == nil, "and forgets")
+dialog = nil
+A.Choose("game")
+Check(dialog == nil, "a character that never handed anything over is not asked")
+
+---------------------------------------------------------------------------
+-- Keys: mirrored, never saved, and the event the mirroring causes ends there
+---------------------------------------------------------------------------
+GetBindingKey = function(command) return unpack(bound[command] or {}) end
+CreateFrame = function() return {} end
+ClearOverrideBindings = function() clears = clears + 1 sent = {} end
+SetOverrideBindingClick = function(_, priority, key, name, click) sent[key] = name .. ":" .. click Check(priority == false, "ordinary priority") end
+R.ActionBarLook = {}
+Load("Bars.lua")
+local S = R.ActionBarFrames
+S.Keys(true)
+Check(sent["1"] == "One:Keybind" and sent["SHIFT-Q"] == "One:Keybind" and sent["2"] == "Two:Keybind", "every key of a slot goes to our button")
+S.Keys(true)
+Check(clears == 1, "unchanged keys are left alone")
+S.Keys(false)
+Check(clears == 2 and next(sent) == nil, "given back")
+Check(S.CONDITION:find("^%[overridebar%]") and S.CONDITION:find("%[bar:6%] 6; %[bonusbar:1%] 7;") and S.CONDITION:find(" 1$"), "special bars first, then the page, then the stance")
+
+Load("Library.lua")
+local L = R.ActionBarLibrary
+Check(L.ShortKey("SHIFT-1") == "S1" and L.ShortKey("CTRL-ALT-MOUSEWHEELUP") == "CAWU" and L.ShortKey("BUTTON4") == "M4" and L.ShortKey(nil) == nil, "keys are shortened")
+Check(L.Available() == false, "without the library there is nothing to use")
+print("test_action_bars: " .. checks .. " checks PASSED")

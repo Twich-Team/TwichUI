@@ -50,6 +50,7 @@ local DEFAULT_MODULES = {
     friendLoginSound = true, -- ... with a soft chime (TwichUI Friend)
     partyDeath = true,       -- a card when another player in your party dies
     partyDeathSound = true,  -- ... with a lament (LAMENT.mp3), once
+    actionBars = false,      -- Action bars: TwichUI's own, in place of the game's or EllesmereUI's (opt-in through Interface ownership; same slots and keys; actionbars/)
     foodDrink = false,       -- Food and Drink buttons: you click, they eat or drink the best food or drink in your bags (opt-in)
     foodDrinkFood = true,    -- ... the Food button
     foodDrinkDrink = true,   -- ... the Drink button
@@ -551,6 +552,9 @@ COMMANDS = {
     end },
     { name = "unlock", usage = "unlock", desc = "Unlock Mode: move and size TwichUI's elements on your screen, then Save & Lock", fn = function()
         if R.Unlock and R.Unlock.Open then R.Unlock.Toggle() else Unavailable("Unlock Mode") end
+    end },
+    { name = "bars", usage = "bars [on|off|status]", desc = "TwichUI's own action bars: use them, or go back to the bars you had", fn = function(arg)
+        if R.ActionBars then R.ActionBars.Command(arg) else Unavailable("Action bars") end
     end },
     { name = "layout", usage = "layout", desc = "Layout Studio: saved and included layouts, presets and guided setup", fn = function(arg)
         local word, rest = (arg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")

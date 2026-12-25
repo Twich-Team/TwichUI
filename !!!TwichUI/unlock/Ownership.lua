@@ -81,5 +81,5 @@ end
 -- Interface pieces TwichUI has no replacement for yet, so the page can say so instead of implying otherwise.
 function O.NotReplaced()
     local who = Ellesmere() and "EllesmereUI or the game" or "the game or your other addons"
-    return "Action bars, unit frames and nameplates stay with " .. who .. ". TwichUI doesn't replace them yet."
+    return "Unit frames and nameplates stay with " .. who .. ". TwichUI doesn't replace them yet."
 end

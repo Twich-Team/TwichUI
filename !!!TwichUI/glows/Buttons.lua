@@ -8,6 +8,7 @@
 --     MultiBarLeftButton (5), MultiBar5Button (6), MultiBar6Button (7), MultiBar7Button (8); each knows its slot as .action.
 --   EllesmereUI: EABButton<n>, named after its bar's first slot and so never renamed by paging (EUI_ActionBars_Secure.lua's
 --     BAR_SLOT_OFFSETS); the slot it shows now is its "action" attribute. Its stance bar reuses Blizzard's StanceButtons.
+--   TwichUI's own bars: actionbars/Registry.lua. While they are in use the game's bars 1 to 8 are put away and skipped.
 --   The stance bar: StanceButton1-10, each the form GetShapeshiftFormInfo(i) names.
 -- What a slot holds: GetActionInfo(slot) -> "spell", id | "macro", id (GetMacroSpell / GetMacroItem) | "item", id.
 --
@@ -117,7 +118,13 @@ end
 function BT.Map()
     local pt = Perf.on and Perf.Start("glows.map")
     Wipe(bySpell); Wipe(byItem); Wipe(barOf); Wipe(direct); Wipe(all)
-    for _, b in ipairs(BLIZZARD) do
+    local own = R.ActionButtons
+    if own and own.live then
+        own.Each(function(record)
+            if Found(record.button, record.bar) then AddSlot(record.button, own.Slot(record)) end
+        end)
+    end
+    for _, b in ipairs(own and own.live and {} or BLIZZARD) do
         for i = 1, PER_BAR do
             local button = G[b[1] .. i]
             if Found(button, b[2]) then AddSlot(button, SlotOf(button)) end
@@ -162,3 +169,5 @@ function BT.Snapshot()
     for _ in pairs(byItem) do items = items + 1 end
     return { buttons = #all, spells = spells, items = items, generation = BT.generation }
 end
+
+if R.ActionButtons then R.ActionButtons.OnChange(function() BT.Dirty() end) end

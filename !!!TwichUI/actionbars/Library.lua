@@ -1,0 +1,100 @@
+-- TwichUI action bars: the one file that knows LibActionButton-1.0 (libs/LibActionButton-1.0, unmodified). It makes a
+-- secure button that shows an action slot for each page of its bar; everything else in TwichUI sees the registry.
+--
+--   L.Available()                         true, or false and why it can't be used on this client
+--   L.Create(name, index, header, command) a button, held by a secure header
+--   L.SetPage(button, state, slot)        what it shows while its header is in this state
+--   L.Configure(button, look)             the library's own settings: { hotkey, count, name (fonts), empties, flyout }
+--   L.Lock(button, on)                    whether actions can be dragged off without the pick-up key
+--   L.OnUpdate(fn)                        fn(button) after a button drew itself again
+
+local R = TwichUI
+local L = {}
+R.ActionBarLibrary = L
+
+local LIB = "LibActionButton-1.0"
+local function Lib() return LibStub and LibStub(LIB, true) end
+
+-- The library reads actions through global functions that this client only defines while its "deprecated functions"
+-- setting is on. Where one is missing the button gets the same question from C_ActionBar, so that setting doesn't
+-- matter. method of a button = { the global, the C_ActionBar function }
+local READS = {
+    HasAction = "HasAction", GetActionText = "GetActionText", GetTexture = "GetActionTexture", IsAttack = "IsAttackAction",
+    IsEquipped = "IsEquippedAction", IsCurrentlyActive = "IsCurrentAction", IsAutoRepeat = "IsAutoRepeatAction",
+    IsUsable = "IsUsableAction",
+}
+local OTHERS = { "IsConsumableAction", "IsStackableAction", "IsActionInRange", "GetActionDisplayCount", "GetActionCooldownDuration" }
+-- What it needs whatever that setting says.
+local GLOBALS = { "GetActionInfo", "PickupAction", "GetBindingKey", "SetOverrideBindingClick", "ClearOverrideBindings",
+    "RegisterStateDriver", "SecureHandlerSetFrameRef" }
+
+function L.Available()
+    if not Lib() then return false, "its button library did not load" end
+    local C = C_ActionBar
+    if not C then return false, "this client has no action bar functions" end
+    for _, name in pairs(READS) do
+        if type(C[name]) ~= "function" then return false, "this client has no " .. name end
+    end
+    for _, name in ipairs(OTHERS) do
+        if type(C[name]) ~= "function" then return false, "this client has no " .. name end
+    end
+    for _, name in ipairs(GLOBALS) do
+        if type(_G[name]) ~= "function" then return false, "this client has no " .. name end
+    end
+    return true
+end
+
+local direct = {}
+for method, name in pairs(READS) do
+    direct[method] = function(self) return C_ActionBar[name](self._state_action) end
+end
+function direct:IsConsumableOrStackable()
+    return C_ActionBar.IsConsumableAction(self._state_action) or C_ActionBar.IsStackableAction(self._state_action)
+end
+function direct:IsUnitInRange(unit) return C_ActionBar.IsActionInRange(self._state_action, unit) end
+local GLOBAL_OF = { IsConsumableOrStackable = "IsConsumableAction", IsUnitInRange = "IsActionInRange" }
+
+-- A key as the corner of a button has room for: Shift-1 is S1, the mouse wheel WU and WD, button 4 M4.
+local SHORT = { { "SHIFT%-", "S" }, { "CTRL%-", "C" }, { "ALT%-", "A" }, { "META%-", "M" }, { "MOUSEWHEELUP", "WU" },
+    { "MOUSEWHEELDOWN", "WD" }, { "BUTTON(%d+)", "M%1" }, { "NUMPAD", "N" }, { "PAGEUP", "PU" }, { "PAGEDOWN", "PD" },
+    { "SPACE", "Sp" }, { "INSERT", "In" }, { "DELETE", "De" }, { "HOME", "Hm" }, { "BACKSPACE", "BS" }, { "CAPSLOCK", "Cp" } }
+function L.ShortKey(key)
+    if type(key) ~= "string" then return nil end
+    for _, pair in ipairs(SHORT) do key = key:gsub(pair[1], pair[2]) end
+    return key
+end
+local function Hotkey(self) return L.ShortKey((GetBindingKey(self.config.keyBoundTarget))) end
+
+function L.Create(name, index, header, command)
+    local button = Lib():CreateButton(index, name, header, { keyBoundTarget = command, keyBoundClickButton = L.CLICK })
+    button.GetHotkey = Hotkey
+    button.MasqueSkinned = true   -- the library's word for "someone else draws the art": Look.lua does
+    return button
+end
+L.CLICK = "Keybind"   -- the mouse button name a key press arrives as; the library turns it into a left click
+
+-- Before the first page the button is empty and must keep the library's own answers for that.
+function L.SetPage(button, state, slot)
+    if not button.twichReads then
+        button.twichReads = true
+        button:SetAttribute("state", tostring(state))
+        for method, fn in pairs(direct) do
+            if type(_G[READS[method] or GLOBAL_OF[method]]) ~= "function" then button[method] = fn end
+        end
+    end
+    button:SetState(state, "action", slot)
+end
+
+function L.Configure(button, look)
+    button:UpdateConfig({
+        showGrid = look.empties, flyoutDirection = look.flyout, keyBoundTarget = button.config.keyBoundTarget,
+        keyBoundClickButton = L.CLICK, text = { hotkey = look.hotkey, count = look.count, macro = look.name },
+    })
+end
+
+function L.Lock(button, on) button:SetAttribute("buttonlock", on and true or nil) end
+
+local watcher = {}
+function L.OnUpdate(fn)
+    Lib().RegisterCallback(watcher, "OnButtonUpdate", function(_, button) fn(button) end)
+end
