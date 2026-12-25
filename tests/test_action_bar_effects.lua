@@ -165,4 +165,39 @@ Check(next(events) == nil and next(D.Owned("procs")) == nil and E.Snapshot().lit
 one.scripts.PostClick(one, "LeftButton", true)
 E.Start()
 Check(D.WinnerOf(two) == "procs", "and it starts again, hooking nothing twice")
+
+-- The trims (actionbars/Look.lua): the metal is the button's edge, so at spacing 0 neighbours touch at any size.
+local kept = { R.DesignTheme, R.DesignComponents }
+local ppu = 1.2
+R.DesignTheme = { New = function() return {} end, PixelsPerUnit = function() return ppu end, Asset = function(key) return key end,
+  SnapLength = function(value, per) return math.floor(value * per + 0.5) / per end }
+R.DesignComponents = { SquareArt = function() end }
+assert(loadfile(ROOT .. "actionbars/Look.lua"))()
+local function Trimmed(left, size, trim)
+  local function Texture()
+    local t = { SetShown = function() end, SetAllPoints = function() end }
+    function t:ClearAllPoints() self.at = {} end
+    function t:SetPoint(point, _, _, x) self.at[point] = x end
+    function t:SetTexCoord(...) self.cut = { ... } end
+    return t
+  end
+  local frame = { icon = Texture(), twichBed = Texture(), twichSocket = Texture() }
+  function frame:GetLeft() return left end function frame:GetRight() return left + size end
+  function frame:GetBottom() return 10.3 end function frame:GetTop() return 10.3 + size end
+  R.ActionBarLook.Fit(frame, { frame = trim, size = size, zoom = 8, hover = "soft" })
+  return left + frame.twichSocket.at.BOTTOMLEFT, left + size + frame.twichSocket.at.TOPRIGHT, frame.twichSocket.cut
+end
+for _, trim in ipairs({ "iron", "brass", "minimal" }) do
+  for size = 24, 64 do
+    local gaps, last, cut = 0, nil, nil
+    for n = 0, 11 do
+      local from, to, shown = Trimmed(100.37 + n * size, size, trim)
+      if last and math.abs(from - last) > 0.001 then gaps = gaps + 1 end
+      last, cut = to, shown
+    end
+    if gaps > 0 or cut[1] ~= 2 / 64 or cut[2] ~= 62 / 64 then Check(false, trim .. " leaves a gap at size " .. size) end
+  end
+end
+Check(true, "no trim leaves a gap at spacing 0")
+R.DesignTheme, R.DesignComponents = unpack(kept)
 print("test_action_bar_effects: " .. checks .. " checks PASSED")
