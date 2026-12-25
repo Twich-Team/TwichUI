@@ -104,7 +104,7 @@ local function Bar(bar, s, profile)
     local own = Number(s.buttonWidth)
     local x, y, size = Live(bar, frame, across, gap)
     size = size or own and own > 0 and own or bar.kind and 30 or 45   -- the game's own button sizes
-    local w, h = A.Footprint({ size = size, spacing = gap, buttons = v.buttons, perLine = v.perLine })
+    local w, h = A.Footprint({ size = size, spacing = gap, buttons = known > 0 and math.min(v.buttons, known) or v.buttons, perLine = v.perLine })
     if not x then
         x, y = Saved(Table(Table(profile.barPositions) and profile.barPositions[Key(bar)]), w, h)
     end

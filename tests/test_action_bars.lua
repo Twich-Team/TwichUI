@@ -316,6 +316,13 @@ savedOnly.unlockAnchors = { Bar4 = { target = "Bar5", side = "LEFT", offsetX = -
 R.ActionBarAdopt.Apply(R.ActionBarAdopt.Read())
 Check(A.Position("bar5") == 20 and select(2, A.Position("bar5")) == -540 + 200 + 23 + 45 + 2, "a bar hanging on another is placed from it")
 Check(A.Position("bar4") < A.Position("bar5") - 500, "through a chain too, and a circle does no harm")
+local place, small = savedOnly.profiles.Default.addons.EllesmereUIActionBars, R.ActionBarSmall
+kept.StanceBar = { buttonWidth = 28, buttonPadding = 4 }
+place.barPositions.StanceBar = { point = "RIGHT", relPoint = "CENTER", x = -200, y = -290 }
+_G.EABBar_StanceBar = nil
+R.ActionBarSmall = { Count = function() return 3 end }
+Check(R.ActionBarAdopt.Read().stance.x == -246, "a stance bar kept by its edge is as long as the stances known")
+R.ActionBarSmall = small
 bound.EUI_BAR9_BUTTON3 = { "F9" }
 Switch(theirs)
 Check(dialog.text:find("bars 9 and 10", 1, true), "keys only EllesmereUI can press are named")
