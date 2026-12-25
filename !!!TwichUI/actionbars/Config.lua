@@ -169,6 +169,12 @@ function A.Get(id, key)
     return A.Default(id, key)
 end
 
+-- The player's own value for a bar, or nil while it follows the default.
+function A.Own(id, key)
+    local saved = Saved("actionBars", id)
+    if saved and A.Valid(key, saved[key], id) then return saved[key] end
+end
+
 local quiet = false
 function A.Quiet() return quiet end
 local listeners = {}
@@ -250,6 +256,7 @@ local function Together(fn)
     if not ok then error(err, 0) end
     A.Notify("config")
 end
+A.Together = Together
 function A.ApplyStyle(id)
     for _, style in ipairs(A.STYLES) do
         if style.id == id then

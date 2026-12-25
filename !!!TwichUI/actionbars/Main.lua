@@ -3,7 +3,8 @@
 --
 -- Only one addon ever provides the bars. While another one that does is loaded TwichUI's stay out of its way; for
 -- EllesmereUI (whose action bars are an addon of their own) choosing TwichUI offers to turn just that addon off for this
--- character and reload, and choosing the game's bars turns it back on. Its saved settings are never read or changed.
+-- character and reload, and choosing the game's bars turns it back on. Adopt.lua reads
+-- that addon's layout for the player to keep; its saved settings are never changed.
 -- TwichUI's bars are built and checked before the game's are put away, so a failure leaves the game's in use.
 --
 -- Saved outside the profile: TwichUIDB.actionBars.ellesmere["Name - Realm"] = true, the characters whose EllesmereUI
@@ -170,15 +171,17 @@ local function Remember(on)
     if next(handed) == nil then TwichUIDB.actionBars = nil end
 end
 
-local function Dialog(name, text, accept, fn)
-    StaticPopupDialogs[name] = { text = text, button1 = accept, button2 = CANCEL or "Cancel", OnAccept = fn,
+local function Dialog(name, text, accept, fn, alt, altFn)
+    StaticPopupDialogs[name] = { text = text, button1 = accept, button2 = CANCEL or "Cancel", button3 = alt, OnAccept = fn, OnAlt = altFn,
         timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3 }
     StaticPopup_Show(name)
 end
 
 -- Each runs from the player's own click on the dialog.
-local function TakeFromEllesmere()
+-- layout() sets the bars out first: should it fail, EllesmereUI's are still on.
+local function TakeFromEllesmere(layout)
     if InCombatLockdown() then R.Print("not during combat.") return end
+    layout()
     Remember(true)
     C_AddOns.DisableAddOn(ELLESMERE, UnitGUID("player"))
     R:SetEnabled(KEY, true)
@@ -211,8 +214,19 @@ function A.Choose(provider)
             R.Print("TwichUI's action bars can't start on this client (%s), so EllesmereUI's stay on.", why)
             return true
         end
-        Dialog("TWICHUI_BARS_TAKE", "Use TwichUI's action bars?\n\nThis turns off EllesmereUI's Action Bars addon for this character and reloads your UI. That addon also draws an experience bar, micro menu and bag bar: the game's own come back in their place. The rest of EllesmereUI stays, its settings are not changed, and you can go back at any time.",
-            "Switch and reload", TakeFromEllesmere)
+        local D = R.ActionBarAdopt
+        local plan = D.Read()
+        local function Ours() TakeFromEllesmere(function() D.Keep(plan) end) end
+        local text = "Use TwichUI's action bars?\n\n" .. (plan
+            and "Keep EllesmereUI's layout (places, rows, sizes and when each bar shows), or start with TwichUI's, with the same bars on."
+            or "EllesmereUI's layout could not be read, so you start with TwichUI's. Every bar with something on it is turned on.")
+            .. " Your spells and keys stay as they are" .. (D.LosesKeys() and ", except the keys of bars 9 and 10: those are EllesmereUI's own and have to be set again." or ".")
+            .. "\n\nThis turns off EllesmereUI's Action Bars for this character and reloads your UI. The game's own experience bar, micro menu and bags take the place of that addon's. Nothing of EllesmereUI's is changed, and you can go back at any time."
+        if plan then
+            Dialog("TWICHUI_BARS_TAKE", text, "Keep my layout", function() TakeFromEllesmere(function() D.Apply(plan) end) end, "TwichUI's layout", Ours)
+        else
+            Dialog("TWICHUI_BARS_TAKE", text, "Switch and reload", Ours)
+        end
         return true
     elseif addon then
         R.Print("%s provides your action bars. Turn that addon off first, then choose TwichUI again.", name)

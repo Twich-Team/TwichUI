@@ -535,6 +535,7 @@ actionbars\Small.lua
 actionbars\Bars.lua
 actionbars\Fade.lua
 actionbars\Takeover.lua
+actionbars\Adopt.lua
 actionbars\Main.lua
 
 # Key bindings (docs/bindings.md): keys for spells, items and macros that need no bar slot, quick bind on TwichUI's

@@ -21,6 +21,7 @@ GetRealmName = function() return "Realm" end
 UnitGUID = function() return "Player-1" end
 ReloadUI = function() reloads = reloads + 1 end
 wipe = function(t) for k in pairs(t) do t[k] = nil end end
+GetBindingKey = function(command) return unpack(bound[command] or {}) end
 GetActionBarToggles = function() return unpack(toggles, 1, 7) end
 GetActionInfo = function(slot) if slot == 1 then return "spell", 100 elseif slot == 2 then return "item", 200 elseif slot == 3 then return "SECRET", "SECRET" end end
 C_Spell = { GetSpellName = function() return "Test Spell" end }
@@ -153,6 +154,7 @@ R.ActionBarFrames = { headers = {}, Build = function() if boom then error("boom"
 R.ActionBarSmall = { Count = function() return 0 end, Keys = function() end }
 R.ActionBarFade = { Hold = function() end, Stop = function() end }
 R.ActionBarTakeover = { Hide = function() Call("away") return true end, Restore = function() Call("restore") return true end }
+Load("Adopt.lua")
 Load("Main.lua")
 Fire("PLAYER_LOGIN")
 Check(A.status == "off" and Said() == "", "off does nothing at all")
@@ -228,6 +230,71 @@ dialog = nil
 A.Choose("game")
 Check(dialog == nil, "a character that never handed anything over is not asked")
 
+-- no bar is lost on the way over from EllesmereUI
+local saved = TwichUIDB.ui
+local function Switch(theirs, frames, alt)
+  TwichUIDB.ui, TwichUIDB.actionBars, EllesmereUIDB, dialog, addons = {}, nil, theirs, nil, {}
+  loaded.EllesmereUIActionBars = true
+  for _, bar in ipairs(A.BARS) do
+    local key = bar.id == "bar1" and "MainBar" or bar.kind == "stance" and "StanceBar" or bar.kind and "PetBar" or "Bar" .. bar.index
+    local f = frames and { x = 960, y = 100, w = 12 * 30 + 11 * 2, shown = true }
+    if f then
+      for k, v in pairs(frames[key] or {}) do f[k] = v end
+      function f:IsShown() return self.shown end function f:GetCenter() return self.x, self.y end
+      function f:GetWidth() return self.w end function f:GetEffectiveScale() return 1 end
+    end
+    _G["EABBar_" .. key] = f
+  end
+  A.Choose("twichui")
+  if alt then dialog.OnAlt() elseif alt == false then dialog.OnAccept() end
+  loaded.EllesmereUIActionBars = nil
+end
+local function Theirs()
+  local bars = { StanceBar = { numIcons = 10, buttonPadding = 2 }, PetBar = { numIcons = 10, buttonPadding = 2, alwaysHidden = true } }
+  for i = 1, 10 do bars[i == 1 and "MainBar" or "Bar" .. i] = { numIcons = 12, numRows = 1, buttonPadding = 2, barVisibility = "always", growDirection = "up" } end
+  local function Set(key, t) for k, v in pairs(t) do bars[key][k] = v end end
+  Set("Bar2", { numRows = 2, barVisibility = "mouseover", mouseoverEnabled = true, mouseoverAlpha = 0 })
+  Set("Bar3", { orientation = "vertical", numIcons = 6, barVisibility = "in_combat" })
+  Set("Bar4", { barVisibility = "never", alwaysHidden = true })
+  Set("Bar5", { enabled = false })
+  Set("Bar6", { barVisibility = "solo", mouseoverAlpha = 0.5 })
+  Set("Bar10", { barVisibility = "never", alwaysHidden = true })
+  return { activeProfile = "Mine", profiles = { Mine = { addons = { EllesmereUIActionBars = { bars = bars } } } } }
+end
+local function Copy(v) if type(v) ~= "table" then return tostring(v) end
+  local keys, out = {}, {} for k in pairs(v) do keys[#keys + 1] = tostring(k) end table.sort(keys)
+  for _, k in ipairs(keys) do out[#out + 1] = k .. "=" .. Copy(v[k]) end return "{" .. table.concat(out, ",") .. "}" end
+UIParent.GetEffectiveScale = function() return 1 end
+toggles = { true, true, true, true }
+local away, theirs = { shown = false }, Theirs()
+local frames = { Bar2 = { x = 500, y = 300, w = 6 * 36 + 5 * 2 }, Bar3 = { w = 32 }, Bar4 = away, Bar5 = away, Bar10 = away, PetBar = away, StanceBar = { w = 30 } }
+local was = Copy(theirs)
+Switch(theirs, frames)
+Check(dialog.button3 and #addons == 0 and TwichUIDB.ui.actionBars == nil, "both layouts are offered, and looking changes nothing")
+Switch(theirs, frames, false)
+Check(A.Shown("bar2") and A.Shown("bar9") and not A.Shown("bar4") and not A.Shown("bar5") and not A.Shown("bar10") and not A.Shown("pet"), "their layout brings the bars they showed")
+Check(A.Position("bar2") == -460 and select(2, A.Position("bar2")) == -240 and A.Get("bar2", "perLine") == 6 and A.Get("bar2", "size") == 36
+  and A.Get("bar1", "size") == 30 and A.Get("bar1", "spacing") == 2 and A.Get("bar2", "growUp"), "where they were, as big, in as many rows")
+Check(A.Get("bar2", "fade") == "mouse" and A.Get("bar3", "show") == "combat" and A.Get("bar3", "perLine") == 1 and A.Get("bar3", "buttons") == 6
+  and A.Get("bar6", "show") == "always" and A.Get("bar6", "opacity") == 50, "shown when they were; a rule without an equal shows the bar")
+Check(Copy(theirs) == was and addons[1]:find("^off"), "their settings are never written")
+Switch(theirs, frames, true)
+Check(A.Shown("bar2") and A.Shown("bar9") and not A.Shown("bar4") and not A.Shown("pet") and A.Get("bar2", "perLine") == 12 and not TwichUIDB.ui.actionBarPositions,
+  "TwichUI's layout has the same bars on")
+local info = GetActionInfo
+GetActionInfo = function(slot) if slot == 25 then return "spell", 1 elseif slot == 150 then return "SECRET" end end
+toggles = {}
+frames.Bar7 = { x = "SECRET" }
+for _, broken in ipairs({ {}, { nil, frames }, { theirs }, { theirs, frames }, { { profiles = 3 }, {} } }) do
+  Switch(broken[1], broken[2], false)
+  Check(not dialog.button3 and dialog.text:find("could not be read", 1, true) and A.Shown("bar4") and A.Shown("bar6") and not A.Shown("bar3"),
+    "unreadable, it says so and turns on every bar that holds something")
+end
+bound.EUI_BAR9_BUTTON3 = { "F9" }
+Switch(theirs)
+Check(dialog.text:find("bars 9 and 10", 1, true), "keys only EllesmereUI can press are named")
+bound.EUI_BAR9_BUTTON3, GetActionInfo, EllesmereUIDB, dialog, TwichUIDB.ui = nil, info, nil, nil, saved
+
 ---------------------------------------------------------------------------
 -- Sharing: a look and a layout, never a place, a key or the switch
 ---------------------------------------------------------------------------
@@ -258,7 +325,6 @@ TwichUIDB.ui.actionBars = before
 ---------------------------------------------------------------------------
 -- Keys: mirrored, never saved, and the event the mirroring causes ends there
 ---------------------------------------------------------------------------
-GetBindingKey = function(command) return unpack(bound[command] or {}) end
 CreateFrame = function() return {} end
 ClearOverrideBindings = function() clears = clears + 1 sent = {} end
 SetOverrideBindingClick = function(_, priority, key, name, click) sent[key] = name .. ":" .. click Check(priority == false, "ordinary priority") end

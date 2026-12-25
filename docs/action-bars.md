@@ -74,8 +74,14 @@ cooldown event. `states` draws every state of every look on dark and bright grou
 - Slots and key bindings stay the game's. Keys are redirected with override bindings, which are never saved.
 - One provider at a time. Another bar addon that is loaded always wins. EllesmereUI's bars are a separate addon
   (`EllesmereUIActionBars`): choosing TwichUI offers to disable that one for this character and reload, and choosing the
-  game offers to enable it again. Its saved settings are never read or written. That addon also draws an experience bar, micro
+  game offers to enable it again. That addon also draws an experience bar, micro
   menu, bag bar and stance and pet bars; the game's own return in their place.
+- No bar is lost in the switch. From the game's bars, 2 to 8 follow the game's own options until the player chooses. From
+  EllesmereUI the dialog offers its layout (places, rows, sizes, spacing, opacity, visibility) or TwichUI's with the same bars
+  on. `Adopt.lua` reads its active profile and its bars' real places on screen just before the reload, all or nothing, and
+  never writes them. Unreadable, the dialog says so and every bar that holds something is turned on. Not carried over:
+  looks, sizes outside 24 to 64, visibility rules with no equal (the bar then always shows), and the button order of upright
+  bars with several columns. The keys of its bars 9 and 10 are its own commands, so the dialog says to set those again.
 - Our bars are built and verified before the game's are put away. On any failure the game's bars and keys return.
 - Ways back: Interface ownership, its Suspend switch, or `/tui bars off`. The bars return at once; a reload clears the rest.
 - A bar that is away takes no clicks, and its keys still work. A dimmed bar does take the pointer: that is what wakes it.
