@@ -153,7 +153,7 @@
   },
   "bindings": {
     "tests": ["test_bindings.lua"],
-    "syntax": ["!!!TwichUI/bindings/*.lua", "TwichUI_Settings/center/Bindings.lua"],
+    "syntax": ["!!!TwichUI/bindings/*.lua", "!!!TwichUI/radial/*.lua", "TwichUI_Settings/center/Bindings.lua", "TwichUI_Settings/center/Radial.lua"],
     "dependencies": ["settings"]
   },
   "layouts": {

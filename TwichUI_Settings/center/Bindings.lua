@@ -65,6 +65,49 @@ local function Forms()
     return out
 end
 
+-- A button that takes the next key or mouse button pressed on it. set(key); done() when nothing was taken.
+function U.KeyCapture(parent, x, y, width, set, done)
+    local capture, capturing
+    local function Stop()
+        capturing = false
+        capture:EnableKeyboard(false)
+        capture:EnableMouseWheel(false)
+    end
+    local function Take(input)
+        local key = Bind.Pressed(input)
+        if not key then return false end
+        Stop()
+        set(key)
+        return true
+    end
+    capture = U.Button(parent, "Set key", x, y, width, function() end)
+    capture:RegisterForClicks("AnyUp")
+    capture:SetScript("OnClick", function(_, button)
+        if not capturing then
+            if button ~= "LeftButton" then return end
+            if InCombatLockdown() then R.Print("keys can't be set during combat.") return end
+            capturing = true
+            capture:SetPropagateKeyboardInput(false)
+            capture:EnableKeyboard(true)
+            capture:EnableMouseWheel(true)
+            capture:SetLabel("Press a key (Escape cancels)")
+        elseif not Take(button) then
+            Stop()
+            done()
+        end
+    end)
+    capture:SetScript("OnKeyDown", function(_, key)
+        if not capturing then return end
+        if key == "ESCAPE" then Stop() done() else Take(key) end
+    end)
+    capture:SetScript("OnMouseWheel", function(_, delta) if capturing then Take(delta > 0 and "up" or "down") end end)
+    capture:EnableKeyboard(false)
+    capture:EnableMouseWheel(false)
+    capture:HookScript("OnHide", Stop)
+    function capture:Show_(key) if not capturing then self:SetLabel(key or "Set key") end end
+    return capture
+end
+
 S.Register("bindings", function(w)
     w.hasWorkspace = true
     local ctx, width = w.ctx, w.width
@@ -185,43 +228,7 @@ S.Register("bindings", function(w)
     U.Place(highest, form, X + 476, 70, 220)
 
     Label("Key", 124)
-    local capture, capturing
-    local function Stop()
-        capturing = false
-        capture:EnableKeyboard(false)
-        capture:EnableMouseWheel(false)
-    end
-    local function Take(input)
-        local key = Bind.Pressed(input)
-        if not key then return false end
-        Stop()
-        Change({ key = key })
-        return true
-    end
-    capture = U.Button(form, "Set key", X, 124, 260, function() end)
-    capture:RegisterForClicks("AnyUp")
-    capture:SetScript("OnClick", function(_, button)
-        if not capturing then
-            if button ~= "LeftButton" then return end
-            if InCombatLockdown() then R.Print("keys can't be set during combat.") return end
-            capturing = true
-            capture:SetPropagateKeyboardInput(false)
-            capture:EnableKeyboard(true)
-            capture:EnableMouseWheel(true)
-            capture:SetLabel("Press a key (Escape cancels)")
-        elseif not Take(button) then
-            Stop()
-            Refresh()
-        end
-    end)
-    capture:SetScript("OnKeyDown", function(self, key)
-        if not capturing then return end
-        if key == "ESCAPE" then Stop() Refresh() else Take(key) end
-    end)
-    capture:SetScript("OnMouseWheel", function(_, delta) if capturing then Take(delta > 0 and "up" or "down") end end)
-    capture:EnableKeyboard(false)
-    capture:EnableMouseWheel(false)
-    capture:HookScript("OnHide", Stop)
+    local capture = U.KeyCapture(form, X, 124, 260, function(key) Change({ key = key }) end, function() Refresh() end)
     local clear = U.Button(form, "Clear", X + 272, 124, 90, function() Change({ key = false }) end)
 
     local targeted = {}   -- controls a macro has no use for
@@ -380,7 +387,7 @@ S.Register("bindings", function(w)
         local rank = one.kind == "spell" and one.value and C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(one.value)
         highest:SetShown(one.kind == "spell" and rank ~= nil and rank ~= false and rank ~= "")
         highest:SetValue(one.rank == nil)
-        if not capturing then capture:SetLabel(one.key or "Set key") end
+        capture:Show_(one.key)
         clear:SetEnabled(one.key ~= nil)
         for _, control in ipairs(targeted) do control:SetShown(direct) end
         local order = {}
