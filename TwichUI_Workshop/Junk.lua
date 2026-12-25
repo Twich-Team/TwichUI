@@ -444,6 +444,10 @@ function J.ItemsChanged(items)
     end
     if next(targets) then J.Request(targets) end
 end
+-- Item records arrive in bursts, so the pending scan waits for a quiet moment: SETTLE at a time, at most MAX_WAITS
+-- times over, so a steady stream cannot put it off for good. Nothing is sold meanwhile: saleReady is already empty.
+local SETTLE, MAX_WAITS = 0.5, 4
+local arrivals = 0
 function J.Request(targets)
     generation=generation+1 -- a changed bag/price must invalidate an in-flight scan
     if runningFull then queuedFull=true end
@@ -456,8 +460,13 @@ function J.Request(targets)
     if not active or pending or not Wanted() then return end
     pending=true
     local scheduled=epoch
-    C_Timer.After(0.5,function()
+    local seen,waits=arrivals,0
+    local function Run()
         if scheduled~=epoch then return end
+        if arrivals~=seen and waits<MAX_WAITS then
+            seen,waits=arrivals,waits+1
+            C_Timer.After(SETTLE,Run);return
+        end
         pending=false
         if not Ready() then return end
         local mine=generation
@@ -475,7 +484,8 @@ function J.Request(targets)
             else runningFull,runningTargets=false,nil end
         end
         Step()
-    end)
+    end
+    C_Timer.After(SETTLE,Run)
 end
 function J.Stop()
     active,pending=false,false;generation=generation+1
@@ -506,6 +516,7 @@ function J.Start()
             if addon~="EllesmereUI" and addon~="EllesmereUIBags" and addon~="TwichUI_Workshop" then return end
             Guard()
         end
+        if event=="GET_ITEM_INFO_RECEIVED" then arrivals=arrivals+1 end
         J.Request()
     end) end
     for _,e in ipairs(EVENTS) do frame:RegisterEvent(e) end

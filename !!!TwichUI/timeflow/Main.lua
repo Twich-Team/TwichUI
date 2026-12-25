@@ -169,7 +169,8 @@ local function Reread()
     if Combat() then rescan = true; P.Refresh("sweep") else Retrack(true) end
 end
 
-local function OnEvent(_, event, _, _, spell)
+local function OnEvent(_, event, first, _, spell)
+    if event == "SPELL_UPDATE_COOLDOWN" then P.Category(first, spell) end   -- spellID, baseSpellID, category
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         P.Cast(spell)
     elseif PLACE[event] then
@@ -308,6 +309,8 @@ function M.Report()
     local charged = 0
     for _, e in ipairs(P.entries) do if e.charges then charged = charged + 1 end end
     print(("item cooldown reads the client hid: %d"):format(s.itemHidden))
+    print(("cooldowns left out in combat, not your cast: %d | casts readable: %s"):format(s.notCast,
+        P.castsHidden and "no" or P.sawCast and "yes" or "none seen"))
     print(("abilities with charges: %d | charge count in combat: hidden %d, readable %d"):format(charged,
         s.chargeHidden, s.chargeReadable))
     if view and debugprofilestop then

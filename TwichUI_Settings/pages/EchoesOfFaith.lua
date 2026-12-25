@@ -58,7 +58,7 @@ K.Page({
             "Shows the spell icon with the game's countdown and charge count while your Prayer of Mending is confirmed."), main, On)
 
         K.Under(K.Checkbox(Setting("slotDisplay", "Use the game's aura slots (experimental)"),
-            "Replaces the portrait display above with the game's own aura containers for you and your party. The game draws the icon, countdown and charges itself, so it can keep working in combat. /tui eof slots reports what it can."), main, On)
+            "Replaces the portrait display above with the game's own aura containers for you and your party or raid. The game draws the icon, countdown and charges itself, so it can keep working in combat. /tui eof slots reports what it can."), main, On)
 
         K.Under(K.Dropdown(Setting("theme", "Slot theme"), function() return C.CHOICES.theme end,
             "Plain boxes, or the Dawnweaver ornament: a border around a Priest's portrait with five crystals the game lights to match your charges. Needs the game's aura slots. Dawnweaver replaces the Class Portrait Priest art while on; switch back to Plain to get it back."), main, On)
