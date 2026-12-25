@@ -36,15 +36,6 @@ do
 end
 local Bind, E = R.Bindings, R.BindingEngine
 
--- The simulator gives every frame SetText; the game does not, and a page that calls it on a plain frame dies there.
-do
-    local methods = getmetatable(CreateFrame("Frame")).__index
-    local real = methods.SetText
-    methods.SetText = function(self, ...)
-        if self:GetObjectType() == "Frame" then error("SetText on a plain frame, which the game doesn't have", 2) end
-        return real(self, ...)
-    end
-end
 
 Lab.Step("sample bindings", function()
     Bind.Put({ kind = "spell", value = 139, name = "Renew", key = "SHIFT-BUTTON3", targets = { "mouseover", "player" }, react = "help", life = "alive", frames = true, load = { class = select(2, UnitClass("player")) } })

@@ -47,21 +47,24 @@ local function Leaning(one)
 end
 
 -- The secure clauses of one binding, in the order the game tries them: each the inside of one [ ].
-function C.Clauses(one)
+-- followed: another binding shares the key and comes after this one.
+function C.Clauses(one, followed)
     local extras, out = Extras(one), {}
     local leaning = not one.react and Leaning(one)
     local function Add(parts)
         for _, extra in ipairs(extras) do parts[#parts + 1] = extra end
         out[#out + 1] = table.concat(parts, ",")
     end
-    for i, unit in ipairs(one.targets or {}) do
+    for i = 1, C.Reached(one.targets) do
+        local unit = one.targets[i]
         local parts = { "@" .. unit }
         if unit ~= "player" and unit ~= "cursor" then
             -- A last "target" stays the usual target. Before another it has to exist, or [@target] takes every
             -- press, and be someone the spell can go on, so a heal passes a hostile target by.
+            local after = one.targets[i + 1] or followed
             if one.react then parts[#parts + 1] = one.react
-            elseif one.targets[i + 1] and leaning then parts[#parts + 1] = leaning
-            elseif unit ~= "target" or one.targets[i + 1] then parts[#parts + 1] = "exists" end
+            elseif after and leaning then parts[#parts + 1] = leaning
+            elseif unit ~= "target" or after then parts[#parts + 1] = "exists" end
             if one.life then parts[#parts + 1] = one.life == "alive" and "nodead" or "dead" end
         end
         Add(parts)
@@ -114,38 +117,49 @@ function C.Keys(list, me, names)
         else
             local clauses, seen, closed, verb = {}, {}, nil, nil
             local used = {}
-            for _, one in ipairs(shared) do
+            local last   -- the last spell or item on the key; the ones before it must not swallow the press
+            for i, one in ipairs(shared) do
+                if one.kind == "spell" or one.kind == "item" then last = i end
+            end
+            for i, one in ipairs(shared) do
                 if one.kind == "macro" or one.kind == "text" then
                     Problem(problems, one.id, "Never happens: macros can't share a key.")
                 elseif closed then
                     Problem(problems, one.id, "Never happens: the one above always applies.")
                 else
-                    local name, added = Name(one, names), {}
-                    for _, clause in ipairs(C.Clauses(one)) do
-                        if closed then break end
+                    local name, added, fresh, always = Name(one, names), {}, {}, nil
+                    for _, clause in ipairs(C.Clauses(one, i < last)) do
                         if not seen[clause] then
-                            seen[clause] = true
+                            fresh[#fresh + 1] = clause
                             added[#added + 1] = (clause == "" and "" or "[" .. clause .. "] ") .. name
-                            if Always(clause) then closed = true end
+                            if Always(clause) then always = true break end
                         end
                     end
                     if not added[1] then
                         Problem(problems, one.id, "Never happens: same conditions as one above.")
                     else
                         local kind = one.kind == "item" and "/use " or "/cast "
-                        verb = (verb == nil or verb == kind) and kind or "/cast "
                         local line = table.concat(clauses, "; ")
                         local extra = table.concat(added, "; ")
+                        -- too long with the name after every condition: the game also takes them side by side
+                        if #line + #extra + 8 > LIMIT and #fresh > 1 then
+                            extra = "[" .. table.concat(fresh, "][") .. "] " .. name
+                        end
                         if #line + #extra + 8 > LIMIT then
                             Problem(problems, one.id, "Too much on one key: the game allows " .. LIMIT .. " characters.")
                         else
-                            for _, part in ipairs(added) do clauses[#clauses + 1] = part end
+                            verb = (verb == nil or verb == kind) and kind or "/cast "
+                            for _, clause in ipairs(fresh) do seen[clause] = true end
+                            closed = always
+                            clauses[#clauses + 1] = extra
                             used[#used + 1] = one.id
                         end
                     end
                 end
             end
-            entry.macrotext, entry.ids = verb .. table.concat(clauses, "; "), used
+            -- nothing fitted: leave the key to whatever had it
+            if used[1] then entry.macrotext, entry.ids = verb .. table.concat(clauses, "; "), used
+            else entry = nil end
         end
         out[#out + 1] = entry
     end

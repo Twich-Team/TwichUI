@@ -280,7 +280,7 @@ R:On("PLAYER_LOGIN", function()
     Refresh()
     -- names and ranks arrive with the spellbook; a talent group switch changes which bindings load
     for _, event in ipairs({ "SPELLS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE",
-        "TRAIT_CONFIG_UPDATED" }) do
+        "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED" }) do
         R:On(event, E.OnSpells)
     end
 end)

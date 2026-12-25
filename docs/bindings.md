@@ -34,7 +34,7 @@ bindings of their own). Food and drink and the Camping bar offer the action bars
   and right click stay the game's. The old global switch is moved onto the bindings it applied to when first read.
 - The page's Targets tab is the Design Studio's reorder list: rows drag into order, unused targets drag (or click) in, and
   each row can be taken out.
-- A target that has another after it must exist (`[@target,exists]`; `help` or `harm` when the game says the spell or
+- A target that has another after it, or another binding after it on the same key, must exist (`[@target,exists]`; `help` or `harm` when the game says the spell or
   item goes only one way and "Only on" is Anyone). Yourself and the ground always apply, so nothing after them is tried.
 - Who a binding is for: everyone, one character, a talent group, a class, or a class with a specialization (the talent
   tree with strictly the most points, as gear hints and reminders read it; tied or unread means none).
@@ -48,7 +48,7 @@ bindings of their own). Food and drink and the Camping bar offer the action bars
 - It gets `[mods-]type<n>` and `macro`/`macrotext<n>` for each mouse binding whose first target is the unit under the
   pointer, and is rewritten when bindings change. Bare left and right click are never set.
 - Unregistering puts back what was there, except where something else has written over TwichUI's value since.
-- The game's party and raid frames: only for bindings with `frames` set. `SecureUnitButton_OnClick` asks the game's own
+- The game's party and raid frames (portrait party, raid-style party, raid flat or in groups): only for bindings with `frames` set. `SecureUnitButton_OnClick` asks the game's own
   click casting (`C_ClickBindings`) first, so its bindings win there. Each binding starts with it off.
 - EllesmereUI's frames are not registered: their names and click setup were not checked. Keys and the wheel with
   `@mouseover` priorities are override bindings and work over any frame; a mouse button clicked on their frames goes to
