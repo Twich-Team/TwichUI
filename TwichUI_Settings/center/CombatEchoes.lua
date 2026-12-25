@@ -135,6 +135,11 @@ S.Register("echoesOfFaith",function(w)
             }},
             {key="appearance",label="Design",canvas=Design},
             {key="messenger",label="Party sprite",canvas=function(pane,height)
+                if R.EchoesConfig.SPRITE_PAUSED then
+                    C.EmptyState(w.ctx,pane,{title="The party sprite is temporarily off",
+                        text="It is turned off while we track down a battleground error. Your sprite settings are kept."})
+                    return
+                end
                 pane.allowInactiveConfig=w.allowInactiveConfig
                 S.CombatBuilders.echoesMessenger(pane,height-48)
             end},

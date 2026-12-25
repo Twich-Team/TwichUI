@@ -26,7 +26,7 @@ local function Restricted()
     end
     return false
 end
-local function Wanted() return E.Enabled() and E.Available() and C.Get("messengerEnabled") == true end
+local function Wanted() return not C.SPRITE_PAUSED and E.Enabled() and E.Available() and C.Get("messengerEnabled") == true end
 local function Raid()
     local raid = IsInRaid and IsInRaid()
     return S.Plain(raid) and raid == true
@@ -199,6 +199,7 @@ local function RefreshImpl()
 end
 
 function M.Refresh()
+    if C.SPRITE_PAUSED then return end
     local ok, err
     if R.Perf and R.Perf.Call then ok, err = pcall(R.Perf.Call, "echoes.messenger.refresh", RefreshImpl)
     else ok, err = pcall(RefreshImpl) end
@@ -214,7 +215,7 @@ function M.IsPreview() return previewOn end
 function M.PreviewFrame() return preview and preview.panel end
 function M.Preview(on)
     local want = on == nil and not previewOn or on == true
-    if not want then
+    if not want or C.SPRITE_PAUSED then
         previewOn = false
         if preview then if A.Suspend then A.Suspend(preview.art) end; preview.panel:Hide() end
         return false
@@ -269,6 +270,7 @@ function M.Diagnostics()
 end
 
 function M.StatusText()
+    if C.SPRITE_PAUSED then return "The party sprite is temporarily off. Your settings are kept." end
     if status == "off" then return "Divine Messenger is off. Preview is available without a prayer." end
     if pending then return "Frame and appearance changes will finish after combat." end
     if status == "unsupported" then return "No supported recipient display is ready. Use the sample preview or check diagnostics." end
@@ -307,12 +309,13 @@ local function ProviderChanged(frame)
     if not ok then Clear(entry); pending, entry.error = true, tostring(err) end
 end
 local function Listen()
-    if listening then return end
+    if listening or C.SPRITE_PAUSED then return end
     listening = true
     for _, event in ipairs(events) do pcall(R.On, R, event, Event) end
     if P.Subscribe then P.Subscribe(ProviderChanged) end
 end
 Listen()
+if C.SPRITE_PAUSED then return end   -- no events, hooks, containers or profile work
 C.Subscribe(function(what)
     if what == "reset" or what == "messengerReset" or (type(what) == "string" and what:find("^messenger")) then M.Refresh() end
 end)

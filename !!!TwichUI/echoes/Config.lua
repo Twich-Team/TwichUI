@@ -11,6 +11,11 @@ local R = TwichUI
 local C = {}
 R.EchoesConfig = C
 
+-- TEMPORARY (Dec 25): the party sprite is switched off for everyone while a battleground error is tracked down
+-- (docs/echoes-divine-messenger.md). Nothing of it starts, whatever the saved setting says; the settings are kept.
+-- To bring it back, set this to false.
+C.SPRITE_PAUSED = true
+
 C.DEFAULTS = {
     scale = 100, opacity = 100,
     vfx = true, vfxIntensity = 65,                    -- Holy Light effects on the Dawnweaver art: master switch and strength
