@@ -18,6 +18,7 @@
 --                sounds = { [category] = name }, silent, onStart, onArrive(toId), onDone(finished) })
 --        -> handle, or nil and why ("unknown", "off", "budget", "from", "to")
 --   F.Sequence({ { id, opts }, ... }) -> handle; the next starts when the one before finishes
+--   F.StandIn(id)                      the recipe's art that is not final
 --   F.Highlight(place, color)          a place: an anchor id, or { x, y, width, height }
 --   F.Pause(handle, on)   F.Rate(handle, k)   F.Cancel(handle)   F.CancelOwner(owner)   F.Cost(id)
 
@@ -156,6 +157,19 @@ function F.Export(id, opts)
     end
     lines[#lines + 1] = recipe.cues and ("}, cues = " .. Text(recipe.cues) .. " })") or "} })"
     return table.concat(lines, "\n")
+end
+
+-- which of a recipe's pictures are not final, in order of use
+function F.StandIn(id)
+    local out, seen = {}, {}
+    for _, l in ipairs(F.RECIPES[id] and F.RECIPES[id].layers or {}) do
+        local spec = S.LIST[l.art]
+        if not seen[l.art] and spec and (spec.status == "provisional" or spec.status == "missing") then
+            seen[l.art] = true
+            out[#out + 1] = l.art
+        end
+    end
+    return out
 end
 
 local keyed = {}

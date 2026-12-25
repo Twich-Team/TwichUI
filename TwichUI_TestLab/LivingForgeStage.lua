@@ -168,8 +168,8 @@ local function Build(p)
     local function Again() if state.loop and p:IsVisible() then C_Timer.After(0.4, Play) end end
     function Play()
         Stop()
-        said = F.RECIPES[state.effect] and F.RECIPES[state.effect].provisional
-        said = said and ("Stand-in art: " .. said .. ".") or ""
+        local standing = F.StandIn(state.effect)
+        said = standing[1] and ("Stand-in art: " .. table.concat(standing, ", ") .. ".") or ""
         local effect = state.effect
         if effect == "ready" then
             for i, entry in ipairs(readyCells) do
