@@ -163,9 +163,11 @@ end
 
 function S.Layout(id)
     if InCombatLockdown() then return false end
+    local pt = R.Perf.on and R.Perf.Start("actionbars.layout")
     if id then LayoutBar(id) else
         for _, bar in ipairs(A.BARS) do LayoutBar(bar.id) end
     end
+    if pt then R.Perf.Stop(pt) end
     return true
 end
 

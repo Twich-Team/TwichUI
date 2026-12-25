@@ -52,7 +52,7 @@ for i, spell in ipairs(spells) do
   records[i] = { id = "bar1." .. i, bar = "bar1", button = button, held = spell, spell = spell, slot = i }
   byButton[button] = records[i]
 end
-local R = { PATH = "", Look = { Motion = { Enabled = function() return motion end } }, DesignTheme = { Asset = function(k) return k end } }
+local R = { Perf = {}, PATH = "", Look = { Motion = { Enabled = function() return motion end } }, DesignTheme = { Asset = function(k) return k end } }
 TwichUI = R
 function R:On(event, fn) events[event] = fn end
 function R:Off(event) events[event] = nil end

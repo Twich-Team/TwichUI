@@ -391,7 +391,7 @@ Check(byId.gearWeights and byId.gearWeights.state == "changed" and byId.gearWeig
 do   -- an empty list (Custom ammunition) , no saved layouts and an unused look (Pin appearance) are left out, and said
   local absent = {}
   for _, name in ipairs(plan.absent) do absent[name] = true end
-  Check(#plan.absent == 8 and absent["Key bindings"] and absent["Saved screen layouts"] and absent["Saved feature presets"] and absent["Pin appearance"] and absent["Known ammunition"] and absent["Hazard alert rules"]
+  Check(#plan.absent == 9 and absent["Key bindings"] and absent["Action bars"] and absent["Saved screen layouts"] and absent["Saved feature presets"] and absent["Pin appearance"] and absent["Known ammunition"] and absent["Hazard alert rules"]
     and absent["Timeflow ability choices"] and absent["Auraweave buff, debuff and player bar looks"], "what the sender left out is said: " .. table.concat(plan.absent, ","))
 end
 local beforeApply = Copy(B.TwichUIDB)

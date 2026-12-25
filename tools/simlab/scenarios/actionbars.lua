@@ -142,6 +142,39 @@ if view == "back" then
         if key then Check("state", "the key has left our button", false, GetBindingAction(key, true):find("^CLICK") ~= nil) end
         StaticPopup_Hide("TWICHUI_RELOAD")
     end)
+elseif view == "perf" then
+    -- What the bars cost here, in the simulator's own Lua: for comparing one version with the next, not for the game.
+    Lab.Step("cost", function()
+        local onEvent = R.frame:GetScript("OnEvent")
+        local clock = debugprofilestop or function() return os.clock() * 1000 end
+        local realTime, tick = GetTime, GetTime()
+        GetTime = function() return tick end
+        local function Cost(name, times, fn)
+            collectgarbage() collectgarbage("stop")
+            local memory, began = collectgarbage("count"), clock()
+            for i = 1, times do tick = tick + 0.02 fn(i) end
+            local spent = clock() - began
+            Lab.Say("cost", name, ("%.4f ms each"):format(spent / times), ("%.2f KB each"):format((collectgarbage("count") - memory) / times))
+            collectgarbage("restart")
+        end
+        for i = 2, 10 do A.Set("bar" .. i, "enabled", "on") end
+        Lab.Settle(0.3)
+        local shown = 0
+        B.Each(function(r) if r.button:IsVisible() then shown = shown + 1 end end)
+        Lab.Say("cost", "buttons on screen", shown)
+        Check("construct", "every bar is there", true, shown >= 120)
+        Cost("cooldown event", 200, function() onEvent(R.frame, "SPELL_UPDATE_COOLDOWN") end)
+        Cost("proc on and off", 100, function(i) onEvent(R.frame, i % 2 == 1 and "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" or "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", 133) end)
+        Cost("page change", 40, function(i) S.headers.bar1:SetAttribute("state-page", tostring(i % 2 + 1)) end)
+        Cost("one bar laid out", 20, function() S.Layout("bar1") end)
+        Cost("every bar laid out", 5, function() S.Layout() end)
+        Cost("keys looked over", 50, function() S.Keys(true) end)
+        A.Choose("game")
+        Lab.Settle(0.3)
+        StaticPopup_Hide("TWICHUI_RELOAD")
+        Cost("cooldown event, bars off", 200, function() onEvent(R.frame, "SPELL_UPDATE_COOLDOWN") end)
+        GetTime = realTime
+    end)
 elseif view == "unlock" then
     Lab.Step("Unlock Mode", function()
         R.Unlock.Toggle()

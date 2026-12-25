@@ -180,8 +180,9 @@ local function OnCooldowns()
     local now = GetTime()
     if seen == now then return end   -- the game says it many times over in one frame
     seen = now
+    local pt = R.Perf.on and R.Perf.Start("actionbars.cooldowns")
     B.Each(function(record)
-        if not record.held or record.reads then return end
+        if not record.held or record.reads or not record.button:IsVisible() then return end
         local button = record.button
         local on, shared = Cooling(record)
         local was = cooling[button]
@@ -192,6 +193,7 @@ local function OnCooldowns()
         end
         if was and not on then Ended(record) end
     end)
+    if pt then R.Perf.Stop(pt) end
 end
 
 ---------------------------------------------------------------------------

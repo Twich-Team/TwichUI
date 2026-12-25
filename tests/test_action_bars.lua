@@ -225,6 +225,33 @@ A.Choose("game")
 Check(dialog == nil, "a character that never handed anything over is not asked")
 
 ---------------------------------------------------------------------------
+-- Sharing: a look and a layout, never a place, a key or the switch
+---------------------------------------------------------------------------
+Load("Share.lua")
+local SH = R.ActionBarShare
+local before = TwichUIDB.ui.actionBars
+TwichUIDB.ui.actionBars = { all = { frame = "leather", font = "Bad" }, bar2 = { enabled = "on", nonsense = 1 } }
+local sent = SH.export()
+Check(sent.bars.all.frame == "leather" and sent.bars.bar2.enabled == "on" and sent.bars.bar2.nonsense == nil and SH.count() == 3, "only valid settings leave")
+sent.bars.all.frame = "gold"
+Check(SH.clean(sent) == nil, "an unknown value refuses it all")
+sent.bars.all.frame = "gilt"
+Check(SH.clean({ bars = { bar77 = { size = 40 } } }) == nil and SH.clean({ bars = { all = { font = "|Tx|t" } } }) == nil
+  and SH.clean({ bars = { all = { buttons = 3 } } }) == nil and SH.clean({ bars = {} }) == nil and SH.clean("x") == nil, "nor bars, markup or shapes that don't belong")
+local clean, values = SH.clean(sent)
+Check(values == 3, "a good one passes")
+TwichUIDB.ui.actionBars = { all = { frame = "minimal" }, bar3 = { size = 50 } }
+local plan = SH.plan(clean)
+Check(#plan == 3 and #(SH.review(clean)) == 3, "the review names every bar that changes")
+Check(TwichUIDB.ui.actionBars.bar3.size == 50, "and changes nothing")
+local undo = SH.apply(clean, plan)
+Check(A.Get("bar1", "frame") == "gilt" and A.Get("bar3", "size") == 40, "applying gives the sender's bars")
+clean.bars.all.frame = "leather"
+Check(A.Get("bar1", "frame") == "gilt", "of its own")
+Check(SH.restore(undo) == 3 and A.Get("bar1", "frame") == "minimal" and A.Get("bar3", "size") == 50, "undo is exact")
+TwichUIDB.ui.actionBars = before
+
+---------------------------------------------------------------------------
 -- Keys: mirrored, never saved, and the event the mirroring causes ends there
 ---------------------------------------------------------------------------
 GetBindingKey = function(command) return unpack(bound[command] or {}) end

@@ -527,6 +527,7 @@ loot\Main.lua
 # only file that knows LibActionButton, Look.lua how a button is drawn, Bars.lua the secure bars, Takeover.lua puts the
 # game's bars away and back, Main.lua is the switch and the handover. actionbars\Unlock.lua is loaded after Unlock Mode.
 actionbars\Config.lua
+actionbars\Share.lua
 actionbars\Registry.lua
 actionbars\Library.lua
 actionbars\Look.lua
