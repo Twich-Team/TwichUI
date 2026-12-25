@@ -149,4 +149,51 @@ do
     local A2 = again.TwichUI.Support
     assert(#A2.Incidents() == 1 and A2.Incidents()[1].session == 0 and #A2.Inbox() == 12 and A2.Recipient():find("Veylen", 1, true))
 end
+-- One fault reached two ways is one incident; another line of the same file is another.
+do
+    S.Set("capture", true); S.Clear(); c.NOW = (c.NOW or 0) + 11
+    local bad = A .. "TwichUI_Settings/center/Bindings.lua:570: attempt to call a nil value"
+    S.Capture(bad, Stack("TwichUI_Settings/center/Bindings.lua", "TwichUI_Settings/center/Shell.lua"), {})
+    S.Capture(bad, Stack("TwichUI_Settings/center/Bindings.lua", "TwichUI_Settings/center/Sidebar.lua"), {})
+    assert(#S.Incidents() == 1 and S.Incidents()[1].count == 2)
+    S.Capture((bad:gsub(":570:", ":580:")), "", {})
+    assert(#S.Incidents() == 2)
+end
+
+-- The game's error window: kept shut only for a recorded TwichUI error that our notice can speak for.
+do
+    local g = MakeClient("Rich", { "!!!TwichUI" })
+    g.TwichUIDB = { modules = {} }
+    local hooks, window = {}, { shown = false }
+    function window:IsShown() return self.shown end
+    function window:Show() self.shown = true end
+    function window:Hide() self.shown = false; if hooks.OnHide then hooks.OnHide() end end
+    function window:HookScript(name, fn) hooks[name] = fn end
+    function window:DisplayMessageInternal() end
+    g.ScriptErrorsFrame = window
+    g.hooksecurefunc = function(target, name, hook)
+        local was = target[name]
+        target[name] = function(...) was(...); hook(...) end
+    end
+    window.DisplayMessageInternal = function(self) self.shown = true end   -- as the game: it opens for an error
+    for _, f in ipairs({ "Capture", "Report", "Share" }) do
+        local chunk = assert(loadfile(ROOT .. "support/" .. f .. ".lua")); setfenv(chunk, g); chunk("!!!TwichUI", {})
+    end
+    g.LOADED["!!!TwichUI"] = true; g.FireEvent("ADDON_LOADED", "!!!TwichUI")
+    local G = g.TwichUI.Support
+    local ours = A .. "!!!TwichUI/auction/Host.lua:42: boom"
+    local function Raise(message) window:DisplayMessageInternal(message, 0, "") end
+    Raise(ours)
+    assert(window.shown, "with no notice loaded the game's window is left alone")
+    window:Hide(); G.notice = true
+    Raise(ours); assert(not window.shown, "a repeat of ours stays shut")
+    G.ShowGameErrors(); assert(window.shown, "and opens again if our notice is turned away")
+    window:Hide()
+    Raise(A .. "Other/x.lua:1: boom"); assert(window.shown, "another addon's error shows")
+    Raise(ours); assert(window.shown, "a window already open is not closed under the player")
+    window:Hide(); G.noticeFailed = true
+    Raise(ours); assert(window.shown, "a broken notice hides nothing")
+    window:Hide(); G.noticeFailed = false; G.Set("capture", false)
+    Raise(A .. "!!!TwichUI/auction/Host.lua:77: new"); assert(window.shown, "not recorded, not hidden")
+end
 print("OK support")
