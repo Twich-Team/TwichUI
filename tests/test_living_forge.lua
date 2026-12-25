@@ -323,6 +323,7 @@ for _, rid in ipairs(F.ORDER) do
   local sprites = F.Cost(rid)
   Check(sprites > 0 and F.RECIPES[rid].description and F.RECIPES[rid].status ~= "approved", rid .. " is described, and unapproved")
 end
+Check(#F.StandIn("coins") == 3, "stand-in art is named")
 local last
 M.Number(Region(), "count", 0, 40, 0.2, function(v) last = v end)
 M.Advance(1)

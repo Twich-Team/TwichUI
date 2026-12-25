@@ -117,7 +117,7 @@ local function Build(p)
     Button(p, column, 0, "Play", 76, Play)
     Button(p, column + 84, 0, "Stop", 76, Stop)
     Toggle(p, column + 176, 4, "Loop", state.loop, function(v) state.loop = v if v then Play() else Stop() end end)
-    Toggle(p, column + 270, 4, "Light background", state.background == "light", function(v)
+    Toggle(p, column + 296, 4, "Light background", state.background == "light", function(v)
         state.background = v and "light" or "dark"
         Refresh()
     end)
