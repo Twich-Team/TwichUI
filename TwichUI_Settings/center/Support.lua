@@ -100,13 +100,13 @@ S.Register("support", function(w)
     -----------------------------------------------------------------------
     do
         local v = View("overview")
-        local hero = U.Panel(v, 0, 10, width, 150)
+        local hero = U.Panel(v, 0, 10, width, 116)
         local art = U.Icon(hero, "troubleshooting", 22, 22, 72)
         local title = Text(hero, "", "title", 116, 30, width - 140, 1)
         local body = Text(hero, "", "body", 116, 64, width - 140, 3)
         local third = math.floor((width - 24) / 3)
         local function Card(i, heading, label, go)
-            local p = U.Panel(v, (i - 1) * (third + 12), 172, third, 150)
+            local p = U.Panel(v, (i - 1) * (third + 12), 138, third, 150)
             Text(p, heading, "sectionTitle", 16, 14, third - 32, 1)
             local value = Text(p, "", "body", 16, 44, third - 32, 3)
             U.Button(p, label, 16, 104, third - 32, go)
@@ -115,16 +115,16 @@ S.Register("support", function(w)
         local incidents = Card(1, "Error journal", "Open the journal", function() Show("journal") end)
         local received = Card(2, "Received reports", "Open the inbox", function() Show("received") end)
         local recipient = Card(3, "Reports go to", "Reporting settings", function() Show("settings") end)
-        U.Button(v, "Performance", 0, 336, 180, function() Show("performance") end)
-        U.Button(v, "Raise a test error", 192, 336, 200, function()
+        U.Button(v, "Performance", 0, 302, 180, function() Show("performance") end)
+        U.Button(v, "Raise a test error", 192, 302, 200, function()
             if S.reviewPrivacy then return end
             R.SettingsKit.CloseOptions()   -- so the notice is in view
             SP.RaiseTestError()
         end)
-        local latestHead = Text(v, "Latest", "sectionTitle", 0, 388, width, 1)
+        local latestHead = Text(v, "Latest", "sectionTitle", 0, 354, width, 1)
         local latest = {}
         for i = 1, LATEST do
-            local row = U.QuietCard(v, 0, 416 + (i - 1) * 50, width, 46, function(self)
+            local row = U.QuietCard(v, 0, 382 + (i - 1) * 50, width, 46, function(self)
                 if self.fp then SP.focus = self.fp; SP.MarkRead(self.fp); Show("journal") end
             end)
             row.title = Text(row, "", "controlLabel", 14, 6, 240, 1)

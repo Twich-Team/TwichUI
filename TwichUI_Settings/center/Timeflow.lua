@@ -359,8 +359,7 @@ local function Abilities(parent, width, w)
     end
     local listTop = headTop + 20
     local empty = C.EmptyState(w.ctx, parent, {})
-    U.Place(empty, parent, 0, listTop - 40)
-    empty:SetWidth(width)
+    U.Place(empty, parent, math.floor((width - empty:GetWidth()) / 2), listTop - 40)
 
     local lanes, behaviors = {}, {}
     for i, lane in ipairs(Config.LANES) do lanes[i] = { value = lane[1], label = lane[2] } end

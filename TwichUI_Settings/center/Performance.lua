@@ -522,7 +522,7 @@ function S.PerformanceView(host, v, ctx, width, copy)
         local why
         if not DX and L then
             local ok, code = L.Load()
-            if ok then DX = R.Diagnostics else why = L.Explain(code) end
+            if ok then DX = R.Diagnostics else why = (L.Explain(code):gsub("^%l", string.upper)) end   -- chat prefixes it; a page does not
         end
         for key, f in pairs(panes) do f:SetShown(DX ~= nil and key == section) end
         nav:SetShown(DX ~= nil)

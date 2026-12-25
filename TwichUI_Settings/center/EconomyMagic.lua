@@ -599,12 +599,13 @@ S.Register("magicInventory",function(w)
     end
     function w:RequestLeave(action) return Request(action) end
     U.Field(w,"magicInventory",width-210,0,210,{label="Enable transfers"})
-    local tabs={}
-    local choices={{"rules","Rules"},{"destinations","Destinations"},{"protect","Safeguards"},{"guild","Guild bank"},{"share","Sharing"}}
-    for i,entry in ipairs(choices) do
-        local tw=math.floor((width-228)/#choices)
-        tabs[entry[1]]=U.Button(w,entry[2],(i-1)*tw,0,tw-5,function() tab(entry[1]) end,"nav",34)
+    local choices={}
+    for i,entry in ipairs({{"rules","Rules"},{"destinations","Destinations"},{"protect","Safeguards"},{"guild","Guild bank"},{"share","Sharing"}}) do
+        choices[i]={value=entry[1],label=entry[2]}
     end
+    -- the same underlined tabs as the other rule pages, beside the transfer switch
+    local tabs=C.Tabs(w.ctx,w,width-228,choices,mode,function(value) tab(value) end,{height=34})
+    U.Place(tabs,w,0,0)
     local scroll,content=C.Scroll(w.ctx,w)
     U.Place(scroll,w,0,44,editorW,editorH-33)
     content:SetWidth(editorW)
@@ -987,7 +988,7 @@ S.Register("magicInventory",function(w)
             end
         end
         root:SetHeight(math.max(1,y));content:SetHeight(math.max(1,y));scroll:RefreshLayout()
-        for key,b in pairs(tabs) do b:SetSelected(key==mode) end
+        tabs:SetValue(mode)
     end
     tab=function(key)
         if key==mode then return end
@@ -995,7 +996,7 @@ S.Register("magicInventory",function(w)
             design,notice=nil,nil;chosenId,chosenSlot,chosenCount,sourceSlot=nil,nil,nil,nil;mode=key;scroll:SetVerticalScroll(0);build();refresh()
             if S.ReflowText then S.ReflowText() end
         end
-        if Request(Show) then Show() end
+        if Request(Show) then Show() else tabs:SetValue(mode) end   -- a draft is asking first
     end
     refresh=function()
         if generation~=Profile() or privacy~=S.reviewPrivacy then
