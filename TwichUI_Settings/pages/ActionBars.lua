@@ -19,8 +19,7 @@ local CHOICES = {
     fadeSpeed = { { "quick", "Quickly" }, { "soft", "Softly" }, { "slow", "Slowly" } },
     layer = { { "low", "Below most things" }, { "medium", "As usual" }, { "high", "Above most things" } },
     tooltip = { { "always", "Always" }, { "peace", "Out of combat" }, { "never", "Never" } },
-    frame = { { "forged", "Steel and bronze" }, { "brass", "Riveted bronze" }, { "gilt", "Gilt bronze" }, { "leather", "Leather and bronze" }, { "minimal", "Thin charcoal" }, { "class", "Class color" },
-        { "color", "Your own color" }, { "none", "None" } },
+    frame = { { "iron", "Dark Iron" }, { "brass", "Antique Brass" }, { "minimal", "Minimal Charcoal" }, { "none", "None" } },
     plate = { { "none", "None" }, { "panel", "Dark panel" } },
     numbers = { { "game", "As in the game's options" }, { "on", "Shown" }, { "off", "Hidden" } },
     global = { { "soft", "Lighter" }, { "same", "Like any other" }, { "none", "Hidden" } },
@@ -78,35 +77,18 @@ local function Row(object, key, label, tip, heading, shown)
     return row
 end
 
+-- Who provides the bars is chosen in Interface ownership; without TwichUI's there is nothing to move or bind.
 local function Running() return A().status == "running" end
-local function Status()
-    if Running() then return A().Pending() and "On. Your changes follow when combat ends." or "On" end
-    return (A().StatusText():gsub("^%l", string.upper))
-end
-
 local function Build()
     K.Header("Action bars", "TwichUI's own action bars, in place of the game's or another addon's. Your spells, items, macros and key bindings stay exactly as they are.")
-    Page.status = K.Status("TwichUI action bars", Status, function()
-        if Running() then return "They show the same slots and use the same keys as the game's bars." end
-        local _, other = A().OtherProvider()
-        if other then return other .. " provides your action bars now. TwichUI asks before it changes that." end
-        return "The game's own bars are in use. You can go back to them at any time."
-    end, "Whether TwichUI draws your action bars.", function() return Running() and "ok" or A().status == "failed" and "warn" or "quiet" end).id
-    Page.choose = K.Button("Who provides your bars", function()
-        if not Running() then return "Use TwichUI's bars" end
-        return A().TookFromEllesmere() and "Go back to EllesmereUI" or "Go back to the game's"
-    end, function()
-        local ok = A().Choose(Running() and "game" or "twichui")
-        if not ok then R.Print("action bars can't be changed during combat.") end
-    end, "Switching does not change your spells, macros or key bindings. EllesmereUI's Action Bars addon is only turned off for this character, and only after you agree.").id
     Page.move = K.Button("Position", "Open Unlock Mode", function() R.Unlock.Toggle() end,
-        "Drag each bar where you want it, with snapping, guides and undo.").id
+        "Drag each bar where you want it, with snapping, guides and undo. Needs TwichUI's bars, which you choose in Interface ownership.").id
     local move = K.rowsById and K.rowsById[Page.move]
     if move then move:AddModifyPredicate(function() return Running() end) end
     Page.bind = K.Button("Keys", "Bind keys on the bars", function()
         local ok, why = R.QuickBind.Open()
-        if not ok then R.Print(why == "combat" and "keys can't be bound during combat." or "turn TwichUI's action bars on first.") end
-    end, "Point at a button and press the key you want there. Nothing is kept until you save.").id
+        if not ok then R.Print(why == "combat" and "keys can't be bound during combat." or "choose TwichUI's action bars in Interface ownership first.") end
+    end, "Point at a button and press the key you want there. Nothing is kept until you save. Needs TwichUI's bars, which you choose in Interface ownership.").id
     local bind = K.rowsById and K.rowsById[Page.bind]
     if bind then bind:AddModifyPredicate(Running) end
     Page.reset = K.Button("Look and shape", "Reset every bar", function()
@@ -146,8 +128,7 @@ local function Build()
     Row("background", "plateOpacity", "Panel opacity (%)", nil, nil, Plate)
 
     K.Header("Buttons")
-    Row("icon", "frame", "Button frame")
-    Row("icon", "frameColor", "Frame color", nil, nil, function() return Get("frame") == "color" end)
+    Row("icon", "frame", "Button trim")
     Row("icon", "quality", "Item quality line", "A thin line in the color of an uncommon or better item.")
     Row("icon", "zoom", "Cut the icon's edge (%)", "Icons have a rim of their own; a little is cut away so only TwichUI's shows.")
     Row("icon", "range", "Out of range")
@@ -196,7 +177,7 @@ K.Page({
     key = "actionBars", name = "Action Bars", nav = "Action Bars", icon = "reminderShow", group = "interface", order = 7,
     description = "TwichUI's own action bars: which ones, where and how they look.",
     keywords = "effects proc glow shimmer press sound action bars bar buttons stance pet extra page hide fade mouseover combat size spacing rows keybind hotkey count macro cooldown border frame ellesmere bartender",
-    overview = { label = "Action Bars", tip = "TwichUI's own action bars, with your spells and keys as they are.", status = Status },
+    overview = { label = "Action Bars", tip = "TwichUI's own action bars, with your spells and keys as they are." },
     when = function() return R.ActionBars ~= nil end,
     build = Build,
 })

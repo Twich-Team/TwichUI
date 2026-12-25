@@ -1,4 +1,4 @@
--- The Action Bars workspace: choosing who draws the bars, ready-made looks and arrangements, and the bar designer. Every
+-- The Action Bars workspace: button trims, arrangements and the bar designer. Every
 -- picture is the gameplay renderer (actionbars/Look.lua) on cells of its own: nothing here can cast, bind or move an action.
 local R = TwichUI
 local S, K, C = R.SettingsCenter, R.SettingsKit, R.DesignComponents
@@ -26,7 +26,7 @@ local function Mini(parent, id, overrides)
 end
 
 ---------------------------------------------------------------------------
--- Overview: ready-made looks and arrangements under the status rows
+-- Overview: ready-made the button trims and arrangements
 ---------------------------------------------------------------------------
 -- A plan's bars drawn as blocks in their usual places on a small screen.
 local function Map(ctx, parent, width, height, plan)
@@ -64,32 +64,32 @@ local function Map(ctx, parent, width, height, plan)
     end
 end
 
-local function Tiles(parent, y, width, tall, list, inUse, choose, draw)
-    local each = math.floor((width - 12) / 2)
+local function Tiles(parent, y, width, tall, across, list, inUse, choose, draw)
+    local each = math.floor((width - 12 * (across - 1)) / across)
     for i, entry in ipairs(list) do
-        local column, row = (i - 1) % 2, math.floor((i - 1) / 2)
+        local column, row = (i - 1) % across, math.floor((i - 1) / across)
         local tile = U.Tile(parent, column * (each + 12), y + row * (tall + 10), each, tall, entry.name, entry.note, nil,
             function() Write(function() choose(entry.id) end) end, function() return inUse() == entry.id end)
         draw(tile, entry, each)
     end
-    return y + math.ceil(#list / 2) * (tall + 10)
+    return y + math.ceil(#list / across) * (tall + 10)
 end
 
 local function Overview(parent, width, w)
     local A = R.ActionBars
     U.Section(parent, "Look", 0, 0, width)
-    U.Text(parent, "One look for every bar. A bar you style on its own in the Bar Designer keeps its look.", "supporting", 0, 28, width)
-    local y = Tiles(parent, 52, width, 142, A.STYLES, A.StyleInUse, A.ApplyStyle, function(tile, style, each)
-        local values = { buttons = 6, perLine = 6, spacing = 4, size = 40, opacity = 100 }
+    U.Text(parent, "The trim around every button. A bar with a trim of its own in the Bar Designer keeps it.", "supporting", 0, 28, width)
+    local y = Tiles(parent, 52, width, 152, 3, A.STYLES, A.StyleInUse, A.ApplyStyle, function(tile, style, each)
+        local values = { buttons = 3, perLine = 3, spacing = 8, size = 60, opacity = 100, plate = "none" }
         for key, value in pairs(style.values) do values[key] = value end
         local mini = Mini(tile, "bar1", values)
         mini:SetPoint("BOTTOM", 0, 14)
-        U.OnRefresh(w, function() mini.Draw(each - 40, 52) end)
+        U.OnRefresh(w, function() mini.Draw(each - 28, 62) end)
     end)
     y = y + 14
     U.Section(parent, "Arrangement", 0, y, width)
     U.Text(parent, "Turns bars on or off and puts them in their usual places. What is on them never changes.", "supporting", 0, y + 28, width)
-    y = Tiles(parent, y + 52, width, 170, A.ARRANGEMENTS, A.ArrangementInUse, A.Arrange, function(tile, plan)
+    y = Tiles(parent, y + 52, width, 170, 2, A.ARRANGEMENTS, A.ArrangementInUse, A.Arrange, function(tile, plan)
         local screen, draw = Map(w.ctx, tile, 152, 86, plan)
         screen:ClearAllPoints(); screen:SetPoint("BOTTOM", 0, 12)
         U.OnRefresh(w, draw)
@@ -99,7 +99,7 @@ end
 
 local function Beside(parent, width, height, w)
     local A = R.ActionBars
-    local note = U.Text(parent, "", "supporting", 0, 0, width)
+    U.Text(parent, "The main bar with these settings.", "supporting", 0, 0, width)
     local surface = U.Panel(parent, 0, 44, width, 210, "worked_iron")
     local scene = "idle"
     local main = Mini(surface, "bar1", { buttons = 12, perLine = 6 })
@@ -110,7 +110,6 @@ local function Beside(parent, width, height, w)
     U.Place(pick, parent, 0, 264)
     U.OnRefresh(w, function()
         main.Draw(width - 40, 170, scene)
-        note:SetText(A.status == "running" and "The main bar as it looks now." or "How the main bar will look. Your own bars are untouched.")
     end)
 end
 
@@ -228,8 +227,8 @@ S.Register("actionBars", function(w)
     U.CombatWorkspace(w, {
         previewTitle = "", previewWidth = 340, height = 716, preview = Beside,
         tabs = {
-            { key = "overview", label = "Overview", build = Overview, groups = {
-                { title = "Your action bars", rows = { Page.status, Page.choose, Page.move, Page.bind, Page.reset } },
+            { key = "overview", label = "Overview", build = Overview, buildFirst = true, groups = {
+                { title = "Position, keys and reset", rows = { Page.move, Page.bind, Page.reset } },
             } },
             { key = "appearance", label = "Bar Designer", canvas = S.CombatDesign("actionBars", w) },
         },

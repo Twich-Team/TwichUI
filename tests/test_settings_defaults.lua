@@ -104,7 +104,7 @@ assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the def
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls
 R.EchoesConfig.Set("textCustomColor", true); R.EchoesConfig.Set("textShadow", true) -- their colors fold away otherwise
 -- The action bars fold away what a bar's other choices make pointless.
-for key, value in pairs({ fade = "mouse", perLine = 6, plate = "panel", frame = "color", proc = "pixel", procTint = "color" }) do
+for key, value in pairs({ fade = "mouse", perLine = 6, plate = "panel", frame = "brass", proc = "pixel", procTint = "color" }) do
   assert(R.ActionBars.Set("bar1", key, value), "action bar " .. key)
 end
 -- Auraweave folds away what the chosen look and switches do not use.

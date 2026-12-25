@@ -29,6 +29,7 @@ local function Mine()
     local out, count = {}, 0
     for _, id in ipairs(Order()) do
         for key, value in pairs(type(saved[id]) == "table" and saved[id] or {}) do
+            value = A.Current(key, value)
             if A.Valid(key, value, id) and (id ~= A.SHARED or A.SETTINGS[key].shared) then
                 out[id] = out[id] or {}
                 out[id][key] = value
@@ -55,10 +56,13 @@ function SH.clean(raw)
         if type(one) ~= "table" or not (id == A.SHARED or A.byId[id]) then return nil, "invalid" end
         out[id] = {}
         for key, value in pairs(one) do
-            if not A.Valid(key, value, id) or (id == A.SHARED and not A.SETTINGS[key].shared)
-                or (A.SETTINGS[key].text and value:find("[%c|]")) then return nil, "invalid" end
-            out[id][key] = value
-            count = count + 1
+            if not A.RETIRED[key] then
+                value = A.Current(key, value)
+                if not A.Valid(key, value, id) or (id == A.SHARED and not A.SETTINGS[key].shared)
+                    or (A.SETTINGS[key].text and value:find("[%c|]")) then return nil, "invalid" end
+                out[id][key] = value
+                count = count + 1
+            end
         end
     end
     if count == 0 then return nil, "empty" end

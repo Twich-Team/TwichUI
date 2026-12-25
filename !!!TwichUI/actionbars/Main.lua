@@ -221,7 +221,7 @@ function A.Choose(provider)
             and "Keep EllesmereUI's layout (places, rows, sizes and when each bar shows), or start with TwichUI's, with the same bars on."
             or "EllesmereUI's layout could not be read, so you start with TwichUI's. Every bar with something on it is turned on.")
             .. " Your spells and keys stay as they are" .. (D.LosesKeys() and ", except the keys of bars 9 and 10: those are EllesmereUI's own and have to be set again." or ".")
-            .. "\n\nThis turns off EllesmereUI's Action Bars for this character and reloads your UI. The game's own experience bar, micro menu and bags take the place of that addon's. Nothing of EllesmereUI's is changed, and you can go back at any time."
+            .. "\n\nThis turns off EllesmereUI's Action Bars for this character and reloads your UI. The experience bar, micro menu and bag bar stay hidden while TwichUI's bars are in use. Nothing of EllesmereUI's is changed, and you can go back at any time."
         if plan then
             Dialog("TWICHUI_BARS_TAKE", text, "Keep my layout", function() TakeFromEllesmere(function() D.Apply(plan) end) end, "TwichUI's layout", Ours)
         else

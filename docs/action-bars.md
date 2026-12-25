@@ -50,8 +50,9 @@ without). Shape, keys and visibility belong to each bar and are never shared. Th
 - Client animation groups only, made when first needed. No `OnUpdate`. Stopping the bars releases everything.
 - Left out on purpose: icon masks other than the crop, and color gradients on frames (the sockets are finished art, and
   a mask would cut them); a second scale beside the button size, which would blur text; charges lost, and resource or execute hints, because those numbers can be hidden in a fight.
-- The sockets come from `tools/make_action_socket_art.py`. It also polishes the gilt one
-  into `icon_socket_active`, the rim of a button in use on every look. The Design Studio has no text shadow token. The page itself has no painting of its own yet and borrows `reminderShow`: wanted is a 64 and
+- The trims are the Design Studio's three action button trims, Dark Iron (the default), Antique Brass and Minimal Charcoal,
+  or none. Earlier builds' looks read as the closest one (`A.Current`). `tools/make_action_socket_art.py` polishes the brass
+  one into `icon_socket_active`, the rim of a button in use. The Design Studio has no text shadow token. The page itself has no painting of its own yet and borrows `reminderShow`: wanted is a 64 and
   32 px forged button in the style of the other settings paintings, distinct from Action Bar Glows' leather strip.
 
 ## Sharing
@@ -74,8 +75,7 @@ cooldown event. `states` draws every state of every look on dark and bright grou
 - Slots and key bindings stay the game's. Keys are redirected with override bindings, which are never saved.
 - One provider at a time. Another bar addon that is loaded always wins. EllesmereUI's bars are a separate addon
   (`EllesmereUIActionBars`): choosing TwichUI offers to disable that one for this character and reload, and choosing the
-  game offers to enable it again. That addon also draws an experience bar, micro
-  menu, bag bar and stance and pet bars; the game's own return in their place.
+  game offers to enable it again.
 - No bar is lost in the switch. From the game's bars, 2 to 8 follow the game's own options until the player chooses. From
   EllesmereUI the dialog offers its layout (places, rows, sizes, spacing, opacity, visibility) or TwichUI's with the same bars
   on. `Adopt.lua` reads its active profile and its bars' real places on screen just before the reload, all or nothing, and
@@ -83,10 +83,12 @@ cooldown event. `states` draws every state of every look on dark and bright grou
   looks, sizes outside 24 to 64, visibility rules with no equal (the bar then always shows), and the button order of upright
   bars with several columns. The keys of its bars 9 and 10 are its own commands, so the dialog says to set those again.
 - Our bars are built and verified before the game's are put away. On any failure the game's bars and keys return.
+- Who provides the bars is chosen in Interface ownership only; the Action Bars page neither says nor changes it.
 - Ways back: Interface ownership, its Suspend switch, or `/tui bars off`. The bars return at once; a reload clears the rest.
 - A bar that is away takes no clicks, and its keys still work. A dimmed bar does take the pointer: that is what wakes it.
-- Possess, override and totem bars, the extra action and zone ability buttons, the micro menu, bags and experience bars are
-  the game's own frames and never touched. The button that leaves a vehicle or lands a flight early is a child of the
+- Possess, override and totem bars, the extra action and zone ability buttons are the game's own frames and never
+  touched. The experience and reputation bars, the micro menu and the bag bar are out of sight while TwichUI provides the bars,
+  and back when it doesn't (`EXTRAS` in `Takeover.lua`). The button that leaves a vehicle or lands a flight early is a child of the
   game's main bar: `Takeover.lua` keeps it visible, clickable and above TwichUI's bars.
 - TwichUI's buttons answer the self-cast and focus-cast keys and mouseover casting as the game's do (`Library.lua`).
 - Only the first bar shows its empty slots unless told otherwise, so a new character sees one tidy row.

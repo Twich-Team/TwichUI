@@ -77,8 +77,7 @@ local S = {
     fadeWait = One("short", { "short", "medium", "long" }, true),   -- how long it stays after the pointer left
     fadeSpeed = One("soft", { "quick", "soft", "slow" }, true),
     tooltip = One("always", { "always", "peace", "never" }, true),
-    frame = One("forged", { "forged", "brass", "gilt", "leather", "minimal", "class", "color", "none" }, true),
-    frameColor = Color("ffc3a16a"),
+    frame = One("iron", { "iron", "brass", "minimal", "none" }, true),   -- the Design Studio's action button trims
     zoom = Range(8, 0, 20, true),                     -- how much of the icon's own edge is cut off, in percent
     plate = One("none", { "none", "panel" }, true),   -- something behind the whole bar
     platePadding = Range(6, 0, 16, true),
@@ -141,6 +140,14 @@ function A.Valid(key, value, id)
     return type(value) == "number" and value % 1 == 0 and value >= spec.low and value <= high
 end
 
+-- Looks of the first 2.7 builds, as the trim closest to each. frameColor went with them.
+local LEGACY = { frame = { forged = "iron", class = "iron", color = "iron", gilt = "brass", leather = "brass" } }
+A.RETIRED = { frameColor = true }
+function A.Current(key, value)
+    local names = LEGACY[key]
+    return names and names[value] or value
+end
+
 local function Ui()
     return type(TwichUIDB) == "table" and type(TwichUIDB.ui) == "table" and TwichUIDB.ui or nil
 end
@@ -158,21 +165,24 @@ function A.Default(id, key)
     local spec = S[key]
     if spec.shared and id ~= A.SHARED then
         local shared = Saved("actionBars", A.SHARED)
-        if shared and A.Valid(key, shared[key]) then return shared[key] end
+        local value = shared and A.Current(key, shared[key])
+        if A.Valid(key, value) then return value end
     end
     return spec.default
 end
 
 function A.Get(id, key)
     local saved = Saved("actionBars", id)
-    if saved and A.Valid(key, saved[key], id) then return saved[key] end
+    local value = saved and A.Current(key, saved[key])
+    if A.Valid(key, value, id) then return value end
     return A.Default(id, key)
 end
 
 -- The player's own value for a bar, or nil while it follows the default.
 function A.Own(id, key)
     local saved = Saved("actionBars", id)
-    if saved and A.Valid(key, saved[key], id) then return saved[key] end
+    local value = saved and A.Current(key, saved[key])
+    if A.Valid(key, value, id) then return value end
 end
 
 local quiet = false
@@ -214,7 +224,7 @@ end
 function A.Overrides(id)
     local saved, count = Saved("actionBars", id), 0
     for key, value in pairs(saved or {}) do
-        if S[key] and S[key].shared and A.Valid(key, value, id) then count = count + 1 end
+        if S[key] and S[key].shared and A.Valid(key, A.Current(key, value), id) then count = count + 1 end
     end
     return count
 end
@@ -233,14 +243,13 @@ function A.Reset(id)
     A.Notify("config", id ~= A.SHARED and id or nil)
 end
 
--- Ready-made looks for every bar. Choosing one sets these parts of the shared look; sizes, opacity and a bar's own look stay.
+-- The Design Studio's action button trims (Components.lua: C.Socket), as one choice for every bar. A bar's own trim stays.
 A.STYLES = {
-    { id = "forged", name = "Quiet Forged", note = "Worn steel with a bronze lip.", values = { frame = "forged", plate = "none", zoom = 8, edge = false } },
-    { id = "minimal", name = "Minimal iron", note = "A thin charcoal rim. The icons do the talking.", values = { frame = "minimal", plate = "none", zoom = 10, edge = false } },
-    { id = "brass", name = "Forged trim", note = "Riveted bronze on a dark plate.", values = { frame = "brass", plate = "panel", zoom = 8, edge = true } },
-    { id = "class", name = "Class accent", note = "The rim takes your class color.", values = { frame = "class", plate = "none", zoom = 8, edge = false } },
+    { id = "iron", name = "Dark Iron", note = "Dark worked iron.", values = { frame = "iron" } },
+    { id = "brass", name = "Antique Brass", note = "Warm, aged brass.", values = { frame = "brass" } },
+    { id = "minimal", name = "Minimal Charcoal", note = "A quiet, thin edge.", values = { frame = "minimal" } },
 }
-local STYLE_KEYS = { "frame", "plate", "zoom", "edge" }
+local STYLE_KEYS = { "frame" }
 function A.StyleInUse()
     for _, style in ipairs(A.STYLES) do
         local same = true

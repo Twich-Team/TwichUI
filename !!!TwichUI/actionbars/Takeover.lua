@@ -7,15 +7,17 @@
 --     made see-through and deaf to the mouse. The game shows it again by itself, so its opacity is repeated then.
 --   * The button that leaves a vehicle or lands a flight early is a child of the main bar. It stays the game's, and stays
 --     visible and clickable, over TwichUI's bars.
---   * The possess, override and totem bars, the extra action and zone ability buttons, the micro menu, the bags and the
---     experience bar are frames of their own and never touched.
+--   * The experience and reputation bars, the micro menu and the bag bar are parked like bars 2 to 8. In a vehicle the game
+--     takes the micro menu to its own bar and brings it back; the button for a queue is a frame of its own and stays.
+--   * The possess, override and totem bars and the extra action and zone ability buttons are never touched.
 
 local R = TwichUI
 local T = { hidden = false }
 R.ActionBarTakeover = T
 
 local vault
-local parents, mice = {}, {}   -- what to give back: frame -> parent, frame -> true
+local EXTRAS = { "StatusTrackingBarManager", "MicroMenuContainer", "BagsBar" }
+local parents, mice, levels = {}, {}, {}   -- what to give back: frame -> parent, frame -> true, frame -> level
 local opacity
 
 local function Vault()
@@ -50,8 +52,20 @@ end
 local hooked = false
 local function Veil(frame) if T.hidden then frame:SetAlpha(0) end end
 
+-- Again on every refresh: the game takes the bag bar back to the screen after a full-screen view of its own.
+local function ParkExtras()
+    for _, name in ipairs(EXTRAS) do
+        local frame = _G[name]
+        if frame and frame:GetParent() ~= Vault() then
+            parents[frame], levels[frame] = frame:GetParent(), frame:GetFrameLevel()
+            frame:SetParent(Vault())
+        end
+    end
+end
+
 function T.Hide()
     if InCombatLockdown() then return false end
+    ParkExtras()
     if T.hidden then return true end
     T.hidden = true
     for _, bar in ipairs(R.ActionBars.BARS) do
@@ -78,8 +92,10 @@ function T.Restore()
     if not T.hidden then return true end
     T.hidden = false
     for frame, parent in pairs(parents) do frame:SetParent(parent) end
+    for frame, level in pairs(levels) do frame:SetFrameLevel(level) end
     for frame in pairs(mice) do frame:EnableMouse(true) end
     wipe(parents)
+    wipe(levels)
     wipe(mice)
     local main = _G[R.ActionBars.BARS[1].native]
     if main then main:SetAlpha(opacity or 1) end

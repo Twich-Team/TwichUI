@@ -32,15 +32,15 @@ function B.EllesmereKey(name)
     if type(name) == "string" and name:sub(1, #prefix) == prefix then return name:sub(#prefix + 1) end
 end
 
+-- The Design Studio's action button trims. The names some 2.7 builds saved for others draw the closest one.
 local SOCKETS = {
-    { "forged", "Forged steel", "Gameplay/icon_socket_forged_steel", 0.125 },
-    { "brass", "Riveted bronze", "Gameplay/icon_socket_riveted_bronze", 0.125 },
-    { "gilt", "Gilt bronze", "Gameplay/icon_socket_gilt_bronze", 0.125 },
-    { "leather", "Leather and bronze", "Gameplay/icon_socket_leather_bronze", 0.125 },
-    { "minimal", "Minimal charcoal", "Gameplay/icon_socket_minimal_charcoal", 6 / 64 },
+    { "iron", "Dark Iron", "Gameplay/icon_socket_dark_iron", 6 / 64 },
+    { "brass", "Antique Brass", "Gameplay/icon_socket_antique_brass", 6 / 64 },
+    { "minimal", "Minimal Charcoal", "Gameplay/icon_socket_minimal_charcoal", 6 / 64 },
 }
 local SOCKET = {}
 for _, one in ipairs(SOCKETS) do SOCKET["socket:" .. one[1]] = one end
+SOCKET["socket:forged"], SOCKET["socket:gilt"], SOCKET["socket:leather"] = SOCKETS[1], SOCKETS[2], SOCKETS[2]
 
 function B.IsSocket(name) return SOCKET[name] ~= nil end
 -- How far into a button of this size a socket's metal reaches: where the icon should stop.
@@ -128,7 +128,7 @@ end
 function B.Choices(current, sockets)
     local list, labelled = { { "solid", "Solid" } }, { solid = true }
     for _, one in ipairs(sockets and SOCKETS or {}) do
-        list[#list + 1] = { "socket:" .. one[1], "Action bar look: " .. one[2] }
+        list[#list + 1] = { SOCKET[current] == one and current or "socket:" .. one[1], "Action button trim: " .. one[2] }
     end
     for _, choice in ipairs(B.EllesmereChoices()) do
         list[#list + 1] = choice

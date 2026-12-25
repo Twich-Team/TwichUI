@@ -16,13 +16,11 @@ local D, C, G = R.DesignTheme, R.DesignComponents, R.GameplayLook
 local K = {}
 R.ActionBarLook = K
 
--- frame setting -> socket art; "class" and "color" tint the steel one without its own color.
-local SOCKETS = { forged = "Gameplay/icon_socket_forged_steel", brass = "Gameplay/icon_socket_riveted_bronze",
-    gilt = "Gameplay/icon_socket_gilt_bronze", leather = "Gameplay/icon_socket_leather_bronze",
-    minimal = "Gameplay/icon_socket_minimal_charcoal", class = "Gameplay/icon_socket_forged_steel", color = "Gameplay/icon_socket_forged_steel" }
+-- frame setting -> the Design Studio's action button trim (C.Socket's three variants).
+local SOCKETS = { iron = "Gameplay/icon_socket_dark_iron", brass = "Gameplay/icon_socket_antique_brass", minimal = "Gameplay/icon_socket_minimal_charcoal" }
 local ACTIVE, SHADE = "Gameplay/icon_socket_active", "Gameplay/cooldown_mask"
 local BED = 4 / 64   -- the dark bed reaches under the rim this far, so the world never shows between metal and icon
-local INSET, THIN = 0.125, 6 / 64   -- how much of a button the metal of a rim takes, and of the thin charcoal one
+local INSET = 6 / 64          -- how much of a button a trim takes, as C.Icon has it
 local BASE = 40               -- the button size the lettering's design sizes are meant for
 K.OUT_OF_RANGE, K.NO_POWER, K.UNUSABLE = { 0.8, 0.1, 0.1 }, { 0.5, 0.5, 1.0 }, { 0.4, 0.4, 0.4 }   -- the library's own
 
@@ -93,7 +91,7 @@ end
 function K.Attach(frame)
     if frame.twichSocket then return end
     frame.twichBed = G.Art(frame, "Materials/charcoal_panel", "BACKGROUND", -8)
-    frame.twichSocket = G.Art(frame, SOCKETS.forged, "OVERLAY", -1)
+    frame.twichSocket = G.Art(frame, SOCKETS.iron, "OVERLAY", -1)
     for _, key in ipairs({ "HotKey", "Count", "Name" }) do
         if frame[key] then
             frame[key]:SetShadowOffset(1, -1)
@@ -114,15 +112,6 @@ function K.Attach(frame)
         frame.CheckedTexture:SetBlendMode("BLEND")
         frame.CheckedTexture:SetDrawLayer("OVERLAY", 0)
     end
-end
-
-local function ClassColor()
-    local class = select(2, UnitClass("player"))
-    if class and not (issecretvalue and issecretvalue(class)) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class] then
-        local c = RAID_CLASS_COLORS[class]
-        return c.r, c.g, c.b
-    end
-    return 1, 1, 1
 end
 
 -- The cooldown widget takes its numbers' font by the name of a font object: one for each size and face in use.
@@ -167,7 +156,7 @@ local HOVER = { none = 0, soft = 0.55, bright = 1 }
 function K.Fit(frame, v)
     local ppu = D.PixelsPerUnit(frame)
     local plain = v.frame == "none"
-    local inset = plain and 0 or math.ceil(v.size * (v.frame == "minimal" and THIN or INSET) * ppu) / ppu
+    local inset = plain and 0 or math.ceil(v.size * INSET * ppu) / ppu
     local icon, cut = frame.icon, v.zoom / 100
     icon:ClearAllPoints()
     icon:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
@@ -183,9 +172,6 @@ function K.Fit(frame, v)
     socket:SetShown(not plain)
     if not plain then
         C.SquareArt(Context(), socket, frame, SOCKETS[v.frame], false)
-        local r, g, b = 1, 1, 1
-        if v.frame == "class" then r, g, b = ClassColor() elseif v.frame == "color" then r, g, b = Rgb(v.frameColor) end
-        socket:SetVertexColor(r, g, b)
     end
     for _, key in ipairs({ "HighlightTexture", "PushedTexture", "Border", "Flash" }) do
         if frame[key] then Over(frame[key], icon) end

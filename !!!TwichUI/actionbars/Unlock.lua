@@ -49,7 +49,7 @@ end
 
 O.Register({
     id = "actionBars", name = "Action bars", switch = "actionBars", replaces = true,
-    note = "TwichUI's bars show the same slots and use the same keys. Vehicle and special bars stay the game's.",
+    note = "TwichUI's bars show the same slots and use the same keys. Vehicle and special bars stay the game's. The experience bar, micro menu and bag bar are hidden meanwhile.",
     providers = { { "twichui", "TwichUI" }, { "game", "Game" } },
     gameLabel = function()
         local _, name = A.OtherProvider()

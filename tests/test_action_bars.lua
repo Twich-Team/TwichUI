@@ -82,8 +82,13 @@ local told = 0
 A.OnChange(function() told = told + 1 end)
 A.ApplyStyle("brass")
 Check(told == 1 and A.StyleInUse() == "brass" and A.Get("bar3", "frame") == "brass", "a ready-made look is one change")
-A.ApplyStyle("forged")
-Check(A.StyleInUse() == "forged" and next(TwichUIDB.ui.actionBars.all) == nil, "the shipped look leaves nothing saved")
+A.ApplyStyle("iron")
+Check(A.StyleInUse() == "iron" and next(TwichUIDB.ui.actionBars.all) == nil, "the shipped look leaves nothing saved")
+for old, new in pairs({ forged = "iron", class = "iron", color = "iron", gilt = "brass", leather = "brass" }) do
+  TwichUIDB.ui.actionBars.all.frame = old
+  Check(A.Get("bar2", "frame") == new and A.Get("all", "frame") == new and A.StyleInUse() == new, "a look that went becomes the closest trim")
+end
+TwichUIDB.ui.actionBars.all.frame = nil
 Check(A.ArrangementInUse() == "game", "bars start as the game has them")
 TwichUIDB.ui.actionBarPositions = { bar2 = { x = 5, y = 5 }, pet = { x = 6, y = 6 } }
 A.Arrange("expanded")
@@ -306,10 +311,10 @@ local SH = R.ActionBarShare
 local before = TwichUIDB.ui.actionBars
 TwichUIDB.ui.actionBars = { all = { frame = "leather", font = "Bad" }, bar2 = { enabled = "on", nonsense = 1 } }
 local sent = SH.export()
-Check(sent.bars.all.frame == "leather" and sent.bars.bar2.enabled == "on" and sent.bars.bar2.nonsense == nil and SH.count() == 3, "only valid settings leave")
+Check(sent.bars.all.frame == "brass" and sent.bars.bar2.enabled == "on" and sent.bars.bar2.nonsense == nil and SH.count() == 3, "only valid settings leave")
 sent.bars.all.frame = "gold"
 Check(SH.clean(sent) == nil, "an unknown value refuses it all")
-sent.bars.all.frame = "gilt"
+sent.bars.all.frame, sent.bars.all.frameColor = "gilt", "ffffffff"
 Check(SH.clean({ bars = { bar77 = { size = 40 } } }) == nil and SH.clean({ bars = { all = { font = "|Tx|t" } } }) == nil
   and SH.clean({ bars = { all = { buttons = 3 } } }) == nil and SH.clean({ bars = {} }) == nil and SH.clean("x") == nil, "nor bars, markup or shapes that don't belong")
 local clean, values = SH.clean(sent)
@@ -319,9 +324,9 @@ local plan = SH.plan(clean)
 Check(#plan == 3 and #(SH.review(clean)) == 3, "the review names every bar that changes")
 Check(TwichUIDB.ui.actionBars.bar3.size == 50, "and changes nothing")
 local undo = SH.apply(clean, plan)
-Check(A.Get("bar1", "frame") == "gilt" and A.Get("bar3", "size") == 40, "applying gives the sender's bars")
-clean.bars.all.frame = "leather"
-Check(A.Get("bar1", "frame") == "gilt", "of its own")
+Check(A.Get("bar1", "frame") == "brass" and A.Get("bar3", "size") == 40, "applying gives the sender's bars")
+clean.bars.all.frame = "none"
+Check(A.Get("bar1", "frame") == "brass", "of its own")
 Check(SH.restore(undo) == 3 and A.Get("bar1", "frame") == "minimal" and A.Get("bar3", "size") == 50, "undo is exact")
 TwichUIDB.ui.actionBars = before
 
@@ -367,6 +372,7 @@ local function Native(parent, ...)
   function f:GetAlpha() return self.alpha end function f:SetAlpha(a) self.alpha = a end
   function f:GetParent() return self.parent end function f:SetParent(p) self.parent = p end
   function f:IsMouseEnabled() return self.mouse end function f:EnableMouse(on) self.mouse = on end
+  function f:GetFrameLevel() return self.level or 1 end function f:SetFrameLevel(n) self.level = n end
   function f:GetFrameStrata() return self.strata end function f:SetFrameStrata(s) self.strata = s end
   function f:SetIgnoreParentAlpha(on) self.own = on end
   function f:GetChildren() return unpack(self.kids) end function f:HookScript() end
@@ -377,12 +383,20 @@ CreateFrame = function() return Native() end
 local arrow = Native()
 MainMenuBarVehicleLeaveButton = Native()
 MainActionBar, MultiBarBottomLeft = Native(UIParent, arrow, MainMenuBarVehicleLeaveButton), Native(UIParent)
+StatusTrackingBarManager, MicroMenuContainer, BagsBar = Native(UIParent), Native(UIParent), Native(UIParent)
+BagsBar.level = 52
 Load("Takeover.lua")
 local T, exit = R.ActionBarTakeover, MainMenuBarVehicleLeaveButton
 combat = true
 Check(not T.Hide() and MainActionBar.alpha == 1, "nothing is put away in combat")
 combat = false
 Check(T.Hide() and MainActionBar.alpha == 0 and not arrow.mouse and MultiBarBottomLeft.parent ~= UIParent, "the game's bars go")
+Check(StatusTrackingBarManager.parent ~= UIParent and MicroMenuContainer.parent ~= UIParent and BagsBar.parent ~= UIParent,
+  "with the experience bar, the micro menu and the bag bar")
+BagsBar.parent = UIParent
+Check(T.Hide() and BagsBar.parent ~= UIParent, "also when the game brought one back")
 Check(exit.own and exit.mouse and exit.strata == "HIGH", "the way out of a vehicle stays, over our bars")
 Check(T.Restore() and MainActionBar.alpha == 1 and arrow.mouse and MultiBarBottomLeft.parent == UIParent and not exit.own and exit.strata == "MEDIUM", "all of it comes back as it was")
+Check(StatusTrackingBarManager.parent == UIParent and MicroMenuContainer.parent == UIParent and BagsBar.parent == UIParent and BagsBar.level == 52,
+  "the experience bar, the micro menu and the bag bar too")
 print("test_action_bars: " .. checks .. " checks PASSED")

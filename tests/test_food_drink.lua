@@ -709,13 +709,13 @@ do
   -- the action bars' sockets are a choice here too: they keep the thickness, and the icon stops at their metal
   local offered = {}
   for _, choice in ipairs(F.TextureChoices()) do offered[choice[1]] = choice[2] end
-  assert(offered["socket:forged"] == "Action bar look: Forged steel", "the sockets are offered")
-  assert(F.Set("borderTexture", "socket:forged") and F.Get("borderSize") == 1, "a socket leaves the thickness alone")
-  assert(R.Borders.SocketInset("socket:forged", 40) == 5 and R.Borders.SocketInset("socket:minimal", 64) == 6
+  assert(offered["socket:iron"] == "Action button trim: Dark Iron", "the sockets are offered")
+  assert(F.Set("borderTexture", "socket:iron") and F.Get("borderSize") == 1, "a socket leaves the thickness alone")
+  assert(R.Borders.SocketInset("socket:forged", 40) == 4 and R.Borders.SocketInset("socket:minimal", 64) == 6
     and R.Borders.SocketInset("solid", 40) == 0, "how far a socket reaches in")
   local plain = {}
   for _, choice in ipairs(R.Borders.Choices("solid")) do plain[choice[1]] = true end
-  assert(not plain["socket:forged"], "frames that are not icon buttons are not offered one")
+  assert(not plain["socket:iron"], "frames that are not icon buttons are not offered one")
   assert(F.Set("borderTexture", "solid")); Look()
 end
 
