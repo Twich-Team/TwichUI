@@ -236,6 +236,7 @@ design\Tokens.lua
 design\Theme.lua
 design\Appearance.lua
 design\Components.lua
+design\Pieces.lua
 design\Chart.lua
 design\Interaction.lua
 design\ListMarker.lua

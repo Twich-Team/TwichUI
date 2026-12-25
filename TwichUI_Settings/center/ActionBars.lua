@@ -32,8 +32,9 @@ end
 local function Map(ctx, parent, width, height, plan)
     local A = R.ActionBars
     local screen = U.Panel(parent, 0, 0, width, height, "worked_iron")
-    local blocks = {}
+    local show = C.ScreenMap(ctx, screen)
     return screen, function()
+        local blocks = {}
         local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
         local scale = math.min(width / sw, height / sh)
         for i = 1, 8 do
@@ -43,24 +44,15 @@ local function Map(ctx, parent, width, height, plan)
                 if plan.bars then on = plan.bars[id] ~= nil
                 elseif type(GetActionBarToggles) == "function" then on = select(A.byId[id].toggle, GetActionBarToggles()) and true or false end
             end
-            local block = blocks[i]
-            if on and not block then
-                block = C.Fill(ctx, screen, "accentText", .75, "ARTWORK")
-                blocks[i] = block
-            end
-            if block then
-                block:SetShown(on)
-                if on then
-                    local shape = plan.bars and plan.bars[id]
-                    local w, h = A.Footprint({ size = A.SETTINGS.size.default, spacing = A.SETTINGS.spacing.default, buttons = 12,
-                        perLine = shape and shape.perLine or A.Default(id, "perLine") })
-                    local x, y = A.DefaultPosition(id)
-                    block:ClearAllPoints()
-                    block:SetSize(math.max(2, w * scale), math.max(2, h * scale))
-                    block:SetPoint("CENTER", screen, "CENTER", x * scale, y * scale)
-                end
+            if on then
+                local shape = plan.bars and plan.bars[id]
+                local w, h = A.Footprint({ size = A.SETTINGS.size.default, spacing = A.SETTINGS.spacing.default, buttons = 12,
+                    perLine = shape and shape.perLine or A.Default(id, "perLine") })
+                local x, y = A.DefaultPosition(id)
+                blocks[#blocks + 1] = { x * scale, y * scale, math.max(2, w * scale), math.max(2, h * scale) }
             end
         end
+        show(blocks)
     end
 end
 

@@ -57,10 +57,7 @@ local function Edge(edge, points)
     if edge == "SHADOW" or edge == "OUTLINESHADOW" then return FLAGS[edge], math.max(1.5, points / 8) end
     return FLAGS[edge], edge == "NONE" and 0 or 1
 end
-local function Shadow(target, far)
-    target:SetShadowOffset(far, -far)
-    target:SetShadowColor(0, 0, 0, far > 0 and 1 or 0)   -- guardrail: allow local-style -- keeps a corner readable on a bright icon; the Design Studio has no text shadow token
-end
+local Shadow = function(target, far) C.TextShadow(target, far) end
 -- Scaled with the button, but never below what can be read; then its font flags and how far its shadow falls.
 local function Weight(v, label, design)
     local points = math.max(9, math.floor(design * v.size / BASE * v[label .. "Size"] / 100 + 0.5))

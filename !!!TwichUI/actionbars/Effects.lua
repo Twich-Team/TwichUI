@@ -17,8 +17,6 @@ R.ActionBarEffects = E
 
 local OWNER, SAMPLE = "procs", "barSample"
 local GOLD = "ffffd36a"
-local SHIMMER = R.PATH .. [[media\auraweave\fx\edge_shimmer.tga]]
-local MASK = "Gameplay/highlight_mask"
 local running = false
 
 local function Plain(value)
@@ -96,70 +94,24 @@ local function OnGlowHide(spell) Glow(spell, false) end
 ---------------------------------------------------------------------------
 -- A cooldown that ends: a band of light across the icon, or a soft flash
 ---------------------------------------------------------------------------
--- The band's art, the frame that clips it and both animations; one for each button that ever needed it.
+-- The Design Studio's flash, one for each button that ever needed it.
 local flashes = {}
 local function Flash(frame)
     local f = flashes[frame]
-    if f then return f end
-    f = CreateFrame("Frame", nil, frame)
-    f:SetAllPoints(frame.icon)
-    f:SetClipsChildren(true)
-    f:SetFrameLevel(frame:GetFrameLevel() + 3)
-    f:Hide()
-    f.wash = f:CreateTexture(nil, "ARTWORK")
-    f.wash:SetAllPoints()
-    f.wash:SetTexture(R.DesignTheme.Asset(MASK))
-    f.wash:SetBlendMode("ADD")
-    -- a frame of its own, because only a frame's children are clipped while they move
-    f.beam = CreateFrame("Frame", nil, f)
-    local art = f.beam:CreateTexture(nil, "ARTWORK")
-    art:SetAllPoints()
-    art:SetTexture(SHIMMER)
-    art:SetBlendMode("ADD")
-    art:SetRotation(math.rad(-60))
-    local function Done() f:Hide() end
-    f.sweep = f.beam:CreateAnimationGroup()
-    f.move = f.sweep:CreateAnimation("Translation")
-    f.move:SetDuration(0.45)
-    f.move:SetSmoothing("IN_OUT")
-    f.sweep:SetScript("OnFinished", Done)
-    f.pulse = f.wash:CreateAnimationGroup()
-    local fade = f.pulse:CreateAnimation("Alpha")
-    fade:SetFromAlpha(1)
-    fade:SetToAlpha(0)
-    fade:SetDuration(0.5)
-    fade:SetSmoothing("OUT")
-    f.pulse:SetScript("OnFinished", Done)
-    flashes[frame] = f
+    if not f then
+        f = R.DesignComponents.CooldownFlash(frame, frame.icon)
+        flashes[frame] = f
+    end
     return f
 end
 local function Quiet(frame)
     local f = flashes[frame]
-    if not f then return end
-    f.sweep:Stop()
-    f.pulse:Stop()
-    f:Hide()
+    if f then f:Stop() end
 end
 -- With motion off the band becomes the flash: nothing travels, and nothing is lost.
 local function Ready(frame, v, again)
     if v.ready == "none" then return end
-    local f = Flash(frame)
-    local sweeps = v.ready == "shimmer" and Moves()
-    f.sweep:Stop()
-    f.pulse:Stop()
-    f.beam:SetShown(sweeps)
-    f.wash:SetShown(not sweeps)
-    if sweeps then
-        f.beam:SetSize(v.size * 2, v.size * 0.7)
-        f.beam:ClearAllPoints()
-        f.beam:SetPoint("CENTER", f, "CENTER", -v.size, 0)
-        f.move:SetOffset(v.size * 2, 0)
-    end
-    local group = sweeps and f.sweep or f.pulse
-    group:SetLooping(again and "REPEAT" or "NONE")
-    if sweeps then f.move:SetEndDelay(again and 0.9 or 0) end
-    f:Show()
-    group:Play()
+    Flash(frame):Play(v.ready == "shimmer" and Moves(), v.size, again)
 end
 
 -- Whether a button's own cooldown runs, not the global one. The game keeps both answers readable in a fight, and vouches

@@ -71,7 +71,7 @@ local c = MIClient("Rich", {
     cl.testFrames = {}
     local files = { "chronicle/Style.lua", "Look.lua", "FrameLook.lua", "CraftLook.lua" }
     if options.quietForged ~= false then
-      for _, file in ipairs({"Tokens", "Theme", "Components", "Interaction", "ListMarker", "Production"}) do
+      for _, file in ipairs({"Tokens", "Theme", "Components", "Pieces", "Interaction", "ListMarker", "Production"}) do
         files[#files+1] = "design/" .. file .. ".lua"
       end
       cl.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"

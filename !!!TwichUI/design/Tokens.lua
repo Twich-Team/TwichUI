@@ -57,6 +57,7 @@ TwichUI.DesignTokens = {
         ["gameplayOverlay"] = 0.75,
         ["note"] = "Opacity applies to background surfaces; keep essential text readable. Preview light/busy backgrounds and respect user overrides.",
     },
+    ["textShadow"] = { 0, 0, 0 },
     ["fontFiles"] = {
         ["headingMedium"] = "Fonts/Alegreya-Medium.ttf",
         ["headingSemibold"] = "Fonts/Alegreya-Semibold.ttf",

@@ -44,6 +44,9 @@ Constructors receive `(context,parent,...)`. Sizes use logical units. Consumers 
 | Loading, Progress, Socket | Approved artwork and motion. Hidden loading groups stop. |
 | LineChart | `C.LineChart(ctx,parent,width,height)` (`design/Chart.lua`): `SetData(series, {formatX, formatY, zero, empty})`. Theme color roles only, thins long series keeping peaks, hover readout, no work unless hovered. Awaiting owner visual approval. |
 | ReorderList, DropSlot | Reusable bounded row and drag state, explicit commits. With `config.add(item, position)`, `BeginAdd(item, pointer)` and `Drop()` drag a new item in from outside. |
+| KeyCapture | `C.KeyCapture(ctx,parent,width,{read,set,done,blocked})`. Takes the next key or mouse button; shown chosen while listening. `SetKey`, `Cancel`. |
+| TextArea | `C.TextArea(ctx,parent,width,height,value,changed,hint)`: several lines on the single-line field's surface; the EditBox is `.input`. |
+| TextShadow, ScreenMap, CooldownFlash | `design/Pieces.lua`, shared with gameplay frames. |
 | MediaSelector | Existing font/sound/texture/artwork registries, pooled previews, filter and lifecycle. |
 | EntitySelector | `C.EntitySelector(parent,{kinds,width,prompt,value,onSelect,onClear,suggestions,validate,ctx})` (`design/EntitySelector.lua`). Item/spell card with overlay search over suggestions, bags, spellbook and session-resolved entities, plus ID, link or drag; no catalog scan, never uses or saves anything. Open, Close, SetValue, GetValue, Refresh, SetQuery. |
 | ColorPicker | Width and options value/default/alpha/preview/commit/previewAnchor. Open/GetValue/SetValue. Apply commits; Cancel and owner hide restore preview. Modeless, session-local position and exact RGBA. |

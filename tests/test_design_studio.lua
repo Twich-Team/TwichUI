@@ -68,7 +68,7 @@ c.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 c.TwichUI.MenuStyle = { Fonts = { Usable = function() return true end } }
 Load(c, ROOT .. "chronicle/Style.lua"); Load(c, ROOT .. "Look.lua")
 local before = MI_MADE
-Load(c, core .. "Tokens.lua"); Load(c, core .. "Theme.lua"); Load(c, core .. "Components.lua")
+Load(c, core .. "Tokens.lua"); Load(c, core .. "Theme.lua"); Load(c, core .. "Components.lua"); Load(c, core .. "Pieces.lua")
 Load(c, core .. "Interaction.lua"); Load(c, core .. "ListMarker.lua"); Load(c, core .. "MediaSelectors.lua"); Load(c, core .. "ColorPicker.lua"); Load(c, core .. "Production.lua")
 Same(MI_MADE, before, "core candidate creates no frames at load")
 local D, C = c.TwichUI.DesignTheme, c.TwichUI.DesignComponents

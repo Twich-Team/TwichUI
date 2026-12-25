@@ -64,6 +64,7 @@ TwichUIDB = { ui = {} }
 UIParent = { GetWidth = function() return 1920 end, GetHeight = function() return 1080 end }
 assert(loadfile(ROOT .. "actionbars/Config.lua"))()
 assert(loadfile(ROOT .. "glows/Draw.lua"))()
+assert(loadfile(ROOT .. "design/Pieces.lua"))()
 assert(loadfile(ROOT .. "actionbars/Effects.lua"))()
 local swipes = {}
 R.ActionBarLook = { Swipe = function(button, _, shared) swipes[#swipes + 1] = shared end, Quality = function() end }
