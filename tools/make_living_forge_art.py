@@ -105,7 +105,8 @@ if __name__ == "__main__":
                 glow = recolor(drawn, ramp, boost)
                 if suffix:
                     line = Image.new("L", drawn.size)
-                    line.putdata([255 if sum(p[:3]) < 60 and p[3] else 0 for p in drawn.getdata()])
+                    line.putdata([255 if p[3] and sum(p[:3]) < 60 else 0
+                                  for p in (drawn.getpixel((x, y)) for y in range(drawn.height) for x in range(drawn.width))])
                     glow.paste(drawn, (0, 0), line)   # the hairline stays dark while the metal warms
                 glow.save(OUT / f"glow_{kind}_{tone}{suffix}.tga")
     print("wrote", OUT)

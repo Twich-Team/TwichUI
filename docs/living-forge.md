@@ -78,9 +78,10 @@ brighter on a press and when a cooldown ends, muted Forged Blue while checked. P
 existing styles. Not yet approved in game.
 
 The slim trim proved too thin to see the change at real size (about 2 px of metal on a 39 px button). **Settings >
-Action Bars > Border thickness** offers Slim (the approved trim), Medium (default, metal 1.35 times as wide) and Broad
-(1.7). The wider pictures are the same art with its band stretched (`trim_<trim>_m|_b.tga`, glow pictures to match);
-they switch live, and the Design Studio's Highlights page shows the three side by side.
+Action Bars > Border thickness** offers Slim (the approved trim), Medium (default, 1.35 times as wide) and Broad (1.7).
+Stretching the slim art only widened the clear part that shows the dark bed, so Medium and Broad are their own pictures
+(`trim_<trim>_m|_b.tga`, glow pictures to match): the trim's own metal, bevelled and grained across the whole width,
+with a hairline against the icon. The choice switches live, and the Design Studio's Highlights page shows the three.
 
 In game, please judge: how warm the trim gets on hover, press and checked; whether Forged Blue reads as selected rather than
 available; ready and proc feedback in a busy fight; Sanctuary dimming in a city; Living fade leaving and re-entering
