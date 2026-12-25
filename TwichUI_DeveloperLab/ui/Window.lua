@@ -276,6 +276,7 @@ function W.Select(id)
         if ok then S.stages[s.adapter] = stage else R.Fault("developer lab stage", stage) end
     end
     W.Fit()
+    S.noStage:SetText("This scenario has no preview; its state is on the right.")
     S.noStage:SetShown(not (def and S.stages[s.adapter]))
     BuildTimelineMarks(S.timeline)
     W.selected = id
@@ -512,8 +513,10 @@ local function BuildScenarios(panel)
     S.zoomLabel:SetPoint("LEFT", minus, "RIGHT", 4, 0)
     local plus = UI.Button(zoom, "+", 34, function() Zoom(S.zoom + 0.125) end)
     plus:SetPoint("LEFT", S.zoomLabel, "RIGHT", 4, 0)
-    S.noStage = UI.Text(S.stage, "This scenario has no preview; its state is on the right.", "supporting", "supportText")
+    S.noStage = UI.Text(S.stage, "Choose a scenario on the left.", "supporting", "supportText")
     S.noStage:SetPoint("CENTER")
+    S.noStage:SetWidth(CENTER - 40)
+    S.noStage:SetJustifyH("CENTER")
 
     local bar = UI.Frame(panel)
     bar:SetSize(CENTER, 30)
