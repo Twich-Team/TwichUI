@@ -62,7 +62,7 @@ target, the pointer or a held key also shows it whole. Living fade is opt-in; th
 ## Reviewing it
 
 - **Design Studio**, `/tui dev design`, page **Living Forge**: Highlights, States, Movement, Surroundings, Sound,
-  Presets, Travelling. The Developer Lab holds no design samples.
+  Presets; the Stage tab comes first. The Developer Lab holds no design samples.
 - Settings Center, **Appearance > Living Forge** (preset, reduced motion, light, particles, sounds, context).
 - Settings Center, **Action Bars**: Glowing border, Living fade, resting opacity, ready sound.
 - Simulator: set `DEVLAB_EXTRA=TwichUI_TestLab` and open the page from `DEVLAB_RUN` with `tools/simlab/devlab.sh`;
