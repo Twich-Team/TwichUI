@@ -113,6 +113,7 @@ S.Register("bindings", function(w)
     w.hasWorkspace = true
     local ctx, width = w.ctx, w.width
     local selected, search, rows, advanced = nil, "", {}, false
+    local view = { map = false, rows = {} }   -- the key map takes the editor's place
     local Refresh, Select
 
     local function Text(parent, text, role, x, y, wide, lines)
@@ -156,7 +157,13 @@ S.Register("bindings", function(w)
     local frames = C.Check(ctx, w, "Click-cast on the game's party frames (untried)", false,
         function(on) Bind.SetFlag("unitFrames", on) end, true, { plain = true })
     U.Place(frames, w, 660, 0, 380)
-    local status = Text(w, "", "note", 0, 46, width, 1)
+    local status = Text(w, "", "note", 0, 46, width - 350, 1)
+    view.toggle = U.Button(w, "Key map", width - 130, 38, 130, function()
+        view.map = not view.map
+        Refresh()
+    end)
+    view.beside = C.Check(ctx, w, "Use TwichUI's anyway", false, function(on) Bind.SetFlag("beside", on) end, true, { plain = true })
+    U.Place(view.beside, w, width - 344, 42, 200)
 
     -----------------------------------------------------------------------
     -- The list
@@ -321,7 +328,7 @@ S.Register("bindings", function(w)
     end
     Select = function(id)
         Settle()
-        selected = id
+        selected, view.map = id, false
         Refresh()
     end
     local on = C.Check(ctx, form, "On", true, function(value) Change({ off = not value }) end, true, { plain = true })
@@ -336,6 +343,47 @@ S.Register("bindings", function(w)
     U.Button(form, "Move up", rw - 354, fy, 100, function() Bind.Move(selected, -1) end)
     U.Button(form, "Move down", rw - 246, fy, 110, function() Bind.Move(selected, 1) end)
     U.Button(form, "Delete", rw - 128, fy, 108, function() Settle() Bind.Delete(selected) end, "destructive")
+
+    -----------------------------------------------------------------------
+    -- The key map
+    view.host = C.Frame(ctx, "Frame", right)
+    U.Place(view.host, right, 0, 0, rw, HEIGHT - 72)
+    Text(view.host, "Keys TwichUI is set to use, and what else wants them", "controlLabel", 20, 16, rw - 40, 1)
+    view.scroll, view.content = C.Scroll(ctx, view.host)
+    U.Place(view.scroll, view.host, 20, 48, rw - 56, HEIGHT - 72 - 112)
+    Text(view.host, "Mouse buttons clicked on EllesmereUI's frames aren't handled by TwichUI. Keys and the wheel work over them.",
+        "note", 20, HEIGHT - 72 - 52, rw - 40, 2)
+    local function DrawMap()
+        local map, y = E.Map(), 0
+        for i, entry in ipairs(map) do
+            local row = view.rows[i]
+            if not row then
+                row = { key = C.Text(ctx, view.content, "controlLabel", "", "accentText"),
+                    uses = C.Text(ctx, view.content, "body", ""), notes = C.Text(ctx, view.content, "supporting", "", "supportText") }
+                for _, part in pairs(row) do part:SetJustifyH("LEFT") end
+                row.uses:SetWidth(rw - 220)
+                row.notes:SetWidth(rw - 220)
+                row.uses:SetWordWrap(false)
+                view.rows[i] = row
+            end
+            row.key:ClearAllPoints()
+            row.key:SetPoint("TOPLEFT", 0, -y)
+            row.key:SetText(R.ActionBarLibrary.ShortKey(entry.key))
+            row.uses:ClearAllPoints()
+            row.uses:SetPoint("TOPLEFT", 90, -y)
+            row.uses:SetText(Plain(table.concat(entry.uses, ", then ")))
+            row.notes:ClearAllPoints()
+            row.notes:SetPoint("TOPLEFT", 90, -(y + 20))
+            row.notes:SetText(Plain(table.concat(entry.notes, "\n")))
+            row.notes:SetTextColor(ctx:Color(entry.notes[1] and "warning" or "supportText"))
+            for _, part in pairs(row) do part:Show() end
+            y = y + 28 + #entry.notes * 18
+        end
+        for i = #map + 1, #view.rows do
+            for _, part in pairs(view.rows[i]) do part:Hide() end
+        end
+        view.content:SetSize(rw - 56, math.max(1, y))
+    end
 
     -----------------------------------------------------------------------
     local function Note(one)
@@ -380,12 +428,18 @@ S.Register("bindings", function(w)
         use:SetValue(not Bind.Get("off"))
         frames:SetValue(Bind.Get("unitFrames"))
         undo:SetEnabled(Bind.CanUndo())
-        status:SetText(E.status == "other" and (E.other .. " provides bindings, so TwichUI's stand aside.")
+        status:SetText(E.status == "other" and (E.other .. " is running, so TwichUI's bindings and radial menu stand aside.")
+            or E.other and (E.other .. " is running too and keeps the unit frames. Which answers a shared key isn't promised.")
             or STATUS[E.status] or "Your keys are in use.")
+        view.beside:SetShown(E.other ~= nil)
+        view.beside:SetValue(Bind.Get("beside"))
+        view.toggle:SetSelected(view.map)
+        view.host:SetShown(view.map)
+        if view.map then DrawMap() end
 
         local one = Current()
-        nothing:SetShown(not one)
-        form:SetShown(one ~= nil)
+        nothing:SetShown(not one and not view.map)
+        form:SetShown(one ~= nil and not view.map)
         if not one then return end
         local direct = one.kind == "spell" or one.kind == "item"
         kind:SetValue(one.kind)

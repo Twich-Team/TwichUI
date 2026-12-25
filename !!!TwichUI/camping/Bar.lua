@@ -209,7 +209,7 @@ local function BorderColor()
     return r, g, b, opacity
 end
 
-function C.TextureChoices() return Borders.Choices(C.Get("borderTexture")) end
+function C.TextureChoices() return Borders.Choices(C.Get("borderTexture"), true) end
 function C.RestBorderChoices() return Borders.Choices(C.Get("restBorderTexture")) end
 
 ---------------------------------------------------------------------------
@@ -551,6 +551,7 @@ local function NewButton(name)
     local well = b:CreateTexture(nil, "BACKGROUND")
     well:SetAllPoints()
     well:SetColorTexture(0.08, 0.06, 0.045, 0.85)
+    b.well = well
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.rim = { top = b:CreateTexture(nil, "OVERLAY"), bottom = b:CreateTexture(nil, "OVERLAY"),
         left = b:CreateTexture(nil, "OVERLAY"), right = b:CreateTexture(nil, "OVERLAY") }
@@ -604,7 +605,10 @@ local function Style(button, entry)
     borderFrames[button] = borderFrames[button] or {}
     local mode = Borders.Draw(borderFrames[button], button, C.Get("borderTexture"), edge, r, g, b, alpha)
     local inset = edge
-    if mode == "ellesmere" then
+    if mode == "socket" then
+        for _, t in pairs(rim) do t:Hide() end
+        inset = Borders.SocketInset(C.Get("borderTexture"), size)
+    elseif mode == "ellesmere" then
         for _, t in pairs(rim) do t:Hide() end
         inset = EllesmereInset(C.Get("borderTexture"), edge)
     elseif mode == "texture" then
@@ -620,6 +624,12 @@ local function Style(button, entry)
         rim.bottom:SetPoint("BOTTOMLEFT"); rim.bottom:SetPoint("BOTTOMRIGHT"); rim.bottom:SetHeight(math.max(edge, 1))
         rim.left:SetPoint("TOPLEFT"); rim.left:SetPoint("BOTTOMLEFT"); rim.left:SetWidth(math.max(edge, 1))
         rim.right:SetPoint("TOPRIGHT"); rim.right:SetPoint("BOTTOMRIGHT"); rim.right:SetWidth(math.max(edge, 1))
+    end
+    if button.well then   -- a socket has rounded corners: nothing square may show behind them
+        local under = mode == "socket" and inset or 0
+        button.well:ClearAllPoints()
+        button.well:SetPoint("TOPLEFT", under, -under)
+        button.well:SetPoint("BOTTOMRIGHT", -under, under)
     end
     button.icon:ClearAllPoints()
     button.icon:SetPoint("TOPLEFT", inset, -inset)

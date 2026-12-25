@@ -82,6 +82,20 @@ Check(R.BindingClicks.Register(frame), "a frame registers")
 Check(frame.attributes["shift-macrotext2"] == "/cast [@mouseover,help] Renew" and frame.attributes.type2 == "togglemenu", "its clicks cast")
 R.BindingClicks.Unregister(frame)
 Check(frame.attributes["shift-type2"] == nil and frame.attributes.type2 == "togglemenu", "and are given back")
+-- the contract for unit frames (2.8): nothing in combat, others' writes are kept, a later frame gets what is current
+combat = true
+Check(not R.BindingClicks.Register(frame), "no registering in combat")
+combat = false
+R.BindingClicks.Register(frame)
+combat = true
+Check(not R.BindingClicks.Unregister(frame), "nor taking back")
+combat = false
+frame:SetAttribute("shift-macrotext2", "theirs")
+R.BindingClicks.Unregister(frame)
+Check(frame.attributes["shift-macrotext2"] == "theirs" and frame.attributes["shift-type2"] == nil,
+    "what another add-on wrote over ours stays")
+frame:SetAttribute("shift-macrotext2", nil)
+Check(not R.BindingClicks.Register({}), "only a protected unit button")
 combat = true
 local before = bound
 Put({ kind = "spell", value = 17, name = "Shield", key = "G" })
@@ -264,5 +278,33 @@ Check(paged("SHIFT-1") == "Shift" and not paged("CTRL-1") and not paged("SHIFT-2
 R.ActionButtons = { live = false }
 Check(not paged("SHIFT-1"), "not while the bars are off")
 GetBindingAction = action
+
+-- beside Clicked: stands aside unless the player says, never takes its unit frames, and the map says who wants what
+TwichUIDB.ui.bindings = { list = {}, unitFrames = true }
+local loaded = C_AddOns.IsAddOnLoaded
+C_AddOns.IsAddOnLoaded = function(name) return name == "Clicked" end
+local Engine, action, override = R.BindingEngine, GetBindingAction, false
+GetBindingAction = function(key, all)
+    if all then return key == "F" and "CLICK ClickedButton:x" or "" end
+    return key == "F" and "JUMP" or ""
+end
+R.Bindings.Put({ kind = "spell", value = 139, name = "Renew", key = "F" })
+R.Bindings.Put({ kind = "spell", value = 17, name = "Shield", key = "SHIFT-BUTTON3", targets = { "mouseover" } })
+Engine.Refresh()
+Check(Engine.status == "other" and Engine.other == "Clicked" and not Engine.keys.F, "stands aside by default")
+R.Bindings.SetFlag("beside", true)
+Check(Engine.status == "active" and Engine.keys.F and Engine.theirs.F == "Clicked", "used together when chosen")
+C_ClickBindings = { GetProfileInfo = function() return { { button = "MiddleButton", modifiers = 1, type = 1 } } end }
+GetStringFromModifiers = function() return "SHIFT" end
+Enum = Enum or {}
+Enum.ClickBindingType = { None = 0, Spell = 1, Macro = 2, Interaction = 3 }
+local map = Engine.Map()
+Check(map[1].key == "F" and map[1].uses[1] and table.concat(map[1].notes, " "):find("JUMP")
+    and table.concat(map[1].notes, " "):find("Clicked uses it too"), "the map names both clashes")
+Check(#map == 2 and not table.concat(map[2].notes, " "):find("click casting"), "unit frames are Clicked's, so no note")
+C_AddOns.IsAddOnLoaded = loaded
+Engine.Refresh()
+Check(table.concat(Engine.Map()[2].notes, " "):find("game's click casting") ~= nil, "the game's own click casting is named")
+C_ClickBindings, GetBindingAction = nil, action
 
 print("test_bindings: " .. checks .. " checks PASSED")

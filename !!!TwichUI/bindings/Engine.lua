@@ -3,7 +3,9 @@
 -- game's binding and TwichUI's bars. Every change waits for combat to end. Nothing here ever presses a button.
 --
 --   E.Refresh()      rebuild from the saved bindings (safe to call at any time)
---   E.status         "off" | "active" | "idle" (nothing to bind) | "waiting" (combat) | "other" (another binding addon)
+--   E.status         "off" | "active" | "idle" (nothing to bind) | "waiting" (combat) | "other" (standing aside for
+--                    another binding add-on; E.other names it, also while the player has chosen to use both)
+--   E.Map(key?)      every key TwichUI is set to use and what else wants it (the key map)
 --   E.problems[id]   what Compile.lua found
 --   E.Names(one)     the game's name for a binding's spell or item
 
@@ -19,6 +21,13 @@ local function OtherProvider()
     end
 end
 E.OtherProvider = OtherProvider
+-- The other add-on TwichUI is keeping out of the way of: the default, until the player says to use both.
+local function StandsAside()
+    local other = OtherProvider()
+    return other and not Bind.Get("beside") and other or nil
+end
+E.StandsAside = StandsAside
+E.theirs = {}   -- key -> the other add-on, where it already held a key of ours when we took it
 
 local function Readable(v)
     if v == nil or (issecretvalue and issecretvalue(v)) or v == "" then return nil end
@@ -97,12 +106,23 @@ function Refresh()
     local keys, problems = C.Keys(list, Bind.Me(), E.Names)
     E.problems = problems
     local other, off = OtherProvider(), Bind.Get("off")
-    if other or off then keys = {} end
+    local aside = StandsAside()
+    if aside or off then keys = {} end
     local signature = {}
     for i, entry in ipairs(keys) do signature[i] = entry.key .. "\1" .. (entry.macro or "") .. "\1" .. (entry.macrotext or "") end
     local same = table.concat(signature, "\2") == given
     given = table.concat(signature, "\2")
     if owner and not same then ClearOverrideBindings(owner) end
+    if not same then
+        -- ours are gone for this moment, so what answers now is someone else's
+        wipe(E.theirs)
+        for _, entry in ipairs(other and GetBindingAction and keys or {}) do
+            local action = (GetBindingAction(entry.key, true) or ""):lower()
+            for _, addon in ipairs(OTHERS) do
+                if action:find("^click " .. addon:lower()) then E.theirs[entry.key] = addon end
+            end
+        end
+    end
     E.keys = {}
     for i, entry in ipairs(keys) do
         local button = Button(i)
@@ -118,10 +138,79 @@ function Refresh()
         buttons[i]:SetAttribute("macro", nil)
         buttons[i]:SetAttribute("macrotext", nil)
     end
+    -- unit frames are the other add-on's for as long as it runs: two sets of clicks can't share a frame
     if R.BindingClicks then R.BindingClicks.Apply((other or off) and {} or list) end
-    Status(off and "off" or other and "other" or keys[1] and "active" or "idle", other)
+    Status(off and "off" or aside and "other" or keys[1] and "active" or "idle", other)
 end
 E.Refresh = Refresh
+
+-- The game's own click casting is asked first on its unit buttons (SecureUnitButton_OnClick), so it wins there.
+local CLICKED = { BUTTON1 = "LeftButton", BUTTON2 = "RightButton", BUTTON3 = "MiddleButton" }
+local function GameClickCast(key)
+    local mods, number = key:match("^(.-)BUTTON(%d+)$")
+    local api = C_ClickBindings
+    if not (number and api and api.GetProfileInfo and GetStringFromModifiers) then return false end
+    local button = CLICKED["BUTTON" .. number] or ("Button" .. number)
+    local function Held(text)
+        text = tostring(text or ""):upper()
+        return (text:find("ALT") and "A" or "") .. (text:find("CTRL") and "C" or "") .. (text:find("SHIFT") and "S" or "")
+    end
+    local kinds = Enum and Enum.ClickBindingType or {}
+    for _, info in ipairs(api.GetProfileInfo() or {}) do
+        if info.button == button and Held(GetStringFromModifiers(info.modifiers)) == Held(mods)
+            and info.type ~= kinds.None and info.type ~= kinds.Interaction then
+            return true
+        end
+    end
+    return false
+end
+
+local function Label(one)
+    if one.kind == "macro" then return one.value end
+    if one.kind == "text" then return one.name or "Macro text" end
+    return E.Names(one) or one.name or one.kind
+end
+
+-- { { key, uses = { what TwichUI does with it, in order }, notes = { what else wants it } }, ... }, by key.
+function E.Map()
+    local list, byId, out, at = Bind.List(), {}, {}, {}
+    for _, one in ipairs(list) do byId[one.id] = one end
+    local function Row(key)
+        if not at[key] then
+            at[key] = { key = key, uses = {}, notes = {} }
+            out[#out + 1] = at[key]
+        end
+        return at[key]
+    end
+    for _, entry in ipairs((C.Keys(list, Bind.Me(), E.Names))) do
+        local row = Row(entry.key)
+        for _, id in ipairs(entry.ids) do row.uses[#row.uses + 1] = Label(byId[id]) end
+    end
+    local radial = R.Radial and R.Radial.Get()
+    if radial and radial.on and radial.key then
+        local row = Row(radial.key)
+        if row.uses[1] then row.notes[#row.notes + 1] = "The radial menu waits: a binding has this key."
+        else row.uses[1] = "Radial menu" end
+    end
+    local other = OtherProvider()
+    for _, row in ipairs(out) do
+        local note = row.notes
+        local game = GetBindingAction and GetBindingAction(row.key)
+        if game and game ~= "" and not game:find("^CLICK TwichUI") then
+            note[#note + 1] = "Takes it from the game's " .. (_G["BINDING_NAME_" .. game] or game) .. "."
+        end
+        local paged = E.PagedBar(row.key)
+        if paged then note[#note + 1] = "Your first bar turns pages while " .. paged .. " is held." end
+        if E.theirs[row.key] then
+            note[#note + 1] = E.theirs[row.key] .. " uses it too" .. (StandsAside() and "." or "; TwichUI's is set on top.")
+        end
+        if Bind.Get("unitFrames") and not other and GameClickCast(row.key) then
+            note[#note + 1] = "On unit frames the game's click casting answers instead."
+        end
+    end
+    table.sort(out, function(a, b) return a.key < b.key end)
+    return out
+end
 
 Bind.OnChange(function(what) if what == "config" then Refresh() end end)
 R:On("PLAYER_LOGIN", function()

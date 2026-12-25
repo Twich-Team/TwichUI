@@ -1,7 +1,7 @@
 -- TwichUI bindings: what is saved, and the only code that changes it (no frames, no game actions).
 -- docs/bindings.md has the contracts and what only the game can show.
 --
--- Saved (the profile's): TwichUIDB.ui.bindings = { list = { binding, ... }, off = true?, unitFrames = true?,
+-- Saved (the profile's): TwichUIDB.ui.bindings = { list = { binding, ... }, off = true?, unitFrames = true?, beside = true?,
 --   groupsOff = { [group] = true }? }
 --   binding = { id, key = "SHIFT-BUTTON3", kind = "spell"|"item"|"macro"|"text", value = id, macro name or macro text,
 --               name, rank = "Rank 2"?, group = ""?, off = true?, load = { class?, character?, spec? }?,
@@ -136,7 +136,7 @@ end
 function Bind.Get(flag) local saved = Saved() return saved ~= nil and saved[flag] == true end
 function Bind.SetFlag(flag, on)
     local saved = Saved(true)
-    if not saved or (flag ~= "off" and flag ~= "unitFrames") then return false end
+    if not saved or (flag ~= "off" and flag ~= "unitFrames" and flag ~= "beside") then return false end
     saved[flag] = on and true or nil
     Bind.Notify()
     return true

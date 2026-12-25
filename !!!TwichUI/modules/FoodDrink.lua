@@ -391,7 +391,7 @@ local function BorderColor()
 end
 
 -- { { value, label }, ... } for the texture choice (see modules/Borders.lua).
-function F.TextureChoices() return Borders.Choices(F.Get("borderTexture")) end
+function F.TextureChoices() return Borders.Choices(F.Get("borderTexture"), true) end
 
 ---------------------------------------------------------------------------
 -- Where they go: the centre's offset from the centre of the screen, as moved in Edit Mode
@@ -542,6 +542,7 @@ local function ButtonArt(b, label)
     local well = b:CreateTexture(nil, "BACKGROUND")
     well:SetAllPoints()
     well:SetColorTexture(0.08, 0.06, 0.045, 0.85)
+    b.well = well
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.rim = { top = b:CreateTexture(nil, "OVERLAY"), bottom = b:CreateTexture(nil, "OVERLAY"),
         left = b:CreateTexture(nil, "OVERLAY"), right = b:CreateTexture(nil, "OVERLAY") }
@@ -581,7 +582,10 @@ local function Style(button, choice)
     local mode = Borders.Draw(borderFrames[button], button, F.Get("borderTexture"), edge, r, g, b, alpha)
 
     local inset = edge
-    if mode == "ellesmere" then
+    if mode == "socket" then
+        for _, t in pairs(rim) do t:Hide() end
+        inset = Borders.SocketInset(F.Get("borderTexture"), size)
+    elseif mode == "ellesmere" then
         for _, t in pairs(rim) do t:Hide() end
         inset = math.max(1, math.floor(edge / 4))   -- the border straddles the edge, so the icon goes only a little in
     elseif mode == "texture" then
@@ -597,6 +601,12 @@ local function Style(button, choice)
         rim.bottom:SetPoint("BOTTOMLEFT"); rim.bottom:SetPoint("BOTTOMRIGHT"); rim.bottom:SetHeight(math.max(edge, 1))
         rim.left:SetPoint("TOPLEFT"); rim.left:SetPoint("BOTTOMLEFT"); rim.left:SetWidth(math.max(edge, 1))
         rim.right:SetPoint("TOPRIGHT"); rim.right:SetPoint("BOTTOMRIGHT"); rim.right:SetWidth(math.max(edge, 1))
+    end
+    if button.well then   -- a socket has rounded corners: nothing square may show behind them
+        local under = mode == "socket" and inset or 0
+        button.well:ClearAllPoints()
+        button.well:SetPoint("TOPLEFT", under, -under)
+        button.well:SetPoint("BOTTOMRIGHT", -under, under)
     end
     button.icon:ClearAllPoints()
     button.icon:SetPoint("TOPLEFT", inset, -inset)
