@@ -61,16 +61,19 @@ local function Shadow(target, far)
     target:SetShadowOffset(far, -far)
     target:SetShadowColor(0, 0, 0, far > 0 and 1 or 0)   -- guardrail: allow local-style -- keeps a corner readable on a bright icon; the Design Studio has no text shadow token
 end
--- Scaled with the button, but never below what can be read.
-local function Letter(v, label, design)
+-- Scaled with the button, but never below what can be read; then its font flags and how far its shadow falls.
+local function Weight(v, label, design)
     local points = math.max(9, math.floor(design * v.size / BASE * v[label .. "Size"] / 100 + 0.5))
+    local outline = v[label .. "Outline"]
+    if outline == "bar" then outline = v.outline end
+    return points, Edge(outline, points)
+end
+local function Letter(v, label, design)
+    local points, flags, far = Weight(v, label, design)
     local corner = v[label .. "Corner"]
     local side = SIDE[corner]
     local clear = v.frame == "none" and 2 or math.ceil(v.size * INSET)   -- off the metal, on the icon
     local r, g, b = Rgb(v[label .. "Color"])
-    local outline = v[label .. "Outline"]
-    if outline == "bar" then outline = v.outline end
-    local flags, far = Edge(outline, points)
     return { font = { font = Face(v, label), size = points, flags = flags }, shadow = far, color = { r, g, b },
         position = { anchor = corner, relAnchor = corner, offsetX = side[1] * clear + v[label .. "X"], offsetY = side[2] * (clear - 1) + v[label .. "Y"] }, justifyH = side[3] }
 end
@@ -189,10 +192,12 @@ function K.Fit(frame, v)
         frame.twichBed:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -under, under)
     end
     -- the library writes the lettering of a real button, but knows no shadow
-    local key, count, name = K.Text(v)
-    for region, letter in pairs({ HotKey = key, Count = count, Name = name }) do
-        if frame[region] then Shadow(frame[region], letter.shadow) end
-    end
+    -- only the shadow distance is needed here: no table of lettering for each button
+    local design = D.Tokens.typography.gameplayValue.size
+    local hotKey, count, name = frame.HotKey, frame.Count, frame.Name
+    if hotKey then local _, _, far = Weight(v, "key", design) Shadow(hotKey, far) end
+    if count then local _, _, far = Weight(v, "count", design) Shadow(count, far) end
+    if name then local _, _, far = Weight(v, "name", design * 0.8) Shadow(name, far) end
     local socket = frame.twichSocket
     socket:SetShown(not plain)
     if not plain then
