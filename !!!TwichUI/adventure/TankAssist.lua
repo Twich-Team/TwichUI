@@ -103,6 +103,14 @@ function Routing.ApproximateArea(path, width, height)
     return x, y, math.max(width * .06, math.min(width * .15, far))
 end
 
+-- The class badge the guild map uses for a player, so the traveller on the route reads as you.
+local function ClassSigil()
+    local token = UnitClass and select(2, UnitClass("player"))
+    local known = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true, SHAMAN = true, MAGE = true,
+        WARLOCK = true, DRUID = true }
+    return R.PATH .. (known[token] and ([[media\guildloc\class-]] .. token .. "-small") or [[media\icon]])
+end
+
 function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
     options = options or {}
     local panel = CreateFrame("Frame", nil, parent)
@@ -132,10 +140,25 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
     cursorAnchor:SetSize(1, 1)
     local cursor = strokeLayer:CreateTexture(nil, "OVERLAY", nil, 6)
     cursor:SetPoint("CENTER", cursorAnchor, "CENTER")
-    cursor:SetTexture(routeArrow)
-    cursor:SetVertexColor(1, .93, .75)
-    cursor:SetSize(19, 19)
+    cursor:SetTexture(ClassSigil())
+    cursor:SetSize(28, 28)
     cursor:Hide()
+    -- A sigil does not point anywhere, so a short trail behind it shows which way it is going.
+    local trail = {}
+    for i = 1, 3 do   -- fainter, smaller copies behind
+        local anchor = CreateFrame("Frame", nil, overlay)
+        anchor:SetSize(1, 1)
+        local dot = strokeLayer:CreateTexture(nil, "OVERLAY", nil, 5)
+        dot:SetTexture(ClassSigil())
+        dot:SetAlpha(.7 - (i - 1) * .2)
+        dot:SetSize(24 - i * 4, 24 - i * 4)
+        dot:SetPoint("CENTER", anchor, "CENTER")
+        dot:Hide()
+        trail[i] = { anchor = anchor, dot = dot }
+    end
+    local function HideTrail()
+        for _, mark in ipairs(trail) do mark.dot:Hide() end
+    end
     local function Position(region, x, y, offset)
         region:ClearAllPoints()
         region:SetPoint("CENTER", canvas, "TOPLEFT", x * canvas:GetWidth() + (offset or 0), -y * canvas:GetHeight())
@@ -185,6 +208,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         panel.playing = false
         panel:SetScript("OnUpdate", nil)
         if options.overlay then cursor:Hide() end
+        HideTrail()
         RestingPlaybackLabel()
     end
     local geometry
@@ -228,11 +252,10 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         end
         panel.arrows = panel.arrows or {}
         local arrowCount, activeArrowCount = 0, 0
+        local ctx = R.QuietForged.Context(parent)
         local function DrawLeg(leg, active, past)
-            local r, g, b = 1, .88, .51
-            if not active then
-                if past then r, g, b = .47, .63, .50 else r, g, b = .78, .50, .21 end
-            end
+            local r, g, b = ctx:Color(past and "success" or "accentText")
+            if active then r, g, b = ctx:Color("bodyText") end
             local vertices = {}
             for i, point in ipairs(leg) do vertices[i] = Anchor(point[1], point[2]) end
             Stroke(vertices, active and 8 or 5, active and .58 or .14, active and .25 or .10, .04, .96)
@@ -363,13 +386,19 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         strokeLayer:Show()
         overlay:Show()
     end
+    function panel:RevealArea()
+        local haze = self.haze
+        if not haze then return end
+        R.Experience.Motion.Play(haze, "area", { duration = .5, ease = "out", rank = R.Experience.Motion.RANK.environment,
+            apply = function(discs, value) for _, disc in ipairs(discs) do disc:SetAlpha(value) end end })
+    end
     function panel:Redraw()
         if self.points and self:IsShown() then DrawMap() end
     end
     function panel:SizeMapSymbols(scale)
         if not options.overlay or self.symbolScale == scale then return end
         self.symbolScale = scale
-        cursor:SetSize(23, 23)
+        cursor:SetSize(30, 30)
         if self.points and self:IsShown() then DrawMap() end
     end
     local function TrackFloor(floor)
@@ -386,6 +415,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         local onFloor = point and (panel.plan and panel.plan.textOnly or point.floor == panel.floor
             or not keepFloor and TrackFloor(point.floor))
         DrawMap()
+        HideTrail()
         cursor:SetShown(onFloor and point.x ~= nil and (not options.overlay or panel.playing) or false)
         if point then
             if cursor:IsShown() then Position(cursorAnchor, point.x, point.y) end
@@ -447,10 +477,19 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
             end
             panel.elapsed = passed
             if cursor:IsShown() and not (R.NavPrefs and R.NavPrefs.ReducedMotion()) then
-                local x, y, angle = Routing.PreviewSample(panel.previewLeg, passed / secondsPerStop, canvas:GetWidth(), canvas:GetHeight())
+                local progress = passed / secondsPerStop
+                local x, y = Routing.PreviewSample(panel.previewLeg, progress, canvas:GetWidth(), canvas:GetHeight())
                 if x then
-                    if cursor.SetRotation then cursor:SetRotation(angle or 0) end
                     Position(cursorAnchor, x, y)
+                    for i, mark in ipairs(trail) do
+                        local behind = progress - i * .07
+                        local bx, by
+                        if behind > 0 then
+                            bx, by = Routing.PreviewSample(panel.previewLeg, behind, canvas:GetWidth(), canvas:GetHeight())
+                        end
+                        if bx then Position(mark.anchor, bx, by) end
+                        mark.dot:SetShown(bx ~= nil)
+                    end
                 end
             end
         end)
@@ -1168,6 +1207,7 @@ local function BuildPopout()
         -- follows the Dungeon Tracker, the Tracker owns the step.
         if moved and key and not self.follow and latest < #points then panel:ChooseStop(latest + 1)
         else panel:Redraw() end
+        if moved and key then panel:RevealArea() end
         self:Position(A.DungeonPosition and A.DungeonPosition.Snapshot(), true)
     end
 
@@ -1177,7 +1217,6 @@ local function BuildPopout()
         local boss = point.boss and A.Content.BossByKey(inst, point.boss)
         local function Journal(tab, key)
             A.Open("journal", { instance = inst.id, tab = tab, boss = key })
-            frame:Hide()
         end
         local entries = {}
         if boss then
@@ -1185,7 +1224,7 @@ local function BuildPopout()
             entries[2] = { text = "Boss description", action = function() Journal("bosses", boss.key) end }
             entries[3] = { text = "Loot table", action = function() Journal("loot", boss.key) end }
         elseif point.quest then
-            entries[1] = { text = "Quest plan", action = function() OpenRouteStep(inst, point); frame:Hide() end }
+            entries[1] = { text = "Quest plan", action = function() OpenRouteStep(inst, point) end }
         else
             return
         end
@@ -1249,7 +1288,7 @@ local function BuildPopout()
             frame.pullLabel:SetPoint("RIGHT", canRead and -81 or -8, 0)
             frame:PaintStops()
             panel.caption:SetText(("Step %d of %d"):format(point and panel.step or 0, #panel.points))
-            frame.progress:SetWidth(math.max(1, (panel.step - 1) / math.max(1, #panel.points - 1) * frame.progressTrack:GetWidth()))
+            frame.progress:SetValue((panel.step - 1) / math.max(1, #panel.points - 1) * 100)
             frame:UpdateGuidance()
         end,
     })
@@ -1301,10 +1340,10 @@ local function BuildPopout()
     panel.caption = UI.Text(controls, 16, "strong", UI.IVORY)
     panel.caption:SetPoint("TOPLEFT", 5, -4); panel.caption:SetSize(129, 17)
     panel.caption:SetJustifyH("CENTER")
-    frame.progressTrack = R.Look.Solid(controls, "ARTWORK", { .22, .15, .07 }, 1)
-    frame.progressTrack:SetPoint("TOPLEFT", 7, -23); frame.progressTrack:SetSize(125, 4)
-    frame.progress = R.Look.Solid(controls, "OVERLAY", { .94, .55, .18 }, 1)
-    frame.progress:SetPoint("LEFT", frame.progressTrack, "LEFT"); frame.progress:SetSize(1, 4)
+    local progressContext = R.QuietForged.Context(frame)
+    frame.progressTrack, frame.progress = R.DesignComponents.Progress(progressContext, controls, 125, 9,
+        { progressContext:Color("accentText") }, 0, false)
+    frame.progressTrack:SetPoint("TOPLEFT", 7, -22)
     frame.guidance = UI.Button(strip, "Track run", nil, nil, 104, 24, function()
         if frame.follow then
             frame.follow = false
@@ -1473,6 +1512,8 @@ local function BuildPopout()
         -- Idle fade: after routeMapFadeDelay seconds without the pointer over the window (or a pan in progress) it eases
         -- down to a faint level; the pointer coming back brings it up quickly.
         local idle, level = 0, 1
+        local Motion = R.Experience.Motion
+        Motion.Cancel(frame, "fade")
         frame:SetAlpha(1)
         frame:SetScript("OnUpdate", store.Get("routeMapFade") and function(self, elapsed)
             if self:IsMouseOver() or self.view:GetScript("OnUpdate") or UI.MenuShown() then idle = 0
@@ -1480,9 +1521,10 @@ local function BuildPopout()
             local faded = idle >= store.Get("routeMapFadeDelay")
             local target = faded and FADED_ALPHA or 1
             if level ~= target then
-                local step = elapsed / (faded and .8 or .15) * (1 - FADED_ALPHA)
-                level = faded and math.max(target, level - step) or math.min(target, level + step)
-                self:SetAlpha(level)
+                level = target
+                Motion.Play(self, "fade", { from = self:GetAlpha(), to = target, duration = faded and .8 or .15,
+                    ease = "out", rank = Motion.RANK.environment,
+                    apply = function(owner, value) owner:SetAlpha(value) end })
             end
         end or nil)
     end

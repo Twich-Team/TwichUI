@@ -1292,6 +1292,11 @@ if pose == "tank-assist-kills" then
         BossIcon():Click("RightButton")
         Lab.Settle(.2)
         Lab.Check("construct", "right-click keeps the step", 4, route.panel.step)
+        A.UI.CloseMenu()
+        route:ResetView()
+        route.panel.next:Click()
+        route.panel.play:Click()
+        Lab.Settle(1)
     end)
     Lab.Finish(); return
 end
