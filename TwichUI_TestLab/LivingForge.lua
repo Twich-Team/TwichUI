@@ -131,8 +131,7 @@ pages.highlights = function(p)
     local hover, checked, pressed = Row(0, 328, "Pointer", 1), Row(105, 328, "Checked", 2), Row(210, 328, "Pressed", 3)
     local cooled, shimmer, pulse = Row(315, 328, "Ready: glow", 4), Row(420, 328, "Ready: shimmer", 1), Row(525, 328, "Ready: pulse", 2)
     local cooling = Row(630, 328, "On cooldown", 3)
-    local COLD = R.ActionBarLight and R.ActionBarLight.COLD
-    if COLD then cooling.twichSocket:SetVertexColor(COLD[1], COLD[2], COLD[3]) end
+    if R.ActionBarLight then R.ActionBarLight.Paint(cooling.twichSocket, nil, 1) end
     hover.light:SetState("hover", 0)
     checked.light:SetState("selected", 0)
     local flashes = {}
@@ -252,9 +251,8 @@ pages.context = function(p)
             local from = bar.holder:GetAlpha()
             M.Play(bar.holder, "presence", { from = from, to = alpha, duration = seconds or 0.6, ease = "inout",
                 apply = function(h, v) h:SetAlpha(v) end })
-            local material = R.ActionBarLight.MATERIAL[state.presentation] or 1
             for _, cell in ipairs(bar.cells) do
-                cell.twichSocket:SetVertexColor(material, material, material)
+                R.ActionBarLight.Paint(cell.twichSocket, state.presentation, 0)
                 cell.light:SetState(view.peril and i == 1 and "warning" or state.combat and "neutral" or "dormant")
             end
         end
@@ -347,7 +345,7 @@ TL.LivingForge.pages = pages
 TL.LivingForge.kit = { UI = UI, Label = Label, Sample = Sample, Button = Button, Choice = Choice, Toggle = Toggle, ICONS = ICONS,
     Still = function() return Still() end }
 -- One row in any font: the strip gives every tab the width of the longest label, so the labels stay short.
-local ORDER = { { value = "stage", label = "Stage" }, { value = "highlights", label = "Glows" }, { value = "materials", label = "States" },
+local ORDER = { { value = "stage", label = "Stage" }, { value = "layers", label = "Layers" }, { value = "highlights", label = "Glows" }, { value = "materials", label = "States" },
     { value = "motion", label = "Movement" }, { value = "context", label = "Places" }, { value = "sound", label = "Sound" },
     { value = "presets", label = "Presets" } }
 local HEIGHT = 560
@@ -380,8 +378,9 @@ local function Leave()
     F.Raise()
     N.Release(OWNER)
     N.Release("studio.stage")
+    N.Release("studio.layers")
     X.Preview()
-    for _, id in ipairs({ "stage" }) do   -- their anchors are made again with the page
+    for _, id in ipairs({ "stage", "layers" }) do   -- their anchors are made again with the page
         if panel.pages[id] then
             panel.pages[id]:Hide()
             panel.pages[id] = nil

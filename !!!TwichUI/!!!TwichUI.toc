@@ -533,6 +533,7 @@ experience\Context.lua
 experience\Presence.lua
 experience\Audio.lua
 experience\Anchors.lua
+experience\Assets.lua
 experience\Effects.lua
 experience\Recipes.lua
 experience\Observe.lua
