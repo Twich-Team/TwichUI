@@ -16,7 +16,7 @@ approved yet.**
 | Audio | `experience/Audio.lua` | `Play(category, sound, module)` |
 | Visual anchors | `experience/Anchors.lua` | `Register`, `Resolve(id)`, `First({ids})`, `Release(owner)` |
 | Effects | `experience/Effects.lua` | `Travel(spec)`, `Highlight(place, color)`, `CancelAll`, `Stats` |
-| Heating border (design element, candidate) | `design/Illumination.lua` | `C.Illumination(frame, face, options)`, `C.TrimArt(kind, weight)` |
+| Lit rim (design element, candidate) | `design/Illumination.lua` | `C.Illumination(frame, face, options)` |
 | Action bar adapter | `actionbars/Light.lua` | hover, press, checked, ready, anchors |
 | Observatory gauges | `experience/Observe.lua` | `experience.*` gauges |
 
@@ -61,24 +61,23 @@ target, the pointer or a held key also shows it whole. Living fade is opt-in; th
 
 ## Reviewing it
 
-- **Design Studio**, `/tui dev design`, page **Living Forge**: Borders (thickness against heat, at bar size), States,
-  Movement, Surroundings, Sound, Presets, Travelling. The Developer Lab holds no design samples.
+- **Design Studio**, `/tui dev design`, page **Living Forge**: Highlights, States, Movement, Surroundings, Sound,
+  Presets, Travelling. The Developer Lab holds no design samples.
 - Settings Center, **Appearance > Living Forge** (preset, reduced motion, light, particles, sounds, context).
-- Settings Center, **Action Bars**: Border thickness, Heating border, Heat, Living fade, resting opacity, ready sound.
-- Simulator: `DEVLAB_EXTRA=TwichUI_TestLab DEVLAB_RUN='...DesignStudio.Page("Living Forge")' bash tools/simlab/devlab.sh
-  studio:scenarios`; `bash tools/simlab/actionbars.sh play perf` (set `SIMLAB_RUN` to a folder inside the lab to get
-  the screenshot).
+- Settings Center, **Action Bars**: Lit rim, Living fade, resting opacity, ready sound.
+- Simulator: set `DEVLAB_EXTRA=TwichUI_TestLab` and open the page from `DEVLAB_RUN` with `tools/simlab/devlab.sh`;
+  `bash tools/simlab/actionbars.sh play perf` (set `SIMLAB_RUN` to a folder inside the lab to get the screenshot).
 - Observatory: **Diagnostic** or **Deep** recordings include the `experience.*` gauges; Passive does not.
 
-## Heating borders
+## Border direction
 
-The border of a button is the metal itself heating: steel, then red hot under the pointer and on a press, blue hot
-while checked, gold when a cooldown ends; it cools more slowly than it heats. **Border thickness** is Slim (the 2.7
-trim), Forged (1.5x, default) or Heavy (2x); **Heat** is Forged steel (default), Deep ember or White hot. The thicker
-trims and the heat layers are generated from the approved trim art (`tools/make_living_forge_art.py`); the originals
-are unchanged. All of it awaits the owner's approval.
+A heating-metal border (thicker, saturated red and blue) was tried in 4e1d6110 and rejected by the owner: too thick,
+too bright, too far from Quiet Forged. The bars are back to the lit rim. A next candidate starts from the current trim,
+warms in muted tones (aged bronze toward champagne or ember, Forged Blue for checked), keeps the metal's texture and
+bevel, stays close to the current thickness, and is shown as pictures before it reaches the bars.
 
-In game, please judge: border thickness; which heat; whether blue hot reads as checked rather than available; ready and proc feedback in a busy fight; Sanctuary dimming in a city; Living fade leaving and re-entering
+In game, please judge: rim brightness at rest, on hover and checked; whether Forged Blue reads as selected rather than
+available; ready and proc feedback in a busy fight; Sanctuary dimming in a city; Living fade leaving and re-entering
 combat; the three presets; reduced motion; a `/reload` in combat.
 
 ## Measurements
@@ -115,12 +114,11 @@ are set from these numbers; set them from a real Observatory capture.
 
 ## Artwork and sound requests
 
-The thicker trims and heat layers (`media/design-v1/Light/`) are generated stand-ins. If the direction is approved,
-painted art can replace them:
+The rim light (`media/design-v1/Light/rim_light.tga`, `rim_glow.tga`) is a procedural stand-in. If approved as a
+direction, replace with painted art:
 
-- **Thicker trims:** the three button trims and the active trim, 64x64, with the metal band about 6 px (Forged) painted
-  natively rather than stretched.
-- **Heat:** 64x64 white on transparent, the trim's shape with forge scale and hammer marks showing as cooler patches.
+- **Rim light:** 64x64 white on transparent, a thin warm edge highlight following the trim's bevel.
+- **Inner spill:** 64x64 white on transparent, soft falloff inward, centre clear.
 - **Mote:** 32x32 ember with a soft halo, for travelling effects.
 
 Sound prompts (ElevenLabs sound effects; mono, dry, no music, no voice):

@@ -1,5 +1,4 @@
--- Design Studio page "Living Forge" (/tui dev design): the heating button borders with their thickness and heat choices,
--- the light states, movement, surroundings, sound, presets and travelling effects, on samples only. Nothing here reads
+-- Design Studio page "Living Forge" (/tui dev design): the button highlights and glows, the light states, movement, surroundings, sound, presets and travelling effects, on samples only. Nothing here reads
 -- or changes combat, and leaving the page puts the player's own settings back.
 local R = TwichUI
 local TL = R.TestLab
@@ -27,7 +26,7 @@ function UI.Button(parent, label, width, click) return C.Button(ctx, parent, lab
 local OWNER = "studio.forge"
 local ICONS = { "Interface\\Icons\\Spell_Holy_FlashHeal", "Interface\\Icons\\Spell_Holy_PowerWordShield",
     "Interface\\Icons\\Spell_Holy_Renew", "Interface\\Icons\\Spell_Holy_PrayerOfHealing02" }
-local view = { page = "borders", preset = "refined", reduced = false, strength = 100, easing = "smooth", duration = 600,
+local view = { page = "highlights", preset = "refined", reduced = false, strength = 100, easing = "smooth", duration = 600,
     sound = nil, facts = { combat = false, resting = true, place = "none", target = false, mounted = false }, over = false }
 local pages, panel = {}, nil
 local lights = {}
@@ -43,16 +42,16 @@ local function Label(parent, text, x, y, role, color, width)
 end
 
 -- A button to look at: the same socket, icon and light an action button gets.
-local function Sample(parent, size, icon, x, y, weight, heat)
+local function Sample(parent, size, icon, x, y)
     local cell = R.ActionBarLook.Cell(parent)
     cell:SetSize(size, size)
     cell:SetPoint("TOPLEFT", x, -y)
     local v = {}
     for key, value in pairs(R.ActionBars.Values("bar1")) do v[key] = value end
-    v.size, v.trimWeight, v.heat = size, weight or v.trimWeight, heat or v.heat
+    v.size = size
     R.ActionBarLook.Fit(cell, v)
     cell.icon:SetTexture(icon or ICONS[1])
-    cell.light = C.Illumination(cell, cell.icon, { weight = v.trimWeight, style = v.heat })
+    cell.light = C.Illumination(cell, cell.icon)
     lights[#lights + 1] = cell.light
     return cell
 end
@@ -74,46 +73,72 @@ local function Button(parent, x, y, label, width, click)
 end
 
 ---------------------------------------------------------------------------
--- Borders: thickness against heat, on buttons at the size the bars use
+-- Highlights: every way a button asks for attention, drawn by the bars' own glow code on real buttons
 ---------------------------------------------------------------------------
-local STATES = { { "dormant", "Cold" }, { "hover", "Over" }, { "selected", "On" }, { "pressed", "Press" } }
-pages.borders = function(p)
-    Label(p, "Point at any button to heat it. Rows are border thickness, columns are how the metal takes the heat. On the Action Bars page: Border thickness and Heat.", 0, 0, "supporting", "supportText", 840)
+local GLOW_OWNER = "studio.highlights"
+local COLORS = { gold = "ffffd36a", red = "ffff5a2a", blue = "ff4fa3ff", jade = "ff5fd08f", violet = "ff9b8ceb" }
+view.glowColor, view.glowMotion = "gold", "moving"
+pages.highlights = function(p)
+    local G, BG, Catalog = R.BarGlowDraw, R.BarGlows, R.BarGlowCatalog
     local size = R.ActionBars.Values("bar1").size
-    local step, all = size + 6, {}
-    for col, heat in ipairs(C.HEAT_STYLE_ORDER) do
-        Label(p, C.HEAT_STYLES[heat].name, 130 + (col - 1) * 240, 70, "controlLabel", nil, nil)
+    local looks, kinds = {}, {}
+    local function Row(x, y, label, n)
+        local cell = Sample(p, size, ICONS[1 + n % 4], x + 28, y)
+        local text = Label(p, label, x, y + size + 6, "supporting", "supportText", 100)
+        text:SetHeight(34)
+        return cell
     end
-    for row, weight in ipairs(C.TRIM_WEIGHT_ORDER) do
-        local y = 100 + (row - 1) * (step + 40)
-        Label(p, C.TRIM_WEIGHTS[weight].name, 0, y + size / 2 - 8, "controlLabel")
-        for col, heat in ipairs(C.HEAT_STYLE_ORDER) do
-            for n, state in ipairs(STATES) do
-                local cell = Sample(p, size, ICONS[n], 130 + (col - 1) * 240 + (n - 1) * step, y, weight, heat)
-                cell.held = state[1]
-                cell.light:SetState(state[1], 0)
-                cell:EnableMouse(true)
-                cell:SetScript("OnEnter", function(self) self.light:SetState("hover") end)
-                cell:SetScript("OnLeave", function(self) self.light:SetState(self.held) end)
-                all[#all + 1] = cell
-                if row == 1 and col == 1 then Label(p, state[2], 130 + (n - 1) * step - 2, y + size + 4, "supporting", "supportText", nil):SetWidth(step) end
-            end
+    local function Paint()
+        for _, entry in ipairs(looks) do
+            G.Request(GLOW_OWNER, entry.cell, { look = entry.look, color = COLORS[view.glowColor], opacity = 100, size = 100,
+                speed = 100, motion = view.glowMotion, thickness = 2 })
+        end
+        for _, entry in ipairs(kinds) do G.Request(GLOW_OWNER, entry.cell, entry.style) end
+    end
+    Label(p, "Glow styles (procs and Action Bar Glows can use each of them)", 0, 0, "controlLabel")
+    Choice(p, 0, 28, 420, { { value = "gold", label = "Gold" }, { value = "red", label = "Red" }, { value = "blue", label = "Blue" },
+        { value = "jade", label = "Jade" }, { value = "violet", label = "Violet" } }, view.glowColor, function(v) view.glowColor = v Paint() end)
+    Choice(p, 440, 28, 360, { { value = "moving", label = "Moving" }, { value = "breathing", label = "Breathing" },
+        { value = "still", label = "Still" } }, view.glowMotion, function(v) view.glowMotion = v Paint() end)
+    for i, look in ipairs({ "proc", "ants", "soft", "pixel" }) do
+        local name
+        for _, choice in ipairs(BG and BG.LOOKS or {}) do if choice[1] == look then name = choice[2] end end
+        looks[#looks + 1] = { look = look, cell = Row((i - 1) * 105, 76, name or look, i) }
+    end
+    Label(p, "Action Bar Glows, as each kind ships", 0, 168, "controlLabel")
+    local n = 0
+    for _, kind in ipairs(Catalog and Catalog.TYPE_ORDER or {}) do
+        local default = BG and BG.TYPE_DEFAULTS[kind]
+        if default and n < 8 then
+            kinds[#kinds + 1] = { style = default, cell = Row(n * 105, 200, Catalog.TYPE_INFO[kind].label, n) }
+            n = n + 1
         end
     end
-    local y = 100 + 3 * (step + 40) + 8
-    local function All(state) for _, cell in ipairs(all) do cell.light:SetState(state or cell.held) end end
-    Button(p, 0, y, "Cool all", 120, function() All("dormant") end)
-    Button(p, 130, y, "Heat red", 120, function() All("hover") end)
-    Button(p, 260, y, "Heat blue", 120, function() All("selected") end)
-    Button(p, 390, y, "Flash ready", 120, function() for _, cell in ipairs(all) do cell.light:Flash("ready") end end)
-    Button(p, 520, y, "As before", 120, function() All(nil) end)
+    Label(p, "The button's own states", 0, 296, "controlLabel")
+    local hover, checked, pressed = Row(0, 328, "Pointer", 1), Row(105, 328, "Checked", 2), Row(210, 328, "Pressed", 3)
+    local cooled, shimmer, pulse = Row(315, 328, "Ready: rim light", 4), Row(420, 328, "Ready: shimmer", 1), Row(525, 328, "Ready: pulse", 2)
+    hover.light:SetState("hover", 0)
+    checked.light:SetState("selected", 0)
+    local flashes = {}
+    local function Band(cell, moving)
+        flashes[cell] = flashes[cell] or C.CooldownFlash(cell, cell.icon)
+        flashes[cell]:Play(moving, size)
+    end
+    Button(p, 0, 420, "Play press and ready", 190, function()
+        pressed.light:Flash("pressed")
+        cooled.light:Flash("ready")
+        Band(shimmer, true)
+        Band(pulse, false)
+    end)
+    p.refresh = Paint
+    p:HookScript("OnHide", function() G.ReleaseOwner(GLOW_OWNER) end)
 end
 
 ---------------------------------------------------------------------------
 -- Materials
 ---------------------------------------------------------------------------
 pages.materials = function(p)
-    Label(p, "Each state at 40 and 64: the metal itself heats and cools.", 0, 0, "supporting", "supportText")
+    Label(p, "Each state at 40 and 64. Light is added to the rim; the metal stays what it is.", 0, 0, "supporting", "supportText")
     local samples = {}
     for i, name in ipairs(C.LIGHT_ORDER) do
         local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
@@ -315,7 +340,7 @@ end
 ---------------------------------------------------------------------------
 -- The tab
 ---------------------------------------------------------------------------
-local ORDER = { { value = "borders", label = "Borders" }, { value = "materials", label = "States" }, { value = "motion", label = "Movement" },
+local ORDER = { { value = "highlights", label = "Highlights" }, { value = "materials", label = "States" }, { value = "motion", label = "Movement" },
     { value = "context", label = "Surroundings" }, { value = "sound", label = "Sound" }, { value = "presets", label = "Presets" },
     { value = "travel", label = "Travelling" } }
 local HEIGHT = 560
@@ -341,6 +366,7 @@ local function Enter()
     Show(view.page)
 end
 local function Leave()
+    if R.BarGlowDraw then R.BarGlowDraw.ReleaseOwner("studio.highlights") end
     M.StopAll()
     F.CancelAll()
     F.Raise()

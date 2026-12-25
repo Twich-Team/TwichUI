@@ -32,19 +32,10 @@ local function Rest(button)
     return "dormant"
 end
 
--- the bar's own border weight and heat
-local function Dress(button, light)
-    local record = B.Of(button)
-    if not record then return end
-    local v = R.ActionBars.Values(record.bar)
-    light:SetLook(v.trimWeight, v.heat)
-end
-
 local function LightOf(button)
     local light = lights[button]
     if not light then
         light = C.Illumination(button, button.icon, { module = OWNER })
-        Dress(button, light)
         lights[button] = light
     end
     return light
@@ -63,7 +54,7 @@ end
 
 local function OnEnter(button)
     button.twichOver = true
-    if running then Settle(button) end
+    if running then Settle(button, R.DesignTheme.Tokens.livingMs.hover / 1000) end
 end
 local function OnLeave(button)
     button.twichOver = nil
@@ -105,7 +96,7 @@ function G.Refresh()
         local button = record.button
         Material(button)
         Settle(button, R.DesignTheme.Tokens.livingMs.environment / 1000)
-        if lights[button] then Dress(button, lights[button]) lights[button]:Refresh() end
+        if lights[button] then lights[button]:Refresh() end
     end)
 end
 
