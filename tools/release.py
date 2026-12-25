@@ -32,10 +32,10 @@ CORE, SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING = (
     "!!!TwichUI", "TwichUI_Settings", "TwichUI_NavData", "TwichUI_Diagnostics",
     "TwichUI_Workshop", "TwichUI_Fishing")
 ADDONS = (CORE, SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING)
-# each needs CORE and loads only when asked for (the settings window, the first route, /tui perf, a layout install, the layout setup,
+# each needs CORE and loads only when asked for (the settings window, the first route, /tui perf,
 # the Workshop, /tui fish or a bound fishing key)
 LOAD_ON_DEMAND = (SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING)
-# what each of them requires, when it is more than the core: the layout setup needs the layout engine too
+# what each of them requires, when it is more than the core (none does today)
 REQUIRED_DEPS = {}
 TOCS = {a: f"{a}/{a}.toc" for a in ADDONS}
 PROJECT = "TwichUI"

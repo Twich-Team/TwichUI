@@ -108,7 +108,7 @@ Test TwichUI alone first, then with EllesmereUI. After each step, check `/tui di
 ## Welcome dialog (`modules/Welcome.lua`): manual acceptance test
 
 Nothing here has been verified in the game yet. Test TwichUI alone first, then with EllesmereUI. The dialog opens only when
-asked: a new installation is offered the layout setup instead (`docs/onboarding.md` has its own checklist). A new
+asked: a new installation is offered Layout Studio's Guided setup instead (see the top of `Onboarding.lua`). A new
 installation means moving `!!!TwichUI.lua` (and `.bak`) out of `SavedVariables` with the game closed; put it back afterwards.
 
 1. **Fresh install.** *Expect:* no welcome dialog by itself (the layout setup opens instead). `/tui about` shows
@@ -133,7 +133,7 @@ installation means moving `!!!TwichUI.lua` (and `.bak`) out of `SavedVariables` 
 6. **Reload, relog, characters, combat.** None of them ever shows it by itself.
 7. **Profiles and resets.** Switch an EllesmereUI profile; press the options' Defaults button; use Appearance > Reset on
    Food and Drink. The dialog does not appear.
-8. (Waiting for combat, flights, cinematics and cards is the first-install setup's now: `docs/onboarding.md`.)
+8. (Waiting for combat, flights, cinematics and cards is the first-install setup's now: `Onboarding.lua`.)
 9. **Chronicle Welcome Back.** On a character with Chronicle history, `/tui welcome` shows the bookmark; with the dialog
    open by hand, the bookmark and zone cards are neither dropped nor shortened.
 10. **TwichUI alone, and with EllesmereUI.** The dialog looks the same either way: warm umber, bronze rim, no

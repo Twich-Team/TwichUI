@@ -213,16 +213,7 @@ easing, settings shown, pages drawn and search index, world map shown, NPC and p
 detail tiles, navigation tiles decoded, reminders running, observation keys and reminders waiting on a time boundary (`reminders.timed`: one timer each, at most one per running reminder), the transfers Reminder sharing holds (`reminders.shareTransfers`: those in progress and the ones just finished; no names, reminders or recipients), the Reminders condition designer's card and picker-row pools (`reminders.designer.cards`, `reminders.designer.pickerRows`; they grow once, to the sizes a reminder is limited to, and then stay) and whether one of its editors is open, Healer Watch's and class bars' events, and the
 Cozy Sleeping Bag offer's events (`bag.offer.events`: 0 to 3) and looks so far, with whether its button frame is made and shown
 (`bag.button.built`, `bag.button.shown`).
-The layout setup registers four of its own (`TwichUI_LayoutWizard/Window.lua` and `Overlay.lua`, only once it is loaded):
-`layoutwizard.events` (events it has registered: 4 while its window is open, 0 closed), `layoutwizard.preview.follow` (1 only while the pointer is over the miniature in the Follow mouse tooltip sample, otherwise 0), `layoutwizard.frames` (frames and
-pages it keeps; it does not grow when the window is opened again), and for its full-size preview
-`layoutwizard.overlay.events` (3 while it is shown, 0 closed) and `layoutwizard.overlay.frames` (frames and textures it
-keeps: made as the pieces first appear, bounded by the package, not growing when it is opened again). The publishing code registers `layouts.store.entries` and `layouts.store.kb` (packages kept for sending and installing, and the
-text they hold in saved data: read without unpacking anything) and, in the authoring workspace, `layoutwizard.author` (changes held:
-0 while it is closed), `layoutwizard.author.presets` (TwichUI preset settings held by the presets' draft and an edit: 0 while it is
-closed) and `layoutwizard.author.frames` (the frames it keeps) and `layoutwizard.author.review.leaves` (leaf rows built for the open details: 0 when none). Not scoped, and
-why: building the scene (`Scene.lua`, `LY.Elements`: a few table reads and arithmetic per redraw, cached until a pick, a
-layout, a scenario or the screen changes). No global function, `CreateFrame`, timer or event registration is wrapped or replaced.
+No global function, `CreateFrame`, timer or event registration is wrapped or replaced.
 
 ## Views
 
@@ -248,7 +239,7 @@ ticks over 5/50 ms for TwichUI, diagnostics overhead (with its hitches: long fra
 gauge read lifted over the limit), TwichUI CPU outside every scope (`unattributed-cpu`; `prefs.thresholds.unattributedPerSec`,
 default 1 ms a second, medium at five times that), errors, and what limits the capture. The memory finding reports the
 series (lowest, highest, intervals up and down, at least how many KB/s were allocated between readings, the largest
-fall as evidence that the collector ran, the scopes' allocation) and says a pool's size is not measured. The report's memory section also shows `TwichUI_NavData`, `TwichUI_Layouts`, `TwichUI_LayoutWizard` and `TwichUI_Workshop` (read with the others, separate
+fall as evidence that the collector ran, the scopes' allocation) and says a pool's size is not measured. The report's memory section also shows `TwichUI_NavData` and `TwichUI_Workshop` (read with the others, separate
 addons) and its CPU section shows the instrumented total as a true ratio of the client's count: above about 110% it says the
 instrumented times are upper bounds (the first real capture had 877 ms instrumented against 509 ms counted; the cause is
 not established). A long frame next to an addon load names the addon, and the Markers list includes addon loads and
