@@ -1249,7 +1249,7 @@ local function BuildPopout()
     end
     local function Fit()
         local compact = frame.compact
-        if compact then frame:SetResizeBounds(240, 180, 640, 520) else frame:SetResizeBounds(480, 340, 960, 800) end
+        if compact then frame:SetResizeBounds(270, 180, 640, 520) else frame:SetResizeBounds(480, 340, 960, 800) end
         frame:SetSize(store.Get(compact and "routeMapMiniWidth" or "routeMapWidth"),
             store.Get(compact and "routeMapMiniHeight" or "routeMapHeight"))
     end
@@ -1285,17 +1285,22 @@ local function BuildPopout()
         frame:Arrange()
     end
 
-    local resize = CreateFrame("Button", nil, frame)
-    resize:SetPoint("BOTTOMRIGHT", -2, 1); resize:SetSize(19, 17)
-    resize:SetNormalTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Up]])
-    resize:SetHighlightTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Highlight]])
-    resize:SetScript("OnMouseDown", function() if not store.Get("routeMapLocked") then frame:StartSizing("BOTTOMRIGHT") end end)
-    resize:SetScript("OnMouseUp", function()
-        if store.Get("routeMapLocked") then return end
-        frame:StopMovingOrSizing()
-        store.Set(frame.compact and "routeMapMiniWidth" or "routeMapWidth", math.floor(frame:GetWidth() + .5))
-        store.Set(frame.compact and "routeMapMiniHeight" or "routeMapHeight", math.floor(frame:GetHeight() + .5))
+    -- The shared Design Studio grip, kept above the map and every card so the whole of it takes the pointer.
+    local resize = R.DesignComponents.ResizeGrip(R.QuietForged.Context(frame), frame, function(sizing)
+        if sizing then
+            if store.Get("routeMapLocked") then return end
+            frame.sizing = true
+            frame:StartSizing("BOTTOMRIGHT")
+        elseif frame.sizing then
+            frame.sizing = false
+            frame:FinishMove()   -- resizing moves the centre the position is saved by
+            store.Set(frame.compact and "routeMapMiniWidth" or "routeMapWidth", math.floor(frame:GetWidth() + .5))
+            store.Set(frame.compact and "routeMapMiniHeight" or "routeMapHeight", math.floor(frame:GetHeight() + .5))
+        end
     end)
+    resize:SetSize(22, 22); resize:SetPoint("BOTTOMRIGHT", -1, 1)
+    resize:SetFrameLevel(frame:GetFrameLevel() + 40)
+    frame.resize = resize
     local material = { frame, panel, frame.view, guidance, bossCard, controls, areaCard, frame.miniBossCard, frame.miniSteps }
     local function Appearance()
         frame:SetScale(store.Get("routeMapScale"))

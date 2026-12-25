@@ -1248,6 +1248,9 @@ if pose == "tank-assist-ragefire-popout" or pose == "tank-assist-compact" then
             not route.compact and route:GetWidth() == width and route.gear:IsVisible() and route.panel.next:IsVisible())
         route.collapse:Click()
         Lab.Settle(.3)
+        Lab.Check("layout", "the resize grip sits above the map and its cards", true,
+            route.resize:IsVisible() and route.resize:GetFrameLevel() > route.miniSteps:GetFrameLevel()
+            and route.miniSteps:GetRight() <= route.resize:GetLeft())
     end)
     Lab.Finish(); return
 end

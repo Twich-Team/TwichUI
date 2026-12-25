@@ -91,7 +91,7 @@ for _, name in ipairs(S.STRATA) do S.STRATA_SET[name] = true end
 S.LIMITS_UI = { trackerScale = { 0.6, 1.6 }, trackerOpacity = { 0, 100 }, trackerTextScale = { 60, 160 }, trackerPadding = { 0, 32 }, trackerFrameScale = { 25, 150 }, trackerX = { -4000, 4000 }, trackerY = { -4000, 4000 },
     routeMapWidth = { 480, 960 }, routeMapHeight = { 340, 800 }, routeMapScale = { .65, 1.25 }, routeMapOpacity = { 0, 100 }, routeMapFadeDelay = { 1, 120 },
     routeMapX = { -4000, 4000 }, routeMapY = { -4000, 4000 },
-    routeMapMiniWidth = { 240, 640 }, routeMapMiniHeight = { 180, 520 } }
+    routeMapMiniWidth = { 270, 640 }, routeMapMiniHeight = { 180, 520 } }
 function S.Valid(key, value)
     local d = S.DEFAULTS[key]
     if d == nil then return false end
