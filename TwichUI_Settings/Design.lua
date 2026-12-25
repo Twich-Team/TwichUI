@@ -77,6 +77,7 @@ Page("actionBars", "TwichUI's own action bars: which ones, where and how they lo
 Page("barGlows", "Make the action buttons you care about stand out.")
 Page("barGlowsSpells", "Choose spells and customize their glow.")
 Page("skins", "Make supported addons feel at home with TwichUI.")
+Page("livingForge", "How much TwichUI moves, lights up and makes itself heard.")
 Page("restedxp", "Choose your guide's behavior and appearance.", { "Window background and border", "Current step", "Header and footer", "Text size", "Spacing", "Scroll bar", "Waypoint arrow", "Timer bars", "Timer bar background and border" })
 Page("classPortrait", "Add class artwork around your EllesmereUI player portrait.", { "Placement and layering" })
 Page("targetArt", "Decorate your target portrait by enemy classification.", { "Fine-tune each artwork", "Reset" })

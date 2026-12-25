@@ -49,6 +49,8 @@
 !!!TwichUI/support/Test.lua
 
 # --- Core: action bars, bindings, radial menu
+# The Living Forge: the action bars draw and fade through it
+!!!TwichUI/experience/*
 !!!TwichUI/actionbars/*
 !!!TwichUI/bindings/*
 !!!TwichUI/radial/Radial.lua

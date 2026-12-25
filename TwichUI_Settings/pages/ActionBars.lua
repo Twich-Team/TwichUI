@@ -14,7 +14,8 @@ local OUTLINES = { bar = "As the bar", OUTLINE = "Outline", THICKOUTLINE = "Thic
 local CHOICES = {
     show = { { "always", "Always" }, { "combat", "In combat" }, { "peace", "Out of combat" }, { "target", "With a target" },
         { "group", "In a group" }, { "never", "Never (keys still work)" } },
-    fade = { { "never", "Never" }, { "mouse", "Unless the pointer is on it" }, { "combat", "Out of combat, unless the pointer is on it" } },
+    fade = { { "never", "Never" }, { "mouse", "Unless the pointer is on it" }, { "combat", "Out of combat, unless the pointer is on it" },
+        { "living", "Living: by where you are" } },
     fadeWait = { { "short", "At once" }, { "medium", "After a second" }, { "long", "After three seconds" } },
     fadeSpeed = { { "quick", "Quickly" }, { "soft", "Softly" }, { "slow", "Slowly" } },
     layer = { { "low", "Below most things" }, { "medium", "As usual" }, { "high", "Above most things" } },
@@ -51,7 +52,7 @@ local function Row(object, key, label, tip, heading, shown)
     elseif spec.color then row = K.Swatch(setting, tip)
     else
         row = K.Dropdown(setting, function()
-            if key == "procSound" then
+            if key == "procSound" or key == "readySound" then
                 local now = Get(key)
                 local list = { { "none", "No sound" } }
                 for _, choice in ipairs(R:SoundChoices(now ~= "none" and now or nil)) do list[#list + 1] = choice end
@@ -120,7 +121,10 @@ local function Build()
     Row("whole", "tooltip", "Tooltips", nil, "When it shows")
     Row("whole", "opacity", "Opacity (%)", nil, "When it shows")
     Row("whole", "fade", "Dim it", "A dimmed bar comes back when the pointer reaches it. Its keys always work.", "When it shows")
-    Row("whole", "restOpacity", "Opacity while dimmed (%)", "0 makes it invisible until it is needed.", "When it shows", function() return Get("fade") ~= "never" end)
+    Row("whole", "restOpacity", "Opacity while dimmed (%)", "0 makes it invisible until it is needed.", "When it shows",
+        function() return Get("fade") == "mouse" or Get("fade") == "combat" end)
+    Row("whole", "quietOpacity", "Opacity while resting (%)", "A living bar is whole in a fight, in a dungeon, with a target and under the pointer. In a city it fades to this; in the open world the first bar stays whole and the others sit between.", "When it shows",
+        function() return Get("fade") == "living" end)
     Row("whole", "fadeWait", "Waits before dimming", nil, "When it shows", function() return Get("fade") ~= "never" end)
     Row("whole", "fadeSpeed", "How fast it dims", nil, "When it shows", function() return Get("fade") ~= "never" end)
     local function First() return Page.bar == "bar1" end
@@ -146,6 +150,7 @@ local function Build()
     Row("icon", "range", "Out of range")
 
     Row("icon", "hover", "Under the pointer")
+    Row("icon", "light", "Lit rim", "The button's rim lights under the pointer, on a press and when a cooldown ends, and holds blue while the button is checked.")
     Row("icon", "press", "When pressed", "Only the picture moves, by key or mouse. The button's size and place never change.")
 
     K.Header("Procs")
@@ -165,6 +170,7 @@ local function Build()
     Row("cooldown", "numbers", "Numbers", "Seconds counted down on the button.")
     Row("cooldown", "numbersSize", "Number size (%)", nil, nil, function() return Get("numbers") ~= "off" end)
     Row("cooldown", "ready", "When it ends", "The global cooldown never does this.")
+    Row("cooldown", "readySound", "Sound", "Never more than once a second.")
     Row("cooldown", "readyCharge", "Also when a charge returns", nil, nil, function() return Get("ready") ~= "none" end)
     Row("cooldown", "global", "Global cooldown", "The short pause after every spell. Lighter, it is never mistaken for a spell's own cooldown.")
     Row("cooldown", "edge", "Bright edge", "A line that runs with the cooldown.")

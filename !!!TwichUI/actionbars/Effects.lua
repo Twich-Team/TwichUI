@@ -50,19 +50,15 @@ local function Setting(bar)
     return v
 end
 
-local SOUND_GAP, sounded = 1.5, 0
-local function Sound(v)
-    if v.procSound == "none" or GetTime() - sounded < SOUND_GAP then return end
-    sounded = GetTime()
-    local path = R:ResolveSound(v.procSound)
-    if path then PlaySoundFile(path, "SFX") end
-end
+-- One voice through the shared sound service, which keeps the gap between procs.
+local function Sound(v) R.Experience.Audio.Play("proc", v.procSound, "actionbars") end
 
 local lit = {}   -- [button] = true: the game says its spell has procced
 local function Light(record, on)
     local button = record.button
     if (lit[button] or false) == on then return end
     lit[button] = on or nil
+    R.ActionBarLight.Proc(record, on)
     local v = Setting(record.bar)
     if on and styles[record.bar] then
         D.Request(OWNER, button, styles[record.bar])
@@ -126,8 +122,11 @@ local function Cooling(record)
     local slot = B.Slot(record)
     return E.Cooling(slot and C_ActionBar.GetActionCooldown(slot) or nil)
 end
-local function Ended(record)
-    if record.button:IsVisible() then Ready(record.button, Setting(record.bar)) end
+local function Ended(record, charge)
+    if not record.button:IsVisible() then return end
+    local v = Setting(record.bar)
+    Ready(record.button, v)
+    R.ActionBarLight.Ready(record, v, charge)
 end
 local seen
 local function OnCooldowns()
@@ -180,11 +179,15 @@ end
 -- After the click has been handled, by mouse or key: only the picture answers.
 local function OnPress(button, _, down)
     local record = running and B.Of(button)
-    if record and (down or record.reads) then Press(button, Setting(record.bar)) end
+    if record and (down or record.reads) then
+        local v = Setting(record.bar)
+        Press(button, v)
+        R.ActionBarLight.Press(record, v)
+    end
 end
 local function OnCharge(cooldown)
     local record = running and B.Of(cooldown:GetParent())
-    if record and Setting(record.bar).readyCharge then Ended(record) end
+    if record and Setting(record.bar).readyCharge then Ended(record, true) end
 end
 -- The sweep ran out: the game does not always say so with an event.
 local function OnSwept(cooldown)

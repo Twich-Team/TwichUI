@@ -98,7 +98,8 @@ assert(not proxies.TWICHUI_showAdvanced, "there is no 'Show advanced options' se
 local IMAGE_ONLY = { ["Background tiling"] = true, ["Background tile size"] = true, ["Background inset"] = true,
   -- only while a card (not the shared look) is being edited in the notification appearance page
   ["Give this card its own look"] = true, ["Reset this card"] = true,
-  ["Position on the frame"] = true }   -- only while the party sprite sits on the frame
+  ["Position on the frame"] = true,   -- only while the party sprite sits on the frame
+  ["Opacity while resting (%)"] = true }   -- only while an action bar is "living" (the fade choices here are "mouse")
 local RECOVERY_ONLY = { ["Recover saved profile"] = true, ["EllesmereUI's layout"] = true }   -- (the second: only with EllesmereUI there)
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls

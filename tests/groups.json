@@ -151,6 +151,12 @@
     "dependencies": ["layouts", "settings"],
     "simulators": [{"script": "smoke"}]
   },
+  "living-forge": {
+    "tests": ["test_living_forge.lua", "test_action_bars.lua", "test_action_bar_effects.lua"],
+    "syntax": ["!!!TwichUI/experience/*.lua", "!!!TwichUI/design/Illumination.lua", "!!!TwichUI/actionbars/*.lua", "TwichUI_Settings/pages/LivingForge.lua"],
+    "dependencies": [],
+    "simulators": [{"script": "smoke"}]
+  },
   "bindings": {
     "tests": ["test_bindings.lua"],
     "syntax": ["!!!TwichUI/bindings/*.lua", "!!!TwichUI/radial/*.lua", "TwichUI_Settings/center/Bindings.lua", "TwichUI_Settings/center/Radial.lua"],

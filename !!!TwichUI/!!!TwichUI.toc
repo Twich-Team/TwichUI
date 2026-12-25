@@ -3,7 +3,7 @@
 ## Notes: A carefully crafted UI enhancement addon for WoW Forever that makes the game interface feel a little cleaner, more cohesive, and more considered, without making it feel modernized beyond recognition.
 ## Author: twichie
 ## Version: 1.0.0
-## X-Release: 2.7
+## X-Release: 2.8
 ## X-Build: a521d5070fea
 ## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB, TwichUIAdventureDB, TwichUISupportDB
 ## IconTexture: Interface\AddOns\!!!TwichUI\media\icon
@@ -246,6 +246,7 @@ design\ColorPicker.lua
 design\Sound.lua
 design\Production.lua
 design\Gameplay.lua
+design\Illumination.lua
 design\LegacyMigration.lua
 modules\SpellMenu.lua
 modules\MageTravel.lua
@@ -523,6 +524,18 @@ loot\Cards.lua
 loot\Victory.lua
 loot\Main.lua
 
+# The Living Forge (docs/living-forge.md): shared motion, light, context, sound, anchors and effects. Config first;
+# nothing listens or draws until something asks.
+experience\Config.lua
+experience\Events.lua
+experience\Motion.lua
+experience\Context.lua
+experience\Presence.lua
+experience\Audio.lua
+experience\Anchors.lua
+experience\Effects.lua
+experience\Observe.lua
+
 # Action bars: TwichUI's own bars for the game's action slots, in place of the game's or EllesmereUI's (docs/action-bars.md). Off until
 # chosen in Interface ownership. Config.lua what is stored, Registry.lua the buttons other features ask about, Library.lua the
 # only file that knows LibActionButton, Look.lua how a button is drawn, Bars.lua the secure bars, Takeover.lua puts the
@@ -568,6 +581,7 @@ glows\Notice.lua
 glows\Controller.lua
 # On the action bars: procs, cooldowns that end, presses (after glows\Draw.lua, whose overlay the procs share)
 actionbars\Effects.lua
+actionbars\Light.lua
 
 # Target Portrait Decorations: a dragon of your choosing on EllesmereUI's target frame for bosses, world bosses, rare elites,
 # elites and rares, by the game's own classification (off until turned on; needs EllesmereUI's unit frames with its

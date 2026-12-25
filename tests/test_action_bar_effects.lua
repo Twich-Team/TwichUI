@@ -65,6 +65,11 @@ UIParent = { GetWidth = function() return 1920 end, GetHeight = function() retur
 assert(loadfile(ROOT .. "actionbars/Config.lua"))()
 assert(loadfile(ROOT .. "glows/Draw.lua"))()
 assert(loadfile(ROOT .. "design/Pieces.lua"))()
+assert(loadfile(ROOT .. "experience/Config.lua"))()
+assert(loadfile(ROOT .. "experience/Audio.lua"))()
+local lit = {}   -- what Effects.lua tells the Living Forge side (actionbars/Light.lua has its own test)
+R.ActionBarLight = { Proc = function() end, Press = function(record) lit[#lit + 1] = record.id end,
+  Ready = function(record, _, charge) lit[#lit + 1] = charge and "charge" or record.id end }
 assert(loadfile(ROOT .. "actionbars/Effects.lua"))()
 local swipes = {}
 R.ActionBarLook = { Swipe = function(button, _, shared) swipes[#swipes + 1] = shared end, Quality = function() end }

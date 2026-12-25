@@ -55,7 +55,7 @@ local categories = {
     notifications = "alerts", reminders = "alerts", hazard = "alerts", qol = "qol", food = "qol",
     markers = "combat", bindings = "interface", radial = "interface", chatClean = "interface", camping = "adventure", cozyBag = "adventure",
     adventureTracker = "adventure", gear = "economy",
-    skins = "appearance", profiles = "profiles", sharing = "sharing", support = "system", troubleshooting = "system",
+    skins = "appearance", livingForge = "appearance", profiles = "profiles", sharing = "sharing", support = "system", troubleshooting = "system",
 }
 local legacyGroups = { everyday = "qol", journey = "adventure", map = "adventure", class = "combat",
     addons = "appearance", config = "system" }

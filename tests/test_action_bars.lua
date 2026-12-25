@@ -48,6 +48,8 @@ local faults = 0
 function R.Fault() faults = faults + 1 end
 local function Fire(event, ...) for fn in pairs(events[event] or {}) do fn(event, ...) end end
 local function Load(file) assert(loadfile(ROOT .. "actionbars/" .. file))() end
+-- the Living Forge side of the bars has its own test (test_living_forge.lua)
+R.ActionBarLight = { Start = function() end, Stop = function() end }
 
 ---------------------------------------------------------------------------
 -- Settings and geometry

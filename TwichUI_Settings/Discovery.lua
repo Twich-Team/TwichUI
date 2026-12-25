@@ -2,10 +2,12 @@
 -- Only immutable, implemented destinations enter the manifest. Retired IDs are discarded
 -- on the next explicit write so persistent data remains bounded by the manifest.
 local R = TwichUI
-local D = { VERSION = 1, RELEASE = "2.7" }
+local D = { VERSION = 1, RELEASE = "2.8" }
 R.SettingsDiscovery = D
 
 D.entries = {
+    { id = "2.8-living-forge", kind = "New", page = "livingForge", icon = "appearance", title = "Living Forge",
+        description = "Lit metal, gentle movement and bars that follow where you are." },
     { id = "2.7-action-bars", kind = "New", page = "actionBars", icon = "reminderShow", title = "Action Bars",
         description = "TwichUI's own action bars, with your spells and keys as they are. Off until you choose them." },
     { id = "2.7-bindings", kind = "New", page = "bindings", icon = "quickKeybind", title = "Key bindings",

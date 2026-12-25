@@ -1,0 +1,254 @@
+-- The Living Forge (experience/, design/Illumination.lua): settings and their precedence, easing and its limits, the
+-- context and its delays, presence rules, sound gaps, anchors, pooled effects and the light on a component. The client
+-- is a stand-in; how it looks is for the simulator and the game.
+local ROOT = arg and arg[0] and (arg[0]:match("^(.*)[/\\]") or ".") .. "/../!!!TwichUI/" or "../!!!TwichUI/"
+local checks = 0
+local function Check(cond, msg)
+  checks = checks + 1
+  if not cond then error("FAILED: " .. msg, 2) end
+end
+
+local now, timers, events, played = 100, {}, {}, {}
+GetTime = function() return now end
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+issecretvalue = function(v) return v == "SECRET" end
+C_Timer = { After = function(s, fn) timers[#timers + 1] = { at = now + s, fn = fn } end }
+local function Wait(seconds)
+  now = now + seconds
+  local due = timers
+  timers = {}
+  for _, t in ipairs(due) do if t.at <= now then t.fn() else timers[#timers + 1] = t end end
+end
+PlaySoundFile = function(path) played[#played + 1] = path end
+local world = { combat = false, resting = true, instance = nil, mounted = false, target = false }
+UnitAffectingCombat = function() return world.combat end
+UnitIsDeadOrGhost = function() return false end
+UnitIsGhost = function() return false end
+IsMounted = function() return world.mounted end
+IsResting = function() return world.resting end
+IsInInstance = function() return world.instance ~= nil, world.instance or "none" end
+UnitExists = function() return world.target end
+IsInGroup = function() return false end
+
+local function Region()
+  local r = { shown = true, scripts = {}, x = 100, y = 100, w = 40, h = 40, alpha = 1 }
+  function r:Show() self.shown = true end
+  function r:Hide() self.shown = false end
+  function r:SetShown(on) self.shown = on end
+  function r:IsVisible() return self.shown end
+  function r:SetAlpha(a) self.alpha = a end
+  function r:GetCenter() return self.x, self.y end
+  function r:GetWidth() return self.w end
+  function r:GetHeight() return self.h end
+  function r:GetEffectiveScale() return self.scale or 1 end
+  function r:SetScript(name, fn) self.scripts[name] = fn end
+  function r:CreateTexture() return Region() end
+  return setmetatable(r, { __index = function(_, key) if key:find("^Set") or key == "ClearAllPoints" or key == "EnableMouse" then return function() end end end })
+end
+local made = {}
+CreateFrame = function() local f = Region() made[#made + 1] = f return f end
+UIParent = Region()
+
+local faults = {}
+local R = { PATH = "", Look = { Motion = { Enabled = function() return true end } }, DesignComponents = {},
+  DesignTheme = { Asset = function(k) return k end }, Perf = { on = false, Gauge = function() end, Describe = function() end } }
+TwichUI = R
+function R:On(event, fn) events[event] = events[event] or {} events[event][fn] = true end
+function R:Off(event, fn) if events[event] then events[event][fn] = nil end end
+function R.Fault(what, err) faults[#faults + 1] = what .. ": " .. tostring(err) end
+function R:ResolveSound(name) return name end
+R.UIFeedback = { Play = function(e) played[#played + 1] = "ui:" .. e return true end }
+local function Fire(event, ...) local list = {} for fn in pairs(events[event] or {}) do list[#list + 1] = fn end
+  for _, fn in ipairs(list) do fn(event, ...) end end
+TwichUIDB = { ui = {} }
+
+local function Load(file) assert(loadfile(ROOT .. file))() end
+Load("design/Tokens.lua")
+R.DesignTheme.Tokens = R.DesignTokens
+for _, file in ipairs({ "Config", "Events", "Motion", "Context", "Presence", "Audio", "Anchors", "Effects", "Observe" }) do
+  Load("experience/" .. file .. ".lua")
+end
+Load("design/Illumination.lua")
+R.Reminders = {}
+Load("reminders/Conditions.lua")
+Load("reminders/Evaluate.lua")
+local X = R.Experience
+local M, K, P, A, N, F, V = X.Motion, X.Context, X.Presence, X.Audio, X.Anchors, X.Effects, X.Events
+
+-- settings: defaults cost nothing saved, bad values are refused, accessibility wins over a preset
+Check(X.Get("preset") == "refined" and TwichUIDB.ui.experience == nil, "nothing is written for a default")
+Check(not X.Set("preset", "loud") and not X.Set("flash", 500) and not X.Set("nope", true), "bad values are refused")
+Check(X.Resolve().travel == 4 and X.Set("preset", "cinematic") and X.Resolve().travel == 8, "the preset decides, and a change is seen")
+Check(X.Set("reducedMotion", true) and X.Resolve().travel == 0 and X.Resolve().loops == 0 and X.Resolve().particles == 0,
+  "reduced motion wins over the richest preset")
+X.Set("reducedMotion", false)
+X.Set("decorative", false)
+Check(X.Resolve().particles == 0 and X.Resolve().illumination > 0, "no decoration still lights what you touch")
+X.Set("decorative", true)
+Check(X.ModuleSet("actionbars", "illumination", false) and X.Resolve("actionbars").illumination == 0
+  and X.Resolve().illumination > 0, "a module's switch is its own")
+X.ModuleSet("actionbars", "illumination", true)
+Check(TwichUIDB.ui.experience.modules == nil, "turning it back on leaves nothing behind")
+X.Set("preset", "refined")
+
+-- motion
+local owner, got, ends = {}, {}, {}
+local function Apply(_, v) got[#got + 1] = v end
+M.Play(owner, "light", { from = 0, to = 1, duration = 0.2, apply = Apply, done = function(_, ok) ends[#ends + 1] = ok end })
+Check(M.Count() == 1 and made[#made].scripts.OnUpdate, "one driver while something moves")
+M.Advance(0.1)
+Check(got[#got] > 0 and got[#got] < 1, "it eases")
+Check(not M.Play(owner, "light", { rank = M.RANK.decorative, apply = Apply }), "a lower rank can't take the channel")
+M.Play(owner, "light", { rank = M.RANK.warning, from = 1, to = 0, duration = 0.1, apply = Apply })
+Check(ends[1] == false and M.Count() == 1, "a replaced tween is told it did not finish")
+M.Advance(1)
+local driver
+for _, f in ipairs(made) do if f.scripts.OnUpdate ~= nil then driver = f end end
+Check(M.Count() == 0 and got[#got] == 0 and not driver, "it ends where it was going and the driver stops")
+local order = {}
+M.Sequence(owner, "s", { { duration = 0.1, apply = function() end, done = function() order[#order + 1] = 1 end },
+  { duration = 0.1, apply = function() end, done = function() order[#order + 1] = 2 end } })
+M.Advance(1)
+Check(order[1] == 1 and order[2] == 2, "a sequence runs in order")
+local hidden = { IsVisible = function() return false end }
+local last
+M.Play(hidden, "a", { to = 1, duration = 5, apply = function(_, v) last = v end })
+M.Advance(0.1)
+Check(M.Count() == 0 and last == 1, "out of sight it is simply where it was going")
+X.Set("preset", "competitive")
+Check(M.Play({}, "loop", { loop = true, apply = function() end }) and not M.Play({}, "loop", { loop = true, apply = function() end }),
+  "loops are budgeted")
+M.StopAll()
+X.Set("preset", "refined")
+X.Set("reducedMotion", true)
+last = nil
+M.Play({}, "m", { to = 7, duration = 1, moves = true, apply = function(_, v) last = v end })
+Check(last == 7 and M.Count() == 0, "with reduced motion nothing travels")
+X.Set("reducedMotion", false)
+
+-- context
+Check(next(events) == nil, "nothing is listened to until somebody asks")
+local seen = {}
+K.Listen("test", function(state) seen[#seen + 1] = state.presentation end)
+Check(seen[1] == "sanctuary", "the first answer is immediate")
+world.combat = true
+Fire("PLAYER_REGEN_DISABLED")
+Check(seen[#seen] == "battle", "combat counts at once")
+world.combat = false
+Fire("PLAYER_REGEN_ENABLED")
+Check(seen[#seen] == "battle", "leaving combat waits")
+world.combat = true
+Fire("PLAYER_REGEN_DISABLED")
+Wait(5)
+Check(seen[#seen] == "battle" and #seen == 2, "a new fight cancels the wait, with no flicker")
+world.combat = false
+Fire("PLAYER_REGEN_ENABLED")
+Wait(K.LEAVE_COMBAT)
+Check(seen[#seen] == "sanctuary", "then it settles")
+world.resting, world.instance = false, "party"
+local before = #seen
+Fire("ZONE_CHANGED_NEW_AREA")
+Fire("PLAYER_ENTERING_WORLD")
+Wait(K.SETTLE)
+Check(seen[#seen] == "delve" and #seen == before + 1, "several events make one change")
+world.instance = nil
+Fire("ZONE_CHANGED_NEW_AREA")
+Wait(K.SETTLE)
+Check(seen[#seen] == "adventure", "the open world")
+K.Forget("test")
+for event, list in pairs(events) do Check(next(list) == nil, "forgetting the last listener leaves " .. event) end
+
+-- presence: the rules are the reminders' own player conditions
+local policy = { mode = "living", full = 1, rest = 0, quiet = 0.3, primary = false }
+local function Alpha(facts, live) live = live or {} live.facts = facts return P.Alpha(policy, live) end
+Check(Alpha({ resting = true, place = "none" }) == 0.3, "resting is quiet")
+Check(math.abs(Alpha({ resting = false, place = "none" }) - 0.65) < 1e-9, "exploring is between")
+Check(Alpha({ resting = false, place = "dungeon" }) == 1 and Alpha({ resting = true, combat = true }, { combat = true }) == 1, "a dungeon or a fight shows it")
+Check(Alpha({ resting = true, target = true }) == 1, "so does a target")
+Check(Alpha({ resting = true }, { over = true }) == 1 and Alpha({ resting = true }, { held = true }) == 1, "and the pointer, or an item carried")
+Check(Alpha({}) == 1, "what the game has not said never hides a bar")
+policy.primary = true
+Check(Alpha({ resting = false, place = "none" }) == 1, "the main bar stays while exploring")
+Check(P.Alpha({ mode = "combat", full = 1, rest = 0.2 }, { combat = false }) == 0.2 and P.Alpha({ mode = "never", full = 0.9, rest = 0 }, {}) == 0.9,
+  "the older choices answer as before")
+
+-- sound
+A.Reset() played = {}
+Check(A.Play("proc", "x") and not A.Play("proc", "x") and #played == 1, "a category keeps its gap")
+Check(not A.Play("ready", "none") and A.Play("click") and played[2] == "ui:select", "silence is silence, and clicks stay the interface's")
+now = now + 10
+X.Set("preset", "competitive")
+Check(not A.Play("ready", "x") and A.Play("warning", "x"), "Competitive keeps only what tells you something")
+X.Set("preset", "refined")
+X.Set("sounds", false)
+now = now + 10
+Check(not A.Play("warning", "x"), "sounds off is off")
+X.Set("sounds", true)
+
+-- events
+local heard
+V.On("ability.ready", function(p) heard = p.component end)
+Check(V.Emit("ability.ready", { component = "bar1.1", charge = false }) and heard == "bar1.1", "an event reaches its listener")
+Check(not V.Emit("ability.cast", {}) and not V.Emit("ability.ready", { component = 3 })
+  and not V.Emit("ability.ready", { secret = "x" }), "unknown names and fields are refused")
+
+-- anchors
+local bag, gold = Region(), Region()
+gold.x, gold.y, gold.scale = 200, 50, 2
+Check(N.Register("datatext.bags", { owner = "bar", frame = bag }) and N.Register("datatext.gold", { owner = "bar", frame = gold })
+  and not N.Register("no good!", { frame = bag }), "stable ids only")
+local at = N.Resolve("datatext.gold")
+Check(at.x == 400 and at.y == 100 and at.width == 80, "coordinates are the screen's, whatever the frame's scale")
+bag.shown = false
+local nothing, why = N.Resolve("datatext.bags")
+Check(not nothing and why == "hidden", "a hidden destination is not one")
+local found, id = N.First({ "datatext.bags", "datatext.gold" })
+Check(found and id == "datatext.gold", "a fallback chain")
+N.Register("datatext.gold", { owner = "bar", frame = bag })
+Check(not N.Resolve("datatext.gold"), "registering again replaces")
+
+-- effects
+N.Register("a", { owner = "t", frame = Region() })
+local arrived
+Check(F.Travel({ from = "a", to = "datatext.bags" }) == nil and F.Stats().inUse == 0, "nowhere to go draws nothing")
+local handle = F.Travel({ from = "a", to = "datatext.bags", fallback = { "a" }, onArrive = function(to) arrived = to end })
+Check(handle and F.Stats().inUse == 5, "a sprite and its trail")
+M.Advance(3)
+Check(arrived == "a" and F.Stats().inUse == 0 and F.Stats().made <= 6, "it arrives, lights the place and returns to the pool")
+local count = 0
+for _ = 1, 20 do if F.Travel({ from = "a", to = "a" }) then count = count + 1 end end
+Check(count == X.Resolve().travel and F.Stats().budget > 0, "the budget holds")
+F.CancelAll()
+Check(F.Stats().inUse == 0 and M.Count() == 0, "cancelling leaves nothing")
+local madeBefore = F.Stats().made
+F.Travel({ from = "a", to = "a" })
+Check(F.Stats().made == madeBefore, "the pool is reused")
+X.Set("preset", "competitive")
+Check(F.Stats().inUse == 0, "a changed setting clears what was in flight")
+arrived = nil
+Check(F.Travel({ from = "a", to = "a", onArrive = function() arrived = true end }) == nil and arrived, "with no travel the destination still answers")
+M.StopAll() F.CancelAll()
+X.Set("preset", "refined")
+
+-- light on a component
+local C = R.DesignComponents
+local host = Region()
+local light = C.Illumination(host, host)
+Check(C.IlluminationCount() == 0, "nothing is made until something lights")
+light:SetState("hover", 0.1)
+M.Advance(1)
+Check(C.IlluminationCount() == 1 and light.edge.shown and light.edge.alpha > 0.5, "hover lights the rim")
+light:Flash("ready")
+M.Advance(2)
+Check(light:GetState() == "hover" and math.abs(light.edge.alpha - C.LIGHT_STATES.hover.edge) < 1e-6, "a flash comes back")
+X.Set("flash", 0)
+Check(not light:Flash("ready"), "flashing can be taken away")
+X.Set("illumination", 0)
+light:Refresh()
+Check(not light.edge.shown, "and so can the light")
+X.Set("illumination", 100) X.Set("flash", 100)
+for _, name in ipairs(C.LIGHT_ORDER) do Check(C.LIGHT_STATES[name] and R.DesignTokens.light[C.LIGHT_STATES[name].light], name .. " has a color of the tokens") end
+
+Check(#faults == 0, faults[1] or "no faults")
+print(("test_living_forge: %d checks"):format(checks))
+print("PASSED")
