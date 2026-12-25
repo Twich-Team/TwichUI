@@ -130,7 +130,7 @@ function D.Place()
         end
     end
     D.placed.tried, D.placed.refused, D.placed.last = 0, 0, nil
-    for _, e in pairs(entries) do D.PlaceEntry(e, canvas) end
+    for _, e in pairs(entries) do D.PlaceEntry(e) end
     if p and not sizeHooked and p.HookScript then
         sizeHooked = true
         p:HookScript("OnSizeChanged", function() if art and art:IsShown() then D.Place() end end)
@@ -139,52 +139,51 @@ function D.Place()
     return true
 end
 
--- A SetPoint offset counts in the placed frame's own units, the crystals' places in the ornament's. A crystal drawn at
--- another scale than the ornament (its container's, or its own) would leave its socket, so convert between the two.
-local function UnitRatio(btn, container)
-    local ok, own = pcall(art.GetEffectiveScale, art)
-    if not (ok and Plain(own) and type(own) == "number" and own > 0) then return 1 end
-    for _, f in ipairs({ btn, container }) do
-        local read, v = pcall(f.GetEffectiveScale, f)
-        if read and Plain(v) and type(v) == "number" and v > 0 then return own / v end
-    end
-    return 1
-end
-
--- What the last placements asked of the game's aura buttons; a refusal leaves a crystal where it was.
+-- The game locks its aura buttons against addon code while auras are hidden (a battleground), so a crystal cannot be
+-- relied on to move after it is built. Each one is therefore laid out once, as it is built, in the ornament's own canvas
+-- units inside its container. The container is our frame: sizing and moving the whole set means touching only that.
+-- What the last placements asked of the game; a refusal is kept for /tui eof slots.
 D.placed = { tried = 0, refused = 0, last = nil }
-local function Ask(btn, method, ...)
-    local ok, err = pcall(btn[method], btn, ...)
+local function Ask(frame, method, ...)
+    local ok, err = pcall(frame[method], frame, ...)
     D.placed.tried = D.placed.tried + 1
     if not ok then D.placed.refused, D.placed.last = D.placed.refused + 1, method .. ": " .. tostring(err) end
     return ok
 end
 
-local function Put(btn, container, i, size, key, bar)
-    if not (btn and art) then return end
-    local s, ppu = D.s, D.ppu
-    local px, k = Snap(size * s, ppu), UnitRatio(btn, container)
-    Ask(btn, "SetSize", px * k, px * k)
+-- Inside an initialize callback only.
+local function Put(btn, container, i, size)
+    Ask(btn, "SetSize", size, size)
     Ask(btn, "ClearAllPoints")
-    Ask(btn, "SetPoint", "CENTER", art, "TOPLEFT", G.pips[i][1] * s * k, -G.pips[i][2] * s * k)
-    if bar then pcall(bar.SetStatusBarTexture, bar, D.Path(key, px * ppu)) end
+    Ask(btn, "SetPoint", "CENTER", container, "TOPLEFT", G.pips[i][1], -G.pips[i][2])
 end
 
-function D.PlaceEntry(e, canvas)
-    local d = e.dawn
-    if not d then return end
-    for i = 1, PIPS do
-        Put(d.gemBtn[i], e.container, i, G.gem, "gem", d.gemBar[i])
-        Put(d.glowBtn[i], e.container, i, G.radiance, "radiance", d.glowBar[i])
-        Put(d.haloBtn[i], e.container, i, G.halo, "halo", d.haloBar[i])
-    end
-    if d.crestBtn then
-        local k = UnitRatio(d.crestBtn, e.container)
-        Ask(d.crestBtn, "SetSize", canvas * k, canvas * k)
-        Ask(d.crestBtn, "ClearAllPoints")
-        Ask(d.crestBtn, "SetPoint", "TOPLEFT", art, "TOPLEFT", 0, 0)
-        if d.crestTex then pcall(d.crestTex.SetTexture, d.crestTex, D.Path("crest", canvas * D.ppu)) end
-    end
+-- The texture variant for a size in canvas units, as large as it is drawn now.
+local function Art(key, size) return D.Path(key, size * D.s * D.ppu) end
+
+local function Scale(f)
+    local ok, v = pcall(f.GetEffectiveScale, f)
+    if ok and Plain(v) and type(v) == "number" and v > 0 then return v end
+end
+
+-- One canvas unit of the container is one canvas unit of the ornament, at the ornament's size and top left corner.
+function D.PlaceEntry(e)
+    local c = e.container
+    if not (e.dawn and c and art) then return end
+    local own, above = Scale(art), Scale(c:GetParent() or UIParent)
+    Ask(c, "SetScale", D.s * ((own and above) and own / above or 1))
+    Ask(c, "ClearAllPoints")
+    Ask(c, "SetPoint", "TOPLEFT", art, "TOPLEFT", 0, 0)
+end
+
+-- Back to the plain display's own size and place.
+local function Unplace(e)
+    local c = e.container
+    local home = c:GetParent()
+    if not home then return end
+    pcall(c.SetScale, c, 1)
+    pcall(c.ClearAllPoints, c)
+    pcall(c.SetPoint, c, "CENTER", home, "CENTER", 0, 0)
 end
 
 ---------------------------------------------------------------------------
@@ -206,6 +205,10 @@ local function BuildEntry(entry)
         if not ok then d.errors[#d.errors + 1] = what .. ": " .. tostring(err) end
         return ok
     end
+    -- what Apply sets later is also set as each crystal is built, for when the buttons are locked by then
+    local glow = Intensity()
+    local swell = glow > 0 and C.Get("vfxCast") == true and C.Get("reducedMotion") ~= true
+    d.pulseOn = swell
     local function Window(btn, bar, i) btn:SetApplicationBar(bar, { minApplications = i - 1, maxApplications = i }) end
     for i = 1, PIPS do
         local delay = (i - 1) * 0.075
@@ -217,6 +220,7 @@ local function BuildEntry(entry)
             local down = g:CreateAnimation("Scale")
             down:SetScaleFrom(peak, peak); down:SetScaleTo(1, 1); down:SetDuration(0.32); down:SetOrder(2); down:SetSmoothing("IN_OUT")
             d.pulses[#d.pulses + 1] = { btn = btn, group = g }
+            if swell then btn:AddAuraAssignedAnimation(g) end
         end
         local function Loop(bar, lo, hi, period)
             local g = bar:CreateAnimationGroup()
@@ -229,48 +233,51 @@ local function BuildEntry(entry)
             g:Play()
         end
         d.gemBtn[i] = c:AddAuraSlot("gem" .. i, "HELPFUL|PLAYER", { candidateFilters = Filter(), initializeFrame = function(btn)
-            btn:SetSize(12, 12)
             local bar = CreateFrame("StatusBar", nil, btn)
-            bar:SetAllPoints(btn); bar:SetStatusBarTexture(D.Path("gem", 64)); bar:SetStatusBarColor(1, 1, 1)
+            bar:SetAllPoints(btn); bar:SetStatusBarTexture(Art("gem", G.gem)); bar:SetStatusBarColor(1, 1, 1)
             Window(btn, bar, i)
             d.gemBar[i] = bar
-            Put(btn, c, i, G.gem, "gem", bar)
+            Put(btn, c, i, G.gem)
             Guard("gem swell", Swell, btn, 1.12)
         end })
         d.glowBtn[i] = c:AddAuraSlot("glow" .. i, "HELPFUL|PLAYER", { candidateFilters = Filter(), initializeFrame = function(btn)
-            btn:SetSize(12, 12)
             local bar = CreateFrame("StatusBar", nil, btn)
-            bar:SetAllPoints(btn); bar:SetStatusBarTexture(D.Path("radiance", 64)); bar:SetStatusBarColor(1, 1, 1)
+            bar:SetAllPoints(btn); bar:SetStatusBarTexture(Art("radiance", G.radiance)); bar:SetStatusBarColor(1, 1, 1)
             bar:GetStatusBarTexture():SetBlendMode("ADD")
             Window(btn, bar, i)
             d.glowBar[i] = bar
-            Put(btn, c, i, G.radiance, "radiance", bar)
+            Put(btn, c, i, G.radiance)
+            Ask(btn, "SetAlpha", glow)
             Guard("radiance loop", Loop, bar, 0.12, 0.32, BREATH[i])
             Guard("radiance swell", Swell, btn, 1.30)
         end })
         d.haloBtn[i] = c:AddAuraSlot("halo" .. i, "HELPFUL|PLAYER", { candidateFilters = Filter(), initializeFrame = function(btn)
-            btn:SetSize(12, 12)
             local bar = CreateFrame("StatusBar", nil, btn)
-            bar:SetAllPoints(btn); bar:SetStatusBarTexture(D.Path("halo", 64)); bar:SetStatusBarColor(1, 1, 1)
+            bar:SetAllPoints(btn); bar:SetStatusBarTexture(Art("halo", G.halo)); bar:SetStatusBarColor(1, 1, 1)
             bar:GetStatusBarTexture():SetBlendMode("ADD")
             Window(btn, bar, i)
             d.haloBar[i] = bar
-            Put(btn, c, i, G.halo, "halo", bar)
+            Put(btn, c, i, G.halo)
+            Ask(btn, "SetAlpha", glow)
             Guard("halo loop", Loop, bar, 0.07, 0.18, HALO_BREATH[i])
             Guard("halo swell", Swell, btn, 1.20)
         end })
     end
     -- the crest illumination: shown with the prayer, invisible at rest, fades up and down when a prayer is assigned
     d.crestBtn = c:AddAuraSlot("crest", "HELPFUL|PLAYER", { candidateFilters = Filter(), initializeFrame = function(btn)
-        btn:SetSize(64, 64)
+        Ask(btn, "SetSize", G.canvas, G.canvas)
+        Ask(btn, "ClearAllPoints")
+        Ask(btn, "SetPoint", "TOPLEFT", c, "TOPLEFT", 0, 0)
         local tex = btn:CreateTexture(nil, "OVERLAY")
-        tex:SetAllPoints(btn); tex:SetTexture(D.Path("crest", 256)); tex:SetAlpha(0)
+        tex:SetAllPoints(btn); tex:SetTexture(Art("crest", G.canvas)); tex:SetAlpha(0)
+        Ask(btn, "SetAlpha", glow)
         d.crestTex = tex
         Guard("crest fade", function()
             local g = tex:CreateAnimationGroup()
             local up = g:CreateAnimation("Alpha"); up:SetFromAlpha(0); up:SetToAlpha(0.32); up:SetDuration(0.30); up:SetOrder(1); up:SetSmoothing("IN_OUT")
             local down = g:CreateAnimation("Alpha"); down:SetFromAlpha(0.32); down:SetToAlpha(0); down:SetDuration(0.45); down:SetOrder(2); down:SetSmoothing("IN_OUT")
             d.crest = { btn = btn, group = g }
+            if glow > 0 and C.Get("vfxCast") == true then btn:AddAuraAssignedAnimation(g); d.crestOn = true end
         end)
     end })
     entry.dawn = d
@@ -313,6 +320,7 @@ function D.Apply()
     for unit, entry in pairs(X and X.Slots() or {}) do
         local c = entry.container
         pcall(c.SetAuraSlotEnabled, c, "prayer", not wanted)   -- the icon, count and name chip: only the crystals under Dawnweaver
+        if entry.dawn and not wanted then Unplace(entry) end
         if wanted and not entry.dawn then
             local ok, err = pcall(BuildEntry, entry)
             if not ok then X.why = "dawnweaver: " .. tostring(err) end
@@ -370,13 +378,7 @@ local function Events()
     if ev then return end
     ev = CreateFrame("Frame")
     ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-    pcall(ev.RegisterEvent, ev, "ADDON_RESTRICTION_STATE_CHANGED")
-    ev:SetScript("OnEvent", function(_, event)
-        -- a placement refused while auras were hidden is asked again when the restrictions change
-        if event == "ADDON_RESTRICTION_STATE_CHANGED" and D.placed.refused > 0 then D.pending = true end
-        local ok, err = pcall(D.Wake)
-        if not ok then R.Fault("echoes dawnweaver", err) end
-    end)
+    ev:SetScript("OnEvent", function() local ok, err = pcall(D.Wake); if not ok then R.Fault("echoes dawnweaver", err) end end)
 end
 Events()
 
@@ -397,7 +399,7 @@ function D.Report()
     end
     local function Show(v) return v and string.format("%.3f", v) or "?" end
     local p, holder = Portrait(), _G.TwichUIEchoesSlots
-    R.Print("Dawnweaver placement 3: theme %s, Scale %s, combat %s; calls %d, refused %d%s", tostring(C.Get("theme")), tostring(C.Get("scale")),
+    R.Print("Dawnweaver placement 4: theme %s, Scale %s, combat %s; calls %d, refused %d%s", tostring(C.Get("theme")), tostring(C.Get("scale")),
         tostring(InCombatLockdown and InCombatLockdown() or false), D.placed.tried, D.placed.refused, D.placed.last and (" (" .. D.placed.last .. ")") or "")
     R.Print("  scales: screen %s, ornament %s, holder %s, portrait %s; portrait width %s, ornament width %s, unit %s",
         Show(Num(UIParent, "GetEffectiveScale")), Show(Num(art, "GetEffectiveScale")), Show(Num(holder, "GetEffectiveScale")),
@@ -406,7 +408,7 @@ function D.Report()
     for unit, e in pairs(entries) do
         local d = e.dawn
         if d and (unit == "player" or unit == "raid1") then
-            R.Print("  %s container scale %s", unit, Show(Num(e.container, "GetEffectiveScale")))
+            R.Print("  %s container scale %s, left %s, top %s", unit, Show(Num(e.container, "GetEffectiveScale")), Show(Num(e.container, "GetLeft")), Show(Num(e.container, "GetTop")))
             for i = 1, PIPS do
                 local b = d.gemBtn[i]
                 local es, l, bottom, w, h = Num(b, "GetEffectiveScale"), Num(b, "GetLeft"), Num(b, "GetBottom"), Num(b, "GetWidth"), Num(b, "GetHeight")

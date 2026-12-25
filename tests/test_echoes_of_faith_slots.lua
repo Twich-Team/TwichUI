@@ -47,6 +47,9 @@ local k = w.containers[2]
 Check(k.unit == "party1" and k.filter == "HELPFUL|PLAYER" and k.opts.candidateFilters.includeSpellIDs[1240848] and not k.opts.candidateFilters.includeSpellIDs[41635], "own helpful auras filtered by spell ID")
 Check(#k.keys == 6 and k.keys[2] == "pip1" and k.keys[6] == "pip5", "one main slot and five plain pips per unit (Dawnweaver layers are built on demand)")
 Check(k.tpl == "CustomAuraContainerTemplate", "uses the game's template")
+local anchored
+local b = c.CreateFrame("Button"); rawset(b, "SetPoint", function(_, ...) anchored = { ... } end); k.opts.initializeFrame(b)
+Check(anchored and anchored[2] == w.holder, "a button is anchored as it is built, not afterwards")
 local d = X.Diagnostics(); Check(d.units.party1 == "secret", "a hidden slot state is reported as secret, not shown or hidden")
 -- a raid (a battleground): all forty are watched, the party containers are switched off
 local raid = false

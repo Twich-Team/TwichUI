@@ -72,28 +72,35 @@ Cf.Set("vfxBurst", true)
 Cf.ResetVfx(); Check(Cf.Get("vfxIntensity") == 65 and Cf.Get("vfxBurst") == true, "restore defaults")
 Check(Cf.Get("theme") == "dawnweaver", "restore defaults keeps the theme")
 
--- the game's aura buttons: each crystal is placed as it is built, in its own units, and a refusal is counted
+-- the game's aura buttons are locked once built: they are laid out as they are built, and only our container moves after
 do
-  local asked, refuse = {}, false
+  local calls, locked = {}, false
   local function Button()
     local b = Stub()
-    rawset(b, "GetEffectiveScale", function() return 1.28 end)
-    rawset(b, "SetPoint", function(self, _, _, _, x, y) if refuse then error("access denied") end asked[#asked + 1] = { self = self, x = x, y = y } end)
+    for _, m in ipairs({ "SetSize", "ClearAllPoints", "SetPoint" }) do
+      rawset(b, m, function(self, ...) if locked then error("access denied") end calls[#calls + 1] = { self = self, m = m, args = { ... } } end)
+    end
     return b
   end
-  local container = Stub()
+  local container, scale, parent = Stub(), nil, Stub()
+  rawset(parent, "GetEffectiveScale", function() return 1.28 end)
+  rawset(container, "GetParent", function() return parent end)
+  rawset(container, "SetScale", function(_, v) scale = v end)
   rawset(container, "AddAuraSlot", function(_, _, _, opts) local b = Button(); opts.initializeFrame(b); return b end)
   local entry = { container = container, pips = {} }
   R.EchoesSlots.Slots = function() return { player = entry } end
   c.CreateFrame = function() local f = Stub(); rawset(f, "GetStatusBarTexture", function() return Stub() end); return f end
   Cf.Set("theme", "dawnweaver"); D.Apply()
-  local b, at = entry.dawn and entry.dawn.gemBtn[1], nil
-  for _, a in ipairs(asked) do if a.self == b then at = a end end
-  Check(at and math.abs(at.x - D.G.pips[1][1] * D.s / 1.28) < 1e-6 and math.abs(at.y + D.G.pips[1][2] * D.s / 1.28) < 1e-6,
-    "a crystal drawn at another scale is placed in its own units")
-  Check(D.placed.tried > 0 and D.placed.refused == 0, "placements are counted")
-  refuse = true; D.Place()
-  Check(D.placed.refused > 0 and D.placed.last:find("access denied"), "a refusal by the game is kept for the report")
+  local at, size
+  for _, k in ipairs(calls) do
+    if k.self == entry.dawn.gemBtn[1] then if k.m == "SetPoint" then at = k.args elseif k.m == "SetSize" then size = k.args end end
+  end
+  Check(at and at[2] == container and at[4] == D.G.pips[1][1] and at[5] == -D.G.pips[1][2] and size[1] == D.G.gem,
+    "a crystal is laid out in canvas units as it is built")
+  Check(scale and math.abs(scale - D.s / 1.28) < 1e-9, "the container takes the ornament's size")
+  local built = #calls
+  locked = true; D.Place()
+  Check(#calls == built and D.placed.refused == 0, "resizing later touches no locked button")
   local ok, err = pcall(D.Report); Check(ok, "the report never errors: " .. tostring(err))
 end
 
