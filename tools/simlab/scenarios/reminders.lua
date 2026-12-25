@@ -545,7 +545,7 @@ Lab.Step("pose", function()
                 IP.SetQuery("potion"); Lab.Settle(0.1)
             elseif view == "pickerGame" or view == "pickerGameApply" then
                 Open()
-                f.tabGame:Click(); Lab.Settle(0.1)
+                f.tabs.buttons[2]:Click(); Lab.Settle(0.1)
                 Lab.Check("interact", "the Game icons tab replaces the gallery", true, f.gamePane:IsShown() and not f.artPane:IsShown() and IP.Source() == "game")
                 f.itemBox:SetText("not an item"); f.itemBox:GetScript("OnEnterPressed")(f.itemBox); Lab.Settle(0.1)
                 Lab.Check("interact", "a bad item is refused in words and chooses nothing", "true|enchant", tostring(f.say:GetText():find("isn't an item ID", 1, true) ~= nil) .. "|" .. tostring(IP.Candidate().id))
