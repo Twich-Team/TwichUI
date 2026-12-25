@@ -11,7 +11,7 @@ if not (DL and DL.Window) then say("DEVLAB fail not loaded") return end
 if DEVLAB.scenario then DL.Window.Select(DEVLAB.scenario) end
 if DEVLAB.tab ~= "scenarios" then DL.Window.Open(DEVLAB.tab) end
 if DEVLAB.at and DEVLAB.tab == "scenarios" then DL.Window.Seek(DEVLAB.at) end
-if DEVLAB.run then local ok, e = pcall(loadstring(DEVLAB.run)); if not ok then say("DEVLAB error " .. tostring(e)) end end
+if DEVLAB.run then _G.Lab = Lab; local ok, e = pcall(loadstring(DEVLAB.run)); if not ok then say("DEVLAB error " .. tostring(e)) end end
 for _ = 1, 10 do Lab.Settle(.25) end
 say("DEVLAB ok " .. tostring(#errors) .. " errors")
 for i, e in ipairs(errors) do if i <= 8 then say("DEVLAB error " .. e:sub(1, 500)) end end

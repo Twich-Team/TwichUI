@@ -10,7 +10,8 @@ O.Stats = St
 St.MODULES = {
     actionbars = "Action Bars", bindings = "Key bindings", radial = "Radial menu", glows = "Action bar glows",
     reminders = "Rules (Reminders)", style = "Style Engine", settings = "Settings", core = "Shared core",
-    devlab = "Developer Lab", event = "Event callbacks without a scope",
+    devlab = "Developer Lab", event = "Event callbacks without a scope", chronicle = "Chronicle", guildloc = "Guild Locations",
+    auraweave = "Auraweave", timeflow = "Timeflow", echoes = "Echoes of Faith", unlock = "Unlock Mode",
 }
 
 function St.ModuleOf(id)

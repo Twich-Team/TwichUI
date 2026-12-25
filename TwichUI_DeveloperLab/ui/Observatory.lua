@@ -21,7 +21,7 @@ local function Sections(snap)
     Row(frames, "Average over the session", f and ("%.1f fps"):format(f.avgFps) or "no recording", "measured")
     Row(frames, "Typical frame (p50)", f and Ms(f.p50) or "-", "estimated, within 19%")
     Row(frames, "95th and 99th percentile", f and (Ms(f.p95) .. "  ·  " .. Ms(f.p99)) or "-", "estimated, within 19%")
-    Row(frames, "1% low", f and ("%.0f fps"):format(f.low1) or "-", "estimated: slowest 1% of frames")
+    Row(frames, "1% low", f and ("%.0f fps"):format(f.low1) or "-", "estimated, slowest 1%")
     Row(frames, "Worst frame", f and Ms(f.max) or "-", "measured")
     Row(frames, "Long frames (50 ms or more)", snap and tostring(snap.spikes or 0) or "-", "measured", snap and (snap.spikes or 0) > 0 and "warn" or nil)
 
@@ -199,7 +199,7 @@ UI.Tab{ id = "observatory", label = "Observatory",
         local left = 560
         local right = w - left - 12
         view.cards = {
-            frames = UI.Card(content, TITLES.frames, left, { { 36, 230 }, { 270, 150 }, { 420, 130 } }),
+            frames = UI.Card(content, TITLES.frames, left, { { 36, 188 }, { 228, 150 }, { 382, 170 } }),
             modules = UI.Card(content, TITLES.modules, right, { { 36, 220 }, { 264, 90 }, { 360, 90 }, { 456, 70 }, { 532, 90 }, { 628, right - 640 } }),
             resources = UI.Card(content, TITLES.resources, left, { { 36, 250 }, { 290, 130 }, { 420, 130 } }),
             errors = UI.Card(content, TITLES.errors, right, { { 36, right - 140 }, { right - 90, 70 } }),
