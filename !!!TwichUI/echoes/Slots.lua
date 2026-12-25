@@ -94,6 +94,8 @@ local function Build(unit)
     local entry = { container = container }
     local function Init(button)
         button:SetSize(SIZE, SIZE)
+        -- anchored here: afterwards the game may refuse addon calls on the button (a battleground)
+        button:SetPoint("CENTER", holder, "CENTER")
         local icon = button:CreateTexture(nil, "ARTWORK")
         icon:SetAllPoints(button)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -114,7 +116,6 @@ local function Build(unit)
         initializeFrame = Init,
         candidateFilters = { includeSpellIDs = { [S.AURA_ID] = true } },   -- the buff only: a wider list showed a different aura
     })
-    entry.slot:SetPoint("CENTER", holder, "CENTER")
     -- Charge pips (plain test): pip i is a native StatusBar fed the aura's stack count over the window i-1..i, so it is full
     -- only while there are at least i charges. The game does the comparing; Lua never sees the count. One slot per pip
     -- because a button takes a single application bar. Each pip also has a dark backing that shows with the aura, so the
@@ -122,13 +123,13 @@ local function Build(unit)
     entry.pips = {}
     for i = 1, PIPS do
         local function InitPip(button)
+            button:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", (i - 1) * (PIP + 2), -16)
             button:SetApplicationBar(X.NewPip(button), { minApplications = i - 1, maxApplications = i })
         end
         local pip = container:AddAuraSlot("pip" .. i, "HELPFUL|PLAYER", {
             initializeFrame = InitPip,
             candidateFilters = { includeSpellIDs = { [S.AURA_ID] = true } },
         })
-        pip:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", (i - 1) * (PIP + 2), -16)
         entry.pips[i] = pip
     end
     return entry
