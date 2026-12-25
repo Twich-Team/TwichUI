@@ -231,6 +231,37 @@ Check(F.Travel({ from = "a", to = "a", onArrive = function() arrived = true end 
 M.StopAll() F.CancelAll()
 X.Set("preset", "refined")
 
+-- recipes: layers on one tween, from the same pool, within the budget, cancellable, chainable
+Load("experience/Recipes.lua")
+N.Register("r.one", { owner = "t", frame = Region() })
+N.Register("r.two", { owner = "t", frame = Region() })
+N.Register("r.three", { owner = "t", frame = Region() })
+for _, id in ipairs(F.ORDER) do Check(#F.RECIPES[id].layers > 0 and F.RECIPES[id].name, id .. " is a named recipe") end
+local landed, finished, started = {}, 0, 0
+local h = F.Play("coins", { from = "r.one", to = "r.two", onStart = function() started = started + 1 end,
+  onArrive = function(at) landed[#landed + 1] = at end, onDone = function() finished = finished + 1 end })
+Check(h and started == 1 and F.Stats().inUse == #h.textures, "a recipe takes pooled sprites")
+F.Pause(h, true) M.Advance(5)
+Check(finished == 0, "paused, it waits")
+F.Pause(h, false) M.Advance(5)
+Check(finished == 1 and #landed == 1 and landed[1] == "r.two" and F.Stats().inUse == 0, "it lands once and gives everything back")
+h = F.Play("orb", { from = "r.one", to = "r.two", chain = { "r.three" }, onArrive = function(at) landed[#landed + 1] = at end })
+M.Advance(1.2) M.Advance(3)
+Check(landed[#landed] == "r.three" and F.Stats().inUse == 0, "a chain carries on to the next anchor")
+h = F.Play("ability", { at = "r.one", key = "k" })
+local second = F.Play("ability", { at = "r.one", key = "k" })
+Check(second and F.Stats().inUse == #second.textures, "the same key interrupts the one before")
+F.Cancel(second)
+Check(F.Stats().inUse == 0, "cancelled, nothing is left out")
+local played = 0
+for _ = 1, 20 do if F.Play("ready.sparks", { at = "r.one" }) then played = played + 1 end end
+Check(played > 0 and played < 20 and F.Particles() <= X.Resolve().particles, "many at once stay within the preset's particles")
+F.CancelAll()
+X.Set("reducedMotion", true)
+Check(F.Play("ready.sparks", { at = "r.one" }) == nil and F.Stats().inUse == 0, "reduced motion throws nothing")
+X.Set("reducedMotion", false)
+F.CancelAll()
+
 -- light on a component
 local C = R.DesignComponents
 local host = Region()

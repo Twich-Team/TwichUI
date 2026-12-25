@@ -213,6 +213,11 @@ function G.Ready(record, v, charge)
     X.Events.Emit("ability.ready", payload)
     X.Audio.Play("ready", v.readySound, OWNER)
     if Wanted(record) or Chilled(record) then LightOf(record.button):Flash("ready") end
+    -- the chosen accent around the button, from the shared recipes: within the preset's budget, or not at all
+    if v.readyAccent and v.readyAccent ~= "none" then
+        X.Effects.Play("ready." .. v.readyAccent, { at = "actionbar.button." .. record.id,
+            alpha = record.button.GetEffectiveAlpha and record.button:GetEffectiveAlpha() or 1 })
+    end
 end
 function G.Proc(record, on)
     proc.component, proc.on = record.id, on and true or false

@@ -55,6 +55,7 @@ cases\Routing.lua
 Catalog.lua
 DesignExpansion.lua
 LivingForge.lua
+LivingForgeStage.lua
 DesignStudio.lua
 Modernization.lua
 SettingsReviewFixtures.lua

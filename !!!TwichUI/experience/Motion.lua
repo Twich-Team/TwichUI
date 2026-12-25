@@ -55,7 +55,7 @@ local function Release(t)
             break
         end
     end
-    t.owner, t.apply, t.done = nil, nil, nil
+    t.owner, t.apply, t.done, t.paused, t.rate = nil, nil, nil, nil, nil
     free[#free + 1] = t
     if count == 0 and driver then driver:SetScript("OnUpdate", nil) end
 end
@@ -85,10 +85,12 @@ local function Step(_, elapsed)
             if owner.IsVisible and not owner:IsVisible() then
                 -- out of sight there is nothing to watch: a loop stops, anything else is where it was going
                 if not t.loop then Call(t.apply, owner, t.to) End(t, true) else End(t, false) end
+            elseif t.paused then
+                -- held where it is until somebody lets it go
             elseif t.delay > 0 then
                 t.delay = t.delay - elapsed
             else
-                t.time = t.time + elapsed
+                t.time = t.time + elapsed * (t.rate or 1)
                 local p = t.time / t.duration
                 if t.loop then p = p % 1 elseif p > 1 then p = 1 end
                 local k = t.ease(p)
@@ -162,6 +164,15 @@ function M.Finish(owner, channel)
     if not t then return end
     Call(t.apply, owner, t.to)
     End(t, true)
+end
+-- For previews: hold a tween where it is, or run it slower or faster.
+function M.Pause(owner, channel, on)
+    local t = owners[owner] and owners[owner][channel]
+    if t then t.paused = on and true or nil end
+end
+function M.Rate(owner, channel, rate)
+    local t = owners[owner] and owners[owner][channel]
+    if t then t.rate = rate end
 end
 function M.Running(owner, channel)
     local channels = owners[owner]

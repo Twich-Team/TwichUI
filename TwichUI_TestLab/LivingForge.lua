@@ -30,7 +30,7 @@ local OVER_STUDIO = "TOOLTIP"
 local AUTO = 1.6   -- seconds between the travelling sample's own sparks
 local ICONS = { "Interface\\Icons\\Spell_Holy_FlashHeal", "Interface\\Icons\\Spell_Holy_PowerWordShield",
     "Interface\\Icons\\Spell_Holy_Renew", "Interface\\Icons\\Spell_Holy_PrayerOfHealing02" }
-local view = { page = "highlights", preset = "refined", reduced = false, strength = 100, easing = "smooth", duration = 600,
+local view = { page = "stage", preset = "refined", reduced = false, strength = 100, easing = "smooth", duration = 600,
     sound = nil, facts = { combat = false, resting = true, place = "none", target = false, mounted = false }, over = false }
 local pages, panel = {}, nil
 local lights = {}
@@ -387,12 +387,16 @@ end
 ---------------------------------------------------------------------------
 -- The tab
 ---------------------------------------------------------------------------
-local ORDER = { { value = "highlights", label = "Highlights" }, { value = "materials", label = "States" }, { value = "motion", label = "Movement" },
+TL.LivingForge.pages = pages
+TL.LivingForge.kit = { UI = UI, Label = Label, Sample = Sample, Button = Button, Choice = Choice, Toggle = Toggle, ICONS = ICONS,
+    Still = function() return Still() end }
+local ORDER = { { value = "stage", label = "Stage" }, { value = "highlights", label = "Highlights" }, { value = "materials", label = "States" }, { value = "motion", label = "Movement" },
     { value = "context", label = "Surroundings" }, { value = "sound", label = "Sound" }, { value = "presets", label = "Presets" },
     { value = "travel", label = "Travelling" } }
 local HEIGHT = 560
 
 local function Show(page)
+    page = pages[page] and page or "highlights"
     view.page = page
     M.StopAll()
     F.CancelAll()
@@ -418,10 +422,13 @@ local function Leave()
     F.CancelAll()
     F.Raise()
     N.Release(OWNER)
+    N.Release("studio.stage")
     X.Preview()
-    if panel.pages.travel then   -- its anchors are made again with the page
-        panel.pages.travel:Hide()
-        panel.pages.travel = nil
+    for _, id in ipairs({ "travel", "stage" }) do   -- their anchors are made again with the page
+        if panel.pages[id] then
+            panel.pages[id]:Hide()
+            panel.pages[id] = nil
+        end
     end
 end
 

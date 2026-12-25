@@ -36,17 +36,17 @@ function F.Raise(strata)
     Layer():SetFrameStrata(strata or "HIGH")
 end
 
-local function Take(art, color, size)
+local function Take(art, color, size, blend)
     local texture = table.remove(pool)
     if not texture then
         if made >= X.HARD_LIMIT then F.stats.misses = F.stats.misses + 1 return nil end
         made = made + 1
         texture = Layer():CreateTexture(nil, "ARTWORK")
-        texture:SetBlendMode("ADD")
     end
+    texture:SetBlendMode(blend or "ADD")
     inUse = inUse + 1
     if inUse > F.stats.peak then F.stats.peak = inUse end
-    texture:SetTexture(R.PATH .. art)
+    texture:SetTexture(art:find("^Interface") and art or R.PATH .. art)
     texture:SetVertexColor(color[1], color[2], color[3])
     texture:SetSize(size, size)
     texture:SetAlpha(0)
@@ -57,6 +57,7 @@ end
 local function Give(texture)
     texture:Hide()
     texture:SetAlpha(1)
+    texture:SetRotation(0)
     texture:SetVertexColor(1, 1, 1)   -- guardrail: allow local-style -- a pooled texture goes back untinted
     texture:SetTexture(nil)
     inUse = inUse - 1
@@ -83,6 +84,21 @@ local function Color(color)
     if color then return color end
     local r, g, b = X.Light("champagne")
     return { r, g, b }
+end
+
+-- What experience/Recipes.lua builds on: the same pool, the same list of what is in flight.
+F.Take, F.Drop = Take, Drop
+function F.Keep(handle)
+    live[handle] = true
+    if handle.kind == "travel" then F.stats.travelled = F.stats.travelled + 1 else F.stats.highlighted = F.stats.highlighted + 1 end
+end
+function F.Running()
+    return Busy("travel") + Busy("light"), Busy("travel")
+end
+function F.Particles()
+    local n = 0
+    for handle in pairs(live) do n = n + (handle.particles or (handle.kind == "travel" and #handle.textures) or 0) end
+    return n
 end
 
 function F.Highlight(place, color)
@@ -159,6 +175,7 @@ end
 function F.Cancel(handle)
     if not live[handle] then return end
     F.stats.cancelled = F.stats.cancelled + 1
+    handle.chain = nil
     M.Cancel(handle)
     Drop(handle)
 end
