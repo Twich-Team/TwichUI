@@ -2355,8 +2355,9 @@ Lab.Step("pose for the screenshot", function()
             return n .. " | " .. Txt(rows[4].value) .. " | " .. ("%.4f"):format(rows[4].bar.frac)
         end)())
         local ov = Win().Overview()
-        Check("display", "pose: the market card says how many items were priced and that the scan was whole", "13 | Scan complete \194\183 just now",
-            Txt(ov.cards.market.stat) .. " | " .. Txt(ov.cards.market.facts[1].text))
+        -- (the age is wall time, so a slow launch reads "1 minute ago": only the count and that the scan finished are fixed)
+        Check("display", "pose: the market card says how many items were priced and that the scan was whole", "13 | Scan complete",
+            Txt(ov.cards.market.stat) .. " | " .. (Txt(ov.cards.market.facts[1].text):match("^Scan complete") or Txt(ov.cards.market.facts[1].text)))
         -- (2026-11-20) the vendor-priced Copper Belt Buckle is the fifth profitable craft; every estimate over these thin fakes is Low confidence,
         -- so the card names the best of them as such (Opportunities.Best headlines only a craft that isn't Low)
         Check("display", "pose: the opportunities card counts what is profitable and names the best", "5 | of 6 priced | Top profit, low confidence: |cffffffffCopper Belt Buckle|r",   -- the name wears its quality colour
