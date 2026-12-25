@@ -61,13 +61,18 @@ local function Draw(self)
         self.edge, self.wash = edge, wash
     end
     local scale = Strength(self)
-    self.edge:SetVertexColor(v[1], v[2], v[3])
-    self.wash:SetVertexColor(v[1], v[2], v[3])
+    -- the color changes only while one state crosses into another
+    if self.r ~= v[1] or self.g ~= v[2] or self.b ~= v[3] then
+        self.r, self.g, self.b = v[1], v[2], v[3]
+        self.edge:SetVertexColor(v[1], v[2], v[3])
+        self.wash:SetVertexColor(v[1], v[2], v[3])
+    end
     self.edge:SetAlpha(math.min(1, v[4] * scale))
     self.wash:SetAlpha(math.min(1, v[5] * scale))
     local lit = scale > 0 and (v[4] > 0 or v[5] > 0)
-    self.edge:SetShown(lit)
-    self.wash:SetShown(lit and v[5] > 0)
+    local washed = lit and v[5] > 0
+    if self.lit ~= lit then self.lit = lit; self.edge:SetShown(lit) end
+    if self.washed ~= washed then self.washed = washed; self.wash:SetShown(washed) end
 end
 
 local function Target(name, out)

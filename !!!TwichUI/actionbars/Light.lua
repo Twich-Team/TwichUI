@@ -25,10 +25,10 @@ local function Wanted(record)
     return running and A.Get(record.bar, "light")
 end
 
--- What a button rests at: checked (the game's own answer) over battle over nothing.
+-- What a button rests at: blue while checked (the game's own answer), otherwise unlit. A fight brightens the metal
+-- (Material, one call for a button); it lights no rims, so that starting one never eases a hundred buttons at once.
 local function Rest(button)
     if button.GetChecked and button:GetChecked() then return "selected" end
-    if presentation == "battle" then return "neutral" end
     return "dormant"
 end
 
