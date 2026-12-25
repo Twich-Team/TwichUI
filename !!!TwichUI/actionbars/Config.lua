@@ -71,16 +71,31 @@ local S = {
     fade = One("never", { "never", "mouse", "combat" }, true),   -- when it dims to restOpacity
     restOpacity = Range(0, 0, 90, true),
     tooltip = One("always", { "always", "peace", "never" }, true),
-    frame = One("forged", { "forged", "brass", "minimal", "class", "color", "none" }, true),
+    frame = One("forged", { "forged", "brass", "gilt", "leather", "minimal", "class", "color", "none" }, true),
     frameColor = Color("ffc3a16a"),
     zoom = Range(8, 0, 20, true),                     -- how much of the icon's own edge is cut off, in percent
     plate = One("none", { "none", "panel" }, true),   -- something behind the whole bar
     platePadding = Range(6, 0, 16, true),
     plateOpacity = Range(80, 10, 100, true),
     swipe = Range(72, 20, 90, true),                  -- how dark a cooldown is
+    global = One("soft", { "same", "soft", "none" }, true),   -- how the global cooldown's sweep compares with a real one
     edge = Flag(false, true),                         -- the bright line at a cooldown's edge
     numbers = One("game", { "game", "on", "off" }, true),
     range = One("button", { "button", "key" }, true), -- what turns red when the target is too far away
+    -- effects (Effects.lua)
+    proc = One("proc", { "proc", "ants", "soft", "pixel", "none" }, true),       -- how a proc of the game's shows
+    procTint = One("gold", { "gold", "class", "color" }, true),
+    procColor = Color("ff9b8ceb"),
+    procMotion = One("moving", { "moving", "breathing", "still" }, true),
+    procSpeed = Range(100, 40, 200, true),
+    procSize = Range(100, 80, 130, true),
+    procOpacity = Range(100, 20, 100, true),
+    procThickness = Range(2, 1, 6, true),             -- the plain outline's, in pixels
+    procSound = { default = "none", text = true, shared = true },
+    ready = One("shimmer", { "none", "shimmer", "pulse" }, true),                 -- when a cooldown ends
+    readyCharge = Flag(true, true),                   -- also when a charge comes back
+    press = One("soft", { "none", "soft", "strong" }, true),
+    hover = One("soft", { "none", "soft", "bright" }, true),
     font = { default = "default", text = true, shared = true },
     outline = One("OUTLINE", { "OUTLINE", "THICKOUTLINE", "NONE" }, true),
 }
@@ -202,9 +217,9 @@ end
 
 -- Ready-made looks for every bar. Choosing one sets these parts of the shared look; sizes, opacity and a bar's own look stay.
 A.STYLES = {
-    { id = "forged", name = "Quiet Forged", note = "Dark iron with a worn edge.", values = { frame = "forged", plate = "none", zoom = 8, edge = false } },
+    { id = "forged", name = "Quiet Forged", note = "Worn steel with a bronze lip.", values = { frame = "forged", plate = "none", zoom = 8, edge = false } },
     { id = "minimal", name = "Minimal iron", note = "A thin charcoal rim. The icons do the talking.", values = { frame = "minimal", plate = "none", zoom = 10, edge = false } },
-    { id = "brass", name = "Forged trim", note = "Antique brass on a dark plate.", values = { frame = "brass", plate = "panel", zoom = 8, edge = true } },
+    { id = "brass", name = "Forged trim", note = "Riveted bronze on a dark plate.", values = { frame = "brass", plate = "panel", zoom = 8, edge = true } },
     { id = "class", name = "Class accent", note = "The rim takes your class color.", values = { frame = "class", plate = "none", zoom = 8, edge = false } },
 }
 local STYLE_KEYS = { "frame", "plate", "zoom", "edge" }

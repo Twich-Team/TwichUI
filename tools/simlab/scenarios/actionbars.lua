@@ -114,6 +114,22 @@ Lab.Step("every kind of bar", function()
     Check("state", "and back", true, S.headers.bar2:IsShown())
 end)
 
+Lab.Step("effects", function()
+    local E, D = R.ActionBarEffects, R.BarGlowDraw
+    local record, spell
+    B.Each(function(one) local a = B.Action(one) if not record and one.bar == "bar1" and a and a.spell then record, spell = one, a.spell end end)
+    if not record then Lab.Say("no spell on the first bar") return end
+    local overlayed = true
+    C_SpellActivationOverlay = C_SpellActivationOverlay or {}
+    C_SpellActivationOverlay.IsSpellOverlayed = function(id) return overlayed and id == spell end
+    R.frame:GetScript("OnEvent")(R.frame, "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", spell)
+    Check("state", "a proc lights its button", "procs", D.WinnerOf(record.button))
+    if view == "play" then return end
+    overlayed = false
+    R.frame:GetScript("OnEvent")(R.frame, "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", spell)
+    Check("state", "and lets go", nil, D.WinnerOf(record.button))
+end)
+
 if view == "back" then
     Lab.Step("and back to the game's", function()
         Check("interact", "chosen", true, (A.Choose("game")))
@@ -146,6 +162,7 @@ elseif view == "settings" or view == "design" then
         if view == "design" then
             local w = R.SettingsCenter.Workspace()
             Check("interact", "designer opens", true, w ~= nil and w.review.design("whole") and true or false)
+            if w.review.designScene then w.review.designScene("proc:button:1") end
             Lab.Settle(1)
         end
     end)
