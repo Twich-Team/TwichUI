@@ -75,6 +75,42 @@ local function PausesPreview(point)
     return point and (point.toFloor or point.continuation or point.kind == "drop" or point.kind == "passage" or point.kind == "jump")
 end
 
+-- A circle for "somewhere along here": centred half way along the path, wide enough to read as a region and never so
+-- wide it covers the floor. Points are fractions of the map; the radius is in map units.
+function Routing.ApproximateArea(path, width, height)
+    if #path < 2 then return end
+    local total, lengths = 0, {}
+    for i = 2, #path do
+        local dx, dy = (path[i][1] - path[i - 1][1]) * width, (path[i][2] - path[i - 1][2]) * height
+        lengths[i] = math.sqrt(dx * dx + dy * dy)
+        total = total + lengths[i]
+    end
+    local half, x, y = total / 2, path[1][1], path[1][2]
+    for i = 2, #path do
+        if lengths[i] >= half then
+            local t = lengths[i] > 0 and half / lengths[i] or 0
+            x = path[i - 1][1] + (path[i][1] - path[i - 1][1]) * t
+            y = path[i - 1][2] + (path[i][2] - path[i - 1][2]) * t
+            break
+        end
+        half = half - lengths[i]
+    end
+    local far = 0
+    for _, point in ipairs(path) do
+        local dx, dy = (point[1] - x) * width, (point[2] - y) * height
+        far = math.max(far, math.sqrt(dx * dx + dy * dy))
+    end
+    return x, y, math.max(width * .06, math.min(width * .15, far))
+end
+
+-- The class badge the guild map uses for a player, so the traveller on the route reads as you.
+local function ClassSigil()
+    local token = UnitClass and select(2, UnitClass("player"))
+    local known = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true, SHAMAN = true, MAGE = true,
+        WARLOCK = true, DRUID = true }
+    return R.PATH .. (known[token] and ([[media\guildloc\class-]] .. token .. "-small") or [[media\icon]])
+end
+
 function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
     options = options or {}
     local panel = CreateFrame("Frame", nil, parent)
@@ -104,10 +140,25 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
     cursorAnchor:SetSize(1, 1)
     local cursor = strokeLayer:CreateTexture(nil, "OVERLAY", nil, 6)
     cursor:SetPoint("CENTER", cursorAnchor, "CENTER")
-    cursor:SetTexture(routeArrow)
-    cursor:SetVertexColor(1, .93, .75)
-    cursor:SetSize(19, 19)
+    cursor:SetTexture(ClassSigil())
+    cursor:SetSize(28, 28)
     cursor:Hide()
+    -- A sigil does not point anywhere, so a short trail behind it shows which way it is going.
+    local trail = {}
+    for i = 1, 3 do   -- fainter, smaller copies behind
+        local anchor = CreateFrame("Frame", nil, overlay)
+        anchor:SetSize(1, 1)
+        local dot = strokeLayer:CreateTexture(nil, "OVERLAY", nil, 5)
+        dot:SetTexture(ClassSigil())
+        dot:SetAlpha(.7 - (i - 1) * .2)
+        dot:SetSize(24 - i * 4, 24 - i * 4)
+        dot:SetPoint("CENTER", anchor, "CENTER")
+        dot:Hide()
+        trail[i] = { anchor = anchor, dot = dot }
+    end
+    local function HideTrail()
+        for _, mark in ipairs(trail) do mark.dot:Hide() end
+    end
     local function Position(region, x, y, offset)
         region:ClearAllPoints()
         region:SetPoint("CENTER", canvas, "TOPLEFT", x * canvas:GetWidth() + (offset or 0), -y * canvas:GetHeight())
@@ -130,7 +181,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
     noteScroll:SetScrollChild(noteBody)
     if R.QuietForged then R.QuietForged.Scroll(noteScroll, { shared = true }) else R.CraftLook.ScrollRail(noteScroll) end
     panel.noteScroll = noteScroll
-    panel.note = UI.Text(noteBody, 14, false, UI.IVORY, true)
+    panel.note = UI.Text(noteBody, options.overlay and 13 or 14, false, UI.IVORY, true)
     panel.note:SetPoint("TOPLEFT")
     panel.note:SetWidth(noteBody:GetWidth())
     panel.note:SetJustifyV("TOP")
@@ -157,6 +208,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         panel.playing = false
         panel:SetScript("OnUpdate", nil)
         if options.overlay then cursor:Hide() end
+        HideTrail()
         RestingPlaybackLabel()
     end
     local geometry
@@ -200,11 +252,10 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         end
         panel.arrows = panel.arrows or {}
         local arrowCount, activeArrowCount = 0, 0
+        local ctx = R.QuietForged.Context(parent)
         local function DrawLeg(leg, active, past)
-            local r, g, b = 1, .88, .51
-            if not active then
-                if past then r, g, b = .47, .63, .50 else r, g, b = .78, .50, .21 end
-            end
+            local r, g, b = ctx:Color(past and "success" or "accentText")
+            if active then r, g, b = ctx:Color("bodyText") end
             local vertices = {}
             for i, point in ipairs(leg) do vertices[i] = Anchor(point[1], point[2]) end
             Stroke(vertices, active and 8 or 5, active and .58 or .14, active and .25 or .10, .04, .96)
@@ -229,6 +280,40 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
                 arrow:ClearAllPoints()
                 arrow:SetPoint("CENTER", Anchor(x, y), "CENTER")
                 arrow:Show()
+            end
+        end
+        -- The stretch between the last boss killed and the next one: a soft band under the path, not a position.
+        local stretch = panel.stretch
+        local gold, path = UI.GOLD, {}
+        for index = stretch and stretch[1] or 1, stretch and stretch[2] - 1 or 0 do
+            local leg = geometry.legs[index]
+            if leg and leg.length > 0 then
+                local vertices = {}
+                for i, point in ipairs(leg) do
+                    vertices[i] = Anchor(point[1], point[2])
+                    path[#path + 1] = point
+                end
+                Stroke(vertices, 14, gold[1], gold[2], gold[3], .22)
+            end
+        end
+        local x, y, radius = Routing.ApproximateArea(path, mapWidth, mapHeight)
+        panel.area = x and { x, y, radius } or nil
+        panel.haze = panel.haze or {}
+        for ring, size in ipairs({ 1, .9, .8, .7 }) do   -- faint stacked discs give the circle a soft edge
+            local disc = panel.haze[ring]
+            if not disc and x then
+                disc = strokeLayer:CreateTexture(nil, "BACKGROUND", nil, -8 + ring)
+                disc:SetTexture([[Interface\CharacterFrame\TempPortraitAlphaMask]])   -- smooth at any size
+                disc:SetVertexColor(gold[1], gold[2], gold[3], .11)
+                panel.haze[ring] = disc
+            end
+            if disc and x then
+                local width = radius * 2 * size * (options.strokeParent and scale or 1)
+                disc:SetSize(width, width)
+                disc:ClearAllPoints(); disc:SetPoint("CENTER", Anchor(x, y), "CENTER")
+                disc:Show()
+            elseif disc then
+                disc:Hide()
             end
         end
         for _, index in ipairs(geometry.order) do
@@ -256,16 +341,30 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
                         marker.back:SetVertexColor(.13, .08, .06)
                         marker.icon = marker:CreateTexture(nil, "OVERLAY")
                         marker.icon:SetPoint("CENTER")
-                        marker:SetScript("OnClick", function(self) panel:ChooseStop(self.index) end)
-                        UI.Tip(marker, function(self) return self.point.name end, function(self) return self.point.note end)
+                        marker:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                        marker:SetScript("OnClick", function(self, button)
+                            if button == "RightButton" then
+                                if options.onContext then options.onContext(self, self.point) end
+                            else
+                                panel:ChooseStop(self.index)
+                            end
+                        end)
+                        UI.Tip(marker, function(self) return self.point.name end, function(self)
+                            local note = self.point.note
+                            if not (self.point.boss or self.point.quest) then return note end
+                            return (note and (note .. "\n\n") or "") .. "Right-click for more."
+                        end)
                         panel.markers[used] = marker
                     end
                     marker.index, marker.point = i, point
                     local texture, size, tint = MarkerVisual(point)
                     local active = i == panel.step
-                    marker:SetSize((size + (active and 5 or 0)) / glyphScale, (size + (active and 5 or 0)) / glyphScale)
-                    marker.back:SetSize((size - 4) / glyphScale, (size - 4) / glyphScale)
-                    marker.icon:SetSize((size - 10) / glyphScale, (size - 10) / glyphScale)
+                    -- Icons grow with the zoom (up to twice the size), so a close look shows what each one is.
+                    local grow = panel.symbolGrow or 1
+                    local outer = (size + (active and 5 or 0)) * grow / glyphScale
+                    marker:SetSize(outer, outer)
+                    marker.back:SetSize((size - 4) * grow / glyphScale, (size - 4) * grow / glyphScale)
+                    marker.icon:SetSize((size - 10) * grow / glyphScale, (size - 10) * grow / glyphScale)
                     if active then marker.rim:SetVertexColor(1, .84, .43)
                     else marker.rim:SetVertexColor(unpack(tint)) end
                     marker.icon:SetTexture(texture)
@@ -275,7 +374,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
                     occupied[key] = shared + 1
                     local offset = shared % 2 == 1 and math.ceil(shared / 2) or -shared / 2
                     marker:ClearAllPoints()
-                    marker:SetPoint("CENTER", Anchor(x, y, offset * 17 / scale), "CENTER")
+                    marker:SetPoint("CENTER", Anchor(x, y, offset * 17 * grow / scale), "CENTER")
                     marker:Show()
                 else
                     painter:Dot(x * mapWidth, -y * mapHeight, 15, point.source == "native" and .58 or .96, .76, .33, 1)
@@ -287,10 +386,19 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         strokeLayer:Show()
         overlay:Show()
     end
+    function panel:RevealArea()
+        local haze = self.haze
+        if not haze then return end
+        R.Experience.Motion.Play(haze, "area", { duration = .5, ease = "out", rank = R.Experience.Motion.RANK.environment,
+            apply = function(discs, value) for _, disc in ipairs(discs) do disc:SetAlpha(value) end end })
+    end
+    function panel:Redraw()
+        if self.points and self:IsShown() then DrawMap() end
+    end
     function panel:SizeMapSymbols(scale)
         if not options.overlay or self.symbolScale == scale then return end
         self.symbolScale = scale
-        cursor:SetSize(23, 23)
+        cursor:SetSize(30, 30)
         if self.points and self:IsShown() then DrawMap() end
     end
     local function TrackFloor(floor)
@@ -307,6 +415,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         local onFloor = point and (panel.plan and panel.plan.textOnly or point.floor == panel.floor
             or not keepFloor and TrackFloor(point.floor))
         DrawMap()
+        HideTrail()
         cursor:SetShown(onFloor and point.x ~= nil and (not options.overlay or panel.playing) or false)
         if point then
             if cursor:IsShown() then Position(cursorAnchor, point.x, point.y) end
@@ -368,10 +477,19 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
             end
             panel.elapsed = passed
             if cursor:IsShown() and not (R.NavPrefs and R.NavPrefs.ReducedMotion()) then
-                local x, y, angle = Routing.PreviewSample(panel.previewLeg, passed / secondsPerStop, canvas:GetWidth(), canvas:GetHeight())
+                local progress = passed / secondsPerStop
+                local x, y = Routing.PreviewSample(panel.previewLeg, progress, canvas:GetWidth(), canvas:GetHeight())
                 if x then
-                    if cursor.SetRotation then cursor:SetRotation(angle or 0) end
                     Position(cursorAnchor, x, y)
+                    for i, mark in ipairs(trail) do
+                        local behind = progress - i * .07
+                        local bx, by
+                        if behind > 0 then
+                            bx, by = Routing.PreviewSample(panel.previewLeg, behind, canvas:GetWidth(), canvas:GetHeight())
+                        end
+                        if bx then Position(mark.anchor, bx, by) end
+                        mark.dot:SetShown(bx ~= nil)
+                    end
                 end
             end
         end)
@@ -675,12 +793,12 @@ local function PaintPopout(map, id)
     map.atlasFloor = map.atlasArt and floor
     A.Cartography.PaintLandmarks(map, map.canvas, map.inst, nil, nil, false)
     map.canvas:SetShown(not map.landmarkMode)
-    map.mapControls:SetShown(floor ~= nil and not map.landmarkMode)
+    map.mapControls:SetShown(floor ~= nil and not map.landmarkMode and not map.compact)
     map.stops:SetShown(map.landmarkMode == true)
     map.approachToggle:SetShown(not (selected and selected.unavailable) and (selected ~= nil or map.backdrop ~= nil))
     map.approachToggle:SetText(map.landmarkMode and (map.hasInterior and "Dungeon map" or "Entrance map") or "Route stops")
-    map.guidance:SetPoint("RIGHT", map.approachToggle:IsShown() and -131 or -27, 0)
-    map.floorName:SetPoint("RIGHT", map.approachToggle:IsShown() and -241 or -139, 0)
+    map.guidance:SetPoint("RIGHT", map.approachToggle:IsShown() and -209 or -105, 0)
+    map.floorName:SetPoint("RIGHT", map.approachToggle:IsShown() and -319 or -217, 0)
     local selectableFloors = #map.floors > 1 and not map.landmarkMode
     map.floorSelect:SetShown(selectableFloors)
     map.floorName:SetShown(not selectableFloors)
@@ -688,6 +806,7 @@ local function PaintPopout(map, id)
         and A.DungeonPosition.BindMap(map.inst.instance, floor, selected ~= nil and not floor.atlasOnly) or nil
     if not floor then
         for _, tile in ipairs(map.tiles) do tile:Hide() end
+        if map.twin then map.twin:Hide() end
         if not map.browseStops or not (selected or map.backdrop) then map.canvas:SetSize(MAP_W, MAP_H) end
         local label = selected and selected.unavailable and selected[2] or nil
         map.floorName:SetText(label and FloorLabel(map, label, "Interior map unavailable")
@@ -705,6 +824,7 @@ local function PaintPopout(map, id)
         local texture = map.tiles[i] or map.canvas:CreateTexture(nil, "ARTWORK")
         map.tiles[i] = texture
         local piece = floor.pieces and floor.pieces[i]
+        texture.file = nil
         if piece then
             local x, y, w, h = unpack(piece)
             texture:ClearAllPoints(); texture:SetPoint("TOPLEFT", x, -y); texture:SetSize(w, h)
@@ -716,6 +836,7 @@ local function PaintPopout(map, id)
             local visible = file ~= 0 and x1 > x0 and y1 > y0
             if visible then
                 texture:ClearAllPoints(); texture:SetPoint("TOPLEFT", map.canvas, "TOPLEFT", x0 - left, top - y0); texture:SetSize(x1 - x0, y1 - y0)
+                texture.file = file
                 texture:SetTexture(file); texture:SetDrawLayer("ARTWORK", 0)
                 texture:SetTexCoord((x0 - x) / tileWidth, (x1 - x) / tileWidth, (y0 - y) / tileHeight, (y1 - y) / tileHeight)
             end
@@ -723,6 +844,16 @@ local function PaintPopout(map, id)
         end
     end
     for i = tileCount + 1, #map.tiles do map.tiles[i]:Hide() end
+    -- The live client can leave the first tile of this window undrawn, so a second copy of it sits underneath.
+    local first = tileCount > 0 and map.tiles[1]
+    if first and first:IsShown() and first.file then
+        local twin = map.twin or map.canvas:CreateTexture(nil, "ARTWORK", nil, -1)
+        map.twin = twin
+        twin:ClearAllPoints(); twin:SetAllPoints(first)
+        twin:SetTexture(first.file); twin:SetTexCoord(first:GetTexCoord()); twin:Show()
+    elseif map.twin then
+        map.twin:Hide()
+    end
     if map.atlasArt then
         map.floorName:SetText(map.atlasArt.detail)
     elseif selected then
@@ -768,19 +899,21 @@ local function BuildPopout()
         handle:EnableMouse(true); handle:RegisterForDrag("LeftButton")
         handle:SetScript("OnDragStart", function() if not store.Get("routeMapLocked") then frame:StartMoving() end end)
         handle:SetScript("OnDragStop", function()
-            if store.Get("routeMapLocked") then return end
-            frame:StopMovingOrSizing()
-            local x, y = frame:GetCenter()
-            local cx, cy = UIParent:GetCenter()
-            local scale = frame:GetScale()
-            if x and y and cx and cy then
-                store.Set("routeMapX", x * scale - cx); store.Set("routeMapY", y * scale - cy)
-            end
+            if not store.Get("routeMapLocked") then frame:FinishMove() end
         end)
+    end
+    function frame:FinishMove()
+        self:StopMovingOrSizing()
+        local x, y = self:GetCenter()
+        local cx, cy = UIParent:GetCenter()
+        local scale = self:GetScale()
+        if x and y and cx and cy then
+            store.Set("routeMapX", x * scale - cx); store.Set("routeMapY", y * scale - cy)
+        end
     end
     frame.tiles = {}
     frame.view = CreateFrame("Frame", nil, frame)
-    frame.view:SetPoint("TOPLEFT", 8, -8); frame.view:SetPoint("BOTTOMRIGHT", -8, 96)
+    frame.view:SetPoint("TOPLEFT", 8, -8); frame.view:SetPoint("BOTTOMRIGHT", -8, 116)
     if frame.view.SetClipsChildren then frame.view:SetClipsChildren(true) end
     frame.view:EnableMouse(true); frame.view:EnableMouseWheel(true)
     frame.view.face = R.CraftLook.PanelFace(frame.view, "espresso")
@@ -801,6 +934,7 @@ local function BuildPopout()
     local strip = CreateFrame("Frame", nil, frame.view)
     strip:SetPoint("TOPLEFT", 7, -7); strip:SetPoint("TOPRIGHT", -34, -7); strip:SetHeight(24)
     strip:SetFrameLevel(frame.canvas:GetFrameLevel() + 8)
+    frame.strip = strip
     frame.floorName = UI.Text(strip, 14, "strong", UI.IVORY)
     frame.floorName:SetPoint("LEFT", 7, 0); frame.floorName:SetPoint("RIGHT", -7, 0)
     MakeDraggable(strip)   -- no panel behind it: the buttons float over the view
@@ -815,8 +949,13 @@ local function BuildPopout()
         local scale = A.Cartography.Layout(self, self.mapViewport, self.canvas)
         if scale and self.symbolScale ~= scale then
             self.symbolScale = scale
-            if self.panel then self.panel:SizeMapSymbols(scale) end
-            for _, marker in ipairs(self.atlasMarkers or {}) do marker:SetSize(24 / scale, 24 / scale) end
+            self.symbolGrow = math.max(1, math.min(2, math.sqrt(self.zoom or 1)))
+            if self.panel then
+                self.panel.symbolGrow = self.symbolGrow
+                self.panel:SizeMapSymbols(scale)
+            end
+            local size = 24 * self.symbolGrow / scale
+            for _, marker in ipairs(self.atlasMarkers or {}) do marker:SetSize(size, size) end
         end
     end
     function frame:ResetView()
@@ -845,6 +984,10 @@ local function BuildPopout()
     frame.view:SetScript("OnMouseWheel", function(_, delta) if not frame.landmarkMode then frame:Zoom(delta, true) end end)
     frame.view:SetScript("OnMouseDown", function(view, button)
         if button ~= "LeftButton" or frame.landmarkMode then return end
+        if frame.compact and frame.zoom <= 1 then
+            if not store.Get("routeMapLocked") then frame.moving = true; frame:StartMoving() end
+            return
+        end
         local lastX, lastY = Pointer()
         view:SetScript("OnUpdate", function(self)
             if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then self:SetScript("OnUpdate", nil); return end
@@ -855,7 +998,10 @@ local function BuildPopout()
             lastX, lastY = x, y
         end)
     end)
-    frame.view:SetScript("OnMouseUp", function(view) view:SetScript("OnUpdate", nil) end)
+    frame.view:SetScript("OnMouseUp", function(view)
+        view:SetScript("OnUpdate", nil)
+        if frame.moving then frame.moving = false; frame:FinishMove() end
+    end)
     local mapControls = CreateFrame("Frame", nil, frame.view)
     frame.mapControls = mapControls
     mapControls:SetPoint("TOPRIGHT", -6, -36); mapControls:SetSize(34, 126)
@@ -922,7 +1068,10 @@ local function BuildPopout()
         "Dungeon, guide actions, appearance and behavior.")
     UI.Icon(frame.gear.icon, "reminderTest", 22); UI.Icon(frame.gear.hl, "reminderTest", 22)   -- "Checklist" in the art picker
     frame.gear:SetPoint("RIGHT", -1, 0)
-    frame.approachToggle:SetPoint("RIGHT", frame.gear, "LEFT", -4, 0)
+    frame.collapse = UI.Button(strip, "Compact", nil, nil, 74, 24, function() frame:SetCompact(true) end)
+    frame.collapse:SetPoint("RIGHT", frame.gear, "LEFT", -4, 0)
+    UI.Tip(frame.collapse, "Compact view", "Shrink to the map, with the next boss and step controls on top of it.")
+    frame.approachToggle:SetPoint("RIGHT", frame.collapse, "LEFT", -4, 0)
     UI.Tip(frame.approachToggle, function()
         if not frame.landmarkMode then return "Browse all route stops" end
         return frame.hasInterior and "Return to the dungeon map" or "View the outdoor entrance"
@@ -987,15 +1136,23 @@ local function BuildPopout()
         end
         self.playerX, self.playerY = x, y
         A.Cartography.PaintPlayer(player, self.canvas, x, y, facing, "tank", selectedID)
-        local status
+        self.center:SetShown(player:IsShown() or liveFloor ~= nil)   -- nothing to find without a position
+        local status, area
         if not player:IsShown() and sample and self.inst and sample.instance == self.inst.instance and not self.landmarkMode then
             status = service.MapStatus(sample, liveFloor, reportedFloor, selectedID)
+            area = service.AreaLabel(sample, self.inst.instance)
         end
-        local area = status and service.AreaLabel(sample, self.inst.instance)
-        local showArea = status ~= nil or area ~= nil
+        local showArea = not self.compact and (status ~= nil or area ~= nil or self.stretchText ~= nil)
         if showArea ~= areaCard:IsShown() then
             areaCard:SetShown(showArea)
-            self.mapViewport:SetPoint("BOTTOMRIGHT", -42, showArea and 31 or 7)
+            if not self.compact then self.mapViewport:SetPoint("BOTTOMRIGHT", -42, showArea and 31 or 7) end
+        end
+        if self.stretchText and not player:IsShown() and not self.landmarkMode then
+            status, area = nil, self.stretchText
+            if not self.compact and not areaCard:IsShown() then
+                areaCard:Show()
+                self.mapViewport:SetPoint("BOTTOMRIGHT", -42, 31)
+            end
         end
         UI.Set(self.positionStatus, status or "")
         UI.Set(self.areaLabel, area or "")
@@ -1009,6 +1166,72 @@ local function BuildPopout()
         end
     end
 
+    -- Boss kills are all the game tells us about where the group has got to inside a dungeon.
+    local function CurrentRun(inst)
+        local runs = A.Runs
+        local run = runs and runs.inside and runs.Current()
+        local content = run and inst and runs.Content(run)
+        if content and content.id == inst.id then return run end
+    end
+    function frame:Killed(point)
+        local run = point.boss and CurrentRun(self.inst)
+        local boss = run and A.Content.BossByKey(self.inst, point.boss)
+        local kill = boss and A.Runs.BossKill(run, boss)
+        if kill then return kill, boss, run end
+        return nil, boss
+    end
+    function frame:FollowKills()
+        local panel = self.panel
+        local points = panel.points or {}
+        local latest, latestKill, latestBoss, run
+        for i, point in ipairs(points) do
+            local kill, boss, current = self:Killed(point)
+            if kill and (not latestKill or kill.t >= latestKill.t) then latest, latestKill, latestBoss, run = i, kill, boss, current end
+        end
+        local target
+        if latest then
+            for _, from in ipairs({ latest + 1, 1 }) do
+                for i = from, #points do
+                    if points[i].boss and not self:Killed(points[i]) then target = i; break end
+                end
+                if target then break end
+            end
+        end
+        local nextBoss = target and A.Content.BossByKey(self.inst, points[target].boss)
+        panel.stretch = target and { math.min(latest, target), math.max(latest, target) } or nil
+        self.stretchText = nextBoss and ("Roughly between %s and %s"):format(latestBoss.name, nextBoss.name) or nil
+        local key = latest and ("%s:%d:%s"):format(tostring(run.id), latest, tostring(latestKill.t))
+        local moved = key ~= self.killKey
+        self.killKey = key
+        -- A new kill moves the step once; the step controls are the player's until the next one. While the window
+        -- follows the Dungeon Tracker, the Tracker owns the step.
+        if moved and key and not self.follow and latest < #points then panel:ChooseStop(latest + 1)
+        else panel:Redraw() end
+        if moved and key then panel:RevealArea() end
+        self:Position(A.DungeonPosition and A.DungeonPosition.Snapshot(), true)
+    end
+
+    -- Right-click on a map icon: what the Adventure Journal knows about it.
+    function frame.openMarkerMenu(marker, point)
+        local inst = frame.inst
+        local boss = point.boss and A.Content.BossByKey(inst, point.boss)
+        local function Journal(tab, key)
+            A.Open("journal", { instance = inst.id, tab = tab, boss = key })
+        end
+        local entries = {}
+        if boss then
+            entries[1] = { text = boss.name, header = true }
+            entries[2] = { text = "Boss description", action = function() Journal("bosses", boss.key) end }
+            entries[3] = { text = "Loot table", action = function() Journal("loot", boss.key) end }
+        elseif point.quest then
+            entries[1] = { text = "Quest plan", action = function() OpenRouteStep(inst, point) end }
+        else
+            return
+        end
+        entries[#entries + 1] = { text = "Adventure Guide", action = function() Journal("overview") end }
+        UI.Menu(marker, "Map icon", entries, 236)
+    end
+
     frame.panel = Routing.NewTankPanel(frame, frame.canvas, function(id)
         if not PaintPopout(frame, id) then return false end
         frame:ResetView()
@@ -1018,6 +1241,7 @@ local function BuildPopout()
     end, function(point) OpenRouteStep(frame.inst, point); frame:Hide() end, {
         overlay = true,
         strokeParent = frame.mapViewport,
+        onContext = function(marker, point) frame.openMarkerMenu(marker, point) end,
         onStep = function(step) if frame.follow then A.Tracker.SetRouteStep(step) end end,
         onPlay = function() frame.follow = false; frame:UpdateGuidance() end,
         onPlanChanged = function() frame.follow = false end,
@@ -1042,12 +1266,18 @@ local function BuildPopout()
             frame.floorSelect:Refresh()
             local upcoming
             for i = panel.step, #panel.points do
-                if panel.points[i].boss then upcoming = panel.points[i]; break end
+                if panel.points[i].boss and not frame:Killed(panel.points[i]) then upcoming = panel.points[i]; break end
             end
             UI.Set(frame.boss, upcoming and upcoming.name or "No further bosses listed")
             local boss = upcoming and A.Content.BossByKey(frame.inst, upcoming.boss)
             frame.bossIcon:SetShown(boss ~= nil)
             if boss then UI.EncounterPortrait(frame.bossIcon, boss, frame.inst) end
+            frame.upcoming = upcoming
+            UI.Set(frame.miniBoss, upcoming and upcoming.name or "")
+            frame.miniBossIcon:SetShown(boss ~= nil)
+            if boss then UI.EncounterPortrait(frame.miniBossIcon, boss, frame.inst) end
+            frame.miniCaption:SetText(("Step %d of %d"):format(point and panel.step or 0, #panel.points))
+            frame:SizeMiniBoss()
             local icon = point and MarkerVisual(point)
             frame.pullIcon:SetShown(icon ~= nil)
             if icon then frame.pullIcon:SetTexture(icon) end
@@ -1058,19 +1288,19 @@ local function BuildPopout()
             frame.pullLabel:SetPoint("RIGHT", canRead and -81 or -8, 0)
             frame:PaintStops()
             panel.caption:SetText(("Step %d of %d"):format(point and panel.step or 0, #panel.points))
-            frame.progress:SetWidth(math.max(1, (panel.step - 1) / math.max(1, #panel.points - 1) * frame.progressTrack:GetWidth()))
+            frame.progress:SetValue((panel.step - 1) / math.max(1, #panel.points - 1) * 100)
             frame:UpdateGuidance()
         end,
     })
     local panel = frame.panel
-    panel:ClearAllPoints(); panel:SetPoint("BOTTOMLEFT", 8, 8); panel:SetPoint("BOTTOMRIGHT", -8, 8); panel:SetHeight(80)
+    panel:ClearAllPoints(); panel:SetPoint("BOTTOMLEFT", 8, 8); panel:SetPoint("BOTTOMRIGHT", -8, 8); panel:SetHeight(100)
     local function Place(region, point, relative, relativePoint, x, y, w, h)
         region:ClearAllPoints(); region:SetPoint(point, relative, relativePoint, x, y)
         if w then region:SetWidth(w) end
         if h then region:SetHeight(h) end
     end
     local guidance = CreateFrame("Frame", nil, panel)
-    guidance:SetPoint("TOPLEFT", 7, -6); guidance:SetPoint("BOTTOMRIGHT", panel, "BOTTOM", -21, 7)
+    guidance:SetPoint("TOPLEFT", 7, -6); guidance:SetPoint("BOTTOMRIGHT", panel, "BOTTOM", 4, 7)
     local bossCard = CreateFrame("Frame", nil, panel)
     bossCard:SetPoint("TOPLEFT", guidance, "TOPRIGHT", 6, 0)
     bossCard:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -151, 7)
@@ -1091,20 +1321,12 @@ local function BuildPopout()
     frame.bossIcon = bossCard:CreateTexture(nil, "ARTWORK")
     frame.bossIcon:SetPoint("TOPLEFT", 8, -28); frame.bossIcon:SetSize(33, 33)
     frame.boss = UI.Text(bossCard, 16, "strong", UI.IVORY, true)
-    frame.boss:SetPoint("TOPLEFT", 47, -28); frame.boss:SetHeight(48)
+    frame.boss:SetPoint("TOPLEFT", 47, -26); frame.boss:SetHeight(60)
     UI.FillWidth(frame.boss, bossCard, 53)
     frame.boss:SetJustifyV("TOP")
     panel.noteScroll:SetParent(guidance)
-    Place(panel.noteScroll, "TOPLEFT", guidance, "TOPLEFT", 8, -28)
-    panel.noteScroll:SetPoint("BOTTOMRIGHT", guidance, "BOTTOMRIGHT", -6, 4)
-    -- The cue text scrolls with the wheel; the bar itself is implied, so it is invisible and takes no clicks.
-    local bar = panel.noteScroll.ScrollBar
-    if bar then
-        bar:SetAlpha(0); bar:EnableMouse(false)
-        for _, arrow in ipairs({ bar.ScrollUpButton, bar.ScrollDownButton }) do
-            if arrow then arrow:EnableMouse(false) end
-        end
-    end
+    Place(panel.noteScroll, "TOPLEFT", guidance, "TOPLEFT", 8, -27)
+    panel.noteScroll:SetPoint("BOTTOMRIGHT", guidance, "BOTTOMRIGHT", -18, 4)
     local function NoteWidth(_, w)
         local child = panel.noteScroll:GetScrollChild()
         child:SetWidth(math.max(1, w)); panel.note:SetWidth(math.max(1, w))
@@ -1118,10 +1340,10 @@ local function BuildPopout()
     panel.caption = UI.Text(controls, 16, "strong", UI.IVORY)
     panel.caption:SetPoint("TOPLEFT", 5, -4); panel.caption:SetSize(129, 17)
     panel.caption:SetJustifyH("CENTER")
-    frame.progressTrack = R.Look.Solid(controls, "ARTWORK", { .22, .15, .07 }, 1)
-    frame.progressTrack:SetPoint("TOPLEFT", 7, -23); frame.progressTrack:SetSize(125, 4)
-    frame.progress = R.Look.Solid(controls, "OVERLAY", { .94, .55, .18 }, 1)
-    frame.progress:SetPoint("LEFT", frame.progressTrack, "LEFT"); frame.progress:SetSize(1, 4)
+    local progressContext = R.QuietForged.Context(frame)
+    frame.progressTrack, frame.progress = R.DesignComponents.Progress(progressContext, controls, 125, 9,
+        { progressContext:Color("accentText") }, 0, false)
+    frame.progressTrack:SetPoint("TOPLEFT", 7, -22)
     frame.guidance = UI.Button(strip, "Track run", nil, nil, 104, 24, function()
         if frame.follow then
             frame.follow = false
@@ -1153,18 +1375,134 @@ local function BuildPopout()
         widget:SetParent(hidden)
     end
 
-    local resize = CreateFrame("Button", nil, frame)
-    resize:SetPoint("BOTTOMRIGHT", -2, 1); resize:SetSize(19, 17)
-    resize:SetNormalTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Up]])
-    resize:SetHighlightTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Highlight]])
-    resize:SetScript("OnMouseDown", function() if not store.Get("routeMapLocked") then frame:StartSizing("BOTTOMRIGHT") end end)
-    resize:SetScript("OnMouseUp", function()
-        if store.Get("routeMapLocked") then return end
-        frame:StopMovingOrSizing()
-        store.Set("routeMapWidth", math.floor(frame:GetWidth() + .5))
-        store.Set("routeMapHeight", math.floor(frame:GetHeight() + .5))
+    local atlasNote, SizeGuidance   -- built below
+    -- Compact view: the window is the map, with the next boss and the step controls laid over it.
+    local function Overlay(height)
+        local card = CreateFrame("Frame", nil, frame)
+        card.face = R.CraftLook.PanelFace(card, "card")
+        card:SetHeight(height); card:SetFrameLevel(frame.canvas:GetFrameLevel() + 12)
+        card:EnableMouse(true); card:Hide()
+        return card
+    end
+    local miniBoss = Overlay(30)
+    miniBoss:SetPoint("TOPLEFT", 7, -7)
+    MakeDraggable(miniBoss)
+    frame.miniBossIcon = miniBoss:CreateTexture(nil, "ARTWORK")
+    frame.miniBossIcon:SetPoint("LEFT", 4, 0); frame.miniBossIcon:SetSize(24, 24)
+    frame.miniBoss = UI.Text(miniBoss, 13, "strong", UI.IVORY)
+    frame.miniBoss:SetPoint("LEFT", 33, 0); frame.miniBoss:SetPoint("RIGHT", -6, 0)
+    UI.Tip(miniBoss, "Next boss", function()
+        local name = frame.upcoming and frame.upcoming.name
+        return frame.stretchText and name and (name .. "\n" .. frame.stretchText) or name
     end)
-    local material = { frame, panel, frame.view, guidance, bossCard, controls, areaCard }
+    local miniSteps = Overlay(36)
+    miniSteps:SetWidth(218); miniSteps:SetPoint("BOTTOM", 0, 7)
+    MakeDraggable(miniSteps)
+    frame.miniCaption = UI.Text(miniSteps, 13, "strong", UI.IVORY)
+    frame.miniCaption:SetPoint("RIGHT", -38, 0); frame.miniCaption:SetWidth(74); frame.miniCaption:SetJustifyH("CENTER")
+    UI.Tip(miniSteps, function() return frame.pullLabel:GetText() end, function() return panel.note:GetText() end)
+    local expand = UI.Button(frame, "Expand", nil, nil, 66, 22, function() frame:SetCompact(false) end)
+    expand:SetPoint("TOPRIGHT", close, "TOPLEFT", -4, 0)
+    expand:SetFrameLevel(frame.canvas:GetFrameLevel() + 12); expand:Hide()
+    frame.expand, frame.miniBossCard, frame.miniSteps = expand, miniBoss, miniSteps
+
+    local function PlaceSteps(compact)
+        for _, button in ipairs({ panel.back, panel.play, panel.next }) do button:SetParent(compact and miniSteps or controls) end
+        if compact then
+            Place(panel.back, "LEFT", miniSteps, "LEFT", 4, 0, 27, 28)
+            Place(panel.play, "LEFT", miniSteps, "LEFT", 33, 0, 68, 28)
+            Place(panel.next, "RIGHT", miniSteps, "RIGHT", -4, 0, 27, 28)
+        else
+            Place(panel.back, "BOTTOMLEFT", controls, "BOTTOMLEFT", 5, 6, 27, 29)
+            Place(panel.play, "BOTTOMLEFT", controls, "BOTTOMLEFT", 34, 6, 71, 29)
+            Place(panel.next, "BOTTOMRIGHT", controls, "BOTTOMRIGHT", -5, 6, 27, 29)
+        end
+    end
+    function frame:SizeMiniBoss()
+        miniBoss:SetShown(self.compact == true and not self.atlasOnly and self.upcoming ~= nil)
+        local text = self.miniBoss:GetStringWidth() or 0
+        miniBoss:SetWidth(math.max(80, math.min(text + 44, self:GetWidth() - 118)))
+    end
+    -- Everything the two views arrange differently. SetAtlasOnly ends here, so a repaint cannot bring a card back.
+    function frame:Arrange()
+        local compact, atlasOnly = self.compact, self.atlasOnly
+        strip:SetShown(not compact)
+        expand:SetShown(compact == true)
+        miniSteps:SetShown(compact == true and not atlasOnly)
+        self:SizeMiniBoss()
+        self.view:ClearAllPoints()
+        self.mapViewport:ClearAllPoints()
+        if compact then
+            self.view:SetPoint("TOPLEFT", 3, -3); self.view:SetPoint("BOTTOMRIGHT", -3, 3)
+            self.mapViewport:SetPoint("TOPLEFT", 2, -2)
+            self.mapViewport:SetPoint("BOTTOMRIGHT", -2, atlasOnly and 2 or 38)   -- the step controls sit below the map
+            areaCard:Hide(); atlasNote:Hide(); self.mapControls:Hide()
+            panel.face:SetShown(false); panel.face.rim:SetShown(false); guidance:Hide(); bossCard:Hide(); controls:Hide()
+        else
+            self.view:SetPoint("TOPLEFT", 8, -8); self.view:SetPoint("BOTTOMRIGHT", -8, atlasOnly and 38 or 116)
+            self.mapViewport:SetPoint("TOPLEFT", 6, -33)
+            self.mapViewport:SetPoint("BOTTOMRIGHT", -42, areaCard:IsShown() and 31 or 7)
+            panel.face:SetShown(not atlasOnly); panel.face.rim:SetShown(not atlasOnly)
+            guidance:SetShown(not atlasOnly); controls:SetShown(not atlasOnly); atlasNote:SetShown(atlasOnly == true)
+            self.mapControls:SetShown(self.canvas:IsShown() and self.floor ~= nil or self.canvas:IsShown() and self.backdrop ~= nil)
+            SizeGuidance()
+        end
+    end
+    local function Fit()
+        local compact = frame.compact
+        if compact then frame:SetResizeBounds(270, 180, 640, 520) else frame:SetResizeBounds(480, 340, 960, 800) end
+        frame:SetSize(store.Get(compact and "routeMapMiniWidth" or "routeMapWidth"),
+            store.Get(compact and "routeMapMiniHeight" or "routeMapHeight"))
+    end
+    function frame:SetCompact(compact)
+        if compact == (self.compact == true) then return end
+        local x, y = self:GetCenter()
+        local ux = UIParent:GetCenter()
+        local width, height, scale = self:GetWidth(), self:GetHeight(), self:GetScale()
+        store.Set("routeMapCompact", compact)
+        self.compact = compact
+        PlaceSteps(compact)
+        Fit()
+        -- The top edge and the side nearer the screen edge stay where they are.
+        if x and y and ux then
+            local side = x * scale >= ux and 1 or -1
+            x, y = x + side * (width - self:GetWidth()) / 2, y + (height - self:GetHeight()) / 2
+            local cx, cy = UIParent:GetCenter()
+            self:ClearAllPoints()
+            self:SetPoint("CENTER", UIParent, "CENTER", (x * scale - cx) / scale, (y * scale - cy) / scale)
+            store.Set("routeMapX", x * scale - cx); store.Set("routeMapY", y * scale - cy)
+        end
+        if compact and self.hasInterior then self.browseStops = false end
+        PaintPopout(self, self.floor and self.floor[1] or self.backdrop and self.backdrop[1])
+        self:Arrange()
+        self:ResetView()
+        panel:Refresh(true, true)
+        self:Position(A.DungeonPosition and A.DungeonPosition.Snapshot(), true)
+    end
+    frame.RestoreSize = function()
+        frame.compact = store.Get("routeMapCompact") == true
+        PlaceSteps(frame.compact)
+        Fit()
+        frame:Arrange()
+    end
+
+    -- The shared Design Studio grip, kept above the map and every card so the whole of it takes the pointer.
+    local resize = R.DesignComponents.ResizeGrip(R.QuietForged.Context(frame), frame, function(sizing)
+        if sizing then
+            if store.Get("routeMapLocked") then return end
+            frame.sizing = true
+            frame:StartSizing("BOTTOMRIGHT")
+        elseif frame.sizing then
+            frame.sizing = false
+            frame:FinishMove()   -- resizing moves the centre the position is saved by
+            store.Set(frame.compact and "routeMapMiniWidth" or "routeMapWidth", math.floor(frame:GetWidth() + .5))
+            store.Set(frame.compact and "routeMapMiniHeight" or "routeMapHeight", math.floor(frame:GetHeight() + .5))
+        end
+    end)
+    resize:SetSize(22, 22); resize:SetPoint("BOTTOMRIGHT", -1, 1)
+    resize:SetFrameLevel(frame:GetFrameLevel() + 40)
+    frame.resize = resize
+    local material = { frame, panel, frame.view, guidance, bossCard, controls, areaCard, frame.miniBossCard, frame.miniSteps }
     local function Appearance()
         frame:SetScale(store.Get("routeMapScale"))
         local opacity = store.Get("routeMapOpacity") / 100
@@ -1174,6 +1512,8 @@ local function BuildPopout()
         -- Idle fade: after routeMapFadeDelay seconds without the pointer over the window (or a pan in progress) it eases
         -- down to a faint level; the pointer coming back brings it up quickly.
         local idle, level = 0, 1
+        local Motion = R.Experience.Motion
+        Motion.Cancel(frame, "fade")
         frame:SetAlpha(1)
         frame:SetScript("OnUpdate", store.Get("routeMapFade") and function(self, elapsed)
             if self:IsMouseOver() or self.view:GetScript("OnUpdate") or UI.MenuShown() then idle = 0
@@ -1181,9 +1521,10 @@ local function BuildPopout()
             local faded = idle >= store.Get("routeMapFadeDelay")
             local target = faded and FADED_ALPHA or 1
             if level ~= target then
-                local step = elapsed / (faded and .8 or .15) * (1 - FADED_ALPHA)
-                level = faded and math.max(target, level - step) or math.min(target, level + step)
-                self:SetAlpha(level)
+                level = target
+                Motion.Play(self, "fade", { from = self:GetAlpha(), to = target, duration = faded and .8 or .15,
+                    ease = "out", rank = Motion.RANK.environment,
+                    apply = function(owner, value) owner:SetAlpha(value) end })
             end
         end or nil)
     end
@@ -1296,21 +1637,21 @@ local function BuildPopout()
     end, "Map floor")
     frame.floorSelect:SetPoint("LEFT", strip, "LEFT")
     UI.Tip(frame.floorSelect, "Map floor", function() return frame.floor and frame.floor[2] end)
-    local atlasNote = UI.Text(frame, 14, false, UI.MUTED)
+    atlasNote = UI.Text(frame, 14, false, UI.MUTED)
     atlasNote:SetPoint("BOTTOMLEFT", 12, 12); atlasNote:SetPoint("BOTTOMRIGHT", -12, 12)
     atlasNote:SetText("Atlas reference · No verified route guidance")
     atlasNote:Hide()
-    local function SizeGuidance()
+    function SizeGuidance()
         local width = frame:GetWidth()
         local narrow = width < 620
-        frame.floorSelect:SetWidth(math.min(246, width - 295))
-        bossCard:SetShown(not frame.atlasOnly and not narrow)
-        guidance:SetPoint("BOTTOMRIGHT", panel, narrow and "BOTTOMRIGHT" or "BOTTOM", narrow and -151 or -21, 7)
+        frame.floorSelect:SetWidth(math.max(1, math.min(246, width - 373)))
+        bossCard:SetShown(not frame.atlasOnly and not narrow and not frame.compact)
+        guidance:SetPoint("BOTTOMRIGHT", panel, narrow and "BOTTOMRIGHT" or "BOTTOM", narrow and -151 or 4, 7)
     end
     frame:HookScript("OnSizeChanged", SizeGuidance)
     function frame:SetAtlasOnly(atlasOnly)
         self.atlasOnly = atlasOnly
-        self.view:SetPoint("BOTTOMRIGHT", -8, atlasOnly and 38 or 96)
+        self.view:SetPoint("BOTTOMRIGHT", -8, atlasOnly and 38 or 116)
         self.guidance:SetShown(not atlasOnly)
         self.approachToggle:SetShown(not atlasOnly and not (self.floor and self.floor.unavailable)
             and (self.floor ~= nil or self.backdrop ~= nil))
@@ -1320,6 +1661,7 @@ local function BuildPopout()
         controls:SetShown(not atlasOnly)
         atlasNote:SetShown(atlasOnly)
         SizeGuidance()
+        self:Arrange()
     end
     frame.ApplyAppearance = Appearance
     frame:SetScript("OnHide", function(self)
@@ -1329,7 +1671,7 @@ local function BuildPopout()
         if A.DungeonPosition then A.DungeonPosition.Unsubscribe(self) end
         self:Position()
     end)
-    frame:SetSize(store.Get("routeMapWidth"), store.Get("routeMapHeight"))
+    frame.RestoreSize()
     Appearance()
     local x, y, scale = store.Get("routeMapX"), store.Get("routeMapY"), frame:GetScale()
     frame:SetPoint("CENTER", UIParent, "CENTER", (x or 210) / scale, (y or 0) / scale)
@@ -1347,6 +1689,7 @@ function Routing.ShowPopout(inst, floor, mode, step, detours)
     popout.hasInterior = data ~= nil or minimap ~= nil
     popout.browseStops = not popout.hasInterior
     popout.positionFloorHeld, popout.positionFloorState, popout.onPlayerFloor = floor ~= nil, nil, false
+    popout.killKey, popout.stretchText, popout.panel.stretch = nil, nil, nil
     popout.positionBindings = A.DungeonPosition.FloorBindings(inst.instance, data and data.floors or minimap and { minimap } or {})
     local activeMode, activeStep, activeDetours = A.Tracker.RoutePreview(inst)
     local chosen = #popout.floors > 0 and (floor or popout.floors[1][1]) or minimap and minimap[1] or nil
@@ -1364,7 +1707,11 @@ function Routing.ShowPopout(inst, floor, mode, step, detours)
             C_Timer.After(delay, function()
                 if not (popout and popout:IsShown() and popout.inst == inst and not popout.landmarkMode) then return end
                 for _, tile in ipairs(popout.tiles) do
-                    if tile:IsShown() then tile:Hide(); tile:Show() end
+                    if tile:IsShown() then
+                        -- Ask for the picture again: showing the same texture twice did not bring a missing one back.
+                        if tile.file then tile:SetTexture(nil); tile:SetTexture(tile.file) end
+                        tile:Hide(); tile:Show()
+                    end
                 end
                 popout.canvas:Hide(); popout.canvas:Show()
                 if popout.mapViewport.SetClipsChildren then
@@ -1387,6 +1734,7 @@ function Routing.ShowPopout(inst, floor, mode, step, detours)
         A.DungeonPosition.Subscribe(popout, function(sample) popout:Position(sample) end)
         popout:Position(A.DungeonPosition.Snapshot())
     end
+    popout:FollowKills()
     return popout
 end
 
@@ -1444,6 +1792,7 @@ end
 function Routing.SyncPopout()
     if not (popout and popout:IsShown()) then return end
     popout:UpdateGuidance()
+    popout:FollowKills()
     if not popout.follow then return end
     local mode, step, detours = A.Tracker.RoutePreview(popout.inst)
     if not mode then popout:Hide()
@@ -1457,7 +1806,7 @@ end
 function Routing.RefreshPopoutPreferences(key)
     if key=="routeAutoProgress" and A.Tracker then A.Tracker.Update() end
     if not popout then return end
-    if key=="routeMapWidth" or key=="routeMapHeight" then
+    if (key=="routeMapWidth" or key=="routeMapHeight") and not popout.compact then
         popout:SetSize(A.Store.Get("routeMapWidth"),A.Store.Get("routeMapHeight"))
     end
     if key=="routeMapFollowFloor" then popout.positionFloorHeld,popout.positionFloorState=false,nil end

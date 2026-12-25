@@ -70,6 +70,7 @@ S.DEFAULTS = {
     routeMapWidth = 620, routeMapHeight = 420, routeMapScale = 1, routeMapOpacity = 75, routeMapFade = false, routeMapFadeDelay = 6,
     routeMapX = false, routeMapY = false, routeMapLocked = false, routeMapFollow = false,
     routeMapFollowFloor = true, routeAutoProgress = true,
+    routeMapCompact = false, routeMapMiniWidth = 340, routeMapMiniHeight = 260,
     statTime = true, statGold = true, statDeaths = true, statWishlist = true, statLoot = true, statXP = false,
     statQuests = true, statWipes = true,
     summaryShown = true,      -- a compact summary card when a run ends
@@ -89,7 +90,8 @@ S.STRATA_SET = {}
 for _, name in ipairs(S.STRATA) do S.STRATA_SET[name] = true end
 S.LIMITS_UI = { trackerScale = { 0.6, 1.6 }, trackerOpacity = { 0, 100 }, trackerTextScale = { 60, 160 }, trackerPadding = { 0, 32 }, trackerFrameScale = { 25, 150 }, trackerX = { -4000, 4000 }, trackerY = { -4000, 4000 },
     routeMapWidth = { 480, 960 }, routeMapHeight = { 340, 800 }, routeMapScale = { .65, 1.25 }, routeMapOpacity = { 0, 100 }, routeMapFadeDelay = { 1, 120 },
-    routeMapX = { -4000, 4000 }, routeMapY = { -4000, 4000 } }
+    routeMapX = { -4000, 4000 }, routeMapY = { -4000, 4000 },
+    routeMapMiniWidth = { 270, 640 }, routeMapMiniHeight = { 180, 520 } }
 function S.Valid(key, value)
     local d = S.DEFAULTS[key]
     if d == nil then return false end
@@ -110,7 +112,7 @@ function S.Valid(key, value)
     if key == "trackerStrata" then return S.STRATA_SET[value] == true end
     if key == "trackerFont" then return Str(value, 120) ~= nil end
     if key == "trackerTextColor" then return type(value) == "string" and value:find("^%x%x%x%x%x%x%x%x$") ~= nil end
-    if key == "routeMapWidth" or key == "routeMapHeight" or key == "routeMapOpacity" or key == "routeMapFadeDelay" then
+    if key == "routeMapWidth" or key == "routeMapHeight" or key == "routeMapMiniWidth" or key == "routeMapMiniHeight" or key == "routeMapOpacity" or key == "routeMapFadeDelay" then
         return Int(value, S.LIMITS_UI[key][1], S.LIMITS_UI[key][2])
     end
     return type(value) == type(d)
