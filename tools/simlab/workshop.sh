@@ -57,10 +57,13 @@ WRONG_AT="Peacebloom shared by two recipes: need/in bags/still needed"
 export SIMLAB_EXTRA="TwichUI_Workshop"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
 
+# the one launch that also runs the two window audits: craft, or else the first named
+audit=craft
+[[ -z "${SIMLAB_ONLY:-}" || " $SIMLAB_ONLY " == *" craft "* ]] || audit="${selection[0]:-craft}"
 fixture() {  # name params
   # TwichUI_TestLab/Reach.lua is the reachability analysis the scenario's hit test and negative control use. It is wrapped in do..end so its
   # locals stay its own, and is read from the repository (the Lab addon is never loaded into the simulator).
-  { printf 'SIMLAB_PARAMS = %s\n' "$2"; cat "$SIMLAB_DIR/scenarios/lib.lua"; printf 'do\n'; cat "$REPO/TwichUI_TestLab/Reach.lua"; printf '\nend\n'
+  { printf 'SIMLAB_PARAMS = %s\n' "$2"; [ "$1" != "$audit" ] || printf 'SIMLAB_PARAMS.audit = true\n'; cat "$SIMLAB_DIR/scenarios/lib.lua"; printf 'do\n'; cat "$REPO/TwichUI_TestLab/Reach.lua"; printf '\nend\n'
     cat "$SIMLAB_DIR/scenarios/workshop.lua"; } > "$LAB/fixtures/workshop-$1.lua"
 }
 fixture overview '{ view = "overview" }'

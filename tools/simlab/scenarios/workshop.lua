@@ -277,6 +277,12 @@ end
 ---------------------------------------------------------------------------------------------------------------------------
 -- 1. Opening and navigation
 ---------------------------------------------------------------------------------------------------------------------------
+-- The two audits of the whole window cost four fifths of a launch and read the same whichever view a launch ends on, so
+-- one launch of a selection runs them (workshop.sh: params.audit).
+local function Audit(name, fn)
+    if params.audit then Lab.Step(name, fn) end
+end
+
 Lab.Step("open and navigate", function()
     Check("init", "workshop addon is not loaded before the first open", false, R.WorkshopLauncher.Loaded())
     Check("init", "no workshop window exists before the first open", "nil", tostring(rawget(_G, "TwichUIWorkshop")))
@@ -1585,7 +1591,7 @@ end)
 --   hover      the row's own OnEnter, run by the scenario: the painted art's state (shown, alpha, parent visible). Not a pointer, not how it looks.
 --   fit        measured string widths against the control's rectangle (the simulator draws addon fonts in Friz Quadrata: a structural check)
 ---------------------------------------------------------------------------------------------------------------------------
-Lab.Step("third pass: hit test, hover, fit, tooltips, status", function()
+Audit("third pass: hit test, hover, fit, tooltips, status", function()
     local W = R.Workshop
     local RC = R.TestLab.Reach
     local function Label(fr)   -- a frame's name, else a button's own text (synthetic text here), else its type
@@ -1817,7 +1823,7 @@ end)
 --   must read reachable, then blocked (naming the planted frame), then reachable again once the frame is gone. The same for a hoverable row.
 --   A working handler is not a reachable button: the planted overlay leaves the button enabled with its click script, and Click() still runs it.
 ---------------------------------------------------------------------------------------------------------------------------
-Lab.Step("reachability: planted overlay, hover rows, insets, clipping, tooltip", function()
+Audit("reachability: planted overlay, hover rows, insets, clipping, tooltip", function()
     local W = R.Workshop
     local RC = R.TestLab.Reach
     local function Label(fr)
@@ -2515,11 +2521,12 @@ Lab.Step("pose for the screenshot", function()
             job.Step = function() return false end
             return job
         end
-        R.Workshop.Strategy.Bump()
-        Tab("Opportunities")
-        -- the simulator runs a zero-delay timer again inside the same instant, so a job that never finishes would spin: no frame timer for this pose
+        -- the simulator runs a zero-delay timer again inside the same instant, so a job that never finishes would spin: no
+        -- frame timer for this pose, from before the tab is shown (it may plan a recipe already chosen)
         local realAfter = C_Timer.After
         C_Timer.After = function() end
+        R.Workshop.Strategy.Bump()
+        Tab("Opportunities")
         Click(Row(Lists().opps, "Copper Belt Buckle"), "choose Copper Belt Buckle")
         Check("display", "pose: Opportunities says it is planning, with no figures", "Planning... | ...", Txt(Opps().detail.strat.status) .. " | " .. Txt(Opps().detail.strat.pairs[1].v))
         C_Timer.After = realAfter

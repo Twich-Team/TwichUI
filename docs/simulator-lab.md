@@ -17,6 +17,9 @@ short set of views (named at the top of its script), one at a time for each core
 | Named views | `SIMLAB_ONLY="craft wrong" bash tools/simlab/run.sh workshop` |
 | One at a time | `SIMLAB_JOBS=1` |
 
+The two audits of the whole Workshop window (hit tests and reachability) are most of a launch's time and read the same in
+every view, so one launch of a selection runs them: `craft`, or else the first named.
+
 A change to one view should name it with `SIMLAB_ONLY` if the short set leaves it out.
 
 ## What it is
