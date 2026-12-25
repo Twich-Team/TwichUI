@@ -131,6 +131,26 @@ do   -- a length the client let us read replaces the listed one, and a later ear
     P.SetTracked({})
 end
 
+do   -- in a fight a wand shot marks every spell as cooling down: only what you cast starts
+    local mode = true
+    C_Spell.GetSpellCooldownDuration = function() return { HasSecretValues = function() return mode end,
+        GetTotalDuration = function() return 1.5 end } end
+    C_Spell.GetSpellName = function(id) return id == 7 and "Fade" or "Other" end
+    P.SetTracked({ { source = "spell", name = "Mind Blast", id = 8092 }, { source = "spell", name = "Fade", id = 586 } })
+    cooldown = { isActive = true, isEnabled = true }
+    P.Cast(8092)                                          -- the cast starts it, before the cooldown event
+    assert(P.entries[1].state == "riding" and P.entries[2].state == "idle")
+    log = {}; run("SPELL_UPDATE_COOLDOWN", true); assert(P.entries[2].state == "idle" and P.stats.notCast > 0)
+    run("settled", true); assert(P.entries[2].state == "idle")
+    run("SPELL_UPDATE_COOLDOWN", false); assert(P.entries[1].state == "idle")
+    run("SPELL_UPDATE_COOLDOWN", true); assert(P.entries[1].state == "idle")   -- the cast was used up
+    P.Cast(7)                                             -- another rank, known by its name
+    assert(P.entries[2].state == "riding")
+    P.Release(); mode = false                             -- a readable 1.5 seconds is never a cooldown
+    run("SPELL_UPDATE_COOLDOWN", true); assert(not P.Busy())
+    P.SetTracked({})
+end
+
 -- sample playback: every scenario plays through on a stub renderer, and finished abilities complete
 local done, view = 0, {}
 view.slots = setmetatable({}, { __index = function() return {} end })
