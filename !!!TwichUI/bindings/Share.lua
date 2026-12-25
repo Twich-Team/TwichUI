@@ -85,7 +85,7 @@ function SH.review(clean)
         if change.keeps then
             old, result = "your " .. change.keeps .. " keeps the key", "added, turned off"
         elseif change.game and not one.off then
-            old = "the game's " .. (_G["BINDING_NAME_" .. change.game] or change.game)
+            old = E.ActionWords(change.game)
         end
         if change.full then result = "not added: your list is full" end
         rows[#rows + 1] = { label = one.key .. "  " .. Label(one), key = "bind:" .. Bind.Signature(one), old = old, new = result }

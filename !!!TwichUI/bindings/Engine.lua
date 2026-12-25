@@ -170,6 +170,26 @@ local function GameClickCast(key)
     return false
 end
 
+-- A game binding command in words a player knows: never an add-on's internal button name.
+function E.ActionWords(command)
+    local named = _G["BINDING_NAME_" .. command]
+    if type(named) == "string" and named ~= "" then return named end
+    local button = command:match("^CLICK ([^:]+)")
+    if button then
+        local count = C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetNumAddOns() or 0
+        for i = 1, count do
+            local addon = C_AddOns.GetAddOnInfo(i)
+            -- its buttons carry the add-on's name, whatever follows it
+            if type(addon) == "string" and #addon > 3 and button:sub(1, #addon):lower() == addon:lower() then return addon end
+        end
+        return "another add-on's button"
+    end
+    local kind, what = command:match("^(%u+) (.+)$")
+    if kind == "SPELL" or kind == "ITEM" then return what end
+    if kind == "MACRO" then return "your macro " .. what end
+    return command
+end
+
 local function Label(one)
     if one.kind == "macro" then return one.value end
     if one.kind == "text" then return one.name or "Macro text" end
@@ -197,19 +217,23 @@ function E.Map()
         if row.uses[1] then row.notes[#row.notes + 1] = "The radial menu waits: a binding has this key."
         else row.uses[1] = "Radial menu" end
     end
+    local framed, me = {}, Bind.Me()
+    for _, one in ipairs(list) do
+        if one.frames and not one.off and Bind.Loads(one, me) then framed[one.key or ""] = true end
+    end
     local other = OtherProvider()
     for _, row in ipairs(out) do
         local note = row.notes
         local game = GetBindingAction and GetBindingAction(row.key)
         if game and game ~= "" and not game:find("^CLICK TwichUI") then
-            note[#note + 1] = "Takes it from the game's " .. (_G["BINDING_NAME_" .. game] or game) .. "."
+            note[#note + 1] = "Takes it from " .. E.ActionWords(game) .. "."
         end
         local paged = E.PagedBar(row.key)
         if paged then note[#note + 1] = "Your first bar turns pages while " .. paged .. " is held." end
         if E.theirs[row.key] then
             note[#note + 1] = E.theirs[row.key] .. " uses it too" .. (StandsAside() and "." or "; TwichUI's is set on top.")
         end
-        if Bind.Get("unitFrames") and not other and GameClickCast(row.key) then
+        if framed[row.key] and not other and GameClickCast(row.key) then
             note[#note + 1] = "On unit frames the game's click casting answers instead."
         end
     end
@@ -222,7 +246,8 @@ R:On("PLAYER_LOGIN", function()
     ready = true
     Refresh()
     -- names and ranks arrive with the spellbook; a talent group switch changes which bindings load
-    for _, event in ipairs({ "SPELLS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED" }) do
+    for _, event in ipairs({ "SPELLS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE",
+        "TRAIT_CONFIG_UPDATED" }) do
         R:On(event, E.OnSpells)
     end
 end)

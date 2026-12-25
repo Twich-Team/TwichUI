@@ -29,9 +29,11 @@ bindings of their own). Food and drink and the Camping bar offer the action bars
   anyway". Unit frames stay with the other add-on either way. Which one answers a key both use is not promised.
 - The key map lists each key TwichUI is set to use and what else wants it (the game's action, a paged first bar, the
   other add-on where it could be seen, the game's click casting on unit frames).
-- Click-casting touches only registered frames. The game's party and raid frames only when the player turns it on. A mouse
-  binding reaches a frame only when its first target is the unit under the pointer. Bare left and right click stay the
-  game's.
+- Click-casting touches only registered frames. The game's party and raid frames take only the mouse bindings that ask
+  for them (each binding's `frames`), aimed at the frame's unit first and then at the binding's other targets. Bare left
+  and right click stay the game's. The old global switch is moved onto the bindings it applied to when first read.
+- Who a binding is for: everyone, one character, a talent group, a class, or a class with a specialization (the talent
+  tree with strictly the most points, as gear hints and reminders read it; tied or unread means none).
 
 ## Unit frames (the contract for 2.8)
 
@@ -42,8 +44,8 @@ bindings of their own). Food and drink and the Camping bar offer the action bars
 - It gets `[mods-]type<n>` and `macro`/`macrotext<n>` for each mouse binding whose first target is the unit under the
   pointer, and is rewritten when bindings change. Bare left and right click are never set.
 - Unregistering puts back what was there, except where something else has written over TwichUI's value since.
-- The game's party and raid frames: the same, only with the setting on. `SecureUnitButton_OnClick` asks the game's own
-  click casting (`C_ClickBindings`) first, so its bindings win there. Untried in game, so it stays off.
+- The game's party and raid frames: only for bindings with `frames` set. `SecureUnitButton_OnClick` asks the game's own
+  click casting (`C_ClickBindings`) first, so its bindings win there. Each binding starts with it off.
 - EllesmereUI's frames are not registered: their names and click setup were not checked. Keys and the wheel with
   `@mouseover` priorities are override bindings and work over any frame; a mouse button clicked on their frames goes to
   the frame.
@@ -67,7 +69,8 @@ down" either way.
 
 - A bound key casting, with `[@mouseover]` priorities, in and out of combat, with "cast on key down" both ways.
 - A specific spell rank written as `Name(Rank 2)` casting that rank.
-- Click-casting on the game's party frames without an "action blocked" message (untried, off by default).
+- Click-casting on the game's party frames without an "action blocked" message.
+- A class and specialization binding loading and unloading as talents change.
 - Quick bind: keys and the mouse wheel over the bar buttons, and saving to character and account bindings.
 
 ## Checks

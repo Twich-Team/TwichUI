@@ -4,9 +4,10 @@
 --   K.Register(frame)     a secure unit button that wants the player's mouse bindings (TwichUI's own frames in 2.8)
 --   K.Unregister(frame)   takes back exactly what was set
 --
--- Only registered frames are ever touched. The game's party and raid frames are registered only while the player has
--- turned that on (unproven until played). Frames get the mouse bindings whose first target is the unit under the
--- pointer, which is the frame's unit while it is clicked. Out of combat only.
+-- Only registered frames are ever touched. The game's party and raid frames are registered only while a binding asks
+-- for them (its "frames", unproven until played) and get those bindings, aimed at the frame's unit first. Frames
+-- registered here get the mouse bindings whose first target is the unit under the pointer, which is the frame's unit
+-- while it is clicked. Out of combat only.
 
 local R = TwichUI
 local Bind, C = R.Bindings, R.BindingCompiler
@@ -22,10 +23,24 @@ local function Parts(key)
     if button then return mods:lower(), button end
 end
 
-function K.Attributes(list, me, names)
+-- A click on a frame is aimed at that frame: under the pointer first, then whatever else the binding tries.
+local function Aimed(one)
+    local out, targets = {}, { "mouseover" }
+    for k, v in pairs(one) do out[k] = v end
+    for _, unit in ipairs(one.targets or {}) do if unit ~= "mouseover" then targets[#targets + 1] = unit end end
+    out.targets = targets
+    return out
+end
+
+-- game: for the game's own frames, the bindings that ask for them.
+function K.Attributes(list, me, names, game)
     local mouse = {}
     for _, one in ipairs(list) do
-        if one.key and Parts(one.key) and one.targets and one.targets[1] == "mouseover" then mouse[#mouse + 1] = one end
+        if one.key and Parts(one.key) then
+            if game then
+                if one.frames then mouse[#mouse + 1] = Aimed(one) end
+            elseif one.targets and one.targets[1] == "mouseover" then mouse[#mouse + 1] = one end
+        end
     end
     local out = {}
     for _, entry in ipairs((C.Keys(mouse, me, names))) do
@@ -78,8 +93,10 @@ end
 -- Called by the engine, out of combat.
 function K.Apply(list)
     if InCombatLockdown() then return false end
-    current = K.Attributes(list, Bind.Me(), R.BindingEngine.Names)
-    if Bind.Get("unitFrames") then
+    local me, names = Bind.Me(), R.BindingEngine.Names
+    current = K.Attributes(list, me, names)
+    local theirs = K.Attributes(list, me, names, true)
+    if next(theirs) then
         for _, frame in ipairs(GameFrames()) do
             if frame:IsProtected() then game[frame], K.frames[frame] = true, true end
         end
@@ -87,11 +104,11 @@ function K.Apply(list)
         for frame in pairs(game) do K.Unregister(frame) end
         wipe(game)
     end
-    for frame in pairs(K.frames) do Give(frame, current) end
+    for frame in pairs(K.frames) do Give(frame, game[frame] and theirs or current) end
     return true
 end
 
 -- The game makes its group frames as a group forms.
 R:On("GROUP_ROSTER_UPDATE", function()
-    if Bind.Get("unitFrames") and not InCombatLockdown() then R.BindingEngine.Refresh() end
+    if Bind.ForFrames() and not InCombatLockdown() then R.BindingEngine.Refresh() end
 end)
