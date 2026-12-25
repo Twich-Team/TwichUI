@@ -138,15 +138,27 @@ function D.Place()
     return true
 end
 
+-- A SetPoint offset counts in the placed frame's own units, the crystals' places in the ornament's. A crystal drawn at
+-- another scale than the ornament (its container's, or its own) would leave its socket, so convert between the two.
+local function UnitRatio(btn, container)
+    local ok, own = pcall(art.GetEffectiveScale, art)
+    if not (ok and Plain(own) and type(own) == "number" and own > 0) then return 1 end
+    for _, f in ipairs({ btn, container }) do
+        local read, v = pcall(f.GetEffectiveScale, f)
+        if read and Plain(v) and type(v) == "number" and v > 0 then return own / v end
+    end
+    return 1
+end
+
 function D.PlaceEntry(e, s, ppu, canvas)
     local d = e.dawn
     if not d then return end
     local function Put(btn, i, size, key, tex)
         if not btn then return end
-        local px = Snap(size * s, ppu)
-        pcall(btn.SetSize, btn, px, px)
+        local px, k = Snap(size * s, ppu), UnitRatio(btn, e.container)
+        pcall(btn.SetSize, btn, px * k, px * k)
         pcall(btn.ClearAllPoints, btn)
-        pcall(btn.SetPoint, btn, "CENTER", art, "TOPLEFT", G.pips[i][1] * s, -G.pips[i][2] * s)
+        pcall(btn.SetPoint, btn, "CENTER", art, "TOPLEFT", G.pips[i][1] * s * k, -G.pips[i][2] * s * k)
         if tex then pcall(tex.SetStatusBarTexture, tex, D.Path(key, px * ppu)) end
     end
     for i = 1, PIPS do
@@ -155,7 +167,8 @@ function D.PlaceEntry(e, s, ppu, canvas)
         Put(d.haloBtn[i], i, G.halo, "halo", d.haloBar[i])
     end
     if d.crestBtn then
-        pcall(d.crestBtn.SetSize, d.crestBtn, canvas, canvas)
+        local k = UnitRatio(d.crestBtn, e.container)
+        pcall(d.crestBtn.SetSize, d.crestBtn, canvas * k, canvas * k)
         pcall(d.crestBtn.ClearAllPoints, d.crestBtn)
         pcall(d.crestBtn.SetPoint, d.crestBtn, "TOPLEFT", art, "TOPLEFT", 0, 0)
         if d.crestTex then pcall(d.crestTex.SetTexture, d.crestTex, D.Path("crest", canvas * ppu)) end
