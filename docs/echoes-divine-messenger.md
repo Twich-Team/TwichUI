@@ -1,5 +1,8 @@
 # Divine Messenger review and client acceptance
 
+> **Temporarily off (Dec 25, 2026):** `C.SPRITE_PAUSED` in `!!!TwichUI/echoes/Config.lua` keeps the sprite from starting while a
+> battleground error is tracked down. Saved settings are kept. Set it to `false` to bring the sprite back.
+
 **2.6 note:** ported from `feat/divine-messenger`. Its settings are now the **Party sprite** canvas tab on the Echoes of Faith page (`center/CombatEchoes.lua`, `builders.echoesMessenger`). The settings-page, companion-sample and Slots lifecycle descriptions below are from the original branch and are not part of this port.
 
 Divine Messenger is implemented as an optional Echoes of Faith renderer. **EllesmereUI party and raid frames are the primary integration target**, with Blizzard frames as fallback. Actual Forever client acceptance is pending: this Cloud computer has interface source and a simulator, but no installed game or owner interface. No milestone after the native recipient proof is accepted as finished by mock/simulator evidence.

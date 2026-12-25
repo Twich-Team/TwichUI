@@ -183,8 +183,20 @@ local function Controller(options)
         w.records[#w.records + 1] = record
         return frame
     end
-    Load(c, "echoes/Spell.lua"); Load(c, "echoes/Config.lua"); Load(c, "echoes/Messenger.lua")
+    Load(c, "echoes/Spell.lua"); Load(c, "echoes/Config.lua"); R.EchoesConfig.SPRITE_PAUSED = options.paused == true
+    Load(c, "echoes/Messenger.lua")
     return c, w, R.EchoesMessenger, R.EchoesConfig
+end
+
+do
+    -- the temporary pause: a saved "on" starts nothing
+    local _, w, M, C = Controller({ paused = true })
+    w.Record("party1")
+    C.Set("messengerEnabled", true)
+    M.Refresh(); if w.init then w.init() end
+    Check(M.Preview(true) == false and w.created == 0 and w.collected == 0, "paused sprite creates and discovers nothing")
+    Check(next(w.events) == nil and #w.notifications == 0, "paused sprite listens to nothing")
+    Check(C.Get("messengerEnabled") == true, "the saved choice is kept")
 end
 
 do

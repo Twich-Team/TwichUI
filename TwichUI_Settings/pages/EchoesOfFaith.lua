@@ -96,12 +96,13 @@ K.Page({
         Sound("soundExpired", "Ran out unused", "When the prayer runs out with charges left.")
         Sound("soundLost", "Recipient lost", "When the player holding it dies or leaves the group.")
 
-        K.Header("Divine Messenger", "A sprite of holy light on the party frame that holds your Prayer of Mending. It moves to the next frame when the prayer jumps. The game decides where it shows, so it never guesses a recipient. Changes to real frames made in combat apply after combat.")
+        K.Header("Divine Messenger", (C.SPRITE_PAUSED and "TEMPORARILY OFF while a battleground error is tracked down; your settings are kept. " or "") .. "A sprite of holy light on the party frame that holds your Prayer of Mending. It moves to the next frame when the prayer jumps. The game decides where it shows, so it never guesses a recipient. Changes to real frames made in combat apply after combat.")
         K.Under(K.Checkbox(Setting("messengerEnabled", "Show the sprite"),
             "Off by default. Shows your own Prayer of Mending on EllesmereUI or Blizzard party frames. Needs Echoes of Faith on, on a Priest."), main, On)
         K.Status("Sprite", function()
             local M = R.EchoesMessenger
             local d = M and M.Diagnostics()
+            if C.SPRITE_PAUSED then return "Temporarily off" end
             if not d then return "Unavailable" end
             if not (On() and C.Get("messengerEnabled")) then return "Off" end
             if d.pending then return "After combat" end
