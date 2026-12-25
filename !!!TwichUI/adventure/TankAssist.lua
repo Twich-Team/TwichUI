@@ -75,6 +75,34 @@ local function PausesPreview(point)
     return point and (point.toFloor or point.continuation or point.kind == "drop" or point.kind == "passage" or point.kind == "jump")
 end
 
+-- A circle for "somewhere along here": centred half way along the path, wide enough to read as a region and never so
+-- wide it covers the floor. Points are fractions of the map; the radius is in map units.
+function Routing.ApproximateArea(path, width, height)
+    if #path < 2 then return end
+    local total, lengths = 0, {}
+    for i = 2, #path do
+        local dx, dy = (path[i][1] - path[i - 1][1]) * width, (path[i][2] - path[i - 1][2]) * height
+        lengths[i] = math.sqrt(dx * dx + dy * dy)
+        total = total + lengths[i]
+    end
+    local half, x, y = total / 2, path[1][1], path[1][2]
+    for i = 2, #path do
+        if lengths[i] >= half then
+            local t = lengths[i] > 0 and half / lengths[i] or 0
+            x = path[i - 1][1] + (path[i][1] - path[i - 1][1]) * t
+            y = path[i - 1][2] + (path[i][2] - path[i - 1][2]) * t
+            break
+        end
+        half = half - lengths[i]
+    end
+    local far = 0
+    for _, point in ipairs(path) do
+        local dx, dy = (point[1] - x) * width, (point[2] - y) * height
+        far = math.max(far, math.sqrt(dx * dx + dy * dy))
+    end
+    return x, y, math.max(width * .06, math.min(width * .15, far))
+end
+
 function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
     options = options or {}
     local panel = CreateFrame("Frame", nil, parent)
@@ -231,6 +259,40 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
                 arrow:Show()
             end
         end
+        -- The stretch between the last boss killed and the next one: a soft band under the path, not a position.
+        local stretch = panel.stretch
+        local gold, path = UI.GOLD, {}
+        for index = stretch and stretch[1] or 1, stretch and stretch[2] - 1 or 0 do
+            local leg = geometry.legs[index]
+            if leg and leg.length > 0 then
+                local vertices = {}
+                for i, point in ipairs(leg) do
+                    vertices[i] = Anchor(point[1], point[2])
+                    path[#path + 1] = point
+                end
+                Stroke(vertices, 14, gold[1], gold[2], gold[3], .22)
+            end
+        end
+        local x, y, radius = Routing.ApproximateArea(path, mapWidth, mapHeight)
+        panel.area = x and { x, y, radius } or nil
+        panel.haze = panel.haze or {}
+        for ring, size in ipairs({ 1, .84, .68 }) do   -- three faint discs give the circle a soft edge
+            local disc = panel.haze[ring]
+            if not disc and x then
+                disc = strokeLayer:CreateTexture(nil, "BACKGROUND", nil, -8 + ring)
+                disc:SetTexture(routeDot)
+                disc:SetVertexColor(gold[1], gold[2], gold[3], .15)
+                panel.haze[ring] = disc
+            end
+            if disc and x then
+                local width = radius * 2 * size * (options.strokeParent and scale or 1)
+                disc:SetSize(width, width)
+                disc:ClearAllPoints(); disc:SetPoint("CENTER", Anchor(x, y), "CENTER")
+                disc:Show()
+            elseif disc then
+                disc:Hide()
+            end
+        end
         for _, index in ipairs(geometry.order) do
             if index ~= panel.step then DrawLeg(geometry.legs[index], false, index < panel.step) end
         end
@@ -286,6 +348,9 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         painter:End()
         strokeLayer:Show()
         overlay:Show()
+    end
+    function panel:Redraw()
+        if self.points and self:IsShown() then DrawMap() end
     end
     function panel:SizeMapSymbols(scale)
         if not options.overlay or self.symbolScale == scale then return end
@@ -1013,15 +1078,23 @@ local function BuildPopout()
         end
         self.playerX, self.playerY = x, y
         A.Cartography.PaintPlayer(player, self.canvas, x, y, facing, "tank", selectedID)
-        local status
+        self.center:SetShown(player:IsShown() or liveFloor ~= nil)   -- nothing to find without a position
+        local status, area
         if not player:IsShown() and sample and self.inst and sample.instance == self.inst.instance and not self.landmarkMode then
             status = service.MapStatus(sample, liveFloor, reportedFloor, selectedID)
+            area = service.AreaLabel(sample, self.inst.instance)
         end
-        local area = status and service.AreaLabel(sample, self.inst.instance)
-        local showArea = not self.compact and (status ~= nil or area ~= nil)
+        local showArea = not self.compact and (status ~= nil or area ~= nil or self.stretchText ~= nil)
         if showArea ~= areaCard:IsShown() then
             areaCard:SetShown(showArea)
             if not self.compact then self.mapViewport:SetPoint("BOTTOMRIGHT", -42, showArea and 31 or 7) end
+        end
+        if self.stretchText and not player:IsShown() and not self.landmarkMode then
+            status, area = nil, self.stretchText
+            if not self.compact and not areaCard:IsShown() then
+                areaCard:Show()
+                self.mapViewport:SetPoint("BOTTOMRIGHT", -42, 31)
+            end
         end
         UI.Set(self.positionStatus, status or "")
         UI.Set(self.areaLabel, area or "")
@@ -1033,6 +1106,50 @@ local function BuildPopout()
                 self:Transform()
             end
         end
+    end
+
+    -- Boss kills are all the game tells us about where the group has got to inside a dungeon.
+    local function CurrentRun(inst)
+        local runs = A.Runs
+        local run = runs and runs.inside and runs.Current()
+        local content = run and inst and runs.Content(run)
+        if content and content.id == inst.id then return run end
+    end
+    function frame:Killed(point)
+        local run = point.boss and CurrentRun(self.inst)
+        local boss = run and A.Content.BossByKey(self.inst, point.boss)
+        local kill = boss and A.Runs.BossKill(run, boss)
+        if kill then return kill, boss, run end
+        return nil, boss
+    end
+    function frame:FollowKills()
+        local panel = self.panel
+        local points = panel.points or {}
+        local latest, latestKill, latestBoss, run
+        for i, point in ipairs(points) do
+            local kill, boss, current = self:Killed(point)
+            if kill and (not latestKill or kill.t >= latestKill.t) then latest, latestKill, latestBoss, run = i, kill, boss, current end
+        end
+        local target
+        if latest then
+            for _, from in ipairs({ latest + 1, 1 }) do
+                for i = from, #points do
+                    if points[i].boss and not self:Killed(points[i]) then target = i; break end
+                end
+                if target then break end
+            end
+        end
+        local nextBoss = target and A.Content.BossByKey(self.inst, points[target].boss)
+        panel.stretch = target and { math.min(latest, target), math.max(latest, target) } or nil
+        self.stretchText = nextBoss and ("Roughly between %s and %s"):format(latestBoss.name, nextBoss.name) or nil
+        local key = latest and ("%s:%d:%s"):format(tostring(run.id), latest, tostring(latestKill.t))
+        local moved = key ~= self.killKey
+        self.killKey = key
+        -- A new kill moves the step once; the step controls are the player's until the next one. While the window
+        -- follows the Dungeon Tracker, the Tracker owns the step.
+        if moved and key and not self.follow and latest < #points then panel:ChooseStop(latest + 1)
+        else panel:Redraw() end
+        self:Position(A.DungeonPosition and A.DungeonPosition.Snapshot(), true)
     end
 
     frame.panel = Routing.NewTankPanel(frame, frame.canvas, function(id)
@@ -1068,7 +1185,7 @@ local function BuildPopout()
             frame.floorSelect:Refresh()
             local upcoming
             for i = panel.step, #panel.points do
-                if panel.points[i].boss then upcoming = panel.points[i]; break end
+                if panel.points[i].boss and not frame:Killed(panel.points[i]) then upcoming = panel.points[i]; break end
             end
             UI.Set(frame.boss, upcoming and upcoming.name or "No further bosses listed")
             local boss = upcoming and A.Content.BossByKey(frame.inst, upcoming.boss)
@@ -1123,7 +1240,7 @@ local function BuildPopout()
     frame.bossIcon = bossCard:CreateTexture(nil, "ARTWORK")
     frame.bossIcon:SetPoint("TOPLEFT", 8, -28); frame.bossIcon:SetSize(33, 33)
     frame.boss = UI.Text(bossCard, 16, "strong", UI.IVORY, true)
-    frame.boss:SetPoint("TOPLEFT", 47, -28); frame.boss:SetHeight(48)
+    frame.boss:SetPoint("TOPLEFT", 47, -26); frame.boss:SetHeight(60)
     UI.FillWidth(frame.boss, bossCard, 53)
     frame.boss:SetJustifyV("TOP")
     panel.noteScroll:SetParent(guidance)
@@ -1193,7 +1310,10 @@ local function BuildPopout()
     frame.miniBossIcon:SetPoint("LEFT", 4, 0); frame.miniBossIcon:SetSize(24, 24)
     frame.miniBoss = UI.Text(miniBoss, 13, "strong", UI.IVORY)
     frame.miniBoss:SetPoint("LEFT", 33, 0); frame.miniBoss:SetPoint("RIGHT", -6, 0)
-    UI.Tip(miniBoss, "Next boss", function() return frame.upcoming and frame.upcoming.name end)
+    UI.Tip(miniBoss, "Next boss", function()
+        local name = frame.upcoming and frame.upcoming.name
+        return frame.stretchText and name and (name .. "\n" .. frame.stretchText) or name
+    end)
     local miniSteps = Overlay(36)
     miniSteps:SetWidth(218); miniSteps:SetPoint("BOTTOM", 0, 7)
     MakeDraggable(miniSteps)
@@ -1485,6 +1605,7 @@ function Routing.ShowPopout(inst, floor, mode, step, detours)
     popout.hasInterior = data ~= nil or minimap ~= nil
     popout.browseStops = not popout.hasInterior
     popout.positionFloorHeld, popout.positionFloorState, popout.onPlayerFloor = floor ~= nil, nil, false
+    popout.killKey, popout.stretchText, popout.panel.stretch = nil, nil, nil
     popout.positionBindings = A.DungeonPosition.FloorBindings(inst.instance, data and data.floors or minimap and { minimap } or {})
     local activeMode, activeStep, activeDetours = A.Tracker.RoutePreview(inst)
     local chosen = #popout.floors > 0 and (floor or popout.floors[1][1]) or minimap and minimap[1] or nil
@@ -1529,6 +1650,7 @@ function Routing.ShowPopout(inst, floor, mode, step, detours)
         A.DungeonPosition.Subscribe(popout, function(sample) popout:Position(sample) end)
         popout:Position(A.DungeonPosition.Snapshot())
     end
+    popout:FollowKills()
     return popout
 end
 
@@ -1586,6 +1708,7 @@ end
 function Routing.SyncPopout()
     if not (popout and popout:IsShown()) then return end
     popout:UpdateGuidance()
+    popout:FollowKills()
     if not popout.follow then return end
     local mode, step, detours = A.Tracker.RoutePreview(popout.inst)
     if not mode then popout:Hide()
@@ -1599,7 +1722,7 @@ end
 function Routing.RefreshPopoutPreferences(key)
     if key=="routeAutoProgress" and A.Tracker then A.Tracker.Update() end
     if not popout then return end
-    if key=="routeMapWidth" or key=="routeMapHeight" then
+    if (key=="routeMapWidth" or key=="routeMapHeight") and not popout.compact then
         popout:SetSize(A.Store.Get("routeMapWidth"),A.Store.Get("routeMapHeight"))
     end
     if key=="routeMapFollowFloor" then popout.positionFloorHeld,popout.positionFloorState=false,nil end

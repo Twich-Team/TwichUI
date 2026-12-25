@@ -1,5 +1,9 @@
 # Adventure Center dungeon positioning
 
+**Owner decision (2026-12-25):** no live positioning inside dungeons. The game gives addons no position there, and working one
+back is not to be built. The map shows no message about a missing position. It marks an approximate area from recorded
+boss kills instead; `/tui areas` collects the room names the game gives, so named rooms can narrow that area later.
+
 TwichUI reads the player's current party or raid instance, the client's best matching dungeon UI map, and the coordinates the client exposes for that exact map. The same state drives Journal, Dungeon Routes, and explicit private-route marks. A visible map subscribes to one shared timer with at most four reads per second. Missing coordinates back off to one read per second, or wait for a context change if the Map flag is active. Outside instances the service waits for a context event. Combat, encounter restrictions, loading transitions, and unreadable restriction state invalidate the sample. A reading older than 750 ms stops supporting the marker or route progression. Facing can be absent independently of position. [Forever map API](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda/Interface/AddOns/Blizzard_APIDocumentationGenerated/MapDocumentation.lua) · [Forever restriction API](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda/Interface/AddOns/Blizzard_APIDocumentationGenerated/RestrictedActionsDocumentation.lua)
 
 ## Source investigation

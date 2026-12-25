@@ -526,7 +526,7 @@ local function PaintPlayerMarker(m, sample)
         else
             local area = position.AreaLabel(sample, m.positionInstance)
             local status = position.MapStatus(sample, liveFloor, reportedFloor, m.viewFloor)
-            caption = (area and area .. "  •  " or "") .. status .. "  •  " .. caption
+            caption = (area and area .. "  •  " or "") .. (status and status .. "  •  " or "") .. caption
         end
     end
     if caption ~= m.positionCaption then
@@ -670,7 +670,7 @@ PaintMap = function(inst, fromPosition)
     local entrance = inst.entrance and (" Entrance: " .. inst.entrance) or ""
     local approximate = m.entrancePin.source == "openmap" and " Approximate approach marked." or ""
     local caption = m.atlasArt and m.atlasArt.detail
-        or showMinimap and (fl[1] == 43 and "Native overhead map · Levels overlap. Live position unavailable."
+        or showMinimap and (fl[1] == 43 and "Native overhead map · Levels overlap."
         or fl.pieces and (fl[2] .. " · Overhead excerpt. Full dungeon map unavailable.")
         or "Dungeon minimap · Overhead view. Interior floor plans unavailable.")
         or showApproach and (zone .. " approach map · Interior unavailable." .. entrance .. approximate)

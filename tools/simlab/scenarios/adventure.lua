@@ -364,7 +364,7 @@ if pose == "navigation-restricted-floor" then
         Lab.Settle(1)
         Lab.Check("layout", "Dungeon Routes follows the public native floor ID", 235, pop.floor[1])
         Lab.Check("state", "floor metadata does not draw a player or heading", false, pop.player:IsShown())
-        Lab.Check("state", "Dungeon Routes explains the difference between floor and position", "Floor detected · No live position", pop.positionStatus:GetText())
+        Lab.Check("state", "Dungeon Routes says nothing about a missing position", "", pop.positionStatus:GetText() or "")
         nativeFloor = 236
         Event("ZONE_CHANGED_INDOORS")
         Lab.Settle(1)
@@ -1251,6 +1251,34 @@ if pose == "tank-assist-ragefire-popout" or pose == "tank-assist-compact" then
         Lab.Check("layout", "the resize grip sits above the map and its cards", true,
             route.resize:IsVisible() and route.resize:GetFrameLevel() > route.miniSteps:GetFrameLevel()
             and route.miniSteps:GetRight() <= route.resize:GetLeft())
+    end)
+    Lab.Finish(); return
+end
+
+if pose == "tank-assist-kills" then
+    Lab.Step("follow boss kills on the standalone map", function()
+        R:SetEnabled("adventureCenter", true)
+        A.Open("journal", { instance = 389, tab = "map" })
+        Lab.Settle(.15)
+        where.inside, where.short = true, true
+        Event("PLAYER_ENTERING_WORLD", false, false)
+        local inst = A.Content.Instance(389)
+        local route = assert(A.Routing.ShowPopout(inst, 213))
+        W.Hide()
+        Lab.Settle(.3)
+        Lab.Check("state", "no band before the first kill", nil, route.panel.stretch)
+        local run = assert(A.Runs.Current(), "no run")
+        local boss = A.Content.Boss(A.Runs.Content(run), "Oggleflint")
+        run.kills[boss.key] = { t = time() }
+        A.Tracker.Update({ kill = true })
+        Lab.Settle(.3)
+        Lab.Check("state", "the step moves past the killed boss", 4, route.panel.step)
+        Lab.Check("construct", "the stretch to the next boss is marked", true,
+            route.panel.stretch ~= nil and route.stretchText == "Roughly between Oggleflint and Taragaman the Hungerer")
+        route.panel.back:Click()
+        A.Tracker.Update({ kill = true })
+        Lab.Check("state", "a manual step holds until the next kill", 3, route.panel.step)
+        route.panel.next:Click()
     end)
     Lab.Finish(); return
 end

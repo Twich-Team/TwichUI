@@ -15,7 +15,7 @@ catalog=(
     fresh-loot-recorded fresh-loot-treasure fresh-loot-earlier fresh-loot-polestar fresh-aquanis-circlet fresh-loot-ragefire-recipe fresh-loot-starter fresh-loot-assembly fresh-loot-quest-reward fresh-loot-pool fresh-loot-objective
     overview finder dense-finder recruit recruit-inbox finder-preview journal bosses journal-loot journal-quests journal-prep journal-history quest-playflow quest-crafting-fee map ragefire-route ragefire-route-markers loot lootboss
     tank-assist-record tank-assist-preview tank-assist-tracker tank-assist-prebuilt tank-assist-ragefire-path tank-assist-active-path tank-assist-foundry
-    tank-assist-popout tank-assist-ragefire-popout tank-assist-compact tank-assist-zulfarrak tank-assist-wailing-overhead tank-assist-blackfathom tank-assist-razorfen-downs tank-assist-position dungeon-area-cue progression-key-guide
+    tank-assist-popout tank-assist-ragefire-popout tank-assist-compact tank-assist-kills tank-assist-zulfarrak tank-assist-wailing-overhead tank-assist-blackfathom tank-assist-razorfen-downs tank-assist-position dungeon-area-cue progression-key-guide
     tank-assist-spire-wings tank-assist-gnomeregan-transition tank-assist-alcaz-sequence tank-assist-scarlet-wings tank-assist-mapped tank-assist-mapped-forever tank-assist-mapped-pull tank-assist-mapped-run live-navigation-flow navigation-live-sweep navigation-world-floors navigation-restricted-floor navigation-spire-chart
     tracker-context-menu tracker-compact-start tracker-compact-partial tracker-compact-clear tracker-compact-overflow
     tracker-designer tracker-designer-wide tracker-designer-broker tracker-designer-host-text tracker-designer-inline tracker-designer-inspector tracker-designer-sweep tracker-custom-run tracker-broker-running
