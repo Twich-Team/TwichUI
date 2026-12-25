@@ -333,11 +333,9 @@ S.Register("bindings", function(w)
         add = function(item, at) AddTarget(item.id, at) end,
         editorWidth = 34,
         createEditor = function(editor)
-            editor.remove = C.Button(ctx, editor, "×", 28, "nav", function() RemoveTarget(editor.itemId) end, 26)
-            editor.remove:SetPoint("RIGHT", -2, 0)
-            editor.remove.text:ClearAllPoints()
-            editor.remove.text:SetPoint("CENTER")
-            editor.remove.text:SetJustifyH("CENTER")
+            -- the same small button as the row's own up and down
+            editor.remove = C.Button(ctx, editor, "×", 24, "secondary", function() RemoveTarget(editor.itemId) end, 24)
+            editor.remove:SetPoint("RIGHT", 6, 0)
             C.Tooltip(ctx, editor.remove, { title = "Take it out", width = 160 })
         end,
         bindEditor = function(editor, item) editor.itemId = item.id end,
@@ -368,8 +366,6 @@ S.Register("bindings", function(w)
                 label = i .. ". " .. CHOICES.units[unit] .. (i > reached and "  ·  never reached" or "") }
         end
         order:SetEntries(entries)
-        -- the rows carry no verdict of their own
-        for i, row in ipairs(order.rows) do if row.status then row.status:Hide() end end
         dropHere:SetShown(#entries == 0)
         local y = 24 + (#entries == 0 and 40 or #entries * 38 - 4) + 8
         never:SetShown(reached < #entries)

@@ -6,6 +6,8 @@ The owner approved the shared visual language. Core factories live in `!!!TwichU
 
 Standing owner rule: every interface uses the Design Studio's assets, styles and components first. Use the factory, not its art, and let it draw its own normal, hover, pressed and disabled states. Do not add local outlines, fills, color values or font sizes. Report a missing component instead of inventing one.
 
+No window swaps in its own control art. The Settings Center keeps only its shell surfaces and, through `ctx.quietTabs`, its underlined tabs.
+
 ## Context
 
 `R.DesignTheme.New(globalOverrides,featureOverrides)` creates a lazy context. `Get(path)`, `Color(role)`, `Font(region,role,color,sizeOverride)`, `FontAudit()` and `Refresh(scope)` read the approved token contract. Override precedence is scratch, feature, global, approved defaults. RGB values are normalized. Supplied Alegreya and Source Sans 3 assignments have explicit fallback diagnostics. `Bind(owner,paint)` associates a callback with its owner. `Fader` and `Motion` reuse Look.Motion. Owners close popups and stop motion on hide.

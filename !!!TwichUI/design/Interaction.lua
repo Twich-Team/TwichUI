@@ -307,8 +307,8 @@ function C.BindChoiceButton(ctx,b,label,options)
     local hover=C.Fill(ctx,b,"hoverBackground",.75);hover:SetAlpha(0)
     local pressed=C.Fill(ctx,b,"inputBackground",.42,"ARTWORK");pressed:Hide()
     local selected,focused=false,false
-    -- in a window with its own materials, tabs are words over a brass underline; only segmented controls keep a fill
-    local plain=ctx.reskin and options.tabs~=false
+    -- a window with quiet tabs draws them as words over a brass underline; only segmented controls keep a fill
+    local plain=ctx.quietTabs and options.tabs~=false
     local fade=ctx:Fader(b,function(v) hover:SetAlpha(plain and v*.3 or v) end,0)
     local skin=options.surface or {}
     local function Paint()
@@ -337,7 +337,7 @@ function C.Tab(ctx,parent,label,width,click,height)
     local b=C.Frame(ctx,"Button",parent);b:SetSize(width,height or G.controlHeight)
     local text=C.Text(ctx,b,"controlLabel",label);text:SetPoint("LEFT",6,0);text:SetPoint("RIGHT",-6,0);text:SetJustifyH("CENTER");text:SetWordWrap(false)
     local skin=C.Slice(ctx,b,"Controls/button_neutral",b:GetHeight());skin:Tint(.92)
-    if ctx.reskin then skin:SetShown(false) end
+    if ctx.quietTabs then skin:SetShown(false) end
     C.BindChoiceButton(ctx,b,text,{surface=skin,tabs=true})
     b.quietForgedButton=skin
     function b:SetText(value) text:SetText(value) end
@@ -366,7 +366,7 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
             b.designChoice:SetSelected(yes)
             b.designChoice:SetFocused(focusIndex==i)
             if b.icon then b.icon:SetAlpha(b:IsEnabled() and 1 or .45) end
-            b.label:SetTextColor(ctx:Color(not b:IsEnabled() and "disabledForeground" or tabs and ctx.reskin and yes and "accentText" or "bodyText"))
+            b.label:SetTextColor(ctx:Color(not b:IsEnabled() and "disabledForeground" or tabs and ctx.quietTabs and yes and "accentText" or "bodyText"))
         end
     end
     local function Focus(index)
@@ -396,7 +396,7 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
         buttons[i] = b
     end
     local surface = C.Slice(ctx, f, "Controls/button_neutral", height); surface:Tint(.92)
-    local quiet = tabs and ctx.reskin
+    local quiet = tabs and ctx.quietTabs
     if quiet then
         local rule = C.Fill(ctx, f, "separator", .8, "BORDER"); rule:ClearAllPoints()
         rule:SetPoint("BOTTOMLEFT"); rule:SetPoint("BOTTOMRIGHT"); rule:SetHeight(1)
@@ -729,8 +729,7 @@ function C.InsertionButton(ctx, parent, width, label, click, bordered)
     local b = C.Frame(ctx, "Button", parent)
     b:SetSize(width, G.compactControlHeight)
     if bordered then
-        local face = ctx.reskin and ctx.reskin(ctx, b, "Controls/button_neutral", "BACKGROUND")
-        if not face then C.Nine(ctx, b, "Controls/button_neutral", 8) end
+        C.Nine(ctx, b, "Controls/button_neutral", 8)
     end
     local hover = C.Fill(ctx, b, "hoverBackground", .55, bordered and "ARTWORK" or nil)
     hover:Hide()

@@ -1,6 +1,5 @@
--- The Settings Center's own materials: smooth rounded surfaces with a soft lift. Only the window itself has a grain. The window's theme
--- context sends the shared button, field and selection slices here, so every control in this window shares them;
--- gameplay frames keep the core art. Surfaces come from tools/make_center_materials.py.
+-- The Settings Center's own materials for its shell: smooth rounded surfaces with a soft lift for the sidebar, cards and
+-- canvas. Controls are not dressed here: they are the Design Studio's. Surfaces come from tools/make_center_materials.py.
 local R = TwichUI
 local S = R.SettingsCenter
 local ROOT = [[Interface\AddOns\TwichUI_Settings\media\center\]]
@@ -14,20 +13,6 @@ local function Gallery(key)
         corner = 8, outset = 0 }
 end
 local SHARED = { selected = Gallery("Controls/nav_selected"), primary = Gallery("Controls/button_primary") }
-local KINDS = {
-    ["Controls/button_neutral"] = "button", ["Controls/button_primary"] = "primary",
-    ["Controls/nav_selected"] = "selected", ["Controls/text_field"] = "field",
-    ["Controls/text_field_compact"] = "field",
-}
-local function Kind(key)
-    if not key then return end
-    if KINDS[key] then return KINDS[key] end
-    local base, state = key:match("^(Controls/text_field.-)_(%a+)$")
-    if base and KINDS[base] then
-        return (state == "hover" or state == "focus" or state == "invalid") and ("field_" .. state) or "field"
-    end
-end
-
 --- The fine grain over the window, tiled at its own size so wide areas never smear it.
 function S.Grain(parent, ix, iy, layer, sub)
     local grain = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 1)
@@ -75,7 +60,6 @@ function S.Surface(parent, kind, layer, sub, inset)
         current = nextKind
         Shape(nextKind)
     end
-    function s:SetArt(key) self:SetKind(Kind(key) or current) end
     function s:SetShown(on)
         shown = on == true
         for _, t in ipairs(self) do t:SetShown(shown) end
@@ -118,10 +102,4 @@ function S.Shade(texture, from, alpha)
     elseif from == "top" then texture:SetTexCoord(0, 1, 1, 0)
     else texture:SetTexCoord(0, 1, 0, 1) end
     texture:SetVertexColor(1, 1, 1, alpha)
-end
-
---- Handed to the window's theme context: the core slice factories call it first.
-function S.Reskin(_, parent, key, layer, sub)
-    local kind = Kind(key)
-    if kind then return S.Surface(parent, kind, layer, sub) end
 end
