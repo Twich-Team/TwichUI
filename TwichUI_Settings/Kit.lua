@@ -53,7 +53,7 @@ local categories = {
     magicInventory = "economy", workshop = "economy", goldLedger = "economy", lootRolls = "economy",
     junkMarking = "economy", restock = "economy",
     notifications = "alerts", reminders = "alerts", hazard = "alerts", qol = "qol", food = "qol",
-    markers = "combat", bindings = "combat", chatClean = "interface", camping = "adventure", cozyBag = "adventure",
+    markers = "combat", bindings = "interface", chatClean = "interface", camping = "adventure", cozyBag = "adventure",
     adventureTracker = "adventure", gear = "economy",
     skins = "appearance", profiles = "profiles", sharing = "sharing", support = "system", troubleshooting = "system",
 }

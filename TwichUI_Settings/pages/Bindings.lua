@@ -4,7 +4,7 @@ local R = TwichUI
 local K = R.SettingsKit
 
 K.Page({
-    key = "bindings", icon = "quickKeybind", name = "Key bindings", order = 61, group = "class",
+    key = "bindings", icon = "quickKeybind", name = "Key bindings", order = 8, group = "interface",
     description = "Give a key a spell, item or macro without using a bar slot, and bind your bar buttons by pointing at them.",
     keywords = "bind bindings keybind hotkey clicked clique mouseover click cast heal modifier macro quick bind action bars",
     build = function()
