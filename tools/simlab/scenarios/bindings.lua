@@ -49,7 +49,7 @@ Lab.Step("sample bindings", function()
     Check("state", "the override is set", "CLICK TwichUIBindKey1:LeftButton", GetBindingAction("SHIFT-BUTTON3", true))
 end)
 
-if view == "page" or view == "conditions" then
+if view == "page" or view == "conditions" or view == "targets" then
     Lab.Step("the page", function()
         R:OpenSettings("bindings")
         Lab.Settle(1)
@@ -116,12 +116,50 @@ if view == "page" then
         Lab.Settle(0.3)
     end)
 end
+if view == "targets" then
+    Lab.Step("targets", function()
+        local function Find(frame, test)
+            if test(frame) then return frame end
+            for _, child in ipairs({ frame:GetChildren() }) do
+                local found = Find(child, test)
+                if found then return found end
+            end
+        end
+        local root = R.SettingsCenter.Frame()
+        local tab = Find(root, function(f)
+            if f:GetObjectType() ~= "Button" then return false end
+            for _, region in ipairs({ f:GetRegions() }) do
+                if region.GetText and region:GetText() == "Targets" then return true end
+            end
+        end)
+        Check("construct", "a Targets tab", true, tab ~= nil)
+        tab:Click()
+        Lab.Settle(0.3)
+        local list = Find(root, function(f) return f.BeginAdd ~= nil and f:IsVisible() end)
+        Check("construct", "the order list", true, list ~= nil)
+        local function Order() return table.concat(Bind.List()[1].targets or {}, ",") end
+        Check("state", "starts as saved", "mouseover,player", Order())
+        list:BeginAdd({ id = "target", label = "Target" })
+        list:MoveDrag(2)
+        list:EndDrag(true)
+        Lab.Settle(0.3)
+        Check("interact", "a target dragged in lands where dropped", "mouseover,target,player", Order())
+        list:BeginDrag(3)
+        list:MoveDrag(1)
+        list:EndDrag(true)
+        Lab.Settle(0.3)
+        Check("interact", "rows drag into a new order", "player,mouseover,target", Order())
+        list.rows[3].editor.remove:Click()
+        Lab.Settle(0.3)
+        Check("interact", "and can be taken out", "player,mouseover", Order())
+    end)
+end
 if view == "conditions" then
     Lab.Step("conditions", function()
         local function Find(frame)
             if frame:GetObjectType() == "Button" then
                 for _, region in ipairs({ frame:GetRegions() }) do
-                    if region.GetText and region:GetText() == "Conditions and sharing" then return frame end
+                    if region.GetText and region:GetText() == "Conditions" then return frame end
                 end
             end
             for _, child in ipairs({ frame:GetChildren() }) do

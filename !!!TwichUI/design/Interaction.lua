@@ -781,6 +781,7 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
     end
     local insertion = C.Art(ctx,marker,"Controls/dropdown_chevron","OVERLAY"); insertion:SetSize(12,9); insertion:SetPoint("BOTTOM",marker,"TOP",0,-1)
     local pointerDrag = false
+    local adding   -- an item dragged in from outside, not in the list yet (config.add)
     local function Paint()
         for i, row in ipairs(rows) do
             local item = items[i]; row:SetShown(item ~= nil)
@@ -806,9 +807,13 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         end
         marker:SetShown(source ~= nil and target ~= nil and valid)
         if marker:IsShown() then
-            marker:ClearAllPoints(); local p = source < target and "BOTTOM" or "TOP"
-            marker:SetPoint("LEFT", rows[target], p .. "LEFT", 2, source < target and -2 or 2)
-            marker:SetPoint("RIGHT", rows[target], p .. "RIGHT", -2, source < target and -2 or 2)
+            marker:ClearAllPoints()
+            local row, after = rows[target], source < target
+            -- past the last row: after it, or the top of an empty list
+            if not items[target] then row, after = items[#items] and rows[#items] or f, items[#items] ~= nil end
+            local p = after and "BOTTOM" or "TOP"
+            marker:SetPoint("LEFT", row, p .. "LEFT", 2, after and -2 or 2)
+            marker:SetPoint("RIGHT", row, p .. "RIGHT", -2, after and -2 or 2)
         end
         ghostInvalid:SetShown(source~=nil and not valid)
         ghostPlace:SetText(source and valid and target and ("to " .. target) or "")
@@ -829,18 +834,24 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
     end
     function f:MoveDrag(index, allowed)
         if not source then return false end
-        target = items[index] and index or nil; valid = target ~= nil and allowed ~= false and not items[target].disabled
-        if target and not pointerDrag then ghost:ClearAllPoints(); ghost:SetPoint("LEFT", rows[target], "RIGHT", 10, 0) end
+        target = (items[index] or (adding and index == #items + 1)) and index or nil
+        valid = target ~= nil and allowed ~= false and not (items[target] and items[target].disabled)
+        if rows[target] and items[target] and not pointerDrag then ghost:ClearAllPoints(); ghost:SetPoint("LEFT", rows[target], "RIGHT", 10, 0) end
         Paint(); return valid
     end
     function f:EndDrag(ok)
         local from, to, canMove = source, target, valid
-        source, target, valid, pointerDrag = nil, nil, false, false; ghost:SetScript("OnUpdate", nil); ghost:EnableKeyboard(false); ghost:Hide(); Paint()
-        if ok and from and to and canMove then return Move(from, to) end; return false
+        local added = adding
+        adding, source, target, valid, pointerDrag = nil, nil, nil, false, false; ghost:SetScript("OnUpdate", nil); ghost:EnableKeyboard(false); ghost:Hide(); Paint()
+        if ok and from and to and canMove then
+            if added then config.add(added, to); return true end
+            return Move(from, to)
+        end
+        return false
     end
     function f:Move(index, delta) return Move(index, index + delta) end
     function f:GetEntries() return Order() end
-    function f:ReviewDetails() local ids={}; for _, item in ipairs(items) do ids[#ids+1]=tostring(item.id or item.label) end; return {order=table.concat(ids,","),dragSource=source or 0,dragTarget=target or 0,valid=valid,dragging=source~=nil,ghostIcon=source and tostring(items[source].icon or "") or "",insertionVisible=marker:IsShown()} end
+    function f:ReviewDetails() local ids={}; for _, item in ipairs(items) do ids[#ids+1]=tostring(item.id or item.label) end; return {order=table.concat(ids,","),dragSource=source or 0,dragTarget=target or 0,valid=valid,dragging=source~=nil,ghostIcon=source and tostring((items[source] or adding or {}).icon or "") or "",insertionVisible=marker:IsShown()} end
     local function Follow()
         if not f:IsVisible() then f:EndDrag(false); return end
         local px,py=GetCursorPosition(); local scale=f:GetEffectiveScale(); local x,y=px/scale,py/scale
@@ -851,8 +862,28 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
             local l,r,b,t=row:GetLeft(),row:GetRight(),row:GetBottom(),row:GetTop()
             if items[i] and l and r and b and t and x>=l and x<=r and y>=b and y<=t and C.InScrollViewport(row,false) then found=i; break end
         end
+        if adding and not found then
+            local l,r,b,t=f:GetLeft(),f:GetRight(),f:GetBottom(),f:GetTop()
+            if l and r and b and t and x>=l and x<=r and y>=b-44 and y<=t+8 then found=#items+1 end
+        end
         if target ~= found then f:MoveDrag(found,found~=nil) end
     end
+    local function Track()
+        pointerDrag=true; ghost:EnableKeyboard(true)
+        ghost:SetScript("OnUpdate",function() if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then f:EndDrag(false) else Follow() end end)
+        Follow()
+    end
+    -- A drag that starts outside the list, for config.add(item, position). `pointer` follows the mouse.
+    function f:BeginAdd(item, pointer)
+        if not config.add or not item then return false end
+        self:EndDrag(false); adding, source, target, valid = item, #items+1, #items+1, true
+        ghostLabel:SetText(item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
+        ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", f, "TOPRIGHT", 10, 0)
+        C.OpenFloating(ctx,ghost,f,"drag"); Paint()
+        if pointer then Track() end
+        return true
+    end
+    function f:Drop() if pointerDrag then Follow(); return f:EndDrag(true) end return false end
     local function Row(i)
         local row=C.Frame(ctx,config.onSelect and "Button" or "Frame",f); row:SetPoint("TOPLEFT",0,-(i-1)*stride); row:SetPoint("TOPRIGHT",0,-(i-1)*stride); row:SetHeight(stride-4)
         C.Slice(ctx,row,"Controls/button_neutral",stride-4):Tint(.86)
@@ -861,13 +892,9 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         if not config.hideReorder then
         row.handle=C.DragHandle(ctx,row,28); row.handle:SetPoint("LEFT",3,0); row.handle:RegisterForDrag("LeftButton")
         row.handle:SetScript("OnDragStart",function()
-            if f:BeginDrag(i) then
-                pointerDrag=true; ghost:EnableKeyboard(true)
-                ghost:SetScript("OnUpdate",function() if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then f:EndDrag(false) else Follow() end end)
-                Follow()
-            end
+            if f:BeginDrag(i) then Track() end
         end)
-        row.handle:SetScript("OnDragStop",function() if pointerDrag then Follow(); f:EndDrag(true) end end)
+        row.handle:SetScript("OnDragStop",function() f:Drop() end)
         end
         local left=config.hideReorder and 8 or 36
         local right=config.hideReorder and 8 or 66

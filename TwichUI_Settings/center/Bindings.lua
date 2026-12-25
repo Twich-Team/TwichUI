@@ -251,7 +251,7 @@ S.Register("bindings", function(w)
     local function Label(text, y) Text(form, text, "controlLabel", 20, y + 6, 100, 1) end
 
     local tabs = C.Tabs(ctx, form, math.min(rw - 40, 440), { { value = "action", label = "Action and key" },
-        { value = "when", label = "Conditions and sharing" } }, tab, function(value) tab = value Refresh() end)
+        { value = "targets", label = "Targets" }, { value = "when", label = "Conditions" } }, tab, function(value) tab = value Refresh() end)
     U.Place(tabs, form, 20, 12)
     local act, adv = C.Frame(ctx, "Frame", form), C.Frame(ctx, "Frame", form)
     U.Place(act, form, 0, 60, rw, 300)
@@ -301,23 +301,95 @@ S.Register("bindings", function(w)
     local targeted = {}   -- controls a macro has no use for
     local function Targeted(control) targeted[#targeted + 1] = control return control end
 
-    Targeted(Field(act, "Target", 208))
-    local units = {}
-    local third = math.floor((CW - 16) / 3)
-    for i, unit in ipairs(Bind.UNITS) do
-        local button = U.Button(act, CHOICES.units[unit], X + ((i - 1) % 3) * (third + 8), 208 + math.floor((i - 1) / 3) * 36, third, function()
-            local one = Current()
-            if not one then return end
-            local list, found = {}, false
-            for _, held in ipairs(one.targets or {}) do
-                if held == unit then found = true else list[#list + 1] = held end
-            end
-            if not found then list[#list + 1] = unit end
-            Change({ targets = list })
-        end)
-        units[unit] = Targeted(button)
+    -- who it is tried on: an ordered list, and what isn't in it yet
+    local aim = C.Frame(ctx, "Frame", form)
+    U.Place(aim, form, 0, 60, rw, 320)
+    local macroAim = Text(aim, "A macro picks its own target.", "note", 20, 6, rw - 40, 1)
+    local picks = C.Frame(ctx, "Frame", aim)
+    U.Place(picks, aim, 0, 0, rw, 320)
+    Text(picks, "Tried from the top", "controlLabel", 20, 0, rw - 40, 1)
+    local function SetTargets(list) Change({ targets = list }) end
+    local function Targets()
+        local one, out = Current(), {}
+        for i, unit in ipairs(one and one.targets or {}) do out[i] = unit end
+        return out
     end
-    Targeted(Text(act, "Tried in the order you pick them. None picked: the usual target.", "note", X, 282, CW, 1))
+    local function AddTarget(unit, at)
+        local list = Targets()
+        for _, held in ipairs(list) do if held == unit then return end end
+        table.insert(list, math.min(at or #list + 1, #list + 1), unit)
+        SetTargets(list)
+    end
+    local function RemoveTarget(unit)
+        local list = {}
+        for _, held in ipairs(Targets()) do if held ~= unit then list[#list + 1] = held end end
+        SetTargets(list)
+    end
+    local order = C.ReorderList(ctx, picks, rw - 40, {}, function(entries)
+        local list = {}
+        for i, entry in ipairs(entries) do list[i] = entry.id end
+        SetTargets(list)
+    end, {
+        add = function(item, at) AddTarget(item.id, at) end,
+        editorWidth = 34,
+        createEditor = function(editor)
+            editor.remove = C.Button(ctx, editor, "×", 28, "nav", function() RemoveTarget(editor.itemId) end, 26)
+            editor.remove:SetPoint("RIGHT", -2, 0)
+            editor.remove.text:ClearAllPoints()
+            editor.remove.text:SetPoint("CENTER")
+            editor.remove.text:SetJustifyH("CENTER")
+            C.Tooltip(ctx, editor.remove, { title = "Take it out", width = 160 })
+        end,
+        bindEditor = function(editor, item) editor.itemId = item.id end,
+    })
+    U.Place(order, picks, 20, 24)
+    local empty = C.DropSlot(ctx, picks, rw - 40, 40, "Drag a target here. With none, the game's usual target.")
+    U.Place(empty, picks, 20, 24)
+    local never = Text(picks, "", "note", 20, 0, rw - 40, 1)
+    never:SetTextColor(ctx:Color("warning"))
+    local unused = Text(picks, "Not used. Drag one into the list, or click it.", "note", 20, 0, rw - 40, 1)
+    local units = {}
+    local third = math.floor((rw - 56) / 3)
+    for _, unit in ipairs(Bind.UNITS) do
+        local button = U.Button(picks, CHOICES.units[unit], 20, 0, third, function() AddTarget(unit) end)
+        button:RegisterForDrag("LeftButton")
+        button:SetScript("OnDragStart", function() order:BeginAdd({ id = unit, label = CHOICES.units[unit] }, true) end)
+        button:SetScript("OnDragStop", function() order:Drop() end)
+        units[unit] = button
+    end
+    local function PaintTargets(one, direct)
+        picks:SetShown(direct)
+        macroAim:SetShown(not direct)
+        local list, used, entries = direct and one.targets or {}, {}, {}
+        local reached = Compile.Reached(list)
+        for i, unit in ipairs(list) do
+            used[unit] = true
+            entries[i] = { id = unit, enabled = i > reached and false or nil,
+                label = i .. ". " .. CHOICES.units[unit] .. (i > reached and "  ·  never reached" or "") }
+        end
+        order:SetEntries(entries)
+        -- the rows carry no verdict of their own
+        for i, row in ipairs(order.rows) do if row.status then row.status:Hide() end end
+        empty:SetShown(#entries == 0)
+        local y = 24 + (#entries == 0 and 40 or #entries * 38 - 4) + 8
+        never:SetShown(reached < #entries)
+        if reached < #entries then
+            never:SetText(("%s always applies, so nothing below it is tried."):format(CHOICES.units[list[reached]]))
+            U.Place(never, picks, 20, y, rw - 40)
+            y = y + 22
+        end
+        local n = 0
+        unused:SetShown(#entries < #Bind.UNITS)
+        U.Place(unused, picks, 20, y + 4, rw - 40)
+        for _, unit in ipairs(Bind.UNITS) do
+            local button = units[unit]
+            button:SetShown(not used[unit])
+            if not used[unit] then
+                U.Place(button, picks, 20 + (n % 3) * (third + 8), y + 26 + math.floor(n / 3) * 36, third)
+                n = n + 1
+            end
+        end
+    end
 
     local function Choice(label, y, entries, field)
         local title = Field(adv, label, y)
@@ -327,10 +399,9 @@ S.Register("bindings", function(w)
         U.Place(control, adv, X, y)
         return control, title
     end
-    local react = Targeted((Choice("Only on", 0, CHOICES.react, "react")))
-    local life = Targeted((Choice("Who is", 36, CHOICES.life, "life")))
-    Targeted(Text(adv, "Only on", "controlLabel", 20, 6, 100, 1))
-    Targeted(Text(adv, "Who is", "controlLabel", 20, 42, 100, 1))
+    local react, reactLabel = Choice("Only on", 0, CHOICES.react, "react")
+    local life, lifeLabel = Choice("Who is", 36, CHOICES.life, "life")
+    Targeted(react) Targeted(reactLabel) Targeted(life) Targeted(lifeLabel)
     local combat, combatLabel = Choice("Combat", 72, CHOICES.combat, "combat")
     local formLabel = Field(adv, "Form", 108)
     local stance = C.Dropdown(ctx, adv, 220, Forms, -1, function(value) Change({ form = value >= 0 and value or false }) end)
@@ -536,12 +607,7 @@ S.Register("bindings", function(w)
         framesNote:SetShown(direct and one.key ~= nil and not click)
         clear:SetEnabled(one.key ~= nil)
         for _, control in ipairs(targeted) do control:SetShown(direct) end
-        local order = {}
-        for i, unit in ipairs(one.targets or {}) do order[unit] = i end
-        for unit, button in pairs(units) do
-            button:SetSelected(order[unit] ~= nil)
-            button:SetLabel(order[unit] and (order[unit] .. ". " .. CHOICES.units[unit]) or CHOICES.units[unit])
-        end
+        PaintTargets(one, direct)
         cond.react:SetValue(one.react or "any")
         cond.life:SetValue(one.life or "any")
         cond.combat:SetValue(one.combat or "any")
@@ -563,6 +629,7 @@ S.Register("bindings", function(w)
         tabs:SetValue(tab)
         act:SetShown(tab == "action")
         adv:SetShown(tab == "when")
+        aim:SetShown(tab == "targets")
 
         says:SetText(Plain(Compile.Describe(one, E.Names)))
         local entry = one.key and E.keys[one.key]

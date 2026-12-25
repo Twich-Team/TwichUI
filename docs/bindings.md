@@ -32,6 +32,8 @@ bindings of their own). Food and drink and the Camping bar offer the action bars
 - Click-casting touches only registered frames. The game's party and raid frames take only the mouse bindings that ask
   for them (each binding's `frames`), aimed at the frame's unit first and then at the binding's other targets. Bare left
   and right click stay the game's. The old global switch is moved onto the bindings it applied to when first read.
+- The page's Targets tab is the Design Studio's reorder list: rows drag into order, unused targets drag (or click) in, and
+  each row can be taken out.
 - A target that has another after it must exist (`[@target,exists]`; `help` or `harm` when the game says the spell or
   item goes only one way and "Only on" is Anyone). Yourself and the ground always apply, so nothing after them is tried.
 - Who a binding is for: everyone, one character, a talent group, a class, or a class with a specialization (the talent
