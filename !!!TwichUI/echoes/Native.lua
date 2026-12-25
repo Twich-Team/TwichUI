@@ -114,7 +114,7 @@ function N.Create(parent, name)
     local frame = CreateFrame("Frame", name, parent)
     frame:SetSize(SIZE, SIZE)
     frame:EnableMouse(false)
-    local c, inner = N.Look(), nil
+    local c, inner, _ = N.Look(), nil, nil
     if c then
         local DC = R.DesignComponents
         local art

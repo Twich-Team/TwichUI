@@ -10,7 +10,7 @@ Every Lua file starts with `local R = TwichUI` and keeps everything `local`. A m
 2. List it in `!!!TwichUI/!!!TwichUI.toc` in its section, below every file it uses (`qol\<Name>.lua` goes below
    `qol\QoL.lua`), with backslashes like the lines around it. A file not in the .toc never loads.
 3. Give it a switch: `docs/recipes/add-switch.md`. A QoL feature's line is `Define("qolX", QoL("QoLX"))`.
-4. `luac5.1 -p` the file, check the globals it reads (`docs/recipes/wow-api-lookup.md` step 5), `./tests/run.sh`.
+4. `python3 tools/guardrails.py --base HEAD --test` ([guardrails](../guardrails.md)).
 
 ## Events
 - `R:On("EVENT_NAME", fn)` and `R:Off("EVENT_NAME", fn)` (`!!!TwichUI/Core.lua`) share one frame: never create a

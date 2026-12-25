@@ -1,8 +1,6 @@
 # Cline adapter
 
-Start with AGENTS.md. Read docs/engineering-rules.md for shared policy and only
-applicable sections of docs/dev-rules.md. Use docs/architecture.md and docs/testing.md
-for navigation and verification. No separate edit allowlist overrides task scope.
+Start with AGENTS.md; it links everything else. No separate edit allowlist overrides task scope.
 
 For local-model continuity, keep gitignored TASK_NOTES.md under 40 lines with Goal,
 Done, Facts, Next and Open questions. Record verified paths and unresolved uncertainty;

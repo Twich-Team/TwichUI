@@ -2,7 +2,7 @@
 
 ## Project
 
-TwichUI is a World of Warcraft addon for **WoW: Forever** (Lua 5.1): a focused, carefully curated interface companion, not a full UI replacement or a bundle of unrelated utilities. The repository and the target-client sources are the source of truth; this file states intent, not current code. Never implement a discussed or planned feature as though it exists. Do not assume Retail or Classic behavior. Spelling: TwichUI (never "Twitch"); the core folder is `!!!TwichUI/` (three `!`).
+TwichUI is a World of Warcraft addon for **WoW: Forever** (Lua 5.1), growing along the [Road to V3](road-to-v3.md) into a premium, modular, standalone interface suite, not a bundle of unrelated utilities. Modules for later milestones are not authorized until the owner selects them. The repository and the target-client sources are the source of truth; this file states intent, not current code. Never implement a discussed or planned feature as though it exists. Do not assume Retail or Classic behavior. Spelling: TwichUI (never "Twitch"); the core folder is `!!!TwichUI/` (three `!`).
 
 **Guiding question for any feature:** does it make the game clearer, more personal or more enjoyable without taking attention from the world or control from the player? No hand-holding, optimization pressure, intrusive prompts, persistent reminders or unsolicited chat. Explicitly requested, opt-in help is fine. Assistance never implies permission to automate protected gameplay actions.
 
@@ -19,24 +19,16 @@ Paths in code spans below are repository-relative. Markdown links are relative t
 
 ## Commands (verified; run from the repo root)
 
-- Syntax check after a Lua edit: `luac5.1 -p '<file>'`. No linter exists.
+- After an edit: `python3 tools/guardrails.py --base HEAD` ([guardrails](guardrails.md)); `--test` adds the tests that name the changed files.
 - One test: `(cd tests && lua5.1 -e 'require("bit"); ROOT="../!!!TwichUI/"; REPO="../"; TESTS="./"' test_x.lua)`
 - Verification profiles ([testing.md](testing.md)): `./tests/run.sh development <group>` during implementation; `feature <group>` before feature PR completion; `integration <group> --with-group <other>` across subsystems. `fast` remains supported. Group `workshop-settings` covers Workshop Settings and Tooltip Designer. Focused checks never prove complete regression coverage.
 - Complete offline/CI suite: `./tests/run.sh` (two workers; memory-heavy layout tests serial); `--jobs 1` for debugging.
 - Simulator (part of full milestone verification, `docs/simulator-lab.md`): prefer `bash tools/simlab/run.sh smoke` / `workshop` / `testlab` / `settings` / `reminders` / `interact` / `diagnose` to keep the installation read-only. Historical direct runners: `bash tools/simlab/smoke.sh` (load order, construction), `bash tools/simlab/interact.sh`, `bash tools/simlab/diagnose.sh`, guard check `bash tools/simlab/tests/lab_guard.sh`. Run with bash, never zsh.
 - Do not invent other commands. Unless asked: no `tools/` generators, deploys, `git commit` or `git push`.
 
-## Default workflow
+## Workflow and verification
 
-1. Read the task and its acceptance criteria.
-2. Inspect the smallest relevant subsystem (`.toc`, the feature's file, its doc and test).
-3. Follow existing patterns for naming, initialization, events and UI.
-4. Implement the smallest complete requested behavior.
-5. Add or extend a relevant regression test for every feature and bug fix. Run the smallest relevant selection while iterating (and `luac5.1 -p` on edited Lua files). Leave existing assertions intact.
-6. Extend the Test Lab for new UI functionality and use an applicable simulator scenario. Capture native before-and-after screenshots for substantial visual changes and collect results and open issues with the [live-client review workflow](testing.md#live-client-review).
-7. Run affected `feature` checks before completing ordinary feature PRs; use `integration` for changes crossing subsystem boundaries. Reserve the unchanged `full` gate for release candidate certification, major shared infrastructure changes, high-risk migrations, global initialization or saved-data contracts, and explicit owner requests. Record the trigger. `release` adds validation of an existing candidate archive and metadata. Do not require unrelated simulator catalogs on every PR. See `docs/testing.md` for selections, packaging and mutation requirements. Preserve failed evidence and source/fixture identity; reruns require changed inputs or a stated diagnostic hypothesis. Documentation-only evidence updates do not require another addon-wide run.
-8. Report offline, simulator, native and manual gameplay checks separately. Significant visual changes need native evidence, or a specific pending blocker. Owner acceptance and release approval remain separate decisions.
-9. Stop.
+The work loop and verification tiers are in [AGENTS.md](../AGENTS.md); selections, the full gate and native review are in [testing](testing.md). Extend the Test Lab for new UI. Record the trigger for any full run. Preserve failed evidence; reruns need changed inputs or a stated hypothesis.
 
 No plan-approval step for routine, low-risk work. **Ask first** for: material product or scope changes; substantial dependencies, libraries or copied code; simulator source builds or patches; external submissions or publishing; destructive operations; live mail, auction, bank or other consequential gameplay actions; consequential ambiguity that would need a broad change. For large or architecturally uncertain work, inspect first and give a concise plan. Research or planning-only requests: edit nothing, report source-grounded findings, name the decisions needed, stop.
 
@@ -44,7 +36,7 @@ No plan-approval step for routine, low-risk work. **Ask first** for: material pr
 
 - Small task: one behavior, existing patterns, targeted tests, short report. Medium: explicit edge-case semantics, regression tests, applicable simulator coverage. Large: one independently useful milestone per request.
 - No unrelated refactors, renaming, reformatting or redesign; no optional enhancements; no new generic framework where a local implementation suffices; no simulator repairs during unrelated feature work; no production changes merely to satisfy a simulator limitation. Favor a few effective regression scenarios over redundant assertions, benchmark runs, or elaborate evidence artifacts.
-- The owner's standing preference authorizes proactive sub-agent delegation when independent work offers meaningful time savings. Keep one primary agent accountable for architecture, integration and final verification; assign explicit file ownership, coordinate interfaces, and use isolated worktrees when useful. Sub-agents must not independently modify shared Git/PR state, merge or deploy. Do not parallelize trivial work; scale model/reasoning cost to task complexity.
+- Delegate only when independent work offers meaningful time savings and the session allows it. Keep one primary agent accountable for architecture, integration and final verification; assign explicit file ownership, coordinate interfaces, and use isolated worktrees when useful. Sub-agents must not independently modify shared Git/PR state, merge or deploy. Do not parallelize trivial work; scale model/reasoning cost to task complexity.
 - Prefer enhancing or integrating a well-maintained addon over rebuilding a large feature (auction management, damage meters, quest routing, UI suites) unless explicitly asked.
 - Stop when the acceptance criteria are met. Do not rerun an unchanged failing command without a new hypothesis. After two substantive failed approaches to one blocker: summarize the evidence, keep useful work, state what is unknown, recommend the smallest next action, and do not wander into another subsystem. Record a clearly unrelated defect as follow-up; do not fix it silently.
 
@@ -60,7 +52,7 @@ No plan-approval step for routine, low-risk work. **Ask first** for: material pr
 
 ## WoW: Forever APIs
 
-Before using an unfamiliar, changed, restricted or security-sensitive API: search the local Forever UI source, check existing project uses and Blizzard's implementation, and if that does not settle it, state what is unknown. Stubs, completion, guides and other-version examples are aids, not proof. Verify event timing and payloads, load order and callback signatures. Verify interface/version metadata from client evidence; do not guess.
+Start with the matching section of [forever-api](forever-api.md). Before using an unfamiliar, changed, restricted or security-sensitive API: search the local Forever UI source, check existing project uses and Blizzard's implementation, and if that does not settle it, state what is unknown. Stubs, completion, guides and other-version examples are aids, not proof. Verify event timing and payloads, load order and callback signatures. Verify interface/version metadata from client evidence; do not guess.
 
 ## Lua and addon conventions
 
@@ -71,7 +63,7 @@ Before using an unfamiliar, changed, restricted or security-sensitive API: searc
 
 ## Settings, visuals, features
 
-Settings live in the dedicated TwichUI window (`TwichUI_Settings/`, opened with `R:OpenSettings(page)`), never in Blizzard's options; core operation must not depend on it. Visual direction is warm, restrained and legible, with an EllesmereUI border fault that has recurred. Per-feature principles (gear comparison, sharing and backups, Chronicle, skins, mage/inventory/trade, pins and location, chat commands, broker integrations) and the diagnostics-coverage rules are in **[dev-rules.md](dev-rules.md)**: read the section a task touches. Feature docs are in `docs/`.
+Settings live in the dedicated TwichUI window (`TwichUI_Settings/`, opened with `R:OpenSettings(page)`), never in Blizzard's options; core operation must not depend on it. Visual direction is Quiet Forged, warm, restrained and legible; an EllesmereUI border fault has recurred. Per-feature principles (gear comparison, sharing and backups, Chronicle, skins, mage/inventory/trade, pins and location, chat commands, broker integrations) and the diagnostics-coverage rules are in **[dev-rules.md](dev-rules.md)**: read the section a task touches. Feature docs are in `docs/`.
 
 **Guide status icons** (reusable, native artwork colors, `R.PATH .. [[media\guides\<name>]]`, 64 px; `-small` is 32 px for sizes of 26 and under): `status-done` (success check, done), `status-failed` (cross, only an explicit failed/error state, never merely unfinished), `status-current` (arrow, the active step). Reuse them instead of generating duplicates; source `assets/guide-status-source.png`, built by `tools/make_guide_status_art.py`.
 

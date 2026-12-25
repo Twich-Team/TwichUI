@@ -1,58 +1,73 @@
-# TwichUI agent entry point
+# TwichUI: agent entry point
 
-TwichUI targets **WoW: Forever, Lua 5.1**. The core folder is `!!!TwichUI/`;
-single-quote it in shell commands. Start with the task, not a historical milestone.
+The one starting point for Claude Code and Codex. TwichUI is a **WoW: Forever** addon (Lua 5.1) growing, along the
+[Road to V3](docs/road-to-v3.md), into a premium, modular, standalone interface suite with the Quiet Forged identity.
+The core folder is `!!!TwichUI/`; single-quote it in shell commands. Source and `.toc` manifests say what exists. A
+roadmap or a handoff is not permission to build anything.
 
-## Efficient AI development
+## Work loop
 
-- Use the lowest-cost capable model and appropriate reasoning effort. Reserve premium models and high reasoning for complex architecture, data integrity, security, compatibility, and difficult debugging.
-- Delegate routine implementation, styling, asset integration, documentation, and focused verification to less expensive models. Spawn subagents only when parallel work provides a meaningful benefit.
-- Avoid duplicated research, repository scans, and unnecessary agent restarts. Reuse established architecture, documentation, and prior findings.
-- Run focused tests relevant to changed code during development; reserve full regression testing for PR integration, main, and release qualification.
-- Prioritize straightforward implementation and preserve correctness and data integrity even when conserving usage.
+1. Read the task and its acceptance criteria.
+2. Open only the subsystem it touches, found through [architecture](docs/architecture.md). Do not rescan the repository
+   or reread what you already read.
+3. Reuse existing contracts, components, assets and test fixtures: [what to copy](docs/recipes/README.md).
+4. Make the smallest complete change that meets the criteria. No unrelated refactors, extra features, planning documents
+   or new frameworks.
+5. Verify at the tier below. Do not repeat a run when nothing changed.
+6. Report in a few lines what changed, what was verified and how, and what is unverified. Then stop.
 
-- Optimize for a responsive, premium, cohesive player experience and maintainable code; reuse existing primitives instead of inventing frameworks.
-- Read only relevant source, contracts, and documentation sections. Avoid broad scans and planning artifacts for routine changes.
-- Run the smallest useful tests while iterating; expand to affected feature/integration coverage at checkpoints and the documented full gate for release or high-risk changes.
-- Every feature and bug fix includes an appropriate regression test. Cover the behavior, safety boundary or failure that changed. Do not weaken assertions to pass.
-- Extend the development-only TwichUI Test Lab for new UI functionality. Reuse its addon-owned navigation, native screenshots, layout checks and Lua diagnostics. Substantial visual changes require actual Forever before-and-after captures.
-- Use supported Forever addon APIs exclusively for live testing. The owner starts the in-game sweep and supplies only necessary protected, gameplay or subjective input. Keep Test Lab and evidence tooling out of production releases.
-- Use the [development verification and review workflow](docs/testing.md#live-client-review) to run the affected suites, collect screenshots and diagnostic results, and build a local ZIP for independent review. Record offline, simulator, live-client and manual gameplay verification separately. If a genuine dependency prevents a live check, record it as pending.
-- Measure plausible performance risks with representative bounded inputs. Do not create testing infrastructure or run long benchmarks unless justified by the change.
-- Review the diff, report verification and limitations concisely, and stop when acceptance criteria are met.
+## Verification
 
-1. Read [shared engineering rules](docs/engineering-rules.md), then only the relevant
-   sections of [feature rules](docs/dev-rules.md). These are the shared policy authorities.
-2. Use [architecture and ownership](docs/architecture.md) to locate source, manifests,
-   settings and contracts. Source and `.toc` manifests establish what exists.
-3. Use [test selection](docs/testing.md#source-to-test-guidance) and preview the plan
-   before choosing coverage. Shared or unknown changes require broader review.
-4. Follow [release engineering](RELEASING.md) for candidate/promotion work.
+| When | Run |
+| --- | --- |
+| While editing | `python3 tools/guardrails.py --base HEAD` ([rules](docs/guardrails.md)) |
+| Behaviour change, ready for review | `python3 tools/guardrails.py --base HEAD --test`, or `./tests/run.sh development <group>` |
+| Feature complete | `./tests/run.sh feature <group>` |
+| Crosses subsystems | `./tests/run.sh integration <group> --with-group <other>` |
+| Release, or saved data, global start-up, shared infrastructure | `./tests/run.sh full` ([details](docs/testing.md)) |
 
-Edit the repository, preserve user data and unrelated changes, and respect combat,
-experimental and publication protections. Commit/push only when requested; never use
-destructive cleanup. Keep changes within the task and label verification honestly.
-[Current status](STATUS_AND_BACKLOG.md) is context, not authorization for more work.
-[Product roadmap and idea bank](docs/product-roadmap.md) is optional planning context
-for prioritization only; read it when needed, never treat its ideas as assigned work.
-For an **explicitly owner-authorized autonomous batch only**, use
-[Autonomous-Ready tasks](docs/autonomous-ready-tasks.md); Ready is eligibility,
-not standing permission to implement or merge.
+- Find the group with `./tests/run.sh --recommend '<path>'`.
+- While the owner is still judging how something looks, stop at the first row. Regression tests and the higher tiers
+  follow their approval.
+- Every feature and bug fix has a regression test before it merges. Never weaken an assertion to pass.
+- Simulator runs and screenshot sweeps only when the change needs them; never for a minor fix.
+- On failure, reproduce with the smallest case, state a hypothesis, rerun only that.
+- Label evidence: offline, simulator, native screenshot, or played in game. Only the owner approves appearance.
 
-Development follows [protected main and short-lived PR branches](docs/git-workflow.md). Workshop and release/v1.3 are preserved historical branches, not new work targets.
+## Standing rules
 
-For V2.5 Settings Center work, read the [current development handoff](docs/settings-center-handoff.md) for the latest feature scope, shared component patterns, reference boards and remaining acceptance checks.
+- **Product quality:** design from the player's workflow: excellent defaults, visual choices, direct manipulation, previews,
+  discoverable actions. Keep the full capability of rule, collection and layout editors.
 
-## V2.5 Settings Center visual development and cloud checkpoints
+- **Design Studio first.** Every interface, settings and gameplay, uses the factories in `!!!TwichUI/design` and their
+  tokens, with their own states. No local borders, fills, color values or font sizes, and no look-alike parts. Where no
+  component exists, tell the owner. Player-chosen and game data colors stay. Compare with the Design Studio samples at
+  full size. ([shared APIs](docs/design-system/shared-api.md))
+- **Safety:** no protected actions from timers or events; respect combat lockdown; never assume a value is readable
+  ([Forever API](docs/forever-api.md)); never run received text as Lua.
+- **Player data:** preserve profiles and saved data; never edit gameplay SavedVariables; keep personal evidence and logs
+  out of Git.
+- **Art:** only art a shipped feature uses goes in an addon folder, sized to how it is drawn, with originals outside
+  ([asset rules](docs/asset-rules.md)).
+- **Owner gates:** no merge, tag, release, publish, force push or deploy to the owner's game without their say so.
+  Commit and push only when the task calls for it.
 
-The [current handoff](docs/settings-center-handoff.md) is the continuation authority for the active feature branch. Premium, intuitive product design is mandatory: purpose-built workspaces, meaningful defaults and visual choices, direct manipulation, discovery, responsive previews and ease of customization. Preserve complex existing interactions and all configuration capabilities, including rule and layout editors. Use shared Quiet Forged styling/interaction factories and profile-safe controllers; avoid legacy-form transplantation and parallel renderers. Keep hidden runtime work bounded.
+## Read when the task needs it
 
-The owner's rapid visual-development direction permits narrowly scoped loading, syntax and changed-behavior checks, plus essential data/protected-action safeguards. Defer full regression, simulator and CI qualification until visual approval and the integration/release gate; maintain appropriate regression coverage. Continue in coordinated feature batches, never infer visual approval from successful diagnostics, and keep owner checkpoints brief (progress, issues, required owner involvement, next goal). For owner-authorized cloud implementation checkpoints on `feat/settings-center`, use ordinary commits and pushes, verify the remote SHA and update the handoff. Local deployment and native captures remain owner-directed. No merge, force push, tag or publication without distinct authorization.
+| Topic | Document |
+| --- | --- |
+| Project map, safety, persistence, scope | [engineering rules](docs/engineering-rules.md) |
+| Settings, visuals, one feature's principles | the matching section of [feature rules](docs/dev-rules.md) |
+| WoW API, secret values, combat | [Forever API](docs/forever-api.md) |
+| Components, pickers, lifecycle, sharing, tests to copy | [recipes](docs/recipes/README.md) |
+| Test tiers, groups, live review | [testing](docs/testing.md) |
+| Releases | [RELEASING.md](RELEASING.md) |
+| Branches and PRs | [git workflow](docs/git-workflow.md) |
 
-## Design Studio first (standing owner rule)
+## Context, models and handoffs
 
-Every interface, in settings and in gameplay, uses the Design Studio's assets, styles and components first: the factories in `!!!TwichUI/design` and the tokens behind them (color roles, typography roles, sizes), as the Design Studio draws them, with their own states. Do not add local borders, outlines, fills, color values or font sizes, or rebuild a component from its art. Where no component exists, say so to the owner instead of inventing one. Player-chosen colors and textures and game data colors (item quality, coins) stay. Compare new work with the Design Studio's samples at full size before reporting it. See [shared APIs](docs/design-system/shared-api.md).
-
-## Production assets
-
-Only artwork actively used by supported production features is distributed. Follow [asset rules](docs/asset-rules.md): production art lives in the addon folders' `media/`, source art in `assets/`, superseded art in `assets/archive/`, references in `docs/`. Run `python3 tools/asset_audit.py --check` after changing art.
+- Use the cheapest capable model and effort. Premium models for architecture, combat restrictions, security, data
+  integrity and stubborn bugs.
+- Delegate only independent work that saves real time, with one owner per file. No duplicate scans.
+- Leave a handoff only when work continues elsewhere: decisions, files changed, tests run, what remains. Put it where
+  the task already lives (PR or feature doc), not in a new planning file.
