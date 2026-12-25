@@ -118,6 +118,9 @@ pages.highlights = function(p)
     Label(p, "The button's own states", 0, 296, "controlLabel")
     local hover, checked, pressed = Row(0, 328, "Pointer", 1), Row(105, 328, "Checked", 2), Row(210, 328, "Pressed", 3)
     local cooled, shimmer, pulse = Row(315, 328, "Ready: glow", 4), Row(420, 328, "Ready: shimmer", 1), Row(525, 328, "Ready: pulse", 2)
+    local cooling = Row(630, 328, "On cooldown", 3)
+    local COLD = R.ActionBarLight and R.ActionBarLight.COLD
+    if COLD then cooling.twichSocket:SetVertexColor(COLD[1], COLD[2], COLD[3]) end
     hover.light:SetState("hover", 0)
     checked.light:SetState("selected", 0)
     local flashes = {}

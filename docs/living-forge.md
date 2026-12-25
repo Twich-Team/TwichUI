@@ -83,6 +83,17 @@ Stretching the slim art only widened the clear part that shows the dark bed, so 
 (`trim_<trim>_m|_b.tga`, glow pictures to match): the trim's own metal, bevelled and grained across the whole width,
 with a hairline against the icon. The choice switches live, and the Design Studio's Highlights page shows the three.
 
+### Cold on cooldown
+
+Asked for by the owner (2026-12-25). **Settings > Action Bars > Cold on cooldown** (on by default): while a spell's own
+cooldown runs the metal goes cold and dark, over the last 2.5 s it warms back, and it flashes once when ready. The
+global cooldown is left out (`isActive` and `isOnGCD`, which the game keeps readable). The time left is hidden in a
+fight, so it is never read: `C_ActionBar.GetActionCooldownDuration` gives a duration object, a curve turns it into an
+opacity, and that goes straight to the warm trim's `SetAlpha` (`AllowedWhenTainted` in the API documentation). The
+warm-up is **not yet seen in game**; if the client refuses, the metal stays cold until ready. A tick ten times a second
+runs only while something is cooling. After a page change at rest, a button already cooling turns cold at the next
+cooldown event.
+
 In game, please judge: how warm the trim gets on hover, press and checked; whether Forged Blue reads as selected rather than
 available; ready and proc feedback in a busy fight; Sanctuary dimming in a city; Living fade leaving and re-entering
 combat; the three presets; reduced motion; a `/reload` in combat.

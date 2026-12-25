@@ -281,6 +281,48 @@ Check(not light.over.shown, "and so can the glow")
 X.Set("illumination", 100) X.Set("flash", 100)
 for _, name in ipairs(C.LIGHT_ORDER) do Check(C.LIGHT_STATES[name] and C.LIGHT_STATES[name].mix, name .. " is defined") end
 
+-- the bars: cold on its own cooldown, warmed by the client's hidden time left, flashing when ready
+local button = Region()
+button.icon, button.twichSocket, button.metal = Region(), Region(), nil
+function button.twichSocket:SetVertexColor(r) button.metal = r end
+function button:GetChecked() return false end
+function button:HookScript() end
+local record = { id = "bar1.1", bar = "bar1", button = button }
+local look = { frame = "iron", trimWeight = "medium", light = true, cooldownLight = true }
+R.ActionBars = { Values = function() return look end, Get = function(_, key) return look[key] end, OnChange = function() end }
+R.ActionButtons = { Of = function() return record end, Each = function(fn) fn(record) end, Slot = function() return 1 end,
+  OnChange = function() end }
+R.ActionBarFrames = { headers = {} }
+local evaluated, ticking, refuses = 0, nil, false
+C_Timer.NewTicker = function(_, fn) ticking = fn return { Cancel = function() ticking = nil end } end
+Enum = { LuaCurveType = { Linear = 0 } }
+C_CurveUtil = { CreateCurve = function() return { SetType = function() end, AddPoint = function() end } end }
+C_ActionBar = { GetActionCooldownDuration = function() return { EvaluateRemainingDuration = function()
+  if refuses then error("not allowed") end
+  evaluated = evaluated + 1
+  return "SECRET" end } end }
+Load("actionbars/Light.lua")
+local G = R.ActionBarLight
+X.Set("context", false)
+G.Start()
+G.Cooling(record, true)
+M.Advance(1)
+Check(math.abs(button.metal - G.COLD[1]) < 0.01 and ticking, "on cooldown the metal goes cold")
+ticking()
+Check(evaluated == 1, "the client's own time left drives the warm-up")
+G.Cooling(record, false)
+M.Advance(1)
+Check(button.metal > 0.9 and not ticking, "ready: warm metal again, and nothing left ticking")
+refuses = true
+G.Cooling(record, true)
+ticking()
+Check(not ticking, "a client that will not say stays cold, and is not asked again")
+G.Cooling(record, false, true)
+look.cooldownLight = false
+G.Cooling(record, true, true)
+Check(button.metal > 0.7, "switched off, a cooldown changes nothing")
+G.Stop()
+
 Check(#faults == 0, faults[1] or "no faults")
 print(("test_living_forge: %d checks"):format(checks))
 print("PASSED")

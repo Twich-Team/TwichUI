@@ -123,6 +123,7 @@ local function Cooling(record)
     return E.Cooling(slot and C_ActionBar.GetActionCooldown(slot) or nil)
 end
 local function Ended(record, charge)
+    if not charge then R.ActionBarLight.Cooling(record, false) end
     if not record.button:IsVisible() then return end
     local v = Setting(record.bar)
     Ready(record.button, v)
@@ -138,10 +139,15 @@ local function OnCooldowns()
         local button = record.button
         if not record.held or record.reads then return end
         -- out of sight nothing is followed, so nothing that ended meanwhile is announced when the bar returns
-        if not button:IsVisible() then cooling[button] = nil return end
+        if not button:IsVisible() then
+            cooling[button] = nil
+            R.ActionBarLight.Cooling(record, false, true)
+            return
+        end
         local on, shared = Cooling(record)
         local was = cooling[button]
         cooling[button] = on
+        R.ActionBarLight.Cooling(record, on)
         if (on or shared) and global[button] ~= shared then
             global[button] = shared
             R.ActionBarLook.Swipe(button, Setting(record.bar), shared)
@@ -228,6 +234,7 @@ local function Check(record)
     Hook(record)
     Quality(record)
     cooling[record.button] = nil
+    R.ActionBarLight.Cooling(record, false, true)
     Light(record, Procced(record))
 end
 B.OnChange(function(what, record)

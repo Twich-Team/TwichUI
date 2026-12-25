@@ -68,7 +68,8 @@ assert(loadfile(ROOT .. "design/Pieces.lua"))()
 assert(loadfile(ROOT .. "experience/Config.lua"))()
 assert(loadfile(ROOT .. "experience/Audio.lua"))()
 local lit = {}   -- what Effects.lua tells the Living Forge side (actionbars/Light.lua has its own test)
-R.ActionBarLight = { Proc = function() end, Press = function(record) lit[#lit + 1] = record.id end,
+local cold = {}
+R.ActionBarLight = { Cooling = function(record, on) cold[record.id] = on and true or false end, Proc = function() end, Press = function(record) lit[#lit + 1] = record.id end,
   Ready = function(record, _, charge) lit[#lit + 1] = charge and "charge" or record.id end }
 assert(loadfile(ROOT .. "actionbars/Effects.lua"))()
 local swipes = {}
@@ -127,8 +128,10 @@ Tick()
 cooldowns[2] = nil
 Tick()
 Check(Beams() == 0 and #swipes == 1 and swipes[1] == true, "the global cooldown looks different and ends in silence")
+Check(cold["bar1.2"] == false, "the global cooldown never chills a border")
 cooldowns[2] = { isActive = true, isOnGCD = false, startTime = "SECRET", duration = "SECRET" }
 Tick()
+Check(cold["bar1.2"] == true, "its own cooldown does")
 cooldowns[2] = { isActive = true, isOnGCD = true }
 Tick()
 Check(Beams() == 1, "a real one shows, also under the global one, with its times hidden")

@@ -153,6 +153,7 @@ local function Build()
 
     Row("icon", "hover", "Under the pointer")
     Row("icon", "light", "Glowing border", "The button's own trim warms from bronze to champagne under the pointer, on a press and when a cooldown ends, and turns muted blue while the button is checked.")
+    Row("icon", "cooldownLight", "Cold on cooldown", "The border goes cold while a spell is on cooldown, warms over the last seconds and flashes when it is ready. The global cooldown is ignored.", nil, function() return Get("frame") ~= "none" end)
     Row("icon", "press", "When pressed", "Only the picture moves, by key or mouse. The button's size and place never change.")
 
     K.Header("Procs")

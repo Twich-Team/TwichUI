@@ -8,6 +8,8 @@
 --   light:SetState("hover" [, seconds])    one of C.LIGHT_STATES; light:GetState()
 --   light:Flash("ready")                    up to that state and back to the one set
 --   light:Snap("dormant")                   there at once, ending any ease or flash
+--   light:Kindle(alpha)                     the warm trim at this opacity, under the states; nil hides it. The value
+--                                           is only handed to the texture, so it may be one the game keeps hidden
 --   light:SetLook(kind, weight)             which trim it is (C.TRIM_KINDS; anything else shows nothing) and how
 --                                           broad its metal is (C.TRIM_WEIGHTS)
 --   C.TrimArt(kind, weight)                 the resting picture of that weight, or nil for the approved slim one
@@ -151,6 +153,25 @@ function Light:SetLook(kind, weight)
     if kind == self.kind and weight == self.weight then return end
     self.kind, self.weight = kind, weight
     if self.over then Draw(self) end
+end
+
+-- Its own layer, below the states' two. Never read the value back or decide anything from it.
+function Light:Kindle(alpha)
+    local layer = self.kindled
+    if type(alpha) == "nil" or not C.TRIM_KINDS[self.kind] then
+        if layer then layer:Hide() end
+        return
+    end
+    if not layer then
+        layer = Layer(self, 1)
+        self.kindled = layer
+    end
+    if layer.kind ~= self.kind or layer.weight ~= self.weight then
+        layer.kind, layer.weight = self.kind, self.weight
+        layer:SetTexture(Path(self, "warm"))
+    end
+    layer:SetAlpha(alpha)
+    layer:Show()
 end
 
 function C.Illumination(frame, face, options)

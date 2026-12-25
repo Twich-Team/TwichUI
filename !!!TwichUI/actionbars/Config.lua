@@ -107,6 +107,7 @@ local S = {
     readyCharge = Flag(true, true),                   -- also when a charge comes back
     readySound = { default = "none", text = true, shared = true },
     light = Flag(true, true),                         -- the rim lights under the pointer, on a press, when ready
+    cooldownLight = Flag(true, true),                 -- the border goes cold on cooldown and warms before ready
     press = One("soft", { "none", "soft", "strong" }, true),
     hover = One("soft", { "none", "soft", "bright" }, true),
     font = { default = "default", text = true, shared = true },
