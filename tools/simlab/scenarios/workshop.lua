@@ -29,7 +29,7 @@
 local R = TwichUI
 local Check = Lab.Check
 local params = rawget(_G, "SIMLAB_PARAMS") or {}
-Lab.BUDGET = 45 -- includes the native menu picks and large-list/page-return regression   -- Scan quiet periods and settings scroll/geometry probes; delayed simulator failures remain classified.
+Lab.BUDGET = 75 -- includes the native menu picks, large-list/page-return regression, scan quiet periods, settings scroll probes and the later steps
 local Say = Lab.Say
 
 A_Admin.SetManualClock(GetTime())
@@ -1352,13 +1352,33 @@ local function Mat(name)   -- need/in bags/stored/still needed, from the Craftin
     local r = Row(Lists().mats, name)
     return table.concat({ Txt(r.need), Txt(r.have), Txt(r.stored), Txt(r.short) }, "/")
 end
-local function SLine(i)    -- name | to get | where or source | spending | its note, for the i-th shown Shopping row
-    local r = Rows(Lists().shop)[i]
-    local where
-    if r.data.kind == "collect" then where = r.data.where == "guild" and "Collect from guild bank" or "Collect from bank" else where = Source(r) end
-    return table.concat({ Txt(r.name), Txt(r.need), where, Txt(r.spend.a), Txt(r.spend.b) }, " | ")
+-- The i-th Shopping row, brought into view as a player would: the list shows whole rows only, so those below the fold are
+-- reached by scrolling, never further than the list itself scrolls. use() reads the row before the list is put back.
+local function AtRow(i, use)
+    local list = Lists().shop
+    local most = math.max(0, #list.data * list.rowH - list.scroll:GetHeight())
+    local was = list.scroll:GetVerticalScroll() or 0
+    local function To(v) list.scroll:SetVerticalScroll(v); list:Layout() end
+    local function Drawn()
+        for _, r in ipairs(Rows(list)) do if r.data == list.data[i] then return r end end
+    end
+    local r = Drawn()
+    if not r then To(math.min(most, (i - 1) * list.rowH)); r = Drawn() end
+    if not r then error(("Shopping row %d of %d can't be scrolled into view"):format(i, #list.data)) end
+    local out = use(r)
+    To(was)
+    return out
 end
-local function ExplainAt(i) local r = Rows(Lists().shop)[i] Click(r, "choose shopping row " .. i) return Txt(Shop().detail.explain) end   -- the i-th row's explanation
+local function SLine(i)    -- name | to get | where or source | spending | its note, for the i-th Shopping row
+    return AtRow(i, function(r)
+        local where
+        if r.data.kind == "collect" then where = r.data.where == "guild" and "Collect from guild bank" or "Collect from bank" else where = Source(r) end
+        return table.concat({ Txt(r.name), Txt(r.need), where, Txt(r.spend.a), Txt(r.spend.b) }, " | ")
+    end)
+end
+local function ExplainAt(i)   -- the i-th row's explanation
+    return AtRow(i, function(r) Click(r, "choose shopping row " .. i) return Txt(Shop().detail.explain) end)
+end
 local oppBefore, bankFrame, guildFrame
 
 -- State on entry: the window is shown on Crafting; queue = Minor Healing Potion x3, Weak Troll's Blood Potion x2, Copper Belt Buckle x2, Smelt
@@ -1600,7 +1620,8 @@ Lab.Step("third pass: hit test, hover, fit, tooltips, status", function()
     end
     local function Hover(row) row:GetScript("OnEnter")(row) Lab.Settle(0.15) end
     local function Unhover(row) row:GetScript("OnLeave")(row) Lab.Settle(0.15) end
-    local function Art(row) return row.twichHot.parts[1], row.twichRim.parts[1] end
+    -- Rows wear the shared Design Studio row state: a hover wash over the face, and the chosen sheet.
+    local function Wash(row) return row.quietForgedRow.wash end
 
     -- 1. Opportunities: the Add button, through its real control, with the real queue
     Tab("Opportunities")
@@ -1679,17 +1700,17 @@ Lab.Step("third pass: hit test, hover, fit, tooltips, status", function()
     local q1, q2 = Rows(Lists().queue)[1], Rows(Lists().queue)[2]
     Click(q1, "choose the first queued craft")
     Unhover(q2)
-    local hot, rim = Art(q2)
-    Check("display", "a row at rest: no hover art", "0.00/0.00", ("%.2f/%.2f"):format(hot:GetAlpha(), rim:GetAlpha()))
+    local wash = Wash(q2)
+    local function Alpha(t) return ("%.2f"):format(t:GetAlpha()) end
+    Check("display", "a row at rest: no hover art", "0.00", Alpha(wash))
     Hover(q2)
-    Check("display", "hovering a row lights its face and its rim (shown, in a visible row)", "true/true/true/true",
-        tostring(hot:GetAlpha() >= 0.9) .. "/" .. tostring(rim:GetAlpha() >= 0.9) .. "/" .. tostring(hot:IsVisible()) .. "/" .. tostring(rim:IsVisible()))
+    Check("display", "hovering a row lights its face (shown, in a visible row)", "0.18/true", Alpha(wash) .. "/" .. tostring(wash:IsVisible()))
     Hover(q1)
-    local hot1, rim1 = Art(q1)
-    Check("display", "a chosen row hovered: the chosen sheet and a quieter rim", "true/true/true",
-        tostring(q1.selected) .. "/" .. tostring(q1.twichSel.parts[1]:IsVisible()) .. "/" .. tostring(rim1:GetAlpha() > 0 and rim1:GetAlpha() < 0.9))
+    local sel = q1.quietForgedRow.sel
+    Check("display", "a chosen row hovered: the chosen sheet stays and the face is lit", "true/true/true",
+        tostring(q1.selected) .. "/" .. tostring(sel:IsShown() and q1:IsVisible()) .. "/" .. tostring(Wash(q1):GetAlpha() > 0))
     Unhover(q1); Unhover(q2)
-    Check("display", "leaving the rows takes the art out", "0.00/0.00", ("%.2f/%.2f"):format(select(1, Art(q2)):GetAlpha(), select(2, Art(q2)):GetAlpha()))
+    Check("display", "leaving the rows takes the art out", "0.00/0.00", Alpha(Wash(q1)) .. "/" .. Alpha(wash))
     Check("display", "no row keeps an easing running", 0, R.Look.Motion.Count())
 
     -- 5. Overview: the professions fit the card, at three, four (one with a very long name) and none
@@ -1719,11 +1740,14 @@ Lab.Step("third pass: hit test, hover, fit, tooltips, status", function()
     GetProfessions = function() return 1, 2, nil, 3 end
     Win().Render()
     local bar = card.facts[1].bar
-    Check("display", "a bar's fill is inside its track with the rim around it", true, bar.fill:GetLeft() > bar:GetLeft() and bar.fill:GetRight() < bar:GetRight())
+    local fill   -- the shared progress bar: a status bar set inside its framed track
+    for _, child in ipairs({ bar:GetChildren() }) do if child:GetObjectType() == "StatusBar" then fill = child end end
+    Check("display", "a bar's fill is inside its track with the rim around it", true, fill ~= nil and fill:GetValue() > 0
+        and fill:GetLeft() > bar:GetLeft() and fill:GetRight() < bar:GetRight())
 
     -- 6. The footer's status chip, and no market name on the pages
     local chip = Frame().chip
-    Check("display", "the footer chip says how old the prices are", "Prices updated just now", Txt(chip.text))
+    Check("display", "the footer chip says how old the prices are", "Local \194\183 Prices updated just now", Txt(chip.text))
     Check("display", "the chip's text is inside the chip, and the chip inside the footer", true,
         chip.text:GetLeft() + chip.text:GetStringWidth() <= chip:GetRight() and chip:GetRight() <= Frame().footer:GetRight())
     Check("display", "no page or footer text names the realm or the side", true, (function()
@@ -1762,8 +1786,10 @@ Lab.Step("third pass: hit test, hover, fit, tooltips, status", function()
         Click(d.useSuggestion, "Use suggestion")
         Check("state", "Use suggestion drops the choice", "nil/false", tostring(W.Session.picks[target.data.item]) .. "/" .. tostring(d.useSuggestion:IsShown()))
     end
+    local total = Shop().total
+    Lab.Say("spending", Txt(total), "w=" .. total:GetStringWidth(), "h=" .. total:GetStringHeight(), "box=" .. total:GetWidth() .. "x" .. total:GetHeight())
     Check("display", "the spending line is one line and inside the bar", true,
-        Shop().total:GetLeft() + Shop().total:GetStringWidth() <= Shop().bar:GetRight() and Shop().total:GetHeight() <= 20)
+        total:GetLeft() + total:GetStringWidth() <= Shop().bar:GetRight() and total:GetStringHeight() <= 20)
     Check("display", "HIT TEST (emulated): no button on Shopping has another mouse frame stacked over its centre", "none covered", CoveredButtons())
 
     -- 8. Navigation and redraws make no new frame, once the pools have settled
@@ -2104,17 +2130,16 @@ Lab.Step("automatic price updates on opening the auction house", function()
 end)
 
 -- Drive the native menu's public picking contract, as its radio buttons do.
-local function AdvisorChoice(button,label)
-    Click(button,"Advisor filter menu")
-    local menu=_G.Menu.GetManager():GetOpenMenu()
-    local choice
-    menu:EnumerateElementDescriptions(function(_,description)
-        if MenuUtil.GetElementText(description)==label then choice=description end
-    end)
+local function AdvisorChoice(button,label)   -- the shared Design Studio list: open it, click the entry with this label
+    Click(button,"Advisor filter menu"); Lab.Settle(0.1)
+    local menu,choice=button:PopupFrame(),nil
+    for _,row in ipairs(menu.rows) do
+        if row:IsShown() and row.entry and row.entry.label==label then choice=row end
+    end
     if not choice then error("missing Advisor filter: " .. label) end
-    choice:Pick(MenuInputContext.MouseButton,"LeftButton")
+    choice:Click()
     Lab.Settle(0.3)
-    Check("state","Advisor: menu closes after direct selection",nil,_G.Menu.GetManager():GetOpenMenu())
+    Check("state","Advisor: menu closes after direct selection",false,menu:IsShown())
 end
 
 -- A8 workflow verification is replayed in every pose, like the existing pages.
@@ -2334,7 +2359,7 @@ Lab.Step("pose for the screenshot", function()
             Txt(ov.cards.market.stat) .. " | " .. Txt(ov.cards.market.facts[1].text))
         -- (2026-11-20) the vendor-priced Copper Belt Buckle is the fifth profitable craft; every estimate over these thin fakes is Low confidence,
         -- so the card names the best of them as such (Opportunities.Best headlines only a craft that isn't Low)
-        Check("display", "pose: the opportunities card counts what is profitable and names the best", "5 | of 6 priced | Top profit, low confidence: Copper Belt Buckle",
+        Check("display", "pose: the opportunities card counts what is profitable and names the best", "5 | of 6 priced | Top profit, low confidence: |cffffffffCopper Belt Buckle|r",   -- the name wears its quality colour
             Txt(ov.cards.opps.stat) .. " | " .. Txt(ov.cards.opps.side) .. " | " .. Txt(ov.cards.opps.facts[1].text))
         Check("display", "pose: the activity names the scan and the plan changes of this run", true, Txt(ov.activity[1].text) ~= "" and ov.activity[3]:IsShown())
     elseif view == "history" then
