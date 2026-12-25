@@ -343,8 +343,8 @@ S.Register("bindings", function(w)
         bindEditor = function(editor, item) editor.itemId = item.id end,
     })
     U.Place(order, picks, 20, 24)
-    local empty = C.DropSlot(ctx, picks, rw - 40, 40, "Drag a target here. With none, the game's usual target.")
-    U.Place(empty, picks, 20, 24)
+    local dropHere = C.DropSlot(ctx, picks, rw - 40, 40, "Drag a target here. With none, the game's usual target.")
+    U.Place(dropHere, picks, 20, 24)
     local never = Text(picks, "", "note", 20, 0, rw - 40, 1)
     never:SetTextColor(ctx:Color("warning"))
     local unused = Text(picks, "Not used. Drag one into the list, or click it.", "note", 20, 0, rw - 40, 1)
@@ -370,7 +370,7 @@ S.Register("bindings", function(w)
         order:SetEntries(entries)
         -- the rows carry no verdict of their own
         for i, row in ipairs(order.rows) do if row.status then row.status:Hide() end end
-        empty:SetShown(#entries == 0)
+        dropHere:SetShown(#entries == 0)
         local y = 24 + (#entries == 0 and 40 or #entries * 38 - 4) + 8
         never:SetShown(reached < #entries)
         if reached < #entries then
