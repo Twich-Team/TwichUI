@@ -19,7 +19,6 @@ unit frames. Code: `!!!TwichUI/bindings/`, page `TwichUI_Settings/center/Binding
 - Sharing is opt-in and carries spell and item bindings only; arriving ones never replace yours.
 - A named group can be switched off; its bindings stay and give their keys back.
 - A closed vocabulary: units, friendly or hostile, alive or dead, combat, form, stealth. The game decides at the press.
-  
 - Spell and item keys are override bindings (never saved) that win over the game's and TwichUI's bar keys. The page says
   when a key is taken from the game. Turning them off gives every key back.
 - Clicked or Clique loaded: TwichUI's bindings stand aside.
