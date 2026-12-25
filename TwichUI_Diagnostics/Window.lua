@@ -727,8 +727,6 @@ local MEMS = {
     { key = "core", label = "TwichUI (client)", tip = "GetAddOnMemoryUsage for !!!TwichUI: its Lua memory, garbage included." },
     { key = "settings", label = "TwichUI_Settings" },
     { key = "navdata", label = "TwichUI_NavData" },
-    { key = "layouts", label = "TwichUI_Layouts" },
-    { key = "layoutwizard", label = "TwichUI_LayoutWizard" },
     { key = "workshop", label = "TwichUI_Workshop" },
     { key = "fishing", label = "TwichUI_Fishing" },
     { key = "marketdata", label = "TwichUI_MarketData" },

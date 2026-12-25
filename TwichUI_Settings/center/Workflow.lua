@@ -95,6 +95,11 @@ function S.Workflow(ctx, parent, spec)
         for k, body in pairs(bodies) do body:SetShown(k == key) end
         paintSteps(self.at, self.skipped)
         if spec.entered then spec.entered(key) end
+        self:Footer()
+    end
+    -- the line and buttons under the step, on their own: for a step whose typing changes what can happen next
+    function flow:Footer()
+        local key = self:Key()
         local stop = spec.message and spec.message(key)
         message:SetText(stop or spec.note and spec.note(key) or "")
         message:SetTextColor(ctx:Color(stop and "warning" or "supportText"))

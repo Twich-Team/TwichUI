@@ -54,7 +54,7 @@ function DX.Environment()
         env.client, env.build, env.interface = v and tostring(v) or nil, build and tostring(build) or nil, DX.Num(toc)
     end
     env.locale = GetLocale and GetLocale() or nil
-    for _, name in ipairs({ DX.CORE, DX.SETTINGS, DX.NAVDATA, DX.LAYOUTS, DX.LAYOUTWIZARD, DX.ADDON }) do
+    for _, name in ipairs({ DX.CORE, DX.SETTINGS, DX.NAVDATA, DX.ADDON }) do
         env.addons[#env.addons + 1] = { name = name, version = DX.Metadata(name, "Version"), loaded = DX.IsLoaded(name) }
     end
     local n, loaded = 0, 0
@@ -97,7 +97,7 @@ local function Retained(names)
     collectgarbage("collect")
     if not pcall(UpdateAddOnMemoryUsage) then return nil end
     local out = { total = 0, addons = {}, names = {} }
-    for _, name in ipairs(names or { DX.CORE, DX.SETTINGS, DX.WORKSHOP, DX.FISHING, DX.NAVDATA, DX.LAYOUTS }) do
+    for _, name in ipairs(names or { DX.CORE, DX.SETTINGS, DX.WORKSHOP, DX.FISHING, DX.NAVDATA }) do
         if DX.IsLoaded(name) then
             local ok, kb = pcall(GetAddOnMemoryUsage, name)
             kb = ok and DX.Num(kb) or nil

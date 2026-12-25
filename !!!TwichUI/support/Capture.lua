@@ -208,7 +208,7 @@ local FEATURES = {
 }
 local ADDONS = {
     TwichUI_Settings = "Settings Center", TwichUI_Workshop = "Workshop", TwichUI_Fishing = "Fishing",
-    TwichUI_Layouts = "Layouts", TwichUI_LayoutWizard = "Layout Setup", TwichUI_Diagnostics = "Diagnostics",
+    TwichUI_Diagnostics = "Diagnostics",
     TwichUI_NavData = "Navigation", TwichUI_DeveloperLab = "Developer Lab", TwichUI_TestLab = "Test Lab",
 }
 local function OurAddon(folder) return folder == "!!!TwichUI" or ADDONS[folder] ~= nil end

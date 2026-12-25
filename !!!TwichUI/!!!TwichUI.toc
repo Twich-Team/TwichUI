@@ -40,7 +40,6 @@ SettingsLauncher.lua
 # TwichUI on a data bar: a launcher whose left click opens a menu and right click the settings (needs a data bar addon that provides LibDataBroker)
 SettingsBroker.lua
 DiagnosticsLauncher.lua
-LayoutsLauncher.lua
 # The Workshop (recipes, a craft queue, combined materials) is an addon of its own, loaded the first time it is opened (docs/workshop.md)
 WorkshopLauncher.lua
 # The Auction House visit that may update the Workshop's prices: a light detector, one timer chain per visit, loads the Workshop only when due (docs/workshop/market-data-foundation-v2.md, section 8)
@@ -48,10 +47,8 @@ WorkshopAuto.lua
 # TwichUI Fishing (one key for the next fishing step, and a record of your catches) is an addon of its own, loaded by /tui fish or when
 # one of its keys is bound (docs/fishing.md)
 FishingLauncher.lua
-# First-install setup: offers the layout setup on a new installation and coordinates EllesmereUI's own first run (docs/onboarding.md)
+# First-install setup: offers Layout Studio's Guided setup once on a new installation
 Onboarding.lua
-# The welcome shown while that setup gets ready (presentation only; Onboarding.lua calls it)
-FirstRunWelcome.lua
 modules\Interact.lua
 modules\QuietLogin.lua
 modules\Media.lua
@@ -632,6 +629,9 @@ unlock\Registry.lua
 unlock\Draft.lua
 unlock\Elements.lua
 unlock\Studio.lua
+unlock\Presets.lua
+unlock\Shipped.lua
+unlock\Release.lua
 unlock\Ownership.lua
 unlock\Editor.lua
 unlock\EllesmereMove.lua
@@ -668,6 +668,3 @@ diag\Window.lua
 # The settings window is an addon of its own, TwichUI_Settings (load on demand; SettingsLauncher.lua opens it)
 # TwichUI Diagnostics (profiling, captures, exports) is one too, TwichUI_Diagnostics (load on demand; DiagnosticsLauncher.lua
 # opens it; Core.lua's R.Perf holds the instrumentation points it fills in while it records)
-# The layout packages' engine is one too, TwichUI_Layouts (load on demand; LayoutsLauncher.lua loads it for the developer
-# commands, and after a reload while an install record says one is under way; docs/layouts/), and the setup wizard,
-# TwichUI_LayoutWizard (load on demand, needs the engine; /tui layout opens it)

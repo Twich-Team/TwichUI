@@ -327,7 +327,7 @@ local function NormalizeWelcome(db, fresh)
     end
 end
 
--- The onboarding record (Onboarding.lua owns what each state means; docs/onboarding.md). Made once, here:
+-- The onboarding record (Onboarding.lua owns what each state means; docs/unlock-mode.md). Made once, here:
 --   a new installation: "new" (the layout setup is offered once the game is ready);
 --   an installation from before the record: "done" when a layout install is managed and nothing is left unfinished, "new"
 --   when it was a new installation still owed the old welcome, else "existing" (never offered by itself). An old "welcome

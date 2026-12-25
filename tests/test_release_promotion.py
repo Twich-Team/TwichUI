@@ -68,7 +68,7 @@ class PromotionTests(unittest.TestCase):
                          commit='abcdef0' + 'a' * 33, tag='v1.0.1-alpha.2.gabcdef0', prerelease=True, make_latest=False)
         self.notes = 'Reviewed notes\n'
         texts = [fixtures.CORE_TOC, fixtures.SETTINGS_TOC, fixtures.NAVDATA_TOC, fixtures.DIAG_TOC,
-                 fixtures.LAYOUTS_TOC, fixtures.WIZARD_TOC, fixtures.WORKSHOP_TOC, fixtures.FISHING_TOC]
+                 fixtures.WORKSHOP_TOC, fixtures.FISHING_TOC]
         self.shared_font = '!!!TwichUI/media/design-v1/fixture-font.ttf'
         font_source = self.root / self.shared_font
         font_source.parent.mkdir(parents=True)

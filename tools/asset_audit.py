@@ -11,8 +11,8 @@ named at run time and must be judged by a person before they are moved to assets
 import argparse, collections, hashlib, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHIPPED = ["!!!TwichUI", "TwichUI_Settings", "TwichUI_Workshop", "TwichUI_Fishing", "TwichUI_Layouts",
-           "TwichUI_LayoutWizard", "TwichUI_NavData", "TwichUI_Diagnostics"]
+SHIPPED = ["!!!TwichUI", "TwichUI_Settings", "TwichUI_Workshop", "TwichUI_Fishing",
+           "TwichUI_NavData", "TwichUI_Diagnostics"]
 GAME = (".tga", ".blp", ".ogg", ".mp3", ".ttf", ".otf")
 SOURCE = (".png", ".jpg", ".jpeg", ".psd", ".svg", ".webp", ".xcf", ".kra", ".ai")
 SIZE_SUFFIX = re.compile(r"(-small|-tiny|-large|_((brass|neutral)_)?(16|20|24|32|40|48|64|128|256|512|1024))$")

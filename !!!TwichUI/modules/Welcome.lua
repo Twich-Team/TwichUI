@@ -2,7 +2,7 @@
 -- One compact page that says what TwichUI is, shows a few of its features, says which features act for the player
 -- (and which of those are on), and opens the settings or a preview of the notification cards. It is shown when the
 -- player asks (/tui about, or Welcome in the settings' Home page), never by itself: a new installation is offered the
--- layout setup instead (Onboarding.lua, docs/onboarding.md). It changes no setting and enables nothing: its buttons
+-- Guided setup instead (Onboarding.lua). It changes no setting and enables nothing: its buttons
 -- close it, open TwichUI's settings (at Home or at the page of something it lists) or show a sample card.
 --
 -- The older first-run marker, TwichUIDB.welcome.state ("pending" for a new installation, else "seen"; Persist.lua), is

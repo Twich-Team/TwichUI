@@ -46,12 +46,7 @@ function K.Capability(feature, kind, id)
 end
 
 function K.OpenLayoutSetup()
-    local layout = K.Capability("overview", "layout", "setup")
-    if not layout then
-        R.Print("Layout setup is unavailable. Check TwichUI Layouts and Layout Setup in your AddOns list.")
-        return false, "UNAVAILABLE"
-    end
-    local ok, reason = layout.open()
-    if ok then K.CloseOptions() end
-    return ok, reason
+    if not R.LayoutStudio then return false, "UNAVAILABLE" end
+    R.LayoutStudio.openMode = "setup"
+    return R:OpenSettings("layoutStudio")
 end

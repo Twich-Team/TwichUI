@@ -2633,10 +2633,6 @@ local function Effective(f)
     return f.default
 end
 
--- For TwichUI_Layouts' adapter: the same reading and writing paths an import uses, and the same value checks.
-TC.Container, TC.Raw, TC.Effective = Container, Raw, Effective
-function TC.ValueOk(f, v) return v ~= nil and KIND[f.kind] ~= nil and KIND[f.kind](f, v) == true end
-
 local function Humanize(key)
     local s = key:gsub("(%l)(%u)", "%1 %2"):gsub("(%a)(%d)", "%1 %2"):lower()
     return (s:gsub("^%l", string.upper))

@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 
 from make_map_tool_icons import read_png
-from make_layout_wizard_art import fit
+from art_common import fit
 import make_settings_icons as SI
 
 ROOT = Path(__file__).resolve().parents[1]
