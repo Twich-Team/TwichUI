@@ -80,8 +80,10 @@ function X.NewPip(button)
     return bar
 end
 
+local spare = {}   -- the container of a refused build, for the one retry: frames cannot be destroyed
 local function Build(unit)
-    local container = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+    local container = spare[unit] or CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+    spare[unit] = container
     container:SetSize(1, 1)
     container:SetPoint("CENTER", holder, "CENTER")
     container:SetUnit(unit)
@@ -210,7 +212,7 @@ local function BuildAll()
             -- A build the client refuses is not tried again: each try leaves a container behind for good.
             if X.refused then X.status = "unsupported"; return end
             local ok, entry = pcall(Build, unit)
-            if ok then slots[unit] = entry
+            if ok then slots[unit], spare[unit] = entry, nil
             else X.status, X.why, X.refused = "unsupported", tostring(entry), true; return end
         end
     end
@@ -222,6 +224,8 @@ end
 
 local function OnEvent(event, unit)
     if event == "UNIT_AURA" and not (type(unit) == "string" and slots[unit] and active) then return end
+    -- One more try when a fight ends, in case the refusal was only of the moment (a loading screen).
+    if event == "PLAYER_REGEN_ENABLED" and X.refused and not X.retried then X.retried, X.refused = true, nil end
     if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then BuildAll() end
     if event == "UNIT_AURA" then Refresh(unit) else Refresh() end
     Record(event, unit)

@@ -168,7 +168,7 @@ Full offline run on `0ea7bd3`: 446 passed, 5 failed (569 s). The branch then mov
 ### A23. Refused slot build is retried forever
 - **Where:** `T/echoes/Slots.lua`, `BuildAll`.
 - **Why it matters:** when the client refuses the build, the container already made cannot be destroyed, and every group change, loading screen and end of combat made another.
-- **Done:** a refused build is not tried again until a reload.
+- **Done:** a refused build is tried once more when a fight ends, reusing the same container, and not again until a reload. Nothing is built during a fight.
 
 ## Checked and looked sound
 - Saved-data loading, repair and newer-version protection (`T/Persist.lua`).
