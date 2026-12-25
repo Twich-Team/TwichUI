@@ -185,7 +185,10 @@ local HOVER = { none = 0, soft = 0.55, bright = 1 }
 function K.Fit(frame, v)
     local ppu = D.PixelsPerUnit(frame)
     local plain = v.frame == "none"
-    local inset = plain and 0 or math.ceil(v.size * INSET * Grow(v) * ppu) / ppu
+    -- a broader trim is metal all the way in and closes with its own hairline, so the icon starts under that line
+    -- (nearest pixel); rounding up, as for the slim trim, would leave the dark bed showing between them
+    local grow = Grow(v)
+    local inset = plain and 0 or (grow == 1 and math.ceil(v.size * INSET * ppu) or math.floor(v.size * INSET * grow * ppu + 0.5)) / ppu
     local icon, cut = frame.icon, v.zoom / 100
     icon:ClearAllPoints()
     icon:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
