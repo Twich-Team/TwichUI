@@ -43,6 +43,7 @@ local function Region()
   function r:GetEffectiveScale() return self.scale or 1 end
   function r:SetScript(name, fn) self.scripts[name] = fn end
   function r:CreateTexture() return Region() end
+  function r:SetTexture(t) self.texture = t end
   return setmetatable(r, { __index = function(_, key) if key:find("^Set") or key == "ClearAllPoints" or key == "EnableMouse" then return function() end end end })
 end
 local made = {}
@@ -234,20 +235,31 @@ X.Set("preset", "refined")
 local C = R.DesignComponents
 local host = Region()
 local light = C.Illumination(host, host)
-Check(C.IlluminationCount() == 0, "nothing is made until something lights")
+Check(C.IlluminationCount() == 0, "nothing is made until something heats")
 light:SetState("hover", 0.1)
 M.Advance(1)
-Check(C.IlluminationCount() == 1 and light.edge.shown and light.edge.alpha > 0.5, "hover lights the rim")
+Check(C.IlluminationCount() == 1 and light.body.shown and light.body.alpha > 0.9, "hover heats the border")
 light:Flash("ready")
 M.Advance(2)
-Check(light:GetState() == "hover" and math.abs(light.edge.alpha - C.LIGHT_STATES.hover.edge) < 1e-6, "a flash comes back")
+Check(light:GetState() == "hover" and math.abs(light.heat - C.LIGHT_STATES.hover.heat) < 1e-6, "a flash comes back")
+light:SetState("dormant")
+M.Advance(0.1)
+Check(light.heat > 0 and light.temp == "red", "metal cools slowly and in its own color")
+M.Advance(3)
+Check(light.heat == 0 and not light.body.shown, "until it is steel again")
+light:SetState("selected", 0.1)
+M.Advance(1)
+Check(light.temp == "blue", "checked is blue hot")
+light:SetLook("heavy", "ember")
+Check(light.body.texture:find("heat_w3", 1, true) and light.core.alpha == 0, "weight and heat style change the picture")
+Check(C.TrimArt("iron", "slim") == nil and C.TrimArt("iron", "forged"):find("trim_iron_w2", 1, true), "slim is the approved trim")
 X.Set("flash", 0)
 Check(not light:Flash("ready"), "flashing can be taken away")
 X.Set("illumination", 0)
 light:Refresh()
-Check(not light.edge.shown, "and so can the light")
+Check(not light.body.shown, "and so can the heat")
 X.Set("illumination", 100) X.Set("flash", 100)
-for _, name in ipairs(C.LIGHT_ORDER) do Check(C.LIGHT_STATES[name] and R.DesignTokens.light[C.LIGHT_STATES[name].light], name .. " has a color of the tokens") end
+for _, name in ipairs(C.LIGHT_ORDER) do Check(C.LIGHT_STATES[name] and C.LIGHT_STATES[name].heat, name .. " has a heat") end
 
 Check(#faults == 0, faults[1] or "no faults")
 print(("test_living_forge: %d checks"):format(checks))

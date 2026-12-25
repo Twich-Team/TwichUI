@@ -52,5 +52,4 @@ ui\Evidence.lua
 ui\Tools.lua
 ui\Tests.lua
 ui\Observatory.lua
-ui\LivingForge.lua
 Main.lua

@@ -16,7 +16,7 @@ approved yet.**
 | Audio | `experience/Audio.lua` | `Play(category, sound, module)` |
 | Visual anchors | `experience/Anchors.lua` | `Register`, `Resolve(id)`, `First({ids})`, `Release(owner)` |
 | Effects | `experience/Effects.lua` | `Travel(spec)`, `Highlight(place, color)`, `CancelAll`, `Stats` |
-| Lit rim (design element, candidate) | `design/Illumination.lua` | `C.Illumination(frame, face, options)` |
+| Heating border (design element, candidate) | `design/Illumination.lua` | `C.Illumination(frame, face, options)`, `C.TrimArt(kind, weight)` |
 | Action bar adapter | `actionbars/Light.lua` | hover, press, checked, ready, anchors |
 | Observatory gauges | `experience/Observe.lua` | `experience.*` gauges |
 
@@ -61,15 +61,24 @@ target, the pointer or a held key also shows it whole. Living fade is opt-in; th
 
 ## Reviewing it
 
-- `/tuilab`, **Living Forge** tab: Materials, Movement, Surroundings, Sound, Presets, Travelling, Feedback note.
+- **Design Studio**, `/tui dev design`, page **Living Forge**: Borders (thickness against heat, at bar size), States,
+  Movement, Surroundings, Sound, Presets, Travelling. The Developer Lab holds no design samples.
 - Settings Center, **Appearance > Living Forge** (preset, reduced motion, light, particles, sounds, context).
-- Settings Center, **Action Bars**: Living fade, resting opacity, lit rim, ready sound.
-- Simulator: `bash tools/simlab/devlab.sh materials:forge`; `bash tools/simlab/actionbars.sh play perf` (set
-  `SIMLAB_RUN` to a folder inside the lab to get the screenshot).
+- Settings Center, **Action Bars**: Border thickness, Heating border, Heat, Living fade, resting opacity, ready sound.
+- Simulator: `DEVLAB_EXTRA=TwichUI_TestLab DEVLAB_RUN='...DesignStudio.Page("Living Forge")' bash tools/simlab/devlab.sh
+  studio:scenarios`; `bash tools/simlab/actionbars.sh play perf` (set `SIMLAB_RUN` to a folder inside the lab to get
+  the screenshot).
 - Observatory: **Diagnostic** or **Deep** recordings include the `experience.*` gauges; Passive does not.
 
-In game, please judge: rim brightness at rest, on hover and checked; whether Forged Blue reads as selected rather than
-available; ready and proc feedback in a busy fight; Sanctuary dimming in a city; Living fade leaving and re-entering
+## Heating borders
+
+The border of a button is the metal itself heating: steel, then red hot under the pointer and on a press, blue hot
+while checked, gold when a cooldown ends; it cools more slowly than it heats. **Border thickness** is Slim (the 2.7
+trim), Forged (1.5x, default) or Heavy (2x); **Heat** is Forged steel (default), Deep ember or White hot. The thicker
+trims and the heat layers are generated from the approved trim art (`tools/make_living_forge_art.py`); the originals
+are unchanged. All of it awaits the owner's approval.
+
+In game, please judge: border thickness; which heat; whether blue hot reads as checked rather than available; ready and proc feedback in a busy fight; Sanctuary dimming in a city; Living fade leaving and re-entering
 combat; the three presets; reduced motion; a `/reload` in combat.
 
 ## Measurements
@@ -84,11 +93,11 @@ game frame times, and runs on the same code vary by up to about 50% on the heavi
 | Pointer in and out | 0.41 ms, 15.1 KB | 0.47 ms, 15.7 KB |
 | Proc on and off | 0.27 ms | 0.24 ms |
 | Page change | 4.5 ms | 4.6 ms |
-| Every bar laid out | 56 ms | 45 to 57 ms |
+| Every bar laid out | 56 ms | 42 to 57 ms |
 | Context change, every bar | (new) | 0.22 ms, 1.2 KB |
 | Motion step, one button lighting (in and out) | (new) | 0.65 ms |
-| Motion step, stress: 140 rims at once | (new) | 1.7 ms |
-| Same, first time ever (makes the textures) | (new) | 82 ms |
+| Motion step, stress: 140 borders at once | (new) | 1.5 ms |
+| Same, first time ever (makes the textures) | (new) | 82 to 129 ms |
 | Tweens left running afterwards | (new) | 0 |
 
 The stress row does not happen in normal play: a fight changes the metal's tint without lighting any rim. No budgets
@@ -106,12 +115,12 @@ are set from these numbers; set them from a real Observatory capture.
 
 ## Artwork and sound requests
 
-The rim light (`media/design-v1/Light/rim_light.tga`, `rim_glow.tga`, built by `tools/make_living_forge_art.py`) is a
-procedural stand-in. If approved as a direction, replace with painted art:
+The thicker trims and heat layers (`media/design-v1/Light/`) are generated stand-ins. If the direction is approved,
+painted art can replace them:
 
-- **Rim light:** 64x64, white on transparent, tintable. A thin warm edge highlight following the 2.7 trim's bevel,
-  brighter at the top left, broken slightly so it reads as light on hammered metal, not a flat stroke.
-- **Inner spill:** 64x64, white on transparent, soft falloff inward from the edge, centre fully clear.
+- **Thicker trims:** the three button trims and the active trim, 64x64, with the metal band about 6 px (Forged) painted
+  natively rather than stretched.
+- **Heat:** 64x64 white on transparent, the trim's shape with forge scale and hammer marks showing as cooler patches.
 - **Mote:** 32x32 ember with a soft halo, for travelling effects.
 
 Sound prompts (ElevenLabs sound effects; mono, dry, no music, no voice):

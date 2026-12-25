@@ -80,6 +80,8 @@ local S = {
     fadeSpeed = One("soft", { "quick", "soft", "slow" }, true),
     tooltip = One("always", { "always", "peace", "never" }, true),
     frame = One("iron", { "iron", "brass", "minimal", "none" }, true),   -- the Design Studio's action button trims
+    trimWeight = One("forged", { "slim", "forged", "heavy" }, true),   -- how thick the metal is
+    heat = One("forged", { "forged", "ember", "white" }, true),        -- how the metal looks as it heats
     zoom = Range(8, 0, 20, true),                     -- how much of the icon's own edge is cut off, in percent
     plate = One("none", { "none", "panel" }, true),   -- something behind the whole bar
     platePadding = Range(6, 0, 16, true),
@@ -105,7 +107,7 @@ local S = {
     ready = One("shimmer", { "none", "shimmer", "pulse" }, true),                 -- when a cooldown ends
     readyCharge = Flag(true, true),                   -- also when a charge comes back
     readySound = { default = "none", text = true, shared = true },
-    light = Flag(true, true),                         -- the rim lights under the pointer, on a press, when ready
+    light = Flag(true, true),                         -- the border heats under the pointer, on a press, when ready
     press = One("soft", { "none", "soft", "strong" }, true),
     hover = One("soft", { "none", "soft", "bright" }, true),
     font = { default = "default", text = true, shared = true },

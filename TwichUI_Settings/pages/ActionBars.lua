@@ -21,6 +21,8 @@ local CHOICES = {
     layer = { { "low", "Below most things" }, { "medium", "As usual" }, { "high", "Above most things" } },
     tooltip = { { "always", "Always" }, { "peace", "Out of combat" }, { "never", "Never" } },
     frame = { { "iron", "Dark Iron" }, { "brass", "Antique Brass" }, { "minimal", "Minimal Charcoal" }, { "none", "None" } },
+    trimWeight = { { "slim", "Slim" }, { "forged", "Forged" }, { "heavy", "Heavy" } },
+    heat = { { "forged", "Forged steel" }, { "ember", "Deep ember" }, { "white", "White hot" } },
     plate = { { "none", "None" }, { "panel", "Dark panel" } },
     numbers = { { "game", "As in the game's options" }, { "on", "Shown" }, { "off", "Hidden" } },
     global = { { "soft", "Lighter" }, { "same", "Like any other" }, { "none", "Hidden" } },
@@ -145,12 +147,14 @@ local function Build()
 
     K.Header("Buttons")
     Row("icon", "frame", "Button trim")
+    Row("icon", "trimWeight", "Border thickness", nil, nil, function() return Get("frame") ~= "none" end)
     Row("icon", "quality", "Item quality line", "A thin line in the color of an uncommon or better item.")
     Row("icon", "zoom", "Cut the icon's edge (%)", "Icons have a rim of their own; a little is cut away so only TwichUI's shows.")
     Row("icon", "range", "Out of range")
 
     Row("icon", "hover", "Under the pointer")
-    Row("icon", "light", "Lit rim", "The button's rim lights under the pointer, on a press and when a cooldown ends, and holds blue while the button is checked.")
+    Row("icon", "light", "Heating border", "The border heats red under the pointer and on a press, flashes gold when a cooldown ends, and stays blue hot while the button is checked.")
+    Row("icon", "heat", "Heat", nil, nil, function() return Get("light") end)
     Row("icon", "press", "When pressed", "Only the picture moves, by key or mouse. The button's size and place never change.")
 
     K.Header("Procs")

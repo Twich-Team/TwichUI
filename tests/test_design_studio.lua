@@ -363,7 +363,7 @@ c.TwichUI.TestLab = {
 }
 c.IsInInstance=function() return false end; c.IsMounted=function() return false end; c.IsResting=function() return false end
 Load(c,ROOT.."reminders/Conditions.lua"); Load(c,ROOT.."reminders/Evaluate.lua")
-before = MI_MADE; Load(c,base.."DesignExpansion.lua"); Load(c, base .. "DesignStudio.lua"); Same(MI_MADE, before, "studio addon lazy load")
+before = MI_MADE; Load(c,base.."DesignExpansion.lua"); Load(c, base .. "LivingForge.lua"); Load(c, base .. "DesignStudio.lua"); Same(MI_MADE, before, "studio addon lazy load")
 local studio = c.TwichUI.TestLab.DesignStudio
 c.C_AddOns = { DoesAddOnExist = function() return false end }
 assert(not D.OpenStudio(), "entry absent without the development addon")
@@ -397,7 +397,7 @@ assert(D.RunLabCommand("modern capture auction candidate")); Same(loads,1,"loade
 c.SlashCmdList.TWICHUILAB=dispatch
 assert(D.OpenStudio(), "explicit entry lazily loads the development companion"); Same(studio.Stats().visible,true)
 for _, name in ipairs(studio.Pages()) do assert(studio.Page(name), name) end
-local seen = studio.Stats(); Same(seen.pages,#studio.Pages()); assert(seen.pages==11 and seen.frames > 100)
+local seen = studio.Stats(); Same(seen.pages,#studio.Pages()); assert(seen.pages==12 and seen.frames > 100)
 local _,inputMatrix=studio.InputMatrix()
 Same(#inputMatrix,3)
 for i,row in ipairs(inputMatrix) do

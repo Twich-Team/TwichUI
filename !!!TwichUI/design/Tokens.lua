@@ -194,6 +194,8 @@ TwichUI.DesignTokens = {
         ["illumination"] = 240,
         ["environment"] = 600,
         ["reward"] = 700,
+        ["heat"] = 220,
+        ["cool"] = 550,
     },
     ["motionMs"] = {
         ["hover"] = 120,

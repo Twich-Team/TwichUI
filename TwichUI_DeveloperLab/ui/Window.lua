@@ -16,7 +16,7 @@ local frame, panels, tabs, current = nil, {}, nil, "scenarios"
 local TAB_HELP = { scenarios = "Replay simulated fights and your own recordings.", tests = "Run TwichUI's checks inside the game.", record = "Record what the game shows you during a real fight.",
     inspector = "What the game will and will not tell an addon right now.", health = "Errors and performance.",
     evidence = "Saved runs and reports to export.",
-    observatory = "Record performance while you play.", forge = "Try the light, movement, sound and surroundings of the Living Forge." }
+    observatory = "Record performance while you play." }
 local S = { buttons = {}, checks = {}, state = {} }   -- the scenarios workspace
 local run
 
@@ -752,10 +752,10 @@ local function Build()
     local badge = C.Chip(ctx, frame, 140, "Simulated data", { kind = "info", color = "warning" })
     badge:SetPoint("LEFT", title, "RIGHT", 6, -2)
     local entries = {}
-    for _, id in ipairs({ "scenarios", "tests", "record", "forge", "observatory", "inspector", "health", "evidence" }) do
+    for _, id in ipairs({ "scenarios", "tests", "record", "observatory", "inspector", "health", "evidence" }) do
         if UI.tabs[id] then entries[#entries + 1] = { value = id, label = UI.tabs[id].label, tooltip = TAB_HELP[id] } end
     end
-    tabs = C.Tabs(ctx, frame, 880, entries, current, W.Show)
+    tabs = C.Tabs(ctx, frame, 760, entries, current, W.Show)
     tabs:SetPoint("TOPLEFT", 430, -14)
     local close = C.CloseButton(ctx, frame, function() frame:Hide() end, 30)
     close:SetPoint("TOPRIGHT", -12, -12)

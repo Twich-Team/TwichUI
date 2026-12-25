@@ -54,6 +54,7 @@ cases\Routing.lua
 # Design Studio and the captures (the Developer Lab is the window; Live.lua registers /tuilab)
 Catalog.lua
 DesignExpansion.lua
+LivingForge.lua
 DesignStudio.lua
 Modernization.lua
 SettingsReviewFixtures.lua

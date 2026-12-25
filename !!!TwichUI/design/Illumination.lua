@@ -1,34 +1,64 @@
--- Design Studio element (2.8, a candidate until the owner approves it): light on forged metal. A lit edge over a
--- component's rim and a faint spill inwards (media/design-v1/Light, tools/make_living_forge_art.py).
--- The material underneath stays what it is. Textures only, made the first time something lights; no events, no
--- OnUpdate of its own (R.Experience.Motion eases it).
+-- Design Studio element (2.8, a candidate until the owner approves it): a forged border that heats. The metal of an
+-- action button's trim goes from its own steel to red or blue hot and cools again, in its own shape and grain, with a
+-- hotter inner line and a faint spill (media/design-v1/Light, tools/make_living_forge_art.py). The border can be
+-- widened (C.TRIM_WEIGHTS). Textures only, made the first time something heats; no events, no OnUpdate of its own
+-- (R.Experience.Motion eases it).
 --
---   local light = C.Illumination(frame, face, { module = "actionbars" })
+--   local light = C.Illumination(frame, face, { module = "actionbars", weight = "forged", style = "forged" })
 --   light:SetState("hover" [, seconds])    one of C.LIGHT_STATES; light:GetState()
 --   light:Flash("ready")                    up to that state and back to the one set
+--   light:SetLook(weight, style)            C.TRIM_WEIGHTS and C.HEAT_STYLES
 --   light:Refresh()                         after the settings changed
+--   C.TrimArt(kind, weight)                 the trim picture of that weight, or nil for the approved one
 
 local R = TwichUI
 R.DesignComponents = R.DesignComponents or {}
 local C = R.DesignComponents
 
-local RIM, WASH = [[media\design-v1\Light\rim_light.tga]], [[media\design-v1\Light\rim_glow.tga]]
+local ART = [[media\design-v1\Light\]]
 
--- light = a role of DesignTokens.light; edge and wash = strengths at full illumination. A shape differs as well as a
--- color where the state tells the player something (warning and critical light the face too).
+C.TRIM_WEIGHTS = {
+    slim = { name = "Slim (as 2.7)", level = 1, grow = 1 },
+    forged = { name = "Forged", level = 2, grow = 1.5 },
+    heavy = { name = "Heavy", level = 3, grow = 2 },
+}
+C.TRIM_WEIGHT_ORDER = { "slim", "forged", "heavy" }
+function C.TrimArt(kind, weight)
+    local w = C.TRIM_WEIGHTS[weight]
+    if not w or w.level == 1 then return nil end
+    return R.PATH .. ART .. "trim_" .. kind .. "_w" .. w.level .. ".tga"
+end
+
+-- core and spill scale the inner line and the glow; cool scales how slowly the metal lets its heat go.
+C.HEAT_STYLES = {
+    forged = { name = "Forged steel", core = 0.6, spill = 0.5, cool = 1 },
+    ember = { name = "Deep ember", core = 0, spill = 0.3, cool = 1.8 },
+    white = { name = "White hot", core = 1, spill = 1, cool = 0.8 },
+}
+C.HEAT_STYLE_ORDER = { "forged", "ember", "white" }
+
+-- what metal looks like as it heats: barely, hot, hottest
+local RAMPS = {
+    red = { { 0.45, 0.03, 0.01 }, { 1, 0.15, 0.02 }, { 1, 0.72, 0.40 } },
+    blue = { { 0.04, 0.10, 0.45 }, { 0.12, 0.52, 1 }, { 0.70, 0.92, 1 } },
+    gold = { { 0.45, 0.22, 0.03 }, { 1, 0.66, 0.14 }, { 1, 0.94, 0.72 } },
+    jade = { { 0.04, 0.25, 0.14 }, { 0.30, 0.78, 0.48 }, { 0.78, 1, 0.86 } },
+}
+
+-- temp = which ramp (nil keeps the one it has, so metal cools in its own color); heat 0..1.
 C.LIGHT_STATES = {
-    dormant = { light = "dormant", edge = 0, wash = 0 },
-    neutral = { light = "neutral", edge = 0.16, wash = 0 },
-    engaged = { light = "engaged", edge = 0.34, wash = 0 },
-    hover = { light = "engaged", edge = 0.62, wash = 0.16 },
-    focused = { light = "forged", edge = 0.75, wash = 0.14 },
-    selected = { light = "forged", edge = 0.65, wash = 0.08 },
-    pressed = { light = "champagne", edge = 0.8, wash = 0.4 },
-    ready = { light = "champagne", edge = 1, wash = 0.45 },
-    success = { light = "jade", edge = 0.75, wash = 0.22 },
-    unavailable = { light = "dormant", edge = 0.22, wash = 0 },
-    warning = { light = "ember", edge = 0.85, wash = 0.2 },
-    critical = { light = "ember", edge = 1, wash = 0.5 },
+    dormant = { heat = 0 },
+    neutral = { temp = "red", heat = 0.16 },
+    engaged = { temp = "red", heat = 0.34 },
+    hover = { temp = "red", heat = 0.7 },
+    focused = { temp = "blue", heat = 0.82 },
+    selected = { temp = "blue", heat = 0.7 },
+    pressed = { temp = "red", heat = 1 },
+    ready = { temp = "gold", heat = 1 },
+    success = { temp = "jade", heat = 0.7 },
+    unavailable = { heat = 0 },
+    warning = { temp = "red", heat = 0.85 },
+    critical = { temp = "red", heat = 1 },
 }
 C.LIGHT_ORDER = { "dormant", "neutral", "engaged", "hover", "focused", "selected", "pressed", "ready", "success",
     "unavailable", "warning", "critical" }
@@ -45,48 +75,75 @@ local function Strength(self)
     return view.illumination, view.flash
 end
 
-local function Draw(self)
-    local v = self.v
-    if not self.edge then
-        if v[4] <= 0 and v[5] <= 0 then return end
-        made = made + 1
-        local edge = self.frame:CreateTexture(nil, "OVERLAY", nil, 2)
-        edge:SetTexture(R.PATH .. RIM)
-        edge:SetBlendMode("ADD")
-        edge:SetAllPoints(self.frame)
-        local wash = self.frame:CreateTexture(nil, "OVERLAY", nil, 2)
-        wash:SetTexture(R.PATH .. WASH)
-        wash:SetBlendMode("ADD")
-        wash:SetAllPoints(self.face)
-        self.edge, self.wash = edge, wash
-    end
-    local scale = Strength(self)
-    -- the color changes only while one state crosses into another
-    if self.r ~= v[1] or self.g ~= v[2] or self.b ~= v[3] then
-        self.r, self.g, self.b = v[1], v[2], v[3]
-        self.edge:SetVertexColor(v[1], v[2], v[3])
-        self.wash:SetVertexColor(v[1], v[2], v[3])
-    end
-    self.edge:SetAlpha(math.min(1, v[4] * scale))
-    self.wash:SetAlpha(math.min(1, v[5] * scale))
-    local lit = scale > 0 and (v[4] > 0 or v[5] > 0)
-    local washed = lit and v[5] > 0
-    if self.lit ~= lit then self.lit = lit; self.edge:SetShown(lit) end
-    if self.washed ~= washed then self.washed = washed; self.wash:SetShown(washed) end
+local function Ramp(temp, heat, channel)
+    local ramp = RAMPS[temp] or RAMPS.red
+    local a, b, t = ramp[1], ramp[2], heat / 0.7
+    if heat > 0.7 then a, b, t = ramp[2], ramp[3], (heat - 0.7) / 0.3 end
+    return a[channel] + (b[channel] - a[channel]) * t
 end
 
-local function Target(name, out)
-    local state = C.LIGHT_STATES[name]
-    out[1], out[2], out[3] = R.Experience.Light(state.light)
-    out[4], out[5] = state.edge, state.wash
-    return out
+local function Layer(frame, blend, sub)
+    local t = frame:CreateTexture(nil, "OVERLAY", nil, sub)
+    t:SetBlendMode(blend)
+    return t
+end
+
+local function Art(self)
+    local level = (C.TRIM_WEIGHTS[self.weight] or C.TRIM_WEIGHTS.forged).level
+    self.body:SetTexture(R.PATH .. ART .. "heat_w" .. level .. ".tga")
+    self.core:SetTexture(R.PATH .. ART .. "heat_core_w" .. level .. ".tga")
+    local cut = 2 / 64
+    self.body:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
+    self.core:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
+end
+
+local function Draw(self)
+    local heat = self.heat
+    if not self.body then
+        if heat <= 0 then return end
+        made = made + 1
+        self.body, self.core, self.spill = Layer(self.frame, "BLEND", 2), Layer(self.frame, "ADD", 3), Layer(self.frame, "ADD", 2)
+        self.body:SetAllPoints(self.frame)
+        self.core:SetAllPoints(self.frame)
+        self.spill:SetAllPoints(self.face)
+        self.spill:SetTexture(R.PATH .. ART .. "rim_glow.tga")
+        local cut = 2 / 64
+        self.spill:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
+        Art(self)
+    end
+    local scale = Strength(self)
+    local lit = scale > 0 and heat > 0
+    if self.lit ~= lit then
+        self.lit = lit
+        self.body:SetShown(lit)
+        self.core:SetShown(lit)
+        self.spill:SetShown(lit)
+    end
+    if not lit then return end
+    -- while one temperature crosses into another, both ramps are read and mixed
+    local p, from, to = self.mix, self.fromTemp, self.temp
+    local r, g, b = Ramp(to, heat, 1), Ramp(to, heat, 2), Ramp(to, heat, 3)
+    if p < 1 and from ~= to then
+        r = r * p + Ramp(from, heat, 1) * (1 - p)
+        g = g * p + Ramp(from, heat, 2) * (1 - p)
+        b = b * p + Ramp(from, heat, 3) * (1 - p)
+    end
+    local style = C.HEAT_STYLES[self.style] or C.HEAT_STYLES.forged
+    self.body:SetVertexColor(r, g, b)
+    self.body:SetAlpha(math.min(1, heat * 1.5 * scale))
+    self.core:SetVertexColor((r + 1) / 2, (g + 1) / 2, (b + 1) / 2)
+    self.core:SetAlpha(math.min(1, math.max(0, (heat - 0.45) / 0.55) * style.core * scale))
+    self.spill:SetVertexColor(r, g, b)
+    self.spill:SetAlpha(math.min(1, heat * heat * style.spill * scale))
 end
 
 local function Ease(self, name, seconds, after)
-    local from, to, v = self.from, Target(name, self.to), self.v
-    for i = 1, 5 do from[i] = v[i] end
-    -- coming from nothing there is no color to cross: it arrives in its own
-    if from[4] <= 0 and from[5] <= 0 then from[1], from[2], from[3] = to[1], to[2], to[3] end
+    local state = C.LIGHT_STATES[name]
+    local temp = state.temp or self.temp
+    -- cold metal has no color to cross from
+    self.fromTemp = self.heat > 0 and self.temp or temp
+    self.temp, self.mix = temp, 0
+    self.fromHeat, self.toHeat = self.heat, state.heat
     self.done = after
     R.Experience.Motion.Play(self, "light", { duration = seconds, ease = "out", rank = R.Experience.Motion.RANK.interaction,
         apply = self.apply, done = self.finished })
@@ -96,7 +153,12 @@ function Light:SetState(name, seconds)
     if not C.LIGHT_STATES[name] then return false end
     if self.state == name then return true end
     self.state = name
-    seconds = seconds or R.DesignTheme.Tokens.livingMs.illumination / 1000
+    if not seconds then
+        -- metal heats quickly and lets the heat go slowly
+        local ms = R.DesignTheme.Tokens.livingMs
+        if C.LIGHT_STATES[name].heat >= self.heat then seconds = ms.heat / 1000
+        else seconds = ms.cool / 1000 * (C.HEAT_STYLES[self.style] or C.HEAT_STYLES.forged).cool end
+    end
     Ease(self, name, seconds)
     return true
 end
@@ -111,13 +173,23 @@ function Light:Flash(name)
     return true
 end
 function Light:Refresh() Draw(self) end
+function Light:SetLook(weight, style)
+    weight, style = C.TRIM_WEIGHTS[weight] and weight or "forged", C.HEAT_STYLES[style] and style or "forged"
+    if weight == self.weight and style == self.style then return end
+    self.weight, self.style = weight, style
+    if self.body then
+        Art(self)
+        Draw(self)
+    end
+end
 
 function C.Illumination(frame, face, options)
     local light = setmetatable({ frame = frame, face = face or frame, module = options and options.module,
-        preview = options and options.preview, state = "dormant", v = { 0, 0, 0, 0, 0 }, from = {}, to = {} }, Light)
+        preview = options and options.preview, weight = options and C.TRIM_WEIGHTS[options.weight] and options.weight or "forged",
+        style = options and C.HEAT_STYLES[options.style] and options.style or "forged",
+        state = "dormant", heat = 0, temp = "red", fromTemp = "red", mix = 1, fromHeat = 0, toHeat = 0 }, Light)
     light.apply = function(_, p)
-        local from, to, v = light.from, light.to, light.v
-        for i = 1, 5 do v[i] = from[i] + (to[i] - from[i]) * p end
+        light.heat, light.mix = light.fromHeat + (light.toHeat - light.fromHeat) * p, p
         Draw(light)
     end
     light.finished = function(_, finished)
@@ -125,7 +197,6 @@ function C.Illumination(frame, face, options)
         light.done = nil
         if finished and after then after() end
     end
-    Target("dormant", light.v)
     -- what Motion asks before easing something out of sight
     function light.IsVisible() return frame:IsVisible() end
     return light
