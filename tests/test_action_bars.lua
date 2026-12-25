@@ -28,6 +28,11 @@ C_Spell = { GetSpellName = function() return "Test Spell" end }
 C_AddOns = { IsAddOnLoaded = function(name) return loaded[name] == true end,
   DisableAddOn = function(name, who) addons[#addons + 1] = "off " .. name .. " " .. who end,
   EnableAddOn = function(name, who) addons[#addons + 1] = "on " .. name .. " " .. who end }
+SetActionBarToggles = function(...) toggles = { ... } end
+hooksecurefunc = function(name, after)
+  local real = _G[name]
+  _G[name] = function(...) real(...) after(...) end
+end
 StaticPopupDialogs = {}
 StaticPopup_Show = function(name) dialog = StaticPopupDialogs[name] end
 TwichUIDB = { modules = {}, ui = {} }
@@ -209,6 +214,8 @@ A.Set("bar9", "enabled", "on")
 Check(Said() == "build layout show keys away", "a bar turned on is made first")
 ready = true
 A.Set("bar9", "enabled", "off") Said()
+SetActionBarToggles(unpack(toggles, 1, 7))
+Check(Said():find("layout"), "a bar turned on or off in the game's options follows at once")
 combat = true
 Check(not A.Choose("game") and A.status == "running", "no change of hands in combat")
 A.Set("bar1", "spacing", 4)

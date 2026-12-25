@@ -278,6 +278,10 @@ local function OnLogin()
     if R.Bindings then R.Bindings.OnChange(function(what) if what == "state" then DrawKeys() end end) end
 end
 R:On("PLAYER_LOGIN", OnLogin)
+-- the game's own Action Bars options say which bars show, and it sends no event when they change
+if hooksecurefunc and type(SetActionBarToggles) == "function" then
+    hooksecurefunc("SetActionBarToggles", function() if A.status == "running" then Refresh() end end)
+end
 if R.Profiles and R.Profiles.OnApply then
     R.Profiles.OnApply("views", KEY, function() Refresh() end)
 end
