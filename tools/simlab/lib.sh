@@ -130,12 +130,14 @@ simlab_stage() {
   _SIMLAB_STAGED_KEY="$stage_key"
 }
 
-# Launches, two at a time where the machine has four cores (the simulator takes at most two each). Each running one has
-# its own home and cache folder (sim.sh, SIMLAB_SLOT). Stage the root once before the first: staging empties it.
+# Launches side by side, one for each core up to four (a start is mostly one thread). Each running one has
+# its own home and settings folders (sim.sh, SIMLAB_SLOT). Stage the root once before the first: staging empties it.
 # SIMLAB_JOBS=1 runs one at a time; a runner already using two workers gets one here.
 simlab_pool() {  # command... (in the background, in a free slot)
   if [ -z "${SIMLAB_JOBS:-}" ]; then
-    if [ -n "${SIMLAB_WORKER:-}" ] || [ "$(nproc)" -lt 4 ]; then SIMLAB_JOBS=1; else SIMLAB_JOBS=2; fi
+    SIMLAB_JOBS="$(nproc)"
+    [ "$SIMLAB_JOBS" -le 4 ] || SIMLAB_JOBS=4
+    [ -z "${SIMLAB_WORKER:-}" ] || SIMLAB_JOBS=1
   fi
   local i
   while :; do

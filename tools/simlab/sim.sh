@@ -27,11 +27,12 @@ WOW="${SIMLAB_WOW:-/mnt/c/Program Files (x86)/World of Warcraft}"
 
 [ -x "$BIN" ] || { echo "simlab: no simulator at $BIN (see docs/simulator-lab.md)" >&2; exit 2; }
 
-# Launches running side by side (lib.sh simlab_pool) keep their own settings and cache.
+# Launches running side by side (lib.sh simlab_pool) keep what the simulator writes about itself apart. The cache, which
+# holds the game's interface files, is shared.
 HOMES="$LAB/home" XDGS="$LAB/xdg"
 if [ -n "${SIMLAB_SLOT:-}" ]; then
   HOMES="$LAB/home/slot$SIMLAB_SLOT" XDGS="$LAB/xdg/slot$SIMLAB_SLOT"
-  mkdir -p "$HOMES" "$XDGS"/{cache,data,config,state}
+  mkdir -p "$HOMES" "$XDGS"/{data,config,state}
 fi
 
 args=(
@@ -53,7 +54,7 @@ args=(
   --setenv PATH /usr/bin:/bin
   --setenv HOME "$HOMES"
   --setenv LD_LIBRARY_PATH "$INSTALL/deps/lib"
-  --setenv XDG_CACHE_HOME "$XDGS/cache"
+  --setenv XDG_CACHE_HOME "$LAB/xdg/cache"
   --setenv XDG_DATA_HOME "$XDGS/data"
   --setenv XDG_CONFIG_HOME "$XDGS/config"
   --setenv XDG_STATE_HOME "$XDGS/state"

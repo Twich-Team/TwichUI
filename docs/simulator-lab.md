@@ -9,7 +9,7 @@ It complements `tests/run.sh`, which mocks the game's API. It replaces neither t
 
 `workshop`, `settings`, `reminders` and `auctionpreview` boot the game interface once for every view. They run **only when
 their window changed, and once before a release**; they are not part of iterating on anything else. By default each runs a
-short set of views (named at the top of its script), two at a time on a machine with four cores.
+short set of views (named at the top of its script), one at a time for each core, up to four.
 
 | | |
 | --- | --- |
