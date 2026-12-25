@@ -1,11 +1,11 @@
 # TwichUI key bindings (2.7)
 
 A key for a spell, item or macro that needs no bar slot, quick bind on TwichUI's bars, and click-casting on registered
+unit frames. Code: `!!!TwichUI/bindings/`, page `TwichUI_Settings/center/Bindings.lua`. Nothing has been played yet.
 
 Quick bind also covers the camping eat button and the mage conjure buttons while they are on screen (they have key
 bindings of their own). Food and drink and the Camping bar offer the action bars' sockets as a border choice
 ("Action bar look" in the border list, modules/Borders.lua); nothing changes until it is picked.
-unit frames. Code: `!!!TwichUI/bindings/`, page `TwichUI_Settings/center/Bindings.lua`. Nothing has been played yet.
 
 ## Contracts
 
