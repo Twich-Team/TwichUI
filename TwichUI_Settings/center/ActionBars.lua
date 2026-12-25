@@ -228,7 +228,7 @@ S.Register("actionBars", function(w)
         previewTitle = "", previewWidth = 340, height = 716, preview = Beside,
         tabs = {
             { key = "overview", label = "Overview", build = Overview, buildFirst = true, groups = {
-                { title = "Position, keys and reset", rows = { Page.move, Page.bind, Page.reset } },
+                { title = "Position, keys and reset", rows = { Page.move, Page.bind, Page.adopt, Page.reset } },
             } },
             { key = "appearance", label = "Bar Designer", canvas = S.CombatDesign("actionBars", w) },
         },

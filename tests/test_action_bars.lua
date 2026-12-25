@@ -284,7 +284,7 @@ Check(A.Position("bar2") == -460 and select(2, A.Position("bar2")) == -240 and A
 Check(A.Get("bar2", "fade") == "mouse" and A.Get("bar3", "show") == "combat" and A.Get("bar3", "perLine") == 1 and A.Get("bar3", "buttons") == 6
   and A.Get("bar6", "show") == "always" and A.Get("bar6", "opacity") == 50, "shown when they were; a rule without an equal shows the bar")
 Check(A.Get("bar7", "show") == "combat" and A.Get("bar7", "opacity") == 100, "a bar with both rules is never left faint")
-Check(dialog.button3 and A.Shown("stance") and A.Get("stance", "size") == 32, "a character without stances still keeps the rest")
+Check(dialog.button3 and A.Shown("stance") and A.Get("stance", "size") == 30, "a character without stances still keeps the rest")
 Check(Copy(theirs) == was and addons[1]:find("^off"), "their settings are never written")
 Switch(theirs, frames, true)
 Check(A.Shown("bar2") and A.Shown("bar9") and not A.Shown("bar4") and not A.Shown("pet") and A.Get("bar2", "perLine") == 12 and not TwichUIDB.ui.actionBarPositions,
@@ -293,11 +293,24 @@ local info = GetActionInfo
 GetActionInfo = function(slot) if slot == 25 then return "spell", 1 elseif slot == 150 then return "SECRET" end end
 toggles = {}
 frames.Bar7 = { x = "SECRET" }
-for _, broken in ipairs({ {}, { nil, frames }, { theirs }, { theirs, frames }, { { profiles = 3 }, {} } }) do
+for _, broken in ipairs({ {}, { nil, frames }, { { profiles = 3 }, {} } }) do
   Switch(broken[1], broken[2], false)
   Check(not dialog.button3 and dialog.text:find("could not be read", 1, true) and A.Shown("bar4") and A.Shown("bar6") and not A.Shown("bar3"),
     "unreadable, it says so and turns on every bar that holds something")
 end
+frames.Bar7 = nil
+-- their action bars already off: the same layout from what is saved, with defaults left out as they leave them
+local kept = { MainBar = { overrideNumIcons = 10, barVisibility = "in_combat", buttonWidth = 34, buttonHeight = 34 }, Bar2 = { numIcons = 10 }, Bar3 = { alwaysHidden = true } }
+local savedOnly = { profiles = { Default = { addons = { EllesmereUIActionBars = { bars = kept,
+  barPositions = { MainBar = { point = "CENTER", relPoint = "CENTER", x = 0, y = -120 }, Bar2 = { point = "BOTTOM", relPoint = "BOTTOM", x = 20, y = 200 } } } } } } }
+for i = 1, 10 do _G["EABBar_" .. (i == 1 and "MainBar" or "Bar" .. i)] = nil end
+EllesmereUIDB, TwichUIDB.ui = savedOnly, { actionBars = { all = { frame = "brass" }, bar3 = { proc = "ants" } }, actionBarPositions = { bar4 = { x = 7, y = 8 } } }
+Check(R.ActionBarAdopt.Available(), "their layout can be brought over later too")
+local lost = R.ActionBarAdopt.Apply(R.ActionBarAdopt.Read())
+Check(A.Get("bar1", "buttons") == 10 and A.Get("bar1", "size") == 34 and A.Get("bar1", "show") == "combat" and select(2, A.Position("bar1")) == -120, "with its place and number of buttons")
+Check(A.Get("bar2", "buttons") == 10 and A.Position("bar2") == 20 and select(2, A.Position("bar2")) == -540 + 200 + 23, "from any point of the screen")
+Check(A.Shown("bar4") and A.Position("bar4") == 7 and lost[1] == "Action Bar 4", "a bar without a place stays put, and is named")
+Check(not A.Shown("bar3") and not A.Shown("bar9") and A.Get("bar1", "frame") == "brass" and A.Get("bar3", "proc") == "ants", "and nothing else is lost")
 bound.EUI_BAR9_BUTTON3 = { "F9" }
 Switch(theirs)
 Check(dialog.text:find("bars 9 and 10", 1, true), "keys only EllesmereUI can press are named")

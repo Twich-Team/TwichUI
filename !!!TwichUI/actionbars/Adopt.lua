@@ -62,29 +62,55 @@ local function Shape(s, count)
         upright and lines or long
 end
 
--- One bar of theirs, or nil when anything about it can't be trusted: { on, x, y, values }.
-local function Bar(id, s)
-    local bar, frame = A.byId[id], _G["EABBar_" .. (THEIRS[id] or "Bar" .. id:match("%d+"))]
-    if not (s and frame and frame.GetCenter) then return nil end
-    local shown = frame:IsShown()
-    if Hidden(shown) then return nil end
-    -- a bar of theirs that is on screen is one the player has, whatever hides it in general
-    if s.enabled == false or ((s.alwaysHidden or s.barVisibility == "never") and not shown) then return { on = false } end
+local function Key(bar) return THEIRS[bar.id] or "Bar" .. bar.index end
+-- Bars 9 and 10 are off until their owner shows them. Their defaults are not saved, so a missing value means that one.
+local function Away(bar, s)
+    if s.enabled == false or s.alwaysHidden or s.barVisibility == "never" then return true end
+    return not bar.command and s.barVisibility == nil and s.alwaysHidden == nil
+end
+
+-- Its place from the frame on screen: the middle, from the middle of the screen, and the button size its width gives.
+local function Live(bar, frame, across, gap)
+    if not (frame and frame.GetCenter) then return nil end
     local x, y = frame:GetCenter()
-    local wide, scale, whole = frame:GetWidth(), frame:GetEffectiveScale(), UIParent:GetEffectiveScale()
-    x, y, wide, scale, whole = Number(x), Number(y), Number(wide), Number(scale), Number(whole)
+    local wide, scale, whole = Number(frame:GetWidth()), Number(frame:GetEffectiveScale()), Number(UIParent:GetEffectiveScale())
+    x, y = Number(x), Number(y)
     if not (x and y and wide and scale and whole) or whole <= 0 or scale <= 0 then return nil end
     scale = scale / whole
-    x, y = x * scale - UIParent:GetWidth() / 2, y * scale - UIParent:GetHeight() / 2
-    if math.abs(x) > UIParent:GetWidth() / 2 or math.abs(y) > UIParent:GetHeight() / 2 then return nil end   -- off screen
+    local size = (wide - (across - 1) * gap) / across * scale
+    return x * scale - UIParent:GetWidth() / 2, y * scale - UIParent:GetHeight() / 2, size >= 8 and size <= 200 and size or nil
+end
+
+local AT = { LEFT = { -1, 0 }, RIGHT = { 1, 0 }, TOP = { 0, 1 }, BOTTOM = { 0, -1 }, CENTER = { 0, 0 },
+    TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { -1, -1 }, BOTTOMRIGHT = { 1, -1 } }
+-- Its place from what they saved: a point of the bar at a point of the screen. The very middle is their "not placed yet".
+local function Saved(pos, w, h)
+    local own, x, y = pos and AT[pos.point], pos and Number(pos.x), pos and Number(pos.y)
+    local other = own and AT[pos.relPoint or pos.point]
+    if not (other and x and y) or (pos.point == "CENTER" and x == 0 and y == 0) then return nil end
+    return other[1] * UIParent:GetWidth() / 2 + x - own[1] * w / 2, other[2] * UIParent:GetHeight() / 2 + y - own[2] * h / 2
+end
+
+-- One bar of theirs. x and y are missing when nothing says where it is.
+local function Bar(bar, s, profile)
+    local frame = _G["EABBar_" .. Key(bar)]
+    local shown = frame and frame:IsShown()
+    -- a bar of theirs that is on screen is one the player has, whatever hides it in general
+    if Away(bar, s) and (s.enabled == false or Hidden(shown) or not shown) then return { on = false } end
     local v, across = Shape(s, bar.count)
     local known = bar.kind == "stance" and R.ActionBarSmall and R.ActionBarSmall.Count("stance") or 0
     if known > 0 then across = math.min(across, known) end   -- their stance bar is only as long as the stances known
     local gap = math.max(0, Number(s.buttonPadding) or 2)
-    local size = (wide - (across - 1) * gap) / across * scale
-    if size < 8 or size > 200 then return nil end
+    local own = Number(s.buttonWidth)
+    local x, y, size = Live(bar, frame, across, gap)
+    size = size or own and own > 0 and own or bar.kind and 30 or 45   -- the game's own button sizes
+    if not x then
+        local w, h = A.Footprint({ size = size, spacing = gap, buttons = v.buttons, perLine = v.perLine })
+        x, y = Saved(Table(Table(profile.barPositions) and profile.barPositions[Key(bar)]), w, h)
+    end
+    if x and (math.abs(x) > UIParent:GetWidth() / 2 or math.abs(y) > UIParent:GetHeight() / 2) then x, y = nil, nil end   -- off screen
     local show, pointer = When(s)
-    v.size, v.spacing, v.show = Within("size", size), Within("spacing", gap * scale), show
+    v.size, v.spacing, v.show = Within("size", size), Within("spacing", gap), show
     v.fade, v.restOpacity = pointer and "mouse" or "never", 0
     local alpha = Number(pointer and s._savedBarAlpha or not pointer and s.mouseoverAlpha) or 1
     v.opacity = Within("opacity", 100 * (alpha > 0 and alpha or 1))
@@ -92,26 +118,29 @@ local function Bar(id, s)
     return { on = true, x = x, y = y, values = v }
 end
 
-local function Read()
+local function Profile()
     local db = Table(EllesmereUIDB)
     local profile = db and Table(db.profiles) and Table(db.profiles[db.activeProfile or "Default"])
     profile = profile and Table(profile.addons) and Table(profile.addons[FOLDER])
-    local bars = profile and Table(profile.bars)
-    if not bars then return nil end
+    return profile and Table(profile.bars) and profile or nil
+end
+local function Read()
+    local profile = Profile()
+    if not profile then return nil end
     local plan = {}
-    for _, bar in ipairs(A.BARS) do
-        local one = Bar(bar.id, Table(bars[THEIRS[bar.id] or "Bar" .. bar.index]))
-        -- all of it, or none; but a stance or pet bar may have nothing to measure yet, and keeps our own place and shape
-        if not one and bar.kind then one = { on = true, values = {} } end
-        if not one then return nil end
-        plan[bar.id] = one
-    end
+    for _, bar in ipairs(A.BARS) do plan[bar.id] = Bar(bar, Table(profile.bars[Key(bar)]) or {}, profile) end
     return plan
 end
--- Their layout as it stands, or nil when it can't be read reliably.
+-- Their layout as it stands, or nil when it can't be read. It works with their bars running, and from what they saved
+-- after they were turned off, as long as the rest of EllesmereUI is on.
 function D.Read()
     local ok, plan = pcall(Read)
+    if not ok then R.Fault("action bars", plan) end
     return ok and plan or nil
+end
+function D.Available()
+    local ok, profile = pcall(Profile)
+    return ok and profile ~= nil
 end
 
 -- Whether any slot of a bar holds something. What the game hides counts: it is not nothing.
@@ -139,8 +168,10 @@ function D.Keep(plan)
     end)
 end
 
--- Their layout on our bars. Looks, effects and keys are not part of it.
+-- Their layout on our bars. Looks, effects and keys are not part of it. Returns the names of the bars that are on but
+-- whose place could not be told: those stay where they are.
 function D.Apply(plan)
+    local lost = {}
     A.Together(function()
         local first = plan.bar1.values
         if first then for _, key in ipairs({ "size", "spacing" }) do A.Set(A.SHARED, key, first[key]) end end
@@ -153,10 +184,11 @@ function D.Apply(plan)
             end
             if one.on then
                 for key, value in pairs(one.values) do A.Set(bar.id, key, value) end
-                A.SetPosition(bar.id, one.x, one.y)
+                if one.x then A.SetPosition(bar.id, one.x, one.y) elseif not bar.kind then lost[#lost + 1] = bar.name end
             end
         end
     end)
+    return lost
 end
 
 -- Bars 9 and 10 have no bindings in the game: their keys belong to whichever addon draws them.

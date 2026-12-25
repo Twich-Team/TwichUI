@@ -78,8 +78,8 @@ cooldown event. `states` draws every state of every look on dark and bright grou
   game offers to enable it again.
 - No bar is lost in the switch. From the game's bars, 2 to 8 follow the game's own options until the player chooses. From
   EllesmereUI the dialog offers its layout (places, rows, sizes, spacing, opacity, visibility) or TwichUI's with the same bars
-  on. `Adopt.lua` reads its active profile and its bars' real places on screen just before the reload, all or nothing, and
-  never writes them. Unreadable, the dialog says so and every bar that holds something is turned on. Not carried over:
+  on. `Adopt.lua` reads its active profile, with places from the bars on screen or, once they are off, from what was saved, and
+  never writes any of it. "Bring it over again" on the Action Bars page repeats it later. Unreadable, the dialog says so and every bar that holds something is turned on. Not carried over:
   looks, sizes outside 24 to 64, visibility rules with no equal (the bar then always shows), and the button order of upright
   bars with several columns. The keys of its bars 9 and 10 are its own commands, so the dialog says to set those again.
 - Our bars are built and verified before the game's are put away. On any failure the game's bars and keys return.

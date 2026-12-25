@@ -91,6 +91,18 @@ local function Build()
     end, "Point at a button and press the key you want there. Nothing is kept until you save. Needs TwichUI's bars, which you choose in Interface ownership.").id
     local bind = K.rowsById and K.rowsById[Page.bind]
     if bind then bind:AddModifyPredicate(Running) end
+    Page.adopt = K.Button("EllesmereUI's layout", "Bring it over again", function()
+        local D = R.ActionBarAdopt
+        R.Interact.Confirm("TWICHUI_ACTION_BARS_ADOPT", "Set TwichUI's bars out as EllesmereUI has them: which bars are on, their places, rows, number of buttons, sizes and when they show?\n\nTheir look, your spells and your keys stay as they are. EllesmereUI's settings are only read.", function()
+            local plan = D.Read()
+            if not plan then R.Print("EllesmereUI's layout could not be read. Nothing was changed.") return end
+            local lost = D.Apply(plan)
+            if #lost > 0 then R.Print("EllesmereUI's layout is in place, but it doesn't say where these go, so they stayed put: %s.", table.concat(lost, ", ")) end
+            R.SettingsCenter.Refresh()
+        end, { accept = "Bring it over", combat = true })
+    end, "Reads the layout of the EllesmereUI profile you use now. EllesmereUI's Action Bars can stay off.").id
+    local adopt = K.rowsById and K.rowsById[Page.adopt]
+    if adopt then adopt:AddShownPredicate(function() return R.ActionBarAdopt.Available() end) end
     Page.reset = K.Button("Look and shape", "Reset every bar", function()
         R.Interact.Confirm("TWICHUI_ACTION_BARS_RESET", "Put the look and shape of every TwichUI action bar back to how it shipped? Your spells, keys and the places of the bars stay.",
             function() A().Reset() R.SettingsCenter.Refresh() end, { accept = "Reset the bars" })
