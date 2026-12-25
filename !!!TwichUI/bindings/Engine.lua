@@ -47,6 +47,19 @@ function E.Missing(one)
     return count == 0 and "None in your bags." or nil
 end
 
+-- The first bar can turn pages while a modifier is held, so modifier + one of its keys uses the other page's button.
+-- A binding on that combination wins over it. Returns the modifier's name when this key is such a combination.
+local TURNS = { SHIFT = { "turnShift", "Shift" }, CTRL = { "turnCtrl", "Ctrl" }, ALT = { "turnAlt", "Alt" } }
+function E.PagedBar(key)
+    local mod, base = tostring(key or ""):match("^(%u+)%-([^%-]+)$")
+    local turn = TURNS[mod]
+    if not (turn and R.ActionButtons and R.ActionButtons.live and R.ActionBars and GetBindingAction) then return nil end
+    local page = R.ActionBars.Get("bar1", turn[1])
+    if not page or page == "none" then return nil end
+    local action = GetBindingAction(base)
+    return action and action:find("^ACTIONBUTTON%d+$") and turn[2] or nil
+end
+
 local buttons, owner, ready, waiting, given = {}, nil, false, false, ""
 
 local function Button(i)

@@ -253,4 +253,16 @@ local incoming = R.BindingShare.clean({ list = { { kind = "spell", value = 5, ke
 local rows = R.BindingShare.review(incoming)
 Check(#rows == 2 and not rows[1].new:find("full") and rows[2].new:find("full") ~= nil, "no room is reported")
 
+-- a modifier the first bar pages on
+local action = GetBindingAction
+GetBindingAction = function(key) return key == "1" and "ACTIONBUTTON1" or "" end
+R.ActionBars = { Get = function(_, key) return key == "turnShift" and "bar2" or "none" end }
+R.ActionButtons = { live = true }
+local paged = R.BindingEngine.PagedBar
+Check(paged("SHIFT-1") == "Shift" and not paged("CTRL-1") and not paged("SHIFT-2") and not paged("1")
+    and not paged("CTRL-SHIFT-1"), "a binding over a paged bar key is noticed")
+R.ActionButtons = { live = false }
+Check(not paged("SHIFT-1"), "not while the bars are off")
+GetBindingAction = action
+
 print("test_bindings: " .. checks .. " checks PASSED")

@@ -443,6 +443,10 @@ S.Register("bindings", function(w)
         if native and native ~= "" and not native:find("^CLICK TwichUIBindKey") and not one.off then
             issues[#issues + 1] = ("Takes this key from the game's %s while it applies."):format(_G["BINDING_NAME_" .. native] or native)
         end
+        local paged = not one.off and E.PagedBar(one.key)
+        if paged then
+            issues[#issues + 1] = ("Your first bar turns pages while %s is held; this binding wins on this key."):format(paged)
+        end
         wrong:SetText(table.concat(issues, "\n"))
     end
 
