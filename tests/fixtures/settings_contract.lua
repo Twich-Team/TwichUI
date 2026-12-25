@@ -1670,7 +1670,7 @@ return {
     "Echoes of Faith #24 dropdown \"Last charge\" in:\"Sounds\" under:\"Enable Echoes of Faith\" TWICHUI_echoesSoundLast tip:983bb2fd",
     "Echoes of Faith #25 dropdown \"Ran out unused\" in:\"Sounds\" under:\"Enable Echoes of Faith\" TWICHUI_echoesSoundExpired tip:dc134b82",
     "Echoes of Faith #26 dropdown \"Recipient lost\" in:\"Sounds\" under:\"Enable Echoes of Faith\" TWICHUI_echoesSoundLost tip:dadc33ce",
-    "Echoes of Faith #27 header \"Divine Messenger\" tip:bbdf745b",
+    "Echoes of Faith #27 header \"Divine Messenger\" tip:36c93b44",
     "Echoes of Faith #28 checkbox \"Show the sprite\" in:\"Divine Messenger\" under:\"Enable Echoes of Faith\" TWICHUI_echoesMessengerEnabled tip:f526934f",
     "Echoes of Faith #29 status \"Sprite\" in:\"Divine Messenger\" tip:-",
     "Echoes of Faith #30 checkbox \"Show in parties\" in:\"Divine Messenger\" TWICHUI_echoesMessengerParty tip:e69f70c9",
