@@ -60,3 +60,36 @@ at about the same time and are not shown to be its cause.
   Observatory does not run. The per-operation heap rise in `module-profiles.json` is only approximate, because garbage
   collection during a call hides part of it.
 - Errors in other addons, and in TwichUI's timers and frame scripts. The game's error handler is not replaced.
+
+## Overhead
+
+Measured offline only, in Lua 5.1 on a cloud machine with a stand-in client (Dec 25). This covers TwichUI's own Lua, not
+the game's calls, and says nothing certain about frame rates in game.
+
+| Mode | Per frame | Per timed operation | Lua garbage at 100 fps |
+| --- | --- | --- | --- |
+| Not recording | under 0.1 µs | 0.03 µs | none |
+| Passive | 1.8 µs | 0.14 µs (nothing timed) | 130 KB a minute |
+| Diagnostic | 1.8 µs | 1.6 µs | 160 KB a minute |
+| Deep | 2.2 µs | 1.5 µs, more for a new slowest call | 320 KB a minute |
+
+The costly part in game is the client's memory update, which a capture preset's own note puts at about 25 ms on one client.
+Passive does it every minute, Diagnostic every 30 seconds, Deep every 10 seconds. Each capture records what it spent
+(`capture.overhead`), and the export reports it, so the first real sessions replace this table.
+
+## Baselines and budgets
+
+There are no game measurements yet, so there are no performance budgets yet. Take each baseline twice with the same
+resolution, UI scale, graphics settings, frame cap, addons and group size, then export and compare with `--baseline`.
+
+| Baseline | How | Mode |
+| --- | --- | --- |
+| Idle | Stand still outside a city for 3 minutes, out of combat | diagnostic |
+| Exploration | The same 5 minute route each time | diagnostic |
+| Combat | The same ordinary mobs for 5 minutes | diagnostic |
+| Follower dungeon (Retail) | The same dungeon and role, start to finish | diagnostic |
+| Native bars | The same combat run after `/tui bars off` | diagnostic |
+| Observatory cost | The same idle run in passive, then diagnostic, then deep | each |
+
+Once two runs of a baseline agree closely, propose budgets from their spread: p95 frame time, TwichUI milliseconds per
+second, and heap growth per 10 minutes. A dungeon run is never an exact repeat, so compare trends, not single numbers.

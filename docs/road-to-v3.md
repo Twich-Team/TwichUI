@@ -75,6 +75,11 @@ Continue active Echoes of Faith and Auraweave work and planned Timeflow work now
 
 **Exit:** user can level and play priest and druid with TwichUI action bars, including class changes/forms where available, recover stock bars safely, and see no binding loss, taint or unauthorized protected actions.
 
+**Before bar refinement and effects (owner, 2026-12-25):** a development-only Retail test harness for follower dungeons
+([retail testing](retail-testing.md), [compatibility](compat/SUMMARY.md)) and the Developer Lab's
+[Performance Observatory](observatory.md). Built and checked offline; game validation is open. The shared Motion &
+Effects Engine, custom spell effects and unit frames are not started.
+
 ### v2.8.0 — Unit and group frames
 
 - Player, target, focus, target-of-target, pet and other valid Forever unit types; optional cast bars, portraits, resource/class indicators, level/health/status/name text, transparency, range, aura filtering and supported prediction/absorb information.

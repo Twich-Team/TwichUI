@@ -81,6 +81,11 @@ file on `/reload` or logout: `<game folder>/WTF/Account/<account>/SavedVariables
 | Settings Center and Canvas patterns | same components and materials, its own fitted and zoomable stage rather than the Canvas editor code |
 | Action bars and unit frames | action bar glows done; TwichUI has no unit frames |
 
+## Performance Observatory
+
+The Observatory tab records performance while you play: see [observatory.md](observatory.md). `/tui dev probe` checks
+which API names this client has.
+
 ## Offline
 
 ```
