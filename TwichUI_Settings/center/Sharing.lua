@@ -10,7 +10,7 @@ local function Plural(n, one) return n == 1 and ("1 " .. one) or (n .. " " .. on
 local function Short(name) return Clean(R.Share.Short(name), 40) end
 local function When(t) return t and date("%b %d, %H:%M", t) or "" end
 local function On() return R:Enabled("setupSharing") end
-local function Art(name) return R.DesignTheme.Root .. "Sharing\\" .. name .. ".tga" end
+local function Art(name) return R.DesignTheme.Root .. "Sharing\\" .. name end
 
 local function Line(parent, text, role, x, y, width, justify)
     local fs = U.Text(parent, text, role, x, y, width)
@@ -230,7 +230,7 @@ S.Register("sharing", function(w)
         local out = {}
         for sender, inc in pairs(SH.incoming) do
             if inc.stage == "asking" then
-                out[#out + 1] = { who = Short(sender), what = Clean(inc.offer and inc.offer.label or inc.kind == "layout" and "Layout package" or "TwichUI setup", 60),
+                out[#out + 1] = { who = Short(sender), what = Clean(inc.offer and inc.offer.label or "TwichUI setup", 60),
                     status = "Waiting for you", icon = "SharingReceive-64", action = "Answer",
                     run = function() Invitation(sender) end }
             end
@@ -456,7 +456,7 @@ S.Register("sharing", function(w)
         current = PickSession()
         if not current then Show("home") return end
         local s, out = current, current.role == "out"
-        local stepped = out and s.kind ~= "layout"
+        local stepped = out
         stepBar:SetShown(stepped); transferTitle:SetShown(not stepped); transferSub:SetShown(not stepped)
         if stepped then paintSteps(s.stage == "done" and 6 or 5) end
         focusSession = not s.sample and s or nil

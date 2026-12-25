@@ -34,9 +34,15 @@ local DATA_TIMEOUT = 60        -- seconds of silence before a transfer is called
 -- tables is about 18 KB; the largest legitimate message is an offer, which is checked against this
 -- before it is sent.
 local MAX_CONTROL = 65536
--- A published layout package, as sent (the packed block: "Z1" and its pieces). Bigger is not offered, not asked about and not
--- unpacked. At the game's addon-message rate this is several minutes of sending; a real package is far smaller.
-SH.LAYOUT_MAX_WIRE = 786432
+-- A whole setup, as sent. Far above any real one (at the game's addon-message rate this much takes hours); it is
+-- there so that a transfer can't grow without end.
+SH.SETUP_MAX_WIRE = 8 * 1048576
+-- What one control message may unpack to. An honest one compresses a few times over, so MAX_CONTROL of it unpacks
+-- to well under this; only one built to expand comes near.
+SH.CONTROL_MAX_UNPACKED = 1048576
+-- How many control messages one player may make TwichUI open: a burst, then so many a second.
+local CONTROL_BURST, CONTROL_REFILL, MAX_SENDERS = 40, 1, 64
+local STRANGER_PAUSE = 60      -- seconds strangers' whispers go unread after one that expanded too far
 
 SH.outgoing = nil   -- { target, id, stage, sent, total, started, want }
 SH.incoming = {}    -- [sender] = { id, offer, stage, expected, got }
@@ -61,7 +67,26 @@ end
 
 local listeners = {}
 function SH:OnChange(fn) listeners[#listeners + 1] = fn end
-local function Changed() for _, fn in ipairs(listeners) do pcall(fn) end end
+-- Offers are held only while they can still matter. A finished one is kept for a while for the screens
+-- that are showing it, an unanswered one for longer, and only so many at once.
+SH.HELD_MAX = 16
+SH.ENDED_KEPT, SH.ASKING_KEPT = 600, 1800
+local ENDED = { done = true, failed = true, declined = true }
+local function SweepIncoming()
+    local now = GetTime()
+    for sender, inc in pairs(SH.incoming) do
+        if ENDED[inc.stage] then
+            inc.ended = inc.ended or now
+            if now - inc.ended > SH.ENDED_KEPT then SH.incoming[sender] = nil end
+        elseif inc.stage == "asking" and now - (inc.started or now) > SH.ASKING_KEPT then
+            SH.incoming[sender] = nil
+        end
+    end
+end
+local function Changed()
+    SweepIncoming()
+    for _, fn in ipairs(listeners) do pcall(fn) end
+end
 
 local function Fail(where, err)
     SH.lastError = ("%s: %s"):format(where, tostring(err))
@@ -86,6 +111,8 @@ local function Decode(str)
     if not d then return nil end
     d = LibDeflate:DecompressDeflate(d)
     if not d then return nil end
+    -- not deserialized: that is the slow, memory-hungry part
+    if #d > SH.CONTROL_MAX_UNPACKED then return nil, "bloated" end
     local ok, t = LibSerialize:Deserialize(d)
     if ok and type(t) == "table" then return t end
 end
@@ -120,6 +147,7 @@ local function RunJobs()
     end
     if not jobs[1] then jobFrame:SetScript("OnUpdate", nil) end
 end
+if R.Perf then RunJobs = R.Perf.Wrap("setup.shareJobs", RunJobs) end
 
 -- Returns the job; setting job.cancelled drops it before its next step (nothing is called back).
 -- A background job (a preview's size) waits behind every transfer's job, never in front of one.
@@ -158,7 +186,7 @@ local function EncodeBig(t, done, fail, background)
     end, fail, background)
 end
 
--- limits (optional; a layout package, RH-1): { piece = compressed bytes one piece may hold, out = bytes one piece may unpack
+-- limits (optional): { piece = compressed bytes one piece may hold, out = bytes one piece may unpack
 -- to, total = bytes all pieces may unpack to }. EncodeBig compresses one SLICE per piece, so an honest piece unpacks to at most
 -- SLICE and holds at most a little more than that compressed. A piece over either is refused, and the pieces' total is
 -- counted as they unpack, so what is kept is bounded. LibDeflate has no output limit of its own: one piece is checked after
@@ -400,20 +428,27 @@ local OnControl, OnLane   -- set below
 -- called once if the game refuses to send a piece. (AceComm hands the callback
 -- a true/false "the game accepted it" as its 4th argument; that only says the
 -- game took the message, not that anyone received it.)
-local function Send(target, msg, prio, route, onRefused)
+local function Send(target, msg, prio, route, onRefused, onProgress)
     msg.to = (target == "*") and "*" or SH.FullName(target)
     local text = Encode(msg)
     if route[1] == "LOOP" then
         local me = SH.SelfName()
-        C_Timer.After(0.1, function() OnControl(PREFIX, text, "LOOP", me) end)
+        C_Timer.After(0.1, function()
+            if onProgress then onProgress(1) end
+            OnControl(PREFIX, text, "LOOP", me)
+        end)
         return
     end
     local callback, refused
-    if onRefused then
-        callback = function(_, _, _, accepted)
-            if accepted == false and not refused then
-                refused = true
-                onRefused()
+    if onRefused or onProgress then
+        callback = function(_, sent, total, accepted)
+            if accepted == false then
+                if onRefused and not refused then
+                    refused = true
+                    onRefused()
+                end
+            elseif onProgress and not refused and total and total > 0 then
+                onProgress(math.min(1, sent / total))
             end
         end
     end
@@ -424,7 +459,9 @@ local function NewId() return ("%d%04d"):format(time(), math.random(0, 9999)) en
 
 -- For other TwichUI modules (group check): send a small control message.
 SH.PREFIX, SH.PROTOCOL = PREFIX, PROTOCOL
-function SH.SendControl(target, msg, prio, route) Send(target, msg, prio, route) end
+function SH.SendControl(target, msg, prio, route, onRefused, onProgress) Send(target, msg, prio, route, onRefused, onProgress) end
+-- Support Center reports (support/Share.lua): their own "take reports" switch, not the setup sharing one.
+SH.REPORT_TYPES = {}
 SH.NewId = NewId
 SH.GroupDist = GroupDist
 
@@ -508,10 +545,10 @@ function SH.EncodeData(payload, done, fail)
     return { Cancel = function() job.cancelled = true end }
 end
 
--- The other half: a packed block read back a little at a time (done(table) or fail(err); no return value).
+--- The other half: a packed block read back a little at a time (done(table) or fail(err); no return value).
 function SH.DecodeData(blob, done, fail, limits) DecodeBig(blob, done, fail, limits) end
--- what a layout package may unpack to (DecodeBig's limits): a piece is one SLICE, and the whole is bounded like a package's text
-SH.LAYOUT_DECODE = { piece = SLICE + 1024, out = SLICE, total = 8 * 1048576 }
+-- a whole setup: its pieces, with room for the largest real configuration many times over
+SH.SETUP_DECODE = { piece = SLICE + 1024, out = SLICE, total = 64 * 1048576 }
 
 -- A control message as it goes out (the recipient's name is added first; see Send).
 function SH.EncodeControl(msg) return Encode(msg) end
@@ -589,58 +626,7 @@ function SH:SendToSelf()
     return SH:SendTo(SH.SelfName(), true)
 end
 
--- Sends a published layout package (a stored entry of TwichUI_Layouts' Store: the exact bytes that were published). The
--- same checks, route and watchdog as a setup; the message types are its own (see "Layout packages" below), and the
--- player's recipient has to answer the offer. Returns false, reason if it can't start.
-function SH:SendLayout(name, entry, selfTest)
-    local wire = type(entry) == "table" and type(entry.blob) == "string" and LibDeflate:DecodeForPrint(entry.blob) or nil
-    if not wire or #wire < 3 then return false, "There is no published layout package to send." end
-    if #wire > SH.LAYOUT_MAX_WIRE then return false, "That package is larger than TwichUI sends." end
-    local target = SH.FullName(name)
-    if not target then return false, "Type your friend's name, or target them." end
-    if target:find("#", 1, true) then
-        return false, "That looks like a Battle.net name. Type the character's name instead."
-    end
-    if SH.Realmless() and not target:find(" ", 1, true) then
-        return false, ("Forever needs the full name, first and last (like %s)."):format(SH.SelfName())
-    end
-    if SH.SameName(target, SH.SelfName()) and not selfTest then
-        return false, "That's you. Use \"Test on myself\" to try it out."
-    end
-    if SH.Blocked() then return false, "Sharing is blocked here right now (instance restrictions). Try in a city." end
-    if SH.outgoing and SH.outgoing.stage ~= "done" and SH.outgoing.stage ~= "failed" then
-        return false, "Already sending to " .. SH.Short(SH.outgoing.target) .. "."
-    end
-    if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
-    local route, why = SH.Route(target)
-    if not route then return false, why end
-
-    local id = NewId()
-    local offer = { t = "layoutoffer", p = PROTOCOL, id = id, to = target, pkg = entry.id, revision = entry.revision,
-        hash = entry.hash, size = #wire, title = entry.title, by = entry.by, variants = entry.variants }
-    local o = { target = target, id = id, kind = "layout", stage = "offered", sent = 0, total = 0, started = GetTime(), route = route, entry = entry }
-    SH.outgoing = o
-    StartWatchdog()
-    Send(target, offer, "ALERT", route, function()
-        if SH.outgoing == o and o.stage == "offered" then
-            o.stage = "failed"; o.reason = RefusedReason(route, SH.Short(target))
-            Code(o, "offer-refused-by-game", target)
-            Changed()
-        end
-    end)
-    Trace("layout-offer-sent", "route=" .. tostring(route[1]), target, selfTest)
-    Changed()
-    C_Timer.After(OFFER_TIMEOUT, function()
-        if SH.outgoing == o and o.stage == "offered" then
-            o.stage = "failed"; o.reason = ("No answer from %s. They may be offline, may not run a TwichUI that receives layout packages, or may not have answered the question yet."):format(SH.Short(target))
-            Code(o, "offer-no-answer", target)
-            Changed()
-        end
-    end)
-    return true
-end
-
--- Common read-only projection for setup, published layout and reminder sends.
+-- Common read-only projection for setup and reminder sends.
 -- Never expose the recipient or payload. Only the remote receipt means done.
 local PHASE = {
     offered = "Awaiting acceptance", packing = "Preparing", sending = "Sending",
@@ -735,6 +721,12 @@ local function SendData(o, want, wantEM)
     Changed()
     EncodeBig(payload, function(encoded)
         if SH.outgoing ~= o or o.stage ~= "packing" then return end
+        if #encoded > SH.SETUP_MAX_WIRE then
+            o.stage, o.reason = "failed", "Your configuration is larger than TwichUI sends. Save fewer addons and try again."
+            Code(o, "setup-size", o.target)
+            Changed()
+            return
+        end
         SH.SendLanes(o, encoded)
     end, function(err)
         o.stage = "failed"
@@ -808,6 +800,9 @@ local function WantList(sender, offer)
     return want, wantEM
 end
 
+-- How often each player has offered lately (handlers.offer). One you accept is not nagging, so it is not counted.
+local offerRate, offerRated = {}, 0
+
 function SH:Respond(sender, accept, always)
     if not sender then
         -- Fallback: the one configuration waiting for an answer.
@@ -815,7 +810,6 @@ function SH:Respond(sender, accept, always)
     end
     local inc = sender and SH.incoming[sender]
     if not inc or inc.stage ~= "asking" then return end
-    if inc.kind == "layout" then return SH.RespondLayout(sender, inc, accept) end   -- never "always": see "Layout packages"
     if always then ST.db.trusted[sender] = true end
     if not accept then
         inc.stage = "declined"
@@ -823,6 +817,7 @@ function SH:Respond(sender, accept, always)
         Changed()
         return
     end
+    offerRate[sender] = nil
     local want, wantEM = WantList(sender, inc.offer)
     inc.stage = "waiting"
     inc.parts = #want
@@ -857,6 +852,24 @@ local function Validate(t, withData)
         if withData and e.data ~= nil and not ST.CheckData(e.data) then return false end
     end
     return true
+end
+
+-- The newest received setups are kept, and one still waiting to be applied (after a reload, or when its
+-- addon loads) is kept however old it is. Applying copies the settings, so nothing applied depends on these.
+SH.RECEIVED_KEPT = 10
+local function TrimReceived(newest)
+    local received, list = ST.db.received, {}
+    local waiting = ST.db.pending and ST.db.pending.source
+    for key, pack in pairs(received) do
+        if key ~= newest then list[#list + 1] = { key = key, at = pack.received or pack.created or 0 } end
+    end
+    table.sort(list, function(a, b)
+        if a.at ~= b.at then return a.at > b.at end
+        return a.key < b.key
+    end)
+    for i = SH.RECEIVED_KEPT, #list do
+        if waiting ~= "recv:" .. list[i].key then received[list[i].key] = nil end
+    end
 end
 
 local function StoreReceived(sender, msg)
@@ -913,6 +926,7 @@ local function StoreReceived(sender, msg)
         pack.label = type(label) == "string" and label:gsub("[%c|]", ""):sub(1, 60) or scope
     end
     ST.db.received[key] = pack
+    TrimReceived(key)
     return pack
 end
 
@@ -922,7 +936,59 @@ end
 local handlers = {}
 SH.handlers = handlers   -- other modules add their own message types here
 
+-- One player can only offer so often: a few at once, then one every ten seconds.
+local function MayOffer(sender, dist)
+    if dist == "LOOP" then return true end
+    local now = GetTime()
+    local b = offerRate[sender]
+    if not b then
+        if offerRated >= 64 then offerRate, offerRated = {}, 0 end
+        b = { tokens = 6, at = now }
+        offerRate[sender], offerRated = b, offerRated + 1
+    end
+    b.tokens = math.min(6, b.tokens + (now - b.at) / 10)
+    b.at = now
+    if b.tokens < 1 then
+        Trace("ignored", "offers-too-fast", sender)
+        return false
+    end
+    b.tokens = b.tokens - 1
+    return true
+end
+
+-- Room for one more offer: the oldest finished one goes first, then the oldest unanswered one (a player
+-- you don't trust before one you do). A transfer under way is never dropped.
+local function MakeRoom(sender)
+    SweepIncoming()
+    if SH.incoming[sender] then return true end
+    local held, pick, pickRank, pickAt = 0, nil, nil, nil
+    for other, inc in pairs(SH.incoming) do
+        held = held + 1
+        local rank = ENDED[inc.stage] and 1 or inc.stage == "asking" and (ST.db.trusted[other] and 3 or 2)
+        local at = inc.ended or inc.started or 0
+        if rank and (not pick or rank < pickRank or (rank == pickRank and at < pickAt)) then
+            pick, pickRank, pickAt = other, rank, at
+        end
+    end
+    if held < SH.HELD_MAX then return true end
+    if not pick then return false end
+    SH.incoming[pick] = nil
+    return true
+end
+
+local function Count(v) return type(v) == "number" and v >= 0 and v < 2 ^ 31 end
+
+-- What an offer has to look like before it is held or shown.
+local function WellFormed(msg)
+    return type(msg.id) == "string" and #msg.id <= 24 and Validate(msg.tables)
+        and (msg.label == nil or (type(msg.label) == "string" and #msg.label <= 200))
+        and (msg.scope == nil or type(msg.scope) == "string")
+        and (msg.addons == nil or Count(msg.addons))
+        and (msg.bytes == nil or Count(msg.bytes))
+end
+
 handlers.offer = function(sender, msg, dist)
+    if not MayOffer(sender, dist) then return end
     local route = RouteFromArrival(dist, sender)
     if not R:Enabled("acceptSetups") then
         Send(sender, { t = "reply", id = msg.id, accept = false, reason = "off" }, "ALERT", route)
@@ -932,7 +998,14 @@ handlers.offer = function(sender, msg, dist)
         Send(sender, { t = "reply", id = msg.id, accept = false, reason = "version" }, "ALERT", route)
         return
     end
-    if type(msg.tables) ~= "table" then return end
+    if not WellFormed(msg) then
+        SH.lastDropped = ("offer from %s was not well formed"):format(tostring(sender))
+        SH.droppedCode = "offer-malformed"
+        Trace("ignored", SH.droppedCode, sender)
+        return
+    end
+    if not MakeRoom(sender) then return end
+    if msg.addons then msg.addons = math.floor(msg.addons) end
     SH.incoming[sender] = { id = msg.id, offer = msg, stage = "asking", got = 0, expected = 0, route = route, parts = {}, started = GetTime() }
     Trace("offer-received", "via " .. tostring(dist), sender)
     Changed()
@@ -971,7 +1044,7 @@ handlers.reply = function(sender, msg)
     -- Even when nothing is new we still send the (small) list, so addons you
     -- removed from your setup disappear on their side too.
     local ok, err
-    if o.kind == "layout" then ok, err = pcall(SH.SendLayoutData, o) else ok, err = pcall(SendData, o, msg.want, msg.wantEM) end
+    ok, err = pcall(SendData, o, msg.want, msg.wantEM)
     if not ok then
         o.stage = "failed"
         o.reason = "Couldn't package your configuration: " .. tostring(err)
@@ -984,15 +1057,11 @@ end
 handlers.incoming = function(sender, msg)
     local inc = SH.incoming[sender]
     if not inc or inc.id ~= msg.id then return end
-    if inc.kind == "layout" then
-        -- the announced size is the pieces with their headers; it may not be more than the offer allowed
-        local size = tonumber(msg.size)
-        if not size or size < 1 or size > SH.LAYOUT_MAX_WIRE + 1024 then
-            inc.stage = "failed"; inc.reason = "The package is larger than it said it would be."
-            Code(inc, "layout-size", sender)
-            Changed()
-            return
-        end
+    if (tonumber(msg.size) or 0) > SH.SETUP_MAX_WIRE + 1024 then
+        inc.stage = "failed"; inc.reason = "Their configuration is larger than TwichUI takes."
+        Code(inc, "setup-size", sender)
+        Changed()
+        return
     end
     inc.stage = "receiving"
     inc.expected = tonumber(msg.size) or 0
@@ -1026,164 +1095,45 @@ handlers.done = function(sender, msg)
         o.stage = "done"
         Trace("delivery-confirmed", "the other side answered done", sender)
         Changed()
-        if o.kind == "layout" then R.Print("%s has your layout package now. It is stored, not installed: they install it themselves.", SH.Short(sender))
-        else R.Print("%s has your addon configuration now.", SH.Short(sender)) end
+        R.Print("%s has your addon configuration now.", SH.Short(sender))
     end
 end
 
----------------------------------------------------------------------------
--- Layout packages (docs/layouts/publishing.md)
--- A published layout package travels on the same routes, lanes, throttling and watchdogs as a setup, with message types of
--- its own, so a TwichUI that doesn't know them ignores them. What is different, on purpose:
---   * the player is always asked, whatever else they allowed (no "always accept from this player"), and a size over
---     SH.LAYOUT_MAX_WIRE is declined before the question;
---   * receiving only STORES it. The package is checked by TwichUI_Layouts (loaded for that), kept as a copy in the layouts
---     record and never applied, installed or even composed; installing is the layout setup's, behind its own question;
---   * who sent it is the game's word (the sender of the message), never a field of the package: the offer's own name,
---     if any, is ignored, and what the offer says (package, revision, size, fingerprint) must match what arrives;
---   * the bytes sent are the stored copy exactly.
----------------------------------------------------------------------------
-local function PlainText(s, max)
-    if type(s) == "string" and #s >= 1 and #s <= max and not s:find("[%c|]") then return s end
+-- Unpacking costs time before anything about the message can be checked, and LibDeflate has no output limit, so
+-- what is limited is how often one player can ask for it. A player whose message expands too far is not read
+-- again this session.
+local buckets, senders, bloated, strangersUntil = {}, 0, {}, 0
+local function Stranger(sender, dist)
+    if dist ~= "WHISPER" then return false end
+    if (ST.db and ST.db.trusted[sender]) or SH.incoming[sender] then return false end
+    if SH.outgoing and SH.SameName(SH.outgoing.target, sender) then return false end
+    return not (InMyGroup(sender) or InMyGuild(sender))
+end
+local function MayRead(sender, dist)
+    if dist == "LOOP" then return true end
+    if bloated[sender] then return false, "muted-sender" end
+    local now = GetTime()
+    if now < strangersUntil and Stranger(sender, dist) then return false, "strangers-paused" end
+    local b = buckets[sender]
+    if not b then
+        if senders >= MAX_SENDERS then buckets, senders = {}, 0 end
+        b = { tokens = CONTROL_BURST, at = now }
+        buckets[sender], senders = b, senders + 1
+    end
+    b.tokens = math.min(CONTROL_BURST, b.tokens + (now - b.at) * CONTROL_REFILL)
+    b.at = now
+    if b.tokens < 1 then return false, "sender-too-fast" end
+    b.tokens = b.tokens - 1
+    return true
 end
 
-handlers.layoutoffer = function(sender, msg, dist)
-    local route = RouteFromArrival(dist, sender)
-    if not R:Enabled("acceptSetups") then
-        Send(sender, { t = "reply", id = msg.id, accept = false, reason = "off" }, "ALERT", route)
-        return
-    end
-    if msg.p ~= PROTOCOL then
-        Send(sender, { t = "reply", id = msg.id, accept = false, reason = "version" }, "ALERT", route)
-        return
-    end
-    local size = tonumber(msg.size)
-    if type(msg.id) ~= "string" or #msg.id > 24 or not size or size % 1 ~= 0 or size < 3
-        or type(msg.hash) ~= "string" or #msg.hash > 48 or type(msg.pkg) ~= "string" or #msg.pkg > 64
-        or tonumber(msg.revision) == nil then
-        SH.lastDropped = ("layout offer from %s was not well formed"):format(tostring(sender))
-        SH.droppedCode = "layout-offer-malformed"
-        Trace("ignored", SH.droppedCode, sender)
-        return
-    end
-    if size > SH.LAYOUT_MAX_WIRE then
-        Send(sender, { t = "reply", id = msg.id, accept = false, reason = "size" }, "ALERT", route)
-        Trace("ignored", "layout-offer-too-large", sender)
-        return
-    end
-    local inc = { id = msg.id, kind = "layout", stage = "asking", got = 0, expected = 0, route = route, parts = {}, started = GetTime(),
-        offer = { pkg = msg.pkg, revision = tonumber(msg.revision), hash = msg.hash, size = size,
-            title = PlainText(msg.title, 80), by = PlainText(msg.by, 40), variants = tonumber(msg.variants) } }
-    SH.incoming[sender] = inc
-    Trace("layout-offer-received", "via " .. tostring(dist), sender)
-    Changed()
-    local o = inc.offer
-    local text = ("%s wants to send you a layout package: \"%s\", revision %d, about %d KB%s.\n\n"
-        .. "Receiving only stores it. Nothing is installed or changed until you open the layout setup (/tui layout) and install "
-        .. "it yourself, and you can restore your previous setup afterwards. The package is checked first, and discarded if it "
-        .. "fails."):format(SH.Short(sender), o.title or o.pkg, o.revision, math.max(1, math.floor(o.size / 1024 + 0.5)),
-        o.by and (" (labelled \"" .. o.by .. "\" by its author)") or "")
-    R.Interact.Confirm("TWICHUI_LAYOUT_OFFER", text, function() SH:Respond(sender, true) end,
-        { accept = "Receive", cancel = "Decline", onCancel = function() SH:Respond(sender, false) end })
-    C_Timer.After(OFFER_TIMEOUT, function()
-        if SH.incoming[sender] == inc and inc.stage == "asking" then
-            if StaticPopup_Hide then StaticPopup_Hide("TWICHUI_LAYOUT_OFFER") end
-            pcall(SH.Respond, SH, sender, false)
-            inc.reason = "You didn't answer in time."
-        end
-    end)
-end
-
--- Called by Respond for a layout offer. accept: the player's answer.
-function SH.RespondLayout(sender, inc, accept)
-    if not accept then
-        inc.stage = "declined"
-        Send(sender, { t = "reply", id = inc.id, accept = false }, "ALERT", inc.route)
-        Changed()
-        return
-    end
-    inc.stage = "waiting"
-    inc.parts = 0
-    inc.last = GetTime()
-    local okSend, err = pcall(Send, sender, { t = "reply", id = inc.id, accept = true, want = {}, wantEM = false }, "ALERT", inc.route)
-    if not okSend then Fail("sending your answer", err) end
-    Changed()
-    local id = inc.id
-    local function watchdog()
-        local cur = SH.incoming[sender]
-        if not cur or cur.id ~= id or TERMINAL[cur.stage] then return end
-        if GetTime() - (cur.last or 0) > DATA_TIMEOUT then
-            cur.stage = "failed"; cur.reason = "The transfer stopped. Ask them to send again."
-            cur.lanes = nil
-            Code(cur, "receive-stalled", sender)
-            Changed()
-        else
-            C_Timer.After(5, watchdog)
-        end
-    end
-    C_Timer.After(5, watchdog)
-end
-
--- The sender's side, once the offer was accepted: the stored bytes, exactly, over the lanes.
-function SH.SendLayoutData(o)
-    local wire = LibDeflate:DecodeForPrint(o.entry.blob)
-    if not wire or #wire > SH.LAYOUT_MAX_WIRE then error("the stored package can't be read") end
-    o.parts = 1
-    SH.SendLanes(o, wire)
-end
-
--- The receiver's side, once the pieces are unpacked: msg = { t = "layoutdata", env }, joined = the bytes as they arrived.
--- Checks and stores it (TwichUI_Layouts), a frame later, so the work is not done inside the message callback.
-function SH.LayoutReceived(sender, inc, msg, joined)
-    local function Refuse(reason, code)
-        inc.stage = "failed"; inc.reason = reason
-        Code(inc, code, sender)
-        Changed()
-    end
-    if #joined ~= inc.offer.size then return Refuse("The package that arrived wasn't the size it was offered at.", "layout-size-mismatch") end
-    local L = R.LayoutsLauncher
-    local loaded, why = L.Load()
-    if not loaded then return Refuse(L.Explain(why), "layout-tools-unavailable") end
-    inc.stage = "checking"
-    Changed()
-    -- The check (a whole package validated, about 0.1 s offline in one frame) waits while the player is in combat: what
-    -- waits is this one unpacked package per sender, already bounded, and nothing is applied either way (RH-1).
-    local function Check()
-        if SH.incoming[sender] ~= inc or inc.stage ~= "checking" then return end
-        if InCombatLockdown() then
-            inc.last, inc.waiting = GetTime(), "combat"   -- not stalled: the watchdog leaves it
-            C_Timer.After(2, Check)
-            return
-        end
-        inc.waiting = nil
-        local ok, entry, code, problems = pcall(R.Layouts.Receive, msg, joined, { sender = sender, offer = inc.offer })
-        if SH.incoming[sender] ~= inc or inc.stage ~= "checking" then return end
-        if not ok then
-            Refuse("TwichUI couldn't check the package.", "layout-check-error")
-            Fail("checking the layout package", entry)
-            return
-        end
-        if not entry then
-            -- Receive gives a reason code, and for a package that failed its checks the problems
-            local words = problems and R.Layouts.Pub.Explain(problems, 2) or {}
-            local why = code == "full" and "There is no room to keep it; remove a stored package first"
-                or code == "mismatch" and "It isn't the package that was offered"
-                or ("It isn't a usable layout package" .. (#words > 0 and (": " .. table.concat(words, "; ")) or ""))
-            Refuse(why .. ". It was discarded.", "layout-" .. tostring(code))
-            return
-        end
-        inc.stage = "done"
-        inc.got = inc.expected
-        Trace("layout-stored", nil, sender)
-        Send(sender, { t = "done", id = inc.id }, "ALERT", inc.route)
-        Changed()
-        R.Print("Received the layout package \"%s\" (revision %d) from %s. It is stored, and nothing was installed. /tui layout shows it.",
-            entry.title or entry.id, entry.revision, SH.Short(sender))
-    end
-    C_Timer.After(0, Check)
+-- A value the game hides can't be read or compared, so a message carrying one is left alone.
+local function Restricted(a, b, c)
+    return issecretvalue and (issecretvalue(a) or issecretvalue(b) or issecretvalue(c)) and true or false
 end
 
 OnControl = function(_, text, dist, sender)
+    if Restricted(text, dist, sender) then return end
     sender = SH.FullName(sender)
     if type(text) ~= "string" or #text > MAX_CONTROL then
         SH.lastDropped = ("oversized message from %s"):format(tostring(sender))
@@ -1191,8 +1141,22 @@ OnControl = function(_, text, dist, sender)
         Trace("ignored", SH.droppedCode, sender)
         return
     end
-    local okDecode, msg = pcall(Decode, text)
+    local may, whyNot = MayRead(sender, dist)
+    if not may then
+        SH.lastDropped = ("unread message from %s (%s)"):format(tostring(sender), whyNot)
+        SH.droppedCode = whyNot
+        Trace("ignored", whyNot, sender)
+        return
+    end
+    local okDecode, msg, tooBig = pcall(Decode, text)
     if not okDecode then Fail("reading a message", msg) return end
+    if tooBig then
+        bloated[sender], strangersUntil = true, GetTime() + STRANGER_PAUSE
+        SH.lastDropped = ("a message from %s unpacked far larger than any real one"):format(tostring(sender))
+        SH.droppedCode = "control-expanded"
+        Trace("ignored", SH.droppedCode, sender)
+        return
+    end
     if not msg or type(msg.t) ~= "string" then
         SH.lastDropped = ("undecodable message from %s (%d bytes)"):format(tostring(sender), #text)
         SH.droppedCode = "undecodable-message"
@@ -1202,7 +1166,7 @@ OnControl = function(_, text, dist, sender)
     -- TEMPORARY (commtest): diagnostic types ignore the sharing switches; they carry no private data.
     local isDiag = SH.DIAG_TYPES[msg.t]
     local isGroupType = SH.GROUP_TYPES[msg.t] or msg.t == "probe" or isDiag
-    if not isGroupType and not R:Enabled("setupSharing") then return end
+    if not isGroupType and not SH.REPORT_TYPES[msg.t] and not R:Enabled("setupSharing") then return end
     if not isDiag and not AllowedFor(msg.t, dist) then return end
     SH.lastSeen = ("%s from %s via %s"):format(msg.t, tostring(sender), tostring(dist))
     SH.seenType, SH.seenDist, SH.seenAt = msg.t, dist, GetTime()
@@ -1225,6 +1189,7 @@ end
 -- Data lanes: "<id>:<index>:<count>:<piece>". Pieces are kept only for a
 -- transfer we accepted from that sender; everything else is ignored.
 OnLane = function(_, text, dist, sender)
+    if Restricted(text, dist, sender) then return end
     if not R:Enabled("setupSharing") then return end
     if not SH.Receivable(dist) then return end
     sender = SH.FullName(sender)
@@ -1235,18 +1200,17 @@ OnLane = function(_, text, dist, sender)
     idx, n = tonumber(idx), tonumber(n)
     if not idx or not n or n < 1 or n > #LANES or idx < 1 or idx > n then return end
     inc.lanes = inc.lanes or {}
-    if inc.kind == "layout" then
-        -- a layout transfer is bounded as it arrives: one count of pieces, and no more bytes than the offer allowed
-        if inc.laneCount and inc.laneCount ~= n then return end
-        inc.laneCount = n
-        local had = inc.lanes[idx] and #inc.lanes[idx] or 0
-        inc.laneBytes = (inc.laneBytes or 0) - had + (#text - rest + 1)
-        if inc.laneBytes > SH.LAYOUT_MAX_WIRE + 1024 then
-            inc.lanes, inc.stage, inc.reason = nil, "failed", "The package is larger than it said it would be."
-            Code(inc, "layout-size", sender)
-            Changed()
-            return
-        end
+    -- bounded as it arrives: one count of pieces, and no more bytes than a transfer of this kind may be
+    if inc.laneCount and inc.laneCount ~= n then return end
+    inc.laneCount = n
+    local had = inc.lanes[idx] and #inc.lanes[idx] or 0
+    inc.laneBytes = (inc.laneBytes or 0) - had + (#text - rest + 1)
+    if inc.laneBytes > SH.SETUP_MAX_WIRE + 1024 then
+        inc.lanes, inc.stage = nil, "failed"
+        inc.reason = "Their configuration is larger than TwichUI takes."
+        Code(inc, "setup-size", sender)
+        Changed()
+        return
     end
     inc.lanes[idx] = text:sub(rest)
     inc.last = GetTime()
@@ -1262,12 +1226,6 @@ OnLane = function(_, text, dist, sender)
     DecodeBig(joined, function(msg)
         if not Current() then R.Life.Note("cancelled-stale-transfer") Trace("ignored", "late-result-after-settle", sender) return end
         inc.last = GetTime()
-        if inc.kind == "layout" then
-            if msg.t ~= "layoutdata" then error("damaged data block") end
-            local okL, errL = pcall(SH.LayoutReceived, sender, inc, msg, joined)
-            if not okL then Fail("storing the layout package", errL) end
-            return
-        end
         if msg.t ~= "data" then error("damaged data block") end
         inc.stage = "receiving"   -- handlers.data expects an active transfer
         local ok, err = pcall(handlers.data, sender, msg)
@@ -1275,16 +1233,10 @@ OnLane = function(_, text, dist, sender)
     end, function(err)
         if not Current() then R.Life.Note("cancelled-stale-transfer") return end
         inc.stage = "failed"; inc.reason = "The configuration arrived damaged. Ask them to send again."
-        if inc.kind == "layout" and tostring(err):find("too large", 1, true) then
-            inc.reason = "The package unpacked to more than a layout package can be, so it was discarded."
-            Code(inc, "layout-unpack-size", sender)
-        else
-            Code(inc, "unpack-failed", sender)
-        end
+        Code(inc, "unpack-failed", sender)
         Changed()
-        -- a layout package is bounded input from another player: damaged bytes end the transfer and are not raised as an error
-        if inc.kind ~= "layout" then Fail("unpacking the configuration", err) end
-    end, inc.kind == "layout" and SH.LAYOUT_DECODE or nil)
+        Fail("unpacking the configuration", err)
+    end, SH.SETUP_DECODE)
 end
 
 AceComm:RegisterComm(PREFIX, OnControl)
@@ -1334,6 +1286,7 @@ end
 
 -- Receive progress: count raw chunks on the data lanes as they arrive.
 R:On("CHAT_MSG_ADDON", function(prefix, text, _, sender)
+    if Restricted(prefix, text, sender) then return end
     if not LANE_SET[prefix] then return end
     local inc = SH.incoming[SH.FullName(sender)]
     if inc and inc.stage == "receiving" then
@@ -1356,6 +1309,7 @@ if notFoundPattern and AddMessageEventFilter then
         if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return false end
         local who = msg:match(notFoundPattern)
         if not who then return false end
+        if R.Support and R.Support.PlayerNotFound and R.Support.PlayerNotFound(who) then return true end
         local o = SH.outgoing
         if o and SH.SameName(o.target, who) then
             if o.stage == "offered" or o.stage == "sending" then

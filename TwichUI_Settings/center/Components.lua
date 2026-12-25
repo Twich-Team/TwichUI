@@ -192,6 +192,7 @@ function U.Card(parent,x,y,width,height,click,selectedFn)
     selection:SetPoint("TOPLEFT",4,-4); selection:SetPoint("BOTTOMRIGHT",-4,4); selection:SetTexCoord(0,1,.15,.85); selection:SetAlpha(.75); selection:Hide()
     local mark=C.Art(ctx,card,"Controls/checkmark","OVERLAY",2)
     mark:SetPoint("TOPRIGHT",-9,-9); mark:SetSize(20,20); mark:Hide()
+    card.mark=mark   -- so a card with a mark of its own can drop this one
     local wash=C.Art(ctx,card,"Gameplay/highlight_mask","OVERLAY",1)
     wash:SetPoint("TOPLEFT",4,-4); wash:SetPoint("BOTTOMRIGHT",-4,4); wash:SetAlpha(0)
     local fade=ctx:Fader(card,function(value) wash:SetAlpha(value*.15) end,0)

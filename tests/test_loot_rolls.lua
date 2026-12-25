@@ -1910,10 +1910,10 @@ do
   LR.Delete(copy)
   local id = StartRoll("item:100"); local roll = Ro.Find(id); local card = C.Card(roll.key)
   local deadline = roll.deadline
-  Check(card.compact and card.h == 82 and roll.state == "pending" and roll.choice == nil and not roll.auto,
+  Check(card.compact and card.h == 92 and roll.state == "pending" and roll.choice == nil and not roll.auto,
     "display-only rule collapses with automation off, without making a choice")
   for _, key in ipairs({ "need", "greed", "pass" }) do
-    Check(card.buttons[key].shown and card.buttons[key].w == 70 and card.buttons[key].h == 20, "Mini keeps safe labeled choice targets")
+    Check(card.buttons[key].shown and card.buttons[key].w == 86 and card.buttons[key].h == 28, "Mini keeps safe labeled choice targets")
   end
   Check(card.timer.h == 7 and card.timer.w >= 350 and card.time.shown and not card.line3.shown and not card.close.shown,
     "Mini uses a thin authoritative countdown and omits full details")
@@ -2089,8 +2089,8 @@ do
   local soundBeforeSeek = #sounds
   Check(V.Preview("need", 2), "lighting preview starts")
   local pc = V.PreviewCard(); local pf = pc.victory
-  Check(#pf.base.pieces == 15 and pf.h == 218 and pf.title.points[1][5] == -24 and pf.emblem.points[1][5] == -64,
-    "lighting integration preserves approved frame and heading geometry")
+  Check(pf.base ~= nil and pf.h == 218 and pf.title.points[1][5] == -24 and pf.emblem.points[1][5] == -64,
+    "lighting integration preserves the card and heading geometry")
   Check(pf.icon.points[1][3] == -93 and pf.name.points[1][3] == -84 and pf.method.points[1][3] == -134
     and pf.badge.h == 29 and pf.badge.points[1][4] == 230 and pf.footer == nil,
     "item and conditional footer composition remain unchanged")

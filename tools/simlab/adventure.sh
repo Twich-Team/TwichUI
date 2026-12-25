@@ -4,7 +4,6 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 RUN="${SIMLAB_RUN:-$LAB/artifacts/adventure-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$RUN"
-export SIMLAB_ASSETS="${SIMLAB_ASSETS:-1}"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
 poses=("$@")
 catalog=(
@@ -92,5 +91,5 @@ PY
     fi
 done
 simlab_disclose
-echo 'Adventure Center: instance, roster, kill, loot, bank and listing data are synthetic. Screenshots are simulated renders (no game assets under SIMLAB_ASSETS=0). No combat lockdown, secure action, real loot or reload persistence is claimed.'
+echo "Adventure Center: instance, roster, kill, loot, bank and listing data are synthetic. Screenshots are simulated renders (game art: SIMLAB_ASSETS=$SIMLAB_ASSETS). No combat lockdown, secure action, real loot or reload persistence is claimed."
 exit "$failed"

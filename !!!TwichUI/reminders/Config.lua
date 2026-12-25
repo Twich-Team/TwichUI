@@ -234,7 +234,7 @@ end
 -- Where a reminder sits: a point of the screen, and an offset from it. The presets set all three.
 ---------------------------------------------------------------------------
 RM.POINTS = {
-    { "CENTER", "Centre" }, { "TOP", "Top" }, { "BOTTOM", "Bottom" }, { "LEFT", "Left" }, { "RIGHT", "Right" },
+    { "CENTER", "Center" }, { "TOP", "Top" }, { "BOTTOM", "Bottom" }, { "LEFT", "Left" }, { "RIGHT", "Right" },
     { "TOPLEFT", "Top left" }, { "TOPRIGHT", "Top right" }, { "BOTTOMLEFT", "Bottom left" }, { "BOTTOMRIGHT", "Bottom right" },
 }
 local POINT = {}

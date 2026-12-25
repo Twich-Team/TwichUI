@@ -12,7 +12,8 @@ for key in ([[adventure adventureTracker barGlows buffBack camping chatClean chr
     restock sharing skins targetArt tooltips troubleshooting workshop worldMap]]):gmatch("%S+") do ART[key] = true end
 
 function S.CardArt(key)
-    return ART[key] and (R.DesignTheme.Root .. "Cards\\" .. key .. ".tga") or nil
+    if key == "support" then key = "troubleshooting" end   -- no art of its own yet
+    return ART[key] and (R.DesignTheme.Root .. "Cards\\" .. key) or nil
 end
 
 -- Fills a box with 2:1 art without stretching it. A wider box trims the sky and keeps the dark lower band; a

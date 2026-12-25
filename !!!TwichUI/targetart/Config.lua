@@ -100,7 +100,7 @@ function TA.TuneKey(id, part) return id .. part end
 
 local POINTS = {
     { "TOPLEFT", "Top left" }, { "TOP", "Top" }, { "TOPRIGHT", "Top right" },
-    { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" },
+    { "LEFT", "Left" }, { "CENTER", "Center" }, { "RIGHT", "Right" },
     { "BOTTOMLEFT", "Bottom left" }, { "BOTTOM", "Bottom" }, { "BOTTOMRIGHT", "Bottom right" },
 }
 

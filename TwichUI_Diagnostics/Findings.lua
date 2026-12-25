@@ -167,8 +167,7 @@ function F.MemoryStats(rec)
         if f then return { first = f, last = l, peak = pk } end
     end
     out.heap, out.diag, out.settings, out.navdata = Series("heap"), Series("diag"), Series("settings"), Series("navdata")
-    out.layouts, out.layoutwizard = Series("layouts"), Series("layoutwizard")
-    out.workshop = Series("workshop"); out.fishing = Series("fishing"); out.marketdata = Series("marketdata")
+        out.workshop = Series("workshop"); out.fishing = Series("fishing"); out.marketdata = Series("marketdata")
     return out
 end
 
@@ -387,6 +386,22 @@ rules[#rules + 1] = function(rec, th, out)
     end
 end
 
+-- What TwichUI still held after a full cleanup, end against start (the memory check only).
+rules[#rules + 1] = function(rec, th, out)
+    local r = rec.retained
+    if not r or r.growthKB < th.memoryGrowthKB then return end
+    Add(out, {
+        id = "memory-retained", category = "memory", severity = r.growthKB >= th.memoryGrowthKB * 4 and "high" or "medium",
+        basis = ("%.0f KB more was still in use after a full cleanup (threshold %d KB, prefs.thresholds.memoryGrowthKB)"):format(r.growthKB, th.memoryGrowthKB),
+        title = "TwichUI kept more memory than it started with",
+        evidence = { ("after a full cleanup: %.0f KB at the start, %.0f KB at the end"):format(r.startKB, r.endKB) },
+        window = { 0, rec.duration },
+        limits = { "Windows and pages built for the first time, and caches filling up, are kept on purpose: one run does not prove a leak." },
+        verify = "Run the memory check again in the same session, doing the same thing. Growth that repeats is a leak; growth that stops was first-time setup.",
+        ids = { "memory.core" },
+    })
+end
+
 -- TwichUI's sampled memory rose over the capture.
 rules[#rules + 1] = function(rec, th, out)
     local M = F.MemoryStats(rec)
@@ -507,7 +522,7 @@ rules[#rules + 1] = function(rec, th, out)
             window = { spikes[1].t, spikes[#spikes].t },
             limits = { "The client's per-tick figure is for its latest tick, read at the next frame: it may belong to the frame before.",
                 "Instrumented work is what ended between two frames; it is the stronger link when it is large." },
-            verify = "Select the long frame on the Timeline and look at the operation named; run a focused trace of its subsystem.",
+            verify = "Look at the operation named for each long frame; run a focused trace of its subsystem.",
             ids = {},
         })
     else
@@ -527,7 +542,7 @@ rules[#rules + 1] = function(rec, th, out)
             evidence = evidence,
             window = { 0, rec.duration },
             limits = { "Something else made these frames long (the game, another addon, the system); this capture can't say what." },
-            verify = "Nothing to verify for TwichUI; the client's addon list shows other addons' profiler figures. To learn what the hitches follow, repeat with /tui perf mark each time you notice one.",
+            verify = "Nothing to verify for TwichUI; the client's addon list shows other addons' profiler figures. To learn what the hitches follow, repeat and press Mark this moment (or /tui perf mark) each time you notice one.",
             ids = {},
         })
     end
@@ -779,13 +794,13 @@ function F.Next(rec, cpu, mem)
         end
     end
     if Has(fs, "memory-rose") or Has(fs, "memory-with-cache") then
-        Want("memory", nil, 10, "repeat one thing five or six times (open and close the map, or the settings), do nothing for a minute, then run the Garbage collection experiment once (Overview, Advanced)", "separates garbage the collector frees from memory TwichUI keeps")
+        Want("memory", nil, 10, "repeat one thing five or six times (open and close the map, or the settings), do nothing for a minute, then run the Garbage collection experiment once (/tui perf, Overview, Advanced)", "separates garbage the collector frees from memory TwichUI keeps")
         if mem and (mem.scopeAllocKB or 0) <= 0 then
-            Want("focused", "updaters", 3, "play normally; tick the allocation checkbox (also measure each scoped call's allocation)", "no instrumented operation accounted for the allocation: this measures bytes per call for the updaters")
+            Want("focused", "updaters", 3, "in the detailed window (/tui perf), tick the allocation checkbox (also measure each scoped call's allocation)", "no instrumented operation accounted for the allocation: this measures bytes per call for the updaters")
         end
     end
     if Has(fs, "long-frames-unattributed") or Has(fs, "long-frames-with-twichui") then
-        Want("general", nil, 10, "play normally and press Marker (or /tui perf mark) each time you notice a hitch", "long frames need the moment they happened to be tied to an action")
+        Want("general", nil, 10, "play normally and press Mark this moment (Support Center > Performance) each time you notice a hitch", "long frames need the moment they happened to be tied to an action")
     end
     local heavy = false
     for _, f in ipairs(fs) do if f.id == "diagnostics-overhead" and f.severity ~= "low" then heavy = true end end

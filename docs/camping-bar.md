@@ -6,7 +6,7 @@ have it. Off until turned on (**Settings › Camping bar**). Move it in Edit Mod
 
 ## Files
 `camping/Data.lua` (the facts; no game calls) · `camping/State.lua` (the rules; pure) · `camping/Bar.lua` (the buttons, events,
-settings, look) · `camping/Rest.lua` (the sleeping bag's progress bar) · `camping/Unlock.lua` (the optional place in EllesmereUI's Unlock Mode) · `TwichUI_Settings/pages/Camping.lua`
+settings, look) · `camping/Rest.lua` (the sleeping bag's progress bar) · `unlock/EllesmereMove.lua` (retired EllesmereUI movers; TwichUI's Unlock Mode) · `TwichUI_Settings/pages/Camping.lua`
 (the page; its icon is `camping`, see `docs/settings-icons.md`). Tests: `tests/test_camping.lua`.
 
 ## What a click does
@@ -61,9 +61,7 @@ A plain frame: no clicks, nothing protected, shows in combat. It never uses the 
   and the timer each its own size and colour; timer (time left / time in the bag / time to the next minute / none), the label on or off.
   Then seconds to stay when done. "Show a sample" runs the whole bar at 15x speed; Edit Mode shows it at 1:30
   with an outline to drag (right-click puts it back). **Three ways to move it:** the settings' "Move the sleeping bag bar" button
-  (the same sample and outline without Edit Mode; Done, closing the settings or Edit Mode ends it), Edit Mode, or, with "Use EllesmereUI
-  Unlock Mode" on, the "TwichUI Sleeping bag bar" anchor in `/unlock` (one stand-in, same machinery as the camping bar's, made by
-  `Make` in `camping/Unlock.lua`; this bar is a plain frame, so it follows the stand-in in combat too). Its place is
+  (the same sample and outline without Edit Mode; Done, closing the settings or Edit Mode ends it), Edit Mode, or TwichUI's Unlock Mode. Its place is
   `ui.campingRestPosition { x, y }` (kept on this computer by sharing).
 - **Cost.** Events only while on: `PLAYER_UPDATE_RESTING`, `PLAYER_ENTERING_WORLD`, `BAG_UPDATE_COOLDOWN`, and the player's own
   `UNIT_AURA` and `UNIT_SPELLCAST_SUCCEEDED`; a look while nothing is showing and you are not resting reads one API call. A 0.2 s
@@ -83,11 +81,7 @@ holding the secure buttons, so showing, hiding and fading work in combat. "Near 
 bar is shown so it can be placed.
 
 ## Where it sits
-Edit Mode: an outline over the bar (drag; right-click puts it back). Or, with "Use EllesmereUI Unlock Mode" (`unlockMode`, off by
-default, kept on this computer) and EllesmereUI installed, a "TwichUI Camping bar" anchor in `/unlock`, through EllesmereUI's public
-registration calls only. EllesmereUI moves a plain stand-in frame as big as the bar; the secure buttons never hang from it, and the
-bar follows out of combat only (in combat it waits). The place is still `ui.campingBarPosition`. Registered once per session and never
-unregistered (that would delete your anchor links there). Modelled on `buffback/Unlock.lua`.
+Edit Mode: an outline over the bar (drag; right-click puts it back). Or TwichUI's Unlock Mode. The place is `ui.campingBarPosition`; the secure buttons follow out of combat only.
 
 ## Look
 Button size, spacing, buttons per row, rows or columns, border (texture, thickness, colour or class colour, opacity; EllesmereUI's

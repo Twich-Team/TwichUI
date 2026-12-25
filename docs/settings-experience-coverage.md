@@ -51,7 +51,7 @@ The destinations are intended groupings (in player-facing language), not new sav
 | `barGlows` | General, Conditions, Action bars | Visual | `center/CombatGlows.lua` | 41 actionable mapped descriptors. | Actual glow renderer and isolated action button sample. | Combat capture pending |
 | `barGlowsSpells` (`barGlows`) | Catalog, look, alerts, custom entry | Collection | `center/CombatGlows.lua` | Existing category and per-entry controllers, style, conditions, quantity, sounds, add/remove/reset. | Integrated shelf, canvas and inspector, Fit/Actual, scoped confirmation and selected entry preview. | Combat capture pending |
 | `executeRange` | Threshold & locations, Appearance | Visual | `center/CombatResources.lua` | 10 actionable mapped descriptors. | Real decoration samples and provider/protected-health details. | Combat capture pending |
-| `echoesOfFaith` | Display, Holy Light, Tracker, Simulation | Visual | `center/CombatEchoes.lua` | 37 actionable mapped descriptors. | Actual model and Dawnweaver artwork; isolated states plus explicit existing on-screen simulator. | Combat capture pending |
+| `echoesOfFaith` | Overview with sounds, Design, Party sprite, Visibility & layout | Visual | `center/CombatEchoes.lua` | 37 actionable mapped descriptors. | Actual model and Dawnweaver artwork; isolated states plus a looped on-screen preview from Design. | Combat capture pending |
 | `fishing` | Overview, Assistance, Presentation | Visual | `center/AdventureEconomy.lua` | Conditional provider. Binding controls, session tracking, fishing assistance, estimated values, Fishing Mode, interface fading, HUD visibility/look/placement and previews; retain launcher enable/availability semantics. | Three visual mode choices and existing fishing settings; manual secure key and recovery behavior pending. | Pending consolidated capture |
 | `chronicle` | Overview, Behavior, Sounds | Compact | `center/AdventureEconomy.lua` | 12 setting IDs in declaration load. Private character journal, automatic entry preferences, opening sound, opening journal and appearance links. | Registry controls available via curated groups or Detailed settings; runtime parity pending. | Pending consolidated capture |
 | `chronicleLook` (`chronicle`) | Appearance | Visual | `center/AdventureEconomy.lua` | 36 setting IDs in declaration load. Window/background/border/typography/controls/accents, saved appearance overrides and reset; journal records remain independent. | Registry controls available via curated groups or Detailed settings; runtime parity pending. | Pending consolidated capture |
@@ -308,3 +308,12 @@ Per-finding coverage is in [the refinement matrix](v2.5-premium-refinement-matri
 
 None of these changes has been seen in the game client.
 
+
+## 2.6 Layout Studio (not visually approved)
+
+| Route | Page | State |
+|---|---|---|
+| `layoutStudio` | Layout Studio: layouts, presets, share codes, Open Unlock Mode | Built, simulator render only |
+| `interfaceOwnership` | Interface ownership: who draws and places each piece | Built, simulator render only |
+
+Editor and limits: `docs/unlock-mode.md`.

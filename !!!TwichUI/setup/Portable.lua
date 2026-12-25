@@ -84,6 +84,7 @@ local function Run()
         end
     until clock() - start >= BUDGET_MS
 end
+if R.Perf then Run = R.Perf.Wrap("setup.portableJob", Run) end
 
 -- body returns true, result  |  false, message, and calls coroutine.yield() between slices
 local function Start(body, done, fail)

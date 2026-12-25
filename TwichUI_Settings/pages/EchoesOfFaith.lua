@@ -1,5 +1,4 @@
--- TwichUI settings: Echoes of Faith (echoes/). The switch, where and when the temporary debug tracker shows and how it
--- looks, a simulated preview that runs the same model without a Priest or a fight, and a status line for the live tracker.
+-- TwichUI settings: Echoes of Faith (echoes/). The switch, the portrait display, sounds and party sprite, a preview that plays made-up events on screen without a Priest or a fight, and a status line for the live tracker.
 -- Nothing here reads a unit; the page only calls echoes/Config.lua and the engine's own functions.
 
 local R = TwichUI
@@ -11,36 +10,43 @@ local function On() return R:Enabled("echoesOfFaith") end
 local function Available() return Echo() ~= nil and Cfg() ~= nil end
 
 local function StateWords()
+    if not On() then return "Off" end
     local s = Echo().GetState()
     local words = s.status == "active" and ("Active on " .. ((s.recipient and s.recipient.name) or "someone")) or (s.status == "idle" and "No prayer active" or "Not known yet")
-    local c = s.confidence == "verified" and "verified" or (s.confidence == "estimated" and "estimated" or "unknown")
-    return words .. " (" .. c .. (Echo().IsPreview() and ", simulated" or "") .. ")"
+    -- "Not known yet" already says the confidence is unknown, so only a verified or estimated reading adds it
+    local notes = {}
+    if s.confidence == "verified" or s.confidence == "estimated" then notes[#notes + 1] = s.confidence end
+    if Echo().IsPreview() then notes[#notes + 1] = "preview" end
+    return notes[1] and (words .. " (" .. table.concat(notes, ", ") .. ")") or words
 end
 
 -- (the cup is Healer Watch's spare icon, borrowed until the feature has artwork of its own)
 K.Page({
     key = "echoesOfFaith", name = "Echoes of Faith", icon = "echoesOfFaith", order = 97, group = "addons",
     description = "Follow your own Prayer of Mending: who has it, how many charges are left, how long it lasts and when you can cast it again.",
-    keywords = "priest prayer of mending echoes faith charges jump tracker healer cooldown debug",
+    keywords = "priest prayer of mending echoes faith charges jump tracker healer cooldown debug divine messenger sprite wisp orb party raid frame",
     overview = { label = "Echoes of Faith", tip = "Your own Prayer of Mending, tracked.", status = function() return K.OnOff(On()) end },
     when = Available,
     build = function()
         local E, C = Echo(), Cfg()
-        K.Header("Echoes of Faith", "Follows only your own Prayer of Mending, for Priests. This first version shows a plain debug tracker so the tracking can be checked in the game; the artwork comes later. It only reads and shows: it never casts or acts for you.")
+        K.Header("Echoes of Faith", "Follows only your own Prayer of Mending, for Priests. It only reads and shows: it never casts or acts for you.")
         local main = K.Toggle("echoesOfFaith", "Enable Echoes of Faith",
-            "Off by default. Watches your Prayer of Mending casts and your group's helpful auras. Does nothing on a character that is not a Priest, except the simulated preview below.")
+            "Off by default. Watches your Prayer of Mending casts and your group's helpful auras. Does nothing on a character that is not a Priest, except the previews on this page.")
         local resettable = {}
         local function Setting(key, label)
             local kind = type(C.DEFAULTS[key])
             local s = K.Proxy("echoes" .. key:sub(1, 1):upper() .. key:sub(2),
                 kind == "boolean" and K.BOOL or (kind == "string" and K.STRING or K.NUMBER), label, C.DEFAULTS[key],
-                function() return C.Get(key) end, function(v) C.Set(key, v) end)
+                function() return C.Get(key) end, function(v)
+                    C.Set(key, v)
+                    if key:find("^sound") and R.EchoesSound then R.EchoesSound.Play(v) end
+                end)
             if s then resettable[#resettable + 1] = { setting = s, default = C.DEFAULTS[key] } end
             return s
         end
         K.Status("Tracking now", StateWords, function()
             if not On() then return "Echoes of Faith is off." end
-            if not E.Available() then return "This character is not a Priest: only the simulated preview works." end
+            if not E.Available() then return "This character is not a Priest: only the previews work." end
             local s = E.GetState()
             if s.stale then return "The game is hiding auras right now: what you see is the last reading, not confirmed." end
             if s.confidence == "estimated" then return "Worked out from your cast and a timer, not confirmed by the game." end
@@ -49,13 +55,16 @@ K.Page({
 
         K.Header("Portrait display", "A plain, opt-in icon by your player portrait that keeps working in combat: the game's own timer and charge count, shown only when the game confirms your Prayer of Mending. A question mark means it cannot be verified right now. It never guesses from casts. /tui eof native prints brief diagnostics.")
         K.Under(K.Checkbox(Setting("nativeDisplay", "Show beside the player portrait"),
-            "Shows the spell icon with the game's countdown and charge count while your Prayer of Mending is confirmed. Scale and opacity below apply to it too."), main, On)
+            "Shows the spell icon with the game's countdown and charge count while your Prayer of Mending is confirmed."), main, On)
 
         K.Under(K.Checkbox(Setting("slotDisplay", "Use the game's aura slots (experimental)"),
-            "Replaces the portrait display above with the game's own aura containers for you and your party. The game draws the icon, countdown and charges itself, so it can keep working in combat. /tui eof slots reports what it can."), main, On)
+            "Replaces the portrait display above with the game's own aura containers for you and your party or raid. The game draws the icon, countdown and charges itself, so it can keep working in combat. /tui eof slots reports what it can."), main, On)
 
         K.Under(K.Dropdown(Setting("theme", "Slot theme"), function() return C.CHOICES.theme end,
             "Plain boxes, or the Dawnweaver ornament: a border around a Priest's portrait with five crystals the game lights to match your charges. Needs the game's aura slots. Dawnweaver replaces the Class Portrait Priest art while on; switch back to Plain to get it back."), main, On)
+
+        K.Under(K.Slider(Setting("scale", "Scale (%)"), 50, 200, "Size of the portrait display. The Dawnweaver ornament follows your portrait's size instead."), main, On)
+        K.Under(K.Slider(Setting("opacity", "Opacity (%)"), 20, 100, "How solid the portrait display is."), main, On)
 
         K.Header("Holy Light effects (Dawnweaver)", "Soft light on the Dawnweaver art. Crystal glow and the cast illumination are drawn by the game, so they work in combat. The burst when a charge is spent, the last-charge pulse, the cooldown shimmer and the embers only play when the game has confirmed the change, never from a guess, so they stay off in fights where auras are hidden. Intensity 0 turns every effect off; the lit crystals stay.")
         K.Under(K.Checkbox(Setting("vfx", "Animations"), "Master switch for every Holy Light effect."), main, On)
@@ -70,36 +79,60 @@ K.Page({
         K.Button("Dawnweaver preview", "Start / stop", function()
             if R.EchoesDawn then R.EchoesDawn.TogglePreview() end
             if K.RefreshValues then K.RefreshValues() end
-        end, "Shows the Dawnweaver art on simulated Prayer of Mending events (made up, not tracking). Use the simulated preview buttons below to cast, spend charges and finish the cooldown.")
+        end, "Plays a made-up Prayer of Mending on your screen, with the Dawnweaver art: a cast, jumps, spent charges and the cooldown finishing. Press again to stop.")
         K.Button("Holy Light effects", "Restore defaults", function() C.ResetVfx() end, "Puts the effect settings back to their defaults. Other settings are kept.")
 
-        K.Header("Tracker", "A plain panel for checking the tracking. Use Unlock to move it, then drag.")
-        K.Under(K.Dropdown(Setting("visibility", "Show"), function() return C.CHOICES.visibility end,
-            "Always, only in combat, or only out of combat. The simulated preview always shows."), main, On)
-        K.Under(K.Checkbox(Setting("hideIdle", "Hide when no prayer is active"),
-            "Hides the panel until you have a Prayer of Mending out. Off by default so you can see the idle and unknown states."), main, On)
-        K.Under(K.Checkbox(Setting("debug", "Debug mode"),
-            "Adds a line saying where each reading came from (aura, cast, last reading), whether the game lets addons read auras and how many other Priests' prayers were seen."), main, On)
-        K.Under(K.Checkbox(Setting("unlocked", "Unlock to move"),
-            "Lets you drag the tracker. Lock it again when you are done. Moving is not possible in combat."), main, On)
-        K.Under(K.Slider(Setting("scale", "Scale (%)"), 50, 200, "Size of the tracker."), main, On)
-        K.Under(K.Slider(Setting("opacity", "Opacity (%)"), 20, 100, "How solid the tracker is."), main, On)
-        K.Under(K.Button("Tracker position", "Reset", function() C.ResetPlace() end, "Puts the tracker back where it starts."), main, On)
-
-        K.Header("Simulated preview", "Runs the same tracking model on made-up events, so you can see a cast, a jump, a used charge, hidden auras, an expiry and the cooldown finishing without a group or a fight. Nothing is read from the game and nothing is cast.")
-        K.Button("Preview", "Start / stop", function()
-            if E.IsPreview() then R.EchoesSim.Stop() else R.EchoesSim.Start() end
-            if K.RefreshValues then K.RefreshValues() end
-        end, "Shows the tracker with simulated data until you stop it or close settings.")
-        for _, a in ipairs(R.EchoesSim.ACTIONS) do
-            K.Button(a[2], "Run", function()
-                local ok, why = R.EchoesSim.Do(a[1])
-                if not ok and why then R.Print("Echoes of Faith: %s", why) end
-                if K.RefreshValues then K.RefreshValues() end
-            end, a[3])
+        K.Header("Sounds", "A sound for the moments worth hearing, each off until you pick one. They play only for what the game confirmed, never for a guess, so fights that hide auras stay quiet apart from the recipient dying or leaving.")
+        local function Sound(key, label, tip)
+            local s = Setting(key, label)
+            K.Under(K.Dropdown(s, function()
+                local list, now = { { C.NO_SOUND, "No sound" } }, s:GetValue()
+                for _, c in ipairs(R:SoundChoices(now ~= C.NO_SOUND and now or nil)) do list[#list + 1] = c end
+                return list
+            end, tip .. " Choosing one plays it."), main, On)
         end
+        Sound("soundJump", "Prayer jumps", "When the prayer moves to someone else.")
+        Sound("soundLast", "Last charge", "When one charge is left.")
+        Sound("soundExpired", "Ran out unused", "When the prayer runs out with charges left.")
+        Sound("soundLost", "Recipient lost", "When the player holding it dies or leaves the group.")
 
-        K.Header("What is verified", "The tracker says how sure it is. Verified: read from the game's aura data just now. Estimated: worked out from your own cast and a timer, or the last reading while the game hides auras. Unknown: nothing to go on. The maximum number of charges is not given by the game's aura data, so it is shown as assumed (marked *) until a higher count is seen.")
+        K.Header("Divine Messenger", (C.SPRITE_PAUSED and "TEMPORARILY OFF while a battleground error is tracked down; your settings are kept. " or "") .. "A sprite of holy light on the party frame that holds your Prayer of Mending. It moves to the next frame when the prayer jumps. The game decides where it shows, so it never guesses a recipient. Changes to real frames made in combat apply after combat.")
+        K.Under(K.Checkbox(Setting("messengerEnabled", "Show the sprite"),
+            "Off by default. Shows your own Prayer of Mending on EllesmereUI or Blizzard party frames. Needs Echoes of Faith on, on a Priest."), main, On)
+        K.Status("Sprite", function()
+            local M = R.EchoesMessenger
+            local d = M and M.Diagnostics()
+            if C.SPRITE_PAUSED then return "Temporarily off" end
+            if not d then return "Unavailable" end
+            if not (On() and C.Get("messengerEnabled")) then return "Off" end
+            if d.pending then return "After combat" end
+            return d.status == "ready" and "On your frames" or "No frames yet"
+        end, function()
+            if not On() then return "Enable Echoes of Faith to show it on your frames." end
+            if not E.Available() then return "This character is not a Priest. The preview still works." end
+            return "Frames it does not support show nothing."
+        end)
+        K.Checkbox(Setting("messengerParty", "Show in parties"), "Include party frames, and your own frame when the layout has one in the party.")
+        K.Checkbox(Setting("messengerRaid", "Show in raids (experimental)"), "Include raid frames. Not yet checked in game.")
+        K.Checkbox(Setting("messengerPets", "Include pet frames (experimental)"), "Include pet frames when the layout has them. Not yet checked in game.")
+        K.Dropdown(Setting("messengerPlacement", "Place the sprite"), function() return C.CHOICES.messengerPlacement end,
+            "Beside one edge of the frame, or on top of it.")
+        K.Dropdown(Setting("messengerSide", "Attachment side"), function() return C.CHOICES.messengerSide end,
+            "Which outer edge of the frame it floats beside."):AddShownPredicate(function() return C.Get("messengerPlacement") == "outside" end)
+        K.Dropdown(Setting("messengerPoint", "Position on the frame"), function() return C.CHOICES.messengerPoint end,
+            "The center, an edge or a corner of the frame."):AddShownPredicate(function() return C.Get("messengerPlacement") == "overlay" end)
+        K.Slider(Setting("messengerSize", "Sprite size"), C.LIMITS.messengerSize[1], C.LIMITS.messengerSize[2], "Size of the artwork.")
+        K.Slider(Setting("messengerX", "Horizontal offset"), C.LIMITS.messengerX[1], C.LIMITS.messengerX[2], "Positive values move right.")
+        K.Slider(Setting("messengerY", "Vertical offset"), C.LIMITS.messengerY[1], C.LIMITS.messengerY[2], "Positive values move up.")
+        K.Button("Sprite position", "Reset", C.ResetMessengerPlacement, "Back beside the left edge with no offset. Keeps size and effects.")
+        K.Slider(Setting("messengerIntensity", "Glow intensity (%)"), 0, 100, "Strength of the halo, ribbons and arrival light. The core stays visible at zero.")
+        K.Checkbox(Setting("messengerAmbient", "Ambient effects"), "A gentle hover and flowing light, where the game supports it.")
+        K.Checkbox(Setting("messengerArrival", "Arrival animation"), "A short burst of light when the prayer lands on a frame.")
+        K.Checkbox(Setting("messengerCount", "Show remaining charges"), "The game draws the charge count beside the sprite.")
+        K.Checkbox(Setting("messengerReducedMotion", "Reduce sprite motion"), "A steady core and faint halo only.")
+        K.Button("Sprite defaults", "Restore defaults", C.ResetMessenger, "Restores only the sprite's settings, including its switch and position.")
+
+        K.Header("What is verified", "Tracking now says how sure it is. Verified: read from the game's aura data just now. Estimated: worked out from your own cast and a timer, or the last reading while the game hides auras. Unknown: nothing to go on. The maximum number of charges is not given by the game's aura data, so it is shown as assumed (marked *) until a higher count is seen.")
         K.ResetButton("Echoes of Faith settings", resettable, C.ResetSettings,
             "Restores scale, opacity, visibility and the other choices. Keeps the switch and the place.")
     end,

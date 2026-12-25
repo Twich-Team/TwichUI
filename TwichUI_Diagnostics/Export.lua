@@ -128,7 +128,7 @@ function EX.Report(rec, opts)
         timeline = tl,
         memory = { samples = rec.memory, dropped = rec.memoryDropped,
             note = "per-addon Lua memory from the client, garbage included; heap is every addon's Lua memory together" },
-        gauges = rec.gauges, profiler = rec.profiler, legacyCpu = rec.legacy,
+        gauges = rec.gauges, profiler = rec.profiler, legacyCpu = rec.legacy, memoryAfterCleanup = rec.retained,
         errors = { observed = rec.errors, count = rec.errorCount, dropped = rec.errorsDropped, luaWarnings = rec.warnings,
             otherAddonsBlocked = rec.otherBlocked },
         overhead = rec.overhead,
@@ -183,7 +183,8 @@ local function GaugeRows(rec)
         if #series > 0 then
             local mx = series[1].v
             for _, s in ipairs(series) do if s.v > mx then mx = s.v end end
-            rows[#rows + 1] = { id = def.id, kind = def.kind, first = series[1].v, last = series[#series].v, max = mx, n = #series }
+            -- a count that stayed at zero says nothing; the full report still has every gauge
+            if mx ~= 0 then rows[#rows + 1] = { id = def.id, kind = def.kind, first = series[1].v, last = series[#series].v, max = mx, n = #series } end
         end
     end
     return rows
@@ -281,8 +282,6 @@ function EX.Summary(rec, opts)
         if mem.heap then A("- Every addon's Lua heap together: %s -> %s, highest %s", KB(mem.heap.first), KB(mem.heap.last), KB(mem.heap.peak)) end
         if mem.settings then A("- TwichUI_Settings: %s -> %s", KB(mem.settings.first), KB(mem.settings.last)) end
         if mem.navdata then A("- TwichUI_NavData (the baked walking maps, loaded on the first route): %s -> %s (the client's figure for that addon; which addon the loaded data strings count toward is the client's choice)", KB(mem.navdata.first), KB(mem.navdata.last)) end
-        if mem.layouts then A("- TwichUI_Layouts (layout packages, loaded for /tui layout or to check an install after a reload): %s -> %s", KB(mem.layouts.first), KB(mem.layouts.last)) end
-        if mem.layoutwizard then A("- TwichUI_LayoutWizard (the layout setup window, loaded when /tui layout opens it): %s -> %s", KB(mem.layoutwizard.first), KB(mem.layoutwizard.last)) end
         if mem.workshop then A("- TwichUI_Workshop (recipes, the craft queue and the materials still needed, loaded when /tui workshop first opens it): %s -> %s", KB(mem.workshop.first), KB(mem.workshop.last)) end
         if mem.fishing then A("- TwichUI_Fishing (the fishing key and fishing records, loaded by /tui fish or a bound fishing key): %s -> %s", KB(mem.fishing.first), KB(mem.fishing.last)) end
         if mem.summaryparts then A("- Market summary partition addons (aggregate): %s -> %s", KB(mem.summaryparts.first), KB(mem.summaryparts.last)) end
@@ -387,6 +386,11 @@ function EX.Summary(rec, opts)
         end
     end
     A("")
+    if rec.retained then
+        A("## Memory still in use after a full cleanup")
+        A("- start %s, end %s, difference %s", KB(rec.retained.startKB), KB(rec.retained.endKB), KB(rec.retained.growthKB))
+        A("")
+    end
     A("## What this capture can't show")
     for _, line in ipairs(F.CannotConclude(rec)) do A("- %s", line) end
     A("")
@@ -479,6 +483,10 @@ function EX.Build(kind, rec, other, opts)
         if not other then return nil, "no-other" end
         text = EX.Comparison(other, rec)
         sections = { "conditions and warnings", "normalised differences", "operations", "the comparison as JSON" }
+    elseif kind == "ai" then
+        -- the prompt, the summary and every number collected, in one text
+        text = EX.Prompt(rec, opts) .. "\n\n## Everything collected (JSON)\n```json\n" .. EX.Json(rec, opts) .. "\n```"
+        sections = { "instructions for the assistant", "the quick summary", "the full report" }
     elseif kind == "prompt" then
         text = EX.Prompt(rec, opts)
         sections = { "instructions for the assistant", "the quick summary" }

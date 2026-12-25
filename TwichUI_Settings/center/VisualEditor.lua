@@ -38,6 +38,7 @@ end
 
 -- spec:
 --   tool(row)          -> "text", "fill", "border", "layout", or false to keep a row in the inspector
+--   keepTools          keeps those panels in the toolbar even where the inspector is then nearly empty
 --   page               the registered settings page whose rows the editor presents
 --   name               what the composition is called ("Marker bar")
 --   render(box)     -> { update() -> width, height, parts; scale() -> in-game scale }
@@ -58,6 +59,8 @@ end
 --       title, intro, used, addLabel, removeLabel, filterLabel
 --   vertical()         true when the composition runs top to bottom
 --   quick              { [object] = { { rowId, caption }, ... } }  sliders that also sit in the context bar
+--   toolTitles         { [tool] = title }  renames a formatting tool where its rows are something narrower
+--   align              { [object] = rowId }  a LEFT/CENTER/RIGHT dropdown row shown as alignment buttons in the bar
 --   objectName(key)    names an object ("background" may be renamed here)
 --   whole              the composition's name on its tab and button ("Whole bar")
 --   shared             words under a selected part that has nothing of its own
@@ -453,6 +456,29 @@ function S.VisualEditor(w, spec)
             end
         end
     end
+    -- text alignment reads as three pictures in the bar, like the tracker's
+    for object, id in pairs(spec.align or {}) do
+        local row = K.rowsById[id]
+        if row then
+            quickIds[row.id] = true
+            local values = {}
+            for _, choice in ipairs(row.choices and row.choices() or {}) do
+                local value = choice[1] or choice.value
+                values[tostring(value):upper()] = value
+            end
+            local control = V.AlignButtons(w, w, 98, function(side)
+                if row:Enabled() and values[side] ~= nil then Write(row:GetSetting(), values[side]) end
+            end)
+            control:SetSize(98, 30)
+            w.focus[row.id] = control
+            context:Add(control, { group = "align", width = 98,
+                shown = function() return ObjectOf(selected) == object and row:Shown() == true end,
+                paint = function()
+                    control:SetEnabled(row:Enabled() and true or false)
+                    control:SetValue(tostring(row:GetSetting():GetValue()):upper())
+                end })
+        end
+    end
     -- which tool holds each row, and whether the selection has anything for it
     local held, natural = {}, {}
     for _, row in ipairs(rows) do
@@ -472,7 +498,7 @@ function S.VisualEditor(w, spec)
     end
     for _, row in ipairs(rows) do
         local object = objects[row.id]
-        if held[row.id] and (beside[object] or 0) < 3 and tooled[object] + (beside[object] or 0) <= 14 then held[row.id] = nil end
+        if not spec.keepTools and held[row.id] and (beside[object] or 0) < 3 and tooled[object] + (beside[object] or 0) <= 14 then held[row.id] = nil end
     end
     local function Has(key)
         local object = ObjectOf(selected)
@@ -483,7 +509,8 @@ function S.VisualEditor(w, spec)
     end
     for _, tool in ipairs(TOOLS) do
         local popover
-        local button = V.ToolButton(ctx, w, tool.key, function() popover:Toggle() end, { art = tool.art, chevron = true, label = tool.title })
+        local button = V.ToolButton(ctx, w, tool.key, function() popover:Toggle() end, { art = tool.art, chevron = true,
+            label = spec.toolTitles and spec.toolTitles[tool.key] or tool.title })
         context:Add(button, { group = "format", shown = function() return Has(tool.key) end })
         popover = V.Popover(w, button, 334, 200)
         popovers[tool.key] = { popover = popover, stack = V.Stack(w, popover, 12, 12, 300, 176) }
@@ -569,8 +596,13 @@ function S.VisualEditor(w, spec)
         for _, key in ipairs({ "background", "border" }) do
             if surfaces[key] then partList[#partList + 1] = { key = key, title = key == "border" and "Border" or ObjectName(key) } end
         end
+        -- several parts can stand for one thing (every sample icon): the list names it once
+        local listed = {}
         for _, part in ipairs(parts) do
-            if part.key ~= "whole" and part.key ~= "background" and part.key ~= "border" then partList[#partList + 1] = part end
+            if part.key ~= "whole" and part.key ~= "background" and part.key ~= "border" then
+                local same = (part.object or part.key) .. "\0" .. (part.title or "")
+                if not listed[same] then listed[same] = true; partList[#partList + 1] = part end
+            end
         end
         for i, slot in ipairs(partSlots) do
             local entry = partList[i]
@@ -580,7 +612,7 @@ function S.VisualEditor(w, spec)
     local lastHeading
     for _, row in ipairs(rows) do
         -- a long list for the whole design is split under the design's own headings
-        local heading = spec.headings and objects[row.id] == "whole" and not quickIds[row.id] and spec.headings(row)
+        local heading = spec.headings and objects[row.id] == "whole" and not quickIds[row.id] and not held[row.id] and spec.headings(row)
         if heading and heading ~= lastHeading then
             lastHeading = heading
             stack:Heading(heading, function() return Inspected() == "whole" end)
@@ -632,7 +664,10 @@ function S.VisualEditor(w, spec)
         U.Place(scenePicker, w, at, 4)
         player = CreateFrame("Frame", nil, w)
         player:Hide()
-        playButton = U.Button(w, "Play", at + 198, 4, 76, function() play(not player:IsShown()) end, "secondary", 28)
+        -- a page with its own playback controls (scenarios.noPlay) does not get a second Play button
+        if not scenes.noPlay then
+            playButton = U.Button(w, "Play", at + 198, 4, 76, function() play(not player:IsShown()) end, "secondary", 28)
+        end
         local elapsed = 0
         player:SetScript("OnUpdate", function(_, step)
             elapsed = elapsed + step
@@ -645,7 +680,7 @@ function S.VisualEditor(w, spec)
         play = function(on)
             elapsed = 0
             player:SetShown(on)
-            playButton:SetLabel(on and "Stop" or "Play")
+            if playButton then playButton:SetLabel(on and "Stop" or "Play") end
         end
         w:HookScript("OnHide", function() play(false) end)
     end

@@ -14,7 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_map_tool_icons import read_png, content_box  # noqa: E402
-from make_layout_wizard_art import fit, write_png, over  # noqa: E402
+from art_common import fit, write_png, over  # noqa: E402
 from make_training_art import write_tga  # noqa: E402
 
 SIDE, MARGIN = 64, 2

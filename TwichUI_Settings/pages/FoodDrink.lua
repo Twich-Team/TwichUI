@@ -4,16 +4,6 @@
 local R = TwichUI
 local K = R.SettingsKit
 
-local UNLOCK_STATUS = {
-    off = { "Off" },
-    ["no-eui"] = { "EllesmereUI isn't installed or turned on", "The buttons are moved in Edit Mode until it is." },
-    ["no-api"] = { "This EllesmereUI has no Unlock Mode", "The buttons are moved in Edit Mode." },
-    waiting = { "Waiting for EllesmereUI", "It hasn't finished loading yet." },
-    ["register-failed"] = { "EllesmereUI didn't take the anchor", "The buttons are moved in Edit Mode. /tui diagnostics has the details." },
-    ["module-off"] = { "Ready", "The anchor appears in Unlock Mode while a Food or Drink button is on." },
-    active = { "In EllesmereUI's Unlock Mode", "Type /unlock and look for \"TwichUI Food & Drink\"." },
-}
-
 -- These are ordinary, non-secure samples from the same renderer as the gameplay buttons.
 local function LayoutPreview(button, value)
     local FD = R.FoodDrink
@@ -137,27 +127,10 @@ K.Page({
             "Mage only. When the Food or Drink button has nothing it can use in your bags, it becomes Conjure Food or Conjure Water, at the highest rank you have learned, and casts it when you click it. Once the food or water is in your bags, the button goes back to it. A button that has an item is never changed."),
             foodDrink, FoodDrinkOn)
         
-        -- Where they go. Edit Mode moves the buttons unless this is on and EllesmereUI is there.
-        local FDU = FD.Unlock
-        if FDU then
-            local placement = Header("Placement", "Set the supported placement mode or restore the default position.")
-            local unlockBase = "Move the buttons in EllesmereUI's Unlock Mode instead of Edit Mode. A \"TwichUI Food & Drink\" anchor appears there, and you drag it, nudge it, type its X and Y or anchor it to another element the way you do the rest of your interface. Turning this on keeps the buttons where they are. The place is still saved by TwichUI; EllesmereUI's anchor links are saved by EllesmereUI.\n\nOpen Unlock Mode with /unlock. It can't be opened in combat, and nothing is moved then.\n\nOff, or without EllesmereUI, the buttons are moved in Edit Mode as before. Your choice is kept while EllesmereUI is away."
-            local unlock = Under(Toggle("foodDrinkUnlock", "Use EllesmereUI Unlock Mode", unlockBase), foodDrink, FoodDrinkOn)
-            if unlock and unlock.GetTooltip ~= nil then
-                -- read when the tooltip is shown, so it is never stale
-                local withParent = unlock.GetTooltip
-                unlock.GetTooltip = function(self)
-                    local code = FDU.Status()
-                    local text = UNLOCK_STATUS[code] or { code }
-                    local color = (code == "active" and R.GREEN) or (code == "off" and R.GREY) or R.GOLD
-                    local tip = withParent(self) or unlockBase
-                    return tip .. "\n\nStatus: " .. color .. text[1] .. "|r" .. (text[2] and ("\n" .. text[2]) or "")
-                end
-            end
-            Under(Button("Position", "Reset", function() FD.ResetPosition() end,
-                "Puts the Food and Drink buttons back at their default place. Only their place changes. An anchor you made to another element in EllesmereUI's Unlock Mode is EllesmereUI's, and is removed there."),
-                foodDrink, FoodDrinkOn)
-        end
+        -- Where they go: Edit Mode or TwichUI's Unlock Mode.
+        Header("Placement", "Move them in Edit Mode or Unlock Mode, or restore the default position.")
+        Under(Button("Position", "Reset", function() FD.ResetPosition() end,
+            "Puts the Food and Drink buttons back at their default place. Only their place changes."), foodDrink, FoodDrinkOn)
 
         Header("Appearance", "See changes on the layout samples. Appearance changes to gameplay buttons can wait until combat ends.")
         local textureSetting = Remember("foodDrinkBorderTexture", STRING, "Border texture", "borderTexture", function(value) FD.Set("borderTexture", value) end)

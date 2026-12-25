@@ -5,8 +5,7 @@
 --   No route but on the destination's continent: the arrow points straight at the destination, drawn in stone grey and
 --     labelled "Direct bearing, not a route". Arrived, calculating, no position or no facing: no arrow, a word instead.
 --   On its own (movable when the frame is unlocked; ui.navigation.arrowPosition) or in the frame (Arrow attached).
---     Scaled by Arrow size. Takes no mouse input when locked. With "Use EllesmereUI Unlock Mode" on and EllesmereUI there
---     (nav/Unlock.lua), that mover places it instead: it is centred on the mover's stand-in, and dragging it here is off.
+--     Scaled by Arrow size. Takes no mouse input when locked.
 --   Turned at most 30 times a second, only while shown; the distance under it is set only when it changes by a yard.
 -- The picture is media/textures/nav-arrow-bronze.tga, TwichUI's own (128 x 128, pointing up; tools/make_nav_arrow_art.py,
 -- source assets/nav-arrow-source.png). Its colour is the chosen one, white by default
@@ -136,8 +135,6 @@ end
 
 local function PlaceOwn()
     own:ClearAllPoints()
-    local stand = R.NavUnlock and R.NavUnlock.Anchor("arrow")
-    if stand then own:SetPoint("CENTER", stand, "CENTER", 0, 0) return end
     local p = NP.Get("arrowPosition")
     local s = UIParent:GetScale() / own:GetScale()
     if p then own:SetPoint("CENTER", UIParent, "CENTER", p.x * s, p.y * s)
@@ -155,8 +152,11 @@ local function MakeOwn()
         f:StopMovingOrSizing()
         local cx, cy = f:GetCenter()
         local ux, uy = UIParent:GetCenter()
-        local s = f:GetScale() / UIParent:GetScale()
-        if cx and ux then NP.Set("arrowPosition", { x = math.floor(cx * s - ux + 0.5), y = math.floor(cy * s - uy + 0.5) }) end
+        -- the saved place is the offset from the screen's middle divided by the interface scale, as PlaceOwn reads it
+        local own, ui = f:GetScale(), UIParent:GetScale()
+        if cx and ux then
+            NP.Set("arrowPosition", { x = math.floor((cx * own - ux) / ui + 0.5), y = math.floor((cy * own - uy) / ui + 0.5) })
+        end
     end)
     return own
 end
@@ -196,7 +196,7 @@ function NA.Refresh(frameObj)
         MakeOwn()
         own:SetScale(NP.Get("arrowScale") / 100)
         Style(own)
-        local unlocked = not NP.Get("locked") and not (R.NavUnlock and R.NavUnlock.Drives("arrow"))   -- or EllesmereUI moves it
+        local unlocked = not NP.Get("locked")
         own:EnableMouse(unlocked)
         if unlocked then own:RegisterForDrag("LeftButton") else own:RegisterForDrag() end
         PlaceOwn()
@@ -251,7 +251,7 @@ function NA.Sample(parent)
     end
 end
 
--- The arrow's size in screen units (its scale applied), for the Unlock Mode stand-in (nav/Unlock.lua).
+-- The arrow's size in screen units (its scale applied), for Unlock Mode.
 function NA.Footprint()
     local scale = NP.Get("arrowScale") / 100
     return (SIZE + 20) * scale, (SIZE + 30) * scale

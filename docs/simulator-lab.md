@@ -40,7 +40,6 @@ tools/simlab/smoke.sh            # copies the working tree in, opens a page, con
 tools/simlab/interact.sh         # drives one real settings page through its controls, from a clean profile (below)
 tools/simlab/diagnose.sh         # the clock over a 12 s window: baseline, solo, grouped, and the addon-message contract (below)
 tools/simlab/workshop.sh         # the real Workshop window through Crafting, Opportunities and Shopping over fake game data (below)
-tools/simlab/testlab.sh          # the Test Lab window (TwichUI_TestLab) in nine states over synthetic recorded results (docs/testlab.md "The window")
 bash tools/simlab/settings.sh    # capture the actual current settings catalog; handler checks and human screenshot review (below)
 bash tools/simlab/tests/lab_guard.sh   # the lab-path safety check's rejection paths, in disposable folders (below)
 bash tools/simlab/loot.sh        # the Loot Rolls cards, rules, settings pages and placement over synthetic rolls (below)
@@ -53,8 +52,7 @@ Run the scripts with bash (`tools/simlab/x.sh` or `bash tools/simlab/x.sh`). Und
 `bash tools/simlab/review.sh` renders the Test Lab's `acceptance` capture plan, one screen per launch, four at a time
 (about ten minutes for the whole set on four cores). Names or numbers narrow it (`review.sh world-map cards-qol`).
 `-s 1920x1080 -u 0.9` and `-s 3440x1440 -u 1.2` match a client at 0.64 effective scale. Seed the lab once with
-`bash tools/simlab/run.sh settings overview`. `SIMLAB_ASSETS=1` with `SIMLAB_WOW` adds the game's art on a machine that
-has the game. With the game's art, TwichUI's own fonts, icons, map paintings and raid markers draw as well, and
+`bash tools/simlab/run.sh settings overview`. The game's art is on by default ("Game art" below). With the game's art, TwichUI's own fonts, icons, map paintings and raid markers draw as well, and
 the limits below about text and missing art no longer apply. Character data (item and spell names) is still absent.
 
 Trustworthy, compared with the native screenshots of `de20f0ca`: layout, spacing, frames, borders, TwichUI's own art and
@@ -68,6 +66,20 @@ the Canvas grid and toolbar. Not trustworthy:
 - Some states need a laid-out client: the Tooltip Designer's selected line and text states do not open here.
 
 A render is not native verification.
+
+## Game art
+
+Every script draws Blizzard's art by default. Where the game is installed (`SIMLAB_WOW`) it is read from there.
+Anywhere else, such as a cloud session, `tools/simlab/sim.sh` downloads it from Blizzard's public CDN (the current
+`wowf` build): a launch names the files it could not read, `tools/simlab/art.py` fetches just those, and the launch is
+repeated. `SIMLAB_ASSETS=0` draws no game art, `1` insists on the install and `cdn` on the download. An environment
+that sets `SIMLAB_ASSETS=0` turns art off; the scripts say so.
+
+A new lab first downloads the file name list and the build's indices (about 450 MB), then the art itself as screens
+need it (five settings screens took about 230 MB). It all stays in the lab, so later runs only fetch what is new.
+It needs network access to `github.com`, `us.version.battle.net` and Blizzard's CDN. If a download fails the run
+prints a `GAME ART DOWNLOAD FAILED` warning and carries on with what it has. The art is Blizzard's: the lab is outside
+git and every package, and it must stay there.
 
 ## Coverage summary (milestone closed 2026-10-30)
 
@@ -87,7 +99,6 @@ build and show their rows, nothing more.
 | `tools/simlab/interact.sh` | After touching `NotifyLook`, the settings Kit or the controls it uses: handler-level behaviour and in-memory state (about 23 s) |
 | `tools/simlab/diagnose.sh` | Only for group/share/timer work: the clock window and message contract (about 15 s) |
 | `tools/simlab/workshop.sh` | After touching the Workshop window, session, planner, prices or scan: values and controls of its three views and the tooltip designer (about 30 s) |
-| `tools/simlab/testlab.sh` | After touching the Test Lab window (`Window.lua`, `Kit.lua`, `View.lua`): nine launches with a screenshot each, the emulated hit test over its controls and a text-fit check (about 1 minute); it loads the Lab with `LoadAddOn` and gives it synthetic results, no case runs |
 | `tests/run.sh` | The project's offline suite; still the main check, and the only one for most logic |
 | `bash tools/simlab/tests/lab_guard.sh` | After touching `lib.sh`, `setup.sh` or `sim.sh` |
 
@@ -502,7 +513,7 @@ What the window does cover: the 3 s group hello and two voice-settings ticks (ab
 from an empty profile, TwichUI also treats it as a **first install** and, a few seconds in (`Onboarding.lua` schedules it,
 `LayoutsLauncher.lua` waits `CONTINUE_AFTER = 3`), tries to open the layout wizard. The wizard's companion addon is not in
 the lab root, so TwichUI prints "couldn't open the layout setup: its folder, TwichUI_LayoutWizard, is missing" in chat (visible
-in `after.png`, absent from the 0.7 s `before.png`). That is a chat notice, not a Lua error, so the classifier does not see
+in `after.png`, absent from the 0.7 s `before.png`). (This was before 2.6, which removed the wizard.) That is a chat notice, not a Lua error, so the classifier does not see
 it; the wizard itself is untested here. It is a path the earlier 1.8 s runs never reached. It does **not** reach
 the 20 s direct-message probe timeout or the 60 s transfer timeout in `setup/`, and the other timers in the addons were not
 enumerated. It is a longer window with two named paths, not exhaustive timer coverage.
@@ -754,3 +765,14 @@ serial/parallel parity are recorded in [the audit](testing-verification-audit.md
 Two more limits of the screenshot review: page text draws over dialogs and popovers, which the client layers correctly,
 and the Tooltip Designer poses load the Workshop in the lab so that there are lines to select. An item the client has
 not loaded is named "Unknown" by the simulator; the client returns nothing and TwichUI falls back to its own name.
+
+## Open suite failures (2026-12-24)
+
+`settings`, `interact` and `reminders` pass again (they had fallen behind the Settings Center and the shared design system). Still open, all of which also failed on `main`:
+
+| Suite | State | Cause |
+| --- | --- | --- |
+| `workshop` | `overview` pose 366 of 367 | Step "bank and guild bank: planned with..." reads the seventh Shopping row widget (`SLine` in the scenario), and no such row is shown. Most likely the pooled list draws fewer rows than it used to; not confirmed. Later steps have not run, and the other poses were not rerun after the last fixes. |
+| `auctionproof` | fails | A classified error the run requires (`voice-settings-unsupplied`) no longer appears, so the rule or the run is stale. Not looked into. |
+| `auctionpreview` | fails | A scenario script error ("attempt to index field '?'"); slow to run (over 9 minutes). Not looked into. |
+

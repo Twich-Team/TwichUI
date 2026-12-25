@@ -10,8 +10,6 @@ manifest before adding a file. This map is an entry point, not a dependency anal
 | `TwichUI_Settings` | `Kit.lua`, `pages/`, search, widgets, window, `QuickAccess.lua` (the list's learned shortcuts); calls feature-owned setters | Load on demand; core dependency |
 | `TwichUI_NavData` | Generated walking maps and crossing/transit data | Load on demand; core dependency |
 | `TwichUI_Diagnostics` | Opt-in captures, gauges and reports | Load on demand; core dependency |
-| `TwichUI_Layouts` | Canonical packages, composition, adapters and transactional install | Load on demand; core dependency |
-| `TwichUI_LayoutWizard` | Layout choices, review and authoring | Load on demand; core and Layouts dependencies |
 | `TwichUI_Workshop` | Crafting, shopping, prices, Market bridge, Advisor and AH preview | Load on demand; core dependency |
 | `TwichUI_Fishing` | The fishing key (next step, reel override), lures, gear snapshots, catch tracking, container queue, sessions; Fishing Mode (camera, fading, cast bar, catch list, notifications; artwork in `media/`); `TwichUIFishingDB` | Load on demand (`/tui fish` or a bound fishing or Fishing Mode key); core dependency |
 
@@ -33,7 +31,6 @@ The actual test patterns and recursive dependencies live in [groups.json](../tes
 | Settings | `TwichUI_Settings/Kit.lua`, `pages/`, `Window.lua`; behavior owned by feature APIs | `settings`; [recipes](recipes/add-feature-setting.md) |
 | Reminders | `reminders/Config.lua` (`RM.SetEnabled`), State/Controller/Display, ButtonGlow (draws through `glows/Draw.lua`'s shared owners); `TwichUI_Settings/pages/Reminders.lua` calls setters | `reminders` (also runs the Action bar glows tests); `tests/test_reminders_settings.lua`, `tests/test_reminders_glow.lua`; [guide](reminders.md) |
 | Navigation/maps/pins/guild | `nav/`, `map/`, `pins/`, `npcs/`, `guildloc/` and NavData | `navigation`; [guild privacy](guild-locations.md) |
-| Layouts | `TwichUI_Layouts/Engine.lua`, `TwichUI_LayoutWizard/Model.lua` | `layouts`; [architecture](layouts/architecture.md) |
 | Fishing | `FishingLauncher.lua` loads `TwichUI_Fishing/` (`Action.lua` key, `Loot.lua`, `Containers.lua`, `Gear.lua`, `Lure.lua`, `Session.lua`, `Store.lua`, `Api.lua`; Fishing Mode: `Present.lua`, `Camera.lua`, `Fade.lua`, `CastBar.lua`, `CatchList.lua`, `Toast.lua`, `Hud.lua`; art from `tools/make_fishing_art.py`) | `fishing`; [fishing](fishing.md) |
 | Crafting/shopping | `TwichUI_Workshop/CraftPlanner.lua`, `Shopping.lua`, `Stock.lua`, `Strategy.lua` | `crafting`; [Workshop](workshop.md) |
 | Opportunities loading and presentation | `TwichUI_Workshop/Session.lua` (`S.Opportunities`, estimator cache), `Opportunities.lua` (rows/sort), `ViewOpportunities.lua` (render), `Window.lua` (refresh scheduling) | `crafting` for estimates, `market` for pricing changes, `workshop-settings` for view/interaction; select affected groups rather than all three by default |
@@ -73,8 +70,7 @@ code. Preserve scope, receipt, digest and atomic-generation checks.
 
 ## Generated and external material
 
-`!!!TwichUI/libs/` is third-party: do not edit. NavData and `TwichUI_Layouts/ClassicData.lua` /
-`TwichUI_Layouts/CompactData.lua` are generated data; follow their source headers and existing tools.
+`!!!TwichUI/libs/` is third-party: do not edit. NavData is generated data; follow their source headers and existing tools.
 Artwork inputs are in `assets/`, runtime art in addon `media/`; use the matching
 existing generator only within authorized scope. Never regenerate unrelated art.
 `test-output/` contains historical evidence as well as ignored new run output;

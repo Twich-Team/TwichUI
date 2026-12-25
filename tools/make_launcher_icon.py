@@ -3,7 +3,7 @@
 
 Standard library only, like the other tools/make_*.py, whose PNG reader, checkerboard remover and premultiplied-alpha box
 filter this reuses. The source is 1254 x 1254, 8-bit RGB with NO alpha channel: the "transparent" background is a grey
-checkerboard painted into the pixels, taken out by make_layout_wizard_art.remove_checkerboard (a flood from the border through
+checkerboard painted into the pixels, taken out by art_common.remove_checkerboard (a flood from the border through
 neutral light-grey pixels only, then an alpha for the soft rim). The picture is cut to its content and shrunk to fit 64 x 64, the
 size of the other broker icons (media/textures/*-broker.tga). Nothing is recoloured or sharpened.
 
@@ -17,7 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_map_tool_icons import read_png, content_box  # noqa: E402
-from make_layout_wizard_art import remove_checkerboard, fit, write_png, over  # noqa: E402
+from art_common import remove_checkerboard, fit, write_png, over  # noqa: E402
 from make_training_art import write_tga  # noqa: E402
 
 SOURCE = "twichui-launcher-source.png"

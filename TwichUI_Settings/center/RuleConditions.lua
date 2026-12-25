@@ -18,6 +18,7 @@
 --   canAdd(path), duplicate(path), remove(path), canRemove(entry)
 -- An operation the feature's model has no meaning for is left out, and its controls are not drawn.
 -- fields: {label,kind="choice"|"number"|"id"|"entity"|"toggles", ...}; see DrawEdit.
+--   inspector() -> path          optional: draw only that condition's fields (Rule Studio's inspector)
 local R = TwichUI
 local S, C = R.SettingsCenter, R.DesignComponents
 local U = S.Components
@@ -38,7 +39,7 @@ function E.Conditions(parent, width, height, a)
     frame:SetSize(width, height)
     local scroll, content = C.Scroll(ctx, frame)
     -- the toolbar's room, unless this editor has nothing to put in it
-    local footer = a.hostHistory and not a.addGroup and 0 or 41
+    local footer = (a.inspector or a.hostHistory and not a.addGroup) and 0 or 41
     U.Place(scroll, frame, 0, 0, width-14, height-footer)
     local w = width-14
     content:SetWidth(w)
@@ -521,10 +522,14 @@ function E.Conditions(parent, width, height, a)
 
     local function DrawEdit()
         local entry=selected and E.Node(activeView,selected)
-        if not (entry and entry.cond) then mode="tree";return DrawTree() end
-        Label(a.title(entry) or "Edit condition","heading",0,4,w-88)
-        Action("Back",w-74,0,74,function() SetMode("tree") end)
-        local y=42
+        if not (entry and entry.cond) then
+            if a.inspector then return 0 end
+            mode="tree";return DrawTree()
+        end
+        -- an inspector has no Back button, so its name has the whole width; a long one takes a second line
+        local heading=Label(a.title(entry) or "Edit condition","heading",0,4,a.inspector and w or w-88)
+        if not a.inspector then Action("Back",w-74,0,74,function() SetMode("tree") end) end
+        local y=math.max(42,4+heading:GetStringHeight()+10)
         y=y+math.max(18,Label(a.sentence(entry),"body",0,y,w):GetStringHeight())+13
         if entry.why then y=y+Label(entry.why,"caption",0,y,w):GetStringHeight()+10 end
         if #activeView.groups>0 then Label("In "..GroupLabel(Parent(entry.path)),"caption",0,y,w);y=y+24 end
@@ -563,9 +568,14 @@ function E.Conditions(parent, width, height, a)
             elseif field.kind=="entity" then
                 if field.label then Label(field.label,"body",0,y+3,w);y=y+26 end
                 local entityKind=field.entity or "item"
-                local picker=Take("entity:"..entityKind,function()
+                local clearable=field.clear~=nil
+                local picker=Take("entity:"..entityKind..(clearable and ":clear" or ""),function()
                     local p
                     p=C.EntitySelector(content,{ctx=ctx,kinds={entityKind},width=w,prompt=entityKind=="spell" and "Choose a spell" or "Choose an item",
+                        onClear=clearable and function()
+                            p.bound=nil
+                            if p.spec and p.spec.clear then p.spec.clear();frame:Refresh() end
+                        end or nil,
                         suggestions=function() return p and p.spec and p.spec.suggestions and p.spec.suggestions() or {} end,
                         onSelect=function(entity)
                             p.bound=nil
@@ -664,6 +674,7 @@ function E.Conditions(parent, width, height, a)
         end
         identity=nextIdentity
         if not CurrentGroup(destination) then destination={} end
+        if a.inspector then mode,selected="edit",a.inspector() end
         Begin()
         local y
         if mode=="library" and activeView then y=DrawLibrary()

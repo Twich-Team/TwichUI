@@ -1,6 +1,6 @@
 -- Auraweave owns configuration only. No aura, unit, frame or preview data is persisted.
 local R = TwichUI
-local C = { VERSION = 2, MAX_IMPORT = 16384, HISTORY_LIMIT = 32 }
+local C = { VERSION = 2, HISTORY_LIMIT = 32 }
 R.AuraweaveConfig = C
 C.DEFAULTS = {
     preset = "living", height = 18, spacing = 2, opacity = 100, track = "charcoal",
@@ -27,15 +27,11 @@ C.CHOICES = {
     anchor = {{"auto","Automatic"},{"ellesmere","EllesmereUI"},{"blizzard","Blizzard target"},{"manual","Manual"}},
     grow = {{"up","Up"},{"down","Down"}},
 }
--- Keep the development v1 wire contract for validated, lossless import migration.
-local legacyDefaults, legacyLimits, legacyEnums = {}, {}, {}
+-- The settings TwichUI 2.5 knew. Sharing keeps them in their own group, which that version counts.
+local legacyDefaults = {}
 for key,value in pairs(C.DEFAULTS) do legacyDefaults[key]=value end
-for key,range in pairs(C.LIMITS) do legacyLimits[key]={range[1],range[2]} end
-for key,choices in pairs(C.CHOICES) do
-    legacyEnums[key]={}
-    for _,choice in ipairs(choices) do legacyEnums[key][choice[1]]=true end
-end
 C.LEGACY_DEFAULTS = legacyDefaults
+C.DEFAULTS.fontSize = 12 -- after the copy: 2.5's own default stays as it was
 C.COLORS, C.STRINGS = {}, {fontFamily=true,fillTexture=true}
 local additions = {
     groupSpacing=4,fillOpacity=100,iconSize=0,iconGap=2,iconInset=7,borderThickness=1,
@@ -45,7 +41,7 @@ local additions = {
     backgroundColor="FFFFFFFF",fillColor="FFFFFFFF",helpfulColor="FF3CDB1C",harmfulColor="FFB11CF2",
     borderColor="FF70513B",iconBorderColor="FF70513B",fontColor="FFF5F0E0",fontShadowColor="DD000000",
     lowTimeColor="FFE8C88F",fontFamily="readable",fillTexture="auto",fillDirection="normal",
-    borderMaterial="bronze",fontOutline="outline",fontAlign="left",fxTheme="group",durationFormat="native",
+    borderMaterial="bronze",fontOutline="none",fontAlign="left",fxTheme="group",durationFormat="native",
 }
 for key,value in pairs(additions) do C.DEFAULTS[key]=value end
 for _,key in ipairs({"backgroundColor","fillColor","helpfulColor","harmfulColor","borderColor",
@@ -64,7 +60,7 @@ C.CHOICES.fxTheme={{"group","Group theme"},{"shadow","Shadow threads"},{"holy","
     {"fire","Fire embers"},{"nature","Nature veins"},{"frost","Frost crystals"},{"arcane","Arcane threads"},{"physical","Physical sheen"}}
 C.CHOICES.durationFormat={{"native","Compact"},{"twoUnits","Two units"},{"seconds","Whole seconds"},{"decimal","Decimal seconds"}}
 -- The dark behind the glowing art on the filled side of a bar. 0 leaves only the light.
-additions.fillBackOpacity,additions.fillBackColor=100,"FF000000"
+additions.fillBackOpacity,additions.fillBackColor=0,"FF000000"
 C.COLORS.fillBackColor,C.LIMITS.fillBackOpacity=true,{0,100}
 -- The stack count sits in its own place, or reads after the spell name as "(4)".
 additions.stackPlace="own"
@@ -77,9 +73,9 @@ for _,prefix in ipairs({"name","duration","stacks"}) do
     C.COLORS[prefix.."FontPlateColor"],C.LIMITS[prefix.."FontPlate"]=true,{0,100}
     additions[prefix.."Style"]=false
     additions[prefix.."FontFamily"]="readable"
-    additions[prefix.."FontSize"]=11
+    additions[prefix.."FontSize"]=12
     additions[prefix.."FontColor"]="FFF5F0E0"
-    additions[prefix.."FontOutline"]="outline"
+    additions[prefix.."FontOutline"]="none"
     additions[prefix.."FontShadow"]=true
     additions[prefix.."FontShadowColor"]="DD000000"
     additions[prefix.."FontAlign"]=prefix=="name" and "left" or "right"
@@ -172,6 +168,22 @@ for _,key in ipairs({"playerAnchor","playerGrow"}) do
     for _,choice in ipairs(C.CHOICES[key]) do C.ENUM[key][choice[1]]=true end
 end
 local SCOPES={"all","helpful","harmful","player"}
+-- The player bar's own choices, apart from the target bars': effects it always shows, and effects taken off it.
+C.PLAYER_LIST_LIMIT = 40
+C.DEFAULTS.playerAddedSpells,C.DEFAULTS.playerRemovedSpells="none","none"
+C.ID_LISTS={playerAddedSpells=true,playerRemovedSpells=true}
+-- "id,id" or "none", as an ordered list; nil for anything else.
+function C.IdList(value)
+    if value=="none" then return {} end
+    if type(value)~="string" or #value>400 or not value:match("^[%d,]+$") then return nil end
+    local out,seen={},{}
+    for token in (value..","):gmatch("(.-),") do
+        local id=tonumber(token)
+        if not id or id<1 or id>9999999 or seen[id] or #out>=C.PLAYER_LIST_LIMIT then return nil end
+        seen[id]=true;out[#out+1]=id
+    end
+    return out
+end
 local keys = {}
 for key in pairs(C.DEFAULTS) do keys[#keys+1] = key end
 table.sort(keys)
@@ -222,6 +234,7 @@ function C.Valid(key, value)
     if type(default) ~= "string" then return true end
     if C.SPELL_LISTS[key] then return value~="" and C.SpellMap(value)~=nil end
     if key=="defaultsShown" then return ValidNames(value) end
+    if C.ID_LISTS[key] then return C.IdList(value)~=nil end
     if key=="customSpells" then return C.CustomList(value)~=nil end
     if C.COLORS[key] then return #value==8 and value:match("^%x+$")~=nil end
     if C.STRINGS[key] then return #value>0 and #value<=80 and value:match("%S")~=nil and not value:find("[%c=|]") end
@@ -315,12 +328,32 @@ function C.Set(key,value,scope)
     C.Notify(key,scope)
     return true
 end
+local function SetIds(key,list) return C.Set(key,#list>0 and table.concat(list,",") or "none") end
+local function Without(list,id)
+    local out={}
+    for _,other in ipairs(list) do if other~=id then out[#out+1]=other end end
+    return out
+end
+-- Moves a spell onto the player bar ("add"), off it ("remove"), or back to the ordinary filters ("restore").
+-- One undo step; the target bars' lists are never touched.
+function C.PlayerEffect(id,what)
+    if type(id)~="number" or (what~="add" and what~="remove" and what~="restore") then return false end
+    local added=Without(C.IdList(C.Get("playerAddedSpells")),id)
+    local removed=Without(C.IdList(C.Get("playerRemovedSpells")),id)
+    if what=="add" then added[#added+1]=id elseif what=="remove" then removed[#removed+1]=id end
+    if #added>C.PLAYER_LIST_LIMIT or #removed>C.PLAYER_LIST_LIMIT then return false end
+    C.BeginEdit()
+    local ok=SetIds("playerAddedSpells",added)
+    ok=SetIds("playerRemovedSpells",removed) and ok
+    C.EndEdit()
+    return ok
+end
 local sections = {
     design = C.SCOPED,
     auras = {helpful=true,harmful=true,onlyMine=true,timedOnly=true,maxDuration=true,helpfulLimit=true,harmfulLimit=true,sort=true,descending=true,helpfulHiddenSpells=true,harmfulHiddenSpells=true,defaultsShown=true},
     position = {anchor=true,matchWidth=true,width=true,x=true,y=true,grow=true,scale=true},
     player = {playerHelpful=true,playerHarmful=true,playerOnlyMine=true,playerTimedOnly=true,playerMaxDuration=true,
-        playerHelpfulLimit=true,playerHarmfulLimit=true,playerAnchor=true,playerMatchWidth=true,playerWidth=true,
+        playerHelpfulLimit=true,playerHarmfulLimit=true,playerAddedSpells=true,playerRemovedSpells=true,playerAnchor=true,playerMatchWidth=true,playerWidth=true,
         playerX=true,playerY=true,playerGrow=true,playerScale=true},
 }
 function C.Reset(section,scope)
@@ -381,86 +414,6 @@ function C.Redo()
     local entry=table.remove(redo)
     if not Restore(entry.after) then redo[#redo+1]=entry; return false end
     undo[#undo+1]=entry; return true
-end
--- A tiny bounded data-only format. Every key/type/value is validated; no executable deserializer.
--- Export includes effective defaults and sparse per-group overrides, never the enable switch.
-function C.Export()
-    if not Writable() then return nil,"This Auraweave profile is read-only; export was not created." end
-    local out={"TUI-AURAWEAVE:"..C.VERSION}
-    local saved=Capture()
-    for _,scope in ipairs(SCOPES) do
-        for _,key in ipairs(keys) do
-            local value
-            if scope=="all" then value=C.Get(key) else value=saved[scope][key] end
-            if value~=nil then out[#out+1]=scope.."."..key.."="..tostring(value) end
-        end
-    end
-    return table.concat(out,"\n")
-end
-local function ValidLegacy(key,value)
-    local default=legacyDefaults[key]
-    if default==nil or type(value)~=type(default) then return false end
-    if type(default)=="number" then
-        local lim=legacyLimits[key]
-        return value==value and value%1==0 and value>=lim[1] and value<=lim[2]
-    end
-    return type(default)~="string" or (legacyEnums[key] and legacyEnums[key][value]==true) or false
-end
-local function ValidateImport(data)
-    if type(data)~="table" or (data.version~=1 and data.version~=C.VERSION) then return nil,"Unsupported Auraweave version." end
-    local legacy=data.version==1
-    local expected=legacy and legacyDefaults or C.DEFAULTS
-    local out={version=C.VERSION,all={},helpful={},harmful={},player={}}
-    for key in pairs(data) do if key~="version" and key~="all" and key~="helpful" and key~="harmful" and key~="player" then return nil,"Unknown import section." end end
-    for _,scope in ipairs(SCOPES) do
-        local t=data[scope]
-        if t==nil and scope=="player" then t={} end
-        if type(t)~="table" then return nil,"Missing import section." end
-        local count=0
-        for key,value in pairs(t) do
-            count=count+1
-            local valid=legacy and ValidLegacy(key,value) or (not legacy and C.Valid(key,value))
-            if count>#keys or not valid or (scope~="all" and not C.SCOPED[key]) then return nil,"Invalid Auraweave setting." end
-            out[scope][key]=value
-        end
-        if scope=="all" then
-            for key in pairs(expected) do if out.all[key]==nil then return nil,"Incomplete Auraweave profile." end end
-            if legacy then for key,value in pairs(C.DEFAULTS) do if out.all[key]==nil then out.all[key]=value end end end
-        end
-    end
-    return out
-end
-function C.PreviewImport(text)
-    if type(text)~="string" or #text>C.MAX_IMPORT or text:find("\r") or text:find("%z") then return nil,"Invalid or oversized import." end
-    local first,body=text:match("^([^\n]+)\n(.*)$")
-    local version=first and tonumber(first:match("^TUI%-AURAWEAVE:(%d+)$"))
-    if version~=1 and version~=C.VERSION then return nil,"Unsupported Auraweave version." end
-    local data={version=version,all={},helpful={},harmful={},player={}}
-    local count=0
-    for line in (body.."\n"):gmatch("([^\n]*)\n") do
-        if line~="" then
-            count=count+1
-            if count>#keys*4 then return nil,"Too many settings." end
-            local scope,key,raw=line:match("^(%a+)%.(%a+)=(.+)$")
-            if not scope or not data[scope] or type(data[scope])~="table" or data[scope][key]~=nil then return nil,"Invalid or duplicate setting." end
-            local default=C.DEFAULTS[key]
-            local value=raw
-            if type(default)=="boolean" then if raw=="true" then value=true elseif raw=="false" then value=false else return nil,"Invalid boolean." end
-            elseif type(default)=="number" then if not raw:match("^%-?%d+$") then return nil,"Invalid number." end; value=tonumber(raw) end
-            if not C.Valid(key,value) or (scope~="all" and not C.SCOPED[key]) then return nil,"Invalid Auraweave setting." end
-            data[scope][key]=value
-        end
-    end
-    return ValidateImport(data)
-end
-function C.Import(prepared)
-    local data,err=ValidateImport(prepared)
-    if not data then return false,err end
-    if not Writable() then return false,"This saved configuration is read-only." end
-    local before=Capture()
-    if not Restore(data) then return false,"Settings are not loaded." end
-    Push(before)
-    return true
 end
 local function ProfileChanged()
     undo,redo,editBefore,editDepth={},{},nil,0

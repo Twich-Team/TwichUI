@@ -46,7 +46,7 @@ def load(run, name):
 
 
 def main():
-    run, wrong_name, assets, window = Path(sys.argv[1]), sys.argv[2], sys.argv[3] == "1", float(sys.argv[4])
+    run, wrong_name, assets, window = Path(sys.argv[1]), sys.argv[2], sys.argv[3] != "0", float(sys.argv[4])
     results = []
 
     def check(name, passed, detail=""):

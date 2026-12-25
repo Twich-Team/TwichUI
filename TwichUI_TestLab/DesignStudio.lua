@@ -396,6 +396,14 @@ function builders.Controls(p)
             for _,sample in ipairs(review.bookmarks) do sample.button:SetReviewState(sample.state) end
         end)
     end
+    if C.LineChart then
+        Heading(extra,"Line chart",1860)
+        local chart=At(C.LineChart(ctx,extra,420,180),extra,0,1900)
+        chart:SetData({{label="Worst",role="supportText",points={{0,22},{10,31},{20,26},{30,74},{40,28},{50,33}}},
+            {label="Average",points={{0,16},{10,17},{20,18},{30,24},{40,17},{50,18}}}},
+            {formatX=function(x) return x.." s" end,formatY=function(y) return ("%.0f ms"):format(y) end})
+        review.lineChart=chart
+    end
     local function LoadingVisibility()
         local top=scroll:GetVerticalScroll(); local y=review.extrasY or 520
         local visible=p:IsVisible() and top<y+730 and top+scroll:GetHeight()>y+570
@@ -421,7 +429,7 @@ function builders.Controls(p)
         matrix:ClearAllPoints(); matrix:SetPoint("TOPLEFT",p,"TOPLEFT",0,-y); matrix:SetWidth(width)
         y=y+440
         review.extrasY=y; extra:ClearAllPoints(); extra:SetPoint("TOPLEFT",p,"TOPLEFT",0,-y); extra:SetWidth(width)
-        local height=y+1850
+        local height=y+2110
         if p:GetHeight() ~= height then p:SetHeight(height) end
         LoadingVisibility()
     end
@@ -1553,22 +1561,19 @@ function Studio.Capture(mode)
     if not D or not C or session or TL.Runner.Active() or not TL.Live.Begin("DESIGN") then
         R.Print("Start Design Studio capture outside combat with no active Lab run."); return false
     end
-    local lab=TL.Window.Frame()
     local normal = Studio.Frame()
     mode=mode=="focused" and "focused" or "full"
     local plan=mode=="focused" and focusedPoses or poses
     R.Print("Design Studio "..mode.." capture starting ("..#plan.." screenshots). After the completion message, use /reload or log out to save matching diagnostics. Keep the mouse outside the gallery.")
-    session={ lab=lab and lab:IsShown(), normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan }
-    if lab then lab:Hide() end
+    session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan }
     if normal and normal:IsShown() then normal:SetAlpha(0) end
     -- The ordinary studio remains in place. The review is a separate top-level overlay.
     -- Keep the pointer outside the review during the sweep; rendered hover/press poses exercise owned handlers only.
     local function Done(summary)
         CaptureStudio.ResetReview(); CaptureStudio.Close(); TL.Live.End()
         local saved=session; session=nil
-        if summary then TL.Window.OnDone(summary) end
+        if summary then TL.Live.Finish(summary) end
         if saved.normal then saved.normal:SetAlpha(saved.alpha) end
-        if saved.lab and lab then lab:Show() end
         R.Print("Design Studio capture ended. Now use /reload or log out to save the native report. The existing screenshots can be collected again with those diagnostics.")
     end
     local cases={}

@@ -13,7 +13,6 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 RUN="${SIMLAB_RUN:-$LAB/artifacts/loot-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$RUN"
-export SIMLAB_ASSETS="${SIMLAB_ASSETS:-1}"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
 if [ "$#" -eq 0 ]; then set -- manual stack auto resolved waiting expired unavailable rules builder cards narrow empty place preview; fi
 for view in "$@"; do

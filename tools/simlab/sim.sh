@@ -9,7 +9,9 @@
 #   - there is no network
 #
 #   WOWSIM_LAB        the lab folder (default: wow-ui-sim-lab beside the repository)
+#   SIMLAB_ASSETS     unset: 1 where the game is installed, otherwise cdn (lib.sh); 0 draws no game art
 #   SIMLAB_ASSETS=1   let the simulator read Blizzard's textures and fonts from the game install, read-only
+#   SIMLAB_ASSETS=cdn no game install: use the art tools/simlab/art.py fetched into the lab
 #   SIMLAB_WOW        the game install SIMLAB_ASSETS shows
 #   SIMLAB_FORWARD    extra NAME=VALUE pairs for the simulator, separated by spaces
 #   SIMLAB_BIN        run this inside the sandbox instead of the simulator (to check what the sandbox allows)
@@ -58,6 +60,13 @@ args=(
 if [ "${SIMLAB_ASSETS:-0}" = "1" ]; then
   [ -d "$WOW" ] || { echo "simlab: no game install at $WOW (set SIMLAB_WOW)" >&2; exit 2; }
   args+=(--ro-bind "$WOW" "$WOW" --setenv WOW_INSTALL_PATH "$WOW")
+elif [ "${SIMLAB_ASSETS:-0}" = "cdn" ]; then
+  # No game install: the simulator reads what tools/simlab/art.py fetched into the lab. The empty folder stands in
+  # for an install so the simulator looks in its cache; anything not there stays blank and is named in the log.
+  # the simulator only checks that .build.info and these folders are there; its own attempt to read an install then fails harmlessly.
+  mkdir -p "$LAB/art/install/Data"/{data,indices,config}
+  printf 'Branch!STRING:0|Active!DEC:1|Product!STRING:0\nus|1|wowf\n' > "$LAB/art/install/.build.info"
+  args+=(--ro-bind "$LAB/art" "$LAB/art" --setenv WOW_INSTALL_PATH "$LAB/art/install" --setenv ASSET_RESOLVER_DATA_DIR "$LAB/art")
 else
   args+=(--setenv WOW_SIM_CASC 0)
 fi
@@ -66,6 +75,7 @@ for pair in ${SIMLAB_FORWARD:-}; do
   args+=(--setenv "${pair%%=*}" "${pair#*=}")
 done
 
+launch=(bwrap "${args[@]}" -- "$BIN" "$@")
 if [ "${SIMLAB_METRICS:-0}" = 1 ]; then
   # Unique run directory and exec fixture give each launch a distinct sidecar.
   fixture=launch
@@ -78,6 +88,29 @@ if [ "${SIMLAB_METRICS:-0}" = 1 ]; then
     [ "$previous" != -o ] || fixture="$(basename -- "$arg" .png)"
     previous="$arg"
   done
-  exec python3 -B "$SIMLAB_DIR/../measure_command.py" "$SIMLAB_RUN/$fixture.metrics.json" -- bwrap "${args[@]}" -- "$BIN" "$@"
+  launch=(python3 -B "$SIMLAB_DIR/../measure_command.py" "$SIMLAB_RUN/$fixture.metrics.json" -- "${launch[@]}")
 fi
-exec bwrap "${args[@]}" -- "$BIN" "$@"
+[ "$SIMLAB_ASSETS" = cdn ] && [ -z "${SIMLAB_BIN:-}" ] || exec "${launch[@]}" 7>&-
+
+# Downloaded art: a launch names the files it could not read. Fetch them and launch again (a later pass can name files
+# the one before could not reach), then give the caller only the last launch's output.
+tmp="$(mktemp -d)"
+trap 'rm -rf -- "$tmp"' EXIT
+for pass in 1 2 3 4; do
+  status=0
+  : > "$tmp/err.log"
+  if [ /proc/self/fd/1 -ef /proc/self/fd/2 ]; then   # one log for both: keep the lines in order
+    "${launch[@]}" > "$tmp/out.log" 2>&1 7>&- || status=$?
+  else
+    "${launch[@]}" > "$tmp/out.log" 2> "$tmp/err.log" 7>&- || status=$?
+  fi
+  [ "$pass" = 4 ] && break
+  fetched=0
+  ( flock 8; python3 -B -I "$SIMLAB_DIR/art.py" "$LAB" "$tmp" ) 8>"$LAB/art/lock" >&7 2>&7 || fetched=$?
+  [ "$fetched" = 10 ] && continue
+  [ "$fetched" = 0 ] || echo "simlab: WARNING: GAME ART DOWNLOAD FAILED (see above); this screenshot has blank art" >&7
+  break
+done
+cat "$tmp/out.log"
+cat "$tmp/err.log" >&2
+exit "$status"

@@ -204,7 +204,7 @@ end
 -- Steps are repeatable: running one on data it already upgraded changes nothing.
 ---------------------------------------------------------------------------
 local CONTAINERS = { "modules", "ui", "setup", "gear", "storedData", "whisperProbe", "pins",
-    "profiles", "profileKeys", "profileState", "layouts", "magicInventory", "workshop" }
+    "profiles", "profileKeys", "profileState", "layouts", "magicInventory", "workshop", "unlockLibrary" }
 local PROFILE_ROOTS = { "profiles", "profileKeys", "profileState" }
 
 local function DeriveTransport(modules)
@@ -327,7 +327,7 @@ local function NormalizeWelcome(db, fresh)
     end
 end
 
--- The onboarding record (Onboarding.lua owns what each state means; docs/onboarding.md). Made once, here:
+-- The onboarding record (Onboarding.lua owns what each state means; docs/unlock-mode.md). Made once, here:
 --   a new installation: "new" (the layout setup is offered once the game is ready);
 --   an installation from before the record: "done" when a layout install is managed and nothing is left unfinished, "new"
 --   when it was a new installation still owed the old welcome, else "existing" (never offered by itself). An old "welcome
@@ -585,7 +585,7 @@ end
 local function ValidSchemaNumber(n) return P.IsCount(n) end
 
 -- Whether any other TwichUI saved variable holds something (read as loaded from disk; nothing is created).
-local OTHER_ROOTS = { "TwichUIChronicleDB", "TwichUIBackupDB", "TwichUIShareDB", "TwichUIRestoreDB", "TwichUILedgerDB", "TwichUIAdventureDB" }
+local OTHER_ROOTS = { "TwichUIChronicleDB", "TwichUIBackupDB", "TwichUIShareDB", "TwichUIRestoreDB", "TwichUILedgerDB", "TwichUIAdventureDB", "TwichUISupportDB" }
 local function HasOtherData()
     for _, name in ipairs(OTHER_ROOTS) do
         local t = _G[name]

@@ -124,7 +124,7 @@ function Home.Build(parent, width, env, mode)
     end)
     hero.layout.title:SetText("Interface layout")
     hero.layout.line:SetText("Set up your interface for this screen.")
-    hero.layout.action:SetText("Open layout setup  ›")
+    hero.layout.action:SetText("Open guided setup  ›")
     if R.Icons then R.Icons.Apply(hero.layout.icon, "settingsLayout", 44); hero.layout.icon:Show() end
     hero.views.changed = Button(frame,"Changed settings",160,function() Mode("changed") end)
     hero.views.utilities = Button(frame,"General & help",160,function() hero.utilities=not hero.utilities;env.Relayout() end)
@@ -245,7 +245,7 @@ function Home:Layout(y)
     end
     local isHome=self.shown=="home"
     self.recentHeading:SetShown(isHome); for _,row in ipairs(self.recentRows) do row:Hide() end
-    self.layout:SetShown(isHome and R.LayoutsLauncher~=nil)
+    self.layout:SetShown(isHome and R.LayoutStudio~=nil)
     self.profile:SetHeight(66)
     self.profile:SetShown(isHome)
     for _,card in ipairs(self.editorial) do card:SetShown(isHome) end
@@ -285,7 +285,7 @@ function Home:Layout(y)
             card.title:SetWidth(w-24);card.action:SetWidth(w-24)
         end
         h=h+math.ceil(#self.editorial/cols)*(height+GAP)
-        local side=R.LayoutsLauncher and width>=560
+        local side=R.LayoutStudio and width>=560
         local left=side and math.floor((width-GAP)*.56) or width
         Place(self.recentHeading,0,h,left);h=h+28
         local recent=Recent()
@@ -300,9 +300,7 @@ function Home:Layout(y)
                 h=h+ROW_H
             end
         end
-        if R.LayoutsLauncher then
-            local pending=R.LayoutsLauncher.Pending and R.LayoutsLauncher.Pending()
-            self.layout.line:SetText(pending and "A layout change is in progress." or "Set up your interface for this screen.")
+        if R.LayoutStudio then
             self.nextHeading:Show()
             if side then
                 local right=width-left-GAP

@@ -66,7 +66,7 @@ end
 ---------------------------------------------------------------------------
 Pure("market.reference.batch", function(t)
     local PR = t.W.Prices
-    if not (FX and REF) then t:Skip("the fixtures or the reference model are not loaded") end
+    if not (FX and REF) then t:Unavailable("the fixtures or the reference model are not loaded") end
     for i = 1, 16 do
         local seed = 7100000 + i
         local gen = FX.Listings(seed, { items = 3, records = 30 + i, tiers = 1 + i % 3 })
@@ -101,7 +101,7 @@ end)
 -- the limits themselves must be priced. A disagreement names the field and the value and prints the number primitives (REF.NumberProbe).
 Pure("market.reference.invalid-values", function(t)
     local PR = t.W.Prices
-    if not (FX and REF and FX.BAD) then t:Skip("the fixtures or the reference model are not loaded") end
+    if not (FX and REF and FX.BAD) then t:Unavailable("the fixtures or the reference model are not loaded") end
     local good = { item = 4000, count = 5, buyout = 1000, info = true }
     local function With(field, value)
         local r = { item = good.item, count = good.count, buyout = good.buyout, info = true }
@@ -208,7 +208,7 @@ end
 
 Pure("market.reference.history", function(t)
     local H, MK = t.W.History, t.W.Market
-    if not (FX and REF) then t:Skip("the fixtures or the reference model are not loaded") end
+    if not (FX and REF) then t:Unavailable("the fixtures or the reference model are not loaded") end
     for i = 1, 6 do
         local seed = 7200000 + i
         local cal = FX.Calendar(seed, { scans = 24, items = 3, cut = 0, style = i % 2 == 0 and "boundary" or "mixed" })
@@ -316,7 +316,7 @@ end
 -- a representative Recent Price: the cases whose answer depends on a boundary
 Pure("market.dist.recent", function(t)
     local PR, D = t.W.Prices, t.W.Dist
-    if not (D and REF and REF.ExpectDist) then t:Skip("the distribution or its reference model is not loaded") end
+    if not (D and REF and REF.ExpectDist) then t:Unavailable("the distribution or its reference model is not loaded") end
     local cases = {
         { "1 healthy spread", { { 9500, 5 }, { 9800, 5 }, { 10000, 10 }, { 10200, 10 }, { 10500, 10 }, { 11000, 5 } }, 9741 },
         { "3 thin, one cheap unit (the strict 25% boundary)", { { 1000, 1 }, { 5000, 3 } }, 5000 },
@@ -345,7 +345,7 @@ end)
 -- quartiles, anchor, supply near the price, tiers and tail: seeded houses against the reference model
 Pure("market.dist.quartiles", function(t)
     local PR, D = t.W.Prices, t.W.Dist
-    if not (D and FX and REF and REF.ExpectDist) then t:Skip("the distribution or its reference model is not loaded") end
+    if not (D and FX and REF and REF.ExpectDist) then t:Unavailable("the distribution or its reference model is not loaded") end
     for i = 1, 12 do
         local seed = 7700000 + i
         local gen = FX.Listings(seed, { items = 2, records = 24 + i, tiers = 2 + i % 7, invalid = 0.1, noBuyout = 0.1 })
@@ -379,7 +379,7 @@ end)
 -- numbers: malformed records do not reach the tiers, the numeric limits, and a text that is not exactly what the writer makes
 Pure("market.dist.numbers", function(t)
     local PR, D = t.W.Prices, t.W.Dist
-    if not (D and FX and FX.BAD) then t:Skip("the distribution or the fixtures are not loaded") end
+    if not (D and FX and FX.BAD) then t:Unavailable("the distribution or the fixtures are not loaded") end
     local clean = { Listing(100, 5), Listing(150, 2), Listing(200, 1), Listing(400, 3) }
     local _, want = DistOf(PR, clean)
     local noisy = {}
@@ -423,7 +423,7 @@ end)
 -- the stepped build and the saved text: bounded work per step, the same entries at any step size, every entry reads back
 Pure("market.dist.finalize", function(t)
     local PR, D = t.W.Prices, t.W.Dist
-    if not (D and FX and FX.Bulk) then t:Skip("the distribution or the fixtures are not loaded") end
+    if not (D and FX and FX.Bulk) then t:Unavailable("the distribution or the fixtures are not loaded") end
     local bulk = FX.Bulk(7700101, 1500, 150, 400)
     while not bulk:Done() do bulk:Fill(500) t:Yield() end
     local batch = PR.NewBatch()

@@ -218,9 +218,12 @@ end
 -- presentation, with a bounded timeout; retain every economic/UI assertion.
 local function SettleOpportunities()
     if not(R.Workshop.OpportunityEngine and Win().Mode()=='opps')then return end
-    if not R.Workshop.Session.OpportunityStatus().refreshing then return end
-    for _=1,50 do
-        if not R.Workshop.Session.OpportunityStatus().refreshing then Lab.Settle(.2);return end
+    Lab.Settle(.2)   -- a sort or filter schedules its rebuild; it is not "refreshing" until that starts
+    -- a re-sort or filter recalculates over several frames: the list says so until the rows are back
+    for _=1,60 do
+        local list=Win().Lists().opps
+        local calculating=#(list.data or {})==0 and (list.empty:GetText() or ''):find('Calculating prices',1,true)
+        if not R.Workshop.Session.OpportunityStatus().refreshing and not calculating then return end
         Lab.Settle(.1)
     end
     error('Opportunities did not settle within the scenario timeout')
@@ -290,7 +293,7 @@ Lab.Step("open and navigate", function()
         tostring(Win().Overview():IsVisible()) .. "/" .. tostring(Lists().recipes.box:IsVisible()) .. "/" .. tostring(Shop():IsShown()) .. "/" .. tostring(Opps():IsShown()))
     Check("display", "the page list marks Overview", "true/false", tostring(Frame().tabOverview.on) .. "/" .. tostring(Frame().tabCraft.on))
     Check("display", "Overview: no scan yet is said, not a made-up price", "No scan yet", Txt(Win().Overview().cards.market.facts[1].text))
-    Check("display", "Overview: no price count is invented before a scan", "\226\128\148 | no prices yet",
+    Check("display", "Overview: no price count is invented before a scan", "\226\128\148 | no market prices yet",
         Txt(Win().Overview().cards.market.stat) .. " | " .. Txt(Win().Overview().cards.market.statLabel))
     do
         local rows = Win().Overview().cards.profs.facts
@@ -603,18 +606,19 @@ Lab.Step("opportunities: rows, ordering, filtering, unknowns", function()
     Check("display", "profit column is not called estimated while no cut is taken off", "Profit before fees", ProfitHead())
     Check("display", "no Profitable only switch in the toolbar", "nil", tostring(Opps().profitOnly))
     local H = Win().Heads()
-    Check("display", "sort indicator: profit is the sort (gold triangle pointing down, highest first); the others only hint", "true/true/false/false/true/true",
-        tostring(H.profit.active) .. "/" .. tostring(H.profit.tri:IsShown()) .. "/" .. tostring(H.cost.active) .. "/" .. tostring(H.cost.tri:IsShown()) .. "/" .. tostring(H.cost.hintUp:IsShown()) .. "/" .. tostring(H.sell.hintDown:IsShown()))
-    Check("display", "sort indicator direction: down for highest first", "down", H.profit.tri.dir)
+    Check("display", "sort indicator: an arrow on profit, the sort, and none on the other columns", "true/true/false/false/false",
+        tostring(H.profit.active) .. "/" .. tostring(H.profit.indicator:IsShown()) .. "/" .. tostring(H.cost.active) .. "/" .. tostring(H.cost.indicator:IsShown()) .. "/" .. tostring(H.sell.indicator:IsShown()))
+    local function Direction(h) return h.indicator.ascending and "up" or "down" end
+    Check("display", "sort indicator direction: down for highest first", "down", Direction(H.profit))
 
     -- sort: Cost to make. First click = cheapest first; ties by name. Costs: 30 (Elixir, Greater Elixir, Weak Troll's), 70 (Minor), 100 (Smelt).
     Click(Win().Heads().cost, "Cost to make heading")
     Check("display", "sort indicator moves to Cost to make, pointing up for cheapest first", "true/up/false",
-        tostring(Win().Heads().cost.active) .. "/" .. tostring(Win().Heads().cost.tri.dir) .. "/" .. tostring(Win().Heads().profit.active))
+        tostring(Win().Heads().cost.active) .. "/" .. (Win().Heads().cost.indicator.ascending and "up" or "down") .. "/" .. tostring(Win().Heads().profit.active))
     Check("click", "sort by cost, cheapest first",
         "Elixir of Many Wonders | Greater Elixir of Extremely Long Fortitude Name | Weak Troll's Blood Potion | Minor Healing Potion | Smelt Bronze | Copper Belt Buckle | Enchant Bracer - Lesser Choice", Names(o))
     Click(Win().Heads().cost, "Cost to make heading (second click)")
-    Check("display", "the second click turns the indicator down", "down", Win().Heads().cost.tri.dir)
+    Check("display", "the second click turns the indicator down", "down", Win().Heads().cost.indicator.ascending and "up" or "down")
     Check("click", "second click reverses",
         "Copper Belt Buckle | Smelt Bronze | Minor Healing Potion | Elixir of Many Wonders | Greater Elixir of Extremely Long Fortitude Name | Weak Troll's Blood Potion | Enchant Bracer - Lesser Choice", Names(o))
     Click(Win().Heads().profit, "Estimated profit heading")
@@ -976,7 +980,7 @@ Lab.Step("what's it worth: tooltip designer", function()
 
     -- the examples: missing prices and an action that cannot be done
     local function Pick(v) f.example:Click() local menu = rawget(_G, "TwichUISettingsMenu")   -- the list is made by the first click
-        for _, entry in ipairs(menu and menu.rows or {}) do if entry:IsShown() and entry.choice and entry.choice.value == v then entry:Click() return true end end return false end
+        for _, entry in ipairs(menu and menu.rows or {}) do if entry:IsShown() and ((entry.choice or entry.entry) or {}).value == v then entry:Click() return true end end return false end
     Check("click", "the example list offers 'Missing prices'", true, Pick("missing"))
     Check("display", "missing prices: said once, the unknown stays unknown (never zero)",
         "What's it worth? / " .. VENDOR_ART .. "Workshop: Vendor / Vendor | 3s / Auction | no price / Disenchant (average) | no data / Hold Shift for details", Mock())
@@ -1011,7 +1015,8 @@ Lab.Step("opportunities: test-input cut, then removed", function()
     Win().Render()
     local function Profit(name) local r = Row(Lists().opps, name) return Txt(r.profit.a) .. (r.profit.b:IsShown() and (" " .. Txt(r.profit.b)) or "") end
     Check("display", "[test input] Smelt Bronze profit after a 5% cut", "6s 60c", Profit("Smelt Bronze"))
-    Check("display", "[test input] Minor Healing Potion profit", "72c", Profit("Minor Healing Potion"))
+    -- the cut is floored to copper per listing (Fees.CutOf)
+    Check("display", "[test input] Minor Healing Potion profit", "73c", Profit("Minor Healing Potion"))
     Check("display", "[test input] range profit", "65c to 2s 55c", Profit("Elixir of Many Wonders"))
     Check("display", "[test input] loss gets bigger", "-6c", Profit("Greater Elixir of Extremely Long Fortitude Name"))
     Check("display", "[test input] the status tooltip now speaks of the cut", true,

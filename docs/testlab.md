@@ -8,23 +8,13 @@ It is not a player feature. It is never packaged and never offered to players (s
 
 Copy the folder `TwichUI_TestLab/` from the repository into your development client's `Interface/AddOns/` folder, beside `!!!TwichUI`. It needs `!!!TwichUI` turned on. It is marked load-on-demand, so it does nothing at login. The machine-local, gitignored `tools/deploy.sh` also copies it (and adds the extra interface number to its `.toc`, as for the other addons), so a normal deploy to the development client installs the Lab. That script is never part of a release.
 
-The only change to a released addon is one row in the TwichUI data bar menu (`!!!TwichUI/modules/SettingsBrokerMenu.lua`): **Test Lab (development)...**. It is drawn only while the `TwichUI_TestLab` folder is installed (`C_AddOns.DoesAddOnExist`), so a standard release, which never contains the folder, shows nothing. The first click loads the addon (which opens its window); after that it opens and closes the window. If the load fails it says why in chat. The shipped code is that one row and about ten lines; `TwichUI_Workshop` is unchanged.
+The only changes to released addons are the data bar row **Developer Lab...** (drawn only while `TwichUI_DeveloperLab` is installed, so a standard release shows nothing) and the `/tuilab` forwarder in `Core.lua`, registered only while `TwichUI_TestLab` is installed.
 
 ## Opening and running
 
-1. In game: click the TwichUI data bar entry and choose **Test Lab (development)...** (or `/run C_AddOns.LoadAddOn("TwichUI_TestLab")`). Loading opens the window once. Afterwards the menu row and `/tuilab` open and close it.
-2. Tick the groups to run on the left (every group is on by default except **Pointer probe (guided)**, which asks things of you and runs only when you tick it) and press **Run**.
-3. Watch the run state beside the buttons (case *n* of *m*, the case id, elapsed time), the cards, the bar and the table, which fills as cases finish.
-4. **Stop** is enabled while a run is going. **Copy report** and **Copy failures** fill the report box at the bottom and select it; press **Ctrl+C**, then paste the text where it is needed (the game gives addons no clipboard, so the window never says it "copied" anything).
-5. Esc or the close button closes the window, and **closing it stops a run in progress**.
-
-Nothing runs by itself: not at login, not at load, not on a timer.
-
-The opt-in [Adventure Center live sweep](adventure-center-live-testing.md) starts separately with `/tuilab adventure`. It navigates TwichUI’s pages out of combat, takes native screenshots and opens the usual Test Lab report when finished.
-
-Extend Test Lab for each new TwichUI UI surface. Feature sweeps share `TL.Live` for observed Lua errors and blocked actions, window and visible-region checks, and numbered native screenshots spaced beyond the client's filename resolution. Use feature-owned, unprotected view entry points. Keep UI steps opt-in, and leave protected actions and actual gameplay to the owner.
-
-The Test Lab window exports bounded reports to the development-only scratch variable `TwichUITestLabEvidenceDB`. It keeps the latest report for each of the four most recently run suite selections. One normal logout or reload saves reports from consecutive sweeps. The [shared collector](testing.md#live-client-review) reads the scratch save or its backup and new native screenshots, using a restricted text parser. It can still read the original single-report format. Player settings and gameplay data stay under their existing owners.
+1. Click the TwichUI data bar entry and choose **Developer Lab...**, or type `/tui dev tests` (bare `/tuilab` also opens the Developer Lab).
+2. Pick a group and press **Run group**, or **Run all** for every group that runs without being asked for. Nothing starts by itself. Closing the Lab stops a run.
+3. **Copy report** or **Copy failures** selects the text; press Ctrl+C. The same evidence is saved for `tools/live_review.py` on `/reload`.
 
 ## What the categories hold
 
@@ -62,6 +52,9 @@ Every case declares a class, and the registry refuses a case without one.
 | `readonly` | Read live game state or real saved data. |
 | `guided` | Asks the player to put the pointer somewhere, then **reads** what the client reports (`GetMouseFoci`, rectangles, flags). Never clicks, writes or sends. Its input is the one temporary key binding described below, or (milestone 6) a **click the player makes on a Lab-made test frame**, which the frame only counts. Its category is never ticked for the player, and an unqualified `TL.Select()` leaves it out. |
 
+**Skipped and unavailable.** `t:Skip` is a choice not to run; `t:Unavailable` says that what the case needs is not there
+(an addon or module is off or missing). Both report as skipped; the Developer Lab's Tests tab counts them apart.
+
 **Running one case.** `TL.SelectCase(id, chosen)` returns a one-item list for `Runner.Start` (`opts.only = id`); the report's run line then reads `run: individual case <id>`. A case of an opt-in group is refused (`"optin"`) unless its group is ticked, so `devdata`, `owned` and `guided` cases keep their opt-in. In the window: select a row of the table and press **Run case** (that case runs again, alone), or use the **Run** button beside a case in a one-case-at-a-time group (below). The runner refuses a second run while one is active, and Stop works as for a group.
 
 **One-case-at-a-time groups.** `TL.Category{ manual = true }` (implies opt-in) is a guided workflow: `TL.Select` leaves its cases out even when the group is named, so no group run can chain them. The sidebar lists its cases in step order (`step`, `about`) each with a Run button, enabled once the group is ticked; after a case ends, its `after` text is shown as the next step.
@@ -79,35 +72,9 @@ Enforced:
 - **One side effect to know:** a case that `needs` the Workshop loads it through the core's `WorkshopLauncher.Load()` (refused in combat; the case is then skipped with the launcher's reason). Loading the Workshop is the normal load: the game loads its saved variables and the Workshop initialises as it always does. The Lab does that *before* a case's fingerprint, and does nothing more.
 - A run is refused in combat; `PLAYER_REGEN_DISABLED` (registered only during a run) and a check each frame stop one.
 
-## The window
+## Where it is shown
 
-Redesigned (2026-11-12) after the approved mockup, `docs/test-lab/lab-mockup.png`: a larger landscape window in the Workshop's materials (espresso and chestnut leather, aged bronze, ivory text; the core's shared `Look`, `FrameLook` and `CraftLook`). The mockup is a **visual target only**: its numbers, market name, seed and "suggested next step" are illustrative, and nothing in the window is made up to match them. It is a presentation layer; the runner, the registry, the safety classes and the report are unchanged (the runner now also keeps each case's failure lines, `fails` and `failed`, so the details panel can list them; the report does not use them).
-
-**Layout, four zones.**
-
-- **What to run** (left): one check per registered group, with its name, its case count and what it is for, read from the registry (`View.Categories`), so a new group appears by registering it. The whole entry is the click target. A guided group is never ticked for you. Checks are off while a run is going. The list scrolls.
-- **Summary cards and the toolbar** (top): Total cases, Passed, Failed, Skipped, Errors, Timeouts, Duration, each with a painted icon and a word (never colour alone; the icons are `TwichUI_TestLab/media/summary/*.tga`, 64 x 64 with real transparency, drawn at 32 units, cut from the sources in `docs/test-lab/` by `tools/make_testlab_art.py`; a card with nothing to show dims its icon to 60% and a narrow card drops it), from the runner's own records. Before a run every card shows a dash (not run is not zero failures). While running they count only the cases that have **finished**; an unfinished case is never counted as passed. After a stopped run the Total card says how many did not run. Then **Run**, **Stop**, **Copy report**, **Copy failures** and the run state (Not run yet, Running, Waiting for you, Finished: all passed, Finished with problems, Stopped, with why). **Run** is off while a run is going or when nothing is chosen; **Stop** only while a run is going; **Copy report** after a run; **Copy failures** only when the last run had a failure, an error or a timeout. The bar shows cases finished out of the cases chosen, not time spent waiting for you at a guided step.
-- **Filters, search, the table and the details** (middle): chips for All, Failed, Passed, Guided, Synthetic and Client, with real counts; **Skipped, Errors, Timeouts and Stopped** chips appear when the run has some, so none is hidden. A filter only chooses which records the table shows: it never changes which groups run, the report or your selection. The search field matches every word you type (any order, any case, plain text, never a pattern) against the case id, its kind, its status word and the start of its message, and combines with the chosen filter. The table has Status (a mark and a word), Case, Type (Synthetic, Client or Guided), Duration and Message, with alternating rows and a painted hover and selection; a guided case reads Your turn, Measured, Skipped, Cancelled or Not run, never "running". Click a row to choose it.
-- **Details** (right): for the chosen result its full id, evidence type, outcome, the headline (the first failed check, "N checks passed", the skip reason, the error text, the timeout note, ...), every failed check, what the evidence type means, the duration, the checks made, any seed the case's own text names (quoted, not guessed), the case's evidence lines and the facts it recorded. A case that recorded only a message shows that message and nothing else; no root cause, market, recommendation, seed or expected value is ever added.
-- **Report** (bottom): the full report, written once when the run ends, selectable and scrollable. **Copy report** puts the whole schema 1 report there. **Copy failures** puts only the cases that did not pass, with all their evidence, under a header that says it is an excerpt (`TWICHUI-TESTLAB FAILURES ...`, not a schema 1 report). Typing in the box puts the text back.
-
-**Choosing a result.** When a run ends with a failure, the first failed case (else the first error, else the first timeout) is chosen for you. A result you chose yourself, by clicking its row, is kept. A new run clears the choice.
-
-**Empty states** each have a sentence: nothing chosen, nothing run yet, a filter or search that matches nothing (it names the search and the filter), no failures, no passes yet, a stopped run, every case skipped.
-
-**Guided runs.** The window is big, so it **steps aside** while a run that includes a guided group (a pointer probe or a click probe) is going: its content is hidden and it takes no pointer, so the Workshop and the prompt at the top of the screen are not covered and the pointer cannot land on the Lab. It is still open (the run goes on), and it comes back when the run ends or is stopped, or by closing it, which ends the run as before. The prompt's title now says where the step stands (case *n* of *m*). Cancel on the prompt or **Stop** ends the run and removes the key as before.
-
-**A small screen.** The window is sized from the screen (at most 1280 by 780, at least 940 by 600) and scaled to fit by the core's `FitToScreen`. Below 1100 wide it narrows: a narrower sidebar without descriptions (they are tooltips), smaller buttons, and a table that drops the Message and then the Type column (the details panel has them). Cards use short labels and no mark when they are narrow. A window shorter than 680 gets a shorter report box.
-
-**Cost.** Frames are built once, when the window first opens. The table is a pooled list: only the rows that can show exist (a 300-case run uses about nine), scrolling and filtering reuse them, and nothing allocates once the window has settled (a test counts every frame, texture and text made). The runner calls the window at most once per frame while running; the window redraws only what changed (a card, the run state, the chips and the table when a status changed). The report is built once, at the end. Nothing animates except the row hover and the existing bounded fades, which honour the reduced-motion choice. The window has no `OnUpdate` and no timer, and is idle when closed.
-
-Offline, `tests/test_testlab_window.lua` tests `View.lua`, the failures excerpt and the window under the mock; `tools/simlab/testlab.sh` draws every state in the simulator (below).
-
-### Simulator scenario (`tools/simlab/testlab.sh`)
-
-Loads `TwichUI_TestLab` with `LoadAddOn` and hands the window **synthetic recorded results** (`Window.OnProgress` / `OnDone`) in nine launches, each ending in a screenshot: `idle`, `running` (the scenario makes the runner read as active; no case runs), `allpass`, `mixed` (one failure chosen, its details shown), `failfilter`, `problems` (a failure, a skip, an error and a timeout), `long` (300 cases, scrolled), `guided` (the window stepped aside, only the prompt shows) and `small` (1000 by 700). It checks the displayed text and state, that the cards, chips, run state, bar, table and details agree with the records, the emulated hit test (`Reach.lua`, M5) for Run, Copy, Stop (not eligible when idle), the chips, a group's check and entry, the Close button, the search field and the rows in view, and that no card label, value, chip or button text is wider than its box. `testlab_verdict.py` fails the run on any check, any unclassified Lua error, a missing step, a wrong-size or blank screenshot, or opening checks that differ between launches. **Limits:** nothing here is real input, the clipboard, or how it looks in the game: addon fonts are drawn in Friz Quadrata (wider than the game's), the simulator's multi-line edit box draws the report's lines on top of each other (the text is read back with `GetText`), and a stand-in "Issue report" widget the simulator places mid-screen appears in every capture. The first captures led to these changes: the Passed and Failed cards drew the wrong mark, group names were cut, the details headline did not wrap, the filter chips ran into the search field when a run had every kind of outcome, and the narrow window cut its run-state text.
-
-**Visual differences from the mockup that remain:** fonts (see above); the selected row uses the shared gold-leather selection rather than the mockup's red wash; the status column carries a word beside each mark (an accessibility choice); the Passed and Failed cards use the shared status art while the other five marks are drawn shapes (stack, skip, shield, warning, hourglass), not painted icons; column headings have no sort arrows (not requested); the mockup's Market and Crafting groups are not shown because the registry has no such groups (the sidebar lists the real ones); and the mockup's "Suggested next step" and Market/Query evidence lines are not reproduced because no case records them. **Nothing of the redesign has been seen in the game yet.**
+The Test Lab has no window of its own. The Developer Lab's **Tests** tab (`/tui dev tests`, see `developer-lab.md`) lists every group and screenshot capture, runs them, shows the details and copies the report or the failures. This addon keeps the cases, the runner, the report, Design Studio and the capture flow. Bare `/tuilab` opens the Developer Lab; `/tuilab migration capture ...` and the other capture commands work as before. Sections below that mention the Lab window describe what the Tests tab does now.
 
 ## Cooperative cancellation: what Stop does and does not do
 
@@ -322,7 +289,7 @@ this one file only, and requires exactly one call, inside `RequestOnce`, with no
 
 Four, by hand, in the development client:
 
-1. **Load:** the data bar menu's **Test Lab (development)...** row appears (and does not appear with the folder removed), and clicking it opens the window with no Lua error; the row and `/tuilab` close and reopen it.
+1. **Load:** the data bar menu's **Developer Lab...** row appears (and does not appear with the folder removed), and clicking it opens the window with no Lua error; the row and `/tuilab` close and reopen it.
 2. **Run both categories:** every core case passes; the client category passes; the report's `facts:` line shows what this client has (note especially `client.lua.div_zero_*`, `client.lua.yield_across_pcall` and the API presence values).
 3. **Stop mid-run:** run both, then press Stop while the progress line reads `client.runner.pause-probe` (it waits about 2 s, a cooperative wait: nothing runs meanwhile). The remaining rows must read `stopped`, the pause-probe row `stopped ... not resumed`, and Run must be enabled again.
 4. **Copy the report:** after a run, Copy report selects the text; Ctrl+C and paste it elsewhere; it should start `TWICHUI-TESTLAB REPORT schema 1` and contain no names.
@@ -390,7 +357,7 @@ Opt-in: its box starts **unticked**, and `TL.Select()` without a category leaves
 
 1. Copy `TwichUI_TestLab/` into the development client's `Interface/AddOns/`, as always; `/reload`.
 2. Open the Workshop (`/tui workshop`), go to **Opportunities**, wait for the list, **choose a recipe** (click a row; the details panel shows "Add to crafting plan").
-3. Open the Test Lab (data bar menu, **Test Lab (development)...**, or `/tuilab`). You no longer need to drag it aside: while a run that includes the guided group is going the window steps aside by itself (see "The window"), so the Workshop is uncovered and the Lab cannot be under the pointer. (If the Lab's prompt is under the pointer anyway, the sample is *not counted* and says so.)
+3. Open the Test Lab (data bar menu, **Developer Lab...**, or `/tuilab`). You no longer need to drag it aside: while a run that includes the guided group is going the window steps aside by itself (see "The window"), so the Workshop is uncovered and the Lab cannot be under the pointer. (If the Lab's prompt is under the pointer anyway, the sample is *not counted* and says so.)
 4. Tick **Pointer probe (guided)** (and **Interface reachability** if you want the scan too) and press **Run**. The read-only cases finish at once. The Lab window disappears and a small **prompt** appears at the top of the screen with the first step and "case *n* of *m*".
 5. **Step 1, the Add button.** Put the pointer over **Add to crafting plan** (do not click) and press **F9**. If the pointer was not over it, the sample is not counted and the prompt tells you how far off it was; try again. Then the next prompt appears.
 6. **Step 2, a row.** Move the pointer onto a recipe row's **name**, hold it still for a second, press **F9**. (A selected row is fine; try both.)
@@ -457,7 +424,7 @@ Each click scenario reports, separately and in the facts line: **`foci`** (the c
 
 ### How to run them in the game (steps)
 
-1. Copy `TwichUI_TestLab/` into the development client's `Interface/AddOns/` (as always) and `/reload`. Open the Lab (data bar menu, **Test Lab (development)...**, or `/tuilab`).
+1. Copy `TwichUI_TestLab/` into the development client's `Interface/AddOns/` (as always) and `/reload`. Open the Lab (data bar menu, **Developer Lab...**, or `/tuilab`).
 2. **Automatic group.** Tick **Client UI API (own frames)** only and press **Run**. It finishes in a moment; nothing is asked of you. Copy the report (**Copy report**, Ctrl+C).
 3. **Guided group.** Tick **Client UI API (guided)** only and press **Run**. The Lab window steps aside; a prompt appears at the top of the screen and a dark **Test Lab probe area** in the middle of it. Do what the prompt says, one case at a time:
    - **Key press (`api.binding.keypress`):** press **F9** when asked (do not click the prompt's buttons), then **F9** again for step 2.

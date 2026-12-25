@@ -11,7 +11,7 @@ local allowed = {
     SetTextColor=true, SetShadowColor=true, SetShadowOffset=true, SetJustifyH=true,
     SetJustifyV=true, SetWordWrap=true, SetNonSpaceWrap=true, SetWidth=true, SetHeight=true,
     SetColorTexture=true, SetTexture=true, SetVertexColor=true, SetOrientation=true,
-    SetReverseFill=true, SetStatusBarTexture=true, SetStatusBarColor=true, SetFrameLevel=true,
+    SetReverseFill=true, SetStatusBarTexture=true, SetParent=true, SetClipsChildren=true, SetStatusBarColor=true, SetFrameLevel=true,
 }
 local function Frame(kind,parent)
     local f={kind=kind,parent=parent,calls={},points={}}
@@ -48,7 +48,7 @@ GetLocale=function() return locale end
 GameFontHighlightSmall={GetFont=function() return "locale-game-font",10,"" end}
 TwichUI={PATH=[[Interface\AddOns\!!!TwichUI\]],MenuStyle={Fonts={Resolve=function(id,fallback)
     fontCalls=fontCalls+1
-    Check((id=="Alegreya Sans Medium" or id=="Other Font") and fallback=="locale-game-font","existing font/media convention")
+    Check((id=="Alegreya Sans Bold" or id=="Other Font") and fallback=="locale-game-font","existing font/media convention")
     return "existing-body-font"
 end}}}
 TwichUIDB={ui={}}
@@ -209,4 +209,17 @@ Check(r.name.calls.SetFont[1]=="locale-game-font","standalone locale-safe fallba
 C.Set("brightness",80,"harmful")
 Check(A.Style("harmful").brightness==80 and A.Style("helpful").brightness==100,"resolved config scopes")
 for key,value in pairs(A) do Check(type(value)=="function" or key=="MEDIA","no global native instance references: "..key) end
+do -- Text backgrounds follow the words.
+    local plated=C.Snapshot("harmful")
+    plated.nameStyle,plated.durationStyle,plated.fontPlate=false,false,60
+    local parent=Frame("PlateParent")
+    local rg=A.Create(parent,220,plated,"harmful","preview")
+    local plate=rg.plates.name
+    Check(plate.points[1][2]==rg.name and plate.points[2][2]==rg.name,"the name plate hugs the name")
+    Check(rg.name.calls.SetParent[1]==rg.nameClip and rg.name.calls.SetWidth[1]==0,"a long name is clipped, not stretched")
+    Check(rg.plates.time.points[1][2]==rg.time,"the time plate hugs the time")
+    plated.fontPlate=0
+    A.Apply(rg,220,plated,"harmful")
+    Check(rg.name.calls.SetParent[1]==rg.top,"without a plate the name returns to its slot")
+end
 print("PASSED: Auraweave appearance: "..checks.." checks (unit-tested; no native client proof)")

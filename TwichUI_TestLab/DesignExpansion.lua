@@ -410,7 +410,7 @@ local function Editor(ctx,p,review)
     local patterns=At(C.Frame(ctx,"Frame",p),p,0,960); patterns:SetPoint("RIGHT",p,"RIGHT"); patterns:SetHeight(360)
     Heading(ctx,patterns,"Artwork and progress",0)
     local banner=At(C.Panel(ctx,patterns,false,"charcoal_panel"),patterns,0,42); banner:SetHeight(72); banner:SetPoint("RIGHT",patterns,"RIGHT")
-    local sceneArt=banner:CreateTexture(nil,"ARTWORK"); sceneArt:SetTexture(Art([[adventure\scene-progression.tga]])); sceneArt:SetPoint("TOPRIGHT"); sceneArt:SetPoint("BOTTOMRIGHT"); sceneArt:SetWidth(270); sceneArt:SetTexCoord(0,1,.30,.70); sceneArt:SetAlpha(.75)
+    local sceneArt=banner:CreateTexture(nil,"ARTWORK"); sceneArt:SetTexture(Art([[adventure\scene-progression]])); sceneArt:SetPoint("TOPRIGHT"); sceneArt:SetPoint("BOTTOMRIGHT"); sceneArt:SetWidth(270); sceneArt:SetTexCoord(0,1,.30,.70); sceneArt:SetAlpha(.75)
     Label(ctx,banner,"Adventure readiness",14,23,"windowTitle","titleText",250)
     At(C.Tabs(ctx,patterns,378,{{label="Overview",icon=Art([[adventure\emblem-readiness-small]])},{label="Rules",icon=134939},{label="Display",icon=132110}},"Overview"),patterns,0,127)
     local radial

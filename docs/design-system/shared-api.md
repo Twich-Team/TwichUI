@@ -2,6 +2,10 @@
 
 The owner approved the shared visual language. Core factories live in `!!!TwichUI/design`. Design Studio and DesignExpansion remain executable developer specimens in the optional Test Lab companion. Review helpers expose evidence and do not commit domain changes.
 
+## Design Studio first
+
+Standing owner rule: every interface uses the Design Studio's assets, styles and components first. Use the factory, not its art, and let it draw its own normal, hover, pressed and disabled states. Do not add local outlines, fills, color values or font sizes. Report a missing component instead of inventing one.
+
 ## Context
 
 `R.DesignTheme.New(globalOverrides,featureOverrides)` creates a lazy context. `Get(path)`, `Color(role)`, `Font(region,role,color,sizeOverride)`, `FontAudit()` and `Refresh(scope)` read the approved token contract. Override precedence is scratch, feature, global, approved defaults. RGB values are normalized. Supplied Alegreya and Source Sans 3 assignments have explicit fallback diagnostics. `Bind(owner,paint)` associates a callback with its owner. `Fader` and `Motion` reuse Look.Motion. Owners close popups and stop motion on hide.
@@ -36,6 +40,7 @@ Constructors receive `(context,parent,...)`. Sizes use logical units. Consumers 
 | Tooltip, Popover | Anchor replaces parent argument. Open/Close follow owner visibility, screen bounds and nested strata. |
 | Tabs, Segmented, Chip, ChipStrip, Disclosure, IconButton | Shared selection and utility controls. |
 | Loading, Progress, Socket | Approved artwork and motion. Hidden loading groups stop. |
+| LineChart | `C.LineChart(ctx,parent,width,height)` (`design/Chart.lua`): `SetData(series, {formatX, formatY, zero, empty})`. Theme color roles only, thins long series keeping peaks, hover readout, no work unless hovered. Awaiting owner visual approval. |
 | ReorderList, DropSlot | Reusable bounded row and drag state, explicit commits. |
 | MediaSelector | Existing font/sound/texture/artwork registries, pooled previews, filter and lifecycle. |
 | EntitySelector | `C.EntitySelector(parent,{kinds,width,prompt,value,onSelect,onClear,suggestions,validate,ctx})` (`design/EntitySelector.lua`). Item/spell card with overlay search over suggestions, bags, spellbook and session-resolved entities, plus ID, link or drag; no catalog scan, never uses or saves anything. Open, Close, SetValue, GetValue, Refresh, SetQuery. |
@@ -124,6 +129,19 @@ Release metadata is the one manifest in `TwichUI_Settings/Discovery.lua`: an imm
 ### Artwork standard for navigation and feature cards
 
 Settings navigation and feature card headings use TwichUI's own Quiet Forged artwork, registered in `R.Icons` and drawn with `R.Icons.Apply` (`H.Card` takes `art = "<icon id>"`). Game artwork belongs to gameplay previews and to real items and spells, not to settings categories. New card art is a 64×64 uncompressed 32-bit RGBA TGA with a transparent background and consistent padding, shown at 22 units, greyed by the shared treatment when its feature is off (no per-state files). Ship only the runtime TGAs; sources and references stay in `assets/`.
+
+### Rule Studio
+
+The visual rule editor, the counterpart of Canvas for behaviour: `center/RuleStudio.lua` (state, toolbar, composition, palette) and `center/RuleStudioSide.lua` (test panel and inspector). Foresight is the first adapter (`center/ForesightStudio.lua`). The owner approved the builder on 24 December 2026, and Junk Marking, Loot Rolls rules, Magic Inventory transfer rules and custom aura alerts have moved onto it. Magic Inventory and aura alerts keep their fixed shapes through `sections()`. Chat Cleanup filters stay as they are: they are text and channel lists, not conditions.
+
+`RS.Workspace(parent,width,height,w,spec)` is a whole rule page (rules, rule, testing) and takes the same description as `E.Workspace`, so a feature moves without restating its rules. Its route needs the wide page (`IsWide` in `Shell.lua`). A feature without `scenario` gets the inspector alone.
+
+A feature adapter is the shared condition editor's adapter plus `outcome`, `exclude`, `group`/`ungroup`, `scenario` and `preview` (the contracts are in the two files' headers). The adapter's engine stays authoritative: Rule Studio stores nothing, every edit goes through the feature's draft, and `scenario.run(view, picks)` evaluates made-up facts without touching gameplay or saved data. The Developer Lab can call the same `scenario` functions rather than add another simulation.
+
+Shared looks: `RS.FramedIcon` / `RS.Brass` (the antique brass icon socket), primary buttons for New rule and Add condition, and the shared selected-row state. A condition row is a dropdown (`a.replace`, `a.entryTitle`, `a.entryIcon`); the pill between top-level panels is the rule's AND/OR. Items and spells use `C.EntitySelector`. Foresight's Appearance tab is a `V.Stage` canvas (`A.Canvas` in `ForesightAppearance.lua`): common tools in the context bar, Foresight-only settings in the right column.
+
+The test scenario belongs to the studio (`studio.picks`, `studio.preset`, `studio:Trial()`), so the rule and the side column show one answer. Each path node names its place in the rule (`at`, such as `2.1`); `RS.Lights(trial)` turns that into the marks on every condition and group and the lit path to the outcome. Color always comes with a check, cross or warning mark. The side column offers one control per input, taken from the adapter's `inputs(view)`. An adapter with `now(view)` also gets "Right now in game": a read-only look at the current state, where anything the game hides stays unknown.
+
 
 ### TwichUI Canvas
 
@@ -232,3 +250,18 @@ A feature with distinct tasks declares them in `S.Workspaces[feature]` as `{ rou
 `S.Workflow(ctx,parent,spec)` in `TwichUI_Settings/center/Workflow.lua` is the one step-by-step framework: a step indicator with check marks, one body frame per step (kept, so choices survive Back), and a footer with Cancel, Back and one primary action with inline validation. `spec.message(key)` returns what blocks a step; `spec.final` and `spec.finish` name the acting step. It lives inside a page and is never its own window. `S.StepIndicator` is the indicator alone.
 
 `U.CombatWorkspace` `actions = {{id, label}}`: button rows drawn as a row under the preview instead of in a tab (`label` may be a function). `U.Settle(frame)` sets the anchors again, one frame later, on anything the client left without a screen position.
+
+## Rule Studio parts the Design Studio does not have yet
+
+Rule Studio (`TwichUI_Settings/center/RuleStudio.lua`) uses the shared surface, dropdown, button, switch, status icon, tooltip and menu factories. These pieces are its own because no factory draws them; add them to the Design Studio before another feature needs one.
+
+| Piece | Where |
+| --- | --- |
+| Icon with a thin antique-brass rim, game art or TwichUI art | `RS.FramedIcon`, `RS.Brass` |
+| Dropdown arrow drawn beside a row that opens a list | `Chevron` |
+| Bare remove glyph beside a row (`CloseButton` draws a framed button) | condition rows |
+| AND / OR join between two conditions, with lit rules either side | `Join` |
+| Branch elbows inside a group and the path arrow down to the outcome | condition canvas |
+| Outcome card with a lead-in arrow | condition canvas |
+| Rule list card (art, name, detail line, switch) on `U.QuietCard` | `RS.Library` |
+| Drag ghost and insertion line | `drag` |

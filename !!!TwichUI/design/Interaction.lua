@@ -444,6 +444,10 @@ function C.ChoiceTile(ctx, parent, width, height, entry, changed)
     local hover = C.Fill(ctx,b,"hoverBackground",.62,"BORDER"); hover:Hide()
     local wash = C.Fill(ctx,b,"selectionBackground",.85,"BORDER"); wash:Hide()
     local icon = Art(ctx, b, entry.icon or "Controls/checkmark", math.min(width - 16, height - (entry.label and 32 or 16)), entry.illustrated)
+    if entry.aspect then   -- wider art keeps its own shape: the square above is what a square picture gets
+        local tall = math.min(height - (entry.label and 32 or 16), (width - 12) / entry.aspect)
+        icon:SetSize(tall * entry.aspect, tall)
+    end
     icon:SetPoint("CENTER", 0, entry.label and 9 or 0)
     local label = C.Text(ctx, b, "supporting", entry.label or ""); label:SetPoint("BOTTOMLEFT", 4, 6); label:SetPoint("BOTTOMRIGHT", -4, 6); label:SetJustifyH("CENTER"); label:SetWordWrap(false)
     local marker = C.Art(ctx, b, "Controls/checkmark", "OVERLAY", 3); marker:SetPoint("TOPRIGHT", -5, -5); marker:SetSize(16, 16)

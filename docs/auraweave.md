@@ -17,11 +17,11 @@ guide says "Studio", read it as these settings; its playback, scrub and zoom con
 | Overview | Enable, live status, which style you are editing (all, helpful or harmful bars), presets |
 | Design | The shared Canvas: click a part of the sample bars to edit it; show or hide icon, name, time and stacks |
 | Effects | Which effects show, limits, order, hidden spell IDs |
+| Player bar | Turn the bars above your frame on, add an effect (search, drag, or pick one on you now), remove with × or right-click, bring a removed one back |
 | Position | Attach point, width, growth, offsets, scale, and the on-screen mover |
-| Import & export | The module export, checked before it is applied |
 
 Settings rows live in `TwichUI_Settings/pages/Auraweave.lua`; the workspace and canvas adapter are in
-`TwichUI_Settings/center/Auraweave.lua`. Saved data and the export format are unchanged (schema 2). Auraweave has
+`TwichUI_Settings/center/Auraweave.lua`. The page's Share button sends Auraweave to another player. Auraweave has
 no user-written conditions, so it does not use the rule builder.
 
 ## Preview and gameplay have different jobs
@@ -46,7 +46,7 @@ filtering and sorting remain owned by the native aura container.
 | Light at the moving edge and sparks shed from it | Anchored to the fill texture's edge, not masked, so they spill past the bar. |
 | Flash when applied | Native assigned animation. It also plays when the button is given another aura, such as on a target change. |
 | Warm glow near the end | A native pandemic region: the game shows it in the refresh window (about the last 30%). |
-| Text background | A soft plate behind each piece of text, filling its slot. It does not follow the word length, and the stack plate shows even when there is no count. |
+| Text background | A soft plate behind each piece of text. Plates follow the words. A long name is cut at the time while its plate is on, and centred or right-aligned names keep a slot-wide plate. |
 | Expired | The native button is removed; nothing remains. |
 
 Effects are purple (harmful) or green (helpful), except the spells listed in `SPELL_COLORS` in
@@ -70,8 +70,8 @@ its simulated countdown; pause freezes it and hiding removes its updater.
 
 Style changes reach live bars on their own, without a reload. A live button takes its look once, while the game
 creates it, so Auraweave switches the old container off and builds a new one about half a second after the last
-edit. In combat the change waits until combat ends. Frames cannot be destroyed in this client, so each rebuild keeps
-a little memory until the next `/reload`.
+edit. In combat the change waits until combat ends. Frames cannot be destroyed in this client, so each new look keeps
+a little memory until the next `/reload`. Going back to a look already used that session reuses its bars.
 
 Filter, sort, limit, spacing and placement changes use the public runtime setters on the current container.
 `/tui auraweave status` reports capability, anchor, pending work and fallback information without inspecting native aura state.
@@ -87,28 +87,21 @@ There is no include-only list or arbitrary per-spell priority control. See the
 
 ## Saved settings and sharing
 
-Current configuration and module export use **schema 2**, with header
-`TUI-AURAWEAVE:2`. Reads resolve defaults without writing saved data. Existing
+Current configuration uses **schema 2**. Reads resolve defaults without writing saved data. Existing
 version-1 settings keep their effective values and sparse scope overrides;
-actual mutations stamp schema 2. A complete legacy version-1 import is validated
-against its original contract and receives defaults for the added fields.
-Current imports are validated before review/apply. Unsupported future schemas,
-unknown/duplicate/invalid fields and executable data are rejected without
-applying them. Saved colors use eight-digit **ARGB**, matching TwichUI pickers.
+actual mutations stamp schema 2. Unsupported future schemas are held rather than
+overwritten. Saved colors use eight-digit **ARGB**, matching TwichUI pickers.
 
 Appearance presets change appearance only, preserving filters and placement.
-A complete module import includes those settings, so review its scope before
-applying. Module exports omit the enable switch and transient preview state.
-Undo/redo, reset and import review retain profile-generation and held/newer-profile
+Undo/redo and reset retain profile-generation and held/newer-profile
 protections. No aura history, native regions or timing cache is saved.
 
 Normal TwichUI profiles retain the complete Studio configuration. Whole-setup
-sharing keeps Auraweave's original basic appearance/filter inventory within its
-existing 1,000-value inspection limit. New Studio controls, group overrides,
-placement and exact spell exclusions stay local to that channel. Use Auraweave's
-module export to transfer the complete design; it includes all 92 fields and
-sparse group overrides. Expanding the whole-setup payload to every new field
-would reject otherwise valid unrelated settings as oversized.
+sharing (2.6) sends it too: the original basic inventory in the `auraweave`
+group, the other Studio fields, hidden auras, spell colors and player bar
+settings in `auraweaveStudio`, and buff, debuff and player bar overrides in
+`auraweaveLooks` (merged). Placement and scale stay local. TwichUI 2.5 receives
+only the groups it knows. See `twichui-sharing.md`.
 
 ## Artwork and verification
 
@@ -145,8 +138,8 @@ tag or publication.
 
 ## Default ignores
 
-`auraweave/Ignores.lua` lists long, out-of-combat buffs left off helpful bars (class buffs by class, food,
-flasks and elixirs, scrolls, world buffs, mounts), with IDs from client build 1.60.1.71427. The player
+`auraweave/Ignores.lua` lists long, out-of-combat buffs left off helpful bars (class buffs by class, food and drink buffs,
+flasks, elixirs and potions, scrolls, world buffs, mounts), with IDs from client build 1.60.1.71427. The player
 turns a group back on under Effects; `defaultsShown` saves those choices. The game applies spell exclusions
 only where it allows identity filtering, such as buffs on friendly players.
 
@@ -168,3 +161,10 @@ bars' style unless the "Player bars" style scope changes something.
 `endFlash` (on by default). Addons are not told when a live aura ends and the button hides at once, so the
 flare is anchored to the bar's draining edge and masked to the empty end: it shows only in the last few
 percent of the duration, and never on a dispel or target change. It is hidden with motion off.
+
+## Effects on the player bar
+
+The player bar has two lists of its own, `playerAddedSpells` and `playerRemovedSpells`; the target bars' lists are
+not touched. An added buff passes every filter and ignore list and gets its own group. A removed one never shows.
+Choosing by spell works for buffs on you only: the game does not let addons filter debuffs on you by name. On the
+Design tab with "Player bars" chosen, right-clicking a sample bar offers to remove that effect.

@@ -130,6 +130,7 @@ function A.Refresh()
     Apply()
     SyncEvents()
 end
+if R.Perf then A.Refresh = R.Perf.Wrap("hazard.refresh", A.Refresh) end
 
 function Apply()
     local enabled = R:Enabled("hazardAlerts")

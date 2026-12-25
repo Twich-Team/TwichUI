@@ -82,7 +82,7 @@ c.GetPhysicalScreenSize=function() return 3440,1440 end -- mock only
 f.GetRect=function(self) return self:GetLeft(),self:GetBottom(),self:GetWidth(),self:GetHeight() end
 local studioFrame=c.CreateFrame("Frame",nil,c.UIParent);studioFrame:SetSize(800,650);studioFrame:Hide()
 TL.DesignComparison={Open=function() studioFrame:Show();return studioFrame,studioFrame end,Close=function() studioFrame:Hide() end}
-TL.Live={Begin=function() return true end,End=function() end,Layout=function() return 0,1,1,{wall=0,work=0,peak=0} end,Diagnostics=function() end,
+TL.Live={Finish=function() end,Begin=function() return true end,End=function() end,Layout=function() return 0,1,1,{wall=0,work=0,peak=0} end,Diagnostics=function() end,
     Settle=function(_,options) for i=1,4 do FlushTimers() end;return options.visible() and (not options.ready or options.ready()) end,
     Capture=function(t,i,label,clip,visible,measure,before,key,options)
         assert(visible() and options.signature())

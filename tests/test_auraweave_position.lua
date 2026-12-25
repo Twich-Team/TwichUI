@@ -1,6 +1,16 @@
 -- Synthetic provider and mover geometry only. No native anchor/combat claim.
 local Fixture=assert(loadfile(TESTS.."test_auraweave_native.lua"))("fixture")
 local checks=0
+local function Dump(C)
+    local out={}
+    for _,scope in ipairs({"all","helpful","harmful","player"}) do
+        for key in pairs(C.DEFAULTS) do
+            if scope=="all" or C.SCOPED[key] then out[#out+1]=scope.."."..key.."="..tostring(C.Get(key,scope)) end
+        end
+    end
+    table.sort(out)
+    return table.concat(out,"\n")
+end
 local function check(v,message) checks=checks+1; assert(v,message) end
 local function near(a,b,message) check(math.abs(a-b)<0.001,message) end
 local c=Fixture({realAppearance=true})
@@ -112,16 +122,16 @@ end
 for _,kind in ipairs({"switch","duplicate"}) do
     local t,move,view=Draft()
     t.ChangeProfile(kind)
-    local before=t.C.Export()
+    local before=Dump(t.C)
     check(not move.shown and not view.suspended,kind.." cancels placement and returns to settings")
     t.P.Finish(true); t.Flush()
-    check(t.C.Export()==before,kind.." draft cannot write into new profile")
+    check(Dump(t.C)==before,kind.." draft cannot write into new profile")
 end
 local stale,move,view=Draft()
 stale.profileGeneration=stale.profileGeneration+1 -- defend even before notification is delivered
-local before=stale.C.Export()
+local before=Dump(stale.C)
 stale.P.Finish(true); stale.Flush()
-check(stale.C.Export()==before and not move.shown and not view.suspended,"generation mismatch rejects stale save independently of callbacks")
+check(Dump(stale.C)==before and not move.shown and not view.suspended,"generation mismatch rejects stale save independently of callbacks")
 local groups=Fixture({realAppearance=true})
 groups.C.Set("height",30,"harmful"); groups.C.Set("spacing",4,"harmful")
 groups.C.Set("height",20,"helpful"); groups.C.Set("spacing",1,"helpful"); groups.C.Set("groupSpacing",7,"helpful")
@@ -151,17 +161,17 @@ check(nudge.P.Edit(),"keyboard mover opens")
 local keyboard
 for _,f in ipairs(nudge.frames) do if f.scripts.OnKeyDown and f.scripts.OnDragStop then keyboard=f end end
 keyboard.centerX,keyboard.centerY=880,600; keyboard.scripts.OnDragStop(keyboard)
-local original=nudge.C.Export()
+local original=Dump(nudge.C)
 keyboard.scripts.OnKeyDown(keyboard,"RIGHT"); keyboard.scripts.OnKeyDown(keyboard,"UP")
-check(nudge.C.Export()==original,"keyboard nudges stage without persistence")
+check(Dump(nudge.C)==original,"keyboard nudges stage without persistence")
 keyboard.scripts.OnKeyDown(keyboard,"ESCAPE")
-check(nudge.C.Export()==original and not keyboard.shown,"Escape cancels staged nudges")
+check(Dump(nudge.C)==original and not keyboard.shown,"Escape cancels staged nudges")
 nudge.P.Edit(); keyboard.centerX,keyboard.centerY=880,600; keyboard.scripts.OnDragStop(keyboard)
 keyboard.scripts.OnKeyDown(keyboard,"RIGHT")
 nudge.IsShiftKeyDown=function() return true end
 keyboard.scripts.OnKeyDown(keyboard,"UP"); keyboard.scripts.OnKeyDown(keyboard,"ENTER"); nudge.Flush()
 check(nudge.C.Get("x")==81 and nudge.C.Get("y")==100,"one-pixel and Shift ten-pixel nudges save configured coordinates")
-check(nudge.C.Undo() and nudge.C.Export()==original,"keyboard placement save is one undo action")
+check(nudge.C.Undo() and Dump(nudge.C)==original,"keyboard placement save is one undo action")
 nudge.P.Edit(); keyboard.centerX,keyboard.centerY=890,610; keyboard.scripts.OnDragStop(keyboard)
 keyboard.scripts.OnMouseUp(keyboard,"RightButton"); nudge.Flush()
 check(not keyboard.shown and nudge.C.Get("x")==90,"right-click saves the staged mover")

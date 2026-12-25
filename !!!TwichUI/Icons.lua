@@ -63,6 +63,7 @@ local list = {
     settingsExplore = {file = ICONS .. "settingsExplore", size = 512, aspect = 2, source = "settingsCenterV25"},
     settingsWhatsNew = {file = ICONS .. "settingsWhatsNew", size = 512, aspect = 2, source = "settingsCenterV25"},
     -- Owner-supplied Auraweave feature artwork; ready-made 64/32 px textures.
+    timeflow = Sheet("timeflow"),                 -- a brass hourglass
     auraweave = Sheet("auraweave"),               -- a bronze weaving ring with three aura bands
     -- the first sheet, row by row
     home = Sheet("home"),                         -- a cottage

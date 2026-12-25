@@ -2,10 +2,14 @@
 -- Only immutable, implemented destinations enter the manifest. Retired IDs are discarded
 -- on the next explicit write so persistent data remains bounded by the manifest.
 local R = TwichUI
-local D = { VERSION = 1, RELEASE = "2.5" }
+local D = { VERSION = 1, RELEASE = "2.6" }
 R.SettingsDiscovery = D
 
 D.entries = {
+    { id = "2.6-support", kind = "New", page = "support", icon = "troubleshooting", title = "Support Center",
+        description = "See errors TwichUI ran into and send one to a friend with a single click." },
+    { id = "2.6-timeflow", kind = "New", page = "timeflow", icon = "timeflow", title = "Timeflow",
+        description = "A timeline of your own cooldowns that flows toward NOW. It only shows them; you do the casting." },
     { id = "2.5-home", kind = "Updated", page = "overview", icon = "workspaceHome", art = "settingsCustomize",
         title = "Settings home", description = "Jump to recent features, customize the interface and manage your active profile." },
     { id = "2.5-explore", kind = "New", page = "explore", icon = "settingsDiscover", art = "settingsExplore",

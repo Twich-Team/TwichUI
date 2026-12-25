@@ -270,7 +270,24 @@ Lab.Step("disclosures and navigation", function()
             end
         end
     end
-    if view.taskButtons then
+    if view.taskButtons and view.destinations ~= view.tasks then
+        -- the buttons lead to sibling pages rather than tasks of this one: each must arrive, then come back
+        for i, button in ipairs(view.taskButtons) do
+            Lab.Check("construct", "destination label fits " .. i, true, button.text:GetStringWidth() <= button.text:GetWidth() + .1)
+            local entry = view.destinations[i]
+            button:Click()
+            Lab.Settle(0.3)
+            Lab.Check("interact", "destination " .. i, entry.route or key, (UI.Selected()))
+            if (entry.route or key) == key then Lab.Check("interact", "destination task " .. i, entry[1], UI.View(key).task) end
+            UI.Navigate(key)
+            Lab.Settle(0.3)
+        end
+        -- end where the page opens, as the task loop below does
+        view.taskButtons[1]:Click()
+        Lab.Settle(0.3)
+        UI.Navigate(key)
+        Lab.Settle(0.3)
+    elseif view.taskButtons then
         for i, button in ipairs(view.taskButtons) do
             button:Click()
             Lab.Check("interact", "task choice " .. i, view.tasks[i][1], view.task)
@@ -290,7 +307,7 @@ Lab.Step("disclosures and navigation", function()
         local hit = hits and (hits.title or hits.panel)
         if hit then
             hit:Click()
-            Lab.Check("interact", "sample opens its appearance page", true, UI.Selected() == "notificationsLook" or UI.Selected() == "chronicleLook" or UI.Selected() == "navigationLook" or UI.Selected() == "healerWatch")
+            Lab.Check("interact", "sample opens its appearance page", true, UI.Selected() == "notificationsLook" or UI.Selected() == "chronicleLook" or UI.Selected() == "navigationLook" or UI.Selected() == "healerWatch" or (key == "adventureTrackerLook" and UI.Selected() == key))
             UI.Navigate(key)
         end
     end
@@ -311,7 +328,22 @@ Lab.Step("disclosures and navigation", function()
     end
     for _, row in ipairs(K.pages[key].rows) do
         local v = view.rows[row.id]
-        if v and row.kind == "dropdown" and row:Shown() and row:Enabled() then
+        if v and row.kind == "dropdown" and v.strip and row:Shown() and row:Enabled() then
+            -- a short fixed choice is a strip of buttons, not a menu: click another choice, then the first one back
+            UI.Navigate(key, row.id)
+            local setting, choices = row:GetSetting(), row.choices()
+            local before, other, mine = setting:GetValue(), nil, nil
+            for i, choice in ipairs(choices) do
+                if choice.value == before then mine = i else other = other or i end
+            end
+            if other and mine then
+                v.strip.buttons[other]:Click()
+                Lab.Check("interact", "strip chooses " .. row.id, choices[other].value, setting:GetValue())
+                v.strip.buttons[mine]:Click()
+                Lab.Check("interact", "strip restores " .. row.id, before, setting:GetValue())
+                break
+            end
+        elseif v and row.kind == "dropdown" and row:Shown() and row:Enabled() then
             UI.Navigate(key, row.id)
             v.control:Click()
             local function MenuOpen()

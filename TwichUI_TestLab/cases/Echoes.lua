@@ -9,7 +9,7 @@ TL.Category{ id = "echoes", label = "Echoes of Faith", blurb = "What the client 
 
 TL.Case{ id = "echoes.native.facts", cat = "echoes", class = "readonly", budget = 3, run = function(t)
     local N = R.EchoesNative
-    if not N then t:Note("Echoes of Faith native tracker is not loaded."); t:Check(true, "read"); return end
+    if not N then t:Unavailable("Echoes of Faith native tracker is not loaded.") end
     local d = N.Diagnostics()
     t:Fact("echoes.api.auraInstanceIDs", tostring(d.api.ids))
     t:Fact("echoes.api.auraDuration", tostring(d.api.duration))
@@ -26,7 +26,7 @@ end }
 
 TL.Case{ id = "echoes.native.layout", cat = "echoes", class = "readonly", budget = 3, run = function(t)
     local N = R.EchoesNative
-    if not N then t:Note("Echoes of Faith native tracker is not loaded."); t:Check(true, "read"); return end
+    if not N then t:Unavailable("Echoes of Faith native tracker is not loaded.") end
     t:Note("Mock values (30s, 3 charges): proves layout only, not tracking.")
     local wasOn = N.IsPreview()
     N.Preview(true)
@@ -37,7 +37,7 @@ end }
 
 TL.Case{ id = "echoes.slots.facts", cat = "echoes", class = "readonly", budget = 3, run = function(t)
     local X = R.EchoesSlots
-    if not X then t:Note("Echoes of Faith slots are not loaded."); t:Check(true, "read"); return end
+    if not X then t:Unavailable("Echoes of Faith slots are not loaded.") end
     local d = X.Diagnostics()
     t:Fact("echoes.slots.status", tostring(d.status) .. (d.why and (" (" .. d.why .. ")") or ""))
     for unit, state in pairs(d.units) do t:Fact("echoes.slots." .. unit, tostring(state)) end
@@ -47,7 +47,7 @@ end }
 
 TL.Case{ id = "echoes.dawn.facts", cat = "echoes", class = "readonly", budget = 3, run = function(t)
     local D = R.EchoesDawn
-    if not D then t:Note("Dawnweaver is not loaded."); t:Check(true, "read"); return end
+    if not D then t:Unavailable("Dawnweaver is not loaded.") end
     local art = D.Art()
     t:Fact("echoes.dawn.theme", tostring(R.EchoesConfig.Get("theme")) .. ", running " .. tostring(D.Running()))
     t:Fact("echoes.dawn.ppu", ("%.3f physical px per unit"):format(D.ppu or 0))

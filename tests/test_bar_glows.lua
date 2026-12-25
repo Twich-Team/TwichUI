@@ -710,6 +710,28 @@ do
     Check(Glowing(AB[1]) and #NT.Shown() == 0 and #sounds == n, "quiet off: the glow still wanted is back, nothing else")
   end
 
+  -- group auras are heard one unit at a time, only while a group needs them
+  do
+    local function Heard()
+      local n = {}
+      for _, f in ipairs(frames) do
+        local unit = f.events.UNIT_AURA and f.unitEvents.UNIT_AURA
+        if unit and unit ~= "player" then n[#n + 1] = unit end
+      end
+      table.sort(n)
+      return table.concat(n, ",")
+    end
+    G.combat, G.group = false, "party"
+    Fire("PLAYER_REGEN_ENABLED")
+    Settle()
+    Fire("GROUP_ROSTER_UPDATE")
+    Check(Heard() == "party1,party2,party3,party4", "in a party: the four party units only, got " .. Heard())
+    G.group = nil
+    Fire("GROUP_ROSTER_UPDATE")
+    Check(Heard() == "", "out of the group: none")
+    Settle()
+  end
+
   -- off
   BG.SetFaded("bar1", true)
   Settle()

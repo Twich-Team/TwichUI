@@ -15,7 +15,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 ATLAS = ROOT / '!!!TwichUI/adventure/data/Cartography.lua'
-TEXTURES = ROOT / '!!!TwichUI/media/adventure/cartography'
+TEXTURES = ROOT / 'assets/originals/!!!TwichUI/media/adventure/cartography'
 CELL_W, CELL_H = 160, 114
 BOARD_W, BOARD_H = CELL_W * 4, CELL_H * 3
 PAGE_SIZE = 12

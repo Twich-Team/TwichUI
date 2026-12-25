@@ -68,7 +68,7 @@ def load(run, name):
 
 
 def main():
-    run, wrong_name, assets = Path(sys.argv[1]), sys.argv[2], sys.argv[3] == "1"
+    run, wrong_name, assets = Path(sys.argv[1]), sys.argv[2], sys.argv[3] != "0"
     selected = tuple(sys.argv[4:]) or SHOTS + ("wrong",)
     if (len(selected) != len(set(selected)) or set(selected) - set(SHOTS + ("wrong",))
             or not set(selected).intersection(SHOTS) or ("wrong" in selected and "craft" not in selected)):

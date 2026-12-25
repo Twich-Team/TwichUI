@@ -80,12 +80,15 @@ pages\Skins.lua
 pages\RestedXP.lua
 pages\TargetArt.lua
 pages\Auraweave.lua
+pages\Timeflow.lua
 pages\ClassPortrait.lua
 pages\ExecuteRange.lua
 pages\EchoesOfFaith.lua
 pages\Sharing.lua
 pages\Profiles.lua
+pages\LayoutStudio.lua
 pages\Troubleshooting.lua
+pages\Support.lua
 
 # Search over the pages' descriptions, the controls the window draws with, sample previews and feature cards,
 # Home's ways in, Quick access (which features the left-hand list offers) and the window (last: it tells TwichUI the settings are ready)
@@ -123,6 +126,7 @@ center\Home.lua
 center\Healer.lua
 center\CombatDesigns.lua
 center\Auraweave.lua
+center\Timeflow.lua
 center\Canvas.lua
 center\CanvasChrome.lua
 center\CanvasPanels.lua
@@ -151,9 +155,16 @@ center\QualityMarkers.lua
 center\VisualAdapters.lua
 center\QualityEveryday.lua
 center\QualityChat.lua
+center\RuleStudio.lua
+center\RuleStudioSide.lua
 center\ForesightConditions.lua
 center\ForesightAppearance.lua
+center\ForesightStudio.lua
 center\Foresight.lua
+center\LayoutStudio.lua
+center\LayoutRelease.lua
 center\System.lua
+center\Performance.lua
+center\Support.lua
 center\Sidebar.lua
 center\Shell.lua

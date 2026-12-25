@@ -90,14 +90,14 @@ local function EvidenceMatrix(charts)
     end
     return {
         { art = { width = 1024, height = 512, textureWidth = 1024, textureHeight = 512 },
-            path = R.PATH .. [[media\adventure\tank-assist-chart.tga]], label = "Known backdrop" },
+            path = R.PATH .. [[media\adventure\tank-assist-chart]], label = "Known backdrop" },
         { art = shaper.art, path = DIAGNOSTIC_ART .. [[media\cartography\baseline-shaper.tga]], label = "Shaper RLE · single" },
         { art = shaper.art, path = DIAGNOSTIC_ART .. [[media\\cartography\\baseline-shaper.tga]], label = "Shaper RLE · doubled" },
         { art = shaper.art, instance = shaper.instance, floor = shaper.floor, label = "Shaper raw · single" },
         { art = wailing.art, path = DIAGNOSTIC_ART .. [[media\cartography\baseline-wailing.tga]], label = "Wailing RLE · single" },
         { art = wailing.art, path = DIAGNOSTIC_ART .. [[media\\cartography\\baseline-wailing.tga]], label = "Wailing RLE · doubled" },
         { art = wailing.art, instance = wailing.instance, floor = wailing.floor, label = "Wailing raw · single" },
-        { art = shaper.art, path = R.PATH .. [[media\\adventure\\cartography\\shapers-terrace.tga]], label = "Shaper raw · doubled" },
+        { art = shaper.art, path = R.PATH .. [[media\\adventure\\cartography\\shapers-terrace.blp]], label = "Shaper raw · doubled" },
     }
 end
 
@@ -150,14 +150,13 @@ function Review.Start()
     active = true
     if not board then BuildBoard() end
     board:SetScale(math.min(1, (UIParent:GetWidth() - 24) / board:GetWidth(), (UIParent:GetHeight() - 64) / board:GetHeight()))
-    if TL.Window.Frame() then TL.Window.Frame():Hide() end
     local function Done(summary)
         board:Hide()
         if openedJournal then A.Window.Hide() end
         if openedPopout then A.Routing.ClosePopout() end
         active, openedJournal, openedPopout = nil, nil, nil
         Live.End()
-        if summary then TL.Window.OnDone(summary); R.Print("Atlas captures finished. The native images are ready for pixel verification.") end
+        if summary then TL.Live.Finish(summary); R.Print("Atlas captures finished. The native images are ready for pixel verification.") end
     end
     local ok = TL.Runner.Start(TL.Select({ atlas = true }), { cats = { "atlas" }, onDone = Done })
     if not ok then Done() end

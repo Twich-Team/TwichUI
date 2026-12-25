@@ -13,6 +13,15 @@ local icons={
     tool="INV_Hammer_20",camping="INV_Misc_Campfire",mageScroll="INV_Scroll_05",
 }
 -- cond: a specific item shows its own picture rather than the kind's.
+-- What each kind of condition looks at, for the condition library's second line. The full sentence is its tooltip.
+local ABOUT={
+    quality="How rare the item is",class="Weapon, armor and so on",armor="Cloth, leather, mail or plate",
+    equippable="Whether you can wear it",equip="Where it is worn",recipe="Known or unlearned",item="One item you name",
+    family="A group of related items",bind="How it binds to you",upgrade="Better than your gear",context="Where the drop happens",
+    kind="Gear, materials and so on",vendor="Workshop's advice",wearable="Whether you can wear it",classReagent="Your class's reagents",
+    profession="Used by your recipes",unlearnedRecipe="A recipe you can learn",professionMaterial="Your professions' materials",
+    tool="Profession tools",camping="Camping supplies",mageScroll="Scrolls mages can use",
+}
 local function ConditionIcon(kind,cond)
     local id=kind=="item" and cond and tonumber(cond.id)
     local own=id and id>0 and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)
@@ -60,8 +69,7 @@ local function Generation() return R.Profiles.Generation() end
 local function Writable(profile) return not S.reviewPrivacy and profile==Generation() end
 local function RulesFor(section) return function(row) return row.section and row.section:GetName()==section end end
 
-local HEIGHT,SHELF=574,290
-local LOOT_SHELF=240   -- the loot rules keep a large sample beside them, so their list is narrower
+local STUDIO_HEIGHT,LOOT_HEIGHT=668,612   -- a Rule Studio page inside a tab (loot rules have a taller page header)
 local function Capital(text) return (tostring(text or ""):gsub("^%l",string.upper)) end
 
 local function LootPanel(parent,width,w)
@@ -165,10 +173,187 @@ local function LootPanel(parent,width,w)
         return out
     end
     local library={}
-    for _,kind in ipairs(Ru.ORDER) do library[#library+1]={key=kind,name=Ru.TYPES[kind].label,brief=Phrase(Ru.NewCondition(kind))} end
+    for _,kind in ipairs(Ru.ORDER) do library[#library+1]={key=kind,name=Ru.TYPES[kind].label,brief=ABOUT[kind],blurb=Phrase(Ru.NewCondition(kind))} end
     local function SampleOptions() return {allowUpgrade=LR.Get("autoUpgrade")} end
 
-    ws=E.Workspace(parent,width,HEIGHT,w,{noun="rule",shelfWidth=LOOT_SHELF,
+    -- Rule Studio's test column: the draft against a made-up drop, or against a real item's facts. Every answer is
+    -- Ru.EvalCondition / Ru.EvalRule, the ones a roll uses; nothing is rolled.
+    local scenarioItem
+    local FACT={quality="Item quality",class="Item type",armor="Armor type",equippable="Can I equip it",equip="Equipment slot",
+        recipe="Profession recipe",item="Which item",family="Item family",bind="Binding",upgrade="Upgrade",context="Where you are"}
+    local FAMILY_SAMPLE={none=1,["waylaid-crates"]=248549,["craftsmans-writs"]=248206}
+    local RECIPE={none="Not a recipe",learnable="Mine, can learn now",known="Mine, already known",other="Another profession's"}
+    local PLACE={none="Out in the world",party="In a dungeon",raid="In a raid"}
+    local function Choices(kind,view)
+        local out={}
+        local function Add(value,label) out[#out+1]={value=value,label=label} end
+        -- the sample drop's value comes first: it is what an untouched choice shows
+        local function Listed(list,typical,skip)
+            for _,c in ipairs(list) do if c[1]==typical then Add(tostring(c[1]),c[2]) end end
+            for _,c in ipairs(list) do if c[1]~=typical and c[1]~=skip then Add(tostring(c[1]),c[2]) end end
+        end
+        if kind=="quality" then
+            local names={};for i=0,5 do names[#names+1]={i,Ru.QualityName(i)} end
+            Listed(names,lootSampleFacts.quality)
+        elseif kind=="class" then Listed(Ru.CLASS_CHOICES,lootSampleFacts.classID,"equipment")
+        elseif kind=="armor" then Listed(Ru.ARMOR_CHOICES,lootSampleFacts.subClassID);Add("none","Not armor")
+        elseif kind=="equip" then Listed(Ru.EQUIP_CHOICES,lootSampleFacts.equipLoc)
+        elseif kind=="equippable" then Add("yes","I can equip it");Add("no","I can't equip it")
+        elseif kind=="recipe" then for _,k in ipairs({"none","learnable","known","other"}) do Add(k,RECIPE[k]) end
+        elseif kind=="item" then
+            Add("1","Some other item")
+            for _,entry in ipairs(view.leaves) do
+                local c=entry.cond
+                if c.type=="item" and type(c.id)=="number" and c.id>0 then Add(tostring(c.id),(c.name and c.name~="") and c.name or "Item #"..c.id) end
+            end
+        elseif kind=="family" then Add("none","Neither");for _,c in ipairs(Ru.FAMILY_CHOICES) do Add(c[1],c[2]) end
+        elseif kind=="bind" then Add("2","Binds when equipped");Add("1","Binds when picked up")
+        elseif kind=="upgrade" then Add("no","Not an upgrade");Add("yes","A potential upgrade")
+        elseif kind=="context" then for _,k in ipairs({"party","none","raid"}) do Add(k,PLACE[k]) end end
+        Add("unknown","Game has not said")
+        return out
+    end
+    local function Facts(picks)
+        local f=E.Copy(lootSampleFacts)
+        f.itemID,f.recipe,f.upgrade=1,{isRecipe=false},false
+        -- a kind of item first, so that an armor choice can then say it is armor
+        for _,kind in ipairs({"class","quality","armor","equip","equippable","recipe","family","item","bind","upgrade","context"}) do
+            local v=picks and picks[kind]
+            if v then
+                local gone=v=="unknown"
+                if kind=="quality" then f.quality=tonumber(v)
+                elseif kind=="class" then
+                    f.classID=tonumber(v)
+                    if f.classID~=2 and f.classID~=4 then f.equipLoc,f.equippable="",false end
+                    if f.classID==9 then f.recipe={isRecipe=true,profession=true,known=false,canLearn=true} end
+                elseif kind=="armor" then
+                    if gone then f.subClassID=nil elseif v=="none" then if f.classID==4 then f.classID=0 end
+                    else f.classID,f.subClassID=4,tonumber(v) end
+                elseif kind=="equip" then f.equipLoc=not gone and v or nil
+                elseif kind=="equippable" then if gone then f.equippable=nil else f.equippable=v=="yes" end
+                elseif kind=="recipe" then
+                    if gone then f.recipe=nil elseif v=="none" then f.recipe={isRecipe=false}
+                    else f.classID,f.recipe=9,{isRecipe=true,profession=v~="other",known=v=="known",canLearn=v=="learnable"} end
+                elseif kind=="family" or kind=="item" then
+                    if gone then f.itemID=nil elseif kind=="family" then f.itemID=FAMILY_SAMPLE[v]
+                    elseif v~="1" or not (picks.family and picks.family~="none") then f.itemID=tonumber(v) end
+                elseif kind=="bind" then f.bindType=tonumber(v)
+                elseif kind=="upgrade" then if gone then f.upgrade=nil else f.upgrade=v=="yes" end
+                elseif kind=="context" then f.context=not gone and {instanceType=v} or nil end
+            end
+        end
+        return f
+    end
+    local function Said(kind,obs)
+        local function Listed(list,value) for _,c in ipairs(list) do if c[1]==value then return c[2] end end end
+        if kind=="quality" then return obs.quality and Ru.QualityName(obs.quality)
+        elseif kind=="class" then return obs.classID and Ru.ClassName(obs.classID)
+        elseif kind=="armor" then return obs.classID and (obs.classID==4 and obs.subClassID and Ru.ArmorName(obs.subClassID) or "Not armor")
+        elseif kind=="equip" then return obs.equipLoc and (Listed(Ru.EQUIP_CHOICES,obs.equipLoc=="INVTYPE_ROBE" and "INVTYPE_CHEST" or obs.equipLoc) or "No slot")
+        elseif kind=="equippable" then if obs.equippable~=nil then return obs.equippable and "I can equip it" or "I can't equip it" end
+        elseif kind=="recipe" then
+            local r=obs.recipe;if not r then return nil end
+            if not r.isRecipe then return RECIPE.none end
+            if r.known then return RECIPE.known end
+            return r.profession==false and RECIPE.other or r.canLearn and RECIPE.learnable or "A recipe"
+        elseif kind=="item" then return obs.name
+        elseif kind=="family" then return obs.itemID and "Read from the item"
+        elseif kind=="bind" then return obs.bindType and (obs.bindType==1 and "Binds when picked up" or obs.bindType==2 and "Binds when equipped" or "Does not bind")
+        elseif kind=="upgrade" then if obs.upgrade~=nil then return obs.upgrade and "A potential upgrade" or "Not an upgrade" end
+        elseif kind=="context" then return obs.context and (PLACE[obs.context.instanceType] or "Out in the world") end
+    end
+    local function Answer(v) if v==true or v==Ru.MATCH then return "success" end;if v==false or v==Ru.NO then return "failure" end;return "unknown" end
+    local function Run(view,obs,observed)
+        local opts=SampleOptions()
+        local path={}
+        local function Walk(list,depth)
+            for _,entry in ipairs(list) do
+                local node={at=table.concat(entry.path,"."),depth=depth,group=entry.group==true,
+                    state=Answer(Ru.EvalCondition(entry.raw,obs,opts))}
+                if not entry.group then
+                    local c=entry.cond
+                    node.input,node.text=c.type,FACT[c.type]
+                    node.detail=Phrase(c)
+                    node.observed=observed and Said(c.type,obs) or nil
+                    if c.type=="upgrade" and not opts.allowUpgrade then node.detail="Upgrades only count once Automatic rolling is allowed to use them." end
+                    node.paint=function(icon) icon:Paint(function(texture,size) E.Texture(texture,ConditionIcon(c.type,c),size) end) end
+                end
+                path[#path+1]=node
+                if entry.children then Walk(entry.children,depth+1) end
+            end
+        end
+        Walk(view.conditions,1)
+        local rule=Draft()
+        local result=Answer(rule and Ru.EvalRule(rule,obs,opts))
+        local out={result=result,path=path,
+            words=result=="success" and "Rule applies" or result=="failure" and "Rule does not apply" or "Cannot be decided",
+            why=result=="unknown" and (rule and Ru.Incomplete(rule) or "A part of the drop is not known, so no roll is made.") or nil}
+        -- rules are tried from the top: an earlier one may take the item first
+        if result=="success" then
+            for _,saved in ipairs(List()) do
+                if saved.id==session:Id() then break end
+                if saved.enabled==true and saved.action~="none" and not Ru.Incomplete(saved) and Ru.EvalRule(saved,obs,opts)~=Ru.NO then
+                    out.visible={state="failure",words="An earlier rule comes first: "..saved.name}
+                    break
+                end
+            end
+        end
+        return out
+    end
+    local scenario={
+        inputs=function(view)
+            local out,seen={},{}
+            for _,entry in ipairs(view.leaves) do
+                local kind=entry.cond.type
+                if FACT[kind] and not seen[kind] then
+                    seen[kind]=true
+                    out[#out+1]={key=kind,label=FACT[kind],choices=Choices(kind,view)}
+                end
+            end
+            return out
+        end,
+        run=function(view,picks) return Run(view,Facts(picks)) end,
+        nowLabel="A real item",live=false,
+        extra=function(host,pw,changed)
+            local box=C.Frame(w.ctx,"Frame",host)
+            local _,h=E.ItemPicker(box,w,0,0,pw,{prompt="Search, paste or drop an item",
+                onSelect=function(entity) scenarioItem=entity and entity.id;changed() end,
+                onClear=function() scenarioItem=nil;changed() end})
+            box:SetSize(pw,h)
+            return box
+        end,
+        now=function(view)
+            local obs=not S.reviewPrivacy and scenarioItem and R.LootRoll and R.LootRoll.ObserveItem(scenarioItem)
+            local out=Run(view,obs or {},true)
+            if not obs then out.result,out.words,out.why="unknown",scenarioItem and "The game has not sent this item yet" or "Choose an item",nil end
+            return out
+        end,
+    }
+    -- the roll card as this rule would show it
+    local sample="auto"
+    local preview={height=180,
+        surface=function(host)
+            local box=C.Frame(w.ctx,"Frame",host);box:SetSize(1,1)
+            box.card=R.LootCards.NewCard(box,{preview=true})
+            box.card.body:EnableMouse(false);box.card.iconHit:EnableMouse(false);box.card.close:EnableMouse(false);box.card.toggle:EnableMouse(false)
+            for _,button in pairs(box.card.buttons) do button:EnableMouse(false) end
+            -- the card's other moments: waiting, rolled, a manual roll and so on
+            box.pick=Drop(box,w,0,0,200,Options(R.LootCards.SAMPLES),sample,function(value)
+                sample=value;box.Paint()
+            end)
+            return box
+        end,
+        draw=function(box,_,maxW,maxH)
+            box:SetSize(maxW,maxH+12);U.Place(box.pick,box,0,0,maxW)
+            box.Paint=function()
+                local h=R.LootCards.Draw(box.card,R.LootCards.SampleView(sample,w.currentLootRule))
+                local scale=math.min(1,maxW/box.card:GetWidth(),(maxH-30)/h)
+                box.card:SetScale(scale);box.card:ClearAllPoints();box.card:SetPoint("TOP",box,"TOP",0,-42/scale)
+            end
+            box.Paint()
+        end}
+
+    ws=U.RuleStudio.Workspace(parent,width,LOOT_HEIGHT,w,{noun="rule",
         empty="Choose a loot rule, or create one to begin.",
         present=function() return Draft()~=nil end,
         shelf={title="Rule priority",noun="rule",create={label="+ New loot rule",choices=create},
@@ -194,7 +379,7 @@ local function LootPanel(parent,width,w)
             prepareMenu=function(id,open)
                 if id==session:Id() then open() else session:Navigate(function() session:Open(id);w:Refresh();open() end) end
             end,
-            move=function(id,position) Saved(LR.MoveTo,id,position) end},
+            details=true,move=function(id,position) Saved(LR.MoveTo,id,position) end},
         header={noun="rule",maxLetters=Ru.MAX_NAME,name=Get("name"),
             detail=function()
                 local rule=Draft()
@@ -221,7 +406,24 @@ local function LootPanel(parent,width,w)
             end,
             enabled=Get("enabled"),toggle=Set("enabled"),canEdit=function() return session:Editable() end,menu=Menu},
         conditions={
-            words={root="When an item drops",empty="Choose a loot rule to edit its conditions."},
+            words={root="When an item drops",empty="Choose a loot rule to edit its conditions.",
+                emptyConditions="No conditions yet. Add one to say which drops this rule is for.",reaches="Rule applies",stops="Next rule is tried"},
+            outcome={title=function()
+                    local rule=Draft()
+                    if rule.action~="none" then return "Roll "..Ru.ACTION_LABEL[rule.action] end
+                    return rule.display=="collapsed" and "Collapse the card" or rule.display=="expanded" and "Expand the card" or "Choose what happens"
+                end,
+                detail=function() return "What this rule does" end,tip="Click to change the roll and the card.",
+                open=function() ws:ReviewTab("roll") end,
+                paint=function(texture,size) E.Texture(texture,Icon(Draft()),size) end},
+            scenario=scenario,preview=preview,
+            -- "does not match" is this feature's exclude: the badge says it, so the phrase stays positive
+            exclude={get=function(entry) return entry.cond.negate==true end,
+                set=function(entry,on) return ops.set(entry.path,function(node) node.negate=on or nil end) end},
+            short=function(entry)
+                local positive=E.Copy(entry.cond);positive.negate=nil
+                return Phrase(positive)
+            end,
             view=function()
                 local rule=Draft()
                 if not rule then return nil end
@@ -237,10 +439,18 @@ local function LootPanel(parent,width,w)
             verdict=function(entry) return LootVerdict(Ru.EvalCondition(entry.raw,lootSampleFacts,SampleOptions())) end,
             summary=function() return Ru.Summary(Draft()) end,
             entries=function() return library end,entryTitle=function(entry) return entry.name end,
-            entryBrief=function(entry) return entry.brief end,entryBlurb=function(entry) return entry.brief end,
+            entryBrief=function(entry) return entry.brief end,entryBlurb=function(entry) return entry.blurb or entry.brief end,
             entryArt=function(texture,entry,size) E.Texture(texture,ConditionIcon(entry.key),size) end,
-            entryMatches=function(entry,query) return (entry.name.." "..entry.brief):lower():find(query,1,true)~=nil end,
+            entryIcon=function(entry) return ConditionIcon(entry.key) end,
+            entryMatches=function(entry,query) return (entry.name.." "..entry.brief.." "..(entry.blurb or "")):lower():find(query,1,true)~=nil end,
             add=function(path,entry,index) return ops.add(path,Ru.NewCondition(entry.key),index) end,
+            replace=function(path,entry)
+                return ops.set(path,function(node)
+                    local made=Ru.NewCondition(entry.key);made.negate=node.negate
+                    wipe(node);for key,value in pairs(made) do node[key]=value end
+                    return true
+                end)
+            end,
             setMatch=ops.setMatch,addGroup=ops.addGroup,move=ops.move,canMove=ops.canMove,canAdd=ops.canAdd,
             duplicate=ops.duplicate,remove=ops.remove,
         },
@@ -256,9 +466,6 @@ local function LootPanel(parent,width,w)
             form:Note("Automatic rolling also needs its own switches under Automatic rolling. An unknown result never makes a roll.")
             return form
         end}},
-        example={label="Example: uncommon cloth chest",
-            tip="A made-up uncommon cloth chest in a dungeon. An unknown result can never make a roll.",
-            verdict=function() local rule=Draft();return LootVerdict(rule and Ru.EvalRule(rule,lootSampleFacts,SampleOptions())) end},
         history=function() return session.draft:History() end,
         save=function() session:Save() end,discard=function() session:Discard() end,
         canSave=function() return session:Editable() end,
@@ -266,11 +473,12 @@ local function LootPanel(parent,width,w)
     })
     U.Place(ws,parent,0,0)
     session.commit=function() ws:Commit() end
-    local function Refresh() session:Sync();ws:Refresh();parent:SetHeight(HEIGHT) end
+    local function Refresh() session:Sync();ws:Refresh();parent:SetHeight(LOOT_HEIGHT) end
     U.OnRefresh(parent,Refresh);Refresh()
     w.review.drag=function() return ws.shelf:ReviewDrag() end
     w.review.dragClear=function() ws.conditions:ClearDrag();return ws.shelf:ClearDrag() end
     function w:ReorderReviewDetails() return ws.shelf:ReviewDetails() end
+    w.review.ruleStudio=function() return ws.conditions.studio end
     w.review.ruleLibrary=function() ws:ReviewTab("conditions");return ws.conditions:Review("library") end
     w.review.selectedCondition=function(index) ws:ReviewTab("conditions");return ws.conditions:Review("edit",index) end
     return parent:GetHeight()
@@ -403,7 +611,8 @@ local function JunkPanel(parent,width,w)
     local names,library={},{}
     for _,row in ipairs(kinds) do
         names[row[1]]=row[2]
-        library[#library+1]={key=row[1],name=row[2],brief=Capital(T.Phrase(JS.Make(row[1])))}
+        local example=Capital(T.Phrase(JS.Make(row[1])))
+        library[#library+1]={key=row[1],name=row[2],brief=ABOUT[row[1]] or example,blurb=example}
     end
     local function Fields(entry)
         local n,path,out=entry.cond,entry.path,{}
@@ -459,7 +668,121 @@ local function JunkPanel(parent,width,w)
         return testing
     end
 
-    ws=E.Workspace(parent,width,HEIGHT,w,{noun="rule",shelfWidth=SHELF,
+    -- Rule Studio's test column: the draft against made-up item facts, or against one item in the bags. The answers
+    -- come from the same JunkTree.Eval and Junk.Inspect that marking uses; nothing is marked.
+    local scenarioItem,scenarioRead
+    local function Answer(v) return v==nil and "unknown" or v and "success" or "failure" end
+    local function FactChoices(kind)
+        local out={}
+        local function Add(value,label) out[#out+1]={value=value,label=label} end
+        -- the typical item's value comes first: it is what an untouched choice shows
+        local typical=junkSampleFacts[kind]
+        if kind=="quality" then for i,name in ipairs(T.QUALITY) do Add(tostring(i-1),name) end
+        elseif kind=="kind" then for _,k in ipairs(T.KINDS) do Add(k[1],k[2]) end
+        elseif kind=="armor" then Add("none","Not armor");for _,k in ipairs(T.ARMOR) do Add(k[1],k[2]) end
+        elseif typical==false then Add("no","No");Add("yes","Yes")
+        else Add("yes","Yes");Add("no","No") end
+        Add("unknown","Game has not said")
+        return out
+    end
+    local function Facts(picks)
+        local facts={food="none",armor="none"}
+        for key,value in pairs(junkSampleFacts) do facts[key]=value end
+        for kind,value in pairs(picks or {}) do
+            if kind=="quality" then facts.quality=tonumber(value)
+            elseif kind=="kind" then
+                if value=="fish" or value=="meat" then facts.kind,facts.food="materials",value
+                elseif value=="unknown" then facts.kind,facts.food=nil,nil
+                else facts.kind=value end
+            elseif kind=="armor" then facts.armor=value~="unknown" and value or nil
+            elseif value=="unknown" then facts[kind]=nil
+            else facts[kind]=value=="yes" end
+        end
+        return facts
+    end
+    local function Said(kind,facts)
+        if kind=="quality" then return facts.quality and T.QUALITY[facts.quality+1] end
+        if kind=="kind" or kind=="armor" then
+            local value=kind=="kind" and (facts.food=="fish" or facts.food=="meat") and facts.food or facts[kind]
+            if value=="none" then return "Not armor" end
+            for _,k in ipairs(kind=="kind" and T.KINDS or T.ARMOR) do if k[1]==value then return k[2] end end
+            return nil
+        end
+        if type(facts[kind])=="boolean" then return facts[kind] and "Yes" or "No" end
+    end
+    -- One pass over the draft as drawn: the answer of every condition and group, named by its place in the rule.
+    local function Run(view,facts,observed)
+        local trace={}
+        local result=Answer(T.Eval(view.raw,facts,trace))
+        local path={}
+        local function Walk(list,depth)
+            for _,entry in ipairs(list) do
+                local node={at=table.concat(entry.path,"."),depth=depth,group=entry.group==true,
+                    state=Answer(({yes=true,no=false})[trace[entry.raw]])}
+                if not entry.group then
+                    local cond=entry.cond
+                    node.input,node.text=cond.type,names[cond.type]
+                    node.detail=Capital(T.Phrase(cond))
+                    node.observed=observed and Said(cond.type,facts) or nil
+                    node.paint=function(icon) icon:Paint(function(texture,size) E.Texture(texture,ConditionIcon(cond.type,cond),size) end) end
+                end
+                path[#path+1]=node
+                if entry.children then Walk(entry.children,depth+1) end
+            end
+        end
+        Walk(view.conditions,1)
+        return {result=result,path=path,
+            words=result=="success" and "Marked as junk" or result=="failure" and "Kept" or "Kept: not known yet",
+            why=result=="unknown" and "A part of the situation is not known, and an unknown item is never marked." or nil}
+    end
+    local WHY={protected="Protected: never marked",blocked="Not safe to mark right now",class="This kind of item is never marked"}
+    local scenario={
+        inputs=function(view)
+            local out,seen={},{}
+            for _,entry in ipairs(view.leaves) do
+                local kind=entry.cond.type
+                if names[kind] and not seen[kind] then
+                    seen[kind]=true
+                    out[#out+1]={key=kind,label=names[kind],choices=FactChoices(kind)}
+                end
+            end
+            return out
+        end,
+        run=function(view,picks) return Run(view,Facts(picks)) end,
+        nowLabel="An item in your bags",live=false,
+        extra=function(host,pw,changed)
+            local box=C.Frame(w.ctx,"Frame",host)
+            local _,h=E.ItemPicker(box,w,0,0,pw,{prompt="Choose a carried item",
+                onSelect=function(entity) scenarioItem=entity and entity.id;scenarioRead=nil;changed() end,
+                onClear=function() scenarioItem,scenarioRead=nil,nil;changed() end})
+            box:SetSize(pw,h)
+            return box
+        end,
+        now=function(view)
+            local junk=not S.reviewPrivacy and R.Workshop and R.Workshop.Junk
+            local at=junk and scenarioItem and junk.Find(scenarioItem)
+            if not at then
+                local out=Run(view,{},true)
+                out.result,out.words="unknown",junk and "Choose an item in your bags" or "Load Item Advisor to test bag items"
+                out.why=nil
+                return out
+            end
+            local key=tostring(scenarioItem)..":"..tostring(JS.Revision())..":"..at.bag..":"..at.slot
+            if not scenarioRead or scenarioRead.key~=key then
+                scenarioRead={key=key,res=junk.Inspect(at.bag,at.slot,JS.TestRule())}
+            end
+            local res=scenarioRead.res or {}
+            local out=Run(view,res.facts or {},true)
+            local verdict=res.verdict
+            out.result=verdict=="match" and "success" or verdict=="unknown" and "unknown" or verdict and "failure" or "unknown"
+            out.words=verdict=="match" and "Would be marked as junk" or WHY[verdict] or verdict=="nomatch" and "Kept" or "Cannot tell yet"
+            out.why=res.why or res.block
+            out.visible=WHY[verdict] and {state="success",words=WHY[verdict].." · the rule cannot override this."} or nil
+            return out
+        end,
+    }
+
+    ws=U.RuleStudio.Workspace(parent,width,STUDIO_HEIGHT,w,{noun="rule",
         empty="Create a marking rule to begin. If a junk rule designer is open elsewhere, finish it first.",
         present=function() return Tree()~=nil end,
         shelf={title="Marking rules",noun="rule",create={label="+ New marking rule",choices=create},
@@ -470,7 +793,7 @@ local function JunkPanel(parent,width,w)
                     item.selected=item.id==selected;item.locked=S.reviewPrivacy==true
                     local artwork,icon=item.artwork,item.icon
                     if item.selected and not S.reviewPrivacy then
-                        item.name,item.enabled,artwork=JS.Name(),JS.On()==true,JS.Artwork()
+                        item.name,item.enabled,artwork=JS.Name() or item.name,JS.On()==true,JS.Artwork()
                         item.count=Count(JS.Tree())
                         if #JS.Problems()>0 then item.detail,item.tone="Needs attention","warning" end
                     end
@@ -496,7 +819,13 @@ local function JunkPanel(parent,width,w)
                 end
             end},
         header={noun="rule",maxLetters=60,
-            name=function() if S.reviewPrivacy then return "Poor-quality gear" end;return JS.Name() or "New rule" end,
+            name=function()
+                if S.reviewPrivacy then return "Poor-quality gear" end
+                if JS.Name() then return JS.Name() end
+                -- a rule saved without a name goes by what the list calls it
+                for _,row in ipairs(Rows()) do if row.id==Selected() then return row.name end end
+                return "New rule"
+            end,
             detail=function() return "Marks matching items in your bags as junk" end,
             paint=Paint,
             openArtwork=function()
@@ -511,7 +840,12 @@ local function JunkPanel(parent,width,w)
             enabled=function() return not S.reviewPrivacy and JS.On()==true end,toggle=function(on) Do(JS.SetOn,on) end,
             canEdit=function() return CanEdit()==true end,menu=Menu},
         conditions={
-            words={root="Mark an item when",empty="Choose a marking rule to edit its conditions."},
+            words={root="Mark as junk when",empty="Choose a marking rule to edit its conditions.",
+                emptyConditions="No conditions yet. Add one to say which items to mark.",reaches="Marked as junk",stops="Item is kept"},
+            outcome={title=function() return "Mark as junk" end,detail=function() return "What happens to a matching item" end,
+                tip="A matching item in your bags is marked as junk. Protected items are never marked.",
+                paint=function(texture,size) E.Artwork(texture,nil,size,R.Icons.Path("junkMarking",size)) end},
+            scenario=scenario,
             view=function()
                 local root=Tree()
                 return root and E.View(root,S.reviewPrivacy and "sample" or tostring(JS.Index())..":"..tostring(JS.IsNew()),
@@ -527,15 +861,17 @@ local function JunkPanel(parent,width,w)
             verdict=function(entry) return JunkVerdict(T.Eval(entry.raw,junkSampleFacts)) end,
             summary=function() return T.Summary(Tree()) end,
             entries=function() return library end,entryTitle=function(entry) return entry.name end,
-            entryBrief=function(entry) return entry.brief end,entryBlurb=function(entry) return entry.brief end,
+            entryBrief=function(entry) return entry.brief end,entryBlurb=function(entry) return entry.blurb or entry.brief end,
             entryArt=function(texture,entry,size) E.Texture(texture,ConditionIcon(entry.key),size) end,
-            entryMatches=function(entry,query) return (entry.name.." "..entry.brief):lower():find(query,1,true)~=nil end,
+            entryIcon=function(entry) return ConditionIcon(entry.key) end,
+            entryMatches=function(entry,query) return (entry.name.." "..entry.brief.." "..(entry.blurb or "")):lower():find(query,1,true)~=nil end,
             add=function(path,entry,index)
                 local node=Do(JS.Add,entry.key,Node(path),index)
                 if not node then return false end
                 local at=PathOf(node)
                 return true,at and at[#at]
             end,
+            replace=function(path,entry) return Do(JS.Replace,Node(path),entry.key) and true or false end,
             setMatch=function(path,value) return Do(JS.SetMatch,Node(path),value) end,
             addGroup=function(path)
                 local parentNode=Node(path)
@@ -565,9 +901,6 @@ local function JunkPanel(parent,width,w)
             remove=function(path) return Do(JS.Remove,Node(path)) end,
         },
         panels={{key="test",label="Test items",build=BuildTesting}},
-        example={label="Example: Poor-quality gear",
-            tip="Made-up Poor-quality gear that the vendor advice recommends selling. Marking also checks the Never mark list and every item protection.",
-            verdict=function() local root=Tree();return JunkVerdict(root and T.Eval(root,junkSampleFacts)) end},
         history=function() return Dirty()==true end,
         save=SaveDraft,
         discard=function()
@@ -604,7 +937,7 @@ local function JunkPanel(parent,width,w)
             if not lastTest or lastTest:sub(1,#key+1)~=key..":" then testItem=nil;picker:SetValue(nil) end
             lastTest=testKey;test:SetText("");CancelSurvey()
         end
-        ws:Refresh();parent:SetHeight(HEIGHT)
+        ws:Refresh();parent:SetHeight(STUDIO_HEIGHT)
     end
     U.OnRefresh(parent,Refresh);Refresh()
     function w:RequestLeave(action)
@@ -612,6 +945,7 @@ local function JunkPanel(parent,width,w)
     end
     w:HookScript("OnHide",function() if owned then JS.Cancel();owned=nil end;lastId=nil;notice=nil;CancelSurvey() end)
     w.review.ruleLibrary=function() ws:ReviewTab("conditions");return ws.conditions:Review("library") end
+    w.review.ruleStudio=function() return ws.conditions.studio end
     w.review.selectedCondition=function(index) ws:ReviewTab("conditions");return ws.conditions:Review("edit",index) end
     w.review.drag=function() ws:ReviewTab("conditions");return ws.conditions:Review("drag") end
     w.review.dragClear=function() return ws.conditions:ClearDrag() end
@@ -621,6 +955,7 @@ end
 
 local function Protections(parent,width,w)
     local L=R.WorkshopLauncher
+    width=math.min(width,840)
     U.Text(parent,"Quest items, keys and the Cozy Sleeping Bag are always protected, as is anything on your Never mark list. Unmark items in your bags.","body",0,0,width)
     Label(parent,"Add an item to Never mark",0,54,width)
     local input,pickerHeight
@@ -756,14 +1091,14 @@ S.Register("lootRolls",function(w)
         }})
 end)
 S.Register("lootRules",function(w)
-    U.CombatWorkspace(w,{previewTitle="Selected rule sample",preview=LootSample,previewWidth=392,tabs={
-        {key="rules",label="Rules",build=LootPanel},
+    U.CombatWorkspace(w,{previewTitle="Selected rule sample",preview=LootSample,previewWidth=392,height=676,tabs={
+        {key="rules",label="Rules",build=LootPanel,full=true},
         {key="automation",label="Automatic rolling",groups={{title="Automatic rolling",description="Rules are tried in order, and only while the roll card is counting down.",
             rows={function() return true end}}}},
     }})
 end)
 S.Register("junkMarking",function(w)
-    U.CombatWorkspace(w,{tabs={
+    U.CombatWorkspace(w,{height=730,tabs={
         {key="rules",label="Rules",build=JunkPanel,ids={"junkMarking:marking-rules","junkMarking:marking-rules-2"}},
         {key="service",label="Marking & service",groups={{title="Marking items",rows={"workshopVendorJunk",RulesFor("Junk marking"),function(row)return row.kind=="status" and row:GetName()=="Your rules" end}}}},
         {key="protections",label="Protections",build=Protections,ids={"junkMarking:never-mark-items"},groups={{title="Protection status",rows={function(row)return row.kind=="status" and row:GetName()=="Never mark list" end}}}},

@@ -46,7 +46,7 @@ local categories = {
     overview = "home", mapToolbar = "interface", worldMap = "interface",
     targetArt = "interface", classPortrait = "interface", tooltips = "interface",
     healerWatch = "combat", mage = "combat", classBars = "combat", barGlows = "combat",
-    executeRange = "combat", echoesOfFaith = "combat", buffBack = "combat", auraweave = "combat",
+    executeRange = "combat", echoesOfFaith = "combat", buffBack = "combat", auraweave = "combat", timeflow = "combat",
     adventure = "adventure", chronicle = "adventure", navigation = "adventure", fishing = "adventure",
     pins = "adventure", npcs = "adventure", guildLocations = "adventure", restedxp = "adventure",
     magicInventory = "economy", workshop = "economy", goldLedger = "economy", lootRolls = "economy",
@@ -54,7 +54,7 @@ local categories = {
     notifications = "alerts", reminders = "alerts", hazard = "alerts", qol = "qol", food = "qol",
     markers = "combat", chatClean = "interface", camping = "adventure", cozyBag = "adventure",
     adventureTracker = "adventure", gear = "economy",
-    skins = "appearance", profiles = "profiles", sharing = "sharing", troubleshooting = "system",
+    skins = "appearance", profiles = "profiles", sharing = "sharing", support = "system", troubleshooting = "system",
 }
 local legacyGroups = { everyday = "qol", journey = "adventure", map = "adventure", class = "combat",
     addons = "appearance", config = "system" }

@@ -1382,10 +1382,19 @@ do
     "resurrection", "releaseSpirit", "declineDuels", "quickKeybind",
     "reminders", "reminderShow", "reminderWhen", "reminderPlacement", "reminderPreview", "reminderTest",
     "diagOverview", "diagTimeline", "diagMemory", "diagOperations", "diagEvents", "diagCompare", "diagErrors", "diagExport",
-    "auraweave" }
+    "auraweave", "timeflow" }
   local function TgaSide(path)
-    local f = io.open(ROOT .. path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ""):gsub("\\", "/"):gsub("%.tga$", "") .. ".tga", "rb")
-    if not f then return nil end
+    local stem = ROOT .. path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ""):gsub("\\", "/"):gsub("%.tga$", "")
+    local f = io.open(stem .. ".tga", "rb")
+    if not f then   -- shipped as the game's compressed format (tools/encode_blp.py)
+      f = io.open(stem .. ".blp", "rb")
+      if not f then return nil end
+      local head = f:read(20)
+      f:close()
+      assert(head:sub(1, 4) == "BLP2", path .. " is a BLP2")
+      local function U32(i) local a, b, c, d = head:byte(i, i + 3) return a + b * 256 + c * 65536 + d * 16777216 end
+      return U32(13), U32(17)
+    end
     local head = f:read(18)
     f:close()
     assert(head:byte(3) == 2 and head:byte(17) == 32, path .. " is an uncompressed 32-bit TGA")
@@ -1421,7 +1430,7 @@ do
     assert(w == e.size and h == e.size / (e.aspect or 1), id .. "'s file is " .. tostring(w) .. " px, the registry says " .. e.size)
   end
   assert(center == 5 and navigation == 12 and cards == 18, "registered artwork used by V2.5 Settings Center")
-  assert(count == #SHEET and count == 49, "the original sheets and Auraweave: " .. count)
+  assert(count == #SHEET and count == 50, "the original sheets, Auraweave and Timeflow: " .. count)
   assert(own - loot == 12, "the feature paintings including Foresight, Fishing, Execute Range and Echoes of Faith: " .. (own - loot))
   assert(loot == 14, "Loot Rolls' own icons: " .. loot)
   assert(Icons.Path("home", 20):find("%-small$") and not Icons.Path("home", 40):find("%-small$"), "the 32 px file when drawn small")

@@ -205,15 +205,6 @@ c.UnitClass = function() return "Warrior", "WARRIOR" end
 assert(Cap("eui-junk").state == "not-applicable" and Cap("eui-junk").code == "not-a-mage", "not a Mage: not applicable")
 c.UnitClass = unitClass
 
--- Unlock Mode: off by choice, then each adapter code
-assert(Cap("eui-unlock").state == "off", "its choice is off")
-c.TwichUIDB.modules.foodDrinkUnlock = true
-assert(Cap("eui-unlock").wanted, "chosen")
-assert(Cap("eui-unlock").state == "unavailable" and Cap("eui-unlock").code == "no-api" and Cap("eui-unlock").actionable, "EllesmereUI without the registration calls")
-c.EllesmereUI.RegisterUnlockElements, c.EllesmereUI.MakeUnlockElement = function() end, function() end
-assert(Cap("eui-unlock").state == "not-initialized" and Cap("eui-unlock").code == "waiting")
-c.TwichUIDB.modules.foodDrinkUnlock = false
-
 ---------------------------------------------------------------------------
 -- RestedXP and the others: off, wanted but missing, and the plain-addon skins
 ---------------------------------------------------------------------------
@@ -371,7 +362,7 @@ local page = K.pages.troubleshooting
 assert(page and page.def.onShow, "the page takes its snapshot when it opens")
 local statusRows, shown = {}, {}
 for _, row in ipairs(page.rows) do if row.kind == "status" then statusRows[#statusRows + 1] = row end end
-assert(#statusRows == 6 + 2 + (5 + 6 + 3 + 1) + 1, "six summary lines, a folded line for each of the two multi-capability addons, each capability, and TwichUI Diagnostics' state: " .. #statusRows)
+assert(#statusRows == 6 + 2 + (5 + 5 + 3 + 1) + 1, "six summary lines, a folded line for each of the two multi-capability addons, each capability, and TwichUI Diagnostics' state: " .. #statusRows)
 local function Value(row) return row.value() end
 St.Invalidate()
 page.def.onShow()
@@ -408,7 +399,7 @@ EXTRA.EllesmereUI = true
 c.LOADED.EllesmereUI = true
 c.EllesmereUI = {}
 Fresh()
-assert(not group:Shown() and caps[1]:Shown() and caps[5]:Shown(), "loaded: its capabilities, each on its own line")
+assert(not group:Shown() and caps[1]:Shown() and caps[#caps]:Shown(), "loaded: its capabilities, each on its own line")
 -- a profile change takes the snapshot again
 local P = R.Profiles
 c.TwichUIDB.modules.partyPins = false

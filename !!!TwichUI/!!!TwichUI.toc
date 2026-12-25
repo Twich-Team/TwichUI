@@ -3,7 +3,9 @@
 ## Notes: A carefully crafted UI enhancement addon for WoW Forever that makes the game interface feel a little cleaner, more cohesive, and more considered, without making it feel modernized beyond recognition.
 ## Author: twichie
 ## Version: 1.0.0
-## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB, TwichUIAdventureDB
+## X-Release: 2.6
+## X-Build: a521d5070fea
+## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB, TwichUIAdventureDB, TwichUISupportDB
 ## IconTexture: Interface\AddOns\!!!TwichUI\media\icon
 ## AddonCompartmentFunc: TwichUI_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: TwichUI_OnCompartmentEnter
@@ -24,6 +26,9 @@ libs\LibDeflate\LibDeflate.lua
 
 # Core
 Core.lua
+# Support Center: error capture, first so that errors in the files below are caught (docs/support-center.md)
+support\Capture.lua
+support\Report.lua
 auction\Build.lua
 Persist.lua
 ProfileRecovery.lua
@@ -35,7 +40,6 @@ SettingsLauncher.lua
 # TwichUI on a data bar: a launcher whose left click opens a menu and right click the settings (needs a data bar addon that provides LibDataBroker)
 SettingsBroker.lua
 DiagnosticsLauncher.lua
-LayoutsLauncher.lua
 # The Workshop (recipes, a craft queue, combined materials) is an addon of its own, loaded the first time it is opened (docs/workshop.md)
 WorkshopLauncher.lua
 # The Auction House visit that may update the Workshop's prices: a light detector, one timer chain per visit, loads the Workshop only when due (docs/workshop/market-data-foundation-v2.md, section 8)
@@ -43,10 +47,8 @@ WorkshopAuto.lua
 # TwichUI Fishing (one key for the next fishing step, and a record of your catches) is an addon of its own, loaded by /tui fish or when
 # one of its keys is bound (docs/fishing.md)
 FishingLauncher.lua
-# First-install setup: offers the layout setup on a new installation and coordinates EllesmereUI's own first run (docs/onboarding.md)
+# First-install setup: offers Layout Studio's Guided setup once on a new installation
 Onboarding.lua
-# The welcome shown while that setup gets ready (presentation only; Onboarding.lua calls it)
-FirstRunWelcome.lua
 modules\Interact.lua
 modules\QuietLogin.lua
 modules\Media.lua
@@ -60,6 +62,8 @@ setup\Setups.lua
 setup\Ellesmere.lua
 setup\TwichConfig.lua
 setup\Share.lua
+# Support Center: error reports over the sharing engine
+support\Share.lua
 setup\Group.lua
 setup\CommTest.lua
 setup\Restore.lua
@@ -171,6 +175,10 @@ modules\Notify.lua
 # Notification appearance: the fonts, colors and backdrop the cards below are drawn with (uses the Chronicle palette)
 modules\NotifyLook.lua
 
+# Support Center: the notice for a new error or a received report
+support\Notice.lua
+support\Test.lua
+
 # Zone arrival card (uses the Chronicle palette)
 modules\Arrival.lua
 
@@ -198,18 +206,15 @@ modules\Borders.lua
 # Food and Drink buttons (click to eat or drink the best food or drink in your bags), and, optionally,
 # their place in EllesmereUI's Unlock Mode (works without EllesmereUI; off until turned on)
 modules\FoodDrink.lua
-modules\FoodDrinkUnlock.lua
 modules\FoodDrinkProbe.lua
 
 # Camping bar: a bar of buttons for WoW: Forever's camping (the campfire kit you hold, the camp objects your professions
 # make and the Cozy Sleeping Bag), filled in from what the character knows and carries. You click; off until turned on.
-# Data.lua the facts (no game calls), State.lua the rules (pure), Bar.lua the buttons, events and look, Rest.lua the Cozy Sleeping Bag's progress bar, Unlock.lua the
-# optional place in EllesmereUI's Unlock Mode.
+# Data.lua the facts (no game calls), State.lua the rules (pure), Bar.lua the buttons, events and look, Rest.lua the Cozy Sleeping Bag's progress bar.
 camping\Data.lua
 camping\State.lua
 camping\Bar.lua
 camping\Rest.lua
-camping\Unlock.lua
 
 # Dungeon Journal on a data bar: an icon that opens or closes the Forever Dungeon Journal (off until turned on; needs
 # that addon and a data bar addon that provides LibDataBroker)
@@ -230,6 +235,7 @@ design\Tokens.lua
 design\Theme.lua
 design\Appearance.lua
 design\Components.lua
+design\Chart.lua
 design\Interaction.lua
 design\ListMarker.lua
 design\MediaSelectors.lua
@@ -332,7 +338,6 @@ nav\Auto.lua
 nav\Travel.lua
 nav\Flight.lua
 nav\Paint.lua
-nav\Unlock.lua
 nav\Frame.lua
 nav\Arrow.lua
 nav\MapTrail.lua
@@ -464,11 +469,14 @@ echoes\Model.lua
 echoes\Engine.lua
 echoes\Simulate.lua
 echoes\Tracker.lua
-echoes\Display.lua
 echoes\Native.lua
 echoes\Slots.lua
 echoes\Dawnweaver.lua
+echoes\MessengerArt.lua
+echoes\MessengerProviders.lua
+echoes\Messenger.lua
 echoes\Vfx.lua
+echoes\Sound.lua
 
 # Auraweave: native engine-driven current-target aura bars; Studio loads with Settings.
 auraweave\Config.lua
@@ -480,14 +488,23 @@ auraweave\Motion.lua
 auraweave\Position.lua
 auraweave\Native.lua
 
+# Timeflow: a display-only cooldown timeline (docs/timeflow.md). Config.lua stores, Style.lua scales and themes, Catalog.lua lists
+# what can be tracked, Provider.lua reads the client, View.lua draws (live and previews), Main.lua is the switch.
+timeflow\Config.lua
+timeflow\Style.lua
+timeflow\Catalog.lua
+timeflow\Provider.lua
+timeflow\View.lua
+timeflow\Sample.lua
+timeflow\Main.lua
+
 # Return the Favor: a short list of the players who just buffed you; click one to buff them back (off until turned on).
 # Config.lua stores, Spells.lua knows the buffs (pure), Watch.lua reads your auras, List.lua draws the secure rows,
-# Unlock.lua is the optional EllesmereUI Unlock Mode mover. The settings are in TwichUI_Settings.
+# The settings are in TwichUI_Settings.
 buffback\Config.lua
 buffback\Spells.lua
 buffback\Watch.lua
 buffback\List.lua
-buffback\Unlock.lua
 
 # Loot Rolls: a card for each group-loot roll (replacing the game's roll frames one roll at a time, with the game's own window as the
 # fallback) and optional rules that can pick Need, Greed or Pass after a countdown the player can stop (off until turned on).
@@ -606,6 +623,19 @@ markers\Keys.lua
 # place you choose); click one to mark it. Off until turned on. Bar.lua; its look uses modules\MenuStyle.lua.
 markers\Bar.lua
 
+# Unlock Mode: the full-screen layout editor (/tui unlock). Registry.lua is the element contract and the geometry,
+# Draft.lua the unsaved editing session, Elements.lua the existing features' registrations, Editor.lua the screen.
+unlock\Registry.lua
+unlock\Draft.lua
+unlock\Elements.lua
+unlock\Studio.lua
+unlock\Presets.lua
+unlock\Shipped.lua
+unlock\Release.lua
+unlock\Ownership.lua
+unlock\Editor.lua
+unlock\EllesmereMove.lua
+
 # Troubleshooting: one report to copy and optional temporary tracing (/tui diagnostics), and a short status and support
 # information view (diag\Status.lua, diag\SupportWindow.lua). Local only; off until asked for.
 diag\Diagnostics.lua
@@ -638,6 +668,3 @@ diag\Window.lua
 # The settings window is an addon of its own, TwichUI_Settings (load on demand; SettingsLauncher.lua opens it)
 # TwichUI Diagnostics (profiling, captures, exports) is one too, TwichUI_Diagnostics (load on demand; DiagnosticsLauncher.lua
 # opens it; Core.lua's R.Perf holds the instrumentation points it fills in while it records)
-# The layout packages' engine is one too, TwichUI_Layouts (load on demand; LayoutsLauncher.lua loads it for the developer
-# commands, and after a reload while an install record says one is under way; docs/layouts/), and the setup wizard,
-# TwichUI_LayoutWizard (load on demand, needs the engine; /tui layout opens it)

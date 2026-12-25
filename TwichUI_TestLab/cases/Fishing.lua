@@ -29,8 +29,8 @@ TL.Case{ id = "fishing.client.api", cat = "fishing", class = "readonly", budget 
         end
     end
     if GetBindingKey then
-        t:Fact("fishing.binding.interacttarget", tostring(GetBindingKey("INTERACTTARGET")))
-        t:Fact("fishing.binding.twichui", tostring(GetBindingKey("CLICK TwichUIFishingButton:LeftButton")))
+        t:Fact("fishing.binding.interacttarget", tostring((GetBindingKey("INTERACTTARGET"))))
+        t:Fact("fishing.binding.twichui", tostring((GetBindingKey("CLICK TwichUIFishingButton:LeftButton"))))
     end
     -- which Fishing spell id this client knows (seed list in TwichUI_Fishing/Data.lua)
     local known = {}
@@ -87,8 +87,8 @@ TL.Case{ id = "fishing.client.presentation", cat = "fishing", class = "readonly"
         t:Fact("fishing.gamepad.enabled", ok and tostring(on) or "error")
     end
     if GetBindingKey then
-        t:Fact("fishing.binding.mode", tostring(GetBindingKey("TWICHUI_FISHING_MODE")))
-        t:Fact("fishing.binding.reveal", tostring(GetBindingKey("TWICHUI_FISHING_REVEAL")))
+        t:Fact("fishing.binding.mode", tostring((GetBindingKey("TWICHUI_FISHING_MODE"))))
+        t:Fact("fishing.binding.reveal", tostring((GetBindingKey("TWICHUI_FISHING_REVEAL"))))
     end
     for _, name in ipairs({ "MainMenuBar", "MultiBarBottomLeft", "PlayerFrame", "MinimapCluster", "ObjectiveTrackerFrame",
         "MicroMenuContainer", "BagsBar", "EllesmereUIUnitFrames_Player", "EllesmereUIUnitFrames_Target" }) do
@@ -121,7 +121,7 @@ end }
 -- The decision table (pure: explicit contexts, nothing read from the game). Needs TwichUI Fishing loaded.
 TL.Case{ id = "fishing.decide.table", cat = "fishing", class = "pure", budget = 2, run = function(t)
     local F = R.Fishing
-    if not (F and F.Action and F.Action.Decide) then t:Skip("TwichUI Fishing is not loaded") return end
+    if not (F and F.Action and F.Action.Decide) then t:Unavailable("TwichUI Fishing is not loaded") return end
     local D = F.Action.Decide
     local equip = { kind = "equip", bag = 0, slot = 1 }
     local lure = { kind = "lure", bag = 0, slot = 2 }

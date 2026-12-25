@@ -141,6 +141,7 @@ function D.Refresh()
     end
     refreshing = false
 end
+if R.Perf then D.Refresh = R.Perf.Wrap("classportrait.refresh", D.Refresh) end
 function D.Status() return status end
 function D.Class() return class end
 function D.Holder() return holder end

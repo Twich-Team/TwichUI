@@ -1,4 +1,4 @@
-## X-TwichUI-Revision: 58472304485e
+## X-TwichUI-Revision: a521d5070fea
 ## X-TwichUI-Source-Base: f27cd1760575bbd9c4ec29c654e0492ee255ba90
 ## Interface: 16001
 ## Title: |cffC9A24ATwich|rUI Test Lab (development)
@@ -18,7 +18,7 @@ Runner.lua
 # The plain-text report
 Report.lua
 Live.lua
-# What the window shows: pure presentation logic over the runner's records (counts, filters, search, details)
+# The words and details the Developer Lab shows for a result
 View.lua
 # Reachability analysis: can a control take the pointer? (also run by the simulator scenario and the offline tests)
 Reach.lua
@@ -46,17 +46,16 @@ cases\AutoScan.lua
 cases\Progress.lua
 cases\Fishing.lua
 cases\Echoes.lua
+cases\DevLab.lua
 Adventure.lua
 Cartography.lua
 Routing.lua
 cases\Routing.lua
-# The window's controls, then the window (last: it opens once when the addon loads and registers /tuilab)
+# Design Studio and the captures (the Developer Lab is the window; Live.lua registers /tuilab)
 Catalog.lua
-Kit.lua
 DesignExpansion.lua
 DesignStudio.lua
 Modernization.lua
 SettingsReviewFixtures.lua
 MigrationReview.lua
 NativeHover.lua
-Window.lua

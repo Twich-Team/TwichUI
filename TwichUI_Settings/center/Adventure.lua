@@ -101,7 +101,7 @@ local function SummarySample(parent,width,w)
     local card=U.Panel(parent,0,0,width,392,"worked_iron")
     local banner=card:CreateTexture(nil,"ARTWORK")
     U.Place(banner,card,8,8,width-16,104)
-    banner:SetTexture(R.PATH..[[media\adventure\banner-deadmines.tga]])
+    banner:SetTexture(R.PATH..[[media\adventure\banner-deadmines]])
     U.Text(card,"Run Summary","sectionTitle",18,18,width-36)
     U.Text(card,"The Deadmines","heading",18,84,width-36)
     local lines={{"Bosses defeated","6 of 6"},{"Quests progressed","3"},{"Gold looted","1g 42s"},{"Items","4"},{"Deaths","1"},{"Time","34:10"}}

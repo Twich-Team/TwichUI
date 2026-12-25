@@ -575,7 +575,7 @@ function C.RowState(ctx, row, options)
     if not own and not navigation and not dropdown and options.variant~="category" then selected:SetAllPoints(); selected:SetTexCoord(0,1,.15,.85);selected:SetAlpha(.65) end
     selected:SetShown(false)
     local indicator
-    if not ctx.reskin and (navigation or options.variant==nil) then
+    if navigation or (options.variant==nil and not ctx.reskin) then
         indicator=C.Fill(ctx,row,"frameAccent",.9,"OVERLAY")
         indicator:ClearAllPoints(); indicator:SetSize(2,math.max(8,row:GetHeight()-12)); indicator:SetPoint("LEFT",5,0); indicator:Hide()
     end
@@ -643,7 +643,7 @@ function C.BindNavigation(ctx,b,skin,text)
     end
     function skin:SetSelected(on)
         ResolveText()
-        selected=on==true;skin:SetArt("Controls/nav_selected");skin:SetShown(selected);marker:SetShown(selected and not ctx.reskin)
+        selected=on==true;skin:SetArt("Controls/nav_selected");skin:SetShown(selected);marker:SetShown(selected)
         b.navigationSelected=selected;b.twichSelected=selected
         b.labelColor=nil
         if text then text:SetTextColor(ctx:Color(b:IsEnabled() and "bodyText" or "disabledForeground")) end
@@ -697,6 +697,7 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     end
     function b:PreferredWidth(minimum) return math.max(minimum or 0, C.TextWidth(text) + inset + 14) end
     b.SetSelected = function(_, on)
+        b.twichSelected = on == true   -- the same record every other selectable control keeps
         skin:SetArt("Controls/" .. (on and "nav_selected" or base))
         if variant == "nav" then skin:SetShown(on == true) end
         if on and not selected and not ctx.reskin then
@@ -1613,6 +1614,7 @@ function C.Progress(ctx, parent, width, height, color, value, label)
     bar:SetMinMaxValues(0, 100); bar:SetValue(value)
     local overlay = C.Frame(ctx, "Frame", f); overlay:SetAllPoints(f); overlay:SetFrameLevel(bar:GetFrameLevel() + 1)
     local edge = C.Slice(ctx, overlay, "Gameplay/status_edge", height, "OVERLAY")
+    f.track, f.edge = track, edge
     local text
     if label ~= false then
         text = C.Text(ctx, overlay, "gameplayValue", label or tostring(value) .. "%")

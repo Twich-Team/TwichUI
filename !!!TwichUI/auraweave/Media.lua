@@ -85,6 +85,16 @@ local function Ranks(ids)
     end
     return out
 end
+M.Ranks = Ranks
+-- The spells on one of the player bar's lists, with every rank in the spellbook.
+function M.PlayerSpells(key)
+    local C = R.AuraweaveConfig
+    local out = {}
+    for _, id in ipairs(C and C.IdList(C.Get(key)) or {}) do
+        for _, rank in ipairs(Ranks({ id })) do out[rank] = true end
+    end
+    return out
+end
 -- The player's colored spells for one kind of effect, in the order added.
 function M.CustomSpells(polarity)
     local C = R.AuraweaveConfig
@@ -150,7 +160,7 @@ function M.Font(id)
         if locale == "koKR" or locale == "zhCN" or locale == "zhTW" or locale == "ruRU" then
             return fallback, "locale", fallback
         end
-        choice = "Alegreya Sans Medium"
+        choice = "Alegreya Sans Bold"
     end
     if choice == "default" or choice == "inherit" then return fallback,"default",fallback end
     if fonts and fonts.Resolve then
@@ -160,7 +170,7 @@ function M.Font(id)
     return fallback,"missing",fallback
 end
 function M.FontChoices(current)
-    local first = {{"readable","TwichUI readable"}, {"default","Game font"}}
+    local first = {{"readable","Alegreya Sans Bold (default)"}, {"default","Game font"}}
     local fonts = R.MenuStyle and R.MenuStyle.Fonts
     return fonts and fonts.Choices and fonts.Choices(current or "readable",first)
         or CopyChoices(first,current or "readable")

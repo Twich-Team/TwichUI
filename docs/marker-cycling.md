@@ -161,15 +161,15 @@ and once). An import never changes key bindings, and the cycle's place never tra
 
 ## In-game checklist (not yet done)
 
-Use a training dummy or a quiet spot; mark only units and ground you mean to, and clear what you place.
+Use an ordinary mob or a quiet spot; mark only units and ground you mean to, and clear what you place.
 
 Solo:
 1. Fresh install: both tabs show Off, no key is bound (Key Bindings > TwichUI lists the six, unbound).
-2. Turn on target markers, set a key on the tab. Target a dummy, press 9 times: Skull, Cross, ... Star, Skull. Note whether solo
+2. Turn on target markers, set a key on the tab. Target an ordinary mob, press 9 times: Skull, Cross, ... Star, Skull. Note whether solo
    marking works on this client at all.
 3. Hold the key: still one mark per press. Try with Options > Combat "cast on key down" on and off.
 4. Press with no target: nothing, and the preview's "Next press" doesn't move.
-5. Target a dummy already wearing the next marker: it keeps it; the next press gives the next one.
+5. Target a mob already wearing the next marker: it keeps it; the next press gives the next one.
 6. Untick two markers: they are skipped; drag one to another place; use the arrows; tick it again: it returns in its place.
 7. Restart key: the next press is the first; nothing is removed. Remove key: your target's marker goes; with the restart box
    unticked the cycle keeps its place.

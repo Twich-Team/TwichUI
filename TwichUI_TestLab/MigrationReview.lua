@@ -1223,6 +1223,7 @@ function M.SettingsCleanPlan(focused)
                         if state=="ammoPicker" then t:Check(f.ammoRoundTrip and d.openPopups>0,"ammunition route preserved reminder draft and opened the item picker") end
                         if state=="scenarioMatch" then t:Check(f.scenario=="showing","sample rule matched") end
                         if state=="scenarioMiss" then t:Check(f.scenario=="hidden","sample rule did not match") end
+                        if state=="scenarioUnknown" then t:Check(f.scenario=="waiting","sample rule cannot be decided") end
                         if state=="compact" then t:Fact(key..".viewport.simulated","1920x1080 canvas; native physical resolution unchanged") end
                     end
                     if exact then
@@ -1275,7 +1276,7 @@ function M.SettingsCleanPlan(focused)
         Combat("glow-overrides","barGlowsSpells","showEntryStyle")
         Combat("execute-locations","executeRange")
         Combat("echoes-sample","echoesOfFaith","lastCharge")
-        Combat("echoes-effects","echoesOfFaith","combatTab","effects")
+        Combat("echoes-effects","echoesOfFaith","combatTab","appearance")
         Combat("mage-configuration","mage")
         Combat("mage-shares","refreshmentShares","showRaid")
         end
@@ -1447,15 +1448,24 @@ function M.SettingsCleanPlan(focused)
         Page("execute-range","executeRange")
         Page("execute-design","executeRange","design","bar:1")
         Page("execute-design-clean","executeRange","designClean")
+        Page("timeflow","timeflow")
+        Page("timeflow-abilities","timeflow","combatTab","abilities")
+        Page("timeflow-design","timeflow","design","rail:1")
+        Page("timeflow-design-clean","timeflow","designClean")
+        Page("timeflow-effects","timeflow","combatTab","behavior")
+        Page("timeflow-position","timeflow","combatTab","visibility")
+        Page("timeflow-simulation","timeflow","combatTab","layout")
         Page("auraweave","auraweave")
         Page("auraweave-design","auraweave","design","fill:1")
         Page("auraweave-design-clean","auraweave","designClean")
         Page("auraweave-effects","auraweave","combatTab","behavior")
+        Page("auraweave-player","auraweave","combatTab","player")
+        Page("auraweave-spells","auraweave","combatTab","spells")
         Page("auraweave-position","auraweave","combatTab","visibility")
-        Page("auraweave-sharing","auraweave","combatTab","sharing")
         Page("echoes","echoesOfFaith")
         Page("echoes-design","echoesOfFaith","design","gem:1")
         Page("echoes-design-clean","echoesOfFaith","designClean")
+        Page("echoes-sprite","echoesOfFaith","combatTab","messenger")
         Page("foresight","reminders")
         -- feature workspaces (the tracker's two surfaces and both loot workspaces)
         Page("workspace-loot-rolls","lootRolls")
@@ -1661,7 +1671,7 @@ function M.SettingsCleanPlan(focused)
         Editor("execute-appearance","executeRange","combatTab","appearance")
         Editor("echoes-overview","echoesOfFaith","lastCharge")
         Editor("echoes-unavailable","echoesOfFaith","unknownCharge")
-        Editor("echoes-appearance","echoesOfFaith","combatTab","effects")
+        Editor("echoes-appearance","echoesOfFaith","combatTab","appearance")
         Editor("mage-overview","mage")
         Editor("mage-shares","refreshmentShares","showRaid")
         Editor("mage-bag-review","mage","eligible")
@@ -1680,6 +1690,7 @@ function M.SettingsCleanPlan(focused)
         Editor("appearance","appearance")
         Editor("artwork-picker","artwork")
         Editor("conditions-unmatched","scenarioMiss")
+        Editor("conditions-unknown","scenarioUnknown")
         if R.SettingsKit.pages.ammoCustom then
             Pose("foresight","known-ammunition","ammoCustom")
             Pose("foresight","ammunition-picker","ammoCustom","ammoPicker")
@@ -1831,8 +1842,6 @@ function M.Start(group)
     end
     selection,count=group,0
     if IsCleanReview(group) then cleanOriginal=R.SettingsCenter.Selected(); R.SettingsCenter.reviewPrivacy=true end
-    local lab=TL.Window.Frame();local shown=lab and lab:IsShown()
-    if shown then lab:Hide() end
     local function Done(summary)
         local ok,why=pcall(Close);if not ok then R.Fault("migration preview cleanup",why) end
         TL.Live.End()
@@ -1850,8 +1859,7 @@ function M.Start(group)
             cleanOriginal=nil
         end
         selection=nil;workshopLists=nil;catalogRequested=nil;catalogOriginal=nil;catalogOriginalDestination=nil
-        if summary then TL.Window.OnDone(summary) end
-        if shown then lab:Show() end
+        if summary then TL.Live.Finish(summary) end
         R.Print("Migration capture ended. Use /reload, then package the native review.")
     end
     local cases={}

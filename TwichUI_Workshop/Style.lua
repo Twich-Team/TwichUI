@@ -662,7 +662,7 @@ function UI.SortHead(parent, text, w, onClick)
         h.sub=UI.Text(h,11,K.stone);h.sub:SetPoint("TOPLEFT",0,-17);h.sub:SetPoint("TOPRIGHT",0,-17);h.sub:SetJustifyH("RIGHT")
         local indicator=C.SortIndicator(ctx,h,h.text,true)
         C.HeaderFeedback(ctx,h)
-        h.label=text
+        h.label,h.indicator=text,indicator
         function h:SetLabel(label,sub)
             self.label=label; self.text:SetText(label); self.sub:SetText(sub or "")
             for size=14,11,-1 do

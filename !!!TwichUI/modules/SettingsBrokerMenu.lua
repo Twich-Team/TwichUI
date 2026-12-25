@@ -3,9 +3,10 @@
 -- launchers' and the RestedXP guide's (modules/SpellMenu.lua, modules/RestedXPBrokerMenu.lua): the same palette,
 -- fonts and placement, and the player's own menu background and border (modules/MenuStyle.lua).
 --   Open settings...        opens the settings window (R:OpenSettings) and closes the menu.
+--   Unlock Mode...          opens or closes Unlock Mode, exactly as /tui unlock does (in combat it says to wait).
 --   Workshop...             opens or closes the Workshop (R.WorkshopLauncher.Toggle; it loads the addon the first time).
---   Test Lab (development)... opens or closes the development Test Lab (loads it the first time). The row is absent unless the
---                           TwichUI_TestLab folder is installed, so it never shows in a standard release.
+--   Developer Lab...        opens or closes the Developer Lab (loads it the first time). The row is absent unless the
+--                           TwichUI_DeveloperLab folder is installed, so it never shows in a standard release.
 --   Quiet the screen        a temporary switch (QuietScreen.lua, not saved: off again at the next login or reload).
 --                           While it is On, the cards, Reminders, action bar glows, Healer Watch panel and Return
 --                           the Favor list stay away. The row says On or Off.
@@ -80,18 +81,11 @@ local function SpokenState()
     return false
 end
 
--- The development Test Lab (TwichUI_TestLab, docs/testlab.md) is never in a release: its row exists only while its folder is installed.
-local LAB = "TwichUI_TestLab"
+-- The Developer Lab (docs/developer-lab.md) is never in a release: its row exists only while its folder is installed.
+local LAB = "TwichUI_DeveloperLab"
 local function LabInstalled()
     local C = C_AddOns
     return C ~= nil and C.DoesAddOnExist ~= nil and C.DoesAddOnExist(LAB) and true or false
-end
--- Opens or closes its window; the first time it loads the addon, which opens the window itself.
-local function ToggleLab()
-    local lab = R.TestLab
-    if lab and lab.Window then lab.Window.Toggle() return end
-    local ok, loaded, reason = pcall(C_AddOns.LoadAddOn, LAB)
-    if not (ok and loaded) then R.Print("test lab: couldn't load it (%s).", tostring(ok and reason or loaded)) end
 end
 
 local SPEC = {
@@ -100,14 +94,19 @@ local SPEC = {
         act = function() M.Close(); R:OpenSettings() end,
     },
     {
+        key = "unlock", label = "Unlock Mode...", plain = true,
+        shown = function() return R.Unlock ~= nil and R.Unlock.Toggle ~= nil end,
+        act = function() M.Close(); R.Unlock.Toggle() end,
+    },
+    {
         key = "workshop", label = "Workshop...", plain = true,
         shown = function() local l = R.WorkshopLauncher; return l and l.Enabled and l.Enabled() end,
         act = function() M.Close(); R.WorkshopLauncher.Toggle() end,
     },
     {
-        key = "testlab", label = "Test Lab (development)...", plain = true,
+        key = "devlab", label = "Developer Lab...", plain = true,
         shown = LabInstalled,
-        act = function() M.Close(); ToggleLab() end,
+        act = function() M.Close(); R.OpenDeveloperLab("") end,
     },
     { kind = "divider" },
     {

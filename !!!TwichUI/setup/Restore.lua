@@ -41,7 +41,7 @@ end
 -- restore must never remove or bring back (RS.OWN_LEFT_OUT, each with its reason). A test checks that every key
 -- TwichUI saves is in one list or the other, so a key added later has to be placed.
 ---------------------------------------------------------------------------
-RS.OWN_KEYS = { "modules", "ui", "gear", "groupFinder", "shareTransport", "profiles", "profileKeys", "profileState" }
+RS.OWN_KEYS = { "modules", "ui", "gear", "groupFinder", "shareTransport", "profiles", "profileKeys", "profileState", "unlockLibrary" }
 RS.OWN_SETUP = { "selection", "recommend", "trusted", "twichui" }   -- the parts of TwichUIDB.setup that are choices
 RS.OWN_LEFT_OUT = {
     colorLibrary = "your color picker favorites and recent colors: personal history outside the profiles, which a restore never removes or brings back",
@@ -409,8 +409,8 @@ function RS.ApplyOwnAtLoad(db)
 
     if undo then rdb.ownUndo = undo end
     for _, k in ipairs(RS.OWN_KEYS) do
-        -- Older backups predate finder settings. Keep any presets saved since.
-        if undoing or k ~= "groupFinder" or new[k] ~= nil then db[k] = new[k] end
+        -- Older backups predate finder settings and the account's layout list. Keep what has been saved since.
+        if undoing or (k ~= "groupFinder" and k ~= "unlockLibrary") or new[k] ~= nil then db[k] = new[k] end
     end
     if type(db.setup) ~= "table" then db.setup = {} end
     for _, k in ipairs(RS.OWN_SETUP) do db.setup[k] = newSetup[k] end

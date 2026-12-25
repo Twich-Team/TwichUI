@@ -2,7 +2,7 @@
 local TL = TwichUI.TestLab
 local Live = {}
 TL.Live = Live
-local active, observer, badge
+local active, observer, badge, aside
 
 local function ErrorCount()
     local grab = BugGrabber
@@ -273,6 +273,8 @@ end
 
 function Live.Begin(prefix)
     if active or InCombatLockdown() or type(Screenshot) ~= "function" then return false end
+    local lab = TwichUI.DevLab and TwichUI.DevLab.Window and TwichUI.DevLab.Window.Frame and TwichUI.DevLab.Window.Frame()
+    if lab and lab:IsShown() then lab:Hide(); aside = lab end
     observer = observer or CreateFrame("Frame")
     observer:SetScript("OnEvent", function(_, event, name)
         if event == "SCREENSHOT_SUCCEEDED" or event == "SCREENSHOT_FAILED" then
@@ -307,6 +309,7 @@ function Live.End()
     if badge then badge:Hide() end
     if observer then observer:UnregisterAllEvents() end
     active = nil
+    if aside then aside:Show(); aside = nil end
 end
 
 -- WoW flushes this separate, development-only scratch variable on normal logout or reload.
@@ -344,4 +347,91 @@ function Live.Export(summary, report)
         end
     end
     TwichUITestLabEvidenceDB = { schema = 2, reports = reports }
+end
+
+---------------------------------------------------------------------------
+-- Screenshot captures: what a capture does when it ends, and the list the Developer Lab offers.
+---------------------------------------------------------------------------
+-- A finished capture writes its evidence, and tells the Developer Lab when it started the capture.
+function Live.Finish(summary)
+    if TL.Report and TL.Report.Build then Live.Export(summary, TL.Report.Build(summary)) end
+    if Live.listener then Live.listener(summary) end
+end
+
+local function Call(module, fn, ...)
+    local m = TL[module]
+    if m and m[fn] then return m[fn](...) end
+end
+Live.captures = {
+    { id = "acceptance", label = "Visual acceptance set", command = "migration capture acceptance",
+        about = "Every page of the acceptance review, photographed in one go.", start = function() Call("MigrationReview", "Start", "acceptance") end },
+    { id = "finishing", label = "Finishing set", command = "migration capture finishing",
+        about = "The shorter finishing review.", start = function() Call("MigrationReview", "Start", "finishing") end },
+    { id = "migration", label = "All migration screens", command = "migration capture",
+        about = "The whole migration review. Smaller sets still run from the command.", start = function() Call("MigrationReview", "Start", "") end },
+    { id = "modern-reminders", label = "Reminders production capture", command = "modern capture reminders",
+        about = "Photographs the Reminders page.", start = function() Call("Modernization", "Start", "reminders", "") end },
+    { id = "modern-auction", label = "Auction House production capture", command = "modern capture auction",
+        about = "Open the independent Auction House preview first.", start = function() Call("Modernization", "Start", "auction", "") end },
+    { id = "design", label = "Design Studio capture", command = "design capture",
+        about = "Every Design Studio pose. Keep the mouse outside the gallery.", start = function() Call("DesignStudio", "Capture") end },
+    { id = "design-focused", label = "Design Studio focused capture", command = "design capture focused",
+        about = "The focused Design Studio poses.", start = function() Call("DesignStudio", "Capture", "focused") end },
+    { id = "hover", label = "Pointer observation", command = "modern hover",
+        about = "Waits for you: move the pointer as the prompt asks.", start = function() Call("NativeHover", "Start") end },
+    { id = "auction-inputs", label = "Auction House input states", command = "modern inputs",
+        about = "Waits for you: use the fields as the prompt asks.", start = function() Call("NativeHover", "Start", "auction-inputs") end },
+    { id = "studio-inputs", label = "Design Studio input states", command = "design inputs",
+        about = "Waits for you: use the fields as the prompt asks.", start = function() Call("NativeHover", "Start", "studio-inputs") end },
+    { id = "adventure-acceptance", label = "Adventure acceptance", command = "acceptance",
+        about = "The Adventure Center and tracker acceptance sweep.", start = function() Call("Adventure", "StartAcceptance") end },
+    { id = "adventure", label = "Adventure sweep", command = "adventure",
+        about = "Walks the Adventure Center.", start = function() Call("Adventure", "Start") end },
+    { id = "tracker", label = "Dungeon Tracker evidence", command = "tracker",
+        about = "Needs a current dungeon run.", start = function() Call("Adventure", "StartTracker") end },
+    { id = "tracker-designer", label = "Tracker designer evidence", command = "tracker designer",
+        about = "Photographs the tracker designer.", start = function() Call("Adventure", "StartDesigner") end },
+    { id = "navigation", label = "Dungeon navigation evidence", command = "navigation",
+        about = "Needs a current dungeon run.", start = function() Call("Adventure", "StartNavigation") end },
+    { id = "atlas", label = "Atlas captures", command = "atlas",
+        about = "Start outside a dungeon with both map windows closed.", start = function() Call("Cartography", "Start") end },
+}
+
+---------------------------------------------------------------------------
+-- /tuilab: the capture and observation commands. Bare /tuilab opens the Developer Lab.
+---------------------------------------------------------------------------
+local R = TwichUI
+SLASH_TWICHUILAB1 = "/tuilab"
+if not SlashCmdList then return end
+SlashCmdList["TWICHUILAB"] = function(arg)
+    local surface,phase=(arg or ""):match("^modern capture (%a+)%s*(%a*)$")
+    local migration,batch=(arg or ""):match("^migration capture%s*(%a*)%s*(%d?)$")
+    if migration and batch~="" then migration=migration..batch end
+    if migration and TL.MigrationReview then TL.MigrationReview.Start(migration)
+    elseif surface and TL.Modernization then TL.Modernization.Start(surface,phase)
+    elseif arg=="modern inputs" and TL.NativeHover then TL.NativeHover.Start("auction-inputs")
+    elseif arg=="design inputs" and TL.NativeHover then TL.NativeHover.Start("studio-inputs")
+    elseif arg=="modern hover" and TL.NativeHover then TL.NativeHover.Start()
+    elseif arg=="modern hover stop" and TL.NativeHover then TL.NativeHover.Stop()
+    elseif arg == "modern stop" then TL.Runner.Stop("user")
+    elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
+    elseif arg == "design capture focused" and TL.DesignStudio then TL.DesignStudio.Capture("focused")
+    elseif arg == "design capture" and TL.DesignStudio then TL.DesignStudio.Capture()
+    elseif arg == "design" and TL.DesignStudio then
+        TL.DesignStudio.Show()
+    elseif arg == "acceptance" and TL.Adventure then TL.Adventure.StartAcceptance()
+    elseif arg == "acceptance stop" and TL.Adventure and TL.Adventure.AcceptanceActive() then TL.Runner.Stop("user")
+    elseif arg == "adventure" and TL.Adventure then TL.Adventure.Start()
+    elseif arg == "adventure stop" and TL.Adventure and TL.Adventure.Active() then TL.Runner.Stop("user")
+    elseif arg == "tracker designer" and TL.Adventure then TL.Adventure.StartDesigner()
+    elseif arg == "tracker designer stop" and TL.Adventure and TL.Adventure.DesignerActive() then TL.Runner.Stop("user")
+    elseif arg == "tracker" and TL.Adventure then TL.Adventure.StartTracker()
+    elseif arg == "tracker stop" and TL.Adventure and TL.Adventure.TrackerActive() then TL.Runner.Stop("user")
+    elseif arg == "navigation" and TL.Adventure then TL.Adventure.StartNavigation()
+    elseif arg == "navigation stop" and TL.Adventure and TL.Adventure.NavigationActive() then TL.Runner.Stop("user")
+    elseif arg == "atlas" and TL.Cartography then TL.Cartography.Start()
+    elseif arg == "atlas stop" and TL.Cartography and TL.Cartography.Active() then TL.Runner.Stop("user")
+    elseif not (R.OpenDeveloperLab and R.OpenDeveloperLab("")) then
+        R.Print("The Developer Lab is not installed.")
+    end
 end

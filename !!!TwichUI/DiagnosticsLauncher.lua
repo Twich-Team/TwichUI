@@ -76,6 +76,11 @@ function L.Open(tab)
     return true
 end
 
+-- The Performance tab of the Support Center, where checks are recorded and read; the window when there is no tab.
+function R.OpenPerformance()
+    if R.Support and R.Support.Open then R.Support.Open(nil, "performance") else L.Open() end
+end
+
 local function MapAfterCombat()
     R:Off("PLAYER_REGEN_ENABLED", MapAfterCombat)
     L.OpenMap()

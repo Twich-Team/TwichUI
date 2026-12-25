@@ -15,10 +15,10 @@
 --     (MenuStyle, with EllesmereUI's borders drawn on frames of their own), the icons and the text. Opacity and
 --     dimming are the skin's, so they change in combat too.
 --   * The sample (Preview) is a separate, ordinary list of made-up names that does nothing when clicked. While it is
---     shown, and EllesmereUI's Unlock Mode isn't in charge of the place, you drag it to move the list. It closes when
+--     shown, you drag it to move the list. It closes when
 --     combat starts.
--- The place is the list's centre (BB.Place) or, while EllesmereUI's Unlock Mode is in charge, wherever its stand-in
--- is (Unlock.lua); the list is always as tall as its most rows, so it does not jump as names come and go.
+-- The place is the list's centre (BB.Place); the list is always as tall as its most rows, so it does not jump as
+-- names come and go.
 
 local R = TwichUI
 local BB, S, W = R.BuffBack, R.BuffBackSpells, R.BuffBackWatch
@@ -45,7 +45,6 @@ local counts = { renders = 0, arms = 0, built = 0 }
 
 local function InCombat() return InCombatLockdown and InCombatLockdown() and true or false end
 local Plain = W.Plain
-local function Unlock() return R.BuffBackUnlock end
 
 ---------------------------------------------------------------------------
 -- Colors, fonts, icons
@@ -288,14 +287,7 @@ end
 ---------------------------------------------------------------------------
 -- The lists and their place
 ---------------------------------------------------------------------------
-local function Offset()
-    local U = Unlock()
-    if U and U.Offset then
-        local x, y = U.Offset()
-        if x then return x, y end
-    end
-    return BB.Place()
-end
+local function Offset() return BB.Place() end
 
 local function Place(frame)
     local scale = BB.Get("scale") / 100
@@ -428,8 +420,7 @@ local function BuildSample()
     sample.hint = sample:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     sample.hint:SetPoint("BOTTOM", sample, "TOP", 0, 4)
     sample:SetScript("OnDragStart", function(self)
-        local U = Unlock()
-        if InCombat() or (U and U.Drives()) then return end
+        if InCombat() then return end
         self:StartMoving()
     end)
     sample:SetScript("OnDragStop", SaveDrag)
@@ -504,9 +495,7 @@ end
 local function DrawSample()
     if not (sample and previewing) then return end
     Place(sample)
-    local U = Unlock()
-    local moving = not (U and U.Drives())
-    sample.hint:SetText(moving and "Return the Favor (a sample): drag to move it" or "Return the Favor (a sample): move it in EllesmereUI's Unlock Mode")
+    sample.hint:SetText("Return the Favor (a sample): drag to move it")
     DrawSampleRows(sample, sampleRows)
 end
 
@@ -535,8 +524,6 @@ function L.Previewing() return previewing end
 -- what: "entries", "fade", "combat", "combatStart", "arm", "where", "switch", "settings" (from Watch.lua) or a BB change.
 function L.Changed(what)
     if what == "switch" then
-        local U = Unlock()
-        if U and U.Refresh then U.Refresh() end
         if previewing and not W.Enabled() then L.Preview(false) end
     end
     if what == "combatStart" then
@@ -563,7 +550,7 @@ function L.Changed(what)
     Render()
 end
 
--- The place may have changed (EllesmereUI's stand-in moved). Out of combat; in combat it waits.
+-- The place may have changed. Out of combat; in combat it waits.
 function L.Reposition()
     if previewing and sample then Place(sample) end
     if not list then return true end
@@ -573,8 +560,6 @@ function L.Reposition()
 end
 
 BB.Subscribe(function(what)
-    local U = Unlock()
-    if U and U.Refresh then U.Refresh() end
     if what == "place" then L.Reposition() return end
     L.Changed("settings")
 end)

@@ -117,17 +117,22 @@ end
 -- Art keeps its own shape at any bar width: it is repeated along the bar, never stretched. A drifting layer is
 -- one tile longer than the bar, starts a tile off the end it drifts from, and travels exactly one tile.
 local TILE=8 -- width of the source art in bar heights
-local function Repeat(tex,file,width,height,flipX,flipY)
+-- Layers drawn at different sizes repeat at different distances, so a wide bar never shows one pattern stamped
+-- along it. An enlarged layer keeps its shape: the bar shows the middle of its height.
+local SPREAD={counter=1.25,motes=1.375}
+local function Repeat(tex,file,width,height,flipX,flipY,spread)
     tex:SetTexture(ROOT..file,"REPEAT","CLAMPTOBLACKADDITIVE")
-    local u=width/(height*TILE)
-    tex:SetTexCoord(flipX and u or 0,flipX and 0 or u,flipY and 1 or 0,flipY and 0 or 1)
+    spread=spread or 1
+    local u=width/(height*TILE*spread)
+    local v=(1-1/spread)/2
+    tex:SetTexCoord(flipX and u or 0,flipX and 0 or u,flipY and 1-v or v,flipY and v or 1-v)
 end
-local function Scroll(tex,bar,file,w,h,fromRight,flipX,flipY)
-    local tile=h*TILE
+local function Scroll(tex,bar,file,w,h,fromRight,flipX,flipY,spread)
+    local tile=h*TILE*(spread or 1)
     tex:ClearAllPoints()
     tex:SetSize(w+tile,h)
     tex:SetPoint("TOPLEFT",bar,"TOPLEFT",fromRight and 0 or -tile,0)
-    Repeat(tex,file,w+tile,h,flipX,flipY)
+    Repeat(tex,file,w+tile,h,flipX,flipY,spread)
 end
 -- Creates the layers once and styles them. Called before native access restrictions, and by the preview.
 function E.Apply(regions,width,style,polarity)
@@ -210,8 +215,8 @@ function E.Apply(regions,width,style,polarity)
 
     local second=theme=="arcane" and "shadow" or "arcane"
     Scroll(fx.filaments,bar,[[ink\wisps_]]..theme..".tga",w,h,reverse)
-    Scroll(fx.counter,bar,[[ink\wisps_]]..second..".tga",w,h,not reverse,false,true) -- upside down, so the two never line up
-    Scroll(fx.motes,bar,[[ink\motes.tga]],w,h,reverse)
+    Scroll(fx.counter,bar,[[ink\wisps_]]..second..".tga",w,h,not reverse,false,true,SPREAD.counter) -- upside down, so the two never line up
+    Scroll(fx.motes,bar,[[ink\motes.tga]],w,h,reverse,false,false,SPREAD.motes)
     Scroll(fx.deep,bar,[[ink\motes.tga]],w,h,reverse,true,true)
     Tint(fx.filaments,.22); fx.filaments:SetAlpha(gain*(.55+.45*calm))
     Tint(fx.counter,.05); fx.counter:SetAlpha(gain*.45*full)
@@ -306,8 +311,8 @@ function E.Animations(regions)
     if not s.minimal then
         local tile=h*TILE
         Keep(Drift(fx.filaments,direction*tile,0,3.2*pace))
-        Keep(Drift(fx.counter,-direction*tile,0,5*pace))
-        Keep(Drift(fx.motes,direction*tile,0,2.4*pace))
+        Keep(Drift(fx.counter,-direction*tile*SPREAD.counter,0,5*pace*SPREAD.counter))
+        Keep(Drift(fx.motes,direction*tile*SPREAD.motes,0,2.4*pace*SPREAD.motes))
         Keep(Drift(fx.deep,direction*tile,0,4.5*pace))
         Keep(Drift(fx.filaments,0,h*.14,1.7*pace,"BOUNCE"))
         Keep(Drift(fx.motes,0,h*.18,1.2*pace,"BOUNCE"))

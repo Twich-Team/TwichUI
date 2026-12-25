@@ -420,6 +420,25 @@ function A.Show(kind, title, sub, pvpText, pvpType, preview, pinned)
     return true
 end
 
+-- A card of its own inside `parent`, saying a made-up place: the same frame and look as a real one, so a settings
+-- page can show it. The card on screen is left alone.
+function A.CreateSample(parent)
+    local live = card
+    Build()
+    local sample = card
+    local ok, err = pcall(Fill, "zone", "Sample Vale", "A made-up place for previews")
+    card = live
+    if not ok then R.Fault("arrival sample", err) end
+    sample:SetParent(parent)
+    sample:SetFrameStrata(parent:GetFrameStrata())
+    sample:SetFrameLevel(parent:GetFrameLevel() + 2)
+    sample:ClearAllPoints()
+    sample:SetPoint("CENTER")
+    sample:SetAlpha(1)
+    sample:Show()
+    return sample
+end
+
 -- Asks the coordinator to show a card. Only the latest place matters, so a newer zone change (which
 -- bumps `pending`) makes a card still waiting its turn stale, and a newer card replaces an older one.
 local function Present(kind, title, sub, pvpText, pvpType)

@@ -363,7 +363,7 @@ if view == "sweepLab" then
             local bg = panel:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints()
             bg:SetColorTexture(column == 3 and 0.35 or 0, column == 3 and 0.35 or 0, column == 3 and 0.35 or 0, 1)
             if column == 2 then
-                bg:SetTexture(R.PATH .. [[media\loot\victory\loot_won_frame.tga]]); bg:SetTexCoord(0.12, 0.88, 0.25, 0.65)
+                bg:SetColorTexture(0.13, 0.09, 0.06, 1)
             elseif column == 4 then
                 for y = 0, 32 do for x = 0, 9 do
                     local tile = panel:CreateTexture(nil, "BACKGROUND"); tile:SetSize(20, 20); tile:SetPoint("TOPLEFT", x * 20, -y * 20)

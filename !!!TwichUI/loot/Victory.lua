@@ -104,7 +104,6 @@ local UV = {
     laurel_left = { 30 / 128, 77 / 128, 14 / 128, 91 / 128 },
     laurel_right = { 41 / 128, 91 / 128, 13 / 128, 89 / 128 },
     rim_glint = { 0, 1, 20 / 64, 45 / 64 },
-    badge_backing = { 0, 1, 8 / 64, 58 / 64 },
     halo_uncommon = { 12 / 256, 244 / 256, 12 / 256, 244 / 256 },
     halo_rare = { 12 / 256, 244 / 256, 12 / 256, 244 / 256 },
     halo_epic = { 12 / 256, 244 / 256, 12 / 256, 244 / 256 },
@@ -245,53 +244,39 @@ end
 
 local function Texture(parent, name, w, h, layer, blend)
     local t = parent:CreateTexture(nil, layer or "ARTWORK")
-    if t:SetTexture((name:find("^fx_") and FX or ART) .. name .. ".tga") == false then error("Missing loot victory texture: " .. name) end
+    if t:SetTexture((name:find("^fx_") and FX or ART) .. name) == false then error("Missing loot victory texture: " .. name) end
     t:SetSize(w, h); t:SetBlendMode(blend or "BLEND")
     if UV[name] then t:SetTexCoord(unpack(UV[name])) end
     return t
 end
 local ItemName = C.FitItemName
-local function Font(parent, size, serif)
+local function Font(parent, size, role, tone)
     local f = parent:CreateFontString(nil, "OVERLAY")
-    f:SetFont(STANDARD_TEXT_FONT, size, "")
-    if R.CraftLook and R.CraftLook.Font then R.CraftLook.Font(f, size, false, serif and "serif" or nil) end
-    f:SetTextColor(0.93, 0.87, 0.75); f:SetJustifyH("LEFT"); f:SetJustifyV("MIDDLE")
+    C.Look.Font(f, size, role)
+    local c = C.Look.Context()
+    if c then f:SetTextColor(c:Color(tone or "bodyText")) else f:SetTextColor(0.93, 0.87, 0.75) end
+    f:SetJustifyH("LEFT"); f:SetJustifyV("MIDDLE")
     f:SetWordWrap(false); f:SetMaxLines(1)
-    f:SetShadowColor(0.035, 0.022, 0.014, 0.9); f:SetShadowOffset(1, -1)
     return f
 end
--- Preserve all four painted corners and both horizontal separators. Only the
--- leather strips inside the header/footer gain height, by 10/8 reference pixels.
-local function FrameArtwork(parent)
-    local base = CreateFrame("Frame", nil, parent)
-    base:SetAllPoints(); base:SetFrameLevel(parent:GetFrameLevel())
-    local xs, ys = { 0, 80, 944, 1024 }, { 0, 80, 108, 350, 364, 444 }
-    local dx = { 0, 80 * 460 / 1024, 944 * 460 / 1024, 460 }
-    local dy = { 0, 80 * 200 / 444, 108 * 200 / 444 + 10, 350 * 200 / 444 + 10, 364 * 200 / 444 + 18, V.HEIGHT }
-    base.pieces = {}
-    for row = 1, 5 do
-        for column = 1, 3 do
-            local t = Texture(base, "loot_won_frame", dx[column + 1] - dx[column], dy[row + 1] - dy[row], "BACKGROUND")
-            t:SetPoint("TOPLEFT", base, "TOPLEFT", dx[column], -dy[row])
-            t:SetTexCoord(xs[column] / 1024, xs[column + 1] / 1024, ys[row] / 512, ys[row + 1] / 512)
-            base.pieces[#base.pieces + 1] = t
-        end
+-- The Design Studio's framed panel, with its warm bronze material and divider as the header the celebration sits on.
+local function Surface(parent, height, band)
+    local base = C.Look.Panel(parent)
+    base:SetSize(460, height); base:SetPoint("TOPLEFT")
+    base:SetFrameLevel(parent:GetFrameLevel())
+    local c = C.Look.Context()
+    if c and band then
+        local header = CreateFrame("Frame", nil, base)
+        header:SetPoint("TOPLEFT", 6, -6); header:SetPoint("TOPRIGHT", -6, -6); header:SetHeight(band - 6)
+        header:SetFrameLevel(base:GetFrameLevel())
+        C.Look.Material(header, "warm_charcoal_bronze")
+        local line = R.DesignComponents.Divider(c, base)
+        line:SetPoint("TOPLEFT", 16, -band); line:SetPoint("TOPRIGHT", -16, -band)
     end
     return base
 end
-local function MiniArtwork(parent)
-    local base = CreateFrame("Frame", nil, parent); base:SetSize(460, V.MINI_HEIGHT); base:SetPoint("TOPLEFT")
-    base:SetFrameLevel(parent:GetFrameLevel())
-    local xs, dx = { 0, 80, 944, 1024 }, { 0, 24, 436, 460 }
-    local rows = { { 0, 80, 0, 24 }, { 130, 330, 24, 56 }, { 364, 444, 56, 80 } }
-    for _, row in ipairs(rows) do for col = 1, 3 do
-        local t = Texture(base, "loot_won_frame", dx[col + 1] - dx[col], row[4] - row[3], "BACKGROUND")
-        t:SetPoint("TOPLEFT", base, "TOPLEFT", dx[col], -row[3])
-        t:SetTexCoord(xs[col] / 1024, xs[col + 1] / 1024, row[1] / 512, row[2] / 512)
-    end end
-    return base
-end
 local function SizeFont(label, size)
+    if C.Look.Context() then return end   -- the design tokens set the sizes
     local file, _, flags = label:GetFont()
     if file then label:SetFont(file, size, flags or "") end
 end
@@ -320,10 +305,10 @@ local function Layout(f, compact)
         edge:ClearAllPoints(); edge:SetPoint("TOPLEFT", ex + (i == 4 and ew - 1 or 0), -(ey + (i == 2 and ew - 1 or 0)))
         edge:SetSize(i <= 2 and ew or 1, i <= 2 and 1 or ew)
     end
-    ex, ey, ew = ex - 1, ey - 1, ew + 2
-    for i, edge in ipairs(f.outerEdges) do
-        edge:ClearAllPoints(); edge:SetPoint("TOPLEFT", ex + (i == 4 and ew - 1 or 0), -(ey + (i == 2 and ew - 1 or 0)))
-        edge:SetSize(i <= 2 and ew or 1, i <= 2 and 1 or ew)
+    if f.socket then
+        -- the brass frames the quality edges: its aperture is the art's inner 52 of 64
+        local out = math.ceil(ew * 6 / 52)
+        f.socket:ClearAllPoints(); f.socket:SetPoint("TOPLEFT", ex - out, -(ey - out)); f.socket:SetSize(ew + 2 * out, ew + 2 * out)
     end
     f.name:ClearAllPoints(); f.name:SetPoint("TOPLEFT", compact and 145 or 120, compact and -18 or -84)
     f.name:SetSize(compact and 260 or 300, 24); SizeFont(f.name, compact and 17 or 19)
@@ -358,8 +343,8 @@ local function Build(card)
     card.victory = f -- retain partial builds so missing assets cannot grow the pool on retry
     f:SetSize(460, V.HEIGHT); f:SetScale(384 / 460); f:SetPoint("TOPLEFT")
     f:SetFrameLevel(card.body:GetFrameLevel() + 4)
-    f.base = FrameArtwork(f)
-    f.miniBase = MiniArtwork(f)
+    f.base = Surface(f, V.HEIGHT, 76)
+    f.miniBase = Surface(f, V.MINI_HEIGHT)
     f.atmosphere = CreateFrame("Frame", nil, f); f.atmosphere:SetAllPoints()
     f.atmosphere:SetFrameLevel(f:GetFrameLevel() + 1); f.atmosphere:EnableMouse(false)
     f.headerHaze = Texture(f.atmosphere, "fx_header_haze", 312, 65, "BACKGROUND", "ADD"); At(f.headerHaze, f, 230, 41)
@@ -370,13 +355,13 @@ local function Build(card)
     f.radiance = Texture(f.atmosphere, "fx_emblem_burst", 150, 98, "ARTWORK", "ADD"); At(f.radiance, f, 230, 24)
     f.header = CreateFrame("Frame", nil, f); f.header:SetSize(460, 80)
     f.header:SetFrameLevel(f:GetFrameLevel() + 6)
-    f.title = Font(f.header, 24, true); f.title:SetText("YOU WON!")
+    f.title = Font(f.header, 24, "windowTitle", "accentText"); f.title:SetText("YOU WON!")
     -- Measure real client font metrics so the laurels bracket the words closely
     -- and symmetrically. The title stays centered at x230 at every font fallback.
     f.title:SetSize(math.min(204, math.max(112, f.title:GetStringWidth() + 4)), 30)
     f.title:SetPoint("TOP", f.header, "TOP", 0, -24)
-    f.title:SetJustifyH("CENTER"); f.title:SetTextColor(0.93, 0.79, 0.50)
-    f.miniTitle = Font(f.header, 13, true); f.miniTitle:SetText("WON!"); f.miniTitle:SetMaxLines(1)
+    f.title:SetJustifyH("CENTER")
+    f.miniTitle = Font(f.header, 13, "gameplayName", "accentText"); f.miniTitle:SetText("WON!"); f.miniTitle:SetMaxLines(1)
     f.miniTitle:SetSize(54, 24); At(f.miniTitle, f.header, 52, 38); f.miniTitle:SetJustifyH("CENTER")
     f.laurels = { Texture(f.header, "laurel_left", 19, 31), Texture(f.header, "laurel_right", 20, 31) }
     f.laurels[1]:SetPoint("RIGHT", f.title, "LEFT", -8, 0)
@@ -392,19 +377,20 @@ local function Build(card)
     for i, pos in ipairs({ { 45, -92, 54, 1 }, { 45, -145, 54, 1 }, { 45, -92, 1, 54 }, { 98, -92, 1, 54 } }) do
         local e = f.content:CreateTexture(nil, "OVERLAY"); e:SetPoint("TOPLEFT", pos[1], pos[2]); e:SetSize(pos[3], pos[4]); f.edges[i] = e
     end
-    f.outerEdges = {}
-    for i, pos in ipairs({ { 44, -91, 56, 1 }, { 44, -146, 56, 1 }, { 44, -91, 1, 56 }, { 99, -91, 1, 56 } }) do
-        local edge = f.content:CreateTexture(nil, "BORDER")
-        edge:SetPoint("TOPLEFT", pos[1], pos[2]); edge:SetSize(pos[3], pos[4])
-        edge:SetColorTexture(0.53, 0.40, 0.24, 1); f.outerEdges[i] = edge
-    end
-    f.name = Font(f.content, 19, true); f.name:SetPoint("TOPLEFT", 120, -84); f.name:SetSize(300, 24)
-    f.sub = Font(f.content, 14, true); f.sub:SetPoint("TOPLEFT", 120, -112); f.sub:SetSize(300, 18)
-    f.method = Font(f.content, 14, true); f.method:SetPoint("TOPLEFT", 120, -134); f.method:SetSize(300, 20)
-    f.sub:SetTextColor(0.82, 0.77, 0.66); f.method:SetTextColor(0.82, 0.77, 0.66)
-    f.badge = Texture(f.content, "badge_backing", 148, 29); At(f.badge, f, 230, 184)
-    f.upgrade = Font(f.content, 14); f.upgrade:SetPoint("CENTER", f.badge, "CENTER"); f.upgrade:SetSize(140, 22)
+    f.socket = C.Look.Art(f.content, "Gameplay/icon_socket_antique_brass", "OVERLAY", 1)
+    f.name = Font(f.content, 19, "sectionTitle"); f.name:SetPoint("TOPLEFT", 120, -84); f.name:SetSize(300, 24)
+    f.sub = Font(f.content, 14, "body", "supportText"); f.sub:SetPoint("TOPLEFT", 120, -112); f.sub:SetSize(300, 18)
+    f.method = Font(f.content, 14, "body", "supportText"); f.method:SetPoint("TOPLEFT", 120, -134); f.method:SetSize(300, 20)
+    f.badge = CreateFrame("Frame", nil, f.content); f.badge:SetSize(148, 29); At(f.badge, f, 230, 184)
+    f.upgrade = Font(f.badge, 14, "supporting", "accentText"); f.upgrade:SetPoint("CENTER", f.badge, "CENTER"); f.upgrade:SetSize(140, 22)
     f.upgrade:SetJustifyH("CENTER"); f.upgrade:SetText("Potential Upgrade")
+    if C.Look.Context() then
+        local chip = C.Pill(f.badge)   -- the same info chip as the roll card's
+        chip:Set("Potential upgrade", "upgrade", "gold")
+        chip:SetPoint("CENTER")
+        chip:SetScale(460 / 384)   -- the card is drawn at 384/460; the chip stays the size the roll card draws it
+        f.upgrade:SetAlpha(0)
+    end
     f.upgradeIcon = f.content:CreateTexture(nil, "OVERLAY"); f.upgradeIcon:SetSize(14, 14)
     f.upgradeIcon:SetTexture(R.PATH .. [[media\loot\upgrade]]); At(f.upgradeIcon, f, 288, 55)
     f.upgradeHit = CreateFrame("Frame", nil, f.content); f.upgradeHit:SetSize(24, 24); At(f.upgradeHit, f, 288, 55)
@@ -491,7 +477,7 @@ function V.Draw(card, entry)
         edge:SetColorTexture(qc[1] * 0.45 + 0.58 * 0.55, qc[2] * 0.45 + 0.43 * 0.55, qc[3] * 0.45 + 0.24 * 0.55, 1)
     end
     local halos = { [2] = "uncommon", [3] = "rare", [4] = "epic", [5] = "legendary" }
-    f.halo:SetTexture(halos[entry.quality] and ART .. "halo_" .. halos[entry.quality] .. ".tga" or nil)
+    f.halo:SetTexture(halos[entry.quality] and ART .. "halo_" .. halos[entry.quality] or nil)
     f.halo:SetTexCoord(unpack(UV.halo_uncommon)) -- same painted bounds in all four supplied rings
     f.hasHalo = halos[entry.quality] ~= nil
     f.haloRest = f.hasHalo and 0.42 or 0

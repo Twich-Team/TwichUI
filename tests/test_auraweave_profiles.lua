@@ -28,7 +28,6 @@ Check(entry.auraweave.x==nil and entry.auraweave.anchor==nil,"sharing retains re
 Check(entry.auraweave.helpfulHiddenSpells==nil and entry.auraweave.harmfulHiddenSpells==nil,
     "common sharing excludes exact spell-ID module-only lists")
 Check(entry.helpful==nil,"common sharing does not materialize sparse group overrides")
-Check(C.Export():find("helpful.height=22",1,true),"module export carries sparse group override")
 Check(R.Profiles.Duplicate("Auraweave copy"),"duplicate existing profile path")
 Check(not C.CanUndo(),"duplicate clears prior profile history")
 Check(C.Get("height","helpful")==22,"duplicate includes group appearance")
@@ -48,16 +47,16 @@ env.combat=true
 Check(not R.Profiles.Switch(original),"existing profile combat guard preserved")
 Check(not env.LOADED.TwichUI_Settings,"profiles/config never require settings addon")
 env.combat=false
--- Whole-setup sharing deliberately carries the original basic scalar
--- inventory. New Studio data remains local there, but complete in module wire.
-local common=R.TwichConfig.Build({all=true}).groups.auraweave.auraweave
-local module=assert(C.PreviewImport(C.Export()))
-Check(module.all.fontColor=="80123456" and module.all.nameFontFamily=="Personal Font"
-    and module.helpful.durationFontColor=="FF79CDEB","complete module export preserves advanced typography and sparse colors")
+-- TwichUI 2.5 counts the first group's values, so it keeps the original basic
+-- inventory. The rest of the Studio design travels in groups of its own.
+local built=R.TwichConfig.Build({all=true}).groups
+local common,studio=built.auraweave.auraweave,built.auraweaveStudio.auraweave
+Check(studio.fontColor=="80123456" and studio.nameFontFamily=="Personal Font","sharing carries the advanced typography")
 for key in pairs(C.DEFAULTS) do
-    if C.LEGACY_DEFAULTS[key]==nil then
-        Check(common[key]==nil and R.TwichConfig.LOCAL["ui.auraweave."..key]~=nil,
-            "new Studio field classified module-only in common sharing: "..key)
+    if C.LEGACY_DEFAULTS[key]==nil and not C.ID_LISTS[key] then
+        local stays=R.TwichConfig.LOCAL["ui.auraweave."..key]=="place"
+        Check(common[key]==nil and (studio[key]==nil)==stays,
+            "new Studio field travels in its own group unless it is a place: "..key)
     end
 end
 for _,key in ipairs({"height","border","onlyMine","helpfulLimit","fontSize","motion"}) do
@@ -69,7 +68,7 @@ for _,key in ipairs({"fontFamily","fillTexture","nameFontFamily","durationFontFa
         raw.groups.auraweave.auraweave[key]=value
         local accepted=R.TwichConfig.CleanEntry(raw)
         Check(accepted.status=="ok" and accepted.groups.auraweave and accepted.groups.auraweave.auraweave[key]==nil,
-            "common transport ignores module-only media without rejecting basic settings: "..key)
+            "the basic group ignores Studio media without rejecting basic settings: "..key)
     end
 end
 local rules=R.TwichConfig.Build({all=true})
@@ -77,9 +76,9 @@ rules.groups.auraweave.auraweave.helpfulHiddenSpells="17"
 rules.groups.auraweave.auraweave.harmfulHiddenSpells="589"
 local cleanRules=R.TwichConfig.CleanEntry(rules)
 Check(cleanRules.groups.auraweave and cleanRules.groups.auraweave.auraweave.helpfulHiddenSpells==nil
-    and cleanRules.groups.auraweave.auraweave.harmfulHiddenSpells==nil,"global imports cannot override module-only exact ID lists")
+    and cleanRules.groups.auraweave.auraweave.harmfulHiddenSpells==nil,"the basic group cannot carry the exact ID lists")
 R.TwichConfig.Apply(rules)
-Check(C.Get("helpfulHiddenSpells")=="17,139" and C.Get("harmfulHiddenSpells")=="589","common import preserves recipient exact ID configuration")
+Check(C.Get("helpfulHiddenSpells")=="17,139" and C.Get("harmfulHiddenSpells")=="589","importing the same design keeps the exact ID lists")
 local incoming=R.TwichConfig.Build({all=true})
 incoming.groups.auraweave.auraweave.height=31
 env.TwichUIDB.ui.auraweave={version=C.VERSION+1,height=28,helpful=false}
@@ -107,8 +106,9 @@ local combined=FT.Build({all=true})
 local cleanCombined=FT.CleanEntry(combined)
 Check(cleanCombined.status=="ok" and cleanCombined.groups.auraweave~=nil,
     "full settings export cleans its own expanded Auraweave transport: "..tostring(cleanCombined.why))
-Check(cleanCombined.groups.auraweave.auraweave.fontColor==nil and FT.LOCAL["ui.auraweave.fontColor"]~=nil,
-    "combined transport explicitly leaves advanced ARGB typography module-only")
+Check(cleanCombined.groups.auraweave.auraweave.fontColor==nil
+    and cleanCombined.groups.auraweaveStudio.auraweave.fontColor~=nil,
+    "combined transport carries advanced ARGB typography outside the group TwichUI 2.5 counts")
 Check(cleanCombined.groups.auraweave.auraweave.height==FC.Get("height"),"combined transport preserves basic appearance")
 Check(FT.Plan(combined).ok,"combined transport can be reviewed")
 FC.Set("x",88); FC.Set("helpfulHiddenSpells","17,139")
@@ -120,11 +120,25 @@ local incomingQuiet=not full.TwichUI:Enabled("quietLogin")
 combined.groups.general.modules.quietLogin=incomingQuiet
 local applied,applyWhy=FT.Apply(combined)
 Check(applied,"combined transport still applies through actual sharing: "..tostring(applyWhy))
-Check(FC.Get("x")==88 and FC.Get("helpfulHiddenSpells")=="17,139","combined import retains local position and exact ID exclusions")
-Check(full.TwichUI:Enabled("quietLogin")==incomingQuiet,"another common group still applies when module-only Auraweave values arrive")
-Check(FC.Get("fontColor")=="80402010" and FC.Get("nameFontFamily")=="Recipient Font" and FC.Get("nameStyle")
-    and FC.Get("nameFontSize","harmful")==14,"common import cannot overwrite advanced root/scoped typography")
-local complete=assert(FC.PreviewImport(FC.Export()))
-Check(complete.all.fontColor=="80402010" and complete.all.nameFontFamily=="Recipient Font"
-    and complete.harmful.nameFontSize==14,"complete module wire retains advanced fields after common import")
+Check(FC.Get("x")==88,"combined import keeps the recipient's placement")
+Check(full.TwichUI:Enabled("quietLogin")==incomingQuiet,"another common group applies alongside the Studio design")
+Check(FC.Get("helpfulHiddenSpells")=="none" and FC.Get("fontColor")=="FFF5F0E0" and FC.Get("nameFontFamily")=="readable",
+    "the Studio group brings the sender's design; the basic group's injected values are ignored")
+Check(FC.Get("nameFontSize","harmful")==14,"the recipient's own sparse looks are kept when the sender has none")
+-- Sharing only Auraweave, as its page's Share button does: every group of the page, into a fresh client.
+do
+    local from,to=SettingsClient({name="AuraweaveSharer"}),SettingsClient({name="AuraweaveReceiver"})
+    local A,B=from.TwichUI.AuraweaveConfig,to.TwichUI.AuraweaveConfig
+    local root={customSpells="139/h/holy/FFAABBCC",helpfulHiddenSpells="17",harmfulHiddenSpells="589",defaultsShown="food",
+        playerAddedSpells="1243,139",playerRemovedSpells="17",playerEnabled=true,playerHarmful=true,playerHelpfulLimit=5,height=22,fontSize=14}
+    for key,value in pairs(root) do Check(A.Set(key,value),"sender sets "..key) end
+    A.Set("height",26,"player"); A.Set("fillOpacity",40,"harmful")
+    local selection={}
+    for _,g in ipairs(from.TwichUI.TwichConfig.GroupList()) do selection[g.id]=g.page=="auraweave" end
+    local only=from.TwichUI.TwichConfig.Build({selection=selection})
+    local applied,why=to.TwichUI.TwichConfig.Apply(only)
+    Check(applied,"an Auraweave-only share applies: "..tostring(why))
+    for key,value in pairs(root) do Check(B.Get(key)==value,"Auraweave share carries "..key) end
+    Check(B.Get("height","player")==26 and B.Get("fillOpacity","harmful")==40,"Auraweave share carries player and debuff looks")
+end
 print("PASSED: Auraweave profile integration: "..checks.." checks")

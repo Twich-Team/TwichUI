@@ -104,8 +104,6 @@ function D.OpenStudio()
     end
     local lab = R.TestLab
     if not (lab and lab.DesignStudio) then R.Print("Install the matching Design Studio Test Lab build."); return true end
-    local window = lab.Window and lab.Window.Frame()
-    if window then window:Hide() end
     lab.DesignStudio.Show()
     return true
 end
@@ -119,14 +117,14 @@ function D.RunLabCommand(command)
         R.Print("Install the development Test Lab addon for native review."); return false
     end
     if InCombatLockdown and InCombatLockdown() then R.Print("Start native review outside combat."); return false end
-    if not (R.TestLab and R.TestLab.Window) then
+    if not (R.TestLab and R.TestLab.Live) then
         local ok,loaded,reason=pcall(addons.LoadAddOn,name)
         if not ok or not loaded then
             R.Print("Test Lab could not load (%s).",tostring(ok and reason or loaded)); return false
         end
     end
     local dispatch=SlashCmdList and SlashCmdList.TWICHUILAB
-    if not (R.TestLab and R.TestLab.Window and dispatch) then
+    if not (R.TestLab and R.TestLab.Live and dispatch) then
         R.Print("The installed Test Lab build has no command dispatcher."); return false
     end
     dispatch(command or "")

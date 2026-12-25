@@ -31,6 +31,7 @@ local SOUNDS = {
     ["TwichUI Map Pin"]  = "TwichUI_MapPin.mp3",
     ["TwichUI Drums"]    = "TwichUI_Drums.mp3",
     ["TwichUI Success"]  = "TwichUI_Success.mp3",
+    ["TwichUI Error"]    = "TwichUI_Error.ogg",
 }
 -- The supplied Quiet Forged interaction sounds use the same media authority.
 -- Their categories are separate from gameplay-alert choices, and the optional

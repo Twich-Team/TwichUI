@@ -561,6 +561,8 @@ function E.ammoWorkspace(parent,width,height,w,env)
         interior:ClearAllPoints();interior:SetPoint("TOPLEFT",1,-1);interior:SetPoint("BOTTOMRIGHT",-1,1)
         C.RowState(w.ctx,row,{variant="category"})
         row.icon=row:CreateTexture(nil,"ARTWORK");U.Place(row.icon,row,10,11,32,32)
+        -- the gallery's brass socket around the item, as on every Foresight picture
+        local rim=C.Frame(w.ctx,"Frame",row);U.Place(rim,row,7,8,38,38);U.RuleStudio.Brass(w.ctx,rim)
         row.label=U.Text(row,"","controlLabel",51,7,rowWidth-258)
         row.ref=U.Text(row,"","caption",51,30,rowWidth-258)
         row.label:SetMaxLines(1);row.ref:SetMaxLines(1)

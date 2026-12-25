@@ -20,14 +20,15 @@ local legacy = {
     maxDuration=86400, helpfulLimit=12, harmfulLimit=1, sort="name", descending=true,
     anchor="manual", matchWidth=false, width=301, x=-77, y=0, grow="down", scale=150,
 }
-local function Wire(version, all, helpful, harmful)
-    local out={"TUI-AURAWEAVE:"..version}
-    for _, scope in ipairs({"all", "helpful", "harmful"}) do
-        local values = scope=="all" and all or scope=="helpful" and helpful or harmful
-        local keys={}; for key in pairs(values or {}) do keys[#keys+1]=key end; table.sort(keys)
-        for _, key in ipairs(keys) do out[#out+1]=scope.."."..key.."="..tostring(values[key]) end
+local function Dump(C)
+    local out={}
+    for _,scope in ipairs({"all","helpful","harmful","player"}) do
+        for key in pairs(C.DEFAULTS) do
+            if scope=="all" or C.SCOPED[key] then out[#out+1]=scope.."."..key.."="..tostring(C.Get(key,scope)) end
+        end
     end
-    return table.concat(out, "\n")
+    table.sort(out)
+    return table.concat(out,"\n")
 end
 local C, env = Fixture()
 Equal(C.VERSION, 2, "agreed schema v2")
@@ -36,33 +37,11 @@ Equal(C.Get("warningSeconds"), 3, "low-time warning default")
 Check(C.Get("lowTimeColorEnabled") and C.Get("lowTimeColor")=="FFE8C88F", "native low-time color defaults")
 Equal(env.TwichUIDB.ui.auraweave, nil, "default reads do not create a store")
 
-local wire=Wire(1, legacy, {icon=true, backgroundOpacity=0}, {border=true})
-local prepared, why=C.PreviewImport(wire)
-Check(prepared, why)
-Equal(prepared.version, C.VERSION, "legacy prepared import is upgraded")
-for key, value in pairs(legacy) do Equal(prepared.all[key], value, "legacy wire preserves "..key) end
-Equal(prepared.all.groupSpacing, 4, "legacy wire fills new defaults")
-Equal(prepared.all.durationFormat, "native", "legacy wire fills native formatter")
-Check(prepared.helpful.icon and prepared.helpful.backgroundOpacity==0 and prepared.harmful.border,
-    "legacy wire preserves sparse overrides including zero")
-Equal(prepared.helpful.fillColor, nil, "new defaults do not materialize scoped overrides")
-Equal(env.TwichUIDB.ui.auraweave, nil, "import review never creates/migrates saved data")
-Check(C.Import(prepared), "legacy prepared import applies")
-Equal(C.Get("x"), -77, "legacy position preserved")
-Check(not C.Get("onlyMine") and not C.Get("helpful") and not C.Get("harmful"), "legacy false filters preserved")
-Check(C.Undo(), "whole migrated import is one undo action")
-Equal(C.Get("x"), 0, "undo restores old defaults")
-Check(not C.CanUndo() and C.Redo(), "single action redo")
-local canonical=C.Export()
-Check(canonical:match("^TUI%-AURAWEAVE:2\n"), "exports use current wire schema")
-Check(C.Import(assert(C.PreviewImport(canonical))), "v2 export round-trips")
-Equal(C.Export(), canonical, "round-trip is deterministic")
-
 local old={version=1, appearance={helpful={icon=false,spacing=0}, harmful={border=true}}, futureKey={keep=true}}
 for key, value in pairs(legacy) do old[key]=value end
 local unknown=old.futureKey
 local M, e=Fixture(old)
-M.Snapshot(); M.Snapshot("helpful"); M.Export()
+M.Snapshot(); M.Snapshot("helpful"); Dump(M)
 Equal(old.version, 1, "v1 reading/export is virtual, no migration write")
 Equal(old.groupSpacing, nil, "v1 new defaults not persisted by reading")
 Check(not M.Get("helpful") and not M.Get("icon", "helpful") and M.Get("spacing", "helpful")==0,
@@ -73,8 +52,8 @@ Equal(old.appearance.helpful.icon, false, "migration retains scoped false overri
 Equal(old.futureKey, unknown, "migration retains unrelated/unknown stored keys")
 Check(e.TwichUIDB.ui.unrelated.keep and not M.Get("helpful") and M.Get("x")==-77,
     "migration retains other data, disabled filters and placement")
-local once=M.Export(); M.Get("fillOpacity"); M.Snapshot(); M.Set("fillOpacity",45,"harmful")
-Equal(M.Export(), once, "repeated migration/read/no-op is idempotent")
+local once=Dump(M); M.Get("fillOpacity"); M.Snapshot(); M.Set("fillOpacity",45,"harmful")
+Equal(Dump(M), once, "repeated migration/read/no-op is idempotent")
 Check(M.Undo(), "upgrade edit is undoable")
 Equal(M.Get("fillOpacity", "harmful"), 100, "undo restores inherited new default")
 Equal(old.futureKey, unknown, "undo does not traverse/delete unknown data")
@@ -126,28 +105,13 @@ for _, key in ipairs({"iconBorder","fontShadow","edgeGlow","wisps","motes","assi
     Check(not C.Set(key,1,"helpful"), "boolean is strict "..key)
 end
 Check(C.Set("palette","custom","helpful"), "custom palette available")
-local v2=assert(C.PreviewImport(C.Export()))
-for _, key in ipairs(colors) do Equal(v2.helpful[key],C.Get(key,"helpful"), "ARGB round-trip "..key) end
-Check(not C.PreviewImport(wire.."\nall.groupSpacing=4"), "v1 cannot smuggle v2-only fields")
-Check(not C.PreviewImport(wire:gsub("all.height=23\n", "")), "v1 must be complete")
-Check(not C.PreviewImport(wire.."\nall.icon=false"), "duplicate false field rejected")
-Check(not C.PreviewImport(wire.."\nhelpful.x=3"), "global placement cannot enter scope")
-local current=C.Export()
-Check(not C.PreviewImport(current.."\nall.nameFontColor=loadstring('bad')"), "executable-shaped color rejected")
-v2.helpful.lowTimeColor="BAD"
-Check(not C.Import(v2), "prepared v2 values revalidated before applying")
-Equal(C.Export(), current, "bad prepared import leaves all state unchanged")
-
 local F, f=Fixture()
 F.Set("height",25); F.Undo()
 f.TwichUIDB.ui.auraweave={version=F.VERSION+1, height=31, helpful=false, foreign={keep=true}}
 local held=f.TwichUIDB.ui.auraweave
-local exported,exportWhy=F.Export()
-Check(exported==nil and type(exportWhy)=="string","future export cannot serialize fallback defaults as held data")
-Check(F.CanRedo(),"future export refusal preserves existing history")
 for _, fn in ipairs({function() return F.Set("height",18) end, function() return F.Reset("all") end,
     function() return F.Undo() end, function() return F.Redo() end,
-    function() return F.ApplyPreset("minimal") end, function() return F.Import(assert(F.PreviewImport(current))) end}) do
+    function() return F.ApplyPreset("minimal") end}) do
     Check(not fn(), "every future-schema mutation path is held")
     Check(f.TwichUIDB.ui.auraweave==held and held.height==31 and held.helpful==false and held.foreign.keep,
         "future data preserved exactly")
@@ -155,11 +119,6 @@ end
 f.TwichUIDB.ui.auraweave.version=F.VERSION
 Check(F.CanRedo() and F.Redo() and F.Get("height")==25,"history remains available after future hold is lifted")
 f.TwichUI.Persist={IsHeld=function() return true end}
-local persistExport,persistWhy=F.Export()
-Check(persistExport==nil and type(persistWhy)=="string","global persistence hold refuses export")
-Check(F.CanUndo(),"held export does not consume undo history")
-Check(not F.PreviewImport(current:gsub("TUI%-AURAWEAVE:2", "TUI-AURAWEAVE:"..(F.VERSION+1))), "future wire refused")
-
 -- Bounded exact spell IDs are user configuration only. Conditional native
 -- exclusion support never requires discovering/reading a spell from an aura.
 local lists=Fixture()
@@ -172,25 +131,17 @@ for _,key in ipairs({"helpfulHiddenSpells","harmfulHiddenSpells"}) do
     for _,bad in ipairs({"17,17","0","-1","10000000","1.5","1,,2",",1","1,","spell",string.rep("1",101)}) do
         Check(not lists.Set(key,bad),"reject malformed/duplicate/range exact IDs "..key..":"..bad)
     end
-    for _,lineBreak in ipairs({"17\n","17\r","17,\n139"}) do
-        local accepted=lists.Set(key,lineBreak)
-        Check(not accepted or lists.PreviewImport(lists.Export()),"accepted exact-ID text must remain module-wire round-trippable "..key)
-    end
     Check(lists.Set(key,"1,2,3,4,5,6,7,8,9,10,11,12"),"twelve unique IDs supported "..key)
     Check(not lists.Set(key,"1,2,3,4,5,6,7,8,9,10,11,12,13"),"thirteen IDs rejected "..key)
     Check(lists.Set(key,"") and lists.Get(key)=="none","empty editing normalizes to none "..key)
 end
 local emptySaved=Fixture({version=C.VERSION,helpfulHiddenSpells="",harmfulHiddenSpells=""})
-Check(emptySaved.Get("helpfulHiddenSpells")=="none" and emptySaved.PreviewImport(emptySaved.Export()),
-    "invalid saved empty spell list falls back virtually to round-trippable none")
+Check(emptySaved.Get("helpfulHiddenSpells")=="none","invalid saved empty spell list falls back virtually to none")
 lists.Set("helpfulHiddenSpells","17,139"); lists.Set("harmfulHiddenSpells","589")
-local exportedLists=lists.Export()
-local importedLists=assert(lists.PreviewImport(exportedLists))
-Equal(importedLists.all.helpfulHiddenSpells,"17,139","module wire includes helpful exclusions")
-Equal(importedLists.all.harmfulHiddenSpells,"589","module wire includes harmful exclusions")
+local exportedLists=Dump(lists)
 Check(lists.Reset("auras") and lists.Get("helpfulHiddenSpells")=="none" and lists.Get("harmfulHiddenSpells")=="none",
     "Auras reset clears both optional exclusion lists")
-Check(lists.Undo() and lists.Export()==exportedLists,"one undo restores exclusion list reset")
+Check(lists.Undo() and Dump(lists)==exportedLists,"one undo restores exclusion list reset")
 Check(lists.ApplyPreset("minimal") and lists.Get("harmfulHiddenSpells")=="589","appearance preset preserves exclusion rules")
 
 -- Every preset changes appearance only, and is a single reversible transaction.
@@ -199,13 +150,13 @@ for _, preset in ipairs({"living","static","minimal","bronze"}) do
     for _, key in ipairs({"x","y","width","scale"}) do T.Set(key,legacy[key]) end
     T.Set("onlyMine",false); T.Set("helpful",false); T.Set("timedOnly",false)
     T.Set("motionIntensity",99,"helpful")
-    local before=T.Export()
+    local before=Dump(T)
     Check(T.ApplyPreset(preset,"helpful"), "preset applies "..preset)
     Check(T.Get("x")==legacy.x and T.Get("y")==legacy.y and T.Get("width")==legacy.width and T.Get("scale")==legacy.scale,
         "preset keeps placement "..preset)
     Check(not T.Get("onlyMine") and not T.Get("helpful") and not T.Get("timedOnly"), "preset keeps filters "..preset)
     Equal(T.Get("motionIntensity","harmful"),50,"preset leaves other group "..preset)
-    if T.Export()~=before then Check(T.Undo() and T.Export()==before,"one undo restores preset "..preset) end
+    if Dump(T)~=before then Check(T.Undo() and Dump(T)==before,"one undo restores preset "..preset) end
 end
 local history,h=Fixture()
 for i=1,history.HISTORY_LIMIT+8 do history.Set("x",i) end

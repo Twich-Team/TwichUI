@@ -7,6 +7,7 @@ F.Economy = E
 local cache, queue, queued, cursor, size = {}, {}, {}, 1, 0
 local scopes, scopeCount = {}, 0
 local stamp, context, running, token = nil, nil, false, 0
+local waiting, announcing = {}, false   -- items whose price still depends on the game sending their details
 local floor = math.floor
 local function Copper(n)
     return type(n) == "number" and n == n and n >= 0 and n <= 9007199254740991 and n == floor(n) and n or nil
@@ -27,7 +28,21 @@ function E.Invalidate()
     scopes, scopeCount = {}, 0
     token = token + 1
     cache, queue, queued, cursor, size, running, stamp, context = {}, {}, {}, 1, 0, false, nil, nil
+    waiting = {}
     Changed()
+end
+-- The game sends item details one item at a time, often hundreds in a burst and mostly for things Fishing never
+-- asked about. Only an item still waiting for them is read again, and a burst is announced once.
+function E.ItemReady(id)
+    id = F.Readable(id)
+    if not id or not waiting[id] then return end
+    waiting[id] = nil
+    if cache[id] then cache[id], size = nil, size - 1 end
+    scopes, scopeCount = {}, 0
+    if announcing then return end
+    if not (C_Timer and C_Timer.After) then return Changed() end
+    announcing = true
+    C_Timer.After(0.2, function() announcing = false; Changed() end)
 end
 local function Context()
     local w = Workshop()
@@ -74,6 +89,7 @@ local function Work(mine)
         else why = "nomarket" end
         cache[id] = { unit = Copper(price), vendor = Vendor(id), at = at, source = source,
             market = cx.key, why = why or (not price and "missing" or nil), pending = why == "loading" }
+        if why == "loading" or cache[id].vendor == nil then waiting[id] = true end
         changed = true
     end
     running = false
@@ -99,6 +115,7 @@ function E.Item(id, quantity, suppliedContext)
     end
     local unit = item and item.unit
     local vendor = item and item.vendor or Vendor(id)
+    if vendor == nil then waiting[id] = true end
     return { id = id, q = quantity, unit = unit, total = unit and Copper(unit * quantity),
         vendorUnit = vendor, vendor = vendor and Copper(vendor * quantity), source = item and item.source,
         market = cx and cx.key, label = cx and cx.label, at = item and item.at,
@@ -196,7 +213,7 @@ local function Hook()
     end
 end
 R:On("ADDON_LOADED", Hook)
-R:On("GET_ITEM_INFO_RECEIVED", E.Invalidate)
+R:On("GET_ITEM_INFO_RECEIVED", E.ItemReady)
 Hook()
 
 F.Subscribe("CONFIG", function(_, path) if type(path) == "string" and path:match("^economy%.") then E.Invalidate() end end)

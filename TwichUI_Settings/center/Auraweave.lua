@@ -23,6 +23,58 @@ local function Time(seconds, format)
 end
 
 -- A stack of sample bars. Draw(scene) lays them out and returns width, height and the clickable parts.
+---------------------------------------------------------------------------
+-- What the player bar shows: your own lists, and the buffs on you now
+---------------------------------------------------------------------------
+local function SpellName(id)
+    return C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or ("Spell " .. id)
+end
+local function SpellIcon(id)
+    return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or 134400
+end
+-- The buffs on you now. The game hides some of them from addons, above all in combat; those are left out.
+local function ActiveBuffs()
+    local out, seen = {}, {}
+    local api = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+    for i = 1, api and 40 or 0 do
+        local ok, id = pcall(function()
+            local aura = api("player", i, "HELPFUL")
+            if not aura then return false end
+            local found = aura.spellId
+            if issecretvalue and issecretvalue(found) then return nil end
+            return found
+        end)
+        if ok and id == false then break end
+        if ok and type(id) == "number" and not seen[id] then seen[id], out[#out + 1] = true, id end
+    end
+    return out
+end
+-- "added", "removed", "ignored" (by the lists under Effects) or "shown"
+local function PlayerState(id)
+    local Config, Media = R.AuraweaveConfig, R.AuraweaveMedia
+    if Media.PlayerSpells("playerRemovedSpells")[id] then return "removed" end
+    if Media.PlayerSpells("playerAddedSpells")[id] then return "added" end
+    local typed = Config.Get("helpfulHiddenSpells")
+    local hidden = R.AuraweaveIgnores and R.AuraweaveIgnores.Hidden("helpful")
+    if hidden and hidden[id] or typed ~= "none" and (Config.SpellMap(typed) or {})[id] then return "ignored" end
+    return "shown"
+end
+-- The sample player bar leads with what you added and leaves out what you removed.
+local function PlayerSamples(fallback)
+    local out, have = {}, {}
+    local function Add(id)
+        if #out < 4 and not have[id] and PlayerState(id) ~= "removed" then
+            have[id] = true
+            out[#out + 1] = { SpellName(id), id, 30, 20, 0, id }
+        end
+    end
+    for _, id in ipairs(R.AuraweaveConfig.IdList(R.AuraweaveConfig.Get("playerAddedSpells")) or {}) do Add(id) end
+    for _, s in ipairs(fallback) do
+        if #out < 2 and not have[s[6]] and PlayerState(s[6]) ~= "removed" then out[#out + 1] = s end
+    end
+    return out
+end
+
 local function Sample(parent)
     local Config, A, E = R.AuraweaveConfig, R.AuraweaveAppearance, R.AuraweaveEffects
     local frame = CreateFrame("Frame", nil, parent)
@@ -56,20 +108,37 @@ local function Sample(parent)
         elapsed = elapsed + step
         for _, row in ipairs(live) do Animate(row) end
     end)
-    local function Draw(scene)
-        local player = R.AuraweaveSettings.scope == "player"
+    local function Draw(scene, as)
+        local player = as == "player" or not as and R.AuraweaveSettings.scope == "player"
         local Look = player and Config.PlayerSnapshot or Config.Snapshot
         local styles = { harmful = Look("harmful"), helpful = Look("helpful") }
         local prefix = player and "player" or ""
         local matched = Config.Get(player and "playerMatchWidth" or "matchWidth")
         local width = matched and 240 or Config.Get(player and "playerWidth" or "width")
         local wanted = {}
+        -- The sample leads with the player's own colored spells, so their colors show without a fight.
+        local function Samples(polarity)
+            local out, media = {}, R.AuraweaveMedia
+            for _, entry in ipairs(media and media.CustomSpells and media.CustomSpells(polarity) or {}) do
+                local id = entry.ids[1]
+                local name = #out < 2 and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+                if name then out[#out + 1] = { name, C_Spell.GetSpellTexture and id or "INV_Misc_QuestionMark", 18, 12, 0, id } end
+            end
+            for _, s in ipairs(SAMPLES[polarity]) do
+                local shown = false
+                for _, o in ipairs(out) do shown = shown or o[1] == s[1] end
+                if #out < 2 and not shown then out[#out + 1] = s end
+            end
+            return out
+        end
         for _, polarity in ipairs({ "harmful", "helpful" }) do
             local asked = scene == polarity
-            if asked or (scene == "mixed" or scene == "expiring") and Config.Get(polarity) then
-                for i = 1, math.min(2, Config.Get(polarity .. "Limit")) do
-                    local s = SAMPLES[polarity][i]
-                    wanted[#wanted + 1] = { polarity = polarity, name = s[1], icon = Icon(s[2]), length = s[3],
+            local key = player and (polarity == "harmful" and "playerHarmful" or "playerHelpful") or polarity
+            if asked or (scene == "mixed" or scene == "expiring") and Config.Get(key) then
+                local samples = player and polarity == "helpful" and PlayerSamples(Samples(polarity)) or Samples(polarity)
+                for i = 1, math.min(#samples, Config.Get(key .. "Limit")) do
+                    local s = samples[i]
+                    wanted[#wanted + 1] = { polarity = polarity, name = s[1], icon = type(s[2]) == "number" and C_Spell.GetSpellTexture(s[2]) or Icon(s[2]), length = s[3],
                         start = scene == "expiring" and 2.5 + i * .4 or s[4], stacks = s[5], spell = s[6] }
                 end
             end
@@ -114,10 +183,11 @@ local function Sample(parent)
             Animate(row)
             local g = regions.geometry
             parts[#parts + 1] = { key = "fill:" .. i, object = "fill", title = NAMES.fill, x = g.barX, y = y,
+                spell = data.polarity == "helpful" and data.spell or nil,
                 w = g.barWidth, h = g.height, level = 11 }
             for key, zone in pairs(ZONES) do
                 local z = g.zones[zone]
-                if z and z.shown ~= false and Config.Get(key, data.polarity) and z.w > 0
+                if z and z.shown ~= false and style[key] and z.w > 0
                     and (key ~= "stacks" or data.stacks > 1) then
                     local x, wide = z.x, z.w
                     local counted = data.stacks > 1 and regions.stacks:GetStringWidth() or 0
@@ -129,6 +199,7 @@ local function Sample(parent)
                         elseif key == "stacks" then x, wide = x + regions.name:GetStringWidth() + 3, counted end
                     end
                     parts[#parts + 1] = { key = key .. ":" .. i, object = key, element = key, title = NAMES[key],
+                        spell = data.polarity == "helpful" and data.spell or nil,
                         x = x, y = y + z.y, w = wide, h = z.h, level = 13 }
                 end
             end
@@ -143,6 +214,19 @@ end
 ---------------------------------------------------------------------------
 -- Design canvas
 ---------------------------------------------------------------------------
+-- Which toolbar panel holds a setting; false leaves it beside the preview. As in a word processor, the toolbar has
+-- what any design has (text, color, border, size and spacing) and the side has what only aura bars have.
+local LAYOUT = { auraweaveHeight = true, auraweaveSpacing = true, auraweaveGroupSpacing = true, auraweaveOpacity = true,
+    auraweaveIconSide = true, auraweaveIconSize = true, auraweaveIconGap = true, auraweaveIconInset = true }
+local FILL = { auraweaveFillTexture = true, auraweavePalette = true, auraweaveFillColor = true, auraweaveHelpfulColor = true,
+    auraweaveHarmfulColor = true, auraweaveBrightness = true, auraweaveFillOpacity = true, auraweaveTrack = true }
+local function Tool(id, object)
+    if id:find("Font") or id:find("Style$") and not id:find("BorderMaterial") or id == "auraweaveLowTimeColor" then return "text" end
+    if object == "border" or id:find("IconBorder") then return "border" end
+    if FILL[id] or id:find("Background") or id:find("FillBack") then return "fill" end
+    if LAYOUT[id] then return "layout" end
+    return false
+end
 function S.CombatBuilders.auraweave(pane, height, w)
     local Page, Config = R.AuraweaveSettings, R.AuraweaveConfig
     local function Scene(scope) return scope == "all" and "mixed" or scope == "player" and "helpful" or scope end
@@ -167,11 +251,21 @@ function S.CombatBuilders.auraweave(pane, height, w)
         margins = { 70, 70 }, maxFit = 3,
         include = function(row) return Page.objects[row.id] ~= nil end,
         headings = function(row) return Page.headings[row.id] end,
-        -- everything stays in the side panel, where it can be seen without first opening a toolbar button
-        tool = function() return false end,
+        -- text and color settings open from the toolbar, as on the Dungeon Tracker; the rest sits beside the preview
+        tool = function(row) return Tool(row.id, Page.objects[row.id]) end,
+        keepTools = true,
+        align = { name = "auraweaveNameFontAlign", duration = "auraweaveDurationFontAlign", stacks = "auraweaveStacksFontAlign" },
         classify = function(row) return Page.objects[row.id] end,
         objectName = function(key) return NAMES[key] end,
         surfaceNote = "These settings apply to every bar in the chosen style.",
+        -- right-click a sample of the player bar to take that effect off it
+        partMenu = function(part)
+            if Page.scope ~= "player" or not part.spell then return {} end
+            return { { label = "Remove " .. SpellName(part.spell) .. " from your player bar", destructive = true,
+                action = function()
+                    if not S.reviewPrivacy then Config.PlayerEffect(part.spell, "remove"); S.Refresh() end
+                end } }
+        end,
         partNote = "These settings apply to every bar in the chosen style.",
         -- a change of style view starts a new undo history, so an undo never lands in another group
         values = { auraweaveScopeView = { GetValue = function() return Page.scope end, SetValue = function() end } },
@@ -195,22 +289,53 @@ function S.CombatBuilders.auraweave(pane, height, w)
 end
 
 ---------------------------------------------------------------------------
--- The sample beside the other tabs, the presets, hidden spells and import
+-- The sample beside the other tabs, the presets and hidden spells
 ---------------------------------------------------------------------------
-local function Preview(parent, width, height)
+local function Preview(parent, width, height, w)
     local note = U.Text(parent, "Sample effects on your target. Not live timers.", "caption", 0, 0, width)
     local stage = U.Panel(parent, 0, 28, width, math.min(230, height - 40), "worked_iron")
     local holder = CreateFrame("Frame", nil, stage)
     holder:SetPoint("CENTER")
     local sample, Draw = Sample(holder)
     sample:SetPoint("CENTER")
+    -- On the Player bar tab the sample is your own bar, and a right-click takes that effect off it.
+    local hits = {}
+    local function Hit(i)
+        local hit = CreateFrame("Button", nil, holder)
+        hit:SetFrameLevel(holder:GetFrameLevel() + 20)
+        hit:RegisterForClicks("RightButtonUp")
+        hit.menu = C.ContextMenu(w.ctx, hit, 240, function()
+            local id = hit.spell
+            if not id then return {} end
+            return { { label = "Remove " .. SpellName(id) .. " from your player bar", destructive = true, action = function()
+                if not S.reviewPrivacy then R.AuraweaveConfig.PlayerEffect(id, "remove"); S.Refresh() end
+            end } }
+        end)
+        hit:SetScript("OnClick", function() hit.menu:OpenMenu() end)
+        hits[i] = hit
+        return hit
+    end
     U.OnRefresh(parent, function()
-        local w, h = Draw("mixed")
-        local scale = math.min(1.5, (width - 28) / w, (stage:GetHeight() - 28) / h)
-        holder:SetScale(scale); holder:SetSize(w, h)
-        note:SetText(R:Enabled("auraweave") and "Sample effects on your target. Not live timers."
+        local mine = w.combatActiveTab == "player"
+        local wide, tall, parts = Draw(mine and "helpful" or "mixed", mine and "player" or nil)
+        local scale = math.min(1.5, (width - 28) / wide, (stage:GetHeight() - 28) / tall)
+        holder:SetScale(scale); holder:SetSize(wide, tall)
+        local used = 0
+        for _, part in ipairs(mine and parts or {}) do
+            if part.object == "fill" and part.spell then
+                used = used + 1
+                local hit = hits[used] or Hit(used)
+                hit.spell = part.spell
+                hit:ClearAllPoints(); hit:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -part.y)
+                hit:SetSize(wide, part.h); hit:Show()
+            end
+        end
+        for i = used + 1, #hits do hits[i]:Hide() end
+        note:SetText(mine and "A sample of your player bar. Right-click a bar to remove it."
+            or R:Enabled("auraweave") and "Sample effects on your target. Not live timers."
             or "Auraweave is off: this is how the bars will look.")
     end)
+    w.OnPreviewTabChanged = function() w:Refresh() end
 end
 
 local function Presets(parent, width, w)
@@ -276,9 +401,7 @@ local function DefaultIgnores(parent, width, w, top)
             if group[2] == class[1] then
                 if n == 0 then U.Text(parent, class[2], "controlLabel", 0, y, width); y = y + 24 end
                 local x, row = (n % columns) * (cell + 24), y + math.floor(n / columns) * 34
-                local icon = parent:CreateTexture(nil, "ARTWORK")
-                icon:SetTexture(group[4]); icon:SetTexCoord(.07, .93, .07, .93)
-                U.Place(icon, parent, x, row, 26, 26)
+                U.Place((C.Icon(w.ctx, parent, 26, group[4])), parent, x, row, 26, 26)
                 U.Text(parent, group[3], "body", x + 36, row + 6, cell - 36 - E.SWITCH_W - 8)
                 local key = group[1]
                 local switch = E.Switch(parent, w.ctx, function(value)
@@ -379,7 +502,7 @@ local function SpellColors(parent, width, w)
     local function Row(index)
         local f = C.Frame(w.ctx, "Frame", parent)
         U.Place(f, parent, 0, listTop + (index - 1) * 48, width, 40)
-        f.icon = f:CreateTexture(nil, "ARTWORK"); f.icon:SetTexCoord(.07, .93, .07, .93)
+        f.icon = C.Icon(w.ctx, f, 28, 134400)
         U.Place(f.icon, f, 0, 6, 28, 28)
         local nameWidth = math.max(80, width - 38 - 150 - 140 - 90 - 24)
         f.name = U.Text(f, "", "body", 38, 12, nameWidth)
@@ -391,15 +514,17 @@ local function SpellColors(parent, width, w)
         U.Button(f, "Remove", x + 306, 4, 90, function() Change(index, "remove") end)
         return f
     end
+    local empty = U.Text(parent, "No spells have their own color yet.", "supporting", 0, listTop, width)
     local function Paint()
         local list = Config.CustomList(Config.Get("customSpells")) or {}
+        empty:SetShown(#list == 0)
         for i = 1, Config.CUSTOM_LIMIT do
             local entry = list[i]
             if entry then
                 rows[i] = rows[i] or Row(i)
                 local f, id = rows[i], entry.ids[1]
                 f.name:SetText(C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or ("Spell " .. id))
-                f.icon:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or 134400)
+                f.icon:SetIcon(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or 134400)
                 f.theme:SetValue(entry.theme)
                 local r, g, b = Media.Color(entry.color)
                 f.color:SetValue(r, g, b, 1)
@@ -412,68 +537,119 @@ local function SpellColors(parent, width, w)
     return listTop + Config.CUSTOM_LIMIT * 48
 end
 
--- A module export carries the whole design, including group overrides. It is reviewed before it is applied.
-local function Transfer(parent, width, w)
+-- The player bar's effects in one place: what it shows, what was taken off it, and adding one.
+local function PlayerEffects(parent, width, w)
     local Config = R.AuraweaveConfig
-    local prepared, generation
-    local function Generation() return R.Profiles and R.Profiles.Generation and R.Profiles.Generation() or 0 end
-    U.Section(parent, "Export and import", 0, 0, width)
-    U.Text(parent, "Design, filters and position of these bars. The enable switch is not included.", "caption", 0, 30, width)
-    local G = R.SettingsWidgets
-    local well = CreateFrame("ScrollFrame", nil, parent, "BackdropTemplate")
-    U.Place(well, parent, 0, 62, width, 120)
-    G.Well(well); well:EnableMouseWheel(true)
-    local input = G.EditBox(well, width, 120)
-    input:SetMultiLine(true); input:SetMaxLetters(Config.MAX_IMPORT); input:SetAutoFocus(false)
-    input:SetPoint("TOPLEFT"); input:SetTextInsets(8, 8, 8, 8); input:SetJustifyH("LEFT"); input:SetJustifyV("TOP")
-    input:SetFontObject("GameFontHighlightSmall"); well:SetScrollChild(input)
-    well:SetScript("OnMouseWheel", function(self, delta)
-        self:SetVerticalScroll(math.max(0, math.min(self:GetVerticalScrollRange(), self:GetVerticalScroll() - delta * 24)))
-    end)
-    local summary = U.Text(parent, "Paste an export, then review it.", "body", 0, 236, width)
-    local apply
-    local function Clear(message)
-        prepared, generation = nil, nil
-        if apply then apply:SetEnabled(false) end
-        summary:SetText(message or "Paste an export, then review it.")
+    local ROWS, ROW = 10, 36
+    U.Section(parent, "Effects on your player bar", 0, 0, width)
+    local note = U.Text(parent, "Buffs that pass your filters show by themselves. Add one to always show it, or remove one so it never does. "
+        .. "The target bars are not changed. The game does not let addons choose debuffs on you by name.", "caption", 0, 30, width)
+    local top = 30 + math.max(30, note:GetStringHeight()) + 10
+    local said = U.Text(parent, "", "supporting", 0, top + 62, width)
+    local function Do(id, what, words)
+        if S.reviewPrivacy or not Config.CanEdit() then return end
+        said:SetText(Config.PlayerEffect(id, what) and (SpellName(id) .. words) or "That list is full. Remove one first.")
+        S.Refresh()
     end
-    input:SetScript("OnTextChanged", function(_, user) if user then Clear() end end)
-    input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    local bw = math.floor((width - 16) / 3)
-    U.Button(parent, "Copy export", 0, 194, bw, function()
-        if S.reviewPrivacy then return end
-        local text, why = Config.Export()
-        if not text then Clear(why); return end
-        input:SetText(text); input:SetFocus(); input:HighlightText()
-        Clear("Export selected. Press Ctrl+C to copy it.")
-    end)
-    U.Button(parent, "Review import", bw + 8, 194, bw, function()
-        local data, why = Config.PreviewImport(input:GetText())
-        if not data then Clear(why or "That is not an Auraweave export."); return end
-        local changes = 0
-        for _, group in ipairs({ "all", "helpful", "harmful" }) do
-            for key in pairs(Config.DEFAULTS) do
-                if group == "all" or Config.SCOPED[key] then
-                    local value = data[group][key]
-                    if value == nil then value = data.all[key] end
-                    if value ~= Config.Get(key, group) then changes = changes + 1 end
+    local add
+    add = U.Place(C.EntitySelector(parent, { ctx = w.ctx, kinds = { "spell" }, width = math.min(width, 360),
+        prompt = "Add an effect",
+        suggestions = function()
+            local entries = {}
+            for _, id in ipairs(ActiveBuffs()) do
+                entries[#entries + 1] = { kind = "spell", id = id, note = PlayerState(id) ~= "shown" and PlayerState(id) or nil }
+            end
+            return { { title = "On you now", entries = entries } }
+        end,
+        onSelect = function(entity)
+            add:SetValue(nil)
+            if not entity then return end
+            if C_Spell and C_Spell.IsSpellHarmful and C_Spell.IsSpellHarmful(entity.id)
+                and not (C_Spell.IsSpellHelpful and C_Spell.IsSpellHelpful(entity.id)) then
+                said:SetText("That is a debuff. The game only lets the player bar choose buffs by name.")
+                return
+            end
+            Do(entity.id, "add", " is now always shown.")
+        end }), parent, 0, top)
+    w.focus.auraweavePlayerEffects = add
+
+    local listTop, half = top + 90, math.floor((width - 16) / 2)
+    U.Text(parent, "Shown", "controlLabel", 0, listTop, half)
+    U.Text(parent, "Removed or ignored", "controlLabel", half + 16, listTop, half)
+    local function Row(x, index)
+        local row = {}
+        local f = C.Frame(w.ctx, "Button", parent)
+        U.Place(f, parent, x, listTop + 24 + (index - 1) * ROW, half, ROW - 4)
+        f:RegisterForClicks("RightButtonUp")
+        C.RowState(w.ctx, f)
+        row.icon = C.Icon(w.ctx, f, 28, 134400)
+        U.Place(row.icon, f, 6, 2, 28, 28)
+        row.name = U.Text(f, "", "body", 42, 1, half - 152)
+        row.name:SetWordWrap(false)
+        row.note = U.Text(f, "", "caption", 42, 17, half - 152)
+        local function Press() if row.act then row.act() end end
+        row.button = U.Button(f, "", half - 100, 3, 100, Press, "secondary", 26)
+        row.cross = U.Place(C.CloseButton(w.ctx, f, Press, 26), f, half - 32, 3, 26, 26)
+        row.menu = C.ContextMenu(w.ctx, f, 220, function()
+            return row.act and { { label = row.verb, action = row.act } } or {}
+        end)
+        f:SetScript("OnClick", function() row.menu:OpenMenu() end)
+        row.frame = f
+        return row
+    end
+    local shown, gone = {}, {}
+    local none = U.Text(parent, "", "supporting", 0, listTop + 28, half)
+    local noneGone = U.Text(parent, "Nothing removed.", "supporting", half + 16, listTop + 28, half)
+    local function Fill(rows, x, list)
+        for i = 1, ROWS do
+            local entry = list[i]
+            if entry then
+                rows[i] = rows[i] or Row(x, i)
+                local row, id = rows[i], entry.id
+                row.icon:SetIcon(SpellIcon(id))
+                row.name:SetText(SpellName(id)); row.note:SetText(entry.note)
+                local cross = entry.what == "remove"   -- the close button takes off; the other choices are spelled out
+                if not cross then row.button:SetLabel(entry.label) end
+                row.button:SetShown(not cross); row.cross:SetShown(cross)
+                row.button:SetEnabled(Config.CanEdit()); row.cross:SetEnabled(Config.CanEdit())
+                row.verb, row.act = entry.verb, function() Do(id, entry.what, entry.done) end
+                row.frame:Show()
+            elseif rows[i] then rows[i].act = nil; rows[i].frame:Hide() end
+        end
+    end
+    local function Paint()
+        local left, right, listed = {}, {}, {}
+        local function Taken(id)
+            return { id = id, note = "Removed by you", label = "Bring back", verb = "Bring back", what = "restore",
+                done = " follows your filters again." }
+        end
+        local function Kept(id, why)
+            return { id = id, note = why, label = "Remove", verb = "Remove from player bar", what = "remove",
+                done = " was removed from the player bar." }
+        end
+        for _, id in ipairs(Config.IdList(Config.Get("playerAddedSpells")) or {}) do
+            listed[id] = true; left[#left + 1] = Kept(id, "Always shown")
+        end
+        for _, id in ipairs(Config.IdList(Config.Get("playerRemovedSpells")) or {}) do
+            listed[id] = true; right[#right + 1] = Taken(id)
+        end
+        for _, id in ipairs(ActiveBuffs()) do
+            if not listed[id] then
+                local state = PlayerState(id)
+                if state == "shown" then left[#left + 1] = Kept(id, "On you now")
+                elseif state == "ignored" then
+                    right[#right + 1] = { id = id, note = "On the ignore list", label = "Show", verb = "Always show",
+                        what = "add", done = " is now always shown." }
                 end
             end
         end
-        prepared, generation = data, Generation()
-        apply:SetEnabled(true)
-        summary:SetText(("Checked. %d settings would change. Applying replaces your Auraweave settings."):format(changes))
-    end)
-    apply = U.Button(parent, "Apply import", 2 * (bw + 8), 194, bw, function()
-        if S.reviewPrivacy then return end
-        if not prepared or generation ~= Generation() then Clear("Review the import again for this profile."); return end
-        local ok, why = Config.Import(prepared)
-        Clear(ok and "Import applied." or why or "The import was not applied.")
-        S.Refresh()
-    end, "primary")
-    apply:SetEnabled(false)
-    parent:HookScript("OnHide", function() input:ClearFocus(); Clear() end)
-    return 280
+        Fill(shown, 0, left); Fill(gone, half + 16, right)
+        none:SetText(#left == 0 and "No buffs on you right now." or "")
+        noneGone:SetShown(#right == 0)
+    end
+    U.OnRefresh(parent, Paint)
+    Paint()
+    return listTop + 24 + ROWS * ROW
 end
 
 S.Register("auraweave", function(w)
@@ -485,8 +661,6 @@ S.Register("auraweave", function(w)
         tabs = {
             { key = "overview", label = "Overview", build = Presets, groups = {
                 { title = "Display", rows = { Page.master, Page.statusRow } },
-                { title = "Player bars", rows = Page.sections.player,
-                    description = "A second set above your own unit frame, for effects on you. Style them under Design with \"Player bars\"." },
                 { title = "Style", rows = { "auraweaveScope", Page.restoreStyle },
                     description = "Presets and the design apply to all bars, or to one group." },
             } },
@@ -496,13 +670,16 @@ S.Register("auraweave", function(w)
                 { title = "Filters and order", rows = Page.sections.filter },
                 { title = "Reset", rows = { Page.restoreFilters } },
             } },
+            { key = "player", label = "Player bar", build = PlayerEffects, groups = {
+                { title = "Player bars", rows = Page.sections.player,
+                    description = "A second set above your own unit frame, for effects on you. Style them under Design with \"Player bars\"." },
+            } },
             { key = "spells", label = "Spell colors", build = SpellColors },
             { key = "visibility", label = "Position", groups = {
                 { title = "Placement", rows = Page.sections.place },
                 { title = "Player bar placement", rows = Page.sections.playerPlace,
                     description = "The bars above your own unit frame." },
             } },
-            { key = "sharing", label = "Import & export", build = Transfer },
         },
     })
 end)

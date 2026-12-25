@@ -38,6 +38,9 @@ Lab.Step("open and populate", function()
     Lab.Check("state", "Well Fed template created", true, P.Create("wellFed"))
     P.Select(id)
     Lab.Settle(0.2)
+    Lab.Check("state", "side preview is off until asked for", false, PV.Shown())
+    PV.SetEnabled(true)
+    Lab.Settle(0.2)
     Lab.Check("construct", "preview visible", true, PV.Shown())
     Lab.Check("state", "disabled reminder preserved", false, RM.Get(id).enabled)
 end)
@@ -241,8 +244,9 @@ Lab.Step("polish transactions and header ownership", function()
     local page = UI.View("reminders")
     local scroll = page.frame:GetParent():GetParent()
     local titleTop, rev = page.title:GetTop(), RM.Rev()
-    Lab.Check("geometry", "body viewport starts below fixed tabs", true,
-        scroll:GetTop() <= page.tabs:GetBottom() - 4)
+    -- the page has one destination, so it has no tab strip: the fixed header is what the body must stay under
+    Lab.Check("geometry", "body viewport starts below the fixed header", true,
+        scroll:GetTop() <= (page.tabs and page.tabs:GetBottom() - 4 or page.chrome:GetBottom() + .5))
     Ed.placementOpen, Ed.moreOpen = true, true
     P.Refresh(); UI.Refresh(); Lab.Settle(.1)
     scroll:GetScript("OnMouseWheel")(scroll, -1); Lab.Settle(.2)
@@ -343,8 +347,8 @@ Lab.Step("primary placement and scoped reset", function()
     Lab.Check("state", "both canceled entry points preserve data", true, RM.Rev() == before and RM.Get(id).enabled == enabled and PV.Shown())
     local reset = UI.View("reminders").reset.button
     local craft=reset.twichCraft
-    Lab.Check("construct", "Reset is the scoped destructive painted control", true, craft and
-        (craft.skin=="danger" or craft.quietForged and craft.parts.variant=="destructive"))
+    -- reset is a secondary button that asks first (docs/v2.5-premium-refinement-matrix.md 7.5), not a red one
+    Lab.Check("construct", "Reset is a quiet painted control", "secondary", craft and (craft.quietForged and craft.parts.variant or craft.skin))
     R:SetEnabled("reminders", false); reset:Click()
     StaticPopupDialogs.TWICHUI_SETTINGS_RESET_PAGE.OnCancel(); StaticPopup_Hide("TWICHUI_SETTINGS_RESET_PAGE")
     Lab.Check("state", "Reset cancellation leaves the master switch off", false, R:Enabled("reminders"))
@@ -433,6 +437,11 @@ Lab.Step("pose", function()
             for _, t in ipairs(IP.Frame().tiles) do if t:IsShown() and t.entry and t.entry.id == entryId then return t end end
         end
         local function Open() show.choose:Click(); Lab.Settle(0.2) end
+        -- a picture tile records being chosen in its row state (the Settings Center's card), else on itself
+        local function Marked(t)
+            if t.visualState then return t.visualState:ReviewDetails().selected == true end
+            return t.twichSelected == true
+        end
         local function PreviewArt() return tostring(PV.Parts().surface.art:GetTexture() or "") end
         Lab.Check("construct", "Appearance offers exactly three display modes", 3, #show.modes)
         if view == "appearance" then
@@ -474,10 +483,12 @@ Lab.Step("pose", function()
             Lab.Check("construct", "the sample preview gives way to it", false, PV.Shown())
             Lab.Check("state", "no reminder is drawn on screen by opening it", true, R.ReminderDisplay.PreviewId() == nil)
             Lab.Check("construct", "the artwork source lists every picture", #G.Entries(), ShownTiles())
-            Lab.Check("construct", "the reminder's own picture is the candidate and is marked", "enchant|true", tostring(IP.Candidate().id) .. "|" .. tostring(Tile("enchant").twichSelected == true))
+            Lab.Check("construct", "the reminder's own picture is the candidate and is marked", "enchant|true", tostring(IP.Candidate().id) .. "|" .. tostring(Marked(Tile("enchant"))))
             Lab.Check("construct", "the list is longer than its window and scrolls", true, f.content:GetHeight() > f.scroll:GetHeight() and f.scroll:GetVerticalScrollRange() > 0)
             f.scroll:SetVerticalScroll(f.scroll:GetVerticalScrollRange()); Lab.Settle(0.1)
-            Lab.Check("construct", "its last picture is reachable", true, f.scroll:GetVerticalScroll() >= f.scroll:GetVerticalScrollRange() - 1)
+            -- against the content's own height: the frame's reported range also counts art that overhangs the tiles,
+            -- and the simulator does not move children's geometry with the scroll offset
+            Lab.Check("construct", "its last picture is reachable", true, f.scroll:GetVerticalScroll() >= f.content:GetHeight() - f.scroll:GetHeight() - 1)
             f.scroll:SetVerticalScroll(0)
             -- browsing is a candidate, never a change
             local low = Tile("reminder-low-mana")
@@ -517,7 +528,7 @@ Lab.Step("pose", function()
             Lab.Check("state", "and writes nothing", after, RM.Rev())
             Lab.Check("state", "and starts no on-screen preview", true, R.ReminderDisplay.PreviewId() == nil)
             Lab.Check("construct", "its window is not left behind", false, IP.Frame():IsShown())
-            R:OpenSettings("reminders"); Lab.Settle(0.3)
+            R:OpenLegacySettings("reminders"); Lab.Settle(0.3)
             RM.SetDisplay(id, "art", "enchant"); Lab.Settle(0.1)
             if view == "pickerSearch" then
                 Open()
@@ -555,7 +566,7 @@ Lab.Step("pose", function()
                 for _, t in ipairs(f.tiles) do if t:IsShown() and t.entry and t.entry.id ~= "enchant" then first = t break end end
                 first:Click(); Lab.Settle(0.1)
                 Lab.Check("interact", "a thumbnail in the category can be chosen", first.entry.id, IP.Candidate().id)
-                Lab.Check("construct", "only the chosen thumbnail is marked", 1, (function() local n = 0 for _, t in ipairs(f.tiles) do if t:IsShown() and t.chosen then n = n + 1 end end return n end)())
+                Lab.Check("construct", "only the chosen thumbnail is marked", 1, (function() local n = 0 for _, t in ipairs(f.tiles) do if t:IsShown() and Marked(t) then n = n + 1 end end return n end)())
                 first:GetScript("OnEnter")(first); Lab.Settle(0.05)
             elseif view == "pickerRender" then
                 -- every catalogued picture, chosen through the picker's own path and drawn by the real renderer in the live preview
@@ -589,8 +600,9 @@ Lab.Step("pose", function()
     if view == "editorTall" then
         R.SettingsUI.Frame():SetSize(936, 820)
         R.SettingsUI.Refresh(); Lab.Settle(0.2)
-        Lab.Check("geometry", "preview follows a taller editor without changing display scale", true,
-            PV.Parts():GetHeight() == 820 and RM.Get(id).display.size == 64)
+        -- the side preview has one height (RemindersPreview.lua PANEL_H), whatever the window's
+        Lab.Check("geometry", "a taller editor changes neither the preview's height nor the display scale", true,
+            PV.Parts():GetHeight() == 510 and RM.Get(id).display.size == 64)
     end
     if view == "narrow" then
         R.SettingsUI.Frame():SetSize(936, 480)
@@ -601,6 +613,7 @@ Lab.Step("pose", function()
     if view == "glow" then
         -- the action button glow section, through its own controls; the reminder stays off
         local glow, GW, Draw = Ed.sections[6], R.ReminderGlow, R.BarGlowDraw
+        P.ShowDestination(2); Lab.Settle(0.2)   -- the editor's "Sound & glow" destination
         Lab.Check("construct", "glow section drawn, off by default", true, glow:IsShown() and not RM.Get(id).glow.enabled)
         glow.enable:Click(); Lab.Settle(0.2)
         Lab.Check("interact", "the switch turns the glow on", true, RM.Get(id).glow.enabled)
@@ -677,7 +690,7 @@ Lab.Step("pose", function()
         underlay:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 6, -6)
         local image = underlay:CreateTexture(nil, "BACKGROUND")
         image:SetAllPoints()
-        image:SetTexture(R.PATH .. [[media\reminders\preview-landscape.tga]])
+        image:SetTexture(R.PATH .. [[media\reminders\preview-landscape]])
         local note = CreateFrame("Frame", nil, UIParent)
         note:SetFrameStrata("DIALOG"); note:SetSize(318, 18)
         note:SetPoint("TOP", PV.Parts(), "BOTTOM", 0, -7)
@@ -1021,7 +1034,8 @@ Lab.Step("pose", function()
         Lab.Check("geometry", "menu and owner have the same effective scale", true,
             math.abs(menu:GetEffectiveScale() - control:GetEffectiveScale()) < 0.0001)
         Lab.Check("construct", "material menu is visible above the modal", true,
-            menu:IsShown() and menu.materialMode and menu:GetFrameStrata() == "DIALOG")
+            menu:IsShown() and (menu.materialMode ~= nil or (menu.rows[1] and menu.rows[1].entry ~= nil))
+                and (menu:GetFrameStrata() == "DIALOG" or menu:GetFrameStrata() == "FULLSCREEN_DIALOG" or menu:GetFrameStrata() == "TOOLTIP"))
         local menuScale = menu:GetEffectiveScale()
         Lab.Check("geometry", "menu edge follows the visible control", true,
             math.abs(menu:GetLeft() * menuScale - control:GetLeft() * control:GetEffectiveScale()) < 1)

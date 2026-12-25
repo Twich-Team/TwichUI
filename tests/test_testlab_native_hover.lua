@@ -35,7 +35,7 @@ TL.Runner={Now=function()return now end,Active=function()return active end,
     Stop=function()active=false;if done then local d=done;done=nil;d({})end;return true end}
 local captures,exports={},0
 TL.Report={Build=function()return "synthetic reporter contract" end}
-TL.Live={Export=function(_,text)exports=exports+1;Same(text,"synthetic reporter contract","command-only export uses existing reporter")end,Begin=function()return true end,End=function()end,Diagnostics=function()end,
+TL.Live={Export=function(_,text)exports=exports+1;Same(text,"synthetic reporter contract","command-only export uses existing reporter")end,Begin=function()return true end,End=function()end,Diagnostics=function()end,Finish=function(sum) TL.Live.Export(sum,TL.Report.Build(sum)) end,
     Capture=function(t,i,label,clip,visible,measure,before,key,opts)
         assert(visible());Same(opts.ready(),true,label.." is a genuinely observed state in this model")
         before();captures[#captures+1]=label;return true

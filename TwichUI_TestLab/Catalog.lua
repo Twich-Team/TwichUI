@@ -14,7 +14,7 @@ local function Fields(t, prefix, source, keys)
 end
 local function Facts(t)
     local N = R.AuraweaveNative
-    if not N or type(N.Status) ~= "function" then t:Skip("Auraweave native module is unavailable in this build.") end
+    if not N or type(N.Status) ~= "function" then t:Unavailable("Auraweave native module is unavailable in this build.") end
     local status = N.Status() -- Plain configuration summaries only, never dump arbitrary tables.
     if t:Check(type(status) == "table", "public capability summary is available") then
         Fields(t, "auraweave.", status, { "capability", "anchor", "anchorFallback", "pending", "fallback", "reloadRequired", "effectFallback" })

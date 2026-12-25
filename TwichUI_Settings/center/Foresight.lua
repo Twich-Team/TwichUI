@@ -1,5 +1,5 @@
--- Integrated workspace using the native Reminders draft controller. Its library, header and condition editor are the
--- shared rule editor (RuleEditor.lua, RuleConditions.lua) that every rule feature uses.
+-- Integrated workspace using the native Reminders draft controller. Its library and header are the shared rule editor
+-- (RuleEditor.lua); its rules are drawn by Rule Studio (RuleStudio.lua), with Foresight's side in ForesightStudio.lua.
 local R=TwichUI
 local S,K,C=R.SettingsCenter,R.SettingsKit,R.DesignComponents
 local U,RM=S.Components,R.Reminders
@@ -18,9 +18,11 @@ local function Available() return RM.Writable() and R.Profiles.Available() end
 S.Register("reminders",function(w)
     w.hasWorkspace=true
     local width,height=w.width,w.height or 754
-    local shelfW,inspectW=256,296
-    local edW=width-shelfW-inspectW-30
-    local bodyH=height-83
+    local shelfW,inspectW=234,314
+    local edW=width-shelfW-inspectW-52
+    local TOP=142                       -- below the page header and the tab row
+    local bodyH=height-TOP-5
+    local ammoH=height-83
     local selected,handle,fixtures,lastId,generation,notice,pending,priorMode
     local mode="conditions"
     local ammoOpen,priorAmmo=false,false
@@ -67,38 +69,50 @@ S.Register("reminders",function(w)
         if env.templatePreview() then return templateHandle and RM.RuleEditView(templateHandle) end
         return Current()
     end
-    U.Icon(w,"foresight",5,11,47)
-    U.Text(w,"Foresight","title",63,7,330)
-    U.Text(w,"Custom reminders & alerts","body",64,42,470)
-    local countLabel=U.Text(w,"","supporting",width-320,29,150);countLabel:SetJustifyH("RIGHT")
+    U.Icon(w,"foresight",4,8,62)
+    U.Text(w,"Foresight","title",80,12,330)
+    U.Text(w,"Build alerts that appear when you need them. Combine conditions and choose what happens when they are met.","body",80,46,width-260)
     local shareButton,master
     local function Line(parent,x,y,ww,hh) return U.Place(C.Divider(w.ctx,parent),parent,x,y,ww,hh) end
-    Line(w,0,70,width,1)
-    local editor=U.Place(C.Frame(w.ctx,"Frame",w),w,shelfW+15,78,edW,bodyH)
-    local inspector=U.Place(C.Frame(w.ctx,"Frame",w),w,width-inspectW,78,inspectW,bodyH)
-    Line(w,shelfW+5,70,1,bodyH+8)
-    local inspectorRule=Line(w,width-inspectW-8,70,1,bodyH+8)
+    Line(w,0,80,width,1)
+    local tabRow=U.Place(C.Frame(w.ctx,"Frame",w),w,0,90,width,36)
+    local editor=U.Place(C.Frame(w.ctx,"Frame",w),w,shelfW+28,TOP,edW,bodyH)
+    local inspector=U.Place(C.Frame(w.ctx,"Frame",w),w,width-inspectW,TOP,inspectW,bodyH)
+    Line(w,0,134,width,1)
+    local shelfRule=Line(w,shelfW+12,135,1,bodyH+10)
+    local inspectorRule=Line(w,width-inspectW-13,135,1,bodyH+10)
     local tabs={}
-    local pageBody=U.Place(C.Frame(w.ctx,"Frame",editor),editor,0,103,edW,bodyH-103)
+    local HEAD=74
+    local pageBody=U.Place(C.Frame(w.ctx,"Frame",editor),editor,0,HEAD,edW,bodyH-HEAD)
     local function Tab(name) mode=name;pending=nil;w:Refresh() end
-    tabs.conditions=U.Button(editor,"Conditions",0,E.HEADER_HEIGHT,132,function() Tab("conditions") end,"nav",35)
-    tabs.appearance=U.Button(editor,"Appearance",138,E.HEADER_HEIGHT,136,function() Tab("appearance") end,"nav",35)
-    Line(editor,0,98,edW,1)
+    tabs.conditions=U.Button(tabRow,"Rules",0,0,148,function() Tab("conditions") end,"nav",36)
+    tabs.appearance=U.Button(tabRow,"Appearance",154,0,148,function() Tab("appearance") end,"nav",36)
+    Line(editor,0,64,edW,1)
     env.hostHistory=true
-    local paintHistory=E.HistoryButtons(editor,edW,function(redo) env.step(redo) end)
-    local conditions=U.ForesightConditions.Build(pageBody,edW,bodyH-103,env)
-    env.paintVerdicts=function() conditions:PaintVerdicts() end
-    local appearance=U.ForesightAppearance.Build(pageBody,edW,bodyH-103,env)
+    local ui={left="library"}   -- Rule Studio's pieces; one table keeps the refresh within Lua's upvalue limit
+    -- Appearance: the reminder on the shared Canvas in the middle, what only Foresight has in the right column
+    local appearance=U.ForesightAppearance.Build(inspector,inspectW,bodyH,env,U.ForesightAppearance.TOOLBAR)
+    ui.canvas=U.Place(U.ForesightAppearance.Canvas(pageBody,edW,bodyH-HEAD,env,function(key) appearance:Focus(key) end),
+        pageBody,0,0,edW,bodyH-HEAD)
+    env.openArtwork=function() appearance:OpenArtwork(w) end
     local preview=U.ForesightAppearance.Inspector(inspector,inspectW,bodyH,env)
     local previewEmpty=U.Text(inspector,"Select a reminder to preview its appearance and conditions.","body",8,12,inspectW-16)
-    U.Place(conditions,pageBody,0,0,edW,bodyH-103)
-    U.Place(appearance,pageBody,0,0,edW,bodyH-103)
+    ui.studio=U.RuleStudio.New(U.ForesightStudio.Adapter(env,w),function() w:Refresh() end)
+    ui.composition=U.Place(U.RuleStudio.Composition(ui.studio,pageBody,edW,bodyH-HEAD),pageBody,0,0,edW,bodyH-HEAD)
+    ui.history=U.RuleStudio.History(ui.studio,tabRow)
+    U.Place(ui.history,tabRow,width-314,1)
+    ui.previewButton=U.Place(S.Canvas.ToolButton(w.ctx,tabRow,"preview",function() ui.studio.a.preview.screen() end,
+        {text="Preview",label="Preview on screen",minWidth=116}),tabRow,width-228,1,118,34)
+    ui.toolbar=U.RuleStudio.Toolbar(ui.studio,tabRow)
+    U.Place(ui.toolbar,tabRow,width-326-ui.toolbar:GetWidth(),1)
+    ui.side=U.Place(U.RuleStudio.Side(ui.studio,inspector,inspectW,bodyH),inspector,0,0,inspectW,bodyH)
+    U.Place(appearance,inspector,0,0,inspectW,bodyH)
     U.Place(preview,inspector,0,0,inspectW,bodyH)
     local ammunition
     if K.pages.ammoCustom then
         local ammoWidth=width-shelfW-15
-        ammunition=U.CollectionEditors.ammoWorkspace(w,ammoWidth,bodyH,w,{back=function() S.Open("reminders") end,share=function() S.Open("sharing") end})
-        U.Place(ammunition,w,shelfW+15,78,ammoWidth,bodyH);ammunition:Hide()
+        ammunition=U.CollectionEditors.ammoWorkspace(w,ammoWidth,ammoH,w,{back=function() S.Open("reminders") end,share=function() S.Open("sharing") end})
+        U.Place(ammunition,w,shelfW+15,88,ammoWidth,ammoH);ammunition:Hide()
     end
     function w:SetRoute(key)
         local nextAmmo=key=="ammoCustom"
@@ -107,7 +121,7 @@ S.Register("reminders",function(w)
             ammoOpen=nextAmmo
         end
     end
-    views.conditions,views.appearance=conditions,appearance
+    views.conditions,views.appearance=ui.composition,ui.canvas
     env.showAppearance=function(key)
         mode="appearance";w:Refresh()
         if key and appearance.Focus then return appearance:Focus(key) end
@@ -143,17 +157,17 @@ S.Register("reminders",function(w)
     end
     local save=U.Button(footer,"Save reminder",fw-132,fy,124,Save,"primary",34)
     local discard=U.Button(footer,"Discard",fw-223,fy,84,Discard,"secondary",34)
-    local resolution=U.Panel(pageBody,0,7,edW,202)
-    U.Text(resolution,"Save your changes?","title",16,13,edW-32)
-    U.Text(resolution,"Your current reminder has unsaved changes. Choose what to do before leaving it.","body",16,54,edW-32)
-    local resolutionSave=U.Button(resolution,"Save & continue",16,133,152,function()
+    local resolution=U.Panel(pageBody,math.floor((edW-500)/2),110,500,190)
+    U.Text(resolution,"Save your changes?","title",16,16,468):SetJustifyH("CENTER")
+    U.Text(resolution,"Your current reminder has unsaved changes. Choose what to do before leaving it.","body",24,62,452):SetJustifyH("CENTER")
+    local resolutionSave=U.Button(resolution,"Save & continue",20,134,156,function()
         local nextAction=pending
         if Save() then pending=nil;if nextAction then nextAction() end end
     end,"primary",34)
-    U.Button(resolution,"Discard changes",176,133,150,function()
+    U.Button(resolution,"Discard changes",186,134,150,function()
         local nextAction=pending;pending=nil;Discard();if nextAction then nextAction() end
     end,"secondary",34)
-    U.Button(resolution,"Keep editing",334,133,126,function() pending=nil;mode=priorMode or "conditions";ammoOpen=priorAmmo;w:Refresh() end,"secondary",34)
+    U.Button(resolution,"Keep editing",346,134,134,function() pending=nil;mode=priorMode or "conditions";ammoOpen=priorAmmo;w:Refresh() end,"secondary",34)
     views.confirm=resolution
     local function Request(action)
         header:Commit();appearance:CommitFocused()
@@ -222,7 +236,8 @@ S.Register("reminders",function(w)
     for i,template in ipairs(RM.TEMPLATES) do
         local key=template[1]
         local b=U.QuietCard(templateContent,0,0,cardW,88,function() Start(nil,key);w:Refresh() end)
-        Paint(Thumb(b,10,22,44),{display=RM.TemplateDisplay(key)},44)
+        local pic=U.Place(U.RuleStudio.FramedIcon(w.ctx,b,44),b,10,22,44,44)
+        pic:Paint(function(texture,size) Paint(texture,{display=RM.TemplateDisplay(key)},size) end)
         U.Text(b,template[2],"controlLabel",62,11,cardW-73):SetMaxLines(2)
         U.Text(b,template[4] or template[3],"supporting",62,48,cardW-73):SetMaxLines(2)
         C.Tooltip(w.ctx,b,{title=template[2],text=template[3],width=290})
@@ -252,7 +267,7 @@ S.Register("reminders",function(w)
         for _,entry in ipairs(templateCards) do entry.frame:SetSelected(entry.key==templateKey) end
         noTemplates:SetShown(n==0);templateContent:SetHeight(math.max(48,math.ceil(n/2)*96-8));templateScroll:RequestLayout()
     end
-    local share=U.Place(C.Frame(w.ctx,"Frame",pageBody),pageBody,0,0,edW,bodyH-103)
+    local share=U.Place(C.Frame(w.ctx,"Frame",pageBody),pageBody,0,0,edW,bodyH-HEAD)
     views.share=share
     U.Text(share,"Share reminder","heading",0,5,edW)
     local shareIntro=U.Text(share,"","body",0,39,edW)
@@ -293,14 +308,15 @@ S.Register("reminders",function(w)
         else Offer() end
     end,"primary",34)
     U.Button(share,"Cancel",162,427,100,function() Tab("conditions") end,"secondary",34)
-    shareButton=U.Place(S.Canvas.ToolButton(w.ctx,w,"share",OpenShare,{text="Share",label="Share reminder",minWidth=92}),w,width-160,16)
+    shareButton=U.Place(S.Canvas.ToolButton(w.ctx,tabRow,"share",OpenShare,{text="Share",label="Share reminder",minWidth=100}),tabRow,width-102,1,100,34)
     master=U.Place(E.Switch(w,w.ctx,function(value)
         if CanMutate() then R:SetEnabled("reminders",value) end
-    end,{on="Foresight is on",off="Foresight is off",text="Shows your enabled reminders while you play."}),w,width-54,20,E.SWITCH_W,E.SWITCH_H)
+    end,{on="Foresight is on",off="Foresight is off",text="Shows your enabled reminders while you play."}),w,width-54,28,E.SWITCH_W,E.SWITCH_H)
+    local masterLabel=U.Text(w,"Foresight on","body",width-176,31,114);masterLabel:SetJustifyH("RIGHT")
     w.focus.reminders=master
     local function RuleMenu()
         return {
-            {label="Edit name & appearance",action=function() env.showAppearance("name") end},
+            {label="Edit appearance",action=function() env.showAppearance("text") end},
             {label="Duplicate reminder",disabled=not selected or not CanMutate(),action=Duplicate},
             {label="Share reminder",icon=R.DesignTheme.Utility("share","brass",32),disabled=not selected or not R:Enabled("setupSharing"),action=OpenShare},
             {label="Delete reminder",disabled=not selected or not CanMutate(),action=Remove},
@@ -323,24 +339,36 @@ S.Register("reminders",function(w)
         end
         return out
     end
-    shelf=U.Place(E.Shelf(w,shelfW,bodyH,{title="My reminders",noun="reminder",items=Items,toggle=SetEnabled,
+    shelf=U.Place(U.RuleStudio.Library(w,shelfW,bodyH,{title="Rules",items=Items,
         select=function(id,item)
             if not Fixture() then Select(id)
             elseif item.template then Start(nil,item.template);selected=id;w:Refresh() end
         end,
-        menu=function() return RuleMenu() end,
+        menu=function(id)
+            local choices=RuleMenu()
+            local on=false
+            for _,item in ipairs(Items()) do if item.id==id then on=item.enabled end end
+            table.insert(choices,1,{label=on and "Turn off" or "Turn on",disabled=not CanMutate(),action=function() SetEnabled(id,not on) end})
+            return choices
+        end,
         prepareMenu=function(id,open)
             if Fixture() then return end
             if ammoOpen then S.Open("reminders") end
             if selected==id then open() else Navigate(function() Start(id);w:Refresh();open() end) end
         end,
-        create={label="+ New reminder",click=NewChooser},
-        empty="No reminders yet. Choose New reminder to begin.",
-        footer={label="Manage ammunition",click=function() S.Open("ammoCustom") end}}),w,0,78)
-    header=U.Place(E.Header(editor,edW,{noun="reminder",maxLetters=RM.NAME_MAX,
+        create={label="+  New rule",click=NewChooser},
+        empty="No rules yet. Choose New rule to begin.",
+        footer={label="Manage ammunition",click=function() S.Open("ammoCustom") end}}),w,0,TOP)
+    ui.palette=U.Place(C.Frame(w.ctx,"Frame",w),w,0,TOP,shelfW,bodyH)
+    local paletteTitle=U.Text(ui.palette,"Conditions","heading",0,8,shelfW-90);paletteTitle:SetTextColor(w.ctx:Color("accentText"))
+    U.Button(ui.palette,"Done",shelfW-72,2,70,function() ui.left="library";w:Refresh() end,"secondary",30)
+    ui.paletteList=U.Place(U.RuleStudio.Palette(ui.studio,ui.palette,shelfW,bodyH-44,ui.composition),ui.palette,0,44,shelfW,bodyH-44)
+    ui.studio.openPalette=function() ui.left="palette" end
+    header=U.Place(E.Header(editor,edW,{noun="reminder",large=true,maxLetters=RM.NAME_MAX,
         name=function() local v=Current();return v and v.name end,
         detail=function()
             local v=Current()
+            if v.scope.who=="all" and not v.scope.class then return "" end
             if Fixture() and v.scope.who=="characters" then return "Only sample character" end
             return R.ReminderEval.ScopeSentence(v,RM.CharacterKey()) or ""
         end,
@@ -349,7 +377,7 @@ S.Register("reminders",function(w)
         rename=function(text) return Change(RM.SetName,text) end,
         enabled=function() return Current().enabled==true end,
         toggle=function(value) Change(RM.SetEnabled,value) end,
-        canEdit=Writable,menu=RuleMenu}),editor,0,0)
+        canEdit=Writable}),editor,0,0)
     local function TransferStatus()
         local stages={}
         for _,o in ipairs(recentTransfers) do
@@ -405,21 +433,30 @@ S.Register("reminders",function(w)
         local v=Current()
         local dirty=History()
         local conflict=handle and not Fixture() and RM.RuleEditConflict(handle)
-        local saved,enabledCount=shelf:Refresh()
-        countLabel:SetText(("%d of %d enabled"):format(enabledCount,saved))
+        shelf:Refresh()
         header:SetShown(mode~="new");header:Refresh()
         tabs.conditions:SetShown(mode~="new");tabs.appearance:SetShown(mode~="new")
         tabs.appearance:SetEnabled(v~=nil)
         tabs.conditions:SetSelected(mode~="appearance");tabs.appearance:SetSelected(mode=="appearance")
-        paintHistory(History,mode~="new")
+        local studying=not ammoOpen and mode=="conditions"
+        if mode=="new" or mode=="appearance" or ammoOpen then ui.left="library" end
+        shelf:SetShown(ui.left=="library");ui.palette:SetShown(ui.left=="palette")
+        tabRow:SetShown(not ammoOpen)
+        ui.history:SetShown(mode=="conditions" or mode=="appearance");ui.history:Refresh()
+        ui.previewButton:SetShown(mode=="conditions" or mode=="appearance")
+        ui.previewButton:SetEnabled(not S.reviewPrivacy and Current()~=nil)
+        ui.toolbar:Hide()
         editor:SetShown(not ammoOpen);inspector:SetShown(not ammoOpen);inspectorRule:SetShown(not ammoOpen)
         if ammunition then ammunition:SetShown(ammoOpen) end
         for name,frame in pairs(views) do frame:SetShown(not ammoOpen and mode==name) end
         if mode~="new" then ClearTemplate() end
         if ammoOpen then
             if ammunition then ammunition:Refresh() end
-        elseif mode=="conditions" then conditions:Refresh()
-        elseif mode=="appearance" then appearance:Refresh()
+        elseif mode=="conditions" then
+            ui.studio:Sync()
+            ui.side:Refresh();ui.composition:Refresh();ui.toolbar:Refresh()
+            if ui.left=="palette" then ui.paletteList:Refresh() end
+        elseif mode=="appearance" then appearance:Refresh();ui.canvas:Refresh()
         elseif mode=="new" then UpdateTemplates()
         elseif mode=="share" then
             shareIntro:SetText("Only the selected saved reminder will be shared.")
@@ -429,9 +466,12 @@ S.Register("reminders",function(w)
             TransferStatus()
         end
         local previewView=env.previewView()
-        preview:SetShown(not ammoOpen and previewView~=nil);previewEmpty:SetShown(not ammoOpen and previewView==nil)
+        preview:SetShown(not ammoOpen and mode~="conditions" and mode~="appearance" and previewView~=nil)
+        appearance:SetShown(not ammoOpen and mode=="appearance" and v~=nil)
+        ui.side:SetShown(studying and previewView~=nil)
+        previewEmpty:SetShown(not ammoOpen and previewView==nil)
         previewEmpty:SetText(mode=="new" and "Choose a template to see its preview." or "Select a reminder to preview its appearance and conditions.")
-        if not ammoOpen and previewView then preview:Refresh() end
+        if not ammoOpen and mode~="conditions" and mode~="appearance" and previewView then preview:Refresh() end
         master:SetValue(Fixture() or R:Enabled("reminders"));master:SetEnabled(CanMutate())
         shelf.create:SetEnabled(Fixture() or Available())
         shelf.footerButton:SetEnabled(K.pages.ammoCustom~=nil)
@@ -450,6 +490,7 @@ S.Register("reminders",function(w)
     w:SetHeight(height)
     w:HookScript("OnHide",function()
         Release();ClearTemplate();fixtures=nil;selected=nil;pending=nil;notice=nil;mode="conditions";ammoOpen=false;ammoRoundTrip=nil;recentTransfers={}
+        ui.left="library";ui.composition:ClearDrag()
     end)
     RM.Subscribe(function(id)
         if type(id)~="table" and not saving and w:IsVisible() and not S.reviewPrivacy then
@@ -470,11 +511,21 @@ S.Register("reminders",function(w)
             if target then w.focus[id]=target end
         end
     end
-    w.review.conditions=function() Tab("conditions");return conditions:Review("tree") end
-    w.review.library=function() Tab("conditions");return conditions:Review("library") end
+    local function Studying(left)
+        Tab("conditions");ui.left=left or "library";ui.studio.selected,ui.studio.destination=nil,{};w:Refresh()
+        return true
+    end
+    w.review.conditions=function() return Studying() end
+    w.review.library=function() return Studying("palette") end
     w.review.ruleLibrary=w.review.library
-    w.review.drag=function() Tab("conditions");return conditions:Review("drag") end
-    w.review.edit=function() Tab("conditions");return conditions:Review("edit") end
+    w.review.drag=function() Studying();return ui.composition:ReviewDrag() end
+    w.review.edit=function()
+        Studying()
+        local v=Current()
+        local leaf=v and v.leaves[1]
+        if not leaf then return false end
+        ui.studio:Select(leaf.path);return true
+    end
     w.review.templates=function() Tab("new");return true end
     w.review.newDraft=function()
         if not Fixture() then return false end
@@ -482,8 +533,9 @@ S.Register("reminders",function(w)
     end
     w.review.appearance=function() Tab("appearance");appearance:Focus("text");return true end
     w.review.artwork=function() Tab("appearance");return appearance:Review("artwork") end
-    w.review.scenarioMatch=function() Tab("conditions");return preview:Review("sample",{[1]="bare",[2]="dungeon"}) end
-    w.review.scenarioMiss=function() Tab("conditions");return preview:Review("sample",{[1]="enchanted",[2]="none"}) end
+    w.review.scenarioMatch=function() Studying();ui.side:Test():Choose("success");return true end
+    w.review.scenarioMiss=function() Studying();ui.side:Test():Choose("failure");return true end
+    w.review.scenarioUnknown=function() Studying();ui.side:Test():Choose("unknown");return true end
     w.review.share=function() Tab("share");return true end
     w.review.dirty=function() priorMode="conditions";Tab("confirm");return true end
     w.review.compact=function() Tab("conditions");return S.ReviewForesight1080() end
@@ -496,11 +548,11 @@ S.Register("reminders",function(w)
     end
     function w:ForesightReviewDetails()
         local v=Current()
-        local d=conditions:ReviewDetails()
+        local d=ui.composition:DragDetails()
         return {mode=ammoOpen and "ammunition" or mode,fixture=Fixture(),shelf=#Rules(),conditions=v and #v.leaves or 0,
-            valid=v and v.valid==true,dirty=History(),drag=d.drag,drop=d.validDrop,treeMode=d.mode,group=d.group,
-            matchControls=d.matchControls,truncatedMatchLabels=d.truncatedMatchLabels,
-            scenario=preview.reviewStatus,revision=RM.Rev(),generation=R.Profiles.Generation(),saved=RM.Count(),ammoRoundTrip=ammoRoundTrip,
+            valid=v and v.valid==true,dirty=History(),drag=d.dragging,drop=d.valid,
+            treeMode=ui.left=="palette" and "library" or ui.studio.selected and "edit" or "tree",
+            group=table.concat(ui.studio.destination,"."),scenario=mode=="conditions" and ({success="showing",failure="hidden",unknown="waiting"})[ui.studio.result] or preview.reviewStatus,revision=RM.Rev(),generation=R.Profiles.Generation(),saved=RM.Count(),ammoRoundTrip=ammoRoundTrip,
             artworkOpen=R.SettingsArtworkPicker and R.SettingsArtworkPicker.Shown() or false}
     end
 end)

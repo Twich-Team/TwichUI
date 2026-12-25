@@ -172,6 +172,7 @@ local function OnItemTooltip(tooltip, data)
         AddLines(tooltip, judged.lines.glance)
     end
 end
+if R.Perf then OnItemTooltip = R.Perf.Wrap("gear.tooltip", OnItemTooltip) end
 
 R:OnInit(function()
     if not (TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType) then return end

@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "blendMode": "ADD",
+  "runtimeSizes": [128, 256],
+  "sourceCellSize": 418,
+  "normalizedAnchorConvention": "x,y normalized from top-left, y down",
+  "defaultFrameSide": "LEFT",
+  "defaultGapUI": 3,
+  "calibration": "Suggested starting values; validate against actual frame geometry and UI scale.",
+  "layers": {
+    "core": {"fileStem":"MessengerCore","sizeUI":24,"anchor":[0.5,0.5],"alpha":0.95},
+    "halo": {"fileStem":"MessengerHalo","sizeUI":36,"anchor":[0.5,0.5],"alpha":0.18},
+    "wisps": {"fileStem":"MessengerWisps","sizeUI":34,"anchor":[0.5,0.5],"alpha":0.32},
+    "dust": {"fileStem":"MessengerDust","sizeUI":33,"anchor":[0.5,0.5],"alpha":0.16},
+    "arrival": {"fileStem":"MessengerArrival","sizeUI":36,"anchor":[0.5,0.5],"peakAlpha":0.65},
+    "comet": {"fileStem":"MessengerComet","sizeUI":38,"headAnchor":[0.23,0.69],"trailDirectionDegreesScreen":-45,"alpha":0.9},
+    "trail": {"fileStem":"MessengerTrail","sizeUI":38,"anchor":[0.5,0.5],"alpha":0.35},
+    "dissolve": {"fileStem":"MessengerDissolve","sizeUI":34,"anchor":[0.5,0.5],"peakAlpha":0.5},
+    "ember": {"fileStem":"MessengerEmber","sizeUI":16,"anchor":[0.5,0.5],"alpha":0.4}
+  }
+}

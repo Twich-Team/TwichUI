@@ -28,15 +28,15 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CORE, SETTINGS, NAVDATA, DIAGNOSTICS, LAYOUTS, WIZARD, WORKSHOP, FISHING = (
-    "!!!TwichUI", "TwichUI_Settings", "TwichUI_NavData", "TwichUI_Diagnostics", "TwichUI_Layouts", "TwichUI_LayoutWizard",
+CORE, SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING = (
+    "!!!TwichUI", "TwichUI_Settings", "TwichUI_NavData", "TwichUI_Diagnostics",
     "TwichUI_Workshop", "TwichUI_Fishing")
-ADDONS = (CORE, SETTINGS, NAVDATA, DIAGNOSTICS, LAYOUTS, WIZARD, WORKSHOP, FISHING)
-# each needs CORE and loads only when asked for (the settings window, the first route, /tui perf, a layout install, the layout setup,
+ADDONS = (CORE, SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING)
+# each needs CORE and loads only when asked for (the settings window, the first route, /tui perf,
 # the Workshop, /tui fish or a bound fishing key)
-LOAD_ON_DEMAND = (SETTINGS, NAVDATA, DIAGNOSTICS, LAYOUTS, WIZARD, WORKSHOP, FISHING)
-# what each of them requires, when it is more than the core: the layout setup needs the layout engine too
-REQUIRED_DEPS = {WIZARD: (CORE, LAYOUTS)}
+LOAD_ON_DEMAND = (SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING)
+# what each of them requires, when it is more than the core (none does today)
+REQUIRED_DEPS = {}
 TOCS = {a: f"{a}/{a}.toc" for a in ADDONS}
 PROJECT = "TwichUI"
 CHANNEL_BY_BRANCH = {"main": "alpha", "beta": "beta"}
@@ -315,7 +315,7 @@ def stamp(version, root=None):
 # ---------------------------------------------------------------------------
 
 FORBIDDEN = {".git", ".github", ".release", ".continue", ".clinerules", ".pkgmeta", ".gitignore", ".env",
-             ".DS_Store", "tests", "tools", "assets", "TwichUI_TestLab", "TwichUI_TestLabPassive", "TwichUI_LoadTest", "TwichUI_LoadTestClock", "CLAUDE.md", "RELEASING.md", "TASK_NOTES.md", "luac.out"}
+             ".DS_Store", "tests", "tools", "assets", "TwichUI_TestLab", "TwichUI_TestLabPassive", "TwichUI_DeveloperLab", "TwichUI_LoadTest", "TwichUI_LoadTestClock", "CLAUDE.md", "RELEASING.md", "TASK_NOTES.md", "luac.out"}
 ADVENTURE_LICENSE_NOTICES = {
     "adventure/data/ForeverCatalog.lua": (
         "licenses/AllTheThings-Forever.txt", "licenses/EfficientGames-Forever.txt", "licenses/Polestar-Recorder-Forever.txt",

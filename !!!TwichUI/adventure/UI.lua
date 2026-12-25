@@ -559,7 +559,7 @@ function UI.Emblem(key, size)
     local name = emblems[key]
     if name then return UI.ADV .. "emblem-" .. name .. (size and size <= 24 and "-small" or "") .. ".tga" end
 end
-function UI.Scene(key) return UI.ADV .. "scene-" .. key .. ".tga" end
+function UI.Scene(key) return UI.ADV .. "scene-" .. key end
 local factionScenes = { [749] = "hydraxian", [529] = "argent", [59] = "thorium", [609] = "cenarion",
     [576] = "timbermaw", [910] = "brood", [270] = "zandalar", [2819] = "watchers", [2765] = "hyjal", [2747] = "barkskin" }
 function UI.FactionArt(id) return UI.Scene(factionScenes[id] or "reputation") end

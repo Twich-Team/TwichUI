@@ -618,6 +618,25 @@ local function Sample()
     return { entries = { { name = "A Friend", character = "Sample", faction = FACTIONS[faction or ""] and faction or nil } } }
 end
 
+-- A card of its own inside `parent`, with a made-up friend, for a settings page. The card on screen is left alone.
+function F.CreateSample(parent)
+    local live = card
+    if not Build() then card = live return nil end
+    local sample = card
+    local ok, err = pcall(Fill, Sample().entries)
+    card = live
+    if not ok then R.Fault("friend sample", err) end
+    sample:SetParent(parent)
+    sample:SetClampedToScreen(false)
+    sample:SetFrameStrata(parent:GetFrameStrata())
+    sample:SetFrameLevel(parent:GetFrameLevel() + 2)
+    sample:ClearAllPoints()
+    sample:SetPoint("CENTER")
+    sample:SetAlpha(1)
+    sample:Show()
+    return sample
+end
+
 -- /tui friend: shows the card now with made-up sample details, so it can be looked at without a friend
 -- logging in. Skips the combat and options checks (the player asked). No friend state is touched.
 -- withSound: play the chime as a real card would, whatever the previews' sound choice (the diagnostics).

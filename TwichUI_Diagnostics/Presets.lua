@@ -55,9 +55,9 @@ DX.PRESETS = {
         cost = "Low: memory only every 30 seconds so it disturbs combat as little as it can; nothing heavy runs until combat ends.",
     },
     {
-        key = "memory", name = "Memory and lifecycle", mode = "standard", minutes = 10, memorySeconds = 5, gaugeSeconds = 5,
+        key = "memory", name = "Memory and lifecycle", mode = "standard", minutes = 10, memorySeconds = 5, gaugeSeconds = 5, retained = true,
         what = "Do one thing several times (open and close a window, change a page) and watch memory, listeners, pools and caches over the cycles.",
-        cost = "Moderate: the client's memory update every 5 seconds, which can show as a small hitch each time.",
+        cost = "Moderate: the client's memory update every 5 seconds, which can show as a small hitch each time. One full cleanup at the start and at the end, each a brief pause.",
     },
     {
         key = "auction", name = "Auction House lifecycle", mode = "standard", minutes = 2, memorySeconds = 5, gaugeSeconds = 5,

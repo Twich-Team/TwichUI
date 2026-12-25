@@ -23,6 +23,7 @@
 --   t:Same(actual, expected, what)   record a failure unless they are equal (==)
 --   t:Check(condition, what)         record a failure unless the condition is true
 --   t:Skip(reason)                   end the case as skipped
+--   t:Unavailable(reason)            end it as skipped because what it needs is not there
 --   t:Fact(key, value)               a reported number or word; not an assertion
 --   t:Note(text)                     one line of evidence for the report, printed under the case (at most 16, each cut at 400 characters)
 --   t:Yield()                        a cooperative slice boundary (never inside a pcall: Lua 5.1 cannot yield across one)
@@ -214,6 +215,12 @@ end
 function T:Skip(reason)
     self.skipped = tostring(reason or "skipped")
     error(TL.SKIP, 0)
+end
+
+-- the case cannot be tried here at all (something it needs is not there): a skip the Developer Lab shows apart
+function T:Unavailable(reason)
+    self.unavailable = true
+    self:Skip(reason)
 end
 
 -- A reported value. Keys are short names ("client.lua.division_by_zero"); values are shown as text and cut short.

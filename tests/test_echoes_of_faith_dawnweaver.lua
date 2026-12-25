@@ -72,5 +72,37 @@ Cf.Set("vfxBurst", true)
 Cf.ResetVfx(); Check(Cf.Get("vfxIntensity") == 65 and Cf.Get("vfxBurst") == true, "restore defaults")
 Check(Cf.Get("theme") == "dawnweaver", "restore defaults keeps the theme")
 
+-- the game's aura buttons are locked once built: they are laid out as they are built, and only our container moves after
+do
+  local calls, locked = {}, false
+  local function Button()
+    local b = Stub()
+    for _, m in ipairs({ "SetSize", "ClearAllPoints", "SetPoint" }) do
+      rawset(b, m, function(self, ...) if locked then error("access denied") end calls[#calls + 1] = { self = self, m = m, args = { ... } } end)
+    end
+    return b
+  end
+  local container, scale, parent = Stub(), nil, Stub()
+  rawset(parent, "GetEffectiveScale", function() return 1.28 end)
+  rawset(container, "GetParent", function() return parent end)
+  rawset(container, "SetScale", function(_, v) scale = v end)
+  rawset(container, "AddAuraSlot", function(_, _, _, opts) local b = Button(); opts.initializeFrame(b); return b end)
+  local entry = { container = container, pips = {} }
+  R.EchoesSlots.Slots = function() return { player = entry } end
+  c.CreateFrame = function() local f = Stub(); rawset(f, "GetStatusBarTexture", function() return Stub() end); return f end
+  Cf.Set("theme", "dawnweaver"); D.Apply()
+  local at, size
+  for _, k in ipairs(calls) do
+    if k.self == entry.dawn.gemBtn[1] then if k.m == "SetPoint" then at = k.args elseif k.m == "SetSize" then size = k.args end end
+  end
+  Check(at and at[2] == container and at[4] == D.G.pips[1][1] and at[5] == -D.G.pips[1][2] and size[1] == D.G.gem,
+    "a crystal is laid out in canvas units as it is built")
+  Check(scale and math.abs(scale - D.s / 1.28) < 1e-9, "the container takes the ornament's size")
+  local built = #calls
+  locked = true; D.Place()
+  Check(#calls == built and D.placed.refused == 0, "resizing later touches no locked button")
+  local ok, err = pcall(D.Report); Check(ok, "the report never errors: " .. tostring(err))
+end
+
 if failures > 0 then print(failures .. " FAILED of " .. checks) os.exit(1) end
 print("ECHOES DAWNWEAVER TESTS PASSED (" .. checks .. " checks)")

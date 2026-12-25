@@ -727,8 +727,6 @@ local MEMS = {
     { key = "core", label = "TwichUI (client)", tip = "GetAddOnMemoryUsage for !!!TwichUI: its Lua memory, garbage included." },
     { key = "settings", label = "TwichUI_Settings" },
     { key = "navdata", label = "TwichUI_NavData" },
-    { key = "layouts", label = "TwichUI_Layouts" },
-    { key = "layoutwizard", label = "TwichUI_LayoutWizard" },
     { key = "workshop", label = "TwichUI_Workshop" },
     { key = "fishing", label = "TwichUI_Fishing" },
     { key = "marketdata", label = "TwichUI_MarketData" },
@@ -1277,8 +1275,8 @@ function W.Badge()
         L.Surface(badge, Pal().band, 0.92, Pal().bronze, 0.8)
         badge.text = L.Text(badge, "small")
         badge.text:SetPoint("LEFT", 10, 0)
-        badge:SetScript("OnClick", function() DX.Open() end)
-        R.Interact.Tip(badge, "TwichUI Diagnostics is recording", "Click to open the window (Stop is there, or type /tui perf stop). Drag to move it. It stops by itself at its length.")
+        badge:SetScript("OnClick", function() if R.OpenPerformance then R.OpenPerformance() else DX.Open() end end)
+        R.Interact.Tip(badge, "TwichUI Diagnostics is recording", "Click to open it (Stop is there, or type /tui perf stop). Drag to move it. It stops by itself at its length.")
     end
     local function Paint()
         local live = DX.Live()

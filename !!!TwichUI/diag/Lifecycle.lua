@@ -35,11 +35,8 @@ local function Lifecycle()
     if welcome then Line("welcome dialog (shown only when asked): marker %s; shown this session: %d", welcome.state, welcome.shown) end
     local ob = R.Onboarding and R.Onboarding.Snapshot and R.Onboarding.Snapshot()
     if ob then
-        Line("first-install setup: %s (%s); automatic offers %d; EllesmereUI's first run held for it: %s (this session: %s)",
-            tostring(ob.state), tostring(ob.why or "-"), ob.offers, D.Flag(ob.held), D.Flag(ob.holding))
-        Line("first-install setup this session: offered %s, answered %s, waiting %s (last in the way: %s); %s",
-            D.Flag(ob.offered), D.Flag(ob.answered), D.Flag(ob.waiting), tostring(ob.lastWait or "-"),
-            #ob.reasons > 0 and table.concat(ob.reasons, ", ") or "nothing done")
+        Line("first-install setup: %s (%s); offered this session: %s, waiting %s (last in the way: %s)",
+            tostring(ob.state), tostring(ob.why or "-"), D.Flag(ob.offered), D.Flag(ob.waiting), tostring(ob.lastWait or "-"))
     end
     local N = R.Notify and R.Notify.Snapshot and R.Notify.Snapshot()
     if N then Line("notices waiting: %d; cards showing: %s", N.queued, next(N.active) and "yes" or "no") end

@@ -13,7 +13,7 @@ spec.loader.exec_module(portraits)
 
 class TestAdventureArtwork(unittest.TestCase):
     def test_v2_landscapes_and_cards_keep_runtime_resolution(self):
-        base = Path(__file__).resolve().parents[1] / "!!!TwichUI" / "media" / "adventure"
+        base = Path(__file__).resolve().parents[1] / "assets" / "originals" / "!!!TwichUI" / "media" / "adventure"
         sizes = {
             **dict.fromkeys(("raid-gear", "potential-upgrades"), (512, 256)),
             "progression": (1024, 256),

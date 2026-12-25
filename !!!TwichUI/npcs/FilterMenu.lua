@@ -309,7 +309,7 @@ local function Layout()
     local need = contentH > maxList
     local listH, w = contentH, inner
     if need then
-        _, w = Place(true)
+        w = select(2, Place(true))
         listH = maxList
     end
     scroll:ClearAllPoints()

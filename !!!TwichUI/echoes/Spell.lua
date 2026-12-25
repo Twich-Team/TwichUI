@@ -15,6 +15,9 @@ S.CAST_ID = 401859                          -- candidate: the spell the player c
 -- 1240848 is the BUFF on the target, confirmed in the game 2026-12-19 (/tui eof probe: 'YOUR prayer [spell 1240848]', 5
 -- charges, 30 s). 1240826 is the cast. The native slots filter on the buff ID alone (S.AURA_ID).
 S.AURA_ID = 1240848
+-- Rank-specific BUFF IDs for the party frame sprite (EllesmereUI_BuffPresets.lua, YourPrayerOfMending 1.0.0). Only
+-- 1240848 is confirmed in game. Cast IDs are deliberately absent.
+S.AURA_IDS = { [401877] = true, [1240848] = true, [1240849] = true }
 S.IDS = { [401859] = true, [41635] = true, [1240826] = true, [1240827] = true, [1240848] = true }
 S.FALLBACK_NAME = "Prayer of Mending"
 S.FALLBACK_ICON = [[Interface\Icons\Spell_Holy_PrayerOfMending]]

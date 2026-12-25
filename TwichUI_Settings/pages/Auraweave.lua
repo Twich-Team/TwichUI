@@ -279,7 +279,8 @@ local function Build()
     Row(nil, "x", "Move left or right", "slider")
     Row(nil, "y", "Move up or down", "slider")
     Row(nil, "scale", "Scale (%)", "slider")
-    local anchor = K.Status("Attached to", function() return Status().anchor or "Not resolved yet" end)
+    local PLACES = { ellesmere = "Ellesmere's target frame", blizzard = "Blizzard's target frame", manual = "Your own place" }
+    local anchor = K.Status("Attached to", function() return PLACES[Status().anchor] or "Not placed yet" end)
     table.insert(Page.sections.place, anchor.id)
     local move = Button("Move on screen", "Move", "Opens TwichUI's mover. Not available in combat.", function()
         local P = R.AuraweavePosition
@@ -293,13 +294,15 @@ local function Build()
 
     -- The bars above the player's frame
     local function PlayerOn() return C().Get("playerEnabled") end
+    local function PlayerHelps() return PlayerOn() and C().Get("playerHelpful") end
+    local function PlayerHarms() return PlayerOn() and C().Get("playerHarmful") end
     K.Header("Player bars")
     current = "player"
     Row(nil, "playerEnabled", "Bars above my unit frame", "check", "A second set of bars for effects on you, such as your shields and heals.")
     Row(nil, "playerHelpful", "Helpful effects on me", "check", nil, PlayerOn)
-    Row(nil, "playerHelpfulLimit", "Most helpful bars", "slider", nil, PlayerOn)
+    Row(nil, "playerHelpfulLimit", "Most helpful bars", "slider", nil, PlayerHelps)
     Row(nil, "playerHarmful", "Harmful effects on me", "check", nil, PlayerOn)
-    Row(nil, "playerHarmfulLimit", "Most harmful bars", "slider", nil, PlayerOn)
+    Row(nil, "playerHarmfulLimit", "Most harmful bars", "slider", nil, PlayerHarms)
     Row(nil, "playerOnlyMine", "Only my own casts", "check", "Off also shows what others cast on you.", PlayerOn)
     Row(nil, "playerTimedOnly", "Only timed effects", "check", "Off also shows permanent effects, without a timer.", PlayerOn)
     Row(nil, "playerMaxDuration", "Longest duration (seconds)", "slider", "Compares the full duration, not the time left.", PlayerOn)
@@ -346,8 +349,8 @@ end
 
 K.Page({
     key = "auraweave", name = "Auraweave — Target Aura Bars", nav = "Auraweave", icon = "auraweave", group = "addons", order = 98,
-    description = "Compact ink bars for the effects on your current target.",
-    keywords = "auraweave aura target buff debuff living ink helpful harmful duration stacks bars texture font border motion position hidden spells import export",
+    description = "Compact ink bars for the effects on your target, and on you if you want them.",
+    keywords = "auraweave aura target buff debuff living ink helpful harmful duration stacks bars texture font border motion position hidden spells share",
     overview = { label = "Auraweave — Target Aura Bars", tip = "Compact target aura bars with Living Ink artwork and native timing.", status = StatusLabel },
     when = function() return C() ~= nil end,
     build = Build,

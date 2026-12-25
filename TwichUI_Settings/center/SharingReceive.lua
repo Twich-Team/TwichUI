@@ -7,7 +7,7 @@ local U = S.Components
 
 local function Clean(v, max) return (tostring(v or ""):gsub("[%c]", " "):sub(1, max or 200):gsub("|", "||")) end
 local function Plural(n, one) return n == 1 and ("1 " .. one) or (n .. " " .. one .. "s") end
-local function Art(name) return R.DesignTheme.Root .. "Sharing\\" .. name .. ".tga" end
+local function Art(name) return R.DesignTheme.Root .. "Sharing\\" .. name end
 local function Combat()
     if InCombatLockdown() then R.Print("that has to wait until you're out of combat.") return true end
 end
@@ -97,7 +97,6 @@ function S.SharingReceive(ctx, view, width, api)
     end
     local function NothingToApply()
         local inc = Incoming()
-        if inc and inc.kind == "layout" then return true end
         local p = not S.reviewPrivacy and Parts()
         return p and not Applicable(p) or false
     end
@@ -120,7 +119,6 @@ function S.SharingReceive(ctx, view, width, api)
             if inc.stage ~= "done" then return "Waiting for the download to finish." end
         end
         if step == "choose" then
-            if inc and inc.kind == "layout" then return nil end
             local p = Parts()
             if not p then return "That setup is no longer stored." end
             local n = Taking(p)
@@ -249,7 +247,7 @@ function S.SharingReceive(ctx, view, width, api)
         local inc = Incoming()
         local o = inc and inc.offer or {}
         inviteTitle:SetText((S.reviewPrivacy and "Sample friend" or Clean(SH.Short(sender or "?"), 30)) .. " wants to share with you")
-        inviteWhat:SetText(Clean(o.label or inc and inc.kind == "layout" and "Layout package" or "TwichUI setup", 60))
+        inviteWhat:SetText(Clean(o.label or "TwichUI setup", 60))
         face:SetTexCoord(0, 1, 0, 1)
         face:SetTexture(R.DesignTheme.Utility("share", "brass", 64))
     end
@@ -269,7 +267,6 @@ function S.SharingReceive(ctx, view, width, api)
         local o = inc and inc.offer or {}
         local items = {}
         if S.reviewPrivacy then items = { { "TwichUI settings", "Sample data" }, { "2 addons", "Sample data" } }
-        elseif inc and inc.kind == "layout" then items = { { "Layout package", "It is stored, never installed for you." } }
         else
             if type(o.twichui) == "table" then items[#items + 1] = { "TwichUI settings", "You pick the features to take." } end
             local n = tonumber(o.addons) or 0
@@ -369,12 +366,10 @@ function S.SharingReceive(ctx, view, width, api)
     detail:SetScript("OnMouseWheel", function(_, delta) groupAt = math.max(0, groupAt - delta * 2); Repaint() end)
 
     painters.choose = function()
-        local inc = Incoming()
         local p = not S.reviewPrivacy and Parts()
-        chooseTitle:SetText(inc and inc.kind == "layout" and "Layout package stored"
-            or p and not Applicable(p) and ("Nothing from " .. Clean(From(), 30) .. " can be applied here")
+        chooseTitle:SetText(p and not Applicable(p) and ("Nothing from " .. Clean(From(), 30) .. " can be applied here")
             or ("Choose what to apply from " .. Clean(From(), 30)))
-        parts:SetShown(not (inc and inc.kind == "layout")); detail:SetShown(parts:IsShown())
+        parts:Show(); detail:Show()
         link:Hide()
         local has = p and { twichui = p.plan ~= nil, addons = #p.titles + #p.missing > 0, eui = p.eui ~= nil }
             or S.reviewPrivacy and { twichui = true, addons = true, eui = true } or {}

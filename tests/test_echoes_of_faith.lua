@@ -1,4 +1,4 @@
--- Echoes of Faith (echoes/): the tracking model, the game reader, the simulated preview, the settings and the debug
+-- Echoes of Faith (echoes/): the tracking model, the game reader, the simulated preview and the settings
 -- tracker's text. A fake world stands in for the game (a group, auras with the game's secret values, a cooldown, casts),
 -- so this checks our logic, not the game: what has to be confirmed in the game is listed in docs/echoes-of-faith.md.
 local ROOT = ROOT or "../!!!TwichUI/"
@@ -81,7 +81,7 @@ local function Load(w, files)
     local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, w.c); chunk("!!!TwichUI", {})
   end
 end
-local ALL = { "echoes/Config.lua", "echoes/Spell.lua", "echoes/Model.lua", "echoes/Engine.lua", "echoes/Simulate.lua", "echoes/Tracker.lua", "echoes/Display.lua" }
+local ALL = { "echoes/Config.lua", "echoes/Spell.lua", "echoes/Model.lua", "echoes/Engine.lua", "echoes/Simulate.lua", "echoes/Tracker.lua" }
 
 local function Aura(w, unit, opts)
   local u = w.units[unit]
@@ -142,24 +142,19 @@ end
 do
   local w = NewWorld(); Load(w, { "echoes/Config.lua" })
   local C = w.c.TwichUI.EchoesConfig
-  Check(C.Get("scale") == 100 and C.Get("opacity") == 100 and C.Get("debug") == false and C.Get("visibility") == "always", "defaults")
+  Check(C.Get("scale") == 100 and C.Get("opacity") == 100 and C.Get("nativeDisplay") == true and C.Get("slotDisplay") == false, "defaults")
   Check(C.Set("scale", 150) and C.Get("scale") == 150, "a valid scale is kept")
   Check(not C.Set("scale", 10) and C.Get("scale") == 150, "an out-of-range scale is refused")
-  Check(not C.Set("visibility", "never") and not C.Set("debug", "yes") and not C.Set("nonsense", 1), "bad values and unknown keys are refused")
+  Check(not C.Set("theme", "never") and not C.Set("vfx", "yes") and not C.Set("nonsense", 1), "bad values and unknown keys are refused")
   Check(not C.Set("scale", { secret = true }), "a secret value is refused")
   w.c.TwichUIDB.ui.echoes.opacity = "lots"
   Check(C.Get("opacity") == 100, "an unusable stored value reads as its default")
-  C.SetPlace("TOPLEFT", 10, -20)
-  Check(C.Get("point") == "TOPLEFT" and C.Get("x") == 10 and C.Get("y") == -20, "the place is stored")
-  Check(not C.SetPlace("MIDDLE", 1, 1), "a bad anchor is refused")
   local told = {}
   C.Subscribe(function(what) told[#told + 1] = what end)
-  C.Set("debug", true); C.Set("debug", true); C.SetPlace("CENTER", 0, 0)
-  Check(#told == 2 and told[1] == "debug" and told[2] == "place", "subscribers hear changes once, with what changed")
+  C.Set("vfx", false); C.Set("vfx", false)
+  Check(#told == 1 and told[1] == "vfx", "subscribers hear changes once, with what changed")
   C.ResetSettings()
-  Check(C.Get("scale") == 100 and C.Get("debug") == false and C.Get("point") == "CENTER", "reset keeps the place and restores the rest")
-  C.SetPlace("TOP", 5, 5); C.ResetPlace()
-  Check(C.Get("point") == "CENTER" and C.Get("y") == C.DEFAULTS.y, "reset place")
+  Check(C.Get("scale") == 100 and C.Get("vfx") == true, "reset restores the settings")
 end
 
 ---------------------------------------------------------------------------
@@ -173,6 +168,18 @@ do
   Check(S.Matches(1234, "Prayer of Mending"), "the spell's own name matches")
   Check(not S.Matches({ secret = true }) and not S.Matches(nil, { secret = true }), "a hidden ID or name never matches")
   Check(S.Name() == "Prayer of Mending" and S.Icon() == 135944, "name and icon come from the game when it knows the spell")
+end
+
+do
+  local w = NewWorld(); Load(w, { "echoes/Model.lua" })
+  local M = w.c.TwichUI.EchoesModel
+  local ok = { confidence = "verified" }
+  Check(M.Cue({ { type = "jump", charges = 3 } }, ok) == "jump", "a verified jump is heard")
+  Check(M.Cue({ { type = "jump", charges = 1 } }, ok) == "last" and M.Cue({ { type = "consume", charges = 1 } }, ok) == "last", "the last charge")
+  Check(M.Cue({ { type = "jump", charges = 1 } }, { confidence = "estimated" }) == nil, "a guess is silent")
+  Check(M.Cue({ { type = "expired" } }, { confidence = "verified", lastEnd = { confidence = "verified" } }) == "expired", "running out, read")
+  Check(M.Cue({ { type = "expired" } }, { confidence = "estimated", lastEnd = { confidence = "estimated" } }) == nil, "an estimated end is silent")
+  Check(M.Cue({ { type = "lost" } }, { confidence = "estimated" }) == "lost" and M.Cue({ { type = "cast" } }, ok) == nil, "lost is heard, a cast is not")
 end
 
 ---------------------------------------------------------------------------
@@ -452,7 +459,7 @@ do   -- missing or inaccessible aura information
   NOW = 9100
   Fire(w4, "UNIT_SPELLCAST_SENT", "player", { secret = true }, "c1", 401859)
   Fire(w4, "UNIT_SPELLCAST_SUCCEEDED", "player", "c1", 401859)
-  Check(w4.state().status == "active" and w4.state().recipient ~= nil, "a cast with no usable target name still starts tracking")
+  Check(w4.state().status == "active" and w4.state().recipient == nil, "a hidden target name starts tracking with the recipient unknown, not guessed")
   -- casts of other spells and other units' casts are ignored
   -- a different ID for the same spell is still the prayer, by its name
   local w6 = Start()
@@ -537,41 +544,6 @@ do
   Check(#w.log == 0 and w.state().status == "idle", "live events stay out of the preview")
   Sim.Stop()
   Check(w.state().status == "active", "and are there when it ends")
-end
-
----------------------------------------------------------------------------
--- 6. The debug tracker's words
----------------------------------------------------------------------------
-do
-  local w = Start()
-  local D, E, M = w.R.EchoesDisplay, w.E, w.M
-  local cfg = { debug = true, visibility = "always", hideIdle = false, unlocked = false }
-  local L = D.Lines(w.state(), cfg)
-  Check(L.recipient == "No prayer active" and L.state == "Idle | Verified" and L.cooldown == "Cooldown: ready", "idle words")
-  NOW = 11000
-  w.cast("Brannock")
-  L = D.Lines(w.state(), cfg)
-  Check(L.recipient == "Brannock" and L.chargeText == "~5/5*" and L.duration == "Ends in ~30s" and L.state == "Active | Estimated", "estimated words say they are estimates")
-  Aura(w, "party1", { charges = 4, ends = NOW + 20 }); NOW = NOW + 0.3; Flush(w)
-  L = D.Lines(w.state(), cfg)
-  Check(L.chargeText == "4/5*" and L.state == "Active | Verified" and L.duration == "Ends in 20s", "verified words do not hedge, except the assumed maximum")
-  Check(L.debug:find("source aura") and L.debug:find("readable") and L.debug:find("others 0"), "debug says where it came from")
-  Check(D.Lines(w.state(), { debug = false }).debug == nil, "no debug line when not asked")
-  w.restricted = true; Fire(w, "PLAYER_REGEN_DISABLED"); Check(E.inCombat == true, "combat is tracked while on")
-  L = D.Lines(w.state(), cfg)
-  Check(L.state:find("auras hidden") and L.duration:find("~"), "stale words say the auras are hidden")
-  -- visibility
-  local idle = M.View(M.New(), 0)
-  local ready = true
-  Check(D.Visible(idle, { visibility = "always" }, false, ready), "always")
-  Check(not D.Visible(idle, { visibility = "combat" }, false, ready) and D.Visible(idle, { visibility = "combat" }, true, ready), "only in combat")
-  Check(D.Visible(idle, { visibility = "outOfCombat" }, false, ready) and not D.Visible(idle, { visibility = "outOfCombat" }, true, ready), "only out of combat")
-  Check(not D.Visible(idle, { visibility = "always", hideIdle = true }, false, ready), "hidden while idle when asked")
-  Check(D.Visible(idle, { visibility = "always", hideIdle = true, unlocked = true }, false, ready), "unlocked always shows so it can be moved")
-  Check(not D.Visible(idle, { visibility = "always" }, false, false), "not shown when the feature is off")
-  E.StartPreview()
-  Check(D.Visible(idle, { visibility = "combat", hideIdle = true }, false, ready) and D.Lines(E.GetState(), {}).debug == "SIMULATED", "the preview always shows, and says it is simulated")
-  E.StopPreview()
 end
 
 if failures > 0 then print(failures .. " FAILED of " .. checks) os.exit(1) end

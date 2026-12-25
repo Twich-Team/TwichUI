@@ -214,6 +214,24 @@ function S.Add(key, group, slot)
     return node
 end
 
+-- Another condition where this one stands, as one undo step. It starts on the same careful settings a new one does.
+function S.Replace(node, key)
+    if not st then return false, REFUSE.closed end
+    local path = T().Contains(st.draft.tree, node) and node.type ~= "group" and PathOf(node)
+    local made = path and Make(key)
+    if not made or made.type == "group" then return false, REFUSE.place end
+    local slot = table.remove(path)
+    local parent = ByPath(path)
+    local before = Snap()
+    parent.children[slot] = made
+    if not Fits() then
+        parent.children[slot] = node
+        return false, REFUSE.full
+    end
+    Remember(before)
+    return made
+end
+
 function S.Remove(node)
     if not st then return false, REFUSE.closed end
     if node == st.draft.tree then return false, REFUSE.root end

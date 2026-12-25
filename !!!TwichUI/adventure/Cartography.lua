@@ -38,7 +38,7 @@ end
 function Atlas.Paint(texture, instance, floor)
     local art = Atlas.Art(instance, floor)
     if art then
-        texture:SetTexture(R.PATH .. [[media\adventure\cartography\]] .. art.art .. ".tga")
+        texture:SetTexture(R.PATH .. [[media\adventure\cartography\]] .. art.art .. ".blp")
         texture:SetTexCoord(0, (art.pixelsWide or art.width) / art.textureWidth,
             0, (art.pixelsHigh or art.height) / art.textureHeight)
     end

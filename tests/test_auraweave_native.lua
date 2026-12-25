@@ -247,6 +247,10 @@ local function Fixture(options)
         end
         for _,fn in ipairs(R.Profiles.changes) do fn(kind) end
     end
+    -- The placement mover is drawn with Design Studio parts, which this harness does not load.
+    local function Part() return frame("Frame") end
+    R.QuietForged={Context=function() return {} end}
+    R.DesignComponents={Fill=Part,Floating=Part,Text=Part}
     R.AuraweaveAppearance={ Create=function(button,w,style,scope)
         assert(w>=100 and w<=700 and type(style)=="table")
         if options.appearanceFailure then error("fixture appearance rejected") end
@@ -326,12 +330,12 @@ c.C.Set("width",300); c.C.Set("icon",false); settle(c)
 check(c.creates==2 and #c.buttons==40,"a changed look builds one replacement once the edit settles")
 check(c.container.groups.harmful.layout.elementWidth==300,"replacement uses the new width")
 c.C.Set("width",240); c.C.Set("icon",true); settle(c)
-check(c.creates==3 and #c.errors==0,"restoring the look builds once more")
+check(c.creates==2 and #c.errors==0,"restoring the look brings its container back")
 for _=1,20 do c.Enable(false); c.Enable(true) end
-check(c.creates==3 and #c.buttons==60,"toggling never adds native pools")
+check(c.creates==2 and #c.buttons==40,"toggling never adds native pools")
 c.C.Set("helpful",false); c.C.Set("icon",false,"helpful"); settle(c)
 helpful=c.container.groups.helpful
-check(c.creates==4 and helpful.enabled==false,"a rebuilt disabled group stays disabled")
+check(c.creates==3 and helpful.enabled==false,"a rebuilt disabled group stays disabled")
 c.C.Set("icon",true,"helpful"); settle(c)
 helpful=c.container.groups.helpful
 check(helpful.enabled==false,"scoped style restoration preserves group state")
@@ -505,6 +509,21 @@ check(both.creates==2 and both.container.unit=="player" and both.container.enabl
 check(both.container.groups.helpful.filter=="HELPFUL" and both.container.groups.harmful.enabled==false
     and both.container.groups.helpful.limit==4,"player bars use their own filters and limits")
 check(both.container.groups.helpful.candidates.excludeSpellIDs[1243],"default ignores apply to player bars")
+do  -- the player bar's own add and remove lists
+    local groups=both.container.groups
+    check(groups["helpful-added"] and groups["helpful-added"].enabled==false,"nothing added yet")
+    check(both.C.PlayerEffect(1243,"add") and both.C.PlayerEffect(139,"remove"),"add one effect and remove another")
+    for _=1,4 do both.Flush() end
+    local added,plain=groups["helpful-added"],groups.helpful
+    check(added.enabled and added.candidates.includeSpellIDs[1243] and added.candidates.maxDuration==nil,
+        "an added effect has its own group and no length limit, even where it was ignored")
+    check(plain.candidates.excludeSpellIDs[139] and plain.candidates.excludeSpellIDs[1243],
+        "removed effects never show, and added ones are not listed twice")
+    check(not (target.groups.helpful.candidates.excludeSpellIDs or {})[139],"the target bars keep their own lists")
+    check(both.C.PlayerEffect(139,"restore") and both.C.PlayerEffect(1243,"restore"),"both can be put back")
+    for _=1,4 do both.Flush() end
+    check(not groups["helpful-added"].enabled and not groups.helpful.candidates.excludeSpellIDs[139],"back to the filters")
+end
 both.C.Set("playerEnabled",false); for _=1,4 do both.Flush() end
 check(not both.container.enabled and target.enabled,"switching player bars off leaves the target bars alone")
 
