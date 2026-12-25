@@ -1,6 +1,6 @@
 -- TwichUI: one view of every share in progress or just finished, and the quiet invitation card.
 --
--- The transfers themselves stay where they are (setup/Share.lua for setups, features and layout packages,
+-- The transfers themselves stay where they are (setup/Share.lua for setups and features,
 -- reminders/Share.lua for reminders). This reads them into one list with one vocabulary, keeps a short history
 -- for this session only, and shows an incoming offer without a blocking popup. It sends nothing of its own.
 
@@ -50,10 +50,10 @@ local function Live()
     local list = {}
     if SH then
         local o = SH.outgoing
-        if o then list[#list + 1] = Out(o, o.kind == "layout" and "Layout package" or Plain(o.label or "Your setup"), o.kind == "layout" and "layout" or "setup") end
+        if o then list[#list + 1] = Out(o, Plain(o.label or "Your setup"), "setup") end
         for sender, inc in pairs(SH.incoming) do
-            local label = inc.kind == "layout" and "Layout package" or Plain(inc.offer and inc.offer.label or "Setup")
-            list[#list + 1] = In(sender, inc, label, inc.kind == "layout" and "layout" or "setup")
+            local label = Plain(inc.offer and inc.offer.label or "Setup")
+            list[#list + 1] = In(sender, inc, label, "setup")
         end
     end
     local RS = R.ReminderShare

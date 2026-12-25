@@ -423,8 +423,7 @@ function S.PerformanceView(host, v, ctx, width, copy)
         local function Now()
             local data = {}
             if not (UpdateAddOnMemoryUsage and GetAddOnMemoryUsage and pcall(UpdateAddOnMemoryUsage)) then return data end
-            for _, name in ipairs({ "!!!TwichUI", "TwichUI_Settings", "TwichUI_Workshop", "TwichUI_Fishing", "TwichUI_Layouts",
-                "TwichUI_LayoutWizard", "TwichUI_Diagnostics", "TwichUI_NavData", "TwichUI_DeveloperLab", "TwichUI_TestLab" }) do
+            for _, name in ipairs({ "!!!TwichUI", "TwichUI_Settings", "TwichUI_Workshop", "TwichUI_Fishing", "TwichUI_Diagnostics", "TwichUI_NavData", "TwichUI_DeveloperLab", "TwichUI_TestLab" }) do
                 if DX.IsLoaded(name) then
                     local ok, kb = pcall(GetAddOnMemoryUsage, name)
                     kb = ok and DX.Num(kb) or nil

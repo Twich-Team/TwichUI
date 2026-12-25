@@ -38,26 +38,6 @@ c.TwichUIDB.setup.detected.FooDB = {owner="Foo", bytes=2000}
 c.FireEvent("PLAYER_LOGIN")
 local W = c.TwichUI.Window
 W:Show("share"); W:Show("received")
-do
-  local function Says(text)
-    for _, value in pairs(labels) do if tostring(value):find(text, 1, true) then return true end end
-  end
-  local share = c.TwichUI.Share
-  share.outgoing = { stage = "delivered", target = "Pal-Forever", kind = "layout" }
-  W:Show("share")
-  assert(Says("confirm receipt") and not Says("has your layout package"))
-  share.outgoing.stage = "done"
-  W:Refresh()
-  assert(Says("has your layout package") and not Says("confirm receipt"))
-  share.outgoing = nil
-  share.incoming["Pal-Forever"] = { stage = "checking", kind = "layout" }
-  W:Show("received")
-  assert(Says("Checking the layout package"))
-  share.incoming["Pal-Forever"].stage = "done"
-  W:Refresh()
-  assert(Says("Review it with /tui layout") and not Says("Checking the layout package"))
-  share.incoming["Pal-Forever"] = nil
-end
 c.TwichUIDB.setup.received["Pal-Forever"] = {created=1, version=2, sourceName="Pal", tables={FooDB={owner="Foo", data={}, hash="1"}}, editMode="abc"}
 W:Show("received"); W:ShowEditMode()
 W:AskAccept("Pal-Forever", {addons=3, bytes=50000})

@@ -52,6 +52,4 @@ TwichUI_Fishing/media/j-recess.tga
 TwichUI_Fishing/media/logo.tga
 TwichUI_Fishing/media/toast-treasure.tga
 TwichUI_Fishing/media/toast.tga
-TwichUI_LayoutWizard/media/classic.tga
-TwichUI_LayoutWizard/media/compact.tga
 TwichUI_Settings/media/center/grain.tga

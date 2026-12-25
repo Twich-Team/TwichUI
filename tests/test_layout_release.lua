@@ -69,3 +69,4 @@ os.remove(saved) os.remove(shipped)
 
 if failures > 0 then os.exit(1) end
 print("test_layout_release: ok")
+print("PASSED")

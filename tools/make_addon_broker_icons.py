@@ -11,7 +11,7 @@ import argparse
 from pathlib import Path
 
 from make_map_tool_icons import content_box, read_png
-from make_layout_wizard_art import fit, over, write_png
+from art_common import fit, over, write_png
 from make_training_art import write_tga
 
 ICONS = ("attune", "chronicle", "dungeon-journal", "restedxp", "bugsack")

@@ -1,7 +1,7 @@
 -- TwichUI Unlock Mode: the list of editable interface elements, and the geometry the editor shares (no frames).
 -- A feature advertises what it can do with one Register call; the editor knows nothing about particular features.
 --
--- Coordinates are UIParent units from the centre of the screen, x to the right and y up (as TwichUI_Layouts/Geometry.lua
+-- Coordinates are UIParent units from the centre of the screen, x to the right and y up (as
 -- and every feature's saved place). A draft value is the element's CENTRE; each element converts to its own saved form.
 --
 -- spec = {
