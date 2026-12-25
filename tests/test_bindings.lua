@@ -53,6 +53,24 @@ local i = Put({ kind = "item", value = 2455, name = "Potion", key = "F" })
 keys = C.Keys(Bind.List(), Bind.Me())
 Check(keys[1].macrotext == "/cast [form:0,combat] Renew(Rank 2); Potion", "a fallback after a condition")
 
+-- a target that may be missing has to be there before the next one is passed over
+local function Line(kind, targets, react)
+    local one = Bind.Clean({ kind = kind, value = 17, name = "Shield", key = "Q", targets = targets, react = react })
+    one.id = 1
+    return C.Keys({ one }, Bind.Me())[1].macrotext
+end
+Check(Line("spell", { "target", "player" }) == "/cast [@target,exists] Shield; [@player] Shield", "target, then myself")
+Check(Line("item", { "target", "player" }) == "/use [@target,exists] Shield; [@player] Shield", "items too")
+Check(Line("spell", { "mouseover", "focus", "targettarget", "target", "player" }) == "/cast [@mouseover,exists] Shield; "
+    .. "[@focus,exists] Shield; [@targettarget,exists] Shield; [@target,exists] Shield; [@player] Shield", "each in turn")
+Check(Line("spell", { "target" }) == "/cast [@target] Shield", "a lone target stays the usual target")
+C_Spell = { IsSpellHelpful = function() return true end, IsSpellHarmful = function() return false end }
+Check(Line("spell", { "target", "player" }) == "/cast [@target,help] Shield; [@player] Shield", "a heal passes an enemy by")
+Check(Line("spell", { "target", "player" }, "harm") == "/cast [@target,harm] Shield; [@player] Shield", "what was chosen wins")
+C_Spell.IsSpellHarmful = function() return true end
+Check(Line("spell", { "target", "player" }) == "/cast [@target,exists] Shield; [@player] Shield", "a spell that goes both ways")
+C_Spell = nil
+
 ---------------------------------------------------------------------------
 -- Engine and click-casting
 ---------------------------------------------------------------------------

@@ -32,17 +32,36 @@ local function Extras(one)
     return out
 end
 
+-- "help" or "harm" where the game says the spell or item only goes one way; nil when both, neither or unknown.
+local function Leaning(one)
+    local api = one.kind == "item" and C_Item or one.kind == "spell" and C_Spell
+    if not api then return nil end
+    local function Is(fn)
+        if not fn then return false end
+        local ok, yes = pcall(fn, one.value)
+        return ok and not (issecretvalue and issecretvalue(yes)) and yes == true
+    end
+    local help = Is(one.kind == "item" and api.IsHelpfulItem or api.IsSpellHelpful)
+    local harm = Is(one.kind == "item" and api.IsHarmfulItem or api.IsSpellHarmful)
+    if help ~= harm then return help and "help" or "harm" end
+end
+
 -- The secure clauses of one binding, in the order the game tries them: each the inside of one [ ].
 function C.Clauses(one)
     local extras, out = Extras(one), {}
+    local leaning = not one.react and Leaning(one)
     local function Add(parts)
         for _, extra in ipairs(extras) do parts[#parts + 1] = extra end
         out[#out + 1] = table.concat(parts, ",")
     end
-    for _, unit in ipairs(one.targets or {}) do
+    for i, unit in ipairs(one.targets or {}) do
         local parts = { "@" .. unit }
         if unit ~= "player" and unit ~= "cursor" then
-            if one.react then parts[#parts + 1] = one.react elseif unit ~= "target" then parts[#parts + 1] = "exists" end
+            -- A last "target" stays the usual target. Before another it has to exist, or [@target] takes every
+            -- press, and be someone the spell can go on, so a heal passes a hostile target by.
+            if one.react then parts[#parts + 1] = one.react
+            elseif one.targets[i + 1] and leaning then parts[#parts + 1] = leaning
+            elseif unit ~= "target" or one.targets[i + 1] then parts[#parts + 1] = "exists" end
             if one.life then parts[#parts + 1] = one.life == "alive" and "nodead" or "dead" end
         end
         Add(parts)
@@ -53,6 +72,14 @@ end
 
 -- Whether a clause holds whenever it is reached, so nothing after it can.
 local function Always(clause) return clause == "" or clause == "@player" or clause == "@cursor" end
+
+-- How many of the chosen targets can ever be tried: yourself and the ground always apply, so they are the last.
+function C.Reached(targets)
+    for i, unit in ipairs(targets or {}) do
+        if unit == "player" or unit == "cursor" then return i end
+    end
+    return targets and #targets or 0
+end
 
 local function Problem(problems, id, text)
     problems[id] = problems[id] or {}
@@ -130,7 +157,7 @@ local SHORT = { mouseover = "Pointer", target = "Target", focus = "Focus", targe
 -- A list row's worth: who, then when. No sentence to cut off.
 function C.Summary(one)
     local out = {}
-    for _, unit in ipairs(one.targets or {}) do out[#out + 1] = SHORT[unit] end
+    for i = 1, C.Reached(one.targets) do out[#out + 1] = SHORT[one.targets[i]] end
     local parts = { out[1] and table.concat(out, ", then ") or (one.kind == "spell" or one.kind == "item") and "Usual target" or "Macro" }
     if one.combat then parts[#parts + 1] = one.combat == "in" and "in combat" or "out of combat" end
     if one.form then parts[#parts + 1] = "form " .. one.form end
@@ -145,7 +172,8 @@ function C.Describe(one, names)
     elseif one.kind == "text" then return "Runs the macro written here." end
     what = (one.kind == "item" and "Uses " or "Casts ") .. (Name(one, names) or "it")
     local units = {}
-    for _, unit in ipairs(one.targets or {}) do
+    for i = 1, C.Reached(one.targets) do
+        local unit = one.targets[i]
         local word = UNIT_WORDS[unit]
         if unit ~= "player" and unit ~= "cursor" then
             local kind = (one.life == "dead" and "dead " or "") .. (one.react == "help" and "friendly " or one.react == "harm" and "hostile " or "")
