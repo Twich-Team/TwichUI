@@ -171,7 +171,17 @@ local kept = { R.DesignTheme, R.DesignComponents }
 local ppu = 1.2
 R.DesignTheme = { New = function() return {} end, PixelsPerUnit = function() return ppu end, Asset = function(key) return key end,
   SnapLength = function(value, per) return math.floor(value * per + 0.5) / per end }
+R.DesignTheme.Font, R.DesignTheme.Tokens = function() return "face" end, { typography = { gameplayValue = { font = "x", size = 13 } } }
 R.DesignComponents = { SquareArt = function() end }
+local function Look(size, trim, edge, keyEdge)
+  local v = { frame = trim, size = size, zoom = 8, hover = "soft", font = "default", outline = edge }
+  for _, label in ipairs({ "key", "count", "name" }) do
+    v[label .. "Size"], v[label .. "Corner"], v[label .. "Color"], v[label .. "X"], v[label .. "Y"] = 100, "TOP", "ffffffff", 0, 0
+    v[label .. "Font"], v[label .. "Outline"] = "bar", "bar"
+  end
+  v.keyOutline = keyEdge or "bar"
+  return v
+end
 assert(loadfile(ROOT .. "actionbars/Look.lua"))()
 local function Trimmed(left, size, trim)
   local function Texture()
@@ -184,7 +194,7 @@ local function Trimmed(left, size, trim)
   local frame = { icon = Texture(), twichBed = Texture(), twichSocket = Texture() }
   function frame:GetLeft() return left end function frame:GetRight() return left + size end
   function frame:GetBottom() return 10.3 end function frame:GetTop() return 10.3 + size end
-  R.ActionBarLook.Fit(frame, { frame = trim, size = size, zoom = 8, hover = "soft" })
+  R.ActionBarLook.Fit(frame, Look(size, trim, "OUTLINE"))
   return left + frame.twichSocket.at.BOTTOMLEFT, left + size + frame.twichSocket.at.TOPRIGHT, frame.twichSocket.cut
 end
 for _, trim in ipairs({ "iron", "brass", "minimal" }) do
@@ -199,5 +209,20 @@ for _, trim in ipairs({ "iron", "brass", "minimal" }) do
   end
 end
 Check(true, "no trim leaves a gap at spacing 0")
+-- Outline, shadow, both or neither, for the whole bar and for one label.
+local function Edge(edge, keyEdge)
+  local key, count = R.ActionBarLook.Text(Look(40, "iron", edge, keyEdge))
+  return key.font.flags, key.shadow, count.font.flags, count.shadow
+end
+local flags, far, countFlags, countFar = Edge("OUTLINE")
+Check(flags == "OUTLINE" and far == 1, "the usual outline is as it was")
+flags, far = Edge("SHADOW")
+Check(flags == "" and far > 1, "a shadow in place of the outline, wide enough to see")
+flags, far = Edge("OUTLINESHADOW")
+Check(flags == "OUTLINE" and far > 1, "both")
+flags, far = Edge("NONE")
+Check(flags == "" and far == 0, "none is none")
+flags, far, countFlags, countFar = Edge("THICKOUTLINE", "SHADOW")
+Check(flags == "" and far > 1 and countFlags == "THICKOUTLINE" and countFar == 1, "one label can have its own")
 R.DesignTheme, R.DesignComponents = unpack(kept)
 print("test_action_bar_effects: " .. checks .. " checks PASSED")

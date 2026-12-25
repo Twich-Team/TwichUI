@@ -55,6 +55,7 @@ local function One(default, values, shared)
 end
 local function Flag(default, shared) return { default = default, flag = true, shared = shared } end
 local function Color(default) return { default = default, color = true, shared = true } end
+local EDGES = { "OUTLINE", "THICKOUTLINE", "SHADOW", "OUTLINESHADOW", "NONE" }
 local TURNS = { "none", "bar2", "bar3", "bar4", "bar5", "bar6", "bar7", "bar8", "bar9", "bar10" }
 local S = {
     -- one bar's own
@@ -105,7 +106,7 @@ local S = {
     press = One("soft", { "none", "soft", "strong" }, true),
     hover = One("soft", { "none", "soft", "bright" }, true),
     font = { default = "default", text = true, shared = true },
-    outline = One("OUTLINE", { "OUTLINE", "THICKOUTLINE", "NONE" }, true),
+    outline = One("OUTLINE", EDGES, true),            -- what sets the lettering off from the icon
 }
 local CORNERS = { "TOPLEFT", "TOP", "TOPRIGHT", "CENTER", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
 A.CORNERS = CORNERS
@@ -116,7 +117,7 @@ for label, d in pairs({ key = { true, "TOPRIGHT", "ffd8cfbc" }, count = { true, 
     S[label .. "Corner"] = One(d[2], CORNERS, true)
     S[label .. "X"], S[label .. "Y"] = Range(0, -16, 16, true), Range(0, -16, 16, true)   -- from that corner
     S[label .. "Font"] = { default = "bar", text = true, shared = true }                  -- "bar": the bar's font and outline
-    S[label .. "Outline"] = One("bar", { "bar", "OUTLINE", "THICKOUTLINE", "NONE" }, true)
+    S[label .. "Outline"] = One("bar", { "bar", unpack(EDGES) }, true)
 end
 A.SETTINGS = S
 A.SHARED = "all"

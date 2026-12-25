@@ -50,6 +50,17 @@ end
 -- where a corner's lettering sits: a direction inwards and a side to line up with
 local SIDE = { TOPLEFT = { 1, -1, "LEFT" }, TOP = { 0, -1, "CENTER" }, TOPRIGHT = { -1, -1, "RIGHT" }, CENTER = { 0, 0, "CENTER" },
     BOTTOMLEFT = { 1, 1, "LEFT" }, BOTTOM = { 0, 1, "CENTER" }, BOTTOMRIGHT = { -1, 1, "RIGHT" } }
+-- What sets lettering off from the icon: the font's own flags, and how far its shadow falls for a size. An outline keeps
+-- the hairline that makes it crisp; a shadow asked for is wide enough to be seen as one.
+local FLAGS = { OUTLINE = "OUTLINE", THICKOUTLINE = "THICKOUTLINE", OUTLINESHADOW = "OUTLINE", SHADOW = "", NONE = "" }
+local function Edge(edge, points)
+    if edge == "SHADOW" or edge == "OUTLINESHADOW" then return FLAGS[edge], math.max(1.5, points / 8) end
+    return FLAGS[edge], edge == "NONE" and 0 or 1
+end
+local function Shadow(target, far)
+    target:SetShadowOffset(far, -far)
+    target:SetShadowColor(0, 0, 0, far > 0 and 1 or 0)   -- guardrail: allow local-style -- keeps a corner readable on a bright icon; the Design Studio has no text shadow token
+end
 -- Scaled with the button, but never below what can be read.
 local function Letter(v, label, design)
     local points = math.max(9, math.floor(design * v.size / BASE * v[label .. "Size"] / 100 + 0.5))
@@ -59,7 +70,8 @@ local function Letter(v, label, design)
     local r, g, b = Rgb(v[label .. "Color"])
     local outline = v[label .. "Outline"]
     if outline == "bar" then outline = v.outline end
-    return { font = { font = Face(v, label), size = points, flags = outline == "NONE" and "" or outline }, color = { r, g, b },
+    local flags, far = Edge(outline, points)
+    return { font = { font = Face(v, label), size = points, flags = flags }, shadow = far, color = { r, g, b },
         position = { anchor = corner, relAnchor = corner, offsetX = side[1] * clear + v[label .. "X"], offsetY = side[2] * (clear - 1) + v[label .. "Y"] }, justifyH = side[3] }
 end
 function K.Text(v)
@@ -95,12 +107,6 @@ function K.Attach(frame)
     if frame.twichSocket then return end
     frame.twichBed = G.Art(frame, "Materials/charcoal_panel", "BACKGROUND", -8)
     frame.twichSocket = G.Art(frame, SOCKETS.iron, "OVERLAY", -1)
-    for _, key in ipairs({ "HotKey", "Count", "Name" }) do
-        if frame[key] then
-            frame[key]:SetShadowOffset(1, -1)
-            frame[key]:SetShadowColor(0, 0, 0, 1)   -- guardrail: allow local-style -- keeps a corner readable on a bright icon; the Design Studio has no text shadow token
-        end
-    end
     if frame.IconMask then frame.icon:RemoveMaskTexture(frame.IconMask) end
     for _, key in ipairs({ "SlotBackground", "SlotArt", "NormalTexture" }) do
         if frame[key] then frame[key]:SetAlpha(0) end
@@ -121,16 +127,15 @@ end
 local numberFonts, numberCount = {}, 0
 local function NumberFont(v)
     local size, face = math.max(9, math.floor(v.size * 0.42 * v.numbersSize / 100 + 0.5)), Face(v)
-    local flags = v.outline == "NONE" and "" or v.outline
-    local key = face .. size .. flags
+    local flags, far = Edge(v.outline, size)
+    local key = face .. size .. flags .. far
     if not numberFonts[key] then
         numberCount = numberCount + 1
         local name = "TwichUIActionBarNumbers" .. numberCount
         local font = CreateFont(name)
         font:SetFont(face, size, flags)
         font:SetTextColor(Context():Color("bodyText"))
-        font:SetShadowOffset(1, -1)
-        font:SetShadowColor(0, 0, 0, 1)   -- guardrail: allow local-style -- as the other lettering in K.Attach
+        Shadow(font, far)
         numberFonts[key] = name
     end
     return numberFonts[key]
@@ -182,6 +187,11 @@ function K.Fit(frame, v)
         frame.twichBed:ClearAllPoints()
         frame.twichBed:SetPoint("TOPLEFT", frame, "TOPLEFT", under, -under)
         frame.twichBed:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -under, under)
+    end
+    -- the library writes the lettering of a real button, but knows no shadow
+    local key, count, name = K.Text(v)
+    for region, letter in pairs({ HotKey = key, Count = count, Name = name }) do
+        if frame[region] then Shadow(frame[region], letter.shadow) end
     end
     local socket = frame.twichSocket
     socket:SetShown(not plain)

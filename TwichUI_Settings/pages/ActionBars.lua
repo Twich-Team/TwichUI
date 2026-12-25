@@ -10,7 +10,7 @@ local function Get(key) return A().Get(Page.bar, key) end
 
 local CORNER_NAMES = { TOPLEFT = "Top left", TOP = "Top", TOPRIGHT = "Top right", CENTER = "Middle", BOTTOMLEFT = "Bottom left",
     BOTTOM = "Bottom", BOTTOMRIGHT = "Bottom right" }
-local OUTLINES = { bar = "The bar's outline", OUTLINE = "Outline", THICKOUTLINE = "Thick outline", NONE = "None" }
+local OUTLINES = { bar = "As the bar", OUTLINE = "Outline", THICKOUTLINE = "Thick outline", SHADOW = "Shadow", OUTLINESHADOW = "Outline and shadow", NONE = "None" }
 local CHOICES = {
     show = { { "always", "Always" }, { "combat", "In combat" }, { "peace", "Out of combat" }, { "target", "With a target" },
         { "group", "In a group" }, { "never", "Never (keys still work)" } },
@@ -30,7 +30,7 @@ local CHOICES = {
     ready = { { "shimmer", "A band of light" }, { "pulse", "A soft flash" }, { "none", "Nothing" } },
     press = { { "soft", "Gives a little" }, { "strong", "Gives a lot" }, { "none", "Nothing" } },
     hover = { { "soft", "Soft light" }, { "bright", "Bright light" }, { "none", "Nothing" } },
-    outline = { { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" }, { "NONE", "None" } },
+    outline = { { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" }, { "SHADOW", "Shadow" }, { "OUTLINESHADOW", "Outline and shadow" }, { "NONE", "None" } },
 }
 
 local function Id(key) return "actionBars" .. key:sub(1, 1):upper() .. key:sub(2) end
@@ -131,7 +131,7 @@ local function Build()
     Row("whole", "turnFriend", "With a friendly target", "For healing on the same keys as harm.", "Another bar's actions", First)
     Row("whole", "layer", "Layer", "Where the bar lies when something else is in the same place.", "Overlap")
     Row("whole", "font", "Font", "Used for keys, counts, names and cooldown numbers of TwichUI's own.", "Text")
-    Row("whole", "outline", "Text outline", nil, "Text")
+    Row("whole", "outline", "Outline or shadow", "For keys, counts, macro names and TwichUI's own cooldown numbers.", "Text")
 
     K.Header("Behind the bar")
     Row("background", "plate", "Behind the bar")
@@ -181,7 +181,7 @@ local function Build()
         Row(object, object .. "X", name .. " right or left", nil, nil, On)
         Row(object, object .. "Y", name .. " up or down", nil, nil, On)
         Row(object, object .. "Font", name .. " font", nil, nil, On)
-        Row(object, object .. "Outline", name .. " outline", nil, nil, On)
+        Row(object, object .. "Outline", name .. " outline or shadow", nil, nil, On)
     end
 end
 
