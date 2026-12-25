@@ -19,8 +19,11 @@ R.ActionBarLook = K
 -- frame setting -> the Design Studio's action button trim (C.Socket's three variants).
 local SOCKETS = { iron = "Gameplay/icon_socket_dark_iron", brass = "Gameplay/icon_socket_antique_brass", minimal = "Gameplay/icon_socket_minimal_charcoal" }
 local ACTIVE, SHADE = "Gameplay/icon_socket_active", "Gameplay/cooldown_mask"
-local BED = 4 / 64   -- the dark bed reaches under the rim this far, so the world never shows between metal and icon
-local INSET = 6 / 64          -- how much of a button a trim takes, as C.Icon has it
+-- The trims' pictures have two clear or faint pixels of 64 around the metal. They are cut off, so that the metal is the
+-- button's edge and buttons without spacing touch. Bed and inset are measured on what is left.
+local CLEAR = 2 / 64
+local BED = 2 / 60   -- the dark bed reaches under the rim this far, so the world never shows between metal and icon
+local INSET = 4 / 60          -- how much of a button a trim takes
 local BASE = 40               -- the button size the lettering's design sizes are meant for
 K.OUT_OF_RANGE, K.NO_POWER, K.UNUSABLE = { 0.8, 0.1, 0.1 }, { 0.5, 0.5, 1.0 }, { 0.4, 0.4, 0.4 }   -- the library's own
 
@@ -152,6 +155,18 @@ function K.Quality(frame, quality)
     line:Show()
 end
 
+-- A trim over the whole button. Each side goes to the nearest pixel by itself: a size that is not a whole number of
+-- pixels would otherwise leave a gap between some neighbours.
+local function Trim(texture, frame, key, ppu)
+    C.SquareArt(Context(), texture, frame, key, false)
+    texture:SetTexCoord(CLEAR, 1 - CLEAR, CLEAR, 1 - CLEAR)
+    local left, right, bottom, top = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
+    if not (left and right and bottom and top) then Over(texture, frame) return end
+    texture:ClearAllPoints()
+    texture:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", D.SnapLength(left, ppu) - left, D.SnapLength(bottom, ppu) - bottom)
+    texture:SetPoint("TOPRIGHT", frame, "TOPRIGHT", D.SnapLength(right, ppu) - right, D.SnapLength(top, ppu) - top)
+end
+
 local HOVER = { none = 0, soft = 0.55, bright = 1 }
 function K.Fit(frame, v)
     local ppu = D.PixelsPerUnit(frame)
@@ -171,7 +186,7 @@ function K.Fit(frame, v)
     local socket = frame.twichSocket
     socket:SetShown(not plain)
     if not plain then
-        C.SquareArt(Context(), socket, frame, SOCKETS[v.frame], false)
+        Trim(socket, frame, SOCKETS[v.frame], ppu)
     end
     for _, key in ipairs({ "HighlightTexture", "PushedTexture", "Border", "Flash" }) do
         if frame[key] then Over(frame[key], icon) end
@@ -179,7 +194,7 @@ function K.Fit(frame, v)
     for _, key in ipairs({ "CheckedTexture", "NewActionTexture", "SpellHighlightTexture", "AutoCastOverlay" }) do
         if frame[key] then Over(frame[key], frame) end
     end
-    if frame.CheckedTexture then C.SquareArt(Context(), frame.CheckedTexture, frame, ACTIVE, false) end
+    if frame.CheckedTexture then Trim(frame.CheckedTexture, frame, ACTIVE, ppu) end
     if frame.HighlightTexture then frame.HighlightTexture:SetAlpha(HOVER[v.hover]) end
     for _, key in ipairs({ "cooldown", "chargeCooldown", "lossOfControlCooldown" }) do
         if frame[key] then Over(frame[key], icon) end
