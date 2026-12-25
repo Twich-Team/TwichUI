@@ -376,7 +376,7 @@ Perf.Gauge("mymod.pool", { label = "My module's frames made", kind = "pool", uni
 Add the id to `DX.OPS` in `TwichUI_Diagnostics/Gauges.lua` if it should be described without loading your module first,
 and to the table above.
 
-A new feature that does real work or holds memory should join this (see CLAUDE.md, "Diagnostics coverage for new
+A new feature that does real work or holds memory should join this (see docs/dev-rules.md, "Diagnostics coverage for new
 features"): scope the work, register gauges for what it keeps, add it to `DX.OPS`, and put a row in the table above.
 
 ## Tests

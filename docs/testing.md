@@ -1,5 +1,9 @@
 # Development verification
 
+Pick the smallest tier in [AGENTS.md](../AGENTS.md#verification). Start with the [guardrails](guardrails.md):
+`python3 tools/guardrails.py --base HEAD --test` checks changed lines and runs only the offline tests that name the
+changed files. Those are a quick signal, not group or release coverage.
+
 Run from the repository root using native Linux/WSL. Requires Lua 5.1,
 `luac5.1`, luabitop and Python 3. The simulator also needs the existing
 installation and the dependencies in [simulator-lab.md](simulator-lab.md).

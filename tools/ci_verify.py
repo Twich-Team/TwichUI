@@ -2,6 +2,7 @@
 """Conservative offline CI selection; no source-to-test dependency inference."""
 import argparse
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,6 +28,10 @@ def main():
                                 cwd=ROOT, capture_output=True)
         if result.returncode == 0:
             paths = [p for p in result.stdout.decode().split("\0") if p]
+    # Static rules on the changed lines first: seconds, and they name the line to fix.
+    status = subprocess.call([sys.executable, "-I", str(ROOT / "tools/guardrails.py"), "--base", args.base], cwd=ROOT)
+    if status:
+        return status
     tier = selection(paths)
     print("CI selection:", tier or "complete offline fallback (scope unknown or outside release/docs)", flush=True)
     return subprocess.call([str(ROOT / "tests/run.sh"), *tier], cwd=ROOT)

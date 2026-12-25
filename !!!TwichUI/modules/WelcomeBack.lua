@@ -28,6 +28,7 @@ local MOVER_ATLAS = "editmode-actionbar-highlight-NineSlice-Center"   -- Edit Mo
 
 local pending = 0           -- bumped to drop a waiting timer; a timer only runs if it is still current
 local card
+local mover   -- the Edit Mode outline, below; declared here so the Unlock Mode element above it can move it
 local active = {}           -- [event] = handler, while registered
 
 ---------------------------------------------------------------------------
@@ -403,8 +404,6 @@ end
 -- it to move the card, right-click it to put it back. The place is kept at once, whatever Edit
 -- Mode's own Save or Revert does with its layouts, and is the same for every character.
 ---------------------------------------------------------------------------
-local mover
-
 -- A profile change may bring another place: the card and its Edit Mode outline go there.
 R.Profiles.OnApply("layout", "welcome-back-card", function()
     if mover then Place(mover) end
